@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Account — Identity & Auth
+model Account {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // 1:1 relationship in MVP
+  player       Player?
+
+  @@map("accounts")
+}
+
+// 2. Player — Canonical Profile & Owner of Economy
+model Player {
+  id          String    @id @default(uuid())
+  accountId   String    @unique
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  displayName String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Invariants: Player owns Character, Wallet, Inventory, Home
+  character   Character?
+  wallet      Wallet?
+  inventory   InventoryItem[]
+  home        Home?
+
+  @@map("players")
+}
+
+// 3. Character — Appearance & Equipment State (1:1 with Player in MVP)
+model Character {
+  id          String   @id @default(uuid())
+  playerId    String   @unique
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  name        String
+  gender      String   @default("unspecified")
+  level       Int      @default(1)
+  experience  BigInt   @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("characters")
+}
+
+// 4. Wallet — Ledger & Currencies (owned by Player)
+model Wallet {
+  id          String   @id @default(uuid())
+  playerId    String   @unique
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gold        BigInt   @default(0)
+  gems        Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@map("wallets")
+}
+
+// 5. Inventory — Player-owned items
+model InventoryItem {
+  id          String   @id @default(uuid())
+  playerId    String
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  itemKey     String
+  quantity    Int      @default(1)
+  isEquipped  Boolean  @default(false)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([playerId])
+  @@map("inventory_items")
+}
+
+// 6. Home & Land Plots (owned by Player)
+model Home {
+  id          String     @id @default(uuid())
+  playerId    String     @unique
+  player      Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  houseLevel  Int        @default(1)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  plots       FarmPlot[]
+
+  @@map("homes")
+}
+
+model FarmPlot {
+  id           String    @id @default(uuid())
+  homeId       String
+  home         Home      @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  plotIndex    Int
+  cropKey      String?
+  plantedAt    DateTime?
+  harvestDueAt DateTime?
+  status       String    @default("empty") // empty, growing, ready
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([homeId, plotIndex])
+  @@map("farm_plots")
+}
