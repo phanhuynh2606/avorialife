@@ -39,3 +39,6 @@ test-results/
 # Temporary / Scratch
 tmp/
 temp/
+.rea-profile/
+.serena/
+.codegraph/
