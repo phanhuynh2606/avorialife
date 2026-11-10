@@ -9,5 +9,9 @@ For repeatable workflows, load the relevant Agent Skill from `.agents/skills/`:
 - `avoria-repository-foundation`
 - `avoria-domain-module`
 - `avoria-database-migration`
+- `avoria-api-endpoint`
+- `avoria-realtime-zone`
+- `avoria-game-client`
+- `avoria-feature-slice`
 
 If instructions conflict, stop and report the conflicting sources. Do not silently override product decisions, modify production data, push or deploy without explicit approval.
