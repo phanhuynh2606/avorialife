@@ -14,6 +14,8 @@ import {
   HarvestCropRequestSchema,
   ClearPlotRequest,
   ClearPlotRequestSchema,
+  ExpandPlotRequest,
+  ExpandPlotRequestSchema,
 } from "@avoria/contracts";
 import { FarmingService } from "./farming.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -97,6 +99,23 @@ export class FarmingController {
     body: ClearPlotRequest,
   ) {
     const result = await this.farmingService.clearPlot(
+      user.playerId,
+      body.plotIndex,
+    );
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  // Khai hoang ô đất mới: Kiểm tra trần Level, trừ Xu (plotIndex * 25) và 5 thể lực
+  @Post("expand")
+  public async expandPlot(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ExpandPlotRequestSchema))
+    body: ExpandPlotRequest,
+  ) {
+    const result = await this.farmingService.expandPlot(
       user.playerId,
       body.plotIndex,
     );

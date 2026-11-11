@@ -3,6 +3,8 @@ import {
   ENERGY_CONFIG,
   MAX_LEVEL_CAP,
   calculateXpGain,
+  calculatePlotUnlockCost,
+  getLevelMilestone,
 } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 
@@ -30,6 +32,7 @@ export interface FarmingPlayerState {
   energy: number;
   maxEnergy: number;
   reputation: number;
+  gold?: bigint;
 }
 
 // Driven Port cho nghiệp vụ Nông trại & Trồng trọt
@@ -102,6 +105,17 @@ export interface FarmingRepository {
   }): Promise<{
     plot: FarmPlotEntity;
     remainingEnergy: number;
+  }>;
+
+  expandPlot(params: {
+    playerId: string;
+    plotIndex: number;
+    goldCost: bigint;
+    energyCost: number;
+  }): Promise<{
+    plot: FarmPlotEntity;
+    remainingEnergy: number;
+    remainingGold: bigint;
   }>;
 }
 
@@ -397,6 +411,65 @@ export class ClearPlotUseCase {
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       energyCost: ENERGY_CONFIG.CLEAR_WITHERED_COST,
+    });
+  }
+}
+
+export interface ExpandPlotInput {
+  playerId: string;
+  plotIndex: number;
+}
+
+export interface ExpandPlotOutput {
+  plot: FarmPlotEntity;
+  remainingEnergy: number;
+  remainingGold: bigint;
+}
+
+// Khai hoang ô đất mới: Kiểm tra trần Level, trừ Xu (plotIndex * 25) và trừ 5 Thể lực
+export class ExpandPlotUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(input: ExpandPlotInput): Promise<ExpandPlotOutput> {
+    const data = await this.repo.getPlayerWithHomeAndPlots(input.playerId);
+    if (!data) {
+      throw new NotFoundError("Nông trại người chơi", input.playerId);
+    }
+
+    const { player, plots } = data;
+    const milestone = getLevelMilestone(player.level);
+
+    if (plots.length >= milestone.unlockedPlotCount) {
+      throw new ValidationError(
+        `Cần đạt cấp độ cao hơn để khai hoang thêm ô đất (Cấp hiện tại ${player.level} tối đa ${milestone.unlockedPlotCount} ô)`,
+      );
+    }
+
+    if (input.plotIndex !== plots.length) {
+      throw new ValidationError(
+        `Chỉ có thể khai hoang ô đất tiếp theo (Ô số ${plots.length})`,
+      );
+    }
+
+    const { goldCost, energyCost } = calculatePlotUnlockCost(input.plotIndex);
+
+    if (player.energy < energyCost) {
+      throw new ValidationError(
+        `Không đủ thể lực để khai hoang ô đất (Cần ${energyCost} thể lực)`,
+      );
+    }
+
+    if ((player.gold ?? 0n) < BigInt(goldCost)) {
+      throw new ValidationError(
+        `Không đủ Xu để khai hoang ô đất (Cần ${goldCost} Xu, hiện có ${player.gold ?? 0n} Xu)`,
+      );
+    }
+
+    return this.repo.expandPlot({
+      playerId: input.playerId,
+      plotIndex: input.plotIndex,
+      goldCost: BigInt(goldCost),
+      energyCost,
     });
   }
 }

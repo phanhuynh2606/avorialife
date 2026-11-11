@@ -5,6 +5,7 @@ import {
   MAX_LEVEL_CAP,
   getLevelMilestone,
   calculateLazyEnergyRecovery,
+  calculatePlotUnlockCost,
 } from "../src/index";
 
 describe("Progression & XP Calculation", () => {
@@ -47,6 +48,20 @@ describe("Progression & XP Calculation", () => {
 
     const m50 = getLevelMilestone(50);
     expect(m50.unlockedPlotCount).toBe(48);
+  });
+
+  it("should calculate plot expansion cost accurately with plotIndex * 25 and 5 energy", () => {
+    const cost6 = calculatePlotUnlockCost(6); // Ô thứ 7
+    expect(cost6.goldCost).toBe(150);
+    expect(cost6.energyCost).toBe(5);
+
+    const cost7 = calculatePlotUnlockCost(7); // Ô thứ 8
+    expect(cost7.goldCost).toBe(175);
+    expect(cost7.energyCost).toBe(5);
+
+    const cost47 = calculatePlotUnlockCost(47); // Ô thứ 48
+    expect(cost47.goldCost).toBe(1175);
+    expect(cost47.energyCost).toBe(5);
   });
 
   describe("calculateLazyEnergyRecovery", () => {

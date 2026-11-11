@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   PlantCropUseCase,
   CarePlotUseCase,
   HarvestCropUseCase,
   ClearPlotUseCase,
+  ExpandPlotUseCase,
   GetHomePlotsUseCase,
   FarmingRepository,
   FarmPlotEntity,
@@ -23,6 +24,7 @@ function createMockFarmingRepo(initialOverrides?: {
     energy: 100,
     maxEnergy: 100,
     reputation: 0,
+    gold: 1000n,
     ...initialOverrides?.player,
   };
 
@@ -125,6 +127,29 @@ function createMockFarmingRepo(initialOverrides?: {
       return {
         plot,
         remainingEnergy: player.energy,
+      };
+    },
+
+    async expandPlot(params) {
+      player.energy -= params.energyCost;
+      player.gold = (player.gold ?? 0n) - params.goldCost;
+      const newPlot: FarmPlotEntity = {
+        id: `plot_${params.plotIndex}`,
+        homeId: "home_1",
+        plotIndex: params.plotIndex,
+        cropKey: null,
+        plantedAt: null,
+        harvestDueAt: null,
+        hasBug: false,
+        hasWeed: false,
+        hasWater: false,
+        status: "EMPTY",
+        updatedAt: new Date(),
+      };
+      return {
+        plot: newPlot,
+        remainingEnergy: player.energy,
+        remainingGold: player.gold,
       };
     },
   };
@@ -420,5 +445,84 @@ describe("Domain: ClearPlotUseCase", () => {
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0 }),
     ).rejects.toThrow(/héo úa/);
+  });
+});
+
+describe("Domain: ExpandPlotUseCase", () => {
+  it("should expand plot successfully deducting gold (plotIndex * 25) and 5 energy", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 3, energy: 50, gold: 500n },
+    });
+    const useCase = new ExpandPlotUseCase(repo);
+
+    // plotIndex = 1 (vì mock repo ban đầu có 1 plot: index 0)
+    const result = await useCase.execute({ playerId: "p_123", plotIndex: 1 });
+
+    expect(result.remainingEnergy).toBe(45); // 50 - 5
+    expect(result.remainingGold).toBe(475n); // 500 - (1 * 25)
+    expect(result.plot.status).toBe("EMPTY");
+    expect(result.plot.plotIndex).toBe(1);
+  });
+
+  it("should reject expansion if plot count reaches level cap", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 1 }, // Level 1 tối đa 6 ô
+    });
+    // Giả lập repo đã có 6 ô
+    vi.spyOn(repo, "getPlayerWithHomeAndPlots").mockResolvedValue({
+      player: { id: "p_123", level: 1, currentXp: 0n, energy: 100, maxEnergy: 100, reputation: 0, gold: 1000n },
+      home: { id: "home_1", houseLevel: 1 },
+      plots: Array.from({ length: 6 }, (_, i) => ({
+        id: `plot_${i}`,
+        homeId: "home_1",
+        plotIndex: i,
+        cropKey: null,
+        plantedAt: null,
+        harvestDueAt: null,
+        hasBug: false,
+        hasWeed: false,
+        hasWater: false,
+        status: "EMPTY",
+        updatedAt: new Date(),
+      })),
+    });
+    const useCase = new ExpandPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 6 }),
+    ).rejects.toThrow(/Cần đạt cấp độ cao hơn/);
+  });
+
+  it("should reject expansion if player has insufficient gold", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 3, gold: 10n }, // Cần 1 * 25 = 25 Xu, chỉ có 10 Xu
+    });
+    const useCase = new ExpandPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 1 }),
+    ).rejects.toThrow(/Không đủ Xu/);
+  });
+
+  it("should reject expansion if player has insufficient energy", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 3, energy: 2, gold: 500n }, // Cần 5 thể lực, chỉ có 2
+    });
+    const useCase = new ExpandPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 1 }),
+    ).rejects.toThrow(/Không đủ thể lực/);
+  });
+
+  it("should reject expansion if plotIndex is not the next sequence", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 3, gold: 500n },
+    });
+    const useCase = new ExpandPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 5 }), // Nhảy cóc lên ô 5 thay vì ô 1
+    ).rejects.toThrow(/Chỉ có thể khai hoang ô đất tiếp theo/);
   });
 });

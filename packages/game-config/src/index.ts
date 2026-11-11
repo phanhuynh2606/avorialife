@@ -84,6 +84,16 @@ export function getLevelMilestone(level: number): LevelMilestone {
 }
 
 /**
+ * Chi phí khai hoang ô đất mới: Giá Xu = plotIndex * 25, tiêu hao 5 Thể lực.
+ */
+export function calculatePlotUnlockCost(plotIndex: number): { goldCost: number; energyCost: number } {
+  return {
+    goldCost: Math.max(0, plotIndex * 25),
+    energyCost: 5,
+  };
+}
+
+/**
  * Tính toán cộng kinh nghiệm: EXP thừa khi chạm Lv 50 chuyển 1:1 sang Reputation.
  */
 export function calculateXpGain(

@@ -44,6 +44,29 @@ describe("API: FarmingService", () => {
     expect(result.remainingEnergy).toBe(99);
     expect(result.plot.status).toBe("EMPTY");
   });
+
+  it("should delegate expandPlot to ExpandPlotUseCase and serialize remainingGold", async () => {
+    const mockRepo = {
+      getPlayerWithHomeAndPlots: vi.fn().mockResolvedValue({
+        player: { id: "p_1", level: 3, energy: 100, gold: 500n },
+        home: { id: "h_1" },
+        plots: [{ plotIndex: 0 }],
+      }),
+      expandPlot: vi.fn().mockResolvedValue({
+        plot: { plotIndex: 1, status: "EMPTY" },
+        remainingEnergy: 95,
+        remainingGold: 475n,
+      }),
+    };
+
+    const service = new FarmingService(mockRepo as any);
+    const result = await service.expandPlot("p_1", 1);
+
+    expect(mockRepo.expandPlot).toHaveBeenCalled();
+    expect(result?.remainingGold).toBe("475");
+    expect(result?.remainingEnergy).toBe(95);
+    expect(result?.plot.plotIndex).toBe(1);
+  });
 });
 
 describe("API: ShopService", () => {

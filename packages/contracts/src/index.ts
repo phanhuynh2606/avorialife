@@ -196,6 +196,11 @@ export const ClearPlotRequestSchema = z.object({
 });
 export type ClearPlotRequest = z.infer<typeof ClearPlotRequestSchema>;
 
+export const ExpandPlotRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+});
+export type ExpandPlotRequest = z.infer<typeof ExpandPlotRequestSchema>;
+
 // =============================================================
 // 5. Realtime WebSocket Events & Intents
 // =============================================================

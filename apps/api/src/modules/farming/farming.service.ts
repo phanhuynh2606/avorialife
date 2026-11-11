@@ -5,6 +5,7 @@ import {
   HarvestCropUseCase,
   GetHomePlotsUseCase,
   ClearPlotUseCase,
+  ExpandPlotUseCase,
   CropCareAction,
 } from "@avoria/domain";
 import { DomainError, NotFoundError, ValidationError } from "@avoria/shared";
@@ -17,6 +18,7 @@ export class FarmingService {
   private readonly harvestCropUseCase: HarvestCropUseCase;
   private readonly getHomePlotsUseCase: GetHomePlotsUseCase;
   private readonly clearPlotUseCase: ClearPlotUseCase;
+  private readonly expandPlotUseCase: ExpandPlotUseCase;
 
   constructor(private readonly repo: PrismaFarmingRepository) {
     this.plantCropUseCase = new PlantCropUseCase(this.repo);
@@ -24,6 +26,7 @@ export class FarmingService {
     this.harvestCropUseCase = new HarvestCropUseCase(this.repo);
     this.getHomePlotsUseCase = new GetHomePlotsUseCase(this.repo);
     this.clearPlotUseCase = new ClearPlotUseCase(this.repo);
+    this.expandPlotUseCase = new ExpandPlotUseCase(this.repo);
   }
 
   // Lấy danh sách ô đất kèm trạng thái thực tế tính theo timestamp
@@ -66,6 +69,19 @@ export class FarmingService {
   async clearPlot(playerId: string, plotIndex: number) {
     try {
       return await this.clearPlotUseCase.execute({ playerId, plotIndex });
+    } catch (error) {
+      this.handleDomainError(error);
+    }
+  }
+
+  // Khai hoang ô đất mới theo mốc Level và trả phí Xu + Thể lực
+  async expandPlot(playerId: string, plotIndex: number) {
+    try {
+      const result = await this.expandPlotUseCase.execute({ playerId, plotIndex });
+      return {
+        ...result,
+        remainingGold: result.remainingGold.toString(),
+      };
     } catch (error) {
       this.handleDomainError(error);
     }

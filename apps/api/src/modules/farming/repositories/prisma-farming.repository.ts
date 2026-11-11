@@ -5,7 +5,7 @@ import {
   FarmPlotEntity,
   CropCareAction,
 } from "@avoria/domain";
-import { CROPS_CONFIG, CropConfig, getLevelMilestone } from "@avoria/game-config";
+import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 
 @Injectable()
@@ -15,6 +15,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
   public async getPlayerWithHomeAndPlots(playerId: string) {
     const player = await this.prisma.player.findUnique({
       where: { id: playerId },
+      include: { wallet: true },
     });
     if (!player) return null;
 
@@ -26,29 +27,6 @@ export class PrismaFarmingRepository implements FarmingRepository {
     });
     if (!home) return null;
 
-    // Tự động mở rộng ô đất nếu cấp độ người chơi đã mở khóa thêm ô mới
-    const milestone = getLevelMilestone(player.level);
-    if (home.plots.length < milestone.unlockedPlotCount) {
-      const newPlotsData = [];
-      for (let i = home.plots.length; i < milestone.unlockedPlotCount; i++) {
-        newPlotsData.push({
-          homeId: home.id,
-          plotIndex: i,
-          status: "EMPTY" as const,
-        });
-      }
-      if (newPlotsData.length > 0) {
-        await this.prisma.farmPlot.createMany({
-          data: newPlotsData,
-          skipDuplicates: true,
-        });
-        home.plots = await this.prisma.farmPlot.findMany({
-          where: { homeId: home.id },
-          orderBy: { plotIndex: "asc" },
-        });
-      }
-    }
-
     return {
       player: {
         id: player.id,
@@ -57,6 +35,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         energy: player.energy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
+        gold: player.wallet?.gold ?? 0n,
       },
       home: {
         id: home.id,
@@ -405,6 +384,56 @@ export class PrismaFarmingRepository implements FarmingRepository {
       return {
         plot: this.mapPlot(updatedPlot),
         remainingEnergy: updatedPlayer.energy,
+      };
+    });
+  }
+
+  // Khai hoang ô đất mới: Trừ Xu + Thể lực và tạo ô đất EMPTY trong transaction
+  public async expandPlot(params: {
+    playerId: string;
+    plotIndex: number;
+    goldCost: bigint;
+    energyCost: number;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const player = await tx.player.findUnique({
+        where: { id: params.playerId },
+        include: { wallet: true, home: true },
+      });
+      if (!player || !player.home) {
+        throw new Error("Không tìm thấy người chơi hoặc nông trại");
+      }
+
+      if (player.energy < params.energyCost) {
+        throw new Error("Không đủ thể lực để khai hoang");
+      }
+
+      if (!player.wallet || player.wallet.gold < params.goldCost) {
+        throw new Error("Không đủ Xu để khai hoang");
+      }
+
+      const updatedPlayer = await tx.player.update({
+        where: { id: params.playerId },
+        data: { energy: { decrement: params.energyCost } },
+      });
+
+      const updatedWallet = await tx.wallet.update({
+        where: { playerId: params.playerId },
+        data: { gold: { decrement: params.goldCost } },
+      });
+
+      const newPlot = await tx.farmPlot.create({
+        data: {
+          homeId: player.home.id,
+          plotIndex: params.plotIndex,
+          status: "EMPTY",
+        },
+      });
+
+      return {
+        plot: this.mapPlot(newPlot),
+        remainingEnergy: updatedPlayer.energy,
+        remainingGold: updatedWallet.gold,
       };
     });
   }
