@@ -14,6 +14,7 @@
     "@avoria/contracts": "workspace:*",
     "@avoria/database": "workspace:*",
     "@avoria/domain": "workspace:*",
+    "@avoria/game-config": "workspace:*",
     "@avoria/shared": "workspace:*",
     "@nestjs/common": "^11.0.10",
     "@nestjs/core": "^11.0.10",

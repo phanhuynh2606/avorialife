@@ -182,7 +182,7 @@ export type PlantCropRequest = z.infer<typeof PlantCropRequestSchema>;
 
 export const CarePlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
-  action: z.enum(["WATER", "CATCH_BUG", "PULL_WEED"]),
+  action: z.enum(["WATER", "CURE_BUG", "WEED", "CATCH_BUG", "PULL_WEED"]),
 });
 export type CarePlotRequest = z.infer<typeof CarePlotRequestSchema>;
 

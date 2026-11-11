@@ -1,0 +1,65 @@
+import { describe, it, expect, vi } from "vitest";
+import { FarmingService } from "../src/modules/farming/farming.service";
+import { ShopService } from "../src/modules/shop/shop.service";
+
+describe("API: FarmingService", () => {
+  it("should delegate getPlots to domain usecase and return home plots", async () => {
+    const mockRepo = {
+      getPlayerWithHomeAndPlots: vi.fn().mockResolvedValue({
+        player: { id: "p_1", level: 1 },
+        home: { id: "h_1", houseLevel: 1 },
+        plots: [{ plotIndex: 0, status: "EMPTY" }],
+      }),
+      getPlot: vi.fn(),
+      plantCrop: vi.fn(),
+      carePlot: vi.fn(),
+      harvestCrop: vi.fn(),
+    };
+
+    const service = new FarmingService(mockRepo as any);
+    const result = await service.getPlots("p_1");
+
+    expect(result?.home.id).toBe("h_1");
+    expect(result?.plots.length).toBe(1);
+  });
+});
+
+describe("API: ShopService", () => {
+  it("should list available crops in town shop with unlock level and prices", async () => {
+    const mockPrisma = {};
+    const service = new ShopService(mockPrisma as any);
+
+    const items = await service.getAvailableItems();
+    expect(items.length).toBeGreaterThan(0);
+    expect(items[0]).toHaveProperty("code");
+    expect(items[0]).toHaveProperty("priceXu");
+    expect(items[0]).toHaveProperty("unlockLevel");
+  });
+
+  it("should reject buyItem when player wallet has insufficient gold", async () => {
+    const mockPrisma = {
+      $transaction: vi.fn().mockImplementation(async (cb) => {
+        const tx = {
+          player: {
+            findUnique: vi.fn().mockResolvedValue({
+              id: "p_1",
+              level: 1,
+              wallet: { gold: 0n }, // 0 Xu
+            }),
+          },
+        };
+        return cb(tx);
+      }),
+    };
+
+    const service = new ShopService(mockPrisma as any);
+
+    await expect(
+      service.buyItem("p_1", {
+        itemCode: "seed_wheat", // 5 Xu
+        quantity: 1,
+        currencyType: "GOLD",
+      }),
+    ).rejects.toThrow(/Số dư Xu không đủ/);
+  });
+});

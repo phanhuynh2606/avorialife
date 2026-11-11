@@ -1,0 +1,65 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  UseGuards,
+  Headers,
+} from "@nestjs/common";
+import {
+  ShopBuyRequest,
+  ShopBuyRequestSchema,
+  ShopSellRequest,
+  ShopSellRequestSchema,
+} from "@avoria/contracts";
+import { ShopService } from "./shop.service";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { JwtPayload } from "../auth/strategies/jwt.strategy";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+
+@Controller("v1/shop")
+@UseGuards(JwtAuthGuard)
+export class ShopController {
+  constructor(private readonly shopService: ShopService) {}
+
+  // Lấy danh sách hạt giống và vật phẩm bày bán
+  @Get("items")
+  public async getAvailableItems() {
+    const items = await this.shopService.getAvailableItems();
+    return {
+      success: true,
+      data: items,
+    };
+  }
+
+  // Mua hạt giống/vật phẩm bằng Xu hoặc Lượng
+  @Post("buy")
+  public async buyItem(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ShopBuyRequestSchema))
+    body: ShopBuyRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    const result = await this.shopService.buyItem(user.playerId, body);
+    return {
+      success: true,
+      data: result,
+      idempotencyKey: idempotencyKey || null,
+    };
+  }
+
+  // Bán nông sản trong túi đồ lấy Xu
+  @Post("sell")
+  public async sellItem(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ShopSellRequestSchema))
+    body: ShopSellRequest,
+  ) {
+    const result = await this.shopService.sellItem(user.playerId, body);
+    return {
+      success: true,
+      data: result,
+    };
+  }
+}
