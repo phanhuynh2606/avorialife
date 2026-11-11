@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@avoria/database";
 import { UpdateCharacterAppearance } from "@avoria/contracts";
-import { calculateLazyEnergyRecovery } from "@avoria/game-config";
+import { getEffectiveEnergy } from "../../common/player-state";
 
 @Injectable()
 export class CharacterService {
@@ -30,20 +30,8 @@ export class CharacterService {
       throw new NotFoundException("Không tìm thấy thông tin người chơi");
     }
 
-    // Tự động hồi thể lực dựa trên thời gian offline (+1/5p, offline >= 6h hồi đầy)
-    const { newEnergy, recovered } = calculateLazyEnergyRecovery(
-      player.energy,
-      player.maxEnergy,
-      player.updatedAt,
-    );
-
-    if (recovered > 0) {
-      await this.prisma.player.update({
-        where: { id: playerId },
-        data: { energy: newEnergy },
-      });
-      player.energy = newEnergy;
-    }
+    // Thể lực hiển thị đã cộng phần hồi tự nhiên; giá trị lưu DB chỉ đổi khi người chơi tiêu/hồi
+    player.energy = getEffectiveEnergy(player).newEnergy;
 
     return {
       player: {

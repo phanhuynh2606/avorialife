@@ -35,12 +35,7 @@ export async function applyLedger(
   reference: LedgerReference | null,
   idempotencyKey: string,
 ): Promise<{ gold: bigint; gems: bigint }> {
-  const existing = await tx.ledgerTransaction.findUnique({
-    where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
-  });
-  if (existing) throw new LedgerReplayError(idempotencyKey);
-
-  // 2 request cùng key chạy song song đều qua findUnique; UNIQUE chặn cái sau (P2002)
+  // Retry/song song cùng key: UNIQUE(player_id, idempotency_key) chặn lần sau (P2002)
   const ledgerTx = await tx.ledgerTransaction
     .create({
       data: {

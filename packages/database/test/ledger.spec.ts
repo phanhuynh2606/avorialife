@@ -12,15 +12,13 @@ function fakeTx(gold: bigint) {
   const entries: any[] = [];
   const tx: any = {
     ledgerTransaction: {
-      findUnique: async ({ where }: any) =>
-        txs.find(
-          (t) =>
-            t.idempotencyKey === where.playerId_idempotencyKey.idempotencyKey,
-        ) ?? null,
-      create: async ({ data }: any) => (
-        txs.push({ id: `t${txs.length}`, ...data }),
-        txs.at(-1)
-      ),
+      // Giống UNIQUE(player_id, idempotency_key) của DB: trùng key thì ném P2002
+      create: async ({ data }: any) => {
+        if (txs.some((t) => t.idempotencyKey === data.idempotencyKey))
+          throw Object.assign(new Error("unique"), { code: "P2002" });
+        txs.push({ id: `t${txs.length}`, ...data });
+        return txs.at(-1);
+      },
     },
     wallet: {
       findUniqueOrThrow: async () => ({ ...wallet }),

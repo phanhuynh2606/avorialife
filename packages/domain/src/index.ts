@@ -1,7 +1,7 @@
 export * from "./onboarding";
 export * from "./farming";
 
-import { DEFAULT_GAME_CONFIG } from "@avoria/game-config";
+import { PLAYER_BASE_SPEED } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";
 
 export interface Position {
@@ -14,7 +14,7 @@ export function validatePlayerMovement(
   currentPos: Position,
   targetPos: Position,
   elapsedSeconds: number,
-  speed = DEFAULT_GAME_CONFIG.playerBaseSpeed,
+  speed = PLAYER_BASE_SPEED,
 ): { valid: boolean; maxAllowedDistance: number; actualDistance: number } {
   if (elapsedSeconds <= 0) {
     throw new ValidationError("Elapsed time must be greater than zero");

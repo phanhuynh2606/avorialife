@@ -22,6 +22,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { requireIdempotencyKey } from "../../common/idempotency";
 
 @Controller(ApiRoutes.SHOP.BASE)
 @UseGuards(JwtAuthGuard)
@@ -35,10 +36,7 @@ export class ShopController {
   @Get(ApiRoutes.SHOP.ITEMS)
   public async getAvailableItems() {
     const items = await this.shopService.getAvailableItems();
-    return {
-      success: true,
-      data: items,
-    };
+    return items;
   }
 
   // Mua hạt giống/vật phẩm bằng Xu hoặc Lượng
@@ -49,16 +47,11 @@ export class ShopController {
     body: ShopBuyRequest,
     @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    const result = await this.shopService.buyItem(
+    return await this.shopService.buyItem(
       user.playerId,
       body,
-      idempotencyKey,
+      requireIdempotencyKey(idempotencyKey),
     );
-    return {
-      success: true,
-      data: result,
-      idempotencyKey: idempotencyKey || null,
-    };
   }
 
   // Bán nông sản trong túi đồ lấy Xu
@@ -67,17 +60,18 @@ export class ShopController {
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShopSellRequestSchema))
     body: ShopSellRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    const result = await this.shopService.sellItem(user.playerId, body);
+    return await this.shopService.sellItem(
+      user.playerId,
+      body,
+      requireIdempotencyKey(idempotencyKey),
+    );
     await this.questService.track(
       user.playerId,
       QuestEvents.SELL,
       body.quantity,
     );
-    return {
-      success: true,
-      data: result,
-    };
   }
 
   // Mua và ăn ngay đồ ăn Tiệm tiện lợi (giới hạn SHOP_MEALS_DAILY_LIMIT bữa/ngày)
@@ -86,12 +80,13 @@ export class ShopController {
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShopEatRequestSchema))
     body: ShopEatRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    const result = await this.shopService.eatMeal(user.playerId, body);
+    return await this.shopService.eatMeal(
+      user.playerId,
+      body,
+      requireIdempotencyKey(idempotencyKey),
+    );
     await this.questService.track(user.playerId, QuestEvents.EAT);
-    return {
-      success: true,
-      data: result,
-    };
   }
 }

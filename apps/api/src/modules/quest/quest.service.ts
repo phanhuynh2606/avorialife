@@ -101,7 +101,7 @@ export class QuestService {
           name: q.name,
           progress,
           target: q.target,
-          rewardXu: q.rewardXu,
+          rewardXu: q.rewardXu ?? 0,
           claimable: progress >= q.target && !r?.claimedAt,
           claimed: !!r?.claimedAt,
         };

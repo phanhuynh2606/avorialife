@@ -1,8 +1,9 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
 import { INVENTORY_CONFIG } from "@avoria/game-config";
+import { lockPlayerRow } from "./player-state";
 
-type Tx = Prisma.TransactionClient | any;
+type Tx = Prisma.TransactionClient;
 
 export interface ItemDefInput {
   code: string;
@@ -19,6 +20,8 @@ export async function addInventoryItem(
   def: ItemDefInput,
   quantity: number,
 ) {
+  // Khóa người chơi để 2 request song song không chọn trùng 1 ô trống
+  await lockPlayerRow(tx, playerId);
   const itemDef = await tx.itemDefinition.upsert({
     where: { code: def.code },
     create: {
@@ -109,6 +112,7 @@ export async function removeInventoryItem(
   code: string,
   quantity: number,
 ) {
+  await lockPlayerRow(tx, playerId);
   let remaining = quantity;
   const stacks = await tx.inventoryItem.findMany({
     where: { playerId, storageType: "INVENTORY", itemDefinition: { code } },

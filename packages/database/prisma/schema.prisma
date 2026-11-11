@@ -41,11 +41,13 @@ model Player {
   displayName String  @map("display_name")
 
   // Progression & Vitality Stats (unified single energy bar 0-100)
-  level      Int    @default(1)
-  currentXp  BigInt @default(0) @map("current_xp")
-  energy     Int    @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
-  maxEnergy  Int    @default(100) @map("max_energy")
-  reputation Int    @default(0)
+  level           Int      @default(1)
+  currentXp       BigInt   @default(0) @map("current_xp")
+  energy          Int      @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
+  maxEnergy       Int      @default(100) @map("max_energy")
+  // Mốc tính hồi Thể lực tự nhiên; tách khỏi updated_at để cập nhật khác không làm mất phần đang hồi
+  energyUpdatedAt DateTime @default(now()) @map("energy_updated_at")
+  reputation      Int      @default(0)
 
   // Giới hạn bữa mua ở Tiệm tiện lợi; reset_at = đầu ngày game (00:00 UTC+7) của lần đếm
   shopMealsToday   Int       @default(0) @map("shop_meals_today")

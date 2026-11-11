@@ -8,6 +8,7 @@ import {
 import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 import { addInventoryItem } from "../../../common/inventory";
+import { changeEnergy, getEffectiveEnergy } from "../../../common/player-state";
 
 @Injectable()
 export class PrismaFarmingRepository implements FarmingRepository {
@@ -33,7 +34,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: player.energy,
+        energy: getEffectiveEnergy(player).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
         gold: player.wallet?.gold ?? 0n,
@@ -85,7 +86,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: player.energy,
+        energy: getEffectiveEnergy(player).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
       },
@@ -138,11 +139,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
           });
         }
 
-        // Trừ thể lực người chơi
-        const updatedPlayer = await tx.player.update({
-          where: { id: params.playerId },
-          data: { energy: { decrement: params.energyCost } },
-        });
+        // Trừ thể lực người chơi (đã cộng phần hồi tự nhiên, khóa dòng người chơi)
+        const updatedPlayer = {
+          energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+        };
 
         // Cập nhật ô đất
         const updatedPlot = await tx.farmPlot.update({
@@ -190,10 +190,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
+        await changeEnergy(tx, params.playerId, -params.energyCost);
         const updatedPlayer = await tx.player.update({
           where: { id: params.playerId },
           data: {
-            energy: { decrement: params.energyCost },
             level: params.newLevel,
             currentXp: params.newXp,
             reputation: { increment: params.reputationGained },
@@ -261,10 +261,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
         );
 
         // Cập nhật người chơi
+        await changeEnergy(tx, params.playerId, -params.energyCost);
         const updatedPlayer = await tx.player.update({
           where: { id: params.playerId },
           data: {
-            energy: { decrement: params.energyCost },
             level: params.newLevel,
             currentXp: params.newXp,
             reputation: { increment: params.reputationGained },
@@ -315,10 +315,9 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        const updatedPlayer = await tx.player.update({
-          where: { id: params.playerId },
-          data: { energy: { decrement: params.energyCost } },
-        });
+        const updatedPlayer = {
+          energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+        };
 
         const updatedPlot = await tx.farmPlot.update({
           where: {
@@ -362,14 +361,9 @@ export class PrismaFarmingRepository implements FarmingRepository {
         throw new Error("Không tìm thấy người chơi hoặc nông trại");
       }
 
-      if (player.energy < params.energyCost) {
-        throw new Error("Không đủ thể lực để khai hoang");
-      }
-
-      const updatedPlayer = await tx.player.update({
-        where: { id: params.playerId },
-        data: { energy: { decrement: params.energyCost } },
-      });
+      const updatedPlayer = {
+        energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+      };
 
       // Key theo plotIndex: mỗi ô chỉ khai hoang được 1 lần nên tự idempotent
       const updatedWallet = await applyLedger(

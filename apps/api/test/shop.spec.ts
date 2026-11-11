@@ -1,0 +1,160 @@
+import { describe, it, expect, vi } from "vitest";
+import { ShopService } from "../src/modules/shop/shop.service";
+
+const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
+const dayStart = new Date("2026-11-11T17:00:00Z");
+
+// Transaction giả: đủ cho lockPlayer, changeEnergy, applyLedger và addInventoryItem
+function fakeTx(player: Record<string, unknown>, gold = 1000n) {
+  const p = {
+    id: "p_1",
+    level: 5,
+    energy: 50,
+    maxEnergy: 100,
+    energyUpdatedAt: now,
+    shopMealsToday: 0,
+    shopMealsResetAt: null,
+    ...player,
+  };
+  const wallet = { gold, gems: 0 };
+  return {
+    $queryRaw: vi.fn(),
+    player: {
+      findUnique: vi.fn(async () => ({ ...p })),
+      update: vi.fn(async ({ data }: any) => Object.assign(p, data)),
+    },
+    ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "t1" }) },
+    ledgerEntry: { create: vi.fn() },
+    wallet: {
+      findUniqueOrThrow: vi.fn(async () => ({ ...wallet })),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        if (where.gold?.gte !== undefined && wallet.gold < where.gold.gte)
+          return { count: 0 };
+        wallet.gold += data.gold.increment ?? -data.gold.decrement;
+        return { count: 1 };
+      }),
+    },
+    itemDefinition: {
+      upsert: vi.fn().mockResolvedValue({ id: "d1", maxStack: 99 }),
+    },
+    inventoryItem: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+  };
+}
+
+const serviceFor = (tx: any, redis?: any) =>
+  new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, redis);
+
+describe("API: ShopService", () => {
+  it("lists crops in the town shop with unlock level and prices", async () => {
+    const items = await new ShopService({} as any).getAvailableItems();
+    expect(items.find((i) => i.code === "seed_wheat")).toMatchObject({
+      priceXu: 5,
+      unlockLevel: 1,
+    });
+  });
+
+  it("rejects buying when the wallet has insufficient gold", async () => {
+    const tx = fakeTx({}, 0n);
+    await expect(
+      serviceFor(tx).buyItem(
+        "p_1",
+        { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
+        "k1",
+      ),
+    ).rejects.toThrow(/không đủ/);
+    expect(tx.inventoryItem.create).not.toHaveBeenCalled();
+  });
+
+  it("returns the cached result when the idempotency key is repeated", async () => {
+    const cached = { itemCode: "seed_wheat", quantity: 1, remainingGold: 95 };
+    const redis = {
+      get: vi.fn().mockResolvedValue(JSON.stringify(cached)),
+      set: vi.fn(),
+    };
+    const prisma = { $transaction: vi.fn() };
+    const res = await new ShopService(prisma as any, redis as any).buyItem(
+      "p_1",
+      { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
+      "k1",
+    );
+    expect(res).toEqual(cached);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects selling items with 0 price or non-tradeable", async () => {
+    const tx = fakeTx({});
+    tx.inventoryItem.findFirst.mockResolvedValue({
+      id: "i1",
+      quantity: 5,
+      itemDefinition: { sellPriceGold: 0n, isTradeable: true },
+    });
+    await expect(
+      serviceFor(tx).sellItem(
+        "p_1",
+        {
+          inventoryItemId: "00000000-0000-0000-0000-000000000001",
+          quantity: 1,
+        },
+        "k1",
+      ),
+    ).rejects.toThrow(/không thể bán/);
+  });
+});
+
+describe("API: ShopService.eatMeal", () => {
+  it("eats, caps energy at max and counts the meal", async () => {
+    const tx = fakeTx({ energy: 90 });
+    const res = await serviceFor(tx).eatMeal(
+      "p_1",
+      { mealCode: "meal_sandwich" },
+      "k1",
+      now,
+    );
+    expect(res.energy).toBe(100);
+    expect(res.mealsLeft).toBe(2);
+    expect(tx.player.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { shopMealsToday: 1, shopMealsResetAt: dayStart },
+      }),
+    );
+  });
+
+  it("rejects the 4th meal of the same game day", async () => {
+    const tx = fakeTx({ shopMealsToday: 3, shopMealsResetAt: dayStart });
+    await expect(
+      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+    ).rejects.toThrow(/đã mua đủ 3 bữa/);
+  });
+
+  it("resets the counter on a new game day", async () => {
+    const tx = fakeTx({
+      shopMealsToday: 3,
+      shopMealsResetAt: new Date("2026-11-10T17:00:00Z"),
+    });
+    const res = await serviceFor(tx).eatMeal(
+      "p_1",
+      { mealCode: "meal_yogurt" },
+      "k1",
+      now,
+    );
+    expect(res.mealsToday).toBe(1);
+  });
+
+  it("counts natural recovery before deciding the player is full", async () => {
+    // 96 điểm + 20 phút (+4) = đầy → từ chối và không trừ Xu
+    const tx = fakeTx({
+      energy: 96,
+      energyUpdatedAt: new Date(now.getTime() - 20 * 60_000),
+    });
+    await expect(
+      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+    ).rejects.toThrow(/Thể lực đã đầy/);
+    expect(tx.wallet.updateMany).not.toHaveBeenCalled();
+  });
+});

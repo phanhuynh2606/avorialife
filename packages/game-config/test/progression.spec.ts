@@ -153,3 +153,13 @@ describe("Quests config", () => {
     });
   });
 });
+
+describe("calculateLazyEnergyRecovery anchor", () => {
+  it("keeps partial recovery progress by advancing the anchor only by whole points", () => {
+    const t0 = new Date(1700000000000);
+    const now = new Date(t0.getTime() + 12 * 60 * 1000); // 12 phút = +2 điểm, dư 2 phút
+    const res = calculateLazyEnergyRecovery(50, 100, t0, now);
+    expect(res.newEnergy).toBe(52);
+    expect(res.anchor.getTime()).toBe(t0.getTime() + 10 * 60 * 1000);
+  });
+});

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const MAX_LEVEL_CAP = 50;
 
 /**
@@ -303,7 +301,8 @@ export interface QuestDefinition {
   name: string;
   event: QuestEvent;
   target: number;
-  rewardXu: number;
+  /** Chỉ nhiệm vụ tân thủ có thưởng riêng; nhiệm vụ ngày gộp vào DAILY_BONUS. */
+  rewardXu?: number;
 }
 
 export const TUTORIAL_QUESTS: QuestDefinition[] = [
@@ -351,35 +350,30 @@ export const DAILY_QUEST_POOL: QuestDefinition[] = [
     name: "Thu hoạch 10 lần",
     event: "harvest",
     target: 10,
-    rewardXu: 0,
   },
   {
     code: "daily_care",
     name: "Chăm sóc đất 5 lần",
     event: "care",
     target: 5,
-    rewardXu: 0,
   },
   {
     code: "daily_plant",
     name: "Gieo 10 hạt giống",
     event: "plant",
     target: 10,
-    rewardXu: 0,
   },
   {
     code: "daily_sell",
     name: "Bán 10 nông sản",
     event: "sell",
     target: 10,
-    rewardXu: 0,
   },
   {
     code: "daily_eat",
     name: "Ăn 1 bữa ở Tiệm tiện lợi",
     event: "eat",
     target: 1,
-    rewardXu: 0,
   },
 ];
 export const DAILY_QUESTS_PER_DAY = 4;
@@ -428,27 +422,30 @@ export const PLOT_MILESTONES: {
   rewardXu: 10 * (plots - 6),
 }));
 
-// Tính toán thể lực hồi phục tự nhiên (+1 điểm mỗi 5 phút hoặc đầy 100 nếu offline >= 6h)
+/**
+ * Thể lực hồi tự nhiên (+1 mỗi NATURAL_RECOVER_MINUTES, offline ≥ OVERNIGHT_HOURS thì đầy).
+ * `anchor` là mốc tính tiếp: chỉ tiến theo số điểm đã hồi để không mất phần đang hồi dở.
+ */
 export function calculateLazyEnergyRecovery(
   currentEnergy: number,
   maxEnergy: number,
   lastTimestamp: Date,
   now = new Date(),
-): { newEnergy: number; recovered: number } {
-  if (currentEnergy >= maxEnergy) {
-    return { newEnergy: currentEnergy, recovered: 0 };
-  }
-
+): { newEnergy: number; recovered: number; anchor: Date } {
   const elapsedMs = now.getTime() - lastTimestamp.getTime();
-  if (elapsedMs <= 0) {
-    return { newEnergy: currentEnergy, recovered: 0 };
+  if (currentEnergy >= maxEnergy || elapsedMs <= 0) {
+    return {
+      newEnergy: currentEnergy,
+      recovered: 0,
+      anchor: currentEnergy >= maxEnergy ? now : lastTimestamp,
+    };
   }
 
-  // Nghỉ ngơi qua đêm (offline >= 6 tiếng) hồi đầy 100% thể lực
   if (elapsedMs >= ENERGY_CONFIG.OVERNIGHT_HOURS * 3600 * 1000) {
     return {
       newEnergy: maxEnergy,
       recovered: maxEnergy - currentEnergy,
+      anchor: now,
     };
   }
 
@@ -457,26 +454,17 @@ export function calculateLazyEnergyRecovery(
     Math.floor(elapsedMs / intervalMs),
     maxEnergy - currentEnergy,
   );
-
+  const newEnergy = currentEnergy + recovered;
   return {
-    newEnergy: currentEnergy + recovered,
+    newEnergy,
     recovered,
+    anchor:
+      newEnergy >= maxEnergy
+        ? now
+        : new Date(lastTimestamp.getTime() + recovered * intervalMs),
   };
 }
 
-export const GameConfigSchema = z.object({
-  version: z.string(),
-  playerBaseSpeed: z.number().positive(),
-  startingPlotsCount: z.number().int().positive(),
-  serverTickRateHz: z.number().int().positive(),
-});
-
-export type GameConfig = z.infer<typeof GameConfigSchema>;
-
-export const DEFAULT_GAME_CONFIG: GameConfig = {
-  version: "1.2.0-unified-progression",
-  playerBaseSpeed: 100,
-  startingPlotsCount: STARTING_STATE.PLOTS,
-  serverTickRateHz: 15,
-};
+// Tốc độ đi bộ cơ sở (đơn vị/giây) server dùng để chặn di chuyển bất thường
+export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";

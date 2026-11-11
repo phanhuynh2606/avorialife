@@ -18,7 +18,7 @@ export class QuestController {
   // Danh sách nhiệm vụ tân thủ, nhiệm vụ ngày và mốc khai hoang kèm tiến độ
   @Get()
   public async list(@CurrentUser() user: JwtPayload) {
-    return { success: true, data: await this.questService.list(user.playerId) };
+    return await this.questService.list(user.playerId);
   }
 
   // Nhận thưởng Xu của 1 nhiệm vụ đã hoàn thành
@@ -28,9 +28,6 @@ export class QuestController {
     @Body(new ZodValidationPipe(QuestClaimRequestSchema))
     body: QuestClaimRequest,
   ) {
-    return {
-      success: true,
-      data: await this.questService.claim(user.playerId, body.questCode),
-    };
+    return await this.questService.claim(user.playerId, body.questCode);
   }
 }
