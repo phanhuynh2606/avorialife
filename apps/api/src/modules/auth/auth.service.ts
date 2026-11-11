@@ -64,7 +64,10 @@ export class AuthService {
       return {
         ...tokens,
         account: onboarded.account,
-        player: onboarded.player,
+        player: {
+          ...onboarded.player,
+          currentXp: onboarded.player.currentXp.toString(),
+        },
         character: onboarded.character,
         wallet: {
           gold: onboarded.wallet.gold.toString(),
@@ -130,8 +133,10 @@ export class AuthService {
         username: account.player.username,
         displayName: account.player.displayName,
         level: account.player.level,
+        currentXp: account.player.currentXp.toString(),
         energy: account.player.energy,
         maxEnergy: account.player.maxEnergy,
+        reputation: account.player.reputation,
       },
       character: account.player.character,
       wallet: account.player.wallet
@@ -156,6 +161,7 @@ export class AuthService {
         secret: refreshSecret,
       });
 
+      // 1. Kiểm tra session còn hiệu lực trên Redis
       const isValid = await this.redisTokenService.validateRefreshToken(
         decoded.sub,
         refreshToken,
@@ -165,12 +171,24 @@ export class AuthService {
         throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã bị thu hồi");
       }
 
+      // 2. Kiểm tra trạng thái tài khoản thực tế trong DB
+      const account = await this.prisma.account.findUnique({
+        where: { id: decoded.sub },
+        select: { status: true },
+      });
+
+      if (!account || account.status !== "ACTIVE") {
+        await this.redisTokenService.revokeRefreshToken(decoded.sub);
+        throw new UnauthorizedException("Tài khoản của bạn đã bị khóa hoặc không hoạt động");
+      }
+
       return await this.generateTokens(
         decoded.sub,
         decoded.playerId,
         decoded.username,
       );
-    } catch {
+    } catch (err: any) {
+      if (err instanceof UnauthorizedException) throw err;
       throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã hết hạn");
     }
   }

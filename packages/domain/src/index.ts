@@ -19,12 +19,15 @@ export function validatePlayerMovement(
     throw new ValidationError("Elapsed time must be greater than zero");
   }
 
+  // Giới hạn trần thời gian trễ 2.0 giây để chống hack gửi thời gian trễ khổng lồ nhằm dịch chuyển tức thời
+  const boundedElapsedSeconds = Math.min(elapsedSeconds, 2.0);
+
   const dx = targetPos.x - currentPos.x;
   const dy = targetPos.y - currentPos.y;
   const actualDistance = Math.hypot(dx, dy);
 
-  // 10% tolerance for network jitter
-  const maxAllowedDistance = speed * elapsedSeconds * 1.1;
+  // 10% dung sai độ trễ mạng (jitter)
+  const maxAllowedDistance = speed * boundedElapsedSeconds * 1.1;
   const valid = actualDistance <= maxAllowedDistance;
 
   return {

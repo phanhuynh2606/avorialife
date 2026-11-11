@@ -124,8 +124,10 @@ export class PrismaPlayerOnboardingRepository
           username: player.username,
           displayName: player.displayName,
           level: player.level,
+          currentXp: player.currentXp,
           energy: player.energy,
           maxEnergy: player.maxEnergy,
+          reputation: player.reputation,
         },
         character: {
           id: character.id,

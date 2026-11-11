@@ -14,9 +14,11 @@
     "@avoria/contracts": "workspace:*",
     "@avoria/domain": "workspace:*",
     "@avoria/shared": "workspace:*",
+    "jsonwebtoken": "^9.0.3",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.13.5",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"

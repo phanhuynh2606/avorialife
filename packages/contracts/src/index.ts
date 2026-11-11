@@ -32,6 +32,8 @@ export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
 export const AuthResponseSchema = z.object({
   accessToken: z.string().min(1),
+  refreshToken: z.string().min(1).optional(),
+  expiresIn: z.number().int().optional(),
   account: z.object({
     id: AccountIdSchema,
     email: z.string().email(),
@@ -42,6 +44,7 @@ export const AuthResponseSchema = z.object({
     username: z.string(),
     displayName: z.string(),
     level: z.number().int().positive(),
+    currentXp: z.string().optional(),
     energy: z.number().int().min(0).max(100),
     maxEnergy: z.number().int().positive(),
     reputation: z.number().int(),
@@ -68,24 +71,32 @@ export const UpdateCharacterAppearanceSchema = CharacterAppearanceSchema.partial
 export type UpdateCharacterAppearance = z.infer<typeof UpdateCharacterAppearanceSchema>;
 
 export const PlayerProfileSchema = z.object({
-  id: PlayerIdSchema,
-  accountId: AccountIdSchema,
-  username: z.string(),
-  displayName: z.string(),
-  level: z.number().int(),
-  currentXp: z.string(), // Chuỗi biểu diễn BigInt an toàn qua JSON
-  energy: z.number().int(),
-  maxEnergy: z.number().int(),
-  reputation: z.number().int(),
-  character: CharacterAppearanceSchema.optional(),
+  player: z.object({
+    id: PlayerIdSchema,
+    username: z.string(),
+    displayName: z.string(),
+    level: z.number().int(),
+    currentXp: z.string(),
+    energy: z.number().int(),
+    maxEnergy: z.number().int(),
+    reputation: z.number().int(),
+  }),
+  character: CharacterAppearanceSchema.nullable().optional(),
   wallet: z
     .object({
-      gold: z.string(), // BigInt
+      gold: z.string(),
       gems: z.number().int(),
     })
+    .nullable()
     .optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  home: z
+    .object({
+      id: z.string().uuid(),
+      houseLevel: z.number().int(),
+      plots: z.array(z.any()).optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 

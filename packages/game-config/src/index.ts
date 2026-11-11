@@ -1,43 +1,67 @@
 import { z } from "zod";
 
-// =============================================================
-// Progression Curve & Milestones Configuration (Level 1 -> 20)
-// =============================================================
-export interface LevelMilestone {
-  level: number;
-  xpRequired: number; // XP tích lũy để lên cấp này từ cấp trước
-  unlockedPlotCount: number; // Tổng số ô đất được sở hữu tại cấp này
-  unlockedFeatures: string[];
-}
-
-export const LEVEL_MILESTONES: LevelMilestone[] = [
-  { level: 1, xpRequired: 0, unlockedPlotCount: 6, unlockedFeatures: ["basic_farm", "city_walk", "inventory_50"] },
-  { level: 2, xpRequired: 100, unlockedPlotCount: 6, unlockedFeatures: ["plot_care_water_bug_weed"] },
-  { level: 3, xpRequired: 200, unlockedPlotCount: 8, unlockedFeatures: ["order_board"] },
-  { level: 4, xpRequired: 300, unlockedPlotCount: 8, unlockedFeatures: ["visit_friend_farm"] },
-  { level: 5, xpRequired: 400, unlockedPlotCount: 10, unlockedFeatures: ["starfruit_tree"] },
-  { level: 6, xpRequired: 500, unlockedPlotCount: 10, unlockedFeatures: ["fashion_shop"] },
-  { level: 7, xpRequired: 600, unlockedPlotCount: 12, unlockedFeatures: ["chicken_coop"] },
-  { level: 8, xpRequired: 700, unlockedPlotCount: 12, unlockedFeatures: ["p2p_market"] },
-  { level: 9, xpRequired: 800, unlockedPlotCount: 16, unlockedFeatures: ["guard_dog_tier1"] },
-  { level: 10, xpRequired: 1000, unlockedPlotCount: 20, unlockedFeatures: ["house_upgrade_tier2", "home_chest"] },
-  { level: 11, xpRequired: 1200, unlockedPlotCount: 20, unlockedFeatures: ["steal_crops"] },
-  { level: 12, xpRequired: 1400, unlockedPlotCount: 24, unlockedFeatures: ["cow_barn"] },
-  { level: 13, xpRequired: 1600, unlockedPlotCount: 24, unlockedFeatures: ["park_harbor"] },
-  { level: 14, xpRequired: 1800, unlockedPlotCount: 28, unlockedFeatures: ["boat_cargo"] },
-  { level: 15, xpRequired: 2000, unlockedPlotCount: 32, unlockedFeatures: ["house_upgrade_tier3", "kitchen_cooking"] },
-  { level: 16, xpRequired: 2500, unlockedPlotCount: 32, unlockedFeatures: ["upgrade_animal_capacity"] },
-  { level: 17, xpRequired: 3000, unlockedPlotCount: 36, unlockedFeatures: ["fishing_lake"] },
-  { level: 18, xpRequired: 3500, unlockedPlotCount: 40, unlockedFeatures: ["city_shipper_job"] },
-  { level: 19, xpRequired: 4000, unlockedPlotCount: 44, unlockedFeatures: ["guard_dog_tier2"] },
-  { level: 20, xpRequired: 5000, unlockedPlotCount: 48, unlockedFeatures: ["max_farm_plots_48", "title_rich_farmer"] },
-];
-
 export const MAX_LEVEL_CAP = 50;
 
 /**
- * Tính toán cộng kinh nghiệm và xử lý Soft Cap (Tràn EXP chuyển thành Danh vọng).
- * Người chơi cày liên tục từ Lv 1 đến Lv 50. Chỉ khi chạm Lv 50 thì EXP thừa mới chuyển sang Reputation.
+ * Công thức tính lượng EXP cần để thăng cấp: XP = Level * 100
+ */
+export function getRequiredXpForLevel(level: number): number {
+  return level * 100;
+}
+
+export interface LevelMilestone {
+  level: number;
+  xpRequired: number;
+  unlockedPlotCount: number;
+  unlockedFeatures: string[];
+}
+
+/**
+ * Khởi tạo bảng mốc mở khóa 50 cấp đồng bộ 100% với công thức getRequiredXpForLevel.
+ */
+function buildMilestones(): LevelMilestone[] {
+  const milestones: LevelMilestone[] = [];
+  for (let lvl = 1; lvl <= MAX_LEVEL_CAP; lvl++) {
+    // Sức chứa ô đất: bắt đầu 6 ô, mở rộng dần mỗi 2-4 cấp, tối đa 48 ô đất
+    let plots = 6;
+    if (lvl >= 20) plots = 48;
+    else if (lvl >= 17) plots = 36 + (lvl - 17) * 4;
+    else if (lvl >= 12) plots = 24 + (lvl - 12);
+    else if (lvl >= 9) plots = 16 + (lvl - 9) * 2;
+    else if (lvl >= 5) plots = 10 + (lvl - 5);
+    else if (lvl >= 3) plots = 8;
+
+    const features: string[] = [];
+    if (lvl === 1) features.push("basic_farm", "city_walk", "inventory_50");
+    if (lvl === 2) features.push("plot_care_water_bug_weed");
+    if (lvl === 3) features.push("order_board");
+    if (lvl === 5) features.push("starfruit_tree");
+    if (lvl === 7) features.push("chicken_coop");
+    if (lvl === 8) features.push("p2p_market");
+    if (lvl === 9) features.push("guard_dog_tier1");
+    if (lvl === 10) features.push("house_upgrade_tier2", "home_chest");
+    if (lvl === 11) features.push("steal_crops");
+    if (lvl === 12) features.push("cow_barn");
+    if (lvl === 15) features.push("house_upgrade_tier3", "kitchen_cooking");
+    if (lvl === 17) features.push("fishing_lake");
+    if (lvl === 18) features.push("city_shipper_job");
+    if (lvl === 20) features.push("max_farm_plots_48", "title_rich_farmer");
+    if (lvl === 50) features.push("max_level_legend_title", "statue_in_plaza");
+
+    milestones.push({
+      level: lvl,
+      xpRequired: getRequiredXpForLevel(lvl),
+      unlockedPlotCount: Math.min(plots, 48),
+      unlockedFeatures: features,
+    });
+  }
+  return milestones;
+}
+
+export const LEVEL_MILESTONES: LevelMilestone[] = buildMilestones();
+
+/**
+ * Tính toán cộng kinh nghiệm: EXP thừa khi chạm Lv 50 chuyển 1:1 sang Reputation.
  */
 export function calculateXpGain(
   currentLevel: number,
@@ -57,7 +81,7 @@ export function calculateXpGain(
   let xp = currentXp + BigInt(earnedXp);
 
   while (level < maxLevelCap) {
-    const requiredXp = BigInt(level * 100);
+    const requiredXp = BigInt(getRequiredXpForLevel(level));
     if (xp >= requiredXp) {
       xp -= requiredXp;
       level += 1;
@@ -66,7 +90,6 @@ export function calculateXpGain(
     }
   }
 
-  // Nếu vừa chạm trần cấp độ mà vẫn còn dư XP thì chuyển phần dư thành Reputation
   let reputationGained = 0;
   if (level >= maxLevelCap && xp > 0n) {
     reputationGained = Number(xp);
@@ -96,7 +119,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     name: "Lúa Mì",
     unlockLevel: 1,
     seedCostXu: 5,
-    growSeconds: 120, // 2 phút
+    growSeconds: 120,
     harvestQuantity: 2,
     sellXuPerUnit: 5,
     xpReward: 10,
@@ -106,7 +129,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     name: "Cà Rốt",
     unlockLevel: 2,
     seedCostXu: 10,
-    growSeconds: 300, // 5 phút
+    growSeconds: 300,
     harvestQuantity: 2,
     sellXuPerUnit: 10,
     xpReward: 25,
@@ -116,7 +139,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     name: "Bắp Ngô",
     unlockLevel: 3,
     seedCostXu: 15,
-    growSeconds: 600, // 10 phút
+    growSeconds: 600,
     harvestQuantity: 3,
     sellXuPerUnit: 10,
     xpReward: 45,
@@ -126,7 +149,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     name: "Cà Chua",
     unlockLevel: 4,
     seedCostXu: 25,
-    growSeconds: 1200, // 20 phút
+    growSeconds: 1200,
     harvestQuantity: 3,
     sellXuPerUnit: 18,
     xpReward: 80,
@@ -136,29 +159,23 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     name: "Dâu Tây",
     unlockLevel: 5,
     seedCostXu: 50,
-    growSeconds: 2700, // 45 phút
+    growSeconds: 2700,
     harvestQuantity: 4,
     sellXuPerUnit: 25,
     xpReward: 150,
   },
 };
 
-// =============================================================
-// Vitality & Energy Balancing
-// =============================================================
 export const ENERGY_CONFIG = {
   DEFAULT_MAX_ENERGY: 100,
   PLANT_SEED_COST: 2,
   CARE_PLOT_COST: 1,
   CARE_PLOT_XP: 2,
   HARVEST_COST: 2,
-  NATURAL_RECOVER_MINUTES: 5, // Hồi +1 energy mỗi 5 phút
-  OVERNIGHT_HOURS: 6, // Offline > 6 tiếng hồi đầy 100
+  NATURAL_RECOVER_MINUTES: 5,
+  OVERNIGHT_HOURS: 6,
 };
 
-// =============================================================
-// Core Game Server Config Schema
-// =============================================================
 export const GameConfigSchema = z.object({
   version: z.string(),
   playerBaseSpeed: z.number().positive(),
@@ -169,7 +186,7 @@ export const GameConfigSchema = z.object({
 export type GameConfig = z.infer<typeof GameConfigSchema>;
 
 export const DEFAULT_GAME_CONFIG: GameConfig = {
-  version: "1.1.0-progression",
+  version: "1.2.0-unified-progression",
   playerBaseSpeed: 100,
   startingPlotsCount: 6,
   serverTickRateHz: 15,

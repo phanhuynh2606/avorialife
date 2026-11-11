@@ -6,19 +6,26 @@ export class RedisTokenService implements OnModuleDestroy {
   private readonly redis: Redis;
 
   constructor() {
-    const host = process.env.REDIS_HOST || "localhost";
-    const port = Number(process.env.REDIS_PORT) || 6379;
-    const password = process.env.REDIS_PASSWORD || undefined;
-    const username = process.env.REDIS_USERNAME || undefined;
+    if (process.env.REDIS_URL) {
+      this.redis = new Redis(process.env.REDIS_URL, {
+        lazyConnect: true,
+        maxRetriesPerRequest: 3,
+      });
+    } else {
+      const host = process.env.REDIS_HOST || "localhost";
+      const port = Number(process.env.REDIS_PORT) || 6379;
+      const password = process.env.REDIS_PASSWORD || undefined;
+      const username = process.env.REDIS_USERNAME || undefined;
 
-    this.redis = new Redis({
-      host,
-      port,
-      password,
-      username,
-      lazyConnect: true,
-      maxRetriesPerRequest: 3,
-    });
+      this.redis = new Redis({
+        host,
+        port,
+        password,
+        username,
+        lazyConnect: true,
+        maxRetriesPerRequest: 3,
+      });
+    }
   }
 
   private async ensureConnection(): Promise<void> {

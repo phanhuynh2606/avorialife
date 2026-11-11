@@ -1,12 +1,28 @@
 import http from "node:http";
 import { Server, Socket } from "socket.io";
+import jwt from "jsonwebtoken";
 import {
   ChatSendIntentSchema,
   PlayerMoveIntentSchema,
   RealtimeEvents,
 } from "@avoria/contracts";
+import { validatePlayerMovement, Position } from "@avoria/domain";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
+const JWT_SECRET =
+  process.env["JWT_ACCESS_SECRET"] ||
+  process.env["JWT_SECRET"] ||
+  "dev-insecure-jwt-secret-replace-in-production";
+
+interface AuthenticatedSocket extends Socket {
+  data: {
+    accountId: string;
+    playerId: string;
+    username: string;
+    currentPos?: Position;
+    lastMoveTimestamp?: number;
+  };
+}
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health" && req.method === "GET") {
@@ -31,8 +47,40 @@ const io = new Server(server, {
   },
 });
 
-io.on("connection", (socket: Socket) => {
-  console.log(`[Realtime] Client connected: ${socket.id}`);
+// Middleware xác thực JWT khi bắt tay kết nối (Handshake)
+io.use((socket: Socket, next) => {
+  const token =
+    socket.handshake.auth?.token ||
+    (socket.handshake.headers.authorization?.startsWith("Bearer ")
+      ? socket.handshake.headers.authorization.slice(7)
+      : null);
+
+  if (!token) {
+    return next(new Error("Authentication token required"));
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as {
+      sub: string;
+      playerId: string;
+      username: string;
+    };
+    socket.data = {
+      accountId: payload.sub,
+      playerId: payload.playerId,
+      username: payload.username,
+      currentPos: { x: 0, y: 0 },
+      lastMoveTimestamp: Date.now(),
+    };
+    next();
+  } catch {
+    next(new Error("Invalid or expired token"));
+  }
+});
+
+io.on("connection", (socket: AuthenticatedSocket) => {
+  const { playerId, username } = socket.data;
+  console.log(`[Realtime] Player connected: ${username} (${playerId}), socket: ${socket.id}`);
 
   socket.on(RealtimeEvents.ZONE_JOIN, (payload: { zoneId: string }) => {
     if (!payload?.zoneId) {
@@ -40,7 +88,8 @@ io.on("connection", (socket: Socket) => {
       return;
     }
     socket.join(payload.zoneId);
-    console.log(`[Realtime] Socket ${socket.id} joined zone ${payload.zoneId}`);
+    console.log(`[Realtime] Player ${username} joined zone ${payload.zoneId}`);
+
     socket.emit(RealtimeEvents.ZONE_SNAPSHOT, {
       zoneId: payload.zoneId,
       players: [],
@@ -56,10 +105,41 @@ io.on("connection", (socket: Socket) => {
       });
       return;
     }
-    // Broadcast movement to other players in the zone
-    socket.to(parse.data.zoneId).emit(RealtimeEvents.PLAYER_MOVE, {
-      playerId: socket.id,
-      ...parse.data,
+
+    const { targetX, targetY, zoneId } = parse.data;
+    const now = Date.now();
+    const currentPos = socket.data.currentPos || { x: targetX, y: targetY };
+    const elapsedSeconds = Math.max((now - (socket.data.lastMoveTimestamp || now)) / 1000, 0.05);
+
+    // Kiểm tra tính hợp lệ của di chuyển (Server-Authoritative Anti-Cheat)
+    try {
+      const validation = validatePlayerMovement(
+        currentPos,
+        { x: targetX, y: targetY },
+        elapsedSeconds,
+      );
+
+      if (!validation.valid) {
+        socket.emit(RealtimeEvents.COMMAND_ERROR, {
+          error: "Movement speed exceeded (Cheat detected)",
+        });
+        return;
+      }
+    } catch {
+      // Bỏ qua lỗi nhỏ thời gian để tránh gián đoạn
+    }
+
+    // Cập nhật vị trí hợp lệ
+    socket.data.currentPos = { x: targetX, y: targetY };
+    socket.data.lastMoveTimestamp = now;
+
+    // Phát sóng tọa độ cho người chơi khác trong cùng zone
+    socket.to(zoneId).emit(RealtimeEvents.PLAYER_MOVE, {
+      playerId,
+      username,
+      x: targetX,
+      y: targetY,
+      timestamp: now,
     });
   });
 
@@ -72,14 +152,15 @@ io.on("connection", (socket: Socket) => {
       return;
     }
     io.to(parse.data.zoneId).emit(RealtimeEvents.CHAT_MESSAGE, {
-      senderId: socket.id,
+      senderId: playerId,
+      senderName: username,
       message: parse.data.message,
       timestamp: Date.now(),
     });
   });
 
   socket.on("disconnect", () => {
-    console.log(`[Realtime] Client disconnected: ${socket.id}`);
+    console.log(`[Realtime] Player disconnected: ${username} (${playerId})`);
   });
 });
 

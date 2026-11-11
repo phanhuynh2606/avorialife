@@ -70,8 +70,10 @@ export interface OnboardedPlayerResult {
     username: string;
     displayName: string;
     level: number;
+    currentXp: bigint;
     energy: number;
     maxEnergy: number;
+    reputation: number;
   };
   character: CharacterEntity;
   wallet: {
@@ -151,15 +153,16 @@ export class RegisterPlayerUseCase {
 
   public async execute(command: RegisterPlayerCommand): Promise<OnboardedPlayerResult> {
     const { email, password, username, displayName } = command.request;
+    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedUsername = username.toLowerCase().trim();
 
     // 1. Kiểm tra email duy nhất
-    const existingEmail = await this.repository.findByEmail(email.toLowerCase());
+    const existingEmail = await this.repository.findByEmail(normalizedEmail);
     if (existingEmail) {
       throw new ConflictError("Email đã được sử dụng", "email");
     }
 
     // 2. Kiểm tra username duy nhất
-    const normalizedUsername = username.toLowerCase().trim();
     const existingUsername = await this.repository.findByUsername(normalizedUsername);
     if (existingUsername) {
       throw new ConflictError("Username đã tồn tại", "username");
@@ -173,7 +176,7 @@ export class RegisterPlayerUseCase {
 
     const createPayload: CreatePlayerData = {
       account: {
-        email: email.toLowerCase().trim(),
+        email: normalizedEmail,
         passwordHash,
       },
       player: {
