@@ -80,7 +80,9 @@ io.use((socket: Socket, next) => {
 
 io.on("connection", (socket: AuthenticatedSocket) => {
   const { playerId, username } = socket.data;
-  console.log(`[Realtime] Player connected: ${username} (${playerId}), socket: ${socket.id}`);
+  console.log(
+    `[Realtime] Player connected: ${username} (${playerId}), socket: ${socket.id}`,
+  );
 
   socket.on(RealtimeEvents.ZONE_JOIN, (payload: { zoneId: string }) => {
     if (!payload?.zoneId) {

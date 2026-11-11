@@ -9,9 +9,7 @@ import {
 } from "@avoria/domain";
 
 @Injectable()
-export class PrismaPlayerOnboardingRepository
-  implements PlayerOnboardingRepository
-{
+export class PrismaPlayerOnboardingRepository implements PlayerOnboardingRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   public async findByEmail(email: string): Promise<AccountEntity | null> {
@@ -54,107 +52,112 @@ export class PrismaPlayerOnboardingRepository
   public async createPlayerWithOnboarding(
     data: CreatePlayerData,
   ): Promise<OnboardedPlayerResult> {
-    const result = await this.prisma.$transaction(async (tx: Prisma.TransactionClient | any) => {
-      // 1. Tạo Account
-      const account = await tx.account.create({
-        data: {
-          email: data.account.email,
-          passwordHash: data.account.passwordHash,
-          status: "ACTIVE",
-        },
-      });
-
-      // 2. Tạo Player (1:1 với Account)
-      const player = await tx.player.create({
-        data: {
-          accountId: account.id,
-          username: data.player.username,
-          displayName: data.player.displayName,
-          level: data.player.level,
-          currentXp: data.player.currentXp,
-          energy: data.player.energy,
-          maxEnergy: data.player.maxEnergy,
-          reputation: data.player.reputation,
-        },
-      });
-
-      // 3. Cấp Wallet ban đầu
-      // Ví tạo rỗng rồi cấp vốn qua sổ cái để tổng ledger luôn khớp số dư
-      await tx.wallet.create({ data: { playerId: player.id } });
-      const balance = await applyLedger(
-        tx,
-        player.id,
-        [
-          { currency: "GOLD", delta: BigInt(data.wallet.initialGold) },
-          { currency: "GEMS", delta: BigInt(data.wallet.initialGems) },
-        ],
-        "OPENING_BALANCE",
-        null,
-        "opening-balance",
-      );
-      const wallet = { gold: balance.gold, gems: Number(balance.gems) };
-
-      // 4. Tạo Character ngoại hình
-      const character = await tx.character.create({
-        data: {
-          playerId: player.id,
-          gender: data.character.gender,
-          skinTone: data.character.skinTone,
-          hairStyle: data.character.hairStyle,
-          hairColor: data.character.hairColor,
-          faceExpression: data.character.faceExpression,
-        },
-      });
-
-      // 5. Cấp Home với 6 FarmPlots
-      const home = await tx.home.create({
-        data: {
-          playerId: player.id,
-          houseLevel: data.home.houseLevel,
-          plots: {
-            create: Array.from({ length: data.home.plotsCount }, (_, index) => ({
-              plotIndex: index,
-              status: "EMPTY",
-            })),
+    const result = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient | any) => {
+        // 1. Tạo Account
+        const account = await tx.account.create({
+          data: {
+            email: data.account.email,
+            passwordHash: data.account.passwordHash,
+            status: "ACTIVE",
           },
-        },
-      });
+        });
 
-      return {
-        account: {
-          id: account.id,
-          email: account.email,
-          status: account.status,
-        },
-        player: {
-          id: player.id,
-          username: player.username,
-          displayName: player.displayName,
-          level: player.level,
-          currentXp: player.currentXp,
-          energy: player.energy,
-          maxEnergy: player.maxEnergy,
-          reputation: player.reputation,
-        },
-        character: {
-          id: character.id,
-          playerId: character.playerId,
-          gender: character.gender as "MALE" | "FEMALE" | "UNSPECIFIED",
-          skinTone: character.skinTone,
-          hairStyle: character.hairStyle,
-          hairColor: character.hairColor,
-          faceExpression: character.faceExpression,
-        },
-        wallet: {
-          gold: wallet.gold,
-          gems: wallet.gems,
-        },
-        home: {
-          houseLevel: home.houseLevel,
-          initialPlotsCount: data.home.plotsCount,
-        },
-      };
-    });
+        // 2. Tạo Player (1:1 với Account)
+        const player = await tx.player.create({
+          data: {
+            accountId: account.id,
+            username: data.player.username,
+            displayName: data.player.displayName,
+            level: data.player.level,
+            currentXp: data.player.currentXp,
+            energy: data.player.energy,
+            maxEnergy: data.player.maxEnergy,
+            reputation: data.player.reputation,
+          },
+        });
+
+        // 3. Cấp Wallet ban đầu
+        // Ví tạo rỗng rồi cấp vốn qua sổ cái để tổng ledger luôn khớp số dư
+        await tx.wallet.create({ data: { playerId: player.id } });
+        const balance = await applyLedger(
+          tx,
+          player.id,
+          [
+            { currency: "GOLD", delta: BigInt(data.wallet.initialGold) },
+            { currency: "GEMS", delta: BigInt(data.wallet.initialGems) },
+          ],
+          "OPENING_BALANCE",
+          null,
+          "opening-balance",
+        );
+        const wallet = { gold: balance.gold, gems: Number(balance.gems) };
+
+        // 4. Tạo Character ngoại hình
+        const character = await tx.character.create({
+          data: {
+            playerId: player.id,
+            gender: data.character.gender,
+            skinTone: data.character.skinTone,
+            hairStyle: data.character.hairStyle,
+            hairColor: data.character.hairColor,
+            faceExpression: data.character.faceExpression,
+          },
+        });
+
+        // 5. Cấp Home với 6 FarmPlots
+        const home = await tx.home.create({
+          data: {
+            playerId: player.id,
+            houseLevel: data.home.houseLevel,
+            plots: {
+              create: Array.from(
+                { length: data.home.plotsCount },
+                (_, index) => ({
+                  plotIndex: index,
+                  status: "EMPTY",
+                }),
+              ),
+            },
+          },
+        });
+
+        return {
+          account: {
+            id: account.id,
+            email: account.email,
+            status: account.status,
+          },
+          player: {
+            id: player.id,
+            username: player.username,
+            displayName: player.displayName,
+            level: player.level,
+            currentXp: player.currentXp,
+            energy: player.energy,
+            maxEnergy: player.maxEnergy,
+            reputation: player.reputation,
+          },
+          character: {
+            id: character.id,
+            playerId: character.playerId,
+            gender: character.gender as "MALE" | "FEMALE" | "UNSPECIFIED",
+            skinTone: character.skinTone,
+            hairStyle: character.hairStyle,
+            hairColor: character.hairColor,
+            faceExpression: character.faceExpression,
+          },
+          wallet: {
+            gold: wallet.gold,
+            gems: wallet.gems,
+          },
+          home: {
+            houseLevel: home.houseLevel,
+            initialPlotsCount: data.home.plotsCount,
+          },
+        };
+      },
+    );
 
     return result;
   }

@@ -19,7 +19,10 @@ export const RegisterRequestSchema = z.object({
     .string()
     .min(3)
     .max(24)
-    .regex(/^[a-zA-Z0-9_]+$/, "Username chỉ được chứa chữ cái, số và dấu gạch dưới"),
+    .regex(
+      /^[a-zA-Z0-9_]+$/,
+      "Username chỉ được chứa chữ cái, số và dấu gạch dưới",
+    ),
   displayName: z.string().min(2).max(32),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
@@ -67,8 +70,11 @@ export const CharacterAppearanceSchema = z.object({
 });
 export type CharacterAppearance = z.infer<typeof CharacterAppearanceSchema>;
 
-export const UpdateCharacterAppearanceSchema = CharacterAppearanceSchema.partial();
-export type UpdateCharacterAppearance = z.infer<typeof UpdateCharacterAppearanceSchema>;
+export const UpdateCharacterAppearanceSchema =
+  CharacterAppearanceSchema.partial();
+export type UpdateCharacterAppearance = z.infer<
+  typeof UpdateCharacterAppearanceSchema
+>;
 
 export const PlayerProfileSchema = z.object({
   player: z.object({
@@ -159,7 +165,12 @@ export type MoveItemRequest = z.infer<typeof MoveItemRequestSchema>;
 // =============================================================
 // 4. Farming & Plot DTOs
 // =============================================================
-export const PlotStatusSchema = z.enum(["EMPTY", "GROWING", "READY", "WITHERED"]);
+export const PlotStatusSchema = z.enum([
+  "EMPTY",
+  "GROWING",
+  "READY",
+  "WITHERED",
+]);
 export type PlotStatus = z.infer<typeof PlotStatusSchema>;
 
 export const FarmPlotDtoSchema = z.object({

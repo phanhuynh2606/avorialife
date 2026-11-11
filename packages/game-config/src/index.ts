@@ -64,7 +64,12 @@ function buildMilestones(): LevelMilestone[] {
     if (lvl === 40) features.push("automatic_sprinklers");
     if (lvl === 45) features.push("magic_scarecrow");
     if (lvl === 48) features.push("tibetan_mastiff_guard_dog");
-    if (lvl === 50) features.push("max_level_legend_title", "statue_in_plaza", "golden_tree_immortal");
+    if (lvl === 50)
+      features.push(
+        "max_level_legend_title",
+        "statue_in_plaza",
+        "golden_tree_immortal",
+      );
 
     milestones.push({
       level: lvl,
@@ -86,7 +91,10 @@ export function getLevelMilestone(level: number): LevelMilestone {
 /**
  * Chi phí khai hoang ô đất mới: Giá Xu = plotIndex * 25, tiêu hao 5 Thể lực.
  */
-export function calculatePlotUnlockCost(plotIndex: number): { goldCost: number; energyCost: number } {
+export function calculatePlotUnlockCost(plotIndex: number): {
+  goldCost: number;
+  energyCost: number;
+} {
   return {
     goldCost: Math.max(0, plotIndex * 25),
     energyCost: 5,

@@ -134,7 +134,10 @@ export interface PlantCropOutput {
 export class PlantCropUseCase {
   constructor(private readonly repo: FarmingRepository) {}
 
-  async execute(input: PlantCropInput, now = new Date()): Promise<PlantCropOutput> {
+  async execute(
+    input: PlantCropInput,
+    now = new Date(),
+  ): Promise<PlantCropOutput> {
     const crop = CROPS_CONFIG[input.cropKey];
     if (!crop) {
       throw new ValidationError(`Hạt giống không tồn tại: ${input.cropKey}`);
@@ -142,7 +145,10 @@ export class PlantCropUseCase {
 
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
     if (!data) {
-      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+      throw new NotFoundError(
+        "Ô đất hoặc người chơi",
+        `${input.playerId}:${input.plotIndex}`,
+      );
     }
 
     const { player, plot, hasSeedInInventory } = data;
@@ -154,15 +160,21 @@ export class PlantCropUseCase {
     }
 
     if (player.energy < ENERGY_CONFIG.PLANT_SEED_COST) {
-      throw new ValidationError("Không đủ thể lực để gieo hạt giống (Cần 2 thể lực)");
+      throw new ValidationError(
+        "Không đủ thể lực để gieo hạt giống (Cần 2 thể lực)",
+      );
     }
 
     if (plot.status !== "EMPTY") {
-      throw new ValidationError(`Ô đất số ${input.plotIndex} đang có cây trồng, không thể gieo tiếp`);
+      throw new ValidationError(
+        `Ô đất số ${input.plotIndex} đang có cây trồng, không thể gieo tiếp`,
+      );
     }
 
     if (!hasSeedInInventory(input.cropKey)) {
-      throw new ValidationError(`Không tìm thấy hạt giống ${crop.name} trong túi đồ`);
+      throw new ValidationError(
+        `Không tìm thấy hạt giống ${crop.name} trong túi đồ`,
+      );
     }
 
     const harvestDueAt = new Date(now.getTime() + crop.growSeconds * 1000);
@@ -197,10 +209,16 @@ export interface CarePlotOutput {
 export class CarePlotUseCase {
   constructor(private readonly repo: FarmingRepository) {}
 
-  async execute(input: CarePlotInput, now = new Date()): Promise<CarePlotOutput> {
+  async execute(
+    input: CarePlotInput,
+    now = new Date(),
+  ): Promise<CarePlotOutput> {
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
     if (!data) {
-      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+      throw new NotFoundError(
+        "Ô đất hoặc người chơi",
+        `${input.playerId}:${input.plotIndex}`,
+      );
     }
 
     const { player, plot } = data;
@@ -210,11 +228,15 @@ export class CarePlotUseCase {
       plot.status !== "GROWING" ||
       (plot.harvestDueAt && now.getTime() >= plot.harvestDueAt.getTime())
     ) {
-      throw new ValidationError("Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển");
+      throw new ValidationError(
+        "Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển",
+      );
     }
 
     if (player.energy < ENERGY_CONFIG.CARE_PLOT_COST) {
-      throw new ValidationError("Không đủ thể lực để chăm sóc cây trồng (Cần 1 thể lực)");
+      throw new ValidationError(
+        "Không đủ thể lực để chăm sóc cây trồng (Cần 1 thể lực)",
+      );
     }
 
     if (input.action === "WATER" && plot.hasWater) {
@@ -274,10 +296,16 @@ export interface HarvestCropOutput {
 export class HarvestCropUseCase {
   constructor(private readonly repo: FarmingRepository) {}
 
-  async execute(input: HarvestCropInput, now = new Date()): Promise<HarvestCropOutput> {
+  async execute(
+    input: HarvestCropInput,
+    now = new Date(),
+  ): Promise<HarvestCropOutput> {
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
     if (!data) {
-      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+      throw new NotFoundError(
+        "Ô đất hoặc người chơi",
+        `${input.playerId}:${input.plotIndex}`,
+      );
     }
 
     const { player, plot } = data;
@@ -292,19 +320,25 @@ export class HarvestCropUseCase {
 
     // Server-authoritative anti-cheat: Cấm thu hoạch khi chưa đến thời điểm chín
     if (now.getTime() < plot.harvestDueAt.getTime()) {
-      const remainingSeconds = Math.ceil((plot.harvestDueAt.getTime() - now.getTime()) / 1000);
+      const remainingSeconds = Math.ceil(
+        (plot.harvestDueAt.getTime() - now.getTime()) / 1000,
+      );
       throw new ValidationError(
         `Cây trồng chưa chín, vui lòng đợi thêm ${remainingSeconds} giây`,
       );
     }
 
     if (player.energy < ENERGY_CONFIG.HARVEST_COST) {
-      throw new ValidationError("Không đủ thể lực để thu hoạch nông sản (Cần 2 thể lực)");
+      throw new ValidationError(
+        "Không đủ thể lực để thu hoạch nông sản (Cần 2 thể lực)",
+      );
     }
 
     const crop = CROPS_CONFIG[plot.cropKey];
     if (!crop) {
-      throw new ValidationError(`Dữ liệu cây trồng không xác định: ${plot.cropKey}`);
+      throw new ValidationError(
+        `Dữ liệu cây trồng không xác định: ${plot.cropKey}`,
+      );
     }
 
     const xpResult = calculateXpGain(
@@ -389,7 +423,10 @@ export class ClearPlotUseCase {
   async execute(input: ClearPlotInput): Promise<ClearPlotOutput> {
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
     if (!data) {
-      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+      throw new NotFoundError(
+        "Ô đất hoặc người chơi",
+        `${input.playerId}:${input.plotIndex}`,
+      );
     }
 
     const { player, plot } = data;
@@ -400,11 +437,15 @@ export class ClearPlotUseCase {
 
     // Chỉ dọn dẹp khi cây đã bị héo úa (WITHERED)
     if (plot.status !== "WITHERED") {
-      throw new ValidationError("Chỉ có thể cuốc bỏ cây trồng khi cây đã bị héo úa");
+      throw new ValidationError(
+        "Chỉ có thể cuốc bỏ cây trồng khi cây đã bị héo úa",
+      );
     }
 
     if (player.energy < ENERGY_CONFIG.CLEAR_WITHERED_COST) {
-      throw new ValidationError("Không đủ thể lực để dọn dẹp ô đất (Cần 1 thể lực)");
+      throw new ValidationError(
+        "Không đủ thể lực để dọn dẹp ô đất (Cần 1 thể lực)",
+      );
     }
 
     return this.repo.clearPlot({

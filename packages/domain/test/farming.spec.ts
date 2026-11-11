@@ -173,7 +173,9 @@ describe("Domain: PlantCropUseCase", () => {
     expect(result.plot.cropKey).toBe("seed_wheat");
     expect(result.plot.hasWater).toBe(true);
     // Wheat: growSeconds = 120s
-    expect(result.plot.harvestDueAt?.getTime()).toBe(now.getTime() + 120 * 1000);
+    expect(result.plot.harvestDueAt?.getTime()).toBe(
+      now.getTime() + 120 * 1000,
+    );
   });
 
   it("should reject planting when player level is insufficient for crop", async () => {
@@ -182,7 +184,11 @@ describe("Domain: PlantCropUseCase", () => {
 
     // Dâu Tây (seed_strawberry) yêu cầu Level 5
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_strawberry" }),
+      useCase.execute({
+        playerId: "p_123",
+        plotIndex: 0,
+        cropKey: "seed_strawberry",
+      }),
     ).rejects.toThrow(/chưa đạt mốc yêu cầu/);
   });
 
@@ -191,7 +197,11 @@ describe("Domain: PlantCropUseCase", () => {
     const useCase = new PlantCropUseCase(repo);
 
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+      useCase.execute({
+        playerId: "p_123",
+        plotIndex: 0,
+        cropKey: "seed_wheat",
+      }),
     ).rejects.toThrow(/Không đủ thể lực/);
   });
 
@@ -200,7 +210,11 @@ describe("Domain: PlantCropUseCase", () => {
     const useCase = new PlantCropUseCase(repo);
 
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+      useCase.execute({
+        playerId: "p_123",
+        plotIndex: 0,
+        cropKey: "seed_wheat",
+      }),
     ).rejects.toThrow(/đang có cây trồng/);
   });
 
@@ -209,7 +223,11 @@ describe("Domain: PlantCropUseCase", () => {
     const useCase = new PlantCropUseCase(repo);
 
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+      useCase.execute({
+        playerId: "p_123",
+        plotIndex: 0,
+        cropKey: "seed_wheat",
+      }),
     ).rejects.toThrow(/Không tìm thấy hạt giống/);
   });
 });
@@ -270,8 +288,13 @@ describe("Domain: CarePlotUseCase", () => {
     // Thời điểm sau khi cây chín: cấm chăm sóc để farm EXP
     const afterDue = new Date("2026-11-11T12:01:00Z");
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }, afterDue),
-    ).rejects.toThrow(/Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/);
+      useCase.execute(
+        { playerId: "p_123", plotIndex: 0, action: "WATER" },
+        afterDue,
+      ),
+    ).rejects.toThrow(
+      /Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/,
+    );
   });
 
   it("should reject care when plot is withered", async () => {
@@ -282,7 +305,9 @@ describe("Domain: CarePlotUseCase", () => {
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
-    ).rejects.toThrow(/Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/);
+    ).rejects.toThrow(
+      /Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/,
+    );
   });
 });
 
@@ -470,7 +495,15 @@ describe("Domain: ExpandPlotUseCase", () => {
     });
     // Giả lập repo đã có 6 ô
     vi.spyOn(repo, "getPlayerWithHomeAndPlots").mockResolvedValue({
-      player: { id: "p_123", level: 1, currentXp: 0n, energy: 100, maxEnergy: 100, reputation: 0, gold: 1000n },
+      player: {
+        id: "p_123",
+        level: 1,
+        currentXp: 0n,
+        energy: 100,
+        maxEnergy: 100,
+        reputation: 0,
+        gold: 1000n,
+      },
       home: { id: "home_1", houseLevel: 1 },
       plots: Array.from({ length: 6 }, (_, i) => ({
         id: `plot_${i}`,

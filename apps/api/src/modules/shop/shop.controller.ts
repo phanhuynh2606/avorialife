@@ -41,7 +41,11 @@ export class ShopController {
     body: ShopBuyRequest,
     @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    const result = await this.shopService.buyItem(user.playerId, body, idempotencyKey);
+    const result = await this.shopService.buyItem(
+      user.playerId,
+      body,
+      idempotencyKey,
+    );
     return {
       success: true,
       data: result,

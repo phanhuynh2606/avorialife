@@ -14,7 +14,9 @@ describe("Progression & XP Calculation", () => {
     expect(getRequiredXpForLevel(9)).toBe(900);
     expect(getRequiredXpForLevel(10)).toBe(5012);
     const total = (to: number) =>
-      Array.from({ length: to - 1 }, (_, i) => getRequiredXpForLevel(i + 1)).reduce((a, b) => a + b, 0);
+      Array.from({ length: to - 1 }, (_, i) =>
+        getRequiredXpForLevel(i + 1),
+      ).reduce((a, b) => a + b, 0);
     expect(total(20)).toBe(100965);
     expect(total(50)).toBe(1381648);
   });

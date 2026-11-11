@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from "@nestjs/common";
 import {
   PlantCropUseCase,
   CarePlotUseCase,
@@ -41,7 +45,11 @@ export class FarmingService {
   // Gieo hạt giống lên ô đất trống
   async plantCrop(playerId: string, plotIndex: number, cropKey: string) {
     try {
-      return await this.plantCropUseCase.execute({ playerId, plotIndex, cropKey });
+      return await this.plantCropUseCase.execute({
+        playerId,
+        plotIndex,
+        cropKey,
+      });
     } catch (error) {
       this.handleDomainError(error);
     }
@@ -50,7 +58,11 @@ export class FarmingService {
   // Chăm sóc ô đất (tưới nước, bắt sâu, nhổ cỏ)
   async carePlot(playerId: string, plotIndex: number, action: CropCareAction) {
     try {
-      return await this.carePlotUseCase.execute({ playerId, plotIndex, action });
+      return await this.carePlotUseCase.execute({
+        playerId,
+        plotIndex,
+        action,
+      });
     } catch (error) {
       this.handleDomainError(error);
     }
@@ -77,7 +89,10 @@ export class FarmingService {
   // Khai hoang ô đất mới theo mốc Level và trả phí Xu + Thể lực
   async expandPlot(playerId: string, plotIndex: number) {
     try {
-      const result = await this.expandPlotUseCase.execute({ playerId, plotIndex });
+      const result = await this.expandPlotUseCase.execute({
+        playerId,
+        plotIndex,
+      });
       return {
         ...result,
         remainingGold: result.remainingGold.toString(),

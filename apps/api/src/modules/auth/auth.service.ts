@@ -5,10 +5,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { PrismaClient } from "@avoria/database";
-import {
-  RegisterPlayerUseCase,
-  ConflictError,
-} from "@avoria/domain";
+import { RegisterPlayerUseCase, ConflictError } from "@avoria/domain";
 import {
   RegisterRequest,
   LoginRequest,
@@ -168,7 +165,9 @@ export class AuthService {
       );
 
       if (!isValid) {
-        throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã bị thu hồi");
+        throw new UnauthorizedException(
+          "Refresh token không hợp lệ hoặc đã bị thu hồi",
+        );
       }
 
       // 2. Kiểm tra trạng thái tài khoản thực tế trong DB
@@ -179,7 +178,9 @@ export class AuthService {
 
       if (!account || account.status !== "ACTIVE") {
         await this.redisTokenService.revokeRefreshToken(decoded.sub);
-        throw new UnauthorizedException("Tài khoản của bạn đã bị khóa hoặc không hoạt động");
+        throw new UnauthorizedException(
+          "Tài khoản của bạn đã bị khóa hoặc không hoạt động",
+        );
       }
 
       return await this.generateTokens(
@@ -189,7 +190,9 @@ export class AuthService {
       );
     } catch (err: any) {
       if (err instanceof UnauthorizedException) throw err;
-      throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã hết hạn");
+      throw new UnauthorizedException(
+        "Refresh token không hợp lệ hoặc đã hết hạn",
+      );
     }
   }
 

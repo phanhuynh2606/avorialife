@@ -137,7 +137,9 @@ describe("API: ShopService", () => {
       "repeat-key-123",
     );
 
-    expect(mockRedis.get).toHaveBeenCalledWith("idempotency:shop:buy:p_1:repeat-key-123");
+    expect(mockRedis.get).toHaveBeenCalledWith(
+      "idempotency:shop:buy:p_1:repeat-key-123",
+    );
     expect(result).toEqual(cachedResponse);
   });
 

@@ -43,7 +43,12 @@ export class RedisTokenService implements OnModuleDestroy {
     ttlSeconds = 7 * 24 * 3600,
   ): Promise<void> {
     await this.ensureConnection();
-    await this.redis.set(`auth:refresh:${accountId}`, refreshToken, "EX", ttlSeconds);
+    await this.redis.set(
+      `auth:refresh:${accountId}`,
+      refreshToken,
+      "EX",
+      ttlSeconds,
+    );
   }
 
   /**
@@ -71,7 +76,11 @@ export class RedisTokenService implements OnModuleDestroy {
     return this.redis.get(key);
   }
 
-  public async set(key: string, value: string, ttlSeconds: number): Promise<void> {
+  public async set(
+    key: string,
+    value: string,
+    ttlSeconds: number,
+  ): Promise<void> {
     await this.ensureConnection();
     await this.redis.set(key, value, "EX", ttlSeconds);
   }

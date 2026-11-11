@@ -1,7 +1,4 @@
-import {
-  RegisterRequest,
-  CharacterAppearance,
-} from "@avoria/contracts";
+import { RegisterRequest, CharacterAppearance } from "@avoria/contracts";
 import { DomainError } from "@avoria/shared";
 import { FarmPlotEntity } from "./farming";
 
@@ -119,7 +116,9 @@ export interface CreatePlayerData {
 export interface PlayerOnboardingRepository {
   findByEmail(email: string): Promise<AccountEntity | null>;
   findByUsername(username: string): Promise<PlayerEntity | null>;
-  createPlayerWithOnboarding(data: CreatePlayerData): Promise<OnboardedPlayerResult>;
+  createPlayerWithOnboarding(
+    data: CreatePlayerData,
+  ): Promise<OnboardedPlayerResult>;
 }
 
 export interface PasswordHasher {
@@ -147,7 +146,9 @@ export class RegisterPlayerUseCase {
     private readonly hasher: PasswordHasher,
   ) {}
 
-  public async execute(command: RegisterPlayerCommand): Promise<OnboardedPlayerResult> {
+  public async execute(
+    command: RegisterPlayerCommand,
+  ): Promise<OnboardedPlayerResult> {
     const { email, password, username, displayName } = command.request;
     const normalizedEmail = email.toLowerCase().trim();
     const normalizedUsername = username.toLowerCase().trim();
@@ -159,7 +160,8 @@ export class RegisterPlayerUseCase {
     }
 
     // 2. Kiểm tra username duy nhất
-    const existingUsername = await this.repository.findByUsername(normalizedUsername);
+    const existingUsername =
+      await this.repository.findByUsername(normalizedUsername);
     if (existingUsername) {
       throw new ConflictError("Username đã tồn tại", "username");
     }

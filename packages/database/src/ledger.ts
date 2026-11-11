@@ -64,7 +64,9 @@ export async function applyLedger(
     // Trừ có điều kiện để 2 request song song không đẩy số dư xuống âm
     const res = await tx.wallet.updateMany({
       where: delta < 0n ? { playerId, [field]: { gte: value } } : { playerId },
-      data: { [field]: delta < 0n ? { decrement: value } : { increment: value } },
+      data: {
+        [field]: delta < 0n ? { decrement: value } : { increment: value },
+      },
     });
     if (res.count === 0) throw new InsufficientBalanceError(currency);
     wallet = await tx.wallet.findUniqueOrThrow({ where: { playerId } });
