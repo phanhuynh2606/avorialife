@@ -154,6 +154,11 @@ export const ShopSellRequestSchema = z.object({
 });
 export type ShopSellRequest = z.infer<typeof ShopSellRequestSchema>;
 
+export const ShopEatRequestSchema = z.object({
+  mealCode: z.string().min(1),
+});
+export type ShopEatRequest = z.infer<typeof ShopEatRequestSchema>;
+
 export const MoveItemRequestSchema = z.object({
   sourceStorage: StorageTypeSchema,
   sourceSlot: z.number().int().min(0),

@@ -11,6 +11,8 @@ import {
   ShopBuyRequestSchema,
   ShopSellRequest,
   ShopSellRequestSchema,
+  ShopEatRequest,
+  ShopEatRequestSchema,
 } from "@avoria/contracts";
 import { ShopService } from "./shop.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -61,6 +63,20 @@ export class ShopController {
     body: ShopSellRequest,
   ) {
     const result = await this.shopService.sellItem(user.playerId, body);
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  // Mua và ăn ngay đồ ăn Tiệm tiện lợi (tối đa 3 bữa/ngày)
+  @Post("eat")
+  public async eatMeal(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ShopEatRequestSchema))
+    body: ShopEatRequest,
+  ) {
+    const result = await this.shopService.eatMeal(user.playerId, body);
     return {
       success: true,
       data: result,

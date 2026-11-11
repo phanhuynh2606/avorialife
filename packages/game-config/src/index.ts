@@ -224,6 +224,50 @@ export const ENERGY_CONFIG = {
   OVERNIGHT_HOURS: 6,
 };
 
+// Đồ ăn Tiệm tiện lợi: ăn ngay tại quầy, giới hạn 3 bữa/ngày để Xu không đổi thành Thể lực vô hạn
+export interface ShopMealConfig {
+  code: string;
+  name: string;
+  priceXu: number;
+  energy: number;
+}
+
+export const SHOP_MEALS: Record<string, ShopMealConfig> = {
+  meal_yogurt: {
+    code: "meal_yogurt",
+    name: "Sữa Chua",
+    priceXu: 15,
+    energy: 20,
+  },
+  meal_sandwich: {
+    code: "meal_sandwich",
+    name: "Bánh Mì Kẹp",
+    priceXu: 30,
+    energy: 25,
+  },
+};
+
+export const SHOP_MEALS_DAILY_LIMIT = 3;
+// Ngày game reset lúc 00:00 giờ Việt Nam (UTC+7)
+const GAME_DAY_OFFSET_MS = 7 * 3600 * 1000;
+
+export function getGameDayStart(now = new Date()): Date {
+  const day = 24 * 3600 * 1000;
+  const local = now.getTime() + GAME_DAY_OFFSET_MS;
+  return new Date(local - (local % day) - GAME_DAY_OFFSET_MS);
+}
+
+/** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
+export function getShopMealsToday(
+  mealsCount: number,
+  resetAt: Date | null,
+  now = new Date(),
+): number {
+  return resetAt && resetAt.getTime() === getGameDayStart(now).getTime()
+    ? mealsCount
+    : 0;
+}
+
 // Tính toán thể lực hồi phục tự nhiên (+1 điểm mỗi 5 phút hoặc đầy 100 nếu offline >= 6h)
 export function calculateLazyEnergyRecovery(
   currentEnergy: number,

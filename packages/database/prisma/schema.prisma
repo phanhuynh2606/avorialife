@@ -47,6 +47,10 @@ model Player {
   maxEnergy  Int    @default(100) @map("max_energy")
   reputation Int    @default(0)
 
+  // Giới hạn bữa mua ở Tiệm tiện lợi; reset_at = đầu ngày game (00:00 UTC+7) của lần đếm
+  shopMealsToday   Int       @default(0) @map("shop_meals_today")
+  shopMealsResetAt DateTime? @map("shop_meals_reset_at")
+
   // System & Social Tracking
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
   spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
@@ -108,6 +112,7 @@ model Wallet {
 enum LedgerReason {
   OPENING_BALANCE
   SHOP_BUY
+  MEAL_BUY
   HARVEST_SELL
   PLOT_EXPAND
   QUEST_REWARD

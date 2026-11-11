@@ -6,6 +6,8 @@ import {
   getLevelMilestone,
   calculateLazyEnergyRecovery,
   calculatePlotUnlockCost,
+  getGameDayStart,
+  getShopMealsToday,
 } from "../src/index";
 
 describe("Progression & XP Calculation", () => {
@@ -101,5 +103,25 @@ describe("Progression & XP Calculation", () => {
       expect(res.newEnergy).toBe(100);
       expect(res.recovered).toBe(2);
     });
+  });
+});
+
+describe("Shop meals daily limit (UTC+7 game day)", () => {
+  it("game day starts at 00:00 Vietnam time", () => {
+    // 2026-11-11 17:30 UTC = 2026-11-12 00:30 giờ VN → ngày game 12/11
+    expect(
+      getGameDayStart(new Date("2026-11-11T17:30:00Z")).toISOString(),
+    ).toBe("2026-11-11T17:00:00.000Z");
+    // 16:59 UTC vẫn là ngày 11/11 giờ VN
+    expect(
+      getGameDayStart(new Date("2026-11-11T16:59:00Z")).toISOString(),
+    ).toBe("2026-11-10T17:00:00.000Z");
+  });
+
+  it("counts meals only within the same game day", () => {
+    const now = new Date("2026-11-11T17:30:00Z");
+    expect(getShopMealsToday(3, getGameDayStart(now), now)).toBe(3);
+    expect(getShopMealsToday(3, new Date("2026-11-10T17:00:00Z"), now)).toBe(0);
+    expect(getShopMealsToday(2, null, now)).toBe(0);
   });
 });

@@ -2,12 +2,25 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ConflictException,
   Optional,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { ShopBuyRequest, ShopSellRequest } from "@avoria/contracts";
-import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
+import {
+  ShopBuyRequest,
+  ShopEatRequest,
+  ShopSellRequest,
+} from "@avoria/contracts";
+import {
+  CROPS_CONFIG,
+  CropConfig,
+  SHOP_MEALS,
+  SHOP_MEALS_DAILY_LIMIT,
+  calculateLazyEnergyRecovery,
+  getGameDayStart,
+  getShopMealsToday,
+} from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 
 @Injectable()
@@ -227,6 +240,84 @@ export class ShopService {
           quantitySold: req.quantity,
           goldEarned: Number(totalEarned),
           newGoldBalance: Number(updatedWallet.gold),
+        };
+      },
+    );
+  }
+
+  // Mua và ăn ngay tại Tiệm tiện lợi: tối đa 3 bữa/ngày game, đầy Thể lực thì từ chối không trừ Xu
+  public async eatMeal(
+    playerId: string,
+    req: ShopEatRequest,
+    now = new Date(),
+  ) {
+    const meal = SHOP_MEALS[req.mealCode];
+    if (!meal) {
+      throw new NotFoundException(
+        `Món ăn không bán ở Tiệm tiện lợi: ${req.mealCode}`,
+      );
+    }
+
+    return this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient | any) => {
+        const player = await tx.player.findUnique({ where: { id: playerId } });
+        if (!player) {
+          throw new NotFoundException("Không tìm thấy người chơi");
+        }
+
+        const mealsToday = getShopMealsToday(
+          player.shopMealsToday,
+          player.shopMealsResetAt,
+          now,
+        );
+        if (mealsToday >= SHOP_MEALS_DAILY_LIMIT) {
+          throw new BadRequestException(
+            `Hôm nay đã mua đủ ${SHOP_MEALS_DAILY_LIMIT} bữa, quay lại sau 00:00`,
+          );
+        }
+
+        const { newEnergy } = calculateLazyEnergyRecovery(
+          player.energy,
+          player.maxEnergy,
+          player.updatedAt,
+          now,
+        );
+        if (newEnergy >= player.maxEnergy) {
+          throw new BadRequestException("Thể lực đã đầy, chưa cần ăn thêm");
+        }
+
+        // Khóa lạc quan trên bộ đếm: 2 request song song không vượt được giới hạn bữa
+        const updated = await tx.player.updateMany({
+          where: {
+            id: playerId,
+            shopMealsToday: player.shopMealsToday,
+            shopMealsResetAt: player.shopMealsResetAt,
+          },
+          data: {
+            energy: Math.min(player.maxEnergy, newEnergy + meal.energy),
+            shopMealsToday: mealsToday + 1,
+            shopMealsResetAt: getGameDayStart(now),
+          },
+        });
+        if (updated.count === 0) {
+          throw new ConflictException("Yêu cầu ăn đang được xử lý, thử lại");
+        }
+
+        const wallet = await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "GOLD", delta: -BigInt(meal.priceXu) }],
+          "MEAL_BUY",
+          { type: "meal", id: meal.code },
+          `meal:${randomUUID()}`,
+        );
+
+        return {
+          mealCode: meal.code,
+          energy: Math.min(player.maxEnergy, newEnergy + meal.energy),
+          mealsToday: mealsToday + 1,
+          mealsLeft: SHOP_MEALS_DAILY_LIMIT - mealsToday - 1,
+          remainingGold: Number(wallet.gold),
         };
       },
     );

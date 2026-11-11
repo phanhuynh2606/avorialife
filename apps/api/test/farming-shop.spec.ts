@@ -172,3 +172,78 @@ describe("API: ShopService", () => {
     ).rejects.toThrow(/không thể bán/);
   });
 });
+
+describe("API: ShopService.eatMeal", () => {
+  const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
+  const dayStart = new Date("2026-11-11T17:00:00Z");
+
+  function setup(player: Record<string, unknown>) {
+    const tx = {
+      player: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "p_1",
+          energy: 50,
+          maxEnergy: 100,
+          updatedAt: now,
+          shopMealsToday: 0,
+          shopMealsResetAt: null,
+          ...player,
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      ledgerTransaction: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: "t1" }),
+      },
+      wallet: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 70n, gems: 0 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      ledgerEntry: { create: vi.fn() },
+    };
+    const prisma = { $transaction: vi.fn((cb) => cb(tx)) };
+    return { tx, service: new ShopService(prisma as any) };
+  }
+
+  it("eats, adds energy capped at max and counts the meal", async () => {
+    const { tx, service } = setup({ energy: 90 });
+    const res = await service.eatMeal(
+      "p_1",
+      { mealCode: "meal_sandwich" },
+      now,
+    );
+    expect(res.energy).toBe(100);
+    expect(res.mealsLeft).toBe(2);
+    expect(tx.player.updateMany.mock.calls[0][0].data).toMatchObject({
+      shopMealsToday: 1,
+      shopMealsResetAt: dayStart,
+    });
+  });
+
+  it("rejects the 4th meal of the same game day", async () => {
+    const { service } = setup({
+      shopMealsToday: 3,
+      shopMealsResetAt: dayStart,
+    });
+    await expect(
+      service.eatMeal("p_1", { mealCode: "meal_yogurt" }, now),
+    ).rejects.toThrow(/đã mua đủ 3 bữa/);
+  });
+
+  it("resets the counter on a new game day", async () => {
+    const { service } = setup({
+      shopMealsToday: 3,
+      shopMealsResetAt: new Date("2026-11-10T17:00:00Z"),
+    });
+    const res = await service.eatMeal("p_1", { mealCode: "meal_yogurt" }, now);
+    expect(res.mealsToday).toBe(1);
+  });
+
+  it("rejects eating at full energy without charging Xu", async () => {
+    const { tx, service } = setup({ energy: 100 });
+    await expect(
+      service.eatMeal("p_1", { mealCode: "meal_yogurt" }, now),
+    ).rejects.toThrow(/Thể lực đã đầy/);
+    expect(tx.wallet.updateMany).not.toHaveBeenCalled();
+  });
+});
