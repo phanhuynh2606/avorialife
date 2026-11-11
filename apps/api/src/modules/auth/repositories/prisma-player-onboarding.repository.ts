@@ -1,0 +1,152 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaClient } from "@avoria/database";
+import {
+  AccountEntity,
+  CreatePlayerData,
+  OnboardedPlayerResult,
+  PlayerEntity,
+  PlayerOnboardingRepository,
+} from "@avoria/domain";
+
+@Injectable()
+export class PrismaPlayerOnboardingRepository
+  implements PlayerOnboardingRepository
+{
+  constructor(private readonly prisma: PrismaClient) {}
+
+  public async findByEmail(email: string): Promise<AccountEntity | null> {
+    const account = await this.prisma.account.findUnique({
+      where: { email },
+    });
+    if (!account) return null;
+
+    return {
+      id: account.id,
+      email: account.email,
+      passwordHash: account.passwordHash,
+      status: account.status as "ACTIVE" | "BANNED" | "SUSPENDED",
+      createdAt: account.createdAt,
+      updatedAt: account.updatedAt,
+    };
+  }
+
+  public async findByUsername(username: string): Promise<PlayerEntity | null> {
+    const player = await this.prisma.player.findUnique({
+      where: { username },
+    });
+    if (!player) return null;
+
+    return {
+      id: player.id,
+      accountId: player.accountId,
+      username: player.username,
+      displayName: player.displayName,
+      level: player.level,
+      currentXp: player.currentXp,
+      energy: player.energy,
+      maxEnergy: player.maxEnergy,
+      reputation: player.reputation,
+      createdAt: player.createdAt,
+      updatedAt: player.updatedAt,
+    };
+  }
+
+  public async createPlayerWithOnboarding(
+    data: CreatePlayerData,
+  ): Promise<OnboardedPlayerResult> {
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 1. Tạo Account
+      const account = await tx.account.create({
+        data: {
+          email: data.account.email,
+          passwordHash: data.account.passwordHash,
+          status: "ACTIVE",
+        },
+      });
+
+      // 2. Tạo Player (1:1 với Account)
+      const player = await tx.player.create({
+        data: {
+          accountId: account.id,
+          username: data.player.username,
+          displayName: data.player.displayName,
+          level: data.player.level,
+          currentXp: data.player.currentXp,
+          energy: data.player.energy,
+          maxEnergy: data.player.maxEnergy,
+          reputation: data.player.reputation,
+        },
+      });
+
+      // 3. Cấp Wallet ban đầu
+      const wallet = await tx.wallet.create({
+        data: {
+          playerId: player.id,
+          gold: data.wallet.initialGold,
+          gems: data.wallet.initialGems,
+        },
+      });
+
+      // 4. Tạo Character ngoại hình
+      const character = await tx.character.create({
+        data: {
+          playerId: player.id,
+          gender: data.character.gender,
+          skinTone: data.character.skinTone,
+          hairStyle: data.character.hairStyle,
+          hairColor: data.character.hairColor,
+          faceExpression: data.character.faceExpression,
+        },
+      });
+
+      // 5. Cấp Home với 6 FarmPlots
+      const home = await tx.home.create({
+        data: {
+          playerId: player.id,
+          houseLevel: data.home.houseLevel,
+          plots: {
+            create: Array.from({ length: data.home.plotsCount }, (_, index) => ({
+              plotIndex: index,
+              status: "EMPTY",
+            })),
+          },
+        },
+      });
+
+      return {
+        account: {
+          id: account.id,
+          email: account.email,
+          status: account.status,
+        },
+        player: {
+          id: player.id,
+          username: player.username,
+          displayName: player.displayName,
+          level: player.level,
+          energy: player.energy,
+          maxEnergy: player.maxEnergy,
+        },
+        character: {
+          id: character.id,
+          playerId: character.playerId,
+          gender: character.gender as "MALE" | "FEMALE" | "UNSPECIFIED",
+          skinTone: character.skinTone,
+          hairStyle: character.hairStyle,
+          hairColor: character.hairColor,
+          faceExpression: character.faceExpression,
+        },
+        wallet: {
+          gold: wallet.gold,
+          gems: wallet.gems,
+        },
+        home: {
+          houseLevel: home.houseLevel,
+          initialPlotsCount: data.home.plotsCount,
+        },
+      };
+    });
+
+    return result;
+  }
+}

@@ -1,0 +1,224 @@
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+} from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { PrismaClient } from "@avoria/database";
+import {
+  RegisterPlayerUseCase,
+  ConflictError,
+} from "@avoria/domain";
+import {
+  RegisterRequest,
+  LoginRequest,
+  CharacterAppearance,
+} from "@avoria/contracts";
+import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-onboarding.repository";
+import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
+import { RedisTokenService } from "./services/redis-token.service";
+import { JwtPayload } from "./strategies/jwt.strategy";
+
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+@Injectable()
+export class AuthService {
+  private readonly onboardingUseCase: RegisterPlayerUseCase;
+
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly jwtService: JwtService,
+    private readonly onboardingRepo: PrismaPlayerOnboardingRepository,
+    private readonly hasher: BcryptPasswordHasher,
+    private readonly redisTokenService: RedisTokenService,
+  ) {
+    this.onboardingUseCase = new RegisterPlayerUseCase(
+      this.onboardingRepo,
+      this.hasher,
+    );
+  }
+
+  /**
+   * Đăng ký tài khoản và khởi tạo dữ liệu tân thủ.
+   */
+  public async register(
+    dto: RegisterRequest,
+    appearance?: Partial<CharacterAppearance>,
+  ) {
+    try {
+      const onboarded = await this.onboardingUseCase.execute({
+        request: dto,
+        characterAppearance: appearance,
+      });
+
+      const tokens = await this.generateTokens(
+        onboarded.account.id,
+        onboarded.player.id,
+        onboarded.player.username,
+      );
+
+      return {
+        ...tokens,
+        account: onboarded.account,
+        player: onboarded.player,
+        character: onboarded.character,
+        wallet: {
+          gold: onboarded.wallet.gold.toString(),
+          gems: onboarded.wallet.gems,
+        },
+        home: onboarded.home,
+      };
+    } catch (error) {
+      if (error instanceof ConflictError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Đăng nhập người chơi và cấp cặp Dual-Token.
+   */
+  public async login(dto: LoginRequest) {
+    const account = await this.prisma.account.findUnique({
+      where: { email: dto.email.toLowerCase().trim() },
+      include: {
+        player: {
+          include: {
+            character: true,
+            wallet: true,
+          },
+        },
+      },
+    });
+
+    if (!account || !account.player) {
+      throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
+    }
+
+    if (account.status === "BANNED") {
+      throw new UnauthorizedException("Tài khoản của bạn đã bị khóa");
+    }
+
+    const isMatch = await this.hasher.compare(
+      dto.password,
+      account.passwordHash,
+    );
+    if (!isMatch) {
+      throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
+    }
+
+    const tokens = await this.generateTokens(
+      account.id,
+      account.player.id,
+      account.player.username,
+    );
+
+    return {
+      ...tokens,
+      account: {
+        id: account.id,
+        email: account.email,
+        status: account.status,
+      },
+      player: {
+        id: account.player.id,
+        username: account.player.username,
+        displayName: account.player.displayName,
+        level: account.player.level,
+        energy: account.player.energy,
+        maxEnergy: account.player.maxEnergy,
+      },
+      character: account.player.character,
+      wallet: account.player.wallet
+        ? {
+            gold: account.player.wallet.gold.toString(),
+            gems: account.player.wallet.gems,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Làm mới Access Token thông qua Refresh Token.
+   */
+  public async refreshToken(refreshToken: string) {
+    try {
+      const refreshSecret =
+        process.env.JWT_REFRESH_SECRET ||
+        "dev-insecure-refresh-secret-replace-in-production";
+
+      const decoded = this.jwtService.verify<JwtPayload>(refreshToken, {
+        secret: refreshSecret,
+      });
+
+      const isValid = await this.redisTokenService.validateRefreshToken(
+        decoded.sub,
+        refreshToken,
+      );
+
+      if (!isValid) {
+        throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã bị thu hồi");
+      }
+
+      return await this.generateTokens(
+        decoded.sub,
+        decoded.playerId,
+        decoded.username,
+      );
+    } catch {
+      throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã hết hạn");
+    }
+  }
+
+  /**
+   * Đăng xuất và thu hồi Refresh Token trên Redis.
+   */
+  public async logout(accountId: string): Promise<void> {
+    await this.redisTokenService.revokeRefreshToken(accountId);
+  }
+
+  private async generateTokens(
+    accountId: string,
+    playerId: string,
+    username: string,
+  ): Promise<TokenPair> {
+    const payload: JwtPayload = { sub: accountId, playerId, username };
+
+    const accessSecret =
+      process.env.JWT_ACCESS_SECRET ||
+      process.env.JWT_SECRET ||
+      "dev-insecure-jwt-secret-replace-in-production";
+
+    const refreshSecret =
+      process.env.JWT_REFRESH_SECRET ||
+      "dev-insecure-refresh-secret-replace-in-production";
+
+    const accessToken = this.jwtService.sign(payload, {
+      secret: accessSecret,
+      expiresIn: "15m", // 15 phút
+    });
+
+    const refreshToken = this.jwtService.sign(payload, {
+      secret: refreshSecret,
+      expiresIn: "7d", // 7 ngày
+    });
+
+    // Lưu phiên vào Redis
+    await this.redisTokenService.storeRefreshToken(
+      accountId,
+      refreshToken,
+      7 * 24 * 3600,
+    );
+
+    return {
+      accessToken,
+      refreshToken,
+      expiresIn: 15 * 60,
+    };
+  }
+}

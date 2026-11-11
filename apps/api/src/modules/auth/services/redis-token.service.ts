@@ -1,0 +1,67 @@
+import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import Redis from "ioredis";
+
+@Injectable()
+export class RedisTokenService implements OnModuleDestroy {
+  private readonly redis: Redis;
+
+  constructor() {
+    const host = process.env.REDIS_HOST || "localhost";
+    const port = Number(process.env.REDIS_PORT) || 6379;
+    const password = process.env.REDIS_PASSWORD || undefined;
+    const username = process.env.REDIS_USERNAME || undefined;
+
+    this.redis = new Redis({
+      host,
+      port,
+      password,
+      username,
+      lazyConnect: true,
+      maxRetriesPerRequest: 3,
+    });
+  }
+
+  private async ensureConnection(): Promise<void> {
+    if (this.redis.status === "wait" || this.redis.status === "close") {
+      await this.redis.connect();
+    }
+  }
+
+  /**
+   * Lưu Refresh Token vào Redis với thời hạn TTL (mặc định 7 ngày).
+   */
+  public async storeRefreshToken(
+    accountId: string,
+    refreshToken: string,
+    ttlSeconds = 7 * 24 * 3600,
+  ): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.set(`auth:refresh:${accountId}`, refreshToken, "EX", ttlSeconds);
+  }
+
+  /**
+   * Xác thực Refresh Token có khớp với phiên đăng nhập trong Redis hay không.
+   */
+  public async validateRefreshToken(
+    accountId: string,
+    refreshToken: string,
+  ): Promise<boolean> {
+    await this.ensureConnection();
+    const storedToken = await this.redis.get(`auth:refresh:${accountId}`);
+    return storedToken === refreshToken;
+  }
+
+  /**
+   * Thu hồi phiên đăng nhập (Logout hoặc Admin Ban)
+   */
+  public async revokeRefreshToken(accountId: string): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.del(`auth:refresh:${accountId}`);
+  }
+
+  public async onModuleDestroy(): Promise<void> {
+    if (this.redis.status !== "end") {
+      await this.redis.quit();
+    }
+  }
+}
