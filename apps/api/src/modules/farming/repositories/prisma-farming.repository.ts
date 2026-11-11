@@ -5,7 +5,7 @@ import {
   FarmPlotEntity,
   CropCareAction,
 } from "@avoria/domain";
-import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
+import { CROPS_CONFIG, CropConfig, getLevelMilestone } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 
 @Injectable()
@@ -25,6 +25,29 @@ export class PrismaFarmingRepository implements FarmingRepository {
       },
     });
     if (!home) return null;
+
+    // Tự động mở rộng ô đất nếu cấp độ người chơi đã mở khóa thêm ô mới
+    const milestone = getLevelMilestone(player.level);
+    if (home.plots.length < milestone.unlockedPlotCount) {
+      const newPlotsData = [];
+      for (let i = home.plots.length; i < milestone.unlockedPlotCount; i++) {
+        newPlotsData.push({
+          homeId: home.id,
+          plotIndex: i,
+          status: "EMPTY" as const,
+        });
+      }
+      if (newPlotsData.length > 0) {
+        await this.prisma.farmPlot.createMany({
+          data: newPlotsData,
+          skipDuplicates: true,
+        });
+        home.plots = await this.prisma.farmPlot.findMany({
+          where: { homeId: home.id },
+          orderBy: { plotIndex: "asc" },
+        });
+      }
+    }
 
     return {
       player: {
@@ -339,6 +362,49 @@ export class PrismaFarmingRepository implements FarmingRepository {
         level: updatedPlayer.level,
         currentXp: updatedPlayer.currentXp,
         reputation: updatedPlayer.reputation,
+      };
+    });
+  }
+
+  public async clearPlot(params: {
+    playerId: string;
+    plotIndex: number;
+    energyCost: number;
+  }) {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient | any) => {
+      const home = await tx.home.findUnique({
+        where: { playerId: params.playerId },
+      });
+      if (!home) {
+        throw new NotFoundError("Nông trại người chơi", params.playerId);
+      }
+
+      const updatedPlayer = await tx.player.update({
+        where: { id: params.playerId },
+        data: { energy: { decrement: params.energyCost } },
+      });
+
+      const updatedPlot = await tx.farmPlot.update({
+        where: {
+          homeId_plotIndex: {
+            homeId: home.id,
+            plotIndex: params.plotIndex,
+          },
+        },
+        data: {
+          cropKey: null,
+          plantedAt: null,
+          harvestDueAt: null,
+          status: "EMPTY",
+          hasWater: false,
+          hasBug: false,
+          hasWeed: false,
+        },
+      });
+
+      return {
+        plot: this.mapPlot(updatedPlot),
+        remainingEnergy: updatedPlayer.energy,
       };
     });
   }

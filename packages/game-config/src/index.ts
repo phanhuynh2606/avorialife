@@ -22,13 +22,19 @@ export interface LevelMilestone {
 function buildMilestones(): LevelMilestone[] {
   const milestones: LevelMilestone[] = [];
   for (let lvl = 1; lvl <= MAX_LEVEL_CAP; lvl++) {
-    // Sức chứa ô đất: bắt đầu 6 ô, mở rộng dần mỗi 2-4 cấp, tối đa 48 ô đất
+    // Sức chứa ô đất cơ bản: Cấp 1 mở 6 ô, mở rộng dần theo từng mốc đến tối đa 48 ô tại Cấp 20
     let plots = 6;
     if (lvl >= 20) plots = 48;
-    else if (lvl >= 17) plots = 36 + (lvl - 17) * 4;
-    else if (lvl >= 12) plots = 24 + (lvl - 12);
-    else if (lvl >= 9) plots = 16 + (lvl - 9) * 2;
-    else if (lvl >= 5) plots = 10 + (lvl - 5);
+    else if (lvl >= 19) plots = 44;
+    else if (lvl >= 18) plots = 40;
+    else if (lvl >= 17) plots = 36;
+    else if (lvl >= 15) plots = 32;
+    else if (lvl >= 14) plots = 28;
+    else if (lvl >= 12) plots = 24;
+    else if (lvl >= 10) plots = 20;
+    else if (lvl >= 9) plots = 16;
+    else if (lvl >= 7) plots = 12;
+    else if (lvl >= 5) plots = 10;
     else if (lvl >= 3) plots = 8;
 
     const features: string[] = [];
@@ -46,7 +52,19 @@ function buildMilestones(): LevelMilestone[] {
     if (lvl === 17) features.push("fishing_lake");
     if (lvl === 18) features.push("city_shipper_job");
     if (lvl === 20) features.push("max_farm_plots_48", "title_rich_farmer");
-    if (lvl === 50) features.push("max_level_legend_title", "statue_in_plaza");
+    if (lvl === 22) features.push("bakery_pastry_shop");
+    if (lvl === 24) features.push("cargo_ships_export");
+    if (lvl === 25) features.push("cheese_dairy_factory");
+    if (lvl === 26) features.push("greenhouse_secret_garden");
+    if (lvl === 28) features.push("winery_juice_cellar");
+    if (lvl === 30) features.push("marriage_couple_farm");
+    if (lvl === 32) features.push("vip_kitchen_5star_restaurant");
+    if (lvl === 35) features.push("guild_coop_farming");
+    if (lvl === 38) features.push("train_freight_logistics");
+    if (lvl === 40) features.push("automatic_sprinklers");
+    if (lvl === 45) features.push("magic_scarecrow");
+    if (lvl === 48) features.push("tibetan_mastiff_guard_dog");
+    if (lvl === 50) features.push("max_level_legend_title", "statue_in_plaza", "golden_tree_immortal");
 
     milestones.push({
       level: lvl,
@@ -59,6 +77,11 @@ function buildMilestones(): LevelMilestone[] {
 }
 
 export const LEVEL_MILESTONES: LevelMilestone[] = buildMilestones();
+
+export function getLevelMilestone(level: number): LevelMilestone {
+  const index = Math.min(Math.max(1, level), MAX_LEVEL_CAP) - 1;
+  return LEVEL_MILESTONES[index]!;
+}
 
 /**
  * Tính toán cộng kinh nghiệm: EXP thừa khi chạm Lv 50 chuyển 1:1 sang Reputation.
@@ -177,10 +200,47 @@ export const ENERGY_CONFIG = {
   PLANT_SEED_COST: 2,
   CARE_PLOT_COST: 1,
   CARE_PLOT_XP: 2,
+  CLEAR_WITHERED_COST: 1,
   HARVEST_COST: 2,
   NATURAL_RECOVER_MINUTES: 5,
   OVERNIGHT_HOURS: 6,
 };
+
+// Tính toán thể lực hồi phục tự nhiên (+1 điểm mỗi 5 phút hoặc đầy 100 nếu offline >= 6h)
+export function calculateLazyEnergyRecovery(
+  currentEnergy: number,
+  maxEnergy: number,
+  lastTimestamp: Date,
+  now = new Date(),
+): { newEnergy: number; recovered: number } {
+  if (currentEnergy >= maxEnergy) {
+    return { newEnergy: currentEnergy, recovered: 0 };
+  }
+
+  const elapsedMs = now.getTime() - lastTimestamp.getTime();
+  if (elapsedMs <= 0) {
+    return { newEnergy: currentEnergy, recovered: 0 };
+  }
+
+  // Nghỉ ngơi qua đêm (offline >= 6 tiếng) hồi đầy 100% thể lực
+  if (elapsedMs >= ENERGY_CONFIG.OVERNIGHT_HOURS * 3600 * 1000) {
+    return {
+      newEnergy: maxEnergy,
+      recovered: maxEnergy - currentEnergy,
+    };
+  }
+
+  const intervalMs = ENERGY_CONFIG.NATURAL_RECOVER_MINUTES * 60 * 1000;
+  const recovered = Math.min(
+    Math.floor(elapsedMs / intervalMs),
+    maxEnergy - currentEnergy,
+  );
+
+  return {
+    newEnergy: currentEnergy + recovered,
+    recovered,
+  };
+}
 
 export const GameConfigSchema = z.object({
   version: z.string(),

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { calculateXpGain, getRequiredXpForLevel, MAX_LEVEL_CAP } from "../src/index";
+import {
+  calculateXpGain,
+  getRequiredXpForLevel,
+  MAX_LEVEL_CAP,
+  getLevelMilestone,
+  calculateLazyEnergyRecovery,
+} from "../src/index";
 
 describe("Progression & XP Calculation", () => {
   it("should match mathematical curve XP = level * 100", () => {
@@ -27,5 +33,52 @@ describe("Progression & XP Calculation", () => {
     expect(res.newLevel).toBe(MAX_LEVEL_CAP);
     expect(res.newXp).toBe(0n);
     expect(res.reputationGained).toBe(500);
+  });
+
+  it("should return milestone data correctly including plot unlock counts", () => {
+    const m1 = getLevelMilestone(1);
+    expect(m1.unlockedPlotCount).toBe(6);
+
+    const m10 = getLevelMilestone(10);
+    expect(m10.unlockedPlotCount).toBe(20);
+
+    const m20 = getLevelMilestone(20);
+    expect(m20.unlockedPlotCount).toBe(48);
+
+    const m50 = getLevelMilestone(50);
+    expect(m50.unlockedPlotCount).toBe(48);
+  });
+
+  describe("calculateLazyEnergyRecovery", () => {
+    it("should not recover if energy is already at max", () => {
+      const past = new Date(Date.now() - 3600 * 1000);
+      const res = calculateLazyEnergyRecovery(100, 100, past);
+      expect(res.newEnergy).toBe(100);
+      expect(res.recovered).toBe(0);
+    });
+
+    it("should recover 1 energy every 5 minutes", () => {
+      const now = new Date(1700000000000);
+      const past = new Date(1700000000000 - 15 * 60 * 1000); // 15 phút trước = +3 điểm
+      const res = calculateLazyEnergyRecovery(50, 100, past, now);
+      expect(res.newEnergy).toBe(53);
+      expect(res.recovered).toBe(3);
+    });
+
+    it("should recover full 100% energy when offline >= 6 hours", () => {
+      const now = new Date(1700000000000);
+      const past = new Date(1700000000000 - 7 * 3600 * 1000); // 7 tiếng trước
+      const res = calculateLazyEnergyRecovery(20, 100, past, now);
+      expect(res.newEnergy).toBe(100);
+      expect(res.recovered).toBe(80);
+    });
+
+    it("should not exceed maxEnergy", () => {
+      const now = new Date(1700000000000);
+      const past = new Date(1700000000000 - 20 * 60 * 1000); // 20 phút trước = +4 điểm
+      const res = calculateLazyEnergyRecovery(98, 100, past, now);
+      expect(res.newEnergy).toBe(100);
+      expect(res.recovered).toBe(2);
+    });
   });
 });

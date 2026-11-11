@@ -3,6 +3,7 @@ import {
   PlantCropUseCase,
   CarePlotUseCase,
   HarvestCropUseCase,
+  ClearPlotUseCase,
   GetHomePlotsUseCase,
   FarmingRepository,
   FarmPlotEntity,
@@ -109,6 +110,21 @@ function createMockFarmingRepo(initialOverrides?: {
         level: player.level,
         currentXp: player.currentXp,
         reputation: player.reputation,
+      };
+    },
+
+    async clearPlot(params) {
+      player.energy -= params.energyCost;
+      plot.cropKey = null;
+      plot.plantedAt = null;
+      plot.harvestDueAt = null;
+      plot.status = "EMPTY";
+      plot.hasWater = false;
+      plot.hasBug = false;
+      plot.hasWeed = false;
+      return {
+        plot,
+        remainingEnergy: player.energy,
       };
     },
   };
@@ -363,5 +379,46 @@ describe("Domain: GetHomePlotsUseCase", () => {
 
     const result = await useCase.execute("p_123", now);
     expect(result.plots[0].status).toBe("GROWING");
+  });
+});
+
+describe("Domain: ClearPlotUseCase", () => {
+  it("should clear withered plot successfully and deduct 1 energy", async () => {
+    const { repo, player } = createMockFarmingRepo({
+      plot: {
+        status: "WITHERED",
+        cropKey: "seed_wheat",
+      },
+    });
+    const useCase = new ClearPlotUseCase(repo);
+
+    const result = await useCase.execute({ playerId: "p_123", plotIndex: 0 });
+
+    expect(result.remainingEnergy).toBe(99);
+    expect(result.plot.status).toBe("EMPTY");
+    expect(result.plot.cropKey).toBeNull();
+  });
+
+  it("should reject clearing if player has insufficient energy", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { energy: 0 },
+      plot: { status: "WITHERED" },
+    });
+    const useCase = new ClearPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0 }),
+    ).rejects.toThrow(/Không đủ thể lực/);
+  });
+
+  it("should reject clearing if plot is not withered", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING" },
+    });
+    const useCase = new ClearPlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0 }),
+    ).rejects.toThrow(/héo úa/);
   });
 });

@@ -191,6 +191,11 @@ export const HarvestCropRequestSchema = z.object({
 });
 export type HarvestCropRequest = z.infer<typeof HarvestCropRequestSchema>;
 
+export const ClearPlotRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+});
+export type ClearPlotRequest = z.infer<typeof ClearPlotRequestSchema>;
+
 // =============================================================
 // 5. Realtime WebSocket Events & Intents
 // =============================================================

@@ -22,6 +22,28 @@ describe("API: FarmingService", () => {
     expect(result?.home.id).toBe("h_1");
     expect(result?.plots.length).toBe(1);
   });
+
+  it("should delegate clearPlot to ClearPlotUseCase", async () => {
+    const mockRepo = {
+      getPlayerWithHomeAndPlots: vi.fn(),
+      getPlot: vi.fn().mockResolvedValue({
+        player: { id: "p_1", energy: 100 },
+        plot: { plotIndex: 0, status: "WITHERED" },
+        hasSeedInInventory: vi.fn(),
+      }),
+      clearPlot: vi.fn().mockResolvedValue({
+        plot: { plotIndex: 0, status: "EMPTY", cropKey: null },
+        remainingEnergy: 99,
+      }),
+    };
+
+    const service = new FarmingService(mockRepo as any);
+    const result = await service.clearPlot("p_1", 0);
+
+    expect(mockRepo.clearPlot).toHaveBeenCalled();
+    expect(result.remainingEnergy).toBe(99);
+    expect(result.plot.status).toBe("EMPTY");
+  });
 });
 
 describe("API: ShopService", () => {

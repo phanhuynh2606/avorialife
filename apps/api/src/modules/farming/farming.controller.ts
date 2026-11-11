@@ -12,6 +12,8 @@ import {
   CarePlotRequestSchema,
   HarvestCropRequest,
   HarvestCropRequestSchema,
+  ClearPlotRequest,
+  ClearPlotRequestSchema,
 } from "@avoria/contracts";
 import { FarmingService } from "./farming.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -78,6 +80,23 @@ export class FarmingController {
     body: HarvestCropRequest,
   ) {
     const result = await this.farmingService.harvestCrop(
+      user.playerId,
+      body.plotIndex,
+    );
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  // Cuốc dọn cây bị héo úa (WITHERED) để đưa ô đất về trạng thái trống
+  @Post("clear")
+  public async clearPlot(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ClearPlotRequestSchema))
+    body: ClearPlotRequest,
+  ) {
+    const result = await this.farmingService.clearPlot(
       user.playerId,
       body.plotIndex,
     );

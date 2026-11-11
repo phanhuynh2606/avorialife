@@ -94,6 +94,15 @@ export interface FarmingRepository {
     currentXp: bigint;
     reputation: number;
   }>;
+
+  clearPlot(params: {
+    playerId: string;
+    plotIndex: number;
+    energyCost: number;
+  }): Promise<{
+    plot: FarmPlotEntity;
+    remainingEnergy: number;
+  }>;
 }
 
 export interface PlantCropInput {
@@ -346,5 +355,48 @@ export class GetHomePlotsUseCase {
       home: data.home,
       plots: resolvedPlots,
     };
+  }
+}
+
+export interface ClearPlotInput {
+  playerId: string;
+  plotIndex: number;
+}
+
+export interface ClearPlotOutput {
+  plot: FarmPlotEntity;
+  remainingEnergy: number;
+}
+
+// Xử lý cuốc dọn ô đất có cây bị héo úa (WITHERED) để đưa về ô đất trống EMPTY
+export class ClearPlotUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(input: ClearPlotInput): Promise<ClearPlotOutput> {
+    const data = await this.repo.getPlot(input.playerId, input.plotIndex);
+    if (!data) {
+      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+    }
+
+    const { player, plot } = data;
+
+    if (plot.status === "EMPTY") {
+      throw new ValidationError("Ô đất đã trống sẵn, không cần dọn dẹp");
+    }
+
+    // Chỉ dọn dẹp khi cây đã bị héo úa (WITHERED)
+    if (plot.status !== "WITHERED") {
+      throw new ValidationError("Chỉ có thể cuốc bỏ cây trồng khi cây đã bị héo úa");
+    }
+
+    if (player.energy < ENERGY_CONFIG.CLEAR_WITHERED_COST) {
+      throw new ValidationError("Không đủ thể lực để dọn dẹp ô đất (Cần 1 thể lực)");
+    }
+
+    return this.repo.clearPlot({
+      playerId: input.playerId,
+      plotIndex: input.plotIndex,
+      energyCost: ENERGY_CONFIG.CLEAR_WITHERED_COST,
+    });
   }
 }
