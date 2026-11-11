@@ -34,6 +34,48 @@ export const LEVEL_MILESTONES: LevelMilestone[] = [
 ];
 
 export const MAX_LEVEL_CAP_P1 = 20;
+export const MAX_LEVEL_CAP_P2 = 50;
+
+/**
+ * Tính toán cộng kinh nghiệm và xử lý Soft Cap (Tràn EXP chuyển thành Danh vọng).
+ * Khi đạt cấp tối đa, EXP nhận thêm tự động quy đổi 1:1 sang Reputation.
+ */
+export function calculateXpGain(
+  currentLevel: number,
+  currentXp: bigint,
+  earnedXp: number,
+  maxLevelCap = MAX_LEVEL_CAP_P1,
+): { newLevel: number; newXp: bigint; reputationGained: number } {
+  if (currentLevel >= maxLevelCap) {
+    return {
+      newLevel: maxLevelCap,
+      newXp: currentXp,
+      reputationGained: earnedXp,
+    };
+  }
+
+  let level = currentLevel;
+  let xp = currentXp + BigInt(earnedXp);
+
+  while (level < maxLevelCap) {
+    const requiredXp = BigInt(level * 100);
+    if (xp >= requiredXp) {
+      xp -= requiredXp;
+      level += 1;
+    } else {
+      break;
+    }
+  }
+
+  // Nếu vừa chạm trần cấp độ mà vẫn còn dư XP thì chuyển phần dư thành Reputation
+  let reputationGained = 0;
+  if (level >= maxLevelCap && xp > 0n) {
+    reputationGained = Number(xp);
+    xp = 0n;
+  }
+
+  return { newLevel: level, newXp: xp, reputationGained };
+}
 
 // =============================================================
 // Crop Balancing Definition (Kinh tế Nông sản)
