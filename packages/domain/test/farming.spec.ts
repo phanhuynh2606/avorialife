@@ -1,0 +1,326 @@
+import { describe, it, expect } from "vitest";
+import {
+  PlantCropUseCase,
+  CarePlotUseCase,
+  HarvestCropUseCase,
+  GetHomePlotsUseCase,
+  FarmingRepository,
+  FarmPlotEntity,
+  FarmingPlayerState,
+} from "../src/farming";
+import { CROPS_CONFIG, ENERGY_CONFIG } from "@avoria/game-config";
+
+function createMockFarmingRepo(initialOverrides?: {
+  player?: Partial<FarmingPlayerState>;
+  plot?: Partial<FarmPlotEntity>;
+  hasSeed?: boolean;
+}) {
+  const player: FarmingPlayerState = {
+    id: "p_123",
+    level: 1,
+    currentXp: 0n,
+    energy: 100,
+    maxEnergy: 100,
+    reputation: 0,
+    ...initialOverrides?.player,
+  };
+
+  const plot: FarmPlotEntity = {
+    id: "plot_1",
+    homeId: "home_1",
+    plotIndex: 0,
+    cropKey: null,
+    plantedAt: null,
+    harvestDueAt: null,
+    hasBug: false,
+    hasWeed: false,
+    hasWater: false,
+    status: "EMPTY",
+    updatedAt: new Date(),
+    ...initialOverrides?.plot,
+  };
+
+  let hasSeed = initialOverrides?.hasSeed ?? true;
+
+  const repo: FarmingRepository = {
+    async getPlayerWithHomeAndPlots(playerId: string) {
+      if (playerId !== player.id) return null;
+      return {
+        player,
+        home: { id: "home_1", houseLevel: 1 },
+        plots: [plot],
+      };
+    },
+
+    async getPlot(playerId: string, plotIndex: number) {
+      if (playerId !== player.id || plotIndex !== plot.plotIndex) return null;
+      return {
+        player,
+        plot,
+        hasSeedInInventory: () => hasSeed,
+      };
+    },
+
+    async plantCrop(params) {
+      player.energy -= params.energyCost;
+      plot.cropKey = params.cropKey;
+      plot.plantedAt = params.plantedAt;
+      plot.harvestDueAt = params.harvestDueAt;
+      plot.status = "GROWING";
+      plot.hasWater = true;
+      return {
+        plot,
+        remainingEnergy: player.energy,
+      };
+    },
+
+    async carePlot(params) {
+      player.energy -= params.energyCost;
+      player.level = params.newLevel;
+      player.currentXp = params.newXp;
+      player.reputation += params.reputationGained;
+      if (params.action === "WATER") plot.hasWater = true;
+      if (params.action === "CURE_BUG") plot.hasBug = false;
+      if (params.action === "WEED") plot.hasWeed = false;
+      return {
+        plot,
+        remainingEnergy: player.energy,
+        level: player.level,
+        currentXp: player.currentXp,
+        reputation: player.reputation,
+      };
+    },
+
+    async harvestCrop(params) {
+      player.energy -= params.energyCost;
+      player.level = params.newLevel;
+      player.currentXp = params.newXp;
+      player.reputation += params.reputationGained;
+      plot.cropKey = null;
+      plot.plantedAt = null;
+      plot.harvestDueAt = null;
+      plot.status = "EMPTY";
+      plot.hasWater = false;
+      plot.hasBug = false;
+      plot.hasWeed = false;
+      return {
+        plot,
+        remainingEnergy: player.energy,
+        level: player.level,
+        currentXp: player.currentXp,
+        reputation: player.reputation,
+      };
+    },
+  };
+
+  return { repo, player, plot };
+}
+
+describe("Domain: PlantCropUseCase", () => {
+  it("should plant seed successfully and calculate harvest timestamp correctly", async () => {
+    const { repo } = createMockFarmingRepo();
+    const useCase = new PlantCropUseCase(repo);
+    const now = new Date("2026-11-11T12:00:00Z");
+
+    const result = await useCase.execute(
+      { playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" },
+      now,
+    );
+
+    expect(result.remainingEnergy).toBe(98);
+    expect(result.plot.status).toBe("GROWING");
+    expect(result.plot.cropKey).toBe("seed_wheat");
+    expect(result.plot.hasWater).toBe(true);
+    // Wheat: growSeconds = 120s
+    expect(result.plot.harvestDueAt?.getTime()).toBe(now.getTime() + 120 * 1000);
+  });
+
+  it("should reject planting when player level is insufficient for crop", async () => {
+    const { repo } = createMockFarmingRepo({ player: { level: 1 } });
+    const useCase = new PlantCropUseCase(repo);
+
+    // Dâu Tây (seed_strawberry) yêu cầu Level 5
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_strawberry" }),
+    ).rejects.toThrow(/chưa đạt mốc yêu cầu/);
+  });
+
+  it("should reject planting when player has insufficient energy", async () => {
+    const { repo } = createMockFarmingRepo({ player: { energy: 1 } });
+    const useCase = new PlantCropUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+    ).rejects.toThrow(/Không đủ thể lực/);
+  });
+
+  it("should reject planting when plot is already occupied", async () => {
+    const { repo } = createMockFarmingRepo({ plot: { status: "GROWING" } });
+    const useCase = new PlantCropUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+    ).rejects.toThrow(/đang có cây trồng/);
+  });
+
+  it("should reject planting when seed is not in inventory", async () => {
+    const { repo } = createMockFarmingRepo({ hasSeed: false });
+    const useCase = new PlantCropUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, cropKey: "seed_wheat" }),
+    ).rejects.toThrow(/Không tìm thấy hạt giống/);
+  });
+});
+
+describe("Domain: CarePlotUseCase", () => {
+  it("should water dry plot, deduct 1 energy and reward 2 XP", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING", hasWater: false },
+    });
+    const useCase = new CarePlotUseCase(repo);
+
+    const result = await useCase.execute({
+      playerId: "p_123",
+      plotIndex: 0,
+      action: "WATER",
+    });
+
+    expect(result.remainingEnergy).toBe(99);
+    expect(result.plot.hasWater).toBe(true);
+    expect(result.xpGained).toBe(2);
+    expect(result.currentXp).toBe(2n);
+  });
+
+  it("should reject watering if plot is already watered", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING", hasWater: true },
+    });
+    const useCase = new CarePlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
+    ).rejects.toThrow(/đã được tưới nước/);
+  });
+
+  it("should cure bug when plot has bugs", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING", hasBug: true },
+    });
+    const useCase = new CarePlotUseCase(repo);
+
+    const result = await useCase.execute({
+      playerId: "p_123",
+      plotIndex: 0,
+      action: "CURE_BUG",
+    });
+
+    expect(result.plot.hasBug).toBe(false);
+    expect(result.xpGained).toBe(2);
+  });
+});
+
+describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
+  const plantedTime = new Date("2026-11-11T12:00:00Z");
+  const dueTime = new Date("2026-11-11T12:02:00Z"); // 120s later for wheat
+
+  it("should reject premature harvest before harvestDueAt timestamp", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        status: "GROWING",
+        cropKey: "seed_wheat",
+        plantedAt: plantedTime,
+        harvestDueAt: dueTime,
+      },
+    });
+    const useCase = new HarvestCropUseCase(repo);
+
+    // Thử gian lận thu hoạch sau 60s (chưa đủ 120s)
+    const earlyTime = new Date("2026-11-11T12:01:00Z");
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0 }, earlyTime),
+    ).rejects.toThrow(/Cây trồng chưa chín, vui lòng đợi thêm 60 giây/);
+  });
+
+  it("should successfully harvest mature crop, yield products and grant XP", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        status: "GROWING",
+        cropKey: "seed_wheat",
+        plantedAt: plantedTime,
+        harvestDueAt: dueTime,
+      },
+    });
+    const useCase = new HarvestCropUseCase(repo);
+
+    // Thời điểm thu hoạch hợp lệ (sau 121s)
+    const harvestTime = new Date("2026-11-11T12:02:01Z");
+
+    const result = await useCase.execute(
+      { playerId: "p_123", plotIndex: 0 },
+      harvestTime,
+    );
+
+    expect(result.harvestedCrop.code).toBe("crop_wheat");
+    expect(result.harvestedCrop.quantity).toBe(2);
+    expect(result.xpGained).toBe(10);
+    expect(result.remainingEnergy).toBe(98); // 100 - 2
+    expect(result.plot.status).toBe("EMPTY");
+    expect(result.plot.cropKey).toBeNull();
+  });
+
+  it("should trigger level up when harvest XP crosses requirement", async () => {
+    const { repo } = createMockFarmingRepo({
+      player: { level: 1, currentXp: 95n }, // Cần 100 XP để lên Lv 2
+      plot: {
+        status: "GROWING",
+        cropKey: "seed_wheat", // 10 XP
+        plantedAt: plantedTime,
+        harvestDueAt: dueTime,
+      },
+    });
+    const useCase = new HarvestCropUseCase(repo);
+
+    const result = await useCase.execute(
+      { playerId: "p_123", plotIndex: 0 },
+      new Date("2026-11-11T12:05:00Z"),
+    );
+
+    // 95 + 10 = 105 XP -> Lên Lv 2, dư 5 XP
+    expect(result.newLevel).toBe(2);
+    expect(result.newXp).toBe(5n);
+  });
+});
+
+describe("Domain: GetHomePlotsUseCase", () => {
+  it("should dynamically resolve status to READY when harvest timestamp has passed", async () => {
+    const now = new Date("2026-11-11T13:00:00Z");
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        status: "GROWING",
+        cropKey: "seed_wheat",
+        harvestDueAt: new Date("2026-11-11T12:02:00Z"), // Đã chín lúc 12:02
+      },
+    });
+    const useCase = new GetHomePlotsUseCase(repo);
+
+    const result = await useCase.execute("p_123", now);
+    expect(result.plots[0].status).toBe("READY");
+  });
+
+  it("should keep status as GROWING when harvest timestamp has not arrived yet", async () => {
+    const now = new Date("2026-11-11T12:01:00Z");
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        status: "GROWING",
+        cropKey: "seed_wheat",
+        harvestDueAt: new Date("2026-11-11T12:02:00Z"), // Chưa chín
+      },
+    });
+    const useCase = new GetHomePlotsUseCase(repo);
+
+    const result = await useCase.execute("p_123", now);
+    expect(result.plots[0].status).toBe("GROWING");
+  });
+});

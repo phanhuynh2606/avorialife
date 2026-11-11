@@ -3,6 +3,7 @@ import {
   CharacterAppearance,
 } from "@avoria/contracts";
 import { DomainError } from "@avoria/shared";
+import { FarmPlotEntity } from "./farming";
 
 // =============================================================
 // Domain Entities & Value Objects (Framework-Agnostic)
@@ -45,11 +46,6 @@ export interface WalletEntity {
   playerId: string;
   gold: bigint;
   gems: number;
-}
-
-export interface FarmPlotEntity {
-  plotIndex: number;
-  status: "EMPTY" | "GROWING" | "READY" | "WITHERED";
 }
 
 export interface HomeEntity {

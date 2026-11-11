@@ -1,4 +1,5 @@
 export * from "./onboarding";
+export * from "./farming";
 
 import { DEFAULT_GAME_CONFIG } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";

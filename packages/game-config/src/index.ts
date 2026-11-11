@@ -105,6 +105,7 @@ export function calculateXpGain(
 export interface CropConfig {
   code: string;
   name: string;
+  productCode: string;
   unlockLevel: number;
   seedCostXu: number;
   growSeconds: number;
@@ -117,6 +118,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_wheat: {
     code: "seed_wheat",
     name: "Lúa Mì",
+    productCode: "crop_wheat",
     unlockLevel: 1,
     seedCostXu: 5,
     growSeconds: 120,
@@ -127,6 +129,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_carrot: {
     code: "seed_carrot",
     name: "Cà Rốt",
+    productCode: "crop_carrot",
     unlockLevel: 2,
     seedCostXu: 10,
     growSeconds: 300,
@@ -137,6 +140,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_corn: {
     code: "seed_corn",
     name: "Bắp Ngô",
+    productCode: "crop_corn",
     unlockLevel: 3,
     seedCostXu: 15,
     growSeconds: 600,
@@ -147,6 +151,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_tomato: {
     code: "seed_tomato",
     name: "Cà Chua",
+    productCode: "crop_tomato",
     unlockLevel: 4,
     seedCostXu: 25,
     growSeconds: 1200,
@@ -157,6 +162,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
   seed_strawberry: {
     code: "seed_strawberry",
     name: "Dâu Tây",
+    productCode: "crop_strawberry",
     unlockLevel: 5,
     seedCostXu: 50,
     growSeconds: 2700,

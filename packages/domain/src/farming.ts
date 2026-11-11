@@ -1,0 +1,342 @@
+import {
+  CROPS_CONFIG,
+  ENERGY_CONFIG,
+  MAX_LEVEL_CAP,
+  calculateXpGain,
+} from "@avoria/game-config";
+import { NotFoundError, ValidationError } from "@avoria/shared";
+
+export type PlotStatus = "EMPTY" | "GROWING" | "READY" | "WITHERED";
+export type CropCareAction = "WATER" | "CURE_BUG" | "WEED";
+
+export interface FarmPlotEntity {
+  id: string;
+  homeId: string;
+  plotIndex: number;
+  cropKey: string | null;
+  plantedAt: Date | null;
+  harvestDueAt: Date | null;
+  hasBug: boolean;
+  hasWeed: boolean;
+  hasWater: boolean;
+  status: PlotStatus;
+  updatedAt: Date;
+}
+
+export interface FarmingPlayerState {
+  id: string;
+  level: number;
+  currentXp: bigint;
+  energy: number;
+  maxEnergy: number;
+  reputation: number;
+}
+
+// Driven Port cho nghiệp vụ Nông trại & Trồng trọt
+export interface FarmingRepository {
+  getPlayerWithHomeAndPlots(playerId: string): Promise<{
+    player: FarmingPlayerState;
+    home: { id: string; houseLevel: number };
+    plots: FarmPlotEntity[];
+  } | null>;
+
+  getPlot(
+    playerId: string,
+    plotIndex: number,
+  ): Promise<{
+    player: FarmingPlayerState;
+    plot: FarmPlotEntity;
+    hasSeedInInventory: (seedCode: string) => boolean;
+  } | null>;
+
+  plantCrop(params: {
+    playerId: string;
+    plotIndex: number;
+    cropKey: string;
+    plantedAt: Date;
+    harvestDueAt: Date;
+    energyCost: number;
+  }): Promise<{
+    plot: FarmPlotEntity;
+    remainingEnergy: number;
+  }>;
+
+  carePlot(params: {
+    playerId: string;
+    plotIndex: number;
+    action: CropCareAction;
+    energyCost: number;
+    xpGained: number;
+    newLevel: number;
+    newXp: bigint;
+    reputationGained: number;
+  }): Promise<{
+    plot: FarmPlotEntity;
+    remainingEnergy: number;
+    level: number;
+    currentXp: bigint;
+    reputation: number;
+  }>;
+
+  harvestCrop(params: {
+    playerId: string;
+    plotIndex: number;
+    productCode: string;
+    quantity: number;
+    energyCost: number;
+    newLevel: number;
+    newXp: bigint;
+    reputationGained: number;
+  }): Promise<{
+    plot: FarmPlotEntity;
+    remainingEnergy: number;
+    level: number;
+    currentXp: bigint;
+    reputation: number;
+  }>;
+}
+
+export interface PlantCropInput {
+  playerId: string;
+  plotIndex: number;
+  cropKey: string;
+}
+
+export interface PlantCropOutput {
+  plot: FarmPlotEntity;
+  remainingEnergy: number;
+}
+
+// Xử lý gieo hạt giống lên ô đất trống
+export class PlantCropUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(input: PlantCropInput, now = new Date()): Promise<PlantCropOutput> {
+    const crop = CROPS_CONFIG[input.cropKey];
+    if (!crop) {
+      throw new ValidationError(`Hạt giống không tồn tại: ${input.cropKey}`);
+    }
+
+    const data = await this.repo.getPlot(input.playerId, input.plotIndex);
+    if (!data) {
+      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+    }
+
+    const { player, plot, hasSeedInInventory } = data;
+
+    if (player.level < crop.unlockLevel) {
+      throw new ValidationError(
+        `Cấp độ hiện tại (${player.level}) chưa đạt mốc yêu cầu (${crop.unlockLevel}) của ${crop.name}`,
+      );
+    }
+
+    if (player.energy < ENERGY_CONFIG.PLANT_SEED_COST) {
+      throw new ValidationError("Không đủ thể lực để gieo hạt giống (Cần 2 thể lực)");
+    }
+
+    if (plot.status !== "EMPTY") {
+      throw new ValidationError(`Ô đất số ${input.plotIndex} đang có cây trồng, không thể gieo tiếp`);
+    }
+
+    if (!hasSeedInInventory(input.cropKey)) {
+      throw new ValidationError(`Không tìm thấy hạt giống ${crop.name} trong túi đồ`);
+    }
+
+    const harvestDueAt = new Date(now.getTime() + crop.growSeconds * 1000);
+
+    return this.repo.plantCrop({
+      playerId: input.playerId,
+      plotIndex: input.plotIndex,
+      cropKey: crop.code,
+      plantedAt: now,
+      harvestDueAt,
+      energyCost: ENERGY_CONFIG.PLANT_SEED_COST,
+    });
+  }
+}
+
+export interface CarePlotInput {
+  playerId: string;
+  plotIndex: number;
+  action: CropCareAction;
+}
+
+export interface CarePlotOutput {
+  plot: FarmPlotEntity;
+  remainingEnergy: number;
+  level: number;
+  currentXp: bigint;
+  reputation: number;
+  xpGained: number;
+}
+
+// Xử lý chăm sóc cây trồng (tưới nước, bắt sâu, nhổ cỏ)
+export class CarePlotUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(input: CarePlotInput): Promise<CarePlotOutput> {
+    const data = await this.repo.getPlot(input.playerId, input.plotIndex);
+    if (!data) {
+      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+    }
+
+    const { player, plot } = data;
+
+    if (plot.status === "EMPTY") {
+      throw new ValidationError("Ô đất trống không có cây để chăm sóc");
+    }
+
+    if (player.energy < ENERGY_CONFIG.CARE_PLOT_COST) {
+      throw new ValidationError("Không đủ thể lực để chăm sóc cây trồng (Cần 1 thể lực)");
+    }
+
+    if (input.action === "WATER" && plot.hasWater) {
+      throw new ValidationError("Cây trồng đã được tưới nước đầy đủ");
+    }
+    if (input.action === "CURE_BUG" && !plot.hasBug) {
+      throw new ValidationError("Cây trồng không bị sâu hại");
+    }
+    if (input.action === "WEED" && !plot.hasWeed) {
+      throw new ValidationError("Ô đất không có cỏ dại");
+    }
+
+    const xpResult = calculateXpGain(
+      player.level,
+      player.currentXp,
+      ENERGY_CONFIG.CARE_PLOT_XP,
+      MAX_LEVEL_CAP,
+    );
+
+    const result = await this.repo.carePlot({
+      playerId: input.playerId,
+      plotIndex: input.plotIndex,
+      action: input.action,
+      energyCost: ENERGY_CONFIG.CARE_PLOT_COST,
+      xpGained: ENERGY_CONFIG.CARE_PLOT_XP,
+      newLevel: xpResult.newLevel,
+      newXp: xpResult.newXp,
+      reputationGained: xpResult.reputationGained,
+    });
+
+    return {
+      ...result,
+      xpGained: ENERGY_CONFIG.CARE_PLOT_XP,
+    };
+  }
+}
+
+export interface HarvestCropInput {
+  playerId: string;
+  plotIndex: number;
+}
+
+export interface HarvestCropOutput {
+  harvestedCrop: {
+    code: string;
+    quantity: number;
+  };
+  xpGained: number;
+  newLevel: number;
+  newXp: bigint;
+  reputationGained: number;
+  remainingEnergy: number;
+  plot: FarmPlotEntity;
+}
+
+// Xử lý thu hoạch nông sản với timestamp kiểm tra phía server
+export class HarvestCropUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(input: HarvestCropInput, now = new Date()): Promise<HarvestCropOutput> {
+    const data = await this.repo.getPlot(input.playerId, input.plotIndex);
+    if (!data) {
+      throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
+    }
+
+    const { player, plot } = data;
+
+    if (plot.status === "EMPTY" || !plot.cropKey || !plot.harvestDueAt) {
+      throw new ValidationError("Ô đất trống, không có nông sản để thu hoạch");
+    }
+
+    // Server-authoritative anti-cheat: Cấm thu hoạch khi chưa đến thời điểm chín
+    if (now.getTime() < plot.harvestDueAt.getTime()) {
+      const remainingSeconds = Math.ceil((plot.harvestDueAt.getTime() - now.getTime()) / 1000);
+      throw new ValidationError(
+        `Cây trồng chưa chín, vui lòng đợi thêm ${remainingSeconds} giây`,
+      );
+    }
+
+    if (player.energy < ENERGY_CONFIG.HARVEST_COST) {
+      throw new ValidationError("Không đủ thể lực để thu hoạch nông sản (Cần 2 thể lực)");
+    }
+
+    const crop = CROPS_CONFIG[plot.cropKey];
+    if (!crop) {
+      throw new ValidationError(`Dữ liệu cây trồng không xác định: ${plot.cropKey}`);
+    }
+
+    const xpResult = calculateXpGain(
+      player.level,
+      player.currentXp,
+      crop.xpReward,
+      MAX_LEVEL_CAP,
+    );
+
+    const productCode = crop.productCode || crop.code.replace("seed_", "crop_");
+
+    const result = await this.repo.harvestCrop({
+      playerId: input.playerId,
+      plotIndex: input.plotIndex,
+      productCode,
+      quantity: crop.harvestQuantity,
+      energyCost: ENERGY_CONFIG.HARVEST_COST,
+      newLevel: xpResult.newLevel,
+      newXp: xpResult.newXp,
+      reputationGained: xpResult.reputationGained,
+    });
+
+    return {
+      harvestedCrop: {
+        code: productCode,
+        quantity: crop.harvestQuantity,
+      },
+      xpGained: crop.xpReward,
+      newLevel: result.level,
+      newXp: result.currentXp,
+      reputationGained: xpResult.reputationGained,
+      remainingEnergy: result.remainingEnergy,
+      plot: result.plot,
+    };
+  }
+}
+
+// Tính trạng thái hiển thị động của các ô đất dựa trên server timestamp
+export class GetHomePlotsUseCase {
+  constructor(private readonly repo: FarmingRepository) {}
+
+  async execute(playerId: string, now = new Date()) {
+    const data = await this.repo.getPlayerWithHomeAndPlots(playerId);
+    if (!data) {
+      throw new NotFoundError("Nông trại người chơi", playerId);
+    }
+
+    const resolvedPlots = data.plots.map((plot) => {
+      // Tự động suy ra READY nếu đã đến thời gian chín mà chưa thu hoạch
+      if (
+        plot.status === "GROWING" &&
+        plot.harvestDueAt &&
+        now.getTime() >= plot.harvestDueAt.getTime()
+      ) {
+        return { ...plot, status: "READY" as PlotStatus };
+      }
+      return plot;
+    });
+
+    return {
+      player: data.player,
+      home: data.home,
+      plots: resolvedPlots,
+    };
+  }
+}
