@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient, Prisma } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   AccountEntity,
   CreatePlayerData,
@@ -79,13 +79,20 @@ export class PrismaPlayerOnboardingRepository
       });
 
       // 3. Cấp Wallet ban đầu
-      const wallet = await tx.wallet.create({
-        data: {
-          playerId: player.id,
-          gold: data.wallet.initialGold,
-          gems: data.wallet.initialGems,
-        },
-      });
+      // Ví tạo rỗng rồi cấp vốn qua sổ cái để tổng ledger luôn khớp số dư
+      await tx.wallet.create({ data: { playerId: player.id } });
+      const balance = await applyLedger(
+        tx,
+        player.id,
+        [
+          { currency: "GOLD", delta: BigInt(data.wallet.initialGold) },
+          { currency: "GEMS", delta: BigInt(data.wallet.initialGems) },
+        ],
+        "OPENING_BALANCE",
+        null,
+        "opening-balance",
+      );
+      const wallet = { gold: balance.gold, gems: Number(balance.gems) };
 
       // 4. Tạo Character ngoại hình
       const character = await tx.character.create({

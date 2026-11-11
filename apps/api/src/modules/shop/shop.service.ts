@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Optional } from "@nestjs/common";
-import { PrismaClient, Prisma } from "@avoria/database";
+import { randomUUID } from "node:crypto";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { ShopBuyRequest, ShopSellRequest } from "@avoria/contracts";
 import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -56,15 +57,15 @@ export class ShopService {
       }
 
       const totalCost = BigInt(crop.seedCostXu * req.quantity);
-      if (player.wallet.gold < totalCost) {
-        throw new BadRequestException("Số dư Xu không đủ để thanh toán");
-      }
 
-      // Trừ tiền trong ví
-      const updatedWallet = await tx.wallet.update({
-        where: { playerId },
-        data: { gold: { decrement: totalCost } },
-      });
+      const updatedWallet = await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "GOLD", delta: -totalCost }],
+        "SHOP_BUY",
+        { type: "item", id: crop.code },
+        `shop-buy:${idempotencyKey ?? randomUUID()}`,
+      );
 
       // Đảm bảo ItemDefinition tồn tại
       const itemDef = await tx.itemDefinition.upsert({
@@ -187,11 +188,14 @@ export class ShopService {
         });
       }
 
-      // Cộng tiền vào ví
-      const updatedWallet = await tx.wallet.update({
-        where: { playerId },
-        data: { gold: { increment: totalEarned } },
-      });
+      const updatedWallet = await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "GOLD", delta: totalEarned }],
+        "HARVEST_SELL",
+        { type: "inventory_item", id: invItem.id },
+        `shop-sell:${randomUUID()}`,
+      );
 
       return {
         inventoryItemId: req.inventoryItemId,

@@ -34,32 +34,33 @@ model Account {
 // 2. Player — Profile & Canonical Owner of Economy
 // -------------------------------------------------------------
 model Player {
-  id             String    @id @default(uuid())
-  accountId      String    @unique @map("account_id")
-  account        Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  username       String    @unique
-  displayName    String    @map("display_name")
-  
+  id          String  @id @default(uuid())
+  accountId   String  @unique @map("account_id")
+  account     Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  username    String  @unique
+  displayName String  @map("display_name")
+
   // Progression & Vitality Stats (unified single energy bar 0-100)
-  level          Int       @default(1)
-  currentXp      BigInt    @default(0) @map("current_xp")
-  energy         Int       @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
-  maxEnergy      Int       @default(100) @map("max_energy")
-  reputation     Int       @default(0)
+  level      Int    @default(1)
+  currentXp  BigInt @default(0) @map("current_xp")
+  energy     Int    @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
+  maxEnergy  Int    @default(100) @map("max_energy")
+  reputation Int    @default(0)
 
   // System & Social Tracking
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
   spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
   chatMutedUntil DateTime? @map("chat_muted_until") // Quản trị chat công cộng
 
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   // Ownership Invariants: Player owns Character, Wallet, Inventory, Home
-  character      Character?
-  wallet         Wallet?
-  inventoryItems InventoryItem[]
-  home           Home?
+  character          Character?
+  wallet             Wallet?
+  inventoryItems     InventoryItem[]
+  home               Home?
+  ledgerTransactions LedgerTransaction[]
 
   @@map("players")
 }
@@ -103,6 +104,61 @@ model Wallet {
   @@map("wallets")
 }
 
+// Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.
+enum LedgerReason {
+  OPENING_BALANCE
+  SHOP_BUY
+  HARVEST_SELL
+  PLOT_EXPAND
+  QUEST_REWARD
+  ORDER_REWARD
+  GIFTCODE
+  FEED_BUY
+  BUILD
+  MARKET_SELL
+  MARKET_BUY
+  ADMIN_ADJUST
+}
+
+enum Currency {
+  GOLD
+  GEMS
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+model LedgerTransaction {
+  id             String        @id @default(uuid())
+  playerId       String        @map("player_id")
+  player         Player        @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  idempotencyKey String        @map("idempotency_key")
+  reason         LedgerReason  @map("reason_code")
+  referenceType  String?       @map("reference_type")
+  referenceId    String?       @map("reference_id")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  entries        LedgerEntry[]
+
+  @@unique([playerId, idempotencyKey])
+  @@index([playerId, createdAt(sort: Desc)])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            String            @id @default(uuid())
+  transactionId String            @map("transaction_id")
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  currency      Currency
+  direction     LedgerDirection
+  amount        BigInt
+  balanceAfter  BigInt            @map("balance_after")
+
+  @@index([transactionId])
+  @@map("ledger_entries")
+}
+
 // -------------------------------------------------------------
 // 5. Inventory & Items — Player-owned Storage & Definitions
 // -------------------------------------------------------------
@@ -118,22 +174,22 @@ enum ItemType {
 
 enum StorageType {
   INVENTORY // Túi đồ mang theo người
-  CHEST     // Rương đồ tại nhà
+  CHEST // Rương đồ tại nhà
 }
 
 model ItemDefinition {
-  id            String          @id @default(uuid())
-  code          String          @unique // e.g. "seed_wheat", "crop_carrot"
+  id            String   @id @default(uuid())
+  code          String   @unique // e.g. "seed_wheat", "crop_carrot"
   name          String
   type          ItemType
-  maxStack      Int             @default(99) @map("max_stack")
-  buyPriceGold  BigInt          @default(0) @map("buy_price_gold")
-  buyPriceGems  Int             @default(0) @map("buy_price_gems")
-  sellPriceGold BigInt          @default(0) @map("sell_price_gold")
-  isTradeable   Boolean         @default(true) @map("is_tradeable")
-  metadata      Json?           // Thông số riêng (thời gian chín, năng lượng hồi phục...)
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
+  maxStack      Int      @default(99) @map("max_stack")
+  buyPriceGold  BigInt   @default(0) @map("buy_price_gold")
+  buyPriceGems  Int      @default(0) @map("buy_price_gems")
+  sellPriceGold BigInt   @default(0) @map("sell_price_gold")
+  isTradeable   Boolean  @default(true) @map("is_tradeable")
+  metadata      Json? // Thông số riêng (thời gian chín, năng lượng hồi phục...)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   inventoryItems InventoryItem[]
 
@@ -172,14 +228,14 @@ enum PlotStatus {
 }
 
 model Home {
-  id         String     @id @default(uuid())
-  playerId   String     @unique @map("player_id")
-  player     Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  houseLevel Int        @default(1) @map("house_level")
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  id         String   @id @default(uuid())
+  playerId   String   @unique @map("player_id")
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  houseLevel Int      @default(1) @map("house_level")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
-  plots      FarmPlot[]
+  plots FarmPlot[]
 
   @@map("homes")
 }

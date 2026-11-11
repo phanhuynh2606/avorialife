@@ -92,6 +92,15 @@ describe("API: ShopService", () => {
               wallet: { gold: 0n }, // 0 Xu
             }),
           },
+          // Sổ cái là nơi duy nhất kiểm số dư: trừ có điều kiện trả count 0 khi thiếu Xu
+          ledgerTransaction: {
+            findUnique: vi.fn().mockResolvedValue(null),
+            create: vi.fn().mockResolvedValue({ id: "t1" }),
+          },
+          wallet: {
+            findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 0n, gems: 0 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
         };
         return cb(tx);
       }),

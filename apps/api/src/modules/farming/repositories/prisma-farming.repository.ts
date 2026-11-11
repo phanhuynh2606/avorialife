@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient, Prisma } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   FarmingRepository,
   FarmPlotEntity,
@@ -408,19 +408,20 @@ export class PrismaFarmingRepository implements FarmingRepository {
         throw new Error("Không đủ thể lực để khai hoang");
       }
 
-      if (!player.wallet || player.wallet.gold < params.goldCost) {
-        throw new Error("Không đủ Xu để khai hoang");
-      }
-
       const updatedPlayer = await tx.player.update({
         where: { id: params.playerId },
         data: { energy: { decrement: params.energyCost } },
       });
 
-      const updatedWallet = await tx.wallet.update({
-        where: { playerId: params.playerId },
-        data: { gold: { decrement: params.goldCost } },
-      });
+      // Key theo plotIndex: mỗi ô chỉ khai hoang được 1 lần nên tự idempotent
+      const updatedWallet = await applyLedger(
+        tx,
+        params.playerId,
+        [{ currency: "GOLD", delta: -params.goldCost }],
+        "PLOT_EXPAND",
+        { type: "farm_plot", id: String(params.plotIndex) },
+        `plot-expand:${params.plotIndex}`,
+      );
 
       const newPlot = await tx.farmPlot.create({
         data: {
