@@ -174,7 +174,7 @@ export interface CarePlotOutput {
 export class CarePlotUseCase {
   constructor(private readonly repo: FarmingRepository) {}
 
-  async execute(input: CarePlotInput): Promise<CarePlotOutput> {
+  async execute(input: CarePlotInput, now = new Date()): Promise<CarePlotOutput> {
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
     if (!data) {
       throw new NotFoundError("Ô đất hoặc người chơi", `${input.playerId}:${input.plotIndex}`);
@@ -182,8 +182,12 @@ export class CarePlotUseCase {
 
     const { player, plot } = data;
 
-    if (plot.status === "EMPTY") {
-      throw new ValidationError("Ô đất trống không có cây để chăm sóc");
+    // Chỉ cho phép chăm sóc khi cây đang trong giai đoạn phát triển (chưa chín và chưa héo/chết)
+    if (
+      plot.status !== "GROWING" ||
+      (plot.harvestDueAt && now.getTime() >= plot.harvestDueAt.getTime())
+    ) {
+      throw new ValidationError("Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển");
     }
 
     if (player.energy < ENERGY_CONFIG.CARE_PLOT_COST) {
@@ -254,6 +258,10 @@ export class HarvestCropUseCase {
     }
 
     const { player, plot } = data;
+
+    if (plot.status === "WITHERED") {
+      throw new ValidationError("Cây trồng đã bị héo úa, không thể thu hoạch");
+    }
 
     if (plot.status === "EMPTY" || !plot.cropKey || !plot.harvestDueAt) {
       throw new ValidationError("Ô đất trống, không có nông sản để thu hoạch");

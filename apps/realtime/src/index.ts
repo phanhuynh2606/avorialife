@@ -69,7 +69,7 @@ io.use((socket: Socket, next) => {
       accountId: payload.sub,
       playerId: payload.playerId,
       username: payload.username,
-      currentPos: { x: 0, y: 0 },
+      currentPos: undefined,
       lastMoveTimestamp: Date.now(),
     };
     next();
@@ -108,8 +108,26 @@ io.on("connection", (socket: AuthenticatedSocket) => {
 
     const { targetX, targetY, zoneId } = parse.data;
     const now = Date.now();
-    const currentPos = socket.data.currentPos || { x: targetX, y: targetY };
-    const elapsedSeconds = Math.max((now - (socket.data.lastMoveTimestamp || now)) / 1000, 0.05);
+
+    // Bước di chuyển đầu tiên khi vừa spawn vào zone: thiết lập vị trí ban đầu
+    if (!socket.data.currentPos) {
+      socket.data.currentPos = { x: targetX, y: targetY };
+      socket.data.lastMoveTimestamp = now;
+      socket.to(zoneId).emit(RealtimeEvents.PLAYER_MOVE, {
+        playerId,
+        username,
+        x: targetX,
+        y: targetY,
+      });
+      return;
+    }
+
+    const currentPos = socket.data.currentPos;
+    // Chặn trần thời gian 0.05s đến 1.5s để chống đứng yên tích lũy thời gian nhằm teleport
+    const elapsedSeconds = Math.min(
+      Math.max((now - (socket.data.lastMoveTimestamp || now)) / 1000, 0.05),
+      1.5,
+    );
 
     // Kiểm tra tính hợp lệ của di chuyển (Server-Authoritative Anti-Cheat)
     try {

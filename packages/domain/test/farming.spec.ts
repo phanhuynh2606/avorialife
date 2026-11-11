@@ -218,11 +218,52 @@ describe("Domain: CarePlotUseCase", () => {
     expect(result.plot.hasBug).toBe(false);
     expect(result.xpGained).toBe(2);
   });
+
+  it("should reject care when crop has already matured (READY)", async () => {
+    const dueTime = new Date("2026-11-11T12:00:00Z");
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING", harvestDueAt: dueTime, hasWater: false },
+    });
+    const useCase = new CarePlotUseCase(repo);
+
+    // Thời điểm sau khi cây chín: cấm chăm sóc để farm EXP
+    const afterDue = new Date("2026-11-11T12:01:00Z");
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }, afterDue),
+    ).rejects.toThrow(/Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/);
+  });
+
+  it("should reject care when plot is withered", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "WITHERED", hasWater: false },
+    });
+    const useCase = new CarePlotUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
+    ).rejects.toThrow(/Chỉ có thể chăm sóc khi cây đang trong giai đoạn phát triển/);
+  });
 });
 
 describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
   const plantedTime = new Date("2026-11-11T12:00:00Z");
   const dueTime = new Date("2026-11-11T12:02:00Z"); // 120s later for wheat
+
+  it("should reject harvest when crop is withered", async () => {
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        status: "WITHERED",
+        cropKey: "seed_wheat",
+        plantedAt: plantedTime,
+        harvestDueAt: dueTime,
+      },
+    });
+    const useCase = new HarvestCropUseCase(repo);
+
+    await expect(
+      useCase.execute({ playerId: "p_123", plotIndex: 0 }),
+    ).rejects.toThrow(/Cây trồng đã bị héo úa, không thể thu hoạch/);
+  });
 
   it("should reject premature harvest before harvestDueAt timestamp", async () => {
     const { repo } = createMockFarmingRepo({
