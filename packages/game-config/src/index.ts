@@ -3,10 +3,10 @@ import { z } from "zod";
 export const MAX_LEVEL_CAP = 50;
 
 /**
- * Công thức tính lượng EXP cần để thăng cấp: XP = Level * 100
+ * EXP cần để lên cấp kế tiếp (ADR-025): tuyến tính Lv 1–9 cho tân thủ lên nhanh, sau đó 100 × L^1.7.
  */
 export function getRequiredXpForLevel(level: number): number {
-  return level * 100;
+  return level <= 9 ? level * 100 : Math.round(100 * level ** 1.7);
 }
 
 export interface LevelMilestone {
@@ -190,7 +190,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     growSeconds: 1200,
     harvestQuantity: 3,
     sellXuPerUnit: 18,
-    xpReward: 80,
+    xpReward: 60,
   },
   seed_strawberry: {
     code: "seed_strawberry",
@@ -201,7 +201,7 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     growSeconds: 2700,
     harvestQuantity: 4,
     sellXuPerUnit: 25,
-    xpReward: 150,
+    xpReward: 90,
   },
 };
 

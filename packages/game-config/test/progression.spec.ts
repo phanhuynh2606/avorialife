@@ -9,10 +9,14 @@ import {
 } from "../src/index";
 
 describe("Progression & XP Calculation", () => {
-  it("should match mathematical curve XP = level * 100", () => {
+  it("should follow ADR-025 curve: L*100 until Lv 9, then round(100*L^1.7)", () => {
     expect(getRequiredXpForLevel(1)).toBe(100);
-    expect(getRequiredXpForLevel(10)).toBe(1000);
-    expect(getRequiredXpForLevel(50)).toBe(5000);
+    expect(getRequiredXpForLevel(9)).toBe(900);
+    expect(getRequiredXpForLevel(10)).toBe(5012);
+    const total = (to: number) =>
+      Array.from({ length: to - 1 }, (_, i) => getRequiredXpForLevel(i + 1)).reduce((a, b) => a + b, 0);
+    expect(total(20)).toBe(100965);
+    expect(total(50)).toBe(1381648);
   });
 
   it("should level up smoothly from Lv 1 to Lv 2 with remaining XP", () => {
@@ -23,7 +27,7 @@ describe("Progression & XP Calculation", () => {
   });
 
   it("should level up from Lv 19 to Lv 20 without losing XP or converting to reputation", () => {
-    const res = calculateXpGain(19, 0n, 2000);
+    const res = calculateXpGain(19, 0n, getRequiredXpForLevel(19) + 100);
     expect(res.newLevel).toBe(20);
     expect(res.newXp).toBe(100n);
     expect(res.reputationGained).toBe(0);
