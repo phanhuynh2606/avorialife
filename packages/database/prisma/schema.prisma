@@ -65,6 +65,7 @@ model Player {
   inventoryItems     InventoryItem[]
   home               Home?
   ledgerTransactions LedgerTransaction[]
+  questProgress      QuestProgress[]
 
   @@map("players")
 }
@@ -261,4 +262,19 @@ model FarmPlot {
 
   @@unique([homeId, plotIndex])
   @@map("farm_plots")
+}
+
+// Tiến độ nhiệm vụ: period_key = "once" (tân thủ, mốc khai hoang) hoặc ngày game YYYY-MM-DD (nhiệm vụ ngày)
+model QuestProgress {
+  id        String    @id @default(uuid())
+  playerId  String    @map("player_id")
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  questCode String    @map("quest_code")
+  periodKey String    @map("period_key")
+  progress  Int       @default(0)
+  claimedAt DateTime? @map("claimed_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@unique([playerId, questCode, periodKey])
+  @@map("quest_progress")
 }

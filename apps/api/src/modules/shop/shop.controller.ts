@@ -15,6 +15,7 @@ import {
   ShopEatRequestSchema,
 } from "@avoria/contracts";
 import { ShopService } from "./shop.service";
+import { QuestService } from "../quest/quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -23,7 +24,10 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 @Controller("v1/shop")
 @UseGuards(JwtAuthGuard)
 export class ShopController {
-  constructor(private readonly shopService: ShopService) {}
+  constructor(
+    private readonly shopService: ShopService,
+    private readonly questService: QuestService,
+  ) {}
 
   // Lấy danh sách hạt giống và vật phẩm bày bán
   @Get("items")
@@ -63,6 +67,7 @@ export class ShopController {
     body: ShopSellRequest,
   ) {
     const result = await this.shopService.sellItem(user.playerId, body);
+    await this.questService.track(user.playerId, "sell", body.quantity);
     return {
       success: true,
       data: result,
@@ -77,6 +82,7 @@ export class ShopController {
     body: ShopEatRequest,
   ) {
     const result = await this.shopService.eatMeal(user.playerId, body);
+    await this.questService.track(user.playerId, "eat");
     return {
       success: true,
       data: result,

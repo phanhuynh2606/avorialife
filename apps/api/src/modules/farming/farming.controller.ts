@@ -12,6 +12,7 @@ import {
   ExpandPlotRequestSchema,
 } from "@avoria/contracts";
 import { FarmingService } from "./farming.service";
+import { QuestService } from "../quest/quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -20,7 +21,10 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 @Controller("v1/farming")
 @UseGuards(JwtAuthGuard)
 export class FarmingController {
-  constructor(private readonly farmingService: FarmingService) {}
+  constructor(
+    private readonly farmingService: FarmingService,
+    private readonly questService: QuestService,
+  ) {}
 
   // Lấy danh sách ô đất của người chơi kèm trạng thái tính theo server timestamp
   @Get("plots")
@@ -44,6 +48,7 @@ export class FarmingController {
       body.plotIndex,
       body.seedItemCode,
     );
+    await this.questService.track(user.playerId, "plant");
     return {
       success: true,
       data: result,
@@ -62,6 +67,7 @@ export class FarmingController {
       body.plotIndex,
       body.action,
     );
+    await this.questService.track(user.playerId, "care");
     return {
       success: true,
       data: result,
@@ -79,6 +85,7 @@ export class FarmingController {
       user.playerId,
       body.plotIndex,
     );
+    await this.questService.track(user.playerId, "harvest");
     return {
       success: true,
       data: result,
@@ -113,6 +120,7 @@ export class FarmingController {
       user.playerId,
       body.plotIndex,
     );
+    await this.questService.track(user.playerId, "expand");
     return {
       success: true,
       data: result,

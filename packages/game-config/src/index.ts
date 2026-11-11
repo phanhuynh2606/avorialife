@@ -268,6 +268,142 @@ export function getShopMealsToday(
     : 0;
 }
 
+// =============================================================
+// Nhiệm vụ (Quests) — chỉ thưởng Xu, không thưởng XP để không đẩy nhanh level
+// =============================================================
+export type QuestEvent =
+  "plant" | "care" | "harvest" | "sell" | "eat" | "expand";
+
+export interface QuestDefinition {
+  code: string;
+  name: string;
+  event: QuestEvent;
+  target: number;
+  rewardXu: number;
+}
+
+export const TUTORIAL_QUESTS: QuestDefinition[] = [
+  {
+    code: "tut_plant",
+    name: "Gieo hạt đầu tiên",
+    event: "plant",
+    target: 1,
+    rewardXu: 20,
+  },
+  {
+    code: "tut_care",
+    name: "Chăm sóc ô đất",
+    event: "care",
+    target: 1,
+    rewardXu: 20,
+  },
+  {
+    code: "tut_harvest",
+    name: "Thu hoạch lần đầu",
+    event: "harvest",
+    target: 1,
+    rewardXu: 30,
+  },
+  {
+    code: "tut_sell",
+    name: "Bán nông sản",
+    event: "sell",
+    target: 1,
+    rewardXu: 30,
+  },
+  {
+    code: "tut_expand",
+    name: "Khai hoang ô đất mới",
+    event: "expand",
+    target: 1,
+    rewardXu: 50,
+  },
+];
+
+// Nhiệm vụ ngày lẻ không có thưởng riêng; xong cả 4 mới nhận DAILY_BONUS
+export const DAILY_QUEST_POOL: QuestDefinition[] = [
+  {
+    code: "daily_harvest",
+    name: "Thu hoạch 10 lần",
+    event: "harvest",
+    target: 10,
+    rewardXu: 0,
+  },
+  {
+    code: "daily_care",
+    name: "Chăm sóc đất 5 lần",
+    event: "care",
+    target: 5,
+    rewardXu: 0,
+  },
+  {
+    code: "daily_plant",
+    name: "Gieo 10 hạt giống",
+    event: "plant",
+    target: 10,
+    rewardXu: 0,
+  },
+  {
+    code: "daily_sell",
+    name: "Bán 10 nông sản",
+    event: "sell",
+    target: 10,
+    rewardXu: 0,
+  },
+  {
+    code: "daily_eat",
+    name: "Ăn 1 bữa ở Tiệm tiện lợi",
+    event: "eat",
+    target: 1,
+    rewardXu: 0,
+  },
+];
+export const DAILY_QUESTS_PER_DAY = 4;
+export const DAILY_BONUS_CODE = "daily_bonus";
+
+export function getDailyBonusXu(level: number): number {
+  return 50 + 10 * level;
+}
+
+/** Chọn 4 nhiệm vụ ngày cố định theo (người chơi, ngày game) để mọi request trong ngày thấy cùng bộ. */
+export function pickDailyQuests(
+  playerId: string,
+  dayKey: string,
+): QuestDefinition[] {
+  let seed = 0;
+  for (const ch of playerId + dayKey)
+    seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const pool = [...DAILY_QUEST_POOL];
+  const picked: QuestDefinition[] = [];
+  while (picked.length < DAILY_QUESTS_PER_DAY) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    picked.push(pool.splice(seed % pool.length, 1)[0]!);
+  }
+  return picked;
+}
+
+/** Khóa ngày game dạng YYYY-MM-DD theo giờ Việt Nam. */
+export function getGameDayKey(now = new Date()): string {
+  return new Date(getGameDayStart(now).getTime() + GAME_DAY_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Mốc "Khai hoang đủ mốc": các trần ô > 6 theo bảng level, thưởng 10 Xu × (mốc − 6). */
+export const PLOT_MILESTONES: {
+  code: string;
+  plots: number;
+  rewardXu: number;
+}[] = [
+  ...new Set(
+    LEVEL_MILESTONES.map((m) => m.unlockedPlotCount).filter((n) => n > 6),
+  ),
+].map((plots) => ({
+  code: `plot_milestone_${plots}`,
+  plots,
+  rewardXu: 10 * (plots - 6),
+}));
+
 // Tính toán thể lực hồi phục tự nhiên (+1 điểm mỗi 5 phút hoặc đầy 100 nếu offline >= 6h)
 export function calculateLazyEnergyRecovery(
   currentEnergy: number,

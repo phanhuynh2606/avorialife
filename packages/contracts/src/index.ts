@@ -159,6 +159,11 @@ export const ShopEatRequestSchema = z.object({
 });
 export type ShopEatRequest = z.infer<typeof ShopEatRequestSchema>;
 
+export const QuestClaimRequestSchema = z.object({
+  questCode: z.string().min(1),
+});
+export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
+
 export const MoveItemRequestSchema = z.object({
   sourceStorage: StorageTypeSchema,
   sourceSlot: z.number().int().min(0),
