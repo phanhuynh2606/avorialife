@@ -1,3 +1,5 @@
+export * from "./onboarding";
+
 import { DEFAULT_GAME_CONFIG } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";
 

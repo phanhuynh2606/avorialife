@@ -7,105 +7,196 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 1. Account — Identity & Auth
-model Account {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  passwordHash String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+// -------------------------------------------------------------
+// 1. Account — Identity & Authentication
+// -------------------------------------------------------------
+enum AccountStatus {
+  ACTIVE
+  BANNED
+  SUSPENDED
+}
 
-  // 1:1 relationship in MVP
-  player       Player?
+model Account {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  status       AccountStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  // Invariant: Account:Player is 1:1 in MVP
+  player Player?
 
   @@map("accounts")
 }
 
-// 2. Player — Canonical Profile & Owner of Economy
+// -------------------------------------------------------------
+// 2. Player — Profile & Canonical Owner of Economy
+// -------------------------------------------------------------
 model Player {
-  id          String    @id @default(uuid())
-  accountId   String    @unique
-  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  displayName String
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String    @id @default(uuid())
+  accountId      String    @unique @map("account_id")
+  account        Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  username       String    @unique
+  displayName    String    @map("display_name")
+  
+  // Progression & Vitality Stats (unified single energy bar 0-100)
+  level          Int       @default(1)
+  currentXp      BigInt    @default(0) @map("current_xp")
+  energy         Int       @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
+  maxEnergy      Int       @default(100) @map("max_energy")
+  reputation     Int       @default(0)
 
-  // Invariants: Player owns Character, Wallet, Inventory, Home
-  character   Character?
-  wallet      Wallet?
-  inventory   InventoryItem[]
-  home        Home?
+  // System & Social Tracking
+  lastActiveAt   DateTime  @default(now()) @map("last_active_at")
+  spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
+  chatMutedUntil DateTime? @map("chat_muted_until") // Quản trị chat công cộng
+
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  // Ownership Invariants: Player owns Character, Wallet, Inventory, Home
+  character      Character?
+  wallet         Wallet?
+  inventoryItems InventoryItem[]
+  home           Home?
 
   @@map("players")
 }
 
+// -------------------------------------------------------------
 // 3. Character — Appearance & Equipment State (1:1 with Player in MVP)
+// -------------------------------------------------------------
+enum Gender {
+  MALE
+  FEMALE
+  UNSPECIFIED
+}
+
 model Character {
-  id          String   @id @default(uuid())
-  playerId    String   @unique
-  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  name        String
-  gender      String   @default("unspecified")
-  level       Int      @default(1)
-  experience  BigInt   @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(uuid())
+  playerId       String   @unique @map("player_id")
+  player         Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gender         Gender   @default(UNSPECIFIED)
+  skinTone       String   @default("default") @map("skin_tone")
+  hairStyle      String   @default("default") @map("hair_style")
+  hairColor      String   @default("default") @map("hair_color")
+  faceExpression String   @default("default") @map("face_expression")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("characters")
 }
 
+// -------------------------------------------------------------
 // 4. Wallet — Ledger & Currencies (owned by Player)
+// -------------------------------------------------------------
 model Wallet {
-  id          String   @id @default(uuid())
-  playerId    String   @unique
-  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  gold        BigInt   @default(0)
-  gems        Int      @default(0)
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(uuid())
+  playerId  String   @unique @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gold      BigInt   @default(0) // Xu (Soft currency)
+  gems      Int      @default(0) // Lượng (Hard currency)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("wallets")
 }
 
-// 5. Inventory — Player-owned items
-model InventoryItem {
-  id          String   @id @default(uuid())
-  playerId    String
-  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  itemKey     String
-  quantity    Int      @default(1)
-  isEquipped  Boolean  @default(false)
-  metadata    Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+// -------------------------------------------------------------
+// 5. Inventory & Items — Player-owned Storage & Definitions
+// -------------------------------------------------------------
+enum ItemType {
+  SEED
+  CROP
+  ANIMAL_FEED
+  FASHION
+  TOOL
+  FOOD
+  MATERIAL
+}
 
-  @@index([playerId])
+enum StorageType {
+  INVENTORY // Túi đồ mang theo người
+  CHEST     // Rương đồ tại nhà
+}
+
+model ItemDefinition {
+  id            String          @id @default(uuid())
+  code          String          @unique // e.g. "seed_wheat", "crop_carrot"
+  name          String
+  type          ItemType
+  maxStack      Int             @default(99) @map("max_stack")
+  buyPriceGold  BigInt          @default(0) @map("buy_price_gold")
+  buyPriceGems  Int             @default(0) @map("buy_price_gems")
+  sellPriceGold BigInt          @default(0) @map("sell_price_gold")
+  isTradeable   Boolean         @default(true) @map("is_tradeable")
+  metadata      Json?           // Thông số riêng (thời gian chín, năng lượng hồi phục...)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  inventoryItems InventoryItem[]
+
+  @@map("item_definitions")
+}
+
+model InventoryItem {
+  id               String         @id @default(uuid())
+  playerId         String         @map("player_id")
+  player           Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  itemDefinitionId String         @map("item_definition_id")
+  itemDefinition   ItemDefinition @relation(fields: [itemDefinitionId], references: [id], onDelete: Restrict)
+  storageType      StorageType    @default(INVENTORY) @map("storage_type")
+  slotIndex        Int            @map("slot_index") // Vị trí ô trong túi/rương (0-indexed)
+  quantity         Int            @default(1)
+  isEquipped       Boolean        @default(false) @map("is_equipped")
+  expiresAt        DateTime?      @map("expires_at") // Đồ thời trang/vật phẩm có hạn sử dụng
+  metadata         Json?
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  // Invariant: Trong cùng 1 kho đồ của 1 Player, không thể có 2 vật phẩm trùng ô slot
+  @@unique([playerId, storageType, slotIndex])
+  @@index([playerId, storageType])
   @@map("inventory_items")
 }
 
-// 6. Home & Land Plots (owned by Player)
-model Home {
-  id          String     @id @default(uuid())
-  playerId    String     @unique
-  player      Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  houseLevel  Int        @default(1)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+// -------------------------------------------------------------
+// 6. Home & Land Plots (Player's Farm Foundation)
+// -------------------------------------------------------------
+enum PlotStatus {
+  EMPTY
+  GROWING
+  READY
+  WITHERED
+}
 
-  plots       FarmPlot[]
+model Home {
+  id         String     @id @default(uuid())
+  playerId   String     @unique @map("player_id")
+  player     Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  houseLevel Int        @default(1) @map("house_level")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  plots      FarmPlot[]
 
   @@map("homes")
 }
 
 model FarmPlot {
-  id           String    @id @default(uuid())
-  homeId       String
-  home         Home      @relation(fields: [homeId], references: [id], onDelete: Cascade)
-  plotIndex    Int
-  cropKey      String?
-  plantedAt    DateTime?
-  harvestDueAt DateTime?
-  status       String    @default("empty") // empty, growing, ready
-  updatedAt    DateTime  @updatedAt
+  id           String     @id @default(uuid())
+  homeId       String     @map("home_id")
+  home         Home       @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  plotIndex    Int        @map("plot_index") // 0 đến 47 (tối đa 48 ô đất)
+  cropKey      String?    @map("crop_key")
+  plantedAt    DateTime?  @map("planted_at")
+  harvestDueAt DateTime?  @map("harvest_due_at")
+  hasBug       Boolean    @default(false) @map("has_bug")
+  hasWeed      Boolean    @default(false) @map("has_weed")
+  hasWater     Boolean    @default(false) @map("has_water")
+  status       PlotStatus @default(EMPTY)
+  updatedAt    DateTime   @updatedAt @map("updated_at")
 
   @@unique([homeId, plotIndex])
   @@map("farm_plots")

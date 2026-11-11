@@ -46,3 +46,4 @@ Stop and ask when gameplay rules, balance values, ownership, persistence semanti
 - [ ] Contracts and configuration are validated.
 - [ ] No private cross-module imports or circular dependency.
 - [ ] Relevant tests and quality checks pass.
+- [ ] Any gameplay mechanic addition/change is synchronized to Notion Page 27 (Cẩm Nang Thế Giới & Cơ Chế Gameplay).

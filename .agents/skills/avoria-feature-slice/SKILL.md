@@ -60,3 +60,4 @@ Step 5: Frontend Presentation (apps/web or packages/game-client)
 - [ ] Controller/gateway exposed with auth and payload validation.
 - [ ] Client UI/scene wired to server responses.
 - [ ] Full CI quality gate passes: `pnpm run build && pnpm run typecheck && pnpm run test`.
+- [ ] Any gameplay mechanic addition/change is synchronized to Notion Page 27 (Cẩm Nang Thế Giới & Cơ Chế Gameplay).

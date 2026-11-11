@@ -128,6 +128,7 @@ Create only packages with a real boundary or consumer; avoid empty scaffolding.
 - E2E tests: critical browser flows.
 - Security tests: ownership spoofing, replay, duplicate requests, privilege escalation and rate limits where relevant.
 - Done means Acceptance Criteria pass, relevant tests run, lint/typecheck/build pass, docs/config updated, and limitations reported.
+- Mandatory Gameplay Documentation: Whenever adding or modifying any gameplay mechanic (formulas, energy, farm/animal rules, crops, recipes, timers, pricing, drop rates), you MUST synchronize and update Notion page `27 — Cẩm Nang Thế Giới & Cơ Chế Gameplay (Player Wiki & Web Guide)` before marking the task Done.
 - Never claim a test passed unless it was executed. Include commands and results.
 
 ## 10. Git and operational safety
@@ -159,6 +160,7 @@ At handoff:
 - Summarize files changed and behavior delivered.
 - List commands/tests actually run and results.
 - State migrations/config/manual steps.
+- Confirm synchronization with Notion `27 — Cẩm Nang Thế Giới & Cơ Chế Gameplay (Player Wiki & Web Guide)` if any gameplay mechanic was introduced or modified.
 - Report risks, open questions and incomplete criteria.
 - Suggest the next dependency-ready task; do not silently change task status.
 

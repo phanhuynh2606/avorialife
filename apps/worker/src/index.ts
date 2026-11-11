@@ -2,10 +2,14 @@ import { Worker, Job } from "bullmq";
 
 const REDIS_HOST = process.env["REDIS_HOST"] || "localhost";
 const REDIS_PORT = Number(process.env["REDIS_PORT"] || 6379);
+const REDIS_PASSWORD = process.env["REDIS_PASSWORD"] || undefined;
+const REDIS_USERNAME = process.env["REDIS_USERNAME"] || undefined;
 
 const connection = {
   host: REDIS_HOST,
   port: REDIS_PORT,
+  ...(REDIS_PASSWORD ? { password: REDIS_PASSWORD } : {}),
+  ...(REDIS_USERNAME ? { username: REDIS_USERNAME } : {}),
   maxRetriesPerRequest: null,
 };
 

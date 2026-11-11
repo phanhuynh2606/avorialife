@@ -1,21 +1,188 @@
 import { z } from "zod";
 
-// Player & Account Contracts
+// =============================================================
+// Common ID Schemas
+// =============================================================
 export const AccountIdSchema = z.string().uuid();
 export const PlayerIdSchema = z.string().uuid();
 export const CharacterIdSchema = z.string().uuid();
+export const ItemDefinitionIdSchema = z.string().uuid();
+export const InventoryItemIdSchema = z.string().uuid();
+
+// =============================================================
+// 1. Auth DTOs (Register, Login, Token Response)
+// =============================================================
+export const RegisterRequestSchema = z.object({
+  email: z.string().email().max(255),
+  password: z.string().min(8).max(128),
+  username: z
+    .string()
+    .min(3)
+    .max(24)
+    .regex(/^[a-zA-Z0-9_]+$/, "Username chỉ được chứa chữ cái, số và dấu gạch dưới"),
+  displayName: z.string().min(2).max(32),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthResponseSchema = z.object({
+  accessToken: z.string().min(1),
+  account: z.object({
+    id: AccountIdSchema,
+    email: z.string().email(),
+    status: z.enum(["ACTIVE", "BANNED", "SUSPENDED"]),
+  }),
+  player: z.object({
+    id: PlayerIdSchema,
+    username: z.string(),
+    displayName: z.string(),
+    level: z.number().int().positive(),
+    energy: z.number().int().min(0).max(100),
+    maxEnergy: z.number().int().positive(),
+    reputation: z.number().int(),
+  }),
+});
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+// =============================================================
+// 2. Character & Appearance DTOs
+// =============================================================
+export const GenderSchema = z.enum(["MALE", "FEMALE", "UNSPECIFIED"]);
+export type Gender = z.infer<typeof GenderSchema>;
+
+export const CharacterAppearanceSchema = z.object({
+  gender: GenderSchema,
+  skinTone: z.string().min(1).max(32),
+  hairStyle: z.string().min(1).max(32),
+  hairColor: z.string().min(1).max(32),
+  faceExpression: z.string().min(1).max(32).default("default"),
+});
+export type CharacterAppearance = z.infer<typeof CharacterAppearanceSchema>;
+
+export const UpdateCharacterAppearanceSchema = CharacterAppearanceSchema.partial();
+export type UpdateCharacterAppearance = z.infer<typeof UpdateCharacterAppearanceSchema>;
 
 export const PlayerProfileSchema = z.object({
   id: PlayerIdSchema,
   accountId: AccountIdSchema,
-  displayName: z.string().min(2).max(32),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  username: z.string(),
+  displayName: z.string(),
+  level: z.number().int(),
+  currentXp: z.string(), // Chuỗi biểu diễn BigInt an toàn qua JSON
+  energy: z.number().int(),
+  maxEnergy: z.number().int(),
+  reputation: z.number().int(),
+  character: CharacterAppearanceSchema.optional(),
+  wallet: z
+    .object({
+      gold: z.string(), // BigInt
+      gems: z.number().int(),
+    })
+    .optional(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
-
 export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 
-// Realtime WebSocket Event Names
+// =============================================================
+// 3. Inventory & Shop DTOs
+// =============================================================
+export const StorageTypeSchema = z.enum(["INVENTORY", "CHEST"]);
+export type StorageType = z.infer<typeof StorageTypeSchema>;
+
+export const ItemTypeSchema = z.enum([
+  "SEED",
+  "CROP",
+  "ANIMAL_FEED",
+  "FASHION",
+  "TOOL",
+  "FOOD",
+  "MATERIAL",
+]);
+export type ItemType = z.infer<typeof ItemTypeSchema>;
+
+export const InventoryItemDtoSchema = z.object({
+  id: InventoryItemIdSchema,
+  slotIndex: z.number().int().min(0),
+  storageType: StorageTypeSchema,
+  quantity: z.number().int().positive(),
+  isEquipped: z.boolean(),
+  item: z.object({
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+    type: ItemTypeSchema,
+    maxStack: z.number().int(),
+    sellPriceGold: z.string(),
+  }),
+  expiresAt: z.string().datetime().nullable(),
+});
+export type InventoryItemDto = z.infer<typeof InventoryItemDtoSchema>;
+
+export const ShopBuyRequestSchema = z.object({
+  itemCode: z.string().min(1),
+  quantity: z.number().int().positive().max(999),
+  currencyType: z.enum(["GOLD", "GEMS"]),
+});
+export type ShopBuyRequest = z.infer<typeof ShopBuyRequestSchema>;
+
+export const ShopSellRequestSchema = z.object({
+  inventoryItemId: InventoryItemIdSchema,
+  quantity: z.number().int().positive(),
+});
+export type ShopSellRequest = z.infer<typeof ShopSellRequestSchema>;
+
+export const MoveItemRequestSchema = z.object({
+  sourceStorage: StorageTypeSchema,
+  sourceSlot: z.number().int().min(0),
+  targetStorage: StorageTypeSchema,
+  targetSlot: z.number().int().min(0),
+});
+export type MoveItemRequest = z.infer<typeof MoveItemRequestSchema>;
+
+// =============================================================
+// 4. Farming & Plot DTOs
+// =============================================================
+export const PlotStatusSchema = z.enum(["EMPTY", "GROWING", "READY", "WITHERED"]);
+export type PlotStatus = z.infer<typeof PlotStatusSchema>;
+
+export const FarmPlotDtoSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+  status: PlotStatusSchema,
+  cropKey: z.string().nullable(),
+  plantedAt: z.string().datetime().nullable(),
+  harvestDueAt: z.string().datetime().nullable(),
+  hasBug: z.boolean(),
+  hasWeed: z.boolean(),
+  hasWater: z.boolean(),
+});
+export type FarmPlotDto = z.infer<typeof FarmPlotDtoSchema>;
+
+export const PlantCropRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+  seedItemCode: z.string().min(1),
+});
+export type PlantCropRequest = z.infer<typeof PlantCropRequestSchema>;
+
+export const CarePlotRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+  action: z.enum(["WATER", "CATCH_BUG", "PULL_WEED"]),
+});
+export type CarePlotRequest = z.infer<typeof CarePlotRequestSchema>;
+
+export const HarvestCropRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+});
+export type HarvestCropRequest = z.infer<typeof HarvestCropRequestSchema>;
+
+// =============================================================
+// 5. Realtime WebSocket Events & Intents
+// =============================================================
 export const RealtimeEvents = {
   ZONE_JOIN: "zone:join",
   ZONE_LEAVE: "zone:leave",
@@ -28,21 +195,17 @@ export const RealtimeEvents = {
   COMMAND_ERROR: "command:error",
 } as const;
 
-// Player Intent: Movement
 export const PlayerMoveIntentSchema = z.object({
   zoneId: z.string().min(1),
   targetX: z.number().finite(),
   targetY: z.number().finite(),
   clientTimestamp: z.number().int().positive(),
 });
-
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
-// Chat Message Intent
 export const ChatSendIntentSchema = z.object({
   zoneId: z.string().min(1),
   message: z.string().min(1).max(256),
   clientTimestamp: z.number().int().positive(),
 });
-
 export type ChatSendIntent = z.infer<typeof ChatSendIntentSchema>;
