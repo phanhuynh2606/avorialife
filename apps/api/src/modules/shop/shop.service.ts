@@ -1,11 +1,15 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Injectable, BadRequestException, NotFoundException, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
 import { ShopBuyRequest, ShopSellRequest } from "@avoria/contracts";
 import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
+import { RedisTokenService } from "../auth/services/redis-token.service";
 
 @Injectable()
 export class ShopService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    @Optional() private readonly redisTokenService?: RedisTokenService,
+  ) {}
 
   // Lấy danh mục vật phẩm trong cửa hàng thị trấn (hạt giống nông sản)
   public async getAvailableItems() {
@@ -21,14 +25,22 @@ export class ShopService {
     }));
   }
 
-  // Mua hạt giống hoặc vật phẩm từ cửa hàng (giao dịch nguyên tử trừ tiền & thêm vào túi đồ)
-  public async buyItem(playerId: string, req: ShopBuyRequest) {
+  // Mua hạt giống từ cửa hàng (kèm kiểm tra Idempotency Key chống trừ tiền 2 lần)
+  public async buyItem(playerId: string, req: ShopBuyRequest, idempotencyKey?: string) {
+    if (idempotencyKey && this.redisTokenService) {
+      const cacheKey = `idempotency:shop:buy:${playerId}:${idempotencyKey}`;
+      const cached = await this.redisTokenService.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    }
+
     const crop = CROPS_CONFIG[req.itemCode];
     if (!crop) {
       throw new NotFoundException(`Vật phẩm không bán trong cửa hàng: ${req.itemCode}`);
     }
 
-    return this.prisma.$transaction(async (tx: Prisma.TransactionClient | any) => {
+    const result = await this.prisma.$transaction(async (tx: Prisma.TransactionClient | any) => {
       const player = await tx.player.findUnique({
         where: { id: playerId },
         include: { wallet: true },
@@ -67,7 +79,7 @@ export class ShopService {
         update: {},
       });
 
-      // Thêm vào kho đồ: tìm stack cùng loại còn chỗ trống
+      // Thêm vào kho đồ: điền đầy stack cũ trước, phần dư chia nhỏ theo maxStack (99)
       const existingStack = await tx.inventoryItem.findFirst({
         where: {
           playerId,
@@ -87,8 +99,7 @@ export class ShopService {
         remainingToAdd -= canAdd;
       }
 
-      if (remainingToAdd > 0) {
-        // Tìm ô slot trống đầu tiên (0..49)
+      while (remainingToAdd > 0) {
         const occupied = await tx.inventoryItem.findMany({
           where: { playerId, storageType: "INVENTORY" },
           select: { slotIndex: true },
@@ -102,18 +113,20 @@ export class ShopService {
           }
         }
         if (freeSlot === -1) {
-          throw new BadRequestException("Túi đồ đã đầy, không còn ô trống để nhận hạt giống");
+          throw new BadRequestException("Túi đồ đã đầy, không còn đủ ô trống để nhận hạt giống");
         }
 
+        const chunk = Math.min(remainingToAdd, itemDef.maxStack);
         await tx.inventoryItem.create({
           data: {
             playerId,
             itemDefinitionId: itemDef.id,
             storageType: "INVENTORY",
             slotIndex: freeSlot,
-            quantity: remainingToAdd,
+            quantity: chunk,
           },
         });
+        remainingToAdd -= chunk;
       }
 
       return {
@@ -123,6 +136,13 @@ export class ShopService {
         remainingGold: Number(updatedWallet.gold),
       };
     });
+
+    if (idempotencyKey && this.redisTokenService) {
+      const cacheKey = `idempotency:shop:buy:${playerId}:${idempotencyKey}`;
+      await this.redisTokenService.set(cacheKey, JSON.stringify(result), 60);
+    }
+
+    return result;
   }
 
   // Bán nông sản hoặc vật phẩm trong túi đồ lấy Xu
@@ -148,6 +168,11 @@ export class ShopService {
       }
 
       const sellPriceGold = invItem.itemDefinition.sellPriceGold || 0n;
+      // Chặn bán đồ có giá 0 Xu hoặc vật phẩm phi thương mại
+      if (sellPriceGold <= 0n || !invItem.itemDefinition.isTradeable) {
+        throw new BadRequestException("Vật phẩm này không thể bán cho cửa hàng");
+      }
+
       const totalEarned = sellPriceGold * BigInt(req.quantity);
 
       // Trừ số lượng hoặc xóa khỏi túi nếu bán hết

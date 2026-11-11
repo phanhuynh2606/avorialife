@@ -137,7 +137,7 @@ export type InventoryItemDto = z.infer<typeof InventoryItemDtoSchema>;
 
 export const ShopBuyRequestSchema = z.object({
   itemCode: z.string().min(1),
-  quantity: z.number().int().positive().max(999),
+  quantity: z.number().int().positive().max(99),
   currencyType: z.enum(["GOLD", "GEMS"]),
 });
 export type ShopBuyRequest = z.infer<typeof ShopBuyRequestSchema>;
@@ -182,7 +182,7 @@ export type PlantCropRequest = z.infer<typeof PlantCropRequestSchema>;
 
 export const CarePlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
-  action: z.enum(["WATER", "CURE_BUG", "WEED", "CATCH_BUG", "PULL_WEED"]),
+  action: z.enum(["WATER", "CURE_BUG", "WEED"]),
 });
 export type CarePlotRequest = z.infer<typeof CarePlotRequestSchema>;
 

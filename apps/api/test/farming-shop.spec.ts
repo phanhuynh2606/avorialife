@@ -62,4 +62,57 @@ describe("API: ShopService", () => {
       }),
     ).rejects.toThrow(/Số dư Xu không đủ/);
   });
+
+  it("should return cached result when idempotency key is repeated", async () => {
+    const cachedResponse = {
+      itemCode: "seed_wheat",
+      quantity: 1,
+      totalCostXu: 5,
+      remainingGold: 95,
+    };
+
+    const mockRedis = {
+      get: vi.fn().mockResolvedValue(JSON.stringify(cachedResponse)),
+      set: vi.fn(),
+    };
+
+    const service = new ShopService({} as any, mockRedis as any);
+    const result = await service.buyItem(
+      "p_1",
+      { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
+      "repeat-key-123",
+    );
+
+    expect(mockRedis.get).toHaveBeenCalledWith("idempotency:shop:buy:p_1:repeat-key-123");
+    expect(result).toEqual(cachedResponse);
+  });
+
+  it("should reject selling items with 0 price or non-tradeable", async () => {
+    const mockPrisma = {
+      $transaction: vi.fn().mockImplementation(async (cb) => {
+        const tx = {
+          inventoryItem: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: "item_1",
+              quantity: 1,
+              itemDefinition: {
+                sellPriceGold: 0n, // Không có giá bán
+                isTradeable: false,
+              },
+            }),
+          },
+        };
+        return cb(tx);
+      }),
+    };
+
+    const service = new ShopService(mockPrisma as any);
+
+    await expect(
+      service.sellItem("p_1", {
+        inventoryItemId: "item_1",
+        quantity: 1,
+      }),
+    ).rejects.toThrow(/không thể bán/);
+  });
 });

@@ -66,6 +66,16 @@ export class RedisTokenService implements OnModuleDestroy {
     await this.redis.del(`auth:refresh:${accountId}`);
   }
 
+  public async get(key: string): Promise<string | null> {
+    await this.ensureConnection();
+    return this.redis.get(key);
+  }
+
+  public async set(key: string, value: string, ttlSeconds: number): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.set(key, value, "EX", ttlSeconds);
+  }
+
   public async onModuleDestroy(): Promise<void> {
     if (this.redis.status !== "end") {
       await this.redis.quit();

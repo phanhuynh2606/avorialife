@@ -13,7 +13,6 @@ import {
   HarvestCropRequest,
   HarvestCropRequestSchema,
 } from "@avoria/contracts";
-import { CropCareAction } from "@avoria/domain";
 import { FarmingService } from "./farming.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -60,18 +59,10 @@ export class FarmingController {
     @Body(new ZodValidationPipe(CarePlotRequestSchema))
     body: CarePlotRequest,
   ) {
-    // Chuẩn hóa tên hành động chăm sóc
-    let normalizedAction: CropCareAction = "WATER";
-    if (body.action === "CURE_BUG" || body.action === "CATCH_BUG") {
-      normalizedAction = "CURE_BUG";
-    } else if (body.action === "WEED" || body.action === "PULL_WEED") {
-      normalizedAction = "WEED";
-    }
-
     const result = await this.farmingService.carePlot(
       user.playerId,
       body.plotIndex,
-      normalizedAction,
+      body.action,
     );
     return {
       success: true,

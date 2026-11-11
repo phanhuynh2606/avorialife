@@ -31,6 +31,6 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
       inject: [PrismaClient],
     },
   ],
-  exports: [AuthService, PassportModule, JwtModule],
+  exports: [AuthService, PassportModule, JwtModule, RedisTokenService],
 })
 export class AuthModule {}

@@ -261,17 +261,21 @@ export class PrismaFarmingRepository implements FarmingRepository {
         },
       });
 
+      let remainingToAdd = params.quantity;
       if (existingStack) {
         const addedQty = Math.min(
-          params.quantity,
+          remainingToAdd,
           itemDef.maxStack - existingStack.quantity,
         );
         await tx.inventoryItem.update({
           where: { id: existingStack.id },
           data: { quantity: { increment: addedQty } },
         });
-      } else {
-        // Tìm ô slot trống đầu tiên (0..49)
+        remainingToAdd -= addedQty;
+      }
+
+      if (remainingToAdd > 0) {
+        // Tìm ô slot trống đầu tiên (0..49) cho phần nông sản dư chưa chứa hết
         const occupied = await tx.inventoryItem.findMany({
           where: { playerId: params.playerId, storageType: "INVENTORY" },
           select: { slotIndex: true },
@@ -294,7 +298,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             itemDefinitionId: itemDef.id,
             storageType: "INVENTORY",
             slotIndex: freeSlot,
-            quantity: params.quantity,
+            quantity: remainingToAdd,
           },
         });
       }
