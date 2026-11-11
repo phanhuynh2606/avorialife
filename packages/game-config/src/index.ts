@@ -33,18 +33,17 @@ export const LEVEL_MILESTONES: LevelMilestone[] = [
   { level: 20, xpRequired: 5000, unlockedPlotCount: 48, unlockedFeatures: ["max_farm_plots_48", "title_rich_farmer"] },
 ];
 
-export const MAX_LEVEL_CAP_P1 = 20;
-export const MAX_LEVEL_CAP_P2 = 50;
+export const MAX_LEVEL_CAP = 50;
 
 /**
  * Tính toán cộng kinh nghiệm và xử lý Soft Cap (Tràn EXP chuyển thành Danh vọng).
- * Khi đạt cấp tối đa, EXP nhận thêm tự động quy đổi 1:1 sang Reputation.
+ * Người chơi cày liên tục từ Lv 1 đến Lv 50. Chỉ khi chạm Lv 50 thì EXP thừa mới chuyển sang Reputation.
  */
 export function calculateXpGain(
   currentLevel: number,
   currentXp: bigint,
   earnedXp: number,
-  maxLevelCap = MAX_LEVEL_CAP_P1,
+  maxLevelCap = MAX_LEVEL_CAP,
 ): { newLevel: number; newXp: bigint; reputationGained: number } {
   if (currentLevel >= maxLevelCap) {
     return {
