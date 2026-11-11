@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient } from "@avoria/database";
+import { PrismaClient, Prisma } from "@avoria/database";
 import {
   AccountEntity,
   CreatePlayerData,
@@ -54,7 +54,7 @@ export class PrismaPlayerOnboardingRepository
   public async createPlayerWithOnboarding(
     data: CreatePlayerData,
   ): Promise<OnboardedPlayerResult> {
-    const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx: Prisma.TransactionClient | any) => {
       // 1. Tạo Account
       const account = await tx.account.create({
         data: {
