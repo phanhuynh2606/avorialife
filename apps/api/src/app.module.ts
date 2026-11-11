@@ -5,6 +5,7 @@ import { CharacterModule } from "./modules/character/character.module";
 import { FarmingModule } from "./modules/farming/farming.module";
 import { ShopModule } from "./modules/shop/shop.module";
 import { QuestModule } from "./modules/quest/quest.module";
+import { LivestockModule } from "./modules/livestock/livestock.module";
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { QuestModule } from "./modules/quest/quest.module";
     FarmingModule,
     ShopModule,
     QuestModule,
+    LivestockModule,
   ],
   controllers: [HealthController],
 })

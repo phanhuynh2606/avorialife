@@ -7,6 +7,7 @@ import {
 } from "@avoria/domain";
 import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
+import { addInventoryItem } from "../../../common/inventory";
 
 @Injectable()
 export class PrismaFarmingRepository implements FarmingRepository {
@@ -244,77 +245,20 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        // Đảm bảo ItemDefinition tồn tại
         const cropCfg = Object.values(CROPS_CONFIG).find(
           (c: CropConfig) => c.productCode === params.productCode,
         );
-        const itemDef = await tx.itemDefinition.upsert({
-          where: { code: params.productCode },
-          create: {
+        await addInventoryItem(
+          tx,
+          params.playerId,
+          {
             code: params.productCode,
-            name: cropCfg?.name || params.productCode,
+            name: cropCfg?.name ?? params.productCode,
             type: "CROP",
-            maxStack: 99,
-            sellPriceGold: BigInt(cropCfg?.sellXuPerUnit || 5),
+            sellPriceGold: cropCfg?.sellXuPerUnit ?? 0,
           },
-          update: {},
-        });
-
-        // Thêm sản phẩm vào kho đồ (tìm stack còn trống)
-        const existingStack = await tx.inventoryItem.findFirst({
-          where: {
-            playerId: params.playerId,
-            storageType: "INVENTORY",
-            itemDefinitionId: itemDef.id,
-            quantity: { lt: itemDef.maxStack },
-          },
-        });
-
-        let remainingToAdd = params.quantity;
-        if (existingStack) {
-          const addedQty = Math.min(
-            remainingToAdd,
-            itemDef.maxStack - existingStack.quantity,
-          );
-          await tx.inventoryItem.update({
-            where: { id: existingStack.id },
-            data: { quantity: { increment: addedQty } },
-          });
-          remainingToAdd -= addedQty;
-        }
-
-        if (remainingToAdd > 0) {
-          // Tìm ô slot trống đầu tiên (0..49) cho phần nông sản dư chưa chứa hết
-          const occupied = await tx.inventoryItem.findMany({
-            where: { playerId: params.playerId, storageType: "INVENTORY" },
-            select: { slotIndex: true },
-          });
-          const occupiedSet = new Set(
-            occupied.map((s: { slotIndex: number }) => s.slotIndex),
-          );
-          let freeSlot = -1;
-          for (let i = 0; i < 50; i++) {
-            if (!occupiedSet.has(i)) {
-              freeSlot = i;
-              break;
-            }
-          }
-          if (freeSlot === -1) {
-            throw new ValidationError(
-              "Túi đồ đã đầy (50/50 ô), hãy dọn túi trước khi thu hoạch",
-            );
-          }
-
-          await tx.inventoryItem.create({
-            data: {
-              playerId: params.playerId,
-              itemDefinitionId: itemDef.id,
-              storageType: "INVENTORY",
-              slotIndex: freeSlot,
-              quantity: remainingToAdd,
-            },
-          });
-        }
+          params.quantity,
+        );
 
         // Cập nhật người chơi
         const updatedPlayer = await tx.player.update({

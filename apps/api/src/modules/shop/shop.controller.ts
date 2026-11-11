@@ -13,15 +13,17 @@ import {
   ShopSellRequestSchema,
   ShopEatRequest,
   ShopEatRequestSchema,
+  ApiRoutes,
 } from "@avoria/contracts";
 import { ShopService } from "./shop.service";
+import { QuestEvents } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 
-@Controller("v1/shop")
+@Controller(ApiRoutes.SHOP.BASE)
 @UseGuards(JwtAuthGuard)
 export class ShopController {
   constructor(
@@ -30,7 +32,7 @@ export class ShopController {
   ) {}
 
   // Lấy danh sách hạt giống và vật phẩm bày bán
-  @Get("items")
+  @Get(ApiRoutes.SHOP.ITEMS)
   public async getAvailableItems() {
     const items = await this.shopService.getAvailableItems();
     return {
@@ -40,7 +42,7 @@ export class ShopController {
   }
 
   // Mua hạt giống/vật phẩm bằng Xu hoặc Lượng
-  @Post("buy")
+  @Post(ApiRoutes.SHOP.BUY)
   public async buyItem(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShopBuyRequestSchema))
@@ -60,29 +62,33 @@ export class ShopController {
   }
 
   // Bán nông sản trong túi đồ lấy Xu
-  @Post("sell")
+  @Post(ApiRoutes.SHOP.SELL)
   public async sellItem(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShopSellRequestSchema))
     body: ShopSellRequest,
   ) {
     const result = await this.shopService.sellItem(user.playerId, body);
-    await this.questService.track(user.playerId, "sell", body.quantity);
+    await this.questService.track(
+      user.playerId,
+      QuestEvents.SELL,
+      body.quantity,
+    );
     return {
       success: true,
       data: result,
     };
   }
 
-  // Mua và ăn ngay đồ ăn Tiệm tiện lợi (tối đa 3 bữa/ngày)
-  @Post("eat")
+  // Mua và ăn ngay đồ ăn Tiệm tiện lợi (giới hạn SHOP_MEALS_DAILY_LIMIT bữa/ngày)
+  @Post(ApiRoutes.SHOP.EAT)
   public async eatMeal(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShopEatRequestSchema))
     body: ShopEatRequest,
   ) {
     const result = await this.shopService.eatMeal(user.playerId, body);
-    await this.questService.track(user.playerId, "eat");
+    await this.questService.track(user.playerId, QuestEvents.EAT);
     return {
       success: true,
       data: result,

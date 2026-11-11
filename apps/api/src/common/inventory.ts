@@ -1,0 +1,133 @@
+import { BadRequestException } from "@nestjs/common";
+import type { Prisma } from "@avoria/database";
+import { INVENTORY_CONFIG } from "@avoria/game-config";
+
+type Tx = Prisma.TransactionClient | any;
+
+export interface ItemDefInput {
+  code: string;
+  name: string;
+  type: "CROP" | "ANIMAL_FEED" | "MATERIAL" | "FOOD" | "SEED";
+  sellPriceGold?: number;
+  isTradeable?: boolean;
+}
+
+/** Thêm vật phẩm vào túi: lấp stack cũ trước, phần dư sang ô trống; túi đầy thì từ chối (rollback cả giao dịch). */
+export async function addInventoryItem(
+  tx: Tx,
+  playerId: string,
+  def: ItemDefInput,
+  quantity: number,
+) {
+  const itemDef = await tx.itemDefinition.upsert({
+    where: { code: def.code },
+    create: {
+      code: def.code,
+      name: def.name,
+      type: def.type,
+      maxStack: INVENTORY_CONFIG.MAX_STACK,
+      sellPriceGold: BigInt(def.sellPriceGold ?? 0),
+      isTradeable: def.isTradeable ?? true,
+    },
+    update: {},
+  });
+
+  let remaining = quantity;
+  const stacks = await tx.inventoryItem.findMany({
+    where: {
+      playerId,
+      storageType: "INVENTORY",
+      itemDefinitionId: itemDef.id,
+      quantity: { lt: itemDef.maxStack },
+    },
+  });
+  for (const stack of stacks) {
+    if (remaining <= 0) break;
+    const add = Math.min(remaining, itemDef.maxStack - stack.quantity);
+    await tx.inventoryItem.update({
+      where: { id: stack.id },
+      data: { quantity: { increment: add } },
+    });
+    remaining -= add;
+  }
+
+  if (remaining > 0) {
+    const occupied = new Set(
+      (
+        await tx.inventoryItem.findMany({
+          where: { playerId, storageType: "INVENTORY" },
+          select: { slotIndex: true },
+        })
+      ).map((s: { slotIndex: number }) => s.slotIndex),
+    );
+    for (
+      let slot = 0;
+      slot < INVENTORY_CONFIG.BASE_SLOTS && remaining > 0;
+      slot++
+    ) {
+      if (occupied.has(slot)) continue;
+      const chunk = Math.min(remaining, itemDef.maxStack);
+      await tx.inventoryItem.create({
+        data: {
+          playerId,
+          itemDefinitionId: itemDef.id,
+          storageType: "INVENTORY",
+          slotIndex: slot,
+          quantity: chunk,
+        },
+      });
+      remaining -= chunk;
+    }
+  }
+  if (remaining > 0) {
+    throw new BadRequestException(
+      `Túi đồ đã đầy (${INVENTORY_CONFIG.BASE_SLOTS} ô), hãy bán hoặc cất bớt đồ`,
+    );
+  }
+}
+
+export async function countInventoryItem(
+  tx: Tx,
+  playerId: string,
+  code: string,
+): Promise<number> {
+  const agg = await tx.inventoryItem.aggregate({
+    where: {
+      playerId,
+      storageType: "INVENTORY",
+      itemDefinition: { code },
+    },
+    _sum: { quantity: true },
+  });
+  return agg._sum.quantity ?? 0;
+}
+
+/** Lấy bớt vật phẩm trong túi (gọi sau khi đã kiểm đủ số lượng). */
+export async function removeInventoryItem(
+  tx: Tx,
+  playerId: string,
+  code: string,
+  quantity: number,
+) {
+  let remaining = quantity;
+  const stacks = await tx.inventoryItem.findMany({
+    where: { playerId, storageType: "INVENTORY", itemDefinition: { code } },
+    orderBy: { quantity: "asc" },
+  });
+  for (const stack of stacks) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, stack.quantity);
+    if (take === stack.quantity) {
+      await tx.inventoryItem.delete({ where: { id: stack.id } });
+    } else {
+      await tx.inventoryItem.update({
+        where: { id: stack.id },
+        data: { quantity: { decrement: take } },
+      });
+    }
+    remaining -= take;
+  }
+  if (remaining > 0) {
+    throw new BadRequestException(`Không đủ ${code} trong túi đồ`);
+  }
+}

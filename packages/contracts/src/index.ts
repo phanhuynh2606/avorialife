@@ -4,6 +4,57 @@ import { z } from "zod";
 // Common ID Schemas
 // =============================================================
 export const AccountIdSchema = z.string().uuid();
+// =============================================================
+// 0. REST API Routes — dùng chung cho controller (server) và client để đường dẫn không lệch
+// =============================================================
+export const ApiRoutes = {
+  HEALTH: {
+    BASE: "health",
+  },
+  AUTH: {
+    BASE: "v1/auth",
+    REGISTER: "register",
+    LOGIN: "login",
+    REFRESH: "refresh",
+    LOGOUT: "logout",
+  },
+  CHARACTERS: {
+    BASE: "v1/characters",
+    ME: "me",
+    ME_APPEARANCE: "me/appearance",
+  },
+  FARMING: {
+    BASE: "v1/farming",
+    PLOTS: "plots",
+    PLANT: "plant",
+    CARE: "care",
+    HARVEST: "harvest",
+    CLEAR: "clear",
+    EXPAND: "expand",
+  },
+  SHOP: {
+    BASE: "v1/shop",
+    ITEMS: "items",
+    BUY: "buy",
+    SELL: "sell",
+    EAT: "eat",
+  },
+  QUESTS: {
+    BASE: "v1/quests",
+    CLAIM: "claim",
+  },
+  LIVESTOCK: {
+    BASE: "v1/livestock",
+    BARNS: "barns",
+    BUILD: "build",
+    UPGRADE: "upgrade",
+    ANIMALS_BUY: "animals/buy",
+    FEED_BUY: "feed/buy",
+    FILL: "fill",
+    COLLECT: "collect",
+  },
+} as const;
+
 export const PlayerIdSchema = z.string().uuid();
 export const CharacterIdSchema = z.string().uuid();
 export const ItemDefinitionIdSchema = z.string().uuid();
@@ -163,6 +214,25 @@ export const QuestClaimRequestSchema = z.object({
   questCode: z.string().min(1),
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
+
+export const BarnTypeSchema = z.enum(["CHICKEN", "COW", "PIG"]);
+export const BarnRequestSchema = z.object({ type: BarnTypeSchema });
+export type BarnRequest = z.infer<typeof BarnRequestSchema>;
+export const BuyFeedRequestSchema = z.object({
+  type: BarnTypeSchema,
+  bags: z.number().int().positive().max(20),
+});
+export type BuyFeedRequest = z.infer<typeof BuyFeedRequestSchema>;
+export const FillTroughRequestSchema = z.object({
+  type: BarnTypeSchema,
+  useCrops: z.boolean().default(false),
+});
+export type FillTroughRequest = z.infer<typeof FillTroughRequestSchema>;
+export const CollectBarnRequestSchema = z.object({
+  type: BarnTypeSchema,
+  mode: z.enum(["WHOLE", "CUT"]).default("WHOLE"),
+});
+export type CollectBarnRequest = z.infer<typeof CollectBarnRequestSchema>;
 
 export const MoveItemRequestSchema = z.object({
   sourceStorage: StorageTypeSchema,

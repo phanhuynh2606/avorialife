@@ -2,6 +2,7 @@ import { Controller, Get, Patch, Body, UseGuards } from "@nestjs/common";
 import {
   UpdateCharacterAppearance,
   UpdateCharacterAppearanceSchema,
+  ApiRoutes,
 } from "@avoria/contracts";
 import { CharacterService } from "./character.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -9,17 +10,17 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 
-@Controller("v1/characters")
+@Controller(ApiRoutes.CHARACTERS.BASE)
 @UseGuards(JwtAuthGuard)
 export class CharacterController {
   constructor(private readonly characterService: CharacterService) {}
 
-  @Get("me")
+  @Get(ApiRoutes.CHARACTERS.ME)
   public async getMyCharacter(@CurrentUser() user: JwtPayload) {
     return await this.characterService.getMyProfile(user.playerId);
   }
 
-  @Patch("me/appearance")
+  @Patch(ApiRoutes.CHARACTERS.ME_APPEARANCE)
   public async updateAppearance(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(UpdateCharacterAppearanceSchema))

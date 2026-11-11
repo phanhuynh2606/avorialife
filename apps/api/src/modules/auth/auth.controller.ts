@@ -12,6 +12,7 @@ import {
   RegisterRequestSchema,
   LoginRequest,
   LoginRequestSchema,
+  ApiRoutes,
 } from "@avoria/contracts";
 import { AuthService } from "./auth.service";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -19,30 +20,30 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { CurrentUser } from "./current-user.decorator";
 import { JwtPayload } from "./strategies/jwt.strategy";
 
-@Controller("v1/auth")
+@Controller(ApiRoutes.AUTH.BASE)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post("register")
+  @Post(ApiRoutes.AUTH.REGISTER)
   @UsePipes(new ZodValidationPipe(RegisterRequestSchema))
   public async register(@Body() body: RegisterRequest) {
     return await this.authService.register(body);
   }
 
-  @Post("login")
+  @Post(ApiRoutes.AUTH.LOGIN)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(LoginRequestSchema))
   public async login(@Body() body: LoginRequest) {
     return await this.authService.login(body);
   }
 
-  @Post("refresh")
+  @Post(ApiRoutes.AUTH.REFRESH)
   @HttpCode(HttpStatus.OK)
   public async refresh(@Body("refreshToken") refreshToken: string) {
     return await this.authService.refreshToken(refreshToken);
   }
 
-  @Post("logout")
+  @Post(ApiRoutes.AUTH.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   public async logout(@CurrentUser() user: JwtPayload) {

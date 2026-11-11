@@ -1,6 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
+import { ApiRoutes } from "@avoria/contracts";
 
-@Controller("health")
+@Controller(ApiRoutes.HEALTH.BASE)
 export class HealthController {
   @Get()
   getHealth() {

@@ -1,12 +1,16 @@
 import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
-import { QuestClaimRequest, QuestClaimRequestSchema } from "@avoria/contracts";
+import {
+  QuestClaimRequest,
+  QuestClaimRequestSchema,
+  ApiRoutes,
+} from "@avoria/contracts";
 import { QuestService } from "./quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 
-@Controller("v1/quests")
+@Controller(ApiRoutes.QUESTS.BASE)
 @UseGuards(JwtAuthGuard)
 export class QuestController {
   constructor(private readonly questService: QuestService) {}
@@ -18,7 +22,7 @@ export class QuestController {
   }
 
   // Nhận thưởng Xu của 1 nhiệm vụ đã hoàn thành
-  @Post("claim")
+  @Post(ApiRoutes.QUESTS.CLAIM)
   public async claim(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(QuestClaimRequestSchema))

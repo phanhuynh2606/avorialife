@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import Redis from "ioredis";
+import { REFRESH_TOKEN_TTL_SECONDS } from "../../../common/constants";
 
 @Injectable()
 export class RedisTokenService implements OnModuleDestroy {
@@ -40,7 +41,7 @@ export class RedisTokenService implements OnModuleDestroy {
   public async storeRefreshToken(
     accountId: string,
     refreshToken: string,
-    ttlSeconds = 7 * 24 * 3600,
+    ttlSeconds = REFRESH_TOKEN_TTL_SECONDS,
   ): Promise<void> {
     await this.ensureConnection();
     await this.redis.set(

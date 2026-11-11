@@ -1,5 +1,6 @@
 import { RegisterRequest, CharacterAppearance } from "@avoria/contracts";
 import { DomainError } from "@avoria/shared";
+import { STARTING_STATE } from "@avoria/game-config";
 import { FarmPlotEntity } from "./farming";
 
 // =============================================================
@@ -180,10 +181,10 @@ export class RegisterPlayerUseCase {
       player: {
         username: normalizedUsername,
         displayName: displayName.trim(),
-        level: 1,
+        level: STARTING_STATE.LEVEL,
         currentXp: 0n,
-        energy: 100, // Thanh thể lực khởi đầu đầy 100/100
-        maxEnergy: 100,
+        energy: STARTING_STATE.ENERGY,
+        maxEnergy: STARTING_STATE.ENERGY,
         reputation: 0,
       },
       character: {
@@ -194,12 +195,12 @@ export class RegisterPlayerUseCase {
         faceExpression: appearance.faceExpression || "default",
       },
       wallet: {
-        initialGold: 100n, // Cấp 100 Xu khởi nghiệp theo spec MVP
-        initialGems: 0,
+        initialGold: BigInt(STARTING_STATE.GOLD),
+        initialGems: STARTING_STATE.GEMS,
       },
       home: {
-        houseLevel: 1,
-        plotsCount: 6, // Mở sẵn 6 ô đất đầu tiên cho tân thủ
+        houseLevel: STARTING_STATE.HOUSE_LEVEL,
+        plotsCount: STARTING_STATE.PLOTS,
       },
     };
 

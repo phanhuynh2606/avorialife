@@ -10,15 +10,17 @@ import {
   ClearPlotRequestSchema,
   ExpandPlotRequest,
   ExpandPlotRequestSchema,
+  ApiRoutes,
 } from "@avoria/contracts";
 import { FarmingService } from "./farming.service";
+import { QuestEvents } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 
-@Controller("v1/farming")
+@Controller(ApiRoutes.FARMING.BASE)
 @UseGuards(JwtAuthGuard)
 export class FarmingController {
   constructor(
@@ -27,7 +29,7 @@ export class FarmingController {
   ) {}
 
   // Lấy danh sách ô đất của người chơi kèm trạng thái tính theo server timestamp
-  @Get("plots")
+  @Get(ApiRoutes.FARMING.PLOTS)
   public async getMyPlots(@CurrentUser() user: JwtPayload) {
     const result = await this.farmingService.getPlots(user.playerId);
     return {
@@ -37,7 +39,7 @@ export class FarmingController {
   }
 
   // Gieo hạt giống lên ô đất trống
-  @Post("plant")
+  @Post(ApiRoutes.FARMING.PLANT)
   public async plantCrop(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(PlantCropRequestSchema))
@@ -48,7 +50,7 @@ export class FarmingController {
       body.plotIndex,
       body.seedItemCode,
     );
-    await this.questService.track(user.playerId, "plant");
+    await this.questService.track(user.playerId, QuestEvents.PLANT);
     return {
       success: true,
       data: result,
@@ -56,7 +58,7 @@ export class FarmingController {
   }
 
   // Chăm sóc cây trồng (tưới nước, bắt sâu, làm cỏ)
-  @Post("care")
+  @Post(ApiRoutes.FARMING.CARE)
   public async carePlot(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(CarePlotRequestSchema))
@@ -67,7 +69,7 @@ export class FarmingController {
       body.plotIndex,
       body.action,
     );
-    await this.questService.track(user.playerId, "care");
+    await this.questService.track(user.playerId, QuestEvents.CARE);
     return {
       success: true,
       data: result,
@@ -75,7 +77,7 @@ export class FarmingController {
   }
 
   // Thu hoạch nông sản khi cây đã đến thời điểm chín
-  @Post("harvest")
+  @Post(ApiRoutes.FARMING.HARVEST)
   public async harvestCrop(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(HarvestCropRequestSchema))
@@ -85,7 +87,7 @@ export class FarmingController {
       user.playerId,
       body.plotIndex,
     );
-    await this.questService.track(user.playerId, "harvest");
+    await this.questService.track(user.playerId, QuestEvents.HARVEST);
     return {
       success: true,
       data: result,
@@ -93,7 +95,7 @@ export class FarmingController {
   }
 
   // Cuốc dọn cây bị héo úa (WITHERED) để đưa ô đất về trạng thái trống
-  @Post("clear")
+  @Post(ApiRoutes.FARMING.CLEAR)
   public async clearPlot(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ClearPlotRequestSchema))
@@ -109,8 +111,8 @@ export class FarmingController {
     };
   }
 
-  // Khai hoang ô đất mới: Kiểm tra trần Level, trừ Xu (plotIndex * 25) và 5 thể lực
-  @Post("expand")
+  // Khai hoang ô đất mới: kiểm tra trần ô theo Level, chi phí theo calculatePlotUnlockCost
+  @Post(ApiRoutes.FARMING.EXPAND)
   public async expandPlot(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ExpandPlotRequestSchema))
@@ -120,7 +122,7 @@ export class FarmingController {
       user.playerId,
       body.plotIndex,
     );
-    await this.questService.track(user.playerId, "expand");
+    await this.questService.track(user.playerId, QuestEvents.EXPAND);
     return {
       success: true,
       data: result,

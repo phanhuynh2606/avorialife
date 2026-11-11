@@ -222,6 +222,23 @@ export const ENERGY_CONFIG = {
   HARVEST_COST: 2,
   NATURAL_RECOVER_MINUTES: 5,
   OVERNIGHT_HOURS: 6,
+  FILL_TROUGH_COST: 1, // Đổ đầy máng: 1 Thể lực cho cả chuồng
+};
+
+// Túi đồ (trang 27 mục 9): khởi đầu 30 ô, mỗi ô tối đa 99; nâng cấp +5 ô làm ở task 36
+export const INVENTORY_CONFIG = {
+  MAX_STACK: 99,
+  BASE_SLOTS: 30,
+};
+
+// Trạng thái nhân vật mới (trang 27 mục 8.2)
+export const STARTING_STATE = {
+  LEVEL: 1,
+  ENERGY: 100,
+  GOLD: 100,
+  GEMS: 0,
+  HOUSE_LEVEL: 1,
+  PLOTS: 6,
 };
 
 // Đồ ăn Tiệm tiện lợi: ăn ngay tại quầy, giới hạn 3 bữa/ngày để Xu không đổi thành Thể lực vô hạn
@@ -271,8 +288,15 @@ export function getShopMealsToday(
 // =============================================================
 // Nhiệm vụ (Quests) — chỉ thưởng Xu, không thưởng XP để không đẩy nhanh level
 // =============================================================
-export type QuestEvent =
-  "plant" | "care" | "harvest" | "sell" | "eat" | "expand";
+export const QuestEvents = {
+  PLANT: "plant",
+  CARE: "care",
+  HARVEST: "harvest",
+  SELL: "sell",
+  EAT: "eat",
+  EXPAND: "expand",
+} as const;
+export type QuestEvent = (typeof QuestEvents)[keyof typeof QuestEvents];
 
 export interface QuestDefinition {
   code: string;
@@ -452,6 +476,7 @@ export type GameConfig = z.infer<typeof GameConfigSchema>;
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   version: "1.2.0-unified-progression",
   playerBaseSpeed: 100,
-  startingPlotsCount: 6,
+  startingPlotsCount: STARTING_STATE.PLOTS,
   serverTickRateHz: 15,
 };
+export * from "./livestock";

@@ -15,6 +15,10 @@ import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-o
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
 import { RedisTokenService } from "./services/redis-token.service";
 import { JwtPayload } from "./strategies/jwt.strategy";
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_SECONDS,
+} from "../../common/constants";
 
 export interface TokenPair {
   accessToken: string;
@@ -221,25 +225,25 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload, {
       secret: accessSecret,
-      expiresIn: "15m", // 15 phút
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     });
 
     const refreshToken = this.jwtService.sign(payload, {
       secret: refreshSecret,
-      expiresIn: "7d", // 7 ngày
+      expiresIn: REFRESH_TOKEN_TTL_SECONDS,
     });
 
     // Lưu phiên vào Redis
     await this.redisTokenService.storeRefreshToken(
       accountId,
       refreshToken,
-      7 * 24 * 3600,
+      REFRESH_TOKEN_TTL_SECONDS,
     );
 
     return {
       accessToken,
       refreshToken,
-      expiresIn: 15 * 60,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     };
   }
 }

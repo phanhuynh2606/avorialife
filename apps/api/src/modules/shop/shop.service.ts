@@ -22,6 +22,8 @@ import {
   getShopMealsToday,
 } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
+import { addInventoryItem } from "../../common/inventory";
+import { IDEMPOTENCY_TTL_SECONDS } from "../../common/constants";
 
 @Injectable()
 export class ShopService {
@@ -94,75 +96,16 @@ export class ShopService {
           `shop-buy:${idempotencyKey ?? randomUUID()}`,
         );
 
-        // Đảm bảo ItemDefinition tồn tại
-        const itemDef = await tx.itemDefinition.upsert({
-          where: { code: crop.code },
-          create: {
+        await addInventoryItem(
+          tx,
+          playerId,
+          {
             code: crop.code,
             name: `Hạt giống ${crop.name}`,
             type: "SEED",
-            maxStack: 99,
-            buyPriceGold: BigInt(crop.seedCostXu),
           },
-          update: {},
-        });
-
-        // Thêm vào kho đồ: điền đầy stack cũ trước, phần dư chia nhỏ theo maxStack (99)
-        const existingStack = await tx.inventoryItem.findFirst({
-          where: {
-            playerId,
-            storageType: "INVENTORY",
-            itemDefinitionId: itemDef.id,
-            quantity: { lt: itemDef.maxStack },
-          },
-        });
-
-        let remainingToAdd = req.quantity;
-        if (existingStack) {
-          const canAdd = Math.min(
-            remainingToAdd,
-            itemDef.maxStack - existingStack.quantity,
-          );
-          await tx.inventoryItem.update({
-            where: { id: existingStack.id },
-            data: { quantity: { increment: canAdd } },
-          });
-          remainingToAdd -= canAdd;
-        }
-
-        while (remainingToAdd > 0) {
-          const occupied = await tx.inventoryItem.findMany({
-            where: { playerId, storageType: "INVENTORY" },
-            select: { slotIndex: true },
-          });
-          const occupiedSet = new Set(
-            occupied.map((s: { slotIndex: number }) => s.slotIndex),
-          );
-          let freeSlot = -1;
-          for (let i = 0; i < 50; i++) {
-            if (!occupiedSet.has(i)) {
-              freeSlot = i;
-              break;
-            }
-          }
-          if (freeSlot === -1) {
-            throw new BadRequestException(
-              "Túi đồ đã đầy, không còn đủ ô trống để nhận hạt giống",
-            );
-          }
-
-          const chunk = Math.min(remainingToAdd, itemDef.maxStack);
-          await tx.inventoryItem.create({
-            data: {
-              playerId,
-              itemDefinitionId: itemDef.id,
-              storageType: "INVENTORY",
-              slotIndex: freeSlot,
-              quantity: chunk,
-            },
-          });
-          remainingToAdd -= chunk;
-        }
+          req.quantity,
+        );
 
         return {
           itemCode: req.itemCode,
@@ -175,7 +118,11 @@ export class ShopService {
 
     if (idempotencyKey && this.redisTokenService) {
       const cacheKey = `idempotency:shop:buy:${playerId}:${idempotencyKey}`;
-      await this.redisTokenService.set(cacheKey, JSON.stringify(result), 60);
+      await this.redisTokenService.set(
+        cacheKey,
+        JSON.stringify(result),
+        IDEMPOTENCY_TTL_SECONDS,
+      );
     }
 
     return result;
@@ -245,7 +192,7 @@ export class ShopService {
     );
   }
 
-  // Mua và ăn ngay tại Tiệm tiện lợi: tối đa 3 bữa/ngày game, đầy Thể lực thì từ chối không trừ Xu
+  // Mua và ăn ngay tại Tiệm tiện lợi: tối đa SHOP_MEALS_DAILY_LIMIT bữa/ngày game, đầy Thể lực thì từ chối không trừ Xu
   public async eatMeal(
     playerId: string,
     req: ShopEatRequest,

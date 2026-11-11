@@ -467,7 +467,7 @@ export interface ExpandPlotOutput {
   remainingGold: bigint;
 }
 
-// Khai hoang ô đất mới: Kiểm tra trần Level, trừ Xu (plotIndex * 25) và trừ 5 Thể lực
+// Khai hoang ô đất mới: kiểm tra trần ô theo Level, chi phí theo calculatePlotUnlockCost
 export class ExpandPlotUseCase {
   constructor(private readonly repo: FarmingRepository) {}
 

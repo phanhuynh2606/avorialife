@@ -120,6 +120,8 @@ enum LedgerReason {
   ORDER_REWARD
   GIFTCODE
   FEED_BUY
+  ANIMAL_BUY
+  ANIMAL_SELL
   BUILD
   MARKET_SELL
   MARKET_BUY
@@ -242,6 +244,7 @@ model Home {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   plots FarmPlot[]
+  barns Barn[]
 
   @@map("homes")
 }
@@ -277,4 +280,42 @@ model QuestProgress {
 
   @@unique([playerId, questCode, periodKey])
   @@map("quest_progress")
+}
+
+// -------------------------------------------------------------
+// 7. Chuồng trại & vật nuôi — sản xuất tính theo timestamp, quyết toán khi người chơi tương tác
+// -------------------------------------------------------------
+enum BarnType {
+  CHICKEN
+  COW
+  PIG
+}
+
+model Barn {
+  id           String   @id @default(uuid())
+  homeId       String   @map("home_id")
+  home         Home     @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  type         BarnType
+  tier         Int      @default(1)
+  feedPortions Int      @default(0) @map("feed_portions") // ≤ sức chứa × 2 × phần/chu kỳ, kiểm ở app
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  animals Animal[]
+
+  // Mỗi nhà 1 chuồng mỗi loại
+  @@unique([homeId, type])
+  @@map("barns")
+}
+
+model Animal {
+  id             String    @id @default(uuid())
+  barnId         String    @map("barn_id")
+  barn           Barn      @relation(fields: [barnId], references: [id], onDelete: Cascade)
+  cycleStartedAt DateTime? @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
+  pendingCycles  Int       @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([barnId])
+  @@map("animals")
 }
