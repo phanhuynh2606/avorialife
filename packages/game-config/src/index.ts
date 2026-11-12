@@ -618,7 +618,11 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   crops: CROPS_CONFIG,
   energy: ENERGY_CONFIG,
   inventory: INVENTORY_CONFIG,
-  shop: { meals: SHOP_MEALS, mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT },
+  shop: {
+    meals: SHOP_MEALS,
+    mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT,
+    offers: {},
+  },
   quest: {
     tutorial: TUTORIAL_QUESTS,
     dailyPool: DAILY_QUEST_POOL,

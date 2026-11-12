@@ -102,7 +102,7 @@ describe("GameConfigService", () => {
     expect(cropRows.map((r) => r.status)).toEqual(["ARCHIVED", "PUBLISHED"]);
 
     const items = await new ShopService({} as any, service).getAvailableItems();
-    expect(items.find((i) => i.code === "seed_wheat")!.priceXu).toBe(7);
+    expect(items.find((i) => i.code === "seed_wheat")!.price).toBe(7);
     // Bản cũ vẫn đọc được cho chu kỳ đang chạy
     expect((await service.get("crops", 1)).data.seed_wheat!.seedCostXu).toBe(5);
   });

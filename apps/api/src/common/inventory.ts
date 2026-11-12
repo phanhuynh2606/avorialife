@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import type { Prisma } from "@avoria/database";
+import type { ItemType, Prisma } from "@avoria/database";
 import type { InventoryConfig } from "@avoria/game-config";
 import { lockPlayerRow } from "./player-state";
 
@@ -8,7 +8,7 @@ type Tx = Prisma.TransactionClient;
 export interface ItemDefInput {
   code: string;
   name: string;
-  type: "CROP" | "ANIMAL_FEED" | "MATERIAL" | "FOOD" | "SEED";
+  type: ItemType;
   sellPriceGold?: number;
   isTradeable?: boolean;
 }

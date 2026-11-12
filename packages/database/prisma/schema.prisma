@@ -72,6 +72,7 @@ model Player {
   home               Home?
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
+  shopOfferPurchases ShopOfferPurchase[]
 
   @@map("players")
 }
@@ -197,8 +198,6 @@ model ItemDefinition {
   name          String
   type          ItemType
   maxStack      Int      @default(99) @map("max_stack")
-  buyPriceGold  BigInt   @default(0) @map("buy_price_gold")
-  buyPriceGems  Int      @default(0) @map("buy_price_gems")
   sellPriceGold BigInt   @default(0) @map("sell_price_gold")
   isTradeable   Boolean  @default(true) @map("is_tradeable")
   metadata      Json? // Thông số riêng (thời gian chín, năng lượng hồi phục...)
@@ -356,4 +355,17 @@ model ConfigVersion {
   @@unique([domain, version])
   @@index([domain, status])
   @@map("config_versions")
+}
+
+// Số lượt đã mua mỗi suất bán có giới hạn (ADR-030); suất định nghĩa trong config shop.offers
+model ShopOfferPurchase {
+  playerId  String   @map("player_id")
+  offerId   String   @map("offer_id")
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, offerId])
+  @@map("shop_offer_purchases")
 }

@@ -9,7 +9,7 @@ const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
 const dayStart = new Date("2026-11-11T17:00:00Z");
 
 // Transaction giả: đủ cho lockPlayer, changeEnergy, applyLedger và addInventoryItem
-function fakeTx(player: Record<string, unknown>, gold = 1000n) {
+function fakeTx(player: Record<string, unknown>, gold = 1000n, gems = 0) {
   const p = {
     id: "p_1",
     level: 5,
@@ -20,7 +20,8 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n) {
     shopMealsResetAt: null,
     ...player,
   };
-  const wallet = { gold, gems: 0 };
+  const wallet: Record<string, any> = { gold, gems };
+  const bought = new Map<string, number>();
   return {
     $queryRaw: vi.fn(),
     player: {
@@ -32,10 +33,21 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n) {
     wallet: {
       findUniqueOrThrow: vi.fn(async () => ({ ...wallet })),
       updateMany: vi.fn(async ({ where, data }: any) => {
-        if (where.gold?.gte !== undefined && wallet.gold < where.gold.gte)
+        const f = "gold" in data ? "gold" : "gems";
+        if (where[f]?.gte !== undefined && wallet[f] < where[f].gte)
           return { count: 0 };
-        wallet.gold += data.gold.increment ?? -data.gold.decrement;
+        wallet[f] += data[f].increment ?? -data[f].decrement;
         return { count: 1 };
+      }),
+    },
+    shopOfferPurchase: {
+      findUnique: vi.fn(async ({ where }: any) => {
+        const q = bought.get(where.playerId_offerId.offerId);
+        return q === undefined ? null : { quantity: q };
+      }),
+      upsert: vi.fn(async ({ where, create }: any) => {
+        const id = where.playerId_offerId.offerId;
+        bought.set(id, (bought.get(id) ?? 0) + create.quantity);
       }),
     },
     itemDefinition: {
@@ -52,14 +64,19 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n) {
   };
 }
 
-const serviceFor = (tx: any, redis?: any) =>
-  new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, redis);
+const serviceFor = (tx: any, redis?: any, config = cfg) =>
+  new ShopService(
+    { $transaction: vi.fn((cb) => cb(tx)) } as any,
+    config,
+    redis,
+  );
 
 describe("API: ShopService", () => {
   it("lists crops in the town shop with unlock level and prices", async () => {
     const items = await new ShopService({} as any, cfg).getAvailableItems();
     expect(items.find((i) => i.code === "seed_wheat")).toMatchObject({
-      priceXu: 5,
+      price: 5,
+      currency: "GOLD",
       unlockLevel: 1,
     });
   });
@@ -69,7 +86,7 @@ describe("API: ShopService", () => {
     await expect(
       serviceFor(tx).buyItem(
         "p_1",
-        { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
+        { offerId: "seed_wheat", quantity: 1 },
         "k1",
       ),
     ).rejects.toThrow(/không đủ/);
@@ -85,7 +102,7 @@ describe("API: ShopService", () => {
     const prisma = { $transaction: vi.fn() };
     const res = await new ShopService(prisma as any, cfg, redis as any).buyItem(
       "p_1",
-      { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
+      { offerId: "seed_wheat", quantity: 1 },
       "k1",
     );
     expect(res).toEqual(cached);
@@ -160,10 +177,10 @@ describe("API: ShopService.eatMeal", () => {
     const tx = fakeTx({ level: 5 }, 100n);
     const res = await serviceFor(tx).buyItem(
       "p_1",
-      { itemCode: "fert_basic", quantity: 2, currencyType: "GOLD" },
+      { offerId: "fert_basic", quantity: 2 },
       "k1",
     );
-    expect(res.totalCostXu).toBe(40);
+    expect(res.totalCost).toBe(40);
     expect(tx.itemDefinition.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({
@@ -260,5 +277,78 @@ describe("Thể lực từ ăn uống (PD-01, task 43)", () => {
     await expect(
       inventoryFor(fakeTx({})).eatItem("p_1", "crop_wheat", "k1", now),
     ).rejects.toThrow(/không ăn sống/);
+  });
+});
+
+describe("Suất bán shop_offers (task 41, ADR-030)", () => {
+  const hat = {
+    itemCode: "hat_straw",
+    name: "Mũ Rơm",
+    itemType: "FASHION" as const,
+    unlockLevel: 1,
+    isActive: true,
+  };
+  const offerCfg = testConfigReader({
+    ...DEFAULT_GAMEPLAY_CONFIG,
+    shop: {
+      ...DEFAULT_GAMEPLAY_CONFIG.shop,
+      offers: {
+        hat_xu: { ...hat, id: "hat_xu", currency: "GOLD", price: 10000 },
+        hat_gems: { ...hat, id: "hat_gems", currency: "GEMS", price: 10 },
+        hat_tet: {
+          ...hat,
+          id: "hat_tet",
+          currency: "GOLD",
+          price: 5000,
+          eventCode: "tet_2027",
+          startsAt: "2027-01-01T00:00:00.000Z",
+          endsAt: "2027-01-08T00:00:00.000Z",
+          perPlayerLimit: 2,
+        },
+      },
+    },
+  } as any) as any;
+  const buy = (tx: any, offerId: string, quantity: number, at = now) =>
+    serviceFor(tx, undefined, offerCfg).buyItem(
+      "p_1",
+      { offerId, quantity },
+      `k-${offerId}-${quantity}`,
+      at,
+    );
+
+  it("cùng 1 món, 2 suất: trừ đúng loại tiền của suất đã chọn", async () => {
+    const tx = fakeTx({}, 20000n, 15);
+    expect(await buy(tx, "hat_xu", 1)).toMatchObject({
+      currency: "GOLD",
+      totalCost: 10000,
+      remainingGold: 10000,
+      remainingGems: 15,
+    });
+    expect(await buy(tx, "hat_gems", 1)).toMatchObject({
+      currency: "GEMS",
+      remainingGold: 10000,
+      remainingGems: 5,
+    });
+    await expect(buy(tx, "hat_gems", 1)).rejects.toThrow(/không đủ/);
+  });
+
+  it("suất sự kiện chỉ hiện và mua được trong thời gian mở", async () => {
+    const service = new ShopService({} as any, offerCfg);
+    const ids = async (at: Date) =>
+      (await service.getAvailableItems(at)).map((o) => o.id);
+    expect(await ids(now)).not.toContain("hat_tet");
+    expect(await ids(new Date("2027-01-03T00:00:00Z"))).toContain("hat_tet");
+    await expect(buy(fakeTx({}), "hat_tet", 1)).rejects.toThrow(/đã đóng/);
+    await expect(
+      buy(fakeTx({}), "hat_tet", 1, new Date("2027-01-08T00:00:00Z")),
+    ).rejects.toThrow(/đã đóng/);
+  });
+
+  it("vượt giới hạn lượt mỗi người thì từ chối và không trừ tiền", async () => {
+    const tx = fakeTx({}, 100000n);
+    const tet = new Date("2027-01-03T00:00:00Z");
+    await buy(tx, "hat_tet", 2, tet);
+    await expect(buy(tx, "hat_tet", 1, tet)).rejects.toThrow(/tối đa 2/);
+    expect(tx.wallet.updateMany).toHaveBeenCalledTimes(1);
   });
 });

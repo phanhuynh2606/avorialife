@@ -90,7 +90,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       ["seed_wheat", "seed_carrot", "seed_corn", "seed_tomato"].map((code, i) =>
         shop.buyItem(
           playerId,
-          { itemCode: code, quantity: 1, currencyType: "GOLD" },
+          { offerId: code, quantity: 1 },
           `seed-${i}`,
         ),
       ),

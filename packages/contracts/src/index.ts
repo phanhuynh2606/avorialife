@@ -200,10 +200,10 @@ export const InventoryItemDtoSchema = z.object({
 });
 export type InventoryItemDto = z.infer<typeof InventoryItemDtoSchema>;
 
+// offerId: hạt/phân bán Xu dùng chính mã vật phẩm; suất khác lấy id trong config shop.offers
 export const ShopBuyRequestSchema = z.object({
-  itemCode: z.string().min(1),
+  offerId: z.string().min(1),
   quantity: z.number().int().positive().max(99),
-  currencyType: z.enum(["GOLD", "GEMS"]),
 });
 export type ShopBuyRequest = z.infer<typeof ShopBuyRequestSchema>;
 

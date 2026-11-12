@@ -4,7 +4,7 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { PrismaClient, Prisma, ItemType, applyLedger } from "@avoria/database";
 import {
   ShopBuyRequest,
   ShopEatRequest,
@@ -27,15 +27,29 @@ import { eatFood } from "../../common/food";
 
 type Tx = Prisma.TransactionClient;
 
-interface ShopProduct {
+export interface ShopOffer {
+  /** Hạt/phân bán Xu: id = mã vật phẩm; suất trong config shop.offers: id riêng. */
+  id: string;
   code: string;
   name: string;
-  type: "SEED" | "MATERIAL";
-  priceXu: number;
+  type: ItemType;
+  currency: "GOLD" | "GEMS";
+  price: number;
   unlockLevel: number;
   growSeconds?: number;
   harvestQuantity?: number;
+  eventCode?: string;
+  startsAt?: string;
+  endsAt?: string;
+  perPlayerLimit?: number;
+  isActive: boolean;
 }
+
+// Suất bán đang mở: bật và nằm trong khung thời gian (offer sự kiện)
+const isOpen = (o: ShopOffer, now: Date) =>
+  o.isActive &&
+  (!o.startsAt || now >= new Date(o.startsAt)) &&
+  (!o.endsAt || now < new Date(o.endsAt));
 
 @Injectable()
 export class ShopService {
@@ -58,48 +72,67 @@ export class ShopService {
     return result;
   }
 
-  /** Hàng Tiệm Hạt Giống: hạt giống (config crops) và phân bón (config care), giá theo bản Published. */
-  private async catalog(): Promise<ShopProduct[]> {
-    const [{ data: crops }, { data: care }] = await Promise.all([
-      this.config.get("crops"),
-      this.config.get("care"),
-    ]);
+  /** Mọi suất bán theo bản Published: hạt (crops) và phân (care) giá Xu, cộng các suất trong shop.offers. */
+  private async catalog(): Promise<ShopOffer[]> {
+    const [{ data: crops }, { data: care }, { data: shop }] = await Promise.all(
+      [
+        this.config.get("crops"),
+        this.config.get("care"),
+        this.config.get("shop"),
+      ],
+    );
     return [
       ...Object.values(crops).map((crop: CropConfig) => ({
+        id: crop.code,
         code: crop.code,
         name: `Hạt giống ${crop.name}`,
         type: "SEED" as const,
-        priceXu: crop.seedCostXu,
+        currency: "GOLD" as const,
+        price: crop.seedCostXu,
         unlockLevel: crop.unlockLevel,
         growSeconds: crop.growSeconds,
         harvestQuantity: crop.harvestQuantity,
+        isActive: true,
       })),
       ...Object.values(care.fertilizers).map((f) => ({
+        id: f.code,
         code: f.code,
         name: f.name,
         type: "MATERIAL" as const,
-        priceXu: f.priceXu,
+        currency: "GOLD" as const,
+        price: f.priceXu,
         unlockLevel: f.unlockLevel,
+        isActive: true,
+      })),
+      ...Object.values(shop.offers).map(({ itemCode, itemType, ...o }) => ({
+        ...o,
+        code: itemCode,
+        type: itemType,
       })),
     ];
   }
 
-  public async getAvailableItems() {
-    return (await this.catalog()).map((p) => ({ ...p, currency: "GOLD" }));
+  public async getAvailableItems(now = new Date()) {
+    return (await this.catalog()).filter((o) => isOpen(o, now));
   }
 
-  // Mua hạt giống từ cửa hàng
+  // Mua theo suất bán: trừ đúng loại tiền của suất, chặn suất hết hạn/tắt/vượt lượt
   public async buyItem(
     playerId: string,
     req: ShopBuyRequest,
     idempotencyKey: string,
+    now = new Date(),
   ) {
     const { data: inventory } = await this.config.get("inventory");
-    const crop = (await this.catalog()).find((p) => p.code === req.itemCode);
-    if (!crop) {
-      throw new NotFoundException(
-        `Vật phẩm không bán trong cửa hàng: ${req.itemCode}`,
-      );
+    const offer = (await this.catalog()).find((o) => o.id === req.offerId);
+    if (!offer) {
+      throw new NotFoundException(`Không có suất bán: ${req.offerId}`);
+    }
+    if (!isOpen(offer, now)) {
+      throw new BadRequestException({
+        message: "Suất bán này đã đóng hoặc chưa mở",
+        code: "OFFER_CLOSED",
+      });
     }
 
     return withIdempotency(
@@ -110,35 +143,59 @@ export class ShopService {
       (ledgerKey) =>
         this.prisma.$transaction(async (tx: Tx) => {
           const player = await lockPlayer(tx, playerId);
-          if (player.level < crop.unlockLevel) {
+          if (player.level < offer.unlockLevel) {
             throw new BadRequestException(
-              `Cấp độ hiện tại (${player.level}) chưa đủ điều kiện mua (Yêu cầu Lv ${crop.unlockLevel})`,
+              `Cấp độ hiện tại (${player.level}) chưa đủ điều kiện mua (Yêu cầu Lv ${offer.unlockLevel})`,
             );
           }
+          if (offer.perPlayerLimit) {
+            // Đã khóa dòng người chơi ở trên nên đọc-rồi-ghi lượt mua không bị 2 request chen nhau
+            const key = { playerId, offerId: offer.id };
+            const bought =
+              (
+                await tx.shopOfferPurchase.findUnique({
+                  where: { playerId_offerId: key },
+                })
+              )?.quantity ?? 0;
+            if (bought + req.quantity > offer.perPlayerLimit) {
+              throw new BadRequestException({
+                message: `Suất này mỗi người mua tối đa ${offer.perPlayerLimit} (đã mua ${bought})`,
+                code: "OFFER_LIMIT_REACHED",
+              });
+            }
+            await tx.shopOfferPurchase.upsert({
+              where: { playerId_offerId: key },
+              create: { ...key, quantity: req.quantity },
+              update: { quantity: { increment: req.quantity } },
+            });
+          }
 
-          const totalCost = BigInt(crop.priceXu * req.quantity);
+          const totalCost = BigInt(offer.price * req.quantity);
           const wallet = await applyLedger(
             tx,
             playerId,
-            [{ currency: "GOLD", delta: -totalCost }],
+            [{ currency: offer.currency, delta: -totalCost }],
             "SHOP_BUY",
-            { type: "item", id: crop.code },
+            { type: "item", id: offer.code },
             ledgerKey,
           );
           await addInventoryItem(
             tx,
             playerId,
             // Đồ mua ở tiệm không bán lại được (giá bán 0) để không thành vòng lặp mua-bán
-            { code: crop.code, name: crop.name, type: crop.type },
+            { code: offer.code, name: offer.name, type: offer.type },
             req.quantity,
             inventory,
           );
 
           return {
-            itemCode: req.itemCode,
+            offerId: offer.id,
+            itemCode: offer.code,
             quantity: req.quantity,
-            totalCostXu: Number(totalCost),
+            currency: offer.currency,
+            totalCost: Number(totalCost),
             remainingGold: Number(wallet.gold),
+            remainingGems: Number(wallet.gems),
           };
         }),
     );

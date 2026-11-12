@@ -43,6 +43,25 @@ const ShopSchema = z.object({
     }),
   ),
   mealsDailyLimit: int,
+  // Suất bán thêm ngoài giá Xu của hạt/phân (ADR-030): đồ Lượng, đồ sự kiện có hạn, giới hạn lượt
+  offers: z
+    .record(
+      z.object({
+        id: z.string().min(1),
+        itemCode: z.string().min(1),
+        name: z.string().min(1),
+        itemType: z.enum(["SEED", "MATERIAL", "FASHION", "TOOL", "FOOD"]),
+        currency: z.enum(["GOLD", "GEMS"]),
+        price: pos,
+        unlockLevel: pos.default(1),
+        eventCode: z.string().min(1).optional(),
+        startsAt: z.string().datetime().optional(),
+        endsAt: z.string().datetime().optional(),
+        perPlayerLimit: pos.optional(),
+        isActive: z.boolean().default(true),
+      }),
+    )
+    .default({}),
 });
 
 const QuestEventSchema = z.enum([
