@@ -76,6 +76,10 @@ export const ApiRoutes = {
     COLLECT: "collect",
     CANCEL: "cancel",
   },
+  GIFTCODES: {
+    BASE: "v1/giftcodes",
+    REDEEM: "redeem",
+  },
   MAIL: {
     BASE: "v1/mail",
     CLAIM: ":id/claim",
@@ -252,6 +256,11 @@ export const QuestClaimRequestSchema = z.object({
   questCode: z.string().min(1),
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
+
+export const GiftcodeRedeemRequestSchema = z.object({
+  code: z.string().trim().min(1).max(32),
+});
+export type GiftcodeRedeemRequest = z.infer<typeof GiftcodeRedeemRequestSchema>;
 
 export const BarnTypeSchema = z.enum(["CHICKEN", "COW", "PIG", "FISH"]);
 // Mua giống theo loài: vịt vào chuồng gà

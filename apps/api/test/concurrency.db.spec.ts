@@ -8,9 +8,11 @@ import { KitchenService } from "../src/modules/kitchen/kitchen.service";
 import { MailService, sendMail } from "../src/modules/mail/mail.service";
 import {
   addInventoryItem,
+  countInventoryItem,
   inventoryRoom,
   removeInventoryItem,
 } from "../src/common/inventory";
+import { GiftcodeService } from "../src/modules/giftcode/giftcode.service";
 import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -540,6 +542,78 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       ),
     ).rejects.toThrow(/không hợp lệ/);
     await removeInventoryItem(p as any, playerId, "crop_wheat", 1);
+  }, 30_000);
+
+  it("giftcode: đổi 1 lần/người, quà vào Hộp thư; bấm nhận thì Xu ghi ledger GIFTCODE + đồ vào túi; hết lượt/hết hạn bị từ chối", async () => {
+    const gift = new GiftcodeService(p, config);
+    const mail = new MailService(p, config);
+    const code = `T${Date.now()}`;
+    await gift.create({
+      code,
+      rewards: {
+        xu: 50,
+        items: [
+          {
+            code: "seed_carrot",
+            name: "Hạt Cà Rốt",
+            type: "SEED",
+            quantity: 3,
+          },
+        ],
+      },
+      maxUses: 10,
+    });
+    const before = await gold();
+    const seeds = await countInventoryItem(p as any, playerId, "seed_carrot");
+    const res = await gift.redeem(playerId, ` ${code.toLowerCase()} `);
+    expect(await gold()).toBe(before);
+    await expect(gift.redeem(playerId, code)).rejects.toThrow(/đã dùng/);
+    await mail.claim(playerId, res.mailId);
+    expect(await gold()).toBe(before + 50n);
+    expect(await countInventoryItem(p as any, playerId, "seed_carrot")).toBe(
+      seeds + 3,
+    );
+    const tx = await p.ledgerTransaction.findFirstOrThrow({
+      where: { playerId, idempotencyKey: `mail:${res.mailId}` },
+    });
+    expect(tx.reason).toBe("GIFTCODE");
+    await removeInventoryItem(p as any, playerId, "seed_carrot", 3);
+
+    await gift.create({ code: `${code}F`, rewards: { xu: 1 }, maxUses: 0 });
+    await expect(gift.redeem(playerId, `${code}F`)).rejects.toThrow(
+      /không hợp lệ/,
+    );
+    await gift.create({
+      code: `${code}E`,
+      rewards: { xu: 1 },
+      endsAt: new Date(Date.now() - 1000),
+    });
+    await expect(gift.redeem(playerId, `${code}E`)).rejects.toThrow(
+      /không hợp lệ/,
+    );
+    // Tạo mã: thưởng âm bị từ chối ngay, trùng mã → 409
+    await expect(
+      gift.create({ code: `${code}N`, rewards: { xu: -1 } }),
+    ).rejects.toThrow(/không hợp lệ/);
+    await expect(gift.create({ code, rewards: { xu: 1 } })).rejects.toThrow(
+      /đã tồn tại/,
+    );
+
+    // Lượt cuối: 2 người đổi cùng lúc chỉ 1 người được
+    const acc2 = await p.account.create({
+      data: { email: `${code}@t.dev`, passwordHash: "x" },
+    });
+    const p2 = await p.player.create({
+      data: { accountId: acc2.id, username: `${code}b`, displayName: "b" },
+    });
+    await gift.create({ code: `${code}L`, rewards: { xu: 1 }, maxUses: 1 });
+    const results = await Promise.allSettled([
+      gift.redeem(playerId, `${code}L`),
+      gift.redeem(p2.id, `${code}L`),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await p.account.delete({ where: { id: acc2.id } });
+    await p.giftCode.deleteMany({ where: { code: { startsWith: code } } });
   }, 30_000);
 
   it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {

@@ -12,6 +12,7 @@ import {
   ItemDefInput,
   addInventoryItem,
   inventoryRoom,
+  withCurrentPrice,
 } from "../../common/inventory";
 
 type Tx = Prisma.TransactionClient;
@@ -32,6 +33,19 @@ export interface MailAttachments {
   items?: MailItem[];
 }
 
+/** Chặn đính kèm âm/lẻ: thư Xu âm sẽ trừ tiền người nhận. Dùng cả khi tạo giftcode. */
+export function assertValidAttachments({
+  xu = 0,
+  items = [],
+}: MailAttachments) {
+  if (
+    xu < 0 ||
+    !Number.isInteger(xu) ||
+    items.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)
+  )
+    throw new BadRequestException("Đính kèm thư không hợp lệ");
+}
+
 /**
  * Gửi thư trong transaction của nơi phát thưởng (giftcode, chợ hết hạn, sự kiện, admin…).
  * Thư ADMIN giữ adminExpireDays, còn lại expireDays.
@@ -48,14 +62,7 @@ export async function sendMail(
   cfg: GameplayConfig["mail"],
   now = new Date(),
 ) {
-  const { xu = 0, items = [] } = mail.attachments ?? {};
-  // Chặn đính kèm âm: thư Xu âm sẽ trừ tiền người nhận
-  if (
-    xu < 0 ||
-    !Number.isInteger(xu) ||
-    items.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)
-  )
-    throw new BadRequestException("Đính kèm thư không hợp lệ");
+  assertValidAttachments(mail.attachments ?? {});
   const days = mail.kind === "ADMIN" ? cfg.adminExpireDays : cfg.expireDays;
   return tx.mail.create({
     data: {
@@ -136,7 +143,7 @@ export class MailService {
   private async take(
     tx: Tx,
     playerId: string,
-    mail: { id: string; attachments: Prisma.JsonValue },
+    mail: { id: string; kind: string; attachments: Prisma.JsonValue },
     inv: GameplayConfig["inventory"],
     now: Date,
   ) {
@@ -147,7 +154,8 @@ export class MailService {
         tx,
         playerId,
         [{ currency: "GOLD", delta: BigInt(xu) }],
-        "MAIL_CLAIM",
+        // Xu từ giftcode ghi đúng nguồn để báo cáo kinh tế tách được
+        mail.kind === "GIFTCODE" ? "GIFTCODE" : "MAIL_CLAIM",
         { type: "mail", id: mail.id },
         `mail:${mail.id}`,
       );
@@ -161,13 +169,13 @@ export class MailService {
       );
       if (n > 0) {
         const { quantity: _q, ...def } = item;
-        // Giá trong thư là giá lúc gửi: vật phẩm đã có thì giữ giá hiện hành, không kéo giá toàn server về giá cũ
-        const current = await tx.itemDefinition.findUnique({
-          where: { code: item.code },
-          select: { sellPriceGold: true },
-        });
-        if (current) def.sellPriceGold = Number(current.sellPriceGold);
-        await addInventoryItem(tx, playerId, def, n, inv);
+        await addInventoryItem(
+          tx,
+          playerId,
+          await withCurrentPrice(tx, def),
+          n,
+          inv,
+        );
         received.push({ code: item.code, quantity: n });
       }
       if (item.quantity > n)

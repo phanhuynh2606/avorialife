@@ -96,6 +96,20 @@ export async function addInventoryItem(
   }
 }
 
+/** Định nghĩa vật phẩm lưu sẵn (thư, giftcode) mang giá lúc tạo: vật phẩm đã có thì dùng giá hiện hành. */
+export async function withCurrentPrice(
+  tx: Tx,
+  def: ItemDefInput,
+): Promise<ItemDefInput> {
+  const current = await tx.itemDefinition.findUnique({
+    where: { code: def.code },
+    select: { sellPriceGold: true },
+  });
+  return current
+    ? { ...def, sellPriceGold: Number(current.sellPriceGold) }
+    : def;
+}
+
 /** Số đơn vị `code` còn nhét vừa túi: chỗ trống trong stack cùng loại + ô trống × maxStack. */
 export async function inventoryRoom(
   tx: Tx,

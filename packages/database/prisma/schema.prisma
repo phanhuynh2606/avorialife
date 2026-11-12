@@ -75,6 +75,7 @@ model Player {
   questProgress      QuestProgress[]
   npcAffinity        NpcAffinity[]
   mails              Mail[]
+  giftRedemptions    GiftCodeRedemption[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -476,4 +477,33 @@ model Mail {
 
   @@index([playerId, createdAt(sort: Desc)])
   @@map("mails")
+}
+
+// Giftcode (M11): rewards cùng dạng đính kèm thư { xu, items[] }, phát qua Hộp thư
+model GiftCode {
+  id          String               @id @default(uuid())
+  code        String               @unique
+  rewards     Json
+  maxUses     Int?                 @map("max_uses")
+  used        Int                  @default(0)
+  startsAt    DateTime?            @map("starts_at")
+  endsAt      DateTime?            @map("ends_at")
+  disabled    Boolean              @default(false)
+  createdBy   String?              @map("created_by")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  redemptions GiftCodeRedemption[]
+
+  @@map("gift_codes")
+}
+
+model GiftCodeRedemption {
+  id         String   @id @default(uuid())
+  codeId     String   @map("code_id")
+  code       GiftCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  playerId   String   @map("player_id")
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  redeemedAt DateTime @default(now()) @map("redeemed_at")
+
+  @@unique([codeId, playerId])
+  @@map("gift_code_redemptions")
 }

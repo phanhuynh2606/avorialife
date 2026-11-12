@@ -91,6 +91,14 @@ export class RedisTokenService implements OnModuleDestroy {
     return res === "OK";
   }
 
+  /** Tăng bộ đếm; lần đầu đặt TTL để cửa sổ đếm tự hết hạn. */
+  public async incr(key: string, ttlSeconds: number): Promise<number> {
+    await this.ensureConnection();
+    const n = await this.redis.incr(key);
+    if (n === 1) await this.redis.expire(key, ttlSeconds);
+    return n;
+  }
+
   public async del(key: string): Promise<void> {
     await this.ensureConnection();
     await this.redis.del(key);
