@@ -241,6 +241,23 @@ const FoodSchema = z.object({
   raw: z.record(pos),
 });
 
+// Nâng nhà (trang 27 mục 10.1, Phụ lục H): mỗi bậc là 1 lần xây theo thời gian thực
+const HomeSchema = z.object({
+  houseLevels: z
+    .array(
+      z.object({
+        level: pos,
+        unlockLevel: pos,
+        costXu: int,
+        buildMinutes: pos,
+        chestSlots: int,
+        /** Tính năng mở khi nhà đạt bậc này (vd. "chest", "kitchen"). */
+        unlocks: z.array(z.string().min(1)),
+      }),
+    )
+    .min(1),
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -260,6 +277,7 @@ export const CONFIG_SCHEMAS = {
   livestock: LivestockSchema,
   care: CareSchema,
   food: FoodSchema,
+  home: HomeSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

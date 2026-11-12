@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CROPS_CONFIG,
   DEFAULT_GAMEPLAY_CONFIG,
+  HOME_CONFIG,
   STARTING_STATE,
   getLevelMilestone,
   parseConfigPayload,
@@ -54,5 +55,29 @@ describe("Config cây trồng v0.3 (task 48)", () => {
       expect.objectContaining({ code: "seed_wheat", quantity: 10 }),
     ]);
     expect(CROPS_CONFIG[STARTING_STATE.ITEMS[0]!.code]).toBeDefined();
+  });
+});
+
+describe("Nâng nhà (task 35)", () => {
+  it("cấp 2 mở rương 40 ô, cấp 3 mở bếp và rương 60 ô; schema hợp lệ", () => {
+    expect(HOME_CONFIG.houseLevels).toEqual([
+      expect.objectContaining({
+        level: 2,
+        unlockLevel: 10,
+        costXu: 2000,
+        buildMinutes: 120,
+        chestSlots: 40,
+        unlocks: ["chest"],
+      }),
+      expect.objectContaining({
+        level: 3,
+        unlockLevel: 15,
+        costXu: 6000,
+        buildMinutes: 360,
+        chestSlots: 60,
+        unlocks: ["kitchen"],
+      }),
+    ]);
+    expect(() => parseConfigPayload("home", HOME_CONFIG)).not.toThrow();
   });
 });

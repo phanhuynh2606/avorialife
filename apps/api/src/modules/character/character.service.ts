@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@avoria/database";
 import { UpdateCharacterAppearance } from "@avoria/contracts";
 import { getEffectiveEnergy } from "../../common/player-state";
+import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { getGameDayStart } from "@avoria/game-config";
 
@@ -16,6 +17,10 @@ export class CharacterService {
    * Lấy hồ sơ người chơi kèm tính toán hồi phục thể lực tự nhiên (Lazy recovery).
    */
   public async getMyProfile(playerId: string) {
+    // Nhà xây xong trong lúc offline thì hồ sơ hiện ngay cấp mới
+    await this.prisma.$transaction((tx) =>
+      settleBuildJobs(tx, playerId, new Date()),
+    );
     const player = await this.prisma.player.findUnique({
       where: { id: playerId },
       include: {

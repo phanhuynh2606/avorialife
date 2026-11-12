@@ -73,6 +73,7 @@ model Player {
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
   shopOfferPurchases ShopOfferPurchase[]
+  buildJobs          BuildJob[]
 
   @@map("players")
 }
@@ -379,4 +380,20 @@ model ShopOfferPurchase {
 
   @@id([playerId, offerId])
   @@map("shop_offer_purchases")
+}
+
+// Xây/nâng công trình theo thời gian thực (task 35). Hoàn tất lazy khi đọc: tới finish_at thì chốt cấp
+model BuildJob {
+  id          String    @id @default(uuid())
+  playerId    String    @map("player_id")
+  target      String // "HOUSE"; sau này "BARN:CHICKEN"…
+  toLevel     Int       @map("to_level")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  finishAt    DateTime  @map("finish_at")
+  completedAt DateTime? @map("completed_at") // null = đang xây
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+  @@map("build_jobs")
 }

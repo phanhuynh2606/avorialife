@@ -8,6 +8,7 @@ import { QuestModule } from "./modules/quest/quest.module";
 import { LivestockModule } from "./modules/livestock/livestock.module";
 import { GameConfigModule } from "./modules/game-config/game-config.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
+import { HomeModule } from "./modules/home/home.module";
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { InventoryModule } from "./modules/inventory/inventory.module";
     QuestModule,
     LivestockModule,
     InventoryModule,
+    HomeModule,
   ],
   controllers: [HealthController],
 })

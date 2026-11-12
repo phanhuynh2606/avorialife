@@ -54,6 +54,11 @@ export const ApiRoutes = {
     FILL: "fill",
     COLLECT: "collect",
   },
+  HOME: {
+    BASE: "v1/home",
+    HOUSE: "house",
+    HOUSE_UPGRADE: "house/upgrade",
+  },
   CONFIG: {
     BASE: "v1/config",
   },

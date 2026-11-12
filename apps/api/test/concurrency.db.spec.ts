@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
+import { HomeService } from "../src/modules/home/home.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
@@ -16,6 +17,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   const config = new GameConfigService(p);
   const livestock = new LivestockService(p, config);
   const shop = new ShopService(p, config);
+  const home = new HomeService(p, config);
   const tag = "itest" + Date.now();
   let playerId = "";
   let accountId = "";
@@ -165,6 +167,50 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     });
     expect(wheat._sum.quantity).toBe(2);
   }, 30_000);
+
+  it("nâng nhà: trừ Xu, xây 2 giờ, chốt 1 lần khi tới giờ, 1 job mỗi công trình", async () => {
+    const t0 = new Date();
+    const h = (n: number) => new Date(t0.getTime() + n * 3600_000);
+    const before = await gold();
+
+    expect(await home.upgradeHouse(playerId, "house-1", t0)).toMatchObject({
+      level: 1,
+      building: { toLevel: 2, finishAt: h(2) },
+    });
+    expect(before - (await gold())).toBe(2000n);
+    await expect(home.upgradeHouse(playerId, "house-2", t0)).rejects.toThrow(
+      /đang được xây/,
+    );
+    expect((await home.getHouse(playerId, h(1))).level).toBe(1);
+
+    // Tới giờ: đọc 2 lần song song vẫn chỉ chốt 1 lần
+    const [a, b] = await Promise.all([
+      home.getHouse(playerId, h(2)),
+      home.getHouse(playerId, h(2)),
+    ]);
+    expect(a).toMatchObject({
+      level: 2,
+      chestSlots: 40,
+      unlocks: ["chest"],
+      building: null,
+    });
+    expect(b.level).toBe(2);
+    const jobs = await p.buildJob.findMany({ where: { playerId } });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.completedAt).toEqual(h(2));
+
+    // Nhà cấp 3 cần Lv 15 (người chơi test đang Lv 14)
+    await expect(home.upgradeHouse(playerId, "house-3", h(2))).rejects.toThrow(
+      /Cấp 15/,
+    );
+  }, 30_000);
+
+  it("database chỉ cho 1 job đang xây mỗi công trình", async () => {
+    const job = { playerId, target: "HOUSE", toLevel: 3, finishAt: new Date() };
+    await p.buildJob.create({ data: job });
+    await expect(p.buildJob.create({ data: job })).rejects.toThrow();
+    await p.buildJob.deleteMany({ where: { playerId, completedAt: null } });
+  });
 
   it("database allows only one PUBLISHED config per domain", async () => {
     const domain = `itest_${tag}`;

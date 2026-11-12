@@ -614,6 +614,28 @@ export * from "./food";
 export * from "./config";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
+// Nhà cấp 1 lúc tạo nhân vật chưa có rương; các bậc dưới là lần nâng (task 35)
+export const HOME_CONFIG = {
+  houseLevels: [
+    {
+      level: 2,
+      unlockLevel: 10,
+      costXu: 2000,
+      buildMinutes: 120,
+      chestSlots: 40,
+      unlocks: ["chest"],
+    },
+    {
+      level: 3,
+      unlockLevel: 15,
+      costXu: 6000,
+      buildMinutes: 360,
+      chestSlots: 60,
+      unlocks: ["kitchen"],
+    },
+  ],
+};
+
 export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   crops: CROPS_CONFIG,
   energy: ENERGY_CONFIG,
@@ -634,4 +656,5 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   livestock: LIVESTOCK_CONFIG,
   care: CARE_CONFIG,
   food: FOOD_CONFIG,
+  home: HOME_CONFIG,
 };
