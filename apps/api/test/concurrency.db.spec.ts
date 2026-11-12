@@ -4,7 +4,7 @@ import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
-import { STARTING_STATE } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, STARTING_STATE } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 
@@ -85,13 +85,50 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(pl.energy).toBe(0);
   }, 30_000);
 
+  it("chuồng gà có vịt: nhận song song chỉ 1 lần, mỗi loài ra đúng sản phẩm của mình", async () => {
+    const t0 = new Date();
+    const later = new Date(t0.getTime() + 60 * 60_000);
+    // DB còn livestock bản cũ (chưa có vịt) thì publish bản mặc định, như khi ra mắt task 44
+    if (!(await config.get("livestock")).data.DUCK)
+      await config.publish("livestock", DEFAULT_GAMEPLAY_CONFIG.livestock);
+    const home = await p.home.findUniqueOrThrow({ where: { playerId } });
+    await p.barn.update({
+      where: { homeId_type: { homeId: home.id, type: "CHICKEN" } },
+      data: { feedPortions: 8 },
+    });
+    await p.animal.deleteMany({ where: { barn: { homeId: home.id } } });
+    await livestock.buyAnimal(playerId, "CHICKEN", "a-ga", t0);
+    await livestock.buyAnimal(playerId, "DUCK", "a-vit", t0);
+
+    const r = await Promise.allSettled([
+      livestock.collect(playerId, "CHICKEN", "WHOLE", "c1", later),
+      livestock.collect(playerId, "CHICKEN", "WHOLE", "c2", later),
+    ]);
+    const ok = r.filter((x) => x.status === "fulfilled");
+    expect(ok).toHaveLength(1);
+    // 60 phút: gà (20') và vịt (25') mỗi con tích tối đa 2 chu kỳ; XP = 2×15 + 2×18
+    expect((ok[0] as PromiseFulfilledResult<any>).value).toMatchObject({
+      collectedCycles: 4,
+      xpGained: 66,
+    });
+    const qty = async (code: string) =>
+      (
+        await p.inventoryItem.aggregate({
+          where: { playerId, itemDefinition: { code } },
+          _sum: { quantity: true },
+        })
+      )._sum.quantity;
+    expect(await qty("prod_egg")).toBe(2);
+    expect(await qty("prod_duck_egg")).toBe(2);
+  }, 30_000);
+
   it("parallel purchases never collide on the same bag slot", async () => {
     const r = await Promise.allSettled(
       ["seed_wheat", "seed_carrot", "seed_corn", "seed_tomato"].map((code, i) =>
         shop.buyItem(playerId, { offerId: code, quantity: 1 }, `seed-${i}`),
       ),
     );
-    expect(r.every((x) => x.status === "fulfilled")).toBe(true);
+    expect(r.filter((x) => x.status === "rejected")).toEqual([]);
     const slots = await p.inventoryItem.findMany({ where: { playerId } });
     expect(new Set(slots.map((s) => s.slotIndex)).size).toBe(slots.length);
   }, 30_000);

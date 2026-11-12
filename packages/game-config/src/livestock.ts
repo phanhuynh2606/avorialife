@@ -2,7 +2,9 @@
 // Chăn nuôi (Livestock) — số liệu theo trang 27 mục 3, 10.2 và Phụ lục H.1, L
 // =============================================================
 
-export type BarnType = "CHICKEN" | "COW" | "PIG";
+export type BarnType = "CHICKEN" | "COW" | "PIG" | "FISH";
+/** Loài vật nuôi; vịt sống chung chuồng gà (ADR-032), cá sống ở ao (chuồng FISH). */
+export type Species = BarnType | "DUCK";
 
 export interface ItemSpec {
   code: string;
@@ -18,7 +20,9 @@ export interface BarnTier {
 }
 
 export interface LivestockConfig {
-  type: BarnType;
+  type: Species;
+  /** Chuồng chứa loài này; bỏ trống = chuồng cùng tên. Loài ở nhờ (vịt) dùng máng và bậc của chuồng chủ. */
+  barn?: BarnType;
   name: string;
   unlockLevel: number;
   animalCostXu: number;
@@ -30,18 +34,36 @@ export interface LivestockConfig {
   product?: ItemSpec & { quantity: number };
   /** Heo: bán nguyên con hoặc xẻ thịt. */
   meat?: { wholeXu: number; cut: ItemSpec & { quantity: number } };
-  feed: {
-    code: string;
-    name: string;
-    bagPriceXu: number;
-    portionsPerBag: number;
-    /** Nông sản thay cho 1 phần thức ăn. */
-    cropRecipe: Record<string, number>;
-  };
-  tiers: BarnTier[];
+  feed?: FeedSpec;
+  tiers?: BarnTier[];
 }
 
-export const LIVESTOCK_CONFIG: Record<BarnType, LivestockConfig> = {
+export interface FeedSpec {
+  code: string;
+  name: string;
+  bagPriceXu: number;
+  portionsPerBag: number;
+  /** Nông sản thay cho 1 phần thức ăn. */
+  cropRecipe: Record<string, number>;
+}
+
+/** Config của loài chủ chuồng: luôn có máng và bậc chuồng. */
+export type BarnConfig = LivestockConfig & {
+  feed: FeedSpec;
+  tiers: BarnTier[];
+};
+export type LivestockSet = Partial<Record<Species, LivestockConfig>>;
+
+/** Chuồng mà loài sống trong đó. */
+export const barnOf = (cfg: LivestockConfig): BarnType =>
+  cfg.barn ?? (cfg.type as BarnType);
+
+/** Config chủ chuồng (máng, bậc); undefined khi bản config chưa có loại chuồng này. */
+export function barnConfig(all: LivestockSet, barn: BarnType) {
+  return all[barn] as BarnConfig | undefined;
+}
+
+export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
   CHICKEN: {
     type: "CHICKEN",
     name: "Gà",
@@ -64,6 +86,23 @@ export const LIVESTOCK_CONFIG: Record<BarnType, LivestockConfig> = {
       { tier: 2, capacity: 6, unlockLevel: 10, costXu: 800 },
       { tier: 3, capacity: 8, unlockLevel: 16, costXu: 1500 },
     ],
+  },
+  DUCK: {
+    type: "DUCK",
+    barn: "CHICKEN",
+    name: "Vịt",
+    unlockLevel: 7,
+    animalCostXu: 60,
+    kind: "PRODUCE",
+    cycleMinutes: 25,
+    feedPerCycle: 1,
+    xpPerCycle: 18,
+    product: {
+      code: "prod_duck_egg",
+      name: "Trứng Vịt",
+      sellXu: 18,
+      quantity: 1,
+    },
   },
   COW: {
     type: "COW",
@@ -114,10 +153,30 @@ export const LIVESTOCK_CONFIG: Record<BarnType, LivestockConfig> = {
       { tier: 3, capacity: 8, unlockLevel: 20, costXu: 3500 },
     ],
   },
+  // Ao cá Lv 17 (trang 27 mục 3.1, H). shortcut: chỉ bậc 1, chờ PD chốt giá nâng ao bậc 2–3
+  FISH: {
+    type: "FISH",
+    name: "Cá Đồng",
+    unlockLevel: 17,
+    animalCostXu: 80,
+    kind: "PRODUCE",
+    cycleMinutes: 60,
+    feedPerCycle: 1,
+    xpPerCycle: 50,
+    product: { code: "prod_fish", name: "Cá Tươi", sellXu: 60, quantity: 1 },
+    feed: {
+      code: "feed_fish",
+      name: "Thính Cá",
+      bagPriceXu: 100,
+      portionsPerBag: 10,
+      cropRecipe: { crop_corn: 1 },
+    },
+    tiers: [{ tier: 1, capacity: 4, unlockLevel: 17, costXu: 2500 }],
+  },
 };
 
 /** Máng chứa đủ 2 chu kỳ cho cả chuồng đầy. */
-export function getTroughCapacity(cfg: LivestockConfig, tier: number): number {
+export function getTroughCapacity(cfg: BarnConfig, tier: number): number {
   const capacity = cfg.tiers.find((t) => t.tier === tier)?.capacity ?? 0;
   return capacity * 2 * cfg.feedPerCycle;
 }
@@ -129,17 +188,18 @@ export function getMaxPendingCycles(cfg: LivestockConfig): number {
 
 export interface AnimalState {
   id: string;
+  species: Species;
   cycleStartedAt: Date | null;
   pendingCycles: number;
   /** Version config livestock của chu kỳ đang chạy; null = bản ghi cũ trước khi có version. */
   configVersion: number | null;
 }
 
-/** Config hiện hành (cho chu kỳ mới) và config theo version (cho chu kỳ đang chạy). */
+/** Config hiện hành (cho chu kỳ mới) và config theo version (cho chu kỳ đang chạy), mọi loài. */
 export interface LivestockConfigSet {
   version: number;
-  current: LivestockConfig;
-  byVersion: (version: number) => LivestockConfig;
+  current: LivestockSet;
+  byVersion: (version: number) => LivestockSet;
 }
 
 /**
@@ -153,18 +213,21 @@ export function settleBarn(
   animals: AnimalState[],
   now: Date,
 ): { feedPortions: number; animals: AnimalState[] } {
-  const cfg = cfgs.current;
-  const maxPending = getMaxPendingCycles(cfg);
+  // Chuồng chung (gà + vịt): mỗi con chạy theo config loài của nó, cùng ăn 1 máng
+  const cur = (a: AnimalState) => cfgs.current[a.species]!;
   const state = animals.map((a) => ({ ...a }));
   const endOf = (a: AnimalState) =>
     a.cycleStartedAt!.getTime() +
     (a.configVersion == null || a.configVersion === cfgs.version
-      ? cfg
-      : cfgs.byVersion(a.configVersion)
+      ? cur(a)
+      : (cfgs.byVersion(a.configVersion)[a.species] ?? cur(a))
     ).cycleMinutes *
       60 *
       1000;
   let portions = feedPortions;
+  const canEat = (a: AnimalState) =>
+    a.pendingCycles < getMaxPendingCycles(cur(a)) &&
+    portions >= cur(a).feedPerCycle;
 
   for (;;) {
     let next: (typeof state)[number] | undefined;
@@ -175,8 +238,8 @@ export function settleBarn(
     if (!next) break;
     const end = new Date(endOf(next));
     next.pendingCycles += 1;
-    if (next.pendingCycles < maxPending && portions >= cfg.feedPerCycle) {
-      portions -= cfg.feedPerCycle;
+    if (canEat(next)) {
+      portions -= cur(next).feedPerCycle;
       next.cycleStartedAt = end;
       next.configVersion = cfgs.version;
     } else {
@@ -186,12 +249,8 @@ export function settleBarn(
 
   // Con đang đứng chờ chỉ chạy lại khi có thức ăn mới (đổ máng) hoặc vừa nhận sản phẩm, tức là "bây giờ"
   for (const a of state) {
-    if (
-      !a.cycleStartedAt &&
-      a.pendingCycles < maxPending &&
-      portions >= cfg.feedPerCycle
-    ) {
-      portions -= cfg.feedPerCycle;
+    if (!a.cycleStartedAt && canEat(a)) {
+      portions -= cur(a).feedPerCycle;
       a.cycleStartedAt = now;
       a.configVersion = cfgs.version;
     }

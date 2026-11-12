@@ -9,6 +9,8 @@ import {
 import {
   BarnRequest,
   BarnRequestSchema,
+  BuyAnimalRequest,
+  BuyAnimalRequestSchema,
   BuyFeedRequest,
   BuyFeedRequestSchema,
   CollectBarnRequest,
@@ -64,12 +66,12 @@ export class LivestockController {
   @Post(ApiRoutes.LIVESTOCK.ANIMALS_BUY)
   public async buyAnimal(
     @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(BarnRequestSchema)) body: BarnRequest,
+    @Body(new ZodValidationPipe(BuyAnimalRequestSchema)) body: BuyAnimalRequest,
     @Headers("idempotency-key") key?: string,
   ) {
     return await this.livestock.buyAnimal(
       user.playerId,
-      body.type,
+      body.species,
       requireIdempotencyKey(key),
     );
   }

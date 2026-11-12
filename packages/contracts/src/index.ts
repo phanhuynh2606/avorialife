@@ -228,7 +228,12 @@ export const QuestClaimRequestSchema = z.object({
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
 
-export const BarnTypeSchema = z.enum(["CHICKEN", "COW", "PIG"]);
+export const BarnTypeSchema = z.enum(["CHICKEN", "COW", "PIG", "FISH"]);
+// Mua giống theo loài: vịt vào chuồng gà
+export const BuyAnimalRequestSchema = z.object({
+  species: z.enum(["CHICKEN", "DUCK", "COW", "PIG", "FISH"]),
+});
+export type BuyAnimalRequest = z.infer<typeof BuyAnimalRequestSchema>;
 export const BarnRequestSchema = z.object({ type: BarnTypeSchema });
 export type BarnRequest = z.infer<typeof BarnRequestSchema>;
 export const BuyFeedRequestSchema = z.object({

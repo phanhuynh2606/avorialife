@@ -297,6 +297,16 @@ enum BarnType {
   CHICKEN
   COW
   PIG
+  FISH // Ao cá
+}
+
+// Vịt sống chung chuồng gà (ADR-032)
+enum AnimalSpecies {
+  CHICKEN
+  DUCK
+  COW
+  PIG
+  FISH
 }
 
 model Barn {
@@ -320,6 +330,7 @@ model Animal {
   id             String    @id @default(uuid())
   barnId         String    @map("barn_id")
   barn           Barn      @relation(fields: [barnId], references: [id], onDelete: Cascade)
+  species        AnimalSpecies
   cycleStartedAt DateTime? @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
   pendingCycles  Int       @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
   configVersion  Int?      @map("config_version") // version config livestock của chu kỳ đang chạy

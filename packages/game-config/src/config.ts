@@ -124,8 +124,10 @@ const ItemSpecSchema = z.object({
   sellXu: int,
 });
 
+const BarnTypeEnum = z.enum(["CHICKEN", "COW", "PIG", "FISH"]);
 const LivestockEntrySchema = z.object({
-  type: z.enum(["CHICKEN", "COW", "PIG"]),
+  type: z.enum(["CHICKEN", "DUCK", "COW", "PIG", "FISH"]),
+  barn: BarnTypeEnum.optional(),
   name: z.string().min(1),
   unlockLevel: pos,
   animalCostXu: int,
@@ -137,13 +139,15 @@ const LivestockEntrySchema = z.object({
   meat: z
     .object({ wholeXu: int, cut: ItemSpecSchema.extend({ quantity: pos }) })
     .optional(),
-  feed: z.object({
-    code: z.string().min(1),
-    name: z.string().min(1),
-    bagPriceXu: int,
-    portionsPerBag: pos,
-    cropRecipe: z.record(pos),
-  }),
+  feed: z
+    .object({
+      code: z.string().min(1),
+      name: z.string().min(1),
+      bagPriceXu: int,
+      portionsPerBag: pos,
+      cropRecipe: z.record(pos),
+    })
+    .optional(),
   tiers: z
     .array(
       z.object({
@@ -153,7 +157,8 @@ const LivestockEntrySchema = z.object({
         costXu: int,
       }),
     )
-    .min(1),
+    .min(1)
+    .optional(),
 });
 
 // Mỗi loại chuồng phải đúng key và có sản phẩm tương ứng với kind
@@ -162,9 +167,23 @@ const LivestockSchema = z
     CHICKEN: LivestockEntrySchema,
     COW: LivestockEntrySchema,
     PIG: LivestockEntrySchema,
+    // Loài thêm ở task 44: tùy chọn để bản config cũ trong DB vẫn đọc được
+    DUCK: LivestockEntrySchema.optional(),
+    FISH: LivestockEntrySchema.optional(),
   })
   .superRefine((all, ctx) => {
     for (const [key, cfg] of Object.entries(all)) {
+      if (!cfg) continue;
+      // Chủ chuồng giữ máng + bậc; loài ở nhờ phải trỏ tới chuồng có chủ
+      const barn = cfg.barn ?? key;
+      const owner = (all as Record<string, typeof cfg>)[barn];
+      if (barn === key ? !cfg.feed || !cfg.tiers : !owner?.feed || owner.barn)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "barn"],
+          message:
+            "chủ chuồng cần feed + tiers; loài ở nhờ phải trỏ tới chủ chuồng",
+        });
       if (cfg.type !== key)
         ctx.addIssue({
           code: "custom",
