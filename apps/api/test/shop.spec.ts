@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { DEFAULT_GAMEPLAY_CONFIG, testConfigReader } from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
+import { InventoryService } from "../src/modules/inventory/inventory.service";
 
 const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any;
 
@@ -43,6 +44,7 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n) {
     inventoryItem: {
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: 0 } }),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -203,5 +205,60 @@ describe("API: ShopService.eatMeal", () => {
       serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
     ).rejects.toThrow(/Thể lực đã đầy/);
     expect(tx.wallet.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("Thể lực từ ăn uống (PD-01, task 43)", () => {
+  it("meal is refused while digesting and the gold is not charged", async () => {
+    const tx = fakeTx({ digestUntil: new Date(now.getTime() + 60_000) });
+    await expect(
+      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+    ).rejects.toThrow(/no bụng/);
+    expect(tx.wallet.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("meal counts toward the shared daily food cap", async () => {
+    const tx = fakeTx({ energy: 10 });
+    const res: any = await serviceFor(tx).eatMeal(
+      "p_1",
+      { mealCode: "meal_yogurt" },
+      "k1",
+      now,
+    );
+    expect(res).toMatchObject({
+      recovered: 20,
+      foodEnergyToday: 20,
+      foodEnergyLeft: 180,
+    });
+  });
+
+  const inventoryFor = (tx: any) =>
+    new InventoryService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg);
+
+  it("eats a raw carrot from the bag: +3 energy, 1 carrot removed", async () => {
+    const tx = fakeTx({ energy: 50 });
+    tx.inventoryItem.aggregate.mockResolvedValue({ _sum: { quantity: 2 } });
+    tx.inventoryItem.findMany.mockResolvedValue([{ id: "s1", quantity: 2 }]);
+    const res = await inventoryFor(tx).eatItem("p_1", "crop_carrot", "k1", now);
+    expect(res).toMatchObject({ energy: 53, recovered: 3 });
+    expect(tx.inventoryItem.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { quantity: { decrement: 1 } } }),
+    );
+  });
+
+  it("keeps the item when eating is refused (energy full)", async () => {
+    const tx = fakeTx({ energy: 100 });
+    tx.inventoryItem.aggregate.mockResolvedValue({ _sum: { quantity: 2 } });
+    await expect(
+      inventoryFor(tx).eatItem("p_1", "crop_carrot", "k1", now),
+    ).rejects.toThrow(/đã đầy/);
+    expect(tx.inventoryItem.update).not.toHaveBeenCalled();
+    expect(tx.inventoryItem.delete).not.toHaveBeenCalled();
+  });
+
+  it("rejects items that cannot be eaten raw", async () => {
+    await expect(
+      inventoryFor(fakeTx({})).eatItem("p_1", "crop_wheat", "k1", now),
+    ).rejects.toThrow(/không ăn sống/);
   });
 });

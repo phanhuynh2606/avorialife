@@ -1,6 +1,7 @@
 import type { EnergyConfig, GameplayConfig, QuestConfig } from "./config";
 import { LIVESTOCK_CONFIG } from "./livestock";
 import { CARE_CONFIG } from "./care";
+import { FOOD_CONFIG } from "./food";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -608,6 +609,7 @@ export function calculateLazyEnergyRecovery(
 export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";
 export * from "./care";
+export * from "./food";
 export * from "./config";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
@@ -626,4 +628,5 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   livestock: LIVESTOCK_CONFIG,
   care: CARE_CONFIG,
+  food: FOOD_CONFIG,
 };

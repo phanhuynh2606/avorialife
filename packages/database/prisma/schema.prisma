@@ -46,6 +46,10 @@ model Player {
   energy          Int      @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
   maxEnergy       Int      @default(100) @map("max_energy")
   // Mốc tính hồi Thể lực tự nhiên; tách khỏi updated_at để cập nhật khác không làm mất phần đang hồi
+  // Trần Thể lực từ ăn (PD-01): đã hồi bao nhiêu trong ngày game, mốc ngày, tiêu hóa tới khi nào
+  foodEnergyToday   Int       @default(0) @map("food_energy_today")
+  foodEnergyResetAt DateTime? @map("food_energy_reset_at")
+  digestUntil       DateTime? @map("digest_until")
   energyUpdatedAt DateTime @default(now()) @map("energy_updated_at")
   reputation      Int      @default(0)
 

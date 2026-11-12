@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { CONFIG_DOMAINS, DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 
@@ -78,7 +78,7 @@ describe("GameConfigService", () => {
   it("seeds v1 PUBLISHED for every domain once, from packages/game-config", async () => {
     const { service, rows } = await setup();
     await service.seedDefaults();
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(CONFIG_DOMAINS.length);
     expect(rows.every((r) => r.version === 1 && r.status === "PUBLISHED")).toBe(
       true,
     );
@@ -122,7 +122,7 @@ describe("GameConfigService", () => {
     const { service } = await setup();
     const snap = await service.snapshot();
     expect(snap.configVersion).toBe(
-      "crops@1.energy@1.inventory@1.shop@1.quest@1.livestock@1.care@1",
+      CONFIG_DOMAINS.map((d) => `${d}@1`).join("."),
     );
     expect(snap.config.shop.mealsDailyLimit).toBe(3);
   });

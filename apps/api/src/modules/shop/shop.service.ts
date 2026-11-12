@@ -22,11 +22,8 @@ import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { addInventoryItem } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
-import {
-  changeEnergy,
-  getEffectiveEnergy,
-  lockPlayer,
-} from "../../common/player-state";
+import { lockPlayer } from "../../common/player-state";
+import { eatFood } from "../../common/food";
 
 type Tx = Prisma.TransactionClient;
 
@@ -231,6 +228,7 @@ export class ShopService {
   ) {
     const { data: shop } = await this.config.get("shop");
     const { data: energyCfg } = await this.config.get("energy");
+    const { data: food } = await this.config.get("food");
     const limit = shop.mealsDailyLimit;
     const meal = shop.meals[req.mealCode];
     if (!meal) {
@@ -262,18 +260,12 @@ export class ShopService {
                 `Hôm nay đã mua đủ ${limit} bữa, quay lại sau 00:00`,
               );
             }
-            if (
-              getEffectiveEnergy(player, energyCfg, now).newEnergy >=
-              player.maxEnergy
-            ) {
-              throw new BadRequestException("Thể lực đã đầy, chưa cần ăn thêm");
-            }
-
-            const energy = await changeEnergy(
+            // Chung trần ăn 200/ngày và tiêu hóa với mọi nguồn ăn; bị từ chối thì chưa trừ Xu
+            const eaten = await eatFood(
               tx,
               playerId,
               meal.energy,
-              energyCfg,
+              { energy: energyCfg, food },
               now,
             );
             await tx.player.update({
@@ -294,7 +286,7 @@ export class ShopService {
 
             return {
               mealCode: meal.code,
-              energy,
+              ...eaten,
               mealsToday: mealsToday + 1,
               mealsLeft: limit - mealsToday - 1,
               remainingGold: Number(wallet.gold),

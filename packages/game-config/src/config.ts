@@ -172,6 +172,12 @@ const CareSchema = z.object({
     }),
 });
 
+const FoodSchema = z.object({
+  dailyCap: pos,
+  digestSecondsPerPoint: int,
+  raw: z.record(pos),
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -190,6 +196,7 @@ export const CONFIG_SCHEMAS = {
   quest: QuestSchema,
   livestock: LivestockSchema,
   care: CareSchema,
+  food: FoodSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

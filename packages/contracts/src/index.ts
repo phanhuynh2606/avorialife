@@ -57,6 +57,10 @@ export const ApiRoutes = {
   CONFIG: {
     BASE: "v1/config",
   },
+  INVENTORY: {
+    BASE: "v1/inventory",
+    EAT: "eat",
+  },
 } as const;
 
 export const PlayerIdSchema = z.string().uuid();
@@ -208,6 +212,11 @@ export const ShopSellRequestSchema = z.object({
   quantity: z.number().int().positive(),
 });
 export type ShopSellRequest = z.infer<typeof ShopSellRequestSchema>;
+
+export const EatItemRequestSchema = z.object({
+  itemCode: z.string().min(1),
+});
+export type EatItemRequest = z.infer<typeof EatItemRequestSchema>;
 
 export const ShopEatRequestSchema = z.object({
   mealCode: z.string().min(1),

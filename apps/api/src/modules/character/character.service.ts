@@ -3,6 +3,7 @@ import { PrismaClient } from "@avoria/database";
 import { UpdateCharacterAppearance } from "@avoria/contracts";
 import { getEffectiveEnergy } from "../../common/player-state";
 import { GameConfigService } from "../game-config/game-config.service";
+import { getGameDayStart } from "@avoria/game-config";
 
 @Injectable()
 export class CharacterService {
@@ -44,6 +45,12 @@ export class CharacterService {
         energy: player.energy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
+        // Trạng thái ăn cho HUD: đồng hồ "No bụng" và phần trần ngày còn lại (sang ngày mới về 0)
+        foodEnergyToday:
+          player.foodEnergyResetAt?.getTime() === getGameDayStart().getTime()
+            ? player.foodEnergyToday
+            : 0,
+        digestUntil: player.digestUntil,
       },
       character: player.character,
       wallet: player.wallet
