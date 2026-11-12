@@ -6,7 +6,6 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
-  calculateXpGain,
   generateOrder,
   getGameDayStart,
   orderGoods,
@@ -15,7 +14,7 @@ import {
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
-import { lockPlayer } from "../../common/player-state";
+import { grantXp, lockPlayer } from "../../common/player-state";
 import {
   countInventoryItem,
   removeInventoryItem,
@@ -61,7 +60,7 @@ export class OrdersService {
     now = new Date(),
   ) {
     return this.inTx(playerId, "order-deliver", idempotencyKey, async (tx) => {
-      const player = await lockPlayer(tx, playerId);
+      await lockPlayer(tx, playerId);
       const row = await this.openOrder(tx, playerId, slot, now);
       const items = row.items as unknown as Items;
       for (const it of items)
@@ -85,20 +84,12 @@ export class OrdersService {
         { type: "order", id: row.id },
         `order:${row.id}`,
       );
-      const xp = calculateXpGain(player.level, player.currentXp, row.xp);
-      await tx.player.update({
-        where: { id: playerId },
-        data: {
-          level: xp.newLevel,
-          currentXp: xp.newXp,
-          reputation: { increment: xp.reputationGained },
-        },
-      });
+      const { player: leveled } = await grantXp(tx, playerId, row.xp);
       return {
         slot,
         rewardXu: row.rewardXu,
         xpGained: row.xp,
-        level: xp.newLevel,
+        level: leveled.level,
         remainingGold: Number(wallet.gold),
       };
     });
@@ -124,14 +115,8 @@ export class OrdersService {
           message: "Hết lượt đổi đơn hôm nay",
           code: "REROLL_LIMIT",
         });
-      const order = await this.makeOrder(
-        playerId,
-        row.day,
-        slot,
-        row.rerolls + 1,
-        player.level,
-        row.vip,
-      );
+      const make = await this.orderMaker(player.level);
+      const order = make(`${playerId}:${row.day.toISOString()}:${slot}:${row.rerolls + 1}`, row.vip);
       if (!order) throw new BadRequestException("Không có đơn khác để đổi");
       await tx.dailyOrder.update({
         where: { id: row.id },
@@ -154,6 +139,8 @@ export class OrdersService {
       where: { id: playerId },
     });
     if (player.level < cfg.unlockLevel) return [];
+    // Đơn ngày cũ không còn giao được: xóa khi mở bảng ngày mới để bảng không phình mãi
+    await tx.dailyOrder.deleteMany({ where: { playerId, day: { lt: day } } });
     const have = new Set(
       (
         await tx.dailyOrder.findMany({
@@ -164,10 +151,11 @@ export class OrdersService {
     );
     const vipSlots = player.level >= cfg.vip.unlockLevel ? cfg.vip.perDay : 0;
     const data: Prisma.DailyOrderCreateManyInput[] = [];
+    const make = await this.orderMaker(player.level);
     for (let slot = 0; slot < cfg.perDay + vipSlots; slot++) {
       if (have.has(slot)) continue;
       const vip = slot >= cfg.perDay;
-      const order = await this.makeOrder(playerId, day, slot, 0, player.level, vip);
+      const order = make(`${playerId}:${day.toISOString()}:${slot}:0`, vip);
       if (order)
         data.push({
           playerId,
@@ -187,14 +175,8 @@ export class OrdersService {
     });
   }
 
-  private async makeOrder(
-    playerId: string,
-    day: Date,
-    slot: number,
-    rerolls: number,
-    level: number,
-    vip: boolean,
-  ) {
+  // Lấy config + danh sách hàng 1 lần, trả hàm sinh đơn theo seed (người:ngày:ô:lần đổi)
+  private async orderMaker(level: number) {
     const [{ data: cfg }, { data: crops }, { data: livestock }, { data: cooking }] =
       await Promise.all([
         this.config.get("orders"),
@@ -203,13 +185,8 @@ export class OrdersService {
         this.config.get("cooking"),
       ]);
     const goods = orderGoods(level, crops, livestock, cooking);
-    return generateOrder(
-      `${playerId}:${day.toISOString()}:${slot}:${rerolls}`,
-      level,
-      vip,
-      vip ? goods.vip : goods.normal,
-      cfg,
-    );
+    return (seed: string, vip: boolean) =>
+      generateOrder(seed, level, vip, vip ? goods.vip : goods.normal, cfg);
   }
 
   private async openOrder(tx: Tx, playerId: string, slot: number, now: Date) {

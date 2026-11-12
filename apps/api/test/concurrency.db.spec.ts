@@ -9,7 +9,12 @@ import { OrdersService } from "../src/modules/orders/orders.service";
 import { addInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, STARTING_STATE } from "@avoria/game-config";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  STARTING_STATE,
+  getGameDayStart,
+  orderGoods,
+} from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 
@@ -414,7 +419,14 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       where: { id: playerId },
       data: { level: 15, inventoryCapacity: 100 },
     });
+    const yesterday = new Date(Date.now() - 86_400_000);
+    await orders.getBoard(playerId, yesterday);
     const board = await orders.getBoard(playerId);
+    expect(
+      await p.dailyOrder.count({
+        where: { playerId, day: { lt: getGameDayStart() } },
+      }),
+    ).toBe(0);
     expect(board).toMatchObject({ unlocked: true, rerollsLeft: 2 });
     expect(board.orders).toHaveLength(6);
     expect(await orders.getBoard(playerId)).toEqual(board);
@@ -430,25 +442,27 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       /Chưa đủ/,
     );
     const inv = (await config.get("inventory")).data;
+    const goods = orderGoods(
+      15,
+      (await config.get("crops")).data,
+      (await config.get("livestock")).data,
+      (await config.get("cooking")).data,
+    );
     await p.$transaction(async (tx) => {
-      // Giữ đúng loại/giá đang có để không ghi giá 0 vào item_definitions dùng chung
-      for (const it of o.items) {
-        const def = await tx.itemDefinition.findUnique({
-          where: { code: it.code },
-        });
+      // Giá lấy từ config để không ghi giá sai vào item_definitions dùng chung
+      for (const it of o.items)
         await addInventoryItem(
           tx,
           playerId,
           {
             code: it.code,
             name: it.name,
-            type: def?.type ?? "CROP",
-            sellPriceGold: Number(def?.sellPriceGold ?? 0),
+            type: it.code.startsWith("crop_") ? "CROP" : "MATERIAL",
+            sellPriceGold: goods.normal.find((g) => g.code === it.code)!.sellXu,
           },
           it.quantity,
           inv,
         );
-      }
     });
     const before = await gold();
     expect(await orders.deliver(playerId, 0, "od-1")).toMatchObject({

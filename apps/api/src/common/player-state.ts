@@ -1,6 +1,10 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
-import { EnergyConfig, calculateLazyEnergyRecovery } from "@avoria/game-config";
+import {
+  EnergyConfig,
+  calculateLazyEnergyRecovery,
+  calculateXpGain,
+} from "@avoria/game-config";
 
 type Tx = Prisma.TransactionClient;
 
@@ -18,6 +22,21 @@ export async function lockPlayer(tx: Tx, playerId: string) {
   const player = await tx.player.findUnique({ where: { id: playerId } });
   if (!player) throw new NotFoundException("Không tìm thấy người chơi");
   return player;
+}
+
+/** Cộng XP (lên cấp, danh vọng khi chạm trần) trên dòng người chơi đã khóa; mọi nguồn XP đi qua đây để luật lên cấp chỉ ở 1 chỗ. */
+export async function grantXp(tx: Tx, playerId: string, xp: number) {
+  const current = await lockPlayer(tx, playerId);
+  const res = calculateXpGain(current.level, current.currentXp, xp);
+  const player = await tx.player.update({
+    where: { id: playerId },
+    data: {
+      level: res.newLevel,
+      currentXp: res.newXp,
+      reputation: { increment: res.reputationGained },
+    },
+  });
+  return { player, reputationGained: res.reputationGained };
 }
 
 /** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên), không ghi DB. */

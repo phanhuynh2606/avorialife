@@ -10,11 +10,10 @@ import {
   addInventoryItem,
   removeInventoryItem,
 } from "../../../common/inventory";
-import { calculateXpGain } from "@avoria/game-config";
 import {
   changeEnergy,
   getEffectiveEnergy,
-  lockPlayer,
+  grantXp,
 } from "../../../common/player-state";
 import { GameConfigService } from "../../game-config/game-config.service";
 
@@ -212,7 +211,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           -params.energyCost,
           await this.energyCfg(),
         );
-        const { player: updatedPlayer } = await this.addXp(
+        const { player: updatedPlayer } = await grantXp(
           tx,
           params.playerId,
           params.xpGained,
@@ -286,7 +285,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           -params.energyCost,
           await this.energyCfg(),
         );
-        const { player: updatedPlayer, reputationGained } = await this.addXp(
+        const { player: updatedPlayer, reputationGained } = await grantXp(
           tx,
           params.playerId,
           params.xpGained,
@@ -493,25 +492,6 @@ export class PrismaFarmingRepository implements FarmingRepository {
     return tx.farmPlot.findUniqueOrThrow({
       where: { homeId_plotIndex: { homeId, plotIndex } },
     });
-  }
-
-  // Cộng XP trên dòng người chơi đã khóa để không ghi đè XP của thao tác song song (vd. nhận chuồng)
-  private async addXp(
-    tx: Prisma.TransactionClient,
-    playerId: string,
-    xp: number,
-  ) {
-    const current = await lockPlayer(tx, playerId);
-    const res = calculateXpGain(current.level, current.currentXp, xp);
-    const player = await tx.player.update({
-      where: { id: playerId },
-      data: {
-        level: res.newLevel,
-        currentXp: res.newXp,
-        reputation: { increment: res.reputationGained },
-      },
-    });
-    return { player, reputationGained: res.reputationGained };
   }
 
   private mapPlot(p: any): FarmPlotEntity {

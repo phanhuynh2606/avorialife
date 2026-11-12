@@ -1,10 +1,9 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
-import { calculateXpGain } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
-import { lockPlayer } from "../../common/player-state";
+import { grantXp, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import {
   addInventoryItem,
@@ -159,7 +158,7 @@ export class KitchenService {
       "kitchen-collect",
       idempotencyKey,
       async (tx) => {
-        const player = await lockPlayer(tx, playerId);
+        await lockPlayer(tx, playerId);
         const job = await this.jobAt(tx, playerId, stove);
         if (job.finishAt > now)
           throw new BadRequestException("Món chưa chín");
@@ -178,16 +177,8 @@ export class KitchenService {
           inv,
         );
         await tx.cookingJob.delete({ where: { id: job.id } });
-        const xp = calculateXpGain(player.level, player.currentXp, dish.xp);
-        await tx.player.update({
-          where: { id: playerId },
-          data: {
-            level: xp.newLevel,
-            currentXp: xp.newXp,
-            reputation: { increment: xp.reputationGained },
-          },
-        });
-        return { stove, dish: dish.code, xpGained: dish.xp, level: xp.newLevel };
+        const { player } = await grantXp(tx, playerId, dish.xp);
+        return { stove, dish: dish.code, xpGained: dish.xp, level: player.level };
       },
     );
   }

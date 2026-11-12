@@ -14,7 +14,6 @@ import {
   Species,
   barnConfig,
   barnOf,
-  calculateXpGain,
   getTroughCapacity,
   settleBarn,
 } from "@avoria/game-config";
@@ -25,7 +24,7 @@ import {
   removeInventoryItem,
 } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
-import { changeEnergy, lockPlayer } from "../../common/player-state";
+import { changeEnergy, grantXp, lockPlayer } from "../../common/player-state";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 
 type Tx = Prisma.TransactionClient;
@@ -315,7 +314,7 @@ export class LivestockService {
       "barn-collect",
       idempotencyKey,
       async (tx, ledgerKey) => {
-        const { player, home } = await this.getPlayerHome(tx, playerId);
+        const { home } = await this.getPlayerHome(tx, playerId);
         let cycles = 0;
         let goldEarned = 0;
         let xpGained = 0;
@@ -393,21 +392,13 @@ export class LivestockService {
           },
         );
 
-        const xp = calculateXpGain(player.level, player.currentXp, xpGained);
-        await tx.player.update({
-          where: { id: playerId },
-          data: {
-            level: xp.newLevel,
-            currentXp: xp.newXp,
-            reputation: { increment: xp.reputationGained },
-          },
-        });
+        const { player: leveled } = await grantXp(tx, playerId, xpGained);
         return {
           ...barnView,
           collectedCycles: cycles,
           xpGained,
           goldEarned,
-          newLevel: xp.newLevel,
+          newLevel: leveled.level,
         };
       },
     );
