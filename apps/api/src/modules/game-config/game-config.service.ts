@@ -139,6 +139,21 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       );
   }
 
+  // Loài đã mở có thể đang được nuôi: gỡ khỏi config thì chuồng của người chơi không quyết toán được
+  private async assertKeepsSpecies(domain: ConfigDomain, data: unknown) {
+    if (domain !== "livestock") return;
+    const { data: current } = await this.get("livestock");
+    const next = data as GameplayConfig["livestock"];
+    const dropped = Object.keys(current).filter(
+      (k) =>
+        current[k as keyof typeof current] && !next[k as keyof typeof next],
+    );
+    if (dropped.length)
+      throw new BadRequestException(
+        `Không được gỡ loài đã mở: ${dropped.join(", ")}`,
+      );
+  }
+
   /**
    * Publish bản mới cho domain: kiểm schema, bản PUBLISHED cũ thành ARCHIVED, xóa cache.
    * Hành động mới dùng số mới ngay; chu kỳ đang chạy vẫn đọc version đã ghi.
@@ -150,6 +165,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
   ): Promise<VersionedConfig<D>> {
     const data = parseConfigPayload(domain, payload);
     await this.assertNoShopIdClash(domain, data);
+    await this.assertKeepsSpecies(domain, data);
     const row = await this.prisma.$transaction(async (tx) => {
       const last = await tx.configVersion.findFirst({
         where: { domain },

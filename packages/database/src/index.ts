@@ -14,6 +14,8 @@ export function createDatabaseClient(
 ): PrismaClient {
   return new PrismaClient({
     log: options?.logQueries ? ["query", "error", "warn"] : ["error"],
+    // Thao tác cùng người chơi xếp hàng chờ khóa dòng player; mặc định 5 giây cắt mất request cuối hàng
+    transactionOptions: { maxWait: 5_000, timeout: 15_000 },
   });
 }
 

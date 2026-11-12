@@ -82,10 +82,13 @@ export class RedisTokenService implements OnModuleDestroy {
     value: string,
     ttlSeconds: number,
     onlyIfAbsent = false,
-  ): Promise<void> {
+  ): Promise<boolean> {
     await this.ensureConnection();
-    if (onlyIfAbsent) await this.redis.set(key, value, "EX", ttlSeconds, "NX");
-    else await this.redis.set(key, value, "EX", ttlSeconds);
+    // NX: trả false khi key đã có (người khác giữ chỗ trước)
+    const res = onlyIfAbsent
+      ? await this.redis.set(key, value, "EX", ttlSeconds, "NX")
+      : await this.redis.set(key, value, "EX", ttlSeconds);
+    return res === "OK";
   }
 
   public async del(key: string): Promise<void> {

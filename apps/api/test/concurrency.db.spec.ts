@@ -77,8 +77,8 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await livestock.build(playerId, "COW", "b2");
     await livestock.buyFeed(playerId, "COW", 1, "f2");
     const r = await Promise.allSettled([
-      livestock.fill(playerId, "CHICKEN", false),
-      livestock.fill(playerId, "COW", false),
+      livestock.fill(playerId, "CHICKEN", false, "fill-1"),
+      livestock.fill(playerId, "COW", false, "fill-2"),
     ]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     const pl = await p.player.findUniqueOrThrow({ where: { id: playerId } });

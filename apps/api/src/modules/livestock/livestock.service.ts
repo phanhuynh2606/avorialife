@@ -251,10 +251,12 @@ export class LivestockService {
     playerId: string,
     type: BarnType,
     useCrops: boolean,
+    idempotencyKey: string,
     now = new Date(),
   ) {
     const { data: energy } = await this.config.get("energy");
-    return this.prisma.$transaction(async (tx: Tx) => {
+    // Gửi lại cùng key trả kết quả cũ: không lấy thêm thức ăn, không trừ Thể lực lần 2
+    return this.inTx(playerId, "barn-fill", idempotencyKey, async (tx) => {
       const { home } = await this.getPlayerHome(tx, playerId);
       return this.withBarn(tx, home.id, type, now, async (s) => {
         const feed = s.cfg.feed;

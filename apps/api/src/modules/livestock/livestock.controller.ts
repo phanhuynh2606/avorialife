@@ -95,8 +95,14 @@ export class LivestockController {
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(FillTroughRequestSchema))
     body: FillTroughRequest,
+    @Headers("idempotency-key") key?: string,
   ) {
-    return await this.livestock.fill(user.playerId, body.type, body.useCrops);
+    return await this.livestock.fill(
+      user.playerId,
+      body.type,
+      body.useCrops,
+      requireIdempotencyKey(key),
+    );
   }
 
   @Post(ApiRoutes.LIVESTOCK.COLLECT)

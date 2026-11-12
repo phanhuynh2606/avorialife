@@ -137,6 +137,13 @@ describe("GameConfigService", () => {
     expect(rows.filter((r) => r.domain === "shop")).toHaveLength(1);
   });
 
+  it("refuses a livestock version that drops a species already open", async () => {
+    const { service } = await setup();
+    const { DUCK: _duck, ...noDuck } = DEFAULT_GAMEPLAY_CONFIG.livestock;
+    await expect(service.publish("livestock", noDuck)).rejects.toThrow(/DUCK/);
+    expect((await service.get("livestock")).version).toBe(1);
+  });
+
   it("snapshot returns every domain with a combined CONFIG_VERSION", async () => {
     const { service } = await setup();
     const snap = await service.snapshot();

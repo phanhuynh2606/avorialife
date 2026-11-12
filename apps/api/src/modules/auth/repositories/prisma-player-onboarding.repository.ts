@@ -1,10 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import {
-  PrismaClient,
-  Prisma,
-  ItemType,
-  applyLedger,
-} from "@avoria/database";
+import { PrismaClient, Prisma, ItemType, applyLedger } from "@avoria/database";
 import {
   AccountEntity,
   ConflictError,

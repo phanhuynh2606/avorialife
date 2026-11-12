@@ -9,7 +9,7 @@ import {
 } from "../src/index";
 
 // Chỉ có 1 version: chu kỳ nào cũng dùng số mặc định
-const v1 = (_type?: "CHICKEN" | "PIG"): LivestockConfigSet => ({
+const v1 = (): LivestockConfigSet => ({
   version: 1,
   current: LIVESTOCK_CONFIG,
   byVersion: () => LIVESTOCK_CONFIG,
@@ -29,7 +29,7 @@ describe("settleBarn", () => {
 
   it("starts idle animals when feed is available", () => {
     const r = settleBarn(
-      v1("CHICKEN"),
+      v1(),
       2,
       [
         {
@@ -48,7 +48,7 @@ describe("settleBarn", () => {
 
   it("chains cycles from the trough and caps at 2 unclaimed cycles offline", () => {
     const r = settleBarn(
-      v1("CHICKEN"),
+      v1(),
       5,
       [
         {
@@ -68,7 +68,7 @@ describe("settleBarn", () => {
 
   it("stops when the trough is empty", () => {
     const r = settleBarn(
-      v1("CHICKEN"),
+      v1(),
       0,
       [
         {
@@ -87,7 +87,7 @@ describe("settleBarn", () => {
 
   it("gives the last portion to the animal that finished first", () => {
     const r = settleBarn(
-      v1("CHICKEN"),
+      v1(),
       1,
       [
         {
@@ -115,7 +115,7 @@ describe("settleBarn", () => {
 
   it("pig grows once (90 min, 2 portions) then waits to be sold", () => {
     const r = settleBarn(
-      v1("PIG"),
+      v1(),
       10,
       [
         {

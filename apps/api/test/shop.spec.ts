@@ -6,6 +6,7 @@ import {
   testConfigReader,
 } from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
+import { withIdempotency } from "../src/common/idempotency";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 
 const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any;
@@ -69,6 +70,54 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n, gems = 0) {
   };
 }
 
+// Redis giả trong bộ nhớ, có SET NX như RedisTokenService
+function fakeRedis() {
+  const store = new Map<string, string>();
+  return {
+    store,
+    get: vi.fn(async (k: string) => store.get(k) ?? null),
+    set: vi.fn(async (k: string, v: string, _ttl: number, nx = false) => {
+      if (nx && store.has(k)) return false;
+      store.set(k, v);
+      return true;
+    }),
+    del: vi.fn(async (k: string) => void store.delete(k)),
+  };
+}
+
+describe("withIdempotency", () => {
+  it("2 request cùng key song song: chỉ 1 cái chạy, cái kia nhận 409", async () => {
+    const redis = fakeRedis();
+    let release!: () => void;
+    const run = vi.fn(
+      () => new Promise<string>((ok) => (release = () => ok("done"))),
+    );
+    const first = withIdempotency(redis as any, "s", "p", "k", run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalled());
+    await expect(
+      withIdempotency(redis as any, "s", "p", "k", run),
+    ).rejects.toThrow(/đang được xử lý/);
+    release();
+    expect(await first).toBe("done");
+    expect(await withIdempotency(redis as any, "s", "p", "k", run)).toBe(
+      "done",
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("lần đầu lỗi thì nhả key để thử lại được", async () => {
+    const redis = fakeRedis();
+    await expect(
+      withIdempotency(redis as any, "s", "p", "k", async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(
+      await withIdempotency(redis as any, "s", "p", "k", async () => "ok"),
+    ).toBe("ok");
+  });
+});
+
 const serviceFor = (tx: any, redis?: any, config = cfg) =>
   new ShopService(
     { $transaction: vi.fn((cb) => cb(tx)) } as any,
@@ -100,10 +149,8 @@ describe("API: ShopService", () => {
 
   it("returns the cached result when the idempotency key is repeated", async () => {
     const cached = { itemCode: "seed_wheat", quantity: 1, remainingGold: 95 };
-    const redis = {
-      get: vi.fn().mockResolvedValue(JSON.stringify(cached)),
-      set: vi.fn(),
-    };
+    const redis = fakeRedis();
+    redis.store.set("idempotency:shop-buy:p_1:k1", JSON.stringify(cached));
     const prisma = { $transaction: vi.fn() };
     const res = await new ShopService(prisma as any, cfg, redis as any).buyItem(
       "p_1",
@@ -121,11 +168,7 @@ describe("API: ShopService", () => {
       quantity: 5,
       itemDefinition: { sellPriceGold: 5n, isTradeable: true },
     });
-    const store = new Map<string, string>();
-    const redis = {
-      get: vi.fn(async (k: string) => store.get(k) ?? null),
-      set: vi.fn(async (k: string, v: string) => void store.set(k, v)),
-    };
+    const redis = fakeRedis();
     const quest = { track: vi.fn() };
     const service = new ShopService(
       { $transaction: vi.fn((cb) => cb(tx)) } as any,

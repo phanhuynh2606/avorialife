@@ -1,4 +1,4 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { RedisTokenService } from "../modules/auth/services/redis-token.service";
 import { IDEMPOTENCY_TTL_SECONDS } from "./constants";
 
@@ -14,8 +14,11 @@ export function requireIdempotencyKey(key: string | undefined): string {
   return key;
 }
 
+const PENDING = "__pending__";
+
 /**
- * Retry cùng key trả lại đúng kết quả lần đầu (Redis). Hết hạn cache thì ledger vẫn chặn
+ * Retry cùng key trả lại đúng kết quả lần đầu (Redis). Key được giữ chỗ trước khi chạy nên
+ * 2 request cùng key song song chỉ 1 cái chạy, cái kia nhận 409. Hết hạn cache thì ledger vẫn chặn
  * trừ tiền lần 2 bằng UNIQUE(player_id, idempotency_key) → 409.
  */
 export async function withIdempotency<T>(
@@ -26,12 +29,20 @@ export async function withIdempotency<T>(
   run: (ledgerKey: string) => Promise<T>,
 ): Promise<T> {
   const cacheKey = `idempotency:${scope}:${playerId}:${key}`;
-  const cached = redis ? await redis.get(cacheKey) : null;
-  if (cached) return JSON.parse(cached) as T;
+  if (!redis) return run(`${scope}:${key}`);
 
-  const result = await run(`${scope}:${key}`);
-  if (redis) {
-    await redis.set(cacheKey, JSON.stringify(result), IDEMPOTENCY_TTL_SECONDS);
+  if (!(await redis.set(cacheKey, PENDING, IDEMPOTENCY_TTL_SECONDS, true))) {
+    const cached = await redis.get(cacheKey);
+    if (cached && cached !== PENDING) return JSON.parse(cached) as T;
+    throw new ConflictException("Thao tác này đang được xử lý");
   }
-  return result;
+  try {
+    const result = await run(`${scope}:${key}`);
+    await redis.set(cacheKey, JSON.stringify(result), IDEMPOTENCY_TTL_SECONDS);
+    return result;
+  } catch (error) {
+    // Lỗi thì nhả chỗ để người chơi thử lại được với cùng key
+    await redis.del(cacheKey);
+    throw error;
+  }
 }
