@@ -154,6 +154,24 @@ describe("API: ShopService.eatMeal", () => {
     );
   });
 
+  it("sells fertilizer from the seed shop at its config price", async () => {
+    const tx = fakeTx({ level: 5 }, 100n);
+    const res = await serviceFor(tx).buyItem(
+      "p_1",
+      { itemCode: "fert_basic", quantity: 2, currencyType: "GOLD" },
+      "k1",
+    );
+    expect(res.totalCostXu).toBe(40);
+    expect(tx.itemDefinition.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          code: "fert_basic",
+          type: "MATERIAL",
+        }),
+      }),
+    );
+  });
+
   it("rejects the 4th meal of the same game day", async () => {
     const tx = fakeTx({ shopMealsToday: 3, shopMealsResetAt: dayStart });
     await expect(

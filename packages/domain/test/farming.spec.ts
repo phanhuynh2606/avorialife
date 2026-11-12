@@ -607,6 +607,7 @@ describe("Config version: cây đang trồng giữ số lúc gieo", () => {
         ...CROPS_CONFIG.seed_wheat!,
         harvestQuantity: 9,
         xpReward: 99,
+        sellXuPerUnit: 8,
       },
     };
     // v1 = số mặc định, v2 = bản mới publish
@@ -630,6 +631,7 @@ describe("Config version: cây đang trồng giữ số lúc gieo", () => {
         configVersion: 1,
       },
     });
+    const harvestSpy = vi.spyOn(repo, "harvestCrop");
     const res = await new HarvestCropUseCase(repo, reader as any).execute({
       playerId: "p_123",
       plotIndex: 0,
@@ -638,6 +640,8 @@ describe("Config version: cây đang trồng giữ số lúc gieo", () => {
       CROPS_CONFIG.seed_wheat!.harvestQuantity,
     );
     expect(res.xpGained).toBe(CROPS_CONFIG.seed_wheat!.xpReward);
+    // Giá bán là bảng giá chung: theo bản mới dù ô gieo từ bản cũ
+    expect(harvestSpy.mock.calls[0]![0].sellXuPerUnit).toBe(8);
 
     const planted = await new PlantCropUseCase(repo, reader as any).execute({
       playerId: "p_123",
@@ -665,11 +669,14 @@ describe("Chăm sóc đất, héo, phân bón (PD-09)", () => {
 
   it("tưới bỏ phần chậm do đất khô: chín đúng planted_at + grow", async () => {
     const { repo, plot } = growing();
+    const careSpy = vi.spyOn(repo, "carePlot");
     await new CarePlotUseCase(repo, cfg).execute(
       { playerId: "p_123", plotIndex: 0, action: "WATER" },
       at(10),
     );
     expect(plot.harvestDueAt).toEqual(at(120));
+    // Ghi có điều kiện theo thời điểm chín đã đọc: bón phân song song không bị ghi đè
+    expect(careSpy.mock.calls[0]![0].expectedDueAt).toEqual(at(150));
   });
 
   it("tưới sau khi bón phân không làm mất tác dụng phân", async () => {

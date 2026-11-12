@@ -82,6 +82,8 @@ export interface FarmingRepository {
     xpGained: number;
     /** Tưới: thời điểm chín mới (bỏ phần chậm do đất khô). */
     harvestDueAt?: Date;
+    /** Thời điểm chín lúc đọc: chỉ ghi nếu chưa bị thao tác song song (vd. bón phân) đổi. */
+    expectedDueAt?: Date;
   }): Promise<{
     plot: FarmPlotEntity;
     remainingEnergy: number;
@@ -312,6 +314,9 @@ export class CarePlotUseCase {
       energyCost: energy.CARE_PLOT_COST,
       xpGained: energy.CARE_PLOT_XP,
       harvestDueAt,
+      expectedDueAt: harvestDueAt
+        ? (plot.harvestDueAt ?? undefined)
+        : undefined,
     });
 
     return {
@@ -399,6 +404,9 @@ export class HarvestCropUseCase {
       );
     }
 
+    const { data: currentCrops } = await this.config.get("crops");
+    const market = currentCrops[plot.cropKey];
+
     const productCode = crop.productCode || crop.code.replace("seed_", "crop_");
     // Sâu/cỏ chưa xử lý mỗi loại trừ sản lượng, tối thiểu 1
     const quantity = harvestYield(crop.harvestQuantity, plot, care);
@@ -407,8 +415,9 @@ export class HarvestCropUseCase {
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       productCode,
-      productName: crop.name,
-      sellXuPerUnit: crop.sellXuPerUnit,
+      // Tên/giá bán là bảng giá chung của server: luôn lấy bản đang Published, không theo version lúc gieo
+      productName: (market ?? crop).name,
+      sellXuPerUnit: (market ?? crop).sellXuPerUnit,
       quantity,
       energyCost: energy.HARVEST_COST,
       xpGained: crop.xpReward,

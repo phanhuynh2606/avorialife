@@ -195,6 +195,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     energyCost: number;
     xpGained: number;
     harvestDueAt?: Date;
+    expectedDueAt?: Date;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -220,7 +221,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
         const care = {
           WATER: {
-            where: { hasWater: false },
+            where: { hasWater: false, harvestDueAt: params.expectedDueAt },
             data: { hasWater: true, harvestDueAt: params.harvestDueAt },
           },
           CURE_BUG: { where: { hasBug: true }, data: { hasBug: false } },
