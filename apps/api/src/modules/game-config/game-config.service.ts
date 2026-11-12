@@ -20,6 +20,8 @@ const publishedKey = (domain: ConfigDomain) => `config:published:${domain}`;
 export class GameConfigService implements ConfigReader, OnModuleInit {
   // Bản đã publish không bao giờ sửa nên cache theo version trong process là an toàn
   private readonly byVersion = new Map<string, VersionedConfig<ConfigDomain>>();
+  // Version có hiệu lực tại một mốc đã qua không đổi được nữa (publish mới luôn có published_at > mốc)
+  private readonly versionAt = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -64,6 +66,37 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
         ? this.getPublished(domain)
         : this.getVersion(domain, version)
     ) as Promise<VersionedConfig<D>>;
+  }
+
+  public async getAt<D extends ConfigDomain>(
+    domain: D,
+    at: Date,
+  ): Promise<VersionedConfig<D>> {
+    const key = `${domain}@${at.getTime()}`;
+    let version = this.versionAt.get(key);
+    if (version == null) {
+      const row =
+        (await this.prisma.configVersion.findFirst({
+          where: {
+            domain,
+            status: { in: ["PUBLISHED", "ARCHIVED"] },
+            publishedAt: { lte: at },
+          },
+          orderBy: { version: "desc" },
+          select: { version: true },
+        })) ??
+        // Chưa có bản nào trước mốc (vd. seed v1 ngay hôm nay): lấy bản publish sớm nhất để kết quả cố định
+        (await this.prisma.configVersion.findFirst({
+          where: { domain, status: { in: ["PUBLISHED", "ARCHIVED"] } },
+          orderBy: { version: "asc" },
+          select: { version: true },
+        }));
+      if (!row)
+        throw new Error(`Chưa có config đã publish cho domain ${domain}`);
+      version = row.version;
+      this.versionAt.set(key, version);
+    }
+    return this.get(domain, version);
   }
 
   /** Số của mọi domain kèm CONFIG_VERSION cho client (GET /v1/config). */
@@ -114,8 +147,14 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
         },
       });
     });
-    await this.redis?.del(publishedKey(domain));
-    return { version: row.version, data };
+    const result = { version: row.version, data };
+    // Ghi đè (không chỉ xóa): request đang đọc bản cũ từ DB sẽ không ghi lại được nhờ NX bên dưới
+    await this.redis?.set(
+      publishedKey(domain),
+      JSON.stringify(result),
+      PUBLISHED_TTL_SECONDS,
+    );
+    return result;
   }
 
   private async getPublished(domain: ConfigDomain) {
@@ -138,6 +177,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       publishedKey(domain),
       JSON.stringify(result),
       PUBLISHED_TTL_SECONDS,
+      true,
     );
     return result;
   }

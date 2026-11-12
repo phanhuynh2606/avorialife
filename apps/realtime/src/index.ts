@@ -13,6 +13,12 @@ const JWT_SECRET =
   process.env["JWT_ACCESS_SECRET"] ||
   process.env["JWT_SECRET"] ||
   "dev-insecure-jwt-secret-replace-in-production";
+if (
+  process.env["NODE_ENV"] === "production" &&
+  JWT_SECRET.startsWith("dev-insecure")
+) {
+  throw new Error("Thiếu JWT_ACCESS_SECRET/JWT_SECRET khi chạy production");
+}
 
 interface AuthenticatedSocket extends Socket {
   data: {
@@ -21,6 +27,7 @@ interface AuthenticatedSocket extends Socket {
     username: string;
     currentPos?: Position;
     lastMoveTimestamp?: number;
+    zoneId?: string;
   };
 }
 
@@ -89,7 +96,11 @@ io.on("connection", (socket: AuthenticatedSocket) => {
       socket.emit(RealtimeEvents.COMMAND_ERROR, { error: "Invalid zone ID" });
       return;
     }
+    // Mỗi lúc chỉ ở 1 zone; vào zone mới thì rời zone cũ và đặt lại vị trí
+    if (socket.data.zoneId) socket.leave(socket.data.zoneId);
     socket.join(payload.zoneId);
+    socket.data.zoneId = payload.zoneId;
+    socket.data.currentPos = undefined;
     console.log(`[Realtime] Player ${username} joined zone ${payload.zoneId}`);
 
     socket.emit(RealtimeEvents.ZONE_SNAPSHOT, {
@@ -109,6 +120,10 @@ io.on("connection", (socket: AuthenticatedSocket) => {
     }
 
     const { targetX, targetY, zoneId } = parse.data;
+    if (zoneId !== socket.data.zoneId) {
+      socket.emit(RealtimeEvents.COMMAND_ERROR, { error: "Chưa vào zone này" });
+      return;
+    }
     const now = Date.now();
 
     // Bước di chuyển đầu tiên khi vừa spawn vào zone: thiết lập vị trí ban đầu
@@ -132,21 +147,16 @@ io.on("connection", (socket: AuthenticatedSocket) => {
     );
 
     // Kiểm tra tính hợp lệ của di chuyển (Server-Authoritative Anti-Cheat)
-    try {
-      const validation = validatePlayerMovement(
-        currentPos,
-        { x: targetX, y: targetY },
-        elapsedSeconds,
-      );
-
-      if (!validation.valid) {
-        socket.emit(RealtimeEvents.COMMAND_ERROR, {
-          error: "Movement speed exceeded (Cheat detected)",
-        });
-        return;
-      }
-    } catch {
-      // Bỏ qua lỗi nhỏ thời gian để tránh gián đoạn
+    const validation = validatePlayerMovement(
+      currentPos,
+      { x: targetX, y: targetY },
+      elapsedSeconds,
+    );
+    if (!validation.valid) {
+      socket.emit(RealtimeEvents.COMMAND_ERROR, {
+        error: "Movement speed exceeded (Cheat detected)",
+      });
+      return;
     }
 
     // Cập nhật vị trí hợp lệ
@@ -169,6 +179,10 @@ io.on("connection", (socket: AuthenticatedSocket) => {
       socket.emit(RealtimeEvents.COMMAND_ERROR, {
         error: "Invalid chat intent",
       });
+      return;
+    }
+    if (parse.data.zoneId !== socket.data.zoneId) {
+      socket.emit(RealtimeEvents.COMMAND_ERROR, { error: "Chưa vào zone này" });
       return;
     }
     io.to(parse.data.zoneId).emit(RealtimeEvents.CHAT_MESSAGE, {

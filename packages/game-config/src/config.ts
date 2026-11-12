@@ -154,7 +154,17 @@ const LivestockSchema = z
   });
 
 export const CONFIG_SCHEMAS = {
-  crops: z.record(CropSchema),
+  // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
+  crops: z.record(CropSchema).superRefine((all, ctx) => {
+    for (const [key, crop] of Object.entries(all)) {
+      if (crop.code !== key)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "code"],
+          message: "code phải trùng key",
+        });
+    }
+  }),
   energy: EnergySchema,
   inventory: InventorySchema,
   shop: ShopSchema,
@@ -217,14 +227,20 @@ export interface ConfigReader {
     domain: D,
     version?: number | null,
   ): Promise<VersionedConfig<D>>;
+  /** Bản đã có hiệu lực tại thời điểm `at` (vd. đầu ngày game) — publish sau `at` không ảnh hưởng. */
+  getAt<D extends ConfigDomain>(
+    domain: D,
+    at: Date,
+  ): Promise<VersionedConfig<D>>;
 }
 
 /** Config cố định cho test: mọi version đều trả cùng bộ số. */
-export function staticConfigReader(
+export function testConfigReader(
   config: GameplayConfig = DEFAULT_GAMEPLAY_CONFIG,
   version = 1,
 ): ConfigReader {
   return {
     get: async (domain, v) => ({ version: v ?? version, data: config[domain] }),
+    getAt: async (domain) => ({ version, data: config[domain] }),
   };
 }

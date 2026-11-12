@@ -16,8 +16,6 @@ import {
   ApiRoutes,
 } from "@avoria/contracts";
 import { ShopService } from "./shop.service";
-import { QuestEvents } from "@avoria/game-config";
-import { QuestService } from "../quest/quest.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -27,10 +25,7 @@ import { requireIdempotencyKey } from "../../common/idempotency";
 @Controller(ApiRoutes.SHOP.BASE)
 @UseGuards(JwtAuthGuard)
 export class ShopController {
-  constructor(
-    private readonly shopService: ShopService,
-    private readonly questService: QuestService,
-  ) {}
+  constructor(private readonly shopService: ShopService) {}
 
   // Lấy danh sách hạt giống và vật phẩm bày bán
   @Get(ApiRoutes.SHOP.ITEMS)
@@ -67,11 +62,6 @@ export class ShopController {
       body,
       requireIdempotencyKey(idempotencyKey),
     );
-    await this.questService.track(
-      user.playerId,
-      QuestEvents.SELL,
-      body.quantity,
-    );
   }
 
   // Mua và ăn ngay đồ ăn Tiệm tiện lợi (giới hạn shop.mealsDailyLimit bữa/ngày, config)
@@ -87,6 +77,5 @@ export class ShopController {
       body,
       requireIdempotencyKey(idempotencyKey),
     );
-    await this.questService.track(user.playerId, QuestEvents.EAT);
   }
 }

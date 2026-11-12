@@ -33,7 +33,11 @@ export async function addInventoryItem(
       sellPriceGold: BigInt(def.sellPriceGold ?? 0),
       isTradeable: def.isTradeable ?? true,
     },
-    update: {},
+    // Giá bán/maxStack theo config đang Published: Admin đổi giá thì lần thêm đồ kế tiếp cập nhật luôn
+    update: {
+      maxStack: inv.MAX_STACK,
+      sellPriceGold: BigInt(def.sellPriceGold ?? 0),
+    },
   });
 
   let remaining = quantity;

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   AccountEntity,
+  ConflictError,
   CreatePlayerData,
   OnboardedPlayerResult,
   PlayerEntity,
@@ -52,8 +53,8 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
   public async createPlayerWithOnboarding(
     data: CreatePlayerData,
   ): Promise<OnboardedPlayerResult> {
-    const result = await this.prisma.$transaction(
-      async (tx: Prisma.TransactionClient | any) => {
+    const result = await this.prisma
+      .$transaction(async (tx: Prisma.TransactionClient | any) => {
         // 1. Tạo Account
         const account = await tx.account.create({
           data: {
@@ -156,9 +157,24 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
             initialPlotsCount: data.home.plotsCount,
           },
         };
-      },
-    );
+      })
+      .catch(toConflict);
 
     return result;
   }
+}
+
+// Hai đăng ký cùng email/username lọt qua bước kiểm tra trước: UNIQUE chặn (P2002), trả 409 thay vì 500
+function toConflict(error: unknown): never {
+  const e = error as { code?: string; meta?: { target?: string[] | string } };
+  if (e.code === "P2002") {
+    const field = String(e.meta?.target ?? "").includes("username")
+      ? "username"
+      : "email";
+    throw new ConflictError(
+      field === "email" ? "Email đã được sử dụng" : "Username đã tồn tại",
+      field,
+    );
+  }
+  throw error;
 }

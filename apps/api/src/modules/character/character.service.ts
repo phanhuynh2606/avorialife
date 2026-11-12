@@ -20,13 +20,7 @@ export class CharacterService {
       include: {
         character: true,
         wallet: true,
-        home: {
-          include: {
-            plots: {
-              orderBy: { plotIndex: "asc" },
-            },
-          },
-        },
+        home: true,
       },
     });
 

@@ -1,7 +1,5 @@
 import {
   ConfigReader,
-  MAX_LEVEL_CAP,
-  calculateXpGain,
   calculatePlotUnlockCost,
   getLevelMilestone,
 } from "@avoria/game-config";
@@ -72,9 +70,6 @@ export interface FarmingRepository {
     action: CropCareAction;
     energyCost: number;
     xpGained: number;
-    newLevel: number;
-    newXp: bigint;
-    reputationGained: number;
   }): Promise<{
     plot: FarmPlotEntity;
     remainingEnergy: number;
@@ -91,15 +86,15 @@ export interface FarmingRepository {
     sellXuPerUnit: number;
     quantity: number;
     energyCost: number;
-    newLevel: number;
-    newXp: bigint;
-    reputationGained: number;
+    xpGained: number;
+    now: Date;
   }): Promise<{
     plot: FarmPlotEntity;
     remainingEnergy: number;
     level: number;
     currentXp: bigint;
     reputation: number;
+    reputationGained: number;
   }>;
 
   clearPlot(params: {
@@ -263,22 +258,12 @@ export class CarePlotUseCase {
       throw new ValidationError("Ô đất không có cỏ dại");
     }
 
-    const xpResult = calculateXpGain(
-      player.level,
-      player.currentXp,
-      energy.CARE_PLOT_XP,
-      MAX_LEVEL_CAP,
-    );
-
     const result = await this.repo.carePlot({
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       action: input.action,
       energyCost: energy.CARE_PLOT_COST,
       xpGained: energy.CARE_PLOT_XP,
-      newLevel: xpResult.newLevel,
-      newXp: xpResult.newXp,
-      reputationGained: xpResult.reputationGained,
     });
 
     return {
@@ -361,13 +346,6 @@ export class HarvestCropUseCase {
       );
     }
 
-    const xpResult = calculateXpGain(
-      player.level,
-      player.currentXp,
-      crop.xpReward,
-      MAX_LEVEL_CAP,
-    );
-
     const productCode = crop.productCode || crop.code.replace("seed_", "crop_");
 
     const result = await this.repo.harvestCrop({
@@ -378,9 +356,8 @@ export class HarvestCropUseCase {
       sellXuPerUnit: crop.sellXuPerUnit,
       quantity: crop.harvestQuantity,
       energyCost: energy.HARVEST_COST,
-      newLevel: xpResult.newLevel,
-      newXp: xpResult.newXp,
-      reputationGained: xpResult.reputationGained,
+      xpGained: crop.xpReward,
+      now,
     });
 
     return {
@@ -391,7 +368,7 @@ export class HarvestCropUseCase {
       xpGained: crop.xpReward,
       newLevel: result.level,
       newXp: result.currentXp,
-      reputationGained: xpResult.reputationGained,
+      reputationGained: result.reputationGained,
       remainingEnergy: result.remainingEnergy,
       plot: result.plot,
     };

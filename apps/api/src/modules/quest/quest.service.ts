@@ -10,6 +10,7 @@ import {
   QuestEvent,
   getDailyBonusXu,
   getGameDayKey,
+  getGameDayStart,
   getPlotMilestones,
   pickDailyQuests,
 } from "@avoria/game-config";
@@ -24,6 +25,11 @@ export class QuestService {
     private readonly config: GameConfigService,
   ) {}
 
+  // Nhiệm vụ trong ngày cố định theo bản config có hiệu lực lúc 00:00: Admin publish giữa ngày thì áp dụng từ ngày mai
+  private async questConfig(now: Date) {
+    return (await this.config.getAt("quest", getGameDayStart(now))).data;
+  }
+
   // Gọi sau khi hành động thành công; lỗi ghi tiến độ không được làm hỏng hành động chính
   public async track(
     playerId: string,
@@ -32,7 +38,7 @@ export class QuestService {
     now = new Date(),
   ) {
     const day = getGameDayKey(now);
-    const { data: quest } = await this.config.get("quest");
+    const quest = await this.questConfig(now);
     const targets = [
       ...quest.tutorial
         .filter((q) => q.event === event)
@@ -71,7 +77,7 @@ export class QuestService {
   // Danh sách nhiệm vụ: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const day = getGameDayKey(now);
-    const { data: quest } = await this.config.get("quest");
+    const quest = await this.questConfig(now);
     const [player, rows, plotCount] = await Promise.all([
       this.prisma.player.findUnique({ where: { id: playerId } }),
       this.prisma.questProgress.findMany({

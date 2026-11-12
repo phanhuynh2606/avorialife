@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { staticConfigReader } from "@avoria/game-config";
+import { testConfigReader } from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
 
-const cfg = staticConfigReader() as any;
+const cfg = testConfigReader() as any;
 
 const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
 const dayStart = new Date("2026-11-11T17:00:00Z");
@@ -88,6 +88,32 @@ describe("API: ShopService", () => {
     );
     expect(res).toEqual(cached);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("tracks the sell quest once: a retry served from cache does not count again", async () => {
+    const tx = fakeTx({});
+    tx.inventoryItem.findFirst.mockResolvedValue({
+      id: "i1",
+      quantity: 5,
+      itemDefinition: { sellPriceGold: 5n, isTradeable: true },
+    });
+    const store = new Map<string, string>();
+    const redis = {
+      get: vi.fn(async (k: string) => store.get(k) ?? null),
+      set: vi.fn(async (k: string, v: string) => void store.set(k, v)),
+    };
+    const quest = { track: vi.fn() };
+    const service = new ShopService(
+      { $transaction: vi.fn((cb) => cb(tx)) } as any,
+      cfg,
+      redis as any,
+      quest as any,
+    );
+    const req = { inventoryItemId: "i1", quantity: 2 };
+    await service.sellItem("p_1", req, "k1");
+    await service.sellItem("p_1", req, "k1");
+    expect(quest.track).toHaveBeenCalledTimes(1);
+    expect(quest.track).toHaveBeenCalledWith("p_1", "sell", 2);
   });
 
   it("rejects selling items with 0 price or non-tradeable", async () => {

@@ -6,8 +6,11 @@ import { ShopService } from "../src/modules/shop/shop.service";
 // Bảng config_versions giả trong bộ nhớ, đủ cho seed/get/publish
 function fakePrisma() {
   const rows: any[] = [];
+  // Hỗ trợ đủ toán tử service dùng: bằng, { in }, { lte }
   const match = (r: any, where: any) =>
-    Object.entries(where).every(([k, v]) => r[k] === v);
+    Object.entries(where).every(([k, v]: [string, any]) =>
+      v?.in ? v.in.includes(r[k]) : v?.lte ? r[k] <= v.lte : r[k] === v,
+    );
   const configVersion = {
     count: vi.fn(
       async ({ where }: any) => rows.filter((r) => match(r, where)).length,
@@ -23,7 +26,12 @@ function fakePrisma() {
     }),
     findFirst: vi.fn(async ({ where, orderBy }: any) => {
       const found = rows.filter((r) => match(r, where));
-      if (orderBy) found.sort((a, b) => b.version - a.version);
+      if (orderBy)
+        found.sort((a, b) =>
+          orderBy.version === "asc"
+            ? a.version - b.version
+            : b.version - a.version,
+        );
       return found[0] ?? null;
     }),
     findUnique: vi.fn(
@@ -51,7 +59,9 @@ function fakeRedis() {
   return {
     store,
     get: vi.fn(async (k: string) => store.get(k) ?? null),
-    set: vi.fn(async (k: string, v: string) => void store.set(k, v)),
+    set: vi.fn(async (k: string, v: string, _ttl: number, nx = false) => {
+      if (!nx || !store.has(k)) store.set(k, v);
+    }),
     del: vi.fn(async (k: string) => void store.delete(k)),
   };
 }
@@ -77,7 +87,7 @@ describe("GameConfigService", () => {
     );
   });
 
-  it("publish archives the old version, clears cache and new actions use the new numbers", async () => {
+  it("publish archives the old version, refreshes cache and new actions use the new numbers", async () => {
     const { service, rows, redis } = await setup();
     await service.get("crops"); // nạp cache
     const crops = structuredClone(DEFAULT_GAMEPLAY_CONFIG.crops);
@@ -85,7 +95,9 @@ describe("GameConfigService", () => {
 
     const res = await service.publish("crops", crops, "admin_1");
     expect(res.version).toBe(2);
-    expect(redis.del).toHaveBeenCalledWith("config:published:crops");
+    expect(
+      JSON.parse(redis.store.get("config:published:crops")!).version,
+    ).toBe(2);
     const cropRows = rows.filter((r) => r.domain === "crops");
     expect(cropRows.map((r) => r.status)).toEqual(["ARCHIVED", "PUBLISHED"]);
 
@@ -113,5 +125,40 @@ describe("GameConfigService", () => {
       "crops@1.energy@1.inventory@1.shop@1.quest@1.livestock@1",
     );
     expect(snap.config.shop.mealsDailyLimit).toBe(3);
+  });
+
+  it("publish overwrites the cache so a slow reader cannot put the old version back", async () => {
+    const { service, redis } = await setup();
+    const crops = structuredClone(DEFAULT_GAMEPLAY_CONFIG.crops);
+    crops.seed_wheat!.seedCostXu = 7;
+    await service.publish("crops", crops);
+    // Request chậm đọc bản v1 từ DB trước khi publish rồi mới ghi cache (NX → bị bỏ qua)
+    await redis.set("config:published:crops", '{"version":1}', 300, true);
+    expect((await service.get("crops")).version).toBe(2);
+  });
+
+  it("daily quests keep the version that was live at the start of the game day", async () => {
+    const { service, rows } = await setup();
+    const dayStart = new Date("2026-11-12T17:00:00Z");
+    rows.forEach((r) => (r.publishedAt = new Date("2026-11-10T00:00:00Z")));
+    const quest = structuredClone(DEFAULT_GAMEPLAY_CONFIG.quest);
+    quest.dailyBonusBaseXu = 999;
+    await service.publish("quest", quest); // publish "bây giờ", sau mốc đầu ngày
+    rows.find((r) => r.domain === "quest" && r.version === 2).publishedAt =
+      new Date(dayStart.getTime() + 3600_000);
+    expect((await service.getAt("quest", dayStart)).version).toBe(1);
+    expect(
+      (await service.getAt("quest", new Date(dayStart.getTime() + 86400_000)))
+        .version,
+    ).toBe(2);
+  });
+
+  it("rejects a crop whose code does not match its key", async () => {
+    const { service } = await setup();
+    const crops = structuredClone(DEFAULT_GAMEPLAY_CONFIG.crops);
+    crops.seed_wheat!.code = "seed_wheet";
+    await expect(service.publish("crops", crops)).rejects.toThrow(
+      /seed_wheat.code/,
+    );
   });
 });

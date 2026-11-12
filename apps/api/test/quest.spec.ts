@@ -3,7 +3,7 @@ import { QuestService } from "../src/modules/quest/quest.service";
 import {
   getGameDayKey,
   pickDailyQuests,
-  staticConfigReader,
+  testConfigReader,
 } from "@avoria/game-config";
 
 const now = new Date("2026-11-12T03:00:00Z");
@@ -41,7 +41,7 @@ function setup(rows: any[], opts: { plotCount?: number; level?: number } = {}) {
   return {
     tx,
     prisma,
-    service: new QuestService(prisma as any, staticConfigReader() as any),
+    service: new QuestService(prisma as any, testConfigReader() as any),
   };
 }
 

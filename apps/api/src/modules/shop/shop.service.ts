@@ -12,10 +12,13 @@ import {
 } from "@avoria/contracts";
 import {
   CropConfig,
+  QuestEvent,
+  QuestEvents,
   getGameDayStart,
   getShopMealsToday,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
+import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { addInventoryItem } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
@@ -33,7 +36,20 @@ export class ShopService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redisTokenService?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
+
+  // Ghi tiến độ nhiệm vụ trong callback của withIdempotency: retry trả kết quả cache thì không tính lại
+  private async trackAfter<T>(
+    playerId: string,
+    event: QuestEvent,
+    amount: number,
+    work: Promise<T>,
+  ): Promise<T> {
+    const result = await work;
+    await this.quest?.track(playerId, event, amount);
+    return result;
+  }
 
   // Lấy danh mục vật phẩm trong cửa hàng thị trấn (hạt giống nông sản)
   public async getAvailableItems() {
@@ -118,59 +134,66 @@ export class ShopService {
       playerId,
       idempotencyKey,
       (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          await lockPlayer(tx, playerId);
-          const invItem = await tx.inventoryItem.findFirst({
-            where: {
-              id: req.inventoryItemId,
-              playerId,
-              storageType: "INVENTORY",
-            },
-            include: { itemDefinition: true },
-          });
-          if (!invItem) {
-            throw new NotFoundException("Vật phẩm không tồn tại trong túi đồ");
-          }
-          if (invItem.quantity < req.quantity) {
-            throw new BadRequestException(
-              `Số lượng bán (${req.quantity}) vượt quá số lượng sở hữu (${invItem.quantity})`,
-            );
-          }
-
-          const sellPriceGold = invItem.itemDefinition.sellPriceGold || 0n;
-          // Chặn bán đồ có giá 0 Xu hoặc vật phẩm phi thương mại
-          if (sellPriceGold <= 0n || !invItem.itemDefinition.isTradeable) {
-            throw new BadRequestException(
-              "Vật phẩm này không thể bán cho cửa hàng",
-            );
-          }
-          const totalEarned = sellPriceGold * BigInt(req.quantity);
-
-          if (invItem.quantity > req.quantity) {
-            await tx.inventoryItem.update({
-              where: { id: invItem.id },
-              data: { quantity: { decrement: req.quantity } },
+        this.trackAfter(
+          playerId,
+          QuestEvents.SELL,
+          req.quantity,
+          this.prisma.$transaction(async (tx: Tx) => {
+            await lockPlayer(tx, playerId);
+            const invItem = await tx.inventoryItem.findFirst({
+              where: {
+                id: req.inventoryItemId,
+                playerId,
+                storageType: "INVENTORY",
+              },
+              include: { itemDefinition: true },
             });
-          } else {
-            await tx.inventoryItem.delete({ where: { id: invItem.id } });
-          }
+            if (!invItem) {
+              throw new NotFoundException(
+                "Vật phẩm không tồn tại trong túi đồ",
+              );
+            }
+            if (invItem.quantity < req.quantity) {
+              throw new BadRequestException(
+                `Số lượng bán (${req.quantity}) vượt quá số lượng sở hữu (${invItem.quantity})`,
+              );
+            }
 
-          const wallet = await applyLedger(
-            tx,
-            playerId,
-            [{ currency: "GOLD", delta: totalEarned }],
-            "HARVEST_SELL",
-            { type: "inventory_item", id: invItem.id },
-            ledgerKey,
-          );
+            const sellPriceGold = invItem.itemDefinition.sellPriceGold || 0n;
+            // Chặn bán đồ có giá 0 Xu hoặc vật phẩm phi thương mại
+            if (sellPriceGold <= 0n || !invItem.itemDefinition.isTradeable) {
+              throw new BadRequestException(
+                "Vật phẩm này không thể bán cho cửa hàng",
+              );
+            }
+            const totalEarned = sellPriceGold * BigInt(req.quantity);
 
-          return {
-            inventoryItemId: req.inventoryItemId,
-            quantitySold: req.quantity,
-            goldEarned: Number(totalEarned),
-            newGoldBalance: Number(wallet.gold),
-          };
-        }),
+            if (invItem.quantity > req.quantity) {
+              await tx.inventoryItem.update({
+                where: { id: invItem.id },
+                data: { quantity: { decrement: req.quantity } },
+              });
+            } else {
+              await tx.inventoryItem.delete({ where: { id: invItem.id } });
+            }
+
+            const wallet = await applyLedger(
+              tx,
+              playerId,
+              [{ currency: "GOLD", delta: totalEarned }],
+              "HARVEST_SELL",
+              { type: "inventory_item", id: invItem.id },
+              ledgerKey,
+            );
+
+            return {
+              inventoryItemId: req.inventoryItemId,
+              quantitySold: req.quantity,
+              goldEarned: Number(totalEarned),
+              newGoldBalance: Number(wallet.gold),
+            };
+          }),
+        ),
     );
   }
 
@@ -197,57 +220,62 @@ export class ShopService {
       playerId,
       idempotencyKey,
       (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          // Khóa dòng người chơi: 2 request song song không vượt được giới hạn bữa
-          const player = await lockPlayer(tx, playerId);
-          const mealsToday = getShopMealsToday(
-            player.shopMealsToday,
-            player.shopMealsResetAt,
-            now,
-          );
-          if (mealsToday >= limit) {
-            throw new BadRequestException(
-              `Hôm nay đã mua đủ ${limit} bữa, quay lại sau 00:00`,
+        this.trackAfter(
+          playerId,
+          QuestEvents.EAT,
+          1,
+          this.prisma.$transaction(async (tx: Tx) => {
+            // Khóa dòng người chơi: 2 request song song không vượt được giới hạn bữa
+            const player = await lockPlayer(tx, playerId);
+            const mealsToday = getShopMealsToday(
+              player.shopMealsToday,
+              player.shopMealsResetAt,
+              now,
             );
-          }
-          if (
-            getEffectiveEnergy(player, energyCfg, now).newEnergy >=
-            player.maxEnergy
-          ) {
-            throw new BadRequestException("Thể lực đã đầy, chưa cần ăn thêm");
-          }
+            if (mealsToday >= limit) {
+              throw new BadRequestException(
+                `Hôm nay đã mua đủ ${limit} bữa, quay lại sau 00:00`,
+              );
+            }
+            if (
+              getEffectiveEnergy(player, energyCfg, now).newEnergy >=
+              player.maxEnergy
+            ) {
+              throw new BadRequestException("Thể lực đã đầy, chưa cần ăn thêm");
+            }
 
-          const energy = await changeEnergy(
-            tx,
-            playerId,
-            meal.energy,
-            energyCfg,
-            now,
-          );
-          await tx.player.update({
-            where: { id: playerId },
-            data: {
-              shopMealsToday: mealsToday + 1,
-              shopMealsResetAt: getGameDayStart(now),
-            },
-          });
-          const wallet = await applyLedger(
-            tx,
-            playerId,
-            [{ currency: "GOLD", delta: -BigInt(meal.priceXu) }],
-            "MEAL_BUY",
-            { type: "meal", id: meal.code },
-            ledgerKey,
-          );
+            const energy = await changeEnergy(
+              tx,
+              playerId,
+              meal.energy,
+              energyCfg,
+              now,
+            );
+            await tx.player.update({
+              where: { id: playerId },
+              data: {
+                shopMealsToday: mealsToday + 1,
+                shopMealsResetAt: getGameDayStart(now),
+              },
+            });
+            const wallet = await applyLedger(
+              tx,
+              playerId,
+              [{ currency: "GOLD", delta: -BigInt(meal.priceXu) }],
+              "MEAL_BUY",
+              { type: "meal", id: meal.code },
+              ledgerKey,
+            );
 
-          return {
-            mealCode: meal.code,
-            energy,
-            mealsToday: mealsToday + 1,
-            mealsLeft: limit - mealsToday - 1,
-            remainingGold: Number(wallet.gold),
-          };
-        }),
+            return {
+              mealCode: meal.code,
+              energy,
+              mealsToday: mealsToday + 1,
+              mealsLeft: limit - mealsToday - 1,
+              remainingGold: Number(wallet.gold),
+            };
+          }),
+        ),
     );
   }
 }

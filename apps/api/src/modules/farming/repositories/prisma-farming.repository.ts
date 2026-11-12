@@ -7,7 +7,12 @@ import {
 } from "@avoria/domain";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 import { addInventoryItem } from "../../../common/inventory";
-import { changeEnergy, getEffectiveEnergy } from "../../../common/player-state";
+import { calculateXpGain } from "@avoria/game-config";
+import {
+  changeEnergy,
+  getEffectiveEnergy,
+  lockPlayer,
+} from "../../../common/player-state";
 import { GameConfigService } from "../../game-config/game-config.service";
 
 @Injectable()
@@ -157,15 +162,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           ),
         };
 
-        // Cập nhật ô đất
-        const updatedPlot = await tx.farmPlot.update({
-          where: {
-            homeId_plotIndex: {
-              homeId: home.id,
-              plotIndex: params.plotIndex,
-            },
-          },
-          data: {
+        const updatedPlot = await this.claimPlot(
+          tx,
+          home.id,
+          params.plotIndex,
+          { status: "EMPTY" },
+          {
             cropKey: params.cropKey,
             plantedAt: params.plantedAt,
             harvestDueAt: params.harvestDueAt,
@@ -175,7 +177,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: false,
             hasWeed: false,
           },
-        });
+        );
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -191,9 +193,6 @@ export class PrismaFarmingRepository implements FarmingRepository {
     action: CropCareAction;
     energyCost: number;
     xpGained: number;
-    newLevel: number;
-    newXp: bigint;
-    reputationGained: number;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -210,29 +209,25 @@ export class PrismaFarmingRepository implements FarmingRepository {
           -params.energyCost,
           await this.energyCfg(),
         );
-        const updatedPlayer = await tx.player.update({
-          where: { id: params.playerId },
-          data: {
-            level: params.newLevel,
-            currentXp: params.newXp,
-            reputation: { increment: params.reputationGained },
-          },
-        });
+        const { player: updatedPlayer } = await this.addXp(
+          tx,
+          params.playerId,
+          params.xpGained,
+        );
 
-        const updateData: any = {};
-        if (params.action === "WATER") updateData.hasWater = true;
-        if (params.action === "CURE_BUG") updateData.hasBug = false;
-        if (params.action === "WEED") updateData.hasWeed = false;
-
-        const updatedPlot = await tx.farmPlot.update({
-          where: {
-            homeId_plotIndex: {
-              homeId: home.id,
-              plotIndex: params.plotIndex,
-            },
-          },
-          data: updateData,
-        });
+        // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
+        const care = {
+          WATER: { where: { hasWater: false }, data: { hasWater: true } },
+          CURE_BUG: { where: { hasBug: true }, data: { hasBug: false } },
+          WEED: { where: { hasWeed: true }, data: { hasWeed: false } },
+        }[params.action];
+        const updatedPlot = await this.claimPlot(
+          tx,
+          home.id,
+          params.plotIndex,
+          { status: "GROWING", ...care.where },
+          care.data,
+        );
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -253,9 +248,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     sellXuPerUnit: number;
     quantity: number;
     energyCost: number;
-    newLevel: number;
-    newXp: bigint;
-    reputationGained: number;
+    xpGained: number;
+    now: Date;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -286,24 +280,19 @@ export class PrismaFarmingRepository implements FarmingRepository {
           -params.energyCost,
           await this.energyCfg(),
         );
-        const updatedPlayer = await tx.player.update({
-          where: { id: params.playerId },
-          data: {
-            level: params.newLevel,
-            currentXp: params.newXp,
-            reputation: { increment: params.reputationGained },
-          },
-        });
+        const { player: updatedPlayer, reputationGained } = await this.addXp(
+          tx,
+          params.playerId,
+          params.xpGained,
+        );
 
-        // Reset ô đất
-        const updatedPlot = await tx.farmPlot.update({
-          where: {
-            homeId_plotIndex: {
-              homeId: home.id,
-              plotIndex: params.plotIndex,
-            },
-          },
-          data: {
+        // Chỉ ô đang chín mới thu được: request thu hoạch thứ 2 song song bị từ chối
+        const updatedPlot = await this.claimPlot(
+          tx,
+          home.id,
+          params.plotIndex,
+          { status: "GROWING", harvestDueAt: { lte: params.now } },
+          {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
@@ -313,7 +302,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: false,
             hasWeed: false,
           },
-        });
+        );
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -321,6 +310,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           level: updatedPlayer.level,
           currentXp: updatedPlayer.currentXp,
           reputation: updatedPlayer.reputation,
+          reputationGained,
         };
       },
     );
@@ -349,14 +339,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           ),
         };
 
-        const updatedPlot = await tx.farmPlot.update({
-          where: {
-            homeId_plotIndex: {
-              homeId: home.id,
-              plotIndex: params.plotIndex,
-            },
-          },
-          data: {
+        const updatedPlot = await this.claimPlot(
+          tx,
+          home.id,
+          params.plotIndex,
+          { status: "WITHERED" },
+          {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
@@ -366,7 +354,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: false,
             hasWeed: false,
           },
-        });
+        );
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -425,6 +413,50 @@ export class PrismaFarmingRepository implements FarmingRepository {
         remainingGold: updatedWallet.gold,
       };
     });
+  }
+
+  /**
+   * Ghi ô đất chỉ khi trạng thái còn đúng như lúc use case kiểm tra (đọc ngoài transaction).
+   * Request song song đã đổi ô trước thì count = 0 → từ chối, cả transaction rollback.
+   */
+  private async claimPlot(
+    tx: Prisma.TransactionClient,
+    homeId: string,
+    plotIndex: number,
+    where: Prisma.FarmPlotWhereInput,
+    data: Prisma.FarmPlotUpdateManyMutationInput,
+  ) {
+    const { count } = await tx.farmPlot.updateMany({
+      where: { homeId, plotIndex, ...where },
+      data,
+    });
+    if (count === 0) {
+      throw new ValidationError(
+        `Ô đất số ${plotIndex} đã thay đổi, hãy tải lại nông trại`,
+      );
+    }
+    return tx.farmPlot.findUniqueOrThrow({
+      where: { homeId_plotIndex: { homeId, plotIndex } },
+    });
+  }
+
+  // Cộng XP trên dòng người chơi đã khóa để không ghi đè XP của thao tác song song (vd. nhận chuồng)
+  private async addXp(
+    tx: Prisma.TransactionClient,
+    playerId: string,
+    xp: number,
+  ) {
+    const current = await lockPlayer(tx, playerId);
+    const res = calculateXpGain(current.level, current.currentXp, xp);
+    const player = await tx.player.update({
+      where: { id: playerId },
+      data: {
+        level: res.newLevel,
+        currentXp: res.newXp,
+        reputation: { increment: res.reputationGained },
+      },
+    });
+    return { player, reputationGained: res.reputationGained };
   }
 
   private mapPlot(p: any): FarmPlotEntity {

@@ -104,7 +104,7 @@ export class AuthService {
       throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
     }
 
-    if (account.status === "BANNED") {
+    if (account.status !== "ACTIVE") {
       throw new UnauthorizedException("Tài khoản của bạn đã bị khóa");
     }
 

@@ -3,6 +3,8 @@ import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
+import { HarvestCropUseCase } from "@avoria/domain";
+import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 
 // Test với Postgres thật cho các luồng đồng thời (khóa dòng, UNIQUE). Chạy: RUN_DB_TESTS=1 pnpm test
 const RUN = !!process.env["RUN_DB_TESTS"];
@@ -94,5 +96,54 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(r.every((x) => x.status === "fulfilled")).toBe(true);
     const slots = await p.inventoryItem.findMany({ where: { playerId } });
     expect(new Set(slots.map((s) => s.slotIndex)).size).toBe(slots.length);
+  }, 30_000);
+
+  it("two harvests of the same ripe plot at once give the crop only once", async () => {
+    await p.player.update({
+      where: { id: playerId },
+      data: { energy: 100, energyUpdatedAt: new Date() },
+    });
+    const home = await p.home.findUniqueOrThrow({ where: { playerId } });
+    await p.farmPlot.create({
+      data: {
+        homeId: home.id,
+        plotIndex: 0,
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: new Date(Date.now() - 600_000),
+        harvestDueAt: new Date(Date.now() - 1000),
+        configVersion: 1,
+      },
+    });
+    const harvest = new HarvestCropUseCase(
+      new PrismaFarmingRepository(p, config),
+      config,
+    );
+    const r = await Promise.allSettled([
+      harvest.execute({ playerId, plotIndex: 0 }),
+      harvest.execute({ playerId, plotIndex: 0 }),
+    ]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const wheat = await p.inventoryItem.aggregate({
+      where: { playerId, itemDefinition: { code: "crop_wheat" } },
+      _sum: { quantity: true },
+    });
+    expect(wheat._sum.quantity).toBe(2);
+  }, 30_000);
+
+  it("database allows only one PUBLISHED config per domain", async () => {
+    const domain = `itest_${tag}`;
+    const row = (version: number) => ({
+      domain,
+      version,
+      status: "PUBLISHED" as const,
+      payload: {},
+    });
+    try {
+      await p.configVersion.create({ data: row(1) });
+      await expect(p.configVersion.create({ data: row(2) })).rejects.toThrow();
+    } finally {
+      await p.configVersion.deleteMany({ where: { domain } });
+    }
   }, 30_000);
 });

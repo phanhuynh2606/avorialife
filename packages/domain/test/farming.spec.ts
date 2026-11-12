@@ -14,10 +14,11 @@ import {
   CROPS_CONFIG,
   DEFAULT_GAMEPLAY_CONFIG,
   ENERGY_CONFIG,
-  staticConfigReader,
+  calculateXpGain,
+  testConfigReader,
 } from "@avoria/game-config";
 
-const cfg = staticConfigReader();
+const cfg = testConfigReader();
 
 function createMockFarmingRepo(initialOverrides?: {
   player?: Partial<FarmingPlayerState>;
@@ -88,9 +89,14 @@ function createMockFarmingRepo(initialOverrides?: {
 
     async carePlot(params) {
       player.energy -= params.energyCost;
-      player.level = params.newLevel;
-      player.currentXp = params.newXp;
-      player.reputation += params.reputationGained;
+      const xp = calculateXpGain(
+        player.level,
+        player.currentXp,
+        params.xpGained,
+      );
+      player.level = xp.newLevel;
+      player.currentXp = xp.newXp;
+      player.reputation += xp.reputationGained;
       if (params.action === "WATER") plot.hasWater = true;
       if (params.action === "CURE_BUG") plot.hasBug = false;
       if (params.action === "WEED") plot.hasWeed = false;
@@ -105,9 +111,14 @@ function createMockFarmingRepo(initialOverrides?: {
 
     async harvestCrop(params) {
       player.energy -= params.energyCost;
-      player.level = params.newLevel;
-      player.currentXp = params.newXp;
-      player.reputation += params.reputationGained;
+      const xp = calculateXpGain(
+        player.level,
+        player.currentXp,
+        params.xpGained,
+      );
+      player.level = xp.newLevel;
+      player.currentXp = xp.newXp;
+      player.reputation += xp.reputationGained;
       plot.cropKey = null;
       plot.plantedAt = null;
       plot.harvestDueAt = null;
@@ -121,6 +132,7 @@ function createMockFarmingRepo(initialOverrides?: {
         level: player.level,
         currentXp: player.currentXp,
         reputation: player.reputation,
+        reputationGained: xp.reputationGained,
       };
     },
 
