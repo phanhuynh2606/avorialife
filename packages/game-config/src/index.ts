@@ -266,6 +266,18 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     sellXuPerUnit: 60,
     xpReward: 110,
   },
+  // Cây qua đêm: lãi mỗi lần trồng cao, Xu/giờ thấp hơn cây ngắn — cho người chơi bận (bài học review Avatar)
+  seed_peanut: {
+    code: "seed_peanut",
+    name: "Đậu Phộng",
+    productCode: "crop_peanut",
+    unlockLevel: 9,
+    seedCostXu: 160,
+    growSeconds: 28800,
+    harvestQuantity: 4,
+    sellXuPerUnit: 80,
+    xpReward: 240,
+  },
   seed_sunflower: {
     code: "seed_sunflower",
     name: "Hướng Dương",
@@ -287,6 +299,18 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     harvestQuantity: 4,
     sellXuPerUnit: 18,
     xpReward: 95,
+  },
+  // Cây qua đêm 12 giờ, cùng nguyên tắc Đậu Phộng
+  seed_aloe: {
+    code: "seed_aloe",
+    name: "Nha Đam",
+    productCode: "crop_aloe",
+    unlockLevel: 12,
+    seedCostXu: 240,
+    growSeconds: 43200,
+    harvestQuantity: 4,
+    sellXuPerUnit: 120,
+    xpReward: 320,
   },
   seed_pumpkin: {
     code: "seed_pumpkin",

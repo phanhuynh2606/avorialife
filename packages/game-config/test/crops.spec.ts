@@ -11,8 +11,8 @@ import {
 const crops = Object.values(CROPS_CONFIG);
 
 describe("Config cây trồng v0.3 (task 48)", () => {
-  it("có đủ 13 cây và bản mặc định qua được schema", () => {
-    expect(crops).toHaveLength(13);
+  it("có đủ 15 cây và bản mặc định qua được schema", () => {
+    expect(crops).toHaveLength(15);
     expect(() =>
       parseConfigPayload("crops", DEFAULT_GAMEPLAY_CONFIG.crops),
     ).not.toThrow();
@@ -36,6 +36,21 @@ describe("Config cây trồng v0.3 (task 48)", () => {
       expect(ratio, c.code).toBeGreaterThanOrEqual(1.9);
       expect(ratio, c.code).toBeLessThanOrEqual(2.2);
     }
+  });
+
+  it("cây qua đêm (≥ 8 giờ) có Xu/giờ thấp hơn mọi cây ngắn mở trước nó", () => {
+    const xuPerHour = (c: (typeof crops)[number]) =>
+      ((c.harvestQuantity * c.sellXuPerUnit - c.seedCostXu) * 3600) /
+      c.growSeconds;
+    const overnight = crops.filter((c) => c.growSeconds >= 8 * 3600);
+    expect(overnight.map((c) => c.code)).toEqual(["seed_peanut", "seed_aloe"]);
+    for (const o of overnight)
+      for (const c of crops.filter(
+        (c) => c.growSeconds < 8 * 3600 && c.unlockLevel <= o.unlockLevel,
+      ))
+        expect(xuPerHour(o), o.code + " vs " + c.code).toBeLessThan(
+          xuPerHour(c),
+        );
   });
 
   it("trần ô đất theo bảng v0.3 và không giảm khi lên cấp", () => {
