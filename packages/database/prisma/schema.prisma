@@ -45,6 +45,7 @@ model Player {
   currentXp       BigInt   @default(0) @map("current_xp")
   energy          Int      @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
   maxEnergy       Int      @default(100) @map("max_energy")
+  inventoryCapacity Int    @default(30) @map("inventory_capacity") // Ô túi; nâng +5 tới 50 (task 36)
   // Mốc tính hồi Thể lực tự nhiên; tách khỏi updated_at để cập nhật khác không làm mất phần đang hồi
   // Trần Thể lực từ ăn (PD-01): đã hồi bao nhiêu trong ngày game, mốc ngày, tiêu hóa tới khi nào
   foodEnergyToday   Int       @default(0) @map("food_energy_today")
@@ -131,6 +132,7 @@ enum LedgerReason {
   ANIMAL_BUY
   ANIMAL_SELL
   BUILD
+  BAG_UPGRADE
   MARKET_SELL
   MARKET_BUY
   ADMIN_ADJUST

@@ -374,6 +374,13 @@ export const ENERGY_CONFIG = {
 export const INVENTORY_CONFIG = {
   MAX_STACK: 99,
   BASE_SLOTS: 30,
+  // Nâng túi +5 ô mỗi mốc, 30 → 50 (task 36)
+  bagUpgrades: [
+    { slots: 35, unlockLevel: 8, costXu: 500 },
+    { slots: 40, unlockLevel: 10, costXu: 1500 },
+    { slots: 45, unlockLevel: 13, costXu: 3000 },
+    { slots: 50, unlockLevel: 16, costXu: 5000 },
+  ],
 };
 
 // Trạng thái nhân vật mới (PD-13, trang 27 mục 8.2)
@@ -638,6 +645,17 @@ export * from "./food";
 export * from "./config";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
+/** Số ô rương theo cấp nhà: lấy mốc cao nhất đã đạt; nhà cấp 1 chưa có rương. */
+export function getChestSlots(
+  home: { houseLevels: { level: number; chestSlots: number }[] },
+  houseLevel: number,
+): number {
+  return (
+    home.houseLevels.filter((l) => l.level <= houseLevel).at(-1)?.chestSlots ??
+    0
+  );
+}
+
 // Nhà cấp 1 lúc tạo nhân vật chưa có rương; các bậc dưới là lần nâng (task 35)
 export const HOME_CONFIG = {
   houseLevels: [

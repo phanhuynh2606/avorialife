@@ -3,6 +3,8 @@ import {
   CROPS_CONFIG,
   DEFAULT_GAMEPLAY_CONFIG,
   HOME_CONFIG,
+  INVENTORY_CONFIG,
+  getChestSlots,
   STARTING_STATE,
   getLevelMilestone,
   parseConfigPayload,
@@ -94,5 +96,23 @@ describe("Nâng nhà (task 35)", () => {
       }),
     ]);
     expect(() => parseConfigPayload("home", HOME_CONFIG)).not.toThrow();
+  });
+});
+
+describe("Túi và rương (task 36)", () => {
+  it("nâng túi +5 ô từ 30 lên 50 theo 4 mốc giá và cấp", () => {
+    expect(INVENTORY_CONFIG.BASE_SLOTS).toBe(30);
+    expect(INVENTORY_CONFIG.bagUpgrades).toEqual([
+      { slots: 35, unlockLevel: 8, costXu: 500 },
+      { slots: 40, unlockLevel: 10, costXu: 1500 },
+      { slots: 45, unlockLevel: 13, costXu: 3000 },
+      { slots: 50, unlockLevel: 16, costXu: 5000 },
+    ]);
+  });
+
+  it("rương theo cấp nhà: cấp 1 chưa có, cấp 2 có 40 ô, cấp 3 có 60 ô", () => {
+    expect([1, 2, 3].map((l) => getChestSlots(HOME_CONFIG, l))).toEqual([
+      0, 40, 60,
+    ]);
   });
 });

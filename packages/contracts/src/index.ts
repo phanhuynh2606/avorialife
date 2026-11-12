@@ -65,6 +65,8 @@ export const ApiRoutes = {
   INVENTORY: {
     BASE: "v1/inventory",
     EAT: "eat",
+    UPGRADE: "upgrade",
+    MOVE: "move",
   },
 } as const;
 

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { GameplayConfig } from "@avoria/game-config";
+import { GameplayConfig, getChestSlots } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -96,7 +96,7 @@ export class HomeService {
     const reached = cfg.houseLevels.filter((l) => l.level <= house.houseLevel);
     return {
       level: house.houseLevel,
-      chestSlots: reached.at(-1)?.chestSlots ?? 0,
+      chestSlots: getChestSlots(cfg, house.houseLevel),
       unlocks: reached.flatMap((l) => l.unlocks),
       next:
         cfg.houseLevels.find((l) => l.level === house.houseLevel + 1) ?? null,

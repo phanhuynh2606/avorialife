@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
-import { PrismaClient, Prisma } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { MoveItemRequest } from "@avoria/contracts";
+import { GameplayConfig, getChestSlots } from "@avoria/game-config";
+import { lockPlayer } from "../../common/player-state";
+import { settleBuildJobs } from "../../common/build-jobs";
 import {
   countInventoryItem,
   removeInventoryItem,
@@ -56,4 +60,176 @@ export class InventoryService {
         }),
     );
   }
+
+  /** Túi và rương kèm sức chứa; nhà vừa xây xong thì rương mở luôn. */
+  public async list(playerId: string, now = new Date()) {
+    const { data: home } = await this.config.get("home");
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await settleBuildJobs(tx, playerId, now);
+      const cap = await this.capacities(tx, playerId, home);
+      const items = await tx.inventoryItem.findMany({
+        where: { playerId },
+        include: { itemDefinition: true },
+        orderBy: { slotIndex: "asc" },
+      });
+      const view = (storage: Storage) =>
+        items
+          .filter((i) => i.storageType === storage)
+          .map((i) => ({
+            id: i.id,
+            slot: i.slotIndex,
+            code: i.itemDefinition.code,
+            name: i.itemDefinition.name,
+            type: i.itemDefinition.type,
+            quantity: i.quantity,
+          }));
+      return {
+        bag: { capacity: cap.INVENTORY, items: view("INVENTORY") },
+        chest: { capacity: cap.CHEST, items: view("CHEST") },
+      };
+    });
+  }
+
+  // Nâng túi lên mốc kế tiếp: trừ Xu, sức chứa đặt bằng số của mốc (không cộng dồn) nên retry không nâng 2 lần
+  public async upgradeBag(playerId: string, idempotencyKey: string) {
+    const { data: inv } = await this.config.get("inventory");
+    return withIdempotency(
+      this.redis,
+      "bag-upgrade",
+      playerId,
+      idempotencyKey,
+      (ledgerKey) =>
+        this.prisma.$transaction(async (tx: Tx) => {
+          const player = await lockPlayer(tx, playerId);
+          const next = inv.bagUpgrades.find(
+            (u) => u.slots > player.inventoryCapacity,
+          );
+          if (!next) throw new BadRequestException("Túi đã đạt cỡ tối đa");
+          if (player.level < next.unlockLevel) {
+            throw new BadRequestException(
+              `Cần đạt Cấp ${next.unlockLevel} (hiện tại Cấp ${player.level})`,
+            );
+          }
+          const wallet = await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "GOLD", delta: -BigInt(next.costXu) }],
+            "BAG_UPGRADE",
+            { type: "bag", id: playerId },
+            ledgerKey,
+          );
+          await tx.player.update({
+            where: { id: playerId },
+            data: { inventoryCapacity: next.slots },
+          });
+          return { capacity: next.slots, remainingGold: Number(wallet.gold) };
+        }),
+    );
+  }
+
+  /**
+   * Chuyển đồ giữa túi và rương: ô đích trống thì chuyển, cùng loại thì gộp tới maxStack
+   * (phần dư ở lại ô nguồn), khác loại thì đổi chỗ. Ô đích phải nằm trong sức chứa.
+   */
+  public async moveItem(
+    playerId: string,
+    req: MoveItemRequest,
+    idempotencyKey: string,
+    now = new Date(),
+  ) {
+    const { data: home } = await this.config.get("home");
+    return withIdempotency(
+      this.redis,
+      "item-move",
+      playerId,
+      idempotencyKey,
+      () =>
+        this.prisma.$transaction(async (tx: Tx) => {
+          await lockPlayer(tx, playerId);
+          await settleBuildJobs(tx, playerId, now);
+          const cap = await this.capacities(tx, playerId, home);
+          if (req.targetSlot >= cap[req.targetStorage]) {
+            throw new BadRequestException(
+              cap[req.targetStorage] === 0
+                ? "Chưa có rương: nâng nhà lên cấp 2 để mở"
+                : `Ô đích vượt sức chứa (${cap[req.targetStorage]} ô)`,
+            );
+          }
+          const at = (storageType: Storage, slotIndex: number) =>
+            tx.inventoryItem.findUnique({
+              where: {
+                playerId_storageType_slotIndex: {
+                  playerId,
+                  storageType,
+                  slotIndex,
+                },
+              },
+              include: { itemDefinition: true },
+            });
+          const src = await at(req.sourceStorage, req.sourceSlot);
+          if (!src) throw new BadRequestException("Ô nguồn không có đồ");
+          const dst = await at(req.targetStorage, req.targetSlot);
+          if (dst?.id === src.id) return { moved: 0 };
+
+          const place = {
+            storageType: req.targetStorage,
+            slotIndex: req.targetSlot,
+          };
+          if (!dst) {
+            await tx.inventoryItem.update({
+              where: { id: src.id },
+              data: place,
+            });
+            return { moved: src.quantity };
+          }
+          if (dst.itemDefinitionId === src.itemDefinitionId) {
+            const moved = Math.min(
+              src.quantity,
+              dst.itemDefinition.maxStack - dst.quantity,
+            );
+            await tx.inventoryItem.update({
+              where: { id: dst.id },
+              data: { quantity: { increment: moved } },
+            });
+            if (moved === src.quantity)
+              await tx.inventoryItem.delete({ where: { id: src.id } });
+            else
+              await tx.inventoryItem.update({
+                where: { id: src.id },
+                data: { quantity: { decrement: moved } },
+              });
+            return { moved };
+          }
+          // Đổi chỗ: UNIQUE(player, kho, ô) nên đưa ô nguồn ra ô tạm -1 trước
+          await tx.inventoryItem.update({
+            where: { id: src.id },
+            data: { slotIndex: -1 },
+          });
+          await tx.inventoryItem.update({
+            where: { id: dst.id },
+            data: { storageType: req.sourceStorage, slotIndex: req.sourceSlot },
+          });
+          await tx.inventoryItem.update({ where: { id: src.id }, data: place });
+          return { moved: src.quantity, swapped: true };
+        }),
+    );
+  }
+
+  private async capacities(
+    tx: Tx,
+    playerId: string,
+    home: GameplayConfig["home"],
+  ): Promise<Record<Storage, number>> {
+    const player = await tx.player.findUniqueOrThrow({
+      where: { id: playerId },
+      include: { home: true },
+    });
+    return {
+      INVENTORY: player.inventoryCapacity,
+      CHEST: getChestSlots(home, player.home?.houseLevel ?? 1),
+    };
+  }
 }
+
+type Tx = Prisma.TransactionClient;
+type Storage = "INVENTORY" | "CHEST";

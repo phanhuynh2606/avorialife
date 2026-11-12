@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { HomeService } from "../src/modules/home/home.service";
+import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
@@ -18,6 +19,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   const livestock = new LivestockService(p, config);
   const shop = new ShopService(p, config);
   const home = new HomeService(p, config);
+  const inventory = new InventoryService(p, config);
   const tag = "itest" + Date.now();
   let playerId = "";
   let accountId = "";
@@ -203,6 +205,86 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await expect(home.upgradeHouse(playerId, "house-3", h(2))).rejects.toThrow(
       /Cấp 15/,
     );
+  }, 30_000);
+
+  it("nâng túi theo mốc: trừ Xu, +5 ô mỗi lần, mốc Lv 16 bị chặn khi mới Lv 14", async () => {
+    if (!(await config.get("inventory")).data.bagUpgrades.length)
+      await config.publish("inventory", DEFAULT_GAMEPLAY_CONFIG.inventory);
+    const before = await gold();
+    for (const [i, slots] of [35, 40, 45].entries())
+      expect(await inventory.upgradeBag(playerId, `bag-${i}`)).toMatchObject({
+        capacity: slots,
+      });
+    expect(before - (await gold())).toBe(5000n);
+    await expect(inventory.upgradeBag(playerId, "bag-3")).rejects.toThrow(
+      /Cấp 16/,
+    );
+  }, 30_000);
+
+  it("chuyển đồ sang rương: chỉ trong sức chứa rương, khác loại thì đổi chỗ", async () => {
+    await p.home.update({ where: { playerId }, data: { houseLevel: 2 } });
+    const bag = (await inventory.list(playerId)).bag.items;
+    const [a, b] = [bag[0]!, bag[1]!];
+    const move = (slot: number, target: number, key: string) =>
+      inventory.moveItem(
+        playerId,
+        {
+          sourceStorage: "INVENTORY",
+          sourceSlot: slot,
+          targetStorage: "CHEST",
+          targetSlot: target,
+        },
+        key,
+      );
+
+    await expect(move(a.slot, 40, "mv-0")).rejects.toThrow(/40 ô/);
+    await move(a.slot, 0, "mv-1");
+    expect(await move(b.slot, 0, "mv-2")).toMatchObject({ swapped: true });
+    const after = await inventory.list(playerId);
+    expect(after.chest).toMatchObject({ capacity: 40 });
+    expect(after.chest.items).toEqual([
+      expect.objectContaining({ slot: 0, code: b.code }),
+    ]);
+    expect(after.bag.items).toContainEqual(
+      expect.objectContaining({ slot: b.slot, code: a.code }),
+    );
+  }, 30_000);
+
+  it("túi đầy: thu hoạch bị từ chối, cây vẫn nằm trên ô và không mất Thể lực", async () => {
+    // Sức chứa 0: không còn ô trống nào (cà rốt chưa có chồng sẵn trong túi để gộp)
+    await p.player.update({
+      where: { id: playerId },
+      data: {
+        inventoryCapacity: 0,
+        energy: 100,
+        energyUpdatedAt: new Date(),
+      },
+    });
+    const homeRow = await p.home.findUniqueOrThrow({ where: { playerId } });
+    await p.farmPlot.create({
+      data: {
+        homeId: homeRow.id,
+        plotIndex: 1,
+        cropKey: "seed_carrot",
+        status: "GROWING",
+        plantedAt: new Date(Date.now() - 600_000),
+        harvestDueAt: new Date(Date.now() - 1000),
+        configVersion: 1,
+      },
+    });
+    const harvest = new HarvestCropUseCase(
+      new PrismaFarmingRepository(p, config),
+      config,
+    );
+    await expect(harvest.execute({ playerId, plotIndex: 1 })).rejects.toThrow(
+      /Túi đồ đã đầy/,
+    );
+    const plot = await p.farmPlot.findFirstOrThrow({
+      where: { homeId: homeRow.id, plotIndex: 1 },
+    });
+    expect(plot).toMatchObject({ status: "GROWING", cropKey: "seed_carrot" });
+    const pl = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    expect(pl.energy).toBe(100);
   }, 30_000);
 
   it("database chỉ cho 1 job đang xây mỗi công trình", async () => {

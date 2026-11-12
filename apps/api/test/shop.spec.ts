@@ -24,6 +24,7 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n, gems = 0) {
     energyUpdatedAt: now,
     shopMealsToday: 0,
     shopMealsResetAt: null,
+    inventoryCapacity: 30,
     ...player,
   };
   const wallet: Record<string, any> = { gold, gems };
@@ -32,6 +33,7 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n, gems = 0) {
     $queryRaw: vi.fn(),
     player: {
       findUnique: vi.fn(async () => ({ ...p })),
+      findUniqueOrThrow: vi.fn(async () => ({ ...p })),
       update: vi.fn(async ({ data }: any) => Object.assign(p, data)),
     },
     ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "t1" }) },

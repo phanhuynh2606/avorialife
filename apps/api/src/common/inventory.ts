@@ -60,6 +60,11 @@ export async function addInventoryItem(
   }
 
   if (remaining > 0) {
+    // Sức chứa riêng từng người (đã nâng túi hay chưa)
+    const { inventoryCapacity } = await tx.player.findUniqueOrThrow({
+      where: { id: playerId },
+      select: { inventoryCapacity: true },
+    });
     const occupied = new Set(
       (
         await tx.inventoryItem.findMany({
@@ -68,7 +73,7 @@ export async function addInventoryItem(
         })
       ).map((s: { slotIndex: number }) => s.slotIndex),
     );
-    for (let slot = 0; slot < inv.BASE_SLOTS && remaining > 0; slot++) {
+    for (let slot = 0; slot < inventoryCapacity && remaining > 0; slot++) {
       if (occupied.has(slot)) continue;
       const chunk = Math.min(remaining, itemDef.maxStack);
       await tx.inventoryItem.create({
@@ -84,9 +89,10 @@ export async function addInventoryItem(
     }
   }
   if (remaining > 0) {
-    throw new BadRequestException(
-      `Túi đồ đã đầy (${inv.BASE_SLOTS} ô), hãy bán hoặc cất bớt đồ`,
-    );
+    throw new BadRequestException({
+      message: "Túi đồ đã đầy, hãy bán hoặc cất bớt đồ vào rương",
+      code: "INVENTORY_FULL",
+    });
   }
 }
 

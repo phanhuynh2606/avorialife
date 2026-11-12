@@ -31,7 +31,15 @@ const EnergySchema = z.object({
   FILL_TROUGH_COST: int,
 });
 
-const InventorySchema = z.object({ MAX_STACK: pos, BASE_SLOTS: pos });
+const InventorySchema = z.object({
+  MAX_STACK: pos,
+  /** Sức chứa túi lúc tạo nhân vật (cột players.inventory_capacity mặc định cùng số). */
+  BASE_SLOTS: pos,
+  // Các mốc nâng túi, tăng dần theo slots; thiếu (bản config cũ) thì chưa nâng được
+  bagUpgrades: z
+    .array(z.object({ slots: pos, unlockLevel: pos, costXu: int }))
+    .default([]),
+});
 
 const ShopSchema = z.object({
   meals: z.record(
