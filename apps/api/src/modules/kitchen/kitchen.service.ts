@@ -31,12 +31,19 @@ export class KitchenService {
 
   /** Các lò và món đang nấu, kèm công thức đã mở theo cấp người chơi. */
   public async getKitchen(playerId: string, now = new Date()) {
-    const { data: cooking } = await this.config.get("cooking");
+    const [{ data: cooking }, { data: home }] = await Promise.all([
+      this.config.get("cooking"),
+      this.config.get("home"),
+    ]);
+    const unlocked = await this.prisma.$transaction((tx: Tx) =>
+      this.hasKitchen(tx, playerId, home.houseLevels, now),
+    );
     const player = await this.prisma.player.findUniqueOrThrow({
       where: { id: playerId },
     });
     const jobs = await this.prisma.cookingJob.findMany({ where: { playerId } });
     return {
+      unlocked,
       stoves: Array.from({ length: cooking.stoves }, (_, stove) => {
         const job = jobs.find((j) => j.stove === stove);
         return {
@@ -73,12 +80,7 @@ export class KitchenService {
 
     return this.inTx(playerId, "kitchen-cook", idempotencyKey, async (tx) => {
       const player = await lockPlayer(tx, playerId);
-      await settleBuildJobs(tx, playerId, now);
-      const house = await tx.home.findUniqueOrThrow({ where: { playerId } });
-      const unlocked = home.houseLevels
-        .filter((l) => l.level <= house.houseLevel)
-        .some((l) => l.unlocks.includes("kitchen"));
-      if (!unlocked)
+      if (!(await this.hasKitchen(tx, playerId, home.houseLevels, now)))
         throw new BadRequestException("Chưa có bếp: nâng nhà lên cấp 3 để mở");
       if (player.level < recipe.unlockLevel)
         throw new BadRequestException(
@@ -148,7 +150,10 @@ export class KitchenService {
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const { data: inv } = await this.config.get("inventory");
+    const [{ data: inv }, { data: cooking }] = await Promise.all([
+      this.config.get("inventory"),
+      this.config.get("cooking"),
+    ]);
     return this.inTx(
       playerId,
       "kitchen-collect",
@@ -166,7 +171,8 @@ export class KitchenService {
             code: dish.code,
             name: dish.name,
             type: "FOOD",
-            sellPriceGold: dish.sellXu,
+            // Giá lấy từ config hiện hành: giá ghi vào item_definitions dùng chung, giá chốt cũ sẽ đè giá Admin vừa sửa
+            sellPriceGold: cooking.recipes[dish.code]?.sellXu ?? dish.sellXu,
           },
           1,
           inv,
@@ -221,6 +227,20 @@ export class KitchenService {
       await tx.cookingJob.delete({ where: { id: job.id } });
       return { stove, refunded: consumed };
     });
+  }
+
+  // Nhà đã mở bếp chưa (chốt nâng nhà đã xong trước khi xét)
+  private async hasKitchen(
+    tx: Tx,
+    playerId: string,
+    houseLevels: { level: number; unlocks: string[] }[],
+    now: Date,
+  ) {
+    await settleBuildJobs(tx, playerId, now);
+    const house = await tx.home.findUniqueOrThrow({ where: { playerId } });
+    return houseLevels
+      .filter((l) => l.level <= house.houseLevel)
+      .some((l) => l.unlocks.includes("kitchen"));
   }
 
   private async jobAt(tx: Tx, playerId: string, stove: number) {

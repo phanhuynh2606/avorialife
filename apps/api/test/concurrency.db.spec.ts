@@ -355,6 +355,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       kitchen.cook(playerId, "dish_egg_carrot", "ck-0"),
     ).rejects.toThrow(/Chưa có bếp/);
     await p.home.update({ where: { playerId }, data: { houseLevel: 3 } });
+    expect(await kitchen.getKitchen(playerId)).toMatchObject({ unlocked: true });
 
     const [egg0, carrot0] = [
       await count("prod_duck_egg"),
