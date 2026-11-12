@@ -1,5 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import {
+  PrismaClient,
+  Prisma,
+  ItemType,
+  applyLedger,
+} from "@avoria/database";
 import {
   AccountEntity,
   ConflictError,
@@ -98,7 +103,11 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
         for (const [slotIndex, item] of data.starterItems.entries()) {
           const def = await tx.itemDefinition.upsert({
             where: { code: item.code },
-            create: { code: item.code, name: item.name, type: "SEED" },
+            create: {
+              code: item.code,
+              name: item.name,
+              type: item.type as ItemType,
+            },
             update: {},
           });
           await tx.inventoryItem.create({

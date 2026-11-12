@@ -113,7 +113,12 @@ export interface CreatePlayerData {
     plotsCount: number;
   };
   /** Vật phẩm tặng lúc tạo nhân vật (PD-13: 10 hạt Lúa Mì). */
-  starterItems: { code: string; name: string; quantity: number }[];
+  starterItems: {
+    code: string;
+    name: string;
+    type: string;
+    quantity: number;
+  }[];
 }
 
 export interface PlayerOnboardingRepository {

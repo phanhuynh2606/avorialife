@@ -1,7 +1,7 @@
 // =============================================================
 // Thể lực từ ăn uống (PD-01, ADR-031): trần chung mọi nguồn ăn mỗi ngày game + thời gian tiêu hóa
 // =============================================================
-import { getGameDayStart } from "./index";
+import { getGameDayStart } from "./game-day";
 
 export const FOOD_CONFIG = {
   dailyCap: 200,

@@ -360,7 +360,14 @@ export const STARTING_STATE = {
   GEMS: 0,
   HOUSE_LEVEL: 1,
   PLOTS: 6,
-  ITEMS: [{ code: "seed_wheat", name: "Hạt giống Lúa Mì", quantity: 10 }],
+  ITEMS: [
+    {
+      code: "seed_wheat",
+      name: "Hạt giống Lúa Mì",
+      type: "SEED",
+      quantity: 10,
+    },
+  ],
 };
 
 // Đồ ăn Tiệm tiện lợi: ăn ngay tại quầy, giới hạn 3 bữa/ngày để Xu không đổi thành Thể lực vô hạn
@@ -387,14 +394,8 @@ export const SHOP_MEALS: Record<string, ShopMealConfig> = {
 };
 
 export const SHOP_MEALS_DAILY_LIMIT = 3;
-// Ngày game reset lúc 00:00 giờ Việt Nam (UTC+7)
-const GAME_DAY_OFFSET_MS = 7 * 3600 * 1000;
-
-export function getGameDayStart(now = new Date()): Date {
-  const day = 24 * 3600 * 1000;
-  const local = now.getTime() + GAME_DAY_OFFSET_MS;
-  return new Date(local - (local % day) - GAME_DAY_OFFSET_MS);
-}
+import { GAME_DAY_OFFSET_MS, getGameDayStart } from "./game-day";
+export { getGameDayStart };
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
 export function getShopMealsToday(

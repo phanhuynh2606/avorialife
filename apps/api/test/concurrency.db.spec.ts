@@ -3,7 +3,9 @@ import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
-import { HarvestCropUseCase } from "@avoria/domain";
+import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
+import { STARTING_STATE } from "@avoria/game-config";
+import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 
 // Test với Postgres thật cho các luồng đồng thời (khóa dòng, UNIQUE). Chạy: RUN_DB_TESTS=1 pnpm test
@@ -146,4 +148,65 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       await p.configVersion.deleteMany({ where: { domain } });
     }
   }, 30_000);
+});
+
+describe.skipIf(!RUN)("DB đăng ký", () => {
+  const p = getDatabaseClient();
+  const tag = "ireg" + Date.now();
+  let playerId = "";
+
+  afterAll(async () => {
+    if (!playerId) return;
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
+    );
+    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${playerId})`;
+    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${playerId}`;
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
+    );
+    await p.account.deleteMany({ where: { email: `${tag}@t.dev` } });
+  });
+
+  it("tài khoản mới có đúng Xu và quà khởi đầu trong túi", async () => {
+    const reg = new RegisterPlayerUseCase(
+      new PrismaPlayerOnboardingRepository(p),
+      { hash: async () => "x" },
+    );
+    const r = await reg.execute({
+      request: {
+        email: `${tag}@t.dev`,
+        password: "Passw0rd!",
+        username: tag,
+        displayName: tag,
+      },
+    });
+    playerId = r.player.id;
+
+    const wallet = await p.wallet.findUniqueOrThrow({ where: { playerId } });
+    expect(wallet.gold).toBe(BigInt(STARTING_STATE.GOLD));
+    const bag = await p.inventoryItem.findMany({
+      where: { playerId },
+      include: { itemDefinition: true },
+    });
+    expect(
+      bag.map((i) => ({
+        code: i.itemDefinition.code,
+        type: i.itemDefinition.type,
+        quantity: i.quantity,
+      })),
+    ).toEqual(
+      STARTING_STATE.ITEMS.map(({ code, type, quantity }) => ({
+        code,
+        type,
+        quantity,
+      })),
+    );
+  });
 });

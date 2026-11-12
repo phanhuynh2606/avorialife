@@ -18,7 +18,18 @@ function assertSecrets() {
 async function bootstrap() {
   assertSecrets();
   const app = await NestFactory.create(AppModule);
-  app.enableCors();
+  app.enableCors({ exposedHeaders: ["X-Server-Time"] });
+  // Cả response lỗi cũng mang giờ server để client hiệu chỉnh đồng hồ đếm ngược
+  app.use(
+    (
+      _req: unknown,
+      res: { setHeader(k: string, v: string): void },
+      next: () => void,
+    ) => {
+      res.setHeader("X-Server-Time", new Date().toISOString());
+      next();
+    },
+  );
   app.useGlobalFilters(
     new LedgerExceptionFilter(),
     new DomainExceptionFilter(),
