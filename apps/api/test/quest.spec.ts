@@ -3,6 +3,7 @@ import { QuestService } from "../src/modules/quest/quest.service";
 import {
   getGameDayKey,
   pickDailyQuests,
+  DEFAULT_GAMEPLAY_CONFIG,
   testConfigReader,
 } from "@avoria/game-config";
 
@@ -41,7 +42,10 @@ function setup(rows: any[], opts: { plotCount?: number; level?: number } = {}) {
   return {
     tx,
     prisma,
-    service: new QuestService(prisma as any, testConfigReader() as any),
+    service: new QuestService(
+      prisma as any,
+      testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any,
+    ),
   };
 }
 

@@ -20,7 +20,7 @@ import {
   testConfigReader,
 } from "@avoria/game-config";
 
-const cfg = testConfigReader();
+const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG);
 
 function createMockFarmingRepo(initialOverrides?: {
   player?: Partial<FarmingPlayerState>;

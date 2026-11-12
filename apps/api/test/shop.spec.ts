@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { testConfigReader } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, testConfigReader } from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
 
-const cfg = testConfigReader() as any;
+const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any;
 
 const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
 const dayStart = new Date("2026-11-11T17:00:00Z");

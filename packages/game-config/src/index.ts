@@ -1,4 +1,6 @@
-import type { EnergyConfig, QuestConfig } from "./config";
+import type { EnergyConfig, GameplayConfig, QuestConfig } from "./config";
+import { LIVESTOCK_CONFIG } from "./livestock";
+import { CARE_CONFIG } from "./care";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -37,21 +39,50 @@ function buildMilestones(): LevelMilestone[] {
     else if (lvl >= 5) plots = 10;
     else if (lvl >= 3) plots = 8;
 
+    // Mở khóa Lv 1–20 theo bảng cấp v0.3 (PD-08, trang 28.1); Lv 21+ giữ bản cũ chờ thiết kế P2
     const features: string[] = [];
-    if (lvl === 1) features.push("basic_farm", "city_walk", "inventory_50");
-    if (lvl === 2) features.push("plot_care_water_bug_weed");
+    if (lvl === 1)
+      features.push("house_tier1", "phone", "plot_care", "tea_stall");
+    if (lvl === 2) features.push("fertilizer_basic");
     if (lvl === 3) features.push("order_board");
-    if (lvl === 5) features.push("starfruit_tree");
-    if (lvl === 7) features.push("chicken_coop");
-    if (lvl === 8) features.push("p2p_market");
+    if (lvl === 4) features.push("visit_help_farm", "friends", "gifts");
+    if (lvl === 5) features.push("starfruit_tree", "batch_actions");
+    if (lvl === 6) features.push("tailor_shop", "bicycle");
+    if (lvl === 7) features.push("chicken_duck_coop_tier1");
+    if (lvl === 8) features.push("flea_market_4_stalls");
     if (lvl === 9) features.push("guard_dog_tier1");
-    if (lvl === 10) features.push("house_upgrade_tier2", "home_chest");
+    if (lvl === 10)
+      features.push(
+        "house_tier2",
+        "home_chest_40",
+        "chicken_coop_tier2",
+        "fertilizer_premium",
+        "part_time_job",
+      );
     if (lvl === 11) features.push("steal_crops");
-    if (lvl === 12) features.push("cow_barn");
-    if (lvl === 15) features.push("house_upgrade_tier3", "kitchen_cooking");
-    if (lvl === 17) features.push("fishing_lake");
-    if (lvl === 18) features.push("city_shipper_job");
-    if (lvl === 20) features.push("max_farm_plots_48", "title_rich_farmer");
+    if (lvl === 12) features.push("cow_barn_tier1");
+    if (lvl === 13) features.push("park_bench_rest", "ben_sen_zone");
+    if (lvl === 14) features.push("pig_pen_tier1", "cow_barn_tier2");
+    if (lvl === 15)
+      features.push(
+        "house_tier3",
+        "kitchen_2_stoves",
+        "home_chest_60",
+        "apple_tree",
+        "flea_market_6_stalls",
+      );
+    if (lvl === 16) features.push("chicken_coop_tier3", "pig_pen_tier2");
+    if (lvl === 17) features.push("fish_pond", "fishing");
+    if (lvl === 18)
+      features.push("vip_orders", "orange_tree", "cow_barn_tier3");
+    if (lvl === 19) features.push("guard_dog_tier2");
+    if (lvl === 20)
+      features.push(
+        "golden_tree",
+        "pig_pen_tier3",
+        "title_rich_farmer",
+        "outfit_slot",
+      );
     if (lvl === 22) features.push("bakery_pastry_shop");
     if (lvl === 24) features.push("cargo_ships_export");
     if (lvl === 25) features.push("cheese_dairy_factory");
@@ -211,6 +242,95 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     sellXuPerUnit: 25,
     xpReward: 90,
   },
+  // Cây Lv 6–20 (PD-10, trang 28.1): bán thô ≈ ×2 vốn, cây dài cho lúc offline
+  seed_potato: {
+    code: "seed_potato",
+    name: "Khoai Tây",
+    productCode: "crop_potato",
+    unlockLevel: 6,
+    seedCostXu: 30,
+    growSeconds: 1800,
+    harvestQuantity: 3,
+    sellXuPerUnit: 20,
+    xpReward: 75,
+  },
+  seed_watermelon: {
+    code: "seed_watermelon",
+    name: "Dưa Hấu",
+    productCode: "crop_watermelon",
+    unlockLevel: 8,
+    seedCostXu: 60,
+    growSeconds: 3600,
+    harvestQuantity: 2,
+    sellXuPerUnit: 60,
+    xpReward: 110,
+  },
+  seed_sunflower: {
+    code: "seed_sunflower",
+    name: "Hướng Dương",
+    productCode: "crop_sunflower",
+    unlockLevel: 10,
+    seedCostXu: 45,
+    growSeconds: 5400,
+    harvestQuantity: 3,
+    sellXuPerUnit: 30,
+    xpReward: 130,
+  },
+  seed_onion: {
+    code: "seed_onion",
+    name: "Hành Tây",
+    productCode: "crop_onion",
+    unlockLevel: 11,
+    seedCostXu: 35,
+    growSeconds: 2400,
+    harvestQuantity: 4,
+    sellXuPerUnit: 18,
+    xpReward: 95,
+  },
+  seed_pumpkin: {
+    code: "seed_pumpkin",
+    name: "Bí Đỏ",
+    productCode: "crop_pumpkin",
+    unlockLevel: 13,
+    seedCostXu: 80,
+    growSeconds: 7200,
+    harvestQuantity: 2,
+    sellXuPerUnit: 80,
+    xpReward: 160,
+  },
+  seed_chili: {
+    code: "seed_chili",
+    name: "Ớt Cay",
+    productCode: "crop_chili",
+    unlockLevel: 14,
+    seedCostXu: 40,
+    growSeconds: 1800,
+    harvestQuantity: 5,
+    sellXuPerUnit: 16,
+    xpReward: 90,
+  },
+  seed_sugarcane: {
+    code: "seed_sugarcane",
+    name: "Mía",
+    productCode: "crop_sugarcane",
+    unlockLevel: 16,
+    seedCostXu: 100,
+    growSeconds: 10800,
+    harvestQuantity: 4,
+    sellXuPerUnit: 50,
+    xpReward: 210,
+  },
+  seed_rose: {
+    code: "seed_rose",
+    name: "Hoa Hồng",
+    productCode: "crop_rose",
+    unlockLevel: 19,
+    seedCostXu: 150,
+    growSeconds: 14400,
+    harvestQuantity: 5,
+    sellXuPerUnit: 60,
+    xpReward: 260,
+  },
 };
 
 export const ENERGY_CONFIG = {
@@ -231,14 +351,15 @@ export const INVENTORY_CONFIG = {
   BASE_SLOTS: 30,
 };
 
-// Trạng thái nhân vật mới (trang 27 mục 8.2)
+// Trạng thái nhân vật mới (PD-13, trang 27 mục 8.2)
 export const STARTING_STATE = {
   LEVEL: 1,
   ENERGY: 100,
-  GOLD: 100,
+  GOLD: 200, // PD-13: 200 Xu + 10 hạt Lúa Mì
   GEMS: 0,
   HOUSE_LEVEL: 1,
   PLOTS: 6,
+  ITEMS: [{ code: "seed_wheat", name: "Hạt giống Lúa Mì", quantity: 10 }],
 };
 
 // Đồ ăn Tiệm tiện lợi: ăn ngay tại quầy, giới hạn 3 bữa/ngày để Xu không đổi thành Thể lực vô hạn
@@ -487,5 +608,22 @@ export function calculateLazyEnergyRecovery(
 export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";
 export * from "./care";
-// Đặt cuối file: config.ts đọc các hằng số mặc định ở trên
 export * from "./config";
+
+// Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
+export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
+  crops: CROPS_CONFIG,
+  energy: ENERGY_CONFIG,
+  inventory: INVENTORY_CONFIG,
+  shop: { meals: SHOP_MEALS, mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT },
+  quest: {
+    tutorial: TUTORIAL_QUESTS,
+    dailyPool: DAILY_QUEST_POOL,
+    dailyPerDay: DAILY_QUESTS_PER_DAY,
+    dailyBonusBaseXu: 50,
+    dailyBonusPerLevelXu: 10,
+    plotMilestoneXuPerPlot: 10,
+  },
+  livestock: LIVESTOCK_CONFIG,
+  care: CARE_CONFIG,
+};

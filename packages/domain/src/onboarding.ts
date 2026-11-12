@@ -112,6 +112,8 @@ export interface CreatePlayerData {
     houseLevel: number;
     plotsCount: number;
   };
+  /** Vật phẩm tặng lúc tạo nhân vật (PD-13: 10 hạt Lúa Mì). */
+  starterItems: { code: string; name: string; quantity: number }[];
 }
 
 export interface PlayerOnboardingRepository {
@@ -202,6 +204,7 @@ export class RegisterPlayerUseCase {
         houseLevel: STARTING_STATE.HOUSE_LEVEL,
         plotsCount: STARTING_STATE.PLOTS,
       },
+      starterItems: STARTING_STATE.ITEMS,
     };
 
     // 5. Thực thi ghi nguyên tử qua Repository Port

@@ -95,9 +95,9 @@ describe("GameConfigService", () => {
 
     const res = await service.publish("crops", crops, "admin_1");
     expect(res.version).toBe(2);
-    expect(
-      JSON.parse(redis.store.get("config:published:crops")!).version,
-    ).toBe(2);
+    expect(JSON.parse(redis.store.get("config:published:crops")!).version).toBe(
+      2,
+    );
     const cropRows = rows.filter((r) => r.domain === "crops");
     expect(cropRows.map((r) => r.status)).toEqual(["ARCHIVED", "PUBLISHED"]);
 

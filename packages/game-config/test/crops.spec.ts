@@ -1,0 +1,58 @@
+import { describe, it, expect } from "vitest";
+import {
+  CROPS_CONFIG,
+  DEFAULT_GAMEPLAY_CONFIG,
+  STARTING_STATE,
+  getLevelMilestone,
+  parseConfigPayload,
+} from "../src/index";
+
+const crops = Object.values(CROPS_CONFIG);
+
+describe("Config cây trồng v0.3 (task 48)", () => {
+  it("có đủ 13 cây và bản mặc định qua được schema", () => {
+    expect(crops).toHaveLength(13);
+    expect(() =>
+      parseConfigPayload("crops", DEFAULT_GAMEPLAY_CONFIG.crops),
+    ).not.toThrow();
+  });
+
+  it("mỗi cấp 1–20 mở tối đa 1 cây, cấp mở tăng dần theo thứ tự khai báo", () => {
+    const levels = crops.map((c) => c.unlockLevel);
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
+    expect(new Set(levels).size).toBe(levels.length);
+    expect(Math.max(...levels)).toBeLessThanOrEqual(20);
+  });
+
+  it("mã sản phẩm theo đúng mã hạt (seed_x → crop_x)", () => {
+    for (const c of crops)
+      expect(c.productCode).toBe(c.code.replace("seed_", "crop_"));
+  });
+
+  it("bán thô ≈ ×2 vốn hạt (1,9–2,2)", () => {
+    for (const c of crops) {
+      const ratio = (c.harvestQuantity * c.sellXuPerUnit) / c.seedCostXu;
+      expect(ratio, c.code).toBeGreaterThanOrEqual(1.9);
+      expect(ratio, c.code).toBeLessThanOrEqual(2.2);
+    }
+  });
+
+  it("trần ô đất theo bảng v0.3 và không giảm khi lên cấp", () => {
+    const plots = Array.from(
+      { length: 20 },
+      (_, i) => getLevelMilestone(i + 1).unlockedPlotCount,
+    );
+    expect(plots).toEqual([
+      6, 6, 8, 8, 10, 10, 12, 12, 16, 20, 20, 24, 24, 28, 32, 32, 36, 40, 44,
+      48,
+    ]);
+  });
+
+  it("trạng thái khởi đầu 200 Xu + 10 hạt Lúa Mì có bán trong tiệm", () => {
+    expect(STARTING_STATE.GOLD).toBe(200);
+    expect(STARTING_STATE.ITEMS).toEqual([
+      expect.objectContaining({ code: "seed_wheat", quantity: 10 }),
+    ]);
+    expect(CROPS_CONFIG[STARTING_STATE.ITEMS[0]!.code]).toBeDefined();
+  });
+});

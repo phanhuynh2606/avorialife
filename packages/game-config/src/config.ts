@@ -3,18 +3,6 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
-import {
-  CROPS_CONFIG,
-  DAILY_QUEST_POOL,
-  DAILY_QUESTS_PER_DAY,
-  ENERGY_CONFIG,
-  INVENTORY_CONFIG,
-  SHOP_MEALS,
-  SHOP_MEALS_DAILY_LIMIT,
-  TUTORIAL_QUESTS,
-} from "./index";
-import { LIVESTOCK_CONFIG } from "./livestock";
-import { CARE_CONFIG } from "./care";
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
@@ -214,23 +202,6 @@ export type InventoryConfig = GameplayConfig["inventory"];
 export type ShopConfig = GameplayConfig["shop"];
 export type QuestConfig = GameplayConfig["quest"];
 
-export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
-  crops: CROPS_CONFIG,
-  energy: ENERGY_CONFIG,
-  inventory: INVENTORY_CONFIG,
-  shop: { meals: SHOP_MEALS, mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT },
-  quest: {
-    tutorial: TUTORIAL_QUESTS,
-    dailyPool: DAILY_QUEST_POOL,
-    dailyPerDay: DAILY_QUESTS_PER_DAY,
-    dailyBonusBaseXu: 50,
-    dailyBonusPerLevelXu: 10,
-    plotMilestoneXuPerPlot: 10,
-  },
-  livestock: LIVESTOCK_CONFIG,
-  care: CARE_CONFIG,
-};
-
 /** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */
 export function parseConfigPayload<D extends ConfigDomain>(
   domain: D,
@@ -269,7 +240,7 @@ export interface ConfigReader {
 
 /** Config cố định cho test: mọi version đều trả cùng bộ số. */
 export function testConfigReader(
-  config: GameplayConfig = DEFAULT_GAMEPLAY_CONFIG,
+  config: GameplayConfig,
   version = 1,
 ): ConfigReader {
   return {

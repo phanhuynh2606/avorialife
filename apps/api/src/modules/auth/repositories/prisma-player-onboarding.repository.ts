@@ -94,6 +94,24 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
         );
         const wallet = { gold: balance.gold, gems: Number(balance.gems) };
 
+        // Quà khởi đầu vào túi: ô 0, 1… theo thứ tự (túi mới chắc chắn trống)
+        for (const [slotIndex, item] of data.starterItems.entries()) {
+          const def = await tx.itemDefinition.upsert({
+            where: { code: item.code },
+            create: { code: item.code, name: item.name, type: "SEED" },
+            update: {},
+          });
+          await tx.inventoryItem.create({
+            data: {
+              playerId: player.id,
+              itemDefinitionId: def.id,
+              storageType: "INVENTORY",
+              slotIndex,
+              quantity: item.quantity,
+            },
+          });
+        }
+
         // 4. Tạo Character ngoại hình
         const character = await tx.character.create({
           data: {
