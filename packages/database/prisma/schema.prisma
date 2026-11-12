@@ -263,6 +263,8 @@ model FarmPlot {
   hasWeed      Boolean    @default(false) @map("has_weed")
   hasWater     Boolean    @default(false) @map("has_water")
   status       PlotStatus @default(EMPTY)
+  // Version config crops lúc gieo: thu hoạch dùng đúng số của lúc gieo dù Admin đã publish bản mới
+  configVersion Int?      @map("config_version")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
   @@unique([homeId, plotIndex])
@@ -316,8 +318,37 @@ model Animal {
   barn           Barn      @relation(fields: [barnId], references: [id], onDelete: Cascade)
   cycleStartedAt DateTime? @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
   pendingCycles  Int       @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
+  configVersion  Int?      @map("config_version") // version config livestock của chu kỳ đang chạy
   createdAt      DateTime  @default(now()) @map("created_at")
 
   @@index([barnId])
   @@map("animals")
+}
+
+// -------------------------------------------------------------
+// 8. Config gameplay có version (ADR-026) — Admin sửa số không cần deploy
+// -------------------------------------------------------------
+enum ConfigStatus {
+  DRAFT
+  VALIDATED
+  PUBLISHED
+  ARCHIVED
+}
+
+// Mỗi domain (crops, energy, …) tối đa 1 bản PUBLISHED — partial unique index trong migration
+model ConfigVersion {
+  id          String       @id @default(uuid())
+  domain      String
+  version     Int
+  status      ConfigStatus @default(DRAFT)
+  payload     Json
+  createdBy   String?      @map("created_by") // null = hệ thống seed
+  publishedAt DateTime?    @map("published_at")
+  // NEW_ACTIONS: chỉ hành động mới dùng số mới; chu kỳ đang chạy giữ version đã ghi
+  applyScope  String       @default("NEW_ACTIONS") @map("apply_scope")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  @@unique([domain, version])
+  @@index([domain, status])
+  @@map("config_versions")
 }

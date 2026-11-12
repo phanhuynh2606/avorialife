@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
+import { staticConfigReader } from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
+
+const cfg = staticConfigReader() as any;
 
 const now = new Date("2026-11-12T03:00:00Z"); // 10:00 giờ VN
 const dayStart = new Date("2026-11-11T17:00:00Z");
@@ -48,11 +51,11 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n) {
 }
 
 const serviceFor = (tx: any, redis?: any) =>
-  new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, redis);
+  new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, redis);
 
 describe("API: ShopService", () => {
   it("lists crops in the town shop with unlock level and prices", async () => {
-    const items = await new ShopService({} as any).getAvailableItems();
+    const items = await new ShopService({} as any, cfg).getAvailableItems();
     expect(items.find((i) => i.code === "seed_wheat")).toMatchObject({
       priceXu: 5,
       unlockLevel: 1,
@@ -78,7 +81,7 @@ describe("API: ShopService", () => {
       set: vi.fn(),
     };
     const prisma = { $transaction: vi.fn() };
-    const res = await new ShopService(prisma as any, redis as any).buyItem(
+    const res = await new ShopService(prisma as any, cfg, redis as any).buyItem(
       "p_1",
       { itemCode: "seed_wheat", quantity: 1, currencyType: "GOLD" },
       "k1",

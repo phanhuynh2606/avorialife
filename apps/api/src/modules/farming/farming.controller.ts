@@ -23,6 +23,7 @@ import {
 import { QuestEvents } from "@avoria/game-config";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
 import { QuestService } from "../quest/quest.service";
+import { GameConfigService } from "../game-config/game-config.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
@@ -42,12 +43,13 @@ export class FarmingController {
   constructor(
     repo: PrismaFarmingRepository,
     private readonly questService: QuestService,
+    config: GameConfigService,
   ) {
     this.getPlots = new GetHomePlotsUseCase(repo);
-    this.plant = new PlantCropUseCase(repo);
-    this.care = new CarePlotUseCase(repo);
-    this.harvest = new HarvestCropUseCase(repo);
-    this.clear = new ClearPlotUseCase(repo);
+    this.plant = new PlantCropUseCase(repo, config);
+    this.care = new CarePlotUseCase(repo, config);
+    this.harvest = new HarvestCropUseCase(repo, config);
+    this.clear = new ClearPlotUseCase(repo, config);
     this.expand = new ExpandPlotUseCase(repo);
   }
 

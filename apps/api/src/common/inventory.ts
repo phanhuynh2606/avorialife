@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
-import { INVENTORY_CONFIG } from "@avoria/game-config";
+import type { InventoryConfig } from "@avoria/game-config";
 import { lockPlayerRow } from "./player-state";
 
 type Tx = Prisma.TransactionClient;
@@ -19,6 +19,7 @@ export async function addInventoryItem(
   playerId: string,
   def: ItemDefInput,
   quantity: number,
+  inv: InventoryConfig,
 ) {
   // Khóa người chơi để 2 request song song không chọn trùng 1 ô trống
   await lockPlayerRow(tx, playerId);
@@ -28,7 +29,7 @@ export async function addInventoryItem(
       code: def.code,
       name: def.name,
       type: def.type,
-      maxStack: INVENTORY_CONFIG.MAX_STACK,
+      maxStack: inv.MAX_STACK,
       sellPriceGold: BigInt(def.sellPriceGold ?? 0),
       isTradeable: def.isTradeable ?? true,
     },
@@ -63,11 +64,7 @@ export async function addInventoryItem(
         })
       ).map((s: { slotIndex: number }) => s.slotIndex),
     );
-    for (
-      let slot = 0;
-      slot < INVENTORY_CONFIG.BASE_SLOTS && remaining > 0;
-      slot++
-    ) {
+    for (let slot = 0; slot < inv.BASE_SLOTS && remaining > 0; slot++) {
       if (occupied.has(slot)) continue;
       const chunk = Math.min(remaining, itemDef.maxStack);
       await tx.inventoryItem.create({
@@ -84,7 +81,7 @@ export async function addInventoryItem(
   }
   if (remaining > 0) {
     throw new BadRequestException(
-      `Túi đồ đã đầy (${INVENTORY_CONFIG.BASE_SLOTS} ô), hãy bán hoặc cất bớt đồ`,
+      `Túi đồ đã đầy (${inv.BASE_SLOTS} ô), hãy bán hoặc cất bớt đồ`,
     );
   }
 }

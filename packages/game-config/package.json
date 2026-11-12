@@ -10,7 +10,9 @@
     "lint": "node -e \"process.exit(0)\"",
     "test": "node -e \"process.exit(0)\""
   },
-  "dependencies": {},
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
   "devDependencies": {
     "typescript": "^5.8.2"
   }

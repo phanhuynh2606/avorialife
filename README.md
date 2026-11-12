@@ -13,7 +13,7 @@ Avoria Life is a browser-based social life simulation game built on a modern Typ
 - **API Backend:** NestJS modular monolith (including protected Admin API)
 - **Realtime Gateway:** Node.js + Socket.IO process (for shared city zones)
 - **Background Worker:** BullMQ + Redis
-- **Persistence:** PostgreSQL (+ PostGIS) + Prisma ORM
+- **Persistence:** PostgreSQL + Prisma ORM (config gameplay có version trong bảng `config_versions`)
 - **Cache & Coordination:** Redis
 
 ---

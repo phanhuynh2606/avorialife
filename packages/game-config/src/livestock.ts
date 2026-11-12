@@ -117,53 +117,68 @@ export const LIVESTOCK_CONFIG: Record<BarnType, LivestockConfig> = {
 };
 
 /** Máng chứa đủ 2 chu kỳ cho cả chuồng đầy. */
-export function getTroughCapacity(type: BarnType, tier: number): number {
-  const cfg = LIVESTOCK_CONFIG[type];
+export function getTroughCapacity(cfg: LivestockConfig, tier: number): number {
   const capacity = cfg.tiers.find((t) => t.tier === tier)?.capacity ?? 0;
   return capacity * 2 * cfg.feedPerCycle;
 }
 
 /** Số chu kỳ chưa nhận tối đa: vật nuôi lấy sản phẩm tích 2 (offline), heo chỉ 1 lứa. */
-export function getMaxPendingCycles(type: BarnType): number {
-  return LIVESTOCK_CONFIG[type].kind === "PRODUCE" ? 2 : 1;
+export function getMaxPendingCycles(cfg: LivestockConfig): number {
+  return cfg.kind === "PRODUCE" ? 2 : 1;
 }
 
 export interface AnimalState {
   id: string;
   cycleStartedAt: Date | null;
   pendingCycles: number;
+  /** Version config livestock của chu kỳ đang chạy; null = bản ghi cũ trước khi có version. */
+  configVersion: number | null;
+}
+
+/** Config hiện hành (cho chu kỳ mới) và config theo version (cho chu kỳ đang chạy). */
+export interface LivestockConfigSet {
+  version: number;
+  current: LivestockConfig;
+  byVersion: (version: number) => LivestockConfig;
 }
 
 /**
  * Quyết toán chuồng theo timestamp (không tick offline): chu kỳ xong theo thứ tự thời gian,
  * mỗi chu kỳ mới lấy thức ăn từ máng; hết máng hoặc đủ chu kỳ chờ nhận thì con vật dừng.
+ * Chu kỳ đang chạy giữ thời lượng của version đã ghi; chu kỳ mới dùng version hiện hành.
  */
 export function settleBarn(
-  type: BarnType,
+  cfgs: LivestockConfigSet,
   feedPortions: number,
   animals: AnimalState[],
   now: Date,
 ): { feedPortions: number; animals: AnimalState[] } {
-  const cfg = LIVESTOCK_CONFIG[type];
-  const durMs = cfg.cycleMinutes * 60 * 1000;
-  const maxPending = getMaxPendingCycles(type);
+  const cfg = cfgs.current;
+  const maxPending = getMaxPendingCycles(cfg);
   const state = animals.map((a) => ({ ...a }));
+  const endOf = (a: AnimalState) =>
+    a.cycleStartedAt!.getTime() +
+    (a.configVersion == null || a.configVersion === cfgs.version
+      ? cfg
+      : cfgs.byVersion(a.configVersion)
+    ).cycleMinutes *
+      60 *
+      1000;
   let portions = feedPortions;
 
   for (;;) {
     let next: (typeof state)[number] | undefined;
     for (const a of state) {
-      if (!a.cycleStartedAt) continue;
-      const end = a.cycleStartedAt.getTime() + durMs;
-      if (end > now.getTime()) continue;
-      if (!next || end < next.cycleStartedAt!.getTime() + durMs) next = a;
+      if (!a.cycleStartedAt || endOf(a) > now.getTime()) continue;
+      if (!next || endOf(a) < endOf(next)) next = a;
     }
     if (!next) break;
-    const end = new Date(next.cycleStartedAt!.getTime() + durMs);
+    const end = new Date(endOf(next));
     next.pendingCycles += 1;
     if (next.pendingCycles < maxPending && portions >= cfg.feedPerCycle) {
       portions -= cfg.feedPerCycle;
       next.cycleStartedAt = end;
+      next.configVersion = cfgs.version;
     } else {
       next.cycleStartedAt = null;
     }
@@ -178,6 +193,7 @@ export function settleBarn(
     ) {
       portions -= cfg.feedPerCycle;
       a.cycleStartedAt = now;
+      a.configVersion = cfgs.version;
     }
   }
   return { feedPortions: portions, animals: state };

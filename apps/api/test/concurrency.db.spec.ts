@@ -2,19 +2,22 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { ShopService } from "../src/modules/shop/shop.service";
+import { GameConfigService } from "../src/modules/game-config/game-config.service";
 
 // Test với Postgres thật cho các luồng đồng thời (khóa dòng, UNIQUE). Chạy: RUN_DB_TESTS=1 pnpm test
 const RUN = !!process.env["RUN_DB_TESTS"];
 
 describe.skipIf(!RUN)("DB concurrency", () => {
   const p = getDatabaseClient();
-  const livestock = new LivestockService(p);
-  const shop = new ShopService(p);
+  const config = new GameConfigService(p);
+  const livestock = new LivestockService(p, config);
+  const shop = new ShopService(p, config);
   const tag = "itest" + Date.now();
   let playerId = "";
   let accountId = "";
 
   beforeAll(async () => {
+    await config.seedDefaults();
     const acc = await p.account.create({
       data: { email: `${tag}@t.dev`, passwordHash: "x" },
     });

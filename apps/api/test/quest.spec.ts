@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { QuestService } from "../src/modules/quest/quest.service";
-import { getGameDayKey, pickDailyQuests } from "@avoria/game-config";
+import {
+  getGameDayKey,
+  pickDailyQuests,
+  staticConfigReader,
+} from "@avoria/game-config";
 
 const now = new Date("2026-11-12T03:00:00Z");
 const day = getGameDayKey(now);
@@ -34,7 +38,11 @@ function setup(rows: any[], opts: { plotCount?: number; level?: number } = {}) {
     farmPlot: { count: vi.fn().mockResolvedValue(opts.plotCount ?? 6) },
     $transaction: vi.fn((cb) => cb(tx)),
   };
-  return { tx, prisma, service: new QuestService(prisma as any) };
+  return {
+    tx,
+    prisma,
+    service: new QuestService(prisma as any, staticConfigReader() as any),
+  };
 }
 
 describe("API: QuestService", () => {

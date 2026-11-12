@@ -7,19 +7,22 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   DAILY_BONUS_CODE,
-  PLOT_MILESTONES,
-  TUTORIAL_QUESTS,
   QuestEvent,
   getDailyBonusXu,
   getGameDayKey,
+  getPlotMilestones,
   pickDailyQuests,
 } from "@avoria/game-config";
+import { GameConfigService } from "../game-config/game-config.service";
 
 const ONCE = "once";
 
 @Injectable()
 export class QuestService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+  ) {}
 
   // Gọi sau khi hành động thành công; lỗi ghi tiến độ không được làm hỏng hành động chính
   public async track(
@@ -29,12 +32,15 @@ export class QuestService {
     now = new Date(),
   ) {
     const day = getGameDayKey(now);
+    const { data: quest } = await this.config.get("quest");
     const targets = [
-      ...TUTORIAL_QUESTS.filter((q) => q.event === event).map((q) => ({
-        code: q.code,
-        period: ONCE,
-      })),
-      ...pickDailyQuests(playerId, day)
+      ...quest.tutorial
+        .filter((q) => q.event === event)
+        .map((q) => ({
+          code: q.code,
+          period: ONCE,
+        })),
+      ...pickDailyQuests(playerId, day, quest)
         .filter((q) => q.event === event)
         .map((q) => ({ code: q.code, period: day })),
     ];
@@ -65,6 +71,7 @@ export class QuestService {
   // Danh sách nhiệm vụ: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const day = getGameDayKey(now);
+    const { data: quest } = await this.config.get("quest");
     const [player, rows, plotCount] = await Promise.all([
       this.prisma.player.findUnique({ where: { id: playerId } }),
       this.prisma.questProgress.findMany({
@@ -79,7 +86,7 @@ export class QuestService {
           r.questCode === code && r.periodKey === period,
       );
 
-    const daily = pickDailyQuests(playerId, day).map((q) => {
+    const daily = pickDailyQuests(playerId, day, quest).map((q) => {
       const progress = Math.min(row(q.code, day)?.progress ?? 0, q.target);
       return {
         code: q.code,
@@ -93,7 +100,7 @@ export class QuestService {
 
     return {
       day,
-      tutorial: TUTORIAL_QUESTS.map((q) => {
+      tutorial: quest.tutorial.map((q) => {
         const r = row(q.code, ONCE);
         const progress = Math.min(r?.progress ?? 0, q.target);
         return {
@@ -109,17 +116,19 @@ export class QuestService {
       daily: {
         quests: daily,
         code: DAILY_BONUS_CODE,
-        rewardXu: getDailyBonusXu(player.level),
+        rewardXu: getDailyBonusXu(player.level, quest),
         claimable: daily.every((q) => q.done) && !bonusClaimed,
         claimed: bonusClaimed,
       },
-      plotMilestones: PLOT_MILESTONES.map((m) => ({
-        code: m.code,
-        plots: m.plots,
-        rewardXu: m.rewardXu,
-        claimable: plotCount >= m.plots && !row(m.code, ONCE)?.claimedAt,
-        claimed: !!row(m.code, ONCE)?.claimedAt,
-      })),
+      plotMilestones: getPlotMilestones(quest.plotMilestoneXuPerPlot).map(
+        (m) => ({
+          code: m.code,
+          plots: m.plots,
+          rewardXu: m.rewardXu,
+          claimable: plotCount >= m.plots && !row(m.code, ONCE)?.claimedAt,
+          claimed: !!row(m.code, ONCE)?.claimedAt,
+        }),
+      ),
       plotCount,
     };
   }

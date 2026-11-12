@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
-import { calculateLazyEnergyRecovery } from "@avoria/game-config";
+import { EnergyConfig, calculateLazyEnergyRecovery } from "@avoria/game-config";
 
 type Tx = Prisma.TransactionClient;
 
@@ -23,6 +23,7 @@ export async function lockPlayer(tx: Tx, playerId: string) {
 /** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên), không ghi DB. */
 export function getEffectiveEnergy(
   player: { energy: number; maxEnergy: number; energyUpdatedAt: Date },
+  energy: EnergyConfig,
   now = new Date(),
 ) {
   return calculateLazyEnergyRecovery(
@@ -30,6 +31,7 @@ export function getEffectiveEnergy(
     player.maxEnergy,
     player.energyUpdatedAt,
     now,
+    energy,
   );
 }
 
@@ -41,10 +43,11 @@ export async function changeEnergy(
   tx: Tx,
   playerId: string,
   delta: number,
+  energyCfg: EnergyConfig,
   now = new Date(),
 ): Promise<number> {
   const player = await lockPlayer(tx, playerId);
-  const { newEnergy, anchor } = getEffectiveEnergy(player, now);
+  const { newEnergy, anchor } = getEffectiveEnergy(player, energyCfg, now);
   if (newEnergy + delta < 0) {
     throw new BadRequestException(
       `Không đủ Thể lực (cần ${-delta}, hiện có ${newEnergy})`,

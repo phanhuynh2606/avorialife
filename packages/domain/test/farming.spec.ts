@@ -10,7 +10,14 @@ import {
   FarmPlotEntity,
   FarmingPlayerState,
 } from "../src/farming";
-import { CROPS_CONFIG, ENERGY_CONFIG } from "@avoria/game-config";
+import {
+  CROPS_CONFIG,
+  DEFAULT_GAMEPLAY_CONFIG,
+  ENERGY_CONFIG,
+  staticConfigReader,
+} from "@avoria/game-config";
+
+const cfg = staticConfigReader();
 
 function createMockFarmingRepo(initialOverrides?: {
   player?: Partial<FarmingPlayerState>;
@@ -39,6 +46,7 @@ function createMockFarmingRepo(initialOverrides?: {
     hasWeed: false,
     hasWater: false,
     status: "EMPTY",
+    configVersion: null,
     updatedAt: new Date(),
     ...initialOverrides?.plot,
   };
@@ -70,6 +78,7 @@ function createMockFarmingRepo(initialOverrides?: {
       plot.plantedAt = params.plantedAt;
       plot.harvestDueAt = params.harvestDueAt;
       plot.status = "GROWING";
+      plot.configVersion = params.configVersion;
       plot.hasWater = true;
       return {
         plot,
@@ -144,6 +153,7 @@ function createMockFarmingRepo(initialOverrides?: {
         hasWeed: false,
         hasWater: false,
         status: "EMPTY",
+        configVersion: null,
         updatedAt: new Date(),
       };
       return {
@@ -160,7 +170,7 @@ function createMockFarmingRepo(initialOverrides?: {
 describe("Domain: PlantCropUseCase", () => {
   it("should plant seed successfully and calculate harvest timestamp correctly", async () => {
     const { repo } = createMockFarmingRepo();
-    const useCase = new PlantCropUseCase(repo);
+    const useCase = new PlantCropUseCase(repo, cfg);
     const now = new Date("2026-11-11T12:00:00Z");
 
     const result = await useCase.execute(
@@ -180,7 +190,7 @@ describe("Domain: PlantCropUseCase", () => {
 
   it("should reject planting when player level is insufficient for crop", async () => {
     const { repo } = createMockFarmingRepo({ player: { level: 1 } });
-    const useCase = new PlantCropUseCase(repo);
+    const useCase = new PlantCropUseCase(repo, cfg);
 
     // Dâu Tây (seed_strawberry) yêu cầu Level 5
     await expect(
@@ -194,7 +204,7 @@ describe("Domain: PlantCropUseCase", () => {
 
   it("should reject planting when player has insufficient energy", async () => {
     const { repo } = createMockFarmingRepo({ player: { energy: 1 } });
-    const useCase = new PlantCropUseCase(repo);
+    const useCase = new PlantCropUseCase(repo, cfg);
 
     await expect(
       useCase.execute({
@@ -207,7 +217,7 @@ describe("Domain: PlantCropUseCase", () => {
 
   it("should reject planting when plot is already occupied", async () => {
     const { repo } = createMockFarmingRepo({ plot: { status: "GROWING" } });
-    const useCase = new PlantCropUseCase(repo);
+    const useCase = new PlantCropUseCase(repo, cfg);
 
     await expect(
       useCase.execute({
@@ -220,7 +230,7 @@ describe("Domain: PlantCropUseCase", () => {
 
   it("should reject planting when seed is not in inventory", async () => {
     const { repo } = createMockFarmingRepo({ hasSeed: false });
-    const useCase = new PlantCropUseCase(repo);
+    const useCase = new PlantCropUseCase(repo, cfg);
 
     await expect(
       useCase.execute({
@@ -237,7 +247,7 @@ describe("Domain: CarePlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "GROWING", hasWater: false },
     });
-    const useCase = new CarePlotUseCase(repo);
+    const useCase = new CarePlotUseCase(repo, cfg);
 
     const result = await useCase.execute({
       playerId: "p_123",
@@ -255,7 +265,7 @@ describe("Domain: CarePlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "GROWING", hasWater: true },
     });
-    const useCase = new CarePlotUseCase(repo);
+    const useCase = new CarePlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
@@ -266,7 +276,7 @@ describe("Domain: CarePlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "GROWING", hasBug: true },
     });
-    const useCase = new CarePlotUseCase(repo);
+    const useCase = new CarePlotUseCase(repo, cfg);
 
     const result = await useCase.execute({
       playerId: "p_123",
@@ -283,7 +293,7 @@ describe("Domain: CarePlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "GROWING", harvestDueAt: dueTime, hasWater: false },
     });
-    const useCase = new CarePlotUseCase(repo);
+    const useCase = new CarePlotUseCase(repo, cfg);
 
     // Thời điểm sau khi cây chín: cấm chăm sóc để farm EXP
     const afterDue = new Date("2026-11-11T12:01:00Z");
@@ -301,7 +311,7 @@ describe("Domain: CarePlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "WITHERED", hasWater: false },
     });
-    const useCase = new CarePlotUseCase(repo);
+    const useCase = new CarePlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
@@ -324,7 +334,7 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
         harvestDueAt: dueTime,
       },
     });
-    const useCase = new HarvestCropUseCase(repo);
+    const useCase = new HarvestCropUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0 }),
@@ -340,7 +350,7 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
         harvestDueAt: dueTime,
       },
     });
-    const useCase = new HarvestCropUseCase(repo);
+    const useCase = new HarvestCropUseCase(repo, cfg);
 
     // Thử gian lận thu hoạch sau 60s (chưa đủ 120s)
     const earlyTime = new Date("2026-11-11T12:01:00Z");
@@ -359,7 +369,7 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
         harvestDueAt: dueTime,
       },
     });
-    const useCase = new HarvestCropUseCase(repo);
+    const useCase = new HarvestCropUseCase(repo, cfg);
 
     // Thời điểm thu hoạch hợp lệ (sau 121s)
     const harvestTime = new Date("2026-11-11T12:02:01Z");
@@ -387,7 +397,7 @@ describe("Domain: HarvestCropUseCase (Server-Authoritative Anti-Cheat)", () => {
         harvestDueAt: dueTime,
       },
     });
-    const useCase = new HarvestCropUseCase(repo);
+    const useCase = new HarvestCropUseCase(repo, cfg);
 
     const result = await useCase.execute(
       { playerId: "p_123", plotIndex: 0 },
@@ -440,7 +450,7 @@ describe("Domain: ClearPlotUseCase", () => {
         cropKey: "seed_wheat",
       },
     });
-    const useCase = new ClearPlotUseCase(repo);
+    const useCase = new ClearPlotUseCase(repo, cfg);
 
     const result = await useCase.execute({ playerId: "p_123", plotIndex: 0 });
 
@@ -454,7 +464,7 @@ describe("Domain: ClearPlotUseCase", () => {
       player: { energy: 0 },
       plot: { status: "WITHERED" },
     });
-    const useCase = new ClearPlotUseCase(repo);
+    const useCase = new ClearPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0 }),
@@ -465,7 +475,7 @@ describe("Domain: ClearPlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       plot: { status: "GROWING" },
     });
-    const useCase = new ClearPlotUseCase(repo);
+    const useCase = new ClearPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 0 }),
@@ -557,5 +567,54 @@ describe("Domain: ExpandPlotUseCase", () => {
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 5 }), // Nhảy cóc lên ô 5 thay vì ô 1
     ).rejects.toThrow(/Chỉ có thể khai hoang ô đất tiếp theo/);
+  });
+});
+
+describe("Config version: cây đang trồng giữ số lúc gieo", () => {
+  it("thu hoạch theo version đã ghi trên ô đất, gieo mới theo bản đang Published", async () => {
+    const v2Crops = {
+      ...CROPS_CONFIG,
+      seed_wheat: {
+        ...CROPS_CONFIG.seed_wheat!,
+        harvestQuantity: 9,
+        xpReward: 99,
+      },
+    };
+    // v1 = số mặc định, v2 = bản mới publish
+    const reader = {
+      get: async (domain: any, version?: number | null) => {
+        const v = version ?? 2;
+        const data =
+          domain === "crops" && v === 2
+            ? v2Crops
+            : (DEFAULT_GAMEPLAY_CONFIG as any)[domain];
+        return { version: v, data };
+      },
+    };
+    const past = new Date(Date.now() - 3600_000);
+    const { repo } = createMockFarmingRepo({
+      plot: {
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: past,
+        harvestDueAt: past,
+        configVersion: 1,
+      },
+    });
+    const res = await new HarvestCropUseCase(repo, reader as any).execute({
+      playerId: "p_123",
+      plotIndex: 0,
+    });
+    expect(res.harvestedCrop.quantity).toBe(
+      CROPS_CONFIG.seed_wheat!.harvestQuantity,
+    );
+    expect(res.xpGained).toBe(CROPS_CONFIG.seed_wheat!.xpReward);
+
+    const planted = await new PlantCropUseCase(repo, reader as any).execute({
+      playerId: "p_123",
+      plotIndex: 0,
+      cropKey: "seed_wheat",
+    });
+    expect(planted.plot.configVersion).toBe(2);
   });
 });

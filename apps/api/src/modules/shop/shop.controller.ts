@@ -74,7 +74,7 @@ export class ShopController {
     );
   }
 
-  // Mua và ăn ngay đồ ăn Tiệm tiện lợi (giới hạn SHOP_MEALS_DAILY_LIMIT bữa/ngày)
+  // Mua và ăn ngay đồ ăn Tiệm tiện lợi (giới hạn shop.mealsDailyLimit bữa/ngày, config)
   @Post(ApiRoutes.SHOP.EAT)
   public async eatMeal(
     @CurrentUser() user: JwtPayload,

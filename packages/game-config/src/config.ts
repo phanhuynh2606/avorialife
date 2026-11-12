@@ -1,0 +1,230 @@
+// =============================================================
+// Config gameplay có version (ADR-026): số trong file này chỉ là bản mặc định để seed v1.
+// Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
+// =============================================================
+import { z } from "zod";
+import {
+  CROPS_CONFIG,
+  DAILY_QUEST_POOL,
+  DAILY_QUESTS_PER_DAY,
+  ENERGY_CONFIG,
+  INVENTORY_CONFIG,
+  SHOP_MEALS,
+  SHOP_MEALS_DAILY_LIMIT,
+  TUTORIAL_QUESTS,
+} from "./index";
+import { LIVESTOCK_CONFIG } from "./livestock";
+
+const int = z.number().int().nonnegative();
+const pos = z.number().int().positive();
+
+const CropSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  productCode: z.string().min(1),
+  unlockLevel: pos,
+  seedCostXu: int,
+  growSeconds: pos,
+  harvestQuantity: pos,
+  sellXuPerUnit: int,
+  xpReward: int,
+});
+
+const EnergySchema = z.object({
+  DEFAULT_MAX_ENERGY: pos,
+  PLANT_SEED_COST: int,
+  CARE_PLOT_COST: int,
+  CARE_PLOT_XP: int,
+  CLEAR_WITHERED_COST: int,
+  HARVEST_COST: int,
+  NATURAL_RECOVER_MINUTES: pos,
+  OVERNIGHT_HOURS: pos,
+  FILL_TROUGH_COST: int,
+});
+
+const InventorySchema = z.object({ MAX_STACK: pos, BASE_SLOTS: pos });
+
+const ShopSchema = z.object({
+  meals: z.record(
+    z.object({
+      code: z.string().min(1),
+      name: z.string().min(1),
+      priceXu: int,
+      energy: pos,
+    }),
+  ),
+  mealsDailyLimit: int,
+});
+
+const QuestEventSchema = z.enum([
+  "plant",
+  "care",
+  "harvest",
+  "sell",
+  "eat",
+  "expand",
+]);
+const QuestDefSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  event: QuestEventSchema,
+  target: pos,
+  rewardXu: int.optional(),
+});
+
+const QuestSchema = z
+  .object({
+    tutorial: z.array(QuestDefSchema),
+    dailyPool: z.array(QuestDefSchema),
+    dailyPerDay: pos,
+    dailyBonusBaseXu: int,
+    dailyBonusPerLevelXu: int,
+    plotMilestoneXuPerPlot: int,
+  })
+  .refine((q) => q.dailyPerDay <= q.dailyPool.length, {
+    message: "dailyPerDay không được lớn hơn số nhiệm vụ trong dailyPool",
+  });
+
+const ItemSpecSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  sellXu: int,
+});
+
+const LivestockEntrySchema = z.object({
+  type: z.enum(["CHICKEN", "COW", "PIG"]),
+  name: z.string().min(1),
+  unlockLevel: pos,
+  animalCostXu: int,
+  kind: z.enum(["PRODUCE", "MEAT"]),
+  cycleMinutes: pos,
+  feedPerCycle: pos,
+  xpPerCycle: int,
+  product: ItemSpecSchema.extend({ quantity: pos }).optional(),
+  meat: z
+    .object({ wholeXu: int, cut: ItemSpecSchema.extend({ quantity: pos }) })
+    .optional(),
+  feed: z.object({
+    code: z.string().min(1),
+    name: z.string().min(1),
+    bagPriceXu: int,
+    portionsPerBag: pos,
+    cropRecipe: z.record(pos),
+  }),
+  tiers: z
+    .array(
+      z.object({
+        tier: pos,
+        capacity: pos,
+        unlockLevel: pos,
+        costXu: int,
+      }),
+    )
+    .min(1),
+});
+
+// Mỗi loại chuồng phải đúng key và có sản phẩm tương ứng với kind
+const LivestockSchema = z
+  .object({
+    CHICKEN: LivestockEntrySchema,
+    COW: LivestockEntrySchema,
+    PIG: LivestockEntrySchema,
+  })
+  .superRefine((all, ctx) => {
+    for (const [key, cfg] of Object.entries(all)) {
+      if (cfg.type !== key)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "type"],
+          message: "type phải trùng key",
+        });
+      if (cfg.kind === "PRODUCE" && !cfg.product)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "product"],
+          message: "PRODUCE cần product",
+        });
+      if (cfg.kind === "MEAT" && !cfg.meat)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "meat"],
+          message: "MEAT cần meat",
+        });
+    }
+  });
+
+export const CONFIG_SCHEMAS = {
+  crops: z.record(CropSchema),
+  energy: EnergySchema,
+  inventory: InventorySchema,
+  shop: ShopSchema,
+  quest: QuestSchema,
+  livestock: LivestockSchema,
+};
+
+export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;
+export const CONFIG_DOMAINS = Object.keys(CONFIG_SCHEMAS) as ConfigDomain[];
+export type GameplayConfig = {
+  [D in ConfigDomain]: z.infer<(typeof CONFIG_SCHEMAS)[D]>;
+};
+export type EnergyConfig = GameplayConfig["energy"];
+export type InventoryConfig = GameplayConfig["inventory"];
+export type ShopConfig = GameplayConfig["shop"];
+export type QuestConfig = GameplayConfig["quest"];
+
+export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
+  crops: CROPS_CONFIG,
+  energy: ENERGY_CONFIG,
+  inventory: INVENTORY_CONFIG,
+  shop: { meals: SHOP_MEALS, mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT },
+  quest: {
+    tutorial: TUTORIAL_QUESTS,
+    dailyPool: DAILY_QUEST_POOL,
+    dailyPerDay: DAILY_QUESTS_PER_DAY,
+    dailyBonusBaseXu: 50,
+    dailyBonusPerLevelXu: 10,
+    plotMilestoneXuPerPlot: 10,
+  },
+  livestock: LIVESTOCK_CONFIG,
+};
+
+/** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */
+export function parseConfigPayload<D extends ConfigDomain>(
+  domain: D,
+  payload: unknown,
+): GameplayConfig[D] {
+  const res = CONFIG_SCHEMAS[domain].safeParse(payload);
+  if (!res.success) {
+    const issues = res.error.issues
+      .map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Config ${domain} không hợp lệ — ${issues}`);
+  }
+  return res.data as GameplayConfig[D];
+}
+
+export interface VersionedConfig<D extends ConfigDomain> {
+  version: number;
+  data: GameplayConfig[D];
+}
+
+/**
+ * Cổng đọc config cho domain/API. Không truyền `version` = bản đang PUBLISHED;
+ * truyền version = đúng bản mà chu kỳ đang chạy đã ghi lại.
+ */
+export interface ConfigReader {
+  get<D extends ConfigDomain>(
+    domain: D,
+    version?: number | null,
+  ): Promise<VersionedConfig<D>>;
+}
+
+/** Config cố định cho test: mọi version đều trả cùng bộ số. */
+export function staticConfigReader(
+  config: GameplayConfig = DEFAULT_GAMEPLAY_CONFIG,
+  version = 1,
+): ConfigReader {
+  return {
+    get: async (domain, v) => ({ version: v ?? version, data: config[domain] }),
+  };
+}

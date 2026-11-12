@@ -1,0 +1,157 @@
+import { Injectable, OnModuleInit, Optional } from "@nestjs/common";
+import { PrismaClient, Prisma } from "@avoria/database";
+import {
+  CONFIG_DOMAINS,
+  ConfigDomain,
+  ConfigReader,
+  DEFAULT_GAMEPLAY_CONFIG,
+  GameplayConfig,
+  VersionedConfig,
+  parseConfigPayload,
+} from "@avoria/game-config";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+
+// Bản PUBLISHED cache Redis để mọi instance API thấy cùng số; TTL chỉ là lưới an toàn, publish xóa cache ngay
+const PUBLISHED_TTL_SECONDS = 300;
+const publishedKey = (domain: ConfigDomain) => `config:published:${domain}`;
+
+/** Nguồn số gameplay duy nhất của server (ADR-026): đọc bản PUBLISHED trong config_versions. */
+@Injectable()
+export class GameConfigService implements ConfigReader, OnModuleInit {
+  // Bản đã publish không bao giờ sửa nên cache theo version trong process là an toàn
+  private readonly byVersion = new Map<string, VersionedConfig<ConfigDomain>>();
+
+  constructor(
+    private readonly prisma: PrismaClient,
+    @Optional() private readonly redis?: RedisTokenService,
+  ) {}
+
+  public async onModuleInit() {
+    await this.seedDefaults();
+  }
+
+  /** DB chưa có domain nào thì tạo v1 PUBLISHED từ packages/game-config; chạy lại không tạo trùng. */
+  public async seedDefaults() {
+    for (const domain of CONFIG_DOMAINS) {
+      if (await this.prisma.configVersion.count({ where: { domain } }))
+        continue;
+      try {
+        await this.prisma.configVersion.create({
+          data: {
+            domain,
+            version: 1,
+            status: "PUBLISHED",
+            payload: parseConfigPayload(
+              domain,
+              DEFAULT_GAMEPLAY_CONFIG[domain],
+            ) as Prisma.InputJsonValue,
+            publishedAt: new Date(),
+          },
+        });
+      } catch (error) {
+        // Instance khác vừa seed cùng lúc (UNIQUE domain+version) thì bỏ qua
+        if ((error as { code?: string }).code !== "P2002") throw error;
+      }
+    }
+  }
+
+  public async get<D extends ConfigDomain>(
+    domain: D,
+    version?: number | null,
+  ): Promise<VersionedConfig<D>> {
+    return (
+      version == null
+        ? this.getPublished(domain)
+        : this.getVersion(domain, version)
+    ) as Promise<VersionedConfig<D>>;
+  }
+
+  /** Số của mọi domain kèm CONFIG_VERSION cho client (GET /v1/config). */
+  public async snapshot() {
+    const entries = await Promise.all(
+      CONFIG_DOMAINS.map(async (d) => [d, await this.get(d)] as const),
+    );
+    const versions = Object.fromEntries(
+      entries.map(([d, c]) => [d, c.version]),
+    ) as Record<ConfigDomain, number>;
+    return {
+      configVersion: entries.map(([d, c]) => `${d}@${c.version}`).join("."),
+      versions,
+      config: Object.fromEntries(
+        entries.map(([d, c]) => [d, c.data]),
+      ) as GameplayConfig,
+    };
+  }
+
+  /**
+   * Publish bản mới cho domain: kiểm schema, bản PUBLISHED cũ thành ARCHIVED, xóa cache.
+   * Hành động mới dùng số mới ngay; chu kỳ đang chạy vẫn đọc version đã ghi.
+   */
+  public async publish<D extends ConfigDomain>(
+    domain: D,
+    payload: unknown,
+    createdBy: string | null = null,
+  ): Promise<VersionedConfig<D>> {
+    const data = parseConfigPayload(domain, payload);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const last = await tx.configVersion.findFirst({
+        where: { domain },
+        orderBy: { version: "desc" },
+        select: { version: true },
+      });
+      await tx.configVersion.updateMany({
+        where: { domain, status: "PUBLISHED" },
+        data: { status: "ARCHIVED" },
+      });
+      return tx.configVersion.create({
+        data: {
+          domain,
+          version: (last?.version ?? 0) + 1,
+          status: "PUBLISHED",
+          payload: data as Prisma.InputJsonValue,
+          createdBy,
+          publishedAt: new Date(),
+        },
+      });
+    });
+    await this.redis?.del(publishedKey(domain));
+    return { version: row.version, data };
+  }
+
+  private async getPublished(domain: ConfigDomain) {
+    const cached = this.redis
+      ? await this.redis.get(publishedKey(domain))
+      : null;
+    if (cached) return JSON.parse(cached) as VersionedConfig<ConfigDomain>;
+
+    const row = await this.prisma.configVersion.findFirst({
+      where: { domain, status: "PUBLISHED" },
+    });
+    if (!row) {
+      throw new Error(`Chưa có config PUBLISHED cho domain ${domain}`);
+    }
+    const result = {
+      version: row.version,
+      data: parseConfigPayload(domain, row.payload),
+    };
+    await this.redis?.set(
+      publishedKey(domain),
+      JSON.stringify(result),
+      PUBLISHED_TTL_SECONDS,
+    );
+    return result;
+  }
+
+  private async getVersion(domain: ConfigDomain, version: number) {
+    const key = `${domain}:${version}`;
+    const hit = this.byVersion.get(key);
+    if (hit) return hit;
+    const row = await this.prisma.configVersion.findUnique({
+      where: { domain_version: { domain, version } },
+    });
+    if (!row) throw new Error(`Không có config ${domain} version ${version}`);
+    const result = { version, data: parseConfigPayload(domain, row.payload) };
+    this.byVersion.set(key, result);
+    return result;
+  }
+}

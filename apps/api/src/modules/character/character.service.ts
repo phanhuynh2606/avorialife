@@ -2,10 +2,14 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@avoria/database";
 import { UpdateCharacterAppearance } from "@avoria/contracts";
 import { getEffectiveEnergy } from "../../common/player-state";
+import { GameConfigService } from "../game-config/game-config.service";
 
 @Injectable()
 export class CharacterService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+  ) {}
 
   /**
    * Lấy hồ sơ người chơi kèm tính toán hồi phục thể lực tự nhiên (Lazy recovery).
@@ -31,7 +35,10 @@ export class CharacterService {
     }
 
     // Thể lực hiển thị đã cộng phần hồi tự nhiên; giá trị lưu DB chỉ đổi khi người chơi tiêu/hồi
-    player.energy = getEffectiveEnergy(player).newEnergy;
+    player.energy = getEffectiveEnergy(
+      player,
+      (await this.config.get("energy")).data,
+    ).newEnergy;
 
     return {
       player: {

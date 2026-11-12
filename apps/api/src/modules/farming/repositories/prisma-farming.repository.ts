@@ -5,14 +5,21 @@ import {
   FarmPlotEntity,
   CropCareAction,
 } from "@avoria/domain";
-import { CROPS_CONFIG, CropConfig } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 import { addInventoryItem } from "../../../common/inventory";
 import { changeEnergy, getEffectiveEnergy } from "../../../common/player-state";
+import { GameConfigService } from "../../game-config/game-config.service";
 
 @Injectable()
 export class PrismaFarmingRepository implements FarmingRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+  ) {}
+
+  private async energyCfg() {
+    return (await this.config.get("energy")).data;
+  }
 
   public async getPlayerWithHomeAndPlots(playerId: string) {
     const player = await this.prisma.player.findUnique({
@@ -34,7 +41,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: getEffectiveEnergy(player).newEnergy,
+        energy: getEffectiveEnergy(player, await this.energyCfg()).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
         gold: player.wallet?.gold ?? 0n,
@@ -86,7 +93,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: getEffectiveEnergy(player).newEnergy,
+        energy: getEffectiveEnergy(player, await this.energyCfg()).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
       },
@@ -102,6 +109,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     plantedAt: Date;
     harvestDueAt: Date;
     energyCost: number;
+    configVersion: number;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -141,7 +149,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
         // Trừ thể lực người chơi (đã cộng phần hồi tự nhiên, khóa dòng người chơi)
         const updatedPlayer = {
-          energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+          energy: await changeEnergy(
+            tx,
+            params.playerId,
+            -params.energyCost,
+            await this.energyCfg(),
+          ),
         };
 
         // Cập nhật ô đất
@@ -156,6 +169,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             cropKey: params.cropKey,
             plantedAt: params.plantedAt,
             harvestDueAt: params.harvestDueAt,
+            configVersion: params.configVersion,
             status: "GROWING",
             hasWater: true,
             hasBug: false,
@@ -190,7 +204,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        await changeEnergy(tx, params.playerId, -params.energyCost);
+        await changeEnergy(
+          tx,
+          params.playerId,
+          -params.energyCost,
+          await this.energyCfg(),
+        );
         const updatedPlayer = await tx.player.update({
           where: { id: params.playerId },
           data: {
@@ -230,6 +249,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     playerId: string;
     plotIndex: number;
     productCode: string;
+    productName: string;
+    sellXuPerUnit: number;
     quantity: number;
     energyCost: number;
     newLevel: number;
@@ -245,23 +266,26 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        const cropCfg = Object.values(CROPS_CONFIG).find(
-          (c: CropConfig) => c.productCode === params.productCode,
-        );
         await addInventoryItem(
           tx,
           params.playerId,
           {
             code: params.productCode,
-            name: cropCfg?.name ?? params.productCode,
+            name: params.productName,
             type: "CROP",
-            sellPriceGold: cropCfg?.sellXuPerUnit ?? 0,
+            sellPriceGold: params.sellXuPerUnit,
           },
           params.quantity,
+          (await this.config.get("inventory")).data,
         );
 
         // Cập nhật người chơi
-        await changeEnergy(tx, params.playerId, -params.energyCost);
+        await changeEnergy(
+          tx,
+          params.playerId,
+          -params.energyCost,
+          await this.energyCfg(),
+        );
         const updatedPlayer = await tx.player.update({
           where: { id: params.playerId },
           data: {
@@ -283,6 +307,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
+            configVersion: null,
             status: "EMPTY",
             hasWater: false,
             hasBug: false,
@@ -316,7 +341,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
         }
 
         const updatedPlayer = {
-          energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+          energy: await changeEnergy(
+            tx,
+            params.playerId,
+            -params.energyCost,
+            await this.energyCfg(),
+          ),
         };
 
         const updatedPlot = await tx.farmPlot.update({
@@ -330,6 +360,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
+            configVersion: null,
             status: "EMPTY",
             hasWater: false,
             hasBug: false,
@@ -362,7 +393,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
       }
 
       const updatedPlayer = {
-        energy: await changeEnergy(tx, params.playerId, -params.energyCost),
+        energy: await changeEnergy(
+          tx,
+          params.playerId,
+          -params.energyCost,
+          await this.energyCfg(),
+        ),
       };
 
       // Key theo plotIndex: mỗi ô chỉ khai hoang được 1 lần nên tự idempotent
@@ -403,6 +439,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
       hasWeed: p.hasWeed,
       hasWater: p.hasWater,
       status: p.status,
+      configVersion: p.configVersion ?? null,
       updatedAt: p.updatedAt,
     };
   }

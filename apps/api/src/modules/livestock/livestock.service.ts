@@ -6,13 +6,15 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  AnimalState,
   BarnType,
-  ENERGY_CONFIG,
-  LIVESTOCK_CONFIG,
+  GameplayConfig,
+  LivestockConfigSet,
   calculateXpGain,
   getTroughCapacity,
   settleBarn,
 } from "@avoria/game-config";
+import { GameConfigService } from "../game-config/game-config.service";
 import {
   addInventoryItem,
   countInventoryItem,
@@ -28,8 +30,35 @@ type Tx = Prisma.TransactionClient;
 export class LivestockService {
   constructor(
     private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
   ) {}
+
+  /** Config chuồng hiện hành + các bản cũ mà chu kỳ đang chạy đã ghi (chu kỳ cũ giữ số cũ). */
+  private async configSet(
+    type: BarnType,
+    animals: { configVersion: number | null }[] = [],
+  ): Promise<LivestockConfigSet> {
+    const current = await this.config.get("livestock");
+    const old = new Map<number, GameplayConfig["livestock"]>();
+    for (const v of new Set(animals.map((a) => a.configVersion))) {
+      if (v != null && v !== current.version)
+        old.set(v, (await this.config.get("livestock", v)).data);
+    }
+    return {
+      version: current.version,
+      current: current.data[type],
+      byVersion: (v) => (old.get(v) ?? current.data)[type],
+    };
+  }
+
+  private async cfgOf(type: BarnType) {
+    return (await this.config.get("livestock")).data[type];
+  }
+
+  private async inventoryCfg() {
+    return (await this.config.get("inventory")).data;
+  }
 
   // Danh sách chuồng quyết toán tới hiện tại để hiển thị; chỉ đọc, không khóa, không ghi DB
   public async getBarns(playerId: string, now = new Date()) {
@@ -38,18 +67,22 @@ export class LivestockService {
       where: { homeId: home.id },
       include: { animals: { orderBy: { createdAt: "asc" } } },
     });
-    return barns.map(({ animals, ...barn }) => {
-      const settled = settleBarn(barn.type, barn.feedPortions, animals, now);
-      return this.view({
-        barn: { ...barn, feedPortions: settled.feedPortions },
-        animals: settled.animals,
-      });
-    });
+    return Promise.all(
+      barns.map(async ({ animals, ...barn }) => {
+        const cfgs = await this.configSet(barn.type, animals);
+        const settled = settleBarn(cfgs, barn.feedPortions, animals, now);
+        return this.view(cfgs, {
+          barn: { ...barn, feedPortions: settled.feedPortions },
+          animals: settled.animals,
+        });
+      }),
+    );
   }
 
   // Xây chuồng mới (bậc 1). ponytail: xây xong ngay; thời gian xây thật đến cùng build_jobs (task 35)
   public async build(playerId: string, type: BarnType, idempotencyKey: string) {
-    const tier1 = LIVESTOCK_CONFIG[type].tiers[0]!;
+    const cfgs = await this.configSet(type);
+    const tier1 = cfgs.current.tiers[0]!;
     return this.inTx(
       playerId,
       "barn-build",
@@ -73,7 +106,7 @@ export class LivestockService {
           { type: "barn", id: barn.id },
           ledgerKey,
         );
-        return this.view({ barn, animals: [] });
+        return this.view(cfgs, { barn, animals: [] });
       },
     );
   }
@@ -92,9 +125,7 @@ export class LivestockService {
       async (tx, ledgerKey) => {
         const { player, home } = await this.getPlayerHome(tx, playerId);
         return this.withBarn(tx, home.id, type, now, async (s) => {
-          const next = LIVESTOCK_CONFIG[type].tiers.find(
-            (t) => t.tier === s.barn.tier + 1,
-          );
+          const next = s.cfg.tiers.find((t) => t.tier === s.barn.tier + 1);
           if (!next) throw new BadRequestException("Chuồng đã đạt bậc tối đa");
           this.requireLevel(player.level, next.unlockLevel);
           await applyLedger(
@@ -119,7 +150,7 @@ export class LivestockService {
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const cfg = LIVESTOCK_CONFIG[type];
+    const cfg = await this.cfgOf(type);
     return this.inTx(
       playerId,
       "animal-buy",
@@ -150,6 +181,7 @@ export class LivestockService {
             id: animal.id,
             cycleStartedAt: null,
             pendingCycles: 0,
+            configVersion: null,
           });
           return s;
         });
@@ -164,7 +196,9 @@ export class LivestockService {
     bags: number,
     idempotencyKey: string,
   ) {
-    const feed = LIVESTOCK_CONFIG[type].feed;
+    const cfg = await this.cfgOf(type);
+    const inventory = await this.inventoryCfg();
+    const feed = cfg.feed;
     const portions = bags * feed.portionsPerBag;
     return this.inTx(
       playerId,
@@ -172,7 +206,7 @@ export class LivestockService {
       idempotencyKey,
       async (tx, ledgerKey) => {
         const { player } = await this.getPlayerHome(tx, playerId);
-        this.requireLevel(player.level, LIVESTOCK_CONFIG[type].unlockLevel);
+        this.requireLevel(player.level, cfg.unlockLevel);
         const wallet = await applyLedger(
           tx,
           playerId,
@@ -191,6 +225,7 @@ export class LivestockService {
             isTradeable: false,
           },
           portions,
+          inventory,
         );
         return {
           feedCode: feed.code,
@@ -201,18 +236,19 @@ export class LivestockService {
     );
   }
 
-  // Đổ đầy máng: ưu tiên thức ăn mua, tùy chọn bù bằng nông sản; tốn ENERGY_CONFIG.FILL_TROUGH_COST cho cả chuồng
+  // Đổ đầy máng: ưu tiên thức ăn mua, tùy chọn bù bằng nông sản; tốn energy.FILL_TROUGH_COST cho cả chuồng
   public async fill(
     playerId: string,
     type: BarnType,
     useCrops: boolean,
     now = new Date(),
   ) {
-    const feed = LIVESTOCK_CONFIG[type].feed;
+    const { data: energy } = await this.config.get("energy");
     return this.prisma.$transaction(async (tx: Tx) => {
       const { home } = await this.getPlayerHome(tx, playerId);
       return this.withBarn(tx, home.id, type, now, async (s) => {
-        let need = getTroughCapacity(type, s.barn.tier) - s.barn.feedPortions;
+        const feed = s.cfg.feed;
+        let need = getTroughCapacity(s.cfg, s.barn.tier) - s.barn.feedPortions;
         if (need <= 0) throw new BadRequestException("Máng ăn đã đầy");
         let added = 0;
 
@@ -245,7 +281,7 @@ export class LivestockService {
           );
         }
 
-        await changeEnergy(tx, playerId, -ENERGY_CONFIG.FILL_TROUGH_COST, now);
+        await changeEnergy(tx, playerId, -energy.FILL_TROUGH_COST, energy, now);
         s.barn.feedPortions += added;
         return s;
       });
@@ -260,7 +296,8 @@ export class LivestockService {
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const cfg = LIVESTOCK_CONFIG[type];
+    const inventory = await this.inventoryCfg();
+    let cfg!: BarnState["cfg"];
     return this.inTx(
       playerId,
       "barn-collect",
@@ -275,6 +312,7 @@ export class LivestockService {
           type,
           now,
           async (s) => {
+            cfg = s.cfg;
             cycles = s.animals.reduce((sum, a) => sum + a.pendingCycles, 0);
             if (cycles === 0)
               throw new BadRequestException("Chưa có sản phẩm để nhận");
@@ -291,6 +329,7 @@ export class LivestockService {
                   sellPriceGold: p.sellXu,
                 },
                 cycles * p.quantity,
+                inventory,
               );
               s.animals.forEach((a) => (a.pendingCycles = 0));
               return s;
@@ -324,6 +363,7 @@ export class LivestockService {
                   sellPriceGold: cut.sellXu,
                 },
                 grown.length * cut.quantity,
+                inventory,
               );
             }
             return s;
@@ -371,12 +411,14 @@ export class LivestockService {
       orderBy: { createdAt: "asc" },
     });
 
-    const before = settleBarn(type, barn.feedPortions, animals, now);
+    const cfgs = await this.configSet(type, animals);
+    const before = settleBarn(cfgs, barn.feedPortions, animals, now);
     const s = await action({
       barn: { ...barn, feedPortions: before.feedPortions },
       animals: before.animals,
+      cfg: cfgs.current,
     });
-    const after = settleBarn(type, s.barn.feedPortions, s.animals, now);
+    const after = settleBarn(cfgs, s.barn.feedPortions, s.animals, now);
 
     await tx.barn.update({
       where: { id: barn.id },
@@ -388,29 +430,35 @@ export class LivestockService {
         data: {
           cycleStartedAt: a.cycleStartedAt,
           pendingCycles: a.pendingCycles,
+          configVersion: a.configVersion,
         },
       });
     }
-    return this.view({
+    return this.view(cfgs, {
       barn: { ...s.barn, feedPortions: after.feedPortions },
       animals: after.animals,
     });
   }
 
-  private view(s: BarnState) {
-    const cfg = LIVESTOCK_CONFIG[s.barn.type as BarnType];
-    const durMs = cfg.cycleMinutes * 60 * 1000;
+  private view(
+    cfgs: LivestockConfigSet,
+    s: Pick<BarnState, "barn" | "animals">,
+  ) {
+    const cfg = cfgs.current;
+    // Giờ xong theo đúng version của chu kỳ đang chạy
+    const durMs = (v: number | null) =>
+      (v == null ? cfg : cfgs.byVersion(v)).cycleMinutes * 60 * 1000;
     return {
       type: s.barn.type,
       tier: s.barn.tier,
       capacity: cfg.tiers.find((t) => t.tier === s.barn.tier)!.capacity,
       feedPortions: s.barn.feedPortions,
-      troughCapacity: getTroughCapacity(s.barn.type as BarnType, s.barn.tier),
+      troughCapacity: getTroughCapacity(cfg, s.barn.tier),
       animals: s.animals.map((a) => ({
         id: a.id,
         pendingCycles: a.pendingCycles,
         readyAt: a.cycleStartedAt
-          ? new Date(a.cycleStartedAt.getTime() + durMs)
+          ? new Date(a.cycleStartedAt.getTime() + durMs(a.configVersion))
           : null,
       })),
     };
@@ -455,5 +503,7 @@ export class LivestockService {
 
 interface BarnState {
   barn: { id: string; type: string; tier: number; feedPortions: number };
-  animals: { id: string; cycleStartedAt: Date | null; pendingCycles: number }[];
+  animals: AnimalState[];
+  /** Config chuồng đang PUBLISHED, dùng cho thao tác mới (giá, sức chứa, sản phẩm). */
+  cfg: GameplayConfig["livestock"][BarnType];
 }

@@ -6,9 +6,11 @@ import { FarmingModule } from "./modules/farming/farming.module";
 import { ShopModule } from "./modules/shop/shop.module";
 import { QuestModule } from "./modules/quest/quest.module";
 import { LivestockModule } from "./modules/livestock/livestock.module";
+import { GameConfigModule } from "./modules/game-config/game-config.module";
 
 @Module({
   imports: [
+    GameConfigModule,
     AuthModule,
     CharacterModule,
     FarmingModule,

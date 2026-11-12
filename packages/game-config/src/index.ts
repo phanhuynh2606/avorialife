@@ -1,3 +1,5 @@
+import type { EnergyConfig, QuestConfig } from "./config";
+
 export const MAX_LEVEL_CAP = 50;
 
 /**
@@ -379,21 +381,31 @@ export const DAILY_QUEST_POOL: QuestDefinition[] = [
 export const DAILY_QUESTS_PER_DAY = 4;
 export const DAILY_BONUS_CODE = "daily_bonus";
 
-export function getDailyBonusXu(level: number): number {
-  return 50 + 10 * level;
+export function getDailyBonusXu(
+  level: number,
+  quest: Pick<QuestConfig, "dailyBonusBaseXu" | "dailyBonusPerLevelXu"> = {
+    dailyBonusBaseXu: 50,
+    dailyBonusPerLevelXu: 10,
+  },
+): number {
+  return quest.dailyBonusBaseXu + quest.dailyBonusPerLevelXu * level;
 }
 
 /** Chọn 4 nhiệm vụ ngày cố định theo (người chơi, ngày game) để mọi request trong ngày thấy cùng bộ. */
 export function pickDailyQuests(
   playerId: string,
   dayKey: string,
+  quest: Pick<QuestConfig, "dailyPool" | "dailyPerDay"> = {
+    dailyPool: DAILY_QUEST_POOL,
+    dailyPerDay: DAILY_QUESTS_PER_DAY,
+  },
 ): QuestDefinition[] {
   let seed = 0;
   for (const ch of playerId + dayKey)
     seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const pool = [...DAILY_QUEST_POOL];
+  const pool = [...quest.dailyPool];
   const picked: QuestDefinition[] = [];
-  while (picked.length < DAILY_QUESTS_PER_DAY) {
+  while (picked.length < quest.dailyPerDay && pool.length > 0) {
     seed = (seed * 1103515245 + 12345) >>> 0;
     picked.push(pool.splice(seed % pool.length, 1)[0]!);
   }
@@ -407,20 +419,22 @@ export function getGameDayKey(now = new Date()): string {
     .slice(0, 10);
 }
 
-/** Mốc "Khai hoang đủ mốc": các trần ô > 6 theo bảng level, thưởng 10 Xu × (mốc − 6). */
-export const PLOT_MILESTONES: {
-  code: string;
-  plots: number;
-  rewardXu: number;
-}[] = [
-  ...new Set(
-    LEVEL_MILESTONES.map((m) => m.unlockedPlotCount).filter((n) => n > 6),
-  ),
-].map((plots) => ({
-  code: `plot_milestone_${plots}`,
-  plots,
-  rewardXu: 10 * (plots - 6),
-}));
+/** Mốc "Khai hoang đủ mốc": các trần ô > 6 theo bảng level, thưởng xuPerPlot × (mốc − 6). */
+export function getPlotMilestones(
+  xuPerPlot = 10,
+): { code: string; plots: number; rewardXu: number }[] {
+  return [
+    ...new Set(
+      LEVEL_MILESTONES.map((m) => m.unlockedPlotCount).filter((n) => n > 6),
+    ),
+  ].map((plots) => ({
+    code: `plot_milestone_${plots}`,
+    plots,
+    rewardXu: xuPerPlot * (plots - 6),
+  }));
+}
+
+export const PLOT_MILESTONES = getPlotMilestones();
 
 /**
  * Thể lực hồi tự nhiên (+1 mỗi NATURAL_RECOVER_MINUTES, offline ≥ OVERNIGHT_HOURS thì đầy).
@@ -431,6 +445,10 @@ export function calculateLazyEnergyRecovery(
   maxEnergy: number,
   lastTimestamp: Date,
   now = new Date(),
+  energy: Pick<
+    EnergyConfig,
+    "NATURAL_RECOVER_MINUTES" | "OVERNIGHT_HOURS"
+  > = ENERGY_CONFIG,
 ): { newEnergy: number; recovered: number; anchor: Date } {
   const elapsedMs = now.getTime() - lastTimestamp.getTime();
   if (currentEnergy >= maxEnergy || elapsedMs <= 0) {
@@ -441,7 +459,7 @@ export function calculateLazyEnergyRecovery(
     };
   }
 
-  if (elapsedMs >= ENERGY_CONFIG.OVERNIGHT_HOURS * 3600 * 1000) {
+  if (elapsedMs >= energy.OVERNIGHT_HOURS * 3600 * 1000) {
     return {
       newEnergy: maxEnergy,
       recovered: maxEnergy - currentEnergy,
@@ -449,7 +467,7 @@ export function calculateLazyEnergyRecovery(
     };
   }
 
-  const intervalMs = ENERGY_CONFIG.NATURAL_RECOVER_MINUTES * 60 * 1000;
+  const intervalMs = energy.NATURAL_RECOVER_MINUTES * 60 * 1000;
   const recovered = Math.min(
     Math.floor(elapsedMs / intervalMs),
     maxEnergy - currentEnergy,
@@ -468,3 +486,5 @@ export function calculateLazyEnergyRecovery(
 // Tốc độ đi bộ cơ sở (đơn vị/giây) server dùng để chặn di chuyển bất thường
 export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";
+// Đặt cuối file: config.ts đọc các hằng số mặc định ở trên
+export * from "./config";

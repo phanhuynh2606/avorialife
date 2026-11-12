@@ -53,6 +53,9 @@ export const ApiRoutes = {
     FILL: "fill",
     COLLECT: "collect",
   },
+  CONFIG: {
+    BASE: "v1/config",
+  },
 } as const;
 
 export const PlayerIdSchema = z.string().uuid();

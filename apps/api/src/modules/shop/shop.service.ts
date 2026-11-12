@@ -11,13 +11,11 @@ import {
   ShopSellRequest,
 } from "@avoria/contracts";
 import {
-  CROPS_CONFIG,
   CropConfig,
-  SHOP_MEALS,
-  SHOP_MEALS_DAILY_LIMIT,
   getGameDayStart,
   getShopMealsToday,
 } from "@avoria/game-config";
+import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { addInventoryItem } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
@@ -33,12 +31,14 @@ type Tx = Prisma.TransactionClient;
 export class ShopService {
   constructor(
     private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
     @Optional() private readonly redisTokenService?: RedisTokenService,
   ) {}
 
   // Lấy danh mục vật phẩm trong cửa hàng thị trấn (hạt giống nông sản)
   public async getAvailableItems() {
-    return Object.values(CROPS_CONFIG).map((crop: CropConfig) => ({
+    const { data: crops } = await this.config.get("crops");
+    return Object.values(crops).map((crop: CropConfig) => ({
       code: crop.code,
       name: `Hạt giống ${crop.name}`,
       type: "SEED",
@@ -56,7 +56,9 @@ export class ShopService {
     req: ShopBuyRequest,
     idempotencyKey: string,
   ) {
-    const crop = CROPS_CONFIG[req.itemCode];
+    const { data: crops } = await this.config.get("crops");
+    const { data: inventory } = await this.config.get("inventory");
+    const crop = crops[req.itemCode];
     if (!crop) {
       throw new NotFoundException(
         `Vật phẩm không bán trong cửa hàng: ${req.itemCode}`,
@@ -91,6 +93,7 @@ export class ShopService {
             playerId,
             { code: crop.code, name: `Hạt giống ${crop.name}`, type: "SEED" },
             req.quantity,
+            inventory,
           );
 
           return {
@@ -171,14 +174,17 @@ export class ShopService {
     );
   }
 
-  // Mua và ăn ngay tại Tiệm tiện lợi: tối đa SHOP_MEALS_DAILY_LIMIT bữa/ngày game, đầy Thể lực thì từ chối không trừ Xu
+  // Mua và ăn ngay tại Tiệm tiện lợi: tối đa shop.mealsDailyLimit bữa/ngày game, đầy Thể lực thì từ chối không trừ Xu
   public async eatMeal(
     playerId: string,
     req: ShopEatRequest,
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const meal = SHOP_MEALS[req.mealCode];
+    const { data: shop } = await this.config.get("shop");
+    const { data: energyCfg } = await this.config.get("energy");
+    const limit = shop.mealsDailyLimit;
+    const meal = shop.meals[req.mealCode];
     if (!meal) {
       throw new NotFoundException(
         `Món ăn không bán ở Tiệm tiện lợi: ${req.mealCode}`,
@@ -199,16 +205,25 @@ export class ShopService {
             player.shopMealsResetAt,
             now,
           );
-          if (mealsToday >= SHOP_MEALS_DAILY_LIMIT) {
+          if (mealsToday >= limit) {
             throw new BadRequestException(
-              `Hôm nay đã mua đủ ${SHOP_MEALS_DAILY_LIMIT} bữa, quay lại sau 00:00`,
+              `Hôm nay đã mua đủ ${limit} bữa, quay lại sau 00:00`,
             );
           }
-          if (getEffectiveEnergy(player, now).newEnergy >= player.maxEnergy) {
+          if (
+            getEffectiveEnergy(player, energyCfg, now).newEnergy >=
+            player.maxEnergy
+          ) {
             throw new BadRequestException("Thể lực đã đầy, chưa cần ăn thêm");
           }
 
-          const energy = await changeEnergy(tx, playerId, meal.energy, now);
+          const energy = await changeEnergy(
+            tx,
+            playerId,
+            meal.energy,
+            energyCfg,
+            now,
+          );
           await tx.player.update({
             where: { id: playerId },
             data: {
@@ -229,7 +244,7 @@ export class ShopService {
             mealCode: meal.code,
             energy,
             mealsToday: mealsToday + 1,
-            mealsLeft: SHOP_MEALS_DAILY_LIMIT - mealsToday - 1,
+            mealsLeft: limit - mealsToday - 1,
             remainingGold: Number(wallet.gold),
           };
         }),

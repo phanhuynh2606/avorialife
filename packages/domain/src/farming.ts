@@ -1,6 +1,5 @@
 import {
-  CROPS_CONFIG,
-  ENERGY_CONFIG,
+  ConfigReader,
   MAX_LEVEL_CAP,
   calculateXpGain,
   calculatePlotUnlockCost,
@@ -22,6 +21,8 @@ export interface FarmPlotEntity {
   hasWeed: boolean;
   hasWater: boolean;
   status: PlotStatus;
+  /** Version config crops lúc gieo; null = ô trống hoặc dữ liệu trước khi có version. */
+  configVersion: number | null;
   updatedAt: Date;
 }
 
@@ -59,6 +60,7 @@ export interface FarmingRepository {
     plantedAt: Date;
     harvestDueAt: Date;
     energyCost: number;
+    configVersion: number;
   }): Promise<{
     plot: FarmPlotEntity;
     remainingEnergy: number;
@@ -85,6 +87,8 @@ export interface FarmingRepository {
     playerId: string;
     plotIndex: number;
     productCode: string;
+    productName: string;
+    sellXuPerUnit: number;
     quantity: number;
     energyCost: number;
     newLevel: number;
@@ -132,13 +136,18 @@ export interface PlantCropOutput {
 
 // Xử lý gieo hạt giống lên ô đất trống
 export class PlantCropUseCase {
-  constructor(private readonly repo: FarmingRepository) {}
+  constructor(
+    private readonly repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {}
 
   async execute(
     input: PlantCropInput,
     now = new Date(),
   ): Promise<PlantCropOutput> {
-    const crop = CROPS_CONFIG[input.cropKey];
+    const crops = await this.config.get("crops");
+    const { data: energy } = await this.config.get("energy");
+    const crop = crops.data[input.cropKey];
     if (!crop) {
       throw new ValidationError(`Hạt giống không tồn tại: ${input.cropKey}`);
     }
@@ -159,9 +168,9 @@ export class PlantCropUseCase {
       );
     }
 
-    if (player.energy < ENERGY_CONFIG.PLANT_SEED_COST) {
+    if (player.energy < energy.PLANT_SEED_COST) {
       throw new ValidationError(
-        "Không đủ thể lực để gieo hạt giống (Cần 2 thể lực)",
+        `Không đủ thể lực để gieo hạt giống (Cần ${energy.PLANT_SEED_COST} thể lực)`,
       );
     }
 
@@ -185,7 +194,8 @@ export class PlantCropUseCase {
       cropKey: crop.code,
       plantedAt: now,
       harvestDueAt,
-      energyCost: ENERGY_CONFIG.PLANT_SEED_COST,
+      energyCost: energy.PLANT_SEED_COST,
+      configVersion: crops.version,
     });
   }
 }
@@ -207,7 +217,10 @@ export interface CarePlotOutput {
 
 // Xử lý chăm sóc cây trồng (tưới nước, bắt sâu, nhổ cỏ)
 export class CarePlotUseCase {
-  constructor(private readonly repo: FarmingRepository) {}
+  constructor(
+    private readonly repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {}
 
   async execute(
     input: CarePlotInput,
@@ -222,6 +235,7 @@ export class CarePlotUseCase {
     }
 
     const { player, plot } = data;
+    const { data: energy } = await this.config.get("energy");
 
     // Chỉ cho phép chăm sóc khi cây đang trong giai đoạn phát triển (chưa chín và chưa héo/chết)
     if (
@@ -233,9 +247,9 @@ export class CarePlotUseCase {
       );
     }
 
-    if (player.energy < ENERGY_CONFIG.CARE_PLOT_COST) {
+    if (player.energy < energy.CARE_PLOT_COST) {
       throw new ValidationError(
-        "Không đủ thể lực để chăm sóc cây trồng (Cần 1 thể lực)",
+        `Không đủ thể lực để chăm sóc cây trồng (Cần ${energy.CARE_PLOT_COST} thể lực)`,
       );
     }
 
@@ -252,7 +266,7 @@ export class CarePlotUseCase {
     const xpResult = calculateXpGain(
       player.level,
       player.currentXp,
-      ENERGY_CONFIG.CARE_PLOT_XP,
+      energy.CARE_PLOT_XP,
       MAX_LEVEL_CAP,
     );
 
@@ -260,8 +274,8 @@ export class CarePlotUseCase {
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       action: input.action,
-      energyCost: ENERGY_CONFIG.CARE_PLOT_COST,
-      xpGained: ENERGY_CONFIG.CARE_PLOT_XP,
+      energyCost: energy.CARE_PLOT_COST,
+      xpGained: energy.CARE_PLOT_XP,
       newLevel: xpResult.newLevel,
       newXp: xpResult.newXp,
       reputationGained: xpResult.reputationGained,
@@ -269,7 +283,7 @@ export class CarePlotUseCase {
 
     return {
       ...result,
-      xpGained: ENERGY_CONFIG.CARE_PLOT_XP,
+      xpGained: energy.CARE_PLOT_XP,
     };
   }
 }
@@ -294,7 +308,10 @@ export interface HarvestCropOutput {
 
 // Xử lý thu hoạch nông sản với timestamp kiểm tra phía server
 export class HarvestCropUseCase {
-  constructor(private readonly repo: FarmingRepository) {}
+  constructor(
+    private readonly repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {}
 
   async execute(
     input: HarvestCropInput,
@@ -328,13 +345,16 @@ export class HarvestCropUseCase {
       );
     }
 
-    if (player.energy < ENERGY_CONFIG.HARVEST_COST) {
+    const { data: energy } = await this.config.get("energy");
+    if (player.energy < energy.HARVEST_COST) {
       throw new ValidationError(
-        "Không đủ thể lực để thu hoạch nông sản (Cần 2 thể lực)",
+        `Không đủ thể lực để thu hoạch nông sản (Cần ${energy.HARVEST_COST} thể lực)`,
       );
     }
 
-    const crop = CROPS_CONFIG[plot.cropKey];
+    // Sản lượng và XP theo đúng bản config lúc gieo
+    const { data: crops } = await this.config.get("crops", plot.configVersion);
+    const crop = crops[plot.cropKey];
     if (!crop) {
       throw new ValidationError(
         `Dữ liệu cây trồng không xác định: ${plot.cropKey}`,
@@ -354,8 +374,10 @@ export class HarvestCropUseCase {
       playerId: input.playerId,
       plotIndex: input.plotIndex,
       productCode,
+      productName: crop.name,
+      sellXuPerUnit: crop.sellXuPerUnit,
       quantity: crop.harvestQuantity,
-      energyCost: ENERGY_CONFIG.HARVEST_COST,
+      energyCost: energy.HARVEST_COST,
       newLevel: xpResult.newLevel,
       newXp: xpResult.newXp,
       reputationGained: xpResult.reputationGained,
@@ -418,7 +440,10 @@ export interface ClearPlotOutput {
 
 // Xử lý cuốc dọn ô đất có cây bị héo úa (WITHERED) để đưa về ô đất trống EMPTY
 export class ClearPlotUseCase {
-  constructor(private readonly repo: FarmingRepository) {}
+  constructor(
+    private readonly repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {}
 
   async execute(input: ClearPlotInput): Promise<ClearPlotOutput> {
     const data = await this.repo.getPlot(input.playerId, input.plotIndex);
@@ -442,16 +467,17 @@ export class ClearPlotUseCase {
       );
     }
 
-    if (player.energy < ENERGY_CONFIG.CLEAR_WITHERED_COST) {
+    const { data: energy } = await this.config.get("energy");
+    if (player.energy < energy.CLEAR_WITHERED_COST) {
       throw new ValidationError(
-        "Không đủ thể lực để dọn dẹp ô đất (Cần 1 thể lực)",
+        `Không đủ thể lực để dọn dẹp ô đất (Cần ${energy.CLEAR_WITHERED_COST} thể lực)`,
       );
     }
 
     return this.repo.clearPlot({
       playerId: input.playerId,
       plotIndex: input.plotIndex,
-      energyCost: ENERGY_CONFIG.CLEAR_WITHERED_COST,
+      energyCost: energy.CLEAR_WITHERED_COST,
     });
   }
 }
