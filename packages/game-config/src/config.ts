@@ -282,6 +282,41 @@ const HomeSchema = z.object({
     .superRefine(ascendingBy("level")),
 });
 
+// Bếp (task 24): công thức theo mã món; mỗi nguyên liệu là 1 nhóm mã thay thế được cho nhau
+const CookingSchema = z.object({
+  stoves: pos,
+  recipes: z
+    .record(
+      z.object({
+        code: z.string().min(1),
+        name: z.string().min(1),
+        unlockLevel: pos,
+        ingredients: z
+          .array(
+            z.object({
+              codes: z.array(z.string().min(1)).min(1),
+              quantity: pos,
+            }),
+          )
+          .min(1),
+        cookSeconds: pos,
+        // Không món nào hồi quá 30 Thể lực (trang 27 mục 4.1)
+        energy: pos.max(30),
+        sellXu: int,
+        xp: int,
+      }),
+    )
+    .superRefine((all, ctx) => {
+      for (const [key, r] of Object.entries(all))
+        if (r.code !== key)
+          ctx.addIssue({
+            code: "custom",
+            path: [key, "code"],
+            message: "code phải trùng key",
+          });
+    }),
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -302,6 +337,7 @@ export const CONFIG_SCHEMAS = {
   care: CareSchema,
   food: FoodSchema,
   home: HomeSchema,
+  cooking: CookingSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

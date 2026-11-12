@@ -13,6 +13,7 @@ import {
   GameplayConfig,
   VersionedConfig,
   findShopIdClashes,
+  findUnknownIngredients,
   parseConfigPayload,
 } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -139,6 +140,24 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       );
   }
 
+  // Công thức nấu phụ thuộc mã nông sản/sản phẩm chuồng: publish domain nào trong 3 cũng so với 2 domain kia
+  private async assertIngredientsExist(domain: ConfigDomain, data: unknown) {
+    if (domain !== "cooking" && domain !== "crops" && domain !== "livestock")
+      return;
+    const cur = async <D extends "cooking" | "crops" | "livestock">(d: D) =>
+      domain === d ? (data as GameplayConfig[D]) : (await this.get(d)).data;
+    const [cooking, crops, livestock] = await Promise.all([
+      cur("cooking"),
+      cur("crops"),
+      cur("livestock"),
+    ]);
+    const unknown = findUnknownIngredients(cooking, crops, livestock);
+    if (unknown.length)
+      throw new BadRequestException(
+        `Công thức dùng nguyên liệu không có thật: ${unknown.join(", ")}`,
+      );
+  }
+
   // Loài đã mở có thể đang được nuôi: gỡ khỏi config thì chuồng của người chơi không quyết toán được
   private async assertKeepsSpecies(domain: ConfigDomain, data: unknown) {
     if (domain !== "livestock") return;
@@ -166,6 +185,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     const data = parseConfigPayload(domain, payload);
     await this.assertNoShopIdClash(domain, data);
     await this.assertKeepsSpecies(domain, data);
+    await this.assertIngredientsExist(domain, data);
     const row = await this.prisma.$transaction(async (tx) => {
       const last = await tx.configVersion.findFirst({
         where: { domain },

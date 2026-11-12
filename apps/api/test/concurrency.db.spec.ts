@@ -4,6 +4,8 @@ import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { HomeService } from "../src/modules/home/home.service";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShopService } from "../src/modules/shop/shop.service";
+import { KitchenService } from "../src/modules/kitchen/kitchen.service";
+import { addInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, STARTING_STATE } from "@avoria/game-config";
@@ -20,6 +22,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   const shop = new ShopService(p, config);
   const home = new HomeService(p, config);
   const inventory = new InventoryService(p, config);
+  const kitchen = new KitchenService(p, config);
   const tag = "itest" + Date.now();
   let playerId = "";
   let accountId = "";
@@ -311,6 +314,97 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       await p.configVersion.deleteMany({ where: { domain } });
     }
   }, 30_000);
+
+  it("bếp: cần nhà cấp 3; nấu trừ nguyên liệu (trứng vịt thay trứng gà), hủy trả đủ", async () => {
+    await p.player.update({
+      where: { id: playerId },
+      data: { level: 15, inventoryCapacity: 100 },
+    });
+    const inv = (await config.get("inventory")).data;
+    const crops = (await config.get("crops")).data;
+    const ls = (await config.get("livestock")).data;
+    await p.$transaction(async (tx) => {
+      // Giá lấy đúng từ config để không ghi đè giá thật trong item_definitions
+      for (const [code, type, price] of [
+        ["prod_duck_egg", "MATERIAL", ls.DUCK!.product!.sellXu],
+        ["crop_carrot", "CROP", crops.seed_carrot.sellXuPerUnit],
+        ["crop_corn", "CROP", crops.seed_corn.sellXuPerUnit],
+      ] as const)
+        await addInventoryItem(
+          tx,
+          playerId,
+          { code, name: code, type, sellPriceGold: price },
+          2,
+          inv,
+        );
+    });
+    const count = (code: string) =>
+      p.inventoryItem
+        .aggregate({
+          where: { playerId, itemDefinition: { code } },
+          _sum: { quantity: true },
+        })
+        .then((r) => r._sum.quantity ?? 0);
+
+    // Bỏ trứng gà còn từ test chuồng để nhóm "Trứng" phải lấy trứng vịt
+    await p.inventoryItem.deleteMany({
+      where: { playerId, itemDefinition: { code: "prod_egg" } },
+    });
+    await p.home.update({ where: { playerId }, data: { houseLevel: 2 } });
+    await expect(
+      kitchen.cook(playerId, "dish_egg_carrot", "ck-0"),
+    ).rejects.toThrow(/Chưa có bếp/);
+    await p.home.update({ where: { playerId }, data: { houseLevel: 3 } });
+
+    const [egg0, carrot0] = [
+      await count("prod_duck_egg"),
+      await count("crop_carrot"),
+    ];
+    const started = await kitchen.cook(playerId, "dish_egg_carrot", "ck-1");
+    expect(started).toMatchObject({
+      stove: 0,
+      consumed: { prod_duck_egg: 1, crop_carrot: 1 },
+    });
+    expect(await count("prod_duck_egg")).toBe(egg0 - 1);
+    await kitchen.cancel(playerId, 0, "cc-1");
+    expect(await count("prod_duck_egg")).toBe(egg0);
+    expect(await count("crop_carrot")).toBe(carrot0);
+  }, 30_000);
+
+  it("bếp: túi đầy thì món nằm lại trong lò; nhận được món + XP; ăn món qua eatFood", async () => {
+    const t0 = new Date();
+    await kitchen.cook(playerId, "dish_grilled_corn", "ck-2", t0);
+    const done = new Date(t0.getTime() + 61_000);
+    await expect(kitchen.collect(playerId, 0, "cl-0", t0)).rejects.toThrow(
+      /chưa chín/,
+    );
+    await p.player.update({
+      where: { id: playerId },
+      data: { inventoryCapacity: 0 },
+    });
+    await expect(kitchen.collect(playerId, 0, "cl-1", done)).rejects.toThrow(
+      /Túi đồ đã đầy/,
+    );
+    expect(await p.cookingJob.count({ where: { playerId } })).toBe(1);
+
+    await p.player.update({
+      where: { id: playerId },
+      data: { inventoryCapacity: 100, energy: 10, energyUpdatedAt: new Date() },
+    });
+    const before = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    expect(await kitchen.collect(playerId, 0, "cl-2", done)).toMatchObject({
+      dish: "dish_grilled_corn",
+      xpGained: 15,
+    });
+    const after = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    expect(after.currentXp !== before.currentXp || after.level > before.level).toBe(true);
+    expect(await p.cookingJob.count({ where: { playerId } })).toBe(0);
+
+    await inventory.eatItem(playerId, "dish_grilled_corn", "eat-dish");
+    const fed = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    expect(fed.energy).toBeGreaterThan(10);
+  }, 30_000);
+
 });
 
 describe.skipIf(!RUN)("DB đăng ký", () => {

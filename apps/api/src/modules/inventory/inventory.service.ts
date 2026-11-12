@@ -28,11 +28,14 @@ export class InventoryService {
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const [{ data: energy }, { data: food }] = await Promise.all([
-      this.config.get("energy"),
-      this.config.get("food"),
-    ]);
-    const gain = food.raw[itemCode];
+    const [{ data: energy }, { data: food }, { data: cooking }] =
+      await Promise.all([
+        this.config.get("energy"),
+        this.config.get("food"),
+        this.config.get("cooking"),
+      ]);
+    // Món nấu chín cũng qua eatFood: chung trần ăn/ngày và thời gian tiêu hóa
+    const gain = food.raw[itemCode] ?? cooking.recipes[itemCode]?.energy;
     if (!gain) {
       throw new BadRequestException(
         `Vật phẩm này không ăn sống được: ${itemCode}`,

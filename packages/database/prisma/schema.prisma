@@ -75,6 +75,7 @@ model Player {
   questProgress      QuestProgress[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
+  cookingJobs        CookingJob[]
 
   @@map("players")
 }
@@ -398,4 +399,21 @@ model BuildJob {
 
   @@index([playerId])
   @@map("build_jobs")
+}
+
+// Món đang nấu trong lò (task 24). Nhận món hoặc hủy thì xóa dòng; mỗi lò tối đa 1 món
+model CookingJob {
+  id         String   @id @default(uuid())
+  playerId   String   @map("player_id")
+  stove      Int // 0..stoves-1
+  recipeCode String   @map("recipe_code")
+  consumed   Json // { mã: số lượng } đã lấy khỏi túi, để hủy thì trả đúng 100%
+  result     Json // món, giá bán, Thể lực, XP chốt lúc bắt đầu nấu: đổi config không đổi món đang nấu
+  startedAt  DateTime @default(now()) @map("started_at")
+  finishAt   DateTime @map("finish_at")
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, stove])
+  @@map("cooking_jobs")
 }

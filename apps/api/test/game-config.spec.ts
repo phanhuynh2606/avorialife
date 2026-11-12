@@ -144,6 +144,24 @@ describe("GameConfigService", () => {
     expect((await service.get("livestock")).version).toBe(1);
   });
 
+  it("refuses a recipe that uses an ingredient nobody can produce", async () => {
+    const { service } = await setup();
+    const c = DEFAULT_GAMEPLAY_CONFIG.cooking;
+    const bad = {
+      ...c,
+      recipes: {
+        ...c.recipes,
+        dish_grilled_corn: {
+          ...c.recipes.dish_grilled_corn,
+          ingredients: [{ codes: ["crop_banana"], quantity: 1 }],
+        },
+      },
+    };
+    await expect(service.publish("cooking", bad)).rejects.toThrow(
+      /crop_banana/,
+    );
+  });
+
   it("snapshot returns every domain with a combined CONFIG_VERSION", async () => {
     const { service } = await setup();
     const snap = await service.snapshot();

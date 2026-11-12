@@ -68,6 +68,12 @@ export const ApiRoutes = {
     UPGRADE: "upgrade",
     MOVE: "move",
   },
+  KITCHEN: {
+    BASE: "v1/kitchen",
+    COOK: "cook",
+    COLLECT: "collect",
+    CANCEL: "cancel",
+  },
 } as const;
 
 export const PlayerIdSchema = z.string().uuid();
@@ -241,6 +247,10 @@ export const BuyAnimalRequestSchema = z.object({
   species: z.enum(["CHICKEN", "DUCK", "COW", "PIG", "FISH"]),
 });
 export type BuyAnimalRequest = z.infer<typeof BuyAnimalRequestSchema>;
+export const CookRequestSchema = z.object({ recipeCode: z.string().min(1) });
+export type CookRequest = z.infer<typeof CookRequestSchema>;
+export const StoveRequestSchema = z.object({ stove: z.number().int().min(0) });
+export type StoveRequest = z.infer<typeof StoveRequestSchema>;
 export const BarnRequestSchema = z.object({ type: BarnTypeSchema });
 export type BarnRequest = z.infer<typeof BarnRequestSchema>;
 export const BuyFeedRequestSchema = z.object({

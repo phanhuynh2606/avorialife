@@ -9,6 +9,7 @@ import { LivestockModule } from "./modules/livestock/livestock.module";
 import { GameConfigModule } from "./modules/game-config/game-config.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
 import { HomeModule } from "./modules/home/home.module";
+import { KitchenModule } from "./modules/kitchen/kitchen.module";
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { HomeModule } from "./modules/home/home.module";
     LivestockModule,
     InventoryModule,
     HomeModule,
+    KitchenModule,
   ],
   controllers: [HealthController],
 })
