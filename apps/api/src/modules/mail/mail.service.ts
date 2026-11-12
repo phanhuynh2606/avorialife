@@ -22,7 +22,7 @@ const NEVER_EXPIRES = new Date("9999-12-31T00:00:00Z");
 
 // Nguồn gửi thư; ADMIN (bồi thường) giữ lâu hơn
 export type MailKind =
-  "SYSTEM" | "ADMIN" | "GIFTCODE" | "MARKET" | "EVENT" | "GIFT";
+  "SYSTEM" | "ADMIN" | "GIFTCODE" | "MARKET" | "EVENT" | "GIFT" | "COMEBACK";
 
 export interface MailItem extends ItemDefInput {
   quantity: number;
@@ -159,7 +159,9 @@ export class MailService {
           ? "GIFTCODE"
           : mail.kind === "ADMIN"
             ? "ADMIN_ADJUST"
-            : "MAIL_CLAIM",
+            : mail.kind === "COMEBACK"
+              ? "COMEBACK"
+              : "MAIL_CLAIM",
         { type: "mail", id: mail.id },
         `mail:${mail.id}`,
       );

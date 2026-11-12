@@ -76,6 +76,19 @@ export const ApiRoutes = {
     COLLECT: "collect",
     CANCEL: "cancel",
   },
+  RETENTION: {
+    STATUS: "v1/retention",
+    LOGIN_CLAIM: "v1/login-reward/claim",
+    COLLECTION: "v1/collection",
+    TITLES: "v1/titles",
+    TITLE_ACTIVE: "v1/titles/active",
+  },
+  SOCIAL: {
+    FRIENDS: "v1/friends",
+    FARMS: "v1/farms",
+    BLOCKS: "v1/blocks",
+    GIFTS: "v1/gifts",
+  },
   GIFTCODES: {
     BASE: "v1/giftcodes",
     REDEEM: "redeem",
@@ -110,6 +123,11 @@ export const RegisterRequestSchema = z.object({
     .regex(
       /^[a-zA-Z0-9_]+$/,
       "Username chỉ được chứa chữ cái, số và dấu gạch dưới",
+    )
+    // Tiền tố npc_ dành cho vườn NPC (vd. vườn Bà Tư của nhiệm vụ S04)
+    .refine(
+      (u) => !u.toLowerCase().startsWith("npc_"),
+      "Username không được bắt đầu bằng npc_",
     ),
   displayName: z.string().min(2).max(32),
 });
@@ -256,6 +274,33 @@ export const QuestClaimRequestSchema = z.object({
   questCode: z.string().min(1),
 });
 export type QuestClaimRequest = z.infer<typeof QuestClaimRequestSchema>;
+
+export const ActiveTitleSchema = z.object({
+  code: z.string().min(1).nullable(),
+});
+export type ActiveTitle = z.infer<typeof ActiveTitleSchema>;
+
+// ---------------- Xã hội (task 56) ----------------
+export const UsernameRequestSchema = z.object({
+  username: z.string().trim().min(3).max(24),
+});
+export type UsernameRequest = z.infer<typeof UsernameRequestSchema>;
+export const FriendRespondSchema = z.object({
+  playerId: z.string().uuid(),
+  accept: z.boolean(),
+});
+export type FriendRespond = z.infer<typeof FriendRespondSchema>;
+export const FarmHelpSchema = z.object({
+  plotIndex: z.number().int().min(0).default(0),
+  action: z.enum(["WATER", "CURE_BUG", "WEED"]).default("WATER"),
+});
+export type FarmHelp = z.infer<typeof FarmHelpSchema>;
+export const GiftSendSchema = z.object({
+  username: z.string().trim().min(3).max(24),
+  itemCode: z.string().min(1),
+  quantity: z.number().int().positive(),
+});
+export type GiftSend = z.infer<typeof GiftSendSchema>;
 
 export const GiftcodeRedeemRequestSchema = z.object({
   code: z.string().trim().min(1).max(32),

@@ -189,6 +189,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
   public async carePlot(params: {
     playerId: string;
+    actorId?: string;
     plotIndex: number;
     action: CropCareAction;
     energyCost: number;
@@ -205,15 +206,16 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
+        const actor = params.actorId ?? params.playerId;
         await changeEnergy(
           tx,
-          params.playerId,
+          actor,
           -params.energyCost,
           await this.energyCfg(),
         );
         const { player: updatedPlayer } = await grantXp(
           tx,
-          params.playerId,
+          actor,
           params.xpGained,
         );
 

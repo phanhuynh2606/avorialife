@@ -60,6 +60,9 @@ model Player {
 
   // System & Social Tracking
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
+  // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
+  lastComebackAt DateTime? @map("last_comeback_at")
+  activeTitle    String?   @map("active_title")
   spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
   chatMutedUntil DateTime? @map("chat_muted_until") // Quản trị chat công cộng
 
@@ -76,6 +79,15 @@ model Player {
   npcAffinity        NpcAffinity[]
   mails              Mail[]
   giftRedemptions    GiftCodeRedemption[]
+  friendsA           Friendship[]       @relation("FriendA")
+  friendsB           Friendship[]       @relation("FriendB")
+  blocking           PlayerBlock[]      @relation("Blocker")
+  blockedBy          PlayerBlock[]      @relation("Blocked")
+  farmVisitsOwned    FarmInteraction[]  @relation("FarmOwner")
+  farmVisitsMade     FarmInteraction[]  @relation("FarmActor")
+  loginReward        LoginReward?
+  collection         CollectionEntry[]
+  titles             PlayerTitle[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -142,6 +154,8 @@ enum LedgerReason {
   MARKET_BUY
   ADMIN_ADJUST
   MAIL_CLAIM
+  LOGIN_REWARD
+  COMEBACK
 }
 
 enum Currency {
@@ -544,4 +558,84 @@ model AuditLog {
   @@index([createdAt(sort: Desc)])
   @@index([targetType, targetId])
   @@map("audit_logs")
+}
+
+// Bạn bè (M12, PD-28): 1 dòng mỗi cặp, playerA < playerB (đã sắp thứ tự) để không trùng chiều
+enum FriendshipState {
+  PENDING
+  ACCEPTED
+}
+
+model Friendship {
+  playerAId   String          @map("player_a")
+  playerA     Player          @relation("FriendA", fields: [playerAId], references: [id], onDelete: Cascade)
+  playerBId   String          @map("player_b")
+  playerB     Player          @relation("FriendB", fields: [playerBId], references: [id], onDelete: Cascade)
+  state       FriendshipState @default(PENDING)
+  requestedBy String          @map("requested_by")
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  @@id([playerAId, playerBId])
+  @@index([playerBId])
+  @@map("friendships")
+}
+
+model PlayerBlock {
+  blockerId String   @map("blocker_id")
+  blocker   Player   @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String   @map("blocked_id")
+  blocked   Player   @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([blockerId, blockedId])
+  @@map("player_blocks")
+}
+
+// Nhật ký vườn (M13): thăm/giúp/thả tim/tặng quà; giới hạn mỗi ngày đếm trên bảng này
+model FarmInteraction {
+  id        String   @id @default(uuid())
+  ownerId   String   @map("owner_id")
+  owner     Player   @relation("FarmOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  actorId   String   @map("actor_id")
+  actor     Player   @relation("FarmActor", fields: [actorId], references: [id], onDelete: Cascade)
+  kind      String
+  detail    Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([actorId, kind, createdAt])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("farm_interactions")
+}
+
+// Giữ chân (M19, PD-26/27/29)
+// Quà đăng nhập cộng dồn: không đứt chuỗi khi nghỉ; dayIndex 0..6 rồi quay vòng
+model LoginReward {
+  playerId     String  @id @map("player_id")
+  player       Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  dayIndex     Int     @default(0) @map("day_index")
+  lastClaimDay String? @map("last_claim_day")
+
+  @@map("login_rewards")
+}
+
+// Sổ sưu tập: lần đầu có được + số lượng đã thu
+model CollectionEntry {
+  playerId String   @map("player_id")
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  itemCode String   @map("item_code")
+  firstAt  DateTime @default(now()) @map("first_at")
+  count    Int      @default(0)
+
+  @@id([playerId, itemCode])
+  @@map("collection_entries")
+}
+
+model PlayerTitle {
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  titleCode String   @map("title_code")
+  earnedAt  DateTime @default(now()) @map("earned_at")
+
+  @@id([playerId, titleCode])
+  @@map("player_titles")
 }

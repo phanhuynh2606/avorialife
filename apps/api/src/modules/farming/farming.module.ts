@@ -14,5 +14,7 @@ import { PrismaFarmingRepository } from "./repositories/prisma-farming.repositor
       useFactory: () => getDatabaseClient(),
     },
   ],
+  // Social dùng lại luật chăm sóc đất cho giúp vườn bạn
+  exports: [PrismaFarmingRepository],
 })
 export class FarmingModule {}

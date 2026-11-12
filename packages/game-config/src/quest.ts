@@ -86,6 +86,7 @@ interface StoryInput {
   deliver?: { itemCode: string; quantity: number }[];
   rewardXu: number;
   rewardXp: number;
+  title?: string;
 }
 
 export const TUTORIAL_QUESTS: QuestDefInput[] = [
@@ -191,7 +192,6 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
     target: 5,
     group: "social",
     minLevel: 4,
-    enabled: false,
   },
   {
     code: "d_tree",
@@ -492,6 +492,7 @@ export const STORY_QUESTS: StoryInput[] = [
     objectives: [{ event: "npc_talk", target: 1, filter: "co_hoa" }],
     rewardXu: 1000,
     rewardXp: 0,
+    title: "phu_nong",
   },
 ];
 

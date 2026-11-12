@@ -14,6 +14,8 @@ import { OrdersModule } from "./modules/orders/orders.module";
 import { MailModule } from "./modules/mail/mail.module";
 import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { SocialModule } from "./modules/social/social.module";
+import { RetentionModule } from "./modules/retention/retention.module";
 
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { AdminModule } from "./modules/admin/admin.module";
     MailModule,
     GiftcodeModule,
     AdminModule,
+    SocialModule,
+    RetentionModule,
   ],
   controllers: [HealthController],
 })

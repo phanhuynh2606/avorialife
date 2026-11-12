@@ -19,6 +19,7 @@ import {
   settleBarn,
 } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
+import { recordCollection } from "../retention/retention.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import {
   addInventoryItem,
@@ -364,6 +365,7 @@ export class LivestockService {
                 p.code,
                 tx,
               );
+              await recordCollection(tx, playerId, p.code, n * p.quantity);
             }
             produce.forEach((a) => (a.pendingCycles = 0));
 
@@ -382,6 +384,13 @@ export class LivestockService {
               grown.length,
               grown[0]!.species,
               tx,
+            );
+            // Sổ sưu tập ghi thịt cả khi bán nguyên con (người chơi đã nuôi tới xuất chuồng)
+            await recordCollection(
+              tx,
+              playerId,
+              cfg.meat!.cut.code,
+              grown.length * cfg.meat!.cut.quantity,
             );
             if (mode === "WHOLE") {
               goldEarned = cfg.meat!.wholeXu * grown.length;

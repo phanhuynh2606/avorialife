@@ -1,0 +1,43 @@
+import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { ActiveTitle, ActiveTitleSchema, ApiRoutes } from "@avoria/contracts";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { JwtPayload } from "../auth/strategies/jwt.strategy";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { RetentionService } from "./retention.service";
+
+// Quà đăng nhập, hồi hương, sổ sưu tập, danh hiệu (PD-26/27/29). Nhận quà đăng nhập idempotent theo ngày nên không cần Idempotency-Key
+@Controller()
+@UseGuards(JwtAuthGuard)
+export class RetentionController {
+  constructor(private readonly retention: RetentionService) {}
+
+  // Client gọi khi mở game: cập nhật lần hoạt động cuối, gửi thư hồi hương nếu đủ điều kiện
+  @Get(ApiRoutes.RETENTION.STATUS)
+  public async status(@CurrentUser() u: JwtPayload) {
+    return this.retention.status(u.playerId);
+  }
+
+  @Post(ApiRoutes.RETENTION.LOGIN_CLAIM)
+  public async claim(@CurrentUser() u: JwtPayload) {
+    return this.retention.claimLogin(u.playerId);
+  }
+
+  @Get(ApiRoutes.RETENTION.COLLECTION)
+  public async collection(@CurrentUser() u: JwtPayload) {
+    return this.retention.collection(u.playerId);
+  }
+
+  @Get(ApiRoutes.RETENTION.TITLES)
+  public async titles(@CurrentUser() u: JwtPayload) {
+    return this.retention.titles(u.playerId);
+  }
+
+  @Post(ApiRoutes.RETENTION.TITLE_ACTIVE)
+  public async setTitle(
+    @CurrentUser() u: JwtPayload,
+    @Body(new ZodValidationPipe(ActiveTitleSchema)) b: ActiveTitle,
+  ) {
+    return this.retention.setActiveTitle(u.playerId, b.code);
+  }
+}

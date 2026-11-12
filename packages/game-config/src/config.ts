@@ -147,6 +147,8 @@ const StoryQuestSchema = z
       .default([]),
     rewardXu: int,
     rewardXp: int,
+    // Danh hiệu trao khi trả nhiệm vụ (vd. S20 → Phú Nông)
+    title: z.string().min(1).optional(),
   })
   .refine((s) => s.objectives.length + s.deliver.length > 0, {
     message: "Nhiệm vụ cốt truyện cần ít nhất 1 mục tiêu hoặc 1 món giao",
@@ -371,6 +373,52 @@ const OrderRewardSchema = z.object({
   xpBase: int,
   xpPerLevel: int,
 });
+// Phần thưởng giữ chân: Xu, đồ theo mã (hạt/phân), hoặc N hạt giống cao nhất đã mở theo cấp
+const RewardSchema = z.object({
+  xu: int.default(0),
+  items: z
+    .array(z.object({ code: z.string().min(1), quantity: pos }))
+    .default([]),
+  bestSeeds: int.default(0),
+});
+
+// Quà đăng nhập 7 ngày, hồi hương, sổ sưu tập, danh hiệu (PD-26/27/29)
+const RetentionSchema = z.object({
+  loginRewards: z.array(RewardSchema).length(7),
+  comeback: z.object({
+    shortMinDays: pos,
+    longMinDays: pos,
+    cooldownDays: pos,
+    short: RewardSchema,
+    long: RewardSchema,
+    letter: z.string().min(1),
+  }),
+  titles: z
+    .array(z.object({ code: z.string().min(1), name: z.string().min(1) }))
+    .min(1),
+  // count = 0 nghĩa là đủ cả trang
+  collectionMilestones: z.array(
+    z.object({
+      page: z.enum(["crops", "livestock", "dishes"]),
+      count: int,
+      title: z.string().min(1),
+    }),
+  ),
+});
+
+// Xã hội (PD-28): bạn bè, giúp vườn, thả tim, tặng quà
+const SocialSchema = z.object({
+  unlockLevel: pos,
+  maxFriends: pos,
+  helpXp: int,
+  helpsPerDay: pos,
+  helpsPerFarmPerDay: pos,
+  heartsPerDay: pos,
+  giftSendPerDay: pos,
+  giftReceivePerDay: pos,
+  giftMaxQuantity: pos,
+});
+
 // Hộp thư (PD-15): số ngày giữ thư trước khi hết hạn
 const MailSchema = z.object({
   expireDays: pos,
@@ -411,6 +459,8 @@ export const CONFIG_SCHEMAS = {
   cooking: CookingSchema,
   orders: OrdersSchema,
   mail: MailSchema,
+  social: SocialSchema,
+  retention: RetentionSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

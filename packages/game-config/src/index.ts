@@ -592,4 +592,54 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   cooking: COOKING_CONFIG,
   orders: ORDERS_CONFIG,
   mail: { expireDays: 30, adminExpireDays: 90 },
+  social: {
+    unlockLevel: 4,
+    maxFriends: 100,
+    helpXp: 5,
+    helpsPerDay: 20,
+    helpsPerFarmPerDay: 5,
+    heartsPerDay: 10,
+    giftSendPerDay: 5,
+    giftReceivePerDay: 10,
+    giftMaxQuantity: 5,
+  },
+  // ponytail: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
+  retention: {
+    loginRewards: [
+      { xu: 50, items: [], bestSeeds: 0 },
+      { xu: 0, items: [{ code: "fert_basic", quantity: 5 }], bestSeeds: 0 },
+      { xu: 100, items: [], bestSeeds: 0 },
+      { xu: 0, items: [], bestSeeds: 10 },
+      { xu: 100, items: [], bestSeeds: 0 },
+      { xu: 0, items: [{ code: "fert_premium", quantity: 3 }], bestSeeds: 0 },
+      { xu: 0, items: [], bestSeeds: 0 },
+    ],
+    comeback: {
+      shortMinDays: 3,
+      longMinDays: 7,
+      cooldownDays: 14,
+      short: {
+        xu: 200,
+        items: [{ code: "fert_basic", quantity: 5 }],
+        bestSeeds: 0,
+      },
+      long: {
+        xu: 500,
+        items: [{ code: "fert_premium", quantity: 10 }],
+        bestSeeds: 10,
+      },
+      letter:
+        "Con đi đâu lâu dữ vậy? Con Mực nhớ con lắm. Vườn bà coi giùm rồi, về trồng lại đi con.",
+    },
+    titles: [
+      { code: "tay_cuoc_moi", name: "Tay Cuốc Mới" },
+      { code: "chu_trai", name: "Chủ Trại" },
+      { code: "sat_ca_ben_sen", name: "Sát Cá Bến Sen" },
+      { code: "phu_nong", name: "Phú Nông" },
+    ],
+    collectionMilestones: [
+      { page: "crops", count: 5, title: "tay_cuoc_moi" },
+      { page: "livestock", count: 0, title: "chu_trai" },
+    ],
+  },
 };

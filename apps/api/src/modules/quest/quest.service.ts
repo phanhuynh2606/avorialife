@@ -300,8 +300,33 @@ export class QuestService {
       deliver: def.deliver,
       rewardXu: def.rewardXu,
       rewardXp: def.rewardXp,
+      title: def.title ?? null,
       dialog: STORY_DIALOG[def.code] ?? null,
     };
+  }
+
+  /** Cốt truyện đang nhận có mục tiêu (event, filter) chưa xong không — vd. được giúp vườn Bà Tư khi đang làm S04. */
+  public async hasOpenObjective(
+    playerId: string,
+    event: QuestEvent,
+    filter: string,
+  ) {
+    const quest = await this.questConfig(new Date());
+    const row = await this.prisma.questProgress.findFirst({
+      where: {
+        playerId,
+        periodKey: ONCE,
+        state: "ACTIVE",
+        questCode: { in: quest.story.map((s) => s.code) },
+      },
+    });
+    const def = row && quest.story.find((s) => s.code === row.questCode);
+    return !!def?.objectives.some(
+      (o, i) =>
+        o.event === event &&
+        o.filter === filter &&
+        (row!.steps[i] ?? 0) < o.target,
+    );
   }
 
   // Nhận nhiệm vụ cốt truyện kế tiếp: chỉ từ lúc nhận mới đếm tiến độ
@@ -460,6 +485,12 @@ export class QuestService {
           create: { playerId, npcCode: story.npc, points: 1 },
           update: { points: { increment: 1 } },
         });
+        if (story.title)
+          await tx.playerTitle.upsert({
+            where: { playerId_titleCode: { playerId, titleCode: story.title } },
+            create: { playerId, titleCode: story.title },
+            update: {},
+          });
       }
 
       const wallet = await applyLedger(

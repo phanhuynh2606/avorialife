@@ -1,0 +1,17 @@
+import { Module } from "@nestjs/common";
+import { getDatabaseClient, PrismaClient } from "@avoria/database";
+import { AuthModule } from "../auth/auth.module";
+import { QuestModule } from "../quest/quest.module";
+import { FarmingModule } from "../farming/farming.module";
+import { SocialController } from "./social.controller";
+import { SocialService } from "./social.service";
+
+@Module({
+  imports: [AuthModule, QuestModule, FarmingModule],
+  controllers: [SocialController],
+  providers: [
+    SocialService,
+    { provide: PrismaClient, useFactory: () => getDatabaseClient() },
+  ],
+})
+export class SocialModule {}

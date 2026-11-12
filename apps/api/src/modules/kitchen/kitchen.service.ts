@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
 import { QuestEvents } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
+import { recordCollection } from "../retention/retention.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -180,6 +181,7 @@ export class KitchenService {
           inv,
         );
         await tx.cookingJob.delete({ where: { id: job.id } });
+        await recordCollection(tx, playerId, dish.code, 1);
         const { player } = await grantXp(tx, playerId, dish.xp);
         return {
           stove,

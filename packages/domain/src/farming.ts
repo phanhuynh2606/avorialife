@@ -76,6 +76,8 @@ export interface FarmingRepository {
 
   carePlot(params: {
     playerId: string;
+    /** Người trả Thể lực và nhận XP; mặc định là chủ vườn. */
+    actorId?: string;
     plotIndex: number;
     action: CropCareAction;
     energyCost: number;
@@ -232,6 +234,9 @@ export interface CarePlotInput {
   playerId: string;
   plotIndex: number;
   action: CropCareAction;
+  /** Giúp vườn bạn (PD-28): người giúp trả Thể lực và nhận XP, ô đất của playerId được chăm. */
+  helperId?: string;
+  helperXp?: number;
 }
 
 export interface CarePlotOutput {
@@ -275,7 +280,8 @@ export class CarePlotUseCase {
       );
     }
 
-    if (player.energy < energy.CARE_PLOT_COST) {
+    // Người giúp: Thể lực của người giúp được kiểm khi trừ (changeEnergy), không phải của chủ vườn
+    if (!input.helperId && player.energy < energy.CARE_PLOT_COST) {
       throw new ValidationError(
         `Không đủ thể lực để chăm sóc cây trồng (Cần ${energy.CARE_PLOT_COST} thể lực)`,
       );
@@ -307,12 +313,14 @@ export class CarePlotUseCase {
         );
     }
 
+    const xpGained = input.helperXp ?? energy.CARE_PLOT_XP;
     const result = await this.repo.carePlot({
       playerId: input.playerId,
+      actorId: input.helperId,
       plotIndex: input.plotIndex,
       action: input.action,
       energyCost: energy.CARE_PLOT_COST,
-      xpGained: energy.CARE_PLOT_XP,
+      xpGained,
       harvestDueAt,
       expectedDueAt: harvestDueAt
         ? (plot.harvestDueAt ?? undefined)
@@ -321,7 +329,7 @@ export class CarePlotUseCase {
 
     return {
       ...result,
-      xpGained: energy.CARE_PLOT_XP,
+      xpGained,
     };
   }
 }

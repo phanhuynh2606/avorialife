@@ -21,6 +21,12 @@ import {
   hashPassword,
   totp,
 } from "../src/modules/admin/admin-crypto";
+import { SocialService } from "../src/modules/social/social.service";
+import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
+import {
+  RetentionService,
+  recordCollection,
+} from "../src/modules/retention/retention.service";
 import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -32,7 +38,6 @@ import {
   orderGoods,
 } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
-import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 
 // Test với Postgres thật cho các luồng đồng thời (khóa dòng, UNIQUE). Chạy: RUN_DB_TESTS=1 pnpm test
 const RUN = !!process.env["RUN_DB_TESTS"];
@@ -780,6 +785,196 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await p.giftCode.delete({ where: { id: g.id } });
     await p.auditLog.deleteMany({ where: { actorId: row.id } });
     await p.adminUser.delete({ where: { id: row.id } });
+  }, 60_000);
+
+  it("xã hội: kết bạn, chặn, thăm, giúp vườn (chăm ô của bạn, người giúp trả TL + nhận XP), giới hạn ngày, tặng quà qua Hộp thư", async () => {
+    const social = new SocialService(
+      p,
+      config,
+      new QuestService(p, config),
+      new PrismaFarmingRepository(p, config),
+    );
+    const mail = new MailService(p, config);
+    const me = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    const acc2 = await p.account.create({
+      data: { email: `${tag}-f@t.dev`, passwordHash: "x" },
+    });
+    const friend = await p.player.create({
+      data: {
+        accountId: acc2.id,
+        username: `${tag}f`.slice(0, 24),
+        displayName: "Bạn",
+        level: 5,
+      },
+    });
+    const home2 = await p.home.create({ data: { playerId: friend.id } });
+    await p.farmPlot.create({
+      data: {
+        homeId: home2.id,
+        plotIndex: 0,
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: new Date(),
+        harvestDueAt: new Date(Date.now() + 3600_000),
+      },
+    });
+
+    // Chưa là bạn: không giúp được; mời → bên kia chấp nhận
+    await expect(
+      social.help(playerId, friend.username, 0, "WATER"),
+    ).rejects.toThrow(/bạn bè/);
+    expect(await social.request(playerId, friend.username)).toEqual({
+      state: "PENDING",
+    });
+    expect(await social.respond(friend.id, playerId, true)).toEqual({
+      state: "ACCEPTED",
+    });
+    expect((await social.friends(playerId)).friends.map((f) => f.id)).toEqual([
+      friend.id,
+    ]);
+
+    const visit = await social.visit(playerId, friend.username);
+    expect(visit.plots).toHaveLength(1);
+    expect(visit).not.toHaveProperty("owner.gold");
+
+    const xpBefore = (
+      await p.player.findUniqueOrThrow({ where: { id: playerId } })
+    ).currentXp;
+    const res = await social.help(playerId, friend.username, 0, "WATER");
+    expect(res.xpGained).toBe(5);
+    expect(
+      (await p.farmPlot.findFirstOrThrow({ where: { homeId: home2.id } }))
+        .hasWater,
+    ).toBe(true);
+    expect(
+      (await p.player.findUniqueOrThrow({ where: { id: playerId } })).currentXp,
+    ).toBeGreaterThan(xpBefore);
+    // Tưới lại ô đã tưới: lỗi, lượt giúp được trả lại
+    await expect(
+      social.help(playerId, friend.username, 0, "WATER"),
+    ).rejects.toThrow();
+    expect(
+      await p.farmInteraction.count({
+        where: { actorId: playerId, kind: "HELP" },
+      }),
+    ).toBe(1);
+
+    await social.heart(playerId, friend.username);
+    await expect(social.heart(playerId, friend.username)).rejects.toThrow(
+      /giới hạn/,
+    );
+
+    // Tặng 2 Lúa Mì: trừ túi người gửi, người nhận nhận qua Hộp thư
+    const { data: inv } = await config.get("inventory");
+    await addInventoryItem(
+      p as any,
+      playerId,
+      { code: "crop_wheat", name: "Lúa Mì", type: "CROP", sellPriceGold: 5 },
+      2,
+      inv,
+    );
+    await expect(
+      social.gift(playerId, friend.username, "seed_wheat", 1),
+    ).rejects.toThrow(/nông sản thô/);
+    await social.gift(playerId, friend.username, "crop_wheat", 2);
+    const box = await mail.list(friend.id);
+    expect(box[0]).toMatchObject({ kind: "GIFT" });
+
+    // Chặn: mất bạn, không thăm được nữa
+    await social.block(friend.id, me.username);
+    expect((await social.friends(playerId)).friends).toHaveLength(0);
+    await expect(social.visit(playerId, friend.username)).rejects.toThrow(
+      /tương tác/,
+    );
+
+    // Vườn Bà Tư: không làm S04 thì không giúp được
+    await expect(
+      social.help(playerId, "npc_ba_tu", 0, "WATER"),
+    ).rejects.toThrow(/Chưa có việc/);
+    await p.account.delete({ where: { id: acc2.id } });
+  }, 60_000);
+
+  it("giữ chân: quà đăng nhập 1 lần/ngày, cộng dồn; hồi hương ≥ 7 ngày gửi thư + dọn cây héo, 1 lần/14 ngày; sổ sưu tập trao danh hiệu", async () => {
+    const r = new RetentionService(p, config);
+    const day1 = new Date("2026-12-01T03:00:00Z");
+    const before = await gold();
+    const c1 = await r.claimLogin(playerId, day1);
+    expect(c1).toMatchObject({ day: 1, xu: 50 });
+    expect(await gold()).toBe(before + 50n);
+    await expect(r.claimLogin(playerId, day1)).rejects.toThrow(/đã nhận/);
+    // Nghỉ 3 ngày vẫn nhận tiếp ngày 2 (không đứt chuỗi)
+    const c2 = await r.claimLogin(playerId, new Date("2026-12-04T03:00:00Z"));
+    expect(c2.day).toBe(2);
+    expect(c2.items[0]).toMatchObject({ code: "fert_basic", quantity: 5 });
+    await removeInventoryItem(p as any, playerId, "fert_basic", 5);
+
+    // Vắng 8 ngày: thư Bà Tư (dài) + cây héo được dọn
+    const home = await p.home.findUniqueOrThrow({ where: { playerId } });
+    await p.farmPlot.upsert({
+      where: { homeId_plotIndex: { homeId: home.id, plotIndex: 40 } },
+      create: {
+        homeId: home.id,
+        plotIndex: 40,
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: new Date(0),
+        harvestDueAt: new Date(0),
+      },
+      update: {
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: new Date(0),
+        harvestDueAt: new Date(0),
+      },
+    });
+    await p.player.update({
+      where: { id: playerId },
+      data: {
+        lastActiveAt: new Date(Date.now() - 8 * 86_400_000),
+        lastComebackAt: null,
+      },
+    });
+    const st = await r.status(playerId);
+    expect(st.comeback).toMatchObject({ long: true });
+    expect(
+      (
+        await p.farmPlot.findUniqueOrThrow({
+          where: { homeId_plotIndex: { homeId: home.id, plotIndex: 40 } },
+        })
+      ).status,
+    ).toBe("EMPTY");
+    const letter = await p.mail.findUniqueOrThrow({
+      where: { id: st.comeback!.mailId },
+    });
+    expect(letter).toMatchObject({ kind: "COMEBACK", title: "Thư của Bà Tư" });
+    await p.player.update({
+      where: { id: playerId },
+      data: { lastActiveAt: new Date(Date.now() - 8 * 86_400_000) },
+    });
+    expect((await r.status(playerId)).comeback).toBeNull();
+    await p.farmPlot.delete({
+      where: { homeId_plotIndex: { homeId: home.id, plotIndex: 40 } },
+    });
+
+    // 5 nông sản khác nhau → danh hiệu Tay Cuốc Mới, chọn hiển thị được
+    for (const code of [
+      "crop_wheat",
+      "crop_carrot",
+      "crop_corn",
+      "crop_tomato",
+      "crop_strawberry",
+    ])
+      await recordCollection(p, playerId, code, 2);
+    const col = await r.collection(playerId);
+    expect(col.milestones.find((m) => m.title === "tay_cuoc_moi")!.done).toBe(
+      true,
+    );
+    await expect(r.setActiveTitle(playerId, "phu_nong")).rejects.toThrow(
+      /Chưa có/,
+    );
+    expect(await r.setActiveTitle(playerId, "tay_cuoc_moi")).toEqual({
+      active: "tay_cuoc_moi",
+    });
   }, 60_000);
 
   it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {
