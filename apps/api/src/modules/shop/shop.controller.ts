@@ -29,9 +29,8 @@ export class ShopController {
 
   // Lấy danh sách hạt giống và vật phẩm bày bán
   @Get(ApiRoutes.SHOP.ITEMS)
-  public async getAvailableItems() {
-    const items = await this.shopService.getAvailableItems();
-    return items;
+  public async getAvailableItems(@CurrentUser() user: JwtPayload) {
+    return this.shopService.getAvailableItems(user.playerId);
   }
 
   // Mua hạt giống/vật phẩm bằng Xu hoặc Lượng

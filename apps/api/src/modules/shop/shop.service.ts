@@ -112,8 +112,18 @@ export class ShopService {
     ];
   }
 
-  public async getAvailableItems(now = new Date()) {
-    return (await this.catalog()).filter((o) => isOpen(o, now));
+  /** Suất đang mở; suất có giới hạn kèm số lượt người chơi đã mua để màn tiệm hiện "còn x/y". */
+  public async getAvailableItems(playerId?: string, now = new Date()) {
+    const open = (await this.catalog()).filter((o) => isOpen(o, now));
+    const limited = open.filter((o) => o.perPlayerLimit).map((o) => o.id);
+    if (!playerId || !limited.length) return open;
+    const rows = await this.prisma.shopOfferPurchase.findMany({
+      where: { playerId, offerId: { in: limited } },
+    });
+    const bought = new Map(rows.map((r) => [r.offerId, r.quantity]));
+    return open.map((o) =>
+      o.perPlayerLimit ? { ...o, bought: bought.get(o.id) ?? 0 } : o,
+    );
   }
 
   // Mua theo suất bán: trừ đúng loại tiền của suất, chặn suất hết hạn/tắt/vượt lượt

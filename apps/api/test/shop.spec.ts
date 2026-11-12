@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { DEFAULT_GAMEPLAY_CONFIG, testConfigReader } from "@avoria/game-config";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  findShopIdClashes,
+  parseConfigPayload,
+  testConfigReader,
+} from "@avoria/game-config";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 
@@ -335,7 +340,7 @@ describe("Suất bán shop_offers (task 41, ADR-030)", () => {
   it("suất sự kiện chỉ hiện và mua được trong thời gian mở", async () => {
     const service = new ShopService({} as any, offerCfg);
     const ids = async (at: Date) =>
-      (await service.getAvailableItems(at)).map((o) => o.id);
+      (await service.getAvailableItems(undefined, at)).map((o) => o.id);
     expect(await ids(now)).not.toContain("hat_tet");
     expect(await ids(new Date("2027-01-03T00:00:00Z"))).toContain("hat_tet");
     await expect(buy(fakeTx({}), "hat_tet", 1)).rejects.toThrow(/đã đóng/);
@@ -350,5 +355,62 @@ describe("Suất bán shop_offers (task 41, ADR-030)", () => {
     await buy(tx, "hat_tet", 2, tet);
     await expect(buy(tx, "hat_tet", 1, tet)).rejects.toThrow(/tối đa 2/);
     expect(tx.wallet.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("danh sách tiệm kèm số lượt đã mua của suất có giới hạn", async () => {
+    const prisma = {
+      shopOfferPurchase: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ offerId: "hat_tet", quantity: 1 }]),
+      },
+    };
+    const items = await new ShopService(
+      prisma as any,
+      offerCfg,
+    ).getAvailableItems("p_1", new Date("2027-01-03T00:00:00Z"));
+    expect(items.find((o) => o.id === "hat_tet")).toMatchObject({
+      perPlayerLimit: 2,
+      bought: 1,
+    });
+    expect(items.find((o) => o.id === "hat_xu")).not.toHaveProperty("bought");
+  });
+
+  it("schema chặn id khác key và ngày đóng trước ngày mở", () => {
+    const shop = (offers: any) => ({ ...DEFAULT_GAMEPLAY_CONFIG.shop, offers });
+    const base = {
+      itemCode: "hat",
+      name: "Mũ",
+      itemType: "FASHION",
+      currency: "GOLD",
+      price: 1,
+    };
+    expect(() =>
+      parseConfigPayload("shop", shop({ a: { ...base, id: "b" } })),
+    ).toThrow(/id phải trùng key/);
+    expect(() =>
+      parseConfigPayload(
+        "shop",
+        shop({
+          a: {
+            ...base,
+            id: "a",
+            startsAt: "2027-01-08T00:00:00.000Z",
+            endsAt: "2027-01-01T00:00:00.000Z",
+          },
+        }),
+      ),
+    ).toThrow(/endsAt phải sau startsAt/);
+  });
+
+  it("suất config trùng mã hạt/phân bị phát hiện", () => {
+    const { crops, care } = DEFAULT_GAMEPLAY_CONFIG;
+    expect(
+      findShopIdClashes(
+        { seed_wheat: {}, hat_xu: {} },
+        crops,
+        care.fertilizers,
+      ),
+    ).toEqual(["seed_wheat"]);
   });
 });

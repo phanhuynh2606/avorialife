@@ -1,4 +1,9 @@
-import { Injectable, OnModuleInit, Optional } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  OnModuleInit,
+  Optional,
+} from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
 import {
   CONFIG_DOMAINS,
@@ -7,6 +12,7 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   GameplayConfig,
   VersionedConfig,
+  findShopIdClashes,
   parseConfigPayload,
 } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -116,6 +122,23 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     };
   }
 
+  // Id suất trong shop phụ thuộc crops và care: publish domain nào trong 3 cũng so với bản hiện hành của 2 domain kia
+  private async assertNoShopIdClash(domain: ConfigDomain, data: unknown) {
+    if (domain !== "shop" && domain !== "crops" && domain !== "care") return;
+    const cur = async <D extends "shop" | "crops" | "care">(d: D) =>
+      domain === d ? (data as GameplayConfig[D]) : (await this.get(d)).data;
+    const [shop, crops, care] = await Promise.all([
+      cur("shop"),
+      cur("crops"),
+      cur("care"),
+    ]);
+    const clashes = findShopIdClashes(shop.offers, crops, care.fertilizers);
+    if (clashes.length)
+      throw new BadRequestException(
+        `Suất bán trùng mã hạt/phân: ${clashes.join(", ")}`,
+      );
+  }
+
   /**
    * Publish bản mới cho domain: kiểm schema, bản PUBLISHED cũ thành ARCHIVED, xóa cache.
    * Hành động mới dùng số mới ngay; chu kỳ đang chạy vẫn đọc version đã ghi.
@@ -126,6 +149,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     createdBy: string | null = null,
   ): Promise<VersionedConfig<D>> {
     const data = parseConfigPayload(domain, payload);
+    await this.assertNoShopIdClash(domain, data);
     const row = await this.prisma.$transaction(async (tx) => {
       const last = await tx.configVersion.findFirst({
         where: { domain },

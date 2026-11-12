@@ -118,6 +118,25 @@ describe("GameConfigService", () => {
     expect((await service.get("energy")).version).toBe(1);
   });
 
+  it("refuses a shop offer whose id clashes with a seed code", async () => {
+    const { service, rows } = await setup();
+    const shop = {
+      ...DEFAULT_GAMEPLAY_CONFIG.shop,
+      offers: {
+        seed_wheat: {
+          id: "seed_wheat",
+          itemCode: "seed_wheat",
+          name: "Lúa Mì Lượng",
+          itemType: "SEED",
+          currency: "GEMS",
+          price: 3,
+        },
+      },
+    };
+    await expect(service.publish("shop", shop)).rejects.toThrow(/seed_wheat/);
+    expect(rows.filter((r) => r.domain === "shop")).toHaveLength(1);
+  });
+
   it("snapshot returns every domain with a combined CONFIG_VERSION", async () => {
     const { service } = await setup();
     const snap = await service.snapshot();

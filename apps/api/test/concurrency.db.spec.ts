@@ -88,11 +88,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   it("parallel purchases never collide on the same bag slot", async () => {
     const r = await Promise.allSettled(
       ["seed_wheat", "seed_carrot", "seed_corn", "seed_tomato"].map((code, i) =>
-        shop.buyItem(
-          playerId,
-          { offerId: code, quantity: 1 },
-          `seed-${i}`,
-        ),
+        shop.buyItem(playerId, { offerId: code, quantity: 1 }, `seed-${i}`),
       ),
     );
     expect(r.every((x) => x.status === "fulfilled")).toBe(true);

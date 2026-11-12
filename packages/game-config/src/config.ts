@@ -61,8 +61,33 @@ const ShopSchema = z.object({
         isActive: z.boolean().default(true),
       }),
     )
-    .default({}),
+    .default({})
+    .superRefine((offers, ctx) => {
+      for (const [key, o] of Object.entries(offers)) {
+        if (o.id !== key)
+          ctx.addIssue({
+            code: "custom",
+            path: [key, "id"],
+            message: "id phải trùng key",
+          });
+        if (o.startsAt && o.endsAt && o.endsAt <= o.startsAt)
+          ctx.addIssue({
+            code: "custom",
+            path: [key, "endsAt"],
+            message: "endsAt phải sau startsAt",
+          });
+      }
+    }),
 });
+
+/** Suất trong shop.offers không được trùng mã hạt/phân: hai bên trùng id thì suất config không bao giờ mua được. */
+export function findShopIdClashes(
+  offers: Record<string, unknown>,
+  crops: Record<string, unknown>,
+  fertilizers: Record<string, unknown>,
+): string[] {
+  return Object.keys(offers).filter((id) => id in crops || id in fertilizers);
+}
 
 const QuestEventSchema = z.enum([
   "plant",
