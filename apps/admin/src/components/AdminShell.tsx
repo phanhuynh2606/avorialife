@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAdminStore } from "../lib/admin-store";
 import { adminToken } from "../lib/admin-api";
 import { ADMIN_NAV_GROUPS, NavGroup } from "../constants/navigation";
+import { Loading } from "./ui";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -37,6 +38,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   const navGroups: NavGroup[] = ADMIN_NAV_GROUPS;
+
+  // Chưa xác nhận đăng nhập: không vẽ trang (tránh lóe dashboard rồi mới chuyển sang /login)
+  if (!isAuthenticated) return <Loading fullScreen />;
 
   return (
     <div

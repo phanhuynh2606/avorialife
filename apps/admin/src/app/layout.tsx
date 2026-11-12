@@ -15,7 +15,8 @@ export default function AdminRootLayout({
 }) {
   return (
     <html lang="vi">
-      <body>
+      {/* Extension trình duyệt hay chèn thuộc tính vào body (vd. __processed_…), không phải lỗi của app */}
+      <body suppressHydrationWarning>
         <AdminStoreProvider>
           {children}
         </AdminStoreProvider>

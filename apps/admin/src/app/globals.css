@@ -111,3 +111,52 @@ input:focus, select:focus, textarea:focus {
 ::-webkit-scrollbar-thumb:hover {
   background: #A0ABA2;
 }
+
+/* Loading: mầm cây mọc (components/ui/Loading.tsx) */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: #5b6b61;
+  font-size: 14px;
+}
+.loading-full {
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 45%, #1d3226 0%, #14211a 60%);
+  color: #8fa596;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.sprout-stem {
+  stroke-dasharray: 1;
+  animation: sprout-stem 2.4s ease-out infinite;
+}
+.sprout-leaf {
+  transform-box: fill-box;
+  animation: sprout-leaf 2.4s cubic-bezier(0.3, 1.4, 0.5, 1) infinite;
+}
+.sprout-leaf-l {
+  transform-origin: 100% 100%;
+  animation-delay: 0.1s;
+}
+.sprout-leaf-r {
+  transform-origin: 0% 100%;
+  animation-delay: 0.25s;
+}
+@keyframes sprout-stem {
+  0% { stroke-dashoffset: 1; }
+  35%, 85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes sprout-leaf {
+  0%, 30% { transform: scale(0); opacity: 1; }
+  50%, 85% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sprout-stem, .sprout-leaf { animation: none; }
+}
