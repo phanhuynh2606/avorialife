@@ -486,5 +486,6 @@ export function calculateLazyEnergyRecovery(
 // Tốc độ đi bộ cơ sở (đơn vị/giây) server dùng để chặn di chuyển bất thường
 export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";
+export * from "./care";
 // Đặt cuối file: config.ts đọc các hằng số mặc định ở trên
 export * from "./config";

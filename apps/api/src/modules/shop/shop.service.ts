@@ -30,6 +30,16 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+interface ShopProduct {
+  code: string;
+  name: string;
+  type: "SEED" | "MATERIAL";
+  priceXu: number;
+  unlockLevel: number;
+  growSeconds?: number;
+  harvestQuantity?: number;
+}
+
 @Injectable()
 export class ShopService {
   constructor(
@@ -51,19 +61,34 @@ export class ShopService {
     return result;
   }
 
-  // Lấy danh mục vật phẩm trong cửa hàng thị trấn (hạt giống nông sản)
+  /** Hàng Tiệm Hạt Giống: hạt giống (config crops) và phân bón (config care), giá theo bản Published. */
+  private async catalog(): Promise<ShopProduct[]> {
+    const [{ data: crops }, { data: care }] = await Promise.all([
+      this.config.get("crops"),
+      this.config.get("care"),
+    ]);
+    return [
+      ...Object.values(crops).map((crop: CropConfig) => ({
+        code: crop.code,
+        name: `Hạt giống ${crop.name}`,
+        type: "SEED" as const,
+        priceXu: crop.seedCostXu,
+        unlockLevel: crop.unlockLevel,
+        growSeconds: crop.growSeconds,
+        harvestQuantity: crop.harvestQuantity,
+      })),
+      ...Object.values(care.fertilizers).map((f) => ({
+        code: f.code,
+        name: f.name,
+        type: "MATERIAL" as const,
+        priceXu: f.priceXu,
+        unlockLevel: f.unlockLevel,
+      })),
+    ];
+  }
+
   public async getAvailableItems() {
-    const { data: crops } = await this.config.get("crops");
-    return Object.values(crops).map((crop: CropConfig) => ({
-      code: crop.code,
-      name: `Hạt giống ${crop.name}`,
-      type: "SEED",
-      priceXu: crop.seedCostXu,
-      currency: "GOLD",
-      unlockLevel: crop.unlockLevel,
-      growSeconds: crop.growSeconds,
-      harvestQuantity: crop.harvestQuantity,
-    }));
+    return (await this.catalog()).map((p) => ({ ...p, currency: "GOLD" }));
   }
 
   // Mua hạt giống từ cửa hàng
@@ -72,9 +97,8 @@ export class ShopService {
     req: ShopBuyRequest,
     idempotencyKey: string,
   ) {
-    const { data: crops } = await this.config.get("crops");
     const { data: inventory } = await this.config.get("inventory");
-    const crop = crops[req.itemCode];
+    const crop = (await this.catalog()).find((p) => p.code === req.itemCode);
     if (!crop) {
       throw new NotFoundException(
         `Vật phẩm không bán trong cửa hàng: ${req.itemCode}`,
@@ -95,7 +119,7 @@ export class ShopService {
             );
           }
 
-          const totalCost = BigInt(crop.seedCostXu * req.quantity);
+          const totalCost = BigInt(crop.priceXu * req.quantity);
           const wallet = await applyLedger(
             tx,
             playerId,
@@ -107,7 +131,8 @@ export class ShopService {
           await addInventoryItem(
             tx,
             playerId,
-            { code: crop.code, name: `Hạt giống ${crop.name}`, type: "SEED" },
+            // Đồ mua ở tiệm không bán lại được (giá bán 0) để không thành vòng lặp mua-bán
+            { code: crop.code, name: crop.name, type: crop.type },
             req.quantity,
             inventory,
           );

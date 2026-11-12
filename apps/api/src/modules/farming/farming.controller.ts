@@ -10,6 +10,8 @@ import {
   ClearPlotRequestSchema,
   ExpandPlotRequest,
   ExpandPlotRequestSchema,
+  FertilizePlotRequest,
+  FertilizePlotRequestSchema,
   ApiRoutes,
 } from "@avoria/contracts";
 import {
@@ -19,6 +21,7 @@ import {
   GetHomePlotsUseCase,
   ClearPlotUseCase,
   ExpandPlotUseCase,
+  FertilizePlotUseCase,
 } from "@avoria/domain";
 import { QuestEvents } from "@avoria/game-config";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
@@ -39,18 +42,20 @@ export class FarmingController {
   private readonly harvest: HarvestCropUseCase;
   private readonly clear: ClearPlotUseCase;
   private readonly expand: ExpandPlotUseCase;
+  private readonly fertilize: FertilizePlotUseCase;
 
   constructor(
     repo: PrismaFarmingRepository,
     private readonly questService: QuestService,
     config: GameConfigService,
   ) {
-    this.getPlots = new GetHomePlotsUseCase(repo);
+    this.getPlots = new GetHomePlotsUseCase(repo, config);
     this.plant = new PlantCropUseCase(repo, config);
     this.care = new CarePlotUseCase(repo, config);
     this.harvest = new HarvestCropUseCase(repo, config);
     this.clear = new ClearPlotUseCase(repo, config);
     this.expand = new ExpandPlotUseCase(repo);
+    this.fertilize = new FertilizePlotUseCase(repo, config);
   }
 
   // Danh sách ô đất kèm trạng thái tính theo server timestamp
@@ -116,6 +121,20 @@ export class FarmingController {
     return this.clear.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
+    });
+  }
+
+  // Bón phân cho ô đang lớn: 1 lần/vụ, lấy 1 bao phân trong túi
+  @Post(ApiRoutes.FARMING.FERTILIZE)
+  public async fertilizePlot(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(FertilizePlotRequestSchema))
+    body: FertilizePlotRequest,
+  ) {
+    return this.fertilize.execute({
+      playerId: user.playerId,
+      plotIndex: body.plotIndex,
+      fertilizerCode: body.fertilizerCode,
     });
   }
 

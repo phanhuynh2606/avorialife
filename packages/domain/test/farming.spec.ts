@@ -5,6 +5,7 @@ import {
   HarvestCropUseCase,
   ClearPlotUseCase,
   ExpandPlotUseCase,
+  FertilizePlotUseCase,
   GetHomePlotsUseCase,
   FarmingRepository,
   FarmPlotEntity,
@@ -15,6 +16,7 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   ENERGY_CONFIG,
   calculateXpGain,
+  rollPlotIssues,
   testConfigReader,
 } from "@avoria/game-config";
 
@@ -47,6 +49,7 @@ function createMockFarmingRepo(initialOverrides?: {
     hasWeed: false,
     hasWater: false,
     status: "EMPTY",
+    fertilized: false,
     configVersion: null,
     updatedAt: new Date(),
     ...initialOverrides?.plot,
@@ -69,7 +72,7 @@ function createMockFarmingRepo(initialOverrides?: {
       return {
         player,
         plot,
-        hasSeedInInventory: () => hasSeed,
+        hasItemInInventory: () => hasSeed,
       };
     },
 
@@ -80,7 +83,10 @@ function createMockFarmingRepo(initialOverrides?: {
       plot.harvestDueAt = params.harvestDueAt;
       plot.status = "GROWING";
       plot.configVersion = params.configVersion;
-      plot.hasWater = true;
+      plot.hasWater = false;
+      plot.hasBug = params.hasBug;
+      plot.hasWeed = params.hasWeed;
+      plot.fertilized = false;
       return {
         plot,
         remainingEnergy: player.energy,
@@ -97,7 +103,10 @@ function createMockFarmingRepo(initialOverrides?: {
       player.level = xp.newLevel;
       player.currentXp = xp.newXp;
       player.reputation += xp.reputationGained;
-      if (params.action === "WATER") plot.hasWater = true;
+      if (params.action === "WATER") {
+        plot.hasWater = true;
+        if (params.harvestDueAt) plot.harvestDueAt = params.harvestDueAt;
+      }
       if (params.action === "CURE_BUG") plot.hasBug = false;
       if (params.action === "WEED") plot.hasWeed = false;
       return {
@@ -151,6 +160,13 @@ function createMockFarmingRepo(initialOverrides?: {
       };
     },
 
+    async fertilizePlot(params) {
+      player.energy -= params.energyCost;
+      plot.fertilized = true;
+      plot.harvestDueAt = params.harvestDueAt;
+      return { plot, remainingEnergy: player.energy };
+    },
+
     async expandPlot(params) {
       player.energy -= params.energyCost;
       player.gold = (player.gold ?? 0n) - params.goldCost;
@@ -165,6 +181,7 @@ function createMockFarmingRepo(initialOverrides?: {
         hasWeed: false,
         hasWater: false,
         status: "EMPTY",
+        fertilized: false,
         configVersion: null,
         updatedAt: new Date(),
       };
@@ -193,10 +210,10 @@ describe("Domain: PlantCropUseCase", () => {
     expect(result.remainingEnergy).toBe(98);
     expect(result.plot.status).toBe("GROWING");
     expect(result.plot.cropKey).toBe("seed_wheat");
-    expect(result.plot.hasWater).toBe(true);
-    // Wheat: growSeconds = 120s
+    // Đất khô lúc gieo: Lúa Mì 120 giây × 1,25 = 150 giây tới khi tưới
+    expect(result.plot.hasWater).toBe(false);
     expect(result.plot.harvestDueAt?.getTime()).toBe(
-      now.getTime() + 120 * 1000,
+      now.getTime() + 150 * 1000,
     );
   });
 
@@ -432,7 +449,7 @@ describe("Domain: GetHomePlotsUseCase", () => {
         harvestDueAt: new Date("2026-11-11T12:02:00Z"), // Đã chín lúc 12:02
       },
     });
-    const useCase = new GetHomePlotsUseCase(repo);
+    const useCase = new GetHomePlotsUseCase(repo, cfg);
 
     const result = await useCase.execute("p_123", now);
     expect(result.plots[0].status).toBe("READY");
@@ -447,7 +464,7 @@ describe("Domain: GetHomePlotsUseCase", () => {
         harvestDueAt: new Date("2026-11-11T12:02:00Z"), // Chưa chín
       },
     });
-    const useCase = new GetHomePlotsUseCase(repo);
+    const useCase = new GetHomePlotsUseCase(repo, cfg);
 
     const result = await useCase.execute("p_123", now);
     expect(result.plots[0].status).toBe("GROWING");
@@ -628,5 +645,105 @@ describe("Config version: cây đang trồng giữ số lúc gieo", () => {
       cropKey: "seed_wheat",
     });
     expect(planted.plot.configVersion).toBe(2);
+  });
+});
+
+describe("Chăm sóc đất, héo, phân bón (PD-09)", () => {
+  const t0 = new Date("2026-11-12T03:00:00Z");
+  const at = (sec: number) => new Date(t0.getTime() + sec * 1000);
+  const growing = (over: Partial<FarmPlotEntity> = {}) =>
+    createMockFarmingRepo({
+      plot: {
+        cropKey: "seed_wheat",
+        status: "GROWING",
+        plantedAt: t0,
+        harvestDueAt: at(150),
+        configVersion: 1,
+        ...over,
+      },
+    });
+
+  it("tưới bỏ phần chậm do đất khô: chín đúng planted_at + grow", async () => {
+    const { repo, plot } = growing();
+    await new CarePlotUseCase(repo, cfg).execute(
+      { playerId: "p_123", plotIndex: 0, action: "WATER" },
+      at(10),
+    );
+    expect(plot.harvestDueAt).toEqual(at(120));
+  });
+
+  it("tưới sau khi bón phân không làm mất tác dụng phân", async () => {
+    const { repo, plot } = growing();
+    await new FertilizePlotUseCase(repo, cfg).execute(
+      { playerId: "p_123", plotIndex: 0, fertilizerCode: "fert_basic" },
+      t0,
+    );
+    expect(plot.harvestDueAt).toEqual(at(105)); // 150 × 0,7
+    await new CarePlotUseCase(repo, cfg).execute(
+      { playerId: "p_123", plotIndex: 0, action: "WATER" },
+      at(10),
+    );
+    expect(plot.harvestDueAt).toEqual(at(75)); // bỏ 30 giây phần khô
+  });
+
+  it("mỗi vụ chỉ bón phân 1 lần", async () => {
+    const { repo } = growing({ fertilized: true });
+    await expect(
+      new FertilizePlotUseCase(repo, cfg).execute(
+        { playerId: "p_123", plotIndex: 0, fertilizerCode: "fert_basic" },
+        t0,
+      ),
+    ).rejects.toThrow(/đã bón phân/);
+  });
+
+  it("sâu và cỏ còn lại lúc thu trừ mỗi loại 1 sản lượng, tối thiểu 1", async () => {
+    const { repo } = growing({
+      hasBug: true,
+      hasWeed: true,
+      harvestDueAt: at(0),
+    });
+    const res = await new HarvestCropUseCase(repo, cfg).execute(
+      { playerId: "p_123", plotIndex: 0 },
+      at(10),
+    );
+    expect(res.harvestedCrop.quantity).toBe(1); // Lúa Mì 2 − 2 → tối thiểu 1
+  });
+
+  it("chín quá 24 giờ thì héo: không thu được, hiện WITHERED và cuốc được", async () => {
+    const { repo } = growing({ harvestDueAt: at(0) });
+    const late = at(86400 + 1);
+    await expect(
+      new HarvestCropUseCase(repo, cfg).execute(
+        { playerId: "p_123", plotIndex: 0 },
+        late,
+      ),
+    ).rejects.toThrow(/héo/);
+    const view = await new GetHomePlotsUseCase(repo, cfg).execute(
+      "p_123",
+      late,
+    );
+    expect(view.plots[0]!.status).toBe("WITHERED");
+    const cleared = await new ClearPlotUseCase(repo, cfg).execute(
+      { playerId: "p_123", plotIndex: 0 },
+      late,
+    );
+    expect(cleared.plot.status).toBe("EMPTY");
+  });
+
+  it("sâu/cỏ quyết định cố định theo ô + lúc gieo, cây < 10 phút không bị", () => {
+    const care = DEFAULT_GAMEPLAY_CONFIG.care;
+    expect(rollPlotIssues("plot_1", t0, 120, care)).toEqual({
+      hasBug: false,
+      hasWeed: false,
+    });
+    expect(rollPlotIssues("plot_1", t0, 1200, care)).toEqual(
+      rollPlotIssues("plot_1", t0, 1200, care),
+    );
+    // Trên nhiều ô, tỉ lệ bị sâu xấp xỉ 25%
+    const bugs = Array.from({ length: 4000 }, (_, i) =>
+      rollPlotIssues(`plot_${i}`, t0, 1200, care),
+    ).filter((r) => r.hasBug).length;
+    expect(bugs / 4000).toBeGreaterThan(0.22);
+    expect(bugs / 4000).toBeLessThan(0.28);
   });
 });

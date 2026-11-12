@@ -6,7 +6,10 @@ import {
   CropCareAction,
 } from "@avoria/domain";
 import { NotFoundError, ValidationError } from "@avoria/shared";
-import { addInventoryItem } from "../../../common/inventory";
+import {
+  addInventoryItem,
+  removeInventoryItem,
+} from "../../../common/inventory";
 import { calculateXpGain } from "@avoria/game-config";
 import {
   changeEnergy,
@@ -80,18 +83,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
     });
     if (!plot) return null;
 
-    // Lấy danh sách hạt giống người chơi có trong túi đồ
-    const inventorySeeds = await this.prisma.inventoryItem.findMany({
-      where: {
-        playerId,
-        storageType: "INVENTORY",
-        quantity: { gt: 0 },
-        itemDefinition: { type: "SEED" },
-      },
-      include: { itemDefinition: true },
+    // Mã vật phẩm đang có trong túi (hạt giống, phân bón…) để use case kiểm trước khi ghi
+    const items = await this.prisma.inventoryItem.findMany({
+      where: { playerId, storageType: "INVENTORY", quantity: { gt: 0 } },
+      select: { itemDefinition: { select: { code: true } } },
     });
-
-    const seedCodes = new Set(inventorySeeds.map((i) => i.itemDefinition.code));
+    const itemCodes = new Set(items.map((i) => i.itemDefinition.code));
 
     return {
       player: {
@@ -103,7 +100,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         reputation: player.reputation,
       },
       plot: this.mapPlot(plot),
-      hasSeedInInventory: (code: string) => seedCodes.has(code),
+      hasItemInInventory: (code: string) => itemCodes.has(code),
     };
   }
 
@@ -115,6 +112,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     harvestDueAt: Date;
     energyCost: number;
     configVersion: number;
+    hasBug: boolean;
+    hasWeed: boolean;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -173,9 +172,11 @@ export class PrismaFarmingRepository implements FarmingRepository {
             harvestDueAt: params.harvestDueAt,
             configVersion: params.configVersion,
             status: "GROWING",
-            hasWater: true,
-            hasBug: false,
-            hasWeed: false,
+            // Đất khô lúc gieo: tưới để bỏ phần chậm (PD-09)
+            hasWater: false,
+            hasBug: params.hasBug,
+            hasWeed: params.hasWeed,
+            fertilized: false,
           },
         );
 
@@ -193,6 +194,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     action: CropCareAction;
     energyCost: number;
     xpGained: number;
+    harvestDueAt?: Date;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -217,7 +219,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
         const care = {
-          WATER: { where: { hasWater: false }, data: { hasWater: true } },
+          WATER: {
+            where: { hasWater: false },
+            data: { hasWater: true, harvestDueAt: params.harvestDueAt },
+          },
           CURE_BUG: { where: { hasBug: true }, data: { hasBug: false } },
           WEED: { where: { hasWeed: true }, data: { hasWeed: false } },
         }[params.action];
@@ -297,6 +302,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             plantedAt: null,
             harvestDueAt: null,
             configVersion: null,
+            fertilized: false,
             status: "EMPTY",
             hasWater: false,
             hasBug: false,
@@ -320,6 +326,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     playerId: string;
     plotIndex: number;
     energyCost: number;
+    witheredIfDueBefore: Date;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -343,12 +350,21 @@ export class PrismaFarmingRepository implements FarmingRepository {
           tx,
           home.id,
           params.plotIndex,
-          { status: "WITHERED" },
+          {
+            OR: [
+              { status: "WITHERED" },
+              {
+                status: "GROWING",
+                harvestDueAt: { lte: params.witheredIfDueBefore },
+              },
+            ],
+          },
           {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
             configVersion: null,
+            fertilized: false,
             status: "EMPTY",
             hasWater: false,
             hasBug: false,
@@ -362,6 +378,44 @@ export class PrismaFarmingRepository implements FarmingRepository {
         };
       },
     );
+  }
+
+  // Bón phân: lấy 1 bao trong túi, trừ Thể lực, rút ngắn thời gian chín — cùng 1 transaction
+  public async fertilizePlot(params: {
+    playerId: string;
+    plotIndex: number;
+    fertilizerCode: string;
+    energyCost: number;
+    expectedDueAt: Date;
+    harvestDueAt: Date;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const home = await tx.home.findUnique({
+        where: { playerId: params.playerId },
+      });
+      if (!home) {
+        throw new NotFoundError("Nông trại người chơi", params.playerId);
+      }
+      await removeInventoryItem(tx, params.playerId, params.fertilizerCode, 1);
+      const remainingEnergy = await changeEnergy(
+        tx,
+        params.playerId,
+        -params.energyCost,
+        await this.energyCfg(),
+      );
+      const plot = await this.claimPlot(
+        tx,
+        home.id,
+        params.plotIndex,
+        {
+          status: "GROWING",
+          fertilized: false,
+          harvestDueAt: params.expectedDueAt,
+        },
+        { fertilized: true, harvestDueAt: params.harvestDueAt },
+      );
+      return { plot: this.mapPlot(plot), remainingEnergy };
+    });
   }
 
   // Khai hoang ô đất mới: Trừ Xu + Thể lực và tạo ô đất EMPTY trong transaction
@@ -471,6 +525,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
       hasWeed: p.hasWeed,
       hasWater: p.hasWater,
       status: p.status,
+      fertilized: p.fertilized ?? false,
       configVersion: p.configVersion ?? null,
       updatedAt: p.updatedAt,
     };

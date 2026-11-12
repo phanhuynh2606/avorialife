@@ -31,6 +31,7 @@ export const ApiRoutes = {
     HARVEST: "harvest",
     CLEAR: "clear",
     EXPAND: "expand",
+    FERTILIZE: "fertilize",
   },
   SHOP: {
     BASE: "v1/shop",
@@ -265,6 +266,7 @@ export const FarmPlotDtoSchema = z.object({
   hasBug: z.boolean(),
   hasWeed: z.boolean(),
   hasWater: z.boolean(),
+  fertilized: z.boolean(),
 });
 export type FarmPlotDto = z.infer<typeof FarmPlotDtoSchema>;
 
@@ -289,6 +291,12 @@ export const ClearPlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
 });
 export type ClearPlotRequest = z.infer<typeof ClearPlotRequestSchema>;
+
+export const FertilizePlotRequestSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+  fertilizerCode: z.string().min(1),
+});
+export type FertilizePlotRequest = z.infer<typeof FertilizePlotRequestSchema>;
 
 export const ExpandPlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),

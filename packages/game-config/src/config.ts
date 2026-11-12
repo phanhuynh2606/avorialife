@@ -14,6 +14,7 @@ import {
   TUTORIAL_QUESTS,
 } from "./index";
 import { LIVESTOCK_CONFIG } from "./livestock";
+import { CARE_CONFIG } from "./care";
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
@@ -153,6 +154,36 @@ const LivestockSchema = z
     }
   });
 
+const unit = z.number().min(0).max(1);
+const CareSchema = z.object({
+  dryMultiplier: z.number().min(1),
+  pestChance: unit,
+  weedChance: unit,
+  minGrowSecondsForPests: int,
+  witherAfterSeconds: pos,
+  penaltyPerIssue: int,
+  fertilizers: z
+    .record(
+      z.object({
+        code: z.string().min(1),
+        name: z.string().min(1),
+        unlockLevel: pos,
+        priceXu: int,
+        reduction: z.number().gt(0).lt(1),
+      }),
+    )
+    .superRefine((all, ctx) => {
+      for (const [key, f] of Object.entries(all)) {
+        if (f.code !== key)
+          ctx.addIssue({
+            code: "custom",
+            path: [key, "code"],
+            message: "code phải trùng key",
+          });
+      }
+    }),
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -170,6 +201,7 @@ export const CONFIG_SCHEMAS = {
   shop: ShopSchema,
   quest: QuestSchema,
   livestock: LivestockSchema,
+  care: CareSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;
@@ -196,6 +228,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     plotMilestoneXuPerPlot: 10,
   },
   livestock: LIVESTOCK_CONFIG,
+  care: CARE_CONFIG,
 };
 
 /** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */

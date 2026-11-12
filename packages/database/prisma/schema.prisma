@@ -263,6 +263,7 @@ model FarmPlot {
   hasWeed      Boolean    @default(false) @map("has_weed")
   hasWater     Boolean    @default(false) @map("has_water")
   status       PlotStatus @default(EMPTY)
+  fertilized   Boolean    @default(false) // đã bón phân vụ này (1 lần/vụ, PD-09)
   // Version config crops lúc gieo: thu hoạch dùng đúng số của lúc gieo dù Admin đã publish bản mới
   configVersion Int?      @map("config_version")
   updatedAt    DateTime   @updatedAt @map("updated_at")

@@ -78,7 +78,7 @@ describe("GameConfigService", () => {
   it("seeds v1 PUBLISHED for every domain once, from packages/game-config", async () => {
     const { service, rows } = await setup();
     await service.seedDefaults();
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
     expect(rows.every((r) => r.version === 1 && r.status === "PUBLISHED")).toBe(
       true,
     );
@@ -122,7 +122,7 @@ describe("GameConfigService", () => {
     const { service } = await setup();
     const snap = await service.snapshot();
     expect(snap.configVersion).toBe(
-      "crops@1.energy@1.inventory@1.shop@1.quest@1.livestock@1",
+      "crops@1.energy@1.inventory@1.shop@1.quest@1.livestock@1.care@1",
     );
     expect(snap.config.shop.mealsDailyLimit).toBe(3);
   });
