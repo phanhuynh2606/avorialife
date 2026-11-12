@@ -1,7 +1,11 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { MoveItemRequest } from "@avoria/contracts";
-import { GameplayConfig, getChestSlots } from "@avoria/game-config";
+import {
+  GameplayConfig,
+  QuestEvents,
+  getChestSlots,
+} from "@avoria/game-config";
 import { lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import {
@@ -10,6 +14,7 @@ import {
 } from "../../common/inventory";
 import { eatFood } from "../../common/food";
 import { withIdempotency } from "../../common/idempotency";
+import { QuestService } from "../quest/quest.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 
@@ -19,6 +24,7 @@ export class InventoryService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   // Ăn sống 1 nông sản trong túi (Cà Rốt, Dâu Tây…): chung trần ăn và tiêu hóa, bị từ chối thì không mất đồ
@@ -59,6 +65,15 @@ export class InventoryService {
             now,
           );
           await removeInventoryItem(tx, playerId, itemCode, 1);
+          await this.quest?.track(
+            playerId,
+            cooking.recipes[itemCode]
+              ? QuestEvents.EAT_HOME
+              : QuestEvents.EAT_RAW,
+            1,
+            itemCode,
+            tx,
+          );
           return { itemCode, ...eaten };
         }),
     );

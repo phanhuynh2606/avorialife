@@ -21,7 +21,7 @@ export class QuestController {
     return await this.questService.list(user.playerId);
   }
 
-  // Nhận thưởng Xu của 1 nhiệm vụ đã hoàn thành
+  // Nhận thưởng 1 nhiệm vụ đã hoàn thành (kể cả trả nhiệm vụ cốt truyện)
   @Post(ApiRoutes.QUESTS.CLAIM)
   public async claim(
     @CurrentUser() user: JwtPayload,
@@ -29,5 +29,25 @@ export class QuestController {
     body: QuestClaimRequest,
   ) {
     return await this.questService.claim(user.playerId, body.questCode);
+  }
+
+  // Đổi 1 nhiệm vụ ngày (miễn phí, dailyRerollsPerDay lần/ngày)
+  @Post(ApiRoutes.QUESTS.REROLL)
+  public async reroll(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(QuestClaimRequestSchema))
+    body: QuestClaimRequest,
+  ) {
+    return await this.questService.reroll(user.playerId, body.questCode);
+  }
+
+  // Nhận nhiệm vụ cốt truyện kế tiếp; trả nhiệm vụ (giao đồ + thưởng) đi qua claim
+  @Post(ApiRoutes.QUESTS.STORY_ACCEPT)
+  public async acceptStory(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(QuestClaimRequestSchema))
+    body: QuestClaimRequest,
+  ) {
+    return await this.questService.acceptStory(user.playerId, body.questCode);
   }
 }

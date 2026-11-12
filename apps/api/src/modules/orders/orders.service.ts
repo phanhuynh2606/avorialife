@@ -6,11 +6,13 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  QuestEvents,
   generateOrder,
   getGameDayStart,
   orderGoods,
   type Order,
 } from "@avoria/game-config";
+import { QuestService } from "../quest/quest.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -29,6 +31,7 @@ export class OrdersService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   /** Bảng đơn hôm nay; lần xem đầu trong ngày sinh và chốt đơn theo cấp lúc đó. */
@@ -85,6 +88,13 @@ export class OrdersService {
         `order:${row.id}`,
       );
       const { player: leveled } = await grantXp(tx, playerId, row.xp);
+      await this.quest?.track(
+        playerId,
+        QuestEvents.ORDER_DONE,
+        1,
+        row.vip ? "VIP" : "NORMAL",
+        tx,
+      );
       return {
         slot,
         rewardXu: row.rewardXu,
@@ -116,7 +126,10 @@ export class OrdersService {
           code: "REROLL_LIMIT",
         });
       const make = await this.orderMaker(player.level);
-      const order = make(`${playerId}:${row.day.toISOString()}:${slot}:${row.rerolls + 1}`, row.vip);
+      const order = make(
+        `${playerId}:${row.day.toISOString()}:${slot}:${row.rerolls + 1}`,
+        row.vip,
+      );
       if (!order) throw new BadRequestException("Không có đơn khác để đổi");
       await tx.dailyOrder.update({
         where: { id: row.id },
@@ -177,13 +190,17 @@ export class OrdersService {
 
   // Lấy config + danh sách hàng 1 lần, trả hàm sinh đơn theo seed (người:ngày:ô:lần đổi)
   private async orderMaker(level: number) {
-    const [{ data: cfg }, { data: crops }, { data: livestock }, { data: cooking }] =
-      await Promise.all([
-        this.config.get("orders"),
-        this.config.get("crops"),
-        this.config.get("livestock"),
-        this.config.get("cooking"),
-      ]);
+    const [
+      { data: cfg },
+      { data: crops },
+      { data: livestock },
+      { data: cooking },
+    ] = await Promise.all([
+      this.config.get("orders"),
+      this.config.get("crops"),
+      this.config.get("livestock"),
+      this.config.get("cooking"),
+    ]);
     const goods = orderGoods(level, crops, livestock, cooking);
     return (seed: string, vip: boolean) =>
       generateOrder(seed, level, vip, vip ? goods.vip : goods.normal, cfg);

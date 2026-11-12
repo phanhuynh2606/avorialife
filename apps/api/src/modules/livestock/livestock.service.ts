@@ -11,12 +11,14 @@ import {
   BarnType,
   GameplayConfig,
   LivestockConfigSet,
+  QuestEvents,
   Species,
   barnConfig,
   barnOf,
   getTroughCapacity,
   settleBarn,
 } from "@avoria/game-config";
+import { QuestService } from "../quest/quest.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import {
   addInventoryItem,
@@ -35,6 +37,7 @@ export class LivestockService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   /** Config mọi loài hiện hành + các bản cũ mà chu kỳ đang chạy đã ghi (chu kỳ cũ giữ số cũ). */
@@ -103,6 +106,7 @@ export class LivestockService {
           throw new BadRequestException("Đã có chuồng loại này, hãy nâng cấp");
         }
         const barn = await tx.barn.create({ data: { homeId: home.id, type } });
+        await this.quest?.track(playerId, QuestEvents.BARN_BUILD, 1, type, tx);
         await applyLedger(
           tx,
           playerId,
@@ -257,6 +261,7 @@ export class LivestockService {
     // Gửi lại cùng key trả kết quả cũ: không lấy thêm thức ăn, không trừ Thể lực lần 2
     return this.inTx(playerId, "barn-fill", idempotencyKey, async (tx) => {
       const { home } = await this.getPlayerHome(tx, playerId);
+      await this.quest?.track(playerId, QuestEvents.BARN_FILL, 1, type, tx);
       return this.withBarn(tx, home.id, type, now, async (s) => {
         const feed = s.cfg.feed;
         let need = getTroughCapacity(s.cfg, s.barn.tier) - s.barn.feedPortions;
@@ -352,6 +357,13 @@ export class LivestockService {
                 n * p.quantity,
                 inventory,
               );
+              await this.quest?.track(
+                playerId,
+                QuestEvents.ANIMAL_COLLECT,
+                n * p.quantity,
+                p.code,
+                tx,
+              );
             }
             produce.forEach((a) => (a.pendingCycles = 0));
 
@@ -363,6 +375,14 @@ export class LivestockService {
               where: { id: { in: grown.map((a) => a.id) } },
             });
             s.animals = s.animals.filter((a) => !grown.includes(a));
+            // Xuất chuồng nguyên con hay xẻ thịt đều tính "xuất chuồng" (S14)
+            await this.quest?.track(
+              playerId,
+              QuestEvents.ANIMAL_SELL,
+              grown.length,
+              grown[0]!.species,
+              tx,
+            );
             if (mode === "WHOLE") {
               goldEarned = cfg.meat!.wholeXu * grown.length;
               await applyLedger(

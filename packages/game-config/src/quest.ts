@@ -1,0 +1,820 @@
+// =============================================================
+// Nhiệm vụ v2 (28.3 PD-22/23, 28.2 cốt truyện, ADR-045): tân thủ, ngày, cốt truyện
+// =============================================================
+import type { QuestConfig } from "./config";
+
+/** Sự kiện domain phát sau khi hành động thành công (28.5 mục 8). Giữ tên cũ "eat" (= eat_shop), "expand". */
+export const QUEST_EVENTS = [
+  "plant",
+  "care",
+  "harvest",
+  "sell",
+  "eat",
+  "expand",
+  "fertilize",
+  "eat_home",
+  "eat_raw",
+  "order_done",
+  "tree_harvest",
+  "barn_build",
+  "barn_fill",
+  "animal_collect",
+  "animal_sell",
+  "house_upgrade",
+  "cook",
+  "fish_catch",
+  "farm_visit",
+  "farm_help",
+  "steal",
+  "friend_add",
+  "gift_send",
+  "market_list",
+  "market_buy",
+  "market_sold",
+  "poi_visit",
+  "npc_talk",
+  "seat_sit",
+  "emote_near",
+  "minigame_play",
+  "job_done",
+  "fashion_buy",
+  "dog_adopt",
+  "dog_feed",
+  "journal_open",
+  "level_up",
+] as const;
+export type QuestEvent = (typeof QUEST_EVENTS)[number];
+
+export const QuestEvents = {
+  PLANT: "plant",
+  CARE: "care",
+  HARVEST: "harvest",
+  SELL: "sell",
+  EAT: "eat",
+  EXPAND: "expand",
+  FERTILIZE: "fertilize",
+  EAT_HOME: "eat_home",
+  EAT_RAW: "eat_raw",
+  ORDER_DONE: "order_done",
+  BARN_BUILD: "barn_build",
+  BARN_FILL: "barn_fill",
+  ANIMAL_COLLECT: "animal_collect",
+  ANIMAL_SELL: "animal_sell",
+  COOK: "cook",
+} as const satisfies Record<string, QuestEvent>;
+
+export type QuestDefinition = QuestConfig["tutorial"][number];
+export type StoryQuest = QuestConfig["story"][number];
+
+// Kiểu đầu vào của bản seed (trường có mặc định được bỏ trống); khai báo tay để tránh vòng kiểu với schema
+interface QuestDefInput {
+  code: string;
+  name: string;
+  event: QuestEvent;
+  target: number;
+  rewardXu?: number;
+  minLevel?: number;
+  group?: string;
+  enabled?: boolean;
+}
+interface StoryInput {
+  code: string;
+  name: string;
+  level: number;
+  npc: string;
+  objectives: { event: QuestEvent; target: number; filter?: string }[];
+  deliver?: { itemCode: string; quantity: number }[];
+  rewardXu: number;
+  rewardXp: number;
+}
+
+export const TUTORIAL_QUESTS: QuestDefInput[] = [
+  {
+    code: "tut_plant",
+    name: "Gieo hạt đầu tiên",
+    event: "plant",
+    target: 1,
+    rewardXu: 20,
+  },
+  {
+    code: "tut_care",
+    name: "Chăm sóc ô đất",
+    event: "care",
+    target: 1,
+    rewardXu: 20,
+  },
+  {
+    code: "tut_harvest",
+    name: "Thu hoạch lần đầu",
+    event: "harvest",
+    target: 1,
+    rewardXu: 30,
+  },
+  {
+    code: "tut_sell",
+    name: "Bán nông sản",
+    event: "sell",
+    target: 1,
+    rewardXu: 30,
+  },
+  {
+    code: "tut_eat_city",
+    name: "Ăn 1 bữa ở Tiệm Tiện Lợi",
+    event: "eat",
+    target: 1,
+    rewardXu: 50,
+  },
+];
+
+// enabled: false = tính năng phát sự kiện chưa có, không được chọn (tránh nhiệm vụ không làm được)
+export const DAILY_QUEST_POOL: QuestDefInput[] = [
+  {
+    code: "d_harvest",
+    name: "Thu hoạch 10 lần",
+    event: "harvest",
+    target: 10,
+    group: "farm",
+    minLevel: 1,
+  },
+  {
+    code: "d_plant",
+    name: "Gieo 10 hạt",
+    event: "plant",
+    target: 10,
+    group: "farm",
+    minLevel: 1,
+  },
+  {
+    code: "d_care",
+    name: "Chăm sóc đất 5 lần",
+    event: "care",
+    target: 5,
+    group: "farm",
+    minLevel: 1,
+  },
+  {
+    code: "d_sell",
+    name: "Bán 10 nông sản",
+    event: "sell",
+    target: 10,
+    group: "economy",
+    minLevel: 1,
+  },
+  {
+    code: "d_eat_shop",
+    name: "Ăn 1 bữa ở Tiệm Tiện Lợi",
+    event: "eat",
+    target: 1,
+    group: "street",
+    minLevel: 1,
+  },
+  {
+    code: "d_fertilize",
+    name: "Bón phân 3 lần",
+    event: "fertilize",
+    target: 3,
+    group: "farm",
+    minLevel: 2,
+  },
+  {
+    code: "d_order",
+    name: "Hoàn thành 2 đơn hàng",
+    event: "order_done",
+    target: 2,
+    group: "economy",
+    minLevel: 3,
+  },
+  {
+    code: "d_help",
+    name: "Giúp vườn bạn 5 lần",
+    event: "farm_help",
+    target: 5,
+    group: "social",
+    minLevel: 4,
+    enabled: false,
+  },
+  {
+    code: "d_tree",
+    name: "Hái cây ăn quả 1 lần",
+    event: "tree_harvest",
+    target: 1,
+    group: "farm",
+    minLevel: 5,
+    enabled: false,
+  },
+  {
+    code: "d_city_walk",
+    name: "Ghé 3 địa điểm ngoài phố",
+    event: "poi_visit",
+    target: 3,
+    group: "street",
+    minLevel: 6,
+    enabled: false,
+  },
+  {
+    code: "d_emote",
+    name: "Dùng 3 động tác cảm xúc gần người khác",
+    event: "emote_near",
+    target: 3,
+    group: "social",
+    minLevel: 6,
+    enabled: false,
+  },
+  {
+    code: "d_collect_animal",
+    name: "Thu 8 sản phẩm vật nuôi",
+    event: "animal_collect",
+    target: 8,
+    group: "livestock",
+    minLevel: 7,
+  },
+  {
+    code: "d_feed",
+    name: "Đổ máng 2 lần",
+    event: "barn_fill",
+    target: 2,
+    group: "livestock",
+    minLevel: 7,
+  },
+  {
+    code: "d_market",
+    name: "Mua hoặc bán 1 lần ở Chợ Trời",
+    event: "market_buy",
+    target: 1,
+    group: "economy",
+    minLevel: 8,
+    enabled: false,
+  },
+  {
+    code: "d_minigame",
+    name: "Chơi 1 ván mini-game",
+    event: "minigame_play",
+    target: 1,
+    group: "street",
+    minLevel: 10,
+    enabled: false,
+  },
+  {
+    code: "d_cook",
+    name: "Nấu 2 món",
+    event: "cook",
+    target: 2,
+    group: "kitchen",
+    minLevel: 15,
+  },
+  {
+    code: "d_eat_home",
+    name: "Ăn 1 món tự nấu",
+    event: "eat_home",
+    target: 1,
+    group: "kitchen",
+    minLevel: 15,
+  },
+  {
+    code: "d_fish",
+    name: "Câu 3 con cá",
+    event: "fish_catch",
+    target: 3,
+    group: "fishing",
+    minLevel: 17,
+    enabled: false,
+  },
+];
+
+export const DAILY_QUESTS_PER_DAY = 4;
+export const DAILY_BONUS_CODE = "daily_bonus";
+export const DAILY_FARM_GROUP = "farm";
+
+/**
+ * Cốt truyện 20 bước theo thứ tự chuỗi (28.2 mục 4). Mục tiêu có filter chỉ đếm sự kiện cùng mã.
+ * house_upgrade đọc cấp nhà hiện tại (nhà xây xong theo thời gian, không phát sự kiện).
+ */
+export const STORY_QUESTS: StoryInput[] = [
+  {
+    code: "S01",
+    name: "Nồi xôi của Bà Tư",
+    level: 2,
+    npc: "ba_tu",
+    objectives: [],
+    deliver: [{ itemCode: "crop_wheat", quantity: 6 }],
+    rewardXu: 40,
+    rewardXp: 30,
+  },
+  {
+    code: "S02",
+    name: "Mở rộng bờ cõi",
+    level: 3,
+    npc: "chu_sau",
+    objectives: [{ event: "expand", target: 1 }],
+    rewardXu: 50,
+    rewardXp: 40,
+  },
+  {
+    code: "S03",
+    name: "Đơn hàng đầu tiên",
+    level: 3,
+    npc: "anh_tin",
+    objectives: [{ event: "order_done", target: 1 }],
+    rewardXu: 40,
+    rewardXp: 40,
+  },
+  {
+    code: "S04",
+    name: "Tối lửa tắt đèn",
+    level: 4,
+    npc: "ba_tu",
+    objectives: [{ event: "farm_help", target: 3, filter: "npc_ba_tu" }],
+    rewardXu: 50,
+    rewardXp: 50,
+  },
+  // ponytail: chưa giao 2 Khế vì chưa có cây ăn quả (TREE-001), thêm deliver fruit_starfruit khi có
+  {
+    code: "S05",
+    name: "Cây khế của ông",
+    level: 5,
+    npc: "ba_tu",
+    objectives: [{ event: "tree_harvest", target: 1 }],
+    rewardXu: 60,
+    rewardXp: 60,
+  },
+  {
+    code: "S06",
+    name: "Áo mới ra phố",
+    level: 6,
+    npc: "chi_lan",
+    objectives: [{ event: "fashion_buy", target: 1 }],
+    rewardXu: 80,
+    rewardXp: 70,
+  },
+  {
+    code: "S07",
+    name: "Ổ trứng đầu tiên",
+    level: 7,
+    npc: "bac_si_tam",
+    objectives: [
+      { event: "barn_build", target: 1, filter: "CHICKEN" },
+      { event: "animal_collect", target: 4, filter: "prod_egg" },
+    ],
+    rewardXu: 100,
+    rewardXp: 100,
+  },
+  {
+    code: "S08",
+    name: "Phiên chợ sớm",
+    level: 8,
+    npc: "bac_ba",
+    objectives: [{ event: "market_list", target: 1 }],
+    rewardXu: 100,
+    rewardXp: 110,
+  },
+  {
+    code: "S09",
+    name: "Vệ sĩ bốn chân",
+    level: 9,
+    npc: "bac_si_tam",
+    objectives: [
+      { event: "dog_adopt", target: 1 },
+      { event: "dog_feed", target: 1 },
+    ],
+    rewardXu: 120,
+    rewardXp: 120,
+  },
+  {
+    code: "S10",
+    name: "Xây lại nếp nhà",
+    level: 10,
+    npc: "co_hoa",
+    objectives: [{ event: "house_upgrade", target: 2 }],
+    rewardXu: 200,
+    rewardXp: 200,
+  },
+  {
+    code: "S11",
+    name: "Ai hái trộm khế?",
+    level: 11,
+    npc: "ba_tu",
+    objectives: [
+      { event: "journal_open", target: 1 },
+      { event: "harvest", target: 20, filter: "crop_onion" },
+    ],
+    rewardXu: 150,
+    rewardXp: 220,
+  },
+  {
+    code: "S12",
+    name: "Sữa tươi mỗi sáng",
+    level: 12,
+    npc: "co_mai",
+    objectives: [
+      { event: "barn_build", target: 1, filter: "COW" },
+      { event: "animal_collect", target: 4, filter: "prod_milk" },
+    ],
+    rewardXu: 200,
+    rewardXp: 250,
+  },
+  {
+    code: "S13",
+    name: "Chiều Bến Sen",
+    level: 13,
+    npc: "ong_nam",
+    objectives: [
+      { event: "seat_sit", target: 1 },
+      { event: "npc_talk", target: 1, filter: "ong_nam" },
+    ],
+    rewardXu: 150,
+    rewardXp: 250,
+  },
+  {
+    code: "S14",
+    name: "Heo đất, heo thật",
+    level: 14,
+    npc: "anh_tin",
+    objectives: [{ event: "animal_sell", target: 2, filter: "PIG" }],
+    rewardXu: 250,
+    rewardXp: 280,
+  },
+  {
+    code: "S15",
+    name: "Bếp lửa nhà mình",
+    level: 15,
+    npc: "ba_tu",
+    objectives: [
+      { event: "house_upgrade", target: 3 },
+      { event: "cook", target: 1 },
+    ],
+    rewardXu: 300,
+    rewardXp: 300,
+  },
+  // ponytail: đếm 3 lần nấu, chưa bắt buộc 3 món khác nhau và chưa trừ món khi giao
+  {
+    code: "S16",
+    name: "Mâm cơm mời xóm",
+    level: 16,
+    npc: "ba_tu",
+    objectives: [{ event: "cook", target: 3 }],
+    rewardXu: 300,
+    rewardXp: 320,
+  },
+  // ponytail: Cần Câu Tre tặng kèm chờ FISH-001 + Hộp thư (túi đầy)
+  {
+    code: "S17",
+    name: "Cần câu của ông Năm",
+    level: 17,
+    npc: "ong_nam",
+    objectives: [{ event: "fish_catch", target: 5 }],
+    rewardXu: 300,
+    rewardXp: 300,
+  },
+  {
+    code: "S18",
+    name: "Khách quý",
+    level: 18,
+    npc: "anh_tin",
+    objectives: [{ event: "order_done", target: 1, filter: "VIP" }],
+    rewardXu: 350,
+    rewardXp: 300,
+  },
+  {
+    code: "S19",
+    name: "Mùa hoa hồng",
+    level: 19,
+    npc: "chi_lan",
+    objectives: [{ event: "harvest", target: 10, filter: "crop_rose" }],
+    rewardXu: 400,
+    rewardXp: 300,
+  },
+  // ponytail: danh hiệu Phú Nông, Cây Vàng, +1 ô bộ đồ chờ M19 (danh hiệu), TREE-001, EQUIP-001
+  {
+    code: "S20",
+    name: "Cây Vàng",
+    level: 20,
+    npc: "co_hoa",
+    objectives: [{ event: "npc_talk", target: 1, filter: "co_hoa" }],
+    rewardXu: 1000,
+    rewardXp: 0,
+  },
+];
+
+/** Lời thoại 28.2 — nội dung, không phải số gameplay nên không nằm trong config có version. */
+export const STORY_DIALOG: Record<
+  string,
+  { open: string[]; remind: string[]; done: string[] }
+> = {
+  S01: {
+    open: [
+      "Bà Tư: Mai bà nấu xôi bán sớm mà hết lúa rồi. Con có dư thì để bà 6 bó nghen.",
+    ],
+    remind: ["Chưa đủ 6 bó hả con? Không gấp, mà cũng đừng để bà chờ tới Tết."],
+    done: [
+      "Bà Tư: Lúa mẩy quá! Y như lúa ông con trồng hồi đó. Cầm lấy, bà không lấy không của ai bao giờ.",
+    ],
+  },
+  S02: {
+    open: [
+      "Chú Sáu: Sáu ô thì trồng được mấy. Phía sau còn đất hoang đó, phát cỏ đi là thành ruộng.",
+    ],
+    remind: ["Khai hoang tốn chút Xu với sức. Mà đất thì đâu có ai cho không."],
+    done: [
+      "Chú Sáu: Được đó! Đất mới thì trồng bắp là hợp nhất. Chú có hạt giống, ghé tiệm nghen.",
+    ],
+  },
+  S03: {
+    open: [
+      "Anh Tín: Mấy quán trong phố đặt hàng qua anh. Giao đúng đơn thì giá cao hơn bán lẻ một nửa lận.",
+    ],
+    remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần."],
+    done: [
+      "Anh Tín: Nhanh gọn! Làm ăn với em được đó. Mai có đơn mới anh báo.",
+    ],
+  },
+  S04: {
+    open: [
+      "Bà Tư: Bữa nay bà đau lưng quá. Con qua vườn bà tưới giùm mấy luống rau được không?",
+    ],
+    remind: ["Vườn bà ở ngay bên cạnh đó. Mở điện thoại, mục Bạn Bè là thấy."],
+    done: [
+      "Bà Tư: Con giống ông con ghê. Hàng xóm giúp nhau vậy đó, mai mốt con kết bạn với ai thì cũng qua lại vậy nghen.",
+    ],
+  },
+  S05: {
+    open: [
+      "Bà Tư: Cây khế ra trái lại rồi kìa! Ông con trồng năm con mới biết đi đó.",
+    ],
+    remind: ["Khế chín thì hái liền, để lâu nó không ra lứa mới đâu."],
+    done: [
+      "Bà Tư: Ngọt y như xưa. Hồi đó ai đi ngang ông con cũng dúi cho một trái. Mà nhớ nghen, sau này có đứa hái trộm thì nuôi con chó.",
+    ],
+  },
+  S06: {
+    open: [
+      "Chị Lan: Em là cháu ông Hai hả? Về quê rồi mà mặc đồ thành phố hoài vậy. Vô đây chị coi.",
+    ],
+    remind: [
+      "Đồ chị may chỉ để đẹp thôi, không làm em cuốc đất giỏi hơn đâu. Mà đẹp là quan trọng rồi.",
+    ],
+    done: [
+      "Chị Lan: Đó, ra dáng người phố Hoa Sữa rồi. Tiệm chú Bảy kế bên có xe đạp, đi cho đỡ mỏi chân.",
+    ],
+  },
+  S07: {
+    open: [
+      "Bác sĩ Tâm: Vườn rộng vậy mà không nuôi con gì thì phí. Bắt đầu bằng gà đi, dễ nuôi nhất.",
+    ],
+    remind: [
+      "Nhớ đổ máng. Gà đói thì không đẻ, nhưng không sao hết, cho ăn lại là đẻ lại.",
+    ],
+    done: ["Bác sĩ Tâm: Trứng đẹp lắm. Gà của cháu khỏe, chứng tỏ chủ có tâm."],
+  },
+  S08: {
+    open: [
+      "Bác Ba: Chợ này bà con bán cho nhau. Giá có sàn có trần, bác không cho ai ép giá ai.",
+    ],
+    remind: [
+      "Mỗi người 4 quầy. Hàng treo 2 ngày không ai mua thì bác gửi trả qua hộp thư.",
+    ],
+    done: [
+      "Bác Ba: Được. Buôn bán đàng hoàng thì chợ này lúc nào cũng có chỗ cho cháu.",
+    ],
+  },
+  S09: {
+    open: [
+      "Bác sĩ Tâm: Phòng khám mới cứu được một bé chó ta. Nó cần một cái sân để chạy. Vườn cháu thì cần người canh.",
+    ],
+    remind: [
+      "Mỗi ngày một bát cơm là nó canh cả ngày. Bỏ đói thì nó ngủ, không giận cháu đâu.",
+    ],
+    done: ["Bác sĩ Tâm: Nó chịu cháu rồi đó. Đặt tên gì? … Mực à. Tên hay."],
+  },
+  S10: {
+    open: [
+      "Cô Hòa: Nhà ông Hai dột mấy mùa mưa rồi. Cháu sửa lại đi, phường có thợ, cô giới thiệu cho.",
+    ],
+    remind: [
+      "Thợ làm 2 tiếng là xong. Trong lúc đó cháu cứ làm vườn bình thường.",
+    ],
+    done: [
+      "Cô Hòa: Khang trang hẳn! Có cái rương ông cháu để lại trong buồng đó, giờ dùng cất đồ được rồi.",
+    ],
+  },
+  S11: {
+    open: [
+      "Bà Tư: Sáng nay bà thấy có đứa lấp ló ngoài vườn con. Coi nhật ký vườn đi, con Mực có sủa không?",
+    ],
+    remind: [
+      "Tụi nhỏ trong phố hay vặt trộm cho vui. Có chó thì tụi nó sợ, còn bị phạt nữa.",
+    ],
+    done: [
+      "Bà Tư: Thôi, cũng là cái thú xóm giềng. Con cũng đi vặt lại được đó, mà coi chừng chó nhà người ta!",
+    ],
+  },
+  S12: {
+    open: [
+      "Cô Mai: Tiệm cô toàn sữa hộp. Phải chi phố mình có người nuôi bò, cô lấy sữa tươi về bán.",
+    ],
+    remind: [
+      "Bò ăn cỏ khô, là lúa với bắp trộn lại. Con trồng sẵn rồi còn gì.",
+    ],
+    done: [
+      "Cô Mai: Thơm quá trời! Từ nay cô đặt sữa của con trên bảng đơn hàng nghen.",
+    ],
+  },
+  S13: {
+    open: [
+      "Cô Hòa: Cháu làm suốt vậy, ra Bến Sen ngồi chút đi. Có ông Năm ngoài đó, bạn câu của ông cháu đó.",
+    ],
+    remind: [
+      "Ngồi ghế đá công viên là sức hồi nhanh gấp đôi. Người phố này ai cũng biết mẹo đó.",
+    ],
+    done: [
+      "Ông Năm: Cháu ông Hai… Giống quá. Hồi đó hai ông già ngồi đây câu tới tối. Khi nào cháu đủ kiên nhẫn, ông dạy câu.",
+    ],
+  },
+  S14: {
+    open: [
+      "Anh Tín: Gần lễ rồi, mấy quán cần thịt. Em nuôi heo đi, anh bao tiêu.",
+    ],
+    remind: [
+      "Heo ăn gấp đôi mấy con khác. Bán nguyên con thì gọn, xẻ thịt thì có đồ nấu.",
+    ],
+    done: [
+      "Anh Tín: Heo chắc thịt dữ! Vậy là em có đủ trứng, sữa, thịt. Thiếu mỗi cái bếp.",
+    ],
+  },
+  S15: {
+    open: [
+      "Bà Tư: Nhà mà không có bếp thì chưa phải nhà. Xây bếp đi, bà chỉ cho mấy món của ông con.",
+    ],
+    remind: [
+      "Bếp có hai lò, nấu hai món một lượt. Ăn đồ nhà nấu khỏe hơn ăn tiệm.",
+    ],
+    done: ["Bà Tư: Mùi này… bắp nướng mỡ hành của ông con đó. Bà nhớ ổng quá."],
+  },
+  S16: {
+    open: [
+      "Bà Tư: Giỗ ông con sắp tới. Năm nay con đứng bếp, mời cả xóm một bữa nghen.",
+    ],
+    remind: [
+      "Ba món khác nhau là đủ mâm. Trứng chiên, salad, gì cũng được, miễn tay con nấu.",
+    ],
+    done: [
+      "Cô Hòa: Cả xóm khen quá chừng. Cô nói thiệt, ông Hai mà thấy chắc vui lắm.",
+    ],
+  },
+  S17: {
+    open: [
+      "Ông Năm: Cái cần này của ông cháu gửi ông giữ. Giờ ông trả lại cho đúng người.",
+    ],
+    remind: [
+      "Đừng giật vội. Phao chìm hẳn rồi hãy kéo. Sáng sớm với chiều tối có cá lạ.",
+    ],
+    done: [
+      "Ông Năm: Tay câu khá đó. Ông cháu câu được con Koi Gấm một lần duy nhất trong đời. Cháu thử coi.",
+    ],
+  },
+  S18: {
+    open: [
+      "Anh Tín: Có nhà hàng trên trung tâm hỏi món nấu sẵn. Đơn khó hơn, mà trả đậm.",
+    ],
+    remind: ["Đơn VIP mỗi ngày 2 cái thôi, toàn hỏi món trong bếp."],
+    done: ["Anh Tín: Người ta hỏi ai nấu. Anh nói: cháu ông Hai phố Hoa Sữa."],
+  },
+  S19: {
+    open: [
+      "Chị Lan: Phường sắp làm lễ vinh danh. Chị cần hoa hồng trang trí sân khấu. Vinh danh ai hả? Bí mật.",
+    ],
+    remind: [
+      "Hoa hồng lâu ra hoa lắm, 4 tiếng lận. Trồng trước khi đi ngủ là vừa.",
+    ],
+    done: [
+      "Chị Lan: Đẹp xuất sắc. Tối mai ra Quảng trường Bến Sen nha, mặc đẹp vô.",
+    ],
+  },
+  S20: {
+    open: [
+      "Cô Hòa: Bà con ơi! Hôm nay phố Hoa Sữa có thêm một Phú Nông. Mời cháu ông Hai lên sân khấu!",
+      "Bà Tư: Ông con dặn bà giữ cái này, chừng nào con trụ được ở đất này thì đưa. Hạt giống Cây Vàng đó con.",
+    ],
+    remind: ["Ra Quảng trường Bến Sen nói chuyện với Cô Hòa nha."],
+    done: [
+      "Ông Năm: Trồng nó cạnh cây khế. Hai cây đứng với nhau, như hai ông cháu.",
+      "Hết phần 1. Phố Hoa Sữa còn nhiều chuyện: tiệm bánh, bến tàu, và một đám cưới sắp tới…",
+    ],
+  },
+};
+
+/** Thưởng mỗi nhiệm vụ ngày và thưởng xong cả 4 (mỗi phần 10 + 2 × cấp, tổng giữ 50 + 10 × cấp). */
+export function getDailyQuestXu(
+  level: number,
+  quest: Pick<QuestConfig, "dailyQuestBaseXu" | "dailyQuestPerLevelXu">,
+): number {
+  return quest.dailyQuestBaseXu + quest.dailyQuestPerLevelXu * level;
+}
+
+export function getDailyBonusXu(
+  level: number,
+  quest: Pick<QuestConfig, "dailyBonusBaseXu" | "dailyBonusPerLevelXu">,
+): number {
+  return quest.dailyBonusBaseXu + quest.dailyBonusPerLevelXu * level;
+}
+
+/**
+ * Bổ sung bộ nhiệm vụ ngày tới đủ dailyPerDay, cố định theo (người chơi, ngày, salt).
+ * Chỉ loại đã mở theo cấp; ít nhất 1 nhóm Trồng trọt; ưu tiên không trùng nhóm, hết nhóm thì cho trùng.
+ */
+export function pickDailyQuests(
+  playerId: string,
+  dayKey: string,
+  quest: Pick<QuestConfig, "dailyPool" | "dailyPerDay">,
+  level: number,
+  keep: QuestDefinition[] = [],
+  exclude: string[] = [],
+): QuestDefinition[] {
+  let seed = 0;
+  for (const ch of playerId + dayKey + exclude.join(","))
+    seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const pickFrom = (list: QuestDefinition[]) => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return list[seed % list.length]!;
+  };
+  const picked = [...keep];
+  const free = () =>
+    quest.dailyPool.filter(
+      (q) =>
+        q.enabled &&
+        q.minLevel <= level &&
+        !exclude.includes(q.code) &&
+        !picked.some((p) => p.code === q.code),
+    );
+
+  if (!picked.some((q) => q.group === DAILY_FARM_GROUP)) {
+    const farm = free().filter((q) => q.group === DAILY_FARM_GROUP);
+    if (farm.length) picked.push(pickFrom(farm));
+  }
+  while (picked.length < quest.dailyPerDay) {
+    const all = free();
+    if (!all.length) break;
+    const fresh = all.filter((q) => !picked.some((p) => p.group === q.group));
+    picked.push(pickFrom(fresh.length ? fresh : all));
+  }
+  return picked;
+}
+
+/**
+ * Mục tiêu/đồ giao phải có thật và mở được ở cấp nhận nhiệm vụ (bài học Avatar: nhiệm vụ nấu món không có lò).
+ * Trả danh sách lỗi; rỗng = hợp lệ. Chỉ kiểm filter là mã vật phẩm/chuồng/món.
+ */
+export function findQuestProblems(
+  quest: Pick<QuestConfig, "dailyPool" | "story">,
+  crops: Record<string, { productCode: string; unlockLevel: number }>,
+  livestock: Record<
+    string,
+    | {
+        unlockLevel: number;
+        product?: { code: string };
+        meat?: { cut: { code: string } };
+      }
+    | undefined
+  >,
+  cooking: { recipes: Record<string, { unlockLevel: number }> },
+): string[] {
+  const unlock = new Map<string, number>();
+  for (const c of Object.values(crops))
+    unlock.set(c.productCode, c.unlockLevel);
+  for (const [key, l] of Object.entries(livestock)) {
+    if (!l) continue;
+    unlock.set(key, l.unlockLevel);
+    if (l.product) unlock.set(l.product.code, l.unlockLevel);
+    if (l.meat) unlock.set(l.meat.cut.code, l.unlockLevel);
+  }
+  for (const [key, r] of Object.entries(cooking.recipes))
+    unlock.set(key, r.unlockLevel);
+
+  const ITEM_EVENTS = new Set([
+    "harvest",
+    "animal_collect",
+    "animal_sell",
+    "barn_build",
+    "cook",
+    "eat_home",
+    "eat_raw",
+  ]);
+  const problems: string[] = [];
+  const check = (code: string, owner: string, level: number) => {
+    const need = unlock.get(code);
+    if (need == null) problems.push(`${owner}: ${code} không có thật`);
+    else if (need > level)
+      problems.push(
+        `${owner}: ${code} mở ở Lv ${need}, nhiệm vụ nhận ở Lv ${level}`,
+      );
+  };
+  for (const q of quest.dailyPool)
+    if (q.filter && ITEM_EVENTS.has(q.event))
+      check(q.filter, q.code, q.minLevel);
+  for (const s of quest.story) {
+    for (const o of s.objectives)
+      if (o.filter && ITEM_EVENTS.has(o.event))
+        check(o.filter, s.code, s.level);
+    for (const d of s.deliver) check(d.itemCode, s.code, s.level);
+  }
+  return problems;
+}

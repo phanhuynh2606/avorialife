@@ -13,6 +13,7 @@ import {
   GameplayConfig,
   VersionedConfig,
   findShopIdClashes,
+  findQuestProblems,
   findUnknownIngredients,
   parseConfigPayload,
 } from "@avoria/game-config";
@@ -158,6 +159,26 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       );
   }
 
+  // Bài học Avatar: nhiệm vụ đòi món/cây/vật nuôi không có hoặc chưa mở ở cấp nhận thì từ chối publish
+  private async assertQuestTargets(domain: ConfigDomain, data: unknown) {
+    if (!["quest", "crops", "livestock", "cooking"].includes(domain)) return;
+    const cur = async <D extends "quest" | "crops" | "livestock" | "cooking">(
+      d: D,
+    ) =>
+      domain === d ? (data as GameplayConfig[D]) : (await this.get(d)).data;
+    const [quest, crops, livestock, cooking] = await Promise.all([
+      cur("quest"),
+      cur("crops"),
+      cur("livestock"),
+      cur("cooking"),
+    ]);
+    const problems = findQuestProblems(quest, crops, livestock, cooking);
+    if (problems.length)
+      throw new BadRequestException(
+        `Nhiệm vụ có mục tiêu không làm được: ${problems.join("; ")}`,
+      );
+  }
+
   // Loài đã mở có thể đang được nuôi: gỡ khỏi config thì chuồng của người chơi không quyết toán được
   private async assertKeepsSpecies(domain: ConfigDomain, data: unknown) {
     if (domain !== "livestock") return;
@@ -186,6 +207,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     await this.assertNoShopIdClash(domain, data);
     await this.assertKeepsSpecies(domain, data);
     await this.assertIngredientsExist(domain, data);
+    await this.assertQuestTargets(domain, data);
     const row = await this.prisma.$transaction(async (tx) => {
       const last = await tx.configVersion.findFirst({
         where: { domain },

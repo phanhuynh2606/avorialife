@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Headers, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiRoutes, SlotRequest, SlotRequestSchema } from "@avoria/contracts";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -23,7 +30,11 @@ export class OrdersController {
     @Body(new ZodValidationPipe(SlotRequestSchema)) body: SlotRequest,
     @Headers("idempotency-key") key?: string,
   ) {
-    return this.orders.deliver(user.playerId, body.slot, requireIdempotencyKey(key));
+    return this.orders.deliver(
+      user.playerId,
+      body.slot,
+      requireIdempotencyKey(key),
+    );
   }
 
   @Post(ApiRoutes.ORDERS.REROLL)
@@ -32,6 +43,10 @@ export class OrdersController {
     @Body(new ZodValidationPipe(SlotRequestSchema)) body: SlotRequest,
     @Headers("idempotency-key") key?: string,
   ) {
-    return this.orders.reroll(user.playerId, body.slot, requireIdempotencyKey(key));
+    return this.orders.reroll(
+      user.playerId,
+      body.slot,
+      requireIdempotencyKey(key),
+    );
   }
 }

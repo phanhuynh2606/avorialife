@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { QUEST_EVENTS, STORY_QUESTS } from "./quest";
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
@@ -112,33 +113,80 @@ export function findShopIdClashes(
   return Object.keys(offers).filter((id) => id in crops || id in fertilizers);
 }
 
-const QuestEventSchema = z.enum([
-  "plant",
-  "care",
-  "harvest",
-  "sell",
-  "eat",
-  "expand",
-]);
+const QuestEventSchema = z.enum(QUEST_EVENTS);
 const QuestDefSchema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
   event: QuestEventSchema,
   target: pos,
+  /** Chỉ đếm sự kiện có chi tiết trùng (mã nông sản, loại chuồng, món, NPC…). */
+  filter: z.string().min(1).optional(),
   rewardXu: int.optional(),
+  minLevel: pos.default(1),
+  group: z.string().min(1).optional(),
+  enabled: z.boolean().default(true),
 });
+
+const StoryQuestSchema = z
+  .object({
+    code: z.string().min(1),
+    name: z.string().min(1),
+    level: pos,
+    npc: z.string().min(1),
+    objectives: z
+      .array(
+        z.object({
+          event: QuestEventSchema,
+          target: pos,
+          filter: z.string().min(1).optional(),
+        }),
+      )
+      .default([]),
+    deliver: z
+      .array(z.object({ itemCode: z.string().min(1), quantity: pos }))
+      .default([]),
+    rewardXu: int,
+    rewardXp: int,
+  })
+  .refine((s) => s.objectives.length + s.deliver.length > 0, {
+    message: "Nhiệm vụ cốt truyện cần ít nhất 1 mục tiêu hoặc 1 món giao",
+  });
 
 const QuestSchema = z
   .object({
     tutorial: z.array(QuestDefSchema),
     dailyPool: z.array(QuestDefSchema),
     dailyPerDay: pos,
+    dailyQuestBaseXu: int.default(10),
+    dailyQuestPerLevelXu: int.default(2),
     dailyBonusBaseXu: int,
     dailyBonusPerLevelXu: int,
+    dailyRerollsPerDay: int.default(1),
     plotMilestoneXuPerPlot: int,
+    // Theo thứ tự chuỗi: nhiệm vụ sau mở khi xong nhiệm vụ trước và đủ cấp
+    story: z.array(StoryQuestSchema).default(STORY_QUESTS),
   })
   .refine((q) => q.dailyPerDay <= q.dailyPool.length, {
     message: "dailyPerDay không được lớn hơn số nhiệm vụ trong dailyPool",
+  })
+  .superRefine((q, ctx) => {
+    const codes = [...q.tutorial, ...q.dailyPool, ...q.story].map(
+      (x) => x.code,
+    );
+    const dup = codes.filter((c, i) => codes.indexOf(c) !== i);
+    if (dup.length)
+      ctx.addIssue({
+        code: "custom",
+        message: `Trùng mã nhiệm vụ: ${dup.join(", ")}`,
+      });
+    q.story.forEach((s, i) => {
+      if (i > 0 && s.level < q.story[i - 1]!.level)
+        ctx.addIssue({
+          code: "custom",
+          path: ["story", i, "level"],
+          message: "Cấp cốt truyện không được giảm theo chuỗi",
+        });
+    });
   });
 
 const ItemSpecSchema = z.object({

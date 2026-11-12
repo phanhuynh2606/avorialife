@@ -43,6 +43,8 @@ export const ApiRoutes = {
   QUESTS: {
     BASE: "v1/quests",
     CLAIM: "claim",
+    REROLL: "reroll",
+    STORY_ACCEPT: "story/accept",
   },
   LIVESTOCK: {
     BASE: "v1/livestock",

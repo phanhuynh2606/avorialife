@@ -107,7 +107,12 @@ export class FarmingController {
       playerId: user.playerId,
       plotIndex: body.plotIndex,
     });
-    await this.questService.track(user.playerId, QuestEvents.HARVEST);
+    await this.questService.track(
+      user.playerId,
+      QuestEvents.HARVEST,
+      1,
+      result.harvestedCrop.code,
+    );
     return result;
   }
 
@@ -131,11 +136,13 @@ export class FarmingController {
     @Body(new ZodValidationPipe(FertilizePlotRequestSchema))
     body: FertilizePlotRequest,
   ) {
-    return this.fertilize.execute({
+    const result = await this.fertilize.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       fertilizerCode: body.fertilizerCode,
     });
+    await this.questService.track(user.playerId, QuestEvents.FERTILIZE);
+    return result;
   }
 
   // Khai hoang ô đất mới: kiểm tra trần ô theo Level, chi phí theo calculatePlotUnlockCost

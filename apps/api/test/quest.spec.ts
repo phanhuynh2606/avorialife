@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import { QuestService } from "../src/modules/quest/quest.service";
 import {
   getGameDayKey,
-  pickDailyQuests,
   DEFAULT_GAMEPLAY_CONFIG,
   testConfigReader,
 } from "@avoria/game-config";
@@ -10,135 +9,303 @@ import {
 const now = new Date("2026-11-12T03:00:00Z");
 const day = getGameDayKey(now);
 
-function setup(rows: any[], opts: { plotCount?: number; level?: number } = {}) {
-  const tx = {
+type Row = {
+  id: string;
+  playerId: string;
+  questCode: string;
+  periodKey: string;
+  progress: number;
+  steps: number[];
+  state: string;
+  claimedAt: Date | null;
+};
+
+// Prisma giả trong bộ nhớ: đủ các truy vấn QuestService dùng
+function setup(
+  opts: {
+    level?: number;
+    plotCount?: number;
+    houseLevel?: number;
+    bag?: Record<string, number>;
+  } = {},
+) {
+  const rows: Row[] = [];
+  let seq = 0;
+  const key = (w: any) => w.playerId_questCode_periodKey ?? w;
+  const match = (r: Row, w: any) =>
+    Object.entries(w).every(([k, v]: [string, any]) => {
+      const val = (r as any)[k];
+      if (v && typeof v === "object" && !(v instanceof Date)) {
+        if ("in" in v) return v.in.includes(val);
+        if ("lt" in v) return val < v.lt;
+      }
+      return val === v;
+    });
+  const make = (d: any): Row => ({
+    id: `q${++seq}`,
+    progress: 0,
+    steps: [],
+    state: "ACTIVE",
+    claimedAt: null,
+    ...d,
+  });
+  const apply = (r: Row, data: any) => {
+    for (const [k, v] of Object.entries(data))
+      (r as any)[k] =
+        v && typeof v === "object" && "increment" in (v as any)
+          ? (r as any)[k] + (v as any).increment
+          : v;
+  };
+  const bag = { ...(opts.bag ?? {}) };
+  const ledger = vi.fn().mockResolvedValue({ id: "t1" });
+  const db: any = {
     questProgress: {
-      upsert: vi.fn(),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: async ({ where }: any) => rows.filter((r) => match(r, where)),
+      findFirst: async ({ where }: any) =>
+        rows.find((r) => match(r, where)) ?? null,
+      findUnique: async ({ where }: any) =>
+        rows.find((r) => match(r, key(where))) ?? null,
+      create: async ({ data }: any) => {
+        if (
+          rows.some((r) =>
+            match(r, {
+              playerId: data.playerId,
+              questCode: data.questCode,
+              periodKey: data.periodKey,
+            }),
+          )
+        )
+          throw Object.assign(new Error("dup"), { code: "P2002" });
+        const r = make(data);
+        rows.push(r);
+        return r;
+      },
+      createMany: async ({ data }: any) => {
+        for (const d of data)
+          if (!rows.some((r) => match(r, d))) rows.push(make(d));
+      },
+      upsert: async ({ where, create, update }: any) => {
+        const r = rows.find((x) => match(x, key(where)));
+        if (r) apply(r, update);
+        else rows.push(make(create));
+      },
+      updateMany: async ({ where, data }: any) => {
+        const hit = rows.filter((r) => match(r, where));
+        hit.forEach((r) => apply(r, data));
+        return { count: hit.length };
+      },
+      delete: async ({ where }: any) =>
+        rows.splice(
+          rows.findIndex((r) => r.id === where.id),
+          1,
+        ),
     },
+    $executeRaw: async (
+      _s: TemplateStringsArray,
+      i: number,
+      _i2: number,
+      amount: number,
+      id: string,
+    ) => {
+      const r = rows.find((x) => x.id === id)!;
+      r.steps[i - 1] = (r.steps[i - 1] ?? 0) + amount;
+    },
+    player: {
+      findUnique: async () => ({
+        id: "p_1",
+        level: opts.level ?? 5,
+        currentXp: 0n,
+      }),
+      update: async () => ({ id: "p_1", level: opts.level ?? 5 }),
+    },
+    home: { findUnique: async () => ({ houseLevel: opts.houseLevel ?? 1 }) },
+    farmPlot: { count: async () => opts.plotCount ?? 6 },
+    npcAffinity: { upsert: vi.fn() },
+    inventoryItem: {
+      // countInventoryItem/removeInventoryItem đọc qua aggregate/findMany; giả lập tối thiểu
+      aggregate: async ({ where }: any) => ({
+        _sum: { quantity: bag[where.itemDefinition?.code] ?? 0 },
+      }),
+    },
+    // Ledger & XP
     ledgerTransaction: {
       findUnique: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockResolvedValue({ id: "t1" }),
+      create: ledger,
     },
     wallet: {
       findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 100n, gems: 0 }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     ledgerEntry: { create: vi.fn() },
+    $queryRaw: async () => [],
   };
-  const prisma = {
-    player: {
-      findUnique: vi
-        .fn()
-        .mockResolvedValue({ id: "p_1", level: opts.level ?? 5 }),
-    },
-    questProgress: {
-      findMany: vi.fn().mockResolvedValue(rows),
-      upsert: vi.fn(),
-    },
-    farmPlot: { count: vi.fn().mockResolvedValue(opts.plotCount ?? 6) },
-    $transaction: vi.fn((cb) => cb(tx)),
-  };
-  return {
-    tx,
-    prisma,
-    service: new QuestService(
-      prisma as any,
-      testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any,
-    ),
-  };
+  db.$transaction = (cb: any) => cb(db);
+  const service = new QuestService(
+    db,
+    testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any,
+  );
+  return { rows, db, ledger, service };
 }
 
-describe("API: QuestService", () => {
+describe("API: QuestService v2", () => {
   it("rejects claiming an unfinished tutorial quest", async () => {
-    const { service } = setup([]);
+    const { service } = setup();
     await expect(service.claim("p_1", "tut_plant", now)).rejects.toThrow(
       /Chưa hoàn thành/,
     );
   });
 
-  it("claims a finished tutorial quest through the ledger", async () => {
-    const { service, tx } = setup([
-      {
-        questCode: "tut_plant",
-        periodKey: "once",
-        progress: 1,
-        claimedAt: null,
-      },
-    ]);
+  it("claims a finished tutorial quest once through the ledger", async () => {
+    const { service, ledger } = setup();
+    await service.track("p_1", "plant", 1, undefined, undefined, now);
     const res = await service.claim("p_1", "tut_plant", now);
     expect(res.rewardXu).toBe(20);
-    expect(tx.ledgerTransaction.create.mock.calls[0][0].data).toMatchObject({
+    expect(ledger.mock.calls[0][0].data).toMatchObject({
       reason: "QUEST_REWARD",
       idempotencyKey: "quest:tut_plant:once",
     });
-  });
-
-  it("rejects a second claim", async () => {
-    const { service } = setup([
-      {
-        questCode: "tut_plant",
-        periodKey: "once",
-        progress: 1,
-        claimedAt: now,
-      },
-    ]);
     await expect(service.claim("p_1", "tut_plant", now)).rejects.toThrow(
       /Đã nhận/,
     );
   });
 
-  it("daily bonus needs all 4 daily quests and pays 50 + 10 x level", async () => {
-    const quests = pickDailyQuests("p_1", day);
-    const partial = quests.slice(0, 3).map((q) => ({
-      questCode: q.code,
-      periodKey: day,
-      progress: q.target,
-      claimedAt: null,
-    }));
-    await expect(
-      setup(partial).service.claim("p_1", "daily_bonus", now),
-    ).rejects.toThrow(/Chưa hoàn thành/);
-    const full = quests.map((q) => ({
-      questCode: q.code,
-      periodKey: day,
-      progress: q.target,
-      claimedAt: null,
-    }));
-    const res = await setup(full, { level: 5 }).service.claim(
-      "p_1",
-      "daily_bonus",
-      now,
+  it("tân thủ bước 5 đếm bữa ăn ở tiệm (eat)", async () => {
+    const { service } = setup();
+    await service.track("p_1", "eat", 1, undefined, undefined, now);
+    const view = await service.list("p_1", now);
+    expect(view.tutorial.find((q) => q.code === "tut_eat_city")).toMatchObject({
+      claimable: true,
+    });
+  });
+
+  it("ghi bộ 4 nhiệm vụ ngày vào DB, mỗi cái thưởng 10 + 2 × cấp, xong cả 4 nhận thêm thưởng tổng", async () => {
+    const { service, rows } = setup({ level: 5 });
+    const view = await service.list("p_1", now);
+    expect(view.daily.quests).toHaveLength(4);
+    expect(rows.filter((r) => r.periodKey === day)).toHaveLength(4);
+    expect(view.daily.quests[0]!.rewardXu).toBe(20);
+    await expect(service.claim("p_1", "daily_bonus", now)).rejects.toThrow(
+      /Chưa hoàn thành/,
     );
-    expect(res.rewardXu).toBe(100);
+
+    for (const r of rows.filter((r) => r.periodKey === day)) r.progress = 99;
+    const first = await service.claim("p_1", view.daily.quests[0]!.code, now);
+    expect(first.rewardXu).toBe(20);
+    const bonus = await service.claim("p_1", "daily_bonus", now);
+    expect(bonus.rewardXu).toBe(20);
+  });
+
+  it("track chỉ cộng nhiệm vụ ngày đúng sự kiện", async () => {
+    const { service, rows } = setup({ level: 15 });
+    const { daily } = await service.list("p_1", now);
+    const pool = DEFAULT_GAMEPLAY_CONFIG.quest.dailyPool;
+    const ev = pool.find((q) => q.code === daily.quests[0]!.code)!.event;
+    await service.track("p_1", ev, 2, undefined, undefined, now);
+    const counted = rows
+      .filter((r) => r.periodKey === day && r.progress === 2)
+      .map((r) => r.questCode);
+    const expected = daily.quests
+      .filter((q) => pool.find((p) => p.code === q.code)!.event === ev)
+      .map((q) => q.code);
+    expect(counted.sort()).toEqual(expected.sort());
+  });
+
+  it("bộ ngày thiếu (Admin gỡ mã giữa ngày) thì tự bù đủ 4", async () => {
+    const { service, rows } = setup({ level: 15 });
+    await service.list("p_1", now);
+    rows.splice(
+      rows.findIndex((r) => r.periodKey === day),
+      1,
+    );
+    const { daily } = await service.list("p_1", now);
+    expect(daily.quests).toHaveLength(4);
+    expect(rows.filter((r) => r.periodKey === day)).toHaveLength(4);
+  });
+
+  it("đổi nhiệm vụ ngày 1 lần/ngày, nhiệm vụ mới khác nhiệm vụ cũ", async () => {
+    const { service } = setup({ level: 15 });
+    const { daily } = await service.list("p_1", now);
+    const old = daily.quests[0]!.code;
+    const res = await service.reroll("p_1", old, now);
+    expect(res.quest.code).not.toBe(old);
+    const after = await service.list("p_1", now);
+    expect(after.daily.quests.map((q) => q.code)).toContain(res.quest.code);
+    expect(after.daily.rerollsLeft).toBe(0);
+    await expect(service.reroll("p_1", res.quest.code, now)).rejects.toThrow(
+      /Hết lượt/,
+    );
+  });
+
+  it("cốt truyện: khóa theo cấp, phải nhận mới đếm, đủ mục tiêu thì trả được", async () => {
+    const low = setup({ level: 1 });
+    expect((await low.service.list("p_1", now)).story).toMatchObject({
+      code: "S01",
+      status: "LOCKED",
+    });
+
+    const { service, db } = setup({ level: 3 });
+    // S01 giao 6 Lúa Mì: coi như đã trả xong để đi tới S02 (khai hoang 1 ô)
+    await db.questProgress.create({
+      data: {
+        playerId: "p_1",
+        questCode: "S01",
+        periodKey: "once",
+        state: "CLAIMED",
+      },
+    });
+    await service.track("p_1", "expand", 1, undefined, undefined, now);
+    let story = (await service.list("p_1", now)).story!;
+    expect(story).toMatchObject({ code: "S02", status: "AVAILABLE" });
+    expect(story.objectives[0]!.progress).toBe(0);
+
+    await service.acceptStory("p_1", "S02", now);
+    await service.track("p_1", "expand", 1, undefined, undefined, now);
+    story = (await service.list("p_1", now)).story!;
+    expect(story.status).toBe("CLAIMABLE");
+
+    const res = await service.claim("p_1", "S02", now);
+    expect(res).toMatchObject({ rewardXu: 50, rewardXp: 40 });
+    expect(db.npcAffinity.upsert).toHaveBeenCalled();
+    expect((await service.list("p_1", now)).story!.code).toBe("S03");
+  });
+
+  it("mục tiêu có filter chỉ đếm đúng mã; nâng nhà đọc cấp nhà hiện tại", async () => {
+    const { service, db } = setup({ level: 15, houseLevel: 3 });
+    for (const c of [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+    ])
+      await db.questProgress.create({
+        data: {
+          playerId: "p_1",
+          questCode: c,
+          periodKey: "once",
+          state: "CLAIMED",
+        },
+      });
+    await service.acceptStory("p_1", "S15", now);
+    let story = (await service.list("p_1", now)).story!;
+    expect(story.objectives.map((o) => o.progress)).toEqual([3, 0]);
+    await service.track("p_1", "cook", 1, "dish_grilled_corn", undefined, now);
+    story = (await service.list("p_1", now)).story!;
+    expect(story.status).toBe("CLAIMABLE");
   });
 
   it("plot milestone is claimable once the plot count reaches it", async () => {
-    await expect(
-      setup([], { plotCount: 9 }).service.claim(
-        "p_1",
-        "plot_milestone_10",
-        now,
-      ),
-    ).rejects.toThrow(/Chưa hoàn thành/);
-    const res = await setup([], { plotCount: 10 }).service.claim(
-      "p_1",
-      "plot_milestone_10",
-      now,
-    );
-    expect(res.rewardXu).toBe(40);
-  });
-
-  it("track increments tutorial and today's matching daily quests only", async () => {
-    const { service, prisma } = setup([]);
-    await service.track("p_1", "harvest", 1, now);
-    const codes = prisma.questProgress.upsert.mock.calls.map(
-      (c: any) => c[0].create.questCode,
-    );
-    expect(codes).toContain("tut_harvest");
-    const dailyHarvest = pickDailyQuests("p_1", day).some(
-      (q) => q.code === "daily_harvest",
-    );
-    expect(codes.includes("daily_harvest")).toBe(dailyHarvest);
+    const { service } = setup({ plotCount: 8 });
+    const res = await service.claim("p_1", "plot_milestone_8", now);
+    expect(res.rewardXu).toBe(20);
   });
 });

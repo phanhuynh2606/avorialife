@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
+import { QuestEvents } from "@avoria/game-config";
+import { QuestService } from "../quest/quest.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -26,6 +28,7 @@ export class KitchenService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   /** Các lò và món đang nấu, kèm công thức đã mở theo cấp người chơi. */
@@ -138,6 +141,7 @@ export class KitchenService {
           finishAt: new Date(now.getTime() + recipe.cookSeconds * 1000),
         },
       });
+      await this.quest?.track(playerId, QuestEvents.COOK, 1, recipeCode, tx);
       return { stove, recipeCode, consumed, finishAt: job.finishAt };
     });
   }
@@ -160,8 +164,7 @@ export class KitchenService {
       async (tx) => {
         await lockPlayer(tx, playerId);
         const job = await this.jobAt(tx, playerId, stove);
-        if (job.finishAt > now)
-          throw new BadRequestException("Món chưa chín");
+        if (job.finishAt > now) throw new BadRequestException("Món chưa chín");
         const dish = job.result as unknown as DishResult;
         await addInventoryItem(
           tx,
@@ -178,7 +181,12 @@ export class KitchenService {
         );
         await tx.cookingJob.delete({ where: { id: job.id } });
         const { player } = await grantXp(tx, playerId, dish.xp);
-        return { stove, dish: dish.code, xpGained: dish.xp, level: player.level };
+        return {
+          stove,
+          dish: dish.code,
+          xpGained: dish.xp,
+          level: player.level,
+        };
       },
     );
   }

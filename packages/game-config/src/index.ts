@@ -1,4 +1,11 @@
-import type { EnergyConfig, GameplayConfig, QuestConfig } from "./config";
+import type { EnergyConfig, GameplayConfig } from "./config";
+import { parseConfigPayload } from "./config";
+import {
+  DAILY_QUEST_POOL,
+  DAILY_QUESTS_PER_DAY,
+  STORY_QUESTS,
+  TUTORIAL_QUESTS,
+} from "./quest";
 import { LIVESTOCK_CONFIG } from "./livestock";
 import { CARE_CONFIG } from "./care";
 import { FOOD_CONFIG } from "./food";
@@ -441,133 +448,6 @@ export function getShopMealsToday(
     : 0;
 }
 
-// =============================================================
-// Nhiệm vụ (Quests) — chỉ thưởng Xu, không thưởng XP để không đẩy nhanh level
-// =============================================================
-export const QuestEvents = {
-  PLANT: "plant",
-  CARE: "care",
-  HARVEST: "harvest",
-  SELL: "sell",
-  EAT: "eat",
-  EXPAND: "expand",
-} as const;
-export type QuestEvent = (typeof QuestEvents)[keyof typeof QuestEvents];
-
-export interface QuestDefinition {
-  code: string;
-  name: string;
-  event: QuestEvent;
-  target: number;
-  /** Chỉ nhiệm vụ tân thủ có thưởng riêng; nhiệm vụ ngày gộp vào DAILY_BONUS. */
-  rewardXu?: number;
-}
-
-export const TUTORIAL_QUESTS: QuestDefinition[] = [
-  {
-    code: "tut_plant",
-    name: "Gieo hạt đầu tiên",
-    event: "plant",
-    target: 1,
-    rewardXu: 20,
-  },
-  {
-    code: "tut_care",
-    name: "Chăm sóc ô đất",
-    event: "care",
-    target: 1,
-    rewardXu: 20,
-  },
-  {
-    code: "tut_harvest",
-    name: "Thu hoạch lần đầu",
-    event: "harvest",
-    target: 1,
-    rewardXu: 30,
-  },
-  {
-    code: "tut_sell",
-    name: "Bán nông sản",
-    event: "sell",
-    target: 1,
-    rewardXu: 30,
-  },
-  {
-    code: "tut_expand",
-    name: "Khai hoang ô đất mới",
-    event: "expand",
-    target: 1,
-    rewardXu: 50,
-  },
-];
-
-// Nhiệm vụ ngày lẻ không có thưởng riêng; xong cả 4 mới nhận DAILY_BONUS
-export const DAILY_QUEST_POOL: QuestDefinition[] = [
-  {
-    code: "daily_harvest",
-    name: "Thu hoạch 10 lần",
-    event: "harvest",
-    target: 10,
-  },
-  {
-    code: "daily_care",
-    name: "Chăm sóc đất 5 lần",
-    event: "care",
-    target: 5,
-  },
-  {
-    code: "daily_plant",
-    name: "Gieo 10 hạt giống",
-    event: "plant",
-    target: 10,
-  },
-  {
-    code: "daily_sell",
-    name: "Bán 10 nông sản",
-    event: "sell",
-    target: 10,
-  },
-  {
-    code: "daily_eat",
-    name: "Ăn 1 bữa ở Tiệm tiện lợi",
-    event: "eat",
-    target: 1,
-  },
-];
-export const DAILY_QUESTS_PER_DAY = 4;
-export const DAILY_BONUS_CODE = "daily_bonus";
-
-export function getDailyBonusXu(
-  level: number,
-  quest: Pick<QuestConfig, "dailyBonusBaseXu" | "dailyBonusPerLevelXu"> = {
-    dailyBonusBaseXu: 50,
-    dailyBonusPerLevelXu: 10,
-  },
-): number {
-  return quest.dailyBonusBaseXu + quest.dailyBonusPerLevelXu * level;
-}
-
-/** Chọn 4 nhiệm vụ ngày cố định theo (người chơi, ngày game) để mọi request trong ngày thấy cùng bộ. */
-export function pickDailyQuests(
-  playerId: string,
-  dayKey: string,
-  quest: Pick<QuestConfig, "dailyPool" | "dailyPerDay"> = {
-    dailyPool: DAILY_QUEST_POOL,
-    dailyPerDay: DAILY_QUESTS_PER_DAY,
-  },
-): QuestDefinition[] {
-  let seed = 0;
-  for (const ch of playerId + dayKey)
-    seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const pool = [...quest.dailyPool];
-  const picked: QuestDefinition[] = [];
-  while (picked.length < quest.dailyPerDay && pool.length > 0) {
-    seed = (seed * 1103515245 + 12345) >>> 0;
-    picked.push(pool.splice(seed % pool.length, 1)[0]!);
-  }
-  return picked;
-}
-
 /** Khóa ngày game dạng YYYY-MM-DD theo giờ Việt Nam. */
 export function getGameDayKey(now = new Date()): string {
   return new Date(getGameDayStart(now).getTime() + GAME_DAY_OFFSET_MS)
@@ -647,6 +527,7 @@ export * from "./food";
 export * from "./cooking";
 export * from "./orders";
 export * from "./config";
+export * from "./quest";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
 /** Số ô rương theo cấp nhà: lấy mốc cao nhất đã đạt; nhà cấp 1 chưa có rương. */
@@ -691,14 +572,19 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     mealsDailyLimit: SHOP_MEALS_DAILY_LIMIT,
     offers: {},
   },
-  quest: {
+  // Parse để điền mặc định (minLevel, enabled, deliver…) cho bản seed
+  quest: parseConfigPayload("quest", {
     tutorial: TUTORIAL_QUESTS,
     dailyPool: DAILY_QUEST_POOL,
     dailyPerDay: DAILY_QUESTS_PER_DAY,
-    dailyBonusBaseXu: 50,
-    dailyBonusPerLevelXu: 10,
+    dailyQuestBaseXu: 10,
+    dailyQuestPerLevelXu: 2,
+    dailyBonusBaseXu: 10,
+    dailyBonusPerLevelXu: 2,
+    dailyRerollsPerDay: 1,
     plotMilestoneXuPerPlot: 10,
-  },
+    story: STORY_QUESTS,
+  }),
   livestock: LIVESTOCK_CONFIG,
   care: CARE_CONFIG,
   food: FOOD_CONFIG,

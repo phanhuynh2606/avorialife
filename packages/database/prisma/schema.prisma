@@ -73,6 +73,7 @@ model Player {
   home               Home?
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
+  npcAffinity        NpcAffinity[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -287,12 +288,32 @@ model QuestProgress {
   player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
   questCode String    @map("quest_code")
   periodKey String    @map("period_key")
-  progress  Int       @default(0)
-  claimedAt DateTime? @map("claimed_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  progress  Int        @default(0)
+  // Tiến độ từng mục tiêu của nhiệm vụ cốt truyện (nhiều mục tiêu); loại khác dùng progress
+  steps     Int[]      @default([])
+  state     QuestState @default(ACTIVE)
+  claimedAt DateTime?  @map("claimed_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
 
   @@unique([playerId, questCode, periodKey])
   @@map("quest_progress")
+}
+
+enum QuestState {
+  ACTIVE
+  DONE
+  CLAIMED
+}
+
+// Độ thân với NPC: +1 mỗi nhiệm vụ của NPC hoàn thành; mở chuyện bên lề ở 5/15/30 (28.2 mục 6)
+model NpcAffinity {
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  npcCode  String @map("npc_code")
+  points   Int    @default(0)
+
+  @@id([playerId, npcCode])
+  @@map("npc_affinity")
 }
 
 // -------------------------------------------------------------

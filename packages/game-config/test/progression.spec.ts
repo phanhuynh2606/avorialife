@@ -9,9 +9,7 @@ import {
   getGameDayStart,
   getShopMealsToday,
   getGameDayKey,
-  pickDailyQuests,
   PLOT_MILESTONES,
-  DAILY_QUESTS_PER_DAY,
 } from "../src/index";
 
 describe("Progression & XP Calculation", () => {
@@ -131,13 +129,6 @@ describe("Shop meals daily limit (UTC+7 game day)", () => {
 });
 
 describe("Quests config", () => {
-  it("picks 4 distinct daily quests, stable for the same player and day", () => {
-    const a = pickDailyQuests("p_1", "2026-11-12");
-    expect(a).toHaveLength(DAILY_QUESTS_PER_DAY);
-    expect(new Set(a.map((q) => q.code)).size).toBe(DAILY_QUESTS_PER_DAY);
-    expect(pickDailyQuests("p_1", "2026-11-12")).toEqual(a);
-  });
-
   it("uses the Vietnam calendar day as the daily key", () => {
     expect(getGameDayKey(new Date("2026-11-11T17:30:00Z"))).toBe("2026-11-12");
     expect(getGameDayKey(new Date("2026-11-11T16:59:00Z"))).toBe("2026-11-11");

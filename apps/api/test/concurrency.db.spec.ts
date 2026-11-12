@@ -5,6 +5,7 @@ import { HomeService } from "../src/modules/home/home.service";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { KitchenService } from "../src/modules/kitchen/kitchen.service";
+import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
 import { addInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -362,7 +363,9 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       kitchen.cook(playerId, "dish_egg_carrot", "ck-0"),
     ).rejects.toThrow(/Chưa có bếp/);
     await p.home.update({ where: { playerId }, data: { houseLevel: 3 } });
-    expect(await kitchen.getKitchen(playerId)).toMatchObject({ unlocked: true });
+    expect(await kitchen.getKitchen(playerId)).toMatchObject({
+      unlocked: true,
+    });
 
     const [egg0, carrot0] = [
       await count("prod_duck_egg"),
@@ -399,13 +402,17 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       where: { id: playerId },
       data: { inventoryCapacity: 100, energy: 10, energyUpdatedAt: new Date() },
     });
-    const before = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    const before = await p.player.findUniqueOrThrow({
+      where: { id: playerId },
+    });
     expect(await kitchen.collect(playerId, 0, "cl-2", done)).toMatchObject({
       dish: "dish_grilled_corn",
       xpGained: 15,
     });
     const after = await p.player.findUniqueOrThrow({ where: { id: playerId } });
-    expect(after.currentXp !== before.currentXp || after.level > before.level).toBe(true);
+    expect(
+      after.currentXp !== before.currentXp || after.level > before.level,
+    ).toBe(true);
     expect(await p.cookingJob.count({ where: { playerId } })).toBe(0);
 
     await inventory.eatItem(playerId, "dish_grilled_corn", "eat-dish");
@@ -413,6 +420,30 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(fed.energy).toBeGreaterThan(10);
   }, 30_000);
 
+  it("nhiệm vụ cốt truyện: 2 sự kiện song song cộng đủ steps bằng SQL thật; bộ ngày ghi 4 dòng", async () => {
+    const quest = new QuestService(p, config);
+    const story = (await config.get("quest")).data.story;
+    const s07 = story.findIndex((s) => s.code === "S07");
+    await p.questProgress.createMany({
+      data: story.slice(0, s07).map((s) => ({
+        playerId,
+        questCode: s.code,
+        periodKey: "once",
+        state: "CLAIMED" as const,
+        claimedAt: new Date(),
+      })),
+    });
+    await quest.acceptStory(playerId, "S07");
+    await Promise.all([
+      quest.track(playerId, "animal_collect", 2, "prod_egg"),
+      quest.track(playerId, "animal_collect", 2, "prod_egg"),
+      quest.track(playerId, "animal_collect", 5, "prod_milk"),
+    ]);
+    const view = await quest.list(playerId);
+    expect(view.story).toMatchObject({ code: "S07", status: "ACTIVE" });
+    expect(view.story!.objectives.map((o) => o.progress)).toEqual([0, 4]);
+    expect(view.daily.quests).toHaveLength(4);
+  });
 
   it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {
     await p.player.update({
@@ -473,7 +504,6 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       /đã giao/,
     );
   }, 30_000);
-
 });
 
 describe.skipIf(!RUN)("DB đăng ký", () => {
