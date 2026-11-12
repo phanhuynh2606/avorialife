@@ -223,8 +223,10 @@ describe("settleBarn", () => {
         FISH: undefined,
       }),
     ).toThrow(/chủ chuồng/);
-    expect(FISH.tiers).toEqual([
-      { tier: 1, capacity: 4, unlockLevel: 17, costXu: 2500 },
+    // Ao cá 3 bậc, máng 8 · 12 · 16 phần (trang 27 mục 3.5)
+    const pond = barnConfig(LIVESTOCK_CONFIG, "FISH")!;
+    expect([1, 2, 3].map((t) => getTroughCapacity(pond, t))).toEqual([
+      8, 12, 16,
     ]);
   });
 });

@@ -153,7 +153,7 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
       { tier: 3, capacity: 8, unlockLevel: 20, costXu: 3500 },
     ],
   },
-  // Ao cá Lv 17 (trang 27 mục 3.1, H). shortcut: chỉ bậc 1, chờ PD chốt giá nâng ao bậc 2–3
+  // Ao cá Lv 17 (trang 27 mục 3.1, H). Bậc 2–3: hoàn vốn ~40 giờ như chuồng bò
   FISH: {
     type: "FISH",
     name: "Cá Đồng",
@@ -171,7 +171,11 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
       portionsPerBag: 10,
       cropRecipe: { crop_corn: 1 },
     },
-    tiers: [{ tier: 1, capacity: 4, unlockLevel: 17, costXu: 2500 }],
+    tiers: [
+      { tier: 1, capacity: 4, unlockLevel: 17, costXu: 2500 },
+      { tier: 2, capacity: 6, unlockLevel: 18, costXu: 4000 },
+      { tier: 3, capacity: 8, unlockLevel: 20, costXu: 6500 },
+    ],
   },
 };
 
