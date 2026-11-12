@@ -11,6 +11,7 @@ import { InventoryModule } from "./modules/inventory/inventory.module";
 import { HomeModule } from "./modules/home/home.module";
 import { KitchenModule } from "./modules/kitchen/kitchen.module";
 import { OrdersModule } from "./modules/orders/orders.module";
+import { MailModule } from "./modules/mail/mail.module";
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { OrdersModule } from "./modules/orders/orders.module";
     HomeModule,
     KitchenModule,
     OrdersModule,
+    MailModule,
   ],
   controllers: [HealthController],
 })

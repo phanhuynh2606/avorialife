@@ -1,0 +1,197 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { GameplayConfig } from "@avoria/game-config";
+import { GameConfigService } from "../game-config/game-config.service";
+import { lockPlayer } from "../../common/player-state";
+import {
+  ItemDefInput,
+  addInventoryItem,
+  inventoryRoom,
+} from "../../common/inventory";
+
+type Tx = Prisma.TransactionClient;
+
+// Thư đã nhận dở (túi đầy) không hết hạn nữa: người chơi không mất đồ chỉ vì túi đầy
+const NEVER_EXPIRES = new Date("9999-12-31T00:00:00Z");
+
+// Nguồn gửi thư; ADMIN (bồi thường) giữ lâu hơn
+export type MailKind =
+  "SYSTEM" | "ADMIN" | "GIFTCODE" | "MARKET" | "EVENT" | "GIFT";
+
+export interface MailItem extends ItemDefInput {
+  quantity: number;
+}
+/** Phần đính kèm còn lại chưa nhận; lưu cả định nghĩa vật phẩm để thư không phụ thuộc config sau này. */
+export interface MailAttachments {
+  xu?: number;
+  items?: MailItem[];
+}
+
+/**
+ * Gửi thư trong transaction của nơi phát thưởng (giftcode, chợ hết hạn, sự kiện, admin…).
+ * Thư ADMIN giữ adminExpireDays, còn lại expireDays.
+ */
+export async function sendMail(
+  tx: Tx | PrismaClient,
+  playerId: string,
+  mail: {
+    kind: MailKind;
+    title: string;
+    body?: string;
+    attachments?: MailAttachments;
+  },
+  cfg: GameplayConfig["mail"],
+  now = new Date(),
+) {
+  const { xu = 0, items = [] } = mail.attachments ?? {};
+  // Chặn đính kèm âm: thư Xu âm sẽ trừ tiền người nhận
+  if (
+    xu < 0 ||
+    !Number.isInteger(xu) ||
+    items.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)
+  )
+    throw new BadRequestException("Đính kèm thư không hợp lệ");
+  const days = mail.kind === "ADMIN" ? cfg.adminExpireDays : cfg.expireDays;
+  return tx.mail.create({
+    data: {
+      playerId,
+      kind: mail.kind,
+      title: mail.title,
+      body: mail.body ?? "",
+      attachments: (mail.attachments ?? {}) as Prisma.InputJsonValue,
+      expiresAt: new Date(now.getTime() + days * 86_400_000),
+    },
+  });
+}
+
+@Injectable()
+export class MailService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+  ) {}
+
+  // Thư còn hạn, mới nhất trước; thư hết hạn coi như đã xóa (không cần job dọn)
+  public async list(playerId: string, now = new Date()) {
+    const mails = await this.prisma.mail.findMany({
+      where: { playerId, expiresAt: { gt: now } },
+      orderBy: { createdAt: "desc" },
+    });
+    return mails.map((m) => ({
+      id: m.id,
+      kind: m.kind,
+      title: m.title,
+      body: m.body,
+      attachments: m.attachments as MailAttachments,
+      expiresAt: m.expiresAt,
+      claimed: !!m.claimedAt,
+      createdAt: m.createdAt,
+    }));
+  }
+
+  public async claim(playerId: string, mailId: string, now = new Date()) {
+    const { data: inv } = await this.config.get("inventory");
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await lockPlayer(tx, playerId);
+      const mail = await tx.mail.findFirst({ where: { id: mailId, playerId } });
+      if (!mail) throw new NotFoundException("Không tìm thấy thư");
+      if (mail.claimedAt) throw new ConflictException("Thư đã nhận rồi");
+      if (mail.expiresAt <= now)
+        throw new BadRequestException({
+          message: "Thư đã hết hạn",
+          code: "MAIL_EXPIRED",
+        });
+      const res = await this.take(tx, playerId, mail, inv, now);
+      if (!res.xu && !res.items.length && res.remaining.length)
+        throw new BadRequestException({
+          message: "Túi đồ đã đầy, hãy bán hoặc cất bớt đồ rồi nhận lại",
+          code: "INVENTORY_FULL",
+        });
+      return res;
+    });
+  }
+
+  // Nhận lần lượt mọi thư còn hạn; túi đầy giữa chừng thì phần còn lại nằm trong thư
+  public async claimAll(playerId: string, now = new Date()) {
+    const { data: inv } = await this.config.get("inventory");
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await lockPlayer(tx, playerId);
+      const mails = await tx.mail.findMany({
+        where: { playerId, claimedAt: null, expiresAt: { gt: now } },
+        orderBy: { createdAt: "asc" },
+      });
+      const results = [];
+      for (const m of mails)
+        results.push(await this.take(tx, playerId, m, inv, now));
+      return { mails: results };
+    });
+  }
+
+  // Xu nhận 1 lần qua ledger (key theo mail id); đồ nhận tới khi túi đầy, phần dư ghi lại vào thư
+  private async take(
+    tx: Tx,
+    playerId: string,
+    mail: { id: string; attachments: Prisma.JsonValue },
+    inv: GameplayConfig["inventory"],
+    now: Date,
+  ) {
+    const att = (mail.attachments ?? {}) as MailAttachments;
+    const xu = att.xu ?? 0;
+    if (xu > 0)
+      await applyLedger(
+        tx,
+        playerId,
+        [{ currency: "GOLD", delta: BigInt(xu) }],
+        "MAIL_CLAIM",
+        { type: "mail", id: mail.id },
+        `mail:${mail.id}`,
+      );
+
+    const received: { code: string; quantity: number }[] = [];
+    const left: MailItem[] = [];
+    for (const item of att.items ?? []) {
+      const n = Math.min(
+        item.quantity,
+        await inventoryRoom(tx, playerId, item.code, inv),
+      );
+      if (n > 0) {
+        const { quantity: _q, ...def } = item;
+        // Giá trong thư là giá lúc gửi: vật phẩm đã có thì giữ giá hiện hành, không kéo giá toàn server về giá cũ
+        const current = await tx.itemDefinition.findUnique({
+          where: { code: item.code },
+          select: { sellPriceGold: true },
+        });
+        if (current) def.sellPriceGold = Number(current.sellPriceGold);
+        await addInventoryItem(tx, playerId, def, n, inv);
+        received.push({ code: item.code, quantity: n });
+      }
+      if (item.quantity > n)
+        left.push({ ...item, quantity: item.quantity - n });
+    }
+
+    await tx.mail.update({
+      where: { id: mail.id },
+      data: {
+        attachments: (left.length
+          ? { items: left }
+          : {}) as Prisma.InputJsonValue,
+        claimedAt: left.length ? null : now,
+        ...(left.length && (received.length || xu)
+          ? { expiresAt: NEVER_EXPIRES }
+          : {}),
+      },
+    });
+    return {
+      id: mail.id,
+      xu,
+      items: received,
+      remaining: left,
+      complete: !left.length,
+    };
+  }
+}

@@ -5,9 +5,14 @@ import { HomeService } from "../src/modules/home/home.service";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { KitchenService } from "../src/modules/kitchen/kitchen.service";
+import { MailService, sendMail } from "../src/modules/mail/mail.service";
+import {
+  addInventoryItem,
+  inventoryRoom,
+  removeInventoryItem,
+} from "../src/common/inventory";
 import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
-import { addInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
 import {
@@ -444,6 +449,98 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(view.story!.objectives.map((o) => o.progress)).toEqual([0, 4]);
     expect(view.daily.quests).toHaveLength(4);
   });
+
+  it("hộp thư: nhận Xu qua ledger MAIL_CLAIM 1 lần; túi thiếu chỗ nhận một phần, phần dư nằm lại trong thư", async () => {
+    const mail = new MailService(p, config);
+    const { data: cfg } = await config.get("mail");
+    const { data: inv } = await config.get("inventory");
+    const room = await inventoryRoom(p as any, playerId, "crop_wheat", inv);
+    const before = await gold();
+    const m = await sendMail(
+      p,
+      playerId,
+      {
+        kind: "SYSTEM",
+        title: "Quà",
+        attachments: {
+          xu: 30,
+          items: [
+            {
+              code: "crop_wheat",
+              name: "Lúa Mì",
+              type: "CROP",
+              sellPriceGold: 5,
+              quantity: room + 5,
+            },
+          ],
+        },
+      },
+      cfg,
+    );
+    const first = await mail.claim(playerId, m.id);
+    expect(first).toMatchObject({ xu: 30, complete: false });
+    expect(first.remaining[0]!.quantity).toBe(5);
+    expect(await gold()).toBe(before + 30n);
+    // Đã nhận dở thì không hết hạn nữa
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    expect((await mail.list(playerId, later)).some((x) => x.id === m.id)).toBe(
+      true,
+    );
+    // Lần 2 chỉ còn đồ, Xu không cộng lại; túi vẫn đầy → báo túi đầy
+    await expect(mail.claim(playerId, m.id)).rejects.toThrow(/đầy/);
+    expect(await gold()).toBe(before + 30n);
+    await removeInventoryItem(p as any, playerId, "crop_wheat", 10);
+    expect(await mail.claim(playerId, m.id)).toMatchObject({ complete: true });
+    await expect(mail.claim(playerId, m.id)).rejects.toThrow(/đã nhận/);
+    await removeInventoryItem(p as any, playerId, "crop_wheat", room - 5);
+  }, 30_000);
+
+  it("hộp thư: nhận tất cả lần lượt thư cũ trước; giá trong thư cũ không đè giá vật phẩm hiện hành", async () => {
+    const mail = new MailService(p, config);
+    const { data: cfg } = await config.get("mail");
+    const price = async () =>
+      (
+        await p.itemDefinition.findUniqueOrThrow({
+          where: { code: "crop_wheat" },
+        })
+      ).sellPriceGold;
+    const before = await price();
+    const stale = {
+      code: "crop_wheat",
+      name: "Lúa Mì",
+      type: "CROP" as const,
+      sellPriceGold: 999,
+    };
+    await sendMail(
+      p,
+      playerId,
+      {
+        kind: "SYSTEM",
+        title: "A",
+        attachments: { xu: 1, items: [{ ...stale, quantity: 1 }] },
+      },
+      cfg,
+    );
+    await sendMail(
+      p,
+      playerId,
+      { kind: "ADMIN", title: "B", attachments: { xu: 2 } },
+      cfg,
+    );
+    const res = await mail.claimAll(playerId);
+    expect(res.mails.map((m) => m.xu)).toEqual([1, 2]);
+    expect(res.mails.every((m) => m.complete)).toBe(true);
+    expect(await price()).toBe(before);
+    await expect(
+      sendMail(
+        p,
+        playerId,
+        { kind: "SYSTEM", title: "x", attachments: { xu: -5 } },
+        cfg,
+      ),
+    ).rejects.toThrow(/không hợp lệ/);
+    await removeInventoryItem(p as any, playerId, "crop_wheat", 1);
+  }, 30_000);
 
   it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {
     await p.player.update({

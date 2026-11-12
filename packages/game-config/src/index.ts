@@ -591,4 +591,5 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   home: HOME_CONFIG,
   cooking: COOKING_CONFIG,
   orders: ORDERS_CONFIG,
+  mail: { expireDays: 30, adminExpireDays: 90 },
 };

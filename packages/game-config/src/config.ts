@@ -371,6 +371,12 @@ const OrderRewardSchema = z.object({
   xpBase: int,
   xpPerLevel: int,
 });
+// Hộp thư (PD-15): số ngày giữ thư trước khi hết hạn
+const MailSchema = z.object({
+  expireDays: pos,
+  adminExpireDays: pos,
+});
+
 const OrdersSchema = OrderRewardSchema.extend({
   unlockLevel: pos,
   perDay: pos,
@@ -404,6 +410,7 @@ export const CONFIG_SCHEMAS = {
   home: HomeSchema,
   cooking: CookingSchema,
   orders: OrdersSchema,
+  mail: MailSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

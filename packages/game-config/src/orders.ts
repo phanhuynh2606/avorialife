@@ -38,15 +38,35 @@ export interface Order {
 /** Hàng người chơi đã tự làm ra được ở cấp này: nông sản, sản phẩm chuồng (đơn thường) và món nấu (đơn VIP). */
 export function orderGoods(
   level: number,
-  crops: Record<string, { unlockLevel: number; productCode: string; name: string; sellXuPerUnit: number }>,
-  livestock: Record<string, { unlockLevel: number; product?: OrderGood } | undefined>,
-  cooking: { recipes: Record<string, { unlockLevel: number; code: string; name: string; sellXu: number }> },
+  crops: Record<
+    string,
+    {
+      unlockLevel: number;
+      productCode: string;
+      name: string;
+      sellXuPerUnit: number;
+    }
+  >,
+  livestock: Record<
+    string,
+    { unlockLevel: number; product?: OrderGood } | undefined
+  >,
+  cooking: {
+    recipes: Record<
+      string,
+      { unlockLevel: number; code: string; name: string; sellXu: number }
+    >;
+  },
 ): { normal: OrderGood[]; vip: OrderGood[] } {
   return {
     normal: [
       ...Object.values(crops)
         .filter((c) => c.unlockLevel <= level)
-        .map((c) => ({ code: c.productCode, name: c.name, sellXu: c.sellXuPerUnit })),
+        .map((c) => ({
+          code: c.productCode,
+          name: c.name,
+          sellXu: c.sellXuPerUnit,
+        })),
       ...Object.values(livestock).flatMap((l) =>
         l?.product && l.unlockLevel <= level ? [l.product] : [],
       ),
@@ -86,9 +106,13 @@ export function generateOrder(
   );
   const qty = vip
     ? 1
-    : Math.min(cfg.qtyMax, cfg.qtyBase + Math.floor(level / cfg.qtyLevelDivisor));
-  const picked = Array.from({ length: kinds }, () =>
-    pool.splice(Math.floor(rand() * pool.length), 1)[0]!,
+    : Math.min(
+        cfg.qtyMax,
+        cfg.qtyBase + Math.floor(level / cfg.qtyLevelDivisor),
+      );
+  const picked = Array.from(
+    { length: kinds },
+    () => pool.splice(Math.floor(rand() * pool.length), 1)[0]!,
   );
   const raw = picked.reduce((s, g) => s + g.sellXu * qty, 0);
   const r = vip ? cfg.vip : cfg;

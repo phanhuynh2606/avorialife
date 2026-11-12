@@ -96,6 +96,38 @@ export async function addInventoryItem(
   }
 }
 
+/** Số đơn vị `code` còn nhét vừa túi: chỗ trống trong stack cùng loại + ô trống × maxStack. */
+export async function inventoryRoom(
+  tx: Tx,
+  playerId: string,
+  code: string,
+  inv: InventoryConfig,
+): Promise<number> {
+  const [{ inventoryCapacity }, items] = await Promise.all([
+    tx.player.findUniqueOrThrow({
+      where: { id: playerId },
+      select: { inventoryCapacity: true },
+    }),
+    tx.inventoryItem.findMany({
+      where: { playerId, storageType: "INVENTORY" },
+      select: { quantity: true, itemDefinition: { select: { code: true } } },
+    }),
+  ]);
+  const sameStacks = items
+    .filter(
+      (i: { itemDefinition: { code: string } }) =>
+        i.itemDefinition.code === code,
+    )
+    .reduce(
+      (sum: number, i: { quantity: number }) =>
+        sum + Math.max(0, inv.MAX_STACK - i.quantity),
+      0,
+    );
+  return (
+    sameStacks + Math.max(0, inventoryCapacity - items.length) * inv.MAX_STACK
+  );
+}
+
 export async function countInventoryItem(
   tx: Tx,
   playerId: string,

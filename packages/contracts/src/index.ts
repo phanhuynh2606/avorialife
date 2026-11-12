@@ -76,6 +76,11 @@ export const ApiRoutes = {
     COLLECT: "collect",
     CANCEL: "cancel",
   },
+  MAIL: {
+    BASE: "v1/mail",
+    CLAIM: ":id/claim",
+    CLAIM_ALL: "claim-all",
+  },
   ORDERS: {
     BASE: "v1/orders",
     DELIVER: "deliver",

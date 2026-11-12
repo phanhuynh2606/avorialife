@@ -74,6 +74,7 @@ model Player {
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
   npcAffinity        NpcAffinity[]
+  mails              Mail[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -139,6 +140,7 @@ enum LedgerReason {
   MARKET_SELL
   MARKET_BUY
   ADMIN_ADJUST
+  MAIL_CLAIM
 }
 
 enum Currency {
@@ -457,4 +459,21 @@ model DailyOrder {
 
   @@unique([playerId, day, slot])
   @@map("daily_orders")
+}
+
+// Hộp thư (PD-15, M10): attachments = { xu, items[] } còn lại chưa nhận; nhận hết thì đặt claimed_at
+model Mail {
+  id          String    @id @default(uuid())
+  playerId    String    @map("player_id")
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  kind        String
+  title       String
+  body        String    @default("")
+  attachments Json      @default("{}")
+  expiresAt   DateTime  @map("expires_at")
+  claimedAt   DateTime? @map("claimed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([playerId, createdAt(sort: Desc)])
+  @@map("mails")
 }
