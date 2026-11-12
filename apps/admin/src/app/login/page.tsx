@@ -160,10 +160,7 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
-
         <div style={{ fontSize: "13px", color: "#8A9A8F" }}>
-          Không dùng chung tài khoản với game client. Yêu cầu Argon2id + TOTP 2
-          lớp.
         </div>
       </div>
 
@@ -296,9 +293,6 @@ export default function LoginPage() {
               >
                 Mật khẩu
               </label>
-              <span style={{ fontSize: "12px", color: "#59615A" }}>
-                Argon2id
-              </span>
             </div>
             <input
               id="pw-input"

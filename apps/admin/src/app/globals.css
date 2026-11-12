@@ -4,6 +4,52 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  :root {
+    --background: 120 7% 97%;
+    --foreground: 135 9% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 135 9% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 135 9% 10%;
+    --primary: 152 56% 27%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 100 10% 94%;
+    --secondary-foreground: 135 9% 10%;
+    --muted: 100 10% 94%;
+    --muted-foreground: 129 4% 37%;
+    --accent: 100 10% 94%;
+    --accent-foreground: 135 9% 10%;
+    --destructive: 4 67% 41%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 96 7% 89%;
+    --input: 96 7% 84%;
+    --ring: 152 56% 27%;
+    --radius: 0.5rem;
+  }
+  .dark {
+    --background: 147 23% 11%;
+    --foreground: 135 11% 81%;
+    --card: 145 20% 15%;
+    --card-foreground: 135 11% 81%;
+    --popover: 145 20% 15%;
+    --popover-foreground: 135 11% 81%;
+    --primary: 152 56% 35%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 145 15% 20%;
+    --secondary-foreground: 135 11% 81%;
+    --muted: 145 15% 20%;
+    --muted-foreground: 138 9% 58%;
+    --accent: 145 15% 20%;
+    --accent-foreground: 135 11% 81%;
+    --destructive: 4 67% 41%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 145 15% 25%;
+    --input: 145 15% 25%;
+    --ring: 152 56% 35%;
+  }
+}
+
 :root {
   --bg-app: #F6F7F5;
   --bg-surface: #FFFFFF;
