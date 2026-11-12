@@ -31,6 +31,20 @@ const EnergySchema = z.object({
   FILL_TROUGH_COST: int,
 });
 
+// Danh sách bậc phải tăng dần: code lấy "mốc đầu tiên lớn hơn" / "mốc cuối đã đạt" theo thứ tự khai báo
+const ascendingBy =
+  <K extends string>(key: K) =>
+  (list: Record<K, number>[], ctx: z.RefinementCtx) => {
+    list.forEach((item, i) => {
+      if (i > 0 && item[key] <= list[i - 1]![key])
+        ctx.addIssue({
+          code: "custom",
+          path: [i, key],
+          message: `${key} phải tăng dần`,
+        });
+    });
+  };
+
 const InventorySchema = z.object({
   MAX_STACK: pos,
   /** Sức chứa túi lúc tạo nhân vật (cột players.inventory_capacity mặc định cùng số). */
@@ -38,6 +52,7 @@ const InventorySchema = z.object({
   // Các mốc nâng túi, tăng dần theo slots; thiếu (bản config cũ) thì chưa nâng được
   bagUpgrades: z
     .array(z.object({ slots: pos, unlockLevel: pos, costXu: int }))
+    .superRefine(ascendingBy("slots"))
     .default([]),
 });
 
@@ -263,7 +278,8 @@ const HomeSchema = z.object({
         unlocks: z.array(z.string().min(1)),
       }),
     )
-    .min(1),
+    .min(1)
+    .superRefine(ascendingBy("level")),
 });
 
 export const CONFIG_SCHEMAS = {

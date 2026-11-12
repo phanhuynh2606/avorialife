@@ -115,4 +115,19 @@ describe("Túi và rương (task 36)", () => {
       0, 40, 60,
     ]);
   });
+
+  it("schema chặn danh sách bậc sai thứ tự (nhảy cóc mốc túi, rương sai cấp nhà)", () => {
+    const [b35, b40, b45, b50] = INVENTORY_CONFIG.bagUpgrades;
+    expect(() =>
+      parseConfigPayload("inventory", {
+        ...INVENTORY_CONFIG,
+        bagUpgrades: [b50, b35, b40, b45],
+      }),
+    ).toThrow(/slots phải tăng dần/);
+    expect(() =>
+      parseConfigPayload("home", {
+        houseLevels: [...HOME_CONFIG.houseLevels].reverse(),
+      }),
+    ).toThrow(/level phải tăng dần/);
+  });
 });

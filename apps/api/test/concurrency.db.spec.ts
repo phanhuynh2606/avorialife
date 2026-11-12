@@ -224,7 +224,9 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   it("chuyển đồ sang rương: chỉ trong sức chứa rương, khác loại thì đổi chỗ", async () => {
     await p.home.update({ where: { playerId }, data: { houseLevel: 2 } });
     const bag = (await inventory.list(playerId)).bag.items;
-    const [a, b] = [bag[0]!, bag[1]!];
+    // 2 món khác loại để chắc chắn là đổi chỗ, không phải gộp chồng
+    const a = bag[0]!;
+    const b = bag.find((i) => i.code !== a.code)!;
     const move = (slot: number, target: number, key: string) =>
       inventory.moveItem(
         playerId,
