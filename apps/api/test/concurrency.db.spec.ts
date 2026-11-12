@@ -5,6 +5,7 @@ import { HomeService } from "../src/modules/home/home.service";
 import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { KitchenService } from "../src/modules/kitchen/kitchen.service";
+import { OrdersService } from "../src/modules/orders/orders.service";
 import { addInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
@@ -23,6 +24,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   const home = new HomeService(p, config);
   const inventory = new InventoryService(p, config);
   const kitchen = new KitchenService(p, config);
+  const orders = new OrdersService(p, config);
   const tag = "itest" + Date.now();
   let playerId = "";
   let accountId = "";
@@ -404,6 +406,58 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await inventory.eatItem(playerId, "dish_grilled_corn", "eat-dish");
     const fed = await p.player.findUniqueOrThrow({ where: { id: playerId } });
     expect(fed.energy).toBeGreaterThan(10);
+  }, 30_000);
+
+
+  it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {
+    await p.player.update({
+      where: { id: playerId },
+      data: { level: 15, inventoryCapacity: 100 },
+    });
+    const board = await orders.getBoard(playerId);
+    expect(board).toMatchObject({ unlocked: true, rerollsLeft: 2 });
+    expect(board.orders).toHaveLength(6);
+    expect(await orders.getBoard(playerId)).toEqual(board);
+
+    await orders.reroll(playerId, 1, "or-1");
+    await orders.reroll(playerId, 1, "or-2");
+    await expect(orders.reroll(playerId, 2, "or-3")).rejects.toThrow(
+      /Hết lượt đổi/,
+    );
+
+    const o = board.orders[0]!;
+    await expect(orders.deliver(playerId, 0, "od-0")).rejects.toThrow(
+      /Chưa đủ/,
+    );
+    const inv = (await config.get("inventory")).data;
+    await p.$transaction(async (tx) => {
+      // Giữ đúng loại/giá đang có để không ghi giá 0 vào item_definitions dùng chung
+      for (const it of o.items) {
+        const def = await tx.itemDefinition.findUnique({
+          where: { code: it.code },
+        });
+        await addInventoryItem(
+          tx,
+          playerId,
+          {
+            code: it.code,
+            name: it.name,
+            type: def?.type ?? "CROP",
+            sellPriceGold: Number(def?.sellPriceGold ?? 0),
+          },
+          it.quantity,
+          inv,
+        );
+      }
+    });
+    const before = await gold();
+    expect(await orders.deliver(playerId, 0, "od-1")).toMatchObject({
+      rewardXu: o.rewardXu,
+    });
+    expect((await gold()) - before).toBe(BigInt(o.rewardXu));
+    await expect(orders.deliver(playerId, 0, "od-2")).rejects.toThrow(
+      /đã giao/,
+    );
   }, 30_000);
 
 });

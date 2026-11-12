@@ -317,6 +317,23 @@ const CookingSchema = z.object({
     }),
 });
 
+// Bảng đơn hàng (task 34, 28.3 PD-25)
+const OrderRewardSchema = z.object({
+  xuMultiplier: z.number().min(1),
+  xpBase: int,
+  xpPerLevel: int,
+});
+const OrdersSchema = OrderRewardSchema.extend({
+  unlockLevel: pos,
+  perDay: pos,
+  rerollsPerDay: int,
+  qtyBase: pos,
+  qtyLevelDivisor: pos,
+  qtyMax: pos,
+  twoItemsLevel: pos,
+  vip: OrderRewardSchema.extend({ unlockLevel: pos, perDay: int }),
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -338,6 +355,7 @@ export const CONFIG_SCHEMAS = {
   food: FoodSchema,
   home: HomeSchema,
   cooking: CookingSchema,
+  orders: OrdersSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

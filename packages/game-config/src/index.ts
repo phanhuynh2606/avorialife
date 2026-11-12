@@ -3,6 +3,7 @@ import { LIVESTOCK_CONFIG } from "./livestock";
 import { CARE_CONFIG } from "./care";
 import { FOOD_CONFIG } from "./food";
 import { COOKING_CONFIG } from "./cooking";
+import { ORDERS_CONFIG } from "./orders";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -644,6 +645,7 @@ export * from "./livestock";
 export * from "./care";
 export * from "./food";
 export * from "./cooking";
+export * from "./orders";
 export * from "./config";
 
 // Bản mặc định để seed v1 vào config_versions; khai báo ở đây (không ở config.ts) để không import vòng
@@ -702,4 +704,5 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   food: FOOD_CONFIG,
   home: HOME_CONFIG,
   cooking: COOKING_CONFIG,
+  orders: ORDERS_CONFIG,
 };

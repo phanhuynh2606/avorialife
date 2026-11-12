@@ -10,6 +10,7 @@ import { GameConfigModule } from "./modules/game-config/game-config.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
 import { HomeModule } from "./modules/home/home.module";
 import { KitchenModule } from "./modules/kitchen/kitchen.module";
+import { OrdersModule } from "./modules/orders/orders.module";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { KitchenModule } from "./modules/kitchen/kitchen.module";
     InventoryModule,
     HomeModule,
     KitchenModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
 })

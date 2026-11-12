@@ -75,6 +75,7 @@ model Player {
   questProgress      QuestProgress[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
+  dailyOrders        DailyOrder[]
   cookingJobs        CookingJob[]
 
   @@map("players")
@@ -416,4 +417,23 @@ model CookingJob {
 
   @@unique([playerId, stove])
   @@map("cooking_jobs")
+}
+
+// Đơn hàng trong ngày (task 34): chốt nội dung khi bảng được tạo để lên cấp giữa ngày không làm đổi đơn
+model DailyOrder {
+  id          String    @id @default(uuid())
+  playerId    String    @map("player_id")
+  player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  day         DateTime  @map("day")
+  slot        Int
+  vip         Boolean   @default(false)
+  items       Json
+  rewardXu    Int       @map("reward_xu")
+  xp          Int
+  rerolls     Int       @default(0)
+  deliveredAt DateTime? @map("delivered_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([playerId, day, slot])
+  @@map("daily_orders")
 }
