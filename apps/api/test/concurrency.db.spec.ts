@@ -13,6 +13,14 @@ import {
   removeInventoryItem,
 } from "../src/common/inventory";
 import { GiftcodeService } from "../src/modules/giftcode/giftcode.service";
+import { JwtService } from "@nestjs/jwt";
+import { AdminAuthService } from "../src/modules/admin/admin-auth.service";
+import { AdminService } from "../src/modules/admin/admin.service";
+import {
+  generateTotpSecret,
+  hashPassword,
+  totp,
+} from "../src/modules/admin/admin-crypto";
 import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -615,6 +623,164 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await p.account.delete({ where: { id: acc2.id } });
     await p.giftCode.deleteMany({ where: { code: { startsWith: code } } });
   }, 30_000);
+
+  it("admin: đăng nhập cần TOTP; điều chỉnh 2 bước (cộng qua Hộp thư ADMIN, trừ qua ledger); ban + validate/publish config đều có audit", async () => {
+    const jwt = new JwtService({});
+    const auth = new AdminAuthService(p, jwt);
+    const admin = new AdminService(
+      p,
+      config,
+      new GiftcodeService(p, config),
+      jwt,
+    );
+    const email = `${tag}-admin@t.dev`;
+    const secret = generateTotpSecret();
+    const row = await p.adminUser.create({
+      data: {
+        email,
+        passwordHash: await hashPassword("mat-khau-admin-dai"),
+        totpSecret: secret,
+      },
+    });
+    await expect(
+      auth.login(email, "mat-khau-admin-dai", "000000"),
+    ).rejects.toThrow(/không đúng/);
+    const { accessToken } = await auth.login(
+      email,
+      "mat-khau-admin-dai",
+      totp(secret),
+    );
+    expect(accessToken).toBeTruthy();
+    const me = {
+      sub: row.id,
+      email,
+      role: "OWNER" as const,
+      typ: "admin" as const,
+    };
+
+    // Bước 1 chỉ xem trước, chưa đổi gì; token không khớp nội dung bị từ chối
+    const before = await gold();
+    const req = { xu: 70, items: [], reason: "Bồi thường lỗi máy chủ" };
+    const step1 = (await admin.adjust(me, playerId, req)) as {
+      confirmToken: string;
+    };
+    expect(await gold()).toBe(before);
+    await expect(
+      admin.adjust(me, playerId, {
+        ...req,
+        xu: 700,
+        confirmToken: step1.confirmToken,
+      }),
+    ).rejects.toThrow(/Token xác nhận/);
+    const done = (await admin.adjust(me, playerId, {
+      ...req,
+      confirmToken: step1.confirmToken,
+    })) as { mailId: string };
+    const mail = new MailService(p, config);
+    await mail.claim(playerId, done.mailId);
+    expect(await gold()).toBe(before + 70n);
+    const claimTx = await p.ledgerTransaction.findFirstOrThrow({
+      where: { playerId, idempotencyKey: `mail:${done.mailId}` },
+    });
+    expect(claimTx.reason).toBe("ADMIN_ADJUST");
+
+    // Trừ Xu đi thẳng ledger
+    const minus = { xu: -20, items: [], reason: "Thu hồi do lỗi nhân đôi" };
+    const s1 = (await admin.adjust(me, playerId, minus)) as {
+      confirmToken: string;
+    };
+    await admin.adjust(me, playerId, {
+      ...minus,
+      confirmToken: s1.confirmToken,
+    });
+    expect(await gold()).toBe(before + 50n);
+
+    // Validate báo khác biệt, payload sai bị 400; publish cần TOTP
+    const { data: mailCfg } = await config.get("mail");
+    const v = await admin.validateConfig("mail", {
+      ...mailCfg,
+      expireDays: mailCfg.expireDays + 1,
+    });
+    expect(v.changes).toEqual([
+      {
+        path: "expireDays",
+        from: mailCfg.expireDays,
+        to: mailCfg.expireDays + 1,
+      },
+    ]);
+    await expect(
+      admin.validateConfig("mail", { expireDays: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      admin.publishConfig(me, "mail", mailCfg, "000000", "thử publish"),
+    ).rejects.toThrow(/xác thực/);
+    await admin.publishConfig(
+      me,
+      "mail",
+      mailCfg,
+      totp(secret),
+      "Publish lại bản hiện hành để kiểm thử",
+    );
+
+    await admin.moderate(me, playerId, {
+      action: "BAN",
+      reason: "Kiểm thử ban",
+    });
+    expect(
+      (await p.account.findUniqueOrThrow({ where: { id: accountId } })).status,
+    ).toBe("BANNED");
+    await admin.moderate(me, playerId, {
+      action: "UNBAN",
+      reason: "Kiểm thử gỡ ban",
+    });
+
+    const logs = await p.auditLog.findMany({ where: { actorId: row.id } });
+    expect(logs.map((l) => l.action).sort()).toEqual(
+      [
+        "auth.login",
+        "config.publish",
+        "players.adjust",
+        "players.adjust",
+        "players.ban",
+        "players.unban",
+      ].sort(),
+    );
+    // Tắt rồi bật lại giftcode: cả 2 có audit, id không có → 404
+    const g = await admin.createGiftcode(me, {
+      code: `${tag}G`.slice(0, 32),
+      xu: 1,
+      items: [],
+      maxUses: null,
+      startsAt: null,
+      endsAt: null,
+      reason: "Kiểm thử bật tắt mã",
+    });
+    await admin.setGiftcodeDisabled(me, g.id, true, "Tắt nhầm mã sự kiện");
+    await admin.setGiftcodeDisabled(me, g.id, false, "Bật lại mã tắt nhầm");
+    expect(
+      (await p.giftCode.findUniqueOrThrow({ where: { id: g.id } })).disabled,
+    ).toBe(false);
+    await expect(
+      admin.setGiftcodeDisabled(
+        me,
+        "00000000-0000-0000-0000-000000000000",
+        true,
+        "khong co",
+      ),
+    ).rejects.toThrow(/Không tìm thấy/);
+    expect(
+      (
+        await p.auditLog.findMany({
+          where: { actorId: row.id, targetId: g.id },
+        })
+      )
+        .map((l) => l.action)
+        .sort(),
+    ).toEqual(["giftcodes.create", "giftcodes.disable", "giftcodes.enable"]);
+    await p.giftCode.delete({ where: { id: g.id } });
+    await p.auditLog.deleteMany({ where: { actorId: row.id } });
+    await p.adminUser.delete({ where: { id: row.id } });
+  }, 60_000);
 
   it("đơn hàng: 6 đơn chốt trong ngày; đổi tối đa 2 lần; giao trừ hàng + cộng Xu ORDER_REWARD + XP, giao lại bị từ chối", async () => {
     await p.player.update({

@@ -1,15 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAdminStore } from "../lib/admin-store";
+import { adminToken } from "../lib/admin-api";
 import { ADMIN_NAV_GROUPS, NavGroup } from "../constants/navigation";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, environment, setEnvironment, notification } = useAdminStore();
+  const {
+    user,
+    logout,
+    environment,
+    setEnvironment,
+    notification,
+    isAuthenticated,
+    loadAll,
+  } = useAdminStore();
+
+  // Mọi trang Admin cần đăng nhập; mở lại tab (còn token) thì tải lại dữ liệu thật
+  useEffect(() => {
+    if (isAuthenticated) {
+      if (!user) loadAll();
+    } else if (adminToken.get()) {
+      useAdminStore.setState({ isAuthenticated: true });
+    } else router.push("/login");
+  }, [isAuthenticated, user, loadAll, router]);
   const [searchQuery, setSearchQuery] = useState("");
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -21,7 +39,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const navGroups: NavGroup[] = ADMIN_NAV_GROUPS;
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#F6F7F5" }}>
+    <div
+      style={{
+        display: "flex",
+        minHeight: "100vh",
+        backgroundColor: "#F6F7F5",
+      }}
+    >
       {/* Sidebar Navigation */}
       <nav
         aria-label="Điều hướng chính"
@@ -38,7 +62,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         }}
       >
         {/* Brand header */}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "4px 8px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            padding: "4px 8px",
+          }}
+        >
           <div
             style={{
               width: "36px",
@@ -57,17 +88,36 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             A
           </div>
           <div>
-            <div style={{ color: "#FFFFFF", fontWeight: 600, fontSize: "15px", letterSpacing: "-0.01em" }}>
+            <div
+              style={{
+                color: "#FFFFFF",
+                fontWeight: 600,
+                fontSize: "15px",
+                letterSpacing: "-0.01em",
+              }}
+            >
               Avoria Admin
             </div>
-            <div style={{ fontSize: "12px", color: "#8A9A8F" }}>Vận hành game</div>
+            <div style={{ fontSize: "12px", color: "#8A9A8F" }}>
+              Vận hành game
+            </div>
           </div>
         </div>
 
         {/* Navigation list */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "18px", flex: 1 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "18px",
+            flex: 1,
+          }}
+        >
           {navGroups.map((group) => (
-            <div key={group.title} style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+            <div
+              key={group.title}
+              style={{ display: "flex", flexDirection: "column", gap: "2px" }}
+            >
               <div
                 style={{
                   fontSize: "11px",
@@ -81,7 +131,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 {group.title}
               </div>
               {group.items.map((item) => {
-                const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+                const isActive =
+                  pathname === item.href ||
+                  (item.href !== "/dashboard" &&
+                    pathname.startsWith(item.href));
                 return (
                   <Link
                     key={item.href}
@@ -100,7 +153,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     <span>{item.label}</span>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
                       {item.dot && (
                         <span
                           style={{
@@ -137,7 +196,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Footer actions */}
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "4px" }}>
+        <div
+          style={{
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+            paddingTop: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "4px",
+          }}
+        >
           {user ? (
             <button
               type="button"
@@ -158,7 +225,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }}
             >
               <span>Đăng xuất</span>
-              <span style={{ fontSize: "11px", color: "#8A9A8F" }}>Hết hạn 6h</span>
+              <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
+                Hết hạn 2h
+              </span>
             </button>
           ) : (
             <Link
@@ -183,7 +252,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Main Workspace Area */}
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
         {/* Top Header */}
         <header
           style={{
@@ -213,7 +289,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               height: "42px",
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#59615A" strokeWidth="2" strokeLinecap="round">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#59615A"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
@@ -250,7 +334,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   cursor: "pointer",
                   fontSize: "12px",
                   fontWeight: 600,
-                  backgroundColor: environment === "Production" ? "#FDECEA" : "#F6F7F5",
+                  backgroundColor:
+                    environment === "Production" ? "#FDECEA" : "#F6F7F5",
                   color: environment === "Production" ? "#B42318" : "#59615A",
                 }}
               >
@@ -259,7 +344,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     width: "8px",
                     height: "8px",
                     borderRadius: "50%",
-                    backgroundColor: environment === "Production" ? "#B42318" : "#8A9A8F",
+                    backgroundColor:
+                      environment === "Production" ? "#B42318" : "#8A9A8F",
                   }}
                 />
                 Production
@@ -277,7 +363,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   cursor: "pointer",
                   fontSize: "12px",
                   fontWeight: 600,
-                  backgroundColor: environment === "Staging" ? "#FDF1E2" : "#F6F7F5",
+                  backgroundColor:
+                    environment === "Staging" ? "#FDF1E2" : "#F6F7F5",
                   color: environment === "Staging" ? "#8A4200" : "#59615A",
                 }}
               >
@@ -286,7 +373,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     width: "8px",
                     height: "8px",
                     borderRadius: "50%",
-                    backgroundColor: environment === "Staging" ? "#C97A2B" : "#8A9A8F",
+                    backgroundColor:
+                      environment === "Staging" ? "#C97A2B" : "#8A9A8F",
                   }}
                 />
                 Staging
@@ -309,14 +397,30 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 cursor: "pointer",
               }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#161A17" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#161A17"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                 <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
               </svg>
             </button>
 
             {/* Admin Profile */}
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingLeft: "4px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                paddingLeft: "4px",
+              }}
+            >
               <div
                 style={{
                   width: "36px",
@@ -334,15 +438,26 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 {user ? user.avatar : "?"}
               </div>
               <div style={{ fontSize: "13px", lineHeight: 1.3 }}>
-                <div style={{ fontWeight: 600, color: "#161A17" }}>{user ? user.name : "Chưa đăng nhập"}</div>
-                <div style={{ color: "#59615A", fontSize: "12px" }}>{user ? user.role : "Khách"}</div>
+                <div style={{ fontWeight: 600, color: "#161A17" }}>
+                  {user ? user.name : "Chưa đăng nhập"}
+                </div>
+                <div style={{ color: "#59615A", fontSize: "12px" }}>
+                  {user ? user.role : "Khách"}
+                </div>
               </div>
             </div>
           </div>
         </header>
 
         {/* Content Body */}
-        <main style={{ padding: "28px 32px 48px", maxWidth: "1440px", width: "100%", boxSizing: "border-box" }}>
+        <main
+          style={{
+            padding: "28px 32px 48px",
+            maxWidth: "1440px",
+            width: "100%",
+            boxSizing: "border-box",
+          }}
+        >
           {children}
         </main>
       </div>
@@ -359,8 +474,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               notification.type === "success"
                 ? "#14502F"
                 : notification.type === "error"
-                ? "#B42318"
-                : "#1E293B",
+                  ? "#B42318"
+                  : "#1E293B",
             color: "#FFFFFF",
             padding: "12px 20px",
             borderRadius: "8px",

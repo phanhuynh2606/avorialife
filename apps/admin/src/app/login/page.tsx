@@ -7,24 +7,26 @@ import { useAdminStore } from "../../lib/admin-store";
 export default function LoginPage() {
   const router = useRouter();
   const { login, environment } = useAdminStore();
-  const [email, setEmail] = useState("owner@avoria.vn");
-  const [password, setPassword] = useState("••••••••••••");
-  const [otp, setOtp] = useState("123456");
-  const [selectedEnv, setSelectedEnv] = useState<"Production" | "Staging">(environment);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [selectedEnv, setSelectedEnv] = useState<"Production" | "Staging">(
+    environment,
+  );
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
     if (!otp || otp.length !== 6) {
       setErrorMsg("Vui lòng nhập đủ 6 chữ số mã xác thực MFA.");
       return;
     }
-    const success = login(email, password, otp, selectedEnv);
+    const success = await login(email, password, otp, selectedEnv);
     if (success) {
       router.push("/dashboard");
     } else {
-      setErrorMsg("Mã MFA không hợp lệ hoặc đã hết hạn.");
+      setErrorMsg("Email, mật khẩu hoặc mã xác thực không đúng.");
     }
   };
 
@@ -69,7 +71,9 @@ export default function LoginPage() {
           >
             A
           </div>
-          <div style={{ color: "#FFFFFF", fontWeight: 600, fontSize: "17px" }}>Avoria Admin</div>
+          <div style={{ color: "#FFFFFF", fontWeight: 600, fontSize: "17px" }}>
+            Avoria Admin
+          </div>
         </div>
 
         <div style={{ maxWidth: "440px" }}>
@@ -85,9 +89,17 @@ export default function LoginPage() {
           >
             Công cụ vận hành nội bộ cho Avoria Life
           </h1>
-          <p style={{ margin: "16px 0 0", fontSize: "15px", lineHeight: 1.6, color: "#C9D3CC" }}>
-            Tra cứu người chơi, kiểm duyệt, quản lý ledger và publish cấu hình game. Mọi thao tác ảnh hưởng
-            người chơi hoặc kinh tế đều được ghi vào Audit Log.
+          <p
+            style={{
+              margin: "16px 0 0",
+              fontSize: "15px",
+              lineHeight: 1.6,
+              color: "#C9D3CC",
+            }}
+          >
+            Tra cứu người chơi, kiểm duyệt, quản lý ledger và publish cấu hình
+            game. Mọi thao tác ảnh hưởng người chơi hoặc kinh tế đều được ghi
+            vào Audit Log.
           </p>
 
           <ul
@@ -102,19 +114,46 @@ export default function LoginPage() {
             }}
           >
             <li style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DB596" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#7DB596"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M20 6 9 17l-5-5" />
               </svg>
               <span>Phân quyền RBAC theo module và hành động</span>
             </li>
             <li style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DB596" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#7DB596"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M20 6 9 17l-5-5" />
               </svg>
               <span>Cấu hình có version: Draft → Validated → Published</span>
             </li>
             <li style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DB596" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#7DB596"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M20 6 9 17l-5-5" />
               </svg>
               <span>Tách biệt Staging và Production</span>
@@ -123,7 +162,8 @@ export default function LoginPage() {
         </div>
 
         <div style={{ fontSize: "13px", color: "#8A9A8F" }}>
-          Không dùng chung tài khoản với game client. Yêu cầu Argon2id + TOTP 2 lớp.
+          Không dùng chung tài khoản với game client. Yêu cầu Argon2id + TOTP 2
+          lớp.
         </div>
       </div>
 
@@ -153,10 +193,19 @@ export default function LoginPage() {
           }}
         >
           <div>
-            <h2 style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#161A17" }}>
+            <h2
+              style={{
+                margin: 0,
+                fontSize: "24px",
+                fontWeight: 700,
+                color: "#161A17",
+              }}
+            >
               Đăng nhập quản trị
             </h2>
-            <p style={{ margin: "6px 0 0", color: "#59615A", fontSize: "14px" }}>
+            <p
+              style={{ margin: "6px 0 0", color: "#59615A", fontSize: "14px" }}
+            >
               Dùng tài khoản admin được cấp và mã xác thực TOTP.
             </p>
           </div>
@@ -178,13 +227,18 @@ export default function LoginPage() {
 
           {/* Environment */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label htmlFor="env-select" style={{ fontSize: "13px", fontWeight: 600 }}>
+            <label
+              htmlFor="env-select"
+              style={{ fontSize: "13px", fontWeight: 600 }}
+            >
               Môi trường
             </label>
             <select
               id="env-select"
               value={selectedEnv}
-              onChange={(e) => setSelectedEnv(e.target.value as "Production" | "Staging")}
+              onChange={(e) =>
+                setSelectedEnv(e.target.value as "Production" | "Staging")
+              }
               style={{
                 height: "44px",
                 border: "1px solid #D3D8D1",
@@ -194,14 +248,19 @@ export default function LoginPage() {
                 backgroundColor: "#FFFFFF",
               }}
             >
-              <option value="Production">Production (Trực tiếp người chơi)</option>
+              <option value="Production">
+                Production (Trực tiếp người chơi)
+              </option>
               <option value="Staging">Staging (Môi trường kiểm thử)</option>
             </select>
           </div>
 
           {/* Email */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label htmlFor="email-input" style={{ fontSize: "13px", fontWeight: 600 }}>
+            <label
+              htmlFor="email-input"
+              style={{ fontSize: "13px", fontWeight: 600 }}
+            >
               Email quản trị
             </label>
             <input
@@ -224,11 +283,22 @@ export default function LoginPage() {
 
           {/* Password */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <label htmlFor="pw-input" style={{ fontSize: "13px", fontWeight: 600 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+              }}
+            >
+              <label
+                htmlFor="pw-input"
+                style={{ fontSize: "13px", fontWeight: 600 }}
+              >
                 Mật khẩu
               </label>
-              <span style={{ fontSize: "12px", color: "#59615A" }}>Argon2id</span>
+              <span style={{ fontSize: "12px", color: "#59615A" }}>
+                Argon2id
+              </span>
             </div>
             <input
               id="pw-input"
@@ -249,7 +319,10 @@ export default function LoginPage() {
 
           {/* TOTP 2-Factor Auth */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label htmlFor="otp-input" style={{ fontSize: "13px", fontWeight: 600 }}>
+            <label
+              htmlFor="otp-input"
+              style={{ fontSize: "13px", fontWeight: 600 }}
+            >
               Mã xác thực 2 lớp (MFA / TOTP)
             </label>
             <input
@@ -309,11 +382,23 @@ export default function LoginPage() {
               lineHeight: 1.5,
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#59615A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: "2px" }}>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#59615A"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ flexShrink: 0, marginTop: "2px" }}
+            >
               <rect x="4" y="11" width="16" height="10" rx="2" />
               <path d="M8 11V7a4 4 0 0 1 8 0v4" />
             </svg>
-            <span>Phiên quản trị hết hạn sau 8 giờ và có thể bị thu hồi từ trang Phân quyền.</span>
+            <span>
+              Phiên quản trị hết hạn sau 2 giờ; đóng tab là đăng xuất.
+            </span>
           </div>
         </form>
       </div>

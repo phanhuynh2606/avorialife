@@ -194,6 +194,39 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       );
   }
 
+  /** Kiểm tra bản nháp như lúc publish (schema + luật chéo domain) mà không ghi gì; lỗi → 400. */
+  public async validate<D extends ConfigDomain>(
+    domain: D,
+    payload: unknown,
+  ): Promise<GameplayConfig[D]> {
+    let data: GameplayConfig[D];
+    try {
+      data = parseConfigPayload(domain, payload);
+    } catch (error) {
+      throw new BadRequestException((error as Error).message);
+    }
+    await this.assertNoShopIdClash(domain, data);
+    await this.assertKeepsSpecies(domain, data);
+    await this.assertIngredientsExist(domain, data);
+    await this.assertQuestTargets(domain, data);
+    return data;
+  }
+
+  /** Lịch sử phiên bản của 1 domain (mới nhất trước) cho màn so sánh/rollback. */
+  public async versions(domain: ConfigDomain) {
+    return this.prisma.configVersion.findMany({
+      where: { domain },
+      orderBy: { version: "desc" },
+      select: {
+        version: true,
+        status: true,
+        createdBy: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+    });
+  }
+
   /**
    * Publish bản mới cho domain: kiểm schema, bản PUBLISHED cũ thành ARCHIVED, xóa cache.
    * Hành động mới dùng số mới ngay; chu kỳ đang chạy vẫn đọc version đã ghi.
@@ -202,12 +235,13 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     domain: D,
     payload: unknown,
     createdBy: string | null = null,
+    // Chạy trong transaction publish (vd. ghi audit): lỗi thì không publish
+    onPublished?: (
+      tx: Prisma.TransactionClient,
+      next: VersionedConfig<D>,
+    ) => Promise<void>,
   ): Promise<VersionedConfig<D>> {
-    const data = parseConfigPayload(domain, payload);
-    await this.assertNoShopIdClash(domain, data);
-    await this.assertKeepsSpecies(domain, data);
-    await this.assertIngredientsExist(domain, data);
-    await this.assertQuestTargets(domain, data);
+    const data = await this.validate(domain, payload);
     const row = await this.prisma.$transaction(async (tx) => {
       const last = await tx.configVersion.findFirst({
         where: { domain },
@@ -218,7 +252,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
         where: { domain, status: "PUBLISHED" },
         data: { status: "ARCHIVED" },
       });
-      return tx.configVersion.create({
+      const created = await tx.configVersion.create({
         data: {
           domain,
           version: (last?.version ?? 0) + 1,
@@ -228,6 +262,8 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
           publishedAt: new Date(),
         },
       });
+      await onPublished?.(tx, { version: created.version, data });
+      return created;
     });
     const result = { version: row.version, data };
     // Ghi đè (không chỉ xóa): request đang đọc bản cũ từ DB sẽ không ghi lại được nhờ NX bên dưới

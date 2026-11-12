@@ -262,6 +262,85 @@ export const GiftcodeRedeemRequestSchema = z.object({
 });
 export type GiftcodeRedeemRequest = z.infer<typeof GiftcodeRedeemRequestSchema>;
 
+// ---------------- Admin (task 42) ----------------
+export const AdminLoginRequestSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+  totp: z.string().regex(/^\d{6}$/),
+});
+export type AdminLoginRequest = z.infer<typeof AdminLoginRequestSchema>;
+
+const reason = z.string().trim().min(5, "Lý do tối thiểu 5 ký tự").max(500);
+
+/** Bước 1 gửi không có confirmToken → nhận bản xem trước + token; bước 2 gửi lại kèm token mới thực hiện. */
+export const AdminAdjustRequestSchema = z
+  .object({
+    xu: z.number().int().default(0),
+    items: z
+      .array(
+        z.object({
+          code: z.string().min(1),
+          quantity: z.number().int().positive(),
+        }),
+      )
+      .default([]),
+    reason,
+    confirmToken: z.string().optional(),
+  })
+  .refine((b) => b.xu !== 0 || b.items.length > 0, {
+    message: "Cần ít nhất Xu hoặc 1 món đồ",
+  });
+export type AdminAdjustRequest = z.infer<typeof AdminAdjustRequestSchema>;
+
+// Mute bắt buộc số phút, tối đa 30 ngày
+export const AdminModerateRequestSchema = z
+  .object({
+    action: z.enum(["MUTE", "UNMUTE", "BAN", "UNBAN"]),
+    minutes: z
+      .number()
+      .int()
+      .positive()
+      .max(30 * 24 * 60)
+      .optional(),
+    reason,
+  })
+  .refine((b) => b.action !== "MUTE" || b.minutes, {
+    message: "Mute cần số phút",
+    path: ["minutes"],
+  });
+export type AdminModerateRequest = z.infer<typeof AdminModerateRequestSchema>;
+
+// Publish/rollback cần nhập lại TOTP (MFA cho thao tác production) + lý do
+export const AdminPublishRequestSchema = z.object({
+  payload: z.unknown(),
+  totp: z.string().regex(/^\d{6}$/),
+  reason,
+});
+export type AdminPublishRequest = z.infer<typeof AdminPublishRequestSchema>;
+
+export const AdminGiftcodeCreateSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(4)
+    .max(32)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  xu: z.number().int().nonnegative().default(0),
+  items: z
+    .array(
+      z.object({
+        code: z.string().min(1),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .default([]),
+  maxUses: z.number().int().positive().nullable().default(null),
+  startsAt: z.coerce.date().nullable().default(null),
+  endsAt: z.coerce.date().nullable().default(null),
+  reason,
+});
+export type AdminGiftcodeCreate = z.infer<typeof AdminGiftcodeCreateSchema>;
+
 export const BarnTypeSchema = z.enum(["CHICKEN", "COW", "PIG", "FISH"]);
 // Mua giống theo loài: vịt vào chuồng gà
 export const BuyAnimalRequestSchema = z.object({

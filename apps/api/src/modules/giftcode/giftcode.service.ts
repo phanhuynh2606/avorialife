@@ -42,18 +42,21 @@ export class GiftcodeService {
   /**
    * Tạo mã (Admin). ponytail: chưa có endpoint Admin + audit log; nối khi làm task 42 (đăng nhập admin, audit_logs).
    */
-  public async create(input: {
-    code: string;
-    rewards: MailAttachments;
-    maxUses?: number | null;
-    startsAt?: Date | null;
-    endsAt?: Date | null;
-    createdBy?: string | null;
-  }) {
+  public async create(
+    input: {
+      code: string;
+      rewards: MailAttachments;
+      maxUses?: number | null;
+      startsAt?: Date | null;
+      endsAt?: Date | null;
+      createdBy?: string | null;
+    },
+    db: Tx | PrismaClient = this.prisma,
+  ) {
     // Kiểm ngay lúc tạo: mã có thưởng hỏng sẽ lỗi mọi lần đổi mà không ai biết
     assertValidAttachments(input.rewards);
     try {
-      return await this.prisma.giftCode.create({
+      return await db.giftCode.create({
         data: {
           ...input,
           code: normalize(input.code),

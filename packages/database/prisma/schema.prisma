@@ -507,3 +507,41 @@ model GiftCodeRedemption {
   @@unique([codeId, playerId])
   @@map("gift_code_redemptions")
 }
+
+// Admin (M18, ADR-027): tài khoản riêng, không dùng chung bảng accounts của người chơi
+enum AdminRole {
+  OWNER
+  OPERATOR
+  SUPPORT
+}
+
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  totpSecret   String    @map("totp_secret")
+  role         AdminRole @default(OWNER)
+  disabled     Boolean   @default(false)
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("admin_users")
+}
+
+// Mọi thao tác Admin (và hệ thống) đổi dữ liệu: ai, lúc nào, cũ/mới, lý do
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorType  String   @map("actor_type")
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  reason     String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}

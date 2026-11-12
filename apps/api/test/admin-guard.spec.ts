@@ -1,0 +1,104 @@
+import { describe, it, expect } from "vitest";
+import { JwtService } from "@nestjs/jwt";
+import { Reflector } from "@nestjs/core";
+import { AdminGuard, adminJwtSecret } from "../src/modules/admin/admin-rbac";
+
+const jwt = new JwtService({});
+const ctx = (token: string, action?: string) =>
+  ({
+    switchToHttp: () => ({
+      getRequest: () => ({ headers: { authorization: `Bearer ${token}` } }),
+    }),
+    getHandler: () => action,
+  }) as any;
+const reflector = {
+  get: (_: string, handler: string) => handler,
+} as unknown as Reflector;
+// Guard đọc lại role/disabled từ DB: giả lập bảng admin_users
+const admins: Record<string, { role: string; disabled: boolean }> = {
+  x: { role: "SUPPORT", disabled: false },
+  off: { role: "OWNER", disabled: true },
+};
+const prisma = {
+  adminUser: { findUnique: async ({ where }: any) => admins[where.id] ?? null },
+} as any;
+const guard = new AdminGuard(jwt, reflector, prisma);
+
+describe("AdminGuard", () => {
+  it("token người chơi (secret khác) không gọi được API Admin", async () => {
+    const playerToken = await jwt.signAsync(
+      { sub: "a", playerId: "p" },
+      { secret: "dev-insecure-jwt-secret-replace-in-production" },
+    );
+    await expect(
+      guard.canActivate(ctx(playerToken, "players.read")),
+    ).rejects.toThrow(/đăng nhập Admin/);
+  });
+
+  it("SUPPORT đọc được người chơi nhưng không điều chỉnh Xu; endpoint thiếu action bị chặn", async () => {
+    const t = await jwt.signAsync(
+      { sub: "x", email: "s@x", role: "SUPPORT", typ: "admin" },
+      { secret: adminJwtSecret() },
+    );
+    expect(await guard.canActivate(ctx(t, "players.read"))).toBe(true);
+    await expect(guard.canActivate(ctx(t, "players.adjust"))).rejects.toThrow(
+      /quyền/,
+    );
+    await expect(guard.canActivate(ctx(t, undefined))).rejects.toThrow(/quyền/);
+  });
+
+  it("token cũ ghi OWNER nhưng DB đã hạ xuống SUPPORT thì theo DB; Admin bị khóa bị chặn ngay", async () => {
+    const stale = await jwt.signAsync(
+      { sub: "x", email: "s@x", role: "OWNER", typ: "admin" },
+      { secret: adminJwtSecret() },
+    );
+    await expect(
+      guard.canActivate(ctx(stale, "players.adjust")),
+    ).rejects.toThrow(/quyền/);
+    const off = await jwt.signAsync(
+      { sub: "off", email: "o@x", role: "OWNER", typ: "admin" },
+      { secret: adminJwtSecret() },
+    );
+    await expect(guard.canActivate(ctx(off, "players.read"))).rejects.toThrow(
+      /khóa/,
+    );
+  });
+});
+
+describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
+  const fakeRedis = () => {
+    const m = new Map<string, string>();
+    return {
+      get: async (k: string) => m.get(k) ?? null,
+      set: async (k: string, v: string, _ttl: number, nx = false) => {
+        if (nx && m.has(k)) return false;
+        m.set(k, v);
+        return true;
+      },
+    };
+  };
+
+  it("cùng 1 mã TOTP chỉ dùng được 1 lần", async () => {
+    const { consumeTotp } =
+      await import("../src/modules/admin/admin-auth.service");
+    const { generateTotpSecret, totp } =
+      await import("../src/modules/admin/admin-crypto");
+    const redis = fakeRedis() as any;
+    const secret = generateTotpSecret();
+    const code = totp(secret);
+    expect(await consumeTotp(redis, "a1", secret, code)).toBe(true);
+    expect(await consumeTotp(redis, "a1", secret, code)).toBe(false);
+    expect(await consumeTotp(redis, "a1", secret, "000000")).toBe(false);
+  });
+
+  it("JwtStrategy từ chối token của tài khoản vừa bị ban", async () => {
+    const { JwtStrategy } =
+      await import("../src/modules/auth/strategies/jwt.strategy");
+    const redis = fakeRedis();
+    const s = new JwtStrategy(redis as any);
+    const payload = { sub: "acc1", playerId: "p1", username: "u" };
+    expect(await s.validate(payload)).toEqual(payload);
+    await redis.set("banned:acc1", "1", 900);
+    await expect(s.validate(payload)).rejects.toThrow(/khóa/);
+  });
+});

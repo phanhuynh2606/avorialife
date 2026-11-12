@@ -4,7 +4,6 @@ import {
   AuditLogEntry,
   PlayerData,
   LedgerEntry,
-  LivestockConfig,
   SupportTicket,
   GiftcodeItem,
   ZoneData,
@@ -16,12 +15,6 @@ import {
   EnergyDomainConfig,
   CareDomainConfig,
   HomeDomainConfig,
-  INITIAL_ADMIN_USER,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_PLAYERS,
-  INITIAL_LEDGER_TRANSACTIONS,
-  INITIAL_LIVESTOCK_CONFIG,
-  LIVE_V12_LIVESTOCK_CONFIG,
   INITIAL_DOMAIN_VERSIONS,
   REAL_CROPS_CONFIG,
   REAL_LIVESTOCK_CONFIG,
@@ -30,11 +23,20 @@ import {
   REAL_CARE_CONFIG,
   REAL_HOME_CONFIG,
   INITIAL_SUPPORT_TICKETS,
-  INITIAL_GIFTCODES,
   INITIAL_SHOPS,
   INITIAL_ZONES,
   INITIAL_SYSTEM_CONFIGS,
 } from "./admin-mock-data";
+import {
+  ApiPlayer,
+  adminApi,
+  adminToken,
+  toAdminUser,
+  toAudit,
+  toGiftcode,
+  toLedger,
+  toPlayer,
+} from "./admin-api";
 
 export interface AdminState {
   user: AdminUser | null;
@@ -43,7 +45,6 @@ export interface AdminState {
   players: PlayerData[];
   ledger: LedgerEntry[];
   auditLogs: AuditLogEntry[];
-  config: LivestockConfig;
   activeDomain: ConfigDomain;
   domainVersions: Record<ConfigDomain, number>;
   cropsConfig: Record<string, CropConfigItem>;
@@ -62,48 +63,105 @@ export interface AdminState {
   // Actions
   setEnvironment: (env: "Production" | "Staging") => void;
   setActiveDomain: (domain: ConfigDomain) => void;
-  login: (email: string, pw: string, otp: string, env: "Production" | "Staging") => boolean;
+  login: (
+    email: string,
+    pw: string,
+    otp: string,
+    env: "Production" | "Staging",
+  ) => Promise<boolean>;
+  /** Tải dữ liệu thật sau đăng nhập: người chơi, audit, giftcode, config. */
+  loadAll: () => Promise<void>;
+  loadLedger: (playerId: string) => Promise<void>;
+  /** Bước 1 của ADMIN_ADJUST: server trả xem trước + confirmToken (giữ trong store cho bước 2). */
+  prepareAdminAdjust: (
+    playerId: string,
+    amount: number,
+    reason: string,
+  ) => Promise<boolean>;
+  rawConfig: Record<string, unknown>;
+  pendingAdjustToken: string | null;
   logout: () => void;
-  revokeSession: (sessionId: string) => void;
   updatePlayerStatus: (
     playerId: string,
     status: "active" | "muted" | "banned",
     reason: string,
-    duration?: string
-  ) => void;
+    duration?: string,
+  ) => Promise<void>;
   addAdminAdjust: (
     playerId: string,
     currency: "Xu" | "Ruby",
     amount: number,
-    reason: string
-  ) => { success: boolean; txId: string };
-  updateDraftConfig: (partial: Partial<LivestockConfig>) => void;
-  publishConfig: (scope: string, reason: string, totpCode?: string) => { success: boolean; error?: string };
-  rollbackConfig: () => void;
+    reason: string,
+  ) => Promise<{ success: boolean; txId: string }>;
   updateCropItem: (code: string, patch: Partial<CropConfigItem>) => void;
-  updateLivestockItem: (type: string, patch: Partial<LivestockConfigItem>) => void;
+  updateLivestockItem: (
+    type: string,
+    patch: Partial<LivestockConfigItem>,
+  ) => void;
   updateInventoryConfig: (patch: Partial<InventoryDomainConfig>) => void;
   updateEnergyConfig: (patch: Partial<EnergyDomainConfig>) => void;
   updateCareConfig: (patch: Partial<CareDomainConfig>) => void;
-  publishDomainConfig: (domain: ConfigDomain, scope: string, reason: string, totpCode?: string) => { success: boolean; error?: string };
-  rollbackDomainConfig: (domain: ConfigDomain) => void;
+  publishDomainConfig: (
+    domain: ConfigDomain,
+    scope: string,
+    reason: string,
+    totpCode?: string,
+  ) => Promise<{ success: boolean; error?: string }>;
+  rollbackDomainConfig: (
+    domain: ConfigDomain,
+    version: number,
+  ) => Promise<void>;
+  /** Server kiểm bản nháp như lúc publish và trả khác biệt so với bản đang chạy. */
+  validateDomainConfig: (
+    domain: ConfigDomain,
+  ) => Promise<{ changes: { path: string; from: unknown; to: unknown }[] }>;
   replyTicket: (id: string, reply: string) => void;
-  resolveTicketWithCompensation: (ticketId: string, xuAmount: number) => void;
-  createGiftcode: (item: GiftcodeItem) => void;
-  updateShopOfferPrice: (shopKey: keyof typeof INITIAL_SHOPS, offerId: string, newPrice: number) => void;
+  resolveTicketWithCompensation: (
+    ticketId: string,
+    xuAmount: number,
+  ) => Promise<void>;
+  createGiftcode: (item: GiftcodeItem) => Promise<void>;
+  /** Tắt mã, hoặc bật lại mã lỡ tắt nhầm (bắt buộc lý do, có audit). */
+  setGiftcodeEnabled: (
+    id: string,
+    enabled: boolean,
+    reason: string,
+  ) => Promise<void>;
+  updateShopOfferPrice: (
+    shopKey: keyof typeof INITIAL_SHOPS,
+    offerId: string,
+    newPrice: number,
+  ) => void;
   broadcastAnnouncement: (target: string, message: string) => void;
-  showNotification: (message: string, type?: "success" | "error" | "info") => void;
+  showNotification: (
+    message: string,
+    type?: "success" | "error" | "info",
+  ) => void;
   clearNotification: () => void;
 }
 
+// Domain có màn sửa riêng → field trong store; domain khác giữ nguyên trong rawConfig
+const DOMAIN_FIELD: Record<string, keyof AdminState> = {
+  crops: "cropsConfig",
+  livestock: "livestockMap",
+  inventory: "inventoryConfig",
+  energy: "energyConfig",
+  care: "careConfig",
+  home: "homeConfig",
+};
+const draftPayload = (s: AdminState, domain: string) =>
+  DOMAIN_FIELD[domain] ? s[DOMAIN_FIELD[domain]!] : s.rawConfig[domain];
+
 export const useAdminStore = create<AdminState>((set, get) => ({
-  user: INITIAL_ADMIN_USER,
-  isAuthenticated: true,
+  user: null,
+  // false lúc khởi tạo để HTML server và client khớp nhau; AdminShell đọc token sau khi mount
+  isAuthenticated: false,
+  rawConfig: {},
+  pendingAdjustToken: null,
   environment: "Production",
-  players: INITIAL_PLAYERS,
-  ledger: INITIAL_LEDGER_TRANSACTIONS,
-  auditLogs: INITIAL_AUDIT_LOGS,
-  config: INITIAL_LIVESTOCK_CONFIG,
+  players: [],
+  ledger: [],
+  auditLogs: [],
   activeDomain: "livestock",
   domainVersions: INITIAL_DOMAIN_VERSIONS,
   cropsConfig: REAL_CROPS_CONFIG,
@@ -113,7 +171,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   careConfig: REAL_CARE_CONFIG,
   homeConfig: REAL_HOME_CONFIG,
   tickets: INITIAL_SUPPORT_TICKETS,
-  giftcodes: INITIAL_GIFTCODES,
+  giftcodes: [],
   shops: INITIAL_SHOPS,
   zones: INITIAL_ZONES,
   systemConfigs: INITIAL_SYSTEM_CONFIGS,
@@ -132,246 +190,183 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   setEnvironment: (env) => set({ environment: env }),
 
-  login: (email, _pw, otp, env) => {
-    // TOTP validation mock
-    if (!/^\d{6}$/.test(otp)) {
-      get().showNotification("Mã MFA không đúng hoặc đã hết hạn (yêu cầu 6 chữ số)", "error");
+  login: async (email, pw, otp, env) => {
+    try {
+      const res = await adminApi<{
+        accessToken: string;
+        admin: { id: string; email: string; role: string };
+      }>("auth/login", { body: { email, password: pw, totp: otp } });
+      adminToken.set(res.accessToken);
+      set({
+        environment: env,
+        isAuthenticated: true,
+        user: toAdminUser(res.admin),
+      });
+      get().showNotification(
+        `Đăng nhập thành công (${res.admin.role})`,
+        "success",
+      );
+      await get().loadAll();
+      return true;
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
       return false;
     }
-    set({
-      environment: env,
-      isAuthenticated: true,
-      user: { ...INITIAL_ADMIN_USER, email: email || INITIAL_ADMIN_USER.email },
-    });
-    get().showNotification(`Đăng nhập thành công với vai trò Chủ dự án (${env})`, "success");
-    return true;
+  },
+
+  loadAll: async () => {
+    try {
+      const [players, audit, giftcodes, cfg] = await Promise.all([
+        adminApi<ApiPlayer[]>("players"),
+        adminApi<Parameters<typeof toAudit>[0][]>("audit").catch(() => []),
+        adminApi<Parameters<typeof toGiftcode>[0][]>("giftcodes").catch(
+          () => [],
+        ),
+        adminApi<{
+          versions: Record<string, number>;
+          config: Record<string, unknown>;
+        }>("config"),
+      ]);
+      const c = cfg.config as Record<string, never>;
+      // Mở lại tab chỉ còn token: lấy thông tin Admin từ payload JWT (đã được server ký)
+      const claims = JSON.parse(
+        atob(
+          adminToken
+            .get()!
+            .split(".")[1]!
+            .replace(/-/g, "+")
+            .replace(/_/g, "/"),
+        ),
+      ) as {
+        sub: string;
+        email: string;
+        role: string;
+      };
+      set({
+        user:
+          get().user ??
+          toAdminUser({
+            id: claims.sub,
+            email: claims.email,
+            role: claims.role,
+          }),
+        players: players.map(toPlayer),
+        auditLogs: audit.map(toAudit),
+        giftcodes: giftcodes.map(toGiftcode),
+        rawConfig: cfg.config,
+        domainVersions: cfg.versions as Record<ConfigDomain, number>,
+        cropsConfig: c.crops,
+        livestockMap: c.livestock,
+        inventoryConfig: c.inventory,
+        energyConfig: c.energy,
+        careConfig: c.care,
+        homeConfig: c.home,
+      });
+    } catch (e) {
+      // Token hết hạn: adminApi đã xóa token, quay về màn đăng nhập
+      if (!adminToken.get()) set({ isAuthenticated: false, user: null });
+      get().showNotification(
+        `Không tải được dữ liệu: ${(e as Error).message}`,
+        "error",
+      );
+    }
+  },
+
+  loadLedger: async (playerId) => {
+    const player = get().players.find((p) => p.id === playerId);
+    const txs = await adminApi<Parameters<typeof toLedger>[1][]>(
+      `players/${playerId}/ledger`,
+    );
+    set({ ledger: txs.flatMap((t) => toLedger(player?.name ?? playerId, t)) });
   },
 
   logout: () => {
-    set({ user: null, isAuthenticated: false });
+    adminToken.clear();
+    set({
+      user: null,
+      isAuthenticated: false,
+      players: [],
+      auditLogs: [],
+      ledger: [],
+      giftcodes: [],
+    });
     get().showNotification("Đã đăng xuất khỏi phiên quản trị", "info");
   },
 
-  revokeSession: (sessionId) => {
-    const { user, auditLogs, environment } = get();
-    if (!user) return;
-    const target = user.sessions.find((s) => s.id === sessionId);
-    const updatedSessions = user.sessions.filter((s) => s.id !== sessionId);
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user.name,
-      role: user.role,
-      module: "AUTH_SESSION",
-      action: "SESSION_REVOKE",
-      target: target ? target.device : sessionId,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason: "Quản trị viên chủ động thu hồi phiên đăng nhập",
-      diff: `session: ${sessionId} → REVOKED`,
-    };
-
-    set({
-      user: { ...user, sessions: updatedSessions },
-      auditLogs: [newLog, ...auditLogs],
-    });
-    get().showNotification(`Đã thu hồi phiên ${target?.device || sessionId}`, "success");
-  },
-
-  updatePlayerStatus: (playerId, status, reason, duration = "24 giờ") => {
-    const { players, auditLogs, user, environment } = get();
-    const targetPlayer = players.find((p) => p.id === playerId);
-    if (!targetPlayer) return;
-
-    const statusLabel =
-      status === "active"
-        ? "Hoạt động"
-        : status === "muted"
-        ? `Bị cấm chat (${duration})`
-        : `Bị cấm (${duration})`;
-
-    const penalty = {
-      type: status === "active" ? "Mở khóa" : status === "muted" ? "Cấm chat" : "Khóa tài khoản",
-      reason,
-      actor: user?.name || "Admin",
-      time: "Vừa xong",
-      duration,
-    };
-
-    const updatedPlayers = players.map((p) =>
-      p.id === playerId
-        ? {
-            ...p,
-            status,
-            statusLabel,
-            penalties: [penalty, ...p.penalties],
-          }
-        : p
-    );
-
+  updatePlayerStatus: async (playerId, status, reason, duration = "24 giờ") => {
+    const target = get().players.find((p) => p.id === playerId);
     const action =
-      status === "active"
-        ? "PLAYER_UNBAN"
-        : status === "muted"
-        ? "PLAYER_MUTE"
-        : "PLAYER_BAN";
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "MODERATION",
-      action,
-      target: `${targetPlayer.name} (${playerId})`,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason,
-      diff: `status: ${targetPlayer.status} → ${status} (${duration})`,
-    };
-
-    set({
-      players: updatedPlayers,
-      auditLogs: [newLog, ...auditLogs],
-    });
-    get().showNotification(
-      `Đã cập nhật trạng thái người chơi ${targetPlayer.name} thành ${status}`,
-      "success"
-    );
-  },
-
-  addAdminAdjust: (playerId, currency, amount, reason) => {
-    const { players, ledger, auditLogs, user, environment } = get();
-    const player = players.find((p) => p.id === playerId);
-    const prevBalance = currency === "Xu" ? player?.xu || 0 : player?.ruby || 0;
-    const newBalance = Math.max(0, prevBalance + amount);
-    const txId = `TX-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-
-    const updatedPlayers = players.map((p) =>
-      p.id === playerId
-        ? {
-            ...p,
-            xu: currency === "Xu" ? newBalance : p.xu,
-            ruby: currency === "Ruby" ? newBalance : p.ruby,
-          }
-        : p
-    );
-
-    const newTx: LedgerEntry = {
-      id: txId,
-      playerId,
-      playerName: player?.name || "Player",
-      type: "ADMIN_ADJUST",
-      amount,
-      currency,
-      balanceAfter: newBalance,
-      reason,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-    };
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "ECONOMY",
-      action: "ADMIN_ADJUST",
-      target: `${player?.name || playerId} (${playerId})`,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason,
-      diff: `${currency.toLowerCase()}: ${prevBalance} → ${newBalance} (${amount > 0 ? `+${amount}` : amount})\ntxId: ${txId}`,
-    };
-
-    set({
-      players: updatedPlayers,
-      ledger: [newTx, ...ledger],
-      auditLogs: [newLog, ...auditLogs],
-    });
-
-    get().showNotification(`Đã tạo giao dịch ${txId} (${amount > 0 ? `+${amount}` : amount} ${currency})`, "success");
-    return { success: true, txId };
-  },
-
-  updateDraftConfig: (partial) => {
-    set((state) => ({
-      config: { ...state.config, ...partial, isPublished: false },
-    }));
-  },
-
-  publishConfig: (scope, reason, totpCode) => {
-    const { config, user, auditLogs, environment } = get();
-    if (!reason || reason.trim().length < 5) {
-      get().showNotification("Bắt buộc nhập lý do publish rõ ràng (tối thiểu 5 ký tự)", "error");
-      return { success: false, error: "Thiếu lý do" };
+      status === "muted"
+        ? "MUTE"
+        : status === "banned"
+          ? "BAN"
+          : target?.status === "muted"
+            ? "UNMUTE"
+            : "UNBAN";
+    const n = parseInt(duration, 10) || 24;
+    const minutes = (duration.includes("ngày") ? n * 24 : n) * 60;
+    try {
+      await adminApi(`players/${playerId}/moderate`, {
+        body: { action, reason, ...(action === "MUTE" ? { minutes } : {}) },
+      });
+      await get().loadAll();
+      get().showNotification(
+        `Đã cập nhật trạng thái ${target?.name ?? playerId}: ${action}`,
+        "success",
+      );
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
     }
-
-    // Yêu cầu MFA bắt buộc khi publish lên Production
-    if (scope.includes("Production") || environment === "Production") {
-      if (!totpCode || !/^\d{6}$/.test(totpCode)) {
-        get().showNotification("Publish Production yêu cầu xác thực MFA (mã 6 chữ số)", "error");
-        return { success: false, error: "MFA required" };
-      }
-    }
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "LIVESTOCK_CONFIG",
-      action: "CONFIG_PUBLISH",
-      target: `v13 → ${scope}`,
-      scope: scope.includes("Staging") ? "Staging" : "Production",
-      ip: "14.241.12.89",
-      reason,
-      diff: `cycleMinutes: ${LIVE_V12_LIVESTOCK_CONFIG.cycleMinutes} → ${config.cycleMinutes}\nbuyPrice: ${LIVE_V12_LIVESTOCK_CONFIG.buyPrice} → ${config.buyPrice}\noutputAmount: ${LIVE_V12_LIVESTOCK_CONFIG.outputAmount} → ${config.outputAmount}\nxpReward: ${LIVE_V12_LIVESTOCK_CONFIG.xpReward} → ${config.xpReward}`,
-    };
-
-    set({
-      config: {
-        ...config,
-        liveVersion: "v13",
-        draftVersion: "v14-draft",
-        isPublished: true,
-      },
-      auditLogs: [newLog, ...auditLogs],
-    });
-
-    get().showNotification(`Đã xuất bản cấu hình v13 lên ${scope}`, "success");
-    return { success: true };
   },
 
-  rollbackConfig: () => {
-    const { user, auditLogs, environment } = get();
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "LIVESTOCK_CONFIG",
-      action: "CONFIG_ROLLBACK",
-      target: "Rollback về v12",
-      scope: environment,
-      ip: "14.241.12.89",
-      reason: "Quản trị viên khôi phục phiên bản v12 do phát hiện thông số chưa tối ưu.",
-      diff: "Rolled back to v12 baseline parameters",
-    };
+  prepareAdminAdjust: async (playerId, amount, reason) => {
+    try {
+      const res = await adminApi<{ confirmToken: string }>(
+        `players/${playerId}/adjust`,
+        {
+          body: { xu: amount, reason },
+        },
+      );
+      set({ pendingAdjustToken: res.confirmToken });
+      return true;
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
+      return false;
+    }
+  },
 
-    set({
-      config: {
-        ...INITIAL_LIVESTOCK_CONFIG,
-        ...LIVE_V12_LIVESTOCK_CONFIG,
-        liveVersion: "v12",
-        draftVersion: "v13-draft",
-        isPublished: false,
-      },
-      auditLogs: [newLog, ...auditLogs],
-    });
-
-    get().showNotification("Đã rollback cấu hình về phiên bản v12", "info");
+  // Bước 2: gửi lại đúng nội dung kèm confirmToken; cộng Xu đi qua Hộp thư, trừ Xu đi thẳng ledger
+  addAdminAdjust: async (playerId, currency, amount, reason) => {
+    const token = get().pendingAdjustToken;
+    if (currency !== "Xu" || !token) {
+      get().showNotification(
+        currency !== "Xu"
+          ? "Hiện chỉ điều chỉnh được Xu"
+          : "Chưa có bước xem trước",
+        "error",
+      );
+      return { success: false, txId: "" };
+    }
+    try {
+      const res = await adminApi<{ mailId: string | null }>(
+        `players/${playerId}/adjust`,
+        {
+          body: { xu: amount, reason, confirmToken: token },
+        },
+      );
+      set({ pendingAdjustToken: null });
+      await Promise.all([get().loadAll(), get().loadLedger(playerId)]);
+      get().showNotification(
+        amount > 0
+          ? `Đã gửi ${amount} Xu vào Hộp thư người chơi`
+          : `Đã trừ ${-amount} Xu`,
+        "success",
+      );
+      return { success: true, txId: res.mailId ?? "ledger" };
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
+      return { success: false, txId: "" };
+    }
   },
 
   setActiveDomain: (domain) => set({ activeDomain: domain }),
@@ -416,87 +411,62 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }));
   },
 
-  publishDomainConfig: (domain, scope, reason, totpCode) => {
-    const { domainVersions, user, auditLogs, environment } = get();
-    if (!reason || reason.trim().length < 5) {
-      get().showNotification("Bắt buộc nhập lý do publish rõ ràng (tối thiểu 5 ký tự)", "error");
-      return { success: false, error: "Thiếu lý do" };
-    }
-
-    if (scope.includes("Production") || environment === "Production") {
-      if (!totpCode || !/^\d{6}$/.test(totpCode)) {
-        get().showNotification("Publish Production yêu cầu xác thực MFA (mã 6 chữ số)", "error");
-        return { success: false, error: "MFA required" };
-      }
-    }
-
-    const currentVersion = domainVersions[domain] || 1;
-    const nextVersion = currentVersion + 1;
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: `${domain.toUpperCase()}_CONFIG`,
-      action: "CONFIG_PUBLISH",
-      target: `${domain}@v${nextVersion} → ${scope}`,
-      scope: scope.includes("Staging") ? "Staging" : "Production",
-      ip: "14.241.12.89",
-      reason,
-      diff: `Published ${domain} v${currentVersion} → v${nextVersion} to ${scope}`,
-    };
-
-    set({
-      domainVersions: {
-        ...domainVersions,
-        [domain]: nextVersion,
+  // ponytail: "phạm vi" (Staging/Canary) chưa có ở server; publish luôn áp cho hành động mới trên môi trường đang chạy
+  validateDomainConfig: async (domain) =>
+    adminApi<{ changes: { path: string; from: unknown; to: unknown }[] }>(
+      `config/${domain}/validate`,
+      {
+        body: { payload: draftPayload(get(), domain) },
       },
-      auditLogs: [newLog, ...auditLogs],
-    });
+    ),
 
-    get().showNotification(`Đã xuất bản ${domain}@v${nextVersion} lên ${scope}`, "success");
-    return { success: true };
+  publishDomainConfig: async (domain, _scope, reason, totpCode) => {
+    const payload = draftPayload(get(), domain);
+    try {
+      const res = await adminApi<{ version: number }>(
+        `config/${domain}/publish`,
+        {
+          body: { payload, totp: totpCode ?? "", reason },
+        },
+      );
+      await get().loadAll();
+      get().showNotification(
+        `Đã xuất bản ${domain}@v${res.version}`,
+        "success",
+      );
+      return { success: true };
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
+      return { success: false, error: (e as Error).message };
+    }
   },
 
-  rollbackDomainConfig: (domain) => {
-    const { domainVersions, user, auditLogs, environment } = get();
-    const currentVersion = domainVersions[domain] || 1;
-    if (currentVersion <= 1) {
-      get().showNotification(`Domain ${domain} đang ở phiên bản gốc v1, không thể rollback thêm`, "info");
-      return;
+  // Nạp payload bản trước vào bản nháp; Admin xem lại rồi publish (cần TOTP) để hoàn tất rollback
+  // Nạp payload phiên bản Admin chọn vào bản nháp; xem khác biệt rồi publish (cần TOTP) để hoàn tất rollback
+  rollbackDomainConfig: async (domain, version) => {
+    try {
+      const prev = await adminApi<{ data: unknown }>(
+        `config/${domain}/versions/${version}`,
+      );
+      const field = DOMAIN_FIELD[domain];
+      set(
+        field
+          ? ({ [field]: prev.data } as Partial<AdminState>)
+          : { rawConfig: { ...get().rawConfig, [domain]: prev.data } },
+      );
+      get().showNotification(
+        `Đã nạp ${domain}@v${version} vào bản nháp, kiểm tra rồi publish để áp dụng`,
+        "info",
+      );
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
     }
-    const prevVersion = currentVersion - 1;
-
-    const newLog: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: `${domain.toUpperCase()}_CONFIG`,
-      action: "CONFIG_ROLLBACK",
-      target: `${domain} rollback về v${prevVersion}`,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason: `Quản trị viên rollback domain ${domain} về v${prevVersion}`,
-      diff: `Rollback ${domain}@v${currentVersion} → v${prevVersion}`,
-    };
-
-    set({
-      domainVersions: {
-        ...domainVersions,
-        [domain]: prevVersion,
-      },
-      auditLogs: [newLog, ...auditLogs],
-    });
-
-    get().showNotification(`Đã rollback ${domain} về phiên bản v${prevVersion}`, "info");
   },
 
   replyTicket: (id, reply) => {
     const { tickets, auditLogs, user, environment } = get();
     const updated = tickets.map((t) =>
-      t.id === id ? { ...t, reply, status: "resolved" as const } : t
+      t.id === id ? { ...t, reply, status: "resolved" as const } : t,
     );
     const log: AuditLogEntry = {
       id: `aud-${Date.now()}`,
@@ -515,41 +485,74 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     get().showNotification(`Đã gửi phản hồi và đóng ticket ${id}`, "success");
   },
 
-  resolveTicketWithCompensation: (ticketId, xuAmount) => {
+  resolveTicketWithCompensation: async (ticketId, xuAmount) => {
     const { tickets } = get();
     const t = tickets.find((x) => x.id === ticketId);
     if (!t) return;
-    const res = get().addAdminAdjust(
+    if (
+      !(await get().prepareAdminAdjust(
+        t.playerId,
+        xuAmount,
+        `Đền bù theo Ticket ${ticketId}: ${t.title}`,
+      ))
+    )
+      return;
+    const res = await get().addAdminAdjust(
       t.playerId,
       "Xu",
       xuAmount,
-      `Đền bù / hoàn trả theo Ticket ${ticketId}: ${t.title}`
+      `Đền bù / hoàn trả theo Ticket ${ticketId}: ${t.title}`,
     );
     if (res.success) {
       get().replyTicket(
         ticketId,
-        `Hệ thống đã hoàn trả thành công ${xuAmount.toLocaleString()} Xu vào ví của bạn (Mã giao dịch: ${res.txId}). Chúc bạn chơi game vui vẻ!`
+        `Hệ thống đã hoàn trả thành công ${xuAmount.toLocaleString()} Xu vào ví của bạn (Mã giao dịch: ${res.txId}). Chúc bạn chơi game vui vẻ!`,
       );
     }
   },
 
-  createGiftcode: (item) => {
-    const { giftcodes, auditLogs, user, environment } = get();
-    const log: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "GIFTCODE",
-      action: "GIFTCODE_CREATE",
-      target: item.code,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason: `Tạo mã giftcode ${item.kindLabel}`,
-      diff: `Thưởng: ${item.xuReward} Xu, Vật phẩm: ${item.items.map((i) => `${i.name}x${i.quantity}`).join(", ")}, Hạn dùng: ${item.expiresAt}`,
-    };
-    set({ giftcodes: [item, ...giftcodes], auditLogs: [log, ...auditLogs] });
-    get().showNotification(`Đã tạo mã quà tặng ${item.code} thành công`, "success");
+  // items[].name trên form là mã vật phẩm (vd. seed_carrot); server chỉ nhận đồ đã có trong item_definitions
+  createGiftcode: async (item) => {
+    const [d, m, y] = item.expiresAt.split("/").map(Number);
+    // Hết hạn cuối ngày theo giờ Việt Nam (23:59:59 UTC+7)
+    const endsAt =
+      d && m && y
+        ? new Date(Date.UTC(y, m - 1, d, 16, 59, 59)).toISOString()
+        : null;
+    try {
+      await adminApi("giftcodes", {
+        body: {
+          code: item.code,
+          xu: item.xuReward,
+          items: item.items.map((i) => ({
+            code: i.name.trim(),
+            quantity: i.quantity,
+          })),
+          maxUses: item.maxUses > 0 ? item.maxUses : null,
+          endsAt,
+          reason: `Tạo mã ${item.kindLabel}`,
+        },
+      });
+      await get().loadAll();
+      get().showNotification(`Đã tạo mã quà tặng ${item.code}`, "success");
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
+    }
+  },
+
+  setGiftcodeEnabled: async (id, enabled, reason) => {
+    try {
+      await adminApi(`giftcodes/${id}/${enabled ? "enable" : "disable"}`, {
+        body: { reason },
+      });
+      await get().loadAll();
+      get().showNotification(
+        enabled ? "Đã bật lại mã" : "Đã tắt mã",
+        "success",
+      );
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
+    }
   },
 
   updateShopOfferPrice: (shopKey, offerId, newPrice) => {
@@ -558,7 +561,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     if (!shop) return;
     const oldOffer = shop.offers.find((o) => o.id === offerId);
     const updatedOffers = shop.offers.map((o) =>
-      o.id === offerId ? { ...o, priceXu: newPrice } : o
+      o.id === offerId ? { ...o, priceXu: newPrice } : o,
     );
     const log: AuditLogEntry = {
       id: `aud-${Date.now()}`,
@@ -580,7 +583,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       },
       auditLogs: [log, ...auditLogs],
     });
-    get().showNotification(`Đã cập nhật giá bán ${oldOffer?.name} thành ${newPrice} Xu`, "success");
+    get().showNotification(
+      `Đã cập nhật giá bán ${oldOffer?.name} thành ${newPrice} Xu`,
+      "success",
+    );
   },
 
   broadcastAnnouncement: (target, message) => {

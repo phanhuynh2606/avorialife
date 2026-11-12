@@ -13,6 +13,7 @@ import { KitchenModule } from "./modules/kitchen/kitchen.module";
 import { OrdersModule } from "./modules/orders/orders.module";
 import { MailModule } from "./modules/mail/mail.module";
 import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
+import { AdminModule } from "./modules/admin/admin.module";
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
     OrdersModule,
     MailModule,
     GiftcodeModule,
+    AdminModule,
   ],
   controllers: [HealthController],
 })

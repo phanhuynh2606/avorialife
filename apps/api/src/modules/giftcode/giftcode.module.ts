@@ -11,5 +11,6 @@ import { GiftcodeService } from "./giftcode.service";
     GiftcodeService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
+  exports: [GiftcodeService],
 })
 export class GiftcodeModule {}

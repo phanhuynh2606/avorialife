@@ -154,8 +154,12 @@ export class MailService {
         tx,
         playerId,
         [{ currency: "GOLD", delta: BigInt(xu) }],
-        // Xu từ giftcode ghi đúng nguồn để báo cáo kinh tế tách được
-        mail.kind === "GIFTCODE" ? "GIFTCODE" : "MAIL_CLAIM",
+        // Xu từ giftcode/Admin ghi đúng nguồn để báo cáo kinh tế tách được
+        mail.kind === "GIFTCODE"
+          ? "GIFTCODE"
+          : mail.kind === "ADMIN"
+            ? "ADMIN_ADJUST"
+            : "MAIL_CLAIM",
         { type: "mail", id: mail.id },
         `mail:${mail.id}`,
       );

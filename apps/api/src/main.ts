@@ -8,7 +8,9 @@ import { ResponseInterceptor } from "./common/response.interceptor";
 // Thiếu secret thì code rơi về chuỗi "dev-insecure-..." công khai: chặn ngay khi chạy production
 function assertSecrets() {
   if (process.env["NODE_ENV"] !== "production") return;
-  const missing = ["JWT_REFRESH_SECRET"].filter((k) => !process.env[k]);
+  const missing = ["JWT_REFRESH_SECRET", "ADMIN_JWT_SECRET"].filter(
+    (k) => !process.env[k],
+  );
   if (!process.env["JWT_ACCESS_SECRET"] && !process.env["JWT_SECRET"])
     missing.push("JWT_ACCESS_SECRET");
   if (missing.length)
