@@ -3,7 +3,12 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
-import { QUEST_EVENTS, STORY_QUESTS } from "./quest";
+import {
+  QUEST_EVENTS,
+  STORY_QUESTS,
+  WEEKLY_QUESTS,
+  WEEKLY_REWARDS,
+} from "./quest";
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
@@ -156,6 +161,20 @@ const StoryQuestSchema = z
     message: "Nhiệm vụ cốt truyện cần ít nhất 1 mục tiêu hoặc 1 món giao",
   });
 
+const RewardItemSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  type: z.enum(["MATERIAL", "SEED", "CROP", "FOOD"]),
+  quantity: pos,
+});
+const WeeklyRewardsSchema = z.object({
+  chest: z.array(RewardItemSchema),
+  attendance: z.array(
+    z.object({ points: pos, items: z.array(RewardItemSchema) }),
+  ),
+  restTicket: z.object({ code: z.string().min(1), max: pos }),
+});
+
 const QuestSchema = z
   .object({
     tutorial: z.array(QuestDefSchema),
@@ -169,14 +188,20 @@ const QuestSchema = z
     plotMilestoneXuPerPlot: int,
     // Theo thứ tự chuỗi: nhiệm vụ sau mở khi xong nhiệm vụ trước và đủ cấp
     story: z.array(StoryQuestSchema).default(STORY_QUESTS),
+    weeklyPool: z.array(QuestDefSchema).default(WEEKLY_QUESTS),
+    weeklyPerWeek: pos.default(3),
+    weeklyRewards: WeeklyRewardsSchema.default(WEEKLY_REWARDS),
   })
   .refine((q) => q.dailyPerDay <= q.dailyPool.length, {
     message: "dailyPerDay không được lớn hơn số nhiệm vụ trong dailyPool",
   })
   .superRefine((q, ctx) => {
-    const codes = [...q.tutorial, ...q.dailyPool, ...q.story].map(
-      (x) => x.code,
-    );
+    const codes = [
+      ...q.tutorial,
+      ...q.dailyPool,
+      ...q.story,
+      ...q.weeklyPool,
+    ].map((x) => x.code);
     const dup = codes.filter((c, i) => codes.indexOf(c) !== i);
     if (dup.length)
       ctx.addIssue({

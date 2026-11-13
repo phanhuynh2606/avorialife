@@ -46,6 +46,8 @@ export const ApiRoutes = {
     CLAIM: "claim",
     REROLL: "reroll",
     STORY_ACCEPT: "story/accept",
+    WEEKLY: "weekly",
+    WEEKLY_CLAIM: "weekly/claim",
   },
   LIVESTOCK: {
     BASE: "v1/livestock",

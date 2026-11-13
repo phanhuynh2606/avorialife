@@ -434,8 +434,13 @@ export const SHOP_MEALS: Record<string, ShopMealConfig> = {
 };
 
 export const SHOP_MEALS_DAILY_LIMIT = 3;
-import { GAME_DAY_OFFSET_MS, getGameDayStart } from "./game-day";
-export { getGameDayStart };
+import {
+  GAME_DAY_OFFSET_MS,
+  getGameDayStart,
+  getGameWeekKey,
+  getGameWeekStart,
+} from "./game-day";
+export { getGameDayStart, getGameWeekKey, getGameWeekStart };
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
 export function getShopMealsToday(

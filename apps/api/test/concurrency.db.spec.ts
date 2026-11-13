@@ -1064,9 +1064,17 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       sellPriceGold: 5,
     };
     await addInventoryItem(p as any, playerId, wheat, 10, inv);
-    const wheatBefore = await countInventoryItem(p as any, playerId, "crop_wheat");
+    const wheatBefore = await countInventoryItem(
+      p as any,
+      playerId,
+      "crop_wheat",
+    );
     await expect(
-      market.list(playerId, { itemCode: "crop_wheat", quantity: 10, unitPrice: 11 }, "ml-0"),
+      market.list(
+        playerId,
+        { itemCode: "crop_wheat", quantity: 10, unitPrice: 11 },
+        "ml-0",
+      ),
     ).rejects.toThrow(/từ 5 đến 10/);
     const l = await market.list(
       playerId,
@@ -1110,9 +1118,9 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(stall).toHaveLength(5);
     const item = stall[0]!;
     await market.npcBuy(buyer.id, item.code, 5, "npc-1");
-    await expect(market.npcBuy(buyer.id, item.code, 1, "npc-2")).rejects.toThrow(
-      /tối đa 5/,
-    );
+    await expect(
+      market.npcBuy(buyer.id, item.code, 1, "npc-2"),
+    ).rejects.toThrow(/tối đa 5/);
 
     await p.$executeRawUnsafe(
       `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
@@ -1130,6 +1138,58 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     );
     await p.marketTrade.deleteMany({ where: { buyerId: buyer.id } });
     await p.account.delete({ where: { id: acc2.id } });
+  }, 60_000);
+
+  it("nhiệm vụ tuần: 3 nhiệm vụ/tuần, Rương Tuần không Xu; ngày đã qua chưa đủ nhiệm vụ ngày tự dùng Phiếu Nghỉ", async () => {
+    const quest = new QuestService(p, config);
+    const wed = new Date("2026-12-02T03:00:00Z"); // thứ Tư, tuần 2026-W49
+    const { data: inv } = await config.get("inventory");
+    const ticket = {
+      code: "rest_ticket",
+      name: "Phiếu Nghỉ",
+      type: "MATERIAL" as const,
+      isTradeable: false,
+    };
+    await addInventoryItem(p as any, playerId, ticket, 1, inv);
+
+    const view = await quest.weekly(playerId, wed);
+    expect(view.week).toBe("2026-W49");
+    expect(view.quests).toHaveLength(3);
+    // Thứ Hai chưa xong nhiệm vụ ngày → dùng phiếu; thứ Ba hết phiếu
+    expect(view.attendance.points).toBe(1);
+    expect(view.attendance.days[0]).toMatchObject({ rested: true });
+    expect(view.restTickets).toBe(0);
+    expect((await quest.weekly(playerId, wed)).attendance.points).toBe(1);
+
+    const first = view.quests[0]!;
+    await expect(quest.claimWeekly(playerId, first.code, wed)).rejects.toThrow(
+      /Chưa hoàn thành/,
+    );
+    await p.questProgress.update({
+      where: {
+        playerId_questCode_periodKey: {
+          playerId,
+          questCode: first.code,
+          periodKey: view.week,
+        },
+      },
+      data: { progress: first.target },
+    });
+    const before = await gold();
+    const r = await quest.claimWeekly(playerId, first.code, wed);
+    expect([...r.items, ...r.mailed]).toEqual([
+      expect.objectContaining({ code: "fert_premium", quantity: 3 }),
+    ]);
+    expect(await gold()).toBe(before);
+    await expect(quest.claimWeekly(playerId, first.code, wed)).rejects.toThrow(
+      /Đã nhận/,
+    );
+    await removeInventoryItem(
+      p as any,
+      playerId,
+      "fert_premium",
+      r.items.length ? 3 : 0,
+    );
   }, 60_000);
 
   it("giữ chân: quà đăng nhập 1 lần/ngày, cộng dồn; hồi hương ≥ 7 ngày gửi thư + dọn cây héo, 1 lần/14 ngày; sổ sưu tập trao danh hiệu", async () => {

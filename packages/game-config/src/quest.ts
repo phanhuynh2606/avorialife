@@ -285,6 +285,108 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
 
 export const DAILY_QUESTS_PER_DAY = 4;
 export const DAILY_BONUS_CODE = "daily_bonus";
+
+/** Nhiệm vụ tuần (PD-24): mỗi tuần 3 nhiệm vụ trong các nhiệm vụ đã mở; thưởng đồ, không Xu/XP. */
+export const WEEKLY_QUESTS: QuestDefInput[] = [
+  {
+    code: "w_orders",
+    name: "Hoàn thành 20 đơn hàng",
+    event: "order_done",
+    target: 20,
+    minLevel: 3,
+  },
+  {
+    code: "w_harvest",
+    name: "Thu hoạch 300 lần",
+    event: "harvest",
+    target: 300,
+    minLevel: 1,
+  },
+  {
+    code: "w_help",
+    name: "Giúp vườn bạn 30 lần",
+    event: "farm_help",
+    target: 30,
+    minLevel: 4,
+  },
+  {
+    code: "w_animals",
+    name: "Thu 100 sản phẩm vật nuôi",
+    event: "animal_collect",
+    target: 100,
+    minLevel: 7,
+  },
+  {
+    code: "w_market",
+    name: "Bán được 10 lô ở Chợ Trời",
+    event: "market_sold",
+    target: 10,
+    minLevel: 8,
+  },
+  {
+    code: "w_cook",
+    name: "Nấu 15 món",
+    event: "cook",
+    target: 15,
+    minLevel: 15,
+  },
+  {
+    code: "w_fish",
+    name: "Câu 20 con cá",
+    event: "fish_catch",
+    target: 20,
+    minLevel: 17,
+  },
+  {
+    code: "w_plots",
+    name: "Khai hoang 2 ô mới",
+    event: "expand",
+    target: 2,
+    minLevel: 3,
+  },
+];
+
+/**
+ * Thưởng tuần: Rương Tuần cho mỗi nhiệm vụ, mốc Chuyên Cần 3/5/7 điểm (1 điểm/ngày xong đủ nhiệm vụ ngày).
+ * shortcut: Rương Tuần chưa có món trang trí (chờ DECOR-001), mốc 7 chưa có thời trang của tuần (chờ EQUIP-001).
+ */
+export const WEEKLY_REWARDS = {
+  chest: [
+    {
+      code: "fert_premium",
+      name: "Phân hảo hạng",
+      type: "MATERIAL" as const,
+      quantity: 3,
+    },
+  ],
+  attendance: [
+    {
+      points: 3,
+      items: [
+        {
+          code: "fun_ticket",
+          name: "Phiếu Giải Trí",
+          type: "MATERIAL" as const,
+          quantity: 10,
+        },
+      ],
+    },
+    {
+      points: 5,
+      items: [
+        {
+          code: "rest_ticket",
+          name: "Phiếu Nghỉ",
+          type: "MATERIAL" as const,
+          quantity: 1,
+        },
+      ],
+    },
+    { points: 7, items: [] },
+  ],
+  // Phiếu Nghỉ tự dùng cho ngày không đủ nhiệm vụ ngày; giữ tối đa `max`
+  restTicket: { code: "rest_ticket", max: 3 },
+};
 export const DAILY_FARM_GROUP = "farm";
 
 /**

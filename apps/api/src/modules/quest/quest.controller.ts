@@ -50,4 +50,19 @@ export class QuestController {
   ) {
     return await this.questService.acceptStory(user.playerId, body.questCode);
   }
+
+  // Nhiệm vụ tuần + Chuyên Cần (PD-24); xem cũng là lúc tự dùng Phiếu Nghỉ cho ngày đã lỡ
+  @Get(ApiRoutes.QUESTS.WEEKLY)
+  public async weekly(@CurrentUser() user: JwtPayload) {
+    return this.questService.weekly(user.playerId);
+  }
+
+  @Post(ApiRoutes.QUESTS.WEEKLY_CLAIM)
+  public async claimWeekly(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(QuestClaimRequestSchema))
+    body: QuestClaimRequest,
+  ) {
+    return this.questService.claimWeekly(user.playerId, body.questCode);
+  }
 }
