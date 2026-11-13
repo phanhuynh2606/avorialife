@@ -13,7 +13,7 @@
 
 - Monorepo: pnpm workspaces + strict TypeScript.
 - Web shell: Next.js App Router.
-- Game client: Phaser + TypeScript.
+- Game client: Three.js + React Three Fiber (WebGPURenderer/TSL, WebGL2 fallback) + TypeScript (ADR-046).
 - Backend: NestJS modular monolith.
 - Realtime: separate Node.js process using Socket.IO for shared city zones.
 - Persistence: PostgreSQL (+ PostGIS only where required), Prisma with controlled SQL.
@@ -25,7 +25,7 @@
 ## 3. Architecture invariants
 
 1. Server-authoritative gameplay: client sends intent; server validates ownership, state, cooldowns, movement, prices, rewards, XP and inventory.
-2. Domain logic must not depend on NestJS, Next.js, Phaser, Socket.IO, Prisma, Redis or HTTP request objects.
+2. Domain logic must not depend on NestJS, Next.js, Three.js, Socket.IO, Prisma, Redis or HTTP request objects.
 3. Keep a modular monolith. Do not introduce microservices without an accepted ADR.
 4. In MVP, Account:Player is 1:1. Wallet and inventory belong to Player, not Account.
 5. MVP has one Character and one Home per Player.
@@ -52,7 +52,7 @@ avoria-life/
 ├── .gitignore
 ├── .env.example
 ├── apps/
-│   ├── web/                 # Player-facing Next.js shell and Phaser mount
+│   ├── web/                 # Player-facing Next.js shell and 3D canvas mount
 │   ├── admin/               # Separate internal Next.js Admin Dashboard
 │   ├── api/                 # NestJS REST API, including protected admin endpoints
 │   ├── realtime/            # Socket.IO zone gateway
