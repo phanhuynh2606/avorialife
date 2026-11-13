@@ -603,6 +603,34 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     giftReceivePerDay: 10,
     giftMaxQuantity: 5,
   },
+  // PD-05; bậc 3 Chó Ngao là P2 nên chưa có
+  steal: {
+    unlockLevel: 11,
+    ratio: 0.2,
+    minYieldExclusive: 2,
+    energyCost: 1,
+    perDay: 10,
+    perFarmPerDay: 3,
+    maxLossPerFarmPerDay: 10,
+    caughtLockPerDay: 3,
+    fineBase: 50,
+    finePerLevel: 5,
+    fineMax: 200,
+    fineToOwnerRatio: 0.5,
+    ownerXpPerCatch: 10,
+    ownerXpCatchesPerDay: 5,
+    dog: {
+      unlockLevel: 9,
+      priceXu: 300,
+      foodPriceXu: 20,
+      foodHours: 24,
+      maxFedDays: 7,
+      tiers: [
+        { unlockLevel: 9, upgradeXu: 0, catchChance: 0.4 },
+        { unlockLevel: 19, upgradeXu: 3000, catchChance: 0.6 },
+      ],
+    },
+  },
   // shortcut: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
   retention: {
     loginRewards: [

@@ -419,6 +419,41 @@ const SocialSchema = z.object({
   giftMaxQuantity: pos,
 });
 
+// Vặt trộm & chó canh (PD-05)
+const StealSchema = z.object({
+  unlockLevel: pos,
+  ratio: z.number().min(0).max(1),
+  // Sản lượng ≤ mốc này thì không trộm được
+  minYieldExclusive: int,
+  energyCost: int,
+  perDay: pos,
+  perFarmPerDay: pos,
+  maxLossPerFarmPerDay: pos,
+  caughtLockPerDay: pos,
+  fineBase: int,
+  finePerLevel: int,
+  fineMax: int,
+  fineToOwnerRatio: z.number().min(0).max(1),
+  ownerXpPerCatch: int,
+  ownerXpCatchesPerDay: int,
+  dog: z.object({
+    unlockLevel: pos,
+    priceXu: pos,
+    foodPriceXu: pos,
+    foodHours: pos,
+    maxFedDays: pos,
+    tiers: z
+      .array(
+        z.object({
+          unlockLevel: pos,
+          upgradeXu: int,
+          catchChance: z.number().min(0).max(1),
+        }),
+      )
+      .min(1),
+  }),
+});
+
 // Hộp thư (PD-15): số ngày giữ thư trước khi hết hạn
 const MailSchema = z.object({
   expireDays: pos,
@@ -461,6 +496,7 @@ export const CONFIG_SCHEMAS = {
   mail: MailSchema,
   social: SocialSchema,
   retention: RetentionSchema,
+  steal: StealSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

@@ -177,6 +177,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: params.hasBug,
             hasWeed: params.hasWeed,
             fertilized: false,
+            stolenCount: 0,
           },
         );
 
@@ -517,6 +518,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
       status: p.status,
       fertilized: p.fertilized ?? false,
       configVersion: p.configVersion ?? null,
+      stolenCount: p.stolenCount ?? 0,
       updatedAt: p.updatedAt,
     };
   }

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Post,
@@ -12,6 +13,8 @@ import {
   ApiRoutes,
   FarmHelp,
   FarmHelpSchema,
+  FarmSteal,
+  FarmStealSchema,
   FriendRespond,
   FriendRespondSchema,
   GiftSend,
@@ -24,12 +27,17 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { SocialService } from "./social.service";
+import { StealService } from "./steal.service";
+import { requireIdempotencyKey } from "../../common/idempotency";
 
 // Bạn bè, chặn, thăm/giúp/thả tim vườn, tặng quà (PD-28). Thả tim/giúp idempotent theo giới hạn ngày nên không cần Idempotency-Key
 @Controller()
 @UseGuards(JwtAuthGuard)
 export class SocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly stealing: StealService,
+  ) {}
 
   @Get(ApiRoutes.SOCIAL.FRIENDS)
   public async friends(@CurrentUser() u: JwtPayload) {
@@ -107,5 +115,38 @@ export class SocialController {
     @Body(new ZodValidationPipe(GiftSendSchema)) b: GiftSend,
   ) {
     return this.social.gift(u.playerId, b.username, b.itemCode, b.quantity);
+  }
+
+  // Vặt trộm (Lv 11, PD-05): kết quả cố định theo hash nên retry không đổi; mỗi ô/vụ chỉ 1 lần
+  @Post(`${ApiRoutes.SOCIAL.FARMS}/:username/steal`)
+  public async steal(
+    @CurrentUser() u: JwtPayload,
+    @Param("username") username: string,
+    @Body(new ZodValidationPipe(FarmStealSchema)) b: FarmSteal,
+  ) {
+    return this.stealing.stealPlot(u.playerId, username, b.plotIndex);
+  }
+
+  @Get(ApiRoutes.SOCIAL.FARM_LOG)
+  public async farmLog(@CurrentUser() u: JwtPayload) {
+    return this.stealing.log(u.playerId);
+  }
+
+  @Get(ApiRoutes.SOCIAL.DOG)
+  public async dog(@CurrentUser() u: JwtPayload) {
+    return this.stealing.dog(u.playerId);
+  }
+
+  @Post(`${ApiRoutes.SOCIAL.DOG}/:action(buy|feed|upgrade)`)
+  public async dogAction(
+    @CurrentUser() u: JwtPayload,
+    @Param("action") action: "buy" | "feed" | "upgrade",
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.stealing.dogAction(
+      u.playerId,
+      action,
+      requireIdempotencyKey(key),
+    );
   }
 }

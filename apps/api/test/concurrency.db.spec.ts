@@ -22,6 +22,7 @@ import {
   totp,
 } from "../src/modules/admin/admin-crypto";
 import { SocialService } from "../src/modules/social/social.service";
+import { StealService } from "../src/modules/social/steal.service";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 import {
   RetentionService,
@@ -891,6 +892,105 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await expect(
       social.help(playerId, "npc_ba_tu", 0, "WATER"),
     ).rejects.toThrow(/Chưa có việc/);
+    await p.account.delete({ where: { id: acc2.id } });
+  }, 60_000);
+
+  it("vặt trộm: chỉ ô đã chín, trần theo sản lượng, 1 lần/ô/vụ, thu hoạch bị trừ; chó canh bắt thì phạt chia đôi", async () => {
+    const steal = new StealService(p, config);
+    await p.player.update({
+      where: { id: playerId },
+      data: { energy: 100, energyUpdatedAt: new Date() },
+    });
+    const acc2 = await p.account.create({
+      data: { email: `${tag}-s@t.dev`, passwordHash: "x" },
+    });
+    const owner = await p.player.create({
+      data: {
+        accountId: acc2.id,
+        username: `${tag}s`.slice(0, 24),
+        displayName: "Chủ vườn",
+        level: 11,
+      },
+    });
+    await p.wallet.create({ data: { playerId: owner.id, gold: 0n } });
+    const h = await p.home.create({ data: { playerId: owner.id } });
+    const ripe = (plotIndex: number, cropKey: string) =>
+      p.farmPlot.create({
+        data: {
+          homeId: h.id,
+          plotIndex,
+          cropKey,
+          status: "GROWING",
+          plantedAt: new Date(Date.now() - 7200_000),
+          harvestDueAt: new Date(Date.now() - 60_000),
+          hasWater: true,
+        },
+      });
+    await ripe(0, "seed_potato"); // sản lượng 3 → trộm tối đa 1
+    await ripe(1, "seed_wheat"); // sản lượng 2 → không trộm được
+    await p.farmPlot.create({
+      data: {
+        homeId: h.id,
+        plotIndex: 2,
+        cropKey: "seed_potato",
+        status: "GROWING",
+        plantedAt: new Date(),
+        harvestDueAt: new Date(Date.now() + 3600_000),
+      },
+    });
+
+    expect(await steal.stealPlot(playerId, owner.username, 0)).toEqual({
+      caught: false,
+      itemCode: "crop_potato",
+      quantity: 1,
+    });
+    await expect(steal.stealPlot(playerId, owner.username, 0)).rejects.toThrow(
+      /không còn gì|rồi/,
+    );
+    await expect(steal.stealPlot(playerId, owner.username, 1)).rejects.toThrow(
+      /không còn gì/,
+    );
+    await expect(steal.stealPlot(playerId, owner.username, 2)).rejects.toThrow(
+      /chưa có nông sản chín/,
+    );
+    const harvest = new HarvestCropUseCase(
+      new PrismaFarmingRepository(p, config),
+      config,
+    );
+    const got = await harvest.execute({ playerId: owner.id, plotIndex: 0 });
+    expect(got.harvestedCrop.quantity).toBe(2);
+    expect((await steal.log(owner.id))[0]).toMatchObject({ kind: "STEAL" });
+
+    // Chó đã cho ăn: kết quả cố định theo hash; bị bắt thì chủ vườn nhận nửa tiền phạt
+    await p.guardDog.create({
+      data: { playerId: owner.id, fedUntil: new Date(Date.now() + 3600_000) },
+    });
+    await ripe(3, "seed_potato");
+    const before = await gold();
+    const r = await steal.stealPlot(playerId, owner.username, 3);
+    if (r.caught) {
+      const fine = BigInt(Math.min(50 + 5 * 14, 200));
+      expect(before - (await gold())).toBe(fine);
+      expect(
+        (await p.wallet.findUniqueOrThrow({ where: { playerId: owner.id } }))
+          .gold,
+      ).toBe(fine / 2n);
+    } else expect(r.quantity).toBe(1);
+
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
+    );
+    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${owner.id})`;
+    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${owner.id}`;
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
+    );
     await p.account.delete({ where: { id: acc2.id } });
   }, 60_000);
 

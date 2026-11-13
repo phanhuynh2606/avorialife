@@ -52,6 +52,7 @@ function createMockFarmingRepo(initialOverrides?: {
     status: "EMPTY",
     fertilized: false,
     configVersion: null,
+    stolenCount: 0,
     updatedAt: new Date(),
     ...initialOverrides?.plot,
   };
@@ -184,6 +185,7 @@ function createMockFarmingRepo(initialOverrides?: {
         status: "EMPTY",
         fertilized: false,
         configVersion: null,
+        stolenCount: 0,
         updatedAt: new Date(),
       };
       return {

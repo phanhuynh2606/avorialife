@@ -89,6 +89,8 @@ export const ApiRoutes = {
     FARMS: "v1/farms",
     BLOCKS: "v1/blocks",
     GIFTS: "v1/gifts",
+    FARM_LOG: "v1/farm-log",
+    DOG: "v1/dog",
   },
   GIFTCODES: {
     BASE: "v1/giftcodes",
@@ -296,6 +298,10 @@ export const FarmHelpSchema = z.object({
   action: z.enum(["WATER", "CURE_BUG", "WEED"]).default("WATER"),
 });
 export type FarmHelp = z.infer<typeof FarmHelpSchema>;
+export const FarmStealSchema = z.object({
+  plotIndex: z.number().int().min(0).max(47),
+});
+export type FarmSteal = z.infer<typeof FarmStealSchema>;
 export const GiftSendSchema = z.object({
   username: z.string().trim().min(3).max(24),
   itemCode: z.string().min(1),

@@ -39,7 +39,7 @@ export const CARE_CONFIG = {
 export type CareConfig = typeof CARE_CONFIG;
 
 // FNV-1a 32 bit → [0, 1): cùng ô + cùng lúc gieo luôn ra cùng kết quả, server tính lại được
-function hashUnit(text: string): number {
+export function hashUnit(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -119,4 +119,13 @@ export function harvestYield(
 ): number {
   const count = Number(issues.hasBug) + Number(issues.hasWeed);
   return Math.max(1, base - count * care.penaltyPerIssue);
+}
+
+/** Tổng số đơn vị được trộm khỏi 1 ô/cây mỗi vụ (PD-05): sản lượng nhỏ thì 0, còn lại ≥ 1. */
+export function stealCap(
+  baseYield: number,
+  steal: { ratio: number; minYieldExclusive: number },
+): number {
+  if (baseYield <= steal.minYieldExclusive) return 0;
+  return Math.max(1, Math.floor(baseYield * steal.ratio));
 }

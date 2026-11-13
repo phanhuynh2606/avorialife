@@ -29,6 +29,8 @@ export interface FarmPlotEntity {
   fertilized: boolean;
   /** Version config crops lúc gieo; null = ô trống hoặc dữ liệu trước khi có version. */
   configVersion: number | null;
+  /** Số đơn vị đã bị vặt trộm vụ này (PD-05). */
+  stolenCount: number;
   updatedAt: Date;
 }
 
@@ -416,8 +418,12 @@ export class HarvestCropUseCase {
     const market = currentCrops[plot.cropKey];
 
     const productCode = crop.productCode || crop.code.replace("seed_", "crop_");
-    // Sâu/cỏ chưa xử lý mỗi loại trừ sản lượng, tối thiểu 1
-    const quantity = harvestYield(crop.harvestQuantity, plot, care);
+    // Gốc − bị trộm − sâu/cỏ chưa xử lý, tối thiểu 1 (PD-05)
+    const quantity = harvestYield(
+      crop.harvestQuantity - plot.stolenCount,
+      plot,
+      care,
+    );
 
     const result = await this.repo.harvestCrop({
       playerId: input.playerId,

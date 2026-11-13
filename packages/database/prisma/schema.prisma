@@ -88,6 +88,7 @@ model Player {
   loginReward        LoginReward?
   collection         CollectionEntry[]
   titles             PlayerTitle[]
+  guardDog           GuardDog?
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -156,6 +157,10 @@ enum LedgerReason {
   MAIL_CLAIM
   LOGIN_REWARD
   COMEBACK
+  THIEF_FINE_IN
+  THIEF_FINE_BURN
+  DOG_BUY
+  DOG_FOOD
 }
 
 enum Currency {
@@ -292,6 +297,8 @@ model FarmPlot {
   fertilized   Boolean    @default(false) // đã bón phân vụ này (1 lần/vụ, PD-09)
   // Version config crops lúc gieo: thu hoạch dùng đúng số của lúc gieo dù Admin đã publish bản mới
   configVersion Int?      @map("config_version")
+  // Số đơn vị đã bị vặt trộm vụ này (PD-05); gieo mới thì về 0
+  stolenCount  Int        @default(0) @map("stolen_count")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
   @@unique([homeId, plotIndex])
@@ -609,6 +616,17 @@ model FarmInteraction {
 
 // Giữ chân (M19, PD-26/27/29)
 // Quà đăng nhập cộng dồn: không đứt chuỗi khi nghỉ; dayIndex 0..6 rồi quay vòng
+// Chó canh vườn (PD-05): mua 1 lần; chỉ canh khi fed_until > now
+model GuardDog {
+  playerId  String    @id @map("player_id")
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  tier      Int       @default(1)
+  fedUntil  DateTime? @map("fed_until")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("guard_dogs")
+}
+
 model LoginReward {
   playerId     String  @id @map("player_id")
   player       Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)

@@ -5,12 +5,14 @@ import { QuestModule } from "../quest/quest.module";
 import { FarmingModule } from "../farming/farming.module";
 import { SocialController } from "./social.controller";
 import { SocialService } from "./social.service";
+import { StealService } from "./steal.service";
 
 @Module({
   imports: [AuthModule, QuestModule, FarmingModule],
   controllers: [SocialController],
   providers: [
     SocialService,
+    StealService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
 })
