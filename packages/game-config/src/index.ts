@@ -603,7 +603,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     giftReceivePerDay: 10,
     giftMaxQuantity: 5,
   },
-  // ponytail: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
+  // shortcut: ngày 7 (Ba Lô Cói / Phiếu Nghỉ + Rương Tuần) chưa có vật phẩm, thêm qua Admin khi có EQUIP-001/WEEKLY-001
   retention: {
     loginRewards: [
       { xu: 50, items: [], bestSeeds: 0 },

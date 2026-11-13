@@ -160,7 +160,12 @@ export class SocialService {
       if (existing && existing.requestedBy === meId)
         throw new ConflictException("Đã gửi lời mời");
       if (existing) return this.accept(tx, meId, other.id, cfg.maxFriends);
-      await tx.friendship.create({ data: { ...key, requestedBy: meId } });
+      // Hai người mời nhau cùng lúc: bên chèn sau chờ bên kia commit rồi bỏ qua, coi như chấp nhận lời mời kia
+      const { count } = await tx.friendship.createMany({
+        data: [{ ...key, requestedBy: meId }],
+        skipDuplicates: true,
+      });
+      if (count === 0) return this.accept(tx, meId, other.id, cfg.maxFriends);
       return { state: "PENDING" as const };
     });
   }
@@ -185,6 +190,12 @@ export class SocialService {
   private async accept(tx: Tx, meId: string, otherId: string, max: number) {
     // Khóa 2 người theo thứ tự id để 2 lời chấp nhận chéo không deadlock, rồi kiểm trần bạn bè
     for (const id of [meId, otherId].sort()) await lockPlayerRow(tx, id);
+    // Đọc lại sau khóa: request song song có thể đã chấp nhận (hoặc từ chối) trước
+    const row = await tx.friendship.findUnique({
+      where: { playerAId_playerBId: pair(meId, otherId) },
+    });
+    if (!row) throw new NotFoundException("Không có lời mời kết bạn này");
+    if (row.state === "ACCEPTED") throw new ConflictException("Đã là bạn bè");
     for (const id of [meId, otherId]) {
       const n = await tx.friendship.count({
         where: {
@@ -240,12 +251,23 @@ export class SocialService {
     const { other } = await this.resolve(meId, username);
     await this.assertNotBlocked(this.prisma, meId, other.id);
     const farm = await this.plots.execute(other.id);
-    await this.prisma.$transaction(async (tx: Tx) => {
-      await tx.farmInteraction.create({
-        data: { ownerId: other.id, actorId: meId, kind: "VISIT" },
-      });
-      await this.quest.track(meId, "farm_visit", 1, undefined, tx);
+    // Chỉ ghi 1 lượt thăm / người / vườn / ngày game: reload liên tục không làm phình log hay cày nhiệm vụ
+    const visited = await this.prisma.farmInteraction.findFirst({
+      where: {
+        ownerId: other.id,
+        actorId: meId,
+        kind: "VISIT",
+        createdAt: { gte: getGameDayStart(new Date()) },
+      },
+      select: { id: true },
     });
+    if (!visited)
+      await this.prisma.$transaction(async (tx: Tx) => {
+        await tx.farmInteraction.create({
+          data: { ownerId: other.id, actorId: meId, kind: "VISIT" },
+        });
+        await this.quest.track(meId, "farm_visit", 1, undefined, tx);
+      });
     return {
       owner: {
         username: other.username,
@@ -288,25 +310,27 @@ export class SocialService {
         },
       });
     });
+    let res;
     try {
-      const res = await this.care.execute({
+      res = await this.care.execute({
         playerId: other.id,
         plotIndex,
         action,
         helperId: meId,
         helperXp: cfg.helpXp,
       });
-      await this.quest.track(meId, "farm_help", 1, other.username);
-      return {
-        plotIndex,
-        action,
-        xpGained: res.xpGained,
-        remainingEnergy: res.remainingEnergy,
-      };
     } catch (error) {
       await this.prisma.farmInteraction.delete({ where: { id: slot.id } });
       throw error;
     }
+    // Ngoài try: chăm đã commit thì lượt phải giữ, kể cả khi tính nhiệm vụ lỗi
+    await this.quest.track(meId, "farm_help", 1, other.username);
+    return {
+      plotIndex,
+      action,
+      xpGained: res.xpGained,
+      remainingEnergy: res.remainingEnergy,
+    };
   }
 
   // Vườn NPC: chỉ tính tiến độ nhiệm vụ, không tốn Thể lực, không XP (tránh thành chỗ cày XP)

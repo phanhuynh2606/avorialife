@@ -13,6 +13,9 @@ export interface ItemDefInput {
   isTradeable?: boolean;
 }
 
+// Tên hạt giống dùng chung cho shop và quà (một item_definitions cho mọi đường nhận)
+export const seedItemName = (cropName: string) => `Hạt giống ${cropName}`;
+
 /** Thêm vật phẩm vào túi: lấp stack cũ trước, phần dư sang ô trống; túi đầy thì từ chối (rollback cả giao dịch). */
 export async function addInventoryItem(
   tx: Tx,

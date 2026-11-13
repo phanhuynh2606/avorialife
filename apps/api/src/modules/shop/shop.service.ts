@@ -20,7 +20,7 @@ import {
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
-import { addInventoryItem } from "../../common/inventory";
+import { addInventoryItem, seedItemName } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
 import { lockPlayer } from "../../common/player-state";
 import { eatFood } from "../../common/food";
@@ -85,7 +85,7 @@ export class ShopService {
       ...Object.values(crops).map((crop: CropConfig) => ({
         id: crop.code,
         code: crop.code,
-        name: `Hạt giống ${crop.name}`,
+        name: seedItemName(crop.name),
         type: "SEED" as const,
         currency: "GOLD" as const,
         price: crop.seedCostXu,

@@ -26,8 +26,6 @@ import {
 import { QuestEvents } from "@avoria/game-config";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
 import { QuestService } from "../quest/quest.service";
-import { recordCollection } from "../retention/retention.service";
-import { PrismaClient } from "@avoria/database";
 import { GameConfigService } from "../game-config/game-config.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -50,7 +48,6 @@ export class FarmingController {
     repo: PrismaFarmingRepository,
     private readonly questService: QuestService,
     config: GameConfigService,
-    private readonly prisma: PrismaClient,
   ) {
     this.getPlots = new GetHomePlotsUseCase(repo, config);
     this.plant = new PlantCropUseCase(repo, config);
@@ -110,12 +107,6 @@ export class FarmingController {
       playerId: user.playerId,
       plotIndex: body.plotIndex,
     });
-    await recordCollection(
-      this.prisma,
-      user.playerId,
-      result.harvestedCrop.code,
-      result.harvestedCrop.quantity,
-    );
     await this.questService.track(
       user.playerId,
       QuestEvents.HARVEST,

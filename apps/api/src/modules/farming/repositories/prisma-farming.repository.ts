@@ -6,6 +6,7 @@ import {
   CropCareAction,
 } from "@avoria/domain";
 import { NotFoundError, ValidationError } from "@avoria/shared";
+import { recordCollection } from "../../retention/retention.service";
 import {
   addInventoryItem,
   removeInventoryItem,
@@ -278,6 +279,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           },
           params.quantity,
           (await this.config.get("inventory")).data,
+        );
+        await recordCollection(
+          tx,
+          params.playerId,
+          params.productCode,
+          params.quantity,
         );
 
         // Cập nhật người chơi

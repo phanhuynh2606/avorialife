@@ -9,7 +9,11 @@ import { GameplayConfig, getGameDayKey } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayer } from "../../common/player-state";
-import { addInventoryItem, withCurrentPrice } from "../../common/inventory";
+import {
+  addInventoryItem,
+  seedItemName,
+  withCurrentPrice,
+} from "../../common/inventory";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
@@ -53,10 +57,9 @@ export class RetentionService {
       if (seed)
         return {
           code,
-          name: `Hạt giống ${seed.name}`,
+          name: seedItemName(seed.name),
           type: "SEED",
           sellPriceGold: 0,
-          isTradeable: false,
         };
       const fert = care.fertilizers[code];
       if (fert)
