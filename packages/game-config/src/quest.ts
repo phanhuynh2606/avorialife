@@ -240,7 +240,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_market",
-    name: "Mua hoặc bán 1 lần ở Chợ Trời",
+    name: "Mua 1 lần ở Chợ Trời",
     event: "market_buy",
     target: 1,
     group: "economy",
@@ -336,6 +336,8 @@ export const WEEKLY_QUESTS: QuestDefInput[] = [
     event: "fish_catch",
     target: 20,
     minLevel: 17,
+    // Câu cá chưa phát sự kiện fish_catch (như d_fish)
+    enabled: false,
   },
   {
     code: "w_plots",
@@ -354,7 +356,7 @@ export const WEEKLY_REWARDS = {
   chest: [
     {
       code: "fert_premium",
-      name: "Phân hảo hạng",
+      name: "Phân Bón Hảo Hạng",
       type: "MATERIAL" as const,
       quantity: 3,
     },

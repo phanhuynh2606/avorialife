@@ -103,6 +103,8 @@ export interface FarmingRepository {
     productName: string;
     sellXuPerUnit: number;
     quantity: number;
+    /** Số bị trộm lúc tính sản lượng: ô bị trộm thêm trước khi ghi thì từ chối thu. */
+    stolenCount: number;
     energyCost: number;
     xpGained: number;
     now: Date;
@@ -433,6 +435,7 @@ export class HarvestCropUseCase {
       productName: (market ?? crop).name,
       sellXuPerUnit: (market ?? crop).sellXuPerUnit,
       quantity,
+      stolenCount: plot.stolenCount,
       energyCost: energy.HARVEST_COST,
       xpGained: crop.xpReward,
       now,

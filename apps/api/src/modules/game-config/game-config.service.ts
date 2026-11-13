@@ -161,7 +161,8 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
 
   // Bài học Avatar: nhiệm vụ đòi món/cây/vật nuôi không có hoặc chưa mở ở cấp nhận thì từ chối publish
   private async assertQuestTargets(domain: ConfigDomain, data: unknown) {
-    if (!["quest", "crops", "livestock", "cooking"].includes(domain)) return;
+    if (!["quest", "crops", "livestock", "cooking", "trees"].includes(domain))
+      return;
     const cur = async <
       D extends "quest" | "crops" | "livestock" | "cooking" | "trees",
     >(

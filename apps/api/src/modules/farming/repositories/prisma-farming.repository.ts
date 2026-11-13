@@ -256,6 +256,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     productName: string;
     sellXuPerUnit: number;
     quantity: number;
+    stolenCount: number;
     energyCost: number;
     xpGained: number;
     now: Date;
@@ -306,7 +307,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           tx,
           home.id,
           params.plotIndex,
-          { status: "GROWING", harvestDueAt: { lte: params.now } },
+          // stolenCount: bị vặt trộm sau lúc tính sản lượng thì thu lại, không nhận đủ phần đã mất
+          {
+            status: "GROWING",
+            harvestDueAt: { lte: params.now },
+            stolenCount: params.stolenCount,
+          },
           {
             cropKey: null,
             plantedAt: null,

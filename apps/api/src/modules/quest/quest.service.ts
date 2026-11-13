@@ -553,7 +553,8 @@ export class QuestService {
 
   // ---------------- Nhiệm vụ tuần & Chuyên Cần (PD-24) ----------------
 
-  // Bộ tuần chốt lần đầu trong tuần (như nhiệm vụ ngày): chọn theo hash(người chơi, tuần) trong các nhiệm vụ đã mở
+  // Bộ tuần ghi xuống lần đầu trong tuần, chọn theo hash(người chơi, tuần) trong các nhiệm vụ đã mở;
+  // chưa đủ weeklyPerWeek (cấp thấp) thì lên cấp được bù thêm, như nhiệm vụ ngày
   private async ensureWeekly(
     db: Db,
     playerId: string,
@@ -569,30 +570,38 @@ export class QuestService {
       },
       select: { questCode: true },
     });
-    if (rows.length)
-      return rows.map((r: { questCode: string }) => byCode.get(r.questCode)!);
+    const keep = rows.map((r: { questCode: string }) =>
+      byCode.get(r.questCode)!,
+    );
+    if (keep.length >= quest.weeklyPerWeek) return keep;
     const player = await db.player.findUnique({
       where: { id: playerId },
       select: { level: true },
     });
     if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    const picked = quest.weeklyPool
-      .filter((q) => q.enabled && q.minLevel <= player.level)
+    const added = quest.weeklyPool
+      .filter(
+        (q) =>
+          q.enabled &&
+          q.minLevel <= player.level &&
+          !keep.some((k) => k.code === q.code),
+      )
       .sort(
         (a, b) =>
           hashUnit(`${playerId}:${week}:${a.code}`) -
           hashUnit(`${playerId}:${week}:${b.code}`),
       )
-      .slice(0, quest.weeklyPerWeek);
+      .slice(0, quest.weeklyPerWeek - keep.length);
+    if (!added.length) return keep;
     await db.questProgress.createMany({
-      data: picked.map((q) => ({
+      data: added.map((q) => ({
         playerId,
         questCode: q.code,
         periodKey: week,
       })),
       skipDuplicates: true,
     });
-    return picked;
+    return [...keep, ...added];
   }
 
   // Ngày đó đã xong đủ nhiệm vụ ngày chưa (đọc bộ đã chốt của ngày, không tạo mới)
@@ -722,10 +731,14 @@ export class QuestService {
     if (entry.claimed) throw new ConflictException("Đã nhận thưởng");
     if (!entry.claimable) throw new BadRequestException("Chưa hoàn thành");
     const quest = await this.questConfig(now);
-    const [{ data: inv }, { data: mailCfg }] = await Promise.all([
-      this.config.get("inventory"),
-      this.config.get("mail"),
-    ]);
+    const [{ data: inv }, { data: mailCfg }, { data: care }] =
+      await Promise.all([
+        this.config.get("inventory"),
+        this.config.get("mail"),
+        this.config.get("care"),
+      ]);
+    // item_definitions dùng chung: phân bón giữ như bản shop (bán được), phiếu thưởng tuần thì không
+    const isTradeable = (code: string) => !!care.fertilizers[code];
     return this.prisma.$transaction(async (tx: Tx) => {
       await lockPlayer(tx, playerId);
       const key = {
@@ -770,7 +783,12 @@ export class QuestService {
           await addInventoryItem(
             tx,
             playerId,
-            { code: it.code, name: it.name, type: it.type, isTradeable: false },
+            {
+              code: it.code,
+              name: it.name,
+              type: it.type,
+              isTradeable: isTradeable(it.code),
+            },
             quantity,
             inv,
           );
@@ -785,7 +803,10 @@ export class QuestService {
             kind: "SYSTEM",
             title: "Quà nhiệm vụ tuần (túi đầy)",
             attachments: {
-              items: mailed.map((i) => ({ ...i, isTradeable: false })),
+              items: mailed.map((i) => ({
+                ...i,
+                isTradeable: isTradeable(i.code),
+              })),
             },
           },
           mailCfg,

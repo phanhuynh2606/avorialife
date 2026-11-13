@@ -183,61 +183,56 @@ export class MarketService {
     const cfg = await this.market();
     if (input.quantity > cfg.maxQuantity)
       throw new BadRequestException(`Mỗi quầy tối đa ${cfg.maxQuantity} cái`);
-    const result = await withIdempotency(
-      this.redis,
-      "market-list",
-      meId,
-      key,
-      () =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          const now = new Date();
-          const me = await lockPlayer(tx, meId);
-          this.assertLevel(me.level, cfg);
-          await this.expire(tx, meId, now);
-          const active = await tx.marketListing.count({
-            where: { sellerId: meId, status: "ACTIVE" },
+    return withIdempotency(this.redis, "market-list", meId, key, () =>
+      this.prisma.$transaction(async (tx: Tx) => {
+        const now = new Date();
+        const me = await lockPlayer(tx, meId);
+        this.assertLevel(me.level, cfg);
+        await this.expire(tx, meId, now);
+        const active = await tx.marketListing.count({
+          where: { sellerId: meId, status: "ACTIVE" },
+        });
+        if (active >= this.stalls(me.level, cfg))
+          throw new BadRequestException("Đã hết quầy trống");
+        const def = await tx.itemDefinition.findUnique({
+          where: { code: input.itemCode },
+        });
+        if (
+          !def ||
+          !def.isTradeable ||
+          def.sellPriceGold <= 0n ||
+          !(cfg.itemTypes as string[]).includes(def.type)
+        )
+          throw new BadRequestException("Món này không bán ở chợ được");
+        const floor = priceAt(def.sellPriceGold, cfg.floorRatio);
+        const ceil = priceAt(def.sellPriceGold, cfg.ceilRatio);
+        const price = BigInt(input.unitPrice);
+        if (price < floor || price > ceil)
+          throw new BadRequestException({
+            message: `Giá phải từ ${floor} đến ${ceil} Xu`,
+            code: "PRICE_OUT_OF_RANGE",
           });
-          if (active >= this.stalls(me.level, cfg))
-            throw new BadRequestException("Đã hết quầy trống");
-          const def = await tx.itemDefinition.findUnique({
-            where: { code: input.itemCode },
-          });
-          if (
-            !def ||
-            !def.isTradeable ||
-            def.sellPriceGold <= 0n ||
-            !(cfg.itemTypes as string[]).includes(def.type)
-          )
-            throw new BadRequestException("Món này không bán ở chợ được");
-          const floor = priceAt(def.sellPriceGold, cfg.floorRatio);
-          const ceil = priceAt(def.sellPriceGold, cfg.ceilRatio);
-          const price = BigInt(input.unitPrice);
-          if (price < floor || price > ceil)
-            throw new BadRequestException({
-              message: `Giá phải từ ${floor} đến ${ceil} Xu`,
-              code: "PRICE_OUT_OF_RANGE",
-            });
-          if ((await countInventoryItem(tx, meId, def.code)) < input.quantity)
-            throw new BadRequestException("Không đủ đồ trong túi");
-          await removeInventoryItem(tx, meId, def.code, input.quantity);
-          const listing = await tx.marketListing.create({
-            data: {
-              sellerId: meId,
-              itemCode: def.code,
-              itemName: def.name,
-              itemType: def.type,
-              npcPrice: def.sellPriceGold,
-              unitPrice: price,
-              quantity: input.quantity,
-              initialQuantity: input.quantity,
-              expiresAt: new Date(now.getTime() + cfg.listingHours * HOUR_MS),
-            },
-          });
-          return this.view(listing);
-        }),
+        if ((await countInventoryItem(tx, meId, def.code)) < input.quantity)
+          throw new BadRequestException("Không đủ đồ trong túi");
+        await removeInventoryItem(tx, meId, def.code, input.quantity);
+        const listing = await tx.marketListing.create({
+          data: {
+            sellerId: meId,
+            itemCode: def.code,
+            itemName: def.name,
+            itemType: def.type,
+            npcPrice: def.sellPriceGold,
+            unitPrice: price,
+            quantity: input.quantity,
+            initialQuantity: input.quantity,
+            expiresAt: new Date(now.getTime() + cfg.listingHours * HOUR_MS),
+          },
+        });
+        // Trong transaction: retry cùng Idempotency-Key trả kết quả cache, không đếm nhiệm vụ lần 2
+        await this.quest.track(meId, "market_list", 1, def.code, tx);
+        return this.view(listing);
+      }),
     );
-    await this.quest.track(meId, "market_list", 1, input.itemCode);
-    return result;
   }
 
   public async cancel(meId: string, listingId: string) {
@@ -289,115 +284,104 @@ export class MarketService {
     if (!pre) throw new NotFoundException("Không có quầy này");
     if (pre.sellerId === meId)
       throw new ForbiddenException("Không mua hàng của chính mình");
-    const result = await withIdempotency(
-      this.redis,
-      "market-buy",
-      meId,
-      key,
-      (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          const now = new Date();
-          for (const id of [meId, pre.sellerId].sort())
-            await lockPlayerRow(tx, id);
-          const me = await lockPlayer(tx, meId);
-          this.assertLevel(me.level, cfg);
-          await this.assertBuyLimit(tx, meId, cfg, now);
-          // Trừ số lượng có điều kiện: 2 người mua song song không vượt số còn lại
-          const { count } = await tx.marketListing.updateMany({
-            where: {
-              id: listingId,
-              status: "ACTIVE",
-              expiresAt: { gt: now },
-              quantity: { gte: quantity },
-            },
-            data: { quantity: { decrement: quantity } },
-          });
-          if (count === 0)
-            throw new ConflictException("Quầy không còn đủ hàng hoặc đã đóng");
-          const l = await tx.marketListing.findUniqueOrThrow({
+    return withIdempotency(this.redis, "market-buy", meId, key, (ledgerKey) =>
+      this.prisma.$transaction(async (tx: Tx) => {
+        const now = new Date();
+        for (const id of [meId, pre.sellerId].sort())
+          await lockPlayerRow(tx, id);
+        const me = await lockPlayer(tx, meId);
+        this.assertLevel(me.level, cfg);
+        await this.assertBuyLimit(tx, meId, cfg, now);
+        // Trừ số lượng có điều kiện: 2 người mua song song không vượt số còn lại
+        const { count } = await tx.marketListing.updateMany({
+          where: {
+            id: listingId,
+            status: "ACTIVE",
+            expiresAt: { gt: now },
+            quantity: { gte: quantity },
+          },
+          data: { quantity: { decrement: quantity } },
+        });
+        if (count === 0)
+          throw new ConflictException("Quầy không còn đủ hàng hoặc đã đóng");
+        const l = await tx.marketListing.findUniqueOrThrow({
+          where: { id: listingId },
+        });
+        if (l.quantity === 0)
+          await tx.marketListing.update({
             where: { id: listingId },
+            data: { status: "SOLD" },
           });
-          if (l.quantity === 0)
-            await tx.marketListing.update({
-              where: { id: listingId },
-              data: { status: "SOLD" },
-            });
 
-          const total = l.unitPrice * BigInt(quantity);
-          const fee = BigInt(Math.ceil(Number(total) * cfg.feeRatio));
-          const ref = { type: "market", id: listingId };
-          await applyLedger(
-            tx,
-            meId,
-            [{ currency: "GOLD", delta: -total }],
-            "MARKET_BUY",
-            ref,
-            ledgerKey,
-          );
+        const total = l.unitPrice * BigInt(quantity);
+        const fee = BigInt(Math.ceil(Number(total) * cfg.feeRatio));
+        const ref = { type: "market", id: listingId };
+        await applyLedger(
+          tx,
+          meId,
+          [{ currency: "GOLD", delta: -total }],
+          "MARKET_BUY",
+          ref,
+          ledgerKey,
+        );
+        await applyLedger(
+          tx,
+          l.sellerId,
+          [{ currency: "GOLD", delta: total }],
+          "MARKET_SELL",
+          ref,
+          `${ledgerKey}:sell`,
+        );
+        if (fee > 0n)
           await applyLedger(
             tx,
             l.sellerId,
-            [{ currency: "GOLD", delta: total }],
-            "MARKET_SELL",
+            [{ currency: "GOLD", delta: -fee }],
+            "MARKET_FEE",
             ref,
-            `${ledgerKey}:sell`,
+            `${ledgerKey}:fee`,
           );
-          if (fee > 0n)
-            await applyLedger(
-              tx,
-              l.sellerId,
-              [{ currency: "GOLD", delta: -fee }],
-              "MARKET_FEE",
-              ref,
-              `${ledgerKey}:fee`,
-            );
-          await addInventoryItem(
-            tx,
-            meId,
-            {
-              code: l.itemCode,
-              name: l.itemName,
-              type: l.itemType,
-              sellPriceGold: Number(l.npcPrice),
-            },
-            quantity,
-            inv,
-          );
+        await addInventoryItem(
+          tx,
+          meId,
+          {
+            code: l.itemCode,
+            name: l.itemName,
+            type: l.itemType,
+            sellPriceGold: Number(l.npcPrice),
+          },
+          quantity,
+          inv,
+        );
 
-          const atCeil = l.unitPrice >= priceAt(l.npcPrice, cfg.ceilRatio);
-          const pairCeil = atCeil
-            ? await tx.marketTrade.count({
-                where: {
-                  buyerId: meId,
-                  sellerId: l.sellerId,
-                  unitPrice: l.unitPrice,
-                  createdAt: { gte: getGameDayStart(now) },
-                },
-              })
-            : 0;
-          await tx.marketTrade.create({
-            data: {
-              listingId,
-              buyerId: meId,
-              sellerId: l.sellerId,
-              itemCode: l.itemCode,
-              quantity,
-              unitPrice: l.unitPrice,
-              fee,
-              flagged: atCeil && pairCeil >= cfg.flagCeilTradesPerPair,
-            },
-          });
-          return {
+        const atCeil = l.unitPrice >= priceAt(l.npcPrice, cfg.ceilRatio);
+        const pairCeil = atCeil
+          ? await tx.marketTrade.count({
+              where: {
+                buyerId: meId,
+                sellerId: l.sellerId,
+                unitPrice: l.unitPrice,
+                createdAt: { gte: getGameDayStart(now) },
+              },
+            })
+          : 0;
+        await tx.marketTrade.create({
+          data: {
+            listingId,
+            buyerId: meId,
+            sellerId: l.sellerId,
             itemCode: l.itemCode,
             quantity,
-            paid: Number(total),
-            sellerId: l.sellerId,
-          };
-        }),
+            unitPrice: l.unitPrice,
+            fee,
+            flagged: atCeil && pairCeil >= cfg.flagCeilTradesPerPair,
+          },
+        });
+        await this.quest.track(meId, "market_buy", 1, l.itemCode, tx);
+        await this.quest.track(l.sellerId, "market_sold", 1, l.itemCode, tx);
+        return { itemCode: l.itemCode, quantity, paid: Number(total) };
+      }),
     );
-    await this.quest.track(meId, "market_buy", 1, result.itemCode);
-    await this.quest.track(result.sellerId, "market_sold", 1, result.itemCode);
-    return { itemCode: result.itemCode, quantity, paid: result.paid };
   }
 
   // ---------------- Quầy Bác Ba (NPC) ----------------
