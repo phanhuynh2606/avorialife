@@ -13,14 +13,18 @@
   "dependencies": {
     "@avoria/contracts": "workspace:*",
     "@avoria/game-client": "workspace:*",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "next": "^15.1.7",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "0.186.0"
   },
   "devDependencies": {
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@types/three": "0.186.0",
     "typescript": "^5.8.2"
   }
 }

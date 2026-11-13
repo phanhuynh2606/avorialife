@@ -42,3 +42,6 @@ temp/
 .rea-profile/
 .serena/
 .codegraph/
+
+# Asset bên thứ ba (Fab Standard License: không phân phối lại dạng rời) — chép từ máy, không commit
+apps/web/public/vendor/
