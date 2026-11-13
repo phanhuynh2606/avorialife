@@ -11,6 +11,7 @@ import { lockPlayer } from "../../common/player-state";
 import {
   ItemDefInput,
   addInventoryItem,
+  countInventoryItem,
   inventoryRoom,
   withCurrentPrice,
 } from "../../common/inventory";
@@ -168,9 +169,20 @@ export class MailService {
 
     const received: { code: string; quantity: number }[] = [];
     const left: MailItem[] = [];
+    const { restTicket } = (await this.config.get("quest")).data.weeklyRewards;
     for (const item of att.items ?? []) {
+      // Phiếu Nghỉ giữ tối đa restTicket.max: phần vượt nằm lại trong thư
+      const cap =
+        item.code === restTicket.code
+          ? Math.max(
+              0,
+              restTicket.max -
+                (await countInventoryItem(tx, playerId, item.code)),
+            )
+          : item.quantity;
       const n = Math.min(
         item.quantity,
+        cap,
         await inventoryRoom(tx, playerId, item.code, inv),
       );
       if (n > 0) {

@@ -123,6 +123,8 @@ const QuestDefSchema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
   event: QuestEventSchema,
+  // Sự kiện khác cũng đếm vào nhiệm vụ này (vd. d_market đếm cả mua lẫn bán)
+  alsoEvents: z.array(QuestEventSchema).default([]),
   target: pos,
   /** Chỉ đếm sự kiện có chi tiết trùng (mã nông sản, loại chuồng, món, NPC…). */
   filter: z.string().min(1).optional(),

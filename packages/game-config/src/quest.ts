@@ -72,6 +72,7 @@ interface QuestDefInput {
   code: string;
   name: string;
   event: QuestEvent;
+  alsoEvents?: QuestEvent[];
   target: number;
   rewardXu?: number;
   minLevel?: number;
@@ -240,8 +241,9 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_market",
-    name: "Mua 1 lần ở Chợ Trời",
+    name: "Mua hoặc bán 1 lần ở Chợ Trời",
     event: "market_buy",
+    alsoEvents: ["market_sold"],
     target: 1,
     group: "economy",
     minLevel: 8,

@@ -1190,6 +1190,25 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       "fert_premium",
       r.items.length ? 3 : 0,
     );
+
+    // Phiếu Nghỉ qua Hộp thư cũng bị chặn ở mức tối đa 3: đang giữ 2 thì thư 2 phiếu chỉ nhận 1
+    await addInventoryItem(p as any, playerId, ticket, 2, inv);
+    const mailSvc = new MailService(p, config);
+    const { data: mailCfg } = await config.get("mail");
+    const m = await sendMail(
+      p as any,
+      playerId,
+      {
+        kind: "SYSTEM",
+        title: "Phiếu",
+        attachments: { items: [{ ...ticket, quantity: 2 }] },
+      },
+      mailCfg,
+    );
+    const got = await mailSvc.claim(playerId, m.id);
+    expect(got.items).toEqual([{ code: "rest_ticket", quantity: 1 }]);
+    expect(got.remaining[0]?.quantity).toBe(1);
+    await removeInventoryItem(p as any, playerId, "rest_ticket", 3);
   }, 60_000);
 
   it("giữ chân: quà đăng nhập 1 lần/ngày, cộng dồn; hồi hương ≥ 7 ngày gửi thư + dọn cây héo, 1 lần/14 ngày; sổ sưu tập trao danh hiệu", async () => {
