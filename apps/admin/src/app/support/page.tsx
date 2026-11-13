@@ -4,7 +4,15 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
-import { PageHeader, Tabs } from "../../components/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Modal,
+  PageHeader,
+  Tabs,
+  Textarea,
+} from "../../components/ui";
 import { Check, Send, AlertCircle, Coins, ExternalLink } from "lucide-react";
 
 export default function SupportPage() {
@@ -232,99 +240,56 @@ export default function SupportPage() {
                     </p>
                   </div>
                 ) : (
-                  <form onSubmit={handleSendReply} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <form onSubmit={handleSendReply} className="flex flex-col gap-3.5">
                     <div>
-                      <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "8px" }}>Mẫu phản hồi nhanh (Macros):</div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                      <div className="text-[13px] font-semibold mb-2">Mẫu phản hồi nhanh (Macros):</div>
+                      <div className="flex flex-wrap gap-1.5">
                         {quickMacros.map((macro, idx) => (
-                          <button
+                          <Button
                             key={idx}
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setReplyText(macro)}
-                            style={{
-                              padding: "6px 10px",
-                              backgroundColor: "#F6F7F5",
-                              border: "1px solid #D3D8D1",
-                              borderRadius: "6px",
-                              fontSize: "12px",
-                              color: "#3F4741",
-                              cursor: "pointer",
-                              textAlign: "left",
-                            }}
+                            className="h-auto px-2.5 py-1.5 bg-[#F6F7F5] text-xs text-[#3F4741] font-normal text-left whitespace-normal"
                           >
                             {macro.slice(0, 45)}…
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                      <label htmlFor="reply-box" style={{ fontSize: "13px", fontWeight: 600 }}>
-                        Nội dung trả lời người chơi:
-                      </label>
-                      <textarea
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="reply-box">Nội dung trả lời người chơi:</Label>
+                      <Textarea
                         id="reply-box"
                         rows={3}
                         required
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Nhập nội dung giải đáp hoặc thông báo hoàn trả…"
-                        style={{
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "8px",
-                          padding: "10px",
-                          fontSize: "13px",
-                          lineHeight: "1.5",
-                        }}
+                        className="text-[13px]"
                       />
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <div className="flex justify-between items-center flex-wrap gap-2.5">
                       {selectedTicket.category === "lost_item" && (
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
                           onClick={() => setShowCompModal(true)}
-                          style={{
-                            height: "40px",
-                            padding: "0 16px",
-                            borderRadius: "8px",
-                            border: "1px solid #8A4200",
-                            backgroundColor: "#FDF1E2",
-                            color: "#8A4200",
-                            fontSize: "13px",
-                            fontWeight: 600,
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            cursor: "pointer",
-                          }}
+                          className="border-[#8A4200] bg-[#FDF1E2] text-[#8A4200] hover:bg-[#fae5cc] hover:text-[#8A4200]"
                         >
-                          <Coins width={16} height={16} />
+                          <Coins className="w-4 h-4" />
                           Bù Xu qua Ví &amp; Ledger
-                        </button>
+                        </Button>
                       )}
 
-                      <div style={{ marginLeft: "auto", display: "flex", gap: "10px" }}>
-                        <button
-                          type="submit"
-                          style={{
-                            height: "40px",
-                            padding: "0 18px",
-                            borderRadius: "8px",
-                            backgroundColor: "#1E6B47",
-                            color: "#FFFFFF",
-                            fontSize: "13px",
-                            fontWeight: 600,
-                            border: "none",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <Send width={14} height={14} />
+                      <div className="ml-auto flex gap-2.5">
+                        <Button type="submit">
+                          <Send className="w-3.5 h-3.5" />
                           Gửi và đóng ticket
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </form>
@@ -336,43 +301,37 @@ export default function SupportPage() {
       </div>
 
       {/* Compensation Modal */}
-      {showCompModal && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: "20px" }}>
-          <div style={{ backgroundColor: "#FFFFFF", borderRadius: "14px", padding: "24px", maxWidth: "440px", width: "100%", display: "flex", flexDirection: "column", gap: "16px" }}>
-            <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>Xác nhận hoàn Xu cho người chơi</h3>
-            <p style={{ margin: 0, fontSize: "13px", color: "#59615A" }}>
-              Thao tác này sẽ ghi trực tiếp một bản ghi <b>ADMIN_ADJUST</b> vào Sổ cái Ledger và tự động đóng ticket kèm mã giao dịch.
-            </p>
+      <Modal
+        isOpen={showCompModal}
+        onClose={() => setShowCompModal(false)}
+        title="Xác nhận hoàn Xu cho người chơi"
+        maxWidth="440px"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-[13px] text-[#59615A]">
+            Thao tác này sẽ ghi trực tiếp một bản ghi <b>ADMIN_ADJUST</b> vào Sổ cái Ledger và tự động đóng ticket kèm mã giao dịch.
+          </p>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "13px", fontWeight: 600 }}>Số Xu hoàn trả:</label>
-              <input
-                type="number"
-                value={compensationAmount}
-                onChange={(e) => setCompensationAmount(Number(e.target.value))}
-                style={{ height: "40px", border: "1px solid #D3D8D1", borderRadius: "8px", padding: "0 12px", fontSize: "16px", fontWeight: 700 }}
-              />
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Số Xu hoàn trả:</Label>
+            <Input
+              type="number"
+              value={compensationAmount}
+              onChange={(e) => setCompensationAmount(Number(e.target.value))}
+              className="text-base font-bold"
+            />
+          </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-              <button
-                type="button"
-                onClick={() => setShowCompModal(false)}
-                style={{ height: "38px", padding: "0 16px", border: "1px solid #D3D8D1", borderRadius: "8px", backgroundColor: "#FFFFFF", cursor: "pointer", fontSize: "13px" }}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmCompensation}
-                style={{ height: "38px", padding: "0 18px", borderRadius: "8px", backgroundColor: "#1E6B47", color: "#FFFFFF", border: "none", cursor: "pointer", fontSize: "13px", fontWeight: 600 }}
-              >
-                Xác nhận hoàn trả
-              </button>
-            </div>
+          <div className="flex justify-end gap-2.5">
+            <Button type="button" variant="outline" onClick={() => setShowCompModal(false)}>
+              Hủy
+            </Button>
+            <Button type="button" onClick={handleConfirmCompensation}>
+              Xác nhận hoàn trả
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </AdminShell>
   );
 }

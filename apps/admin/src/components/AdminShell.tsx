@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAdminStore } from "../lib/admin-store";
 import { adminToken } from "../lib/admin-api";
 import { ADMIN_NAV_GROUPS, NavGroup } from "../constants/navigation";
-import { Loading } from "./ui";
+import { Button, Input, Loading } from "./ui";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -210,47 +210,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           }}
         >
           {user ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={logout}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "9px 12px",
-                borderRadius: "6px",
-                color: "#C9D3CC",
-                backgroundColor: "transparent",
-                border: "none",
-                fontSize: "14px",
-                cursor: "pointer",
-                textAlign: "left",
-                width: "100%",
-              }}
+              className="w-full justify-between px-3 py-2 h-auto text-[#C9D3CC] hover:text-white hover:bg-white/10 font-normal"
             >
               <span>Đăng xuất</span>
-              <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
-                Hết hạn 2h
-              </span>
-            </button>
+              <span className="text-[11px] text-[#8A9A8F]">Hết hạn 2h</span>
+            </Button>
           ) : (
-            <Link
-              href="/login"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "9px 12px",
-                borderRadius: "6px",
-                color: "#FFFFFF",
-                backgroundColor: "#1E6B47",
-                fontSize: "14px",
-                fontWeight: 600,
-                textDecoration: "none",
-                justifyContent: "center",
-              }}
-            >
-              Đăng nhập Admin
-            </Link>
+            <Button asChild className="w-full">
+              <Link href="/login">Đăng nhập Admin</Link>
+            </Button>
           )}
         </div>
       </nav>
@@ -305,19 +277,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <input
+            <Input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm người chơi, Player ID, mã giao dịch…"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: "none",
-                backgroundColor: "transparent",
-                fontSize: "14px",
-                color: "#161A17",
-              }}
+              className="flex-1 min-w-0 border-0 bg-transparent shadow-none focus-visible:ring-0 px-0 h-auto"
             />
           </form>
 
@@ -325,19 +290,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
             {/* Environment Toggle Pill */}
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setEnvironment("Production")}
+                className="h-7 rounded-full px-3 text-xs font-semibold gap-1.5"
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "5px 12px",
-                  borderRadius: "999px",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                  fontWeight: 600,
                   backgroundColor:
                     environment === "Production" ? "#FDECEA" : "#F6F7F5",
                   color: environment === "Production" ? "#B42318" : "#59615A",
@@ -353,20 +312,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   }}
                 />
                 Production
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setEnvironment("Staging")}
+                className="h-7 rounded-full px-3 text-xs font-semibold gap-1.5"
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "5px 12px",
-                  borderRadius: "999px",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                  fontWeight: 600,
                   backgroundColor:
                     environment === "Staging" ? "#FDF1E2" : "#F6F7F5",
                   color: environment === "Staging" ? "#8A4200" : "#59615A",
@@ -382,24 +335,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   }}
                 />
                 Staging
-              </button>
+              </Button>
             </div>
 
             {/* Notification bell */}
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               aria-label="Thông báo"
-              style={{
-                width: "40px",
-                height: "40px",
-                borderRadius: "8px",
-                border: "1px solid #E3E6E1",
-                backgroundColor: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-              }}
+              className="w-10 h-10 rounded-lg"
             >
               <svg
                 width="18"
@@ -414,7 +359,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                 <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
               </svg>
-            </button>
+            </Button>
 
             {/* Admin Profile */}
             <div

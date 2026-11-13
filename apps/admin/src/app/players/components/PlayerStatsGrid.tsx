@@ -2,6 +2,14 @@
 
 import React from "react";
 import { PlayerData } from "../../../lib/admin-mock-data";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../components/ui";
 
 interface PlayerStatsGridProps {
   player: PlayerData;
@@ -64,36 +72,36 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
       {/* Livestock Overview Table */}
       <div>
         <h3 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>Chuồng trại &amp; Chăn nuôi</h3>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-          <thead>
-            <tr style={{ borderBottom: "1px solid #E3E6E1", color: "#59615A", textAlign: "left" }}>
-              <th style={{ padding: "8px 0" }}>Chuồng</th>
-              <th style={{ padding: "8px 0" }}>Bậc</th>
-              <th style={{ padding: "8px 0" }}>Số con</th>
-              <th style={{ padding: "8px 0" }}>Máng ăn</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-              <td style={{ padding: "10px 0", fontWeight: 600 }}>Gà / Vịt</td>
-              <td style={{ padding: "10px 0" }}>2</td>
-              <td style={{ padding: "10px 0" }}>6 / 6</td>
-              <td style={{ padding: "10px 0", color: "#14502F" }}>9 / 12 phần (Đầy đủ)</td>
-            </tr>
-            <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-              <td style={{ padding: "10px 0", fontWeight: 600 }}>Bò sữa</td>
-              <td style={{ padding: "10px 0" }}>1</td>
-              <td style={{ padding: "10px 0" }}>4 / 4</td>
-              <td style={{ padding: "10px 0", color: "#8A4200", fontWeight: 600 }}>3 / 8 phần (Sắp hết)</td>
-            </tr>
-            <tr>
-              <td style={{ padding: "10px 0", fontWeight: 600 }}>Heo thịt</td>
-              <td style={{ padding: "10px 0" }}>1</td>
-              <td style={{ padding: "10px 0" }}>2 / 4</td>
-              <td style={{ padding: "10px 0" }}>8 / 16 phần</td>
-            </tr>
-          </tbody>
-        </table>
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="px-0 h-9">Chuồng</TableHead>
+              <TableHead className="px-0 h-9">Bậc</TableHead>
+              <TableHead className="px-0 h-9">Số con</TableHead>
+              <TableHead className="px-0 h-9">Máng ăn</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell className="px-0 py-2.5 font-semibold">Gà / Vịt</TableCell>
+              <TableCell className="px-0 py-2.5">2</TableCell>
+              <TableCell className="px-0 py-2.5">6 / 6</TableCell>
+              <TableCell className="px-0 py-2.5 text-[#14502F]">9 / 12 phần (Đầy đủ)</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="px-0 py-2.5 font-semibold">Bò sữa</TableCell>
+              <TableCell className="px-0 py-2.5">1</TableCell>
+              <TableCell className="px-0 py-2.5">4 / 4</TableCell>
+              <TableCell className="px-0 py-2.5 text-[#8A4200] font-semibold">3 / 8 phần (Sắp hết)</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell className="px-0 py-2.5 font-semibold">Heo thịt</TableCell>
+              <TableCell className="px-0 py-2.5">1</TableCell>
+              <TableCell className="px-0 py-2.5">2 / 4</TableCell>
+              <TableCell className="px-0 py-2.5">8 / 16 phần</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

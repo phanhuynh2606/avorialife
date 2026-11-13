@@ -4,7 +4,26 @@ import React, { useState } from "react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
-import { PageHeader } from "../../components/ui/PageHeader";
+import {
+  Button,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Textarea,
+  useTableSort,
+} from "../../components/ui";
 import { Check, RotateCcw, Upload, Shield, Edit3 } from "lucide-react";
 
 const DOMAIN_OPTIONS: {
@@ -96,6 +115,25 @@ export default function ConfigManagementPage() {
   const [selectedAnimal, setSelectedAnimal] = useState<string>("COW");
   const [selectedCropCode, setSelectedCropCode] =
     useState<string>("seed_wheat");
+
+  const {
+    sortKey: cropSortKey,
+    sortDir: cropSortDir,
+    toggleSort: toggleCropSort,
+    sortRows: sortCropRows,
+  } = useTableSort<
+    "name" | "code" | "unlockLevel" | "seedCostXu" | "growSeconds" | "harvestQuantity" | "sellXuPerUnit" | "xpReward"
+  >();
+  const sortedCrops = sortCropRows(Object.values(cropsConfig), {
+    name: (c) => c.name,
+    code: (c) => c.code,
+    unlockLevel: (c) => c.unlockLevel,
+    seedCostXu: (c) => c.seedCostXu,
+    growSeconds: (c) => c.growSeconds,
+    harvestQuantity: (c) => c.harvestQuantity,
+    sellXuPerUnit: (c) => c.sellXuPerUnit,
+    xpReward: (c) => c.xpReward,
+  });
   const [publishScope, setPublishScope] = useState<
     "Staging" | "Production (Canary 10%)" | "Production (Toàn bộ)"
   >("Production (Toàn bộ)");
@@ -208,27 +246,16 @@ export default function ConfigManagementPage() {
             const isSelected = activeDomain === domain.id;
             const v = domainVersions[domain.id] || 1;
             return (
-              <button
+              <Button
                 key={domain.id}
                 type="button"
+                variant="ghost"
                 onClick={() => setActiveDomain(domain.id)}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  gap: "2px",
-                  padding: "10px 12px",
-                  borderRadius: "8px",
-                  border: isSelected
-                    ? "1px solid #1E6B47"
-                    : "1px solid transparent",
-                  backgroundColor: isSelected ? "#FFFFFF" : "transparent",
-                  color: isSelected ? "#1E6B47" : "#59615A",
-                  boxShadow: isSelected ? "0 1px 3px rgba(0,0,0,0.06)" : "none",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "all 0.15s ease",
-                }}
+                className={`h-auto flex-col items-start justify-start gap-0.5 px-3 py-2.5 text-left whitespace-normal ${
+                  isSelected
+                    ? "border border-[#1E6B47] bg-white text-[#1E6B47] shadow-sm hover:bg-white hover:text-[#1E6B47]"
+                    : "border border-transparent text-[#59615A]"
+                }`}
               >
                 <div
                   style={{
@@ -271,7 +298,7 @@ export default function ConfigManagementPage() {
                 >
                   {domain.desc}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -344,27 +371,16 @@ export default function ConfigManagementPage() {
           </div>
 
           {currentVersion > 1 && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleRollback}
-              style={{
-                height: "32px",
-                padding: "0 12px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "6px",
-                backgroundColor: "#FFFFFF",
-                color: "#59615A",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
+              className="h-8 px-3 text-xs font-semibold text-[#59615A]"
             >
-              <RotateCcw width={13} height={13} />
+              <RotateCcw className="w-3.5 h-3.5" />
               Rollback về v{currentVersion - 1}
-            </button>
+            </Button>
           )}
 
           {/* Stepper Status */}
@@ -430,25 +446,20 @@ export default function ConfigManagementPage() {
                     { id: "barns", label: "Bậc chuồng trại (Tiers)" },
                     { id: "feed", label: "Thức ăn & Máng ăn (Feed)" },
                   ].map((t) => (
-                    <button
+                    <Button
                       key={t.id}
                       type="button"
+                      variant={activeLivestockTab === t.id ? "default" : "ghost"}
+                      size="sm"
                       onClick={() => setActiveLivestockTab(t.id as any)}
-                      style={{
-                        padding: "8px 14px",
-                        fontSize: "13px",
-                        fontWeight: 600,
-                        borderRadius: "6px",
-                        border: "none",
-                        backgroundColor:
-                          activeLivestockTab === t.id ? "#1E6B47" : "#F6F7F5",
-                        color:
-                          activeLivestockTab === t.id ? "#FFFFFF" : "#59615A",
-                        cursor: "pointer",
-                      }}
+                      className={
+                        activeLivestockTab === t.id
+                          ? "h-9 px-3.5 text-[13px] font-semibold"
+                          : "h-9 px-3.5 text-[13px] font-semibold bg-[#F6F7F5] text-[#59615A]"
+                      }
                     >
                       {t.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
 
@@ -600,17 +611,9 @@ export default function ConfigManagementPage() {
                           gap: "12px",
                         }}
                       >
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "4px",
-                          }}
-                        >
-                          <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                            Giá con giống (Xu)
-                          </label>
-                          <input
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">Giá con giống (Xu)</Label>
+                          <Input
                             type="number"
                             value={animal.animalCostXu}
                             onChange={(e) =>
@@ -618,13 +621,7 @@ export default function ConfigManagementPage() {
                                 animalCostXu: parseInt(e.target.value) || 0,
                               })
                             }
-                            style={{
-                              height: "36px",
-                              padding: "0 10px",
-                              border: "1px solid #D3D8D1",
-                              borderRadius: "6px",
-                              fontSize: "13px",
-                            }}
+                            className="h-9 text-[13px]"
                           />
                           <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
                             {animal.type === "COW"
@@ -633,17 +630,11 @@ export default function ConfigManagementPage() {
                           </span>
                         </div>
 
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "4px",
-                          }}
-                        >
-                          <label style={{ fontSize: "12px", fontWeight: 600 }}>
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">
                             Chu kỳ sinh trưởng (phút)
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="number"
                             value={animal.cycleMinutes}
                             onChange={(e) =>
@@ -651,30 +642,18 @@ export default function ConfigManagementPage() {
                                 cycleMinutes: parseInt(e.target.value) || 0,
                               })
                             }
-                            style={{
-                              height: "36px",
-                              padding: "0 10px",
-                              border: "1px solid #D3D8D1",
-                              borderRadius: "6px",
-                              fontSize: "13px",
-                            }}
+                            className="h-9 text-[13px]"
                           />
                           <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
                             Thời gian chờ thu hoạch
                           </span>
                         </div>
 
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "4px",
-                          }}
-                        >
-                          <label style={{ fontSize: "12px", fontWeight: 600 }}>
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">
                             Thức ăn tiêu hao / chu kỳ
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="number"
                             value={animal.feedPerCycle}
                             onChange={(e) =>
@@ -682,30 +661,18 @@ export default function ConfigManagementPage() {
                                 feedPerCycle: parseInt(e.target.value) || 0,
                               })
                             }
-                            style={{
-                              height: "36px",
-                              padding: "0 10px",
-                              border: "1px solid #D3D8D1",
-                              borderRadius: "6px",
-                              fontSize: "13px",
-                            }}
+                            className="h-9 text-[13px]"
                           />
                           <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
                             Phần cám / cỏ tiêu thụ
                           </span>
                         </div>
 
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "4px",
-                          }}
-                        >
-                          <label style={{ fontSize: "12px", fontWeight: 600 }}>
+                        <div className="flex flex-col gap-1">
+                          <Label className="text-xs">
                             XP nhận được / chu kỳ
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="number"
                             value={animal.xpPerCycle}
                             onChange={(e) =>
@@ -713,13 +680,7 @@ export default function ConfigManagementPage() {
                                 xpPerCycle: parseInt(e.target.value) || 0,
                               })
                             }
-                            style={{
-                              height: "36px",
-                              padding: "0 10px",
-                              border: "1px solid #D3D8D1",
-                              borderRadius: "6px",
-                              fontSize: "13px",
-                            }}
+                            className="h-9 text-[13px]"
                           />
                           <span style={{ fontSize: "11px", color: "#8A9A8F" }}>
                             Kinh nghiệm khi chăm/thu
@@ -805,93 +766,80 @@ export default function ConfigManagementPage() {
                     >
                       Bậc chuồng trại theo loài chủ chuồng (ADR-026)
                     </h3>
-                    <table
-                      style={{
-                        width: "100%",
-                        borderCollapse: "collapse",
-                        fontSize: "13px",
-                      }}
-                    >
-                      <thead>
-                        <tr
-                          style={{
-                            backgroundColor: "#F6F7F5",
-                            color: "#59615A",
-                            textAlign: "left",
-                            borderBottom: "1px solid #E3E6E1",
-                          }}
-                        >
-                          <th style={{ padding: "10px 12px" }}>Chuồng</th>
-                          <th style={{ padding: "10px 12px" }}>
+                    <Table className="text-[13px]">
+                      <TableHeader>
+                        <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                          <TableHead className="px-3 h-10">Chuồng</TableHead>
+                          <TableHead className="px-3 h-10">
                             Bậc 1 (Mở khóa)
-                          </th>
-                          <th style={{ padding: "10px 12px" }}>
+                          </TableHead>
+                          <TableHead className="px-3 h-10">
                             Bậc 2 (Nâng cấp)
-                          </th>
-                          <th style={{ padding: "10px 12px" }}>
+                          </TableHead>
+                          <TableHead className="px-3 h-10">
                             Bậc 3 (Nâng cấp)
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Chuồng Gà / Vịt (CHICKEN)
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 7 · 4 con · <b>300 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 10 · 6 con · <b>800 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 16 · 8 con · <b>1.500 Xu</b>
-                          </td>
-                        </tr>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Chuồng Bò Sữa (COW)
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 12 · 4 con · <b>1.500 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 14 · 6 con · <b>2.500 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 18 · 8 con · <b>4.000 Xu</b>
-                          </td>
-                        </tr>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Chuồng Heo (PIG)
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 14 · 4 con · <b>1.200 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 16 · 6 con · <b>2.000 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 20 · 8 con · <b>3.500 Xu</b>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Ao Cá Đồng (FISH)
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 17 · 4 con · <b>2.500 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 18 · 6 con · <b>4.000 Xu</b>
-                          </td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">
                             Lv 20 · 8 con · <b>6.500 Xu</b>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
 
@@ -914,101 +862,68 @@ export default function ConfigManagementPage() {
                     >
                       Thức ăn gia súc & Công thức tự làm
                     </h3>
-                    <table
-                      style={{
-                        width: "100%",
-                        borderCollapse: "collapse",
-                        fontSize: "13px",
-                      }}
-                    >
-                      <thead>
-                        <tr
-                          style={{
-                            backgroundColor: "#F6F7F5",
-                            color: "#59615A",
-                            textAlign: "left",
-                            borderBottom: "1px solid #E3E6E1",
-                          }}
-                        >
-                          <th style={{ padding: "10px 12px" }}>Thức ăn</th>
-                          <th style={{ padding: "10px 12px" }}>Mã Item</th>
-                          <th style={{ padding: "10px 12px" }}>
+                    <Table className="text-[13px]">
+                      <TableHeader>
+                        <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                          <TableHead className="px-3 h-10">Thức ăn</TableHead>
+                          <TableHead className="px-3 h-10">Mã Item</TableHead>
+                          <TableHead className="px-3 h-10">
                             Bao mua Shop (10 phần)
-                          </th>
-                          <th style={{ padding: "10px 12px" }}>
+                          </TableHead>
+                          <TableHead className="px-3 h-10">
                             Công thức tự làm (1 phần)
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Cám Gà / Vịt
-                          </td>
-                          <td
-                            style={{
-                              padding: "12px",
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="p-3 font-mono">
                             feed_chicken
-                          </td>
-                          <td style={{ padding: "12px" }}>50 Xu</td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">50 Xu</TableCell>
+                          <TableCell className="p-3">
                             1 Lúa Mì (crop_wheat)
-                          </td>
-                        </tr>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Cỏ Khô (Bò Sữa)
-                          </td>
-                          <td
-                            style={{
-                              padding: "12px",
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="p-3 font-mono">
                             feed_cow
-                          </td>
-                          <td style={{ padding: "12px" }}>150 Xu</td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">150 Xu</TableCell>
+                          <TableCell className="p-3">
                             1 Lúa Mì + 1 Bắp Ngô
-                          </td>
-                        </tr>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Cám Heo
-                          </td>
-                          <td
-                            style={{
-                              padding: "12px",
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="p-3 font-mono">
                             feed_pig
-                          </td>
-                          <td style={{ padding: "12px" }}>200 Xu</td>
-                          <td style={{ padding: "12px" }}>
+                          </TableCell>
+                          <TableCell className="p-3">200 Xu</TableCell>
+                          <TableCell className="p-3">
                             1 Bắp Ngô + 1 Cà Rốt
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style={{ padding: "12px", fontWeight: 600 }}>
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="p-3 font-semibold">
                             Thính Cá
-                          </td>
-                          <td
-                            style={{
-                              padding: "12px",
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="p-3 font-mono">
                             feed_fish
-                          </td>
-                          <td style={{ padding: "12px" }}>100 Xu</td>
-                          <td style={{ padding: "12px" }}>1 Bắp Ngô</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                          </TableCell>
+                          <TableCell className="p-3">100 Xu</TableCell>
+                          <TableCell className="p-3">1 Bắp Ngô</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </div>
@@ -1070,17 +985,9 @@ export default function ConfigManagementPage() {
                       gap: "12px",
                     }}
                   >
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px",
-                      }}
-                    >
-                      <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                        Giá hạt mua (Xu)
-                      </label>
-                      <input
+                    <div className="flex flex-col gap-1">
+                      <Label className="text-xs">Giá hạt mua (Xu)</Label>
+                      <Input
                         type="number"
                         value={selectedCrop.seedCostXu}
                         onChange={(e) =>
@@ -1088,26 +995,12 @@ export default function ConfigManagementPage() {
                             seedCostXu: parseInt(e.target.value) || 0,
                           })
                         }
-                        style={{
-                          height: "36px",
-                          padding: "0 8px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                        }}
+                        className="h-9 px-2 text-[13px]"
                       />
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px",
-                      }}
-                    >
-                      <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                        Thời gian chín (giây)
-                      </label>
-                      <input
+                    <div className="flex flex-col gap-1">
+                      <Label className="text-xs">Thời gian chín (giây)</Label>
+                      <Input
                         type="number"
                         value={selectedCrop.growSeconds}
                         onChange={(e) =>
@@ -1115,26 +1008,12 @@ export default function ConfigManagementPage() {
                             growSeconds: parseInt(e.target.value) || 0,
                           })
                         }
-                        style={{
-                          height: "36px",
-                          padding: "0 8px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                        }}
+                        className="h-9 px-2 text-[13px]"
                       />
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px",
-                      }}
-                    >
-                      <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                        Sản lượng thu
-                      </label>
-                      <input
+                    <div className="flex flex-col gap-1">
+                      <Label className="text-xs">Sản lượng thu</Label>
+                      <Input
                         type="number"
                         value={selectedCrop.harvestQuantity}
                         onChange={(e) =>
@@ -1142,26 +1021,12 @@ export default function ConfigManagementPage() {
                             harvestQuantity: parseInt(e.target.value) || 0,
                           })
                         }
-                        style={{
-                          height: "36px",
-                          padding: "0 8px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                        }}
+                        className="h-9 px-2 text-[13px]"
                       />
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px",
-                      }}
-                    >
-                      <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                        Giá bán / đơn vị (Xu)
-                      </label>
-                      <input
+                    <div className="flex flex-col gap-1">
+                      <Label className="text-xs">Giá bán / đơn vị (Xu)</Label>
+                      <Input
                         type="number"
                         value={selectedCrop.sellXuPerUnit}
                         onChange={(e) =>
@@ -1169,26 +1034,12 @@ export default function ConfigManagementPage() {
                             sellXuPerUnit: parseInt(e.target.value) || 0,
                           })
                         }
-                        style={{
-                          height: "36px",
-                          padding: "0 8px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                        }}
+                        className="h-9 px-2 text-[13px]"
                       />
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "4px",
-                      }}
-                    >
-                      <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                        XP thu hoạch
-                      </label>
-                      <input
+                    <div className="flex flex-col gap-1">
+                      <Label className="text-xs">XP thu hoạch</Label>
+                      <Input
                         type="number"
                         value={selectedCrop.xpReward}
                         onChange={(e) =>
@@ -1196,13 +1047,7 @@ export default function ConfigManagementPage() {
                             xpReward: parseInt(e.target.value) || 0,
                           })
                         }
-                        style={{
-                          height: "36px",
-                          padding: "0 8px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                        }}
+                        className="h-9 px-2 text-[13px]"
                       />
                     </div>
                   </div>
@@ -1234,140 +1079,78 @@ export default function ConfigManagementPage() {
                       Click dòng để chọn cây chỉnh sửa ở trên
                     </span>
                   </div>
-                  <div style={{ overflowX: "auto" }}>
-                    <table
-                      style={{
-                        width: "100%",
-                        borderCollapse: "collapse",
-                        fontSize: "13px",
-                      }}
-                    >
-                      <thead>
-                        <tr
-                          style={{
-                            backgroundColor: "#F6F7F5",
-                            color: "#59615A",
-                            textAlign: "left",
-                            borderBottom: "1px solid #E3E6E1",
-                          }}
-                        >
-                          <th style={{ padding: "10px 12px" }}>Cây trồng</th>
-                          <th style={{ padding: "10px 12px" }}>Mã hạt</th>
-                          <th style={{ padding: "10px 12px" }}>Cấp mở</th>
-                          <th
-                            style={{ padding: "10px 12px", textAlign: "right" }}
-                          >
+                  <div className="overflow-x-auto">
+                    <Table className="text-[13px]">
+                      <TableHeader>
+                        <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                          <SortableTableHead sortKey="name" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("name")} className="px-3 h-10">Cây trồng</SortableTableHead>
+                          <SortableTableHead sortKey="code" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("code")} className="px-3 h-10">Mã hạt</SortableTableHead>
+                          <SortableTableHead sortKey="unlockLevel" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("unlockLevel")} className="px-3 h-10">Cấp mở</SortableTableHead>
+                          <SortableTableHead sortKey="seedCostXu" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("seedCostXu")} align="right" className="px-3 h-10">
                             Giá hạt (Xu)
-                          </th>
-                          <th
-                            style={{ padding: "10px 12px", textAlign: "right" }}
-                          >
+                          </SortableTableHead>
+                          <SortableTableHead sortKey="growSeconds" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("growSeconds")} align="right" className="px-3 h-10">
                             Thời gian chín
-                          </th>
-                          <th
-                            style={{ padding: "10px 12px", textAlign: "right" }}
-                          >
+                          </SortableTableHead>
+                          <SortableTableHead sortKey="harvestQuantity" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("harvestQuantity")} align="right" className="px-3 h-10">
                             Sản lượng
-                          </th>
-                          <th
-                            style={{ padding: "10px 12px", textAlign: "right" }}
-                          >
+                          </SortableTableHead>
+                          <SortableTableHead sortKey="sellXuPerUnit" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("sellXuPerUnit")} align="right" className="px-3 h-10">
                             Giá bán/đv
-                          </th>
-                          <th
-                            style={{ padding: "10px 12px", textAlign: "right" }}
-                          >
+                          </SortableTableHead>
+                          <SortableTableHead sortKey="xpReward" activeKey={cropSortKey} direction={cropSortDir} onSort={() => toggleCropSort("xpReward")} align="right" className="px-3 h-10">
                             XP
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.values(cropsConfig).map((crop) => {
+                          </SortableTableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedCrops.map((crop) => {
                           const isSel = selectedCropCode === crop.code;
                           return (
-                            <tr
+                            <TableRow
                               key={crop.code}
                               onClick={() => setSelectedCropCode(crop.code)}
-                              style={{
-                                borderBottom: "1px solid #EEF1EC",
-                                backgroundColor: isSel
-                                  ? "#F0F6F2"
-                                  : "transparent",
-                                cursor: "pointer",
-                              }}
+                              className={
+                                isSel
+                                  ? "bg-[#F0F6F2] hover:bg-[#F0F6F2] cursor-pointer"
+                                  : "cursor-pointer"
+                              }
                             >
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  fontWeight: 600,
-                                  color: isSel ? "#1E6B47" : "inherit",
-                                }}
+                              <TableCell
+                                className={`px-3 py-2.5 font-semibold ${
+                                  isSel ? "text-[#1E6B47]" : ""
+                                }`}
                               >
                                 {crop.name} {isSel && "✏️"}
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  fontFamily: "'JetBrains Mono', monospace",
-                                  color: "#59615A",
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 font-mono text-[#59615A]">
                                 {crop.code}
-                              </td>
-                              <td style={{ padding: "10px 12px" }}>
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5">
                                 Lv {crop.unlockLevel}
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  textAlign: "right",
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 text-right">
                                 {crop.seedCostXu} Xu
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  textAlign: "right",
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 text-right">
                                 {crop.growSeconds >= 3600
                                   ? `${crop.growSeconds / 3600}h`
                                   : `${crop.growSeconds / 60}p`}
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  textAlign: "right",
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 text-right">
                                 {crop.harvestQuantity} đv
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  textAlign: "right",
-                                  color: "#1E6B47",
-                                  fontWeight: 600,
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 text-right text-[#1E6B47] font-semibold">
                                 {crop.sellXuPerUnit} Xu
-                              </td>
-                              <td
-                                style={{
-                                  padding: "10px 12px",
-                                  textAlign: "right",
-                                  fontWeight: 700,
-                                  color: "#14502F",
-                                }}
-                              >
+                              </TableCell>
+                              <TableCell className="px-3 py-2.5 text-right font-bold text-[#14502F]">
                                 +{crop.xpReward} XP
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 </div>
               </div>
@@ -1406,16 +1189,10 @@ export default function ConfigManagementPage() {
                       gap: "6px",
                     }}
                   >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        color: "#59615A",
-                        fontWeight: 600,
-                      }}
-                    >
+                    <Label className="text-xs text-[#59615A]">
                       Sức chứa mỗi ô đồ (MAX_STACK)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="number"
                       value={inventoryConfig.MAX_STACK}
                       onChange={(e) =>
@@ -1423,37 +1200,14 @@ export default function ConfigManagementPage() {
                           MAX_STACK: parseInt(e.target.value) || 0,
                         })
                       }
-                      style={{
-                        height: "38px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "6px",
-                        padding: "0 10px",
-                        fontSize: "16px",
-                        fontWeight: 700,
-                        color: "#1E6B47",
-                      }}
+                      className="h-[38px] text-base font-bold text-[#1E6B47] bg-white"
                     />
                   </div>
-                  <div
-                    style={{
-                      padding: "14px",
-                      backgroundColor: "#F6F7F5",
-                      borderRadius: "8px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        color: "#59615A",
-                        fontWeight: 600,
-                      }}
-                    >
+                  <div className="p-3.5 bg-[#F6F7F5] rounded-lg flex flex-col gap-1.5">
+                    <Label className="text-xs text-[#59615A]">
                       Số ô cơ bản ban đầu (BASE_SLOTS)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="number"
                       value={inventoryConfig.BASE_SLOTS}
                       onChange={(e) =>
@@ -1461,15 +1215,7 @@ export default function ConfigManagementPage() {
                           BASE_SLOTS: parseInt(e.target.value) || 0,
                         })
                       }
-                      style={{
-                        height: "38px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "6px",
-                        padding: "0 10px",
-                        fontSize: "16px",
-                        fontWeight: 700,
-                        color: "#1E6B47",
-                      }}
+                      className="h-[38px] text-base font-bold text-[#1E6B47] bg-white"
                     />
                   </div>
                 </div>
@@ -1484,57 +1230,34 @@ export default function ConfigManagementPage() {
                   >
                     Các bậc mở rộng túi đồ (bagUpgrades - Tăng dần)
                   </h4>
-                  <table
-                    style={{
-                      width: "100%",
-                      borderCollapse: "collapse",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <thead>
-                      <tr
-                        style={{
-                          backgroundColor: "#F6F7F5",
-                          color: "#59615A",
-                          textAlign: "left",
-                          borderBottom: "1px solid #E3E6E1",
-                        }}
-                      >
-                        <th style={{ padding: "8px 12px" }}>Bậc mở</th>
-                        <th style={{ padding: "8px 12px" }}>Sức chứa mới</th>
-                        <th style={{ padding: "8px 12px" }}>Cấp yêu cầu</th>
-                        <th style={{ padding: "8px 12px", textAlign: "right" }}>
+                  <Table className="text-[13px]">
+                    <TableHeader>
+                      <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                        <TableHead className="px-3 h-9">Bậc mở</TableHead>
+                        <TableHead className="px-3 h-9">Sức chứa mới</TableHead>
+                        <TableHead className="px-3 h-9">Cấp yêu cầu</TableHead>
+                        <TableHead className="px-3 h-9 text-right">
                           Chi phí Xu
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {inventoryConfig.bagUpgrades.map((u, i) => (
-                        <tr
-                          key={i}
-                          style={{ borderBottom: "1px solid #EEF1EC" }}
-                        >
-                          <td style={{ padding: "10px 12px", fontWeight: 600 }}>
+                        <TableRow key={i}>
+                          <TableCell className="px-3 py-2.5 font-semibold">
                             Nâng cấp #{i + 1}
-                          </td>
-                          <td style={{ padding: "10px 12px" }}>{u.slots} ô</td>
-                          <td style={{ padding: "10px 12px" }}>
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5">{u.slots} ô</TableCell>
+                          <TableCell className="px-3 py-2.5">
                             Lv {u.unlockLevel}
-                          </td>
-                          <td
-                            style={{
-                              padding: "10px 12px",
-                              textAlign: "right",
-                              fontWeight: 700,
-                              color: "#1E6B47",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-right font-bold text-[#1E6B47]">
                             {u.costXu.toLocaleString("vi-VN")} Xu
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )}
@@ -1629,23 +1352,11 @@ export default function ConfigManagementPage() {
                         gap: "4px",
                       }}
                     >
-                      <label
-                        style={{
-                          fontSize: "12px",
-                          color: "#59615A",
-                          fontWeight: 600,
-                        }}
-                      >
+                      <Label className="text-xs text-[#59615A]">
                         {item.label}
-                      </label>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "6px",
-                        }}
-                      >
-                        <input
+                      </Label>
+                      <div className="flex items-center gap-1.5">
+                        <Input
                           type="number"
                           value={item.val}
                           onChange={(e) =>
@@ -1653,24 +1364,9 @@ export default function ConfigManagementPage() {
                               [item.key]: parseInt(e.target.value) || 0,
                             })
                           }
-                          style={{
-                            height: "34px",
-                            width: "100%",
-                            padding: "0 8px",
-                            border: "1px solid #D3D8D1",
-                            borderRadius: "6px",
-                            fontSize: "14px",
-                            fontWeight: 700,
-                            color: "#14502F",
-                          }}
+                          className="h-[34px] px-2 text-sm font-bold text-[#14502F] bg-white"
                         />
-                        <span
-                          style={{
-                            fontSize: "12px",
-                            color: "#59615A",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
+                        <span className="text-xs text-[#59615A] whitespace-nowrap">
                           {item.unit}
                         </span>
                       </div>
@@ -1696,33 +1392,12 @@ export default function ConfigManagementPage() {
                 <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
                   Chăm sóc ô đất &amp; 3 Loại phân bón (CARE_CONFIG)
                 </h3>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr 1fr",
-                    gap: "12px",
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: "12px",
-                      backgroundColor: "#F6F7F5",
-                      borderRadius: "8px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        color: "#59615A",
-                        fontWeight: 600,
-                      }}
-                    >
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3 bg-[#F6F7F5] rounded-lg flex flex-col gap-1">
+                    <Label className="text-xs text-[#59615A]">
                       Tỷ lệ sâu bệnh (0.0 – 1.0)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="number"
                       step={0.05}
                       min={0}
@@ -1733,36 +1408,14 @@ export default function ConfigManagementPage() {
                           pestChance: parseFloat(e.target.value) || 0,
                         })
                       }
-                      style={{
-                        height: "34px",
-                        padding: "0 8px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        fontWeight: 700,
-                      }}
+                      className="h-[34px] px-2 text-sm font-bold bg-white"
                     />
                   </div>
-                  <div
-                    style={{
-                      padding: "12px",
-                      backgroundColor: "#F6F7F5",
-                      borderRadius: "8px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        color: "#59615A",
-                        fontWeight: 600,
-                      }}
-                    >
+                  <div className="p-3 bg-[#F6F7F5] rounded-lg flex flex-col gap-1">
+                    <Label className="text-xs text-[#59615A]">
                       Tỷ lệ cỏ dại (0.0 – 1.0)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="number"
                       step={0.05}
                       min={0}
@@ -1773,36 +1426,14 @@ export default function ConfigManagementPage() {
                           weedChance: parseFloat(e.target.value) || 0,
                         })
                       }
-                      style={{
-                        height: "34px",
-                        padding: "0 8px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        fontWeight: 700,
-                      }}
+                      className="h-[34px] px-2 text-sm font-bold bg-white"
                     />
                   </div>
-                  <div
-                    style={{
-                      padding: "12px",
-                      backgroundColor: "#F6F7F5",
-                      borderRadius: "8px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        color: "#59615A",
-                        fontWeight: 600,
-                      }}
-                    >
+                  <div className="p-3 bg-[#F6F7F5] rounded-lg flex flex-col gap-1">
+                    <Label className="text-xs text-[#59615A]">
                       Héo sau (giây, 86400 = 24h)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="number"
                       value={careConfig.witherAfterSeconds}
                       onChange={(e) =>
@@ -1810,14 +1441,7 @@ export default function ConfigManagementPage() {
                           witherAfterSeconds: parseInt(e.target.value) || 0,
                         })
                       }
-                      style={{
-                        height: "34px",
-                        padding: "0 8px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        fontWeight: 700,
-                      }}
+                      className="h-[34px] px-2 text-sm font-bold bg-white"
                     />
                   </div>
                 </div>
@@ -1832,68 +1456,40 @@ export default function ConfigManagementPage() {
                   >
                     Danh mục phân bón
                   </h4>
-                  <table
-                    style={{
-                      width: "100%",
-                      borderCollapse: "collapse",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <thead>
-                      <tr
-                        style={{
-                          backgroundColor: "#F6F7F5",
-                          color: "#59615A",
-                          textAlign: "left",
-                          borderBottom: "1px solid #E3E6E1",
-                        }}
-                      >
-                        <th style={{ padding: "8px 12px" }}>Phân bón</th>
-                        <th style={{ padding: "8px 12px" }}>Mã Code</th>
-                        <th style={{ padding: "8px 12px" }}>Cấp mở</th>
-                        <th style={{ padding: "8px 12px" }}>Giá mua</th>
-                        <th style={{ padding: "8px 12px", textAlign: "right" }}>
+                  <Table className="text-[13px]">
+                    <TableHeader>
+                      <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                        <TableHead className="px-3 h-9">Phân bón</TableHead>
+                        <TableHead className="px-3 h-9">Mã Code</TableHead>
+                        <TableHead className="px-3 h-9">Cấp mở</TableHead>
+                        <TableHead className="px-3 h-9">Giá mua</TableHead>
+                        <TableHead className="px-3 h-9 text-right">
                           Giảm thời gian chín
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {Object.values(careConfig.fertilizers).map((f) => (
-                        <tr
-                          key={f.code}
-                          style={{ borderBottom: "1px solid #EEF1EC" }}
-                        >
-                          <td style={{ padding: "10px 12px", fontWeight: 600 }}>
+                        <TableRow key={f.code}>
+                          <TableCell className="px-3 py-2.5 font-semibold">
                             {f.name}
-                          </td>
-                          <td
-                            style={{
-                              padding: "10px 12px",
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 font-mono">
                             {f.code}
-                          </td>
-                          <td style={{ padding: "10px 12px" }}>
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5">
                             Lv {f.unlockLevel}
-                          </td>
-                          <td style={{ padding: "10px 12px" }}>
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5">
                             {f.priceXu} Xu
-                          </td>
-                          <td
-                            style={{
-                              padding: "10px 12px",
-                              textAlign: "right",
-                              fontWeight: 700,
-                              color: "#1E6B47",
-                            }}
-                          >
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 text-right font-bold text-[#1E6B47]">
                             -{f.reduction * 100}%
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )}
@@ -1914,66 +1510,44 @@ export default function ConfigManagementPage() {
                 <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
                   Bậc nhà chính &amp; Mở khóa tiện ích (HOME_CONFIG)
                 </h3>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "13px",
-                  }}
-                >
-                  <thead>
-                    <tr
-                      style={{
-                        backgroundColor: "#F6F7F5",
-                        color: "#59615A",
-                        textAlign: "left",
-                        borderBottom: "1px solid #E3E6E1",
-                      }}
-                    >
-                      <th style={{ padding: "10px 12px" }}>Cấp nhà</th>
-                      <th style={{ padding: "10px 12px" }}>Cấp mở khóa</th>
-                      <th style={{ padding: "10px 12px" }}>Chi phí Xu</th>
-                      <th style={{ padding: "10px 12px" }}>Thời gian xây</th>
-                      <th style={{ padding: "10px 12px" }}>Rương đồ</th>
-                      <th style={{ padding: "10px 12px" }}>Tiện ích mở khóa</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table className="text-[13px]">
+                  <TableHeader>
+                    <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                      <TableHead className="px-3 h-10">Cấp nhà</TableHead>
+                      <TableHead className="px-3 h-10">Cấp mở khóa</TableHead>
+                      <TableHead className="px-3 h-10">Chi phí Xu</TableHead>
+                      <TableHead className="px-3 h-10">Thời gian xây</TableHead>
+                      <TableHead className="px-3 h-10">Rương đồ</TableHead>
+                      <TableHead className="px-3 h-10">Tiện ích mở khóa</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {homeConfig.houseLevels.map((h) => (
-                      <tr
-                        key={h.level}
-                        style={{ borderBottom: "1px solid #EEF1EC" }}
-                      >
-                        <td style={{ padding: "12px", fontWeight: 600 }}>
+                      <TableRow key={h.level}>
+                        <TableCell className="p-3 font-semibold">
                           Nhà Cấp {h.level}
-                        </td>
-                        <td style={{ padding: "12px" }}>Lv {h.unlockLevel}</td>
-                        <td
-                          style={{
-                            padding: "12px",
-                            fontWeight: 700,
-                            color: "#1E6B47",
-                          }}
-                        >
+                        </TableCell>
+                        <TableCell className="p-3">Lv {h.unlockLevel}</TableCell>
+                        <TableCell className="p-3 font-bold text-[#1E6B47]">
                           {h.costXu > 0
                             ? `${h.costXu.toLocaleString("vi-VN")} Xu`
                             : "Miễn phí"}
-                        </td>
-                        <td style={{ padding: "12px" }}>
+                        </TableCell>
+                        <TableCell className="p-3">
                           {h.buildMinutes > 0
                             ? `${h.buildMinutes} phút`
                             : "Ngay lập tức"}
-                        </td>
-                        <td style={{ padding: "12px" }}>
+                        </TableCell>
+                        <TableCell className="p-3">
                           <b>{h.chestSlots} ô</b>
-                        </td>
-                        <td style={{ padding: "12px" }}>
+                        </TableCell>
+                        <TableCell className="p-3">
                           {h.unlocks.join(", ")}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
 
@@ -2035,21 +1609,15 @@ export default function ConfigManagementPage() {
                 <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 700 }}>
                   Kiểm tra Zod Schema
                 </h4>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={handleValidate}
-                  style={{
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    border: "1px solid #D3D8D1",
-                    backgroundColor: "#FFFFFF",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className="h-7 px-2.5 text-xs font-semibold"
                 >
                   {isValidating ? "Đang quét..." : "Validate"}
-                </button>
+                </Button>
               </div>
 
               {validationError ? (
@@ -2167,135 +1735,66 @@ export default function ConfigManagementPage() {
                 Publish {activeDomain}@v{currentVersion + 1}
               </h4>
 
-              <form
-                onSubmit={handlePublish}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
-                  }}
-                >
-                  <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                    Môi trường áp dụng
-                  </label>
-                  <select
+              <form onSubmit={handlePublish} className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Môi trường áp dụng</Label>
+                  <Select
                     value={publishScope}
-                    onChange={(e) => setPublishScope(e.target.value as any)}
-                    style={{
-                      height: "38px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "6px",
-                      padding: "0 8px",
-                      fontSize: "13px",
-                    }}
+                    onValueChange={(val) => setPublishScope(val as any)}
                   >
-                    <option value="Staging">Staging (Thử nghiệm)</option>
-                    <option value="Production (Canary 10%)">
-                      Production (Canary 10%)
-                    </option>
-                    <option value="Production (Toàn bộ)">
-                      Production (Toàn bộ Server)
-                    </option>
-                  </select>
+                    <SelectTrigger className="h-[38px] text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Staging">Staging (Thử nghiệm)</SelectItem>
+                      <SelectItem value="Production (Canary 10%)">
+                        Production (Canary 10%)
+                      </SelectItem>
+                      <SelectItem value="Production (Toàn bộ)">
+                        Production (Toàn bộ Server)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
-                  }}
-                >
-                  <label style={{ fontSize: "12px", fontWeight: 600 }}>
-                    Lý do publish *
-                  </label>
-                  <textarea
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Lý do publish *</Label>
+                  <Textarea
                     rows={2}
                     required
                     value={publishReason}
                     onChange={(e) => setPublishReason(e.target.value)}
                     placeholder={`Ví dụ: Cập nhật thông số ${activeDomain} v${currentVersion + 1} theo PD-08`}
-                    style={{
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "6px",
-                      padding: "8px",
-                      fontSize: "12px",
-                    }}
+                    className="text-xs min-h-[60px]"
                   />
                 </div>
 
                 {publishScope.includes("Production") && (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px",
-                      backgroundColor: "#FDECEA",
-                      padding: "10px",
-                      borderRadius: "6px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "12px",
-                        fontWeight: 700,
-                        color: "#B42318",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "4px",
-                      }}
-                    >
-                      <Shield width={13} height={13} />
+                  <div className="flex flex-col gap-1 bg-[#FDECEA] p-2.5 rounded-md">
+                    <Label className="text-xs font-bold text-[#B42318] flex items-center gap-1">
+                      <Shield className="w-3.5 h-3.5" />
                       TOTP MFA (6 số):
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       inputMode="numeric"
                       maxLength={6}
                       placeholder="123456"
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
-                      style={{
-                        height: "36px",
-                        border: "1px solid #B42318",
-                        borderRadius: "4px",
-                        textAlign: "center",
-                        letterSpacing: "0.2em",
-                        fontFamily: "'JetBrains Mono', monospace",
-                      }}
+                      className="h-9 border-[#B42318] text-center tracking-[0.2em] font-mono bg-white"
                     />
                   </div>
                 )}
 
-                <button
+                <Button
                   type="submit"
                   disabled={!validationSuccess}
                   title={validationSuccess ? undefined : "Validate bản nháp trước khi publish"}
-                  style={{
-                    opacity: validationSuccess ? 1 : 0.5,
-                    height: "40px",
-                    borderRadius: "6px",
-                    backgroundColor: "#1E6B47",
-                    color: "#FFFFFF",
-                    fontWeight: 600,
-                    fontSize: "13px",
-                    border: "none",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px",
-                  }}
+                  className="h-10 text-[13px] font-semibold"
                 >
-                  <Upload width={15} height={15} />
+                  <Upload className="w-4 h-4" />
                   Xuất bản {activeDomain}@v{currentVersion + 1}
-                </button>
+                </Button>
               </form>
             </section>
           </aside>

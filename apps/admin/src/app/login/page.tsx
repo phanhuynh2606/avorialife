@@ -3,6 +3,18 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAdminStore } from "../../lib/admin-store";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -208,59 +220,38 @@ export default function LoginPage() {
           </div>
 
           {errorMsg && (
-            <div
-              style={{
-                backgroundColor: "#FDECEA",
-                color: "#B42318",
-                padding: "10px 14px",
-                borderRadius: "8px",
-                fontSize: "13px",
-                fontWeight: 500,
-              }}
-            >
-              {errorMsg}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{errorMsg}</AlertDescription>
+            </Alert>
           )}
 
           {/* Environment */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label
-              htmlFor="env-select"
-              style={{ fontSize: "13px", fontWeight: 600 }}
-            >
-              Môi trường
-            </label>
-            <select
-              id="env-select"
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="env-select">Môi trường</Label>
+            <Select
               value={selectedEnv}
-              onChange={(e) =>
-                setSelectedEnv(e.target.value as "Production" | "Staging")
+              onValueChange={(val) =>
+                setSelectedEnv(val as "Production" | "Staging")
               }
-              style={{
-                height: "44px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "8px",
-                padding: "0 12px",
-                fontSize: "14px",
-                backgroundColor: "#FFFFFF",
-              }}
             >
-              <option value="Production">
-                Production (Trực tiếp người chơi)
-              </option>
-              <option value="Staging">Staging (Môi trường kiểm thử)</option>
-            </select>
+              <SelectTrigger id="env-select" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Production">
+                  Production (Trực tiếp người chơi)
+                </SelectItem>
+                <SelectItem value="Staging">
+                  Staging (Môi trường kiểm thử)
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Email */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label
-              htmlFor="email-input"
-              style={{ fontSize: "13px", fontWeight: 600 }}
-            >
-              Email quản trị
-            </label>
-            <input
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="email-input">Email quản trị</Label>
+            <Input
               id="email-input"
               type="email"
               autoComplete="username"
@@ -268,58 +259,28 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ten@avoria.vn"
               required
-              style={{
-                height: "44px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "8px",
-                padding: "0 12px",
-                fontSize: "14px",
-              }}
+              className="h-11"
             />
           </div>
 
           {/* Password */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "baseline",
-              }}
-            >
-              <label
-                htmlFor="pw-input"
-                style={{ fontSize: "13px", fontWeight: 600 }}
-              >
-                Mật khẩu
-              </label>
-            </div>
-            <input
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="pw-input">Mật khẩu</Label>
+            <Input
               id="pw-input"
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              style={{
-                height: "44px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "8px",
-                padding: "0 12px",
-                fontSize: "14px",
-              }}
+              className="h-11"
             />
           </div>
 
           {/* TOTP 2-Factor Auth */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label
-              htmlFor="otp-input"
-              style={{ fontSize: "13px", fontWeight: 600 }}
-            >
-              Mã xác thực 2 lớp (MFA / TOTP)
-            </label>
-            <input
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="otp-input">Mã xác thực 2 lớp (MFA / TOTP)</Label>
+            <Input
               id="otp-input"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -328,39 +289,17 @@ export default function LoginPage() {
               onChange={(e) => setOtp(e.target.value)}
               placeholder="123456"
               required
-              style={{
-                height: "44px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "8px",
-                padding: "0 12px",
-                fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-                fontSize: "18px",
-                letterSpacing: "0.25em",
-                textAlign: "center",
-              }}
+              className="h-11 font-mono text-lg tracking-[0.25em] text-center"
             />
-            <span style={{ fontSize: "12px", color: "#59615A" }}>
+            <span className="text-xs text-muted-foreground">
               Lấy mã 6 chữ số từ ứng dụng Google Authenticator hoặc 1Password.
             </span>
           </div>
 
           {/* Submit */}
-          <button
-            type="submit"
-            style={{
-              height: "48px",
-              borderRadius: "8px",
-              backgroundColor: "#1E6B47",
-              color: "#FFFFFF",
-              fontWeight: 600,
-              fontSize: "15px",
-              border: "none",
-              cursor: "pointer",
-              marginTop: "4px",
-            }}
-          >
+          <Button type="submit" size="lg" className="h-12 text-[15px] font-semibold mt-1">
             Đăng nhập quản trị
-          </button>
+          </Button>
 
           {/* Security footnote */}
           <div

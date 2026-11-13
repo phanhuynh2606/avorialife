@@ -7,6 +7,22 @@ import {
   INITIAL_ROLES_INFO,
   INITIAL_ROLE_MATRIX,
 } from "../../lib/admin-mock-data";
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  useTableSort,
+} from "../../components/ui";
 
 export default function AccessAndAuditPage() {
   const { auditLogs, user } = useAdminStore();
@@ -29,6 +45,15 @@ export default function AccessAndAuditPage() {
 
   const selectedLog =
     auditLogs.find((l) => l.id === selectedLogId) || auditLogs[0];
+
+  const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
+    "time" | "action" | "target"
+  >();
+  const sortedLogs = sortRows(filteredLogs, {
+    time: (l) => l.time,
+    action: (l) => l.action,
+    target: (l) => l.target,
+  });
 
   return (
     <AdminShell>
@@ -181,49 +206,26 @@ export default function AccessAndAuditPage() {
             </div>
           </div>
 
-          <div style={{ overflowX: "auto", marginTop: "12px" }}>
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                minWidth: "820px",
-                fontSize: "13px",
-              }}
-            >
-              <thead>
-                <tr
-                  style={{
-                    backgroundColor: "#F6F7F5",
-                    color: "#59615A",
-                    textAlign: "left",
-                    borderBottom: "1px solid #E3E6E1",
-                  }}
-                >
-                  <th style={{ padding: "10px 14px" }}>Phân hệ / Module</th>
-                  <th style={{ padding: "10px 14px" }}>Owner</th>
-                  <th style={{ padding: "10px 14px" }}>Content Admin</th>
-                  <th style={{ padding: "10px 14px" }}>Support</th>
-                  <th style={{ padding: "10px 14px" }}>Moderator</th>
-                  <th style={{ padding: "10px 14px" }}>Dev / Ops</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="overflow-x-auto mt-3">
+            <Table className="min-w-[820px] text-[13px]">
+              <TableHeader>
+                <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                  <TableHead className="px-3.5 h-10">Phân hệ / Module</TableHead>
+                  <TableHead className="px-3.5 h-10">Owner</TableHead>
+                  <TableHead className="px-3.5 h-10">Content Admin</TableHead>
+                  <TableHead className="px-3.5 h-10">Support</TableHead>
+                  <TableHead className="px-3.5 h-10">Moderator</TableHead>
+                  <TableHead className="px-3.5 h-10">Dev / Ops</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {INITIAL_ROLE_MATRIX.map((m) => (
-                  <tr
-                    key={m.module}
-                    style={{ borderBottom: "1px solid #EEF1EC" }}
-                  >
-                    <td
-                      style={{
-                        padding: "12px 14px",
-                        fontWeight: 600,
-                        color: "#161A17",
-                      }}
-                    >
+                  <TableRow key={m.module}>
+                    <TableCell className="px-3.5 py-3 font-semibold text-[#161A17]">
                       {m.module}
-                    </td>
+                    </TableCell>
                     {m.cells.map((c, idx) => (
-                      <td key={idx} style={{ padding: "12px 14px" }}>
+                      <TableCell key={idx} className="px-3.5 py-3">
                         <span
                           style={{
                             fontSize: "11px",
@@ -250,12 +252,12 @@ export default function AccessAndAuditPage() {
                         >
                           {c.text}
                         </span>
-                      </td>
+                      </TableCell>
                     ))}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </section>
 
@@ -293,97 +295,60 @@ export default function AccessAndAuditPage() {
               <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
                 Nhật ký kiểm toán (Audit Log)
               </h2>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <select
-                  value={actionFilter}
-                  onChange={(e) => setActionFilter(e.target.value)}
-                  style={{
-                    height: "36px",
-                    border: "1px solid #D3D8D1",
-                    borderRadius: "8px",
-                    padding: "0 10px",
-                    fontSize: "13px",
-                    backgroundColor: "#FFFFFF",
-                  }}
-                >
-                  <option value="all">Mọi hành động</option>
-                  <option value="CONFIG">Cấu hình (CONFIG_*)</option>
-                  <option value="ADMIN_ADJUST">
-                    Điều chỉnh ví (ADMIN_ADJUST)
-                  </option>
-                  <option value="PLAYER">Kỷ luật (PLAYER_MUTE/BAN)</option>
-                  <option value="SESSION">Phiên quản trị (SESSION_*)</option>
-                </select>
+              <div className="flex gap-2 flex-wrap">
+                <Select value={actionFilter} onValueChange={setActionFilter}>
+                  <SelectTrigger className="h-9 w-[200px] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Mọi hành động</SelectItem>
+                    <SelectItem value="CONFIG">Cấu hình (CONFIG_*)</SelectItem>
+                    <SelectItem value="ADMIN_ADJUST">
+                      Điều chỉnh ví (ADMIN_ADJUST)
+                    </SelectItem>
+                    <SelectItem value="PLAYER">Kỷ luật (PLAYER_MUTE/BAN)</SelectItem>
+                    <SelectItem value="SESSION">Phiên quản trị (SESSION_*)</SelectItem>
+                  </SelectContent>
+                </Select>
 
-                <select
-                  value={scopeFilter}
-                  onChange={(e) => setScopeFilter(e.target.value)}
-                  style={{
-                    height: "36px",
-                    border: "1px solid #D3D8D1",
-                    borderRadius: "8px",
-                    padding: "0 10px",
-                    fontSize: "13px",
-                    backgroundColor: "#FFFFFF",
-                  }}
-                >
-                  <option value="all">Mọi môi trường</option>
-                  <option value="Production">Production</option>
-                  <option value="Staging">Staging</option>
-                </select>
+                <Select value={scopeFilter} onValueChange={setScopeFilter}>
+                  <SelectTrigger className="h-9 w-[160px] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Mọi môi trường</SelectItem>
+                    <SelectItem value="Production">Production</SelectItem>
+                    <SelectItem value="Staging">Staging</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
-            <div style={{ overflowX: "auto" }}>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  minWidth: "650px",
-                  fontSize: "13px",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      backgroundColor: "#F6F7F5",
-                      color: "#59615A",
-                      textAlign: "left",
-                      borderBottom: "1px solid #E3E6E1",
-                    }}
-                  >
-                    <th style={{ padding: "10px 14px" }}>Thời gian</th>
-                    <th style={{ padding: "10px 14px" }}>Hành động</th>
-                    <th style={{ padding: "10px 14px" }}>Đối tượng tác động</th>
-                    <th style={{ padding: "10px 14px" }}>Lý do</th>
-                    <th style={{ padding: "10px 14px", textAlign: "right" }}>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[650px] text-[13px]">
+                <TableHeader>
+                  <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                    <SortableTableHead sortKey="time" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("time")} className="px-3.5 h-10">Thời gian</SortableTableHead>
+                    <SortableTableHead sortKey="action" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("action")} className="px-3.5 h-10">Hành động</SortableTableHead>
+                    <SortableTableHead sortKey="target" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("target")} className="px-3.5 h-10">Đối tượng tác động</SortableTableHead>
+                    <TableHead className="px-3.5 h-10">Lý do</TableHead>
+                    <TableHead className="px-3.5 h-10 text-right">
                       Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredLogs.map((log) => {
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedLogs.map((log) => {
                     const isSelected = log.id === selectedLogId;
                     return (
-                      <tr
+                      <TableRow
                         key={log.id}
-                        style={{
-                          borderBottom: "1px solid #EEF1EC",
-                          backgroundColor: isSelected
-                            ? "#F0F6F2"
-                            : "transparent",
-                        }}
+                        className={isSelected ? "bg-[#F0F6F2] hover:bg-[#F0F6F2]" : ""}
                       >
-                        <td
-                          style={{
-                            padding: "12px 14px",
-                            color: "#59615A",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
+                        <TableCell className="px-3.5 py-3 text-[#59615A] whitespace-nowrap">
                           {log.time}
-                        </td>
-                        <td style={{ padding: "12px 14px" }}>
+                        </TableCell>
+                        <TableCell className="px-3.5 py-3">
                           <span
                             style={{
                               fontFamily: "'JetBrains Mono', monospace",
@@ -397,49 +362,33 @@ export default function AccessAndAuditPage() {
                           >
                             {log.action}
                           </span>
-                        </td>
-                        <td style={{ padding: "12px 14px", fontWeight: 600 }}>
+                        </TableCell>
+                        <TableCell className="px-3.5 py-3 font-semibold">
                           {log.target}
-                        </td>
-                        <td
-                          style={{
-                            padding: "12px 14px",
-                            color: "#3F4741",
-                            maxWidth: "200px",
-                          }}
-                        >
+                        </TableCell>
+                        <TableCell className="px-3.5 py-3 text-[#3F4741] max-w-[200px]">
                           {log.reason}
-                        </td>
-                        <td
-                          style={{ padding: "12px 14px", textAlign: "right" }}
-                        >
-                          <button
+                        </TableCell>
+                        <TableCell className="px-3.5 py-3 text-right">
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setSelectedLogId(log.id)}
-                            style={{
-                              height: "32px",
-                              padding: "0 12px",
-                              borderRadius: "6px",
-                              border: isSelected
-                                ? "1px solid #1E6B47"
-                                : "1px solid #D3D8D1",
-                              backgroundColor: isSelected
-                                ? "#E5F1EA"
-                                : "#FFFFFF",
-                              color: isSelected ? "#14502F" : "#161A17",
-                              fontSize: "12px",
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
+                            className={`h-8 px-3 text-xs font-semibold ${
+                              isSelected
+                                ? "border-[#1E6B47] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]"
+                                : ""
+                            }`}
                           >
                             Chi tiết
-                          </button>
-                        </td>
-                      </tr>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <div
               style={{
@@ -658,24 +607,16 @@ export default function AccessAndAuditPage() {
                       </div>
 
                       {!sess.isCurrent && (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           disabled
                           title="Chưa hỗ trợ thu hồi phiên"
-                          style={{
-                            height: "30px",
-                            padding: "0 10px",
-                            border: "none",
-                            borderRadius: "6px",
-                            backgroundColor: "#FDECEA",
-                            color: "#B42318",
-                            fontSize: "12px",
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
+                          className="h-[30px] px-2.5 bg-[#FDECEA] text-[#B42318] text-xs font-semibold"
                         >
                           Thu hồi
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ))}

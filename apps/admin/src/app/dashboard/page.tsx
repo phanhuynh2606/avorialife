@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
+import { Button } from "../../components/ui";
 
 export default function DashboardPage() {
   const { environment, auditLogs } = useAdminStore();
@@ -34,54 +35,31 @@ export default function DashboardPage() {
               Dữ liệu máy chủ thời gian thực · Trạng thái server Avoria Life
             </p>
           </div>
-          <div style={{ display: "flex", backgroundColor: "#EEF1EC", borderRadius: "8px", padding: "4px", gap: "4px" }}>
-            <button
+          <div className="flex bg-[#EEF1EC] rounded-lg p-1 gap-1">
+            <Button
               type="button"
-              style={{
-                height: "34px",
-                padding: "0 14px",
-                border: "none",
-                borderRadius: "6px",
-                backgroundColor: "#FFFFFF",
-                fontSize: "13px",
-                fontWeight: 600,
-                color: "#161A17",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
-                cursor: "pointer",
-              }}
+              variant="secondary"
+              size="sm"
+              className="h-[34px] px-3.5 bg-white text-[#161A17] shadow-sm font-semibold hover:bg-white"
             >
               Hôm nay
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              style={{
-                height: "34px",
-                padding: "0 14px",
-                border: "none",
-                borderRadius: "6px",
-                backgroundColor: "transparent",
-                fontSize: "13px",
-                color: "#59615A",
-                cursor: "pointer",
-              }}
+              variant="ghost"
+              size="sm"
+              className="h-[34px] px-3.5 text-[#59615A]"
             >
               7 ngày
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              style={{
-                height: "34px",
-                padding: "0 14px",
-                border: "none",
-                borderRadius: "6px",
-                backgroundColor: "transparent",
-                fontSize: "13px",
-                color: "#59615A",
-                cursor: "pointer",
-              }}
+              variant="ghost"
+              size="sm"
+              className="h-[34px] px-3.5 text-[#59615A]"
             >
               30 ngày
-            </button>
+            </Button>
           </div>
         </div>
 

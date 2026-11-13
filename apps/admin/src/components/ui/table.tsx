@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -105,6 +108,90 @@ const TableCaption = React.forwardRef<
 ))
 TableCaption.displayName = "TableCaption"
 
+type SortDir = "asc" | "desc"
+
+// Quản lý trạng thái sort cột và sắp xếp mảng dữ liệu theo getter từng cột
+function useTableSort<K extends string>(defaultKey: K | null = null, defaultDir: SortDir = "asc") {
+  const [sortKey, setSortKey] = React.useState<K | null>(defaultKey)
+  const [sortDir, setSortDir] = React.useState<SortDir>(defaultDir)
+
+  const toggleSort = React.useCallback((key: K) => {
+    setSortKey((prevKey) => {
+      if (prevKey !== key) {
+        setSortDir("asc")
+        return key
+      }
+      setSortDir((prevDir) => {
+        if (prevDir === "asc") return "desc"
+        setSortKey(null)
+        return "asc"
+      })
+      return prevKey
+    })
+  }, [])
+
+  const sortRows = React.useCallback(
+    <T,>(rows: readonly T[], getters: Partial<Record<K, (row: T) => string | number>>) => {
+      if (!sortKey) return rows
+      const getter = getters[sortKey]
+      if (!getter) return rows
+      const factor = sortDir === "asc" ? 1 : -1
+      return [...rows].sort((a, b) => {
+        const va = getter(a)
+        const vb = getter(b)
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * factor
+        return String(va).localeCompare(String(vb), "vi") * factor
+      })
+    },
+    [sortKey, sortDir]
+  )
+
+  return { sortKey, sortDir, toggleSort, sortRows }
+}
+
+interface SortableTableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
+  sortKey: string
+  activeKey: string | null
+  direction: SortDir
+  onSort: () => void
+  align?: "left" | "right"
+}
+
+// Tiêu đề cột có nút bấm đổi chiều sắp xếp và icon trạng thái
+function SortableTableHead({
+  sortKey,
+  activeKey,
+  direction,
+  onSort,
+  align = "left",
+  className,
+  children,
+  ...props
+}: SortableTableHeadProps) {
+  const isActive = activeKey === sortKey
+  const Icon = !isActive ? ArrowUpDown : direction === "asc" ? ArrowUp : ArrowDown
+  return (
+    <TableHead
+      aria-sort={isActive ? (direction === "asc" ? "ascending" : "descending") : "none"}
+      className={cn(align === "right" && "text-right", className)}
+      {...props}
+    >
+      <button
+        type="button"
+        onClick={onSort}
+        className={cn(
+          "inline-flex items-center gap-1 font-medium hover:text-foreground transition-colors cursor-pointer select-none",
+          align === "right" && "flex-row-reverse",
+          isActive && "text-foreground font-semibold"
+        )}
+      >
+        <span>{children}</span>
+        <Icon className={cn("h-3.5 w-3.5 shrink-0", isActive ? "opacity-100" : "opacity-40")} />
+      </button>
+    </TableHead>
+  )
+}
+
 export {
   Table,
   TableHeader,
@@ -114,4 +201,6 @@ export {
   TableRow,
   TableCell,
   TableCaption,
+  SortableTableHead,
+  useTableSort,
 }

@@ -1,7 +1,17 @@
 "use client";
 
 import React from "react";
-import { Modal } from "../../../components/ui/Modal";
+import {
+  Button,
+  Label,
+  Modal,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "../../../components/ui";
 import { PlayerData } from "../../../lib/admin-mock-data";
 
 interface PlayerPenaltyModalProps {
@@ -41,86 +51,50 @@ export function PlayerPenaltyModal({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} description={description}>
-      <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {mode !== "unban" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <label style={{ fontSize: "13px", fontWeight: 600 }}>Thời hạn kỷ luật:</label>
-            <select
-              value={duration}
-              onChange={(e) => onDurationChange(e.target.value)}
-              style={{
-                height: "40px",
-                border: "1px solid #D3D8D1",
-                borderRadius: "8px",
-                padding: "0 10px",
-                fontSize: "13px",
-                backgroundColor: "#FFFFFF",
-              }}
-            >
-              <option value="1 giờ">1 giờ</option>
-              <option value="6 giờ">6 giờ</option>
-              <option value="24 giờ">24 giờ (1 ngày)</option>
-              <option value="7 ngày">7 ngày</option>
-              <option value="30 ngày">30 ngày</option>
-              <option value="Vĩnh viễn">Vĩnh viễn (Permanent)</option>
-            </select>
+          <div className="flex flex-col gap-1.5">
+            <Label>Thời hạn kỷ luật:</Label>
+            <Select value={duration} onValueChange={onDurationChange}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1 giờ">1 giờ</SelectItem>
+                <SelectItem value="6 giờ">6 giờ</SelectItem>
+                <SelectItem value="24 giờ">24 giờ (1 ngày)</SelectItem>
+                <SelectItem value="7 ngày">7 ngày</SelectItem>
+                <SelectItem value="30 ngày">30 ngày</SelectItem>
+                <SelectItem value="Vĩnh viễn">Vĩnh viễn (Permanent)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         )}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-          <label style={{ fontSize: "13px", fontWeight: 600 }}>
-            Lý do xử lý <span style={{ color: "#B42318" }}>*</span>:
-          </label>
-          <textarea
+        <div className="flex flex-col gap-1.5">
+          <Label>
+            Lý do xử lý <span className="text-destructive">*</span>:
+          </Label>
+          <Textarea
             required
             rows={3}
             placeholder="Ghi rõ hành vi vi phạm và ngữ cảnh để lưu vết Audit Log…"
             value={reason}
             onChange={(e) => onReasonChange(e.target.value)}
-            style={{
-              border: "1px solid #D3D8D1",
-              borderRadius: "8px",
-              padding: "10px",
-              fontSize: "13px",
-              resize: "vertical",
-            }}
           />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              height: "40px",
-              padding: "0 16px",
-              border: "1px solid #D3D8D1",
-              borderRadius: "8px",
-              backgroundColor: "#FFFFFF",
-              color: "#59615A",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
+        <div className="flex justify-end gap-2.5 mt-2">
+          <Button type="button" variant="outline" onClick={onClose}>
             Hủy bỏ
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            style={{
-              height: "40px",
-              padding: "0 20px",
-              borderRadius: "8px",
-              border: "none",
-              backgroundColor: mode === "ban" ? "#B42318" : mode === "mute" ? "#B45309" : "#1E6B47",
-              color: "#FFFFFF",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            variant={mode === "ban" ? "destructive" : "default"}
+            className={mode === "mute" ? "bg-[#B45309] hover:bg-[#92400E]" : ""}
           >
             {mode === "ban" ? "Xác nhận Ban" : mode === "mute" ? "Xác nhận Mute" : "Mở khóa"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

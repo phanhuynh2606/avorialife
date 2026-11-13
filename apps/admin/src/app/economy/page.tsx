@@ -3,6 +3,25 @@
 import React, { useState } from "react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
+import {
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Textarea,
+  useTableSort,
+} from "../../components/ui";
 
 export default function EconomyPage() {
   const { ledger, players, addAdminAdjust, prepareAdminAdjust, loadLedger } =
@@ -42,6 +61,18 @@ export default function EconomyPage() {
       currencyFilter === "All" || item.currency === currencyFilter;
     const matchType = typeFilter === "All" || item.type === typeFilter;
     return matchCur && matchType;
+  });
+
+  const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
+    "id" | "player" | "type" | "amount" | "balanceAfter" | "time"
+  >();
+  const sortedLedger = sortRows(filteredLedger, {
+    id: (tx) => tx.id,
+    player: (tx) => tx.playerName,
+    type: (tx) => tx.type,
+    amount: (tx) => tx.amount,
+    balanceAfter: (tx) => tx.balanceAfter,
+    time: (tx) => tx.time,
   });
 
   // Ledger thật theo từng người chơi đang chọn
@@ -149,108 +180,69 @@ export default function EconomyPage() {
               >
                 Giao dịch Ledger
               </h2>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <select
+              <div className="flex gap-2 flex-wrap">
+                <Select
                   value={currencyFilter}
-                  onChange={(e) => setCurrencyFilter(e.target.value as any)}
-                  style={{
-                    height: "36px",
-                    border: "1px solid #D3D8D1",
-                    borderRadius: "8px",
-                    padding: "0 10px",
-                    fontSize: "13px",
-                    backgroundColor: "#FFFFFF",
-                  }}
+                  onValueChange={(val) => setCurrencyFilter(val as any)}
                 >
-                  <option value="All">Mọi loại tiền</option>
-                  <option value="Xu">Xu</option>
-                  <option value="Ruby">Ruby</option>
-                </select>
+                  <SelectTrigger className="h-9 w-[140px] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">Mọi loại tiền</SelectItem>
+                    <SelectItem value="Xu">Xu</SelectItem>
+                    <SelectItem value="Ruby">Ruby</SelectItem>
+                  </SelectContent>
+                </Select>
 
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  style={{
-                    height: "36px",
-                    border: "1px solid #D3D8D1",
-                    borderRadius: "8px",
-                    padding: "0 10px",
-                    fontSize: "13px",
-                    backgroundColor: "#FFFFFF",
-                  }}
-                >
-                  <option value="All">Mọi loại giao dịch</option>
-                  <option value="ADMIN_ADJUST">ADMIN_ADJUST (Admin)</option>
-                  <option value="SHOP_BUY">SHOP_BUY (Cửa hàng)</option>
-                  <option value="FARM_HARVEST">FARM_HARVEST (Nông trại)</option>
-                  <option value="LIVESTOCK_COLLECT">
-                    LIVESTOCK_COLLECT (Chăn nuôi)
-                  </option>
-                  <option value="QUEST_REWARD">QUEST_REWARD (Nhiệm vụ)</option>
-                </select>
+                <Select value={typeFilter} onValueChange={setTypeFilter}>
+                  <SelectTrigger className="h-9 w-[200px] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">Mọi loại giao dịch</SelectItem>
+                    <SelectItem value="ADMIN_ADJUST">ADMIN_ADJUST (Admin)</SelectItem>
+                    <SelectItem value="SHOP_BUY">SHOP_BUY (Cửa hàng)</SelectItem>
+                    <SelectItem value="FARM_HARVEST">FARM_HARVEST (Nông trại)</SelectItem>
+                    <SelectItem value="LIVESTOCK_COLLECT">
+                      LIVESTOCK_COLLECT (Chăn nuôi)
+                    </SelectItem>
+                    <SelectItem value="QUEST_REWARD">QUEST_REWARD (Nhiệm vụ)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
-            <div style={{ overflowX: "auto" }}>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  minWidth: "680px",
-                  fontSize: "13px",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      backgroundColor: "#F6F7F5",
-                      color: "#59615A",
-                      textAlign: "left",
-                      borderBottom: "1px solid #E3E6E1",
-                    }}
-                  >
-                    <th style={{ padding: "12px 16px" }}>Mã GD</th>
-                    <th style={{ padding: "12px 16px" }}>Người chơi</th>
-                    <th style={{ padding: "12px 16px" }}>Loại GD</th>
-                    <th style={{ padding: "12px 16px", textAlign: "right" }}>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[680px] text-[13px]">
+                <TableHeader>
+                  <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                    <SortableTableHead sortKey="id" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("id")} className="px-4 h-11">Mã GD</SortableTableHead>
+                    <SortableTableHead sortKey="player" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("player")} className="px-4 h-11">Người chơi</SortableTableHead>
+                    <SortableTableHead sortKey="type" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("type")} className="px-4 h-11">Loại GD</SortableTableHead>
+                    <SortableTableHead sortKey="amount" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("amount")} align="right" className="px-4 h-11">
                       Biến động
-                    </th>
-                    <th style={{ padding: "12px 16px", textAlign: "right" }}>
+                    </SortableTableHead>
+                    <SortableTableHead sortKey="balanceAfter" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("balanceAfter")} align="right" className="px-4 h-11">
                       Số dư sau
-                    </th>
-                    <th style={{ padding: "12px 16px" }}>Lý do / Diễn giải</th>
-                    <th style={{ padding: "12px 16px" }}>Thời gian</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredLedger.map((tx) => (
-                    <tr
-                      key={tx.id}
-                      style={{ borderBottom: "1px solid #EEF1EC" }}
-                    >
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: "12px",
-                          color: "#161A17",
-                        }}
-                      >
+                    </SortableTableHead>
+                    <TableHead className="px-4 h-11">Lý do / Diễn giải</TableHead>
+                    <SortableTableHead sortKey="time" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("time")} className="px-4 h-11">Thời gian</SortableTableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedLedger.map((tx) => (
+                    <TableRow key={tx.id}>
+                      <TableCell className="px-4 py-3 font-mono text-xs text-[#161A17]">
                         {tx.id}
-                      </td>
-                      <td style={{ padding: "12px 16px", fontWeight: 600 }}>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 font-semibold">
                         {tx.playerName}
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            color: "#8A9A8F",
-                            fontFamily: "'JetBrains Mono', monospace",
-                          }}
-                        >
+                        <div className="text-[11px] text-[#8A9A8F] font-mono">
                           {tx.playerId}
                         </div>
-                      </td>
-                      <td style={{ padding: "12px 16px" }}>
+                      </TableCell>
+                      <TableCell className="px-4 py-3">
                         <span
                           style={{
                             fontFamily: "'JetBrains Mono', monospace",
@@ -270,52 +262,30 @@ export default function EconomyPage() {
                         >
                           {tx.type}
                         </span>
-                      </td>
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          textAlign: "right",
-                          fontWeight: 700,
-                          color: tx.amount > 0 ? "#14502F" : "#B42318",
-                        }}
+                      </TableCell>
+                      <TableCell
+                        className={`px-4 py-3 text-right font-bold ${
+                          tx.amount > 0 ? "text-[#14502F]" : "text-[#B42318]"
+                        }`}
                       >
                         {tx.amount > 0
                           ? `+${tx.amount.toLocaleString()}`
                           : tx.amount.toLocaleString()}{" "}
                         {tx.currency}
-                      </td>
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          textAlign: "right",
-                          color: "#59615A",
-                        }}
-                      >
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right text-[#59615A]">
                         {tx.balanceAfter.toLocaleString()} {tx.currency}
-                      </td>
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          color: "#3F4741",
-                          maxWidth: "220px",
-                        }}
-                      >
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-[#3F4741] max-w-[220px]">
                         {tx.reason}
-                      </td>
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          color: "#8A9A8F",
-                          whiteSpace: "nowrap",
-                          fontSize: "12px",
-                        }}
-                      >
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-[#8A9A8F] whitespace-nowrap text-xs">
                         {tx.time}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <div
               style={{
@@ -444,146 +414,79 @@ export default function EconomyPage() {
                 )}
 
                 {/* Select Player */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <label style={{ fontSize: "13px", fontWeight: 600 }}>
-                    Người chơi thụ hưởng
-                  </label>
-                  <select
+                <div className="flex flex-col gap-1.5">
+                  <Label>Người chơi thụ hưởng</Label>
+                  <Select
                     value={selectedPlayerId}
-                    onChange={(e) => setSelectedPlayerId(e.target.value)}
-                    style={{
-                      height: "44px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      padding: "0 12px",
-                      fontSize: "14px",
-                      backgroundColor: "#FFFFFF",
-                    }}
+                    onValueChange={setSelectedPlayerId}
                   >
-                    {players.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.id}) — {p.xu.toLocaleString()} Xu /{" "}
-                        {p.gems ?? p.ruby} Lượng
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="h-11">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {players.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name} ({p.id}) — {p.xu.toLocaleString()} Xu /{" "}
+                          {p.gems ?? p.ruby} Lượng
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {/* Currency & Direction */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "10px",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    }}
-                  >
-                    <label style={{ fontSize: "13px", fontWeight: 600 }}>
-                      Loại tiền
-                    </label>
-                    <select
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Loại tiền</Label>
+                    <Select
                       value={adjustCurrency}
-                      onChange={(e) => setAdjustCurrency(e.target.value as any)}
-                      style={{
-                        height: "42px",
-                        border: "1px solid #D3D8D1",
-                        borderRadius: "8px",
-                        padding: "0 10px",
-                        fontSize: "14px",
-                        backgroundColor: "#FFFFFF",
-                      }}
+                      onValueChange={(val) => setAdjustCurrency(val as any)}
                     >
-                      <option value="Xu">Xu</option>
-                      <option value="Ruby">Lượng (gems)</option>
-                    </select>
+                      <SelectTrigger className="h-[42px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Xu">Xu</SelectItem>
+                        <SelectItem value="Ruby">Lượng (gems)</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    }}
-                  >
-                    <label style={{ fontSize: "13px", fontWeight: 600 }}>
-                      Thao tác
-                    </label>
-                    <div style={{ display: "flex", gap: "6px" }}>
-                      <button
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Thao tác</Label>
+                    <div className="flex gap-1.5">
+                      <Button
                         type="button"
+                        variant="outline"
                         onClick={() => setAdjustDirection("+")}
-                        style={{
-                          flex: 1,
-                          height: "42px",
-                          borderRadius: "8px",
-                          border:
-                            adjustDirection === "+"
-                              ? "2px solid #1E6B47"
-                              : "1px solid #D3D8D1",
-                          backgroundColor:
-                            adjustDirection === "+" ? "#E5F1EA" : "#FFFFFF",
-                          color:
-                            adjustDirection === "+" ? "#14502F" : "#161A17",
-                          fontWeight: 600,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
+                        className={`flex-1 h-[42px] text-[13px] font-semibold ${
+                          adjustDirection === "+"
+                            ? "border-2 border-[#1E6B47] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]"
+                            : ""
+                        }`}
                       >
                         + Cộng thêm
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
                         onClick={() => setAdjustDirection("-")}
-                        style={{
-                          flex: 1,
-                          height: "42px",
-                          borderRadius: "8px",
-                          border:
-                            adjustDirection === "-"
-                              ? "2px solid #B42318"
-                              : "1px solid #D3D8D1",
-                          backgroundColor:
-                            adjustDirection === "-" ? "#FDECEA" : "#FFFFFF",
-                          color:
-                            adjustDirection === "-" ? "#B42318" : "#161A17",
-                          fontWeight: 600,
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
+                        className={`flex-1 h-[42px] text-[13px] font-semibold ${
+                          adjustDirection === "-"
+                            ? "border-2 border-[#B42318] bg-[#FDECEA] text-[#B42318] hover:bg-[#fbd5d1]"
+                            : ""
+                        }`}
                       >
                         - Khấu trừ
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
 
                 {/* Amount */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <label
-                    htmlFor="amt-input"
-                    style={{ fontSize: "13px", fontWeight: 600 }}
-                  >
-                    Số lượng {adjustCurrency}
-                  </label>
-                  <input
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="amt-input">Số lượng {adjustCurrency}</Label>
+                  <Input
                     id="amt-input"
                     type="number"
                     min="1"
@@ -593,15 +496,9 @@ export default function EconomyPage() {
                         Math.max(1, parseInt(e.target.value) || 0),
                       )
                     }
-                    style={{
-                      height: "44px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      padding: "0 12px",
-                      fontSize: "15px",
-                    }}
+                    className="h-11 text-[15px]"
                   />
-                  <span style={{ fontSize: "12px", color: "#59615A" }}>
+                  <span className="text-xs text-[#59615A]">
                     Số dư hiện tại:{" "}
                     <b>
                       {currentBalance.toLocaleString()} {adjustCurrency}
@@ -610,95 +507,56 @@ export default function EconomyPage() {
                 </div>
 
                 {/* Category */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <label style={{ fontSize: "13px", fontWeight: 600 }}>
-                    Nhóm lý do
-                  </label>
-                  <select
-                    value={reasonCategory}
-                    onChange={(e) => setReasonCategory(e.target.value)}
-                    style={{
-                      height: "44px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      padding: "0 12px",
-                      fontSize: "14px",
-                      backgroundColor: "#FFFFFF",
-                    }}
-                  >
-                    <option value="Bù lỗi hệ thống">
-                      Bù lỗi hệ thống (Bug compensation)
-                    </option>
-                    <option value="Hoàn tiền giao dịch lỗi">
-                      Hoàn tiền giao dịch lỗi (Refund)
-                    </option>
-                    <option value="Thu hồi do khai thác lỗi">
-                      Thu hồi do khai thác lỗi (Rollback exploit)
-                    </option>
-                    <option value="Trao thưởng sự kiện thủ công">
-                      Trao thưởng sự kiện thủ công (Event reward)
-                    </option>
-                    <option value="Khác">
-                      Khác (Yêu cầu giải trình chi tiết)
-                    </option>
-                  </select>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Nhóm lý do</Label>
+                  <Select value={reasonCategory} onValueChange={setReasonCategory}>
+                    <SelectTrigger className="h-11">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Bù lỗi hệ thống">
+                        Bù lỗi hệ thống (Bug compensation)
+                      </SelectItem>
+                      <SelectItem value="Hoàn tiền giao dịch lỗi">
+                        Hoàn tiền giao dịch lỗi (Refund)
+                      </SelectItem>
+                      <SelectItem value="Thu hồi do khai thác lỗi">
+                        Thu hồi do khai thác lỗi (Rollback exploit)
+                      </SelectItem>
+                      <SelectItem value="Trao thưởng sự kiện thủ công">
+                        Trao thưởng sự kiện thủ công (Event reward)
+                      </SelectItem>
+                      <SelectItem value="Khác">
+                        Khác (Yêu cầu giải trình chi tiết)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {/* Detailed Reason Note (Mandatory) */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <label
-                    htmlFor="why-textarea"
-                    style={{ fontSize: "13px", fontWeight: 600 }}
-                  >
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="why-textarea">
                     Mô tả và mã ticket tham chiếu{" "}
-                    <span style={{ color: "#B42318" }}>*</span>
-                  </label>
-                  <textarea
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <Textarea
                     id="why-textarea"
                     rows={3}
                     required
                     value={reasonNote}
                     onChange={(e) => setReasonNote(e.target.value)}
                     placeholder="Ví dụ: Bù 500 Xu do lỗi thu hoạch cà chua không ghi nhận kho, ticket hỗ trợ #218"
-                    style={{
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      padding: "10px 12px",
-                      fontSize: "14px",
-                      resize: "vertical",
-                    }}
                   />
                 </div>
 
-                <button
+                <Button
                   type="button"
+                  size="lg"
                   onClick={handleToReview}
-                  style={{
-                    height: "46px",
-                    borderRadius: "8px",
-                    backgroundColor: "#1E6B47",
-                    color: "#FFFFFF",
-                    fontWeight: 600,
-                    fontSize: "14px",
-                    border: "none",
-                    cursor: "pointer",
-                    marginTop: "6px",
-                  }}
+                  className="h-[46px] font-semibold mt-1.5"
                 >
                   Xem lại (Bước 2/2) →
-                </button>
+                </Button>
               </div>
             )}
 
@@ -794,40 +652,22 @@ export default function EconomyPage() {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
+                <div className="flex gap-2.5">
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setStep("form")}
-                    style={{
-                      flex: 1,
-                      height: "46px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      backgroundColor: "#FFFFFF",
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
+                    className="flex-1 h-[46px] text-sm font-semibold"
                   >
                     Quay lại
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={handleCommitAdjust}
-                    style={{
-                      flex: 2,
-                      height: "46px",
-                      border: "none",
-                      borderRadius: "8px",
-                      backgroundColor: "#1E6B47",
-                      color: "#FFFFFF",
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
+                    className="flex-[2] h-[46px] text-sm font-semibold"
                   >
                     Xác nhận điều chỉnh ví
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -879,22 +719,14 @@ export default function EconomyPage() {
                   </div>
                 </div>
 
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={handleResetForm}
-                  style={{
-                    height: "44px",
-                    borderRadius: "8px",
-                    border: "1px solid #D3D8D1",
-                    backgroundColor: "#FFFFFF",
-                    color: "#161A17",
-                    fontWeight: 600,
-                    fontSize: "14px",
-                    cursor: "pointer",
-                  }}
+                  className="h-11 font-semibold"
                 >
                   Tạo lệnh điều chỉnh khác
-                </button>
+                </Button>
               </div>
             )}
           </section>

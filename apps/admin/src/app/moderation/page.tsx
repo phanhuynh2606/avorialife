@@ -4,7 +4,26 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
-import { PageHeader, Tabs } from "../../components/ui";
+import {
+  Button,
+  Label,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  Textarea,
+  useTableSort,
+} from "../../components/ui";
 import { Check } from "lucide-react";
 
 export default function ModerationPage() {
@@ -55,6 +74,17 @@ export default function ModerationPage() {
     },
   ];
 
+  const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
+    "id" | "name" | "source" | "count" | "priority"
+  >();
+  const sortedReports = sortRows(reports, {
+    id: (r) => r.id,
+    name: (r) => r.name,
+    source: (r) => r.source,
+    count: (r) => r.count,
+    priority: (r) => r.priority,
+  });
+
   const chatLogs = [
     { time: "01:54", who: "Minh Khang", msg: "Bác nào bán lúa mì rẻ không?", reported: false },
     { time: "01:55", who: "Tuấn Kiệt", msg: "Thằng lợn kia cút đi", reported: true },
@@ -101,44 +131,40 @@ export default function ModerationPage() {
             overflow: "hidden",
           }}
         >
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "750px", fontSize: "13px" }}>
-              <thead>
-                <tr style={{ backgroundColor: "#F6F7F5", color: "#59615A", textAlign: "left", borderBottom: "1px solid #E3E6E1" }}>
-                  <th style={{ padding: "12px 16px" }}>Mã vụ việc</th>
-                  <th style={{ padding: "12px 16px" }}>Người bị báo cáo</th>
-                  <th style={{ padding: "12px 16px" }}>Lý do</th>
-                  <th style={{ padding: "12px 16px" }}>Kênh nguồn</th>
-                  <th style={{ padding: "12px 16px" }}>Lượt báo cáo</th>
-                  <th style={{ padding: "12px 16px" }}>Thời gian chờ</th>
-                  <th style={{ padding: "12px 16px" }}>Mức độ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reports.map((r) => {
+          <div className="overflow-x-auto">
+            <Table className="min-w-[750px] text-[13px]">
+              <TableHeader>
+                <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
+                  <SortableTableHead sortKey="id" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("id")} className="px-4 h-11">Mã vụ việc</SortableTableHead>
+                  <SortableTableHead sortKey="name" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("name")} className="px-4 h-11">Người bị báo cáo</SortableTableHead>
+                  <TableHead className="px-4 h-11">Lý do</TableHead>
+                  <SortableTableHead sortKey="source" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("source")} className="px-4 h-11">Kênh nguồn</SortableTableHead>
+                  <SortableTableHead sortKey="count" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("count")} className="px-4 h-11">Lượt báo cáo</SortableTableHead>
+                  <TableHead className="px-4 h-11">Thời gian chờ</TableHead>
+                  <SortableTableHead sortKey="priority" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("priority")} className="px-4 h-11">Mức độ</SortableTableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedReports.map((r) => {
                   const isSelected = r.id === selectedReportId;
                   return (
-                    <tr
+                    <TableRow
                       key={r.id}
                       onClick={() => setSelectedReportId(r.id)}
-                      style={{
-                        borderBottom: "1px solid #EEF1EC",
-                        backgroundColor: isSelected ? "#F0F6F2" : "#FFFFFF",
-                        cursor: "pointer",
-                      }}
+                      className={isSelected ? "bg-[#F0F6F2] hover:bg-[#F0F6F2] cursor-pointer" : "cursor-pointer"}
                     >
-                      <td style={{ padding: "12px 16px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>
+                      <TableCell className="px-4 py-3 font-mono font-semibold">
                         {r.id}
-                      </td>
-                      <td style={{ padding: "12px 16px" }}>
+                      </TableCell>
+                      <TableCell className="px-4 py-3">
                         <div style={{ fontWeight: 600, color: "#161A17" }}>{r.name}</div>
                         <div style={{ fontSize: "11px", color: "#59615A", fontFamily: "'JetBrains Mono', monospace" }}>{r.pid}</div>
-                      </td>
-                      <td style={{ padding: "12px 16px", color: "#161A17" }}>{r.reason}</td>
-                      <td style={{ padding: "12px 16px", color: "#59615A" }}>{r.source}</td>
-                      <td style={{ padding: "12px 16px", fontWeight: 600 }}>{r.count} người</td>
-                      <td style={{ padding: "12px 16px", color: "#59615A" }}>{r.wait}</td>
-                      <td style={{ padding: "12px 16px" }}>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-[#161A17]">{r.reason}</TableCell>
+                      <TableCell className="px-4 py-3 text-[#59615A]">{r.source}</TableCell>
+                      <TableCell className="px-4 py-3 font-semibold">{r.count} người</TableCell>
+                      <TableCell className="px-4 py-3 text-[#59615A]">{r.wait}</TableCell>
+                      <TableCell className="px-4 py-3">
                         <span
                           style={{
                             fontSize: "11px",
@@ -151,12 +177,12 @@ export default function ModerationPage() {
                         >
                           {r.priority}
                         </span>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </section>
 
@@ -288,91 +314,71 @@ export default function ModerationPage() {
               </div>
             )}
 
-            <form onSubmit={handleApplyAction} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <form onSubmit={handleApplyAction} className="flex flex-col gap-3.5">
               {/* Penalty Action Radio */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontSize: "13px", fontWeight: 600 }}>Hình thức kỷ luật</label>
+              <div className="flex flex-col gap-2">
+                <Label>Hình thức kỷ luật</Label>
                 {[
                   { id: "mute", label: "Cấm chat (Mute)", desc: "Không thể chat kênh thế giới và khu phố." },
                   { id: "ban", label: "Khóa tài khoản (Ban)", desc: "Chặn đăng nhập ngay lập tức." },
                   { id: "warn", label: "Gửi cảnh cáo trong game", desc: "Hiện popup cảnh báo vi phạm khi vào game." },
                   { id: "dismiss", label: "Bác báo cáo", desc: "Báo cáo sai lệch hoặc không đủ căn cứ." },
                 ].map((act) => (
-                  <button
+                  <Button
                     key={act.id}
                     type="button"
+                    variant="outline"
                     onClick={() => setPenaltyAction(act.id as any)}
-                    style={{
-                      padding: "10px 14px",
-                      borderRadius: "8px",
-                      border: penaltyAction === act.id ? "2px solid #1E6B47" : "1px solid #D3D8D1",
-                      backgroundColor: penaltyAction === act.id ? "#F0F6F2" : "#FFFFFF",
-                      textAlign: "left",
-                      cursor: "pointer",
-                    }}
+                    className={`h-auto flex-col items-start justify-start px-3.5 py-2.5 text-left whitespace-normal ${
+                      penaltyAction === act.id
+                        ? "border-2 border-[#1E6B47] bg-[#F0F6F2] hover:bg-[#F0F6F2]"
+                        : "border-[#D3D8D1] bg-white"
+                    }`}
                   >
-                    <div style={{ fontWeight: 600, fontSize: "13px", color: "#161A17" }}>{act.label}</div>
-                    <div style={{ fontSize: "12px", color: "#59615A", marginTop: "2px" }}>{act.desc}</div>
-                  </button>
+                    <div className="font-semibold text-[13px] text-[#161A17]">{act.label}</div>
+                    <div className="font-normal text-xs text-[#59615A] mt-0.5">{act.desc}</div>
+                  </Button>
                 ))}
               </div>
 
               {/* Duration */}
               {(penaltyAction === "mute" || penaltyAction === "ban") && (
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "13px", fontWeight: 600 }}>Thời hạn kỷ luật</label>
-                  <select
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    style={{
-                      height: "40px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      padding: "0 10px",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <option value="1 giờ">1 giờ</option>
-                    <option value="24 giờ">24 giờ (1 ngày)</option>
-                    <option value="7 ngày">7 ngày</option>
-                    <option value="30 ngày">30 ngày</option>
-                    <option value="Vĩnh viễn">Vĩnh viễn</option>
-                  </select>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Thời hạn kỷ luật</Label>
+                  <Select value={duration} onValueChange={setDuration}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1 giờ">1 giờ</SelectItem>
+                      <SelectItem value="24 giờ">24 giờ (1 ngày)</SelectItem>
+                      <SelectItem value="7 ngày">7 ngày</SelectItem>
+                      <SelectItem value="30 ngày">30 ngày</SelectItem>
+                      <SelectItem value="Vĩnh viễn">Vĩnh viễn</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
               {/* Reason */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                <label style={{ fontSize: "13px", fontWeight: 600 }}>Lý do lưu vết</label>
-                <textarea
+              <div className="flex flex-col gap-1.5">
+                <Label>Lý do lưu vết</Label>
+                <Textarea
                   rows={2}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  style={{
-                    border: "1px solid #D3D8D1",
-                    borderRadius: "8px",
-                    padding: "8px 10px",
-                    fontSize: "13px",
-                    resize: "vertical",
-                  }}
+                  className="text-[13px]"
                 />
               </div>
 
-              <button
+              <Button
                 type="submit"
-                style={{
-                  height: "44px",
-                  borderRadius: "8px",
-                  backgroundColor: penaltyAction === "ban" ? "#B42318" : "#1E6B47",
-                  color: "#FFFFFF",
-                  fontWeight: 600,
-                  fontSize: "14px",
-                  border: "none",
-                  cursor: "pointer",
-                }}
+                size="lg"
+                variant={penaltyAction === "ban" ? "destructive" : "default"}
+                className="h-11 font-semibold"
               >
                 Áp dụng hình thức xử lý
-              </button>
+              </Button>
             </form>
           </section>
         </div>

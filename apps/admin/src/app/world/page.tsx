@@ -4,6 +4,16 @@ import React, { useState } from "react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import { Globe, Radio, Settings, Send, Users } from "lucide-react";
+import {
+  Button,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "../../components/ui";
 
 export default function WorldZonesPage() {
   const { zones, broadcastAnnouncement } = useAdminStore();
@@ -130,23 +140,15 @@ export default function WorldZonesPage() {
                         </div>
                       </div>
 
-                      <button
+                      <Button
                         type="button"
+                        variant={isMaint ? "secondary" : "outline"}
+                        size="sm"
                         onClick={() => toggleZoneMaintenance(z.id)}
-                        style={{
-                          height: "34px",
-                          padding: "0 12px",
-                          borderRadius: "6px",
-                          border: isMaint ? "1px solid #14502F" : "1px solid #D3D8D1",
-                          backgroundColor: isMaint ? "#E5F1EA" : "#FFFFFF",
-                          color: isMaint ? "#14502F" : "#59615A",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
+                        className={isMaint ? "border border-[#14502F] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]" : ""}
                       >
                         {isMaint ? "Mở lại Zone" : "Bảo trì Zone"}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 );
@@ -217,53 +219,38 @@ export default function WorldZonesPage() {
                 Gửi thông điệp khẩn cấp hiển thị trên thanh banner của toàn bộ người chơi đang online.
               </p>
 
-              <form onSubmit={handleSendBroadcast} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <label style={{ fontSize: "12px", fontWeight: 600 }}>Khu vực nhận:</label>
-                  <select
-                    value={broadcastTarget}
-                    onChange={(e) => setBroadcastTarget(e.target.value)}
-                    style={{ height: "36px", border: "1px solid #D3D8D1", borderRadius: "6px", padding: "0 8px", fontSize: "13px" }}
-                  >
-                    <option value="Tất cả người chơi online">Tất cả người chơi online</option>
-                    <option value="Quảng trường trung tâm">Chỉ Quảng trường trung tâm</option>
-                    <option value="Khu phố mua sắm">Chỉ Khu phố mua sắm</option>
-                    <option value="Công viên Avoria">Chỉ Công viên Avoria</option>
-                  </select>
+              <form onSubmit={handleSendBroadcast} className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs">Khu vực nhận:</Label>
+                  <Select value={broadcastTarget} onValueChange={setBroadcastTarget}>
+                    <SelectTrigger className="h-9 text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Tất cả người chơi online">Tất cả người chơi online</SelectItem>
+                      <SelectItem value="Quảng trường trung tâm">Chỉ Quảng trường trung tâm</SelectItem>
+                      <SelectItem value="Khu phố mua sắm">Chỉ Khu phố mua sắm</SelectItem>
+                      <SelectItem value="Công viên Avoria">Chỉ Công viên Avoria</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <label style={{ fontSize: "12px", fontWeight: 600 }}>Nội dung thông báo:</label>
-                  <textarea
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs">Nội dung thông báo:</Label>
+                  <Textarea
                     rows={3}
                     required
                     placeholder="VD: Máy chủ sẽ khởi động lại sau 15 phút để bảo trì định kỳ…"
                     value={broadcastMessage}
                     onChange={(e) => setBroadcastMessage(e.target.value)}
-                    style={{ border: "1px solid #D3D8D1", borderRadius: "6px", padding: "8px", fontSize: "13px", resize: "vertical" }}
+                    className="text-[13px]"
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  style={{
-                    height: "38px",
-                    backgroundColor: "#1E6B47",
-                    color: "#FFFFFF",
-                    border: "none",
-                    borderRadius: "6px",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px",
-                  }}
-                >
-                  <Send width={14} height={14} />
+                <Button type="submit" size="sm" className="h-[38px]">
+                  <Send className="w-3.5 h-3.5" />
                   Gửi thông báo
-                </button>
+                </Button>
               </form>
             </section>
           </div>

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import { INITIAL_SYSTEM_CONFIGS, SystemGameConfig } from "../../lib/admin-mock-data";
-import { PageHeader, Tabs } from "../../components/ui";
+import { Button, Input, PageHeader, Tabs } from "../../components/ui";
 import { Sliders, Check, Save } from "lucide-react";
 
 export default function GameConfigPage() {
@@ -105,22 +105,12 @@ export default function GameConfigPage() {
                       <div style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#8A9A8F" }}>{param.key}</div>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <input
+                    <div className="flex items-center gap-2">
+                      <Input
                         type="text"
                         value={val}
                         onChange={(e) => handleParamChange(param.key, e.target.value)}
-                        style={{
-                          height: "36px",
-                          width: "120px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "6px",
-                          padding: "0 10px",
-                          fontSize: "14px",
-                          fontWeight: 700,
-                          textAlign: "right",
-                          backgroundColor: "#FFFFFF",
-                        }}
+                        className="h-9 w-[120px] text-right font-bold bg-white"
                       />
                       {param.unit && (
                         <span style={{ fontSize: "13px", color: "#59615A", minWidth: "40px" }}>{param.unit}</span>
@@ -131,28 +121,11 @@ export default function GameConfigPage() {
               })}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                style={{
-                  height: "40px",
-                  padding: "0 20px",
-                  borderRadius: "8px",
-                  backgroundColor: "#1E6B47",
-                  color: "#FFFFFF",
-                  border: "none",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  cursor: "pointer",
-                }}
-              >
-                <Save width={16} height={16} />
+            <div className="flex justify-end gap-2.5 mt-2.5">
+              <Button type="button" onClick={handleSaveDraft}>
+                <Save className="w-4 h-4" />
                 Lưu vào bản nháp {currentConfig.key}
-              </button>
+              </Button>
             </div>
           </section>
 

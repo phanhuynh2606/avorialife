@@ -4,7 +4,24 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
-import { PageHeader, Tabs, StatusBadge } from "../../components/ui";
+import {
+  Button,
+  Input,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatusBadge,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+} from "../../components/ui";
 import { PlayerStatsGrid } from "./components/PlayerStatsGrid";
 import { PlayerInventoryGrid, InventoryItem } from "./components/PlayerInventoryGrid";
 import { PlayerPenaltyModal } from "./components/PlayerPenaltyModal";
@@ -91,38 +108,25 @@ export default function PlayersPage() {
               overflow: "hidden",
             }}
           >
-            <div style={{ padding: "16px", borderBottom: "1px solid #E3E6E1", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <input
+            <div className="p-4 border-b border-[#E3E6E1] flex flex-col gap-2.5">
+              <Input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tên, Player ID, email…"
-                style={{
-                  height: "44px",
-                  border: "1px solid #D3D8D1",
-                  borderRadius: "8px",
-                  padding: "0 12px",
-                  fontSize: "14px",
-                  width: "100%",
-                }}
+                className="h-11"
               />
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                style={{
-                  height: "38px",
-                  border: "1px solid #D3D8D1",
-                  borderRadius: "8px",
-                  padding: "0 10px",
-                  fontSize: "13px",
-                  backgroundColor: "#FFFFFF",
-                }}
-              >
-                <option value="all">Mọi trạng thái ({players.length})</option>
-                <option value="active">Đang hoạt động</option>
-                <option value="muted">Đang cấm chat (Mute)</option>
-                <option value="banned">Bị khóa (Banned)</option>
-              </select>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-[38px] text-[13px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Mọi trạng thái ({players.length})</SelectItem>
+                  <SelectItem value="active">Đang hoạt động</SelectItem>
+                  <SelectItem value="muted">Đang cấm chat (Mute)</SelectItem>
+                  <SelectItem value="banned">Bị khóa (Banned)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "560px", overflowY: "auto" }}>
@@ -251,59 +255,32 @@ export default function PlayersPage() {
                   </Link>
 
                   {selectedPlayer.status !== "active" ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       onClick={() => setModalMode("unban")}
-                      style={{
-                        height: "38px",
-                        padding: "0 14px",
-                        borderRadius: "8px",
-                        fontSize: "13px",
-                        fontWeight: 600,
-                        color: "#14502F",
-                        backgroundColor: "#E5F1EA",
-                        border: "none",
-                        cursor: "pointer",
-                      }}
+                      className="h-[38px] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]"
                     >
                       Mở khóa
-                    </button>
+                    </Button>
                   ) : (
                     <>
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
                         onClick={() => setModalMode("mute")}
-                        style={{
-                          height: "38px",
-                          padding: "0 14px",
-                          border: "1px solid #D3D8D1",
-                          borderRadius: "8px",
-                          fontSize: "13px",
-                          fontWeight: 600,
-                          color: "#8A4200",
-                          backgroundColor: "#FDF1E2",
-                          cursor: "pointer",
-                        }}
+                        className="h-[38px] bg-[#FDF1E2] text-[#8A4200] border-[#D3D8D1] hover:bg-[#fae5cc] hover:text-[#8A4200]"
                       >
                         Cấm chat
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="secondary"
                         onClick={() => setModalMode("ban")}
-                        style={{
-                          height: "38px",
-                          padding: "0 14px",
-                          borderRadius: "8px",
-                          fontSize: "13px",
-                          fontWeight: 600,
-                          color: "#B42318",
-                          backgroundColor: "#FDECEA",
-                          border: "none",
-                          cursor: "pointer",
-                        }}
+                        className="h-[38px] bg-[#FDECEA] text-[#B42318] hover:bg-[#fbd5d1]"
                       >
                         Ban
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -339,40 +316,40 @@ export default function PlayersPage() {
                       </Link>
                     </div>
 
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-                      <thead>
-                        <tr style={{ borderBottom: "1px solid #E3E6E1", color: "#59615A", textAlign: "left" }}>
-                          <th style={{ padding: "8px 0" }}>Thời gian</th>
-                          <th style={{ padding: "8px 0" }}>Loại giao dịch</th>
-                          <th style={{ padding: "8px 0" }}>Biến động</th>
-                          <th style={{ padding: "8px 0" }}>Số dư sau</th>
-                          <th style={{ padding: "8px 0" }}>Diễn giải</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>12/11 11:20</td>
-                          <td style={{ padding: "10px 0", fontWeight: 600 }}>LIVESTOCK_HARVEST</td>
-                          <td style={{ padding: "10px 0", color: "#14502F", fontWeight: 700 }}>+180 Xu</td>
-                          <td style={{ padding: "10px 0", fontFamily: "'JetBrains Mono', monospace" }}>{selectedPlayer.xu.toLocaleString()}</td>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>Thu hoạch 6 bình sữa bò</td>
-                        </tr>
-                        <tr style={{ borderBottom: "1px solid #EEF1EC" }}>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>12/11 09:30</td>
-                          <td style={{ padding: "10px 0", fontWeight: 600 }}>QUEST_REWARD</td>
-                          <td style={{ padding: "10px 0", color: "#14502F", fontWeight: 700 }}>+200 Xu</td>
-                          <td style={{ padding: "10px 0", fontFamily: "'JetBrains Mono', monospace" }}>{(selectedPlayer.xu - 180).toLocaleString()}</td>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>Nhiệm vụ ngày</td>
-                        </tr>
-                        <tr>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>11/11 18:00</td>
-                          <td style={{ padding: "10px 0", fontWeight: 600 }}>HOUSE_UPGRADE</td>
-                          <td style={{ padding: "10px 0", color: "#B42318", fontWeight: 700 }}>-2.500 Xu</td>
-                          <td style={{ padding: "10px 0", fontFamily: "'JetBrains Mono', monospace" }}>{(selectedPlayer.xu - 380).toLocaleString()}</td>
-                          <td style={{ padding: "10px 0", color: "#59615A" }}>Nâng cấp nhà Cấp 2</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    <Table className="text-[13px]">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="px-0 h-9">Thời gian</TableHead>
+                          <TableHead className="px-0 h-9">Loại giao dịch</TableHead>
+                          <TableHead className="px-0 h-9">Biến động</TableHead>
+                          <TableHead className="px-0 h-9">Số dư sau</TableHead>
+                          <TableHead className="px-0 h-9">Diễn giải</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">12/11 11:20</TableCell>
+                          <TableCell className="px-0 py-2.5 font-semibold">LIVESTOCK_HARVEST</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#14502F] font-bold">+180 Xu</TableCell>
+                          <TableCell className="px-0 py-2.5 font-mono">{selectedPlayer.xu.toLocaleString()}</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">Thu hoạch 6 bình sữa bò</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">12/11 09:30</TableCell>
+                          <TableCell className="px-0 py-2.5 font-semibold">QUEST_REWARD</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#14502F] font-bold">+200 Xu</TableCell>
+                          <TableCell className="px-0 py-2.5 font-mono">{(selectedPlayer.xu - 180).toLocaleString()}</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">Nhiệm vụ ngày</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">11/11 18:00</TableCell>
+                          <TableCell className="px-0 py-2.5 font-semibold">HOUSE_UPGRADE</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#B42318] font-bold">-2.500 Xu</TableCell>
+                          <TableCell className="px-0 py-2.5 font-mono">{(selectedPlayer.xu - 380).toLocaleString()}</TableCell>
+                          <TableCell className="px-0 py-2.5 text-[#59615A]">Nâng cấp nhà Cấp 2</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
 
