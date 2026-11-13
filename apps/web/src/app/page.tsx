@@ -1,45 +1,39 @@
-"use client";
+import Link from "next/link";
 
-import React, { useEffect, useState } from "react";
-import { AvoriaGameMount } from "@avoria/game-client";
-
+// shortcut: trang tạm có nút Chơi ngay; trang giới thiệu thật làm ở task 69
 export default function HomePage() {
-  const [mountStatus, setMountStatus] = useState<string>("initializing");
-
-  useEffect(() => {
-    const game = new AvoriaGameMount({
-      canvasElementId: "game-canvas",
-      apiUrl: process.env["NEXT_PUBLIC_API_URL"] || "http://localhost:4000",
-      realtimeUrl:
-        process.env["NEXT_PUBLIC_REALTIME_URL"] || "http://localhost:4001",
-    });
-    const result = game.initialize();
-    setMountStatus(result.status);
-  }, []);
-
   return (
-    <main style={{ padding: "2rem", textAlign: "center" }}>
-      <h1>🌿 Avoria Life</h1>
-      <p>Web Shell & Game Client Mount Baseline</p>
+    <main
+      style={{
+        minHeight: "100dvh",
+        display: "grid",
+        placeItems: "center",
+        padding: 16,
+        background:
+          "linear-gradient(180deg, var(--bg-sky) 0%, #e8f0d8 55%, var(--bg-field) 55.2%, #7fa64a 100%)",
+      }}
+    >
       <div
+        className="panel"
         style={{
-          marginTop: "1.5rem",
-          padding: "1rem",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
+          maxWidth: 440,
+          padding: 28,
+          display: "grid",
+          gap: 14,
+          textAlign: "center",
         }}
       >
-        <strong>Game Mount Status:</strong> {mountStatus}
-        <div
-          id="game-canvas"
-          style={{
-            marginTop: "1rem",
-            width: "100%",
-            height: "400px",
-            background: "#111",
-            borderRadius: "4px",
-          }}
-        />
+        <h1 style={{ margin: 0, fontSize: 32 }}>🌿 Avoria Life</h1>
+        <p style={{ margin: 0, color: "var(--text-dim)" }}>
+          Về xóm vườn của ông: trồng trọt, chăn nuôi, nấu ăn và sống cùng hàng
+          xóm ngay trên trình duyệt.
+        </p>
+        <Link className="btn btn-primary" href="/play">
+          Chơi ngay
+        </Link>
+        <Link href="/register" style={{ fontSize: 14 }}>
+          Chưa có tài khoản? Đăng ký
+        </Link>
       </div>
     </main>
   );

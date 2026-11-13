@@ -1,0 +1,112 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+// Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
+import { createGameBridge } from "@avoria/game-client/bridge";
+import { Hud, type Profile } from "../../components/Hud";
+import { InventoryPanel } from "../../components/InventoryPanel";
+import { api, ApiError, logout, refreshSession } from "../../lib/api";
+
+// WebGL/WebGPU chỉ chạy trên trình duyệt
+const GameCanvas = dynamic(
+  () => import("@avoria/game-client").then((m) => m.GameCanvas),
+  { ssr: false },
+);
+
+type Me = {
+  player: Omit<Profile, "gold">;
+  wallet: { gold: string } | null;
+};
+
+export default function PlayPage() {
+  const router = useRouter();
+  const bridge = useMemo(createGameBridge, []);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [inventory, setInventory] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api<Me>("v1/characters/me");
+      setProfile({ ...me.player, gold: me.wallet?.gold ?? "0" });
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401)
+        return router.replace("/login");
+      setError(e instanceof ApiError ? e.message : "Không tải được nhân vật");
+    }
+  }, [router]);
+
+  // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh, hết phiên thì về đăng nhập
+  useEffect(() => {
+    refreshSession().then((ok) => (ok ? load() : router.replace("/login")));
+  }, [load, router]);
+
+  // Thể lực hồi theo thời gian: cập nhật mỗi phút và khi quay lại tab
+  useEffect(() => {
+    const id = setInterval(load, 60_000);
+    window.addEventListener("focus", load);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", load);
+    };
+  }, [load]);
+
+  const closeInventory = useCallback(() => setInventory(false), []);
+
+  return (
+    <main
+      style={{
+        position: "fixed",
+        inset: 0,
+        overflow: "hidden",
+        touchAction: "none",
+      }}
+    >
+      <GameCanvas bridge={bridge} />
+      {profile && (
+        <Hud
+          profile={profile}
+          bridge={bridge}
+          onInventory={() => setInventory(true)}
+          onLogout={async () => {
+            await logout();
+            router.replace("/login");
+          }}
+        />
+      )}
+      {inventory && <InventoryPanel onClose={closeInventory} />}
+      {!profile && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "grid",
+            placeItems: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            className="panel"
+            style={{ padding: "12px 18px", pointerEvents: "auto" }}
+          >
+            {error ? (
+              <>
+                <div className="alert" style={{ marginBottom: 8 }}>
+                  {error}
+                </div>
+                <button className="btn" onClick={load}>
+                  Thử lại
+                </button>
+              </>
+            ) : (
+              "Đang vào vườn…"
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

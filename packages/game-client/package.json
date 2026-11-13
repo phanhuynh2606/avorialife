@@ -2,6 +2,7 @@
   "name": "@avoria/game-client",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
@@ -12,9 +13,28 @@
   },
   "dependencies": {
     "@avoria/assets-manifest": "workspace:*",
-    "@avoria/contracts": "workspace:*"
+    "@avoria/contracts": "workspace:*",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "three": "0.186.0"
   },
   "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/three": "0.186.0",
+    "react": "^19.3.1",
     "typescript": "^5.8.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    }
   }
 }

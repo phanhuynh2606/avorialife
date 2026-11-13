@@ -1,36 +1,19 @@
-import { AssetKeys } from "@avoria/assets-manifest";
-import type { PlayerMoveIntent } from "@avoria/contracts";
-
-export interface GameClientConfig {
-  canvasElementId: string;
-  apiUrl: string;
-  realtimeUrl: string;
-}
-
-export class AvoriaGameMount {
-  constructor(private readonly config: GameClientConfig) {}
-
-  public getConfig(): GameClientConfig {
-    return this.config;
-  }
-
-  public initialize(): { status: string; defaultSprite: string } {
-    return {
-      status: "ready",
-      defaultSprite: AssetKeys.SPRITES.PLAYER_DEFAULT,
-    };
-  }
-
-  public createMovementIntent(
-    zoneId: string,
-    x: number,
-    y: number,
-  ): PlayerMoveIntent {
-    return {
-      zoneId,
-      targetX: x,
-      targetY: y,
-      clientTimestamp: Date.now(),
-    };
-  }
-}
+export { GameCanvas, rendererInfo } from "./GameCanvas";
+export {
+  createGameBridge,
+  type GameBridge,
+  type GameCommand,
+  type GameEvent,
+} from "./bridge";
+export {
+  House,
+  Post,
+  QUALITY,
+  type Quality,
+  type Light,
+  Sky,
+  StarfruitTree,
+  Yard,
+  lightAt,
+  vnHour,
+} from "./world";
