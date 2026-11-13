@@ -32,6 +32,7 @@ export const ApiRoutes = {
     CLEAR: "clear",
     EXPAND: "expand",
     FERTILIZE: "fertilize",
+    BATCH: "batch",
   },
   SHOP: {
     BASE: "v1/shop",
@@ -459,6 +460,12 @@ export const CarePlotRequestSchema = z.object({
   action: z.enum(["WATER", "CURE_BUG", "WEED"]),
 });
 export type CarePlotRequest = z.infer<typeof CarePlotRequestSchema>;
+
+export const BatchFarmRequestSchema = z.object({
+  action: z.enum(["HARVEST", "CARE", "PLANT"]),
+  seedCode: z.string().min(1).max(64).optional(),
+});
+export type BatchFarmRequest = z.infer<typeof BatchFarmRequestSchema>;
 
 export const HarvestCropRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),

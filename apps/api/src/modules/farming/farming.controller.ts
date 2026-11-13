@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Headers,
+  Optional,
+  UseGuards,
+} from "@nestjs/common";
 import {
   PlantCropRequest,
   PlantCropRequestSchema,
@@ -12,6 +20,8 @@ import {
   ExpandPlotRequestSchema,
   FertilizePlotRequest,
   FertilizePlotRequestSchema,
+  BatchFarmRequest,
+  BatchFarmRequestSchema,
   ApiRoutes,
 } from "@avoria/contracts";
 import {
@@ -22,6 +32,7 @@ import {
   ClearPlotUseCase,
   ExpandPlotUseCase,
   FertilizePlotUseCase,
+  BatchFarmUseCase,
 } from "@avoria/domain";
 import { QuestEvents } from "@avoria/game-config";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
@@ -31,6 +42,11 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import {
+  requireIdempotencyKey,
+  withIdempotency,
+} from "../../common/idempotency";
+import { RedisTokenService } from "../auth/services/redis-token.service";
 
 // Controller gọi thẳng use case của packages/domain; lỗi DomainError do DomainExceptionFilter đổi sang HTTP
 @Controller(ApiRoutes.FARMING.BASE)
@@ -43,12 +59,15 @@ export class FarmingController {
   private readonly clear: ClearPlotUseCase;
   private readonly expand: ExpandPlotUseCase;
   private readonly fertilize: FertilizePlotUseCase;
+  private readonly batch: BatchFarmUseCase;
 
   constructor(
     repo: PrismaFarmingRepository,
     private readonly questService: QuestService,
     config: GameConfigService,
+    @Optional() private readonly redis?: RedisTokenService,
   ) {
+    this.batch = new BatchFarmUseCase(repo, config);
     this.getPlots = new GetHomePlotsUseCase(repo, config);
     this.plant = new PlantCropUseCase(repo, config);
     this.care = new CarePlotUseCase(repo, config);
@@ -158,5 +177,42 @@ export class FarmingController {
     });
     await this.questService.track(user.playerId, QuestEvents.EXPAND);
     return result;
+  }
+
+  // Thu/chăm/gieo cả vườn (Lv 5, PD-21); retry cùng Idempotency-Key trả lại kết quả lô cũ
+  @Post(ApiRoutes.FARMING.BATCH)
+  public async batchFarm(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(BatchFarmRequestSchema)) body: BatchFarmRequest,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return withIdempotency(
+      this.redis,
+      "farm-batch",
+      user.playerId,
+      requireIdempotencyKey(key),
+      async () => {
+        const result = await this.batch.execute({
+          playerId: user.playerId,
+          action: body.action,
+          seedCode: body.seedCode,
+        });
+        for (const r of result.results.filter((x) => x.ok)) {
+          if (r.action === "HARVEST")
+            await this.questService.track(
+              user.playerId,
+              QuestEvents.HARVEST,
+              1,
+              r.itemCode,
+            );
+          else
+            await this.questService.track(
+              user.playerId,
+              r.action === "PLANT" ? QuestEvents.PLANT : QuestEvents.CARE,
+            );
+        }
+        return result;
+      },
+    );
   }
 }

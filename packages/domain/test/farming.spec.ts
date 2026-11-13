@@ -7,6 +7,7 @@ import {
   ExpandPlotUseCase,
   FertilizePlotUseCase,
   GetHomePlotsUseCase,
+  BatchFarmUseCase,
   FarmingRepository,
   FarmPlotEntity,
   FarmingPlayerState,
@@ -752,5 +753,37 @@ describe("Chăm sóc đất, héo, phân bón (PD-09)", () => {
     ).filter((r) => r.hasBug).length;
     expect(bugs / 4000).toBeGreaterThan(0.22);
     expect(bugs / 4000).toBeLessThan(0.28);
+  });
+});
+
+describe("BatchFarmUseCase (PD-21)", () => {
+  it("chưa đủ Lv 5 thì từ chối", async () => {
+    const { repo } = createMockFarmingRepo({ player: { level: 4 } });
+    await expect(
+      new BatchFarmUseCase(repo, cfg).execute({
+        playerId: "p_123",
+        action: "PLANT",
+        seedCode: "seed_wheat",
+      }),
+    ).rejects.toThrow("Cấp 5");
+  });
+
+  it("gieo ô trống, hết Thể lực thì dừng và báo lỗi ô đó", async () => {
+    const ok = createMockFarmingRepo({ player: { level: 5 } });
+    const r1 = await new BatchFarmUseCase(ok.repo, cfg).execute({
+      playerId: "p_123",
+      action: "PLANT",
+      seedCode: "seed_wheat",
+    });
+    expect(r1.results).toEqual([{ plotIndex: 0, action: "PLANT", ok: true }]);
+
+    const tired = createMockFarmingRepo({ player: { level: 5, energy: 0 } });
+    const r2 = await new BatchFarmUseCase(tired.repo, cfg).execute({
+      playerId: "p_123",
+      action: "PLANT",
+      seedCode: "seed_wheat",
+    });
+    expect(r2.results[0]?.ok).toBe(false);
+    expect(r2.stopped).toContain("thể lực");
   });
 });
