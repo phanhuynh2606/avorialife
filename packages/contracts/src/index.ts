@@ -92,6 +92,12 @@ export const ApiRoutes = {
     FARM_LOG: "v1/farm-log",
     DOG: "v1/dog",
   },
+  MARKET: {
+    BASE: "v1/market",
+    MINE: "mine",
+    LISTINGS: "listings",
+    NPC: "npc",
+  },
   TREES: {
     BASE: "v1/trees",
     PLANT: "plant",
@@ -311,6 +317,21 @@ export const FarmStealSchema = z
   .refine((b) => (b.plotIndex === undefined) !== (b.treeCode === undefined), {
     message: "Chọn đúng 1: plotIndex hoặc treeCode",
   });
+export const MarketListSchema = z.object({
+  itemCode: z.string().min(1).max(64),
+  quantity: z.number().int().positive(),
+  unitPrice: z.number().int().positive(),
+});
+export type MarketList = z.infer<typeof MarketListSchema>;
+export const MarketBuySchema = z.object({
+  quantity: z.number().int().positive(),
+});
+export type MarketBuy = z.infer<typeof MarketBuySchema>;
+export const MarketNpcBuySchema = MarketBuySchema.extend({
+  itemCode: z.string().min(1).max(64),
+});
+export type MarketNpcBuy = z.infer<typeof MarketNpcBuySchema>;
+
 export const TreeCodeSchema = z.object({
   treeCode: z.string().min(1).max(64),
 });

@@ -245,7 +245,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
     target: 1,
     group: "economy",
     minLevel: 8,
-    enabled: false,
+    enabled: true,
   },
   {
     code: "d_minigame",

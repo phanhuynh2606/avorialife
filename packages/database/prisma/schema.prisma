@@ -41,18 +41,18 @@ model Player {
   displayName String  @map("display_name")
 
   // Progression & Vitality Stats (unified single energy bar 0-100)
-  level           Int      @default(1)
-  currentXp       BigInt   @default(0) @map("current_xp")
-  energy          Int      @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
-  maxEnergy       Int      @default(100) @map("max_energy")
-  inventoryCapacity Int    @default(30) @map("inventory_capacity") // Ô túi; nâng +5 tới 50 (task 36)
+  level             Int       @default(1)
+  currentXp         BigInt    @default(0) @map("current_xp")
+  energy            Int       @default(100) // 0-100: làm việc trừ điểm, ăn uống hồi điểm
+  maxEnergy         Int       @default(100) @map("max_energy")
+  inventoryCapacity Int       @default(30) @map("inventory_capacity") // Ô túi; nâng +5 tới 50 (task 36)
   // Mốc tính hồi Thể lực tự nhiên; tách khỏi updated_at để cập nhật khác không làm mất phần đang hồi
   // Trần Thể lực từ ăn (PD-01): đã hồi bao nhiêu trong ngày game, mốc ngày, tiêu hóa tới khi nào
   foodEnergyToday   Int       @default(0) @map("food_energy_today")
   foodEnergyResetAt DateTime? @map("food_energy_reset_at")
   digestUntil       DateTime? @map("digest_until")
-  energyUpdatedAt DateTime @default(now()) @map("energy_updated_at")
-  reputation      Int      @default(0)
+  energyUpdatedAt   DateTime  @default(now()) @map("energy_updated_at")
+  reputation        Int       @default(0)
 
   // Giới hạn bữa mua ở Tiệm tiện lợi; reset_at = đầu ngày game (00:00 UTC+7) của lần đếm
   shopMealsToday   Int       @default(0) @map("shop_meals_today")
@@ -79,17 +79,18 @@ model Player {
   npcAffinity        NpcAffinity[]
   mails              Mail[]
   giftRedemptions    GiftCodeRedemption[]
-  friendsA           Friendship[]       @relation("FriendA")
-  friendsB           Friendship[]       @relation("FriendB")
-  blocking           PlayerBlock[]      @relation("Blocker")
-  blockedBy          PlayerBlock[]      @relation("Blocked")
-  farmVisitsOwned    FarmInteraction[]  @relation("FarmOwner")
-  farmVisitsMade     FarmInteraction[]  @relation("FarmActor")
+  friendsA           Friendship[]         @relation("FriendA")
+  friendsB           Friendship[]         @relation("FriendB")
+  blocking           PlayerBlock[]        @relation("Blocker")
+  blockedBy          PlayerBlock[]        @relation("Blocked")
+  farmVisitsOwned    FarmInteraction[]    @relation("FarmOwner")
+  farmVisitsMade     FarmInteraction[]    @relation("FarmActor")
   loginReward        LoginReward?
   collection         CollectionEntry[]
   titles             PlayerTitle[]
   guardDog           GuardDog?
   trees              TreeSlot[]
+  marketListings     MarketListing[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -163,6 +164,7 @@ enum LedgerReason {
   DOG_BUY
   DOG_FOOD
   TREE_BUY
+  MARKET_FEE
 }
 
 enum Currency {
@@ -285,23 +287,23 @@ model Home {
 }
 
 model FarmPlot {
-  id           String     @id @default(uuid())
-  homeId       String     @map("home_id")
-  home         Home       @relation(fields: [homeId], references: [id], onDelete: Cascade)
-  plotIndex    Int        @map("plot_index") // 0 đến 47 (tối đa 48 ô đất)
-  cropKey      String?    @map("crop_key")
-  plantedAt    DateTime?  @map("planted_at")
-  harvestDueAt DateTime?  @map("harvest_due_at")
-  hasBug       Boolean    @default(false) @map("has_bug")
-  hasWeed      Boolean    @default(false) @map("has_weed")
-  hasWater     Boolean    @default(false) @map("has_water")
-  status       PlotStatus @default(EMPTY)
-  fertilized   Boolean    @default(false) // đã bón phân vụ này (1 lần/vụ, PD-09)
+  id            String     @id @default(uuid())
+  homeId        String     @map("home_id")
+  home          Home       @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  plotIndex     Int        @map("plot_index") // 0 đến 47 (tối đa 48 ô đất)
+  cropKey       String?    @map("crop_key")
+  plantedAt     DateTime?  @map("planted_at")
+  harvestDueAt  DateTime?  @map("harvest_due_at")
+  hasBug        Boolean    @default(false) @map("has_bug")
+  hasWeed       Boolean    @default(false) @map("has_weed")
+  hasWater      Boolean    @default(false) @map("has_water")
+  status        PlotStatus @default(EMPTY)
+  fertilized    Boolean    @default(false) // đã bón phân vụ này (1 lần/vụ, PD-09)
   // Version config crops lúc gieo: thu hoạch dùng đúng số của lúc gieo dù Admin đã publish bản mới
-  configVersion Int?      @map("config_version")
+  configVersion Int?       @map("config_version")
   // Số đơn vị đã bị vặt trộm vụ này (PD-05); gieo mới thì về 0
-  stolenCount  Int        @default(0) @map("stolen_count")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  stolenCount   Int        @default(0) @map("stolen_count")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
 
   @@unique([homeId, plotIndex])
   @@map("farm_plots")
@@ -309,11 +311,11 @@ model FarmPlot {
 
 // Tiến độ nhiệm vụ: period_key = "once" (tân thủ, mốc khai hoang) hoặc ngày game YYYY-MM-DD (nhiệm vụ ngày)
 model QuestProgress {
-  id        String    @id @default(uuid())
-  playerId  String    @map("player_id")
-  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  questCode String    @map("quest_code")
-  periodKey String    @map("period_key")
+  id        String     @id @default(uuid())
+  playerId  String     @map("player_id")
+  player    Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  questCode String     @map("quest_code")
+  periodKey String     @map("period_key")
   progress  Int        @default(0)
   // Tiến độ từng mục tiêu của nhiệm vụ cốt truyện (nhiều mục tiêu); loại khác dùng progress
   steps     Int[]      @default([])
@@ -379,14 +381,14 @@ model Barn {
 }
 
 model Animal {
-  id             String    @id @default(uuid())
-  barnId         String    @map("barn_id")
-  barn           Barn      @relation(fields: [barnId], references: [id], onDelete: Cascade)
+  id             String        @id @default(uuid())
+  barnId         String        @map("barn_id")
+  barn           Barn          @relation(fields: [barnId], references: [id], onDelete: Cascade)
   species        AnimalSpecies
-  cycleStartedAt DateTime? @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
-  pendingCycles  Int       @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
-  configVersion  Int?      @map("config_version") // version config livestock của chu kỳ đang chạy
-  createdAt      DateTime  @default(now()) @map("created_at")
+  cycleStartedAt DateTime?     @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
+  pendingCycles  Int           @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
+  configVersion  Int?          @map("config_version") // version config livestock của chu kỳ đang chạy
+  createdAt      DateTime      @default(now()) @map("created_at")
 
   @@index([barnId])
   @@map("animals")
@@ -618,6 +620,51 @@ model FarmInteraction {
 
 // Giữ chân (M19, PD-26/27/29)
 // Quà đăng nhập cộng dồn: không đứt chuỗi khi nghỉ; dayIndex 0..6 rồi quay vòng
+// Chợ Trời (PD-14): mỗi quầy 1 loại đồ; lưu sẵn định nghĩa vật phẩm để trả lại qua Hộp thư khi hủy/hết hạn
+model MarketListing {
+  id              String   @id @default(uuid())
+  sellerId        String   @map("seller_id")
+  seller          Player   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  itemCode        String   @map("item_code")
+  itemName        String   @map("item_name")
+  itemType        ItemType @map("item_type")
+  // Giá NPC lúc treo: khung sàn/trần và cờ giao dịch giá trần tính theo số này
+  npcPrice        BigInt   @map("npc_price")
+  unitPrice       BigInt   @map("unit_price")
+  quantity        Int // số còn lại
+  initialQuantity Int      @map("initial_quantity")
+  // ACTIVE | SOLD | CANCELLED | EXPIRED
+  status          String   @default("ACTIVE")
+  expiresAt       DateTime @map("expires_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  trades MarketTrade[]
+
+  @@index([itemCode, status, unitPrice])
+  @@index([sellerId, status])
+  @@map("market_listings")
+}
+
+// Lịch sử mua; seller_id null = Quầy Bác Ba (NPC). flagged = cặp người giao dịch giá trần quá nhiều, chờ admin xem
+model MarketTrade {
+  id        String         @id @default(uuid())
+  listingId String?        @map("listing_id")
+  listing   MarketListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  buyerId   String         @map("buyer_id")
+  sellerId  String?        @map("seller_id")
+  itemCode  String         @map("item_code")
+  quantity  Int
+  unitPrice BigInt         @map("unit_price")
+  fee       BigInt         @default(0)
+  flagged   Boolean        @default(false)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@index([buyerId, createdAt])
+  @@index([buyerId, sellerId, createdAt])
+  @@map("market_trades")
+}
+
 // Vườn cây ăn quả (PD-10): mỗi loại 1 cây, ngoài 48 ô đất; quả để trên cây tối đa 1 lứa
 model TreeSlot {
   id          String   @id @default(uuid())

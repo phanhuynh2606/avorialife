@@ -24,6 +24,7 @@ import {
 import { SocialService } from "../src/modules/social/social.service";
 import { StealService } from "../src/modules/social/steal.service";
 import { TreesService } from "../src/modules/trees/trees.service";
+import { MarketService } from "../src/modules/market/market.service";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 import {
   RetentionService,
@@ -972,7 +973,10 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     const before = await gold();
     const r = await steal.stealFrom(playerId, owner.username, { plotIndex: 3 });
     if (r.caught) {
-      const fine = BigInt(Math.min(50 + 5 * 14, 200));
+      const { level } = await p.player.findUniqueOrThrow({
+        where: { id: playerId },
+      });
+      const fine = BigInt(Math.min(50 + 5 * level, 200));
       expect(before - (await gold())).toBe(fine);
       expect(
         (await p.wallet.findUniqueOrThrow({ where: { playerId: owner.id } }))
@@ -1047,6 +1051,84 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect(slot.readyAt.getTime() - now.getTime()).toBe(4 * 3600_000);
     expect(slot.stolenCount).toBe(0);
     await removeInventoryItem(p as any, playerId, "crop_starfruit", 5);
+    await p.account.delete({ where: { id: acc2.id } });
+  }, 60_000);
+
+  it("chợ trời: giá trong khung sàn/trần, mua một phần trừ phí 5% người bán, không mua của mình, hủy trả đồ qua Hộp thư; Quầy Bác Ba giới hạn/người", async () => {
+    const market = new MarketService(p, config, new QuestService(p, config));
+    const { data: inv } = await config.get("inventory");
+    const wheat = {
+      code: "crop_wheat",
+      name: "Lúa Mì",
+      type: "CROP" as const,
+      sellPriceGold: 5,
+    };
+    await addInventoryItem(p as any, playerId, wheat, 10, inv);
+    const wheatBefore = await countInventoryItem(p as any, playerId, "crop_wheat");
+    await expect(
+      market.list(playerId, { itemCode: "crop_wheat", quantity: 10, unitPrice: 11 }, "ml-0"),
+    ).rejects.toThrow(/từ 5 đến 10/);
+    const l = await market.list(
+      playerId,
+      { itemCode: "crop_wheat", quantity: 10, unitPrice: 10 },
+      "ml-1",
+    );
+    expect(await countInventoryItem(p as any, playerId, "crop_wheat")).toBe(
+      wheatBefore - 10,
+    );
+    await expect(market.buy(playerId, l.id, 1, "mb-self")).rejects.toThrow(
+      /chính mình/,
+    );
+
+    const acc2 = await p.account.create({
+      data: { email: `${tag}-m@t.dev`, passwordHash: "x" },
+    });
+    const buyer = await p.player.create({
+      data: {
+        accountId: acc2.id,
+        username: `${tag}m`.slice(0, 24),
+        displayName: "Người mua",
+        level: 8,
+      },
+    });
+    await p.wallet.create({ data: { playerId: buyer.id, gold: 1000n } });
+    const sellerBefore = await gold();
+    expect(await market.buy(buyer.id, l.id, 4, "mb-1")).toEqual({
+      itemCode: "crop_wheat",
+      quantity: 4,
+      paid: 40,
+    });
+    expect((await gold()) - sellerBefore).toBe(38n); // 40 − phí ceil(2)
+    await expect(market.buy(buyer.id, l.id, 7, "mb-2")).rejects.toThrow(
+      /không còn đủ/,
+    );
+    await market.cancel(playerId, l.id);
+    const box = await new MailService(p, config).list(playerId);
+    expect(box[0]).toMatchObject({ kind: "MARKET" });
+
+    const stall = await market.npcStall(buyer.id);
+    expect(stall).toHaveLength(5);
+    const item = stall[0]!;
+    await market.npcBuy(buyer.id, item.code, 5, "npc-1");
+    await expect(market.npcBuy(buyer.id, item.code, 1, "npc-2")).rejects.toThrow(
+      /tối đa 5/,
+    );
+
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`,
+    );
+    await p.$executeRaw`DELETE FROM ledger_entries WHERE transaction_id IN (SELECT id FROM ledger_transactions WHERE player_id=${buyer.id})`;
+    await p.$executeRaw`DELETE FROM ledger_transactions WHERE player_id=${buyer.id}`;
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`,
+    );
+    await p.$executeRawUnsafe(
+      `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
+    );
+    await p.marketTrade.deleteMany({ where: { buyerId: buyer.id } });
     await p.account.delete({ where: { id: acc2.id } });
   }, 60_000);
 

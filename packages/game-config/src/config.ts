@@ -421,6 +421,25 @@ const SocialSchema = z.object({
   giftMaxQuantity: pos,
 });
 
+// Chợ Trời (PD-14): giá theo bội số giá bán NPC; phí người bán trả khi bán được, bị đốt
+const MarketSchema = z.object({
+  unlockLevel: pos,
+  stalls: z.array(z.object({ level: pos, count: pos })).min(1),
+  maxQuantity: pos,
+  listingHours: pos,
+  floorRatio: z.number().positive(),
+  ceilRatio: z.number().positive(),
+  feeRatio: z.number().min(0).max(1),
+  buysPerDay: pos,
+  flagCeilTradesPerPair: pos,
+  itemTypes: z.array(z.enum(["CROP", "FOOD", "MATERIAL"])).min(1),
+  npc: z.object({
+    itemsPerDay: pos,
+    priceRatio: z.number().positive(),
+    perPlayerPerItem: pos,
+  }),
+});
+
 // Vườn cây ăn quả (PD-10). source: default = có sẵn khi đủ cấp, buy = mua cây giống, story = thưởng cốt truyện
 const TreeSchema = z.object({
   code: z.string().min(1),
@@ -522,6 +541,7 @@ export const CONFIG_SCHEMAS = {
   retention: RetentionSchema,
   steal: StealSchema,
   trees: TreesSchema,
+  market: MarketSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

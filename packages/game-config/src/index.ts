@@ -603,6 +603,23 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     giftReceivePerDay: 10,
     giftMaxQuantity: 5,
   },
+  // PD-14: quầy 4 (Lv 8) → 6 (Lv 15); Quầy Bác Ba bán 5 món/ngày giá 1,5×
+  market: {
+    unlockLevel: 8,
+    stalls: [
+      { level: 8, count: 4 },
+      { level: 15, count: 6 },
+    ],
+    maxQuantity: 99,
+    listingHours: 48,
+    floorRatio: 1,
+    ceilRatio: 2,
+    feeRatio: 0.05,
+    buysPerDay: 50,
+    flagCeilTradesPerPair: 5,
+    itemTypes: ["CROP", "FOOD", "MATERIAL"],
+    npc: { itemsPerDay: 5, priceRatio: 1.5, perPlayerPerItem: 5 },
+  },
   // PD-10: Khế có sẵn từ Lv 5, Táo/Cam mua cây giống, Cây Vàng thưởng S20
   trees: {
     harvestEnergy: 2,
