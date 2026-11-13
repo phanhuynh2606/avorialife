@@ -10,8 +10,11 @@ tsc.stdout.on("data", (chunk) => {
   process.stdout.write(chunk);
   // Chỉ chạy server sau lần build đầu xong, tránh đọc dist đang ghi dở; sau đó node --watch tự khởi động lại
   if (!server && /Found 0 errors/.test(chunk.toString()))
-    server = spawn("node --watch-path=dist dist/main.js", {
-      stdio: "inherit",
-      shell: true,
-    });
+    server = spawn(
+      "node --env-file-if-exists=../../.env --watch-path=dist dist/main.js",
+      {
+        stdio: "inherit",
+        shell: true,
+      },
+    );
 });

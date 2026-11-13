@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Headers,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
@@ -141,12 +142,15 @@ export class SocialController {
     return this.stealing.dog(u.playerId);
   }
 
-  @Post(`${ApiRoutes.SOCIAL.DOG}/:action(buy|feed|upgrade)`)
+  // Express 5 bỏ regex trong đường dẫn (":action(buy|…)" làm API không khởi động): kiểm tra action trong handler
+  @Post(`${ApiRoutes.SOCIAL.DOG}/:action`)
   public async dogAction(
     @CurrentUser() u: JwtPayload,
-    @Param("action") action: "buy" | "feed" | "upgrade",
+    @Param("action") action: string,
     @Headers("idempotency-key") key?: string,
   ) {
+    if (action !== "buy" && action !== "feed" && action !== "upgrade")
+      throw new NotFoundException(`Không có thao tác chó canh: ${action}`);
     return this.stealing.dogAction(
       u.playerId,
       action,
