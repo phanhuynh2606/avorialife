@@ -1,3 +1,6 @@
+export { ChickenCoop, type CoopTier } from "./coop";
+export { House, type HouseLevel } from "./house";
+export { FARM, Yard } from "./farm";
 export { GameCanvas, rendererInfo } from "./GameCanvas";
 export {
   createGameBridge,
@@ -6,14 +9,12 @@ export {
   type GameEvent,
 } from "./bridge";
 export {
-  House,
   Post,
   QUALITY,
   type Quality,
   type Light,
   Sky,
   StarfruitTree,
-  Yard,
   lightAt,
   vnHour,
 } from "./world";

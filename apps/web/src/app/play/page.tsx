@@ -26,6 +26,7 @@ export default function PlayPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inventory, setInventory] = useState(false);
+  const [guest, setGuest] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -39,20 +40,22 @@ export default function PlayPage() {
     }
   }, [router]);
 
-  // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh, hết phiên thì về đăng nhập
+  // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh.
+  // shortcut: chưa có phiên thì vào xem cảnh 3D dạng khách (không HUD), bỏ khi mở chơi thật — trả lại router.replace("/login").
   useEffect(() => {
-    refreshSession().then((ok) => (ok ? load() : router.replace("/login")));
-  }, [load, router]);
+    refreshSession().then((ok) => (ok ? load() : setGuest(true)));
+  }, [load]);
 
   // Thể lực hồi theo thời gian: cập nhật mỗi phút và khi quay lại tab
   useEffect(() => {
+    if (guest) return;
     const id = setInterval(load, 60_000);
     window.addEventListener("focus", load);
     return () => {
       clearInterval(id);
       window.removeEventListener("focus", load);
     };
-  }, [load]);
+  }, [load, guest]);
 
   const closeInventory = useCallback(() => setInventory(false), []);
 
@@ -70,6 +73,7 @@ export default function PlayPage() {
         <Hud
           profile={profile}
           bridge={bridge}
+          inventoryOpen={inventory}
           onInventory={() => setInventory(true)}
           onLogout={async () => {
             await logout();
@@ -78,7 +82,7 @@ export default function PlayPage() {
         />
       )}
       {inventory && <InventoryPanel onClose={closeInventory} />}
-      {!profile && (
+      {!profile && !guest && (
         <div
           style={{
             position: "absolute",

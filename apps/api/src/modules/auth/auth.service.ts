@@ -156,14 +156,13 @@ export class AuthService {
     };
   }
 
-  /** Tên đăng nhập còn trống không (màn đăng ký kiểm tra ngay khi gõ); sai luật thì nêu lý do. */
-  public async usernameAvailable(raw: string) {
-    const parsed = RegisterRequestSchema.shape.username.safeParse(raw);
+  /** Tên nhân vật còn trống không (màn đăng ký kiểm tra ngay khi gõ); sai luật thì nêu lý do. */
+  public async displayNameAvailable(raw: string) {
+    const parsed = RegisterRequestSchema.shape.displayName.safeParse(raw);
     if (!parsed.success)
       return { available: false, reason: parsed.error.issues[0]!.message };
-    // Username lưu chữ thường lúc đăng ký nên so chữ thường
-    const taken = await this.prisma.player.findUnique({
-      where: { username: parsed.data.toLowerCase().trim() },
+    const taken = await this.prisma.player.findFirst({
+      where: { displayName: { equals: parsed.data, mode: "insensitive" } },
       select: { id: true },
     });
     return taken

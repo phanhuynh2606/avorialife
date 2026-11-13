@@ -12,6 +12,9 @@ import React, {
 } from "react";
 import * as THREE from "three/webgpu";
 import {
+  ChickenCoop,
+  type CoopTier,
+  type HouseLevel,
   House,
   Post,
   QUALITY,
@@ -19,6 +22,7 @@ import {
   Sky,
   StarfruitTree,
   Yard,
+  FARM,
   lightAt,
   vnHour,
 } from "@avoria/game-client";
@@ -43,12 +47,12 @@ const HIGH_VIEW: [number, number, number, number, number, number] = [
   16, 13, 16, 0, 0, 0,
 ];
 
-// Lưới đất 8 × 6 = 48 ô (tối đa ở Lv 20), cách nhau 1,1 m; giai đoạn cố định để so sánh
-const PLOTS = Array.from({ length: 48 }, (_, i) => ({
-  x: (i % 8) * 1.1 - 0.85,
-  z: Math.floor(i / 8) * 1.1 - 1.75,
-  stage: (i * 3 + Math.floor(i / 8)) % STAGES.length,
-  watered: i % 3 === 0,
+// Lab mở sẵn 30/48 ô để xem cả ô trồng, ô cỏ chưa mua và biển MUA; giai đoạn cố định để so sánh
+const UNLOCKED = 30;
+const PLOTS = FARM.plots.slice(0, UNLOCKED).map(([x, z], i) => ({
+  x,
+  z,
+  stage: (i * 3 + Math.floor(i / 6)) % STAGES.length,
   turn: ((i * 37) % 4) * (Math.PI / 2),
 }));
 
@@ -93,18 +97,10 @@ function Instanced({
   );
 }
 
-// Ô đất có tâm ở mặt trên, thân dày 0,14 m nằm dưới: nâng cả vườn lên cho đất nổi khỏi cỏ
+// Cây đứng trên mặt ô đất đắp cao 0,14 m của Yard
 function Farm() {
   return (
-    <group position-y={0.12}>
-      <Instanced
-        url={`${CF}/Props/Prop_Soil_Tile.glb`}
-        at={PLOTS.filter((p) => !p.watered)}
-      />
-      <Instanced
-        url={`${CF}/Props/Prop_Soil_Tile_Watered.glb`}
-        at={PLOTS.filter((p) => p.watered)}
-      />
+    <group position-y={0.14}>
       {STAGES.map((s, i) => (
         <Instanced
           key={s}
@@ -267,6 +263,9 @@ export default function StyleLab() {
   const [forceGL, setForceGL] = useState(false);
   const [backend, setBackend] = useState("…");
   const [crowd, setCrowd] = useState(30);
+  // Xem trước hình nâng cấp: nhà cấp 1–3 (HOME_CONFIG), chuồng gà bậc 1–3 (CHICKEN.tiers)
+  const [houseLvl, setHouseLvl] = useState<HouseLevel>(1);
+  const [coopTier, setCoopTier] = useState<CoopTier>(1);
   const [cam, setCam] = useState<CamMode>("Trên cao");
   const [bench, setBench] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
@@ -339,7 +338,7 @@ export default function StyleLab() {
           return r as never;
         }}
       >
-        <fog attach="fog" args={[L.fog, 40, 160]} />
+        <fog attach="fog" args={[L.fog, 70, 280]} />
         <Sky sun={L.sun} />
         <hemisphereLight args={["#ffffff", "#7a9a5a", L.hemi]} />
         <directionalLight
@@ -358,9 +357,10 @@ export default function StyleLab() {
         <React.Suspense fallback={null}>
           <Farm />
         </React.Suspense>
-        <Yard />
-        <House />
-        <StarfruitTree />
+        <Yard unlocked={UNLOCKED} houseLevel={houseLvl} />
+        <House position={FARM.house} level={houseLvl} />
+        <StarfruitTree position={FARM.tree} scale={1.7} />
+        <ChickenCoop position={FARM.coop} tier={coopTier} />
         <Crowd count={Math.max(crowd, 1)} lead={lead} />
         {/* CameraControls ghi đè camera mỗi khung hình kể cả khi tắt, nên chỉ gắn ở góc trên cao */}
         {cam === "Trên cao" && (
@@ -446,6 +446,18 @@ export default function StyleLab() {
           <span style={chip}>
             Đang chạy: <b>{backend}</b>
           </span>
+        </div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          {([1, 2, 3] as HouseLevel[]).map((n) => (
+            <button key={n} style={btn(houseLvl === n)} onClick={() => setHouseLvl(n)}>
+              Nhà cấp {n}
+            </button>
+          ))}
+          {([1, 2, 3] as CoopTier[]).map((n) => (
+            <button key={n} style={btn(coopTier === n)} onClick={() => setCoopTier(n)}>
+              Chuồng gà bậc {n}
+            </button>
+          ))}
         </div>
         <div
           style={{

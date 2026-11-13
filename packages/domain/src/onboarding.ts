@@ -124,6 +124,8 @@ export interface CreatePlayerData {
 export interface PlayerOnboardingRepository {
   findByEmail(email: string): Promise<AccountEntity | null>;
   findByUsername(username: string): Promise<PlayerEntity | null>;
+  /** So khớp không phân biệt hoa thường: "Ông Tư" và "ông tư" coi là trùng. */
+  findByDisplayName(displayName: string): Promise<PlayerEntity | null>;
   createPlayerWithOnboarding(
     data: CreatePlayerData,
   ): Promise<OnboardedPlayerResult>;
@@ -142,10 +144,23 @@ export interface RegisterPlayerCommand {
 }
 
 export class ConflictError extends DomainError {
-  constructor(message: string, field: "email" | "username") {
+  constructor(message: string, field: "email" | "username" | "displayName") {
     super(message, "CONFLICT_ERROR", { field });
     this.name = "ConflictError";
   }
+}
+
+/** Phần chữ của ID: bỏ dấu tiếng Việt, chỉ giữ a-z0-9, tối đa 16 ký tự; tránh tiền tố npc_ dành cho vườn NPC. */
+export function usernameBase(displayName: string): string {
+  const base = displayName
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 16);
+  if (!base) return "player";
+  return base.startsWith("npc") ? `p${base}`.slice(0, 16) : base;
 }
 
 export class RegisterPlayerUseCase {
@@ -154,12 +169,22 @@ export class RegisterPlayerUseCase {
     private readonly hasher: PasswordHasher,
   ) {}
 
+  /** ID công khai tự sinh: tên bỏ dấu + 4 số (vd. ongtu_4821), thử lại khi trùng. */
+  private async freeUsername(displayName: string): Promise<string> {
+    const base = usernameBase(displayName);
+    for (let i = 0; i < 8; i++) {
+      const candidate = `${base}_${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!(await this.repository.findByUsername(candidate))) return candidate;
+    }
+    throw new ConflictError("Chưa tạo được ID, thử lại", "username");
+  }
+
   public async execute(
     command: RegisterPlayerCommand,
   ): Promise<OnboardedPlayerResult> {
-    const { email, password, username, displayName } = command.request;
+    const { email, password } = command.request;
     const normalizedEmail = email.toLowerCase().trim();
-    const normalizedUsername = username.toLowerCase().trim();
+    const displayName = command.request.displayName.trim();
 
     // 1. Kiểm tra email duy nhất
     const existingEmail = await this.repository.findByEmail(normalizedEmail);
@@ -167,12 +192,11 @@ export class RegisterPlayerUseCase {
       throw new ConflictError("Email đã được sử dụng", "email");
     }
 
-    // 2. Kiểm tra username duy nhất
-    const existingUsername =
-      await this.repository.findByUsername(normalizedUsername);
-    if (existingUsername) {
-      throw new ConflictError("Username đã tồn tại", "username");
+    // 2. Tên nhân vật là duy nhất toàn server
+    if (await this.repository.findByDisplayName(displayName)) {
+      throw new ConflictError("Tên nhân vật đã có người dùng", "displayName");
     }
+    const username = await this.freeUsername(displayName);
 
     // 3. Hash mật khẩu an toàn
     const passwordHash = await this.hasher.hash(password);
@@ -186,8 +210,8 @@ export class RegisterPlayerUseCase {
         passwordHash,
       },
       player: {
-        username: normalizedUsername,
-        displayName: displayName.trim(),
+        username,
+        displayName,
         level: STARTING_STATE.LEVEL,
         currentXp: 0n,
         energy: STARTING_STATE.ENERGY,

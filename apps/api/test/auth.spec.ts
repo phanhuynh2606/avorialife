@@ -34,8 +34,8 @@ const prisma = {
         : null,
   },
   player: {
-    findUnique: async ({ where }: any) =>
-      where.username === "batu" ? { id: "p" } : null,
+    findFirst: async ({ where }: any) =>
+      where.displayName.equals.toLowerCase() === "bà tư" ? { id: "p" } : null,
   },
 } as any;
 const hasher = { compare: async (p: string) => p === "dung-mat-khau" } as any;
@@ -48,7 +48,7 @@ const auth = new AuthService(
   redis,
 );
 
-describe("Đăng nhập & tên đăng nhập", () => {
+describe("Đăng nhập & tên nhân vật", () => {
   it("sai mật khẩu thì không lộ tài khoản bị khóa; đúng mật khẩu mới nói rõ cấm hay tạm khóa", async () => {
     await expect(
       auth.login({ email: "ban@x.vn", password: "sai" }),
@@ -61,17 +61,16 @@ describe("Đăng nhập & tên đăng nhập", () => {
     ).rejects.toThrow(/tạm khóa/);
   });
 
-  it("kiểm tra tên: sai luật nêu lý do, trùng không phân biệt hoa thường, còn trống thì available", async () => {
-    expect(await auth.usernameAvailable("ab")).toEqual({
+  it("kiểm tra tên nhân vật: sai luật nêu lý do, trùng không phân biệt hoa thường, còn trống thì available", async () => {
+    expect(await auth.displayNameAvailable(" a ")).toEqual({
       available: false,
-      reason: "Tên đăng nhập cần ít nhất 3 ký tự",
+      reason: "Tên nhân vật cần ít nhất 2 ký tự",
     });
-    expect((await auth.usernameAvailable("npc_ba")).available).toBe(false);
-    expect(await auth.usernameAvailable("BaTu")).toEqual({
+    expect(await auth.displayNameAvailable("BÀ TƯ")).toEqual({
       available: false,
       reason: "Tên này đã có người dùng",
     });
-    expect(await auth.usernameAvailable("tu_moi")).toEqual({ available: true });
+    expect(await auth.displayNameAvailable("Ông Năm")).toEqual({ available: true });
   });
 
   it("đăng nhập: refresh token chỉ vào cookie httpOnly, không nằm trong body (ADR-043)", async () => {

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   validatePlayerMovement,
   RegisterPlayerUseCase,
+  usernameBase,
   ConflictError,
 } from "../src/index";
 
@@ -51,6 +52,13 @@ describe("Domain: RegisterPlayerUseCase", () => {
       async findByUsername(u: string) {
         return store.players.find((p: any) => p.username === u) || null;
       },
+      async findByDisplayName(n: string) {
+        return (
+          store.players.find(
+            (p: any) => p.displayName.toLowerCase() === n.toLowerCase(),
+          ) || null
+        );
+      },
       async createPlayerWithOnboarding(data: any) {
         return {
           account: { id: "acc_1", email: data.account.email, status: "ACTIVE" },
@@ -89,14 +97,39 @@ describe("Domain: RegisterPlayerUseCase", () => {
       request: {
         email: "  Newbie@Avoria.Life  ",
         password: "password123",
-        username: "  farmer_01  ",
-        displayName: "Tân Thủ",
+        displayName: "  Tân Thủ  ",
       },
     });
 
     expect(result.account.email).toBe("newbie@avoria.life");
-    expect(result.player.username).toBe("farmer_01");
+    // ID tự sinh: tên bỏ dấu + 4 số
+    expect(result.player.username).toMatch(/^tanthu_\d{4}$/);
+    expect(result.player.displayName).toBe("Tân Thủ");
     expect(result.player.reputation).toBe(0);
     expect(result.home.initialPlotsCount).toBe(6);
+  });
+
+  it("tên nhân vật trùng (không phân biệt hoa thường) thì báo lỗi theo trường displayName", async () => {
+    const repo = {
+      findByEmail: async () => null,
+      findByUsername: async () => null,
+      findByDisplayName: async (n: string) =>
+        n.toLowerCase() === "ông tư" ? { id: "p" } : null,
+    };
+    const useCase = new RegisterPlayerUseCase(repo as any, { hash: async () => "h" });
+    await expect(
+      useCase.execute({
+        request: { email: "a@b.vn", password: "password123", displayName: "Ông Tư" },
+      }),
+    ).rejects.toMatchObject({ message: "Tên nhân vật đã có người dùng" });
+  });
+});
+
+describe("Domain: usernameBase", () => {
+  it("bỏ dấu tiếng Việt, đ→d, cắt 16 ký tự, tránh tiền tố npc", () => {
+    expect(usernameBase("Đỗ Thị Hằng")).toBe("dothihang");
+    expect(usernameBase("Nguyễn Văn Thành Long Lanh")).toBe("nguyenvanthanhlo");
+    expect(usernameBase("npc bà")).toBe("pnpcba");
+    expect(usernameBase("🌿🌿")).toBe("player");
   });
 });

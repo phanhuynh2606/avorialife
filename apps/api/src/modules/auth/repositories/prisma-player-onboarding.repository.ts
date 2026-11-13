@@ -30,9 +30,22 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
   }
 
   public async findByUsername(username: string): Promise<PlayerEntity | null> {
-    const player = await this.prisma.player.findUnique({
-      where: { username },
-    });
+    return this.toPlayer(
+      await this.prisma.player.findUnique({ where: { username } }),
+    );
+  }
+
+  public async findByDisplayName(
+    displayName: string,
+  ): Promise<PlayerEntity | null> {
+    return this.toPlayer(
+      await this.prisma.player.findFirst({
+        where: { displayName: { equals: displayName, mode: "insensitive" } },
+      }),
+    );
+  }
+
+  private toPlayer(player: Prisma.PlayerGetPayload<object> | null): PlayerEntity | null {
     if (!player) return null;
 
     return {
@@ -186,17 +199,16 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
   }
 }
 
-// Hai đăng ký cùng email/username lọt qua bước kiểm tra trước: UNIQUE chặn (P2002), trả 409 thay vì 500
+// Hai đăng ký cùng email/tên nhân vật/ID lọt qua bước kiểm tra trước: UNIQUE chặn (P2002), trả 409 thay vì 500
 function toConflict(error: unknown): never {
   const e = error as { code?: string; meta?: { target?: string[] | string } };
   if (e.code === "P2002") {
-    const field = String(e.meta?.target ?? "").includes("username")
-      ? "username"
-      : "email";
-    throw new ConflictError(
-      field === "email" ? "Email đã được sử dụng" : "Username đã tồn tại",
-      field,
-    );
+    const target = String(e.meta?.target ?? "");
+    if (target.includes("display_name"))
+      throw new ConflictError("Tên nhân vật đã có người dùng", "displayName");
+    if (target.includes("username"))
+      throw new ConflictError("Chưa tạo được ID, thử lại", "username");
+    throw new ConflictError("Email đã được sử dụng", "email");
   }
   throw error;
 }

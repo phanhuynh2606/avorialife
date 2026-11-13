@@ -620,7 +620,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: { email: `${code}@t.dev`, passwordHash: "x" },
     });
     const p2 = await p.player.create({
-      data: { accountId: acc2.id, username: `${code}b`, displayName: "b" },
+      data: { accountId: acc2.id, username: `${code}b`, displayName: `${code}b` },
     });
     await gift.create({ code: `${code}L`, rewards: { xu: 1 }, maxUses: 1 });
     const results = await Promise.allSettled([
@@ -806,7 +806,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: {
         accountId: acc2.id,
         username: `${tag}f`.slice(0, 24),
-        displayName: "Bạn",
+        displayName: `Bạn ${tag}`,
         level: 5,
       },
     });
@@ -910,7 +910,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: {
         accountId: acc2.id,
         username: `${tag}s`.slice(0, 24),
-        displayName: "Chủ vườn",
+        displayName: `Chủ vườn ${tag}`,
         level: 11,
       },
     });
@@ -1024,7 +1024,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: {
         accountId: acc2.id,
         username: `${tag}t`.slice(0, 24),
-        displayName: "Kẻ trộm",
+        displayName: `Kẻ trộm ${tag}`,
         level: 11,
       },
     });
@@ -1095,7 +1095,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: {
         accountId: acc2.id,
         username: `${tag}m`.slice(0, 24),
-        displayName: "Người mua",
+        displayName: `Người mua ${tag}`,
         level: 8,
       },
     });

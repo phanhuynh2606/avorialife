@@ -11,6 +11,7 @@ const font = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: "Avoria Life",
+  icons: { icon: "/brand/logo.webp", apple: "/brand/logo.webp" },
   description:
     "Trồng trọt, chăn nuôi và sống cùng hàng xóm trong một xóm vườn 3D ngay trên trình duyệt",
 };

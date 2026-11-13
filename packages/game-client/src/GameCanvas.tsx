@@ -1,18 +1,19 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // shortcut: chỉ dựng sân vườn + nhà + người chơi đứng yên; đất/cây theo API ở task 18, di chuyển ở task 22/23.
+import { ChickenCoop } from "./coop";
+import { House } from "./house";
+import { FARM, Yard } from "./farm";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { GameBridge } from "./bridge";
 import {
-  House,
   Post,
   QUALITY,
   type Quality,
   Sky,
   StarfruitTree,
-  Yard,
   lightAt,
   vnHour,
 } from "./world";
@@ -61,7 +62,7 @@ function Report({ bridge }: { bridge: GameBridge }) {
 /** Người chơi tạm: cao 1,6 m, ~5 đầu (Art Bible trang 29). */
 function Player() {
   return (
-    <group position={[-2, 0, 4]}>
+    <group position={FARM.spawn}>
       <mesh position={[0, 0.64, 0]} castShadow>
         <capsuleGeometry args={[0.2, 0.86, 4, 12]} />
         <meshStandardMaterial color="#d9915b" roughness={0.8} />
@@ -116,7 +117,7 @@ export function GameCanvas({
         return r as never;
       }}
     >
-      <fog attach="fog" args={[L.fog, 40, 160]} />
+      <fog attach="fog" args={[L.fog, 70, 280]} />
       <Sky sun={L.sun} />
       <hemisphereLight args={["#ffffff", "#7a9a5a", L.hemi]} />
       <directionalLight
@@ -133,8 +134,9 @@ export function GameCanvas({
         shadow-bias={-0.0004}
       />
       <Yard />
-      <House />
-      <StarfruitTree />
+      <House position={FARM.house} />
+      <StarfruitTree position={FARM.tree} scale={1.7} />
+      <ChickenCoop position={FARM.coop} />
       <Player />
       <CameraControls
         minDistance={4}

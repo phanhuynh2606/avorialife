@@ -1,7 +1,7 @@
 import Link from "next/link";
 import React from "react";
 
-/** Khung chung màn đăng nhập/đăng ký: nền trời–ruộng, bảng giữa màn hình, link chuyển qua lại. */
+/** Khung chung màn đăng nhập/đăng ký: logo chữ website_wordmark trên nền trắng, bảng nằm dưới logo, link chuyển qua lại. */
 export function AuthShell({
   title,
   subtitle,
@@ -18,34 +18,31 @@ export function AuthShell({
       style={{
         minHeight: "100dvh",
         display: "grid",
-        placeItems: "center",
+        // minmax(0,1fr): logo rộng không kéo cột vượt màn hình điện thoại
+        gridTemplateColumns: "minmax(0, 1fr)",
+        justifyItems: "center",
+        alignContent: "center",
+        gap: 16,
         padding: "24px 16px",
-        background:
-          "linear-gradient(180deg, var(--bg-sky) 0%, #e8f0d8 55%, var(--bg-field) 55.2%, #7fa64a 100%)",
+        background: "#fefefe", // trùng nền liền của website_wordmark để ảnh hòa vào trang
       }}
     >
+      <Link href="/" style={{ width: "100%", maxWidth: 560 }}>
+        <img src="/brand/website_wordmark.webp" alt="Avoria Life" style={{ width: "100%", height: "auto", display: "block" }} />
+      </Link>
       <div
         className="panel"
         style={{
           width: "100%",
           maxWidth: 420,
-          padding: 24,
+          padding: "20px 14px",
+          borderRadius: 34,
           display: "grid",
           gap: 18,
         }}
       >
-        <header style={{ display: "grid", gap: 4 }}>
-          <Link
-            href="/"
-            style={{
-              color: "var(--gold)",
-              fontWeight: 700,
-              textDecoration: "none",
-            }}
-          >
-            🌿 Avoria Life
-          </Link>
-          <h1 style={{ margin: 0, fontSize: 24 }}>{title}</h1>
+        <header style={{ display: "grid", gap: 4, padding: "0 16px" }}>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: 0.38 }}>{title}</h1>
           <p style={{ margin: 0, color: "var(--text-dim)", fontSize: 14 }}>
             {subtitle}
           </p>
@@ -65,36 +62,35 @@ export function AuthShell({
   );
 }
 
+// Con mắt (hiện) / con mắt gạch (ẩn), nét 1.8 theo màu chữ
+const EYE = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z";
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <path d={EYE} />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
+/** Ô mật khẩu có nút con mắt kính bên phải để hiện/ẩn. */
 export function PasswordInput(
   props: React.InputHTMLAttributes<HTMLInputElement>,
 ) {
   const [show, setShow] = React.useState(false);
   return (
     <div style={{ position: "relative" }}>
-      <input
-        {...props}
-        type={show ? "text" : "password"}
-        style={{ width: "100%", paddingRight: 64 }}
-      />
+      <input {...props} type={show ? "text" : "password"} style={{ paddingRight: 56 }} />
       <button
         type="button"
+        className="btn btn-icon"
         onClick={() => setShow(!show)}
         aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-        style={{
-          position: "absolute",
-          right: 4,
-          top: 4,
-          bottom: 4,
-          padding: "0 10px",
-          border: 0,
-          borderRadius: 8,
-          background: "transparent",
-          color: "var(--text-dim)",
-          cursor: "pointer",
-          fontSize: 13,
-        }}
+        aria-pressed={show}
+        style={{ position: "absolute", right: 4, top: 4, width: 44, minHeight: 44, color: "var(--text-dim)" }}
       >
-        {show ? "Ẩn" : "Hiện"}
+        <EyeIcon off={!show} />
       </button>
     </div>
   );

@@ -82,9 +82,9 @@ export class AuthController {
     return withCookie(res, await this.authService.refreshToken(token));
   }
 
-  @Get(ApiRoutes.AUTH.USERNAME_AVAILABLE)
-  public async usernameAvailable(@Query("username") username = "") {
-    return await this.authService.usernameAvailable(username);
+  @Get(ApiRoutes.AUTH.DISPLAY_NAME_AVAILABLE)
+  public async displayNameAvailable(@Query("name") name = "") {
+    return await this.authService.displayNameAvailable(name);
   }
 
   @Post(ApiRoutes.AUTH.LOGOUT)

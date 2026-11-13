@@ -4,16 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
-import { ApiError, register, usernameAvailable } from "../../lib/api";
+import { ApiError, displayNameAvailable, register } from "../../lib/api";
 
 // Luật hiện sẵn trước khi gõ và tick dần khi đạt (bài học Avatar); khớp RegisterRequestSchema ở API
-const USERNAME_RULES = [
-  { text: "3–24 ký tự", ok: (v: string) => v.length >= 3 && v.length <= 24 },
-  {
-    text: "Chỉ chữ không dấu, số và dấu _",
-    ok: (v: string) => v.length > 0 && /^[a-zA-Z0-9_]+$/.test(v),
-  },
-];
 const PASSWORD_RULES = [
   {
     text: "Ít nhất 8 ký tự",
@@ -51,23 +44,22 @@ type Check = { state: "idle" | "checking" | "ok" | "bad"; text: string };
 export default function RegisterPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [check, setCheck] = useState<Check>({ state: "idle", text: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const usernameRulesOk = USERNAME_RULES.every((r) => r.ok(username));
+  const nameRulesOk = NAME_RULES.every((r) => r.ok(displayName));
 
-  // Kiểm tra tên trùng ngay khi gõ: chờ người chơi ngừng gõ 400 ms, bỏ kết quả cũ nếu tên đã đổi
+  // Tên nhân vật là duy nhất: kiểm tra trùng ngay khi gõ: chờ người chơi ngừng gõ 400 ms, bỏ kết quả cũ nếu tên đã đổi
   useEffect(() => {
-    if (!usernameRulesOk) return setCheck({ state: "idle", text: "" });
+    if (!nameRulesOk) return setCheck({ state: "idle", text: "" });
     setCheck({ state: "checking", text: "Đang kiểm tra…" });
     let stale = false;
     const id = setTimeout(async () => {
       try {
-        const r = await usernameAvailable(username);
+        const r = await displayNameAvailable(displayName.trim());
         if (!stale)
           setCheck(
             r.available
@@ -86,14 +78,13 @@ export default function RegisterPage() {
       stale = true;
       clearTimeout(id);
     };
-  }, [username, usernameRulesOk]);
+  }, [displayName, nameRulesOk]);
 
   const ready =
     EMAIL_OK(email) &&
-    usernameRulesOk &&
+    nameRulesOk &&
     check.state !== "bad" &&
-    PASSWORD_RULES.every((r) => r.ok(password)) &&
-    NAME_RULES.every((r) => r.ok(displayName));
+    PASSWORD_RULES.every((r) => r.ok(password));
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -102,7 +93,6 @@ export default function RegisterPage() {
     try {
       await register({
         email: email.trim(),
-        username,
         displayName: displayName.trim(),
         password,
       });
@@ -150,36 +140,18 @@ export default function RegisterPage() {
         </div>
 
         <div className="field">
-          <label htmlFor="username">Tên đăng nhập</label>
-          <input
-            id="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={username}
-            onChange={(e) => setUsername(e.target.value.trim())}
-            aria-invalid={check.state === "bad"}
-            aria-describedby="username-check"
-          />
-          <Rules rules={USERNAME_RULES} value={username} />
-          <span
-            id="username-check"
-            className="hint"
-            aria-live="polite"
-            data-tone={check.state}
-          >
-            {check.text}
-          </span>
-        </div>
-
-        <div className="field">
           <label htmlFor="displayName">Tên nhân vật</label>
           <input
             id="displayName"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
+            aria-invalid={check.state === "bad"}
+            aria-describedby="name-check"
           />
           <Rules rules={NAME_RULES} value={displayName} />
+          <span id="name-check" className="hint" aria-live="polite" data-tone={check.state}>
+            {check.text}
+          </span>
         </div>
 
         <div className="field">

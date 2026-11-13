@@ -94,7 +94,6 @@ export async function login(email: string, password: string) {
 export async function register(body: {
   email: string;
   password: string;
-  username: string;
   displayName: string;
 }) {
   const d = await send("v1/auth/register", {
@@ -109,9 +108,9 @@ export async function logout() {
   accessToken = null;
 }
 
-export function usernameAvailable(username: string) {
+export function displayNameAvailable(name: string) {
   return send(
-    `v1/auth/username-available?username=${encodeURIComponent(username)}`,
+    `v1/auth/display-name-available?name=${encodeURIComponent(name)}`,
   ) as Promise<{
     available: boolean;
     reason?: string;

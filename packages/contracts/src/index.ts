@@ -16,7 +16,7 @@ export const ApiRoutes = {
     REGISTER: "register",
     LOGIN: "login",
     REFRESH: "refresh",
-    USERNAME_AVAILABLE: "username-available",
+    DISPLAY_NAME_AVAILABLE: "display-name-available",
     LOGOUT: "logout",
   },
   CHARACTERS: {
@@ -136,23 +136,12 @@ export const RegisterRequestSchema = z.object({
     .string()
     .min(8, "Mật khẩu cần ít nhất 8 ký tự")
     .max(128, "Mật khẩu tối đa 128 ký tự"),
-  username: z
-    .string()
-    .min(3, "Tên đăng nhập cần ít nhất 3 ký tự")
-    .max(24, "Tên đăng nhập tối đa 24 ký tự")
-    .regex(
-      /^[a-zA-Z0-9_]+$/,
-      "Username chỉ được chứa chữ cái, số và dấu gạch dưới",
-    )
-    // Tiền tố npc_ dành cho vườn NPC (vd. vườn Bà Tư của nhiệm vụ S04)
-    .refine(
-      (u) => !u.toLowerCase().startsWith("npc_"),
-      "Username không được bắt đầu bằng npc_",
-    ),
   displayName: z
     .string()
+    .trim()
     .min(2, "Tên nhân vật cần ít nhất 2 ký tự")
     .max(32, "Tên nhân vật tối đa 32 ký tự"),
+  // ID công khai (username) do máy chủ tự sinh từ tên nhân vật, người chơi thấy sau khi đăng ký
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 

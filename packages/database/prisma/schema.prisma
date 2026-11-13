@@ -38,6 +38,7 @@ model Player {
   accountId   String  @unique @map("account_id")
   account     Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
   username    String  @unique
+  /// Duy nhất không phân biệt hoa thường: chỉ mục players_display_name_lower_key (migration 20261113150000)
   displayName String  @map("display_name")
 
   // Progression & Vitality Stats (unified single energy bar 0-100)
