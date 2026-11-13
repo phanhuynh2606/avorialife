@@ -1,12 +1,18 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
+  Query,
+  Req,
+  Res,
   UsePipes,
   HttpCode,
   HttpStatus,
   UseGuards,
+  UnauthorizedException,
 } from "@nestjs/common";
+import type { CookieOptions, Request, Response } from "express";
 import {
   RegisterRequest,
   RegisterRequestSchema,
@@ -19,6 +25,28 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { CurrentUser } from "./current-user.decorator";
 import { JwtPayload } from "./strategies/jwt.strategy";
+import { REFRESH_TOKEN_TTL_SECONDS } from "../../common/constants";
+
+// ADR-043: refresh token chỉ nằm trong cookie httpOnly (JS trang web không đọc được), access token giữ trong bộ nhớ
+const REFRESH_COOKIE = "avoria_rt";
+const cookieOptions = (): CookieOptions => ({
+  httpOnly: true,
+  sameSite: "strict",
+  secure: process.env["NODE_ENV"] === "production",
+  path: `/${ApiRoutes.AUTH.BASE}`,
+});
+
+function withCookie<T extends { refreshToken: string }>(
+  res: Response,
+  result: T,
+) {
+  const { refreshToken, ...body } = result;
+  res.cookie(REFRESH_COOKIE, refreshToken, {
+    ...cookieOptions(),
+    maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
+  });
+  return body;
+}
 
 @Controller(ApiRoutes.AUTH.BASE)
 export class AuthController {
@@ -26,28 +54,48 @@ export class AuthController {
 
   @Post(ApiRoutes.AUTH.REGISTER)
   @UsePipes(new ZodValidationPipe(RegisterRequestSchema))
-  public async register(@Body() body: RegisterRequest) {
-    return await this.authService.register(body);
+  public async register(
+    @Body() body: RegisterRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return withCookie(res, await this.authService.register(body));
   }
 
   @Post(ApiRoutes.AUTH.LOGIN)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(LoginRequestSchema))
-  public async login(@Body() body: LoginRequest) {
-    return await this.authService.login(body);
+  public async login(
+    @Body() body: LoginRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return withCookie(res, await this.authService.login(body));
   }
 
   @Post(ApiRoutes.AUTH.REFRESH)
   @HttpCode(HttpStatus.OK)
-  public async refresh(@Body("refreshToken") refreshToken: string) {
-    return await this.authService.refreshToken(refreshToken);
+  public async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = req.cookies?.[REFRESH_COOKIE] as string | undefined;
+    if (!token) throw new UnauthorizedException("Phiên đăng nhập đã hết");
+    return withCookie(res, await this.authService.refreshToken(token));
+  }
+
+  @Get(ApiRoutes.AUTH.USERNAME_AVAILABLE)
+  public async usernameAvailable(@Query("username") username = "") {
+    return await this.authService.usernameAvailable(username);
   }
 
   @Post(ApiRoutes.AUTH.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
-  public async logout(@CurrentUser() user: JwtPayload) {
+  public async logout(
+    @CurrentUser() user: JwtPayload,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     await this.authService.logout(user.sub);
+    res.clearCookie(REFRESH_COOKIE, cookieOptions());
     return { message: "Đăng xuất thành công" };
   }
 }

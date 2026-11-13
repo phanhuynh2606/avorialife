@@ -2,12 +2,14 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { PrismaClient } from "@avoria/database";
 import { RegisterPlayerUseCase, ConflictError } from "@avoria/domain";
 import {
   RegisterRequest,
+  RegisterRequestSchema,
   LoginRequest,
   CharacterAppearance,
 } from "@avoria/contracts";
@@ -104,16 +106,21 @@ export class AuthService {
       throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
     }
 
-    if (account.status !== "ACTIVE") {
-      throw new UnauthorizedException("Tài khoản của bạn đã bị khóa");
-    }
-
     const isMatch = await this.hasher.compare(
       dto.password,
       account.passwordHash,
     );
     if (!isMatch) {
       throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
+    }
+
+    // Chỉ báo bị khóa sau khi đúng mật khẩu: người lạ không dò được trạng thái tài khoản của người khác
+    if (account.status !== "ACTIVE") {
+      throw new ForbiddenException(
+        account.status === "BANNED"
+          ? "Tài khoản đã bị cấm vì vi phạm quy định. Liên hệ hỗ trợ nếu bạn cho rằng có nhầm lẫn."
+          : "Tài khoản đang bị tạm khóa. Liên hệ hỗ trợ để biết thời hạn mở lại.",
+      );
     }
 
     const tokens = await this.generateTokens(
@@ -147,6 +154,21 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  /** Tên đăng nhập còn trống không (màn đăng ký kiểm tra ngay khi gõ); sai luật thì nêu lý do. */
+  public async usernameAvailable(raw: string) {
+    const parsed = RegisterRequestSchema.shape.username.safeParse(raw);
+    if (!parsed.success)
+      return { available: false, reason: parsed.error.issues[0]!.message };
+    // Username lưu chữ thường lúc đăng ký nên so chữ thường
+    const taken = await this.prisma.player.findUnique({
+      where: { username: parsed.data.toLowerCase().trim() },
+      select: { id: true },
+    });
+    return taken
+      ? { available: false, reason: "Tên này đã có người dùng" }
+      : { available: true };
   }
 
   /**

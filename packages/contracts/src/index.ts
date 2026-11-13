@@ -16,6 +16,7 @@ export const ApiRoutes = {
     REGISTER: "register",
     LOGIN: "login",
     REFRESH: "refresh",
+    USERNAME_AVAILABLE: "username-available",
     LOGOUT: "logout",
   },
   CHARACTERS: {
@@ -130,12 +131,15 @@ export const InventoryItemIdSchema = z.string().uuid();
 // 1. Auth DTOs (Register, Login, Token Response)
 // =============================================================
 export const RegisterRequestSchema = z.object({
-  email: z.string().email().max(255),
-  password: z.string().min(8).max(128),
+  email: z.string().email("Email không hợp lệ").max(255),
+  password: z
+    .string()
+    .min(8, "Mật khẩu cần ít nhất 8 ký tự")
+    .max(128, "Mật khẩu tối đa 128 ký tự"),
   username: z
     .string()
-    .min(3)
-    .max(24)
+    .min(3, "Tên đăng nhập cần ít nhất 3 ký tự")
+    .max(24, "Tên đăng nhập tối đa 24 ký tự")
     .regex(
       /^[a-zA-Z0-9_]+$/,
       "Username chỉ được chứa chữ cái, số và dấu gạch dưới",
@@ -145,7 +149,10 @@ export const RegisterRequestSchema = z.object({
       (u) => !u.toLowerCase().startsWith("npc_"),
       "Username không được bắt đầu bằng npc_",
     ),
-  displayName: z.string().min(2).max(32),
+  displayName: z
+    .string()
+    .min(2, "Tên nhân vật cần ít nhất 2 ký tự")
+    .max(32, "Tên nhân vật tối đa 32 ký tự"),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 

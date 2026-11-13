@@ -4,7 +4,7 @@ import { UpdateCharacterAppearance } from "@avoria/contracts";
 import { getEffectiveEnergy } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
-import { getGameDayStart } from "@avoria/game-config";
+import { getGameDayStart, getRequiredXpForLevel } from "@avoria/game-config";
 
 @Injectable()
 export class CharacterService {
@@ -47,6 +47,8 @@ export class CharacterService {
         displayName: player.displayName,
         level: player.level,
         currentXp: player.currentXp.toString(),
+        // XP của cấp hiện tại (ADR-025, đếm lại từ 0 mỗi cấp) cho thanh XP trên HUD
+        xpToNextLevel: getRequiredXpForLevel(player.level),
         energy: player.energy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,

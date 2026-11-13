@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import cookieParser from "cookie-parser";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { LedgerExceptionFilter } from "./common/filters/ledger-exception.filter";
@@ -20,7 +21,16 @@ function assertSecrets() {
 async function bootstrap() {
   assertSecrets();
   const app = await NestFactory.create(AppModule);
-  app.enableCors({ exposedHeaders: ["X-Server-Time"] });
+  // Cookie refresh (ADR-043) cần credentials, mà credentials thì không dùng được origin "*": liệt kê web + admin
+  app.enableCors({
+    origin: (
+      process.env["WEB_ORIGINS"] ||
+      "http://localhost:3000,http://localhost:3001"
+    ).split(","),
+    credentials: true,
+    exposedHeaders: ["X-Server-Time"],
+  });
+  app.use(cookieParser());
   // Cả response lỗi cũng mang giờ server để client hiệu chỉnh đồng hồ đếm ngược
   app.use(
     (
