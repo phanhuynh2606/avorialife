@@ -149,6 +149,8 @@ const StoryQuestSchema = z
     rewardXp: int,
     // Danh hiệu trao khi trả nhiệm vụ (vd. S20 → Phú Nông)
     title: z.string().min(1).optional(),
+    // Cây ăn quả trao khi trả nhiệm vụ (vd. S20 → Cây Vàng)
+    tree: z.string().min(1).optional(),
   })
   .refine((s) => s.objectives.length + s.deliver.length > 0, {
     message: "Nhiệm vụ cốt truyện cần ít nhất 1 mục tiêu hoặc 1 món giao",
@@ -419,6 +421,28 @@ const SocialSchema = z.object({
   giftMaxQuantity: pos,
 });
 
+// Vườn cây ăn quả (PD-10). source: default = có sẵn khi đủ cấp, buy = mua cây giống, story = thưởng cốt truyện
+const TreeSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  productCode: z.string().min(1),
+  productName: z.string().min(1),
+  unlockLevel: pos,
+  source: z.enum(["default", "buy", "story"]),
+  saplingXu: int,
+  matureSeconds: int,
+  cycleSeconds: pos,
+  yield: pos,
+  sellXuPerUnit: int,
+  xp: int,
+  tradeable: z.boolean(),
+  stealable: z.boolean(),
+});
+const TreesSchema = z.object({
+  harvestEnergy: int,
+  trees: z.array(TreeSchema).min(1),
+});
+
 // Vặt trộm & chó canh (PD-05)
 const StealSchema = z.object({
   unlockLevel: pos,
@@ -497,6 +521,7 @@ export const CONFIG_SCHEMAS = {
   social: SocialSchema,
   retention: RetentionSchema,
   steal: StealSchema,
+  trees: TreesSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

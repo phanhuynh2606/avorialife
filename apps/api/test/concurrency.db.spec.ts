@@ -23,6 +23,7 @@ import {
 } from "../src/modules/admin/admin-crypto";
 import { SocialService } from "../src/modules/social/social.service";
 import { StealService } from "../src/modules/social/steal.service";
+import { TreesService } from "../src/modules/trees/trees.service";
 import { PrismaFarmingRepository } from "../src/modules/farming/repositories/prisma-farming.repository";
 import {
   RetentionService,
@@ -939,20 +940,22 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       },
     });
 
-    expect(await steal.stealPlot(playerId, owner.username, 0)).toEqual({
+    expect(
+      await steal.stealFrom(playerId, owner.username, { plotIndex: 0 }),
+    ).toEqual({
       caught: false,
       itemCode: "crop_potato",
       quantity: 1,
     });
-    await expect(steal.stealPlot(playerId, owner.username, 0)).rejects.toThrow(
-      /không còn gì|rồi/,
-    );
-    await expect(steal.stealPlot(playerId, owner.username, 1)).rejects.toThrow(
-      /không còn gì/,
-    );
-    await expect(steal.stealPlot(playerId, owner.username, 2)).rejects.toThrow(
-      /chưa có nông sản chín/,
-    );
+    await expect(
+      steal.stealFrom(playerId, owner.username, { plotIndex: 0 }),
+    ).rejects.toThrow(/không còn gì|rồi/i);
+    await expect(
+      steal.stealFrom(playerId, owner.username, { plotIndex: 1 }),
+    ).rejects.toThrow(/không còn gì/i);
+    await expect(
+      steal.stealFrom(playerId, owner.username, { plotIndex: 2 }),
+    ).rejects.toThrow(/chưa có nông sản chín/);
     const harvest = new HarvestCropUseCase(
       new PrismaFarmingRepository(p, config),
       config,
@@ -967,7 +970,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     });
     await ripe(3, "seed_potato");
     const before = await gold();
-    const r = await steal.stealPlot(playerId, owner.username, 3);
+    const r = await steal.stealFrom(playerId, owner.username, { plotIndex: 3 });
     if (r.caught) {
       const fine = BigInt(Math.min(50 + 5 * 14, 200));
       expect(before - (await gold())).toBe(fine);
@@ -991,6 +994,59 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     await p.$executeRawUnsafe(
       `ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`,
     );
+    await p.account.delete({ where: { id: acc2.id } });
+  }, 60_000);
+
+  it("cây ăn quả: Khế có sẵn từ Lv 5 và chín ngay, hái 2 TL, lứa sau sau chu kỳ; Táo cần Lv 15; trộm cây trừ sản lượng", async () => {
+    const trees = new TreesService(p, config, new QuestService(p, config));
+    await p.player.update({
+      where: { id: playerId },
+      data: { level: 14, energy: 100, energyUpdatedAt: new Date() },
+    });
+    const view = await trees.list(playerId);
+    expect(view.trees.find((t) => t.code === "tree_starfruit")).toMatchObject({
+      owned: true,
+      ripe: true,
+    });
+    await expect(
+      trees.plant(playerId, "tree_apple", "apple-1"),
+    ).rejects.toThrow(/Cấp 15/);
+
+    // Một kẻ trộm khác vặt 1 quả trước
+    const acc2 = await p.account.create({
+      data: { email: `${tag}-t@t.dev`, passwordHash: "x" },
+    });
+    const thief = await p.player.create({
+      data: {
+        accountId: acc2.id,
+        username: `${tag}t`.slice(0, 24),
+        displayName: "Kẻ trộm",
+        level: 11,
+      },
+    });
+    await p.wallet.create({ data: { playerId: thief.id } });
+    await p.home.create({ data: { playerId: thief.id } });
+    const me = await p.player.findUniqueOrThrow({ where: { id: playerId } });
+    expect(
+      await new StealService(p, config).stealFrom(thief.id, me.username, {
+        treeCode: "tree_starfruit",
+      }),
+    ).toMatchObject({ caught: false, itemCode: "crop_starfruit" });
+
+    const now = new Date();
+    const r = await trees.harvest(playerId, "tree_starfruit", now);
+    expect(r.quantity).toBe(5);
+    await expect(
+      trees.harvest(playerId, "tree_starfruit", now),
+    ).rejects.toThrow(/chưa chín/);
+    const slot = await p.treeSlot.findUniqueOrThrow({
+      where: {
+        playerId_treeCode: { playerId, treeCode: "tree_starfruit" },
+      },
+    });
+    expect(slot.readyAt.getTime() - now.getTime()).toBe(4 * 3600_000);
+    expect(slot.stolenCount).toBe(0);
+    await removeInventoryItem(p as any, playerId, "crop_starfruit", 5);
     await p.account.delete({ where: { id: acc2.id } });
   }, 60_000);
 

@@ -16,6 +16,7 @@ import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
 import { AdminModule } from "./modules/admin/admin.module";
 import { SocialModule } from "./modules/social/social.module";
 import { RetentionModule } from "./modules/retention/retention.module";
+import { TreesModule } from "./modules/trees/trees.module";
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { RetentionModule } from "./modules/retention/retention.module";
     AdminModule,
     SocialModule,
     RetentionModule,
+    TreesModule,
   ],
   controllers: [HealthController],
 })

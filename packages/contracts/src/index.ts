@@ -92,6 +92,11 @@ export const ApiRoutes = {
     FARM_LOG: "v1/farm-log",
     DOG: "v1/dog",
   },
+  TREES: {
+    BASE: "v1/trees",
+    PLANT: "plant",
+    HARVEST: "harvest",
+  },
   GIFTCODES: {
     BASE: "v1/giftcodes",
     REDEEM: "redeem",
@@ -298,9 +303,18 @@ export const FarmHelpSchema = z.object({
   action: z.enum(["WATER", "CURE_BUG", "WEED"]).default("WATER"),
 });
 export type FarmHelp = z.infer<typeof FarmHelpSchema>;
-export const FarmStealSchema = z.object({
-  plotIndex: z.number().int().min(0).max(47),
+export const FarmStealSchema = z
+  .object({
+    plotIndex: z.number().int().min(0).max(47).optional(),
+    treeCode: z.string().min(1).max(64).optional(),
+  })
+  .refine((b) => (b.plotIndex === undefined) !== (b.treeCode === undefined), {
+    message: "Chọn đúng 1: plotIndex hoặc treeCode",
+  });
+export const TreeCodeSchema = z.object({
+  treeCode: z.string().min(1).max(64),
 });
+export type TreeCode = z.infer<typeof TreeCodeSchema>;
 export type FarmSteal = z.infer<typeof FarmStealSchema>;
 export const GiftSendSchema = z.object({
   username: z.string().trim().min(3).max(24),

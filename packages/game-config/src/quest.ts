@@ -61,6 +61,7 @@ export const QuestEvents = {
   ANIMAL_COLLECT: "animal_collect",
   ANIMAL_SELL: "animal_sell",
   COOK: "cook",
+  TREE_HARVEST: "tree_harvest",
 } as const satisfies Record<string, QuestEvent>;
 
 export type QuestDefinition = QuestConfig["tutorial"][number];
@@ -87,6 +88,7 @@ interface StoryInput {
   rewardXu: number;
   rewardXp: number;
   title?: string;
+  tree?: string;
 }
 
 export const TUTORIAL_QUESTS: QuestDefInput[] = [
@@ -200,7 +202,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
     target: 1,
     group: "farm",
     minLevel: 5,
-    enabled: false,
+    enabled: true,
   },
   {
     code: "d_city_walk",
@@ -327,13 +329,13 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXu: 50,
     rewardXp: 50,
   },
-  // ponytail: chưa giao 2 Khế vì chưa có cây ăn quả (TREE-001), thêm deliver fruit_starfruit khi có
   {
     code: "S05",
     name: "Cây khế của ông",
     level: 5,
     npc: "ba_tu",
     objectives: [{ event: "tree_harvest", target: 1 }],
+    deliver: [{ itemCode: "crop_starfruit", quantity: 2 }],
     rewardXu: 60,
     rewardXp: 60,
   },
@@ -483,7 +485,7 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXu: 400,
     rewardXp: 300,
   },
-  // ponytail: danh hiệu Phú Nông, Cây Vàng, +1 ô bộ đồ chờ M19 (danh hiệu), TREE-001, EQUIP-001
+  // shortcut: +1 ô bộ đồ chờ EQUIP-001
   {
     code: "S20",
     name: "Cây Vàng",
@@ -493,6 +495,7 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXu: 1000,
     rewardXp: 0,
     title: "phu_nong",
+    tree: "tree_golden",
   },
 ];
 
@@ -777,6 +780,9 @@ export function findQuestProblems(
     | undefined
   >,
   cooking: { recipes: Record<string, { unlockLevel: number }> },
+  trees: { trees: { productCode: string; unlockLevel: number }[] } = {
+    trees: [],
+  },
 ): string[] {
   const unlock = new Map<string, number>();
   for (const c of Object.values(crops))
@@ -789,6 +795,7 @@ export function findQuestProblems(
   }
   for (const [key, r] of Object.entries(cooking.recipes))
     unlock.set(key, r.unlockLevel);
+  for (const t of trees.trees) unlock.set(t.productCode, t.unlockLevel);
 
   const ITEM_EVENTS = new Set([
     "harvest",
@@ -798,6 +805,7 @@ export function findQuestProblems(
     "cook",
     "eat_home",
     "eat_raw",
+    "tree_harvest",
   ]);
   const problems: string[] = [];
   const check = (code: string, owner: string, level: number) => {

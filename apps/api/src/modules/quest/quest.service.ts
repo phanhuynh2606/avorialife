@@ -301,6 +301,7 @@ export class QuestService {
       rewardXu: def.rewardXu,
       rewardXp: def.rewardXp,
       title: def.title ?? null,
+      tree: def.tree ?? null,
       dialog: STORY_DIALOG[def.code] ?? null,
     };
   }
@@ -485,6 +486,15 @@ export class QuestService {
           create: { playerId, npcCode: story.npc, points: 1 },
           update: { points: { increment: 1 } },
         });
+        // Cây có sẵn quả lứa đầu ngay khi nhận (giống Khế "có sẵn")
+        if (story.tree)
+          await tx.treeSlot.upsert({
+            where: {
+              playerId_treeCode: { playerId, treeCode: story.tree },
+            },
+            create: { playerId, treeCode: story.tree, readyAt: now },
+            update: {},
+          });
         if (story.title)
           await tx.playerTitle.upsert({
             where: { playerId_titleCode: { playerId, titleCode: story.title } },

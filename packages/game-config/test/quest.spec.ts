@@ -62,7 +62,13 @@ describe("Cốt truyện & kiểm tra publish", () => {
 
   it("config mặc định không có mục tiêu ảo", () => {
     expect(
-      findQuestProblems(quest, CROPS_CONFIG, LIVESTOCK_CONFIG, COOKING_CONFIG),
+      findQuestProblems(
+        quest,
+        CROPS_CONFIG,
+        LIVESTOCK_CONFIG,
+        COOKING_CONFIG,
+        DEFAULT_GAMEPLAY_CONFIG.trees,
+      ),
     ).toEqual([]);
   });
 

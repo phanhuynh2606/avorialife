@@ -25,6 +25,7 @@ import {
 import { addInventoryItem } from "../../common/inventory";
 
 type Tx = Prisma.TransactionClient;
+type StealTarget = { plotIndex: number } | { treeCode: string };
 const HOUR_MS = 3_600_000;
 
 @Injectable()
@@ -40,17 +41,15 @@ export class StealService {
   }
 
   /**
-   * Vặt trộm 1 đơn vị từ ô đã chín của vườn khác (PD-05). Chó canh quyết định bằng hash nên thử lại
+   * Vặt trộm 1 đơn vị từ ô đã chín hoặc cây có quả của vườn khác (PD-05). Chó canh quyết định bằng hash nên thử lại
    * không đổi kết quả; bị bắt thì nộp phạt (nửa cho chủ vườn, nửa đốt), không lấy được đồ.
    */
-  public async stealPlot(meId: string, username: string, plotIndex: number) {
+  public async stealFrom(meId: string, username: string, target: StealTarget) {
     const cfg = await this.steal();
-    const [{ data: care }, { data: energyCfg }, { data: inv }] =
-      await Promise.all([
-        this.config.get("care"),
-        this.config.get("energy"),
-        this.config.get("inventory"),
-      ]);
+    const [{ data: energyCfg }, { data: inv }] = await Promise.all([
+      this.config.get("energy"),
+      this.config.get("inventory"),
+    ]);
     const owner = await this.prisma.player.findUnique({ where: { username } });
     if (!owner || owner.id === meId)
       throw new NotFoundException("Không tìm thấy vườn");
@@ -107,41 +106,23 @@ export class StealService {
       )
         throw this.limit("vườn này bị mất hôm nay");
 
-      const plot = await tx.farmPlot.findFirst({
-        where: { home: { playerId: owner.id }, plotIndex },
-      });
-      if (
-        !plot?.cropKey ||
-        !plot.plantedAt ||
-        !plot.harvestDueAt ||
-        plot.status !== "GROWING" ||
-        plot.harvestDueAt > now ||
-        isWithered(plot.harvestDueAt, now, care)
-      )
-        throw new BadRequestException("Ô này chưa có nông sản chín");
-      const [{ data: crops }, { data: market }] = await Promise.all([
-        this.config.get("crops", plot.configVersion),
-        this.config.get("crops"),
-      ]);
-      const crop = crops[plot.cropKey];
-      if (!crop) throw new BadRequestException("Cây không xác định");
-      if (plot.stolenCount >= stealCap(crop.harvestQuantity, cfg))
-        throw new BadRequestException("Ô này không còn gì để vặt");
-      const plantedAt = plot.plantedAt.toISOString();
-      // Mỗi kẻ trộm chỉ 1 lần/ô/vụ, kể cả lần bị bắt
+      const t = await this.target(tx, owner.id, target, now);
+      if (t.stolenCount >= stealCap(t.baseYield, cfg))
+        throw new BadRequestException("Không còn gì để vặt");
+      // Mỗi kẻ trộm chỉ 1 lần/ô (cây)/vụ, kể cả lần bị bắt
       const again = await tx.farmInteraction.findFirst({
         where: {
           actorId: meId,
           ownerId: owner.id,
           kind: { in: tries },
           AND: [
-            { detail: { path: ["plotIndex"], equals: plotIndex } },
-            { detail: { path: ["plantedAt"], equals: plantedAt } },
+            { detail: { path: ["spot"], equals: t.spot } },
+            { detail: { path: ["cycle"], equals: t.cycle } },
           ],
         },
         select: { id: true },
       });
-      if (again) throw new ConflictException("Đã vặt ô này vụ này rồi");
+      if (again) throw new ConflictException("Đã vặt chỗ này vụ này rồi");
 
       await changeEnergy(tx, meId, -cfg.energyCost, energyCfg, now);
 
@@ -151,51 +132,117 @@ export class StealService {
       const tier = dog?.fedUntil && dog.fedUntil > now ? dog.tier : 0;
       const chance = tier ? (cfg.dog.tiers[tier - 1]?.catchChance ?? 0) : 0;
       const caught =
-        hashUnit(
-          `${meId}:${owner.id}:${plotIndex}:${plot.plantedAt.getTime()}`,
-        ) < chance;
+        hashUnit(`${meId}:${owner.id}:${t.spot}:${t.cycle}`) < chance;
+      if (caught) return this.caught(tx, me, owner.id, t.spot, t.cycle, cfg);
 
-      if (caught)
-        return this.caught(tx, me, owner.id, plotIndex, plantedAt, cfg);
-
-      // Ghi có điều kiện: 2 kẻ trộm song song không vượt trần bị trộm của ô
-      const { count } = await tx.farmPlot.updateMany({
-        where: {
-          id: plot.id,
-          plantedAt: plot.plantedAt,
-          stolenCount: plot.stolenCount,
-        },
-        data: { stolenCount: { increment: 1 } },
-      });
-      if (count === 0) throw new ConflictException("Ô vừa thay đổi, thử lại");
-      const product = market[plot.cropKey] ?? crop;
-      await addInventoryItem(
-        tx,
-        meId,
-        {
-          code: crop.productCode,
-          name: product.name,
-          type: "CROP",
-          sellPriceGold: product.sellXuPerUnit,
-        },
-        1,
-        inv,
-      );
+      // Ghi có điều kiện: 2 kẻ trộm song song không vượt trần bị trộm
+      if (!(await t.take()))
+        throw new ConflictException("Vừa thay đổi, thử lại");
+      await addInventoryItem(tx, meId, t.product, 1, inv);
       await tx.farmInteraction.create({
         data: {
           ownerId: owner.id,
           actorId: meId,
           kind: "STEAL",
           detail: {
-            plotIndex,
-            plantedAt,
-            itemCode: crop.productCode,
+            spot: t.spot,
+            cycle: t.cycle,
+            itemCode: t.product.code,
             quantity: 1,
           },
         },
       });
-      return { caught: false, itemCode: crop.productCode, quantity: 1 };
+      return { caught: false, itemCode: t.product.code, quantity: 1 };
     });
+  }
+
+  // Chỗ bị trộm: ô đất đã chín (chưa héo) hoặc cây ăn quả đang có quả; cycle định danh vụ/lứa hiện tại
+  private async target(
+    tx: Tx,
+    ownerId: string,
+    target: StealTarget,
+    now: Date,
+  ) {
+    if ("treeCode" in target) {
+      const { data } = await this.config.get("trees");
+      const tree = data.trees.find((x) => x.code === target.treeCode);
+      const slot = await tx.treeSlot.findUnique({
+        where: {
+          playerId_treeCode: { playerId: ownerId, treeCode: target.treeCode },
+        },
+      });
+      if (!tree || !slot || slot.readyAt > now)
+        throw new BadRequestException("Cây này chưa có quả");
+      if (!tree.stealable)
+        throw new BadRequestException(`${tree.name} không vặt được`);
+      return {
+        spot: `tree:${tree.code}`,
+        cycle: slot.readyAt.toISOString(),
+        baseYield: tree.yield,
+        stolenCount: slot.stolenCount,
+        product: {
+          code: tree.productCode,
+          name: tree.productName,
+          type: "CROP" as const,
+          sellPriceGold: tree.sellXuPerUnit,
+          isTradeable: tree.tradeable,
+        },
+        take: async () =>
+          (
+            await tx.treeSlot.updateMany({
+              where: {
+                id: slot.id,
+                readyAt: slot.readyAt,
+                stolenCount: slot.stolenCount,
+              },
+              data: { stolenCount: { increment: 1 } },
+            })
+          ).count > 0,
+      };
+    }
+    const { data: care } = await this.config.get("care");
+    const plot = await tx.farmPlot.findFirst({
+      where: { home: { playerId: ownerId }, plotIndex: target.plotIndex },
+    });
+    if (
+      !plot?.cropKey ||
+      !plot.plantedAt ||
+      !plot.harvestDueAt ||
+      plot.status !== "GROWING" ||
+      plot.harvestDueAt > now ||
+      isWithered(plot.harvestDueAt, now, care)
+    )
+      throw new BadRequestException("Ô này chưa có nông sản chín");
+    const [{ data: crops }, { data: market }] = await Promise.all([
+      this.config.get("crops", plot.configVersion),
+      this.config.get("crops"),
+    ]);
+    const crop = crops[plot.cropKey];
+    if (!crop) throw new BadRequestException("Cây không xác định");
+    const price = market[plot.cropKey] ?? crop;
+    return {
+      spot: `plot:${plot.plotIndex}`,
+      cycle: plot.plantedAt.toISOString(),
+      baseYield: crop.harvestQuantity,
+      stolenCount: plot.stolenCount,
+      product: {
+        code: crop.productCode,
+        name: price.name,
+        type: "CROP" as const,
+        sellPriceGold: price.sellXuPerUnit,
+      },
+      take: async () =>
+        (
+          await tx.farmPlot.updateMany({
+            where: {
+              id: plot.id,
+              plantedAt: plot.plantedAt,
+              stolenCount: plot.stolenCount,
+            },
+            data: { stolenCount: { increment: 1 } },
+          })
+        ).count > 0,
+    };
   }
 
   private limit(what: string) {
@@ -210,8 +257,8 @@ export class StealService {
     tx: Tx,
     me: { id: string; level: number },
     ownerId: string,
-    plotIndex: number,
-    plantedAt: string,
+    spot: string,
+    cycle: string,
     cfg: Awaited<ReturnType<StealService["steal"]>>,
   ) {
     const wallet = await tx.wallet.findUniqueOrThrow({
@@ -236,7 +283,7 @@ export class StealService {
         ownerId,
         actorId: me.id,
         kind: "STEAL_CAUGHT",
-        detail: { plotIndex, plantedAt, fine: Number(total) },
+        detail: { spot, cycle, fine: Number(total) },
       },
     });
     const ref = { type: "steal", id: row.id };

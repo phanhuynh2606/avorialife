@@ -124,7 +124,11 @@ export class SocialController {
     @Param("username") username: string,
     @Body(new ZodValidationPipe(FarmStealSchema)) b: FarmSteal,
   ) {
-    return this.stealing.stealPlot(u.playerId, username, b.plotIndex);
+    return this.stealing.stealFrom(
+      u.playerId,
+      username,
+      b.treeCode ? { treeCode: b.treeCode } : { plotIndex: b.plotIndex! },
+    );
   }
 
   @Get(ApiRoutes.SOCIAL.FARM_LOG)

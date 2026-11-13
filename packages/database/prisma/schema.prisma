@@ -89,6 +89,7 @@ model Player {
   collection         CollectionEntry[]
   titles             PlayerTitle[]
   guardDog           GuardDog?
+  trees              TreeSlot[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -161,6 +162,7 @@ enum LedgerReason {
   THIEF_FINE_BURN
   DOG_BUY
   DOG_FOOD
+  TREE_BUY
 }
 
 enum Currency {
@@ -616,6 +618,21 @@ model FarmInteraction {
 
 // Giữ chân (M19, PD-26/27/29)
 // Quà đăng nhập cộng dồn: không đứt chuỗi khi nghỉ; dayIndex 0..6 rồi quay vòng
+// Vườn cây ăn quả (PD-10): mỗi loại 1 cây, ngoài 48 ô đất; quả để trên cây tối đa 1 lứa
+model TreeSlot {
+  id          String   @id @default(uuid())
+  playerId    String   @map("player_id")
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  treeCode    String   @map("tree_code")
+  plantedAt   DateTime @default(now()) @map("planted_at")
+  // Lúc lứa quả hiện tại chín; hái xong mới tính lứa sau
+  readyAt     DateTime @map("ready_at")
+  stolenCount Int      @default(0) @map("stolen_count")
+
+  @@unique([playerId, treeCode])
+  @@map("tree_slots")
+}
+
 // Chó canh vườn (PD-05): mua 1 lần; chỉ canh khi fed_until > now
 model GuardDog {
   playerId  String    @id @map("player_id")

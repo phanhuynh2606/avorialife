@@ -1,0 +1,183 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { QuestEvents } from "@avoria/game-config";
+import { GameConfigService } from "../game-config/game-config.service";
+import { QuestService } from "../quest/quest.service";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+import { recordCollection } from "../retention/retention.service";
+import { withIdempotency } from "../../common/idempotency";
+import { changeEnergy, grantXp, lockPlayer } from "../../common/player-state";
+import { addInventoryItem } from "../../common/inventory";
+
+type Tx = Prisma.TransactionClient;
+
+@Injectable()
+export class TreesService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+    private readonly quest: QuestService,
+    @Optional() private readonly redis?: RedisTokenService,
+  ) {}
+
+  private async tree(code: string) {
+    const { data } = await this.config.get("trees");
+    const tree = data.trees.find((t) => t.code === code);
+    if (!tree) throw new NotFoundException(`Không có cây ${code}`);
+    return { cfg: data, tree };
+  }
+
+  // Cây "có sẵn" (Khế) được tạo khi người chơi đủ cấp, quả lứa đầu chín ngay
+  private async ensureDefaults(
+    db: Tx | PrismaClient,
+    playerId: string,
+    level: number,
+    now: Date,
+  ) {
+    const { data } = await this.config.get("trees");
+    const due = data.trees.filter(
+      (t) => t.source === "default" && level >= t.unlockLevel,
+    );
+    if (due.length)
+      await db.treeSlot.createMany({
+        data: due.map((t) => ({
+          playerId,
+          treeCode: t.code,
+          readyAt: now,
+        })),
+        skipDuplicates: true,
+      });
+  }
+
+  /** Vườn cây ăn quả: mọi loại trong config kèm trạng thái của người chơi. */
+  public async list(playerId: string, now = new Date()) {
+    const player = await this.prisma.player.findUniqueOrThrow({
+      where: { id: playerId },
+    });
+    await this.ensureDefaults(this.prisma, playerId, player.level, now);
+    const [{ data }, slots] = await Promise.all([
+      this.config.get("trees"),
+      this.prisma.treeSlot.findMany({ where: { playerId } }),
+    ]);
+    return {
+      harvestEnergy: data.harvestEnergy,
+      trees: data.trees.map((t) => {
+        const slot = slots.find((s) => s.treeCode === t.code);
+        return {
+          ...t,
+          owned: !!slot,
+          readyAt: slot?.readyAt ?? null,
+          ripe: !!slot && slot.readyAt <= now,
+          stolenCount: slot?.stolenCount ?? 0,
+        };
+      }),
+    };
+  }
+
+  /** Mua cây giống Táo/Cam: trừ Xu (TREE_BUY), lứa quả đầu chín sau thời gian trưởng thành. */
+  public async plant(playerId: string, treeCode: string, key: string) {
+    const { tree } = await this.tree(treeCode);
+    if (tree.source !== "buy")
+      throw new BadRequestException("Cây này không bán cây giống");
+    return withIdempotency(this.redis, "tree-buy", playerId, key, (ledgerKey) =>
+      this.prisma.$transaction(async (tx: Tx) => {
+        const me = await lockPlayer(tx, playerId);
+        if (me.level < tree.unlockLevel)
+          throw new BadRequestException(`Cần đạt Cấp ${tree.unlockLevel}`);
+        if (
+          await tx.treeSlot.findUnique({
+            where: { playerId_treeCode: { playerId, treeCode } },
+          })
+        )
+          throw new ConflictException("Đã trồng cây này");
+        await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "GOLD", delta: -BigInt(tree.saplingXu) }],
+          "TREE_BUY",
+          { type: "tree", id: treeCode },
+          ledgerKey,
+        );
+        const slot = await tx.treeSlot.create({
+          data: {
+            playerId,
+            treeCode,
+            readyAt: new Date(Date.now() + tree.matureSeconds * 1000),
+          },
+        });
+        return { treeCode, readyAt: slot.readyAt };
+      }),
+    );
+  }
+
+  /** Hái quả: tốn Thể lực, sản lượng trừ phần bị trộm (tối thiểu 1); lứa sau tính từ lúc hái. */
+  public async harvest(playerId: string, treeCode: string, now = new Date()) {
+    const [{ cfg, tree }, { data: energy }, { data: inv }] = await Promise.all([
+      this.tree(treeCode),
+      this.config.get("energy"),
+      this.config.get("inventory"),
+    ]);
+    const result = await this.prisma.$transaction(async (tx: Tx) => {
+      const me = await lockPlayer(tx, playerId);
+      await this.ensureDefaults(tx, playerId, me.level, now);
+      const slot = await tx.treeSlot.findUnique({
+        where: { playerId_treeCode: { playerId, treeCode } },
+      });
+      if (!slot) throw new NotFoundException("Chưa có cây này");
+      if (slot.readyAt > now) throw new BadRequestException("Quả chưa chín");
+      const quantity = Math.max(1, tree.yield - slot.stolenCount);
+      // Ghi có điều kiện: 2 lần hái song song chỉ 1 lần được
+      const { count } = await tx.treeSlot.updateMany({
+        where: { id: slot.id, readyAt: slot.readyAt },
+        data: {
+          readyAt: new Date(now.getTime() + tree.cycleSeconds * 1000),
+          stolenCount: 0,
+        },
+      });
+      if (count === 0) throw new ConflictException("Vừa hái rồi");
+      const remainingEnergy = await changeEnergy(
+        tx,
+        playerId,
+        -cfg.harvestEnergy,
+        energy,
+        now,
+      );
+      await addInventoryItem(
+        tx,
+        playerId,
+        {
+          code: tree.productCode,
+          name: tree.productName,
+          type: "CROP",
+          sellPriceGold: tree.sellXuPerUnit,
+          isTradeable: tree.tradeable,
+        },
+        quantity,
+        inv,
+      );
+      await recordCollection(tx, playerId, tree.productCode, quantity);
+      const { player } = await grantXp(tx, playerId, tree.xp);
+      return {
+        treeCode,
+        itemCode: tree.productCode,
+        quantity,
+        xpGained: tree.xp,
+        level: player.level,
+        remainingEnergy,
+      };
+    });
+    await this.quest.track(
+      playerId,
+      QuestEvents.TREE_HARVEST,
+      1,
+      tree.productCode,
+    );
+    return result;
+  }
+}
