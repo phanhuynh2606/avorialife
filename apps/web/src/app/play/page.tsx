@@ -178,6 +178,13 @@ export default function PlayPage() {
           <button className="btn btn-primary" disabled={buyBusy} onClick={expandPlot}>Xác nhận khai hoang</button>
         </Sheet>, document.body,
       )}
+      {/* xem dạng khách (chưa có phiên hoặc API tắt lúc mở trang): chừa lối đăng nhập để chơi thật */}
+      {guest && (
+        <div className="panel" style={{ position: "absolute", top: 12, left: 12, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center" }}>
+          <span>Đang xem dạng khách</span>
+          <button className="btn btn-primary" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
+        </div>
+      )}
       {!profile && !guest && (
         <div
           style={{
