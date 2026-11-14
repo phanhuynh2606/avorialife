@@ -3,7 +3,7 @@
 // Cả ruộng gộp theo vật liệu thành vài lần vẽ, chỉ dựng lại khi chữ ký giai đoạn các ô đổi (vài giây/lần).
 // Bấm ô (hoặc đứng gần bấm E) → openPlot; bấm biển MUA → buyPlot.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ThreeEvent } from "@react-three/fiber";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { FarmPlotView, GameBridge } from "./bridge";
 import { FARM } from "./farm";
@@ -154,6 +154,17 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
   void tick;
 
   const playerPos = usePlayerPos();
+  const { camera, gl } = useThree();
+  // điểm cao 0,9 m trên tâm ô chiếu ra màn hình → bảng nổi đặt cạnh ô
+  const screenOf = (i: number): [number, number] => {
+    const [x, z] = FARM.plots[i]!;
+    const p = new THREE.Vector3(x, 0.9, z).project(camera);
+    const r = gl.domElement.getBoundingClientRect();
+    return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
+  };
+  const openPlot = (i: number) => bridge.emit({ type: "openPlot", plotIndex: i, at: screenOf(i) });
+  const openPlotRef = useRef(openPlot);
+  openPlotRef.current = openPlot;
   const unlockedRef = useRef(unlocked);
   unlockedRef.current = unlocked;
   // E: mở ô đất gần nhất trong 1,3 m (NPC ở ngoài ngõ nên không tranh phím với bảng NPC)
@@ -167,7 +178,7 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
         const d = Math.max(Math.abs(playerPos.x - x), Math.abs(playerPos.z - z)) - 0.8;
         if (d < bd) [best, bd] = [i, d];
       });
-      if (best >= 0) bridge.emit({ type: "openPlot", plotIndex: best });
+      if (best >= 0) openPlotRef.current(best);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -176,7 +187,8 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
   const hit = (i: number) => (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation(); // không để mặt đất nhận cú bấm (đi tới chỗ bấm)
     document.body.style.cursor = "";
-    bridge.emit(i < unlocked ? { type: "openPlot", plotIndex: i } : { type: "buyPlot", plotIndex: i });
+    if (i < unlocked) openPlot(i);
+    else bridge.emit({ type: "buyPlot", plotIndex: i });
   };
   const over = () => (document.body.style.cursor = "pointer");
   const out = () => (document.body.style.cursor = "");

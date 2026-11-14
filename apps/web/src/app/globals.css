@@ -399,8 +399,33 @@ input {
   z-index: 20;
   /* HUD cha đặt pointer-events: none để chuột xuyên xuống cảnh: bảng mở ra phải nhận lại cú bấm */
   pointer-events: auto;
-  background: rgba(0, 0, 0, 0.2);
+  /* gần như không phủ tối: vẫn thấy cảnh vườn phía sau bảng */
+  background: rgba(0, 0, 0, 0.05);
   animation: lg-fade 0.2s ease-out;
+}
+/* Bảng trong game: kính nâu đất nhạt, trong hơn kính trắng để không che cảnh */
+.lg-sheet.lg-surface,
+.lg-pop.lg-surface {
+  background: rgba(214, 186, 150, 0.6);
+}
+/* Bảng nổi cạnh vật được bấm (ô đất): toạ độ màn hình do cảnh 3D gửi lên */
+.lg-pop {
+  position: fixed;
+  width: 260px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  display: grid;
+  gap: 8px;
+  animation: lg-fade 0.15s ease-out;
+}
+.lg-pop p {
+  margin: 0;
+  font-size: 14px;
+}
+.lg-pop .btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
 }
 .lg-sheet {
   position: absolute;

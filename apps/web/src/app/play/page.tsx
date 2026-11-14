@@ -38,6 +38,7 @@ export default function PlayPage() {
   const [guest, setGuest] = useState(false);
   const [farm, setFarm] = useState<{ plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number } | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
+  const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -126,7 +127,7 @@ export default function PlayPage() {
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready" && farmRef.current) sendFarm(farmRef.current);
     if (!profile) return;
-    if (event.type === "openPlot") { setNpc(null); setInventory(false); setSelectedTree(null); setBuyPlot(null); setSelectedPlot(event.plotIndex); }
+    if (event.type === "openPlot") { setNpc(null); setInventory(false); setSelectedTree(null); setBuyPlot(null); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
     if (event.type === "openTree") { setNpc(null); setInventory(false); setSelectedPlot(null); setBuyPlot(null); setSelectedTree(event.code); }
     if (event.type === "buyPlot") { setNpc(null); setInventory(false); setSelectedPlot(null); setSelectedTree(null); setBuyError(null); setBuyPlot(event.plotIndex); }
     if (event.type === "openNpc") {
@@ -166,7 +167,7 @@ export default function PlayPage() {
         document.body,
       )}
       {farm && selectedPlot !== null && farm.plots.find((p) => p.plotIndex === selectedPlot) && createPortal(
-        <PlotPanel key={selectedPlot} plot={farm.plots.find((p) => p.plotIndex === selectedPlot)!} items={farm.items} offset={farm.offset} onClose={() => setSelectedPlot(null)} onChanged={refreshAll} />, document.body,
+        <PlotPanel key={selectedPlot} at={plotAt} plot={farm.plots.find((p) => p.plotIndex === selectedPlot)!} items={farm.items} offset={farm.offset} onClose={() => setSelectedPlot(null)} onChanged={refreshAll} />, document.body,
       )}
       {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
         <TreePanel key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} />, document.body,

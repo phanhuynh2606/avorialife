@@ -4,7 +4,7 @@ import { CROPS_CONFIG } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { Sheet } from "./ui";
+import { Sheet, useEscape } from "./ui";
 
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
 export interface TreeView extends FarmTreeView { name: string; ripe: boolean }
@@ -17,13 +17,16 @@ export function remaining(due: string | null, offset: number, now: number) {
 
 interface PlotPanelProps {
   plot: FarmPlotView;
+  /** Toạ độ màn hình phía trên ô (cảnh 3D gửi qua openPlot) để đặt bảng ngay cạnh ô. */
+  at: [number, number];
   items: FarmItem[];
   offset: number;
   onClose: () => void;
   onChanged: () => Promise<void>;
 }
 
-export function PlotPanel({ plot, items, offset, onClose, onChanged }: PlotPanelProps) {
+export function PlotPanel({ plot, at, items, offset, onClose, onChanged }: PlotPanelProps) {
+  useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,17 @@ export function PlotPanel({ plot, items, offset, onClose, onChanged }: PlotPanel
   const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0);
   const fertilizers = items.filter((i) => i.code.startsWith("fert_") && i.quantity > 0);
   const status = { EMPTY: "Đất trống", GROWING: "Đang lớn", READY: "Đã chín", WITHERED: "Đã héo" }[plot.status];
-  return <Sheet title={`Ô đất ${plot.plotIndex + 1}`} onClose={onClose}>
+  // đặt bên phải ô, lệch lên trên; sát mép phải thì lật sang trái; luôn nằm trong màn hình
+  const W = 260, left = at[0] + 24 + W > window.innerWidth - 8 ? at[0] - 24 - W : at[0] + 24;
+  const top = Math.min(Math.max(8, at[1] - 60), window.innerHeight - 280);
+  return <>
+    {/* bấm ra ngoài bảng thì đóng (lớp trong suốt, không che cảnh) */}
+    <div style={{ position: "fixed", inset: 0, zIndex: 19 }} onClick={onClose} />
+    <section className="lg-pop lg-surface" role="dialog" aria-label={`Ô đất ${plot.plotIndex + 1}`} style={{ left: Math.max(8, left), top, zIndex: 20 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <strong>Ô đất {plot.plotIndex + 1}</strong>
+      <button type="button" className="btn btn-icon" onClick={onClose} aria-label="Đóng" style={{ minHeight: 32, width: 32, padding: 0 }}>✕</button>
+    </div>
     <p>Cây trồng: {(plot.cropKey ? CROPS_CONFIG[plot.cropKey]?.name : null) ?? plot.cropKey ?? "Chưa có"}</p>
     <p>Trạng thái: {status}</p>
     {plot.status === "GROWING" && <p>Còn lại: {remaining(plot.harvestDueAt, offset, now)}</p>}
@@ -58,7 +71,8 @@ export function PlotPanel({ plot, items, offset, onClose, onChanged }: PlotPanel
       {plot.status === "READY" && <button className="btn btn-primary" disabled={busy} onClick={() => act("harvest", {})}>Thu hoạch</button>}
       {plot.status === "WITHERED" && <button className="btn" disabled={busy} onClick={() => act("clear", {})}>Dọn cây héo</button>}
     </div>
-  </Sheet>;
+  </section>
+  </>;
 }
 
 interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void> }

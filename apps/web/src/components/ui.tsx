@@ -118,7 +118,7 @@ export function TabBar({
 }
 
 // Esc đóng lớp trên cùng; dùng chung cho Sheet và Alert
-function useEscape(onClose: () => void) {
+export function useEscape(onClose: () => void) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);

@@ -35,7 +35,8 @@ export type GameEvent =
   // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
   | { type: "openNpc"; npc: "sau" | "tin" }
   // Bấm vào ô đất đã mở (hoặc đứng gần bấm E): HUD mở bảng thao tác ô đó (gieo/tưới/bắt sâu/làm cỏ/bón/thu/dọn)
-  | { type: "openPlot"; plotIndex: number }
+  // at = toạ độ màn hình (px, theo viewport) phía trên ô để HUD đặt bảng nổi ngay cạnh ô
+  | { type: "openPlot"; plotIndex: number; at: [number, number] }
   // Bấm biển "mua đất" ở ô kế tiếp: HUD mở xác nhận khai hoang (POST v1/farming/expand)
   | { type: "buyPlot"; plotIndex: number }
   // Bấm vào cây ăn quả (vd. khế): HUD mở bảng hái quả (POST v1/trees/harvest)
