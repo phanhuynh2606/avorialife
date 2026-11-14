@@ -68,23 +68,25 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
-// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~25°; tốc độ bám về sau lưng (1/giây)
-const CAM = { height: 1.3, distance: 5.5, polar: 1.12, follow: 6 };
-// Xoay người bằng A/D (rad/giây): ~2,6 giây quay đủ 1 vòng
-const TURN_SPEED = 2.4;
+// Camera sau lưng: tâm ngang vai, cách 7 m, nhìn chếch xuống ~32° (cao + xa để thấy xung quanh, đỡ lắc).
+// recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
+const CAM = { height: 1.3, distance: 7, polar: 1.0, recenter: 1.2, idle: 1.5 };
 
-// Điều khiển kiểu nhìn sau lưng: [đi tới (+1) / lùi (-1), xoay trái (+1) / phải (-1)] — theo hướng mặt nhân vật,
-// không theo camera (camera tự bám sau lưng, tính theo camera sẽ tạo vòng phản hồi quay tròn mãi)
+// WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
+// tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
+// từ từ khi đi thẳng bằng W một lúc.
 const KEYS: Record<string, [number, number]> = {
-  KeyW: [1, 0],
-  ArrowUp: [1, 0],
-  KeyS: [-1, 0],
-  ArrowDown: [-1, 0],
-  KeyA: [0, 1],
-  ArrowLeft: [0, 1],
-  KeyD: [0, -1],
-  ArrowRight: [0, -1],
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
 };
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
 export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number }) {
   const look = SAMPLE_LOOKS[0]!;
@@ -96,7 +98,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
-  const catchUp = useRef(false); // camera đang bám về sau lưng
+  const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [...houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
@@ -149,19 +151,13 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05) * WORLD_CONFIG.walkSpeed;
     const dir = new THREE.Vector3();
-    let fwd = 0,
-      turn = 0;
     for (const k of held.current) {
-      fwd += KEYS[k]![0];
-      turn += KEYS[k]![1];
+      const [x, z] = KEYS[k]!;
+      dir.x += x;
+      dir.z += z;
     }
-    fwd = Math.sign(fwd);
-    yaw.current += Math.sign(turn) * TURN_SPEED * Math.min(dt, 0.05);
-    let face = true; // quay mặt theo hướng đi (đi lùi thì giữ nguyên hướng mặt)
-    if (fwd) {
-      dir.set(Math.sin(yaw.current) * fwd, 0, Math.cos(yaw.current) * fwd);
-      face = false;
-    } else if (target.current) {
+    if (dir.lengthSq() > 0) dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
+    else if (target.current) {
       dir.subVectors(target.current, pos).setY(0);
       if (dir.length() < 0.1) target.current = null;
       dir.normalize();
@@ -179,31 +175,27 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       else if (ok(nx, pos.z)) pos.x = nx;
       else if (ok(pos.x, nz)) pos.z = nz;
       else target.current = null;
-      if (face) {
-        const want = Math.atan2(dir.x, dir.z);
-        yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 12);
-      }
+      // quay mặt mượt theo hướng đi (~0,15 giây)
+      const want = Math.atan2(dir.x, dir.z);
+      yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 10);
     }
     if (go !== moving) setMoving(go);
-    const turning = turn !== 0;
     body.current?.position.copy(pos);
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
-    // Camera bám tâm vào nhân vật; khi đi thì xoay dần về sau lưng (người chơi kéo xoay thì tạm nhường, buông ra
-    // đi tiếp lại tự về sau lưng). Không transition của camera-controls mỗi frame: tự nội suy theo dt.
-    if (pos.x !== px || pos.z !== pz || turning) catchUp.current = true;
-    // người chơi tự kéo xoay: thôi bám, để tự do nhìn quanh tới lần đi tiếp theo
-    if (controls && controls.currentAction !== CameraControlsImpl.ACTION.NONE) catchUp.current = false;
-    if (controls && catchUp.current) {
-      controls.moveTo(pos.x, CAM.height, pos.z, false);
-      {
-        const behind = yaw.current + Math.PI;
-        const az = controls.azimuthAngle;
-        const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
-        controls.rotateTo(az + diff * Math.min(1, dt * CAM.follow), controls.polarAngle, false);
-        // nhả phím vẫn bám tiếp tới khi về đúng sau lưng (không dừng lệch giữa chừng)
-        if (Math.abs(diff) < 0.003 && pos.x === px && pos.z === pz && !turning) catchUp.current = false;
-      }
+    if (!controls) return;
+    // tâm camera bám nhân vật (không xoay); dời đúng theo nhân vật, không transition mỗi frame
+    if (pos.x !== px || pos.z !== pz) controls.moveTo(pos.x, CAM.height, pos.z, false);
+    // người chơi kéo xoay: tính thời gian rảnh tay để chưa tự xoay về
+    if (controls.currentAction !== CameraControlsImpl.ACTION.NONE) sinceDrag.current = 0;
+    else sinceDrag.current += dt;
+    // chỉ tự về sau lưng khi đang đi thẳng bằng W (không khi đi ngang/lùi — tránh vòng xoay) và đã rảnh tay một lúc
+    const onlyForward = held.current.size > 0 && [...held.current].every((k) => FORWARD_KEYS.has(k));
+    if (onlyForward && (pos.x !== px || pos.z !== pz) && sinceDrag.current > CAM.idle) {
+      const behind = yaw.current + Math.PI;
+      const az = controls.azimuthAngle;
+      const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
+      controls.rotateTo(az + diff * Math.min(1, dt * CAM.recenter), controls.polarAngle, false);
     }
   });
 
