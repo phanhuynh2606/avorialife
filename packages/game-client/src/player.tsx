@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import type CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
-import { WORLD_CONFIG } from "@avoria/game-config";
+import { FARM_NPCS, WORLD_CONFIG } from "@avoria/game-config";
 import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
 import { FARM, houseFootprint, innerFences } from "./farm";
 
@@ -18,7 +18,12 @@ const HW = 22,
 const CIRCLES: [number, number, number][] = [
   [FARM.pond[0], FARM.pond[2], 4.9],
   [FARM.tree[0], FARM.tree[2], 0.6],
+  // NPC vườn đứng yên: không đi xuyên người
+  ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
 ];
+
+/** Vị trí người chơi hiện tại (cập nhật mỗi frame) để NPC quay mặt nhìn theo, tính khoảng cách nói chuyện. */
+export const playerPos = new THREE.Vector3(...FARM.spawn);
 const COOP: [number, number, number, number] = [FARM.coop[0] - 2.6, FARM.coop[2] - 2.1, FARM.coop[0] + 2.6, FARM.coop[2] + 2.1];
 
 /** Đoạn rào đặc (bỏ khe) dạng [ax, az, bx, bz] để thử khoảng cách điểm–đoạn. */
@@ -149,6 +154,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     }
     if (go !== moving) setMoving(go);
     body.current?.position.copy(pos);
+    playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
     // camera dời theo đúng quãng nhân vật thực sự đi (cộng vào tâm hiện tại): giữ nguyên góc, zoom và độ kéo lệch
     // người chơi đã chỉnh; đứng yên / vướng vật cản thì không đụng camera. Không transition mỗi frame.

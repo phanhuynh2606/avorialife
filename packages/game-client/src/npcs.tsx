@@ -1,0 +1,117 @@
+// NPC buôn bán trong vườn (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn, Anh Tín thu mua nông sản. Đứng cạnh gốc
+// khế theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
+// đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
+import * as THREE from "three/webgpu";
+import { FARM_NPCS } from "@avoria/game-config";
+import type { GameBridge } from "./bridge";
+import { Character, type Appearance, type Outfit } from "./character";
+import { playerPos } from "./player";
+
+type NpcId = keyof typeof FARM_NPCS;
+// Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
+const LOOK_RANGE = 6,
+  TALK_RANGE = 2.2;
+
+const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: string }> = {
+  // chú nông dân đứng tuổi: tóc muối tiêu, áo bà ba nâu, quần đen, nón lá
+  sau: {
+    role: "Bán giống · phân · thức ăn",
+    appearance: { gender: "male", skin: "#d9a57e", hair: "short", hairColor: "#8a8580" },
+    outfit: {
+      top: { style: "baba", color: "#7a4a2a" },
+      bottom: { style: "pants", color: "#2d2a28" },
+      shoes: { style: "sandals", color: "#6b4a2c" },
+      hat: { style: "nonla", color: "#e8d6a0" },
+    },
+  },
+  // anh lái buôn trẻ: áo dài tay xanh, quần dài, ủng, mũ lưỡi trai
+  tin: {
+    role: "Thu mua nông sản",
+    appearance: { gender: "male", skin: "#e8b892", hair: "short", hairColor: "#2a211d" },
+    outfit: {
+      top: { style: "longsleeve", color: "#3b5f8a" },
+      bottom: { style: "pants", color: "#8a6a48" },
+      shoes: { style: "boots", color: "#2d2a28" },
+      hat: { style: "cap", color: "#5f9a35" },
+    },
+  },
+};
+
+function Npc({ id, bridge }: { id: NpcId; bridge: GameBridge }) {
+  const def = FARM_NPCS[id];
+  const look = LOOKS[id];
+  const group = useRef<THREE.Group>(null);
+  const home = useMemo(() => new THREE.Vector3(...def.position), [def]);
+  const [near, setNear] = useState(false);
+  const nearRef = useRef(false);
+  const restYaw = 0; // đứng quay mặt ra lối đi (+z) khi không có ai
+
+  useFrame((_, dt) => {
+    const g = group.current;
+    if (!g) return;
+    const d = home.distanceTo(playerPos);
+    const want = d < LOOK_RANGE ? Math.atan2(playerPos.x - home.x, playerPos.z - home.z) : restYaw;
+    g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4);
+    const n = d < TALK_RANGE;
+    if (n !== nearRef.current) {
+      nearRef.current = n;
+      setNear(n);
+    }
+  });
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.code !== "KeyE" || !nearRef.current || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      bridge.emit({ type: "openNpc", npc: id });
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [bridge, id]);
+
+  const open = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation(); // không để mặt đất nhận cú bấm (đi tới chỗ bấm)
+    bridge.emit({ type: "openNpc", npc: id });
+  };
+
+  return (
+    <group position={def.position as unknown as [number, number, number]}>
+      <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
+        <Character appearance={look.appearance} outfit={look.outfit} />
+      </group>
+      {/* Bảng tên nổi trên đầu; gần thì hiện gợi ý phím E */}
+      <Html position={[0, 1.95, 0]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+        <div
+          style={{
+            whiteSpace: "nowrap",
+            textAlign: "center",
+            font: "600 13px 'Be Vietnam Pro', sans-serif",
+            color: "#fff",
+            textShadow: "0 1px 3px rgba(0,0,0,.6)",
+          }}
+        >
+          <div>{def.name}</div>
+          <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.9 }}>{look.role}</div>
+          {near && (
+            <div style={{ marginTop: 4, padding: "2px 8px", borderRadius: 8, background: "rgba(46,125,50,.85)", fontSize: 12 }}>
+              Bấm E hoặc chạm để mua bán
+            </div>
+          )}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+export function FarmNpcs({ bridge }: { bridge: GameBridge }) {
+  return (
+    <>
+      {(Object.keys(FARM_NPCS) as NpcId[]).map((id) => (
+        <Npc key={id} id={id} bridge={bridge} />
+      ))}
+    </>
+  );
+}

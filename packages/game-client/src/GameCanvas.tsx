@@ -7,6 +7,7 @@ import { Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { Tree } from "./trees";
 import { PlayerController } from "./player";
+import { FarmNpcs } from "./npcs";
 import type { Appearance, Outfit } from "./character";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
@@ -137,6 +138,7 @@ export function GameCanvas({
       <House position={FARM.house} level={houseLevel} />
       <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
       <ChickenCoop position={FARM.coop} />
+      <FarmNpcs bridge={bridge} />
       <PlayerController appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
