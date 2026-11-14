@@ -241,14 +241,24 @@ export function houseFootprint(level: number): [number, number, number, number][
 /** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng. */
 export const FARM_BOUNDS = { HW, HD, PATH, gateW: 3.4 };
 
-/** Điểm (x, z) nằm trong ao + bờ đất (cùng đường viền lượn của mặt nước, bờ rộng thêm 0,5 m) cộng thêm `margin`. */
+// Đa giác bờ ao (đúng 64 đỉnh như pondBank); shape vẽ (x, -z) rồi xoay -90° quanh X nên đỉnh thế giới = pondEdge(a)
+const POND_POLY = Array.from({ length: 64 }, (_, i) => pondEdge((i / 64) * Math.PI * 2, 0.5));
+/** Điểm (x, z) nằm trong bờ ao, hoặc cách mép bờ (khoảng cách vuông góc tới cạnh đa giác) dưới `margin`. */
 export function insidePond(x: number, z: number, margin = 0) {
-  const dx = x - FARM.pond[0],
-    dz = z - FARM.pond[2];
-  // shape vẽ (x, -z) rồi xoay -90° quanh X nên mép ao ở thế giới đúng bằng pondEdge(a) = (x, z)
-  const a = Math.atan2(dz, dx / 1.15);
-  const [ex, ey] = pondEdge(a, 0.5 + margin);
-  return Math.hypot(dx / 1.15, dz) < Math.hypot(ex / 1.15, ey);
+  const px = x - FARM.pond[0],
+    pz = z - FARM.pond[2];
+  let inside = false,
+    near = Infinity;
+  for (let i = 0, j = POND_POLY.length - 1; i < POND_POLY.length; j = i++) {
+    const [ax, az] = POND_POLY[i]!,
+      [bx, bz] = POND_POLY[j]!;
+    if (az > pz !== bz > pz && px < ((bx - ax) * (pz - az)) / (bz - az) + ax) inside = !inside;
+    const dx = bx - ax,
+      dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    near = Math.min(near, Math.hypot(px - ax - dx * t, pz - az - dz * t));
+  }
+  return inside || near < margin;
 }
 
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */

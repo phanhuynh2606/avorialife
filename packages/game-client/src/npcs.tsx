@@ -57,7 +57,7 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
   const occl = useMemo(() => {
     const r = new THREE.Raycaster();
     r.layers.set(OCCLUDER_LAYER);
-    return { r, t: 0, label: new THREE.Vector3(), dir: new THREE.Vector3() };
+    return { r, t: 0, scan: 0, list: [] as THREE.Object3D[], label: new THREE.Vector3(), dir: new THREE.Vector3() };
   }, []);
 
   useFrame(({ camera, scene }, dt) => {
@@ -68,7 +68,14 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
       const dist = occl.dir.subVectors(occl.label, camera.position).length();
       occl.r.set(camera.position, occl.dir.normalize());
       occl.r.far = dist - 0.3;
-      const blocked = occl.r.intersectObjects(scene.children, true).length > 0;
+      // danh sách vật che gom lại 2 giây/lần (duyệt cây scene), mỗi lần bắn tia chỉ thử các mesh đó
+      occl.scan -= 0.25;
+      if (occl.scan <= 0) {
+        occl.scan = 2;
+        occl.list = [];
+        scene.traverse((o) => void (o.layers.isEnabled(OCCLUDER_LAYER) && occl.list.push(o)));
+      }
+      const blocked = occl.r.intersectObjects(occl.list, false).length > 0;
       if (blocked !== hidden) setHidden(blocked);
     }
     const g = group.current;
