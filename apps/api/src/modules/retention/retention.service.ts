@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { GameplayConfig, getGameDayKey } from "@avoria/game-config";
+import { DAY_MS, GameplayConfig, getGameDayKey } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayer } from "../../common/player-state";
@@ -18,7 +18,6 @@ import {
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
 type Reward = GameplayConfig["retention"]["loginRewards"][number];
-const DAY_MS = 86_400_000;
 
 /** Ghi sổ sưu tập khi thu được đồ từ sản xuất (thu hoạch, chuồng, bếp): lần đầu + số lượng. */
 export async function recordCollection(

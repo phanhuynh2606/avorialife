@@ -8,10 +8,12 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  GameplayConfig,
   getGameDayStart,
   hashUnit,
   isWithered,
   stealCap,
+  HOUR_MS,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -26,7 +28,6 @@ import { addInventoryItem } from "../../common/inventory";
 
 type Tx = Prisma.TransactionClient;
 type StealTarget = { plotIndex: number } | { treeCode: string };
-const HOUR_MS = 3_600_000;
 
 @Injectable()
 export class StealService {
@@ -259,7 +260,7 @@ export class StealService {
     ownerId: string,
     spot: string,
     cycle: string,
-    cfg: Awaited<ReturnType<StealService["steal"]>>,
+    cfg: GameplayConfig["steal"],
   ) {
     const wallet = await tx.wallet.findUniqueOrThrow({
       where: { playerId: me.id },

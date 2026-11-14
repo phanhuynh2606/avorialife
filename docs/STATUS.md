@@ -10,8 +10,8 @@
 - Mức đồ họa Cao: AO nửa độ phân giải, dpr tối đa 1,75 (trước đó WebGPU Cao chỉ ~14 FPS trên GTX 1650 Ti).
 
 ## Chờ quyết định / chưa làm
-- **Migration `20261113150000_unique_display_name` CHƯA chạy**: DB dev có 3 người tên "Chủ Vườn"; migration tự đổi tên trùng (thêm ` #` + 4 số cuối ID) rồi tạo unique index. Cần đồng ý rồi `prisma migrate deploy`.
-- Độ dài tên: Notion trang 27 ghi 3–16 ký tự, code đang 2–32 → chọn một.
+- (2026-11-14) Đã chạy migration `unique_display_name` trên DB dev; tên chốt 3–16 ký tự theo trang 27.
+- (2026-11-14) Realtime task 20/21 (Review), 22/53 (Doing): gateway `apps/realtime/src/server.ts`, bản đồ `game-config/src/world.ts`, migration M16 `character_location_checkpoints` đã áp DB dev. Còn: xe đạp (chờ task 55), bản đồ Tiled + cảnh 3D phố.
 - Nhà: chưa so lại ảnh sau khi sửa mái; bảng mẫu cấp 2–3 là mái 4 mặt dốc (mình đang 2 mái + đầu hồi); nẹp ngói ở chỗ gãy mái hiên.
 - Đo lại FPS mức Cao sau khi giảm AO; xem ngõ đá cấp 3 đã hết đè sân gạch chưa.
 - Sau đó: va chạm, cửa "Vào nhà" → cảnh nội thất; gà, khói động.

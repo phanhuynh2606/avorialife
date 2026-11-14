@@ -5,21 +5,25 @@
   "scripts": {
     "build": "tsc -b",
     "start": "node dist/index.js",
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "node -e \"process.exit(0)\"",
     "test": "node -e \"process.exit(0)\""
   },
   "dependencies": {
     "@avoria/contracts": "workspace:*",
+    "@avoria/database": "workspace:*",
     "@avoria/domain": "workspace:*",
+    "@avoria/game-config": "workspace:*",
     "@avoria/shared": "workspace:*",
+    "ioredis": "5.11.1",
     "jsonwebtoken": "^9.0.3",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.13.5",
+    "socket.io-client": "4.8.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }

@@ -441,6 +441,7 @@ import {
   getGameWeekStart,
 } from "./game-day";
 export { getGameDayStart, getGameWeekKey, getGameWeekStart };
+export { HOUR_MS, DAY_MS, DAYS_PER_WEEK } from "./game-day";
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
 export function getShopMealsToday(
@@ -763,3 +764,4 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     ],
   },
 };
+export * from "./world";

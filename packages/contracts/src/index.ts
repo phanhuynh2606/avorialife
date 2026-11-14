@@ -139,8 +139,8 @@ export const RegisterRequestSchema = z.object({
   displayName: z
     .string()
     .trim()
-    .min(2, "Tên nhân vật cần ít nhất 2 ký tự")
-    .max(32, "Tên nhân vật tối đa 32 ký tự"),
+    .min(3, "Tên nhân vật cần ít nhất 3 ký tự")
+    .max(16, "Tên nhân vật tối đa 16 ký tự"),
   // ID công khai (username) do máy chủ tự sinh từ tên nhân vật, người chơi thấy sau khi đăng ký
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
@@ -530,28 +530,70 @@ export type ExpandPlotRequest = z.infer<typeof ExpandPlotRequestSchema>;
 // =============================================================
 // 5. Realtime WebSocket Events & Intents
 // =============================================================
+// Tăng khi đổi payload không tương thích; server từ chối client lệch phiên bản
+export const REALTIME_PROTOCOL_VERSION = 1;
+
 export const RealtimeEvents = {
   ZONE_JOIN: "zone:join",
   ZONE_LEAVE: "zone:leave",
   ZONE_SNAPSHOT: "zone:snapshot",
   PLAYER_MOVE: "player:move",
+  PLAYER_MOVED: "player:moved",
   PLAYER_SPAWN: "player:spawn",
   PLAYER_DESPAWN: "player:despawn",
+  MOVEMENT_CORRECTION: "movement:correction",
   CHAT_SEND: "chat:send",
   CHAT_MESSAGE: "chat:message",
   COMMAND_ERROR: "command:error",
 } as const;
 
+// Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
+export const ZoneJoinIntentSchema = z.object({
+  protocolVersion: z.literal(REALTIME_PROTOCOL_VERSION),
+});
+export type ZoneJoinIntent = z.infer<typeof ZoneJoinIntentSchema>;
+
 export const PlayerMoveIntentSchema = z.object({
-  zoneId: z.string().min(1),
   targetX: z.number().finite(),
   targetY: z.number().finite(),
   clientTimestamp: z.number().int().positive(),
+  // Số thứ tự tăng dần của client: movement:correction trả lại để client biết bỏ các bước đoán sau đó
+  sequence: z.number().int().nonnegative(),
 });
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
+/** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
+export interface RealtimePlayerState {
+  playerId: string;
+  username: string;
+  x: number | null;
+  y: number | null;
+}
+/** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
+export interface ZoneSnapshotEvent {
+  zoneId: string;
+  protocolVersion: number;
+  self: { x: number; y: number };
+  players: RealtimePlayerState[];
+}
+export interface PlayerMovedEvent extends RealtimePlayerState {
+  timestamp: number;
+}
+export interface PlayerDespawnEvent {
+  playerId: string;
+}
+export interface MovementCorrectionEvent {
+  x: number;
+  y: number;
+  sequence: number;
+}
+export interface CommandErrorEvent {
+  code: string;
+  error: string;
+}
+
+// Chat vào zone đang đứng (server biết), client không chỉ định zone
 export const ChatSendIntentSchema = z.object({
-  zoneId: z.string().min(1),
   message: z.string().min(1).max(256),
   clientTimestamp: z.number().int().positive(),
 });

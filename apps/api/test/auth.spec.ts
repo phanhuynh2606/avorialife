@@ -64,7 +64,7 @@ describe("Đăng nhập & tên nhân vật", () => {
   it("kiểm tra tên nhân vật: sai luật nêu lý do, trùng không phân biệt hoa thường, còn trống thì available", async () => {
     expect(await auth.displayNameAvailable(" a ")).toEqual({
       available: false,
-      reason: "Tên nhân vật cần ít nhất 2 ký tự",
+      reason: "Tên nhân vật cần ít nhất 3 ký tự",
     });
     expect(await auth.displayNameAvailable("BÀ TƯ")).toEqual({
       available: false,

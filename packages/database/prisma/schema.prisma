@@ -96,8 +96,21 @@ model Player {
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
   cookingJobs        CookingJob[]
+  locationCheckpoint CharacterLocationCheckpoint?
 
   @@map("players")
+}
+
+/// M16: vị trí cuối ngoài phố, 1 dòng/người. Ghi khi rời zone, disconnect và mỗi 60 giây (ADR-033), không ghi theo tick.
+model CharacterLocationCheckpoint {
+  playerId String   @id @map("player_id")
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  zoneId   String   @map("zone_id") @db.VarChar(32)
+  x        Float    @db.Real
+  y        Float    @db.Real
+  savedAt  DateTime @default(now()) @map("saved_at")
+
+  @@map("character_location_checkpoints")
 }
 
 // -------------------------------------------------------------

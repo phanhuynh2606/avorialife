@@ -6,9 +6,16 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, ItemType, applyLedger } from "@avoria/database";
+import {
+  PrismaClient,
+  Prisma,
+  applyLedger,
+  type MarketListing,
+  type Player,
+} from "@avoria/database";
 import {
   GameplayConfig,
+  HOUR_MS,
   getGameDayKey,
   getGameDayStart,
   hashUnit,
@@ -27,7 +34,6 @@ import {
 
 type Tx = Prisma.TransactionClient;
 type MarketCfg = GameplayConfig["market"];
-const HOUR_MS = 3_600_000;
 
 // Giá theo bội số giá NPC, làm tròn lên để sàn không thấp hơn giá NPC
 const priceAt = (npc: bigint, ratio: number) =>
@@ -67,15 +73,7 @@ export class MarketService {
 
   private async close(
     tx: Tx,
-    l: {
-      id: string;
-      sellerId: string;
-      itemCode: string;
-      itemName: string;
-      itemType: ItemType;
-      npcPrice: bigint;
-      quantity: number;
-    },
+    l: MarketListing,
     status: "EXPIRED" | "CANCELLED",
     mailCfg: GameplayConfig["mail"],
     now: Date,
@@ -129,17 +127,9 @@ export class MarketService {
     return rows.map((r) => this.view(r));
   }
 
-  private view(r: {
-    id: string;
-    itemCode: string;
-    itemName: string;
-    unitPrice: bigint;
-    npcPrice: bigint;
-    quantity: number;
-    status: string;
-    expiresAt: Date;
-    seller?: { username: string; displayName: string };
-  }) {
+  private view(
+    r: MarketListing & { seller?: Pick<Player, "username" | "displayName"> },
+  ) {
     return {
       id: r.id,
       itemCode: r.itemCode,

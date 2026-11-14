@@ -770,6 +770,20 @@ describe("BatchFarmUseCase (PD-21)", () => {
     ).rejects.toThrow("Cấp 5");
   });
 
+  it("cấp mở lấy từ config care: Admin hạ xuống 3 thì Lv 4 dùng được", async () => {
+    const { repo } = createMockFarmingRepo({ player: { level: 4 } });
+    const lowered = testConfigReader({
+      ...DEFAULT_GAMEPLAY_CONFIG,
+      care: { ...DEFAULT_GAMEPLAY_CONFIG.care, batchUnlockLevel: 3 },
+    });
+    const r = await new BatchFarmUseCase(repo, lowered).execute({
+      playerId: "p_123",
+      action: "PLANT",
+      seedCode: "seed_wheat",
+    });
+    expect(r.results[0]?.ok).toBe(true);
+  });
+
   it("gieo ô trống, hết Thể lực thì dừng và báo lỗi ô đó", async () => {
     const ok = createMockFarmingRepo({ player: { level: 5 } });
     const r1 = await new BatchFarmUseCase(ok.repo, cfg).execute({

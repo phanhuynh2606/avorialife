@@ -15,8 +15,8 @@ const PASSWORD_RULES = [
 ];
 const NAME_RULES = [
   {
-    text: "2–32 ký tự, có dấu được",
-    ok: (v: string) => v.trim().length >= 2 && v.trim().length <= 32,
+    text: "3–16 ký tự, có dấu được",
+    ok: (v: string) => v.trim().length >= 3 && v.trim().length <= 16,
   },
 ];
 const EMAIL_OK = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);

@@ -21,6 +21,8 @@ import {
   getPlotMilestones,
   hashUnit,
   pickDailyQuests,
+  DAY_MS,
+  DAYS_PER_WEEK,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { grantXp, lockPlayer } from "../../common/player-state";
@@ -37,7 +39,6 @@ const REROLL_CODE = "daily_reroll";
 // Ngày được tính Chuyên Cần nhờ Phiếu Nghỉ (period = ngày); mốc Chuyên Cần nhận theo period = tuần
 const REST_CODE = "w_rest";
 const ATTEND_CODE = (points: number) => `w_attend_${points}`;
-const DAY_MS = 86_400_000;
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
@@ -708,7 +709,7 @@ export class QuestService {
       }),
       attendance: {
         points: att.points,
-        max: 7,
+        max: DAYS_PER_WEEK,
         days: att.days,
         milestones: quest.weeklyRewards.attendance.map((m) => ({
           code: ATTEND_CODE(m.points),

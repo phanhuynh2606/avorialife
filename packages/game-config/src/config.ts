@@ -315,6 +315,8 @@ const CareSchema = z.object({
   minGrowSecondsForPests: int,
   witherAfterSeconds: pos,
   penaltyPerIssue: int,
+  // Bản care đã publish trước khi có trường này vẫn đọc được nhờ default
+  batchUnlockLevel: pos.default(5),
   fertilizers: z
     .record(
       z.object({

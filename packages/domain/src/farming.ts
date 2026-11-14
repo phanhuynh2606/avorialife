@@ -1,3 +1,4 @@
+import type { BatchFarmRequest } from "@avoria/contracts";
 import {
   ConfigReader,
   calculatePlotUnlockCost,
@@ -689,7 +690,7 @@ export class FertilizePlotUseCase {
   }
 }
 
-export type BatchFarmAction = "HARVEST" | "CARE" | "PLANT";
+export type BatchFarmAction = BatchFarmRequest["action"];
 
 export interface BatchFarmResult {
   plotIndex: number;
@@ -701,9 +702,6 @@ export interface BatchFarmResult {
   quantity?: number;
 }
 
-// Mở thao tác hàng loạt ở Lv 5 (PD-21, bảng cấp v0.3)
-export const BATCH_UNLOCK_LEVEL = 5;
-
 /**
  * Thu/chăm/gieo cả vườn (PD-21): duyệt ô theo thứ tự, mỗi ô tốn đúng Thể lực như làm tay;
  * gặp lỗi đầu tiên (hết TL/hạt/chỗ túi) thì dừng và trả kết quả từng ô đã chạy.
@@ -714,7 +712,10 @@ export class BatchFarmUseCase {
   private readonly care: CarePlotUseCase;
   private readonly harvest: HarvestCropUseCase;
 
-  constructor(repo: FarmingRepository, config: ConfigReader) {
+  constructor(
+    repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {
     this.plots = new GetHomePlotsUseCase(repo, config);
     this.plant = new PlantCropUseCase(repo, config);
     this.care = new CarePlotUseCase(repo, config);
@@ -728,10 +729,9 @@ export class BatchFarmUseCase {
     now = new Date(),
   ): Promise<{ results: BatchFarmResult[]; stopped?: string }> {
     const { player, plots } = await this.plots.execute(input.playerId, now);
-    if (player.level < BATCH_UNLOCK_LEVEL)
-      throw new ValidationError(
-        `Thao tác hàng loạt mở ở Cấp ${BATCH_UNLOCK_LEVEL}`,
-      );
+    const { batchUnlockLevel } = (await this.config.get("care")).data;
+    if (player.level < batchUnlockLevel)
+      throw new ValidationError(`Thao tác hàng loạt mở ở Cấp ${batchUnlockLevel}`);
     if (input.action === "PLANT" && !input.seedCode)
       throw new ValidationError("Chọn hạt giống để gieo hàng loạt");
 
