@@ -68,10 +68,10 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
-// Camera sau lưng: tâm ngang vai, cách 6 m, nhìn chếch xuống ~24° như đứng sau người chơi nhìn tới;
+// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
 // recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
-const CAM = { height: 1.5, distance: 6, polar: 1.15, recenter: 1.2, idle: 1.5 };
+const CAM = { height: 1.6, distance: 5.5, polar: 1.35, recenter: 1.2, idle: 1.5 };
 
 // WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
