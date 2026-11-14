@@ -99,6 +99,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
+  const forwardFor = useRef(0); // giây đã giữ riêng W
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [...houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
@@ -159,8 +160,11 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     if (dir.lengthSq() > 0) dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
     else if (target.current) {
       dir.subVectors(target.current, pos).setY(0);
-      if (dir.length() < 0.1) target.current = null;
-      dir.normalize();
+      // tới nơi thì dừng luôn, không bước thêm 1 bước lố
+      if (dir.length() < 0.1) {
+        target.current = null;
+        dir.set(0, 0, 0);
+      } else dir.normalize();
     }
     const go = dir.lengthSq() > 0;
     const px = pos.x,
@@ -191,7 +195,10 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     else sinceDrag.current += dt;
     // chỉ tự về sau lưng khi đang đi thẳng bằng W (không khi đi ngang/lùi — tránh vòng xoay) và đã rảnh tay một lúc
     const onlyForward = held.current.size > 0 && [...held.current].every((k) => FORWARD_KEYS.has(k));
-    if (onlyForward && (pos.x !== px || pos.z !== pz) && sinceDrag.current > CAM.idle) {
+    // phải giữ riêng W đủ lâu (nhân vật đã quay mặt xong theo hướng camera) mới tự xoay: đổi từ đi ngang sang W
+    // không làm camera xoay theo yaw còn đang quay dở (rẽ lệch ngoài ý muốn)
+    forwardFor.current = onlyForward ? forwardFor.current + dt : 0;
+    if (forwardFor.current > CAM.idle && (pos.x !== px || pos.z !== pz) && sinceDrag.current > CAM.idle) {
       const behind = yaw.current + Math.PI;
       const az = controls.azimuthAngle;
       const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
