@@ -50,9 +50,8 @@ export default function AssetLab() {
         </mesh>
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
         {kind === ("npcs" as TreeKind) ? (
-          // NPC vườn đứng đúng toạ độ thế giới quanh gốc khế: dời cả cụm về giữa khung
-          <group position={[18.3, 0, 8.6]}>
-            <Tree kind="starfruit" position={[-18.3, 0, -8.6]} scale={1.15} />
+          // NPC đứng đúng toạ độ thế giới ngoài ngõ trước cổng: dời cả cụm về giữa khung
+          <group position={[3, 0, -23]}>
             <FarmNpcs bridge={createGameBridge()} />
           </group>
         ) : kind === ("character" as TreeKind) ? (

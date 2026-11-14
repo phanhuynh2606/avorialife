@@ -18,8 +18,11 @@ const { HW, HD } = FARM_BOUNDS,
 // Vật cản tròn [x, z, r]: gốc khế + NPC đứng yên (ao dùng đúng đường viền lượn insidePond)
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
-  // NPC vườn đứng yên: không đi xuyên người
-  ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
+  // NPC đứng yên + sạp/xe đặt sau lưng họ (+z ~0,8 m, xem npcs.tsx PROPS): không đi xuyên
+  ...Object.values(FARM_NPCS).flatMap((n) => [
+    [n.position[0], n.position[2], 0.35] as [number, number, number],
+    [n.position[0], n.position[2] + 0.8, 0.9] as [number, number, number],
+  ]),
 ];
 
 /**
