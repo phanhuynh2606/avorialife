@@ -7,6 +7,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { FarmPlotView, GameBridge } from "./bridge";
 import { FARM } from "./farm";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
 import { usePlayerPos } from "./player";
 
@@ -69,16 +70,28 @@ function stageOf(p: FarmPlotView, now: number) {
   return k < 0.15 ? 0 : k < 0.5 ? 1 : 2;
 }
 
+// Một vật liệu chung cho cả ruộng: phần mới xuất hiện (đất ướt, cỏ, sâu) không bắt card đồ họa dựng thêm bộ vẽ → không khựng
+const CROP_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+
 function build(plots: FarmPlotView[], stages: number[]) {
-  const { add, box, rod, rnd, finish } = makeKit(COLORS, 97);
+  // Mỗi ô một bộ dựng có hạt ngẫu nhiên riêng theo số ô: đổi 1 ô không làm lá/cỏ/màu các ô khác xê dịch
+  const all = new Map<P, THREE.BufferGeometry[]>();
+  plots.forEach((p, i) => {
+    const kit = makeKit(COLORS, 97 + p.plotIndex * 131);
+    plot(kit, p, stages[i]!);
+    for (const [part, g] of kit.finish()) (all.get(part) ?? all.set(part, []).get(part)!).push(g);
+  });
+  return [...all].map(([part, gs]) => [part, gs.length === 1 ? gs[0]! : mergeGeometries(gs)!] as const);
+}
+
+function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlotView, s: number) {
   const ball = (p: P, r: number, x: number, y: number, z: number, sy = 1) => add(p, new THREE.SphereGeometry(r, 7, 5).scale(1, sy, 1), [x, y, z], E(0, 0, 0), 0.08);
   const leafBlade = (p: P, x: number, z: number, h: number, yaw: number, lean: number) =>
     add(p, new THREE.ConeGeometry(0.035, h, 4).translate(0, h / 2, 0), [x, SOIL_TOP, z], new THREE.Euler(lean, yaw, 0, "YXZ"), 0.1);
   const leafPad = (p: P, x: number, y: number, z: number, r: number, yaw: number) =>
     add(p, new THREE.SphereGeometry(r, 7, 4).scale(1, 0.3, 0.6).translate(r * 0.8, 0, 0), [x, y, z], E(0, yaw, 0.25), 0.1);
 
-  plots.forEach((p, i) => {
-    const s = stages[i]!;
+  {
     const at = FARM.plots[p.plotIndex];
     if (!at) return;
     const [cx, cz] = at;
@@ -134,8 +147,7 @@ function build(plots: FarmPlotView[], stages: number[]) {
       // sâu: vài con bọ sẫm bò trên lá
       if (p.hasBug && s < 4) for (let k = 0; k < 2; k++) ball("bug", 0.03, x + rnd() * 0.3, SOIL_TOP + 0.12 * g + 0.04, z + rnd() * 0.3, 0.6);
     }
-  });
-  return finish();
+  }
 }
 
 export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBridge; plots: FarmPlotView[]; unlocked: number; clock: () => number }) {
@@ -195,8 +207,7 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
   return (
     <>
       {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "wet" && p !== "weed"} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.85} />
+        <mesh key={p} geometry={g} material={CROP_MAT} castShadow={p !== "wet" && p !== "weed"} receiveShadow>
         </mesh>
       ))}
       {/* vùng bấm vô hình phủ mỗi ô đã mở + ô kế tiếp (biển MUA) */}
