@@ -5,7 +5,7 @@
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Character, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
@@ -19,6 +19,25 @@ const VIEWS: Record<string, { pos: [number, number, number]; fov: number }> = {
   front: { pos: [0, 2.1, 20], fov: 14 },
   side: { pos: [20, 2.1, 0], fov: 14 },
 };
+
+const LAB_NOW = Date.parse("2026-01-01T00:00:00Z");
+const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
+// 48 ô: lần lượt các loại cây, giai đoạn xoay vòng; vài ô bật khô/sâu/cỏ để xem dấu hiệu
+const LAB_PLOTS = Array.from({ length: 48 }, (_, i) => {
+  const st = i % 5;
+  const k = [0.05, 0.3, 0.7][st] ?? 0;
+  return {
+    plotIndex: i,
+    status: st === 3 ? "READY" : st === 4 ? "WITHERED" : "GROWING",
+    cropKey: `seed_${LAB_CROPS[Math.floor(i / 3) % LAB_CROPS.length]}`,
+    plantedAt: new Date(LAB_NOW - k * 1000_000).toISOString(),
+    harvestDueAt: new Date(LAB_NOW + (1 - k) * 1000_000).toISOString(),
+    hasBug: i % 7 === 0,
+    hasWeed: i % 6 === 0,
+    hasWater: i % 2 === 0,
+    fertilized: false,
+  } as const;
+});
 
 export default function AssetLab() {
   const q = new URLSearchParams(window.location.search);
@@ -51,7 +70,13 @@ export default function AssetLab() {
           </mesh>
         )}
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {kind === ("pond" as TreeKind) ? (
+        {kind === ("crops" as TreeKind) ? (
+          // 15 loại cây × giai đoạn giả: hàng = loại, cột = hạt/mầm/lớn/chín/héo; dời ruộng về giữa khung
+          <group position={[-11.75, 0, 9.75]}>
+            <Yard unlocked={48} />
+            <FarmCrops bridge={createGameBridge()} plots={LAB_PLOTS} unlocked={48} clock={() => LAB_NOW} />
+          </group>
+        ) : kind === ("pond" as TreeKind) ? (
           // ao thật trong vườn, dời tâm ao về gốc khung; r=0 xem mức không gương
           <group position={[10.5, 0, -8.5]}>
             <Yard />

@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function send(path: string, init: RequestInit = {}) {
+async function send(path: string, init: RequestInit = {}, onDate?: (date: string | null) => void) {
   let res: Response;
   try {
     res = await fetch(`${API_URL}/${path}`, {
@@ -34,6 +34,7 @@ async function send(path: string, init: RequestInit = {}) {
       0,
     );
   }
+  onDate?.(res.headers.get("X-Server-Time") ?? res.headers.get("Date"));
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = body?.message;
@@ -68,9 +69,10 @@ export function refreshSession(): Promise<boolean> {
 export async function api<T = unknown>(
   path: string,
   init?: RequestInit,
+  onDate?: (date: string | null) => void,
 ): Promise<T> {
   try {
-    return await send(path, init);
+    return await send(path, init, onDate);
   } catch (e) {
     if (
       e instanceof ApiError &&
@@ -78,7 +80,7 @@ export async function api<T = unknown>(
       !path.startsWith("v1/auth/") &&
       (await refreshSession())
     )
-      return send(path, init);
+      return send(path, init, onDate);
     throw e;
   }
 }

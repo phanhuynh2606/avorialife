@@ -27,3 +27,4 @@ export { Character, SAMPLE_LOOKS, type Appearance, type Outfit, type CharacterAc
 export { FarmNpcs } from "./npcs";
 export { Shop } from "./shops";
 export { PondWater } from "./pond";
+export { FarmCrops } from "./crops";
