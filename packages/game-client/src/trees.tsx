@@ -4,7 +4,7 @@ import { Suspense, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { E, makeKit, markOccluder, v } from "./kit";
+import { E, makeKit, v } from "./kit";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const quatFromTo = (dir: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize());
@@ -931,7 +931,7 @@ function BarkMesh({ g }: { g: THREE.BufferGeometry }) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return (
-    <mesh geometry={g} castShadow receiveShadow onUpdate={markOccluder}>
+    <mesh geometry={g} castShadow receiveShadow>
       <meshStandardMaterial map={tex} vertexColors roughness={0.95} />
     </mesh>
   );
@@ -969,7 +969,7 @@ export function Tree({
             <BarkMesh g={g} />
           </Suspense>
         ) : (
-          <mesh key={p} geometry={g} castShadow receiveShadow onUpdate={markOccluder}>
+          <mesh key={p} geometry={g} castShadow receiveShadow>
             <meshStandardMaterial
               vertexColors
               roughness={p === "fruit" || p === "ripe" || p === "bud" || p === "kumquat" || p === "kumquatGreen" || p === "pot" || p === "gold" ? 0.45 : 0.85}

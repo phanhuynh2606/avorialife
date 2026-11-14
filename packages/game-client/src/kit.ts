@@ -5,10 +5,6 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type V3 = [number, number, number];
 export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
-/** Lớp đánh dấu vật che khuất (nhà, cây): tia kiểm tra che bảng tên chỉ thử lớp này, không quét cỏ/đất cả cảnh. */
-export const OCCLUDER_LAYER = 2;
-export const markOccluder = (o: THREE.Object3D) => void o.layers.enable(OCCLUDER_LAYER);
 export const E = (x: number, y: number, z: number) => new THREE.Euler(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
 

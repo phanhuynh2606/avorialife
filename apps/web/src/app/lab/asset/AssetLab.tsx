@@ -5,7 +5,8 @@
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Character, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { Character, FarmNpcs, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { createGameBridge } from "@avoria/game-client/bridge";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 
@@ -48,7 +49,13 @@ export default function AssetLab() {
           <meshStandardMaterial color={BG} roughness={1} />
         </mesh>
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {kind === ("character" as TreeKind) ? (
+        {kind === ("npcs" as TreeKind) ? (
+          // NPC vườn đứng đúng toạ độ thế giới quanh gốc khế: dời cả cụm về giữa khung
+          <group position={[18.3, 0, 8.6]}>
+            <Tree kind="starfruit" position={[-18.3, 0, -8.6]} scale={1.15} />
+            <FarmNpcs bridge={createGameBridge()} />
+          </group>
+        ) : kind === ("character" as TreeKind) ? (
           q.get("o") === "all" ? (
             SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={q.get("a") === "walk" ? "walk" : "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
           ) : (
