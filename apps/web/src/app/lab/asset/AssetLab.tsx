@@ -5,7 +5,7 @@
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Character, FarmNpcs, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { Character, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
@@ -40,19 +40,30 @@ export default function AssetLab() {
         }}
         onCreated={({ camera }) => camera.lookAt(0, 2 * k, 0)}
       >
-        <color attach="background" args={[BG]} />
+        <color attach="background" args={[kind === ("pond" as TreeKind) ? "#8fb8d8" : BG]} />
         <hemisphereLight args={["#ffffff", "#c9c4b8", 1.6]} />
         <directionalLight position={[-6, 10, 6]} intensity={2.2} castShadow shadow-mapSize={[2048, 2048]} />
         {/* Nền cùng màu phông, chỉ hứng bóng để thấy cây chạm đất như ảnh mẫu */}
-        <mesh rotation-x={-Math.PI / 2} receiveShadow>
-          <planeGeometry args={[80, 80]} />
-          <meshStandardMaterial color={BG} roughness={1} />
-        </mesh>
+        {kind !== ("pond" as TreeKind) && (
+          <mesh rotation-x={-Math.PI / 2} receiveShadow>
+            <planeGeometry args={[80, 80]} />
+            <meshStandardMaterial color={BG} roughness={1} />
+          </mesh>
+        )}
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {kind === ("npcs" as TreeKind) ? (
+        {kind === ("pond" as TreeKind) ? (
+          // ao thật trong vườn, dời tâm ao về gốc khung; r=0 xem mức không gương
+          <group position={[10.5, 0, -8.5]}>
+            <Yard />
+            <PondWater reflect={q.get("r") !== "0"} night={Number(q.get("n") ?? 0)} />
+          </group>
+        ) : kind === ("shop" as TreeKind) ? (
+          // s = sau | tin, n = độ tối 0–1 để xem bóng điện
+          <Shop id={q.get("s") === "tin" ? "tin" : "sau"} night={Number(q.get("n") ?? 0)} />
+        ) : kind === ("npcs" as TreeKind) ? (
           // NPC đứng đúng toạ độ thế giới ngoài ngõ trước cổng: dời cả cụm về giữa khung
           <group position={[3, 0, -23]}>
-            <FarmNpcs bridge={createGameBridge()} />
+            <FarmNpcs bridge={createGameBridge()} night={Number(q.get("n") ?? 0)} />
           </group>
         ) : kind === ("character" as TreeKind) ? (
           q.get("o") === "all" ? (

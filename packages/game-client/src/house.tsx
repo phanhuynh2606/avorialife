@@ -224,7 +224,7 @@ export function House(props: { position?: [number, number, number]; rotationY?: 
   return (
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
       {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow>
+        <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow userData={{ camBlock: p !== "smoke" }}>
           <meshStandardMaterial
             vertexColors
             roughness={p === "jar" ? 0.4 : 0.85}

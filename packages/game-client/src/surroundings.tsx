@@ -4,6 +4,7 @@
 // Phố thật (nhà ống chi tiết, cột điện) dựng ở zone Z1 khi làm task 23, không đặt ở đây.
 import { Suspense, useMemo } from "react";
 import * as THREE from "three/webgpu";
+import { FARM_NPCS } from "@avoria/game-config";
 import { E, makeKit, v } from "./kit";
 import { CardsMesh, card, foliage, Tree, type TreeKind } from "./trees";
 
@@ -13,6 +14,8 @@ const HW = 22,
 export const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
 // Cây đa đầu xóm: bên kia ngõ, chếch góc trái vườn; quanh gốc là sân đất trống (bán kính ~7 m), không lô nhà nào lấn
 const BANYAN = { x: -27, z: HD + 6.3 + 5 };
+// Khoảng x tiệm Chú Sáu / lán Anh Tín (rộng 4 m + xe ba gác) đứng sau lưng NPC
+const SHOPS = Object.values(FARM_NPCS).map((n) => [n.position[0] - 3.4, n.position[0] + 3.4] as const);
 
 const COLORS = {
   hedgeCards: "#bfe09a",
@@ -139,9 +142,23 @@ function build() {
     const w = Math.min(11 + r01() * 15, lot < BANYAN.x ? BANYAN.x - 7 - lot : 99);
     const gx = lot + 3 + r01() * (w - 6); // cổng lệch ngẫu nhiên trong lô
     const kind = r01();
-    const front = kind < 0.5 ? (a: number, b: number) => hedge(a, zf, b, zf) : kind < 0.8 ? lowWall : bambooFence;
+    const raw = kind < 0.5 ? (a: number, b: number) => hedge(a, zf, b, zf) : kind < 0.8 ? lowWall : bambooFence;
+    // chừa khoảng tiệm/lán của NPC (shops.tsx): cắt hàng rào, bỏ cổng rơi vào đó
+    const front = (a: number, b: number) => {
+      for (const [s0, s1] of SHOPS) {
+        if (b <= s0 || a >= s1) continue;
+        if (a < s0 - 0.5) front(a, s0);
+        if (b > s1 + 0.5) front(s1, b);
+        return;
+      }
+      raw(a, b);
+    };
     if (gx - 1.9 > lot + 0.4) front(lot + 0.4, gx - 1.9);
     if (lot + w - 0.4 > gx + 1.9) front(gx + 1.9, lot + w - 0.4);
+    if (SHOPS.some(([s0, s1]) => gx + 1.9 > s0 && gx - 1.9 < s1)) {
+      lot += w;
+      continue;
+    }
     const gateColor = (["gate", "gateBlue", "gateRust"] as const)[Math.floor(r01() * 3)]!;
     const pillarH = 1.7 + r01() * 0.6;
     // Trụ cổng: chân đế đá, thân vôi trắng, gờ + mũ ngói; cánh cổng sắt: khung, song dọc đầu nhọn, 3 thanh ngang

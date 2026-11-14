@@ -19,7 +19,7 @@ const MASTS: [number, number][] = [
 const POLES = [-50, -25, 0, 25, 50];
 const WARM = "#ffe2b0";
 // Đèn bật khi độ tối > 0,15 (chạng vạng) và sáng đủ khi tối hẳn
-const lampLevel = (night: number) => Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+export const lampLevel =(night: number) => Math.min(1, Math.max(0, (night - 0.15) / 0.5));
 
 const COLORS = { steel: "#9aa0a6", frame: "#5d6166", pole: "#a9a59c", arm: "#5d5d58", base: "#8a867c" } as const;
 

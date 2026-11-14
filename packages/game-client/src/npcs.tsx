@@ -1,5 +1,5 @@
-// NPC buôn bán trong xóm (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn ở sạp, Anh Tín thu mua nông sản cạnh xe ba
-// gác. Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
+// NPC buôn bán trong xóm (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn trước tiệm, Anh Tín thu mua nông sản trước lán
+// (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -8,6 +8,7 @@ import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { Character, type Appearance, type Outfit } from "./character";
 import { usePlayerPos } from "./player";
+import { Shop } from "./shops";
 
 type NpcId = keyof typeof FARM_NPCS;
 // Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
@@ -16,52 +17,8 @@ const LOOK_RANGE = 6,
   LABEL_Y = 1.8; // bảng tên ngay trên đỉnh nón
 const LABEL_POS: [number, number, number] = [0, LABEL_Y, 0];
 
-/** Sạp Chú Sáu: bàn gỗ + bao hạt giống/phân + mái bạt; xe ba gác Anh Tín: thùng gỗ, 3 bánh, sọt rau củ. */
-const PROPS: Record<NpcId, THREE.Group> = (() => {
-  const m = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-  const box = (g: THREE.Group, w: number, h: number, d: number, x: number, y: number, z: number, c: string) => {
-    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m(c));
-    o.position.set(x, y, z);
-    o.castShadow = o.receiveShadow = true;
-    g.add(o);
-    return o;
-  };
-  const stall = new THREE.Group();
-  box(stall, 1.6, 0.06, 0.7, 0, 0.75, 0.8, "#b07a45");
-  for (const sx of [-0.7, 0.7]) for (const sz of [0.5, 1.1]) box(stall, 0.06, 0.75, 0.06, sx, 0.375, sz, "#7a5230");
-  // bao hạt giống (vàng nhạt) + bao phân (xanh) trên bàn, 2 bao dưới đất
-  ["#e8d6a0", "#e8d6a0", "#6f8f4a"].forEach((c, i) => {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.32, 8), m(c));
-    s.position.set(-0.5 + i * 0.45, 0.94, 0.8);
-    stall.add(s);
-  });
-  for (const x of [-0.9, 0.95]) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 8), m("#c9a55a"));
-    s.position.set(x, 0.25, 0.75);
-    stall.add(s);
-  }
-  for (const sx of [-0.8, 0.8]) box(stall, 0.05, 2.0, 0.05, sx, 1.0, 1.15, "#5d4a36");
-  box(stall, 1.9, 0.03, 0.9, 0, 2.0, 0.85, "#3f6fa8").rotation.x = -0.25; // mái bạt xanh
-  const cart = new THREE.Group();
-  box(cart, 1.4, 0.35, 0.8, 0.9, 0.62, 0.7, "#8a5a34");
-  box(cart, 1.4, 0.05, 0.8, 0.9, 0.44, 0.7, "#6b4a2c");
-  for (const [x, z] of [[0.35, 0.25], [0.35, 1.15], [1.75, 0.7]] as const) {
-    const w = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 14), m("#2d2a28"));
-    w.position.set(x, 0.24, z);
-    w.rotation.y = Math.PI / 2;
-    cart.add(w);
-  }
-  // sọt tre đầy rau củ
-  ["#c9a55a", "#c9a55a"].forEach((c, i) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.26, 10), m(c));
-    b.position.set(0.6 + i * 0.55, 0.92, 0.7);
-    cart.add(b);
-    const veg = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m(i ? "#e07a2a" : "#5fa83a"));
-    veg.position.set(0.6 + i * 0.55, 1.03, 0.7);
-    cart.add(veg);
-  });
-  return { sau: stall, tin: cart };
-})();
+// Mặt tiền tiệm/lán cách NPC bao xa về phía nhà (+z): quầy ngay sau lưng, mép hiên chạm mép ngõ
+const SHOP_BACK: Record<NpcId, number> = { sau: 2.2, tin: 1.4 };
 const HINT_POS: [number, number, number] = [0, LABEL_Y - 0.32, 0];
 
 /**
@@ -127,7 +84,7 @@ const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: strin
   },
 };
 
-function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distances: Record<NpcId, number> }) {
+function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; distances: Record<NpcId, number>; night: number }) {
   const def = FARM_NPCS[id];
   const look = LOOKS[id];
   const group = useRef<THREE.Group>(null);
@@ -159,8 +116,10 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
 
   return (
     <group position={def.position as unknown as [number, number, number]}>
-      {/* đồ nghề sau lưng NPC (phía nhà bên kia ngõ, +z): không xoay theo NPC */}
-      <primitive object={PROPS[id]} />
+      {/* tiệm/lán sau lưng NPC bên kia ngõ; dựng mặt tiền +z nên xoay π cho quay ra ngõ */}
+      <group position={[0, 0, SHOP_BACK[id]]} rotation-y={Math.PI}>
+        <Shop id={id} night={night} />
+      </group>
       <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
         <Character appearance={look.appearance} outfit={look.outfit} />
       </group>
@@ -173,7 +132,7 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
 
 const resetCursor = () => (document.body.style.cursor = "");
 
-export function FarmNpcs({ bridge }: { bridge: GameBridge }) {
+export function FarmNpcs({ bridge, night = 0 }: { bridge: GameBridge; night?: number }) {
   // Khoảng cách tới từng NPC (cập nhật mỗi frame): phím E chỉ mở NPC gần nhất trong tầm, kể cả khi đứng giữa 2 người
   const distances = useMemo(() => ({}) as Record<NpcId, number>, []);
   useEffect(() => {
@@ -192,7 +151,7 @@ export function FarmNpcs({ bridge }: { bridge: GameBridge }) {
   return (
     <>
       {(Object.keys(FARM_NPCS) as NpcId[]).map((id) => (
-        <Npc key={id} id={id} bridge={bridge} distances={distances} />
+        <Npc key={id} id={id} bridge={bridge} distances={distances} night={night} />
       ))}
     </>
   );

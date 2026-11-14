@@ -5,6 +5,7 @@ import { House } from "./house";
 import { FARM, Yard } from "./farm";
 import { Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
+import { PondWater } from "./pond";
 import { Tree } from "./trees";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
@@ -135,10 +136,11 @@ export function GameCanvas({
       <Yard houseLevel={houseLevel} />
       <Surroundings />
       <Lamps night={L.night} />
+      <PondWater reflect={quality !== "Thấp"} night={L.night} />
       <House position={FARM.house} level={houseLevel} />
       <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
       <ChickenCoop position={FARM.coop} />
-      <FarmNpcs bridge={bridge} />
+      <FarmNpcs bridge={bridge} night={L.night} />
       <PlayerController appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls

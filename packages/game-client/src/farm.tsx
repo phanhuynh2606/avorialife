@@ -5,6 +5,7 @@
 import { Suspense, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { positionLocal, sin, time, vec3 } from "three/tsl";
 import { E, makeKit, v } from "./kit";
 import { CardsMesh, curveTube, Tree } from "./trees";
 
@@ -28,18 +29,6 @@ function pondEdge(a: number, extra = 0): [number, number] {
   const r = POND_R * (1 + 0.1 * Math.sin(3 * a + 1) + 0.06 * Math.sin(5 * a + 2)) + extra;
   return [Math.cos(a) * r * 1.15, Math.sin(a) * r];
 }
-const pondShape = (extra: number) => {
-  const s = new THREE.Shape();
-  for (let i = 0; i <= 64; i++) {
-    const [x, z] = pondEdge((i / 64) * Math.PI * 2, extra);
-    // Shape nằm mặt XY, xoay -90° quanh X thì y thành -z
-    if (i === 0) s.moveTo(x, -z);
-    else s.lineTo(x, -z);
-  }
-  return new THREE.ShapeGeometry(s, 1);
-};
-const pondBank = pondShape(0.5);
-const pondWater = pondShape(0);
 
 /** Sân gạch trước nhà rộng hơn thân nhà 2,5 m mỗi bên, từ chân tường tới cách rào trong 2,8 m; ngõ gạch rộng 2,2 m. */
 function courtyard(houseLevel: number) {
@@ -132,6 +121,8 @@ function groundMix(x: number, z: number) {
   return { dirt, hay, n };
 }
 
+const WET_MUD = new THREE.Color("#5e4a32"),
+  POND_BED = new THREE.Color("#3b3a24");
 const GRASS = new THREE.Color("#7db33d"),
   GRASS_DRY = new THREE.Color("#a7bf55"),
   HAY = new THREE.Color("#cdb46a"),
@@ -241,10 +232,10 @@ export function houseFootprint(level: number): [number, number, number, number][
 /** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng. */
 export const FARM_BOUNDS = { HW, HD, PATH, gateW: 3.4 };
 
-// Đa giác bờ ao (đúng 64 đỉnh như pondBank); shape vẽ (x, -z) rồi xoay -90° quanh X nên đỉnh thế giới = pondEdge(a)
+// Đa giác mép bờ đất ao (cách mép nước danh nghĩa 0,5 m), đỉnh theo toạ độ tương đối tâm ao
 const POND_POLY = Array.from({ length: 64 }, (_, i) => pondEdge((i / 64) * Math.PI * 2, 0.5));
-/** Điểm (x, z) nằm trong bờ ao, hoặc cách mép bờ (khoảng cách vuông góc tới cạnh đa giác) dưới `margin`. */
-export function insidePond(x: number, z: number, margin = 0) {
+/** Khoảng cách vuông góc từ (x, z) vào trong mép bờ đất ao (âm = ở ngoài ao). */
+function pondInset(x: number, z: number) {
   const px = x - FARM.pond[0],
     pz = z - FARM.pond[2];
   let inside = false,
@@ -258,8 +249,19 @@ export function insidePond(x: number, z: number, margin = 0) {
     const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
     near = Math.min(near, Math.hypot(px - ax - dx * t, pz - az - dz * t));
   }
-  return inside || near < margin;
+  return inside ? near : -near;
 }
+/** Điểm (x, z) nằm trong bờ ao, hoặc cách mép bờ (khoảng cách vuông góc tới cạnh đa giác) dưới `margin`. */
+export const insidePond = (x: number, z: number, margin = 0) => pondInset(x, z) > -margin;
+
+// Lòng ao: bờ thoai thoải từ mép bờ đất xuống đáy bùn sâu 0,9 m cách mép 2,4 m; mặt nước thấp hơn mặt cỏ 12 cm
+// nên mép nước tự nằm trên dốc bờ (~0,6 m trong mép bờ đất), không còn đường cắt cứng
+export const POND_LEVEL = -0.12;
+const POND_DEEP = 0.9;
+export const pondFloor = (x: number, z: number) => {
+  const t = pondInset(x, z);
+  return t <= 0 ? 0 : -POND_DEEP * smooth(0, 2.4, t);
+};
 
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
@@ -492,8 +494,9 @@ function build(unlocked: number, houseLevel: number) {
     [5.3, 4],
   ] as const)
     for (let k = 0; k < n; k++) {
-      const [x, z] = at(a0 + k * 0.16 + rnd() * 0.05, 0.15 + Math.abs(rnd()) * 0.25);
-      add("stone", new THREE.DodecahedronGeometry(0.2 + Math.abs(rnd()) * 0.18, 0).scale(1, 0.5, 1), [x, 0.05, z], E(rnd(), rnd() * 3, rnd()), 0.15);
+      // rải từ trên bờ xuống dốc: viên thấp nằm nửa chìm nửa nổi ở mép nước
+      const [x, z] = at(a0 + k * 0.16 + rnd() * 0.05, -0.15 + Math.abs(rnd()) * 0.5);
+      add("stone", new THREE.DodecahedronGeometry(0.2 + Math.abs(rnd()) * 0.18, 0).scale(1, 0.5, 1), [x, pondFloor(x, z) + 0.04, z], E(rnd(), rnd() * 3, rnd()), 0.15);
     }
   // Khóm sậy mọc sát mép nước
   for (const a0 of [1.6, 4.4, 5.9]) {
@@ -501,7 +504,8 @@ function build(unlocked: number, houseLevel: number) {
     for (let k = 0; k < 9; k++) {
       const [x, z] = at(a0 + rnd() * 0.25, -0.2 + rnd() * 0.25);
       const h = 0.6 + Math.abs(rnd()) * 0.5;
-      rod("culm", v(x, 0, z), v(x + rnd() * 0.12, h, z + rnd() * 0.12), 0.018);
+      const y0 = pondFloor(x, z);
+      rod("culm", v(x, y0, z), v(x + rnd() * 0.12, y0 + h, z + rnd() * 0.12), 0.018);
     }
   }
   const tilt = (yaw: number, t: number) =>
@@ -512,11 +516,11 @@ function build(unlocked: number, houseLevel: number) {
     const s = 0.25 + Math.abs(rnd()) * 0.6; // rải giữa tâm và cách mép 1,2 m
     const x = px + ex * s,
       z = pz + ez * s;
-    add("lily", new THREE.CircleGeometry(0.42, 10, 0.3, Math.PI * 1.8).rotateX(-Math.PI / 2), [x, 0.035, z], E(0, rnd() * 6, 0), 0.12);
+    add("lily", new THREE.CircleGeometry(0.42, 10, 0.3, Math.PI * 1.8).rotateX(-Math.PI / 2), [x, POND_LEVEL + 0.012, z], E(0, rnd() * 6, 0), 0.12);
     // Hoa sen: 6 cánh nhọn xòe quanh nhụy vàng, đứng trên lá
     if (i % 3 === 0) {
-      for (let k = 0; k < 6; k++) add("lotus", new THREE.ConeGeometry(0.06, 0.22, 5), [x + 0.1, 0.13, z], tilt((k * Math.PI) / 3, 0.55), 0.1);
-      add("lotusCore", new THREE.SphereGeometry(0.05, 8, 6), [x + 0.1, 0.1, z]);
+      for (let k = 0; k < 6; k++) add("lotus", new THREE.ConeGeometry(0.06, 0.22, 5), [x + 0.1, POND_LEVEL + 0.1, z], tilt((k * Math.PI) / 3, 0.55), 0.1);
+      add("lotusCore", new THREE.SphereGeometry(0.05, 8, 6), [x + 0.1, POND_LEVEL + 0.07, z]);
     }
   }
   // Cầu ao: 2 cọc + ván nằm ngang, chạy từ bờ ra 1,6 m trên mặt nước
@@ -642,6 +646,20 @@ function GrassTufts({ houseLevel }: { houseLevel: number }) {
   return <primitive object={mesh} />;
 }
 
+// Lá + hoa sen nhấp nhô theo sóng ao: cùng pha theo vị trí nên lá và hoa trên nó lên xuống cùng nhau
+const FLOAT = new Set<string>(["lily", "lotus", "lotusCore"]);
+const floatMats = new Map<string, THREE.MeshStandardNodeMaterial>();
+function floatMat(p: string) {
+  let m = floatMats.get(p);
+  if (!m) {
+    m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, side: p === "lily" ? THREE.DoubleSide : THREE.FrontSide });
+    const bob = sin(time.mul(1.3).add(positionLocal.x.mul(0.9)).add(positionLocal.z.mul(0.7))).mul(0.012);
+    m.positionNode = positionLocal.add(vec3(0, bob, 0));
+    floatMats.set(p, m);
+  }
+  return m;
+}
+
 export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; houseLevel?: number }) {
   const geos = useMemo(() => build(unlocked, houseLevel), [unlocked, houseLevel]);
   const lawn = useMemo(() => {
@@ -651,7 +669,22 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
     const pos = geo.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) groundColor(pos.getX(i), pos.getZ(i), c).toArray(col, i * 3);
+    const [px, , pz] = FARM.pond;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i);
+      groundColor(x, z, c);
+      if (Math.hypot(x - px, z - pz) < 8) {
+        // bờ: cỏ → đất ẩm sẫm sát mép nước → bùn đáy ô liu sẫm dần theo độ sâu
+        const y = pondFloor(x, z),
+          t = pondInset(x, z);
+        pos.setY(i, y);
+        c.lerp(WET_MUD, smooth(-0.35, 0.2, t));
+        c.lerp(POND_BED, smooth(0.15, 0.6, -y));
+      }
+      c.toArray(col, i * 3);
+    }
+    geo.computeVertexNormals();
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     const tex = detailTexture();
     tex.repeat.set(size / 2, size / 2);
@@ -712,26 +745,19 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
           <meshStandardMaterial map={tex} roughness={0.9} />
         </mesh>
       ))}
-      {/* Bờ đất ẩm rộng hơn mặt nước 0,5 m, rồi mặt nước cùng hình lượn */}
-      <mesh rotation-x={-Math.PI / 2} position={[FARM.pond[0], 0.018, FARM.pond[2]]} geometry={pondBank} receiveShadow>
-        <meshStandardMaterial color="#80653f" roughness={1} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[FARM.pond[0], 0.022, FARM.pond[2]]} geometry={pondWater}>
-        <meshStandardMaterial color="#4f9aa6" roughness={0.12} metalness={0.1} />
-      </mesh>
       {geos.map(([p, g]) =>
         p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
             <CardsMesh g={g} part={p} />
           </Suspense>
         ) : (
-        <mesh key={p} geometry={g} castShadow={p !== "lily" && p !== "straw"} receiveShadow>
-          <meshStandardMaterial
+        <mesh key={p} geometry={g} castShadow={p !== "lily" && p !== "straw"} receiveShadow material={FLOAT.has(p) ? floatMat(p) : undefined} userData={{ camBlock: p === "roof" || p === "tileRib" }}>
+          {!FLOAT.has(p) && <meshStandardMaterial
             vertexColors
             roughness={p === "pot" ? 0.6 : 0.9}
             flatShading={p === "stone" || p === "bush" || p === "mound"}
             side={p === "leaf" || p === "lily" ? THREE.DoubleSide : THREE.FrontSide}
-          />
+          />}
         </mesh>
         ),
       )}

@@ -23,3 +23,5 @@ export { Tree, type TreeKind } from "./trees";
 export { Lamps } from "./lamps";
 export { Character, SAMPLE_LOOKS, type Appearance, type Outfit, type CharacterAction } from "./character";
 export { FarmNpcs } from "./npcs";
+export { Shop } from "./shops";
+export { PondWater } from "./pond";

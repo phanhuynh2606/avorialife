@@ -18,11 +18,8 @@ const { HW, HD } = FARM_BOUNDS,
 // Vật cản tròn [x, z, r]: gốc khế + NPC đứng yên (ao dùng đúng đường viền lượn insidePond)
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
-  // NPC đứng yên + sạp/xe đặt sau lưng họ (+z ~0,8 m, xem npcs.tsx PROPS): không đi xuyên
-  ...Object.values(FARM_NPCS).flatMap((n) => [
-    [n.position[0], n.position[2], 0.35] as [number, number, number],
-    [n.position[0], n.position[2] + 0.8, 0.9] as [number, number, number],
-  ]),
+  // NPC đứng yên (tiệm/lán sau lưng nằm ngoài mép ngõ nên vốn không đi tới được)
+  ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
 ];
 
 /**
@@ -71,9 +68,10 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
-// Camera sau lưng: tâm ngang vai, cách 7 m, nhìn chếch xuống ~32° (cao + xa để thấy xung quanh, đỡ lắc).
+// Camera sau lưng: tâm ngang vai, cách 6 m, nhìn chếch xuống ~24° như đứng sau người chơi nhìn tới;
+// mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
 // recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
-const CAM = { height: 1.3, distance: 7, polar: 1.0, recenter: 1.2, idle: 1.5 };
+const CAM = { height: 1.5, distance: 6, polar: 1.15, recenter: 1.2, idle: 1.5 };
 
 // WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
@@ -118,6 +116,17 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
     controls.dollyTo(CAM.distance, false);
   }, [controls, pos]);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    if (!controls) return;
+    // gom sau 1 nhịp để nhà/cổng (dựng trong Suspense) đã gắn vào cảnh; nâng cấp nhà thì gom lại
+    const id = setTimeout(() => {
+      const list: THREE.Mesh[] = [];
+      scene.traverse((o) => o.userData.camBlock && (o as THREE.Mesh).isMesh && list.push(o as THREE.Mesh));
+      controls.colliderMeshes = list;
+    }, 500);
+    return () => clearTimeout(id);
+  }, [controls, scene, houseLevel]);
 
   useEffect(() => {
     const typing = () => {
