@@ -270,7 +270,8 @@ export const FARM = {
   tree: [-18.3, 0, -8.6] as [number, number, number],
   pond: [-10.5, 0, 8.5] as [number, number, number],
   coop: [15, 0, 6] as [number, number, number],
-  spawn: [0, 0, 13] as [number, number, number],
+  // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
+  spawn: [0, 0, 11] as [number, number, number],
   /** Tâm 48 ô đất theo thứ tự mở khóa (ô 0 sát lối đi). */
   plots: plotCenters,
 };
