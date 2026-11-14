@@ -59,18 +59,22 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
-// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~25°; tốc độ xoay về sau lưng (1/giây)
-const CAM = { height: 1.3, distance: 5.5, polar: 1.12, follow: 3 };
+// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~25°; tốc độ bám về sau lưng (1/giây)
+const CAM = { height: 1.3, distance: 5.5, polar: 1.12, follow: 6 };
+// Xoay người bằng A/D (rad/giây): ~2,6 giây quay đủ 1 vòng
+const TURN_SPEED = 2.4;
 
+// Điều khiển kiểu nhìn sau lưng: [đi tới (+1) / lùi (-1), xoay trái (+1) / phải (-1)] — theo hướng mặt nhân vật,
+// không theo camera (camera tự bám sau lưng, tính theo camera sẽ tạo vòng phản hồi quay tròn mãi)
 const KEYS: Record<string, [number, number]> = {
-  KeyW: [0, -1],
-  ArrowUp: [0, -1],
-  KeyS: [0, 1],
-  ArrowDown: [0, 1],
-  KeyA: [-1, 0],
-  ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
-  ArrowRight: [1, 0],
+  KeyW: [1, 0],
+  ArrowUp: [1, 0],
+  KeyS: [-1, 0],
+  ArrowDown: [-1, 0],
+  KeyA: [0, 1],
+  ArrowLeft: [0, 1],
+  KeyD: [0, -1],
+  ArrowRight: [0, -1],
 };
 
 export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number }) {
@@ -92,6 +96,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     if (!controls) return;
     controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
     controls.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
+    controls.touches.three = CameraControlsImpl.ACTION.NONE;
     controls.moveTo(pos.x, CAM.height, pos.z, false);
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
     controls.dollyTo(CAM.distance, false);
@@ -133,14 +138,18 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05) * WORLD_CONFIG.walkSpeed;
     const dir = new THREE.Vector3();
+    let fwd = 0,
+      turn = 0;
     for (const k of held.current) {
-      const [x, z] = KEYS[k]!;
-      dir.x += x;
-      dir.z += z;
+      fwd += KEYS[k]![0];
+      turn += KEYS[k]![1];
     }
-    if (dir.lengthSq() > 0) {
-      // phím theo hướng camera: W = đi xa khỏi camera
-      dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), controls?.azimuthAngle ?? 0);
+    fwd = Math.sign(fwd);
+    yaw.current += Math.sign(turn) * TURN_SPEED * Math.min(dt, 0.05);
+    let face = true; // quay mặt theo hướng đi (đi lùi thì giữ nguyên hướng mặt)
+    if (fwd) {
+      dir.set(Math.sin(yaw.current) * fwd, 0, Math.cos(yaw.current) * fwd);
+      face = false;
     } else if (target.current) {
       dir.subVectors(target.current, pos).setY(0);
       if (dir.length() < 0.1) target.current = null;
@@ -159,16 +168,19 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       else if (ok(nx, pos.z)) pos.x = nx;
       else if (ok(pos.x, nz)) pos.z = nz;
       else target.current = null;
-      const want = Math.atan2(dir.x, dir.z);
-      yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 12);
+      if (face) {
+        const want = Math.atan2(dir.x, dir.z);
+        yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 12);
+      }
     }
     if (go !== moving) setMoving(go);
+    const turning = turn !== 0;
     body.current?.position.copy(pos);
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
     // Camera bám tâm vào nhân vật; khi đi thì xoay dần về sau lưng (người chơi kéo xoay thì tạm nhường, buông ra
     // đi tiếp lại tự về sau lưng). Không transition của camera-controls mỗi frame: tự nội suy theo dt.
-    if (controls && (pos.x !== px || pos.z !== pz)) {
+    if (controls && (pos.x !== px || pos.z !== pz || turning)) {
       controls.moveTo(pos.x, CAM.height, pos.z, false);
       if (controls.currentAction === CameraControlsImpl.ACTION.NONE) {
         const behind = yaw.current + Math.PI;
