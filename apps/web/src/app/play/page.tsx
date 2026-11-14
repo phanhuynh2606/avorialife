@@ -3,10 +3,12 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { Hud, type Profile } from "../../components/Hud";
 import { InventoryPanel } from "../../components/InventoryPanel";
+import { NpcShopPanel } from "../../components/NpcShopPanel";
 import { api, ApiError, logout, refreshSession } from "../../lib/api";
 import type { Appearance, Outfit } from "@avoria/contracts";
 
@@ -29,6 +31,7 @@ export default function PlayPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inventory, setInventory] = useState(false);
+  const [npc, setNpc] = useState<"sau" | "tin" | null>(null);
   const [guest, setGuest] = useState(false);
   // Ngoại hình + trang phục thật cho nhân vật trong cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
   const [look, setLook] = useState<{ appearance: Appearance; outfit: Outfit } | null>(null);
@@ -68,6 +71,14 @@ export default function PlayPage() {
   }, [load, guest]);
 
   const closeInventory = useCallback(() => setInventory(false), []);
+  const closeNpc = useCallback(() => setNpc(null), []);
+
+  useEffect(() => bridge.onEvent((event) => {
+    if (event.type === "openNpc") {
+      setInventory(false);
+      setNpc(event.npc);
+    }
+  }), [bridge]);
 
   return (
     <main
@@ -84,7 +95,7 @@ export default function PlayPage() {
           profile={profile}
           bridge={bridge}
           inventoryOpen={inventory}
-          onInventory={() => setInventory(true)}
+          onInventory={() => { setNpc(null); setInventory(true); }}
           onLogout={async () => {
             await logout();
             router.replace("/login");
@@ -92,6 +103,11 @@ export default function PlayPage() {
         />
       )}
       {inventory && <InventoryPanel onClose={closeInventory} />}
+      {/* Đưa Sheet ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
+      {npc && createPortal(
+        <NpcShopPanel key={npc} npc={npc} gold={profile?.gold ?? null} onClose={closeNpc} onChanged={load} />,
+        document.body,
+      )}
       {!profile && !guest && (
         <div
           style={{

@@ -100,6 +100,9 @@ export class InventoryService {
             name: i.itemDefinition.name,
             type: i.itemDefinition.type,
             quantity: i.quantity,
+            // Giá được đọc từ cùng định nghĩa mà giao dịch bán sử dụng.
+            sellPriceGold: i.itemDefinition.sellPriceGold.toString(),
+            isTradeable: i.itemDefinition.isTradeable,
           }));
       return {
         bag: { capacity: cap.INVENTORY, items: view("INVENTORY") },
