@@ -86,6 +86,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
+  const catchUp = useRef(false); // camera đang bám về sau lưng
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [...houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
@@ -180,13 +181,18 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     if (body.current) body.current.rotation.y = yaw.current;
     // Camera bám tâm vào nhân vật; khi đi thì xoay dần về sau lưng (người chơi kéo xoay thì tạm nhường, buông ra
     // đi tiếp lại tự về sau lưng). Không transition của camera-controls mỗi frame: tự nội suy theo dt.
-    if (controls && (pos.x !== px || pos.z !== pz || turning)) {
+    if (pos.x !== px || pos.z !== pz || turning) catchUp.current = true;
+    // người chơi tự kéo xoay: thôi bám, để tự do nhìn quanh tới lần đi tiếp theo
+    if (controls && controls.currentAction !== CameraControlsImpl.ACTION.NONE) catchUp.current = false;
+    if (controls && catchUp.current) {
       controls.moveTo(pos.x, CAM.height, pos.z, false);
-      if (controls.currentAction === CameraControlsImpl.ACTION.NONE) {
+      {
         const behind = yaw.current + Math.PI;
         const az = controls.azimuthAngle;
         const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
         controls.rotateTo(az + diff * Math.min(1, dt * CAM.follow), controls.polarAngle, false);
+        // nhả phím vẫn bám tiếp tới khi về đúng sau lưng (không dừng lệch giữa chừng)
+        if (Math.abs(diff) < 0.003 && pos.x === px && pos.z === pz && !turning) catchUp.current = false;
       }
     }
   });
