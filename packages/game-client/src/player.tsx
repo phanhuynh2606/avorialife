@@ -1,36 +1,55 @@
 // Người chơi điều khiển được trong vườn: WASD/mũi tên (theo hướng camera) hoặc bấm xuống đất để tự đi tới; camera
 // CameraControls bám theo (vẫn xoay/zoom được). Va chạm: rào vườn (chỉ ra ngõ qua cổng), nhà, ao, chuồng gà, gốc khế.
-// shortcut: chưa chặn rào trong/luống ruộng; vị trí chưa gửi realtime (làm khi nối zone Z1).
+// shortcut: chưa chặn luống ruộng; vị trí chưa gửi realtime (làm khi nối zone Z1).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import type CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import { WORLD_CONFIG } from "@avoria/game-config";
 import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
-import { FARM } from "./farm";
+import { FARM, houseFootprint, innerFences } from "./farm";
 
 const HW = 22,
   HD = 18,
   GATE = 1.3, // nửa bề rộng lòng cổng
   LANE = { z0: HD + 0.8, z1: HD + 6.3, x: 60 },
   BODY_R = 0.3; // bán kính thân khi va chạm
-// Vật cản: hình chữ nhật [x0, z0, x1, z1] và hình tròn [x, z, r] theo bố cục FARM (farm.tsx)
-const RECTS: [number, number, number, number][] = [
-  [FARM.house[0] - 3.8, FARM.house[2] - 2.4, FARM.house[0] + 3.8, FARM.house[2] + 3.9], // nhà cấp 3 + hiên (cấp lớn nhất)
-  [FARM.coop[0] - 2.6, FARM.coop[2] - 2.1, FARM.coop[0] + 2.6, FARM.coop[2] + 2.1],
-];
+// Vật cản tròn [x, z, r] theo bố cục FARM (farm.tsx): ao (bán kính bờ), gốc khế
 const CIRCLES: [number, number, number][] = [
   [FARM.pond[0], FARM.pond[2], 4.9],
   [FARM.tree[0], FARM.tree[2], 0.6],
 ];
+const COOP: [number, number, number, number] = [FARM.coop[0] - 2.6, FARM.coop[2] - 2.1, FARM.coop[0] + 2.6, FARM.coop[2] + 2.1];
 
-function walkable(x: number, z: number) {
+/** Đoạn rào đặc (bỏ khe) dạng [ax, az, bx, bz] để thử khoảng cách điểm–đoạn. */
+function solidFences(houseLevel: number) {
+  const out: [number, number, number, number][] = [];
+  for (const [a, b, gaps] of innerFences(houseLevel)) {
+    const cuts = [0, ...gaps.flat(), 1];
+    for (let k = 0; k < cuts.length; k += 2) {
+      const lerp = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] as const;
+      const [x0, z0] = lerp(cuts[k]!),
+        [x1, z1] = lerp(cuts[k + 1]!);
+      out.push([x0, z0, x1, z1]);
+    }
+  }
+  return out;
+}
+const segDist = (x: number, z: number, [ax, az, bx, bz]: [number, number, number, number]) => {
+  const dx = bx - ax,
+    dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+};
+
+function walkable(x: number, z: number, rects: [number, number, number, number][], fences: [number, number, number, number][]) {
   const r = BODY_R;
   const inFarm = Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
   const inGate = Math.abs(x) < GATE - r && z >= HD - 0.4 && z <= LANE.z0 + 0.5;
   const inLane = Math.abs(x) < LANE.x && z > LANE.z0 + r && z < LANE.z1 - r;
   if (!inFarm && !inGate && !inLane) return false;
-  for (const [x0, z0, x1, z1] of RECTS) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
+  for (const f of fences) if (segDist(x, z, f) < r) return false;
+  for (const [x0, z0, x1, z1] of rects) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
   for (const [cx, cz, cr] of CIRCLES) if (Math.hypot(x - cx, z - cz) < cr + r) return false;
   return true;
 }
@@ -46,7 +65,7 @@ const KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-export function PlayerController({ appearance, outfit }: { appearance?: Appearance; outfit?: Outfit }) {
+export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number }) {
   const look = SAMPLE_LOOKS[0]!;
   const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
   const body = useRef<THREE.Group>(null);
@@ -55,9 +74,18 @@ export function PlayerController({ appearance, outfit }: { appearance?: Appearan
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
+  // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
+  const rects = useMemo(() => [houseFootprint(houseLevel), COOP], [houseLevel]);
+  const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
+  const ok = (x: number, z: number) => walkable(x, z, rects, fences);
+  // vào cảnh: đưa tâm camera tới chỗ nhân vật một lần (sau đó chỉ dời khi đi)
+  useEffect(() => void controls?.moveTo(pos.x, 1.1, pos.z, false), [controls, pos]);
 
   useEffect(() => {
-    const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? "");
+    const typing = () => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable);
+    };
     const down = (e: KeyboardEvent) => {
       if (!KEYS[e.code] || typing()) return;
       held.current.add(e.code);
@@ -65,6 +93,13 @@ export function PlayerController({ appearance, outfit }: { appearance?: Appearan
     };
     const up = (e: KeyboardEvent) => held.current.delete(e.code);
     const blur = () => held.current.clear();
+    // bấm vào ô chat lúc đang giữ phím: dừng hẳn, không đi tiếp
+    const focus = () => {
+      if (!typing()) return;
+      held.current.clear();
+      target.current = null;
+    };
+    window.addEventListener("focusin", focus);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -72,6 +107,7 @@ export function PlayerController({ appearance, outfit }: { appearance?: Appearan
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
+      window.removeEventListener("focusin", focus);
     };
   }, []);
 
@@ -96,9 +132,9 @@ export function PlayerController({ appearance, outfit }: { appearance?: Appearan
       const nx = pos.x + dir.x * step,
         nz = pos.z + dir.z * step;
       // trượt dọc vật cản: thử cả 2 trục, rồi từng trục
-      if (walkable(nx, nz)) pos.set(nx, 0, nz);
-      else if (walkable(nx, pos.z)) pos.x = nx;
-      else if (walkable(pos.x, nz)) pos.z = nz;
+      if (ok(nx, nz)) pos.set(nx, 0, nz);
+      else if (ok(nx, pos.z)) pos.x = nx;
+      else if (ok(pos.x, nz)) pos.z = nz;
       else target.current = null;
       const want = Math.atan2(dir.x, dir.z);
       yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 12);
@@ -106,14 +142,15 @@ export function PlayerController({ appearance, outfit }: { appearance?: Appearan
     if (go !== moving) setMoving(go);
     body.current?.position.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
-    // camera giữ góc/khoảng cách người chơi đang chọn, chỉ dời tâm theo nhân vật
-    controls?.moveTo(pos.x, 1.1, pos.z, true);
+    // camera giữ góc/khoảng cách người chơi đang chọn, chỉ dời tâm khi nhân vật đi (không transition mỗi frame:
+    // camera-controls tạo rest listener liên tục và ghi đè thao tác kéo của người chơi)
+    if (go) controls?.moveTo(pos.x, 1.1, pos.z, false);
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
   const onGround = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return;
-    if (walkable(e.point.x, e.point.z)) target.current = e.point.clone().setY(0);
+    if (ok(e.point.x, e.point.z)) target.current = e.point.clone().setY(0);
   };
 
   return (

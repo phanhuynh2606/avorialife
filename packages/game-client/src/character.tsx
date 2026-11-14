@@ -2,7 +2,7 @@
 // động tác Mixamo (hướng C) chạy thẳng lên khung bằng AnimationMixer. Mỗi bộ phận thân + mỗi món đồ là mesh gắn cứng
 // vào xương của nó → thay đồ = thay mesh trên xương, không cần skin weight. Đồ che vùng thân nào thì ẩn vùng đó
 // (chống da xuyên qua áo). Tỉ lệ chibi ~4,5 đầu, cao 1,6 m.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 
@@ -31,7 +31,7 @@ const S = {
 };
 
 type Bones = Record<string, THREE.Object3D>;
-type Region = "torso" | "upperArm" | "foreArm" | "thigh" | "shin" | "foot" | "head";
+type Region = "torso" | "upperArm" | "foreArm" | "hand" | "thigh" | "shin" | "foot" | "head";
 
 /** Khung xương tên Mixamo; trục mỗi xương chi hướng -Y (thõng xuống) để mesh đặt theo chiều dài xương. */
 function makeSkeleton() {
@@ -91,7 +91,7 @@ function buildBody(b: Bones, a: Appearance) {
   for (const side of ["Left", "Right"]) {
     put(`${side}Arm`, "upperArm", capsule(S.upperArm + 0.03, 0.045));
     put(`${side}ForeArm`, "foreArm", capsule(S.foreArm + 0.02, 0.038));
-    put(`${side}Hand`, "foreArm", new THREE.SphereGeometry(0.045, 10, 8).scale(0.9, 1.2, 0.7).translate(0, -0.04, 0));
+    put(`${side}Hand`, "hand", new THREE.SphereGeometry(0.045, 10, 8).scale(0.9, 1.2, 0.7).translate(0, -0.04, 0));
     put(`${side}UpLeg`, "thigh", capsule(S.thigh + 0.04, 0.065));
     put(`${side}Leg`, "shin", capsule(S.shin + 0.02, 0.05));
     put(`${side}Foot`, "foot", new THREE.CapsuleGeometry(0.045, 0.1, 4, 8).rotateX(Math.PI / 2).translate(0, 0.03, 0.04));
@@ -225,6 +225,17 @@ export function Character({
     for (const r of hides) for (const m of regions[r] ?? []) m.visible = false;
     return { root, b };
   }, [appearance, outfit]);
+  // Đổi ngoại hình/đồ là dựng lại cả khung: giải phóng geometry + material cũ, kẻo rò bộ nhớ GPU
+  useEffect(
+    () => () =>
+      rig.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose());
+      }),
+    [rig],
+  );
   const t = useRef(0);
   useFrame((_, dt) => {
     const { b } = rig;

@@ -211,6 +211,30 @@ function signTex() {
   return signCache;
 }
 
+type FenceSeg = [[number, number], [number, number], [number, number][]];
+/** Rào trong (đầu mút x,z + khe theo t 0–1); dùng chung cho dựng hình và va chạm người chơi (player.tsx). */
+export function innerFences(houseLevel: number): FenceSeg[] {
+  const zl = HW - PATH,
+    zd = HD - PATH;
+  const gap = (len: number, at: number, w = 3): [number, number] => [(at - w / 2) / len, (at + w / 2) / len];
+  return [
+    [[-HW, -PATH], [-PATH, -PATH], [gap(zl, FARM.house[0] + HW, courtyard(houseLevel).walkW + 0.2)]],
+    [[PATH, -HD], [PATH, -PATH], [gap(zd, zd - 4)]],
+    [[PATH, -PATH], [HW, -PATH], [gap(zl, zl / 2)]],
+    [[PATH, PATH], [HW, PATH], []],
+    [[PATH, PATH], [PATH, HD], [gap(zd, zd / 2)]],
+  ];
+}
+
+/** Chân nhà theo cấp (thân + hiên + bệ đá), toạ độ thế giới [x0, z0, x1, z1]; khớp house.tsx. */
+export function houseFootprint(level: number): [number, number, number, number] {
+  const [hx, , hz] = FARM.house;
+  const W = level === 1 ? 5 : 7.2,
+    D = level === 1 ? 4 : 4.5,
+    porch = level === 1 ? 0.5 : 1.4;
+  return [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + 0.2, hz + D / 2 + porch + 0.2];
+}
+
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
   house: [-10, 0, -12] as [number, number, number],
@@ -344,14 +368,8 @@ function build(unlocked: number, houseLevel: number) {
   for (const s of [-1, 1]) add("tileRib", curveTube(v(s * 2.4, 2.88, HD), v(s * 2.7, 2.9, HD), v(s * 2.8, 3.15, HD), 0.07, 0.025, 5, 5), v(0, 0, 0), E(0, 0, 0), 0.04);
 
   // ── Rào trong như ảnh: mép dưới khu nhà; trái + dưới ruộng; trái + trên khu gà. Khu ao để trống.
-  const zl = HW - PATH,
-    zd = HD - PATH;
   // Khe rào khu nhà thẳng trục cửa nhà, đúng chỗ ngõ gạch đi ra
-  fence(v(-HW, 0, -PATH), v(-PATH, 0, -PATH), [gap(zl, FARM.house[0] + HW, courtyard(houseLevel).walkW + 0.2)]);
-  fence(v(PATH, 0, -HD), v(PATH, 0, -PATH), [gap(zd, zd - 4)]);
-  fence(v(PATH, 0, -PATH), v(HW, 0, -PATH), [gap(zl, zl / 2)]);
-  fence(v(PATH, 0, PATH), v(HW, 0, PATH));
-  fence(v(PATH, 0, PATH), v(PATH, 0, HD), [gap(zd, zd / 2)]);
+  for (const [a, b, gaps] of innerFences(houseLevel)) fence(v(a[0], 0, a[1]), v(b[0], 0, b[1]), gaps);
 
   // ── Ruộng: ô đã mở = đất nâu đắp cao viền đất sáng; ô chưa mở = cỏ viền mờ; ô kế tiếp cắm biển MUA
   const half = PLOT.size / 2;
