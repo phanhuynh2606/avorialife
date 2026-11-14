@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SAMPLE_LOOKS, type Appearance } from "@avoria/game-client";
+import type { Appearance } from "@avoria/contracts";
+import { DEFAULT_APPEARANCE, DEFAULT_OUTFIT } from "@avoria/game-config";
 import { AuthShell } from "../../components/AuthShell";
 import { api, refreshSession } from "../../lib/api";
 
@@ -14,9 +15,7 @@ const Preview = dynamic(() => import("./Preview"), {
 
 export default function CreatePage() {
   const router = useRouter();
-  const [appearance, setAppearance] = useState<Appearance>(
-    SAMPLE_LOOKS[0]!.appearance,
-  );
+  const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +51,7 @@ export default function CreatePage() {
       subtitle="Chọn ngoại hình để bắt đầu cuộc sống trong vườn."
       footer={null}
     >
-      <Preview appearance={appearance} outfit={SAMPLE_LOOKS[0]!.outfit} />
+      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} />
       <form
         onSubmit={submit}
         style={{ display: "grid", gap: 14, marginTop: 16 }}

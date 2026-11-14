@@ -53,6 +53,8 @@ export class CharacterService {
       (await this.config.get("energy")).data,
     ).newEnergy;
 
+    const { equipment, ...character } = player.character ?? { equipment: [] };
+
     return {
       player: {
         id: player.id,
@@ -74,7 +76,7 @@ export class CharacterService {
       },
       character: player.character
         ? {
-            ...player.character,
+            ...character,
             appearance: player.character.appearanceSetAt
               ? {
                   gender:
@@ -84,7 +86,7 @@ export class CharacterService {
                   hairColor: player.character.hairColor,
                 }
               : null,
-            outfit: this.toOutfit(player.character.equipment),
+            outfit: this.toOutfit(equipment),
           }
         : null,
       wallet: player.wallet

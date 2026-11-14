@@ -13,6 +13,7 @@
   "dependencies": {
     "@avoria/contracts": "workspace:*",
     "@avoria/game-client": "workspace:*",
+    "@avoria/game-config": "workspace:*",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "next": "^16.4.6",

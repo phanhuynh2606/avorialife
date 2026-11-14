@@ -1,3 +1,11 @@
+// Ngoại hình đầu tiên đồng nhất với mẫu Character trong game-client.
+export const DEFAULT_APPEARANCE = {
+  gender: "male",
+  skin: "#f1c7a5",
+  hair: "short",
+  hairColor: "#2a211d",
+} as const;
+
 // Chỉ gồm đồ khởi đầu miễn phí; bổ sung giá và cấp mở khi PO chốt.
 const colors = [
   "#f4f1ea",

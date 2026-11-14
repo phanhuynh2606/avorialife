@@ -2,6 +2,49 @@
 import { CharacterService } from "../src/modules/character/character.service";
 
 describe("CharacterService", () => {
+  it("trả outfit mà không lộ equipment nội bộ", async () => {
+    const now = new Date();
+    const player = {
+      id: "p",
+      username: "user",
+      displayName: "User",
+      level: 1,
+      currentXp: 0n,
+      energy: 100,
+      maxEnergy: 100,
+      energyUpdatedAt: now,
+      reputation: 0,
+      foodEnergyToday: 0,
+      foodEnergyResetAt: null,
+      digestUntil: null,
+      character: {
+        appearanceSetAt: now,
+        gender: "MALE",
+        skinTone: "#f1c7a5",
+        hairStyle: "short",
+        hairColor: "#2a211d",
+        equipment: [],
+      },
+      wallet: null,
+      home: null,
+    };
+    const tx = { buildJob: { findMany: vi.fn().mockResolvedValue([]) } };
+    const prisma = {
+      $transaction: vi.fn((callback) => callback(tx)),
+      player: { findUnique: vi.fn().mockResolvedValue(player) },
+    };
+    const config = { get: vi.fn().mockResolvedValue({ data: {} }) };
+    const profile = await new CharacterService(
+      prisma as never,
+      config as never,
+    ).getMyProfile("p");
+    expect(profile.character).not.toHaveProperty("equipment");
+    expect(profile.character?.outfit).toEqual({
+      top: { style: "tee", color: "#f4f1ea" },
+      bottom: { style: "shorts", color: "#8a6a48" },
+      shoes: { style: "sandals", color: "#3f6fa8" },
+    });
+  });
   it("lưu ngoại hình và chỉ thêm đồ mặc định còn thiếu trong transaction", async () => {
     const tx = {
       character: {
