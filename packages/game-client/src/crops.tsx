@@ -97,6 +97,14 @@ const COZY = {
   withered: "Crops/Tomato/Tomato_Withered",
 } as const;
 type CozyKey = keyof typeof COZY;
+const TILE_LIFT = 0.015;
+/** Nhuộm ô đất cho trạng thái nhìn là biết: đã tưới sẫm hẳn, đang lớn chưa tưới bạc vàng khô, héo xám chết, còn lại giữ màu gốc. */
+function soilTint(p: FarmPlotView, s: number) {
+  if (s === 4) return new THREE.Color(0.75, 0.72, 0.7);
+  if (p.hasWater) return new THREE.Color(0.55, 0.5, 0.52);
+  if (s >= 0 && s < 3 && p.status === "GROWING") return new THREE.Color(1.45, 1.3, 1.05);
+  return new THREE.Color(1, 1, 1);
+}
 const isTomato = (p: FarmPlotView) => (p.cropKey ?? "").endsWith("tomato");
 /** Giai đoạn nào dùng mô hình cà chua: hạt/mầm/héo cho mọi loại; đang lớn + chín riêng cà chua (loại khác chờ dựng theo ảnh mẫu). */
 function cozyModel(p: FarmPlotView, s: number): CozyKey | null {
@@ -122,25 +130,33 @@ function CozyLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
       if (!c) return;
       const s = stages[i]!;
       // ô đất 1 × 1 m, gốc ở mặt trên: phóng 1,4 lần phủ kín lòng ô, đặt ngay mặt đất đắp (héo thì lớp đất chết phủ lên)
-      push(p.hasWater && s !== 4 ? "soilWet" : "soil", new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP, c[1]), q, new THREE.Vector3(1.4, 1, 1.4)));
+      // nâng 1,5 cm khỏi mặt khối đất đắp (trùng mặt → chớp khi camera chạy)
+      push(p.hasWater && s !== 4 ? "soilWet" : "soil", new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + TILE_LIFT, c[1]), q, new THREE.Vector3(1.4, 1, 1.4)));
       const k = cozyModel(p, s);
       if (k) {
         // xoay ngẫu nhiên cố định theo số ô cho đỡ đều; cây lớn hơi thu nhỏ cho vừa ô 1,6 m
         const yaw = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
         const sc = k === "seed" || k === "sprout" || k === "young" ? 1.6 : 0.9;
-        push(k, new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sc, sc, sc)));
+        push(k, new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + TILE_LIFT, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sc, sc, sc)));
       }
+    });
+    // màu từng ô theo đúng nhóm soil / soilWet, cùng thứ tự với ma trận đã đẩy ở trên
+    const tints: Partial<Record<CozyKey, THREE.Color[]>> = { soil: [], soilWet: [] };
+    plots.forEach((p, i) => {
+      if (!FARM.plots[p.plotIndex]) return;
+      const s = stages[i]!;
+      tints[p.hasWater && s !== 4 ? "soilWet" : "soil"]!.push(soilTint(p, s));
     });
     return [...at].map(([k, ms]) => {
       const m = mesh(k);
       const mat = m.material as THREE.Material;
       mat.side = THREE.DoubleSide; // lá mỏng 1 mặt (README: bật vẽ 2 mặt cho lá)
-      return { k, geo: m.geometry, mat, ms };
+      return { k, geo: m.geometry, mat, ms, colors: tints[k] };
     });
   }, [gltfs, plots, stages]);
   return (
     <>
-      {parts.map(({ k, geo, mat, ms }) => (
+      {parts.map(({ k, geo, mat, ms, colors }) => (
         <instancedMesh
           key={`${k}${ms.length}`}
           args={[geo, mat, ms.length]}
@@ -150,6 +166,10 @@ function CozyLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
             if (!im) return;
             ms.forEach((m, j) => im.setMatrixAt(j, m));
             im.instanceMatrix.needsUpdate = true;
+            if (colors) {
+              colors.forEach((c, j) => im.setColorAt(j, c));
+              if (im.instanceColor) im.instanceColor.needsUpdate = true;
+            }
           }}
         />
       ))}
@@ -186,7 +206,7 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
         yaw = rnd() * 6;
       for (let j = 0; j < 3; j++) {
         const len = 0.18 + Math.abs(rnd()) * 0.15;
-        flat("crack", len, 0.025, x, z, yaw, 0.008);
+        flat("crack", len, 0.03, x, z, yaw, 0.055); // nổi trên các cục đất của ô Cozy Farm
         x += Math.cos(yaw) * len * 0.5;
         z -= Math.sin(yaw) * len * 0.5;
         yaw += rnd() * 1.4;
@@ -200,7 +220,7 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
   const growing = s >= 0 && s < 3 && p.status === "GROWING";
   // ── Mặt đất: ô đất Cozy Farm (khô/ướt) vẽ ở CozyLayer; ở đây chỉ phủ thêm: héo = xám nứt, đang lớn chưa tưới = vết nứt
   if (s === 4) {
-    flat("dead", 1.4, 1.4, cx, cz, 0, 0.035);
+    flat("dead", 1.4, 1.4, cx, cz, 0, 0.05);
     cracks(cx, cz, 5);
   } else if (growing && !p.hasWater) cracks(cx, cz, 4);
   // ── Đã bón: hạt phân trắng rải khắp ô
