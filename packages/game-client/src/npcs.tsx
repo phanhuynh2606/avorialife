@@ -40,7 +40,7 @@ const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: strin
   },
 };
 
-function Npc({ id, bridge }: { id: NpcId; bridge: GameBridge }) {
+function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distances: Record<NpcId, number> }) {
   const def = FARM_NPCS[id];
   const look = LOOKS[id];
   const group = useRef<THREE.Group>(null);
@@ -53,6 +53,7 @@ function Npc({ id, bridge }: { id: NpcId; bridge: GameBridge }) {
     const g = group.current;
     if (!g) return;
     const d = home.distanceTo(playerPos);
+    distances[id] = d;
     const want = d < LOOK_RANGE ? Math.atan2(playerPos.x - home.x, playerPos.z - home.z) : restYaw;
     g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4);
     const n = d < TALK_RANGE;
@@ -62,24 +63,15 @@ function Npc({ id, bridge }: { id: NpcId; bridge: GameBridge }) {
     }
   });
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const el = document.activeElement as HTMLElement | null;
-      if (e.code !== "KeyE" || !nearRef.current || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
-      bridge.emit({ type: "openNpc", npc: id });
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [bridge, id]);
-
   const open = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation(); // không để mặt đất nhận cú bấm (đi tới chỗ bấm)
+    resetCursor(); // bảng mua bán che canvas nên pointerout không tới: trả con trỏ ngay
     bridge.emit({ type: "openNpc", npc: id });
   };
 
   return (
     <group position={def.position as unknown as [number, number, number]}>
-      <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
+      <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
         <Character appearance={look.appearance} outfit={look.outfit} />
       </group>
       {/* Bảng tên nổi trên đầu; gần thì hiện gợi ý phím E */}
@@ -106,11 +98,28 @@ function Npc({ id, bridge }: { id: NpcId; bridge: GameBridge }) {
   );
 }
 
+const resetCursor = () => (document.body.style.cursor = "");
+
 export function FarmNpcs({ bridge }: { bridge: GameBridge }) {
+  // Khoảng cách tới từng NPC (cập nhật mỗi frame): phím E chỉ mở NPC gần nhất trong tầm, kể cả khi đứng giữa 2 người
+  const distances = useMemo(() => ({}) as Record<NpcId, number>, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.code !== "KeyE" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      const [best] = (Object.keys(distances) as NpcId[]).filter((k) => distances[k] < TALK_RANGE).sort((a, b) => distances[a] - distances[b]);
+      if (best) bridge.emit({ type: "openNpc", npc: best });
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      resetCursor(); // rời cảnh lúc đang trỏ vào NPC: không để kẹt con trỏ bàn tay
+    };
+  }, [bridge, distances]);
   return (
     <>
       {(Object.keys(FARM_NPCS) as NpcId[]).map((id) => (
-        <Npc key={id} id={id} bridge={bridge} />
+        <Npc key={id} id={id} bridge={bridge} distances={distances} />
       ))}
     </>
   );

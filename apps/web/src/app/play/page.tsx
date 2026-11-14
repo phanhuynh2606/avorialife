@@ -76,7 +76,8 @@ export default function PlayPage() {
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "openNpc") {
       setInventory(false);
-      setNpc(event.npc);
+      // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
+      setNpc((prev) => prev ?? event.npc);
     }
   }), [bridge]);
 
