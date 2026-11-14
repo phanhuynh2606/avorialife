@@ -10,7 +10,7 @@ import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { Canvas, extend } from "@react-three/fiber";
-import { CameraControls } from "@react-three/drei";
+import { CameraControls, useGLTF } from "@react-three/drei";
 
 extend(THREE as never);
 
@@ -21,6 +21,12 @@ const VIEWS: Record<string, { pos: [number, number, number]; fov: number }> = {
   front: { pos: [0, 2.1, 20], fov: 14 },
   side: { pos: [20, 2.1, 0], fov: 14 },
 };
+
+const COZY = ["Props/Prop_Soil_Tile", "Props/Prop_Soil_Tile_Watered", "Crops/Tomato/Tomato_S1_Seed", "Crops/Tomato/Tomato_S2_Sprout", "Crops/Tomato/Tomato_S3_Young", "Crops/Tomato/Tomato_S4_Growing", "Crops/Tomato/Tomato_S5_Flowering", "Crops/Tomato/Tomato_S6_Harvest", "Crops/Tomato/Tomato_Withered"];
+function CozyModel({ name, x }: { name: string; x: number }) {
+  const { scene } = useGLTF(`/vendor/cozyfarm/${name}.glb`);
+  return <primitive object={scene.clone()} position={[x, 0, 0]} />;
+}
 
 const LAB_NOW = Date.parse("2026-01-01T00:00:00Z");
 const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
@@ -99,7 +105,14 @@ export default function AssetLab() {
           </mesh>
         )}
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {kind === ("crops" as TreeKind) ? (
+        {kind === ("tomato" as TreeKind) ? (
+          // 7 giai đoạn cà chua Cozy Farm + 2 ô đất (khô/ướt) xếp hàng ngang để duyệt mô hình gốc
+          <React.Suspense fallback={null}>
+            {COZY.map((n, i) => (
+              <CozyModel key={n} name={n} x={(i - (COZY.length - 1) / 2) * 1.1} />
+            ))}
+          </React.Suspense>
+        ) : kind === ("crops" as TreeKind) ? (
           // 15 loại cây × giai đoạn giả: hàng = loại, cột = hạt/mầm/lớn/chín/héo; dời ruộng về giữa khung
           <group position={[-11.75, 0, 9.75]}>
             <Yard unlocked={LAB_UNLOCKED} />
