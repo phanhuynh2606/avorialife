@@ -39,6 +39,12 @@ export default function PlayPage() {
   const [farm, setFarm] = useState<{ plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number } | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -49,6 +55,16 @@ export default function PlayPage() {
   const sendFarm = useCallback((value: NonNullable<typeof farm>) => {
     bridge.send({ type: "setFarm", plots: value.plots, unlocked: value.plots.length, trees: value.trees, serverNow: new Date(Date.now() + value.offset).toISOString() });
   }, [bridge]);
+
+  // vẽ trước kết quả thao tác lên ô (chờ server ~1 giây mới thấy là chậm); lần tải lại sau sẽ ghi đè bằng dữ liệu thật
+  const patchPlot = useCallback((plotIndex: number, patch: Partial<FarmPlotView>) => {
+    const cur = farmRef.current;
+    if (!cur) return;
+    const next = { ...cur, plots: cur.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) };
+    farmRef.current = next;
+    setFarm(next);
+    sendFarm(next);
+  }, [sendFarm]);
 
   const refreshFarm = useCallback(async () => {
     let serverDate: string | null = null;
@@ -167,10 +183,10 @@ export default function PlayPage() {
         document.body,
       )}
       {farm && selectedPlot !== null && farm.plots.find((p) => p.plotIndex === selectedPlot) && createPortal(
-        <PlotPanel key={selectedPlot} at={plotAt} plot={farm.plots.find((p) => p.plotIndex === selectedPlot)!} items={farm.items} offset={farm.offset} onClose={() => setSelectedPlot(null)} onChanged={refreshAll} />, document.body,
+        <PlotPanel key={selectedPlot} at={plotAt} plot={farm.plots.find((p) => p.plotIndex === selectedPlot)!} items={farm.items} offset={farm.offset} onClose={() => setSelectedPlot(null)} onChanged={refreshAll} onPatch={(patch) => patchPlot(selectedPlot, patch)} onError={setToast} />, document.body,
       )}
       {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
-        <TreePanel key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} />, document.body,
+        <TreePanel key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast} />, document.body,
       )}
       {buyPlot !== null && createPortal(
         <Sheet title="Khai hoang ô đất" onClose={() => setBuyPlot(null)}>
@@ -178,6 +194,11 @@ export default function PlayPage() {
           {buyError && <p className="alert" role="alert">{buyError}</p>}
           <button className="btn btn-primary" disabled={buyBusy} onClick={expandPlot}>Xác nhận khai hoang</button>
         </Sheet>, document.body,
+      )}
+      {toast && (
+        <div className="panel alert" role="alert" style={{ position: "fixed", top: 12, left: "50%", translate: "-50% 0", zIndex: 30, padding: "8px 14px" }}>
+          {toast}
+        </div>
       )}
       {/* xem dạng khách (chưa có phiên hoặc API tắt lúc mở trang): chừa lối đăng nhập để chơi thật */}
       {guest && (

@@ -407,6 +407,9 @@ input {
 .lg-sheet.lg-surface,
 .lg-pop.lg-surface {
   background: rgba(214, 186, 150, 0.6);
+  /* mờ 24px đè lên cảnh 3D đang chạy rất nặng (giật khi mở bảng): giảm còn 6px */
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 /* Bảng nổi cạnh vật được bấm (ô đất): toạ độ màn hình do cảnh 3D gửi lên */
 .lg-pop {
