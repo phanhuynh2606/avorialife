@@ -1007,6 +1007,7 @@ function StarfruitFruits({ progress, count }: { progress: number; count: number 
     const g = new THREE.Group();
     if (flowering) {
       // chùm 4 bông nhỏ quanh mỗi chỗ đậu
+      if (!n) return g;
       const m = new THREE.InstancedMesh(FLOWER_GEO, new THREE.MeshStandardMaterial({ roughness: 0.55, color: PINK }), n * 4);
       const mat = new THREE.Matrix4();
       for (let i = 0; i < n; i++)
@@ -1023,6 +1024,7 @@ function StarfruitFruits({ progress, count }: { progress: number; count: number 
     const mat = new THREE.Matrix4(),
       q = new THREE.Quaternion();
     for (const [ids, tex] of [[raw, greenTex], [ripe, fruitTex]] as const) {
+      if (!ids.length) continue; // InstancedMesh 0 phần tử → WebGPU báo lỗi buffer kích thước 0
       const m = new THREE.InstancedMesh(FRUIT_CROSS, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.6 }), ids.length);
       ids.forEach((i, j) => {
         q.setFromAxisAngle(UP, i * 2.39);

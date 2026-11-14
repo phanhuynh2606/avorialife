@@ -1,7 +1,7 @@
 // NPC buôn bán trong vườn (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn, Anh Tín thu mua nông sản. Đứng cạnh gốc
 // khế theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three/webgpu";
@@ -16,6 +16,9 @@ type NpcId = keyof typeof FARM_NPCS;
 const LOOK_RANGE = 6,
   TALK_RANGE = 2.2,
   LABEL_Y = 1.95; // bảng tên cao hơn đỉnh nón
+// props của Html giữ nguyên tham chiếu giữa các lần render (đổi tham chiếu là drei dựng lại root của nó)
+const LABEL_POS: [number, number, number] = [0, LABEL_Y, 0];
+const HTML_STYLE = { pointerEvents: "none" } as const;
 
 const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: string }> = {
   // chú nông dân đứng tuổi: tóc muối tiêu, áo bà ba nâu, quần đen, nón lá
@@ -47,13 +50,13 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
   const look = LOOKS[id];
   const group = useRef<THREE.Group>(null);
   const home = useMemo(() => new THREE.Vector3(...def.position), [def]);
-  const [near, setNear] = useState(false);
+  const hint = useRef<HTMLDivElement>(null);
   const nearRef = useRef(false);
   const restYaw = 0; // đứng quay mặt ra lối đi (+z) khi không có ai
   const playerPos = usePlayerPos();
   // Bảng tên bị nhà/cây che thì ẩn: 4 lần/giây bắn tia camera → bảng tên, chỉ thử lớp vật che (rẻ hơn occlude của drei
   // vốn quét cả cảnh mỗi frame)
-  const [hidden, setHidden] = useState(false);
+  const label = useRef<HTMLDivElement>(null);
   const occl = useMemo(() => {
     const r = new THREE.Raycaster();
     r.layers.set(OCCLUDER_LAYER);
@@ -76,7 +79,8 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
         scene.traverse((o) => void (o.layers.isEnabled(OCCLUDER_LAYER) && occl.list.push(o)));
       }
       const blocked = occl.r.intersectObjects(occl.list, false).length > 0;
-      if (blocked !== hidden) setHidden(blocked);
+      // đổi thẳng trên DOM: không setState → Html (root React riêng của drei) không bị dựng lại giữa lúc render
+      if (label.current) label.current.style.opacity = blocked ? "0" : "1";
     }
     const g = group.current;
     if (!g) return;
@@ -87,7 +91,7 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
     const n = d < TALK_RANGE;
     if (n !== nearRef.current) {
       nearRef.current = n;
-      setNear(n);
+      if (hint.current) hint.current.style.display = n ? "block" : "none";
     }
   });
 
@@ -103,9 +107,11 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
         <Character appearance={look.appearance} outfit={look.outfit} />
       </group>
       {/* Bảng tên nổi trên đầu; gần thì hiện gợi ý phím E */}
-      <Html position={[0, LABEL_Y, 0]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: "none", opacity: hidden ? 0 : 1, transition: "opacity .2s" }}>
+      <Html position={LABEL_POS} center distanceFactor={9} zIndexRange={[10, 0]} style={HTML_STYLE}>
         <div
+          ref={label}
           style={{
+            transition: "opacity .2s",
             whiteSpace: "nowrap",
             textAlign: "center",
             font: "600 13px 'Be Vietnam Pro', sans-serif",
@@ -115,11 +121,9 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
         >
           <div>{def.name}</div>
           <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.9 }}>{look.role}</div>
-          {near && (
-            <div style={{ marginTop: 4, padding: "2px 8px", borderRadius: 8, background: "rgba(46,125,50,.85)", fontSize: 12 }}>
-              Bấm E hoặc chạm để mua bán
-            </div>
-          )}
+          <div ref={hint} style={{ display: "none", marginTop: 4, padding: "2px 8px", borderRadius: 8, background: "rgba(46,125,50,.85)", fontSize: 12 }}>
+            Bấm E hoặc chạm để mua bán
+          </div>
         </div>
       </Html>
     </group>
