@@ -1,10 +1,23 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from "@nestjs/common";
 import { PrismaClient } from "@avoria/database";
-import { UpdateCharacterAppearance } from "@avoria/contracts";
+import {
+  Outfit,
+  OutfitSchema,
+  UpdateCharacterAppearance,
+} from "@avoria/contracts";
 import { getEffectiveEnergy } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
-import { getGameDayStart, getRequiredXpForLevel } from "@avoria/game-config";
+import {
+  getGameDayStart,
+  getRequiredXpForLevel,
+  DEFAULT_OUTFIT,
+  OUTFIT_CATALOG,
+} from "@avoria/game-config";
 
 @Injectable()
 export class CharacterService {
@@ -24,7 +37,7 @@ export class CharacterService {
     const player = await this.prisma.player.findUnique({
       where: { id: playerId },
       include: {
-        character: true,
+        character: { include: { equipment: true } },
         wallet: true,
         home: true,
       },
@@ -59,7 +72,21 @@ export class CharacterService {
             : 0,
         digestUntil: player.digestUntil,
       },
-      character: player.character,
+      character: player.character
+        ? {
+            ...player.character,
+            appearance: player.character.appearanceSetAt
+              ? {
+                  gender:
+                    player.character.gender === "FEMALE" ? "female" : "male",
+                  skin: player.character.skinTone,
+                  hair: player.character.hairStyle,
+                  hairColor: player.character.hairColor,
+                }
+              : null,
+            outfit: this.toOutfit(player.character.equipment),
+          }
+        : null,
       wallet: player.wallet
         ? {
             gold: player.wallet.gold.toString(),
@@ -77,17 +104,75 @@ export class CharacterService {
     playerId: string,
     data: UpdateCharacterAppearance,
   ) {
-    const character = await this.prisma.character.update({
-      where: { playerId },
-      data: {
-        ...(data.gender && { gender: data.gender }),
-        ...(data.skinTone && { skinTone: data.skinTone }),
-        ...(data.hairStyle && { hairStyle: data.hairStyle }),
-        ...(data.hairColor && { hairColor: data.hairColor }),
-        ...(data.faceExpression && { faceExpression: data.faceExpression }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      // Giữ thời điểm tạo đầu tiên khi người chơi sửa ngoại hình sau này.
+      await tx.character.updateMany({
+        where: { playerId, appearanceSetAt: null },
+        data: { appearanceSetAt: new Date() },
+      });
+      const character = await tx.character.update({
+        where: { playerId },
+        data: {
+          gender: data.gender === "female" ? "FEMALE" : "MALE",
+          skinTone: data.skin,
+          hairStyle: data.hair,
+          hairColor: data.hairColor,
+        },
+      });
+      // Chỉ thêm slot còn thiếu để không ghi đè đồ đã chọn.
+      await tx.characterEquipment.createMany({
+        skipDuplicates: true,
+        data: Object.entries(DEFAULT_OUTFIT).map(([slot, part]) => ({
+          characterId: character.id,
+          slot,
+          itemCode: `${slot}_${part.style}`,
+          color: part.color,
+        })),
+      });
+      return character;
     });
+  }
 
-    return character;
+  private toOutfit(
+    equipment: { slot: string; itemCode: string; color: string }[],
+  ): Outfit {
+    if (!equipment.length) return DEFAULT_OUTFIT;
+    const parts: Record<string, { style: string; color: string }> = {};
+    for (const entry of equipment) {
+      const item = OUTFIT_CATALOG.find(
+        (candidate) =>
+          candidate.itemCode === entry.itemCode &&
+          candidate.slot === entry.slot,
+      );
+      if (item && item.colors.includes(entry.color))
+        parts[entry.slot] = { style: item.style, color: entry.color };
+    }
+    return OutfitSchema.parse({ ...DEFAULT_OUTFIT, ...parts });
+  }
+
+  public async updateOutfit(playerId: string, outfit: Outfit) {
+    const equipment = Object.entries(outfit).map(([slot, part]) => {
+      const item = OUTFIT_CATALOG.find(
+        (candidate) =>
+          candidate.slot === slot &&
+          candidate.style === part.style &&
+          candidate.colors.includes(part.color),
+      );
+      if (!item)
+        throw new BadRequestException("Trang phục hoặc màu không được phép");
+      return { slot, itemCode: item.itemCode, color: part.color };
+    });
+    return this.prisma.$transaction(async (tx) => {
+      const character = await tx.character.findUniqueOrThrow({
+        where: { playerId },
+      });
+      await tx.characterEquipment.deleteMany({
+        where: { characterId: character.id },
+      });
+      await tx.characterEquipment.createMany({
+        data: equipment.map((item) => ({ ...item, characterId: character.id })),
+      });
+      return outfit;
+    });
   }
 }

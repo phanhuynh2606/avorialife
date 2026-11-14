@@ -1,6 +1,7 @@
 # Trạng thái làm dở (cập nhật 2026-11-13)
 
 ## Đã xong (commit này)
+
 - Đăng ký: bỏ ô tên đăng nhập; tên nhân vật duy nhất (không phân biệt hoa thường), ID tự sinh `tenbodau_1234` hiện trên HUD. API `GET v1/auth/display-name-available?name=`.
 - Giao diện Liquid Glass tông xanh lá (`globals.css`, `components/ui.tsx`): đăng nhập/đăng ký thống nhất, HUD có TabBar, Sheet cài đặt, hộp xác nhận đăng xuất. Logo ở `apps/web/public/brand/`.
 - `/play` vào thẳng chế độ khách (shortcut, chưa cần đăng nhập).
@@ -10,6 +11,7 @@
 - Mức đồ họa Cao: AO nửa độ phân giải, dpr tối đa 1,75 (trước đó WebGPU Cao chỉ ~14 FPS trên GTX 1650 Ti).
 
 ## Chờ quyết định / chưa làm
+
 - (2026-11-14) Đã chạy migration `unique_display_name` trên DB dev; tên chốt 3–16 ký tự theo trang 27.
 - (2026-11-14) Realtime task 20/21 (Review), 22/53 (Doing): gateway `apps/realtime/src/server.ts`, bản đồ `game-config/src/world.ts`, migration M16 `character_location_checkpoints` đã áp DB dev. Còn: xe đạp (chờ task 55), bản đồ Tiled + cảnh 3D phố.
 - Nhà: chưa so lại ảnh sau khi sửa mái; bảng mẫu cấp 2–3 là mái 4 mặt dốc (mình đang 2 mái + đầu hồi); nẹp ngói ở chỗ gãy mái hiên.
@@ -17,6 +19,12 @@
 - Sau đó: va chạm, cửa "Vào nhà" → cảnh nội thất; gà, khói động.
 
 ## Lưu ý máy mới
+
 - Asset Cozy Farm (Fab license) ở `apps/web/public/vendor` không commit — chép tay sang.
 - Sửa `packages/game-client` xong phải `npm run build` trong package đó thì web mới thấy.
 - Cảnh 3D không chụp được bằng trình duyệt headless — xem trực tiếp.
+
+## Cần đồng bộ Notion 27/28.6
+
+- Trang phục khởi đầu: mọi kiểu trong `OUTFIT_CATALOG` đều miễn phí, mọi người chơi có thể dùng; màu hợp lệ lấy từ danh mục. Giá và cấp mở cho các món tương lai chờ PO.
+- Migration `20261114020000_character_outfit` chỉ thêm cột nullable và bảng mới, không backfill; chạy migration trước API. Nếu rollback API, giữ nguyên bảng và cột để bảo toàn dữ liệu; khôi phục tiến bằng migration tương thích.
