@@ -96,7 +96,7 @@ export default function RegisterPage() {
         displayName: displayName.trim(),
         password,
       });
-      router.replace("/play");
+      router.replace("/create");
     } catch (e) {
       setError(
         e instanceof ApiError
