@@ -3,7 +3,7 @@
 // shortcut: chưa chặn luống ruộng; vị trí chưa gửi realtime (làm khi nối zone Z1).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import type CameraControlsImpl from "camera-controls";
+import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import { FARM_NPCS, WORLD_CONFIG } from "@avoria/game-config";
 import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
@@ -59,6 +59,9 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
+// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~25°; tốc độ xoay về sau lưng (1/giây)
+const CAM = { height: 1.3, distance: 5.5, polar: 1.12, follow: 3 };
+
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
   ArrowUp: [0, -1],
@@ -79,13 +82,20 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
-  const camTarget = useMemo(() => new THREE.Vector3(), []);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [...houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const ok = (x: number, z: number) => walkable(x, z, rects, fences);
-  // vào cảnh: đưa tâm camera tới chỗ nhân vật một lần (sau đó chỉ dời khi đi)
-  useEffect(() => void controls?.moveTo(pos.x, 1.1, pos.z, false), [controls, pos]);
+  // Camera góc nhìn thứ ba (chế độ mặc định): đứng sau lưng, cao hơn đầu, nhìn chếch xuống. Tắt kéo dời (pan) để
+  // camera luôn lấy nhân vật làm tâm; kéo chuột trái vẫn xoay quanh, lăn chuột vẫn zoom.
+  useEffect(() => {
+    if (!controls) return;
+    controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
+    controls.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
+    controls.moveTo(pos.x, CAM.height, pos.z, false);
+    controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
+    controls.dollyTo(CAM.distance, false);
+  }, [controls, pos]);
 
   useEffect(() => {
     const typing = () => {
@@ -156,13 +166,16 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     body.current?.position.copy(pos);
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
-    // camera dời theo đúng quãng nhân vật thực sự đi (cộng vào tâm hiện tại): giữ nguyên góc, zoom và độ kéo lệch
-    // người chơi đã chỉnh; đứng yên / vướng vật cản thì không đụng camera. Không transition mỗi frame.
-    const dx = pos.x - px,
-      dz = pos.z - pz;
-    if (controls && (dx || dz)) {
-      controls.getTarget(camTarget);
-      controls.moveTo(camTarget.x + dx, camTarget.y, camTarget.z + dz, false);
+    // Camera bám tâm vào nhân vật; khi đi thì xoay dần về sau lưng (người chơi kéo xoay thì tạm nhường, buông ra
+    // đi tiếp lại tự về sau lưng). Không transition của camera-controls mỗi frame: tự nội suy theo dt.
+    if (controls && (pos.x !== px || pos.z !== pz)) {
+      controls.moveTo(pos.x, CAM.height, pos.z, false);
+      if (controls.currentAction === CameraControlsImpl.ACTION.NONE) {
+        const behind = yaw.current + Math.PI;
+        const az = controls.azimuthAngle;
+        const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
+        controls.rotateTo(az + diff * Math.min(1, dt * CAM.follow), controls.polarAngle, false);
+      }
     }
   });
 

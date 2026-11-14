@@ -143,8 +143,8 @@ export function GameCanvas({
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault
-        minDistance={4}
-        maxDistance={45}
+        minDistance={2.5}
+        maxDistance={20}
         maxPolarAngle={Math.PI / 2.15}
       />
       <Post aoOn={Q.ao} grade={Q.grade} />
