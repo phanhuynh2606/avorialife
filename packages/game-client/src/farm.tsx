@@ -238,6 +238,19 @@ export function houseFootprint(level: number): [number, number, number, number][
   return [main, [hx + W / 2, hz - D / 2 - 0.2, hx + W / 2 + 2.2, hz + D / 2 + 0.5]];
 }
 
+/** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng. */
+export const FARM_BOUNDS = { HW, HD, PATH, gateW: 3.4 };
+
+/** Điểm (x, z) nằm trong ao + bờ đất (cùng đường viền lượn của mặt nước, bờ rộng thêm 0,5 m) cộng thêm `margin`. */
+export function insidePond(x: number, z: number, margin = 0) {
+  const dx = x - FARM.pond[0],
+    dz = z - FARM.pond[2];
+  // shape vẽ (x, -z) rồi xoay -90° quanh X nên mép ao ở thế giới đúng bằng pondEdge(a) = (x, z)
+  const a = Math.atan2(dz, dx / 1.15);
+  const [ex, ey] = pondEdge(a, 0.5 + margin);
+  return Math.hypot(dx / 1.15, dz) < Math.hypot(ex / 1.15, ey);
+}
+
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
   house: [-10, 0, -12] as [number, number, number],
@@ -347,7 +360,7 @@ function build(unlocked: number, houseLevel: number) {
   fence(v(-HW, 0, -HD), v(HW, 0, -HD));
   fence(v(-HW, 0, -HD), v(-HW, 0, HD));
   fence(v(HW, 0, -HD), v(HW, 0, HD));
-  fence(v(-HW, 0, HD), v(HW, 0, HD), [gap(2 * HW, HW, 3.4)]);
+  fence(v(-HW, 0, HD), v(HW, 0, HD), [gap(2 * HW, HW, FARM_BOUNDS.gateW)]);
   // Cổng làng: 2 cột gỗ tròn trên chân đá tảng có đầu cột, xà đôi chìa đầu, giằng góc; mái ngói 2 dốc có hàng ngói
   // úp nổi + bờ nóc + 2 đầu đao cong vểnh; bảng tên khắc chữ (mesh riêng trong Yard vì cần ảnh chữ)
   for (const s of [-1, 1]) {

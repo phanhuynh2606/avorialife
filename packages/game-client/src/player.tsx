@@ -7,24 +7,32 @@ import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import { FARM_NPCS, WORLD_CONFIG } from "@avoria/game-config";
 import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
-import { FARM, houseFootprint, innerFences } from "./farm";
+import { FARM, FARM_BOUNDS, houseFootprint, innerFences, insidePond } from "./farm";
+import { coopHalfSize } from "./coop";
+import { LANE } from "./surroundings";
 
-const HW = 22,
-  HD = 18,
-  GATE = 1.3, // nửa bề rộng lòng cổng
-  LANE = { z0: HD + 0.8, z1: HD + 6.3, x: 60 },
+const { HW, HD } = FARM_BOUNDS,
+  GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
+  LANE_X = 60, // ngõ dài 140 m (surroundings), cho đi trong đoạn giữa
   BODY_R = 0.3; // bán kính thân khi va chạm
-// Vật cản tròn [x, z, r] theo bố cục FARM (farm.tsx): ao (bán kính bờ), gốc khế
+// Vật cản tròn [x, z, r]: gốc khế + NPC đứng yên (ao dùng đúng đường viền lượn insidePond)
 const CIRCLES: [number, number, number][] = [
-  [FARM.pond[0], FARM.pond[2], 4.9],
   [FARM.tree[0], FARM.tree[2], 0.6],
   // NPC vườn đứng yên: không đi xuyên người
   ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
 ];
 
-/** Vị trí người chơi hiện tại (cập nhật mỗi frame) để NPC quay mặt nhìn theo, tính khoảng cách nói chuyện. */
-export const playerPos = new THREE.Vector3(...FARM.spawn);
-const COOP: [number, number, number, number] = [FARM.coop[0] - 2.6, FARM.coop[2] - 2.1, FARM.coop[0] + 2.6, FARM.coop[2] + 2.1];
+/**
+ * Vị trí người chơi của cảnh đang chạy (gắn vào scene.userData, mỗi Canvas 1 bản riêng) để NPC quay mặt nhìn theo
+ * và tính khoảng cách nói chuyện.
+ */
+export function usePlayerPos() {
+  const scene = useThree((s) => s.scene);
+  return (scene.userData.playerPos ??= new THREE.Vector3(...FARM.spawn)) as THREE.Vector3;
+}
+// Chuồng gà bậc 1 (cảnh hiện dựng bậc mặc định); rào sân gà cộng 0,2 m bề dày
+const [CW, CD] = coopHalfSize(1);
+const COOP: [number, number, number, number] = [FARM.coop[0] - CW - 0.2, FARM.coop[2] - CD - 0.2, FARM.coop[0] + CW + 0.2, FARM.coop[2] + CD + 0.2];
 
 /** Đoạn rào đặc (bỏ khe) dạng [ax, az, bx, bz] để thử khoảng cách điểm–đoạn. */
 function solidFences(houseLevel: number) {
@@ -51,10 +59,11 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   const r = BODY_R;
   const inFarm = Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
   const inGate = Math.abs(x) < GATE - r && z >= HD - 0.4 && z <= LANE.z0 + 0.5;
-  const inLane = Math.abs(x) < LANE.x && z > LANE.z0 + r && z < LANE.z1 - r;
+  const inLane = Math.abs(x) < LANE_X && z > LANE.z0 + r && z < LANE.z1 - r;
   if (!inFarm && !inGate && !inLane) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
   for (const [x0, z0, x1, z1] of rects) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
+  if (insidePond(x, z, r)) return false;
   for (const [cx, cz, cr] of CIRCLES) if (Math.hypot(x - cx, z - cz) < cr + r) return false;
   return true;
 }
@@ -81,6 +90,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const look = SAMPLE_LOOKS[0]!;
   const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
   const body = useRef<THREE.Group>(null);
+  const playerPos = usePlayerPos();
   const pos = useMemo(() => new THREE.Vector3(...FARM.spawn), []);
   const target = useRef<THREE.Vector3 | null>(null);
   const held = useRef(new Set<string>());

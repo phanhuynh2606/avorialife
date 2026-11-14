@@ -10,7 +10,7 @@ import { CardsMesh, card, foliage, Tree, type TreeKind } from "./trees";
 const HW = 22,
   HD = 18;
 // Ngõ bê tông 5,5 m sát rào trước (đủ 2 người đứng nói chuyện + 1 xe máy đi qua); trước cổng nới thành khoảng sân
-const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
+export const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
 // Cây đa đầu xóm: bên kia ngõ, chếch góc trái vườn; quanh gốc là sân đất trống (bán kính ~7 m), không lô nhà nào lấn
 const BANYAN = { x: -27, z: HD + 6.3 + 5 };
 

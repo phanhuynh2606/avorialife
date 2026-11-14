@@ -4,7 +4,7 @@
 // · Cấp 3 "Nhà rộng + bếp" 9,2 m: cấp 2 + chái bếp mở bên phải (lò gạch đang cháy, củi, chum, ống khói tỏa khói), sân gạch tàu.
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { E, makeKit, slopeFrame, v } from "./kit";
+import { E, makeKit, markOccluder, slopeFrame, v } from "./kit";
 
 // Bảng màu lấy từ ô màu của bản vẽ
 const COLORS = {
@@ -224,7 +224,7 @@ export function House(props: { position?: [number, number, number]; rotationY?: 
   return (
     <group position={props.position ?? [-7, 0, -5]} rotation-y={props.rotationY ?? 0}>
       {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow>
+        <mesh key={p} geometry={g} castShadow={p !== "smoke"} receiveShadow onUpdate={markOccluder}>
           <meshStandardMaterial
             vertexColors
             roughness={p === "jar" ? 0.4 : 0.85}

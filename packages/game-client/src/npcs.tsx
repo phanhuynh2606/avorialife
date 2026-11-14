@@ -7,13 +7,15 @@ import { Html } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
+import { OCCLUDER_LAYER } from "./kit";
 import { Character, type Appearance, type Outfit } from "./character";
-import { playerPos } from "./player";
+import { usePlayerPos } from "./player";
 
 type NpcId = keyof typeof FARM_NPCS;
 // Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
 const LOOK_RANGE = 6,
-  TALK_RANGE = 2.2;
+  TALK_RANGE = 2.2,
+  LABEL_Y = 1.95; // bảng tên cao hơn đỉnh nón
 
 const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: string }> = {
   // chú nông dân đứng tuổi: tóc muối tiêu, áo bà ba nâu, quần đen, nón lá
@@ -48,8 +50,27 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
   const [near, setNear] = useState(false);
   const nearRef = useRef(false);
   const restYaw = 0; // đứng quay mặt ra lối đi (+z) khi không có ai
+  const playerPos = usePlayerPos();
+  // Bảng tên bị nhà/cây che thì ẩn: 4 lần/giây bắn tia camera → bảng tên, chỉ thử lớp vật che (rẻ hơn occlude của drei
+  // vốn quét cả cảnh mỗi frame)
+  const [hidden, setHidden] = useState(false);
+  const occl = useMemo(() => {
+    const r = new THREE.Raycaster();
+    r.layers.set(OCCLUDER_LAYER);
+    return { r, t: 0, label: new THREE.Vector3(), dir: new THREE.Vector3() };
+  }, []);
 
-  useFrame((_, dt) => {
+  useFrame(({ camera, scene }, dt) => {
+    occl.t -= dt;
+    if (occl.t <= 0) {
+      occl.t = 0.25;
+      occl.label.copy(home).setY(LABEL_Y);
+      const dist = occl.dir.subVectors(occl.label, camera.position).length();
+      occl.r.set(camera.position, occl.dir.normalize());
+      occl.r.far = dist - 0.3;
+      const blocked = occl.r.intersectObjects(scene.children, true).length > 0;
+      if (blocked !== hidden) setHidden(blocked);
+    }
     const g = group.current;
     if (!g) return;
     const d = home.distanceTo(playerPos);
@@ -75,7 +96,7 @@ function Npc({ id, bridge, distances }: { id: NpcId; bridge: GameBridge; distanc
         <Character appearance={look.appearance} outfit={look.outfit} />
       </group>
       {/* Bảng tên nổi trên đầu; gần thì hiện gợi ý phím E */}
-      <Html position={[0, 1.95, 0]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+      <Html position={[0, LABEL_Y, 0]} center distanceFactor={9} zIndexRange={[10, 0]} style={{ pointerEvents: "none", opacity: hidden ? 0 : 1, transition: "opacity .2s" }}>
         <div
           style={{
             whiteSpace: "nowrap",

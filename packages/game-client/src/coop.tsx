@@ -16,6 +16,8 @@ const COLORS = {
 } as const;
 
 export type CoopTier = 1 | 2 | 3;
+/** Nửa rộng / nửa sâu hàng rào sân gà theo bậc (m); dùng chung cho dựng hình và va chạm người chơi. */
+export const coopHalfSize = (tier: CoopTier): [number, number] => [2.4 + (tier - 1) * 0.5, 1.9 + (tier - 1) * 0.3];
 
 function build(tier: CoopTier) {
   const { add, box, rod, rnd, finish } = makeKit(COLORS);
@@ -27,9 +29,7 @@ function build(tier: CoopTier) {
     for (const s of [-1, 1])
       add("rope", new THREE.TorusGeometry(r * 1.05, 0.012, 4, 10), p, E(Math.PI / 2 + s * 0.6, yaw, 0), 0.05);
   };
-  // Nửa rộng/nửa sâu hàng rào theo bậc
-  const W = 2.4 + (tier - 1) * 0.5,
-    D = 1.9 + (tier - 1) * 0.3;
+  const [W, D] = coopHalfSize(tier);
 
   // ── Nền sân: đất bo góc, viền cỏ lộ ra ngoài hàng rào
   const pad = (w: number, d: number, r: number) => {
