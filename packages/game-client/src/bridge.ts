@@ -7,7 +7,9 @@ export type GameCommand =
 /** Sự kiện cảnh 3D báo lên HUD. */
 export type GameEvent =
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
-  | { type: "fps"; fps: number };
+  | { type: "fps"; fps: number }
+  // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
+  | { type: "openNpc"; npc: "sau" | "tin" };
 
 type Listener<T> = (msg: T) => void;
 
