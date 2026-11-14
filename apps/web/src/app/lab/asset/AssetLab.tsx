@@ -8,6 +8,7 @@ import * as THREE from "three/webgpu";
 import { Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
+import { LoadingScreen } from "../../../components/LoadingScreen";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 
@@ -48,6 +49,7 @@ export default function AssetLab() {
   const k = Number(q.get("h") ?? 4) / 4;
   const base = view ?? VIEWS["3q"]!;
   const cam = { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
+  if (q.get("m") === "loading") return <LoadingScreen />;
   if (q.get("m") === "plotui") {
     // 4 trạng thái bảng ô đất cạnh nhau để duyệt giao diện (không gọi API)
     const base = { hasBug: true, hasWeed: false, hasWater: false, fertilized: false, plantedAt: new Date(Date.now() - 60e3).toISOString(), harvestDueAt: new Date(Date.now() + 120e3).toISOString() };

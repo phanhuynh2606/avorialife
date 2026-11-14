@@ -10,6 +10,7 @@ import { calculatePlotUnlockCost } from "@avoria/game-config";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
 import { Hud, type Profile } from "../../components/Hud";
+import { LoadingScreen } from "../../components/LoadingScreen";
 import { InventoryPanel } from "../../components/InventoryPanel";
 import { NpcShopPanel } from "../../components/NpcShopPanel";
 import { api, ApiError, logout, refreshSession } from "../../lib/api";
@@ -40,6 +41,7 @@ export default function PlayPage() {
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [toast, setToast] = useState<string | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 3500);
@@ -141,6 +143,7 @@ export default function PlayPage() {
   const closeNpc = useCallback(() => setNpc(null), []);
 
   useEffect(() => bridge.onEvent((event) => {
+    if (event.type === "ready") setSceneReady(true);
     if (event.type === "ready" && farmRef.current) sendFarm(farmRef.current);
     if (!profile) return;
     if (event.type === "openPlot") { setNpc(null); setInventory(false); setSelectedTree(null); setBuyPlot(null); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
@@ -208,35 +211,8 @@ export default function PlayPage() {
           <button className="btn btn-primary" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
         </div>
       )}
-      {!profile && !guest && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "grid",
-            placeItems: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            className="panel"
-            style={{ padding: "12px 18px", pointerEvents: "auto" }}
-          >
-            {error ? (
-              <>
-                <div className="alert" style={{ marginBottom: 8 }}>
-                  {error}
-                </div>
-                <button className="btn" onClick={load}>
-                  Thử lại
-                </button>
-              </>
-            ) : (
-              "Đang vào vườn…"
-            )}
-          </div>
-        </div>
-      )}
+      {/* màn chờ tới khi có hồ sơ người chơi và cảnh 3D đã dựng xong (sự kiện ready) */}
+      {(!sceneReady || (!profile && !guest)) && <LoadingScreen error={error} onRetry={load} />}
     </main>
   );
 }
