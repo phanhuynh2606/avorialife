@@ -682,3 +682,42 @@ a {
 }
 .gp-big.dull { border-color: #5e3a1c; background: linear-gradient(#c89a5e, #8a5a34); box-shadow: 0 3px 0 #5e3a1c; }
 .gp-empty { font-size: 13px; padding: 8px; border-radius: 10px; background: #efdcb4; text-align: center; }
+
+/* Thông báo trong game: biển gỗ nhỏ rơi xuống giữa trên màn hình, rung nhẹ để gây chú ý rồi tự ẩn */
+.gt {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 16px 8px 8px;
+  border-radius: 14px;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+  border: 3px solid #9a6434;
+  box-shadow: 0 0 0 2px #5e3a1c, 0 6px 16px rgba(40, 24, 8, 0.4);
+  color: #4a2e14;
+  font-weight: 800;
+  font-size: 14px;
+  pointer-events: none;
+  animation: gt-drop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), gt-out 0.3s ease-in 3.2s forwards;
+}
+.gt-ic {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(#ffd98a, #e8a23a);
+  border: 2px solid #9a5a1a;
+  font-size: 15px;
+}
+@keyframes gt-drop {
+  from { transform: translateY(-40px); opacity: 0; }
+  70% { transform: translateY(3px) rotate(-1deg); }
+}
+@keyframes gt-out { to { transform: translateY(-20px); opacity: 0; } }

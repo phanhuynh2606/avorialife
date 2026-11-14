@@ -196,7 +196,8 @@ export default function PlayPage() {
         </Sheet>, document.body,
       )}
       {toast && (
-        <div className="panel alert" role="alert" style={{ position: "fixed", top: 12, left: "50%", translate: "-50% 0", zIndex: 30, padding: "8px 14px" }}>
+        <div key={toast} className="gt" role="alert">
+          <span className="gt-ic">⚠️</span>
           {toast}
         </div>
       )}

@@ -11,9 +11,9 @@ import { Tree } from "./trees";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import type { Appearance, Outfit } from "./character";
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
-import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, extend, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
 import {
@@ -74,8 +74,45 @@ function treeProgress(trees: FarmTreeView[] | undefined, code: string, now: numb
   return Math.min(1, Math.max(0, 1 - (Date.parse(t.readyAt) - now) / (t.cycleSeconds * 1000)));
 }
 
+/**
+ * Phần vườn đổi theo server (ruộng, số ô mở, quả khế): giữ trạng thái riêng ở đây để mỗi lần setFarm chỉ vẽ lại
+ * nhánh này, không kéo cả cảnh (nhà, ngõ, NPC, đèn, ao) dựng lại → hết giật hình sau mỗi thao tác.
+ */
+function FarmLayer({ bridge, houseLevel }: { bridge: GameBridge; houseLevel: 1 | 2 | 3 }) {
+  const [farm, setFarm] = useState<{ plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; skew: number } | null>(null);
+  useEffect(
+    () =>
+      bridge.onCommand((cmd) => {
+        if (cmd.type === "setFarm") setFarm({ ...cmd, skew: Date.parse(cmd.serverNow) - Date.now() });
+      }),
+    [bridge],
+  );
+  const skew = farm?.skew ?? 0;
+  const unlocked = farm?.unlocked;
+  // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô: giữ nguyên phần tử để React không đi lại cả cây con
+  const yard = useMemo(() => <Yard houseLevel={houseLevel} unlocked={unlocked} />, [houseLevel, unlocked]);
+  const clock = useCallback(() => Date.now() + skew, [skew]);
+  const openTree = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      bridge.emit({ type: "openTree", code: "tree_starfruit" });
+    },
+    [bridge],
+  );
+  return (
+    <>
+      {yard}
+      {farm && <FarmCrops bridge={bridge} plots={farm.plots} unlocked={farm.unlocked} clock={clock} />}
+      {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
+      <group onClick={openTree}>
+        <Tree kind="starfruit" position={FARM.tree} scale={1.15} fruit={treeProgress(farm?.trees, "tree_starfruit", clock())} />
+      </group>
+    </>
+  );
+}
+
 /** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
-export function GameCanvas({
+export const GameCanvas = memo(function GameCanvas({
   bridge,
   forceWebGL = false,
   appearance,
@@ -92,14 +129,11 @@ export function GameCanvas({
   const [quality, setQuality] = useState<Quality>("Trung");
   const [hour, setHour] = useState(vnHour);
   // Vườn từ server; skew = giờ server − giờ máy lúc nhận, để tiến độ lớn theo giờ server
-  const [farm, setFarm] = useState<{ plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; skew: number } | null>(null);
-  const clock = () => Date.now() + (farm?.skew ?? 0);
   useEffect(
     () =>
       bridge.onCommand((cmd) => {
         if (cmd.type === "setQuality") setQuality(cmd.quality);
         if (cmd.type === "setHour") setHour(cmd.hour);
-        if (cmd.type === "setFarm") setFarm({ ...cmd, skew: Date.parse(cmd.serverNow) - Date.now() });
       }),
     [bridge],
   );
@@ -146,21 +180,11 @@ export function GameCanvas({
         shadow-camera-bottom={-20}
         shadow-bias={-0.0004}
       />
-      <Yard houseLevel={houseLevel} unlocked={farm?.unlocked} />
-      {farm && <FarmCrops bridge={bridge} plots={farm.plots} unlocked={farm.unlocked} clock={clock} />}
+      <FarmLayer bridge={bridge} houseLevel={houseLevel} />
       <Surroundings />
       <Lamps night={L.night} />
       <PondWater reflect={quality !== "Thấp"} night={L.night} />
       <House position={FARM.house} level={houseLevel} />
-      {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
-      <group
-        onClick={(e) => {
-          e.stopPropagation();
-          bridge.emit({ type: "openTree", code: "tree_starfruit" });
-        }}
-      >
-        <Tree kind="starfruit" position={FARM.tree} scale={1.15} fruit={treeProgress(farm?.trees, "tree_starfruit", clock())} />
-      </group>
       <ChickenCoop position={FARM.coop} />
       <FarmNpcs bridge={bridge} night={L.night} />
       <PlayerController appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
@@ -175,4 +199,4 @@ export function GameCanvas({
       <Report bridge={bridge} />
     </Canvas>
   );
-}
+});
