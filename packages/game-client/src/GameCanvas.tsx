@@ -1,11 +1,13 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
-// shortcut: chỉ dựng sân vườn + nhà + người chơi đứng yên; đất/cây theo API ở task 18, di chuyển ở task 22/23.
+// shortcut: đất/cây chưa theo API (task 18); người chơi đi trong vườn + ngõ, chưa gửi vị trí realtime.
 import { ChickenCoop } from "./coop";
 import { House } from "./house";
 import { FARM, Yard } from "./farm";
 import { Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { Tree } from "./trees";
+import { PlayerController } from "./player";
+import type { Appearance, Outfit } from "./character";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
@@ -61,28 +63,17 @@ function Report({ bridge }: { bridge: GameBridge }) {
   return null;
 }
 
-/** Người chơi tạm: cao 1,6 m, ~5 đầu (Art Bible trang 29). */
-function Player() {
-  return (
-    <group position={FARM.spawn}>
-      <mesh position={[0, 0.64, 0]} castShadow>
-        <capsuleGeometry args={[0.2, 0.86, 4, 12]} />
-        <meshStandardMaterial color="#d9915b" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 1.43, 0]} castShadow>
-        <sphereGeometry args={[0.17, 16, 12]} />
-        <meshStandardMaterial color="#f2c9a0" roughness={0.7} />
-      </mesh>
-    </group>
-  );
-}
-
+/** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
 export function GameCanvas({
   bridge,
   forceWebGL = false,
+  appearance,
+  outfit,
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
+  appearance?: Appearance;
+  outfit?: Outfit;
 }) {
   const [quality, setQuality] = useState<Quality>("Trung");
   const [hour, setHour] = useState(vnHour);
@@ -143,8 +134,10 @@ export function GameCanvas({
       <House position={FARM.house} />
       <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
       <ChickenCoop position={FARM.coop} />
-      <Player />
+      <PlayerController appearance={appearance} outfit={outfit} />
+      {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
+        makeDefault
         minDistance={4}
         maxDistance={45}
         maxPolarAngle={Math.PI / 2.15}
