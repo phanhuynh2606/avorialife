@@ -2,9 +2,10 @@
 
 // Trang so mô hình với bảng thiết kế: nền xám phẳng + đèn studio dịu như ảnh mẫu, 3 góc máy cố định để chụp tự động.
 // /lab/asset?m=papaya&v=3q|front|side&h=4&f=1 — v bỏ trống thì xoay tự do; h: chiều cao cây để lùi máy; f: tiến độ quả (khế).
+// m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Tree, type TreeKind } from "@avoria/game-client";
+import { Character, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 
@@ -47,7 +48,15 @@ export default function AssetLab() {
           <meshStandardMaterial color={BG} roughness={1} />
         </mesh>
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        <Tree kind={kind} fruit={q.get("f") ? Number(q.get("f")) : undefined} />
+        {kind === ("character" as TreeKind) ? (
+          q.get("o") === "all" ? (
+            SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={q.get("a") === "walk" ? "walk" : "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
+          ) : (
+            <Character {...SAMPLE_LOOKS[Number(q.get("o") ?? 0)]!} action={q.get("a") === "walk" ? "walk" : "idle"} />
+          )
+        ) : (
+          <Tree kind={kind} fruit={q.get("f") ? Number(q.get("f")) : undefined} />
+        )}
         {!view && <CameraControls makeDefault />}
       </Canvas>
     </main>

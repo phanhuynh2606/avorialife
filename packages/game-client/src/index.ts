@@ -21,3 +21,4 @@ export {
 } from "./world";
 export { Tree, type TreeKind } from "./trees";
 export { Lamps } from "./lamps";
+export { Character, SAMPLE_LOOKS, type Appearance, type Outfit, type CharacterAction } from "./character";
