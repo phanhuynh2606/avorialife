@@ -18,6 +18,7 @@ const GameCanvas = dynamic(
 type Me = {
   player: Omit<Profile, "gold">;
   wallet: { gold: string } | null;
+  character: { appearanceSetAt: string | null } | null;
 };
 
 export default function PlayPage() {
@@ -31,6 +32,7 @@ export default function PlayPage() {
   const load = useCallback(async () => {
     try {
       const me = await api<Me>("v1/characters/me");
+      if (!me.character?.appearanceSetAt) return router.replace("/create");
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0" });
       setError(null);
     } catch (e) {

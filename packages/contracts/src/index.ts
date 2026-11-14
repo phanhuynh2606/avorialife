@@ -23,6 +23,7 @@ export const ApiRoutes = {
     BASE: "v1/characters",
     ME: "me",
     ME_APPEARANCE: "me/appearance",
+    ME_OUTFIT: "me/outfit",
   },
   FARMING: {
     BASE: "v1/farming",
@@ -41,6 +42,13 @@ export const ApiRoutes = {
     BUY: "buy",
     SELL: "sell",
     EAT: "eat",
+  },
+  FARM_NPCS: {
+    BASE: "v1/farm-npcs",
+    ITEMS: "items",
+    BUY: "buy",
+    FEED_BUY: "feed/buy",
+    SELL: "sell",
   },
   QUESTS: {
     BASE: "v1/quests",
@@ -176,6 +184,42 @@ export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 // =============================================================
 // 2. Character & Appearance DTOs
 // =============================================================
+// Dùng hex để renderer và API diễn giải màu thống nhất.
+export const ColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+export const AppearanceSchema = z
+  .object({
+    gender: z.enum(["male", "female"]),
+    skin: ColorSchema,
+    hair: z.enum(["short", "bob", "long"]),
+    hairColor: ColorSchema,
+  })
+  .strict();
+export type Appearance = z.infer<typeof AppearanceSchema>;
+export const OutfitSchema = z
+  .object({
+    top: z
+      .object({
+        style: z.enum(["tee", "tank", "longsleeve", "baba"]),
+        color: ColorSchema,
+      })
+      .strict(),
+    bottom: z
+      .object({
+        style: z.enum(["shorts", "pants", "skirt"]),
+        color: ColorSchema,
+      })
+      .strict(),
+    shoes: z
+      .object({ style: z.enum(["sandals", "boots"]), color: ColorSchema })
+      .strict(),
+    hat: z
+      .object({ style: z.enum(["nonla", "cap"]), color: ColorSchema })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type Outfit = z.infer<typeof OutfitSchema>;
+
 export const GenderSchema = z.enum(["MALE", "FEMALE", "UNSPECIFIED"]);
 export type Gender = z.infer<typeof GenderSchema>;
 
@@ -188,8 +232,7 @@ export const CharacterAppearanceSchema = z.object({
 });
 export type CharacterAppearance = z.infer<typeof CharacterAppearanceSchema>;
 
-export const UpdateCharacterAppearanceSchema =
-  CharacterAppearanceSchema.partial();
+export const UpdateCharacterAppearanceSchema = AppearanceSchema;
 export type UpdateCharacterAppearance = z.infer<
   typeof UpdateCharacterAppearanceSchema
 >;

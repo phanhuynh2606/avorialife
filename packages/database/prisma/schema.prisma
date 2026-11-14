@@ -131,10 +131,23 @@ model Character {
   hairStyle      String   @default("default") @map("hair_style")
   hairColor      String   @default("default") @map("hair_color")
   faceExpression String   @default("default") @map("face_expression")
+  appearanceSetAt DateTime? @map("appearance_set_at") @db.Timestamptz(3)
+  equipment CharacterEquipment[]
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("characters")
+}
+
+model CharacterEquipment {
+  characterId String @map("character_id")
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  slot String @db.VarChar(16)
+  itemCode String @map("item_code") @db.VarChar(64)
+  color String @db.VarChar(7)
+
+  @@id([characterId, slot])
+  @@map("character_equipment")
 }
 
 // -------------------------------------------------------------

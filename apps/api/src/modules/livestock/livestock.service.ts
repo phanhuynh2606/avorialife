@@ -69,6 +69,15 @@ export class LivestockService {
     return (await this.config.get("inventory")).data;
   }
 
+  public async getFeedOffers() {
+    const livestock = (await this.config.get("livestock")).data;
+    return Object.values(livestock).flatMap((entry) =>
+      entry.feed
+        ? [{ type: entry.type, unlockLevel: entry.unlockLevel, ...entry.feed }]
+        : [],
+    );
+  }
+
   // Danh sách chuồng quyết toán tới hiện tại để hiển thị; chỉ đọc, không khóa, không ghi DB
   public async getBarns(playerId: string, now = new Date()) {
     const home = await this.getHome(this.prisma, playerId);

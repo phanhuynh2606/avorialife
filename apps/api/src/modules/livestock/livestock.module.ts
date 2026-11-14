@@ -13,5 +13,6 @@ import { LivestockService } from "./livestock.service";
     // Dùng chung 1 PrismaClient toàn app như các module khác
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
+  exports: [LivestockService],
 })
 export class LivestockModule {}
