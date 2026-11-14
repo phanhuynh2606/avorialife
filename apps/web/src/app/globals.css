@@ -397,6 +397,8 @@ input {
   position: fixed;
   inset: 0;
   z-index: 20;
+  /* HUD cha đặt pointer-events: none để chuột xuyên xuống cảnh: bảng mở ra phải nhận lại cú bấm */
+  pointer-events: auto;
   background: rgba(0, 0, 0, 0.2);
   animation: lg-fade 0.2s ease-out;
 }
