@@ -226,15 +226,16 @@ export function innerFences(houseLevel: number): FenceSeg[] {
   ];
 }
 
-/** Chân nhà theo cấp (thân + hiên + bệ đá), toạ độ thế giới [x0, z0, x1, z1]; khớp house.tsx. */
-export function houseFootprint(level: number): [number, number, number, number] {
+/** Chân nhà theo cấp (thân + hiên + bệ đá; cấp 3 thêm chái bếp riêng), các hình chữ nhật [x0, z0, x1, z1]; khớp house.tsx. */
+export function houseFootprint(level: number): [number, number, number, number][] {
   const [hx, , hz] = FARM.house;
   const W = level === 1 ? 5 : 7.2,
     D = level === 1 ? 4 : 4.5,
     porch = level === 1 ? 0.5 : 1.4;
-  // cấp 3 thêm chái bếp 2 m bên phải (house.tsx)
-  const kitchen = level === 3 ? 2 : 0;
-  return [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + kitchen + 0.2, hz + D / 2 + porch + 0.2];
+  const main: [number, number, number, number] = [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + 0.2, hz + D / 2 + porch + 0.2];
+  // chái bếp cấp 3: rộng 2 m bên phải, chỉ sâu tới D/2 + 0,3 (không chặn khoảng sân trước chái)
+  if (level !== 3) return [main];
+  return [main, [hx + W / 2, hz - D / 2 - 0.2, hx + W / 2 + 2.2, hz + D / 2 + 0.5]];
 }
 
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */

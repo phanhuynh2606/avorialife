@@ -76,7 +76,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
   const camTarget = useMemo(() => new THREE.Vector3(), []);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
-  const rects = useMemo(() => [houseFootprint(houseLevel), COOP], [houseLevel]);
+  const rects = useMemo(() => [...houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const ok = (x: number, z: number) => walkable(x, z, rects, fences);
   // vào cảnh: đưa tâm camera tới chỗ nhân vật một lần (sau đó chỉ dời khi đi)
@@ -137,8 +137,10 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     if (go) {
       const nx = pos.x + dir.x * step,
         nz = pos.z + dir.z * step;
+      // đang kẹt trong vật cản (vd. nhà vừa nâng cấp nở ra trùm chỗ đứng): cho đi tự do để thoát ra
+      if (!ok(pos.x, pos.z)) pos.set(nx, 0, nz);
       // trượt dọc vật cản: thử cả 2 trục, rồi từng trục
-      if (ok(nx, nz)) pos.set(nx, 0, nz);
+      else if (ok(nx, nz)) pos.set(nx, 0, nz);
       else if (ok(nx, pos.z)) pos.x = nx;
       else if (ok(pos.x, nz)) pos.z = nz;
       else target.current = null;
