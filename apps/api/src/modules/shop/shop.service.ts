@@ -126,6 +126,14 @@ export class ShopService {
     );
   }
 
+  public async getFarmNpcItems(playerId: string) {
+    const { data: care } = await this.config.get("care");
+    const fertilizers = new Set(Object.keys(care.fertilizers));
+    return (await this.getAvailableItems(playerId)).filter(
+      (item) => item.type === "SEED" || fertilizers.has(item.code),
+    );
+  }
+
   // Mua theo suất bán: trừ đúng loại tiền của suất, chặn suất hết hạn/tắt/vượt lượt
   public async buyItem(
     playerId: string,
@@ -216,6 +224,7 @@ export class ShopService {
     playerId: string,
     req: ShopSellRequest,
     idempotencyKey: string,
+    cropOnly = false,
   ) {
     return withIdempotency(
       this.redisTokenService,
@@ -241,6 +250,10 @@ export class ShopService {
               throw new NotFoundException(
                 "Vật phẩm không tồn tại trong túi đồ",
               );
+            }
+            // Kiểm tra trong transaction để NPC chỉ nhận nông sản của người chơi.
+            if (cropOnly && invItem.itemDefinition.type !== "CROP") {
+              throw new BadRequestException("NPC chỉ thu mua nông sản");
             }
             if (invItem.quantity < req.quantity) {
               throw new BadRequestException(

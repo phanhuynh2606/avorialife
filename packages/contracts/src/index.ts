@@ -43,6 +43,13 @@ export const ApiRoutes = {
     SELL: "sell",
     EAT: "eat",
   },
+  FARM_NPCS: {
+    BASE: "v1/farm-npcs",
+    ITEMS: "items",
+    BUY: "buy",
+    FEED_BUY: "feed/buy",
+    SELL: "sell",
+  },
   QUESTS: {
     BASE: "v1/quests",
     CLAIM: "claim",
