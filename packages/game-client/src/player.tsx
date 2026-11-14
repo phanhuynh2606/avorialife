@@ -74,6 +74,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
+  const camTarget = useMemo(() => new THREE.Vector3(), []);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [houseFootprint(houseLevel), COOP], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
@@ -92,7 +93,10 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       target.current = null; // phím thắng lệnh bấm-để-đi
     };
     const up = (e: KeyboardEvent) => held.current.delete(e.code);
-    const blur = () => held.current.clear();
+    const blur = () => {
+      held.current.clear();
+      target.current = null; // quay lại tab không tự đi tiếp tới chỗ bấm cũ
+    };
     // bấm vào ô chat lúc đang giữ phím: dừng hẳn, không đi tiếp
     const focus = () => {
       if (!typing()) return;
@@ -128,6 +132,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       dir.normalize();
     }
     const go = dir.lengthSq() > 0;
+    const px = pos.x,
+      pz = pos.z;
     if (go) {
       const nx = pos.x + dir.x * step,
         nz = pos.z + dir.z * step;
@@ -142,9 +148,14 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
     if (go !== moving) setMoving(go);
     body.current?.position.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
-    // camera giữ góc/khoảng cách người chơi đang chọn, chỉ dời tâm khi nhân vật đi (không transition mỗi frame:
-    // camera-controls tạo rest listener liên tục và ghi đè thao tác kéo của người chơi)
-    if (go) controls?.moveTo(pos.x, 1.1, pos.z, false);
+    // camera dời theo đúng quãng nhân vật thực sự đi (cộng vào tâm hiện tại): giữ nguyên góc, zoom và độ kéo lệch
+    // người chơi đã chỉnh; đứng yên / vướng vật cản thì không đụng camera. Không transition mỗi frame.
+    const dx = pos.x - px,
+      dz = pos.z - pz;
+    if (controls && (dx || dz)) {
+      controls.getTarget(camTarget);
+      controls.moveTo(camTarget.x + dx, camTarget.y, camTarget.z + dz, false);
+    }
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm

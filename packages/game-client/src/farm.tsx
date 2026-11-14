@@ -232,7 +232,9 @@ export function houseFootprint(level: number): [number, number, number, number] 
   const W = level === 1 ? 5 : 7.2,
     D = level === 1 ? 4 : 4.5,
     porch = level === 1 ? 0.5 : 1.4;
-  return [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + 0.2, hz + D / 2 + porch + 0.2];
+  // cấp 3 thêm chái bếp 2 m bên phải (house.tsx)
+  const kitchen = level === 3 ? 2 : 0;
+  return [hx - W / 2 - 0.2, hz - D / 2 - 0.2, hx + W / 2 + kitchen + 0.2, hz + D / 2 + porch + 0.2];
 }
 
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */

@@ -69,11 +69,14 @@ export function GameCanvas({
   forceWebGL = false,
   appearance,
   outfit,
+  houseLevel = 1,
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
   appearance?: Appearance;
   outfit?: Outfit;
+  /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
+  houseLevel?: 1 | 2 | 3;
 }) {
   const [quality, setQuality] = useState<Quality>("Trung");
   const [hour, setHour] = useState(vnHour);
@@ -128,13 +131,13 @@ export function GameCanvas({
         shadow-camera-bottom={-20}
         shadow-bias={-0.0004}
       />
-      <Yard />
+      <Yard houseLevel={houseLevel} />
       <Surroundings />
       <Lamps night={L.night} />
-      <House position={FARM.house} />
+      <House position={FARM.house} level={houseLevel} />
       <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
       <ChickenCoop position={FARM.coop} />
-      <PlayerController appearance={appearance} outfit={outfit} />
+      <PlayerController appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault

@@ -20,6 +20,7 @@ type Me = {
   player: Omit<Profile, "gold">;
   wallet: { gold: string } | null;
   character: { appearanceSetAt: string | null; appearance: Appearance | null; outfit: Outfit } | null;
+  home: { houseLevel: number } | null;
 };
 
 export default function PlayPage() {
@@ -31,6 +32,7 @@ export default function PlayPage() {
   const [guest, setGuest] = useState(false);
   // Ngoại hình + trang phục thật cho nhân vật trong cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
   const [look, setLook] = useState<{ appearance: Appearance; outfit: Outfit } | null>(null);
+  const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +40,7 @@ export default function PlayPage() {
       if (!me.character?.appearanceSetAt) return router.replace("/create");
       const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
       setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0" });
       setError(null);
     } catch (e) {
@@ -75,7 +78,7 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
-      <GameCanvas bridge={bridge} appearance={look?.appearance} outfit={look?.outfit} />
+      <GameCanvas bridge={bridge} appearance={look?.appearance} outfit={look?.outfit} houseLevel={houseLevel} />
       {profile && (
         <Hud
           profile={profile}
