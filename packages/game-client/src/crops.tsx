@@ -55,7 +55,8 @@ const LOOK: Record<string, { kind: Kind; fruit: P; leaf?: P }> = {
   rose: { kind: "bush", fruit: "pink", leaf: "leafDark" },
 };
 const SOIL_TOP = 0.14;
-const POS = [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]] as const; // 4 gốc mỗi ô 1,6 m
+const POS = [[0, 0]] as const; // mỗi ô 1 cây (thiết kế ruộng 28.x), đứng giữa ô
+const SCALE = 1.8; // ô 1,6 m chỉ 1 cây: phóng to cho cân ô
 
 /** Giai đoạn 0 hạt · 1 mầm · 2 đang lớn · 3 chín · 4 héo (-1 trống). */
 function stageOf(p: FarmPlotView, now: number) {
@@ -89,14 +90,14 @@ function build(plots: FarmPlotView[], stages: number[]) {
     if (s < 0) return;
     const look = LOOK[(p.cropKey ?? "").replace(/^seed_/, "")] ?? { kind: "bush" as Kind, fruit: "red" as P };
     const leaf: P = s === 4 ? "wither" : look.leaf ?? "leaf";
-    const g = [0.25, 0.45, 0.8, 1, 0.8][s]!; // độ lớn theo giai đoạn
+    const g = [0.25, 0.45, 0.8, 1, 0.8][s]! * SCALE; // độ lớn theo giai đoạn
     for (const [ox, oz] of POS) {
-      const x = cx + ox + rnd() * 0.05,
-        z = cz + oz + rnd() * 0.05;
+      const x = cx + ox,
+        z = cz + oz;
       if (s === 0) {
         // hạt vừa gieo: ụ đất nhỏ + 2 lá mầm
-        ball("wet", 0.07, x, SOIL_TOP, z, 0.4);
-        for (const yaw of [0, Math.PI]) leafPad("sprout", x, SOIL_TOP + 0.05, z, 0.04, yaw + rnd());
+        ball("wet", 0.07 * SCALE, x, SOIL_TOP, z, 0.4);
+        for (const yaw of [0, Math.PI]) leafPad("sprout", x, SOIL_TOP + 0.05 * SCALE, z, 0.04 * SCALE, yaw + rnd());
         continue;
       }
       const lean = s === 4 ? 1.1 : 0.35; // héo: lá rũ
@@ -108,17 +109,17 @@ function build(plots: FarmPlotView[], stages: number[]) {
         case "bush":
           ball(leaf, 0.16 * g, x, SOIL_TOP + 0.14 * g, z, 0.8);
           for (let k = 0; k < 4; k++) leafPad(leaf, x, SOIL_TOP + 0.1 * g, z, 0.1 * g, (k / 4) * Math.PI * 2 + rnd());
-          if (s === 3) for (let k = 0; k < 4; k++) ball(look.fruit, 0.045, x + Math.cos(k * 1.6) * 0.13, SOIL_TOP + 0.12 + (k % 2) * 0.08, z + Math.sin(k * 1.6) * 0.13);
+          if (s === 3) for (let k = 0; k < 4; k++) ball(look.fruit, 0.045 * SCALE, x + Math.cos(k * 1.6) * 0.13 * SCALE, SOIL_TOP + (0.12 + (k % 2) * 0.08) * SCALE, z + Math.sin(k * 1.6) * 0.13 * SCALE);
           break;
         case "tall": {
           const h = 0.9 * g;
-          rod(leaf, v(x, SOIL_TOP, z), v(x + rnd() * 0.06, SOIL_TOP + h, z + rnd() * 0.06), 0.02);
+          rod(leaf, v(x, SOIL_TOP, z), v(x + rnd() * 0.06, SOIL_TOP + h, z + rnd() * 0.06), 0.02 * SCALE);
           for (let k = 0; k < 3; k++) leafBlade(leaf, x, z, h * 0.6, k * 2.1 + rnd(), 0.6);
           if (s === 3) {
             if (look.fruit === "yellow" && (p.cropKey ?? "").includes("sunflower")) {
-              add("brown", new THREE.CylinderGeometry(0.08, 0.08, 0.03, 10), [x, SOIL_TOP + h, z + 0.03], E(1.2, 0, 0), 0.05);
-              add("yellow", new THREE.TorusGeometry(0.1, 0.035, 4, 12), [x, SOIL_TOP + h, z + 0.03], E(1.2, 0, 0), 0.05);
-            } else ball(look.fruit, 0.05, x + 0.04, SOIL_TOP + h * 0.75, z, 2.2); // bắp ngô / bông lúa / ngọn mía
+              add("brown", new THREE.CylinderGeometry(0.08 * SCALE, 0.08 * SCALE, 0.03, 10), [x, SOIL_TOP + h, z + 0.03], E(1.2, 0, 0), 0.05);
+              add("yellow", new THREE.TorusGeometry(0.1 * SCALE, 0.035 * SCALE, 4, 12), [x, SOIL_TOP + h, z + 0.03], E(1.2, 0, 0), 0.05);
+            } else ball(look.fruit, 0.05 * SCALE, x + 0.04 * SCALE, SOIL_TOP + h * 0.75, z, 2.2); // bắp ngô / bông lúa / ngọn mía
           }
           break;
         }
@@ -131,7 +132,7 @@ function build(plots: FarmPlotView[], stages: number[]) {
           break;
       }
       // sâu: vài con bọ sẫm bò trên lá
-      if (p.hasBug && s < 4) for (let k = 0; k < 2; k++) ball("bug", 0.025, x + rnd() * 0.2, SOIL_TOP + 0.12 * g + 0.04, z + rnd() * 0.2, 0.6);
+      if (p.hasBug && s < 4) for (let k = 0; k < 2; k++) ball("bug", 0.03, x + rnd() * 0.3, SOIL_TOP + 0.12 * g + 0.04, z + rnd() * 0.3, 0.6);
     }
   });
   return finish();
