@@ -78,7 +78,7 @@ function treeProgress(trees: FarmTreeView[] | undefined, code: string, now: numb
  * Phần vườn đổi theo server (ruộng, số ô mở, quả khế): giữ trạng thái riêng ở đây để mỗi lần setFarm chỉ vẽ lại
  * nhánh này, không kéo cả cảnh (nhà, ngõ, NPC, đèn, ao) dựng lại → hết giật hình sau mỗi thao tác.
  */
-function FarmLayer({ bridge, houseLevel }: { bridge: GameBridge; houseLevel: 1 | 2 | 3 }) {
+const FarmLayer = memo(function FarmLayer({ bridge, houseLevel }: { bridge: GameBridge; houseLevel: 1 | 2 | 3 }) {
   const [farm, setFarm] = useState<{ plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; skew: number } | null>(null);
   useEffect(
     () =>
@@ -109,7 +109,16 @@ function FarmLayer({ bridge, houseLevel }: { bridge: GameBridge; houseLevel: 1 |
       </group>
     </>
   );
-}
+});
+
+// Phần không đổi theo giờ/chất lượng: giữ nguyên khi kéo thanh giờ hoặc qua mỗi phút (trước đây cả cảnh vẽ lại → giật)
+const MSurroundings = memo(Surroundings);
+const MHouse = memo(House);
+const MCoop = memo(ChickenCoop);
+const MPlayer = memo(PlayerController);
+const MNpcs = memo(FarmNpcs);
+const MLamps = memo(Lamps);
+const MPond = memo(PondWater);
 
 /** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
 export const GameCanvas = memo(function GameCanvas({
@@ -144,6 +153,8 @@ export const GameCanvas = memo(function GameCanvas({
   }, []);
 
   const L = lightAt(hour);
+  // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
+  const night = Math.round(L.night * 50) / 50;
   const Q = QUALITY[quality];
   return (
     <Canvas
@@ -181,13 +192,13 @@ export const GameCanvas = memo(function GameCanvas({
         shadow-bias={-0.0004}
       />
       <FarmLayer bridge={bridge} houseLevel={houseLevel} />
-      <Surroundings />
-      <Lamps night={L.night} />
-      <PondWater reflect={quality !== "Thấp"} night={L.night} />
-      <House position={FARM.house} level={houseLevel} />
-      <ChickenCoop position={FARM.coop} />
-      <FarmNpcs bridge={bridge} night={L.night} />
-      <PlayerController appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
+      <MSurroundings />
+      <MLamps night={night} />
+      <MPond reflect={quality !== "Thấp"} night={night} />
+      <MHouse position={FARM.house} level={houseLevel} />
+      <MCoop position={FARM.coop} />
+      <MNpcs bridge={bridge} night={night} />
+      <MPlayer appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault
