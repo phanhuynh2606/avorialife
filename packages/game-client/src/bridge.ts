@@ -1,15 +1,45 @@
 import type { Quality } from "./world";
 
+/** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
+export interface FarmPlotView {
+  plotIndex: number;
+  status: "EMPTY" | "GROWING" | "READY" | "WITHERED";
+  cropKey: string | null;
+  plantedAt: string | null;
+  harvestDueAt: string | null;
+  hasBug: boolean;
+  hasWeed: boolean;
+  hasWater: boolean;
+  fertilized: boolean;
+}
+/** Cây ăn quả (GET v1/trees): readyAt = lúc lứa quả chín; cycleSeconds để tính quả đang lớn tới đâu. */
+export interface FarmTreeView {
+  code: string;
+  owned: boolean;
+  readyAt: string | null;
+  cycleSeconds: number;
+}
+
 /** Lệnh HUD gửi xuống cảnh 3D. */
 export type GameCommand =
-  { type: "setQuality"; quality: Quality } | { type: "setHour"; hour: number };
+  | { type: "setQuality"; quality: Quality }
+  | { type: "setHour"; hour: number }
+  // Trạng thái vườn từ server; gửi lại toàn bộ mỗi lần tải/sau mỗi thao tác. unlocked = số ô đã khai hoang.
+  // serverNow để cảnh tính tiến độ lớn theo giờ server, không theo đồng hồ máy người chơi.
+  | { type: "setFarm"; plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; serverNow: string };
 
 /** Sự kiện cảnh 3D báo lên HUD. */
 export type GameEvent =
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   | { type: "fps"; fps: number }
   // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
-  | { type: "openNpc"; npc: "sau" | "tin" };
+  | { type: "openNpc"; npc: "sau" | "tin" }
+  // Bấm vào ô đất đã mở (hoặc đứng gần bấm E): HUD mở bảng thao tác ô đó (gieo/tưới/bắt sâu/làm cỏ/bón/thu/dọn)
+  | { type: "openPlot"; plotIndex: number }
+  // Bấm biển "mua đất" ở ô kế tiếp: HUD mở xác nhận khai hoang (POST v1/farming/expand)
+  | { type: "buyPlot"; plotIndex: number }
+  // Bấm vào cây ăn quả (vd. khế): HUD mở bảng hái quả (POST v1/trees/harvest)
+  | { type: "openTree"; code: string };
 
 type Listener<T> = (msg: T) => void;
 
@@ -26,7 +56,8 @@ export function createGameBridge() {
   return {
     send: (cmd: GameCommand) => toGame.forEach((fn) => fn(cmd)),
     emit: (ev: GameEvent) => {
-      last.set(ev.type, ev);
+      // chỉ nhớ trạng thái (ready/fps); thao tác bấm (mở NPC/ô đất) phát lại sẽ tự mở bảng khi HUD gắn lại
+      if (ev.type === "ready" || ev.type === "fps") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
     onCommand: (fn: Listener<GameCommand>) => sub(toGame, fn),

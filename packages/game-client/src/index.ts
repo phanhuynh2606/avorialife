@@ -7,6 +7,8 @@ export {
   createGameBridge,
   type GameBridge,
   type GameCommand,
+  type FarmPlotView,
+  type FarmTreeView,
   type GameEvent,
 } from "./bridge";
 export {
