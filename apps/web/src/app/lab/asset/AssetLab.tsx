@@ -25,19 +25,22 @@ const VIEWS: Record<string, { pos: [number, number, number]; fov: number }> = {
 const LAB_NOW = Date.parse("2026-01-01T00:00:00Z");
 const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
 // 48 ô: lần lượt các loại cây, giai đoạn xoay vòng; vài ô bật khô/sâu/cỏ để xem dấu hiệu
-const LAB_PLOTS = Array.from({ length: 48 }, (_, i) => {
-  const st = i % 5;
-  const k = [0.05, 0.3, 0.7][st] ?? 0;
+// 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / đang lớn đã bón), dấu hiệu bật xen kẽ;
+// ô 36 mua được, ô 37+ bỏ hoang để xem đủ 13 trạng thái
+const LAB_UNLOCKED = 36;
+const LAB_PLOTS = Array.from({ length: LAB_UNLOCKED }, (_, i) => {
+  const st = i % 7;
+  const k = [0, 0.05, 0.3, 0.7, 1, 1, 0.6][st] ?? 0;
   return {
     plotIndex: i,
-    status: st === 3 ? "READY" : st === 4 ? "WITHERED" : "GROWING",
-    cropKey: `seed_${LAB_CROPS[Math.floor(i / 3) % LAB_CROPS.length]}`,
+    status: st === 0 ? "EMPTY" : st === 4 ? "READY" : st === 5 ? "WITHERED" : "GROWING",
+    cropKey: st === 0 ? null : `seed_${LAB_CROPS[Math.floor(i / 2) % LAB_CROPS.length]}`,
     plantedAt: new Date(LAB_NOW - k * 1000_000).toISOString(),
     harvestDueAt: new Date(LAB_NOW + (1 - k) * 1000_000).toISOString(),
-    hasBug: i % 7 === 0,
-    hasWeed: i % 6 === 0,
-    hasWater: i % 2 === 0,
-    fertilized: false,
+    hasBug: i % 5 === 2,
+    hasWeed: i % 6 === 3,
+    hasWater: i % 3 === 0,
+    fertilized: st === 6,
   } as const;
 });
 
@@ -99,8 +102,8 @@ export default function AssetLab() {
         {kind === ("crops" as TreeKind) ? (
           // 15 loại cây × giai đoạn giả: hàng = loại, cột = hạt/mầm/lớn/chín/héo; dời ruộng về giữa khung
           <group position={[-11.75, 0, 9.75]}>
-            <Yard unlocked={48} />
-            <FarmCrops bridge={createGameBridge()} plots={LAB_PLOTS} unlocked={48} clock={() => LAB_NOW} />
+            <Yard unlocked={LAB_UNLOCKED} />
+            <FarmCrops bridge={createGameBridge()} plots={LAB_PLOTS} unlocked={LAB_UNLOCKED} clock={() => LAB_NOW} />
           </group>
         ) : kind === ("pond" as TreeKind) ? (
           // ao thật trong vườn, dời tâm ao về gốc khung; r=0 xem mức không gương

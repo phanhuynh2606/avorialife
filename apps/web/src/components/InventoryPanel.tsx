@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
+import { ItemIcon } from "./ItemIcon";
 import { Sheet } from "./ui";
 
 type Item = {
@@ -14,15 +15,6 @@ type Item = {
 };
 type Inventory = { bag: { capacity: number; items: Item[] } };
 
-const ICON: Record<string, string> = {
-  SEED: "🌱",
-  CROP: "🥕",
-  ANIMAL_FEED: "🌾",
-  FASHION: "👕",
-  TOOL: "🛠️",
-  FOOD: "🍲",
-  MATERIAL: "📦",
-};
 
 /** Túi đồ dạng Sheet: lưới đủ số ô theo sức chứa (ô trống vẫn hiện), dữ liệu đọc thẳng từ API. */
 export function InventoryPanel({ onClose }: { onClose: () => void }) {
@@ -78,7 +70,7 @@ export function InventoryPanel({ onClose }: { onClose: () => void }) {
               >
                 {it && (
                   <>
-                    <span aria-hidden>{ICON[it.type] ?? "📦"}</span>
+                    <ItemIcon code={it.code} type={it.type} size={36} />
                     <span className="num" style={{ position: "absolute", right: 8, bottom: 4, fontSize: 12, fontWeight: 590 }}>
                       {it.quantity}
                     </span>

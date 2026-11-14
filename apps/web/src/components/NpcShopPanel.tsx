@@ -7,6 +7,7 @@ import {
 } from "@avoria/contracts";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
+import { ItemIcon } from "./ItemIcon";
 import { Sheet } from "./ui";
 
 interface ShopOffer {
@@ -27,6 +28,7 @@ interface FeedOffer {
 
 interface CropItem {
   id: string;
+  code: string;
   name: string;
   type: string;
   quantity: number;
@@ -195,6 +197,7 @@ export function NpcShopPanel({
     npc === "tin"
       ? crops.map((item) => ({
           key: item.id,
+          code: item.code,
           name: item.name,
           detail: `${BigInt(item.sellPriceGold).toLocaleString("vi-VN")} Xu / món · Có ${item.quantity}`,
           disabled: !item.isTradeable || BigInt(item.sellPriceGold) <= 0n,
@@ -203,6 +206,8 @@ export function NpcShopPanel({
       : tab === "items"
         ? offers.map((item) => ({
             key: item.id,
+            // id suất bán của shop là mã vật phẩm (seed_*, fert_*…) → dùng luôn làm mã icon
+            code: item.id,
             name: item.name,
             detail: `${item.price.toLocaleString("vi-VN")} ${item.currency === "GOLD" ? "Xu" : "Lượng"} · Cấp ${item.unlockLevel}`,
             disabled: false,
@@ -210,6 +215,7 @@ export function NpcShopPanel({
           }))
         : feed.map((item) => ({
             key: item.type,
+            code: "",
             name: item.name,
             detail: `${item.bagPriceXu.toLocaleString("vi-VN")} Xu / bao · ${item.portionsPerBag} phần · Cấp ${item.unlockLevel}`,
             disabled: false,
@@ -290,7 +296,8 @@ export function NpcShopPanel({
                 background: "rgba(255,255,255,0.6)",
               }}
             >
-              <div>
+              <ItemIcon code={entry.code} type={npc === "tin" ? "CROP" : entry.code ? undefined : "ANIMAL_FEED"} size={38} />
+              <div style={{ flex: 1 }}>
                 <strong>{entry.name}</strong>
                 <div style={{ color: "var(--text-dim)", fontSize: 13 }}>
                   {entry.detail}

@@ -5,6 +5,7 @@ import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { Sheet, useEscape } from "./ui";
+import { ItemIcon, cropEmoji } from "./ItemIcon";
 
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
 export interface TreeView extends FarmTreeView { name: string; ripe: boolean }
@@ -66,7 +67,7 @@ export function PlotPanel({ plot, at, items, offset, onClose, onChanged, onPatch
       <div className="gp-ribbon">Ô đất {plot.plotIndex + 1}</div>
       <button type="button" className="gp-x" onClick={onClose} aria-label="Đóng">✕</button>
       <div className="gp-head">
-        <span className="gp-crop">{plot.status === "WITHERED" ? "🥀" : plot.cropKey ? cropIcon(plot.cropKey) : "🟫"}</span>
+        <span className="gp-crop">{plot.status === "WITHERED" ? "🥀" : plot.cropKey ? cropEmoji(plot.cropKey) : "🟫"}</span>
         <div>
           <div className="gp-name">{crop?.name ?? "Chưa trồng gì"}</div>
           <div className={`gp-status s-${plot.status}`}>{status}</div>
@@ -92,7 +93,7 @@ export function PlotPanel({ plot, at, items, offset, onClose, onChanged, onPatch
           <div className="gp-seeds">
             {seeds.map((item) => (
               <button type="button" key={item.code} className="gp-seed" onClick={() => plant(item.code)} title={item.name}>
-                <span className="ic">{cropIcon(item.code)}</span>
+                <span className="ic"><ItemIcon code={item.code} size={40} /></span>
                 <b>{item.quantity}</b>
                 <small>{CROPS_CONFIG[item.code]?.name ?? item.name}</small>
               </button>
@@ -124,11 +125,6 @@ function GpAct({ icon, label, onClick, warn }: { icon: string; label: string; on
   );
 }
 
-const ICONS: Record<string, string> = {
-  wheat: "🌾", carrot: "🥕", corn: "🌽", tomato: "🍅", strawberry: "🍓", potato: "🥔", watermelon: "🍉", peanut: "🥜",
-  sunflower: "🌻", onion: "🧅", aloe: "🪴", pumpkin: "🎃", chili: "🌶️", sugarcane: "🎋", rose: "🌹",
-};
-export const cropIcon = (code: string) => ICONS[code.replace(/^seed_/, "")] ?? "🌱";
 
 interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void>; onError: (message: string) => void }
 export function TreePanel({ tree, offset, onClose, onChanged, onError }: TreePanelProps) {

@@ -2,7 +2,8 @@
 // Sau trái: nhà + cây khế + ngõ đá + bàn ghế · Sau phải: ruộng lưới 8 × 6 ô riêng, mỗi ô 1 cây · Trước trái: ao viền đá có sen, cầu ao
 // · Trước phải: khu gà nền cỏ khô, đống rơm. Rào nan dọc bao ngoài; rào trong chỉ quanh ruộng, khu gà, mép khu nhà.
 // Bụi tre rậm ở các góc trong vườn, lũy tre thưa ngoài xa che mép thế giới. Gộp theo vật liệu → ~10 lần vẽ.
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
+import { calculatePlotUnlockCost } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { positionLocal, sin, time, vec3 } from "three/tsl";
@@ -408,11 +409,22 @@ function build(unlocked: number, houseLevel: number) {
         add("rim", box(PLOT.size, 0.1, 0.08), [x, 0.05, z + s * (half - 0.04)], E(0, 0, 0), 0.04);
         add("rim", box(0.08, 0.1, PLOT.size - 0.16), [x + s * (half - 0.04), 0.05, z], E(0, 0, 0), 0.04);
       }
+    } else if (i === unlocked) {
+      // ô mua được: viền gỗ nét đứt cắm sẵn chờ khai hoang (khác hẳn ô bỏ hoang)
+      for (let t = -half + 0.1; t < half - 0.1; t += 0.3)
+        for (const s of [-1, 1]) {
+          add("woodLight", box(0.18, 0.06, 0.06), [x + t + 0.09, 0.03, z + s * (half - 0.04)], E(0, 0, 0), 0.04);
+          add("woodLight", box(0.06, 0.06, 0.18), [x + s * (half - 0.04), 0.03, z + t + 0.09], E(0, 0, 0), 0.04);
+        }
     } else {
-      for (const s of [-1, 1]) {
-        add("bush", box(PLOT.size, 0.02, 0.05), [x, 0.012, z + s * (half - 0.025)], E(0, 0, 0), 0.02);
-        add("bush", box(0.05, 0.02, PLOT.size - 0.1), [x + s * (half - 0.025), 0.012, z], E(0, 0, 0), 0.02);
+      // ô chưa mua: bãi hoang cỏ mọc cao lẫn vài hòn đá, không viền gỗ
+      for (let k = 0; k < 7; k++) {
+        const gx = x + rnd() * 1.3,
+          gz = z + rnd() * 1.3;
+        for (let j = 0; j < 4; j++)
+          add("leaf", new THREE.ConeGeometry(0.03, 0.3 + Math.abs(rnd()) * 0.2, 4).translate(0, 0.15, 0), [gx + rnd() * 0.08, 0, gz + rnd() * 0.08], E(rnd() * 0.6, rnd() * 3, rnd() * 0.6), 0.12);
       }
+      for (let k = 0; k < 2; k++) add("stone", new THREE.DodecahedronGeometry(0.08 + Math.abs(rnd()) * 0.06, 0).scale(1, 0.6, 1), [x + rnd() * 1.2, 0.03, z + rnd() * 1.2], E(rnd(), rnd() * 3, 0), 0.1);
     }
     if (i === unlocked) {
       add("wood", box(0.08, 0.75, 0.08), [x, 0.37, z + 0.3]);
@@ -558,21 +570,26 @@ function build(unlocked: number, houseLevel: number) {
 
 /** Nền + lối đất + ao + rào + ruộng + đồ trang trí + tre của nông trại. */
 /** Biển chữ MUA vẽ bằng canvas, dán lên tấm gỗ của ô kế tiếp. */
-function BuySign({ at }: { at: [number, number] }) {
+function BuySign({ at, index }: { at: [number, number]; index: number }) {
   const tex = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 128;
     const g = c.getContext("2d")!;
+    // biển gỗ ghi "MUA" + giá Xu của ô kế tiếp (tính cùng công thức server)
     g.fillStyle = "#5a3412";
-    g.font = "bold 92px sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("MUA", 128, 70);
+    g.font = "bold 58px sans-serif";
+    g.fillText("MUA", 128, 38);
+    g.fillStyle = "#8a4a10";
+    g.font = "bold 40px sans-serif";
+    g.fillText(`${calculatePlotUnlockCost(index).goldCost.toLocaleString("vi-VN")} Xu`, 128, 95);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
-  }, []);
+  }, [index]);
+  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <mesh position={[at[0], 0.75, at[1] + 0.37]}>
       <planeGeometry args={[0.64, 0.32]} />
@@ -761,7 +778,7 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
         </mesh>
         ),
       )}
-      {unlocked < plotCenters.length && <BuySign at={plotCenters[unlocked]!} />}
+      {unlocked < plotCenters.length && <BuySign at={plotCenters[unlocked]!} index={unlocked} />}
       {/* Bảng tên cổng: gỗ sẫm viền, chữ vàng khắc, treo giữa 2 xà, mặt quay ra ngõ */}
       <mesh position={[0, 2.11, HD + 0.12]} castShadow>
         <boxGeometry args={[1.6, 0.42, 0.06]} />
