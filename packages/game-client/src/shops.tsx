@@ -1,6 +1,7 @@
 // Tiệm vật tư Chú Sáu + lán thu mua Anh Tín (dựng theo bảng mẫu .img2threejs/shop_sau, stall_tin), bên kia ngõ sau lưng NPC.
 // Dựng trong hệ "mặt tiền nhìn +z" như bảng mẫu; ngoài thế giới xoay π để mặt tiền quay ra ngõ. Có bóng điện sáng theo đêm.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { FARM_NPCS } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "./kit";
 import { lampLevel } from "./lamps";
@@ -314,12 +315,20 @@ const BUILD = { sau: buildSau, tin: buildTin };
 // cột đèn cạnh mặt tiền (mép ngõ, phía không có xe ba gác), cần đèn vươn về phía quầy
 const POLE: Record<keyof typeof BUILD, [number, number]> = { sau: [-2.5, 1.6], tin: [-2.1, 0.6] };
 const POLE_H = 3.6;
+// Mặt tiền tiệm/lán cách NPC bao xa về phía nhà (+z): quầy ngay sau lưng, mép hiên chạm mép ngõ
+export const SHOP_BACK: Record<keyof typeof BUILD, number> = { sau: 2.2, tin: 1.4 };
+/** Chân cột đèn trong toạ độ thế giới (tiệm xoay π quanh điểm neo): cột đứng sát mép ngõ nên cần chặn va chạm. */
+export const SHOP_POLES = (Object.keys(BUILD) as (keyof typeof BUILD)[]).map((id) => {
+  const [nx, , nz] = FARM_NPCS[id].position;
+  return [nx - POLE[id][0], nz + SHOP_BACK[id] - POLE[id][1]] as const;
+});
 const BULB: Record<keyof typeof BUILD, [number, number, number]> = { sau: [0, 2.1, 0.9], tin: [0.1, 2.25, -0.4] };
 
 export function Shop({ id, night = 0 }: { id: keyof typeof BUILD; night?: number }) {
   const geos = useMemo(BUILD[id], [id]);
   const sg = SIGN[id];
   const sign = useMemo(() => signTexture(sg.title, sg.sub, sg.art), [sg]);
+  useEffect(() => () => sign.dispose(), [sign]);
   const k = lampLevel(night);
   const [bx, by, bz] = BULB[id];
   const [px, pz] = POLE[id];

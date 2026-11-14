@@ -8,7 +8,7 @@ import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { Character, type Appearance, type Outfit } from "./character";
 import { usePlayerPos } from "./player";
-import { Shop } from "./shops";
+import { Shop, SHOP_BACK } from "./shops";
 
 type NpcId = keyof typeof FARM_NPCS;
 // Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
@@ -17,8 +17,6 @@ const LOOK_RANGE = 6,
   LABEL_Y = 1.8; // bảng tên ngay trên đỉnh nón
 const LABEL_POS: [number, number, number] = [0, LABEL_Y, 0];
 
-// Mặt tiền tiệm/lán cách NPC bao xa về phía nhà (+z): quầy ngay sau lưng, mép hiên chạm mép ngõ
-const SHOP_BACK: Record<NpcId, number> = { sau: 2.2, tin: 1.4 };
 const HINT_POS: [number, number, number] = [0, LABEL_Y - 0.32, 0];
 
 /**
@@ -50,8 +48,8 @@ function namePlate(title: string, sub: string, bg?: string) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  // NPC đứng dưới tán khế nên lá/quả luôn che bảng tên nếu thử chiều sâu: vẽ đè lên trên cùng
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
+  // có thử chiều sâu: nhà/tường che thì bảng tên bị che theo, không lộ vị trí NPC sau vật chắn
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
   s.renderOrder = 10;
   // bề rộng 1,6 m trong cảnh, giữ tỉ lệ ảnh
   s.scale.set(1.6, (1.6 * c.height) / c.width, 1);
@@ -94,6 +92,15 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   const playerPos = usePlayerPos();
   const plate = useMemo(() => namePlate(def.name, look.role), [def, look]);
   const hint = useMemo(() => namePlate("Bấm E hoặc chạm để mua bán", "", "#2e7d32"), []);
+  useEffect(
+    () => () => {
+      for (const sp of [plate, hint]) {
+        sp.material.map?.dispose();
+        sp.material.dispose();
+      }
+    },
+    [plate, hint],
+  );
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;

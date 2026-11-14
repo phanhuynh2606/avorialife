@@ -10,6 +10,7 @@ import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./charact
 import { FARM, FARM_BOUNDS, houseFootprint, innerFences, insidePond } from "./farm";
 import { coopHalfSize } from "./coop";
 import { LANE } from "./surroundings";
+import { SHOP_POLES } from "./shops";
 
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
@@ -20,6 +21,8 @@ const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
   // NPC đứng yên (tiệm/lán sau lưng nằm ngoài mép ngõ nên vốn không đi tới được)
   ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
+  // cột đèn trước tiệm/lán đứng sát mép ngõ
+  ...SHOP_POLES.map(([x, z]) => [x, z, 0.12] as [number, number, number]),
 ];
 
 /**
