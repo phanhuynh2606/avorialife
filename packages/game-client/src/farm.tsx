@@ -2,9 +2,11 @@
 // Sau trái: nhà + cây khế + ngõ đá + bàn ghế · Sau phải: ruộng lưới 8 × 6 ô riêng, mỗi ô 1 cây · Trước trái: ao viền đá có sen, cầu ao
 // · Trước phải: khu gà nền cỏ khô, đống rơm. Rào nan dọc bao ngoài; rào trong chỉ quanh ruộng, khu gà, mép khu nhà.
 // Bụi tre rậm ở các góc trong vườn, lũy tre thưa ngoài xa che mép thế giới. Gộp theo vật liệu → ~10 lần vẽ.
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import * as THREE from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
+import { CardsMesh, curveTube, Tree } from "./trees";
 
 const HW = 22, // nửa rộng
   HD = 18, // nửa sâu
@@ -20,10 +22,199 @@ const plotCenters = Array.from({ length: PLOT.cols * PLOT.rows }, (_, i) => {
   ] as [number, number];
 });
 
+// Mép ao lượn tự nhiên (bầu dục + 2 nhịp sóng); `extra` > 0 ra ngoài bờ, < 0 vào trong nước. Trả [x, z] tương đối tâm ao
+const POND_R = 4.6;
+function pondEdge(a: number, extra = 0): [number, number] {
+  const r = POND_R * (1 + 0.1 * Math.sin(3 * a + 1) + 0.06 * Math.sin(5 * a + 2)) + extra;
+  return [Math.cos(a) * r * 1.15, Math.sin(a) * r];
+}
+const pondShape = (extra: number) => {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= 64; i++) {
+    const [x, z] = pondEdge((i / 64) * Math.PI * 2, extra);
+    // Shape nằm mặt XY, xoay -90° quanh X thì y thành -z
+    if (i === 0) s.moveTo(x, -z);
+    else s.lineTo(x, -z);
+  }
+  return new THREE.ShapeGeometry(s, 1);
+};
+const pondBank = pondShape(0.5);
+const pondWater = pondShape(0);
+
+/** Sân gạch trước nhà rộng hơn thân nhà 2,5 m mỗi bên, từ chân tường tới cách rào trong 2,8 m; ngõ gạch rộng 2,2 m. */
+function courtyard(houseLevel: number) {
+  const [hx, , hz] = FARM.house;
+  const W = houseLevel === 1 ? 5 : 7.2,
+    D = houseLevel === 1 ? 4 : 4.5;
+  return { x0: hx - W / 2 - 2.5, x1: hx + W / 2 + 2.5, z0: hz + D / 2, z1: -PATH - 2.8, walkW: 2.2 };
+}
+
+// ── Mặt đất một lớp duy nhất: cỏ, cỏ khô, đất pha nhau bằng màu đỉnh (lưới 0,5 m) với mép nhiễu và vùng chuyển ~1 m,
+// không cắt mảng có viền (cách cũ trông như giấy dán). Texture chỉ là vân xám (nét lá + hạt), màu do đỉnh quyết định.
+// Luật dựng cảnh 29: không dùng ảnh chụp thật.
+const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/** Vân xám gần trắng: nét lá ngắn + hạt đất; nhân với màu đỉnh nên dùng chung cho cỏ lẫn đất. Ô 256 px phủ 2 m. */
+function detailTexture() {
+  const r = seeded(11);
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#e9e9e9";
+  g.fillRect(0, 0, 256, 256);
+  const wrap = (f: (dx: number, dy: number) => void) => {
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) f(dx, dy);
+  };
+  g.lineCap = "round";
+  for (let i = 0; i < 2200; i++) {
+    const x = r() * 256,
+      y = r() * 256,
+      len = 3 + r() * 6,
+      a = -Math.PI / 2 + (r() - 0.5) * 1.1;
+    g.strokeStyle = i % 3 ? "#ffffff" : "#bdbdbd";
+    g.lineWidth = 1 + r();
+    g.globalAlpha = 0.5 + r() * 0.4;
+    wrap((dx, dy) => {
+      g.beginPath();
+      g.moveTo(x + dx, y + dy);
+      g.lineTo(x + dx + Math.cos(a) * len, y + dy + Math.sin(a) * len);
+      g.stroke();
+    });
+  }
+  for (let i = 0; i < 1500; i++) {
+    const x = r() * 256,
+      y = r() * 256,
+      s = 0.8 + r() * 1.5;
+    g.fillStyle = i % 2 ? "#a9a9a9" : "#ffffff";
+    g.globalAlpha = 0.3 + r() * 0.3;
+    wrap((dx, dy) => g.fillRect(x + dx, y + dy, s, s));
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+// Nhiễu mềm rẻ (tổng sin lệch pha) cho mép đất và mảng loang
+const wobble = (x: number, z: number) =>
+  0.5 * Math.sin(x * 1.3 + z * 0.7) + 0.3 * Math.sin(x * 2.9 - z * 2.3 + 1.7) + 0.2 * Math.sin(x * 5.1 + z * 4.4 + 0.5);
+
+// Bụi tre ở góc vườn như ảnh nông trại
+const BAMBOO_SPOTS: [number, number][] = [
+  [-20, -16],
+  [-20.3, 3],
+  [20, -16.3],
+  [20.3, 9],
+];
+
+// Khu gà: chỗ gà hay bới (quanh chuồng, quanh đống rơm) là đất cỏ khô, hình bầu dục mép nhiễu
+const COOP_YARD: [number, number, number, number][] = [
+  [15, 6.5, 6, 4.8],
+  [7, 12.4, 3.2, 2.4],
+];
+
+/** Tỉ lệ đất lối đi (`dirt`) và cỏ khô khu gà (`hay`) tại (x, z), 0–1, chuyển mềm ~1 m. */
+function groundMix(x: number, z: number) {
+  const n = wobble(x, z);
+  const inFarm = Math.abs(x) < HW && Math.abs(z) < HD + 1;
+  const edge = Math.min(Math.abs(x), Math.abs(z)) - PATH + 0.22 * n;
+  const dirt = inFarm ? 1 - smooth(-0.45, 0.45, edge) : 0;
+  let hay = 0;
+  for (const [cx, cz, rx, rz] of COOP_YARD) {
+    const q = Math.hypot((x - cx) / rx, (z - cz) / rz) + 0.18 * n;
+    hay = Math.max(hay, 1 - smooth(0.75, 1.15, q));
+  }
+  return { dirt, hay, n };
+}
+
+const GRASS = new THREE.Color("#7db33d"),
+  GRASS_DRY = new THREE.Color("#a7bf55"),
+  HAY = new THREE.Color("#cdb46a"),
+  DIRT = new THREE.Color("#d8a163"),
+  DAMP = new THREE.Color("#a97a4c"),
+  RUT = new THREE.Color("#a5764a"),
+  LITTER = new THREE.Color("#a8935a");
+
+/** Màu đất tại (x, z): cỏ loang xanh/vàng → cỏ khô → đất; dải chuyển giữa đất và cỏ sẫm hơn như đất ẩm mép lối. */
+function groundColor(x: number, z: number, out: THREE.Color) {
+  const { dirt, hay, n } = groundMix(x, z);
+  const patch = 0.5 + 0.5 * Math.sin(x * 0.19 + z * 0.13) * Math.sin(x * 0.07 - z * 0.17 + 2);
+  out.copy(GRASS).lerp(GRASS_DRY, patch * 0.6 + 0.1 * n);
+  out.lerp(HAY, hay);
+  out.lerp(DIRT, dirt);
+  // Lá tre khô rụng quanh gốc bụi tre: loang mép nhiễu, không thành vòng tròn đều
+  for (const [bx, bz] of BAMBOO_SPOTS) {
+    const q = Math.hypot(x - bx, z - bz) / 2.2 + 0.2 * n;
+    out.lerp(LITTER, (1 - smooth(0.6, 1.1, q)) * 0.85);
+  }
+  out.lerp(DAMP, 4 * dirt * (1 - dirt) * 0.35);
+  // Dấu vết đi lại: 2 vệt bánh xe rùa nén sẫm cách tâm lối 0,5 m, giữa lối lún phún cỏ khô
+  const lat = Math.min(Math.abs(x), Math.abs(z)) + 0.04 * n;
+  const rut = Math.exp(-(((lat - 0.5) / 0.11) ** 2));
+  out.lerp(RUT, rut * dirt * (0.55 + 0.25 * n));
+  out.lerp(GRASS_DRY, dirt * smooth(0.18, 0.04, lat) * 0.35);
+  return out;
+}
+
+// Gạch đỏ xây so le, mạch vữa sáng; mỗi viên 0,4 × 0,2 m nên lặp texture theo kích thước sân
+let brickCanvas: HTMLCanvasElement | null = null;
+function brickTex(w: number, d: number) {
+  if (!brickCanvas) {
+    brickCanvas = document.createElement("canvas");
+    brickCanvas.width = brickCanvas.height = 128;
+    const g = brickCanvas.getContext("2d")!;
+    g.fillStyle = "#e6b08f";
+    g.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 4; r++)
+      for (let c = -1; c < 2; c++) {
+        const tone = 200 + ((r * 7 + c * 13) % 5) * 6;
+        g.fillStyle = `rgb(${tone + 15},${tone - 95},${tone - 125})`;
+        g.fillRect(c * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);
+      }
+  }
+  const t = new THREE.CanvasTexture(brickCanvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(w / 0.8, d / 0.8); // 1 ô texture = 2 viên ngang × 4 hàng = 0,8 × 0,8 m
+  return t;
+}
+
+// Bảng tên cổng vẽ canvas: nền gỗ sẫm vân ngang, viền vàng, chữ vàng (không dùng ảnh chụp, luật dựng cảnh 29)
+let signCache: THREE.CanvasTexture | null = null;
+function signTex() {
+  if (signCache) return signCache;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 134;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#6b3d1c";
+  g.fillRect(0, 0, 512, 134);
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = i % 2 ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)";
+    g.fillRect(0, i * 10 + 2, 512, 4);
+  }
+  g.strokeStyle = "#d9a441";
+  g.lineWidth = 6;
+  g.strokeRect(10, 10, 492, 114);
+  g.fillStyle = "#f2c454";
+  g.font = "bold 64px 'Be Vietnam Pro', serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("VƯỜN NHÀ", 256, 70);
+  signCache = new THREE.CanvasTexture(c);
+  signCache.colorSpace = THREE.SRGBColorSpace;
+  return signCache;
+}
+
 /** Vị trí đặt công trình theo khu; trang chơi và trang thử dùng chung để khỏi lệch nhau. */
 export const FARM = {
   house: [-10, 0, -12] as [number, number, number],
-  tree: [-17.5, 0, -10] as [number, number, number],
+  tree: [-18.3, 0, -8.6] as [number, number, number],
   pond: [-10.5, 0, 8.5] as [number, number, number],
   coop: [15, 0, 6] as [number, number, number],
   spawn: [0, 0, 13] as [number, number, number],
@@ -42,16 +233,51 @@ const COLORS = {
   leaf: "#9cc43a",
   mound: "#a8b95a",
   rim: "#a87848",
-  hay: "#e8c25a",
+  hay: "#f2d27a",
+  band: "#9a6a2c",
+  straw: "#f0cf70",
+  roof: "#b2552f",
+  tileRib: "#c4653a",
   pot: "#c46a3c",
   bush: "#6a9c38",
+  potCore: "#4f7f30",
+  leafCards: "#c8e6a0",
+  bloomCards: "#ffffff",
+  slipper: "#3f6fa8",
+  slipperRed: "#c84a3a",
+  cloth: "#e9e4d6",
+  clothBlue: "#5b86b8",
+  clothFlower: "#d98a8a",
+  rope: "#d8cfb8",
+  basket: "#b98a4a",
+  veg: "#5fa83a",
   lily: "#4f8f3a",
   lotus: "#f2a3b8",
+  lotusCore: "#f2c84a",
+  jar: "#7a4a2a",
+  jarRim: "#9a6438",
+  jarWater: "#2e3b3a",
+  porcelain: "#f2f0ea",
+  flowerW: "#fbf6ee",
+  flowerP: "#f29ab8",
+  flowerY: "#f5d04a",
 } as const;
 
 function build(unlocked: number, houseLevel: number) {
   const { add, box, rod, rnd, finish } = makeKit(COLORS, 23);
   const UP = v(0, 1, 0);
+  // Chum sành: thân phình, cổ thắt, miệng loe (dùng ở sân nhà và bờ ao)
+  // Vai xuôi, cổ ngắn: cổ thắt sâu cũ nhìn từ trên thành 2 vòng tròn chồng nhau (hình số 8)
+  const jarGeo = new THREE.LatheGeometry(
+    [[0, 0], [0.24, 0.01], [0.36, 0.22], [0.38, 0.36], [0.31, 0.55], [0.25, 0.63], [0.26, 0.68]].map(([r, y]) => new THREE.Vector2(r, y)),
+    16,
+  );
+  // Miệng: vành men sáng + mặt nước bên trong, không lộ lòng rỗng tối
+  const jar = (x: number, z: number, k = 1) => {
+    add("jar", jarGeo.clone().scale(k, k, k), [x, 0, z], E(0, 0, 0), 0.06);
+    add("jarRim", new THREE.TorusGeometry(0.26 * k, 0.025 * k, 5, 16).rotateX(Math.PI / 2), [x, 0.68 * k, z], E(0, 0, 0), 0.04);
+    add("jarWater", new THREE.CircleGeometry(0.25 * k, 16).rotateX(-Math.PI / 2), [x, 0.6 * k, z], E(0, 0, 0), 0.02);
+  };
 
   /** Cọc vuông đầu chóp nhọn (bảng rào: 120 mm, cao 1000 mm; cột góc 1200 mm). */
   const post = (p: THREE.Vector3, h: number, w: number, yaw: number) => {
@@ -95,21 +321,33 @@ function build(unlocked: number, houseLevel: number) {
   fence(v(-HW, 0, -HD), v(-HW, 0, HD));
   fence(v(HW, 0, -HD), v(HW, 0, HD));
   fence(v(-HW, 0, HD), v(HW, 0, HD), [gap(2 * HW, HW, 3.4)]);
+  // Cổng làng: 2 cột gỗ tròn trên chân đá tảng có đầu cột, xà đôi chìa đầu, giằng góc; mái ngói 2 dốc có hàng ngói
+  // úp nổi + bờ nóc + 2 đầu đao cong vểnh; bảng tên khắc chữ (mesh riêng trong Yard vì cần ảnh chữ)
   for (const s of [-1, 1]) {
-    const x = s * 1.45;
-    add("wood", box(0.4, 0.22, 0.4), [x, 0.11, HD], E(0, 0, 0), 0.05);
-    add("wood", box(0.3, 1.6, 0.3), [x, 0.22 + 0.8, HD], E(0, 0, 0), 0.08);
-    // Giằng chéo từ cột lên xà
-    add("woodLight", box(0.12, 0.7, 0.1), [x - s * 0.28, 1.55, HD], E(0, 0, s * 0.8), 0.08);
-    // Bọc đầu xà
-    add("wood", box(0.34, 0.36, 0.36), [s * 1.45, 1.95, HD], E(0, 0, 0), 0.05);
+    const x = s * 1.55;
+    add("stone", box(0.56, 0.3, 0.56), [x, 0.15, HD], E(0, 0, 0), 0.06);
+    add("stone", box(0.42, 0.08, 0.42), [x, 0.34, HD], E(0, 0, 0), 0.04);
+    rod("wood", v(x, 0.38, HD), v(x, 2.5, HD), 0.14);
+    add("woodLight", new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10), [x, 2.15, HD], E(0, 0, 0), 0.04);
+    rod("woodLight", v(x, 1.75, HD), v(x - s * 0.5, 2.18, HD), 0.05);
   }
-  add("woodLight", box(3.9, 0.3, 0.3), [0, 1.95, HD], E(0, 0, 0), 0.06);
+  rod("wood", v(-2.2, 2.27, HD), v(2.2, 2.27, HD), 0.11);
+  rod("wood", v(-1.9, 1.95, HD), v(1.9, 1.95, HD), 0.07);
+  // Mái: 2 dốc 30°, mỗi dốc 9 hàng ngói úp nổi chạy dọc dốc
+  for (const sz of [-1, 1]) {
+    add("roof", box(4.9, 0.07, 0.8), [0, 2.66, HD + sz * 0.34], E(sz * 0.52, 0, 0), 0.05);
+    for (let i = 0; i < 9; i++)
+      add("tileRib", new THREE.CylinderGeometry(0.045, 0.045, 0.8, 5).rotateX(Math.PI / 2), [-2.2 + i * 0.55, 2.7, HD + sz * 0.34], E(sz * 0.52, 0, 0), 0.06);
+  }
+  rod("tileRib", v(-2.45, 2.88, HD), v(2.45, 2.88, HD), 0.08);
+  // đầu đao: mũi cong vểnh ở 2 đầu bờ nóc
+  for (const s of [-1, 1]) add("tileRib", curveTube(v(s * 2.4, 2.88, HD), v(s * 2.7, 2.9, HD), v(s * 2.8, 3.15, HD), 0.07, 0.025, 5, 5), v(0, 0, 0), E(0, 0, 0), 0.04);
 
   // ── Rào trong như ảnh: mép dưới khu nhà; trái + dưới ruộng; trái + trên khu gà. Khu ao để trống.
   const zl = HW - PATH,
     zd = HD - PATH;
-  fence(v(-HW, 0, -PATH), v(-PATH, 0, -PATH), [gap(zl, zl - 3)]);
+  // Khe rào khu nhà thẳng trục cửa nhà, đúng chỗ ngõ gạch đi ra
+  fence(v(-HW, 0, -PATH), v(-PATH, 0, -PATH), [gap(zl, FARM.house[0] + HW, courtyard(houseLevel).walkW + 0.2)]);
   fence(v(PATH, 0, -HD), v(PATH, 0, -PATH), [gap(zd, zd - 4)]);
   fence(v(PATH, 0, -PATH), v(HW, 0, -PATH), [gap(zl, zl / 2)]);
   fence(v(PATH, 0, PATH), v(HW, 0, PATH));
@@ -136,17 +374,10 @@ function build(unlocked: number, houseLevel: number) {
     }
   });
 
-  // ── Khu nhà: ngõ đá cong từ bậc cửa ra lối giữa, bàn ghế gỗ, chậu cây
-  const [hx, , hz] = FARM.house;
-  // Ngõ bắt đầu ngay chân bậc thềm; cấp 3 có sân gạch phủ trước nhà nên bắt đầu từ góc sân
-  const [sx0, sz0] = houseLevel === 3 ? [hx + 6.3, hz + 6.6] : [hx, hz + (houseLevel === 2 ? 4.7 : 3.5)];
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8;
-    const x = THREE.MathUtils.lerp(sx0, -PATH - 0.6, t) + Math.sin(t * Math.PI) * (houseLevel === 3 ? 0.4 : 1.2);
-    const z = THREE.MathUtils.lerp(sz0, -4.5, t * t);
-    for (const s of [-1, 1])
-      add("stone", new THREE.CylinderGeometry(0.42, 0.45, 0.08, 7), [x + s * 0.45 + rnd() * 0.15, 0.04, z + rnd() * 0.2], E(0, rnd() * 3, 0), 0.12);
-  }
+  // ── Khu nhà theo ảnh mẫu: sân gạch trước thềm + ngõ gạch thẳng ra khe rào (vẽ ở Yard), bàn trà dưới gốc khế,
+  // 2 chum góc phải sân, 2 chậu cây ở đầu ngõ, luống hoa dọc rào trong (chuối, đu đủ vẽ ở Yard bằng mô hình chung)
+  const [hx] = FARM.house;
+  const yard = courtyard(houseLevel);
   const bench = (x: number, z: number, table = false) => {
     const w = table ? 1.2 : 1.4,
       h = table ? 0.72 : 0.45,
@@ -155,106 +386,124 @@ function build(unlocked: number, houseLevel: number) {
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) add("wood", box(0.07, h, 0.07), [x + sx * (w / 2 - 0.08), h / 2, z + sz * (d / 2 - 0.06)]);
   };
-  bench(hx - 4.5, hz + 4.6, true);
-  bench(hx - 4.5, hz + 3.9);
-  bench(hx - 4.5, hz + 5.3);
-  const pot = (x: number, z: number, big: boolean) => {
-    const r = big ? 0.3 : 0.2;
-    add("pot", new THREE.CylinderGeometry(r, r * 0.75, r * 1.5, 10), [x, r * 0.75, z]);
-    add("bush", new THREE.IcosahedronGeometry(r * 1.4, 1), [x, r * 1.5 + r * 0.9, z], E(rnd(), rnd(), 0), 0.15);
-  };
-  for (const [x, z, big] of [
-    [hx + 3.3, hz + 4.6, true],
-    [hx + 4.0, hz + 4.2, false],
-    [hx - 1.6, hz + 4.6, false],
-    [hx + 1.6, hz + 4.6, false],
-    [hx + 5.5, hz + 4.5, true],
-  ] as const)
-    pot(x, z, big);
+  // Bàn trà + ghế tựa + ghế đẩu dưới tán khế, bên trái sân
+  const [tx, , tz] = FARM.tree;
+  const seatX = tx + 1.9,
+    seatZ = tz + 2.6;
+  bench(seatX, seatZ, true);
+  bench(seatX, seatZ - 0.75);
+  add("woodLight", box(1.4, 0.45, 0.06), [seatX, 0.75, seatZ - 0.95], E(-0.15, 0, 0), 0.06); // tựa lưng
+  bench(seatX, seatZ + 0.7);
+  add("porcelain", new THREE.SphereGeometry(0.11, 10, 8).scale(1, 0.8, 1), [seatX - 0.15, 0.84, seatZ]);
+  for (const k of [0, 1, 2]) add("porcelain", new THREE.CylinderGeometry(0.04, 0.03, 0.05, 8), [seatX + 0.15 + k * 0.12, 0.78, seatZ + 0.1]);
 
-  // ── Ao: viền đá xám quanh mép, lá sen + hoa, cầu ao ván gỗ chìa ra nước, chum sành
+
+  // 2 chum men nâu góc phải-sau sân, sát tường
+  for (const k of [0, 1]) jar(yard.x1 - 0.6 - k * 0.95, yard.z0 + 0.6 + k * 0.15, 1.15);
+
+  // Dấu người ở: 2 đôi dép tổ ong trước bậc cửa, cuốc dựng tường, rổ rau mới hái, dây phơi quần áo bên phải sân
+  for (const [dx, part] of [[-0.35, "slipper"], [0.25, "slipperRed"]] as const)
+    for (const k of [0, 1]) add(part, box(0.1, 0.03, 0.25), [hx + dx + k * 0.13, 0.03, yard.z0 + 1.05 + k * 0.03], E(0, (k - 0.5) * 0.25 + dx, 0), 0.05);
+  const wallX = hx + (yard.x1 - yard.x0) / 2 - 2.5 - 0.5;
+  add("wood", box(0.04, 1.5, 0.04), [wallX, 0.72, yard.z0 + 0.25], E(-0.22, 0, 0), 0.05);
+  add("bolt", box(0.22, 0.2, 0.025), [wallX, 0.08, yard.z0 + 0.42], E(-0.22, 0, 0), 0.05);
+  add("basket", new THREE.CylinderGeometry(0.26, 0.2, 0.18, 12, 1, true), [hx - 1.6, 0.09, yard.z0 + 1.6], E(0, 0, 0), 0.06);
+  for (let i = 0; i < 7; i++)
+    add("veg", new THREE.IcosahedronGeometry(0.09, 0).scale(1, 0.6, 1.4), [hx - 1.6 + rnd() * 0.3, 0.17, yard.z0 + 1.6 + rnd() * 0.3], E(0, rnd() * 3, 0), 0.12);
+  {
+    // dây chạy dọc mép phải sân (song song hướng nhìn ra cổng), không che mặt tiền nhà
+    const x = yard.x1 - 0.6,
+      za = yard.z0 + 1.6,
+      zb = yard.z0 + 4.6;
+    for (const z of [za, zb]) add("wood", box(0.07, 1.8, 0.07), [x, 0.9, z], E(0, 0, 0), 0.06);
+    add("rope", box(0.012, 0.012, zb - za), [x, 1.72, (za + zb) / 2], E(0, 0, 0), 0.02);
+    const clothes = ["cloth", "clothBlue", "clothFlower", "cloth"] as const;
+    clothes.forEach((c, i) => {
+      const w = 0.45 + rnd() * 0.2,
+        h = 0.55 + rnd() * 0.3;
+      add(c, box(0.01, h, w), [x, 1.72 - h / 2, za + 0.5 + i * 0.7], E(0, rnd() * 0.1, 0), 0.05);
+    });
+  }
+
+  // Luống hoa thấp dọc rào trong phía trước khu nhà, chừa ngõ
+  for (const [x0, x1] of [
+    [-HW + 1, hx - yard.walkW / 2 - 1.2],
+    [hx + yard.walkW / 2 + 1.2, -PATH - 0.8],
+  ] as const) {
+    const w = x1 - x0;
+    if (w < 0.8) continue;
+    add("bush", box(w, 0.22, 0.9), [(x0 + x1) / 2, 0.11, -PATH - 0.6], E(0, 0, 0), 0.08);
+    for (let i = 0; i < w * 3; i++)
+      add((["flowerW", "flowerP", "flowerY"] as const)[i % 3]!, new THREE.SphereGeometry(0.07, 6, 4), [x0 + (rnd() * 0.5 + 0.5) * w, 0.27, -PATH - 0.6 + rnd() * 0.4], E(0, 0, 0), 0.1);
+  }
+
+  // ── Ao làng: mép lượn tự nhiên, bờ đất, đá chỉ vài cụm, khóm sậy, sen nở, cầu ao ván gỗ từ bờ ra nước, chum sành
   const [px, , pz] = FARM.pond;
-  const R = 4.6;
-  for (let a = 0; a < Math.PI * 2; a += 0.21) {
-    const r = R + 0.25 + rnd() * 0.15;
-    add("stone", new THREE.DodecahedronGeometry(0.42 + rnd() * 0.12, 0).scale(1, 0.55, 1), [px + Math.cos(a) * r, 0.14, pz + Math.sin(a) * r], E(rnd(), rnd() * 3, rnd()), 0.15);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = rnd() * Math.PI * 2,
-      r = Math.min(1 + Math.abs(rnd()) * 5, 3.6);
-    const x = px + Math.cos(a) * r,
-      z = pz + Math.sin(a) * r;
-    add("lily", new THREE.CircleGeometry(0.42, 10, 0.3, Math.PI * 1.8).rotateX(-Math.PI / 2), [x, 0.05, z], E(0, rnd() * 6, 0), 0.12);
-    if (i % 3 === 0) add("lotus", new THREE.ConeGeometry(0.16, 0.22, 6), [x + 0.1, 0.16, z], E(Math.PI, 0, 0));
-  }
-  for (let i = 0; i < 6; i++) add("woodLight", box(0.32, 0.06, 1.4), [px + 2.7 + i * 0.34, 0.22, pz + 2.6], E(0, 0.75, 0), 0.1);
-  add("pot", new THREE.SphereGeometry(0.36, 12, 8).scale(1, 1.15, 1), [px - 4.2, 0.4, pz + 4.4]);
-
-  // ── Khu gà: đống rơm vàng + rơm vương
-  add("hay", new THREE.SphereGeometry(1.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), [6.5, 0, 12], E(0, 0, 0), 0.1);
-  for (let i = 0; i < 18; i++) add("hay", box(0.5, 0.02, 0.05), [6.5 + rnd() * 3, 0.03, 12 + rnd() * 3], E(0, rnd() * 3, 0), 0.15);
-
-  // ── Tre theo bảng bụi tre: gốc ụ đất 3 m có đá + dương xỉ, 8–12 thân 6–9 m mọc gần thẳng hơi xòe, có đốt;
-  // từ 40% thân trở lên mọc cành ngắn chĩa ra, đầu cành là chùm 5–6 lá lưỡi mác xòe rủ.
-  const leafShape = new THREE.Shape();
-  leafShape.moveTo(0, 0);
-  leafShape.quadraticCurveTo(0.07, 0.2, 0, 0.62);
-  leafShape.quadraticCurveTo(-0.07, 0.2, 0, 0);
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 3);
-  const rot = (axis: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(axis, a);
-  const X = v(1, 0, 0);
-  /** Chùm lá xòe quạt ở đầu cành, hướng `yaw`, lá rủ dần xuống. */
-  const spray = (at: THREE.Vector3, yaw: number, n: number) => {
-    for (let k = 0; k < n; k++) {
-      const fan = (k / (n - 1) - 0.5) * 1.4;
-      const q = rot(UP, yaw + fan).multiply(rot(X, Math.PI / 2 + 0.25 + Math.abs(fan) * 0.4 + rnd() * 0.2));
-      add("leaf", leafGeo.clone().scale(1 + rnd() * 0.3, 1 + rnd() * 0.3, 1), at, q, 0.16);
-    }
-  };
-  const culm = (base: THREE.Vector3, h: number, out: THREE.Vector3, branches: number) => {
-    const at = (t: number) => base.clone().addScaledVector(UP, h * t).addScaledVector(out, h * 0.12 * t * t);
-    for (let i = 0; i < 6; i++) rod("culm", at(i / 6), at((i + 1) / 6), 0.075 * (1 - i * 0.1), { nodePart: "node" });
-    for (let i = 0; i < branches; i++) {
-      const t = 0.4 + (0.6 * (i + 0.5)) / branches;
-      const yaw = Math.atan2(out.x, out.z) + rnd() * 2.4;
-      const dir = v(Math.sin(yaw), 0.35, Math.cos(yaw)).normalize();
-      const p0 = at(t),
-        p1 = p0.clone().addScaledVector(dir, 0.45 + Math.abs(rnd()) * 0.3);
-      rod("culm", p0, p1, 0.015);
-      spray(p1, yaw, 5 + (i % 2));
-    }
-    spray(at(1), rnd() * 6, 6); // ngọn
-  };
-  const clump = (p: THREE.Vector3, culms: number, h: number, branches: number) => {
-    add("mound", new THREE.SphereGeometry(1.5, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.12, 1), [p.x, 0, p.z], E(0, 0, 0), 0.06);
-    for (let k = 0; k < 4; k++)
-      add("stone", new THREE.DodecahedronGeometry(0.18 + Math.abs(rnd()) * 0.12, 0).scale(1, 0.6, 1), p.clone().add(v(rnd() * 2.4, 0.1, rnd() * 2.4)), E(rnd(), rnd(), 0), 0.15);
-    for (let k = 0; k < 5; k++) spray(p.clone().add(v(rnd() * 2.2, 0.05, rnd() * 2.2)), rnd() * 6, 5); // dương xỉ gốc
-    for (let k = 0; k < culms; k++) {
-      const base = p.clone().add(v(rnd() * 1.1, 0.1, rnd() * 1.1));
-      const out = base.clone().sub(p).setY(0);
-      if (out.lengthSq() < 1e-4) out.set(rnd(), 0, rnd());
-      culm(base, h + rnd() * 2.5, out.normalize(), branches);
-    }
-  };
-  // Bụi rậm ở góc vườn như ảnh nông trại
-  for (const [x, z] of [
-    [-20, -16],
-    [-20.3, -6],
-    [-20.3, 3],
-    [20, -16.3],
-    [20.3, 9],
+  const at = (a: number, extra = 0) => pondEdge(a, extra).map((c, k) => c + (k ? pz : px)) as [number, number];
+  const DOCK_A = 0.75; // hướng cầu ao (đông nam, phía lối đi); quanh chân cầu không đặt đá
+  const nearDock = (a: number) => Math.abs(Math.atan2(Math.sin(a - DOCK_A), Math.cos(a - DOCK_A))) < 0.6;
+  for (const [a0, n] of [
+    [2.3, 4],
+    [3.6, 3],
+    [5.3, 4],
   ] as const)
-    clump(v(x, 0, z), 11, 6.5, 7);
-  // Lũy tre ngoài cách rào 10 m, thưa và ít cành hơn (ở xa, sau sương), chừa trống trước cổng
-  for (let x = -HW - 10; x <= HW + 10; x += 8) {
-    clump(v(x + rnd() * 2, 0, -HD - 10), 8, 7, 4);
-    if (Math.abs(x) > 10) clump(v(x + rnd() * 2, 0, HD + 10), 8, 7, 4);
+    for (let k = 0; k < n; k++) {
+      const [x, z] = at(a0 + k * 0.16 + rnd() * 0.05, 0.15 + Math.abs(rnd()) * 0.25);
+      add("stone", new THREE.DodecahedronGeometry(0.2 + Math.abs(rnd()) * 0.18, 0).scale(1, 0.5, 1), [x, 0.05, z], E(rnd(), rnd() * 3, rnd()), 0.15);
+    }
+  // Khóm sậy mọc sát mép nước
+  for (const a0 of [1.6, 4.4, 5.9]) {
+    if (nearDock(a0)) continue;
+    for (let k = 0; k < 9; k++) {
+      const [x, z] = at(a0 + rnd() * 0.25, -0.2 + rnd() * 0.25);
+      const h = 0.6 + Math.abs(rnd()) * 0.5;
+      rod("culm", v(x, 0, z), v(x + rnd() * 0.12, h, z + rnd() * 0.12), 0.018);
+    }
   }
-  for (let z = -HD - 2; z <= HD + 2; z += 8) {
-    clump(v(-HW - 10, 0, z + rnd() * 2), 8, 7, 4);
-    clump(v(HW + 10, 0, z + rnd() * 2), 8, 7, 4);
+  const tilt = (yaw: number, t: number) =>
+    new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), t));
+  for (let i = 0; i < 10; i++) {
+    const a = rnd() * Math.PI * 2;
+    const [ex, ez] = pondEdge(a, -1.2);
+    const s = 0.25 + Math.abs(rnd()) * 0.6; // rải giữa tâm và cách mép 1,2 m
+    const x = px + ex * s,
+      z = pz + ez * s;
+    add("lily", new THREE.CircleGeometry(0.42, 10, 0.3, Math.PI * 1.8).rotateX(-Math.PI / 2), [x, 0.035, z], E(0, rnd() * 6, 0), 0.12);
+    // Hoa sen: 6 cánh nhọn xòe quanh nhụy vàng, đứng trên lá
+    if (i % 3 === 0) {
+      for (let k = 0; k < 6; k++) add("lotus", new THREE.ConeGeometry(0.06, 0.22, 5), [x + 0.1, 0.13, z], tilt((k * Math.PI) / 3, 0.55), 0.1);
+      add("lotusCore", new THREE.SphereGeometry(0.05, 8, 6), [x + 0.1, 0.1, z]);
+    }
   }
+  // Cầu ao: 2 cọc + ván nằm ngang, chạy từ bờ ra 1,6 m trên mặt nước
+  {
+    const dir = v(-Math.cos(DOCK_A), 0, -Math.sin(DOCK_A)); // hướng vào tâm ao
+    const [bx, bz] = at(DOCK_A, 0.6);
+    const yaw = Math.atan2(dir.x, dir.z);
+    for (let i = 0; i < 7; i++) add("woodLight", box(1.1, 0.06, 0.3), [bx + dir.x * i * 0.32, 0.18, bz + dir.z * i * 0.32], E(0, yaw, 0), 0.1);
+    for (const s of [-0.45, 0.45]) {
+      const ox = Math.cos(yaw) * s,
+        oz = -Math.sin(yaw) * s;
+      rod("wood", v(bx + dir.x * 1.9 + ox, -0.2, bz + dir.z * 1.9 + oz), v(bx + dir.x * 1.9 + ox, 0.16, bz + dir.z * 1.9 + oz), 0.06);
+    }
+  }
+  // Chum sành men nâu trên bờ: thân phình, cổ thắt, miệng loe
+  {
+    const [x, z] = at(2.6, 1.3);
+    jar(x, z);
+  }
+
+  // ── Khu gà: 3 kiện rơm buộc dây (2 dưới, 1 trên) sáng hơn nền cỏ khô cho dễ nhìn + rơm vương nằm sát đất
+  for (const [x, y, z, yaw] of [
+    [6.0, 0.25, 12, 0.1],
+    [7.15, 0.25, 12.1, -0.05],
+    [6.6, 0.75, 12.05, 0.3],
+  ] as const) {
+    add("hay", box(1.1, 0.5, 0.65), [x, y, z], E(0, yaw, 0), 0.1);
+    for (const s of [-0.28, 0.28])
+      add("band", box(0.04, 0.52, 0.67), [x + Math.cos(yaw) * s, y, z - Math.sin(yaw) * s], E(0, yaw, 0), 0.05);
+  }
+  for (let i = 0; i < 12; i++) add("straw", box(0.45, 0.012, 0.04), [6.6 + rnd() * 2.6, 0.022, 12.4 + rnd() * 1.8], E(0, rnd() * 3, 0), 0.15);
 
   return finish();
 }
@@ -285,39 +534,154 @@ function BuySign({ at }: { at: [number, number] }) {
 }
 
 /** `unlocked`: số ô đất đã mở (6 lúc mới vào, tối đa 48); `houseLevel` để ngõ đá không đè lên thềm/sân nhà. */
+/** Chỗ không mọc cỏ: lối đất, nền khu gà, ao, ruộng, sân gạch + ngõ, thân nhà. */
+function bare(x: number, z: number, houseLevel: number) {
+  const { dirt, hay } = groundMix(x, z);
+  if (dirt > 0.25 || hay > 0.55) return true;
+  const [px, , pz] = FARM.pond;
+  const a = Math.atan2(z - pz, x - px);
+  const [ex, ez] = pondEdge(a, 0.55);
+  if (Math.hypot(x - px, z - pz) < Math.hypot(ex, ez)) return true;
+  const span = (n: number) => (n * (PLOT.size + PLOT.gap)) / 2 + 0.2;
+  if (Math.abs(x - PLOT.cx) < span(PLOT.cols) && Math.abs(z - PLOT.cz) < span(PLOT.rows)) return true;
+  const y = courtyard(houseLevel);
+  if (x > y.x0 && x < y.x1 && z > y.z0 - 5.5 && z < y.z1) return true;
+  return Math.abs(x - FARM.house[0]) < y.walkW / 2 && z > y.z1 - 0.1 && z < -PATH;
+}
+
+/**
+ * Búi cỏ 3 lá vẽ instancing (1 lần vẽ): ~3.000 búi rải đều + ~1.800 búi dồn sát chân rào và mép đất,
+ * mỗi búi lệch cỡ/hướng/màu. Không đổ bóng (nhỏ, tốn) nhưng nhận bóng.
+ */
+function GrassTufts({ houseLevel }: { houseLevel: number }) {
+  const mesh = useMemo(() => {
+    const blade = (yaw: number) =>
+      new THREE.BufferGeometry()
+        .setAttribute("position", new THREE.Float32BufferAttribute([-0.035, 0, 0, 0.035, 0, 0, 0.01, 0.28, 0.05], 3))
+        .rotateY(yaw);
+    const geo = mergeGeometries([blade(0), blade(2.1), blade(4.2)])!;
+    geo.computeVertexNormals();
+    const r = seeded(97);
+    const spots: [number, number][] = [];
+    const tryAdd = (x: number, z: number) => {
+      if (Math.abs(x) < HW - 0.1 && Math.abs(z) < HD - 0.1 && !bare(x, z, houseLevel)) spots.push([x, z]);
+    };
+    for (let i = 0; i < 3000; i++) tryAdd((r() - 0.5) * 2 * HW, (r() - 0.5) * 2 * HD);
+    // Chân rào ngoài và mép lối đất: cỏ mọc dày nơi ít bị giẫm
+    for (let i = 0; i < 1800; i++) {
+      const t = r(),
+        o = r() * 0.7;
+      const [x, z] = [
+        [(t - 0.5) * 2 * HW, -HD + 0.15 + o],
+        [(t - 0.5) * 2 * HW, HD - 0.15 - o],
+        [-HW + 0.15 + o, (t - 0.5) * 2 * HD],
+        [HW - 0.15 - o, (t - 0.5) * 2 * HD],
+        [(t - 0.5) * 2 * HW, (i % 2 ? 1 : -1) * (PATH + 0.2 + o)],
+        [(i % 2 ? 1 : -1) * (PATH + 0.2 + o), (t - 0.5) * 2 * HD],
+      ][i % 6] as [number, number];
+      tryAdd(x, z);
+    }
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), spots.length);
+    const mat = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      c = new THREE.Color();
+    const tones = ["#6f9f36", "#86b843", "#9cc94f", "#a8b84a", "#5f8f30"];
+    spots.forEach(([x, z], i) => {
+      const s = 0.7 + r() * 0.8;
+      mat.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.3), new THREE.Vector3(s, s * (0.8 + r() * 0.6), s));
+      m.setMatrixAt(i, mat);
+      m.setColorAt(i, c.set(tones[i % tones.length]!));
+    });
+    m.receiveShadow = true;
+    return m;
+  }, [houseLevel]);
+  return <primitive object={mesh} />;
+}
+
 export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; houseLevel?: number }) {
   const geos = useMemo(() => build(unlocked, houseLevel), [unlocked, houseLevel]);
+  const lawn = useMemo(() => {
+    // Một mặt đất 120 m, lưới 0,5 m trong vườn đủ mịn cho mép đất mềm; màu đỉnh từ groundColor
+    const size = 120;
+    const geo = new THREE.PlaneGeometry(size, size, 240, 240).rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute("position");
+    const col = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) groundColor(pos.getX(i), pos.getZ(i), c).toArray(col, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const tex = detailTexture();
+    tex.repeat.set(size / 2, size / 2);
+    return { geo, tex };
+  }, []);
+  const bricks = useMemo(() => {
+    const y = courtyard(houseLevel);
+    return (
+      [
+        [(y.x0 + y.x1) / 2, (y.z0 + y.z1) / 2, y.x1 - y.x0, y.z1 - y.z0],
+        [FARM.house[0], (y.z1 - PATH) / 2, y.walkW, -PATH - y.z1 + 0.15],
+      ] as const
+    ).map(([x, z, w, d]) => ({ x, z, w, d: Math.abs(d), tex: brickTex(w, Math.abs(d)) }));
+  }, [houseLevel]);
   return (
     <>
-      {/* Đất ngoài đủ rộng để mép nằm sau sương mù */}
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[320, 48]} />
-        <meshStandardMaterial color="#8db544" roughness={1} />
+      {/* Bãi cỏ chung trong vườn và quanh khu phố: texture nét lá + loang màu theo đỉnh */}
+      <mesh geometry={lawn.geo} receiveShadow>
+        <meshStandardMaterial map={lawn.tex} vertexColors roughness={1} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, 0]} receiveShadow>
-        <planeGeometry args={[2 * HW, 2 * HD]} />
-        <meshStandardMaterial color="#93c043" roughness={1} />
-      </mesh>
-      {/* Lối đất cam chữ thập, sân đất trước nhà, nền cỏ khô khu gà */}
-      {(
-        [
-          [0, 0, 2 * PATH, 2 * HD + 2],
-          [0, 0, 2 * HW, 2 * PATH],
-          [FARM.house[0], FARM.house[2] + 4.2, 13, 4.5],
-          [(HW + PATH) / 2, (HD + PATH) / 2, HW - PATH, HD - PATH],
-        ] as const
-      ).map(([x, z, w, d], i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.01 + i * 0.002, z]} receiveShadow>
+      <GrassTufts houseLevel={houseLevel} />
+      {/* Bụi tre góc vườn (mô hình chung trees.tsx) */}
+      {BAMBOO_SPOTS.map(([x, z], i) => (
+        <Tree key={`bamboo${i}`} kind="bamboo" position={[x, 0, z]} rotationY={i * 1.7} scale={1.1} />
+      ))}
+      {/* Chuối sau hông phải nhà, đu đủ sau hông trái (theo ảnh mẫu khu nhà) */}
+      {(() => {
+        const y = courtyard(houseLevel);
+        const [, , hz] = FARM.house;
+        return (
+          <>
+            <Tree kind="banana" position={[y.x1 - 0.2, 0, hz - 1.4]} rotationY={0.6} />
+            <Tree kind="banana" position={[y.x1 + 1.2, 0, hz + 0.6]} rotationY={2.2} scale={0.85} />
+            <Tree kind="papaya" position={[y.x0 + 0.6, 0, hz - 1.6]} rotationY={1.1} />
+            <Tree kind="papaya" position={[y.x0 - 1.4, 0, hz - 0.2]} rotationY={-0.4} scale={0.9} />
+            {/* Chậu đào thế + chậu quất hai bên bậc thềm, sát chân bệ đá hiên (bệ nhô D/2 + hiên + 0,2 m) */}
+            {(() => {
+              const front = hz + (houseLevel === 1 ? 2 + 0.5 : 2.25 + 1.4) + 0.2 + 0.45;
+              const [hx] = FARM.house;
+              return (
+                <>
+                  <Tree kind="peach" position={[hx - 1.6, 0, front]} rotationY={0.4} />
+                  <Tree kind="kumquat" position={[hx + 1.6, 0, front]} rotationY={1.3} />
+                  {/* 2 chậu hoa giấy như trụ cổng ở đầu ngõ gạch, sát khe rào */}
+                  {[-1, 1].map((s) => (
+                    <Tree key={`bg${s}`} kind="bougainvillea" position={[hx + s * (y.walkW / 2 + 0.5), 0, -PATH - 0.6]} rotationY={s * 1.1} />
+                  ))}
+                </>
+              );
+            })()}
+          </>
+        );
+      })()}
+      {/* Sân gạch trước thềm + ngõ gạch thẳng ra khe rào (theo ảnh mẫu khu nhà) */}
+      {bricks.map(({ x, z, w, d, tex }, i) => (
+        <mesh key={`b${i}`} rotation-x={-Math.PI / 2} position={[x, 0.02 + i * 0.001, z]} receiveShadow>
           <planeGeometry args={[w, d]} />
-          <meshStandardMaterial color={i === 3 ? "#c9b25a" : "#e0aa6c"} roughness={1} />
+          <meshStandardMaterial map={tex} roughness={0.9} />
         </mesh>
       ))}
-      <mesh rotation-x={-Math.PI / 2} position={[FARM.pond[0], 0.02, FARM.pond[2]]}>
-        <circleGeometry args={[4.6, 40]} />
-        <meshStandardMaterial color="#5aa7b0" roughness={0.12} metalness={0.1} />
+      {/* Bờ đất ẩm rộng hơn mặt nước 0,5 m, rồi mặt nước cùng hình lượn */}
+      <mesh rotation-x={-Math.PI / 2} position={[FARM.pond[0], 0.018, FARM.pond[2]]} geometry={pondBank} receiveShadow>
+        <meshStandardMaterial color="#80653f" roughness={1} />
       </mesh>
-      {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} castShadow={p !== "lily"} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[FARM.pond[0], 0.022, FARM.pond[2]]} geometry={pondWater}>
+        <meshStandardMaterial color="#4f9aa6" roughness={0.12} metalness={0.1} />
+      </mesh>
+      {geos.map(([p, g]) =>
+        p.endsWith("Cards") ? (
+          <Suspense key={p} fallback={null}>
+            <CardsMesh g={g} part={p} />
+          </Suspense>
+        ) : (
+        <mesh key={p} geometry={g} castShadow={p !== "lily" && p !== "straw"} receiveShadow>
           <meshStandardMaterial
             vertexColors
             roughness={p === "pot" ? 0.6 : 0.9}
@@ -325,8 +689,19 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
             side={p === "leaf" || p === "lily" ? THREE.DoubleSide : THREE.FrontSide}
           />
         </mesh>
-      ))}
+        ),
+      )}
       {unlocked < plotCenters.length && <BuySign at={plotCenters[unlocked]!} />}
+      {/* Bảng tên cổng: gỗ sẫm viền, chữ vàng khắc, treo giữa 2 xà, mặt quay ra ngõ */}
+      <mesh position={[0, 2.11, HD + 0.12]} castShadow>
+        <boxGeometry args={[1.6, 0.42, 0.06]} />
+        <meshStandardMaterial attach="material-4" map={signTex()} roughness={0.8} />
+        <meshStandardMaterial attach="material-0" color="#5a3418" />
+        <meshStandardMaterial attach="material-1" color="#5a3418" />
+        <meshStandardMaterial attach="material-2" color="#5a3418" />
+        <meshStandardMaterial attach="material-3" color="#5a3418" />
+        <meshStandardMaterial attach="material-5" color="#5a3418" />
+      </mesh>
     </>
   );
 }

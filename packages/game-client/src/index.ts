@@ -1,6 +1,7 @@
 export { ChickenCoop, type CoopTier } from "./coop";
 export { House, type HouseLevel } from "./house";
 export { FARM, Yard } from "./farm";
+export { Surroundings } from "./surroundings";
 export { GameCanvas, rendererInfo } from "./GameCanvas";
 export {
   createGameBridge,
@@ -18,3 +19,5 @@ export {
   lightAt,
   vnHour,
 } from "./world";
+export { Tree, type TreeKind } from "./trees";
+export { Lamps } from "./lamps";

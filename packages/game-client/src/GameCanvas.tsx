@@ -3,6 +3,9 @@
 import { ChickenCoop } from "./coop";
 import { House } from "./house";
 import { FARM, Yard } from "./farm";
+import { Surroundings } from "./surroundings";
+import { Lamps } from "./lamps";
+import { Tree } from "./trees";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
@@ -13,7 +16,6 @@ import {
   QUALITY,
   type Quality,
   Sky,
-  StarfruitTree,
   lightAt,
   vnHour,
 } from "./world";
@@ -117,9 +119,11 @@ export function GameCanvas({
         return r as never;
       }}
     >
-      <fog attach="fog" args={[L.fog, 70, 280]} />
-      <Sky sun={L.sun} />
-      <hemisphereLight args={["#ffffff", "#7a9a5a", L.hemi]} />
+      {/* Sương bắt từ 45 m: vườn hàng xóm và dải phố xa nhạt dần thành bóng xanh xám (phối cảnh khí quyển) */}
+      <fog attach="fog" args={[L.fog, 45, 240]} />
+      <Sky sun={L.sun} night={L.night} />
+      {/* Trời xanh lạnh rọi vùng bóng, nắng ấm từ mặt trời: tách sáng-tối như cảnh thật */}
+      <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
       <directionalLight
         key={Q.shadow}
         position={L.sun}
@@ -134,8 +138,10 @@ export function GameCanvas({
         shadow-bias={-0.0004}
       />
       <Yard />
+      <Surroundings />
+      <Lamps night={L.night} />
       <House position={FARM.house} />
-      <StarfruitTree position={FARM.tree} scale={1.7} />
+      <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
       <ChickenCoop position={FARM.coop} />
       <Player />
       <CameraControls

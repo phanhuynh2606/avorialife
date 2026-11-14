@@ -1,0 +1,14 @@
+{
+  "admitted": true,
+  "reasons": [],
+  "provenance": {
+    "viewpoint": "reference",
+    "sourcePath": "D:\\Project\\game\\avorialife\\.img2threejs\\papaya\\ref-3q.png",
+    "width": 600,
+    "height": 540,
+    "foregroundCoverage": 0.4583,
+    "largestComponentFraction": 0.9943,
+    "pHash": 16694464453519639561,
+    "duplicateOfHash": null
+  }
+}

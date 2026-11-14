@@ -1,0 +1,245 @@
+// Cảnh quanh vườn riêng (Notion 28.6: vườn là không gian riêng trong Xóm Vườn, phố Z1 là zone khác).
+// Gần: ngõ bê tông Xóm Vườn trước cổng + cổng vườn nhà bên kia ngõ; sau/hông là vườn hàng xóm (bờ dâm bụt, nhà cấp 4 mái ngói,
+// tre, chuối, cây tán tròn). Xa (90–160 m): dải mái nhà ống + khối nhà cao mờ trong sương, chỉ để nhìn.
+// Phố thật (nhà ống chi tiết, cột điện) dựng ở zone Z1 khi làm task 23, không đặt ở đây.
+import { Suspense, useMemo } from "react";
+import * as THREE from "three/webgpu";
+import { E, makeKit, v } from "./kit";
+import { CardsMesh, card, foliage, Tree, type TreeKind } from "./trees";
+
+const HW = 22,
+  HD = 18;
+// Ngõ bê tông 5,5 m sát rào trước (đủ 2 người đứng nói chuyện + 1 xe máy đi qua); trước cổng nới thành khoảng sân
+const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
+// Cây đa đầu xóm: bên kia ngõ, chếch góc trái vườn; quanh gốc là sân đất trống (bán kính ~7 m), không lô nhà nào lấn
+const BANYAN = { x: -27, z: HD + 6.3 + 5 };
+
+const COLORS = {
+  hedgeCards: "#bfe09a",
+  hedgeCore: "#456f2c",
+  hibiscusCards: "#ffffff",
+  wall: "#efd9a0",
+  wallB: "#e7c58e",
+  tile: "#b65a35",
+  bamboo: "#9fb53c",
+  leaf: "#6aa338",
+  trunk: "#6b5236",
+  fence: "#b07a45",
+  post: "#8a5a34",
+  far: "#a9b8bf",
+  farRoof: "#9aa9b0",
+  oldRoof: "#a8705a",
+  pillar: "#e9e2d2",
+  pillarBase: "#b9b0a0",
+  gate: "#2f5a46",
+  gateBlue: "#35607a",
+  gateRust: "#7a3f2c",
+  bambooFence: "#c9a55a",
+  stoneBench: "#b8b2a6",
+} as const;
+
+function build() {
+  const { add, box, rod, rnd, finish } = makeKit(COLORS, 53);
+  const plants: { kind: TreeKind; x: number; z: number; yaw: number; s: number }[] = [];
+  const r01 = () => rnd() + 0.5;
+
+  // Bờ dâm bụt: lõi hộp sẫm (che khe) + chuỗi cụm tấm lá vẽ tay như tán cây, cụm to nhỏ cao thấp ngẫu nhiên nên mép trên
+  // gồ ghề tự nhiên; hoa 5 cánh đỏ nhụy vàng cài trên mặt lá hai bên.
+  const hedge = (ax: number, az: number, bx: number, bz: number) => {
+    const len = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(bx - ax, bz - az);
+    const along = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const P = (t: number, s: number, y: number) => v(ax + along.x * t + side.x * s, y, az + along.z * t + side.z * s);
+    add("hedgeCore", box(0.55, 0.85, len), P(len / 2, 0, 0.47).toArray(), E(0, yaw, 0), 0.04);
+    for (let t = 0.2; t < len; t += 0.45 + r01() * 0.25) {
+      const R = 0.55 + r01() * 0.18;
+      // cụm thấp sát đất phủ chân + cụm trên tạo mép gồ ghề; dày gấp 3 tán cây để không lộ lõi
+      foliage(add, rnd, P(t, rnd() * 0.1, 0.4), R * 0.9, { core: "hedgeCore", cards: "hedgeCards" }, 0.9, 3);
+      foliage(add, rnd, P(t + 0.2, rnd() * 0.12, 0.85 + r01() * 0.15), R, { core: "hedgeCore", cards: "hedgeCards" }, 0.9, 3);
+      if (r01() > 0.4) {
+        const s = r01() > 0.5 ? 0.55 : -0.55; // nhô ra ngoài mặt tấm lá, không bị lá che
+        const at = P(t + rnd() * 0.3, s, 0.4 + r01() * 0.6);
+        const n = side.clone().multiplyScalar(Math.sign(s)).add(v(0, 0.3, 0)).normalize();
+        add("hibiscusCards", card(n, 0.3 + r01() * 0.08, rnd() * 1.2), at, new THREE.Quaternion(), 0.06);
+      }
+    }
+  };
+  hedge(-HW - 1.2, -HD - 1.2, HW + 1.2, -HD - 1.2);
+  hedge(-HW - 1.2, -HD - 1.2, -HW - 1.2, HD - 0.5);
+  hedge(HW + 1.2, -HD - 1.2, HW + 1.2, HD - 0.5);
+
+  /** Nhà cấp 4 hàng xóm: thân vôi vàng, mái ngói 2 mái. */
+  const cottage = (x: number, z: number, yaw: number) => {
+    const w = 6 + r01() * 2,
+      d = 5,
+      h = 3;
+    const R = E(0, yaw, 0);
+    add(r01() > 0.5 ? "wall" : "wallB", box(w, h, d), [x, h / 2, z], R, 0.06);
+    const roof = r01() > 0.3 ? "tile" : "oldRoof";
+    // 2 mái dốc 0,5 rad gặp nhau ở nóc; mép ngoài hạ đúng đỉnh tường, chìa 0,6 m
+    for (const s of [-1, 1]) {
+      const off = new THREE.Vector3(0, 0, s * d / 4).applyEuler(R);
+      add(roof, box(w + 0.5, 0.12, d / 2 + 0.6), [x + off.x, h + 0.7, z + off.z], new THREE.Euler(s * 0.5, yaw, 0, "YXZ"), 0.06);
+    }
+    // Đầu hồi tam giác 2 đầu nhà, cùng màu tường
+    const gable = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, 1.35)]);
+    for (const s of [-1, 1]) {
+      const off = new THREE.Vector3((s * w) / 2 - (s > 0 ? 0.1 : 0), h, 0).applyEuler(R);
+      add("wall", new THREE.ExtrudeGeometry(gable, { depth: 0.1, bevelEnabled: false }).rotateY(Math.PI / 2), [x + off.x, off.y, z + off.z], R, 0.04);
+    }
+    const front = new THREE.Vector3(0, 0, d / 2 + 0.02).applyEuler(R);
+    add("post", box(1.1, 2.1, 0.06), [x + front.x, 1.05, z + front.z], R, 0.05); // cửa gỗ
+    for (const s of [-1, 1]) {
+      const wv = new THREE.Vector3(s * w * 0.3, 0, d / 2 + 0.02).applyEuler(R);
+      add("gate", box(0.9, 0.9, 0.05), [x + wv.x, 1.6, z + wv.z], R, 0.05); // cửa sổ
+    }
+  };
+
+  const bamboo = (x: number, z: number) => plants.push({ kind: "bamboo", x, z, yaw: rnd() * 6, s: 0.9 + r01() * 0.35 });
+  // Chuối/đu đủ dùng mô hình chung (trees.tsx), ở đây chỉ ghi vị trí để Surroundings vẽ
+  const banana = (x: number, z: number) => plants.push({ kind: r01() > 0.35 ? "banana" : "papaya", x, z, yaw: rnd() * 6, s: 0.8 + r01() * 0.35 });
+  // Cây nền dùng mô hình chung (xoài / nhãn / sấu, trees.tsx); ở đây chỉ ghi vị trí, cỡ, hướng ngẫu nhiên
+  const roundTree = (x: number, z: number) =>
+    plants.push({ kind: (["mango", "longan", "sau"] as const)[Math.floor(r01() * 3)]!, x, z, yaw: rnd() * 6, s: 0.8 + r01() * 0.45 });
+  // Vườn hàng xóm sau và hai hông: nhà cấp 4 xen tre, chuối, cây tán tròn, cách rào 6–35 m
+  const around = (x: number, z: number) => {
+    const roll = r01();
+    if (roll < 0.22) cottage(x, z, Math.round(r01() * 3) * (Math.PI / 2));
+    else if (roll < 0.5) bamboo(x, z);
+    else if (roll < 0.7) banana(x, z);
+    else roundTree(x, z);
+  };
+  for (let i = 0; i < 70; i++) {
+    const side = i % 3;
+    const t = rnd() * 2;
+    const out = 6 + r01() * 29;
+    if (side === 0) around(t * (HW + 30), -HD - out);
+    else if (side === 1) around(-HW - out, t * (HD + 4) - 4);
+    else around(HW + out, t * (HD + 4) - 4);
+  }
+
+  // Bên kia ngõ: các lô rộng 11–26 m ngẫu nhiên; mỗi lô một kiểu mặt tiền (bờ dâm bụt / tường thấp quét vôi có gờ ngói /
+  // rào tre đan), cổng đặt lệch ngẫu nhiên trong lô, màu cổng và độ hé mở khác nhau — tránh cảnh lặp như đóng dấu
+  const zf = LANE.z1 + 0.9;
+  const lowWall = (ax: number, bx: number) => {
+    add("pillar", box(bx - ax, 1.1, 0.22), [(ax + bx) / 2, 0.55, zf], E(0, 0, 0), 0.06);
+    add("tile", box(bx - ax + 0.1, 0.1, 0.36), [(ax + bx) / 2, 1.15, zf], E(0, 0, 0), 0.05);
+  };
+  const bambooFence = (ax: number, bx: number) => {
+    for (let x = ax; x < bx; x += 0.12 + r01() * 0.05) rod("bambooFence", v(x, 0, zf), v(x + rnd() * 0.03, 1.1 + rnd() * 0.12, zf), 0.025);
+    for (const y of [0.35, 0.8]) rod("post", v(ax, y, zf + 0.05), v(bx, y, zf + 0.05), 0.02);
+  };
+  for (let lot = -70; lot < 66; ) {
+    // Chừa sân gốc đa: lô nào chạm khoảng x của sân thì nhảy qua
+    if (lot < BANYAN.x + 7 && lot + 11 > BANYAN.x - 7) {
+      lot = BANYAN.x + 7;
+      continue;
+    }
+    const w = Math.min(11 + r01() * 15, lot < BANYAN.x ? BANYAN.x - 7 - lot : 99);
+    const gx = lot + 3 + r01() * (w - 6); // cổng lệch ngẫu nhiên trong lô
+    const kind = r01();
+    const front = kind < 0.5 ? (a: number, b: number) => hedge(a, zf, b, zf) : kind < 0.8 ? lowWall : bambooFence;
+    if (gx - 1.9 > lot + 0.4) front(lot + 0.4, gx - 1.9);
+    if (lot + w - 0.4 > gx + 1.9) front(gx + 1.9, lot + w - 0.4);
+    const gateColor = (["gate", "gateBlue", "gateRust"] as const)[Math.floor(r01() * 3)]!;
+    const pillarH = 1.7 + r01() * 0.6;
+    // Trụ cổng: chân đế đá, thân vôi trắng, gờ + mũ ngói; cánh cổng sắt: khung, song dọc đầu nhọn, 3 thanh ngang
+    for (const s2 of [-1, 1]) {
+      const px = gx + s2 * 1.55;
+      add("pillarBase", box(0.6, 0.35, 0.6), [px, 0.17, zf], E(0, 0, 0), 0.04);
+      add("pillar", box(0.48, pillarH, 0.48), [px, 0.35 + pillarH / 2, zf], E(0, 0, 0), 0.04);
+      add("pillarBase", box(0.62, 0.12, 0.62), [px, 0.4 + pillarH, zf], E(0, 0, 0), 0.03);
+      add("tile", new THREE.ConeGeometry(0.46, 0.35, 4).rotateY(Math.PI / 4), [px, 0.63 + pillarH, zf], E(0, 0, 0), 0.05);
+      const hinge = gx + s2 * 1.3,
+        leafW = 1.25;
+      const open = s2 * -(r01() * 0.9); // mỗi cánh hé một độ khác nhau, có cánh đóng hẳn
+      // Điểm cách bản lề u mét dọc cánh: cánh chạy về phía tâm cổng (-s2 theo x), xoay quanh trục đứng tại bản lề
+      const L = (u: number): [number, number, number] => [hinge - s2 * Math.cos(open) * u, 0, zf + s2 * Math.sin(open) * u];
+      for (const y of [0.15, 0.95, 1.75]) {
+        const [x0, , z0] = L(leafW / 2);
+        add(gateColor, box(leafW, 0.06, 0.05), [x0, y, z0], E(0, open, 0), 0.03);
+      }
+      for (let b = 0; b <= 8; b++) {
+        const [x, , z] = L(0.04 + (b / 8) * (leafW - 0.08));
+        add(gateColor, box(0.03, 1.75, 0.03), [x, 0.95, z], E(0, open, 0), 0.03);
+        add(gateColor, new THREE.ConeGeometry(0.035, 0.12, 4), [x, 1.9, z], E(0, open, 0), 0.03);
+      }
+    }
+    lot += w;
+  }
+  // Trước cổng vườn mình: 2 ghế đá cạnh ngõ — chỗ khách/NPC đứng chờ. Cây cổ thụ che bóng sẽ đặt khi có mô hình (prompt cổ thụ).
+  for (const bx of [-7.3, -2.8]) {
+    add("stoneBench", box(1.5, 0.12, 0.45), [bx, 0.45, LANE.z1 - 0.7], E(0, 0, 0), 0.04);
+    for (const s2 of [-1, 1]) add("stoneBench", box(0.15, 0.45, 0.4), [bx + s2 * 0.6, 0.22, LANE.z1 - 0.7], E(0, 0, 0), 0.04);
+  }
+  for (let x = -66; x < 66; x += 3 + r01() * 9) if (Math.abs(x - BANYAN.x) > 9) around(x + rnd() * 2, LANE.z1 + 5 + r01() * 16);
+
+  // Xa: một dải mái ngói nhà ống thò lên sau cây (90–110 m) và khối nhà cao mờ (120–160 m)
+  for (let a = 0; a < Math.PI * 2; a += 0.04 + r01() * 0.09) {
+    const rad = 90 + r01() * 20;
+    const h = 7 + r01() * 6;
+    const [x, z] = [Math.cos(a) * rad, Math.sin(a) * rad * 0.85];
+    add("far", box(5 + r01() * 3, h, 10), [x, h / 2, z], E(0, -a, 0), 0.08);
+    if (r01() > 0.5) add("tile", box(6, 0.4, 10.5), [x, h + 0.2, z], E(0, -a, 0), 0.06);
+  }
+  for (let a = 0; a < Math.PI * 2; a += 0.07 + r01() * 0.14) {
+    const rad = 125 + r01() * 35;
+    const h = 16 + r01() * 22;
+    const [x, z] = [Math.cos(a) * rad, Math.sin(a) * rad * 0.85];
+    add("far", box(9 + r01() * 8, h, 10), [x, h / 2, z], E(0, -a, 0), 0.08);
+    add("farRoof", box(3, 1.6, 3), [x, h + 0.8, z], E(0, -a, 0), 0.05);
+  }
+  return { geos: finish(), plants };
+}
+
+/** Bê tông ngõ đổ từng tấm 3 m, khe co giãn sẫm. */
+function laneTexture(len: number) {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#b8b4ac";
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = i % 2 ? "#a6a29a" : "#c8c4bc";
+    g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+  }
+  g.fillStyle = "#8c8880";
+  g.fillRect(0, 0, 2, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(len / 3, 1);
+  return t;
+}
+
+export function Surroundings() {
+  const { geos, plants } = useMemo(build, []);
+  const laneTex = useMemo(() => laneTexture(140), []);
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, (LANE.z0 + LANE.z1) / 2]} receiveShadow>
+        <planeGeometry args={[140, LANE.z1 - LANE.z0]} />
+        <meshStandardMaterial map={laneTex} roughness={0.95} />
+      </mesh>
+      {geos.map(([p, g]) =>
+        p.endsWith("Cards") ? (
+          <Suspense key={p} fallback={null}>
+            <CardsMesh g={g} part={p} />
+          </Suspense>
+        ) : (
+        // Đồ ở xa và nhà hàng xóm không đổ bóng: vùng bóng chỉ bao vườn, bóng xa bị cắt cạnh
+        <mesh key={p} geometry={g} castShadow={p === "hedgeCore" || p === "pillar" || p.startsWith("gate") || p === "stoneBench"} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.9} flatShading={p !== "far" && p !== "farRoof"} />
+        </mesh>
+        ),
+      )}
+      {/* Miếu dưới gốc đa quay ra ngõ (mặt trước mô hình là +z, ngõ nằm phía -z) */}
+      <Tree kind="banyan" position={[BANYAN.x, 0, BANYAN.z]} rotationY={Math.PI} />
+      {plants.map((p, i) => (
+        <Tree key={i} kind={p.kind} position={[p.x, 0, p.z]} rotationY={p.yaw} scale={p.s} />
+      ))}
+    </>
+  );
+}

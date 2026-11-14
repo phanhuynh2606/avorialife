@@ -45,7 +45,7 @@ function build(tier: CoopTier) {
     s.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
     return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }).rotateX(-Math.PI / 2);
   };
-  add("grass", pad(2 * W + 0.5, 2 * D + 0.5, 0.35), [0, 0, 0], E(0, 0, 0), 0);
+  // Viền cỏ quanh đế bỏ: mặt đất vườn đã pha cỏ khô quanh chuồng, viền xanh riêng trông như tấm dán
   add("soil", pad(2 * W + 0.2, 2 * D + 0.2, 0.25), [0, 0.02, 0], E(0, 0, 0), 0);
   // Sỏi lấm tấm trên sân
   for (let i = 0; i < 26; i++)

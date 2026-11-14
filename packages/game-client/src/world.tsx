@@ -22,26 +22,37 @@ export type Light = {
   color: string;
   intensity: number;
   hemi: number;
+  hemiSky: string;
+  night: number;
   fog: string;
 };
 
-/** Ánh sáng theo giờ game (5h–19h): mặt trời mọc hướng đông (+x), lặn hướng tây; sát chân trời thì nắng cam, sương ấm. */
+const NIGHT_FOG = new THREE.Color("#141c2c"),
+  NIGHT_SKY = new THREE.Color("#2a3a5c");
+
+/**
+ * Ánh sáng theo giờ thật VN, đủ 24h: mặt trời mọc 6h hướng đông (+x), lặn 18h; sát chân trời nắng cam, sương ấm.
+ * Mặt trời xuống dưới chân trời thì chuyển dần sang đêm: đèn chính thành ánh trăng xanh lạnh từ phía đối diện, trời và
+ * sương xanh than (trước đây kẹp độ cao mặt trời nên 20h vẫn sáng như hoàng hôn, dải phố xa trắng toát).
+ */
 export function lightAt(hour: number): Light {
   const a = ((hour - 6) / 12) * Math.PI;
-  const up = Math.max(Math.sin(a), 0.05);
-  const warm = new THREE.Color("#ffb070").lerp(
-    new THREE.Color("#fff6e8"),
-    Math.min(up * 1.6, 1),
-  );
-  const fog = new THREE.Color("#f0c9a8").lerp(
-    new THREE.Color("#d8ecf7"),
-    Math.min(up * 1.8, 1),
-  );
+  const el = Math.sin(a); // độ cao mặt trời: < 0 là dưới chân trời
+  const up = Math.max(el, 0.05);
+  // 0 = ngày, 1 = đêm hẳn; chạng vạng khi mặt trời ở 0 đến -0,25
+  const night = Math.min(1, Math.max(0, -el / 0.25));
+  const warm = new THREE.Color("#ffb070").lerp(new THREE.Color("#fff6e8"), Math.min(up * 1.6, 1));
+  const fog = new THREE.Color("#f0c9a8").lerp(new THREE.Color("#d8ecf7"), Math.min(up * 1.8, 1)).lerp(NIGHT_FOG, night);
+  const sky = new THREE.Color("#bcd4f0").lerp(NIGHT_SKY, night);
+  const moon = night > 0.5;
   return {
-    sun: [Math.cos(a) * 30, up * 30, 10],
-    color: `#${warm.getHexString()}`,
-    intensity: 0.6 + up * 2.4,
-    hemi: 0.35 + up * 0.75,
+    // trăng mọc phía đông lúc tối: đặt đèn ở phía đối diện vị trí mặt trời đã lặn
+    sun: moon ? [-Math.cos(a) * 30, Math.max(-el, 0.3) * 30, -10] : [Math.cos(a) * 30, up * 30, 10],
+    color: moon ? "#9fb4e0" : `#${warm.getHexString()}`,
+    intensity: moon ? 0.45 : (0.6 + up * 2.4) * (1 - night),
+    hemi: (0.35 + up * 0.75) * (1 - night) + 0.22 * night,
+    hemiSky: `#${sky.getHexString()}`,
+    night,
     fog: `#${fog.getHexString()}`,
   };
 }
@@ -98,7 +109,7 @@ export function StarfruitTree({ position, scale = 1 }: { position?: [number, num
   );
 }
 
-export function Sky({ sun }: { sun: [number, number, number] }) {
+export function Sky({ sun, night = 0 }: { sun: [number, number, number]; night?: number }) {
   const sky = useMemo(() => {
     const s = new SkyMesh();
     s.scale.setScalar(900);
@@ -107,9 +118,11 @@ export function Sky({ sun }: { sun: [number, number, number] }) {
     return s;
   }, []);
   useEffect(() => {
-    sky.sunPosition.value.set(...sun).normalize();
-  }, [sky, sun]);
-  return <primitive object={sky} />;
+    // ban đêm hạ "mặt trời" của bầu trời xuống dưới chân trời → SkyMesh tự chuyển xanh tối
+    sky.sunPosition.value.set(sun[0], night > 0.5 ? -sun[1] : sun[1], sun[2]).normalize();
+  }, [sky, sun, night]);
+  // SkyMesh dưới chân trời gần đen kịt; đêm thì ẩn để lộ nền màu sương xanh than
+  return night > 0.5 ? null : <primitive object={sky} />;
 }
 
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */
@@ -137,7 +150,8 @@ export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
     const vignette = float(1).sub(
       smoothstep(0.35, 0.9, length(screenUV.sub(0.5))).mul(0.35),
     );
-    p.outputNode = grade ? saturation(color, 1.12).mul(vignette) : color;
+    // Hơi nhạt màu: xanh lá + đỏ ngói bão hòa đều làm cảnh giống đồ chơi nhựa
+    p.outputNode = grade ? saturation(color, 0.94).mul(vignette) : color;
     return p;
   }, [gl, scene, camera, aoOn, grade]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);

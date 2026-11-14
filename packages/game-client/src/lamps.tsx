@@ -1,0 +1,137 @@
+// Đèn đêm: 4 cột đèn pha cao kiểu sân bóng ở 4 góc vườn (đèn thật, rọi chéo vào giữa vườn) + cột điện bê tông ngoài ngõ
+// (chỉ bóng đèn phát sáng + vầng sáng dưới chân, không tốn đèn thật). Sáng dần theo độ tối của lightAt().
+import { useMemo } from "react";
+import * as THREE from "three/webgpu";
+import { E, makeKit, v } from "./kit";
+
+const HW = 22,
+  HD = 18,
+  LANE_EDGE = HD + 6.3 - 0.3; // mép ngõ phía bên kia, đối diện cổng vườn
+// Cột pha sát 4 góc trong rào vườn, cao 10 m, đầu đèn nghiêng nhìn về tâm vườn
+const MAST_H = 10;
+const MASTS: [number, number][] = [
+  [-HW + 0.8, -HD + 0.8],
+  [HW - 0.8, -HD + 0.8],
+  [-HW + 0.8, HD - 1.2],
+  [HW - 0.8, HD - 1.2],
+];
+// Cột điện ngõ cách nhau 25 m
+const POLES = [-50, -25, 0, 25, 50];
+const WARM = "#ffe2b0";
+// Đèn bật khi độ tối > 0,15 (chạng vạng) và sáng đủ khi tối hẳn
+const lampLevel = (night: number) => Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+
+const COLORS = { steel: "#9aa0a6", frame: "#5d6166", pole: "#a9a59c", arm: "#5d5d58", base: "#8a867c" } as const;
+
+/** Hướng từ cột về tâm vườn (để xoay đầu đèn). */
+const aim = (x: number, z: number) => Math.atan2(-x, -z);
+
+function build() {
+  const { add, box, rod, finish } = makeKit(COLORS, 61);
+  for (const [x, z] of MASTS) {
+    add("base", box(0.8, 0.3, 0.8), [x, 0.15, z], E(0, 0, 0), 0.04);
+    add("steel", new THREE.CylinderGeometry(0.1, 0.18, MAST_H, 8), [x, MAST_H / 2, z], E(0, 0, 0), 0.04);
+    // khung đầu đèn 1,8 × 1,2 m chúc ~35° về tâm vườn
+    add("frame", box(1.8, 1.2, 0.12), [x, MAST_H + 0.4, z], new THREE.Euler(0.6, aim(x, z), 0, "YXZ"), 0.03);
+  }
+  for (const x of POLES) {
+    rod("pole", v(x, 0, LANE_EDGE), v(x, 6.5, LANE_EDGE), 0.11);
+    rod("arm", v(x, 6.1, LANE_EDGE), v(x, 6.4, LANE_EDGE - 1.4), 0.035);
+  }
+  return finish();
+}
+
+/** Vầng sáng tròn mờ vẽ dưới chân cột điện ngõ (cộng màu, không cần đèn thật). */
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,206,140,1)");
+  r.addColorStop(1, "rgba(255,206,140,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+function Mast({ x, z, k }: { x: number; z: number; k: number }) {
+  // đích chiếu lệch từ chân cột về tâm vườn: mỗi pha phủ chủ yếu góc phần tư của mình
+  const target = useMemo(() => {
+    const o = new THREE.Object3D();
+    o.position.set(x * 0.35, 0, z * 0.35);
+    return o;
+  }, [x, z]);
+  return (
+    <group>
+      {/* 2 × 2 bóng pha phát sáng trên mặt khung (mặt +z của khung quay về tâm vườn) */}
+      <group position={[x, MAST_H + 0.4, z]} rotation={new THREE.Euler(0.6, aim(x, z), 0, "YXZ")}>
+        {[-0.45, 0.45].map((dx) =>
+          [-0.3, 0.3].map((dy) => (
+            <mesh key={`${dx}${dy}`} position={[dx, dy, 0.07]}>
+              <boxGeometry args={[0.7, 0.45, 0.04]} />
+              <meshStandardMaterial color="#e8eef2" emissive={WARM} emissiveIntensity={k * 12} roughness={0.2} />
+            </mesh>
+          )),
+        )}
+      </group>
+      {k > 0 && (
+        <>
+          <primitive object={target} />
+          <spotLight position={[x, MAST_H + 0.4, z]} target={target} color={WARM} intensity={k * 1500} distance={60} angle={0.75} penumbra={0.7} decay={2} />
+        </>
+      )}
+    </group>
+  );
+}
+
+export function Lamps({ night }: { night: number }) {
+  const geos = useMemo(build, []);
+  const glow = useMemo(glowTexture, []);
+  const k = lampLevel(night);
+  return (
+    <>
+      {geos.map(([p, g]) => (
+        <mesh key={p} geometry={g} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.6} metalness={p === "steel" ? 0.4 : 0} />
+        </mesh>
+      ))}
+      {MASTS.map(([x, z], i) => (
+        <Mast key={i} x={x} z={z} k={k} />
+      ))}
+      {/* 2 đèn lồng đỏ treo 2 đầu xà cổng vườn + đèn chiếu ra trước cổng (đèn pha trong vườn chỉ rọi vào trong) */}
+      {[-1.85, 1.85].map((x) => (
+        <group key={`lantern${x}`} position={[x, 1.72, HD + 0.05]}>
+          <mesh>
+            <sphereGeometry args={[0.17, 12, 10]} />
+            <meshStandardMaterial color="#d42a22" emissive="#ff5a2a" emissiveIntensity={0.15 + k * 3} roughness={0.5} />
+          </mesh>
+          {[0.2, -0.2].map((y) => (
+            <mesh key={y} position={[0, y, 0]}>
+              <cylinderGeometry args={[0.07, 0.07, 0.05, 10]} />
+              <meshStandardMaterial color="#d9a441" />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.32, 0]}>
+            <cylinderGeometry args={[0.012, 0.03, 0.18, 5]} />
+            <meshStandardMaterial color="#d42a22" />
+          </mesh>
+        </group>
+      ))}
+      {k > 0 && <pointLight position={[0, 2.2, HD + 1.6]} color="#ffb47a" intensity={k * 80} distance={12} decay={2} />}
+      {POLES.map((x) => (
+        <group key={x}>
+          <mesh position={[x, 6.3, LANE_EDGE - 1.35]}>
+            <boxGeometry args={[0.5, 0.12, 0.3]} />
+            <meshStandardMaterial color="#f3ead8" emissive={WARM} emissiveIntensity={k * 8} roughness={0.3} />
+          </mesh>
+          {k > 0 && (
+            <mesh rotation-x={-Math.PI / 2} position={[x, 0.05, LANE_EDGE - 1.6]}>
+              <planeGeometry args={[12, 12]} />
+              <meshBasicMaterial map={glow} transparent opacity={0.55 * k} blending={THREE.AdditiveBlending} depthWrite={false} />
+            </mesh>
+          )}
+        </group>
+      ))}
+    </>
+  );
+}

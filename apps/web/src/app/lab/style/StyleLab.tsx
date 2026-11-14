@@ -20,8 +20,10 @@ import {
   QUALITY,
   type Quality,
   Sky,
-  StarfruitTree,
+  Tree,
+  Lamps,
   Yard,
+  Surroundings,
   FARM,
   lightAt,
   vnHour,
@@ -339,8 +341,8 @@ export default function StyleLab() {
         }}
       >
         <fog attach="fog" args={[L.fog, 70, 280]} />
-        <Sky sun={L.sun} />
-        <hemisphereLight args={["#ffffff", "#7a9a5a", L.hemi]} />
+        <Sky sun={L.sun} night={L.night} />
+        <hemisphereLight args={[L.hemiSky, "#7a9a5a", L.hemi]} />
         <directionalLight
           key={Q.shadow}
           position={L.sun}
@@ -358,8 +360,10 @@ export default function StyleLab() {
           <Farm />
         </React.Suspense>
         <Yard unlocked={UNLOCKED} houseLevel={houseLvl} />
+        <Surroundings />
+        <Lamps night={L.night} />
         <House position={FARM.house} level={houseLvl} />
-        <StarfruitTree position={FARM.tree} scale={1.7} />
+        <Tree kind="starfruit" position={FARM.tree} scale={1.15} />
         <ChickenCoop position={FARM.coop} tier={coopTier} />
         <Crowd count={Math.max(crowd, 1)} lead={lead} />
         {/* CameraControls ghi đè camera mỗi khung hình kể cả khi tắt, nên chỉ gắn ở góc trên cao */}
