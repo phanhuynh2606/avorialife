@@ -8,6 +8,7 @@ import { createGameBridge } from "@avoria/game-client/bridge";
 import { Hud, type Profile } from "../../components/Hud";
 import { InventoryPanel } from "../../components/InventoryPanel";
 import { api, ApiError, logout, refreshSession } from "../../lib/api";
+import type { Appearance, Outfit } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
@@ -18,7 +19,7 @@ const GameCanvas = dynamic(
 type Me = {
   player: Omit<Profile, "gold">;
   wallet: { gold: string } | null;
-  character: { appearanceSetAt: string | null } | null;
+  character: { appearanceSetAt: string | null; appearance: Appearance | null; outfit: Outfit } | null;
 };
 
 export default function PlayPage() {
@@ -28,11 +29,15 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [inventory, setInventory] = useState(false);
   const [guest, setGuest] = useState(false);
+  // Ngoại hình + trang phục thật cho nhân vật trong cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
+  const [look, setLook] = useState<{ appearance: Appearance; outfit: Outfit } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const me = await api<Me>("v1/characters/me");
       if (!me.character?.appearanceSetAt) return router.replace("/create");
+      const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
+      setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0" });
       setError(null);
     } catch (e) {
@@ -70,7 +75,7 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
-      <GameCanvas bridge={bridge} />
+      <GameCanvas bridge={bridge} appearance={look?.appearance} outfit={look?.outfit} />
       {profile && (
         <Hud
           profile={profile}
