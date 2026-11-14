@@ -7,6 +7,7 @@ import React from "react";
 import * as THREE from "three/webgpu";
 import { Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
+import { PlotPanel } from "../../../components/PlotPanel";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 
@@ -47,6 +48,29 @@ export default function AssetLab() {
   const k = Number(q.get("h") ?? 4) / 4;
   const base = view ?? VIEWS["3q"]!;
   const cam = { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
+  if (q.get("m") === "plotui") {
+    // 4 trạng thái bảng ô đất cạnh nhau để duyệt giao diện (không gọi API)
+    const base = { hasBug: true, hasWeed: false, hasWater: false, fertilized: false, plantedAt: new Date(Date.now() - 60e3).toISOString(), harvestDueAt: new Date(Date.now() + 120e3).toISOString() };
+    const noop = () => undefined;
+    const plots = [
+      { ...base, plotIndex: 0, status: "EMPTY", cropKey: null },
+      { ...base, plotIndex: 1, status: "GROWING", cropKey: "seed_carrot" },
+      { ...base, plotIndex: 2, status: "READY", cropKey: "seed_tomato" },
+      { ...base, plotIndex: 3, status: "WITHERED", cropKey: "seed_corn" },
+    ] as const;
+    const items = [
+      { code: "seed_wheat", name: "Hạt giống Lúa Mì", type: "SEED", quantity: 6 },
+      { code: "seed_carrot", name: "Hạt giống Cà Rốt", type: "SEED", quantity: 3 },
+      { code: "seed_tomato", name: "Hạt giống Cà Chua", type: "SEED", quantity: 12 },
+    ];
+    return (
+      <main style={{ position: "fixed", inset: 0, background: "#6f9a3a" }}>
+        {plots.map((p, i) => (
+          <PlotPanel key={i} plot={{ ...p }} at={[20 + i * 270 - 28, 110]} items={items} offset={0} onClose={noop} onChanged={async () => undefined} onPatch={noop} onError={noop} />
+        ))}
+      </main>
+    );
+  }
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
       <Canvas
