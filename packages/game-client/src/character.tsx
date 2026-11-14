@@ -13,7 +13,7 @@ export type Outfit = {
   shoes: { style: "sandals" | "boots"; color: string };
   hat?: { style: "nonla" | "cap"; color: string };
 };
-export type CharacterAction = "idle" | "walk";
+export type CharacterAction = "idle" | "walk" | "run";
 
 // Kích thước khung (m): đầu to kiểu chibi, chân ngắn
 const S = {
@@ -240,23 +240,27 @@ export function Character({
   useFrame((_, dt) => {
     const { b } = rig;
     t.current += dt;
-    const walk = action === "walk";
-    // 1 chu kỳ = 2 bước; sải ~0,55 m/bước → tần số theo tốc độ
-    const w = walk ? (speed / 1.1) * Math.PI * 2 : 0;
+    const run = action === "run";
+    const walk = action === "walk" || run;
+    // 1 chu kỳ = 2 bước; sải ~0,55 m/bước khi đi, ~0,8 m khi chạy → tần số theo tốc độ
+    const w = walk ? (speed / (run ? 1.6 : 1.1)) * Math.PI * 2 : 0;
     const ph = t.current * w;
-    const swing = walk ? 0.55 : 0;
+    const swing = run ? 0.85 : walk ? 0.55 : 0;
     const L = Math.sin(ph) * swing;
     b.LeftUpLeg!.rotation.x = -L;
     b.RightUpLeg!.rotation.x = L;
-    b.LeftLeg!.rotation.x = walk ? Math.max(0, Math.sin(ph - 1.2)) * 0.8 : 0;
-    b.RightLeg!.rotation.x = walk ? Math.max(0, Math.sin(ph + Math.PI - 1.2)) * 0.8 : 0;
-    // tay đánh ngược chân, khuỷu hơi gập; đứng thì thõng sát người
-    b.LeftArm!.rotation.set(L * 0.8, 0, 0.12);
-    b.RightArm!.rotation.set(-L * 0.8, 0, -0.12);
-    b.LeftForeArm!.rotation.x = -0.25 - (walk ? Math.max(0, L) * 0.4 : 0);
-    b.RightForeArm!.rotation.x = -0.25 - (walk ? Math.max(0, -L) * 0.4 : 0);
-    // nhún: thấp nhất lúc 2 chân dang, thở nhẹ khi đứng
-    b.Hips!.position.y = S.hipY + (walk ? -Math.abs(Math.cos(ph)) * 0.025 + 0.012 : Math.sin(t.current * 2) * 0.004);
+    // chạy: gối gập sâu khi đưa chân ra sau
+    const knee = run ? 1.5 : 0.8;
+    b.LeftLeg!.rotation.x = walk ? Math.max(0, Math.sin(ph - 1.2)) * knee : 0;
+    b.RightLeg!.rotation.x = walk ? Math.max(0, Math.sin(ph + Math.PI - 1.2)) * knee : 0;
+    // tay đánh ngược chân, khuỷu hơi gập (chạy gập ~90°); đứng thì thõng sát người
+    b.LeftArm!.rotation.set(L * (run ? 1.1 : 0.8), 0, 0.12);
+    b.RightArm!.rotation.set(-L * (run ? 1.1 : 0.8), 0, -0.12);
+    b.LeftForeArm!.rotation.x = (run ? -1.3 : -0.25) - (walk ? Math.max(0, L) * 0.4 : 0);
+    b.RightForeArm!.rotation.x = (run ? -1.3 : -0.25) - (walk ? Math.max(0, -L) * 0.4 : 0);
+    // nhún: thấp nhất lúc 2 chân dang (chạy nảy mạnh hơn), thở nhẹ khi đứng
+    b.Hips!.position.y = S.hipY + (walk ? -Math.abs(Math.cos(ph)) * (run ? 0.06 : 0.025) + (run ? 0.03 : 0.012) : Math.sin(t.current * 2) * 0.004);
+    b.Spine!.rotation.x = run ? -0.18 : 0; // chạy ngả người về trước
     b.Spine2!.rotation.y = walk ? -L * 0.15 : 0;
     b.Head!.rotation.y = walk ? L * 0.08 : Math.sin(t.current * 0.6) * 0.06;
   });

@@ -101,6 +101,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   const target = useRef<THREE.Vector3 | null>(null);
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
+  const run = useRef(false); // đang giữ Shift
+  const [running, setRunning] = useState(false);
   const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
@@ -137,12 +139,17 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable);
     };
     const down = (e: KeyboardEvent) => {
+      run.current = e.shiftKey;
       if (!KEYS[e.code] || typing()) return;
       held.current.add(e.code);
       target.current = null; // phím thắng lệnh bấm-để-đi
     };
-    const up = (e: KeyboardEvent) => held.current.delete(e.code);
+    const up = (e: KeyboardEvent) => {
+      run.current = e.shiftKey;
+      held.current.delete(e.code);
+    };
     const blur = () => {
+      run.current = false;
       held.current.clear();
       target.current = null; // quay lại tab không tự đi tiếp tới chỗ bấm cũ
     };
@@ -165,7 +172,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
   }, []);
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 0.05) * WORLD_CONFIG.walkSpeed;
+    const step = Math.min(dt, 0.05) * (run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
     for (const k of held.current) {
       const [x, z] = KEYS[k]!;
@@ -199,6 +206,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
       yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 10);
     }
     if (go !== moving) setMoving(go);
+    if (go && run.current !== running) setRunning(run.current);
     body.current?.position.copy(pos);
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
@@ -233,7 +241,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1 }: { appea
         <planeGeometry args={[160, 160]} />
       </mesh>
       <group ref={body}>
-        <Character appearance={appearance ?? look.appearance} outfit={outfit ?? look.outfit} action={moving ? "walk" : "idle"} speed={WORLD_CONFIG.walkSpeed} />
+        <Character appearance={appearance ?? look.appearance} outfit={outfit ?? look.outfit} action={moving ? (running ? "run" : "walk") : "idle"} speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed} />
       </group>
     </>
   );

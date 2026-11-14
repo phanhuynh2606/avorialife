@@ -92,9 +92,9 @@ export default function AssetLab() {
           </group>
         ) : kind === ("character" as TreeKind) ? (
           q.get("o") === "all" ? (
-            SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={q.get("a") === "walk" ? "walk" : "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
+            SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={(["walk", "run"] as const).find((a) => a === q.get("a")) ?? "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
           ) : (
-            <Character {...SAMPLE_LOOKS[Number(q.get("o") ?? 0)]!} action={q.get("a") === "walk" ? "walk" : "idle"} />
+            <Character {...SAMPLE_LOOKS[Number(q.get("o") ?? 0)]!} action={(["walk", "run"] as const).find((a) => a === q.get("a")) ?? "idle"} />
           )
         ) : (
           <Tree kind={kind} fruit={q.get("f") ? Number(q.get("f")) : undefined} />

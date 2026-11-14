@@ -19,6 +19,8 @@ export const WORLD_CONFIG = {
   height: 160,
   // Tốc độ m/s (ADR-033); xe đạp mở Lv 6
   walkSpeed: 1.5,
+  // Giữ Shift để chạy (trong vườn nhà; ngoài phố server còn kẹp theo walkSpeed)
+  runSpeed: 3.2,
   bicycleSpeed: 4,
   bicycleMinLevel: 6,
   // PD-03: điểm dùng hằng ngày ≤ 160 m từ Cổng, mọi POI P1 ≤ 400 m
