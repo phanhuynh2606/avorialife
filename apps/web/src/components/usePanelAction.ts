@@ -1,0 +1,34 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { api, ApiError } from "../lib/api";
+
+export function usePanelAction(load: () => Promise<void>, onChanged: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const pending = useRef(new Map<string, string>());
+  async function act(path: string, body?: object, method = "POST") {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    setError("");
+    const signature = `${method}:${path}:${JSON.stringify(body)}`;
+    const key = pending.current.get(signature) ?? crypto.randomUUID();
+    pending.current.set(signature, key);
+    try {
+      await api(path, { method, headers: { "Idempotency-Key": key }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      pending.current.delete(signature);
+    } catch (e) {
+      // Lỗi mạng được api bọc thành ApiError status 0; giữ key để thử lại.
+      if (e instanceof ApiError && e.status !== 0) pending.current.delete(signature);
+      setError(e instanceof Error ? e.message : "Không thực hiện được thao tác.");
+    } finally {
+      try { await load(); } catch { setError("Không tải lại được dữ liệu; hãy thử lại."); }
+      onChanged();
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, act };
+}

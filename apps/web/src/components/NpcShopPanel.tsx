@@ -5,20 +5,25 @@ import {
   ShopBuyRequestSchema,
   type BuyFeedRequest,
 } from "@avoria/contracts";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
 import { api, ApiError } from "../lib/api";
+import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
-import { Sheet } from "./ui";
+import { DetailBar, GamePanel, ItemCard } from "./ui";
 
-interface ShopOffer {
+export interface ShopOffer {
   id: string;
+  code?: string;
   name: string;
+  type?: string;
   price: number;
   currency: "GOLD" | "GEMS";
   unlockLevel: number;
 }
 
-interface FeedOffer {
+export interface FeedOffer {
+  code?: string;
   type: BuyFeedRequest["type"];
   name: string;
   bagPriceXu: number;
@@ -26,7 +31,7 @@ interface FeedOffer {
   unlockLevel: number;
 }
 
-interface CropItem {
+export interface CropItem {
   id: string;
   code: string;
   name: string;
@@ -36,139 +41,182 @@ interface CropItem {
   isTradeable: boolean;
 }
 
-interface NpcShopPanelProps {
-  npc: "sau" | "tin";
-  gold: string | null;
-  onClose: () => void;
-  onChanged: () => void;
+export interface NpcShopMockData {
+  items: ShopOffer[];
+  feed: FeedOffer[];
+  crops: CropItem[];
+  bagCounts?: Record<string, number>;
 }
 
+interface NpcShopPanelProps {
+  npc: "sau" | "tin";
+  level?: number;
+  gold: string | null;
+  gems?: number;
+  onClose: () => void;
+  onChanged: () => void;
+  /** Cập nhật số dư lạc quan ngay khi bấm Mua/Bán; sau đó onChanged tải lại từ server. */
+  onBalancePatch?: (deltaGold: number, deltaGems?: number) => void;
+  onToast?: (text: string) => void;
+  mockData?: NpcShopMockData;
+}
+
+type Category = "seed" | "fert" | "feed";
 type Selection =
   | { kind: "item"; item: ShopOffer }
   | { kind: "feed"; item: FeedOffer }
   | { kind: "crop"; item: CropItem };
 
-/** Giá và số lượng hiển thị luôn lấy từ API, giao dịch do server xác nhận. */
+const feedCode = (f: FeedOffer) => f.code || `feed_${f.type.toLowerCase()}`;
+const offerCode = (o: ShopOffer) => o.code || o.id;
+const isSeedOffer = (o: ShopOffer) => o.type === "SEED" || offerCode(o).startsWith("seed_");
+
+/** Cửa hàng Chú Sáu & Sạp Anh Tín dùng khung GamePanel: giá, cấp mở và số lượng lấy từ API. */
 export function NpcShopPanel({
   npc,
+  level = 1,
   gold,
+  gems = 0,
   onClose,
   onChanged,
+  onBalancePatch,
+  onToast,
+  mockData,
 }: NpcShopPanelProps) {
-  const [tab, setTab] = useState<"items" | "feed">("items");
-  const [offers, setOffers] = useState<ShopOffer[]>([]);
-  const [feed, setFeed] = useState<FeedOffer[]>([]);
-  const [crops, setCrops] = useState<CropItem[]>([]);
+  const [cat, setCat] = useState<Category>("seed");
+  const [offers, setOffers] = useState<ShopOffer[]>(mockData?.items ?? []);
+  const [feed, setFeed] = useState<FeedOffer[]>(mockData?.feed ?? []);
+  const [crops, setCrops] = useState<CropItem[]>(mockData?.crops ?? []);
+  const [bagCounts, setBagCounts] = useState<Record<string, number>>(mockData?.bagCounts ?? {});
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [quantity, setQuantity] = useState("1");
-  const [loading, setLoading] = useState(true);
+  const [qty, setQty] = useState(1);
+  const [loading, setLoading] = useState(!mockData);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
+    if (mockData) return;
     if (npc === "sau") {
-      const data = await api<{ items: ShopOffer[]; feed: FeedOffer[] }>(
-        "v1/farm-npcs/items",
-      );
-      setOffers(data.items);
-      setFeed(data.feed);
+      const [shopData, invData] = await Promise.all([
+        api<{ items: ShopOffer[]; feed: FeedOffer[] }>("v1/farm-npcs/items"),
+        api<{ bag: { items: { code: string; quantity: number }[] } }>("v1/inventory").catch(() => null),
+      ]);
+      setOffers(shopData.items);
+      setFeed(shopData.feed);
+      if (invData) {
+        const counts: Record<string, number> = {};
+        for (const it of invData.bag.items) counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
+        setBagCounts(counts);
+      }
     } else {
       const data = await api<{ bag: { items: CropItem[] } }>("v1/inventory");
       setCrops(data.bag.items.filter((item) => item.type === "CROP"));
     }
-  }, [npc]);
+  }, [npc, mockData]);
 
   useEffect(() => {
+    if (mockData) return;
     setLoading(true);
     load()
       .catch((cause) =>
-        setError(
-          cause instanceof ApiError
-            ? cause.message
-            : "Không tải được cửa hàng.",
-        ),
+        setError(cause instanceof ApiError ? cause.message : "Không tải được cửa hàng."),
       )
       .finally(() => setLoading(false));
-  }, [load]);
+  }, [load, mockData]);
+
+  const seeds = useMemo(() => offers.filter(isSeedOffer), [offers]);
+  const ferts = useMemo(() => offers.filter((o) => !isSeedOffer(o)), [offers]);
+  const categories = useMemo(
+    () =>
+      [
+        { id: "seed" as const, label: "Hạt giống", icon: <GiPlantSeed />, count: seeds.length },
+        { id: "fert" as const, label: "Phân bón", icon: <GiSparkles />, count: ferts.length },
+        { id: "feed" as const, label: "Thức ăn", icon: <GiMeal />, count: feed.length },
+      ].filter((c) => c.count > 0),
+    [seeds.length, ferts.length, feed.length],
+  );
+
+  // Tự chuyển về danh mục đầu tiên nếu danh mục đang chọn trống
+  useEffect(() => {
+    if (npc === "sau" && categories.length > 0 && !categories.some((c) => c.id === cat)) {
+      setCat(categories[0]!.id);
+    }
+  }, [npc, categories, cat]);
 
   function choose(next: Selection) {
     setSelection(next);
-    setQuantity("1");
+    setQty(1);
     setError(null);
-    setMessage(null);
   }
 
-  async function transact(event: React.FormEvent) {
-    event.preventDefault();
+  async function transact() {
     if (!selection || busyRef.current) return;
-    const amount = Number(quantity);
     const maximum =
       selection.kind === "crop"
         ? selection.item.quantity
         : selection.kind === "feed"
           ? BuyFeedRequestSchema.shape.bags.maxValue
           : ShopBuyRequestSchema.shape.quantity.maxValue;
-    if (
-      !Number.isSafeInteger(amount) ||
-      amount < 1 ||
-      (maximum !== null && amount > maximum)
-    ) {
+    if (!Number.isSafeInteger(qty) || qty < 1 || (maximum !== null && qty > maximum)) {
       setError(`Số lượng phải là số nguyên từ 1 đến ${maximum}.`);
       return;
     }
-    const path =
-      selection.kind === "item"
-        ? "buy"
+
+    const isSell = selection.kind === "crop";
+    const isGems = selection.kind === "item" && selection.item.currency === "GEMS";
+    const unitNum =
+      selection.kind === "crop"
+        ? Number(selection.item.sellPriceGold)
         : selection.kind === "feed"
-          ? "feed/buy"
-          : "sell";
+          ? selection.item.bagPriceXu
+          : selection.item.price;
+    const deltaGold = isGems ? 0 : isSell ? unitNum * qty : -(unitNum * qty);
+    const deltaGems = isGems ? -(unitNum * qty) : 0;
+
+    if (mockData) {
+      onBalancePatch?.(deltaGold, deltaGems);
+      onToast?.(isSell ? `✓ Đã bán ${qty} ${selection.item.name}` : `✓ Đã mua ${qty} ${selection.item.name}`);
+      return;
+    }
+
+    const path = selection.kind === "item" ? "buy" : selection.kind === "feed" ? "feed/buy" : "sell";
     const body =
       selection.kind === "item"
-        ? { offerId: selection.item.id, quantity: amount }
+        ? { offerId: selection.item.id, quantity: qty }
         : selection.kind === "feed"
-          ? { type: selection.item.type, bags: amount }
-          : { inventoryItemId: selection.item.id, quantity: amount };
+          ? { type: selection.item.type, bags: qty }
+          : { inventoryItemId: selection.item.id, quantity: qty };
+
     busyRef.current = true;
     setBusy(true);
     setError(null);
-    setMessage(null);
+    onBalancePatch?.(deltaGold, deltaGems);
+
     try {
       await api(`v1/farm-npcs/${path}`, {
         method: "POST",
         headers: { "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify(body),
       });
+      const itemName = selection.item.name;
       setSelection(null);
-      setMessage(
-        selection.kind === "crop" ? "Đã bán nông sản." : "Đã mua thành công.",
-      );
+      onToast?.(isSell ? `✓ Đã bán ${qty} ${itemName}` : `✓ Đã mua ${qty} ${itemName}`);
       onChanged();
-      try {
-        await load();
-      } catch {
-        setOffers([]);
-        setFeed([]);
-        setCrops([]);
-        setError(
-          "Giao dịch đã thành công nhưng chưa tải lại được danh sách, hãy mở lại bảng.",
-        );
-      }
+      await load().catch(() => {
+        setError("Giao dịch đã thành công nhưng chưa tải lại được danh sách.");
+      });
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : "Giao dịch chưa hoàn tất, hãy thử lại.",
-      );
+      // Hoàn lại số dư lạc quan nếu server từ chối
+      onBalancePatch?.(-deltaGold, -deltaGems);
+      setError(cause instanceof ApiError ? cause.message : "Giao dịch chưa hoàn tất, hãy thử lại.");
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   }
 
-  const title = npc === "sau" ? "Chú Sáu" : "Anh Tín";
-  const amount = Number(quantity);
+  const title = npc === "sau" ? "Cửa hàng Chú Sáu" : "Sạp Anh Tín";
   const maximum =
     selection?.kind === "crop"
       ? selection.item.quantity
@@ -184,172 +232,185 @@ export function NpcShopPanel({
             : (selection?.item.price ?? 0),
         );
   const total =
-    Number.isSafeInteger(amount) &&
-    amount > 0 &&
-    (maximum === null || amount <= maximum)
-      ? (unitPrice * BigInt(amount)).toLocaleString("vi-VN")
+    selection && Number.isSafeInteger(qty) && qty > 0 && (maximum === null || qty <= maximum)
+      ? (unitPrice * BigInt(qty)).toLocaleString("vi-VN")
       : null;
-  const currency =
-    selection?.kind === "item" && selection.item.currency === "GEMS"
-      ? "Lượng"
-      : "Xu";
-  const list =
-    npc === "tin"
-      ? crops.map((item) => ({
-          key: item.id,
-          code: item.code,
-          name: item.name,
-          detail: `${BigInt(item.sellPriceGold).toLocaleString("vi-VN")} Xu / món · Có ${item.quantity}`,
-          disabled: !item.isTradeable || BigInt(item.sellPriceGold) <= 0n,
-          select: { kind: "crop", item } as Selection,
-        }))
-      : tab === "items"
-        ? offers.map((item) => ({
-            key: item.id,
-            // id suất bán của shop là mã vật phẩm (seed_*, fert_*…) → dùng luôn làm mã icon
-            code: item.id,
-            name: item.name,
-            detail: `${item.price.toLocaleString("vi-VN")} ${item.currency === "GOLD" ? "Xu" : "Lượng"} · Cấp ${item.unlockLevel}`,
-            disabled: false,
-            select: { kind: "item", item } as Selection,
-          }))
-        : feed.map((item) => ({
-            key: item.type,
-            code: "",
-            name: item.name,
-            detail: `${item.bagPriceXu.toLocaleString("vi-VN")} Xu / bao · ${item.portionsPerBag} phần · Cấp ${item.unlockLevel}`,
-            disabled: false,
-            select: { kind: "feed", item } as Selection,
-          }));
+  const isGems = selection?.kind === "item" && selection.item.currency === "GEMS";
+  const unlockLv = selection && selection.kind !== "crop" ? selection.item.unlockLevel : 1;
+  const isLocked = selection !== null && selection.kind !== "crop" && level < unlockLv;
+
+  const currentItems = cat === "seed" ? seeds : cat === "fert" ? ferts : [];
+
+  const footer = selection ? (
+    <DetailBar
+      icon={
+        <ItemIcon
+          code={
+            selection.kind === "feed"
+              ? feedCode(selection.item)
+              : selection.kind === "crop"
+                ? selection.item.code
+                : offerCode(selection.item)
+          }
+          type={selection.kind === "crop" ? "CROP" : selection.kind === "feed" ? "ANIMAL_FEED" : selection.item.type}
+          size={44}
+        />
+      }
+      name={selection.item.name}
+      meta={
+        selection.kind === "feed"
+          ? `${selection.item.bagPriceXu.toLocaleString("vi-VN")} Xu/bao · ${selection.item.portionsPerBag} phần`
+          : selection.kind === "crop"
+            ? `Có ${selection.item.quantity} · ${unitPrice.toLocaleString("vi-VN")} Xu/món`
+            : `${unitPrice.toLocaleString("vi-VN")} ${isGems ? "Ngọc" : "Xu"} · Mở ở Lv ${selection.item.unlockLevel}`
+      }
+      qty={qty}
+      maxQty={maximum}
+      onQty={setQty}
+      total={
+        total ? (
+          <>
+            {isGems ? <Icon.gem /> : <Icon.coin />} {total}
+          </>
+        ) : undefined
+      }
+      actionLabel={busy ? "Đang xử lý…" : isLocked ? `Cần Lv ${unlockLv}` : selection.kind === "crop" ? "Bán" : "Mua"}
+      actionDisabled={busy || isLocked}
+      onAction={() => void transact()}
+    />
+  ) : (
+    <div className="gpn-foot-hint">
+      {npc === "sau" ? "Chọn một món hàng để xem giá và mua." : "Chọn nông sản trong túi để bán cho Anh Tín."}
+    </div>
+  );
 
   return (
-    <Sheet title={title} onClose={onClose}>
-      <p>
-        {npc === "sau"
-          ? "Chú Sáu: Cần giống gì cứ lấy, giá như ngoài chợ nhé!"
-          : "Anh Tín: Có nông sản thì mang qua, anh thu mua nhé!"}
-      </p>
-      <p>
-        <strong>
-          Xu hiện có:{" "}
-          {gold === null ? "—" : BigInt(gold).toLocaleString("vi-VN")}
-        </strong>
-      </p>
-      {npc === "sau" && (
-        <div className="lg-seg" role="group" aria-label="Loại hàng">
-          <button
-            type="button"
-            style={{ minHeight: 44 }}
-            disabled={busy}
-            aria-pressed={tab === "items"}
-            onClick={() => {
-              setTab("items");
-              setSelection(null);
-            }}
-          >
-            Hạt giống & phân
-          </button>
-          <button
-            type="button"
-            style={{ minHeight: 44 }}
-            disabled={busy}
-            aria-pressed={tab === "feed"}
-            onClick={() => {
-              setTab("feed");
-              setSelection(null);
-            }}
-          >
-            Thức ăn chăn nuôi
-          </button>
-        </div>
-      )}
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-      {message && <p role="status">{message}</p>}
-      {loading ? (
-        <p>Đang tải danh sách…</p>
-      ) : list.length === 0 ? (
-        <p>Chưa có mặt hàng nào.</p>
-      ) : (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: "12px 0",
-            padding: 0,
-            display: "grid",
-            gap: 8,
-          }}
-        >
-          {list.map((entry) => (
-            <li
-              key={entry.key}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                padding: "8px 10px",
-                borderRadius: 16,
-                background: "rgba(255,255,255,0.6)",
-              }}
-            >
-              <ItemIcon code={entry.code} type={npc === "tin" ? "CROP" : entry.code ? undefined : "ANIMAL_FEED"} size={38} />
-              <div style={{ flex: 1 }}>
-                <strong>{entry.name}</strong>
-                <div style={{ color: "var(--text-dim)", fontSize: 13 }}>
-                  {entry.detail}
-                  {entry.disabled ? " · Không thể bán" : ""}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ minHeight: 44 }}
-                disabled={busy || entry.disabled}
-                aria-pressed={
-                  selection?.kind === entry.select.kind &&
-                  selection?.item === entry.select.item
-                }
-                onClick={() => choose(entry.select)}
-              >
-                Chọn
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {selection && (
-        <form onSubmit={transact} style={{ display: "grid", gap: 10 }}>
-          <strong>{selection.item.name}</strong>
-          <label className="field">
-            {selection.kind === "feed" ? "Số bao" : "Số lượng"}
-            <input
-              type="number"
-              min={1}
-              max={maximum ?? undefined}
-              step={1}
-              inputMode="numeric"
-              value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
-              disabled={busy}
-            />
-          </label>
-          {total !== null && (
-            <p>
-              Tổng cộng:{" "}
-              <strong>
-                {total} {currency}
-              </strong>
-            </p>
+    <GamePanel
+      title={title}
+      icon={npc === "sau" ? <Icon.shop /> : <Icon.coin />}
+      onClose={onClose}
+      tabs={npc === "tin" ? [{ id: "sell", label: "Bán nông sản", badge: crops.length }] : undefined}
+      tab={npc === "tin" ? "sell" : undefined}
+      footer={footer}
+    >
+      <div className="gpn-shop">
+        <aside className="gpn-shop-side">
+          <div className="gpn-wallet">
+            <div className="gpn-wallet-lv num">Cấp {level}</div>
+            <div className="gpn-wallet-row">
+              <Icon.coin />
+              <b className="num">{gold === null ? "—" : BigInt(gold).toLocaleString("vi-VN")}</b>
+              <span>Xu</span>
+            </div>
+            <div className="gpn-wallet-row">
+              <Icon.gem />
+              <b className="num">{gems.toLocaleString("vi-VN")}</b>
+              <span>Ngọc</span>
+            </div>
+          </div>
+
+          {npc === "sau" && categories.length > 0 && (
+            <nav className="gpn-cats" aria-label="Danh mục cửa hàng">
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={cat === c.id}
+                  onClick={() => {
+                    setCat(c.id);
+                    setSelection(null);
+                  }}
+                >
+                  <span aria-hidden>{c.icon}</span>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            </nav>
           )}
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Đang xử lý…" : selection.kind === "crop" ? "Bán" : "Mua"}
-          </button>
-        </form>
-      )}
-    </Sheet>
+        </aside>
+
+        <div className="gpn-shop-main">
+          {error && (
+            <div className="gpn-alert" role="alert">
+              {error}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="gpn-empty">Đang bày hàng lên sạp…</div>
+          ) : npc === "tin" ? (
+            crops.length === 0 ? (
+              <div className="gpn-empty">Trong túi chưa có nông sản nào để bán.</div>
+            ) : (
+              <div className="gpn-grid">
+                {crops.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    icon={<ItemIcon code={item.code} type="CROP" size={46} />}
+                    name={item.name}
+                    sub={
+                      <>
+                        <Icon.coin /> {BigInt(item.sellPriceGold).toLocaleString("vi-VN")}
+                      </>
+                    }
+                    count={item.quantity}
+                    selected={selection?.kind === "crop" && selection.item.id === item.id}
+                    disabled={!item.isTradeable || BigInt(item.sellPriceGold) <= 0n}
+                    onClick={() => choose({ kind: "crop", item })}
+                  />
+                ))}
+              </div>
+            )
+          ) : cat === "feed" ? (
+            <div className="gpn-grid">
+              {feed.map((item) => {
+                const code = feedCode(item);
+                return (
+                  <ItemCard
+                    key={item.type}
+                    icon={<ItemIcon code={code} type="ANIMAL_FEED" size={46} />}
+                    name={item.name}
+                    sub={
+                      <>
+                        <Icon.coin /> {item.bagPriceXu.toLocaleString("vi-VN")}
+                      </>
+                    }
+                    owned={bagCounts[code]}
+                    lockedLevel={level < item.unlockLevel ? item.unlockLevel : undefined}
+                    selected={selection?.kind === "feed" && selection.item.type === item.type}
+                    onClick={() => choose({ kind: "feed", item })}
+                  />
+                );
+              })}
+            </div>
+          ) : currentItems.length === 0 ? (
+            <div className="gpn-empty">Chưa có mặt hàng nào trong mục này.</div>
+          ) : (
+            <div className="gpn-grid">
+              {currentItems.map((item) => {
+                const code = offerCode(item);
+                return (
+                  <ItemCard
+                    key={item.id}
+                    icon={<ItemIcon code={code} type={item.type} size={46} />}
+                    name={item.name}
+                    sub={
+                      <>
+                        {item.currency === "GEMS" ? <Icon.gem /> : <Icon.coin />}{" "}
+                        {item.price.toLocaleString("vi-VN")}
+                      </>
+                    }
+                    owned={bagCounts[code]}
+                    lockedLevel={level < item.unlockLevel ? item.unlockLevel : undefined}
+                    selected={selection?.kind === "item" && selection.item.id === item.id}
+                    onClick={() => choose({ kind: "item", item })}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </GamePanel>
   );
 }

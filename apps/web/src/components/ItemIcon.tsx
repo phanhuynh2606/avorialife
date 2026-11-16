@@ -1,50 +1,99 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- icon tĩnh nhỏ trong public/icons */
 import React from "react";
 
-// Hình cây theo loại (dùng chung cho gói hạt và nông sản)
-const CROP: Record<string, string> = {
-  wheat: "🌾", carrot: "🥕", corn: "🌽", tomato: "🍅", strawberry: "🍓", potato: "🥔", watermelon: "🍉", peanut: "🥜",
-  sunflower: "🌻", onion: "🧅", aloe: "🪴", pumpkin: "🎃", chili: "🌶️", sugarcane: "🎋", rose: "🌹",
+// Ảnh đại diện cho từng loại cây / quả theo khóa (dùng chung cho gói hạt và nông sản thu hoạch)
+const CROP_IMG: Record<string, string> = {
+  wheat: "/icons/crops/item_lua_mi.webp",
+  carrot: "/icons/crops/carrot_item.webp",
+  corn: "/icons/crops/corn_item.webp",
+  tomato: "/icons/crops/item_ca_chua.webp",
+  strawberry: "/icons/crops/strawberry_item.webp",
+  potato: "/icons/crops/potato_item.webp",
+  watermelon: "/icons/crops/watermelon_item.webp",
+  peanut: "/icons/crops/item_lac.webp",
+  sunflower: "/icons/crops/sunflower_item.webp",
+  onion: "/icons/crops/item_hanh_tim.webp",
+  pumpkin: "/icons/crops/pumpkin_item.webp",
+  chili: "/icons/crops/chili_item.webp",
+  sugarcane: "/icons/crops/item_mia.webp",
+  rose: "/icons/crops/item_hoa_hong.webp",
+  apple: "/icons/crops/tree_fruit_apple.webp",
+  orange: "/icons/crops/tree_fruit_orange.webp",
+  golden_fruit: "/icons/crops/item_vu_sua.webp",
+  golden: "/icons/crops/item_vu_sua.webp",
 };
+
+// Ảnh vật tư nông nghiệp & thức ăn chăn nuôi theo đúng code
+const ITEM_IMG: Record<string, string> = {
+  fert_basic: "/icons/farming/item_phan_chuong.webp",
+  fert_premium: "/icons/farming/item_fertilizer.webp",
+  feed_chicken: "/icons/farming/good_feed_chicken.webp",
+  feed_cow: "/icons/farming/good_feed_cow.webp",
+  feed_pig: "/icons/farming/good_feed_pig.webp",
+  feed_fish: "/icons/farming/item_moi_cau.webp",
+};
+
+// Ảnh dự phòng theo nhóm vật phẩm
+const TYPE_IMG: Record<string, string> = {
+  ANIMAL_FEED: "/icons/farming/good_feed_chicken.webp",
+  FASHION: "/icons/items/item_ao_ba_ba.webp",
+  TOOL: "/icons/items/tool_axe.webp",
+  FOOD: "/icons/items/food_banh_xeo.webp",
+  MATERIAL: "/icons/items/mat_plank.webp",
+};
+
+// Fallback emoji cho cây chưa có file ảnh riêng (vd. aloe, starfruit)
+const CROP_EMOJI: Record<string, string> = {
+  aloe: "🪴",
+  starfruit: "⭐",
+  immortal: "🍑",
+};
+
 // Màu viền gói hạt theo loại để nhìn lướt cũng phân biệt
 const TINT: Record<string, string> = {
   wheat: "#d9a83a", carrot: "#e8762a", corn: "#e3b737", tomato: "#d8352a", strawberry: "#e0405a", potato: "#9a6a3a",
   watermelon: "#3f8f3a", peanut: "#b08350", sunflower: "#e3b737", onion: "#9a5a8a", aloe: "#5f9a6a", pumpkin: "#e98a2a",
-  chili: "#c8302a", sugarcane: "#8fa83a", rose: "#d84a7a",
+  chili: "#c8302a", sugarcane: "#8fa83a", rose: "#d84a7a", apple: "#d8352a", orange: "#e8762a", starfruit: "#e3b737", golden_fruit: "#e3b737",
 };
-const BY_TYPE: Record<string, string> = { ANIMAL_FEED: "🌾", FASHION: "👕", TOOL: "🛠️", FOOD: "🍲", MATERIAL: "📦" };
-// Mã đã có ảnh trong public/icons (xem README ở đó); trống = dùng bản vẽ sẵn
-const IMAGE_ICONS = new Set<string>([]);
 
-const cropOf = (code: string) => code.replace(/^(seed|crop)_/, "");
-export const cropEmoji = (code: string) => CROP[cropOf(code)] ?? "🌱";
+const cropOf = (code: string) => code.replace(/^(seed|crop|tree)_/, "");
+export const cropEmoji = (code: string) => CROP_EMOJI[cropOf(code)] ?? "🌱";
 
 /**
- * Icon vật phẩm dùng chung (túi đồ, bảng ô đất, NPC): hạt giống = gói hạt giấy có chữ "Hạt",
- * nông sản = chính quả/củ trên nền tròn — để hạt và nông sản cùng loại không bị nhầm.
+ * Icon vật phẩm dùng chung (túi đồ, bảng ô đất, NPC):
+ * - Hạt giống (`seed_*`): gói hạt giấy viền màu, in ảnh cây ở giữa và nhãn "Hạt".
+ * - Nông sản / Phân bón / Thức ăn / Dụng cụ: dùng trực tiếp icon .webp trong /icons/<nhóm>/.
  */
 export function ItemIcon({ code, type, size = 40 }: { code: string; type?: string; size?: number }) {
-  if (IMAGE_ICONS.has(code))
-    // eslint-disable-next-line @next/next/no-img-element -- icon tĩnh nhỏ trong public
-    return <img src={`/icons/${code}.webp`} alt="" width={size} height={size} />;
-  const style = { "--sz": `${size}px`, "--tint": TINT[cropOf(code)] ?? "#8a6a48" } as React.CSSProperties;
-  if (code.startsWith("seed_") || type === "SEED")
+  const key = cropOf(code);
+  const cropSrc = CROP_IMG[key];
+  const style = { "--sz": `${size}px`, "--tint": TINT[key] ?? "#8a6a48" } as React.CSSProperties;
+
+  if (code.startsWith("seed_") || type === "SEED") {
     return (
       <span className="ii-seed" style={style} aria-hidden>
-        <span className="ii-art">{cropEmoji(code)}</span>
+        <span className="ii-art">
+          {cropSrc ? <img src={cropSrc} alt="" draggable={false} /> : cropEmoji(code)}
+        </span>
         <span className="ii-tag">Hạt</span>
       </span>
     );
-  if (code.startsWith("crop_") || type === "CROP")
+  }
+
+  const directSrc = ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""];
+  if (directSrc) {
     return (
-      <span className="ii-crop" style={style} aria-hidden>
-        {cropEmoji(code)}
+      <span className="ii-img" style={style} aria-hidden>
+        <img src={directSrc} alt="" width={size} height={size} draggable={false} />
       </span>
     );
+  }
+
   return (
     <span className="ii-crop plain" style={style} aria-hidden>
-      {BY_TYPE[type ?? ""] ?? "📦"}
+      {cropEmoji(code)}
     </span>
   );
 }

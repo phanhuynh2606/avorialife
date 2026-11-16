@@ -1,10 +1,13 @@
 "use client";
 
-// HUD trang chơi (task 19): trạng thái (tên, cấp, XP, Thể lực, Xu) ở 2 góc trên, Tab Bar ở giữa đáy, chat góc trái dưới.
-// HUD chỉ đọc số từ API và gửi lệnh qua bridge, không tự tính luật game. Giao diện theo Liquid Glass (bộ Figma iOS 27).
-import React, { useEffect, useState } from "react";
+// HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
+// cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
+import React, { useEffect, useRef, useState } from "react";
+import { GiHouse } from "./icons";
 import type { GameBridge, Quality } from "@avoria/game-client";
-import { AlertDialog, Segmented, Sheet, Slider, TabBar } from "./ui";
+import { AlertDialog, GamePanel, Segmented } from "./ui";
+import { Icon, type IconName } from "./icons";
+import { PlusIcon } from "./svgIcons";
 
 export type Profile = {
   /** ID công khai tự sinh lúc đăng ký, bạn bè dùng để tìm và thăm vườn */
@@ -16,59 +19,109 @@ export type Profile = {
   energy: number;
   maxEnergy: number;
   gold: string;
+  gems: number;
 };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const QUALITIES = ["Thấp", "Trung", "Cao"] as const satisfies readonly Quality[];
-// Giờ Việt Nam (UTC+7) dạng số thực, khớp đồng hồ ánh sáng của cảnh
+// Giờ Việt Nam (UTC+7) dạng số thực, khớp đồng hồ ánh sáng của cảnh (ngày/đêm theo giờ thật, không có nút bật tắt)
 const vnHour = () => (Date.now() / 3_600_000 + 7) % 24;
-const hhmm = (h: number) =>
-  `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60) % 60).padStart(2, "0")}`;
+const hhmm = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`;
+const isNight = (h: number) => h < 5.5 || h >= 18.5;
 
-/** Thanh đo dùng rãnh Slider của kit (6 px, bo 3). */
-function Meter({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      style={{ height: 6, borderRadius: 3, background: "rgba(120,120,120,0.2)", overflow: "hidden" }}
-    >
-      <div style={{ width: `${pct}%`, height: "100%", borderRadius: 3, background: color, transition: "width 0.4s" }} />
-    </div>
-  );
-}
+// Mẹo chơi chạy ở dải trên giữa (lấy theo Cẩm Nang, trang 27)
+const TIPS = [
+  "Gieo xong đất ẩm sẵn, chỉ cần tưới khi đất khô lại giữa chừng.",
+  "Cây chín quá 24 giờ không thu sẽ héo, nhớ ghé vườn mỗi ngày.",
+  "Mang nông sản ra sạp Anh Tín để đổi lấy Xu.",
+  "Từ Cấp 5 dùng nút ⚡ Làm nhanh để thu, chăm, gieo cả vườn.",
+  "Phân bón rút ngắn thời gian còn lại của cây, mua ở tiệm Chú Sáu.",
+  "Trời tối theo giờ thật Việt Nam, đèn đường tự bật lúc chiều tối.",
+];
 
 const corner: React.CSSProperties = { position: "absolute", pointerEvents: "auto" };
-const TABS = [
-  { id: "garden", symbol: "🌿", label: "Vườn" },
-  { id: "bag", symbol: "🎒", label: "Túi đồ" },
-  { id: "settings", symbol: "⚙️", label: "Cài đặt" },
-];
+
+/** Nút tròn có icon + nhãn + chấm số (cột tính năng). */
+function RoundBtn({ icon, label, badge, big, onClick }: { icon: IconName; label: string; badge?: number | string; big?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={`hb${big ? " big" : ""}`} onClick={onClick} aria-label={label}>
+      <span className="hb-ic">{React.createElement(Icon[icon])}</span>
+      {badge ? <b className="hb-badge">{badge}</b> : null}
+      <small>{label}</small>
+    </button>
+  );
+}
 
 export function Hud({
   profile,
   bridge,
-  inventoryOpen,
   onInventory,
   onLogout,
+  onShop,
+  onSell,
+  onQuests,
+  onGifts,
+  onFriends,
+  onOrders,
+  onMail,
+  onKitchen,
+  onMarket,
+  questBadge,
+  giftBadge,
+  friendBadge,
+  orderBadge,
+  mailBadge,
+  visiting,
+  onGoHome,
 }: {
   profile: Profile;
   bridge: GameBridge;
-  inventoryOpen: boolean;
   onInventory: () => void;
   onLogout: () => void;
+  /** Cửa hàng Chú Sáu */
+  onShop: () => void;
+  /** Nút + cạnh Xu: sạp Anh Tín bán nông sản lấy Xu */
+  onSell: () => void;
+  onQuests?: () => void;
+  onGifts?: () => void;
+  onFriends?: () => void;
+  onOrders?: () => void;
+  onMail?: () => void;
+  onKitchen?: () => void;
+  onMarket?: () => void;
+  questBadge?: number;
+  giftBadge?: number;
+  friendBadge?: number;
+  orderBadge?: number;
+  mailBadge?: number;
+  visiting?: { username: string; displayName: string; level: number } | null;
+  onGoHome?: () => void;
 }) {
   const [settings, setSettings] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [quality, setQuality] = useState<Quality>("Trung");
-  const [hour, setHour] = useState(vnHour);
+  const [clock, setClock] = useState(vnHour);
   const [renderer, setRenderer] = useState("…");
   const [fps, setFps] = useState(0);
+  const [tip, setTip] = useState(0);
+  const [tipOn, setTipOn] = useState(true);
+  const [chatOpen, setChatOpen] = useState(true);
+  const chatRef = useRef<HTMLElement | null>(null);
   const lowEnergy = profile.energy < 20;
+  const xpPct = Math.min(100, (Number(profile.currentXp) / Math.max(1, profile.xpToNextLevel)) * 100);
+
+  useEffect(() => {
+    const el = chatRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () => document.documentElement.style.setProperty("--chat-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty("--chat-h");
+    };
+  }, [chatOpen]);
 
   useEffect(
     () =>
@@ -78,116 +131,140 @@ export function Hud({
       }),
     [bridge],
   );
-
-  const current = settings ? "settings" : inventoryOpen ? "bag" : "garden";
-  const select = (id: string) => {
-    setSettings(id === "settings");
-    if (id === "bag") onInventory();
-  };
+  useEffect(() => {
+    const id = setInterval(() => setClock(vnHour()), 20_000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!tipOn) return;
+    const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 9000);
+    return () => clearInterval(id);
+  }, [tipOn]);
 
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {/* Trái trên: nhân vật, cấp, XP */}
-      <section
-        className="panel"
-        style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)", width: "min(280px, 46vw)", padding: 10 }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            aria-label={`Cấp ${profile.level}`}
-            className="num"
-            style={{
-              flex: "0 0 40px",
-              height: 40,
-              borderRadius: 100,
-              display: "grid",
-              placeItems: "center",
-              background: "var(--xp)",
-              color: "#2b1d06",
-              fontWeight: 700,
-            }}
-          >
-            {profile.level}
+      {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
+      <section className="hd2-left" style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)" }}>
+        <div className="hd2-res">
+          <span className="pill" title="Xu">
+            <i className="ic coin"><Icon.coin /></i>
+            <b className="num">{fmt(Number(profile.gold))}</b>
+            <button type="button" className="plus" aria-label="Bán nông sản lấy Xu" title="Bán nông sản lấy Xu" onClick={onSell}>
+              <PlusIcon />
+            </button>
+          </span>
+          <span className="pill" title="Ngọc">
+            <i className="ic gem"><Icon.gem /></i>
+            <b className="num">{fmt(profile.gems)}</b>
+          </span>
+          <span className={`pill${lowEnergy ? " low" : ""}`} title="Thể lực">
+            <i className="ic energy"><Icon.energy /></i>
+            <b className="num">
+              {profile.energy}
+              <small>/{profile.maxEnergy}</small>
+            </b>
+          </span>
+        </div>
+        <div className="hd2-me">
+          <div className="hd2-ava" aria-hidden>
+            <Icon.avatar className="hd2-ava-img" />
+            <Icon.avatarFrame className="hd2-ava-frame" />
+            <b className="hd2-lv num" aria-label={`Cấp ${profile.level}`}>
+              {profile.level}
+            </b>
           </div>
-          <div style={{ minWidth: 0, flex: 1, display: "grid", gap: 4 }}>
-            <strong style={{ fontSize: 15, fontWeight: 590, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {profile.displayName}{" "}
-              <span className="num" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-dim)" }}>ID {profile.username}</span>
-            </strong>
-            <Meter value={Number(profile.currentXp)} max={profile.xpToNextLevel} color="var(--xp)" label="Kinh nghiệm" />
-            <span className="num" style={{ fontSize: 12, color: "var(--text-dim)" }}>
-              {fmt(Number(profile.currentXp))}/{fmt(profile.xpToNextLevel)} XP
+          <div className="hd2-meta">
+            <div className="hd2-xp" role="meter" aria-label="Kinh nghiệm" aria-valuenow={Number(profile.currentXp)} aria-valuemin={0} aria-valuemax={profile.xpToNextLevel}>
+              <i style={{ width: `${xpPct}%` }} />
+              <span className="num">
+                <Icon.xp className="hd2-xp-ic" />
+                {fmt(Number(profile.currentXp))}/{fmt(profile.xpToNextLevel)}
+              </span>
+            </div>
+            <div className="hd2-loc-row">
+              <span className="hd2-loc">
+                <Icon.place /> {visiting ? `Vườn của ${visiting.displayName}` : `${profile.displayName} · Vườn nhà`}
+              </span>
+              {visiting && onGoHome && (
+                <button type="button" className="hd2-home" onClick={onGoHome} aria-label="Về nhà">
+                  <GiHouse aria-hidden /> Về nhà
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Trên giữa: dải mẹo */}
+      {tipOn && (
+        <div className="hd2-tip" style={{ ...corner, top: "calc(var(--safe-top) + 2px)", left: "50%", translate: "-50% 0" }}>
+          <span className="tag">
+            <Icon.tip /> Bạn có biết?
+          </span>
+          <span key={tip} className="txt">
+            {TIPS[tip]}
+          </span>
+          <button type="button" aria-label="Tắt mẹo" onClick={() => setTipOn(false)}>
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Cột phải (gom trên + dưới chung flex cột để không bao giờ đè nhau trên màn hình thấp; giữa xuyên chuột) */}
+      <div className="hd2-rcol" style={{ top: "var(--safe-top)", right: "var(--safe-right)", bottom: "calc(var(--safe-bottom) + 8px)" }}>
+        <section className="hd2-right">
+          <div className="hd2-sys">
+            <span className={`hd2-clock num${isNight(clock) ? " night" : ""}`} title="Giờ Việt Nam: trời sáng tối theo giờ thật">
+              <Icon.clock className="hd2-clock-ic" /> {hhmm(clock)}
             </span>
+            <button type="button" className="sq" aria-label="Hộp thư" onClick={() => onMail?.()}>
+              <Icon.mail />
+              {mailBadge ? <b className="hb-badge">{mailBadge}</b> : null}
+            </button>
+            <button type="button" className="sq" aria-label="Cài đặt" onClick={() => setSettings(true)}>
+              <Icon.settings />
+            </button>
           </div>
-        </div>
-      </section>
-
-      {/* Phải trên: Thể lực và Xu */}
-      <section
-        className="panel"
-        style={{
-          ...corner,
-          top: "var(--safe-top)",
-          right: "var(--safe-right)",
-          width: "min(220px, 44vw)",
-          padding: "10px 14px",
-          display: "grid",
-          gap: 8,
-        }}
-      >
-        <div style={{ display: "grid", gap: 4 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-            <span>⚡ Thể lực</span>
-            <span className="num" style={{ color: lowEnergy ? "var(--danger)" : undefined }}>
-              {profile.energy}/{profile.maxEnergy}
-            </span>
+          <div className="hd2-col">
+            <RoundBtn icon="quests" label="Nhiệm vụ" badge={questBadge || undefined} onClick={() => onQuests?.()} />
+            <RoundBtn icon="gifts" label="Quà" badge={giftBadge || undefined} onClick={() => onGifts?.()} />
           </div>
-          <Meter
-            value={profile.energy}
-            max={profile.maxEnergy}
-            color={lowEnergy ? "var(--danger)" : "var(--energy)"}
-            label="Thể lực"
-          />
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-          <span>🪙 Xu</span>
-          <strong className="num" style={{ color: "var(--gold)" }}>
-            {fmt(Number(profile.gold))}
-          </strong>
-        </div>
-      </section>
+        </section>
 
-      {/* Trái dưới, trên Tab Bar: chat (mở khi có Zone Gateway, task 20/21) */}
-      <section
-        className="panel"
-        style={{
-          ...corner,
-          left: "var(--safe-left)",
-          bottom: "calc(var(--safe-bottom) + 74px)",
-          width: "min(320px, 60vw)",
-          padding: 8,
-          display: "grid",
-          gap: 6,
-        }}
-      >
-        <div style={{ fontSize: 13, color: "var(--text-dim)", padding: "0 8px" }}>💬 Chat khu vực sẽ mở khi ra phố</div>
-        <div className="field">
-          <input disabled placeholder="Nhập tin nhắn…" aria-label="Tin nhắn chat" style={{ minHeight: 40, fontSize: 15 }} />
-        </div>
-      </section>
-
-      {/* Giữa đáy: Tab Bar */}
-      <div style={{ ...corner, left: "50%", bottom: "var(--safe-bottom)", translate: "-50% 0" }}>
-        <TabBar tabs={TABS} current={current} onSelect={select} />
+        <section className="hd2-col hd2-main">
+          <RoundBtn icon="friends" label="Bạn bè" badge={friendBadge || undefined} onClick={() => onFriends?.()} />
+          <RoundBtn icon="bag" label="Túi" onClick={onInventory} />
+          <RoundBtn icon="orders" label="Đơn hàng" badge={orderBadge || undefined} onClick={() => onOrders?.()} />
+          <RoundBtn icon="kitchen" label="Bếp" onClick={() => onKitchen?.()} />
+          <RoundBtn icon="market" label="Chợ trời" onClick={() => onMarket?.()} />
+          <RoundBtn icon="shop" label="Cửa hàng" big onClick={onShop} />
+        </section>
       </div>
 
+      {/* Trái dưới: chat có nút thu gọn, tự báo chiều cao --chat-h để BatchBar không bị đè */}
+      <section ref={chatRef} className={`hd2-chat${chatOpen ? "" : " collapsed"}`} style={{ ...corner, left: "var(--safe-left)", bottom: "var(--safe-bottom)" }}>
+        <div className="hd2-chat-head">
+          <span className="line dim">
+            <Icon.chat /> {chatOpen ? "Chat khu vực sẽ mở khi ra phố" : "Chat khu vực"}
+          </span>
+          <button
+            type="button"
+            className="hd2-chat-tgl"
+            aria-expanded={chatOpen}
+            aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
+            onClick={() => setChatOpen((v) => !v)}
+          >
+            {chatOpen ? "▾" : "▴"}
+          </button>
+        </div>
+        {chatOpen && <input disabled placeholder="Nhập tin nhắn…" aria-label="Tin nhắn chat" />}
+      </section>
+
       {settings && (
-        <Sheet title="Cài đặt" onClose={() => setSettings(false)}>
+        <GamePanel title="Cài đặt" icon={<Icon.settings />} onClose={() => setSettings(false)} size="sm">
           <div style={{ display: "grid", gap: 18 }}>
             <div style={{ display: "grid", gap: 8 }}>
-              <div className="field">
-                <label>Đồ họa</label>
-              </div>
+              <b className="gpn-label">Đồ họa</b>
               <Segmented
                 label="Mức đồ họa"
                 value={quality}
@@ -198,34 +275,14 @@ export function Hud({
                 }}
               />
             </div>
-            <div style={{ display: "grid", gap: 4 }}>
-              <div className="field">
-                <label>Xem thử ánh sáng lúc {hhmm(hour)} (tự về giờ thật sau 1 phút)</label>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 16px" }}>
-                <span aria-hidden style={{ color: "var(--text-dim)" }}>🌙</span>
-                <Slider
-                  label="Giờ trong ngày"
-                  value={hour}
-                  min={0}
-                  max={23.75}
-                  step={0.25}
-                  onChange={(h) => {
-                    setHour(h);
-                    bridge.send({ type: "setHour", hour: h });
-                  }}
-                />
-                <span aria-hidden style={{ color: "var(--text-dim)" }}>☀️</span>
-              </div>
-            </div>
-            <div className="num" style={{ fontSize: 12, color: "var(--text-dim)", overflowWrap: "anywhere", padding: "0 16px" }}>
+            <div className="num" style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}>
               {renderer} · {fps} FPS
             </div>
-            <button className="btn" style={{ color: "var(--danger)" }} onClick={() => setConfirmLogout(true)}>
+            <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>
               Đăng xuất
             </button>
           </div>
-        </Sheet>
+        </GamePanel>
       )}
 
       {confirmLogout && (

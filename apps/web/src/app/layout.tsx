@@ -29,7 +29,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi">
-      <body className={font.className}>{children}</body>
+      {/* tiện ích trình duyệt (dịch, chặn quảng cáo…) hay gắn thuộc tính lạ vào body trước khi React chạy: bỏ qua lệch thuộc tính ở đúng thẻ này */}
+      <body className={font.className} suppressHydrationWarning>{children}</body>
     </html>
   );
 }

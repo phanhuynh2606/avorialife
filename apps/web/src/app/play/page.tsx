@@ -1,5 +1,6 @@
 "use client";
 
+import { BatchBar } from "../../components/BatchBar";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,16 @@ import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { InventoryPanel } from "../../components/InventoryPanel";
 import { NpcShopPanel } from "../../components/NpcShopPanel";
-import { api, ApiError, logout, refreshSession } from "../../lib/api";
+import { GiftPanel, type RetentionData } from "../../components/GiftPanel";
+import { QuestPanel, countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../../components/QuestPanel";
+import { FriendsPanel, countFriendInvites, type FriendsData, type VisitFarmData } from "../../components/FriendsPanel";
+import { OrdersPanel, countDeliverableOrders, type OrdersBoardData } from "../../components/OrdersPanel";
+import { BarnPanel } from "../../components/BarnPanel";
+import { KitchenPanel } from "../../components/KitchenPanel";
+import { MarketPanel } from "../../components/MarketPanel";
+import { TutorialOverlay } from "../../components/TutorialOverlay";
+import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
+import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
 import type { Appearance, Outfit } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
@@ -23,8 +33,8 @@ const GameCanvas = dynamic(
 );
 
 type Me = {
-  player: Omit<Profile, "gold">;
-  wallet: { gold: string } | null;
+  player: Omit<Profile, "gold" | "gems">;
+  wallet: { gold: string; gems: number } | null;
   character: { appearanceSetAt: string | null; appearance: Appearance | null; outfit: Outfit } | null;
   home: { houseLevel: number } | null;
 };
@@ -34,8 +44,28 @@ export default function PlayPage() {
   const bridge = useMemo(createGameBridge, []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [inventory, setInventory] = useState(false);
   const [npc, setNpc] = useState<"sau" | "tin" | null>(null);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [questOpen, setQuestOpen] = useState(false);
+  const [tutorial, setTutorial] = useState<DailyQuestResponse["tutorial"] | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialIntro, setTutorialIntro] = useState(false);
+  const tutorialSeen = useRef("");
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [kitchenOpen, setKitchenOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
+  const [barnOpen, setBarnOpen] = useState<"CHICKEN" | "COW" | "PIG" | null>(null);
+  const [giftBadge, setGiftBadge] = useState(0);
+  const [questBadge, setQuestBadge] = useState(0);
+  const [friendBadge, setFriendBadge] = useState(0);
+  const [orderBadge, setOrderBadge] = useState(0);
+  const [mailBadge, setMailBadge] = useState(0);
+  const [visiting, setVisiting] = useState<VisitFarmData | null>(null);
+  const visitingRef = useRef<VisitFarmData | null>(null);
   const [guest, setGuest] = useState(false);
   const [farm, setFarm] = useState<{ plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number } | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
@@ -58,11 +88,33 @@ export default function PlayPage() {
     bridge.send({ type: "setFarm", plots: value.plots, unlocked: value.plots.length, trees: value.trees, serverNow: new Date(Date.now() + value.offset).toISOString() });
   }, [bridge]);
 
+  const sendVisitFarm = useCallback((visit: VisitFarmData) => {
+    const offset = farmRef.current?.offset ?? 0;
+    bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: [], serverNow: new Date(Date.now() + offset).toISOString() });
+  }, [bridge]);
+
   // vẽ trước kết quả thao tác lên ô (chờ server ~1 giây mới thấy là chậm); lần tải lại sau sẽ ghi đè bằng dữ liệu thật
   const patchPlot = useCallback((plotIndex: number, patch: Partial<FarmPlotView>) => {
+    const curVisit = visitingRef.current;
+    if (curVisit) {
+      const nextVisit = { ...curVisit, plots: curVisit.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) };
+      visitingRef.current = nextVisit;
+      setVisiting(nextVisit);
+      sendVisitFarm(nextVisit);
+      return;
+    }
     const cur = farmRef.current;
     if (!cur) return;
     const next = { ...cur, plots: cur.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) };
+    farmRef.current = next;
+    setFarm(next);
+    sendFarm(next);
+  }, [sendFarm, sendVisitFarm]);
+
+  const patchPlots = useCallback((patches: Map<number, Partial<FarmPlotView>>) => {
+    const cur = farmRef.current;
+    if (!cur) return;
+    const next = { ...cur, plots: cur.plots.map((p) => ({ ...p, ...patches.get(p.plotIndex) })) };
     farmRef.current = next;
     setFarm(next);
     sendFarm(next);
@@ -79,7 +131,7 @@ export default function PlayPage() {
     const value = { plots: plots.plots, trees: trees.trees, items: inventoryData.bag.items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
     farmRef.current = value;
     setFarm(value);
-    sendFarm(value);
+    if (!visitingRef.current) sendFarm(value);
   }, [sendFarm]);
 
   // Ngoại hình + trang phục thật cho nhân vật trong cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
@@ -93,7 +145,7 @@ export default function PlayPage() {
       const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
       setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
-      setProfile({ ...me.player, gold: me.wallet?.gold ?? "0" });
+      setProfile({ ...me.player, gold: me.wallet?.gold ?? "0", gems: me.wallet?.gems ?? 0 });
       setError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401)
@@ -102,12 +154,129 @@ export default function PlayPage() {
     }
   }, [router]);
 
+  const refreshBadges = useCallback(async () => {
+    const [ret, daily, weekly, friendsRes, ordersRes, mailRes, invRes] = await Promise.all([
+      api<RetentionData>("v1/retention").catch(() => null),
+      api<DailyQuestResponse>("v1/quests").catch(() => null),
+      api<WeeklyQuestResponse>("v1/quests/weekly").catch(() => null),
+      api<FriendsData>("v1/friends").catch(() => null),
+      api<OrdersBoardData>("v1/orders").catch(() => null),
+      api<MailView[]>("v1/mail").catch(() => null),
+      api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
+    ]);
+    if (ret) setGiftBadge(ret.login.claimable ? 1 : 0);
+    if (daily) setTutorial(daily.tutorial);
+    if (daily || weekly) setQuestBadge(countDailyClaimable(daily) + countWeeklyClaimable(weekly));
+    if (friendsRes) setFriendBadge(countFriendInvites(friendsRes));
+    if (ordersRes) {
+      const counts: Record<string, number> = {};
+      for (const it of invRes?.bag.items ?? farmRef.current?.items ?? []) {
+        counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
+      }
+      setOrderBadge(countDeliverableOrders(ordersRes, counts));
+    }
+    if (mailRes) setMailBadge(countUnclaimedMail(mailRes));
+  }, []);
+
+  const enterVisit = useCallback((visit: VisitFarmData) => {
+    visitingRef.current = visit;
+    setVisiting(visit);
+    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
+    sendVisitFarm(visit);
+  }, [sendVisitFarm]);
+
+  const goHome = useCallback(() => {
+    visitingRef.current = null;
+    setVisiting(null);
+    setSelectedPlot(null);
+    if (farmRef.current) sendFarm(farmRef.current);
+  }, [sendFarm]);
+
   // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh.
   // shortcut: chưa có phiên thì vào xem cảnh 3D dạng khách (không HUD), bỏ khi mở chơi thật — trả lại router.replace("/login").
-  const refreshAll = useCallback(async () => { await Promise.all([refreshFarm(), load()]); }, [refreshFarm, load]);
+  const refreshAll = useCallback(async () => {
+    const curVisit = visitingRef.current;
+    await Promise.all([
+      refreshFarm(),
+      load(),
+      refreshBadges(),
+      curVisit
+        ? api<VisitFarmData>(`v1/farms/${encodeURIComponent(curVisit.owner.username)}`)
+            .then((next) => {
+              if (visitingRef.current?.owner.username === curVisit.owner.username) {
+                visitingRef.current = next;
+                setVisiting(next);
+                sendVisitFarm(next);
+              }
+            })
+            .catch(() => undefined)
+        : Promise.resolve(),
+    ]);
+  }, [refreshFarm, load, refreshBadges, sendVisitFarm]);
+
+  const activeTutorial = tutorial?.find((q) => !q.claimed);
+  // Tân thủ: chỉ mũi tên vào chỗ cần làm theo bước hiện tại; nhận thưởng xong/không còn bước thì tắt
+  const tutCode = activeTutorial && !activeTutorial.claimable && !visiting ? activeTutorial.code : null;
+  // cây chín theo thời gian, không có lần tải vườn mới: soát lại mỗi 5 giây để mũi tên kịp chuyển sang ô chín
+  const [tutTick, setTutTick] = useState(0);
+  // Đi-tới-rồi-làm: giữ thao tác chờ theo id, cảnh báo walkDone thì chạy (tới nơi) hoặc bỏ (người chơi tự đi chỗ khác)
+  const walkSeq = useRef(0);
+  const walkRuns = useRef(new Map<number, () => void>());
+  // đổi vườn (đi thăm / về nhà): bỏ thao tác đang chờ, không gửi nhầm sang vườn cũ
+  useEffect(() => { walkRuns.current.clear(); }, [visiting?.owner.username]);
+  const walkThen = useCallback((run: () => void, to: Omit<Extract<Parameters<typeof bridge.send>[0], { type: "walkTo" }>, "type" | "id">) => {
+    const id = ++walkSeq.current;
+    walkRuns.current.set(id, run);
+    bridge.send({ type: "walkTo", id, ...to });
+  }, [bridge]);
+  // cảnh 3D dựng lại (ready lần nữa) thì phát lại chỉ dẫn cuối, lệnh cũ gửi lúc chưa có listener đã mất
+  const lastHighlight = useRef<{ type: "highlight"; plotIndex?: number; npc?: "tin" }>({ type: "highlight" });
+  useEffect(() => {
+    if (tutCode !== "tut_harvest") return;
+    const id = setInterval(() => setTutTick((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, [tutCode]);
+  useEffect(() => {
+    const plots = farm?.plots ?? [];
+    const now = Date.now() + (farm?.offset ?? 0);
+    // chỉ ô server đã báo chín (bảng ô mới có nút thu); tới hạn mà chưa READY thì tải lại vườn
+    if (tutCode === "tut_harvest" && !plots.some((p) => p.status === "READY") && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
+      void refreshFarm().catch(() => undefined);
+    const ready = (p: FarmPlotView) => p.status === "READY";
+    const pick =
+      tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
+      : tutCode === "tut_care" ? plots.find((p) => p.status === "GROWING" && (!p.hasWater || p.hasBug || p.hasWeed))
+      : tutCode === "tut_harvest" ? plots.find(ready)
+      : undefined;
+    lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : { type: "highlight" };
+    bridge.send(lastHighlight.current);
+  }, [bridge, farm, tutCode, sceneReady, tutTick, refreshFarm]);
+  useEffect(() => {
+    if (!profile || !tutorial || !activeTutorial) return;
+    const signature = `${profile.username}:${activeTutorial.code}:${activeTutorial.claimable}`;
+    if (tutorialSeen.current === signature) return;
+    const first = !tutorial.some((q) => q.claimed || q.progress > 0);
+    let seen = false;
+    try { seen = localStorage.getItem(`avoria.tutorial.letter.${profile.username}`) === "1"; } catch { /* Trình duyệt có thể chặn storage. */ }
+    setTutorialIntro(first && !seen);
+    tutorialSeen.current = signature;
+    setTutorialOpen(true);
+  }, [profile, tutorial, activeTutorial]);
+
+  const markIntroSeen = useCallback(() => {
+    if (!profile) return;
+    try { localStorage.setItem(`avoria.tutorial.letter.${profile.username}`, "1"); } catch { /* Không chặn người chơi khi storage bị tắt. */ }
+    setTutorialIntro(false);
+  }, [profile]);
 
   useEffect(() => {
-    refreshSession().then((ok) => (ok ? load() : setGuest(true)));
+    // vừa đăng nhập xong (token còn trong bộ nhớ) thì vào luôn; chỉ F5/mở tab mới mới cần refresh bằng cookie
+    setReconnectListener(setReconnecting);
+    (hasSession() ? Promise.resolve(true) : refreshSession())
+      .then((ok) => (ok ? load() : setGuest(true)))
+      // thử lại hết mà máy chủ vẫn không trả lời: màn chờ báo lỗi + nút thử lại, không đá sang chế độ khách
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Không kết nối được máy chủ."));
+    return () => setReconnectListener(null);
   }, [load]);
 
   // Thể lực hồi theo thời gian: cập nhật mỗi phút và khi quay lại tab
@@ -123,11 +292,14 @@ export default function PlayPage() {
 
   useEffect(() => {
     if (!profile || guest) return;
-    const refresh = () => { refreshFarm().catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được nông trại.")); };
+    const refresh = () => {
+      refreshFarm().catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được nông trại."));
+      void refreshBadges();
+    };
     refresh();
     const id = setInterval(refresh, 30_000);
     return () => clearInterval(id);
-  }, [Boolean(profile), guest, refreshFarm]);
+  }, [Boolean(profile), guest, refreshFarm, refreshBadges]);
 
   async function expandPlot() {
     if (buyPlot === null || buyBusyRef.current) return;
@@ -141,21 +313,67 @@ export default function PlayPage() {
 
   const closeInventory = useCallback(() => setInventory(false), []);
   const closeNpc = useCallback(() => setNpc(null), []);
+  const closeGift = useCallback(() => setGiftOpen(false), []);
+  const closeQuest = useCallback(() => setQuestOpen(false), []);
+  const closeFriends = useCallback(() => setFriendsOpen(false), []);
+  const closeOrders = useCallback(() => setOrdersOpen(false), []);
+  const closeMail = useCallback(() => setMailOpen(false), []);
+  const closeModals = useCallback(() => {
+    setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
+    setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
+    setKitchenOpen(false); setMarketOpen(false);
+    setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
+  }, []);
+  const patchBalance = useCallback((deltaGold: number, deltaGems = 0) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const nextGold = BigInt(prev.gold) + BigInt(Math.trunc(deltaGold));
+      return {
+        ...prev,
+        gold: (nextGold < 0n ? 0n : nextGold).toString(),
+        gems: Math.max(0, prev.gems + deltaGems),
+      };
+    });
+  }, []);
 
   useEffect(() => bridge.onEvent((event) => {
-    if (event.type === "ready") setSceneReady(true);
-    if (event.type === "ready" && farmRef.current) sendFarm(farmRef.current);
-    if (!profile) return;
-    if (event.type === "openPlot") { setNpc(null); setInventory(false); setSelectedTree(null); setBuyPlot(null); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
-    if (event.type === "openTree") { setNpc(null); setInventory(false); setSelectedPlot(null); setBuyPlot(null); setSelectedTree(event.code); }
-    if (event.type === "buyPlot") { setNpc(null); setInventory(false); setSelectedPlot(null); setSelectedTree(null); setBuyError(null); setBuyPlot(event.plotIndex); }
-    if (event.type === "openNpc") {
-      setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
-      setInventory(false);
-      // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
-      setNpc((prev) => prev ?? event.npc);
+    if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
+    if (event.type === "walkDone") {
+      const run = walkRuns.current.get(event.id);
+      walkRuns.current.delete(event.id);
+      if (run && event.ok) run();
+      else if (run) setToast("Đã huỷ thao tác vì bạn đi chỗ khác");
     }
-  }), [bridge, profile, sendFarm]);
+    if (event.type === "ready" && (visitingRef.current || farmRef.current)) {
+      if (visitingRef.current) sendVisitFarm(visitingRef.current);
+      else if (farmRef.current) sendFarm(farmRef.current);
+    }
+    if (!profile) return;
+    if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
+    if (event.type === "openTree") {
+      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      closeModals(); setSelectedTree(event.code);
+    }
+    if (event.type === "buyPlot") {
+      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      closeModals(); setBuyError(null); setBuyPlot(event.plotIndex);
+    }
+    if (event.type === "openBarn") {
+      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      closeModals(); setBarnOpen(event.barn);
+    }
+    if (event.type === "openNpc") {
+      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
+      setInventory(false); setGiftOpen(false); setQuestOpen(false);
+      setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
+      setKitchenOpen(false); setMarketOpen(false);
+      // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
+      // Bà Tư: thoại dẫn dắt (chưa có bảng) — tạm mở Nhiệm vụ
+      if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
+      setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
+    }
+  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial]);
 
   return (
     <main
@@ -166,30 +384,143 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
-      <GameCanvas bridge={bridge} appearance={look?.appearance} outfit={look?.outfit} houseLevel={houseLevel} />
+      <GameCanvas
+        bridge={bridge}
+        appearance={look?.appearance}
+        outfit={look?.outfit}
+        houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
+      />
       {profile && (
         <Hud
           profile={profile}
           bridge={bridge}
-          inventoryOpen={inventory}
-          onInventory={() => { setNpc(null); setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null); setInventory(true); }}
+          questBadge={questBadge}
+          giftBadge={giftBadge}
+          friendBadge={friendBadge}
+          orderBadge={orderBadge}
+          mailBadge={mailBadge}
+          visiting={visiting?.owner ?? null}
+          onGoHome={goHome}
+          onInventory={() => { closeModals(); setInventory(true); }}
+          onShop={() => { closeModals(); setNpc("sau"); }}
+          onSell={() => { closeModals(); setNpc("tin"); }}
+          onGifts={() => { closeModals(); setGiftOpen(true); }}
+          onQuests={() => { closeModals(); setQuestOpen(true); }}
+          onFriends={() => { closeModals(); setFriendsOpen(true); }}
+          onOrders={() => { closeModals(); setOrdersOpen(true); }}
+          onMail={() => { closeModals(); setMailOpen(true); }}
+          onKitchen={() => { closeModals(); setKitchenOpen(true); }}
+          onMarket={() => { closeModals(); setMarketOpen(true); }}
           onLogout={async () => {
             await logout();
             router.replace("/login");
           }}
         />
       )}
-      {inventory && <InventoryPanel onClose={closeInventory} />}
-      {/* Đưa Sheet ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
-      {npc && createPortal(
-        <NpcShopPanel key={npc} npc={npc} gold={profile?.gold ?? null} onClose={closeNpc} onChanged={load} />,
+      {!visiting && farm && profile && (
+        <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
+      )}
+      {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
+      {inventory && createPortal(
+        <InventoryPanel
+          onClose={closeInventory}
+          onSell={() => { setInventory(false); setNpc("tin"); }}
+          onPlantSeed={(item) => { setInventory(false); setToast(`Bấm vào ô đất trống để gieo ${item.name}`); }}
+          onUseFertilizer={(item) => { setInventory(false); setToast(`Bấm vào ô đất đang lớn để bón ${item.name}`); }}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onToast={setToast}
+        />,
         document.body,
       )}
-      {farm && selectedPlot !== null && farm.plots.find((p) => p.plotIndex === selectedPlot) && createPortal(
-        <PlotPanel key={selectedPlot} at={plotAt} plot={farm.plots.find((p) => p.plotIndex === selectedPlot)!} items={farm.items} offset={farm.offset} onClose={() => setSelectedPlot(null)} onChanged={refreshAll} onPatch={(patch) => patchPlot(selectedPlot, patch)} onError={setToast} />, document.body,
+      {npc && createPortal(
+        <NpcShopPanel
+          key={npc}
+          npc={npc}
+          level={profile?.level ?? 1}
+          gold={profile?.gold ?? null}
+          gems={profile?.gems ?? 0}
+          onClose={closeNpc}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onBalancePatch={patchBalance}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {giftOpen && createPortal(
+        <GiftPanel
+          onClose={closeGift}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onBalancePatch={(d) => patchBalance(d)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {questOpen && createPortal(
+        <QuestPanel
+          onClose={closeQuest}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {tutorialOpen && activeTutorial && profile && createPortal(
+        <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
+        document.body,
+      )}
+      {friendsOpen && profile && createPortal(
+        <FriendsPanel
+          level={profile.level}
+          onClose={closeFriends}
+          onVisit={enterVisit}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {ordersOpen && profile && createPortal(
+        <OrdersPanel
+          level={profile.level}
+          onClose={closeOrders}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onBalancePatch={(d) => patchBalance(d)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {barnOpen && createPortal(
+        <BarnPanel key={barnOpen} type={barnOpen} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
+          onChanged={() => void refreshAll().catch(() => undefined)} onError={setToast} />,
+        document.body,
+      )}
+      {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {mailOpen && createPortal(
+        <MailPanel
+          onClose={closeMail}
+          onChanged={() => void refreshAll().catch(() => undefined)}
+          onBalancePatch={(d) => patchBalance(d)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
+      {selectedPlot !== null && (visiting?.plots ?? farm?.plots)?.find((p) => p.plotIndex === selectedPlot) && createPortal(
+        <PlotPanel
+          onWalk={(clip, plotIndex, run) => walkThen(run, { clip, plotIndex })}
+          key={`${visiting?.owner.username ?? "home"}-${selectedPlot}`}
+          at={plotAt}
+          plot={(visiting?.plots ?? farm?.plots)!.find((p) => p.plotIndex === selectedPlot)!}
+          items={farm?.items ?? []}
+          offset={farm?.offset ?? 0}
+          visitUsername={visiting?.owner.username}
+          onClose={() => setSelectedPlot(null)}
+          onChanged={refreshAll}
+          onPatch={(patch) => patchPlot(selectedPlot, patch)}
+          onError={setToast}
+        />,
+        document.body,
       )}
       {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
-        <TreePanel key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast} />, document.body,
+        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast} />, document.body,
       )}
       {buyPlot !== null && createPortal(
         <Sheet title="Khai hoang ô đất" onClose={() => setBuyPlot(null)}>
@@ -200,15 +531,20 @@ export default function PlayPage() {
       )}
       {toast && (
         <div key={toast} className="gt" role="alert">
-          <span className="gt-ic">⚠️</span>
-          {toast}
+          <span className="gt-ic">{toast.startsWith("✓") ? "✅" : "⚠️"}</span>
+          {toast.replace(/^✓ /, "")}
         </div>
       )}
+      {reconnecting && <div className="guest-bar" role="status"><span className="guest-ic" aria-hidden>📡</span><div className="guest-txt"><b>Đang kết nối lại máy chủ…</b></div></div>}
       {/* xem dạng khách (chưa có phiên hoặc API tắt lúc mở trang): chừa lối đăng nhập để chơi thật */}
       {guest && (
-        <div className="panel" style={{ position: "absolute", top: 12, left: 12, padding: "8px 12px", display: "flex", gap: 10, alignItems: "center" }}>
-          <span>Đang xem dạng khách</span>
-          <button className="btn btn-primary" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
+        <div className="guest-bar" role="status">
+          <span className="guest-ic" aria-hidden>👀</span>
+          <div className="guest-txt">
+            <b>Đang xem vườn mẫu</b>
+            <small>Đăng nhập để có vườn riêng, gieo trồng và nhận quà tân thủ</small>
+          </div>
+          <button type="button" className="gpn-btn" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
         </div>
       )}
       {/* màn chờ tới khi có hồ sơ người chơi và cảnh 3D đã dựng xong (sự kiện ready) */}

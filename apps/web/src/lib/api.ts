@@ -48,18 +48,38 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
   return body?.data;
 }
 
-/** Xin access token mới bằng cookie refresh; nhiều request 401 cùng lúc chỉ refresh 1 lần. */
+/** Đã có access token trong bộ nhớ (vừa đăng nhập/đăng ký, chuyển trang trong app) thì không cần refresh. */
+export const hasSession = () => accessToken !== null;
+
+// Lỗi mạng (API tạm tắt khi dev khởi động lại, rớt mạng): thử lại vài lần trước khi bỏ, báo trang hiện "đang kết nối lại"
+const REFRESH_RETRIES = 3,
+  REFRESH_RETRY_MS = 1500;
+let onReconnect: ((on: boolean) => void) | null = null;
+export const setReconnectListener = (cb: ((on: boolean) => void) | null) => void (onReconnect = cb);
+
+/**
+ * Xin access token mới bằng cookie refresh; nhiều request 401 cùng lúc chỉ refresh 1 lần.
+ * false = phiên hết thật (server từ chối); vẫn mất kết nối sau mọi lần thử thì ném ApiError status 0.
+ */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= send("v1/auth/refresh", { method: "POST" })
-    .then((d) => {
-      accessToken = d.accessToken;
-      return true;
-    })
-    .catch(() => {
-      accessToken = null;
-      return false;
-    })
+  refreshing ??= (async () => {
+    for (let i = 0; ; i++) {
+      try {
+        accessToken = (await send("v1/auth/refresh", { method: "POST" })).accessToken;
+        return true;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 0) || i >= REFRESH_RETRIES) {
+          if (e instanceof ApiError && e.status === 0) throw e;
+          accessToken = null;
+          return false;
+        }
+        onReconnect?.(true);
+        await new Promise((r) => setTimeout(r, REFRESH_RETRY_MS));
+      }
+    }
+  })()
     .finally(() => {
+      onReconnect?.(false);
       refreshing = null;
     });
   return refreshing;

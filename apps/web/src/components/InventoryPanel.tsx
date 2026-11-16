@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { FOOD_CONFIG } from "@avoria/game-config";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GiCardboardBox, GiMeal, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
 import { api, ApiError } from "../lib/api";
+import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
-import { Sheet } from "./ui";
+import { DetailBar, GamePanel, ItemCard } from "./ui";
 
-type Item = {
+export type InvItem = {
   id: string;
   slot: number;
   code: string;
@@ -13,90 +16,222 @@ type Item = {
   type: string;
   quantity: number;
 };
-type Inventory = { bag: { capacity: number; items: Item[] } };
+export type InventoryData = { bag: { capacity: number; items: InvItem[] } };
 
+interface InventoryPanelProps {
+  onClose: () => void;
+  onSell?: () => void;
+  onPlantSeed?: (item: InvItem) => void;
+  onUseFertilizer?: (item: InvItem) => void;
+  onChanged?: () => void;
+  onToast?: (text: string) => void;
+  mockData?: InventoryData;
+}
 
-/** Túi đồ dạng Sheet: lưới đủ số ô theo sức chứa (ô trống vẫn hiện), dữ liệu đọc thẳng từ API. */
-export function InventoryPanel({ onClose }: { onClose: () => void }) {
-  const [inv, setInv] = useState<Inventory | null>(null);
+type GroupKey = "seed" | "crop" | "fert" | "feed" | "other";
+
+const GROUPS: { key: GroupKey; label: string; icon: React.ReactNode }[] = [
+  { key: "seed", label: "Hạt giống", icon: <GiPlantSeed /> },
+  { key: "crop", label: "Nông sản", icon: <GiWheat /> },
+  { key: "fert", label: "Phân bón", icon: <GiSparkles /> },
+  { key: "feed", label: "Thức ăn", icon: <GiMeal /> },
+  { key: "other", label: "Vật phẩm", icon: <GiCardboardBox /> },
+];
+
+function groupOf(item: InvItem): GroupKey {
+  if (item.type === "SEED" || item.code.startsWith("seed_")) return "seed";
+  if (item.type === "CROP" || item.code.startsWith("crop_")) return "crop";
+  if (item.code.startsWith("fert_")) return "fert";
+  if (item.type === "ANIMAL_FEED" || item.type === "FOOD" || item.code.startsWith("feed_")) return "feed";
+  return "other";
+}
+
+/** Túi đồ dùng khung GamePanel: nhóm theo loại, ô vuông ItemCard, thanh chi tiết ở đáy với nút theo loại. */
+export function InventoryPanel({
+  onClose,
+  onSell,
+  onPlantSeed,
+  onUseFertilizer,
+  onChanged,
+  onToast,
+  mockData,
+}: InventoryPanelProps) {
+  const [inv, setInv] = useState<InventoryData | null>(mockData ?? null);
+  const [selected, setSelected] = useState<InvItem | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => {
+    if (mockData) return;
+    const data = await api<InventoryData>("v1/inventory");
+    setInv(data);
+  }, [mockData]);
 
   useEffect(() => {
-    api<Inventory>("v1/inventory")
-      .then(setInv)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được túi đồ"));
-  }, []);
+    if (mockData) return;
+    load().catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được túi đồ"));
+  }, [load, mockData]);
 
-  const bySlot = new Map(inv?.bag.items.map((i) => [i.slot, i]));
+  const grouped = useMemo(() => {
+    if (!inv) return [];
+    const map = new Map<GroupKey, InvItem[]>();
+    for (const it of inv.bag.items) {
+      if (it.quantity <= 0) continue;
+      const g = groupOf(it);
+      const list = map.get(g) ?? [];
+      list.push(it);
+      map.set(g, list);
+    }
+    return GROUPS.map((g) => ({ ...g, items: map.get(g.key) ?? [] })).filter((g) => g.items.length > 0);
+  }, [inv]);
+
+  async function eat(item: InvItem) {
+    if (busyRef.current) return;
+    if (mockData) {
+      onToast?.(`✓ Đã dùng 1 ${item.name}`);
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ recovered?: number }>("v1/inventory/eat", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ itemCode: item.code }),
+      });
+      onToast?.(res.recovered ? `✓ Hồi +${res.recovered} thể lực` : `✓ Đã dùng ${item.name}`);
+      onChanged?.();
+      await load();
+      setSelected((prev) => {
+        if (!prev) return null;
+        return prev.quantity > 1 ? { ...prev, quantity: prev.quantity - 1 } : null;
+      });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Không thể sử dụng vật phẩm lúc này.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  const rawGain = selected ? FOOD_CONFIG.raw[selected.code] : undefined;
+
+  function renderFooter() {
+    if (!selected) {
+      return <div className="gpn-foot-hint">Chọn một vật phẩm trong túi để xem chi tiết hoặc thao tác.</div>;
+    }
+    const kind = groupOf(selected);
+    const icon = <ItemIcon code={selected.code} type={selected.type} size={44} />;
+    const meta = `Trong túi: ${selected.quantity}`;
+
+    if (kind === "seed") {
+      return (
+        <DetailBar
+          icon={icon}
+          name={selected.name}
+          meta={meta}
+          actionLabel="Gieo"
+          onAction={() => onPlantSeed?.(selected)}
+        />
+      );
+    }
+    if (kind === "crop") {
+      return (
+        <DetailBar
+          icon={icon}
+          name={selected.name}
+          meta={meta}
+          actionLabel="Bán"
+          onAction={() => onSell?.()}
+          extraAction={
+            rawGain
+              ? { label: `Dùng (+${rawGain} Thể lực)`, disabled: busy, onClick: () => void eat(selected) }
+              : undefined
+          }
+        />
+      );
+    }
+    if (kind === "fert") {
+      return (
+        <DetailBar
+          icon={icon}
+          name={selected.name}
+          meta={meta}
+          actionLabel="Dùng"
+          onAction={() => onUseFertilizer?.(selected)}
+        />
+      );
+    }
+    if (rawGain) {
+      return (
+        <DetailBar
+          icon={icon}
+          name={selected.name}
+          meta={meta}
+          actionLabel={busy ? "Đang dùng…" : `Dùng (+${rawGain} Thể lực)`}
+          actionDisabled={busy}
+          onAction={() => void eat(selected)}
+        />
+      );
+    }
+    return (
+      <DetailBar
+        icon={icon}
+        name={selected.name}
+        meta={kind === "feed" ? `${meta} · Dùng cho máng ăn chuồng` : meta}
+        actionLabel="Đóng"
+        onAction={onClose}
+      />
+    );
+  }
+
   return (
-    <Sheet
+    <GamePanel
       title="Túi đồ"
+      icon={<Icon.bag />}
       onClose={onClose}
-      trailing={
-        <span className="num" style={{ fontSize: 13, color: "var(--text-dim)" }}>
-          {inv ? `${inv.bag.items.length}/${inv.bag.capacity}` : ""}
-        </span>
+      tabs={
+        inv
+          ? [{ id: "bag", label: `Sức chứa ${inv.bag.items.length}/${inv.bag.capacity}` }]
+          : undefined
       }
+      tab="bag"
+      footer={renderFooter()}
     >
-      {error && <div className="alert">{error}</div>}
-      {!inv && !error && <div style={{ color: "var(--text-dim)", padding: "0 16px" }}>Đang mở túi…</div>}
-      {inv && (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(68px, 1fr))",
-            gap: 8,
-          }}
-        >
-          {Array.from({ length: inv.bag.capacity }, (_, slot) => {
-            const it = bySlot.get(slot);
-            return (
-              <li
-                key={slot}
-                title={it ? `${it.name} × ${it.quantity}` : "Ô trống"}
-                style={{
-                  position: "relative",
-                  aspectRatio: "1",
-                  borderRadius: 20,
-                  background: it ? "rgba(255,255,255,0.85)" : "var(--fill-2)",
-                  boxShadow: it ? "0 2px 20px rgba(0,0,0,0.06)" : undefined,
-                  display: "grid",
-                  placeItems: "center",
-                  fontSize: 26,
-                }}
-              >
-                {it && (
-                  <>
-                    <ItemIcon code={it.code} type={it.type} size={36} />
-                    <span className="num" style={{ position: "absolute", right: 8, bottom: 4, fontSize: 12, fontWeight: 590 }}>
-                      {it.quantity}
-                    </span>
-                    <span
-                      style={{
-                        position: "absolute",
-                        left: 6,
-                        right: 6,
-                        top: 4,
-                        fontSize: 10,
-                        fontWeight: 590,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        textAlign: "center",
-                      }}
-                    >
-                      {it.name}
-                    </span>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      {error && (
+        <div className="gpn-alert" role="alert">
+          {error}
+        </div>
       )}
-    </Sheet>
+      {!inv && !error && <div className="gpn-empty">Đang mở túi…</div>}
+      {inv && grouped.length === 0 && <div className="gpn-empty">Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!</div>}
+      {inv && grouped.length > 0 && (
+        <div className="gpn-groups">
+          {grouped.map((g) => (
+            <section key={g.key} className="gpn-group">
+              <h3 className="gpn-group-title">
+                <span aria-hidden>{g.icon}</span>
+                <span>{g.label}</span>
+                <b className="num">{g.items.length}</b>
+              </h3>
+              <div className="gpn-grid">
+                {g.items.map((it) => (
+                  <ItemCard
+                    key={it.id}
+                    icon={<ItemIcon code={it.code} type={it.type} size={46} />}
+                    name={it.name}
+                    count={it.quantity}
+                    selected={selected?.id === it.id}
+                    onClick={() => setSelected(it)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </GamePanel>
   );
 }

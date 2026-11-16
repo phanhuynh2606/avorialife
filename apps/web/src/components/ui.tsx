@@ -2,6 +2,7 @@
 
 // Thành phần Liquid Glass theo bộ Figma iOS 27; kiểu nằm ở globals.css (.lg-*), ở đây chỉ hành vi và trợ năng.
 import React, { useEffect, useRef } from "react";
+import { GiPadlock } from "./icons";
 
 /** Công tắc bật/tắt (Toggle - Switch). */
 export function Switch({
@@ -167,6 +168,62 @@ export function Sheet({
   );
 }
 
+/**
+ * Khung bảng kiểu web game dùng chung cho mọi bảng (cửa hàng, túi, quà, nhiệm vụ…): nền nâu sẫm, icon to đè góc trái trên,
+ * nút ✕ tròn góc phải, tab dạng viên có chấm số, chân bảng (thanh chi tiết/hành động) tuỳ chọn.
+ */
+export function GamePanel({
+  title,
+  icon,
+  onClose,
+  tabs,
+  tab,
+  onTab,
+  footer,
+  size = "lg",
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  onClose: () => void;
+  tabs?: { id: string; label: string; icon?: React.ReactNode; badge?: number }[];
+  tab?: string;
+  onTab?: (id: string) => void;
+  footer?: React.ReactNode;
+  size?: "sm" | "lg";
+  children: React.ReactNode;
+}) {
+  useEscape(onClose);
+  return (
+    <div className="gpn-overlay" onClick={onClose}>
+      <section className={`gpn gpn-${size}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <span className="gpn-icon" aria-hidden>
+          {icon}
+        </span>
+        <header className="gpn-head">
+          <h2>{title}</h2>
+          {tabs && (
+            <nav className="gpn-tabs" role="tablist">
+              {tabs.map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => onTab?.(t.id)}>
+                  {t.icon && <span aria-hidden>{t.icon}</span>}
+                  {t.label}
+                  {t.badge ? <b>{t.badge}</b> : null}
+                </button>
+              ))}
+            </nav>
+          )}
+        </header>
+        <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
+          ✕
+        </button>
+        <div className="gpn-body">{children}</div>
+        {footer && <footer className="gpn-foot">{footer}</footer>}
+      </section>
+    </div>
+  );
+}
+
 /** Hộp thoại xác nhận (Alert, nút cạnh nhau): nút Hủy bên trái, hành động chính bên phải. */
 export function AlertDialog({
   title,
@@ -211,6 +268,136 @@ export function AlertDialog({
           </button>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Ô vật phẩm vuông bo góc dùng chung trong Cửa hàng và Túi đồ: icon to, tên, giá/nhãn phụ, số lượng góc, ổ khoá nếu chưa đủ cấp. */
+export function ItemCard({
+  icon,
+  name,
+  sub,
+  count,
+  owned,
+  lockedLevel,
+  selected,
+  disabled,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  sub?: React.ReactNode;
+  count?: number;
+  owned?: number;
+  lockedLevel?: number;
+  selected?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+}) {
+  const cls = [
+    "gpn-card",
+    selected && "on",
+    lockedLevel !== undefined && "locked",
+    disabled && "dim",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <button type="button" className={cls} disabled={disabled} onClick={onClick} aria-pressed={selected}>
+      <span className="gpn-card-ic">{icon}</span>
+      <span className="gpn-card-name" title={name}>
+        {name}
+      </span>
+      {sub && <span className="gpn-card-sub num">{sub}</span>}
+      {owned !== undefined && owned > 0 && (
+        <span className="gpn-card-own num" title={`Trong túi: ${owned}`}>
+          {owned}
+        </span>
+      )}
+      {count !== undefined && <span className="gpn-card-qty num">×{count}</span>}
+      {lockedLevel !== undefined && (
+        <span className="gpn-card-lock num">
+          <GiPadlock aria-hidden /> Lv {lockedLevel}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Thanh chi tiết ở đáy GamePanel: icon, tên, thông tin/giá, bộ chọn số lượng −/+ (tuỳ chọn) và nút hành động. */
+export function DetailBar({
+  icon,
+  name,
+  meta,
+  qty,
+  maxQty,
+  onQty,
+  total,
+  actionLabel,
+  actionDisabled,
+  onAction,
+  extraAction,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  meta?: React.ReactNode;
+  qty?: number;
+  maxQty?: number | null;
+  onQty?: (next: number) => void;
+  total?: React.ReactNode;
+  actionLabel: string;
+  actionDisabled?: boolean;
+  onAction: () => void;
+  extraAction?: { label: string; disabled?: boolean; onClick: () => void };
+}) {
+  const clamp = (n: number) => {
+    const clean = Math.max(1, Math.floor(Number.isFinite(n) ? n : 1));
+    return maxQty ? Math.min(maxQty, clean) : clean;
+  };
+  return (
+    <div className="gpn-detail">
+      <div className="gpn-detail-info">
+        <span className="gpn-detail-ic">{icon}</span>
+        <div className="gpn-detail-txt">
+          <strong>{name}</strong>
+          {meta && <div className="num">{meta}</div>}
+        </div>
+      </div>
+      <div className="gpn-detail-act">
+        {qty !== undefined && onQty && (
+          <div className="gpn-qty" aria-label="Số lượng">
+            <button type="button" onClick={() => onQty(clamp(qty - 1))} disabled={qty <= 1} aria-label="Giảm">
+              −
+            </button>
+            <input
+              type="number"
+              className="num"
+              min={1}
+              max={maxQty ?? undefined}
+              value={qty}
+              onChange={(e) => onQty(clamp(Number(e.target.value)))}
+              aria-label="Nhập số lượng"
+            />
+            <button
+              type="button"
+              onClick={() => onQty(clamp(qty + 1))}
+              disabled={maxQty !== null && maxQty !== undefined && qty >= maxQty}
+              aria-label="Tăng"
+            >
+              +
+            </button>
+          </div>
+        )}
+        {total && <span className="gpn-detail-total num">{total}</span>}
+        {extraAction && (
+          <button type="button" className="gpn-btn alt" disabled={extraAction.disabled} onClick={extraAction.onClick}>
+            {extraAction.label}
+          </button>
+        )}
+        <button type="button" className="gpn-btn" disabled={actionDisabled} onClick={onAction}>
+          {actionLabel}
+        </button>
+      </div>
     </div>
   );
 }

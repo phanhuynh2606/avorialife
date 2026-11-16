@@ -1,0 +1,450 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { GiCheckMark, GiChest, GiCycle, GiLaurelCrown, GiPadlock, GiStarMedal, GiTiedScroll } from "./icons";
+import { api, ApiError } from "../lib/api";
+import { Icon } from "./icons";
+import { ItemIcon } from "./ItemIcon";
+import { GamePanel } from "./ui";
+
+export type RewardItem = { code: string; name: string; type: string; quantity: number };
+
+export type DailyQuestResponse = {
+  day: string;
+  tutorial: { code: string; name: string; progress: number; target: number; rewardXu: number; claimable: boolean; claimed: boolean }[];
+  daily: {
+    quests: { code: string; name: string; progress: number; target: number; done: boolean; rewardXu: number; claimable: boolean; claimed: boolean }[];
+    rerollsLeft: number;
+    code: string;
+    rewardXu: number;
+    claimable: boolean;
+    claimed: boolean;
+  };
+  story: {
+    code: string;
+    name: string;
+    npc: string;
+    level: number;
+    status: "LOCKED" | "AVAILABLE" | "ACTIVE" | "CLAIMABLE";
+    objectives: { event: string; target: number; progress: number; label?: string }[];
+    deliver: { itemCode: string; quantity: number }[];
+    rewardXu: number;
+    rewardXp: number;
+    title: string | null;
+    tree: string | null;
+  } | null;
+  plotMilestones: { code: string; plots: number; rewardXu: number; claimable: boolean; claimed: boolean }[];
+  plotCount: number;
+};
+
+export type WeeklyQuestResponse = {
+  week: string;
+  quests: { code: string; name: string; progress: number; target: number; items: RewardItem[]; claimable: boolean; claimed: boolean }[];
+  attendance: {
+    points: number;
+    max: number;
+    days: { day: string; done: boolean; rested: boolean }[];
+    milestones: { code: string; points: number; items: RewardItem[]; claimable: boolean; claimed: boolean }[];
+  };
+  restTickets: number;
+};
+
+export function countDailyClaimable(d: DailyQuestResponse | null): number {
+  if (!d) return 0;
+  return (
+    d.daily.quests.filter((q) => q.claimable).length +
+    (d.daily.claimable ? 1 : 0) +
+    d.tutorial.filter((q) => q.claimable).length +
+    d.plotMilestones.filter((m) => m.claimable).length +
+    (d.story?.status === "CLAIMABLE" ? 1 : 0)
+  );
+}
+
+export function countWeeklyClaimable(w: WeeklyQuestResponse | null): number {
+  if (!w) return 0;
+  return w.quests.filter((q) => q.claimable).length + w.attendance.milestones.filter((m) => m.claimable).length;
+}
+
+interface QuestPanelProps {
+  onClose: () => void;
+  onChanged: () => void;
+  onToast?: (text: string) => void;
+  mockData?: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse };
+}
+
+/** Bảng Nhiệm vụ theo khung GamePanel: Hằng ngày (gồm Cốt truyện/Tân thủ/Mốc đất) & Hằng tuần (Chuyên cần + Rương tuần). */
+export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanelProps) {
+  const [tab, setTab] = useState<"daily" | "weekly">("daily");
+  const [daily, setDaily] = useState<DailyQuestResponse | null>(mockData?.daily ?? null);
+  const [weekly, setWeekly] = useState<WeeklyQuestResponse | null>(mockData?.weekly ?? null);
+  const [loading, setLoading] = useState(!mockData);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  const load = useCallback(async () => {
+    if (mockData) return;
+    const [d, w] = await Promise.all([
+      api<DailyQuestResponse>("v1/quests"),
+      api<WeeklyQuestResponse>("v1/quests/weekly"),
+    ]);
+    setDaily(d);
+    setWeekly(w);
+  }, [mockData]);
+
+  useEffect(() => {
+    if (mockData) return;
+    setLoading(true);
+    load()
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được danh sách nhiệm vụ."))
+      .finally(() => setLoading(false));
+  }, [load, mockData]);
+
+  async function runAction(path: string, questCode: string, okMsg: string) {
+    if (busyRef.current) return;
+    if (mockData) {
+      onToast?.(okMsg);
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`v1/quests/${path}`, {
+        method: "POST",
+        body: JSON.stringify({ questCode }),
+      });
+      onToast?.(okMsg);
+      await load();
+      onChanged();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Không thực hiện được thao tác.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  const dailyBadge = countDailyClaimable(daily);
+  const weeklyBadge = countWeeklyClaimable(weekly);
+  const activeTutorial = daily?.tutorial.filter((t) => !t.claimed) ?? [];
+  const nextMilestones = daily?.plotMilestones.filter((m) => !m.claimed).slice(0, 2) ?? [];
+
+  return (
+    <GamePanel
+      title="Nhiệm vụ"
+      icon={<Icon.quests />}
+      onClose={onClose}
+      tabs={[
+        { id: "daily", label: "Hằng ngày", icon: <GiTiedScroll />, badge: dailyBadge || undefined },
+        { id: "weekly", label: "Hằng tuần", icon: <GiChest />, badge: weeklyBadge || undefined },
+      ]}
+      tab={tab}
+      onTab={(t) => {
+        setTab(t as "daily" | "weekly");
+        setError(null);
+      }}
+    >
+      {error && (
+        <div className="gpn-alert" role="alert">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="gpn-empty">Đang mở sổ nhiệm vụ…</div>
+      ) : tab === "daily" ? (
+        !daily ? (
+          <div className="gpn-empty">Chưa có nhiệm vụ hôm nay.</div>
+        ) : (
+          <div className="gpn-qlist">
+            {/* Thưởng hoàn thành tất cả nhiệm vụ ngày */}
+            <QuestCard
+              icon={<GiLaurelCrown />}
+              name="Thưởng hoàn thành ngày"
+              desc={`Xong đủ ${daily.daily.quests.length} nhiệm vụ trong ngày`}
+              progress={daily.daily.quests.filter((q) => q.done).length}
+              target={daily.daily.quests.length}
+              xu={daily.daily.rewardXu}
+              state={daily.daily.claimed ? "claimed" : daily.daily.claimable ? "done" : "active"}
+              actionLabel="Nhận"
+              disabled={busy}
+              onAction={() => void runAction("claim", daily.daily.code, "✓ Đã nhận thưởng ngày")}
+            />
+
+            {/* Các nhiệm vụ ngày */}
+            {daily.daily.quests.map((q) => (
+              <QuestCard
+                key={q.code}
+                icon={<GiTiedScroll />}
+                name={q.name}
+                desc="Nhiệm vụ hằng ngày"
+                progress={q.progress}
+                target={q.target}
+                xu={q.rewardXu}
+                state={q.claimed ? "claimed" : q.claimable ? "done" : "active"}
+                actionLabel="Nhận"
+                disabled={busy}
+                onAction={() => void runAction("claim", q.code, `✓ Hoàn thành: ${q.name}`)}
+                extraAction={
+                  !q.done && !q.claimed && daily.daily.rerollsLeft > 0
+                    ? {
+                        label: `Đổi (${daily.daily.rerollsLeft})`,
+                        icon: <GiCycle />,
+                        onClick: () => void runAction("reroll", q.code, "✓ Đã đổi sang nhiệm vụ khác"),
+                      }
+                    : undefined
+                }
+              />
+            ))}
+
+            {/* Cốt truyện hiện tại */}
+            {daily.story && (
+              <QuestCard
+                icon={<GiStarMedal />}
+                name={daily.story.name}
+                desc={
+                  daily.story.status === "LOCKED"
+                    ? `Cốt truyện · Mở khoá ở Cấp ${daily.story.level}`
+                    : `Cốt truyện · ${daily.story.objectives[0]?.label ?? "Hoàn thành mục tiêu"}`
+                }
+                progress={daily.story.objectives.reduce((s, o) => s + o.progress, 0)}
+                target={daily.story.objectives.reduce((s, o) => s + o.target, 0)}
+                xu={daily.story.rewardXu}
+                xp={daily.story.rewardXp}
+                state={
+                  daily.story.status === "LOCKED"
+                    ? "locked"
+                    : daily.story.status === "CLAIMABLE"
+                      ? "done"
+                      : "active"
+                }
+                actionLabel={daily.story.status === "AVAILABLE" ? "Nhận việc" : "Nhận"}
+                canAct={daily.story.status === "AVAILABLE" || daily.story.status === "CLAIMABLE"}
+                disabled={busy}
+                onAction={() =>
+                  daily.story!.status === "AVAILABLE"
+                    ? void runAction("story/accept", daily.story!.code, `✓ Đã nhận: ${daily.story!.name}`)
+                    : void runAction("claim", daily.story!.code, `✓ Xong cốt truyện: ${daily.story!.name}`)
+                }
+              />
+            )}
+
+            {/* Nhiệm vụ tân thủ chưa nhận */}
+            {activeTutorial.map((t) => (
+              <QuestCard
+                key={t.code}
+                icon={<GiTiedScroll />}
+                name={t.name}
+                desc="Hướng dẫn làm vườn"
+                progress={t.progress}
+                target={t.target}
+                xu={t.rewardXu}
+                state={t.claimable ? "done" : "active"}
+                actionLabel="Nhận"
+                disabled={busy}
+                onAction={() => void runAction("claim", t.code, `✓ Đã nhận thưởng: ${t.name}`)}
+              />
+            ))}
+
+            {/* Mốc khai hoang ô đất */}
+            {nextMilestones.map((m) => (
+              <QuestCard
+                key={m.code}
+                icon={<GiCheckMark />}
+                name={`Mở đủ ${m.plots} ô đất`}
+                desc="Mốc khai hoang nông trại"
+                progress={Math.min(daily.plotCount, m.plots)}
+                target={m.plots}
+                xu={m.rewardXu}
+                state={m.claimable ? "done" : "locked"}
+                lockedText="Sắp tới"
+                actionLabel="Nhận"
+                disabled={busy}
+                onAction={() => void runAction("claim", m.code, `✓ Đạt mốc ${m.plots} ô đất`)}
+              />
+            ))}
+          </div>
+        )
+      ) : !weekly ? (
+        <div className="gpn-empty">Chưa có dữ liệu nhiệm vụ tuần.</div>
+      ) : (
+        <div className="gpn-qlist">
+          {/* Thanh mốc thưởng tuần (Chuyên Cần) ở đầu bảng */}
+          <section className="gpn-att">
+            <div className="gpn-att-head">
+              <div>
+                <strong>Chuyên cần tuần</strong>
+                <span className="num">
+                  {" "}
+                  · {weekly.attendance.points}/{weekly.attendance.max} điểm
+                </span>
+              </div>
+              <span className="gpn-att-ticket num">Phiếu nghỉ đang có: {weekly.restTickets}</span>
+            </div>
+
+            <div className="gpn-att-days">
+              {weekly.attendance.days.map((d, idx) => (
+                <span
+                  key={d.day}
+                  className={`gpn-att-dot${d.done ? " done" : d.rested ? " rest" : ""}`}
+                  title={d.done ? `${d.day}: Hoàn thành` : d.rested ? `${d.day}: Dùng Phiếu Nghỉ` : d.day}
+                >
+                  {idx === 6 ? "CN" : `T${idx + 2}`}
+                </span>
+              ))}
+            </div>
+
+            <div className="gpn-att-miles">
+              {weekly.attendance.milestones.map((m) => (
+                <div
+                  key={m.code}
+                  className={`gpn-mile${m.claimable ? " done" : m.claimed ? " claimed" : ""}`}
+                >
+                  <div className="gpn-mile-pts num">{m.points} ngày</div>
+                  <div className="gpn-mile-items">
+                    {m.items.map((it) => (
+                      <span key={it.code} className="gpn-rw num" title={it.name}>
+                        <ItemIcon code={it.code} type={it.type} size={24} /> ×{it.quantity}
+                      </span>
+                    ))}
+                  </div>
+                  {m.claimed ? (
+                    <span className="gpn-qbadge claimed">Đã nhận</span>
+                  ) : m.claimable ? (
+                    <button
+                      type="button"
+                      className="gpn-btn sm"
+                      disabled={busy}
+                      onClick={() => void runAction("weekly/claim", m.code, `✓ Nhận mốc chuyên cần ${m.points} ngày`)}
+                    >
+                      Nhận
+                    </button>
+                  ) : (
+                    <span className="gpn-qbadge lock num">
+                      {weekly.attendance.points}/{m.points}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Danh sách nhiệm vụ tuần */}
+          {weekly.quests.map((q) => (
+            <QuestCard
+              key={q.code}
+              icon={<GiChest />}
+              name={q.name}
+              desc="Nhiệm vụ hằng tuần"
+              progress={q.progress}
+              target={q.target}
+              items={q.items}
+              state={q.claimed ? "claimed" : q.claimable ? "done" : "active"}
+              actionLabel="Nhận"
+              disabled={busy}
+              onAction={() => void runAction("weekly/claim", q.code, `✓ Đã nhận rương: ${q.name}`)}
+            />
+          ))}
+        </div>
+      )}
+    </GamePanel>
+  );
+}
+
+function QuestCard({
+  icon,
+  name,
+  desc,
+  progress,
+  target,
+  xu,
+  xp,
+  items,
+  state,
+  lockedText = "Sắp tới",
+  actionLabel,
+  canAct,
+  disabled,
+  onAction,
+  extraAction,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  desc: string;
+  progress: number;
+  target: number;
+  xu?: number;
+  xp?: number;
+  items?: RewardItem[];
+  state: "done" | "active" | "locked" | "claimed";
+  lockedText?: string;
+  actionLabel: string;
+  canAct?: boolean;
+  disabled?: boolean;
+  onAction: () => void;
+  extraAction?: { label: string; icon: React.ReactNode; onClick: () => void };
+}) {
+  const pct = target > 0 ? Math.min(100, (progress / target) * 100) : 0;
+  const showBtn = canAct ?? state === "done";
+  return (
+    <article className={`gpn-qcard ${state}`}>
+      <div className="gpn-qic" aria-hidden>
+        {state === "locked" ? <GiPadlock /> : icon}
+      </div>
+
+      <div className="gpn-qmid">
+        <div className="gpn-qtitle">
+          <strong>{name}</strong>
+          <small>{desc}</small>
+        </div>
+
+        <div className="gpn-qbar">
+          <i style={{ width: `${pct}%` }} />
+          <span className="num">
+            {progress}/{target}
+          </span>
+        </div>
+
+        <div className="gpn-qrewards">
+          {xu ? (
+            <span className="gpn-rw num">
+              <Icon.coin /> +{xu.toLocaleString("vi-VN")}
+            </span>
+          ) : null}
+          {xp ? (
+            <span className="gpn-rw num">
+              <Icon.xp /> +{xp.toLocaleString("vi-VN")} XP
+            </span>
+          ) : null}
+          {items?.map((it) => (
+            <span key={it.code} className="gpn-rw num" title={it.name}>
+              <ItemIcon code={it.code} type={it.type} size={22} /> ×{it.quantity}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="gpn-qact">
+        {state === "claimed" ? (
+          <span className="gpn-qbadge claimed">Đã nhận</span>
+        ) : state === "locked" ? (
+          <span className="gpn-qbadge lock">{lockedText}</span>
+        ) : (
+          <>
+            {showBtn && (
+              <button type="button" className="gpn-btn sm" disabled={disabled} onClick={onAction}>
+                {actionLabel}
+              </button>
+            )}
+            {extraAction && (
+              <button type="button" className="gpn-btn alt sm" disabled={disabled} onClick={extraAction.onClick}>
+                {extraAction.icon} {extraAction.label}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </article>
+  );
+}

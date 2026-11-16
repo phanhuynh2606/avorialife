@@ -1,0 +1,95 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import { TUTORIAL_DIALOG } from "@avoria/game-config";
+import { api, ApiError } from "../lib/api";
+import { Icon } from "./icons";
+import type { DailyQuestResponse } from "./QuestPanel";
+
+type TutorialQuest = DailyQuestResponse["tutorial"][number];
+type DialogKey = keyof typeof TUTORIAL_DIALOG;
+interface TutorialOverlayProps {
+  quest: TutorialQuest;
+  intro: boolean;
+  level: number;
+  harvestReady: boolean;
+  onClose: () => void;
+  onIntroDone: () => void;
+  onChanged: () => Promise<void>;
+}
+
+export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, onIntroDone, onChanged }: TutorialOverlayProps) {
+  const code = quest.code as DialogKey;
+  const steps: DialogKey[] = [
+    ...(intro ? ["letter", "gate"] as DialogKey[] : []),
+    ...(code === "tut_eat_city" && level === 2 ? ["levelup"] as DialogKey[] : []),
+    code === "tut_harvest" && !harvestReady && !quest.claimable ? "wait" : code in TUTORIAL_DIALOG ? code : "gate",
+  ];
+  const [step, setStep] = useState(0);
+  const [line, setLine] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const key = steps[Math.min(step, steps.length - 1)]!;
+  const finishIntro = () => { if (intro) onIntroDone(); };
+  const close = () => { finishIntro(); onClose(); };
+  const who = key === "letter" ? "Thư của Bà Tư" : key === "tut_sell" ? "Anh Tín" : "Bà Tư";
+  const doneLine = code === "tut_sell" ? "Hàng đẹp quá! Nhận thưởng rồi tiếp tục làm giàu nha." : "Giỏi lắm con! Nhận thưởng rồi mình làm bước tiếp theo.";
+  const lines: readonly string[] = quest.claimable && key !== "letter" && key !== "gate" && key !== "levelup" ? [doneLine] : TUTORIAL_DIALOG[key];
+  function next() {
+    if (line + 1 < lines.length) return setLine(line + 1);
+    if (step + 1 < steps.length) { setStep(step + 1); setLine(0); return; }
+    close();
+  }
+  async function claim() {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      await api("v1/quests/claim", { method: "POST", body: JSON.stringify({ questCode: quest.code }) });
+      finishIntro();
+      await onChanged();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Không nhận được thưởng."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  const portrait =
+    key === "letter"
+      ? "/icons/hud/ui_mail.webp"
+      : key === "tut_sell"
+        ? "/xomfarm/icons/atlas_sliced/animals/npc_uncle_nam.webp"
+        : "/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp";
+  const canClaim = quest.claimable && key !== "letter" && key !== "gate" && line + 1 >= lines.length && step + 1 >= steps.length;
+  return <div className="tut-wrap">
+    {/* nhân vật đứng nhô ngoài bên trái + hộp kính tối đồng bộ HUD; chạm để đọc tiếp hoặc bấm nhận thưởng */}
+    <section className={`tut-box${key === "letter" ? " letter" : ""}${canClaim ? " claim" : ""}`} role="dialog" aria-label={who}
+      onClick={() => { if (!busy && !canClaim) next(); }}>
+      <div className={`tut-npc${key === "letter" ? " mail" : ""}`} aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={portrait} alt="" draggable={false} />
+      </div>
+      <div className="tut-body">
+        <div className="tut-head">
+          <span className="tut-name">{who}</span>
+          {key !== "letter" && (
+            <span className="tut-goal">
+              {quest.name} · {Math.min(quest.progress, quest.target)}/{quest.target}
+            </span>
+          )}
+        </div>
+        <p className="tut-text" key={`${key}-${line}`}>{lines[line]}</p>
+        {error && <div className="gpn-err" role="alert">{error}</div>}
+        <div className="tut-foot">
+          {canClaim ? (
+            <button type="button" className="gpn-btn tut-claim" disabled={busy} onClick={(e) => { e.stopPropagation(); void claim(); }}>
+              <Icon.coin />
+              <span>Nhận +{quest.rewardXu} Xu</span>
+            </button>
+          ) : (
+            <span className="tut-more" aria-hidden>Chạm để tiếp ▼</span>
+          )}
+        </div>
+      </div>
+      <button type="button" className="tut-skip" aria-label="Bỏ qua hướng dẫn" title="Đóng hướng dẫn" disabled={busy}
+        onClick={(e) => { e.stopPropagation(); close(); }}>✕</button>
+    </section>
+  </div>;
+}

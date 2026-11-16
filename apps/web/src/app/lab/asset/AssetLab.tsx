@@ -1,18 +1,67 @@
 "use client";
+import { Avatar as GameAvatar, type AvatarClip } from "@avoria/game-client";
 
 // Trang so mô hình với bảng thiết kế: nền xám phẳng + đèn studio dịu như ảnh mẫu, 3 góc máy cố định để chụp tự động.
 // /lab/asset?m=papaya&v=3q|front|side&h=4&f=1 — v bỏ trống thì xoay tự do; h: chiều cao cây để lùi máy; f: tiến độ quả (khế).
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
+import { Hud } from "../../../components/Hud";
+import { NpcShopPanel } from "../../../components/NpcShopPanel";
+import { InventoryPanel } from "../../../components/InventoryPanel";
+import { GiftPanel, type RetentionData } from "../../../components/GiftPanel";
+import { QuestPanel, type DailyQuestResponse, type WeeklyQuestResponse } from "../../../components/QuestPanel";
+import { FriendsPanel, type FriendsData } from "../../../components/FriendsPanel";
+import { OrdersPanel, type OrdersBoardData } from "../../../components/OrdersPanel";
+import { MailPanel, type MailView } from "../../../components/MailPanel";
 import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls, useGLTF } from "@react-three/drei";
 
 extend(THREE as never);
+
+// Nhân vật Mixamo (scripts/build-avatar.py): dùng chung Avatar của game-client (tóc theo giới tính, mặt bằng ảnh, màu tóc).
+const CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"];
+const HAIRS = ["#3a2a24", "#111111", "#7a4a2a", "#d9b46a", "#c0392b"];
+function AvatarLab() {
+  const [clip, setClip] = React.useState("idle");
+  const [face, setFace] = React.useState<"male" | "female">("male");
+  const [hair, setHair] = React.useState(HAIRS[0]!);
+  return (
+    <main style={{ position: "fixed", inset: 0, background: BG }}>
+      <Canvas shadows camera={{ position: [0, 1.1, 3.2], fov: 35 }} gl={async (props) => {
+        const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true });
+        await r.init();
+        return r;
+      }}>
+        <color attach="background" args={[BG]} />
+        <hemisphereLight args={["#ffffff", "#c9c4b8", 1.6]} />
+        <directionalLight position={[-3, 6, 4]} intensity={2.2} castShadow />
+        <mesh rotation-x={-Math.PI / 2} receiveShadow>
+          <planeGeometry args={[20, 20]} />
+          <meshStandardMaterial color={BG} roughness={1} />
+        </mesh>
+        <React.Suspense fallback={null}>
+          <GameAvatar clip={clip as AvatarClip} face={face} hair={hair} />
+        </React.Suspense>
+        {/* nhìn vào giữa người (cao ~1,3 m) thay vì gốc chân */}
+        <CameraControls makeDefault ref={(c) => void c?.setLookAt(0, 1, 3.6, 0, 0.65, 0, false)} />
+      </Canvas>
+      <div style={{ position: "fixed", left: 12, top: 12, display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 560 }}>
+        {CLIPS.map((c) => (
+          <button key={c} type="button" className="gpn-btn alt" style={{ opacity: c === clip ? 1 : 0.6 }} onClick={() => setClip(c)}>{c}</button>
+        ))}
+        <button type="button" className="gpn-btn" onClick={() => setFace(face === "male" ? "female" : "male")}>Mặt: {face === "male" ? "Nam" : "Nữ"}</button>
+        {HAIRS.map((c) => (
+          <button key={c} type="button" aria-label={`Tóc ${c}`} onClick={() => setHair(c)} style={{ width: 28, height: 28, borderRadius: 14, background: c, border: c === hair ? "3px solid #fff" : "1px solid #0004" }} />
+        ))}
+      </div>
+    </main>
+  );
+}
 
 const BG = "#e6e6ea";
 // Góc máy theo bảng: 3/4 nhìn chếch từ trên trước-trái; trước/hông gần trực giao (ống kính hẹp, đứng xa)
@@ -59,6 +108,34 @@ export default function AssetLab() {
   const base = view ?? VIEWS["3q"]!;
   const cam = { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
   if (q.get("m") === "loading") return <LoadingScreen />;
+  if (q.get("m") === "avatar") return <AvatarLab />;
+  if (q.get("m") === "hud") {
+    // HUD với hồ sơ giả trên nền xanh cỏ để duyệt bố cục (không gọi API)
+    const noop = () => undefined;
+    const profile = { username: "test_6106", displayName: "test", level: 2, currentXp: "36", xpToNextLevel: 200, energy: 69, maxEnergy: 100, gold: "210", gems: 20 };
+    return (
+      <main style={{ position: "fixed", inset: 0, background: "#5f8f3a" }}>
+        <Hud
+          profile={profile}
+          bridge={createGameBridge()}
+          onInventory={noop}
+          onLogout={noop}
+          onShop={noop}
+          onSell={noop}
+          onQuests={noop}
+          onGifts={noop}
+          onFriends={noop}
+          onOrders={noop}
+          onMail={noop}
+          questBadge={2}
+          giftBadge={1}
+          friendBadge={1}
+          orderBadge={2}
+          mailBadge={3}
+        />
+      </main>
+    );
+  }
   if (q.get("m") === "plotui") {
     // 4 trạng thái bảng ô đất cạnh nhau để duyệt giao diện (không gọi API)
     const base = { hasBug: true, hasWeed: false, hasWater: false, fertilized: false, plantedAt: new Date(Date.now() - 60e3).toISOString(), harvestDueAt: new Date(Date.now() + 120e3).toISOString() };
@@ -82,6 +159,12 @@ export default function AssetLab() {
       </main>
     );
   }
+  if (q.get("m") === "shopui") return <ShopUiLab initial="sau" />;
+  if (q.get("m") === "giftui") return <ShopUiLab initial="gift" />;
+  if (q.get("m") === "questui") return <ShopUiLab initial="quest" />;
+  if (q.get("m") === "friendsui") return <ShopUiLab initial="friends" />;
+  if (q.get("m") === "ordersui") return <ShopUiLab initial="orders" />;
+  if (q.get("m") === "mailui") return <ShopUiLab initial="mail" />;
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
       <Canvas
@@ -127,6 +210,9 @@ export default function AssetLab() {
         ) : kind === ("shop" as TreeKind) ? (
           // s = sau | tin, n = độ tối 0–1 để xem bóng điện
           <Shop id={q.get("s") === "tin" ? "tin" : "sau"} night={Number(q.get("n") ?? 0)} />
+        ) : kind === ("barn" as TreeKind) ? (
+          // b = cow | pig, t = bậc 1–3
+          <Barn kind={q.get("b") === "pig" ? "pig" : "cow"} tier={(Number(q.get("t") ?? 1) as 1 | 2 | 3) || 1} position={[0, 0, 0]} />
         ) : kind === ("npcs" as TreeKind) ? (
           // NPC đứng đúng toạ độ thế giới ngoài ngõ trước cổng: dời cả cụm về giữa khung
           <group position={[3, 0, -23]}>
@@ -143,6 +229,273 @@ export default function AssetLab() {
         )}
         {!view && <CameraControls makeDefault />}
       </Canvas>
+    </main>
+  );
+}
+
+const LAB_SHOP = {
+  items: [
+    { id: "seed_wheat", code: "seed_wheat", name: "Hạt Lúa Mì", type: "SEED", price: 10, currency: "GOLD" as const, unlockLevel: 1 },
+    { id: "seed_carrot", code: "seed_carrot", name: "Hạt Cà Rốt", type: "SEED", price: 25, currency: "GOLD" as const, unlockLevel: 1 },
+    { id: "seed_corn", code: "seed_corn", name: "Hạt Ngô", type: "SEED", price: 45, currency: "GOLD" as const, unlockLevel: 2 },
+    { id: "seed_tomato", code: "seed_tomato", name: "Hạt Cà Chua", type: "SEED", price: 80, currency: "GOLD" as const, unlockLevel: 4 },
+    { id: "seed_strawberry", code: "seed_strawberry", name: "Hạt Dâu Tây", type: "SEED", price: 140, currency: "GOLD" as const, unlockLevel: 6 },
+    { id: "fert_basic", code: "fert_basic", name: "Phân chuồng", type: "MATERIAL", price: 30, currency: "GOLD" as const, unlockLevel: 1 },
+    { id: "fert_premium", code: "fert_premium", name: "Phân bón xịn", type: "MATERIAL", price: 120, currency: "GOLD" as const, unlockLevel: 5 },
+  ],
+  feed: [
+    { code: "feed_chicken", type: "CHICKEN" as const, name: "Cám gà", bagPriceXu: 40, portionsPerBag: 10, unlockLevel: 2 },
+    { code: "feed_cow", type: "COW" as const, name: "Cám bò", bagPriceXu: 90, portionsPerBag: 10, unlockLevel: 5 },
+  ],
+  crops: [
+    { id: "c1", code: "crop_wheat", name: "Lúa Mì", type: "CROP", quantity: 18, sellPriceGold: "15", isTradeable: true },
+    { id: "c2", code: "crop_carrot", name: "Cà Rốt", type: "CROP", quantity: 7, sellPriceGold: "38", isTradeable: true },
+    { id: "c3", code: "crop_corn", name: "Ngô", type: "CROP", quantity: 4, sellPriceGold: "65", isTradeable: true },
+  ],
+  bagCounts: { seed_wheat: 6, seed_carrot: 3, fert_basic: 2 },
+};
+
+const LAB_INV = {
+  bag: {
+    capacity: 30,
+    items: [
+      { id: "i1", slot: 0, code: "seed_wheat", name: "Hạt Lúa Mì", type: "SEED", quantity: 6 },
+      { id: "i2", slot: 1, code: "seed_carrot", name: "Hạt Cà Rốt", type: "SEED", quantity: 3 },
+      { id: "i3", slot: 2, code: "crop_carrot", name: "Cà Rốt", type: "CROP", quantity: 7 },
+      { id: "i4", slot: 3, code: "crop_wheat", name: "Lúa Mì", type: "CROP", quantity: 18 },
+      { id: "i5", slot: 4, code: "fert_basic", name: "Phân chuồng", type: "MATERIAL", quantity: 2 },
+      { id: "i6", slot: 5, code: "feed_chicken", name: "Cám gà", type: "ANIMAL_FEED", quantity: 5 },
+    ],
+  },
+};
+
+const LAB_RETENTION: RetentionData = {
+  login: {
+    dayIndex: 2,
+    claimable: true,
+    rewards: [
+      { xu: 50, bestSeeds: 0, items: [{ code: "seed_wheat", quantity: 3 }] },
+      { xu: 80, bestSeeds: 0, items: [{ code: "fert_basic", quantity: 2 }] },
+      { xu: 120, bestSeeds: 0, items: [{ code: "seed_carrot", quantity: 3 }] },
+      { xu: 150, bestSeeds: 0, items: [{ code: "feed_chicken", quantity: 2 }] },
+      { xu: 200, bestSeeds: 0, items: [{ code: "seed_corn", quantity: 3 }] },
+      { xu: 250, bestSeeds: 0, items: [{ code: "fert_premium", quantity: 1 }] },
+      { xu: 500, bestSeeds: 1, items: [{ code: "seed_tomato", quantity: 2 }] },
+    ],
+  },
+};
+
+const LAB_QUESTS: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse } = {
+  daily: {
+    day: "2026-11-15",
+    tutorial: [{ code: "tut_harvest_1", name: "Thu hoạch lần đầu", progress: 1, target: 1, rewardXu: 50, claimable: true, claimed: false }],
+    daily: {
+      quests: [
+        { code: "dq_plant_5", name: "Gieo trồng 5 ô đất", progress: 5, target: 5, done: true, rewardXu: 60, claimable: true, claimed: false },
+        { code: "dq_water_5", name: "Tưới nước 5 lần", progress: 2, target: 5, done: false, rewardXu: 45, claimable: false, claimed: false },
+        { code: "dq_sell_200", name: "Bán nông sản cho Anh Tín", progress: 1, target: 1, done: true, rewardXu: 80, claimable: false, claimed: true },
+      ],
+      rerollsLeft: 2,
+      code: "dq_bonus_all",
+      rewardXu: 120,
+      claimable: false,
+      claimed: false,
+    },
+    story: {
+      code: "story_npc_sau_1",
+      name: "Vụ mùa đầu tiên",
+      npc: "Chú Sáu",
+      level: 2,
+      status: "AVAILABLE",
+      objectives: [{ event: "harvest", target: 6, progress: 0, label: "Thu hoạch 6 cây bất kỳ" }],
+      deliver: [{ itemCode: "crop_wheat", quantity: 3 }],
+      rewardXu: 150,
+      rewardXp: 80,
+      title: "Tân nông dân",
+      tree: null,
+    },
+    plotMilestones: [{ code: "pm_6", plots: 6, rewardXu: 100, claimable: false, claimed: false }],
+    plotCount: 4,
+  },
+  weekly: {
+    week: "2026-W46",
+    attendance: {
+      points: 3,
+      max: 7,
+      days: [
+        { day: "T2", done: true, rested: false },
+        { day: "T3", done: true, rested: false },
+        { day: "T4", done: false, rested: true },
+        { day: "T5", done: false, rested: false },
+        { day: "T6", done: false, rested: false },
+        { day: "T7", done: false, rested: false },
+        { day: "CN", done: false, rested: false },
+      ],
+      milestones: [
+        { code: "wm_2", points: 2, items: [{ code: "fert_basic", name: "Phân chuồng", type: "MATERIAL", quantity: 2 }], claimable: false, claimed: true },
+        { code: "wm_3", points: 3, items: [{ code: "seed_corn", name: "Hạt Ngô", type: "SEED", quantity: 4 }], claimable: true, claimed: false },
+        { code: "wm_5", points: 5, items: [{ code: "fert_premium", name: "Phân bón xịn", type: "MATERIAL", quantity: 2 }], claimable: false, claimed: false },
+      ],
+    },
+    restTickets: 1,
+    quests: [
+      { code: "wq_harvest_30", name: "Thu hoạch 30 nông sản", progress: 18, target: 30, items: [{ code: "fert_premium", name: "Phân bón xịn", type: "MATERIAL", quantity: 2 }], claimable: false, claimed: false },
+      { code: "wq_order_5", name: "Giao 5 đơn hàng tuần", progress: 5, target: 5, items: [{ code: "seed_tomato", name: "Hạt Cà Chua", type: "SEED", quantity: 3 }], claimable: true, claimed: false },
+    ],
+  },
+};
+
+const LAB_FRIENDS: { friends: FriendsData; rawCrops: { code: string; name: string; type: string; quantity: number }[] } = {
+  friends: {
+    friends: [
+      { id: "f1", username: "linh_102", displayName: "Bé Linh", level: 7 },
+      { id: "f2", username: "minh_884", displayName: "Anh Minh", level: 5 },
+    ],
+    incoming: [{ id: "f3", username: "tuan_309", displayName: "Tuấn Kiệt", level: 4 }],
+    outgoing: [{ id: "f4", username: "hoa_512", displayName: "Cô Hoa", level: 9 }],
+  },
+  rawCrops: [
+    { code: "crop_wheat", name: "Lúa Mì", type: "CROP", quantity: 18 },
+    { code: "crop_carrot", name: "Cà Rốt", type: "CROP", quantity: 7 },
+  ],
+};
+
+const LAB_ORDERS: { board: OrdersBoardData; bagCounts: Record<string, number> } = {
+  board: {
+    unlocked: true,
+    rerollsLeft: 2,
+    orders: [
+      { slot: 0, vip: false, items: [{ code: "crop_wheat", name: "Lúa Mì", quantity: 5 }], rewardXu: 120, xp: 25, delivered: false },
+      { slot: 1, vip: false, items: [{ code: "crop_carrot", name: "Cà Rốt", quantity: 3 }, { code: "crop_corn", name: "Ngô", quantity: 4 }], rewardXu: 260, xp: 35, delivered: false },
+      { slot: 2, vip: false, items: [{ code: "crop_corn", name: "Ngô", quantity: 2 }], rewardXu: 140, xp: 25, delivered: true },
+      { slot: 6, vip: true, items: [{ code: "crop_carrot", name: "Cà Rốt", quantity: 6 }], rewardXu: 420, xp: 60, delivered: false },
+    ],
+  },
+  bagCounts: { crop_wheat: 18, crop_carrot: 7, crop_corn: 2 },
+};
+
+const LAB_MAILS: MailView[] = [
+  {
+    id: "m1",
+    kind: "GIFT",
+    title: "Quà từ Bé Linh",
+    body: "Tặng bạn ít lúa mì thu hoạch sáng nay!",
+    attachments: { xu: 0, items: [{ code: "crop_wheat", name: "Lúa Mì", type: "CROP", quantity: 5 }] },
+    expiresAt: new Date(Date.now() + 25 * 86_400_000).toISOString(),
+    claimed: false,
+    createdAt: new Date(Date.now() - 3600_000).toISOString(),
+  },
+  {
+    id: "m2",
+    kind: "GIFTCODE",
+    title: "Thưởng Giftcode TANTHU2026",
+    body: "Chúc mừng bạn đã nhập mã quà tặng thành công!",
+    attachments: { xu: 250, items: [{ code: "seed_carrot", name: "Hạt Cà Rốt", type: "SEED", quantity: 4 }] },
+    expiresAt: new Date(Date.now() + 12 * 86_400_000).toISOString(),
+    claimed: false,
+    createdAt: new Date(Date.now() - 7200_000).toISOString(),
+  },
+  {
+    id: "m3",
+    kind: "SYSTEM",
+    title: "Chào mừng tới Avoria Life",
+    body: "Cảm ơn bạn đã ghé thăm ngôi làng nông trại!",
+    attachments: { xu: 50 },
+    expiresAt: new Date(Date.now() + 29 * 86_400_000).toISOString(),
+    claimed: true,
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+  },
+];
+
+type LabPanel = "sau" | "tin" | "bag" | "gift" | "quest" | "friends" | "orders" | "mail";
+
+function ShopUiLab({ initial = "sau" }: { initial?: LabPanel }) {
+  const [panel, setPanel] = React.useState<LabPanel>(initial);
+  const [gold, setGold] = React.useState(1250);
+  const [toast, setToast] = React.useState<string | null>(null);
+  return (
+    <main style={{ position: "fixed", inset: 0, background: "#5f8f3a" }}>
+      <div style={{ position: "fixed", top: 12, left: 12, zIndex: 50, display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("sau")}>Chú Sáu</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("tin")}>Anh Tín</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("bag")}>Túi đồ</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("gift")}>Quà</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("quest")}>Nhiệm vụ</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("friends")}>Bạn bè</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("orders")}>Đơn hàng</button>
+        <button type="button" className="gpn-btn alt" onClick={() => setPanel("mail")}>Hộp thư</button>
+      </div>
+      {panel === "bag" && (
+        <InventoryPanel
+          mockData={LAB_INV}
+          onClose={() => setPanel("sau")}
+          onSell={() => setPanel("tin")}
+          onPlantSeed={(it) => setToast(`Chọn ô đất để gieo ${it.name}`)}
+          onUseFertilizer={(it) => setToast(`Chọn ô đất để bón ${it.name}`)}
+          onToast={setToast}
+        />
+      )}
+      {(panel === "sau" || panel === "tin") && (
+        <NpcShopPanel
+          key={panel}
+          npc={panel}
+          level={3}
+          gold={String(gold)}
+          gems={20}
+          mockData={LAB_SHOP}
+          onClose={() => setPanel("bag")}
+          onChanged={() => undefined}
+          onBalancePatch={(d) => setGold((g) => Math.max(0, g + d))}
+          onToast={setToast}
+        />
+      )}
+      {panel === "gift" && (
+        <GiftPanel
+          mockData={LAB_RETENTION}
+          onClose={() => setPanel("sau")}
+          onChanged={() => undefined}
+          onBalancePatch={(d) => setGold((g) => Math.max(0, g + d))}
+          onToast={setToast}
+        />
+      )}
+      {panel === "quest" && (
+        <QuestPanel
+          mockData={LAB_QUESTS}
+          onClose={() => setPanel("sau")}
+          onChanged={() => undefined}
+          onToast={setToast}
+        />
+      )}
+      {panel === "friends" && (
+        <FriendsPanel
+          level={5}
+          mockData={LAB_FRIENDS}
+          onClose={() => setPanel("sau")}
+          onVisit={(v) => setToast(`Đang thăm vườn ${v.owner.displayName}`)}
+          onChanged={() => undefined}
+          onToast={setToast}
+        />
+      )}
+      {panel === "orders" && (
+        <OrdersPanel
+          level={5}
+          mockData={LAB_ORDERS}
+          onClose={() => setPanel("sau")}
+          onChanged={() => undefined}
+          onBalancePatch={(d) => setGold((g) => Math.max(0, g + d))}
+          onToast={setToast}
+        />
+      )}
+      {panel === "mail" && (
+        <MailPanel
+          mockData={LAB_MAILS}
+          onClose={() => setPanel("sau")}
+          onChanged={() => undefined}
+          onBalancePatch={(d) => setGold((g) => Math.max(0, g + d))}
+          onToast={setToast}
+        />
+      )}
+      {toast && <div className="gt" style={{ zIndex: 60 }}>{toast.replace(/^✓ /, "")}</div>}
     </main>
   );
 }

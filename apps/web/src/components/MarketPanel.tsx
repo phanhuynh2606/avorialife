@@ -1,0 +1,46 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { ApiRoutes } from "@avoria/contracts";
+import { api } from "../lib/api";
+import { Icon } from "./icons";
+import { ItemIcon } from "./ItemIcon";
+import { GamePanel } from "./ui";
+import { usePanelAction } from "./usePanelAction";
+
+interface Listing { id: string; itemCode: string; itemName: string; quantity: number; unitPrice: number; seller?: { displayName: string } }
+interface NpcItem { code: string; name: string; price: number; perPlayer: number; bought: number }
+interface MarketPanelProps { onClose: () => void; onChanged: () => void }
+
+export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
+  const [listings, setListings] = useState<Listing[] | null>(null);
+  const [mine, setMine] = useState<{ stalls: number; listings: Listing[] } | null>(null);
+  const [npc, setNpc] = useState<NpcItem[]>([]);
+  // Chọn đồ treo bán từ túi thay vì gõ mã vật phẩm
+  const [bag, setBag] = useState<{ code: string; name: string; quantity: number }[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [tab, setTab] = useState("browse");
+  const [code, setCode] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [price, setPrice] = useState(1);
+  const base = ApiRoutes.MARKET.BASE;
+  const load = useCallback(async () => {
+    try {
+      const [a, b, c] = await Promise.all([api<Listing[]>(base), api<{ stalls: number; listings: Listing[] }>(`${base}/mine`), api<NpcItem[]>(`${base}/npc`)]);
+      setListings(a); setMine(b); setNpc(c); setLoadError(false);
+      api<{ bag: { items: { code: string; name: string; quantity: number }[] } }>("v1/inventory").then((r) => setBag(r.bag.items.filter((it) => it.quantity > 0))).catch(() => undefined);
+    } catch (e) { setLoadError(true); throw e; }
+  }, [base]);
+  useEffect(() => { void load().catch(() => undefined); }, [load]);
+  const { busy, error, act } = usePanelAction(load, onChanged);
+  return <GamePanel title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
+    {loadError && <div className="gpn-err">Không tải được chợ. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
+    {error && <div className="gpn-err">{error}</div>}
+    {!listings && !loadError && <div className="gpn-empty">Đang tải…</div>}
+    {listings && <div className="gpn-qlist">
+      {tab === "browse" && (listings.length ? listings.map((item) => <div className="gpn-fcard" key={item.id}><ItemIcon code={item.itemCode} size={32} /><div className="gpn-finfo"><strong>{item.itemName}</strong><small>{item.seller?.displayName} · {item.quantity} món · {item.unitPrice} Xu/món</small></div><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${base}/listings/${item.id}/buy`, { quantity: 1 })}>Mua 1</button></div>) : <div className="gpn-empty">Chợ chưa có hàng.</div>)}
+      {tab === "mine" && <><div className="gpn-hint">Quầy: {mine?.listings.length ?? 0}/{mine?.stalls ?? 0}</div><form className="gpn-gc-form" onSubmit={(e) => { e.preventDefault(); void act(`${base}/listings`, { itemCode: code.trim(), quantity, unitPrice: price }); }}><select aria-label="Vật phẩm" value={code} onChange={(e) => setCode(e.target.value)} required><option value="">Chọn vật phẩm trong túi…</option>{bag.map((it) => <option key={it.code} value={it.code}>{it.name} (có {it.quantity})</option>)}</select><input aria-label="Số lượng" type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} /><input aria-label="Giá mỗi món" type="number" min={1} value={price} onChange={(e) => setPrice(Number(e.target.value))} /><button className="gpn-btn sm" disabled={busy}>Treo bán</button></form>{mine?.listings.map((item) => <div className="gpn-fcard" key={item.id}><ItemIcon code={item.itemCode} size={32} /><span>{item.itemName} · {item.quantity} · {item.unitPrice} Xu</span><button className="gpn-btn sm alt" disabled={busy} onClick={() => void act(`${base}/listings/${item.id}/cancel`)}>Hủy quầy</button></div>)}</>}
+      {tab === "npc" && npc.map((item) => <div className="gpn-fcard" key={item.code}><ItemIcon code={item.code} size={32} /><div className="gpn-finfo"><strong>{item.name}</strong><small>{item.price} Xu · Đã mua {item.bought}/{item.perPlayer}</small></div><button className="gpn-btn sm" disabled={busy || item.bought >= item.perPlayer} onClick={() => void act(`${base}/npc/buy`, { itemCode: item.code, quantity: 1 })}>Mua 1</button></div>)}
+    </div>}
+  </GamePanel>;
+}
