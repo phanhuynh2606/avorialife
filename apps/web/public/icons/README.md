@@ -6,3 +6,8 @@ thì giao diện dùng ảnh thay cho icon vẽ bằng CSS/emoji. Chưa có ản
 
 - Hạt giống (`seed_*`): gói hạt giấy, in hình cây, góc có chữ "Hạt".
 - Nông sản (`crop_*`): chính quả/củ, không có túi.
+
+
+## Icon giao diện dạng SVG
+
+Không để ở thư mục này: mỗi icon là một hằng trong `apps/web/src/components/svgIcons.tsx` (vd. `PlusIcon`), nét `currentColor`.
