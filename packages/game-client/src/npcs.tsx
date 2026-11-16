@@ -69,6 +69,17 @@ const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: strin
       hat: { style: "nonla", color: "#e8d6a0" },
     },
   },
+  // bà cụ hàng xóm: tóc bạc búi, áo bà ba tím, quần đen, dép, nón lá
+  tu: {
+    role: "Hàng xóm · dẫn đường",
+    appearance: { gender: "female", skin: "#d9a57e", hair: "bob", hairColor: "#c9c4bc" },
+    outfit: {
+      top: { style: "baba", color: "#6a4a7a" },
+      bottom: { style: "pants", color: "#2d2a28" },
+      shoes: { style: "sandals", color: "#6b4a2c" },
+      hat: { style: "nonla", color: "#e8d6a0" },
+    },
+  },
   // anh lái buôn trẻ: áo dài tay xanh, quần dài, ủng, mũ lưỡi trai
   tin: {
     role: "Thu mua nông sản",
@@ -91,7 +102,7 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   const restYaw = Math.PI; // không ai lại gần: quay mặt về phía cổng vườn (-z)
   const playerPos = usePlayerPos();
   const plate = useMemo(() => namePlate(def.name, look.role), [def, look]);
-  const hint = useMemo(() => namePlate("Bấm E hoặc chạm để mua bán", "", "#2e7d32"), []);
+  const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", "#2e7d32"), [id]);
   useEffect(
     () => () => {
       for (const sp of [plate, hint]) {
@@ -124,9 +135,11 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   return (
     <group position={def.position as unknown as [number, number, number]}>
       {/* tiệm/lán sau lưng NPC bên kia ngõ; dựng mặt tiền +z nên xoay π cho quay ra ngõ */}
-      <group position={[0, 0, SHOP_BACK[id]]} rotation-y={Math.PI}>
-        <Shop id={id} night={night} />
-      </group>
+      {id !== "tu" && (
+        <group position={[0, 0, SHOP_BACK[id]]} rotation-y={Math.PI}>
+          <Shop id={id} night={night} />
+        </group>
+      )}
       <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
         <Character appearance={look.appearance} outfit={look.outfit} />
       </group>

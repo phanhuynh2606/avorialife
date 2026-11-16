@@ -2,8 +2,11 @@
 // Gần: ngõ bê tông Xóm Vườn trước cổng + cổng vườn nhà bên kia ngõ; sau/hông là vườn hàng xóm (bờ dâm bụt, nhà cấp 4 mái ngói,
 // tre, chuối, cây tán tròn). Xa (90–160 m): dải mái nhà ống + khối nhà cao mờ trong sương, chỉ để nhìn.
 // Phố thật (nhà ống chi tiết, cột điện) dựng ở zone Z1 khi làm task 23, không đặt ở đây.
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
+import { useFrame } from "@react-three/fiber";
+import { useTexture } from "@react-three/drei";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FARM_NPCS } from "@avoria/game-config";
 import { E, makeKit, v } from "./kit";
 import { CardsMesh, card, foliage, Tree, type TreeKind } from "./trees";
@@ -15,7 +18,8 @@ export const LANE = { z0: HD + 0.8, z1: HD + 6.3 };
 // Cây đa đầu xóm: bên kia ngõ, chếch góc trái vườn; quanh gốc là sân đất trống (bán kính ~7 m), không lô nhà nào lấn
 const BANYAN = { x: -27, z: HD + 6.3 + 5 };
 // Khoảng x tiệm Chú Sáu / lán Anh Tín (rộng 4 m + xe ba gác) đứng sau lưng NPC
-const SHOPS = Object.values(FARM_NPCS).map((n) => [n.position[0] - 3.4, n.position[0] + 3.4] as const);
+// chỉ NPC có tiệm ngoài ngõ (Bà Tư đứng trong vườn, không có tiệm)
+const SHOPS = [FARM_NPCS.sau, FARM_NPCS.tin].map((n) => [n.position[0] - 3.4, n.position[0] + 3.4] as const);
 
 const COLORS = {
   hedgeCards: "#bfe09a",
@@ -192,22 +196,201 @@ function build() {
   }
   for (let x = -66; x < 66; x += 3 + r01() * 9) if (Math.abs(x - BANYAN.x) > 9) around(x + rnd() * 2, LANE.z1 + 5 + r01() * 16);
 
-  // Xa: một dải mái ngói nhà ống thò lên sau cây (90–110 m) và khối nhà cao mờ (120–160 m)
-  for (let a = 0; a < Math.PI * 2; a += 0.04 + r01() * 0.09) {
-    const rad = 90 + r01() * 20;
-    const h = 7 + r01() * 6;
-    const [x, z] = [Math.cos(a) * rad, Math.sin(a) * rad * 0.85];
-    add("far", box(5 + r01() * 3, h, 10), [x, h / 2, z], E(0, -a, 0), 0.08);
-    if (r01() > 0.5) add("tile", box(6, 0.4, 10.5), [x, h + 0.2, z], E(0, -a, 0), 0.06);
-  }
-  for (let a = 0; a < Math.PI * 2; a += 0.07 + r01() * 0.14) {
-    const rad = 125 + r01() * 35;
-    const h = 16 + r01() * 22;
-    const [x, z] = [Math.cos(a) * rad, Math.sin(a) * rad * 0.85];
-    add("far", box(9 + r01() * 8, h, 10), [x, h / 2, z], E(0, -a, 0), 0.08);
-    add("farRoof", box(3, 1.6, 3), [x, h + 0.8, z], E(0, -a, 0), 0.05);
-  }
   return { geos: finish(), plants };
+}
+
+type PlantSpot = { kind: TreeKind; x: number; z: number; yaw: number; s: number };
+
+// Ánh xạ sang 4 cột hàng đầu trong cay_ve_tay.webp: 0 = tán tròn, 1 = chuối, 2 = tre, 3 = đu đủ
+const SPRITE_SPEC: Record<string, { col: number; w: number; h: number; tint?: string }> = {
+  mango: { col: 0, w: 3.1, h: 4.1, tint: "#84bd6c" },
+  longan: { col: 0, w: 3.1, h: 4.1, tint: "#7ab464" },
+  sau: { col: 0, w: 3.2, h: 4.3, tint: "#72aa5e" },
+  banana: { col: 1, w: 2.3, h: 3.2 },
+  bamboo: { col: 2, w: 3.2, h: 4.6 },
+  papaya: { col: 3, w: 2.7, h: 3.8 },
+};
+
+/** Tạo 2 tấm giao chữ thập neo sát gốc (y=0) theo khung UV trong atlas cay_ve_tay.webp. */
+function makeCrossedPlantGeo(col: number, w: number, h: number) {
+  const u0 = col * 0.25 + 0.002;
+  const u1 = (col + 1) * 0.25 - 0.002;
+  const v0 = 0.746;
+  const v1 = 0.994;
+  const makeQuad = (ry: number) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
+    }
+    if (ry) g.rotateY(ry);
+    g.translate(0, h * 0.45, 0);
+    return g;
+  };
+  const a = makeQuad(0);
+  const b = makeQuad(Math.PI / 2);
+  const merged = mergeGeometries([a, b]);
+  a.dispose();
+  b.dispose();
+  return merged;
+}
+
+/** Toàn bộ cây nền ngoài hàng rào gộp thành tối đa 4 InstancedMesh (không đổ bóng) để giảm draw call. */
+function BackgroundPlants({ plants }: { plants: PlantSpot[] }) {
+  const tex = useTexture("/textures/surroundings/cay_ve_tay.webp");
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const groups = useMemo(() => {
+    const byCol = new Map<number, { spot: PlantSpot; w: number; h: number; tint?: string }[]>();
+    for (const spot of plants) {
+      const spec = SPRITE_SPEC[spot.kind] ?? SPRITE_SPEC.mango!;
+      const arr = byCol.get(spec.col) ?? [];
+      arr.push({ spot, w: spec.w, h: spec.h, tint: spec.tint });
+      byCol.set(spec.col, arr);
+    }
+    return [...byCol.entries()].map(([col, items]) => ({
+      col,
+      items,
+      geo: makeCrossedPlantGeo(col, items[0]!.w, items[0]!.h),
+    }));
+  }, [plants]);
+
+  useEffect(() => () => groups.forEach((g) => g.geo.dispose()), [groups]);
+
+  return (
+    <>
+      {groups.map(({ col, items, geo }) => (
+        <PlantBatch key={col} geo={geo} tex={tex} items={items} />
+      ))}
+    </>
+  );
+}
+
+function PlantBatch({
+  geo,
+  tex,
+  items,
+}: {
+  geo: THREE.BufferGeometry;
+  tex: THREE.Texture;
+  items: { spot: PlantSpot; tint?: string }[];
+}) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    items.forEach(({ spot, tint }, i) => {
+      dummy.position.set(spot.x, 0, spot.z);
+      dummy.rotation.set(0, spot.yaw, 0);
+      dummy.scale.setScalar(spot.s);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      m.setColorAt(i, color.set(tint ?? "#ffffff"));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [items]);
+  return (
+    <instancedMesh ref={ref} args={[geo, undefined, items.length]}>
+      <meshStandardMaterial map={tex} alphaTest={0.5} side={THREE.DoubleSide} roughness={0.95} />
+    </instancedMesh>
+  );
+}
+
+/** Dải đường chân trời 2.5D ở xa (~122 m) thay cho hàng trăm khối hộp: 1 trụ hở, phản ứng sương & ngày/đêm tự nhiên. */
+function skylineTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 512, 128);
+  let seed = 91;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // Lớp nhà cao mờ xa
+  for (let x = 0; x < 512; ) {
+    const w = 14 + rnd() * 24;
+    const h = 24 + rnd() * 58;
+    g.fillStyle = rnd() > 0.5 ? "#9aa9b2" : "#a7b6be";
+    g.fillRect(x, 128 - h, w - 2, h);
+    x += w + rnd() * 8;
+  }
+  // Lớp mái ngói & rặng cây thấp phía trước
+  for (let x = 0; x < 512; ) {
+    const w = 16 + rnd() * 18;
+    const h = 14 + rnd() * 20;
+    g.fillStyle = "#95a3aa";
+    g.fillRect(x, 128 - h, w, h);
+    if (rnd() > 0.45) {
+      g.fillStyle = "#996957";
+      g.fillRect(x - 1, 128 - h - 5, w + 2, 6);
+    }
+    x += w + 3 + rnd() * 10;
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(6, 1);
+  return t;
+}
+
+/** Đom đóm bay nhẹ quanh vườn & bờ ao khi trời tối, chỉ dùng 1 InstancedMesh. */
+function Fireflies({ night }: { night: number }) {
+  const tex = useTexture("/textures/surroundings/particle_dom_dom.png");
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const seeds = useMemo(() => {
+    let s = 37;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    return Array.from({ length: 28 }, () => ({
+      x: (r() - 0.5) * 38,
+      y: 0.7 + r() * 2.1,
+      z: (r() - 0.5) * 32,
+      p: r() * Math.PI * 2,
+      sp: 0.6 + r() * 0.9,
+    }));
+  }, []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    for (let i = 0; i < seeds.length; i++) m.setMatrixAt(i, dummy.matrix);
+    m.instanceMatrix.needsUpdate = true;
+  }, [dummy, seeds.length, night]);
+  useFrame(({ clock, camera }) => {
+    const m = ref.current;
+    if (!m || night <= 0.15) return;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < seeds.length; i++) {
+      const f = seeds[i]!;
+      const pulse = 0.55 + 0.45 * Math.sin(t * f.sp * 2.2 + f.p);
+      dummy.position.set(
+        f.x + Math.sin(t * f.sp + f.p) * 0.6,
+        f.y + Math.sin(t * f.sp * 1.4 + f.p) * 0.25,
+        f.z + Math.cos(t * f.sp * 0.8 + f.p) * 0.6,
+      );
+      dummy.quaternion.copy(camera.quaternion);
+      dummy.scale.setScalar((0.14 + 0.08 * pulse) * Math.min(1, night * 1.4));
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, seeds.length]} visible={night > 0.15} frustumCulled={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial
+        map={tex}
+        transparent
+        opacity={0.9}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+      />
+    </instancedMesh>
+  );
 }
 
 /** Bê tông ngõ đổ từng tấm 3 m, khe co giãn sẫm. */
@@ -231,19 +414,24 @@ function laneTexture(len: number) {
   return t;
 }
 
-export function Surroundings() {
+export function Surroundings({ night = 0 }: { night?: number }) {
   const { geos, plants } = useMemo(build, []);
   const laneTex = useMemo(() => laneTexture(140), []);
+  const skyTex = useMemo(skylineTexture, []);
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, (LANE.z0 + LANE.z1) / 2]} receiveShadow>
         <planeGeometry args={[140, LANE.z1 - LANE.z0]} />
         <meshStandardMaterial map={laneTex} roughness={0.95} />
       </mesh>
+      <mesh position={[0, 12, 0]}>
+        <cylinderGeometry args={[122, 122, 26, 36, 1, true]} />
+        <meshStandardMaterial map={skyTex} alphaTest={0.5} side={THREE.BackSide} roughness={1} />
+      </mesh>
       {geos.map(([p, g]) =>
         p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
-            <CardsMesh g={g} part={p} />
+            <CardsMesh g={g} part={p} castShadow={false} />
           </Suspense>
         ) : (
         // Đồ ở xa và nhà hàng xóm không đổ bóng: vùng bóng chỉ bao vườn, bóng xa bị cắt cạnh
@@ -253,10 +441,11 @@ export function Surroundings() {
         ),
       )}
       {/* Miếu dưới gốc đa quay ra ngõ (mặt trước mô hình là +z, ngõ nằm phía -z) */}
-      <Tree kind="banyan" position={[BANYAN.x, 0, BANYAN.z]} rotationY={Math.PI} />
-      {plants.map((p, i) => (
-        <Tree key={i} kind={p.kind} position={[p.x, 0, p.z]} rotationY={p.yaw} scale={p.s} />
-      ))}
+      <Tree kind="banyan" position={[BANYAN.x, 0, BANYAN.z]} rotationY={Math.PI} castShadow={false} />
+      <Suspense fallback={null}>
+        <BackgroundPlants plants={plants} />
+        <Fireflies night={night} />
+      </Suspense>
     </>
   );
 }

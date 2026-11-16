@@ -181,7 +181,7 @@ function build(level: HouseLevel) {
       az1 = D / 2 + 0.3,
       ah = 1.9,
       acz = (az0 + az1) / 2;
-    add("stone", box(ax1 - ax0 + 0.3, P, az1 - az0 + 0.2), [(ax0 + ax1) / 2 + 0.1, P / 2, acz], E(0, 0, 0), 0.04);
+    add("stone", box(ax1 - ax0 + 0.05, P, az1 - az0 + 0.2), [(ax0 + ax1) / 2 + 0.225, P / 2, acz], E(0, 0, 0), 0.04);
     // Tường sau + tường bên ngoài; mặt trước để trống
     wall(ax1 - ax0, v((ax0 + ax1) / 2, 0, az0 + T / 2), Math.PI, [], ah);
     wall(az1 - az0, v(ax1 - T / 2, 0, acz), Math.PI / 2, [{ x: -0.2, w: 0.6, y0: 0.8, h: 0.6 }], ah);

@@ -74,12 +74,8 @@ function Mast({ x, z, k }: { x: number; z: number; k: number }) {
           )),
         )}
       </group>
-      {k > 0 && (
-        <>
-          <primitive object={target} />
-          <spotLight position={[x, MAST_H + 0.4, z]} target={target} color={WARM} intensity={k * 1500} distance={60} angle={0.75} penumbra={0.7} decay={2} />
-        </>
-      )}
+      <primitive object={target} />
+      <spotLight position={[x, MAST_H + 0.4, z]} target={target} color={WARM} intensity={k * 1500} distance={60} angle={0.75} penumbra={0.7} decay={2} />
     </group>
   );
 }
@@ -117,19 +113,17 @@ export function Lamps({ night }: { night: number }) {
           </mesh>
         </group>
       ))}
-      {k > 0 && <pointLight position={[0, 2.2, HD + 1.6]} color="#ffb47a" intensity={k * 80} distance={12} decay={2} />}
+      <pointLight position={[0, 2.2, HD + 1.6]} color="#ffb47a" intensity={k * 80} distance={12} decay={2} />
       {POLES.map((x) => (
         <group key={x}>
           <mesh position={[x, 6.3, LANE_EDGE - 1.35]}>
             <boxGeometry args={[0.5, 0.12, 0.3]} />
             <meshStandardMaterial color="#f3ead8" emissive={WARM} emissiveIntensity={k * 8} roughness={0.3} />
           </mesh>
-          {k > 0 && (
-            <mesh rotation-x={-Math.PI / 2} position={[x, 0.05, LANE_EDGE - 1.6]}>
-              <planeGeometry args={[12, 12]} />
-              <meshBasicMaterial map={glow} transparent opacity={0.55 * k} blending={THREE.AdditiveBlending} depthWrite={false} />
-            </mesh>
-          )}
+          <mesh rotation-x={-Math.PI / 2} position={[x, 0.05, LANE_EDGE - 1.6]} visible={k > 0}>
+            <planeGeometry args={[12, 12]} />
+            <meshBasicMaterial map={glow} transparent opacity={0.55 * k} blending={THREE.AdditiveBlending} depthWrite={false} />
+          </mesh>
         </group>
       ))}
     </>

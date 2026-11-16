@@ -1,6 +1,8 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // shortcut: đất/cây chưa theo API (task 18); người chơi đi trong vườn + ngõ, chưa gửi vị trí realtime.
 import { ChickenCoop } from "./coop";
+import { Barn } from "./barns";
+import { Highlight } from "./highlight";
 import { House } from "./house";
 import { FARM, Yard } from "./farm";
 import { Surroundings } from "./surroundings";
@@ -11,7 +13,7 @@ import { Tree } from "./trees";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import type { Appearance, Outfit } from "./character";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
@@ -115,10 +117,24 @@ const FarmLayer = memo(function FarmLayer({ bridge, houseLevel }: { bridge: Game
 const MSurroundings = memo(Surroundings);
 const MHouse = memo(House);
 const MCoop = memo(ChickenCoop);
+const MBarn = memo(Barn);
 const MPlayer = memo(PlayerController);
 const MNpcs = memo(FarmNpcs);
 const MLamps = memo(Lamps);
 const MPond = memo(PondWater);
+
+// Bọc chuồng để bấm vào mở bảng chuồng; stopPropagation để mặt đất không nhận cú bấm đi tới
+function BarnClick({ bridge, barn, children }: { bridge: GameBridge; barn: "CHICKEN" | "COW" | "PIG"; children: ReactNode }) {
+  return (
+    <group
+      onClick={(e) => { e.stopPropagation(); document.body.style.cursor = ""; bridge.emit({ type: "openBarn", barn }); }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      {children}
+    </group>
+  );
+}
 
 /** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
 export const GameCanvas = memo(function GameCanvas({
@@ -142,7 +158,6 @@ export const GameCanvas = memo(function GameCanvas({
     () =>
       bridge.onCommand((cmd) => {
         if (cmd.type === "setQuality") setQuality(cmd.quality);
-        if (cmd.type === "setHour") setHour(cmd.hour);
       }),
     [bridge],
   );
@@ -160,7 +175,7 @@ export const GameCanvas = memo(function GameCanvas({
     <Canvas
       shadows="percentage"
       dpr={Q.dpr}
-      camera={{ position: [10, 8, 14], fov: 40, far: 2000 }}
+      camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 450 }}
       style={{ background: L.fog }}
       gl={async (props) => {
         const r = new THREE.WebGPURenderer({
@@ -192,13 +207,16 @@ export const GameCanvas = memo(function GameCanvas({
         shadow-bias={-0.0004}
       />
       <FarmLayer bridge={bridge} houseLevel={houseLevel} />
-      <MSurroundings />
+      <MSurroundings night={night} />
       <MLamps night={night} />
       <MPond reflect={quality !== "Thấp"} night={night} />
       <MHouse position={FARM.house} level={houseLevel} />
-      <MCoop position={FARM.coop} />
+      <BarnClick bridge={bridge} barn="CHICKEN"><MCoop position={FARM.coop} /></BarnClick>
+      <BarnClick bridge={bridge} barn="COW"><MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} /></BarnClick>
+      <BarnClick bridge={bridge} barn="PIG"><MBarn kind="pig" position={FARM.pigSty} /></BarnClick>
       <MNpcs bridge={bridge} night={night} />
-      <MPlayer appearance={appearance} outfit={outfit} houseLevel={houseLevel} />
+      <Highlight bridge={bridge} />
+      <MPlayer appearance={appearance} outfit={outfit} houseLevel={houseLevel} bridge={bridge} />
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault

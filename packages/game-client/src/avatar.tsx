@@ -1,0 +1,102 @@
+// Nhân vật Mixamo (public/models/avatar): thân + 11 động tác trong avatar.glb, tóc rời gắn xương đầu, mặt nam/nữ đổi texture.
+// Thay nhân vật = thay file (giữ tên clip, xương mixamorig*, vật liệu face_mat/hair_mat) rồi chạy scripts/build-avatar.py.
+import { useEffect, useMemo, useRef } from "react";
+import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
+import * as THREE from "three/webgpu";
+
+const AV = "/models/avatar";
+export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"] as const;
+export type AvatarClip = (typeof AVATAR_CLIPS)[number];
+
+const LOOPS = new Set<AvatarClip>(["idle", "walk", "run"]);
+// Cao chuẩn theo Art Bible (Notion 29): file Mixamo/Meshy cao bao nhiêu cũng phóng về đúng 1,6 m tới đỉnh đầu
+const AVATAR_HEIGHT = 1.6;
+
+/** `onFinished`: clip không lặp (gieo, tưới…) chạy xong 1 lần thì gọi để người dùng đổi về idle. */
+export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", timeScale = 1, onFinished, nonce }: { clip?: AvatarClip; nonce?: number; face?: "male" | "female"; hair?: string; timeScale?: number; onFinished?: () => void }) {
+  const { scene, animations } = useGLTF(`${AV}/avatar.glb`);
+  // tóc rời theo giới tính: nữ có tóc riêng; nam tạm đầu trọc (thân có sẵn), có file tóc nam thì thêm vào đây
+  const hairs = { female: useGLTF(`${AV}/hair_female_01.glb`).scene };
+  const faceTex = useTexture(`${AV}/face_${face}.png`);
+  // Clip Mixamo có root motion: khoá mặt phẳng ngang của hông để đi tại chỗ (Armature xoay +90° quanh X nên local Z là chiều cao)
+  const clips = useMemo(() => animations.map((a) => {
+    const c = a.clone();
+    for (const t of c.tracks) {
+      if (!t.name.endsWith("Hips.position")) continue;
+      const v = t.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = v[0]!; v[i + 1] = v[1]!; }
+    }
+    return c;
+  }), [animations]);
+  const { actions, mixer } = useAnimations(clips, scene);
+  const done = useRef(onFinished);
+  done.current = onFinished;
+
+  useMemo(() => {
+    // đo đỉnh đầu (xương HeadTop_End) ở tư thế gốc rồi phóng cả nhân vật; đo 1 lần vì scene được cache dùng lại
+    if (scene.userData.fitted) return;
+    scene.scale.setScalar(1);
+    scene.updateMatrixWorld(true);
+    const top = scene.getObjectByName("mixamorigHeadTop_End") ?? scene.getObjectByName("mixamorigHead");
+    const h = top ? top.getWorldPosition(new THREE.Vector3()).y : 0;
+    if (h > 0.1) scene.scale.setScalar(AVATAR_HEIGHT / h);
+    scene.userData.fitted = true;
+  }, [scene]);
+
+  useMemo(() => {
+    // Tóc cùng không gian với đỉnh mesh lúc bind: đổi sang toạ độ xương đầu như skin tính (boneInverse·bindMatrix); gắn 1 lần
+    let skin: THREE.SkinnedMesh | undefined;
+    scene.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && (skin ??= o as THREE.SkinnedMesh)));
+    const i = skin!.skeleton.bones.findIndex((b) => b.name === "mixamorigHead");
+    for (const h of Object.values(hairs)) {
+      if (h.parent && (h.parent as THREE.Bone).isBone) continue;
+      h.updateMatrixWorld(true);
+      h.matrix.copy(skin!.skeleton.boneInverses[i]!).multiply(skin!.bindMatrix).multiply(h.matrixWorld);
+      h.matrix.decompose(h.position, h.quaternion, h.scale);
+      skin!.skeleton.bones[i]!.add(h);
+    }
+  }, [scene, hairs.female]);
+  hairs.female.visible = face === "female";
+
+  useEffect(() => {
+    // UV glTF gốc trên-trái: ảnh nạp ngoài phải bỏ lật dọc và tải lại, không thì mặt bị ngược
+    faceTex.flipY = false;
+    faceTex.colorSpace = THREE.SRGBColorSpace;
+    faceTex.needsUpdate = true;
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m) return;
+      o.castShadow = true;
+      o.frustumCulled = false; // skin động: bbox lúc bind không theo tư thế, tránh bị cắt mất khi sát mép màn hình
+      if (m.name === "face_mat") m.map = faceTex;
+      if (m.name === "hair_mat") m.color.set(hair);
+      m.needsUpdate = true;
+    });
+  }, [scene, faceTex, hair]);
+
+  useEffect(() => {
+    const a = actions[clip];
+    // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích
+    for (const x of Object.values(actions)) if (x && x !== a && x.getEffectiveWeight() === 0) x.stop();
+    if (!a) return;
+    const once = !LOOPS.has(clip);
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    a.clampWhenFinished = once;
+    a.reset().fadeIn(0.2).play();
+    const fin = (e: { action: THREE.AnimationAction }) => void (e.action === a && done.current?.());
+    mixer.addEventListener("finished", fin);
+    return () => {
+      mixer.removeEventListener("finished", fin);
+      a.fadeOut(0.2);
+    };
+  }, [actions, mixer, clip, nonce]);
+  useEffect(() => {
+    const a = actions[clip];
+    if (a) a.timeScale = timeScale;
+  }, [actions, clip, timeScale]);
+
+  return <primitive object={scene} />;
+}
+
+useGLTF.preload(`${AV}/avatar.glb`);
+useGLTF.preload(`${AV}/hair_female_01.glb`);

@@ -15,7 +15,7 @@ const HW = 22, // nửa rộng
   PATH = 1.5; // nửa bề rộng lối đất
 
 // Ruộng: lưới 8 × 6 = 48 ô riêng (tối đa Lv 20), mỗi ô 1 cây; thứ tự mở từ hàng sát lối đi chính ra sau
-const PLOT = { size: 1.6, gap: 0.35, cols: 8, rows: 6, cx: 11.75, cz: -9.75 };
+const PLOT = { size: 1.1, gap: 0.25, cols: 8, rows: 6, cx: 11.75, cz: -9.75 };
 const plotCenters = Array.from({ length: PLOT.cols * PLOT.rows }, (_, i) => {
   const step = PLOT.size + PLOT.gap;
   return [
@@ -270,10 +270,16 @@ export const FARM = {
   tree: [-18.3, 0, -8.6] as [number, number, number],
   pond: [-10.5, 0, 8.5] as [number, number, number],
   coop: [15, 0, 6] as [number, number, number],
+  // khu chăn nuôi gom ở góc phải trước cùng chuồng gà: chuồng bò sát rào ngoài, quay cửa vào trong (xoay π);
+  // chuồng lợn cạnh lối vào, trái chuồng gà
+  cowBarn: [14, 0, 15.3] as [number, number, number],
+  pigSty: [7, 0, 6] as [number, number, number],
   // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
   spawn: [0, 0, 11] as [number, number, number],
   /** Tâm 48 ô đất theo thứ tự mở khóa (ô 0 sát lối đi). */
   plots: plotCenters,
+  /** Cạnh ô đất (m). */
+  plotSize: PLOT.size,
 };
 
 const COLORS = {
@@ -281,12 +287,12 @@ const COLORS = {
   woodLight: "#f0a040",
   bolt: "#6b6b66",
   stone: "#a8a49a",
-  soil: "#6e4a2c",
+  soil: "#6e4a30",
   culm: "#a3b83c",
   node: "#7d8a2a",
   leaf: "#9cc43a",
   mound: "#a8b95a",
-  rim: "#a87848",
+  rim: "#8c6440",
   hay: "#f2d27a",
   band: "#9a6a2c",
   straw: "#f0cf70",
@@ -419,13 +425,13 @@ function build(unlocked: number, houseLevel: number) {
         }
     } else {
       // ô chưa mua: bãi hoang cỏ mọc cao lẫn vài hòn đá, không viền gỗ
-      for (let k = 0; k < 7; k++) {
-        const gx = x + rnd() * 1.3,
-          gz = z + rnd() * 1.3;
+      for (let k = 0; k < 5; k++) {
+        const gx = x + rnd() * PLOT.size * 0.8,
+          gz = z + rnd() * PLOT.size * 0.8;
         for (let j = 0; j < 4; j++)
           add("leaf", new THREE.ConeGeometry(0.03, 0.3 + Math.abs(rnd()) * 0.2, 4).translate(0, 0.15, 0), [gx + rnd() * 0.08, 0, gz + rnd() * 0.08], E(rnd() * 0.6, rnd() * 3, rnd() * 0.6), 0.12);
       }
-      for (let k = 0; k < 2; k++) add("stone", new THREE.DodecahedronGeometry(0.08 + Math.abs(rnd()) * 0.06, 0).scale(1, 0.6, 1), [x + rnd() * 1.2, 0.03, z + rnd() * 1.2], E(rnd(), rnd() * 3, 0), 0.1);
+      for (let k = 0; k < 2; k++) add("stone", new THREE.DodecahedronGeometry(0.08 + Math.abs(rnd()) * 0.06, 0).scale(1, 0.6, 1), [x + rnd() * PLOT.size * 0.75, 0.03, z + rnd() * PLOT.size * 0.75], E(rnd(), rnd() * 3, 0), 0.1);
     }
     if (i === unlocked) {
       add("wood", box(0.08, 0.75, 0.08), [x, 0.37, z + 0.3]);

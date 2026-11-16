@@ -23,7 +23,13 @@ export interface FarmTreeView {
 /** Lệnh HUD gửi xuống cảnh 3D. */
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
-  | { type: "setHour"; hour: number }
+  // Tân thủ: mũi tên + vòng sáng chỉ ô đất hoặc NPC cần tới; không truyền gì = tắt
+  | { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }
+  // HUD báo vừa thao tác (gieo/tưới/thu/hái…): nhân vật diễn động tác 1 lần rồi về đứng yên
+  // Đi tới sát ô đất / cây khế rồi diễn động tác; tới nơi báo "walkDone" để HUD mới gửi thao tác lên server
+  | { type: "walkTo"; id: number; clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe"; plotIndex?: number; tree?: boolean }
+  // plotIndex: quay mặt về ô đó; tree: quay về cây khế
+  | { type: "playClip"; clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe"; plotIndex?: number; tree?: boolean }
   // Trạng thái vườn từ server; gửi lại toàn bộ mỗi lần tải/sau mỗi thao tác. unlocked = số ô đã khai hoang.
   // serverNow để cảnh tính tiến độ lớn theo giờ server, không theo đồng hồ máy người chơi.
   | { type: "setFarm"; plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; serverNow: string };
@@ -33,14 +39,19 @@ export type GameEvent =
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   | { type: "fps"; fps: number }
   // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
-  | { type: "openNpc"; npc: "sau" | "tin" }
+  // tu = Bà Tư: HUD mở thoại dẫn dắt/nhiệm vụ của bà thay vì bảng mua bán
+  | { type: "openNpc"; npc: "sau" | "tin" | "tu" }
   // Bấm vào ô đất đã mở (hoặc đứng gần bấm E): HUD mở bảng thao tác ô đó (gieo/tưới/bắt sâu/làm cỏ/bón/thu/dọn)
   // at = toạ độ màn hình (px, theo viewport) phía trên ô để HUD đặt bảng nổi ngay cạnh ô
   | { type: "openPlot"; plotIndex: number; at: [number, number] }
   // Bấm biển "mua đất" ở ô kế tiếp: HUD mở xác nhận khai hoang (POST v1/farming/expand)
   | { type: "buyPlot"; plotIndex: number }
   // Bấm vào cây ăn quả (vd. khế): HUD mở bảng hái quả (POST v1/trees/harvest)
-  | { type: "openTree"; code: string };
+  | { type: "openTree"; code: string }
+  // Kết quả walkTo: ok = đã tới nơi; false = người chơi tự đi chỗ khác/kẹt giữa đường (huỷ thao tác)
+  | { type: "walkDone"; id: number; ok: boolean }
+  // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
+  | { type: "openBarn"; barn: "CHICKEN" | "COW" | "PIG" };
 
 type Listener<T> = (msg: T) => void;
 

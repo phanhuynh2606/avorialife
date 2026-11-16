@@ -121,8 +121,8 @@ export function Sky({ sun, night = 0 }: { sun: [number, number, number]; night?:
     // ban đêm hạ "mặt trời" của bầu trời xuống dưới chân trời → SkyMesh tự chuyển xanh tối
     sky.sunPosition.value.set(sun[0], night > 0.5 ? -sun[1] : sun[1], sun[2]).normalize();
   }, [sky, sun, night]);
-  // SkyMesh dưới chân trời gần đen kịt; đêm thì ẩn để lộ nền màu sương xanh than
-  return night > 0.5 ? null : <primitive object={sky} />;
+  // SkyMesh dưới chân trời gần đen kịt; dùng visible thay vì unmount để kéo giờ không phải compile lại shader
+  return <primitive object={sky} visible={night <= 0.5} />;
 }
 
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */

@@ -914,24 +914,24 @@ export function twoSided(g: THREE.BufferGeometry) {
   return out;
 }
 
-export function CardsMesh({ g, part }: { g: THREE.BufferGeometry; part: string }) {
+export function CardsMesh({ g, part, castShadow = true }: { g: THREE.BufferGeometry; part: string; castShadow?: boolean }) {
   const tex = useTexture(part === "pointedCards" ? TEX.leafPointed : part === "bloomCards" || part === "hibiscusCards" || part === "peachCards" || part === "kumquatCards" || part === "starfruitCards" ? TEX[part] : TEX.leafRound);
   tex.colorSpace = THREE.SRGBColorSpace;
   return (
     // tấm lá không nhận bóng: tự đổ bóng lên nhau thành mảng đen kịt trong tán
-    <mesh geometry={twoSided(g)} castShadow>
+    <mesh geometry={twoSided(g)} castShadow={castShadow}>
       <meshStandardMaterial map={tex} vertexColors alphaTest={0.5} roughness={0.9} />
     </mesh>
   );
 }
 
 /** Thân/cành/rễ: ảnh vỏ cây lặp theo UV mét của ống, nhuộm qua vertex color. */
-function BarkMesh({ g }: { g: THREE.BufferGeometry }) {
+function BarkMesh({ g, castShadow = true }: { g: THREE.BufferGeometry; castShadow?: boolean }) {
   const tex = useTexture(TEX.bark);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return (
-    <mesh geometry={g} castShadow receiveShadow>
+    <mesh geometry={g} castShadow={castShadow} receiveShadow>
       <meshStandardMaterial map={tex} vertexColors roughness={0.95} />
     </mesh>
   );
@@ -948,6 +948,7 @@ export function Tree({
   scale = 1,
   fruit = 1,
   fruitCount,
+  castShadow = true,
 }: {
   kind: TreeKind;
   position?: [number, number, number];
@@ -955,6 +956,7 @@ export function Tree({
   scale?: number;
   fruit?: number;
   fruitCount?: number;
+  castShadow?: boolean;
 }) {
   const geos = useMemo(() => (cache[kind] ??= BUILDERS[kind]()), [kind]);
   return (
@@ -962,14 +964,14 @@ export function Tree({
       {geos.map(([p, g]) =>
         p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
-            <CardsMesh g={g} part={p} />
+            <CardsMesh g={g} part={p} castShadow={castShadow} />
           </Suspense>
         ) : BARK_PARTS.has(p) ? (
           <Suspense key={p} fallback={null}>
-            <BarkMesh g={g} />
+            <BarkMesh g={g} castShadow={castShadow} />
           </Suspense>
         ) : (
-          <mesh key={p} geometry={g} castShadow receiveShadow>
+          <mesh key={p} geometry={g} castShadow={castShadow} receiveShadow>
             <meshStandardMaterial
               vertexColors
               roughness={p === "fruit" || p === "ripe" || p === "bud" || p === "kumquat" || p === "kumquatGreen" || p === "pot" || p === "gold" ? 0.45 : 0.85}

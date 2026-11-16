@@ -26,5 +26,7 @@ export { Lamps } from "./lamps";
 export { Character, SAMPLE_LOOKS, type Appearance, type Outfit, type CharacterAction } from "./character";
 export { FarmNpcs } from "./npcs";
 export { Shop } from "./shops";
+export { Barn, type BarnKind, type BarnTier } from "./barns";
 export { PondWater } from "./pond";
 export { FarmCrops } from "./crops";
+export { Avatar, AVATAR_CLIPS, type AvatarClip } from "./avatar";

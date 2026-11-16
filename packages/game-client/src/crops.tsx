@@ -68,7 +68,8 @@ const LOOK: Record<string, { kind: Kind; fruit: P; leaf?: P }> = {
   rose: { kind: "bush", fruit: "pink", leaf: "leafDark" },
 };
 const SOIL_TOP = 0.14;
-const SCALE = 1.8; // ô 1,6 m chỉ 1 cây: phóng to cho cân ô
+const PS = FARM.plotSize;
+const SCALE = 1.8 * (PS / 1.6); // 1 cây mỗi ô: cỡ cây theo cạnh ô (1,8 lần ở ô 1,6 m)
 
 /** Giai đoạn 0 hạt · 1 mầm · 2 đang lớn · 3 chín · 4 héo (-1 trống). */
 function stageOf(p: FarmPlotView, now: number) {
@@ -95,25 +96,46 @@ const COZY = {
   withered: "Crops/Tomato/Tomato_Withered",
 } as const;
 type CozyKey = keyof typeof COZY;
-// Mặt đất từng ô: texture cắt + nắn phẳng từ bảng mẫu 13 trạng thái (.img2threejs/soil_states_reference.png)
-const SOIL_TEX = { tilled: "tilled", dry: "dry", wet: "wet", dead: "dead" } as const;
-type SoilKind = keyof typeof SOIL_TEX;
-/** Héo = đất xám nứt · đã tưới = sẫm có vũng nước · đang lớn chưa tưới = khô nứt mảng · còn lại = đất cày 3 luống. */
+// Mặt đất từng ô: 3 luống đất nhô bo tròn chạy dọc + cục đất trên luống (khối thật, nhìn chếch vẫn ra hình như game nông trại);
+// rãnh giữa luống là mặt khối đất đắp. Màu theo trạng thái, không dùng ảnh nên không mờ.
+// Mặt đất từng ô: 1 mặt phẳng dán texture đất vẽ tay nhìn thẳng từ trên, không đổ sáng sẵn (.img2threejs/soil/tex_*.png)
+type SoilKind = "tilled" | "wet" | "dry" | "dead";
+const SOIL_KINDS: SoilKind[] = ["tilled", "wet", "dry", "dead"];
+/** Héo = đất chết nứt mảng · đất ẩm = nâu sẫm · đang lớn mà khô = nứt chân chim · còn lại = đất tơi. */
 function soilKind(p: FarmPlotView, s: number): SoilKind {
   if (s === 4) return "dead";
   if (p.hasWater) return "wet";
+  // hasWater từ server = đất đang ẩm (gieo xong ẩm sẵn, khô lại giữa chừng)
   if (s >= 0 && s < 3 && p.status === "GROWING") return "dry";
   return "tilled";
 }
-const SOIL_GEO = new THREE.PlaneGeometry(1.44, 1.44).rotateX(-Math.PI / 2);
+// Mặt đất vun: giữa ô gò lên ~1,5 cm, mép chìm xuống dưới mặt khối đất đắp (giấu mép, không trùng mặt nên khỏi chớp),
+// thêm u nần ngẫu nhiên → đất ụ lên khỏi bờ như luống vun thật, không phẳng như tấm gỗ. Xoay 90° theo ô cho đỡ lặp.
+const TILE_LIFT = 0.012;
+const SOIL_GEO = (() => {
+  const a = PS - 0.12,
+    g = new THREE.PlaneGeometry(a, a, 28, 28).rotateX(-Math.PI / 2),
+    pos = g.attributes.position!;
+  const bump = (x: number, z: number) => Math.sin(x * 23 + Math.sin(z * 17) * 1.7) * Math.cos(z * 19 + Math.sin(x * 13)) * 0.5 + 0.5;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const e = Math.max(Math.abs(x), Math.abs(z)) / (a / 2); // 0 giữa → 1 mép
+    const dome = 1 - e ** 3;
+    pos.setY(i, -0.03 + 0.045 * dome + bump(x, z) * 0.012 * dome);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
 function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
-  const tex = useTexture(Object.values(SOIL_TEX).map((n) => `/textures/soil/${n}.webp`));
+  // ?v: đổi số khi thay ảnh để trình duyệt không dùng ảnh cũ trong cache
+  const tex = useTexture(SOIL_KINDS.map((n) => `/textures/soil/${n}.webp?v=3`));
   const mats = useMemo(
     () =>
-      tex.map((t) => {
+      tex.map((t, i) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;
-        return new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
+        // dùng chính ảnh làm bump: chỗ tối (rãnh nứt, khe giữa cục đất) lõm xuống → mặt đất gồ ghề ăn sáng, không mịn phẳng
+        return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 6, roughness: SOIL_KINDS[i] === "wet" ? 0.6 : 1 });
       }),
     [tex],
   );
@@ -123,19 +145,17 @@ function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
       const c = FARM.plots[p.plotIndex];
       if (!c) return;
       const k = soilKind(p, stages[i]!);
-      // dán sát mặt khối đất đắp (nâng 4 mm, khỏi chớp); xoay 90° theo ô cho các ô cạnh nhau không giống hệt
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + 0.004, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, k === "tilled" ? 0 : (p.plotIndex % 4) * (Math.PI / 2), 0)), new THREE.Vector3(1, 1, 1));
+      const m = new THREE.Matrix4().makeRotationY((p.plotIndex % 4) * (Math.PI / 2)).setPosition(c[0], SOIL_TOP + TILE_LIFT, c[1]);
       (g.get(k) ?? g.set(k, []).get(k)!).push(m);
     });
     return [...g];
   }, [plots, stages]);
-  const keys = Object.keys(SOIL_TEX) as SoilKind[];
   return (
     <>
       {groups.map(([k, ms]) => (
         <instancedMesh
           key={`${k}${ms.length}`}
-          args={[SOIL_GEO, mats[keys.indexOf(k)]!, ms.length]}
+          args={[SOIL_GEO, mats[SOIL_KINDS.indexOf(k)]!, ms.length]}
           receiveShadow
           ref={(im) => {
             if (!im) return;
@@ -147,17 +167,95 @@ function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
     </>
   );
 }
+// ── Mô hình cây (chép từ kho xomfarm sang apps/web/public/models/crops, kèm ảnh lá foliage.png):
+// mỗi file 4 nút crop__<id>__mam|lon|gan_chin|chin, làm cho ô 2 m. Cây chưa có mô hình (nha đam, khoai tây, hành tây) vẽ bằng Cozy/code.
+const XOM_URL = "/models/crops/";
+const XOM: Record<string, string> = {
+  wheat: "lua_mi", carrot: "ca_rot", corn: "ngo", tomato: "ca_chua",
+  sugarcane: "mia", strawberry: "dau_tay", watermelon: "dua_hau", pumpkin: "bi_do",
+  chili: "ot", peanut: "lac", sunflower: "huong_duong", rose: "hoa_hong",
+};
+const xomOf = (p: FarmPlotView) => XOM[(p.cropKey ?? "").replace(/^seed_/, "")];
+// giai đoạn game → nút mô hình; héo dùng cây đang lớn nhuộm xám
+const XOM_STATE = ["", "mam", "lon", "chin", "lon"] as const;
+// Cỡ theo cây chín của từng loại: tán rộng (ngô, ớt) thu lại cho lọt ô, cây hẹp giữ tỉ lệ ô 2 m → PS
+const FIT = new Map<string, number>();
+const fitScale = (scene: THREE.Object3D, id: string) => {
+  if (!FIT.has(id)) {
+    const size = new THREE.Box3().setFromObject(scene.getObjectByName(`crop__${id}__chin`)!).getSize(new THREE.Vector3());
+    FIT.set(id, Math.min(PS * 0.42, (PS * 0.8) / Math.max(size.x, size.z)));
+  }
+  return FIT.get(id)!;
+};
+const WITHER = new Map<THREE.Material, THREE.Material>();
+const withered = (m: THREE.Material) => {
+  if (!WITHER.has(m)) {
+    const w = (m as THREE.MeshStandardMaterial).clone();
+    w.color.multiply(new THREE.Color("#9a8a6a"));
+    WITHER.set(m, w);
+  }
+  return WITHER.get(m)!;
+};
+
+function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
+  const files = Object.values(XOM);
+  const gltfs = useGLTF(files.map((f) => `${XOM_URL}${f}.glb`));
+  // nodes + danh sách lắc gió tạo chung 1 memo (thuần, Strict Mode gọi 2 lần cũng không lẫn clone cũ)
+  const { nodes, sway } = useMemo(() => {
+    const sway: { o: THREE.Object3D; ph: number; k: number }[] = [];
+    const nodes = plots.flatMap((p, i) => {
+        const f = xomOf(p),
+          s = stages[i]!,
+          c = FARM.plots[p.plotIndex];
+        if (!f || s < 1 || !c) return [];
+        const id = f;
+        const src = gltfs[files.indexOf(f)]!.scene.getObjectByName(`crop__${id}__${XOM_STATE[s]}`);
+        if (!src) return [];
+        // ponytail: clone từng ô (≤48 ô, vài mesh mỗi cây); chuyển sang instancing nếu số lần vẽ thành vấn đề
+        const o = src.clone();
+        o.traverse((m) => {
+          const mesh = m as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          mesh.castShadow = mesh.receiveShadow = true;
+          (mesh.material as THREE.Material).side = THREE.DoubleSide; // tấm lá mỏng 1 mặt
+          if (s === 4) mesh.material = withered(mesh.material as THREE.Material);
+        });
+        o.position.set(c[0], SOIL_TOP + TILE_LIFT, c[1]);
+        o.rotation.y = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
+        o.scale.setScalar(fitScale(gltfs[files.indexOf(f)]!.scene, id) * (s === 4 ? 0.85 : 1));
+        if (s === 4) o.rotation.z = 0.25; // héo: rũ nghiêng
+        else sway.push({ o, ph: p.plotIndex * 1.7, k: s === 1 ? 0.5 : 1 });
+        return [<primitive key={p.plotIndex} object={o} />];
+      });
+    return { nodes, sway };
+  }, [gltfs, plots, stages]);
+  useFrame(({ clock }) => {
+    // Gió: nghiêng quanh gốc theo 2 sóng lệch pha từng ô (cả ruộng gợn như sóng, không lắc đồng loạt); mầm lắc nhẹ hơn
+    const t = clock.elapsedTime;
+    for (const { o, ph, k } of sway) {
+      const g = Math.sin(t * 1.3 + ph) + 0.4 * Math.sin(t * 3.1 + ph * 2.3);
+      o.rotation.x = WIND * k * g;
+      o.rotation.z = WIND * 0.6 * k * Math.cos(t * 1.1 + ph);
+    }
+  });
+  return <>{nodes}</>;
+}
+// Biên độ nghiêng do gió (radian) — hiệu ứng hình ảnh, không phải số gameplay
+const WIND = 0.05;
+for (const f of Object.values(XOM)) useGLTF.preload(`${XOM_URL}${f}.glb`);
+
 const isTomato = (p: FarmPlotView) => (p.cropKey ?? "").endsWith("tomato");
 /** Giai đoạn nào dùng mô hình cà chua: hạt/mầm/héo cho mọi loại; đang lớn + chín riêng cà chua (loại khác chờ dựng theo ảnh mẫu). */
 function cozyModel(p: FarmPlotView, s: number): CozyKey | null {
   if (s === 0) return "seed";
+  if (xomOf(p)) return null;
   if (s === 1) return "sprout";
   if (s === 2) return isTomato(p) ? "growing" : "young";
   if (s === 3) return isTomato(p) ? "harvest" : null;
   if (s === 4) return "withered";
   return null;
 }
-const cozyPlant = (p: FarmPlotView, s: number) => s > 0 && cozyModel(p, s) !== null;
+const cozyPlant = (p: FarmPlotView, s: number) => s > 0 && (!!xomOf(p) || cozyModel(p, s) !== null);
 
 function CozyLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
   const gltfs = useGLTF(Object.values(COZY).map((n) => `${COZY_URL}${n}.glb`));
@@ -175,8 +273,8 @@ function CozyLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
       if (k) {
         // xoay ngẫu nhiên cố định theo số ô cho đỡ đều; cây lớn hơi thu nhỏ cho vừa ô 1,6 m
         const yaw = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
-        const sc = k === "seed" || k === "sprout" || k === "young" ? 1.6 : 0.9;
-        push(k, new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + 0.004, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sc, sc, sc)));
+        const sc = (k === "seed" || k === "sprout" || k === "young" ? 1.6 : 0.9) * (PS / 1.6);
+        push(k, new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + TILE_LIFT, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sc, sc, sc)));
       }
     });
     return [...at].map(([k, ms]) => {
@@ -228,13 +326,13 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
   if (!at) return;
   const [cx, cz] = at;
   // ── Đã bón: hạt phân trắng rải khắp ô
-  if (p.fertilized) for (let k = 0; k < 26; k++) add("fert", box(0.025, 0.02, 0.025), [cx + rnd() * 1.3, SOIL_TOP + 0.01, cz + rnd() * 1.3], E(0, rnd() * 3, 0), 0.05);
+  if (p.fertilized) for (let k = 0; k < 26; k++) add("fert", box(0.025, 0.02, 0.025), [cx + rnd() * PS * 0.4, SOIL_TOP + 0.05, cz + rnd() * PS * 0.4], E(0, rnd() * 3, 0), 0.05);
   // ── Cỏ dại: bụi cao viền quanh mép ô (khác hẳn lá cây trồng ở giữa)
   if (p.hasWeed)
     for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2 + rnd() * 0.3;
-      const wx = cx + Math.cos(a) * 0.58,
-        wz = cz + Math.sin(a) * 0.58;
+      const wx = cx + Math.cos(a) * PS * 0.4,
+        wz = cz + Math.sin(a) * PS * 0.4;
       for (let j = 0; j < 5; j++) leafBlade("weed", wx + rnd() * 0.08, wz + rnd() * 0.08, 0.3 + Math.abs(rnd()) * 0.2, rnd() * 6, 0.35);
     }
   // cây do mô hình Cozy Farm vẽ (CozyLayer): chỉ thêm sâu bò quanh gốc rồi thôi
@@ -259,10 +357,33 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
   } else {
     const lean = s === 4 ? 1.25 : 0.35; // héo: lá gục sát đất
     switch (look.kind) {
-      case "root":
-        for (let k = 0; k < 6; k++) leafBlade(leaf, x, z, 0.35 * g, (k / 6) * Math.PI * 2 + rnd(), lean);
-        if (s === 3) ball(look.fruit, 0.07 * g, x, SOIL_TOP + 0.03, z, 0.8); // vai củ nhô lên mặt đất khi chín
+      case "root": {
+        // lá lông chim: 7 cuống mảnh vươn xoè, mỗi cuống đính lá chét nhỏ so le (như ngọn cà rốt thật)
+        for (let k = 0; k < 7; k++) {
+          const yaw = (k / 7) * Math.PI * 2 + rnd() * 0.4,
+            len = (0.28 + Math.abs(rnd()) * 0.12) * g,
+            tilt = lean + (s === 4 ? 0 : Math.abs(rnd()) * 0.25);
+          const tip = v(x + Math.sin(yaw) * Math.sin(tilt) * len, SOIL_TOP + Math.cos(tilt) * len, z + Math.cos(yaw) * Math.sin(tilt) * len);
+          rod(leaf, v(x, SOIL_TOP, z), tip, 0.006 * SCALE);
+          for (let j = 1; j <= 4; j++) {
+            const t = 0.3 + j * 0.17,
+              px = x + (tip.x - x) * t,
+              py = SOIL_TOP + (tip.y - SOIL_TOP) * t,
+              pz = z + (tip.z - z) * t;
+            for (const side of [-1, 1]) leafPad(leaf, px, py, pz, 0.035 * g * (1.2 - t * 0.5), yaw + side * 1.1 + Math.PI / 2);
+          }
+        }
+        if (s === 3)
+          // 3 vai củ chụm lại nhô khỏi mặt đất: đầu củ tròn, thân thuôn chìm xuống đất
+          for (let k = 0; k < 3; k++) {
+            const a = (k / 3) * Math.PI * 2 + 0.4,
+              rx = x + Math.cos(a) * 0.05 * SCALE,
+              rz = z + Math.sin(a) * 0.05 * SCALE;
+            add(look.fruit, new THREE.ConeGeometry(0.035 * SCALE, 0.12 * SCALE, 8).rotateX(Math.PI), [rx, SOIL_TOP - 0.03, rz], E(Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2), 0.08);
+            ball(look.fruit, 0.035 * SCALE, rx, SOIL_TOP + 0.075, rz, 0.5);
+          }
         break;
+      }
       case "bush":
         ball(leaf, 0.16 * g, x, SOIL_TOP + (s === 4 ? 0.06 : 0.14) * g, z, s === 4 ? 0.4 : 0.8);
         for (let k = 0; k < 4; k++) leafPad(leaf, x, SOIL_TOP + 0.1 * g, z, 0.1 * g, (k / 4) * Math.PI * 2 + rnd());
@@ -302,55 +423,80 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
     }
 }
 
-// ── Bong bóng việc cần làm nổi trên ô (như game nông trại): đứng xa vẫn biết ô nào cần gì; nhiều việc thì hiện việc gấp nhất
-type Need = "ready" | "dead" | "bug" | "weed" | "dry";
-const NEED_ICON: Record<Need, [string, string]> = {
-  ready: ["🧺", "#5fa83a"],
-  dead: ["💀", "#8a6a48"],
-  bug: ["🐛", "#d8762a"],
-  weed: ["🌿", "#d8762a"],
-  dry: ["💧", "#3f8fd8"],
+// ── Bong bóng việc cần làm nổi trên ô (kiểu game nông trại): đĩa xanh nhạt viền vàng phát sáng, giữa là ảnh vật phẩm/dụng cụ
+// (ảnh trong apps/web/public/icons). Chín → ảnh nông sản đúng loại; ô trống → túi hạt; nhiều việc thì hiện việc gấp nhất.
+type Need = "ready" | "dead" | "bug" | "weed" | "dry" | "sow";
+const NEED_IMG: Record<Exclude<Need, "ready">, string> = {
+  dead: "/icons/actions/tool_shovel.webp",
+  bug: "/icons/actions/incident_pest.webp",
+  weed: "/icons/actions/incident_weed.webp",
+  dry: "/icons/actions/radial_water.webp",
+  sow: "/icons/actions/radial_sow.webp",
 };
-function needOf(p: FarmPlotView, s: number): Need | null {
-  if (s === 3) return "ready";
-  if (s === 4) return "dead";
-  if (s < 0) return null;
-  if (p.hasBug) return "bug";
-  if (p.hasWeed) return "weed";
-  if (!p.hasWater && p.status === "GROWING") return "dry";
+// khớp CROP_IMG trong apps/web/src/components/ItemIcon.tsx (ảnh nông sản theo loại cây)
+const CROP_IMG: Record<string, string> = {
+  wheat: "item_lua_mi", carrot: "carrot_item", corn: "corn_item", tomato: "item_ca_chua", strawberry: "strawberry_item",
+  potato: "potato_item", watermelon: "watermelon_item", peanut: "item_lac", sunflower: "sunflower_item", onion: "item_hanh_tim",
+  pumpkin: "pumpkin_item", chili: "chili_item", sugarcane: "item_mia", rose: "item_hoa_hong",
+};
+function needOf(p: FarmPlotView, s: number): [Need, string] | null {
+  if (s < 0) return ["sow", NEED_IMG.sow];
+  if (s === 3) {
+    const c = CROP_IMG[(p.cropKey ?? "").replace(/^seed_/, "")];
+    return ["ready", c ? `/icons/crops/${c}.webp` : "/icons/actions/item_harvest_basket.webp"];
+  }
+  if (s === 4) return ["dead", NEED_IMG.dead];
+  if (p.hasBug) return ["bug", NEED_IMG.bug];
+  if (p.hasWeed) return ["weed", NEED_IMG.weed];
+  if (!p.hasWater && p.status === "GROWING") return ["dry", NEED_IMG.dry];
   return null;
 }
-const bubbleTex = new Map<Need, THREE.CanvasTexture>();
-function bubbleMaterial(n: Need) {
-  let t = bubbleTex.get(n);
+const bubbleTex = new Map<string, THREE.CanvasTexture>();
+function bubbleMaterial(src: string) {
+  let t = bubbleTex.get(src);
   if (!t) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d")!;
-    // bong bóng tròn nền kem viền màu theo việc, đuôi nhọn chỉ xuống ô
-    g.fillStyle = NEED_ICON[n][1];
+    // quầng vàng cam mờ + viền vàng + đĩa xanh nhạt
+    const halo = g.createRadialGradient(64, 64, 40, 64, 64, 64);
+    halo.addColorStop(0, "rgba(255,190,60,0.9)");
+    halo.addColorStop(1, "rgba(255,170,40,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "#f2a72a";
     g.beginPath();
-    g.moveTo(50, 100);
-    g.lineTo(64, 124);
-    g.lineTo(78, 100);
+    g.arc(64, 64, 50, 0, Math.PI * 2);
     g.fill();
+    const disc = g.createRadialGradient(56, 52, 6, 64, 64, 44);
+    disc.addColorStop(0, "#f2fbd8");
+    disc.addColorStop(1, "#c4e58a");
+    g.fillStyle = disc;
     g.beginPath();
-    g.arc(64, 56, 50, 0, Math.PI * 2);
+    g.arc(64, 64, 44, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = "#fff8e6";
-    g.beginPath();
-    g.arc(64, 56, 42, 0, Math.PI * 2);
-    g.fill();
-    g.font = "52px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(NEED_ICON[n][0], 64, 60);
-    t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    bubbleTex.set(n, t);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    // ảnh tải xong mới vẽ vào giữa đĩa rồi báo cập nhật texture
+    const img = new Image();
+    img.onload = () => {
+      // ảnh radial_* có sẵn vòng tròn riêng: phóng to rồi cắt theo đĩa để khỏi thành 2 vòng lồng nhau
+      const sz = src.includes("/radial_") ? 118 : 76;
+      g.save();
+      g.beginPath();
+      g.arc(64, 64, 44, 0, Math.PI * 2);
+      g.clip();
+      g.drawImage(img, 64 - sz / 2, 64 - sz / 2, sz, sz);
+      g.restore();
+      tex.needsUpdate = true;
+    };
+    img.src = src;
+    t = tex;
+    bubbleTex.set(src, t);
   }
   return t;
 }
+
 function Bubbles({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
   const group = useRef<THREE.Group>(null);
   // nhún lên xuống lệch pha theo ô, bong bóng "Chín" nhún mạnh hơn cho nổi bật
@@ -366,10 +512,10 @@ function Bubbles({ plots, stages }: { plots: FarmPlotView[]; stages: number[] })
         const n = needOf(p, stages[i]!);
         const at = FARM.plots[p.plotIndex];
         if (!n || !at) return null;
-        const y = 1.35;
+        const y = n[0] === "sow" ? 0.75 : 1.35; // túi hạt nằm thấp sát ô trống
         return (
-          <sprite key={p.plotIndex} position={[at[0], y, at[1]]} scale={[0.55, 0.55, 1]} userData={{ y, need: n }} renderOrder={5}>
-            <spriteMaterial map={bubbleMaterial(n)} transparent depthWrite={false} />
+          <sprite key={p.plotIndex} position={[at[0], y, at[1]]} scale={[0.55, 0.55, 1]} userData={{ y, need: n[0] }} renderOrder={5}>
+            <spriteMaterial map={bubbleMaterial(n[1])} transparent depthWrite={false} />
           </sprite>
         );
       })}
@@ -423,9 +569,21 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
     return () => window.removeEventListener("keydown", key);
   }, [bridge, playerPos]);
 
-  const hit = (i: number) => (e: ThreeEvent<MouseEvent>) => {
+  const hit = (_i: number) => (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation(); // không để mặt đất nhận cú bấm (đi tới chỗ bấm)
     document.body.style.cursor = "";
+    // camera thấp: tia bấm chạm thành khối của ô phía trước trước → chọn ô có trục đứng gần tia nhất, không lấy khối trúng đầu tiên
+    const n = Math.min(unlocked + 1, FARM.plots.length);
+    let i = -1, bd = Infinity;
+    const q = new THREE.Vector3();
+    for (let k = 0; k < n; k++) {
+      const [x, z] = FARM.plots[k]!;
+      for (const y of [0.05, 0.4, 0.8, 1.2]) {
+        const d = e.ray.distanceToPoint(q.set(x, y, z));
+        if (d < bd) [i, bd] = [k, d];
+      }
+    }
+    if (i < 0) return;
     if (i < unlocked) openPlot(i);
     else bridge.emit({ type: "buyPlot", plotIndex: i });
   };
@@ -440,12 +598,13 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
       <Suspense fallback={null}>
         <SoilLayer plots={plots} stages={stages} />
         <CozyLayer plots={plots} stages={stages} />
+        <XomLayer plots={plots} stages={stages} />
       </Suspense>
       <Bubbles plots={plots} stages={stages} />
       {/* vùng bấm vô hình phủ mỗi ô đã mở + ô kế tiếp (biển MUA) */}
       {FARM.plots.slice(0, Math.min(unlocked + 1, FARM.plots.length)).map(([x, z], i) => (
         <mesh key={i} position={[x, 0.3, z]} onClick={hit(i)} onPointerOver={over} onPointerOut={out}>
-          <boxGeometry args={[1.6, 0.6, 1.6]} />
+          <boxGeometry args={[PS, 0.6, PS]} />
           <meshBasicMaterial visible={false} />
         </mesh>
       ))}

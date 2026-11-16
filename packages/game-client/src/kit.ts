@@ -44,7 +44,8 @@ export function makeKit<P extends string>(colors: Record<P, string>, seed = 7) {
   ) => {
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(rot);
     m.compose(Array.isArray(pos) ? v(...pos) : pos, q, new THREE.Vector3(1, 1, 1));
-    const geo = g.applyMatrix4(m).toNonIndexed();
+    const transformed = g.applyMatrix4(m);
+    const geo = transformed.index ? transformed.toNonIndexed() : transformed;
     // Hình đùn (Extrude) có thêm nhóm/thuộc tính khác; chỉ giữ vị trí + pháp tuyến + uv để gộp được
     for (const k of Object.keys(geo.attributes))
       if (!["position", "normal", "uv"].includes(k)) geo.deleteAttribute(k);

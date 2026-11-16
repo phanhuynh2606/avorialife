@@ -14,11 +14,11 @@
   "dependencies": {
     "@avoria/assets-manifest": "workspace:*",
     "@avoria/contracts": "workspace:*",
+    "@avoria/game-config": "workspace:*",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
-    "three": "0.186.0",
-    "@avoria/game-config": "workspace:*",
-    "camera-controls": "3.1.2"
+    "camera-controls": "3.1.2",
+    "three": "0.186.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

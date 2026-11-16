@@ -98,7 +98,7 @@ function buildSau() {
   // thân: lưng + 2 hông vôi vàng, chân tường ố
   B("wall", W, H, 0.15, 0, H / 2, -D + 0.075);
   for (const s of [-1, 1]) {
-    B("wall", 0.15, H, D, s * (W / 2 - 0.075), H / 2, -D / 2);
+    B("wall", 0.15, H, D - 0.15, s * (W / 2 - 0.075), H / 2, -(D - 0.15) / 2);
     B("wallDirt", 0.17, 0.55, D, s * (W / 2 - 0.075), 0.32, -D / 2);
     B("woodDark", 0.18, H, 0.18, s * (W / 2 - 0.1), H / 2, -0.05); // cột góc mặt tiền
   }
