@@ -768,3 +768,4 @@ export * from "./world";
 
 export * from "./outfit";
 export * from "./farm-npcs";
+export * from "./tutorial";

@@ -122,9 +122,11 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
     rewardXu: 30,
   },
   {
+    // Tạm (PO 2026-11-16): chưa có phố/tiệm cô Mai nên ăn nông sản trong túi; có phố thì đổi lại "eat" + tên cũ. Giữ code để khoá thưởng.
     code: "tut_eat_city",
-    name: "Ăn 1 bữa ở Tiệm Tiện Lợi",
-    event: "eat",
+    name: "Ăn 1 món trong túi đồ",
+    event: "eat_raw",
+    alsoEvents: ["eat_home"],
     target: 1,
     rewardXu: 50,
   },

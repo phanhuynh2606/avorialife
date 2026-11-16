@@ -169,9 +169,9 @@ describe("API: QuestService v2", () => {
     );
   });
 
-  it("tân thủ bước 5 đếm bữa ăn ở tiệm (eat)", async () => {
+  it("tân thủ bước 5 (tạm) đếm ăn nông sản trong túi (eat_raw)", async () => {
     const { service } = setup();
-    await service.track("p_1", "eat", 1, undefined, undefined, now);
+    await service.track("p_1", "eat_raw", 1, undefined, undefined, now);
     const view = await service.list("p_1", now);
     expect(view.tutorial.find((q) => q.code === "tut_eat_city")).toMatchObject({
       claimable: true,

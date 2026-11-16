@@ -9,6 +9,7 @@ import {
   isWithered,
   rollPlotIssues,
   wateredHarvestDue,
+  isDry,
 } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
 
@@ -218,7 +219,7 @@ export class PlantCropUseCase {
       );
     }
 
-    // Gieo xong đất khô: chín chậm hơn tới khi tưới; sâu/cỏ quyết định ngay lúc gieo
+    // Gieo xong đất ẩm; giờ chín tính sẵn cho trường hợp khô lại mà không tưới; sâu/cỏ quyết định ngay lúc gieo
     const harvestDueAt = dryHarvestDue(now, crop.growSeconds, care);
     const issues = rollPlotIssues(plot.id, now, crop.growSeconds, care);
 
@@ -292,8 +293,13 @@ export class CarePlotUseCase {
       );
     }
 
-    if (input.action === "WATER" && plot.hasWater) {
-      throw new ValidationError("Cây trồng đã được tưới nước đầy đủ");
+    const [{ data: crops }, { data: care }] = await Promise.all([
+      this.config.get("crops", plot.configVersion),
+      this.config.get("care"),
+    ]);
+    const crop = crops[plot.cropKey ?? ""];
+    if (input.action === "WATER" && !(crop && isDry(plot, crop.growSeconds, now, care))) {
+      throw new ValidationError("Đất còn ẩm, chưa cần tưới");
     }
     if (input.action === "CURE_BUG" && !plot.hasBug) {
       throw new ValidationError("Cây trồng không bị sâu hại");
@@ -303,20 +309,8 @@ export class CarePlotUseCase {
     }
 
     let harvestDueAt: Date | undefined;
-    if (input.action === "WATER") {
-      const [{ data: crops }, { data: care }] = await Promise.all([
-        this.config.get("crops", plot.configVersion),
-        this.config.get("care"),
-      ]);
-      const crop = crops[plot.cropKey ?? ""];
-      if (crop && plot.harvestDueAt)
-        harvestDueAt = wateredHarvestDue(
-          plot.harvestDueAt,
-          crop.growSeconds,
-          now,
-          care,
-        );
-    }
+    if (input.action === "WATER" && plot.harvestDueAt)
+      harvestDueAt = wateredHarvestDue(plot.harvestDueAt, now, care);
 
     const xpGained = input.helperXp ?? energy.CARE_PLOT_XP;
     const result = await this.repo.carePlot({
@@ -471,7 +465,13 @@ export class GetHomePlotsUseCase {
     }
 
     const { data: care } = await this.config.get("care");
-    const resolvedPlots = data.plots.map((plot) => {
+    // hasWater trả ra = đất đang ẩm (DB chỉ lưu "đã tưới lại sau khi khô"); mỗi version crops đọc 1 lần
+    const cropsBy = new Map<number | null, Record<string, { growSeconds: number }>>();
+    for (const v of new Set(data.plots.map((p) => p.configVersion)))
+      cropsBy.set(v, (await this.config.get("crops", v)).data);
+    const resolvedPlots = data.plots.map((raw) => {
+      const crop = raw.cropKey ? cropsBy.get(raw.configVersion)?.[raw.cropKey] : undefined;
+      const plot = raw.status === "GROWING" ? { ...raw, hasWater: !(crop && isDry(raw, crop.growSeconds, now, care)) } : raw;
       if (resolvePlotStatus(plot, now, care) === "WITHERED") {
         return { ...plot, status: "WITHERED" as PlotStatus };
       }

@@ -213,10 +213,9 @@ describe("Domain: PlantCropUseCase", () => {
     expect(result.remainingEnergy).toBe(98);
     expect(result.plot.status).toBe("GROWING");
     expect(result.plot.cropKey).toBe("seed_wheat");
-    // Đất khô lúc gieo: Lúa Mì 120 giây × 1,25 = 150 giây tới khi tưới
-    expect(result.plot.hasWater).toBe(false);
+    // Gieo xong đất ẩm; Lúa Mì 120 giây ngắn hơn ngưỡng khô nên chín đúng 120 giây
     expect(result.plot.harvestDueAt?.getTime()).toBe(
-      now.getTime() + 150 * 1000,
+      now.getTime() + 120 * 1000,
     );
   });
 
@@ -276,16 +275,17 @@ describe("Domain: PlantCropUseCase", () => {
 
 describe("Domain: CarePlotUseCase", () => {
   it("should water dry plot, deduct 1 energy and reward 2 XP", async () => {
+    // Ngô 600 giây gieo 400 giây trước: đã qua mốc khô 300 giây
+    const now = new Date("2026-11-11T12:00:00Z");
     const { repo } = createMockFarmingRepo({
-      plot: { status: "GROWING", hasWater: false },
+      plot: { status: "GROWING", hasWater: false, cropKey: "seed_corn", configVersion: 1, plantedAt: new Date(now.getTime() - 400_000), harvestDueAt: new Date(now.getTime() + 275_000) },
     });
     const useCase = new CarePlotUseCase(repo, cfg);
 
-    const result = await useCase.execute({
-      playerId: "p_123",
-      plotIndex: 0,
-      action: "WATER",
-    });
+    const result = await useCase.execute(
+      { playerId: "p_123", plotIndex: 0, action: "WATER" },
+      now,
+    );
 
     expect(result.remainingEnergy).toBe(99);
     expect(result.plot.hasWater).toBe(true);
@@ -293,15 +293,17 @@ describe("Domain: CarePlotUseCase", () => {
     expect(result.currentXp).toBe(2n);
   });
 
-  it("should reject watering if plot is already watered", async () => {
+  it("should reject watering while soil is still moist", async () => {
+    // Ngô gieo 100 giây trước: chưa tới mốc khô 300 giây
+    const now = new Date("2026-11-11T12:00:00Z");
     const { repo } = createMockFarmingRepo({
-      plot: { status: "GROWING", hasWater: true },
+      plot: { status: "GROWING", hasWater: false, cropKey: "seed_corn", configVersion: 1, plantedAt: new Date(now.getTime() - 100_000), harvestDueAt: new Date(now.getTime() + 575_000) },
     });
     const useCase = new CarePlotUseCase(repo, cfg);
 
     await expect(
-      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }),
-    ).rejects.toThrow(/đã được tưới nước/);
+      useCase.execute({ playerId: "p_123", plotIndex: 0, action: "WATER" }, now),
+    ).rejects.toThrow(/còn ẩm/);
   });
 
   it("should cure bug when plot has bugs", async () => {
@@ -670,30 +672,33 @@ describe("Chăm sóc đất, héo, phân bón (PD-09)", () => {
       },
     });
 
-  it("tưới bỏ phần chậm do đất khô: chín đúng planted_at + grow", async () => {
-    const { repo, plot } = growing();
+  // Ngô 600 giây: khô ở giây 300, không tưới thì chín ở 300 + 300 × 1,25 = 675
+  const corn = { cropKey: "seed_corn", harvestDueAt: at(675) };
+
+  it("tưới lúc đất khô: phần còn lại nhanh lại đúng tốc độ", async () => {
+    const { repo, plot } = growing(corn);
     const careSpy = vi.spyOn(repo, "carePlot");
     await new CarePlotUseCase(repo, cfg).execute(
       { playerId: "p_123", plotIndex: 0, action: "WATER" },
-      at(10),
+      at(300),
     );
-    expect(plot.harvestDueAt).toEqual(at(120));
+    expect(plot.harvestDueAt).toEqual(at(600));
     // Ghi có điều kiện theo thời điểm chín đã đọc: bón phân song song không bị ghi đè
-    expect(careSpy.mock.calls[0]![0].expectedDueAt).toEqual(at(150));
+    expect(careSpy.mock.calls[0]![0].expectedDueAt).toEqual(at(675));
   });
 
   it("tưới sau khi bón phân không làm mất tác dụng phân", async () => {
-    const { repo, plot } = growing();
+    const { repo, plot } = growing(corn);
     await new FertilizePlotUseCase(repo, cfg).execute(
       { playerId: "p_123", plotIndex: 0, fertilizerCode: "fert_basic" },
       t0,
     );
-    expect(plot.harvestDueAt).toEqual(at(105)); // 150 × 0,7
+    expect(plot.harvestDueAt).toEqual(at(472.5)); // 675 × 0,7
     await new CarePlotUseCase(repo, cfg).execute(
       { playerId: "p_123", plotIndex: 0, action: "WATER" },
-      at(10),
+      at(300),
     );
-    expect(plot.harvestDueAt).toEqual(at(75)); // bỏ 30 giây phần khô
+    expect(plot.harvestDueAt).toEqual(at(438)); // 300 + 172,5 / 1,25
   });
 
   it("mỗi vụ chỉ bón phân 1 lần", async () => {

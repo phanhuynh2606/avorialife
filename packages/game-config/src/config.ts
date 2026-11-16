@@ -310,6 +310,8 @@ const LivestockSchema = z
 const unit = z.number().min(0).max(1);
 const CareSchema = z.object({
   dryMultiplier: z.number().min(1),
+  dryAfterFraction: unit.default(0.5),
+  minGrowSecondsForDry: int.default(600),
   pestChance: unit,
   weedChance: unit,
   minGrowSecondsForPests: int,

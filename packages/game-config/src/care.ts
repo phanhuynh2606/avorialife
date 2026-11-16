@@ -13,6 +13,9 @@ export interface FertilizerSpec {
 
 export const CARE_CONFIG = {
   dryMultiplier: 1.25,
+  // Gieo xong đất ẩm sẵn; khô lại sau phần này của thời gian lớn (cây ngắn hơn minGrowSecondsForDry không bao giờ khô)
+  dryAfterFraction: 0.5,
+  minGrowSecondsForDry: 600,
   pestChance: 0.25,
   weedChance: 0.25,
   minGrowSecondsForPests: 600,
@@ -69,29 +72,36 @@ export function rollPlotIssues(
   };
 }
 
-/** Thời điểm chín khi vừa gieo: đất khô nên lâu hơn dryMultiplier lần. */
-export function dryHarvestDue(
-  plantedAt: Date,
-  growSeconds: number,
-  care: Pick<CareConfig, "dryMultiplier">,
-): Date {
-  return new Date(
-    plantedAt.getTime() + growSeconds * care.dryMultiplier * 1000,
-  );
+type DryCare = Pick<CareConfig, "dryMultiplier" | "dryAfterFraction" | "minGrowSecondsForDry">;
+
+/** Lúc đất khô lại (null = cây ngắn, không bao giờ khô). */
+export function dryAt(plantedAt: Date, growSeconds: number, care: DryCare): Date | null {
+  if (growSeconds < care.minGrowSecondsForDry) return null;
+  return new Date(plantedAt.getTime() + growSeconds * care.dryAfterFraction * 1000);
 }
 
-/**
- * Tưới: bỏ phần chậm do đất khô. Trừ đúng phần khô (không đặt lại về planted_at + grow)
- * để phân bón đã bón trước đó không bị mất tác dụng.
- */
-export function wateredHarvestDue(
-  due: Date,
+/** Đất đang khô cần tưới: đã qua mốc khô mà chưa tưới lại. */
+export function isDry(
+  plot: { plantedAt: Date | null; hasWater: boolean },
   growSeconds: number,
   now: Date,
-  care: Pick<CareConfig, "dryMultiplier">,
-): Date {
-  const dryExtraMs = growSeconds * (care.dryMultiplier - 1) * 1000;
-  return new Date(Math.max(now.getTime(), due.getTime() - dryExtraMs));
+  care: DryCare,
+): boolean {
+  if (plot.hasWater || !plot.plantedAt) return false;
+  const at = dryAt(plot.plantedAt, growSeconds, care);
+  return !!at && now.getTime() >= at.getTime();
+}
+
+/** Thời điểm chín lúc gieo, giả định không tưới lại: nửa đầu đúng tốc độ, phần sau khi khô chậm dryMultiplier lần. */
+export function dryHarvestDue(plantedAt: Date, growSeconds: number, care: DryCare): Date {
+  const f = growSeconds < care.minGrowSecondsForDry ? 1 : care.dryAfterFraction;
+  return new Date(plantedAt.getTime() + growSeconds * (f + (1 - f) * care.dryMultiplier) * 1000);
+}
+
+/** Tưới lúc đất khô: phần thời gian còn lại nhanh lại đúng tốc độ (chia dryMultiplier), giữ tác dụng phân đã bón. */
+export function wateredHarvestDue(due: Date, now: Date, care: Pick<CareConfig, "dryMultiplier">): Date {
+  const left = Math.max(0, due.getTime() - now.getTime());
+  return new Date(now.getTime() + left / care.dryMultiplier);
 }
 
 /** Bón phân: cắt `reduction` phần thời gian còn lại. */

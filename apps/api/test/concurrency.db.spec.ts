@@ -815,9 +815,10 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       data: {
         homeId: home2.id,
         plotIndex: 0,
-        cropKey: "seed_wheat",
+        // Ngô 600 giây gieo 400 giây trước: đất đã khô (mốc 300 giây) nên tưới được
+        cropKey: "seed_corn",
         status: "GROWING",
-        plantedAt: new Date(),
+        plantedAt: new Date(Date.now() - 400_000),
         harvestDueAt: new Date(Date.now() + 3600_000),
       },
     });
