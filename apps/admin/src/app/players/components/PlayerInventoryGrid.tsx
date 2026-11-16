@@ -7,6 +7,7 @@ export interface InventoryItem {
   name: string;
   qty: number;
   icon: string;
+  slotIndex: number;
 }
 
 interface PlayerInventoryGridProps {
@@ -15,7 +16,7 @@ interface PlayerInventoryGridProps {
 
 // Lưới 35 ô túi đồ người chơi theo chuẩn Board 03
 export function PlayerInventoryGrid({ items }: PlayerInventoryGridProps) {
-  const slots = Array.from({ length: INVENTORY_MAX_SLOTS }, (_, i) => items[i] || null);
+  const slots = Array.from({ length: INVENTORY_MAX_SLOTS }, (_, i) => items.find((item) => item.slotIndex === i) || null);
   const usedSlotsCount = items.length;
 
   return (

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AdminShell } from "../../components/AdminShell";
+import { adminApi } from "../../lib/admin-api";
 import { useAdminStore } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
 import {
@@ -109,6 +110,18 @@ export default function ConfigManagementPage() {
     validateDomainConfig,
   } = useAdminStore();
 
+  const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
+  const [versionsError, setVersionsError] = useState("");
+  React.useEffect(() => {
+    let active = true;
+    setVersions([]);
+    setVersionsError("");
+    adminApi<{ version: number; status: string }[]>(`config/${activeDomain}/versions`)
+      .then((data) => { if (active) setVersions(data); })
+      .catch((error: Error) => { if (active) setVersionsError(error.message); });
+    return () => { active = false; };
+  }, [activeDomain, domainVersions]);
+
   const [activeLivestockTab, setActiveLivestockTab] = useState<
     "animals" | "barns" | "feed"
   >("animals");
@@ -180,11 +193,11 @@ export default function ConfigManagementPage() {
   const handleRollback = () => {
     const v = Number(
       window.prompt(
-        `Nạp phiên bản nào của ${activeDomain} vào bản nháp?`,
+        `Nạp phiên bản nào của ${activeDomain} vào bản nháp? ${versionsError || `Có: ${versions.map((item) => item.version).join(", ")}`}`,
         String(currentVersion - 1),
       ),
     );
-    if (Number.isInteger(v) && v >= 1 && v < currentVersion)
+    if (Number.isInteger(v) && versions.some((item) => item.version === v) && v < currentVersion)
       rollbackDomainConfig(activeDomain, v);
   };
 

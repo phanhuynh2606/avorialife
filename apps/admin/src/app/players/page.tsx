@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
@@ -24,37 +24,16 @@ import {
 } from "../../components/ui";
 import { PlayerStatsGrid } from "./components/PlayerStatsGrid";
 import { PlayerInventoryGrid, InventoryItem } from "./components/PlayerInventoryGrid";
+import { adminApi } from "../../lib/admin-api";
 import { PlayerPenaltyModal } from "./components/PlayerPenaltyModal";
 
-// 35 ô túi đồ mẫu theo Board 03
-const INVENTORY_MOCK: InventoryItem[] = [
-  { name: "Lúa Mì", qty: 99, icon: "🌾" },
-  { name: "Lúa Mì", qty: 42, icon: "🌾" },
-  { name: "Bắp Ngô", qty: 37, icon: "🌽" },
-  { name: "Cà Rốt", qty: 24, icon: "🥕" },
-  { name: "Cà Chua", qty: 18, icon: "🍅" },
-  { name: "Dâu Tây", qty: 9, icon: "🍓" },
-  { name: "Trứng gà", qty: 14, icon: "🥚" },
-  { name: "Sữa tươi", qty: 6, icon: "🥛" },
-  { name: "Thịt Ba Chỉ", qty: 3, icon: "🥓" },
-  { name: "Cám gà", qty: 20, icon: "🌾" },
-  { name: "Cỏ khô", qty: 10, icon: "🌿" },
-  { name: "Hạt Dâu Tây", qty: 6, icon: "🌱" },
-  { name: "Hạt Cà Chua", qty: 12, icon: "🌱" },
-  { name: "Vắc-xin Cúm", qty: 2, icon: "💉" },
-];
-
-const ACTIVITY_MOCK = [
-  { time: "Hôm nay 11:20", text: "Thu hoạch 6 bình sữa tươi từ chuồng bò cấp 1" },
-  { time: "Hôm nay 09:30", text: "Hoàn thành nhiệm vụ hằng ngày: Trồng 10 cây rau" },
-  { time: "Hôm nay 08:15", text: "Di chuyển vào Quảng trường trung tâm (Kênh 1)" },
-  { time: "Hôm qua 21:00", text: "Đăng nhập từ trình duyệt Chrome (macOS, IP 14.241.12.89)" },
-  { time: "Hôm qua 18:00", text: "Nâng cấp nhà chính lên Cấp 2 (-2.500 Xu)" },
-];
+interface PlayerDetail { id: string; inventoryItems: { storageType: string; slotIndex: number; quantity: number; itemDefinition: { name: string } }[] }
 
 export default function PlayersPage() {
-  const { players, updatePlayerStatus } = useAdminStore();
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string>("P-10231");
+  const { players, ledger, loadLedger, updatePlayerStatus } = useAdminStore();
+  const [detail, setDetail] = useState<PlayerDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<"overview" | "inventory" | "ledger" | "activity">("overview");
@@ -72,6 +51,23 @@ export default function PlayersPage() {
   });
 
   const selectedPlayer = players.find((p) => p.id === selectedPlayerId) || players[0];
+
+  useEffect(() => {
+    if (!selectedPlayer?.id) return;
+    let active = true;
+    setDetail(null);
+    setDetailError("");
+    useAdminStore.setState({ ledger: [] });
+    adminApi<PlayerDetail>(`players/${selectedPlayer.id}`)
+      .then((value) => { if (active) setDetail(value); })
+      .catch((error: Error) => { if (active) setDetailError(error.message); });
+    loadLedger(selectedPlayer.id).catch((error: Error) => { if (active) setDetailError(error.message); });
+    return () => { active = false; };
+  }, [selectedPlayer?.id, loadLedger]);
+
+  const inventory: InventoryItem[] = detail && detail.id === selectedPlayer?.id
+    ? detail.inventoryItems.filter((item) => item.storageType === "INVENTORY").map((item) => ({ name: item.itemDefinition.name, qty: item.quantity, icon: "📦", slotIndex: item.slotIndex }))
+    : [];
 
   const handlePenaltySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,7 +288,7 @@ export default function PlayersPage() {
                   variant="underline"
                   items={[
                     { id: "overview", label: "Tổng quan" },
-                    { id: "inventory", label: "Túi đồ (14/35)" },
+                    { id: "inventory", label: "Túi đồ" },
                     { id: "ledger", label: "Ledger" },
                     { id: "activity", label: "Hoạt động & Vi phạm", count: selectedPlayer.penalties.length },
                   ]}
@@ -305,7 +301,7 @@ export default function PlayersPage() {
               <div style={{ padding: "24px" }}>
                 {activeTab === "overview" && <PlayerStatsGrid player={selectedPlayer} />}
 
-                {activeTab === "inventory" && <PlayerInventoryGrid items={INVENTORY_MOCK} />}
+                {activeTab === "inventory" && (detailError ? <p>{detailError}</p> : detail ? <PlayerInventoryGrid items={inventory} /> : <p>Đang tải túi đồ…</p>)}
 
                 {activeTab === "ledger" && (
                   <div>
@@ -327,27 +323,13 @@ export default function PlayersPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        <TableRow>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">12/11 11:20</TableCell>
-                          <TableCell className="px-0 py-2.5 font-semibold">LIVESTOCK_HARVEST</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#14502F] font-bold">+180 Xu</TableCell>
-                          <TableCell className="px-0 py-2.5 font-mono">{selectedPlayer.xu.toLocaleString()}</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">Thu hoạch 6 bình sữa bò</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">12/11 09:30</TableCell>
-                          <TableCell className="px-0 py-2.5 font-semibold">QUEST_REWARD</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#14502F] font-bold">+200 Xu</TableCell>
-                          <TableCell className="px-0 py-2.5 font-mono">{(selectedPlayer.xu - 180).toLocaleString()}</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">Nhiệm vụ ngày</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">11/11 18:00</TableCell>
-                          <TableCell className="px-0 py-2.5 font-semibold">HOUSE_UPGRADE</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#B42318] font-bold">-2.500 Xu</TableCell>
-                          <TableCell className="px-0 py-2.5 font-mono">{(selectedPlayer.xu - 380).toLocaleString()}</TableCell>
-                          <TableCell className="px-0 py-2.5 text-[#59615A]">Nâng cấp nhà Cấp 2</TableCell>
-                        </TableRow>
+                        {ledger.filter((entry) => entry.playerId === selectedPlayer.id).map((entry, index) => (
+                          <TableRow key={`${entry.id}-${entry.currency}-${index}`}>
+                            <TableCell>{entry.time}</TableCell><TableCell>{entry.type}</TableCell>
+                            <TableCell>{entry.amount.toLocaleString()} {entry.currency}</TableCell>
+                            <TableCell>{entry.balanceAfter.toLocaleString()}</TableCell><TableCell>{entry.reason}</TableCell>
+                          </TableRow>
+                        ))}
                       </TableBody>
                     </Table>
                   </div>
@@ -355,62 +337,7 @@ export default function PlayersPage() {
 
                 {activeTab === "activity" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-                    <div>
-                      <h3 style={{ margin: "0 0 12px", fontSize: "15px", fontWeight: 600 }}>Lịch sử hoạt động gần đây</h3>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                        {ACTIVITY_MOCK.map((act, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              padding: "12px 14px",
-                              backgroundColor: "#F6F7F5",
-                              borderRadius: "8px",
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              fontSize: "13px",
-                            }}
-                          >
-                            <span style={{ color: "#161A17" }}>{act.text}</span>
-                            <span style={{ color: "#8A9A8F", fontSize: "12px" }}>{act.time}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 style={{ margin: "0 0 12px", fontSize: "15px", fontWeight: 600 }}>Lịch sử xử phạt ({selectedPlayer.penalties.length})</h3>
-                      {selectedPlayer.penalties.length === 0 ? (
-                        <div style={{ color: "#59615A", fontSize: "13px", padding: "16px 0", textAlign: "center", backgroundColor: "#F6F7F5", borderRadius: "8px" }}>
-                          Người chơi chưa có vi phạm hoặc án phạt nào.
-                        </div>
-                      ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                          {selectedPlayer.penalties.map((pen, idx) => (
-                            <div
-                              key={idx}
-                              style={{
-                                padding: "14px",
-                                backgroundColor: "#FDECEA",
-                                borderRadius: "8px",
-                                borderLeft: "4px solid #B42318",
-                              }}
-                            >
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <span style={{ fontWeight: 600, fontSize: "14px", color: "#B42318" }}>{pen.type}</span>
-                                <span style={{ fontSize: "12px", color: "#59615A" }}>{pen.time}</span>
-                              </div>
-                              <div style={{ fontSize: "13px", color: "#3F4741", marginTop: "4px" }}>
-                                Lý do: {pen.reason}
-                              </div>
-                              <div style={{ fontSize: "12px", color: "#8A9A8F", marginTop: "6px" }}>
-                                Thời hạn: {pen.duration} · Người xử lý: {pen.actor}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <p>Chưa có API lịch sử hoạt động và xử phạt.</p>
                   </div>
                 )}
               </div>

@@ -152,6 +152,8 @@ const DOMAIN_FIELD: Record<string, keyof AdminState> = {
 const draftPayload = (s: AdminState, domain: string) =>
   DOMAIN_FIELD[domain] ? s[DOMAIN_FIELD[domain]!] : s.rawConfig[domain];
 
+let ledgerFor = "";
+
 export const useAdminStore = create<AdminState>((set, get) => ({
   user: null,
   // false lúc khởi tạo để HTML server và client khớp nhau; AdminShell đọc token sau khi mount
@@ -274,9 +276,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   loadLedger: async (playerId) => {
     const player = get().players.find((p) => p.id === playerId);
+    ledgerFor = playerId;
     const txs = await adminApi<Parameters<typeof toLedger>[1][]>(
       `players/${playerId}/ledger`,
     );
+    // Đổi người chơi nhanh: bỏ kết quả của request cũ về muộn
+    if (ledgerFor !== playerId) return;
     set({ ledger: txs.flatMap((t) => toLedger(player?.name ?? playerId, t)) });
   },
 

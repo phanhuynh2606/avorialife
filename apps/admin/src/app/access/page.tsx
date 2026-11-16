@@ -24,6 +24,7 @@ import {
   useTableSort,
 } from "../../components/ui";
 
+// Danh sách vai trò và ma trận quyền chưa có API; giữ dữ liệu mẫu.
 export default function AccessAndAuditPage() {
   const { auditLogs, user } = useAdminStore();
   const [selectedLogId, setSelectedLogId] = useState<string>(
