@@ -19,6 +19,7 @@ import { RetentionModule } from "./modules/retention/retention.module";
 import { TreesModule } from "./modules/trees/trees.module";
 import { MarketModule } from "./modules/market/market.module";
 import { CityModule } from "./modules/city/city.module";
+import { ChatModule } from "./modules/chat/chat.module";
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { CityModule } from "./modules/city/city.module";
     TreesModule,
     MarketModule,
     CityModule,
+    ChatModule,
   ],
   controllers: [HealthController],
 })

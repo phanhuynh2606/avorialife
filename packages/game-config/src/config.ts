@@ -534,6 +534,37 @@ const MailSchema = z.object({
   adminExpireDays: pos,
 });
 
+// Chat & kiểm duyệt (ADR-042, R4): maxLength khóa theo giới hạn protocol 200 ký tự
+const ChatSchema = z
+  .object({
+    maxLength: z.literal(200),
+    minIntervalMs: pos.max(60_000),
+    windowMs: pos.max(300_000),
+    maxPerWindow: pos.max(100),
+    emoteCooldownMs: pos.max(60_000),
+    autoMuteReportThreshold: pos.min(2).max(20),
+    autoMuteWindowMinutes: pos.max(1_440),
+    autoMuteDurationMinutes: pos.max(1_440),
+    logRetentionDays: pos.max(365),
+    reportRetentionDays: pos.max(3_650),
+  })
+  .superRefine((c, ctx) => {
+    if (c.windowMs < c.minIntervalMs) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["windowMs"],
+        message: "windowMs phải >= minIntervalMs",
+      });
+    }
+    if (c.reportRetentionDays < c.logRetentionDays) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reportRetentionDays"],
+        message: "reportRetentionDays phải >= logRetentionDays",
+      });
+    }
+  });
+
 const OrdersSchema = OrderRewardSchema.extend({
   unlockLevel: pos,
   perDay: pos,
@@ -573,6 +604,7 @@ export const CONFIG_SCHEMAS = {
   steal: StealSchema,
   trees: TreesSchema,
   market: MarketSchema,
+  chat: ChatSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;
@@ -584,6 +616,7 @@ export type EnergyConfig = GameplayConfig["energy"];
 export type InventoryConfig = GameplayConfig["inventory"];
 export type ShopConfig = GameplayConfig["shop"];
 export type QuestConfig = GameplayConfig["quest"];
+export type ChatConfig = GameplayConfig["chat"];
 
 /** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */
 export function parseConfigPayload<D extends ConfigDomain>(

@@ -8,11 +8,13 @@
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "node -e \"process.exit(0)\"",
-    "test": "node -e \"process.exit(0)\""
+    "test": "vitest run"
   },
   "dependencies": {
     "@avoria/contracts": "workspace:*",
+    "@avoria/database": "workspace:*",
     "@avoria/domain": "workspace:*",
+    "@avoria/game-config": "workspace:*",
     "@avoria/shared": "workspace:*",
     "bullmq": "^5.41.6",
     "ioredis": "^5.6.0"

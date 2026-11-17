@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -10,8 +11,11 @@ import { createHash } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   AdminAdjustRequest,
+  AdminBannedWordRequest,
   AdminGiftcodeCreate,
   AdminModerateRequest,
+  AdminReportsQuery,
+  AdminResolveReportRequest,
 } from "@avoria/contracts";
 import { CONFIG_DOMAINS, ConfigDomain } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -21,8 +25,12 @@ import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayerRow } from "../../common/player-state";
 import { AdminPayload, adminJwtSecret } from "./admin-rbac";
 import { consumeTotp } from "./admin-auth.service";
-import { ACCESS_TOKEN_TTL_SECONDS } from "../../common/constants";
 import { writeAudit } from "./audit";
+import {
+  BANNED_WORDS_CACHE_KEY,
+  BANNED_WORDS_CHANNEL,
+  ModerationService,
+} from "./moderation.service";
 
 type Tx = Prisma.TransactionClient;
 const PAGE = 50;
@@ -58,13 +66,18 @@ export function diffPaths(
 
 @Injectable()
 export class AdminService {
+  private readonly moderation: ModerationService;
+
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     private readonly giftcodes: GiftcodeService,
     private readonly jwt: JwtService,
     @Optional() private readonly redis?: RedisTokenService,
-  ) {}
+    @Optional() moderation?: ModerationService,
+  ) {
+    this.moderation = moderation ?? new ModerationService(redis);
+  }
 
   // ---------------- Người chơi ----------------
 
@@ -241,59 +254,270 @@ export class AdminService {
     }
   }
 
-  // Mute chặn chat công cộng; ban khóa tài khoản và thu hồi phiên (login/refresh đã kiểm status)
+  // Mute chặn chat công cộng; ban khóa tài khoản và thu hồi phiên (dùng chung ModerationService với resolveReport)
   public async moderate(
     admin: AdminPayload,
     playerId: string,
     req: AdminModerateRequest,
   ) {
-    const player = await this.prisma.player.findUnique({
-      where: { id: playerId },
-      include: { account: true },
-    });
-    if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-
-    await this.prisma.$transaction(async (tx: Tx) => {
-      if (req.action === "MUTE" || req.action === "UNMUTE")
-        await tx.player.update({
-          where: { id: playerId },
-          data: {
-            chatMutedUntil:
-              req.action === "MUTE"
-                ? new Date(Date.now() + req.minutes! * 60_000)
-                : null,
-          },
-        });
-      else
-        await tx.account.update({
-          where: { id: player.accountId },
-          data: { status: req.action === "BAN" ? "BANNED" : "ACTIVE" },
-        });
-      await writeAudit(tx, {
-        admin,
-        action: `players.${req.action.toLowerCase()}`,
-        targetType: "player",
+    const res = await this.prisma.$transaction((tx: Tx) =>
+      this.moderation.applyInTx(tx, {
         targetId: playerId,
+        kind: req.action,
+        minutes: req.action === "MUTE" ? req.minutes : undefined,
         reason: req.reason,
-        before: {
-          status: player.account.status,
-          chatMutedUntil: player.chatMutedUntil,
+        admin,
+      }),
+    );
+    await this.moderation.syncAfterCommit(res);
+    return { ok: true };
+  }
+
+  // ---------------- Báo cáo chat & Từ cấm ----------------
+
+  public async listReports(query: AdminReportsQuery) {
+    const where = query.state === "ALL" ? {} : { state: query.state };
+    const [rows, total] = await Promise.all([
+      this.prisma.chatReport.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: query.limit,
+        skip: query.offset,
+        include: {
+          reporter: {
+            select: { id: true, username: true, displayName: true },
+          },
+          target: {
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              chatMutedUntil: true,
+              account: { select: { status: true } },
+            },
+          },
+          chatLog: true,
         },
-        after: { action: req.action, minutes: req.minutes },
+      }),
+      this.prisma.chatReport.count({ where }),
+    ]);
+
+    const recentSince = new Date(Date.now() - 10 * 60_000);
+    const items = await Promise.all(
+      rows.map(async (r) => {
+        let contextLogs: {
+          id: string;
+          playerId: string;
+          username: string;
+          message: string;
+          createdAt: string;
+          isReported: boolean;
+        }[] = [];
+
+        if (r.chatLog) {
+          const log = r.chatLog;
+          const [before, after] = await Promise.all([
+            this.prisma.chatLog.findMany({
+              where: {
+                zoneId: log.zoneId,
+                channel: log.channel,
+                OR: [
+                  { createdAt: { lt: log.createdAt } },
+                  { createdAt: log.createdAt, id: { lte: log.id } },
+                ],
+              },
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 6,
+            }),
+            this.prisma.chatLog.findMany({
+              where: {
+                zoneId: log.zoneId,
+                channel: log.channel,
+                OR: [
+                  { createdAt: { gt: log.createdAt } },
+                  { createdAt: log.createdAt, id: { gt: log.id } },
+                ],
+              },
+              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+              take: 5,
+            }),
+          ]);
+          const combined = [...before.reverse(), ...after];
+          contextLogs = combined.map((c) => ({
+            id: c.id,
+            playerId: c.playerId,
+            username: c.username,
+            message: c.message,
+            createdAt: c.createdAt.toISOString(),
+            isReported: c.id === log.id,
+          }));
+        }
+
+        const recentReporters = await this.prisma.chatReport.findMany({
+          where: { targetId: r.targetId, createdAt: { gte: recentSince } },
+          distinct: ["reporterId"],
+          select: { reporterId: true },
+        });
+
+        return {
+          id: r.id,
+          state: r.state,
+          reason: r.reason,
+          createdAt: r.createdAt.toISOString(),
+          resolvedAt: r.resolvedAt?.toISOString() ?? null,
+          resolutionNote: r.resolutionNote ?? null,
+          reporter: r.reporter,
+          target: {
+            id: r.target.id,
+            username: r.target.username,
+            displayName: r.target.displayName,
+            chatMutedUntil: r.target.chatMutedUntil?.toISOString() ?? null,
+            accountStatus: r.target.account.status,
+          },
+          chatLog: r.chatLog
+            ? {
+                id: r.chatLog.id,
+                zoneId: r.chatLog.zoneId,
+                channel: r.chatLog.channel,
+                message: r.chatLog.message,
+                createdAt: r.chatLog.createdAt.toISOString(),
+              }
+            : null,
+          evidenceExpired: !r.chatLog,
+          contextLogs,
+          recentReportCount: recentReporters.length,
+        };
+      }),
+    );
+
+    return { items, total, limit: query.limit, offset: query.offset };
+  }
+
+  public async resolveReport(
+    admin: AdminPayload,
+    reportId: string,
+    req: AdminResolveReportRequest,
+    now = new Date(),
+  ) {
+    const existing = await this.prisma.chatReport.findUnique({
+      where: { id: reportId },
+      select: { id: true, targetId: true, state: true },
+    });
+    if (!existing) throw new NotFoundException("Không tìm thấy báo cáo");
+
+    const result = await this.prisma.$transaction(async (tx: Tx) => {
+      // Khóa Player trước rồi mới transition ChatReport để đồng bộ thứ tự khóa với createReport & moderate
+      await lockPlayerRow(tx, existing.targetId);
+      const updated = await tx.chatReport.updateMany({
+        where: { id: reportId, state: { in: ["PENDING", "REVIEWING"] } },
+        data: {
+          state: req.action === "DISMISS" ? "DISMISSED" : "RESOLVED",
+          resolvedById: admin.sub,
+          resolvedAt: now,
+          resolutionNote: req.reason,
+        },
+      });
+      if (updated.count === 0) {
+        throw new ConflictException("Báo cáo này đã được xử lý trước đó");
+      }
+
+      return this.moderation.applyInTx(tx, {
+        targetId: existing.targetId,
+        kind: req.action,
+        minutes: req.action === "MUTE" ? req.minutes : undefined,
+        reason: req.reason,
+        admin,
+        reportId,
+        auditAction: `reports.${req.action.toLowerCase()}`,
+        now,
       });
     });
-    // Access token cũ còn sống tới 15 phút: đánh dấu bị khóa để JwtStrategy chặn ngay
-    if (req.action === "BAN") {
-      await this.redis?.revokeRefreshToken(player.accountId);
-      await this.redis?.set(
-        `banned:${player.accountId}`,
-        "1",
-        ACCESS_TOKEN_TTL_SECONDS,
-      );
+
+    await this.moderation.syncAfterCommit(result);
+    return {
+      ok: true,
+      reportId,
+      state: req.action === "DISMISS" ? "DISMISSED" : "RESOLVED",
+    };
+  }
+
+  public async listBannedWords() {
+    const rows = await this.prisma.chatBannedWord.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((r) => ({
+      word: r.word,
+      addedBy: r.addedById,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
+  public async addBannedWord(admin: AdminPayload, req: AdminBannedWordRequest) {
+    const word = req.word.trim().toLowerCase();
+    if (word.length < 2) {
+      throw new BadRequestException("Từ cấm cần ít nhất 2 ký tự");
     }
-    if (req.action === "UNBAN")
-      await this.redis?.del(`banned:${player.accountId}`);
-    return { ok: true };
+    const row = await this.prisma.$transaction(async (tx: Tx) => {
+      try {
+        const created = await tx.chatBannedWord.create({
+          data: { word, addedById: admin.sub },
+        });
+        await writeAudit(tx, {
+          admin,
+          action: "chat.banned_words.add",
+          targetType: "chat_banned_word",
+          targetId: word,
+          reason: req.reason,
+          after: { word },
+        });
+        return created;
+      } catch (err) {
+        if ((err as { code?: string }).code === "P2002") {
+          throw new ConflictException(`Từ "${word}" đã có trong danh sách`);
+        }
+        throw err;
+      }
+    });
+    await this.invalidateBannedWordsCache();
+    return {
+      word: row.word,
+      addedBy: row.addedById,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  public async deleteBannedWord(
+    admin: AdminPayload,
+    rawWord: string,
+    reason: string,
+  ) {
+    const word = decodeURIComponent(rawWord).trim().toLowerCase();
+    await this.prisma.$transaction(async (tx: Tx) => {
+      const res = await tx.chatBannedWord.deleteMany({ where: { word } });
+      if (res.count === 0) {
+        throw new NotFoundException(`Không tìm thấy từ "${word}"`);
+      }
+      await writeAudit(tx, {
+        admin,
+        action: "chat.banned_words.delete",
+        targetType: "chat_banned_word",
+        targetId: word,
+        reason,
+        before: { word },
+      });
+    });
+    await this.invalidateBannedWordsCache();
+    return { ok: true, word };
+  }
+
+  private async invalidateBannedWordsCache() {
+    if (!this.redis) return;
+    try {
+      await this.redis.del(BANNED_WORDS_CACHE_KEY);
+      await this.redis.publish(BANNED_WORDS_CHANNEL, "1");
+    } catch (error) {
+      console.error("[Admin] failed to invalidate banned words cache", error);
+    }
   }
 
   // ---------------- Config ----------------

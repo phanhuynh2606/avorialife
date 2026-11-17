@@ -6,6 +6,7 @@ import { AdminAuthController, AdminController } from "./admin.controller";
 import { AdminAuthService } from "./admin-auth.service";
 import { AdminService } from "./admin.service";
 import { AdminGuard } from "./admin-rbac";
+import { ModerationService } from "./moderation.service";
 
 @Module({
   imports: [AuthModule, GiftcodeModule],
@@ -13,8 +14,10 @@ import { AdminGuard } from "./admin-rbac";
   providers: [
     AdminAuthService,
     AdminService,
+    ModerationService,
     AdminGuard,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
+  exports: [ModerationService],
 })
 export class AdminModule {}

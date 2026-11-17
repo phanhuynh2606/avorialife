@@ -133,6 +133,10 @@ export const ApiRoutes = {
     DELIVER: "deliver",
     REROLL: "reroll",
   },
+  CHAT: {
+    BASE: "v1/chat",
+    REPORTS: "reports",
+  },
 } as const;
 
 export const PlayerIdSchema = z.string().uuid();
@@ -425,23 +429,130 @@ export const AdminAdjustRequestSchema = z
   });
 export type AdminAdjustRequest = z.infer<typeof AdminAdjustRequestSchema>;
 
-// Mute bắt buộc số phút, tối đa 30 ngày
-export const AdminModerateRequestSchema = z
-  .object({
-    action: z.enum(["MUTE", "UNMUTE", "BAN", "UNBAN"]),
-    minutes: z
-      .number()
-      .int()
-      .positive()
-      .max(30 * 24 * 60)
-      .optional(),
+// Mute bắt buộc số phút hợp lệ (discriminated union, R6)
+const muteMinutes = z
+  .number()
+  .int()
+  .positive()
+  .max(30 * 24 * 60);
+
+export const AdminModerateRequestSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("MUTE"),
+    minutes: muteMinutes,
     reason,
-  })
-  .refine((b) => b.action !== "MUTE" || b.minutes, {
-    message: "Mute cần số phút",
-    path: ["minutes"],
-  });
+  }),
+  z.object({
+    action: z.enum(["UNMUTE", "BAN", "UNBAN"]),
+    reason,
+  }),
+]);
 export type AdminModerateRequest = z.infer<typeof AdminModerateRequestSchema>;
+
+export const CreateChatReportSchema = z.object({
+  targetId: PlayerIdSchema,
+  chatLogId: z.string().uuid().optional(),
+  reason: z.string().trim().min(3).max(300),
+});
+export type CreateChatReportRequest = z.infer<typeof CreateChatReportSchema>;
+
+export const ReportStateSchema = z.enum([
+  "PENDING",
+  "REVIEWING",
+  "RESOLVED",
+  "DISMISSED",
+]);
+export type ReportStateDto = z.infer<typeof ReportStateSchema>;
+
+export const AdminReportsQuerySchema = z.object({
+  state: z
+    .enum(["PENDING", "REVIEWING", "RESOLVED", "DISMISSED", "ALL"])
+    .default("PENDING"),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().min(0).max(5000).default(0),
+});
+export type AdminReportsQuery = z.infer<typeof AdminReportsQuerySchema>;
+
+export const AdminResolveReportSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("MUTE"),
+    minutes: muteMinutes,
+    reason,
+  }),
+  z.object({
+    action: z.enum(["DISMISS", "WARN", "BAN"]),
+    reason,
+  }),
+]);
+export type AdminResolveReportRequest = z.infer<
+  typeof AdminResolveReportSchema
+>;
+
+export const AdminBannedWordSchema = z.object({
+  word: z.string().trim().min(2).max(64),
+  reason,
+});
+export type AdminBannedWordRequest = z.infer<typeof AdminBannedWordSchema>;
+
+export const AdminChatReportItemSchema = z.object({
+  id: z.string().uuid(),
+  state: ReportStateSchema,
+  reason: z.string(),
+  createdAt: z.string(),
+  resolvedAt: z.string().nullable(),
+  resolutionNote: z.string().nullable(),
+  reporter: z.object({
+    id: PlayerIdSchema,
+    username: z.string(),
+    displayName: z.string(),
+  }),
+  target: z.object({
+    id: PlayerIdSchema,
+    username: z.string(),
+    displayName: z.string(),
+    chatMutedUntil: z.string().nullable(),
+    accountStatus: z.enum(["ACTIVE", "BANNED", "SUSPENDED"]),
+  }),
+  chatLog: z
+    .object({
+      id: z.string().uuid(),
+      zoneId: z.string(),
+      channel: z.string(),
+      message: z.string(),
+      createdAt: z.string(),
+    })
+    .nullable(),
+  evidenceExpired: z.boolean(),
+  contextLogs: z.array(
+    z.object({
+      id: z.string().uuid(),
+      playerId: PlayerIdSchema,
+      username: z.string(),
+      message: z.string(),
+      createdAt: z.string(),
+      isReported: z.boolean(),
+    }),
+  ),
+  recentReportCount: z.number().int().nonnegative(),
+});
+export type AdminChatReportItem = z.infer<typeof AdminChatReportItemSchema>;
+
+export const AdminReportsListResponseSchema = z.object({
+  items: z.array(AdminChatReportItemSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+export type AdminReportsListResponse = z.infer<
+  typeof AdminReportsListResponseSchema
+>;
+
+export const AdminBannedWordItemSchema = z.object({
+  word: z.string(),
+  addedBy: z.string().uuid().nullable(),
+  createdAt: z.string(),
+});
+export type AdminBannedWordItem = z.infer<typeof AdminBannedWordItemSchema>;
 
 // Publish/rollback cần nhập lại TOTP (MFA cho thao tác production) + lý do
 export const AdminPublishRequestSchema = z.object({
@@ -592,6 +703,7 @@ export const RealtimeEvents = {
   MOVEMENT_CORRECTION: "movement:correction",
   CHAT_SEND: "chat:send",
   CHAT_MESSAGE: "chat:message",
+  PLAYER_EMOTE: "player:emote",
   COMMAND_ERROR: "command:error",
 } as const;
 
@@ -642,12 +754,49 @@ export interface CommandErrorEvent {
   error: string;
 }
 
-// Chat vào zone đang đứng (server biết), client không chỉ định zone
+// Chat vào zone đang đứng (server biết), client không chỉ định zone.
+// Giới hạn thô 512 trước khi sanitize control chars; sau sanitize kiểm tra <= 200 ký tự ở domain.
 export const ChatSendIntentSchema = z.object({
-  message: z.string().min(1).max(256),
+  message: z.string().min(1).max(512),
   clientTimestamp: z.number().int().positive(),
 });
 export type ChatSendIntent = z.infer<typeof ChatSendIntentSchema>;
+
+export type ChatSendAck =
+  | { ok: true; id: string; message: string; timestamp: number }
+  | { ok: false; code: string; error: string };
+
+export interface ChatMessageEvent {
+  id: string;
+  senderId: string;
+  senderName: string;
+  message: string;
+  timestamp: number;
+}
+
+export const EmoteCodeSchema = z.enum([
+  "heart",
+  "wave",
+  "hug",
+  "blow_kiss",
+  "cheer",
+  "sit",
+  "laugh",
+  "sad",
+]);
+export type EmoteCodeContract = z.infer<typeof EmoteCodeSchema>;
+
+export const PlayerEmoteIntentSchema = z.object({
+  code: EmoteCodeSchema,
+  clientTimestamp: z.number().int().positive(),
+});
+export type PlayerEmoteIntent = z.infer<typeof PlayerEmoteIntentSchema>;
+
+export interface PlayerEmoteEvent {
+  playerId: string;
+  code: EmoteCodeContract;
+  timestamp: number;
+}
 
 export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),

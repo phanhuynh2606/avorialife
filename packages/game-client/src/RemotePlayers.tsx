@@ -3,11 +3,13 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { WORLD_CONFIG } from "@avoria/game-config";
+import { WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
 import { BicycleMesh, usePlayerPos } from "./player";
+import { OverheadBubble } from "./speechBubble";
+import { citySurfaceHeight } from "./city-surface";
 
 const NEAR_R = 25,
   MID_R = 60,
@@ -15,17 +17,23 @@ const NEAR_R = 25,
 // xa quá ngần này (dịch chuyển, đổi zone, mất gói lâu) thì đặt thẳng tới chỗ mới thay vì trượt dài
 const TELEPORT = 6;
 
-type Remote = RemotePlayerView & { pos: THREE.Vector3 };
+type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; updatedAt: number };
 
-const lookOf = (id: string) => SAMPLE_LOOKS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SAMPLE_LOOKS.length]!;
+const lookOf = (id: string) =>
+  SAMPLE_LOOKS[
+    [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) %
+      SAMPLE_LOOKS.length
+  ]!;
 
-function stepPos(pos: THREE.Vector3, r: RemotePlayerView, dt: number) {
+function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
   const dx = r.x - pos.x,
     dz = r.y - pos.z,
     d = Math.hypot(dx, dz);
   if (d > TELEPORT) pos.set(r.x, 0, r.y);
   else if (d > 0.02) {
-    const baseSpeed = r.riding ? WORLD_CONFIG.bicycleSpeed : WORLD_CONFIG.walkSpeed;
+    const baseSpeed = r.riding
+      ? WORLD_CONFIG.bicycleSpeed
+      : r.motionSpeed;
     const step = Math.min(d, baseSpeed * 1.25 * Math.min(dt, 0.05));
     pos.x += (dx / d) * step;
     pos.z += (dz / d) * step;
@@ -33,48 +41,128 @@ function stepPos(pos: THREE.Vector3, r: RemotePlayerView, dt: number) {
   return { dx, dz, d };
 }
 
-const RemoteAvatar = memo(function RemoteAvatar({ r }: { r: Remote }) {
+const RemoteAvatar = memo(function RemoteAvatar({
+  r,
+  chat,
+  emote,
+}: {
+  r: Remote;
+  chat?: string;
+  emote?: EmoteCode;
+}) {
   const group = useRef<THREE.Group>(null);
   const [moving, setMoving] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [riding, setRiding] = useState(!!r.riding);
   const plate = useMemo(() => namePlate(r.username, ""), [r.username]);
-  useEffect(() => () => {
-    plate.material.map?.dispose();
-    plate.material.dispose();
-  }, [plate]);
+  useEffect(
+    () => () => {
+      plate.material.map?.dispose();
+      plate.material.dispose();
+    },
+    [plate],
+  );
   const look = lookOf(r.playerId);
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const { dx, dz, d } = stepPos(g.position, r, dt);
+    g.position.y = citySurfaceHeight(g.position.x, g.position.z) + 0.008;
     r.pos.copy(g.position);
     if (d > 0.02) g.rotation.y = Math.atan2(dx, dz);
     const go = d > 0.05;
     if (go !== moving) setMoving(go);
+    const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
+    if (run !== running) setRunning(run);
+    if (!!r.riding !== riding) setRiding(!!r.riding);
   });
   return (
     <group ref={group} position={r.pos}>
-      <group position-y={r.riding ? 0.28 : 0}>
-        <Character appearance={look.appearance} outfit={look.outfit} action={r.riding ? "idle" : moving ? "walk" : "idle"} speed={WORLD_CONFIG.walkSpeed} />
+      <group position-y={riding ? 0.28 : 0}>
+        <Character
+          appearance={look.appearance}
+          outfit={look.outfit}
+          action={riding ? "idle" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
+          speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
+        />
       </group>
-      {r.riding && <BicycleMesh />}
+      {riding && <BicycleMesh />}
       <primitive object={plate} position={[0, 1.95, 0]} />
+      <OverheadBubble chat={chat} emote={emote} />
     </group>
   );
 });
 
-export function RemotePlayers({ bridge, maxNear = 24 }: { bridge: GameBridge; maxNear?: number }) {
+export function RemotePlayers({
+  bridge,
+  maxNear = 24,
+}: {
+  bridge: GameBridge;
+  maxNear?: number;
+}) {
   // dữ liệu từng người giữ trong ref (cập nhật mỗi gói không vẽ lại React); `nearIds` chỉ đổi khi người vào/ra tầng gần
   const all = useRef(new Map<string, Remote>());
   const [nearIds, setNearIds] = useState<string[]>([]);
+  const [bubbles, setBubbles] = useState<Record<string, string>>({});
+  const [emotes, setEmotes] = useState<Record<string, EmoteCode>>({});
+  const bubbleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const emoteTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const nearSet = useMemo(() => new Set(nearIds), [nearIds]);
   const playerPos = usePlayerPos();
   const inst = useRef<THREE.InstancedMesh>(null);
-  const midGeo = useMemo(() => new THREE.CapsuleGeometry(0.24, 0.95, 4, 8).translate(0, 0.75, 0), []);
+  const midGeo = useMemo(
+    () => new THREE.CapsuleGeometry(0.24, 0.95, 4, 8).translate(0, 0.75, 0),
+    [],
+  );
   useEffect(() => () => midGeo.dispose(), [midGeo]);
+
+  useEffect(() => {
+    const bt = bubbleTimers.current;
+    const et = emoteTimers.current;
+    return () => {
+      bt.forEach(clearTimeout);
+      bt.clear();
+      et.forEach(clearTimeout);
+      et.clear();
+    };
+  }, []);
+
+  const clearPlayerVisuals = (playerId: string) => {
+    const bt = bubbleTimers.current.get(playerId);
+    if (bt) clearTimeout(bt);
+    bubbleTimers.current.delete(playerId);
+    const et = emoteTimers.current.get(playerId);
+    if (et) clearTimeout(et);
+    emoteTimers.current.delete(playerId);
+    setBubbles((prev) => {
+      if (!(playerId in prev)) return prev;
+      const next = { ...prev };
+      delete next[playerId];
+      return next;
+    });
+    setEmotes((prev) => {
+      if (!(playerId in prev)) return prev;
+      const next = { ...prev };
+      delete next[playerId];
+      return next;
+    });
+  };
+
+  const clearAllVisuals = () => {
+    bubbleTimers.current.forEach(clearTimeout);
+    bubbleTimers.current.clear();
+    emoteTimers.current.forEach(clearTimeout);
+    emoteTimers.current.clear();
+    setBubbles({});
+    setEmotes({});
+  };
 
   const refresh = () => {
     const near = [...all.current.values()]
-      .map((r) => ({ id: r.playerId, d: Math.hypot(r.x - playerPos.x, r.y - playerPos.z) }))
+      .map((r) => ({
+        id: r.playerId,
+        d: Math.hypot(r.x - playerPos.x, r.y - playerPos.z),
+      }))
       .filter((x) => x.d <= NEAR_R)
       .sort((a, b) => a.d - b.d)
       .slice(0, maxNear)
@@ -82,19 +170,75 @@ export function RemotePlayers({ bridge, maxNear = 24 }: { bridge: GameBridge; ma
       .sort();
     setNearIds((prev) => (prev.join() === near.join() ? prev : near));
   };
-  useEffect(() => bridge.onCommand((c) => {
-    const m = all.current;
-    if (c.type === "remotes") {
-      m.clear();
-      for (const p of c.players) m.set(p.playerId, { ...p, pos: new THREE.Vector3(p.x, 0, p.y) });
-    } else if (c.type === "remoteMoved") {
-      const cur = m.get(c.player.playerId);
-      if (cur) Object.assign(cur, c.player);
-      else m.set(c.player.playerId, { ...c.player, pos: new THREE.Vector3(c.player.x, 0, c.player.y) });
-    } else if (c.type === "remoteDespawn") m.delete(c.playerId);
-    else return;
-    refresh();
-  }), [bridge, maxNear]); // eslint-disable-line react-hooks/exhaustive-deps -- refresh chỉ đọc ref
+
+  useEffect(
+    () =>
+      bridge.onCommand((c) => {
+        const m = all.current;
+        if (c.type === "remotes") {
+          m.clear();
+          clearAllVisuals();
+          for (const p of c.players)
+            m.set(p.playerId, { ...p, pos: new THREE.Vector3(p.x, 0, p.y), motionSpeed: WORLD_CONFIG.walkSpeed, updatedAt: performance.now() });
+          refresh();
+        } else if (c.type === "remoteMoved") {
+          const cur = m.get(c.player.playerId);
+          if (cur) {
+            const now = performance.now();
+            const dt = (now - cur.updatedAt) / 1000;
+            const speed = dt > 0.03 && dt < 1 ? Math.hypot(c.player.x - cur.x, c.player.y - cur.y) / dt : 0;
+            Object.assign(cur, c.player, { updatedAt: now, motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed });
+          }
+          else
+            m.set(c.player.playerId, {
+              ...c.player,
+              pos: new THREE.Vector3(c.player.x, 0, c.player.y),
+              motionSpeed: WORLD_CONFIG.walkSpeed,
+              updatedAt: performance.now(),
+            });
+          refresh();
+        } else if (c.type === "remoteDespawn") {
+          m.delete(c.playerId);
+          clearPlayerVisuals(c.playerId);
+          refresh();
+        } else if (c.type === "clearChatVisuals") {
+          clearAllVisuals();
+        } else if (c.type === "chatBubble" && m.has(c.playerId)) {
+          const prevT = bubbleTimers.current.get(c.playerId);
+          if (prevT) clearTimeout(prevT);
+          setBubbles((prev) => ({ ...prev, [c.playerId]: c.text }));
+          bubbleTimers.current.set(
+            c.playerId,
+            setTimeout(() => {
+              bubbleTimers.current.delete(c.playerId);
+              setBubbles((prev) => {
+                if (!(c.playerId in prev)) return prev;
+                const next = { ...prev };
+                delete next[c.playerId];
+                return next;
+              });
+            }, c.durationMs ?? 5000),
+          );
+        } else if (c.type === "playEmote" && m.has(c.playerId)) {
+          const prevT = emoteTimers.current.get(c.playerId);
+          if (prevT) clearTimeout(prevT);
+          setEmotes((prev) => ({ ...prev, [c.playerId]: c.code }));
+          emoteTimers.current.set(
+            c.playerId,
+            setTimeout(() => {
+              emoteTimers.current.delete(c.playerId);
+              setEmotes((prev) => {
+                if (!(c.playerId in prev)) return prev;
+                const next = { ...prev };
+                delete next[c.playerId];
+                return next;
+              });
+            }, c.durationMs ?? 3000),
+          );
+        }
+      }),
+    [bridge, maxNear],
+  ); // eslint-disable-line react-hooks/exhaustive-deps -- refresh chỉ đọc ref
 
   const since = useRef(0);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -112,6 +256,7 @@ export function RemotePlayers({ bridge, maxNear = 24 }: { bridge: GameBridge; ma
       const dist = Math.hypot(r.x - playerPos.x, r.y - playerPos.z);
       if (dist > MID_R) continue;
       stepPos(r.pos, r, dt);
+      r.pos.y = citySurfaceHeight(r.pos.x, r.pos.z) + 0.008;
       dummy.position.copy(r.pos);
       dummy.updateMatrix();
       mesh.setMatrixAt(count, dummy.matrix);
@@ -128,9 +273,15 @@ export function RemotePlayers({ bridge, maxNear = 24 }: { bridge: GameBridge; ma
     <>
       {nearIds.map((id) => {
         const r = all.current.get(id);
-        return r ? <RemoteAvatar key={id} r={r} /> : null;
+        return r ? (
+          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} />
+        ) : null;
       })}
-      <instancedMesh ref={inst} args={[midGeo, undefined, INST_CAP]} frustumCulled={false}>
+      <instancedMesh
+        ref={inst}
+        args={[midGeo, undefined, INST_CAP]}
+        frustumCulled={false}
+      >
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
     </>

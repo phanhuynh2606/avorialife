@@ -104,6 +104,11 @@ export class RedisTokenService implements OnModuleDestroy {
     await this.redis.del(key);
   }
 
+  public async publish(channel: string, message: string): Promise<number> {
+    await this.ensureConnection();
+    return this.redis.publish(channel, message);
+  }
+
   public async onModuleDestroy(): Promise<void> {
     if (this.redis.status !== "end") {
       await this.redis.quit();

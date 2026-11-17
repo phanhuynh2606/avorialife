@@ -294,9 +294,15 @@ importers:
       '@avoria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@avoria/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@avoria/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@avoria/game-config':
+        specifier: workspace:*
+        version: link:../../packages/game-config
       '@avoria/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Ip,
   Param,
@@ -13,6 +14,8 @@ import {
 import {
   AdminAdjustRequest,
   AdminAdjustRequestSchema,
+  AdminBannedWordRequest,
+  AdminBannedWordSchema,
   AdminGiftcodeCreate,
   AdminGiftcodeCreateSchema,
   AdminLoginRequest,
@@ -21,6 +24,10 @@ import {
   AdminModerateRequestSchema,
   AdminPublishRequest,
   AdminPublishRequestSchema,
+  AdminReportsQuery,
+  AdminReportsQuerySchema,
+  AdminResolveReportRequest,
+  AdminResolveReportSchema,
 } from "@avoria/contracts";
 import { z } from "zod";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -187,5 +194,51 @@ export class AdminController {
   @AdminAction("audit.read")
   public async audit(@Query("cursor") cursor?: string): Promise<unknown> {
     return this.admin.auditLogs(cursor);
+  }
+
+  @Get("reports")
+  @AdminAction("reports.read")
+  public async reports(
+    @Query(new ZodValidationPipe(AdminReportsQuerySchema))
+    query: AdminReportsQuery,
+  ): Promise<unknown> {
+    return this.admin.listReports(query);
+  }
+
+  @Post("reports/:id/resolve")
+  @AdminAction("reports.resolve")
+  public async resolveReport(
+    @CurrentAdmin() admin: AdminPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(AdminResolveReportSchema))
+    body: AdminResolveReportRequest,
+  ): Promise<unknown> {
+    return this.admin.resolveReport(admin, id, body);
+  }
+
+  @Get("chat/banned-words")
+  @AdminAction("chat.banned_words")
+  public async bannedWords(): Promise<unknown> {
+    return this.admin.listBannedWords();
+  }
+
+  @Post("chat/banned-words")
+  @AdminAction("chat.banned_words")
+  public async addBannedWord(
+    @CurrentAdmin() admin: AdminPayload,
+    @Body(new ZodValidationPipe(AdminBannedWordSchema))
+    body: AdminBannedWordRequest,
+  ): Promise<unknown> {
+    return this.admin.addBannedWord(admin, body);
+  }
+
+  @Delete("chat/banned-words/:word")
+  @AdminAction("chat.banned_words")
+  public async deleteBannedWord(
+    @CurrentAdmin() admin: AdminPayload,
+    @Param("word") word: string,
+    @Body(new ZodValidationPipe(ReasonSchema)) body: { reason: string },
+  ): Promise<unknown> {
+    return this.admin.deleteBannedWord(admin, word, body.reason);
   }
 }

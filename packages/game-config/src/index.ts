@@ -11,6 +11,7 @@ import { CARE_CONFIG } from "./care";
 import { FOOD_CONFIG } from "./food";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
+import { CHAT_CONFIG } from "./chat";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -792,8 +793,10 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { page: "livestock", count: 0, title: "chu_trai" },
     ],
   },
+  chat: parseConfigPayload("chat", CHAT_CONFIG),
 };
 export * from "./world";
+export * from "./chat";
 
 export * from "./outfit";
 export * from "./farm-npcs";

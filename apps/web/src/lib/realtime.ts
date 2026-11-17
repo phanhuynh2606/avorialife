@@ -1,11 +1,15 @@
-// Kết nối Socket.IO tới apps/realtime: tự gửi zone:join khi nối/nối lại, refresh token khi hết hạn, xử lý SESSION_REPLACED.
+// Kết nối Socket.IO tới apps/realtime: tự gửi zone:join khi nối/nối lại, refresh token khi hết hạn, xử lý SESSION_REPLACED / BAN / chat ack.
 import { io, type Socket } from "socket.io-client";
 import {
   REALTIME_PROTOCOL_VERSION,
   RealtimeEvents,
+  type ChatMessageEvent,
+  type ChatSendAck,
   type CommandErrorEvent,
+  type EmoteCodeContract,
   type MovementCorrectionEvent,
   type PlayerDespawnEvent,
+  type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
   type ZoneSnapshotEvent,
@@ -14,6 +18,7 @@ import { getAccessToken, refreshSession } from "./api";
 
 export const REALTIME_URL =
   process.env["NEXT_PUBLIC_REALTIME_URL"] || "http://localhost:4001";
+export const CHAT_ACK_TIMEOUT_MS = 5_000;
 
 export interface RealtimeHandlers {
   onSnapshot: (snap: ZoneSnapshotEvent) => void;
@@ -21,20 +26,26 @@ export interface RealtimeHandlers {
   onMoved: (p: PlayerMovedEvent) => void;
   onDespawn: (p: PlayerDespawnEvent) => void;
   onCorrection: (c: MovementCorrectionEvent) => void;
+  onChatMessage?: (m: ChatMessageEvent) => void;
+  onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
   onError: (msg: string, fatal?: boolean) => void;
 }
 
-export function createRealtimeClient(handlers: RealtimeHandlers) {
+export function createRealtimeClient(
+  handlers: RealtimeHandlers,
+  socketFactory: (url: string, opts: object) => Socket = io as never,
+) {
   let wantJoin = false;
   let retried = false;
   let seq = 0;
 
-  const socket: Socket = io(REALTIME_URL, {
+  const socket: Socket = socketFactory(REALTIME_URL, {
     transports: ["websocket"],
     autoConnect: false,
-    auth: (cb) => cb({ token: getAccessToken() }),
+    auth: (cb: (auth: { token: string | null }) => void) =>
+      cb({ token: getAccessToken() }),
   });
 
   const emitJoin = () => {
@@ -55,6 +66,12 @@ export function createRealtimeClient(handlers: RealtimeHandlers) {
 
   socket.on("connect_error", async (err) => {
     const msg = err?.message ?? "";
+    if (/banned/i.test(msg)) {
+      wantJoin = false;
+      handlers.onReconnecting(false);
+      handlers.onError("Tài khoản đã bị khóa.", true);
+      return;
+    }
     if (/token|Authentication/i.test(msg)) {
       if (!retried) {
         retried = true;
@@ -80,6 +97,12 @@ export function createRealtimeClient(handlers: RealtimeHandlers) {
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
   socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
   socket.on(RealtimeEvents.MOVEMENT_CORRECTION, handlers.onCorrection);
+  socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
+    handlers.onChatMessage?.(ev);
+  });
+  socket.on(RealtimeEvents.PLAYER_EMOTE, (ev: PlayerEmoteEvent) => {
+    handlers.onPlayerEmote?.(ev);
+  });
   socket.on(RealtimeEvents.COMMAND_ERROR, (ev: CommandErrorEvent) => {
     if (ev.code === "SESSION_REPLACED") {
       wantJoin = false;
@@ -87,7 +110,14 @@ export function createRealtimeClient(handlers: RealtimeHandlers) {
       handlers.onReplaced(ev.error);
       return;
     }
+    if (ev.code === "ACCOUNT_BANNED") {
+      wantJoin = false;
+      socket.disconnect();
+      handlers.onError(ev.error, true);
+      return;
+    }
     if (ev.code === "BAD_JOIN") handlers.onError(ev.error, true);
+    else handlers.onError(ev.error, false);
   });
 
   return {
@@ -111,6 +141,47 @@ export function createRealtimeClient(handlers: RealtimeHandlers) {
         clientTimestamp: Date.now(),
         sequence: ++seq,
         ...(riding !== undefined ? { riding } : {}),
+      });
+    },
+    /** Gửi chat kèm ack timeout 5 giây; không tự retry để tránh gửi trùng (PD-19, R7). */
+    sendChat: (message: string): Promise<ChatSendAck> => {
+      if (!socket.connected) {
+        return Promise.resolve({
+          ok: false,
+          code: "NOT_CONNECTED",
+          error: "Chưa kết nối khu phố",
+        });
+      }
+      return new Promise<ChatSendAck>((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve({
+            ok: false,
+            code: "ACK_TIMEOUT",
+            error:
+              "Chưa nhận phản hồi từ máy chủ (tin nhắn có thể đã được gửi)",
+          });
+        }, CHAT_ACK_TIMEOUT_MS);
+
+        socket.emit(
+          RealtimeEvents.CHAT_SEND,
+          { message, clientTimestamp: Date.now() },
+          (ack: ChatSendAck) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(ack);
+          },
+        );
+      });
+    },
+    sendEmote: (code: EmoteCodeContract) => {
+      if (!socket.connected) return;
+      socket.emit(RealtimeEvents.PLAYER_EMOTE, {
+        code,
+        clientTimestamp: Date.now(),
       });
     },
     dispose: () => {

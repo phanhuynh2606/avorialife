@@ -1,4 +1,9 @@
 import { Worker, Job } from "bullmq";
+import { getDatabaseClient } from "@avoria/database";
+import {
+  createChatRetentionWorker,
+  registerChatRetentionScheduler,
+} from "./chat-retention.worker";
 
 const REDIS_HOST = process.env["REDIS_HOST"] || "localhost";
 const REDIS_PORT = Number(process.env["REDIS_PORT"] || 6379);
@@ -45,4 +50,12 @@ if (process.env["NODE_ENV"] !== "test") {
     `[Avoria Worker] Starting worker connected to Redis at ${REDIS_HOST}:${REDIS_PORT}...`,
   );
   createSmokeTestWorker();
+  const db = getDatabaseClient();
+  const retention = createChatRetentionWorker(connection, db);
+  void registerChatRetentionScheduler(retention.queue).catch((err) => {
+    console.error(
+      "[Worker][ChatRetention] Failed to register daily scheduler:",
+      err,
+    );
+  });
 }

@@ -1,3 +1,4 @@
+import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
@@ -27,18 +28,58 @@ export type GameCommand =
   | { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }
   // HUD báo vừa thao tác (gieo/tưới/thu/hái…): nhân vật diễn động tác 1 lần rồi về đứng yên
   // Đi tới sát ô đất / cây khế rồi diễn động tác; tới nơi báo "walkDone" để HUD mới gửi thao tác lên server
-  | { type: "walkTo"; id: number; clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe"; plotIndex?: number; tree?: boolean }
+  | {
+      type: "walkTo";
+      id: number;
+      clip:
+        | "digging"
+        | "planting"
+        | "watering"
+        | "pick_fruit"
+        | "nho_co"
+        | "hai_khe";
+      plotIndex?: number;
+      tree?: boolean;
+    }
   // plotIndex: quay mặt về ô đó; tree: quay về cây khế
-  | { type: "playClip"; clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe"; plotIndex?: number; tree?: boolean }
+  | {
+      type: "playClip";
+      clip:
+        | "digging"
+        | "planting"
+        | "watering"
+        | "pick_fruit"
+        | "nho_co"
+        | "hai_khe";
+      plotIndex?: number;
+      tree?: boolean;
+    }
   // Trạng thái vườn từ server; gửi lại toàn bộ mỗi lần tải/sau mỗi thao tác. unlocked = số ô đã khai hoang.
   // serverNow để cảnh tính tiến độ lớn theo giờ server, không theo đồng hồ máy người chơi.
-  | { type: "setFarm"; plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; serverNow: string }
+  | {
+      type: "setFarm";
+      plots: FarmPlotView[];
+      unlocked: number;
+      trees: FarmTreeView[];
+      serverNow: string;
+    }
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
   | { type: "citySync"; x: number; y: number }
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
   | { type: "remotes"; players: RemotePlayerView[] }
   | { type: "remoteMoved"; player: RemotePlayerView }
-  | { type: "remoteDespawn"; playerId: string };
+  | { type: "remoteDespawn"; playerId: string }
+  // Bong bóng chat & emote trên đầu nhân vật (Task 54 + Task 23)
+  | { type: "chatBubble"; playerId: string; text: string; durationMs?: number }
+  | {
+      type: "playEmote";
+      playerId: string;
+      code: EmoteCode;
+      durationMs?: number;
+    }
+  | { type: "clearChatVisuals" }
+  // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
+  | { type: "setNavRoute"; points: { x: number; y: number }[] };
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
@@ -71,7 +112,13 @@ export type GameEvent =
   | { type: "enterCity" }
   | { type: "returnFarm" }
   // Ngoài phố: vị trí mình (toạ độ bản đồ) + hướng camera (rad, 0 = nhìn về -y) ~7 lần/giây khi đang đi
-  | { type: "cityMove"; x: number; y: number; heading: number; riding?: boolean }
+  | {
+      type: "cityMove";
+      x: number;
+      y: number;
+      heading: number;
+      riding?: boolean;
+    }
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E)
   | { type: "openCityPoi"; code: string };
 
@@ -91,7 +138,12 @@ export function createGameBridge() {
   const state = new Map<GameCommand["type"], GameCommand>();
   return {
     send: (cmd: GameCommand) => {
-      if (cmd.type === "setFarm" || cmd.type === "highlight") state.set(cmd.type, cmd);
+      if (
+        cmd.type === "setFarm" ||
+        cmd.type === "highlight" ||
+        cmd.type === "setNavRoute"
+      )
+        state.set(cmd.type, cmd);
       toGame.forEach((fn) => fn(cmd));
     },
     emit: (ev: GameEvent) => {

@@ -4,12 +4,19 @@
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
 import React, { useEffect, useRef, useState } from "react";
 import { GiHouse } from "./icons";
+import type { ChatMessageEvent } from "@avoria/contracts";
+import {
+  CHAT_PROTOCOL_MAX_LENGTH,
+  EMOTES,
+  type EmoteCode,
+} from "@avoria/game-config";
 import type { GameBridge, Quality } from "@avoria/game-client";
 import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
 
 export type Profile = {
+  id?: string;
   /** ID công khai tự sinh lúc đăng ký, bạn bè dùng để tìm và thăm vườn */
   username: string;
   displayName: string;
@@ -22,11 +29,26 @@ export type Profile = {
   gems: number;
 };
 
+export interface HudChatProps {
+  active: boolean;
+  messages: ChatMessageEvent[];
+  pending?: boolean;
+  error?: string | null;
+  onSend: (text: string) => void;
+  onEmote: (code: EmoteCode) => void;
+  onReport: (msg: ChatMessageEvent) => void;
+}
+
 const fmt = (n: number) => n.toLocaleString("vi-VN");
-const QUALITIES = ["Thấp", "Trung", "Cao"] as const satisfies readonly Quality[];
+const QUALITIES = [
+  "Thấp",
+  "Trung",
+  "Cao",
+] as const satisfies readonly Quality[];
 // Giờ Việt Nam (UTC+7) dạng số thực, khớp đồng hồ ánh sáng của cảnh (ngày/đêm theo giờ thật, không có nút bật tắt)
 const vnHour = () => (Date.now() / 3_600_000 + 7) % 24;
-const hhmm = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`;
+const hhmm = (h: number) =>
+  `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`;
 const isNight = (h: number) => h < 5.5 || h >= 18.5;
 
 // Mẹo chơi chạy ở dải trên giữa (lấy theo Cẩm Nang, trang 27)
@@ -39,12 +61,32 @@ const TIPS = [
   "Trời tối theo giờ thật Việt Nam, đèn đường tự bật lúc chiều tối.",
 ];
 
-const corner: React.CSSProperties = { position: "absolute", pointerEvents: "auto" };
+const corner: React.CSSProperties = {
+  position: "absolute",
+  pointerEvents: "auto",
+};
 
 /** Nút tròn có icon + nhãn + chấm số (cột tính năng). */
-function RoundBtn({ icon, label, badge, big, onClick }: { icon: IconName; label: string; badge?: number | string; big?: boolean; onClick: () => void }) {
+function RoundBtn({
+  icon,
+  label,
+  badge,
+  big,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  badge?: number | string;
+  big?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <button type="button" className={`hb${big ? " big" : ""}`} onClick={onClick} aria-label={label}>
+    <button
+      type="button"
+      className={`hb${big ? " big" : ""}`}
+      onClick={onClick}
+      aria-label={label}
+    >
       <span className="hb-ic">{React.createElement(Icon[icon])}</span>
       {badge ? <b className="hb-badge">{badge}</b> : null}
       <small>{label}</small>
@@ -74,6 +116,7 @@ export function Hud({
   mailBadge,
   visiting,
   onGoHome,
+  chat,
 }: {
   profile: Profile;
   bridge: GameBridge;
@@ -98,6 +141,7 @@ export function Hud({
   mailBadge?: number;
   visiting?: { username: string; displayName: string; level: number } | null;
   onGoHome?: () => void;
+  chat?: HudChatProps;
 }) {
   const [settings, setSettings] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -108,14 +152,24 @@ export function Hud({
   const [tip, setTip] = useState(0);
   const [tipOn, setTipOn] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
+  const [chatInput, setChatInput] = useState("");
+  const [emoteOpen, setEmoteOpen] = useState(false);
   const chatRef = useRef<HTMLElement | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
   const lowEnergy = profile.energy < 20;
-  const xpPct = Math.min(100, (Number(profile.currentXp) / Math.max(1, profile.xpToNextLevel)) * 100);
+  const xpPct = Math.min(
+    100,
+    (Number(profile.currentXp) / Math.max(1, profile.xpToNextLevel)) * 100,
+  );
 
   useEffect(() => {
     const el = chatRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const sync = () => document.documentElement.style.setProperty("--chat-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    const sync = () =>
+      document.documentElement.style.setProperty(
+        "--chat-h",
+        `${Math.ceil(el.getBoundingClientRect().height)}px`,
+      );
     sync();
     const ro = new ResizeObserver(sync);
     ro.observe(el);
@@ -128,7 +182,8 @@ export function Hud({
   useEffect(
     () =>
       bridge.onEvent((ev) => {
-        if (ev.type === "ready") setRenderer(ev.gpu ? `${ev.backend} · ${ev.gpu}` : ev.backend);
+        if (ev.type === "ready")
+          setRenderer(ev.gpu ? `${ev.backend} · ${ev.gpu}` : ev.backend);
         if (ev.type === "fps") setFps(ev.fps);
       }),
     [bridge],
@@ -143,24 +198,52 @@ export function Hud({
     return () => clearInterval(id);
   }, [tipOn]);
 
+  useEffect(() => {
+    if (!chatOpen || !chatListRef.current) return;
+    chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
+  }, [chatOpen, chat?.messages.length]);
+
+  const submitChat = () => {
+    if (!chat?.active || chat.pending) return;
+    const text = chatInput.trim();
+    if (!text) return;
+    setChatInput("");
+    chat.onSend(text);
+  };
+
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
-      <section className="hd2-left" style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)" }}>
+      <section
+        className="hd2-left"
+        style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)" }}
+      >
         <div className="hd2-res">
           <span className="pill" title="Xu">
-            <i className="ic coin"><Icon.coin /></i>
+            <i className="ic coin">
+              <Icon.coin />
+            </i>
             <b className="num">{fmt(Number(profile.gold))}</b>
-            <button type="button" className="plus" aria-label="Bán nông sản lấy Xu" title="Bán nông sản lấy Xu" onClick={onSell}>
+            <button
+              type="button"
+              className="plus"
+              aria-label="Bán nông sản lấy Xu"
+              title="Bán nông sản lấy Xu"
+              onClick={onSell}
+            >
               <PlusIcon />
             </button>
           </span>
           <span className="pill" title="Ngọc">
-            <i className="ic gem"><Icon.gem /></i>
+            <i className="ic gem">
+              <Icon.gem />
+            </i>
             <b className="num">{fmt(profile.gems)}</b>
           </span>
           <span className={`pill${lowEnergy ? " low" : ""}`} title="Thể lực">
-            <i className="ic energy"><Icon.energy /></i>
+            <i className="ic energy">
+              <Icon.energy />
+            </i>
             <b className="num">
               {profile.energy}
               <small>/{profile.maxEnergy}</small>
@@ -176,7 +259,14 @@ export function Hud({
             </b>
           </div>
           <div className="hd2-meta">
-            <div className="hd2-xp" role="meter" aria-label="Kinh nghiệm" aria-valuenow={Number(profile.currentXp)} aria-valuemin={0} aria-valuemax={profile.xpToNextLevel}>
+            <div
+              className="hd2-xp"
+              role="meter"
+              aria-label="Kinh nghiệm"
+              aria-valuenow={Number(profile.currentXp)}
+              aria-valuemin={0}
+              aria-valuemax={profile.xpToNextLevel}
+            >
               <i style={{ width: `${xpPct}%` }} />
               <span className="num">
                 <Icon.xp className="hd2-xp-ic" />
@@ -185,10 +275,18 @@ export function Hud({
             </div>
             <div className="hd2-loc-row">
               <span className="hd2-loc">
-                <Icon.place /> {visiting ? `Vườn của ${visiting.displayName}` : `${profile.displayName} · Vườn nhà`}
+                <Icon.place />{" "}
+                {visiting
+                  ? `Vườn của ${visiting.displayName}`
+                  : `${profile.displayName} · Vườn nhà`}
               </span>
               {visiting && onGoHome && (
-                <button type="button" className="hd2-home" onClick={onGoHome} aria-label="Về nhà">
+                <button
+                  type="button"
+                  className="hd2-home"
+                  onClick={onGoHome}
+                  aria-label="Về nhà"
+                >
                   <GiHouse aria-hidden /> Về nhà
                 </button>
               )}
@@ -199,77 +297,253 @@ export function Hud({
 
       {/* Trên giữa: dải mẹo */}
       {tipOn && (
-        <div className="hd2-tip" style={{ ...corner, top: "calc(var(--safe-top) + 2px)", left: "50%", translate: "-50% 0" }}>
+        <div
+          className="hd2-tip"
+          style={{
+            ...corner,
+            top: "calc(var(--safe-top) + 2px)",
+            left: "50%",
+            translate: "-50% 0",
+          }}
+        >
           <span className="tag">
             <Icon.tip /> Bạn có biết?
           </span>
           <span key={tip} className="txt">
             {TIPS[tip]}
           </span>
-          <button type="button" aria-label="Tắt mẹo" onClick={() => setTipOn(false)}>
+          <button
+            type="button"
+            aria-label="Tắt mẹo"
+            onClick={() => setTipOn(false)}
+          >
             ✕
           </button>
         </div>
       )}
 
       {/* Cột phải (gom trên + dưới chung flex cột để không bao giờ đè nhau trên màn hình thấp; giữa xuyên chuột) */}
-      <div className="hd2-rcol" style={{ top: "var(--safe-top)", right: "var(--safe-right)", bottom: "calc(var(--safe-bottom) + 8px)" }}>
+      <div
+        className="hd2-rcol"
+        style={{
+          top: "var(--safe-top)",
+          right: "var(--safe-right)",
+          bottom: "calc(var(--safe-bottom) + 8px)",
+        }}
+      >
         <section className="hd2-right">
           <div className="hd2-sys">
-            <span className={`hd2-clock num${isNight(clock) ? " night" : ""}`} title="Giờ Việt Nam: trời sáng tối theo giờ thật">
+            <span
+              className={`hd2-clock num${isNight(clock) ? " night" : ""}`}
+              title="Giờ Việt Nam: trời sáng tối theo giờ thật"
+            >
               <Icon.clock className="hd2-clock-ic" /> {hhmm(clock)}
             </span>
-            <button type="button" className="sq" aria-label="Hộp thư" onClick={() => onMail?.()}>
+            <button
+              type="button"
+              className="sq"
+              aria-label="Hộp thư"
+              onClick={() => onMail?.()}
+            >
               <Icon.mail />
               {mailBadge ? <b className="hb-badge">{mailBadge}</b> : null}
             </button>
-            <button type="button" className="sq" aria-label="Cài đặt" onClick={() => setSettings(true)}>
+            <button
+              type="button"
+              className="sq"
+              aria-label="Cài đặt"
+              onClick={() => setSettings(true)}
+            >
               <Icon.settings />
             </button>
           </div>
           <div className="hd2-col">
-            <RoundBtn icon="quests" label="Nhiệm vụ" badge={questBadge || undefined} onClick={() => onQuests?.()} />
-            <RoundBtn icon="gifts" label="Quà" badge={giftBadge || undefined} onClick={() => onGifts?.()} />
+            <RoundBtn
+              icon="quests"
+              label="Nhiệm vụ"
+              badge={questBadge || undefined}
+              onClick={() => onQuests?.()}
+            />
+            <RoundBtn
+              icon="gifts"
+              label="Quà"
+              badge={giftBadge || undefined}
+              onClick={() => onGifts?.()}
+            />
           </div>
         </section>
 
         <section className="hd2-col hd2-main">
-          <RoundBtn icon="friends" label="Bạn bè" badge={friendBadge || undefined} onClick={() => onFriends?.()} />
+          <RoundBtn
+            icon="friends"
+            label="Bạn bè"
+            badge={friendBadge || undefined}
+            onClick={() => onFriends?.()}
+          />
           <RoundBtn icon="bag" label="Túi" onClick={onInventory} />
-          <RoundBtn icon="orders" label="Đơn hàng" badge={orderBadge || undefined} onClick={() => onOrders?.()} />
+          <RoundBtn
+            icon="orders"
+            label="Đơn hàng"
+            badge={orderBadge || undefined}
+            onClick={() => onOrders?.()}
+          />
           <RoundBtn icon="kitchen" label="Bếp" onClick={() => onKitchen?.()} />
-          <RoundBtn icon="market" label="Chợ trời" onClick={() => onMarket?.()} />
+          <RoundBtn
+            icon="market"
+            label="Chợ trời"
+            onClick={() => onMarket?.()}
+          />
           <RoundBtn icon="shop" label="Cửa hàng" big onClick={onShop} />
           {onPhone && (
-            <button type="button" className="hb" onClick={onPhone} aria-label="Điện thoại">
-              <span className="hb-ic" style={{ fontSize: 18 }}>📱</span>
-              <small>Điện thoại</small>
-            </button>
+            <RoundBtn icon="phone" label="Điện thoại" onClick={onPhone} />
           )}
         </section>
       </div>
 
       {/* Trái dưới: chat có nút thu gọn, tự báo chiều cao --chat-h để BatchBar không bị đè */}
-      <section ref={chatRef} className={`hd2-chat${chatOpen ? "" : " collapsed"}`} style={{ ...corner, left: "var(--safe-left)", bottom: "var(--safe-bottom)" }}>
+      <section
+        ref={chatRef}
+        className={`hd2-chat${chatOpen ? "" : " collapsed"}`}
+        style={{
+          ...corner,
+          left: "var(--safe-left)",
+          bottom: "var(--safe-bottom)",
+        }}
+      >
         <div className="hd2-chat-head">
           <span className="line dim">
-            <Icon.chat /> {chatOpen ? "Chat khu vực sẽ mở khi ra phố" : "Chat khu vực"}
+            <Icon.chat />{" "}
+            {chat?.active
+              ? "Chat khu vực"
+              : chatOpen
+                ? "Chat khu vực sẽ mở khi ra phố"
+                : "Chat khu vực"}
           </span>
-          <button
-            type="button"
-            className="hd2-chat-tgl"
-            aria-expanded={chatOpen}
-            aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
-            onClick={() => setChatOpen((v) => !v)}
-          >
-            {chatOpen ? "▾" : "▴"}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {chat?.active && (
+              <button
+                type="button"
+                className="hd2-chat-tgl"
+                aria-label="Chọn biểu cảm"
+                title="Biểu cảm"
+                onClick={() => setEmoteOpen((v) => !v)}
+              >
+                😊
+              </button>
+            )}
+            <button
+              type="button"
+              className="hd2-chat-tgl"
+              aria-expanded={chatOpen}
+              aria-label={chatOpen ? "Thu gọn chat" : "Mở chat"}
+              onClick={() => setChatOpen((v) => !v)}
+            >
+              {chatOpen ? "▾" : "▴"}
+            </button>
+          </div>
         </div>
-        {chatOpen && <input disabled placeholder="Nhập tin nhắn…" aria-label="Tin nhắn chat" />}
+        {chat?.active && emoteOpen && (
+          <div className="hd2-emote-bar" role="menu" aria-label="Bảng biểu cảm">
+            {EMOTES.map((e) => (
+              <button
+                key={e.code}
+                type="button"
+                className="hd2-emote-btn"
+                title={e.label}
+                aria-label={e.label}
+                onClick={() => {
+                  chat.onEmote(e.code);
+                  setEmoteOpen(false);
+                }}
+              >
+                <span>{e.icon}</span>
+                <small>{e.label}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {chatOpen && chat?.active && (
+          <>
+            <div ref={chatListRef} className="hd2-chat-list" aria-live="polite">
+              {chat.messages.length === 0 ? (
+                <div className="hd2-chat-empty">
+                  Chưa có tin nhắn nào trong khu này.
+                </div>
+              ) : (
+                chat.messages.map((m) => (
+                  <div key={m.id} className="hd2-chat-row">
+                    <span className="hd2-chat-msg">
+                      <b>{m.senderName}:</b> {m.message}
+                    </span>
+                    {m.senderId !== profile.id &&
+                      m.senderName !== profile.username && (
+                        <button
+                          type="button"
+                          className="hd2-chat-rep"
+                          title="Báo cáo tin nhắn"
+                          aria-label={`Báo cáo ${m.senderName}`}
+                          onClick={() => chat.onReport(m)}
+                        >
+                          ⚑
+                        </button>
+                      )}
+                  </div>
+                ))
+              )}
+            </div>
+            {chat.error && (
+              <div className="hd2-chat-err" role="alert">
+                {chat.error}
+              </div>
+            )}
+            <form
+              className="hd2-chat-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitChat();
+              }}
+            >
+              <input
+                value={chatInput}
+                maxLength={CHAT_PROTOCOL_MAX_LENGTH}
+                placeholder={
+                  chat.pending
+                    ? "Đang gửi…"
+                    : "Nhập tin nhắn (tối đa 200 ký tự)…"
+                }
+                aria-label="Tin nhắn chat"
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  // Tránh Enter gửi sớm khi bộ gõ tiếng Việt/IME đang composing
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                }}
+              />
+              <button
+                type="submit"
+                className="hd2-chat-send"
+                disabled={chat.pending || !chatInput.trim()}
+              >
+                Gửi
+              </button>
+            </form>
+          </>
+        )}
+        {chatOpen && !chat?.active && (
+          <input
+            disabled
+            placeholder="Nhập tin nhắn…"
+            aria-label="Tin nhắn chat"
+          />
+        )}
       </section>
 
       {settings && (
-        <GamePanel title="Cài đặt" icon={<Icon.settings />} onClose={() => setSettings(false)} size="sm">
+        <GamePanel
+          title="Cài đặt"
+          icon={<Icon.settings />}
+          onClose={() => setSettings(false)}
+          size="sm"
+        >
           <div style={{ display: "grid", gap: 18 }}>
             <div style={{ display: "grid", gap: 8 }}>
               <b className="gpn-label">Đồ họa</b>
@@ -283,10 +557,16 @@ export function Hud({
                 }}
               />
             </div>
-            <div className="num" style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}>
+            <div
+              className="num"
+              style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}
+            >
               {renderer} · {fps} FPS
             </div>
-            <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>
+            <button
+              className="gpn-btn danger"
+              onClick={() => setConfirmLogout(true)}
+            >
               Đăng xuất
             </button>
           </div>
