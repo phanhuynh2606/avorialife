@@ -41,6 +41,7 @@ export class CharacterService {
         wallet: true,
         home: true,
         guardDog: { select: { playerId: true } },
+        locationCheckpoint: { select: { inCity: true } },
       },
     });
 
@@ -81,6 +82,7 @@ export class CharacterService {
             : 0,
         hasBicycle: !!player.bicycleAt,
         hasDog: !!player.guardDog,
+        inCity: !!player.locationCheckpoint?.inCity,
       },
       character: player.character
         ? {

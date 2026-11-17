@@ -4,7 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
 import { REALTIME_PROTOCOL_VERSION, RealtimeEvents } from "@avoria/contracts";
-import { SPAWN_POINT } from "@avoria/game-config";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  isWalkable,
+  SPAWN_POINT,
+  STREET_LAMPS,
+} from "@avoria/game-config";
+import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
+import type { ChatModerationState, ChatStore } from "../src/chat-store";
 import { createRealtimeServer, presenceKey } from "../src/server";
 
 const SECRET = "test-secret";
@@ -15,18 +22,69 @@ const presence = {
   del: async (k: string) => store.delete(k),
 };
 const saved = new Map<string, { zoneId: string; x: number; y: number }>();
+let delayedCheckpoint: { playerId: string; gate: Promise<void> } | null = null;
+let delayedBikeLookup: {
+  playerId: string;
+  gate: Promise<void>;
+  entered: () => void;
+} | null = null;
 const checkpoints = {
-  load: async (id: string) => saved.get(id) ?? null,
-  save: async (id: string, zoneId: string, x: number, y: number) => saved.set(id, { zoneId, x, y }),
+  load: async (id: string) => {
+    if (id === "checkpoint-read-error")
+      throw new Error("Checkpoint read unavailable");
+    return saved.get(id) ?? null;
+  },
+  save: async (id: string, zoneId: string, x: number, y: number) => {
+    if (delayedCheckpoint?.playerId === id) await delayedCheckpoint.gate;
+    return saved.set(id, { zoneId, x, y });
+  },
+};
+
+const modStates = new Map<string, ChatModerationState>();
+let testBannedWords: string[] = ["scam", "óc chó"];
+let failNextSave = false;
+let saveDelayMs = 0;
+let logSeq = 0;
+const savedChatLogs: any[] = [];
+const fakeChat: ChatStore = {
+  getModerationState: async (id) =>
+    modStates.get(id) ?? { accountStatus: "ACTIVE", chatMutedUntil: null },
+  getBannedWords: async () => testBannedWords,
+  getChatConfig: async () => ({ ...DEFAULT_GAMEPLAY_CONFIG.chat }),
+  saveLog: async (input) => {
+    if (saveDelayMs > 0) await new Promise((r) => setTimeout(r, saveDelayMs));
+    if (failNextSave) {
+      failNextSave = false;
+      throw new Error("DB write error");
+    }
+    const row = { id: `log_${++logSeq}`, createdAt: new Date(), ...input };
+    savedChatLogs.push(row);
+    return { id: row.id, createdAt: row.createdAt };
+  },
 };
 
 let server: http.Server;
 let url: string;
+let rtHandle: ReturnType<typeof createRealtimeServer>;
 const sockets: Socket[] = [];
 
 beforeAll(async () => {
   server = http.createServer();
-  createRealtimeServer(server, { jwtSecret: SECRET, origins: ["*"], presence, checkpoints });
+  rtHandle = createRealtimeServer(server, {
+    jwtSecret: SECRET,
+    origins: ["*"],
+    presence,
+    checkpoints,
+    chat: fakeChat,
+    rateLimiter: createMemoryChatRateLimiter(),
+    canRideBicycle: async (id) => {
+      if (delayedBikeLookup?.playerId === id) {
+        delayedBikeLookup.entered();
+        await delayedBikeLookup.gate;
+      }
+      return false;
+    },
+  });
   await new Promise<void>((r) => server.listen(0, r));
   url = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
@@ -42,27 +100,42 @@ const client = (auth: object) => {
   sockets.push(s);
   return s;
 };
-const once = <T = any>(s: Socket, ev: string) => new Promise<T>((r) => s.once(ev, r));
+const once = <T = any>(s: Socket, ev: string) =>
+  new Promise<T>((r) => s.once(ev, r));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const join = async (s: Socket) => {
   const snap = once(s, RealtimeEvents.ZONE_SNAPSHOT);
-  s.emit(RealtimeEvents.ZONE_JOIN, { protocolVersion: REALTIME_PROTOCOL_VERSION });
+  s.emit(RealtimeEvents.ZONE_JOIN, {
+    protocolVersion: REALTIME_PROTOCOL_VERSION,
+  });
   return snap;
 };
 let seq = 0;
 const move = (s: Socket, x: number, y: number, riding?: boolean) =>
-  s.emit(RealtimeEvents.PLAYER_MOVE, { targetX: x, targetY: y, clientTimestamp: Date.now(), sequence: ++seq, ...(riding !== undefined ? { riding } : {}) });
+  s.emit(RealtimeEvents.PLAYER_MOVE, {
+    targetX: x,
+    targetY: y,
+    clientTimestamp: Date.now(),
+    sequence: ++seq,
+    ...(riding !== undefined ? { riding } : {}),
+  });
 
 describe("Zone Gateway (task 21)", () => {
   it("từ chối kết nối không có token hoặc token sai", async () => {
-    expect((await once<Error>(client({}), "connect_error")).message).toBe("Authentication token required");
-    expect((await once<Error>(client({ token: "x" }), "connect_error")).message).toBe("Invalid or expired token");
+    expect((await once<Error>(client({}), "connect_error")).message).toBe(
+      "Authentication token required",
+    );
+    expect(
+      (await once<Error>(client({ token: "x" }), "connect_error")).message,
+    ).toBe("Invalid or expired token");
   });
 
   it("ra phố: snapshot có người cũ, người cũ nhận spawn; thoát thì despawn và xóa presence", async () => {
     const a = client({ token: token("pa") });
     await join(a);
-    expect(JSON.parse(store.get(presenceKey("pa"))!).zoneId).toBe(SPAWN_POINT.zoneId);
+    expect(JSON.parse(store.get(presenceKey("pa"))!).zoneId).toBe(
+      SPAWN_POINT.zoneId,
+    );
 
     const b = client({ token: token("pb") });
     const spawn = once(a, RealtimeEvents.PLAYER_SPAWN);
@@ -99,6 +172,264 @@ describe("Zone Gateway (task 21)", () => {
 });
 
 describe("Di chuyển server-authoritative (task 22)", () => {
+  it("leave hủy cả join đang chờ kiểm tra xe đạp", async () => {
+    let release = () => {};
+    let entered = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    delayedBikeLookup = {
+      playerId: "cancel-bike-join",
+      entered,
+      gate: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    const s = client({ token: token("cancel-bike-join") });
+    await once(s, "connect");
+    let snapshots = 0;
+    s.on(RealtimeEvents.ZONE_SNAPSHOT, () => snapshots++);
+    try {
+      s.emit(RealtimeEvents.ZONE_JOIN, {
+        protocolVersion: REALTIME_PROTOCOL_VERSION,
+      });
+      await waiting;
+      s.emit(RealtimeEvents.ZONE_LEAVE);
+      await sleep(30);
+      release();
+      await sleep(80);
+      expect(snapshots).toBe(0);
+    } finally {
+      release();
+      delayedBikeLookup = null;
+    }
+    await join(s);
+    expect(snapshots).toBe(1);
+  });
+
+  it("join cũ hoàn tất muộn không ghi đè lần join mới sau khi hủy", async () => {
+    const originalLoad = checkpoints.load;
+    let first = true;
+    let release = () => {};
+    let entered = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    checkpoints.load = async (id) => {
+      if (id === "retry-join" && first) {
+        first = false;
+        entered();
+        await gate;
+      }
+      return originalLoad(id);
+    };
+    const s = client({ token: token("retry-join") });
+    await once(s, "connect");
+    let snapshots = 0;
+    s.on(RealtimeEvents.ZONE_SNAPSHOT, () => snapshots++);
+    try {
+      s.emit(RealtimeEvents.ZONE_JOIN, {
+        protocolVersion: REALTIME_PROTOCOL_VERSION,
+      });
+      await waiting;
+      s.emit(RealtimeEvents.ZONE_LEAVE);
+      await join(s);
+      release();
+      await sleep(80);
+      expect(snapshots).toBe(1);
+    } finally {
+      release();
+      checkpoints.load = originalLoad;
+    }
+  });
+
+  it("khôi phục checkpoint hợp lệ ở cả hai phía của dải hysteresis", async () => {
+    for (const [id, zoneId, x, expectedZone] of [
+      ["boundary-east", "z1_xom_cho", 301, "z2_ben_sen"],
+      ["boundary-west", "z2_ben_sen", 299, "z1_xom_cho"],
+    ] as const) {
+      saved.set(id, { zoneId, x, y: 104 });
+      const snap = await join(client({ token: token(id) }));
+      expect(snap.self).toEqual({ x, y: 104 });
+      expect(snap.zoneId).toBe(expectedZone);
+    }
+  });
+
+  it("leave hủy join đang chờ DB, sau đó vẫn join mới được", async () => {
+    const originalLoad = checkpoints.load;
+    let release = () => {};
+    let entered = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    checkpoints.load = async (id) => {
+      if (id === "cancel-join") {
+        entered();
+        await gate;
+      }
+      return originalLoad(id);
+    };
+    const s = client({ token: token("cancel-join") });
+    await once(s, "connect");
+    let snapshots = 0;
+    s.on(RealtimeEvents.ZONE_SNAPSHOT, () => snapshots++);
+    try {
+      s.emit(RealtimeEvents.ZONE_JOIN, {
+        protocolVersion: REALTIME_PROTOCOL_VERSION,
+      });
+      await waiting;
+      s.emit(RealtimeEvents.ZONE_LEAVE);
+      await sleep(30);
+      release();
+      await sleep(80);
+      expect(snapshots).toBe(0);
+      expect(
+        JSON.parse(store.get(presenceKey("cancel-join"))!).zoneId,
+      ).toBeNull();
+    } finally {
+      release();
+      checkpoints.load = originalLoad;
+    }
+    await join(s);
+    expect(snapshots).toBe(1);
+  });
+
+  it("hai join đồng thời chỉ tạo một snapshot và một spawn", async () => {
+    const observer = client({ token: token("double-join-observer") });
+    await join(observer);
+    const s = client({ token: token("double-join") });
+    await once(s, "connect");
+    let snapshots = 0,
+      spawns = 0;
+    s.on(RealtimeEvents.ZONE_SNAPSHOT, () => snapshots++);
+    observer.on(RealtimeEvents.PLAYER_SPAWN, (p) => {
+      if (p.playerId === "double-join") spawns++;
+    });
+    s.emit(RealtimeEvents.ZONE_JOIN, {
+      protocolVersion: REALTIME_PROTOCOL_VERSION,
+    });
+    s.emit(RealtimeEvents.ZONE_JOIN, {
+      protocolVersion: REALTIME_PROTOCOL_VERSION,
+    });
+    await sleep(100);
+    expect(snapshots).toBe(1);
+    expect(spawns).toBe(1);
+  });
+
+  it("flood bước nhỏ không được cấp thêm 50ms cho từng gói", async () => {
+    const s = client({ token: token("burst-runner") });
+    await join(s);
+    let corrections = 0;
+    s.on(RealtimeEvents.MOVEMENT_CORRECTION, () => corrections++);
+    for (let i = 1; i <= 12; i++)
+      move(s, SPAWN_POINT.x, SPAWN_POINT.y - i * 0.15);
+    await sleep(100);
+    await rtHandle.flushCheckpoints();
+    expect(SPAWN_POINT.y - saved.get("burst-runner")!.y).toBeLessThan(1);
+    expect(corrections).toBeGreaterThan(0);
+  });
+
+  it("lỗi tải checkpoint không giả thành người mới và đưa về cổng", async () => {
+    const s = client({ token: token("checkpoint-read-error") });
+    await once(s, "connect");
+    const result = Promise.race([
+      once(s, RealtimeEvents.COMMAND_ERROR),
+      once(s, RealtimeEvents.ZONE_SNAPSHOT).then(() => ({
+        code: "WRONG_SPAWN",
+      })),
+    ]);
+    s.emit(RealtimeEvents.ZONE_JOIN, {
+      protocolVersion: REALTIME_PROTOCOL_VERSION,
+    });
+    expect((await result).code).toBe("CHECKPOINT_UNAVAILABLE");
+  });
+
+  it("vào lại phố phải chờ checkpoint đang lưu xong", async () => {
+    const id = "checkpoint-race";
+    saved.set(id, { zoneId: SPAWN_POINT.zoneId, x: 200, y: 139 });
+    const s = client({ token: token(id) });
+    await join(s);
+    await sleep(700);
+    move(s, 200, 138);
+    await sleep(50);
+    let release = () => {};
+    delayedCheckpoint = {
+      playerId: id,
+      gate: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    let received = false;
+    const snap = once<{ self: { x: number; y: number } }>(
+      s,
+      RealtimeEvents.ZONE_SNAPSHOT,
+    ).then((value) => {
+      received = true;
+      return value;
+    });
+    s.emit(RealtimeEvents.ZONE_LEAVE);
+    s.emit(RealtimeEvents.ZONE_JOIN, {
+      protocolVersion: REALTIME_PROTOCOL_VERSION,
+    });
+    try {
+      await sleep(100);
+      expect(received).toBe(false);
+    } finally {
+      release();
+      delayedCheckpoint = null;
+    }
+    expect((await snap).self).toEqual({ x: 200, y: 138 });
+  });
+
+  it("flush trước khi dừng process lưu vị trí mới nhất dù chưa đến 60 giây", async () => {
+    const s = client({ token: token("checkpoint-flush") });
+    await join(s);
+    await sleep(700);
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 1);
+    await sleep(50);
+    await rtHandle.flushCheckpoints();
+    expect(saved.get("checkpoint-flush")).toMatchObject({
+      x: SPAWN_POINT.x,
+      y: SPAWN_POINT.y - 1,
+    });
+  });
+
+  it("cho chạy bộ ngoài phố nhưng vẫn chặn tốc độ vượt trần chạy và xe đạp giả", async () => {
+    const runner = client({ token: token("runner") });
+    const observer = client({ token: token("runner-observer") });
+    await join(runner);
+    await join(observer);
+    await sleep(1000);
+    const moved = once<{ playerId: string; riding: boolean; y: number }>(
+      observer,
+      RealtimeEvents.PLAYER_MOVED,
+    );
+    const result = Promise.race([
+      moved.then((value) => ({ kind: "moved", value })),
+      once(runner, RealtimeEvents.MOVEMENT_CORRECTION).then(() => ({
+        kind: "rejected",
+        value: null,
+      })),
+    ]);
+    move(runner, SPAWN_POINT.x, SPAWN_POINT.y - 2.8, true);
+    expect(await result).toMatchObject({
+      kind: "moved",
+      value: { playerId: "runner", riding: false, y: SPAWN_POINT.y - 2.8 },
+    });
+    const fix = once(runner, RealtimeEvents.MOVEMENT_CORRECTION);
+    move(runner, SPAWN_POINT.x, SPAWN_POINT.y - 20);
+    expect(await fix).toMatchObject({
+      x: SPAWN_POINT.x,
+      y: SPAWN_POINT.y - 2.8,
+    });
+  });
+
   it("lần đầu đứng ở Cổng; thoát rồi vào lại đứng đúng chỗ cũ", async () => {
     const s = client({ token: token("pc") });
     const snap = await join(s);
@@ -108,7 +439,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(50);
     s.close();
     await sleep(50);
-    expect(saved.get("pc")).toEqual({ zoneId: SPAWN_POINT.zoneId, x: SPAWN_POINT.x - 1, y: SPAWN_POINT.y });
+    expect(saved.get("pc")).toEqual({
+      zoneId: SPAWN_POINT.zoneId,
+      x: SPAWN_POINT.x - 1,
+      y: SPAWN_POINT.y,
+    });
 
     const again = await join(client({ token: token("pc") }));
     expect(again.self).toEqual({ x: SPAWN_POINT.x - 1, y: SPAWN_POINT.y });
@@ -119,7 +454,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await join(s);
     let fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
     move(s, SPAWN_POINT.x + 50, SPAWN_POINT.y);
-    expect(await fix).toEqual({ x: SPAWN_POINT.x, y: SPAWN_POINT.y, sequence: seq });
+    expect(await fix).toEqual({
+      x: SPAWN_POINT.x,
+      y: SPAWN_POINT.y,
+      sequence: seq,
+    });
     fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
     move(s, SPAWN_POINT.x, 170);
     expect((await fix).sequence).toBe(seq);
@@ -171,28 +510,34 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("đi xuyên vật cản mỏng bị trả movement:correction (isPathWalkable)", async () => {
-    // Gốc cây Hoa Sữa tại (244, 97.6) có collider 0,7×0,7 m: đi xuyên qua từ 96.5 → 98.7 phải bị chặn
-    saved.set("wall", { zoneId: "z1_xom_cho", x: 244, y: 96.5 });
+    // Trees are temporarily hidden; a visible streetlight still blocks the route.
+    const lamp = STREET_LAMPS[0]!;
+    saved.set("wall", { zoneId: "z1_xom_cho", x: lamp.x, y: lamp.y - 0.8 });
     const s = client({ token: token("wall") });
     await join(s);
     const corr = once<any>(s, RealtimeEvents.MOVEMENT_CORRECTION);
     await sleep(1500);
-    move(s, 244, 98.7);
+    move(s, lamp.x, lamp.y + 0.8);
     const ev = await corr;
-    expect(ev.x).toBe(244);
-    expect(ev.y).toBe(96.5);
+    expect(ev.x).toBe(lamp.x);
+    expect(ev.y).toBe(lamp.y - 0.8);
   });
 
   it("AOI snapshot/spawn/despawn: chỉ thấy người trong 9 ô, sang ô mới thì spawn/despawn", async () => {
-    // Ô (0,0): x 0..32, y 0..32. Ô (2,0): x 64..96 (cách 2 ô). Người ở (63, 20) thuộc ô (1,0), sang (64.5, 20) vào ô (2,0) → gặp người ở (97, 20) ô (3,0)? dùng (95, 20) ô (2,0) vs (10, 20) ô (0,0)
-    saved.set("a0", { zoneId: "z1_xom_cho", x: 10, y: 20 });
+    // Sân Nhà Văn Hóa ở ô (0,0); (10,20) nay là lô nhà. Giữ nguyên ranh ô x=64 của người di chuyển.
+    expect(isWalkable({ x: 26, y: 26 })).toBe(true);
+    expect(isWalkable({ x: 70, y: 20 })).toBe(true);
+    expect(isWalkable({ x: 65, y: 20 })).toBe(true);
+    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 26 });
     saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 20 });
     const c0 = client({ token: token("a0") });
     const snap0 = await join(c0);
     expect(snap0.players.some((p: any) => p.playerId === "a2")).toBe(false);
     const c2 = client({ token: token("a2") });
     let spawnedFor0 = false;
-    c0.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => { if (p.playerId === "a2") spawnedFor0 = true; });
+    c0.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => {
+      if (p.playerId === "a2") spawnedFor0 = true;
+    });
     const snap2: any = await join(c2);
     expect(snap2.players.some((p: any) => p.playerId === "a0")).toBe(false);
     await sleep(100);
@@ -229,12 +574,18 @@ describe("Di chuyển server-authoritative (task 22)", () => {
         del: async (k) => store2.delete(k),
       },
       checkpoints,
+      chat: fakeChat,
+      rateLimiter: createMemoryChatRateLimiter(),
       canRideBicycle: async (id) => id === "biker" && boughtBike,
       presenceRefreshMs: 50,
     });
     await new Promise<void>((r) => s2.listen(0, r));
     const u2 = `http://localhost:${(s2.address() as AddressInfo).port}`;
-    const c = connect(u2, { auth: { token: token("biker") }, transports: ["websocket"], forceNew: true });
+    const c = connect(u2, {
+      auth: { token: token("biker") },
+      transports: ["websocket"],
+      forceNew: true,
+    });
     sockets.push(c);
     await join(c);
     store2.delete(presenceKey("biker"));
@@ -242,21 +593,243 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     // Dù đứng yên không gửi player:move, timer gia hạn vẫn ghi lại presence
     expect(store2.has(presenceKey("biker"))).toBe(true);
     // Mua xe đạp khi đang ở trong zone: đi 3.5 m trong 1 giây không bị kéo giật, và người khác thấy riding = true
-    const obs = connect(u2, { auth: { token: token("obs") }, transports: ["websocket"], forceNew: true });
+    const obs = connect(u2, {
+      auth: { token: token("obs") },
+      transports: ["websocket"],
+      forceNew: true,
+    });
     sockets.push(obs);
     await join(obs);
     boughtBike = true;
     await sleep(1000);
     let corrected = false;
     c.on(RealtimeEvents.MOVEMENT_CORRECTION, () => (corrected = true));
-    const movedByBiker = once<{ playerId: string; riding?: boolean }>(obs, RealtimeEvents.PLAYER_MOVED);
+    const movedByBiker = once<{ playerId: string; riding?: boolean }>(
+      obs,
+      RealtimeEvents.PLAYER_MOVED,
+    );
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true);
     expect((await movedByBiker).riding).toBe(true);
     expect(corrected).toBe(false);
     // Người chưa có xe cố gửi riding: true vẫn bị ép về false
-    const movedByObs = once<{ playerId: string; riding?: boolean }>(c, RealtimeEvents.PLAYER_MOVED);
+    const movedByObs = once<{ playerId: string; riding?: boolean }>(
+      c,
+      RealtimeEvents.PLAYER_MOVED,
+    );
     move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true);
     expect((await movedByObs).riding).toBe(false);
     s2.close();
+  });
+});
+
+describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
+  const sendChatAck = (s: Socket, message: string) =>
+    new Promise<any>((resolve) => {
+      s.emit(
+        RealtimeEvents.CHAT_SEND,
+        { message, clientTimestamp: Date.now() },
+        resolve,
+      );
+    });
+
+  it("gửi chat thành công trong zone, che từ cấm thành ***, giữ < > &, tôn trọng DB rỗng []", async () => {
+    const a = client({ token: token("chat_a") });
+    const b = client({ token: token("chat_b") });
+    await join(a);
+    await join(b);
+
+    const msgPromise = once<any>(b, RealtimeEvents.CHAT_MESSAGE);
+    const ack = await sendChatAck(a, "<b>Chào</b> đồ scam & óc chó!");
+    expect(ack.ok).toBe(true);
+    expect(ack.message).toBe("<b>Chào</b> đồ *** & ***!");
+
+    const ev = await msgPromise;
+    expect(ev.id).toBe(ack.id);
+    expect(ev.message).toBe("<b>Chào</b> đồ *** & ***!");
+
+    // Admin xóa hết từ cấm ([]): giữ nguyên, KHÔNG fallback về default
+    testBannedWords = [];
+    await sleep(2100);
+    const ack2 = await sendChatAck(a, "scam vẫn hiện nếu danh sách trống");
+    expect(ack2.ok).toBe(true);
+    expect(ack2.message).toBe("scam vẫn hiện nếu danh sách trống");
+    testBannedWords = ["scam", "óc chó"];
+  });
+
+  it("chặn link (kể cả lách control char), >200 ký tự, và gói reject không đốt quota", async () => {
+    const a = client({ token: token("chat_rej") });
+    await join(a);
+
+    const badLen = await sendChatAck(a, "x".repeat(201));
+    expect(badLen).toMatchObject({ ok: false, code: "BAD_CHAT" });
+
+    const badLink = await sendChatAck(a, "htt\u0000ps://evil.com");
+    expect(badLink).toMatchObject({ ok: false, code: "LINK_BLOCKED" });
+
+    // Ngay sau các gói reject vẫn gửi được tin hợp lệ mà không dính cooldown
+    const okAck = await sendChatAck(a, "tốc độ 1.5 m/s rất mượt");
+    expect(okAck.ok).toBe(true);
+  });
+
+  it("chặn khi đang bị mute, kick socket đang nối khi BAN và từ chối kết nối lại", async () => {
+    modStates.set("chat_mod", {
+      accountStatus: "ACTIVE",
+      chatMutedUntil: new Date(Date.now() + 60_000),
+    });
+    const s = client({ token: token("chat_mod") });
+    await join(s);
+    const mutedAck = await sendChatAck(s, "xin chào");
+    expect(mutedAck).toMatchObject({ ok: false, code: "MUTED" });
+
+    // Unmute -> gửi được
+    modStates.set("chat_mod", {
+      accountStatus: "ACTIVE",
+      chatMutedUntil: null,
+    });
+    const okAck = await sendChatAck(s, "đã mở khóa");
+    expect(okAck.ok).toBe(true);
+
+    // BAN -> kick socket đang nối & chặn handshake tiếp theo
+    modStates.set("chat_mod", {
+      accountStatus: "BANNED",
+      chatMutedUntil: null,
+    });
+    const kickedErr = once<any>(s, RealtimeEvents.COMMAND_ERROR);
+    const kickedDisc = once(s, "disconnect");
+    rtHandle.kickPlayer("chat_mod");
+    expect((await kickedErr).code).toBe("ACCOUNT_BANNED");
+    await kickedDisc;
+
+    const recon = client({ token: token("chat_mod") });
+    expect((await once<Error>(recon, "connect_error")).message).toMatch(
+      /banned/i,
+    );
+  });
+
+  it("saveLog lỗi thì không broadcast và trả ack lỗi; rời zone lúc đang lưu không broadcast", async () => {
+    const a = client({ token: token("chat_err_a") });
+    const b = client({ token: token("chat_err_b") });
+    await join(a);
+    await join(b);
+
+    let gotB = false;
+    b.on(RealtimeEvents.CHAT_MESSAGE, () => (gotB = true));
+    failNextSave = true;
+    const errAck = await sendChatAck(a, "tin bị lỗi DB");
+    expect(errAck).toMatchObject({ ok: false, code: "CHAT_SAVE_FAILED" });
+    await sleep(80);
+    expect(gotB).toBe(false);
+
+    // Đang await saveLog thì rời zone -> không broadcast sang scope
+    await sleep(2100);
+    saveDelayMs = 120;
+    const pendingAck = sendChatAck(a, "tin lúc rời zone");
+    await sleep(30);
+    a.emit(RealtimeEvents.ZONE_LEAVE);
+    const leftAck = await pendingAck;
+    saveDelayMs = 0;
+    expect(leftAck).toMatchObject({ ok: false, code: "ZONE_CHANGED" });
+    await sleep(50);
+    expect(gotB).toBe(false);
+  });
+
+  it("player:emote phát đúng trong AOI và chặn spam theo cooldown", async () => {
+    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 20 });
+    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 20 });
+    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 20 });
+    const a = client({ token: token("em_a") });
+    const b = client({ token: token("em_b") });
+    const far = client({ token: token("em_far") });
+    await join(a);
+    await join(b);
+    await join(far);
+
+    let farGot = false;
+    far.on(RealtimeEvents.PLAYER_EMOTE, () => (farGot = true));
+    const gotB = once<any>(b, RealtimeEvents.PLAYER_EMOTE);
+    a.emit(RealtimeEvents.PLAYER_EMOTE, {
+      code: "blow_kiss",
+      clientTimestamp: Date.now(),
+    });
+    const ev = await gotB;
+    expect(ev).toMatchObject({ playerId: "em_a", code: "blow_kiss" });
+    await sleep(80);
+    expect(farGot).toBe(false);
+
+    // Spam ngay lập tức -> RATE_LIMITED
+    const err = once<any>(a, RealtimeEvents.COMMAND_ERROR);
+    a.emit(RealtimeEvents.PLAYER_EMOTE, {
+      code: "wave",
+      clientTimestamp: Date.now(),
+    });
+    expect((await err).code).toBe("RATE_LIMITED");
+  });
+
+  it("P1: DB chuyển BANNED nhưng mất Redis pub/sub vẫn đá socket đang đi và socket đứng yên", async () => {
+    const s3 = (await import("node:http")).createServer();
+    const states = new Map<string, ChatModerationState>();
+    createRealtimeServer(s3, {
+      jwtSecret: SECRET,
+      origins: ["*"],
+      presence,
+      checkpoints,
+      chat: {
+        ...fakeChat,
+        getModerationState: async (id) =>
+          states.get(id) ?? { accountStatus: "ACTIVE", chatMutedUntil: null },
+      },
+      rateLimiter: createMemoryChatRateLimiter(),
+      banReconcileMs: 60,
+    });
+    await new Promise<void>((r) => s3.listen(0, r));
+    const u3 = `http://localhost:${(s3.address() as AddressInfo).port}`;
+
+    const mover = connect(u3, {
+      auth: { token: token("ban_move") },
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    const observer = connect(u3, {
+      auth: { token: token("ban_obs") },
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    const idle = connect(u3, {
+      auth: { token: token("ban_idle") },
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    sockets.push(mover, observer, idle);
+    await join(mover);
+    await join(observer);
+    await join(idle);
+
+    // Chuyển DB sang BANNED nhưng KHÔNG gọi kickPlayer (giả lập mất pub/sub)
+    let obsReceivedMoved = false;
+    observer.on(RealtimeEvents.PLAYER_MOVED, (ev: any) => {
+      if (ev.playerId === "ban_move") obsReceivedMoved = true;
+    });
+    const moverErr = once<any>(mover, RealtimeEvents.COMMAND_ERROR);
+    const moverDisc = once(mover, "disconnect");
+    const idleErr = once<any>(idle, RealtimeEvents.COMMAND_ERROR);
+    const idleDisc = once(idle, "disconnect");
+
+    states.set("ban_move", { accountStatus: "BANNED", chatMutedUntil: null });
+    states.set("ban_idle", { accountStatus: "BANNED", chatMutedUntil: null });
+
+    await sleep(80);
+    mover.emit(RealtimeEvents.PLAYER_MOVE, {
+      targetX: SPAWN_POINT.x + 0.1,
+      targetY: SPAWN_POINT.y,
+      clientTimestamp: Date.now(),
+      sequence: ++seq,
+    });
+
+    expect((await moverErr).code).toBe("ACCOUNT_BANNED");
+    await moverDisc;
+    expect((await idleErr).code).toBe("ACCOUNT_BANNED");
+    await idleDisc;
+    expect(obsReceivedMoved).toBe(false);
+    s3.close();
   });
 });

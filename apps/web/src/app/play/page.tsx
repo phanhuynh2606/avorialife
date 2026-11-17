@@ -28,7 +28,7 @@ import { MarketPanel } from "../../components/MarketPanel";
 import { TutorialOverlay } from "../../components/TutorialOverlay";
 import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
-import type { Appearance, Outfit } from "@avoria/contracts";
+import type { Appearance, ChatMessageEvent, Outfit } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
@@ -40,6 +40,7 @@ type Me = {
   player: Omit<Profile, "gold" | "gems"> & {
     hasBicycle?: boolean;
     hasDog?: boolean;
+    inCity?: boolean;
     restUntil?: string | null;
     restMinutesToday?: number;
   };
@@ -86,13 +87,24 @@ export default function PlayPage() {
   const [cityErr, setCityErr] = useState<string | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState(false);
   const [cityPoi, setCityPoi] = useState<"tiem_tien_loi" | "tra_da_ba_tu" | "cong_vien" | "tiem_xe_dap" | "tiem_may" | null>(null);
   const [cityBusy, setCityBusy] = useState(false);
   const [hasBicycle, setHasBicycle] = useState(false);
   const [hasDog, setHasDog] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
+  const [chatPending, setChatPending] = useState(false);
+  const [chatErr, setChatErr] = useState<string | null>(null);
+  const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
+  const [reportReason, setReportReason] = useState("Quấy rối / ngôn từ không phù hợp");
+  const [reportBusy, setReportBusy] = useState(false);
   const placeRef = useRef(place);
   placeRef.current = place;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const serverInCityRef = useRef(false);
   const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean } | null>(null);
   const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   useEffect(() => {
@@ -170,6 +182,7 @@ export default function PlayPage() {
       setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
       setHasBicycle(!!me.player.hasBicycle);
       setHasDog(!!me.player.hasDog);
+      serverInCityRef.current = !!me.player.inCity;
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0", gems: me.wallet?.gems ?? 0 });
       setError(null);
     } catch (e) {
@@ -347,7 +360,7 @@ export default function PlayPage() {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false);
-    setPhoneOpen(false); setVetOpen(false); setCityPoi(null);
+    setPhoneOpen(false); setMapOpen(false); setVetOpen(false); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const patchBalance = useCallback((deltaGold: number, deltaGems = 0) => {
@@ -368,8 +381,36 @@ export default function PlayPage() {
     lastCityPosRef.current = null;
     setCityErr(null);
     setCityReconnecting(false);
+    setChatMessages([]);
+    setChatErr(null);
+    setChatPending(false);
+    setReportMsg(null);
+    bridge.send({ type: "clearChatVisuals" });
+    serverInCityRef.current = false;
+    try {
+      sessionStorage.removeItem("avoria.play.place");
+    } catch {
+      /* Bỏ qua nếu storage bị chặn. */
+    }
     setPlace("farm");
-  }, [closeModals]);
+  }, [bridge, closeModals]);
+
+  // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố.
+  const restoredCityRef = useRef(false);
+  useEffect(() => {
+    if (restoredCityRef.current || !profile || guest || !sceneReady) return;
+    restoredCityRef.current = true;
+    let tabCity = false;
+    try {
+      tabCity = sessionStorage.getItem("avoria.play.place") === "city";
+    } catch {
+      /* Bỏ qua nếu storage bị chặn. */
+    }
+    if ((tabCity || serverInCityRef.current) && placeRef.current === "farm") {
+      setPlace("toCity");
+      realtimeRef.current?.joinZone();
+    }
+  }, [profile, guest, sceneReady]);
 
   useEffect(() => {
     const rt = createRealtimeClient({
@@ -378,6 +419,15 @@ export default function PlayPage() {
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
         setCityErr(null);
         setCityReconnecting(false);
+        setChatMessages([]);
+        setChatErr(null);
+        setReportMsg(null);
+        bridge.send({ type: "clearChatVisuals" });
+        try {
+          sessionStorage.setItem("avoria.play.place", "city");
+        } catch {
+          /* Bỏ qua nếu storage bị chặn. */
+        }
         setPlace("city");
         bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
         bridge.send({
@@ -400,11 +450,42 @@ export default function PlayPage() {
         lastCityPosRef.current = { x: c.x, y: c.y };
         bridge.send({ type: "citySync", x: c.x, y: c.y });
       },
+      onChatMessage: (ev) => {
+        setChatMessages((prev) => [...prev.slice(-49), ev]);
+        const me = profileRef.current;
+        const isMe = (me?.id && ev.senderId === me.id) || ev.senderName === me?.username;
+        bridge.send({
+          type: "chatBubble",
+          playerId: isMe ? "self" : ev.senderId,
+          text: ev.message,
+          durationMs: 5000,
+        });
+      },
+      onPlayerEmote: (ev) => {
+        const me = profileRef.current;
+        const isMe = !!me?.id && ev.playerId === me.id;
+        bridge.send({
+          type: "playEmote",
+          playerId: isMe ? "self" : ev.playerId,
+          code: ev.code,
+          durationMs: 3000,
+        });
+      },
       onReplaced: (msg) => {
         closeModals();
         lastCityPosRef.current = null;
         setCityErr(null);
         setCityReconnecting(false);
+        setChatMessages([]);
+        setChatErr(null);
+        setReportMsg(null);
+        bridge.send({ type: "clearChatVisuals" });
+        serverInCityRef.current = false;
+        try {
+          sessionStorage.removeItem("avoria.play.place");
+        } catch {
+          /* Bỏ qua nếu storage bị chặn. */
+        }
         setPlace("farm");
         setToast(msg);
       },
@@ -412,6 +493,7 @@ export default function PlayPage() {
       onError: (msg, fatal) => {
         if (placeRef.current === "toCity") setCityErr(msg);
         else if (fatal && placeRef.current === "city") { leaveCity(); setToast(msg); }
+        else if (!fatal && placeRef.current === "city") setToast(msg);
       },
     });
     realtimeRef.current = rt;
@@ -516,11 +598,34 @@ export default function PlayPage() {
         appearance={look?.appearance}
         outfit={look?.outfit}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
+        selfPlayerId={profile?.id}
       />
       {profile && (
         <Hud
           profile={profile}
           bridge={bridge}
+          chat={{
+            active: place === "city",
+            messages: chatMessages,
+            pending: chatPending,
+            error: chatErr,
+            onSend: async (text) => {
+              const rt = realtimeRef.current;
+              if (!rt) return;
+              setChatErr(null);
+              setChatPending(true);
+              const ack = await rt.sendChat(text);
+              setChatPending(false);
+              if (!ack.ok) setChatErr(ack.error);
+            },
+            onEmote: (code) => {
+              realtimeRef.current?.sendEmote(code);
+            },
+            onReport: (msg) => {
+              setReportMsg(msg);
+              setReportReason("Quấy rối / ngôn từ không phù hợp");
+            },
+          }}
           questBadge={questBadge}
           giftBadge={giftBadge}
           friendBadge={friendBadge}
@@ -549,7 +654,18 @@ export default function PlayPage() {
         <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
       )}
       {place === "city" && (
-        <CityPoiNav bridge={bridge} initialPos={citySpawn} onReturnFarm={leaveCity} />
+        <CityPoiNav
+          bridge={bridge}
+          inCity={place === "city"}
+          level={profile?.level}
+          initialPos={citySpawn}
+          mapOpen={mapOpen}
+          onMapOpenChange={setMapOpen}
+          targetCode={navTarget}
+          onTargetCodeChange={setNavTarget}
+          onReturnFarm={leaveCity}
+          onNotice={setToast}
+        />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
       {inventory && createPortal(
@@ -802,6 +918,55 @@ export default function PlayPage() {
           {buyError && <p className="alert" role="alert">{buyError}</p>}
           <button className="btn btn-primary" disabled={buyBusy} onClick={expandPlot}>Xác nhận khai hoang</button>
         </Sheet>, document.body,
+      )}
+      {reportMsg && createPortal(
+        <Sheet title={`Báo cáo ${reportMsg.senderName}`} onClose={() => setReportMsg(null)}>
+          <div style={{ display: "grid", gap: 10 }}>
+            <div className="gpn-fcard" style={{ padding: "8px 10px" }}>
+              <small>Nội dung tin nhắn:</small>
+              <div style={{ marginTop: 4, overflowWrap: "anywhere" }}>{reportMsg.message}</div>
+            </div>
+            <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+              <span>Lý do báo cáo</span>
+              <input
+                value={reportReason}
+                maxLength={300}
+                onChange={(e) => setReportReason(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="gpn-btn danger"
+              disabled={reportBusy || reportReason.trim().length < 3}
+              onClick={async () => {
+                setReportBusy(true);
+                try {
+                  const res = await api<{ autoMuted?: boolean }>("v1/chat/reports", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      targetId: reportMsg.senderId,
+                      chatLogId: reportMsg.id,
+                      reason: reportReason.trim(),
+                    }),
+                  });
+                  setReportMsg(null);
+                  setToast(
+                    res.autoMuted
+                      ? "✓ Đã báo cáo (người chơi đã bị tạm khóa chat 10 phút)"
+                      : "✓ Đã gửi báo cáo tới quản trị viên",
+                  );
+                } catch (err) {
+                  setToast(err instanceof ApiError ? err.message : "Không gửi được báo cáo");
+                } finally {
+                  setReportBusy(false);
+                }
+              }}
+            >
+              {reportBusy ? "Đang gửi…" : "Gửi báo cáo"}
+            </button>
+          </div>
+        </Sheet>,
+        document.body,
       )}
       {toast && (
         <div key={toast} className="gt" role="alert">

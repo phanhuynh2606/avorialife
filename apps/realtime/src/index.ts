@@ -2,6 +2,8 @@ import http from "node:http";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
 import { WORLD_CONFIG } from "@avoria/game-config";
+import { createRedisChatRateLimiter } from "./chat-rate-limiter";
+import { createPrismaChatStore } from "./chat-store";
 import { createRealtimeServer } from "./server";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
@@ -9,25 +11,38 @@ const JWT_SECRET =
   process.env["JWT_ACCESS_SECRET"] ||
   process.env["JWT_SECRET"] ||
   "dev-insecure-jwt-secret-replace-in-production";
-if (process.env["NODE_ENV"] === "production" && JWT_SECRET.startsWith("dev-insecure")) {
+if (
+  process.env["NODE_ENV"] === "production" &&
+  JWT_SECRET.startsWith("dev-insecure")
+) {
   throw new Error("Thiếu JWT_ACCESS_SECRET/JWT_SECRET khi chạy production");
 }
 
-// Cùng cách API nối Redis: ưu tiên REDIS_URL, không có thì ghép từ REDIS_HOST/PORT
-const redis = process.env["REDIS_URL"]
-  ? new Redis(process.env["REDIS_URL"], { maxRetriesPerRequest: 3 })
-  : new Redis({
-      host: process.env["REDIS_HOST"] || "localhost",
-      port: Number(process.env["REDIS_PORT"]) || 6379,
-      username: process.env["REDIS_USERNAME"] || undefined,
-      password: process.env["REDIS_PASSWORD"] || undefined,
-      maxRetriesPerRequest: 3,
-    });
+function createRedisClient() {
+  return process.env["REDIS_URL"]
+    ? new Redis(process.env["REDIS_URL"], { maxRetriesPerRequest: 3 })
+    : new Redis({
+        host: process.env["REDIS_HOST"] || "localhost",
+        port: Number(process.env["REDIS_PORT"]) || 6379,
+        username: process.env["REDIS_USERNAME"] || undefined,
+        password: process.env["REDIS_PASSWORD"] || undefined,
+        maxRetriesPerRequest: 3,
+      });
+}
+
+const redis = createRedisClient();
+const subscriber = redis.duplicate();
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health" && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", service: "avoria-realtime", redis: redis.status }));
+    res.end(
+      JSON.stringify({
+        status: "ok",
+        service: "avoria-realtime",
+        redis: redis.status,
+      }),
+    );
     return;
   }
   res.writeHead(404);
@@ -35,8 +50,10 @@ const server = http.createServer((req, res) => {
 });
 
 const db = getDatabaseClient();
+const chatStore = createPrismaChatStore(db, redis);
+const rateLimiter = createRedisChatRateLimiter(redis);
 
-createRealtimeServer(server, {
+const rt = createRealtimeServer(server, {
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
@@ -47,13 +64,15 @@ createRealtimeServer(server, {
         select: { zoneId: true, x: true, y: true },
       }),
     // 1 dòng/người, ghi đè: chỉ cần chỗ đứng cuối, không cần lịch sử
-    save: (playerId, zoneId, x, y) =>
+    save: (playerId, zoneId, x, y, inCity = true) =>
       db.characterLocationCheckpoint.upsert({
         where: { playerId },
-        create: { playerId, zoneId, x, y },
-        update: { zoneId, x, y, savedAt: new Date() },
+        create: { playerId, zoneId, x, y, inCity },
+        update: { zoneId, x, y, inCity, savedAt: new Date() },
       }),
   },
+  chat: chatStore,
+  rateLimiter,
   canRideBicycle: async (playerId) => {
     const p = await db.player.findUnique({
       where: { id: playerId },
@@ -63,6 +82,60 @@ createRealtimeServer(server, {
   },
 });
 
+// Lắng nghe sự kiện BAN / đổi từ cấm từ API để đá socket đang nối và xóa cache ngay (R2, R6)
+subscriber
+  .subscribe("moderation:events", "chat:banned_words_changed")
+  .catch((err) => {
+    console.error("[Avoria Realtime] Redis subscribe failed:", err);
+  });
+subscriber.on("message", (channel, message) => {
+  if (channel === "chat:banned_words_changed") {
+    chatStore.invalidateBannedWords?.();
+    return;
+  }
+  if (channel === "moderation:events") {
+    try {
+      const ev = JSON.parse(message) as { type?: string; playerId?: string };
+      if (ev.type === "BAN" && ev.playerId) {
+        rt.kickPlayer(ev.playerId);
+      }
+    } catch {
+      /* ignore malformed pubsub message */
+    }
+  }
+});
+
+server.once("close", () => {
+  subscriber.disconnect();
+  redis.disconnect();
+});
+
 server.listen(PORT, () => {
   console.log(`[Avoria Realtime] Gateway listening on port ${PORT}`);
 });
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  // Bound shutdown if the database or a socket is stuck; hard kills cannot guarantee persistence.
+  const deadline = setTimeout(() => {
+    console.error("[Avoria Realtime] Timed out while saving checkpoints at shutdown");
+    process.exit(1);
+  }, 8_000);
+  deadline.unref();
+  try {
+    await rt.flushCheckpoints();
+    await new Promise<void>((resolve) => rt.io.close(() => resolve()));
+    await rt.drainCheckpoints();
+    await db.$disconnect();
+    clearTimeout(deadline);
+    process.exit(0);
+  } catch (error) {
+    console.error("[Avoria Realtime] Shutdown checkpoint failed", error);
+    clearTimeout(deadline);
+    process.exit(1);
+  }
+}
+process.once("SIGTERM", () => { void shutdown(); });
+process.once("SIGINT", () => { void shutdown(); });

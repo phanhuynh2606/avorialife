@@ -103,6 +103,10 @@ model Player {
   dailyOrders        DailyOrder[]
   cookingJobs        CookingJob[]
   locationCheckpoint CharacterLocationCheckpoint?
+  chatLogs           ChatLog[]
+  chatReportsSent    ChatReport[]         @relation("ChatReporter")
+  chatReportsTarget  ChatReport[]         @relation("ChatReportTarget")
+  moderationActions  ModerationAction[]
 
   @@map("players")
 }
@@ -114,6 +118,7 @@ model CharacterLocationCheckpoint {
   zoneId   String   @map("zone_id") @db.VarChar(32)
   x        Float    @db.Real
   y        Float    @db.Real
+  inCity   Boolean  @default(false) @map("in_city")
   savedAt  DateTime @default(now()) @map("saved_at")
 
   @@map("character_location_checkpoints")
@@ -584,6 +589,10 @@ model AdminUser {
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
 
+  resolvedReports   ChatReport[]       @relation("ReportResolver")
+  moderationActions ModerationAction[] @relation("ModerationActor")
+  bannedWordsAdded  ChatBannedWord[]   @relation("BannedWordAdder")
+
   @@map("admin_users")
 }
 
@@ -754,4 +763,94 @@ model PlayerTitle {
 
   @@id([playerId, titleCode])
   @@map("player_titles")
+}
+
+// =============================================================
+// M17 & M22: Chat zone, báo cáo, kiểm duyệt & từ cấm (ADR-042, PD-42)
+// =============================================================
+enum ReportState {
+  PENDING
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationKind {
+  AUTO_MUTE
+  MUTE
+  UNMUTE
+  BAN
+  UNBAN
+  WARN
+  DISMISS
+}
+
+model ChatLog {
+  id        String   @id @default(uuid())
+  zoneId    String   @map("zone_code") @db.VarChar(32)
+  channel   String   @default("zone") @db.VarChar(32)
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  username  String   @db.VarChar(32)
+  message   String   @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  reports ChatReport[]
+
+  @@index([createdAt])
+  @@index([zoneId, channel, createdAt])
+  @@index([playerId, createdAt])
+  @@map("chat_logs")
+}
+
+model ChatReport {
+  id             String      @id @default(uuid())
+  reporterId     String      @map("reporter_id")
+  reporter       Player      @relation("ChatReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetId       String      @map("target_id")
+  target         Player      @relation("ChatReportTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  chatLogId      String?     @map("chat_log_id")
+  chatLog        ChatLog?    @relation(fields: [chatLogId], references: [id], onDelete: SetNull)
+  reason         String      @db.VarChar(300)
+  state          ReportState @default(PENDING)
+  resolvedById   String?     @map("resolved_by")
+  resolvedBy     AdminUser?  @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?   @map("resolved_at")
+  resolutionNote String?     @map("resolution_note") @db.VarChar(500)
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  actions ModerationAction[]
+
+  @@unique([reporterId, chatLogId])
+  @@index([state, createdAt])
+  @@index([targetId, createdAt])
+  @@index([createdAt])
+  @@map("chat_reports")
+}
+
+model ModerationAction {
+  id        String         @id @default(uuid())
+  playerId  String         @map("player_id")
+  player    Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  kind      ModerationKind
+  reason    String         @db.VarChar(500)
+  until     DateTime?
+  adminId   String?        @map("admin_id")
+  admin     AdminUser?     @relation("ModerationActor", fields: [adminId], references: [id], onDelete: SetNull)
+  reportId  String?        @map("report_id")
+  report    ChatReport?    @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@index([playerId, createdAt])
+  @@index([playerId, kind, createdAt])
+  @@map("moderation_actions")
+}
+
+model ChatBannedWord {
+  word      String     @id @db.VarChar(64)
+  addedById String?    @map("added_by")
+  addedBy   AdminUser? @relation("BannedWordAdder", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  @@map("chat_banned_words")
 }
