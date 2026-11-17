@@ -43,6 +43,11 @@ export const ApiRoutes = {
     SELL: "sell",
     EAT: "eat",
   },
+  CITY: {
+    BASE: "v1/city",
+    REST_START: "rest/start",
+    BICYCLE_BUY: "bicycle/buy",
+  },
   FARM_NPCS: {
     BASE: "v1/farm-npcs",
     ITEMS: "items",
@@ -602,6 +607,7 @@ export const PlayerMoveIntentSchema = z.object({
   clientTimestamp: z.number().int().positive(),
   // Số thứ tự tăng dần của client: movement:correction trả lại để client biết bỏ các bước đoán sau đó
   sequence: z.number().int().nonnegative(),
+  riding: z.boolean().optional(),
 });
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
@@ -611,6 +617,7 @@ export interface RealtimePlayerState {
   username: string;
   x: number | null;
   y: number | null;
+  riding?: boolean;
 }
 /** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
 export interface ZoneSnapshotEvent {
@@ -641,3 +648,8 @@ export const ChatSendIntentSchema = z.object({
   clientTimestamp: z.number().int().positive(),
 });
 export type ChatSendIntent = z.infer<typeof ChatSendIntentSchema>;
+
+export const CityRestStartRequestSchema = z.object({
+  poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
+});
+export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;

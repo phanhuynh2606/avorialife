@@ -32,6 +32,8 @@ import {
   removeInventoryItem,
 } from "../../common/inventory";
 
+import { assertNearPoi } from "../../common/poi-range";
+
 type Tx = Prisma.TransactionClient;
 type MarketCfg = GameplayConfig["market"];
 
@@ -39,7 +41,6 @@ type MarketCfg = GameplayConfig["market"];
 const priceAt = (npc: bigint, ratio: number) =>
   BigInt(Math.ceil(Number(npc) * ratio));
 
-// shortcut: chưa kiểm người chơi đứng ở Chợ Trời (PD-14) vì vị trí realtime chưa có (task 22/55); thêm khi có POI
 @Injectable()
 export class MarketService {
   constructor(
@@ -170,6 +171,7 @@ export class MarketService {
     input: { itemCode: string; quantity: number; unitPrice: number },
     key: string,
   ) {
+    await assertNearPoi(this.redis, meId, "cho_troi");
     const cfg = await this.market();
     if (input.quantity > cfg.maxQuantity)
       throw new BadRequestException(`Mỗi quầy tối đa ${cfg.maxQuantity} cái`);
@@ -264,6 +266,7 @@ export class MarketService {
     quantity: number,
     key: string,
   ) {
+    await assertNearPoi(this.redis, meId, "cho_troi");
     const [cfg, { data: inv }] = await Promise.all([
       this.market(),
       this.config.get("inventory"),
@@ -422,6 +425,7 @@ export class MarketService {
     quantity: number,
     key: string,
   ) {
+    await assertNearPoi(this.redis, meId, "cho_troi");
     const [cfg, { data: inv }] = await Promise.all([
       this.market(),
       this.config.get("inventory"),

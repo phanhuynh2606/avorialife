@@ -40,6 +40,7 @@ export class CharacterService {
         character: { include: { equipment: true } },
         wallet: true,
         home: true,
+        guardDog: { select: { playerId: true } },
       },
     });
 
@@ -73,6 +74,13 @@ export class CharacterService {
             ? player.foodEnergyToday
             : 0,
         digestUntil: player.digestUntil,
+        restUntil: player.restUntil,
+        restMinutesToday:
+          player.restDay?.getTime() === getGameDayStart().getTime()
+            ? player.restMinutesToday
+            : 0,
+        hasBicycle: !!player.bicycleAt,
+        hasDog: !!player.guardDog,
       },
       character: player.character
         ? {

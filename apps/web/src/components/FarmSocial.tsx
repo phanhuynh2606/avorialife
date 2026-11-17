@@ -4,13 +4,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { usePanelAction } from "./usePanelAction";
+import { GuardDogCard, type DogView } from "./VetPanel";
 
 interface FarmSocialProps { onChanged: () => void }
-interface Dog { owned: boolean; tier: number; guarding: boolean; fedUntil: string | null; catchChance: number }
 interface FarmLog { kind: string; actor: { username: string; displayName: string }; at: string; detail: unknown }
 
 export function FarmSocial({ onChanged }: FarmSocialProps) {
-  const [dog, setDog] = useState<Dog | null>(null);
+  const [dog, setDog] = useState<DogView | null>(null);
   const [logs, setLogs] = useState<FarmLog[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [username, setUsername] = useState("");
@@ -20,7 +20,7 @@ export function FarmSocial({ onChanged }: FarmSocialProps) {
   const [action, setAction] = useState("WATER");
   const load = useCallback(async () => {
     try {
-      const [d, l] = await Promise.all([api<Dog>(ApiRoutes.SOCIAL.DOG), api<FarmLog[]>(ApiRoutes.SOCIAL.FARM_LOG)]);
+      const [d, l] = await Promise.all([api<DogView>(ApiRoutes.SOCIAL.DOG), api<FarmLog[]>(ApiRoutes.SOCIAL.FARM_LOG)]);
       setDog(d); setLogs(l); setLoadError(false);
     } catch (e) { setLoadError(true); throw e; }
   }, []);
@@ -37,7 +37,7 @@ export function FarmSocial({ onChanged }: FarmSocialProps) {
     <label className="gpn-label">Mã cây ăn quả <input value={tree} onChange={(e) => setTree(e.target.value)} /></label><button className="gpn-btn sm alt" disabled={busy || !username.trim() || !tree.trim()} onClick={() => void act(`${farm}/steal`, { treeCode: tree.trim() })}>Vặt quả</button>
     <button className="gpn-btn sm danger" disabled={busy || !username.trim()} onClick={() => void act(ApiRoutes.SOCIAL.BLOCKS, { username: username.trim() })}>Chặn ID vườn</button>
     <label className="gpn-label">Player UUID để bỏ chặn <input value={playerId} onChange={(e) => setPlayerId(e.target.value)} /></label><button className="gpn-btn sm alt" disabled={busy || !playerId.trim()} onClick={() => void act(`${ApiRoutes.SOCIAL.BLOCKS}/${encodeURIComponent(playerId.trim())}`, undefined, "DELETE")}>Bỏ chặn</button>
-    {dog && <div className="gpn-fcard"><div className="gpn-finfo"><strong>Chó canh: {dog.owned ? `bậc ${dog.tier}` : "chưa có"}</strong><small>{dog.guarding ? `Canh đến ${dog.fedUntil ? new Date(dog.fedUntil).toLocaleString("vi-VN") : ""}` : "Không canh"} · {Math.round(dog.catchChance * 100)}%</small></div>{(dog.owned ? ["feed", "upgrade"] : ["buy"]).map((a) => <button className="gpn-btn sm" key={a} disabled={busy} onClick={() => void act(`${ApiRoutes.SOCIAL.DOG}/${a}`)}>{a === "buy" ? "Mua" : a === "feed" ? "Cho ăn" : "Nâng cấp"}</button>)}</div>}
+    {dog && <GuardDogCard dog={dog} busy={busy} onAction={(a) => void act(`${ApiRoutes.SOCIAL.DOG}/${a}`)} />}
     <strong>Nhật ký vườn</strong>{logs.length ? logs.map((entry, i) => <div className="gpn-fcard" key={`${entry.at}-${i}`}>{entry.actor.displayName} · {entry.kind} · {new Date(entry.at).toLocaleString("vi-VN")}</div>) : <div className="gpn-empty">Chưa có hoạt động.</div>}
   </div>;
 }

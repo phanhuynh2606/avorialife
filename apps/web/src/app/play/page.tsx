@@ -7,8 +7,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, POIS } from "@avoria/game-config";
+import { calculatePlotUnlockCost, POIS, REST_CONFIG, SHOP_MEALS } from "@avoria/game-config";
 import { CityPoiNav } from "../../components/CityPoiNav";
+import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
+import { VetPanel } from "../../components/VetPanel";
 import { createRealtimeClient } from "../../lib/realtime";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
@@ -35,7 +37,12 @@ const GameCanvas = dynamic(
 );
 
 type Me = {
-  player: Omit<Profile, "gold" | "gems">;
+  player: Omit<Profile, "gold" | "gems"> & {
+    hasBicycle?: boolean;
+    hasDog?: boolean;
+    restUntil?: string | null;
+    restMinutesToday?: number;
+  };
   wallet: { gold: string; gems: number } | null;
   character: { appearanceSetAt: string | null; appearance: Appearance | null; outfit: Outfit } | null;
   home: { houseLevel: number } | null;
@@ -78,9 +85,15 @@ export default function PlayPage() {
   const [citySpawn, setCitySpawn] = useState<{ x: number; y: number } | undefined>(undefined);
   const [cityErr, setCityErr] = useState<string | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [vetOpen, setVetOpen] = useState(false);
+  const [cityPoi, setCityPoi] = useState<"tiem_tien_loi" | "tra_da_ba_tu" | "cong_vien" | "tiem_xe_dap" | "tiem_may" | null>(null);
+  const [cityBusy, setCityBusy] = useState(false);
+  const [hasBicycle, setHasBicycle] = useState(false);
+  const [hasDog, setHasDog] = useState(false);
   const placeRef = useRef(place);
   placeRef.current = place;
-  const lastCityPosRef = useRef<{ x: number; y: number } | null>(null);
+  const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean } | null>(null);
   const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -155,6 +168,8 @@ export default function PlayPage() {
       const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
       setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
+      setHasBicycle(!!me.player.hasBicycle);
+      setHasDog(!!me.player.hasDog);
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0", gems: me.wallet?.gems ?? 0 });
       setError(null);
     } catch (e) {
@@ -332,6 +347,7 @@ export default function PlayPage() {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false);
+    setPhoneOpen(false); setVetOpen(false); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const patchBalance = useCallback((deltaGold: number, deltaGems = 0) => {
@@ -368,16 +384,16 @@ export default function PlayPage() {
           type: "remotes",
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
-            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y! })),
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onCorrection: (c) => {
@@ -419,9 +435,9 @@ export default function PlayPage() {
     }
     if (event.type === "cityMove") {
       const prev = lastCityPosRef.current;
-      if (!prev || event.x !== prev.x || event.y !== prev.y) {
-        lastCityPosRef.current = { x: event.x, y: event.y };
-        realtimeRef.current?.move(event.x, event.y);
+      if (!prev || event.x !== prev.x || event.y !== prev.y || !!event.riding !== !!prev.riding) {
+        lastCityPosRef.current = { x: event.x, y: event.y, riding: event.riding };
+        realtimeRef.current?.move(event.x, event.y, event.riding);
       }
       return;
     }
@@ -440,9 +456,16 @@ export default function PlayPage() {
       closeModals();
       if (event.code === "tiem_hat_giong") { setNpc("sau"); return; }
       if (event.code === "tram_thu_mua") { setNpc("tin"); return; }
-      if (event.code === "tra_da_ba_tu") {
-        if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
-        else setQuestOpen(true);
+      if (event.code === "cho_troi") { setMarketOpen(true); return; }
+      if (event.code === "thu_y") { setVetOpen(true); return; }
+      if (
+        event.code === "tiem_tien_loi" ||
+        event.code === "tra_da_ba_tu" ||
+        event.code === "cong_vien" ||
+        event.code === "tiem_xe_dap" ||
+        event.code === "tiem_may"
+      ) {
+        setCityPoi(event.code);
         return;
       }
       const poi = POIS.find((p) => p.code === event.code);
@@ -488,6 +511,8 @@ export default function PlayPage() {
         bridge={bridge}
         place={place === "city" ? "city" : "farm"}
         citySpawn={citySpawn}
+        hasBicycle={hasBicycle}
+        hasDog={!visiting && hasDog}
         appearance={look?.appearance}
         outfit={look?.outfit}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
@@ -513,6 +538,7 @@ export default function PlayPage() {
           onMail={() => { closeModals(); setMailOpen(true); }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
           onMarket={() => { closeModals(); setMarketOpen(true); }}
+          onPhone={() => { closeModals(); setPhoneOpen(true); }}
           onLogout={async () => {
             await logout();
             router.replace("/login");
@@ -599,6 +625,149 @@ export default function PlayPage() {
       )}
       {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {vetOpen && createPortal(<VetPanel onClose={() => setVetOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {phoneOpen && createPortal(
+        <PhonePanel
+          onClose={() => setPhoneOpen(false)}
+          onOpenApp={(app: PhoneApp) => {
+            setPhoneOpen(false);
+            if (app === "seeds") setNpc("sau");
+            else if (app === "sell") setNpc("tin");
+            else if (app === "orders") setOrdersOpen(true);
+            else if (app === "friends") setFriendsOpen(true);
+            else if (app === "mail") setMailOpen(true);
+            else if (app === "map") {
+              if (place === "city") setToast("Bấm nút Chỉ đường phố ở góc phải để chọn điểm đến");
+              else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
+            }
+          }}
+        />,
+        document.body,
+      )}
+      {cityPoi && createPortal(
+        <Sheet
+          title={POIS.find((p) => p.code === cityPoi)?.name ?? "Ngoài phố"}
+          onClose={() => setCityPoi(null)}
+        >
+          {cityPoi === "tiem_tien_loi" && (
+            <div className="gpn-qlist">
+              <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>
+              {Object.values(SHOP_MEALS).map((m) => (
+                <button
+                  key={m.code}
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={cityBusy}
+                  onClick={async () => {
+                    setCityBusy(true);
+                    try {
+                      const res = await api<{ recovered: number }>("v1/shop/eat", {
+                        method: "POST",
+                        headers: { "Idempotency-Key": crypto.randomUUID() },
+                        body: JSON.stringify({ mealCode: m.code }),
+                      });
+                      setToast(`✓ Ăn ${m.name}: hồi +${res.recovered} Thể lực`);
+                      await refreshAll();
+                      setCityPoi(null);
+                    } catch (e) {
+                      setToast(e instanceof ApiError ? e.message : "Không mua được đồ ăn");
+                    } finally {
+                      setCityBusy(false);
+                    }
+                  }}
+                >
+                  {m.name} — {m.priceXu} Xu (+{m.energy} TL)
+                </button>
+              ))}
+            </div>
+          )}
+          {(cityPoi === "tra_da_ba_tu" || cityPoi === "cong_vien") && (
+            <div className="gpn-qlist">
+              <p>
+                Ngồi nghỉ 10 phút hồi Thể lực ×2 (tối đa {REST_CONFIG.maxMinutesPerDay} phút/ngày).
+                {cityPoi === "cong_vien" && ` Mở từ Cấp ${REST_CONFIG.parkUnlockLevel}.`}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={cityBusy}
+                onClick={async () => {
+                  setCityBusy(true);
+                  try {
+                    const res = await api<{ restMinutesToday: number }>("v1/city/rest/start", {
+                      method: "POST",
+                      headers: { "Idempotency-Key": crypto.randomUUID() },
+                      body: JSON.stringify({ poiCode: cityPoi }),
+                    });
+                    setToast(`✓ Bắt đầu nghỉ 10 phút (đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay)`);
+                    await refreshAll();
+                    setCityPoi(null);
+                  } catch (e) {
+                    setToast(e instanceof ApiError ? e.message : "Chưa thể ngồi nghỉ lúc này");
+                  } finally {
+                    setCityBusy(false);
+                  }
+                }}
+              >
+                {cityPoi === "tra_da_ba_tu"
+                  ? `Uống trà đá (${REST_CONFIG.teaPriceXu} Xu · 10 phút ×2)`
+                  : "Ngồi ghế đá (Miễn phí · 10 phút ×2)"}
+              </button>
+              {cityPoi === "tra_da_ba_tu" && (
+                <button
+                  type="button"
+                  className="gpn-btn"
+                  onClick={() => {
+                    setCityPoi(null);
+                    if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
+                    else setQuestOpen(true);
+                  }}
+                >
+                  Nói chuyện với Bà Tư (Nhiệm vụ)
+                </button>
+              )}
+            </div>
+          )}
+          {cityPoi === "tiem_xe_dap" && (
+            <div className="gpn-qlist">
+              <p>Xe đạp giúp đi lại nhanh hơn ngoài phố (phím B để lên/xuống xe, mở từ Cấp 6).</p>
+              {hasBicycle ? (
+                <p>✓ Bạn đã có xe đạp! Bấm phím <b>B</b> khi đang ở phố để đạp xe.</p>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={cityBusy}
+                  onClick={async () => {
+                    setCityBusy(true);
+                    try {
+                      await api("v1/city/bicycle/buy", {
+                        method: "POST",
+                        headers: { "Idempotency-Key": crypto.randomUUID() },
+                      });
+                      setToast("✓ Đã mua xe đạp! Bấm phím B để đạp xe ngoài phố");
+                      await refreshAll();
+                      setCityPoi(null);
+                    } catch (e) {
+                      setToast(e instanceof ApiError ? e.message : "Chưa mua được xe đạp");
+                    } finally {
+                      setCityBusy(false);
+                    }
+                  }}
+                >
+                  Mua xe đạp ({REST_CONFIG.bicyclePriceXu} Xu · Lv 6)
+                </button>
+              )}
+            </div>
+          )}
+          {cityPoi === "tiem_may" && (
+            <div className="gpn-qlist">
+              <p>Hàng thời trang mới sẽ mở ở Task 57.</p>
+            </div>
+          )}
+        </Sheet>,
+        document.body,
+      )}
       {mailOpen && createPortal(
         <MailPanel
           onClose={closeMail}

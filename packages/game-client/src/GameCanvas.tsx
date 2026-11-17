@@ -185,6 +185,24 @@ function Sun({ follow, sun, color, intensity, shadow }: { follow: boolean; sun: 
   );
 }
 
+// Chú chó canh vườn dựng đơn giản bằng code, ngồi cạnh cổng vườn khi đã nhận nuôi
+function GuardDogMesh({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation-y={0.4}>
+      <mesh position={[0, 0.26, 0]} castShadow><boxGeometry args={[0.32, 0.28, 0.56]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.44, 0.28]} castShadow><boxGeometry args={[0.26, 0.24, 0.26]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.39, 0.43]} castShadow><boxGeometry args={[0.14, 0.12, 0.12]} /><meshStandardMaterial color="#3b2c20" roughness={0.7} /></mesh>
+      <mesh position={[-0.1, 0.57, 0.24]} castShadow><boxGeometry args={[0.07, 0.12, 0.07]} /><meshStandardMaterial color="#7a4c25" roughness={0.85} /></mesh>
+      <mesh position={[0.1, 0.57, 0.24]} castShadow><boxGeometry args={[0.07, 0.12, 0.07]} /><meshStandardMaterial color="#7a4c25" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.34, -0.32]} rotation-x={0.6} castShadow><boxGeometry args={[0.07, 0.07, 0.24]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
+      <mesh position={[-0.1, 0.09, 0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
+      <mesh position={[0.1, 0.09, 0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
+      <mesh position={[-0.1, 0.09, -0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
+      <mesh position={[0.1, 0.09, -0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
+    </group>
+  );
+}
+
 /** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
 export const GameCanvas = memo(function GameCanvas({
   bridge,
@@ -194,6 +212,8 @@ export const GameCanvas = memo(function GameCanvas({
   houseLevel = 1,
   place = "farm",
   citySpawn,
+  hasBicycle = false,
+  hasDog = false,
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
@@ -205,6 +225,8 @@ export const GameCanvas = memo(function GameCanvas({
   place?: "farm" | "city";
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
+  hasBicycle?: boolean;
+  hasDog?: boolean;
 }) {
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
   const [wasCity, setWasCity] = useState(false);
@@ -257,7 +279,7 @@ export const GameCanvas = memo(function GameCanvas({
       {place === "city" ? (
         <>
           <City bridge={bridge} night={night} maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24} />
-          <MPlayer key="city" mode="city" spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined} appearance={appearance} outfit={outfit} bridge={bridge} />
+          <MPlayer key="city" mode="city" hasBicycle={hasBicycle} spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined} appearance={appearance} outfit={outfit} bridge={bridge} />
         </>
       ) : (
         <>

@@ -49,6 +49,7 @@ interface SocketData {
   pos?: Position;
   cell?: string;
   speed: number;
+  riding?: boolean;
   lastMoveAt: number;
   presenceAt: number;
   checkpointAt: number;
@@ -88,6 +89,8 @@ export function createRealtimeServer(
     origins: string[];
     presence: PresenceStore;
     checkpoints: CheckpointStore;
+    canRideBicycle?: (playerId: string) => Promise<boolean>;
+    presenceRefreshMs?: number;
   },
 ) {
   const io = new Server<any, any, any, SocketData>(server, {
@@ -95,6 +98,14 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
+  // Gia hạn presence định kỳ cho người đứng yên ở quầy (tránh hết TTL 60s khi không di chuyển)
+  const refreshTimer = setInterval(() => {
+    for (const s of online.values()) {
+      if (s.data.zoneId && s.data.pos) writePresence(s.data);
+    }
+  }, opts.presenceRefreshMs ?? PRESENCE_REFRESH_MS);
+  refreshTimer.unref?.();
+  server.once("close", () => clearInterval(refreshTimer));
 
   const fail = (socket: GameSocket, code: string, error: string): void => {
     socket.emit(RealtimeEvents.COMMAND_ERROR, { code, error } satisfies CommandErrorEvent);
@@ -105,6 +116,7 @@ export function createRealtimeServer(
     username: d.username,
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
+    riding: !!d.riding,
   });
 
   const writePresence = (d: SocketData) => {
@@ -211,6 +223,9 @@ export function createRealtimeServer(
       const saved = await opts.checkpoints.load(playerId).catch(() => null);
       const at = saved && isWalkable(saved) && zoneAt(saved) === saved.zoneId ? saved : SPAWN_POINT;
       socket.data.pos = { x: at.x, y: at.y };
+      socket.data.speed = (await opts.canRideBicycle?.(playerId).catch(() => false))
+        ? WORLD_CONFIG.bicycleSpeed
+        : WORLD_CONFIG.walkSpeed;
       socket.data.lastMoveAt = Date.now();
       await enterZone(socket, zoneAt(at)!);
     });
@@ -233,13 +248,22 @@ export function createRealtimeServer(
       const now = Date.now();
       const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0.05), 1.5);
 
-      if (!isPathWalkable(d.pos, target) || !validatePlayerMovement(d.pos, target, elapsed, d.speed).valid) {
+      let speedOk = validatePlayerMovement(d.pos, target, elapsed, d.speed).valid;
+      // Người chơi vừa mua xe đạp ngay tại phố: kiểm lại DB 1 lần khi vượt walkSpeed hoặc bật riding để nâng trần mà không cần ra vào lại
+      if ((!speedOk || parse.data.riding) && d.speed === WORLD_CONFIG.walkSpeed && opts.canRideBicycle) {
+        if (await opts.canRideBicycle(playerId).catch(() => false)) {
+          d.speed = WORLD_CONFIG.bicycleSpeed;
+          speedOk = validatePlayerMovement(d.pos, target, elapsed, d.speed).valid;
+        }
+      }
+      if (!isPathWalkable(d.pos, target) || !speedOk) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, { x: d.pos.x, y: d.pos.y, sequence } satisfies MovementCorrectionEvent);
         return;
       }
       const prevPos = d.pos;
       d.pos = target;
       d.lastMoveAt = now;
+      d.riding = !!parse.data.riding && d.speed >= WORLD_CONFIG.bicycleSpeed;
 
       const next = crossedInto(d.zoneId, target);
       if (next) {

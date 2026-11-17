@@ -7,7 +7,7 @@ import { WORLD_CONFIG } from "@avoria/game-config";
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
-import { usePlayerPos } from "./player";
+import { BicycleMesh, usePlayerPos } from "./player";
 
 const NEAR_R = 25,
   MID_R = 60,
@@ -25,7 +25,8 @@ function stepPos(pos: THREE.Vector3, r: RemotePlayerView, dt: number) {
     d = Math.hypot(dx, dz);
   if (d > TELEPORT) pos.set(r.x, 0, r.y);
   else if (d > 0.02) {
-    const step = Math.min(d, WORLD_CONFIG.walkSpeed * 1.25 * Math.min(dt, 0.05));
+    const baseSpeed = r.riding ? WORLD_CONFIG.bicycleSpeed : WORLD_CONFIG.walkSpeed;
+    const step = Math.min(d, baseSpeed * 1.25 * Math.min(dt, 0.05));
     pos.x += (dx / d) * step;
     pos.z += (dz / d) * step;
   }
@@ -52,7 +53,10 @@ const RemoteAvatar = memo(function RemoteAvatar({ r }: { r: Remote }) {
   });
   return (
     <group ref={group} position={r.pos}>
-      <Character appearance={look.appearance} outfit={look.outfit} action={moving ? "walk" : "idle"} speed={WORLD_CONFIG.walkSpeed} />
+      <group position-y={r.riding ? 0.28 : 0}>
+        <Character appearance={look.appearance} outfit={look.outfit} action={r.riding ? "idle" : moving ? "walk" : "idle"} speed={WORLD_CONFIG.walkSpeed} />
+      </group>
+      {r.riding && <BicycleMesh />}
       <primitive object={plate} position={[0, 1.95, 0]} />
     </group>
   );

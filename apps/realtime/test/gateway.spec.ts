@@ -50,8 +50,8 @@ const join = async (s: Socket) => {
   return snap;
 };
 let seq = 0;
-const move = (s: Socket, x: number, y: number) =>
-  s.emit(RealtimeEvents.PLAYER_MOVE, { targetX: x, targetY: y, clientTimestamp: Date.now(), sequence: ++seq });
+const move = (s: Socket, x: number, y: number, riding?: boolean) =>
+  s.emit(RealtimeEvents.PLAYER_MOVE, { targetX: x, targetY: y, clientTimestamp: Date.now(), sequence: ++seq, ...(riding !== undefined ? { riding } : {}) });
 
 describe("Zone Gateway (task 21)", () => {
   it("từ chối kết nối không có token hoặc token sai", async () => {
@@ -215,5 +215,48 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(1200);
     move(c2b, 65, 20);
     expect((await despawn0).playerId).toBe("a2b");
+  });
+
+  it("đứng yên vẫn được gia hạn presence; có xe đạp đi được tốc độ bicycleSpeed", async () => {
+    const s2 = (await import("node:http")).createServer();
+    const store2 = new Map<string, string>();
+    let boughtBike = false;
+    createRealtimeServer(s2, {
+      jwtSecret: SECRET,
+      origins: ["*"],
+      presence: {
+        set: async (k, v) => store2.set(k, v),
+        del: async (k) => store2.delete(k),
+      },
+      checkpoints,
+      canRideBicycle: async (id) => id === "biker" && boughtBike,
+      presenceRefreshMs: 50,
+    });
+    await new Promise<void>((r) => s2.listen(0, r));
+    const u2 = `http://localhost:${(s2.address() as AddressInfo).port}`;
+    const c = connect(u2, { auth: { token: token("biker") }, transports: ["websocket"], forceNew: true });
+    sockets.push(c);
+    await join(c);
+    store2.delete(presenceKey("biker"));
+    await sleep(90);
+    // Dù đứng yên không gửi player:move, timer gia hạn vẫn ghi lại presence
+    expect(store2.has(presenceKey("biker"))).toBe(true);
+    // Mua xe đạp khi đang ở trong zone: đi 3.5 m trong 1 giây không bị kéo giật, và người khác thấy riding = true
+    const obs = connect(u2, { auth: { token: token("obs") }, transports: ["websocket"], forceNew: true });
+    sockets.push(obs);
+    await join(obs);
+    boughtBike = true;
+    await sleep(1000);
+    let corrected = false;
+    c.on(RealtimeEvents.MOVEMENT_CORRECTION, () => (corrected = true));
+    const movedByBiker = once<{ playerId: string; riding?: boolean }>(obs, RealtimeEvents.PLAYER_MOVED);
+    move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true);
+    expect((await movedByBiker).riding).toBe(true);
+    expect(corrected).toBe(false);
+    // Người chưa có xe cố gửi riding: true vẫn bị ép về false
+    const movedByObs = once<{ playerId: string; riding?: boolean }>(c, RealtimeEvents.PLAYER_MOVED);
+    move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true);
+    expect((await movedByObs).riding).toBe(false);
+    s2.close();
   });
 });

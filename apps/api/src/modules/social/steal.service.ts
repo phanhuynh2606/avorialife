@@ -25,6 +25,7 @@ import {
   lockPlayerRow,
 } from "../../common/player-state";
 import { addInventoryItem } from "../../common/inventory";
+import { assertNearPoi } from "../../common/poi-range";
 
 type Tx = Prisma.TransactionClient;
 type StealTarget = { plotIndex: number } | { treeCode: string };
@@ -362,6 +363,9 @@ export class StealService {
     action: "buy" | "feed" | "upgrade",
     key: string,
   ) {
+    if (action === "buy" || action === "upgrade") {
+      await assertNearPoi(this.redis, meId, "thu_y");
+    }
     return withIdempotency(
       this.redis,
       `dog-${action}`,

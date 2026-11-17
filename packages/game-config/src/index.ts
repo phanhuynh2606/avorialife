@@ -434,6 +434,16 @@ export const SHOP_MEALS: Record<string, ShopMealConfig> = {
 };
 
 export const SHOP_MEALS_DAILY_LIMIT = 3;
+
+// Ngồi nghỉ Trà Đá / Công Viên hồi Thể lực ×2 theo khối 10 phút, tối đa 60 phút/ngày (task 55)
+export const REST_CONFIG = {
+  teaPriceXu: 5,
+  blockMinutes: 10,
+  parkUnlockLevel: 13,
+  multiplier: 2,
+  maxMinutesPerDay: 60,
+  bicyclePriceXu: 800,
+} as const;
 import {
   GAME_DAY_OFFSET_MS,
   getGameDayStart,
@@ -480,7 +490,8 @@ export const PLOT_MILESTONES = getPlotMilestones();
 
 /**
  * Thể lực hồi tự nhiên (+1 mỗi NATURAL_RECOVER_MINUTES, offline ≥ OVERNIGHT_HOURS thì đầy).
- * `anchor` là mốc tính tiếp: chỉ tiến theo số điểm đã hồi để không mất phần đang hồi dở.
+ * Khi có `restUntil`, phần thời gian giao với [restUntil − blockMinutes, restUntil] được nhân ×multiplier.
+ * `anchor` là mốc tính tiếp: quy đổi phần đã tiêu về thời gian thực để chốt nhiều lần không bị nhân hai lần.
  */
 export function calculateLazyEnergyRecovery(
   currentEnergy: number,
@@ -491,8 +502,12 @@ export function calculateLazyEnergyRecovery(
     EnergyConfig,
     "NATURAL_RECOVER_MINUTES" | "OVERNIGHT_HOURS"
   > = ENERGY_CONFIG,
+  restUntil?: Date | null,
+  rest: { blockMinutes: number; multiplier: number } = REST_CONFIG,
 ): { newEnergy: number; recovered: number; anchor: Date } {
-  const elapsedMs = now.getTime() - lastTimestamp.getTime();
+  const t0 = lastTimestamp.getTime();
+  const tNow = now.getTime();
+  const elapsedMs = tNow - t0;
   if (currentEnergy >= maxEnergy || elapsedMs <= 0) {
     return {
       newEnergy: currentEnergy,
@@ -509,19 +524,33 @@ export function calculateLazyEnergyRecovery(
     };
   }
 
+  const rEnd = restUntil ? restUntil.getTime() : t0;
+  const rStart = restUntil ? rEnd - rest.blockMinutes * 60 * 1000 : t0;
+  const seg1End = Math.min(tNow, Math.max(t0, rStart));
+  const seg2End = Math.min(tNow, Math.max(seg1End, rEnd));
+  const d1 = seg1End - t0;
+  const d2Eff = (seg2End - seg1End) * rest.multiplier;
+  const effectiveMs = elapsedMs + (seg2End - seg1End) * (rest.multiplier - 1);
+
   const intervalMs = energy.NATURAL_RECOVER_MINUTES * 60 * 1000;
   const recovered = Math.min(
-    Math.floor(elapsedMs / intervalMs),
+    Math.floor(effectiveMs / intervalMs),
     maxEnergy - currentEnergy,
   );
   const newEnergy = currentEnergy + recovered;
+  let anchorMs = t0;
+  if (newEnergy >= maxEnergy) {
+    anchorMs = tNow;
+  } else {
+    let rem = recovered * intervalMs;
+    if (rem <= d1) anchorMs = t0 + rem;
+    else if ((rem -= d1) <= d2Eff) anchorMs = seg1End + rem / rest.multiplier;
+    else anchorMs = seg2End + (rem - d2Eff);
+  }
   return {
     newEnergy,
     recovered,
-    anchor:
-      newEnergy >= maxEnergy
-        ? now
-        : new Date(lastTimestamp.getTime() + recovered * intervalMs),
+    anchor: new Date(anchorMs),
   };
 }
 

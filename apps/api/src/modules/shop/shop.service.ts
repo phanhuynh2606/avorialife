@@ -24,6 +24,7 @@ import { addInventoryItem, seedItemName } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
 import { lockPlayer } from "../../common/player-state";
 import { eatFood } from "../../common/food";
+import { assertNearPoi } from "../../common/poi-range";
 
 type Tx = Prisma.TransactionClient;
 
@@ -306,6 +307,7 @@ export class ShopService {
     idempotencyKey: string,
     now = new Date(),
   ) {
+    await assertNearPoi(this.redisTokenService, playerId, "tiem_tien_loi");
     const { data: shop } = await this.config.get("shop");
     const { data: energyCfg } = await this.config.get("energy");
     const { data: food } = await this.config.get("food");

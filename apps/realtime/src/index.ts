@@ -1,6 +1,7 @@
 import http from "node:http";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
+import { WORLD_CONFIG } from "@avoria/game-config";
 import { createRealtimeServer } from "./server";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
@@ -52,6 +53,13 @@ createRealtimeServer(server, {
         create: { playerId, zoneId, x, y },
         update: { zoneId, x, y, savedAt: new Date() },
       }),
+  },
+  canRideBicycle: async (playerId) => {
+    const p = await db.player.findUnique({
+      where: { id: playerId },
+      select: { bicycleAt: true, level: true },
+    });
+    return !!p?.bicycleAt && p.level >= WORLD_CONFIG.bicycleMinLevel;
   },
 });
 

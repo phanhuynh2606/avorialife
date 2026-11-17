@@ -46,6 +46,7 @@ export interface RemotePlayerView {
   username: string;
   x: number;
   y: number;
+  riding?: boolean;
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */
@@ -70,7 +71,7 @@ export type GameEvent =
   | { type: "enterCity" }
   | { type: "returnFarm" }
   // Ngoài phố: vị trí mình (toạ độ bản đồ) + hướng camera (rad, 0 = nhìn về -y) ~7 lần/giây khi đang đi
-  | { type: "cityMove"; x: number; y: number; heading: number }
+  | { type: "cityMove"; x: number; y: number; heading: number; riding?: boolean }
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E)
   | { type: "openCityPoi"; code: string };
 

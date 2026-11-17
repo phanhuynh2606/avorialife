@@ -105,6 +105,33 @@ describe("Progression & XP Calculation", () => {
       expect(res.newEnergy).toBe(100);
       expect(res.recovered).toBe(2);
     });
+
+    it("hồi ×2 khi khoảng nghỉ nằm trọn trong đoạn đang tính", () => {
+      const t0 = new Date(1700000000000);
+      const restUntil = new Date(t0.getTime() + 15 * 60_000); // nghỉ [5', 15'] = 10'
+      const now = new Date(t0.getTime() + 20 * 60_000); // tổng 20': 10' thường + 10' ×2 = 30' hiệu dụng = +6 điểm
+      const res = calculateLazyEnergyRecovery(50, 100, t0, now, undefined, restUntil);
+      expect(res.recovered).toBe(6);
+    });
+
+    it("hồi ×2 chỉ tính phần chồng khi khoảng nghỉ cắt ngang đoạn đang tính", () => {
+      const t0 = new Date(1700000000000);
+      const restUntil = new Date(t0.getTime() + 5 * 60_000); // nghỉ [t0-5', t0+5']: chỉ 5' sau t0 được ×2
+      const now = new Date(t0.getTime() + 10 * 60_000); // 5' ×2 + 5' ×1 = 15' hiệu dụng = +3 điểm
+      const res = calculateLazyEnergyRecovery(50, 100, t0, now, undefined, restUntil);
+      expect(res.recovered).toBe(3);
+    });
+
+    it("chốt thể lực nhiều lần lúc đang nghỉ không nhân hai lần", () => {
+      const t0 = new Date(1700000000000);
+      const restUntil = new Date(t0.getTime() + 10 * 60_000); // nghỉ [t0, t0+10'] = tối đa +4 điểm (20' hiệu dụng)
+      const mid = new Date(t0.getTime() + 3 * 60_000); // 3' ×2 = 6' → +1 điểm, dư 1' hiệu dụng
+      const r1 = calculateLazyEnergyRecovery(50, 100, t0, mid, undefined, restUntil);
+      expect(r1.recovered).toBe(1);
+      const end = new Date(t0.getTime() + 10 * 60_000);
+      const r2 = calculateLazyEnergyRecovery(r1.newEnergy, 100, r1.anchor, end, undefined, restUntil);
+      expect(r1.recovered + r2.recovered).toBe(4);
+    });
   });
 });
 

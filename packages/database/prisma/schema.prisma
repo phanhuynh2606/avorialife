@@ -59,6 +59,12 @@ model Player {
   shopMealsToday   Int       @default(0) @map("shop_meals_today")
   shopMealsResetAt DateTime? @map("shop_meals_reset_at")
 
+  // Nghỉ ngồi hồi Thể lực ×2 (Trà Đá / Công Viên) và sở hữu xe đạp (task 55)
+  restUntil        DateTime? @map("rest_until")
+  restMinutesToday Int       @default(0) @map("rest_minutes_today")
+  restDay          DateTime? @map("rest_day")
+  bicycleAt        DateTime? @map("bicycle_at")
+
   // System & Social Tracking
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
@@ -192,6 +198,7 @@ enum LedgerReason {
   DOG_FOOD
   TREE_BUY
   MARKET_FEE
+  REST_BUY
 }
 
 enum Currency {

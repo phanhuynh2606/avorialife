@@ -127,6 +127,12 @@ const serviceFor = (tx: any, redis?: any, config = cfg) =>
     redis,
   );
 
+const redisAt = (x = 160, y = 135, zoneId: string | null = "z1_xom_cho") => {
+  const r = fakeRedis();
+  r.store.set("presence:p_1", JSON.stringify({ zoneId, x, y }));
+  return r;
+};
+
 describe("API: ShopService", () => {
   it("lists crops in the town shop with unlock level and prices", async () => {
     const items = await new ShopService({} as any, cfg).getAvailableItems();
@@ -208,7 +214,7 @@ describe("API: ShopService", () => {
 describe("API: ShopService.eatMeal", () => {
   it("eats, caps energy at max and counts the meal", async () => {
     const tx = fakeTx({ energy: 90 });
-    const res = await serviceFor(tx).eatMeal(
+    const res = await serviceFor(tx, redisAt()).eatMeal(
       "p_1",
       { mealCode: "meal_sandwich" },
       "k1",
@@ -244,7 +250,7 @@ describe("API: ShopService.eatMeal", () => {
   it("rejects the 4th meal of the same game day", async () => {
     const tx = fakeTx({ shopMealsToday: 3, shopMealsResetAt: dayStart });
     await expect(
-      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+      serviceFor(tx, redisAt()).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
     ).rejects.toThrow(/đã mua đủ 3 bữa/);
   });
 
@@ -253,7 +259,7 @@ describe("API: ShopService.eatMeal", () => {
       shopMealsToday: 3,
       shopMealsResetAt: new Date("2026-11-10T17:00:00Z"),
     });
-    const res = await serviceFor(tx).eatMeal(
+    const res = await serviceFor(tx, redisAt()).eatMeal(
       "p_1",
       { mealCode: "meal_yogurt" },
       "k1",
@@ -269,7 +275,7 @@ describe("API: ShopService.eatMeal", () => {
       energyUpdatedAt: new Date(now.getTime() - 20 * 60_000),
     });
     await expect(
-      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+      serviceFor(tx, redisAt()).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
     ).rejects.toThrow(/Thể lực đã đầy/);
     expect(tx.wallet.updateMany).not.toHaveBeenCalled();
   });
@@ -279,14 +285,14 @@ describe("Thể lực từ ăn uống (PD-01, task 43)", () => {
   it("meal is refused while digesting and the gold is not charged", async () => {
     const tx = fakeTx({ digestUntil: new Date(now.getTime() + 60_000) });
     await expect(
-      serviceFor(tx).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
+      serviceFor(tx, redisAt()).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
     ).rejects.toThrow(/no bụng/);
     expect(tx.wallet.updateMany).not.toHaveBeenCalled();
   });
 
   it("meal counts toward the shared daily food cap", async () => {
     const tx = fakeTx({ energy: 10 });
-    const res: any = await serviceFor(tx).eatMeal(
+    const res: any = await serviceFor(tx, redisAt()).eatMeal(
       "p_1",
       { mealCode: "meal_yogurt" },
       "k1",

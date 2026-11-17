@@ -178,11 +178,35 @@ function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: num
   }
   return out;
 }
+export function BicycleMesh() {
+  return (
+    <group>
+      <mesh position={[0, 0.28, 0.45]} rotation-y={Math.PI / 2} castShadow><torusGeometry args={[0.26, 0.04, 6, 16]} /><meshStandardMaterial color="#2b2d30" roughness={0.7} /></mesh>
+      <mesh position={[0, 0.28, -0.45]} rotation-y={Math.PI / 2} castShadow><torusGeometry args={[0.26, 0.04, 6, 16]} /><meshStandardMaterial color="#2b2d30" roughness={0.7} /></mesh>
+      <mesh position={[0, 0.48, 0]} castShadow><boxGeometry args={[0.08, 0.08, 0.92]} /><meshStandardMaterial color="#d6453b" roughness={0.5} /></mesh>
+      <mesh position={[0, 0.72, 0.38]} castShadow><boxGeometry args={[0.45, 0.05, 0.05]} /><meshStandardMaterial color="#c9ced3" roughness={0.4} /></mesh>
+    </group>
+  );
+}
+
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
 /** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
-export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, mode = "farm", spawn, spawnYaw = Math.PI }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number; bridge?: GameBridge; mode?: "farm" | "city"; spawn?: [number, number]; spawnYaw?: number }) {
+export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, mode = "farm", spawn, spawnYaw = Math.PI, hasBicycle = false }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number; bridge?: GameBridge; mode?: "farm" | "city"; spawn?: [number, number]; spawnYaw?: number; hasBicycle?: boolean }) {
   const city = mode === "city";
+  const [riding, setRiding] = useState(false);
+  const ridingRef = useRef(false);
+  ridingRef.current = riding;
+  useEffect(() => {
+    if (!city || !hasBicycle) { setRiding(false); return; }
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.code !== "KeyB" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      setRiding((r) => !r);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [city, hasBicycle]);
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
   const [oneShot, setOneShot] = useState<{ clip: AvatarClip; n: number } | null>(null);
@@ -243,8 +267,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   const body = useRef<THREE.Group>(null);
   const playerPos = usePlayerPos();
   const pos = useMemo(() => (spawn ? new THREE.Vector3(spawn[0], 0, spawn[1]) : new THREE.Vector3(...FARM.spawn)), []); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ lấy chỗ đứng lúc vào cảnh
-  // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí hoặc xoay camera, ≤ 1 gói / CITY_SEND_MS
-  const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0 });
+  // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí, xoay camera hoặc lên/xuống xe, ≤ 1 gói / CITY_SEND_MS
+  const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0, riding: false });
   useEffect(() => bridge?.onCommand((c) => {
     if (c.type !== "citySync" || !city) return;
     if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
@@ -329,7 +353,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   }, []);
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 0.05) * (city ? CITY_SPEED : run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
+    const citySpeed = ridingRef.current ? WORLD_CONFIG.bicycleSpeed * 0.9 : CITY_SPEED;
+    const step = Math.min(dt, 0.05) * (city ? citySpeed : run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
     for (const k of held.current) {
       const [x, z] = KEYS[k]!;
@@ -386,9 +411,14 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
     if (go && !city && run.current !== running) setRunning(run.current);
     const now = performance.now();
     const az = controls?.azimuthAngle ?? 0;
-    if (city && bridge && now - sent.current.at >= CITY_SEND_MS && (pos.x !== sent.current.x || pos.z !== sent.current.z || Math.abs(az - sent.current.az) > 0.05)) {
-      sent.current = { at: now, x: pos.x, z: pos.z, az };
-      bridge.emit({ type: "cityMove", x: pos.x, y: pos.z, heading: az });
+    if (
+      city &&
+      bridge &&
+      now - sent.current.at >= CITY_SEND_MS &&
+      (pos.x !== sent.current.x || pos.z !== sent.current.z || Math.abs(az - sent.current.az) > 0.05 || ridingRef.current !== sent.current.riding)
+    ) {
+      sent.current = { at: now, x: pos.x, z: pos.z, az, riding: ridingRef.current };
+      bridge.emit({ type: "cityMove", x: pos.x, y: pos.z, heading: az, riding: ridingRef.current });
     }
     body.current?.position.copy(pos);
     playerPos.copy(pos);
@@ -430,7 +460,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   };
 
   const app = appearance ?? look.appearance;
-  const act: AvatarClip = moving ? (running ? "run" : "walk") : (oneShot?.clip ?? "idle");
+  // shortcut: giữ tư thế idle khi đạp xe, thay khi có clip đạp xe
+  const act: AvatarClip = riding ? "idle" : moving ? (running ? "run" : "walk") : (oneShot?.clip ?? "idle");
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position={city ? [WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.height / 2] : [0, 0.001, 0]} onClick={onGround} visible={false}>
@@ -438,9 +469,12 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
       </mesh>
       <group ref={body}>
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
-        <Suspense fallback={<Character appearance={app} outfit={outfit ?? look.outfit} action={moving ? (running ? "run" : "walk") : "idle"} speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed} />}>
-          <Avatar clip={act} nonce={oneShot?.n} face={app.gender} hair={app.hairColor} onFinished={() => setOneShot(null)} />
-        </Suspense>
+        <group position-y={riding ? 0.28 : 0}>
+          <Suspense fallback={<Character appearance={app} outfit={outfit ?? look.outfit} action={riding ? "idle" : moving ? (running ? "run" : "walk") : "idle"} speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed} />}>
+            <Avatar clip={act} nonce={oneShot?.n} face={app.gender} hair={app.hairColor} onFinished={() => setOneShot(null)} />
+          </Suspense>
+        </group>
+        {riding && <BicycleMesh />}
       </group>
     </>
   );

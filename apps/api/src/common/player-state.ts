@@ -39,9 +39,14 @@ export async function grantXp(tx: Tx, playerId: string, xp: number) {
   return { player, reputationGained: res.reputationGained };
 }
 
-/** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên), không ghi DB. */
+/** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên, tính cả nghỉ ×2), không ghi DB. */
 export function getEffectiveEnergy(
-  player: { energy: number; maxEnergy: number; energyUpdatedAt: Date },
+  player: {
+    energy: number;
+    maxEnergy: number;
+    energyUpdatedAt: Date;
+    restUntil?: Date | null;
+  },
   energy: EnergyConfig,
   now = new Date(),
 ) {
@@ -51,6 +56,7 @@ export function getEffectiveEnergy(
     player.energyUpdatedAt,
     now,
     energy,
+    player.restUntil,
   );
 }
 

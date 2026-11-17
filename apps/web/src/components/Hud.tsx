@@ -66,6 +66,7 @@ export function Hud({
   onMail,
   onKitchen,
   onMarket,
+  onPhone,
   questBadge,
   giftBadge,
   friendBadge,
@@ -89,6 +90,7 @@ export function Hud({
   onMail?: () => void;
   onKitchen?: () => void;
   onMarket?: () => void;
+  onPhone?: () => void;
   questBadge?: number;
   giftBadge?: number;
   friendBadge?: number;
@@ -238,6 +240,12 @@ export function Hud({
           <RoundBtn icon="kitchen" label="Bếp" onClick={() => onKitchen?.()} />
           <RoundBtn icon="market" label="Chợ trời" onClick={() => onMarket?.()} />
           <RoundBtn icon="shop" label="Cửa hàng" big onClick={onShop} />
+          {onPhone && (
+            <button type="button" className="hb" onClick={onPhone} aria-label="Điện thoại">
+              <span className="hb-ic" style={{ fontSize: 18 }}>📱</span>
+              <small>Điện thoại</small>
+            </button>
+          )}
         </section>
       </div>
 

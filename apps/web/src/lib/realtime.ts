@@ -103,13 +103,14 @@ export function createRealtimeClient(handlers: RealtimeHandlers) {
       if (socket.connected) socket.emit(RealtimeEvents.ZONE_LEAVE);
       socket.disconnect();
     },
-    move: (x: number, y: number) => {
+    move: (x: number, y: number, riding?: boolean) => {
       if (!socket.connected) return;
       socket.emit(RealtimeEvents.PLAYER_MOVE, {
         targetX: x,
         targetY: y,
         clientTimestamp: Date.now(),
         sequence: ++seq,
+        ...(riding !== undefined ? { riding } : {}),
       });
     },
     dispose: () => {
