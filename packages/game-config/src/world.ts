@@ -19,7 +19,7 @@ export const WORLD_CONFIG = {
   height: 160,
   // Tốc độ m/s (ADR-033); xe đạp mở Lv 6
   walkSpeed: 1.5,
-  // Giữ Shift để chạy (trong vườn nhà; ngoài phố server còn kẹp theo walkSpeed)
+  // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.
   runSpeed: 3.2,
   bicycleSpeed: 4,
   bicycleMinLevel: 6,
@@ -38,11 +38,18 @@ export const WORLD_CONFIG = {
 
 export const ZONES: Record<ZoneId, { name: string; bounds: Rect }> = {
   z1_xom_cho: { name: "Xóm Chợ", bounds: { x: 0, y: 0, w: 300, h: 160 } },
-  z2_ben_sen: { name: "Trung Tâm Bến Sen", bounds: { x: 300, y: 0, w: 300, h: 160 } },
+  z2_ben_sen: {
+    name: "Trung Tâm Bến Sen",
+    bounds: { x: 300, y: 0, w: 300, h: 160 },
+  },
 };
 
 /** Lần đầu ra phố và khi về từ nhà: đứng ngay trước Cổng Xóm Vườn. */
-export const SPAWN_POINT: Point & { zoneId: ZoneId } = { zoneId: "z1_xom_cho", x: 200, y: 140 };
+export const SPAWN_POINT: Point & { zoneId: ZoneId } = {
+  zoneId: "z1_xom_cho",
+  x: 200,
+  y: 140,
+};
 
 export interface PoiDef {
   code: string;
@@ -61,23 +68,161 @@ export interface PoiDef {
 }
 
 export const POIS: PoiDef[] = [
-  { code: "cong_xom_vuon", name: "Cổng Xóm Vườn", zoneId: "z1_xom_cho", at: { x: 200, y: 150 }, radius: 6, minLevel: 1, daily: true },
-  { code: "tram_thu_mua", name: "Trạm Thu Mua", zoneId: "z1_xom_cho", at: { x: 230, y: 140 }, radius: 6, minLevel: 1, npc: "npc_anh_tin", daily: true },
-  { code: "tiem_tien_loi", name: "Tiệm Tiện Lợi Cô Mai", zoneId: "z1_xom_cho", at: { x: 160, y: 135 }, radius: 5, minLevel: 1, npc: "npc_co_mai", daily: true },
-  { code: "tra_da_ba_tu", name: "Quán Trà Đá Bà Tư", zoneId: "z1_xom_cho", at: { x: 90, y: 110 }, radius: 6, minLevel: 1, npc: "npc_ba_tu", daily: true },
-  { code: "tiem_hat_giong", name: "Tiệm Hạt Giống Chú Sáu", zoneId: "z1_xom_cho", at: { x: 200, y: 65 }, radius: 6, minLevel: 1, npc: "npc_chu_sau", daily: true },
-  { code: "cho_troi", name: "Chợ Trời Hoa Sữa", zoneId: "z1_xom_cho", at: { x: 110, y: 30 }, radius: 12, minLevel: 8, npc: "npc_bac_ba", daily: true },
-  { code: "thu_y", name: "Phòng khám Thú Y", zoneId: "z1_xom_cho", at: { x: 40, y: 65 }, radius: 6, minLevel: 7, npc: "npc_bs_tam" },
-  { code: "nha_van_hoa", name: "Nhà Văn Hóa Phường", zoneId: "z1_xom_cho", at: { x: 40, y: 25 }, radius: 8, minLevel: 1, npc: "npc_co_hoa" },
-  { code: "quang_truong", name: "Quảng Trường Bến Sen", zoneId: "z2_ben_sen", at: { x: 520, y: 80 }, radius: 20, minLevel: 1 },
-  { code: "tiem_may", name: "Tiệm May Chị Lan", zoneId: "z2_ben_sen", at: { x: 420, y: 25 }, radius: 6, minLevel: 6, npc: "npc_chi_lan" },
-  { code: "tiem_xe_dap", name: "Tiệm Xe Đạp Chú Bảy", zoneId: "z2_ben_sen", at: { x: 500, y: 25 }, radius: 6, minLevel: 6, npc: "npc_chu_bay" },
-  { code: "van_phong_phuong", name: "Văn phòng Phường", zoneId: "z2_ben_sen", at: { x: 570, y: 30 }, radius: 6, minLevel: 1 },
-  { code: "khu_tro_choi", name: "Khu Trò Chơi", zoneId: "z2_ben_sen", at: { x: 420, y: 85 }, radius: 10, minLevel: 10, npc: "npc_anh_phuc" },
-  { code: "quan_an_vat", name: "Quán Ăn Vặt", zoneId: "z2_ben_sen", at: { x: 575, y: 85 }, radius: 6, minLevel: 10, npc: "npc_di_ut" },
-  { code: "cong_vien", name: "Công Viên Bến Sen", zoneId: "z2_ben_sen", at: { x: 420, y: 125 }, radius: 15, minLevel: 1 },
-  { code: "khu_cau_ca", name: "Khu Câu Cá Bến Sen", zoneId: "z2_ben_sen", at: { x: 500, y: 150 }, radius: 15, minLevel: 17, npc: "npc_ong_nam" },
-  { code: "ben_tau", name: "Bến Tàu", zoneId: "z2_ben_sen", at: { x: 580, y: 135 }, radius: 10, minLevel: 1, phase: 2 },
+  {
+    code: "cong_xom_vuon",
+    name: "Cổng Xóm Vườn",
+    zoneId: "z1_xom_cho",
+    at: { x: 200, y: 150 },
+    radius: 6,
+    minLevel: 1,
+    daily: true,
+  },
+  {
+    code: "tram_thu_mua",
+    name: "Trạm Thu Mua",
+    zoneId: "z1_xom_cho",
+    at: { x: 230, y: 140 },
+    radius: 6,
+    minLevel: 1,
+    npc: "npc_anh_tin",
+    daily: true,
+  },
+  {
+    code: "tiem_tien_loi",
+    name: "Tiệm Tiện Lợi Cô Mai",
+    zoneId: "z1_xom_cho",
+    at: { x: 160, y: 135 },
+    radius: 5,
+    minLevel: 1,
+    npc: "npc_co_mai",
+    daily: true,
+  },
+  {
+    code: "tra_da_ba_tu",
+    name: "Quán Trà Đá Bà Tư",
+    zoneId: "z1_xom_cho",
+    at: { x: 90, y: 110 },
+    radius: 6,
+    minLevel: 1,
+    npc: "npc_ba_tu",
+    daily: true,
+  },
+  {
+    code: "tiem_hat_giong",
+    name: "Tiệm Hạt Giống Chú Sáu",
+    zoneId: "z1_xom_cho",
+    at: { x: 200, y: 65 },
+    radius: 6,
+    minLevel: 1,
+    npc: "npc_chu_sau",
+    daily: true,
+  },
+  {
+    code: "cho_troi",
+    name: "Chợ Trời Hoa Sữa",
+    zoneId: "z1_xom_cho",
+    at: { x: 110, y: 30 },
+    radius: 12,
+    minLevel: 8,
+    npc: "npc_bac_ba",
+    daily: true,
+  },
+  {
+    code: "thu_y",
+    name: "Phòng khám Thú Y",
+    zoneId: "z1_xom_cho",
+    at: { x: 40, y: 65 },
+    radius: 6,
+    minLevel: 7,
+    npc: "npc_bs_tam",
+  },
+  {
+    code: "nha_van_hoa",
+    name: "Nhà Văn Hóa Phường",
+    zoneId: "z1_xom_cho",
+    at: { x: 40, y: 25 },
+    radius: 8,
+    minLevel: 1,
+    npc: "npc_co_hoa",
+  },
+  {
+    code: "quang_truong",
+    name: "Quảng Trường Bến Sen",
+    zoneId: "z2_ben_sen",
+    at: { x: 520, y: 80 },
+    radius: 20,
+    minLevel: 1,
+  },
+  {
+    code: "tiem_may",
+    name: "Tiệm May Chị Lan",
+    zoneId: "z2_ben_sen",
+    at: { x: 420, y: 25 },
+    radius: 6,
+    minLevel: 6,
+    npc: "npc_chi_lan",
+  },
+  {
+    code: "tiem_xe_dap",
+    name: "Tiệm Xe Đạp Chú Bảy",
+    zoneId: "z2_ben_sen",
+    at: { x: 500, y: 25 },
+    radius: 6,
+    minLevel: 6,
+    npc: "npc_chu_bay",
+  },
+  {
+    code: "van_phong_phuong",
+    name: "Văn phòng Phường",
+    zoneId: "z2_ben_sen",
+    at: { x: 570, y: 30 },
+    radius: 6,
+    minLevel: 1,
+  },
+  {
+    code: "khu_tro_choi",
+    name: "Khu Trò Chơi",
+    zoneId: "z2_ben_sen",
+    at: { x: 420, y: 85 },
+    radius: 10,
+    minLevel: 10,
+    npc: "npc_anh_phuc",
+  },
+  {
+    code: "quan_an_vat",
+    name: "Quán Ăn Vặt",
+    zoneId: "z2_ben_sen",
+    at: { x: 575, y: 85 },
+    radius: 6,
+    minLevel: 10,
+    npc: "npc_di_ut",
+  },
+  {
+    code: "cong_vien",
+    name: "Công Viên Bến Sen",
+    zoneId: "z2_ben_sen",
+    at: { x: 420, y: 125 },
+    radius: 15,
+    minLevel: 1,
+  },
+  {
+    code: "khu_cau_ca",
+    name: "Khu Câu Cá Bến Sen",
+    zoneId: "z2_ben_sen",
+    at: { x: 500, y: 150 },
+    radius: 15,
+    minLevel: 17,
+    npc: "npc_ong_nam",
+  },
+  {
+    code: "ben_tau",
+    name: "Bến Tàu",
+    zoneId: "z2_ben_sen",
+    at: { x: 580, y: 135 },
+    radius: 10,
+    minLevel: 1,
+    phase: 2,
+  },
 ];
 
 export interface NpcDef {
@@ -89,16 +234,35 @@ export interface NpcDef {
 
 export const NPCS: NpcDef[] = [
   { code: "npc_ba_tu", name: "Bà Tư", schedule: [{ poi: "tra_da_ba_tu" }] },
-  { code: "npc_chu_sau", name: "Chú Sáu", schedule: [{ poi: "tiem_hat_giong" }] },
+  {
+    code: "npc_chu_sau",
+    name: "Chú Sáu",
+    schedule: [{ poi: "tiem_hat_giong" }],
+  },
   { code: "npc_anh_tin", name: "Anh Tín", schedule: [{ poi: "tram_thu_mua" }] },
   { code: "npc_co_mai", name: "Cô Mai", schedule: [{ poi: "tiem_tien_loi" }] },
   { code: "npc_bac_ba", name: "Bác Ba", schedule: [{ poi: "cho_troi" }] },
   { code: "npc_bs_tam", name: "Bác sĩ Tâm", schedule: [{ poi: "thu_y" }] },
-  { code: "npc_co_hoa", name: "Cô Hòa", schedule: [{ poi: "nha_van_hoa", from: 6, to: 17 }, { poi: "quang_truong", from: 17, to: 24 }] },
+  {
+    code: "npc_co_hoa",
+    name: "Cô Hòa",
+    schedule: [
+      { poi: "nha_van_hoa", from: 6, to: 17 },
+      { poi: "quang_truong", from: 17, to: 24 },
+    ],
+  },
   { code: "npc_chi_lan", name: "Chị Lan", schedule: [{ poi: "tiem_may" }] },
   { code: "npc_chu_bay", name: "Chú Bảy", schedule: [{ poi: "tiem_xe_dap" }] },
-  { code: "npc_ong_nam", name: "Ông Năm", schedule: [{ poi: "khu_cau_ca", from: 5, to: 21 }] },
-  { code: "npc_anh_phuc", name: "Anh Phúc", schedule: [{ poi: "khu_tro_choi" }] },
+  {
+    code: "npc_ong_nam",
+    name: "Ông Năm",
+    schedule: [{ poi: "khu_cau_ca", from: 5, to: 21 }],
+  },
+  {
+    code: "npc_anh_phuc",
+    name: "Anh Phúc",
+    schedule: [{ poi: "khu_tro_choi" }],
+  },
   { code: "npc_di_ut", name: "Dì Út", schedule: [{ poi: "quan_an_vat" }] },
 ];
 
@@ -111,7 +275,183 @@ export interface BuildingDef {
   poi?: string;
 }
 
-/** Trục đường chỉ để vẽ lòng đường (server không dùng): x/y/w/h là lòng đường, vỉa hè 3 m bao quanh. */
+/** Phân khu cảnh quan; không tạo thêm dịch vụ hay luật gameplay. */
+export interface CityDistrictDef {
+  code: string;
+  name: string;
+  rect: Rect;
+  labelAt: Point;
+  character: "residential" | "market" | "commercial" | "riverside";
+}
+
+export const CITY_DISTRICTS: CityDistrictDef[] = [
+  {
+    code: "xom_dinh",
+    name: "Xóm Nhà Văn Hóa",
+    rect: { x: 0, y: 0, w: 90, h: 100 },
+    labelAt: { x: 40, y: 33 },
+    character: "residential",
+  },
+  {
+    code: "khu_cho",
+    name: "Khu Chợ Hoa Sữa",
+    rect: { x: 90, y: 0, w: 56, h: 100 },
+    labelAt: { x: 112, y: 35 },
+    character: "market",
+  },
+  {
+    code: "xom_hat_giong",
+    name: "Xóm Hạt Giống",
+    rect: { x: 146, y: 0, w: 98, h: 100 },
+    labelAt: { x: 200, y: 61 },
+    character: "residential",
+  },
+  {
+    code: "xom_cong_vuon",
+    name: "Xóm Cổng Vườn",
+    rect: { x: 0, y: 108, w: 244, h: 52 },
+    labelAt: { x: 160, y: 132 },
+    character: "residential",
+  },
+  {
+    code: "pho_hoa_sua",
+    name: "Xóm Sân Chung",
+    rect: { x: 244, y: 0, w: 116, h: 160 },
+    labelAt: { x: 268, y: 76 },
+    character: "residential",
+  },
+  {
+    code: "pho_ben_sen",
+    name: "Phố Thương Mại Bến Sen",
+    rect: { x: 360, y: 0, w: 240, h: 100 },
+    labelAt: { x: 442, y: 32 },
+    character: "commercial",
+  },
+  {
+    code: "xom_ven_song",
+    name: "Xóm Ven Sông",
+    rect: { x: 360, y: 108, w: 240, h: 48 },
+    labelAt: { x: 530, y: 132 },
+    character: "riverside",
+  },
+];
+
+export interface CitySpaceDef {
+  code: string;
+  kind: "court" | "market" | "garden" | "promenade";
+  rect: Rect;
+}
+
+/** Sân/lối công cộng có mục đích rõ ràng, dành riêng trước khi đặt nhà. */
+export const CITY_SPACES: CitySpaceDef[] = [
+  {
+    code: "vuon_dau_xom",
+    kind: "garden",
+    rect: { x: 4, y: 138, w: 20, h: 16 },
+  },
+  {
+    code: "san_xom_cong",
+    kind: "court",
+    rect: { x: 176, y: 130, w: 16, h: 22 },
+  },
+  {
+    code: "vuon_xom_cong",
+    kind: "garden",
+    rect: { x: 178, y: 144, w: 10, h: 5 },
+  },
+  {
+    code: "san_sau_hat_giong",
+    kind: "court",
+    rect: { x: 182, y: 46, w: 46, h: 8 },
+  },
+  {
+    code: "san_vao_ben_cau",
+    kind: "court",
+    rect: { x: 496, y: 114, w: 18, h: 16 },
+  },
+  {
+    code: "san_ben_cau",
+    kind: "court",
+    rect: { x: 496, y: 138, w: 22, h: 14 },
+  },
+  {
+    code: "san_nha_van_hoa",
+    kind: "court",
+    rect: { x: 24, y: 20, w: 32, h: 15 },
+  },
+  { code: "san_cho", kind: "market", rect: { x: 96, y: 4, w: 28, h: 32 } },
+  { code: "san_thu_y", kind: "court", rect: { x: 28, y: 62, w: 26, h: 8 } },
+  {
+    code: "san_hat_giong",
+    kind: "court",
+    rect: { x: 182, y: 60, w: 32, h: 10 },
+  },
+  { code: "san_tra_da", kind: "court", rect: { x: 76, y: 109, w: 28, h: 7 } },
+  {
+    code: "san_tien_loi",
+    kind: "court",
+    rect: { x: 148, y: 129, w: 24, h: 11 },
+  },
+  {
+    code: "san_thu_mua",
+    kind: "court",
+    rect: { x: 208, y: 129, w: 36, h: 15 },
+  },
+  {
+    code: "san_chung_tay",
+    kind: "court",
+    rect: { x: 258, y: 64, w: 20, h: 18 },
+  },
+  {
+    code: "san_chung_dong",
+    kind: "court",
+    rect: { x: 322, y: 64, w: 20, h: 18 },
+  },
+  {
+    code: "vuon_san_chung_tay",
+    kind: "garden",
+    rect: { x: 265, y: 68.8, w: 6, h: 3.5 },
+  },
+  {
+    code: "vuon_san_chung_dong",
+    kind: "garden",
+    rect: { x: 329, y: 68.8, w: 6, h: 3.5 },
+  },
+  {
+    code: "san_tiem_may",
+    kind: "court",
+    rect: { x: 406, y: 20, w: 28, h: 16 },
+  },
+  { code: "san_tiem_xe", kind: "court", rect: { x: 486, y: 20, w: 28, h: 16 } },
+  { code: "san_phuong", kind: "court", rect: { x: 552, y: 24, w: 36, h: 12 } },
+  {
+    code: "san_khu_tro_choi",
+    kind: "court",
+    rect: { x: 402, y: 84, w: 36, h: 4 },
+  },
+  { code: "san_an_vat", kind: "court", rect: { x: 560, y: 80, w: 32, h: 14 } },
+  {
+    code: "san_truoc_quang_truong",
+    kind: "court",
+    rect: { x: 488, y: 48, w: 56, h: 12 },
+  },
+  {
+    code: "loi_dao_ven_song",
+    kind: "promenade",
+    rect: { x: 360, y: 152, w: 240, h: 4 },
+  },
+];
+
+export const CITY_PARK: Rect = { x: 394, y: 111, w: 54, h: 41 };
+
+/** Ghế sân chung chỉ trang trí; không tạo thêm điểm nghỉ hồi Thể lực. */
+export const COURTYARD_BENCHES: Point[] = [
+  { x: 268, y: 74.5 },
+  { x: 332, y: 74.5 },
+  { x: 180, y: 139 },
+];
+
+/** Lòng đường dùng chung cho cảnh 3D, bản đồ 2D và ưu tiên A*; vỉa hè 3 m bao quanh. */
 export const ROADS: Rect[] = [
   // Đại lộ Đông–Tây chạy suốt 2 zone; đoạn x 240..360 là Đường Hoa Sữa (2 hàng cây)
   { x: 0, y: 100, w: 600, h: 8 },
@@ -123,10 +463,44 @@ export const ROADS: Rect[] = [
   { x: 457, y: 44, w: 6, h: 106 },
   // Ngõ ra Cổng Xóm Vườn
   { x: 197, y: 108, w: 6, h: 46 },
+  // Xóm Chợ: hẻm chữ T và ngõ gấp khúc, không chia đều thành ô bàn cờ.
+  { x: 62, y: 44, w: 4, h: 56 },
+  { x: 24, y: 58, w: 42, h: 4 },
+  { x: 110, y: 44, w: 4, h: 38 },
+  { x: 66, y: 78, w: 74, h: 4 },
+  { x: 170, y: 44, w: 4, h: 56 },
+  { x: 174, y: 54, w: 64, h: 4 },
+  { x: 234, y: 58, w: 4, h: 46 },
+  // Xóm trà đá: ngõ vòng về phố dọc, giữ sân trước tiệm và lối ra cổng.
+  { x: 22, y: 108, w: 4, h: 30 },
+  { x: 26, y: 134, w: 114, h: 4 },
+  { x: 112, y: 108, w: 4, h: 26 },
+  // Bến Sen: cụm ngã ba phía sau khu trò chơi và ngõ nhỏ cạnh công viên.
+  { x: 376, y: 44, w: 4, h: 60 },
+  { x: 380, y: 80, w: 80, h: 4 },
+  { x: 480, y: 44, w: 4, h: 60 },
+  { x: 362, y: 108, w: 4, h: 40 },
+  // Xóm ven sông nối hai phố dọc; chừa sân quảng trường và bến câu.
+  { x: 550, y: 44, w: 4, h: 94 },
+  { x: 460, y: 134, w: 90, h: 4 },
+  // Hai cụm nhà ôm sân chung; lối vào nằm giữa hai cánh nhà, không xuyên sân.
+  { x: 278, y: 70, w: 19, h: 4 },
+  { x: 303, y: 70, w: 19, h: 4 },
+  { x: 297, y: 10, w: 6, h: 28 },
+  // Xóm phía Nam Hoa Sữa nối với ngõ công viên, có hai lối ra trục chính.
+  { x: 260, y: 108, w: 4, h: 26 },
+  { x: 244, y: 130, w: 118, h: 4 },
+  { x: 310, y: 134, w: 4, h: 22 },
 ];
 
 /** Cắt một dải đất thành lô nhà dân rộng 10–16 m, chừa hẻm 2 m; dãy độ rộng cố định nên lần nào dựng cũng y hệt. */
-function row(x0: number, x1: number, y: number, h: number, face: Facing): BuildingDef[] {
+function row(
+  x0: number,
+  x1: number,
+  y: number,
+  h: number,
+  face: Facing,
+): BuildingDef[] {
   const widths = [12, 14, 10, 16, 11, 13, 15];
   const out: BuildingDef[] = [];
   for (let x = x0, i = Math.floor(x0) % widths.length; x < x1; i++) {
@@ -151,23 +525,76 @@ export const BUILDINGS: BuildingDef[] = [
   { poi: "khu_tro_choi", rect: { x: 405, y: 64, w: 30, h: 12 }, face: "s" },
   { poi: "quan_an_vat", rect: { x: 566, y: 66, w: 18, h: 12 }, face: "s" },
   { poi: "ben_tau", rect: { x: 586, y: 124, w: 10, h: 10 }, face: "w" },
-  // Nhà dân 2 bên đại lộ và phố Bắc (né 3 phố cắt, ngõ cổng và các khu mở: chợ, quảng trường, công viên, Hoa Sữa)
-  ...row(8, 134, 86, 10, "s"),
-  ...row(146, 236, 86, 10, "s"),
-  ...row(8, 76, 114, 12, "n"),
-  ...row(104, 134, 114, 12, "n"),
-  ...row(146, 194, 114, 12, "n"),
-  ...row(206, 236, 114, 12, "n"),
+  // Cụm quanh chợ: lô ngắn, sân lùi khác nhau, cửa quay ra ngõ thay vì dãy dài.
   ...row(60, 94, 8, 12, "s"),
-  ...row(128, 236, 8, 12, "s"),
+  ...row(128, 164, 8, 12, "s"),
+  ...row(182, 236, 12, 12, "s"),
+  ...row(26, 54, 46, 8, "s"),
+  { rect: { x: 70, y: 50, w: 10, h: 22 }, face: "w" },
+  { rect: { x: 94, y: 50, w: 12, h: 22 }, face: "e" },
+  ...row(70, 104, 86, 10, "n"),
+  ...row(118, 132, 50, 12, "w"),
+  ...row(8, 54, 86, 10, "s"),
+  // Ngã ba tiệm hạt giống: hai nhánh lệch nhau, sân trước POI vẫn mở.
+  { rect: { x: 148, y: 50, w: 16, h: 24 }, face: "e" },
+  { rect: { x: 218, y: 64, w: 12, h: 18 }, face: "e" },
+  ...row(148, 164, 84, 12, "s"),
+  ...row(182, 226, 88, 8, "s"),
+  // Xóm trà đá và cổng: sân nhỏ quanh ngõ chữ T, không bịt mặt tiền tiệm.
+  { rect: { x: 6, y: 114, w: 12, h: 16 }, face: "e" },
+  ...row(32, 72, 114, 12, "n"),
+  ...row(32, 104, 144, 10, "n"),
+  ...row(112, 134, 144, 10, "n"),
+  { rect: { x: 120, y: 114, w: 12, h: 12 }, face: "w" },
+  ...row(148, 190, 114, 12, "n"),
+  ...row(208, 238, 114, 12, "n"),
+  // Cụm phía Bắc Bến Sen giữ sân các tiệm, đường trục và quảng trường.
   ...row(366, 404, 8, 12, "s"),
   ...row(436, 456, 8, 12, "s"),
   ...row(466, 484, 8, 12, "s"),
   ...row(516, 550, 8, 12, "s"),
-  ...row(366, 400, 50, 10, "n"),
-  ...row(466, 496, 50, 10, "n"),
-  ...row(466, 492, 114, 12, "n"),
-  ...row(534, 560, 114, 12, "n"),
+  { rect: { x: 360, y: 50, w: 12, h: 24 }, face: "e" },
+  ...row(386, 400, 50, 12, "w"),
+  ...row(386, 442, 88, 8, "n"),
+  { rect: { x: 466, y: 50, w: 10, h: 26 }, face: "e" },
+  // Xóm công viên: mặt tiền nhìn vào hẻm ven mép Tây, chừa vòng ghế đá.
+  { rect: { x: 372, y: 116, w: 16, h: 12 }, face: "w" },
+  { rect: { x: 374, y: 134, w: 14, h: 14 }, face: "w" },
+  // Nhà quanh ngã ba ven sông, chừa lối từ công viên ra bến câu.
+  ...row(470, 492, 114, 12, "s"),
+  ...row(520, 544, 116, 10, "s"),
+  ...row(466, 488, 144, 8, "n"),
+  ...row(524, 544, 144, 8, "n"),
+  { rect: { x: 560, y: 114, w: 12, h: 14 }, face: "w" },
+  // Lấp các lô chưa quy hoạch bằng cụm có mặt tiền và sân riêng, không rải nhà ngẫu nhiên.
+  { rect: { x: 6, y: 6, w: 14, h: 26 }, face: "e" },
+  { rect: { x: 6, y: 46, w: 12, h: 28 }, face: "e" },
+  ...row(148, 168, 28, 6, "s"),
+  ...row(182, 236, 28, 6, "s"),
+  // Xóm sân chung: cánh nhà hai bên, dãy trước/sau, cửa hẻm mở về phố dọc.
+  ...row(244, 294, 8, 22, "s"),
+  ...row(310, 354, 8, 22, "s"),
+  { rect: { x: 244, y: 50, w: 10, h: 44 }, face: "e" },
+  { rect: { x: 282, y: 50, w: 10, h: 16 }, face: "w" },
+  { rect: { x: 282, y: 78, w: 10, h: 16 }, face: "w" },
+  { rect: { x: 258, y: 50, w: 20, h: 10 }, face: "s" },
+  { rect: { x: 258, y: 86, w: 20, h: 10 }, face: "n" },
+  { rect: { x: 310, y: 50, w: 10, h: 16 }, face: "e" },
+  { rect: { x: 310, y: 78, w: 10, h: 16 }, face: "e" },
+  { rect: { x: 346, y: 50, w: 10, h: 44 }, face: "w" },
+  { rect: { x: 322, y: 50, w: 20, h: 10 }, face: "s" },
+  { rect: { x: 322, y: 86, w: 20, h: 10 }, face: "n" },
+  // Hai dãy ngắn quanh ngõ phía Nam; giữ khe thoát ra đại lộ tại x=260.
+  ...row(244, 256, 114, 12, "s"),
+  ...row(270, 294, 114, 12, "s"),
+  ...row(310, 354, 114, 12, "s"),
+  ...row(248, 300, 140, 14, "n"),
+  ...row(322, 354, 140, 14, "n"),
+  // Các cạnh phố thương mại có nhà khép lô, chừa sân công trình và quảng trường.
+  { rect: { x: 388, y: 66, w: 10, h: 10 }, face: "w" },
+  { rect: { x: 440, y: 50, w: 10, h: 26 }, face: "e" },
+  { rect: { x: 560, y: 48, w: 30, h: 12 }, face: "n" },
+  ...row(560, 596, 142, 10, "n"),
 ];
 
 // Bến câu: cầu gỗ x 504..508 vươn ra sông nên sông chia 2 khúc, người chơi đi được ra đầu cầu
@@ -182,38 +609,79 @@ export const MARKET_STALLS: Point[] = Array.from({ length: 9 }, (_, i) => ({
 
 const park = POIS.find((p) => p.code === "cong_vien")!.at;
 /** 12 ghế đá vòng quanh Công Viên Bến Sen. */
-export const PARK_BENCHES: { x: number; y: number; angle: number }[] = Array.from({ length: 12 }, (_, i) => {
-  const angle = (i / 12) * Math.PI * 2;
-  return { x: park.x + Math.cos(angle) * 12, y: park.y + Math.sin(angle) * 12, angle };
-});
+export const PARK_BENCHES: { x: number; y: number; angle: number }[] =
+  Array.from({ length: 12 }, (_, i) => {
+    const angle = (i / 12) * Math.PI * 2;
+    return {
+      x: park.x + Math.cos(angle) * 12,
+      y: park.y + Math.sin(angle) * 12,
+      angle,
+    };
+  });
 
-/** Cây bóng mát và cây Hoa Sữa có thân va chạm (1 nguồn cho cityBuildings và OBSTACLES). */
+/** Tạm ẩn cây phố theo yêu cầu PO; giữ layout gốc để thay model rồi bật lại. */
+export const CITY_SCENERY = { treesEnabled: false };
+
+/** Cây bóng mát và cây Hoa Sữa (giữ dữ liệu kể cả khi tạm ẩn). */
 export const CITY_TREES: { x: number; y: number; hoaSua: boolean }[] = (() => {
   const list: { x: number; y: number; hoaSua: boolean }[] = [];
-  for (let i = 0; i < 10; i++) list.push({ x: 372 + (i % 5) * 19, y: i < 5 ? 118 : 150, hoaSua: false });
-  for (let i = 0; i < 6; i++) list.push({ x: i < 3 ? 497 : 543, y: 66 + (i % 3) * 14, hoaSua: false });
-  for (let x = 244; x <= 356; x += 8) if (x < 294 || x > 306) for (const y of [97.6, 110.4]) list.push({ x, y, hoaSua: true });
+  for (let i = 0; i < 10; i++)
+    list.push({ x: 372 + (i % 5) * 19, y: i < 5 ? 118 : 150, hoaSua: false });
+  for (let i = 0; i < 6; i++)
+    list.push({ x: i < 3 ? 497 : 543, y: 66 + (i % 3) * 14, hoaSua: false });
+  for (let x = 244; x <= 356; x += 8)
+    if (x < 294 || x > 306)
+      for (const y of [97.6, 110.4]) list.push({ x, y, hoaSua: true });
   for (let x = 20; x < 590; x += 24)
-    if ((x < 236 || x > 364) && Math.abs(x - 140) > 6 && Math.abs(x - 460) > 6 && Math.abs(x - 200) > 6)
+    if (
+      (x < 236 || x > 364) &&
+      Math.abs(x - 140) > 6 &&
+      Math.abs(x - 460) > 6 &&
+      Math.abs(x - 200) > 6
+    )
       list.push({ x, y: 110.4, hoaSua: false });
   return list;
 })();
 
 /** Cột đèn đường dọc đại lộ và phố Bắc. */
 export const STREET_LAMPS: { x: number; y: number; dir: 1 | -1 }[] = [
-  ...Array.from({ length: 30 }, (_, i) => ({ x: 10 + i * 20, y: i % 2 ? 97.6 : 110.4, dir: (i % 2 ? 1 : -1) as 1 | -1 })),
-  ...Array.from({ length: 20 }, (_, i) => ({ x: 25 + i * 30, y: 46.4, dir: -1 as const })),
+  ...Array.from({ length: 30 }, (_, i) => ({
+    x: 10 + i * 20,
+    y: i % 2 ? 97.6 : 110.4,
+    dir: (i % 2 ? 1 : -1) as 1 | -1,
+  })),
+  ...Array.from({ length: 20 }, (_, i) => ({
+    x: 25 + i * 30,
+    y: 46.4,
+    dir: -1 as const,
+  })),
 ];
 
 const td = POIS.find((p) => p.code === "tra_da_ba_tu")!.at;
 
 /** Đạo cụ nhỏ ngoài phố (lều chợ, ghế đá, quán trà đá, gốc cây, cột đèn). */
 export const PROP_OBSTACLES: Rect[] = [
+  ...COURTYARD_BENCHES.map((b) => ({
+    x: b.x - 0.9,
+    y: b.y - 0.3,
+    w: 1.8,
+    h: 0.6,
+  })),
   ...MARKET_STALLS.map((s) => ({ x: s.x - 1.4, y: s.y - 1.1, w: 2.8, h: 2.2 })),
   ...PARK_BENCHES.map((b) => ({ x: b.x - 0.7, y: b.y - 0.7, w: 1.4, h: 1.4 })),
   { x: td.x + 2.8, y: td.y + 0.5, w: 2.4, h: 2.0 },
-  ...CITY_TREES.map((t) => ({ x: t.x - 0.35, y: t.y - 0.35, w: 0.7, h: 0.7 })),
-  ...STREET_LAMPS.map((l) => ({ x: l.x - 0.25, y: l.y - 0.25, w: 0.5, h: 0.5 })),
+  ...(CITY_SCENERY.treesEnabled ? CITY_TREES : []).map((t) => ({
+    x: t.x - 0.35,
+    y: t.y - 0.35,
+    w: 0.7,
+    h: 0.7,
+  })),
+  ...STREET_LAMPS.map((l) => ({
+    x: l.x - 0.25,
+    y: l.y - 0.25,
+    w: 0.5,
+    h: 0.5,
+  })),
 ];
 
 /** Vật cản dùng chung client (va chạm, A*) và server (isPathWalkable). */
@@ -230,14 +698,16 @@ export const OBSTACLES: Rect[] = [
   ...PROP_OBSTACLES,
 ];
 
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+export const distance = (a: Point, b: Point) =>
+  Math.hypot(a.x - b.x, a.y - b.y);
 
 const inside = (p: Point, r: Rect) =>
   p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 
 /** Zone chứa điểm; ngoài bản đồ trả null. */
 export function zoneAt(p: Point): ZoneId | null {
-  for (const [id, z] of Object.entries(ZONES)) if (inside(p, z.bounds)) return id as ZoneId;
+  for (const [id, z] of Object.entries(ZONES))
+    if (inside(p, z.bounds)) return id as ZoneId;
   return null;
 }
 
@@ -252,7 +722,13 @@ export function isPathWalkable(from: Point, to: Point): boolean {
   const steps = Math.max(1, Math.ceil(d / 0.25));
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    if (!isWalkable({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })) return false;
+    if (
+      !isWalkable({
+        x: from.x + (to.x - from.x) * t,
+        y: from.y + (to.y - from.y) * t,
+      })
+    )
+      return false;
   }
   return true;
 }
@@ -260,5 +736,228 @@ export function isPathWalkable(from: Point, to: Point): boolean {
 /** Đang đứng trong vùng tương tác của POI (server dùng để trả NOT_IN_RANGE). */
 export function isNearPoi(p: Point, poiCode: string): boolean {
   const poi = POIS.find((x) => x.code === poiCode);
-  return !!poi && Math.abs(p.x - poi.at.x) <= poi.radius && Math.abs(p.y - poi.at.y) <= poi.radius;
+  return (
+    !!poi &&
+    Math.abs(p.x - poi.at.x) <= poi.radius &&
+    Math.abs(p.y - poi.at.y) <= poi.radius
+  );
+}
+
+/** Điểm có nằm trên lòng đường (hoặc lề đường 1 m quanh ROADS) không. */
+export const isOnRoad = (p: Point): boolean =>
+  ROADS.some(
+    (r) =>
+      p.x >= r.x - 1 &&
+      p.x <= r.x + r.w + 1 &&
+      p.y >= r.y - 1 &&
+      p.y <= r.y + r.h + 1,
+  );
+
+/** Tổng chiều dài đường gấp khúc (mét). */
+export function routeLength(points: readonly Point[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++)
+    len += distance(points[i - 1]!, points[i]!);
+  return len;
+}
+
+const ROUTE_STEP = 4;
+const ROUTE_COLS = Math.floor((WORLD_CONFIG.width - 1) / ROUTE_STEP) + 1;
+const ROUTE_ROWS = Math.floor((WORLD_CONFIG.height - 1) / ROUTE_STEP) + 1;
+
+/**
+ * Tìm lộ trình bám theo mạng đường (`ROADS`) và né vật cản (`OBSTACLES`) bằng A* lưới 4 m.
+ * Trả danh sách đỉnh từ `from` tới `to` (luôn gồm ít nhất `[from, to]`).
+ */
+export function findCityRoute(from: Point, to: Point): Point[] {
+  if (distance(from, to) <= 2) return [from, to];
+
+  const total = ROUTE_COLS * ROUTE_ROWS;
+  const walkCache = new Int8Array(total); // 0 chưa tính, 1 đi được, -1 kẹt
+  const cellWalkable = (gx: number, gy: number): boolean => {
+    if (gx < 0 || gy < 0 || gx >= ROUTE_COLS || gy >= ROUTE_ROWS) return false;
+    const idx = gy * ROUTE_COLS + gx;
+    if (walkCache[idx] === 0)
+      walkCache[idx] = isWalkable({ x: gx * ROUTE_STEP, y: gy * ROUTE_STEP })
+        ? 1
+        : -1;
+    return walkCache[idx] === 1;
+  };
+
+  const snapToGrid = (p: Point): number => {
+    const cx = Math.max(
+      0,
+      Math.min(ROUTE_COLS - 1, Math.round(p.x / ROUTE_STEP)),
+    );
+    const cy = Math.max(
+      0,
+      Math.min(ROUTE_ROWS - 1, Math.round(p.y / ROUTE_STEP)),
+    );
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    for (let r = 0; r <= 4; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const gx = cx + dx;
+          const gy = cy + dy;
+          if (!cellWalkable(gx, gy)) continue;
+          const gp = { x: gx * ROUTE_STEP, y: gy * ROUTE_STEP };
+          if (!isPathWalkable(p, gp)) continue;
+          const d = distance(p, gp) + (isOnRoad(gp) ? 0 : 1.5);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = gy * ROUTE_COLS + gx;
+          }
+        }
+      }
+      if (bestIdx !== -1) return bestIdx;
+    }
+    return -1;
+  };
+
+  const start = snapToGrid(from);
+  const goal = snapToGrid(to);
+  if (start === -1 || goal === -1) return [from, to];
+  if (start === goal) {
+    const mid = {
+      x: (start % ROUTE_COLS) * ROUTE_STEP,
+      y: Math.floor(start / ROUTE_COLS) * ROUTE_STEP,
+    };
+    return isPathWalkable(from, to) ? [from, to] : [from, mid, to];
+  }
+
+  const gScore = new Float32Array(total).fill(Infinity);
+  const parent = new Int32Array(total).fill(-1);
+  const closed = new Uint8Array(total);
+  const goalX = (goal % ROUTE_COLS) * ROUTE_STEP;
+  const goalY = Math.floor(goal / ROUTE_COLS) * ROUTE_STEP;
+
+  // Min-heap [fScore, nodeIdx]
+  const heapF: number[] = [];
+  const heapN: number[] = [];
+  const push = (f: number, n: number) => {
+    let i = heapN.length;
+    heapF.push(f);
+    heapN.push(n);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapF[p]! <= f) break;
+      heapF[i] = heapF[p]!;
+      heapN[i] = heapN[p]!;
+      i = p;
+    }
+    heapF[i] = f;
+    heapN[i] = n;
+  };
+  const pop = (): number => {
+    const top = heapN[0]!;
+    const lastF = heapF.pop()!;
+    const lastN = heapN.pop()!;
+    if (heapN.length > 0) {
+      let i = 0;
+      const len = heapN.length;
+      while (true) {
+        let s = i;
+        const l = i * 2 + 1;
+        const r = l + 1;
+        if (l < len && heapF[l]! < lastF) s = l;
+        if (r < len && heapF[r]! < (s === i ? lastF : heapF[s]!)) s = r;
+        if (s === i) break;
+        heapF[i] = heapF[s]!;
+        heapN[i] = heapN[s]!;
+        i = s;
+      }
+      heapF[i] = lastF;
+      heapN[i] = lastN;
+    }
+    return top;
+  };
+
+  gScore[start] = 0;
+  push(
+    Math.hypot(
+      (start % ROUTE_COLS) * ROUTE_STEP - goalX,
+      Math.floor(start / ROUTE_COLS) * ROUTE_STEP - goalY,
+    ),
+    start,
+  );
+
+  const dirs: readonly [number, number, number][] = [
+    [1, 0, ROUTE_STEP],
+    [-1, 0, ROUTE_STEP],
+    [0, 1, ROUTE_STEP],
+    [0, -1, ROUTE_STEP],
+    [1, 1, ROUTE_STEP * Math.SQRT2],
+    [1, -1, ROUTE_STEP * Math.SQRT2],
+    [-1, 1, ROUTE_STEP * Math.SQRT2],
+    [-1, -1, ROUTE_STEP * Math.SQRT2],
+  ];
+
+  while (heapN.length > 0) {
+    const cur = pop();
+    if (cur === goal) break;
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+
+    const cx = cur % ROUTE_COLS;
+    const cy = Math.floor(cur / ROUTE_COLS);
+    const curPt = { x: cx * ROUTE_STEP, y: cy * ROUTE_STEP };
+    const curG = gScore[cur]!;
+
+    for (const [dx, dy, baseStep] of dirs) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (!cellWalkable(nx, ny)) continue;
+      if (
+        dx !== 0 &&
+        dy !== 0 &&
+        (!cellWalkable(cx + dx, cy) || !cellWalkable(cx, cy + dy))
+      )
+        continue;
+      const nextPt = { x: nx * ROUTE_STEP, y: ny * ROUTE_STEP };
+      if (!isPathWalkable(curPt, nextPt)) continue;
+
+      const midPt = {
+        x: (curPt.x + nextPt.x) * 0.5,
+        y: (curPt.y + nextPt.y) * 0.5,
+      };
+      const penalty =
+        isOnRoad(curPt) && isOnRoad(midPt) && isOnRoad(nextPt) ? 1.0 : 3.2;
+      const candG = curG + baseStep * penalty;
+      const nIdx = ny * ROUTE_COLS + nx;
+      if (candG < gScore[nIdx]!) {
+        gScore[nIdx] = candG;
+        parent[nIdx] = cur;
+        push(candG + Math.hypot(nextPt.x - goalX, nextPt.y - goalY), nIdx);
+      }
+    }
+  }
+
+  if (parent[goal] === -1) return [from, to];
+
+  const raw: Point[] = [];
+  for (let c = goal; c !== -1; c = parent[c]!) {
+    raw.push({
+      x: (c % ROUTE_COLS) * ROUTE_STEP,
+      y: Math.floor(c / ROUTE_COLS) * ROUTE_STEP,
+    });
+  }
+  raw.reverse();
+
+  // Gộp các đỉnh thẳng hàng và loại đoạn đầu/cuối thừa nếu đi thẳng được tới nút kế
+  const pts: Point[] = [from, ...raw, to];
+  const merged: Point[] = [pts[0]!];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = merged[merged.length - 1]!;
+    const b = pts[i]!;
+    const c = pts[i + 1]!;
+    if (distance(a, b) < 0.25) continue;
+    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+    if (Math.abs(cross) < 1e-4 && dot >= 0) continue;
+    merged.push(b);
+  }
+  const end = pts[pts.length - 1]!;
+  if (distance(merged[merged.length - 1]!, end) >= 0.25) merged.push(end);
+  return merged.length >= 2 ? merged : [from, to];
 }

@@ -5,7 +5,7 @@ import { Barn } from "./barns";
 import { Highlight } from "./highlight";
 import { House } from "./house";
 import { FARM, Yard } from "./farm";
-import { Surroundings } from "./surroundings";
+import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
 import { FarmCrops } from "./crops";
@@ -15,20 +15,27 @@ import { FarmNpcs } from "./npcs";
 import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import type { Appearance, Outfit } from "./character";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as THREE from "three/webgpu";
-import { Canvas, extend, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  Canvas,
+  extend,
+  useFrame,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
 import { usePlayerPos } from "./player";
-import {
-  Post,
-  QUALITY,
-  type Quality,
-  Sky,
-  lightAt,
-  vnHour,
-} from "./world";
+import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 
 extend(THREE as never);
 
@@ -72,30 +79,52 @@ function Report({ bridge }: { bridge: GameBridge }) {
 }
 
 /** Tiến độ lứa quả 0–1 (1 = chín) từ readyAt + cycleSeconds; chưa sở hữu thì không có quả. */
-function treeProgress(trees: FarmTreeView[] | undefined, code: string, now: number) {
+function treeProgress(
+  trees: FarmTreeView[] | undefined,
+  code: string,
+  now: number,
+) {
   const t = trees?.find((x) => x.code === code);
   if (!t) return undefined;
   if (!t.owned || !t.readyAt) return -1;
-  return Math.min(1, Math.max(0, 1 - (Date.parse(t.readyAt) - now) / (t.cycleSeconds * 1000)));
+  return Math.min(
+    1,
+    Math.max(0, 1 - (Date.parse(t.readyAt) - now) / (t.cycleSeconds * 1000)),
+  );
 }
 
 /**
  * Phần vườn đổi theo server (ruộng, số ô mở, quả khế): giữ trạng thái riêng ở đây để mỗi lần setFarm chỉ vẽ lại
  * nhánh này, không kéo cả cảnh (nhà, ngõ, NPC, đèn, ao) dựng lại → hết giật hình sau mỗi thao tác.
  */
-const FarmLayer = memo(function FarmLayer({ bridge, houseLevel }: { bridge: GameBridge; houseLevel: 1 | 2 | 3 }) {
-  const [farm, setFarm] = useState<{ plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; skew: number } | null>(null);
+const FarmLayer = memo(function FarmLayer({
+  bridge,
+  houseLevel,
+}: {
+  bridge: GameBridge;
+  houseLevel: 1 | 2 | 3;
+}) {
+  const [farm, setFarm] = useState<{
+    plots: FarmPlotView[];
+    unlocked: number;
+    trees: FarmTreeView[];
+    skew: number;
+  } | null>(null);
   useEffect(
     () =>
       bridge.onCommand((cmd) => {
-        if (cmd.type === "setFarm") setFarm({ ...cmd, skew: Date.parse(cmd.serverNow) - Date.now() });
+        if (cmd.type === "setFarm")
+          setFarm({ ...cmd, skew: Date.parse(cmd.serverNow) - Date.now() });
       }),
     [bridge],
   );
   const skew = farm?.skew ?? 0;
   const unlocked = farm?.unlocked;
   // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô: giữ nguyên phần tử để React không đi lại cả cây con
-  const yard = useMemo(() => <Yard houseLevel={houseLevel} unlocked={unlocked} />, [houseLevel, unlocked]);
+  const yard = useMemo(
+    () => <Yard houseLevel={houseLevel} unlocked={unlocked} />,
+    [houseLevel, unlocked],
+  );
   const clock = useCallback(() => Date.now() + skew, [skew]);
   const openTree = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
@@ -107,10 +136,22 @@ const FarmLayer = memo(function FarmLayer({ bridge, houseLevel }: { bridge: Game
   return (
     <>
       {yard}
-      {farm && <FarmCrops bridge={bridge} plots={farm.plots} unlocked={farm.unlocked} clock={clock} />}
+      {farm && (
+        <FarmCrops
+          bridge={bridge}
+          plots={farm.plots}
+          unlocked={farm.unlocked}
+          clock={clock}
+        />
+      )}
       {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
       <group onClick={openTree}>
-        <Tree kind="starfruit" position={FARM.tree} scale={1.15} fruit={treeProgress(farm?.trees, "tree_starfruit", clock())} />
+        <Tree
+          kind="starfruit"
+          position={FARM.tree}
+          scale={1.15}
+          fruit={treeProgress(farm?.trees, "tree_starfruit", clock())}
+        />
       </group>
     </>
   );
@@ -127,10 +168,22 @@ const MLamps = memo(Lamps);
 const MPond = memo(PondWater);
 
 // Bọc chuồng để bấm vào mở bảng chuồng; stopPropagation để mặt đất không nhận cú bấm đi tới
-function BarnClick({ bridge, barn, children }: { bridge: GameBridge; barn: "CHICKEN" | "COW" | "PIG"; children: ReactNode }) {
+function BarnClick({
+  bridge,
+  barn,
+  children,
+}: {
+  bridge: GameBridge;
+  barn: "CHICKEN" | "COW" | "PIG";
+  children: ReactNode;
+}) {
   return (
     <group
-      onClick={(e) => { e.stopPropagation(); document.body.style.cursor = ""; bridge.emit({ type: "openBarn", barn }); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "";
+        bridge.emit({ type: "openBarn", barn });
+      }}
       onPointerOver={() => (document.body.style.cursor = "pointer")}
       onPointerOut={() => (document.body.style.cursor = "")}
     >
@@ -139,16 +192,28 @@ function BarnClick({ bridge, barn, children }: { bridge: GameBridge; barn: "CHIC
   );
 }
 
-// Luồng sáng "Ra Phố" ở ngõ: bên phải cổng, cách Anh Tín (x 5,5) ~8 m để đứng nói chuyện với NPC không bị hút ra phố
-const FARM_PORTAL: [number, number] = [14, 21.5];
-// Về từ phố: đứng cạnh luồng sáng, quay mặt về phía cổng vườn
-const FARM_RETURN: [number, number] = [10.5, 21.5];
+// Luồng sáng "Ra Phố" đặt ngay lòng cổng sắt hai cột trắng đối diện ngõ (x = 18.26, z = 25.1)
+const FARM_PORTAL: [number, number] = [CITY_GATE.x, CITY_GATE.z - 0.1];
+// Về từ phố: đứng trên ngõ trước cổng sắt, ngoài ARM_R (3.5 m) để không bị hút ngược ra phố
+const FARM_RETURN: [number, number] = [CITY_GATE.x, 21.0];
 
 /**
  * Nắng + bóng đổ. Ở phố bản đồ dài 600 m nên khung bóng ±20 m đi theo người chơi; trong vườn giữ cố định quanh vườn
  * như cũ (vườn vừa khung, bóng không trôi khi đi).
  */
-function Sun({ follow, sun, color, intensity, shadow }: { follow: boolean; sun: [number, number, number]; color: string; intensity: number; shadow: number }) {
+function Sun({
+  follow,
+  sun,
+  color,
+  intensity,
+  shadow,
+}: {
+  follow: boolean;
+  sun: [number, number, number];
+  color: string;
+  intensity: number;
+  shadow: number;
+}) {
   const light = useRef<THREE.DirectionalLight>(null);
   const playerPos = usePlayerPos();
   const scene = useThree((s) => s.scene);
@@ -189,16 +254,46 @@ function Sun({ follow, sun, color, intensity, shadow }: { follow: boolean; sun: 
 function GuardDogMesh({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation-y={0.4}>
-      <mesh position={[0, 0.26, 0]} castShadow><boxGeometry args={[0.32, 0.28, 0.56]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
-      <mesh position={[0, 0.44, 0.28]} castShadow><boxGeometry args={[0.26, 0.24, 0.26]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
-      <mesh position={[0, 0.39, 0.43]} castShadow><boxGeometry args={[0.14, 0.12, 0.12]} /><meshStandardMaterial color="#3b2c20" roughness={0.7} /></mesh>
-      <mesh position={[-0.1, 0.57, 0.24]} castShadow><boxGeometry args={[0.07, 0.12, 0.07]} /><meshStandardMaterial color="#7a4c25" roughness={0.85} /></mesh>
-      <mesh position={[0.1, 0.57, 0.24]} castShadow><boxGeometry args={[0.07, 0.12, 0.07]} /><meshStandardMaterial color="#7a4c25" roughness={0.85} /></mesh>
-      <mesh position={[0, 0.34, -0.32]} rotation-x={0.6} castShadow><boxGeometry args={[0.07, 0.07, 0.24]} /><meshStandardMaterial color="#b57a42" roughness={0.85} /></mesh>
-      <mesh position={[-0.1, 0.09, 0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
-      <mesh position={[0.1, 0.09, 0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
-      <mesh position={[-0.1, 0.09, -0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
-      <mesh position={[0.1, 0.09, -0.18]} castShadow><boxGeometry args={[0.08, 0.18, 0.08]} /><meshStandardMaterial color="#9a6434" roughness={0.85} /></mesh>
+      <mesh position={[0, 0.26, 0]} castShadow>
+        <boxGeometry args={[0.32, 0.28, 0.56]} />
+        <meshStandardMaterial color="#b57a42" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.44, 0.28]} castShadow>
+        <boxGeometry args={[0.26, 0.24, 0.26]} />
+        <meshStandardMaterial color="#b57a42" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.39, 0.43]} castShadow>
+        <boxGeometry args={[0.14, 0.12, 0.12]} />
+        <meshStandardMaterial color="#3b2c20" roughness={0.7} />
+      </mesh>
+      <mesh position={[-0.1, 0.57, 0.24]} castShadow>
+        <boxGeometry args={[0.07, 0.12, 0.07]} />
+        <meshStandardMaterial color="#7a4c25" roughness={0.85} />
+      </mesh>
+      <mesh position={[0.1, 0.57, 0.24]} castShadow>
+        <boxGeometry args={[0.07, 0.12, 0.07]} />
+        <meshStandardMaterial color="#7a4c25" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.34, -0.32]} rotation-x={0.6} castShadow>
+        <boxGeometry args={[0.07, 0.07, 0.24]} />
+        <meshStandardMaterial color="#b57a42" roughness={0.85} />
+      </mesh>
+      <mesh position={[-0.1, 0.09, 0.18]} castShadow>
+        <boxGeometry args={[0.08, 0.18, 0.08]} />
+        <meshStandardMaterial color="#9a6434" roughness={0.85} />
+      </mesh>
+      <mesh position={[0.1, 0.09, 0.18]} castShadow>
+        <boxGeometry args={[0.08, 0.18, 0.08]} />
+        <meshStandardMaterial color="#9a6434" roughness={0.85} />
+      </mesh>
+      <mesh position={[-0.1, 0.09, -0.18]} castShadow>
+        <boxGeometry args={[0.08, 0.18, 0.08]} />
+        <meshStandardMaterial color="#9a6434" roughness={0.85} />
+      </mesh>
+      <mesh position={[0.1, 0.09, -0.18]} castShadow>
+        <boxGeometry args={[0.08, 0.18, 0.08]} />
+        <meshStandardMaterial color="#9a6434" roughness={0.85} />
+      </mesh>
     </group>
   );
 }
@@ -214,6 +309,7 @@ export const GameCanvas = memo(function GameCanvas({
   citySpawn,
   hasBicycle = false,
   hasDog = false,
+  selfPlayerId,
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
@@ -227,6 +323,7 @@ export const GameCanvas = memo(function GameCanvas({
   citySpawn?: { x: number; y: number };
   hasBicycle?: boolean;
   hasDog?: boolean;
+  selfPlayerId?: string;
 }) {
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
   const [wasCity, setWasCity] = useState(false);
@@ -271,15 +368,35 @@ export const GameCanvas = memo(function GameCanvas({
       }}
     >
       {/* Sương bắt từ 45 m: vườn hàng xóm và dải phố xa nhạt dần thành bóng xanh xám (phối cảnh khí quyển) */}
+      <color attach="background" args={[L.fog]} />
       <fog attach="fog" args={[L.fog, 45, 240]} />
       <Sky sun={L.sun} night={L.night} />
       {/* Trời xanh lạnh rọi vùng bóng, nắng ấm từ mặt trời: tách sáng-tối như cảnh thật */}
       <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
-      <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} />
+      <Sun
+        follow={place === "city"}
+        sun={L.sun}
+        color={L.color}
+        intensity={L.intensity}
+        shadow={Q.shadow}
+      />
       {place === "city" ? (
         <>
-          <City bridge={bridge} night={night} maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24} />
-          <MPlayer key="city" mode="city" hasBicycle={hasBicycle} spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined} appearance={appearance} outfit={outfit} bridge={bridge} />
+          <City
+            bridge={bridge}
+            night={night}
+            maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
+          />
+          <MPlayer
+            key="city"
+            mode="city"
+            hasBicycle={hasBicycle}
+            spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
+            appearance={appearance}
+            outfit={outfit}
+            bridge={bridge}
+            selfPlayerId={selfPlayerId}
+          />
         </>
       ) : (
         <>
@@ -288,14 +405,28 @@ export const GameCanvas = memo(function GameCanvas({
           <MLamps night={night} />
           <MPond reflect={quality !== "Thấp"} night={night} />
           <MHouse position={FARM.house} level={houseLevel} />
-          <BarnClick bridge={bridge} barn="CHICKEN"><MCoop position={FARM.coop} /></BarnClick>
-          <BarnClick bridge={bridge} barn="COW"><MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} /></BarnClick>
-          <BarnClick bridge={bridge} barn="PIG"><MBarn kind="pig" position={FARM.pigSty} /></BarnClick>
+          <BarnClick bridge={bridge} barn="CHICKEN">
+            <MCoop position={FARM.coop} />
+          </BarnClick>
+          <BarnClick bridge={bridge} barn="COW">
+            <MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} />
+          </BarnClick>
+          <BarnClick bridge={bridge} barn="PIG">
+            <MBarn kind="pig" position={FARM.pigSty} />
+          </BarnClick>
           <MNpcs bridge={bridge} night={night} />
           {hasDog && <GuardDogMesh position={[-2.8, 0, 16.2]} />}
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
-          <MPlayer key="farm" spawn={wasCity ? FARM_RETURN : undefined} spawnYaw={wasCity ? -Math.PI / 2 : Math.PI} appearance={appearance} outfit={outfit} houseLevel={houseLevel} bridge={bridge} />
+          <MPlayer
+            key="farm"
+            spawn={wasCity ? FARM_RETURN : undefined}
+            spawnYaw={Math.PI}
+            appearance={appearance}
+            outfit={outfit}
+            houseLevel={houseLevel}
+            bridge={bridge}
+          />
         </>
       )}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}

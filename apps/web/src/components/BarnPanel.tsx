@@ -28,7 +28,7 @@ export function BarnPanel({ type, offset, onClose, onChanged, onError }: {
   const busyRef = useRef(false);
   const [now, setNow] = useState(() => Date.now() + offset);
   const owner = LIVESTOCK_CONFIG[type];
-  const species = (Object.values(LIVESTOCK_CONFIG)).filter((c) => barnOf(c) === type);
+  const species = (Object.values(LIVESTOCK_CONFIG)).filter((c) => barnOf(c) === type).sort((a, b) => a.unlockLevel - b.unlockLevel);
 
   const load = useCallback(async () => {
     try {

@@ -67,7 +67,7 @@ const LOOK: Record<string, { kind: Kind; fruit: P; leaf?: P }> = {
   sugarcane: { kind: "tall", fruit: "cane", leaf: "cane" },
   rose: { kind: "bush", fruit: "pink", leaf: "leafDark" },
 };
-const SOIL_TOP = 0.14;
+const SOIL_TOP = FARM.plotSoilTop;
 const PS = FARM.plotSize;
 const SCALE = 1.8 * (PS / 1.6); // 1 cây mỗi ô: cỡ cây theo cạnh ô (1,8 lần ở ô 1,6 m)
 
@@ -101,6 +101,34 @@ type CozyKey = keyof typeof COZY;
 // Mặt đất từng ô: 1 mặt phẳng dán texture đất vẽ tay nhìn thẳng từ trên, không đổ sáng sẵn (.img2threejs/soil/tex_*.png)
 type SoilKind = "tilled" | "wet" | "dry" | "dead";
 const SOIL_KINDS: SoilKind[] = ["tilled", "wet", "dry", "dead"];
+/** Viền đất bo góc, lượn nhẹ và tan vào nền cỏ thay vì cắt vuông theo texture. */
+function soilEdgeMask() {
+  const size = 256;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size - 0.5;
+      const v = (y + 0.5) / size - 0.5;
+      const radius = 0.14;
+      const qx = Math.abs(u) - (0.47 - radius);
+      const qy = Math.abs(v) - (0.47 - radius);
+      const roundedEdge = Math.hypot(Math.max(qx, 0), Math.max(qy, 0))
+        + Math.min(Math.max(qx, qy), 0) - radius;
+      const waviness = 0.014 * Math.sin(u * 31 + v * 9)
+        * Math.cos(v * 27 - u * 7)
+        + 0.006 * Math.sin(u * 83 + v * 61);
+      const fade = THREE.MathUtils.smoothstep(roundedEdge + waviness, -0.045, 0.005);
+      const value = Math.round((1 - fade) * 255);
+      const i = (y * size + x) * 4;
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
+      pixels[i + 3] = 255;
+    }
+  }
+  const mask = new THREE.DataTexture(pixels, size, size);
+  mask.magFilter = mask.minFilter = THREE.LinearFilter;
+  mask.needsUpdate = true;
+  return mask;
+}
 /** Héo = đất chết nứt mảng · đất ẩm = nâu sẫm · đang lớn mà khô = nứt chân chim · còn lại = đất tơi. */
 function soilKind(p: FarmPlotView, s: number): SoilKind {
   if (s === 4) return "dead";
@@ -109,9 +137,9 @@ function soilKind(p: FarmPlotView, s: number): SoilKind {
   if (s >= 0 && s < 3 && p.status === "GROWING") return "dry";
   return "tilled";
 }
-// Mặt đất vun: giữa ô gò lên ~1,5 cm, mép chìm xuống dưới mặt khối đất đắp (giấu mép, không trùng mặt nên khỏi chớp),
-// thêm u nần ngẫu nhiên → đất ụ lên khỏi bờ như luống vun thật, không phẳng như tấm gỗ. Xoay 90° theo ô cho đỡ lặp.
-const TILE_LIFT = 0.012;
+// Đất chỉ gồ nhẹ vài mm, tách khỏi nền để không chớp nhưng không che chân nhân vật.
+// Xoay 90° theo ô cho đỡ lặp.
+const TILE_LIFT = 0.003;
 const SOIL_GEO = (() => {
   const a = PS - 0.12,
     g = new THREE.PlaneGeometry(a, a, 28, 28).rotateX(-Math.PI / 2),
@@ -121,7 +149,7 @@ const SOIL_GEO = (() => {
     const x = pos.getX(i), z = pos.getZ(i);
     const e = Math.max(Math.abs(x), Math.abs(z)) / (a / 2); // 0 giữa → 1 mép
     const dome = 1 - e ** 3;
-    pos.setY(i, -0.03 + 0.045 * dome + bump(x, z) * 0.012 * dome);
+    pos.setY(i, -0.002 + 0.006 * dome + bump(x, z) * 0.002 * dome);
   }
   g.computeVertexNormals();
   return g;
@@ -129,16 +157,23 @@ const SOIL_GEO = (() => {
 function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
   // ?v: đổi số khi thay ảnh để trình duyệt không dùng ảnh cũ trong cache
   const tex = useTexture(SOIL_KINDS.map((n) => `/textures/soil/${n}.webp?v=3`));
+  const edgeMask = useMemo(soilEdgeMask, []);
+  useEffect(() => () => edgeMask.dispose(), [edgeMask]);
   const mats = useMemo(
     () =>
       tex.map((t, i) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;
         // dùng chính ảnh làm bump: chỗ tối (rãnh nứt, khe giữa cục đất) lõm xuống → mặt đất gồ ghề ăn sáng, không mịn phẳng
-        return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 6, roughness: SOIL_KINDS[i] === "wet" ? 0.6 : 1 });
+        return new THREE.MeshStandardMaterial({
+          map: t, bumpMap: t, bumpScale: 6,
+          roughness: SOIL_KINDS[i] === "wet" ? 0.6 : 1,
+          alphaMap: edgeMask, transparent: true, alphaTest: 0.02, depthWrite: false,
+        });
       }),
-    [tex],
+    [tex, edgeMask],
   );
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
   const groups = useMemo(() => {
     const g = new Map<SoilKind, THREE.Matrix4[]>();
     plots.forEach((p, i) => {

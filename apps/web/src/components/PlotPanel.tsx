@@ -67,7 +67,8 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
       harvestDueAt: dryHarvestDue(new Date(Date.now() + offset), CROPS_CONFIG[code]?.growSeconds ?? 60, CARE_CONFIG).toISOString(),
     });
   const EMPTY: Partial<FarmPlotView> = { status: "EMPTY", cropKey: null, plantedAt: null, harvestDueAt: null, hasWater: false, hasBug: false, hasWeed: false, fertilized: false };
-  const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0);
+  const seeds = items.filter((i) => i.code.startsWith("seed_") && i.quantity > 0)
+    .sort((a, b) => (CROPS_CONFIG[a.code]?.unlockLevel ?? Infinity) - (CROPS_CONFIG[b.code]?.unlockLevel ?? Infinity));
   const fertilizers = items.filter((i) => i.code.startsWith("fert_") && i.quantity > 0);
   const crop = plot.cropKey ? CROPS_CONFIG[plot.cropKey] : undefined;
   const status = { EMPTY: "Đất trống", GROWING: "Đang lớn", READY: "Chín rồi!", WITHERED: "Héo mất rồi" }[plot.status];

@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILDINGS,
+  CITY_DISTRICTS,
+  CITY_PARK,
+  CITY_SPACES,
   NPCS,
   OBSTACLES,
   PIER,
   POIS,
+  ROADS,
   SPAWN_POINT,
   WORLD_CONFIG,
+  CITY_TREES,
+  CITY_SCENERY,
+  STREET_LAMPS,
   ZONES,
   distance,
+  findCityRoute,
   isNearPoi,
+  isOnRoad,
   isPathWalkable,
   isWalkable,
+  routeLength,
   zoneAt,
   type Rect,
 } from "../src/world";
@@ -20,11 +30,110 @@ import {
 const gate = POIS.find((p) => p.code === "cong_xom_vuon")!.at;
 
 describe("Bản đồ P1 (task 53, PD-03)", () => {
+  it("sân công cộng và công viên được dành riêng, không bị nhà chiếm đất", () => {
+    const overlaps = (a: Rect, b: Rect) =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const space of [
+      ...CITY_SPACES,
+      { code: "cong_vien", rect: CITY_PARK },
+    ]) {
+      for (const building of BUILDINGS) {
+        expect(
+          overlaps(space.rect, building.rect),
+          JSON.stringify({ space, building }),
+        ).toBe(false);
+      }
+    }
+    expect(new Set(CITY_SPACES.map((space) => space.code)).size).toBe(
+      CITY_SPACES.length,
+    );
+    expect(new Set(CITY_DISTRICTS.map((district) => district.code)).size).toBe(
+      CITY_DISTRICTS.length,
+    );
+  });
+
+  it("hai sân chung có lối vào qua hẻm và tìm được đường từ cổng", () => {
+    for (const code of ["san_chung_tay", "san_chung_dong"]) {
+      const space = CITY_SPACES.find((s) => s.code === code)!;
+      const target = {
+        x: space.rect.x + space.rect.w / 2,
+        y: space.rect.y + space.rect.h / 2,
+      };
+      const route = findCityRoute(SPAWN_POINT, target);
+      expect(isWalkable(target)).toBe(true);
+      for (let i = 1; i < route.length; i++)
+        expect(isPathWalkable(route[i - 1]!, route[i]!), code).toBe(true);
+    }
+  });
+
+  it("mọi nhánh đường nối vào mạng chính, không có đoạn hẻm cô lập", () => {
+    const touches = (a: Rect, b: Rect) =>
+      a.x <= b.x + b.w &&
+      b.x <= a.x + a.w &&
+      a.y <= b.y + b.h &&
+      b.y <= a.y + a.h;
+    const reached = new Set([0]);
+    const pending = [0];
+    while (pending.length) {
+      const current = ROADS[pending.pop()!]!;
+      ROADS.forEach((road, index) => {
+        if (!reached.has(index) && touches(current, road)) {
+          reached.add(index);
+          pending.push(index);
+        }
+      });
+    }
+    expect(reached.size).toBe(ROADS.length);
+  });
+
+  it("nhà chừa lòng đường và tim mỗi nhánh đường đi thông suốt", () => {
+    for (const road of ROADS) {
+      for (const building of BUILDINGS) {
+        const b = building.rect;
+        expect(
+          b.x < road.x + road.w &&
+            road.x < b.x + b.w &&
+            b.y < road.y + road.h &&
+            road.y < b.y + b.h,
+          JSON.stringify({ road, building }),
+        ).toBe(false);
+      }
+      const horizontal = road.w > road.h;
+      expect(
+        isPathWalkable(
+          {
+            x: road.x + (horizontal ? 0.5 : road.w / 2),
+            y: road.y + (horizontal ? road.h / 2 : 0.5),
+          },
+          {
+            x: road.x + road.w - (horizontal ? 0.5 : road.w / 2),
+            y: road.y + road.h - (horizontal ? road.h / 2 : 0.5),
+          },
+        ),
+        JSON.stringify(road),
+      ).toBe(true);
+    }
+  });
+
+  it("A* vẫn tới mọi POI P1 bằng các đoạn hợp lệ sau khi đổi quy hoạch", () => {
+    for (const poi of POIS.filter((p) => p.phase !== 2)) {
+      const route = findCityRoute(SPAWN_POINT, poi.at);
+      expect(route[0]).toEqual(SPAWN_POINT);
+      expect(route.at(-1)).toEqual(poi.at);
+      for (let i = 1; i < route.length; i++) {
+        expect(isPathWalkable(route[i - 1]!, route[i]!), poi.code).toBe(true);
+      }
+    }
+  });
+
   it("điểm dùng hằng ngày ≤ 160 m, mọi POI P1 ≤ 400 m tính từ Cổng", () => {
+    expect(WORLD_CONFIG.dailyMaxDistance).toBe(160);
+    expect(WORLD_CONFIG.poiMaxDistance).toBe(400);
     for (const p of POIS.filter((p) => p.phase !== 2)) {
       const d = distance(gate, p.at);
       expect(d, p.code).toBeLessThanOrEqual(WORLD_CONFIG.poiMaxDistance);
-      if (p.daily) expect(d, p.code).toBeLessThanOrEqual(WORLD_CONFIG.dailyMaxDistance);
+      if (p.daily)
+        expect(d, p.code).toBeLessThanOrEqual(WORLD_CONFIG.dailyMaxDistance);
     }
   });
 
@@ -41,7 +150,11 @@ describe("Bản đồ P1 (task 53, PD-03)", () => {
     expect(new Set(POIS.map((p) => p.code)).size).toBe(POIS.length);
     expect(new Set(NPCS.map((n) => n.code)).size).toBe(NPCS.length);
     for (const n of NPCS)
-      for (const s of n.schedule) expect(POIS.some((p) => p.code === s.poi), n.code).toBe(true);
+      for (const s of n.schedule)
+        expect(
+          POIS.some((p) => p.code === s.poi),
+          n.code,
+        ).toBe(true);
   });
 
   it("2 zone liền nhau phủ kín chiều ngang bản đồ, ra mép là không đi được", () => {
@@ -61,36 +174,90 @@ describe("Bản đồ P1 (task 53, PD-03)", () => {
   });
 
   it("không đi xuyên qua vật cản mỏng (isPathWalkable lấy mẫu 0,25 m)", () => {
-    // Gốc cây / cột đèn mỏng < 1 m: đứng bên này đi thẳng sang bên kia phải bị chặn
-    expect(isPathWalkable({ x: 244, y: 96.5 }, { x: 244, y: 98.7 })).toBe(false);
+    const lamp = STREET_LAMPS[0]!;
+    expect(
+      isPathWalkable(
+        { x: lamp.x, y: lamp.y - 0.8 },
+        { x: lamp.x, y: lamp.y + 0.8 },
+      ),
+    ).toBe(false);
     expect(isPathWalkable({ x: 200, y: 140 }, { x: 200, y: 142 })).toBe(true);
   });
 
+  it("cây trang trí tạm ẩn không để lại collider vô hình; vẫn giữ tọa độ để phục hồi", () => {
+    expect(CITY_SCENERY.treesEnabled).toBe(false);
+    expect(CITY_TREES.length).toBeGreaterThan(0);
+    expect(isPathWalkable({ x: 244, y: 96.5 }, { x: 244, y: 98.7 })).toBe(true);
+  });
+
   it("nhà không đè lên nhau, POI nào có nhà đúng 1 nhà", () => {
-    const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    BUILDINGS.forEach((a, i) => BUILDINGS.slice(i + 1).forEach((b) => expect(overlap(a.rect, b.rect), JSON.stringify([a, b])).toBe(false)));
-    for (const b of BUILDINGS.filter((b) => b.poi)) expect(POIS.some((p) => p.code === b.poi), b.poi).toBe(true);
+    const overlap = (a: Rect, b: Rect) =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    BUILDINGS.forEach((a, i) =>
+      BUILDINGS.slice(i + 1).forEach((b) =>
+        expect(overlap(a.rect, b.rect), JSON.stringify([a, b])).toBe(false),
+      ),
+    );
+    for (const b of BUILDINGS.filter((b) => b.poi))
+      expect(
+        POIS.some((p) => p.code === b.poi),
+        b.poi,
+      ).toBe(true);
   });
 
   it("từ điểm xuất hiện đi bộ tới được mọi POI, đầu cầu câu và qua cả 2 zone", () => {
     // loang lưới 1 m từ SPAWN_POINT: POI bị nhà bao kín thì test này bắt được, test "đứng được" thì không
-    const W = WORLD_CONFIG.width, H = WORLD_CONFIG.height;
+    const W = WORLD_CONFIG.width,
+      H = WORLD_CONFIG.height;
     const seen = new Uint8Array(W * H);
     const queue = [Math.floor(SPAWN_POINT.x) + Math.floor(SPAWN_POINT.y) * W];
     seen[queue[0]!] = 1;
     while (queue.length) {
       const c = queue.pop()!;
-      const x = c % W, y = Math.floor(c / W);
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+      const x = c % W,
+        y = Math.floor(c / W);
+      for (const [nx, ny] of [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ] as const) {
         const n = nx + ny * W;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[n] || !isWalkable({ x: nx + 0.5, y: ny + 0.5 })) continue;
+        if (
+          nx < 0 ||
+          ny < 0 ||
+          nx >= W ||
+          ny >= H ||
+          seen[n] ||
+          !isWalkable({ x: nx + 0.5, y: ny + 0.5 })
+        )
+          continue;
         seen[n] = 1;
         queue.push(n);
       }
     }
-    const reach = (p: { x: number; y: number }) => seen[Math.floor(p.x) + Math.floor(p.y) * W] === 1;
+    const reach = (p: { x: number; y: number }) =>
+      seen[Math.floor(p.x) + Math.floor(p.y) * W] === 1;
     for (const p of POIS) expect(reach(p.at), p.code).toBe(true);
     expect(reach({ x: PIER.x + 2, y: 159 })).toBe(true);
     expect(reach({ x: 300, y: 104 })).toBe(true);
+  });
+
+  it("findCityRoute bám đường (ROADS), né vật cản và tính đúng routeLength", () => {
+    const tiemMay = POIS.find((p) => p.code === "tiem_may")!.at;
+    const route = findCityRoute(SPAWN_POINT, tiemMay);
+    expect(route.length).toBeGreaterThanOrEqual(3);
+    expect(route[0]).toEqual(SPAWN_POINT);
+    expect(route[route.length - 1]).toEqual(tiemMay);
+    for (let i = 1; i < route.length; i++) {
+      expect(isPathWalkable(route[i - 1]!, route[i]!)).toBe(true);
+    }
+    const midPointsOnRoad = route
+      .slice(1, -1)
+      .filter((p) => isOnRoad(p)).length;
+    expect(midPointsOnRoad).toBeGreaterThanOrEqual(2);
+    expect(routeLength(route)).toBeGreaterThanOrEqual(
+      distance(SPAWN_POINT, tiemMay),
+    );
   });
 });

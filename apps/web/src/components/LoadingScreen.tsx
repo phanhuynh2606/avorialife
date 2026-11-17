@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { GiAlert, GiLightBulb } from "./icons";
 
 // Mẹo xoay vòng trong lúc chờ: vừa đỡ sốt ruột vừa dạy luật chơi
 const TIPS = [
-  "Giữ Shift để chạy nhanh gấp đôi.",
+  "Giữ phím Shift khi đi bộ để chạy nhanh hơn.",
   "Nhớ tưới nước, bắt sâu, làm cỏ để cây khỏe nhé!",
   "Mua hạt giống ở Chú Sáu ngoài ngõ, bán nông sản cho Anh Tín.",
-  "Cây khế trước nhà ra quả theo lứa, chín là hái được.",
+  "Bước vào cổng sắt ngoài ngõ để ra Phố gặp mọi người.",
   "Bấm E khi đứng gần ô đất hoặc NPC để thao tác nhanh.",
 ];
 
@@ -42,7 +43,9 @@ export function LoadingScreen({
         <img className="ls-logo" src="/brand/official.webp" alt="Avoria Life" />
         {error ? (
           <div className="ls-err">
-            <span>⚠️ {error}</span>
+            <span className="ls-err-msg">
+              <GiAlert aria-hidden /> {error}
+            </span>
             <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
               {onRetry && (
                 <button type="button" className="gp-big" onClick={onRetry}>
@@ -63,7 +66,8 @@ export function LoadingScreen({
               <span>{label}</span>
             </div>
             <p className="ls-tip" key={tip}>
-              💡 {TIPS[tip]}
+              <GiLightBulb aria-hidden />
+              <span>{TIPS[tip]}</span>
             </p>
           </>
         )}

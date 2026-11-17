@@ -50,7 +50,7 @@ export function BatchBar({
   const empty = plots.filter((p) => p.status === "EMPTY");
   const seeds = items.filter(
     (i) => i.code.startsWith("seed_") && i.quantity > 0,
-  );
+  ).sort((a, b) => (CROPS_CONFIG[a.code]?.unlockLevel ?? Infinity) - (CROPS_CONFIG[b.code]?.unlockLevel ?? Infinity));
   if (!ready.length && !needCare.length && !empty.length) return null;
 
   // vẽ trước lên các ô rồi gửi lô chạy nền; server dừng giữa chừng (hết Thể lực…) thì lần tải lại hoàn về dữ liệu thật

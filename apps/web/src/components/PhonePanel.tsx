@@ -1,84 +1,511 @@
 "use client";
 
-import React, { useState } from "react";
-import { GamePanel } from "./ui";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  POIS,
+  SPAWN_POINT,
+  WORLD_CONFIG,
+  ZONES,
+  distance,
+  findCityRoute,
+  routeLength,
+  type PoiDef,
+} from "@avoria/game-config";
+import type { GameBridge } from "@avoria/game-client/bridge";
+import { CityMap2D, POI_IMAGES, formatWalkBikeEta } from "./CityPoiNav";
+import { Icon } from "./icons";
+import { useEscape } from "./ui";
 
 export type PhoneApp =
-  | "seeds"
-  | "sell"
-  | "orders"
-  | "friends"
-  | "mail"
-  | "map"
-  | "events";
+  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events";
 
-const APPS: { id: PhoneApp; icon: string; label: string; desc: string }[] = [
-  { id: "seeds", icon: "🌱", label: "Hạt Giống", desc: "Mua hạt & phân bón" },
-  { id: "sell", icon: "🧺", label: "Thu Mua", desc: "Bán nông sản cho Anh Tín" },
-  { id: "orders", icon: "📦", label: "Đơn Hàng", desc: "Giao đơn lấy Xu & XP" },
-  { id: "friends", icon: "🤝", label: "Bạn Bè", desc: "Thăm vườn, kết bạn" },
-  { id: "mail", icon: "✉️", label: "Hộp Thư", desc: "Nhận thư & quà" },
-  { id: "map", icon: "🗺️", label: "Bản Đồ", desc: "Tìm đường ngoài phố" },
-  { id: "events", icon: "🎉", label: "Sự Kiện", desc: "Tin tức & hoạt động" },
+type AppSpec = {
+  id: PhoneApp;
+  icon: () => React.ReactNode;
+  tone: string;
+  label: string;
+};
+
+const HOME_APPS: AppSpec[] = [
+  {
+    id: "seeds",
+    icon: () => <Icon.appSeeds />,
+    tone: "ph-t-green",
+    label: "Hạt Giống",
+  },
+  {
+    id: "sell",
+    icon: () => <Icon.appSell />,
+    tone: "ph-t-gold",
+    label: "Thu Mua",
+  },
+  {
+    id: "orders",
+    icon: () => <Icon.appOrders />,
+    tone: "ph-t-amber",
+    label: "Đơn Hàng",
+  },
+  {
+    id: "events",
+    icon: () => <Icon.appEvents />,
+    tone: "ph-t-purple",
+    label: "Sự Kiện",
+  },
 ];
 
-/** Điện thoại trong game: gom 7 app dùng từ xa ở mọi nơi. */
+const DOCK_APPS: AppSpec[] = [
+  {
+    id: "friends",
+    icon: () => <Icon.appFriends />,
+    tone: "ph-t-blue",
+    label: "Bạn Bè",
+  },
+  {
+    id: "mail",
+    icon: () => <Icon.appMail />,
+    tone: "ph-t-rose",
+    label: "Hộp Thư",
+  },
+  {
+    id: "map",
+    icon: () => <Icon.map />,
+    tone: "ph-t-teal",
+    label: "Bản Đồ",
+  },
+];
+
+function getVnClock() {
+  const h = (Date.now() / 3_600_000 + 7) % 24;
+  return {
+    text: `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`,
+    night: h < 5.5 || h >= 18.5,
+  };
+}
+
+/**
+ * Điện thoại iPhone 18 Pro Max trong game:
+ * - Khung thon tỉ lệ Pro Max, chặn bấm ra ngoài bị tắt (chỉ đóng bằng nút ✕, thanh Home bar hoặc Esc).
+ * - Tích hợp trực tiếp App Bản Đồ ("Avoria Maps") ngay trong màn hình iPhone, có nút phóng to sang Bản đồ lớn.
+ */
 export function PhonePanel({
   onClose,
   onOpenApp,
+  badges,
+  bridge,
+  inCity = false,
+  level = 1,
+  initialPos = SPAWN_POINT,
+  targetCode = null,
+  onTargetCodeChange,
+  onNotice,
 }: {
   onClose: () => void;
   onOpenApp: (app: PhoneApp) => void;
+  badges?: Partial<Record<PhoneApp, number>>;
+  bridge?: GameBridge;
+  inCity?: boolean;
+  level?: number;
+  initialPos?: { x: number; y: number };
+  targetCode?: string | null;
+  onTargetCodeChange?: (code: string | null) => void;
+  onNotice?: (msg: string) => void;
 }) {
-  const [eventNotice, setEventNotice] = useState(false);
+  const [screen, setScreen] = useState<"home" | "map">("home");
+  const [page, setPage] = useState(0);
+  const [mapMode, setMapMode] = useState<"near" | "all">("near");
+  const [selectedCode, setSelectedCode] = useState("cong_xom_vuon");
+  const [pos, setPos] = useState({
+    x: initialPos.x,
+    y: initialPos.y,
+    heading: 0,
+  });
+
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    x: number;
+    scrollLeft: number;
+    moved: boolean;
+  } | null>(null);
+  useEscape(onClose);
+  const clock = getVnClock();
+
+  useEffect(() => {
+    setPos((p) => ({ ...p, x: initialPos.x, y: initialPos.y }));
+  }, [initialPos.x, initialPos.y]);
+
+  useEffect(() => {
+    if (!bridge) return;
+    return bridge.onEvent((ev) => {
+      if (ev.type === "cityMove") {
+        setPos({ x: ev.x, y: ev.y, heading: ev.heading });
+      }
+    });
+  }, [bridge]);
+
+  const goPage = (idx: number) => {
+    const el = pagerRef.current;
+    if (!el) return;
+    el.scrollTo({ left: idx * el.clientWidth, behavior: "smooth" });
+    setPage(idx);
+  };
+
+  const openApp = (id: PhoneApp) => {
+    if (dragRef.current?.moved) return;
+    if (id === "events") {
+      goPage(1);
+      return;
+    }
+    if (id === "map") {
+      setScreen("map");
+      return;
+    }
+    onOpenApp(id);
+  };
+
+  const target = targetCode
+    ? (POIS.find((p) => p.code === targetCode) ?? null)
+    : null;
+  const selected =
+    POIS.find((p) => p.code === selectedCode) ?? target ?? POIS[0]!;
+
+  const posKeyX = Math.round(pos.x);
+  const posKeyY = Math.round(pos.y);
+
+  const route = useMemo(() => {
+    if (!target || screen !== "map") return [];
+    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at);
+  }, [target, screen, posKeyX, posKeyY]);
+
+  const previewRoute = useMemo(() => {
+    if (screen !== "map") return [];
+    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at);
+  }, [screen, selected, posKeyX, posKeyY]);
+
+  const nearbyList = useMemo(
+    () => [...POIS].sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
+    [pos],
+  );
+
+  const selectedDist =
+    previewRoute.length >= 2
+      ? Math.round(routeLength(previewRoute))
+      : Math.round(distance(pos, selected.at));
+
+  const routeFromPhone = (poi: PoiDef) => {
+    setSelectedCode(poi.code);
+    if (!inCity) {
+      onNotice?.("Bước qua cổng sắt ngoài ngõ để ra Phố và bật dẫn đường");
+      return;
+    }
+    onTargetCodeChange?.(targetCode === poi.code ? null : poi.code);
+  };
 
   return (
-    <GamePanel title="Điện thoại" icon={<span>📱</span>} onClose={onClose}>
-      <div className="gpn-qlist">
-        {eventNotice && (
-          <div className="gpn-fcard">
-            <div className="gpn-finfo">
-              <strong>Sự kiện</strong>
-              <small>Chưa có sự kiện đang diễn ra (sắp mở).</small>
-            </div>
-          </div>
-        )}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(135px, 1fr))",
-            gap: 8,
-          }}
+    <div className="gpn-overlay">
+      <section
+        className="ph-frame"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Điện thoại iPhone 18 Pro Max"
+      >
+        <span className="ph-side-btn ph-vol-up" aria-hidden />
+        <span className="ph-side-btn ph-vol-dn" aria-hidden />
+        <span className="ph-side-btn ph-pwr" aria-hidden />
+
+        <button
+          type="button"
+          className="ph-close"
+          onClick={onClose}
+          aria-label="Đóng"
         >
-          {APPS.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              className="gpn-btn"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                gap: 4,
-                padding: "10px 12px",
-                textAlign: "left",
-              }}
-              onClick={() => {
-                if (app.id === "events") {
-                  setEventNotice(true);
-                  return;
-                }
-                onOpenApp(app.id);
-              }}
-            >
-              <span style={{ fontSize: 18 }}>
-                {app.icon} <b>{app.label}</b>
+          ✕
+        </button>
+
+        <div className="ph-bezel">
+          <div className="ph-screen">
+            <div className="ph-top-bar num">
+              <span className="ph-time">{clock.text}</span>
+              <span className="ph-island" aria-hidden>
+                <i className="ph-cam" />
               </span>
-              <small style={{ opacity: 0.8 }}>{app.desc}</small>
-            </button>
-          ))}
+              <span className="ph-sig">
+                5G <i className="ph-bat" />
+              </span>
+            </div>
+
+            {screen === "map" ? (
+              <div className="ph-map-app">
+                <div className="ph-map-head">
+                  <button
+                    type="button"
+                    className="ph-map-back"
+                    onClick={() => setScreen("home")}
+                  >
+                    ‹ Về
+                  </button>
+                  <b>Avoria Maps</b>
+                  <button
+                    type="button"
+                    className="ph-map-exp"
+                    onClick={() => onOpenApp("map")}
+                    title="Phóng to toàn màn hình"
+                    aria-label="Phóng to bản đồ"
+                  >
+                    ⤢
+                  </button>
+                </div>
+
+                <div className="ph-map-view">
+                  <CityMap2D
+                    center={
+                      mapMode === "near"
+                        ? selected.at
+                        : {
+                            x: WORLD_CONFIG.width / 2,
+                            y: WORLD_CONFIG.height / 2,
+                          }
+                    }
+                    zoom={mapMode === "near" ? 2.5 : 1}
+                    aspect={260 / 185}
+                    pos={pos}
+                    target={target}
+                    selected={selected}
+                    route={route}
+                    previewRoute={previewRoute}
+                    level={level}
+                    interactive
+                    showPoiArt
+                    pinScale={1.35}
+                    onPickPoi={(p) => setSelectedCode(p.code)}
+                  />
+                  <button
+                    type="button"
+                    className="ph-map-mode"
+                    onClick={() =>
+                      setMapMode((m) => (m === "near" ? "all" : "near"))
+                    }
+                  >
+                    {mapMode === "near" ? "Quanh tôi" : "Toàn khu"}
+                  </button>
+                </div>
+
+                <div className="ph-map-card">
+                  {POI_IMAGES[selected.code] && (
+                    <img
+                      src={POI_IMAGES[selected.code]}
+                      alt=""
+                      className="ph-map-thumb"
+                      draggable={false}
+                    />
+                  )}
+                  <div className="ph-map-meta">
+                    <strong>{selected.name}</strong>
+                    <small className="num">
+                      {ZONES[selected.zoneId].name} · {selectedDist} m (
+                      {formatWalkBikeEta(selectedDist, level)})
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className={`ph-map-go${target?.code === selected.code ? " stop" : ""}`}
+                    onClick={() => routeFromPhone(selected)}
+                  >
+                    {target?.code === selected.code ? "Dừng" : "Chỉ đường"}
+                  </button>
+                </div>
+
+                <div className="ph-map-list">
+                  {nearbyList.map((p) => {
+                    const img = POI_IMAGES[p.code];
+                    const d = Math.round(distance(pos, p.at));
+                    const active = selected.code === p.code;
+                    return (
+                      <button
+                        key={p.code}
+                        type="button"
+                        className={`ph-map-row${active ? " active" : ""}`}
+                        onClick={() => {
+                          setSelectedCode(p.code);
+                          setMapMode("near");
+                        }}
+                      >
+                        {img && <img src={img} alt="" draggable={false} />}
+                        <span>{p.name}</span>
+                        <small className="num">{d} m</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  ref={pagerRef}
+                  className="ph-pager"
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    if (el.clientWidth > 0) {
+                      setPage(Math.round(el.scrollLeft / el.clientWidth));
+                    }
+                  }}
+                  onPointerDown={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    dragRef.current = {
+                      x: e.clientX,
+                      scrollLeft: e.currentTarget.scrollLeft,
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    const d = dragRef.current;
+                    if (!d) return;
+                    const dx = e.clientX - d.x;
+                    if (Math.abs(dx) > 6) d.moved = true;
+                    if (d.moved) e.currentTarget.scrollLeft = d.scrollLeft - dx;
+                  }}
+                  onPointerUp={() => {
+                    const d = dragRef.current;
+                    if (d?.moved && pagerRef.current) {
+                      const el = pagerRef.current;
+                      goPage(
+                        Math.round(el.scrollLeft / Math.max(1, el.clientWidth)),
+                      );
+                    }
+                    setTimeout(() => {
+                      dragRef.current = null;
+                    }, 0);
+                  }}
+                  onPointerCancel={() => {
+                    dragRef.current = null;
+                  }}
+                >
+                  {/* Trang 1: Màn hình chính iOS */}
+                  <div className="ph-page">
+                    <div className="ph-widgets">
+                      <div className="ph-wcard">
+                        <span
+                          className={`ph-wic${clock.night ? " night" : ""}`}
+                        >
+                          {clock.night ? <Icon.moon /> : <Icon.sun />}
+                        </span>
+                        <strong>Xóm Vườn</strong>
+                        <small>{clock.night ? "Trời tối" : "Ban ngày"}</small>
+                      </div>
+                      <div className="ph-wcard">
+                        <span className="ph-wic sky">
+                          <Icon.tip />
+                        </span>
+                        <strong>Phím nhanh</strong>
+                        <small>E tương tác · Shift chạy</small>
+                      </div>
+                    </div>
+
+                    <div className="ph-grid">
+                      {HOME_APPS.map((app) => {
+                        const badge = badges?.[app.id] ?? 0;
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            className="ph-app"
+                            onClick={() => openApp(app.id)}
+                          >
+                            <span className={`ph-tile ${app.tone}`}>
+                              {app.icon()}
+                              {badge > 0 && <b className="ph-badge">{badge}</b>}
+                            </span>
+                            <strong>{app.label}</strong>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="ph-pill-nav"
+                      onClick={() => goPage(1)}
+                    >
+                      <span>Sự kiện & Mẹo chơi</span>
+                      <span aria-hidden>›</span>
+                    </button>
+                  </div>
+
+                  {/* Trang 2: Sự kiện & Mẹo nhanh */}
+                  <div className="ph-page">
+                    <div className="ph-event-card">
+                      <span className="ph-tile ph-t-purple">
+                        <Icon.appEvents />
+                      </span>
+                      <strong>Sự kiện Xóm Vườn</strong>
+                      <p>
+                        Hiện chưa có sự kiện nào đang diễn ra. Tính năng sẽ mở
+                        trong bản cập nhật sắp tới.
+                      </p>
+                    </div>
+
+                    <div className="ph-tips-card">
+                      <strong>Mẹo điều khiển</strong>
+                      <ul>
+                        <li>Phím E: Tương tác nhanh ô đất & NPC</li>
+                        <li>Giữ Shift: Chạy nhanh khi đi bộ</li>
+                        <li>Phím B: Lên / xuống xe đạp ngoài phố</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="ph-dots"
+                  role="tablist"
+                  aria-label="Trang điện thoại"
+                >
+                  {[0, 1].map((idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      role="tab"
+                      aria-selected={page === idx}
+                      aria-label={`Trang ${idx + 1}`}
+                      className={page === idx ? "active" : ""}
+                      onClick={() => goPage(idx)}
+                    />
+                  ))}
+                </div>
+
+                <div className="ph-dock">
+                  {DOCK_APPS.map((app) => {
+                    const badge = badges?.[app.id] ?? 0;
+                    return (
+                      <button
+                        key={app.id}
+                        type="button"
+                        className="ph-app dock"
+                        onClick={() => openApp(app.id)}
+                      >
+                        <span className={`ph-tile ${app.tone}`}>
+                          {app.icon()}
+                          {badge > 0 && <b className="ph-badge">{badge}</b>}
+                        </span>
+                        <strong>{app.label}</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              className="ph-home-bar"
+              onClick={screen === "map" ? () => setScreen("home") : onClose}
+              aria-label={
+                screen === "map" ? "Quay về màn hình chính" : "Đóng điện thoại"
+              }
+              title={screen === "map" ? "Màn hình chính" : "Đóng điện thoại"}
+            />
+          </div>
         </div>
-      </div>
-    </GamePanel>
+      </section>
+    </div>
   );
 }

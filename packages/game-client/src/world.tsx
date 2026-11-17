@@ -27,8 +27,7 @@ export type Light = {
   fog: string;
 };
 
-const NIGHT_FOG = new THREE.Color("#141c2c"),
-  NIGHT_SKY = new THREE.Color("#2a3a5c");
+const NIGHT_FOG = new THREE.Color("#141c2c");
 
 /**
  * Ánh sáng theo giờ thật VN, đủ 24h: mặt trời mọc 6h hướng đông (+x), lặn 18h; sát chân trời nắng cam, sương ấm.
@@ -43,14 +42,15 @@ export function lightAt(hour: number): Light {
   const night = Math.min(1, Math.max(0, -el / 0.25));
   const warm = new THREE.Color("#ffb070").lerp(new THREE.Color("#fff6e8"), Math.min(up * 1.6, 1));
   const fog = new THREE.Color("#f0c9a8").lerp(new THREE.Color("#d8ecf7"), Math.min(up * 1.8, 1)).lerp(NIGHT_FOG, night);
-  const sky = new THREE.Color("#bcd4f0").lerp(NIGHT_SKY, night);
+  // Màu nguồn sáng trời phải sáng hơn màu nền trời đêm; dùng màu nền tối làm light color sẽ nhân tối lần nữa.
+  const sky = new THREE.Color("#bcd4f0").lerp(new THREE.Color("#a6b9dc"), night);
   const moon = night > 0.5;
   return {
     // trăng mọc phía đông lúc tối: đặt đèn ở phía đối diện vị trí mặt trời đã lặn
     sun: moon ? [-Math.cos(a) * 30, Math.max(-el, 0.3) * 30, -10] : [Math.cos(a) * 30, up * 30, 10],
     color: moon ? "#9fb4e0" : `#${warm.getHexString()}`,
-    intensity: moon ? 0.45 : (0.6 + up * 2.4) * (1 - night),
-    hemi: (0.35 + up * 0.75) * (1 - night) + 0.22 * night,
+    intensity: moon ? 0.85 : (0.6 + up * 2.4) * (1 - night),
+    hemi: (0.35 + up * 0.75) * (1 - night) + 0.8 * night,
     hemiSky: `#${sky.getHexString()}`,
     night,
     fog: `#${fog.getHexString()}`,

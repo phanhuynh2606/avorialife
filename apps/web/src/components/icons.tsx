@@ -3,21 +3,57 @@
 
 function HudImg(src: string) {
   return function HudIcon({ className }: { className?: string }) {
-    return <img src={src} alt="" className={className ? `hud-img ${className}` : "hud-img"} draggable={false} />;
+    return (
+      <img
+        src={src}
+        alt=""
+        className={className ? `hud-img ${className}` : "hud-img"}
+        draggable={false}
+      />
+    );
   };
 }
 
 /** Ảnh nhỏ cỡ chữ (1,25em) chen trong chữ/nút, thay icon react-icons cũ. */
 function InlineImg(src: string) {
-  return function InlineIcon({ className }: { className?: string; "aria-hidden"?: boolean }) {
-    return <img src={src} alt="" aria-hidden className={className ? `li-img ${className}` : "li-img"} draggable={false} />;
+  return function InlineIcon({
+    className,
+  }: {
+    className?: string;
+    "aria-hidden"?: boolean;
+  }) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        className={className ? `li-img ${className}` : "li-img"}
+        draggable={false}
+      />
+    );
   };
 }
 /** Ký hiệu SVG nét đơn, màu theo chữ (currentColor), cỡ 1em. */
 function Glyph(d: string, fill = false) {
-  return function GlyphIcon({ className }: { className?: string; "aria-hidden"?: boolean }) {
+  return function GlyphIcon({
+    className,
+  }: {
+    className?: string;
+    "aria-hidden"?: boolean;
+  }) {
     return (
-      <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden className={className} fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        viewBox="0 0 24 24"
+        width="1em"
+        height="1em"
+        aria-hidden
+        className={className}
+        fill={fill ? "currentColor" : "none"}
+        stroke={fill ? "none" : "currentColor"}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d={d} />
       </svg>
     );
@@ -26,14 +62,27 @@ function Glyph(d: string, fill = false) {
 
 // Thay bộ Gi* (react-icons) bằng ảnh trong máy / SVG tự vẽ, giữ nguyên tên để các bảng không phải đổi chỗ dùng
 export const GiCheckMark = Glyph("M4 12.5l5 5L20 6.5");
+export const GiAlert = Glyph("M12 6.5v7M12 17.5h.01");
 export const GiPadlock = Glyph("M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z");
 export const GiCycle = Glyph("M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7");
-export const GiHearts = Glyph("M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z", true);
+export const GiHearts = Glyph(
+  "M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z",
+  true,
+);
 export const GiHouse = Glyph("M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10");
-export const GiSun = Glyph("M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4");
-export const GiMoon = Glyph("M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z", true);
-export const GiLightBulb = Glyph("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z");
-export const GiMagnifyingGlass = Glyph("M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5");
+export const GiSun = Glyph(
+  "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
+);
+export const GiMoon = Glyph(
+  "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z",
+  true,
+);
+export const GiLightBulb = Glyph(
+  "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z",
+);
+export const GiMagnifyingGlass = Glyph(
+  "M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16 16l5 5",
+);
 export const GiPresent = InlineImg("/icons/hud/btn_menu_gift.webp");
 export const GiTicket = InlineImg("/icons/hud/btn_menu_gift.webp");
 export const GiFarmer = InlineImg("/icons/hud/ui_find_friend.webp");
@@ -70,7 +119,15 @@ export const Icon = {
   mail: HudImg("/icons/hud/ui_mail.webp"),
   settings: HudImg("/icons/hud/btn_hud_settings.webp"),
   place: HudImg("/icons/hud/ui_map_pin_medal.webp"),
+  map: HudImg("/icons/hud/btn_hud_map.webp"),
   chat: HudImg("/icons/hud/ui_loa.webp"),
+  phone: HudImg("/icons/hud/btn_menu_phone.webp"),
+  appSeeds: HudImg("/icons/apps/app_seeds.webp"),
+  appSell: HudImg("/icons/apps/app_sell.webp"),
+  appOrders: HudImg("/icons/apps/app_orders.webp"),
+  appEvents: HudImg("/icons/apps/app_events.webp"),
+  appFriends: HudImg("/icons/apps/app_friends.webp"),
+  appMail: HudImg("/icons/apps/app_mail.webp"),
   avatar: HudImg("/icons/hud/mascot_be_ma.webp"),
   avatarFrame: HudImg("/icons/hud/ui_avatar_frame.webp"),
   sun: GiSun,

@@ -280,6 +280,8 @@ export const FARM = {
   plots: plotCenters,
   /** Cạnh ô đất (m). */
   plotSize: PLOT.size,
+  /** Mặt luống sát sân để nhân vật đứng ở Y=0 không bị che chân. */
+  plotSoilTop: 0.004,
 };
 
 const COLORS = {
@@ -407,23 +409,18 @@ function build(unlocked: number, houseLevel: number) {
   // Khe rào khu nhà thẳng trục cửa nhà, đúng chỗ ngõ gạch đi ra
   for (const [a, b, gaps] of innerFences(houseLevel)) fence(v(a[0], 0, a[1]), v(b[0], 0, b[1]), gaps);
 
-  // ── Ruộng: ô đã mở = đất nâu đắp cao viền đất sáng; ô chưa mở = cỏ viền mờ; ô kế tiếp cắm biển MUA
+  // ── Ruộng: ô đã mở là đất nâu sát sân, không viền cao; ô kế tiếp cắm biển MUA
   const half = PLOT.size / 2;
   plotCenters.forEach(([x, z], i) => {
-    if (i < unlocked) {
-      add("soil", box(PLOT.size - 0.16, 0.14, PLOT.size - 0.16), [x, 0.07, z], E(0, 0, 0), 0.05);
-      for (const s of [-1, 1]) {
-        add("rim", box(PLOT.size, 0.1, 0.08), [x, 0.05, z + s * (half - 0.04)], E(0, 0, 0), 0.04);
-        add("rim", box(0.08, 0.1, PLOT.size - 0.16), [x + s * (half - 0.04), 0.05, z], E(0, 0, 0), 0.04);
-      }
-    } else if (i === unlocked) {
+    // Ô đã mở do SoilLayer vẽ với viền mềm; không đặt đáy vuông lộ qua mask.
+    if (i === unlocked) {
       // ô mua được: viền gỗ nét đứt cắm sẵn chờ khai hoang (khác hẳn ô bỏ hoang)
       for (let t = -half + 0.1; t < half - 0.1; t += 0.3)
         for (const s of [-1, 1]) {
           add("woodLight", box(0.18, 0.06, 0.06), [x + t + 0.09, 0.03, z + s * (half - 0.04)], E(0, 0, 0), 0.04);
           add("woodLight", box(0.06, 0.06, 0.18), [x + s * (half - 0.04), 0.03, z + t + 0.09], E(0, 0, 0), 0.04);
         }
-    } else {
+    } else if (i > unlocked) {
       // ô chưa mua: bãi hoang cỏ mọc cao lẫn vài hòn đá, không viền gỗ
       for (let k = 0; k < 5; k++) {
         const gx = x + rnd() * PLOT.size * 0.8,

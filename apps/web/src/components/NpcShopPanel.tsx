@@ -125,8 +125,10 @@ export function NpcShopPanel({
       .finally(() => setLoading(false));
   }, [load, mockData]);
 
-  const seeds = useMemo(() => offers.filter(isSeedOffer), [offers]);
-  const ferts = useMemo(() => offers.filter((o) => !isSeedOffer(o)), [offers]);
+  const sortedOffers = useMemo(() => [...offers].sort((a, b) => a.unlockLevel - b.unlockLevel), [offers]);
+  const sortedFeed = useMemo(() => [...feed].sort((a, b) => a.unlockLevel - b.unlockLevel), [feed]);
+  const seeds = useMemo(() => sortedOffers.filter(isSeedOffer), [sortedOffers]);
+  const ferts = useMemo(() => sortedOffers.filter((o) => !isSeedOffer(o)), [sortedOffers]);
   const categories = useMemo(
     () =>
       [
@@ -363,7 +365,7 @@ export function NpcShopPanel({
             )
           ) : cat === "feed" ? (
             <div className="gpn-grid">
-              {feed.map((item) => {
+              {sortedFeed.map((item) => {
                 const code = feedCode(item);
                 return (
                   <ItemCard

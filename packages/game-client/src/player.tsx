@@ -9,12 +9,30 @@ import type { GameBridge } from "./bridge";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
-import { FARM_NPCS, WORLD_CONFIG, isWalkable } from "@avoria/game-config";
-import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
-import { FARM, FARM_BOUNDS, houseFootprint, innerFences, insidePond } from "./farm";
+import {
+  FARM_NPCS,
+  WORLD_CONFIG,
+  isWalkable,
+  type EmoteCode,
+} from "@avoria/game-config";
+import {
+  Character,
+  SAMPLE_LOOKS,
+  type Appearance,
+  type Outfit,
+} from "./character";
+import {
+  FARM,
+  FARM_BOUNDS,
+  houseFootprint,
+  innerFences,
+  insidePond,
+} from "./farm";
 import { coopHalfSize } from "./coop";
-import { LANE } from "./surroundings";
+import { CITY_GATE, LANE } from "./surroundings";
 import { SHOP_POLES } from "./shops";
+import { OverheadBubble } from "./speechBubble";
+import { citySurfaceHeight } from "./city-surface";
 
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
@@ -24,7 +42,9 @@ const { HW, HD } = FARM_BOUNDS,
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
   // NPC đứng yên (tiệm/lán sau lưng nằm ngoài mép ngõ nên vốn không đi tới được)
-  ...Object.values(FARM_NPCS).map((n) => [n.position[0], n.position[2], 0.35] as [number, number, number]),
+  ...Object.values(FARM_NPCS).map(
+    (n) => [n.position[0], n.position[2], 0.35] as [number, number, number],
+  ),
   // cột đèn trước tiệm/lán đứng sát mép ngõ
   ...SHOP_POLES.map(([x, z]) => [x, z, 0.12] as [number, number, number]),
 ];
@@ -35,7 +55,9 @@ const CIRCLES: [number, number, number][] = [
  */
 export function usePlayerPos() {
   const scene = useThree((s) => s.scene);
-  return (scene.userData.playerPos ??= new THREE.Vector3(...FARM.spawn)) as THREE.Vector3;
+  return (scene.userData.playerPos ??= new THREE.Vector3(
+    ...FARM.spawn,
+  )) as THREE.Vector3;
 }
 // Chuồng gà bậc 1 (cảnh hiện dựng bậc mặc định); rào sân gà cộng 0,2 m bề dày
 const [CW, CD] = coopHalfSize(1);
@@ -43,9 +65,18 @@ const [CW, CD] = coopHalfSize(1);
 const BARNS = (["cow", "pig"] as const).map((k) => {
   const [x0, z0, x1, z1] = barnFoot(k, 1),
     [px, , pz] = k === "cow" ? FARM.cowBarn : FARM.pigSty;
-  return (k === "cow" ? [px - x1, pz - z1, px - x0, pz - z0] : [px + x0, pz + z0, px + x1, pz + z1]) as [number, number, number, number];
+  return (
+    k === "cow"
+      ? [px - x1, pz - z1, px - x0, pz - z0]
+      : [px + x0, pz + z0, px + x1, pz + z1]
+  ) as [number, number, number, number];
 });
-const COOP: [number, number, number, number] = [FARM.coop[0] - CW - 0.2, FARM.coop[2] - CD - 0.2, FARM.coop[0] + CW + 0.2, FARM.coop[2] + CD + 0.2];
+const COOP: [number, number, number, number] = [
+  FARM.coop[0] - CW - 0.2,
+  FARM.coop[2] - CD - 0.2,
+  FARM.coop[0] + CW + 0.2,
+  FARM.coop[2] + CD + 0.2,
+];
 
 /** Đoạn rào đặc (bỏ khe) dạng [ax, az, bx, bz] để thử khoảng cách điểm–đoạn. */
 function solidFences(houseLevel: number) {
@@ -53,7 +84,8 @@ function solidFences(houseLevel: number) {
   for (const [a, b, gaps] of innerFences(houseLevel)) {
     const cuts = [0, ...gaps.flat(), 1];
     for (let k = 0; k < cuts.length; k += 2) {
-      const lerp = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] as const;
+      const lerp = (t: number) =>
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] as const;
       const [x0, z0] = lerp(cuts[k]!),
         [x1, z1] = lerp(cuts[k + 1]!);
       out.push([x0, z0, x1, z1]);
@@ -61,33 +93,64 @@ function solidFences(houseLevel: number) {
   }
   return out;
 }
-const segDist = (x: number, z: number, [ax, az, bx, bz]: [number, number, number, number]) => {
+const segDist = (
+  x: number,
+  z: number,
+  [ax, az, bx, bz]: [number, number, number, number],
+) => {
   const dx = bx - ax,
     dz = bz - az;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  const t = Math.max(
+    0,
+    Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)),
+  );
   return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
 };
 
-function walkable(x: number, z: number, rects: [number, number, number, number][], fences: [number, number, number, number][]) {
+function walkable(
+  x: number,
+  z: number,
+  rects: [number, number, number, number][],
+  fences: [number, number, number, number][],
+) {
   const r = BODY_R;
-  const inFarm = Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
+  const inFarm =
+    Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
   const inGate = Math.abs(x) < GATE - r && z >= HD - 0.4 && z <= LANE.z0 + 0.5;
   const inLane = Math.abs(x) < LANE_X && z > LANE.z0 + r && z < LANE.z1 - r;
-  if (!inFarm && !inGate && !inLane) return false;
+  const inCityGate =
+    Math.abs(x - CITY_GATE.x) < CITY_GATE.halfW &&
+    z >= LANE.z1 - 0.5 &&
+    z <= CITY_GATE.z + 0.2;
+  if (!inFarm && !inGate && !inLane && !inCityGate) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
-  for (const [x0, z0, x1, z1] of rects) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
+  for (const [x0, z0, x1, z1] of rects)
+    if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
   if (insidePond(x, z, r)) return false;
-  for (const [cx, cz, cr] of CIRCLES) if (Math.hypot(x - cx, z - cz) < cr + r) return false;
+  for (const [cx, cz, cr] of CIRCLES)
+    if (Math.hypot(x - cx, z - cz) < cr + r) return false;
   return true;
 }
 
 // Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ
 const cityWalkable = (x: number, z: number) =>
-  isWalkable({ x: x - BODY_R, y: z - BODY_R }) && isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
-  isWalkable({ x: x - BODY_R, y: z + BODY_R }) && isWalkable({ x: x + BODY_R, y: z + BODY_R });
+  isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
+  isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
+  isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&
+  isWalkable({ x: x + BODY_R, y: z + BODY_R });
 // Khung lưới A* [x0, x1, z0, z1] mỗi cảnh
-const FARM_GRID: [number, number, number, number] = [-LANE_X, LANE_X, -FARM_BOUNDS.HD - 1, LANE.z1 + 1];
-const CITY_GRID: [number, number, number, number] = [0, WORLD_CONFIG.width, 0, WORLD_CONFIG.height];
+const FARM_GRID: [number, number, number, number] = [
+  -LANE_X,
+  LANE_X,
+  -FARM_BOUNDS.HD - 1,
+  CITY_GATE.z + 1,
+];
+const CITY_GRID: [number, number, number, number] = [
+  0,
+  WORLD_CONFIG.width,
+  0,
+  WORLD_CONFIG.height,
+];
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
   CITY_SEND_MS = 150,
@@ -97,7 +160,13 @@ const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
 // recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
-const CAM = { height: 1.6, distance: 5.5, polar: 1.35, recenter: 1.2, idle: 1.5 };
+const CAM = {
+  height: 1.6,
+  distance: 5.5,
+  polar: 1.35,
+  recenter: 1.2,
+  idle: 1.5,
+};
 
 // WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
@@ -117,43 +186,86 @@ const UP_AXIS = new THREE.Vector3(0, 1, 0);
 // Tìm đường A* trên lưới 0,5 m phủ vườn + ngõ (đi chéo được), rồi rút gọn bằng nhìn thẳng; null = không có đường
 const CELL = 0.5;
 /** Đoạn thẳng a→b đi được (bỏ `skip` m cuối: ô/cây ở đích vốn có thể là vật cản). */
-function lineClear(a: THREE.Vector3, b: THREE.Vector3, ok: (x: number, z: number) => boolean, skip = 0) {
+function lineClear(
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  ok: (x: number, z: number) => boolean,
+  skip = 0,
+) {
   const len = Math.hypot(b.x - a.x, b.z - a.z) - skip;
   if (len <= 0) return true;
-  const n = Math.ceil(len / 0.2), ux = (b.x - a.x) / (len + skip), uz = (b.z - a.z) / (len + skip);
-  for (let k = 1; k <= n; k++) if (!ok(a.x + ux * (len * k) / n, a.z + uz * (len * k) / n)) return false;
+  const n = Math.ceil(len / 0.2),
+    ux = (b.x - a.x) / (len + skip),
+    uz = (b.z - a.z) / (len + skip);
+  for (let k = 1; k <= n; k++)
+    if (!ok(a.x + (ux * (len * k)) / n, a.z + (uz * (len * k)) / n))
+      return false;
   return true;
 }
-function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: number) => boolean, grid = FARM_GRID): THREE.Vector3[] | null {
+function findPath(
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  ok: (x: number, z: number) => boolean,
+  grid = FARM_GRID,
+): THREE.Vector3[] | null {
   // lưới = khung bao điểm đi/đến nới 12 m (đủ vòng qua cổng/rào/khối nhà), kẹp trong cảnh: nhỏ để A* nhanh
   const PAD = 12;
-  const X0 = Math.max(grid[0], Math.min(from.x, to.x) - PAD), X1 = Math.min(grid[1], Math.max(from.x, to.x) + PAD);
-  const Z0 = Math.max(grid[2], Math.min(from.z, to.z) - PAD), Z1 = Math.min(grid[3], Math.max(from.z, to.z) + PAD);
-  const NX = Math.ceil((X1 - X0) / CELL) + 1, NZ = Math.ceil((Z1 - Z0) / CELL) + 1;
-  const cx = (x: number) => Math.round((x - X0) / CELL), cz = (z: number) => Math.round((z - Z0) / CELL);
-  const wx = (i: number) => X0 + i * CELL, wz = (j: number) => Z0 + j * CELL;
+  const X0 = Math.max(grid[0], Math.min(from.x, to.x) - PAD),
+    X1 = Math.min(grid[1], Math.max(from.x, to.x) + PAD);
+  const Z0 = Math.max(grid[2], Math.min(from.z, to.z) - PAD),
+    Z1 = Math.min(grid[3], Math.max(from.z, to.z) + PAD);
+  const NX = Math.ceil((X1 - X0) / CELL) + 1,
+    NZ = Math.ceil((Z1 - Z0) / CELL) + 1;
+  const cx = (x: number) => Math.round((x - X0) / CELL),
+    cz = (z: number) => Math.round((z - Z0) / CELL);
+  const wx = (i: number) => X0 + i * CELL,
+    wz = (j: number) => Z0 + j * CELL;
   const clear = (ax: number, az: number, bx: number, bz: number) => {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
-    for (let k = 1; k <= n; k++) if (!ok(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
+    for (let k = 1; k <= n; k++)
+      if (!ok(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
     return true;
   };
   if (clear(from.x, from.z, to.x, to.z)) return [to];
   if (!ok(to.x, to.z)) return null;
-  const s = cx(from.x) + cz(from.z) * NX, goal = cx(to.x) + cz(to.z) * NX;
-  const g = new Map<number, number>([[s, 0]]), prev = new Map<number, number>(), open = [s], done = new Set<number>();
-  const h = (c: number) => Math.hypot((c % NX) - (goal % NX), Math.floor(c / NX) - Math.floor(goal / NX));
+  const s = cx(from.x) + cz(from.z) * NX,
+    goal = cx(to.x) + cz(to.z) * NX;
+  const g = new Map<number, number>([[s, 0]]),
+    prev = new Map<number, number>(),
+    open = [s],
+    done = new Set<number>();
+  const h = (c: number) =>
+    Math.hypot(
+      (c % NX) - (goal % NX),
+      Math.floor(c / NX) - Math.floor(goal / NX),
+    );
   while (open.length && done.size < 20000) {
     let bi = 0;
-    for (let i = 1; i < open.length; i++) if (g.get(open[i]!)! + h(open[i]!) < g.get(open[bi]!)! + h(open[bi]!)) bi = i;
+    for (let i = 1; i < open.length; i++)
+      if (g.get(open[i]!)! + h(open[i]!) < g.get(open[bi]!)! + h(open[bi]!))
+        bi = i;
     const c = open.splice(bi, 1)[0]!;
     if (c === goal) break;
     done.add(c);
-    const i = c % NX, j = Math.floor(c / NX);
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-      const ni = i + di, nj = j + dj, n = ni + nj * NX;
+    const i = c % NX,
+      j = Math.floor(c / NX);
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
+      const ni = i + di,
+        nj = j + dj,
+        n = ni + nj * NX;
       if (ni < 0 || nj < 0 || ni >= NX || nj >= NZ || done.has(n)) continue;
       if (n !== goal && !ok(wx(ni), wz(nj))) continue;
-      if (di && dj && (!ok(wx(i + di), wz(j)) || !ok(wx(i), wz(j + dj)))) continue; // không cắt góc vật cản
+      if (di && dj && (!ok(wx(i + di), wz(j)) || !ok(wx(i), wz(j + dj))))
+        continue; // không cắt góc vật cản
       const ng = g.get(c)! + (di && dj ? Math.SQRT2 : 1);
       if (ng < (g.get(n) ?? Infinity)) {
         g.set(n, ng);
@@ -164,14 +276,19 @@ function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: num
   }
   if (!prev.has(goal)) return null;
   const cells: THREE.Vector3[] = [];
-  for (let c = goal; c !== s; c = prev.get(c)!) cells.unshift(new THREE.Vector3(wx(c % NX), 0, wz(Math.floor(c / NX))));
+  for (let c = goal; c !== s; c = prev.get(c)!)
+    cells.unshift(new THREE.Vector3(wx(c % NX), 0, wz(Math.floor(c / NX))));
   cells[cells.length - 1] = to; // giữ đúng object đích để nhận biết "tới nơi"
   // rút gọn: từ điểm hiện tại nhảy tới điểm xa nhất còn nhìn thẳng được
   const out: THREE.Vector3[] = [];
   let at = from;
-  for (let k = 0; k < cells.length; ) {
+  for (let k = 0; k < cells.length;) {
     let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clear(at.x, at.z, cells[m]!.x, cells[m]!.z)) { far = m; break; }
+    for (let m = cells.length - 1; m > k; m--)
+      if (clear(at.x, at.z, cells[m]!.x, cells[m]!.z)) {
+        far = m;
+        break;
+      }
     out.push(cells[far]!);
     at = cells[far]!;
     k = far + 1;
@@ -181,10 +298,22 @@ function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: num
 export function BicycleMesh() {
   return (
     <group>
-      <mesh position={[0, 0.28, 0.45]} rotation-y={Math.PI / 2} castShadow><torusGeometry args={[0.26, 0.04, 6, 16]} /><meshStandardMaterial color="#2b2d30" roughness={0.7} /></mesh>
-      <mesh position={[0, 0.28, -0.45]} rotation-y={Math.PI / 2} castShadow><torusGeometry args={[0.26, 0.04, 6, 16]} /><meshStandardMaterial color="#2b2d30" roughness={0.7} /></mesh>
-      <mesh position={[0, 0.48, 0]} castShadow><boxGeometry args={[0.08, 0.08, 0.92]} /><meshStandardMaterial color="#d6453b" roughness={0.5} /></mesh>
-      <mesh position={[0, 0.72, 0.38]} castShadow><boxGeometry args={[0.45, 0.05, 0.05]} /><meshStandardMaterial color="#c9ced3" roughness={0.4} /></mesh>
+      <mesh position={[0, 0.28, 0.45]} rotation-y={Math.PI / 2} castShadow>
+        <torusGeometry args={[0.26, 0.04, 6, 16]} />
+        <meshStandardMaterial color="#2b2d30" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.28, -0.45]} rotation-y={Math.PI / 2} castShadow>
+        <torusGeometry args={[0.26, 0.04, 6, 16]} />
+        <meshStandardMaterial color="#2b2d30" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.48, 0]} castShadow>
+        <boxGeometry args={[0.08, 0.08, 0.92]} />
+        <meshStandardMaterial color="#d6453b" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.72, 0.38]} castShadow>
+        <boxGeometry args={[0.45, 0.05, 0.05]} />
+        <meshStandardMaterial color="#c9ced3" roughness={0.4} />
+      </mesh>
     </group>
   );
 }
@@ -192,16 +321,93 @@ export function BicycleMesh() {
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
 /** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
-export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, mode = "farm", spawn, spawnYaw = Math.PI, hasBicycle = false }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number; bridge?: GameBridge; mode?: "farm" | "city"; spawn?: [number, number]; spawnYaw?: number; hasBicycle?: boolean }) {
+export function PlayerController({
+  appearance,
+  outfit,
+  houseLevel = 1,
+  bridge,
+  mode = "farm",
+  spawn,
+  spawnYaw = Math.PI,
+  hasBicycle = false,
+  selfPlayerId,
+}: {
+  appearance?: Appearance;
+  outfit?: Outfit;
+  houseLevel?: number;
+  bridge?: GameBridge;
+  mode?: "farm" | "city";
+  spawn?: [number, number];
+  spawnYaw?: number;
+  hasBicycle?: boolean;
+  selfPlayerId?: string;
+}) {
   const city = mode === "city";
+  const [chatBubble, setChatBubble] = useState<string | null>(null);
+  const [emote, setEmote] = useState<EmoteCode | null>(null);
+  const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (chatTimerRef.current) clearTimeout(chatTimerRef.current);
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+    },
+    [],
+  );
+  useEffect(
+    () =>
+      bridge?.onCommand((c) => {
+        const isSelf = (id: string) =>
+          id === "self" || (!!selfPlayerId && id === selfPlayerId);
+        if (c.type === "clearChatVisuals") {
+          if (chatTimerRef.current) clearTimeout(chatTimerRef.current);
+          if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+          chatTimerRef.current = null;
+          emoteTimerRef.current = null;
+          setChatBubble(null);
+          setEmote(null);
+          setOneShot((o) => o?.clip === "waving" ? null : o);
+          return;
+        }
+        if (c.type === "chatBubble" && isSelf(c.playerId)) {
+          if (chatTimerRef.current) clearTimeout(chatTimerRef.current);
+          setChatBubble(c.text);
+          chatTimerRef.current = setTimeout(() => {
+            chatTimerRef.current = null;
+            setChatBubble(null);
+          }, c.durationMs ?? 5000);
+        } else if (c.type === "playEmote" && isSelf(c.playerId)) {
+          if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+          setEmote(c.code);
+          // Replay even when two consecutive events have the same emote code.
+          setOneShot((o) => c.code === "wave"
+            ? { clip: "waving", n: (o?.n ?? 0) + 1 }
+            : o?.clip === "waving" ? null : o);
+          emoteTimerRef.current = setTimeout(() => {
+            emoteTimerRef.current = null;
+            setEmote(null);
+          }, c.durationMs ?? 3000);
+        }
+      }),
+    [bridge, selfPlayerId],
+  );
   const [riding, setRiding] = useState(false);
   const ridingRef = useRef(false);
   ridingRef.current = riding;
   useEffect(() => {
-    if (!city || !hasBicycle) { setRiding(false); return; }
+    if (!city || !hasBicycle) {
+      setRiding(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
-      if (e.code !== "KeyB" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      if (
+        e.code !== "KeyB" ||
+        e.repeat ||
+        (el &&
+          (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))
+      )
+        return;
       setRiding((r) => !r);
     };
     window.addEventListener("keydown", onKey);
@@ -209,12 +415,23 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   }, [city, hasBicycle]);
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
-  const [oneShot, setOneShot] = useState<{ clip: AvatarClip; n: number } | null>(null);
+  const [oneShot, setOneShot] = useState<{
+    clip: AvatarClip;
+    n: number;
+  } | null>(null);
   const faceTo = useRef<[number, number] | null>(null);
   // Lệnh đi-tới-rồi-làm đang chạy: goal là điểm đứng cạnh ô/cây, face là chỗ quay mặt khi tới
-  const walk = useRef<{ id: number; goal: THREE.Vector3; face: [number, number]; clip: AvatarClip; route: THREE.Vector3[]; cur: THREE.Vector3 | null } | null>(null);
+  const walk = useRef<{
+    id: number;
+    goal: THREE.Vector3;
+    face: [number, number];
+    clip: AvatarClip;
+    route: THREE.Vector3[];
+    cur: THREE.Vector3 | null;
+  } | null>(null);
   // target hiện tại là điểm đang đi tới của lệnh đi-tới-rồi-làm (bấm phím/bấm chỗ khác sẽ thay target → không còn)
-  const onRoute = (w: { cur: THREE.Vector3 | null }) => !!target.current && target.current === w.cur;
+  const onRoute = (w: { cur: THREE.Vector3 | null }) =>
+    !!target.current && target.current === w.cur;
   const arrived = useRef(false); // chỉ true khi chạm đích thật (không phải bị phím/bấm chỗ khác thay target)
   const stuckFor = useRef(0); // giây đi mà không nhích: kẹt rào/vật cản thì huỷ
   const finishWalk = (ok: boolean) => {
@@ -226,55 +443,113 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
     faceTo.current = w.face;
     setOneShot((o) => ({ clip: w.clip, n: (o?.n ?? 0) + 1 }));
   };
-  useEffect(() => bridge?.onCommand((c) => {
-    if (c.type !== "walkTo") return;
-    const p = c.tree ? ([FARM.tree[0], FARM.tree[2]] as const) : c.plotIndex != null ? FARM.plots[c.plotIndex] : undefined;
-    if (!p) return void bridge.emit({ type: "walkDone", id: c.id, ok: true });
-    if (walk.current) finishWalk(false); // lệnh mới thay lệnh cũ
-    target.current = null; // dừng bước cũ trước khi tính đường mới
-    const ok = okRef.current; // va chạm theo cấp nhà hiện tại (listener chỉ đăng ký 1 lần)
-    // ô đất: bước hẳn lên ô (cách tâm 0,25 m, vẫn trong ô 1 × 1 m); cây khế đứng ngoài tán 1,4 m
-    const reach = c.tree ? 1.4 : 0.25;
-    const d = Math.hypot(pos.x - p[0], pos.z - p[1]) || 1;
-    // điểm đứng: phía người chơi trước, rồi 12 hướng quanh ô/cây gần người chơi nhất; lấy cái đầu tiên có đường tới
-    const front = new THREE.Vector3(p[0] + ((pos.x - p[0]) / d) * reach, 0, p[1] + ((pos.z - p[1]) / d) * reach);
-    const cands = [front, ...Array.from({ length: 12 }, (_, k) => new THREE.Vector3(p[0] + Math.cos((k * Math.PI) / 6) * reach, 0, p[1] + Math.sin((k * Math.PI) / 6) * reach))
-      .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))].filter((v) => ok(v.x, v.z));
-    // đứng sẵn cạnh ô mà nhìn thẳng tới được (không cách rào) thì làm luôn
-    const near = d <= reach + (c.tree ? 0.5 : 0.15) && lineClear(pos, new THREE.Vector3(p[0], 0, p[1]), ok, reach * 0.6);
-    let goal = front, route: THREE.Vector3[] | null = null;
-    if (!near) for (const v of cands) if ((route = findPath(pos, v, ok))) { goal = v; break; }
-    walk.current = { id: c.id, goal, face: [p[0], p[1]], clip: c.clip, route: route ?? [], cur: null };
-    if (!near && !route) return void finishWalk(false); // không có đường tới
-    if (near) {
-      target.current = null; // đứng sẵn cạnh: dừng bước cũ rồi làm luôn
-      finishWalk(true);
-    } else {
-      arrived.current = false;
-      stuckFor.current = 0;
-      walk.current.cur = walk.current.route.shift() ?? goal;
-      target.current = walk.current.cur;
-    }
-  }), [bridge]);
-  useEffect(() => bridge?.onCommand((c) => {
-    if (c.type !== "playClip") return;
-    const p = c.plotIndex != null ? FARM.plots[c.plotIndex] : undefined;
-    faceTo.current = c.tree ? [FARM.tree[0], FARM.tree[2]] : p ? [p[0], p[1]] : null;
-    setOneShot((o) => ({ clip: c.clip, n: (o?.n ?? 0) + 1 }));
-  }), [bridge]);
+  useEffect(
+    () =>
+      bridge?.onCommand((c) => {
+        if (c.type !== "walkTo") return;
+        const p = c.tree
+          ? ([FARM.tree[0], FARM.tree[2]] as const)
+          : c.plotIndex != null
+            ? FARM.plots[c.plotIndex]
+            : undefined;
+        if (!p)
+          return void bridge.emit({ type: "walkDone", id: c.id, ok: true });
+        if (walk.current) finishWalk(false); // lệnh mới thay lệnh cũ
+        target.current = null; // dừng bước cũ trước khi tính đường mới
+        const ok = okRef.current; // va chạm theo cấp nhà hiện tại (listener chỉ đăng ký 1 lần)
+        // ô đất: bước hẳn lên ô (cách tâm 0,25 m, vẫn trong ô 1 × 1 m); cây khế đứng ngoài tán 1,4 m
+        const reach = c.tree ? 1.4 : 0.25;
+        const d = Math.hypot(pos.x - p[0], pos.z - p[1]) || 1;
+        // điểm đứng: phía người chơi trước, rồi 12 hướng quanh ô/cây gần người chơi nhất; lấy cái đầu tiên có đường tới
+        const front = new THREE.Vector3(
+          p[0] + ((pos.x - p[0]) / d) * reach,
+          0,
+          p[1] + ((pos.z - p[1]) / d) * reach,
+        );
+        const cands = [
+          front,
+          ...Array.from(
+            { length: 12 },
+            (_, k) =>
+              new THREE.Vector3(
+                p[0] + Math.cos((k * Math.PI) / 6) * reach,
+                0,
+                p[1] + Math.sin((k * Math.PI) / 6) * reach,
+              ),
+          ).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos)),
+        ].filter((v) => ok(v.x, v.z));
+        // đứng sẵn cạnh ô mà nhìn thẳng tới được (không cách rào) thì làm luôn
+        const near =
+          d <= reach + (c.tree ? 0.5 : 0.15) &&
+          lineClear(pos, new THREE.Vector3(p[0], 0, p[1]), ok, reach * 0.6);
+        let goal = front,
+          route: THREE.Vector3[] | null = null;
+        if (!near)
+          for (const v of cands)
+            if ((route = findPath(pos, v, ok))) {
+              goal = v;
+              break;
+            }
+        walk.current = {
+          id: c.id,
+          goal,
+          face: [p[0], p[1]],
+          clip: c.clip,
+          route: route ?? [],
+          cur: null,
+        };
+        if (!near && !route) return void finishWalk(false); // không có đường tới
+        if (near) {
+          target.current = null; // đứng sẵn cạnh: dừng bước cũ rồi làm luôn
+          finishWalk(true);
+        } else {
+          arrived.current = false;
+          stuckFor.current = 0;
+          walk.current.cur = walk.current.route.shift() ?? goal;
+          target.current = walk.current.cur;
+        }
+      }),
+    [bridge],
+  );
+  useEffect(
+    () =>
+      bridge?.onCommand((c) => {
+        if (c.type !== "playClip") return;
+        const p = c.plotIndex != null ? FARM.plots[c.plotIndex] : undefined;
+        faceTo.current = c.tree
+          ? [FARM.tree[0], FARM.tree[2]]
+          : p
+            ? [p[0], p[1]]
+            : null;
+        setOneShot((o) => ({ clip: c.clip, n: (o?.n ?? 0) + 1 }));
+      }),
+    [bridge],
+  );
   const look = SAMPLE_LOOKS[0]!;
-  const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
+  const controls = useThree(
+    (s) => s.controls,
+  ) as unknown as CameraControlsImpl | null;
   const body = useRef<THREE.Group>(null);
   const playerPos = usePlayerPos();
-  const pos = useMemo(() => (spawn ? new THREE.Vector3(spawn[0], 0, spawn[1]) : new THREE.Vector3(...FARM.spawn)), []); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ lấy chỗ đứng lúc vào cảnh
+  const pos = useMemo(
+    () =>
+      spawn
+        ? new THREE.Vector3(spawn[0], 0, spawn[1])
+        : new THREE.Vector3(...FARM.spawn),
+    [],
+  ); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ lấy chỗ đứng lúc vào cảnh
   // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí, xoay camera hoặc lên/xuống xe, ≤ 1 gói / CITY_SEND_MS
   const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0, riding: false });
-  useEffect(() => bridge?.onCommand((c) => {
-    if (c.type !== "citySync" || !city) return;
-    if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
-    pos.set(c.x, 0, c.y);
-    target.current = null;
-  }), [bridge, city, pos]);
+  useEffect(
+    () =>
+      bridge?.onCommand((c) => {
+        if (c.type !== "citySync" || !city) return;
+        if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
+        pos.set(c.x, 0, c.y);
+        target.current = null;
+      }),
+    [bridge, city, pos],
+  );
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
   const held = useRef(new Set<string>());
@@ -285,9 +560,14 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
-  const rects = useMemo(() => [...houseFootprint(houseLevel), COOP, ...BARNS], [houseLevel]);
+  const rects = useMemo(
+    () => [...houseFootprint(houseLevel), COOP, ...BARNS],
+    [houseLevel],
+  );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
-  const ok = city ? cityWalkable : (x: number, z: number) => walkable(x, z, rects, fences);
+  const ok = city
+    ? cityWalkable
+    : (x: number, z: number) => walkable(x, z, rects, fences);
   const okRef = useRef(ok);
   okRef.current = ok;
   // Camera góc nhìn thứ ba (chế độ mặc định): đứng sau lưng, cao hơn đầu, nhìn chếch xuống. Tắt kéo dời (pan) để
@@ -307,7 +587,12 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
     // gom sau 1 nhịp để nhà/cổng (dựng trong Suspense) đã gắn vào cảnh; nâng cấp nhà thì gom lại
     const id = setTimeout(() => {
       const list: THREE.Mesh[] = [];
-      scene.traverse((o) => o.userData.camBlock && (o as THREE.Mesh).isMesh && list.push(o as THREE.Mesh));
+      scene.traverse(
+        (o) =>
+          o.userData.camBlock &&
+          (o as THREE.Mesh).isMesh &&
+          list.push(o as THREE.Mesh),
+      );
       controls.colliderMeshes = list;
     }, 500);
     return () => clearTimeout(id);
@@ -316,7 +601,10 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   useEffect(() => {
     const typing = () => {
       const el = document.activeElement as HTMLElement | null;
-      return !!el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable);
+      return (
+        !!el &&
+        (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable)
+      );
     };
     const down = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
@@ -353,15 +641,24 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
   }, []);
 
   useFrame((_, dt) => {
-    const citySpeed = ridingRef.current ? WORLD_CONFIG.bicycleSpeed * 0.9 : CITY_SPEED;
-    const step = Math.min(dt, 0.05) * (city ? citySpeed : run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
+    const citySpeed = ridingRef.current
+      ? WORLD_CONFIG.bicycleSpeed * 0.9
+      : run.current ? WORLD_CONFIG.runSpeed * 0.9 : CITY_SPEED;
+    const step =
+      Math.min(dt, 0.05) *
+      (city
+        ? citySpeed
+        : run.current
+          ? WORLD_CONFIG.runSpeed
+          : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
     for (const k of held.current) {
       const [x, z] = KEYS[k]!;
       dir.x += x;
       dir.z += z;
     }
-    if (dir.lengthSq() > 0) dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
+    if (dir.lengthSq() > 0)
+      dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
     else if (target.current) {
       dir.subVectors(target.current, pos).setY(0);
       // tới nơi thì dừng luôn, không bước thêm 1 bước lố
@@ -370,7 +667,11 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
         const w = walk.current && onRoute(walk.current) ? walk.current : null;
         if (w && w.cur === w.goal) arrived.current = true;
         // bấm đất ngoài phố: đi tiếp điểm rẽ của đường vòng (walkRoute)
-        const next = w ? (w.route.length ? w.route.shift()! : null) : (walkRoute.current.shift() ?? null);
+        const next = w
+          ? w.route.length
+            ? w.route.shift()!
+            : null
+          : (walkRoute.current.shift() ?? null);
         if (w) w.cur = next;
         target.current = next;
         if (next) dir.subVectors(next, pos).setY(0).normalize();
@@ -392,11 +693,16 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
       else target.current = null;
       // quay mặt mượt theo hướng đi (~0,15 giây)
       const want = Math.atan2(dir.x, dir.z);
-      yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 10);
+      yaw.current +=
+        Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
+        Math.min(1, dt * 10);
     }
     // kẹt (đi ~0,6 giây không nhích được bao nhiêu) thì bỏ target → huỷ bên dưới
     if (walk.current && onRoute(walk.current)) {
-      stuckFor.current = Math.hypot(pos.x - px, pos.z - pz) < step * 0.2 ? stuckFor.current + dt : 0;
+      stuckFor.current =
+        Math.hypot(pos.x - px, pos.z - pz) < step * 0.2
+          ? stuckFor.current + dt
+          : 0;
       if (stuckFor.current > 0.6) target.current = null;
     }
     // target bị bỏ: chạm đích thật thì làm, còn bấm phím/bấm chỗ khác/kẹt thì huỷ
@@ -405,40 +711,74 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
     if (go && oneShot) setOneShot(null);
     if (!go && oneShot && faceTo.current) {
       // đứng diễn động tác: quay mặt mượt về ô đang thao tác
-      const want = Math.atan2(faceTo.current[0] - pos.x, faceTo.current[1] - pos.z);
-      yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 10);
+      const want = Math.atan2(
+        faceTo.current[0] - pos.x,
+        faceTo.current[1] - pos.z,
+      );
+      yaw.current +=
+        Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
+        Math.min(1, dt * 10);
     }
-    if (go && !city && run.current !== running) setRunning(run.current);
+    if (go && run.current !== running) setRunning(run.current);
     const now = performance.now();
     const az = controls?.azimuthAngle ?? 0;
     if (
       city &&
       bridge &&
       now - sent.current.at >= CITY_SEND_MS &&
-      (pos.x !== sent.current.x || pos.z !== sent.current.z || Math.abs(az - sent.current.az) > 0.05 || ridingRef.current !== sent.current.riding)
+      (pos.x !== sent.current.x ||
+        pos.z !== sent.current.z ||
+        Math.abs(az - sent.current.az) > 0.05 ||
+        ridingRef.current !== sent.current.riding)
     ) {
-      sent.current = { at: now, x: pos.x, z: pos.z, az, riding: ridingRef.current };
-      bridge.emit({ type: "cityMove", x: pos.x, y: pos.z, heading: az, riding: ridingRef.current });
+      sent.current = {
+        at: now,
+        x: pos.x,
+        z: pos.z,
+        az,
+        riding: ridingRef.current,
+      };
+      bridge.emit({
+        type: "cityMove",
+        x: pos.x,
+        y: pos.z,
+        heading: az,
+        riding: ridingRef.current,
+      });
     }
     body.current?.position.copy(pos);
+    // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
+    if (body.current && city) body.current.position.y = citySurfaceHeight(pos.x, pos.z) + 0.008;
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
     if (!controls) return;
     // tâm camera bám nhân vật (không xoay); dời đúng theo nhân vật, không transition mỗi frame
-    if (pos.x !== px || pos.z !== pz) controls.moveTo(pos.x, CAM.height, pos.z, false);
+    if (pos.x !== px || pos.z !== pz)
+      controls.moveTo(pos.x, CAM.height, pos.z, false);
     // người chơi kéo xoay: tính thời gian rảnh tay để chưa tự xoay về
-    if (controls.currentAction !== CameraControlsImpl.ACTION.NONE) sinceDrag.current = 0;
+    if (controls.currentAction !== CameraControlsImpl.ACTION.NONE)
+      sinceDrag.current = 0;
     else sinceDrag.current += dt;
     // chỉ tự về sau lưng khi đang đi thẳng bằng W (không khi đi ngang/lùi — tránh vòng xoay) và đã rảnh tay một lúc
-    const onlyForward = held.current.size > 0 && [...held.current].every((k) => FORWARD_KEYS.has(k));
+    const onlyForward =
+      held.current.size > 0 &&
+      [...held.current].every((k) => FORWARD_KEYS.has(k));
     // phải giữ riêng W đủ lâu (nhân vật đã quay mặt xong theo hướng camera) mới tự xoay: đổi từ đi ngang sang W
     // không làm camera xoay theo yaw còn đang quay dở (rẽ lệch ngoài ý muốn)
     forwardFor.current = onlyForward ? forwardFor.current + dt : 0;
-    if (forwardFor.current > CAM.idle && (pos.x !== px || pos.z !== pz) && sinceDrag.current > CAM.idle) {
+    if (
+      forwardFor.current > CAM.idle &&
+      (pos.x !== px || pos.z !== pz) &&
+      sinceDrag.current > CAM.idle
+    ) {
       const behind = yaw.current + Math.PI;
       const az = controls.azimuthAngle;
       const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
-      controls.rotateTo(az + diff * Math.min(1, dt * CAM.recenter), controls.polarAngle, false);
+      controls.rotateTo(
+        az + diff * Math.min(1, dt * CAM.recenter),
+        controls.polarAngle,
+        false,
+      );
     }
   });
 
@@ -461,20 +801,56 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, m
 
   const app = appearance ?? look.appearance;
   // shortcut: giữ tư thế idle khi đạp xe, thay khi có clip đạp xe
-  const act: AvatarClip = riding ? "idle" : moving ? (running ? "run" : "walk") : (oneShot?.clip ?? "idle");
+  const act: AvatarClip = riding
+    ? "idle"
+    : moving
+      ? running
+        ? "run"
+        : "walk"
+      : (oneShot?.clip ?? "idle");
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position={city ? [WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.height / 2] : [0, 0.001, 0]} onClick={onGround} visible={false}>
-        <planeGeometry args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]} />
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={
+          city
+            ? [WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.height / 2]
+            : [0, 0.001, 0]
+        }
+        onClick={onGround}
+        visible={false}
+      >
+        <planeGeometry
+          args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]}
+        />
       </mesh>
       <group ref={body}>
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
         <group position-y={riding ? 0.28 : 0}>
-          <Suspense fallback={<Character appearance={app} outfit={outfit ?? look.outfit} action={riding ? "idle" : moving ? (running ? "run" : "walk") : "idle"} speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed} />}>
-            <Avatar clip={act} nonce={oneShot?.n} face={app.gender} hair={app.hairColor} onFinished={() => setOneShot(null)} />
+          <Suspense
+            fallback={
+              <Character
+                appearance={app}
+                outfit={outfit ?? look.outfit}
+                action={
+                  riding ? "idle" : moving ? (running ? "run" : "walk") : oneShot?.clip === "waving" ? "wave" : "idle"
+                }
+                speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
+              />
+            }
+          >
+            <Avatar
+              clip={act}
+              nonce={oneShot?.n}
+              face={app.gender}
+              hair={app.hairColor}
+              timeScale={city && moving && !riding ? 0.9 : 1}
+              onFinished={() => setOneShot(null)}
+            />
           </Suspense>
         </group>
         {riding && <BicycleMesh />}
+        {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>
   );

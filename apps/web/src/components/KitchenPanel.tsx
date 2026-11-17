@@ -34,7 +34,7 @@ export function KitchenPanel({ onClose, onChanged }: KitchenPanelProps) {
         <span>Lò {stove + 1}: {cooking ? `${data.recipes.find((r) => r.code === cooking.recipeCode)?.name ?? cooking.recipeCode} · ${cooking.ready ? "Xong" : "Xong lúc"} ${new Date(cooking.finishAt).toLocaleString("vi-VN")}` : "Trống"}</span>
         {cooking && <><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${ApiRoutes.KITCHEN.BASE}/${ApiRoutes.KITCHEN.COLLECT}`, { stove })}>Nhận món</button><button className="gpn-btn sm alt" disabled={busy} onClick={() => void act(`${ApiRoutes.KITCHEN.BASE}/${ApiRoutes.KITCHEN.CANCEL}`, { stove })}>Hủy</button></>}
       </div>)}
-      {data.recipes.map((recipe) => <div className="gpn-fcard" key={recipe.code}>
+      {[...data.recipes].sort((a, b) => a.unlockLevel - b.unlockLevel).map((recipe) => <div className="gpn-fcard" key={recipe.code}>
         <ItemIcon code={recipe.code} size={32} /><div className="gpn-finfo"><strong>{recipe.name}</strong><small>Cấp {recipe.unlockLevel} · {recipe.cookSeconds} giây · {recipe.ingredients.map((i) => `${i.quantity} ${i.codes.join(" / ")}`).join(", ")}</small></div>
         <button className="gpn-btn sm" disabled={busy || !data.unlocked || !recipe.unlocked} onClick={() => void act(`${ApiRoutes.KITCHEN.BASE}/${ApiRoutes.KITCHEN.COOK}`, { recipeCode: recipe.code })}>Nấu</button>
       </div>)}

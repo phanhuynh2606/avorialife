@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
+import { prepareAvatarArmProportions } from "./avatar-proportions";
 
 const AV = "/models/avatar";
 export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"] as const;
@@ -19,15 +20,14 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", timeSca
   const hairs = { female: useGLTF(`${AV}/hair_female_01.glb`).scene };
   const faceTex = useTexture(`${AV}/face_${face}.png`);
   // Clip Mixamo có root motion: khoá mặt phẳng ngang của hông để đi tại chỗ (Armature xoay +90° quanh X nên local Z là chiều cao)
-  const clips = useMemo(() => animations.map((a) => {
-    const c = a.clone();
+  const clips = useMemo(() => prepareAvatarArmProportions(scene, animations).map((c) => {
     for (const t of c.tracks) {
       if (!t.name.endsWith("Hips.position")) continue;
       const v = t.values;
       for (let i = 0; i < v.length; i += 3) { v[i] = v[0]!; v[i + 1] = v[1]!; }
     }
     return c;
-  }), [animations]);
+  }), [scene, animations]);
   const { actions, mixer } = useAnimations(clips, scene);
   const done = useRef(onFinished);
   done.current = onFinished;

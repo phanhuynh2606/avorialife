@@ -13,7 +13,7 @@ export type Outfit = {
   shoes: { style: "sandals" | "boots"; color: string };
   hat?: { style: "nonla" | "cap"; color: string };
 };
-export type CharacterAction = "idle" | "walk" | "run";
+export type CharacterAction = "idle" | "walk" | "run" | "wave";
 
 // Kích thước khung (m): đầu to kiểu chibi, chân ngắn
 const S = {
@@ -263,6 +263,12 @@ export function Character({
     b.Spine!.rotation.x = run ? -0.18 : 0; // chạy ngả người về trước
     b.Spine2!.rotation.y = walk ? -L * 0.15 : 0;
     b.Head!.rotation.y = walk ? L * 0.08 : Math.sin(t.current * 0.6) * 0.06;
+    if (action === "wave") {
+      b.RightArm!.rotation.set(-0.25, 0, -2.5);
+      b.RightForeArm!.rotation.set(-0.3, 0, Math.sin(t.current * 9) * 0.35);
+    } else {
+      b.RightForeArm!.rotation.z = 0;
+    }
   });
   return (
     <group position={position} rotation-y={rotationY}>
