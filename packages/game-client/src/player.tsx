@@ -1,6 +1,7 @@
-// Người chơi điều khiển được trong vườn: WASD/mũi tên (theo hướng camera) hoặc bấm xuống đất để tự đi tới; camera
-// CameraControls bám theo (vẫn xoay/zoom được). Va chạm: rào vườn (chỉ ra ngõ qua cổng), nhà, ao, chuồng gà, gốc khế.
-// shortcut: chưa chặn luống ruộng; vị trí chưa gửi realtime (làm khi nối zone Z1).
+// Người chơi điều khiển được trong vườn và ngoài phố: WASD/mũi tên (theo hướng camera) hoặc bấm xuống đất để tự đi tới;
+// camera CameraControls bám theo (vẫn xoay/zoom được). Vườn: va chạm rào (chỉ ra ngõ qua cổng), nhà, ao, chuồng, gốc khế.
+// Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
+// bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
 import { barnFoot } from "./barns";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, type AvatarClip } from "./avatar";
@@ -8,7 +9,7 @@ import type { GameBridge } from "./bridge";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
-import { FARM_NPCS, WORLD_CONFIG } from "@avoria/game-config";
+import { FARM_NPCS, WORLD_CONFIG, isWalkable } from "@avoria/game-config";
 import { Character, SAMPLE_LOOKS, type Appearance, type Outfit } from "./character";
 import { FARM, FARM_BOUNDS, houseFootprint, innerFences, insidePond } from "./farm";
 import { coopHalfSize } from "./coop";
@@ -80,6 +81,19 @@ function walkable(x: number, z: number, rects: [number, number, number, number][
   return true;
 }
 
+// Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ
+const cityWalkable = (x: number, z: number) =>
+  isWalkable({ x: x - BODY_R, y: z - BODY_R }) && isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
+  isWalkable({ x: x - BODY_R, y: z + BODY_R }) && isWalkable({ x: x + BODY_R, y: z + BODY_R });
+// Khung lưới A* [x0, x1, z0, z1] mỗi cảnh
+const FARM_GRID: [number, number, number, number] = [-LANE_X, LANE_X, -FARM_BOUNDS.HD - 1, LANE.z1 + 1];
+const CITY_GRID: [number, number, number, number] = [0, WORLD_CONFIG.width, 0, WORLD_CONFIG.height];
+// Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
+const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
+  CITY_SEND_MS = 150,
+  // server lệch quá ngần này mới dịch về chỗ server (lệch nhỏ do trễ mạng tự khớp lại sau vài gói)
+  CITY_SNAP = 1.5;
+
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
 // recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
@@ -110,11 +124,11 @@ function lineClear(a: THREE.Vector3, b: THREE.Vector3, ok: (x: number, z: number
   for (let k = 1; k <= n; k++) if (!ok(a.x + ux * (len * k) / n, a.z + uz * (len * k) / n)) return false;
   return true;
 }
-function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: number) => boolean): THREE.Vector3[] | null {
-  // lưới = khung bao điểm đi/đến nới 12 m (đủ vòng qua cổng/rào), kẹp trong vùng vườn + ngõ: nhỏ để A* nhanh
+function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: number) => boolean, grid = FARM_GRID): THREE.Vector3[] | null {
+  // lưới = khung bao điểm đi/đến nới 12 m (đủ vòng qua cổng/rào/khối nhà), kẹp trong cảnh: nhỏ để A* nhanh
   const PAD = 12;
-  const X0 = Math.max(-LANE_X, Math.min(from.x, to.x) - PAD), X1 = Math.min(LANE_X, Math.max(from.x, to.x) + PAD);
-  const Z0 = Math.max(-FARM_BOUNDS.HD - 1, Math.min(from.z, to.z) - PAD), Z1 = Math.min(LANE.z1 + 1, Math.max(from.z, to.z) + PAD);
+  const X0 = Math.max(grid[0], Math.min(from.x, to.x) - PAD), X1 = Math.min(grid[1], Math.max(from.x, to.x) + PAD);
+  const Z0 = Math.max(grid[2], Math.min(from.z, to.z) - PAD), Z1 = Math.min(grid[3], Math.max(from.z, to.z) + PAD);
   const NX = Math.ceil((X1 - X0) / CELL) + 1, NZ = Math.ceil((Z1 - Z0) / CELL) + 1;
   const cx = (x: number) => Math.round((x - X0) / CELL), cz = (z: number) => Math.round((z - Z0) / CELL);
   const wx = (i: number) => X0 + i * CELL, wz = (j: number) => Z0 + j * CELL;
@@ -166,7 +180,9 @@ function findPath(from: THREE.Vector3, to: THREE.Vector3, ok: (x: number, z: num
 }
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
-export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number; bridge?: GameBridge }) {
+/** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
+export function PlayerController({ appearance, outfit, houseLevel = 1, bridge, mode = "farm", spawn, spawnYaw = Math.PI }: { appearance?: Appearance; outfit?: Outfit; houseLevel?: number; bridge?: GameBridge; mode?: "farm" | "city"; spawn?: [number, number]; spawnYaw?: number }) {
+  const city = mode === "city";
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
   const [oneShot, setOneShot] = useState<{ clip: AvatarClip; n: number } | null>(null);
@@ -226,19 +242,28 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
   const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
   const body = useRef<THREE.Group>(null);
   const playerPos = usePlayerPos();
-  const pos = useMemo(() => new THREE.Vector3(...FARM.spawn), []);
+  const pos = useMemo(() => (spawn ? new THREE.Vector3(spawn[0], 0, spawn[1]) : new THREE.Vector3(...FARM.spawn)), []); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ lấy chỗ đứng lúc vào cảnh
+  // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí hoặc xoay camera, ≤ 1 gói / CITY_SEND_MS
+  const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0 });
+  useEffect(() => bridge?.onCommand((c) => {
+    if (c.type !== "citySync" || !city) return;
+    if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
+    pos.set(c.x, 0, c.y);
+    target.current = null;
+  }), [bridge, city, pos]);
   const target = useRef<THREE.Vector3 | null>(null);
+  const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
   const held = useRef(new Set<string>());
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
-  const yaw = useRef(Math.PI); // quay mặt về phía nhà (-z) lúc vào
+  const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(() => [...houseFootprint(houseLevel), COOP, ...BARNS], [houseLevel]);
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
-  const ok = (x: number, z: number) => walkable(x, z, rects, fences);
+  const ok = city ? cityWalkable : (x: number, z: number) => walkable(x, z, rects, fences);
   const okRef = useRef(ok);
   okRef.current = ok;
   // Camera góc nhìn thứ ba (chế độ mặc định): đứng sau lưng, cao hơn đầu, nhìn chếch xuống. Tắt kéo dời (pan) để
@@ -274,6 +299,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
       if (!KEYS[e.code] || typing()) return;
       held.current.add(e.code);
       target.current = null; // phím thắng lệnh bấm-để-đi
+      walkRoute.current = [];
     };
     const up = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
@@ -303,7 +329,7 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
   }, []);
 
   useFrame((_, dt) => {
-    const step = Math.min(dt, 0.05) * (run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
+    const step = Math.min(dt, 0.05) * (city ? CITY_SPEED : run.current ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
     for (const k of held.current) {
       const [x, z] = KEYS[k]!;
@@ -318,7 +344,8 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
         // đang đi theo đường tìm được: chạm điểm rẽ thì sang điểm kế, chạm điểm cuối mới là tới nơi
         const w = walk.current && onRoute(walk.current) ? walk.current : null;
         if (w && w.cur === w.goal) arrived.current = true;
-        const next = w && w.route.length ? w.route.shift()! : null;
+        // bấm đất ngoài phố: đi tiếp điểm rẽ của đường vòng (walkRoute)
+        const next = w ? (w.route.length ? w.route.shift()! : null) : (walkRoute.current.shift() ?? null);
         if (w) w.cur = next;
         target.current = next;
         if (next) dir.subVectors(next, pos).setY(0).normalize();
@@ -356,7 +383,13 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
       const want = Math.atan2(faceTo.current[0] - pos.x, faceTo.current[1] - pos.z);
       yaw.current += Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) * Math.min(1, dt * 10);
     }
-    if (go && run.current !== running) setRunning(run.current);
+    if (go && !city && run.current !== running) setRunning(run.current);
+    const now = performance.now();
+    const az = controls?.azimuthAngle ?? 0;
+    if (city && bridge && now - sent.current.at >= CITY_SEND_MS && (pos.x !== sent.current.x || pos.z !== sent.current.z || Math.abs(az - sent.current.az) > 0.05)) {
+      sent.current = { at: now, x: pos.x, z: pos.z, az };
+      bridge.emit({ type: "cityMove", x: pos.x, y: pos.z, heading: az });
+    }
     body.current?.position.copy(pos);
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
@@ -382,15 +415,26 @@ export function PlayerController({ appearance, outfit, houseLevel = 1, bridge }:
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
   const onGround = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return;
-    if (ok(e.point.x, e.point.z)) target.current = e.point.clone().setY(0);
+    if (!ok(e.point.x, e.point.z)) return;
+    const to = e.point.clone().setY(0);
+    // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)
+    const route = city ? findPath(pos, to, ok, CITY_GRID) : null;
+    if (city && !route) return;
+    if (route && route.length > 1) {
+      walkRoute.current = route;
+      target.current = route.shift()!;
+    } else {
+      walkRoute.current = [];
+      target.current = to;
+    }
   };
 
   const app = appearance ?? look.appearance;
   const act: AvatarClip = moving ? (running ? "run" : "walk") : (oneShot?.clip ?? "idle");
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.001, 0]} onClick={onGround} visible={false}>
-        <planeGeometry args={[160, 160]} />
+      <mesh rotation-x={-Math.PI / 2} position={city ? [WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.height / 2] : [0, 0.001, 0]} onClick={onGround} visible={false}>
+        <planeGeometry args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]} />
       </mesh>
       <group ref={body}>
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}

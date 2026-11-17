@@ -7,7 +7,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost } from "@avoria/game-config";
+import { calculatePlotUnlockCost, POIS } from "@avoria/game-config";
+import { CityPoiNav } from "../../components/CityPoiNav";
+import { createRealtimeClient } from "../../lib/realtime";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
 import { Hud, type Profile } from "../../components/Hud";
@@ -72,6 +74,14 @@ export default function PlayPage() {
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [place, setPlace] = useState<"farm" | "toCity" | "city">("farm");
+  const [citySpawn, setCitySpawn] = useState<{ x: number; y: number } | undefined>(undefined);
+  const [cityErr, setCityErr] = useState<string | null>(null);
+  const [cityReconnecting, setCityReconnecting] = useState(false);
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  const lastCityPosRef = useRef<{ x: number; y: number } | null>(null);
+  const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 3500);
@@ -336,6 +346,65 @@ export default function PlayPage() {
     });
   }, []);
 
+  const leaveCity = useCallback(() => {
+    realtimeRef.current?.leaveZone();
+    closeModals();
+    lastCityPosRef.current = null;
+    setCityErr(null);
+    setCityReconnecting(false);
+    setPlace("farm");
+  }, [closeModals]);
+
+  useEffect(() => {
+    const rt = createRealtimeClient({
+      onSnapshot: (snap) => {
+        setCitySpawn(snap.self);
+        lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
+        setCityErr(null);
+        setCityReconnecting(false);
+        setPlace("city");
+        bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
+        bridge.send({
+          type: "remotes",
+          players: snap.players
+            .filter((p) => p.x !== null && p.y !== null)
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y! })),
+        });
+      },
+      onSpawn: (p) => {
+        if (p.x !== null && p.y !== null)
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y } });
+      },
+      onMoved: (p) => {
+        if (p.x !== null && p.y !== null)
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y } });
+      },
+      onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
+      onCorrection: (c) => {
+        lastCityPosRef.current = { x: c.x, y: c.y };
+        bridge.send({ type: "citySync", x: c.x, y: c.y });
+      },
+      onReplaced: (msg) => {
+        closeModals();
+        lastCityPosRef.current = null;
+        setCityErr(null);
+        setCityReconnecting(false);
+        setPlace("farm");
+        setToast(msg);
+      },
+      onReconnecting: setCityReconnecting,
+      onError: (msg, fatal) => {
+        if (placeRef.current === "toCity") setCityErr(msg);
+        else if (fatal && placeRef.current === "city") { leaveCity(); setToast(msg); }
+      },
+    });
+    realtimeRef.current = rt;
+    return () => {
+      rt.dispose();
+      realtimeRef.current = null;
+    };
+  }, [bridge, closeModals, leaveCity]);
+
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
     if (event.type === "walkDone") {
@@ -348,7 +417,38 @@ export default function PlayPage() {
       if (visitingRef.current) sendVisitFarm(visitingRef.current);
       else if (farmRef.current) sendFarm(farmRef.current);
     }
+    if (event.type === "cityMove") {
+      const prev = lastCityPosRef.current;
+      if (!prev || event.x !== prev.x || event.y !== prev.y) {
+        lastCityPosRef.current = { x: event.x, y: event.y };
+        realtimeRef.current?.move(event.x, event.y);
+      }
+      return;
+    }
+    if (event.type === "returnFarm") { leaveCity(); return; }
+    if (event.type === "enterCity") {
+      if (!profile) { setToast("Đăng nhập để ra phố gặp mọi người"); return; }
+      if (visitingRef.current) { setToast("Hãy về vườn nhà trước khi ra phố"); return; }
+      closeModals();
+      setCityErr(null);
+      setPlace("toCity");
+      realtimeRef.current?.joinZone();
+      return;
+    }
     if (!profile) return;
+    if (event.type === "openCityPoi") {
+      closeModals();
+      if (event.code === "tiem_hat_giong") { setNpc("sau"); return; }
+      if (event.code === "tram_thu_mua") { setNpc("tin"); return; }
+      if (event.code === "tra_da_ba_tu") {
+        if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
+        else setQuestOpen(true);
+        return;
+      }
+      const poi = POIS.find((p) => p.code === event.code);
+      if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
+      return;
+    }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
     if (event.type === "openTree") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
@@ -373,7 +473,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial]);
+  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity]);
 
   return (
     <main
@@ -386,6 +486,8 @@ export default function PlayPage() {
     >
       <GameCanvas
         bridge={bridge}
+        place={place === "city" ? "city" : "farm"}
+        citySpawn={citySpawn}
         appearance={look?.appearance}
         outfit={look?.outfit}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
@@ -417,8 +519,11 @@ export default function PlayPage() {
           }}
         />
       )}
-      {!visiting && farm && profile && (
+      {place === "farm" && !visiting && farm && profile && (
         <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
+      )}
+      {place === "city" && (
+        <CityPoiNav bridge={bridge} initialPos={citySpawn} onReturnFarm={leaveCity} />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
       {inventory && createPortal(
@@ -535,7 +640,7 @@ export default function PlayPage() {
           {toast.replace(/^✓ /, "")}
         </div>
       )}
-      {reconnecting && <div className="guest-bar" role="status"><span className="guest-ic" aria-hidden>📡</span><div className="guest-txt"><b>Đang kết nối lại máy chủ…</b></div></div>}
+      {(reconnecting || cityReconnecting) && <div className="guest-bar" role="status"><span className="guest-ic" aria-hidden>📡</span><div className="guest-txt"><b>Đang kết nối lại máy chủ…</b></div></div>}
       {/* xem dạng khách (chưa có phiên hoặc API tắt lúc mở trang): chừa lối đăng nhập để chơi thật */}
       {guest && (
         <div className="guest-bar" role="status">
@@ -547,8 +652,20 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
         </div>
       )}
-      {/* màn chờ tới khi có hồ sơ người chơi và cảnh 3D đã dựng xong (sự kiện ready) */}
-      {(!sceneReady || (!profile && !guest)) && <LoadingScreen error={error} onRetry={load} />}
+      {/* màn chờ tới khi có hồ sơ người chơi và cảnh 3D đã dựng xong (sự kiện ready), hoặc đang ra phố */}
+      {place === "toCity" ? (
+        <LoadingScreen
+          label="Đang ra phố…"
+          error={cityErr}
+          onRetry={() => {
+            setCityErr(null);
+            realtimeRef.current?.joinZone();
+          }}
+          onBack={leaveCity}
+        />
+      ) : (
+        (!sceneReady || (!profile && !guest)) && <LoadingScreen error={error} onRetry={load} />
+      )}
     </main>
   );
 }

@@ -1,5 +1,5 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
-// shortcut: đất/cây chưa theo API (task 18); người chơi đi trong vườn + ngõ, chưa gửi vị trí realtime.
+// Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { ChickenCoop } from "./coop";
 import { Barn } from "./barns";
 import { Highlight } from "./highlight";
@@ -12,12 +12,15 @@ import { FarmCrops } from "./crops";
 import { Tree } from "./trees";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
+import { City } from "./city";
+import { GatePortal } from "./gatePortal";
 import type { Appearance, Outfit } from "./character";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
+import { usePlayerPos } from "./player";
 import {
   Post,
   QUALITY,
@@ -136,6 +139,52 @@ function BarnClick({ bridge, barn, children }: { bridge: GameBridge; barn: "CHIC
   );
 }
 
+// Luồng sáng "Ra Phố" ở ngõ: bên phải cổng, cách Anh Tín (x 5,5) ~8 m để đứng nói chuyện với NPC không bị hút ra phố
+const FARM_PORTAL: [number, number] = [14, 21.5];
+// Về từ phố: đứng cạnh luồng sáng, quay mặt về phía cổng vườn
+const FARM_RETURN: [number, number] = [10.5, 21.5];
+
+/**
+ * Nắng + bóng đổ. Ở phố bản đồ dài 600 m nên khung bóng ±20 m đi theo người chơi; trong vườn giữ cố định quanh vườn
+ * như cũ (vườn vừa khung, bóng không trôi khi đi).
+ */
+function Sun({ follow, sun, color, intensity, shadow }: { follow: boolean; sun: [number, number, number]; color: string; intensity: number; shadow: number }) {
+  const light = useRef<THREE.DirectionalLight>(null);
+  const playerPos = usePlayerPos();
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const l = light.current;
+    if (!l) return;
+    scene.add(l.target);
+    return () => void scene.remove(l.target);
+  }, [scene]);
+  useFrame(() => {
+    const l = light.current;
+    if (!l) return;
+    // bước khung bóng theo ô 2 m: dời từng chút mỗi frame làm viền bóng lăn tăn
+    const cx = follow ? Math.round(playerPos.x / 2) * 2 : 0,
+      cz = follow ? Math.round(playerPos.z / 2) * 2 : 0;
+    l.position.set(cx + sun[0], sun[1], cz + sun[2]);
+    l.target.position.set(cx, 0, cz);
+    l.target.updateMatrixWorld();
+  });
+  return (
+    <directionalLight
+      ref={light}
+      key={shadow}
+      color={color}
+      intensity={intensity}
+      castShadow={shadow > 0}
+      shadow-mapSize={[shadow || 512, shadow || 512]}
+      shadow-camera-left={-20}
+      shadow-camera-right={20}
+      shadow-camera-top={20}
+      shadow-camera-bottom={-20}
+      shadow-bias={-0.0004}
+    />
+  );
+}
+
 /** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
 export const GameCanvas = memo(function GameCanvas({
   bridge,
@@ -143,6 +192,8 @@ export const GameCanvas = memo(function GameCanvas({
   appearance,
   outfit,
   houseLevel = 1,
+  place = "farm",
+  citySpawn,
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
@@ -150,7 +201,16 @@ export const GameCanvas = memo(function GameCanvas({
   outfit?: Outfit;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
+  /** Cảnh đang ở: vườn nhà hoặc ngoài phố. */
+  place?: "farm" | "city";
+  /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
+  citySpawn?: { x: number; y: number };
 }) {
+  // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
+  const [wasCity, setWasCity] = useState(false);
+  useEffect(() => {
+    if (place === "city") setWasCity(true);
+  }, [place]);
   const [quality, setQuality] = useState<Quality>("Trung");
   const [hour, setHour] = useState(vnHour);
   // Vườn từ server; skew = giờ server − giờ máy lúc nhận, để tiến độ lớn theo giờ server
@@ -193,30 +253,29 @@ export const GameCanvas = memo(function GameCanvas({
       <Sky sun={L.sun} night={L.night} />
       {/* Trời xanh lạnh rọi vùng bóng, nắng ấm từ mặt trời: tách sáng-tối như cảnh thật */}
       <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
-      <directionalLight
-        key={Q.shadow}
-        position={L.sun}
-        color={L.color}
-        intensity={L.intensity}
-        castShadow={Q.shadow > 0}
-        shadow-mapSize={[Q.shadow || 512, Q.shadow || 512]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
-        shadow-camera-bottom={-20}
-        shadow-bias={-0.0004}
-      />
-      <FarmLayer bridge={bridge} houseLevel={houseLevel} />
-      <MSurroundings night={night} />
-      <MLamps night={night} />
-      <MPond reflect={quality !== "Thấp"} night={night} />
-      <MHouse position={FARM.house} level={houseLevel} />
-      <BarnClick bridge={bridge} barn="CHICKEN"><MCoop position={FARM.coop} /></BarnClick>
-      <BarnClick bridge={bridge} barn="COW"><MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} /></BarnClick>
-      <BarnClick bridge={bridge} barn="PIG"><MBarn kind="pig" position={FARM.pigSty} /></BarnClick>
-      <MNpcs bridge={bridge} night={night} />
-      <Highlight bridge={bridge} />
-      <MPlayer appearance={appearance} outfit={outfit} houseLevel={houseLevel} bridge={bridge} />
+      <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} />
+      {place === "city" ? (
+        <>
+          <City bridge={bridge} night={night} maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24} />
+          <MPlayer key="city" mode="city" spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined} appearance={appearance} outfit={outfit} bridge={bridge} />
+        </>
+      ) : (
+        <>
+          <FarmLayer bridge={bridge} houseLevel={houseLevel} />
+          <MSurroundings night={night} />
+          <MLamps night={night} />
+          <MPond reflect={quality !== "Thấp"} night={night} />
+          <MHouse position={FARM.house} level={houseLevel} />
+          <BarnClick bridge={bridge} barn="CHICKEN"><MCoop position={FARM.coop} /></BarnClick>
+          <BarnClick bridge={bridge} barn="COW"><MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} /></BarnClick>
+          <BarnClick bridge={bridge} barn="PIG"><MBarn kind="pig" position={FARM.pigSty} /></BarnClick>
+          <MNpcs bridge={bridge} night={night} />
+          {hasDog && <GuardDogMesh position={[-2.8, 0, 16.2]} />}
+          <Highlight bridge={bridge} />
+          <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
+          <MPlayer key="farm" spawn={wasCity ? FARM_RETURN : undefined} spawnYaw={wasCity ? -Math.PI / 2 : Math.PI} appearance={appearance} outfit={outfit} houseLevel={houseLevel} bridge={bridge} />
+        </>
+      )}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault

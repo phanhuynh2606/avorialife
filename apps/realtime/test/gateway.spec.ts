@@ -169,4 +169,51 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(100);
     expect(farGot).toBe(false);
   });
+
+  it("đi xuyên vật cản mỏng bị trả movement:correction (isPathWalkable)", async () => {
+    // Gốc cây Hoa Sữa tại (244, 97.6) có collider 0,7×0,7 m: đi xuyên qua từ 96.5 → 98.7 phải bị chặn
+    saved.set("wall", { zoneId: "z1_xom_cho", x: 244, y: 96.5 });
+    const s = client({ token: token("wall") });
+    await join(s);
+    const corr = once<any>(s, RealtimeEvents.MOVEMENT_CORRECTION);
+    await sleep(1500);
+    move(s, 244, 98.7);
+    const ev = await corr;
+    expect(ev.x).toBe(244);
+    expect(ev.y).toBe(96.5);
+  });
+
+  it("AOI snapshot/spawn/despawn: chỉ thấy người trong 9 ô, sang ô mới thì spawn/despawn", async () => {
+    // Ô (0,0): x 0..32, y 0..32. Ô (2,0): x 64..96 (cách 2 ô). Người ở (63, 20) thuộc ô (1,0), sang (64.5, 20) vào ô (2,0) → gặp người ở (97, 20) ô (3,0)? dùng (95, 20) ô (2,0) vs (10, 20) ô (0,0)
+    saved.set("a0", { zoneId: "z1_xom_cho", x: 10, y: 20 });
+    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 20 });
+    const c0 = client({ token: token("a0") });
+    const snap0 = await join(c0);
+    expect(snap0.players.some((p: any) => p.playerId === "a2")).toBe(false);
+    const c2 = client({ token: token("a2") });
+    let spawnedFor0 = false;
+    c0.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => { if (p.playerId === "a2") spawnedFor0 = true; });
+    const snap2: any = await join(c2);
+    expect(snap2.players.some((p: any) => p.playerId === "a0")).toBe(false);
+    await sleep(100);
+    expect(spawnedFor0).toBe(false);
+
+    // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 20) rồi bước sang (63.5, 20) ô (1,0) → lọt vào 9 ô quanh (0,0)
+    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 20 });
+    const c2b = client({ token: token("a2b") });
+    await join(c2b);
+    const spawn0 = once<any>(c0, RealtimeEvents.PLAYER_SPAWN);
+    const got2b: string[] = [];
+    c2b.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => got2b.push(p.playerId));
+    await sleep(1200);
+    move(c2b, 63.5, 20);
+    expect((await spawn0).playerId).toBe("a2b");
+    await sleep(50);
+    expect(got2b).toContain("a0");
+
+    const despawn0 = once<any>(c0, RealtimeEvents.PLAYER_DESPAWN);
+    await sleep(1200);
+    move(c2b, 65, 20);
+    expect((await despawn0).playerId).toBe("a2b");
+  });
 });

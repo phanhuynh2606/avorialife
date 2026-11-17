@@ -50,6 +50,7 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
 
 /** Đã có access token trong bộ nhớ (vừa đăng nhập/đăng ký, chuyển trang trong app) thì không cần refresh. */
 export const hasSession = () => accessToken !== null;
+export const getAccessToken = () => accessToken;
 
 // Lỗi mạng (API tạm tắt khi dev khởi động lại, rớt mạng): thử lại vài lần trước khi bỏ, báo trang hiện "đang kết nối lại"
 const REFRESH_RETRIES = 3,

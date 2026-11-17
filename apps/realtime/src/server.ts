@@ -19,6 +19,7 @@ import {
   SPAWN_POINT,
   WORLD_CONFIG,
   ZONES,
+  isPathWalkable,
   isWalkable,
   zoneAt,
   type ZoneId,
@@ -130,25 +131,28 @@ export function createRealtimeServer(
     const { zoneId, pos } = socket.data;
     const [cx, cy] = cellOf(pos!);
     const room = cellRoom(zoneId!, cx!, cy!);
-    if (room === socket.data.cell) return;
+    if (room === socket.data.cell) return false;
     if (socket.data.cell) socket.leave(socket.data.cell);
     socket.join(room);
     socket.data.cell = room;
+    return true;
   };
 
   const leaveZone = (socket: GameSocket) => {
     const zoneId = socket.data.zoneId;
     if (!zoneId) return;
+    const target = socket.data.pos ? nearbyRooms(zoneId, socket.data.pos) : zoneId;
     socket.leave(zoneId);
     if (socket.data.cell) socket.leave(socket.data.cell);
-    socket.to(zoneId).emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: socket.data.playerId } satisfies PlayerDespawnEvent);
+    socket.to(target).emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: socket.data.playerId } satisfies PlayerDespawnEvent);
     socket.data.zoneId = undefined;
     socket.data.cell = undefined;
   };
 
-  // Vào zone tại vị trí đã có trong socket.data.pos: gửi snapshot cho mình, spawn cho người khác
+  // Vào zone tại vị trí đã có trong socket.data.pos: gửi snapshot (9 ô AOI) cho mình, spawn cho người trong AOI
   const enterZone = async (socket: GameSocket, zoneId: ZoneId) => {
-    const others = await io.in(zoneId).fetchSockets();
+    const rooms = nearbyRooms(zoneId, socket.data.pos!);
+    const others = (await io.in(rooms).fetchSockets()).filter((s) => s.id !== socket.id);
     socket.join(zoneId);
     socket.data.zoneId = zoneId;
     setCell(socket);
@@ -159,7 +163,7 @@ export function createRealtimeServer(
       self: { x: socket.data.pos!.x, y: socket.data.pos!.y },
       players: others.map((s) => stateOf(s.data)),
     } satisfies ZoneSnapshotEvent);
-    socket.to(zoneId).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(socket.data));
+    socket.to(rooms).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(socket.data));
   };
 
   io.use((socket, next) => {
@@ -229,10 +233,11 @@ export function createRealtimeServer(
       const now = Date.now();
       const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0.05), 1.5);
 
-      if (!isWalkable(target) || !validatePlayerMovement(d.pos, target, elapsed, d.speed).valid) {
+      if (!isPathWalkable(d.pos, target) || !validatePlayerMovement(d.pos, target, elapsed, d.speed).valid) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, { x: d.pos.x, y: d.pos.y, sequence } satisfies MovementCorrectionEvent);
         return;
       }
+      const prevPos = d.pos;
       d.pos = target;
       d.lastMoveAt = now;
 
@@ -244,7 +249,24 @@ export function createRealtimeServer(
         await enterZone(socket, next);
         return;
       }
-      setCell(socket);
+      if (setCell(socket)) {
+        const oldRooms = nearbyRooms(d.zoneId, prevPos);
+        const newRooms = nearbyRooms(d.zoneId, target);
+        const oldSet = new Set(oldRooms);
+        const newSet = new Set(newRooms);
+        const left = oldRooms.filter((r) => !newSet.has(r));
+        const entered = newRooms.filter((r) => !oldSet.has(r));
+        if (left.length) {
+          socket.to(left).emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: d.playerId } satisfies PlayerDespawnEvent);
+          for (const s of await io.in(left).fetchSockets())
+            if (s.id !== socket.id) socket.emit(RealtimeEvents.PLAYER_DESPAWN, { playerId: s.data.playerId } satisfies PlayerDespawnEvent);
+        }
+        if (entered.length) {
+          socket.to(entered).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(d));
+          for (const s of await io.in(entered).fetchSockets())
+            if (s.id !== socket.id) socket.emit(RealtimeEvents.PLAYER_SPAWN, stateOf(s.data));
+        }
+      }
       if (now - d.presenceAt > PRESENCE_REFRESH_MS) writePresence(d);
       if (now - d.checkpointAt > WORLD_CONFIG.checkpointIntervalSeconds * 1000) saveCheckpoint(d);
       socket

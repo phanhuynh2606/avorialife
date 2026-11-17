@@ -32,7 +32,21 @@ export type GameCommand =
   | { type: "playClip"; clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe"; plotIndex?: number; tree?: boolean }
   // Trạng thái vườn từ server; gửi lại toàn bộ mỗi lần tải/sau mỗi thao tác. unlocked = số ô đã khai hoang.
   // serverNow để cảnh tính tiến độ lớn theo giờ server, không theo đồng hồ máy người chơi.
-  | { type: "setFarm"; plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; serverNow: string };
+  | { type: "setFarm"; plots: FarmPlotView[]; unlocked: number; trees: FarmTreeView[]; serverNow: string }
+  // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
+  | { type: "citySync"; x: number; y: number }
+  // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
+  | { type: "remotes"; players: RemotePlayerView[] }
+  | { type: "remoteMoved"; player: RemotePlayerView }
+  | { type: "remoteDespawn"; playerId: string };
+
+/** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
+export interface RemotePlayerView {
+  playerId: string;
+  username: string;
+  x: number;
+  y: number;
+}
 
 /** Sự kiện cảnh 3D báo lên HUD. */
 export type GameEvent =
@@ -51,7 +65,14 @@ export type GameEvent =
   // Kết quả walkTo: ok = đã tới nơi; false = người chơi tự đi chỗ khác/kẹt giữa đường (huỷ thao tác)
   | { type: "walkDone"; id: number; ok: boolean }
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
-  | { type: "openBarn"; barn: "CHICKEN" | "COW" | "PIG" };
+  | { type: "openBarn"; barn: "CHICKEN" | "COW" | "PIG" }
+  // Bước vào luồng sáng: ở vườn → ra phố, ở phố → về vườn
+  | { type: "enterCity" }
+  | { type: "returnFarm" }
+  // Ngoài phố: vị trí mình (toạ độ bản đồ) + hướng camera (rad, 0 = nhìn về -y) ~7 lần/giây khi đang đi
+  | { type: "cityMove"; x: number; y: number; heading: number }
+  // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E)
+  | { type: "openCityPoi"; code: string };
 
 type Listener<T> = (msg: T) => void;
 
@@ -65,14 +86,22 @@ export function createGameBridge() {
   };
   // HUD có thể gắn sau khi cảnh đã báo "ready": nhớ sự kiện mới nhất mỗi loại để gửi lại cho người đến sau
   const last = new Map<GameEvent["type"], GameEvent>();
+  // Lệnh trạng thái (vườn, mũi tên tân thủ) nhớ bản mới nhất: cảnh vườn dựng lại sau khi về từ phố vẫn có ngay dữ liệu
+  const state = new Map<GameCommand["type"], GameCommand>();
   return {
-    send: (cmd: GameCommand) => toGame.forEach((fn) => fn(cmd)),
+    send: (cmd: GameCommand) => {
+      if (cmd.type === "setFarm" || cmd.type === "highlight") state.set(cmd.type, cmd);
+      toGame.forEach((fn) => fn(cmd));
+    },
     emit: (ev: GameEvent) => {
       // chỉ nhớ trạng thái (ready/fps); thao tác bấm (mở NPC/ô đất) phát lại sẽ tự mở bảng khi HUD gắn lại
       if (ev.type === "ready" || ev.type === "fps") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
-    onCommand: (fn: Listener<GameCommand>) => sub(toGame, fn),
+    onCommand: (fn: Listener<GameCommand>) => {
+      state.forEach(fn);
+      return sub(toGame, fn);
+    },
     onEvent: (fn: Listener<GameEvent>) => {
       last.forEach(fn);
       return sub(toHud, fn);

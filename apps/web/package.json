@@ -19,6 +19,7 @@
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "socket.io-client": "4.8.1",
     "three": "0.186.0"
   },
   "devDependencies": {

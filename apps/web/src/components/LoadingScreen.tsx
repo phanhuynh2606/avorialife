@@ -11,8 +11,20 @@ const TIPS = [
   "Bấm E khi đứng gần ô đất hoặc NPC để thao tác nhanh.",
 ];
 
-/** Màn chờ vào vườn kiểu web game: trời xanh, đồi cỏ, logo Avoria Life nảy nhẹ, thanh gỗ chạy hạt, mẹo chơi. */
-export function LoadingScreen({ error, onRetry }: { error?: string | null; onRetry?: () => void }) {
+/** Màn chờ vào vườn/phố kiểu web game: trời xanh, đồi cỏ, logo Avoria Life nảy nhẹ, thanh gỗ chạy hạt, mẹo chơi. */
+export function LoadingScreen({
+  error,
+  onRetry,
+  onBack,
+  backLabel = "Về vườn",
+  label = "Đang vào vườn…",
+}: {
+  error?: string | null;
+  onRetry?: () => void;
+  onBack?: () => void;
+  backLabel?: string;
+  label?: string;
+}) {
   const [tip, setTip] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 3500);
@@ -31,15 +43,24 @@ export function LoadingScreen({ error, onRetry }: { error?: string | null; onRet
         {error ? (
           <div className="ls-err">
             <span>⚠️ {error}</span>
-            <button type="button" className="gp-big" onClick={onRetry}>
-              Thử lại
-            </button>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+              {onRetry && (
+                <button type="button" className="gp-big" onClick={onRetry}>
+                  Thử lại
+                </button>
+              )}
+              {onBack && (
+                <button type="button" className="gp-big" onClick={onBack}>
+                  {backLabel}
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
             <div className="ls-bar">
               <i />
-              <span>Đang vào vườn…</span>
+              <span>{label}</span>
             </div>
             <p className="ls-tip" key={tip}>
               💡 {TIPS[tip]}
