@@ -8,7 +8,6 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   isWalkable,
   SPAWN_POINT,
-  STREET_LAMPS,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -248,12 +247,12 @@ describe("Di chuyển server-authoritative (task 22)", () => {
 
   it("khôi phục checkpoint hợp lệ ở cả hai phía của dải hysteresis", async () => {
     for (const [id, zoneId, x, expectedZone] of [
-      ["boundary-east", "z1_xom_cho", 301, "z2_ben_sen"],
-      ["boundary-west", "z2_ben_sen", 299, "z1_xom_cho"],
+      ["boundary-east", "z1_xom_cho", 226, "z2_ben_sen"],
+      ["boundary-west", "z2_ben_sen", 224, "z1_xom_cho"],
     ] as const) {
-      saved.set(id, { zoneId, x, y: 104 });
+      saved.set(id, { zoneId, x, y: 10 });
       const snap = await join(client({ token: token(id) }));
-      expect(snap.self).toEqual({ x, y: 104 });
+      expect(snap.self).toEqual({ x, y: 10 });
       expect(snap.zoneId).toBe(expectedZone);
     }
   });
@@ -473,26 +472,26 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("đi qua ranh giới quá 2 m: tự sang zone kia, giữ vị trí; ở mép thì chưa đổi", async () => {
-    saved.set("pz", { zoneId: "z1_xom_cho", x: 299, y: 80 });
+    saved.set("pz", { zoneId: "z1_xom_cho", x: 224, y: 10 });
     const s = client({ token: token("pz") });
     expect((await join(s)).zoneId).toBe("z1_xom_cho");
     let got: any = null;
     s.on(RealtimeEvents.ZONE_SNAPSHOT, (e) => (got = e));
     await sleep(1300);
-    move(s, 301, 80); // mới qua 1 m: vẫn Z1
+    move(s, 226, 10); // mới qua 1 m: vẫn Z1
     await sleep(100);
     expect(got).toBeNull();
     await sleep(1000);
-    move(s, 302.5, 80);
+    move(s, 227.5, 10);
     await sleep(100);
     expect(got.zoneId).toBe("z2_ben_sen");
-    expect(got.self).toEqual({ x: 302.5, y: 80 });
+    expect(got.self).toEqual({ x: 227.5, y: 10 });
   });
 
   it("AOI: người ở xa > 2 ô không nhận player:moved, người gần thì nhận", async () => {
-    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 20 });
-    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 20 });
-    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 20 });
+    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 43 });
+    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 43 });
+    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 43 });
     const near = client({ token: token("near") });
     const far = client({ token: token("far") });
     const mover = client({ token: token("mover") });
@@ -503,33 +502,34 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     far.on(RealtimeEvents.PLAYER_MOVED, () => (farGot = true));
     const nearGot = once(near, RealtimeEvents.PLAYER_MOVED);
     await sleep(700);
-    move(mover, 26, 20);
+    move(mover, 26, 43);
     expect((await nearGot).playerId).toBe("mover");
     await sleep(100);
     expect(farGot).toBe(false);
   });
 
   it("đi xuyên vật cản mỏng bị trả movement:correction (isPathWalkable)", async () => {
-    // Trees are temporarily hidden; a visible streetlight still blocks the route.
-    const lamp = STREET_LAMPS[0]!;
-    saved.set("wall", { zoneId: "z1_xom_cho", x: lamp.x, y: lamp.y - 0.8 });
+    // Gate pillar: both ends are free, but the segment crosses the physical obstacle.
+    const from = { x: 122.3, y: 491.9 },
+      to = { x: 122.3, y: 493.9 };
+    expect(isWalkable(from)).toBe(true);
+    expect(isWalkable(to)).toBe(true);
+    saved.set("wall", { zoneId: "z1_xom_cho", ...from });
     const s = client({ token: token("wall") });
     await join(s);
     const corr = once<any>(s, RealtimeEvents.MOVEMENT_CORRECTION);
     await sleep(1500);
-    move(s, lamp.x, lamp.y + 0.8);
-    const ev = await corr;
-    expect(ev.x).toBe(lamp.x);
-    expect(ev.y).toBe(lamp.y - 0.8);
+    move(s, to.x, to.y);
+    expect(await corr).toMatchObject(from);
   });
 
   it("AOI snapshot/spawn/despawn: chỉ thấy người trong 9 ô, sang ô mới thì spawn/despawn", async () => {
     // Sân Nhà Văn Hóa ở ô (0,0); (10,20) nay là lô nhà. Giữ nguyên ranh ô x=64 của người di chuyển.
-    expect(isWalkable({ x: 26, y: 26 })).toBe(true);
-    expect(isWalkable({ x: 70, y: 20 })).toBe(true);
-    expect(isWalkable({ x: 65, y: 20 })).toBe(true);
-    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 26 });
-    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 20 });
+    expect(isWalkable({ x: 26, y: 33 })).toBe(true);
+    expect(isWalkable({ x: 70, y: 33 })).toBe(true);
+    expect(isWalkable({ x: 65, y: 33 })).toBe(true);
+    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 33 });
+    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 33 });
     const c0 = client({ token: token("a0") });
     const snap0 = await join(c0);
     expect(snap0.players.some((p: any) => p.playerId === "a2")).toBe(false);
@@ -543,22 +543,22 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(100);
     expect(spawnedFor0).toBe(false);
 
-    // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 20) rồi bước sang (63.5, 20) ô (1,0) → lọt vào 9 ô quanh (0,0)
-    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 20 });
+    // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 33) rồi bước sang (63.5, 33) ô (1,0) → lọt vào 9 ô quanh (0,0)
+    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 33 });
     const c2b = client({ token: token("a2b") });
     await join(c2b);
     const spawn0 = once<any>(c0, RealtimeEvents.PLAYER_SPAWN);
     const got2b: string[] = [];
     c2b.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => got2b.push(p.playerId));
     await sleep(1200);
-    move(c2b, 63.5, 20);
+    move(c2b, 63.5, 33);
     expect((await spawn0).playerId).toBe("a2b");
     await sleep(50);
     expect(got2b).toContain("a0");
 
     const despawn0 = once<any>(c0, RealtimeEvents.PLAYER_DESPAWN);
     await sleep(1200);
-    move(c2b, 65, 20);
+    move(c2b, 65, 33);
     expect((await despawn0).playerId).toBe("a2b");
   });
 
@@ -734,9 +734,9 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
   });
 
   it("player:emote phát đúng trong AOI và chặn spam theo cooldown", async () => {
-    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 20 });
-    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 20 });
-    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 20 });
+    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 43 });
+    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 43 });
+    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 43 });
     const a = client({ token: token("em_a") });
     const b = client({ token: token("em_b") });
     const far = client({ token: token("em_far") });

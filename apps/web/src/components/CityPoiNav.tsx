@@ -3,26 +3,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AVORIA_ROAD_NETWORK,
-  BUILDINGS,
-  CITY_DISTRICTS,
-  CITY_PARK,
-  CITY_SCENERY,
-  CITY_SPACES,
-  CITY_TREES,
-  COURTYARD_BENCHES,
-  MARKET_STALLS,
+  HANOI_MAP,
+  HANOI_OFFSET,
+  HANOI_PORTALS,
+  HANOI_SHOPS,
+  THE_HUC,
+  TURTLE_TOWER,
+  NGOC_SON,
+  isPedestrianPath,
+  roadWidth,
   NPCS,
-  PARK_BENCHES,
-  PIER,
   POIS,
-  ROADS,
   SPAWN_POINT,
   WORLD_CONFIG,
   ZONES,
   distance,
   findCityRoute,
   routeLength,
+  type HanoiPolygon,
   type PoiDef,
   type Point,
   type Rect,
@@ -38,128 +36,6 @@ export type MapMode = "all" | "near";
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   POIS.map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
 );
-
-// Cụm ảnh trang trí rìa bản đồ (ngoài trục đường & nhà dân) để bản đồ sinh động như map nông trại
-const EDGE_SCENERY: {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  href: string;
-}[] = [
-  {
-    x: 16,
-    y: -26,
-    w: 28,
-    h: 28,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_treeline_lush.webp",
-  },
-  {
-    x: 108,
-    y: -24,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_bamboo_cluster.webp",
-  },
-  {
-    x: 245,
-    y: -25,
-    w: 26,
-    h: 26,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_treeline_lush.webp",
-  },
-  {
-    x: 348,
-    y: -24,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_flower_patch.webp",
-  },
-  {
-    x: 472,
-    y: -26,
-    w: 28,
-    h: 28,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_treeline_lush.webp",
-  },
-  {
-    x: 562,
-    y: -24,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_bamboo_cluster.webp",
-  },
-  {
-    x: 28,
-    y: 160,
-    w: 26,
-    h: 26,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_treeline_lush.webp",
-  },
-  {
-    x: 112,
-    y: 161,
-    w: 22,
-    h: 22,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_flower_patch.webp",
-  },
-  {
-    x: 264,
-    y: 160,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_bamboo_cluster.webp",
-  },
-  {
-    x: 392,
-    y: 147,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/deco_thuyen_hoa.webp",
-  },
-  {
-    x: 552,
-    y: 149,
-    w: 22,
-    h: 22,
-    href: "/xomfarm/icons/atlas_sliced/buildings/deco_thuyen_hoa.webp",
-  },
-  {
-    x: -26,
-    y: 66,
-    w: 26,
-    h: 26,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_treeline_lush.webp",
-  },
-  {
-    x: 604,
-    y: 52,
-    w: 24,
-    h: 24,
-    href: "/xomfarm/icons/atlas_sliced/buildings/scenery_bamboo_cluster.webp",
-  },
-  {
-    x: 263,
-    y: 64.5,
-    w: 10,
-    h: 10,
-    href: "/icons/poi/hoa_sua.webp",
-  },
-  {
-    x: 327,
-    y: 64.5,
-    w: 10,
-    h: 10,
-    href: "/icons/poi/hoa_sua.webp",
-  },
-  {
-    x: 492,
-    y: 78,
-    w: 16,
-    h: 16,
-    href: "/icons/props/prop_sugarcane.webp",
-  },
-];
 
 const SHOP_POIS = new Set([
   "tram_thu_mua",
@@ -285,6 +161,10 @@ export function CityMap2D({
     () => (route.length >= 2 ? routeArrows(route, Math.max(10, 22 * s)) : []),
     [route, s],
   );
+  const mapPath = (p: HanoiPolygon) =>
+    [p.outline, ...(p.holes ?? [])]
+      .map((r) => `M ${polyPoints(r)} Z`)
+      .join(" ");
   const polyPoints = (pts: readonly Point[]) =>
     pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
@@ -293,294 +173,89 @@ export function CityMap2D({
       viewBox={`${vb.x} ${vb.y} ${vb.vw} ${vb.vh}`}
       preserveAspectRatio="xMidYMid slice"
       className="cm-svg"
-      aria-label="Bản đồ Avoria 2D"
+      aria-label="Bản đồ Hà Nội 2D"
     >
-      {/* Đồng cỏ vùng quê quanh rìa & đất nền thị trấn */}
-      <rect x={-300} y={-260} width={1200} height={680} fill="#9eb976" />
       <rect
         x={0}
         y={0}
         width={WORLD_CONFIG.width}
         height={WORLD_CONFIG.height}
-        fill="#d5caaa"
-        stroke="#82704a"
-        strokeWidth={1.2 * s}
+        fill="#d8ddbb"
       />
-
-      {/* Phân khu và sân chung lấy từ mặt bằng thật, không vẽ vùng giả quanh icon. */}
-      {CITY_DISTRICTS.map((district) => (
-        <rect
-          key={district.code}
-          x={district.rect.x}
-          y={district.rect.y}
-          width={district.rect.w}
-          height={district.rect.h}
-          fill={
-            district.character === "commercial"
-              ? "#cbc5b3"
-              : district.character === "market"
-                ? "#d0b496"
-                : district.character === "riverside"
-                  ? "#c5c8aa"
-                  : "#d6c6a5"
-          }
-        />
-      ))}
-      {CITY_SPACES.map((space) => (
-        <rect
-          key={space.code}
-          x={space.rect.x}
-          y={space.rect.y}
-          width={space.rect.w}
-          height={space.rect.h}
-          fill={
-            space.kind === "garden"
-              ? "#9db67b"
-              : space.kind === "market"
-                ? "#b58e70"
-                : space.kind === "promenade"
-                  ? "#b7b3a6"
-                  : "#e3d5ba"
-          }
-          stroke="#b7a68d"
-          strokeWidth={0.3}
-          rx={0.5}
-        />
-      ))}
-      {/* Mảng xanh Công viên & nền gạch Quảng trường */}
-      <rect
-        x={CITY_PARK.x}
-        y={CITY_PARK.y}
-        width={CITY_PARK.w}
-        height={CITY_PARK.h}
-        rx={6}
-        fill="#a3ca7d"
-        opacity={0.9}
-      />
-      <circle
-        cx={520}
-        cy={80}
-        r={20}
-        fill="#ded4ba"
-        stroke="#b6a982"
-        strokeWidth={0.8 * s}
-      />
-
-      {/* Sông Bến Sen kéo dài tới mép Nam */}
-      <rect x={360} y={156} width={540} height={115} fill="#4b9fb5" rx={3} />
-      <path
-        d="M360 159 Q390 156 430 159 T510 159 T590 159"
-        fill="none"
-        stroke="rgba(225, 249, 255, 0.38)"
-        strokeWidth={0.8 * s}
-      />
-      <rect
-        x={PIER.x}
-        y={PIER.y}
-        width={PIER.w}
-        height={PIER.h}
-        fill="#8b5e34"
-      />
-
-      {/* Nhãn phân khu */}
-      <text
-        x={150}
-        y={17}
-        textAnchor="middle"
-        fill="rgba(74, 54, 24, 0.45)"
-        fontSize={Math.max(5.5, 10.5 * s)}
-        fontWeight="900"
-      >
-        XÓM CHỢ
-      </text>
-      <text
-        x={450}
-        y={17}
-        textAnchor="middle"
-        fill="rgba(74, 54, 24, 0.45)"
-        fontSize={Math.max(5.5, 10.5 * s)}
-        fontWeight="900"
-      >
-        TRUNG TÂM BẾN SEN
-      </text>
-
-      <line
-        x1={300}
-        y1={0}
-        x2={300}
-        y2={WORLD_CONFIG.height}
-        stroke="#8d7e5a"
-        strokeWidth={1.1 * s}
-        strokeDasharray="4 4"
-      />
-
-      {/* Lòng đường & vạch tim */}
-      {AVORIA_ROAD_NETWORK.corridors.map(({ sidewalkBounds: r }, i) => (
-        <rect
-          key={`sidewalk-${i}`}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={r.h}
-          fill="#e2d5b9"
-          rx={1}
-        />
-      ))}
-      {ROADS.map((r, i) => (
-        <rect
-          key={i}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={r.h}
-          fill="#68645d"
-          rx={1}
-        />
-      ))}
-      {AVORIA_ROAD_NETWORK.corridors
-        .filter((road) => road.markedCenter)
-        .map(({ from, to }) => (
-          <line
-            key={from.y}
-            x1={from.x + 4}
-            y1={from.y}
-            x2={to.x - 4}
-            y2={to.y}
-            stroke="rgba(255, 240, 195, 0.36)"
-            strokeWidth={0.7 * s}
-            strokeDasharray="6 6"
+      <g transform={`translate(${HANOI_OFFSET.x} ${HANOI_OFFSET.y})`}>
+        {HANOI_MAP.greenery.map((p) => (
+          <path
+            key={`g${p.id}`}
+            d={mapPath(p)}
+            fill="#92a771"
+            fillRule="evenodd"
           />
         ))}
-      {AVORIA_ROAD_NETWORK.crosswalks.map(({ x, y, w, h }) => (
-        <rect
-          key={`${x}:${y}`}
-          x={x}
-          y={y}
-          width={w}
-          height={h}
-          fill="#e2d5b9"
-          opacity={0.65}
-        />
-      ))}
-
-      {/* Các sạp và vòng ghế thể hiện đúng tổ chức của chợ/công viên. */}
-      {MARKET_STALLS.map((stall, i) => (
-        <rect
-          key={`stall-${i}`}
-          x={stall.x - 1.4}
-          y={stall.y - 1.1}
-          width={2.8}
-          height={2.2}
-          fill={i % 2 ? "#b66948" : "#cba75e"}
-        />
-      ))}
-      {PARK_BENCHES.map((bench, i) => (
-        <circle
-          key={`bench-${i}`}
-          cx={bench.x}
-          cy={bench.y}
-          r={0.8}
-          fill="#9d947d"
-        />
-      ))}
-      {COURTYARD_BENCHES.map((bench, i) => (
-        <rect
-          key={`court-bench-${i}`}
-          x={bench.x - 0.9}
-          y={bench.y - 0.3}
-          width={1.8}
-          height={0.6}
-          fill="#8b6c49"
-        />
-      ))}
-      {CITY_SCENERY.treesEnabled &&
-        CITY_TREES.map((tree, i) => (
-          <circle
-            key={`tree-${i}`}
-            cx={tree.x}
-            cy={tree.y}
-            r={2.2}
-            fill="#5fa848"
+        {HANOI_MAP.water.map((p) => (
+          <path
+            key={`w${p.id}`}
+            d={mapPath(p)}
+            fill="#679992"
+            fillRule="evenodd"
           />
         ))}
-
-      {/* Khối nhà dân & nhà POI trên trục đường */}
-      {BUILDINGS.map((b, i) => (
-        <g key={i}>
-          <rect
-            x={b.rect.x}
-            y={b.rect.y}
-            width={b.rect.w}
-            height={b.rect.h}
-            rx={1.5}
-            fill={b.poi ? "#df9e42" : "#b5a47d"}
-            stroke={b.poi ? "#693e14" : "#877654"}
-            strokeWidth={0.85 * s}
+        {HANOI_MAP.roads.map((r) => (
+          <polyline
+            key={r.id}
+            points={polyPoints(r.line)}
+            fill="none"
+            stroke={isPedestrianPath(r.kind) ? "#c1bba9" : "#7d776a"}
+            strokeWidth={roadWidth(r.kind)}
+            strokeLinejoin="round"
           />
-          <line
-            x1={
-              b.rect.x +
-              (b.face === "e" || b.face === "w" ? b.rect.w * 0.45 : 2)
-            }
-            y1={
-              b.rect.y +
-              (b.face === "e" || b.face === "w" ? 2 : b.rect.h * 0.45)
-            }
-            x2={
-              b.rect.x +
-              (b.face === "e" || b.face === "w"
-                ? b.rect.w * 0.45
-                : b.rect.w - 2)
-            }
-            y2={
-              b.rect.y +
-              (b.face === "e" || b.face === "w"
-                ? b.rect.h - 2
-                : b.rect.h * 0.45)
-            }
-            stroke={
-              b.poi ? "rgba(255, 238, 195, 0.55)" : "rgba(92, 74, 48, 0.32)"
-            }
-            strokeWidth={0.75 * s}
-          />
-        </g>
-      ))}
-
-      {zoom >= 1.8 &&
-        CITY_DISTRICTS.map((district) => (
+        ))}
+        {HANOI_MAP.buildings
+          .filter((p) => !p.hidden3d)
+          .map((p) => (
+            <path
+              key={`b${p.id}`}
+              d={mapPath(p)}
+              fill="#a6745d"
+              fillRule="evenodd"
+            />
+          ))}
+        <line
+          x1={THE_HUC.shore.x}
+          y1={THE_HUC.shore.y}
+          x2={THE_HUC.island.x}
+          y2={THE_HUC.island.y}
+          stroke="#b83d2c"
+          strokeWidth={6.8}
+        />
+        {[TURTLE_TOWER, NGOC_SON].map((p) => (
           <text
-            key={`district-${district.code}`}
-            x={district.labelAt.x}
-            y={district.labelAt.y}
+            key={p.name}
+            x={p.x}
+            y={p.y}
+            fontSize={6}
+            fill="#384b37"
             textAnchor="middle"
-            fontSize={Math.max(2.5, 4 * s)}
-            fontWeight="700"
-            fill="#6d5b43"
-            stroke="#eadfc7"
-            strokeWidth={0.8 * s}
-            paintOrder="stroke"
-            pointerEvents="none"
           >
-            {district.name}
+            {p.name}
           </text>
         ))}
-
-      {/* Ảnh cảnh quan rìa bản đồ (cây, khóm tre, khóm hoa, thuyền hoa) */}
-      {showPoiArt &&
-        EDGE_SCENERY.map((sc, idx) => (
-          <image
-            key={idx}
-            href={sc.href}
-            x={sc.x}
-            y={sc.y}
-            width={sc.w}
-            height={sc.h}
-            pointerEvents="none"
-            opacity={0.95}
-          />
-        ))}
-
-      {/* Xem trước tuyến đường tới POI đang chọn */}
+      </g>
+      {HANOI_PORTALS.map((p) => (
+        <circle key={p.id} cx={p.at.x} cy={p.at.y} r={3} fill="#58c44a" />
+      ))}
+      {HANOI_SHOPS.map((p) => (
+        <circle
+          key={`${p.gate}:${p.code}`}
+          cx={p.at.x}
+          cy={p.at.y}
+          r={2}
+          fill="#f2a93b"
+          onClick={() => {
+            const poi = POIS.find((v) => v.code === p.code);
+            if (poi) onPickPoi?.({ ...poi, at: p.at });
+          }}
+        />
+      ))}
       {previewRoute &&
         previewRoute.length >= 2 &&
         selected?.code !== target?.code && (
@@ -764,6 +439,20 @@ export function CityMap2D({
           </text>
         </g>
       )}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        <text
+          x={vb.x + vb.vw * 0.015}
+          y={vb.y + vb.vh - vb.vw * 0.012}
+          fontSize={vb.vw * 0.012}
+          fill="#364b3c"
+        >
+          © OpenStreetMap contributors · OpenFreeMap · OpenMapTiles
+        </text>
+      </a>
     </svg>
   );
 }
@@ -900,8 +589,8 @@ export function CityPoiNav({
     }
   }, [inCity, target, pos, onNotice, setTargetCode]);
 
-  const posKeyX = Math.round(pos.x);
-  const posKeyY = Math.round(pos.y);
+  const posKeyX = pos.x;
+  const posKeyY = pos.y;
 
   const activeRoute = useMemo(() => {
     if (!inCity || !target) return [];

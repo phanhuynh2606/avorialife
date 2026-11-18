@@ -30,6 +30,8 @@ export function HanoiWalker({
   const body = useRef<THREE.Group>(null);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const direction = useMemo(() => new THREE.Vector3(), []);
+  const cameraRay = useMemo(() => new THREE.Raycaster(), []);
+  const cameraDirection = useMemo(() => new THREE.Vector3(), []);
   const position = useRef({ ...start });
   const elapsed = useRef(0);
   const [moving, setMoving] = useState(false);
@@ -65,7 +67,7 @@ export function HanoiWalker({
     };
   }, []);
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, scene }, delta) => {
     const input = held.current;
     const has = (primary: string, alternative: string) =>
       Number(input.has(primary) || input.has(alternative));
@@ -102,12 +104,31 @@ export function HanoiWalker({
       controls.current?.update();
     }
     if (body.current) {
+      const previousHeight = body.current.position.y;
       body.current.position.y = THREE.MathUtils.damp(
-        body.current.position.y,
+        previousHeight,
         hanoiFootHeight(p),
         16,
         delta,
       );
+      camera.position.y += body.current.position.y - previousHeight;
+      controls.current?.target.set(p.x, body.current.position.y + 1.3, p.y);
+      controls.current?.update();
+    }
+    const gate = scene.getObjectByName("hanoi:dac_nguyet_lau");
+    const target = controls.current?.target;
+    if (gate && target) {
+      const distance = cameraDirection
+        .subVectors(camera.position, target)
+        .length();
+      cameraRay.set(target, cameraDirection.normalize());
+      cameraRay.near = 0.15;
+      cameraRay.far = distance;
+      const hit = cameraRay.intersectObject(gate, true)[0];
+      if (hit)
+        camera.position
+          .copy(target)
+          .addScaledVector(cameraDirection, Math.max(0.5, hit.distance - 0.65));
     }
     elapsed.current += delta;
     if (elapsed.current >= 0.1) {

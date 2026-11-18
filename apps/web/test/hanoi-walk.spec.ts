@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import city from "../public/maps/hanoi-preview.json";
-import { houseStyle } from "../src/app/lab/hanoi/hanoi-houses";
+import {
+  houseStyle,
+  proceduralBuildings,
+} from "../src/app/lab/hanoi/hanoi-houses";
 import {
   COURT_OBSTACLES,
   COURT_PLANTERS,
@@ -22,15 +25,25 @@ import {
   HANOI_START,
 } from "../src/app/lab/hanoi/hanoi-walk";
 
-const walk = createHanoiWalk([...city.buildings, ...city.water]);
-const layoutWalk = createHanoiWalk([
-  ...city.buildings,
-  ...city.water,
-  ...COURT_OBSTACLES,
-  ...TREE_OBSTACLES,
-]);
+const walk = createHanoiWalk(city.buildings, city.water);
+const layoutWalk = createHanoiWalk(
+  [...city.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
+  city.water,
+);
 
 describe("Hanoi walking preview", () => {
+  it("excludes landmark footprints from both procedural houses and their frontages", () => {
+    const visible = proceduralBuildings(city.buildings);
+    expect(
+      visible.some(({ id }) =>
+        [0, 7, 9, 10, 515, 571, 572, 573, 581].includes(id),
+      ),
+    ).toBe(false);
+    expect(visible.every(({ hidden3d }) => !hidden3d)).toBe(true);
+    expect(visible.find(({ id }) => id === 338)).toBe(
+      city.buildings.find(({ id }) => id === 338),
+    );
+  });
   it("leads from the starting street to the lake without crossing buildings or water", () => {
     expect(walk.clear(HANOI_START, HANOI_LAKE)).toBe(false);
     const route = walk.route(HANOI_START, HANOI_LAKE);
@@ -91,7 +104,7 @@ describe("Hanoi walking preview", () => {
     expect(layoutWalk.route(from, lot).at(-1)).toEqual(lot);
   });
 
-  it("leads to the mainland entrance of Thê Húc bridge and keeps the lake blocked", () => {
+  it("crosses Thê Húc to the island while blocking water beside the railing", () => {
     const bridge = city.roads.find(({ id }) => id === 464)!;
     const approach = city.roads.find(({ id }) => id === 192)!;
     expect(bridge.line.at(-1)).toEqual(THE_HUC.island);
@@ -100,7 +113,52 @@ describe("Hanoi walking preview", () => {
     expect(layoutWalk.route(from, THE_HUC.viewpoint).at(-1)).toEqual(
       THE_HUC.viewpoint,
     );
-    expect(layoutWalk.walkable({ x: 185, y: -280 })).toBe(false);
+    expect(layoutWalk.walkable({ x: 185, y: -280 })).toBe(true);
+    expect(layoutWalk.walkable({ x: 185, y: -274 })).toBe(false);
+    const islandExit = { x: 156, y: -283 };
+    const crossing = layoutWalk.route(THE_HUC.viewpoint, islandExit);
+    expect(crossing.at(-1)).toEqual(islandExit);
+    expect(
+      crossing.every(
+        (point, i) => !i || layoutWalk.clear(crossing[i - 1]!, point),
+      ),
+    ).toBe(true);
+  });
+
+  it("follows the arched deck and preserves building collisions on the bridge", () => {
+    const midpoint = {
+      x: (THE_HUC.island.x + THE_HUC.shore.x) / 2,
+      y: (THE_HUC.island.y + THE_HUC.shore.y) / 2,
+    };
+    expect(hanoiFootHeight(midpoint)).toBeCloseTo(1.435);
+    expect(hanoiFootHeight(THE_HUC.shore)).toBeCloseTo(0.235);
+    expect(hanoiFootHeight(THE_HUC.viewpoint)).toBe(HANOI_SURFACE.footway);
+    for (let index = 0; index <= 100; index++) {
+      const t = index / 100;
+      expect(
+        layoutWalk.walkable({
+          x: THE_HUC.island.x + (THE_HUC.shore.x - THE_HUC.island.x) * t,
+          y: THE_HUC.island.y + (THE_HUC.shore.y - THE_HUC.island.y) * t,
+        }),
+      ).toBe(true);
+    }
+    const blocked = createHanoiWalk(
+      [
+        {
+          id: 999,
+          outline: [
+            { x: midpoint.x - 1, y: midpoint.y - 1 },
+            { x: midpoint.x + 1, y: midpoint.y - 1 },
+            { x: midpoint.x + 1, y: midpoint.y + 1 },
+            { x: midpoint.x - 1, y: midpoint.y + 1 },
+            { x: midpoint.x - 1, y: midpoint.y - 1 },
+          ],
+        },
+      ],
+      city.water,
+    );
+    expect(blocked.walkable(midpoint)).toBe(false);
+    expect(createHanoiWalk(city.buildings).walkable(midpoint)).toBe(false);
   });
 
   it("uses distinct colors, heights and frontage types for neighboring sample buildings", () => {

@@ -5,13 +5,18 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
   NPCS,
+  HANOI_MAP,
+  HANOI_OFFSET,
+  HANOI_PORTALS,
+  HANOI_SHOPS,
   POIS,
   WORLD_CONFIG,
   isNearPoi,
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
-import { CityStatic } from "./cityBuildings";
+import { HanoiGeometry } from "./hanoi/HanoiGeometry";
+import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { usePlayerPos } from "./player";
@@ -102,6 +107,7 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
   const playerPos = usePlayerPos();
   const [hour, setHour] = useState(vnHour);
   const [shown, setShown] = useState<string[]>([]);
+  const [shopGates, setShopGates] = useState<string[]>([]);
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
     return () => clearInterval(id);
@@ -119,6 +125,12 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
   useFrame((_, dt) => {
     if ((since.current += dt) < 0.5) return;
     since.current = 0;
+    const nearGates = HANOI_SHOPS.filter(
+      (s) => Math.hypot(s.at.x - playerPos.x, s.at.y - playerPos.z) < NPC_DRAW,
+    ).map((s) => `${s.gate}:${s.code}`);
+    setShopGates((prev) =>
+      prev.join() === nearGates.join() ? prev : nearGates,
+    );
     const near = placed
       .filter(
         (x) =>
@@ -128,10 +140,29 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
       .map((x) => x.n.code);
     setShown((prev) => (prev.join() === near.join() ? prev : near));
   });
+  const shops = HANOI_SHOPS.map((s) => ({
+    ...s,
+    poi: POIS.find((p) => p.code === s.code)!,
+  }));
   return (
     <>
+      {shops
+        .filter((s) => shopGates.includes(`${s.gate}:${s.code}`))
+        .map((s) => (
+          <CityNpc
+            key={`${s.gate}:${s.code}`}
+            code={s.poi.npc!}
+            name={NPCS.find((n) => n.code === s.poi.npc)!.name}
+            poi={{ ...s.poi, at: s.at }}
+            bridge={bridge}
+          />
+        ))}
       {placed
-        .filter((x) => shown.includes(x.n.code))
+        .filter(
+          (x) =>
+            shown.includes(x.n.code) &&
+            !HANOI_SHOPS.some((s) => s.code === x.poi!.code),
+        )
         .map(({ n, poi }) => (
           <CityNpc
             key={n.code}
@@ -163,8 +194,18 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
         (x) => x.code !== "cong_xom_vuon" && isNearPoi(p, x.code),
       ).sort(
         (a, b) =>
-          Math.hypot(a.at.x - p.x, a.at.y - p.y) -
-          Math.hypot(b.at.x - p.x, b.at.y - p.y),
+          Math.min(
+            ...[
+              a.at,
+              ...HANOI_SHOPS.filter((s) => s.code === a.code).map((s) => s.at),
+            ].map((at) => Math.hypot(at.x - p.x, at.y - p.y)),
+          ) -
+          Math.min(
+            ...[
+              b.at,
+              ...HANOI_SHOPS.filter((s) => s.code === b.code).map((s) => s.at),
+            ].map((at) => Math.hypot(at.x - p.x, at.y - p.y)),
+          ),
       );
       if (best) bridge.emit({ type: "openCityPoi", code: best.code });
     };
@@ -178,15 +219,6 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
 }
 
 /** Sông Bến Sen: mặt nước ánh trời, sóng nhẹ bằng pháp tuyến nhiễu (không dời đỉnh). */
-function River() {
-  // shortcut: chưa dùng shader nước theo độ sâu như ao (pond.tsx cần trường độ sâu riêng của ao); sông xa nên màu + bóng là đủ
-  return (
-    <mesh rotation-x={-Math.PI / 2} position={[480, 0.02, 175]} receiveShadow>
-      <planeGeometry args={[260, 40]} />
-      <meshStandardMaterial color="#3d7f8f" roughness={0.12} metalness={0.15} />
-    </mesh>
-  );
-}
 
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
@@ -291,29 +323,30 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
 
 export function City({
   bridge,
-  night,
   maxNear = 24,
-  layoutPreview = false,
 }: {
   bridge: GameBridge;
   night: number;
   maxNear?: number;
-  layoutPreview?: boolean;
 }) {
   return (
     <>
-      {/* nền rộng hơn bản đồ để mép phố không lơ lửng; sương che phần xa */}
-      <mesh rotation-x={-Math.PI / 2} position={[300, -0.01, 80]} receiveShadow>
-        <planeGeometry args={[900, 460]} />
-        <meshStandardMaterial color="#b9b08f" roughness={1} />
-      </mesh>
-      <River />
-      <CityStatic night={night} layoutPreview={layoutPreview} />
+      <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
+        <HanoiGeometry map={HANOI_MAP} />
+        <HanoiDetails />
+      </group>
       <CityNpcs bridge={bridge} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} />
       <PoiKey bridge={bridge} />
       <NavTrail bridge={bridge} />
-      <GatePortal bridge={bridge} at={CITY_PORTAL} to="farm" />
+      {HANOI_PORTALS.map((p) => (
+        <GatePortal
+          key={p.id}
+          bridge={bridge}
+          at={[p.at.x, p.at.y]}
+          to="farm"
+        />
+      ))}
     </>
   );
 }

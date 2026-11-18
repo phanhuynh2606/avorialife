@@ -1,10 +1,11 @@
 import {
   CITY_DISTRICTS,
-  POIS,
-  zoneAt,
+  LEGACY_CITY,
   type BuildingDef,
   type PoiDef,
 } from "@avoria/game-config";
+
+const { POIS, zoneAt } = LEGACY_CITY;
 
 // Lô giữ nguyên mặt bằng; chỉ chọn mẫu mặt tiền trong bản thử.
 export const WEST_GATE_HOUSES = [

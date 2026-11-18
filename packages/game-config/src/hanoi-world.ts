@@ -1,0 +1,130 @@
+import {
+  POIS as LEGACY_POIS,
+  WORLD_CONFIG as LEGACY_WORLD_CONFIG,
+  type Point,
+  type PoiDef,
+  type ZoneId,
+} from "./world";
+import { HANOI_MAP } from "./hanoi-map";
+import {
+  HANOI_GATES,
+  COURT_OBSTACLES,
+  TREE_OBSTACLES,
+  serviceLots,
+  gateSpawn,
+  courtPoint,
+  GATE_Z,
+  STALL_Z,
+  hanoiFootHeight,
+} from "./hanoi-layout";
+import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
+
+// Positive game coordinates keep the existing transport and AOI contracts unchanged.
+export const HANOI_OFFSET = { x: 195, y: 407 };
+export const toHanoiWorld = (p: Point): Point => ({
+  x: p.x + HANOI_OFFSET.x,
+  y: p.y + HANOI_OFFSET.y,
+});
+export const fromHanoiWorld = (p: Point): Point => ({
+  x: p.x - HANOI_OFFSET.x,
+  y: p.y - HANOI_OFFSET.y,
+});
+export const WORLD_CONFIG = { ...LEGACY_WORLD_CONFIG, width: 450, height: 772 };
+export const ZONES = {
+  z1_xom_cho: { name: "Hàng Trống", bounds: { x: 0, y: 0, w: 225, h: 772 } },
+  z2_ben_sen: { name: "Hồ Gươm", bounds: { x: 225, y: 0, w: 225, h: 772 } },
+};
+export const SPAWN_POINT = {
+  ...toHanoiWorld(gateSpawn(HANOI_GATES[0])),
+  zoneId: "z1_xom_cho" as const,
+};
+export const HANOI_WALK = createHanoiWalk(
+  [...HANOI_MAP.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
+  HANOI_MAP.water,
+);
+export function zoneAt(p: Point): ZoneId | null {
+  if (
+    !Number.isFinite(p.x) ||
+    !Number.isFinite(p.y) ||
+    p.x < 0 ||
+    p.y < 0 ||
+    p.x > WORLD_CONFIG.width ||
+    p.y > WORLD_CONFIG.height
+  )
+    return null;
+  return p.x < 225 ? "z1_xom_cho" : "z2_ben_sen";
+}
+export const isWalkable = (p: Point) =>
+  zoneAt(p) !== null && HANOI_WALK.walkable(fromHanoiWorld(p));
+export const isPathWalkable = (a: Point, b: Point) =>
+  isWalkable(a) &&
+  isWalkable(b) &&
+  HANOI_WALK.clear(fromHanoiWorld(a), fromHanoiWorld(b));
+export const findCityRoute = (a: Point, b: Point): Point[] =>
+  isWalkable(a) && isWalkable(b)
+    ? HANOI_WALK.route(fromHanoiWorld(a), fromHanoiWorld(b)).map(toHanoiWorld)
+    : [];
+export const hanoiWorldHeight = (x: number, y: number) =>
+  hanoiFootHeight(fromHanoiWorld({ x, y }));
+export const HANOI_PORTALS = HANOI_GATES.map((g) => ({
+  id: g.id,
+  at: toHanoiWorld(courtPoint(g, 0, GATE_Z)),
+}));
+export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
+  {
+    code: "tiem_hat_giong",
+    gate: g.id,
+    at: toHanoiWorld(courtPoint(g, -4.8, STALL_Z + 1.5)),
+  },
+  {
+    code: "tram_thu_mua",
+    gate: g.id,
+    at: toHanoiWorld(courtPoint(g, 4.8, STALL_Z + 1.5)),
+  },
+]);
+export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
+  let at: Point;
+  if (p.code === "cong_xom_vuon") at = HANOI_PORTALS[0]!.at;
+  else {
+    const shop = HANOI_SHOPS.find((s) => s.code === p.code);
+    const lot = serviceLots[p.code as keyof typeof serviceLots];
+    if (!shop && !lot) throw new Error(`Missing Hanoi placement: ${p.code}`);
+    at = shop ? shop.at : toHanoiWorld({ x: lot![0], y: lot![1] });
+  }
+  return { ...p, at, zoneId: at.x < 225 ? "z1_xom_cho" : "z2_ben_sen" };
+});
+export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
+  (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),
+);
+export function isNearPoi(p: Point, code: string): boolean {
+  const poi = POIS.find((v) => v.code === code);
+  if (!poi || !isWalkable(p)) return false;
+  const points =
+    code === "cong_xom_vuon"
+      ? HANOI_PORTALS.map((v) => v.at)
+      : HANOI_SHOPS.some((v) => v.code === code)
+        ? HANOI_SHOPS.filter((v) => v.code === code).map((v) => v.at)
+        : [poi.at];
+  return points.some(
+    (at) =>
+      Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius,
+  );
+}
+export function isOnRoad(p: Point): boolean {
+  const q = fromHanoiWorld(p);
+  return HANOI_MAP.roads.some((r) =>
+    r.line.some((b, i) => {
+      const a = r.line[i - 1];
+      if (!a) return false;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        length = dx * dx + dy * dy;
+      const t = Math.max(
+        0,
+        Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (length || 1)),
+      );
+      return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy) < 4;
+    }),
+  );
+}
+export { HANOI_WALK_BOUNDS };

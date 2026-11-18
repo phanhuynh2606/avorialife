@@ -1,4 +1,5 @@
-import {
+import { LEGACY_CITY } from "@avoria/game-config";
+const {
   BUILDINGS,
   distance,
   findCityRoute,
@@ -7,7 +8,7 @@ import {
   OBSTACLES,
   ROADS,
   WORLD_CONFIG,
-} from "@avoria/game-config";
+} = LEGACY_CITY;
 import { expect, it } from "vitest";
 import {
   AVORIA_CITY_PREVIEW,

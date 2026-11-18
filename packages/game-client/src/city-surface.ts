@@ -1,9 +1,10 @@
+import { hanoiWorldHeight } from "@avoria/game-config";
 import {
   AVORIA_ROAD_NETWORK,
   CITY_PARK,
   CITY_SPACES,
   PIER,
-  POIS,
+  LEGACY_CITY_POIS as POIS,
   ROADS,
   type Rect,
 } from "@avoria/game-config";
@@ -48,7 +49,7 @@ export const CITY_SIDEWALKS: Rect[] = AVORIA_ROAD_NETWORK.corridors.flatMap(
 const park = POIS.find((p) => p.code === "cong_vien")!.at;
 const square = POIS.find((p) => p.code === "quang_truong")!.at;
 
-export function citySurfaceHeight(x: number, z: number): number {
+export function legacyCitySurfaceHeight(x: number, z: number): number {
   if (
     ROADS.some((r) => x >= r.x && x <= r.x + r.w && z >= r.y && z <= r.y + r.h)
   )
@@ -84,3 +85,5 @@ export function citySurfaceHeight(x: number, z: number): number {
     height = Math.max(height, CITY_SURFACE.pier);
   return height;
 }
+
+export const citySurfaceHeight = hanoiWorldHeight;

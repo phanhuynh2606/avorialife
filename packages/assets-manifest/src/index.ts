@@ -17,3 +17,14 @@ export type AssetKey =
   | (typeof AssetKeys.SPRITES)[keyof typeof AssetKeys.SPRITES]
   | (typeof AssetKeys.MAPS)[keyof typeof AssetKeys.MAPS]
   | (typeof AssetKeys.AUDIO)[keyof typeof AssetKeys.AUDIO];
+
+export const HANOI_MODELS = {
+  thap_rua: "/models/city/thap_rua.glb",
+  cau_the_huc: "/models/city/cau_the_huc.glb",
+  den_ngoc_son: "/models/city/den_ngoc_son.glb",
+  dinh_tran_ba: "/models/city/dinh_tran_ba.glb",
+  dac_nguyet_lau: "/models/city/dac_nguyet_lau.glb",
+  sap_hoa_qua: "/models/city/sap_hoa_qua.glb",
+  xe_mia: "/models/city/xe_mia.glb",
+  ghe_da: "/models/city/ghe_da.glb",
+} as const;

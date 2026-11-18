@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CITY_SPACES, POIS, PIER, ROADS } from "@avoria/game-config";
 import {
-  citySurfaceHeight,
+  CITY_SPACES,
+  LEGACY_CITY_POIS as POIS,
+  PIER,
+  ROADS,
+} from "@avoria/game-config";
+import {
+  legacyCitySurfaceHeight as citySurfaceHeight,
   CITY_SURFACE,
   CITY_SIDEWALKS,
 } from "../src/city-surface";

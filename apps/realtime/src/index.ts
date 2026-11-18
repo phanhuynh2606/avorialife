@@ -1,4 +1,5 @@
 import http from "node:http";
+import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
 import { WORLD_CONFIG } from "@avoria/game-config";
@@ -58,17 +59,25 @@ const rt = createRealtimeServer(server, {
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
   checkpoints: {
-    load: (playerId) =>
-      db.characterLocationCheckpoint.findUnique({
-        where: { playerId },
-        select: { zoneId: true, x: true, y: true },
-      }),
+    load: async (playerId) =>
+      currentMapCheckpoint(
+        await db.characterLocationCheckpoint.findUnique({
+          where: { playerId },
+          select: { zoneId: true, x: true, y: true },
+        }),
+      ),
     // 1 dòng/người, ghi đè: chỉ cần chỗ đứng cuối, không cần lịch sử
     save: (playerId, zoneId, x, y, inCity = true) =>
       db.characterLocationCheckpoint.upsert({
         where: { playerId },
-        create: { playerId, zoneId, x, y, inCity },
-        update: { zoneId, x, y, inCity, savedAt: new Date() },
+        create: { playerId, zoneId: checkpointZone(zoneId), x, y, inCity },
+        update: {
+          zoneId: checkpointZone(zoneId),
+          x,
+          y,
+          inCity,
+          savedAt: new Date(),
+        },
       }),
   },
   chat: chatStore,
@@ -120,7 +129,9 @@ async function shutdown() {
   shuttingDown = true;
   // Bound shutdown if the database or a socket is stuck; hard kills cannot guarantee persistence.
   const deadline = setTimeout(() => {
-    console.error("[Avoria Realtime] Timed out while saving checkpoints at shutdown");
+    console.error(
+      "[Avoria Realtime] Timed out while saving checkpoints at shutdown",
+    );
     process.exit(1);
   }, 8_000);
   deadline.unref();
@@ -137,5 +148,9 @@ async function shutdown() {
     process.exit(1);
   }
 }
-process.once("SIGTERM", () => { void shutdown(); });
-process.once("SIGINT", () => { void shutdown(); });
+process.once("SIGTERM", () => {
+  void shutdown();
+});
+process.once("SIGINT", () => {
+  void shutdown();
+});

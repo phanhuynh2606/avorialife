@@ -1,10 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { Quality } from "@avoria/game-client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AVORIA_CITY_PREVIEW } from "@avoria/game-client";
+
 import { createGameBridge } from "@avoria/game-client/bridge";
 import {
+  HANOI_GATES,
+  HANOI_PORTALS,
+  HANOI_SHOPS,
+  POIS,
+  gateSpawn,
+  toHanoiWorld,
   findCityRoute,
   routeLength,
   WORLD_CONFIG,
@@ -18,18 +25,49 @@ const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((module) => module.GameCanvas),
   { ssr: false },
 );
-const { entrances, common } = AVORIA_CITY_PREVIEW;
-const pins = [
-  ...entrances.flatMap((entry) => entry.pois),
-  ...common.flatMap((group) => group.pois),
+const entrances = HANOI_GATES.map((g) => ({
+  id: g.id,
+  name: g.name,
+  spawn: toHanoiWorld(gateSpawn(g)),
+  pois: [
+    {
+      ...POIS.find((p) => p.code === "cong_xom_vuon")!,
+      at: HANOI_PORTALS.find((p) => p.id === g.id)!.at,
+    },
+    ...HANOI_SHOPS.filter((p) => p.gate === g.id).map((p) => ({
+      ...POIS.find((v) => v.code === p.code)!,
+      at: p.at,
+    })),
+  ],
+}));
+const common = [
+  {
+    name: "Dịch vụ",
+    pois: POIS.filter(
+      (p) =>
+        !HANOI_SHOPS.some((s) => s.code === p.code) &&
+        p.code !== "cong_xom_vuon",
+    ),
+  },
 ];
-const courts = entrances.flatMap((entry) =>
-  "court" in entry ? [entry.court] : [],
-);
+const pins = [
+  ...entrances.flatMap((p) =>
+    p.pois.map((v) => ({ ...v, code: `${p.id}:${v.code}` })),
+  ),
+  ...common.flatMap((g) => g.pois),
+];
 const overview = { x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 };
 
 export default function CityLab() {
   const bridge = useMemo(createGameBridge, []);
+  const [forceWebGL, setForceWebGL] = useState(false);
+  const [stats, setStats] = useState({
+    backend: "",
+    fps: 0,
+    drawCalls: 0,
+    triangles: 0,
+  });
+  const [quality, setQuality] = useState<Quality>("Trung");
   const [place, setPlace] = useState<"farm" | "city">("city");
   const [gate, setGate] = useState(0);
   const cluster = entrances[gate]!;
@@ -45,6 +83,15 @@ export default function CityLab() {
   useEffect(
     () =>
       bridge.onEvent((event) => {
+        if (event.type === "ready")
+          setStats((s) => ({ ...s, backend: event.backend }));
+        if (event.type === "fps")
+          setStats((s) => ({
+            ...s,
+            fps: event.fps,
+            drawCalls: event.drawCalls ?? 0,
+            triangles: event.triangles ?? 0,
+          }));
         if (event.type === "cityMove") {
           lastPosition.current = event;
           setPosition(event);
@@ -64,6 +111,10 @@ export default function CityLab() {
     [bridge, cluster],
   );
 
+  useEffect(() => {
+    bridge.send({ type: "setQuality", quality });
+  }, [bridge, quality, forceWebGL, gate, stats.backend]);
+
   function showRoute(poi: PoiDef | null) {
     const points = poi ? findCityRoute(lastPosition.current, poi.at) : [];
     setTarget(poi);
@@ -74,15 +125,44 @@ export default function CityLab() {
   return (
     <main className={styles.scene}>
       <GameCanvas
-        key={gate}
+        key={`${gate}:${forceWebGL}`}
+        forceWebGL={forceWebGL}
         bridge={bridge}
         place={place}
         citySpawn={cluster.spawn}
-        cityLayoutPreview
       />
       <div className={styles.controls}>
-        <h1>{AVORIA_CITY_PREVIEW.name} · Bản đồ thử</h1>
+        <h1>Hà Nội · Bản đồ thử</h1>
         <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
+        <p>
+          <output>
+            {stats.backend} · {stats.fps} FPS · {stats.drawCalls} draws ·{" "}
+            {stats.triangles.toLocaleString()} triangles
+          </output>
+        </p>
+        <label>
+          Đồ họa{" "}
+          <select
+            value={quality}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value === "Thấp" || value === "Trung" || value === "Cao")
+                setQuality(value);
+            }}
+          >
+            <option>Thấp</option>
+            <option>Trung</option>
+            <option>Cao</option>
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={forceWebGL}
+            onChange={(e) => setForceWebGL(e.target.checked)}
+          />{" "}
+          WebGL2 fallback
+        </label>
         <div className={styles.buttons}>
           {entrances.map((item, index) => (
             <button
@@ -146,7 +226,6 @@ export default function CityLab() {
               pos={position}
               target={target}
               pois={pins}
-              extraCourts={courts}
               level={1}
               interactive
               onPickPoi={showRoute}
