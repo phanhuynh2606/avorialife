@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVORIA_ROAD_NETWORK,
   BUILDINGS,
   CITY_DISTRICTS,
   CITY_PARK,
@@ -66,24 +67,45 @@ describe("Bản đồ P1 (task 53, PD-03)", () => {
     }
   });
 
-  it("mọi nhánh đường nối vào mạng chính, không có đoạn hẻm cô lập", () => {
-    const touches = (a: Rect, b: Rect) =>
-      a.x <= b.x + b.w &&
-      b.x <= a.x + a.w &&
-      a.y <= b.y + b.h &&
-      b.y <= a.y + a.h;
-    const reached = new Set([0]);
-    const pending = [0];
-    while (pending.length) {
-      const current = ROADS[pending.pop()!]!;
-      ROADS.forEach((road, index) => {
-        if (!reached.has(index) && touches(current, road)) {
-          reached.add(index);
-          pending.push(index);
-        }
-      });
+  it("mọi nhánh đường nối tại nút giao, các cạnh nằm trên lòng đường", () => {
+    const { nodes, segments, corridors } = AVORIA_ROAD_NETWORK;
+    const byId = new Map(nodes.map(({ id, at }) => [id, at]));
+    const adjacent = new Map(nodes.map(({ id }) => [id, new Set<string>()]));
+    for (const edge of segments) {
+      const from = byId.get(edge.from)!;
+      const to = byId.get(edge.to)!;
+      expect(edge.length).toBe(distance(from, to));
+      expect(edge.length).toBeGreaterThan(0);
+      adjacent.get(edge.from)!.add(edge.to);
+      adjacent.get(edge.to)!.add(edge.from);
+      for (let i = 0; i <= Math.ceil(edge.length); i++) {
+        const t = i / Math.ceil(edge.length);
+        const x = from.x + t * (to.x - from.x);
+        const y = from.y + t * (to.y - from.y);
+        expect(
+          ROADS.some(
+            (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h,
+          ),
+          `${edge.from} → ${edge.to}: ${x},${y}`,
+        ).toBe(true);
+      }
     }
-    expect(reached.size).toBe(ROADS.length);
+    expect(new Set(segments.map(({ corridor }) => corridor)).size).toBe(
+      corridors.length,
+    );
+    const mainJunction = nodes.find(({ at }) => at.x === 300 && at.y === 104)!;
+    expect(adjacent.get(mainJunction.id)?.size).toBeGreaterThanOrEqual(3);
+    const reached = new Set([mainJunction.id]);
+    const pending = [mainJunction.id];
+    while (pending.length) {
+      for (const next of adjacent.get(pending.pop()!)!) {
+        if (!reached.has(next)) {
+          reached.add(next);
+          pending.push(next);
+        }
+      }
+    }
+    expect(reached.size).toBe(nodes.length);
   });
 
   it("nhà chừa lòng đường và tim mỗi nhánh đường đi thông suốt", () => {

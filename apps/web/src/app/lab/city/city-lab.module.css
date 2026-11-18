@@ -1,0 +1,88 @@
+.scene {
+  position: relative;
+  height: 100dvh;
+  background: #22291d;
+}
+
+.controls,
+.map {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 12px;
+  border-radius: 8px;
+  background: #20251eee;
+  color: #fffdf5;
+  font-size: 14px;
+}
+
+.controls h1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.controls p {
+  margin: 4px 0 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.buttons button {
+  padding: 5px 8px;
+  border: 1px solid #777e71;
+  border-radius: 4px;
+  background: #343b30;
+  color: inherit;
+  cursor: pointer;
+}
+
+.buttons button[aria-pressed="true"] {
+  background: #286540;
+}
+
+.map {
+  right: 12px;
+  left: auto;
+  width: min(360px, calc(100% - 48px));
+}
+
+.map summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.mapImage {
+  margin-top: 8px;
+  aspect-ratio: 2.4;
+  overflow: hidden;
+  border: 1px solid #777e71;
+  border-radius: 5px;
+}
+
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.destination select {
+  min-width: 0;
+  flex: 1;
+  padding: 4px;
+  color: inherit;
+  background: #343b30;
+}
+
+@media (max-width: 940px) {
+  .map {
+    top: auto;
+    bottom: 12px;
+  }
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AVORIA_ROAD_NETWORK,
   BUILDINGS,
   CITY_DISTRICTS,
   CITY_PARK,
@@ -24,6 +25,7 @@ import {
   routeLength,
   type PoiDef,
   type Point,
+  type Rect,
   type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
@@ -181,7 +183,8 @@ export function poiCategory(code: string): Exclude<MapFilter, "all"> {
 }
 
 function poiPinColor(code: string) {
-  if (code === "cong_xom_vuon") return "#58c44a";
+  if (code === "cong_xom_vuon" || code.endsWith(":gate")) return "#58c44a";
+  if (code.endsWith(":seeds") || code.endsWith(":produce")) return "#f2a93b";
   const cat = poiCategory(code);
   if (cat === "shop") return "#f2a93b";
   if (cat === "rest") return "#46b6c9";
@@ -254,6 +257,8 @@ export function CityMap2D({
   interactive = false,
   showPoiArt = false,
   pinScale = 1,
+  pois = POIS,
+  extraCourts = [],
   onPickPoi,
 }: {
   center: { x: number; y: number };
@@ -268,6 +273,8 @@ export function CityMap2D({
   interactive?: boolean;
   showPoiArt?: boolean;
   pinScale?: number;
+  pois?: readonly PoiDef[];
+  extraCourts?: readonly Rect[];
   onPickPoi?: (poi: PoiDef) => void;
 }) {
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
@@ -408,13 +415,13 @@ export function CityMap2D({
       />
 
       {/* Lòng đường & vạch tim */}
-      {ROADS.map((r, i) => (
+      {AVORIA_ROAD_NETWORK.corridors.map(({ sidewalkBounds: r }, i) => (
         <rect
           key={`sidewalk-${i}`}
-          x={r.x - 3}
-          y={r.y - 3}
-          width={r.w + 6}
-          height={r.h + 6}
+          x={r.x}
+          y={r.y}
+          width={r.w}
+          height={r.h}
           fill="#e2d5b9"
           rx={1}
         />
@@ -430,24 +437,31 @@ export function CityMap2D({
           rx={1}
         />
       ))}
-      <line
-        x1={4}
-        y1={104}
-        x2={596}
-        y2={104}
-        stroke="rgba(255, 240, 195, 0.36)"
-        strokeWidth={0.7 * s}
-        strokeDasharray="6 6"
-      />
-      <line
-        x1={4}
-        y1={41}
-        x2={596}
-        y2={41}
-        stroke="rgba(255, 240, 195, 0.28)"
-        strokeWidth={0.6 * s}
-        strokeDasharray="6 6"
-      />
+      {AVORIA_ROAD_NETWORK.corridors
+        .filter((road) => road.markedCenter)
+        .map(({ from, to }) => (
+          <line
+            key={from.y}
+            x1={from.x + 4}
+            y1={from.y}
+            x2={to.x - 4}
+            y2={to.y}
+            stroke="rgba(255, 240, 195, 0.36)"
+            strokeWidth={0.7 * s}
+            strokeDasharray="6 6"
+          />
+        ))}
+      {AVORIA_ROAD_NETWORK.crosswalks.map(({ x, y, w, h }) => (
+        <rect
+          key={`${x}:${y}`}
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          fill="#e2d5b9"
+          opacity={0.65}
+        />
+      ))}
 
       {/* Các sạp và vòng ghế thể hiện đúng tổ chức của chợ/công viên. */}
       {MARKET_STALLS.map((stall, i) => (
@@ -613,7 +627,20 @@ export function CityMap2D({
       )}
 
       {/* Các công trình POI (dùng ảnh isometric 3D đặt trực tiếp lên vị trí + vòng chọn) */}
-      {POIS.map((p) => {
+      {extraCourts.map(({ x, y, w, h }) => (
+        <rect
+          key={`${x}:${y}`}
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={1}
+          fill="#d8be89"
+          stroke="#8b7148"
+          strokeWidth={0.7}
+        />
+      ))}
+      {pois.map((p) => {
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
@@ -622,7 +649,20 @@ export function CityMap2D({
         return (
           <g
             key={p.code}
+            role={interactive ? "button" : undefined}
+            aria-label={interactive ? p.name : undefined}
+            tabIndex={interactive ? 0 : undefined}
             style={interactive ? { cursor: "pointer" } : undefined}
+            onKeyDown={
+              interactive
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onPickPoi?.(p);
+                    }
+                  }
+                : undefined
+            }
             onClick={
               interactive
                 ? (e) => {

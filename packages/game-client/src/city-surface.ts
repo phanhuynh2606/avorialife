@@ -1,4 +1,5 @@
 import {
+  AVORIA_ROAD_NETWORK,
   CITY_PARK,
   CITY_SPACES,
   PIER,
@@ -37,11 +38,12 @@ function subtractRect(a: Rect, b: Rect): Rect[] {
   ].filter((r) => r.w > 0 && r.h > 0);
 }
 
-export const CITY_SIDEWALKS: Rect[] = ROADS.flatMap((road) =>
-  ROADS.reduce<Rect[]>(
-    (parts, cut) => parts.flatMap((part) => subtractRect(part, cut)),
-    [{ x: road.x - 3, y: road.y - 3, w: road.w + 6, h: road.h + 6 }],
-  ),
+export const CITY_SIDEWALKS: Rect[] = AVORIA_ROAD_NETWORK.corridors.flatMap(
+  ({ sidewalkBounds }) =>
+    ROADS.reduce<Rect[]>(
+      (parts, cut) => parts.flatMap((part) => subtractRect(part, cut)),
+      [sidewalkBounds],
+    ),
 );
 const park = POIS.find((p) => p.code === "cong_vien")!.at;
 const square = POIS.find((p) => p.code === "quang_truong")!.at;
@@ -69,12 +71,12 @@ export function citySurfaceHeight(x: number, z: number): number {
     height = Math.max(height, CITY_SURFACE.parkPath);
   if (Math.hypot(x - square.x, z - square.y) <= 20)
     height = Math.max(height, CITY_SURFACE.square);
-  for (const road of ROADS) {
+  for (const { sidewalkBounds: road } of AVORIA_ROAD_NETWORK.corridors) {
     if (
-      x >= road.x - 3 &&
-      x <= road.x + road.w + 3 &&
-      z >= road.y - 3 &&
-      z <= road.y + road.h + 3
+      x >= road.x &&
+      x <= road.x + road.w &&
+      z >= road.y &&
+      z <= road.y + road.h
     )
       height = Math.max(height, CITY_SURFACE.sidewalk);
   }

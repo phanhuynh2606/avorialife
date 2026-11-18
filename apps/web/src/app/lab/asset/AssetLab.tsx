@@ -6,7 +6,7 @@ import { Avatar as GameAvatar, type AvatarClip } from "@avoria/game-client";
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, type TreeKind } from "@avoria/game-client";
+import { Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
@@ -223,6 +223,15 @@ export default function AssetLab() {
             SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={(["walk", "run"] as const).find((a) => a === q.get("a")) ?? "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
           ) : (
             <Character {...SAMPLE_LOOKS[Number(q.get("o") ?? 0)]!} action={(["walk", "run"] as const).find((a) => a === q.get("a")) ?? "idle"} />
+          )
+        ) : kind === ("tools" as TreeKind) ? (
+          // Bộ 7 dụng cụ/đạo cụ procedural: ?m=tools để xem cả hàng, hoặc &t=tool_hoe để soi riêng 1 món
+          TOOL_IDS.includes(q.get("t") as ToolId) ? (
+            <ToolProp id={q.get("t") as ToolId} />
+          ) : (
+            TOOL_IDS.map((id, i) => (
+              <ToolProp key={id} id={id} position={[(i - (TOOL_IDS.length - 1) / 2) * 0.75, 0, 0]} />
+            ))
           )
         ) : (
           <Tree kind={kind} fruit={q.get("f") ? Number(q.get("f")) : undefined} />

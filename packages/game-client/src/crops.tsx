@@ -202,22 +202,25 @@ function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
     </>
   );
 }
-// ── Mô hình cây (chép từ kho xomfarm sang apps/web/public/models/crops, kèm ảnh lá foliage.png):
-// mỗi file 4 nút crop__<id>__mam|lon|gan_chin|chin, làm cho ô 2 m. Cây chưa có mô hình (nha đam, khoai tây, hành tây) vẽ bằng Cozy/code.
+// ── Mô hình cây (apps/web/public/models/crops):
+// cây xomfarm có 4 nút crop__<id>__mam|lon|gan_chin|chin; cây Meshy (khoai tây, hành tây, nha đam) 1 mesh gốc nên tự thu phóng theo giai đoạn.
 const XOM_URL = "/models/crops/";
 const XOM: Record<string, string> = {
   wheat: "lua_mi", carrot: "ca_rot", corn: "ngo", tomato: "ca_chua",
   sugarcane: "mia", strawberry: "dau_tay", watermelon: "dua_hau", pumpkin: "bi_do",
   chili: "ot", peanut: "lac", sunflower: "huong_duong", rose: "hoa_hong",
+  potato: "khoai_tay", onion: "hanh_tay", aloe: "nha_dam",
 };
 const xomOf = (p: FarmPlotView) => XOM[(p.cropKey ?? "").replace(/^seed_/, "")];
 // giai đoạn game → nút mô hình; héo dùng cây đang lớn nhuộm xám
 const XOM_STATE = ["", "mam", "lon", "chin", "lon"] as const;
+const MESHY_STAGE_SCALE = [0, 0.35, 0.68, 1, 0.85] as const;
 // Cỡ theo cây chín của từng loại: tán rộng (ngô, ớt) thu lại cho lọt ô, cây hẹp giữ tỉ lệ ô 2 m → PS
 const FIT = new Map<string, number>();
 const fitScale = (scene: THREE.Object3D, id: string) => {
   if (!FIT.has(id)) {
-    const size = new THREE.Box3().setFromObject(scene.getObjectByName(`crop__${id}__chin`)!).getSize(new THREE.Vector3());
+    const ref = scene.getObjectByName(`crop__${id}__chin`) ?? scene;
+    const size = new THREE.Box3().setFromObject(ref).getSize(new THREE.Vector3());
     FIT.set(id, Math.min(PS * 0.42, (PS * 0.8) / Math.max(size.x, size.z)));
   }
   return FIT.get(id)!;
@@ -244,8 +247,9 @@ function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }
           c = FARM.plots[p.plotIndex];
         if (!f || s < 1 || !c) return [];
         const id = f;
-        const src = gltfs[files.indexOf(f)]!.scene.getObjectByName(`crop__${id}__${XOM_STATE[s]}`);
-        if (!src) return [];
+        const root = gltfs[files.indexOf(f)]!.scene;
+        const staged = root.getObjectByName(`crop__${id}__${XOM_STATE[s]}`);
+        const src = staged ?? root;
         // ponytail: clone từng ô (≤48 ô, vài mesh mỗi cây); chuyển sang instancing nếu số lần vẽ thành vấn đề
         const o = src.clone();
         o.traverse((m) => {
@@ -257,7 +261,8 @@ function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }
         });
         o.position.set(c[0], SOIL_TOP + TILE_LIFT, c[1]);
         o.rotation.y = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
-        o.scale.setScalar(fitScale(gltfs[files.indexOf(f)]!.scene, id) * (s === 4 ? 0.85 : 1));
+        const stageScale = staged ? (s === 4 ? 0.85 : 1) : MESHY_STAGE_SCALE[s]!;
+        o.scale.setScalar(fitScale(root, id) * stageScale);
         if (s === 4) o.rotation.z = 0.25; // héo: rũ nghiêng
         else sway.push({ o, ph: p.plotIndex * 1.7, k: s === 1 ? 0.5 : 1 });
         return [<primitive key={p.plotIndex} object={o} />];

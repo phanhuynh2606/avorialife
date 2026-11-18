@@ -1,12 +1,12 @@
 // NPC buôn bán trong xóm (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn trước tiệm, Anh Tín thu mua nông sản trước lán
 // (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
-import { Character, type Appearance, type Outfit } from "./character";
 import { usePlayerPos } from "./player";
 import { Shop, SHOP_BACK } from "./shops";
 
@@ -57,51 +57,42 @@ export function namePlate(title: string, sub: string, bg?: string) {
   return s;
 }
 
-const LOOKS: Record<NpcId, { appearance: Appearance; outfit: Outfit; role: string }> = {
-  // chú nông dân đứng tuổi: tóc muối tiêu, áo bà ba nâu, quần đen, nón lá
-  sau: {
-    role: "Bán giống · phân · thức ăn",
-    appearance: { gender: "male", skin: "#d9a57e", hair: "short", hairColor: "#8a8580" },
-    outfit: {
-      top: { style: "baba", color: "#7a4a2a" },
-      bottom: { style: "pants", color: "#2d2a28" },
-      shoes: { style: "sandals", color: "#6b4a2c" },
-      hat: { style: "nonla", color: "#e8d6a0" },
-    },
-  },
-  // bà cụ hàng xóm: tóc bạc búi, áo bà ba tím, quần đen, dép, nón lá
-  tu: {
-    role: "Hàng xóm · dẫn đường",
-    appearance: { gender: "female", skin: "#d9a57e", hair: "bob", hairColor: "#c9c4bc" },
-    outfit: {
-      top: { style: "baba", color: "#6a4a7a" },
-      bottom: { style: "pants", color: "#2d2a28" },
-      shoes: { style: "sandals", color: "#6b4a2c" },
-      hat: { style: "nonla", color: "#e8d6a0" },
-    },
-  },
-  // anh lái buôn trẻ: áo dài tay xanh, quần dài, ủng, mũ lưỡi trai
-  tin: {
-    role: "Thu mua nông sản",
-    appearance: { gender: "male", skin: "#e8b892", hair: "short", hairColor: "#2a211d" },
-    outfit: {
-      top: { style: "longsleeve", color: "#3b5f8a" },
-      bottom: { style: "pants", color: "#8a6a48" },
-      shoes: { style: "boots", color: "#2d2a28" },
-      hat: { style: "cap", color: "#5f9a35" },
-    },
-  },
+const NPC_HEIGHT = 1.6;
+
+/** Hiển thị mô hình .glb của NPC (đã căn đáy Y=0) phóng về chiều cao chuẩn 1,6 m. */
+export function NpcModel({ code }: { code: string }) {
+  const { scene } = useGLTF(`/models/npcs/${code}.glb`);
+  const model = useMemo(() => {
+    const clone = scene.clone();
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const h = box.max.y - box.min.y;
+    const s = h > 0.05 ? NPC_HEIGHT / h : 1;
+    clone.scale.setScalar(s);
+    clone.position.y = -box.min.y * s;
+    clone.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    return clone;
+  }, [scene]);
+  return <primitive object={model} />;
+}
+
+const FARM_NPC_CODES: Record<NpcId, { code: string; role: string }> = {
+  sau: { code: "npc_chu_sau", role: "Bán giống · phân · thức ăn" },
+  tu: { code: "npc_ba_tu", role: "Hàng xóm · dẫn đường" },
+  tin: { code: "npc_anh_tin", role: "Thu mua nông sản" },
 };
 
 function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; distances: Record<NpcId, number>; night: number }) {
   const def = FARM_NPCS[id];
-  const look = LOOKS[id];
+  const meta = FARM_NPC_CODES[id];
   const group = useRef<THREE.Group>(null);
   const home = useMemo(() => new THREE.Vector3(...def.position), [def]);
   const nearRef = useRef(false);
   const restYaw = Math.PI; // không ai lại gần: quay mặt về phía cổng vườn (-z)
   const playerPos = usePlayerPos();
-  const plate = useMemo(() => namePlate(def.name, look.role), [def, look]);
+  const plate = useMemo(() => namePlate(def.name, meta.role), [def, meta]);
   const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", "#2e7d32"), [id]);
   useEffect(
     () => () => {
@@ -141,7 +132,9 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
         </group>
       )}
       <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
-        <Character appearance={look.appearance} outfit={look.outfit} />
+        <Suspense fallback={null}>
+          <NpcModel code={meta.code} />
+        </Suspense>
       </group>
       {/* Bảng tên nổi trên đầu (sprite: luôn quay về camera, bị nhà/cây che theo chiều sâu); gần thì hiện gợi ý E */}
       <primitive object={plate} position={LABEL_POS} />

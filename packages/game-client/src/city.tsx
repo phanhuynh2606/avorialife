@@ -1,6 +1,6 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
@@ -12,9 +12,8 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { CityStatic } from "./cityBuildings";
-import { Character, SAMPLE_LOOKS } from "./character";
 import { GatePortal } from "./gatePortal";
-import { namePlate } from "./npcs";
+import { NpcModel, namePlate } from "./npcs";
 import { usePlayerPos } from "./player";
 import { RemotePlayers } from "./RemotePlayers";
 import { vnHour } from "./world";
@@ -39,13 +38,11 @@ const CityNpc = memo(function CityNpc({
   code,
   name,
   poi,
-  look,
   bridge,
 }: {
   code: string;
   name: string;
   poi: PoiDef;
-  look: number;
   bridge: GameBridge;
 }) {
   const playerPos = usePlayerPos();
@@ -68,7 +65,6 @@ const CityNpc = memo(function CityNpc({
       Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) *
       Math.min(1, dt * 5);
   });
-  const L = SAMPLE_LOOKS[look % SAMPLE_LOOKS.length]!;
   const open = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     // server kiểm lại phạm vi khi giao dịch; ở đây chỉ đỡ mở bảng từ xa
@@ -93,7 +89,9 @@ const CityNpc = memo(function CityNpc({
         onPointerOver={() => (document.body.style.cursor = "pointer")}
         onPointerOut={() => (document.body.style.cursor = "")}
       >
-        <Character appearance={L.appearance} outfit={L.outfit} />
+        <Suspense fallback={null}>
+          <NpcModel code={code} />
+        </Suspense>
       </group>
       <primitive object={plate} position={[0, 1.95, 0]} />
     </group>
@@ -134,13 +132,12 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
     <>
       {placed
         .filter((x) => shown.includes(x.n.code))
-        .map(({ n, i, poi }) => (
+        .map(({ n, poi }) => (
           <CityNpc
             key={n.code}
             code={n.code}
             name={n.name}
             poi={poi!}
-            look={i + 1}
             bridge={bridge}
           />
         ))}
@@ -296,10 +293,12 @@ export function City({
   bridge,
   night,
   maxNear = 24,
+  layoutPreview = false,
 }: {
   bridge: GameBridge;
   night: number;
   maxNear?: number;
+  layoutPreview?: boolean;
 }) {
   return (
     <>
@@ -309,7 +308,7 @@ export function City({
         <meshStandardMaterial color="#b9b08f" roughness={1} />
       </mesh>
       <River />
-      <CityStatic night={night} />
+      <CityStatic night={night} layoutPreview={layoutPreview} />
       <CityNpcs bridge={bridge} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} />
       <PoiKey bridge={bridge} />

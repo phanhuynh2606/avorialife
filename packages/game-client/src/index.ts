@@ -3,6 +3,7 @@ export { House, type HouseLevel } from "./house";
 export { FARM, Yard } from "./farm";
 export { Surroundings } from "./surroundings";
 export { GameCanvas, rendererInfo } from "./GameCanvas";
+export { AVORIA_CITY_PREVIEW } from "./city-layout-preview";
 export {
   createGameBridge,
   type GameBridge,
@@ -30,3 +31,4 @@ export { Barn, type BarnKind, type BarnTier } from "./barns";
 export { PondWater } from "./pond";
 export { FarmCrops } from "./crops";
 export { Avatar, AVATAR_CLIPS, type AvatarClip } from "./avatar";
+export { ToolProp, TOOL_IDS, type ToolId } from "./tools";

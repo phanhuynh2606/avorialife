@@ -2,11 +2,13 @@
 // giống cố định, chợ trời, trà đá, quảng trường, công viên, bờ sông + cầu câu, cây hoa sữa, đèn đường, Cổng Xóm Vườn.
 // Toàn bộ gộp theo vật liệu bằng makeKit (≈ 40 lần vẽ cho cả 600 × 160 m); biển hiệu tiếng Việt vẽ chung 1 canvas
 // (Sign Atlas) → 1 lần vẽ, tự sáng lúc tối. Toạ độ bản đồ world.ts (x, y) = cảnh (x, z).
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  AVORIA_ROAD_NETWORK,
   BUILDINGS,
   CITY_DISTRICTS,
   CITY_PARK,
@@ -27,6 +29,11 @@ import {
 import { makeKit, type V3 } from "./kit";
 import { lampLevel } from "./lamps";
 import { nearestCityLights } from "./city-lighting";
+import {
+  CITY_LAYOUT_PREVIEW,
+  planPreviewHouses,
+  type HouseFrontage,
+} from "./city-layout-preview";
 import { usePlayerPos } from "./player";
 import {
   CITY_SIDEWALKS,
@@ -250,6 +257,7 @@ function tubeHouse(
     roof: "tile" | "flat";
     shop?: boolean;
     detailed?: boolean;
+    frontage?: HouseFrontage;
   },
 ) {
   const h = o.floors * FLOOR_H,
@@ -382,17 +390,32 @@ function tubeHouse(
     }
   }
   put("trim", k.box(u * 0.8, 0.14, 0.12), cx, 2.56, fz + 0.04);
+  if (o.frontage) {
+    put("stone", k.box(u - 0.12, 0.22, 0.08), cx, 0.11, fz + 0.03);
+    put("trim", k.box(u - 0.15, 0.12, 0.12), cx, h - 0.15, fz + 0.04);
+  }
   put("stone", k.box(u * 0.6, 0.15, 0.5), cx, 0.075, fz + 0.25, 0.03);
   put("stone", k.box(u * 0.5, 0.15, 0.3), cx, 0.225, fz + 0.15, 0.03);
-  if (r() < 0.45)
+  if (o.frontage === "porch" || (!o.frontage && r() < 0.45))
     put(
-      pick(r, AWNINGS),
+      o.frontage ? "roofTile" : pick(r, AWNINGS),
       k.box(u * 0.9, 0.08, 1.1).rotateX(0.32),
       cx,
       2.75,
       fz + 0.5,
       0.04,
     );
+  if (o.frontage === "porch") {
+    for (const side of [-1, 1]) {
+      put(
+        "woodDark",
+        k.box(0.12, 2.65, 0.12),
+        cx + side * u * 0.4,
+        1.325,
+        fz + 0.78,
+      );
+    }
+  }
   for (let f = 1; f < o.floors; f++) {
     const y = f * FLOOR_H;
     put("trim", k.box(u, 0.16, 0.08), cx, y, fz + 0.03);
@@ -426,7 +449,7 @@ function tubeHouse(
           0,
         );
     }
-    if (r() < 0.5)
+    if (o.frontage || r() < 0.5)
       for (const sx of [-1, 1])
         put(
           "shutter",
@@ -436,10 +459,29 @@ function tubeHouse(
           fz + 0.06,
           0.04,
         );
-    if (r() < 0.6) {
+    if (o.frontage === "balcony" || (!o.frontage && r() < 0.6)) {
       // ban công: sàn đua + tay vịn + song chắn + chậu cây
       put("trim", k.box(u * 0.86, 0.12, 0.8), cx, y + 0.06, fz + 0.4);
       put("rail", k.box(u * 0.86, 0.05, 0.05), cx, y + 1.0, fz + 0.78, 0);
+      if (o.frontage === "balcony")
+        for (const side of [-1, 1]) {
+          put(
+            "rail",
+            k.box(0.05, 0.05, 0.75),
+            cx + side * u * 0.43,
+            y + 1,
+            fz + 0.4,
+            0,
+          );
+          put(
+            "rail",
+            k.box(0.04, 0.9, 0.04),
+            cx + side * u * 0.43,
+            y + 0.55,
+            fz + 0.41,
+            0,
+          );
+        }
       for (let i = 0; i <= 6; i++)
         put(
           "rail",
@@ -469,7 +511,14 @@ function tubeHouse(
     }
   }
   if (o.roof === "tile")
-    put("roofTile", gable(u - 0.06, D, 1.4), cx, h, 0, 0.05);
+    put(
+      "roofTile",
+      gable(u - (o.frontage ? 0.34 : 0.06), D, 1.4),
+      cx,
+      h,
+      0,
+      0.05,
+    );
   else {
     // sân thượng: tường lan can + bồn nước inox (rất Việt Nam) + vài chậu cây
     put("trim", k.box(u, 0.8, 0.14), cx, h + 0.4, fz - 0.07);
@@ -496,9 +545,15 @@ function tubeHouse(
 }
 
 /** Dãy nhà ống dân sinh trên 1 lô: chia mặt tiền thành căn 3,8–5,5 m, mỗi căn tầng/màu/mái riêng. */
-function filler(k: Kit, b: BuildingDef, i: number) {
+function filler(k: Kit, b: BuildingDef, i: number, layoutPreview: boolean) {
   const r = seeded(i + 11);
   const { W, D, put } = frame(k, b);
+  if (layoutPreview) {
+    for (const house of planPreviewHouses(b)) {
+      tubeHouse(k, put, r, house.x, house.width, house.depth, house);
+    }
+    return;
+  }
   const x = b.rect.x + b.rect.w / 2,
     z = b.rect.y + b.rect.h / 2;
   const district = CITY_DISTRICTS.find(
@@ -518,8 +573,10 @@ function filler(k: Kit, b: BuildingDef, i: number) {
     });
 }
 
+type CityPropSpec = { name: string; width: number; pos: V3; rotY?: number };
+
 /** Công trình POI: 1 khối theo POI_STYLE + đạo cụ đặc trưng đặt trên vỉa hè trước cửa + biển tên. */
-function poiBuilding(k: Kit, b: BuildingDef, signs: Sign[]) {
+function poiBuilding(k: Kit, b: BuildingDef, signs: Sign[], props: CityPropSpec[]) {
   const code = b.poi!;
   const st = POI_STYLE[code]!;
   const r = seeded(code.length * 31);
@@ -683,25 +740,13 @@ function poiBuilding(k: Kit, b: BuildingDef, signs: Sign[]) {
       }
       break;
     case "quan_an_vat":
-      // xe đẩy kính + mái bạt sọc + bàn ghế thấp
-      prop("steel", k.box(1.8, 0.8, 0.8), -W * 0.25, 0.6, 1.2);
-      prop("glassShop", k.box(1.7, 0.6, 0.7), -W * 0.25, 1.3, 1.2);
-      for (const z of [-0.3, 0.3])
-        prop(
-          "rail",
-          new THREE.TorusGeometry(0.2, 0.04, 6, 14),
-          -W * 0.25 + 0.6,
-          0.2,
-          1.2 + z,
-        );
-      for (let i = 0; i < 4; i++)
-        prop(
-          i % 2 ? "awnRed" : "awnWhite",
-          k.box(0.5, 0.06, 2.0).rotateX(0.25),
-          -W * 0.25 - 0.75 + i * 0.5,
-          2.4,
-          1.2,
-        );
+      // xe nước mía (.glb) + bàn ghế thấp
+      props.push({
+        name: "xe_mia",
+        width: 2.0,
+        pos: world(-W * 0.25, 0, fz + 1.2),
+        rotY: th,
+      });
       for (let i = 0; i < 2; i++) {
         prop(
           "plasticBlue",
@@ -755,8 +800,16 @@ function poiBuilding(k: Kit, b: BuildingDef, signs: Sign[]) {
 }
 
 /** Lều sạp chợ trời: 4 cột tre, mái bạt sọc 3 màu, bàn sạp + sọt hàng. */
-function stall(k: Kit, r: () => number, x: number, z: number) {
-  const stripes = [pick(r, AWNINGS), pick(r, AWNINGS), "awnWhite" as Part];
+function stall(
+  k: Kit,
+  r: () => number,
+  x: number,
+  z: number,
+  service?: "seed" | "produce",
+) {
+  const stripes: Part[] = service
+    ? [service === "seed" ? "awnGreen" : "awnYellow", "awnWhite"]
+    : [pick(r, AWNINGS), pick(r, AWNINGS), "awnWhite"];
   for (const [dx, dz] of [
     [-1.4, -1.1],
     [1.4, -1.1],
@@ -774,7 +827,7 @@ function stall(k: Kit, r: () => number, x: number, z: number) {
   for (let i = 0; i < 6; i++) {
     const xo = (i - 2.5) * 0.52;
     k.add(
-      stripes[i % 3]!,
+      stripes[i % stripes.length]!,
       k.box(0.53, 0.06, 2.6).rotateZ(xo < 0 ? 0.18 : -0.18),
       [x + xo, 2.45 + (1.56 - Math.abs(xo)) * 0.18, z],
       undefined,
@@ -786,7 +839,9 @@ function stall(k: Kit, r: () => number, x: number, z: number) {
     k.add("woodDark", k.box(0.08, 0.8, 1.1), [x + dx, 0.4, z + 0.3]);
   for (let i = 0; i < 3; i++)
     k.add(
-      pick(r, ["burlap", "plant", "awnYellow", "awnRed"] as const),
+      service === "seed"
+        ? "burlap"
+        : pick(r, ["burlap", "plant", "awnYellow", "awnRed"] as const),
       k.box(0.55, 0.3, 0.45),
       [x - 0.7 + i * 0.7, 0.99, z + 0.3],
       undefined,
@@ -849,8 +904,59 @@ function lampPost(k: Kit, x: number, z: number, dir: 1 | -1, heads: V3[]) {
   heads.push([x, 6.18, z + dir * 1.35]);
 }
 
+function addFarmGate(
+  k: Kit,
+  signs: Sign[],
+  x: number,
+  z: number,
+  yaw = 0,
+  areaLabel?: string,
+  withMesh = true,
+) {
+  function at(dx: number, y: number, dz = 0): V3 {
+    return [
+      x + dx * Math.cos(yaw) + dz * Math.sin(yaw),
+      y,
+      z - dx * Math.sin(yaw) + dz * Math.cos(yaw),
+    ];
+  }
+  const rotation = new THREE.Euler(0, yaw, 0);
+  if (withMesh) {
+    for (const dx of [-3.5, 3.5])
+      k.add("wallCream", k.box(1, 4.2, 1), at(dx, 2.1), rotation, 0);
+    k.add("roofTile", gable(8, 1.4, 0.7), at(0, 4.2), rotation, 0);
+  }
+  const sign: Sign = {
+    text: poiName("cong_xom_vuon"),
+    at: at(0, 3.6, withMesh ? -0.55 : -1.15),
+    rotY: Math.PI + yaw,
+    w: 5.6,
+    h: 0.9,
+    bg: "#b8282a",
+    fg: "#ffe9a8",
+  };
+  if (!areaLabel) {
+    signs.push(sign);
+    return;
+  }
+  for (const dx of [-2, 2]) {
+    k.add("woodDark", k.box(0.13, 0.55, 0.13), at(dx, 5.05), rotation, 0);
+    k.add("woodDark", k.box(0.13, 0.18, 0.13), at(dx, 4.13), rotation, 0);
+  }
+  for (const [y, label] of [
+    [5.5, areaLabel],
+    [3.6, sign.text],
+  ] as const) {
+    k.add("woodDark", k.box(sign.w, sign.h, 0.14), at(0, y), rotation, 0);
+    signs.push(
+      { ...sign, text: label, at: at(0, y, -0.08) },
+      { ...sign, text: label, at: at(0, y, 0.08), rotY: yaw },
+    );
+  }
+}
+
 /** Toàn bộ hình tĩnh của phố + danh sách biển hiệu + vị trí bóng đèn. */
-function build() {
+function build(layoutPreview: boolean) {
   const k = makeKit(COLORS, 23);
   const signs: Sign[] = [];
   const heads: V3[] = [];
@@ -961,12 +1067,15 @@ function build() {
   for (const rd of ROADS)
     slab("asphalt", rd.x, rd.y, rd.w, rd.h, CITY_SURFACE.road);
   // vạch giữa đại lộ + phố Bắc
-  for (const rd of ROADS.slice(0, 2))
-    for (let x = rd.x + 2; x < rd.x + rd.w - 2; x += 6)
-      slab("marking", x, rd.y + rd.h / 2 - 0.08, 3, 0.16, CITY_SURFACE.marking);
+  for (const road of AVORIA_ROAD_NETWORK.corridors) {
+    if (!road.markedCenter) continue;
+    for (let x = road.from.x + 2; x < road.to.x - 2; x += 6)
+      slab("marking", x, road.from.y - 0.08, 3, 0.16, CITY_SURFACE.marking);
+  }
   // vạch qua đường ở đầu ngõ cổng
-  for (let i = 0; i < 6; i++)
-    slab("marking", 197.4 + i, 100.5, 0.5, 7, CITY_SURFACE.marking);
+  for (const walk of AVORIA_ROAD_NETWORK.crosswalks)
+    for (let i = 0; i < walk.w; i++)
+      slab("marking", walk.x + i, walk.y, 0.5, walk.h, CITY_SURFACE.marking);
   // Pilot paving joints near the farm gate; clipped at the north-south road.
   for (const [x0, x1] of [
     [180, 197],
@@ -1008,14 +1117,16 @@ function build() {
     undefined,
     0,
   );
+  const props: CityPropSpec[] = [
+    { name: "cong_xom_vuon", width: 8.2, pos: [200, 0, 155] },
+  ];
   for (const b of PARK_BENCHES) {
-    k.add(
-      "stone",
-      k.box(1.6, 0.45, 0.5).rotateY(-b.angle),
-      [b.x, 0.25, b.y],
-      undefined,
-      0.04,
-    );
+    props.push({
+      name: "ghe_da",
+      width: 1.6,
+      pos: [b.x, citySurfaceHeight(b.x, b.y), b.y],
+      rotY: -b.angle,
+    });
   }
   const sq = POIS.find((p) => p.code === "quang_truong")!.at;
   k.add(
@@ -1069,9 +1180,14 @@ function build() {
     for (const t of CITY_TREES) tree(k, r, t.x, t.y, t.hoaSua);
   for (const l of STREET_LAMPS) lampPost(k, l.x, l.y, l.dir, heads);
 
-  // Chợ Trời: 3 × 3 lều sạp (cùng toạ độ MARKET_STALLS) + cổng chào có biển
+  // Chợ Trời: 3 × 3 sạp hoa quả (.glb, cùng toạ độ MARKET_STALLS) + cổng chào có biển
   const mk = POIS.find((p) => p.code === "cho_troi")!.at;
-  for (const s of MARKET_STALLS) stall(k, r, s.x, s.y);
+  for (const s of MARKET_STALLS)
+    props.push({
+      name: "sap_hoa_qua",
+      width: 2.8,
+      pos: [s.x, citySurfaceHeight(s.x, s.y), s.y],
+    });
   for (const dx of [-4.5, 4.5])
     k.add("woodDark", new THREE.CylinderGeometry(0.15, 0.15, 4.4, 8), [
       mk.x + dx,
@@ -1212,19 +1328,8 @@ function build() {
       156.6,
     ]);
 
-  // Cổng Xóm Vườn: 2 trụ + xà ngói + tường rào 2 bên (khớp vật cản 184..216 × 154..160)
-  for (const x of [196.5, 203.5])
-    k.add("wallCream", k.box(1, 4.2, 1), [x, 2.1, 155], undefined, 0.03);
-  k.add("roofTile", gable(8, 1.4, 0.7), [200, 4.2, 155]);
-  signs.push({
-    text: poiName("cong_xom_vuon"),
-    at: [200, 3.6, 154.45],
-    rotY: Math.PI,
-    w: 5.6,
-    h: 0.9,
-    bg: "#b8282a",
-    fg: "#ffe9a8",
-  });
+  // Tường hai bên cổng gốc khớp với vật cản ở rìa bản đồ; thân cổng dùng model cong_xom_vuon.glb.
+  addFarmGate(k, signs, 200, 155, 0, layoutPreview ? "Xóm Vườn" : undefined, false);
   for (const o of OBSTACLES.slice(2, 4)) {
     k.add(
       "wallCream",
@@ -1239,9 +1344,48 @@ function build() {
   slab("grass", 150, 156, 100, 30, 0.03);
 
   BUILDINGS.forEach((b, i) =>
-    b.poi ? poiBuilding(k, b, signs) : filler(k, b, i),
+    b.poi ? poiBuilding(k, b, signs, props) : filler(k, b, i, layoutPreview),
   );
-  return { geos: k.finish(), signs, heads };
+  if (layoutPreview) {
+    for (const cluster of CITY_LAYOUT_PREVIEW) {
+      stall(k, r, cluster.seedStall.x, cluster.seedStall.y, "seed");
+      if ("produceStall" in cluster) {
+        stall(k, r, cluster.produceStall.x, cluster.produceStall.y, "produce");
+      }
+      if (!("court" in cluster)) continue;
+      const { gate, spawn, name, court } = cluster;
+      slab("court", court.x, court.y, court.w, court.h, 0.045);
+      const yaw = Math.atan2(gate.x - spawn.x, gate.y - spawn.y);
+      addFarmGate(
+        k,
+        signs,
+        gate.x + 3 * Math.sin(yaw),
+        gate.y + 3 * Math.cos(yaw),
+        yaw,
+        name,
+      );
+    }
+    const arcade = CITY_SPACES.find(
+      ({ code }) => code === "san_khu_tro_choi",
+    )!.rect;
+    // Vạch ô chơi vẽ trên sân, chừa lối thẳng tới NPC ở giữa.
+    for (const x of [arcade.x + 3, arcade.x + arcade.w - 11]) {
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 2; j++) {
+          const px = x + i * 1.55;
+          const z = arcade.y + 0.6 + j * 1.35;
+          k.add(
+            (i + j) % 2 ? "awnBlue" : "awnYellow",
+            k.box(1.2, 0.006, 0.96),
+            [px, citySurfaceHeight(px, z) + 0.005, z],
+            undefined,
+            0,
+          );
+        }
+      }
+    }
+  }
+  return { geos: k.finish(), signs, heads, props };
 }
 
 /** Sign Atlas: mọi biển hiệu vẽ chung 1 canvas, mỗi biển 1 dải; hình gộp thành 1 mesh có UV trỏ đúng dải. */
@@ -1338,8 +1482,36 @@ function StreetLights({ heads, night }: { heads: V3[]; night: number }) {
   );
 }
 
-export function CityStatic({ night }: { night: number }) {
-  const { geos, signs, heads } = useMemo(build, []);
+/** Đạo cụ / công trình .glb ngoài phố: tự phóng theo bề rộng `width` và đặt đáy tại `Y=0`. */
+function CityPropModel({ name, width, pos, rotY = 0 }: CityPropSpec) {
+  const { scene } = useGLTF(`/models/city/${name}.glb`);
+  const model = useMemo(() => {
+    const clone = scene.clone();
+    clone.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(clone);
+    const w = box.max.x - box.min.x;
+    const s = w > 0.05 ? width / w : 1;
+    clone.scale.setScalar(s);
+    clone.position.y = -box.min.y * s;
+    clone.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    });
+    return clone;
+  }, [scene, width]);
+  return <primitive object={model} position={pos} rotation-y={rotY} />;
+}
+
+export function CityStatic({
+  night,
+  layoutPreview = false,
+}: {
+  night: number;
+  layoutPreview?: boolean;
+}) {
+  const { geos, signs, heads, props } = useMemo(
+    () => build(layoutPreview),
+    [layoutPreview],
+  );
   const atlas = useMemo(() => signAtlas(signs), [signs]);
   const glow = useMemo(() => glows(heads), [heads]);
   const bulbs = useMemo(
@@ -1366,6 +1538,11 @@ export function CityStatic({ night }: { night: number }) {
   const k = lampLevel(night);
   return (
     <>
+      <Suspense fallback={null}>
+        {props.map((p, i) => (
+          <CityPropModel key={`${p.name}-${i}`} {...p} />
+        ))}
+      </Suspense>
       <StreetLights heads={heads} night={night} />
       {geos.map(([p, g]) => (
         <mesh

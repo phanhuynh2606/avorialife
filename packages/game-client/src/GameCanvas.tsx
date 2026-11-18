@@ -14,6 +14,7 @@ import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
 import { GatePortal } from "./gatePortal";
+import { CityLayoutPreview } from "./CityLayoutPreview";
 import type { Appearance, Outfit } from "./character";
 import {
   memo,
@@ -307,6 +308,7 @@ export const GameCanvas = memo(function GameCanvas({
   houseLevel = 1,
   place = "farm",
   citySpawn,
+  cityLayoutPreview = false,
   hasBicycle = false,
   hasDog = false,
   selfPlayerId,
@@ -321,6 +323,7 @@ export const GameCanvas = memo(function GameCanvas({
   place?: "farm" | "city";
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
+  cityLayoutPreview?: boolean;
   hasBicycle?: boolean;
   hasDog?: boolean;
   selfPlayerId?: string;
@@ -385,8 +388,10 @@ export const GameCanvas = memo(function GameCanvas({
           <City
             bridge={bridge}
             night={night}
+            layoutPreview={cityLayoutPreview}
             maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
           />
+          {cityLayoutPreview && <CityLayoutPreview bridge={bridge} />}
           <MPlayer
             key="city"
             mode="city"

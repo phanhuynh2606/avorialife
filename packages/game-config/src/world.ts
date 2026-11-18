@@ -1,3 +1,4 @@
+import { buildRoadNetwork, type CityRoad } from "./road-network";
 // Bản đồ P1 theo Notion 28.6 (greybox, ADR-033). Đơn vị mét, gốc (0,0) góc trên-trái Z1, y hướng xuống.
 // Z1 [0,300] · Z2 [300,600]; Đường Hoa Sữa là đoạn đại lộ x 240..360 nằm vắt 2 zone, đổi zone ở x = 300 (± zoneSwitchMargin).
 
@@ -452,46 +453,79 @@ export const COURTYARD_BENCHES: Point[] = [
 ];
 
 /** Lòng đường dùng chung cho cảnh 3D, bản đồ 2D và ưu tiên A*; vỉa hè 3 m bao quanh. */
-export const ROADS: Rect[] = [
-  // Đại lộ Đông–Tây chạy suốt 2 zone; đoạn x 240..360 là Đường Hoa Sữa (2 hàng cây)
-  { x: 0, y: 100, w: 600, h: 8 },
-  // Phố phía Bắc (Nhà Văn Hóa, Chợ Trời, các tiệm Z2)
-  { x: 0, y: 38, w: 600, h: 6 },
-  // 3 phố cắt Bắc–Nam
-  { x: 137, y: 44, w: 6, h: 106 },
-  { x: 297, y: 44, w: 6, h: 56 },
-  { x: 457, y: 44, w: 6, h: 106 },
-  // Ngõ ra Cổng Xóm Vườn
-  { x: 197, y: 108, w: 6, h: 46 },
-  // Xóm Chợ: hẻm chữ T và ngõ gấp khúc, không chia đều thành ô bàn cờ.
-  { x: 62, y: 44, w: 4, h: 56 },
-  { x: 24, y: 58, w: 42, h: 4 },
-  { x: 110, y: 44, w: 4, h: 38 },
-  { x: 66, y: 78, w: 74, h: 4 },
-  { x: 170, y: 44, w: 4, h: 56 },
-  { x: 174, y: 54, w: 64, h: 4 },
-  { x: 234, y: 58, w: 4, h: 46 },
-  // Xóm trà đá: ngõ vòng về phố dọc, giữ sân trước tiệm và lối ra cổng.
-  { x: 22, y: 108, w: 4, h: 30 },
-  { x: 26, y: 134, w: 114, h: 4 },
-  { x: 112, y: 108, w: 4, h: 26 },
-  // Bến Sen: cụm ngã ba phía sau khu trò chơi và ngõ nhỏ cạnh công viên.
-  { x: 376, y: 44, w: 4, h: 60 },
-  { x: 380, y: 80, w: 80, h: 4 },
-  { x: 480, y: 44, w: 4, h: 60 },
-  { x: 362, y: 108, w: 4, h: 40 },
-  // Xóm ven sông nối hai phố dọc; chừa sân quảng trường và bến câu.
-  { x: 550, y: 44, w: 4, h: 94 },
-  { x: 460, y: 134, w: 90, h: 4 },
-  // Hai cụm nhà ôm sân chung; lối vào nằm giữa hai cánh nhà, không xuyên sân.
-  { x: 278, y: 70, w: 19, h: 4 },
-  { x: 303, y: 70, w: 19, h: 4 },
-  { x: 297, y: 10, w: 6, h: 28 },
-  // Xóm phía Nam Hoa Sữa nối với ngõ công viên, có hai lối ra trục chính.
-  { x: 260, y: 108, w: 4, h: 26 },
-  { x: 244, y: 130, w: 118, h: 4 },
-  { x: 310, y: 134, w: 4, h: 22 },
-];
+const eastWest = (
+  y: number,
+  start: number,
+  end: number,
+  width: number,
+  markedCenter = false,
+): CityRoad => ({
+  from: { x: start, y },
+  to: { x: end, y },
+  width,
+  sidewalk: 3,
+  markedCenter,
+});
+const northSouth = (
+  x: number,
+  start: number,
+  end: number,
+  width: number,
+): CityRoad => ({
+  from: { x, y: start },
+  to: { x, y: end },
+  width,
+  sidewalk: 3,
+});
+
+export const AVORIA_ROAD_NETWORK = buildRoadNetwork(
+  "avoria",
+  [
+    // Đại lộ Đông–Tây chạy suốt 2 zone; đoạn x 240..360 là Đường Hoa Sữa (2 hàng cây)
+    eastWest(104, 0, 600, 8, true),
+    // Phố phía Bắc (Nhà Văn Hóa, Chợ Trời, các tiệm Z2)
+    eastWest(41, 0, 600, 6, true),
+    // 3 phố cắt Bắc–Nam
+    northSouth(140, 44, 150, 6),
+    northSouth(300, 44, 100, 6),
+    northSouth(460, 44, 150, 6),
+    // Ngõ ra Cổng Xóm Vườn
+    northSouth(200, 108, 154, 6),
+    // Xóm Chợ: hẻm chữ T và ngõ gấp khúc, không chia đều thành ô bàn cờ.
+    northSouth(64, 44, 100, 4),
+    eastWest(60, 24, 66, 4),
+    northSouth(112, 44, 82, 4),
+    eastWest(80, 66, 140, 4),
+    northSouth(172, 44, 100, 4),
+    eastWest(56, 174, 238, 4),
+    northSouth(236, 58, 104, 4),
+    // Xóm trà đá: ngõ vòng về phố dọc, giữ sân trước tiệm và lối ra cổng.
+    northSouth(24, 108, 138, 4),
+    eastWest(136, 26, 140, 4),
+    northSouth(114, 108, 134, 4),
+    // Bến Sen: cụm ngã ba phía sau khu trò chơi và ngõ nhỏ cạnh công viên.
+    northSouth(378, 44, 104, 4),
+    eastWest(82, 380, 460, 4),
+    northSouth(482, 44, 104, 4),
+    northSouth(364, 108, 148, 4),
+    // Xóm ven sông nối hai phố dọc; chừa sân quảng trường và bến câu.
+    northSouth(552, 44, 138, 4),
+    eastWest(136, 460, 550, 4),
+    // Hai cụm nhà ôm sân chung; lối vào nằm giữa hai cánh nhà, không xuyên sân.
+    eastWest(72, 278, 297, 4),
+    eastWest(72, 303, 322, 4),
+    northSouth(300, 10, 38, 6),
+    // Xóm phía Nam Hoa Sữa nối với ngõ công viên, có hai lối ra trục chính.
+    northSouth(262, 108, 134, 4),
+    eastWest(132, 244, 362, 4),
+    northSouth(312, 134, 156, 4),
+  ],
+  [{ x: 197.4, y: 100.5, w: 5.5, h: 7 }],
+);
+
+export const ROADS: Rect[] = AVORIA_ROAD_NETWORK.corridors.map(
+  ({ bounds }) => bounds,
+);
 
 /** Cắt một dải đất thành lô nhà dân rộng 10–16 m, chừa hẻm 2 m; dãy độ rộng cố định nên lần nào dựng cũng y hệt. */
 function row(
