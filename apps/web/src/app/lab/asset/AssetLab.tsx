@@ -26,10 +26,18 @@ extend(THREE as never);
 // Nhân vật Mixamo (scripts/build-avatar.py): dùng chung Avatar của game-client (tóc theo giới tính, mặt bằng ảnh, màu tóc).
 const CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"];
 const HAIRS = ["#3a2a24", "#111111", "#7a4a2a", "#d9b46a", "#c0392b"];
+const TOPS = ["#5b8fd9", "#f4f1ea", "#e98a8a", "#5f9a35", "#2d2a28"];
+const BOTTOMS = ["#6f8648", "#8a6a48", "#3b5f8a", "#2d2a28", "#e8d6a0"];
 function AvatarLab() {
   const [clip, setClip] = React.useState("idle");
   const [face, setFace] = React.useState<"male" | "female">("male");
   const [hair, setHair] = React.useState(HAIRS[0]!);
+  const [topColor, setTopColor] = React.useState(TOPS[0]!);
+  const [bottomColor, setBottomColor] = React.useState(BOTTOMS[0]!);
+  const outfit = React.useMemo(
+    () => ({ top: { style: "tee", color: topColor }, bottom: { style: "shorts", color: bottomColor } }),
+    [topColor, bottomColor],
+  );
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
       <Canvas shadows camera={{ position: [0, 1.1, 3.2], fov: 35 }} gl={async (props) => {
@@ -45,18 +53,24 @@ function AvatarLab() {
           <meshStandardMaterial color={BG} roughness={1} />
         </mesh>
         <React.Suspense fallback={null}>
-          <GameAvatar clip={clip as AvatarClip} face={face} hair={hair} />
+          <GameAvatar key={face} clip={clip as AvatarClip} face={face} hair={hair} outfit={outfit} />
         </React.Suspense>
         {/* nhìn vào giữa người (cao ~1,3 m) thay vì gốc chân */}
         <CameraControls makeDefault ref={(c) => void c?.setLookAt(0, 1, 3.6, 0, 0.65, 0, false)} />
       </Canvas>
-      <div style={{ position: "fixed", left: 12, top: 12, display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 560 }}>
+      <div style={{ position: "fixed", left: 12, top: 12, display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 620, alignItems: "center" }}>
         {CLIPS.map((c) => (
           <button key={c} type="button" className="gpn-btn alt" style={{ opacity: c === clip ? 1 : 0.6 }} onClick={() => setClip(c)}>{c}</button>
         ))}
-        <button type="button" className="gpn-btn" onClick={() => setFace(face === "male" ? "female" : "male")}>Mặt: {face === "male" ? "Nam" : "Nữ"}</button>
+        <button type="button" className="gpn-btn" onClick={() => setFace(face === "male" ? "female" : "male")}>Giới tính: {face === "male" ? "Nam" : "Nữ"}</button>
         {HAIRS.map((c) => (
-          <button key={c} type="button" aria-label={`Tóc ${c}`} onClick={() => setHair(c)} style={{ width: 28, height: 28, borderRadius: 14, background: c, border: c === hair ? "3px solid #fff" : "1px solid #0004" }} />
+          <button key={c} type="button" title="Màu tóc" aria-label={`Tóc ${c}`} onClick={() => setHair(c)} style={{ width: 24, height: 24, borderRadius: 12, background: c, border: c === hair ? "3px solid #fff" : "1px solid #0004" }} />
+        ))}
+        {TOPS.map((c) => (
+          <button key={c} type="button" title="Màu áo" aria-label={`Áo ${c}`} onClick={() => setTopColor(c)} style={{ width: 24, height: 24, borderRadius: 6, background: c, border: c === topColor ? "3px solid #fff" : "1px solid #0004" }} />
+        ))}
+        {BOTTOMS.map((c) => (
+          <button key={c} type="button" title="Màu quần" aria-label={`Quần ${c}`} onClick={() => setBottomColor(c)} style={{ width: 24, height: 24, borderRadius: 4, background: c, border: c === bottomColor ? "3px solid #fff" : "1px solid #0004" }} />
         ))}
       </div>
     </main>

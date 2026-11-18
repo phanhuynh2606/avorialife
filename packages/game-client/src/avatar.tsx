@@ -1,13 +1,19 @@
-// Nhân vật Mixamo (public/models/avatar): thân + 11 động tác trong avatar.glb, tóc rời gắn xương đầu, mặt nam/nữ đổi texture.
-// Thay nhân vật = thay file (giữ tên clip, xương mixamorig*, vật liệu face_mat/hair_mat) rồi chạy scripts/build-avatar.py.
+// Nhân vật Mixamo (public/models/avatar): avatar_male.glb / avatar_female.glb + 11 động tác, tóc rời gắn xương đầu, đổi màu tóc/áo/quần.
+// Cập nhật nhân vật = sửa nguồn trong apps/web/src/assests/models/ rồi chạy scripts/build-avatar.py.
 import { useEffect, useMemo, useRef } from "react";
-import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
+import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { prepareAvatarArmProportions } from "./avatar-proportions";
 import { buildToolGroup, type ToolId } from "./tools";
 
+export type AvatarOutfit = {
+  top?: { style?: string; color?: string };
+  bottom?: { style?: string; color?: string };
+};
+
 const AV = "/models/avatar";
+const AV_VER = "?v=5";
 export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
@@ -34,20 +40,24 @@ const LOOPS = new Set<AvatarClip>(["idle", "walk", "run"]);
 const AVATAR_HEIGHT = 1.6;
 
 /** `onFinished`: clip không lặp (gieo, tưới…) chạy xong 1 lần thì gọi để người dùng đổi về idle. */
-export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", timeScale = 1, onFinished, nonce }: { clip?: AvatarClip; nonce?: number; face?: "male" | "female"; hair?: string; timeScale?: number; onFinished?: () => void }) {
-  const { scene, animations } = useGLTF(`${AV}/avatar.glb`);
-  // tóc rời theo giới tính: nữ có tóc riêng; nam tạm đầu trọc (thân có sẵn), có file tóc nam thì thêm vào đây
-  const hairs = { female: useGLTF(`${AV}/hair_female_01.glb`).scene };
-  const faceTex = useTexture(`${AV}/face_${face}.png`);
+export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit, timeScale = 1, onFinished, nonce }: { clip?: AvatarClip; nonce?: number; face?: "male" | "female"; hair?: string; outfit?: AvatarOutfit; timeScale?: number; onFinished?: () => void }) {
+  const { scene, animations } = useGLTF(`${AV}/avatar_${face}.glb${AV_VER}`);
+  const hairFile = face === "female" ? "hair_female_02.glb" : "hair_male_01.glb";
+  const hairScene = useGLTF(`${AV}/${hairFile}${AV_VER}`).scene;
   // Clip Mixamo có root motion: khoá mặt phẳng ngang của hông để đi tại chỗ (Armature xoay +90° quanh X nên local Z là chiều cao)
-  const clips = useMemo(() => prepareAvatarArmProportions(scene, animations).map((c) => {
-    for (const t of c.tracks) {
-      if (!t.name.endsWith("Hips.position")) continue;
-      const v = t.values;
-      for (let i = 0; i < v.length; i += 3) { v[i] = v[0]!; v[i + 1] = v[1]!; }
-    }
-    return c;
-  }), [scene, animations]);
+  const clips = useMemo(() => {
+    const base = scene.getObjectByName("Base_male") || scene.getObjectByName("Base_female")
+      ? animations.map((a) => a.clone())
+      : prepareAvatarArmProportions(scene, animations);
+    return base.map((c) => {
+      for (const t of c.tracks) {
+        if (!t.name.endsWith("Hips.position")) continue;
+        const v = t.values;
+        for (let i = 0; i < v.length; i += 3) { v[i] = v[0]!; v[i + 1] = v[1]!; }
+      }
+      return c;
+    });
+  }, [scene, animations]);
   const { actions, mixer } = useAnimations(clips, scene);
   const done = useRef(onFinished);
   done.current = onFinished;
@@ -66,33 +76,53 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", timeSca
   useMemo(() => {
     // Tóc cùng không gian với đỉnh mesh lúc bind: đổi sang toạ độ xương đầu như skin tính (boneInverse·bindMatrix); gắn 1 lần
     let skin: THREE.SkinnedMesh | undefined;
-    scene.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && (skin ??= o as THREE.SkinnedMesh)));
-    const i = skin!.skeleton.bones.findIndex((b) => b.name === "mixamorigHead");
-    for (const h of Object.values(hairs)) {
-      if (h.parent && (h.parent as THREE.Bone).isBone) continue;
-      h.updateMatrixWorld(true);
-      h.matrix.copy(skin!.skeleton.boneInverses[i]!).multiply(skin!.bindMatrix).multiply(h.matrixWorld);
-      h.matrix.decompose(h.position, h.quaternion, h.scale);
-      skin!.skeleton.bones[i]!.add(h);
-    }
-  }, [scene, hairs.female]);
-  hairs.female.visible = face === "female";
+    let headIdx = -1;
+    scene.traverse((o) => {
+      const s = o as THREE.SkinnedMesh;
+      if (!s.isSkinnedMesh || skin) return;
+      const idx = s.skeleton.bones.findIndex((b) => b.name === "mixamorigHead");
+      if (idx >= 0) {
+        skin = s;
+        headIdx = idx;
+      }
+    });
+    if (!skin || headIdx < 0 || (hairScene.parent && (hairScene.parent as THREE.Bone).isBone)) return;
+    hairScene.updateMatrixWorld(true);
+    hairScene.matrix.copy(skin.skeleton.boneInverses[headIdx]!).multiply(skin.bindMatrix).multiply(hairScene.matrixWorld);
+    hairScene.matrix.decompose(hairScene.position, hairScene.quaternion, hairScene.scale);
+    skin.skeleton.bones[headIdx]!.add(hairScene);
+  }, [scene, hairScene]);
+
+  const topStyle = outfit?.top?.style ?? "tee";
+  const topColor = outfit?.top?.color ?? "#5b8fd9";
+  const bottomStyle = outfit?.bottom?.style ?? "shorts";
+  const bottomColor = outfit?.bottom?.color ?? "#8a6a48";
 
   useEffect(() => {
-    // UV glTF gốc trên-trái: ảnh nạp ngoài phải bỏ lật dọc và tải lại, không thì mặt bị ngược
-    faceTex.flipY = false;
-    faceTex.colorSpace = THREE.SRGBColorSpace;
-    faceTex.needsUpdate = true;
-    scene.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (!m) return;
-      o.castShadow = true;
-      o.frustumCulled = false; // skin động: bbox lúc bind không theo tư thế, tránh bị cắt mất khi sát mép màn hình
-      if (m.name === "face_mat") m.map = faceTex;
-      if (m.name === "hair_mat") m.color.set(hair);
-      m.needsUpdate = true;
-    });
-  }, [scene, faceTex, hair]);
+    const tops: THREE.Object3D[] = [];
+    const bots: THREE.Object3D[] = [];
+    const applyVisual = (root: THREE.Object3D) => {
+      root.traverse((o) => {
+        if (o.name.startsWith("top_")) tops.push(o);
+        else if (o.name.startsWith("bottom_")) bots.push(o);
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m) return;
+        o.castShadow = true;
+        o.frustumCulled = false; // skin động: bbox lúc bind không theo tư thế, tránh bị cắt mất khi sát mép màn hình
+        if (m.name === "hair_mat") m.color.set(hair);
+        if (m.name === "top_mat") m.color.set(topColor);
+        if (m.name === "bottom_mat") m.color.set(bottomColor);
+        m.needsUpdate = true;
+      });
+    };
+    applyVisual(scene);
+    applyVisual(hairScene);
+    const hasTop = tops.some((o) => o.name === `top_${topStyle}`);
+    for (const o of tops) o.visible = hasTop ? o.name === `top_${topStyle}` : o.name === "top_tee";
+    const matchBot = (n: string) => n === `bottom_${bottomStyle}` || (bottomStyle === "shorts" && n === "bottom_short");
+    const hasBot = bots.some((o) => matchBot(o.name));
+    for (const o of bots) o.visible = hasBot ? matchBot(o.name) : matchBot("bottom_short") || o.name === "bottom_shorts";
+  }, [scene, hairScene, hair, topStyle, topColor, bottomStyle, bottomColor]);
 
   useEffect(() => {
     // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)
@@ -260,5 +290,7 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", timeSca
   return <primitive object={scene} />;
 }
 
-useGLTF.preload(`${AV}/avatar.glb`);
-useGLTF.preload(`${AV}/hair_female_01.glb`);
+useGLTF.preload(`${AV}/avatar_male.glb${AV_VER}`);
+useGLTF.preload(`${AV}/avatar_female.glb${AV_VER}`);
+useGLTF.preload(`${AV}/hair_male_01.glb${AV_VER}`);
+useGLTF.preload(`${AV}/hair_female_02.glb${AV_VER}`);

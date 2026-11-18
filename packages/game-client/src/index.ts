@@ -24,11 +24,26 @@ export {
 } from "./world";
 export { Tree, type TreeKind } from "./trees";
 export { Lamps } from "./lamps";
-export { Character, SAMPLE_LOOKS, type Appearance, type Outfit, type CharacterAction } from "./character";
+export {
+  Character,
+  SAMPLE_LOOKS,
+  type Appearance,
+  type Outfit,
+  type CharacterAction,
+} from "./character";
 export { FarmNpcs } from "./npcs";
 export { Shop } from "./shops";
 export { Barn, type BarnKind, type BarnTier } from "./barns";
 export { PondWater } from "./pond";
 export { FarmCrops } from "./crops";
-export { Avatar, AVATAR_CLIPS, type AvatarClip } from "./avatar";
+export { Avatar, AVATAR_CLIPS, type AvatarClip, type AvatarOutfit } from "./avatar";
 export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
+
+export { HanoiGeometry } from "./hanoi/HanoiGeometry";
+export { HanoiDetails } from "./hanoi/HanoiDetails";
+
+export {
+  houseStyle,
+  proceduralBuildings,
+  frontagePaint,
+} from "./hanoi/hanoi-houses";

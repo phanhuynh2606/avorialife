@@ -13,6 +13,7 @@ import {
   FARM_NPCS,
   WORLD_CONFIG,
   isWalkable,
+  findCityRoute,
   type EmoteCode,
 } from "@avoria/game-config";
 import {
@@ -144,12 +145,6 @@ const FARM_GRID: [number, number, number, number] = [
   LANE_X,
   -FARM_BOUNDS.HD - 1,
   CITY_GATE.z + 1,
-];
-const CITY_GRID: [number, number, number, number] = [
-  0,
-  WORLD_CONFIG.width,
-  0,
-  WORLD_CONFIG.height,
 ];
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
@@ -366,7 +361,7 @@ export function PlayerController({
           emoteTimerRef.current = null;
           setChatBubble(null);
           setEmote(null);
-          setOneShot((o) => o?.clip === "waving" ? null : o);
+          setOneShot((o) => (o?.clip === "waving" ? null : o));
           return;
         }
         if (c.type === "chatBubble" && isSelf(c.playerId)) {
@@ -380,9 +375,13 @@ export function PlayerController({
           if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
           setEmote(c.code);
           // Replay even when two consecutive events have the same emote code.
-          setOneShot((o) => c.code === "wave"
-            ? { clip: "waving", n: (o?.n ?? 0) + 1 }
-            : o?.clip === "waving" ? null : o);
+          setOneShot((o) =>
+            c.code === "wave"
+              ? { clip: "waving", n: (o?.n ?? 0) + 1 }
+              : o?.clip === "waving"
+                ? null
+                : o,
+          );
           emoteTimerRef.current = setTimeout(() => {
             emoteTimerRef.current = null;
             setEmote(null);
@@ -577,7 +576,12 @@ export function PlayerController({
     controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
     controls.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     controls.touches.three = CameraControlsImpl.ACTION.NONE;
-    controls.moveTo(pos.x, CAM.height, pos.z, false);
+    controls.moveTo(
+      pos.x,
+      CAM.height + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
+      pos.z,
+      false,
+    );
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
     controls.dollyTo(CAM.distance, false);
   }, [controls, pos]);
@@ -585,7 +589,7 @@ export function PlayerController({
   useEffect(() => {
     if (!controls) return;
     // gom sau 1 nhịp để nhà/cổng (dựng trong Suspense) đã gắn vào cảnh; nâng cấp nhà thì gom lại
-    const id = setTimeout(() => {
+    const id = setInterval(() => {
       const list: THREE.Mesh[] = [];
       scene.traverse(
         (o) =>
@@ -595,7 +599,10 @@ export function PlayerController({
       );
       controls.colliderMeshes = list;
     }, 500);
-    return () => clearTimeout(id);
+    return () => {
+      clearInterval(id);
+      if (controls) controls.colliderMeshes = [];
+    };
   }, [controls, scene, houseLevel]);
 
   useEffect(() => {
@@ -643,7 +650,9 @@ export function PlayerController({
   useFrame((_, dt) => {
     const citySpeed = ridingRef.current
       ? WORLD_CONFIG.bicycleSpeed * 0.9
-      : run.current ? WORLD_CONFIG.runSpeed * 0.9 : CITY_SPEED;
+      : run.current
+        ? WORLD_CONFIG.runSpeed * 0.9
+        : CITY_SPEED;
     const step =
       Math.min(dt, 0.05) *
       (city
@@ -748,13 +757,19 @@ export function PlayerController({
     }
     body.current?.position.copy(pos);
     // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
-    if (body.current && city) body.current.position.y = citySurfaceHeight(pos.x, pos.z) + 0.008;
+    if (body.current && city)
+      body.current.position.y = citySurfaceHeight(pos.x, pos.z) + 0.008;
     playerPos.copy(pos);
     if (body.current) body.current.rotation.y = yaw.current;
     if (!controls) return;
     // tâm camera bám nhân vật (không xoay); dời đúng theo nhân vật, không transition mỗi frame
     if (pos.x !== px || pos.z !== pz)
-      controls.moveTo(pos.x, CAM.height, pos.z, false);
+      controls.moveTo(
+        pos.x,
+        CAM.height + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
+        pos.z,
+        false,
+      );
     // người chơi kéo xoay: tính thời gian rảnh tay để chưa tự xoay về
     if (controls.currentAction !== CameraControlsImpl.ACTION.NONE)
       sinceDrag.current = 0;
@@ -788,8 +803,12 @@ export function PlayerController({
     if (!ok(e.point.x, e.point.z)) return;
     const to = e.point.clone().setY(0);
     // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)
-    const route = city ? findPath(pos, to, ok, CITY_GRID) : null;
-    if (city && !route) return;
+    const route = city
+      ? findCityRoute({ x: pos.x, y: pos.z }, { x: to.x, y: to.z }).map(
+          (p) => new THREE.Vector3(p.x, 0, p.y),
+        )
+      : null;
+    if (city && !route?.length) return;
     if (route && route.length > 1) {
       walkRoute.current = route;
       target.current = route.shift()!;
@@ -833,7 +852,15 @@ export function PlayerController({
                 appearance={app}
                 outfit={outfit ?? look.outfit}
                 action={
-                  riding ? "idle" : moving ? (running ? "run" : "walk") : oneShot?.clip === "waving" ? "wave" : "idle"
+                  riding
+                    ? "idle"
+                    : moving
+                      ? running
+                        ? "run"
+                        : "walk"
+                      : oneShot?.clip === "waving"
+                        ? "wave"
+                        : "idle"
                 }
                 speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
               />
@@ -844,6 +871,7 @@ export function PlayerController({
               nonce={oneShot?.n}
               face={app.gender}
               hair={app.hairColor}
+              outfit={outfit ?? look.outfit}
               timeScale={city && moving && !riding ? 0.9 : 1}
               onFinished={() => setOneShot(null)}
             />
