@@ -1,0 +1,175 @@
+export type Point = { x: number; y: number };
+export type Polygon = {
+  id: number;
+  outline: Point[];
+  holes?: Point[][];
+  height?: number;
+  minHeight?: number;
+  hidden3d?: boolean;
+};
+
+export const HANOI_START: Point = { x: -125, y: 0 };
+export const HANOI_LAKE: Point = { x: 44.3, y: 5.5 };
+export const HANOI_WALK_BOUNDS = {
+  west: -195,
+  north: -407,
+  east: 255,
+  south: 365,
+};
+const CLEARANCE = 0.36;
+
+function insideRing(point: Point, ring: Point[]) {
+  let inside = false;
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!;
+    const b = ring[i]!;
+    if (
+      a.y > point.y !== b.y > point.y &&
+      point.x < a.x + ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y)
+    )
+      inside = !inside;
+  }
+  return inside;
+}
+
+function nearRing(point: Point, ring: Point[]) {
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!;
+    const b = ring[i]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy;
+    if (!d2) continue;
+    const t = Math.max(
+      0,
+      Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / d2),
+    );
+    if (
+      (point.x - a.x - t * dx) ** 2 + (point.y - a.y - t * dy) ** 2 <
+      CLEARANCE ** 2
+    )
+      return true;
+  }
+  return false;
+}
+
+export function createHanoiWalk(polygons: readonly Polygon[]) {
+  const bounds = HANOI_WALK_BOUNDS;
+  const obstacles = polygons
+    .map(({ outline, holes = [] }) => ({
+      outline,
+      holes,
+      west: Math.min(...outline.map(({ x }) => x)) - CLEARANCE,
+      east: Math.max(...outline.map(({ x }) => x)) + CLEARANCE,
+      north: Math.min(...outline.map(({ y }) => y)) - CLEARANCE,
+      south: Math.max(...outline.map(({ y }) => y)) + CLEARANCE,
+    }))
+    .filter(
+      (b) =>
+        b.east >= bounds.west &&
+        b.west <= bounds.east &&
+        b.south >= bounds.north &&
+        b.north <= bounds.south,
+    );
+
+  function walkable(point: Point) {
+    return (
+      point.x >= bounds.west &&
+      point.x <= bounds.east &&
+      point.y >= bounds.north &&
+      point.y <= bounds.south &&
+      !obstacles.some(
+        ({ outline, holes, west, east, north, south }) =>
+          point.x >= west &&
+          point.x <= east &&
+          point.y >= north &&
+          point.y <= south &&
+          (nearRing(point, outline) ||
+            holes.some((ring) => nearRing(point, ring)) ||
+            (insideRing(point, outline) &&
+              !holes.some((ring) => insideRing(point, ring)))),
+      )
+    );
+  }
+
+  function clear(from: Point, to: Point) {
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / CLEARANCE),
+    );
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (
+        !walkable({
+          x: from.x + (to.x - from.x) * t,
+          y: from.y + (to.y - from.y) * t,
+        })
+      )
+        return false;
+    }
+    return true;
+  }
+
+  function route(from: Point, to: Point): Point[] {
+    if (clear(from, to)) return [from, to];
+    const step = 2;
+    const cols = Math.floor((bounds.east - bounds.west) / step) + 1;
+    const rows = Math.floor((bounds.south - bounds.north) / step) + 1;
+    const point = (id: number) => ({
+      x: bounds.west + (id % cols) * step,
+      y: bounds.north + Math.floor(id / cols) * step,
+    });
+    function attach(target: Point) {
+      const x = Math.round((target.x - bounds.west) / step);
+      const y = Math.round((target.y - bounds.north) / step);
+      let best = -1;
+      let distance = Infinity;
+      for (let j = Math.max(0, y - 2); j <= Math.min(rows - 1, y + 2); j++) {
+        for (let i = Math.max(0, x - 2); i <= Math.min(cols - 1, x + 2); i++) {
+          const id = j * cols + i;
+          const p = point(id);
+          const d = Math.hypot(target.x - p.x, target.y - p.y);
+          if (d < distance && clear(target, p)) {
+            best = id;
+            distance = d;
+          }
+        }
+      }
+      return best;
+    }
+    const start = attach(from);
+    const end = attach(to);
+    if (start < 0 || end < 0) return [];
+    const parent = new Int32Array(cols * rows).fill(-1);
+    const queue = [start];
+    parent[start] = start;
+    for (let i = 0; i < queue.length && parent[end] === -1; i++) {
+      const id = queue[i]!;
+      const current = point(id);
+      for (const next of [
+        id - cols,
+        id + cols,
+        id % cols ? id - 1 : -1,
+        id % cols < cols - 1 ? id + 1 : -1,
+      ]) {
+        if (next < 0 || next >= parent.length || parent[next] !== -1) continue;
+        if (!clear(current, point(next))) continue;
+        parent[next] = id;
+        queue.push(next);
+      }
+    }
+    if (parent[end] === -1) return [];
+    const points = [to];
+    for (let id = end; id !== start; id = parent[id]!) points.push(point(id));
+    points.push(point(start), from);
+    points.reverse();
+    const result = [from];
+    for (let i = 1; i < points.length; i++) {
+      const next = points[i + 1];
+      if (!next || !clear(result.at(-1)!, next)) result.push(points[i]!);
+    }
+    return result;
+  }
+
+  return { walkable, clear, route };
+}

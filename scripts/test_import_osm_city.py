@@ -1,0 +1,43 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+
+class OsmImportTest(unittest.TestCase):
+    def test_shared_node_splits_way_and_footprint_stays_closed(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "sample.osm"
+            output = Path(directory) / "city.json"
+            source.write_text(
+                """<osm version="0.6">
+<node id="1" lat="15.87" lon="108.32"/>
+<node id="2" lat="15.87" lon="108.321"/>
+<node id="3" lat="15.87" lon="108.322"/>
+<node id="4" lat="15.871" lon="108.321"/>
+<way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="highway" v="residential"/><tag k="sidewalk" v="both"/></way>
+<way id="11"><nd ref="4"/><nd ref="2"/><tag k="highway" v="footway"/></way>
+<way id="12"><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="2"/><tag k="building" v="house"/></way>
+</osm>""",
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("import-osm-city.py")),
+                 str(source), str(output), "--city-id", "test"],
+                check=True,
+            )
+            city = json.loads(output.read_text(encoding="utf-8"))
+
+        segments = city["roadNetwork"]["segments"]
+        self.assertEqual(len(segments), 3)
+        self.assertTrue(all("node/2" in (s["from"], s["to"]) for s in segments))
+        self.assertEqual(segments[0]["tags"]["sidewalk"], "both")
+        outline = city["buildings"][0]["outline"]
+        self.assertEqual(outline[0], outline[-1])
+        self.assertGreater(segments[0]["length"], 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
