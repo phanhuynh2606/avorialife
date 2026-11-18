@@ -36,11 +36,12 @@ Khớp 100% với `OUTFIT_CATALOG` trong `packages/game-config/src/outfit.ts` v�
 1. **Bỏ tiền tố `mixamorig:`** trên mọi bone, vertex group và fcurve (`strip_colon_rig`, `strip_colon_action`) để khớp `mixamorigHead`, `mixamorigLeftHand`, `mixamorigRightHand`.
 2. **Bàn tay stylized (`collapse_finger_weights`)**: dồn toàn bộ trọng số các xương ngón (`Thumb`, `Index`, `Middle`, `Ring`, `Pinky`) vào `mixamorigLeftHand` / `mixamorigRightHand` để không bị gãy/tách ngón khi múa animation.
 3. **Thân/mắt nam (`replace_male_body_clean`)**: khi giảm lưới thân từ `base_male_tach_toc.blend1`, khóa vùng mắt/mặt vào vertex group (`FACE_LOCK`) để `DECIMATE` không kéo da trùm vào khóe mắt, sau đó `DATA_TRANSFER` (`POLYINTERP_NEAREST`) weight từ `idle_male.fbx` và gọi `data.validate(verbose=False)`.
-4. **Chống thủng áo & rách cổ áo:**
-   - Gộp đỉnh trùng (`dist=0.001`), giữ đúng 4 lỗ mở lớn nhất của áo (gấu, cổ, 2 ống tay) / 3 lỗ của quần, bịt kín lỗ rách nhỏ ở seam UV. Không `Decimate` mạnh lên mesh áo.
-   - Đẩy bề mặt áo ra ngoài cạp quần (`min_gap` áo > `min_gap` quần) để vạt áo phủ gọn ngoài cạp quần.
-   - Dùng `DATA_TRANSFER` `POLYINTERP_NEAREST` và dồn weight `mixamorigHead` / `mixamorigNeck` trên áo về `mixamorigSpine2` để cổ áo không bị kéo lên cằm khi cúi đầu.
-5. **Chống cache trình duyệt:** Mỗi lần rebuild thay đổi `.glb` trong `public/models/avatar/`, tăng `AV_VER` (ví dụ `?v=5` -> `?v=6`) trong `packages/game-client/src/avatar.tsx`.
+4. **Chống thủng áo, rách cổ, chui tay & rách quần:**
+   - Áo: gộp đỉnh trùng (`dist=0.001`), giữ mọi island lớn (`len >= 50` vì vỏ ngoài & lưng/lót `top_tee` tách 2 island), giữ đúng 4 lỗ mở lớn nhất (gấu, cổ, 2 ống tay), bịt kín lỗ rách nhỏ; tách lớp lót (`-6 mm`) khỏi mặt ngoài để chống Z-fighting, đẩy gấu áo ngoài quần `>= 4 mm`, dồn weight `mixamorigHead`/`Neck` về `Spine2` và xóa weight tay ở vùng eo (`z < 1.05`).
+   - Tay nữ (`spread_female_arms`): vai `Base_female` hẹp hơn `Base_male` nên cần dạng nhẹ `LeftArm`/`RightArm` (`9°`) cho các clip animation và ép gọn eo áo nữ (`z < 1.02`) để tay không chui vào áo/quần.
+   - Quần nữ: **không** ép quần nam lên thân nữ; cắt/tạo trực tiếp từ vùng hông-đùi `Base_female` bằng `bmesh.ops.bisect_plane` (giữ nguyên 100% weight nội suy của nữ) để không kéo màng háng hay rách đùi khi ngồi xổm.
+   - Quần nam: giữ khe hở `>= 0.011 m` khỏi `Base_male` để không lòi phần quần vẽ sẵn trên texture thân.
+5. **Chống cache trình duyệt:** Mỗi lần rebuild thay đổi `.glb` trong `public/models/avatar/`, tăng `AV_VER` (ví dụ `?v=8` -> `?v=9`) trong `packages/game-client/src/avatar.tsx`.
 
 ## 4. Workflow khi User đưa bộ quần áo hoặc kiểu tóc mới
 

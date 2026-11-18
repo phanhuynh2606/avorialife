@@ -1,6 +1,6 @@
 # Gộp nhân vật Nam/Nữ mới + quần áo (Data Transfer) + 11 động tác thành public/models/avatar/avatar_{male,female}.glb, chép tóc rời.
 # Chạy: "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python scripts/build-avatar.py
-import bpy, bmesh, glob, mathutils, os, shutil
+import bpy, bmesh, glob, math, mathutils, os, shutil
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -119,6 +119,7 @@ def fill_interior_holes(bm, keep_openings):
     if len(loops) <= keep_openings:
         return
     loops.sort(key=lambda x: x[0], reverse=True)
+    new_centers = []
     for _, lp in loops[keep_openings:]:
         valid = [e for e in lp if e.is_valid and e.is_boundary]
         if not valid:
@@ -126,9 +127,9 @@ def fill_interior_holes(bm, keep_openings):
         vs = list({v for e in valid for v in e.verts})
         center = sum((v.co for v in vs), mathutils.Vector((0.0, 0.0, 0.0))) / len(vs)
         cv = bm.verts.new(center)
+        new_centers.append(cv)
         for e in valid:
             v1, v2 = e.verts[0], e.verts[1]
-            # Giữ đúng chiều mặt theo cạnh kề duy nhất của e
             if e.link_faces:
                 f = e.link_faces[0]
                 fl = list(f.verts)
@@ -139,6 +140,17 @@ def fill_interior_holes(bm, keep_openings):
                 bm.faces.new((v1, v2, cv))
             except ValueError:
                 pass
+    # Chia đôi các cạnh fan vừa tạo + làm mịn để miếng vá cong đều theo bả vai, không bị gập lõm khi hạ tay
+    fan_edges = [e for cv in new_centers if cv.is_valid for e in cv.link_edges]
+    if fan_edges:
+        sub = bmesh.ops.subdivide_edges(bm, edges=fan_edges, cuts=1)
+        patch_verts = [g for g in sub.get("geom_inner", []) if isinstance(g, bmesh.types.BMVert)] + [cv for cv in new_centers if cv.is_valid]
+        ngons = [f for f in bm.faces if f.is_valid and len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm, faces=ngons)
+        if patch_verts:
+            for _ in range(3):
+                bmesh.ops.smooth_vert(bm, verts=[v for v in patch_verts if v.is_valid], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
 
 
@@ -166,15 +178,18 @@ def clean_garment(obj, decimate_ratio, keep_openings=0):
                 if ov.index not in visited:
                     st.append(ov)
         islands.append(comp)
-    islands.sort(key=len, reverse=True)
-    del_verts = [v for comp in islands[1:] for v in comp]
+    kept = [comp for comp in islands if len(comp) >= 50] or islands[:1]
+    keep_set = {v for comp in kept for v in comp}
+    del_verts = [v for v in bm.verts if v not in keep_set]
     if del_verts:
         bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
     fill_interior_holes(bm, keep_openings)
-    interior = [v for v in bm.verts if v.is_valid and not v.is_boundary]
-    if keep_openings > 0 and interior:
-        bmesh.ops.smooth_vert(bm, verts=interior, factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Chỉ làm mịn + recalc toàn cục với mesh 1 lớp; giữ nguyên normal 2 mặt trong/ngoài của áo double-wall
+    if len(kept) == 1:
+        interior = [v for v in bm.verts if v.is_valid and not v.is_boundary]
+        if keep_openings > 0 and interior:
+            bmesh.ops.smooth_vert(bm, verts=interior, factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
@@ -190,7 +205,8 @@ def clean_garment(obj, decimate_ratio, keep_openings=0):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     fill_interior_holes(bm, keep_openings)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if len(kept) == 1:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
@@ -246,8 +262,67 @@ def load_raw_clothes_aligned(body_mesh):
     return top, bot
 
 
+def make_female_shorts_from_body(arm, body_mesh):
+    """Cắt quần đùi nữ trực tiếp từ Base_female bằng bisect_plane (mép ống phẳng, giữ nguyên 100% weight nội suy của nữ)."""
+    bot = body_mesh.copy()
+    bot.data = body_mesh.data.copy()
+    bot.name = "bottom_short"
+    bpy.context.scene.collection.objects.link(bot)
+    bot.parent = arm
+    bot.matrix_parent_inverse = body_mesh.matrix_parent_inverse.copy()
+
+    bm = bmesh.new()
+    bm.from_mesh(bot.data)
+    for plane_z, clear_inner, clear_outer in ((0.57, True, False), (0.90, False, True)):
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=geom,
+            plane_co=(0.0, 0.0, plane_z),
+            plane_no=(0.0, 0.0, 1.0),
+            clear_inner=clear_inner,
+            clear_outer=clear_outer,
+        )
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+
+    # Đẩy đều ra ngoài da 10 mm rồi làm mịn nhẹ + kẹp tối thiểu 9 mm
+    deps = bpy.context.evaluated_depsgraph_get()
+    bvh = BVHTree.FromObject(body_mesh, deps)
+    for v in bm.verts:
+        v.co += v.normal * 0.010
+    interior = [v for v in bm.verts if not v.is_boundary]
+    if interior:
+        bmesh.ops.smooth_vert(bm, verts=interior, factor=0.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.normal_update()
+    for v in bm.verts:
+        loc, norm, _, _ = bvh.find_nearest(v.co, 0.08)
+        if loc is not None and norm is not None:
+            push = norm if norm.dot(v.normal) > 0.25 else v.normal
+            if (v.co - loc).dot(push) < 0.009:
+                v.co = loc + push * 0.0095
+    bm.normal_update()
+    bm.to_mesh(bot.data)
+    bm.free()
+
+    force_white_mat(bot, "bottom_mat")
+    for p in bot.data.polygons:
+        p.use_smooth = True
+    return bot
+
+
 def attach_clothes(arm, body_mesh, fit_female):
-    top, bot = load_raw_clothes_aligned(body_mesh)
+    top, bot_raw = load_raw_clothes_aligned(body_mesh)
+    if fit_female:
+        bpy.data.objects.remove(bot_raw, do_unlink=True)
+        bot = make_female_shorts_from_body(arm, body_mesh)
+        clothes_to_transfer = [top]
+    else:
+        bot = bot_raw
+        clothes_to_transfer = [top, bot]
 
     bm_b = bmesh.new()
     bm_b.from_mesh(body_mesh.data)
@@ -261,39 +336,97 @@ def attach_clothes(arm, body_mesh, fit_female):
             v.co.y -= 0.016
             v.co.z += 0.028
         top.data.update()
-        for v in bot.data.vertices:
-            v.co.y -= 0.015
-            v.co.z += 0.048
-        bot.data.update()
 
-    # Đẩy áo rộng hơn quần một chút ở eo để vạt áo phủ ngoài cạp quần (không lẹm vào quần)
+    # Tạo bản sao chỉ gồm thân (xóa tay) để áo nữ ôm gọn eo không trùm qua cánh tay khi buông xuôi
+    torso_obj = body_mesh.copy()
+    torso_obj.data = body_mesh.data.copy()
+    bpy.context.scene.collection.objects.link(torso_obj)
+    arm_vg_ids = {vg.index for vg in torso_obj.vertex_groups if "Arm" in vg.name or "Hand" in vg.name}
+    bm_t = bmesh.new()
+    bm_t.from_mesh(torso_obj.data)
+    bm_t.verts.ensure_lookup_table()
+    drop_t = [
+        bm_t.verts[v.index] for v in torso_obj.data.vertices
+        if any(g.group in arm_vg_ids and g.weight > 0.35 for g in v.groups)
+    ]
+    if drop_t:
+        bmesh.ops.delete(bm_t, geom=drop_t, context="VERTS")
+    bm_t.normal_update()
+    bm_t.to_mesh(torso_obj.data)
+    bm_t.free()
+
     deps = bpy.context.evaluated_depsgraph_get()
     bvh = BVHTree.FromObject(body_mesh, deps)
-    for o in (top, bot):
-        min_gap = (0.021 if o == top else 0.011) if fit_female else (0.011 if o == top else 0.006)
+    torso_bvh = BVHTree.FromObject(torso_obj, deps)
+    top_inner = {}
+    for o in clothes_to_transfer:
+        base_gap = (0.015 if o == top else 0.010) if fit_female else (0.014 if o == top else 0.011)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         bm.normal_update()
+        # Phân biệt mặt ngoài (>= 0) vs lớp lót mặt trong (< 0) để giữ khe dày ~5–6 mm, triệt tiêu Z-fighting loang màu
+        is_inner = {}
+        for v in bm.verts:
+            loc, norm, _, _ = bvh.find_nearest(v.co, 0.25)
+            is_inner[v.index] = (o == top and loc is not None and norm is not None and v.normal.dot(norm) < 0.0)
+        if o == top:
+            top_inner = is_inner
+        # Áo nữ chỉ ép gọn phần eo dưới (z < 1.02) ôm thân 11–13.5 mm; ngực giữ nguyên phom như nam để không bị ép lót
         for pass_idx in range(2):
             for v in bm.verts:
-                loc, norm, idx, dist = bvh.find_nearest(v.co, 0.12)
-                if loc is None:
+                inner = is_inner.get(v.index, False)
+                layer_off = -0.006 if inner else 0.0
+                if fit_female and o == top and v.co.z < 1.02 and abs(v.co.x) < 0.24:
+                    loc, norm, _, _ = torso_bvh.find_nearest(v.co, 0.16)
+                    if loc is not None and norm is not None:
+                        lo_d = 0.0115 + layer_off
+                        hi_d = 0.014 + layer_off
+                        d = (v.co - loc).dot(norm)
+                        if d < lo_d:
+                            v.co = loc + norm * (lo_d + 0.0003)
+                        elif not inner and d > hi_d:
+                            v.co = loc + norm * (hi_d - 0.0003)
                     continue
-                push_dir = norm if (norm is not None and norm.dot(v.normal) > 0.25) else v.normal
-                if (v.co - loc).dot(push_dir) < min_gap:
-                    v.co = loc + push_dir * (min_gap + 0.001)
-            if pass_idx == 0:
+                min_gap = base_gap + (0.008 if o == top and abs(v.co.x) > 0.15 else 0.0) + layer_off
+                loc, norm, idx, dist = bvh.find_nearest(v.co, 0.12)
+                if loc is None or norm is None:
+                    continue
+                d = (v.co - loc).dot(norm)
+                if d < min_gap:
+                    v.co = loc + norm * (min_gap + 0.0005)
+                elif inner and d > min_gap + 0.002:
+                    v.co = loc + norm * (min_gap + 0.0015)
+            if pass_idx == 0 and o != top:
                 interior = [v for v in bm.verts if not v.is_boundary]
                 if interior:
-                    bmesh.ops.smooth_vert(bm, verts=interior, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+                    bmesh.ops.smooth_vert(bm, verts=interior, factor=0.2, use_axis_x=True, use_axis_y=True, use_axis_z=True)
             bm.normal_update()
         bm.to_mesh(o.data)
         bm.free()
+    bpy.data.objects.remove(torso_obj, do_unlink=True)
+
+    # Kẹp lớp ngoài gấu áo luôn nằm ngoài quần đùi >= 4 mm để gập người không lòi quần qua áo
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    bot_bvh = BVHTree.FromObject(bot, deps)
+    bm_top = bmesh.new()
+    bm_top.from_mesh(top.data)
+    bm_top.normal_update()
+    for v in bm_top.verts:
+        if v.co.z > 0.98 or top_inner.get(v.index, False):
+            continue
+        loc, norm, _, _ = bot_bvh.find_nearest(v.co, 0.04)
+        if loc is not None and norm is not None and (v.co - loc).dot(norm) < 0.004:
+            v.co = loc + norm * 0.0042
+    bm_top.normal_update()
+    bm_top.to_mesh(top.data)
+    bm_top.free()
 
     force_white_mat(top, "top_mat")
-    force_white_mat(bot, "bottom_mat")
+    if not fit_female:
+        force_white_mat(bot, "bottom_mat")
 
-    for o in (top, bot):
+    for o in clothes_to_transfer:
         o.matrix_world = body_mesh.matrix_world.copy()
         bpy.context.view_layer.update()
         dt = o.modifiers.new(name="DT", type="DATA_TRANSFER")
@@ -307,7 +440,7 @@ def attach_clothes(arm, body_mesh, fit_female):
         bpy.ops.object.datalayout_transfer(modifier=dt.name)
         bpy.ops.object.modifier_apply(modifier=dt.name)
 
-        # Keep shirt collar from pulling up into chin/head when head rotates
+        # Keep shirt collar from pulling up into chin/head, and waist hem from dragging with lowered arms
         if o == top:
             s2 = o.vertex_groups.get("mixamorigSpine2")
             for bad_name in ("mixamorigHead", "mixamorigNeck"):
@@ -318,6 +451,19 @@ def attach_clothes(arm, body_mesh, fit_female):
                         if w > 0:
                             s2.add([v.index], w, "ADD")
                     o.vertex_groups.remove(bad)
+            s0 = o.vertex_groups.get("mixamorigSpine")
+            if s0:
+                arm_vgs = [o.vertex_groups.get(n) for n in ("mixamorigLeftArm", "mixamorigLeftForeArm", "mixamorigRightArm", "mixamorigRightForeArm")]
+                for v in o.data.vertices:
+                    if v.co.z >= 1.05:
+                        continue
+                    for avg in arm_vgs:
+                        if not avg:
+                            continue
+                        w = sum(g.weight for g in v.groups if g.group == avg.index)
+                        if w > 0:
+                            s0.add([v.index], w, "ADD")
+                            avg.remove([v.index])
 
         am = o.modifiers.new(name="Armature", type="ARMATURE")
         am.object = arm
@@ -405,6 +551,33 @@ def replace_male_body_clean(arm, old_body):
     return new_body
 
 
+def spread_female_arms(act, deg=9.0):
+    """Vai nữ hẹp hơn nam ~4.3 cm nên nâng nhẹ góc dạng cánh tay khỏi thân để mọi clip không chui tay vào áo/quần."""
+    rad = math.radians(deg)
+    offsets = {
+        'pose.bones["mixamorigLeftArm"].rotation_quaternion': mathutils.Quaternion((0.0, 0.0, 1.0), -rad),
+        'pose.bones["mixamorigRightArm"].rotation_quaternion': mathutils.Quaternion((0.0, 0.0, 1.0), rad),
+    }
+    for l in act.layers:
+        for s in l.strips:
+            for cb in s.channelbags:
+                by_path = {}
+                for fc in cb.fcurves:
+                    if fc.data_path in offsets:
+                        by_path.setdefault(fc.data_path, {})[fc.array_index] = fc
+                for path, qoff in offsets.items():
+                    fcs = by_path.get(path)
+                    if not fcs or len(fcs) < 4:
+                        continue
+                    for k_idx in range(len(fcs[0].keyframe_points)):
+                        q = mathutils.Quaternion(tuple(fcs[i].keyframe_points[k_idx].co.y for i in range(4)))
+                        q_new = qoff @ q
+                        for i in range(4):
+                            fcs[i].keyframe_points[k_idx].co.y = q_new[i]
+                    for i in range(4):
+                        fcs[i].update()
+
+
 def build_gender(gender, idle_file, body_name):
     clear_scene()
     objs = imp_fbx(os.path.join(SRC, idle_file))
@@ -416,6 +589,8 @@ def build_gender(gender, idle_file, body_name):
 
     strip_colon_rig(arm, [body_mesh])
     strip_colon_action(idle_act)
+    if gender == "female":
+        spread_female_arms(idle_act)
 
     arm.data.pose_position = "REST"
     bpy.context.view_layer.update()
@@ -440,6 +615,8 @@ def build_gender(gender, idle_file, body_name):
         a.name = name
         a.use_fake_user = True
         strip_colon_action(a)
+        if gender == "female":
+            spread_female_arms(a)
         delta_scale = (0.01 * (new_hip_h / 0.569)) if anim_arm.scale.x < 0.1 else 1.0
         for i, fc in hips_curves(a).items():
             k0 = fc.keyframe_points[0].co.y

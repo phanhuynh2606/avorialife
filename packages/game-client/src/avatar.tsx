@@ -13,7 +13,7 @@ export type AvatarOutfit = {
 };
 
 const AV = "/models/avatar";
-const AV_VER = "?v=5";
+const AV_VER = "?v=9";
 export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
