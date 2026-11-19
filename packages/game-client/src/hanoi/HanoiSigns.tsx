@@ -169,7 +169,8 @@ function cellUV(i: number, rows: number, u: number, v: number) {
   return [(col + u) / COLS, 1 - (row + 1 - v) / rows] as const;
 }
 
-export const HanoiSigns = memo(function HanoiSigns() {
+export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: number }) {
+  const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const built = useMemo(() => {
     const signs = planSigns();
     const label = (s: Sign) => (s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
@@ -239,7 +240,7 @@ export const HanoiSigns = memo(function HanoiSigns() {
     <>
       {built.faces && (
         <mesh geometry={built.faces}>
-          <meshStandardMaterial map={built.tex} roughness={0.6} emissive="#ffffff" emissiveMap={built.tex} emissiveIntensity={0.12} />
+          <meshStandardMaterial map={built.tex} roughness={0.6} emissive="#ffffff" emissiveMap={built.tex} emissiveIntensity={0.12 + glow * 0.7} />
         </mesh>
       )}
       {built.frame && (

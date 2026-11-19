@@ -618,8 +618,13 @@ const BRIDGE_DZ = THE_HUC.shore.y - THE_HUC.island.y;
 
 export const HanoiDetails = memo(function HanoiDetails({
   nearbyGate,
+  night = 0,
+  lampLights,
 }: {
+  lampLights?: number;
   nearbyGate?: HanoiGate["id"];
+  /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
+  night?: number;
 }) {
   const geometry = useMemo(buildDetails, []);
   useEffect(() => () => geometry?.dispose(), [geometry]);
@@ -658,9 +663,9 @@ export const HanoiDetails = memo(function HanoiDetails({
           />
         ))}
         <ThapBut />
-        <HanoiStreetLife />
+        <HanoiStreetLife night={night} lampLights={lampLights} />
         <HanoiLandmarks />
-        <HanoiSigns />
+        <HanoiSigns night={night} />
         <WalkingStreetBarriers />
         <Landmark
           name="thap_rua"

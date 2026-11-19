@@ -1,5 +1,6 @@
 // Vẽ đồ vật đường phố bằng InstancedMesh: mỗi loại 1 draw call dù hàng trăm món.
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_SURFACE } from "@avoria/game-config";
@@ -57,9 +58,93 @@ function instanced(
   return mesh;
 }
 
-export const HanoiStreetLife = memo(function HanoiStreetLife() {
+// Đèn đường: cột gang 4,6 m, tay vươn ra lòng đường 1,1 m, bóng tròn ở đầu tay
+const LAMP = { height: 4.6, arm: 1.1, poolRadius: 5.5, realLights: 6, lightRange: 16 } as const;
+
+function poolTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,214,150,0.85)");
+  grad.addColorStop(0.45, "rgba(255,196,120,0.35)");
+  grad.addColorStop(1, "rgba(255,180,100,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+/** 6 đèn thật đi theo 6 cột đèn gần camera nhất (mọi cột khác chỉ phát sáng giả + vệt sáng đất). */
+function NearLampLights({ heads, glow, count }: { heads: THREE.Vector3[]; glow: number; count: number }) {
+  const lights = useRef<(THREE.PointLight | null)[]>([]);
+  const group = useRef<THREE.Group>(null);
+  const since = useRef(1);
+  const origin = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }, dt) => {
+    if ((since.current += dt) < 0.5 || !group.current) return;
+    since.current = 0;
+    group.current.getWorldPosition(origin);
+    const x = camera.position.x - origin.x,
+      z = camera.position.z - origin.z;
+    const near = heads
+      .map((h) => ({ h, d: Math.hypot(h.x - x, h.z - z) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, count);
+    near.forEach(({ h }, i) => lights.current[i]?.position.copy(h));
+  });
+  // luôn gắn sẵn (ban ngày cường độ 0): thêm/bớt đèn giữa chừng bắt mọi vật liệu biên dịch lại shader → khựng
+  if (count <= 0) return null;
+  return (
+    <group ref={group}>
+      {Array.from({ length: count }, (_, i) => (
+        <pointLight
+          key={i}
+          ref={(l) => {
+            lights.current[i] = l;
+          }}
+          color="#ffd29a"
+          intensity={glow * 40}
+          distance={LAMP.lightRange}
+          decay={2}
+        />
+      ))}
+    </group>
+  );
+}
+
+export const HanoiStreetLife = memo(function HanoiStreetLife({
+  night = 0,
+  lampLights = 2,
+}: {
+  night?: number;
+  /** số đèn thật bám theo cột gần nhất (mỗi đèn tăng chi phí tô sáng mọi điểm ảnh): Thấp 0 · Trung 2 · Cao 6 */
+  lampLights?: number;
+}) {
+  const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+  const L = useMemo(() => planStreetLife(HANOI_SURFACE.sidewalk), []);
+  const heads = useMemo(
+    () =>
+      L.lamps.map(
+        (l) => new THREE.Vector3(l.x + Math.cos(l.yaw) * LAMP.arm, l.y + LAMP.height - 0.25, l.z - Math.sin(l.yaw) * LAMP.arm),
+      ),
+    [L],
+  );
+  const mats = useMemo(
+    () => ({
+      lantern: new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.2, roughness: 0.6 }),
+      bulb: new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd59a", emissiveIntensity: 0.05, roughness: 0.3 }),
+      pool: new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
+    }),
+    [],
+  );
+  useEffect(() => {
+    mats.lantern.emissiveIntensity = 0.2 + glow * 1.6;
+    mats.bulb.emissiveIntensity = 0.05 + glow * 4;
+    mats.pool.opacity = glow;
+    mats.pool.visible = glow > 0.01;
+  }, [glow, mats]);
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   const meshes = useMemo(() => {
-    const L = planStreetLife(HANOI_SURFACE.sidewalk);
     const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     const plain = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
       new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
@@ -106,7 +191,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife() {
     out.push(
       instanced(
         new THREE.SphereGeometry(0.2, 10, 8).scale(1, 1.25, 1),
-        new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.6, roughness: 0.6 }),
+        mats.lantern,
         L.lanterns,
         (m, p) => at(m, p),
         (p) => (p.k ? "#d62d20" : "#f2b632"),
@@ -151,14 +236,36 @@ export const HanoiStreetLife = memo(function HanoiStreetLife() {
     });
     wire.frustumCulled = false;
     out.push(wire);
+    // cột đèn gang xanh rêu: đế, thân, vòng trang trí, tay vươn ra lòng đường
+    const lampGeo = mergeGeometries([
+      colored(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 8).translate(0, 0.25, 0), "#26322b"),
+      colored(new THREE.CylinderGeometry(0.07, 0.1, LAMP.height, 8).translate(0, LAMP.height / 2, 0), "#2e3b33"),
+      colored(new THREE.TorusGeometry(0.13, 0.03, 5, 10).rotateX(Math.PI / 2).translate(0, LAMP.height * 0.6, 0), "#c9a64a"),
+      colored(new THREE.CylinderGeometry(0.03, 0.03, LAMP.arm, 5).rotateZ(Math.PI / 2).translate(LAMP.arm / 2, LAMP.height - 0.05, 0), "#2e3b33"),
+      colored(new THREE.ConeGeometry(0.22, 0.2, 8).translate(LAMP.arm, LAMP.height - 0.1, 0), "#26322b"),
+    ]);
+    out.push(instanced(lampGeo, vc, L.lamps, (m, p) => at(m, p)));
+    const headList = L.lamps.map((p, i) => ({ ...p, x: heads[i]!.x, y: heads[i]!.y, z: heads[i]!.z }));
+    out.push(instanced(new THREE.SphereGeometry(0.17, 10, 8), mats.bulb, headList, (m, p) => at(m, p)));
+    // vệt sáng tròn dưới mỗi bóng đèn (cộng sáng, chỉ hiện ban đêm)
+    const poolList = headList.map((p) => ({ ...p, y: HANOI_SURFACE.sidewalk + 0.03 }));
+    out.push(
+      instanced(
+        new THREE.PlaneGeometry(LAMP.poolRadius * 2, LAMP.poolRadius * 2).rotateX(-Math.PI / 2),
+        mats.pool,
+        poolList,
+        (m, p) => at(m, p, 0),
+      ),
+    );
     return out;
-  }, []);
+  }, [L, heads, mats]);
   useEffect(
     () => () =>
       meshes.forEach((o) => {
         const mesh = o as THREE.InstancedMesh;
         mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+        // vật liệu đổi theo đêm do mats quản lý
+        if (!Object.values(mats).includes(mesh.material as never)) (mesh.material as THREE.Material).dispose();
       }),
     [meshes],
   );
@@ -167,6 +274,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife() {
       {meshes.map((o, i) => (
         <primitive key={i} object={o} />
       ))}
+      <NearLampLights heads={heads} glow={glow} count={Math.min(lampLights, LAMP.realLights)} />
     </>
   );
 });

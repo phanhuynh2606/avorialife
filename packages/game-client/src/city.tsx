@@ -420,8 +420,11 @@ function AmbientStreetNpcs() {
 
 export function City({
   bridge,
+  night = 0,
   maxNear = 24,
+  lampLights = 2,
 }: {
+  lampLights?: number;
   bridge: GameBridge;
   night: number;
   maxNear?: number;
@@ -429,8 +432,8 @@ export function City({
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} />
-        <HanoiDetails />
+        <HanoiGeometry map={HANOI_MAP} night={night} />
+        <HanoiDetails night={night} lampLights={lampLights} />
       </group>
       <CityNpcs bridge={bridge} />
       <AmbientStreetNpcs />

@@ -93,5 +93,30 @@ export function planStreetLife(sidewalkY: number) {
       walked += len;
     }
   }
-  return { stools, tables, flags, lanterns, poles, wires };
+  // Đèn đường cột gang kiểu ven hồ: mỗi 22 m, phía đối diện cột điện (bên trái chiều vẽ đường), cách bó vỉa 0,5 m
+  const lamps: Placement[] = [];
+  for (const road of HANOI_MAP.roads) {
+    if (!road.name || ["path", "service"].includes(road.kind)) continue;
+    const off = roadWidth(road.kind) / 2 + 0.5;
+    let walked = 0;
+    let next = 6;
+    for (let i = 1; i < road.line.length; i++) {
+      const a = road.line[i - 1]!,
+        b = road.line[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 0.01) continue;
+      const ux = (b.x - a.x) / len,
+        uy = (b.y - a.y) / len;
+      while (next <= walked + len) {
+        const t = next - walked;
+        const p = { x: a.x + ux * t + uy * off, y: a.y + uy * t - ux * off };
+        if (!lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12))
+          // yaw: tay đèn vươn ra phía lòng đường
+          lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
+        next += 22;
+      }
+      walked += len;
+    }
+  }
+  return { lamps, stools, tables, flags, lanterns, poles, wires };
 }

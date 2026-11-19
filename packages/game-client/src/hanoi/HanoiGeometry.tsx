@@ -44,6 +44,8 @@ interface StreetSignSpec {
 function frontageGeometry(map: HanoiMap) {
   const parts: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
+  // ô kính/đèn sáng về đêm (vật liệu phát sáng riêng, cường độ theo độ tối)
+  const lit: THREE.BufferGeometry[] = [];
   const signs: StreetSignSpec[] = [];
   const signedArea = (ring: Point[]) =>
     ring
@@ -144,7 +146,7 @@ function frontageGeometry(map: HanoiMap) {
       h: number,
       d: number,
       color: string,
-      slot: "solid" | "glass" = "solid",
+      slot: "solid" | "glass" | "lit" = "solid",
     ) => {
       const geometry = new THREE.BoxGeometry(w, h, d)
         .rotateY(-Math.atan2(dz, dx))
@@ -159,7 +161,7 @@ function frontageGeometry(map: HanoiMap) {
       const tint = new THREE.Color(color);
       for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      (slot === "glass" ? glass : parts).push(geometry);
+      (slot === "glass" ? glass : slot === "lit" ? lit : parts).push(geometry);
     };
     const { kind, frames, trim, height, roof } = houseStyle(house);
     const width = length - 0.42;
@@ -177,7 +179,7 @@ function frontageGeometry(map: HanoiMap) {
       const R = OPEN_SHOP.recess,
         G = OPEN_SHOP.groundHeight;
       const warm = ["#f3dfb4", "#efe3c8", "#e9d2a6"][Math.floor(houseHash(house, 4) * 3)]!;
-      add(0, G / 2, -R + 0.06, width, G - 0.1, 0.06, warm);
+      add(0, G / 2, -R + 0.06, width, G - 0.1, 0.06, warm, "lit");
       add(0, 0.02, -R / 2, width, 0.04, R, "#b9a58c");
       add(0, 0.55, -R + 0.9, width * 0.6, 1.1, 0.55, "#7b5a3c");
       add(0, 1.12, -R + 0.9, width * 0.62, 0.05, 0.6, "#d8d2c4");
@@ -185,7 +187,7 @@ function frontageGeometry(map: HanoiMap) {
       for (let lv = 0; lv < 3; lv++)
         for (const sx of [-1, 1])
           add(sx * (width / 2 - 0.55), 0.55 + lv * 0.6, -R + 0.55, 0.8, 0.22, 0.15, HOUSE_PALETTE.sign[(house.id + lv + sx + 2) % 6]!);
-      add(0, G - 0.12, -R / 2, width * 0.5, 0.05, 0.09, "#fff6da", "glass");
+      add(0, G - 0.12, -R / 2, width * 0.5, 0.05, 0.09, "#fff6da", "lit");
       for (const sx of [-1, 1]) add(sx * (width / 2 - 0.14), G / 2, -0.05, 0.28, G, 0.3, trim);
       add(0, G - 0.45, 0.02, width - 0.56, 0.7, 0.06, "#7d8487");
       add(0, G - 0.06, 0.12, width - 0.4, 0.22, 0.32, "#6b7173");
@@ -294,7 +296,8 @@ function frontageGeometry(map: HanoiMap) {
           1.42,
           0.045,
           kind === "modern" ? "#78939b" : "#526b6e",
-          "glass",
+          // ~45% cửa sổ có người ở bật đèn khi tối (cố định theo nhà/tầng/nhịp)
+          houseHash(house, 100 + floor * 7 + bay) < 0.45 ? "lit" : "glass",
         );
         if (kind === "stucco" || kind === "brick") {
           for (const hand of [-1, 1])
@@ -392,7 +395,7 @@ function frontageGeometry(map: HanoiMap) {
       add(sx, floorHeight + 2.5, 0.3, 0.06, 0.06, 0.6, "#3b3f41");
     }
   }
-  return { solid: merge(parts), glass: merge(glass), signs };
+  return { solid: merge(parts), glass: merge(glass), lit: merge(lit), signs };
 }
 
 function polygon({ outline, holes }: Polygon) {
@@ -790,6 +793,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
     frontages: facades.solid,
     contact,
     windows: facades.glass,
+    litWindows: facades.lit,
     signs: facades.signs,
     grass: merge(
       map.greenery
@@ -869,10 +873,14 @@ function StreetSignboards({ signs }: { signs: readonly StreetSignSpec[] }) {
 export const HanoiGeometry = memo(function HanoiGeometry({
   map,
   lighting = false,
+  night = 0,
 }: {
   map: HanoiMap;
   lighting?: boolean;
+  /** 0 = ngày, 1 = đêm hẳn: cửa sổ có người, đèn tuýp tiệm bật dần */
+  night?: number;
 }) {
+  const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const meshes = useMemo(() => {
     const built = buildHanoiMeshes(map);
     if (built.grass) surfaceUV(built.grass);
@@ -1010,6 +1018,14 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       </ChunkedMesh>
       <ChunkedMesh geometry={meshes.windows} maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial vertexColors roughness={0.38} metalness={0.08} />
+      </ChunkedMesh>
+      <ChunkedMesh geometry={meshes.litWindows} maxDistance={CHUNK.detailDistance}>
+        <meshStandardMaterial
+          vertexColors
+          roughness={0.4}
+          emissive="#ffd59a"
+          emissiveIntensity={glow * 1.5}
+        />
       </ChunkedMesh>
       <ChunkedMesh geometry={meshes.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial vertexColors roughness={0.85} />
