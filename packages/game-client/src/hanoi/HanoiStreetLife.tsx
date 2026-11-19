@@ -112,6 +112,17 @@ function NearLampLights({ heads, glow, count }: { heads: THREE.Vector3[]; glow: 
   );
 }
 
+// Vật liệu đèn dùng chung suốt phiên, không huỷ: StrictMode gỡ/gắn lại component sẽ huỷ vật liệu mesh còn đang vẽ
+let LAMP_MATS: ReturnType<typeof makeLampMaterials> | null = null;
+function makeLampMaterials() {
+  return {
+    lantern: new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.2, roughness: 0.6 }),
+    bulb: new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd59a", emissiveIntensity: 0.05, roughness: 0.3 }),
+    pool: new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
+  };
+}
+const lampMaterials = () => (LAMP_MATS ??= makeLampMaterials());
+
 export const HanoiStreetLife = memo(function HanoiStreetLife({
   night = 0,
   lampLights = 2,
@@ -129,21 +140,13 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
       ),
     [L],
   );
-  const mats = useMemo(
-    () => ({
-      lantern: new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ff9a3c", emissiveIntensity: 0.2, roughness: 0.6 }),
-      bulb: new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd59a", emissiveIntensity: 0.05, roughness: 0.3 }),
-      pool: new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
-    }),
-    [],
-  );
+  const mats = lampMaterials();
   useEffect(() => {
     mats.lantern.emissiveIntensity = 0.2 + glow * 1.6;
     mats.bulb.emissiveIntensity = 0.05 + glow * 4;
     mats.pool.opacity = glow;
     mats.pool.visible = glow > 0.01;
   }, [glow, mats]);
-  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   const meshes = useMemo(() => {
     const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
     const plain = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>

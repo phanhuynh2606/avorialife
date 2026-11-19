@@ -57,6 +57,18 @@ export const FUEL_CONFIG = {
   lowRatio: 0.15,
 } as const;
 
+/** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
+export const RIDE_HANDLING = {
+  // nhanh hơn 6 km/h thì bó vỉa chặn xe lại như tường
+  curbClimbSpeed: 6 / 3.6,
+  // tối đa 10 km/h khi đang trên vỉa hè/sân trước cổng
+  sidewalkSpeed: 10 / 3.6,
+  // mặt nền cao hơn mức này (m) tính là vỉa hè (lòng đường 0,04 m, vỉa hè 0,22 m)
+  raisedAbove: 0.12,
+  // tốc độ quay đầu xe giảm theo 1 / (1 + (v / steerFalloffSpeed)²), v tính m/s
+  steerFalloffSpeed: 9,
+} as const;
+
 export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   bicycle: {
     code: "bicycle",

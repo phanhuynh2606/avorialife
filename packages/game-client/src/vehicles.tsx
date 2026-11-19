@@ -1,5 +1,5 @@
 // 4 mẫu phương tiện 3D phong vị Hà Nội (Xe đạp · Xe đạp điện · Xe máy · Ô tô mini), dựng bằng makeKit + bánh quay theo vận tốc.
-import { Suspense, memo, useEffect, useMemo, useRef } from "react";
+import { Suspense, memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
@@ -159,9 +159,7 @@ function buildCarBody() {
     B("dark", 0.08, 0.62, 0.08, sx, 1.12, -0.82);
   }
   B("cream", 1.44, 0.1, 1.62, 0, 1.46, -0.12);
-  // Kính chắn gió trước & kính hậu
-  B("glass", 1.28, 0.52, 0.05, 0, 1.12, 0.66, -0.2);
-  B("glass", 1.28, 0.5, 0.05, 0, 1.12, -0.84, 0.12);
+  // Kính chắn gió trước & kính hậu: mesh trong suốt riêng (CAR_GLASS) để góc thứ nhất nhìn xuyên ra đường
   // Đèn pha sáng + lưới tản nhiệt + đèn hậu đỏ + 2 gương
   for (const sx of [-0.52, 0.52]) {
     B("headlight", 0.26, 0.16, 0.08, sx, 0.62, 1.35);
@@ -174,6 +172,12 @@ function buildCarBody() {
   k.add("dark", new THREE.TorusGeometry(0.14, 0.025, 6, 12).rotateX(0.5), [0, 0.88, 0.38]);
   return mergeAll(k.finish());
 }
+
+/** [rộng, cao, dày, y, z, nghiêng] hai tấm kính ô tô */
+const CAR_GLASS = [
+  [1.28, 0.52, 0.05, 1.12, 0.66, -0.2],
+  [1.28, 0.5, 0.05, 1.12, -0.84, 0.12],
+] as const;
 
 const BODY_BUILDERS: Record<VehicleKind, () => THREE.BufferGeometry | null> = {
   bicycle: buildBicycleBody,
@@ -249,6 +253,31 @@ const MAX_STEER = 0.5;
 const steerAngle = (steer: number, speed: number) =>
   steer * MAX_STEER * (1 - Math.min(0.6, Math.abs(speed) / 14));
 
+/**
+ * Tay nắm bên TRÁI người lái (+x, xe hướng +z) theo toạ độ xe; bên phải lấy đối xứng.
+ * Xe máy đo từ moto_classic.glb, xe đạp/xe điện/vô lăng ô tô lấy từ dựng hình thủ tục ở trên.
+ * pivot: điểm trên cổ lái mà tay nắm xoay quanh khi đánh lái (chỉ xe có node `steer` xoay được).
+ */
+const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [number, number, number] }> = {
+  bicycle: { grip: [0.24, 0.88, 0.36] },
+  ebike: { grip: [0.26, 0.92, 0.36] },
+  motorbike: { grip: [0.36, 1.076, 0.21], pivot: [0, 0.97, 0.361] },
+  car: { grip: [0.13, 0.9, 0.36] },
+};
+const steerQ = new THREE.Quaternion();
+const steerAxisV = new THREE.Vector3();
+/** Vị trí tay nắm (side 1 = trái, -1 = phải) theo toạ độ xe, đã xoay theo góc lái hiện tại. */
+export function vehicleGrip(kind: VehicleKind, side: 1 | -1, steer: number, speed: number, out: THREE.Vector3) {
+  const { grip, pivot } = GRIPS[kind];
+  out.set(grip[0] * side, grip[1], grip[2]);
+  const axis = MODELS[kind]?.steerAxis;
+  if (pivot && axis) {
+    steerQ.setFromAxisAngle(steerAxisV.set(...axis).normalize(), steerAngle(steer, speed));
+    out.sub(steerAxisV.set(...pivot)).applyQuaternion(steerQ).add(steerAxisV.set(...pivot));
+  }
+  return out;
+}
+
 function GlbVehicle({
   kind,
   speedRef,
@@ -288,6 +317,8 @@ function GlbVehicle({
   );
 }
 
+const BODY_CACHE: Partial<Record<VehicleKind, THREE.BufferGeometry | null>> = {};
+
 function ProceduralVehicle({
   kind,
   speedRef,
@@ -297,8 +328,8 @@ function ProceduralVehicle({
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
 }) {
-  const body = useMemo(() => BODY_BUILDERS[kind](), [kind]);
-  useEffect(() => () => body?.dispose(), [body]);
+  // dựng 1 lần mỗi loại xe, dùng chung suốt phiên: huỷ trong cleanup thì StrictMode gỡ/gắn lại sẽ vẽ buffer đã huỷ (lỗi WebGPU)
+  const body = (BODY_CACHE[kind] ??= BODY_BUILDERS[kind]());
   return (
     <group name={`vehicle:${kind}`}>
       {body && (
@@ -306,6 +337,13 @@ function ProceduralVehicle({
           <meshStandardMaterial vertexColors roughness={0.58} />
         </mesh>
       )}
+      {kind === "car" &&
+        CAR_GLASS.map(([w, h, d, y, z, rx], i) => (
+          <mesh key={i} position={[0, y, z]} rotation-x={rx}>
+            <boxGeometry args={[w, h, d]} />
+            <meshStandardMaterial color={COLORS.glass} transparent opacity={0.28} roughness={0.1} depthWrite={false} />
+          </mesh>
+        ))}
       {WHEEL_SPECS[kind].map((spec, idx) => (
         <Wheel key={idx} spec={spec} speedRef={speedRef} steerRef={spec.pos[2] > 0 ? steerRef : undefined} />
       ))}
