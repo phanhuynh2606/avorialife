@@ -12,10 +12,10 @@ import { VehicleMesh } from "./vehicles";
 
 // Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình
 const SIT = {
-  bicycle: { y: 0.19, z: -0.2 },
-  ebike: { y: 0.165, z: -0.22 },
-  motorbike: { y: 0.25, z: -0.2 },
-  car: { y: 0.3, z: -0.28 },
+  bicycle: { y: 0.14, z: -0.2 },
+  ebike: { y: 0.115, z: -0.22 },
+  motorbike: { y: 0.2, z: -0.2 },
+  car: { y: 0.25, z: -0.28 },
 } as const;
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";

@@ -26,11 +26,12 @@ const COLORS = {
 type P = keyof typeof COLORS;
 
 /** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
+// hạ 5 cm so với bản đầu để mông ngồi lún vào yên thay vì lơ lửng trên yên
 export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
-  bicycle: { y: -0.03, z: -0.2 },
-  ebike: { y: -0.05, z: -0.22 },
-  motorbike: { y: 0.03, z: -0.2 },
-  car: { y: 0.08, z: -0.28 },
+  bicycle: { y: -0.08, z: -0.2 },
+  ebike: { y: -0.1, z: -0.22 },
+  motorbike: { y: -0.02, z: -0.2 },
+  car: { y: 0.03, z: -0.28 },
 };
 
 interface WheelSpec {
