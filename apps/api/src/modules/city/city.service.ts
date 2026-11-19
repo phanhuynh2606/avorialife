@@ -1,12 +1,10 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   REST_CONFIG,
-  WORLD_CONFIG,
   getGameDayStart,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -100,49 +98,6 @@ export class CityService {
             restMinutesToday,
             maxMinutesPerDay: REST_CONFIG.maxMinutesPerDay,
             remainingGold,
-          };
-        }),
-    );
-  }
-
-  /** Mua xe đạp 800 Xu tại Tiệm Xe Đạp Chú Bảy (Lv 6, mua 1 lần). */
-  public async buyBicycle(
-    playerId: string,
-    idempotencyKey: string,
-    now = new Date(),
-  ) {
-    await assertNearPoi(this.redis, playerId, "tiem_xe_dap");
-    return withIdempotency(
-      this.redis,
-      "city-bicycle",
-      playerId,
-      idempotencyKey,
-      (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          const player = await lockPlayer(tx, playerId);
-          if (player.bicycleAt) {
-            throw new ConflictException("Bạn đã có xe đạp rồi");
-          }
-          if (player.level < WORLD_CONFIG.bicycleMinLevel) {
-            throw new BadRequestException(
-              `Xe đạp mở ở Cấp ${WORLD_CONFIG.bicycleMinLevel}`,
-            );
-          }
-          const wallet = await applyLedger(
-            tx,
-            playerId,
-            [{ currency: "GOLD", delta: -BigInt(REST_CONFIG.bicyclePriceXu) }],
-            "SHOP_BUY",
-            { type: "bicycle", id: "bicycle" },
-            ledgerKey,
-          );
-          await tx.player.update({
-            where: { id: playerId },
-            data: { bicycleAt: now },
-          });
-          return {
-            bicycleAt: now,
-            remainingGold: Number(wallet.gold),
           };
         }),
     );

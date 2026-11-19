@@ -41,6 +41,7 @@ export class CharacterService {
         wallet: true,
         home: true,
         guardDog: { select: { playerId: true } },
+        vehicles: { select: { kind: true, fuelM: true } },
         locationCheckpoint: { select: { inCity: true } },
       },
     });
@@ -80,7 +81,8 @@ export class CharacterService {
           player.restDay?.getTime() === getGameDayStart().getTime()
             ? player.restMinutesToday
             : 0,
-        hasBicycle: !!player.bicycleAt,
+        activeVehicle: player.activeVehicle,
+        vehicles: player.vehicles,
         hasDog: !!player.guardDog,
         inCity: !!player.locationCheckpoint?.inCity,
       },

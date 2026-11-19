@@ -1,0 +1,218 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import {
+  FUEL_STATIONS,
+  VEHICLES,
+  chargeSeconds,
+  fastChargeCost,
+  refuelCost,
+  type VehicleKind,
+} from "@avoria/game-config";
+import type { PlayerVehicleView } from "@avoria/contracts";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+import { withIdempotency } from "../../common/idempotency";
+import { lockPlayer } from "../../common/player-state";
+import { assertNearPoi } from "../../common/poi-range";
+
+type Tx = Prisma.TransactionClient;
+
+/** Xe của người chơi: nhận/mua ở Cửa Hàng Xe, chọn xe đi, nạp xăng/sạc điện ở trạm. */
+@Injectable()
+export class VehicleService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly redis: RedisTokenService,
+  ) {}
+
+  public async list(playerId: string, db: Tx | PrismaClient = this.prisma) {
+    const p = await db.player.findUniqueOrThrow({
+      where: { id: playerId },
+      select: { activeVehicle: true, vehicles: true },
+    });
+    return {
+      active: (p.activeVehicle as VehicleKind | null) ?? null,
+      vehicles: p.vehicles.map(
+        (v): PlayerVehicleView => ({
+          kind: v.kind as VehicleKind,
+          fuelM: v.fuelM,
+          chargeUntil: v.chargeUntil?.toISOString() ?? null,
+        }),
+      ),
+    };
+  }
+
+  // Realtime đọc lại xe đang chọn để đổi tốc độ trần và mức nhiên liệu
+  private notify(playerId: string) {
+    return this.redis.publish("vehicle:changed", playerId).catch(() => 0);
+  }
+
+  /** Xe đạp miễn phí từ Lv 5, các xe khác trừ Xu; xe mới giao đầy bình và tự chọn nếu đang chưa đi xe nào. */
+  public async buy(playerId: string, kind: VehicleKind, key: string) {
+    await assertNearPoi(this.redis, playerId, "tiem_xe_dap");
+    const def = VEHICLES[kind];
+    const result = await withIdempotency(
+      this.redis,
+      "vehicle-buy",
+      playerId,
+      key,
+      (ledgerKey) =>
+        this.prisma.$transaction(async (tx: Tx) => {
+          const player = await lockPlayer(tx, playerId);
+          if (player.level < def.unlockLevel)
+            throw new BadRequestException(
+              `${def.name} mở ở Cấp ${def.unlockLevel}`,
+            );
+          const owned = await tx.playerVehicle.findUnique({
+            where: { playerId_kind: { playerId, kind } },
+          });
+          if (owned) throw new ConflictException(`Bạn đã có ${def.name} rồi`);
+          let remainingGold: number | null = null;
+          if (def.priceXu > 0) {
+            const wallet = await applyLedger(
+              tx,
+              playerId,
+              [{ currency: "GOLD", delta: -BigInt(def.priceXu) }],
+              "SHOP_BUY",
+              { type: "vehicle", id: kind },
+              ledgerKey,
+            );
+            remainingGold = Number(wallet.gold);
+          }
+          await tx.playerVehicle.create({
+            data: { playerId, kind, fuelM: def.rangeM },
+          });
+          if (!player.activeVehicle)
+            await tx.player.update({
+              where: { id: playerId },
+              data: { activeVehicle: kind },
+            });
+          return { ...(await this.list(playerId, tx)), remainingGold };
+        }),
+    );
+    await this.notify(playerId);
+    return result;
+  }
+
+  /** Đổi xe đang đi (chỉ xe đã sở hữu); null = cất xe. */
+  public async setActive(playerId: string, kind: VehicleKind | null) {
+    if (kind) {
+      const owned = await this.prisma.playerVehicle.findUnique({
+        where: { playerId_kind: { playerId, kind } },
+      });
+      if (!owned) throw new NotFoundException("Bạn chưa có xe này");
+    }
+    await this.prisma.player.update({
+      where: { id: playerId },
+      data: { activeVehicle: kind },
+    });
+    await this.notify(playerId);
+    return this.list(playerId);
+  }
+
+  /** Nạp đầy xe đang chọn: đổ xăng xong ngay, sạc điện phải chờ chargeSeconds mới đi được. */
+  public async refuel(
+    playerId: string,
+    stationCode: string,
+    key: string,
+    now = new Date(),
+  ) {
+    const fuel = FUEL_STATIONS[stationCode];
+    if (!fuel) throw new NotFoundException("Không có trạm này");
+    await assertNearPoi(this.redis, playerId, stationCode);
+    const result = await withIdempotency(
+      this.redis,
+      "vehicle-refuel",
+      playerId,
+      key,
+      (ledgerKey) =>
+        this.prisma.$transaction(async (tx: Tx) => {
+          const player = await lockPlayer(tx, playerId);
+          const kind = player.activeVehicle as VehicleKind | null;
+          if (!kind) throw new BadRequestException("Bạn chưa chọn xe nào");
+          const def = VEHICLES[kind];
+          if (def.energy !== fuel)
+            throw new BadRequestException(
+              fuel === "petrol"
+                ? `${def.name} không đổ xăng, hãy tới trạm sạc`
+                : `${def.name} không sạc điện, hãy tới cây xăng`,
+            );
+          const v = await tx.playerVehicle.findUniqueOrThrow({
+            where: { playerId_kind: { playerId, kind } },
+          });
+          if (v.chargeUntil && v.chargeUntil > now)
+            throw new ConflictException("Xe đang sạc, chờ sạc xong nhé");
+          const cost = refuelCost(kind, v.fuelM);
+          if (cost <= 0) throw new BadRequestException("Xe đã đầy rồi");
+          const wallet = await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "GOLD", delta: -BigInt(cost) }],
+            "SHOP_BUY",
+            { type: "refuel", id: stationCode },
+            ledgerKey,
+          );
+          const wait = chargeSeconds(kind, v.fuelM);
+          const chargeUntil = wait ? new Date(now.getTime() + wait * 1000) : null;
+          await tx.playerVehicle.update({
+            where: { playerId_kind: { playerId, kind } },
+            data: { fuelM: def.rangeM, chargeUntil },
+          });
+          return {
+            kind,
+            fuelM: def.rangeM,
+            chargeUntil: chargeUntil?.toISOString() ?? null,
+            cost,
+            remainingGold: Number(wallet.gold),
+          };
+        }),
+    );
+    await this.notify(playerId);
+    return result;
+  }
+
+  /** Đang sạc thì trả Xu theo số giây còn lại để sạc xong ngay (đứng đâu cũng được, xe vẫn cắm ở trạm). */
+  public async fastCharge(playerId: string, key: string, now = new Date()) {
+    const result = await withIdempotency(
+      this.redis,
+      "vehicle-fast-charge",
+      playerId,
+      key,
+      (ledgerKey) =>
+        this.prisma.$transaction(async (tx: Tx) => {
+          const player = await lockPlayer(tx, playerId);
+          const kind = player.activeVehicle as VehicleKind | null;
+          const v = kind
+            ? await tx.playerVehicle.findUnique({
+                where: { playerId_kind: { playerId, kind } },
+              })
+            : null;
+          const left = v?.chargeUntil
+            ? Math.ceil((v.chargeUntil.getTime() - now.getTime()) / 1000)
+            : 0;
+          if (!kind || left <= 0)
+            throw new BadRequestException("Xe không đang sạc");
+          const cost = fastChargeCost(left);
+          const wallet = await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "GOLD", delta: -BigInt(cost) }],
+            "SHOP_BUY",
+            { type: "fast_charge", id: kind },
+            ledgerKey,
+          );
+          await tx.playerVehicle.update({
+            where: { playerId_kind: { playerId, kind } },
+            data: { chargeUntil: null },
+          });
+          return { kind, cost, remainingGold: Number(wallet.gold) };
+        }),
+    );
+    await this.notify(playerId);
+    return result;
+  }
+}

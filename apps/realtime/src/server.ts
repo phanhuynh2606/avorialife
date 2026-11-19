@@ -16,6 +16,7 @@ import {
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
@@ -24,12 +25,17 @@ import {
   type Position,
 } from "@avoria/domain";
 import {
+  FUEL_CONFIG,
   SPAWN_POINT,
+  VEHICLES,
   WORLD_CONFIG,
   ZONES,
   isPathWalkable,
   isWalkable,
+  pushingInWalkingStreet,
+  rideSpeedAt,
   zoneAt,
+  type VehicleKind,
   type ZoneId,
 } from "@avoria/game-config";
 import type { ChatRateLimiter } from "./chat-rate-limiter";
@@ -46,6 +52,14 @@ const CHAT_INGRESS_MAX = 15;
 export interface PresenceStore {
   set(key: string, value: string, mode: "EX", ttl: number): Promise<unknown>;
   del(key: string): Promise<unknown>;
+}
+
+/** Xe đang chọn của người chơi (Postgres player_vehicles); burn trừ quãng đã chạy, không âm. */
+export interface VehicleStore {
+  load(
+    playerId: string,
+  ): Promise<{ kind: VehicleKind; fuelM: number; chargeUntil?: Date | null } | null>;
+  burn(playerId: string, kind: VehicleKind, meters: number): Promise<unknown>;
 }
 
 /** Vị trí cuối bền vững (M16) — Postgres, chỉ ghi khi đổi zone, disconnect và mỗi 60 giây. */
@@ -69,7 +83,12 @@ interface SocketData {
   zoneId?: ZoneId;
   pos?: Position;
   cell?: string;
-  speed: number;
+  vehicle?: VehicleKind | null;
+  fuelM: number;
+  // Epoch ms; tới giờ này xe mới sạc xong (0 = không sạc)
+  chargeUntil: number;
+  // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
+  fuelUsed: number;
   riding?: boolean;
   lastMoveAt: number;
   presenceAt: number;
@@ -129,7 +148,7 @@ export function createRealtimeServer(
     checkpoints: CheckpointStore;
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
-    canRideBicycle?: (playerId: string) => Promise<boolean>;
+    vehicles?: VehicleStore;
     presenceRefreshMs?: number;
     banReconcileMs?: number;
   },
@@ -191,7 +210,34 @@ export function createRealtimeServer(
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
+    vehicle: d.riding ? (d.vehicle ?? null) : null,
   });
+
+  const fuelEvent = (d: SocketData): VehicleFuelEvent => ({
+    kind: d.vehicle ?? null,
+    fuelM: d.fuelM,
+    chargeUntil: d.chargeUntil ? new Date(d.chargeUntil).toISOString() : null,
+  });
+
+  // Ghi phần nhiên liệu đã đốt rồi báo mức mới cho chính người chơi
+  const flushFuel = (socket: GameSocket) => {
+    const d = socket.data;
+    const used = d.fuelUsed;
+    d.fuelUsed = 0;
+    if (!d.vehicle || used <= 0) return Promise.resolve();
+    socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(d));
+    return Promise.resolve(opts.vehicles?.burn(d.playerId, d.vehicle, used))
+      .then(() => undefined)
+      .catch((e) => console.error("[Realtime] fuel burn failed", e));
+  };
+
+  const loadVehicle = async (socket: GameSocket) => {
+    const v = await opts.vehicles?.load(socket.data.playerId).catch(() => null);
+    socket.data.vehicle = v?.kind ?? null;
+    socket.data.fuelM = v?.fuelM ?? 0;
+    socket.data.chargeUntil = v?.chargeUntil?.getTime() ?? 0;
+    socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(socket.data));
+  };
 
   const writePresence = (d: SocketData) => {
     d.presenceAt = Date.now();
@@ -315,7 +361,9 @@ export function createRealtimeServer(
       accountId: payload.sub,
       playerId: payload.playerId,
       username: payload.username,
-      speed: WORLD_CONFIG.walkSpeed,
+      fuelM: 0,
+      chargeUntil: 0,
+      fuelUsed: 0,
       lastMoveAt: Date.now(),
       presenceAt: 0,
       checkpointAt: Date.now(),
@@ -382,12 +430,9 @@ export function createRealtimeServer(
         if (!isCurrent(socket, lifecycle)) return;
         const at =
           saved && isWalkable(saved) && zoneAt(saved) ? saved : SPAWN_POINT;
-        const speed = (await opts.canRideBicycle?.(playerId).catch(() => false))
-          ? WORLD_CONFIG.bicycleSpeed
-          : WORLD_CONFIG.walkSpeed;
+        await loadVehicle(socket);
         if (!isCurrent(socket, lifecycle)) return;
         socket.data.pos = { x: at.x, y: at.y };
-        socket.data.speed = speed;
         socket.data.riding = false;
         socket.data.lastMoveAt = Date.now();
         await enterZone(socket, zoneAt(at)!, lifecycle);
@@ -410,6 +455,7 @@ export function createRealtimeServer(
       socket.data.lifecycle++;
       socket.data.joining = false;
       saveCheckpoint(socket.data, false);
+      void flushFuel(socket);
       leaveZone(socket);
       socket.data.pos = undefined;
       writePresence(socket.data);
@@ -444,27 +490,19 @@ export function createRealtimeServer(
           return kickIfBanned(socket);
         }
       }
-      // Người vừa mua xe: kiểm lại quyền khi yêu cầu lên xe. Không đọc DB vì gói vượt tốc độ.
-      if (
-        parse.data.riding &&
-        d.speed === WORLD_CONFIG.walkSpeed &&
-        opts.canRideBicycle
-      ) {
-        if (await opts.canRideBicycle(playerId).catch(() => false)) {
-          if (!isCurrent(socket, lifecycle)) return;
-          d.speed = WORLD_CONFIG.bicycleSpeed;
-        }
-      }
       if (!isCurrent(socket, lifecycle) || !d.pos || !d.zoneId) return;
       // Compute against the latest accepted state AFTER async lookups. Each packet only
       // spends actual server time since the last accepted move, never a free 50ms slice.
       const now = Date.now();
       const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0), 1.5);
       const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
-      const speed =
-        parse.data.riding && d.speed >= WORLD_CONFIG.bicycleSpeed
-          ? WORLD_CONFIG.bicycleSpeed
-          : WORLD_CONFIG.runSpeed;
+      // Xe đang cắm sạc chưa đi được
+      const riding =
+        !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
+      // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
+      const speed = riding
+        ? Math.max(WORLD_CONFIG.runSpeed, rideSpeedAt(d.vehicle!, d.fuelM, d.pos))
+        : WORLD_CONFIG.runSpeed;
       const speedOk =
         distance === 0 ||
         (elapsed > 0 &&
@@ -480,7 +518,15 @@ export function createRealtimeServer(
       const prevPos = d.pos;
       d.pos = target;
       d.lastMoveAt = now;
-      d.riding = !!parse.data.riding && d.speed >= WORLD_CONFIG.bicycleSpeed;
+      d.riding = riding;
+      // dắt xe qua phố đi bộ thì không tốn xăng/điện
+      if (riding && VEHICLES[d.vehicle!].energy !== "none" && d.fuelM > 0 && !pushingInWalkingStreet(target)) {
+        const used = Math.min(distance, d.fuelM);
+        d.fuelM -= used;
+        d.fuelUsed += used;
+        if (d.fuelUsed >= FUEL_CONFIG.flushEveryM || d.fuelM <= 0)
+          void flushFuel(socket);
+      }
 
       const next = crossedInto(d.zoneId, target);
       if (next) {
@@ -743,6 +789,7 @@ export function createRealtimeServer(
       socket.data.lifecycle++;
       socket.data.joining = false;
       saveCheckpoint(socket.data);
+      void flushFuel(socket);
       leaveZone(socket);
       // Socket cũ bị thay thế: không xóa presence của kết nối mới
       if (online.get(playerId) !== socket) return;
@@ -765,6 +812,13 @@ export function createRealtimeServer(
     async drainCheckpoints() {
       // io.close() emits disconnect and queues final writes before its callback returns.
       await Promise.all([...checkpointWrites.values()]);
+    },
+    /** API vừa mua/đổi/nạp xe: ghi phần đã đốt trước rồi đọc lại xe từ DB. */
+    async reloadVehicle(playerId: string) {
+      const s = online.get(playerId);
+      if (!s) return;
+      await flushFuel(s);
+      await loadVehicle(s);
     },
     kickPlayer(playerId: string) {
       const s = online.get(playerId);

@@ -46,7 +46,11 @@ export const ApiRoutes = {
   CITY: {
     BASE: "v1/city",
     REST_START: "rest/start",
-    BICYCLE_BUY: "bicycle/buy",
+    VEHICLES: "vehicles",
+    VEHICLE_BUY: "vehicles/buy",
+    VEHICLE_ACTIVE: "vehicles/active",
+    VEHICLE_REFUEL: "vehicles/refuel",
+    VEHICLE_FAST_CHARGE: "vehicles/fast-charge",
   },
   FARM_NPCS: {
     BASE: "v1/farm-npcs",
@@ -705,6 +709,7 @@ export const RealtimeEvents = {
   CHAT_MESSAGE: "chat:message",
   PLAYER_EMOTE: "player:emote",
   COMMAND_ERROR: "command:error",
+  VEHICLE_FUEL: "vehicle:fuel",
 } as const;
 
 // Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
@@ -730,6 +735,7 @@ export interface RealtimePlayerState {
   x: number | null;
   y: number | null;
   riding?: boolean;
+  vehicle?: PlayerVehicleView["kind"] | null;
 }
 /** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
 export interface ZoneSnapshotEvent {
@@ -802,3 +808,28 @@ export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
 });
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
+
+const VehicleKindSchema = z.enum(["bicycle", "ebike", "motorbike", "car"]);
+export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema });
+export type VehicleBuyRequest = z.infer<typeof VehicleBuyRequestSchema>;
+// null = cất xe, đi bộ
+export const VehicleActiveRequestSchema = z.object({
+  kind: VehicleKindSchema.nullable(),
+});
+export type VehicleActiveRequest = z.infer<typeof VehicleActiveRequestSchema>;
+export const VehicleRefuelRequestSchema = z.object({
+  stationCode: z.string().min(1).max(40),
+});
+export type VehicleRefuelRequest = z.infer<typeof VehicleRefuelRequestSchema>;
+export interface PlayerVehicleView {
+  kind: "bicycle" | "ebike" | "motorbike" | "car";
+  fuelM: number;
+  /** ISO; còn ở tương lai = đang cắm sạc, chưa đi được. */
+  chargeUntil?: string | null;
+}
+/** Server → client khi mức xăng/pin xe đang đi thay đổi. */
+export interface VehicleFuelEvent {
+  kind: PlayerVehicleView["kind"] | null;
+  fuelM: number;
+  chargeUntil?: string | null;
+}

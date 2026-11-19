@@ -1,8 +1,14 @@
-import { Body, Controller, Headers, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Post, UseGuards } from "@nestjs/common";
 import {
   ApiRoutes,
   CityRestStartRequest,
   CityRestStartRequestSchema,
+  VehicleActiveRequest,
+  VehicleActiveRequestSchema,
+  VehicleBuyRequest,
+  VehicleBuyRequestSchema,
+  VehicleRefuelRequest,
+  VehicleRefuelRequestSchema,
 } from "@avoria/contracts";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -10,11 +16,15 @@ import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { requireIdempotencyKey } from "../../common/idempotency";
 import { CityService } from "./city.service";
+import { VehicleService } from "./vehicle.service";
 
 @Controller(ApiRoutes.CITY.BASE)
 @UseGuards(JwtAuthGuard)
 export class CityController {
-  constructor(private readonly city: CityService) {}
+  constructor(
+    private readonly city: CityService,
+    private readonly vehicles: VehicleService,
+  ) {}
 
   @Post(ApiRoutes.CITY.REST_START)
   public async startRest(
@@ -30,13 +40,55 @@ export class CityController {
     );
   }
 
-  @Post(ApiRoutes.CITY.BICYCLE_BUY)
-  public async buyBicycle(
+  @Get(ApiRoutes.CITY.VEHICLES)
+  public async listVehicles(@CurrentUser() user: JwtPayload) {
+    return this.vehicles.list(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_BUY)
+  public async buyVehicle(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehicleBuyRequestSchema))
+    body: VehicleBuyRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.vehicles.buy(
+      user.playerId,
+      body.kind,
+      requireIdempotencyKey(idempotencyKey),
+    );
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_ACTIVE)
+  public async setActiveVehicle(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehicleActiveRequestSchema))
+    body: VehicleActiveRequest,
+  ) {
+    return this.vehicles.setActive(user.playerId, body.kind);
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_FAST_CHARGE)
+  public async fastCharge(
     @CurrentUser() user: JwtPayload,
     @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    return this.city.buyBicycle(
+    return this.vehicles.fastCharge(
       user.playerId,
+      requireIdempotencyKey(idempotencyKey),
+    );
+  }
+
+  @Post(ApiRoutes.CITY.VEHICLE_REFUEL)
+  public async refuel(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(VehicleRefuelRequestSchema))
+    body: VehicleRefuelRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.vehicles.refuel(
+      user.playerId,
+      body.stationCode,
       requireIdempotencyKey(idempotencyKey),
     );
   }

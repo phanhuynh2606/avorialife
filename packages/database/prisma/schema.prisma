@@ -63,7 +63,10 @@ model Player {
   restUntil        DateTime? @map("rest_until")
   restMinutesToday Int       @default(0) @map("rest_minutes_today")
   restDay          DateTime? @map("rest_day")
+  // Cột cũ (task 55), đã chuyển sang player_vehicles; giữ lại tới đợt dọn schema
   bicycleAt        DateTime? @map("bicycle_at")
+  // Loại xe đang chọn đi (phải có trong player_vehicles)
+  activeVehicle    String?   @map("active_vehicle")
 
   // System & Social Tracking
   lastActiveAt   DateTime  @default(now()) @map("last_active_at")
@@ -96,6 +99,7 @@ model Player {
   collection         CollectionEntry[]
   titles             PlayerTitle[]
   guardDog           GuardDog?
+  vehicles           PlayerVehicle[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
   shopOfferPurchases ShopOfferPurchase[]
@@ -732,6 +736,22 @@ model GuardDog {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("guard_dogs")
+}
+
+// Mỗi người chơi giữ tối đa 1 xe mỗi loại; fuel_m = số mét còn chạy được (xe đạp luôn 0)
+model PlayerVehicle {
+  playerId      String   @map("player_id")
+  player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  kind          String
+  fuelM         Float    @default(0) @map("fuel_m")
+  // Đang cắm sạc: chưa tới giờ thì xe chưa đi được
+  chargeUntil   DateTime? @map("charge_until")
+  // Để dành cho custom xe sau này
+  customization Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@id([playerId, kind])
+  @@map("player_vehicles")
 }
 
 model LoginReward {

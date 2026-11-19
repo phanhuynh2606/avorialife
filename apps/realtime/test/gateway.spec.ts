@@ -7,6 +7,10 @@ import { REALTIME_PROTOCOL_VERSION, RealtimeEvents } from "@avoria/contracts";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   isWalkable,
+  HANOI_GATES,
+  GATE_Z,
+  courtPoint,
+  toHanoiWorld,
   SPAWN_POINT,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
@@ -76,12 +80,15 @@ beforeAll(async () => {
     checkpoints,
     chat: fakeChat,
     rateLimiter: createMemoryChatRateLimiter(),
-    canRideBicycle: async (id) => {
-      if (delayedBikeLookup?.playerId === id) {
-        delayedBikeLookup.entered();
-        await delayedBikeLookup.gate;
-      }
-      return false;
+    vehicles: {
+      load: async (id) => {
+        if (delayedBikeLookup?.playerId === id) {
+          delayedBikeLookup.entered();
+          await delayedBikeLookup.gate;
+        }
+        return null;
+      },
+      burn: async () => undefined,
     },
   });
   await new Promise<void>((r) => server.listen(0, r));
@@ -247,12 +254,12 @@ describe("Di chuyển server-authoritative (task 22)", () => {
 
   it("khôi phục checkpoint hợp lệ ở cả hai phía của dải hysteresis", async () => {
     for (const [id, zoneId, x, expectedZone] of [
-      ["boundary-east", "z1_xom_cho", 226, "z2_ben_sen"],
-      ["boundary-west", "z2_ben_sen", 224, "z1_xom_cho"],
+      ["boundary-east", "z1_xom_cho", 352, "z2_ben_sen"],
+      ["boundary-west", "z2_ben_sen", 350, "z1_xom_cho"],
     ] as const) {
-      saved.set(id, { zoneId, x, y: 10 });
+      saved.set(id, { zoneId, x, y: 30 });
       const snap = await join(client({ token: token(id) }));
-      expect(snap.self).toEqual({ x, y: 10 });
+      expect(snap.self).toEqual({ x, y: 30 });
       expect(snap.zoneId).toBe(expectedZone);
     }
   });
@@ -351,11 +358,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
 
   it("vào lại phố phải chờ checkpoint đang lưu xong", async () => {
     const id = "checkpoint-race";
-    saved.set(id, { zoneId: SPAWN_POINT.zoneId, x: 200, y: 139 });
+    saved.set(id, { zoneId: SPAWN_POINT.zoneId, x: 210, y: 258 });
     const s = client({ token: token(id) });
     await join(s);
     await sleep(700);
-    move(s, 200, 138);
+    move(s, 210, 257);
     await sleep(50);
     let release = () => {};
     delayedCheckpoint = {
@@ -383,7 +390,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       release();
       delayedCheckpoint = null;
     }
-    expect((await snap).self).toEqual({ x: 200, y: 138 });
+    expect((await snap).self).toEqual({ x: 210, y: 257 });
   });
 
   it("flush trước khi dừng process lưu vị trí mới nhất dù chưa đến 60 giây", async () => {
@@ -472,26 +479,26 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("đi qua ranh giới quá 2 m: tự sang zone kia, giữ vị trí; ở mép thì chưa đổi", async () => {
-    saved.set("pz", { zoneId: "z1_xom_cho", x: 224, y: 10 });
+    saved.set("pz", { zoneId: "z1_xom_cho", x: 350, y: 30 });
     const s = client({ token: token("pz") });
     expect((await join(s)).zoneId).toBe("z1_xom_cho");
     let got: any = null;
     s.on(RealtimeEvents.ZONE_SNAPSHOT, (e) => (got = e));
     await sleep(1300);
-    move(s, 226, 10); // mới qua 1 m: vẫn Z1
+    move(s, 352, 30); // mới qua 1 m: vẫn Z1
     await sleep(100);
     expect(got).toBeNull();
     await sleep(1000);
-    move(s, 227.5, 10);
+    move(s, 353.5, 30);
     await sleep(100);
     expect(got.zoneId).toBe("z2_ben_sen");
-    expect(got.self).toEqual({ x: 227.5, y: 10 });
+    expect(got.self).toEqual({ x: 353.5, y: 30 });
   });
 
   it("AOI: người ở xa > 2 ô không nhận player:moved, người gần thì nhận", async () => {
-    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 43 });
-    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 43 });
-    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 43 });
+    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 140 });
+    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 140 });
+    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 140 });
     const near = client({ token: token("near") });
     const far = client({ token: token("far") });
     const mover = client({ token: token("mover") });
@@ -502,7 +509,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     far.on(RealtimeEvents.PLAYER_MOVED, () => (farGot = true));
     const nearGot = once(near, RealtimeEvents.PLAYER_MOVED);
     await sleep(700);
-    move(mover, 26, 43);
+    move(mover, 26, 140);
     expect((await nearGot).playerId).toBe("mover");
     await sleep(100);
     expect(farGot).toBe(false);
@@ -510,8 +517,10 @@ describe("Di chuyển server-authoritative (task 22)", () => {
 
   it("đi xuyên vật cản mỏng bị trả movement:correction (isPathWalkable)", async () => {
     // Gate pillar: both ends are free, but the segment crosses the physical obstacle.
-    const from = { x: 122.3, y: 491.9 },
-      to = { x: 122.3, y: 493.9 };
+    // cắt ngang trụ cổng phải của Cổng Hàng Trống (tính từ layout nên dời cổng vẫn đúng)
+    const gate = HANOI_GATES[0];
+    const from = toHanoiWorld(courtPoint(gate, 2.08, GATE_Z - 1)),
+      to = toHanoiWorld(courtPoint(gate, 2.08, GATE_Z + 1));
     expect(isWalkable(from)).toBe(true);
     expect(isWalkable(to)).toBe(true);
     saved.set("wall", { zoneId: "z1_xom_cho", ...from });
@@ -524,12 +533,12 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("AOI snapshot/spawn/despawn: chỉ thấy người trong 9 ô, sang ô mới thì spawn/despawn", async () => {
-    // Sân Nhà Văn Hóa ở ô (0,0); (10,20) nay là lô nhà. Giữ nguyên ranh ô x=64 của người di chuyển.
-    expect(isWalkable({ x: 26, y: 33 })).toBe(true);
-    expect(isWalkable({ x: 70, y: 33 })).toBe(true);
-    expect(isWalkable({ x: 65, y: 33 })).toBe(true);
-    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 33 });
-    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 33 });
+    // Hàng y = 185 (ô thứ 5) đi được ở cả 4 điểm; giữ ranh ô x=64 của người di chuyển.
+    expect(isWalkable({ x: 26, y: 185 })).toBe(true);
+    expect(isWalkable({ x: 70, y: 185 })).toBe(true);
+    expect(isWalkable({ x: 65, y: 185 })).toBe(true);
+    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 185 });
+    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 185 });
     const c0 = client({ token: token("a0") });
     const snap0 = await join(c0);
     expect(snap0.players.some((p: any) => p.playerId === "a2")).toBe(false);
@@ -543,22 +552,22 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(100);
     expect(spawnedFor0).toBe(false);
 
-    // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 33) rồi bước sang (63.5, 33) ô (1,0) → lọt vào 9 ô quanh (0,0)
-    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 33 });
+    // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 185) rồi bước sang (63.5, 185) ô (1,0) → lọt vào 9 ô quanh (0,0)
+    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 185 });
     const c2b = client({ token: token("a2b") });
     await join(c2b);
     const spawn0 = once<any>(c0, RealtimeEvents.PLAYER_SPAWN);
     const got2b: string[] = [];
     c2b.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => got2b.push(p.playerId));
     await sleep(1200);
-    move(c2b, 63.5, 33);
+    move(c2b, 63.5, 185);
     expect((await spawn0).playerId).toBe("a2b");
     await sleep(50);
     expect(got2b).toContain("a0");
 
     const despawn0 = once<any>(c0, RealtimeEvents.PLAYER_DESPAWN);
     await sleep(1200);
-    move(c2b, 65, 33);
+    move(c2b, 65, 185);
     expect((await despawn0).playerId).toBe("a2b");
   });
 
@@ -566,7 +575,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const s2 = (await import("node:http")).createServer();
     const store2 = new Map<string, string>();
     let boughtBike = false;
-    createRealtimeServer(s2, {
+    const burned: number[] = [];
+    const rt2 = createRealtimeServer(s2, {
       jwtSecret: SECRET,
       origins: ["*"],
       presence: {
@@ -576,7 +586,11 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       checkpoints,
       chat: fakeChat,
       rateLimiter: createMemoryChatRateLimiter(),
-      canRideBicycle: async (id) => id === "biker" && boughtBike,
+      vehicles: {
+        load: async (id) =>
+          id === "biker" && boughtBike ? { kind: "motorbike", fuelM: 4 } : null,
+        burn: async (_id, _kind, m) => burned.push(m),
+      },
       presenceRefreshMs: 50,
     });
     await new Promise<void>((r) => s2.listen(0, r));
@@ -601,6 +615,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     sockets.push(obs);
     await join(obs);
     boughtBike = true;
+    // API báo vừa mua xe qua pub/sub → gateway đọc lại xe
+    await rt2.reloadVehicle("biker");
     await sleep(1000);
     let corrected = false;
     c.on(RealtimeEvents.MOVEMENT_CORRECTION, () => (corrected = true));
@@ -609,7 +625,9 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       RealtimeEvents.PLAYER_MOVED,
     );
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true);
-    expect((await movedByBiker).riding).toBe(true);
+    const bikerMove = await movedByBiker;
+    expect(bikerMove.riding).toBe(true);
+    expect((bikerMove as { vehicle?: string }).vehicle).toBe("motorbike");
     expect(corrected).toBe(false);
     // Người chưa có xe cố gửi riding: true vẫn bị ép về false
     const movedByObs = once<{ playerId: string; riding?: boolean }>(
@@ -618,6 +636,17 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     );
     move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true);
     expect((await movedByObs).riding).toBe(false);
+    // Bình còn 4 m: chạy thêm 3.5 m thì cạn → ghi DB đúng 4 m và báo fuelM = 0
+    const fuelEvt = once<{ fuelM: number }>(c, RealtimeEvents.VEHICLE_FUEL);
+    await sleep(1000);
+    move(c, SPAWN_POINT.x + 7, SPAWN_POINT.y, true);
+    expect((await fuelEvt).fuelM).toBe(0);
+    expect(burned.reduce((a, b) => a + b, 0)).toBeCloseTo(4);
+    // Hết xăng chỉ được dắt bộ: 8 m trong 1 giây vượt tốc độ chạy bộ → bị kéo lại
+    const corr = once(c, RealtimeEvents.MOVEMENT_CORRECTION);
+    await sleep(1000);
+    move(c, SPAWN_POINT.x + 15, SPAWN_POINT.y, true);
+    await corr;
     s2.close();
   });
 });
@@ -734,9 +763,9 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
   });
 
   it("player:emote phát đúng trong AOI và chặn spam theo cooldown", async () => {
-    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 43 });
-    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 43 });
-    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 43 });
+    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 140 });
+    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 140 });
+    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 140 });
     const a = client({ token: token("em_a") });
     const b = client({ token: token("em_b") });
     const far = client({ token: token("em_far") });

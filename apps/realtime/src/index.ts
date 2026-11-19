@@ -2,7 +2,7 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
-import { WORLD_CONFIG } from "@avoria/game-config";
+import type { VehicleKind } from "@avoria/game-config";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createRealtimeServer } from "./server";
@@ -82,24 +82,35 @@ const rt = createRealtimeServer(server, {
   },
   chat: chatStore,
   rateLimiter,
-  canRideBicycle: async (playerId) => {
-    const p = await db.player.findUnique({
-      where: { id: playerId },
-      select: { bicycleAt: true, level: true },
-    });
-    return !!p?.bicycleAt && p.level >= WORLD_CONFIG.bicycleMinLevel;
+  vehicles: {
+    load: async (playerId) => {
+      const p = await db.player.findUnique({
+        where: { id: playerId },
+        select: { activeVehicle: true, vehicles: true },
+      });
+      const v = p?.vehicles.find((x) => x.kind === p.activeVehicle);
+      return v
+        ? { kind: v.kind as VehicleKind, fuelM: v.fuelM, chargeUntil: v.chargeUntil }
+        : null;
+    },
+    burn: (playerId, kind, meters) =>
+      db.$executeRaw`UPDATE "player_vehicles" SET "fuel_m" = GREATEST(0, "fuel_m" - ${meters}) WHERE "player_id" = ${playerId} AND "kind" = ${kind}`,
   },
 });
 
 // Lắng nghe sự kiện BAN / đổi từ cấm từ API để đá socket đang nối và xóa cache ngay (R2, R6)
 subscriber
-  .subscribe("moderation:events", "chat:banned_words_changed")
+  .subscribe("moderation:events", "chat:banned_words_changed", "vehicle:changed")
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
 subscriber.on("message", (channel, message) => {
   if (channel === "chat:banned_words_changed") {
     chatStore.invalidateBannedWords?.();
+    return;
+  }
+  if (channel === "vehicle:changed") {
+    void rt.reloadVehicle(message).catch(() => undefined);
     return;
   }
   if (channel === "moderation:events") {
