@@ -13,7 +13,7 @@ export type Outfit = {
   shoes: { style: "sandals" | "boots"; color: string };
   hat?: { style: "nonla" | "cap"; color: string };
 };
-export type CharacterAction = "idle" | "walk" | "run" | "wave";
+export type CharacterAction = "idle" | "walk" | "run" | "wave" | "sit";
 
 // Kích thước khung (m): đầu to kiểu chibi, chân ngắn
 const S = {
@@ -263,6 +263,16 @@ export function Character({
     b.Spine!.rotation.x = run ? -0.18 : 0; // chạy ngả người về trước
     b.Spine2!.rotation.y = walk ? -L * 0.15 : 0;
     b.Head!.rotation.y = walk ? L * 0.08 : Math.sin(t.current * 0.6) * 0.06;
+    if (action === "sit") {
+      // ngồi xe: đùi gập ngang ra trước, cẳng chân thõng xuống, hai tay vươn tới tay lái
+      b.LeftUpLeg!.rotation.x = b.RightUpLeg!.rotation.x = -1.45;
+      b.LeftLeg!.rotation.x = b.RightLeg!.rotation.x = 1.35;
+      b.LeftArm!.rotation.set(-1.15, 0, 0.18);
+      b.RightArm!.rotation.set(-1.15, 0, -0.18);
+      b.LeftForeArm!.rotation.x = b.RightForeArm!.rotation.x = -0.35;
+      b.Spine!.rotation.x = 0.12;
+      b.Hips!.position.y = S.hipY;
+    }
     if (action === "wave") {
       b.RightArm!.rotation.set(-0.25, 0, -2.5);
       b.RightForeArm!.rotation.set(-0.3, 0, Math.sin(t.current * 9) * 0.35);

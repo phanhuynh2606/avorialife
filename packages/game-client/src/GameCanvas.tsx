@@ -313,8 +313,9 @@ export const GameCanvas = memo(function GameCanvas({
   houseLevel = 1,
   place = "farm",
   citySpawn,
-  hasBicycle = false,
   vehicle,
+  fuelM,
+  autoRide,
   hasDog = false,
   selfPlayerId,
 }: {
@@ -328,8 +329,10 @@ export const GameCanvas = memo(function GameCanvas({
   place?: "farm" | "city";
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
-  hasBicycle?: boolean;
+  /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
   vehicle?: VehicleKind | null;
+  fuelM?: number;
+  autoRide?: boolean;
   hasDog?: boolean;
   selfPlayerId?: string;
 }) {
@@ -405,8 +408,9 @@ export const GameCanvas = memo(function GameCanvas({
           <MPlayer
             key="city"
             mode="city"
-            hasBicycle={hasBicycle}
             vehicle={vehicle}
+            fuelM={fuelM}
+            autoRide={autoRide}
             spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
             appearance={appearance}
             outfit={outfit}

@@ -1,3 +1,4 @@
+import type { VehicleKind } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 
@@ -88,6 +89,7 @@ export interface RemotePlayerView {
   x: number;
   y: number;
   riding?: boolean;
+  vehicle?: VehicleKind | null;
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */
@@ -118,6 +120,10 @@ export type GameEvent =
       y: number;
       heading: number;
       riding?: boolean;
+      /** m/s thật của xe đang lái (bảng đồng hồ HUD) */
+      speed?: number;
+      /** đang dắt xe qua phố đi bộ cuối tuần */
+      pushing?: boolean;
     }
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E)
   | { type: "openCityPoi"; code: string };

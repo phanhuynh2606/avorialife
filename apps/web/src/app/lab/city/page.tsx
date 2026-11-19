@@ -134,6 +134,7 @@ export default function CityLab() {
         bridge={bridge}
         place={place}
         vehicle={vehicle}
+        autoRide
         citySpawn={cluster.spawn}
       />
       <div className={styles.controls}>

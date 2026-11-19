@@ -12,6 +12,7 @@ import {
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import { getAccessToken, refreshSession } from "./api";
@@ -28,6 +29,7 @@ export interface RealtimeHandlers {
   onCorrection: (c: MovementCorrectionEvent) => void;
   onChatMessage?: (m: ChatMessageEvent) => void;
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
+  onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
   onError: (msg: string, fatal?: boolean) => void;
@@ -97,6 +99,9 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
   socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
   socket.on(RealtimeEvents.MOVEMENT_CORRECTION, handlers.onCorrection);
+  socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
+    handlers.onVehicleFuel?.(ev),
+  );
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
     handlers.onChatMessage?.(ev);
   });

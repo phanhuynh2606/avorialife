@@ -59,10 +59,7 @@ export function facadeIsExposed(
 
 export function proceduralBuildings(buildings: readonly Polygon[]) {
   // These snapshot footprints are rendered by the landmark GLBs instead.
-  return buildings.filter(
-    ({ id, hidden3d }) =>
-      !hidden3d && ![0, 7, 9, 10, 515, 571, 572, 573, 581].includes(id),
-  );
+  return buildings.filter(({ hidden3d, glb }) => !hidden3d && !glb);
 }
 
 const profiles = [
@@ -110,48 +107,30 @@ const profiles = [
   },
 ] as const;
 
-// Mặt đứng dựng theo loại nhà phố cổ tham chiếu. Chiều cao 5 m lặp lại trong ô dữ liệu là mặc định nguồn.
-const streetHeights: Record<number, readonly [style: number, height: number]> =
-  {
-    261: [0, 7.2],
-    337: [1, 9.6],
-    338: [4, 7.0],
-    340: [2, 6.4],
-    400: [0, 9.4],
-    401: [1, 7.4],
-    405: [0, 7.3],
-    406: [1, 10.2],
-    452: [4, 8.2],
-    453: [2, 5.2],
-    454: [3, 9.8],
-  };
+// Sắc tường lệch nhẹ theo từng căn để dãy phố không đều tăm tắp (vàng Pháp, kem, gạch, xanh cốm…)
+const WALL_TINTS = ["#e2b35d", "#d9a24c", "#e6cc9e", "#cf8f63", "#c9b990", "#dfc07c", "#b6c2a2", "#e3cba0"] as const;
 
-/** Khu vực tuyến phố mẫu Hàng Trống & ven bờ Tây: giữ nhà ống thấp tầng 2–3 tầng, không dựng khối cao ốc. */
+/** Nhà ống mặt phố mang biển hiệu cửa hàng: kiểu shophouse/gạch (phố buôn bán). */
 export function isOldQuarterSample(house: Polygon) {
-  if (house.id in streetHeights) return true;
-  const p = house.outline[0];
-  return Boolean(p && p.x >= -165 && p.x <= -20 && p.y >= 60 && p.y <= 155);
+  return house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
 }
 
 export function houseStyle(house: Polygon) {
-  const hash = Math.imul(house.id, 2654435761) >>> 0;
-  const oldQuarter = isOldQuarterSample(house);
-  const defaultStyle = (hash >>> 16) % (oldQuarter ? 5 : profiles.length);
-  const rawHeight =
-    house.height && house.height !== 5
-      ? house.height
-      : [4.6, 6.4, 7.4, 8.8, 10.2][(hash >>> 23) % 5]!;
-  const [style, height] = streetHeights[house.id] ?? [defaultStyle, rawHeight];
-  // Giới hạn chiều cao theo khu: phố cổ giữ nhà ống thấp tầng (≤ 11.5 m), ngoài rìa không quá 22 m.
-  const maxH = oldQuarter ? 11.5 : 22;
-  return { ...profiles[style]!, height: Math.min(height, maxH) };
+  const hash = Math.imul(house.id + 1, 2654435761) >>> 0;
+  if (house.style !== undefined) {
+    const profile = profiles[house.style] ?? profiles[0]!;
+    // nhà vàng/kem (stucco) đổi sắc theo căn; shophouse/gạch giữ màu kiểu để dãy hàng nhận ra
+    const wall = profile.kind === "stucco" ? WALL_TINTS[(hash >>> 13) % WALL_TINTS.length]! : profile.wall;
+    return { ...profile, wall, height: house.height ?? 7 };
+  }
+  const style = (hash >>> 16) % profiles.length;
+  const height = house.height && house.height !== 5 ? house.height : [4.6, 6.4, 7.4, 8.8][(hash >>> 23) % 4]!;
+  // nhà nền phía sau dãy mặt phố thấp hẳn; khối công trình lớn không quá 22 m
+  return { ...profiles[style]!, height: Math.min(height, house.back ? 8 : 22) };
 }
 
-// Hai đường bao dài là cả dãy mặt phố trong ô dữ liệu, chia nhịp sơn theo từng cụm cửa.
-export const frontagePaint: Readonly<Record<number, readonly string[]>> = {
-  405: ["#e2b35d", "#d9a24c", "#cf8f63", "#e6cc9e", "#c9b990", "#be8462"],
-  406: ["#b6c2a2", "#dfc07c", "#d6a85a", "#9fb39f", "#e3cba0", "#c79772"],
-};
+/** Bản v1 sơn theo id nhà; bản v2 sinh màu theo từng căn nên không cần bảng cố định. */
+export const frontagePaint: Readonly<Record<number, readonly string[]>> = {};
 
 export const HANOI_SHOP_SIGNS = [
   { text: "PHỞ BÒ GIA TRUYỀN", bg: "#9c2b24", fg: "#ffe699" },

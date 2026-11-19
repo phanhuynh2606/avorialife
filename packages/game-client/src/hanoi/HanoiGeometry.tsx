@@ -5,10 +5,12 @@ import {
   HANOI_GATES,
   HANOI_SURFACE,
   planHanoiStreets,
+  planRoadMarkings,
   streetStrip,
   gateCourt,
   courtPoint,
   COURT_DEPTH,
+  hanoiFootHeight,
   type HanoiMap,
   type HanoiPoint as Point,
   type HanoiPolygon as Polygon,
@@ -23,25 +25,7 @@ import {
   facadeIsExposed,
 } from "./hanoi-houses";
 import { surfaceTextures, surfaceUV } from "./hanoi-surfaces";
-// Mặt tiền trên các lô sát tuyến thử; ID thuộc snapshot Hồ Gươm trong public/maps.
-const walkFrontages = [
-  [261, 4],
-  [338, 0],
-  [340, 6],
-  [337, 1],
-  [400, 1],
-  [401, 5],
-  [405, 4],
-  [405, 5],
-  [405, 6],
-  [406, 0],
-  [406, 1],
-  [452, 5],
-  [452, 6],
-  [453, 1],
-  [454, 2],
-] as const;
-
+import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 interface StreetSignSpec {
   readonly signIndex: number;
   readonly x: number;
@@ -81,12 +65,13 @@ function frontageGeometry(map: HanoiMap) {
   };
   const closeSet = new Set<string>();
   const streetFrontages: (readonly [number, number, boolean])[] = [];
-  for (const [id, edge] of walkFrontages) {
-    closeSet.add(`${id}:${edge}`);
-    streetFrontages.push([id, edge, true]);
-  }
-  for (const { id, outline, hidden3d, minHeight } of map.buildings) {
-    if (hidden3d || minHeight) continue;
+  for (const { id, outline, hidden3d, glb, minHeight, front, back } of map.buildings) {
+    if (hidden3d || glb || minHeight || back) continue;
+    // nhà ống sinh theo mặt phố: biết sẵn cạnh nhìn ra phố, dựng chi tiết đủ
+    if (front !== undefined) {
+      streetFrontages.push([id, front, true]);
+      continue;
+    }
     const side = Math.sign(signedArea(outline));
     if (!side) continue;
     let bestGateEdge = -1;
@@ -252,7 +237,7 @@ function frontageGeometry(map: HanoiMap) {
         isOldQuarterSample(house) &&
         balconyClear &&
         bay % 2 === 0 &&
-        signs.length < 36
+        signs.length < 90
       ) {
         const yaw = -Math.atan2(dz, dx) + (side > 0 ? 0 : Math.PI);
         const inset = 0.28;
@@ -479,6 +464,48 @@ function stripQuad(
   );
 }
 
+/**
+ * Dải bóng tiếp xúc chân tường: băng rộng 1,4 m chạy quanh chân mỗi nhà, đen đậm sát tường (alpha 0,38) nhạt dần ra ngoài.
+ * Gắn nhà xuống mặt đất như AO mà không cần SSAO.
+ */
+const CONTACT = { width: 1.4, alpha: 0.38, lift: 0.012 } as const;
+function wallContactGeometry(houses: readonly Polygon[]) {
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (const h of houses) {
+    if (h.minHeight) continue;
+    const ring = h.outline;
+    const area = ring.slice(1).reduce((a, p, i) => a + ring[i]!.x * p.y - p.x * ring[i]!.y, 0);
+    const side = area > 0 ? 1 : -1;
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1]!,
+        b = ring[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 0.5) continue;
+      // pháp tuyến ra ngoài nhà theo chiều vòng
+      const nx = (side * (b.y - a.y)) / len,
+        ny = (-side * (b.x - a.x)) / len;
+      const W = CONTACT.width;
+      const quad = [
+        [a.x, a.y, CONTACT.alpha],
+        [b.x, b.y, CONTACT.alpha],
+        [b.x + nx * W, b.y + ny * W, 0],
+        [a.x + nx * W, a.y + ny * W, 0],
+      ] as const;
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        const [x, z, al] = quad[k]!;
+        pos.push(x, hanoiFootHeight({ x, y: z }) + CONTACT.lift, z);
+        col.push(0, 0, 0, al);
+      }
+    }
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  return g;
+}
+
 function build(map: HanoiMap) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
@@ -526,6 +553,10 @@ function build(map: HanoiMap) {
     return geometry;
   };
   const roadMesh = flatMesh(streets.roads, HANOI_SURFACE.road);
+  // vạch sơn nổi 4 mm trên mặt nhựa: đủ tránh z-fighting, dưới mép vỉa hè
+  const marks = planRoadMarkings(map.roads);
+  const markingMesh = flatMesh([...marks.dashes, ...marks.zebras], HANOI_SURFACE.road + 0.004);
+  const yellowMesh = flatMesh(marks.yellow, HANOI_SURFACE.road + 0.004);
   const sidewalkMesh = flatMesh(streets.sidewalks, HANOI_SURFACE.sidewalk);
   const footpathMesh = flatMesh(streets.footpaths, HANOI_SURFACE.footway);
   const courtsMesh = flatMesh(
@@ -614,6 +645,7 @@ function build(map: HanoiMap) {
     .translate((west + east) / 2, HANOI_SURFACE.ground, (north + south) / 2);
   surfaceUV(groundMesh);
   const facades = frontageGeometry({ ...map, buildings: visibleBuildings });
+  const contact = wallContactGeometry(visibleBuildings);
   const buildingMesh = merge(buildings);
   if (buildingMesh) {
     const positions = buildingMesh.getAttribute("position"),
@@ -634,12 +666,15 @@ function build(map: HanoiMap) {
     buildings: buildingMesh,
     promenade: promenadeMesh,
     roads: roadMesh,
+    markings: markingMesh,
+    yellowLines: yellowMesh,
     sidewalks: sidewalkMesh,
     footpaths: footpathMesh,
     curbs: curbMesh,
     courts: courtsMesh,
     embankment: embankmentMesh,
     frontages: facades.solid,
+    contact,
     windows: facades.glass,
     signs: facades.signs,
     grass: merge(
@@ -801,6 +836,28 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           side={THREE.DoubleSide}
         />
       </mesh>
+      <mesh geometry={meshes.markings} receiveShadow>
+        <meshStandardMaterial
+          color="#eeeae0"
+          roughness={0.7}
+          emissive="#ffffff"
+          emissiveIntensity={0.08}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
+      </mesh>
+      <mesh geometry={meshes.yellowLines} receiveShadow>
+        <meshStandardMaterial
+          color="#f2c230"
+          roughness={0.7}
+          emissive="#ffcc33"
+          emissiveIntensity={0.08}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+        />
+      </mesh>
       <mesh geometry={meshes.embankment} receiveShadow>
         <meshStandardMaterial
           {...surfaces.paving}
@@ -830,29 +887,19 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           <meshStandardMaterial color="#728755" />
         </mesh>
       )}
-      {meshes.buildings && (
-        <mesh geometry={meshes.buildings} castShadow receiveShadow>
-          <meshStandardMaterial
-            {...surfaces.plaster}
-            vertexColors
-            roughness={0.95}
-          />
-        </mesh>
-      )}
-      {meshes.windows && (
-        <mesh geometry={meshes.windows}>
-          <meshStandardMaterial
-            vertexColors
-            roughness={0.38}
-            metalness={0.08}
-          />
-        </mesh>
-      )}
-      {meshes.frontages && (
-        <mesh geometry={meshes.frontages} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.85} />
-        </mesh>
-      )}
+      {/* nhà/mặt tiền/kính cắt theo ô 80 m: chỉ ô trong khung nhìn được vẽ, chi tiết ở xa ẩn, bóng chỉ ô gần */}
+      <ChunkedMesh geometry={meshes.buildings} castShadow receiveShadow>
+        <meshStandardMaterial {...surfaces.plaster} vertexColors roughness={0.95} />
+      </ChunkedMesh>
+      <ChunkedMesh geometry={meshes.contact} maxDistance={CHUNK.detailDistance}>
+        <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
+      </ChunkedMesh>
+      <ChunkedMesh geometry={meshes.windows} maxDistance={CHUNK.detailDistance}>
+        <meshStandardMaterial vertexColors roughness={0.38} metalness={0.08} />
+      </ChunkedMesh>
+      <ChunkedMesh geometry={meshes.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
+        <meshStandardMaterial vertexColors roughness={0.85} />
+      </ChunkedMesh>
       {meshes.signs.length > 0 && <StreetSignboards signs={meshes.signs} />}
     </>
   );

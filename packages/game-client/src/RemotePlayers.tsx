@@ -3,11 +3,20 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
-import { BicycleMesh, usePlayerPos } from "./player";
+import { usePlayerPos } from "./player";
+import { VehicleMesh } from "./vehicles";
+
+// Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình
+const SIT = {
+  bicycle: { y: 0.19, z: -0.2 },
+  ebike: { y: 0.165, z: -0.22 },
+  motorbike: { y: 0.25, z: -0.2 },
+  car: { y: 0.3, z: -0.28 },
+} as const;
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 
@@ -32,7 +41,7 @@ function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
   if (d > TELEPORT) pos.set(r.x, 0, r.y);
   else if (d > 0.02) {
     const baseSpeed = r.riding
-      ? WORLD_CONFIG.bicycleSpeed
+      ? VEHICLES[r.vehicle ?? "bicycle"].speed
       : r.motionSpeed;
     const step = Math.min(d, baseSpeed * 1.25 * Math.min(dt, 0.05));
     pos.x += (dx / d) * step;
@@ -78,15 +87,18 @@ const RemoteAvatar = memo(function RemoteAvatar({
   });
   return (
     <group ref={group} position={r.pos}>
-      <group position-y={riding ? 0.28 : 0}>
+      <group
+        position-y={riding ? SIT[r.vehicle ?? "bicycle"].y : 0}
+        position-z={riding ? SIT[r.vehicle ?? "bicycle"].z : 0}
+      >
         <Character
           appearance={look.appearance}
           outfit={look.outfit}
-          action={riding ? "idle" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
+          action={riding ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
           speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
         />
       </group>
-      {riding && <BicycleMesh />}
+      {riding && <VehicleMesh kind={r.vehicle ?? "bicycle"} speed={moving ? 1 : 0} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       <OverheadBubble chat={chat} emote={emote} />
     </group>

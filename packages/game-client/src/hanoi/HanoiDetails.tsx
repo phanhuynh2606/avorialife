@@ -3,8 +3,13 @@ import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
-import { memo, Suspense, useEffect, useMemo } from "react";
+import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { buildThapButGeometry } from "./thap-but";
+import { HanoiStreetLife } from "./HanoiStreetLife";
+import { LANDMARK_BUILDERS } from "./landmarks";
+import { HanoiSigns } from "./HanoiSigns";
+import { ChunkedMesh } from "./ChunkedMesh";
 import * as THREE from "three/webgpu";
 import {
   CONVENIENCE_STORES,
@@ -23,7 +28,11 @@ import {
   STALL_Z,
   THE_HUC,
   TURTLE_TOWER,
+  THAP_BUT,
+  FUEL_STATIONS,
   WORLD_CONFIG,
+  planWalkingStreetBarriers,
+  walkingStreetOpen,
   courtPoint,
   roadWidth,
   serviceLots,
@@ -71,8 +80,28 @@ const ISLAND_TREES = [
   [214.5, -288.3],
 ] as const;
 
+// Gốc cây phải cách mọi nhà ≥ 2,5 m (tán không xuyên mái): toạ độ cây viết tay từ bản đồ cũ có thể rơi vào dãy nhà mới
+const houseRings = HANOI_MAP.buildings.filter((b) => !b.glb && !b.hidden3d).map((b) => b.outline);
+function nearHouse(x: number, z: number, r = 2.5) {
+  for (const ring of houseRings) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i]!,
+        b = ring[j]!;
+      if (a.y > z !== b.y > z && x < ((b.x - a.x) * (z - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - a.x - t * dx, z - a.y - t * dy) < r) return true;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+const clearTrees = (list: StreetTreeInstance[]) => list.filter((t) => !nearHouse(t.position[0], t.position[2]));
+
 // Cây Sấu Hà Nội trồng dọc vườn hoa, đảo Ngọc Sơn và 4 sân cổng.
-const STREET_TREES: StreetTreeInstance[] = [
+const STREET_TREES: StreetTreeInstance[] = clearTrees([
   ...ISLAND_TREES.map<StreetTreeInstance>(([x, z], i) => ({
     position: [x, HANOI_SURFACE.greenery, z],
     scale: 0.9 + (i % 4) * 0.06,
@@ -101,7 +130,7 @@ const STREET_TREES: StreetTreeInstance[] = [
       };
     }),
   ]),
-];
+]);
 
 const toTrees = (
   pts: readonly (readonly [number, number])[],
@@ -109,11 +138,13 @@ const toTrees = (
   base: number,
   step = 0.08,
 ): StreetTreeInstance[] =>
-  pts.map(([x, z], i) => ({
-    position: [x, y, z],
-    scale: base + (i % 4) * step,
-    rotationY: i * 1.9,
-  }));
+  clearTrees(
+    pts.map(([x, z], i) => ({
+      position: [x, y, z],
+      scale: base + (i % 4) * step,
+      rotationY: i * 1.9,
+    })),
+  );
 
 /** Cây đúng phong cảnh Hà Nội & Hồ Gươm: Liễu rủ ven hồ, Phượng vĩ đỏ, Bằng lăng tím, Đa cổ thụ, Hoa giấy phố cổ. */
 const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
@@ -249,7 +280,7 @@ function buildDetails() {
       .makeRotationY(THREE.MathUtils.degToRad(gate.angle))
       .setPosition(gate.x, 0, gate.y);
     const floor = HANOI_SURFACE.court;
-    box(0, floor - 0.075, 0, COURT_WIDTH, 0.15, COURT_DEPTH, "#c5b59c");
+    box(0, floor / 2, 0, COURT_WIDTH, floor, COURT_DEPTH, "#c5b59c");
     for (const { x, z, width, depth } of COURT_PLANTERS) {
       box(x, floor + 0.18, z, width, 0.36, depth, "#9b8770");
       box(x, floor + 0.375, z, width - 0.17, 0.04, depth - 0.17, "#637e49");
@@ -328,7 +359,7 @@ function buildDetails() {
   matrix.identity();
   const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi"]);
   for (const { code, x, y } of HANOI_SERVICES) {
-    if (NO_STALL.has(code)) continue;
+    if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
     if (code === "tra_da_ba_tu") {
       // Quầy vách nhà phía sau + dù che + bàn trà đá thấp, phích nước & 4 ghế nhựa
@@ -367,6 +398,56 @@ function buildDetails() {
       for (const sx of [-1.55, 1.55]) box(x + sx, 1.2, y + 1.55, 0.08, 2.2, 0.08, "#586268");
     }
   }
+
+  // Cây xăng & trạm sạc: khu riêng trên lô xoay theo phố (trục z cục bộ = hướng ra phố)
+  for (const lot of HANOI_MAP.lots ?? []) {
+    const fuel = FUEL_STATIONS[lot.id];
+    if (!fuel) continue;
+    matrix.makeRotationY((lot.angle * Math.PI) / 180).setPosition(lot.x, 0, lot.y);
+    const W = lot.w,
+      D = lot.d,
+      top = HANOI_SURFACE.court;
+    box(0, top / 2, 0, W, top, D, "#b9b5aa");
+    // vạch sơn sân + gờ lối vào
+    for (const sx of [-W / 2 + 0.2, W / 2 - 0.2]) box(sx, top + 0.004, 0, 0.12, 0.01, D - 0.4, "#f2efe6");
+    if (fuel === "petrol") {
+      for (const [cx, cz] of [[-4, -3.1], [4, -3.1], [-4, 2.1], [4, 2.1]] as const) box(cx, top + 2.6, cz, 0.3, 5.2, 0.3, "#e4e1d8");
+      box(0, top + 5.3, -0.5, 10.4, 0.36, 7.4, "#f4f2ec");
+      box(0, top + 5.05, -0.5, 10.5, 0.28, 7.5, "#c8342b");
+      for (const ix of [-2.4, 2.4]) {
+        box(ix, top + 0.1, -0.5, 1.1, 0.2, 3.6, "#d3c34a");
+        for (const pz of [-1.4, 0.4]) {
+          box(ix, top + 0.95, pz, 0.72, 1.5, 0.46, "#c8342b");
+          box(ix, top + 1.45, pz + 0.24, 0.5, 0.32, 0.03, "#16212a");
+          box(ix + 0.4, top + 0.9, pz, 0.06, 0.7, 0.06, "#1c1c1c");
+        }
+      }
+      // ki-ốt thu ngân cuối sân + biển giá ở mép phố
+      box(-W / 2 + 2.3, top + 1.5, -D / 2 + 1.7, 3.6, 3, 2.8, "#ece3cf");
+      box(-W / 2 + 2.3, top + 1.3, -D / 2 + 3.12, 2.6, 1.8, 0.05, "#7fb0c4");
+      box(-W / 2 + 2.3, top + 3.1, -D / 2 + 1.7, 3.9, 0.2, 3.1, "#c8342b");
+      box(W / 2 - 1, top + 2.2, D / 2 - 0.9, 0.16, 4.4, 0.16, "#5d5d58");
+      box(W / 2 - 1, top + 3.9, D / 2 - 0.9, 1.3, 1.7, 0.18, "#c8342b");
+      box(W / 2 - 1, top + 3.75, D / 2 - 0.8, 1.0, 1.0, 0.02, "#f4f1ea");
+    } else {
+      for (let k = -1; k <= 1; k++) {
+        const bx = k * 3.2;
+        box(bx, top + 0.006, -0.6, 2.8, 0.012, 5.2, "#3b8f5a");
+        box(bx, top + 0.85, -D / 2 + 0.7, 0.55, 1.7, 0.4, "#2e9c63");
+        box(bx, top + 1.3, -D / 2 + 0.92, 0.36, 0.34, 0.03, "#18242c");
+        box(bx, top + 1.74, -D / 2 + 0.7, 0.55, 0.08, 0.4, "#9ff0c0");
+        box(bx + 0.3, top + 0.7, -D / 2 + 0.85, 0.05, 0.7, 0.05, "#1c1c1c");
+      }
+      for (const [cx, cz] of [[-5, -3.4], [5, -3.4], [-5, 1.8], [5, 1.8]] as const) box(cx, top + 1.8, cz, 0.22, 3.6, 0.22, "#d9d6cf");
+      // mái pin mặt trời nghiêng nhẹ về phía sau
+      box(0, top + 3.7, -0.8, 11, 0.14, 6.2, "#27466b");
+      box(0, top + 3.6, -0.8, 11.2, 0.08, 6.4, "#cfd5db");
+      box(W / 2 - 0.9, top + 1.9, D / 2 - 0.8, 0.14, 3.8, 0.14, "#5d5d58");
+      box(W / 2 - 0.9, top + 3.4, D / 2 - 0.8, 1.2, 1.2, 0.16, "#2e9c63");
+      box(W / 2 - 0.9, top + 3.4, D / 2 - 0.7, 0.5, 0.8, 0.02, "#fff27a");
+    }
+  }
+  matrix.identity();
 
   // Lát đoạn ngõ giữa hai mặt tiền hướng tuyến đi bộ.
   matrix.identity();
@@ -544,11 +625,9 @@ export const HanoiDetails = memo(function HanoiDetails({
   useEffect(() => () => geometry?.dispose(), [geometry]);
   return (
     <>
-      {geometry && (
-        <mesh geometry={geometry}>
-          <meshStandardMaterial vertexColors roughness={0.92} />
-        </mesh>
-      )}
+      <ChunkedMesh geometry={geometry}>
+        <meshStandardMaterial vertexColors roughness={0.92} />
+      </ChunkedMesh>
       {CONVENIENCE_STORES.map((store) => (
         <WalkInConvenienceStore
           key={store.id}
@@ -578,6 +657,11 @@ export const HanoiDetails = memo(function HanoiDetails({
             rotationY={prop.rotationY}
           />
         ))}
+        <ThapBut />
+        <HanoiStreetLife />
+        <HanoiLandmarks />
+        <HanoiSigns />
+        <WalkingStreetBarriers />
         <Landmark
           name="thap_rua"
           position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}
@@ -653,6 +737,99 @@ export const HanoiDetails = memo(function HanoiDetails({
             </group>
           ))}
         </group>
+      ))}
+    </>
+  );
+});
+
+/** Tháp Bút & Đài Nghiên dựng bằng code (thap-but.ts), đặt đúng lối ra cầu Thê Húc. */
+const ThapBut = memo(function ThapBut() {
+  const geometry = useMemo(() => buildThapButGeometry(), []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh
+      geometry={geometry}
+      position={[THAP_BUT.tower.x, HANOI_SURFACE.footway, THAP_BUT.tower.y]}
+      rotation-y={THAP_BUT.rotY}
+      castShadow
+      receiveShadow
+      userData={{ camBlock: true }}
+    >
+      <meshStandardMaterial vertexColors roughness={0.88} />
+    </mesh>
+  );
+});
+
+/** Rào vàng–đen chắn các đường xe dẫn vào phố đi bộ; chỉ dựng khi phố đi bộ đang mở (tối T6 → hết CN). */
+const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
+  const [open, setOpen] = useState(() => walkingStreetOpen());
+  useEffect(() => {
+    const id = setInterval(() => setOpen(walkingStreetOpen()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const geometry = useMemo(() => {
+    if (!open) return null;
+    const parts: THREE.BufferGeometry[] = [];
+    const m = new THREE.Matrix4();
+    const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string) => {
+      const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).applyMatrix4(m).toNonIndexed();
+      const c = new THREE.Color(color);
+      const col = new Float32Array(g.getAttribute("position").count * 3);
+      for (let i = 0; i < col.length; i += 3) c.toArray(col, i);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      g.deleteAttribute("uv");
+      parts.push(g);
+    };
+    for (const b of planWalkingStreetBarriers(roadWidth)) {
+      m.makeRotationY(b.yaw).setPosition(b.x, HANOI_SURFACE.road, b.y);
+      const span = b.w + 0.6;
+      const n = Math.max(4, Math.round(span / 0.6));
+      for (let i = 0; i < n; i++)
+        box(-span / 2 + (i + 0.5) * (span / n), 0.85, 0, span / n - 0.01, 0.26, 0.07, i % 2 ? "#252629" : "#e6b82e");
+      for (const px of [-span / 2 + 0.2, span / 2 - 0.2]) {
+        box(px, 0.5, 0, 0.09, 1.0, 0.09, "#4a4e54");
+        box(px, 0.05, 0, 0.5, 0.1, 0.5, "#3a3d42");
+      }
+      // biển tròn đỏ viền trắng giữa rào
+      box(0, 1.45, 0, 0.7, 0.7, 0.05, "#c8342b");
+      box(0, 1.45, 0.03, 0.5, 0.12, 0.02, "#f4f1ea");
+      box(0, 0.98, 0, 0.06, 0.5, 0.06, "#4a4e54");
+    }
+    return parts.length ? mergeGeometries(parts) : null;
+  }, [open]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  if (!geometry) return null;
+  return (
+    <mesh geometry={geometry} castShadow>
+      <meshStandardMaterial vertexColors roughness={0.7} />
+    </mesh>
+  );
+});
+
+/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện: dựng bằng code đúng hình đáy/lô thật trong HANOI_MAP.landmarks. */
+const HanoiLandmarks = memo(function HanoiLandmarks() {
+  const items = useMemo(
+    () =>
+      (HANOI_MAP.landmarks ?? [])
+        .filter((l) => LANDMARK_BUILDERS[l.id])
+        .map((l) => ({ l, geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d) })),
+    [],
+  );
+  useEffect(() => () => items.forEach((i) => i.geometry.dispose()), [items]);
+  return (
+    <>
+      {items.map(({ l, geometry }) => (
+        <mesh
+          key={l.id}
+          geometry={geometry}
+          position={[l.x, HANOI_SURFACE.ground, l.y]}
+          rotation-y={(l.angle * Math.PI) / 180}
+          castShadow
+          receiveShadow
+          userData={{ camBlock: true }}
+        >
+          <meshStandardMaterial vertexColors roughness={0.85} />
+        </mesh>
       ))}
     </>
   );

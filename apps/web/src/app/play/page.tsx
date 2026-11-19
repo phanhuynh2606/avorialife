@@ -7,7 +7,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, POIS, REST_CONFIG, SHOP_MEALS } from "@avoria/game-config";
+import { calculatePlotUnlockCost, FUEL_STATIONS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
+import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
@@ -38,7 +39,8 @@ const GameCanvas = dynamic(
 
 type Me = {
   player: Omit<Profile, "gold" | "gems"> & {
-    hasBicycle?: boolean;
+    activeVehicle?: VehicleKind | null;
+    vehicles?: VehicleState["vehicles"];
     hasDog?: boolean;
     inCity?: boolean;
     restUntil?: string | null;
@@ -90,9 +92,14 @@ export default function PlayPage() {
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState(false);
-  const [cityPoi, setCityPoi] = useState<"tiem_tien_loi" | "tra_da_ba_tu" | "cong_vien" | "tiem_xe_dap" | "tiem_may" | null>(null);
+  // Ngoài 5 tiệm cố định còn các cây xăng / trạm sạc (mã trong FUEL_STATIONS)
+  const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [cityBusy, setCityBusy] = useState(false);
-  const [hasBicycle, setHasBicycle] = useState(false);
+  const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
+  const [rideSpeed, setRideSpeed] = useState(0);
+  const [ridePushing, setRidePushing] = useState(false);
+  const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
+  const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
   const [hasDog, setHasDog] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [chatPending, setChatPending] = useState(false);
@@ -180,7 +187,7 @@ export default function PlayPage() {
       const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
       setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
-      setHasBicycle(!!me.player.hasBicycle);
+      setVehicleState({ active: me.player.activeVehicle ?? null, vehicles: me.player.vehicles ?? [] });
       setHasDog(!!me.player.hasDog);
       serverInCityRef.current = !!me.player.inCity;
       setProfile({ ...me.player, gold: me.wallet?.gold ?? "0", gems: me.wallet?.gems ?? 0 });
@@ -461,6 +468,15 @@ export default function PlayPage() {
           durationMs: 5000,
         });
       },
+      onVehicleFuel: (ev) => {
+        if (!ev.kind) return;
+        setVehicleState((prev) => ({
+          ...prev,
+          vehicles: prev.vehicles.map((v) =>
+            v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil ?? null } : v,
+          ),
+        }));
+      },
       onPlayerEmote: (ev) => {
         const me = profileRef.current;
         const isMe = !!me?.id && ev.playerId === me.id;
@@ -516,6 +532,9 @@ export default function PlayPage() {
       else if (farmRef.current) sendFarm(farmRef.current);
     }
     if (event.type === "cityMove") {
+      const sp = event.riding ? (event.speed ?? 0) : 0;
+      setRidePushing(!!event.pushing);
+      setRideSpeed((prev) => (Math.abs(prev - sp) > 0.25 || (sp === 0 && prev !== 0) ? sp : prev));
       const prev = lastCityPosRef.current;
       if (!prev || event.x !== prev.x || event.y !== prev.y || !!event.riding !== !!prev.riding) {
         lastCityPosRef.current = { x: event.x, y: event.y, riding: event.riding };
@@ -545,7 +564,8 @@ export default function PlayPage() {
         event.code === "tra_da_ba_tu" ||
         event.code === "cong_vien" ||
         event.code === "tiem_xe_dap" ||
-        event.code === "tiem_may"
+        event.code === "tiem_may" ||
+        event.code in FUEL_STATIONS
       ) {
         setCityPoi(event.code);
         return;
@@ -593,13 +613,40 @@ export default function PlayPage() {
         bridge={bridge}
         place={place === "city" ? "city" : "farm"}
         citySpawn={citySpawn}
-        hasBicycle={hasBicycle}
+        // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
+        vehicle={activeCharging > 0 ? null : vehicleState.active}
+        fuelM={activeVehicle?.fuelM}
         hasDog={!visiting && hasDog}
         appearance={look?.appearance}
         outfit={look?.outfit}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
         selfPlayerId={profile?.id}
       />
+      {place === "city" && (
+        <VehicleGauge
+          speed={rideSpeed}
+          pushing={ridePushing}
+          state={vehicleState}
+          onToast={setToast}
+          onCharged={(kind) => {
+            setVehicleState((prev) => ({
+              ...prev,
+              vehicles: prev.vehicles.map((v) => (v.kind === kind ? { ...v, chargeUntil: null } : v)),
+            }));
+            void refreshAll().catch(() => undefined);
+          }}
+          onSelect={async (kind) => {
+            try {
+              setVehicleState(await api<VehicleState>("v1/city/vehicles/active", {
+                method: "POST",
+                body: JSON.stringify({ kind }),
+              }));
+            } catch (e) {
+              setToast(e instanceof ApiError ? e.message : "Chưa đổi được xe");
+            }
+          }}
+        />
+      )}
       {profile && (
         <Hud
           profile={profile}
@@ -844,37 +891,30 @@ export default function PlayPage() {
               )}
             </div>
           )}
-          {cityPoi === "tiem_xe_dap" && (
-            <div className="gpn-qlist">
-              <p>Xe đạp giúp đi lại nhanh hơn ngoài phố (phím B để lên/xuống xe, mở từ Cấp 6).</p>
-              {hasBicycle ? (
-                <p>✓ Bạn đã có xe đạp! Bấm phím <b>B</b> khi đang ở phố để đạp xe.</p>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={cityBusy}
-                  onClick={async () => {
-                    setCityBusy(true);
-                    try {
-                      await api("v1/city/bicycle/buy", {
-                        method: "POST",
-                        headers: { "Idempotency-Key": crypto.randomUUID() },
-                      });
-                      setToast("✓ Đã mua xe đạp! Bấm phím B để đạp xe ngoài phố");
-                      await refreshAll();
-                      setCityPoi(null);
-                    } catch (e) {
-                      setToast(e instanceof ApiError ? e.message : "Chưa mua được xe đạp");
-                    } finally {
-                      setCityBusy(false);
-                    }
-                  }}
-                >
-                  Mua xe đạp ({REST_CONFIG.bicyclePriceXu} Xu · Lv 6)
-                </button>
-              )}
-            </div>
+          {cityPoi === "tiem_xe_dap" && profile && (
+            <VehicleShop
+              level={profile.level}
+              state={vehicleState}
+              onToast={setToast}
+              onChanged={(next) => {
+                setVehicleState(next);
+                void refreshAll().catch(() => undefined);
+              }}
+            />
+          )}
+          {cityPoi in FUEL_STATIONS && (
+            <FuelStation
+              code={cityPoi}
+              state={vehicleState}
+              onToast={setToast}
+              onRefueled={(kind, fuelM, chargeUntil) => {
+                setVehicleState((prev) => ({
+                  ...prev,
+                  vehicles: prev.vehicles.map((v) => (v.kind === kind ? { ...v, fuelM, chargeUntil } : v)),
+                }));
+                void refreshAll().catch(() => undefined);
+              }}
+            />
           )}
           {cityPoi === "tiem_may" && (
             <div className="gpn-qlist">

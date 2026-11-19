@@ -1,6 +1,7 @@
 // 4 mẫu phương tiện 3D phong vị Hà Nội (Xe đạp · Xe đạp điện · Xe máy · Ô tô mini), dựng bằng makeKit + bánh quay theo vận tốc.
-import { memo, useEffect, useMemo, useRef } from "react";
+import { Suspense, memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { VehicleKind } from "@avoria/game-config";
@@ -24,11 +25,12 @@ const COLORS = {
 
 type P = keyof typeof COLORS;
 
-export const VEHICLE_SEAT_Y: Record<VehicleKind, number> = {
-  bicycle: 0.34,
-  ebike: 0.36,
-  motorbike: 0.4,
-  car: 0.24,
+/** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
+export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
+  bicycle: { y: -0.03, z: -0.2 },
+  ebike: { y: -0.05, z: -0.22 },
+  motorbike: { y: 0.03, z: -0.2 },
+  car: { y: 0.08, z: -0.28 },
 };
 
 interface WheelSpec {
@@ -183,18 +185,22 @@ const BODY_BUILDERS: Record<VehicleKind, () => THREE.BufferGeometry | null> = {
 function Wheel({
   spec,
   speedRef,
+  steerRef,
 }: {
   spec: WheelSpec;
   speedRef: React.MutableRefObject<number>;
+  steerRef?: React.MutableRefObject<number>;
 }) {
+  const steerG = useRef<THREE.Group>(null);
   const ref = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
-    if (ref.current && speedRef.current > 0.05) {
-      ref.current.rotation.x += (speedRef.current / spec.radius) * Math.min(dt, 0.05);
-    }
+    const v = speedRef.current;
+    if (ref.current && Math.abs(v) > 0.05) ref.current.rotation.x += (v / spec.radius) * Math.min(dt, 0.05);
+    if (steerG.current && steerRef) steerG.current.rotation.y = steerAngle(steerRef.current, v);
   });
   return (
-    <group ref={ref} position={spec.pos}>
+    <group ref={steerG} position={spec.pos}>
+    <group ref={ref}>
       <mesh rotation-z={Math.PI / 2} castShadow>
         <cylinderGeometry args={[spec.radius, spec.radius, spec.width, 14]} />
         <meshStandardMaterial color="#25272b" roughness={0.78} />
@@ -209,18 +215,88 @@ function Wheel({
         <meshStandardMaterial color="#585e66" roughness={0.5} />
       </mesh>
     </group>
+    </group>
   );
 }
 
-export const VehicleMesh = memo(function VehicleMesh({
+/**
+ * Xe dựng từ Meshy (đã tách bánh, nén meshopt + WebP): node `wheel_*` quay quanh trục X theo tốc độ.
+ * logo: vị trí/độ nghiêng huy hiệu A trên yếm trước.
+ */
+const MODELS: Partial<
+  Record<
+    VehicleKind,
+    {
+      url: string;
+      wheelRadius: number;
+      logo: { pos: [number, number, number]; tilt: number; size: number };
+      /** node `steer` (tay lái + phuộc + chắn bùn + bánh trước) xoay quanh trục cổ lái này */
+      steerAxis?: [number, number, number];
+    }
+  >
+> = {
+  motorbike: {
+    url: "/models/vehicles/moto_classic.glb",
+    wheelRadius: 0.29,
+    logo: { pos: [0, 0.78, 0.512], tilt: -0.45, size: 0.05 },
+    // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
+    steerAxis: [0, 0.915, -0.403],
+  },
+};
+
+// Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
+const MAX_STEER = 0.5;
+const steerAngle = (steer: number, speed: number) =>
+  steer * MAX_STEER * (1 - Math.min(0.6, Math.abs(speed) / 14));
+
+function GlbVehicle({
   kind,
-  speed = 0,
+  speedRef,
+  steerRef,
 }: {
   kind: VehicleKind;
-  speed?: number;
+  speedRef: React.MutableRefObject<number>;
+  steerRef?: React.MutableRefObject<number>;
 }) {
-  const speedRef = useRef(speed);
-  speedRef.current = speed;
+  const def = MODELS[kind]!;
+  const { scene } = useGLTF(def.url);
+  const logo = useTexture("/brand/logo.webp");
+  logo.colorSpace = THREE.SRGBColorSpace;
+  const { root, wheels, steer } = useMemo(() => {
+    const root = scene.clone(true);
+    const wheels: THREE.Object3D[] = [];
+    root.traverse((o) => {
+      if (o.name.startsWith("wheel")) wheels.push(o);
+      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    });
+    return { root, wheels, steer: root.getObjectByName("steer") ?? null };
+  }, [scene]);
+  const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
+  useFrame((_, dt) => {
+    const v = speedRef.current;
+    if (Math.abs(v) > 0.05) for (const w of wheels) w.rotation.x += (v / def.wheelRadius) * Math.min(dt, 0.05);
+    if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, steerAngle(steerRef?.current ?? 0, v));
+  });
+  return (
+    <group>
+      <primitive object={root} />
+      <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
+        <circleGeometry args={[def.logo.size, 24]} />
+        <meshStandardMaterial map={logo} roughness={0.4} polygonOffset polygonOffsetFactor={-2} />
+      </mesh>
+    </group>
+  );
+}
+
+function ProceduralVehicle({
+  kind,
+  speedRef,
+  steerRef,
+}: {
+  kind: VehicleKind;
+  speedRef: React.MutableRefObject<number>;
+  steerRef?: React.MutableRefObject<number>;
+}) {
   const body = useMemo(() => BODY_BUILDERS[kind](), [kind]);
   useEffect(() => () => body?.dispose(), [body]);
   return (
@@ -231,9 +307,36 @@ export const VehicleMesh = memo(function VehicleMesh({
         </mesh>
       )}
       {WHEEL_SPECS[kind].map((spec, idx) => (
-        <Wheel key={idx} spec={spec} speedRef={speedRef} />
+        <Wheel key={idx} spec={spec} speedRef={speedRef} steerRef={spec.pos[2] > 0 ? steerRef : undefined} />
       ))}
     </group>
+  );
+}
+
+export const VehicleMesh = memo(function VehicleMesh({
+  kind,
+  speed = 0,
+  speedRef: liveSpeed,
+  steerRef,
+}: {
+  kind: VehicleKind;
+  speed?: number;
+  /** -1..1 (dương = rẽ trái), tay lái/bánh trước xoay theo */
+  steerRef?: React.MutableRefObject<number>;
+  /** Tốc độ thật mỗi frame (xe của mình); bỏ trống thì dùng `speed`. */
+  speedRef?: React.MutableRefObject<number>;
+}) {
+  const own = useRef(speed);
+  own.current = speed;
+  const speedRef = liveSpeed ?? own;
+  const fallback = <ProceduralVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} />;
+  // Đang tải GLB thì hiện xe dựng bằng code
+  return MODELS[kind] ? (
+    <Suspense fallback={fallback}>
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} />
+    </Suspense>
+  ) : (
+    fallback
   );
 });
 

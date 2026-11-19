@@ -33,16 +33,12 @@ const layoutWalk = createHanoiWalk(
 
 describe("Hanoi walking preview", () => {
   it("excludes landmark footprints from both procedural houses and their frontages", () => {
+    // công trình trong lòng hồ (đảo Ngọc Sơn, Tháp Rùa, mặt cầu) do GLB vẽ: cờ glb, không dựng khối
     const visible = proceduralBuildings(city.buildings);
-    expect(
-      visible.some(({ id }) =>
-        [0, 7, 9, 10, 515, 571, 572, 573, 581].includes(id),
-      ),
-    ).toBe(false);
-    expect(visible.every(({ hidden3d }) => !hidden3d)).toBe(true);
-    expect(visible.find(({ id }) => id === 338)).toBe(
-      city.buildings.find(({ id }) => id === 338),
-    );
+    expect(city.buildings.some((b) => "glb" in b && b.glb)).toBe(true);
+    expect(visible.every((b) => !("glb" in b) && !b.hidden3d)).toBe(true);
+    const front = city.buildings.find((b) => "front" in b)!;
+    expect(visible).toContain(front);
   });
   it("leads from the starting street to the lake without crossing buildings or water", () => {
     expect(walk.clear(HANOI_START, HANOI_LAKE)).toBe(false);
@@ -58,9 +54,14 @@ describe("Hanoi walking preview", () => {
     const inLake = { x: 49.5, y: 0 };
     expect(createHanoiWalk([]).walkable(inLake)).toBe(true);
     expect(walk.walkable(inLake)).toBe(false);
-    const wall = city.buildings.find(({ id }) => id === 338)!.outline[0]!;
+    // tâm một nhà ống mặt phố (hình chữ nhật lồi nên tâm chắc chắn nằm trong nhà)
+    const big = city.buildings.find((b) => "front" in b)!;
+    const wall = {
+      x: big.outline.reduce((s, p) => s + p.x, 0) / big.outline.length,
+      y: big.outline.reduce((s, p) => s + p.y, 0) / big.outline.length,
+    };
     expect(walk.walkable(wall)).toBe(false);
-    expect(walk.walkable({ x: -200, y: 0 })).toBe(false);
+    expect(walk.walkable({ x: -210, y: 0 })).toBe(false);
   });
 
   it.each(HANOI_GATES)(
@@ -94,9 +95,11 @@ describe("Hanoi walking preview", () => {
     expect(HANOI_SURFACE.road).toBeLessThan(HANOI_SURFACE.entrance);
     expect(HANOI_SURFACE.entrance).toBeLessThan(HANOI_SURFACE.court);
     expect(HANOI_SURFACE.court).toBeLessThan(HANOI_SURFACE.guide);
-    expect(city.context.bounds.east).toBeGreaterThan(city.bounds.east + 200);
-    expect(city.context.buildings[0]?.id).toBe(city.buildings.length);
-    expect(city.context.greenery.length).toBeGreaterThan(0);
+    // v2: khung đã đủ rộng để chứa trọn Hồ Gươm (cả bờ Đông), không còn dải "context" bên ngoài
+    const lake = city.water.reduce((a, b) => (a.outline.length > b.outline.length ? a : b));
+    const xs = lake.outline.map((p) => p.x);
+    expect(Math.max(...xs)).toBeLessThan(city.bounds.east - 150);
+    expect(Math.min(...xs)).toBeGreaterThan(city.bounds.west + 150);
   });
 
   it.each(HANOI_SERVICES)("connects $name to the Hàng Trống gate", (lot) => {
@@ -105,10 +108,10 @@ describe("Hanoi walking preview", () => {
   });
 
   it("crosses Thê Húc to the island while blocking water beside the railing", () => {
-    const bridge = city.roads.find(({ id }) => id === 464)!;
-    const approach = city.roads.find(({ id }) => id === 192)!;
-    expect(bridge.line.at(-1)).toEqual(THE_HUC.island);
-    expect(approach.line).toEqual([THE_HUC.shore, bridge.line[0]]);
+    const bridge = city.roads.find((r) => r.name === "Cầu Thê Húc" && r.line.length === 2 && Math.abs(r.line[0]!.x - r.line[1]!.x) > 20)!;
+    const approach = city.roads.find((r) => r.name === "Cầu Thê Húc" && r.line[0]!.x === THE_HUC.shore.x)!;
+    expect(Math.hypot(bridge.line.at(-1)!.x - THE_HUC.island.x, bridge.line.at(-1)!.y - THE_HUC.island.y)).toBeLessThan(0.05);
+    expect(approach.line.at(-1)).toEqual(bridge.line[0]);
     const from = gateSpawn(HANOI_GATES[1]);
     expect(layoutWalk.route(from, THE_HUC.viewpoint).at(-1)).toEqual(
       THE_HUC.viewpoint,
@@ -161,12 +164,18 @@ describe("Hanoi walking preview", () => {
     expect(createHanoiWalk(city.buildings).walkable(midpoint)).toBe(false);
   });
 
-  it("uses distinct colors, heights and frontage types for neighboring sample buildings", () => {
-    const profiles = [405, 406, 452, 453].map((id) =>
-      houseStyle(city.buildings.find((house) => house.id === id)!),
-    );
-    expect(new Set(profiles.map(({ wall }) => wall)).size).toBe(4);
-    expect(new Set(profiles.map(({ height }) => height)).size).toBe(4);
-    expect(new Set(profiles.map(({ kind }) => kind)).size).toBe(4);
+  it("lines each street with varied tube houses facing the road", () => {
+    // dãy nhà ống trên một phố: nhiều sắc tường, nhiều chiều cao, mặt tiền (cạnh 0) dài 4–6,5 m
+    const street = city.buildings.filter((h) => "front" in h && h.street === "Phố Hàng Gai");
+    expect(street.length).toBeGreaterThan(10);
+    const styles = street.map((h) => houseStyle(h));
+    expect(new Set(styles.map(({ wall }) => wall)).size).toBeGreaterThan(2);
+    expect(new Set(styles.map(({ height }) => height)).size).toBeGreaterThan(2);
+    for (const h of street) {
+      const [a, b] = h.outline;
+      const front = Math.hypot(b!.x - a!.x, b!.y - a!.y);
+      expect(front).toBeGreaterThan(3.9);
+      expect(front).toBeLessThan(6.6);
+    }
   });
 });

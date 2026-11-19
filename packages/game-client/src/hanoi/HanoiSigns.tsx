@@ -1,0 +1,252 @@
+// Biển tên phố kiểu Hà Nội (xanh, chữ trắng) ở góc giao lộ + bia tên công trình biểu tượng.
+// Toàn bộ chữ vẽ vào 1 atlas canvas, mọi biển gộp 1 geometry → 1 draw call cho chữ, 1 cho cột/khung.
+import { memo, useEffect, useMemo } from "react";
+import * as THREE from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import {
+  FUEL_STATIONS,
+  HANOI_MAP,
+  HANOI_SERVICES,
+  HANOI_SURFACE,
+  SIDEWALK_WIDTH,
+  THAP_BUT,
+  THE_HUC,
+  isPedestrianPath,
+  roadWidth,
+  type HanoiPoint as Point,
+} from "@avoria/game-config";
+
+interface Sign {
+  text: string;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  w: number;
+  h: number;
+  plaque: boolean;
+  /** biển hiệu cửa hàng/dịch vụ gắn mặt tiền (đỏ chữ vàng) */
+  shop?: boolean;
+}
+
+const LANDMARK_NAMES: Record<string, string> = {
+  nha_tho_lon: "NHÀ THỜ LỚN HÀ NỘI",
+  mua_roi: "NHÀ HÁT MÚA RỐI THĂNG LONG",
+  buu_dien: "BƯU ĐIỆN HÀ NỘI",
+};
+
+function planSigns(): Sign[] {
+  const out: Sign[] = [];
+  const roads = HANOI_MAP.roads.filter((r) => r.name && !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
+  const ends = new Map<string, { name: string; p: Point }[]>();
+  const key = (p: Point) => `${Math.round(p.x / 3)}:${Math.round(p.y / 3)}`;
+  for (const r of roads) for (const p of [r.line[0]!, r.line.at(-1)!]) (ends.get(key(p)) ?? ends.set(key(p), []).get(key(p))!).push({ name: r.name!, p });
+  const placed: { name: string; x: number; y: number }[] = [];
+  for (const r of roads) {
+    for (const [end, next] of [
+      [r.line[0]!, r.line[1]!],
+      [r.line.at(-1)!, r.line.at(-2)!],
+    ] as const) {
+      // chỉ cắm biển nơi phố này gặp một phố tên khác (giao lộ thật)
+      if (!(ends.get(key(end)) ?? []).some((e) => e.name !== r.name)) continue;
+      const len = Math.hypot(next.x - end.x, next.y - end.y);
+      if (len < 10) continue;
+      const ux = (next.x - end.x) / len,
+        uy = (next.y - end.y) / len;
+      // cột biển đứng ở mép bó vỉa sát lòng đường, không chạm mặt nhà
+      const off = roadWidth(r.kind) / 2 + 0.45;
+      const back = roadWidth(r.kind) / 2 + SIDEWALK_WIDTH + 2.5;
+      const x = end.x + ux * back - uy * off,
+        y = end.y + uy * back + ux * off;
+      if (placed.some((p) => p.name === r.name && Math.hypot(p.x - x, p.y - y) < 60)) continue;
+      placed.push({ name: r.name!, x, y });
+      // mặt biển song song với trục phố để người đi dọc phố đọc được từ giao lộ
+      out.push({ text: r.name!.toUpperCase(), x, z: y, y: HANOI_SURFACE.sidewalk + 2.6, yaw: Math.atan2(ux, uy) + Math.PI / 2, w: 2.2, h: 0.5, plaque: false });
+    }
+  }
+  const plaque = (text: string, p: Point, yaw: number) =>
+    out.push({ text, x: p.x, z: p.y, y: HANOI_SURFACE.sidewalk + 1.05, yaw, w: 3.4, h: 0.9, plaque: true });
+  for (const l of HANOI_MAP.landmarks ?? []) {
+    const name = LANDMARK_NAMES[l.id];
+    if (!name) continue;
+    const a = (l.angle * Math.PI) / 180;
+    const fx = Math.sin(a),
+      fz = Math.cos(a);
+    const edge = l.d / 2 + 2.2;
+    plaque(name, { x: l.x + fx * edge + Math.cos(a) * (l.w / 2 - 2.5), y: l.y + fz * edge - Math.sin(a) * (l.w / 2 - 2.5) }, a);
+  }
+  // Dịch vụ không có công trình riêng chiếm căn nhà mặt phố gần nhất: biển hiệu lớn trên mặt tiền tầng 1
+  const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
+  const SKIP = new Set(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", ...Object.keys(FUEL_STATIONS)]);
+  for (const svc of HANOI_SERVICES) {
+    if (SKIP.has(svc.code)) continue;
+    const name = svc.name.toUpperCase();
+    if (OUTDOOR.has(svc.code)) {
+      plaque(name, { x: svc.x + 1.5, y: svc.y + 1.5 }, 0);
+      continue;
+    }
+    let best: { d: number; h: (typeof HANOI_MAP.buildings)[number] } | null = null;
+    for (const h of HANOI_MAP.buildings) {
+      if (h.front === undefined) continue;
+      const a = h.outline[h.front]!,
+        b = h.outline[h.front + 1]!;
+      const d = Math.hypot((a.x + b.x) / 2 - svc.x, (a.y + b.y) / 2 - svc.y);
+      if (d < 20 && (!best || d < best.d)) best = { d, h };
+    }
+    if (!best) {
+      plaque(name, { x: svc.x + 1.5, y: svc.y + 1.5 }, 0);
+      continue;
+    }
+    const a = best.h.outline[best.h.front!]!,
+      b = best.h.outline[best.h.front! + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len,
+      uy = (b.y - a.y) / len;
+    // pháp tuyến ngoài (ra phố), biển nổi 0,3 m trước mặt tiền ở tầng 1
+    const nx = uy,
+      ny = -ux;
+    out.push({
+      text: name,
+      x: (a.x + b.x) / 2 + nx * 0.3,
+      z: (a.y + b.y) / 2 + ny * 0.3,
+      y: 3.35,
+      yaw: Math.atan2(nx, ny),
+      w: Math.min(len - 0.3, 4.6),
+      h: 0.95,
+      plaque: false,
+      shop: true,
+    });
+    if (svc.code === "van_phong_phuong")
+      out.push({ text: "", x: (a.x + b.x) / 2 + nx * 1.2 + ux * (len / 2 - 0.4), z: (a.y + b.y) / 2 + ny * 1.2 + uy * (len / 2 - 0.4), y: 0, yaw: Math.atan2(nx, ny), w: 0, h: 0, plaque: false });
+  }
+  const tbDir = Math.atan2(0.991, 0.137);
+  plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);
+  plaque("CẦU THÊ HÚC · ĐỀN NGỌC SƠN", { x: THE_HUC.viewpoint.x + 2, y: THE_HUC.viewpoint.y + 3.2 }, tbDir);
+  plaque("HỒ HOÀN KIẾM", { x: 36, y: -8 }, -Math.PI / 2);
+  return out;
+}
+
+// Lưới 3 cột × N hàng, mỗi ô 340×78 px (tỉ lệ ≈ mặt biển 2,2×0,5 m) để chữ không méo; ~80 tên chỉ cao ~2100 px
+const COLS = 3,
+  CW = 340,
+  RH = 78;
+
+function atlas(texts: string[]) {
+  const rows = Math.max(1, Math.ceil(texts.length / COLS));
+  const c = document.createElement("canvas");
+  c.width = COLS * CW;
+  c.height = rows * RH;
+  const g = c.getContext("2d")!;
+  texts.forEach((t, i) => {
+    const x = (i % COLS) * CW,
+      y = Math.floor(i / COLS) * RH;
+    const plaque = t.startsWith("§");
+    const shop = t.startsWith("¤");
+    const text = plaque || shop ? t.slice(1) : t;
+    g.fillStyle = plaque ? "#5c4630" : shop ? "#b3261e" : "#1f5aa6";
+    g.fillRect(x, y, CW, RH);
+    g.strokeStyle = plaque || shop ? "#e2c882" : "#ffffff";
+    g.lineWidth = 4;
+    g.strokeRect(x + 4, y + 4, CW - 8, RH - 8);
+    g.fillStyle = plaque ? "#f3e2b4" : shop ? "#ffd75e" : "#ffffff";
+    let size = 34;
+    g.font = `700 ${size}px "Segoe UI", Arial, sans-serif`;
+    while (g.measureText(text).width > CW - 24 && size > 12) g.font = `700 ${(size -= 1)}px "Segoe UI", Arial, sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, x + CW / 2, y + RH / 2 + 2);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return { tex, rows };
+}
+
+/** toạ độ uv của ô thứ i trong atlas */
+function cellUV(i: number, rows: number, u: number, v: number) {
+  const col = i % COLS,
+    row = Math.floor(i / COLS);
+  return [(col + u) / COLS, 1 - (row + 1 - v) / rows] as const;
+}
+
+export const HanoiSigns = memo(function HanoiSigns() {
+  const built = useMemo(() => {
+    const signs = planSigns();
+    const label = (s: Sign) => (s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
+    const flags = signs.filter((s) => !s.text);
+    const texts = [...new Set(signs.filter((s) => s.text).map(label))];
+    const { tex, rows } = atlas(texts);
+    const faces: THREE.BufferGeometry[] = [];
+    const frame: THREE.BufferGeometry[] = [];
+    const m = new THREE.Matrix4();
+    const tint = (g: THREE.BufferGeometry, color: string) => {
+      const geo = g.index ? g.toNonIndexed() : g;
+      const c = new THREE.Color(color);
+      const col = new Float32Array(geo.getAttribute("position").count * 3);
+      for (let i = 0; i < col.length; i += 3) c.toArray(col, i);
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      geo.deleteAttribute("uv");
+      return geo;
+    };
+    // cột cờ Văn phòng Phường: cán 6 m + lá cờ đỏ sao vàng (vẽ bằng khung vertex color)
+    for (const f of flags) {
+      m.makeRotationY(f.yaw).setPosition(f.x, HANOI_SURFACE.sidewalk, f.z);
+      frame.push(tint(new THREE.CylinderGeometry(0.05, 0.07, 6, 6).translate(0, 3, 0).applyMatrix4(m), "#cfd5db"));
+      frame.push(tint(new THREE.BoxGeometry(1.5, 1.0, 0.03).translate(0.78, 5.4, 0).applyMatrix4(m), "#da251d"));
+      frame.push(tint(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 5).rotateX(Math.PI / 2).translate(0.78, 5.4, 0).applyMatrix4(m), "#ffcd00"));
+    }
+    for (const s of signs) {
+      if (!s.text) continue;
+      const row = texts.indexOf(label(s));
+      m.makeRotationY(s.yaw).setPosition(s.x, s.y, s.z);
+      // 2 mặt biển (trước + sau) dùng cùng 1 dòng atlas
+      for (const back of [false, true]) {
+        const q = new THREE.PlaneGeometry(s.w, s.h);
+        const uv = q.getAttribute("uv");
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, ...cellUV(row, rows, back ? 1 - uv.getX(i) : uv.getX(i), uv.getY(i)));
+        if (back) q.rotateY(Math.PI);
+        q.translate(0, 0, back ? -0.035 : 0.035).applyMatrix4(m);
+        faces.push(q);
+      }
+      frame.push(tint(new THREE.BoxGeometry(s.w + 0.06, s.h + 0.06, 0.06).applyMatrix4(m), s.plaque ? "#3e2f22" : s.shop ? "#e2b84a" : "#e8eef5"));
+      if (s.shop) continue; // biển hiệu treo trên mặt tiền, không cần cột
+      const post = s.plaque ? 0.95 : 2.75;
+      for (const px of s.plaque ? [-s.w / 2 + 0.25, s.w / 2 - 0.25] : [-s.w / 2 - 0.05])
+        frame.push(
+          tint(
+            new THREE.CylinderGeometry(0.05, 0.06, post, 6)
+              .translate(px, -s.h / 2 - post / 2 + (s.plaque ? 0.05 : 0.45), 0)
+              .applyMatrix4(m),
+            s.plaque ? "#3e2f22" : "#5d6168",
+          ),
+        );
+    }
+    return {
+      faces: faces.length ? mergeGeometries(faces) : null,
+      frame: frame.length ? mergeGeometries(frame) : null,
+      tex,
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      built.faces?.dispose();
+      built.frame?.dispose();
+      built.tex.dispose();
+    },
+    [built],
+  );
+  return (
+    <>
+      {built.faces && (
+        <mesh geometry={built.faces}>
+          <meshStandardMaterial map={built.tex} roughness={0.6} emissive="#ffffff" emissiveMap={built.tex} emissiveIntensity={0.12} />
+        </mesh>
+      )}
+      {built.frame && (
+        <mesh geometry={built.frame} castShadow>
+          <meshStandardMaterial vertexColors roughness={0.7} />
+        </mesh>
+      )}
+    </>
+  );
+});

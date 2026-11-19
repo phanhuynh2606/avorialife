@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  FUEL_STATIONS,
   HANOI_MAP,
   HANOI_OFFSET,
   HANOI_PORTALS,
@@ -35,7 +36,8 @@ export type MapMode = "all" | "near";
 
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
-  POIS.map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
+  // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
+  POIS.filter((p) => !(p.code in FUEL_STATIONS)).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
 );
 
 const SHOP_POIS = new Set([
