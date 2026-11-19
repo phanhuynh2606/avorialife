@@ -11,11 +11,15 @@ import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import {
   FARM_NPCS,
+  VEHICLES,
   WORLD_CONFIG,
   isWalkable,
   findCityRoute,
   type EmoteCode,
+  type VehicleKind,
 } from "@avoria/game-config";
+import { BicycleMesh, VEHICLE_SEAT_Y, VehicleMesh } from "./vehicles";
+export { BicycleMesh };
 import {
   Character,
   SAMPLE_LOOKS,
@@ -290,28 +294,6 @@ function findPath(
   }
   return out;
 }
-export function BicycleMesh() {
-  return (
-    <group>
-      <mesh position={[0, 0.28, 0.45]} rotation-y={Math.PI / 2} castShadow>
-        <torusGeometry args={[0.26, 0.04, 6, 16]} />
-        <meshStandardMaterial color="#2b2d30" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.28, -0.45]} rotation-y={Math.PI / 2} castShadow>
-        <torusGeometry args={[0.26, 0.04, 6, 16]} />
-        <meshStandardMaterial color="#2b2d30" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.48, 0]} castShadow>
-        <boxGeometry args={[0.08, 0.08, 0.92]} />
-        <meshStandardMaterial color="#d6453b" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.72, 0.38]} castShadow>
-        <boxGeometry args={[0.45, 0.05, 0.05]} />
-        <meshStandardMaterial color="#c9ced3" roughness={0.4} />
-      </mesh>
-    </group>
-  );
-}
 
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
@@ -325,6 +307,7 @@ export function PlayerController({
   spawn,
   spawnYaw = Math.PI,
   hasBicycle = false,
+  vehicle,
   selfPlayerId,
 }: {
   appearance?: Appearance;
@@ -335,6 +318,7 @@ export function PlayerController({
   spawn?: [number, number];
   spawnYaw?: number;
   hasBicycle?: boolean;
+  vehicle?: VehicleKind | null;
   selfPlayerId?: string;
 }) {
   const city = mode === "city";
@@ -412,6 +396,10 @@ export function PlayerController({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [city, hasBicycle]);
+  useEffect(() => {
+    if (vehicle !== undefined) setRiding(!!vehicle && city);
+  }, [vehicle, city]);
+  const activeVehicle: VehicleKind = vehicle ?? "bicycle";
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
   const [oneShot, setOneShot] = useState<{
@@ -528,6 +516,21 @@ export function PlayerController({
   const controls = useThree(
     (s) => s.controls,
   ) as unknown as CameraControlsImpl | null;
+  // Khi lái xe ngoài phố: khóa xoay camera bằng chuột/chạm để chase-cam bám cố định sau đuôi xe, xuống xe thì mở lại.
+  useEffect(() => {
+    if (!controls || !city || !riding) return;
+    const prevLeft = controls.mouseButtons.left;
+    const prevRight = controls.mouseButtons.right;
+    const prevTouch = controls.touches.one;
+    controls.mouseButtons.left = CameraControlsImpl.ACTION.NONE;
+    controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
+    controls.touches.one = CameraControlsImpl.ACTION.NONE;
+    return () => {
+      controls.mouseButtons.left = prevLeft;
+      controls.mouseButtons.right = prevRight;
+      controls.touches.one = prevTouch;
+    };
+  }, [controls, city, riding]);
   const body = useRef<THREE.Group>(null);
   const playerPos = usePlayerPos();
   const pos = useMemo(
@@ -649,7 +652,7 @@ export function PlayerController({
 
   useFrame((_, dt) => {
     const citySpeed = ridingRef.current
-      ? WORLD_CONFIG.bicycleSpeed * 0.9
+      ? VEHICLES[activeVehicle].speed * 0.9
       : run.current
         ? WORLD_CONFIG.runSpeed * 0.9
         : CITY_SPEED;
@@ -661,14 +664,33 @@ export function PlayerController({
           ? WORLD_CONFIG.runSpeed
           : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
-    for (const k of held.current) {
-      const [x, z] = KEYS[k]!;
-      dir.x += x;
-      dir.z += z;
+    if (city && ridingRef.current && held.current.size > 0) {
+      // Lái xe: W/S tiến-lùi theo hướng đầu xe, A/D đánh lái xoay đầu xe mượt
+      const fwd =
+        (held.current.has("KeyW") || held.current.has("ArrowUp") ? 1 : 0) -
+        (held.current.has("KeyS") || held.current.has("ArrowDown") ? 1 : 0);
+      const turn =
+        (held.current.has("KeyA") || held.current.has("ArrowLeft") ? 1 : 0) -
+        (held.current.has("KeyD") || held.current.has("ArrowRight") ? 1 : 0);
+      const turnRate = activeVehicle === "car" ? 1.85 : 2.45;
+      if (turn !== 0) {
+        const sign = fwd < 0 ? -1 : 1;
+        yaw.current += turn * sign * turnRate * Math.min(dt, 0.05);
+      }
+      if (fwd !== 0) {
+        const scale = fwd < 0 ? -0.45 : 1;
+        dir.set(Math.sin(yaw.current) * scale, 0, Math.cos(yaw.current) * scale);
+      }
+    } else {
+      for (const k of held.current) {
+        const [x, z] = KEYS[k]!;
+        dir.x += x;
+        dir.z += z;
+      }
+      if (dir.lengthSq() > 0)
+        dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
     }
-    if (dir.lengthSq() > 0)
-      dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
-    else if (target.current) {
+    if (dir.lengthSq() === 0 && target.current) {
       dir.subVectors(target.current, pos).setY(0);
       // tới nơi thì dừng luôn, không bước thêm 1 bước lố
       if (dir.length() < 0.1) {
@@ -691,20 +713,28 @@ export function PlayerController({
     const px = pos.x,
       pz = pos.z;
     if (go) {
-      const nx = pos.x + dir.x * step,
-        nz = pos.z + dir.z * step;
-      // đang kẹt trong vật cản (vd. nhà vừa nâng cấp nở ra trùm chỗ đứng): cho đi tự do để thoát ra
-      if (!ok(pos.x, pos.z)) pos.set(nx, 0, nz);
-      // trượt dọc vật cản: thử cả 2 trục, rồi từng trục
-      else if (ok(nx, nz)) pos.set(nx, 0, nz);
-      else if (ok(nx, pos.z)) pos.x = nx;
-      else if (ok(pos.x, nz)) pos.z = nz;
-      else target.current = null;
-      // quay mặt mượt theo hướng đi (~0,15 giây)
-      const want = Math.atan2(dir.x, dir.z);
-      yaw.current +=
-        Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
-        Math.min(1, dt * 10);
+      // Chia bước nhỏ khi chạy xe nhanh để trượt êm qua mép nhà/vỉa hè thay vì khựng cứng
+      const subSteps = step > 0.3 ? Math.ceil(step / 0.25) : 1;
+      const sub = step / subSteps;
+      for (let s = 0; s < subSteps; s++) {
+        const nx = pos.x + dir.x * sub,
+          nz = pos.z + dir.z * sub;
+        if (!ok(pos.x, pos.z)) pos.set(nx, 0, nz);
+        else if (ok(nx, nz)) pos.set(nx, 0, nz);
+        else if (ok(nx, pos.z)) pos.x = nx;
+        else if (ok(pos.x, nz)) pos.z = nz;
+        else {
+          target.current = null;
+          break;
+        }
+      }
+      // Đi bộ hoặc đi tự động theo điểm bấm thì quay mặt theo hướng di chuyển; lái xe phím đã tự xoay bằng A/D
+      if (!(city && ridingRef.current && held.current.size > 0)) {
+        const want = Math.atan2(dir.x, dir.z);
+        yaw.current +=
+          Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
+          Math.min(1, dt * 10);
+      }
     }
     // kẹt (đi ~0,6 giây không nhích được bao nhiêu) thì bỏ target → huỷ bên dưới
     if (walk.current && onRoute(walk.current)) {
@@ -781,7 +811,25 @@ export function PlayerController({
     // phải giữ riêng W đủ lâu (nhân vật đã quay mặt xong theo hướng camera) mới tự xoay: đổi từ đi ngang sang W
     // không làm camera xoay theo yaw còn đang quay dở (rẽ lệch ngoài ý muốn)
     forwardFor.current = onlyForward ? forwardFor.current + dt : 0;
-    if (
+    // Khi lái xe: chase-cam luôn bám mượt sau đuôi xe & giữ góc nhìn cố định thoáng mặt đường
+    if (city && ridingRef.current) {
+      const behind = yaw.current + Math.PI;
+      const az = controls.azimuthAngle;
+      const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
+      const wantPolar = activeVehicle === "car" ? 1.12 : 1.15;
+      controls.rotateTo(
+        az + diff * Math.min(1, dt * 6),
+        controls.polarAngle + (wantPolar - controls.polarAngle) * Math.min(1, dt * 4),
+        false,
+      );
+      const wantDist = activeVehicle === "car" ? 9.5 : 7.5;
+      if (Math.abs(controls.distance - wantDist) > 0.08) {
+        controls.dollyTo(
+          controls.distance + (wantDist - controls.distance) * Math.min(1, dt * 4),
+          false,
+        );
+      }
+    } else if (
       forwardFor.current > CAM.idle &&
       (pos.x !== px || pos.z !== pz) &&
       sinceDrag.current > CAM.idle
@@ -845,7 +893,7 @@ export function PlayerController({
       </mesh>
       <group ref={body}>
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
-        <group position-y={riding ? 0.28 : 0}>
+        <group position-y={riding ? VEHICLE_SEAT_Y[activeVehicle] : 0}>
           <Suspense
             fallback={
               <Character
@@ -877,7 +925,12 @@ export function PlayerController({
             />
           </Suspense>
         </group>
-        {riding && <BicycleMesh />}
+        {riding && (
+          <VehicleMesh
+            kind={activeVehicle}
+            speed={moving ? VEHICLES[activeVehicle].speed : 0}
+          />
+        )}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>

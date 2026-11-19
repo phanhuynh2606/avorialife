@@ -1,4 +1,5 @@
 import { Character, SAMPLE_LOOKS } from "../character";
+import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
@@ -6,11 +7,14 @@ import { memo, Suspense, useEffect, useMemo } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
 import {
+  CONVENIENCE_STORES,
   COURT_DEPTH,
   COURT_PLANTERS,
   COURT_WIDTH,
   GATE_Z,
   HANOI_GATES,
+  HANOI_MAP,
+  HANOI_OFFSET,
   HANOI_SERVICES,
   HANOI_STALLS,
   HANOI_SURFACE,
@@ -19,11 +23,14 @@ import {
   STALL_Z,
   THE_HUC,
   TURTLE_TOWER,
+  WORLD_CONFIG,
   courtPoint,
+  roadWidth,
+  serviceLots,
   type HanoiGate,
 } from "@avoria/game-config";
 
-const LAKE_TREES = [
+const LAKE_WILLOWS = [
   [47, -43],
   [45.5, -33],
   [43.8, -22],
@@ -33,14 +40,6 @@ const LAKE_TREES = [
   [44.0, 29],
   [47.2, 38],
   [49.6, 49],
-  [126, -273],
-  [136, -290],
-  [160, -290],
-  [157.8, -270],
-  [141.5, -256],
-  [130.5, -263.5],
-  [211.7, -270.6],
-  [214.5, -288.3],
   [58, -110],
   [63, -155],
   [74, -205],
@@ -61,15 +60,27 @@ const LAKE_TREES = [
   [56, 95],
 ] as const;
 
+const ISLAND_TREES = [
+  [126, -273],
+  [136, -290],
+  [160, -290],
+  [157.8, -270],
+  [141.5, -256],
+  [130.5, -263.5],
+  [211.7, -270.6],
+  [214.5, -288.3],
+] as const;
+
+// Cây Sấu Hà Nội trồng dọc vườn hoa, đảo Ngọc Sơn và 4 sân cổng.
 const STREET_TREES: StreetTreeInstance[] = [
-  ...LAKE_TREES.map<StreetTreeInstance>(([x, z], i) => ({
+  ...ISLAND_TREES.map<StreetTreeInstance>(([x, z], i) => ({
     position: [x, HANOI_SURFACE.greenery, z],
-    scale: 0.88 + (i % 4) * 0.06,
+    scale: 0.9 + (i % 4) * 0.06,
     rotationY: i * 2.4,
   })),
   ...PARK_TREES.map<StreetTreeInstance>(({ x, y }, i) => ({
     position: [x, HANOI_SURFACE.greenery, y],
-    scale: 0.78 + (i % 4) * 0.07,
+    scale: 0.8 + (i % 4) * 0.07,
     rotationY: i * 2.4,
   })),
   ...HANOI_GATES.flatMap((g) => [
@@ -85,7 +96,7 @@ const STREET_TREES: StreetTreeInstance[] = [
       const p = courtPoint(g, x, GATE_Z - 1.2);
       return {
         position: [p.x, HANOI_SURFACE.ground, p.y],
-        scale: 0.7 + i * 0.07,
+        scale: 0.72 + i * 0.06,
         rotationY: i * 2.4,
       };
     }),
@@ -104,74 +115,39 @@ const toTrees = (
     rotationY: i * 1.9,
   }));
 
-/** Cây từ Nông trại đưa ra trang trí vỉa hè, bãi cỏ, trước quán và tường trống Hà Nội. */
+/** Cây đúng phong cảnh Hà Nội & Hồ Gươm: Liễu rủ ven hồ, Phượng vĩ đỏ, Bằng lăng tím, Đa cổ thụ, Hoa giấy phố cổ. */
 const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
   {
-    kind: "bougainvillea",
-    instances: toTrees(
-      [
-        [-100.3, 123.5],
-        [-103.7, 123.5],
-        [-114.2, 122.8],
-        [-118.2, 122.8],
-        [-127.2, 123.0],
-        [-146.0, 119.5],
-        [-142.0, 119.5],
-        [108.5, 255.0],
-        [118.5, 254.0],
-        [125.5, 254.0],
-      ],
-      HANOI_SURFACE.footway,
-      0.85,
-      0.05,
-    ),
+    kind: "willow",
+    instances: toTrees(LAKE_WILLOWS, HANOI_SURFACE.greenery, 0.92, 0.06),
   },
   {
-    kind: "banyan",
+    kind: "flamboyant",
     instances: toTrees(
       [
-        [-130, 110],
-        [-90, 110],
-        [-160, 80],
-        [-60, -110],
-        [10, -160],
-        [80, 220],
+        [49, -58],
+        [62, 74],
+        [106, 240],
+        [164, 155],
+        [214, -252],
+        [-72, 108],
       ],
       HANOI_SURFACE.greenery,
-      0.75,
+      0.95,
       0.06,
     ),
   },
   {
-    kind: "longan",
+    kind: "banglang",
     instances: toTrees(
       [
-        [-147, 90],
-        [-110, 100],
-        [-100, 80],
-        [-70, 120],
-        [-147, 144],
-        [-111, 144],
-        [-80, 140],
-        [-30, -120],
-        [40, 30],
-      ],
-      HANOI_SURFACE.greenery,
-      0.85,
-      0.07,
-    ),
-  },
-  {
-    kind: "mango",
-    instances: toTrees(
-      [
-        [-170, 70],
-        [-140, 50],
-        [-110, 70],
-        [-75, 108],
-        [0, -150],
-        [40, 60],
-        [170, 270],
+        [-94, 114],
+        [-118, 120],
+        [-144, 104],
+        [-68, -134],
+        [-16, -152],
+        [136, 256],
+        [176, 272],
       ],
       HANOI_SURFACE.greenery,
       0.88,
@@ -179,52 +155,43 @@ const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
     ),
   },
   {
-    kind: "bamboo",
+    kind: "banyan",
     instances: toTrees(
       [
-        [-170, 120],
-        [-150, 70],
-        [-120, 70],
-        [-75, 72],
-        [-70, -130],
-        [10, -100],
-        [10, 150],
-        [70, 160],
-        [110, 230],
-        [180, 270],
+        [148, -264],
+        [80, 232],
+        [-160, 82],
       ],
       HANOI_SURFACE.greenery,
-      0.85,
-      0.07,
+      0.82,
+      0.05,
     ),
   },
   {
-    kind: "banana",
+    kind: "bougainvillea",
     instances: toTrees(
       [
-        [-165, 108],
-        [-160, 118],
-        [-136, 98],
-        [-60, -90],
-        [10, -170],
-        [80, 250],
+        [serviceLots.tra_da_ba_tu[0] - 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
+        [serviceLots.tra_da_ba_tu[0] + 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
+        [serviceLots.nha_van_hoa[0] - 2.0, serviceLots.nha_van_hoa[1] - 0.6],
+        [serviceLots.quang_truong[0] - 4.0, serviceLots.quang_truong[1] - 1.0],
+        [serviceLots.quang_truong[0] + 4.0, serviceLots.quang_truong[1] - 1.0],
       ],
-      HANOI_SURFACE.greenery,
-      0.9,
-      0.06,
+      HANOI_SURFACE.footway,
+      0.82,
+      0.04,
     ),
   },
   {
     kind: "peach",
     instances: toTrees(
       [
-        [-20, -130],
-        [0, -170],
-        [90, 240],
-        [110, 300],
+        [134, -278],
+        [152, -284],
+        [118, 260],
       ],
       HANOI_SURFACE.greenery,
-      0.9,
+      0.88,
       0.05,
     ),
   },
@@ -236,22 +203,20 @@ const CITY_PROPS: {
   size: number;
   rotationY?: number;
 }[] = [
-  // Chợ Trời Hoa Sữa: 3 sạp hoa quả
-  { name: "sap_hoa_qua", position: [-27.5, HANOI_SURFACE.greenery, -144.8], size: 2.35 },
-  { name: "sap_hoa_qua", position: [-24.0, HANOI_SURFACE.greenery, -145.6], size: 2.35 },
-  { name: "sap_hoa_qua", position: [-20.5, HANOI_SURFACE.greenery, -144.8], size: 2.35 },
+  // Chợ Trời Hoa Sữa: 3 sạp hoa quả đặt bám theo lô cho_troi
+  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0] - 3.5, HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 2.8], size: 2.35 },
+  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0], HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 3.6], size: 2.35 },
+  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0] + 3.5, HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 2.8], size: 2.35 },
   // Sạp trái cây đặt ngay cạnh Tiệm Tiện Lợi Cô Mai
-  { name: "sap_hoa_qua", position: [-98.6, HANOI_SURFACE.footway, 124.2], size: 2.05 },
+  { name: "sap_hoa_qua", position: [serviceLots.tiem_tien_loi[0] + 3.4, HANOI_SURFACE.footway, serviceLots.tiem_tien_loi[1] + 0.2], size: 2.05 },
   // Xe nước mía bên Quán Trà Đá Bà Tư & Quán Ăn Vặt
-  { name: "xe_mia", position: [-112.2, HANOI_SURFACE.footway, 123.2], size: 1.75 },
-  { name: "xe_mia", position: [103.5, HANOI_SURFACE.greenery, 254.0], size: 1.75 },
+  { name: "xe_mia", position: [serviceLots.tra_da_ba_tu[0] + 3.2, HANOI_SURFACE.footway, serviceLots.tra_da_ba_tu[1] - 0.3], size: 1.75 },
+  { name: "xe_mia", position: [serviceLots.quan_an_vat[0] - 2.5, HANOI_SURFACE.greenery, serviceLots.quan_an_vat[1] - 1.0], size: 1.75 },
   // Ghế đá công viên, quảng trường & vỉa hè phố Hàng Trống
-  { name: "ghe_da", position: [135, HANOI_SURFACE.footway, 243], size: 1.65, rotationY: 0.4 },
-  { name: "ghe_da", position: [145, HANOI_SURFACE.footway, 243], size: 1.65, rotationY: -0.4 },
-  { name: "ghe_da", position: [145, HANOI_SURFACE.footway, 252], size: 1.65, rotationY: -2.7 },
-  { name: "ghe_da", position: [135, HANOI_SURFACE.greenery, 252], size: 1.65, rotationY: 2.7 },
-  { name: "ghe_da", position: [117, HANOI_SURFACE.greenery, 249], size: 1.65, rotationY: 0.5 },
-  { name: "ghe_da", position: [127, HANOI_SURFACE.greenery, 249], size: 1.65, rotationY: -0.5 },
+  { name: "ghe_da", position: [serviceLots.cong_vien[0] - 4, HANOI_SURFACE.footway, serviceLots.cong_vien[1] - 3], size: 1.65, rotationY: 0.4 },
+  { name: "ghe_da", position: [serviceLots.cong_vien[0] + 4, HANOI_SURFACE.footway, serviceLots.cong_vien[1] - 3], size: 1.65, rotationY: -0.4 },
+  { name: "ghe_da", position: [serviceLots.quang_truong[0] - 5, HANOI_SURFACE.greenery, serviceLots.quang_truong[1] - 4], size: 1.65, rotationY: 0.5 },
+  { name: "ghe_da", position: [serviceLots.quang_truong[0] + 5, HANOI_SURFACE.greenery, serviceLots.quang_truong[1] - 4], size: 1.65, rotationY: -0.5 },
   { name: "ghe_da", position: [-120.2, HANOI_SURFACE.footway, 122.2], size: 1.65, rotationY: 0 },
   { name: "ghe_da", position: [-96.5, HANOI_SURFACE.greenery, 121.5], size: 1.65, rotationY: Math.PI },
 ];
@@ -340,21 +305,6 @@ function buildDetails() {
     }
     box(0, 4.02, GATE_Z, 3.44, 0.52, 0.14, "#722e28");
 
-    for (const stall of HANOI_STALLS) {
-      const x = stall.x;
-      box(x, 0.57, STALL_Z + 0.54, 2.52, 0.94, 0.57, "#78604a");
-      box(x, 1.08, STALL_Z + 0.54, 2.73, 0.11, 0.67, "#bf985e");
-      box(x, 1.28, STALL_Z - 0.69, 2.56, 2.38, 0.15, "#a78055");
-      for (const leg of [-1.24, 1.24])
-        for (const z of [-0.69, 0.73])
-          box(x + leg, 1.22, STALL_Z + z, 0.11, 2.28, 0.11, "#675241");
-      box(x, 2.43, STALL_Z, 2.95, 0.12, 1.85, stall.color, 0.12);
-      box(x, 2.23, STALL_Z + 0.91, 2.92, 0.27, 0.09, stall.color);
-      for (const offset of [-0.82, 0.84]) {
-        box(x + offset, 1.24, STALL_Z + 0.55, 0.52, 0.2, 0.37, "#9b7145");
-        box(x + offset, 1.36, STALL_Z + 0.55, 0.43, 0.1, 0.29, stall.color);
-      }
-    }
     const front = courtPoint(gate, 0, COURT_DEPTH / 2);
     const dx = gate.entrance.x - front.x;
     const dz = gate.entrance.y - front.y;
@@ -376,7 +326,7 @@ function buildDetails() {
   }
 
   matrix.identity();
-  const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau"]);
+  const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi"]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code)) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
@@ -399,16 +349,7 @@ function buildDetails() {
       ] as const)
         add(new THREE.CylinderGeometry(0.16, 0.14, 0.26, 8).translate(tx + dx, 0.22, tz + dz), c);
     } else if (code === "tiem_tien_loi") {
-      // Mái hiên sọc trước nhà #342 + quầy kính hàng hóa + thùng đá lạnh
-      box(x, 2.45, y + 1.35, 4.2, 0.14, 1.5, "#d84c38", -0.22);
-      box(x, 2.48, y + 1.35, 2.0, 0.15, 1.52, "#f0e3c7", -0.22);
-      for (const sx of [-1.85, 1.85]) box(x + sx, 1.25, y + 1.65, 0.09, 2.3, 0.09, "#485258");
-      box(x + 1.45, 0.5, y + 0.55, 1.55, 0.82, 0.68, "#d4c8b2");
-      box(x + 1.45, 1.06, y + 0.55, 1.45, 0.34, 0.56, "#88c2d4");
-      for (const [dx, c] of [[-0.4, "#e05a47"], [0, "#4f94cc"], [0.4, "#e5b83c"]] as const)
-        box(x + 1.45 + dx, 1.06, y + 0.55, 0.22, 0.24, 0.2, c);
-      box(x - 1.5, 0.34, y + 0.35, 0.72, 0.5, 0.48, "#2a72b5");
-      box(x - 1.5, 0.61, y + 0.35, 0.76, 0.07, 0.52, "#e8edf0");
+      // Dựng bằng HanoiConvenienceStore riêng (có mặt kính, biển 24H, kệ hàng & tủ mát).
     } else if (code === "cho_troi") {
       for (const dx of [-4.2, 4.2]) box(x + dx, 1.7, y - 2.4, 0.22, 3.2, 0.22, "#6a4932");
       box(x, 3.25, y - 2.4, 9.2, 0.55, 0.3, "#b8282a");
@@ -437,6 +378,50 @@ function buildDetails() {
     box(x, 0.57, z, 0.49, 0.12, 1.8, "#75553b");
     for (const offset of [-0.65, 0.65])
       box(x, 0.34, z + offset, 0.39, 0.47, 0.11, "#625f55");
+  }
+
+  // Rào chắn vàng-đen tại các giao điểm đường với ranh giới đi bộ của bản đồ (báo rõ hết khu vực).
+  const minX = -HANOI_OFFSET.x;
+  const maxX = WORLD_CONFIG.width - HANOI_OFFSET.x;
+  const minZ = -HANOI_OFFSET.y;
+  const maxZ = WORLD_CONFIG.height - HANOI_OFFSET.y;
+  const placedBarriers: [number, number][] = [];
+  const addBarrier = (x: number, z: number, yaw: number, w: number) => {
+    if (placedBarriers.some(([px, pz]) => Math.hypot(px - x, pz - z) < 5)) return;
+    placedBarriers.push([x, z]);
+    matrix.makeRotationY(yaw).setPosition(x, 0, z);
+    const span = Math.min(8, Math.max(2.6, w));
+    const stripes = Math.max(3, Math.round(span / 0.6));
+    const sw = span / stripes;
+    for (let i = 0; i < stripes; i++) {
+      box(-span / 2 + (i + 0.5) * sw, 0.92, 0, sw - 0.01, 0.24, 0.08, i % 2 ? "#252629" : "#e6b82e");
+    }
+    for (const px of [-span / 2 + 0.25, span / 2 - 0.25]) {
+      box(px, 0.52, 0, 0.1, 1.04, 0.12, "#4a4e54");
+      box(px, 0.08, 0, 0.26, 0.12, 0.42, "#3a3d42");
+    }
+  };
+  for (const road of HANOI_MAP.roads) {
+    const w = roadWidth(road.kind);
+    for (let i = 1; i < road.line.length; i++) {
+      const a = road.line[i - 1]!;
+      const b = road.line[i]!;
+      const edges: [number, number, number][] = [
+        [minX, a.x, b.x],
+        [maxX, a.x, b.x],
+        [minZ, a.y, b.y],
+        [maxZ, a.y, b.y],
+      ];
+      edges.forEach(([bound, v0, v1], idx) => {
+        if ((v0 - bound) * (v1 - bound) > 0 || v0 === v1) return;
+        const t = (bound - v0) / (v1 - v0);
+        const ix = a.x + (b.x - a.x) * t;
+        const iz = a.y + (b.y - a.y) * t;
+        if (ix < minX - 1 || ix > maxX + 1 || iz < minZ - 1 || iz > maxZ + 1) return;
+        const yaw = idx < 2 ? Math.PI / 2 : 0;
+        addBarrier(ix, iz, yaw, w);
+      });
+    }
   }
 
   matrix.makeTranslation(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
@@ -564,6 +549,21 @@ export const HanoiDetails = memo(function HanoiDetails({
           <meshStandardMaterial vertexColors roughness={0.92} />
         </mesh>
       )}
+      {CONVENIENCE_STORES.map((store) => (
+        <WalkInConvenienceStore
+          key={store.id}
+          store={store}
+          floorY={HANOI_SURFACE.footway}
+          sign={
+            <Sign
+              name={store.name}
+              width={5.2}
+              y={store.variant === "old-quarter" ? 2.93 : 3.0}
+              z={store.depth / 2 + 0.27}
+            />
+          }
+        />
+      ))}
       <Suspense fallback={null}>
         <StreetTrees instances={STREET_TREES} />
         {DECOR_TREES.map(({ kind, instances }) => (
@@ -632,16 +632,21 @@ export const HanoiDetails = memo(function HanoiDetails({
             z={GATE_Z + 0.328}
             back={GATE_Z - 0.328}
           />
+          <HanoiGateShops
+            stalls={HANOI_STALLS}
+            floorY={HANOI_SURFACE.court}
+            stallZ={STALL_Z}
+          />
           {HANOI_STALLS.map((stall, vendor) => (
             <group key={stall.name} position-x={stall.x}>
               <Sign
                 name={stall.name}
-                width={1.96}
-                y={2.23}
-                z={STALL_Z + 0.959}
+                width={2.02}
+                y={HANOI_SURFACE.court + 2.45}
+                z={STALL_Z + 0.96}
               />
               {nearbyGate === gate.id && (
-                <group position={[0, HANOI_SURFACE.court + 0.13, STALL_Z]}>
+                <group position={[0, HANOI_SURFACE.court + 0.13, STALL_Z + 1.85]}>
                   <Character {...SAMPLE_LOOKS[vendor + 1]!} action="idle" />
                 </group>
               )}

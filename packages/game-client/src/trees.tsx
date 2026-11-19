@@ -857,6 +857,77 @@ function buildBougainvillea() {
   return finish();
 }
 
+/** Liễu rủ Hồ Gươm: thân nghiêng nhẹ, cành tỏa vòm và nhiều dải lá xanh mướt rủ mềm xuống gần mặt đất/nước. */
+function buildWillow() {
+  const { add, rnd, finish } = makeKit(
+    {
+      bark: "#6e5c4a",
+      core: "#4e7c3e",
+      pointedCards: "#7cb852",
+      drape: "#6ba845",
+    },
+    131,
+  );
+  add("bark", curveTube(v(0, 0, 0), v(0.28, 1.5, 0.12), v(0.45, 3.1, 0.18), 0.24, 0.13, 8, 7), v(0, 0, 0));
+  const id = new THREE.Quaternion();
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.3;
+    const tip = v(0.45 + Math.cos(ang) * 2.1, 3.8 + (i % 2) * 0.45, 0.18 + Math.sin(ang) * 2.1);
+    const mid = v(0.45 + Math.cos(ang) * 1.1, 3.95, 0.18 + Math.sin(ang) * 1.1);
+    add("bark", curveTube(v(0.42, 2.85, 0.16), mid, tip, 0.08, 0.03, 6, 5), v(0, 0, 0));
+    foliage(add, rnd, tip, 1.15, { core: "core", cards: "pointedCards" }, 0.72, 0.9);
+    // Dải lá liễu rủ xuống từ mép tán
+    for (let k = 0; k < 4; k++) {
+      const a2 = ang + (k - 1.5) * 0.35;
+      const top = v(tip.x + Math.cos(a2) * 0.65, tip.y - 0.1, tip.z + Math.sin(a2) * 0.65);
+      const len = 1.65 + (k % 3) * 0.4;
+      const bot = v(top.x + Math.cos(a2) * 0.15, Math.max(0.45, top.y - len), top.z + Math.sin(a2) * 0.15);
+      const ctrl = v((top.x + bot.x) / 2 + Math.cos(a2) * 0.12, (top.y + bot.y) / 2, (top.z + bot.z) / 2 + Math.sin(a2) * 0.12);
+      add("drape", curveTube(top, ctrl, bot, 0.045, 0.015, 5, 4), v(0, 0, 0), id, 0.1);
+    }
+  }
+  foliage(add, rnd, v(0.45, 4.35, 0.18), 1.35, { core: "core", cards: "pointedCards" }, 0.65, 0.9);
+  return finish();
+}
+
+/** Cây hoa phố Hà Nội (Phượng vĩ đỏ / Bằng lăng tím): tán xòe rộng phủ chùm hoa nổi trên đỉnh tán. */
+function buildFloweringStreetTree(opts: {
+  seed: number;
+  trunkH: number;
+  crownR: number;
+  flat: number;
+  bloomColor: string;
+  bloomPart: "hibiscusCards" | "bloomCards";
+}) {
+  const { add, rnd, finish } = makeKit(
+    {
+      bark: "#736152",
+      core: "#3a612c",
+      cards: "#5c9142",
+      [opts.bloomPart]: opts.bloomColor,
+    } as Record<string, string>,
+    opts.seed,
+  );
+  const id = new THREE.Quaternion();
+  add("bark", curveTube(v(0, 0, 0), v(0.08, opts.trunkH * 0.55, 0), v(0, opts.trunkH, 0), 0.25, 0.16, 7, 7), v(0, 0, 0));
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2 + 0.4;
+    const tip = v(Math.cos(ang) * 1.9, opts.trunkH + 1.15 + (i % 2) * 0.3, Math.sin(ang) * 1.9);
+    add("bark", curveTube(v(0, opts.trunkH - 0.25, 0), v(tip.x * 0.5, opts.trunkH + 0.7, tip.z * 0.5), tip, 0.1, 0.04, 5, 5), v(0, 0, 0));
+    foliage(add, rnd, tip, opts.crownR * 0.75, { core: "core", cards: "cards" }, opts.flat, 0.9);
+    // Chùm hoa phủ trên mặt trên từng cụm tán
+    for (let k = 0; k < 7; k++) {
+      const a2 = (k / 7) * Math.PI * 2 + rnd();
+      const rad = opts.crownR * 0.45 * (0.4 + Math.abs(rnd()));
+      const n = v(Math.cos(a2) * 0.5, 0.85, Math.sin(a2) * 0.5).normalize();
+      const p = v(tip.x + Math.cos(a2) * rad, tip.y + opts.crownR * opts.flat * 0.42, tip.z + Math.sin(a2) * rad);
+      add(opts.bloomPart, card(n, 0.62, rnd() * 6.3), p, id, 0.1);
+    }
+  }
+  foliage(add, rnd, v(0, opts.trunkH + 1.55, 0), opts.crownR * 0.85, { core: "core", cards: "cards" }, opts.flat, 0.9);
+  return finish();
+}
+
 const BUILDERS = {
   papaya: buildPapaya,
   banana: buildBanana,
@@ -869,6 +940,25 @@ const BUILDERS = {
   mango: () => buildLeafy({ seed: 71, trunkH: 2.2, trunkR: 0.26, branches: 4, reach: 1.6, crownR: 2.0, flat: 0.75, dark: true }),
   longan: () => buildLeafy({ seed: 83, trunkH: 1.4, trunkR: 0.24, branches: 5, reach: 2.4, crownR: 1.7, flat: 0.55, dark: true }),
   sau: () => buildLeafy({ seed: 97, trunkH: 4.2, trunkR: 0.22, branches: 3, reach: 1.2, crownR: 1.8, flat: 0.8, dark: false }),
+  willow: buildWillow,
+  flamboyant: () =>
+    buildFloweringStreetTree({
+      seed: 149,
+      trunkH: 3.4,
+      crownR: 2.1,
+      flat: 0.52,
+      bloomColor: "#e6432e",
+      bloomPart: "hibiscusCards",
+    }),
+  banglang: () =>
+    buildFloweringStreetTree({
+      seed: 163,
+      trunkH: 3.2,
+      crownR: 1.75,
+      flat: 0.72,
+      bloomColor: "#9c6bd6",
+      bloomPart: "bloomCards",
+    }),
 } as const;
 export type TreeKind = keyof typeof BUILDERS;
 

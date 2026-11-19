@@ -9,12 +9,15 @@ import { HANOI_MAP } from "./hanoi-map";
 import {
   HANOI_GATES,
   COURT_OBSTACLES,
+  STORE_WALL_OBSTACLES,
+  CONVENIENCE_STORES,
   TREE_OBSTACLES,
   serviceLots,
   gateSpawn,
   courtPoint,
   GATE_Z,
   STALL_Z,
+  HANOI_STALLS,
   hanoiFootHeight,
 } from "./hanoi-layout";
 import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
@@ -39,7 +42,12 @@ export const SPAWN_POINT = {
   zoneId: "z1_xom_cho" as const,
 };
 export const HANOI_WALK = createHanoiWalk(
-  [...HANOI_MAP.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
+  [
+    ...HANOI_MAP.buildings,
+    ...COURT_OBSTACLES,
+    ...STORE_WALL_OBSTACLES,
+    ...TREE_OBSTACLES,
+  ],
   HANOI_MAP.water,
 );
 export function zoneAt(p: Point): ZoneId | null {
@@ -74,12 +82,12 @@ export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
   {
     code: "tiem_hat_giong",
     gate: g.id,
-    at: toHanoiWorld(courtPoint(g, -4.8, STALL_Z + 1.5)),
+    at: toHanoiWorld(courtPoint(g, HANOI_STALLS[0].x, STALL_Z + 1.85)),
   },
   {
     code: "tram_thu_mua",
     gate: g.id,
-    at: toHanoiWorld(courtPoint(g, 4.8, STALL_Z + 1.5)),
+    at: toHanoiWorld(courtPoint(g, HANOI_STALLS[1].x, STALL_Z + 1.85)),
   },
 ]);
 export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
@@ -102,9 +110,14 @@ export function isNearPoi(p: Point, code: string): boolean {
   const points =
     code === "cong_xom_vuon"
       ? HANOI_PORTALS.map((v) => v.at)
-      : HANOI_SHOPS.some((v) => v.code === code)
-        ? HANOI_SHOPS.filter((v) => v.code === code).map((v) => v.at)
-        : [poi.at];
+      : code === "tiem_tien_loi"
+        ? [
+            poi.at,
+            ...CONVENIENCE_STORES.map((s) => toHanoiWorld({ x: s.x, y: s.y })),
+          ]
+        : HANOI_SHOPS.some((v) => v.code === code)
+          ? HANOI_SHOPS.filter((v) => v.code === code).map((v) => v.at)
+          : [poi.at];
   return points.some(
     (at) =>
       Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius,

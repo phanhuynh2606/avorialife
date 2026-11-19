@@ -265,7 +265,7 @@ export function PhonePanel({
                             y: WORLD_CONFIG.height / 2,
                           }
                     }
-                    zoom={mapMode === "near" ? 2.5 : 1}
+                    zoom={mapMode === "near" ? 6 : 1}
                     aspect={260 / 185}
                     pos={pos}
                     target={target}

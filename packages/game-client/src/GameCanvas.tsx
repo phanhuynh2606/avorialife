@@ -14,6 +14,7 @@ import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
 import { GatePortal } from "./gatePortal";
+import type { VehicleKind } from "@avoria/game-config";
 import type { Appearance, Outfit } from "./character";
 import {
   memo,
@@ -313,6 +314,7 @@ export const GameCanvas = memo(function GameCanvas({
   place = "farm",
   citySpawn,
   hasBicycle = false,
+  vehicle,
   hasDog = false,
   selfPlayerId,
 }: {
@@ -327,6 +329,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
   hasBicycle?: boolean;
+  vehicle?: VehicleKind | null;
   hasDog?: boolean;
   selfPlayerId?: string;
 }) {
@@ -359,7 +362,7 @@ export const GameCanvas = memo(function GameCanvas({
     <Canvas
       shadows="percentage"
       dpr={Q.dpr}
-      camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 450 }}
+      camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 750 }}
       style={{ background: L.fog }}
       gl={async (props) => {
         const r = new THREE.WebGPURenderer({
@@ -372,9 +375,16 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
-      {/* Sương bắt từ 45 m: vườn hàng xóm và dải phố xa nhạt dần thành bóng xanh xám (phối cảnh khí quyển) */}
+      {/* Ngoài phố rộng 450×772 m: fog dịu 110–380 m vừa trong rõ trong phố & Hồ Gươm vừa làm mềm mép chân trời. */}
       <color attach="background" args={[L.fog]} />
-      <fog attach="fog" args={[L.fog, 45, 240]} />
+      <fog
+        attach="fog"
+        args={[
+          L.fog,
+          place === "city" ? 110 : 65,
+          place === "city" ? 380 : 280,
+        ]}
+      />
       <Sky sun={L.sun} night={L.night} />
       {/* Trời xanh lạnh rọi vùng bóng, nắng ấm từ mặt trời: tách sáng-tối như cảnh thật */}
       <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
@@ -396,6 +406,7 @@ export const GameCanvas = memo(function GameCanvas({
             key="city"
             mode="city"
             hasBicycle={hasBicycle}
+            vehicle={vehicle}
             spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
             appearance={appearance}
             outfit={outfit}

@@ -10,6 +10,8 @@ import {
   HANOI_PORTALS,
   HANOI_SHOPS,
   POIS,
+  VEHICLE_KINDS,
+  VEHICLES,
   gateSpawn,
   toHanoiWorld,
   findCityRoute,
@@ -17,6 +19,7 @@ import {
   WORLD_CONFIG,
   type PoiDef,
   type Point,
+  type VehicleKind,
 } from "@avoria/game-config";
 import { CityMap2D } from "../../../components/CityPoiNav";
 import styles from "./city-lab.module.css";
@@ -68,6 +71,7 @@ export default function CityLab() {
     triangles: 0,
   });
   const [quality, setQuality] = useState<Quality>("Trung");
+  const [vehicle, setVehicle] = useState<VehicleKind | null>(null);
   const [place, setPlace] = useState<"farm" | "city">("city");
   const [gate, setGate] = useState(0);
   const cluster = entrances[gate]!;
@@ -129,6 +133,7 @@ export default function CityLab() {
         forceWebGL={forceWebGL}
         bridge={bridge}
         place={place}
+        vehicle={vehicle}
         citySpawn={cluster.spawn}
       />
       <div className={styles.controls}>
@@ -186,6 +191,27 @@ export default function CityLab() {
         </div>
         {place === "city" && (
           <div className={styles.buttons}>
+            <button
+              type="button"
+              aria-pressed={vehicle === null}
+              onClick={() => setVehicle(null)}
+            >
+              Đi bộ
+            </button>
+            {VEHICLE_KINDS.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={vehicle === kind}
+                onClick={() => setVehicle(kind)}
+              >
+                {VEHICLES[kind].name}
+              </button>
+            ))}
+          </div>
+        )}
+        {place === "city" && (
+          <div className={styles.buttons}>
             {cluster.pois.map((poi) => (
               <button
                 key={poi.code}
@@ -220,7 +246,7 @@ export default function CityLab() {
           <div className={styles.mapImage}>
             <CityMap2D
               center={mapMode === "overview" ? overview : position}
-              zoom={mapMode === "overview" ? 1 : 4}
+              zoom={mapMode === "overview" ? 1 : 14}
               aspect={2.4}
               route={route}
               pos={position}

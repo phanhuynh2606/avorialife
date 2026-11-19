@@ -68,71 +68,100 @@ export function proceduralBuildings(buildings: readonly Polygon[]) {
 const profiles = [
   {
     kind: "stucco",
-    wall: "#c9b28b",
-    roof: "#844638",
-    frames: "#314c43",
-    trim: "#ebd7ac",
+    wall: "#deb86e",
+    roof: "#9c4330",
+    frames: "#2d5841",
+    trim: "#f0e2c2",
   },
   {
     kind: "shophouse",
-    wall: "#9aaba0",
-    roof: "#635c55",
-    frames: "#2c3f45",
-    trim: "#b8c2b1",
+    wall: "#d6a75a",
+    roof: "#8f3f2d",
+    frames: "#2f5744",
+    trim: "#ebd9b4",
   },
   {
     kind: "brick",
-    wall: "#b08067",
-    roof: "#862f25",
-    frames: "#523934",
-    trim: "#dca986",
-  },
-  {
-    kind: "modern",
-    wall: "#c7cbc5",
-    roof: "#778385",
-    frames: "#314850",
-    trim: "#a7acaa",
+    wall: "#c28666",
+    roof: "#8f3426",
+    frames: "#4d352e",
+    trim: "#e5c19e",
   },
   {
     kind: "stucco",
-    wall: "#c69887",
-    roof: "#795144",
-    frames: "#55413c",
-    trim: "#ebd7bb",
+    wall: "#b7c2a4",
+    roof: "#944230",
+    frames: "#2b4f41",
+    trim: "#ebe3cc",
   },
   {
     kind: "shophouse",
-    wall: "#a0a879",
-    roof: "#565d4e",
-    frames: "#385045",
-    trim: "#d4c7a5",
+    wall: "#d8b48e",
+    roof: "#8c4635",
+    frames: "#3c5446",
+    trim: "#f2e5cb",
+  },
+  {
+    kind: "modern",
+    wall: "#cfc9bc",
+    roof: "#757c7a",
+    frames: "#364b50",
+    trim: "#e2ddd1",
   },
 ] as const;
 
-// Mặt đứng dựng theo loại nhà tham chiếu. Chiều cao 5 m lặp lại trong ô dữ liệu là mặc định nguồn.
+// Mặt đứng dựng theo loại nhà phố cổ tham chiếu. Chiều cao 5 m lặp lại trong ô dữ liệu là mặc định nguồn.
 const streetHeights: Record<number, readonly [style: number, height: number]> =
   {
+    261: [0, 7.2],
+    337: [1, 9.6],
+    338: [4, 7.0],
+    340: [2, 6.4],
+    400: [0, 9.4],
+    401: [1, 7.4],
     405: [0, 7.3],
-    406: [1, 10.4],
-    452: [3, 8.5],
-    453: [2, 4.4],
-    454: [4, 10.1],
+    406: [1, 10.2],
+    452: [4, 8.2],
+    453: [2, 5.2],
+    454: [3, 9.8],
   };
+
+/** Khu vực tuyến phố mẫu Hàng Trống & ven bờ Tây: giữ nhà ống thấp tầng 2–3 tầng, không dựng khối cao ốc. */
+export function isOldQuarterSample(house: Polygon) {
+  if (house.id in streetHeights) return true;
+  const p = house.outline[0];
+  return Boolean(p && p.x >= -165 && p.x <= -20 && p.y >= 60 && p.y <= 155);
+}
 
 export function houseStyle(house: Polygon) {
   const hash = Math.imul(house.id, 2654435761) >>> 0;
-  const [style, height] = streetHeights[house.id] ?? [
-    (hash >>> 16) % profiles.length,
+  const oldQuarter = isOldQuarterSample(house);
+  const defaultStyle = (hash >>> 16) % (oldQuarter ? 5 : profiles.length);
+  const rawHeight =
     house.height && house.height !== 5
       ? house.height
-      : [4.4, 6.5, 7.6, 8.8, 10.1][(hash >>> 23) % 5]!,
-  ];
-  return { ...profiles[style]!, height: Math.min(height, 55) };
+      : [4.6, 6.4, 7.4, 8.8, 10.2][(hash >>> 23) % 5]!;
+  const [style, height] = streetHeights[house.id] ?? [defaultStyle, rawHeight];
+  // Giới hạn chiều cao theo khu: phố cổ giữ nhà ống thấp tầng (≤ 11.5 m), ngoài rìa không quá 22 m.
+  const maxH = oldQuarter ? 11.5 : 22;
+  return { ...profiles[style]!, height: Math.min(height, maxH) };
 }
 
 // Hai đường bao dài là cả dãy mặt phố trong ô dữ liệu, chia nhịp sơn theo từng cụm cửa.
 export const frontagePaint: Readonly<Record<number, readonly string[]>> = {
-  405: ["#dba650", "#dba650", "#cc8c63", "#e1c6a0", "#e1c6a0", "#b48165"],
-  406: ["#8b9f97", "#b4b2a0", "#b4b2a0", "#748c82", "#748c82", "#9faaa4"],
+  405: ["#e2b35d", "#d9a24c", "#cf8f63", "#e6cc9e", "#c9b990", "#be8462"],
+  406: ["#b6c2a2", "#dfc07c", "#d6a85a", "#9fb39f", "#e3cba0", "#c79772"],
 };
+
+export const HANOI_SHOP_SIGNS = [
+  { text: "PHỞ BÒ GIA TRUYỀN", bg: "#9c2b24", fg: "#ffe699" },
+  { text: "CÀ PHÊ PHỐ CỔ", bg: "#2e4f3a", fg: "#f7ebd2" },
+  { text: "BÚN CHẢ HÀ NỘI", bg: "#a63a28", fg: "#fff0c2" },
+  { text: "BÁNH CỐM HÀNG THAN", bg: "#2c6142", fg: "#fff2c6" },
+  { text: "TẠP HÓA PHỐ CỔ", bg: "#2b4b75", fg: "#ffffff" },
+  { text: "HIỆU SÁCH CŨ", bg: "#5c3d28", fg: "#f7e2b5" },
+  { text: "TRÀ CHANH VỈA HÈ", bg: "#3a6b3e", fg: "#fff4cc" },
+  { text: "GỐM SỨ BÁT TRÀNG", bg: "#27476e", fg: "#f5e6c4" },
+  { text: "ÁO DÀI HÀ NỘI", bg: "#872936", fg: "#ffe8b0" },
+  { text: "CHÈ BỐN MÙA", bg: "#b55c24", fg: "#fff5d6" },
+] as const;

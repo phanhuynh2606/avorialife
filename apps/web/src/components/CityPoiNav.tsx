@@ -27,6 +27,7 @@ import {
   type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
+import { computeViewBox } from "./city-map-view";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 
 export type MapFilter = "all" | "shop" | "rest" | "service";
@@ -82,24 +83,6 @@ function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
 
-function computeViewBox(
-  centerX: number,
-  centerY: number,
-  zoom: number,
-  aspect: number,
-) {
-  const vw = WORLD_CONFIG.width / zoom;
-  const vh = vw / Math.max(0.6, aspect);
-  const x =
-    vw >= WORLD_CONFIG.width
-      ? WORLD_CONFIG.width / 2 - vw / 2
-      : clamp(centerX - vw / 2, 0, WORLD_CONFIG.width - vw);
-  const y =
-    vh >= WORLD_CONFIG.height
-      ? WORLD_CONFIG.height / 2 - vh / 2
-      : clamp(centerY - vh / 2, 0, WORLD_CONFIG.height - vh);
-  return { x, y, vw, vh };
-}
 
 function routeArrows(points: readonly Point[], spacing: number) {
   const arrows: { x: number; y: number; deg: number }[] = [];
@@ -132,6 +115,7 @@ export function CityMap2D({
   level,
   interactive = false,
   showPoiArt = false,
+  showLabels,
   pinScale = 1,
   pois = POIS,
   extraCourts = [],
@@ -148,6 +132,7 @@ export function CityMap2D({
   level: number;
   interactive?: boolean;
   showPoiArt?: boolean;
+  showLabels?: boolean;
   pinScale?: number;
   pois?: readonly PoiDef[];
   extraCourts?: readonly Rect[];
@@ -241,15 +226,17 @@ export function CityMap2D({
         ))}
       </g>
       {HANOI_PORTALS.map((p) => (
-        <circle key={p.id} cx={p.at.x} cy={p.at.y} r={3} fill="#58c44a" />
+        <circle key={p.id} cx={p.at.x} cy={p.at.y} r={Math.max(2.6, 3.2 * s)} fill="#58c44a" stroke="#183815" strokeWidth={0.9 * s} />
       ))}
-      {HANOI_SHOPS.map((p) => (
+      {zoom >= 4 && HANOI_SHOPS.map((p) => (
         <circle
           key={`${p.gate}:${p.code}`}
           cx={p.at.x}
           cy={p.at.y}
-          r={2}
+          r={Math.max(1.8, 2.4 * s)}
           fill="#f2a93b"
+          stroke="#1f150a"
+          strokeWidth={0.7 * s}
           onClick={() => {
             const poi = POIS.find((v) => v.code === p.code);
             if (poi) onPickPoi?.({ ...poi, at: p.at });
@@ -315,7 +302,16 @@ export function CityMap2D({
           strokeWidth={0.7}
         />
       ))}
-      {pois.map((p) => {
+      {pois
+        .filter(
+          (p) =>
+            zoom >= 4 ||
+            (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
+              p.code !== "cong_xom_vuon" &&
+              !p.code.endsWith(":tiem_hat_giong") &&
+              !p.code.endsWith(":tram_thu_mua")),
+        )
+        .map((p) => {
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
@@ -375,7 +371,7 @@ export function CityMap2D({
                 opacity={locked ? 0.65 : 1}
               />
             )}
-            {interactive && zoom >= 1.6 && !isSel && (
+            {(showLabels ?? (interactive && zoom >= 1.5)) && !isSel && (
               <text
                 x={p.at.x}
                 y={p.at.y + 8.5 * s}
@@ -632,7 +628,7 @@ export function CityPoiNav({
         setZoom(1);
         setPan({ x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 });
       } else {
-        setZoom(2.6);
+        setZoom(6);
         setPan(focus ?? { x: pos.x, y: pos.y });
       }
     },
@@ -641,7 +637,7 @@ export function CityPoiNav({
 
   const changeZoom = (factor: number) => {
     setZoom((z) => {
-      const next = clamp(Number((z * factor).toFixed(2)), 1, 6);
+      const next = clamp(Number((z * factor).toFixed(2)), 1, 16);
       if (next <= 1.05) {
         setFullMode("all");
         setPan({ x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 });
@@ -679,7 +675,7 @@ export function CityPoiNav({
   const focusPoi = (poi: PoiDef) => {
     setSelectedCode(poi.code);
     setFullMode("near");
-    setZoom((z) => Math.max(z, 2.3));
+    setZoom((z) => Math.max(z, 5.5));
     setPan({ x: poi.at.x, y: poi.at.y });
     setDrawerOpen(false);
   };
@@ -696,8 +692,6 @@ export function CityPoiNav({
     }
     return best;
   }, [pos]);
-
-  const scaleMeters = Math.max(10, Math.round(100 / zoom / 5) * 5);
 
   return (
     <>
@@ -754,13 +748,14 @@ export function CityPoiNav({
                             y: WORLD_CONFIG.height / 2,
                           }
                     }
-                    zoom={miniMode === "near" ? 2.9 : 1}
+                    zoom={miniMode === "near" ? 5.5 : 1}
                     aspect={226 / 132}
                     pos={pos}
                     target={target}
                     route={activeRoute}
                     level={level}
-                    showPoiArt
+                    showLabels={miniMode === "near"}
+                    pinScale={0.85}
                   />
                   <button
                     type="button"
@@ -1152,7 +1147,7 @@ export function CityPoiNav({
                     −
                   </button>
                   <span className="cm-ctrl-scale num">
-                    {scaleMeters} m · {zoom.toFixed(1)}×
+                    {zoom.toFixed(1)}×
                   </span>
                 </div>
               </div>

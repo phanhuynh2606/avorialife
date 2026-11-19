@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   HANOI_MAP,
   HANOI_GATES,
+  HANOI_AMBIENT_NPCS,
   HANOI_PORTALS,
   HANOI_SHOPS,
+  HANOI_STALLS,
+  STALL_Z,
   HANOI_WALK,
   POIS,
   SPAWN_POINT,
   WORLD_CONFIG,
   THE_HUC,
+  CONVENIENCE_STORES,
+  serviceLots,
+  hanoiSurfaceAt,
   findCityRoute,
   isWalkable,
   isPathWalkable,
@@ -39,6 +45,18 @@ describe("Hanoi main city", () => {
       const from = toHanoiWorld(gateSpawn(gate));
       const portal = HANOI_PORTALS.find((p) => p.id === gate.id)!;
       expect(portal.at).toEqual(toHanoiWorld(courtPoint(gate, 0, GATE_Z)));
+      const shops = HANOI_SHOPS.filter((shop) => shop.gate === gate.id);
+      expect(shops.map((shop) => shop.at)).toEqual(
+        HANOI_STALLS.map((stall) =>
+          toHanoiWorld(courtPoint(gate, stall.x, STALL_Z + 1.85)),
+        ),
+      );
+      expect(
+        Math.hypot(
+          shops[0]!.at.x - shops[1]!.at.x,
+          shops[0]!.at.y - shops[1]!.at.y,
+        ),
+      ).toBeGreaterThan(10);
       for (const to of [
         portal.at,
         ...HANOI_SHOPS.filter((s) => s.gate === gate.id).map((s) => s.at),
@@ -70,5 +88,57 @@ describe("Hanoi main city", () => {
     expect(hanoiWorldHeight(middle.x, middle.y)).toBeGreaterThan(1);
     expect(isWalkable(toHanoiWorld({ x: 130, y: 0 }))).toBe(false);
     expect(HANOI_WALK.walkable(fromHanoiWorld(a))).toBe(isWalkable(a));
+  });
+  it("places every service lot off carriageways and spaced at least 40 m apart", () => {
+    const entries = Object.entries(serviceLots);
+    for (const [code, [x, y]] of entries) {
+      expect(hanoiSurfaceAt({ x, y }), `${code} surface`).not.toBe("road");
+    }
+    for (let i = 0; i < entries.length; i++) {
+      for (let j = i + 1; j < entries.length; j++) {
+        const [a, [ax, ay]] = entries[i]!;
+        const [b, [bx, by]] = entries[j]!;
+        expect(
+          Math.hypot(ax - bx, ay - by),
+          `${a} <-> ${b}`,
+        ).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
+  it("places every ambient street NPC and patrol route on walkable non-road ground", () => {
+    expect(HANOI_AMBIENT_NPCS.length).toBeGreaterThanOrEqual(15);
+    for (const npc of HANOI_AMBIENT_NPCS) {
+      const start = toHanoiWorld({ x: npc.x, y: npc.y });
+      expect(isWalkable(start), `${npc.id} start`).toBe(true);
+      expect(hanoiSurfaceAt({ x: npc.x, y: npc.y }), `${npc.id} surface`).not.toBe("road");
+      if (npc.patrol) {
+        const endLocal = {
+          x: npc.x + npc.patrol[0],
+          y: npc.y + npc.patrol[1],
+        };
+        const end = toHanoiWorld(endLocal);
+        expect(isPathWalkable(start, end), `${npc.id} patrol`).toBe(true);
+        expect(hanoiSurfaceAt(endLocal), `${npc.id} patrol surface`).not.toBe("road");
+      }
+    }
+  });
+  it("allows walking straight into both convenience store interiors while blocking walls", () => {
+    for (const store of CONVENIENCE_STORES) {
+      const cos = Math.cos(store.rotY);
+      const sin = Math.sin(store.rotY);
+      const local = (lx: number, lz: number) =>
+        toHanoiWorld({
+          x: store.x + lx * cos + lz * sin,
+          y: store.y - lx * sin + lz * cos,
+        });
+      const outside = local(0, store.depth / 2 + 1.4);
+      const inside = local(0, 0);
+      const backWall = local(0, -store.depth / 2 + 0.12);
+      expect(isWalkable(outside), `${store.id} outside`).toBe(true);
+      expect(isWalkable(inside), `${store.id} inside`).toBe(true);
+      expect(isPathWalkable(outside, inside), `${store.id} door entry`).toBe(true);
+      expect(isNearPoi(inside, "tiem_tien_loi"), `${store.id} interaction`).toBe(true);
+      expect(isWalkable(backWall), `${store.id} back wall blocked`).toBe(false);
+    }
   });
 });

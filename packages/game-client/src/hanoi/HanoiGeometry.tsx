@@ -14,8 +14,10 @@ import {
   type HanoiPolygon as Polygon,
 } from "@avoria/game-config";
 import {
+  HANOI_SHOP_SIGNS,
   frontagePaint,
   houseStyle,
+  isOldQuarterSample,
   proceduralBuildings,
   planHanoiFacade,
   facadeIsExposed,
@@ -40,9 +42,19 @@ const walkFrontages = [
   [454, 2],
 ] as const;
 
+interface StreetSignSpec {
+  readonly signIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly rotY: number;
+  readonly width: number;
+}
+
 function frontageGeometry(map: HanoiMap) {
   const parts: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
+  const signs: StreetSignSpec[] = [];
   const signedArea = (ring: Point[]) =>
     ring
       .slice(1)
@@ -208,16 +220,18 @@ function frontageGeometry(map: HanoiMap) {
           );
       }
       if (commercial) {
+        const awningColors = ["#3c7a4c", "#b54c32", "#2f5f8a", "#c27430"] as const;
+        const awning = awningColors[(id + bay) % awningColors.length]!;
         add(
           x,
-          2.55,
-          0.13,
-          door + 0.3,
-          0.29,
-          0.26,
+          2.58,
+          0.14,
+          door + 0.34,
+          0.34,
+          0.24,
           kind === "modern" ? "#606969" : roof,
         );
-        add(x, 2.46, 0.24, door + 0.36, 0.09, 0.43, bay % 2 ? "#bec5ab" : roof);
+        add(x, 2.38, 0.36, door + 0.42, 0.08, 0.64, awning);
         if (detailed)
           for (let slat = 1; slat <= 9; slat++)
             add(x, slat * 0.23, 0.11, door * 0.94, 0.017, 0.02, "#78817c");
@@ -231,6 +245,25 @@ function frontageGeometry(map: HanoiMap) {
           0.15,
           trim,
         );
+      }
+      // Gắn biển hiệu cửa hàng phố cổ trên tuyến phố mẫu (tối đa 1 biển mỗi 2 nhịp để thoáng mắt)
+      if (
+        detailed &&
+        isOldQuarterSample(house) &&
+        balconyClear &&
+        bay % 2 === 0 &&
+        signs.length < 36
+      ) {
+        const yaw = -Math.atan2(dz, dx) + (side > 0 ? 0 : Math.PI);
+        const inset = 0.28;
+        signs.push({
+          signIndex: (id + bay) % HANOI_SHOP_SIGNS.length,
+          x: (a.x + b.x) / 2 + dx * x + dz * side * inset,
+          y: 2.74,
+          z: (a.y + b.y) / 2 + dz * x - dx * side * inset,
+          rotY: yaw,
+          width: Math.min(2.6, Math.max(1.5, bayWidth * 0.72)),
+        });
       }
       for (let floor = 1; floor < stories; floor++) {
         const base = floor * floorHeight;
@@ -324,7 +357,7 @@ function frontageGeometry(map: HanoiMap) {
     }
     if (kind === "brick") add(0, height - 0.05, 0.19, width, 0.16, 0.42, roof);
   }
-  return { solid: merge(parts), glass: merge(glass) };
+  return { solid: merge(parts), glass: merge(glass), signs };
 }
 
 function polygon({ outline, holes }: Polygon) {
@@ -352,7 +385,11 @@ function paintGeometry(geometry: THREE.BufferGeometry, color: string) {
 }
 
 function buildRoof(house: Polygon, height: number, kind: string, roof: string) {
-  if ((kind !== "stucco" && kind !== "brick") || height > 16 || house.minHeight)
+  if (
+    (kind !== "stucco" && kind !== "brick" && kind !== "shophouse") ||
+    height > 14 ||
+    house.minHeight
+  )
     return null;
   const ring = house.outline;
   if (ring.length < 4) return null;
@@ -604,6 +641,7 @@ function build(map: HanoiMap) {
     embankment: embankmentMesh,
     frontages: facades.solid,
     windows: facades.glass,
+    signs: facades.signs,
     grass: merge(
       map.greenery
         .filter(({ kind }) => kind !== "flowerbed")
@@ -639,6 +677,46 @@ function build(map: HanoiMap) {
   };
 }
 
+/** Biển hiệu cửa hàng phố cổ treo trên tuyến phố mẫu, dùng chung 10 texture cache. */
+function StreetSignboards({ signs }: { signs: readonly StreetSignSpec[] }) {
+  const textures = useMemo(() => {
+    return HANOI_SHOP_SIGNS.map(({ text, bg, fg }) => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 112;
+      const g = c.getContext("2d")!;
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 512, 112);
+      g.strokeStyle = fg;
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, 500, 100);
+      g.fillStyle = fg;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "bold 40px 'Be Vietnam Pro', Arial, sans-serif";
+      g.fillText(text, 256, 58, 476);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    });
+  }, []);
+  useEffect(() => () => textures.forEach((t) => t.dispose()), [textures]);
+  return (
+    <>
+      {signs.map((s, idx) => (
+        <mesh
+          key={idx}
+          position={[s.x, s.y, s.z]}
+          rotation-y={s.rotY}
+        >
+          <planeGeometry args={[s.width, s.width * 0.22]} />
+          <meshBasicMaterial map={textures[s.signIndex]!} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
 export const HanoiGeometry = memo(function HanoiGeometry({
   map,
   lighting = false,
@@ -670,7 +748,10 @@ export const HanoiGeometry = memo(function HanoiGeometry({
     [surfaces],
   );
   useEffect(
-    () => () => Object.values(meshes).forEach((mesh) => mesh?.dispose()),
+    () => () =>
+      Object.values(meshes).forEach((mesh) => {
+        if (mesh instanceof THREE.BufferGeometry) mesh.dispose();
+      }),
     [meshes],
   );
   return (
@@ -772,6 +853,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           <meshStandardMaterial vertexColors roughness={0.85} />
         </mesh>
       )}
+      {meshes.signs.length > 0 && <StreetSignboards signs={meshes.signs} />}
     </>
   );
 });

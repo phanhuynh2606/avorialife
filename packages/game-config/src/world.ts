@@ -15,15 +15,59 @@ export interface Point {
 
 export type ZoneId = "z1_xom_cho" | "z2_ben_sen";
 
+export const VEHICLE_KINDS = ["bicycle", "ebike", "motorbike", "car"] as const;
+export type VehicleKind = (typeof VEHICLE_KINDS)[number];
+
+export interface VehicleDef {
+  readonly code: VehicleKind;
+  readonly name: string;
+  readonly unlockLevel: number;
+  /** 0 = tặng miễn phí khi đạt cấp mở khóa. */
+  readonly priceXu: number;
+  /** Tốc độ tối đa ngoài phố (m/s). */
+  readonly speed: number;
+}
+
+export const VEHICLES: Record<VehicleKind, VehicleDef> = {
+  bicycle: {
+    code: "bicycle",
+    name: "Xe đạp",
+    unlockLevel: 5,
+    priceXu: 0,
+    speed: 5.5,
+  },
+  ebike: {
+    code: "ebike",
+    name: "Xe đạp điện",
+    unlockLevel: 10,
+    priceXu: 2500,
+    speed: 7.5,
+  },
+  motorbike: {
+    code: "motorbike",
+    name: "Xe máy",
+    unlockLevel: 16,
+    priceXu: 10000,
+    speed: 10,
+  },
+  car: {
+    code: "car",
+    name: "Ô tô",
+    unlockLevel: 25,
+    priceXu: 45000,
+    speed: 13,
+  },
+};
+
 export const WORLD_CONFIG = {
   width: 600,
   height: 160,
-  // Tốc độ m/s (ADR-033); xe đạp mở Lv 6
+  // Tốc độ m/s (ADR-033); xe đạp tặng ở Lv 5, xe đạp điện/xe máy/ô tô mua tại cửa hàng
   walkSpeed: 1.5,
   // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.
   runSpeed: 3.2,
-  bicycleSpeed: 4,
-  bicycleMinLevel: 6,
+  bicycleSpeed: VEHICLES.bicycle.speed,
+  bicycleMinLevel: VEHICLES.bicycle.unlockLevel,
   // PD-03: điểm dùng hằng ngày ≤ 160 m từ Cổng, mọi POI P1 ≤ 400 m
   dailyMaxDistance: 160,
   poiMaxDistance: 400,

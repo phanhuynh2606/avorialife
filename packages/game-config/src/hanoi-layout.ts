@@ -41,7 +41,7 @@ export const HANOI_GATES = [
 
 export type HanoiGate = (typeof HANOI_GATES)[number];
 
-export const COURT_WIDTH = 14.2;
+export const COURT_WIDTH = 15.2;
 export const COURT_DEPTH = 11.2;
 export const HANOI_SURFACE = {
   ground: 0.02,
@@ -55,9 +55,10 @@ export const HANOI_SURFACE = {
 } as const;
 export const GATE_Z = -4.3;
 export const STALL_Z = -2.5;
+export const STALL_WIDTH = 3.5;
 export const HANOI_STALLS = [
-  { x: -4.8, name: "Mua giống", color: "#456b52" },
-  { x: 4.8, name: "Thu mua nông sản", color: "#ac752f" },
+  { x: -5.3, name: "Mua giống", color: "#456b52" },
+  { x: 5.3, name: "Thu mua nông sản", color: "#ac752f" },
 ] as const;
 export const COURT_PLANTERS = [-5.15, 5.15].map((x) => ({
   x,
@@ -81,7 +82,7 @@ export const PARK_TREES = (
     [212, 262],
     [212, 286],
     [218, 256],
-    [224, 262],
+    [218, 268],
     [229, 237],
     [217, 255],
     [236, -260],
@@ -136,6 +137,9 @@ const authoredPaths = [
 
 const streetSurface = indexHanoiStreets(HANOI_MAP.roads);
 
+/** Trả về loại mặt đất tại tọa độ bản đồ Hà Nội ("road" | "sidewalk" | "footway" | "ground"). */
+export const hanoiSurfaceAt = (p: Point) => streetSurface(p);
+
 export function hanoiFootHeight({ x, y }: Point) {
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
@@ -185,7 +189,7 @@ export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>
     ...HANOI_STALLS.map(({ x }) => ({
       x,
       z: STALL_Z,
-      width: 2.95,
+      width: STALL_WIDTH,
       depth: 1.85,
     })),
     ...COURT_PLANTERS,
@@ -205,23 +209,134 @@ export const TREE_OBSTACLES: Polygon[] = PARK_TREES.map(({ x, y }, index) => ({
   ],
 }));
 
+export const CONVENIENCE_STORES = [
+  {
+    id: "hang-trong",
+    variant: "old-quarter" as const,
+    name: "TIỆM TIỆN LỢI CÔ MAI · 24H",
+    x: -102,
+    y: 125.6,
+    /** Góc quay mặt tiền (+Z local hướng ra phía phố): Math.PI quay về -Z (phố Hàng Trống). */
+    rotY: Math.PI,
+    width: 6.2,
+    depth: 4.0,
+  },
+  {
+    id: "quang-truong",
+    variant: "circle-2f" as const,
+    name: "TIỆM TIỆN LỢI 24H · BỜ NAM",
+    x: 122,
+    y: 246.5,
+    /** Mặt tiền (+Z local) quay thẳng ra Quảng Trường Bờ Nam (+Z). */
+    rotY: 0,
+    width: 6.2,
+    depth: 4.0,
+  },
+] as const;
+
+export type HanoiConvenienceStoreDef = (typeof CONVENIENCE_STORES)[number];
+
+/** Tường bao 3 phía + 2 bên cửa kính (chừa lối cửa rộng 2,0 m ở giữa mặt tiền để bước thẳng vào trong tiệm). */
+export const STORE_WALL_OBSTACLES: Polygon[] = CONVENIENCE_STORES.flatMap(
+  (store, idx) => {
+    const hw = store.width / 2;
+    const hd = store.depth / 2;
+    const t = 0.24;
+    const doorHalf = 1.05;
+    const cos = Math.cos(store.rotY);
+    const sin = Math.sin(store.rotY);
+    const toMap = (lx: number, lz: number): Point => ({
+      x: store.x + lx * cos + lz * sin,
+      y: store.y - lx * sin + lz * cos,
+    });
+    const rect = (
+      id: number,
+      cx: number,
+      cz: number,
+      w: number,
+      d: number,
+    ): Polygon => ({
+      id,
+      outline: [
+        toMap(cx - w / 2, cz - d / 2),
+        toMap(cx + w / 2, cz - d / 2),
+        toMap(cx + w / 2, cz + d / 2),
+        toMap(cx - w / 2, cz + d / 2),
+        toMap(cx - w / 2, cz - d / 2),
+      ],
+    });
+    const frontSegW = hw - doorHalf;
+    const baseId = -200 - idx * 10;
+    return [
+      // Tường hậu, tường trái, tường phải
+      rect(baseId, 0, -hd + t / 2, store.width, t),
+      rect(baseId - 1, -hw + t / 2, 0, t, store.depth),
+      rect(baseId - 2, hw - t / 2, 0, t, store.depth),
+      // Hai mảng vách kính mặt tiền chừa cửa trượt rộng 2,1 m ở giữa
+      rect(baseId - 3, -doorHalf - frontSegW / 2, hd - t / 2, frontSegW, t),
+      rect(baseId - 4, doorHalf + frontSegW / 2, hd - t / 2, frontSegW, t),
+    ];
+  },
+);
+
 export const TURTLE_TOWER = { x: 134.3, y: 42.1, name: "Tháp Rùa" };
 export const NGOC_SON = { x: 144, y: -275, name: "Đền Ngọc Sơn" };
 
-// Lô dự kiến của công trình game. Tên địa danh thật và điểm dịch vụ giữ nhãn riêng.
+// Lô dịch vụ rải đều 4 hướng quanh Hồ Gươm (mọi cặp cách nhau ≥ 40 m, đứng trên vỉa hè/lối đi bộ/sân, không đứng giữa lòng đường).
 export const serviceLots = {
+  // Khu Phố Cổ Tây (Hàng Trống – Nhà Thờ – Tây Nam)
   tiem_tien_loi: [-102, 124],
-  tra_da_ba_tu: [-116, 123.5],
-  cho_troi: [-24, -142],
-  thu_y: [-10, -148],
-  nha_van_hoa: [-125.5, 123.5],
-  quang_truong: [122, 254],
-  tiem_may: [-11, -135],
-  tiem_xe_dap: [-25, -155],
-  van_phong_phuong: [-144, 120],
-  khu_tro_choi: [101, 243],
-  quan_an_vat: [106, 255],
-  cong_vien: [140, 247],
-  khu_cau_ca: [40, 11],
-  ben_tau: [42, 17],
+  tra_da_ba_tu: [-141, 98],
+  nha_van_hoa: [-138, 198],
+  van_phong_phuong: [-135, -18],
+  // Khu Phố Bắc (Chợ Trời – Phố Cổ Bắc – Bắc Hồ Gươm)
+  cho_troi: [-25, -143],
+  tiem_xe_dap: [-102, -198],
+  tiem_may: [-81, -278],
+  thu_y: [32, -244],
+  // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
+  khu_cau_ca: [41, -35],
+  ben_tau: [35, 67],
+  // Bờ Đông & Bờ Nam Hồ Gươm (Khu vui chơi – Công viên – Quảng trường – Ăn vặt)
+  khu_tro_choi: [238, -183],
+  cong_vien: [172, 284],
+  quang_truong: [112, 265],
+  quan_an_vat: [25, 284],
 } as const satisfies Partial<Record<string, readonly [number, number]>>;
+
+export interface HanoiAmbientNpc {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string;
+  readonly x: number;
+  readonly y: number;
+  readonly facing: number;
+  readonly look: number;
+  readonly patrol?: readonly [number, number];
+}
+
+// Người dân địa phương rải dọc vỉa hè, phố đi bộ và công viên (không đứng giữa lòng đường).
+export const HANOI_AMBIENT_NPCS: readonly HanoiAmbientNpc[] = [
+  // Tuyến phố mẫu Hàng Trống & ngõ nối ra bờ hồ
+  { id: "dan_hang_trong_1", name: "Cô Hạnh", role: "Người dân Hàng Trống", x: -64, y: 116, facing: 1.2, look: 0, patrol: [6, -2.2] },
+  { id: "dan_hang_trong_2", name: "Bác Minh", role: "Dạo phố cổ", x: -45, y: 109, facing: -1.8, look: 1, patrol: [-6, 2.2] },
+  { id: "dan_hang_trong_3", name: "Chị Lan", role: "Đi chợ sáng", x: -86, y: 116, facing: 0.4, look: 2 },
+  // Bờ Tây Hồ Gươm (phố đi bộ ven hồ)
+  { id: "dan_bo_tay_1", name: "Ông Hòa", role: "Tập thể dục", x: 38, y: -24, facing: 0.1, look: 1 },
+  { id: "dan_bo_tay_2", name: "Bạn Thảo", role: "Chụp ảnh Hồ Gươm", x: 45.8, y: -6, facing: 1.5, look: 0 },
+  { id: "dan_bo_tay_3", name: "Chú Dũng", role: "Hóng gió hồ", x: 46, y: 28, facing: 1.4, look: 3, patrol: [2, 6] },
+  { id: "dan_bo_tay_4", name: "Cô Nga", role: "Dạo bờ hồ", x: 51.5, y: 46, facing: -0.8, look: 2 },
+  // Khu Cổng Bắc (vỉa hè)
+  { id: "dan_cong_bac_1", name: "Anh Tuấn", role: "Cư dân phố Bắc", x: -66, y: -142, facing: 0.8, look: 3 },
+  // Khu vực Cầu Thê Húc & Đền Ngọc Sơn
+  { id: "dan_ngoc_son_1", name: "Ông Thành", role: "Khách vãn cảnh", x: 216, y: -276, facing: -1.4, look: 1 },
+  { id: "dan_ngoc_son_2", name: "Bạn Vy", role: "Du khách", x: 162.5, y: -282.5, facing: 1.5, look: 0 },
+  // Bờ Đông & Cổng Đông Hồ (vỉa hè)
+  { id: "dan_cong_dong_1", name: "Chị Hương", role: "Cư dân Đông Hồ", x: 242, y: 250, facing: -1.6, look: 0 },
+  { id: "dan_cong_dong_2", name: "Anh Khoa", role: "Chạy bộ ven hồ", x: 212, y: 256, facing: -1.5, look: 3 },
+  // Công viên & Quảng trường Bờ Nam
+  { id: "dan_cong_vien_1", name: "Bác Sơn", role: "Ngồi ghế đá", x: 136, y: 245, facing: 0.6, look: 1 },
+  { id: "dan_cong_vien_2", name: "Bạn Nam", role: "Khách vãn cảnh", x: 98, y: 250, facing: -0.5, look: 3 },
+  // Khu Cổng Nam (vỉa hè)
+  { id: "dan_cong_nam_1", name: "Cô Trang", role: "Cư dân phố Nam", x: -39, y: 344, facing: 0.3, look: 2 },
+];
