@@ -17,6 +17,12 @@ import {
 } from "@avoria/game-config";
 import {
   HANOI_SHOP_SIGNS,
+  HOUSE_PALETTE,
+  OPEN_SHOP,
+  frontFrame,
+  hasFlatRoof,
+  houseHash,
+  isOpenShop,
   frontagePaint,
   houseStyle,
   isOldQuarterSample,
@@ -165,6 +171,29 @@ function frontageGeometry(map: HanoiMap) {
     } = planHanoiFacade(height, width, kind);
     const balconyClear = facadeIsExposed(house, edge, map.buildings, 0.72);
     const commercial = kind === "shophouse" || kind === "modern";
+    const open = house.front === edge && isOpenShop(house);
+    if (open) {
+      // Tầng trệt mở: nhìn vào thấy tường hậu sáng ấm, quầy, kệ hàng, đèn tuýp; ngoài có 2 trụ, cửa cuốn kéo nửa, mái bạt sọc
+      const R = OPEN_SHOP.recess,
+        G = OPEN_SHOP.groundHeight;
+      const warm = ["#f3dfb4", "#efe3c8", "#e9d2a6"][Math.floor(houseHash(house, 4) * 3)]!;
+      add(0, G / 2, -R + 0.06, width, G - 0.1, 0.06, warm);
+      add(0, 0.02, -R / 2, width, 0.04, R, "#b9a58c");
+      add(0, 0.55, -R + 0.9, width * 0.6, 1.1, 0.55, "#7b5a3c");
+      add(0, 1.12, -R + 0.9, width * 0.62, 0.05, 0.6, "#d8d2c4");
+      for (const sx of [-1, 1]) add(sx * (width / 2 - 0.55), 1.1, -R + 0.32, 0.9, 2.0, 0.4, "#8c7a64");
+      for (let lv = 0; lv < 3; lv++)
+        for (const sx of [-1, 1])
+          add(sx * (width / 2 - 0.55), 0.55 + lv * 0.6, -R + 0.55, 0.8, 0.22, 0.15, HOUSE_PALETTE.sign[(house.id + lv + sx + 2) % 6]!);
+      add(0, G - 0.12, -R / 2, width * 0.5, 0.05, 0.09, "#fff6da", "glass");
+      for (const sx of [-1, 1]) add(sx * (width / 2 - 0.14), G / 2, -0.05, 0.28, G, 0.3, trim);
+      add(0, G - 0.45, 0.02, width - 0.56, 0.7, 0.06, "#7d8487");
+      add(0, G - 0.06, 0.12, width - 0.4, 0.22, 0.32, "#6b7173");
+      const stripe = ["#2f6fb0", "#c0392b", "#1e8e5a"][Math.floor(houseHash(house, 5) * 3)]!;
+      const n = Math.max(4, Math.round(width / 0.5));
+      for (let i = 0; i < n; i++)
+        add(-width / 2 + (i + 0.5) * (width / n), G + 0.05, 0.6, width / n - 0.01, 0.04, 1.2, i % 2 ? "#f4f1ea" : stripe);
+    }
     add(0, 0.14, 0.03, width, 0.25, 0.08, "#817469");
     add(0, height - 0.11, 0.09, width, 0.17, 0.25, trim);
     for (let bay = 0; bay < bays; bay++) {
@@ -181,8 +210,10 @@ function frontageGeometry(map: HanoiMap) {
           paint[bay % paint.length]!,
         );
       const door = bayWidth * (commercial ? 0.71 : 0.43);
-      add(x, 1.2, 0.04, door + 0.16, 2.4, 0.08, trim);
-      add(x, 1.15, 0.085, door, 2.3, 0.04, commercial ? "#69746f" : frames);
+      if (!open) {
+        add(x, 1.2, 0.04, door + 0.16, 2.4, 0.08, trim);
+        add(x, 1.15, 0.085, door, 2.3, 0.04, commercial ? "#69746f" : frames);
+      }
       if (detailed && balconyClear && !commercial) {
         add(
           x,
@@ -204,7 +235,7 @@ function frontageGeometry(map: HanoiMap) {
             frames,
           );
       }
-      if (commercial) {
+      if (commercial && !open) {
         const awningColors = ["#3c7a4c", "#b54c32", "#2f5f8a", "#c27430"] as const;
         const awning = awningColors[(id + bay) % awningColors.length]!;
         add(
@@ -335,12 +366,31 @@ function frontageGeometry(map: HanoiMap) {
               );
             }
           }
+          // chuồng cọp sắt hộp bao quanh ban công (≈35% số tầng có ban công)
+          if (detailed && houseHash(house, 10 + floor * 3 + bay) < 0.35) {
+            const bw = bayWidth * 0.82;
+            for (let k = 0; k <= 8; k++) add(x - bw / 2 + (k * bw) / 8, base + 1.1, 0.62, 0.03, 1.9, 0.03, "#3b3f41");
+            for (const hy of [0.3, 1.1, 2.0]) add(x, base + hy, 0.62, bw, 0.035, 0.035, "#3b3f41");
+            add(x, base + 2.05, 0.35, bw, 0.03, 0.6, "#3b3f41");
+          }
         } else if (kind === "modern") {
           add(x, base + 0.12, 0.11, bayWidth - 0.035, 0.14, 0.25, trim);
+        } else if (detailed && houseHash(house, 30 + floor * 5 + bay) < 0.5) {
+          // cục nóng máy lạnh treo cạnh cửa sổ ở tầng không có ban công
+          add(x + bayWidth * 0.32, base + 0.45, 0.2, 0.75, 0.5, 0.32, "#d9dcd8");
+          add(x + bayWidth * 0.32, base + 0.45, 0.37, 0.4, 0.4, 0.02, "#7d8285");
         }
       }
     }
     if (kind === "brick") add(0, height - 0.05, 0.19, width, 0.16, 0.42, roof);
+    if (house.front === edge && commercial && stories >= 3 && houseHash(house, 6) < 0.45) {
+      // biển vẫy: tấm đứng nhô 0,9 m ra phố ở tầng 2, nhìn dọc phố thấy cả dãy biển
+      const col = HOUSE_PALETTE.sign[Math.floor(houseHash(house, 7) * 6)]!;
+      const sx = width / 2 - 0.35;
+      add(sx, floorHeight + 1.6, 0.6, 0.08, 1.7, 0.9, col);
+      add(sx, floorHeight + 1.6, 0.6, 0.1, 1.45, 0.06, "#f4f1ea");
+      add(sx, floorHeight + 2.5, 0.3, 0.06, 0.06, 0.6, "#3b3f41");
+    }
   }
   return { solid: merge(parts), glass: merge(glass), signs };
 }
@@ -506,31 +556,95 @@ function wallContactGeometry(houses: readonly Polygon[]) {
   return g;
 }
 
-function build(map: HanoiMap) {
+/** Sân thượng mái bằng: lan can bao, + bồn nước inox / mái tôn che sân phơi / giàn hoa giấy (băm theo căn). */
+function rooftop(house: Polygon, height: number, wall: string) {
+  const out: THREE.BufferGeometry[] = [];
+  const f = frontFrame(house);
+  const depthEdge = house.outline[(house.front ?? 0) + 2]!;
+  const depth = Math.hypot(depthEdge.x - f.b.x, depthEdge.y - f.b.y);
+  const yaw = Math.atan2(f.nx, f.ny);
+  // tâm mái + khung cục bộ: x dọc mặt tiền, z hướng ra phố
+  const cx = (f.a.x + f.b.x) / 2 - f.nx * depth * 0.5,
+    cz = (f.a.y + f.b.y) / 2 - f.ny * depth * 0.5;
+  const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(cx, height, cz);
+  const put = (g: THREE.BufferGeometry, color: string) =>
+    out.push(paintGeometry((g.index ? g.toNonIndexed() : g).applyMatrix4(m), color));
+  const W = f.len,
+    D = depth;
+  const parapet = new THREE.Color(wall).multiplyScalar(0.92).getStyle();
+  for (const [x, z, w, d] of [
+    [0, D / 2 - 0.08, W, 0.16],
+    [0, -D / 2 + 0.08, W, 0.16],
+    [-W / 2 + 0.08, 0, 0.16, D],
+    [W / 2 - 0.08, 0, 0.16, D],
+  ] as const)
+    put(new THREE.BoxGeometry(w, 0.9, d).translate(x, 0.45, z), parapet);
+  const r = houseHash(house, 3);
+  if (r < 0.45) {
+    // bồn nước inox nằm ngang trên chân đế
+    put(new THREE.BoxGeometry(1.2, 0.5, 0.9).translate(-W / 4, 0.25, -D / 4), "#8d8a82");
+    put(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 14).rotateZ(Math.PI / 2).translate(-W / 4, 0.95, -D / 4), "#d5dadf");
+  }
+  if (r > 0.35 && r < 0.75) {
+    // mái tôn nghiêng che sân phơi trên 4 cột sắt
+    for (const [x, z] of [[-W / 2 + 0.4, -D / 2 + 0.4], [W / 2 - 0.4, -D / 2 + 0.4], [-W / 2 + 0.4, -D / 2 + 4], [W / 2 - 0.4, -D / 2 + 4]] as const)
+      put(new THREE.BoxGeometry(0.08, 2.4, 0.08).translate(x, 1.2, z), "#555a5e");
+    put(new THREE.BoxGeometry(W - 0.4, 0.06, 4.2).rotateX(0.12).translate(0, 2.45, -D / 2 + 2.2), "#8f9aa0");
+  }
+  if (r > 0.7) {
+    // giàn hoa giấy + chậu cây sát lan can mặt tiền
+    for (let i = 0; i < 4; i++) {
+      const x = -W / 2 + 0.6 + (i * (W - 1.2)) / 3;
+      put(new THREE.BoxGeometry(0.4, 0.35, 0.4).translate(x, 0.18, D / 2 - 0.5), "#a86647");
+      put(new THREE.IcosahedronGeometry(0.42, 0).scale(1, 0.8, 1).translate(x, 0.75, D / 2 - 0.5), i % 2 ? "#c2327a" : "#4f8a3a");
+    }
+  }
+  return out;
+}
+
+export function buildHanoiMeshes(map: HanoiMap) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
-  for (const house of visibleBuildings) {
-    const { height, wall, roof, kind } = houseStyle(house);
-    const minHeight = house.minHeight ?? 0;
-    const depth = Math.max(0.2, height - minHeight);
-    const base = minHeight || -0.12;
-    const shape = new THREE.ExtrudeGeometry(polygon(house), {
-      depth: depth + (minHeight ? 0 : 0.12),
-      bevelEnabled: false,
-    })
+  // khối đùn + tô màu: mái/đáy theo màu mái, tường tối dần sát đất (AO giả 28%) để nhà "đứng" xuống mặt đường
+  const block = (poly: Polygon, from: number, to: number, wall: string, roof: string) => {
+    const shape = new THREE.ExtrudeGeometry(polygon(poly), { depth: Math.max(0.2, to - from), bevelEnabled: false })
       .rotateX(-Math.PI / 2)
-      .translate(0, base, 0);
-    const normal = shape.getAttribute("normal");
+      .translate(0, from, 0);
+    const normal = shape.getAttribute("normal"),
+      position = shape.getAttribute("position");
     const colors = new Float32Array(normal.count * 3);
-    const side = new THREE.Color(wall);
-    const top = new THREE.Color(roof);
-    for (let index = 0; index < normal.count; index++) {
-      (normal.getY(index) > 0.5 ? top : side).toArray(colors, index * 3);
+    const side = new THREE.Color(wall),
+      top = new THREE.Color(roof),
+      c = new THREE.Color();
+    for (let i = 0; i < normal.count; i++) {
+      if (Math.abs(normal.getY(i)) > 0.5) c.copy(top);
+      else c.copy(side).multiplyScalar(0.72 + 0.28 * Math.min(1, Math.max(0, position.getY(i) / 1.4)));
+      c.toArray(colors, i * 3);
     }
     shape.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     buildings.push(shape);
-    const pitched = buildRoof(house, height, kind, roof);
-    if (pitched) buildings.push(pitched);
+  };
+  for (const house of visibleBuildings) {
+    const { height, wall, roof, kind } = houseStyle(house);
+    const minHeight = house.minHeight ?? 0;
+    const base = minHeight || -0.12;
+    if (isOpenShop(house)) {
+      // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
+      const f = frontFrame(house);
+      const k = house.front!;
+      const outline = house.outline.map((p, i) =>
+        i === k || i === k + 1 || (k === 0 && i === house.outline.length - 1)
+          ? { x: p.x - f.nx * OPEN_SHOP.recess, y: p.y - f.ny * OPEN_SHOP.recess }
+          : p,
+      );
+      block({ ...house, outline }, base, OPEN_SHOP.groundHeight, wall, roof);
+      block(house, OPEN_SHOP.groundHeight, height, wall, roof);
+    } else block(house, base, height, wall, roof);
+    if (hasFlatRoof(house)) buildings.push(...rooftop(house, height, wall));
+    else {
+      const pitched = buildRoof(house, height, kind, roof);
+      if (pitched) buildings.push(pitched);
+    }
   }
   const ramps = HANOI_GATES.map((g) =>
     streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2),
@@ -760,7 +874,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   lighting?: boolean;
 }) {
   const meshes = useMemo(() => {
-    const built = build(map);
+    const built = buildHanoiMeshes(map);
     if (built.grass) surfaceUV(built.grass);
     return built;
   }, [map]);

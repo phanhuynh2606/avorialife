@@ -107,8 +107,43 @@ const profiles = [
   },
 ] as const;
 
-// Sắc tường lệch nhẹ theo từng căn để dãy phố không đều tăm tắp (vàng Pháp, kem, gạch, xanh cốm…)
-const WALL_TINTS = ["#e2b35d", "#d9a24c", "#e6cc9e", "#cf8f63", "#c9b990", "#dfc07c", "#b6c2a2", "#e3cba0"] as const;
+// Bảng màu dịu kiểu phố Việt: pastel cho nhà mặt phố, "cũ" (be/đất/rêu bạc) cho phố cổ và nhà nền phía sau
+export const HOUSE_PALETTE = {
+  pastel: ["#a9c9e8", "#f1e2b0", "#f2c4cc", "#a8dccb", "#f4f1ea", "#e9b99b", "#cfdcaa", "#e2b35d", "#e6cc9e"],
+  old: ["#b9b3a6", "#cdbf9f", "#a9a79f", "#d8cdb2", "#b7c2b4", "#c9a98f", "#d9a24c"],
+  sign: ["#c0392b", "#f2b01e", "#1f6fb2", "#1e8e5a", "#e2572b", "#7d3c98"],
+} as const;
+
+/** Băm ổn định theo id nhà + muối: mọi lựa chọn ngẫu nhiên của 1 căn giữ nguyên giữa các lần tải. */
+export const houseHash = (h: Polygon, salt: number) => ((Math.imul(h.id + 1 + salt * 7919, 2654435761) >>> 0) % 10000) / 10000;
+
+/** Phố cổ phía Bắc (khớp district() của scripts/hanoi-frontage.py) */
+function oldDistrict(h: Polygon) {
+  const p = h.outline[0];
+  return !!p && (p.y < -330 || (p.x < -60 && p.y < -120));
+}
+
+/** Nhà buôn mở tầng trệt (lùi vào 2,2 m, cửa cuốn kéo nửa, quầy kệ + đèn tuýp bên trong). */
+export function isOpenShop(h: Polygon) {
+  return isOldQuarterSample(h) && houseHash(h, 1) < 0.62 && (h.height ?? 0) >= 6;
+}
+export const OPEN_SHOP = { recess: 2.2, groundHeight: 3.3 } as const;
+
+/** Mái bằng có lan can + đồ sân thượng thay cho mái ngói 4 mặt. */
+export function hasFlatRoof(h: Polygon) {
+  return h.front !== undefined && houseHash(h, 2) < 0.45;
+}
+
+/** Cạnh mặt tiền + pháp tuyến ra phố (vòng CCW theo toạ độ bản đồ). */
+export function frontFrame(h: Polygon) {
+  const e = h.front ?? 0;
+  const a = h.outline[e]!,
+    b = h.outline[e + 1]!;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const ux = (b.x - a.x) / len,
+    uy = (b.y - a.y) / len;
+  return { a, b, len, ux, uy, nx: uy, ny: -ux };
+}
 
 /** Nhà ống mặt phố mang biển hiệu cửa hàng: kiểu shophouse/gạch (phố buôn bán). */
 export function isOldQuarterSample(house: Polygon) {
@@ -120,13 +155,16 @@ export function houseStyle(house: Polygon) {
   if (house.style !== undefined) {
     const profile = profiles[house.style] ?? profiles[0]!;
     // nhà vàng/kem (stucco) đổi sắc theo căn; shophouse/gạch giữ màu kiểu để dãy hàng nhận ra
-    const wall = profile.kind === "stucco" ? WALL_TINTS[(hash >>> 13) % WALL_TINTS.length]! : profile.wall;
+    const pal = oldDistrict(house) ? HOUSE_PALETTE.old : HOUSE_PALETTE.pastel;
+    const wall = pal[(hash >>> 13) % pal.length]!;
     return { ...profile, wall, height: house.height ?? 7 };
   }
   const style = (hash >>> 16) % profiles.length;
   const height = house.height && house.height !== 5 ? house.height : [4.6, 6.4, 7.4, 8.8][(hash >>> 23) % 4]!;
   // nhà nền phía sau dãy mặt phố thấp hẳn; khối công trình lớn không quá 22 m
-  return { ...profiles[style]!, height: Math.min(height, house.back ? 8 : 22) };
+  const base = profiles[style]!;
+  const wall = house.back ? HOUSE_PALETTE.old[(hash >>> 13) % HOUSE_PALETTE.old.length]! : base.wall;
+  return { ...base, wall, height: Math.min(height, house.back ? 8 : 22) };
 }
 
 /** Bản v1 sơn theo id nhà; bản v2 sinh màu theo từng căn nên không cần bảng cố định. */
