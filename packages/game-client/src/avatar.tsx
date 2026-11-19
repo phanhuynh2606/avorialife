@@ -10,10 +10,11 @@ import { buildToolGroup, type ToolId } from "./tools";
 export type AvatarOutfit = {
   top?: { style?: string; color?: string };
   bottom?: { style?: string; color?: string };
+  shoes?: { style?: string };
 };
 
 const AV = "/models/avatar";
-const AV_VER = "?v=9";
+const AV_VER = "?v=17";
 export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving"] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
@@ -97,21 +98,24 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit,
   const topColor = outfit?.top?.color ?? "#5b8fd9";
   const bottomStyle = outfit?.bottom?.style ?? "shorts";
   const bottomColor = outfit?.bottom?.color ?? "#8a6a48";
+  const shoesStyle = outfit?.shoes?.style ?? "barefoot";
 
   useEffect(() => {
     const tops: THREE.Object3D[] = [];
     const bots: THREE.Object3D[] = [];
+    const shoesList: THREE.Object3D[] = [];
     const applyVisual = (root: THREE.Object3D) => {
       root.traverse((o) => {
         if (o.name.startsWith("top_")) tops.push(o);
         else if (o.name.startsWith("bottom_")) bots.push(o);
+        else if (o.name.startsWith("shoes_")) shoesList.push(o);
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
         if (!m) return;
         o.castShadow = true;
         o.frustumCulled = false; // skin động: bbox lúc bind không theo tư thế, tránh bị cắt mất khi sát mép màn hình
-        if (m.name === "hair_mat") m.color.set(hair);
-        if (m.name === "top_mat") m.color.set(topColor);
-        if (m.name === "bottom_mat") m.color.set(bottomColor);
+        if (m.name.startsWith("hair_mat")) m.color.set(hair);
+        if (m.name.startsWith("top_mat")) m.color.set(topColor);
+        if (m.name.startsWith("bottom_mat")) m.color.set(bottomColor);
         m.needsUpdate = true;
       });
     };
@@ -122,7 +126,8 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit,
     const matchBot = (n: string) => n === `bottom_${bottomStyle}` || (bottomStyle === "shorts" && n === "bottom_short");
     const hasBot = bots.some((o) => matchBot(o.name));
     for (const o of bots) o.visible = hasBot ? matchBot(o.name) : matchBot("bottom_short") || o.name === "bottom_shorts";
-  }, [scene, hairScene, hair, topStyle, topColor, bottomStyle, bottomColor]);
+    for (const o of shoesList) o.visible = o.name === `shoes_${shoesStyle}`;
+  }, [scene, hairScene, hair, topStyle, topColor, bottomStyle, bottomColor, shoesStyle]);
 
   useEffect(() => {
     // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)

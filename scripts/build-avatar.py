@@ -7,6 +7,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "apps/web/src/assests/models")
 RAW_CLOTHES = r"D:\Project\game\Assest\old_avatar\src\body_raw.glb"
 MALE_BLEND = r"D:\Blender\Model\base_male_tach_toc.blend1"
+CARGO_PANTS = r"D:\Project\game\Assest\Quan_ao\Meshy_AI_White_Cargo_Pants_1119135904_generate.glb"
+OVERSIZE_TOP = r"D:\Project\game\Assest\Quan_ao\Meshy_AI_White_Short_Sleeve_Sw_1119144840_generate.glb"
+STREETWEAR_BLEND = r"D:\Project\game\Assest\Quan_ao\male_strreetwear.blend"
 OUT = os.path.join(ROOT, "apps/web/public/models/avatar")
 os.makedirs(OUT, exist_ok=True)
 
@@ -314,6 +317,236 @@ def make_female_shorts_from_body(arm, body_mesh):
     return bot
 
 
+def build_cargo_pants(body_mesh, bvh, bot_mat, fit_female):
+    """Nạp quần cargo Meshy, cắt mở cạp/2 ống, giảm lưới ~11k tri và căn khớp chân Nam/Nữ."""
+    if not os.path.exists(CARGO_PANTS):
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=CARGO_PANTS)
+    imported = [o for o in bpy.data.objects if o not in before]
+    cargo = next((o for o in imported if o.type == "MESH"), None)
+    for o in imported:
+        if o != cargo:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if cargo is None:
+        return None
+    cargo.name = "bottom_cargo"
+    bpy.ops.object.select_all(action="DESELECT")
+    cargo.select_set(True)
+    bpy.context.view_layer.objects.active = cargo
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    # Cắt mở hẳn nắp lõm ở đáy 2 ống quần (+0.11) và mặt trên cạp quần (-0.06)
+    bm = bmesh.new()
+    bm.from_mesh(cargo.data)
+    zs = [v.co.z for v in bm.verts]
+    z0, z1 = min(zs), max(zs)
+    for plane_z, clear_in, clear_out in ((z0 + 0.11, True, False), (z1 - 0.06, False, True)):
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0.0, 0.0, plane_z), plane_no=(0.0, 0.0, 1.0), clear_inner=clear_in, clear_outer=clear_out)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    bm.to_mesh(cargo.data)
+    bm.free()
+
+    # Giữ ~11k tam giác để giữ sắc nét túi hộp, cúc, nếp vải mà vẫn nhẹ GPU
+    dec = cargo.modifiers.new("Dec", "DECIMATE")
+    dec.ratio = 0.08
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    # Căn tỉ lệ vào khung eo (z=0.905) -> cổ chân (z=0.115) & độ nghiêng chân theo từng giới tính
+    vs = [v.co for v in cargo.data.vertices]
+    cz0, cz1 = min(p.z for p in vs), max(p.z for p in vs)
+    top_pts = [p for p in vs if p.z > cz1 - 0.12]
+    rcx = 0.5 * (min(p.x for p in top_pts) + max(p.x for p in top_pts))
+    rcy = 0.5 * (min(p.y for p in top_pts) + max(p.y for p in top_pts))
+    sx = 0.365 if not fit_female else 0.365
+    sy = 0.315 if not fit_female else 0.292
+    sz = (0.885 - 0.115) / max(cz1 - cz0, 1e-4)
+    hip_cy = 0.002 if not fit_female else -0.004
+    ankle_cy = 0.081 if not fit_female else 0.055
+    tuck_x = 0.022 if not fit_female else 0.020
+    for v in cargo.data.vertices:
+        z = (v.co.z - cz0) * sz + 0.115
+        t = max(0.0, min(1.0, (0.80 - z) / 0.685))
+        x = (v.co.x - rcx) * sx
+        if abs(x) > 0.02:
+            x -= math.copysign(t * tuck_x, x)
+        y = (v.co.y - rcy) * sy + hip_cy + t * (ankle_cy - hip_cy)
+        v.co = mathutils.Vector((x, y, z))
+    cargo.data.update()
+
+    # Đẩy mọi điểm sát da ra ngoài >= 11 mm để không lòi da khi di chuyển/ngồi
+    bm = bmesh.new()
+    bm.from_mesh(cargo.data)
+    bm.normal_update()
+    for v in bm.verts:
+        loc, norm, _, _ = bvh.find_nearest(v.co, 0.12)
+        if loc is not None and norm is not None and (v.co - loc).dot(norm) < 0.011:
+            v.co = loc + norm * 0.012
+    bm.normal_update()
+    bm.to_mesh(cargo.data)
+    bm.free()
+
+    cargo.data.materials.clear()
+    cargo.data.materials.append(bot_mat)
+    for p in cargo.data.polygons:
+        p.use_smooth = True
+    return cargo
+
+
+def build_oversize_top(body_mesh, bvh, bot_bvhs, top_mat, fit_female):
+    """Nạp áo thun oversize Meshy giữ nguyên phom gốc (cổ bo, gấu tay, nếp vải), chỉ giảm lưới nhẹ và đặt đúng tâm thân/tay Nam-Nữ."""
+    if not os.path.exists(OVERSIZE_TOP):
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=OVERSIZE_TOP)
+    imported = [o for o in bpy.data.objects if o not in before]
+    tee = next((o for o in imported if o.type == "MESH"), None)
+    for o in imported:
+        if o != tee:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if tee is None:
+        return None
+    tee.name = "top_oversize"
+    bpy.ops.object.select_all(action="DESELECT")
+    tee.select_set(True)
+    bpy.context.view_layer.objects.active = tee
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    # Giảm lưới nhẹ (269k -> ~16k tri) giữ nguyên cổ bo, viền tay, viền gấu và nếp vải mượt của Meshy
+    dec = tee.modifiers.new("Dec", "DECIMATE")
+    dec.ratio = 0.06
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    # Scale đồng đều (uniform) + căn đúng tâm Y của thân & tay để giữ nguyên nếp vải, không lòi lưng/ngực/bắp tay
+    vs = [v.co for v in tee.data.vertices]
+    cx = 0.5 * (min(p.x for p in vs) + max(p.x for p in vs))
+    cy = 0.5 * (min(p.y for p in vs) + max(p.y for p in vs))
+    cz0 = min(p.z for p in vs)
+    scale = 0.50 if not fit_female else 0.49
+    body_cy = 0.032 if not fit_female else -0.022
+    z_bot = 0.765 if not fit_female else 0.78
+    for v in tee.data.vertices:
+        v.co = mathutils.Vector((
+            (v.co.x - cx) * scale,
+            (v.co.y - cy) * scale + body_cy,
+            (v.co.z - cz0) * scale + z_bot,
+        ))
+    tee.data.update()
+
+    tee.data.materials.clear()
+    tee.data.materials.append(top_mat)
+    for p in tee.data.polygons:
+        p.use_smooth = True
+    return tee
+
+
+def load_streetwear_blend(arm, body_mesh, top_mat, bot_mat, fit_female):
+    """Nạp đúng phom quần cargo, áo oversize và giày Jordan đã chỉnh tay trong male_strreetwear.blend (giữ nguyên tọa độ, nén texture giày 512px)."""
+    if not os.path.exists(STREETWEAR_BLEND):
+        return None, None, None
+    want = ["Base_male", "giay_phai", "giay_trai"] + ([] if fit_female else ["bottom_cargo", "mesh_node"])
+    before = set(bpy.data.objects)
+    with bpy.data.libraries.load(STREETWEAR_BLEND, link=False) as (data_from, data_to):
+        data_to.objects = [n for n in want if n in data_from.objects]
+    loaded = {}
+    for o in data_to.objects:
+        if o is None:
+            continue
+        bpy.context.scene.collection.objects.link(o)
+        loaded[o.name.split(".")[0]] = o
+    bpy.context.view_layer.update()
+
+    # Tính đúng độ lệch giữa Base_male trong file blend và body_mesh hiện tại (thường lệch Z +0.09 m)
+    b_wvs = [body_mesh.matrix_world @ v.co for v in body_mesh.data.vertices]
+    ref = loaded.get("Base_male")
+    if ref is not None:
+        r_wvs = [ref.matrix_world @ v.co for v in ref.data.vertices]
+        delta = mathutils.Vector((
+            0.5 * (min(p.x for p in b_wvs) + max(p.x for p in b_wvs)) - 0.5 * (min(p.x for p in r_wvs) + max(p.x for p in r_wvs)),
+            0.5 * (min(p.y for p in b_wvs) + max(p.y for p in b_wvs)) - 0.5 * (min(p.y for p in r_wvs) + max(p.y for p in r_wvs)),
+            min(p.z for p in b_wvs) - min(p.z for p in r_wvs),
+        ))
+        bpy.data.objects.remove(ref, do_unlink=True)
+    else:
+        delta = mathutils.Vector((0.0, 0.0, 0.0))
+
+    inv_body = body_mesh.matrix_world.inverted()
+
+    def bake_obj(obj, extra_offset=mathutils.Vector((0.0, 0.0, 0.0))):
+        obj.modifiers.clear()
+        obj.parent = None
+        obj.vertex_groups.clear()
+        mat = obj.matrix_world.copy()
+        for v in obj.data.vertices:
+            v.co = inv_body @ ((mat @ v.co) + delta + extra_offset)
+        obj.matrix_world = body_mesh.matrix_world.copy()
+        obj.data.update()
+        for p in obj.data.polygons:
+            p.use_smooth = True
+
+    # Giày Jordan: giữ nguyên texture đỏ-trắng-đen, thu ảnh về 512px để xuất WebP nhẹ, khóa cứng weight từng bàn chân
+    shoe_l = loaded.get("giay_phai")
+    shoe_r = loaded.get("giay_trai")
+    shoes = None
+    if shoe_l is not None and shoe_r is not None:
+        for s_obj, is_left in ((shoe_l, True), (shoe_r, False)):
+            extra = mathutils.Vector((0.0, 0.0, 0.0))
+            if fit_female:
+                foot_pts = [p for p in b_wvs if p.z < 0.09 and (p.x > 0 if is_left else p.x < 0)]
+                s_pts = [(s_obj.matrix_world @ v.co) + delta for v in s_obj.data.vertices]
+                if foot_pts and s_pts:
+                    extra = mathutils.Vector((
+                        0.5 * (min(p.x for p in foot_pts) + max(p.x for p in foot_pts)) - 0.5 * (min(p.x for p in s_pts) + max(p.x for p in s_pts)),
+                        0.5 * (min(p.y for p in foot_pts) + max(p.y for p in foot_pts)) - 0.5 * (min(p.y for p in s_pts) + max(p.y for p in s_pts)),
+                        min(p.z for p in foot_pts) - min(p.z for p in s_pts),
+                    ))
+            bake_obj(s_obj, extra)
+        bpy.ops.object.select_all(action="DESELECT")
+        shoe_l.select_set(True)
+        shoe_r.select_set(True)
+        bpy.context.view_layer.objects.active = shoe_l
+        bpy.ops.object.join()
+        shoes = shoe_l
+        shoes.name = "shoes_jordan"
+        for m in shoes.data.materials:
+            if m is None:
+                continue
+            m.name = "shoes_mat"
+            if m.use_nodes and m.node_tree:
+                for n in m.node_tree.nodes:
+                    if n.type == "TEX_IMAGE" and n.image is not None and max(n.image.size) > 512:
+                        n.image.scale(512, 512)
+        vg_l = shoes.vertex_groups.new(name="mixamorigLeftFoot")
+        vg_r = shoes.vertex_groups.new(name="mixamorigRightFoot")
+        for v in shoes.data.vertices:
+            (vg_l if v.co.x > 0 else vg_r).add([v.index], 1.0, "REPLACE")
+        am = shoes.modifiers.new(name="Armature", type="ARMATURE")
+        am.object = arm
+        shoes.parent = arm
+        shoes.matrix_parent_inverse = arm.matrix_world.inverted()
+
+    cargo = loaded.get("bottom_cargo")
+    if cargo is not None:
+        bake_obj(cargo)
+        cargo.name = "bottom_cargo"
+        cargo.data.materials.clear()
+        cargo.data.materials.append(bot_mat)
+
+    oversize = loaded.get("mesh_node")
+    if oversize is not None:
+        bake_obj(oversize)
+        oversize.name = "top_oversize"
+        oversize.data.materials.clear()
+        oversize.data.materials.append(top_mat)
+
+    return cargo, oversize, shoes
+
+
 def attach_clothes(arm, body_mesh, fit_female):
     top, bot_raw = load_raw_clothes_aligned(body_mesh)
     if fit_female:
@@ -425,6 +658,17 @@ def attach_clothes(arm, body_mesh, fit_female):
     force_white_mat(top, "top_mat")
     if not fit_female:
         force_white_mat(bot, "bottom_mat")
+    sw_cargo, sw_oversize, shoes = load_streetwear_blend(arm, body_mesh, top.data.materials[0], bot.data.materials[0], fit_female)
+    cargo = sw_cargo if sw_cargo is not None else build_cargo_pants(body_mesh, bvh, bot.data.materials[0], fit_female)
+    if cargo is not None:
+        clothes_to_transfer.append(cargo)
+    bot_bvhs = [bot_bvh]
+    if cargo is not None:
+        bpy.context.view_layer.update()
+        bot_bvhs.append(BVHTree.FromObject(cargo, bpy.context.evaluated_depsgraph_get()))
+    oversize = sw_oversize if sw_oversize is not None else build_oversize_top(body_mesh, bvh, bot_bvhs, top.data.materials[0], fit_female)
+    if oversize is not None:
+        clothes_to_transfer.append(oversize)
 
     for o in clothes_to_transfer:
         o.matrix_world = body_mesh.matrix_world.copy()
@@ -441,7 +685,7 @@ def attach_clothes(arm, body_mesh, fit_female):
         bpy.ops.object.modifier_apply(modifier=dt.name)
 
         # Keep shirt collar from pulling up into chin/head, and waist hem from dragging with lowered arms
-        if o == top:
+        if o in (top, oversize):
             s2 = o.vertex_groups.get("mixamorigSpine2")
             for bad_name in ("mixamorigHead", "mixamorigNeck"):
                 bad = o.vertex_groups.get(bad_name)
@@ -455,7 +699,7 @@ def attach_clothes(arm, body_mesh, fit_female):
             if s0:
                 arm_vgs = [o.vertex_groups.get(n) for n in ("mixamorigLeftArm", "mixamorigLeftForeArm", "mixamorigRightArm", "mixamorigRightForeArm")]
                 for v in o.data.vertices:
-                    if v.co.z >= 1.05:
+                    if v.co.z >= 1.05 or abs(v.co.x) > 0.18:
                         continue
                     for avg in arm_vgs:
                         if not avg:
@@ -465,12 +709,71 @@ def attach_clothes(arm, body_mesh, fit_female):
                             s0.add([v.index], w, "ADD")
                             avg.remove([v.index])
 
+        if o == oversize:
+            # 1) Mép dưới thân áo (z < 1.01) không được dính xương tay
+            s0 = o.vertex_groups.get("mixamorigSpine")
+            arm_vgs = [o.vertex_groups.get(n) for n in ("mixamorigLeftArm", "mixamorigLeftForeArm", "mixamorigRightArm", "mixamorigRightForeArm")]
+            if s0:
+                for v in o.data.vertices:
+                    if v.co.z >= 1.01:
+                        continue
+                    for avg in arm_vgs:
+                        if not avg:
+                            continue
+                        w = sum(g.weight for g in v.groups if g.group == avg.index)
+                        if w > 0:
+                            s0.add([v.index], w, "ADD")
+                            avg.remove([v.index])
+            # 2) Toàn bộ ống tay (|x| > 0.25, z >= 1.01 — gồm cả mặt dưới ống tay xuống tới z=1.02) đi theo xương tay, xóa weight thân để hết gấp nát tay áo
+            l_arm = o.vertex_groups.get("mixamorigLeftArm")
+            r_arm = o.vertex_groups.get("mixamorigRightArm")
+            torso_vgs = [o.vertex_groups.get(n) for n in ("mixamorigHips", "mixamorigSpine", "mixamorigSpine1", "mixamorigSpine2")]
+            for v in o.data.vertices:
+                if abs(v.co.x) <= 0.25 or v.co.z < 1.01:
+                    continue
+                target_vg = l_arm if v.co.x > 0 else r_arm
+                if not target_vg:
+                    continue
+                for tvg in torso_vgs:
+                    if not tvg:
+                        continue
+                    w = sum(g.weight for g in v.groups if g.group == tvg.index)
+                    if w > 0:
+                        target_vg.add([v.index], w, "ADD")
+                        tvg.remove([v.index])
+            # 3) Làm mượt chuyển tiếp weight vùng nách bằng Smooth có sẵn của Blender để nếp rủ mềm, không bị gấp cục
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+            bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=8)
+            bpy.ops.object.mode_set(mode="OBJECT")
+
+        if o == cargo:
+            # Khóa tuyệt đối weight 2 ống quần rộng: ống trái (+X) không được dính xương chân phải và ngược lại
+            leg_pairs = [
+                (o.vertex_groups.get(f"mixamorigLeft{p}"), o.vertex_groups.get(f"mixamorigRight{p}"))
+                for p in ("UpLeg", "Leg", "Foot", "ToeBase")
+            ]
+            for v in o.data.vertices:
+                if v.co.z >= 0.66 or abs(v.co.x) < 0.005:
+                    continue
+                is_left = v.co.x > 0.0
+                for lvg, rvg in leg_pairs:
+                    bad, good = (rvg, lvg) if is_left else (lvg, rvg)
+                    if not bad or not good:
+                        continue
+                    w = sum(g.weight for g in v.groups if g.group == bad.index)
+                    if w > 0:
+                        good.add([v.index], w, "ADD")
+                        bad.remove([v.index])
+
         am = o.modifiers.new(name="Armature", type="ARMATURE")
         am.object = arm
         o.parent = arm
         o.matrix_parent_inverse = arm.matrix_world.inverted()
 
-    return [top, bot]
+    return [top, bot, *([cargo] if cargo is not None else []), *([oversize] if oversize is not None else []), *([shoes] if shoes is not None else [])]
 
 
 def replace_male_body_clean(arm, old_body):

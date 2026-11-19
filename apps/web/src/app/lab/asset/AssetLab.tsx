@@ -32,11 +32,14 @@ function AvatarLab() {
   const [clip, setClip] = React.useState("idle");
   const [face, setFace] = React.useState<"male" | "female">("male");
   const [hair, setHair] = React.useState(HAIRS[0]!);
+  const [topStyle, setTopStyle] = React.useState<"tee" | "oversize">("tee");
   const [topColor, setTopColor] = React.useState(TOPS[0]!);
+  const [bottomStyle, setBottomStyle] = React.useState<"shorts" | "cargo">("shorts");
   const [bottomColor, setBottomColor] = React.useState(BOTTOMS[0]!);
+  const [shoesStyle, setShoesStyle] = React.useState<"barefoot" | "jordan">("barefoot");
   const outfit = React.useMemo(
-    () => ({ top: { style: "tee", color: topColor }, bottom: { style: "shorts", color: bottomColor } }),
-    [topColor, bottomColor],
+    () => ({ top: { style: topStyle, color: topColor }, bottom: { style: bottomStyle, color: bottomColor }, shoes: { style: shoesStyle } }),
+    [topStyle, topColor, bottomStyle, bottomColor, shoesStyle],
   );
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
@@ -63,6 +66,9 @@ function AvatarLab() {
           <button key={c} type="button" className="gpn-btn alt" style={{ opacity: c === clip ? 1 : 0.6 }} onClick={() => setClip(c)}>{c}</button>
         ))}
         <button type="button" className="gpn-btn" onClick={() => setFace(face === "male" ? "female" : "male")}>Giới tính: {face === "male" ? "Nam" : "Nữ"}</button>
+        <button type="button" className="gpn-btn" onClick={() => setTopStyle(topStyle === "tee" ? "oversize" : "tee")}>Áo: {topStyle === "tee" ? "Cơ bản" : "Oversize"}</button>
+        <button type="button" className="gpn-btn" onClick={() => setBottomStyle(bottomStyle === "shorts" ? "cargo" : "shorts")}>Quần: {bottomStyle === "shorts" ? "Đùi" : "Cargo"}</button>
+        <button type="button" className="gpn-btn" onClick={() => setShoesStyle(shoesStyle === "barefoot" ? "jordan" : "barefoot")}>Giày: {shoesStyle === "barefoot" ? "Chân trần" : "Jordan"}</button>
         {HAIRS.map((c) => (
           <button key={c} type="button" title="Màu tóc" aria-label={`Tóc ${c}`} onClick={() => setHair(c)} style={{ width: 24, height: 24, borderRadius: 12, background: c, border: c === hair ? "3px solid #fff" : "1px solid #0004" }} />
         ))}
