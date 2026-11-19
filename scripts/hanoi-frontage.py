@@ -1,0 +1,321 @@
+"""Sinh dãy nhà ống theo mặt phố cho bản đồ Hà Nội (thay các hình đáy OSM lộn xộn).
+
+Chạy sau import-osm-vector-tile.py:
+  python scripts/hanoi-frontage.py in.json reserved.json out.json
+reserved.json: {"polys": [[[x,y],...]], "circles": [[x,y,r]]} — sân cổng, tiệm, lô dịch vụ… xuất từ game-config.
+
+Mỗi nhà là hình chữ nhật, cạnh 0 là mặt tiền nhìn ra phố (front = 0), kèm style/height theo khu phố.
+Nhà OSM lớn (≥ 450 m²) giữ nguyên làm khối công trình; nhà OSM nhỏ không chạm dãy mới giữ làm nền thấp phía sau.
+"""
+
+import json
+import random
+import sys
+from math import atan2, cos, hypot, sin
+
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
+
+SIDEWALK = 2.5  # m mỗi bên, khớp SIDEWALK_WIDTH trong game-config
+ROAD_W = {"primary": 12, "secondary": 10, "tertiary": 8, "trunk": 12, "minor": 5, "service": 3}
+
+# Lô riêng (sân cổng về vườn, cây xăng, trạm sạc): neo gần vị trí mong muốn, mặt tiền quay ra phố, ngoài phố đi bộ.
+# w = bề ngang mặt tiền, d = chiều sâu vào trong (m)
+LOT_REQUESTS = [
+    {"id": "gate:hang-trong", "anchor": (-77, 88), "w": 15.6, "d": 11.6},
+    {"id": "gate:north", "anchor": (-84, -138), "w": 15.6, "d": 11.6},
+    {"id": "gate:east", "anchor": (430, 200), "w": 15.6, "d": 11.6},
+    {"id": "gate:south", "anchor": (-32, 324), "w": 15.6, "d": 11.6},
+    {"id": "cay_xang_1", "anchor": (-185, -200), "w": 16, "d": 12},
+    {"id": "cay_xang_2", "anchor": (470, -300), "w": 16, "d": 12},
+    {"id": "cay_xang_3", "anchor": (460, 300), "w": 16, "d": 12},
+    {"id": "tram_sac_1", "anchor": (-87, 15), "w": 14, "d": 10},
+    {"id": "tram_sac_2", "anchor": (53, 387), "w": 14, "d": 10},
+    {"id": "tram_sac_3", "anchor": (-107, 265), "w": 14, "d": 10},
+]
+# Công trình biểu tượng dựng bằng code ở game-client: hình đáy OSM thật (theo điểm POI) hoặc lô cố định.
+# Hình đáy được đánh dấu glb (ẩn khối, giữ va chạm); xuất landmarks = hộp bao xoay, trục z cục bộ hướng ra phố.
+LANDMARK_POINTS = {
+    "mua_roi": [(254.97, -384.62)],
+    "buu_dien": [(275.04, 203.43), (277.83, 172.77)],
+}
+# Nhà Thờ Lớn thật nằm ở quảng trường cuối phố Nhà Thờ, mặt tiền nhìn về phía Đông dọc phố
+FIXED_LANDMARKS = [{"id": "nha_tho_lon", "x": -176.0, "y": -59.0, "angle": 115.0, "w": 22.0, "d": 38.0}]
+
+# Khớp WALKING_STREET_NAMES / streetRadius / lakeRadius trong game-config
+WALKING_STREET_NAMES = {
+    "Phố Đinh Tiên Hoàng", "Phố Lê Thái Tổ", "Phố Hàng Khay", "Phố Tràng Tiền", "Phố Đinh Lễ", "Phố Lê Thạch",
+    "Phố Lê Lai", "Phố Trần Nguyên Hãn", "Phố Hàng Dầu", "Phố Lò Sũ", "Phố Hồ Hoàn Kiếm", "Phố Cầu Gỗ",
+    "Phố Báo Khánh", "Phố Hàng Bài",
+}
+
+# Kiểu mặt tiền (index vào profiles của game-client/hanoi-houses.ts)
+STUCCO_YELLOW, SHOPHOUSE, BRICK, STUCCO_GREEN, SHOPHOUSE_WARM, MODERN = range(6)
+
+
+def district(x, y):
+    """Phố cổ phía Bắc · khu Pháp phía Đông/Nam hồ · phía Tây hồ (xen kẽ)."""
+    if y < -330 or (x < -60 and y < -120):
+        return "old"
+    if x > 230 or y > 240:
+        return "french"
+    return "west"
+
+
+def style_for(dist, rng):
+    if dist == "old":
+        style = rng.choice([SHOPHOUSE, SHOPHOUSE_WARM, BRICK, SHOPHOUSE])
+        floors = rng.choice([2, 2, 3, 3, 4])
+        floor_h = 3.1
+    elif dist == "french":
+        style = rng.choice([STUCCO_YELLOW, STUCCO_YELLOW, STUCCO_GREEN, SHOPHOUSE_WARM])
+        floors = rng.choice([2, 3, 3])
+        floor_h = 3.6
+    else:
+        style = rng.choice([STUCCO_YELLOW, SHOPHOUSE, SHOPHOUSE_WARM, STUCCO_GREEN, MODERN])
+        floors = rng.choice([3, 3, 4, 4, 5])
+        floor_h = 3.2
+    return style, round(floors * floor_h, 2)
+
+
+def main(src, reserved_path, out):
+    d = json.load(open(src, encoding="utf-8"))
+    reserved = json.load(open(reserved_path, encoding="utf-8"))
+    streets = [
+        r for r in d["roads"]
+        if r["kind"] in ROAD_W and r["kind"] != "service" and len(r["line"]) > 1
+    ]
+    paths = [r for r in d["roads"] if r["kind"] not in ROAD_W and len(r["line"]) > 1]
+
+    def line(r):
+        return LineString([(p["x"], p["y"]) for p in r["line"]])
+
+    def poly(p):
+        g = Polygon([(q["x"], q["y"]) for q in p["outline"]], [[(q["x"], q["y"]) for q in h] for h in p.get("holes", [])])
+        return g if g.is_valid else g.buffer(0)
+
+    # Không gian không được xây: lòng đường + vỉa hè, lối đi bộ, mặt nước, vườn hoa, ô dành riêng
+    corridor = unary_union(
+        [line(r).buffer(ROAD_W[r["kind"]] / 2 + SIDEWALK, cap_style="flat") for r in streets]
+        + [line(r).buffer(ROAD_W[r["kind"]] / 2 + SIDEWALK) for r in streets]
+        + [line(r).buffer(1.6) for r in paths]
+    )
+    water = [poly(w) for w in d["water"]]
+    lake = max(water, key=lambda g: g.area)
+    parks = [poly(g) for g in d["greenery"]]
+    blocked = unary_union(
+        [corridor]
+        + [w.buffer(2) for w in water]
+        + [g.buffer(1) for g in parks]
+        + [Polygon(p).buffer(1) for p in reserved["polys"]]
+        + [Point(x, y).buffer(r) for x, y, r in reserved["circles"]]
+    )
+    b = d["bounds"]
+    inside = Polygon([(b["west"] + 4, b["north"] + 4), (b["east"] - 4, b["north"] + 4), (b["east"] - 4, b["south"] - 4), (b["west"] + 4, b["south"] - 4)])
+
+    zone_lines = unary_union([line(r) for r in streets if r.get("name") in WALKING_STREET_NAMES])
+    big_osm = [poly(h) for h in d["buildings"] if poly(h).area >= 450 or lake.buffer(-1).contains(poly(h).centroid)]
+
+    def rect(x, y, angle, w, dd):
+        from math import radians
+        a = radians(angle)
+        zx, zy = sin(a), cos(a)
+        xx, xy = cos(a), -sin(a)
+        return Polygon([(x + xx * sx * w / 2 + zx * sz * dd / 2, y + xy * sx * w / 2 + zy * sz * dd / 2)
+                        for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+    lots = [dict(l, entrance={"x": l["x"], "y": l["y"]}, street="") for l in FIXED_LANDMARKS]
+    lot_polys = [rect(l["x"], l["y"], l["angle"], l["w"], l["d"]) for l in FIXED_LANDMARKS]
+    blocked = unary_union([blocked] + [g.buffer(1) for g in lot_polys])
+    for req in LOT_REQUESTS:
+        ax, ay = req["anchor"]
+        best = None
+        for road in streets:
+            ln = line(road)
+            if ln.distance(Point(ax, ay)) > 220:
+                continue
+            half = ROAD_W[road["kind"]] / 2 + SIDEWALK + 0.2
+            pts = road["line"]
+            for i in range(1, len(pts)):
+                a, c = pts[i - 1], pts[i]
+                seg = hypot(c["x"] - a["x"], c["y"] - a["y"])
+                if seg < req["w"] + 2:
+                    continue
+                ux, uy = (c["x"] - a["x"]) / seg, (c["y"] - a["y"]) / seg
+                t = req["w"] / 2 + 1
+                while t < seg - req["w"] / 2 - 1:
+                    for side in (-1, 1):
+                        nx, ny = -uy * side, ux * side
+                        fx, fy = a["x"] + ux * t + nx * half, a["y"] + uy * t + ny * half
+                        cx, cy = fx + nx * req["d"] / 2, fy + ny * req["d"] / 2
+                        score = hypot(cx - ax, cy - ay)
+                        if best and score >= best[0]:
+                            continue
+                        hw, hd = req["w"] / 2, req["d"] / 2
+                        g = Polygon([
+                            (cx - ux * hw - nx * hd, cy - uy * hw - ny * hd),
+                            (cx + ux * hw - nx * hd, cy + uy * hw - ny * hd),
+                            (cx + ux * hw + nx * hd, cy + uy * hw + ny * hd),
+                            (cx - ux * hw + nx * hd, cy - uy * hw + ny * hd),
+                        ])
+                        if not inside.contains(g) or blocked.intersects(g.buffer(-0.05)):
+                            continue
+                        if any(b.intersects(g) for b in big_osm) or any(o.intersects(g.buffer(1)) for o in lot_polys):
+                            continue
+                        if zone_lines.distance(Point(cx, cy)) < 9 + hd or lake.distance(Point(cx, cy)) < 32 + hd:
+                            continue
+                        # trạm là điểm dịch vụ: cách mọi điểm dịch vụ khác (và trạm khác) ≥ 40 m như luật serviceLots
+                        if not req["id"].startswith("gate:") and any(
+                            hypot(cx - px, cy - py) < 40
+                            for px, py in reserved.get("spacing", []) + [(l["x"], l["y"]) for l in lots if not l["id"].startswith("gate:")]
+                        ):
+                            continue
+                        # trạm xăng/sạc không đứng sát công trình biểu tượng
+                        if not req["id"].startswith("gate:") and any(hypot(cx - l["x"], cy - l["y"]) < 60 for l in FIXED_LANDMARKS):
+                            continue
+                        # trục z cục bộ của lô = hướng ra phố (-n); góc theo quy ước courtPoint (z → (sin, cos))
+                        zx, zy = -nx, -ny
+                        entrance = (fx - nx * (SIDEWALK / 2 + 0.2), fy - ny * (SIDEWALK / 2 + 0.2))
+                        best = (score, g, {
+                            "id": req["id"], "x": round(cx, 2), "y": round(cy, 2),
+                            "angle": round(atan2(zx, zy) * 180 / 3.141592653589793, 2),
+                            "w": req["w"], "d": req["d"],
+                            "entrance": {"x": round(entrance[0], 2), "y": round(entrance[1], 2)},
+                            "street": road.get("name", ""),
+                        })
+                    t += 2
+        if not best:
+            raise SystemExit(f"không tìm được lô cho {req['id']}")
+        lots.append(best[2])
+        lot_polys.append(best[1])
+        print("lot", req["id"], best[2]["x"], best[2]["y"], best[2]["street"], "cách neo %.0f m" % best[0])
+    d["lots"] = lots
+    blocked = unary_union([blocked] + [g.buffer(0.5) for g in lot_polys])
+
+    houses = []
+    placed = []
+
+    def free(g):
+        if not inside.contains(g) or blocked.intersects(g):
+            return False
+        return not any(o.intersects(g) for o in placed_near(g))
+
+    def placed_near(g):
+        return [placed[i] for i in STRtree(placed).query(g)] if placed else []
+
+    for road in sorted(streets, key=lambda r: -line(r).length):
+        rng = random.Random(f"{road.get('name', '')}:{road['id']}")
+        half = ROAD_W[road["kind"]] / 2 + SIDEWALK + 0.15
+        pts = road["line"]
+        for i in range(1, len(pts)):
+            a, c = pts[i - 1], pts[i]
+            seg = hypot(c["x"] - a["x"], c["y"] - a["y"])
+            if seg < 6:
+                continue
+            ux, uy = (c["x"] - a["x"]) / seg, (c["y"] - a["y"]) / seg
+            for side in (-1, 1):
+                # pháp tuyến hướng ra xa tim đường
+                nx, ny = -uy * side, ux * side
+                t = 1.0
+                while t < seg - 3:
+                    w = rng.uniform(4.0, 6.5)
+                    depth = rng.uniform(11, 15)
+                    if t + w > seg - 0.5:
+                        break
+                    fx, fy = a["x"] + ux * t + nx * half, a["y"] + uy * t + ny * half
+                    corners = [
+                        (fx, fy),
+                        (fx + ux * w, fy + uy * w),
+                        (fx + ux * w + nx * depth, fy + uy * w + ny * depth),
+                        (fx + nx * depth, fy + ny * depth),
+                    ]
+                    # cạnh 0 (mặt tiền) phải chạy ngược chiều kim đồng hồ quanh nhà để pháp tuyến ngoài hướng ra phố
+                    g = Polygon(corners)
+                    if not g.exterior.is_ccw:
+                        corners = [corners[1], corners[0], corners[3], corners[2]]
+                        g = Polygon(corners)
+                    if free(g):
+                        placed.append(g)
+                        cx, cy = g.centroid.x, g.centroid.y
+                        style, height = style_for(district(cx, cy), rng)
+                        houses.append({
+                            "outline": [{"x": round(x, 2), "y": round(y, 2)} for x, y in corners + [corners[0]]],
+                            "height": height, "style": style, "front": 0,
+                            "street": road.get("name", ""),
+                        })
+                        t += w
+                    else:
+                        t += 1.0
+    front_union = unary_union(placed).buffer(0.6) if placed else Polygon()
+
+    kept = []
+    for h in d["buildings"]:
+        g = poly(h)
+        if g.is_empty:
+            continue
+        if lake.buffer(-1).contains(g.centroid):
+            # đảo Ngọc Sơn, Tháp Rùa, mặt cầu: GLB vẽ thay nhưng vẫn giữ va chạm
+            kept.append({**h, "glb": True})
+            continue
+        if g.area >= 450 and not corridor.buffer(-0.5).contains(g.centroid):
+            kept.append({**h, "style": MODERN if g.area > 1500 else STUCCO_YELLOW, "big": True})
+            continue
+        if g.intersects(front_union) or g.intersects(corridor) or blocked.intersects(g.buffer(-0.3)):
+            continue
+        # nền phía sau dãy mặt phố: thấp, không chi tiết mặt tiền
+        kept.append({**h, "height": min(h.get("height", 7), 8), "back": True})
+
+    # công trình biểu tượng trên hình đáy OSM: ẩn khối (glb) + hộp bao xoay hướng ra phố gần nhất
+    landmarks = [dict(l) for l in FIXED_LANDMARKS]
+    for name, pts in LANDMARK_POINTS.items():
+        shapes = [h for h in kept if any(poly(h).contains(Point(px, py)) for px, py in pts)]
+        if not shapes:
+            continue
+        for h in shapes:
+            h["glb"] = True
+            h.pop("big", None)
+        footprint = unary_union([poly(h) for h in shapes])
+        box_ = footprint.minimum_rotated_rectangle
+        cs = list(box_.exterior.coords)[:4]
+        c = box_.centroid
+        near = min(streets, key=lambda r: line(r).distance(c))
+        q = line(near).interpolate(line(near).project(c))
+        best = None
+        for i in range(4):
+            (x1, y1), (x2, y2) = cs[i], cs[(i + 1) % 4]
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            dist = hypot(q.x - mx, q.y - my)
+            if best is None or dist < best[0]:
+                best = (dist, i)
+        i = best[1]
+        (x1, y1), (x2, y2) = cs[i], cs[(i + 1) % 4]
+        (x3, y3) = cs[(i + 2) % 4]
+        w = hypot(x2 - x1, y2 - y1)
+        dd = hypot(x3 - x2, y3 - y2)
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        zx, zy = (mx - c.x) / (dd / 2), (my - c.y) / (dd / 2)
+        landmarks.append({"id": name, "x": round(c.x, 2), "y": round(c.y, 2),
+                          "angle": round(atan2(zx, zy) * 180 / 3.141592653589793, 2), "w": round(w, 2), "d": round(dd, 2)})
+    d["landmarks"] = landmarks
+    for l in FIXED_LANDMARKS:
+        # va chạm cho lô cố định: khối nhà thờ (không có hình đáy OSM)
+        g = rect(l["x"], l["y"], l["angle"], l["w"] - 1, l["d"] - 1)
+        kept.append({"outline": [{"x": round(x, 2), "y": round(y, 2)} for x, y in list(g.exterior.coords)], "glb": True, "height": 20})
+
+    big = [poly(h) for h in kept if h.get("big")]
+    out_buildings = kept
+    for h in houses:
+        g = Polygon([(p["x"], p["y"]) for p in h["outline"]])
+        if any(x.intersects(g) for x in big):
+            continue
+        out_buildings.append(h)
+    for i, h in enumerate(out_buildings):
+        h["id"] = i
+    d["buildings"] = out_buildings
+    json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("frontage", len(houses), "kept osm", len(kept), "total", len(out_buildings))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
