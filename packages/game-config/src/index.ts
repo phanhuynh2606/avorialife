@@ -57,8 +57,8 @@ function buildMilestones(): LevelMilestone[] {
     if (lvl === 2) features.push("fertilizer_basic");
     if (lvl === 3) features.push("order_board");
     if (lvl === 4) features.push("visit_help_farm", "friends", "gifts");
-    if (lvl === 5) features.push("starfruit_tree", "batch_actions");
-    if (lvl === 6) features.push("tailor_shop", "bicycle");
+    if (lvl === 5) features.push("starfruit_tree", "batch_actions", "bicycle");
+    if (lvl === 6) features.push("tailor_shop");
     if (lvl === 7) features.push("chicken_duck_coop_tier1");
     if (lvl === 8) features.push("flea_market_4_stalls");
     if (lvl === 9) features.push("guard_dog_tier1");
@@ -443,7 +443,6 @@ export const REST_CONFIG = {
   parkUnlockLevel: 13,
   multiplier: 2,
   maxMinutesPerDay: 60,
-  bicyclePriceXu: 800,
 } as const;
 import {
   GAME_DAY_OFFSET_MS,
@@ -827,9 +826,12 @@ export {
   toHanoiWorld,
   fromHanoiWorld,
   hanoiWorldHeight,
+  pushingInWalkingStreet,
+  rideSpeedAt,
 } from "./hanoi-world";
 
 export { POIS as LEGACY_CITY_POIS } from "./world";
 
 export * as LEGACY_CITY from "./world";
-export { planHanoiStreets, streetStrip } from "./hanoi-street-layout";
+export { planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
+export * from "./hanoi-walking-street";

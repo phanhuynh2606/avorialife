@@ -12,6 +12,7 @@ import {
   STORE_WALL_OBSTACLES,
   CONVENIENCE_STORES,
   TREE_OBSTACLES,
+  THAP_BUT_OBSTACLES,
   serviceLots,
   gateSpawn,
   courtPoint,
@@ -21,9 +22,11 @@ import {
   hanoiFootHeight,
 } from "./hanoi-layout";
 import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
+import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
+import { vehicleSpeed, type VehicleKind } from "./world";
 
 // Positive game coordinates keep the existing transport and AOI contracts unchanged.
-export const HANOI_OFFSET = { x: 195, y: 407 };
+export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
 export const toHanoiWorld = (p: Point): Point => ({
   x: p.x + HANOI_OFFSET.x,
   y: p.y + HANOI_OFFSET.y,
@@ -32,10 +35,14 @@ export const fromHanoiWorld = (p: Point): Point => ({
   x: p.x - HANOI_OFFSET.x,
   y: p.y - HANOI_OFFSET.y,
 });
-export const WORLD_CONFIG = { ...LEGACY_WORLD_CONFIG, width: 450, height: 772 };
+const W = HANOI_WALK_BOUNDS.east - HANOI_WALK_BOUNDS.west;
+const H = HANOI_WALK_BOUNDS.south - HANOI_WALK_BOUNDS.north;
+// Ranh 2 zone chạy dọc giữa bản đồ (qua lòng hồ): Tây = phố cổ Hàng Trống, Đông = bờ Đông Hồ Gươm
+const SPLIT = Math.round(W / 2);
+export const WORLD_CONFIG = { ...LEGACY_WORLD_CONFIG, width: W, height: H };
 export const ZONES = {
-  z1_xom_cho: { name: "Hàng Trống", bounds: { x: 0, y: 0, w: 225, h: 772 } },
-  z2_ben_sen: { name: "Hồ Gươm", bounds: { x: 225, y: 0, w: 225, h: 772 } },
+  z1_xom_cho: { name: "Hàng Trống", bounds: { x: 0, y: 0, w: SPLIT, h: H } },
+  z2_ben_sen: { name: "Hồ Gươm", bounds: { x: SPLIT, y: 0, w: W - SPLIT, h: H } },
 };
 export const SPAWN_POINT = {
   ...toHanoiWorld(gateSpawn(HANOI_GATES[0])),
@@ -47,6 +54,7 @@ export const HANOI_WALK = createHanoiWalk(
     ...COURT_OBSTACLES,
     ...STORE_WALL_OBSTACLES,
     ...TREE_OBSTACLES,
+    ...THAP_BUT_OBSTACLES,
   ],
   HANOI_MAP.water,
 );
@@ -60,8 +68,18 @@ export function zoneAt(p: Point): ZoneId | null {
     p.y > WORLD_CONFIG.height
   )
     return null;
-  return p.x < 225 ? "z1_xom_cho" : "z2_ben_sen";
+  return p.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen";
 }
+/** Đang trong phố đi bộ giờ mở (toạ độ thế giới): xe chỉ được dắt bộ. */
+export const pushingInWalkingStreet = (world: Point, now = new Date()) =>
+  walkingStreetOpen(now) && inWalkingStreetZone(fromHanoiWorld(world));
+
+/** Tốc độ trần khi ngồi xe tại vị trí này: hết xăng hoặc vào phố đi bộ cuối tuần thì dắt bộ. */
+export function rideSpeedAt(kind: VehicleKind, fuelM: number, world: Point, now = new Date()) {
+  const v = vehicleSpeed(kind, fuelM);
+  return pushingInWalkingStreet(world, now) ? Math.min(v, LEGACY_WORLD_CONFIG.walkSpeed) : v;
+}
+
 export const isWalkable = (p: Point) =>
   zoneAt(p) !== null && HANOI_WALK.walkable(fromHanoiWorld(p));
 export const isPathWalkable = (a: Point, b: Point) =>
@@ -99,7 +117,7 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
     if (!shop && !lot) throw new Error(`Missing Hanoi placement: ${p.code}`);
     at = shop ? shop.at : toHanoiWorld({ x: lot![0], y: lot![1] });
   }
-  return { ...p, at, zoneId: at.x < 225 ? "z1_xom_cho" : "z2_ben_sen" };
+  return { ...p, at, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
 });
 export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
   (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),

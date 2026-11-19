@@ -14,7 +14,7 @@ export type AvatarOutfit = {
 
 const AV = "/models/avatar";
 const AV_VER = "?v=9";
-export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"] as const;
+export const AVATAR_CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe", "driving"] as const;
 export type AvatarClip = (typeof AVATAR_CLIPS)[number];
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
@@ -35,7 +35,7 @@ const CLIP_TOOLS: Partial<Record<AvatarClip, { id: ToolId; hand?: HandBone; pos:
   hai_khe: { id: "item_harvest_basket", hand: "mixamorigLeftHand", pos: [-0.02, 0.40, 0.02], rot: [Math.PI, 0, 0], scale: 0.8 },
 };
 
-const LOOPS = new Set<AvatarClip>(["idle", "walk", "run"]);
+const LOOPS = new Set<AvatarClip>(["idle", "walk", "run", "driving"]);
 // Cao chuẩn theo Art Bible (Notion 29): file Mixamo/Meshy cao bao nhiêu cũng phóng về đúng 1,6 m tới đỉnh đầu
 const AVATAR_HEIGHT = 1.6;
 

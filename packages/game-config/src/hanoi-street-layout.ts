@@ -9,6 +9,16 @@ interface Area {
   south: number;
 }
 
+/** Vỉa hè mỗi bên (m), khớp SIDEWALK trong scripts/hanoi-frontage.py: đủ chỗ người đi, quán cóc, xe dựng. */
+export const SIDEWALK_WIDTH = 2.5;
+
+export function isTheHucDeck(road: HanoiMap["roads"][number]) {
+  if (road.name !== "Cầu Thê Húc") return false;
+  const a = road.line[0]!,
+    b = road.line.at(-1)!;
+  return Math.hypot(b.x - a.x, b.y - a.y) > 20;
+}
+
 export function streetStrip(
   a: Point,
   b: Point,
@@ -121,7 +131,8 @@ function streetAreas(roads: HanoiMap["roads"]) {
     { p: Point; width: number; pedestrian: boolean }
   >();
   for (const road of roads) {
-    if (road.id === 464) continue; // The Huc deck owns this crossing.
+    // Mặt cầu Thê Húc do GLB cầu đảm nhận; nhận theo tên + độ dài vì id đổi mỗi lần import OSM
+    if (isTheHucDeck(road)) continue;
     const pedestrian = isPedestrianPath(road.kind),
       width = roadWidth(road.kind);
     for (let i = 1; i < road.line.length; i++) {
@@ -131,7 +142,7 @@ function streetAreas(roads: HanoiMap["roads"]) {
       if (!strip.length) continue;
       (pedestrian ? footpaths : vehicle).push(strip);
       if (!pedestrian) {
-        sidewalks.push(streetStrip(a, b, width + 2.4));
+        sidewalks.push(streetStrip(a, b, width + SIDEWALK_WIDTH * 2));
         for (const side of [-1, 1])
           curbs.push(streetStrip(a, b, 0.18, side * (width / 2 + 0.1)));
       }
@@ -149,7 +160,7 @@ function streetAreas(roads: HanoiMap["roads"]) {
         y: p.y + Math.sin((i * Math.PI) / 6) * radius,
       }));
     (pedestrian ? footpaths : vehicle).push(circle(width / 2));
-    if (!pedestrian) sidewalks.push(circle(width / 2 + 1.2));
+    if (!pedestrian) sidewalks.push(circle(width / 2 + SIDEWALK_WIDTH));
   }
   return { vehicle, footpaths, sidewalks, curbs };
 }
@@ -170,7 +181,8 @@ export function planHanoiStreets(
     );
   return {
     roads: areas.vehicle,
-    footpaths: areas.footpaths,
+    // lối đi bộ OSM hay chạy cắt ngang/đâm vào lòng đường: cắt bỏ phần trên mặt nhựa như vỉa hè
+    footpaths: areas.footpaths.flatMap((ring) => cut(ring, roadIndex)),
     sidewalks: areas.sidewalks.flatMap((ring) => cut(ring, roadIndex)),
     curbs: areas.curbs.flatMap((ring) => cut(ring, curbIndex)),
   };
@@ -202,4 +214,103 @@ export function indexHanoiStreets(roads: HanoiMap["roads"]) {
     }
     return surface;
   };
+}
+
+/** Vạch sơn theo QCVN 41: vạch vàng chia 2 chiều (đứt ở phố vừa, liền kép ở phố lớn), vạch trắng sát mép, vạch qua đường ở giao lộ. */
+export const ROAD_MARKING = {
+  dash: 2.5,
+  gap: 3.5,
+  lineWidth: 0.15,
+  // khoảng chừa trống quanh giao lộ (m) để vạch không chạy vào ngã tư
+  junctionClear: 8,
+  zebraStripe: 0.5,
+  zebraGap: 0.6,
+  zebraLength: 3,
+  // phố từ 10 m: vạch vàng liền kép; từ 8 m: vạch vàng đứt + vạch trắng mép
+  doubleFrom: 10,
+  centerFrom: 8,
+} as const;
+
+export function planRoadMarkings(roads: HanoiMap["roads"]) {
+  const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
+  const key = (p: Point) => `${Math.round(p.x)}:${Math.round(p.y)}`;
+  const degree = new Map<string, number>();
+  const nodes = new Map<string, Point>();
+  for (const r of vehicle)
+    for (const p of [r.line[0]!, r.line.at(-1)!]) {
+      degree.set(key(p), (degree.get(key(p)) ?? 0) + 1);
+      nodes.set(key(p), p);
+    }
+  const junctions = [...degree].filter(([, n]) => n >= 2).map(([k]) => nodes.get(k)!);
+  const nearJunction = (p: Point, clear: number) => junctions.some((j) => Math.hypot(j.x - p.x, j.y - p.y) < clear);
+  const quad = (c: Point, ux: number, uy: number, along: number, across: number): Point[] => [
+    { x: c.x - ux * along - uy * across, y: c.y - uy * along + ux * across },
+    { x: c.x + ux * along - uy * across, y: c.y + uy * along + ux * across },
+    { x: c.x + ux * along + uy * across, y: c.y + uy * along - ux * across },
+    { x: c.x - ux * along + uy * across, y: c.y - uy * along - ux * across },
+  ];
+  const dashes: Point[][] = [],
+    yellow: Point[][] = [],
+    edges: Point[][] = [];
+  for (const r of vehicle) {
+    const w = roadWidth(r.kind);
+    if (w < ROAD_MARKING.centerFrom) continue; // phố nhỏ: không kẻ vạch
+    const clear = w / 2 + SIDEWALK_WIDTH + 2;
+    const solid = w >= ROAD_MARKING.doubleFrom;
+    let phase = 0;
+    for (let i = 1; i < r.line.length; i++) {
+      const a = r.line[i - 1]!,
+        b = r.line[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 0.01) continue;
+      const ux = (b.x - a.x) / len,
+        uy = (b.y - a.y) / len;
+      const step = solid ? 1.5 : ROAD_MARKING.dash + ROAD_MARKING.gap;
+      const piece = solid ? 1.5 : ROAD_MARKING.dash;
+      for (let t = -phase; t < len; t += step) {
+        const s = Math.max(0, t),
+          e = Math.min(len, t + piece);
+        if (e - s < 0.3) continue;
+        const c = { x: a.x + ux * ((s + e) / 2), y: a.y + uy * ((s + e) / 2) };
+        if (nearJunction(c, clear)) continue;
+        const half = (e - s) / 2 + (solid ? 0.01 : 0);
+        if (solid)
+          for (const o of [-0.14, 0.14]) yellow.push(quad({ x: c.x - uy * o, y: c.y + ux * o }, ux, uy, half, ROAD_MARKING.lineWidth / 2));
+        else yellow.push(quad(c, ux, uy, half, ROAD_MARKING.lineWidth / 2));
+        for (const side of [-1, 1]) {
+          const o = side * (w / 2 - 0.45);
+          edges.push(quad({ x: c.x - uy * o, y: c.y + ux * o }, ux, uy, half, ROAD_MARKING.lineWidth / 2));
+        }
+      }
+      phase = (phase + len) % step;
+    }
+  }
+  const zebras: Point[][] = [];
+  for (const j of junctions) {
+    const arms = vehicle.flatMap((r) => {
+      const first = Math.hypot(r.line[0]!.x - j.x, r.line[0]!.y - j.y) < 1.5;
+      const last = Math.hypot(r.line.at(-1)!.x - j.x, r.line.at(-1)!.y - j.y) < 1.5;
+      if (!first && !last) return [];
+      const line = first ? r.line : [...r.line].reverse();
+      const next = line[1]!;
+      const len = Math.hypot(next.x - j.x, next.y - j.y);
+      return len > 12 ? [{ r, ux: (next.x - j.x) / len, uy: (next.y - j.y) / len }] : [];
+    });
+    if (arms.length < 3) continue;
+    const reach = Math.max(...arms.map(({ r }) => roadWidth(r.kind))) / 2 + SIDEWALK_WIDTH + 1.6;
+    for (const { r, ux, uy } of arms) {
+      const w = roadWidth(r.kind);
+      const c = { x: j.x + ux * reach, y: j.y + uy * reach };
+      const step = ROAD_MARKING.zebraStripe + ROAD_MARKING.zebraGap;
+      const n = Math.floor((w - 0.6) / step);
+      for (let k = 0; k < n; k++) {
+        const off = -((n - 1) * step) / 2 + k * step;
+        const sc = { x: c.x - uy * off, y: c.y + ux * off };
+        zebras.push(quad(sc, ux, uy, ROAD_MARKING.zebraLength / 2, ROAD_MARKING.zebraStripe / 2));
+      }
+    }
+  }
+  // dashes (trắng) = vạch mép; yellow = vạch chia 2 chiều
+  dashes.push(...edges);
+  return { dashes, yellow, zebras };
 }

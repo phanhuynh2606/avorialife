@@ -12,11 +12,12 @@ export type Polygon = {
 
 export const HANOI_START: Point = { x: -125, y: 0 };
 export const HANOI_LAKE: Point = { x: 44.3, y: 5.5 };
+// Khung đi được trong bản đồ v2 (~700 × 940 m quanh Hồ Gươm), chừa 3 m sát mép dữ liệu
 export const HANOI_WALK_BOUNDS = {
-  west: -195,
-  north: -407,
-  east: 255,
-  south: 365,
+  west: -205,
+  north: -526,
+  east: 496,
+  south: 414,
 };
 const CLEARANCE = 0.36;
 

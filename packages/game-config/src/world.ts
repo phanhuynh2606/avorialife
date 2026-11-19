@@ -26,7 +26,36 @@ export interface VehicleDef {
   readonly priceXu: number;
   /** Tốc độ tối đa ngoài phố (m/s). */
   readonly speed: number;
+  /** Nguồn năng lượng: none = đạp chân, không tốn gì. */
+  readonly energy: "none" | "electric" | "petrol";
+  /** Quãng đường (m) đi được khi đầy bình/pin. */
+  readonly rangeM: number;
+  /** Xe điện: số giây sạc từ cạn tới đầy (sạc một phần thì tính theo tỉ lệ). */
+  readonly chargeSeconds?: number;
 }
+
+export type FuelKind = "electric" | "petrol";
+
+/** Cây xăng / trạm sạc rải khắp phố; vị trí thật nằm trong serviceLots của bản đồ Hà Nội. */
+export const FUEL_STATIONS: Record<string, FuelKind> = {
+  cay_xang_1: "petrol",
+  cay_xang_2: "petrol",
+  cay_xang_3: "petrol",
+  tram_sac_1: "electric",
+  tram_sac_2: "electric",
+  tram_sac_3: "electric",
+};
+
+export const FUEL_CONFIG = {
+  // Giá nạp: số mét chạy được cho mỗi 1 Xu (điện rẻ hơn xăng)
+  metersPerXu: { petrol: 125, electric: 200 },
+  // Sạc nhanh: trả 1 Xu cho mỗi chừng này giây sạc còn lại để xong ngay
+  fastChargeSecondsPerXu: 15,
+  // Gom quãng đã chạy rồi mới ghi DB một lần
+  flushEveryM: 50,
+  // Bình còn dưới tỉ lệ này thì HUD nháy cảnh báo
+  lowRatio: 0.15,
+} as const;
 
 export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   bicycle: {
@@ -35,6 +64,8 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
     unlockLevel: 5,
     priceXu: 0,
     speed: 5.5,
+    energy: "none",
+    rangeM: 0,
   },
   ebike: {
     code: "ebike",
@@ -42,6 +73,10 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
     unlockLevel: 10,
     priceXu: 2500,
     speed: 7.5,
+    energy: "electric",
+    // Quãng đường = ngoài đời ÷ 10 (90 km thật)
+    rangeM: 9000,
+    chargeSeconds: 90,
   },
   motorbike: {
     code: "motorbike",
@@ -49,15 +84,47 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
     unlockLevel: 16,
     priceXu: 10000,
     speed: 10,
+    energy: "petrol",
+    rangeM: 27500,
   },
   car: {
     code: "car",
-    name: "Ô tô",
+    name: "Ô tô điện mini",
     unlockLevel: 25,
     priceXu: 45000,
     speed: 13,
+    energy: "electric",
+    rangeM: 40000,
+    chargeSeconds: 180,
   },
 };
+
+/** Tốc độ trần khi đang ngồi xe: hết pin xe đạp điện vẫn đạp được, hết xăng/điện xe máy/ô tô thì dắt bộ. */
+export function vehicleSpeed(kind: VehicleKind, fuelM: number): number {
+  const v = VEHICLES[kind];
+  if (v.energy === "none" || fuelM > 0) return v.speed;
+  return kind === "ebike" ? VEHICLES.bicycle.speed : WORLD_CONFIG.walkSpeed;
+}
+
+/** Giây phải chờ để sạc đầy từ mức hiện tại (xe xăng đổ ngay = 0, tối thiểu 5 giây). */
+export function chargeSeconds(kind: VehicleKind, fuelM: number): number {
+  const v = VEHICLES[kind];
+  if (!v.chargeSeconds || !v.rangeM) return 0;
+  const missing = Math.max(0, v.rangeM - fuelM) / v.rangeM;
+  return Math.max(5, Math.ceil(v.chargeSeconds * missing));
+}
+
+/** Xu để sạc xong ngay khi còn `secondsLeft` giây. */
+export const fastChargeCost = (secondsLeft: number) =>
+  secondsLeft > 0 ? Math.ceil(secondsLeft / FUEL_CONFIG.fastChargeSecondsPerXu) : 0;
+
+/** Xu cần để nạp đầy từ mức hiện tại. */
+export function refuelCost(kind: VehicleKind, fuelM: number): number {
+  const v = VEHICLES[kind];
+  if (v.energy === "none") return 0;
+  const missing = Math.max(0, v.rangeM - fuelM);
+  return Math.ceil(missing / FUEL_CONFIG.metersPerXu[v.energy]);
+}
 
 export const WORLD_CONFIG = {
   width: 600,
@@ -208,12 +275,60 @@ export const POIS: PoiDef[] = [
     npc: "npc_chi_lan",
   },
   {
+    code: "cay_xang_1",
+    name: "Cây Xăng Phố Cổ Tây",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
+    code: "cay_xang_2",
+    name: "Cây Xăng Bắc Hồ",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
+    code: "cay_xang_3",
+    name: "Cây Xăng Bờ Nam",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
+    code: "tram_sac_1",
+    name: "Trạm Sạc Hàng Trống",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
+    code: "tram_sac_2",
+    name: "Trạm Sạc Đông Bắc",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
+    code: "tram_sac_3",
+    name: "Trạm Sạc Phố Nam",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 5,
+    minLevel: 10,
+  },
+  {
     code: "tiem_xe_dap",
-    name: "Tiệm Xe Đạp Chú Bảy",
+    name: "Cửa Hàng Xe Chú Bảy",
     zoneId: "z2_ben_sen",
     at: { x: 500, y: 25 },
     radius: 6,
-    minLevel: 6,
+    minLevel: 5,
     npc: "npc_chu_bay",
   },
   {
