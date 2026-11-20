@@ -4288,6 +4288,25 @@ a {
   user-select: none;
   touch-action: none;
 }
+.cm-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 22px;
+  margin: 0;
+  padding: 6px 9px;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  border-radius: 9px;
+  background: rgba(28, 20, 10, 0.86);
+  border: 1px solid #7d5b2d;
+  color: #fff4dc;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.cm-legend li { display: flex; align-items: center; gap: 6px; }
+.cm-legend i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #1f150a; }
 .cm-canvas-wrap:active {
   cursor: grabbing;
 }

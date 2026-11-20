@@ -276,6 +276,7 @@ export function PhonePanel({
                     interactive
                     showPoiArt
                     pinScale={1.35}
+                    streetScale={mapMode === "near" ? 3.2 : 0}
                     onPickPoi={(p) => setSelectedCode(p.code)}
                   />
                   <button

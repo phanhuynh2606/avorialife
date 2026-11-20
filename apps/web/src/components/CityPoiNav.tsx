@@ -40,6 +40,29 @@ export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   POIS.filter((p) => !(p.code in FUEL_STATIONS)).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
 );
 
+/** Icon tròn 2D (sinh bằng GPT Image, `/icons/map/`) cho chỗ không vẽ ảnh công trình: minimap, cây xăng/trạm sạc. */
+export function mapIcon(code: string) {
+  const base = code.split(":").pop()!;
+  const key =
+    base === "gate" ? "cong_xom_vuon"
+    : base === "seeds" ? "tiem_hat_giong"
+    : base === "produce" ? "tram_thu_mua"
+    : base.startsWith("cay_xang") ? "cay_xang"
+    : base.startsWith("tram_sac") ? "tram_sac"
+    : base;
+  return `/icons/map/${key}.webp`;
+}
+
+/** Huy hiệu tròn: viền màu theo loại + icon; `r` theo đơn vị bản đồ. */
+function IconPin({ at, r, ring, href, dim }: { at: Point; r: number; ring: string; href: string; dim?: boolean }) {
+  return (
+    <g opacity={dim ? 0.6 : 1}>
+      <circle cx={at.x} cy={at.y} r={r} fill={ring} stroke="#1f150a" strokeWidth={r * 0.12} />
+      <image href={href} x={at.x - r * 0.8} y={at.y - r * 0.8} width={r * 1.6} height={r * 1.6} />
+    </g>
+  );
+}
+
 const SHOP_POIS = new Set([
   "tram_thu_mua",
   "tiem_tien_loi",
@@ -60,6 +83,14 @@ export function poiCategory(code: string): Exclude<MapFilter, "all"> {
   if (REST_POIS.has(code)) return "rest";
   return "service";
 }
+
+// Khớp màu trong poiPinColor
+const LEGEND = [
+  ["#f2a93b", "Mua bán"],
+  ["#46b6c9", "Nghỉ chân"],
+  ["#a882eb", "Dịch vụ"],
+  ["#58c44a", "Cổng về vườn"],
+] as const;
 
 function poiPinColor(code: string) {
   if (code === "cong_xom_vuon" || code.endsWith(":gate")) return "#58c44a";
@@ -86,6 +117,35 @@ const MINI_ASPECT = 226 / 132;
 const MINI_FIT_ZOOM = Math.max(WORLD_CONFIG.width, WORLD_CONFIG.height * MINI_ASPECT) / WORLD_CONFIG.width;
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
+
+// Tên phố (OSM) ghi trên các đoạn đủ dài, cùng tên thì cách nhau ≥ STREET_GAP m; xoay xuôi trái→phải để chữ không lộn ngược
+const STREET_GAP = 120;
+const STREET_SEGMENTS = HANOI_MAP.roads
+  .filter((r) => r.name && r.name !== "Cầu Thê Húc")
+  .map((r, i) => {
+    const pts = r.line[0]!.x <= r.line.at(-1)!.x ? r.line : [...r.line].reverse();
+    return {
+      id: `street-${i}`,
+      key: r.name!,
+      // bỏ chữ "Phố " cho gọn, giống biển tên trên bản đồ du lịch
+      name: r.name!.replace(/^Phố /, ""),
+      len: routeLength(pts),
+      mid: pts[Math.floor(pts.length / 2)]!,
+      d: "M " + pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L "),
+    };
+  })
+  .sort((a, b) => b.len - a.len);
+
+function streetLabels(fontSize: number) {
+  const picked: typeof STREET_SEGMENTS = [];
+  for (const seg of STREET_SEGMENTS) {
+    // ước bề rộng chữ ~0,55 cỡ chữ; chữ không vừa đoạn thì bỏ
+    if (seg.name.length * fontSize * 0.55 > seg.len * 0.9) continue;
+    if (picked.some((p) => p.key === seg.key && distance(p.mid, seg.mid) < STREET_GAP)) continue;
+    picked.push(seg);
+  }
+  return picked;
+}
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -125,6 +185,7 @@ export function CityMap2D({
   showPoiArt = false,
   showLabels,
   pinScale = 1,
+  streetScale = 0,
   pois = POIS,
   extraCourts = [],
   onPickPoi,
@@ -142,6 +203,8 @@ export function CityMap2D({
   showPoiArt?: boolean;
   showLabels?: boolean;
   pinScale?: number;
+  /** Cỡ chữ tên phố theo khung (như pinScale); 0 = không ghi tên phố. */
+  streetScale?: number;
   pois?: readonly PoiDef[];
   extraCourts?: readonly Rect[];
   onPickPoi?: (poi: PoiDef) => void;
@@ -220,6 +283,33 @@ export function CityMap2D({
           stroke="#b83d2c"
           strokeWidth={6.8}
         />
+        {streetScale > 0 && (() => {
+          const fs = (7 * vb.vw * streetScale) / WORLD_CONFIG.width;
+          const fit = streetLabels(fs);
+          return (
+            <g pointerEvents="none">
+              <defs>
+                {fit.map((l) => <path key={l.id} id={l.id} d={l.d} />)}
+              </defs>
+              {fit.map((l) => (
+                <text
+                  key={l.id}
+                  fontSize={fs}
+                  fontWeight="700"
+                  fill="#4a3a28"
+                  stroke="#fffaf0"
+                  strokeWidth={fs * 0.28}
+                  paintOrder="stroke"
+                  dy={fs * 0.35}
+                >
+                  <textPath href={`#${l.id}`} startOffset="50%" textAnchor="middle">
+                    {l.name}
+                  </textPath>
+                </text>
+              ))}
+            </g>
+          );
+        })()}
         {[TURTLE_TOWER, NGOC_SON].map((p) => (
           <text
             key={p.name}
@@ -234,22 +324,18 @@ export function CityMap2D({
         ))}
       </g>
       {HANOI_PORTALS.map((p) => (
-        <circle key={p.id} cx={p.at.x} cy={p.at.y} r={Math.max(2.6, 3.2 * s)} fill="#58c44a" stroke="#183815" strokeWidth={0.9 * s} />
+        <IconPin key={p.id} at={p.at} r={5 * s} ring="#58c44a" href={mapIcon("cong_xom_vuon")} />
       ))}
       {zoom >= 4 && HANOI_SHOPS.map((p) => (
-        <circle
+        <g
           key={`${p.gate}:${p.code}`}
-          cx={p.at.x}
-          cy={p.at.y}
-          r={Math.max(1.8, 2.4 * s)}
-          fill="#f2a93b"
-          stroke="#1f150a"
-          strokeWidth={0.7 * s}
           onClick={() => {
             const poi = POIS.find((v) => v.code === p.code);
             if (poi) onPickPoi?.({ ...poi, at: p.at });
           }}
-        />
+        >
+          <IconPin at={p.at} r={4.2 * s} ring="#f2a93b" href={mapIcon(p.code)} />
+        </g>
       ))}
       {previewRoute &&
         previewRoute.length >= 2 &&
@@ -324,6 +410,8 @@ export function CityMap2D({
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
         const imgUrl = POI_IMAGES[p.code];
+        // ảnh công trình chỉ vẽ ở bản đồ lớn; còn lại (minimap, cây xăng) dùng huy hiệu icon
+        const useIcon = !(showPoiArt && imgUrl);
         const artSize = (isSel ? 26 : 19) * s;
         return (
           <g
@@ -361,14 +449,18 @@ export function CityMap2D({
                 strokeWidth={1.5 * s}
               />
             )}
-            <circle
-              cx={p.at.x}
-              cy={p.at.y}
-              r={(isSel ? 5.2 : 3.6) * s}
-              fill={fill}
-              stroke="#1f150a"
-              strokeWidth={1.1 * s}
-            />
+            {useIcon ? (
+              <IconPin at={p.at} r={(isSel ? 8 : 6.5) * s} ring={fill} href={mapIcon(p.code)} dim={locked} />
+            ) : (
+              <circle
+                cx={p.at.x}
+                cy={p.at.y}
+                r={(isSel ? 5.2 : 3.6) * s}
+                fill={fill}
+                stroke="#1f150a"
+                strokeWidth={1.1 * s}
+              />
+            )}
             {showPoiArt && imgUrl && (
               <image
                 href={imgUrl}
@@ -757,6 +849,7 @@ export function CityPoiNav({
                     level={level}
                     showLabels={false}
                     pinScale={MINI_PIN_SCALE}
+                    streetScale={miniMode === "near" ? 3.4 : 0}
                   />
                   <button
                     type="button"
@@ -990,11 +1083,17 @@ export function CityPoiNav({
                     level={level}
                     interactive
                     showPoiArt
+                    streetScale={zoom >= 2 ? 1 : 0}
                     onPickPoi={(p) => {
                       if (!dragRef.current?.moved) setSelectedCode(p.code);
                     }}
                   />
                 </div>
+                <ul className="cm-legend" aria-label="Chú thích màu địa điểm">
+                  {LEGEND.map(([color, label]) => (
+                    <li key={label}><i style={{ background: color }} />{label}</li>
+                  ))}
+                </ul>
 
                 {/* Ngăn kéo danh sách nổi bên trái khi bật */}
                 {drawerOpen && (
