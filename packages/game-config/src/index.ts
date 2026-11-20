@@ -817,6 +817,7 @@ export {
   isNearPoi,
   isOnRoad,
   findCityRoute,
+  HANOI_ROAD_GRAPH,
   HANOI_OFFSET,
   HANOI_PORTALS,
   HANOI_SHOPS,

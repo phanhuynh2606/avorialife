@@ -1,6 +1,7 @@
 import { memo, useMemo, useEffect } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { float, mix, mx_noise_float, positionWorld, smoothstep, texture } from "three/tsl";
 import {
   HANOI_GATES,
   HANOI_SURFACE,
@@ -11,6 +12,8 @@ import {
   courtPoint,
   COURT_DEPTH,
   hanoiFootHeight,
+  isPedestrianPath,
+  roadWidth,
   type HanoiMap,
   type HanoiPoint as Point,
   type HanoiPolygon as Polygon,
@@ -561,6 +564,70 @@ function wallContactGeometry(houses: readonly Polygon[]) {
   return g;
 }
 
+/** Nhựa đường + mảng vá lớn ~20 m (đậm/nhạt theo nhiễu thế giới) để mặt đường không lộ ô texture 4 m lặp lại. */
+function asphaltMaterial(maps: ReturnType<typeof surfaceTextures>) {
+  const m = new THREE.MeshStandardNodeMaterial({ ...maps, roughness: 0.96, side: THREE.DoubleSide });
+  const P = positionWorld.xz;
+  const wear = mx_noise_float(P.mul(0.05)).mul(0.5).add(0.5);
+  // mảng vá: vùng nhiễu tần thấp vượt ngưỡng thì sẫm hơn, mép sắc như nhựa mới trám
+  const patch = smoothstep(0.42, 0.46, mx_noise_float(P.mul(0.035).add(17.3)));
+  const shade = mix(float(0.86), float(1.08), wear).mul(mix(float(1), float(0.78), patch));
+  m.colorNode = texture(maps.map).rgb.mul(shade);
+  return m;
+}
+
+const GUTTER = { width: 0.8, alpha: 0.3, lift: 0.006 } as const;
+/** Vệt bẩn rãnh thoát nước sát bó vỉa: dải đen mờ dần vào lòng đường, chừa trống quanh giao lộ. */
+function gutterGeometry(roads: HanoiMap["roads"]) {
+  const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.line.length > 1);
+  const key = (p: Point) => `${Math.round(p.x)}:${Math.round(p.y)}`;
+  const reach = new Map<string, { n: number; w: number }>();
+  for (const r of vehicle)
+    for (const p of r.line) {
+      const j = reach.get(key(p)) ?? { n: 0, w: 0 };
+      reach.set(key(p), { n: j.n + 1, w: Math.max(j.w, roadWidth(r.kind)) });
+    }
+  // điểm gãy thường thuộc 1 đường; từ 2 đường trở lên là giao lộ -> lùi khỏi lòng ngã tư
+  const clear = (p: Point) => {
+    const j = reach.get(key(p))!;
+    return j.n > 1 ? j.w / 2 + 1.5 : 0;
+  };
+  const pos: number[] = [],
+    col: number[] = [];
+  const y = HANOI_SURFACE.road + GUTTER.lift;
+  for (const r of vehicle) {
+    const half = roadWidth(r.kind) / 2;
+    for (let i = 1; i < r.line.length; i++) {
+      const a = r.line[i - 1]!,
+        b = r.line[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const s0 = clear(a),
+        s1 = len - clear(b);
+      if (s1 - s0 < 0.5) continue;
+      const ux = (b.x - a.x) / len,
+        uy = (b.y - a.y) / len;
+      for (const side of [-1, 1]) {
+        const at = (s: number, off: number) => [a.x + ux * s - uy * off * side, a.y + uy * s + ux * off * side] as const;
+        const quad = [
+          [...at(s0, half), GUTTER.alpha],
+          [...at(s1, half), GUTTER.alpha],
+          [...at(s1, half - GUTTER.width), 0],
+          [...at(s0, half - GUTTER.width), 0],
+        ] as const;
+        for (const k of [0, 1, 2, 0, 2, 3]) {
+          const [x, z, al] = quad[k]!;
+          pos.push(x, y, z);
+          col.push(0.05, 0.04, 0.03, al);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  return g;
+}
+
 /** Sân thượng mái bằng: lan can bao, + bồn nước inox / mái tôn che sân phơi / giàn hoa giấy (băm theo căn). */
 function rooftop(house: Polygon, height: number, wall: string) {
   const out: THREE.BufferGeometry[] = [];
@@ -765,7 +832,9 @@ export function buildHanoiMeshes(map: HanoiMap) {
   surfaceUV(groundMesh);
   const facades = frontageGeometry({ ...map, buildings: visibleBuildings });
   // AO chân tường cả lô nhà đinh (dựng riêng nhưng vẫn cần chạm đất)
-  const contact = wallContactGeometry(map.buildings.filter((h) => !h.hidden3d && !h.glb));
+  const walls = wallContactGeometry(map.buildings.filter((h) => !h.hidden3d && !h.glb));
+  const gutters = gutterGeometry(map.roads);
+  const contact = walls ? mergeGeometries([walls, gutters]) : gutters;
   const buildingMesh = merge(buildings);
   if (buildingMesh) {
     const positions = buildingMesh.getAttribute("position"),
@@ -900,6 +969,8 @@ export const HanoiGeometry = memo(function HanoiGeometry({
     }),
     [],
   );
+  const roadMaterial = useMemo(() => asphaltMaterial(surfaces.asphalt), [surfaces]);
+  useEffect(() => () => roadMaterial.dispose(), [roadMaterial]);
   useEffect(
     () => () =>
       Object.values(surfaces).forEach((maps) =>
@@ -954,13 +1025,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           side={THREE.DoubleSide}
         />
       </mesh>
-      <mesh geometry={meshes.roads} receiveShadow>
-        <meshStandardMaterial
-          {...surfaces.asphalt}
-          roughness={0.96}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      <mesh geometry={meshes.roads} material={roadMaterial} receiveShadow />
       <mesh geometry={meshes.markings} receiveShadow>
         <meshStandardMaterial
           color="#eeeae0"

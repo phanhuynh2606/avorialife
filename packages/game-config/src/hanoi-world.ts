@@ -22,6 +22,7 @@ import {
   hanoiFootHeight,
 } from "./hanoi-layout";
 import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
+import { buildRoadGraph } from "./hanoi-road-graph";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleKind } from "./world";
 
@@ -86,9 +87,30 @@ export const isPathWalkable = (a: Point, b: Point) =>
   isWalkable(a) &&
   isWalkable(b) &&
   HANOI_WALK.clear(fromHanoiWorld(a), fromHanoiWorld(b));
+export const HANOI_ROAD_GRAPH = buildRoadGraph(HANOI_MAP.roads, HANOI_WALK.clear);
+
+/** Chỉ đường bám tim phố: ra phố gần nhất, đi theo đồ thị đường, rồi vào đích; đoạn nào bị chắn thì đi vòng bằng lưới. */
+function hanoiRoute(from: Point, to: Point): Point[] {
+  if (HANOI_WALK.clear(from, to)) return [from, to];
+  const road = HANOI_ROAD_GRAPH.route(from, to, HANOI_WALK.clear);
+  if (road.length < 2) return HANOI_WALK.route(from, to);
+  const out: Point[] = [from];
+  for (const p of [...road, to]) {
+    const last = out.at(-1)!;
+    if (Math.hypot(p.x - last.x, p.y - last.y) < 0.05) continue;
+    if (HANOI_WALK.clear(last, p)) out.push(p);
+    else {
+      const detour = HANOI_WALK.route(last, p);
+      if (detour.length < 2) return HANOI_WALK.route(from, to);
+      out.push(...detour.slice(1));
+    }
+  }
+  return out;
+}
+
 export const findCityRoute = (a: Point, b: Point): Point[] =>
   isWalkable(a) && isWalkable(b)
-    ? HANOI_WALK.route(fromHanoiWorld(a), fromHanoiWorld(b)).map(toHanoiWorld)
+    ? hanoiRoute(fromHanoiWorld(a), fromHanoiWorld(b)).map(toHanoiWorld)
     : [];
 export const hanoiWorldHeight = (x: number, y: number) =>
   hanoiFootHeight(fromHanoiWorld({ x, y }));

@@ -7,6 +7,7 @@ import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildThapButGeometry } from "./thap-but";
 import { HanoiStreetLife } from "./HanoiStreetLife";
+import { HanoiCrowd } from "./HanoiCrowd";
 import { planStreetLife } from "./street-life";
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import { LANDMARK_BUILDERS } from "./landmarks";
@@ -725,6 +726,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         ))}
         <ThapBut />
         <HanoiStreetLife night={night} lampLights={lampLights} />
+        <HanoiCrowd />
         <HanoiPropsLayer />
         <HanoiLandmarks />
         <HanoiSigns night={night} />
