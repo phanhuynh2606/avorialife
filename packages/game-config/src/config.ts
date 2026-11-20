@@ -49,7 +49,13 @@ const NeedsSchema = z.object({
   }),
   // Bản publish trước đợt 2 chưa có Sạch sẽ: thiếu thì lấy số khởi đầu
   clean: z
-    .object({ unlockLevel: pos, perEnergy: z.number().min(0), dirtyBelow: int, dirtyMoodFactor: z.number().min(0).max(1) })
+    .object({
+      unlockLevel: pos,
+      perEnergy: z.number().min(0),
+      dirtyBelow: int,
+      dirtyMoodFactor: z.number().min(0).max(1),
+      salonPriceXu: int.default(NEEDS_CONFIG.clean.salonPriceXu),
+    })
     .default(NEEDS_CONFIG.clean),
 });
 

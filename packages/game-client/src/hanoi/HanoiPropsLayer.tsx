@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { HANOI_MAP, HANOI_SURFACE, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./street-props";
 import { frontFrame, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
@@ -44,7 +44,7 @@ function nearRoad(p: Point, margin: number) {
 
 /** Vị trí mọi món: nhà đinh theo lô, ghế đá quanh bờ hồ, đồ rong trên vỉa hè trước dãy nhà mặt phố. */
 function planHanoiProps() {
-  const nhaOng: Record<NhaOngVariant, THREE.Matrix4[]> = { "pho-co": [], "quan-pho": [], "tap-hoa": [], phap: [] };
+  const nhaOng: Record<NhaOngVariant, THREE.Matrix4[]> = { "pho-co": [], "quan-pho": [], "tap-hoa": [], phap: [], "goi-dau": [] };
   const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
   let prev: NhaOngVariant | null = null;
   const props: Record<StreetPropId, THREE.Matrix4[]> = { "ghe-da": [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
@@ -60,6 +60,8 @@ function planHanoiProps() {
       // lô rộng ≥ 5,2 m dùng biệt thự Pháp; còn lại xoay vòng 3 mẫu, tránh 2 lô liền nhau cùng mẫu
       let v: NhaOngVariant = f.len >= 5.2 ? "phap" : SHOP[Math.floor(houseHash(h, 17) * 3)]!;
       if (v === prev && v !== "phap") v = SHOP[(SHOP.indexOf(v) + 1) % 3]!;
+      // lô của Tiệm Gội Đầu (POI) luôn dựng mẫu tiệm gội
+      if (h.id === SALON_LOT_ID) v = "goi-dau";
       prev = v;
       const size = NHA_ONG_SIZE[v];
       nhaOng[v].push(pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth)));

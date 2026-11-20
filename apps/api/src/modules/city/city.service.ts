@@ -37,6 +37,30 @@ export class CityService {
     return { npcs: here.map((n) => n.code) };
   }
 
+  /** Gội đầu ở Tiệm Gội Đầu Chị Ngân (Lv 7): trả Xu, Sạch sẽ về đầy, cộng Tâm trạng qua sự kiện hair_wash. */
+  public async salonWash(playerId: string, idempotencyKey: string, now = new Date()) {
+    await assertNearPoi(this.redis, playerId, "tiem_goi_dau");
+    const { needs } = (await this.config.get("energy")).data;
+    return withIdempotency(this.redis, "city-salon", playerId, idempotencyKey, (ledgerKey) =>
+      this.prisma.$transaction(async (tx: Tx) => {
+        const player = await lockPlayer(tx, playerId);
+        if (player.level < needs.clean.unlockLevel)
+          throw new BadRequestException(`Tiệm gội mở ở Cấp ${needs.clean.unlockLevel}`);
+        const wallet = await applyLedger(
+          tx,
+          playerId,
+          [{ currency: "GOLD", delta: -BigInt(needs.clean.salonPriceXu) }],
+          "SALON_WASH",
+          { type: "salon", id: "tiem_goi_dau" },
+          ledgerKey,
+        );
+        await tx.player.update({ where: { id: playerId }, data: { clean: needs.max } });
+        await this.quest.track(playerId, "hair_wash", 1, undefined, tx, now);
+        return { clean: needs.max, remainingGold: Number(wallet.gold) };
+      }),
+    );
+  }
+
   /** Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (5 Xu) hoặc Công Viên Bến Sen (Lv 13, miễn phí). */
   public async startRest(
     playerId: string,

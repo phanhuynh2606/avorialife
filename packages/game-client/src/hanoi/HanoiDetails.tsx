@@ -418,7 +418,7 @@ function buildDetails() {
   }
 
   matrix.identity();
-  const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi"]);
+  const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau"]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");

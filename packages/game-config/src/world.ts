@@ -352,6 +352,14 @@ export const POIS: PoiDef[] = [
     minLevel: 1,
   },
   {
+    code: "tiem_goi_dau",
+    name: "Tiệm Gội Đầu Chị Ngân",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 6,
+    minLevel: 7,
+  },
+  {
     code: "khu_tro_choi",
     name: "Khu Trò Chơi",
     zoneId: "z2_ben_sen",

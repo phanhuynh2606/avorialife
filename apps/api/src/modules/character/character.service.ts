@@ -175,14 +175,15 @@ export class CharacterService {
     return OutfitSchema.parse({ ...DEFAULT_OUTFIT, ...parts });
   }
 
-  /** Tắm ở giếng sân nhà: Sạch sẽ về đầy, miễn phí và không giới hạn lượt (chỉ hồi, không có lợi thêm khi spam). */
-  public async wash(playerId: string) {
+  /** Tắm ở vườn: Sạch sẽ về đầy, miễn phí, không giới hạn lượt; nhà tắm thêm Tâm trạng (sự kiện bath, giới hạn lượt/ngày theo config). */
+  public async wash(playerId: string, spot: "well" | "bath" = "well") {
     const { needs } = (await this.config.get("energy")).data;
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
       if (player.level < needs.clean.unlockLevel)
         throw new BadRequestException(`Cấp ${needs.clean.unlockLevel} mới cần tắm giếng`);
       await tx.player.update({ where: { id: playerId }, data: { clean: needs.max } });
+      if (spot === "bath") await this.quest?.track(playerId, "bath", 1, undefined, tx);
       return { clean: needs.max };
     });
   }

@@ -39,6 +39,7 @@ export const NHA_ONG_SIZE: Record<NhaOngVariant, { width: number; depth: number 
   "quan-pho": { width: 4, depth: 12 },
   "tap-hoa": { width: 4, depth: 14 },
   phap: { width: 8, depth: 12 },
+  "goi-dau": { width: 4, depth: 12 },
 };
 
 // Kênh alpha của vertex color = mức phong hoá: vữa mặt tiền 1, tường bên 0.4 (ố nhẹ như ảnh mẫu), ngói 0.5; rêu chân tường khi > 0.3
@@ -47,6 +48,8 @@ const WALLS = {
   "quan-pho": { wall: "#dccb98", light: "#e9dcb4" },
   "tap-hoa": { wall: "#a9c6dc", light: "#d9e6ee" },
   phap: { wall: "#e2b93e", light: "#f1e6c8" },
+  // Tiệm gội đầu (Notion 28.6 mục 9b) theo bảng 4 góc docs/references/landmark-houses/05-tiem-goi-dau-sheet.webp
+  "goi-dau": { wall: "#e8d6a6", light: "#f2e7c6" },
 } as const;
 export type NhaOngVariant = keyof typeof WALLS;
 const WEATHER: Record<string, number> = {
@@ -251,10 +254,73 @@ export function buildNhaOngGeometry(variant: NhaOngVariant = "pho-co") {
   return g;
 }
 
+/**
+ * Lòng tiệm gội đầu tầng trệt (gốc giữa chân mặt tiền, lòng tiệm z ∈ [RZ, -0.25], sàn y = 0,24):
+ * ghế gội ngả lưng + bồn sứ sát tường hậu, gương, kệ dầu gội + khăn, đồng hồ, dương xỉ treo, xe đẩy dụng cụ.
+ */
+function buildSalonInterior(box: BoxFn, add: (g: THREE.BufferGeometry, color: string) => void, foliage: THREE.BufferGeometry[], W: number, RZ: number) {
+  const F = 0.24;
+  const LEATHER = "#94583c", LEATHER_DARK = "#6a3a26", CERAMIC = "#f4f2ec", CHROME = "#b9bec2", WOOD = "#8a5a32";
+  // Tường trong vữa be ấm (lớp áp lên tường chung xám) cho lòng tiệm sáng như ảnh mẫu
+  box(-W + 0.1, W - 0.1, F, 3.35, RZ + 0.001, RZ + 0.012, "#ead3a8");
+  for (const s of [-1, 1]) box(s * (W - 0.1) - (s > 0 ? 0.012 : 0), s * (W - 0.1) + (s < 0 ? 0.012 : 0), F, 3.35, RZ, -0.25, "#e3c99a");
+  // Bồn gội sát tường hậu bên trái: chân đen + chậu sứ (nửa cầu) + vòi inox cắm tường
+  const bx = -0.75, bz = RZ + 0.32;
+  box(bx - 0.2, bx + 0.2, F, F + 0.72, bz - 0.2, bz + 0.2, "#3b2f2a");
+  add(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.9, 0.55, 0.8).translate(bx, F + 0.98, bz), CERAMIC);
+  add(new THREE.CylinderGeometry(0.29, 0.29, 0.05, 16).scale(1, 1, 0.85).translate(bx, F + 0.98, bz), CERAMIC);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 6).translate(bx, F + 1.16, RZ + 0.06), CHROME);
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.18, 6).rotateX(Math.PI / 2).translate(bx, F + 1.31, RZ + 0.14), CHROME);
+  // Ghế gội nằm ngang dọc tường hậu: đệm da dày bo tròn, lưng ngả đầu kê vào mép bồn (trái), gác chân sang phải
+  const cz = bz + 0.18, c0 = bx + 0.32;
+  const cushion = (w: number, h: number, d: number, x: number, y: number, rz: number) =>
+    add(new THREE.CapsuleGeometry(h / 2, w - h, 4, 10).rotateZ(Math.PI / 2).scale(1, 1, d / h).rotateZ(rz).translate(x, y, cz), LEATHER);
+  box(c0 + 0.2, c0 + 0.9, F, F + 0.28, cz - 0.24, cz + 0.24, LEATHER_DARK);
+  cushion(0.85, 0.26, 0.62, c0 + 0.52, F + 0.42, 0);
+  cushion(0.72, 0.24, 0.58, c0 + 0.0, F + 0.7, -0.6);
+  cushion(0.62, 0.2, 0.54, c0 + 1.12, F + 0.38, -0.3);
+  for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.06, 0.45, 4, 8).rotateZ(Math.PI / 2).translate(c0 + 0.42, F + 0.64, cz + s * 0.33), LEATHER_DARK);
+  // Gương khung gỗ bo tròn phía trên bồn
+  box(bx - 0.36, bx + 0.36, F + 1.3, F + 1.95, RZ + 0.012, RZ + 0.05, WOOD);
+  box(bx - 0.3, bx + 0.3, F + 1.36, F + 1.89, RZ + 0.05, RZ + 0.06, "#cfe2e4");
+  // Kệ gỗ treo tường hậu bên phải: hàng chai dầu gội nhiều màu trên, khăn gấp xếp chồng dưới
+  const sx0 = 0.55, sx1 = 1.55;
+  for (const y of [F + 1.15, F + 1.55]) box(sx0, sx1, y, y + 0.04, RZ, RZ + 0.28, WOOD);
+  ["#e98fb0", "#b48ad8", "#f2c94c", "#7cc47a", "#5fb8c0", "#e98fb0"].forEach((c, i) =>
+    add(new THREE.CylinderGeometry(0.05, 0.055, 0.26, 8).translate(sx0 + 0.1 + i * 0.16, F + 1.72, RZ + 0.14), c));
+  ["#f3eadb", "#e7a6c1", "#c7a6e0"].forEach((c, i) => box(sx0 + 0.08, sx1 - 0.08, F + 1.19 + i * 0.075, F + 1.26 + i * 0.075, RZ + 0.04, RZ + 0.24, c));
+  // Đồng hồ treo tường: mặt trắng viền nâu + 2 kim
+  // (dưới mép cửa cuốn kéo nửa 2,05 m để nhìn thấy từ phố)
+  const kx = 0.1, ky = F + 1.62;
+  add(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 16).rotateX(Math.PI / 2).translate(kx, ky, RZ + 0.03), "#6b4a2c");
+  add(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16).rotateX(Math.PI / 2).translate(kx, ky, RZ + 0.055), "#fbf8f0");
+  box(kx - 0.01, kx + 0.01, ky, ky + 0.09, RZ + 0.066, RZ + 0.07, "#2a2622");
+  box(kx, kx + 0.07, ky - 0.01, ky + 0.01, RZ + 0.066, RZ + 0.07, "#2a2622");
+  // Dương xỉ treo trần góc trái: dây + chậu + chùm lá rủ
+  const fx = -1.3, fz = -0.9, fy = F + 1.72;
+  box(fx - 0.006, fx + 0.006, fy + 0.09, 3.35, fz - 0.006, fz + 0.006, "#6b5a44");
+  add(new THREE.CylinderGeometry(0.15, 0.11, 0.18, 10).translate(fx, fy, fz), "#b4643a");
+  const leaf = foliageBuilder(23);
+  // lá vươn ra rồi rủ xuống quanh miệng chậu (tilt > π/2 = chúc xuống)
+  for (let i = 0; i < 10; i++) leaf.frond(new THREE.Vector3(fx, fy + 0.06, fz), (i / 10) * Math.PI * 2, 1.2 + (i % 3) * 0.35, 0.5);
+  foliage.push(leaf.geometry());
+  // Xe đẩy inox 2 tầng bên trái ghế: chai xịt + khăn tím
+  const tx = -1.4, tz = -1.9;
+  for (const y of [F + 0.35, F + 0.85]) box(tx - 0.22, tx + 0.22, y, y + 0.03, tz - 0.18, tz + 0.18, CHROME);
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
+    box(tx + dx * 0.2 - 0.012, tx + dx * 0.2 + 0.012, F, F + 0.9, tz + dz * 0.16 - 0.012, tz + dz * 0.16 + 0.012, CHROME);
+  add(new THREE.CylinderGeometry(0.04, 0.045, 0.2, 8).translate(tx - 0.08, F + 0.98, tz), "#e7e2f2");
+  add(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8).translate(tx + 0.08, F + 0.96, tz - 0.04), "#3a3a3a");
+  box(tx + 0.16, tx + 0.21, F + 0.45, F + 0.88, tz - 0.12, tz + 0.12, "#c7a6e0");
+  // nền gạch hồng nhạt khác tạp hoá cho lòng tiệm sáng
+  box(-W + 0.1, W - 0.1, F, F + 0.005, RZ, -0.25, "#d9a28c");
+}
+
 function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
   if (variant === "phap") return buildVillaGeometry();
   const pho = variant === "quan-pho",
-    taphoa = variant === "tap-hoa";
+    taphoa = variant === "tap-hoa",
+    salon = variant === "goi-dau";
   const wall = WALLS[variant].wall,
     wallLight = WALLS[variant].light;
   const EAVE = taphoa ? 13.2 : NHA_ONG.eave;
@@ -298,8 +364,11 @@ function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
   box(-W + 0.1, W - 0.1, 0.2, 0.24, RZ, FZ, C.tile);
   box(-W + 0.1, W - 0.1, 3.35, 3.4, RZ, FZ, C.inner);
   box(-W + 0.1, W - 0.1, 0.24, 3.35, RZ - 0.1, RZ, C.inner);
-  box(-0.45, 0.45, 0.24, 2.3, RZ + 0.001, RZ + 0.03, C.shelf);
+  // cửa sau gỗ; tiệm gội bỏ để tường hậu treo gương + kệ
+  if (!salon) box(-0.45, 0.45, 0.24, 2.3, RZ + 0.001, RZ + 0.03, C.shelf);
   if (!pho) {
+  if (salon) buildSalonInterior(box, add, foliage, W, RZ);
+  else {
   // kệ hàng 2 bên + kệ sau, mỗi tầng kệ xếp hộp màu
   const shelf = (x0: number, x1: number, z0: number, z1: number) => {
     for (let k = 0; k < 4; k++) {
@@ -333,24 +402,28 @@ function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
   }
   box(-0.95, 0.35, 0.32, 1.08, -1.06, -1.04, C.counter, glass);
   box(-0.95, 0.35, 0.32, 1.08, -1.61, -1.59, C.counter, glass);
+  }
   // đèn tuýp trên trần
   box(-0.65, 0.65, 3.3, 3.35, -1.25, -1.15, C.inner);
   box(-0.6, 0.6, 3.26, 3.3, -1.23, -1.17, "#ffffff", glow);
 
   if (!pho) {
   // Cửa cuốn kéo nửa: hộp cuốn + lá cuốn có gân ngang
-  const shutterCol = taphoa ? "#b9bcbf" : C.shutter;
+  const shutterCol = taphoa ? "#b9bcbf" : salon ? "#8fc2a8" : C.shutter;
   box(-OX - 0.05, OX + 0.05, OY - 0.05, OY + 0.28, 0, 0.18, shutterCol);
   box(-OX, OX, 2.05, OY, -0.04, 0.0, shutterCol);
   for (let y = 2.1; y < OY; y += 0.09) box(-OX, OX, y, y + 0.025, 0, 0.015, C.greenDark);
   for (const s of [-1, 1]) box(s * OX - 0.04, s * OX + 0.04, 0.2, OY, -0.06, 0.02, C.greenDark);
   }
 
-    if (taphoa) {
-      // mái hiên bạt sọc xanh–trắng nhô ra vỉa hè
+    if (taphoa || salon) {
+      // mái hiên bạt sọc nhô ra vỉa hè: tạp hoá xanh–trắng, tiệm gội hồng–trắng có diềm vỏ sò
+      const stripe = salon ? "#e2848a" : "#2f6fb0";
       for (let i = 0; i < 8; i++) {
         const x0 = -W + i * 0.5;
-        add(new THREE.BoxGeometry(0.5, 0.03, 1.1).rotateX(0.35).translate(x0 + 0.25, 3.35, 0.5), i % 2 ? "#f4f1ea" : "#2f6fb0");
+        add(new THREE.BoxGeometry(0.5, 0.03, 1.1).rotateX(0.35).translate(x0 + 0.25, 3.35, 0.5), i % 2 ? "#f4f1ea" : stripe);
+        if (salon)
+          add(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 10, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(x0 + 0.25, 3.15, 1.03), i % 2 ? "#f4f1ea" : stripe);
       }
     }
   } else {
@@ -367,14 +440,29 @@ function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
     box(-W + 0.1, W - 0.1, 1.9, 2.5, RZ + 0.001, RZ + 0.02, "#8a6a4a");
   }
   // Ghế nhựa đỏ trên bậc
-  const stool = (x: number, z: number) => {
-    box(x - 0.16, x + 0.16, 0.6, 0.64, z - 0.16, z + 0.16, C.stool);
+  const stool = (x: number, z: number, col: string = C.stool) => {
+    box(x - 0.16, x + 0.16, 0.6, 0.64, z - 0.16, z + 0.16, col);
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
-      add(new THREE.CylinderGeometry(0.025, 0.035, 0.4, 5).translate(x + dx * 0.12, 0.4, z + dz * 0.12), C.stool);
+      add(new THREE.CylinderGeometry(0.025, 0.035, 0.4, 5).translate(x + dx * 0.12, 0.4, z + dz * 0.12), col);
   };
-  stool(-1.55, 0.42);
-  stool(-1.05, 0.42);
-  stool(1.5, 0.42);
+  if (salon) {
+    // ghế nhựa xanh + chậu cây lá to ngoài bậc (theo ảnh mẫu), không bày 3 ghế đỏ như quán
+    stool(0.95, 0.42, "#6f8fd8");
+    add(new THREE.CylinderGeometry(0.2, 0.15, 0.36, 10).translate(1.55, 0.38, 0.4), C.pot);
+    add(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 10).translate(1.55, 0.57, 0.4), "#5a3a22");
+    // cây lá to bằng thẻ lá (atlas), vươn lên rồi xoè ra như ảnh mẫu, không dùng khối đa giác
+    const P = foliageBuilder(57);
+    const root = new THREE.Vector3(1.55, 0.58, 0.4), crown = root.clone().add(new THREE.Vector3(0, 0.45, 0));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + P.rnd() * 0.4, up = 0.55 + P.rnd() * 0.9;
+      P.card(root, new THREE.Vector3(Math.sin(a), up, Math.cos(a)), 0.45 + P.rnd() * 0.25, 0.26, 0, 0.35, crown);
+    }
+    foliage.push(P.geometry());
+  } else {
+    stool(-1.55, 0.42);
+    stool(-1.05, 0.42);
+    stool(1.5, 0.42);
+  }
   if (pho) for (const [x, z] of [[-0.1, -1.6], [1.25, -1.6], [-0.1, -2.5], [1.25, -2.5], [0.9, 0.42]] as const) stool(x, z);
   // biển hiệu đỏ quán phở trên cửa
   if (pho) {
@@ -544,7 +632,8 @@ function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
   };
   const body = merge(solid);
   boxUV(body);
-  return { solid: body, glass: merge(glass), glow: merge(glow), foliage: foliage[0]! };
+  // gộp mọi cụm lá (ban công, cây trước cửa, dương xỉ trong tiệm), giữ pháp tuyến tự đặt của thẻ lá
+  return { solid: body, glass: merge(glass), glow: merge(glow), foliage: foliage.length > 1 ? mergeGeometries(foliage) : foliage[0]! };
 }
 
 type BoxFn = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string, into?: THREE.BufferGeometry[]) => void;

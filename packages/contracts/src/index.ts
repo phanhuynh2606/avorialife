@@ -49,6 +49,8 @@ export const ApiRoutes = {
     BASE: "v1/city",
     REST_START: "rest/start",
     NPC_TALK: "npc/talk",
+    // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
+    SALON_WASH: "salon/wash",
     VEHICLES: "vehicles",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
@@ -813,6 +815,10 @@ export const CityRestStartRequestSchema = z.object({
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
 
 // Bấm vào NPC ngoài phố: server kiểm đứng gần POI rồi ghi sự kiện npc_talk (nhiệm vụ S13/S20)
+// Tắm ở vườn nhà: giếng (chỉ sạch) hoặc nhà tắm (sạch + Tâm trạng); bỏ trống = giếng
+export const WashRequestSchema = z.object({ spot: z.enum(["well", "bath"]).default("well") });
+export type WashRequest = z.infer<typeof WashRequestSchema>;
+
 export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
 export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
 

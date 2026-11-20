@@ -8,6 +8,7 @@ import {
   HANOI_MAP,
   HANOI_SERVICES,
   HANOI_SURFACE,
+  SALON_LOT_ID,
   SIDEWALK_WIDTH,
   THAP_BUT,
   THE_HUC,
@@ -88,7 +89,9 @@ function planSigns(): Sign[] {
     }
     let best: { d: number; h: (typeof HANOI_MAP.buildings)[number] } | null = null;
     for (const h of HANOI_MAP.buildings) {
-      if (h.front === undefined || isNhaOngLot(h)) continue;
+      // nhà ống dựng riêng không mang biển, trừ căn tiệm gội của chính POI này
+      const ownSalon = svc.code === "tiem_goi_dau" && h.id === SALON_LOT_ID;
+      if (h.front === undefined || (isNhaOngLot(h) && !ownSalon) || (svc.code === "tiem_goi_dau" && !ownSalon)) continue;
       const a = h.outline[h.front]!,
         b = h.outline[h.front + 1]!;
       const d = Math.hypot((a.x + b.x) / 2 - svc.x, (a.y + b.y) / 2 - svc.y);
@@ -110,7 +113,8 @@ function planSigns(): Sign[] {
       text: name,
       x: (a.x + b.x) / 2 + nx * 0.3,
       z: (a.y + b.y) / 2 + ny * 0.3,
-      y: 3.35,
+      // tiệm gội có mái hiên bạt ở 3,35 m nên biển treo lên trên gờ tầng 2
+      y: svc.code === "tiem_goi_dau" ? 4.15 : 3.35,
       yaw: Math.atan2(nx, ny),
       w: Math.min(len - 0.3, 4.6),
       h: 0.95,

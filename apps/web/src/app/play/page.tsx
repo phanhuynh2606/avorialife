@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, FUEL_STATIONS, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
+import { calculatePlotUnlockCost, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
 import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -612,6 +612,7 @@ export default function PlayPage() {
         event.code === "cong_vien" ||
         event.code === "tiem_xe_dap" ||
         event.code === "tiem_may" ||
+        event.code === "tiem_goi_dau" ||
         event.code in FUEL_STATIONS
       ) {
         setCityPoi(event.code);
@@ -632,8 +633,9 @@ export default function PlayPage() {
     }
     if (event.type === "openWell") {
       if (visitingRef.current) return setToast("Giếng nhà bạn bè, về vườn mình rồi tắm nhé");
-      void api("v1/characters/me/wash", { method: "POST" })
-        .then(() => { setToast("Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi! 🧼"); return refreshAll(); })
+      const spot = event.spot ?? "well";
+      void api("v1/characters/me/wash", { method: "POST", body: JSON.stringify({ spot }) })
+        .then(() => { setToast(spot === "bath" ? "Dội mấy gáo nước chum mát lạnh, khoan khoái hẳn! 🛁" : "Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi! 🧼"); return refreshAll(); })
         .catch((e: unknown) => setToast(e instanceof Error ? e.message : "Chưa tắm được, thử lại nhé"));
       return;
     }
@@ -980,6 +982,32 @@ export default function PlayPage() {
                 void refreshAll().catch(() => undefined);
               }}
             />
+          )}
+          {cityPoi === "tiem_goi_dau" && (
+            <div className="gpn-qlist">
+              <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>
+              <p>Gội đầu: Sạch sẽ về đầy, Tâm trạng +{NEEDS_CONFIG.mood.sources.hair_wash?.gain} (1 lần vui/ngày). Mở từ Cấp {NEEDS_CONFIG.clean.unlockLevel}.</p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={cityBusy}
+                onClick={async () => {
+                  setCityBusy(true);
+                  try {
+                    await api("v1/city/salon/wash", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
+                    setToast("✓ Gội đầu xong, thơm tho mát rượi! 🧴");
+                    await refreshAll();
+                    setCityPoi(null);
+                  } catch (e) {
+                    setToast(e instanceof ApiError ? e.message : "Chưa gội được, thử lại nhé");
+                  } finally {
+                    setCityBusy(false);
+                  }
+                }}
+              >
+                Gội đầu — {NEEDS_CONFIG.clean.salonPriceXu} Xu
+              </button>
+            </div>
           )}
           {cityPoi === "tiem_may" && (
             <div className="gpn-qlist">

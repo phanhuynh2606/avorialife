@@ -36,6 +36,14 @@ export class CityController {
     return this.city.talkNpc(user.playerId, body.poiCode);
   }
 
+  @Post(ApiRoutes.CITY.SALON_WASH)
+  public async salonWash(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.city.salonWash(user.playerId, requireIdempotencyKey(idempotencyKey));
+  }
+
   @Post(ApiRoutes.CITY.REST_START)
   public async startRest(
     @CurrentUser() user: JwtPayload,

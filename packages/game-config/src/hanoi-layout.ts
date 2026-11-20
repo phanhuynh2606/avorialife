@@ -316,6 +316,16 @@ const lotCenter = (id: string) => {
   return [x, y] as const;
 };
 
+/** Lô nhà ống phố cổ Tây dựng tầng trệt thành Tiệm Gội Đầu (client đổi mẫu nhà theo id này). */
+export const SALON_LOT_ID = 726;
+// Điểm đứng trên vỉa hè trước mặt tiền lô, lùi ra phố `out` m
+const lotFront = (id: number, out: number) => {
+  const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
+  const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  return [(a.x + b.x) / 2 + ((b.y - a.y) / len) * out, (a.y + b.y) / 2 - ((b.x - a.x) / len) * out] as const;
+};
+
 export const serviceLots = {
   // Dùng hằng ngày — phía Tây (Hàng Trống – Nhà Thờ), gần Cổng Hàng Trống
   tiem_tien_loi: [-102, 124],
@@ -335,6 +345,7 @@ export const serviceLots = {
   cong_vien: [171.7, 283],
   quang_truong: [60, -410],
   quan_an_vat: [25, 284],
+  tiem_goi_dau: lotFront(SALON_LOT_ID, 1.6),
   // Cây xăng & trạm sạc rải khắp phố, luôn ngoài vùng phố đi bộ cuối tuần
   cay_xang_1: lotCenter("cay_xang_1"),
   cay_xang_2: lotCenter("cay_xang_2"),

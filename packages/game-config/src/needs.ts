@@ -48,6 +48,9 @@ export const NEEDS_CONFIG = {
       minigame_play: { unlockLevel: 10, gain: 10, perDay: 3 },
       cook: { unlockLevel: 15, gain: 10, perDay: 3 },
       fish_catch: { unlockLevel: 17, gain: 5, perDay: 4 },
+      // Gội đầu ở tiệm Chị Ngân và tắm nhà tắm sân vườn: vừa sạch vừa vui (giếng chỉ sạch)
+      hair_wash: { unlockLevel: 7, gain: 15, perDay: 1 },
+      bath: { unlockLevel: 7, gain: 5, perDay: 1 },
     } as Record<string, MoodSource>,
   },
   clean: {
@@ -56,6 +59,8 @@ export const NEEDS_CONFIG = {
     /** Dưới ngưỡng này là "bẩn": nguồn vui chỉ cộng `dirtyMoodFactor` phần, nhân vật có ruồi bay quanh; không chặn việc gì. */
     dirtyBelow: 40,
     dirtyMoodFactor: 0.5,
+    /** Giá gội đầu ở Tiệm Gội Đầu Chị Ngân (Xu). */
+    salonPriceXu: 30,
   },
 };
 

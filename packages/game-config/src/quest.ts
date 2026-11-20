@@ -42,6 +42,9 @@ export const QUEST_EVENTS = [
   "dog_feed",
   "journal_open",
   "level_up",
+  // Sạch sẽ (28.6 mục 9b): gội ở tiệm, tắm nhà tắm sân vườn
+  "hair_wash",
+  "bath",
 ] as const;
 export type QuestEvent = (typeof QUEST_EVENTS)[number];
 

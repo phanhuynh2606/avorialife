@@ -5,6 +5,8 @@ import {
   UpdateCharacterAppearance,
   UpdateCharacterAppearanceSchema,
   ApiRoutes,
+  WashRequest,
+  WashRequestSchema,
 } from "@avoria/contracts";
 import { CharacterService } from "./character.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -39,7 +41,10 @@ export class CharacterController {
   }
 
   @Post(ApiRoutes.CHARACTERS.ME_WASH)
-  public async wash(@CurrentUser() user: JwtPayload) {
-    return this.characterService.wash(user.playerId);
+  public async wash(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(WashRequestSchema)) body: WashRequest,
+  ) {
+    return this.characterService.wash(user.playerId, body.spot);
   }
 }
