@@ -974,14 +974,14 @@ const cache: Partial<Record<TreeKind, (readonly [string, THREE.BufferGeometry])[
 
 // Ảnh vẽ tay (đã tách nền / làm liền mép bằng scripts/key-leaf.py, scripts/seamless-tile.py)
 const TEX = {
-  leafRound: "/textures/foliage/leaf_round.png",
-  leafPointed: "/textures/foliage/leaf_pointed.png",
-  bloomCards: "/textures/foliage/flower_bougainvillea.png",
-  hibiscusCards: "/textures/foliage/flower_hibiscus.png",
-  peachCards: "/textures/foliage/flower_peach.png",
-  kumquatCards: "/textures/foliage/kumquat_twig.png",
-  starfruitCards: "/textures/foliage/leaf_starfruit.png",
-  bark: "/textures/bark/bark.png",
+  leafRound: "/textures/foliage/leaf_round.webp",
+  leafPointed: "/textures/foliage/leaf_pointed.webp",
+  bloomCards: "/textures/foliage/flower_bougainvillea.webp",
+  hibiscusCards: "/textures/foliage/flower_hibiscus.webp",
+  peachCards: "/textures/foliage/flower_peach.webp",
+  kumquatCards: "/textures/foliage/kumquat_twig.webp",
+  starfruitCards: "/textures/foliage/leaf_starfruit.webp",
+  bark: "/textures/bark/bark.webp",
   bangCards: "/textures/foliage/leaf_bang.webp",
   hoasuaCards: "/textures/foliage/leaf_hoasua.webp",
   locvungCards: "/textures/foliage/leaf_locvung.webp",
@@ -1241,8 +1241,8 @@ function StarfruitFruits({ progress, count }: { progress: number; count: number 
       g.add(m);
       return g;
     }
-    fruitTex ??= loadTex("/textures/fruit/starfruit.png");
-    greenTex ??= loadTex("/textures/fruit/starfruit_green.png");
+    fruitTex ??= loadTex("/textures/fruit/starfruit.webp");
+    greenTex ??= loadTex("/textures/fruit/starfruit_green.webp");
     const grow = 0.45 + 0.55 * Math.min(1, (progress - 0.3) / 0.6);
     const ripe = [...Array(n).keys()].filter((i) => progress >= ripeAt(i));
     const raw = [...Array(n).keys()].filter((i) => progress < ripeAt(i));
