@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaClient } from "@avoria/database";
 import {
@@ -12,6 +13,7 @@ import {
 import { getEffectiveEnergy } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
+import { QuestService } from "../quest/quest.service";
 import {
   getGameDayStart,
   getRequiredXpForLevel,
@@ -24,6 +26,7 @@ export class CharacterService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   /**
@@ -190,6 +193,8 @@ export class CharacterService {
       await tx.characterEquipment.createMany({
         data: equipment.map((item) => ({ ...item, characterId: character.id })),
       });
+      // Trang phục khởi đầu miễn phí nên "mua đồ" = thay bộ mới (S06 "Áo mới ra phố", nguồn Tâm trạng)
+      await this.quest?.track(playerId, "fashion_buy", 1, undefined, tx);
       return outfit;
     });
   }

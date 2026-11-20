@@ -4,6 +4,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  NPCS,
   REST_CONFIG,
   getGameDayStart,
 } from "@avoria/game-config";
@@ -24,6 +25,17 @@ export class CityService {
     private readonly redis: RedisTokenService,
     private readonly quest: QuestService,
   ) {}
+
+  /** Nói chuyện với NPC đang đứng ở POI (theo lịch giờ VN): ghi npc_talk với mã NPC bỏ tiền tố "npc_". */
+  public async talkNpc(playerId: string, poiCode: string, now = new Date()) {
+    await assertNearPoi(this.redis, playerId, poiCode);
+    const hour = (now.getUTCHours() + 7) % 24;
+    const here = NPCS.filter((n) =>
+      n.schedule.some((s) => s.poi === poiCode && (s.from ?? 0) <= hour && hour < (s.to ?? 24)),
+    );
+    for (const n of here) await this.quest.track(playerId, "npc_talk", 1, n.code.replace(/^npc_/, ""), undefined, now);
+    return { npcs: here.map((n) => n.code) };
+  }
 
   /** Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (5 Xu) hoặc Công Viên Bến Sen (Lv 13, miễn phí). */
   public async startRest(

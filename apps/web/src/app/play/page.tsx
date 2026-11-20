@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, FUEL_STATIONS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
+import { calculatePlotUnlockCost, FUEL_STATIONS, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
 import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -594,6 +594,11 @@ export default function PlayPage() {
     if (!profile) return;
     if (event.type === "openCityPoi") {
       closeModals();
+      // POI có NPC đứng: báo server "đã nói chuyện" (nhiệm vụ S13/S20); server tự kiểm khoảng cách và giờ đứng
+      if (NPCS.some((n) => n.schedule.some((s) => s.poi === event.code)))
+        void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
+          .then(() => refreshBadges())
+          .catch(() => undefined);
       if (event.code === "tiem_hat_giong") { setNpc("sau"); return; }
       if (event.code === "tram_thu_mua") { setNpc("tin"); return; }
       if (event.code === "cho_troi") { setMarketOpen(true); return; }
@@ -637,7 +642,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity]);
+  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity, refreshBadges]);
 
   return (
     <main

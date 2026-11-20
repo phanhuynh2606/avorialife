@@ -46,6 +46,7 @@ export const ApiRoutes = {
   CITY: {
     BASE: "v1/city",
     REST_START: "rest/start",
+    NPC_TALK: "npc/talk",
     VEHICLES: "vehicles",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
@@ -808,6 +809,10 @@ export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
 });
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
+
+// Bấm vào NPC ngoài phố: server kiểm đứng gần POI rồi ghi sự kiện npc_talk (nhiệm vụ S13/S20)
+export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
+export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
 
 const VehicleKindSchema = z.enum(["bicycle", "ebike", "motorbike", "car"]);
 export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema });

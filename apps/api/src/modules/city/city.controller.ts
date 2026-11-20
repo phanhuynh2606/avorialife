@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Headers, Post, UseGuards } from "@nestjs/common";
 import {
   ApiRoutes,
+  CityNpcTalkRequest,
+  CityNpcTalkRequestSchema,
   CityRestStartRequest,
   CityRestStartRequestSchema,
   VehicleActiveRequest,
@@ -25,6 +27,14 @@ export class CityController {
     private readonly city: CityService,
     private readonly vehicles: VehicleService,
   ) {}
+
+  @Post(ApiRoutes.CITY.NPC_TALK)
+  public async talkNpc(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(CityNpcTalkRequestSchema)) body: CityNpcTalkRequest,
+  ) {
+    return this.city.talkNpc(user.playerId, body.poiCode);
+  }
 
   @Post(ApiRoutes.CITY.REST_START)
   public async startRest(

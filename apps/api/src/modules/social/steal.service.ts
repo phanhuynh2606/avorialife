@@ -26,6 +26,7 @@ import {
 } from "../../common/player-state";
 import { addInventoryItem } from "../../common/inventory";
 import { assertNearPoi } from "../../common/poi-range";
+import { QuestService } from "../quest/quest.service";
 
 type Tx = Prisma.TransactionClient;
 type StealTarget = { plotIndex: number } | { treeCode: string };
@@ -36,6 +37,7 @@ export class StealService {
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   private steal() {
@@ -323,6 +325,8 @@ export class StealService {
 
   /** Nhật ký vườn: ai thăm/giúp/thả tim/tặng/trộm/bị bắt, mới nhất trước. */
   public async log(meId: string) {
+    // Mở nhật ký vườn là mục tiêu nhiệm vụ S11 "Ai hái trộm khế?"
+    await this.quest?.track(meId, "journal_open");
     const rows = await this.prisma.farmInteraction.findMany({
       where: { ownerId: meId },
       orderBy: { createdAt: "desc" },
@@ -396,6 +400,8 @@ export class StealService {
                 `Cần đạt Cấp ${cfg.dog.unlockLevel}`,
               );
             await pay(cfg.dog.priceXu, "DOG_BUY");
+            // Sự kiện cho nhiệm vụ S09 và nguồn Tâm trạng
+            await this.quest?.track(meId, "dog_adopt", 1, undefined, tx, now);
             return tx.guardDog.create({ data: { playerId: meId } });
           }
           if (!dog) throw new NotFoundException("Chưa có chó canh");
@@ -414,6 +420,7 @@ export class StealService {
                 `Chó chỉ ăn trước tối đa ${cfg.dog.maxFedDays} ngày`,
               );
             await pay(cfg.dog.foodPriceXu, "DOG_FOOD");
+            await this.quest?.track(meId, "dog_feed", 1, undefined, tx, now);
             return tx.guardDog.update({
               where: { playerId: meId },
               data: { fedUntil },
