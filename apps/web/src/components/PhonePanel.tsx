@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   POIS,
   SPAWN_POINT,
-  WORLD_CONFIG,
   ZONES,
   distance,
   findCityRoute,
@@ -12,7 +11,7 @@ import {
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { CityMap2D, POI_IMAGES, formatWalkBikeEta } from "./CityPoiNav";
+import { CityMap2D, POI_IMAGES, fitWidthZoom, formatWalkBikeEta } from "./CityPoiNav";
 import { Icon } from "./icons";
 import { useEscape } from "./ui";
 
@@ -257,15 +256,8 @@ export function PhonePanel({
 
                 <div className="ph-map-view">
                   <CityMap2D
-                    center={
-                      mapMode === "near"
-                        ? selected.at
-                        : {
-                            x: WORLD_CONFIG.width / 2,
-                            y: WORLD_CONFIG.height / 2,
-                          }
-                    }
-                    zoom={mapMode === "near" ? 6 : 1}
+                    center={selected.at}
+                    zoom={mapMode === "near" ? 6 : fitWidthZoom(260 / 185)}
                     aspect={260 / 185}
                     pos={pos}
                     target={target}
@@ -275,7 +267,7 @@ export function PhonePanel({
                     level={level}
                     interactive
                     showPoiArt
-                    pinScale={1.35}
+                    pinScale={2.6}
                     streetScale={mapMode === "near" ? 3.2 : 0}
                     onPickPoi={(p) => setSelectedCode(p.code)}
                   />

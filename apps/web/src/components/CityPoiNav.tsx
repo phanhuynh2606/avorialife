@@ -53,6 +53,43 @@ export function mapIcon(code: string) {
   return `/icons/map/${key}.webp`;
 }
 
+/**
+ * Đẩy các ghim đứng sát nhau ra cho cách nhau ít nhất `gap` (đơn vị bản đồ); trả vị trí vẽ theo key.
+ * ponytail: đẩy cặp O(n²) × 24 vòng, đủ cho ~40 ghim; nhiều hơn thì chia lưới trước.
+ */
+function spreadPins(pins: readonly { key: string; at: Point }[], gap: number) {
+  const pos = pins.map((p) => ({ x: p.at.x, y: p.at.y }));
+  for (let it = 0; it < 24; it++) {
+    let moved = false;
+    for (let i = 0; i < pos.length; i++)
+      for (let j = i + 1; j < pos.length; j++) {
+        const a = pos[i]!, b = pos[j]!;
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d >= gap) continue;
+        // trùng hẳn chỗ: tách theo góc cố định để lần nào vẽ cũng ra cùng kết quả
+        if (d < 1e-3) { dx = Math.cos(i + j); dy = Math.sin(i + j); d = 1; }
+        const push = (gap - d) / 2 / d;
+        a.x -= dx * push; a.y -= dy * push;
+        b.x += dx * push; b.y += dy * push;
+        moved = true;
+      }
+    if (!moved) break;
+  }
+  return new Map(pins.map((p, i) => [p.key, pos[i]!]));
+}
+
+/** Vạch nối từ chỗ thật tới ghim đã bị đẩy ra (không vẽ khi ghim gần như đứng yên). */
+function Leader({ from, to, w }: { from: Point; to: Point; w: number }) {
+  if (Math.hypot(to.x - from.x, to.y - from.y) < w * 2) return null;
+  return (
+    <g pointerEvents="none">
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#1f150a" strokeWidth={w} strokeDasharray={`${w * 2} ${w * 1.5}`} opacity={0.7} />
+      <circle cx={from.x} cy={from.y} r={w * 1.6} fill="#1f150a" opacity={0.7} />
+    </g>
+  );
+}
+
 /** Huy hiệu tròn: viền màu theo loại + icon; `r` theo đơn vị bản đồ. */
 function IconPin({ at, r, ring, href, dim }: { at: Point; r: number; ring: string; href: string; dim?: boolean }) {
   return (
@@ -113,8 +150,10 @@ export function formatWalkBikeEta(meters: number, level: number) {
 }
 
 const MINI_ASPECT = 226 / 132;
-// Bản đồ thế giới dọc, khung nhỏ ngang: "Toàn khu" lấp đủ bề ngang rồi bám theo nhân vật thay vì để trống 2 bên
-const MINI_FIT_ZOOM = Math.max(WORLD_CONFIG.width, WORLD_CONFIG.height * MINI_ASPECT) / WORLD_CONFIG.width;
+/** Bản đồ thế giới dọc, khung ngang: zoom để "Toàn khu" lấp đủ bề ngang (rồi bám theo tâm) thay vì để trống 2 bên. */
+export const fitWidthZoom = (aspect: number) =>
+  Math.max(WORLD_CONFIG.width, WORLD_CONFIG.height * aspect) / WORLD_CONFIG.width;
+const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
 
@@ -224,6 +263,46 @@ export function CityMap2D({
   const polyPoints = (pts: readonly Point[]) =>
     pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
+  const shownPois = pois.filter(
+    (p) =>
+      zoom >= 4 ||
+      (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
+        p.code !== "cong_xom_vuon" &&
+        !p.code.endsWith(":tiem_hat_giong") &&
+        !p.code.endsWith(":tram_thu_mua")),
+  );
+  const shownShops = zoom >= 4 ? HANOI_SHOPS : [];
+  // Ảnh công trình cao hơn icon và có tên bên dưới nên cần khoảng cách lớn hơn
+  const spot = spreadPins(
+    [
+      ...HANOI_PORTALS.map((p) => ({ key: p.id, at: p.at })),
+      ...shownShops.map((p) => ({ key: `${p.gate}:${p.code}`, at: p.at })),
+      ...shownPois.map((p) => ({ key: p.code, at: p.at })),
+    ],
+    (showPoiArt ? 21 : 15) * s,
+  );
+  // Tên dài hơn khoảng cách ghim: thử ghi dưới ghim, vướng thì ghi trên, vướng cả 2 thì ẩn (bấm ghim vẫn thấy biển tên)
+  const labelY = new Map<string, number>();
+  {
+    const fs = Math.max(4, 6.8 * s);
+    const boxes: { key?: string; x0: number; x1: number; y0: number; y1: number }[] = [];
+    // ảnh/icon của ghim khác cũng là vật cản cho chữ (bỏ qua ghim của chính tên đó, vốn nằm ngay trên chữ)
+    const art = (showPoiArt ? 19 : 13) * s;
+    for (const [key, at] of spot)
+      boxes.push({ key, x0: at.x - art / 2, x1: at.x + art / 2, y0: at.y - art + 2.5 * s, y1: at.y + 2.5 * s });
+    for (const p of shownPois) {
+      const at = spot.get(p.code)!;
+      const w = (p.name.length * fs * 0.56) / 2;
+      for (const y of [at.y + 8.5 * s, at.y - art - 1.5 * s]) {
+        const b = { x0: at.x - w, x1: at.x + w, y0: y - fs, y1: y + fs * 0.3 };
+        if (boxes.some((o) => o.key !== p.code && b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)) continue;
+        boxes.push(b);
+        labelY.set(p.code, y);
+        break;
+      }
+    }
+  }
+
   return (
     <svg
       viewBox={`${vb.x} ${vb.y} ${vb.vw} ${vb.vh}`}
@@ -324,19 +403,26 @@ export function CityMap2D({
         ))}
       </g>
       {HANOI_PORTALS.map((p) => (
-        <IconPin key={p.id} at={p.at} r={5 * s} ring="#58c44a" href={mapIcon("cong_xom_vuon")} />
-      ))}
-      {zoom >= 4 && HANOI_SHOPS.map((p) => (
-        <g
-          key={`${p.gate}:${p.code}`}
-          onClick={() => {
-            const poi = POIS.find((v) => v.code === p.code);
-            if (poi) onPickPoi?.({ ...poi, at: p.at });
-          }}
-        >
-          <IconPin at={p.at} r={4.2 * s} ring="#f2a93b" href={mapIcon(p.code)} />
+        <g key={p.id}>
+          <Leader from={p.at} to={spot.get(p.id)!} w={0.6 * s} />
+          <IconPin at={spot.get(p.id)!} r={5 * s} ring="#58c44a" href={mapIcon("cong_xom_vuon")} />
         </g>
       ))}
+      {shownShops.map((p) => {
+        const at = spot.get(`${p.gate}:${p.code}`)!;
+        return (
+          <g
+            key={`${p.gate}:${p.code}`}
+            onClick={() => {
+              const poi = POIS.find((v) => v.code === p.code);
+              if (poi) onPickPoi?.({ ...poi, at: p.at });
+            }}
+          >
+            <Leader from={p.at} to={at} w={0.6 * s} />
+            <IconPin at={at} r={4.2 * s} ring="#f2a93b" href={mapIcon(p.code)} />
+          </g>
+        );
+      })}
       {previewRoute &&
         previewRoute.length >= 2 &&
         selected?.code !== target?.code && (
@@ -396,16 +482,8 @@ export function CityMap2D({
           strokeWidth={0.7}
         />
       ))}
-      {pois
-        .filter(
-          (p) =>
-            zoom >= 4 ||
-            (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
-              p.code !== "cong_xom_vuon" &&
-              !p.code.endsWith(":tiem_hat_giong") &&
-              !p.code.endsWith(":tram_thu_mua")),
-        )
-        .map((p) => {
+      {shownPois.map((p) => {
+        const at = spot.get(p.code)!;
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
@@ -439,10 +517,11 @@ export function CityMap2D({
                 : undefined
             }
           >
+            <Leader from={p.at} to={at} w={0.6 * s} />
             {isSel && (
               <circle
-                cx={p.at.x}
-                cy={p.at.y}
+                cx={at.x}
+                cy={at.y}
                 r={10 * s}
                 fill="rgba(255, 226, 82, 0.38)"
                 stroke="#ffe252"
@@ -450,11 +529,11 @@ export function CityMap2D({
               />
             )}
             {useIcon ? (
-              <IconPin at={p.at} r={(isSel ? 8 : 6.5) * s} ring={fill} href={mapIcon(p.code)} dim={locked} />
+              <IconPin at={at} r={(isSel ? 8 : 6.5) * s} ring={fill} href={mapIcon(p.code)} dim={locked} />
             ) : (
               <circle
-                cx={p.at.x}
-                cy={p.at.y}
+                cx={at.x}
+                cy={at.y}
                 r={(isSel ? 5.2 : 3.6) * s}
                 fill={fill}
                 stroke="#1f150a"
@@ -464,17 +543,17 @@ export function CityMap2D({
             {showPoiArt && imgUrl && (
               <image
                 href={imgUrl}
-                x={p.at.x - artSize / 2}
-                y={p.at.y - artSize + 2.5 * s}
+                x={at.x - artSize / 2}
+                y={at.y - artSize + 2.5 * s}
                 width={artSize}
                 height={artSize}
                 opacity={locked ? 0.65 : 1}
               />
             )}
-            {(showLabels ?? (interactive && zoom >= 1.5)) && !isSel && (
+            {(showLabels ?? (interactive && zoom >= 1.5)) && !isSel && labelY.has(p.code) && (
               <text
-                x={p.at.x}
-                y={p.at.y + 8.5 * s}
+                x={at.x}
+                y={labelY.get(p.code)}
                 textAnchor="middle"
                 fill="#241608"
                 stroke="#f5ecd2"
