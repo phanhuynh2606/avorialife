@@ -49,3 +49,4 @@ apps/web/public/vendor/
 # Tài nguyên tạm, không đưa vào repo (agent/ripgrep cũng bỏ qua)
 apps/web/public/xomfarm/
 .img2threejs/
+__pycache__/
