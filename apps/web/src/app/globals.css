@@ -4561,3 +4561,62 @@ a {
   height: 22px;
   color: #ffd86b;
 }
+
+/* Nhiệm vụ cốt truyện ghim dưới avatar: kính tối như .hd2-loc, viền vàng nhấp nháy khi có việc mới/đã xong */
+.story-pin {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 230px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 230, 180, 0.2);
+  color: #fff6e5;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.story-pin:disabled { cursor: default; opacity: 0.7; }
+.story-pin-txt { display: grid; min-width: 0; }
+.story-pin-txt b, .story-pin-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-pin-txt b { font-size: 12.5px; }
+.story-pin-txt small { font-size: 11px; color: #ffd98a; }
+.story-pin.available, .story-pin.claimable { border-color: #ffc23a; animation: story-pin-glow 1.4s ease-in-out infinite; }
+@keyframes story-pin-glow {
+  50% { box-shadow: 0 0 0 3px rgba(255, 194, 58, 0.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-pin.available, .story-pin.claimable { animation: none; }
+}
+
+/* Nút HUD được cốt truyện chỉ dẫn: vòng vàng nhịp + mũi tên bên trái (cột nút nằm sát mép phải) */
+.hb.guide { position: relative; }
+.hb.guide .hb-ic { box-shadow: 0 0 0 3px #ffc23a; animation: story-pin-glow 1.2s ease-in-out infinite; border-radius: 50%; }
+.hb.guide::before {
+  content: "▶";
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  translate: 0 -50%;
+  color: #ffc23a;
+  font-size: 18px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  animation: hb-guide-nudge 0.9s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes hb-guide-nudge {
+  50% { transform: translateX(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb.guide .hb-ic, .hb.guide::before { animation: none; }
+}
+
+/* Danh sách mở khoá trong thẻ lên cấp */
+.unlock-list { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 2px; font-size: 14px; }
+.unlock-list small { color: #ffd98a; }
+
+/* Danh sách mở khoá trong thẻ lên cấp */
+.unlock-list { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 2px; font-size: 14px; }
+.unlock-list small { color: #ffd98a; }

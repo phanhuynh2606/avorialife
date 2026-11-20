@@ -1,0 +1,79 @@
+"use client";
+
+import React from "react";
+import { getLevelMilestone } from "@avoria/game-config";
+import type { IconName } from "./icons";
+
+// Tên hiển thị cho mã tính năng trong LEVEL_MILESTONES (Lv 1–20); hud = nút cần bấm để dùng. Mã không có ở đây thì không báo.
+const FEATURE: Record<string, { label: string; hud?: IconName }> = {
+  fertilizer_basic: { label: "Phân bón thường ở tiệm Chú Sáu", hud: "shop" },
+  order_board: { label: "Bảng đơn hàng", hud: "orders" },
+  visit_help_farm: { label: "Thăm và giúp vườn bạn bè", hud: "friends" },
+  friends: { label: "Kết bạn", hud: "friends" },
+  gifts: { label: "Quà tặng", hud: "gifts" },
+  starfruit_tree: { label: "Cây khế của ông" },
+  batch_actions: { label: "Làm nhanh cả vườn" },
+  bicycle: { label: "Xe đạp ở tiệm Chú Bảy", hud: "phone" },
+  tailor_shop: { label: "Tiệm may Chị Lan", hud: "phone" },
+  chicken_duck_coop_tier1: { label: "Chuồng gà" },
+  flea_market_4_stalls: { label: "Chợ trời (4 sạp)", hud: "market" },
+  guard_dog_tier1: { label: "Chó giữ vườn" },
+  house_tier2: { label: "Nâng nhà cấp 2" },
+  home_chest_40: { label: "Rương nhà 40 ô" },
+  chicken_coop_tier2: { label: "Chuồng gà bậc 2" },
+  fertilizer_premium: { label: "Phân bón cao cấp", hud: "shop" },
+  part_time_job: { label: "Làm thêm", hud: "phone" },
+  steal_crops: { label: "Vặt trộm vườn bạn", hud: "friends" },
+  cow_barn_tier1: { label: "Chuồng bò" },
+  park_bench_rest: { label: "Ghế đá nghỉ chân ngoài phố", hud: "phone" },
+  ben_sen_zone: { label: "Khu Bến Sen", hud: "phone" },
+  pig_pen_tier1: { label: "Chuồng heo" },
+  cow_barn_tier2: { label: "Chuồng bò bậc 2" },
+  house_tier3: { label: "Nâng nhà cấp 3" },
+  kitchen_2_stoves: { label: "Bếp nấu (2 lò)", hud: "kitchen" },
+  home_chest_60: { label: "Rương nhà 60 ô" },
+  apple_tree: { label: "Cây táo" },
+  flea_market_6_stalls: { label: "Chợ trời (6 sạp)", hud: "market" },
+  chicken_coop_tier3: { label: "Chuồng gà bậc 3" },
+  pig_pen_tier2: { label: "Chuồng heo bậc 2" },
+  fish_pond: { label: "Ao cá" },
+  fishing: { label: "Câu cá ở Bến Sen", hud: "phone" },
+  vip_orders: { label: "Đơn hàng VIP", hud: "orders" },
+  orange_tree: { label: "Cây cam" },
+  cow_barn_tier3: { label: "Chuồng bò bậc 3" },
+  guard_dog_tier2: { label: "Chó giữ vườn bậc 2" },
+  golden_tree: { label: "Cây Vàng" },
+  pig_pen_tier3: { label: "Chuồng heo bậc 3" },
+  title_rich_farmer: { label: "Danh hiệu Phú Nông" },
+  outfit_slot: { label: "Thêm ô lưu bộ đồ" },
+};
+
+/** Tính năng mở ở các cấp (from, to]; kèm nút HUD đầu tiên cần chỉ dẫn. */
+export function unlocksBetween(from: number, to: number) {
+  const items: { level: number; label: string; hud?: IconName }[] = [];
+  for (let lv = from + 1; lv <= to; lv++)
+    for (const code of getLevelMilestone(lv).unlockedFeatures)
+      if (FEATURE[code]) items.push({ level: lv, ...FEATURE[code] });
+  return { items, hud: items.find((i) => i.hud)?.hud };
+}
+
+/** Thẻ báo mở khoá sau khi lên cấp; dùng khung hộp thoại tân thủ cho đồng bộ. */
+export function UnlockCard({ level, items, onClose }: { level: number; items: { level: number; label: string }[]; onClose: () => void }) {
+  return <div className="tut-wrap">
+    <section className="tut-box claim" role="dialog" aria-label={`Lên cấp ${level}`}>
+      <div className="tut-npc" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icons/hud/mascot_be_ma.webp" alt="" draggable={false} />
+      </div>
+      <div className="tut-body">
+        <div className="tut-head"><span className="tut-name">🎉 Lên cấp {level}!</span><span className="tut-goal">Mở khoá mới</span></div>
+        <ul className="unlock-list">
+          {items.map((i) => <li key={`${i.level}:${i.label}`}>{i.label}{i.level !== level ? <small> · Cấp {i.level}</small> : null}</li>)}
+        </ul>
+        <div className="tut-foot">
+          <button type="button" className="gpn-btn sm" onClick={onClose}>Đã hiểu</button>
+        </div>
+      </div>
+    </section>
+  </div>;
+}

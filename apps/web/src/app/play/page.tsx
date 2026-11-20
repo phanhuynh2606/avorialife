@@ -27,6 +27,9 @@ import { BarnPanel } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
 import { TutorialOverlay } from "../../components/TutorialOverlay";
+import { StoryDialog, StoryPin, storyGuide } from "../../components/StoryDialog";
+import { UnlockCard, unlocksBetween } from "../../components/UnlockCard";
+import type { IconName } from "../../components/icons";
 import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
 import type { Appearance, ChatMessageEvent, Outfit } from "@avoria/contracts";
@@ -65,6 +68,11 @@ export default function PlayPage() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [tutorialIntro, setTutorialIntro] = useState(false);
   const tutorialSeen = useRef("");
+  const [story, setStory] = useState<DailyQuestResponse["story"]>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const storySeen = useRef("");
+  const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
+  const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
@@ -210,7 +218,7 @@ export default function PlayPage() {
       api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
     ]);
     if (ret) setGiftBadge(ret.login.claimable ? 1 : 0);
-    if (daily) setTutorial(daily.tutorial);
+    if (daily) { setTutorial(daily.tutorial); setStory(daily.story); }
     if (daily || weekly) setQuestBadge(countDailyClaimable(daily) + countWeeklyClaimable(weekly));
     if (friendsRes) setFriendBadge(countFriendInvites(friendsRes));
     if (ordersRes) {
@@ -275,7 +283,9 @@ export default function PlayPage() {
     bridge.send({ type: "walkTo", id, ...to });
   }, [bridge]);
   // cảnh 3D dựng lại (ready lần nữa) thì phát lại chỉ dẫn cuối, lệnh cũ gửi lúc chưa có listener đã mất
-  const lastHighlight = useRef<{ type: "highlight"; plotIndex?: number; npc?: "tin" }>({ type: "highlight" });
+  const lastHighlight = useRef<{ type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }>({ type: "highlight" });
+  // hết tân thủ thì cốt truyện chỉ dẫn tiếp (không chỉ khi đang thăm vườn người khác)
+  const guide = !activeTutorial && !visiting ? storyGuide(story) : {};
   useEffect(() => {
     if (tutCode !== "tut_harvest") return;
     const id = setInterval(() => setTutTick((n) => n + 1), 5000);
@@ -293,9 +303,9 @@ export default function PlayPage() {
       : tutCode === "tut_care" ? plots.find((p) => p.status === "GROWING" && (!p.hasWater || p.hasBug || p.hasWeed))
       : tutCode === "tut_harvest" ? plots.find(ready)
       : undefined;
-    lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : { type: "highlight" };
+    lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : guide.npc ? { type: "highlight", npc: guide.npc } : { type: "highlight" };
     bridge.send(lastHighlight.current);
-  }, [bridge, farm, tutCode, sceneReady, tutTick, refreshFarm]);
+  }, [bridge, farm, tutCode, sceneReady, tutTick, refreshFarm, guide.npc]);
   useEffect(() => {
     if (!profile || !tutorial || !activeTutorial) return;
     const signature = `${profile.username}:${activeTutorial.code}:${activeTutorial.claimable}`;
@@ -307,6 +317,35 @@ export default function PlayPage() {
     tutorialSeen.current = signature;
     setTutorialOpen(true);
   }, [profile, tutorial, activeTutorial]);
+
+  // Cốt truyện: NPC tự lên tiếng khi có việc mới hoặc việc đã xong, mỗi trạng thái một lần/phiên; nhường tân thủ nói trước
+  useEffect(() => {
+    if (!profile || !tutorial || activeTutorial || !story || visiting) return;
+    if (story.status !== "AVAILABLE" && story.status !== "CLAIMABLE") return;
+    const signature = `${profile.username}:${story.code}:${story.status}`;
+    if (storySeen.current === signature) return;
+    storySeen.current = signature;
+    setStoryOpen(true);
+  }, [profile, tutorial, activeTutorial, story, visiting]);
+
+  // Lên cấp: so với cấp đã báo lần trước (lưu trên máy); lần đầu chỉ ghi lại, không báo dồn lịch sử. Đợi tân thủ xong.
+  const levelKey = profile ? `avoria.levelSeen.${profile.username}` : "";
+  useEffect(() => {
+    if (!profile || guest || activeTutorial || unlock) return;
+    let seen = NaN;
+    try { seen = Number(localStorage.getItem(levelKey) ?? NaN); } catch { /* storage bị chặn thì bỏ qua báo cấp */ return; }
+    if (Number.isNaN(seen)) { try { localStorage.setItem(levelKey, String(profile.level)); } catch { /* bỏ qua */ } return; }
+    if (seen >= profile.level) return;
+    const { items, hud } = unlocksBetween(seen, profile.level);
+    if (items.length) setUnlock({ level: profile.level, items, hud });
+    else try { localStorage.setItem(levelKey, String(profile.level)); } catch { /* bỏ qua */ }
+  }, [profile, guest, activeTutorial, unlock, levelKey]);
+  const closeUnlock = () => {
+    if (!unlock) return;
+    try { localStorage.setItem(levelKey, String(unlock.level)); } catch { /* bỏ qua */ }
+    setUnlockGuide(unlock.hud);
+    setUnlock(null);
+  };
 
   const markIntroSeen = useCallback(() => {
     if (!profile) return;
@@ -651,6 +690,9 @@ export default function PlayPage() {
         <Hud
           profile={profile}
           bridge={bridge}
+          guide={unlockGuide ?? guide.hud}
+          onGuided={() => setUnlockGuide(undefined)}
+          pinned={story && !activeTutorial && !visiting ? <StoryPin story={story} onOpen={() => { closeModals(); setStoryOpen(true); }} /> : null}
           chat={{
             active: place === "city",
             messages: chatMessages,
@@ -759,6 +801,11 @@ export default function PlayPage() {
       )}
       {tutorialOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
+        document.body,
+      )}
+      {unlock && !tutorialOpen && createPortal(<UnlockCard level={unlock.level} items={unlock.items} onClose={closeUnlock} />, document.body)}
+      {storyOpen && story && !activeTutorial && !unlock && createPortal(
+        <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
         document.body,
       )}
       {friendsOpen && profile && createPortal(

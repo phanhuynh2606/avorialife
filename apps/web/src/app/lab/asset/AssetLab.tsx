@@ -381,6 +381,7 @@ const LAB_QUESTS: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse } = {
       rewardXp: 80,
       title: "Tân nông dân",
       tree: null,
+      dialog: null,
     },
     plotMilestones: [{ code: "pm_6", plots: 6, rewardXu: 100, claimable: false, claimed: false }],
     plotCount: 4,

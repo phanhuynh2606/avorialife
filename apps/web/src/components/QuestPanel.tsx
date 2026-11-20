@@ -32,6 +32,7 @@ export type DailyQuestResponse = {
     rewardXp: number;
     title: string | null;
     tree: string | null;
+    dialog: { open: string[]; remind: string[]; done: string[] } | null;
   } | null;
   plotMilestones: { code: string; plots: number; rewardXu: number; claimable: boolean; claimed: boolean }[];
   plotCount: number;

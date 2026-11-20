@@ -72,19 +72,24 @@ function RoundBtn({
   label,
   badge,
   big,
+  guide,
+  onGuided,
   onClick,
 }: {
   icon: IconName;
   label: string;
   badge?: number | string;
   big?: boolean;
+  /** Nút đang được chỉ dẫn (trùng icon thì nhấp nháy) */
+  guide?: IconName;
+  onGuided?: () => void;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      className={`hb${big ? " big" : ""}`}
-      onClick={onClick}
+      className={`hb${big ? " big" : ""}${guide === icon ? " guide" : ""}`}
+      onClick={() => { if (guide === icon) onGuided?.(); onClick(); }}
       aria-label={label}
     >
       <span className="hb-ic">{React.createElement(Icon[icon])}</span>
@@ -117,6 +122,9 @@ export function Hud({
   visiting,
   onGoHome,
   chat,
+  pinned,
+  guide,
+  onGuided,
 }: {
   profile: Profile;
   bridge: GameBridge;
@@ -132,6 +140,12 @@ export function Hud({
   onOrders?: () => void;
   onMail?: () => void;
   onKitchen?: () => void;
+  /** Dòng nhiệm vụ ghim dưới avatar (cốt truyện đang theo) */
+  pinned?: React.ReactNode;
+  /** Nút HUD cần bấm cho nhiệm vụ đang theo */
+  guide?: IconName;
+  /** Người chơi đã bấm nút đang được chỉ dẫn */
+  onGuided?: () => void;
   onMarket?: () => void;
   onPhone?: () => void;
   questBadge?: number;
@@ -293,6 +307,7 @@ export function Hud({
             </div>
           </div>
         </div>
+        {pinned}
       </section>
 
       {/* Trên giữa: dải mẹo */}
@@ -358,13 +373,13 @@ export function Hud({
             </button>
           </div>
           <div className="hd2-col">
-            <RoundBtn
+            <RoundBtn guide={guide} onGuided={onGuided}
               icon="quests"
               label="Nhiệm vụ"
               badge={questBadge || undefined}
               onClick={() => onQuests?.()}
             />
-            <RoundBtn
+            <RoundBtn guide={guide} onGuided={onGuided}
               icon="gifts"
               label="Quà"
               badge={giftBadge || undefined}
@@ -374,28 +389,28 @@ export function Hud({
         </section>
 
         <section className="hd2-col hd2-main">
-          <RoundBtn
+          <RoundBtn guide={guide} onGuided={onGuided}
             icon="friends"
             label="Bạn bè"
             badge={friendBadge || undefined}
             onClick={() => onFriends?.()}
           />
-          <RoundBtn icon="bag" label="Túi" onClick={onInventory} />
-          <RoundBtn
+          <RoundBtn guide={guide} onGuided={onGuided} icon="bag" label="Túi" onClick={onInventory} />
+          <RoundBtn guide={guide} onGuided={onGuided}
             icon="orders"
             label="Đơn hàng"
             badge={orderBadge || undefined}
             onClick={() => onOrders?.()}
           />
-          <RoundBtn icon="kitchen" label="Bếp" onClick={() => onKitchen?.()} />
-          <RoundBtn
+          <RoundBtn guide={guide} onGuided={onGuided} icon="kitchen" label="Bếp" onClick={() => onKitchen?.()} />
+          <RoundBtn guide={guide} onGuided={onGuided}
             icon="market"
             label="Chợ trời"
             onClick={() => onMarket?.()}
           />
-          <RoundBtn icon="shop" label="Cửa hàng" big onClick={onShop} />
+          <RoundBtn guide={guide} onGuided={onGuided} icon="shop" label="Cửa hàng" big onClick={onShop} />
           {onPhone && (
-            <RoundBtn icon="phone" label="Điện thoại" onClick={onPhone} />
+            <RoundBtn guide={guide} onGuided={onGuided} icon="phone" label="Điện thoại" onClick={onPhone} />
           )}
         </section>
       </div>

@@ -1,0 +1,110 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import { ApiRoutes } from "@avoria/contracts";
+import { api, ApiError } from "../lib/api";
+import { Icon, type IconName } from "./icons";
+import type { DailyQuestResponse } from "./QuestPanel";
+
+type Story = NonNullable<DailyQuestResponse["story"]>;
+
+// Mã NPC cốt truyện (quest.ts) khác mã NPC thành phố nên giữ bảng tên riêng; NPC chưa có chân dung dùng linh vật
+export const NPC_NAME: Record<string, string> = {
+  ba_tu: "Bà Tư", chu_sau: "Chú Sáu", anh_tin: "Anh Tín", chi_lan: "Chị Lan", bac_si_tam: "Bác sĩ Tâm",
+  bac_ba: "Bác Ba", co_hoa: "Cô Hòa", co_mai: "Cô Mai", ong_nam: "Ông Năm",
+};
+const NPC_IMG: Record<string, string> = {
+  ba_tu: "/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp",
+  anh_tin: "/xomfarm/icons/atlas_sliced/animals/npc_uncle_nam.webp",
+  chu_sau: "/xomfarm/icons/atlas_sliced/animals/npc_uncle_hai.webp",
+};
+
+// Việc dở → nút HUD mở đúng bảng; việc ngoài phố chỉ vào Điện thoại (app Bản Đồ). Việc làm trong cảnh 3D chưa chỉ.
+const STORY_HUD: Partial<Record<string, IconName>> = {
+  order_done: "orders", farm_help: "friends", cook: "kitchen", market_list: "market",
+  fashion_buy: "phone", seat_sit: "phone", npc_talk: "phone", fish_catch: "phone", dog_adopt: "phone",
+};
+const STORY_FARM_NPC = { ba_tu: "tu", chu_sau: "sau", anh_tin: "tin" } as const satisfies Record<string, "tu" | "sau" | "tin">;
+
+/** Chỉ dẫn cho cốt truyện: mục tiêu dở đầu tiên → nút HUD; nhận/trả việc hoặc nộp đồ → mũi tên trên NPC trong vườn. */
+export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | "sau" | "tin" } {
+  if (!story || story.status === "LOCKED") return {};
+  const todo = story.status === "ACTIVE" ? story.objectives.find((o) => o.progress < o.target) : undefined;
+  if (todo) return { hud: STORY_HUD[todo.event] };
+  return { npc: STORY_FARM_NPC[story.npc as keyof typeof STORY_FARM_NPC] };
+}
+
+/** Dòng nhiệm vụ cốt truyện ghim trên HUD; bấm để NPC nói (nhận việc / nhắc / trả việc). */
+export function StoryPin({ story, onOpen }: { story: Story; onOpen: () => void }) {
+  const who = NPC_NAME[story.npc] ?? story.npc;
+  const total = story.objectives.reduce((s, o) => s + o.target, 0);
+  const done = story.objectives.reduce((s, o) => s + Math.min(o.progress, o.target), 0);
+  const sub =
+    story.status === "LOCKED" ? `Mở ở Cấp ${story.level}`
+    : story.status === "AVAILABLE" ? `${who} có việc nhờ`
+    : story.status === "CLAIMABLE" ? `Xong rồi! Về gặp ${who}`
+    : total > 0 ? `${done}/${total}` : `Mang đồ cho ${who}`;
+  return <button type="button" className={`story-pin ${story.status.toLowerCase()}`} onClick={onOpen} disabled={story.status === "LOCKED"}>
+    <span aria-hidden>📜</span>
+    <span className="story-pin-txt"><b>{story.name}</b><small>{sub}</small></span>
+  </button>;
+}
+
+/** Hộp thoại NPC cốt truyện: AVAILABLE nói lời mở + Nhận việc, ACTIVE nhắc việc, CLAIMABLE cảm ơn + nhận thưởng. */
+export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClose: () => void; onChanged: () => Promise<void> }) {
+  const who = NPC_NAME[story.npc] ?? story.npc;
+  const raw = (story.status === "AVAILABLE" ? story.dialog?.open : story.status === "CLAIMABLE" ? story.dialog?.done : story.dialog?.remind) ?? [story.name];
+  // lời mở/lời xong đã ghi "Tên: ..." ở đầu; bỏ đi vì tên đã hiện trên hộp
+  const lines = raw.map((l) => (l.startsWith(`${who}: `) ? l.slice(who.length + 2) : l));
+  const [line, setLine] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const last = line + 1 >= lines.length;
+  const action = last && (story.status === "AVAILABLE" || story.status === "CLAIMABLE") ? story.status : null;
+  const total = story.objectives.reduce((s, o) => s + o.target, 0);
+  const done = story.objectives.reduce((s, o) => s + Math.min(o.progress, o.target), 0);
+
+  async function act() {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      const path = action === "AVAILABLE" ? ApiRoutes.QUESTS.STORY_ACCEPT : ApiRoutes.QUESTS.CLAIM;
+      await api(`${ApiRoutes.QUESTS.BASE}/${path}`, { method: "POST", body: JSON.stringify({ questCode: story.code }) });
+      await onChanged();
+      onClose();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Không gửi được, thử lại nhé."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+
+  return <div className="tut-wrap">
+    <section className={`tut-box${action === "CLAIMABLE" ? " claim" : ""}`} role="dialog" aria-label={who}
+      onClick={() => { if (!busy && !last) setLine(line + 1); }}>
+      <div className="tut-npc" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={NPC_IMG[story.npc] ?? "/icons/hud/mascot_be_ma.webp"} alt="" draggable={false} />
+      </div>
+      <div className="tut-body">
+        <div className="tut-head">
+          <span className="tut-name">{who}</span>
+          <span className="tut-goal">📜 {story.name}{total > 0 ? ` · ${done}/${total}` : ""}</span>
+        </div>
+        <p className="tut-text" key={line}>{lines[line]}</p>
+        {error && <div className="gpn-err" role="alert">{error}</div>}
+        <div className="tut-foot">
+          {action ? (
+            <button type="button" className="gpn-btn tut-claim" disabled={busy} onClick={(e) => { e.stopPropagation(); void act(); }}>
+              {action === "CLAIMABLE" ? <><Icon.coin /><span>Nhận +{story.rewardXu} Xu</span></> : <span>Nhận việc</span>}
+            </button>
+          ) : last ? (
+            <button type="button" className="gpn-btn sm" onClick={(e) => { e.stopPropagation(); onClose(); }}>Đã hiểu</button>
+          ) : (
+            <span className="tut-more" aria-hidden>Chạm để tiếp ▼</span>
+          )}
+        </div>
+      </div>
+      <button type="button" className="tut-skip" aria-label="Đóng" title="Đóng" disabled={busy}
+        onClick={(e) => { e.stopPropagation(); onClose(); }}>✕</button>
+    </section>
+  </div>;
+}
