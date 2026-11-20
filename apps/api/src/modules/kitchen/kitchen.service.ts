@@ -45,8 +45,21 @@ export class KitchenService {
       where: { id: playerId },
     });
     const jobs = await this.prisma.cookingJob.findMany({ where: { playerId } });
+    // Số đang có + tên từng nguyên liệu để bảng Bếp hiện "có/cần" mà không phải gọi thêm API túi đồ
+    const codes = [...new Set(Object.values(cooking.recipes).flatMap((r) => r.ingredients.flatMap((i) => i.codes)))];
+    const [held, defs] = await Promise.all([
+      this.prisma.inventoryItem.findMany({
+        where: { playerId, storageType: "INVENTORY", itemDefinition: { code: { in: codes } } },
+        select: { quantity: true, itemDefinition: { select: { code: true } } },
+      }),
+      this.prisma.itemDefinition.findMany({ where: { code: { in: codes } }, select: { code: true, name: true } }),
+    ]);
+    const have: Record<string, number> = {};
+    for (const h of held) have[h.itemDefinition.code] = (have[h.itemDefinition.code] ?? 0) + h.quantity;
     return {
       unlocked,
+      have,
+      names: Object.fromEntries(defs.map((d) => [d.code, d.name])),
       stoves: Array.from({ length: cooking.stoves }, (_, stove) => {
         const job = jobs.find((j) => j.stove === stove);
         return {

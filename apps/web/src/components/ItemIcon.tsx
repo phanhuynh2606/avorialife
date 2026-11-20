@@ -33,6 +33,10 @@ const ITEM_IMG: Record<string, string> = {
   feed_cow: "/icons/farming/good_feed_cow.webp",
   feed_pig: "/icons/farming/good_feed_pig.webp",
   feed_fish: "/icons/farming/item_moi_cau.webp",
+  // Món nấu ở Bếp + sản phẩm chuồng trại (bộ icon GPT Image, /icons/food/)
+  ...Object.fromEntries(
+    ["dish_grilled_corn", "dish_egg_carrot", "dish_strawberry_salad", "dish_sour_fish_soup", "dish_egg_milk_bread", "dish_corn_cream_soup", "prod_egg", "prod_duck_egg", "prod_milk", "meat_pork", "prod_fish"].map((c) => [c, `/icons/food/${c}.webp`]),
+  ),
 };
 
 // Ảnh dự phòng theo nhóm vật phẩm
