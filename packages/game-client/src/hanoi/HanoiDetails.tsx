@@ -7,6 +7,8 @@ import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildThapButGeometry } from "./thap-but";
 import { HanoiStreetLife } from "./HanoiStreetLife";
+import { planStreetLife } from "./street-life";
+import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import { LANDMARK_BUILDERS } from "./landmarks";
 import { HanoiSigns } from "./HanoiSigns";
 import { ChunkedMesh } from "./ChunkedMesh";
@@ -35,6 +37,7 @@ import {
   walkingStreetOpen,
   courtPoint,
   roadWidth,
+  SIDEWALK_WIDTH,
   serviceLots,
   type HanoiGate,
 } from "@avoria/game-config";
@@ -147,7 +150,65 @@ const toTrees = (
   );
 
 /** Cây đúng phong cảnh Hà Nội & Hồ Gươm: Liễu rủ ven hồ, Phượng vĩ đỏ, Bằng lăng tím, Đa cổ thụ, Hoa giấy phố cổ. */
+/** Lộc vừng mỗi 70 m dọc bờ Hồ Gươm, sát mép nước 1,6 m (cây nghiêng ra hồ như ảnh quen thuộc). */
+function lakeLocVung() {
+  const lake = [...HANOI_MAP.water].sort((a, b) => b.outline.length - a.outline.length)[0];
+  if (!lake) return [];
+  const ring = lake.outline;
+  const c = ring.reduce((s, p) => ({ x: s.x + p.x / ring.length, y: s.y + p.y / ring.length }), { x: 0, y: 0 });
+  const out: [number, number][] = [];
+  let walked = 0,
+    next = 30;
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!,
+      b = ring[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    while (len > 0 && next <= walked + len) {
+      const t = (next - walked) / len;
+      const m = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const d = Math.hypot(m.x - c.x, m.y - c.y) || 1;
+      out.push([m.x + ((m.x - c.x) / d) * 1.6, m.y + ((m.y - c.y) / d) * 1.6]);
+      next += 70;
+    }
+    walked += len;
+  }
+  return out;
+}
+
+/** Bàng và hoa sữa xen nhau mỗi 50 m trên vỉa hè phố có tên, phía hàng đèn, cách đèn ≥ 3 m. */
+function streetBangHoaSua() {
+  const lamps = planStreetLife(HANOI_SURFACE.sidewalk).lamps;
+  const bang: [number, number][] = [],
+    sua: [number, number][] = [];
+  for (const road of HANOI_MAP.roads) {
+    if (!road.name || ["path", "service", "pedestrian", "footway"].includes(road.kind)) continue;
+    const off = roadWidth(road.kind) / 2 + SIDEWALK_WIDTH * 0.55;
+    let walked = 0,
+      next = 25;
+    for (let i = 1; i < road.line.length; i++) {
+      const a = road.line[i - 1]!,
+        b = road.line[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 0.01) continue;
+      const ux = (b.x - a.x) / len,
+        uy = (b.y - a.y) / len;
+      while (next <= walked + len) {
+        const t = next - walked;
+        const p: [number, number] = [a.x + ux * t + uy * off, a.y + uy * t - ux * off];
+        if (!lamps.some((l) => Math.hypot(l.x - p[0], l.z - p[1]) < 3)) ((bang.length + sua.length) % 2 ? sua : bang).push(p);
+        next += 50;
+      }
+      walked += len;
+    }
+  }
+  return { bang, sua };
+}
+const BANG_SUA = streetBangHoaSua();
+
 const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
+  { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 0.9, 0.08) },
+  { kind: "bang", instances: toTrees(BANG_SUA.bang, HANOI_SURFACE.sidewalk, 0.82, 0.06) },
+  { kind: "hoasua", instances: toTrees(BANG_SUA.sua, HANOI_SURFACE.sidewalk, 0.8, 0.06) },
   {
     kind: "willow",
     instances: toTrees(LAKE_WILLOWS, HANOI_SURFACE.greenery, 0.92, 0.06),
@@ -664,6 +725,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         ))}
         <ThapBut />
         <HanoiStreetLife night={night} lampLights={lampLights} />
+        <HanoiPropsLayer />
         <HanoiLandmarks />
         <HanoiSigns night={night} />
         <WalkingStreetBarriers />

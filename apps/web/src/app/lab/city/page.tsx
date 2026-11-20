@@ -74,7 +74,15 @@ export default function CityLab() {
   const [vehicle, setVehicle] = useState<VehicleKind | null>(null);
   const [place, setPlace] = useState<"farm" | "city">("city");
   const [gate, setGate] = useState(0);
-  const cluster = entrances[gate]!;
+  // ?at=x,y (toạ độ bản đồ Hà Nội) để xuất phát ngay tại một điểm khi chụp kiểm tra
+  // đọc sau khi mount: đọc lúc render làm HTML server và client lệch nhau (lỗi hydration)
+  const [at, setAt] = useState<string | null>(null);
+  useEffect(() => setAt(new URLSearchParams(window.location.search).get("at")), []);
+  const base = entrances[gate]!;
+  const cluster = useMemo(() => {
+    const [x, y] = (at ?? "").split(",").map(Number);
+    return at && Number.isFinite(x) && Number.isFinite(y) ? { ...base, spawn: toHanoiWorld({ x: x!, y: y! }) } : base;
+  }, [at, base]);
   const [position, setPosition] = useState<Point & { heading: number }>({
     ...cluster.spawn,
     heading: 0,
@@ -83,6 +91,7 @@ export default function CityLab() {
   const [target, setTarget] = useState<PoiDef | null>(null);
   const [route, setRoute] = useState<Point[]>([]);
   const lastPosition = useRef(position);
+  useEffect(() => setPosition({ ...cluster.spawn, heading: 0 }), [cluster]);
 
   useEffect(
     () =>

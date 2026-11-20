@@ -15,6 +15,7 @@ import {
   roadWidth,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
+import { isNhaOngLot } from "./hanoi-houses";
 
 interface Sign {
   text: string;
@@ -87,7 +88,7 @@ function planSigns(): Sign[] {
     }
     let best: { d: number; h: (typeof HANOI_MAP.buildings)[number] } | null = null;
     for (const h of HANOI_MAP.buildings) {
-      if (h.front === undefined) continue;
+      if (h.front === undefined || isNhaOngLot(h)) continue;
       const a = h.outline[h.front]!,
         b = h.outline[h.front + 1]!;
       const d = Math.hypot((a.x + b.x) / 2 - svc.x, (a.y + b.y) / 2 - svc.y);

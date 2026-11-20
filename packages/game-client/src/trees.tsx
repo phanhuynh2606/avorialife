@@ -504,6 +504,7 @@ function buildBanyan() {
 // ─────────────────────────────── CÂY NỀN: XOÀI / NHÃN / SẤU ───────────────────────────────
 // Cùng cách dựng (thân + 3–5 cành cong + cụm tán), khác tham số để đọc ra dáng riêng từ xa:
 // xoài tán vòm dày xanh sẫm; nhãn thấp, tán xoè rộng dẹt; sấu thân cao thẳng, tán tròn gọn trên cao.
+type SpeciesCards = "bangCards" | "hoasuaCards" | "locvungCards";
 const LEAFY_COLORS = {
   bark: "#ecdccc",
   core: "#5a8f34", // gần màu lá: khe tán lộ lõi không thành mảng tối
@@ -511,12 +512,13 @@ const LEAFY_COLORS = {
   pointedCards: "#a9c98e", // xoài, nhãn: chùm lá nhọn, sẫm hơn
 } as const;
 
-function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; branches: number; reach: number; crownR: number; flat: number; dark: boolean }) {
-  const { add, rnd, finish } = makeKit(LEAFY_COLORS, o.seed);
+// cards: tấm lá riêng của loài (ảnh màu sẵn nên nhuộm trắng); bỏ trống = lá tròn/nhọn chung
+function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; branches: number; reach: number; crownR: number; flat: number; dark: boolean; cards?: SpeciesCards }) {
+  const { add, rnd, finish } = makeKit({ ...LEAFY_COLORS, ...(o.cards ? { [o.cards]: "#ffffff" } : {}) } as Record<string, string>, o.seed);
   const r01 = () => rnd() + 0.5;
   const top = v(rnd() * 0.3, o.trunkH, rnd() * 0.3);
   add("bark", curveTube(v(0, 0, 0), v(rnd() * 0.3, o.trunkH * 0.5, rnd() * 0.3), top, o.trunkR, o.trunkR * 0.7, 6, 8), v(0, 0, 0), new THREE.Quaternion(), 0.06);
-  const parts = { core: "core" as const, cards: o.dark ? ("pointedCards" as const) : ("leafCards" as const) };
+  const parts = { core: "core" as const, cards: o.cards ?? (o.dark ? ("pointedCards" as const) : ("leafCards" as const)) };
   for (let i = 0; i < o.branches; i++) {
     const a = (i / o.branches) * Math.PI * 2 + rnd() * 0.5;
     const out = v(Math.sin(a), 0, Math.cos(a));
@@ -941,6 +943,10 @@ const BUILDERS = {
   longan: () => buildLeafy({ seed: 83, trunkH: 1.4, trunkR: 0.24, branches: 5, reach: 2.4, crownR: 1.7, flat: 0.55, dark: true }),
   sau: () => buildLeafy({ seed: 97, trunkH: 4.2, trunkR: 0.22, branches: 3, reach: 1.2, crownR: 1.8, flat: 0.8, dark: false }),
   willow: buildWillow,
+  // cây đặc trưng Hà Nội: bàng tán tầng xoè ngang, hoa sữa tán cao tròn, lộc vừng thân thấp toả rộng ven hồ
+  bang: () => buildLeafy({ seed: 211, trunkH: 3.0, trunkR: 0.28, branches: 6, reach: 2.6, crownR: 1.6, flat: 0.38, dark: false, cards: "bangCards" }),
+  hoasua: () => buildLeafy({ seed: 223, trunkH: 4.6, trunkR: 0.26, branches: 4, reach: 1.4, crownR: 2.2, flat: 0.95, dark: false, cards: "hoasuaCards" }),
+  locvung: () => buildLeafy({ seed: 227, trunkH: 1.5, trunkR: 0.34, branches: 5, reach: 2.8, crownR: 1.7, flat: 0.55, dark: false, cards: "locvungCards" }),
   flamboyant: () =>
     buildFloweringStreetTree({
       seed: 149,
@@ -976,6 +982,9 @@ const TEX = {
   kumquatCards: "/textures/foliage/kumquat_twig.png",
   starfruitCards: "/textures/foliage/leaf_starfruit.png",
   bark: "/textures/bark/bark.png",
+  bangCards: "/textures/foliage/leaf_bang.webp",
+  hoasuaCards: "/textures/foliage/leaf_hoasua.webp",
+  locvungCards: "/textures/foliage/leaf_locvung.webp",
 };
 const BARK_PARTS = new Set(["bark", "barkLight", "aerial"]);
 
@@ -1006,7 +1015,7 @@ export function twoSided(g: THREE.BufferGeometry) {
 }
 
 export function CardsMesh({ g, part, castShadow = true }: { g: THREE.BufferGeometry; part: string; castShadow?: boolean }) {
-  const tex = useTexture(part === "pointedCards" ? TEX.leafPointed : part === "bloomCards" || part === "hibiscusCards" || part === "peachCards" || part === "kumquatCards" || part === "starfruitCards" ? TEX[part] : TEX.leafRound);
+  const tex = useTexture(part === "pointedCards" ? TEX.leafPointed : part in TEX && part.endsWith("Cards") ? TEX[part as keyof typeof TEX] : TEX.leafRound);
   tex.colorSpace = THREE.SRGBColorSpace;
   return (
     // tấm lá không nhận bóng: tự đổ bóng lên nhau thành mảng đen kịt trong tán

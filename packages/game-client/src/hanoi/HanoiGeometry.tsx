@@ -27,6 +27,7 @@ import {
   houseStyle,
   isOldQuarterSample,
   proceduralBuildings,
+  isNhaOngLot,
   planHanoiFacade,
   facadeIsExposed,
 } from "./hanoi-houses";
@@ -73,8 +74,9 @@ function frontageGeometry(map: HanoiMap) {
   };
   const closeSet = new Set<string>();
   const streetFrontages: (readonly [number, number, boolean])[] = [];
-  for (const { id, outline, hidden3d, glb, minHeight, front, back } of map.buildings) {
-    if (hidden3d || glb || minHeight || back) continue;
+  for (const h of map.buildings) {
+    const { id, outline, hidden3d, glb, minHeight, front, back } = h;
+    if (hidden3d || glb || minHeight || back || isNhaOngLot(h)) continue;
     // nhà ống sinh theo mặt phố: biết sẵn cạnh nhìn ra phố, dựng chi tiết đủ
     if (front !== undefined) {
       streetFrontages.push([id, front, true]);
@@ -762,7 +764,8 @@ export function buildHanoiMeshes(map: HanoiMap) {
     .translate((west + east) / 2, HANOI_SURFACE.ground, (north + south) / 2);
   surfaceUV(groundMesh);
   const facades = frontageGeometry({ ...map, buildings: visibleBuildings });
-  const contact = wallContactGeometry(visibleBuildings);
+  // AO chân tường cả lô nhà đinh (dựng riêng nhưng vẫn cần chạm đất)
+  const contact = wallContactGeometry(map.buildings.filter((h) => !h.hidden3d && !h.glb));
   const buildingMesh = merge(buildings);
   if (buildingMesh) {
     const positions = buildingMesh.getAttribute("position"),

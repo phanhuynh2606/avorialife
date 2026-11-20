@@ -1,0 +1,197 @@
+// Đặt căn nhà đinh (nha-ong.ts) và đồ vật phố (street-props.ts) lên bản đồ Hoàn Kiếm.
+// Mỗi phần lưới vẽ bằng 1 InstancedMesh; đồ nhỏ chỉ hiện trong PROP_DISTANCE quanh camera.
+import { memo, useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three/webgpu";
+import { HANOI_MAP, HANOI_SURFACE, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
+import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
+import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./street-props";
+import { frontFrame, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
+
+const PROP_DISTANCE = 90;
+// nhà đinh: ngoài tầm này đã gần chìm trong sương (fog far 380 m)
+const HOUSE_DISTANCE = 260;
+const BENCH_STEP = 15;
+const hash = (n: number) => ((Math.imul(n + 0x9e37, 2654435761) >>> 0) % 1000) / 1000;
+const oldQuarter = (p: Point) => p.y < -330 || (p.x < -60 && p.y < -120);
+
+const pose = (x: number, y: number, z: number, yaw: number, sx = 1, sz = 1) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(sx, 1, sz));
+
+function inside(p: Point, ring: readonly Point[]) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!,
+      b = ring[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+function nearRoad(p: Point, margin: number) {
+  return HANOI_MAP.roads.some((r) => {
+    const half = roadWidth(r.kind) / 2 + margin;
+    for (let i = 1; i < r.line.length; i++) {
+      const a = r.line[i - 1]!,
+        b = r.line[i]!;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < half) return true;
+    }
+    return false;
+  });
+}
+
+/** Vị trí mọi món: nhà đinh theo lô, ghế đá quanh bờ hồ, đồ rong trên vỉa hè trước dãy nhà mặt phố. */
+function planHanoiProps() {
+  const nhaOng: Record<NhaOngVariant, THREE.Matrix4[]> = { "pho-co": [], "quan-pho": [], "tap-hoa": [], phap: [] };
+  const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
+  let prev: NhaOngVariant | null = null;
+  const props: Record<StreetPropId, THREE.Matrix4[]> = { "ghe-da": [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
+  for (const h of HANOI_MAP.buildings) {
+    if (h.front === undefined) continue;
+    const f = frontFrame(h);
+    const mx = (f.a.x + f.b.x) / 2,
+      my = (f.a.y + f.b.y) / 2;
+    const yaw = Math.atan2(f.nx, f.ny);
+    if (isNhaOngLot(h)) {
+      // co giãn ngang/sâu theo lô, giữ nguyên chiều cao để tỉ lệ tầng không méo
+      const depth = Math.max(...h.outline.map((p) => -((p.x - mx) * f.nx + (p.y - my) * f.ny)));
+      // lô rộng ≥ 5,2 m dùng biệt thự Pháp; còn lại xoay vòng 3 mẫu, tránh 2 lô liền nhau cùng mẫu
+      let v: NhaOngVariant = f.len >= 5.2 ? "phap" : SHOP[Math.floor(houseHash(h, 17) * 3)]!;
+      if (v === prev && v !== "phap") v = SHOP[(SHOP.indexOf(v) + 1) % 3]!;
+      prev = v;
+      const size = NHA_ONG_SIZE[v];
+      nhaOng[v].push(pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth)));
+      continue;
+    }
+    // đồ rong chỉ trước nhà buôn bán, tránh lô đã có quán cóc (street-life.ts: hash(id) > 0.87)
+    if (!isOldQuarterSample(h) || hash(h.id) > 0.87) continue;
+    const r = houseHash(h, 13);
+    const at = (out: number) => ({ x: mx + f.nx * out, y: my + f.ny * out });
+    const id: StreetPropId | null =
+      r < 0.035 && oldQuarter(f.a) ? "xe-dap-hoa" : r >= 0.04 && r < 0.07 ? "ganh-hang" : r >= 0.08 && r < 0.11 ? "xe-banh-mi" : null;
+    if (!id) continue;
+    const p = at(id === "xe-dap-hoa" ? SIDEWALK_WIDTH - 0.55 : 1.7);
+    props[id].push(pose(p.x, HANOI_SURFACE.sidewalk, p.y, yaw));
+  }
+  // ghế đá: mỗi 15 m dọc bờ hồ, lùi 3,2 m vào lối dạo, quay mặt ra hồ; bỏ chỗ vướng đường hoặc nhà
+  const lake = [...HANOI_MAP.water].sort((a, b) => b.outline.length - a.outline.length)[0];
+  if (lake) {
+    const ring = lake.outline;
+    const c = ring.reduce((s, p) => ({ x: s.x + p.x / ring.length, y: s.y + p.y / ring.length }), { x: 0, y: 0 });
+    let walked = 0,
+      next = BENCH_STEP / 2;
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1]!,
+        b = ring[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      while (len > 0 && next <= walked + len) {
+        const t = (next - walked) / len;
+        const m = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        let nx = -(b.y - a.y) / len,
+          ny = (b.x - a.x) / len;
+        if (nx * (m.x - c.x) + ny * (m.y - c.y) < 0) [nx, ny] = [-nx, -ny];
+        const p = { x: m.x + nx * 3.2, y: m.y + ny * 3.2 };
+        if (!nearRoad(p, 1) && !HANOI_MAP.buildings.some((h) => inside(p, h.outline)))
+          props["ghe-da"].push(pose(p.x, HANOI_SURFACE.footway, p.y, Math.atan2(-nx, -ny)));
+        next += BENCH_STEP;
+      }
+      walked += len;
+    }
+  }
+  return { nhaOng, props };
+}
+
+interface Part {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  shadow?: boolean;
+}
+
+/** Vẽ nhiều bản sao của 1 món; maxDistance thì mỗi 0,5 s chỉ giữ các bản trong tầm camera. */
+const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts: Part[]; poses: THREE.Matrix4[]; maxDistance?: number }) {
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const centers = useMemo(() => poses.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), [poses]);
+  const last = useRef(-1);
+  const fill = (cam?: THREE.Vector3) => {
+    let n = 0;
+    for (let i = 0; i < poses.length; i++) {
+      if (cam && centers[i]!.distanceTo(cam) > maxDistance!) continue;
+      for (const m of refs.current) m?.setMatrixAt(n, poses[i]!);
+      n++;
+    }
+    for (const m of refs.current) {
+      if (!m) continue;
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+  };
+  useEffect(() => fill(), [poses]);
+  useFrame(({ camera, clock }) => {
+    if (!maxDistance || clock.elapsedTime - last.current < 0.5) return;
+    last.current = clock.elapsedTime;
+    fill(camera.position);
+  });
+  if (!poses.length) return null;
+  return (
+    <>
+      {parts.map((p, i) => (
+        <instancedMesh
+          key={i}
+          ref={(m) => void (refs.current[i] = m)}
+          args={[p.geometry, p.material, poses.length]}
+          castShadow={p.shadow}
+          receiveShadow
+          frustumCulled={false}
+        />
+      ))}
+    </>
+  );
+});
+
+const glassMat = new THREE.MeshStandardMaterial({ color: "#dfeef2", transparent: true, opacity: 0.22, roughness: 0.05 });
+const glowMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#fffaf0", emissiveIntensity: 3 });
+const propSolidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+
+export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
+  const plan = useMemo(() => planHanoiProps(), []);
+  const houses = useMemo(() => {
+    const solidMat = createNhaOngMaterial();
+    return (Object.keys(plan.nhaOng) as NhaOngVariant[]).map((v) => {
+      const g = buildNhaOngGeometry(v);
+      const parts: Part[] = [
+        { geometry: g.solid, material: solidMat, shadow: true },
+        { geometry: g.glass, material: glassMat },
+        { geometry: g.glow, material: glowMat },
+      ];
+      if (g.foliage.attributes.position) parts.push({ geometry: g.foliage, material: createFoliageMaterial(), shadow: true });
+      return { v, parts };
+    });
+  }, [plan]);
+  const propParts = useMemo(
+    () =>
+      (Object.keys(plan.props) as StreetPropId[]).map((id) => {
+        const g = buildStreetProp(id);
+        const parts: Part[] = [
+          { geometry: g.solid, material: propSolidMat, shadow: true },
+          { geometry: g.cards, material: createFoliageMaterial(PROPS_ATLAS_URL) },
+        ];
+        if (g.glass) parts.push({ geometry: g.glass, material: glassMat });
+        return { id, parts };
+      }),
+    [plan],
+  );
+  return (
+    <>
+      {/* shortcut: ngoài HOUSE_DISTANCE lô bị trống thay vì về khối procedural; cần LOD nếu sương mù bị giảm */}
+      {houses.map(({ v, parts }) => (
+        <Instances key={v} parts={parts} poses={plan.nhaOng[v]} maxDistance={HOUSE_DISTANCE} />
+      ))}
+      {propParts.map(({ id, parts }) => (
+        <Instances key={id} parts={parts} poses={plan.props[id]} maxDistance={PROP_DISTANCE} />
+      ))}
+    </>
+  );
+});

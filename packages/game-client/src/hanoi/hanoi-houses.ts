@@ -58,8 +58,17 @@ export function facadeIsExposed(
 }
 
 export function proceduralBuildings(buildings: readonly Polygon[]) {
-  // These snapshot footprints are rendered by the landmark GLBs instead.
-  return buildings.filter(({ hidden3d, glb }) => !hidden3d && !glb);
+  // These snapshot footprints are rendered by the landmark GLBs instead; lô nhà đinh dựng bằng nha-ong.ts.
+  return buildings.filter((h) => !h.hidden3d && !h.glb && !isNhaOngLot(h));
+}
+
+/** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ", ~1/15 số lô hợp lệ, cố định theo id. */
+export function isNhaOngLot(h: Polygon) {
+  if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
+  const a = h.outline[h.front]!,
+    b = h.outline[h.front + 1]!;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  return len >= 3.4 && len <= 6 && houseHash(h, 9) < 0.07;
 }
 
 const profiles = [

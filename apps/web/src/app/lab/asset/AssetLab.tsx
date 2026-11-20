@@ -6,7 +6,7 @@ import { Avatar as GameAvatar, type AvatarClip } from "@avoria/game-client";
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
+import { type NhaOngVariant, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
@@ -97,7 +97,41 @@ function CozyModel({ name, x }: { name: string; x: number }) {
   return <primitive object={scene.clone()} position={[x, 0, 0]} />;
 }
 
-const LAB_NOW = Date.parse("2026-01-01T00:00:00Z");
+// đồ vật phố: /lab/asset?m=prop&p=ghe-da|ganh-hang|xe-dap-hoa|xe-banh-mi&h=1.6&v=front|3q|side
+function StreetProp({ id }: { id: StreetPropId }) {
+  const g = React.useMemo(() => buildStreetProp(id), [id]);
+  const solid = React.useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), []);
+  return (
+    <group>
+      <mesh geometry={g.solid} material={solid} castShadow receiveShadow />
+      {g.glass && (
+        <mesh geometry={g.glass}>
+          <meshStandardMaterial color="#dfeef2" transparent opacity={0.2} roughness={0.05} />
+        </mesh>
+      )}
+      <mesh geometry={g.cards} material={createFoliageMaterial(PROPS_ATLAS_URL)} castShadow />
+    </group>
+  );
+}
+
+function NhaOng({ variant }: { variant: NhaOngVariant }) {
+  const g = React.useMemo(() => buildNhaOngGeometry(variant), [variant]);
+  const mat = React.useMemo(() => createNhaOngMaterial(), []);
+  return (
+    <group>
+      <mesh geometry={g.solid} material={mat} castShadow receiveShadow />
+      <mesh geometry={g.foliage} material={createFoliageMaterial()} castShadow />
+      <mesh geometry={g.glass}>
+        <meshStandardMaterial color="#cfe6ee" transparent opacity={0.25} roughness={0.05} />
+      </mesh>
+      <mesh geometry={g.glow}>
+        <meshStandardMaterial color="#ffffff" emissive="#fffaf0" emissiveIntensity={3} />
+      </mesh>
+    </group>
+  );
+}
+
+const LAB_NOW =Date.parse("2026-01-01T00:00:00Z");
 const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
 // 48 ô: lần lượt các loại cây, giai đoạn xoay vòng; vài ô bật khô/sâu/cỏ để xem dấu hiệu
 // 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / đang lớn đã bón), dấu hiệu bật xen kẽ;
@@ -227,6 +261,11 @@ export default function AssetLab() {
             <Yard />
             <PondWater reflect={q.get("r") !== "0"} night={Number(q.get("n") ?? 0)} />
           </group>
+        ) : kind === ("prop" as TreeKind) ? (
+          <StreetProp id={(q.get("p") ?? "ghe-da") as StreetPropId} />
+        ) : kind === ("nhaong" as TreeKind) ? (
+          // nhà đinh phố cổ: /lab/asset?m=nhaong&h=11&v=front|3q|side
+          <NhaOng variant={(q.get("t") ?? "pho-co") as NhaOngVariant} />
         ) : kind === ("shop" as TreeKind) ? (
           // s = sau | tin, n = độ tối 0–1 để xem bóng điện
           <Shop id={q.get("s") === "tin" ? "tin" : "sau"} night={Number(q.get("n") ?? 0)} />
