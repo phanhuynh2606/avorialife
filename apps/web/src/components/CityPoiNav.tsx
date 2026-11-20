@@ -81,6 +81,12 @@ export function formatWalkBikeEta(meters: number, level: number) {
   return `${walkText} · ${bikeSec}s xe đạp`;
 }
 
+const MINI_ASPECT = 226 / 132;
+// Bản đồ thế giới dọc, khung nhỏ ngang: "Toàn khu" lấp đủ bề ngang rồi bám theo nhân vật thay vì để trống 2 bên
+const MINI_FIT_ZOOM = Math.max(WORLD_CONFIG.width, WORLD_CONFIG.height * MINI_ASPECT) / WORLD_CONFIG.width;
+// Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
+const MINI_PIN_SCALE = 3;
+
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
@@ -167,14 +173,14 @@ export function CityMap2D({
         y={0}
         width={WORLD_CONFIG.width}
         height={WORLD_CONFIG.height}
-        fill="#d8ddbb"
+        fill="#e4e2c6"
       />
       <g transform={`translate(${HANOI_OFFSET.x} ${HANOI_OFFSET.y})`}>
         {HANOI_MAP.greenery.map((p) => (
           <path
             key={`g${p.id}`}
             d={mapPath(p)}
-            fill="#92a771"
+            fill="#a8c486"
             fillRule="evenodd"
           />
         ))}
@@ -182,7 +188,7 @@ export function CityMap2D({
           <path
             key={`w${p.id}`}
             d={mapPath(p)}
-            fill="#679992"
+            fill="#79b3c4"
             fillRule="evenodd"
           />
         ))}
@@ -191,7 +197,7 @@ export function CityMap2D({
             key={r.id}
             points={polyPoints(r.line)}
             fill="none"
-            stroke={isPedestrianPath(r.kind) ? "#c1bba9" : "#7d776a"}
+            stroke={isPedestrianPath(r.kind) ? "#efe3c4" : "#fffaf0"}
             strokeWidth={roadWidth(r.kind)}
             strokeLinejoin="round"
           />
@@ -202,7 +208,7 @@ export function CityMap2D({
             <path
               key={`b${p.id}`}
               d={mapPath(p)}
-              fill="#a6745d"
+              fill="#cfa682"
               fillRule="evenodd"
             />
           ))}
@@ -397,13 +403,13 @@ export function CityMap2D({
       <g transform={`translate(${pos.x} ${pos.y}) rotate(${headingDeg})`}>
         <polygon
           points={`0,${-12 * s} ${5.5 * s},${2 * s} ${-5.5 * s},${2 * s}`}
-          fill="rgba(120, 235, 130, 0.55)"
+          fill="rgba(70, 140, 255, 0.5)"
         />
         <circle
           cx={0}
           cy={0}
           r={4.4 * s}
-          fill="#49db5c"
+          fill="#2f7bff"
           stroke="#ffffff"
           strokeWidth={1.5 * s}
         />
@@ -742,22 +748,15 @@ export function CityPoiNav({
                   }}
                 >
                   <CityMap2D
-                    center={
-                      miniMode === "near"
-                        ? pos
-                        : {
-                            x: WORLD_CONFIG.width / 2,
-                            y: WORLD_CONFIG.height / 2,
-                          }
-                    }
-                    zoom={miniMode === "near" ? 5.5 : 1}
-                    aspect={226 / 132}
+                    center={pos}
+                    zoom={miniMode === "near" ? 5.5 : MINI_FIT_ZOOM}
+                    aspect={MINI_ASPECT}
                     pos={pos}
                     target={target}
                     route={activeRoute}
                     level={level}
-                    showLabels={miniMode === "near"}
-                    pinScale={0.85}
+                    showLabels={false}
+                    pinScale={MINI_PIN_SCALE}
                   />
                   <button
                     type="button"
