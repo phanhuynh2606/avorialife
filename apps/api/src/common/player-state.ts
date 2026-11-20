@@ -52,6 +52,7 @@ export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: Need
 /** Đọc phần nhu cầu trên dòng người chơi (mood_gains là JSON). */
 export function needsOf(p: {
   hunger: number;
+  clean: number;
   mood: number;
   needsDay: Date | null;
   moodDropToday: number;
@@ -59,6 +60,7 @@ export function needsOf(p: {
 }): NeedsState {
   return {
     hunger: p.hunger,
+    clean: p.clean,
     mood: p.mood,
     needsDay: p.needsDay,
     moodDropToday: p.moodDropToday,
@@ -137,7 +139,7 @@ export async function changeEnergy(
     data: {
       energy,
       energyUpdatedAt,
-      ...(needs && { hunger: needs.hunger, mood: needs.mood, needsDay: needs.needsDay, moodDropToday: needs.moodDropToday, moodGains: needs.moodGains }),
+      ...(needs && { hunger: needs.hunger, clean: needs.clean, mood: needs.mood, needsDay: needs.needsDay, moodDropToday: needs.moodDropToday, moodGains: needs.moodGains }),
     },
   });
   return energy;

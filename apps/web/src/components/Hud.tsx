@@ -30,6 +30,9 @@ export type Profile = {
   mood?: number | null;
   hungry?: boolean;
   happy?: boolean;
+  clean?: number | null;
+  dirty?: boolean;
+  sad?: boolean;
   gold: string;
   gems: number;
 };
@@ -278,6 +281,12 @@ export function Hud({
             <span className={`pill${profile.happy ? " happy" : ""}`} title={profile.happy ? "Tâm trạng vui: được thêm XP" : "Tâm trạng: trà đá, giúp vườn bạn, nấu ăn… để vui lên"}>
               <i className="ic need" aria-hidden>{profile.happy ? "😊" : "😐"}</i>
               <b className="num">{profile.mood}</b>
+            </span>
+          )}
+          {profile.clean != null && (
+            <span className={`pill${profile.dirty ? " low" : ""}`} title={profile.dirty ? "Sạch sẽ: đang lấm lem, nguồn vui chỉ cộng một nửa — ra giếng góc sân tắm" : "Sạch sẽ"}>
+              <i className="ic need" aria-hidden>🧼</i>
+              <b className="num">{profile.clean}</b>
             </span>
           )}
         </div>

@@ -24,6 +24,8 @@ export const ApiRoutes = {
     ME: "me",
     ME_APPEARANCE: "me/appearance",
     ME_OUTFIT: "me/outfit",
+    // Tắm ở giếng sân nhà: Sạch sẽ về đầy (miễn phí, 28.6 mục 9b)
+    ME_WASH: "me/wash",
   },
   FARMING: {
     BASE: "v1/farming",

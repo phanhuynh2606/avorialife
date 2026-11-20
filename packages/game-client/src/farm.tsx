@@ -274,6 +274,8 @@ export const FARM = {
   // chuồng lợn cạnh lối vào, trái chuồng gà
   cowBarn: [14, 0, 15.3] as [number, number, number],
   pigSty: [7, 0, 6] as [number, number, number],
+  // giếng góc sân trước nhà, ngoài chân nhà mọi cấp và cách rào lối giữa > 2 m
+  well: [-4.4, 0, -5.4] as [number, number, number],
   // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
   spawn: [0, 0, 11] as [number, number, number],
   /** Tâm 48 ô đất theo thứ tự mở khóa (ô 0 sát lối đi). */

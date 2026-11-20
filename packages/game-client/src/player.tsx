@@ -48,6 +48,7 @@ const { HW, HD } = FARM_BOUNDS,
 // Vật cản tròn [x, z, r]: gốc khế + NPC đứng yên (ao dùng đúng đường viền lượn insidePond)
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
+  [FARM.well[0], FARM.well[2], 0.8],
   // NPC đứng yên (tiệm/lán sau lưng nằm ngoài mép ngõ nên vốn không đi tới được)
   ...Object.values(FARM_NPCS).map(
     (n) => [n.position[0], n.position[2], 0.35] as [number, number, number],

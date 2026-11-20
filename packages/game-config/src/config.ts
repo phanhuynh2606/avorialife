@@ -43,9 +43,14 @@ const NeedsSchema = z.object({
     perEnergy: z.number().min(0),
     dailyDropCap: int,
     happyFrom: int,
+    sadBelow: int.default(NEEDS_CONFIG.mood.sadBelow),
     xpBonusPct: int,
     sources: z.record(MoodSourceSchema),
   }),
+  // Bản publish trước đợt 2 chưa có Sạch sẽ: thiếu thì lấy số khởi đầu
+  clean: z
+    .object({ unlockLevel: pos, perEnergy: z.number().min(0), dirtyBelow: int, dirtyMoodFactor: z.number().min(0).max(1) })
+    .default(NEEDS_CONFIG.clean),
 });
 
 const EnergySchema = z.object({

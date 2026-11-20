@@ -27,7 +27,7 @@ import { BarnPanel } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
 import { TutorialOverlay } from "../../components/TutorialOverlay";
-import { StoryDialog, StoryPin, storyGuide } from "../../components/StoryDialog";
+import { NPC_NAME, StoryDialog, StoryPin, needLine, storyGuide } from "../../components/StoryDialog";
 import { UnlockCard, unlocksBetween } from "../../components/UnlockCard";
 import type { IconName } from "../../components/icons";
 import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
@@ -595,7 +595,10 @@ export default function PlayPage() {
     if (event.type === "openCityPoi") {
       closeModals();
       // POI có NPC đứng: báo server "đã nói chuyện" (nhiệm vụ S13/S20); server tự kiểm khoảng cách và giờ đứng
-      if (NPCS.some((n) => n.schedule.some((s) => s.poi === event.code)))
+      const poiNpc = NPCS.find((n) => n.schedule.some((s) => s.poi === event.code));
+      const nudge = poiNpc && needLine(poiNpc.name, profile);
+      if (nudge) setToast(nudge);
+      if (poiNpc)
         void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
           .then(() => refreshBadges())
           .catch(() => undefined);
@@ -627,6 +630,13 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals(); setBuyError(null); setBuyPlot(event.plotIndex);
     }
+    if (event.type === "openWell") {
+      if (visitingRef.current) return setToast("Giếng nhà bạn bè, về vườn mình rồi tắm nhé");
+      void api("v1/characters/me/wash", { method: "POST" })
+        .then(() => { setToast("Múc gầu nước giếng mát rượi, sạch sẽ thơm tho rồi! 🧼"); return refreshAll(); })
+        .catch((e: unknown) => setToast(e instanceof Error ? e.message : "Chưa tắm được, thử lại nhé"));
+      return;
+    }
     if (event.type === "openBarn") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals(); setBarnOpen(event.barn);
@@ -637,12 +647,14 @@ export default function PlayPage() {
       setInventory(false); setGiftOpen(false); setQuestOpen(false);
       setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
       setKitchenOpen(false); setMarketOpen(false);
+      const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profile);
+      if (nudge) setToast(nudge);
       // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
       // Bà Tư: thoại dẫn dắt (chưa có bảng) — tạm mở Nhiệm vụ
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity, refreshBadges]);
+  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity, refreshBadges, refreshAll]);
 
   return (
     <main
@@ -661,6 +673,7 @@ export default function PlayPage() {
         vehicle={activeCharging > 0 ? null : vehicleState.active}
         fuelM={activeVehicle?.fuelM}
         hasDog={!visiting && hasDog}
+        dirty={!!profile?.dirty}
         appearance={look?.appearance}
         outfit={look?.outfit}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}

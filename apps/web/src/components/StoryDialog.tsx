@@ -13,6 +13,20 @@ export const NPC_NAME: Record<string, string> = {
   ba_tu: "Bà Tư", chu_sau: "Chú Sáu", anh_tin: "Anh Tín", chi_lan: "Chị Lan", bac_si_tam: "Bác sĩ Tâm",
   bac_ba: "Bác Ba", co_hoa: "Cô Hòa", co_mai: "Cô Mai", ong_nam: "Ông Năm",
 };
+// NPC nhắc theo thanh đang thấp nhất, kiêm gợi ý nên đi đâu (28.6 mục 9b)
+const NEED_LINE = {
+  hungry: "Mặt mày xanh lè vậy con, ghé tiệm Cô Mai kiếm gì ăn đi đã.",
+  dirty: "Trời, lấm lem quá. Về ra giếng góc sân tắm cái cho mát đi.",
+  sad: "Trông buồn buồn vậy, ra quán trà đá Bà Tư ngồi chơi chút cho khuây.",
+};
+/** Câu nhắc của NPC `who` theo thanh thấp nhất trong các thanh đang báo động; null = không có gì cần nhắc. */
+export function needLine(who: string, p: { hunger?: number | null; mood?: number | null; clean?: number | null; hungry?: boolean; dirty?: boolean; sad?: boolean }) {
+  const low = ([["hungry", p.hungry && p.hunger], ["dirty", p.dirty && p.clean], ["sad", p.sad && p.mood]] as const)
+    .filter((x): x is readonly [keyof typeof NEED_LINE, number] => typeof x[1] === "number")
+    .sort((a, b) => a[1] - b[1])[0];
+  return low ? `${who}: ${NEED_LINE[low[0]]}` : null;
+}
+
 const NPC_IMG: Record<string, string> = {
   ba_tu: "/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp",
   anh_tin: "/xomfarm/icons/atlas_sliced/animals/npc_uncle_nam.webp",

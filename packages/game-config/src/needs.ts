@@ -1,5 +1,5 @@
 // =============================================================
-// Nhu cầu nhân vật ngoài Thể lực (Notion 28.6 mục 9b): No bụng + Tâm trạng, đợt 1.
+// Nhu cầu nhân vật ngoài Thể lực (Notion 28.6 mục 9b): No bụng + Tâm trạng (đợt 1), Sạch sẽ (đợt 2).
 // Chỉ giảm theo việc làm (không trôi khi offline), có sàn, mở dần theo cấp; số khởi đầu chỉnh qua Admin (domain energy).
 // =============================================================
 import { getGameDayStart } from "./game-day";
@@ -30,6 +30,8 @@ export const NEEDS_CONFIG = {
     /** Tối đa giảm mỗi ngày game: mức cần bù cố định ở mọi cấp. */
     dailyDropCap: 60,
     happyFrom: 70,
+    /** Dưới ngưỡng này NPC nhắc đi chơi cho vui (chỉ là lời thoại). */
+    sadBelow: 40,
     /** Tâm trạng từ `happyFrom` trở lên thì XP nhận thêm bấy nhiêu %. */
     xpBonusPct: 10,
     /** Nguồn vui theo sự kiện nhiệm vụ; mỗi nguồn có cấp mở và giới hạn lượt/ngày. */
@@ -48,6 +50,13 @@ export const NEEDS_CONFIG = {
       fish_catch: { unlockLevel: 17, gain: 5, perDay: 4 },
     } as Record<string, MoodSource>,
   },
+  clean: {
+    unlockLevel: 7,
+    perEnergy: 0.4,
+    /** Dưới ngưỡng này là "bẩn": nguồn vui chỉ cộng `dirtyMoodFactor` phần, nhân vật có ruồi bay quanh; không chặn việc gì. */
+    dirtyBelow: 40,
+    dirtyMoodFactor: 0.5,
+  },
 };
 
 export type NeedsConfig = typeof NEEDS_CONFIG;
@@ -55,6 +64,7 @@ export type NeedsConfig = typeof NEEDS_CONFIG;
 /** Phần trạng thái nhu cầu lưu trên dòng người chơi. */
 export interface NeedsState {
   hunger: number;
+  clean: number;
   mood: number;
   needsDay: Date | null;
   moodDropToday: number;
@@ -73,9 +83,11 @@ function today(s: NeedsState, now: Date) {
 /** Làm việc tốn `spent` Thể lực: trừ No bụng và Tâm trạng (đã mở), không qua sàn, Tâm trạng có trần giảm/ngày. */
 export function applyWork(s: NeedsState, spent: number, level: number, cfg: NeedsConfig, now: Date): NeedsState {
   const t = today(s, now);
-  let { hunger, mood } = s;
+  let { hunger, mood, clean } = s;
   if (level >= cfg.hunger.unlockLevel)
     hunger = Math.max(Math.min(hunger, cfg.floor), hunger - spent * cfg.hunger.perEnergy);
+  if (level >= cfg.clean.unlockLevel)
+    clean = Math.max(Math.min(clean, cfg.floor), clean - spent * cfg.clean.perEnergy);
   let moodDropToday = t.moodDropToday;
   if (level >= cfg.mood.unlockLevel) {
     const drop = Math.min(spent * cfg.mood.perEnergy, cfg.mood.dailyDropCap - moodDropToday);
@@ -83,7 +95,7 @@ export function applyWork(s: NeedsState, spent: number, level: number, cfg: Need
     moodDropToday += mood - next;
     mood = next;
   }
-  return { hunger, mood, needsDay: t.day, moodDropToday, moodGains: t.moodGains };
+  return { hunger, mood, clean, needsDay: t.day, moodDropToday, moodGains: t.moodGains };
 }
 
 /** Sự kiện vui (trà đá, giúp vườn bạn…): cộng Tâm trạng nếu nguồn đã mở và còn lượt hôm nay. `null` = không đổi. */
@@ -95,7 +107,7 @@ export function applyMoodEvent(s: NeedsState, event: string, level: number, cfg:
   if (used >= src.perDay) return null;
   return {
     ...s,
-    mood: Math.min(cfg.max, s.mood + src.gain),
+    mood: Math.min(cfg.max, s.mood + (isDirty(s.clean, level, cfg) ? Math.round(src.gain * cfg.clean.dirtyMoodFactor) : src.gain)),
     needsDay: t.day,
     moodDropToday: t.moodDropToday,
     moodGains: { ...t.moodGains, [event]: used + 1 },
@@ -107,6 +119,9 @@ export function hungerAfterFood(hunger: number, foodPoints: number, level: numbe
   if (level < cfg.hunger.unlockLevel) return hunger;
   return Math.min(cfg.max, hunger + foodPoints * cfg.hunger.perFoodPoint);
 }
+
+export const isDirty = (clean: number, level: number, cfg: NeedsConfig) =>
+  level >= cfg.clean.unlockLevel && clean < cfg.clean.dirtyBelow;
 
 export const isHungry = (hunger: number, level: number, cfg: NeedsConfig) =>
   level >= cfg.hunger.unlockLevel && hunger < cfg.hunger.hungryBelow;

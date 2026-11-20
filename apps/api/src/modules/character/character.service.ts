@@ -10,13 +10,14 @@ import {
   OutfitSchema,
   UpdateCharacterAppearance,
 } from "@avoria/contracts";
-import { getEffectiveEnergy } from "../../common/player-state";
+import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
   getGameDayStart,
   getRequiredXpForLevel,
+  isDirty,
   DEFAULT_OUTFIT,
   OUTFIT_CATALOG,
 } from "@avoria/game-config";
@@ -74,6 +75,9 @@ export class CharacterService {
         // Thanh chưa mở cấp thì null để HUD ẩn (28.6 mục 9b)
         hunger: player.level >= needs.hunger.unlockLevel ? Math.round(player.hunger) : null,
         mood: player.level >= needs.mood.unlockLevel ? Math.round(player.mood) : null,
+        clean: player.level >= needs.clean.unlockLevel ? Math.round(player.clean) : null,
+        dirty: isDirty(player.clean, player.level, needs),
+        sad: player.level >= needs.mood.unlockLevel && player.mood < needs.mood.sadBelow,
         hungry: player.level >= needs.hunger.unlockLevel && player.hunger < needs.hunger.hungryBelow,
         happy: player.level >= needs.mood.unlockLevel && player.mood >= needs.mood.happyFrom,
         reputation: player.reputation,
@@ -169,6 +173,18 @@ export class CharacterService {
         parts[entry.slot] = { style: item.style, color: entry.color };
     }
     return OutfitSchema.parse({ ...DEFAULT_OUTFIT, ...parts });
+  }
+
+  /** Tắm ở giếng sân nhà: Sạch sẽ về đầy, miễn phí và không giới hạn lượt (chỉ hồi, không có lợi thêm khi spam). */
+  public async wash(playerId: string) {
+    const { needs } = (await this.config.get("energy")).data;
+    return this.prisma.$transaction(async (tx) => {
+      const player = await lockPlayer(tx, playerId);
+      if (player.level < needs.clean.unlockLevel)
+        throw new BadRequestException(`Cấp ${needs.clean.unlockLevel} mới cần tắm giếng`);
+      await tx.player.update({ where: { id: playerId }, data: { clean: needs.max } });
+      return { clean: needs.max };
+    });
   }
 
   public async updateOutfit(playerId: string, outfit: Outfit) {

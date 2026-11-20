@@ -110,6 +110,8 @@ export type GameEvent =
   | { type: "walkDone"; id: number; ok: boolean }
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
   | { type: "openBarn"; barn: "CHICKEN" | "COW" | "PIG" }
+  // Bấm vào giếng góc sân: HUD gọi tắm (POST v1/characters/me/wash)
+  | { type: "openWell" }
   // Bước vào luồng sáng: ở vườn → ra phố, ở phố → về vườn
   | { type: "enterCity" }
   | { type: "returnFarm" }

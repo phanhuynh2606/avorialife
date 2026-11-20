@@ -12,7 +12,7 @@ import {
 } from "../src";
 
 const now = new Date("2026-11-21T03:00:00Z");
-const base: NeedsState = { hunger: 100, mood: 100, needsDay: null, moodDropToday: 0, moodGains: {} };
+const base: NeedsState = { hunger: 100, clean: 100, mood: 100, needsDay: null, moodDropToday: 0, moodGains: {} };
 
 describe("nhu cầu No bụng / Tâm trạng", () => {
   it("chưa tới cấp mở thì làm việc không trừ", () => {
@@ -54,5 +54,15 @@ describe("nhu cầu No bụng / Tâm trạng", () => {
   it("config energy cũ chưa có needs vẫn đọc được", () => {
     const { needs: _n, ...old } = ENERGY_CONFIG;
     expect(parseConfigPayload("energy", old).needs).toEqual(C);
+  });
+
+  it("Sạch sẽ mở Lv 7, giảm theo việc làm; bẩn thì nguồn vui cộng nửa", () => {
+    expect(applyWork(base, 10, 6, C, now).clean).toBe(100);
+    let s = base;
+    for (let i = 0; i < 100; i++) s = applyWork(s, 10, 7, C, now);
+    expect(s.clean).toBe(C.floor);
+    const gain = C.mood.sources.seat_sit!.gain;
+    expect(applyMoodEvent({ ...s, mood: 30 }, "seat_sit", 7, C, now)!.mood).toBe(30 + Math.round(gain * C.clean.dirtyMoodFactor));
+    expect(applyMoodEvent({ ...s, mood: 30, clean: 100 }, "seat_sit", 7, C, now)!.mood).toBe(30 + gain);
   });
 });

@@ -14,6 +14,7 @@ import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
 import { GatePortal } from "./gatePortal";
+import { Flies, Well } from "./well";
 import type { VehicleKind } from "@avoria/game-config";
 import type { Appearance, Outfit } from "./character";
 import {
@@ -317,6 +318,7 @@ export const GameCanvas = memo(function GameCanvas({
   fuelM,
   autoRide,
   hasDog = false,
+  dirty = false,
   selfPlayerId,
 }: {
   bridge: GameBridge;
@@ -334,6 +336,8 @@ export const GameCanvas = memo(function GameCanvas({
   fuelM?: number;
   autoRide?: boolean;
   hasDog?: boolean;
+  /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
+  dirty?: boolean;
   selfPlayerId?: string;
 }) {
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
@@ -437,6 +441,7 @@ export const GameCanvas = memo(function GameCanvas({
           </BarnClick>
           <MNpcs bridge={bridge} night={night} />
           {hasDog && <GuardDogMesh position={[-2.8, 0, 16.2]} />}
+          <Well bridge={bridge} position={FARM.well} />
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
           <MPlayer
@@ -450,6 +455,7 @@ export const GameCanvas = memo(function GameCanvas({
           />
         </>
       )}
+      {dirty && <Flies />}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault

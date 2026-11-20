@@ -55,6 +55,7 @@ export function unlocksBetween(from: number, to: number) {
     // Thanh nhu cầu mở theo cấp (số mặc định; Admin đổi cấp mở thì thẻ báo lệch cấp nhưng server vẫn đúng)
     if (lv === NEEDS_CONFIG.hunger.unlockLevel) items.push({ level: lv, label: "Thanh 🍚 No bụng: làm việc sẽ đói, ăn để no, đói thì Thể lực hồi chậm" });
     if (lv === NEEDS_CONFIG.mood.unlockLevel) items.push({ level: lv, label: "Thanh 😊 Tâm trạng: trà đá, giúp vườn bạn… để vui, vui thì thêm XP" });
+    if (lv === NEEDS_CONFIG.clean.unlockLevel) items.push({ level: lv, label: "Thanh 🧼 Sạch sẽ: làm việc sẽ lấm lem, ra giếng góc sân tắm miễn phí; bẩn thì vui chậm" });
     for (const code of getLevelMilestone(lv).unlockedFeatures)
       if (FEATURE[code]) items.push({ level: lv, ...FEATURE[code] });
   }

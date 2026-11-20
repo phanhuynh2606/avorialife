@@ -675,7 +675,10 @@ export const STORY_DIALOG: Record<
     remind: [
       "Nhớ đổ máng. Gà đói thì không đẻ, nhưng không sao hết, cho ăn lại là đẻ lại.",
     ],
-    done: ["Bác sĩ Tâm: Trứng đẹp lắm. Gà của cháu khỏe, chứng tỏ chủ có tâm."],
+    done: [
+      "Bác sĩ Tâm: Trứng đẹp lắm. Gà của cháu khỏe, chứng tỏ chủ có tâm.",
+      "Mà làm chuồng trại xong người lấm lem hết rồi kìa. Ra giếng góc sân tắm cái cho mát, sạch sẽ thì làm gì cũng vui hơn.",
+    ],
   },
   S08: {
     open: [

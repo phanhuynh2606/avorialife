@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Put, Body, UseGuards } from "@nestjs/common";
+import { Controller, Get, Patch, Post, Put, Body, UseGuards } from "@nestjs/common";
 import {
   Outfit,
   OutfitSchema,
@@ -36,5 +36,10 @@ export class CharacterController {
     @Body(new ZodValidationPipe(OutfitSchema)) body: Outfit,
   ) {
     return this.characterService.updateOutfit(user.playerId, body);
+  }
+
+  @Post(ApiRoutes.CHARACTERS.ME_WASH)
+  public async wash(@CurrentUser() user: JwtPayload) {
+    return this.characterService.wash(user.playerId);
   }
 }

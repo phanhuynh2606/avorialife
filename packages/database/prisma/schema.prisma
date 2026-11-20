@@ -56,6 +56,7 @@ model Player {
   // No bụng + Tâm trạng (28.6 mục 9b): chỉ đổi khi làm việc/ăn/vui, không trôi theo giờ; bộ đếm ngày cho trần giảm và lượt nguồn vui
   hunger            Float     @default(100)
   mood              Float     @default(100)
+  clean             Float     @default(100)
   needsDay          DateTime? @map("needs_day")
   moodDropToday     Float     @default(0) @map("mood_drop_today")
   moodGains         Json      @default("{}") @map("mood_gains")
