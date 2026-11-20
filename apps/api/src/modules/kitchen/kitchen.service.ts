@@ -182,7 +182,7 @@ export class KitchenService {
         );
         await tx.cookingJob.delete({ where: { id: job.id } });
         await recordCollection(tx, playerId, dish.code, 1);
-        const { player } = await grantXp(tx, playerId, dish.xp);
+        const { player } = await grantXp(tx, playerId, dish.xp, (await this.config.get("energy")).data.needs);
         return {
           stove,
           dish: dish.code,

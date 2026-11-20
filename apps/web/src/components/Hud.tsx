@@ -25,6 +25,11 @@ export type Profile = {
   xpToNextLevel: number;
   energy: number;
   maxEnergy: number;
+  /** No bụng / Tâm trạng 0–100; null khi chưa tới cấp mở (28.6 mục 9b) */
+  hunger?: number | null;
+  mood?: number | null;
+  hungry?: boolean;
+  happy?: boolean;
   gold: string;
   gems: number;
 };
@@ -263,6 +268,18 @@ export function Hud({
               <small>/{profile.maxEnergy}</small>
             </b>
           </span>
+          {profile.hunger != null && (
+            <span className={`pill${profile.hungry ? " low" : ""}`} title={profile.hungry ? "No bụng: đang đói, Thể lực hồi chậm — ăn gì đi" : "No bụng"}>
+              <i className="ic need" aria-hidden>🍚</i>
+              <b className="num">{profile.hunger}</b>
+            </span>
+          )}
+          {profile.mood != null && (
+            <span className={`pill${profile.happy ? " happy" : ""}`} title={profile.happy ? "Tâm trạng vui: được thêm XP" : "Tâm trạng: trà đá, giúp vườn bạn, nấu ăn… để vui lên"}>
+              <i className="ic need" aria-hidden>{profile.happy ? "😊" : "😐"}</i>
+              <b className="num">{profile.mood}</b>
+            </span>
+          )}
         </div>
         <div className="hd2-me">
           <div className="hd2-ava" aria-hidden>

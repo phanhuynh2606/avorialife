@@ -430,7 +430,7 @@ export class LivestockService {
           },
         );
 
-        const { player: leveled } = await grantXp(tx, playerId, xpGained);
+        const { player: leveled } = await grantXp(tx, playerId, xpGained, (await this.config.get("energy")).data.needs);
         return {
           ...barnView,
           collectedCycles: cycles,

@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { NEEDS_CONFIG } from "./needs";
 import {
   QUEST_EVENTS,
   STORY_QUESTS,
@@ -25,6 +26,28 @@ const CropSchema = z.object({
   xpReward: int,
 });
 
+// Nhu cầu No bụng + Tâm trạng (28.6 mục 9b) nằm cùng domain energy: mọi chỗ trừ Thể lực đã có sẵn config này
+const MoodSourceSchema = z.object({ unlockLevel: pos, gain: pos, perDay: pos });
+const NeedsSchema = z.object({
+  max: pos,
+  floor: int,
+  hunger: z.object({
+    unlockLevel: pos,
+    perEnergy: z.number().min(0),
+    hungryBelow: int,
+    slowRecoverFactor: z.number().min(1),
+    perFoodPoint: z.number().min(0),
+  }),
+  mood: z.object({
+    unlockLevel: pos,
+    perEnergy: z.number().min(0),
+    dailyDropCap: int,
+    happyFrom: int,
+    xpBonusPct: int,
+    sources: z.record(MoodSourceSchema),
+  }),
+});
+
 const EnergySchema = z.object({
   DEFAULT_MAX_ENERGY: pos,
   PLANT_SEED_COST: int,
@@ -35,6 +58,8 @@ const EnergySchema = z.object({
   NATURAL_RECOVER_MINUTES: pos,
   OVERNIGHT_HOURS: pos,
   FILL_TROUGH_COST: int,
+  // Bản config energy publish trước khi có nhu cầu vẫn đọc được: thiếu thì lấy số khởi đầu
+  needs: NeedsSchema.default(NEEDS_CONFIG),
 });
 
 // Danh sách bậc phải tăng dần: code lấy "mốc đầu tiên lớn hơn" / "mốc cuối đã đạt" theo thứ tự khai báo

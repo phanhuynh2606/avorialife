@@ -2,8 +2,14 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
 import {
   EnergyConfig,
+  NeedsConfig,
+  NeedsState,
+  applyMoodEvent,
+  applyWork,
   calculateLazyEnergyRecovery,
   calculateXpGain,
+  isHungry,
+  moodXp,
 } from "@avoria/game-config";
 
 type Tx = Prisma.TransactionClient;
@@ -24,9 +30,13 @@ export async function lockPlayer(tx: Tx, playerId: string) {
   return player;
 }
 
-/** Cộng XP (lên cấp, danh vọng khi chạm trần) trên dòng người chơi đã khóa; mọi nguồn XP đi qua đây để luật lên cấp chỉ ở 1 chỗ. */
-export async function grantXp(tx: Tx, playerId: string, xp: number) {
+/**
+ * Cộng XP (lên cấp, danh vọng khi chạm trần) trên dòng người chơi đã khóa; mọi nguồn XP đi qua đây để luật lên cấp chỉ ở 1 chỗ.
+ * Truyền `needs` thì Tâm trạng cao được thưởng thêm XP (28.6 mục 9b).
+ */
+export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: NeedsConfig) {
   const current = await lockPlayer(tx, playerId);
+  if (needs) xp = moodXp(xp, current.mood, current.level, needs);
   const res = calculateXpGain(current.level, current.currentXp, xp);
   const player = await tx.player.update({
     where: { id: playerId },
@@ -36,7 +46,39 @@ export async function grantXp(tx: Tx, playerId: string, xp: number) {
       reputation: { increment: res.reputationGained },
     },
   });
-  return { player, reputationGained: res.reputationGained };
+  return { player, reputationGained: res.reputationGained, xp };
+}
+
+/** Đọc phần nhu cầu trên dòng người chơi (mood_gains là JSON). */
+export function needsOf(p: {
+  hunger: number;
+  mood: number;
+  needsDay: Date | null;
+  moodDropToday: number;
+  moodGains: Prisma.JsonValue;
+}): NeedsState {
+  return {
+    hunger: p.hunger,
+    mood: p.mood,
+    needsDay: p.needsDay,
+    moodDropToday: p.moodDropToday,
+    moodGains: (p.moodGains ?? {}) as Record<string, number>,
+  };
+}
+
+/**
+ * Sự kiện vui (trà đá, giúp vườn…) cộng Tâm trạng nếu nguồn đã mở và còn lượt hôm nay.
+ * ponytail: ngoài transaction thì đọc-rồi-ghi không khoá, 2 sự kiện song song có thể mất 1 lượt cộng; khoá dòng nếu cần chính xác.
+ */
+export async function gainMood(tx: Tx, playerId: string, event: string, needs: NeedsConfig, now = new Date()) {
+  const p = await tx.player.findUnique({ where: { id: playerId } });
+  if (!p) return;
+  const next = applyMoodEvent(needsOf(p), event, p.level, needs, now);
+  if (!next) return;
+  await tx.player.update({
+    where: { id: playerId },
+    data: { mood: next.mood, needsDay: next.needsDay, moodDropToday: next.moodDropToday, moodGains: next.moodGains },
+  });
 }
 
 /** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên, tính cả nghỉ ×2), không ghi DB. */
@@ -46,16 +88,23 @@ export function getEffectiveEnergy(
     maxEnergy: number;
     energyUpdatedAt: Date;
     restUntil?: Date | null;
+    hunger?: number;
+    level?: number;
   },
   energy: EnergyConfig,
   now = new Date(),
 ) {
+  // Đói thì Thể lực tự hồi chậm lại; No bụng chỉ đổi lúc đã chốt Thể lực (changeEnergy/eatFood) nên tốc độ giữa 2 mốc không đổi
+  const slow =
+    player.hunger != null && isHungry(player.hunger, player.level ?? 1, energy.needs)
+      ? energy.needs.hunger.slowRecoverFactor
+      : 1;
   return calculateLazyEnergyRecovery(
     player.energy,
     player.maxEnergy,
     player.energyUpdatedAt,
     now,
-    energy,
+    { ...energy, NATURAL_RECOVER_MINUTES: energy.NATURAL_RECOVER_MINUTES * slow },
     player.restUntil,
   );
 }
@@ -81,9 +130,15 @@ export async function changeEnergy(
   const energy = Math.min(player.maxEnergy, newEnergy + delta);
   // Đang đầy rồi mới trừ thì bắt đầu hồi từ bây giờ
   const energyUpdatedAt = newEnergy >= player.maxEnergy ? now : anchor;
+  // Làm việc (trừ Thể lực) thì đói và mệt dần theo đúng số Thể lực đã tiêu
+  const needs = delta < 0 ? applyWork(needsOf(player), -delta, player.level, energyCfg.needs, now) : null;
   await tx.player.update({
     where: { id: playerId },
-    data: { energy, energyUpdatedAt },
+    data: {
+      energy,
+      energyUpdatedAt,
+      ...(needs && { hunger: needs.hunger, mood: needs.mood, needsDay: needs.needsDay, moodDropToday: needs.moodDropToday, moodGains: needs.moodGains }),
+    },
   });
   return energy;
 }

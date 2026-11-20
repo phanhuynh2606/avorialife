@@ -1,4 +1,5 @@
 ﻿import { describe, expect, it, vi } from "vitest";
+import { ENERGY_CONFIG } from "@avoria/game-config";
 import { CharacterService } from "../src/modules/character/character.service";
 
 describe("CharacterService", () => {
@@ -33,7 +34,7 @@ describe("CharacterService", () => {
       $transaction: vi.fn((callback) => callback(tx)),
       player: { findUnique: vi.fn().mockResolvedValue(player) },
     };
-    const config = { get: vi.fn().mockResolvedValue({ data: {} }) };
+    const config = { get: vi.fn().mockResolvedValue({ data: ENERGY_CONFIG }) };
     const profile = await new CharacterService(
       prisma as never,
       config as never,

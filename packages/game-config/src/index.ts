@@ -9,6 +9,7 @@ import {
 import { LIVESTOCK_CONFIG } from "./livestock";
 import { CARE_CONFIG } from "./care";
 import { FOOD_CONFIG } from "./food";
+import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { CHAT_CONFIG } from "./chat";
@@ -378,6 +379,7 @@ export const ENERGY_CONFIG = {
   NATURAL_RECOVER_MINUTES: 5,
   OVERNIGHT_HOURS: 6,
   FILL_TROUGH_COST: 1, // Đổ đầy máng: 1 Thể lực cho cả chuồng
+  needs: NEEDS_CONFIG,
 };
 
 // Túi đồ (trang 27 mục 9): khởi đầu 30 ô, mỗi ô tối đa 99; nâng cấp +5 ô làm ở task 36
@@ -559,6 +561,7 @@ export const PLAYER_BASE_SPEED = 100;
 export * from "./livestock";
 export * from "./care";
 export * from "./food";
+export * from "./needs";
 export * from "./cooking";
 export * from "./orders";
 export * from "./config";

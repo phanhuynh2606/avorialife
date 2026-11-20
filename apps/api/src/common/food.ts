@@ -4,6 +4,7 @@ import {
   EnergyConfig,
   FoodConfig,
   FoodRefusal,
+  hungerAfterFood,
   planFoodIntake,
 } from "@avoria/game-config";
 import { changeEnergy, getEffectiveEnergy, lockPlayer } from "./player-state";
@@ -13,7 +14,7 @@ type Tx = Prisma.TransactionClient;
 const REFUSAL_MESSAGE: Record<FoodRefusal, string> = {
   DIGESTING: "Đang no bụng, đợi tiêu hóa xong rồi ăn tiếp",
   FOOD_CAP_REACHED: "Hôm nay đã ăn đủ, quay lại sau 00:00",
-  ENERGY_FULL: "Thể lực đã đầy, chưa cần ăn thêm",
+  ENERGY_FULL: "Thể lực và No bụng đã đầy, chưa cần ăn thêm",
 };
 
 /**
@@ -35,6 +36,9 @@ export async function eatFood(
       foodEnergyToday: player.foodEnergyToday,
       foodEnergyResetAt: player.foodEnergyResetAt,
       digestUntil: player.digestUntil,
+      hungerRoom:
+        player.level >= cfg.energy.needs.hunger.unlockLevel &&
+        player.hunger < cfg.energy.needs.max,
     },
     gain,
     now,
@@ -59,6 +63,8 @@ export async function eatFood(
       foodEnergyToday: plan.foodEnergyToday,
       foodEnergyResetAt: plan.dayStart,
       digestUntil: plan.digestUntil,
+      // No bụng tính theo cả món (kể cả phần Thể lực bị cắt vì đầy)
+      hunger: hungerAfterFood(player.hunger, gain, player.level, cfg.energy.needs),
     },
   });
   return {

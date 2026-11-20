@@ -25,7 +25,7 @@ import {
   DAYS_PER_WEEK,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
-import { grantXp, lockPlayer } from "../../common/player-state";
+import { gainMood, grantXp, lockPlayer } from "../../common/player-state";
 import {
   addInventoryItem,
   countInventoryItem,
@@ -179,6 +179,8 @@ export class QuestService {
         });
 
       await this.trackStory(db, playerId, quest, event, amount, detail);
+      // Cùng cổng sự kiện: việc vui (trà đá, giúp vườn, nấu ăn…) cộng Tâm trạng theo nguồn trong config
+      await gainMood(db, playerId, event, (await this.config.get("energy")).data.needs, now);
     };
 
     // Trong transaction của hành động: lỗi ghi tiến độ hủy luôn hành động (đánh đổi để retry không đếm 2 lần)
@@ -541,7 +543,7 @@ export class QuestService {
       );
       const level =
         rewardXp > 0
-          ? (await grantXp(tx, playerId, rewardXp)).player.level
+          ? (await grantXp(tx, playerId, rewardXp, (await this.config.get("energy")).data.needs)).player.level
           : undefined;
       return {
         questCode,

@@ -162,7 +162,7 @@ export class TreesService {
         inv,
       );
       await recordCollection(tx, playerId, tree.productCode, quantity);
-      const { player } = await grantXp(tx, playerId, tree.xp);
+      const { player } = await grantXp(tx, playerId, tree.xp, (await this.config.get("energy")).data.needs);
       return {
         treeCode,
         itemCode: tree.productCode,

@@ -51,10 +51,9 @@ export class CharacterService {
     }
 
     // Thể lực hiển thị đã cộng phần hồi tự nhiên; giá trị lưu DB chỉ đổi khi người chơi tiêu/hồi
-    player.energy = getEffectiveEnergy(
-      player,
-      (await this.config.get("energy")).data,
-    ).newEnergy;
+    const energyCfg = (await this.config.get("energy")).data;
+    player.energy = getEffectiveEnergy(player, energyCfg).newEnergy;
+    const { needs } = energyCfg;
 
     const { equipment, ...character } = player.character ?? { equipment: [] };
 
@@ -69,6 +68,11 @@ export class CharacterService {
         xpToNextLevel: getRequiredXpForLevel(player.level),
         energy: player.energy,
         maxEnergy: player.maxEnergy,
+        // Thanh chưa mở cấp thì null để HUD ẩn (28.6 mục 9b)
+        hunger: player.level >= needs.hunger.unlockLevel ? Math.round(player.hunger) : null,
+        mood: player.level >= needs.mood.unlockLevel ? Math.round(player.mood) : null,
+        hungry: player.level >= needs.hunger.unlockLevel && player.hunger < needs.hunger.hungryBelow,
+        happy: player.level >= needs.mood.unlockLevel && player.mood >= needs.mood.happyFrom,
         reputation: player.reputation,
         // Trạng thái ăn cho HUD: đồng hồ "No bụng" và phần trần ngày còn lại (sang ngày mới về 0)
         foodEnergyToday:

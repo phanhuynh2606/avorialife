@@ -28,6 +28,8 @@ export interface FoodState {
   foodEnergyToday: number;
   foodEnergyResetAt: Date | null;
   digestUntil: Date | null;
+  /** No bụng đã mở và chưa đầy: Thể lực đầy vẫn ăn được để lấy no. */
+  hungerRoom?: boolean;
 }
 
 /**
@@ -50,7 +52,7 @@ export function planFoodIntake(
   | { ok: false; reason: FoodRefusal } {
   if (state.digestUntil && state.digestUntil > now)
     return { ok: false, reason: "DIGESTING" };
-  if (state.energy >= state.maxEnergy)
+  if (state.energy >= state.maxEnergy && !state.hungerRoom)
     return { ok: false, reason: "ENERGY_FULL" };
 
   const dayStart = getGameDayStart(now);
@@ -62,13 +64,15 @@ export function planFoodIntake(
   if (capLeft <= 0) return { ok: false, reason: "FOOD_CAP_REACHED" };
 
   const recovered = Math.min(gain, state.maxEnergy - state.energy, capLeft);
+  // ăn chỉ để no (Thể lực đầy) vẫn phải tiêu hoá, không ăn dồn liên tục được
+  const digestPoints = Math.max(recovered, state.hungerRoom ? Math.min(gain, capLeft) : 0);
   return {
     ok: true,
     recovered,
     foodEnergyToday: eatenToday + recovered,
     dayStart,
     digestUntil: new Date(
-      now.getTime() + recovered * food.digestSecondsPerPoint * 1000,
+      now.getTime() + digestPoints * food.digestSecondsPerPoint * 1000,
     ),
   };
 }

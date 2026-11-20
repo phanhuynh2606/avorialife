@@ -219,6 +219,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           tx,
           actor,
           params.xpGained,
+          (await this.energyCfg()).needs,
         );
 
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
@@ -300,6 +301,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           tx,
           params.playerId,
           params.xpGained,
+          (await this.energyCfg()).needs,
         );
 
         // Chỉ ô đang chín mới thu được: request thu hoạch thứ 2 song song bị từ chối

@@ -87,7 +87,7 @@ export class OrdersService {
         { type: "order", id: row.id },
         `order:${row.id}`,
       );
-      const { player: leveled } = await grantXp(tx, playerId, row.xp);
+      const { player: leveled } = await grantXp(tx, playerId, row.xp, (await this.config.get("energy")).data.needs);
       await this.quest?.track(
         playerId,
         QuestEvents.ORDER_DONE,

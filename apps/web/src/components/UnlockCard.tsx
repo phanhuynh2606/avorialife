@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { getLevelMilestone } from "@avoria/game-config";
+import { NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
 // Tên hiển thị cho mã tính năng trong LEVEL_MILESTONES (Lv 1–20); hud = nút cần bấm để dùng. Mã không có ở đây thì không báo.
@@ -51,9 +51,13 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
 /** Tính năng mở ở các cấp (from, to]; kèm nút HUD đầu tiên cần chỉ dẫn. */
 export function unlocksBetween(from: number, to: number) {
   const items: { level: number; label: string; hud?: IconName }[] = [];
-  for (let lv = from + 1; lv <= to; lv++)
+  for (let lv = from + 1; lv <= to; lv++) {
+    // Thanh nhu cầu mở theo cấp (số mặc định; Admin đổi cấp mở thì thẻ báo lệch cấp nhưng server vẫn đúng)
+    if (lv === NEEDS_CONFIG.hunger.unlockLevel) items.push({ level: lv, label: "Thanh 🍚 No bụng: làm việc sẽ đói, ăn để no, đói thì Thể lực hồi chậm" });
+    if (lv === NEEDS_CONFIG.mood.unlockLevel) items.push({ level: lv, label: "Thanh 😊 Tâm trạng: trà đá, giúp vườn bạn… để vui, vui thì thêm XP" });
     for (const code of getLevelMilestone(lv).unlockedFeatures)
       if (FEATURE[code]) items.push({ level: lv, ...FEATURE[code] });
+  }
   return { items, hud: items.find((i) => i.hud)?.hud };
 }
 

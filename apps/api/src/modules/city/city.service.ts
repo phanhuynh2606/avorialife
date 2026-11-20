@@ -15,12 +15,14 @@ import { assertNearPoi } from "../../common/poi-range";
 
 type Tx = Prisma.TransactionClient;
 
+import { QuestService } from "../quest/quest.service";
 @Injectable()
 export class CityService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     private readonly redis: RedisTokenService,
+    private readonly quest: QuestService,
   ) {}
 
   /** Bắt đầu 1 khối nghỉ 10 phút hồi Thể lực ×2 tại Trà Đá Bà Tư (5 Xu) hoặc Công Viên Bến Sen (Lv 13, miễn phí). */
@@ -92,6 +94,8 @@ export class CityService {
               restDay: dayStart,
             },
           });
+          // Ngồi nghỉ là sự kiện seat_sit: tính nhiệm vụ (S13) và cộng Tâm trạng
+          await this.quest.track(playerId, "seat_sit", 1, poiCode, tx, now);
           return {
             poiCode,
             restUntil,

@@ -1,12 +1,13 @@
 import { Module } from "@nestjs/common";
 import { getDatabaseClient, PrismaClient } from "@avoria/database";
 import { AuthModule } from "../auth/auth.module";
+import { QuestModule } from "../quest/quest.module";
 import { CityController } from "./city.controller";
 import { CityService } from "./city.service";
 import { VehicleService } from "./vehicle.service";
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, QuestModule],
   controllers: [CityController],
   providers: [
     CityService,

@@ -113,7 +113,7 @@ describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
       },
       shopOfferPurchase: { findUnique: vi.fn() },
     };
-    const shop = new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis(null) as any);
+    const shop = new ShopService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis(null) as any, { track: vi.fn() } as any);
     await expect(shop.buyItem("p_1", { offerId: "seed_wheat", quantity: 1 }, "k1")).resolves.toMatchObject({ itemCode: "seed_wheat" });
     await expect(shop.sellItem("p_1", { inventoryItemId: "i1", quantity: 1 }, "k2")).resolves.toMatchObject({ goldEarned: 5 });
   });
@@ -123,7 +123,7 @@ describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
       marketListing: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
       marketTrade: { count: vi.fn() },
     };
-    const market = new MarketService(prisma, cfg, { track: vi.fn() } as any, fakeRedis({ zoneId: "z1_xom_cho", x: 10, y: 10 }) as any);
+    const market = new MarketService(prisma, cfg, { track: vi.fn() } as any, fakeRedis({ zoneId: "z1_xom_cho", x: 10, y: 10 }) as any, { track: vi.fn() } as any);
     await expect(market.browse({} as any)).resolves.toEqual([]);
     await expect(market.list("p_1", { itemCode: "crop_wheat", quantity: 1, unitPrice: 10 }, "k1")).rejects.toMatchObject({
       response: { code: "NOT_IN_RANGE" },
@@ -147,11 +147,11 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
   it("Trà Đá trừ 5 Xu, ghi khối 10 phút và chặn vượt trần 60 phút/ngày", async () => {
     const td = poi("tra_da_ba_tu").at;
     const tx = fakeTx({ restMinutesToday: 60, restDay: new Date("2026-11-11T17:00:00Z") });
-    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any);
+    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any, { track: vi.fn() } as any);
     await expect(svc.startRest("p_1", "tra_da_ba_tu", "k1", now)).rejects.toThrow(/60 phút/);
 
     const tx2 = fakeTx({ restMinutesToday: 0 });
-    const svc2 = new CityService({ $transaction: vi.fn((cb) => cb(tx2)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any);
+    const svc2 = new CityService({ $transaction: vi.fn((cb) => cb(tx2)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any, { track: vi.fn() } as any);
     const res = await svc2.startRest("p_1", "tra_da_ba_tu", "k2", now);
     expect(res.restMinutesToday).toBe(10);
     expect(res.remainingGold).toBe(1995);
@@ -160,14 +160,14 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
   it("Công Viên miễn phí nhưng yêu cầu Lv 13", async () => {
     const pk = poi("cong_vien").at;
     const tx = fakeTx({ level: 10 });
-    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z2_ben_sen", x: pk.x, y: pk.y }) as any);
+    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z2_ben_sen", x: pk.x, y: pk.y }) as any, { track: vi.fn() } as any);
     await expect(svc.startRest("p_1", "cong_vien", "k1", now)).rejects.toThrow(/Cấp 13/);
   });
 
   it("Trà Đá từ chối khi Thể lực đang đầy và không trừ Xu", async () => {
     const td = poi("tra_da_ba_tu").at;
     const tx = fakeTx({ energy: 100 });
-    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any);
+    const svc = new CityService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, fakeRedis({ zoneId: "z1_xom_cho", x: td.x, y: td.y }) as any, { track: vi.fn() } as any);
     await expect(svc.startRest("p_1", "tra_da_ba_tu", "k1", now)).rejects.toThrow(/đầy/);
     expect(tx.wallet.updateMany).not.toHaveBeenCalled();
   });
