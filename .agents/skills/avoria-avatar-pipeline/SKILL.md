@@ -5,54 +5,54 @@ description: Use when adding, replacing, or fixing 3D player avatars, hairstyles
 
 # Avoria Avatar & Clothing Pipeline
 
-Quy trình chuẩn, mượt nhất để thêm/sửa nhân vật 3D, tóc, quần áo và animation Mixamo cho Avoria Life mà **không cần upload lại quần áo lên Mixamo**.
+**Nguyên tắc số 1: User fit và skin quần áo/tóc thủ công trong Blender. AI KHÔNG sửa hình học hay weight của đồ** (không bisect, bịt lỗ, đẩy gấu, xoá weight theo trục…). AI chỉ đóng gói, kiểm tra và sửa code game.
 
-## 1. Vị trí file & quy tắc bảo toàn asset
+## 1. Vị trí file
 
-- **Không xóa asset avatar cũ**: khi thay thế file cũ không dùng nữa, di chuyển ra ngoài repo vào `D:\Project\game\Assest\old_avatar\`.
-- **File nguồn (chỉnh sửa ở đây):** `apps/web/src/assests/models/`
-  - `idle_male.fbx`, `idle_female.fbx` (body + rig Mixamo + clip `idle`)
-  - `anim/*.fbx` (10 clip còn lại: `walk`, `run`, `waving`, `jumping`, `digging`, `planting`, `watering`, `pick_fruit`, `nho_co`, `hai_khe`)
-  - `hair_male_01.glb`, `hair_female_02.glb`
-  - Nguồn thân/mắt/tóc nam gốc độ phân giải cao: `D:\Blender\Model\base_male_tach_toc.blend1` (`Base_male` cho thân/mắt, `Base_male.001` cho tóc nam)
-- **File runtime (tự sinh, không sửa tay):** `apps/web/public/models/avatar/`
-  - `avatar_male.glb`, `avatar_female.glb`, `hair_male_01.glb`, `hair_female_02.glb`
-- **Script build:** [scripts/build-avatar.py](../../../scripts/build-avatar.py) chạy bằng Blender CLI (`"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --python scripts/build-avatar.py`).
+- **File gốc để làm việc (source of truth):** `apps/web/src/assests/models/avatar_master_male.blend`, `avatar_master_female.blend`.
+  - Tạo lần đầu bằng cách **import chính file runtime** `apps/web/public/models/avatar/avatar_{male,female}.glb` vào Blender (File → Import → glTF) rồi lưu `.blend`. File này đã có sẵn: xương bỏ tiền tố `mixamorig:` (tên `mixamorigHips`…), ngón tay đã dồn weight, body sạch, 11 clip animation, các bộ đồ hiện có.
+  - **Không** dùng bản FBX tải từ Mixamo (`idle_*.fbx`, `anim/*.fbx`) để gắn đồ: tên xương còn `mixamorig:` và tay chưa xử lý, nên lúc vào game sẽ không khớp.
+- **File runtime (game đọc):** `apps/web/public/models/avatar/`
+  - `avatar_male.glb`, `avatar_female.glb`: body + Armature + toàn bộ đồ `top_*`/`bottom_*`/`shoes_*` + animation.
+  - `hair_male_01.glb`, `hair_female_02.glb`: tóc rời, mesh tĩnh.
+- **Không xoá asset cũ:** chuyển ra `D:\Project\game\Assest\old_avatar\`.
+- `scripts/build-avatar.py`: **chỉ** dùng khi build lại body/animation từ đầu. **Không chạy sau khi đã sửa tay trong `.blend`**, vì nó ghi đè `avatar_*.glb` và làm mất đồ đã fit tay.
 
-## 2. Quy ước đặt tên mesh & material
+## 2. Game đọc đồ thế nào (`packages/game-client/src/avatar.tsx`)
 
-Khớp 100% với `OUTFIT_CATALOG` trong `packages/game-config/src/outfit.ts` và `packages/game-client/src/avatar.tsx`:
+- Duyệt mesh trong `avatar_*.glb`: tên bắt đầu `top_` / `bottom_` / `shoes_` là đồ, bật/tắt theo `top_${style}`… của `OUTFIT_CATALOG` (`packages/game-config/src/outfit.ts`).
+- Material tên bắt đầu `top_mat` / `bottom_mat` / `hair_mat` (màu trắng `1,1,1,1`) sẽ được game nhuộm màu. Đồ có hoa văn cố định thì dùng tên material khác.
+- Tóc: game gắn cả scene `hair_*.glb` vào xương `mixamorigHead`, quy đổi theo vị trí lúc bind. Vì vậy tóc chỉ cần **đặt đúng chỗ trên đầu ở T-pose**, không cần skin.
 
-- **Mesh quần áo (T-pose, không cần rig):**
-  - Áo: `top_tee`, `top_tank`, `top_longsleeve`, `top_baba`
-  - Quần/váy: `bottom_shorts` (hoặc `bottom_short`), `bottom_pants`, `bottom_skirt`
-  - Giày/mũ (nếu bổ sung hỗ trợ bật/tắt vào `avatar.tsx`): `shoes_<style>`, `hat_<style>`
-- **Material:**
-  - Đồ **cần nhuộm nhiều màu trong game**: dùng material trắng `(1, 1, 1, 1)` đặt tên bắt đầu bằng `top_mat` (áo), `bottom_mat` (quần/váy), `hair_mat` (tóc) (`avatar.tsx` dùng `startsWith` nên chịu được hậu tố `.001` của Blender). Các món cùng slot (như `bottom_cargo`) tái sử dụng chung `bottom_mat`.
-  - Đồ **vẽ màu/hoa văn cố định**: giữ material + texture riêng (không đặt `top_mat`/`bottom_mat`/`hair_mat`) để `avatar.tsx` không phủ màu đè lên.
+## 3. Quy trình thêm/thay đồ (user làm tay trong Blender)
 
-## 3. Các ràng buộc kỹ thuật bắt buộc (tránh lỗi tái diễn)
+1. Mở `avatar_master_<giới tính>.blend`. Chọn Armature → Object Data Properties → Pose → **Rest Position** để về T-pose (import glb thường gắn sẵn action làm nhân vật tạo dáng). Luôn mặc đồ ở T-pose. **Không** bấm "Apply Pose as Rest Pose". Import đồ mới (glb/fbx), đồ cũng phải ở T-pose (đồ A-pose thì chỉnh tay về ngang trước).
+2. Chỉnh scale/vị trí để đồ khớp body ở T-pose. Fit bằng Sculpt (Grab/Smooth) hoặc `Shrinkwrap` + `Solidify` để đồ không xuyên người. Nếu đồ mới thay đồ cũ thì xoá hoặc đổi tên mesh cũ.
+3. `Decimate` về khoảng **8k–12k mặt** mỗi món.
+4. Skin:
+   - Chọn đồ, Shift+chọn Armature → `Ctrl+P` → **With Empty Groups**.
+   - Thêm modifier `Data Transfer` (nguồn: body; Vertex Data → Vertex Groups; *Nearest Face Interpolated*) → Apply.
+   - Sửa tay trong Weight Paint ở háng, nách, giữa 2 ống quần, cổ áo.
+5. Test: chọn Armature, đổi Action sang `run`, `jumping`, `planting`, `watering` rồi kéo timeline, xem đồ có rách/xuyên không.
+6. Đặt tên mesh `top_<style>` / `bottom_<style>` / `shoes_<style>` khớp `OUTFIT_CATALOG`; đặt tên material theo mục 2.
+7. Export **đè lên** `apps/web/public/models/avatar/avatar_<giới tính>.glb`:
+   - Include: chọn Armature + body + mọi mesh đồ (hoặc *Visible Objects*).
+   - Data → Mesh: bật *Apply Modifiers*. Skinning: bật.
+   - Animation: bật, Mode = **Actions** (xuất cả 11 clip). Shape keys tắt nếu không dùng.
+8. **Tóc:** chỉ chọn mesh tóc (không parent, không Armature, đặt sẵn trên đầu ở T-pose), material `hair_mat*`, Include → *Selected Objects*, bỏ tick Animation, export ra `hair_*.glb`.
 
-1. **Bỏ tiền tố `mixamorig:`** trên mọi bone, vertex group và fcurve (`strip_colon_rig`, `strip_colon_action`) để khớp `mixamorigHead`, `mixamorigLeftHand`, `mixamorigRightHand`.
-2. **Bàn tay stylized (`collapse_finger_weights`)**: dồn toàn bộ trọng số các xương ngón (`Thumb`, `Index`, `Middle`, `Ring`, `Pinky`) vào `mixamorigLeftHand` / `mixamorigRightHand` để không bị gãy/tách ngón khi múa animation.
-3. **Thân/mắt nam (`replace_male_body_clean`)**: khi giảm lưới thân từ `base_male_tach_toc.blend1`, khóa vùng mắt/mặt vào vertex group (`FACE_LOCK`) để `DECIMATE` không kéo da trùm vào khóe mắt, sau đó `DATA_TRANSFER` (`POLYINTERP_NEAREST`) weight từ `idle_male.fbx` và gọi `data.validate(verbose=False)`.
-4. **Chống thủng áo, rách cổ, chui tay & rách quần:**
-   - Áo: gộp đỉnh trùng (`dist=0.001`), giữ mọi island lớn (`len >= 50` vì vỏ ngoài & lưng/lót `top_tee` tách 2 island), giữ đúng 4 lỗ mở lớn nhất (gấu, cổ, 2 ống tay), bịt kín lỗ rách nhỏ; tách lớp lót (`-6 mm`) khỏi mặt ngoài để chống Z-fighting, đẩy gấu áo ngoài quần `>= 4 mm`, dồn weight `mixamorigHead`/`Neck` về `Spine2` và xóa weight tay ở vùng eo (`z < 1.05`).
-   - Tay nữ (`spread_female_arms`): vai `Base_female` hẹp hơn `Base_male` nên cần dạng nhẹ `LeftArm`/`RightArm` (`9°`) cho các clip animation và ép gọn eo áo nữ (`z < 1.02`) để tay không chui vào áo/quần.
-   - Quần nữ (`bottom_short`): **không** ép quần nam lên thân nữ; cắt/tạo trực tiếp từ vùng hông-đùi `Base_female` bằng `bmesh.ops.bisect_plane` (giữ nguyên 100% weight nội suy của nữ) để không kéo màng háng hay rách đùi khi ngồi xổm.
-   - Quần nam (`bottom_short`): giữ khe hở `>= 0.011 m` khỏi `Base_male` để không lòi phần quần vẽ sẵn trên texture thân.
-   - Quần dài/ống rộng từ Meshy (`bottom_cargo`, `bottom_pants`):
-     - Cắt mở sạch nắp bịt kín đáy 2 ống (`z0 + 0.11`) và cạp trên (`z1 - 0.06`) bằng `bisect_plane`; hạ cạp trên `<= 0.885 m` để cúc/đỉa không lòi qua gấu áo.
-     - Không để nguyên lưới raw `100k+` mặt cho `SkinnedMesh` (nặng FPS khi đông người); `Decimate` về mức đẹp **`8k–12k` mặt** để giữ nét túi hộp/nếp vải. Khi tổng file `.glb` lớn, kết hợp thêm nén **`meshopt` + `WebP`** (ưu tiên `meshopt` hơn `Draco` vì nén được cả animation và giải nén nhanh trên GPU).
-     - Giữ 2 ống rộng tách khỏi trục `X = 0` (`tuck_x` nhỏ `~0.020–0.022`) và **khóa cứng weight ống trái/phải (`z < 0.66`)** sau `DATA_TRANSFER`: ống trái (`+X`) xóa sạch weight `Right*`, ống phải (`-X`) xóa sạch weight `Left*` để không kéo dải nối giữa 2 cổ chân khi chạy/nhảy.
-5. **Chống cache trình duyệt:** Mỗi lần rebuild thay đổi `.glb` trong `public/models/avatar/`, tăng `AV_VER` (ví dụ `?v=11` -> `?v=12`) trong `packages/game-client/src/avatar.tsx`.
+## 4. Việc của AI sau khi user export
 
-## 4. Workflow khi User đưa bộ quần áo hoặc kiểu tóc mới
+1. Kiểm tra file, **không sửa hình học**: tên xương vẫn là `mixamorig*` (không có `:`), có đủ 11 animation, tên mesh/material đúng quy ước, số mặt mỗi món đồ ≤ ~12k. Sai ở đâu thì báo user sửa trong Blender.
+2. Style mới chưa có thì thêm vào `OUTFIT_CATALOG` (`packages/game-config/src/outfit.ts`).
+3. Tăng `AV_VER` trong `avatar.tsx` (ví dụ `?v=17` → `?v=18`) để trình duyệt không dùng cache cũ.
+4. File lớn thì nén bằng `gltf-transform` (`meshopt` + `WebP`). Chỉ nén, không đổi mesh.
+5. Chạy `pnpm --filter @avoria/game-client build`, `pnpm --filter @avoria/game-client typecheck`, `pnpm -C apps/web run typecheck`, `pnpm exec vitest run packages/game-client/test/avatar-proportions.spec.ts`.
 
-1. Đặt file nguồn mới vào `apps/web/src/assests/models/` (hoặc trỏ từ `D:\Project\game\Assest\`).
-2. Nếu là quần áo mới: đảm bảo đứng thẳng T-pose khớp form `Base_male` / `Base_female` (`1.6 m`) và cập nhật `attach_clothes` trong `scripts/build-avatar.py` để duyệt toàn bộ mesh `top_*` / `bottom_*` (chưa cần user up lên Mixamo).
-   - *Trade-off dung lượng:* 1–4 bộ nhẹ có thể đóng gói chung vào `avatar_{male,female}.glb`; nếu số lượng lớn làm nặng file tải đầu game, cân nhắc tách từng bộ thành `.glb` riêng và ghép skeleton khi load trong `avatar.tsx`.
-3. Chạy `build-avatar.py` bằng Blender CLI và nâng `AV_VER` trong `packages/game-client/src/avatar.tsx`.
-4. **Kiểm tra bắt buộc trước khi bàn giao:**
-   - Render Blender (bật `use_backface_culling = True` giống Three.js) kiểm tra mặt/mắt, bàn tay (`idle`), gập người (`watering`, `planting`), và góc sau lưng lúc nhấc chân (`run`, `jumping`) để bắt lỗi dính chéo weight 2 ống quần hoặc rách lưng áo.
-   - Chạy `pnpm --filter @avoria/game-client build`, `pnpm --filter @avoria/game-client typecheck`, `pnpm -C apps/web run typecheck`, và `pnpm exec vitest run packages/game-client/test/avatar-proportions.spec.ts`.
+## 5. Ghi chú kỹ thuật (lý do các lỗi cũ, dùng khi user fit tay)
+
+- Lớp lót áo phải cách mặt ngoài vài mm, nếu không sẽ nhấp nháy (Z-fighting). Gấu áo nên nằm ngoài quần ≥ 4 mm.
+- Áo không nên có weight `Head`/`Neck` (để cổ áo khỏi bị kéo theo đầu). Vùng eo áo không nên có weight của tay.
+- Quần: ống trái chỉ dùng weight `Left*`, ống phải chỉ dùng `Right*` ở đoạn dưới đùi, nếu không sẽ bị kéo dải nối giữa 2 cổ chân khi chạy.
+- Vai nữ hẹp hơn nam, cần kiểm tra kỹ tay có chui vào áo ở clip `idle`/`walk` không.
+- Bật `Backface Culling` trong Material Settings khi xem ở Blender để thấy đúng như Three.js.
