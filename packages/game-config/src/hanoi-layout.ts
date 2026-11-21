@@ -36,6 +36,8 @@ export const HANOI_SURFACE = {
   entrance: 0.15,
   court: 0.22,
   guide: 0.253,
+  // mặt nước hồ (cầu câu, bến tàu đứng trên cọc từ mặt nước)
+  water: 0.05,
 } as const;
 export const GATE_Z = -4.3;
 export const STALL_Z = -2.5;
@@ -338,8 +340,9 @@ export const serviceLots = {
   tiem_may: [-86, -394],
   thu_y: [441.5, -150],
   // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
-  khu_cau_ca: [42, -35],
-  ben_tau: [36, 67],
+  // điểm đứng NPC sát mép nước để cầu câu / bến tàu (SERVICE_BUILDINGS) chìa thẳng ra hồ
+  khu_cau_ca: [49.5, -33.7],
+  ben_tau: [54.8, 61.9],
   // Vui chơi: Vườn hoa Lý Thái Tổ, Quảng trường Đông Kinh Nghĩa Thục (Bắc hồ), Bờ Nam hồ
   khu_tro_choi: [389, 87],
   cong_vien: [171.7, 283],
@@ -357,11 +360,17 @@ export const serviceLots = {
 
 /**
  * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
- * mặt tiền nhìn về điểm NPC theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m; nhà rộng `w`, sâu `d`.
- * Vị trí do dò tự động: chân nhà nằm trọn trên nền đi được và tránh lòng đường.
+ * mặt tiền (+Z mô hình) quay theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m sau điểm NPC; nhà rộng `w`, sâu `d`.
+ * `gap` âm: mặt tiền vượt qua điểm NPC (bến tàu: đầu cầu chìa ra hồ, ki-ốt cuối cầu sát bờ).
+ * `base`: đặt trên vỉa hè hay mặt nước. Vị trí do dò tự động: chân nhà trên nền đi được, tránh lòng đường.
  */
 export const SERVICE_BUILDINGS = [
-  { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6 },
+  { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
+  // thân tiệm (sân trước bày xe để trống cho người đi)
+  { code: "tiem_xe_dap", deg: 330, gap: 2, w: 4.8, d: 2.6, base: "sidewalk" },
+  { code: "khu_tro_choi", deg: 165, gap: 1.5, w: 6.4, d: 5.2, base: "sidewalk" },
+  { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
+  { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
 ] as const;
 
 /** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */

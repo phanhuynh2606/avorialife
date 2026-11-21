@@ -25,7 +25,9 @@ export default function I2tLab() {
     void (async () => {
     const q = new URLSearchParams(window.location.search);
     const model = await loadModel(q.get("n") ?? "goi");
-    const dir = new THREE.Vector3(...(VIEWS[q.get("v") ?? "front"] ?? VIEWS.front!)).normalize();
+    const view = VIEWS[q.get("v") ?? "front"] ?? VIEWS.front!;
+    // ey= độ cao hướng nhìn riêng cho ảnh mẫu chụp từ trên cao hơn (vd. cầu tàu nhìn dọc)
+    const dir = new THREE.Vector3(view[0], Number(q.get("ey") ?? view[1]), view[2]).normalize();
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(768, 512);
     renderer.shadowMap.enabled = true;
@@ -94,9 +96,11 @@ export default function I2tLab() {
     const box = new THREE.Box3().setFromObject(model);
     const center = box.getCenter(new THREE.Vector3());
     const radius = box.getSize(new THREE.Vector3()).length() / 2;
-    const camera = new THREE.PerspectiveCamera(20, 768 / 512, 0.1, 200);
+    // fov= nhỏ cho ảnh mẫu gần như chiếu thẳng (vật sâu như cầu câu bị phối cảnh 20° thu nhỏ phần sau)
+    const fov = Number(q.get("fov") ?? 20);
+    const camera = new THREE.PerspectiveCamera(fov, 768 / 512, 0.1, 400);
     // khung sát như bảng mẫu (vật chiếm ~90% chiều cao); f= chỉnh tay khi cần
-    camera.position.copy(center).addScaledVector(dir, (radius / Math.sin((20 * Math.PI) / 360)) * Number(q.get("f") ?? 0.74));
+    camera.position.copy(center).addScaledVector(dir, (radius / Math.sin((fov * Math.PI) / 360)) * Number(q.get("f") ?? 0.74));
     camera.lookAt(center);
     // dời máy song song mặt chiếu cho khung hộp của vật nằm giữa ảnh (tâm khối cầu bao lệch vì biển/mái hiên)
     camera.updateMatrixWorld();
@@ -107,6 +111,20 @@ export default function I2tLab() {
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     camera.position.addScaledVector(right, cx * halfH * camera.aspect).addScaledVector(up, cy * halfH);
+    // cam=x,y,z&at=x,y,z: đặt máy cố định theo camera ước từ ảnh mẫu (ảnh chụp gần, khung tự động không khớp)
+    const xyz = (k: string) => q.get(k)?.split(",").map(Number) as [number, number, number] | undefined;
+    const cam = xyz("cam");
+    if (cam) {
+      camera.position.set(...cam);
+      camera.lookAt(...(xyz("at") ?? [center.x, center.y, center.z]));
+    }
+    // ghi camera đang dùng (đọc qua --dump-dom) để khoá khung khi chỉnh hình tiếp
+    const camInfo = document.createElement("pre");
+    camInfo.id = "cam";
+    const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+    camInfo.textContent = [camera.position, look].map((v) => v.toArray().map((n) => n.toFixed(4)).join(",")).join(" ");
+    camInfo.style.display = "none";
+    document.body.appendChild(camInfo);
     // texture thủ tục của factory nạp bất đồng bộ: vẽ lặp ~3 s cho kịp có dữ liệu ảnh rồi mới báo sẵn sàng
     let frames = 0, raf = 0;
     const tick = () => {

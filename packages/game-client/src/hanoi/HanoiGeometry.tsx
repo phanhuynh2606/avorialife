@@ -896,7 +896,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
       map.water.map((area) =>
         new THREE.ShapeGeometry(polygon(area))
           .rotateX(-Math.PI / 2)
-          .translate(0, 0.05, 0),
+          .translate(0, HANOI_SURFACE.water, 0),
       ),
     ),
   };
