@@ -13,6 +13,7 @@ import {
   CONVENIENCE_STORES,
   TREE_OBSTACLES,
   THAP_BUT_OBSTACLES,
+  SERVICE_BUILDING_OBSTACLES,
   serviceLots,
   gateSpawn,
   courtPoint,
@@ -56,6 +57,7 @@ export const HANOI_WALK = createHanoiWalk(
     ...STORE_WALL_OBSTACLES,
     ...TREE_OBSTACLES,
     ...THAP_BUT_OBSTACLES,
+    ...SERVICE_BUILDING_OBSTACLES,
   ],
   HANOI_MAP.water,
 );

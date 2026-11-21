@@ -1,5 +1,6 @@
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
+import { ServiceBuildings } from "./ServiceBuildings";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
@@ -23,6 +24,7 @@ import {
   HANOI_MAP,
   HANOI_OFFSET,
   HANOI_SERVICES,
+  SERVICE_BUILDINGS,
   HANOI_STALLS,
   HANOI_SURFACE,
   NGOC_SON,
@@ -418,7 +420,8 @@ function buildDetails() {
   }
 
   matrix.identity();
-  const NO_STALL = new Set(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau"]);
+  // lô có công trình img2threejs riêng (SERVICE_BUILDINGS) cũng không dựng quầy gỗ chung
+  const NO_STALL = new Set<string>(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau", ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
@@ -727,6 +730,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         <HanoiStreetLife night={night} lampLights={lampLights} />
         <HanoiPropsLayer />
         <HanoiLandmarks />
+        <ServiceBuildings />
         <HanoiSigns night={night} />
         <WalkingStreetBarriers />
         <Landmark

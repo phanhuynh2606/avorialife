@@ -355,6 +355,34 @@ export const serviceLots = {
   tram_sac_3: lotCenter("tram_sac_3"),
 } as const satisfies Partial<Record<string, readonly [number, number]>>;
 
+/**
+ * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
+ * mặt tiền nhìn về điểm NPC theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m; nhà rộng `w`, sâu `d`.
+ * Vị trí do dò tự động: chân nhà nằm trọn trên nền đi được và tránh lòng đường.
+ */
+export const SERVICE_BUILDINGS = [
+  { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6 },
+] as const;
+
+/** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */
+export function serviceBuildingFrame(b: (typeof SERVICE_BUILDINGS)[number]) {
+  const [lx, ly] = serviceLots[b.code];
+  const a = (b.deg * Math.PI) / 180, fx = Math.sin(a), fy = Math.cos(a);
+  const front = { x: lx - fx * b.gap, y: ly - fy * b.gap };
+  const at = (u: number, v: number) => ({ x: front.x - fx * v + fy * u, y: front.y - fy * v - fx * u });
+  return {
+    front,
+    yaw: Math.atan2(fx, fy),
+    outline: [at(-b.w / 2, 0), at(b.w / 2, 0), at(b.w / 2, b.d), at(-b.w / 2, b.d), at(-b.w / 2, 0)],
+  };
+}
+
+export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.map((b, i) => ({
+  id: -400 - i,
+  outline: serviceBuildingFrame(b).outline,
+  height: 3.7,
+}));
+
 export interface HanoiAmbientNpc {
   readonly id: string;
   readonly name: string;

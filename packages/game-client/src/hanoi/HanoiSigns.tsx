@@ -9,6 +9,7 @@ import {
   HANOI_SERVICES,
   HANOI_SURFACE,
   SALON_LOT_ID,
+  SERVICE_BUILDINGS,
   SIDEWALK_WIDTH,
   THAP_BUT,
   THE_HUC,
@@ -79,7 +80,8 @@ function planSigns(): Sign[] {
   }
   // Dịch vụ không có công trình riêng chiếm căn nhà mặt phố gần nhất: biển hiệu lớn trên mặt tiền tầng 1
   const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
-  const SKIP = new Set(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", ...Object.keys(FUEL_STATIONS)]);
+  // công trình img2threejs (SERVICE_BUILDINGS) tự mang biển hình (vd. dấu chân Thú Y) nên không gắn biển chữ lên nhà bên cạnh
+  const SKIP = new Set<string>(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const svc of HANOI_SERVICES) {
     if (SKIP.has(svc.code)) continue;
     const name = svc.name.toUpperCase();
