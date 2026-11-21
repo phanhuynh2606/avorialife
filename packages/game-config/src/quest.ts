@@ -286,7 +286,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
     target: 3,
     group: "fishing",
     minLevel: 17,
-    enabled: false,
+    enabled: true,
   },
 ];
 
@@ -343,8 +343,8 @@ export const WEEKLY_QUESTS: QuestDefInput[] = [
     event: "fish_catch",
     target: 20,
     minLevel: 17,
-    // Câu cá chưa phát sự kiện fish_catch (như d_fish)
-    enabled: false,
+    // fish_catch phát khi kéo được cá (FishingService.reel)
+    enabled: true,
   },
   {
     code: "w_plots",
@@ -568,7 +568,7 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXu: 300,
     rewardXp: 320,
   },
-  // ponytail: Cần Câu Tre tặng kèm chờ FISH-001 + Hộp thư (túi đầy)
+  // ponytail: Cần Câu Tre chưa là vật phẩm (câu cá chỉ chặn theo cấp); thêm khi có hệ dụng cụ
   {
     code: "S17",
     name: "Cần câu của ông Năm",

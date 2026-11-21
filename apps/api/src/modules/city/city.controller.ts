@@ -5,6 +5,8 @@ import {
   CityNpcTalkRequestSchema,
   CityRestStartRequest,
   CityRestStartRequestSchema,
+  FishingReelRequest,
+  FishingReelRequestSchema,
   VehicleActiveRequest,
   VehicleActiveRequestSchema,
   VehicleBuyRequest,
@@ -19,6 +21,7 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { requireIdempotencyKey } from "../../common/idempotency";
 import { CityService } from "./city.service";
 import { VehicleService } from "./vehicle.service";
+import { FishingService } from "./fishing.service";
 
 @Controller(ApiRoutes.CITY.BASE)
 @UseGuards(JwtAuthGuard)
@@ -26,6 +29,7 @@ export class CityController {
   constructor(
     private readonly city: CityService,
     private readonly vehicles: VehicleService,
+    private readonly fishing: FishingService,
   ) {}
 
   @Post(ApiRoutes.CITY.NPC_TALK)
@@ -42,6 +46,27 @@ export class CityController {
     @Headers("idempotency-key") idempotencyKey?: string,
   ) {
     return this.city.salonWash(user.playerId, requireIdempotencyKey(idempotencyKey));
+  }
+
+  @Post(ApiRoutes.CITY.FISHING_BAIT)
+  public async buyBait(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.fishing.buyBait(user.playerId, requireIdempotencyKey(idempotencyKey));
+  }
+
+  @Post(ApiRoutes.CITY.FISHING_CAST)
+  public async cast(@CurrentUser() user: JwtPayload) {
+    return this.fishing.cast(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.FISHING_REEL)
+  public async reel(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(FishingReelRequestSchema)) body: FishingReelRequest,
+  ) {
+    return this.fishing.reel(user.playerId, body.castId);
   }
 
   @Post(ApiRoutes.CITY.REST_START)

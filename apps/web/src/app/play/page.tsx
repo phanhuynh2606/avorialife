@@ -12,6 +12,7 @@ import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleStat
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
+import { FishingPanel } from "../../components/FishingPanel";
 import { createRealtimeClient } from "../../lib/realtime";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
@@ -613,6 +614,7 @@ export default function PlayPage() {
         event.code === "tiem_xe_dap" ||
         event.code === "tiem_may" ||
         event.code === "tiem_goi_dau" ||
+        event.code === "khu_cau_ca" ||
         event.code in FUEL_STATIONS
       ) {
         setCityPoi(event.code);
@@ -983,6 +985,7 @@ export default function PlayPage() {
               }}
             />
           )}
+          {cityPoi === "khu_cau_ca" && <FishingPanel onToast={setToast} onChanged={refreshAll} />}
           {cityPoi === "tiem_goi_dau" && (
             <div className="gpn-qlist">
               <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>

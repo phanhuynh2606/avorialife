@@ -799,6 +799,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
 };
 export * from "./world";
 export * from "./chat";
+export * from "./fishing";
 
 export * from "./outfit";
 export * from "./farm-npcs";

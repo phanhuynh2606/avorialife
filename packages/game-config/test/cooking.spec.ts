@@ -3,6 +3,7 @@ import {
   COOKING_CONFIG,
   CROPS_CONFIG,
   LIVESTOCK_CONFIG,
+  FISHING_CONFIG,
   findUnknownIngredients,
 } from "../src/index";
 
@@ -14,6 +15,7 @@ const rawPrice = new Map<string, number>([
   ...Object.values(LIVESTOCK_CONFIG).flatMap((l) =>
     l?.product ? [[l.product.code, l.product.sellXu] as [string, number]] : [],
   ),
+  ...FISHING_CONFIG.common.map((f) => [f.code, f.sellXu] as [string, number]),
 ]);
 
 describe("cooking config", () => {

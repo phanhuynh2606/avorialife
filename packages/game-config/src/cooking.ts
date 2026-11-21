@@ -2,8 +2,11 @@
 // Bếp (trang 27 mục 4.1, ADR-038): Nhà cấp 3 có lò; nguyên liệu theo nhóm (vd. "Trứng" = trứng gà hoặc vịt)
 // =============================================================
 
+import { COMMON_FISH_CODES } from "./fishing";
+
 const EGG = ["prod_egg", "prod_duck_egg"];
-const FISH = ["prod_fish"];
+// "Cá tươi" = cá ao + cá thường câu được (PD-11)
+const FISH = ["prod_fish", ...COMMON_FISH_CODES];
 
 export const COOKING_CONFIG = {
   stoves: 2,
@@ -102,6 +105,7 @@ export function findUnknownIngredients(
   >,
 ): string[] {
   const known = new Set([
+    ...COMMON_FISH_CODES,
     ...Object.values(crops).map((c) => c.productCode),
     ...Object.values(livestock).flatMap((l) =>
       [l?.product?.code, l?.meat?.cut.code].filter((c): c is string => !!c),

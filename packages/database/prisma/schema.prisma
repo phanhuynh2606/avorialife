@@ -216,6 +216,7 @@ enum LedgerReason {
   MARKET_FEE
   REST_BUY
   SALON_WASH
+  BAIT_BUY
 }
 
 enum Currency {

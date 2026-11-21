@@ -51,6 +51,10 @@ export const ApiRoutes = {
     NPC_TALK: "npc/talk",
     // Gội đầu ở Tiệm Gội Đầu Chị Ngân: trả Xu, Sạch sẽ đầy + Tâm trạng
     SALON_WASH: "salon/wash",
+    // Câu cá ở Khu Câu Cá (PD-12): mua mồi, quăng, kéo trong lúc cá cắn
+    FISHING_BAIT: "fishing/bait",
+    FISHING_CAST: "fishing/cast",
+    FISHING_REEL: "fishing/reel",
     VEHICLES: "vehicles",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",
@@ -821,6 +825,9 @@ export type WashRequest = z.infer<typeof WashRequestSchema>;
 
 export const CityNpcTalkRequestSchema = z.object({ poiCode: z.string().min(1).max(64) });
 export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
+
+export const FishingReelRequestSchema = z.object({ castId: z.string().uuid() });
+export type FishingReelRequest = z.infer<typeof FishingReelRequestSchema>;
 
 const VehicleKindSchema = z.enum(["bicycle", "ebike", "motorbike", "car"]);
 export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema });
