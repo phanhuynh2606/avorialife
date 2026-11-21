@@ -27,6 +27,7 @@ export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
   plots: FarmPlotView[];
+  decor?: { id: string; itemCode: string; x: number; z: number; rot: number }[];
 };
 
 export type RawCropItem = { code: string; name: string; type?: string; quantity: number };

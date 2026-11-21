@@ -13,6 +13,7 @@ import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
 import { FishingPanel } from "../../components/FishingPanel";
+import { DecorBar } from "../../components/DecorBar";
 import { NpcAffinity } from "../../components/NpcAffinity";
 import { SideQuestButton } from "../../components/SideQuestButton";
 import { createRealtimeClient } from "../../lib/realtime";
@@ -146,6 +147,7 @@ export default function PlayPage() {
   const sendVisitFarm = useCallback((visit: VisitFarmData) => {
     const offset = farmRef.current?.offset ?? 0;
     bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: [], serverNow: new Date(Date.now() + offset).toISOString() });
+    bridge.send({ type: "setDecor", items: visit.decor ?? [], edit: null });
   }, [bridge]);
 
   // vẽ trước kết quả thao tác lên ô (chờ server ~1 giây mới thấy là chậm); lần tải lại sau sẽ ghi đè bằng dữ liệu thật
@@ -767,6 +769,9 @@ export default function PlayPage() {
       )}
       {place === "farm" && !visiting && farm && profile && (
         <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
+      )}
+      {place === "farm" && !visiting && farm && profile && (
+        <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
       {place === "city" && (
         <CityPoiNav

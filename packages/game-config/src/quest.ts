@@ -435,7 +435,7 @@ export const STORY_QUESTS: StoryInput[] = [
     code: "S04",
     name: "Tối lửa tắt đèn",
     level: 4,
-    npc: "ba_tu",
+    npc: "chu_sau",
     objectives: [{ event: "farm_help", target: 3, filter: "npc_ba_tu" }],
     rewardXu: 50,
     rewardXp: 50,
@@ -550,7 +550,7 @@ export const STORY_QUESTS: StoryInput[] = [
     code: "S15",
     name: "Bếp lửa nhà mình",
     level: 15,
-    npc: "ba_tu",
+    npc: "co_hoa",
     objectives: [
       { event: "house_upgrade", target: 3 },
       { event: "cook", target: 1 },
@@ -563,7 +563,7 @@ export const STORY_QUESTS: StoryInput[] = [
     code: "S16",
     name: "Mâm cơm mời xóm",
     level: 16,
-    npc: "ba_tu",
+    npc: "co_mai",
     objectives: [{ event: "cook", target: 3 }],
     rewardXu: 300,
     rewardXp: 320,
@@ -644,11 +644,11 @@ export const STORY_DIALOG: Record<
   },
   S04: {
     open: [
-      "Bà Tư: Bữa nay bà đau lưng quá. Con qua vườn bà tưới giùm mấy luống rau được không?",
+      "Chú Sáu: Bà Tư bữa nay đau lưng, vườn bà khô queo. Cháu qua tưới giùm bà mấy luống, chú bận ruộng quá.",
     ],
-    remind: ["Vườn bà ở ngay bên cạnh đó. Mở điện thoại, mục Bạn Bè là thấy."],
+    remind: ["Vườn Bà Tư ở ngay bên cạnh. Mở điện thoại, mục Bạn Bè là thấy."],
     done: [
-      "Bà Tư: Con giống ông con ghê. Hàng xóm giúp nhau vậy đó, mai mốt con kết bạn với ai thì cũng qua lại vậy nghen.",
+      "Chú Sáu: Bà Tư khen cháu quá trời. Hàng xóm là vậy đó, tối lửa tắt đèn có nhau. Mai mốt kết bạn với ai thì cũng qua lại vậy nghen.",
     ],
   },
   S05: {
@@ -760,16 +760,16 @@ export const STORY_DIALOG: Record<
   },
   S15: {
     open: [
-      "Bà Tư: Nhà mà không có bếp thì chưa phải nhà. Xây bếp đi, bà chỉ cho mấy món của ông con.",
+      "Cô Hòa: Nhà mà không có bếp thì chưa phải nhà. Nâng lên cấp ba, cô xây cho cái bếp hai lò, rồi nấu thử một món coi.",
     ],
     remind: [
       "Bếp có hai lò, nấu hai món một lượt. Ăn đồ nhà nấu khỏe hơn ăn tiệm.",
     ],
-    done: ["Bà Tư: Mùi này… bắp nướng mỡ hành của ông con đó. Bà nhớ ổng quá."],
+    done: ["Cô Hòa: Bếp đỏ lửa rồi đó. Hồi xưa ông Hai cũng đứng chỗ này nướng bắp, khói bay qua tới nhà cô."],
   },
   S16: {
     open: [
-      "Bà Tư: Giỗ ông con sắp tới. Năm nay con đứng bếp, mời cả xóm một bữa nghen.",
+      "Cô Mai: Giỗ ông Hai sắp tới đó cháu. Năm nay cháu đứng bếp, nấu ba món mời cả xóm một bữa nghen, cô lo phần chén đũa.",
     ],
     remind: [
       "Ba món khác nhau là đủ mâm. Trứng chiên, salad, gì cũng được, miễn tay con nấu.",

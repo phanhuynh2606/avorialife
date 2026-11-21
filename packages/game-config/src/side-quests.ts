@@ -29,7 +29,25 @@ export const SIDE_TITLES = [
   { code: "ban_chu_bay", name: "Bạn Của Chú Bảy" },
   { code: "khach_ruot", name: "Khách Ruột Tiệm Gội" },
   { code: "can_thu_ben_sen", name: "Cần Thủ Bến Sen" },
+  { code: "khach_quen_quan_tra", name: "Khách Quen Quán Trà" },
+  { code: "hang_xom_tot_bung", name: "Hàng Xóm Tốt Bụng" },
+  { code: "ban_cua_muong_thu", name: "Bạn Của Muông Thú" },
 ];
+
+/** Thư đọc được trong túi (28.9, PO duyệt 21/11/2026). */
+export const LETTERS: Record<string, { title: string; lines: string[] }> = {
+  thu_ong_hai: {
+    title: "Lá Thư Của Ông Hai",
+    lines: [
+      "Cháu của ông,",
+      "Nếu thằng Năm đưa thư này cho cháu, nghĩa là cháu đã câu được con Koi Gấm — con cá ông với nó canh cả đời mà chưa ai bắt được. Giỏi lắm.",
+      "Hồi ông còn trẻ, phố này chưa có tên. Ông, thằng Năm, bà Tư với vợ thằng Bảy rủ nhau trồng một hàng hoa sữa dọc con đường đất. Mùa hoa nở thơm cả xóm, người ta gọi luôn là phố Hoa Sữa.",
+      "Dưới gốc cây khế sau vườn, ông có chôn một thứ. Ông không nói là gì, vì ông muốn cháu tự tìm. Ông chỉ để lại cho cháu cuốn sổ tay, nhưng mấy trang cuối ông đã xé ra, gửi mỗi người bạn già giữ một trang. Ai thấy cháu thật lòng với cái phố này thì sẽ đưa.",
+      "Gom đủ thì cháu sẽ hiểu vì sao ông để lại mảnh vườn này cho cháu.",
+      "Ông Hai.",
+    ],
+  },
+};
 
 const decor = (code: string, name: string) => ({ code, name: `${name} (trang trí)`, quantity: 1 });
 
@@ -161,6 +179,129 @@ export const SIDE_QUESTS: SideQuest[] = [
         "Ông Năm: Koi Gấm! Đúng là cháu ông Hai.",
         "Ông Năm: Đây, lá thư ổng gửi ông giữ mấy chục năm. Ổng nói trong đó có chuyện của cả phố Hoa Sữa này. Cháu đọc rồi sẽ hiểu.",
       ],
+    },
+  },
+  // ---------------- Bà Tư — Quán Trà Đá: "Ấm trà của bà" ----------------
+  {
+    code: "ST1", npc: "ba_tu", name: "Trà đá chiều", minAffinity: 5,
+    objectives: [{ event: "seat_sit", target: 1, filter: "tra_da_ba_tu" }],
+    reward: { xu: 30, mood: 10 },
+    dialog: {
+      open: ["Bà Tư: Ngồi xuống uống ly trà đá đã con, làm gì mà vội."],
+      remind: ["Bà Tư: Ghế còn trống đó, ngồi nghỉ chút đi con."],
+      done: ["Bà Tư: Thấy chưa, ngồi chút là khỏe liền. Hồi đó ông con cũng ngồi đúng cái ghế đó."],
+    },
+  },
+  {
+    code: "ST2", npc: "ba_tu", name: "Rổ khế cho bà", minAffinity: 5,
+    objectives: [], deliver: [{ itemCode: "crop_starfruit", quantity: 4 }],
+    reward: { xu: 40, mood: 10 },
+    dialog: {
+      open: ["Bà Tư: Cây khế ông con trồng ra trái chưa? Mang bà mấy trái, bà dầm đường cho con uống."],
+      remind: ["Bà Tư: Bốn trái khế thôi con, chua chua mới đã."],
+      done: ["Bà Tư: Khế này dầm đường là hết sảy. Uống đi con, bà mời."],
+    },
+  },
+  {
+    code: "ST3", npc: "ba_tu", name: "Bộ ấm trà cũ", minAffinity: 15,
+    objectives: [{ event: "cook", target: 2 }],
+    reward: { xu: 60, mood: 15, items: [decor("decor_bo_am_tra", "Bộ Ấm Trà Đất")] },
+    dialog: {
+      open: ["Bà Tư: Con nấu được món gì rồi? Nấu cho bà coi hai món, bà có cái này cho con."],
+      remind: ["Bà Tư: Hai món thôi, nấu ở bếp nhà con đó."],
+      done: ["Bà Tư: Bộ ấm này ông Hai nặn tặng bà hồi mở quán. Bà già rồi, con đem về vườn mà pha trà."],
+    },
+  },
+  {
+    code: "ST4", npc: "ba_tu", name: "Bà kể chuyện ngày xưa", minAffinity: 30,
+    objectives: [{ event: "npc_talk", target: 3, filter: "ba_tu" }],
+    reward: { xu: 100, mood: 20, title: "khach_quen_quan_tra" },
+    dialog: {
+      open: ["Bà Tư: Rảnh thì ghé bà, bà kể chuyện ngày xưa cho nghe."],
+      remind: ["Bà Tư: Mai ghé nữa nghen con, chuyện còn dài lắm."],
+      done: ["Bà Tư: Ngày xưa quán bà chỉ có cái chõng tre với ấm trà. Ông con ngày nào cũng ghé, ngồi tới tối mới về. Giờ con ghé thay ông rồi."],
+    },
+  },
+  // ---------------- Cô Mai — Tiệm Tiện Lợi: "Gian hàng nhỏ của Cô Mai" ----------------
+  {
+    code: "SM1", npc: "co_mai", name: "Hàng tươi cho tiệm", minAffinity: 5,
+    objectives: [], deliver: [{ itemCode: "crop_tomato", quantity: 5 }],
+    reward: { xu: 30, mood: 10 },
+    dialog: {
+      open: ["Cô Mai: Khách cứ hỏi cà chua quê mà cô hết hàng. Cháu có dư bán cô năm trái nhé."],
+      remind: ["Cô Mai: Năm trái cà chua thôi cháu, chín đỏ là được."],
+      done: ["Cô Mai: Cà chua ngon quá, bày lên kệ là hết liền. Cảm ơn cháu nha."],
+    },
+  },
+  {
+    code: "SM2", npc: "co_mai", name: "Trứng cho bánh mì", minAffinity: 5,
+    objectives: [{ event: "animal_collect", target: 6, filter: "prod_egg" }],
+    reward: { xu: 40, mood: 10 },
+    dialog: {
+      open: ["Cô Mai: Sáng nào cũng hết trứng làm bánh mì. Gà nhà cháu đẻ đều chưa? Nhặt giùm cô sáu quả."],
+      remind: ["Cô Mai: Sáu quả trứng thôi cháu, nhặt ở chuồng gà đó."],
+      done: ["Cô Mai: Trứng gà nhà nuôi có khác, lòng đỏ au. Mai cô làm bánh mì bán cho cả xóm."],
+    },
+  },
+  {
+    code: "SM3", npc: "co_mai", name: "Đèn lồng trước cửa", minAffinity: 15,
+    objectives: [], deliver: [{ itemCode: "dish_egg_milk_bread", quantity: 2 }],
+    reward: { xu: 60, mood: 15, items: [decor("decor_den_long_giay", "Đèn Lồng Giấy")] },
+    dialog: {
+      open: ["Cô Mai: Cháu làm thử hai cái bánh mì kẹp trứng sữa cho cô nếm coi, cô đang tính bán thêm món mới."],
+      remind: ["Cô Mai: Hai cái bánh mì kẹp trứng sữa nhé cháu."],
+      done: ["Cô Mai: Cái đèn lồng này cô treo trước tiệm từ hồi khai trương. Tặng cháu treo ở vườn, tối về nhìn cho ấm."],
+    },
+  },
+  {
+    code: "SM4", npc: "co_mai", name: "Hàng xóm tốt bụng", minAffinity: 30,
+    objectives: [{ event: "order_done", target: 3 }],
+    reward: { xu: 100, mood: 20, title: "hang_xom_tot_bung" },
+    dialog: {
+      open: ["Cô Mai: Bảng đơn hàng dạo này nhiều người nhờ lắm. Cháu giúp được ba đơn thì tốt quá."],
+      remind: ["Cô Mai: Còn đơn nào giúp được thì giúp nghen cháu."],
+      done: ["Cô Mai: Phố này sống được là nhờ người ta giúp nhau. Cháu giống ông Hai thật đấy."],
+    },
+  },
+  // ---------------- Bác sĩ Tâm — Phòng khám Thú Y: "Bạn của muông thú" ----------------
+  {
+    code: "SV1", npc: "bac_si_tam", name: "Khám định kỳ", minAffinity: 5,
+    objectives: [{ event: "animal_collect", target: 5 }],
+    reward: { xu: 30, mood: 10 },
+    dialog: {
+      open: ["Bác sĩ Tâm: Gà bò nhà em dạo này ăn uống thế nào? Thu hoạch đều thì là khỏe đấy."],
+      remind: ["Bác sĩ Tâm: Cứ thu sản phẩm chuồng đều tay, chị xem là biết."],
+      done: ["Bác sĩ Tâm: Đàn khỏe mạnh lắm. Em chăm khéo hơn chị tưởng."],
+    },
+  },
+  {
+    code: "SV2", npc: "bac_si_tam", name: "Cơm cho chó", minAffinity: 5,
+    objectives: [{ event: "dog_feed", target: 2 }],
+    reward: { xu: 40, mood: 10 },
+    dialog: {
+      open: ["Bác sĩ Tâm: Chó canh vườn phải ăn đều mới có sức. Cho nó ăn hai bữa nữa nhé."],
+      remind: ["Bác sĩ Tâm: Bát cơm chó mua ở chỗ chị đó em."],
+      done: ["Bác sĩ Tâm: Lông nó mượt hẳn rồi. Chó được thương thì canh nhà kỹ lắm."],
+    },
+  },
+  {
+    code: "SV3", npc: "bac_si_tam", name: "Nhà cho chó", minAffinity: 15,
+    objectives: [{ event: "animal_collect", target: 4, filter: "prod_milk" }],
+    reward: { xu: 60, mood: 15, items: [decor("decor_nha_go_cho", "Nhà Gỗ Cho Chó")] },
+    dialog: {
+      open: ["Bác sĩ Tâm: Bò sữa nhà em cho sữa đều chưa? Vắt bốn lần sữa rồi ghé chị, chị có món này."],
+      remind: ["Bác sĩ Tâm: Bốn lần sữa bò thôi em."],
+      done: ["Bác sĩ Tâm: Chị đóng cái nhà gỗ này cho con chó cũ của mẹ chị. Giờ để không phí, em mang về cho chó canh vườn nhé."],
+    },
+  },
+  {
+    code: "SV4", npc: "bac_si_tam", name: "Phòng khám của mẹ", minAffinity: 30,
+    objectives: [{ event: "npc_talk", target: 3, filter: "bs_tam" }],
+    reward: { xu: 100, mood: 20, title: "ban_cua_muong_thu" },
+    dialog: {
+      open: ["Bác sĩ Tâm: Rảnh thì ghé phòng khám ngồi chơi, chị kể chuyện cho nghe."],
+      remind: ["Bác sĩ Tâm: Ghé tiếp nhé em, chuyện còn nữa."],
+      done: ["Bác sĩ Tâm: Phòng khám này là của mẹ chị. Ngày xưa ông Hai hay ôm con gà bị đau tới, ngồi chờ cả buổi. Mẹ chị bảo ông thương con vật như thương người."],
     },
   },
 ];

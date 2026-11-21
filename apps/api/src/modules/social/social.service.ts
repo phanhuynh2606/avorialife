@@ -276,6 +276,10 @@ export class SocialService {
       },
       houseLevel: farm.home.houseLevel,
       plots: farm.plots,
+      decor: await this.prisma.decorPlacement.findMany({
+        where: { playerId: other.id },
+        select: { id: true, itemCode: true, x: true, z: true, rot: true },
+      }),
     };
   }
 

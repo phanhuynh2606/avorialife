@@ -94,6 +94,7 @@ model Player {
   ledgerTransactions LedgerTransaction[]
   questProgress      QuestProgress[]
   npcAffinity        NpcAffinity[]
+  decorPlacements    DecorPlacement[]
   mails              Mail[]
   giftRedemptions    GiftCodeRedemption[]
   friendsA           Friendship[]         @relation("FriendA")
@@ -397,6 +398,21 @@ model NpcAffinity {
 
   @@id([playerId, npcCode])
   @@map("npc_affinity")
+}
+
+// Đồ trang trí đã đặt trong vườn (PD-41 lưới 1 m): đặt thì trừ 1 món trong túi, cất thì trả lại túi
+model DecorPlacement {
+  id        String   @id @default(uuid())
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  itemCode  String   @map("item_code")
+  x         Int
+  z         Int
+  rot       Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([playerId])
+  @@map("decor_placements")
 }
 
 // -------------------------------------------------------------

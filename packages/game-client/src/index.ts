@@ -10,6 +10,7 @@ export {
   type GameCommand,
   type FarmPlotView,
   type FarmTreeView,
+  type DecorView,
   type GameEvent,
 } from "./bridge";
 export {

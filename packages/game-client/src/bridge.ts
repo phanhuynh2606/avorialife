@@ -22,6 +22,15 @@ export interface FarmTreeView {
   cycleSeconds: number;
 }
 
+/** Món trang trí đã đặt: x, z là góc ô lưới (m), rot 0–3 mỗi bậc 90°. */
+export interface DecorView {
+  id: string;
+  itemCode: string;
+  x: number;
+  z: number;
+  rot: number;
+}
+
 /** Lệnh HUD gửi xuống cảnh 3D. */
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
@@ -64,6 +73,12 @@ export type GameCommand =
       trees: FarmTreeView[];
       serverNow: string;
     }
+  // Đồ trang trí đã đặt (GET v1/home/decor); edit != null = đang chọn món để đặt/dời: hiện lưới ô đặt được + bóng món
+  | {
+      type: "setDecor";
+      items: DecorView[];
+      edit: { itemCode: string; rot: number; id?: string } | null;
+    }
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
   | { type: "citySync"; x: number; y: number }
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
@@ -104,6 +119,9 @@ export type GameEvent =
   | { type: "openPlot"; plotIndex: number; at: [number, number] }
   // Bấm biển "mua đất" ở ô kế tiếp: HUD mở xác nhận khai hoang (POST v1/farming/expand)
   | { type: "buyPlot"; plotIndex: number }
+  // Chế độ trang trí: bấm ô lưới (góc ô x, z) để đặt; bấm món đã đặt để chọn dời/cất
+  | { type: "decorPick"; x: number; z: number }
+  | { type: "decorSelect"; id: string }
   // Bấm vào cây ăn quả (vd. khế): HUD mở bảng hái quả (POST v1/trees/harvest)
   | { type: "openTree"; code: string }
   // Kết quả walkTo: ok = đã tới nơi; false = người chơi tự đi chỗ khác/kẹt giữa đường (huỷ thao tác)
@@ -148,6 +166,7 @@ export function createGameBridge() {
     send: (cmd: GameCommand) => {
       if (
         cmd.type === "setFarm" ||
+        cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute"
       )

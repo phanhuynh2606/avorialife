@@ -1,5 +1,6 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
+import { DecorLayer } from "./decor";
 import { ChickenCoop } from "./coop";
 import { Barn } from "./barns";
 import { Highlight } from "./highlight";
@@ -152,6 +153,7 @@ const FarmLayer = memo(function FarmLayer({
           clock={clock}
         />
       )}
+      <DecorLayer bridge={bridge} />
       {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
       <group onClick={openTree}>
         <Tree

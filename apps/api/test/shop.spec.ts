@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  POIS,
   findShopIdClashes,
   parseConfigPayload,
   testConfigReader,
@@ -127,7 +128,9 @@ const serviceFor = (tx: any, redis?: any, config = cfg) =>
     redis,
   );
 
-const redisAt = (x = 160, y = 135, zoneId: string | null = "z1_xom_cho") => {
+// Đứng ngay tại Tiệm Tiện Lợi theo toạ độ thật của POI (bản đồ dời chỗ thì test không vỡ)
+const shopPoi = POIS.find((p) => p.code === "tiem_tien_loi")!;
+const redisAt = (x = shopPoi.at.x, y = shopPoi.at.y, zoneId: string | null = shopPoi.zoneId) => {
   const r = fakeRedis();
   r.store.set("presence:p_1", JSON.stringify({ zoneId, x, y }));
   return r;
@@ -276,7 +279,7 @@ describe("API: ShopService.eatMeal", () => {
     });
     await expect(
       serviceFor(tx, redisAt()).eatMeal("p_1", { mealCode: "meal_yogurt" }, "k1", now),
-    ).rejects.toThrow(/Thể lực đã đầy/);
+    ).rejects.toThrow(/Thể lực và No bụng đã đầy/);
     expect(tx.wallet.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -35,12 +35,12 @@ export class MarketController {
   public async browse(
     @CurrentUser() u: JwtPayload,
     @Query("itemCode") itemCode?: string,
-  ) {
+  ): Promise<unknown> {
     return this.market.browse(u.playerId, itemCode);
   }
 
   @Get(ApiRoutes.MARKET.MINE)
-  public async mine(@CurrentUser() u: JwtPayload) {
+  public async mine(@CurrentUser() u: JwtPayload): Promise<unknown> {
     return this.market.mine(u.playerId);
   }
 
@@ -49,7 +49,7 @@ export class MarketController {
     @CurrentUser() u: JwtPayload,
     @Body(new ZodValidationPipe(MarketListSchema)) b: MarketList,
     @Headers("idempotency-key") key?: string,
-  ) {
+  ): Promise<unknown> {
     return this.market.list(u.playerId, b, requireIdempotencyKey(key));
   }
 

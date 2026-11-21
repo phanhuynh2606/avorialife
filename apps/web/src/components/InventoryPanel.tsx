@@ -1,6 +1,6 @@
 "use client";
 
-import { FOOD_CONFIG } from "@avoria/game-config";
+import { FOOD_CONFIG, LETTERS } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GiCardboardBox, GiMeal, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
 import { api, ApiError } from "../lib/api";
@@ -59,6 +59,7 @@ export function InventoryPanel({
   const [inv, setInv] = useState<InventoryData | null>(mockData ?? null);
   const [selected, setSelected] = useState<InvItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
 
@@ -153,6 +154,9 @@ export function InventoryPanel({
         />
       );
     }
+    if (LETTERS[selected.code]) {
+      return <DetailBar icon={icon} name={selected.name} meta={meta} actionLabel="Đọc" onAction={() => setReading(selected.code)} />;
+    }
     if (kind === "fert") {
       return (
         <DetailBar
@@ -186,6 +190,16 @@ export function InventoryPanel({
       />
     );
   }
+
+  const letter = reading ? LETTERS[reading] : undefined;
+  if (letter)
+    return (
+      <GamePanel title={letter.title} icon={<Icon.bag />} onClose={() => setReading(null)}>
+        <div className="gpn-qlist">
+          {letter.lines.map((l, i) => <p key={i}>{l}</p>)}
+        </div>
+      </GamePanel>
+    );
 
   return (
     <GamePanel

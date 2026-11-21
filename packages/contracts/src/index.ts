@@ -92,6 +92,9 @@ export const ApiRoutes = {
     BASE: "v1/home",
     HOUSE: "house",
     HOUSE_UPGRADE: "house/upgrade",
+    DECOR: "decor",
+    DECOR_PLACE: "decor/place",
+    DECOR_REMOVE: "decor/remove",
   },
   CONFIG: {
     BASE: "v1/config",
@@ -830,6 +833,17 @@ export type CityNpcTalkRequest = z.infer<typeof CityNpcTalkRequestSchema>;
 
 export const FishingReelRequestSchema = z.object({ castId: z.string().uuid() });
 export type FishingReelRequest = z.infer<typeof FishingReelRequestSchema>;
+
+/** Đặt/dời đồ trang trí (PD-41): id có = dời món đã đặt, không có = lấy itemCode từ túi. x, z là góc ô lưới. */
+export const DecorPlaceRequestSchema = z.object({
+  id: z.string().uuid().optional(),
+  itemCode: z.string().min(1).max(64),
+  x: z.number().int().min(-50).max(50),
+  z: z.number().int().min(-50).max(50),
+  rot: z.number().int().min(0).max(3),
+});
+export type DecorPlaceRequest = z.infer<typeof DecorPlaceRequestSchema>;
+export const DecorRemoveRequestSchema = z.object({ id: z.string().uuid() });
 
 const VehicleKindSchema = z.enum(["bicycle", "ebike", "motorbike", "car"]);
 export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema });

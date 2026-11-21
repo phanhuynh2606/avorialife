@@ -13,7 +13,7 @@ describe("nhiệm vụ riêng NPC", () => {
       if (q.reward.title) expect(titles.has(q.reward.title), q.code).toBe(true);
       expect(q.objectives.length + (q.deliver?.length ?? 0), q.code).toBeGreaterThan(0);
     }
-    expect(SIDE_TITLES.length).toBe(3);
+    expect(SIDE_TITLES.length).toBe(6);
   });
   it("mỗi NPC: mốc thân không giảm dần theo bước, mã không trùng", () => {
     const codes = SIDE_QUESTS.map((q) => q.code);

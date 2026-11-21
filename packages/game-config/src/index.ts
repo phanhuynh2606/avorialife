@@ -804,6 +804,7 @@ export * from "./chat";
 export * from "./fishing";
 export * from "./affinity";
 export * from "./side-quests";
+export * from "./decor";
 
 export * from "./outfit";
 export * from "./farm-npcs";

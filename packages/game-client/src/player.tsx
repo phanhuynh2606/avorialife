@@ -2,6 +2,7 @@
 // camera CameraControls bám theo (vẫn xoay/zoom được). Vườn: va chạm rào (chỉ ra ngõ qua cổng), nhà, ao, chuồng, gốc khế.
 // Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
+import { DECOR_BLOCKS } from "./decor";
 import { barnFoot } from "./barns";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, type AvatarClip } from "./avatar";
@@ -133,8 +134,9 @@ function walkable(
     z <= CITY_GATE.z + 0.2;
   if (!inFarm && !inGate && !inLane && !inCityGate) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
-  for (const [x0, z0, x1, z1] of rects)
-    if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
+  for (const list of [rects, DECOR_BLOCKS])
+    for (const [x0, z0, x1, z1] of list)
+      if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
   if (insidePond(x, z, r)) return false;
   for (const [cx, cz, cr] of CIRCLES)
     if (Math.hypot(x - cx, z - cz) < cr + r) return false;
