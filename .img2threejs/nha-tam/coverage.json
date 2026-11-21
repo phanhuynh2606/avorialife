@@ -1,0 +1,22 @@
+{
+  "model": "tam",
+  "specifiedComponents": 56,
+  "builtParts": 57,
+  "errors": 0,
+  "warnings": 1,
+  "result": "pass",
+  "findings": [
+    {
+      "check": "unnamed-meshes",
+      "severity": "warning",
+      "subject": "2 mesh(es)",
+      "detail": "meshes belonging to no named part: they cannot be selected, and each one explodes on its own instead of riding the part it decorates"
+    },
+    {
+      "check": "part-not-specified",
+      "severity": "info",
+      "subject": "base",
+      "detail": "built part has no matching component in the spec (fine for detail groups; a sign of spec drift for anything larger)"
+    }
+  ]
+}

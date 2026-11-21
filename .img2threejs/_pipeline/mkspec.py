@@ -38,6 +38,12 @@ spec["materials"] = mats
 
 # bộ sinh lấy transform.scale làm cỡ khối (khối gốc 1 m, nướng vào đỉnh) nên scale = kích thước thật
 # parts.py ghi vị trí tuyệt đối (m, gốc giữa chân mặt tiền); spec cần vị trí theo pivot cha nên trừ dần ngược lên
+# khối trụ/nhộng có cha được bộ sinh dựng theo điểm gắn (pivot ở localStart, không giữ góc xoay) → khối con gắn vào
+# khối trụ sẽ lệch; chuyển các khối con đó sang cha của khối trụ (vị trí tuyệt đối không đổi)
+_AT = {p["id"]: p for p in P["PARTS"] if p["prim"] in ("cylinder", "cone", "capsule") and p.get("parent")}
+for p in P["PARTS"]:
+    while p.get("parent") in _AT:
+        p["parent"] = _AT[p["parent"]]["parent"]
 ABS = {p["id"]: p["pos"] for p in P["PARTS"]}
 BY = {p["id"]: p for p in P["PARTS"]}
 
@@ -120,6 +126,9 @@ for p in P["PARTS"]:
     comps.append(c)
 spec["componentTree"] = comps
 spec["repetitionSystems"] = P["REPEAT"]
+# phân loại vật thể (analysis.md L1–L2) khai trong parts.py; công trình đầu tiên đã điền thẳng vào assessment
+if "OBJECT_CLASS" in P:
+    spec["preSpecAssessment"]["objectClass"].update(P["OBJECT_CLASS"])
 spec["featureReviewTargets"] = P["FEATURES"]
 spec["preSpecAssessment"]["detailInventory"]["details"] = P["DETAILS"]
 spec["preSpecAssessment"]["detailInventory"]["targetMinDetails"] = max(6, len(P["DETAILS"]))

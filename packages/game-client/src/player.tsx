@@ -49,6 +49,7 @@ const { HW, HD } = FARM_BOUNDS,
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
   [FARM.well[0], FARM.well[2], 0.8],
+  [FARM.bath[0], FARM.bath[2] - 1, 1.3],
   // NPC đứng yên (tiệm/lán sau lưng nằm ngoài mép ngõ nên vốn không đi tới được)
   ...Object.values(FARM_NPCS).map(
     (n) => [n.position[0], n.position[2], 0.35] as [number, number, number],

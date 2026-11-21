@@ -24,6 +24,9 @@ function unitGeometry(p: I2tPart) {
       return p.h !== undefined
         ? new THREE.CylinderGeometry(p.r0 ?? 0.5, p.r1 ?? 0.5, p.h, 12)
         : new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+    case "torus":
+      // bộ sinh: vòng bán kính 0,45, ống 0,08 khi không khai torusTubeRatio
+      return new THREE.TorusGeometry(0.45, 0.08, 6, 16);
     default:
       throw new Error(`i2t-parts: chưa hỗ trợ khối ${p.kind} (${p.id})`);
   }

@@ -15,6 +15,7 @@ import { FarmNpcs } from "./npcs";
 import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
+import { Bathhouse } from "./bathhouse";
 import type { VehicleKind } from "@avoria/game-config";
 import type { Appearance, Outfit } from "./character";
 import {
@@ -442,6 +443,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MNpcs bridge={bridge} night={night} />
           {hasDog && <GuardDogMesh position={[-2.8, 0, 16.2]} />}
           <Well bridge={bridge} position={FARM.well} />
+          <Bathhouse bridge={bridge} position={FARM.bath} />
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
           <MPlayer

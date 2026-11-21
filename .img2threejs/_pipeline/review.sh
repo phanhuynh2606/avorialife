@@ -1,6 +1,7 @@
 # Các bước kiểm + ghi đánh giá của 1 lượt (sau run.sh): bash review.sh <dir> <pass> <action> <score> <layers-json> <features-json> "<summary>"
 D=$1; PASS=$2; ACT=$3; SC=$4; LAY=$5; FEAT=$6; SUM=$7
-export PYTHONUTF8=1; F=~/.claude/skills/img2threejs/forge; cd "$(dirname "$0")/$D"; st=.img2threejs/state.json
+export PYTHONUTF8=1; F=~/.claude/skills/img2threejs/forge; cd "$(dirname "$0")/../$D"; st=.img2threejs/state.json
+for s in build-current-pass render-capture review-contract-read; do python $F/state.py mark $s --state $st --evidence r/$PASS-sheet.png >/dev/null 2>&1; done
 python $F/stage4_review/diagnose_render.py --reference ref.png --render r/$PASS-front.png --spec object-sculpt-spec.json --pass-id $PASS --in-place --map-stripped-render r/$PASS-front.png | grep -A2 '"failures"' | head -2
 python $F/state.py mark tier1-diagnostics --state $st --evidence object-sculpt-spec.json >/dev/null
 python $F/stage4_review/diagnose_render_multi_angle.py --reference r/$PASS-front.png --orbit r/$PASS-q34.png --orbit r/$PASS-side.png --orbit r/$PASS-back.png --json > multi-$PASS.json

@@ -4,9 +4,12 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createTiemGoiDauModel } from "./goi";
-
-const MODELS: Record<string, () => THREE.Group> = { goi: () => createTiemGoiDauModel() };
+// mỗi công trình là 1 file factory sinh bởi img2threejs cùng thư mục (./goi, ./tam…); nạp động theo ?n=
+async function loadModel(n: string): Promise<THREE.Group> {
+  const mod = (await import(`./${n}`)) as Record<string, unknown>;
+  const create = Object.entries(mod).find(([k, v]) => /^create\w+Model$/.test(k) && typeof v === "function")?.[1] as () => THREE.Group;
+  return create();
+}
 // Hướng nhìn (từ tâm ra máy) khớp 4 ô ảnh mẫu: chính diện, chéo trước-trái, cạnh trái, chéo sau-trái
 const VIEWS: Record<string, [number, number, number]> = {
   front: [0, 0.12, 1],
@@ -18,8 +21,10 @@ const VIEWS: Record<string, [number, number, number]> = {
 export default function I2tLab() {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let stop = () => {};
+    void (async () => {
     const q = new URLSearchParams(window.location.search);
-    const model = (MODELS[q.get("n") ?? "goi"] ?? MODELS.goi!)();
+    const model = await loadModel(q.get("n") ?? "goi");
     const dir = new THREE.Vector3(...(VIEWS[q.get("v") ?? "front"] ?? VIEWS.front!)).normalize();
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(768, 512);
@@ -69,6 +74,7 @@ export default function I2tLab() {
       });
     // dump=1: bản kê cây thành phần đã dựng (manifest cho check_part_coverage.py của img2threejs)
     if (q.get("dump") === "1") {
+      model.updateMatrixWorld(true);
       const parts: { name: string; kind: string; triangles: number }[] = [];
       let unnamedMeshes = 0;
       model.traverse((o) => {
@@ -77,7 +83,8 @@ export default function I2tLab() {
         const id = (mesh.userData.sculptComponent as { id?: string } | undefined)?.id;
         if (!id) { unnamedMeshes++; return; }
         const g = mesh.geometry;
-        parts.push({ name: id, kind: "part", triangles: (g.index ? g.index.count : g.attributes.position!.count) / 3 });
+        const c = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
+        parts.push({ name: id, kind: "part", triangles: (g.index ? g.index.count : g.attributes.position!.count) / 3, center: c.toArray().map((v) => +v.toFixed(2)) } as never);
       });
       const pre = document.createElement("pre");
       pre.id = "dump";
@@ -108,7 +115,9 @@ export default function I2tLab() {
       else raf = requestAnimationFrame(tick);
     };
     tick();
-    return () => { cancelAnimationFrame(raf); renderer.dispose(); };
+    stop = () => { cancelAnimationFrame(raf); renderer.dispose(); };
+    })();
+    return () => stop();
   }, []);
   // ẩn nút "N" của Next dev để ảnh chụp chỉ có mô hình (bộ kiểm tách nền theo màu)
   return <><style>{"nextjs-portal{display:none!important}body{margin:0;overflow:hidden}"}</style><div ref={host} style={{ width: 768, height: 512 }} /></>;
