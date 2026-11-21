@@ -81,8 +81,10 @@ function setup(
         return r;
       },
       createMany: async ({ data }: any) => {
+        let count = 0;
         for (const d of data)
-          if (!rows.some((r) => match(r, d))) rows.push(make(d));
+          if (!rows.some((r) => match(r, d))) rows.push(make(d)), count++;
+        return { count };
       },
       upsert: async ({ where, create, update }: any) => {
         const r = rows.find((x) => match(x, key(where)));
@@ -299,6 +301,22 @@ describe("API: QuestService v2", () => {
     let story = (await service.list("p_1", now)).story!;
     expect(story.objectives.map((o) => o.progress)).toEqual([3, 0]);
     await service.track("p_1", "cook", 1, "dish_grilled_corn", undefined, now);
+    story = (await service.list("p_1", now)).story!;
+    expect(story.status).toBe("CLAIMABLE");
+  });
+
+  it("S16 đếm 3 món khác nhau: nấu lại cùng món không tính", async () => {
+    const { service, db } = setup({ level: 16, houseLevel: 3 });
+    for (let n = 1; n <= 15; n++)
+      await db.questProgress.create({
+        data: { playerId: "p_1", questCode: `S${String(n).padStart(2, "0")}`, periodKey: "once", state: "CLAIMED" },
+      });
+    await service.acceptStory("p_1", "S16", now);
+    for (const d of ["dish_grilled_corn", "dish_grilled_corn", "dish_egg_carrot"])
+      await service.track("p_1", "cook", 1, d, undefined, now);
+    let story = (await service.list("p_1", now)).story!;
+    expect(story.objectives[0]!.progress).toBe(2);
+    await service.track("p_1", "cook", 1, "dish_strawberry_salad", undefined, now);
     story = (await service.list("p_1", now)).story!;
     expect(story.status).toBe("CLAIMABLE");
   });

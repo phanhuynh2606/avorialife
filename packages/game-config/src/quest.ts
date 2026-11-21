@@ -87,7 +87,7 @@ interface StoryInput {
   name: string;
   level: number;
   npc: string;
-  objectives: { event: QuestEvent; target: number; filter?: string }[];
+  objectives: { event: QuestEvent; target: number; filter?: string; distinct?: boolean }[];
   deliver?: { itemCode: string; quantity: number }[];
   rewardXu: number;
   rewardXp: number;
@@ -558,13 +558,12 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXu: 300,
     rewardXp: 300,
   },
-  // ponytail: đếm 3 lần nấu, chưa bắt buộc 3 món khác nhau và chưa trừ món khi giao
   {
     code: "S16",
     name: "Mâm cơm mời xóm",
     level: 16,
     npc: "co_mai",
-    objectives: [{ event: "cook", target: 3 }],
+    objectives: [{ event: "cook", target: 3, distinct: true }],
     rewardXu: 300,
     rewardXp: 320,
   },
@@ -815,6 +814,18 @@ export const STORY_DIALOG: Record<
     remind: ["Ra Quảng trường Bến Sen nói chuyện với Cô Hòa nha."],
     done: [
       "Ông Năm: Trồng nó cạnh cây khế. Hai cây đứng với nhau, như hai ông cháu.",
+      "Hết phần 1. Phố Hoa Sữa còn nhiều chuyện: tiệm bánh, bến tàu, và một đám cưới sắp tới…",
+    ],
+  },
+  // Người đã đào gốc khế (chương 2): hạt Cây Vàng chính là hạt trong hộp thiếc của ông
+  S20_CH2: {
+    open: [
+      "Cô Hòa: Bà con ơi! Hôm nay phố Hoa Sữa có thêm một Phú Nông. Mời cháu ông Hai lên sân khấu!",
+      "Bà Tư: Cái hạt trong hộp thiếc của ông đó con. Giờ con đủ sức giữ đất rồi, trồng nó đi.",
+    ],
+    remind: ["Ra Quảng trường Bến Sen nói chuyện với Cô Hòa nha."],
+    done: [
+      "Ông Năm: Trồng nó cạnh cây khế, đúng như ổng dặn trong sổ. Hai cây đứng với nhau, như hai ông cháu.",
       "Hết phần 1. Phố Hoa Sữa còn nhiều chuyện: tiệm bánh, bến tàu, và một đám cưới sắp tới…",
     ],
   },

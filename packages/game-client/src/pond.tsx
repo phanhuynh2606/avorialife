@@ -4,7 +4,8 @@
 //   nhỏ hơn điểm ảnh thì tắt dần theo fwidth để ở xa không nhấp nháy;
 // - phản chiếu trộn theo Fresnel (Schlick, nâng nền cho nét tranh vẽ): mức Trung/Cao là gương thật (reflector, nửa độ phân
 //   giải, méo theo sóng); mức Thấp chỉ ánh màu trời. Không làm khúc xạ màn hình: đáy là màu theo độ sâu, không lấy ảnh cảnh.
-import { useEffect, useMemo } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
   attribute,
@@ -87,14 +88,11 @@ export function PondWater({ reflect, night }: { reflect: boolean; night: number 
     return { mat: m, mirror };
   }, [reflect, sky]);
   // đổi mức đồ họa tạo gương mới: giải phóng render target + vật liệu cũ
-  useEffect(
-    () => () => {
+  useDispose(mat, () => {
       mirror?.dispose();
       mat.dispose();
-    },
-    [mat, mirror],
-  );
-  useEffect(() => () => geo.dispose(), [geo]);
+    });
+  useDispose(geo, (geo) => geo.dispose());
   const [x, , z] = FARM.pond;
   return (
     <group position={[x, POND_LEVEL, z]}>

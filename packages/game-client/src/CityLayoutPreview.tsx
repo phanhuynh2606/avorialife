@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo } from "react";
 import type { Point } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
@@ -10,13 +11,10 @@ import { namePlate } from "./npcs";
 function PreviewStand({ at, seeds }: { at: Point; seeds: boolean }) {
   const label = seeds ? "Quầy hạt giống" : "Thu mua nông sản";
   const plate = useMemo(() => namePlate(label, "Cấp 1"), [label]);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
-    },
-    [plate],
-  );
+    });
   const look = SAMPLE_LOOKS[seeds ? 1 : 0]!;
   return (
     <group position={[at.x, citySurfaceHeight(at.x, at.y), at.y]}>

@@ -1,5 +1,6 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
+import { useDispose } from "./useDispose";
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -56,13 +57,10 @@ const CityNpc = memo(function CityNpc({
 }) {
   const playerPos = usePlayerPos();
   const plate = useMemo(() => namePlate(name, poi.name), [name, poi.name]);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
-    },
-    [plate],
-  );
+    });
   const body = useRef<THREE.Group>(null);
   // quay mặt nhìn người chơi khi lại gần
   useFrame((_, dt) => {
@@ -247,7 +245,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
     return g;
   }, []);
 
-  useEffect(() => () => chevronGeo.dispose(), [chevronGeo]);
+  useDispose(chevronGeo, (g) => g.dispose());
 
   const markers = useMemo(() => {
     const out: { x: number; y: number; z: number; yaw: number }[] = [];
@@ -340,13 +338,10 @@ const AmbientNpc = memo(function AmbientNpc({
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const plate = useMemo(() => namePlate(npc.name, npc.role), [npc.name, npc.role]);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
-    },
-    [plate],
-  );
+    });
   const look = SAMPLE_LOOKS[npc.look % SAMPLE_LOOKS.length]!;
   const patrolLen = npc.patrol ? Math.hypot(npc.patrol[0], npc.patrol[1]) : 0;
 

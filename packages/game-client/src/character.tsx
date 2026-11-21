@@ -2,7 +2,8 @@
 // động tác Mixamo (hướng C) chạy thẳng lên khung bằng AnimationMixer. Mỗi bộ phận thân + mỗi món đồ là mesh gắn cứng
 // vào xương của nó → thay đồ = thay mesh trên xương, không cần skin weight. Đồ che vùng thân nào thì ẩn vùng đó
 // (chống da xuyên qua áo). Tỉ lệ chibi ~4,5 đầu, cao 1,6 m.
-import { useEffect, useMemo, useRef } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 
@@ -226,16 +227,13 @@ export function Character({
     return { root, b };
   }, [appearance, outfit]);
   // Đổi ngoại hình/đồ là dựng lại cả khung: giải phóng geometry + material cũ, kẻo rò bộ nhớ GPU
-  useEffect(
-    () => () =>
+  useDispose(rig, () =>
       rig.root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
         m.geometry.dispose();
         (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose());
-      }),
-    [rig],
-  );
+      }));
   const t = useRef(0);
   useFrame((_, dt) => {
     const { b } = rig;

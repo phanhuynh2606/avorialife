@@ -1,6 +1,7 @@
 // Luồng sáng chuyển cảnh: vòng sáng mặt đất + hào quang chân cổng nhẹ + bảng gỗ viền vàng "Ra Phố" / "Về Vườn".
 // Bước vào vòng thì phát sự kiện 1 lần; phải bước ra xa hẳn (ARM_R) mới kích hoạt lại.
-import { useEffect, useMemo, useRef } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
@@ -107,15 +108,12 @@ export function GatePortal({
   const plate = useMemo(() => makeGateSign(to), [to]);
   const beamTex = useMemo(makeBeamTex, []);
   const discTex = useMemo(makeDiscTex, []);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
       beamTex.dispose();
       discTex.dispose();
-    },
-    [plate, beamTex, discTex],
-  );
+    });
   // chưa kích hoạt được tới khi người chơi đứng ngoài ARM_R ít nhất 1 lần
   const armed = useRef(false);
   const ring = useRef<THREE.Mesh>(null);

@@ -1,5 +1,6 @@
 // Công trình dịch vụ ngoài phố dựng bằng img2threejs (.img2threejs/<tên>), đặt theo SERVICE_BUILDINGS của game-config.
 // Mỗi công trình gộp 1 lưới tô màu đỉnh; lá cây thay bằng thẻ lá atlas như các cây cảnh khác.
+import { useDispose } from "../useDispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame } from "@avoria/game-config";
@@ -64,12 +65,16 @@ export const ServiceBuildings = memo(function ServiceBuildings() {
       }),
     [],
   );
+  // createFoliageMaterial có bộ đệm theo URL: gọi trong component (module-level chạy cả lúc SSR/test, không có document)
+  const foliageMat = useMemo(() => createFoliageMaterial(), []);
+  // vật liệu dùng chung (solidMat, lá) để dispose={null}: R3F không huỷ khi về vườn rồi ra phố lại; hình tự huỷ ở đây
+  useDispose(items, (its) => its.forEach((it) => { it.solid.dispose(); it.foliage?.dispose(); }));
   return (
     <>
       {items.map((it) => (
         <group key={it.code} position={it.pos as unknown as [number, number, number]} rotation-y={it.yaw}>
-          <mesh geometry={it.solid} material={solidMat} castShadow receiveShadow />
-          {it.foliage && <mesh geometry={it.foliage} material={createFoliageMaterial()} castShadow />}
+          <mesh geometry={it.solid} material={solidMat} dispose={null} castShadow receiveShadow />
+          {it.foliage && <mesh geometry={it.foliage} material={foliageMat} dispose={null} castShadow />}
         </group>
       ))}
     </>

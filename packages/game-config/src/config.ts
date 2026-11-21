@@ -182,6 +182,8 @@ const StoryQuestSchema = z
           event: QuestEventSchema,
           target: pos,
           filter: z.string().min(1).optional(),
+          /** Chỉ đếm mỗi chi tiết 1 lần (vd. 3 món khác nhau). */
+          distinct: z.boolean().optional(),
         }),
       )
       .default([]),

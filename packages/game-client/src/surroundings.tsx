@@ -2,6 +2,7 @@
 // Gần: ngõ bê tông Xóm Vườn trước cổng + cổng vườn nhà bên kia ngõ; sau/hông là vườn hàng xóm (bờ dâm bụt, nhà cấp 4 mái ngói,
 // tre, chuối, cây tán tròn). Xa (90–160 m): dải mái nhà ống + khối nhà cao mờ trong sương, chỉ để nhìn.
 // Phố thật (nhà ống chi tiết, cột điện) dựng ở zone Z1 khi làm task 23, không đặt ở đây.
+import { useDispose } from "./useDispose";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { useFrame } from "@react-three/fiber";
@@ -436,7 +437,7 @@ function BackgroundPlants({ plants }: { plants: PlantSpot[] }) {
     }));
   }, [plants]);
 
-  useEffect(() => () => groups.forEach((g) => g.geo.dispose()), [groups]);
+  useDispose(groups, (groups) => groups.forEach((g) => g.geo.dispose()));
 
   return (
     <>

@@ -1,5 +1,6 @@
 // Người chơi khác ngoài phố: 3 tầng LOD (≤ 25 m Character đủ, 25–60 m 1 InstancedMesh tô màu áo, > 60 m ẩn).
 // shortcut: server chưa gửi ngoại hình người khác → chọn mẫu theo mã người chơi.
+import { useDispose } from "./useDispose";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -64,13 +65,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
   const plate = useMemo(() => namePlate(r.username, ""), [r.username]);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
-    },
-    [plate],
-  );
+    });
   const look = lookOf(r.playerId);
   useFrame((_, dt) => {
     const g = group.current;
@@ -126,7 +124,7 @@ export function RemotePlayers({
     () => new THREE.CapsuleGeometry(0.24, 0.95, 4, 8).translate(0, 0.75, 0),
     [],
   );
-  useEffect(() => () => midGeo.dispose(), [midGeo]);
+  useDispose(midGeo, (midGeo) => midGeo.dispose());
 
   useEffect(() => {
     const bt = bubbleTimers.current;

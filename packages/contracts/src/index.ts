@@ -136,6 +136,7 @@ export const ApiRoutes = {
     BASE: "v1/trees",
     PLANT: "plant",
     HARVEST: "harvest",
+    DIG: "dig",
   },
   GIFTCODES: {
     BASE: "v1/giftcodes",

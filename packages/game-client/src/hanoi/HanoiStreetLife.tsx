@@ -1,4 +1,5 @@
 // Vẽ đồ vật đường phố bằng InstancedMesh: mỗi loại 1 draw call dù hàng trăm món.
+import { useDispose } from "../useDispose";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -262,16 +263,13 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     );
     return out;
   }, [L, heads, mats]);
-  useEffect(
-    () => () =>
+  useDispose(meshes, () =>
       meshes.forEach((o) => {
         const mesh = o as THREE.InstancedMesh;
         mesh.geometry.dispose();
         // vật liệu đổi theo đêm do mats quản lý
         if (!Object.values(mats).includes(mesh.material as never)) (mesh.material as THREE.Material).dispose();
-      }),
-    [meshes],
-  );
+      }));
   return (
     <>
       {meshes.map((o, i) => (

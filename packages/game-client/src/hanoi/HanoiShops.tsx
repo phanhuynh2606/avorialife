@@ -1,5 +1,6 @@
 // Cửa hàng ở 4 cổng Hà Nội & 2 Tiệm Tiện Lợi bước vào được bên trong (Seamless Walk-In theo 2 bộ ảnh turnaround 4 góc).
-import { memo, useEffect, useMemo, useRef } from "react";
+import { useDispose } from "../useDispose";
+import { memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -671,13 +672,10 @@ export const WalkInConvenienceStore = memo(function WalkInConvenienceStore({
         : buildCircle2FStoreGeometry(),
     [store.variant],
   );
-  useEffect(
-    () => () => {
+  useDispose(geos, () => {
       geos.base?.dispose();
       geos.upper?.dispose();
-    },
-    [geos],
-  );
+    });
 
   const worldX = store.x + HANOI_OFFSET.x;
   const worldZ = store.y + HANOI_OFFSET.y;
@@ -750,13 +748,10 @@ export const HanoiGateShops = memo(function HanoiGateShops({
     }),
     [],
   );
-  useEffect(
-    () => () => {
+  useDispose(geos, () => {
       geos.seed?.dispose();
       geos.produce?.dispose();
-    },
-    [geos],
-  );
+    });
 
   return (
     <>

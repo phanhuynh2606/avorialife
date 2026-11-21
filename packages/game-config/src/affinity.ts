@@ -9,6 +9,9 @@ export const AFFINITY_CONFIG = {
     { min: 5, name: "Quen mặt" },
     { min: 15, name: "Thân quen" },
     { min: 30, name: "Thân thiết" },
+    // Chương 2 "Sổ tay ông Hai" (28.10)
+    { min: 40, name: "Gắn bó" },
+    { min: 50, name: "Tri kỷ" },
   ],
 };
 

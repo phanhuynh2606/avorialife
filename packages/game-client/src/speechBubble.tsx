@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { EMOTES, type EmoteCode } from "@avoria/game-config";
 
@@ -189,13 +190,10 @@ function makeEmoteSprite(code: EmoteCode): THREE.Sprite {
 }
 
 function SingleSprite({ sprite, y }: { sprite: THREE.Sprite; y: number }) {
-  useEffect(
-    () => () => {
+  useDispose(sprite, () => {
       sprite.material.map?.dispose();
       sprite.material.dispose();
-    },
-    [sprite],
-  );
+    });
   return <primitive object={sprite} position={[0, y, 0]} />;
 }
 

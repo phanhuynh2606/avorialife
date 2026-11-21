@@ -182,8 +182,8 @@ function GpAct({ icon, label, onClick, warn }: { icon: string; label: string; on
 }
 
 
-interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void>; onError: (message: string) => void; onWalk?: (run: () => void) => void }
-export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk }: TreePanelProps) {
+interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void>; onError: (message: string) => void; onWalk?: (run: () => void) => void; canDig?: boolean }
+export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, canDig }: TreePanelProps) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   // hái chạy nền như ô đất: đóng bảng ngay, lỗi thì trang báo
@@ -197,8 +197,16 @@ export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk }:
       .catch((e) => onError(e instanceof ApiError ? e.message : "Không hái được quả."))
       .finally(() => void onChanged().catch(() => undefined));
   }
+  function dig() {
+    onClose();
+    api<{ rewardXu: number }>("v1/trees/dig", { method: "POST" })
+      .then((r) => onError(`Tìm được hộp thiếc của ông! Nhận Sổ Tay Ông Hai, +${r.rewardXu} Xu, danh hiệu Cháu Nội Ông Hai`))
+      .catch((e) => onError(e instanceof ApiError ? e.message : "Chưa đào được."))
+      .finally(() => void onChanged().catch(() => undefined));
+  }
   const ripe = tree.owned && tree.readyAt !== null && Date.parse(tree.readyAt) <= now + offset;
   return <Sheet title={tree.name} onClose={onClose}>
     {!tree.owned ? <p>Bạn chưa sở hữu cây này.</p> : ripe ? <button className="btn btn-primary" onClick={harvest}>Hái quả</button> : <p>Quả chín sau: {remaining(tree.readyAt, offset, now)}</p>}
+    {canDig && <button className="btn" onClick={dig}>⛏ Đào gốc khế (theo sổ tay ông Hai)</button>}
   </Sheet>;
 }

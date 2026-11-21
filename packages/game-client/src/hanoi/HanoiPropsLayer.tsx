@@ -148,6 +148,8 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
           key={i}
           ref={(m) => void (refs.current[i] = m)}
           args={[p.geometry, p.material, poses.length]}
+          // hình + vật liệu nhà ống lưu đệm dùng chung giữa các lần vào phố: không để R3F huỷ khi rời phố
+          dispose={null}
           castShadow={p.shadow}
           receiveShadow
           frustumCulled={false}

@@ -1,6 +1,7 @@
 // NPC buôn bán trong xóm (Notion 27/28.6): Chú Sáu bán giống/phân/thức ăn trước tiệm, Anh Tín thu mua nông sản trước lán
 // (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
+import { useDispose } from "./useDispose";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -94,15 +95,12 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   const playerPos = usePlayerPos();
   const plate = useMemo(() => namePlate(def.name, meta.role), [def, meta]);
   const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", "#2e7d32"), [id]);
-  useEffect(
-    () => () => {
+  useDispose(plate, () => {
       for (const sp of [plate, hint]) {
         sp.material.map?.dispose();
         sp.material.dispose();
       }
-    },
-    [plate, hint],
-  );
+    });
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;

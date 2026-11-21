@@ -100,7 +100,8 @@ export function DecorLayer({ bridge }: { bridge: GameBridge }) {
                 <planeGeometry args={[z.w, z.d]} />
                 <meshBasicMaterial color="#fff6c8" transparent opacity={0.25} depthWrite={false} />
               </mesh>
-              <lineSegments geometry={z.lines}>
+              {/* lưới dùng lại giữa các lần bật chế độ trang trí: không để R3F huỷ khi gỡ (lần sau vẽ buffer đã huỷ → lỗi WebGPU) */}
+              <lineSegments geometry={z.lines} dispose={null}>
                 <lineBasicMaterial color="#ffffff" transparent opacity={0.6} />
               </lineSegments>
             </group>

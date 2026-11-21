@@ -11,6 +11,7 @@ import {
   QuestDefinition,
   QuestEvent,
   SIDE_QUESTS,
+  DIG_QUEST,
   STORY_DIALOG,
   StoryQuest,
   getDailyBonusXu,
@@ -71,6 +72,8 @@ function sideView(
   return npcs.flatMap((npc) => {
     const def = SIDE_QUESTS.find((q) => q.npc === npc && row(q.code)?.state !== "CLAIMED");
     if (!def) return [];
+    // chương 2 chỉ mở sau lá thư: chưa đủ thì NPC chưa có việc nhờ
+    if (def.requires && row(def.requires)?.state !== "CLAIMED") return [];
     const r = row(def.code);
     const progress = def.objectives.map((o, i) => Math.min(r?.steps[i] ?? 0, o.target));
     const done = progress.every((p, i) => p >= def.objectives[i]!.target);
@@ -252,8 +255,18 @@ export class QuestService {
       const hits = def.objectives
         .map((o, i) => (matches(o, event, detail) ? i + 1 : 0))
         .filter((i) => i > 0);
-      for (const i of hits)
-        await db.$executeRaw`UPDATE quest_progress SET steps[${i}] = COALESCE(steps[${i}], 0) + ${amount}, updated_at = now() WHERE id = ${row.id}`;
+      for (const i of hits) {
+        // mục tiêu "khác nhau": dòng đánh dấu `mã#mục#chi tiết` (khóa unique) — đã có thì không đếm lại
+        if (def.objectives[i - 1]!.distinct) {
+          if (!detail) continue;
+          const mark = await db.questProgress.createMany({
+            data: [{ playerId, questCode: `${row.questCode}#${i}#${detail}`, periodKey: ONCE, state: "CLAIMED" }],
+            skipDuplicates: true,
+          });
+          if (mark.count === 0) continue;
+        }
+        await db.$executeRaw`UPDATE quest_progress SET steps[${i}] = COALESCE(steps[${i}], 0) + ${def.objectives[i - 1]!.distinct ? 1 : amount}, updated_at = now() WHERE id = ${row.id}`;
+      }
     }
   }
 
@@ -375,7 +388,8 @@ export class QuestService {
       rewardXp: def.rewardXp,
       title: def.title ?? null,
       tree: def.tree ?? null,
-      dialog: STORY_DIALOG[def.code] ?? null,
+      // đã đào gốc khế (chương 2) thì S20 dùng lời thoại nối với hạt giống của ông
+      dialog: (def.code === "S20" && row(DIG_QUEST)?.state === "CLAIMED" ? STORY_DIALOG.S20_CH2 : undefined) ?? STORY_DIALOG[def.code] ?? null,
     };
   }
 

@@ -1,5 +1,6 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
+import { useDispose } from "./useDispose";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
@@ -154,7 +155,7 @@ export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
     p.outputNode = grade ? saturation(color, 0.94).mul(vignette) : color;
     return p;
   }, [gl, scene, camera, aoOn, grade]);
-  useEffect(() => () => pipeline.dispose(), [pipeline]);
+  useDispose(pipeline, (p) => p.dispose());
   useFrame(() => pipeline.render(), 1); // ưu tiên 1: tự vẽ thay Canvas
   return null;
 }

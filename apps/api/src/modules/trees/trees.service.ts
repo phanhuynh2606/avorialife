@@ -6,14 +6,14 @@ import {
   Optional,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { QuestEvents } from "@avoria/game-config";
+import { DIG_CONFIG, DIG_QUEST, QuestEvents } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { recordCollection } from "../retention/retention.service";
 import { withIdempotency } from "../../common/idempotency";
 import { changeEnergy, grantXp, lockPlayer } from "../../common/player-state";
-import { addInventoryItem } from "../../common/inventory";
+import { addInventoryItem, countInventoryItem, removeInventoryItem } from "../../common/inventory";
 
 type Tx = Prisma.TransactionClient;
 
@@ -179,5 +179,37 @@ export class TreesService {
       tree.productCode,
     );
     return result;
+  }
+
+  /** Đào gốc khế (28.10): đủ 4 trang sổ → Sổ Tay Ông Hai + Xu + danh hiệu; mỗi người chỉ 1 lần. */
+  public async dig(playerId: string, now = new Date()) {
+    const [{ data: energy }, { data: inv }] = await Promise.all([this.config.get("energy"), this.config.get("inventory")]);
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await lockPlayer(tx, playerId);
+      for (const code of DIG_CONFIG.pages)
+        if ((await countInventoryItem(tx, playerId, code)) < 1)
+          throw new BadRequestException("Cần gom đủ 4 trang sổ của ông Hai");
+      // dòng quest_progress duy nhất (khóa chính) chặn đào lần 2
+      const done = await tx.questProgress.findUnique({
+        where: { playerId_questCode_periodKey: { playerId, questCode: DIG_QUEST, periodKey: "once" } },
+      });
+      if (done) throw new ConflictException("Đã đào gốc khế rồi");
+      await tx.questProgress.create({
+        data: { playerId, questCode: DIG_QUEST, periodKey: "once", state: "CLAIMED", claimedAt: now },
+      });
+      const remainingEnergy = await changeEnergy(tx, playerId, -DIG_CONFIG.energyCost, energy, now);
+      for (const code of DIG_CONFIG.pages) await removeInventoryItem(tx, playerId, code, 1);
+      await addInventoryItem(tx, playerId, { ...DIG_CONFIG.item, type: "MATERIAL", isTradeable: false }, 1, inv);
+      await tx.playerTitle.upsert({
+        where: { playerId_titleCode: { playerId, titleCode: DIG_CONFIG.title } },
+        create: { playerId, titleCode: DIG_CONFIG.title },
+        update: {},
+      });
+      const wallet = await applyLedger(
+        tx, playerId, [{ currency: "GOLD", delta: BigInt(DIG_CONFIG.rewardXu) }], "QUEST_REWARD",
+        { type: "quest", id: `${DIG_QUEST}:once` }, `quest:${DIG_QUEST}:once`,
+      );
+      return { rewardXu: DIG_CONFIG.rewardXu, remainingGold: Number(wallet.gold), remainingEnergy };
+    });
   }
 }

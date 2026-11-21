@@ -1,6 +1,7 @@
 // Cắt 1 geometry gộp toàn bản đồ thành ô vuông `cell` m để GPU tự bỏ ô ngoài khung nhìn,
 // ẩn ô chi tiết ở xa (maxDistance) và chỉ đổ bóng các ô gần camera (shadowDistance).
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useDispose } from "../useDispose";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 
@@ -68,7 +69,7 @@ export function ChunkedMesh({
   maxDistance?: number;
 }) {
   const chunks = useMemo(() => (geometry ? splitByCell(geometry) : []), [geometry]);
-  useEffect(() => () => chunks.forEach((c) => c.geometry.dispose()), [chunks]);
+  useDispose(chunks, (cs) => cs.forEach((c) => c.geometry.dispose()));
   const group = useRef<THREE.Group>(null);
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const since = useRef<number>(CHUNK.checkEvery);

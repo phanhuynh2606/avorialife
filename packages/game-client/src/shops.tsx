@@ -1,6 +1,7 @@
 // Tiệm vật tư Chú Sáu + lán thu mua Anh Tín (dựng theo bảng mẫu .img2threejs/shop_sau, stall_tin), bên kia ngõ sau lưng NPC.
 // Dựng trong hệ "mặt tiền nhìn +z" như bảng mẫu; ngoài thế giới xoay π để mặt tiền quay ra ngõ. Có bóng điện sáng theo đêm.
-import { useEffect, useMemo } from "react";
+import { useDispose } from "./useDispose";
+import { useMemo } from "react";
 import { FARM_NPCS } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "./kit";
@@ -328,7 +329,7 @@ export function Shop({ id, night = 0 }: { id: keyof typeof BUILD; night?: number
   const geos = useMemo(BUILD[id], [id]);
   const sg = SIGN[id];
   const sign = useMemo(() => signTexture(sg.title, sg.sub, sg.art), [sg]);
-  useEffect(() => () => sign.dispose(), [sign]);
+  useDispose(sign, (sign) => sign.dispose());
   const k = lampLevel(night);
   const [bx, by, bz] = BULB[id];
   const [px, pz] = POLE[id];

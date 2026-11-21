@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { DIG_CONFIG, LETTERS } from "../src/side-quests";
 import { AFFINITY_CONFIG, COOKING_CONFIG, CROPS_CONFIG, QUEST_EVENTS, SIDE_QUESTS, SIDE_TITLES, DEFAULT_GAMEPLAY_CONFIG } from "../src/index";
 
 describe("nhiệm vụ riêng NPC", () => {
@@ -13,7 +14,7 @@ describe("nhiệm vụ riêng NPC", () => {
       if (q.reward.title) expect(titles.has(q.reward.title), q.code).toBe(true);
       expect(q.objectives.length + (q.deliver?.length ?? 0), q.code).toBeGreaterThan(0);
     }
-    expect(SIDE_TITLES.length).toBe(6);
+    expect(SIDE_TITLES.length).toBe(7);
   });
   it("mỗi NPC: mốc thân không giảm dần theo bước, mã không trùng", () => {
     const codes = SIDE_QUESTS.map((q) => q.code);
@@ -22,5 +23,13 @@ describe("nhiệm vụ riêng NPC", () => {
       const mins = SIDE_QUESTS.filter((q) => q.npc === npc).map((q) => q.minAffinity);
       expect(mins).toEqual([...mins].sort((a, b) => a - b));
     }
+  });
+  it("đào gốc khế: 4 trang sổ đều có bước tặng, mỗi trang và sổ tay đều đọc được", () => {
+    for (const code of DIG_CONFIG.pages) {
+      expect(SIDE_QUESTS.some((q) => q.reward.items?.some((i) => i.code === code)), code).toBe(true);
+      expect(LETTERS[code], code).toBeDefined();
+    }
+    expect(LETTERS[DIG_CONFIG.item.code]).toBeDefined();
+    expect(SIDE_TITLES.some((t) => t.code === DIG_CONFIG.title)).toBe(true);
   });
 });

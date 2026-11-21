@@ -18,7 +18,9 @@ export interface SideQuest {
   npc: string;
   name: string;
   minAffinity: number;
-  objectives: { event: QuestEvent; target: number; filter?: string }[];
+  /** Chỉ hiện khi đã nhận thưởng bước này (chương 2 cần lá thư ông Hai = SO4). */
+  requires?: string;
+  objectives: { event: QuestEvent; target: number; filter?: string; distinct?: boolean }[];
   deliver?: { itemCode: string; quantity: number }[];
   reward: SideReward;
   dialog: { open: string[]; remind: string[]; done: string[] };
@@ -32,6 +34,29 @@ export const SIDE_TITLES = [
   { code: "khach_quen_quan_tra", name: "Khách Quen Quán Trà" },
   { code: "hang_xom_tot_bung", name: "Hàng Xóm Tốt Bụng" },
   { code: "ban_cua_muong_thu", name: "Bạn Của Muông Thú" },
+  { code: "chau_noi_ong_hai", name: "Cháu Nội Ông Hai" },
+];
+
+/** Mã dòng quest_progress đánh dấu đã đào gốc khế (chặn đào 2 lần, S20 đổi lời thoại). */
+export const DIG_QUEST = "DIG_KHE";
+
+/** Đào gốc khế (28.10 mục 6): đủ 4 trang sổ → đổi thành Sổ Tay + Xu + danh hiệu. */
+export const DIG_CONFIG = {
+  pages: ["trang_so_1", "trang_so_2", "trang_so_3", "trang_so_4"],
+  energyCost: 5,
+  rewardXu: 300,
+  title: "chau_noi_ong_hai",
+  item: { code: "so_tay_ong_hai", name: "Sổ Tay Ông Hai" },
+};
+
+const page = (n: number, name: string) => ({ code: `trang_so_${n}`, name: `Trang Sổ ${n}: ${name}`, quantity: 1 });
+
+// Nội dung 4 trang sổ (28.10): dùng chung cho từng trang lẻ và cuốn Sổ Tay sau khi đào gốc khế
+const PAGE_TEXT = [
+  "Ngày Tư mở quán, cả xóm có mỗi một ấm trà. Tôi nặn thêm một bộ cho quán. Tôi muốn phố này lúc nào cũng có một chỗ cho người ta ngồi xuống mà không cần tiền.",
+  "Năm với tôi hứa ai đi trước thì người còn lại giữ cái hồ. Hồ còn cá là phố còn người. Đừng để ai lấp nó.",
+  "Vợ Bảy trồng cây hoa sữa đầu tiên. Cô nói: cây mọc chậm, nhưng người ta sẽ nhớ cái phố này vì mùi của nó. Tôi tin.",
+  "Hộp thiếc chôn cách gốc khế ba bước về phía cổng. Cháu đào lên, trồng cái hạt trong đó giữa vườn. Nó không làm cháu giàu, nhưng nó sẽ làm cháu nhớ ai đã trồng cái phố này.",
 ];
 
 /** Thư đọc được trong túi (28.9, PO duyệt 21/11/2026). */
@@ -45,6 +70,17 @@ export const LETTERS: Record<string, { title: string; lines: string[] }> = {
       "Dưới gốc cây khế sau vườn, ông có chôn một thứ. Ông không nói là gì, vì ông muốn cháu tự tìm. Ông chỉ để lại cho cháu cuốn sổ tay, nhưng mấy trang cuối ông đã xé ra, gửi mỗi người bạn già giữ một trang. Ai thấy cháu thật lòng với cái phố này thì sẽ đưa.",
       "Gom đủ thì cháu sẽ hiểu vì sao ông để lại mảnh vườn này cho cháu.",
       "Ông Hai.",
+    ],
+  },
+  trang_so_1: { title: "Trang Sổ 1: Ngày mở quán", lines: [PAGE_TEXT[0]!] },
+  trang_so_2: { title: "Trang Sổ 2: Bến Sen", lines: [PAGE_TEXT[1]!] },
+  trang_so_3: { title: "Trang Sổ 3: Chiếc xe Phượng Hoàng", lines: [PAGE_TEXT[2]!] },
+  trang_so_4: { title: "Trang Sổ 4: Cây khế", lines: [PAGE_TEXT[3]!] },
+  so_tay_ong_hai: {
+    title: "Sổ Tay Ông Hai",
+    lines: [
+      ...PAGE_TEXT,
+      "Trong hộp thiếc dưới gốc khế: “Phố này không phải của ai. Nó là của những người còn ghé lại. Cảm ơn cháu đã ghé. — Ông Hai.”",
     ],
   },
 };
@@ -302,6 +338,127 @@ export const SIDE_QUESTS: SideQuest[] = [
       open: ["Bác sĩ Tâm: Rảnh thì ghé phòng khám ngồi chơi, chị kể chuyện cho nghe."],
       remind: ["Bác sĩ Tâm: Ghé tiếp nhé em, chuyện còn nữa."],
       done: ["Bác sĩ Tâm: Phòng khám này là của mẹ chị. Ngày xưa ông Hai hay ôm con gà bị đau tới, ngồi chờ cả buổi. Mẹ chị bảo ông thương con vật như thương người."],
+    },
+  },
+  // ================= Chương 2 "Sổ tay ông Hai" (28.10): cần đã nhận lá thư (SO4); bước cuối mỗi người tặng 1 trang sổ =================
+  {
+    code: "ST5", npc: "ba_tu", name: "Bà nhớ ông", minAffinity: 30, requires: "SO4",
+    objectives: [], deliver: [{ itemCode: "dish_grilled_corn", quantity: 1 }],
+    reward: { xu: 80, mood: 15 },
+    dialog: {
+      open: ["Bà Tư: Con đọc thư ông rồi hả? … Vậy là tới lúc rồi. Nướng cho bà trái bắp, bà kể con nghe."],
+      remind: ["Bà Tư: Một trái bắp nướng thôi con, ông con nướng ngon nhứt xóm."],
+      done: ["Bà Tư: Mùi này y chang hồi ông con nướng ở đầu ngõ. Ngồi đây, bà kể từ từ."],
+    },
+  },
+  {
+    code: "ST6", npc: "ba_tu", name: "Ghế đá cũ", minAffinity: 40, requires: "SO4",
+    objectives: [{ event: "seat_sit", target: 3, filter: "tra_da_ba_tu" }],
+    reward: { xu: 120, mood: 20 },
+    dialog: {
+      open: ["Bà Tư: Ghé ngồi với bà vài bữa nữa. Ông con ngồi đây hoài, bà quen có người ngồi."],
+      remind: ["Bà Tư: Ghế vẫn chờ con đó."],
+      done: ["Bà Tư: Con ngồi đúng chỗ ông. Bà nhìn mà tưởng ổng về."],
+    },
+  },
+  {
+    code: "ST7", npc: "ba_tu", name: "Trang sổ của bà", minAffinity: 50, requires: "SO4",
+    objectives: [{ event: "npc_talk", target: 2, filter: "ba_tu" }],
+    reward: { xu: 150, mood: 20, items: [page(1, "Ngày mở quán")] },
+    dialog: {
+      open: ["Bà Tư: Ghé bà thêm hai bữa nữa, bà có cái này để dành cho con."],
+      remind: ["Bà Tư: Mai ghé bà nghen."],
+      done: ["Bà Tư: Đây, trang ông gửi bà. Bà giữ dưới đáy hộp trà mấy chục năm, chưa dám đọc."],
+    },
+  },
+  {
+    code: "SO5", npc: "ong_nam", name: "Cá Chạch Vàng buổi sớm", minAffinity: 30,
+    objectives: [{ event: "fish_catch", target: 1, filter: "fish_chach_vang" }],
+    reward: { xu: 80, mood: 15 },
+    dialog: {
+      open: ["Ông Năm: Ông Hai nói ai câu đủ ba con cá quý của hồ này thì mới được trang của ông. Koi cháu có rồi, còn hai con. Chạch Vàng lên lúc sáng sớm, năm tới chín giờ."],
+      remind: ["Ông Năm: Dậy sớm mới có Chạch Vàng."],
+      done: ["Ông Năm: Vàng óng như hồi đó. Còn một con nữa thôi."],
+    },
+  },
+  {
+    code: "SO6", npc: "ong_nam", name: "Cá Tra Khổng Lồ", minAffinity: 40,
+    objectives: [{ event: "fish_catch", target: 1, filter: "fish_tra_khong_lo" }],
+    reward: { xu: 120, mood: 20 },
+    dialog: {
+      open: ["Ông Năm: Con tra lớn chỉ lên lúc khuya, chín giờ tối tới nửa đêm. Ông với ông Hai thức trắng mấy đêm mà chưa kéo được."],
+      remind: ["Ông Năm: Khuya mới có tra. Mang áo ấm."],
+      done: ["Ông Năm: Trời đất… Con tra này ông Hai mà thấy chắc nhảy cẫng lên."],
+    },
+  },
+  {
+    code: "SO7", npc: "ong_nam", name: "Trang sổ của ông", minAffinity: 50,
+    objectives: [], deliver: [{ itemCode: "dish_sour_fish_soup", quantity: 1 }],
+    reward: { xu: 150, mood: 20, items: [page(2, "Bến Sen")] },
+    dialog: {
+      open: ["Ông Năm: Nấu cho ông bát canh chua nữa đi, ăn xong ông đưa."],
+      remind: ["Ông Năm: Canh chua cá đó cháu."],
+      done: ["Ông Năm: Đây. Ông đọc trộm rồi, đừng giận. Đọc xong ông khóc cả đêm."],
+    },
+  },
+  {
+    code: "SB5", npc: "chu_bay", name: "Chở cô đi chợ", minAffinity: 30, requires: "SO4",
+    objectives: [], deliver: [{ itemCode: "crop_sunflower", quantity: 5 }],
+    reward: { xu: 80, mood: 15 },
+    dialog: {
+      open: ["Chú Bảy: Cô nhà chú thích hướng dương lắm. Cháu mang năm bông, chú ra thăm cô."],
+      remind: ["Chú Bảy: Năm bông hướng dương nghen cháu."],
+      done: ["Chú Bảy: Cô mà thấy chắc cười tít mắt. Cảm ơn cháu."],
+    },
+  },
+  {
+    code: "SB6", npc: "chu_bay", name: "Phố cũ", minAffinity: 40, requires: "SO4",
+    objectives: [{ event: "npc_talk", target: 3, distinct: true }],
+    reward: { xu: 120, mood: 20 },
+    dialog: {
+      open: ["Chú Bảy: Hồi đó chú chở cô đi khắp phố, ghé ai cũng được mời nước. Cháu đi chào mấy người trong phố giùm chú."],
+      remind: ["Chú Bảy: Ghé chào thêm vài người nữa nghen."],
+      done: ["Chú Bảy: Phố vẫn còn người tốt. Cô mà biết chắc yên lòng."],
+    },
+  },
+  {
+    code: "SB7", npc: "chu_bay", name: "Trang sổ của chú", minAffinity: 50, requires: "SO4",
+    objectives: [{ event: "npc_talk", target: 2, filter: "chu_bay" }],
+    reward: { xu: 150, mood: 20, items: [page(3, "Chiếc xe Phượng Hoàng")] },
+    dialog: {
+      open: ["Chú Bảy: Ghé chú thêm hai bữa, chú tìm cái này cho cháu."],
+      remind: ["Chú Bảy: Chú đang lục, mai ghé nghen."],
+      done: ["Chú Bảy: Trang này ông Hai đưa cô giữ. Cô đi rồi, chú kẹp trong yên xe Phượng Hoàng."],
+    },
+  },
+  {
+    code: "SM5", npc: "co_mai", name: "Khế cho cả xóm", minAffinity: 30, requires: "SO4",
+    objectives: [{ event: "tree_harvest", target: 3 }],
+    reward: { xu: 80, mood: 15 },
+    dialog: {
+      open: ["Cô Mai: Hồi cô còn bé, ngày nào ông Hai cũng dúi cho cô trái khế. Cô giữ trang này để trả ơn đó. Cháu hái cây ba lần cho cô xem nào."],
+      remind: ["Cô Mai: Cây nào chín thì hái nhé cháu."],
+      done: ["Cô Mai: Cây sai trái thế này, ông mà thấy chắc vui lắm."],
+    },
+  },
+  {
+    code: "SM6", npc: "co_mai", name: "Mâm quả", minAffinity: 40, requires: "SO4",
+    objectives: [], deliver: [{ itemCode: "crop_apple", quantity: 3 }, { itemCode: "crop_orange", quantity: 3 }],
+    reward: { xu: 120, mood: 20 },
+    dialog: {
+      open: ["Cô Mai: Cô muốn bày mâm quả thắp hương cho ông. Ba quả táo, ba quả cam nhé cháu."],
+      remind: ["Cô Mai: Táo với cam, mỗi thứ ba quả."],
+      done: ["Cô Mai: Mâm quả đẹp quá. Ông thấy chắc ấm lòng."],
+    },
+  },
+  {
+    code: "SM7", npc: "co_mai", name: "Trang sổ của cô", minAffinity: 50, requires: "SO4",
+    objectives: [{ event: "gift_send", target: 2 }],
+    reward: { xu: 150, mood: 20, items: [page(4, "Cây khế")] },
+    dialog: {
+      open: ["Cô Mai: Ông dặn: đưa cho đứa nào biết cho đi. Cháu tặng quà bạn bè hai lần cho cô xem."],
+      remind: ["Cô Mai: Có gì ngon thì chia cho bạn nhé."],
+      done: ["Cô Mai: Ông dặn: đưa cho đứa nào biết cho đi. Cháu là đứa đó."],
     },
   },
 ];

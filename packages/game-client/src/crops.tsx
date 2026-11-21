@@ -2,6 +2,7 @@
 // plantedAt → harvestDueAt theo giờ server; khô (chưa tưới) / sâu / cỏ / héo hiện thẳng trên ô.
 // Cả ruộng gộp theo vật liệu thành vài lần vẽ, chỉ dựng lại khi chữ ký giai đoạn các ô đổi (vài giây/lần).
 // Bấm ô (hoặc đứng gần bấm E) → openPlot; bấm biển MUA → buyPlot.
+import { useDispose } from "./useDispose";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
@@ -158,7 +159,7 @@ function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
   // ?v: đổi số khi thay ảnh để trình duyệt không dùng ảnh cũ trong cache
   const tex = useTexture(SOIL_KINDS.map((n) => `/textures/soil/${n}.webp?v=3`));
   const edgeMask = useMemo(soilEdgeMask, []);
-  useEffect(() => () => edgeMask.dispose(), [edgeMask]);
+  useDispose(edgeMask, (t) => t.dispose());
   const mats = useMemo(
     () =>
       tex.map((t, i) => {
@@ -173,7 +174,7 @@ function SoilLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] 
       }),
     [tex, edgeMask],
   );
-  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
+  useDispose(mats, (ms) => ms.forEach((m) => m.dispose()));
   const groups = useMemo(() => {
     const g = new Map<SoilKind, THREE.Matrix4[]>();
     plots.forEach((p, i) => {
@@ -575,7 +576,7 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
   const sig = plots.map((p, i) => `${p.plotIndex}:${p.cropKey}:${stages[i]}:${+p.hasWater}${+p.hasBug}${+p.hasWeed}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ dựng lại khi chữ ký đổi
   const geos = useMemo(() => build(plots, stages), [sig]);
-  useEffect(() => () => geos.forEach(([, g]) => g.dispose()), [geos]);
+  useDispose(geos, (gs) => gs.forEach(([, g]) => g.dispose()));
   void tick;
 
   const playerPos = usePlayerPos();
@@ -632,7 +633,8 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
   return (
     <>
       {geos.map(([p, g]) => (
-        <mesh key={p} geometry={g} material={CROP_MAT} castShadow={p !== "wet" && p !== "weed"} receiveShadow>
+        // CROP_MAT dùng chung: không để R3F huỷ khi 1 phần (vd. cỏ) biến mất; hình tự huỷ ở effect phía trên
+        <mesh key={p} geometry={g} material={CROP_MAT} dispose={null} castShadow={p !== "wet" && p !== "weed"} receiveShadow>
         </mesh>
       ))}
       <Suspense fallback={null}>

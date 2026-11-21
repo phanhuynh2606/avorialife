@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
+import { calculatePlotUnlockCost, DIG_CONFIG, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
 import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -450,6 +450,8 @@ export default function PlayPage() {
 
   // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố.
   const restoredCityRef = useRef(false);
+  // Giữ màn chờ tới khi biết vào vườn hay ra phố: không lộ cảnh vườn rồi mới nhảy ra phố
+  const [placeKnown, setPlaceKnown] = useState(false);
   useEffect(() => {
     if (restoredCityRef.current || !profile || guest || !sceneReady) return;
     restoredCityRef.current = true;
@@ -463,6 +465,7 @@ export default function PlayPage() {
       setPlace("toCity");
       realtimeRef.current?.joinZone();
     }
+    setPlaceKnown(true);
   }, [profile, guest, sceneReady]);
 
   useEffect(() => {
@@ -1061,7 +1064,8 @@ export default function PlayPage() {
         document.body,
       )}
       {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
-        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast} />, document.body,
+        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
+          canDig={selectedTree === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
       {buyPlot !== null && createPortal(
         <Sheet title="Khai hoang ô đất" onClose={() => setBuyPlot(null)}>
@@ -1149,7 +1153,7 @@ export default function PlayPage() {
           onBack={leaveCity}
         />
       ) : (
-        (!sceneReady || (!profile && !guest)) && <LoadingScreen error={error} onRetry={load} />
+        (!sceneReady || (!profile && !guest) || (!!profile && !guest && !placeKnown)) && <LoadingScreen error={error} onRetry={load} />
       )}
     </main>
   );

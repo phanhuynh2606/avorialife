@@ -1,6 +1,7 @@
 // Cây dựng bằng code theo bảng thiết kế (.img2threejs/<cây>/reference.png), so ảnh chụp 3 góc ở /lab/asset rồi chỉnh.
 // Gốc toạ độ ở chân thân, 1 đơn vị = 1 m. Gộp theo vật liệu qua kit → mỗi cây ~4–6 lần vẽ.
-import { Suspense, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useDispose } from "./useDispose";
+import { Suspense, useMemo, useLayoutEffect, useRef, useCallback } from "react";
 import { useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -1132,7 +1133,7 @@ function StreetTreePart({ part, geometry, instances }: StreetTreePartProps) {
       roughness: 0.95,
     });
   }, [bark, leaf, cards, part]);
-  useEffect(() => () => material.dispose(), [material]);
+  useDispose(material, (material) => material.dispose());
   const camera = useThree((s) => s.camera);
   const elapsed = useRef(1);
   const shown = useRef(new Set<number>());

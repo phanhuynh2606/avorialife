@@ -1,3 +1,4 @@
+import { useDispose } from "../useDispose";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
@@ -612,7 +613,7 @@ function Sign({
     result.colorSpace = THREE.SRGBColorSpace;
     return result;
   }, [name, back, width]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  useDispose(texture, (t) => t.dispose());
   return (back === undefined ? [z] : [z, back]).map((depth, index) => (
     <mesh
       key={depth}
@@ -691,7 +692,7 @@ export const HanoiDetails = memo(function HanoiDetails({
   night?: number;
 }) {
   const geometry = useMemo(buildDetails, []);
-  useEffect(() => () => geometry?.dispose(), [geometry]);
+  useDispose(geometry, (g) => g?.dispose());
   return (
     <>
       <ChunkedMesh geometry={geometry}>
@@ -816,7 +817,7 @@ export const HanoiDetails = memo(function HanoiDetails({
 /** Tháp Bút & Đài Nghiên dựng bằng code (thap-but.ts), đặt đúng lối ra cầu Thê Húc. */
 const ThapBut = memo(function ThapBut() {
   const geometry = useMemo(() => buildThapButGeometry(), []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useDispose(geometry, (g) => g.dispose());
   return (
     <mesh
       geometry={geometry}
@@ -868,7 +869,7 @@ const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
     }
     return parts.length ? mergeGeometries(parts) : null;
   }, [open]);
-  useEffect(() => () => geometry?.dispose(), [geometry]);
+  useDispose(geometry, (g) => g?.dispose());
   if (!geometry) return null;
   return (
     <mesh geometry={geometry} castShadow>
@@ -886,7 +887,7 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
         .map((l) => ({ l, geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d) })),
     [],
   );
-  useEffect(() => () => items.forEach((i) => i.geometry.dispose()), [items]);
+  useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   return (
     <>
       {items.map(({ l, geometry }) => (

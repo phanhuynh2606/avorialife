@@ -1,4 +1,5 @@
-import { memo, useMemo, useEffect } from "react";
+import { useDispose } from "../useDispose";
+import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { float, mix, mx_noise_float, positionWorld, smoothstep, texture } from "three/tsl";
@@ -925,7 +926,7 @@ function StreetSignboards({ signs }: { signs: readonly StreetSignSpec[] }) {
       return t;
     });
   }, []);
-  useEffect(() => () => textures.forEach((t) => t.dispose()), [textures]);
+  useDispose(textures, (textures) => textures.forEach((t) => t.dispose()));
   return (
     <>
       {signs.map((s, idx) => (
@@ -970,21 +971,15 @@ export const HanoiGeometry = memo(function HanoiGeometry({
     [],
   );
   const roadMaterial = useMemo(() => asphaltMaterial(surfaces.asphalt), [surfaces]);
-  useEffect(() => () => roadMaterial.dispose(), [roadMaterial]);
-  useEffect(
-    () => () =>
+  useDispose(roadMaterial, (roadMaterial) => roadMaterial.dispose());
+  useDispose(surfaces, () =>
       Object.values(surfaces).forEach((maps) =>
         Object.values(maps).forEach((texture) => texture.dispose()),
-      ),
-    [surfaces],
-  );
-  useEffect(
-    () => () =>
+      ));
+  useDispose(meshes, () =>
       Object.values(meshes).forEach((mesh) => {
         if (mesh instanceof THREE.BufferGeometry) mesh.dispose();
-      }),
-    [meshes],
-  );
+      }));
   return (
     <>
       {lighting && (

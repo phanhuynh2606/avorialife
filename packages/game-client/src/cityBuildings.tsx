@@ -2,7 +2,8 @@
 // giống cố định, chợ trời, trà đá, quảng trường, công viên, bờ sông + cầu câu, cây hoa sữa, đèn đường, Cổng Xóm Vườn.
 // Toàn bộ gộp theo vật liệu bằng makeKit (≈ 40 lần vẽ cho cả 600 × 160 m); biển hiệu tiếng Việt vẽ chung 1 canvas
 // (Sign Atlas) → 1 lần vẽ, tự sáng lúc tối. Toạ độ bản đồ world.ts (x, y) = cảnh (x, z).
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useDispose } from "./useDispose";
+import { Suspense, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -1523,17 +1524,14 @@ export function CityStatic({
       )!,
     [heads],
   );
-  useEffect(
-    () => () => {
+  useDispose(geos, () => {
       for (const [, g] of geos) g.dispose();
       atlas.geo.dispose();
       atlas.tex.dispose();
       glow.geo.dispose();
       glow.tex.dispose();
       bulbs.dispose();
-    },
-    [geos, atlas, glow, bulbs],
-  );
+    });
   // đèn đường + hộp đèn biển hiệu bật từ chạng vạng (18:00 theo lightAt), sáng đủ khi tối hẳn
   const k = lampLevel(night);
   return (

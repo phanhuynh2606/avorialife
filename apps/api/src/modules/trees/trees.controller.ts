@@ -34,6 +34,11 @@ export class TreesController {
     return this.trees.plant(u.playerId, b.treeCode, requireIdempotencyKey(key));
   }
 
+  @Post(ApiRoutes.TREES.DIG)
+  public async dig(@CurrentUser() u: JwtPayload): Promise<unknown> {
+    return this.trees.dig(u.playerId);
+  }
+
   @Post(ApiRoutes.TREES.HARVEST)
   public async harvest(
     @CurrentUser() u: JwtPayload,
