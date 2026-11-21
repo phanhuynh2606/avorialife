@@ -43,6 +43,7 @@ export { HanoiGeometry } from "./hanoi/HanoiGeometry";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
 export { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./hanoi/street-props";
 export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";
+export { buildSalonKiosk } from "./hanoi/salon-kiosk";
 
 export {
   houseStyle,

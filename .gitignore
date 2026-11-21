@@ -50,3 +50,6 @@ apps/web/public/vendor/
 apps/web/public/xomfarm/
 .img2threejs/
 __pycache__/
+
+# ảnh map vật liệu do trang lab img2threejs dùng khi chụp kiểm
+apps/web/public/lab-i2t/

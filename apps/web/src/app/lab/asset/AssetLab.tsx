@@ -6,7 +6,7 @@ import { Avatar as GameAvatar, type AvatarClip } from "@avoria/game-client";
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { type NhaOngVariant, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
+import { type NhaOngVariant, buildSalonKiosk, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
@@ -127,7 +127,21 @@ function NhaOng({ variant }: { variant: NhaOngVariant }) {
       <mesh geometry={g.glow}>
         <meshStandardMaterial color="#ffffff" emissive="#fffaf0" emissiveIntensity={3} />
       </mesh>
+      {/* tiệm gội: tầng trệt là kiosk img2threejs đặt cùng gốc, như HanoiPropsLayer */}
+      {variant === "goi-dau" && <SalonKiosk />}
     </group>
+  );
+}
+
+function SalonKiosk() {
+  const k = React.useMemo(() => buildSalonKiosk(), []);
+  return (
+    <>
+      <mesh geometry={k.solid} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.6} />
+      </mesh>
+      <mesh geometry={k.foliage} material={createFoliageMaterial()} castShadow />
+    </>
   );
 }
 

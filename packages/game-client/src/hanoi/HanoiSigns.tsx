@@ -109,15 +109,17 @@ function planSigns(): Sign[] {
     // pháp tuyến ngoài (ra phố), biển nổi 0,3 m trước mặt tiền ở tầng 1
     const nx = uy,
       ny = -ux;
+    // tiệm gội: chữ nằm trên tấm biển trống của kiosk img2threejs (tâm 3,12 m, mặt biển nhô 0,14 m, rộng 1,9 m × hệ số co lô)
+    const kiosk = svc.code === "tiem_goi_dau" && best.h.id === SALON_LOT_ID;
+    const out_ = kiosk ? 0.17 : 0.3;
     out.push({
       text: name,
-      x: (a.x + b.x) / 2 + nx * 0.3,
-      z: (a.y + b.y) / 2 + ny * 0.3,
-      // tiệm gội có mái hiên bạt ở 3,35 m nên biển treo lên trên gờ tầng 2
-      y: svc.code === "tiem_goi_dau" ? 4.15 : 3.35,
+      x: (a.x + b.x) / 2 + nx * out_,
+      z: (a.y + b.y) / 2 + ny * out_,
+      y: kiosk ? HANOI_SURFACE.sidewalk + 3.12 : 3.35,
       yaw: Math.atan2(nx, ny),
-      w: Math.min(len - 0.3, 4.6),
-      h: 0.95,
+      w: kiosk ? (1.86 * len) / 4 : Math.min(len - 0.3, 4.6),
+      h: kiosk ? 0.46 : 0.95,
       plaque: false,
       shop: true,
     });

@@ -6,6 +6,7 @@ import * as THREE from "three/webgpu";
 import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./street-props";
+import { buildSalonKiosk } from "./salon-kiosk";
 import { frontFrame, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
 
 const PROP_DISTANCE = 90;
@@ -47,6 +48,7 @@ function planHanoiProps() {
   const nhaOng: Record<NhaOngVariant, THREE.Matrix4[]> = { "pho-co": [], "quan-pho": [], "tap-hoa": [], phap: [], "goi-dau": [] };
   const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
   let prev: NhaOngVariant | null = null;
+  const salon: THREE.Matrix4[] = [];
   const props: Record<StreetPropId, THREE.Matrix4[]> = { "ghe-da": [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
   for (const h of HANOI_MAP.buildings) {
     if (h.front === undefined) continue;
@@ -60,11 +62,13 @@ function planHanoiProps() {
       // lô rộng ≥ 5,2 m dùng biệt thự Pháp; còn lại xoay vòng 3 mẫu, tránh 2 lô liền nhau cùng mẫu
       let v: NhaOngVariant = f.len >= 5.2 ? "phap" : SHOP[Math.floor(houseHash(h, 17) * 3)]!;
       if (v === prev && v !== "phap") v = SHOP[(SHOP.indexOf(v) + 1) % 3]!;
-      // lô của Tiệm Gội Đầu (POI) luôn dựng mẫu tiệm gội
+      // lô của Tiệm Gội Đầu (POI) luôn dựng mẫu tiệm gội; tầng trệt là kiosk img2threejs đặt cùng tư thế
       if (h.id === SALON_LOT_ID) v = "goi-dau";
       prev = v;
       const size = NHA_ONG_SIZE[v];
-      nhaOng[v].push(pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth)));
+      const at = pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth));
+      nhaOng[v].push(at);
+      if (v === "goi-dau") salon.push(at);
       continue;
     }
     // đồ rong chỉ trước nhà buôn bán, tránh lô đã có quán cóc (street-life.ts: hash(id) > 0.87)
@@ -102,7 +106,7 @@ function planHanoiProps() {
       walked += len;
     }
   }
-  return { nhaOng, props };
+  return { nhaOng, props, salon };
 }
 
 interface Part {
@@ -172,6 +176,13 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
       return { v, parts };
     });
   }, [plan]);
+  const salonParts = useMemo<Part[]>(() => {
+    const k = buildSalonKiosk();
+    return [
+      { geometry: k.solid, material: propSolidMat, shadow: true },
+      { geometry: k.foliage, material: createFoliageMaterial() },
+    ];
+  }, []);
   const propParts = useMemo(
     () =>
       (Object.keys(plan.props) as StreetPropId[]).map((id) => {
@@ -191,6 +202,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
       {houses.map(({ v, parts }) => (
         <Instances key={v} parts={parts} poses={plan.nhaOng[v]} maxDistance={HOUSE_DISTANCE} />
       ))}
+      <Instances parts={salonParts} poses={plan.salon} maxDistance={HOUSE_DISTANCE} />
       {propParts.map(({ id, parts }) => (
         <Instances key={id} parts={parts} poses={plan.props[id]} maxDistance={PROP_DISTANCE} />
       ))}
