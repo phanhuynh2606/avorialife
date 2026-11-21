@@ -13,6 +13,8 @@ import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
 import { FishingPanel } from "../../components/FishingPanel";
+import { NpcAffinity } from "../../components/NpcAffinity";
+import { SideQuestButton } from "../../components/SideQuestButton";
 import { createRealtimeClient } from "../../lib/realtime";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
@@ -71,6 +73,8 @@ export default function PlayPage() {
   const tutorialSeen = useRef("");
   const [story, setStory] = useState<DailyQuestResponse["story"]>(null);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [sideQuests, setSideQuests] = useState<DailyQuestResponse["side"]>([]);
+  const [sideOpen, setSideOpen] = useState<string | null>(null);
   const storySeen = useRef("");
   const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
   const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
@@ -219,7 +223,7 @@ export default function PlayPage() {
       api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
     ]);
     if (ret) setGiftBadge(ret.login.claimable ? 1 : 0);
-    if (daily) { setTutorial(daily.tutorial); setStory(daily.story); }
+    if (daily) { setTutorial(daily.tutorial); setStory(daily.story); setSideQuests(daily.side ?? []); }
     if (daily || weekly) setQuestBadge(countDailyClaimable(daily) + countWeeklyClaimable(weekly));
     if (friendsRes) setFriendBadge(countFriendInvites(friendsRes));
     if (ordersRes) {
@@ -830,6 +834,10 @@ export default function PlayPage() {
         <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
         document.body,
       )}
+      {(() => {
+        const q = sideOpen && sideQuests.find((x) => x.code === sideOpen);
+        return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} />, document.body);
+      })()}
       {friendsOpen && profile && createPortal(
         <FriendsPanel
           level={profile.level}
@@ -881,6 +889,8 @@ export default function PlayPage() {
           title={POIS.find((p) => p.code === cityPoi)?.name ?? "Ngoài phố"}
           onClose={() => setCityPoi(null)}
         >
+          <NpcAffinity poiCode={cityPoi} />
+          <SideQuestButton poiCode={cityPoi} side={sideQuests} onOpen={(code) => { setCityPoi(null); setSideOpen(code); }} />
           {cityPoi === "tiem_tien_loi" && (
             <div className="gpn-qlist">
               <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>

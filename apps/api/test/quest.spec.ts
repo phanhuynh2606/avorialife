@@ -120,7 +120,7 @@ function setup(
     },
     home: { findUnique: async () => ({ houseLevel: opts.houseLevel ?? 1 }) },
     farmPlot: { count: async () => opts.plotCount ?? 6 },
-    npcAffinity: { upsert: vi.fn() },
+    npcAffinity: { upsert: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     inventoryItem: {
       // countInventoryItem/removeInventoryItem đọc qua aggregate/findMany; giả lập tối thiểu
       aggregate: async ({ where }: any) => ({

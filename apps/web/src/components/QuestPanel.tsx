@@ -34,6 +34,8 @@ export type DailyQuestResponse = {
     tree: string | null;
     dialog: { open: string[]; remind: string[]; done: string[] } | null;
   } | null;
+  // Nhiệm vụ riêng NPC: mỗi NPC 1 bước kế tiếp, mở theo Độ thân
+  side: (NonNullable<DailyQuestResponse["story"]> & { minAffinity: number; affinity: number; rewardMood: number; items: { code: string; name: string; quantity: number }[] })[];
   plotMilestones: { code: string; plots: number; rewardXu: number; claimable: boolean; claimed: boolean }[];
   plotCount: number;
 };

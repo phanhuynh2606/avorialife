@@ -399,6 +399,7 @@ const LAB_QUESTS: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse } = {
     },
     plotMilestones: [{ code: "pm_6", plots: 6, rewardXu: 100, claimable: false, claimed: false }],
     plotCount: 4,
+    side: [],
   },
   weekly: {
     week: "2026-W46",

@@ -40,6 +40,11 @@ export class CityController {
     return this.city.talkNpc(user.playerId, body.poiCode);
   }
 
+  @Get(ApiRoutes.CITY.AFFINITY)
+  public async affinity(@CurrentUser() user: JwtPayload) {
+    return this.city.affinity(user.playerId);
+  }
+
   @Post(ApiRoutes.CITY.SALON_WASH)
   public async salonWash(
     @CurrentUser() user: JwtPayload,

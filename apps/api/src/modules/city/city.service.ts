@@ -6,6 +6,7 @@ import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   NPCS,
   REST_CONFIG,
+  affinityTier,
   getGameDayStart,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -13,6 +14,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
+import { gainServiceAffinity } from "../../common/affinity";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,8 +35,17 @@ export class CityService {
     const here = NPCS.filter((n) =>
       n.schedule.some((s) => s.poi === poiCode && (s.from ?? 0) <= hour && hour < (s.to ?? 24)),
     );
-    for (const n of here) await this.quest.track(playerId, "npc_talk", 1, n.code.replace(/^npc_/, ""), undefined, now);
+    for (const n of here) {
+      await this.quest.track(playerId, "npc_talk", 1, n.code.replace(/^npc_/, ""), undefined, now);
+      await gainServiceAffinity(this.prisma, playerId, n.code, now);
+    }
     return { npcs: here.map((n) => n.code) };
+  }
+
+  /** Độ thân với từng NPC đã quen: điểm, mốc hiện tại, mốc kế tiếp. */
+  public async affinity(playerId: string) {
+    const rows = await this.prisma.npcAffinity.findMany({ where: { playerId }, orderBy: { points: "desc" } });
+    return rows.map((r) => ({ npc: r.npcCode, points: r.points, ...affinityTier(r.points) }));
   }
 
   /** Gội đầu ở Tiệm Gội Đầu Chị Ngân (Lv 7): trả Xu, Sạch sẽ về đầy, cộng Tâm trạng qua sự kiện hair_wash. */
@@ -56,6 +67,7 @@ export class CityService {
         );
         await tx.player.update({ where: { id: playerId }, data: { clean: needs.max } });
         await this.quest.track(playerId, "hair_wash", 1, undefined, tx, now);
+        await gainServiceAffinity(tx, playerId, "chi_ngan", now);
         return { clean: needs.max, remainingGold: Number(wallet.gold) };
       }),
     );
@@ -114,6 +126,8 @@ export class CityService {
               ledgerKey,
             );
             remainingGold = Number(wallet.gold);
+            // Uống trà quán Bà Tư là khách quen của bà
+            await gainServiceAffinity(tx, playerId, "npc_ba_tu", now);
           }
 
           const restUntil = new Date(

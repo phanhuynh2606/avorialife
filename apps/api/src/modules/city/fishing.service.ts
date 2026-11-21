@@ -9,6 +9,7 @@ import { withIdempotency } from "../../common/idempotency";
 import { changeEnergy, grantXp, lockPlayer } from "../../common/player-state";
 import { addInventoryItem, countInventoryItem, removeInventoryItem } from "../../common/inventory";
 import { assertNearPoi } from "../../common/poi-range";
+import { gainServiceAffinity } from "../../common/affinity";
 import { recordCollection } from "../retention/retention.service";
 
 type Tx = Prisma.TransactionClient;
@@ -83,6 +84,7 @@ export class FishingService {
       const { player, xp } = await grantXp(tx, playerId, fish.xp, energy.data.needs);
       await this.quest.track(playerId, "fish_catch", 1, fish.code, tx, now);
       await recordCollection(tx, playerId, fish.code, 1);
+      await gainServiceAffinity(tx, playerId, "npc_ong_nam", now);
       return { result: "catch" as const, fish: { code: fish.code, name: fish.name, weightKg: fish.weightKg, rare: fish.rare }, xpGained: xp, newLevel: player.level };
     });
   }

@@ -13,6 +13,7 @@ import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { CHAT_CONFIG } from "./chat";
+import { SIDE_TITLES } from "./side-quests";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -789,6 +790,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "chu_trai", name: "Chủ Trại" },
       { code: "sat_ca_ben_sen", name: "Sát Cá Bến Sen" },
       { code: "phu_nong", name: "Phú Nông" },
+      ...SIDE_TITLES,
     ],
     collectionMilestones: [
       { page: "crops", count: 5, title: "tay_cuoc_moi" },
@@ -800,6 +802,8 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
 export * from "./world";
 export * from "./chat";
 export * from "./fishing";
+export * from "./affinity";
+export * from "./side-quests";
 
 export * from "./outfit";
 export * from "./farm-npcs";

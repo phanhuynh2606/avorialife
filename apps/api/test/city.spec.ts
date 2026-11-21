@@ -72,6 +72,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n) {
     },
     ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "t1" }) },
     ledgerEntry: { create: vi.fn() },
+    npcAffinity: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
     guardDog: {
       findUnique: vi.fn(async () => (p.hasDog === false ? null : { ...dog })),
       create: vi.fn(async ({ data }: any) => ({ ...dog, ...data })),

@@ -391,6 +391,9 @@ model NpcAffinity {
   player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
   npcCode  String @map("npc_code")
   points   Int    @default(0)
+  // Thân từ dịch vụ trong ngày game `day` (trần serviceDailyCap)
+  day       DateTime? @db.Date
+  todayGain Int       @default(0) @map("today_gain")
 
   @@id([playerId, npcCode])
   @@map("npc_affinity")

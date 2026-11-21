@@ -10,6 +10,7 @@ import {
   QuestConfig,
   QuestDefinition,
   QuestEvent,
+  SIDE_QUESTS,
   STORY_DIALOG,
   StoryQuest,
   getDailyBonusXu,
@@ -59,6 +60,40 @@ function storyProgress(def: StoryQuest, steps: number[], houseLevel: number) {
       o.target,
     ),
   );
+}
+
+/** Mỗi NPC: bước nhiệm vụ riêng kế tiếp chưa nhận thưởng (LOCKED khi chưa đủ Độ thân); NPC xong cả chuỗi thì bỏ. */
+function sideView(
+  affinity: Map<string, number>,
+  row: (code: string) => { state: string; steps: number[] } | undefined,
+) {
+  const npcs = [...new Set(SIDE_QUESTS.map((q) => q.npc))];
+  return npcs.flatMap((npc) => {
+    const def = SIDE_QUESTS.find((q) => q.npc === npc && row(q.code)?.state !== "CLAIMED");
+    if (!def) return [];
+    const r = row(def.code);
+    const progress = def.objectives.map((o, i) => Math.min(r?.steps[i] ?? 0, o.target));
+    const done = progress.every((p, i) => p >= def.objectives[i]!.target);
+    const points = affinity.get(npc) ?? 0;
+    return [{
+      code: def.code,
+      name: def.name,
+      npc,
+      level: 0,
+      minAffinity: def.minAffinity,
+      affinity: points,
+      status: !r ? (points < def.minAffinity ? "LOCKED" : "AVAILABLE") : done ? "CLAIMABLE" : "ACTIVE",
+      objectives: def.objectives.map((o, i) => ({ ...o, progress: progress[i]! })),
+      deliver: def.deliver ?? [],
+      rewardXu: def.reward.xu,
+      rewardXp: 0,
+      rewardMood: def.reward.mood ?? 0,
+      items: def.reward.items ?? [],
+      title: def.reward.title ?? null,
+      tree: null,
+      dialog: def.dialog,
+    }];
+  });
 }
 
 @Injectable()
@@ -201,21 +236,25 @@ export class QuestService {
     amount: number,
     detail?: string,
   ) {
-    const active = await db.questProgress.findFirst({
+    // Cốt truyện (1 việc đang nhận) + nhiệm vụ riêng NPC (mỗi NPC 1 việc, chạy song song)
+    const defs = [...quest.story, ...SIDE_QUESTS];
+    const active = await db.questProgress.findMany({
       where: {
         playerId,
         periodKey: ONCE,
         state: "ACTIVE",
-        questCode: { in: quest.story.map((s) => s.code) },
+        questCode: { in: defs.map((s) => s.code) },
       },
     });
-    const def = active && quest.story.find((s) => s.code === active.questCode);
-    if (!active || !def) return;
-    const hits = def.objectives
-      .map((o, i) => (matches(o, event, detail) ? i + 1 : 0))
-      .filter((i) => i > 0);
-    for (const i of hits)
-      await db.$executeRaw`UPDATE quest_progress SET steps[${i}] = COALESCE(steps[${i}], 0) + ${amount}, updated_at = now() WHERE id = ${active.id}`;
+    for (const row of active) {
+      const def = defs.find((s) => s.code === row.questCode);
+      if (!def) continue;
+      const hits = def.objectives
+        .map((o, i) => (matches(o, event, detail) ? i + 1 : 0))
+        .filter((i) => i > 0);
+      for (const i of hits)
+        await db.$executeRaw`UPDATE quest_progress SET steps[${i}] = COALESCE(steps[${i}], 0) + ${amount}, updated_at = now() WHERE id = ${row.id}`;
+    }
   }
 
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
@@ -235,6 +274,9 @@ export class QuestService {
       this.prisma.farmPlot.count({ where: { home: { playerId } } }),
     ]);
     if (!player) throw new NotFoundException("Không tìm thấy người chơi");
+    const affinity = new Map(
+      (await this.prisma.npcAffinity.findMany({ where: { playerId } })).map((a) => [a.npcCode, a.points]),
+    );
     type Row = (typeof rows)[number];
     const row = (code: string, period: string): Row | undefined =>
       rows.find((r: Row) => r.questCode === code && r.periodKey === period);
@@ -286,6 +328,7 @@ export class QuestService {
       story: this.storyView(quest, player.level, home?.houseLevel ?? 1, (c) =>
         row(c, ONCE),
       ),
+      side: sideView(affinity, (c) => row(c, ONCE)),
       plotMilestones: getPlotMilestones(quest.plotMilestoneXuPerPlot).map(
         (m) => ({
           code: m.code,
@@ -366,15 +409,17 @@ export class QuestService {
     questCode: string,
     now = new Date(),
   ) {
-    const { story } = await this.list(playerId, now);
-    if (!story || story.code !== questCode)
+    const view = await this.list(playerId, now);
+    const side = view.side.find((q) => q.code === questCode);
+    const story = view.story?.code === questCode ? view.story : side;
+    if (!story)
       throw new NotFoundException(
-        `Không phải nhiệm vụ cốt truyện kế tiếp: ${questCode}`,
+        `Không phải nhiệm vụ kế tiếp: ${questCode}`,
       );
     if (story.status === "LOCKED")
       throw new BadRequestException({
-        message: `Cần đạt Cấp ${story.level}`,
-        code: "LEVEL_TOO_LOW",
+        message: side ? `Cần Độ thân ${side.minAffinity} với NPC` : `Cần đạt Cấp ${story.level}`,
+        code: side ? "AFFINITY_TOO_LOW" : "LEVEL_TOO_LOW",
       });
     if (story.status !== "AVAILABLE")
       throw new ConflictException("Đã nhận nhiệm vụ này");
@@ -460,7 +505,8 @@ export class QuestService {
   // Nhận thưởng: server tự kiểm điều kiện, đánh dấu đã nhận và cộng Xu/XP trong cùng transaction
   public async claim(playerId: string, questCode: string, now = new Date()) {
     const view = await this.list(playerId, now);
-    const story = view.story?.code === questCode ? view.story : undefined;
+    const side = view.side.find((q) => q.code === questCode);
+    const story = view.story?.code === questCode ? view.story : side;
     const entry =
       view.tutorial.find((q) => q.code === questCode) ??
       view.plotMilestones.find((q) => q.code === questCode) ??
@@ -531,6 +577,16 @@ export class QuestService {
             create: { playerId, titleCode: story.title },
             update: {},
           });
+      }
+      if (side) {
+        const inv = (await this.config.get("inventory")).data;
+        for (const it of side.items)
+          await addInventoryItem(tx, playerId, { code: it.code, name: it.name, type: "MATERIAL", isTradeable: false }, it.quantity, inv);
+        if (side.rewardMood) {
+          const { needs } = (await this.config.get("energy")).data;
+          const p = await tx.player.findUniqueOrThrow({ where: { id: playerId }, select: { mood: true } });
+          await tx.player.update({ where: { id: playerId }, data: { mood: Math.min(needs.max, p.mood + side.rewardMood) } });
+        }
       }
 
       const wallet = await applyLedger(
