@@ -18,7 +18,7 @@ import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
 import type { VehicleKind } from "@avoria/game-config";
-import type { Appearance, Outfit } from "./character";
+import type { CharacterLook } from "@avoria/contracts";
 import {
   memo,
   useCallback,
@@ -308,12 +308,11 @@ function GuardDogMesh({ position }: { position: [number, number, number] }) {
   );
 }
 
-/** `appearance`/`outfit`: ngoại hình + trang phục từ API (bỏ trống = bộ mặc định). */
+/** `character`: nhân vật chọn sẵn + màu từ API (bỏ trống = nhân vật mặc định). */
 export const GameCanvas = memo(function GameCanvas({
   bridge,
   forceWebGL = false,
-  appearance,
-  outfit,
+  character,
   houseLevel = 1,
   place = "farm",
   citySpawn,
@@ -326,8 +325,7 @@ export const GameCanvas = memo(function GameCanvas({
 }: {
   bridge: GameBridge;
   forceWebGL?: boolean;
-  appearance?: Appearance;
-  outfit?: Outfit;
+  character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
   /** Cảnh đang ở: vườn nhà hoặc ngoài phố. */
@@ -422,8 +420,7 @@ export const GameCanvas = memo(function GameCanvas({
             fuelM={fuelM}
             autoRide={autoRide}
             spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
-            appearance={appearance}
-            outfit={outfit}
+            character={character}
             bridge={bridge}
             selfPlayerId={selfPlayerId}
           />
@@ -454,8 +451,7 @@ export const GameCanvas = memo(function GameCanvas({
             key="farm"
             spawn={wasCity ? FARM_RETURN : undefined}
             spawnYaw={Math.PI}
-            appearance={appearance}
-            outfit={outfit}
+            character={character}
             houseLevel={houseLevel}
             bridge={bridge}
           />

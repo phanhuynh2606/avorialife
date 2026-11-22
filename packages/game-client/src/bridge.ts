@@ -1,7 +1,7 @@
 import type { VehicleKind } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { AvatarOutfit } from "./avatar";
+import type { CharacterLook } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -109,7 +109,7 @@ export interface RemotePlayerView {
   riding?: boolean;
   vehicle?: VehicleKind | null;
   /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */
-  look?: { gender: "male" | "female"; hairColor: string; outfit: AvatarOutfit };
+  look?: CharacterLook;
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */

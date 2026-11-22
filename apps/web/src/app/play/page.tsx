@@ -36,7 +36,7 @@ import { UnlockCard, unlocksBetween } from "../../components/UnlockCard";
 import type { IconName } from "../../components/icons";
 import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
-import type { Appearance, ChatMessageEvent, Outfit } from "@avoria/contracts";
+import type { CharacterLook, ChatMessageEvent } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
@@ -54,7 +54,7 @@ type Me = {
     restMinutesToday?: number;
   };
   wallet: { gold: string; gems: number } | null;
-  character: { appearanceSetAt: string | null; appearance: Appearance | null; outfit: Outfit } | null;
+  character: (CharacterLook & { appearanceSetAt: string | null; owned: string[] }) | null;
   home: { houseLevel: number } | null;
 };
 
@@ -205,15 +205,15 @@ export default function PlayPage() {
     if (!visitingRef.current) sendFarm(value);
   }, [sendFarm]);
 
-  // Ngoại hình + trang phục thật cho nhân vật trong cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
-  const [look, setLook] = useState<{ appearance: Appearance; outfit: Outfit } | null>(null);
+  // Nhân vật + màu cho cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
+  const [look, setLook] = useState<CharacterLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
 
   const load = useCallback(async () => {
     try {
       const me = await api<Me>("v1/characters/me");
       if (!me.character?.appearanceSetAt) return router.replace("/create");
-      const next = { appearance: me.character.appearance!, outfit: me.character.outfit };
+      const next = { preset: me.character.preset, colors: me.character.colors };
       setLook((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setHouseLevel(Math.min(3, Math.max(1, me.home?.houseLevel ?? 1)) as 1 | 2 | 3);
       setVehicleState({ active: me.player.activeVehicle ?? null, vehicles: me.player.vehicles ?? [] });
@@ -702,8 +702,7 @@ export default function PlayPage() {
         fuelM={activeVehicle?.fuelM}
         hasDog={!visiting && hasDog}
         dirty={!!profile?.dirty}
-        appearance={look?.appearance}
-        outfit={look?.outfit}
+        character={look ?? undefined}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
         selfPlayerId={profile?.id}
       />

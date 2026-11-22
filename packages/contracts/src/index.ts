@@ -22,8 +22,9 @@ export const ApiRoutes = {
   CHARACTERS: {
     BASE: "v1/characters",
     ME: "me",
-    ME_APPEARANCE: "me/appearance",
-    ME_OUTFIT: "me/outfit",
+    // Chọn nhân vật + màu; mua nhân vật tính phí
+    ME_LOOK: "me/look",
+    ME_PRESET_BUY: "me/presets/buy",
     // Tắm ở giếng sân nhà: Sạch sẽ về đầy (miễn phí, 28.6 mục 9b)
     ME_WASH: "me/wash",
   },
@@ -248,22 +249,17 @@ export const OutfitSchema = z
   .strict();
 export type Outfit = z.infer<typeof OutfitSchema>;
 
-export const GenderSchema = z.enum(["MALE", "FEMALE", "UNSPECIFIED"]);
-export type Gender = z.infer<typeof GenderSchema>;
-
-export const CharacterAppearanceSchema = z.object({
-  gender: GenderSchema,
-  skinTone: z.string().min(1).max(32),
-  hairStyle: z.string().min(1).max(32),
-  hairColor: z.string().min(1).max(32),
-  faceExpression: z.string().min(1).max(32).default("default"),
-});
-export type CharacterAppearance = z.infer<typeof CharacterAppearanceSchema>;
-
-export const UpdateCharacterAppearanceSchema = AppearanceSchema;
-export type UpdateCharacterAppearance = z.infer<
-  typeof UpdateCharacterAppearanceSchema
->;
+// Nhân vật chọn sẵn + màu áo/quần/tóc (mã preset kiểm theo config domain "characters" ở server)
+export const PresetCodeSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
+export const CharacterLookSchema = z
+  .object({
+    preset: PresetCodeSchema,
+    colors: z.object({ top: ColorSchema, bottom: ColorSchema, hair: ColorSchema }).strict(),
+  })
+  .strict();
+export type CharacterLook = z.infer<typeof CharacterLookSchema>;
+export const BuyPresetSchema = z.object({ preset: PresetCodeSchema }).strict();
+export type BuyPreset = z.infer<typeof BuyPresetSchema>;
 
 export const PlayerProfileSchema = z.object({
   player: z.object({
@@ -276,7 +272,7 @@ export const PlayerProfileSchema = z.object({
     maxEnergy: z.number().int(),
     reputation: z.number().int(),
   }),
-  character: CharacterAppearanceSchema.nullable().optional(),
+  character: CharacterLookSchema.nullable().optional(),
   wallet: z
     .object({
       gold: z.string(),
@@ -754,11 +750,7 @@ export interface RealtimePlayerState {
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   look?: RealtimeLook;
 }
-export interface RealtimeLook {
-  gender: "male" | "female";
-  hairColor: string;
-  outfit: Outfit;
-}
+export type RealtimeLook = CharacterLook;
 /** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
 export interface ZoneSnapshotEvent {
   zoneId: string;

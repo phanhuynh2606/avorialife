@@ -131,14 +131,7 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
 
         // 4. Tạo Character ngoại hình
         const character = await tx.character.create({
-          data: {
-            playerId: player.id,
-            gender: data.character.gender,
-            skinTone: data.character.skinTone,
-            hairStyle: data.character.hairStyle,
-            hairColor: data.character.hairColor,
-            faceExpression: data.character.faceExpression,
-          },
+          data: { playerId: player.id },
         });
 
         // 5. Cấp Home với 6 FarmPlots
@@ -177,11 +170,7 @@ export class PrismaPlayerOnboardingRepository implements PlayerOnboardingReposit
           character: {
             id: character.id,
             playerId: character.playerId,
-            gender: character.gender as "MALE" | "FEMALE" | "UNSPECIFIED",
-            skinTone: character.skinTone,
-            hairStyle: character.hairStyle,
-            hairColor: character.hairColor,
-            faceExpression: character.faceExpression,
+            preset: character.preset,
           },
           wallet: {
             gold: wallet.gold,

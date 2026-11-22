@@ -11,7 +11,6 @@ import {
   RegisterRequest,
   RegisterRequestSchema,
   LoginRequest,
-  CharacterAppearance,
 } from "@avoria/contracts";
 import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-onboarding.repository";
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
@@ -48,14 +47,10 @@ export class AuthService {
   /**
    * Đăng ký tài khoản và khởi tạo dữ liệu tân thủ.
    */
-  public async register(
-    dto: RegisterRequest,
-    appearance?: Partial<CharacterAppearance>,
-  ) {
+  public async register(dto: RegisterRequest) {
     try {
       const onboarded = await this.onboardingUseCase.execute({
         request: dto,
-        characterAppearance: appearance,
       });
 
       const tokens = await this.generateTokens(
@@ -146,7 +141,11 @@ export class AuthService {
         maxEnergy: account.player.maxEnergy,
         reputation: account.player.reputation,
       },
-      character: account.player.character,
+      // màu lấy ở GET /characters/me (cần config); đây chỉ báo đã chọn nhân vật chưa
+      character: account.player.character && {
+        preset: account.player.character.preset,
+        appearanceSetAt: account.player.character.appearanceSetAt,
+      },
       wallet: account.player.wallet
         ? {
             gold: account.player.wallet.gold.toString(),

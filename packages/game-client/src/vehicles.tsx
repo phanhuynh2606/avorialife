@@ -234,7 +234,7 @@ const MODELS: Partial<
     {
       url: string;
       wheelRadius: number;
-      logo: { pos: [number, number, number]; tilt: number; size: number };
+      logo?: { pos: [number, number, number]; tilt: number; size: number };
       /** node `steer` (tay lái + phuộc + chắn bùn + bánh trước) xoay quanh trục cổ lái này */
       steerAxis?: [number, number, number];
     }
@@ -247,6 +247,9 @@ const MODELS: Partial<
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
     steerAxis: [0, 0.915, -0.403],
   },
+  // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), chuyển bằng scripts/vehicle-from-parts.py — số đo in ra từ script
+  bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.3 },
+  ebike: { url: "/models/vehicles/ebike.glb", wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217] },
 };
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
@@ -260,8 +263,8 @@ const steerAngle = (steer: number, speed: number) =>
  * pivot: điểm trên cổ lái mà tay nắm xoay quanh khi đánh lái (chỉ xe có node `steer` xoay được).
  */
 const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [number, number, number] }> = {
-  bicycle: { grip: [0.24, 0.88, 0.36] },
-  ebike: { grip: [0.26, 0.92, 0.36] },
+  bicycle: { grip: [0.235, 0.984, 0.368] },
+  ebike: { grip: [0.277, 0.978, 0.293], pivot: [0, 0.271, 0.574] },
   motorbike: { grip: [0.36, 1.076, 0.21], pivot: [0, 0.97, 0.361] },
   car: { grip: [0.13, 0.9, 0.36] },
 };
@@ -310,10 +313,12 @@ function GlbVehicle({
   return (
     <group>
       <primitive object={root} />
-      <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
-        <circleGeometry args={[def.logo.size, 24]} />
-        <meshStandardMaterial map={logo} roughness={0.4} polygonOffset polygonOffsetFactor={-2} />
-      </mesh>
+      {def.logo && (
+        <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
+          <circleGeometry args={[def.logo.size, 24]} />
+          <meshStandardMaterial map={logo} roughness={0.4} polygonOffset polygonOffsetFactor={-2} />
+        </mesh>
+      )}
     </group>
   );
 }

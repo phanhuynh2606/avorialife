@@ -2,16 +2,14 @@
 
 import { Canvas, extend } from "@react-three/fiber";
 import { Suspense } from "react";
-import { Character, PresetAvatar, type Appearance, type Outfit, type PresetColors } from "@avoria/game-client";
+import { PresetAvatar, type PresetColors } from "@avoria/game-client";
 import * as THREE from "three/webgpu";
 
 extend(THREE as never);
 
 interface PreviewProps {
-  appearance: Appearance;
-  outfit: Outfit;
-  /** Có thì xem thử nhân vật mẫu Meshy đổi màu bằng mask thay cho nhân vật cũ. */
-  preset?: { id: string; colors: PresetColors; clip: string };
+  /** Nhân vật Meshy chọn sẵn, màu đổi bằng mask. */
+  preset: { id: string; colors: PresetColors; clip: string };
   /** Chrome không màn hình không vẽ kịp WebGPU khi chụp kiểm. */
   forceWebGL?: boolean;
   /** Lab: [x,y,z, nhìn x,y,z] để chụp cận (bàn tay…). */
@@ -19,7 +17,7 @@ interface PreviewProps {
   height?: number;
 }
 
-export default function Preview({ appearance, outfit, preset, forceWebGL, view, height = 300 }: PreviewProps) {
+export default function Preview({ preset, forceWebGL, view, height = 300 }: PreviewProps) {
   return (
     <div style={{ height, borderRadius: 20, overflow: "hidden" }}>
       <Canvas
@@ -38,13 +36,9 @@ export default function Preview({ appearance, outfit, preset, forceWebGL, view, 
         <color attach="background" args={["#e3efda"]} />
         <hemisphereLight args={["#ffffff", "#b6c8a8", 2]} />
         <directionalLight position={[3, 5, 4]} intensity={2} />
-        {preset ? (
-          <Suspense fallback={null}>
-            <PresetAvatar key={preset.id} preset={preset.id} colors={preset.colors} clip={preset.clip} />
-          </Suspense>
-        ) : (
-          <Character appearance={appearance} outfit={outfit} />
-        )}
+        <Suspense fallback={null}>
+          <PresetAvatar key={preset.id} preset={preset.id} colors={preset.colors} clip={preset.clip} />
+        </Suspense>
       </Canvas>
     </div>
   );

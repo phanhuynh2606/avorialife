@@ -75,11 +75,7 @@ describe("Domain: RegisterPlayerUseCase", () => {
           character: {
             id: "c_1",
             playerId: "p_1",
-            gender: "MALE" as const,
-            skinTone: "tan",
-            hairStyle: "short",
-            hairColor: "black",
-            faceExpression: "default",
+            preset: "male_01",
           },
           wallet: { gold: 100n, gems: 0 },
           home: { houseLevel: 1, initialPlotsCount: 6 },

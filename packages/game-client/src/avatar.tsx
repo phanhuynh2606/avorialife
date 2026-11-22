@@ -31,13 +31,13 @@ const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
 const _mat = new THREE.Matrix4();
 
-const CLIP_TOOLS: Partial<Record<AvatarClip, { id: ToolId; hand?: HandBone; pos: [number, number, number]; rot: [number, number, number]; scale?: number }>> = {
+const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [number, number, number]; rot: [number, number, number]; scale?: number }>> = {
   watering: { id: "tool_watering_can", pos: [0, 0.34, 0.02], rot: [Math.PI + 0.45, 0, 0], scale: 0.85 },
   pick_fruit: { id: "item_harvest_basket", hand: "mixamorigLeftHand", pos: [-0.02, 0.38, 0.02], rot: [Math.PI, 0, 0], scale: 0.8 },
   hai_khe: { id: "item_harvest_basket", hand: "mixamorigLeftHand", pos: [-0.02, 0.40, 0.02], rot: [Math.PI, 0, 0], scale: 0.8 },
 };
 
-const LOOPS = new Set<AvatarClip>(["idle", "walk", "run", "driving"]);
+const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
 // Cao chuẩn theo Art Bible (Notion 29): file Mixamo/Meshy cao bao nhiêu cũng phóng về đúng 1,6 m tới đỉnh đầu
 const AVATAR_HEIGHT = 1.6;
 
@@ -61,8 +61,7 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit,
     });
   }, [scene, animations]);
   const { actions, mixer } = useAnimations(clips, scene);
-  const done = useRef(onFinished);
-  done.current = onFinished;
+  useClipPlayback(scene, actions, mixer, clip, nonce, onFinished, timeScale);
 
   useMemo(() => {
     // đo đỉnh đầu (xương HeadTop_End) ở tư thế gốc rồi phóng cả nhân vật; đo 1 lần vì scene được cache dùng lại
@@ -117,6 +116,76 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit,
     });
   }, [scene, hairScene, hair]);
 
+  const pieces: [string | null, string | undefined][] = [
+    [top, outfit?.top?.color ?? "#5b8fd9"],
+    [bottom, outfit?.bottom?.color ?? "#8a6a48"],
+    [shoes, undefined],
+  ];
+  return (
+    <>
+      <primitive object={scene} />
+      {pieces.map(([item, color]) =>
+        item ? (
+          // mỗi món tải riêng: đổi đồ chỉ chờ món đó, thân vẫn hiện
+          <Suspense key={item} fallback={null}>
+            <OutfitPiece body={scene} url={`${AV}/${face}/${item}.glb${AV_VER}`} color={color} />
+          </Suspense>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+/** Gắn 1 món đồ (file riêng, cùng cây xương) vào bộ xương đang chạy của thân theo tên xương; nhuộm material `*_mat`. */
+function OutfitPiece({ body, url, color }: { body: THREE.Object3D; url: string; color?: string }) {
+  const { scene } = useGLTF(url);
+  const meshes = useMemo(() => {
+    const out: THREE.SkinnedMesh[] = [];
+    scene.traverse((o) => {
+      const src = o as THREE.SkinnedMesh;
+      if (!src.isSkinnedMesh) return;
+      const m = src.clone();
+      m.userData.parentName = src.parent?.name;
+      m.material = (src.material as THREE.Material).clone();
+      out.push(m);
+    });
+    return out;
+  }, [scene]);
+
+  useEffect(() => {
+    const bones = new Map<string, THREE.Bone>();
+    body.traverse((o) => void ((o as THREE.Bone).isBone && bones.set(o.name, o as THREE.Bone)));
+    for (const m of meshes) {
+      // cùng cha (Armature) với mesh thân nên hưởng chung scale/xoay; giữ bindMatrix gốc của file
+      (body.getObjectByName(m.userData.parentName) ?? body).add(m);
+      m.bind(new THREE.Skeleton(m.skeleton.bones.map((b) => bones.get(b.name) ?? b), m.skeleton.boneInverses), m.bindMatrix);
+      m.castShadow = true;
+      m.frustumCulled = false;
+    }
+    return () => meshes.forEach((m) => m.removeFromParent());
+  }, [body, meshes]);
+
+  useEffect(() => {
+    if (!color) return;
+    for (const m of meshes) {
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (/^(top|bottom)_mat/.test(mat.name)) mat.color.set(color);
+    }
+  }, [meshes, color]);
+  return null;
+}
+
+// tải trước thân + đồ mặc định để lần đầu vào game không chờ từng món
+for (const face of ["male", "female"] as const)
+  for (const f of ["body", "top_tee", "bottom_short"]) useGLTF.preload(`${AV}/${face}/${f}.glb${AV_VER}`);
+useGLTF.preload(`${AV}/hair_male_01.glb${AV_VER}`);
+useGLTF.preload(`${AV}/hair_female_02.glb${AV_VER}`);
+
+
+/** Phát động tác (lặp/1 lần rồi gọi onFinished) + gắn dụng cụ vào tay theo động tác; dùng chung cho Avatar cũ và PresetAvatar. */
+export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1) {
+  const done = useRef(onFinished);
+  done.current = onFinished;
   useEffect(() => {
     // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)
     const spec = CLIP_TOOLS[clip];
@@ -205,142 +274,7 @@ export function Avatar({ clip = "idle", face = "male", hair = "#3a2a24", outfit,
     };
   }, [actions, mixer, clip, nonce]);
   useEffect(() => {
-    // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)
-    const spec = CLIP_TOOLS[clip];
-    const targetHand = spec?.hand ?? "mixamorigRightHand";
-    for (const handName of HANDS) {
-      const hand = scene.getObjectByName(handName);
-      if (!hand) continue;
-      let holder = hand.getObjectByName("toolHolder") as THREE.Group | undefined;
-      if (!holder) {
-        if (!spec || handName !== targetHand) continue;
-        holder = new THREE.Group();
-        holder.name = "toolHolder";
-        // Bù scale của xương Mixamo (thường theo cm) để dụng cụ dựng theo mét giữ đúng kích thước thật
-        hand.updateMatrixWorld(true);
-        const ws = new THREE.Vector3();
-        hand.getWorldScale(ws);
-        holder.scale.setScalar(1 / Math.max(ws.x, 1e-4));
-        hand.add(holder);
-      }
-      for (const child of holder.children) child.visible = false;
-      if (!spec || handName !== targetHand) continue;
-      let mesh = holder.getObjectByName(spec.id);
-      if (!mesh) {
-        mesh = buildToolGroup(spec.id).group;
-        mesh.name = spec.id;
-        holder.add(mesh);
-      }
-      mesh.position.set(...spec.pos);
-      mesh.rotation.set(...spec.rot);
-      mesh.scale.setScalar(spec.scale ?? 1);
-      mesh.visible = true;
-    }
-    // Xẻng xúc 2 tay: gắn thẳng lên scene để useFrame căn nối từ tay phải → tay trái mỗi khung hình
-    let shovel = scene.getObjectByName("twoHand_tool_shovel");
-    if (clip === "digging" && !shovel) {
-      shovel = buildToolGroup("tool_shovel").group;
-      shovel.name = "twoHand_tool_shovel";
-      scene.add(shovel);
-    }
-    if (shovel) shovel.visible = clip === "digging";
-  }, [scene, clip]);
-
-  useFrame(() => {
-    if (clip !== "digging") return;
-    const shovel = scene.getObjectByName("twoHand_tool_shovel");
-    const handR = scene.getObjectByName("mixamorigRightHandMiddle1") ?? scene.getObjectByName("mixamorigRightHand");
-    const handL = scene.getObjectByName("mixamorigLeftHandMiddle1") ?? scene.getObjectByName("mixamorigLeftHand");
-    if (!shovel || !handR || !handL) return;
-    scene.updateMatrixWorld(true);
-    handR.getWorldPosition(_pR);
-    handL.getWorldPosition(_pL);
-    scene.worldToLocal(_pR);
-    scene.worldToLocal(_pL);
-    // Quy đổi sang đơn vị mét trong local space của scene (bù scene.scale) để đẩy khớp lòng bàn tay
-    const u = 1 / Math.max(scene.scale.x, 1e-4);
-    _pR.z += 0.06 * u;
-    _pL.z += 0.07 * u;
-    _pL.y -= 0.04 * u;
-    _dir.subVectors(_pL, _pR);
-    if (_dir.lengthSq() < 1e-6) return;
-    _dir.normalize();
-    const s = 1.05 * u;
-    shovel.scale.setScalar(s);
-    // Khóa mặt lõm (+Z của xẻng) luôn hướng lên trên để đúng dáng xúc đất
-    _y.copy(_dir).negate();
-    _x.crossVectors(UP, _y).normalize();
-    _z.crossVectors(_x, _y).normalize();
-    shovel.quaternion.setFromRotationMatrix(_mat.makeBasis(_x, _y, _z));
-    shovel.position.copy(_pR).addScaledVector(_dir, 0.93 * s);
-  });
-
-  useEffect(() => {
     const a = actions[clip];
     if (a) a.timeScale = timeScale;
   }, [actions, clip, timeScale]);
-
-  const pieces: [string | null, string | undefined][] = [
-    [top, outfit?.top?.color ?? "#5b8fd9"],
-    [bottom, outfit?.bottom?.color ?? "#8a6a48"],
-    [shoes, undefined],
-  ];
-  return (
-    <>
-      <primitive object={scene} />
-      {pieces.map(([item, color]) =>
-        item ? (
-          // mỗi món tải riêng: đổi đồ chỉ chờ món đó, thân vẫn hiện
-          <Suspense key={item} fallback={null}>
-            <OutfitPiece body={scene} url={`${AV}/${face}/${item}.glb${AV_VER}`} color={color} />
-          </Suspense>
-        ) : null,
-      )}
-    </>
-  );
 }
-
-/** Gắn 1 món đồ (file riêng, cùng cây xương) vào bộ xương đang chạy của thân theo tên xương; nhuộm material `*_mat`. */
-function OutfitPiece({ body, url, color }: { body: THREE.Object3D; url: string; color?: string }) {
-  const { scene } = useGLTF(url);
-  const meshes = useMemo(() => {
-    const out: THREE.SkinnedMesh[] = [];
-    scene.traverse((o) => {
-      const src = o as THREE.SkinnedMesh;
-      if (!src.isSkinnedMesh) return;
-      const m = src.clone();
-      m.userData.parentName = src.parent?.name;
-      m.material = (src.material as THREE.Material).clone();
-      out.push(m);
-    });
-    return out;
-  }, [scene]);
-
-  useEffect(() => {
-    const bones = new Map<string, THREE.Bone>();
-    body.traverse((o) => void ((o as THREE.Bone).isBone && bones.set(o.name, o as THREE.Bone)));
-    for (const m of meshes) {
-      // cùng cha (Armature) với mesh thân nên hưởng chung scale/xoay; giữ bindMatrix gốc của file
-      (body.getObjectByName(m.userData.parentName) ?? body).add(m);
-      m.bind(new THREE.Skeleton(m.skeleton.bones.map((b) => bones.get(b.name) ?? b), m.skeleton.boneInverses), m.bindMatrix);
-      m.castShadow = true;
-      m.frustumCulled = false;
-    }
-    return () => meshes.forEach((m) => m.removeFromParent());
-  }, [body, meshes]);
-
-  useEffect(() => {
-    if (!color) return;
-    for (const m of meshes) {
-      const mat = m.material as THREE.MeshStandardMaterial;
-      if (/^(top|bottom)_mat/.test(mat.name)) mat.color.set(color);
-    }
-  }, [meshes, color]);
-  return null;
-}
-
-// tải trước thân + đồ mặc định để lần đầu vào game không chờ từng món
-for (const face of ["male", "female"] as const)
-  for (const f of ["body", "top_tee", "bottom_short"]) useGLTF.preload(`${AV}/${face}/${f}.glb${AV_VER}`);
-useGLTF.preload(`${AV}/hair_male_01.glb${AV_VER}`);
-useGLTF.preload(`${AV}/hair_female_02.glb${AV_VER}`);

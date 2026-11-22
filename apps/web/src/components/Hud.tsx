@@ -644,6 +644,10 @@ export function Hud({
                 <div className="num" style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}>
                   {renderer} · {fps} FPS
                 </div>
+                {/* ponytail: tạm ở Cài đặt; chuyển vào Tiệm May Chị Lan khi tiệm có chức năng */}
+                <a className="gpn-btn" href="/create">
+                  Đổi nhân vật
+                </a>
                 <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>
                   Đăng xuất
                 </button>

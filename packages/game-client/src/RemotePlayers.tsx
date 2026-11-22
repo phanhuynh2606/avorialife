@@ -2,10 +2,12 @@
 // Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
 import { useDispose } from "./useDispose";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Avatar } from "./avatar";
+import { PresetAvatar } from "./presetAvatar";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+
+const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
@@ -101,11 +103,11 @@ const RemoteAvatar = memo(function RemoteAvatar({
             />
           }
         >
-          <Avatar
+          {/* server chưa gửi ngoại hình thì hiện nhân vật mặc định */}
+          <PresetAvatar
+            preset={r.look?.preset}
+            colors={r.look?.colors ?? DEFAULT_COLORS}
             clip={riding ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
-            face={r.look?.gender ?? look.appearance.gender}
-            hair={r.look?.hairColor ?? look.appearance.hairColor}
-            outfit={r.look?.outfit ?? look.outfit}
           />
         </Suspense>
       </group>
@@ -283,7 +285,7 @@ export function RemotePlayers({
       dummy.position.copy(r.pos);
       dummy.updateMatrix();
       mesh.setMatrixAt(count, dummy.matrix);
-      mesh.setColorAt(count, color.set(r.look?.outfit.top?.color ?? lookOf(r.playerId).outfit.top.color));
+      mesh.setColorAt(count, color.set(r.look?.colors.top ?? lookOf(r.playerId).outfit.top.color));
       if (++count >= INST_CAP) break;
     }
     mesh.count = count;

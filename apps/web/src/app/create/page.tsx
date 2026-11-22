@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { Appearance } from "@avoria/contracts";
-import { DEFAULT_APPEARANCE, DEFAULT_OUTFIT } from "@avoria/game-config";
+import type { CharacterLook } from "@avoria/contracts";
+import { CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
 import { AuthShell } from "../../components/AuthShell";
 import { api, refreshSession } from "../../lib/api";
 
@@ -13,142 +13,131 @@ const Preview = dynamic(() => import("./Preview"), {
   loading: () => <p>Đang tải nhân vật…</p>,
 });
 
+type Me = { player: { level: number }; character: (CharacterLook & { appearanceSetAt: string | null; owned: string[] }) | null };
+
+/** Chọn nhân vật + màu. Lần đầu sau đăng ký, và quay lại đây để đổi nhân vật (luật đổi theo config "characters"). */
 export default function CreatePage() {
   const router = useRouter();
-  const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
-  const [busy, setBusy] = useState(false);
-  // Thử mẫu Streetwear: chỉ xem trước, chưa lưu (nối lưu preset sau khi màu/động tác ổn)
-  const [tryPreset, setTryPreset] = useState(false);
-  const [presetColors, setPresetColors] = useState({ top: "#e8e4da", bottom: "#3b4a63", hair: "#2a201c" });
+  // bản Admin đã publish; chưa tải xong thì dùng mặc định trong code
+  const [cfg, setCfg] = useState<CharactersConfig>(CHARACTERS_CONFIG);
+  const [me, setMe] = useState<Me | null>(null);
+  const [look, setLook] = useState<CharacterLook>({ preset: CHARACTERS_CONFIG.defaultPreset, colors: CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors });
   const [clip, setClip] = useState("idle");
-  const [presetId, setPresetId] = useState("male_01");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    refreshSession().then((ok) => {
-      if (!ok) router.replace("/login");
-    });
+    refreshSession().then(async (ok) => {
+      if (!ok) return router.replace("/login");
+      const [snap, profile] = await Promise.all([
+        api<{ config: { characters: CharactersConfig } }>("v1/config"),
+        api<Me>("v1/characters/me"),
+      ]);
+      setCfg(snap.config.characters);
+      setMe(profile);
+      if (profile.character?.appearanceSetAt) setLook({ preset: profile.character.preset, colors: profile.character.colors });
+    }).catch(() => setError("Không tải được danh sách nhân vật, hãy tải lại trang."));
   }, [router]);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  const level = me?.player.level ?? 1;
+  const owned = new Set(me?.character?.owned ?? []);
+  const def = cfg.presets[look.preset];
+  const first = !me?.character?.appearanceSetAt;
+  const locked = (code: string) => {
+    const p = cfg.presets[code]!;
+    if (level < p.unlockLevel) return `Cấp ${p.unlockLevel}`;
+    if (p.priceXu > 0 && !owned.has(code)) return `${p.priceXu.toLocaleString("vi-VN")} Xu`;
+    return null;
+  };
+  // nhân vật đang dùng vẫn hiện dù Admin đã tắt
+  const list = Object.entries(cfg.presets).filter(([code, p]) => p.enabled || code === me?.character?.preset);
+
+  function pick(code: string) {
+    setLook({ preset: code, colors: cfg.presets[code]!.defaultColors });
+  }
+
+  async function run(fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
     try {
-      await api("v1/characters/me/appearance", {
-        method: "PATCH",
-        body: JSON.stringify(appearance),
-      });
-      router.replace("/play");
+      await fn();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Không thể lưu nhân vật, hãy thử lại.",
-      );
+      setError(cause instanceof Error ? cause.message : "Không lưu được, hãy thử lại.");
+    } finally {
       setBusy(false);
     }
   }
 
+  const buy = () =>
+    run(async () => {
+      await api("v1/characters/me/presets/buy", { method: "POST", body: JSON.stringify({ preset: look.preset }) });
+      setMe(await api<Me>("v1/characters/me"));
+    });
+  const save = () =>
+    run(async () => {
+      await api("v1/characters/me/look", { method: "PUT", body: JSON.stringify(look) });
+      router.replace("/play");
+    });
+
+  const lock = locked(look.preset);
+  const switching = !first && look.preset !== me?.character?.preset;
   return (
-    <AuthShell
-      title="Tạo nhân vật"
-      subtitle="Chọn ngoại hình để bắt đầu cuộc sống trong vườn."
-      footer={null}
-    >
-      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} preset={tryPreset ? { id: presetId, colors: presetColors, clip } : undefined} />
-      <label style={{ display: "flex", gap: 8, marginTop: 10 }}>
-        <input type="checkbox" checked={tryPreset} onChange={(e) => setTryPreset(e.target.checked)} />
-        Thử nhân vật Meshy (bản thử)
-      </label>
-      {tryPreset && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
-          <label className="field">
-            Nhân vật{" "}
-            <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-              <option value="male_01">Nam 1 (đổi màu được)</option>
-              <option value="male_02">Nam 2</option>
-              <option value="female_01">Nữ 1</option>
-              <option value="female_02">Nữ 2</option>
-            </select>
-          </label>
+    <AuthShell title={first ? "Chọn nhân vật" : "Đổi nhân vật"} subtitle="Chọn nhân vật và màu áo, quần, tóc." footer={null}>
+      <Preview preset={{ id: look.preset, colors: look.colors, clip }} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+        {list.map(([code, p]) => (
+          <button key={code} type="button" className={code === look.preset ? "btn btn-primary" : "btn"} onClick={() => pick(code)}>
+            {p.name}
+            {locked(code) ? ` · ${locked(code)}` : ""}
+          </button>
+        ))}
+      </div>
+      {def?.recolor ? (
+        <div style={{ display: "flex", gap: 14, marginTop: 12 }}>
           {(["top", "bottom", "hair"] as const).map((k) => (
             <label key={k} className="field">
               {{ top: "Áo", bottom: "Quần", hair: "Tóc" }[k]}{" "}
-              <input type="color" value={presetColors[k]} onChange={(e) => setPresetColors({ ...presetColors, [k]: e.target.value })} />
+              <input type="color" value={look.colors[k]} onChange={(e) => setLook({ ...look, colors: { ...look.colors, [k]: e.target.value } })} />
             </label>
           ))}
-          {["idle", "walk", "run", "watering", "digging", "planting", "pick_fruit", "waving", "jumping", "vault", "run_to_walk", "sit"].map((c) => (
-            <button key={c} type="button" className={c === clip ? "btn btn-primary" : "btn"} onClick={() => setClip(c)}>
-              {c}
-            </button>
-          ))}
+        </div>
+      ) : (
+        <p style={{ marginTop: 12 }}>Nhân vật này giữ màu trang phục gốc.</p>
+      )}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+        {(["idle", "walk", "run", "waving", "jumping"] as const).map((c) => (
+          <button key={c} type="button" className={c === clip ? "btn btn-primary" : "btn"} onClick={() => setClip(c)}>
+            {{ idle: "Đứng", walk: "Đi", run: "Chạy", waving: "Vẫy tay", jumping: "Nhảy" }[c]}
+          </button>
+        ))}
+      </div>
+      {switching && (cfg.change.costXu > 0 || cfg.change.cooldownSec > 0) && (
+        <p style={{ marginTop: 10 }}>
+          Đổi nhân vật{cfg.change.costXu > 0 ? ` tốn ${cfg.change.costXu.toLocaleString("vi-VN")} Xu` : ""}
+          {cfg.change.cooldownSec > 0 ? `, sau đó chờ ${Math.round(cfg.change.cooldownSec / 3600)} giờ mới đổi tiếp được` : ""}.
+        </p>
+      )}
+      {error && (
+        <div className="alert" role="alert" style={{ marginTop: 10 }}>
+          {error}
         </div>
       )}
-      <form
-        onSubmit={submit}
-        style={{ display: "grid", gap: 14, marginTop: 16 }}
-      >
-        <label className="field">
-          Giới tính
-          <select
-            value={appearance.gender}
-            onChange={(e) =>
-              setAppearance({
-                ...appearance,
-                gender: e.target.value === "female" ? "female" : "male",
-              })
-            }
-          >
-            <option value="male">Nam</option>
-            <option value="female">Nữ</option>
-          </select>
-        </label>
-        <label className="field">
-          Màu da{" "}
-          <input
-            type="color"
-            value={appearance.skin}
-            onChange={(e) =>
-              setAppearance({ ...appearance, skin: e.target.value })
-            }
-          />
-        </label>
-        <label className="field">
-          Kiểu tóc
-          <select
-            value={appearance.hair}
-            onChange={(e) => {
-              const hair = e.target.value;
-              if (hair === "short" || hair === "bob" || hair === "long")
-                setAppearance({ ...appearance, hair });
-            }}
-          >
-            <option value="short">Ngắn</option>
-            <option value="bob">Tóc bob</option>
-            <option value="long">Dài</option>
-          </select>
-        </label>
-        <label className="field">
-          Màu tóc{" "}
-          <input
-            type="color"
-            value={appearance.hairColor}
-            onChange={(e) =>
-              setAppearance({ ...appearance, hairColor: e.target.value })
-            }
-          />
-        </label>
-        <p>Bộ đồ khởi đầu đã được chọn cho bạn.</p>
-        {error && (
-          <div className="alert" role="alert">
-            {error}
-          </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        {lock && def && level >= def.unlockLevel ? (
+          <button className="btn btn-primary" type="button" disabled={busy} onClick={buy}>
+            Mua {def.name} · {lock}
+          </button>
+        ) : (
+          <button className="btn btn-primary" type="button" disabled={busy || !!lock || !me} onClick={save}>
+            {busy ? "Đang lưu…" : first ? "Bắt đầu" : "Lưu"}
+          </button>
         )}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? "Đang lưu…" : "Bắt đầu"}
-        </button>
-      </form>
+        {!first && (
+          <button className="btn" type="button" onClick={() => router.replace("/play")}>
+            Quay lại
+          </button>
+        )}
+      </div>
     </AuthShell>
   );
 }

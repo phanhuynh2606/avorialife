@@ -1,3 +1,4 @@
+import { CHARACTERS_CONFIG } from "./characters";
 import type { EnergyConfig, GameplayConfig } from "./config";
 import { parseConfigPayload } from "./config";
 import {
@@ -798,6 +799,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     ],
   },
   chat: parseConfigPayload("chat", CHAT_CONFIG),
+  characters: CHARACTERS_CONFIG,
 };
 export * from "./world";
 export * from "./chat";
@@ -807,6 +809,7 @@ export * from "./side-quests";
 export * from "./decor";
 
 export * from "./outfit";
+export * from "./characters";
 export * from "./farm-npcs";
 export * from "./tutorial";
 

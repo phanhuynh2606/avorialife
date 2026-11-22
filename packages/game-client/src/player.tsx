@@ -5,7 +5,9 @@
 import { DECOR_BLOCKS } from "./decor";
 import { barnFoot } from "./barns";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Avatar, type AvatarClip } from "./avatar";
+import { type AvatarClip } from "./avatar";
+import { PresetAvatar } from "./presetAvatar";
+import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
@@ -18,6 +20,7 @@ import {
   vehicleSpeed,
   isWalkable,
   findCityRoute,
+  CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
 } from "@avoria/game-config";
@@ -26,8 +29,6 @@ export { BicycleMesh };
 import {
   Character,
   SAMPLE_LOOKS,
-  type Appearance,
-  type Outfit,
 } from "./character";
 import {
   FARM,
@@ -419,8 +420,7 @@ const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
 /** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
 export function PlayerController({
-  appearance,
-  outfit,
+  character,
   houseLevel = 1,
   bridge,
   mode = "farm",
@@ -431,8 +431,8 @@ export function PlayerController({
   autoRide = false,
   selfPlayerId,
 }: {
-  appearance?: Appearance;
-  outfit?: Outfit;
+  /** Nhân vật chọn sẵn + màu (GET /characters/me); chưa tải xong thì hiện nhân vật mẫu */
+  character?: CharacterLook;
   houseLevel?: number;
   bridge?: GameBridge;
   mode?: "farm" | "city";
@@ -1087,7 +1087,6 @@ export function PlayerController({
     }
   };
 
-  const app = appearance ?? look.appearance;
   // shortcut: giữ tư thế idle khi đạp xe, thay khi có clip đạp xe
   const act: AvatarClip = riding
     ? "driving"
@@ -1121,8 +1120,8 @@ export function PlayerController({
           <Suspense
             fallback={
               <Character
-                appearance={app}
-                outfit={outfit ?? look.outfit}
+                appearance={look.appearance}
+                outfit={look.outfit}
                 action={
                   riding
                     ? "sit"
@@ -1138,12 +1137,11 @@ export function PlayerController({
               />
             }
           >
-            <Avatar
+            <PresetAvatar
+              preset={character?.preset}
+              colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               clip={act}
               nonce={oneShot?.n}
-              face={app.gender}
-              hair={app.hairColor}
-              outfit={outfit ?? look.outfit}
               timeScale={city && moving && !riding ? 0.9 : 1}
               onFinished={() => setOneShot(null)}
             />

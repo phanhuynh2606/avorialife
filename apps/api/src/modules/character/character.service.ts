@@ -2,14 +2,11 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   Optional,
 } from "@nestjs/common";
-import { PrismaClient } from "@avoria/database";
-import {
-  Outfit,
-  OutfitSchema,
-  UpdateCharacterAppearance,
-} from "@avoria/contracts";
+import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import type { CharacterLook } from "@avoria/contracts";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -18,10 +15,17 @@ import {
   getGameDayStart,
   getRequiredXpForLevel,
   isDirty,
-  DEFAULT_OUTFIT,
-  OUTFIT_CATALOG,
-  outfitFromEquipment,
+  type CharacterColors,
+  type CharactersConfig,
 } from "@avoria/game-config";
+
+type Colors = Record<string, CharacterColors>;
+
+/** Nhân vật + màu đang dùng; màu chưa chọn thì lấy màu mặc định của nhân vật trong config. */
+export function lookOf(c: { preset: string; colors: Prisma.JsonValue }, cfg: CharactersConfig): CharacterLook {
+  const preset = cfg.presets[c.preset] ? c.preset : cfg.defaultPreset;
+  return { preset, colors: (c.colors as Colors | null)?.[preset] ?? cfg.presets[preset]!.defaultColors };
+}
 
 @Injectable()
 export class CharacterService {
@@ -42,7 +46,7 @@ export class CharacterService {
     const player = await this.prisma.player.findUnique({
       where: { id: playerId },
       include: {
-        character: { include: { equipment: true } },
+        character: true,
         wallet: true,
         home: true,
         guardDog: { select: { playerId: true } },
@@ -60,7 +64,8 @@ export class CharacterService {
     player.energy = getEffectiveEnergy(player, energyCfg).newEnergy;
     const { needs } = energyCfg;
 
-    const { equipment, ...character } = player.character ?? { equipment: [] };
+    const chars = (await this.config.get("characters")).data;
+    const owned = await this.prisma.playerPreset.findMany({ where: { playerId }, select: { preset: true } });
 
     return {
       player: {
@@ -100,17 +105,10 @@ export class CharacterService {
       },
       character: player.character
         ? {
-            ...character,
-            appearance: player.character.appearanceSetAt
-              ? {
-                  gender:
-                    player.character.gender === "FEMALE" ? "female" : "male",
-                  skin: player.character.skinTone,
-                  hair: player.character.hairStyle,
-                  hairColor: player.character.hairColor,
-                }
-              : null,
-            outfit: this.toOutfit(equipment),
+            ...lookOf(player.character, chars),
+            // null = chưa qua màn chọn nhân vật
+            appearanceSetAt: player.character.appearanceSetAt,
+            owned: owned.map((r) => r.preset),
           }
         : null,
       wallet: player.wallet
@@ -124,45 +122,59 @@ export class CharacterService {
   }
 
   /**
-   * Cập nhật tùy biến ngoại hình cho nhân vật của người chơi.
+   * Chọn nhân vật + màu. Lần đầu (màn tạo nhân vật) miễn phí; đổi nhân vật về sau theo luật change (Xu, thời gian chờ).
+   * Nhân vật tính phí phải mua trước (buyPreset).
    */
-  public async updateAppearance(
-    playerId: string,
-    data: UpdateCharacterAppearance,
-  ) {
+  public async setLook(playerId: string, look: CharacterLook, now = new Date()) {
+    const cfg = (await this.config.get("characters")).data;
+    const def = cfg.presets[look.preset];
+    if (!def) throw new BadRequestException("Không có nhân vật này");
     return this.prisma.$transaction(async (tx) => {
-      // Giữ thời điểm tạo đầu tiên khi người chơi sửa ngoại hình sau này.
-      await tx.character.updateMany({
-        where: { playerId, appearanceSetAt: null },
-        data: { appearanceSetAt: new Date() },
-      });
-      const character = await tx.character.update({
+      const player = await lockPlayer(tx, playerId);
+      const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
+      const first = !c.appearanceSetAt;
+      const switching = !first && c.preset !== look.preset;
+      if (c.preset !== look.preset || first) {
+        if (!def.enabled) throw new BadRequestException(`${def.name} hiện không mở`);
+        if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
+        if (def.priceXu > 0 && !(await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset: look.preset } } })))
+          throw new BadRequestException(`Bạn chưa mua ${def.name}`);
+      }
+      if (switching) {
+        const wait = c.presetChangedAt ? c.presetChangedAt.getTime() + cfg.change.cooldownSec * 1000 - now.getTime() : 0;
+        if (wait > 0) throw new ConflictException(`Chờ ${Math.ceil(wait / 60000)} phút nữa mới đổi được nhân vật`);
+        if (cfg.change.costXu > 0)
+          await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(cfg.change.costXu) }], "SHOP_BUY",
+            { type: "preset_change", id: look.preset }, `preset-change:${playerId}:${now.getTime()}`);
+      }
+      // "Áo mới ra phố" (S06): đổi màu/nhân vật sau lần chọn đầu
+      if (!first) await this.quest?.track(playerId, "fashion_buy", 1, undefined, tx);
+      // màu chỉ lưu khi nhân vật đổi màu được; nhớ riêng từng nhân vật
+      const colors = { ...((c.colors as Colors | null) ?? {}), ...(def.recolor && { [look.preset]: look.colors }) };
+      const updated = await tx.character.update({
         where: { playerId },
-        data: {
-          gender: data.gender === "female" ? "FEMALE" : "MALE",
-          skinTone: data.skin,
-          hairStyle: data.hair,
-          hairColor: data.hairColor,
-        },
+        data: { preset: look.preset, colors, appearanceSetAt: c.appearanceSetAt ?? now, ...(switching && { presetChangedAt: now }) },
       });
-      // Chỉ thêm slot còn thiếu để không ghi đè đồ đã chọn.
-      await tx.characterEquipment.createMany({
-        skipDuplicates: true,
-        data: Object.entries(DEFAULT_OUTFIT).map(([slot, part]) => ({
-          characterId: character.id,
-          slot,
-          itemCode: `${slot}_${part.style}`,
-          color: part.color,
-        })),
-      });
-      return character;
+      return lookOf(updated, cfg);
     });
   }
 
-  private toOutfit(
-    equipment: { slot: string; itemCode: string; color: string }[],
-  ): Outfit {
-    return OutfitSchema.parse(outfitFromEquipment(equipment));
+  /** Mua nhân vật tính phí 1 lần; khoá sổ tiền theo người chơi + nhân vật nên bấm lại không trừ 2 lần. */
+  public async buyPreset(playerId: string, preset: string) {
+    const cfg = (await this.config.get("characters")).data;
+    const def = cfg.presets[preset];
+    if (!def || !def.enabled) throw new BadRequestException("Không có nhân vật này");
+    if (def.priceXu <= 0) throw new BadRequestException(`${def.name} miễn phí, chọn luôn được`);
+    return this.prisma.$transaction(async (tx) => {
+      const player = await lockPlayer(tx, playerId);
+      if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
+      if (await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset } } }))
+        throw new ConflictException(`Bạn đã có ${def.name} rồi`);
+      const wallet = await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(def.priceXu) }], "SHOP_BUY",
+        { type: "preset", id: preset }, `preset:${playerId}:${preset}`);
+      await tx.playerPreset.create({ data: { playerId, preset } });
+      return { preset, remainingGold: Number(wallet.gold) };
+    });
   }
 
   /** Tắm ở vườn: Sạch sẽ về đầy, miễn phí, không giới hạn lượt; nhà tắm thêm Tâm trạng (sự kiện bath, giới hạn lượt/ngày theo config). */
@@ -175,34 +187,6 @@ export class CharacterService {
       await tx.player.update({ where: { id: playerId }, data: { clean: needs.max } });
       if (spot === "bath") await this.quest?.track(playerId, "bath", 1, undefined, tx);
       return { clean: needs.max };
-    });
-  }
-
-  public async updateOutfit(playerId: string, outfit: Outfit) {
-    const equipment = Object.entries(outfit).map(([slot, part]) => {
-      const item = OUTFIT_CATALOG.find(
-        (candidate) =>
-          candidate.slot === slot &&
-          candidate.style === part.style &&
-          candidate.colors.includes(part.color),
-      );
-      if (!item)
-        throw new BadRequestException("Trang phục hoặc màu không được phép");
-      return { slot, itemCode: item.itemCode, color: part.color };
-    });
-    return this.prisma.$transaction(async (tx) => {
-      const character = await tx.character.findUniqueOrThrow({
-        where: { playerId },
-      });
-      await tx.characterEquipment.deleteMany({
-        where: { characterId: character.id },
-      });
-      await tx.characterEquipment.createMany({
-        data: equipment.map((item) => ({ ...item, characterId: character.id })),
-      });
-      // Trang phục khởi đầu miễn phí nên "mua đồ" = thay bộ mới (S06 "Áo mới ra phố", nguồn Tâm trạng)
-      await this.quest?.track(playerId, "fashion_buy", 1, undefined, tx);
-      return outfit;
     });
   }
 }

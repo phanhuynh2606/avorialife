@@ -4,6 +4,7 @@
 // =============================================================
 import { z } from "zod";
 import { NEEDS_CONFIG } from "./needs";
+import { CharactersSchema } from "./characters";
 import {
   QUEST_EVENTS,
   STORY_QUESTS,
@@ -643,6 +644,7 @@ export const CONFIG_SCHEMAS = {
   trees: TreesSchema,
   market: MarketSchema,
   chat: ChatSchema,
+  characters: CharactersSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

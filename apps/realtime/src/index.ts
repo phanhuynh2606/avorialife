@@ -2,7 +2,7 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
-import { outfitFromEquipment, type VehicleKind } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, type VehicleKind } from "@avoria/game-config";
 import type { RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
@@ -87,11 +87,13 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const c = await db.character.findUnique({
         where: { playerId },
-        select: { gender: true, hairColor: true, equipment: { select: { slot: true, itemCode: true, color: true } } },
+        select: { preset: true, colors: true },
       });
-      return c
-        ? { gender: c.gender === "FEMALE" ? "female" : "male", hairColor: c.hairColor, outfit: outfitFromEquipment(c.equipment) as RealtimeLook["outfit"] }
-        : null;
+      if (!c) return null;
+      // ponytail: màu mặc định lấy từ config trong code, không đọc bản Admin đã publish; chỉ lệch khi Admin sửa defaultColors
+      const def = CHARACTERS_CONFIG.presets[c.preset] ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!;
+      const colors = (c.colors as Record<string, RealtimeLook["colors"]> | null)?.[c.preset] ?? def.defaultColors;
+      return { preset: c.preset, colors };
     },
   },
   vehicles: {

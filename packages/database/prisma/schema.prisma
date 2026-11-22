@@ -88,6 +88,7 @@ model Player {
 
   // Ownership Invariants: Player owns Character, Wallet, Inventory, Home
   character          Character?
+  presets            PlayerPreset[]
   wallet             Wallet?
   inventoryItems     InventoryItem[]
   home               Home?
@@ -139,38 +140,32 @@ model CharacterLocationCheckpoint {
 // -------------------------------------------------------------
 // 3. Character — Appearance & Equipment State (1:1 with Player in MVP)
 // -------------------------------------------------------------
-enum Gender {
-  MALE
-  FEMALE
-  UNSPECIFIED
-}
-
 model Character {
-  id             String   @id @default(uuid())
-  playerId       String   @unique @map("player_id")
-  player         Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  gender         Gender   @default(UNSPECIFIED)
-  skinTone       String   @default("default") @map("skin_tone")
-  hairStyle      String   @default("default") @map("hair_style")
-  hairColor      String   @default("default") @map("hair_color")
-  faceExpression String   @default("default") @map("face_expression")
+  id        String   @id @default(uuid())
+  playerId  String   @unique @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  // Nhân vật chọn sẵn đang dùng (mã trong config domain "characters")
+  preset    String   @default("male_01") @db.VarChar(32)
+  // Màu áo/quần/tóc nhớ riêng từng nhân vật: { "<preset>": { top, bottom, hair } }
+  colors    Json     @default("{}")
   appearanceSetAt DateTime? @map("appearance_set_at") @db.Timestamptz(3)
-  equipment CharacterEquipment[]
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  // Lần đổi nhân vật gần nhất, để tính thời gian chờ đổi (config change.cooldownSec)
+  presetChangedAt DateTime? @map("preset_changed_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("characters")
 }
 
-model CharacterEquipment {
-  characterId String @map("character_id")
-  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  slot String @db.VarChar(16)
-  itemCode String @map("item_code") @db.VarChar(64)
-  color String @db.VarChar(7)
+// Nhân vật tính phí đã mua (nhân vật miễn phí không cần dòng ở đây)
+model PlayerPreset {
+  playerId   String   @map("player_id")
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  preset     String   @db.VarChar(32)
+  acquiredAt DateTime @default(now()) @map("acquired_at") @db.Timestamptz(3)
 
-  @@id([characterId, slot])
-  @@map("character_equipment")
+  @@id([playerId, preset])
+  @@map("player_presets")
 }
 
 // -------------------------------------------------------------

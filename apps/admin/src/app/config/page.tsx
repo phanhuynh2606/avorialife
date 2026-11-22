@@ -26,6 +26,7 @@ import {
   useTableSort,
 } from "../../components/ui";
 import { Check, RotateCcw, Upload, Shield, Edit3 } from "lucide-react";
+import { CharactersEditor } from "./CharactersEditor";
 
 const DOMAIN_OPTIONS: {
   id: ConfigDomain;
@@ -33,6 +34,12 @@ const DOMAIN_OPTIONS: {
   icon: string;
   desc: string;
 }[] = [
+  {
+    id: "characters",
+    label: "Nhân vật",
+    icon: "🧍",
+    desc: "Nhân vật chọn sẵn: giá, cấp mở, bật/tắt, luật đổi",
+  },
   {
     id: "crops",
     label: "Cây trồng",
@@ -1563,6 +1570,8 @@ export default function ConfigManagementPage() {
                 </Table>
               </div>
             )}
+
+            {activeDomain === "characters" && <CharactersEditor />}
 
             {/* CÁC DOMAIN CÒN LẠI: SHOP, QUEST, COOKING */}
             {["shop", "quest", "cooking"].includes(activeDomain) && (

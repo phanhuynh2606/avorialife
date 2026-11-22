@@ -1,4 +1,4 @@
-import { RegisterRequest, CharacterAppearance } from "@avoria/contracts";
+import { RegisterRequest } from "@avoria/contracts";
 import { DomainError } from "@avoria/shared";
 import { STARTING_STATE } from "@avoria/game-config";
 import { FarmPlotEntity } from "./farming";
@@ -32,11 +32,7 @@ export interface PlayerEntity {
 export interface CharacterEntity {
   id: string;
   playerId: string;
-  gender: "MALE" | "FEMALE" | "UNSPECIFIED";
-  skinTone: string;
-  hairStyle: string;
-  hairColor: string;
-  faceExpression: string;
+  preset: string;
 }
 
 export interface WalletEntity {
@@ -97,13 +93,8 @@ export interface CreatePlayerData {
     maxEnergy: number;
     reputation: number;
   };
-  character: {
-    gender: "MALE" | "FEMALE" | "UNSPECIFIED";
-    skinTone: string;
-    hairStyle: string;
-    hairColor: string;
-    faceExpression: string;
-  };
+  // Nhân vật nhận preset mặc định (DB), người chơi chọn ở màn tạo nhân vật
+  character: Record<string, never>;
   wallet: {
     initialGold: bigint;
     initialGems: number;
@@ -140,7 +131,6 @@ export interface PasswordHasher {
 // =============================================================
 export interface RegisterPlayerCommand {
   request: RegisterRequest;
-  characterAppearance?: Partial<CharacterAppearance>;
 }
 
 export class ConflictError extends DomainError {
@@ -202,8 +192,6 @@ export class RegisterPlayerUseCase {
     const passwordHash = await this.hasher.hash(password);
 
     // 4. Chuẩn bị thông số khởi tạo theo quy chuẩn MVP Avoria Life
-    const appearance = command.characterAppearance || {};
-
     const createPayload: CreatePlayerData = {
       account: {
         email: normalizedEmail,
@@ -218,13 +206,7 @@ export class RegisterPlayerUseCase {
         maxEnergy: STARTING_STATE.ENERGY,
         reputation: 0,
       },
-      character: {
-        gender: appearance.gender || "UNSPECIFIED",
-        skinTone: appearance.skinTone || "default",
-        hairStyle: appearance.hairStyle || "default",
-        hairColor: appearance.hairColor || "default",
-        faceExpression: appearance.faceExpression || "default",
-      },
+      character: {},
       wallet: {
         initialGold: BigInt(STARTING_STATE.GOLD),
         initialGems: STARTING_STATE.GEMS,

@@ -1,9 +1,9 @@
-import { Controller, Get, Patch, Post, Put, Body, UseGuards } from "@nestjs/common";
+import { Controller, Get, Post, Put, Body, UseGuards } from "@nestjs/common";
 import {
-  Outfit,
-  OutfitSchema,
-  UpdateCharacterAppearance,
-  UpdateCharacterAppearanceSchema,
+  CharacterLook,
+  CharacterLookSchema,
+  BuyPreset,
+  BuyPresetSchema,
   ApiRoutes,
   WashRequest,
   WashRequestSchema,
@@ -24,20 +24,20 @@ export class CharacterController {
     return await this.characterService.getMyProfile(user.playerId);
   }
 
-  @Patch(ApiRoutes.CHARACTERS.ME_APPEARANCE)
-  public async updateAppearance(
+  @Put(ApiRoutes.CHARACTERS.ME_LOOK)
+  public async setLook(
     @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(UpdateCharacterAppearanceSchema))
-    body: UpdateCharacterAppearance,
+    @Body(new ZodValidationPipe(CharacterLookSchema)) body: CharacterLook,
   ) {
-    return await this.characterService.updateAppearance(user.playerId, body);
+    return this.characterService.setLook(user.playerId, body);
   }
-  @Put(ApiRoutes.CHARACTERS.ME_OUTFIT)
-  public async updateOutfit(
+
+  @Post(ApiRoutes.CHARACTERS.ME_PRESET_BUY)
+  public async buyPreset(
     @CurrentUser() user: JwtPayload,
-    @Body(new ZodValidationPipe(OutfitSchema)) body: Outfit,
+    @Body(new ZodValidationPipe(BuyPresetSchema)) body: BuyPreset,
   ) {
-    return this.characterService.updateOutfit(user.playerId, body);
+    return this.characterService.buyPreset(user.playerId, body.preset);
   }
 
   @Post(ApiRoutes.CHARACTERS.ME_WASH)

@@ -5,6 +5,8 @@ import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
+import { CHARACTERS_CONFIG } from "@avoria/game-config";
+import { useClipPlayback } from "./avatar";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = 1.6;
@@ -35,19 +37,19 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
 const DIR = "/models/characters";
-/** Nhân vật đã có mask đổi màu; chưa có thì giữ màu gốc. */
-const HAS_MASK = new Set<string>(["male_01"]);
+type Play = { clip?: string; nonce?: number; timeScale?: number; onFinished?: () => void };
 
-export function PresetAvatar({ preset = "male_02", colors, clip = "idle" }: { preset?: string; colors: PresetColors; clip?: string }) {
-  return HAS_MASK.has(preset) ? <MaskedPreset preset={preset} colors={colors} clip={clip} /> : <Preset preset={preset} clip={clip} />;
+export function PresetAvatar({ preset = "male_01", colors, ...play }: { preset?: string; colors: PresetColors } & Play) {
+  // có mask (<code>_mask.png) mới đổi màu được: theo cờ recolor của nhân vật (đi kèm file, không chỉnh ở Admin)
+  return CHARACTERS_CONFIG.presets[preset]?.recolor ? <MaskedPreset preset={preset} colors={colors} {...play} /> : <Preset preset={preset} {...play} />;
 }
 
-function MaskedPreset({ preset, colors, clip }: { preset: string; colors: PresetColors; clip: string }) {
+function MaskedPreset({ preset, colors, ...play }: { preset: string; colors: PresetColors } & Play) {
   const mask = useTexture(`${DIR}/${preset}_mask.png`);
-  return <Preset preset={preset} clip={clip} mask={mask} colors={colors} />;
+  return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
 }
 
-function Preset({ preset, clip, mask, colors }: { preset: string; clip: string; mask?: THREE.Texture; colors?: PresetColors }) {
+function Preset({ preset, clip = "idle", nonce, timeScale, onFinished, mask, colors }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(`${DIR}/${preset}.glb`);
   const { animations } = useGLTF(`${DIR}/anims.glb`);
   const model = useMemo(() => clone(scene), [scene]);
@@ -126,12 +128,8 @@ function Preset({ preset, clip, mask, colors }: { preset: string; clip: string; 
       return c;
     });
   }, [animations]);
-  const { actions } = useAnimations(clips, model);
-  useEffect(() => {
-    const a = actions[clip] ?? Object.values(actions)[0];
-    a?.reset().fadeIn(0.2).play();
-    return () => void a?.fadeOut(0.2);
-  }, [clip, actions]);
+  const { actions, mixer } = useAnimations(clips, model);
+  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale);
 
   return <primitive object={model} />;
 }
