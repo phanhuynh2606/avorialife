@@ -163,7 +163,17 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
         botWeights: [0, 1, 12, 130, 1600, 100000],
       },
     },
-    oanquan: { ...boardGame, name: "Ô Ăn Quan", opts: { non: false } },
+    oanquan: {
+      ...boardGame,
+      name: "Ô Ăn Quan",
+      opts: {
+        non: false,
+        pitsPerSide: 5,
+        seedsPerPit: 5,
+        quanValue: 10,
+        minQuanSeeds: 5,
+      },
+    },
     cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60, opts: { maxPlies: 300, repeatDraw: 3 } },
     covua: { ...boardGame, name: "Cờ Vua", turnSec: 60, opts: { maxPlies: 400, repeatDraw: 3, fiftyMove: 100 } },
     cothu: { ...boardGame, name: "Cờ Thú" },
