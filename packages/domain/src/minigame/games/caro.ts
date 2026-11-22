@@ -1,15 +1,41 @@
-import { MINIGAME_CONFIG } from "@avoria/game-config";
+import { z } from "zod";
 import type { GameResult, MinigameDefinition } from "../types";
 
-interface CaroOpts {
-  size: number;
-  block: boolean;
-}
+const positiveInt = z.number().int().safe().positive();
+const CaroOptsSchema = z
+  .object({
+    size: positiveInt,
+    minSize: positiveInt,
+    maxSize: positiveInt,
+    block: z.boolean(),
+    winLength: positiveInt,
+    botRadius: positiveInt,
+    botTopMoves: positiveInt,
+    botWeights: z.array(z.number().int().safe().nonnegative()),
+  })
+  .refine(({ minSize, size, maxSize }) => minSize <= size && size <= maxSize, {
+    path: ["size"],
+    message: "Kích thước bàn Caro nằm ngoài giới hạn",
+  })
+  .refine(({ winLength, size }) => winLength <= size, {
+    path: ["winLength"],
+    message: "Chuỗi thắng Caro phải vừa trong bàn",
+  })
+  .refine(({ winLength, botWeights }) => botWeights.length === winLength + 1, {
+    path: ["botWeights"],
+    message: "Bảng điểm bot phải đủ trọng số từ 0 đến độ dài chuỗi thắng",
+  });
+
+type CaroOpts = z.infer<typeof CaroOptsSchema>;
 
 type PlayerSeat = 0 | 1;
 type Cell = PlayerSeat | null;
 
-interface CaroView extends CaroOpts {
+interface CaroView extends Omit<
+  CaroOpts,
+  "minSize" | "maxSize" | "botWeights"
+> {
+  botWeights: readonly number[];
   board: readonly Cell[];
   lastMove: number | null;
 }
@@ -19,7 +45,6 @@ interface CaroState extends CaroView {
   outcome: GameResult | null;
 }
 
-const DEFAULTS = MINIGAME_CONFIG.games.caro.opts;
 const DIRECTIONS = [
   [0, 1],
   [1, 0],
@@ -30,26 +55,6 @@ const DIRECTIONS = [
 function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
-
-function readRules() {
-  const { minSize, maxSize, winLength, botRadius, botTopMoves, botWeights } =
-    DEFAULTS;
-  if (
-    !isInteger(minSize) ||
-    !isInteger(maxSize) ||
-    !isInteger(winLength) ||
-    !isInteger(botRadius) ||
-    !isInteger(botTopMoves) ||
-    !Array.isArray(botWeights) ||
-    !botWeights.every(isInteger) ||
-    botWeights.length !== winLength + 1
-  ) {
-    throw new Error("Cấu hình luật Caro không hợp lệ");
-  }
-  return { minSize, maxSize, winLength, botRadius, botTopMoves, botWeights };
-}
-
-const RULES = readRules();
 
 function otherSeat(seat: PlayerSeat): PlayerSeat {
   return seat === 0 ? 1 : 0;
@@ -88,9 +93,8 @@ function lineLengths(
   });
 }
 
-function candidates({ board, size }: CaroView): number[] {
+function candidates({ board, size, botRadius }: CaroView): number[] {
   const nearby = new Set<number>();
-  const { botRadius } = RULES;
   board.forEach((cell, index) => {
     if (cell === null) return;
     const { row, col } = moveAt(size, index);
@@ -120,10 +124,10 @@ function score(view: CaroView, index: number, seat: PlayerSeat) {
   const attack = lineLengths(view, index, seat);
   const defense = lineLengths(view, index, otherSeat(seat));
   const value = [...attack, ...defense].reduce(
-    (sum, length) => sum + (RULES.botWeights[length] ?? 0),
+    (sum, length) => sum + (view.botWeights[length] ?? 0),
     0,
   );
-  return { win: attack.includes(RULES.winLength), value };
+  return { win: attack.includes(view.winLength), value };
 }
 
 function bestReply(view: CaroView, index: number, seat: PlayerSeat): number {
@@ -140,28 +144,23 @@ function bestReply(view: CaroView, index: number, seat: PlayerSeat): number {
 export const caroGame: MinigameDefinition<CaroState, CaroView, CaroOpts> = {
   code: "caro",
   parseOpts(raw) {
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-      throw new Error("Tùy chọn Caro phải là một đối tượng");
-    }
-    const size = "size" in raw ? raw.size : DEFAULTS.size;
-    const block = "block" in raw ? raw.block : DEFAULTS.block;
-    if (
-      !isInteger(size) ||
-      size < RULES.minSize ||
-      size > RULES.maxSize ||
-      typeof block !== "boolean"
-    ) {
-      throw new Error("Kích thước bàn hoặc tùy chọn chặn hai đầu không hợp lệ");
-    }
-    return { size, block };
+    return CaroOptsSchema.parse(raw);
   },
-  create(seatCount, opts) {
-    if (seatCount !== MINIGAME_CONFIG.games.caro.players[0]) {
+  create(
+    seatCount,
+    { size, block, winLength, botRadius, botTopMoves, botWeights },
+  ) {
+    if (seatCount !== 2) {
       throw new Error("Số ghế không hợp lệ cho bàn Caro");
     }
     return {
-      ...opts,
-      board: Array.from({ length: opts.size ** 2 }, () => null),
+      size,
+      block,
+      winLength,
+      botRadius,
+      botTopMoves,
+      botWeights,
+      board: Array.from({ length: size ** 2 }, () => null),
       turn: 0,
       lastMove: null,
       outcome: null,
@@ -191,15 +190,33 @@ export const caroGame: MinigameDefinition<CaroState, CaroView, CaroOpts> = {
     const board = [...state.board];
     board[index] = seat;
     const next = { ...state, board, lastMove: index, turn: otherSeat(seat) };
-    if (lineLengths(next, index, seat).includes(RULES.winLength)) {
+    if (lineLengths(next, index, seat).includes(next.winLength)) {
       next.outcome = { winners: [seat], draw: false };
     } else if (!board.includes(null)) {
       next.outcome = { winners: [], draw: true };
     }
     return { ok: true, state: next };
   },
-  view({ size, block, board, lastMove }) {
-    return { size, block, board, lastMove };
+  view({
+    size,
+    block,
+    winLength,
+    botRadius,
+    botTopMoves,
+    botWeights,
+    board,
+    lastMove,
+  }) {
+    return {
+      size,
+      block,
+      winLength,
+      botRadius,
+      botTopMoves,
+      botWeights,
+      board,
+      lastMove,
+    };
   },
   actors: (state) => (state.outcome ? [] : [state.turn]),
   result: (state) => state.outcome,
@@ -212,7 +229,7 @@ export const caroGame: MinigameDefinition<CaroState, CaroView, CaroOpts> = {
       return { index, win, value: value - reply };
     });
     ranked.sort((a, b) => Number(b.win) - Number(a.win) || b.value - a.value);
-    const pool = level === 1 ? Math.min(RULES.botTopMoves, ranked.length) : 1;
+    const pool = level === 1 ? Math.min(view.botTopMoves, ranked.length) : 1;
     const move = ranked[level === 1 ? Math.floor(rng() * pool) : 0];
     return move === undefined ? null : moveAt(view.size, move.index);
   },
