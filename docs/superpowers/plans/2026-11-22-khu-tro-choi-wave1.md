@@ -59,7 +59,7 @@ Bắt đầu: `git checkout trochoi-claude`, `pnpm install`, copy `.env` vào g�
 
 **B. Game còn thiếu**
 - [ ] B1. Task 10 Cờ Cá Ngựa — `games/cangua.ts` + test + `boards/cangua.tsx`; opts đã có sẵn trong config (`fun, dice, moveMode, exit2, exit1, noJump, homeRule, dblUp, dblHalf, winRule, triple, playOn`). Thêm `presets`: `truyen_thong` (`fun:false`) / `vui_nhon` (`fun:true`: ô an toàn + cổng dịch chuyển +14), `defaultPreset: "truyen_thong"`. Parse toàn bộ opts bằng zod trong `parseOpts` — **không import `MINIGAME_CONFIG` trong file game**. Đăng ký `registry.ts`, `boards/index.ts`, bật `enabled`.
-- [ ] B2. Task 12 Bầu Cua — `games/baucua.ts` + test + `boards/baucua.tsx` theo bảng Task 12 (chip ảo `economy.free_chips.startChips`? — dùng opts riêng `startChips: 100`, mệnh giá `[5,10,20,50]`, `rounds: 10`, cứu trợ 20). Cùng quy tắc parseOpts/đăng ký/bật như B1.
+- [ ] B2. Task 12 Bầu Cua — `games/baucua.ts` + test + `boards/baucua.tsx` theo bảng Task 12 (chip ảo trong ván, opts riêng: `startChips: 100`, mệnh giá `[5,10,20,50]`, `rounds: 10`, cháy túi cứu trợ 20 — theo Notion mục 4 #13). Cùng quy tắc parseOpts/đăng ký/bật như B1.
 - [ ] B3. Tiến Lên: thêm 3 trường hợp tới trắng còn thiếu (đối chiếu BGVN `toiTrang` 7 trường hợp) + `thoiHang` (thối heo/hàng tính vào `result.ranks`/điểm phạt). Test từng trường hợp.
 
 **C. Chạy thử thật (Task 15 bước 4)**
