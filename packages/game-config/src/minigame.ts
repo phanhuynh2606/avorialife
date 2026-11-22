@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MinigameConfig } from "./config";
+import { TYPHU_OPTS } from "./minigame-typhu";
 
 export const MINIGAME_CODES = [
   "caro",
@@ -201,6 +202,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       venues: ["khu_tro_choi"],
       players: [2, 6],
       turnSec: 60,
+      opts: TYPHU_OPTS,
     },
   },
 } satisfies MinigameConfig);
