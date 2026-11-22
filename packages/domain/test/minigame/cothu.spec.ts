@@ -1,3 +1,4 @@
+import { MINIGAME_CONFIG } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 
 import { cothuGame } from "../../src/minigame/games/cothu";
@@ -5,15 +6,21 @@ import { playToEnd, seededRng } from "../../src/minigame/testing";
 import type { BotLevel } from "../../src/minigame/types";
 
 const rng = seededRng(1);
+const rawOpts = MINIGAME_CONFIG.games.cothu.opts;
+const opts = cothuGame.parseOpts(rawOpts);
 const square = (row: number, column: number) => row * 7 + column;
 const piece = (row: number, column: number, rank: number) => [square(row, column), rank] as const;
 const move = (from: number, to: number) => ({ type: "move", from, to });
 
-function position(...pieces: ReturnType<typeof piece>[]) {
-  const state = cothuGame.create(2, cothuGame.parseOpts({}), rng);
+function positionWithOpts(gameOpts: typeof opts, ...pieces: ReturnType<typeof piece>[]) {
+  const state = cothuGame.create(2, gameOpts, rng);
   const board = state.board.map(() => 0);
   for (const [index, rank] of pieces) board[index] = rank;
   return { ...state, board, seen: new Map([[`0:${board.join(",")}`, 1]]) };
+}
+
+function position(...pieces: ReturnType<typeof piece>[]) {
+  return positionWithOpts(opts, ...pieces);
 }
 
 function apply(state: ReturnType<typeof position>, action: ReturnType<typeof move>) {
@@ -24,7 +31,7 @@ function apply(state: ReturnType<typeof position>, action: ReturnType<typeof mov
 
 describe("Cờ Thú", () => {
   it("xếp đủ tám bậc mỗi bên và ghế 0 đi trước", () => {
-    const state = cothuGame.create(2, cothuGame.parseOpts({}), rng);
+    const state = cothuGame.create(2, opts, rng);
     expect(state.board.filter(Boolean).sort((left, right) => left - right)).toEqual([
       -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8,
     ]);
@@ -105,7 +112,7 @@ describe("Cờ Thú", () => {
   });
 
   it("apply không mutate state cũ, view khán giả chỉ gồm bàn công khai", () => {
-    const state = cothuGame.create(2, cothuGame.parseOpts({}), rng);
+    const state = cothuGame.create(2, opts, rng);
     const before = structuredClone(state);
     const view = cothuGame.view(state, 0);
     const next = cothuGame.apply(state, 0, cothuGame.bot(view, 0, 1, rng), rng);
@@ -125,6 +132,10 @@ describe("Cờ Thú", () => {
     const first = cycle.reduce(apply, initial);
     expect(cothuGame.result(first)).toBeNull();
     expect(cothuGame.result(cycle.reduce(apply, first))).toEqual({ winners: [], draw: true });
+
+    const publishedOpts = cothuGame.parseOpts({ ...rawOpts, repeatLimit: 2 });
+    const published = positionWithOpts(publishedOpts, piece(8, 0, 2), piece(0, 0, -2));
+    expect(cothuGame.result(cycle.reduce(apply, published))).toEqual({ winners: [], draw: true });
   });
 
   it.each([1, 2, 3] satisfies BotLevel[])("bot mức %i ưu tiên vào hang địch", (level) => {
@@ -138,6 +149,17 @@ describe("Cờ Thú", () => {
     const action = cothuGame.bot(view, 0, 1, rng);
     expect(view.moves).toContainEqual(action);
     expect(action).not.toEqual(move(square(2, 3), square(1, 3)));
+
+    const publishedOpts = cothuGame.parseOpts({ ...rawOpts, botTrapPenalty: 0 });
+    const published = positionWithOpts(publishedOpts, piece(2, 3, 2), piece(0, 0, -8));
+    expect(cothuGame.bot(cothuGame.view(published, 0), 0, 1, rng)).toEqual(move(square(2, 3), square(1, 3)));
+  });
+
+  it("từ chối opts thiếu dữ liệu, sai kiểu hoặc bố cục sai", () => {
+    expect(() => cothuGame.parseOpts({})).toThrow();
+    expect(() => cothuGame.parseOpts({ ...rawOpts, botDepths: [1, "2", 4] })).toThrow();
+    expect(() => cothuGame.parseOpts({ ...rawOpts, terrain: ["A", "B."] })).toThrow();
+    expect(() => cothuGame.create(3, opts, rng)).toThrow();
   });
 
   it("playToEnd kết thúc cả 50 seed với các mức bot xen kẽ", () => {
@@ -148,7 +170,7 @@ describe("Cờ Thú", () => {
         bot: (...[view, seat, , random]: Parameters<typeof cothuGame.bot>) =>
           cothuGame.bot(view, seat, levels[(seed + seat) % levels.length] ?? 2, random),
       };
-      const { result } = playToEnd(mixed, 2, {}, seededRng(seed));
+      const { result } = playToEnd(mixed, 2, rawOpts, seededRng(seed));
       expect(result.winners).toHaveLength(result.draw ? 0 : 1);
     }
   }, 30_000);
