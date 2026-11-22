@@ -4722,3 +4722,75 @@ a {
 .set-keys kbd { padding: 2px 7px; border-radius: 6px; border: 1px solid #5a4528; background: #1d160c; color: #f5ecd2; font-size: 12px; }
 .set-news { display: grid; gap: 12px; max-height: 50vh; overflow-y: auto; }
 .set-news ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+
+/* ===== Khu Trò Chơi: sảnh, bàn chơi và các bàn 2D (nền gỗ sẫm của .gpn, giấy kem cho mặt bàn) ===== */
+.mg-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mg-empty { opacity: 0.75; text-align: center; padding: 18px 0; }
+.mg-alert { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #4a3416; border: 1px solid #c99a4e; color: #ffe2a0; font-weight: 800; text-align: center; }
+.mg-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f3e6cc; color: #3a2a12; font-size: 12px; font-weight: 800; }
+.mg-badge.eco-xu_reward { background: #ffd45a; }
+.mg-badge.eco-xu_wager { background: #e8743b; color: #fff; }
+.mg-code { width: 96px; height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid #5a4528; background: #1a130a; color: #f3e6cc; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; }
+.mg-lobby { display: grid; gap: 14px; }
+.mg-tables { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.mg-tbl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 12px; border-radius: 14px; background: #3a2e1c; border: 2px solid #5a4528; }
+.mg-tbl small { flex: 1 1 100%; opacity: 0.75; }
+.mg-form { display: grid; gap: 12px; max-width: 520px; }
+.mg-form label, .mg-presets { display: grid; gap: 6px; font-weight: 800; }
+.mg-form select { height: 40px; border-radius: 10px; border: 2px solid #5a4528; background: #1a130a; color: #f3e6cc; padding: 0 10px; }
+.mg-room { display: grid; gap: 12px; }
+.mg-room-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mg-room-head b { font-size: 18px; }
+.mg-clock { margin-left: auto; font-weight: 900; }
+.mg-clock.low { color: #ff8a6a; }
+.mg-seats { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.mg-seats li { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 12px; background: #3a2e1c; border: 2px solid #5a4528; }
+.mg-seats li.me { border-color: #8bc34a; }
+.mg-seats li.turn { border-color: #ffd45a; box-shadow: 0 0 0 2px rgba(255, 212, 90, 0.3); }
+.mg-seats-line { opacity: 0.8; font-size: 13px; }
+
+/* Bàn cờ lưới (Cờ Tướng, Cờ Vua) */
+.mg-grid { display: grid; width: min(100%, 460px); margin-inline: auto; background: #e9c98f; border: 4px solid #6a4a18; border-radius: 6px; }
+.mg-cell { aspect-ratio: 1; padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; position: relative; }
+.mg-xq .mg-cell { border: 1px solid rgba(90, 60, 20, 0.35); }
+.mg-xq .mg-cell.river { background: rgba(120, 170, 220, 0.25); }
+.mg-chess .mg-cell.sq { background: #f3e6cc; }
+.mg-chess .mg-cell.sq.dark { background: #b58863; }
+.mg-cell.last { box-shadow: inset 0 0 0 3px rgba(255, 200, 60, 0.7); }
+.mg-cell.sel { box-shadow: inset 0 0 0 3px #4f9a2a; }
+.mg-piece { width: 84%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: #fbf2df; border: 2px solid currentColor; font-weight: 900; font-size: clamp(12px, 3.4vw, 20px); }
+.mg-piece.red { color: #b3261e; }
+.mg-piece.black { color: #1f2a37; }
+.mg-glyph { font-size: clamp(22px, 6vw, 40px); line-height: 1; color: #1f1a12; }
+.mg-promo { display: block; margin-top: 8px; text-align: center; }
+.mg-promo select { margin-left: 6px; }
+
+/* Tiến Lên */
+.mg-tienlen .mg-table { min-height: 96px; display: flex; justify-content: center; align-items: center; padding: 10px; border-radius: 14px; background: #2f5d34; border: 3px solid #6a4a18; }
+.mg-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 0; }
+.mg-card { width: 42px; height: 60px; display: grid; place-items: center; border-radius: 6px; background: #fffaf0; color: #1f2a37; border: 1px solid #b9a582; font-weight: 900; cursor: pointer; transition: transform 0.12s; }
+.mg-card.red { color: #b3261e; }
+.mg-card.picked { transform: translateY(-10px); border-color: #4f9a2a; box-shadow: 0 4px 0 #4f9a2a; }
+
+/* Cờ Tỷ Phú: vòng 40 ô trên lưới 11×11, giữa là bảng điều khiển */
+.tp-board { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); width: min(100%, 760px); aspect-ratio: 1; margin-inline: auto; gap: 2px; padding: 4px; background: #6a4a18; border-radius: 10px; }
+.tp-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; padding: 0 1px 2px; border: 0; border-radius: 3px; background: #fbf2df; color: #2c2416; cursor: pointer; font-size: clamp(6px, 1.1vw, 10px); line-height: 1.1; text-align: center; }
+.tp-tile.sel { outline: 3px solid #4f9a2a; outline-offset: -3px; }
+.tp-tile.landed { background: #fff3c4; }
+.tp-tile.mortgaged { opacity: 0.55; }
+.tp-band { align-self: stretch; height: 18%; min-height: 4px; }
+.tp-name { font-weight: 800; }
+.tp-price { opacity: 0.7; }
+.tp-houses { font-size: 0.9em; }
+.tp-owner { position: absolute; right: 2px; bottom: 2px; width: 8px; height: 8px; border-radius: 50%; border: 1px solid #fff; }
+.tp-tokens { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 1px; }
+.tp-tokens i, .tp-players i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; }
+.tp-center { grid-row: 2 / 11; grid-column: 2 / 11; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 6px; background: #f3e6cc; color: #2c2416; font-size: 13px; }
+.tp-center h3 { margin: 0; font-size: 16px; text-align: center; }
+.tp-dice { margin: 0; text-align: center; font-size: 20px; font-weight: 900; }
+.tp-players { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.tp-players li.turn { font-weight: 900; }
+.tp-players li.out { text-decoration: line-through; opacity: 0.5; }
+.tp-center .mg-actions input { width: 80px; height: 34px; border-radius: 8px; border: 1px solid #b9a582; padding: 0 6px; }
+.tp-center .mg-card { width: auto; height: auto; display: grid; place-items: start; gap: 2px; padding: 8px; cursor: default; }
+.tp-log { margin: 0; padding-left: 18px; font-size: 12px; opacity: 0.8; }

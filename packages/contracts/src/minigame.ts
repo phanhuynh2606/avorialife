@@ -135,6 +135,7 @@ export interface TableView extends TableSummary {
   result: GameResult | null;
   deadline: number | null;
   turn: number;
+  actors: number[];
   notice?: string;
 }
 
@@ -147,6 +148,11 @@ export interface LobbyAck {
     name: string;
     economy: EconomyMode[];
     players: [number, number];
+    presets: { key: string; name: string; xu: boolean }[];
+    defaultPreset: string | null;
+    /** Mục bàn Chơi vui được chỉnh thêm và các giá trị cho phép. */
+    tweaks: Record<string, unknown[]>;
   }[];
+  stakes: number[];
   myTableId: string | null;
 }

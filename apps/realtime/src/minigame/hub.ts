@@ -198,14 +198,18 @@ export class MinigameHub {
       games: MINIGAME_CODES.filter(
         (code) => MINIGAMES[code] && minigameAvailable(config, code, venue),
       ).map((code) => {
-        const { name, economy, players } = config.games[code];
+        const g = config.games[code];
         return {
           code,
-          name,
-          economy: economy.filter((mode) => mode !== "ticket"),
-          players,
+          name: g.name,
+          economy: g.economy.filter((mode) => mode !== "ticket"),
+          players: g.players,
+          presets: Object.entries(g.presets).map(([key, p]) => ({ key, name: p.name, xu: p.xu })),
+          defaultPreset: g.defaultPreset ?? null,
+          tweaks: g.tweaks,
         };
       }),
+      stakes: config.economy.xu_wager.stakes,
       myTableId: this.tableOf(playerId),
     };
   }
@@ -783,6 +787,8 @@ export class MinigameHub {
       result: table.match?.result ?? null,
       deadline: table.deadline,
       turn: table.turn,
+      // Ghế đang được phép đi (Tỷ Phú đấu giá, Bắn Tàu cùng xếp tàu…) để client bật nút đúng người
+      actors: table.match && !table.match.result ? table.def.actors(table.match.state) : [],
       notice: table.notice,
     });
   }
