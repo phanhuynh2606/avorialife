@@ -22,6 +22,11 @@ import {
   type MinigameConfig,
 } from "@avoria/game-config";
 import type { MinigameConfigSource } from "./config-source";
+import {
+  WAGER_BLOCK_MESSAGE,
+  WagerBlockedError,
+  type MinigameWalletStore,
+} from "./wallet-store";
 
 export interface HubPlayer {
   playerId: string;
@@ -33,35 +38,7 @@ export interface HubPlayer {
 
 type WalletPlayer = Pick<HubPlayer, "playerId" | "ip">;
 
-export interface MinigameWalletStore {
-  checkWager(
-    players: WalletPlayer[],
-    stake: number,
-    cfg: MinigameConfig["economy"]["xu_wager"],
-  ): Promise<
-    | { ok: true }
-    | {
-        ok: false;
-        playerId: string;
-        reason: "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP";
-      }
-  >;
-  openMatch(input: {
-    tableId: string;
-    game: MinigameCode;
-    venue: MinigameVenue;
-    economy: EconomyMode;
-    stake: number;
-    players: (WalletPlayer & { seat: number })[];
-  }): Promise<{ matchId: string }>;
-  settle(
-    matchId: string,
-    result: GameResult,
-    durationSec: number,
-    forfeited: boolean,
-  ): Promise<{ deltas: Record<string, number> }>;
-  recoverOpenMatches(): Promise<number>;
-}
+export type { MinigameWalletStore };
 
 type Cancel = () => void;
 
@@ -527,11 +504,13 @@ export class MinigameHub {
             stake,
             config.economy.xu_wager,
           );
-          if (!check.ok)
+          if (!check.ok) {
+            const who = seats.find((x) => isHuman(x) && x.playerId === check.playerId);
             throw new HubError(
               check.reason,
-              "Có người chưa đủ điều kiện cược Xu",
+              `${who && isHuman(who) ? who.name + ": " : ""}${WAGER_BLOCK_MESSAGE[check.reason]}`,
             );
+          }
         }
         if (
           economy === "xu_reward" &&
@@ -550,14 +529,20 @@ export class MinigameHub {
         ) {
           throw new HubError("PLAYER_AWAY", "Có người vừa mất kết nối");
         }
-        ({ matchId } = await wallet.openMatch({
-          tableId: table.id,
-          game: table.game,
-          venue: table.venue,
-          economy,
-          stake,
-          players,
-        }));
+        // Xu có thể vừa bị tiêu ở nơi khác giữa lúc kiểm và lúc trừ cược: ví từ chối thì báo đúng lý do
+        ({ matchId } = await wallet
+          .openMatch({
+            tableId: table.id,
+            game: table.game,
+            venue: table.venue,
+            economy: economy as "xu_reward" | "xu_wager",
+            stake,
+            players,
+          })
+          .catch((e: unknown) => {
+            if (e instanceof WagerBlockedError) throw new HubError(e.reason, e.message);
+            throw e;
+          }));
       } finally {
         table.starting = false;
       }
@@ -676,6 +661,7 @@ export class MinigameHub {
             match.result,
             (this.deps.now() - match.startedAt) / SECOND_MS,
             match.forfeited,
+            table.config.economy,
           )
           .catch((error: unknown) =>
             console.error("[Minigame] Không thể tất toán ván", match.id, error),
