@@ -1,0 +1,258 @@
+import { createHash } from "node:crypto";
+import {
+  applyLedger,
+  InsufficientBalanceError,
+  type PrismaClient,
+} from "@avoria/database";
+import { rewardFor, wagerPayout, type GameResult } from "@avoria/domain";
+import { getGameDayStart, type MinigameConfig } from "@avoria/game-config";
+
+type EconomyCfg = MinigameConfig["economy"];
+export type XuEconomy = "xu_reward" | "xu_wager";
+export type WagerBlock = "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP";
+export type WagerCheck = { ok: true } | { ok: false; playerId: string; reason: WagerBlock };
+
+export const WAGER_BLOCK_MESSAGE: Record<WagerBlock, string> = {
+  LEVEL: "Chưa đủ cấp để vào bàn cược Xu",
+  BALANCE: "Không đủ Xu để đặt mức cược này",
+  DAILY_CAP: "Hôm nay đã thắng đủ trần Xu, hãy chơi bàn vui nhé",
+  PAIR_LIMIT: "Hai người đã đấu đủ số ván Xu hôm nay",
+  SAME_IP: "Hai tài khoản cùng mạng không được ngồi chung bàn Xu",
+};
+
+export class WagerBlockedError extends Error {
+  constructor(public readonly playerId: string, public readonly reason: WagerBlock) {
+    super(WAGER_BLOCK_MESSAGE[reason]);
+  }
+}
+
+export interface MatchSeat {
+  playerId: string;
+  seat: number;
+  ip: string;
+}
+
+export interface MinigameWalletStore {
+  checkWager(
+    players: { playerId: string; ip: string }[],
+    stake: number,
+    cfg: EconomyCfg["xu_wager"],
+    now?: Date,
+  ): Promise<WagerCheck>;
+  /** Mở ván Xu; xu_wager trừ cược mọi người trong cùng 1 transaction (thiếu 1 người là huỷ cả). */
+  openMatch(input: {
+    tableId: string;
+    game: string;
+    venue: string;
+    economy: XuEconomy;
+    stake: number;
+    players: MatchSeat[];
+  }): Promise<{ matchId: string }>;
+  /** Quyết toán đúng 1 lần dù gọi lại/gọi song song; trả Xu thay đổi ròng theo playerId. */
+  settle(
+    matchId: string,
+    result: GameResult,
+    durationSec: number,
+    forfeited: boolean,
+    cfg: EconomyCfg,
+    now?: Date,
+  ): Promise<{ deltas: Record<string, number> }>;
+  /** Gọi lúc realtime khởi động: ván còn PLAYING là ván mất theo process cũ, hoàn cược hết. */
+  recoverOpenMatches(): Promise<number>;
+}
+
+// Không lưu IP thô; chỉ cần so trùng giữa các ghế
+export const hashIp = (ip: string) => createHash("sha256").update(ip).digest("hex");
+
+const ledgerKey = (matchId: string, playerId: string, kind: string) =>
+  `minigame:${matchId}:${playerId}:${kind}`;
+const gold = (n: number) => [{ currency: "GOLD" as const, delta: BigInt(n) }];
+const ref = (matchId: string) => ({ type: "minigame_match", id: matchId });
+
+export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStore {
+  return {
+    async checkWager(players, stake, cfg, now = new Date()) {
+      if (cfg.blockSameIp) {
+        const seen = new Set<string>();
+        for (const p of players) {
+          if (seen.has(p.ip)) return { ok: false, playerId: p.playerId, reason: "SAME_IP" };
+          seen.add(p.ip);
+        }
+      }
+      const ids = players.map((p) => p.playerId);
+      const rows = await db.player.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, level: true, wallet: { select: { gold: true } } },
+      });
+      for (const id of ids) {
+        const row = rows.find((r) => r.id === id);
+        if (!row || row.level < cfg.minLevel) return { ok: false, playerId: id, reason: "LEVEL" };
+        if ((row.wallet?.gold ?? 0n) < BigInt(stake))
+          return { ok: false, playerId: id, reason: "BALANCE" };
+      }
+      const day = getGameDayStart(now);
+      const won = await db.minigameMatchPlayer.groupBy({
+        by: ["playerId"],
+        where: { playerId: { in: ids }, startedAt: { gte: day }, match: { economy: "xu_wager" } },
+        _sum: { netXu: true },
+      });
+      const capped = won.find((w) => (w._sum.netXu ?? 0) >= cfg.dailyNetWinCap);
+      if (capped) return { ok: false, playerId: capped.playerId, reason: "DAILY_CAP" };
+      // Đếm số ván Xu hôm nay của từng cặp: chặn nick phụ ngồi lì 1 bàn thua cho nick chính
+      const pairs = await db.$queryRaw<{ pb: string; n: bigint }[]>`
+        SELECT b.player_id AS pb, COUNT(*) AS n
+        FROM minigame_match_players a
+        JOIN minigame_match_players b ON a.match_id = b.match_id AND a.player_id < b.player_id
+        JOIN minigame_matches m ON m.id = a.match_id
+        WHERE a.player_id = ANY(${ids}::text[]) AND b.player_id = ANY(${ids}::text[])
+          AND a.started_at >= ${day} AND m.economy = 'xu_wager' AND m.status <> 'REFUNDED'
+        GROUP BY a.player_id, b.player_id`;
+      const full = pairs.find((p) => Number(p.n) >= cfg.maxPairMatchesPerDay);
+      if (full) return { ok: false, playerId: full.pb, reason: "PAIR_LIMIT" };
+      return { ok: true };
+    },
+
+    async openMatch({ tableId, game, venue, economy, stake, players }) {
+      const startedAt = new Date();
+      try {
+        return await db.$transaction(async (tx) => {
+          const match = await tx.minigameMatch.create({
+            data: {
+              tableId,
+              game,
+              venue,
+              economy,
+              stake: economy === "xu_wager" ? stake : 0,
+              startedAt,
+              players: {
+                create: players.map((p) => ({
+                  playerId: p.playerId,
+                  seat: p.seat,
+                  ipHash: hashIp(p.ip),
+                  startedAt,
+                })),
+              },
+            },
+          });
+          if (economy === "xu_wager")
+            for (const p of players)
+              await applyLedger(
+                tx,
+                p.playerId,
+                gold(-stake),
+                "MINIGAME_STAKE",
+                ref(match.id),
+                ledgerKey(match.id, p.playerId, "stake"),
+              );
+          return { matchId: match.id };
+        });
+      } catch (e) {
+        if (e instanceof InsufficientBalanceError) {
+          const poor = await db.wallet.findFirst({
+            where: { playerId: { in: players.map((p) => p.playerId) }, gold: { lt: BigInt(stake) } },
+            select: { playerId: true },
+          });
+          throw new WagerBlockedError(poor?.playerId ?? players[0]!.playerId, "BALANCE");
+        }
+        throw e;
+      }
+    },
+
+    async settle(matchId, result, durationSec, forfeited, cfg, now = new Date()) {
+      return db.$transaction(async (tx) => {
+        const match = await tx.minigameMatch.findUniqueOrThrow({
+          where: { id: matchId },
+          include: { players: true },
+        });
+        const flagged =
+          match.economy === "xu_wager" && forfeited && durationSec < cfg.xu_wager.minMatchSec;
+        // Chốt trạng thái có điều kiện: lần gọi thứ 2 (retry/song song) không qua được và chỉ đọc lại kết quả
+        const claimed = await tx.minigameMatch.updateMany({
+          where: { id: matchId, status: "PLAYING" },
+          data: { status: flagged ? "FLAGGED" : "SETTLED", endedAt: now },
+        });
+        if (claimed.count === 0) {
+          const rows = await tx.minigameMatchPlayer.findMany({ where: { matchId } });
+          return { deltas: Object.fromEntries(rows.map((r) => [r.playerId, r.netXu + r.rewardXu])) };
+        }
+        const deltas: Record<string, number> = {};
+        if (match.economy === "xu_wager") {
+          const seats = Math.max(...match.players.map((p) => p.seat)) + 1;
+          const { net } = flagged
+            ? { net: Array<number>(seats).fill(0) }
+            : wagerPayout(match.stake, seats, result, cfg.xu_wager.rakePercent);
+          for (const p of match.players) {
+            const delta = net[p.seat] ?? -match.stake;
+            const back = match.stake + delta;
+            if (back > 0)
+              await applyLedger(
+                tx,
+                p.playerId,
+                gold(back),
+                delta > 0 ? "MINIGAME_WIN" : "MINIGAME_REFUND",
+                ref(matchId),
+                ledgerKey(matchId, p.playerId, "payout"),
+              );
+            await tx.minigameMatchPlayer.update({
+              where: { matchId_playerId: { matchId, playerId: p.playerId } },
+              data: { netXu: delta },
+            });
+            deltas[p.playerId] = delta;
+          }
+        } else {
+          const day = getGameDayStart(now);
+          for (const p of match.players) {
+            const earned = await tx.minigameMatchPlayer.aggregate({
+              where: { playerId: p.playerId, startedAt: { gte: day }, NOT: { matchId } },
+              _sum: { rewardXu: true },
+            });
+            const amount = rewardFor(cfg.xu_reward, result, p.seat, earned._sum.rewardXu ?? 0);
+            if (amount > 0)
+              await applyLedger(
+                tx,
+                p.playerId,
+                gold(amount),
+                "MINIGAME_REWARD",
+                ref(matchId),
+                ledgerKey(matchId, p.playerId, "reward"),
+              );
+            await tx.minigameMatchPlayer.update({
+              where: { matchId_playerId: { matchId, playerId: p.playerId } },
+              data: { rewardXu: amount },
+            });
+            deltas[p.playerId] = amount;
+          }
+        }
+        return { deltas };
+      });
+    },
+
+    async recoverOpenMatches() {
+      const open = await db.minigameMatch.findMany({
+        where: { status: "PLAYING" },
+        include: { players: true },
+      });
+      let refunded = 0;
+      for (const m of open) {
+        await db.$transaction(async (tx) => {
+          const claimed = await tx.minigameMatch.updateMany({
+            where: { id: m.id, status: "PLAYING" },
+            data: { status: "REFUNDED", endedAt: new Date() },
+          });
+          if (claimed.count === 0 || m.economy !== "xu_wager") return;
+          for (const p of m.players)
+            await applyLedger(
+              tx,
+              p.playerId,
+              gold(m.stake),
+              "MINIGAME_REFUND",
+              ref(m.id),
+              ledgerKey(m.id, p.playerId, "payout"),
+            );
+          refunded++;
+        });
+      }
+      return refunded;
+    },
+  };
+}

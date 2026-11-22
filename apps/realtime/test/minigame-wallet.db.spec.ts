@@ -1,0 +1,156 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getDatabaseClient } from "@avoria/database";
+import { MINIGAME_CONFIG } from "@avoria/game-config";
+import {
+  createPrismaMinigameWallet,
+  WagerBlockedError,
+} from "../src/minigame/wallet-store";
+
+// Postgres thật (khoá dòng, UNIQUE idempotency). Chạy: RUN_DB_TESTS=1 pnpm --filter @avoria/realtime test
+const RUN = !!process.env["RUN_DB_TESTS"];
+const cfg = MINIGAME_CONFIG.economy;
+
+describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
+  const db = getDatabaseClient();
+  const wallet = createPrismaMinigameWallet(db);
+  const tag = "mgtest" + Date.now();
+  const ids: string[] = [];
+
+  // Người chơi tạm có Xu và cấp tuỳ chọn; xoá sạch ở afterAll
+  const makePlayer = async (i: number, gold = 1000, level = 10) => {
+    const acc = await db.account.create({
+      data: {
+        email: `${tag}-${i}@test.local`,
+        passwordHash: "x",
+        player: {
+          create: {
+            username: `${tag}_${i}`,
+            displayName: `${tag}_${i}`,
+            level,
+            wallet: { create: { gold: BigInt(gold) } },
+          },
+        },
+      },
+      include: { player: true },
+    });
+    ids.push(acc.player!.id);
+    return acc.player!.id;
+  };
+  const goldOf = async (id: string) =>
+    Number((await db.wallet.findUniqueOrThrow({ where: { playerId: id } })).gold);
+
+  let a = "";
+  let b = "";
+  beforeAll(async () => {
+    a = await makePlayer(1);
+    b = await makePlayer(2);
+  });
+
+  afterAll(async () => {
+    const matchIds = (
+      await db.minigameMatchPlayer.findMany({ where: { playerId: { in: ids } } })
+    ).map((r) => r.matchId);
+    await db.minigameMatch.deleteMany({ where: { id: { in: matchIds } } });
+    // Sổ cái append-only: tạm tắt trigger để dọn dữ liệu test (giống apps/api/test/concurrency.db.spec.ts)
+    await db.$executeRawUnsafe(`ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_append_only`);
+    await db.$executeRawUnsafe(`ALTER TABLE ledger_transactions DISABLE TRIGGER ledger_transactions_append_only`);
+    try {
+      const txs = await db.ledgerTransaction.findMany({ where: { playerId: { in: ids } } });
+      await db.ledgerEntry.deleteMany({ where: { transactionId: { in: txs.map((t) => t.id) } } });
+      await db.ledgerTransaction.deleteMany({ where: { playerId: { in: ids } } });
+    } finally {
+      await db.$executeRawUnsafe(`ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_append_only`);
+      await db.$executeRawUnsafe(`ALTER TABLE ledger_transactions ENABLE TRIGGER ledger_transactions_append_only`);
+    }
+    await db.account.deleteMany({ where: { email: { startsWith: tag } } });
+  });
+
+  const seats = () => [
+    { playerId: a, seat: 0, ip: "1.1.1.1" },
+    { playerId: b, seat: 1, ip: "2.2.2.2" },
+  ];
+
+  it("settle gọi song song chỉ trả thưởng 1 lần", async () => {
+    const before = [await goldOf(a), await goldOf(b)];
+    const { matchId } = await wallet.openMatch({
+      tableId: "T1", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 100, players: seats(),
+    });
+    expect([await goldOf(a), await goldOf(b)]).toEqual([before[0]! - 100, before[1]! - 100]);
+    const res = { winners: [0], draw: false };
+    const [r1, r2] = await Promise.all([
+      wallet.settle(matchId, res, 120, false, cfg),
+      wallet.settle(matchId, res, 120, false, cfg),
+    ]);
+    expect(r1.deltas).toEqual(r2.deltas);
+    // Pot 200, phí 5% = 10: người thắng ròng +90, người thua −100
+    expect([await goldOf(a), await goldOf(b)]).toEqual([before[0]! + 90, before[1]! - 100]);
+  });
+
+  it("recoverOpenMatches hoàn cược", async () => {
+    const before = await goldOf(a);
+    await wallet.openMatch({
+      tableId: "T2", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
+    });
+    expect(await goldOf(a)).toBe(before - 50);
+    expect(await wallet.recoverOpenMatches()).toBeGreaterThanOrEqual(1);
+    expect(await goldOf(a)).toBe(before);
+  });
+
+  it("đầu hàng quá sớm thì hoàn hết và gắn cờ", async () => {
+    const before = await goldOf(b);
+    const { matchId } = await wallet.openMatch({
+      tableId: "T3", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
+    });
+    await wallet.settle(matchId, { winners: [0], draw: false }, 3, true, cfg);
+    expect(await goldOf(b)).toBe(before);
+    expect((await db.minigameMatch.findUniqueOrThrow({ where: { id: matchId } })).status).toBe("FLAGGED");
+  });
+
+  it("cặp đã đủ số ván trong ngày thì PAIR_LIMIT", async () => {
+    // Ván 1 (đã settle) + ván 3 (FLAGGED) đã có; thêm cho đủ trần rồi kiểm
+    const need = cfg.xu_wager.maxPairMatchesPerDay - 2;
+    for (let i = 0; i < need; i++) {
+      const { matchId } = await wallet.openMatch({
+        tableId: `P${i}`, game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
+      });
+      await wallet.settle(matchId, { winners: [], draw: true }, 60, false, cfg);
+    }
+    const check = await wallet.checkWager(seats(), 50, cfg.xu_wager);
+    expect(check).toMatchObject({ ok: false, reason: "PAIR_LIMIT" });
+  });
+
+  it("cùng IP thì SAME_IP, cấp thấp thì LEVEL, thiếu Xu thì BALANCE", async () => {
+    const low = await makePlayer(3, 1000, cfg.xu_wager.minLevel - 1);
+    const poor = await makePlayer(4, 10);
+    const c = await makePlayer(5);
+    expect(
+      await wallet.checkWager([{ playerId: c, ip: "9.9.9.9" }, { playerId: poor, ip: "9.9.9.9" }], 50, cfg.xu_wager),
+    ).toMatchObject({ ok: false, reason: "SAME_IP" });
+    expect(
+      await wallet.checkWager([{ playerId: c, ip: "3.3.3.3" }, { playerId: low, ip: "4.4.4.4" }], 50, cfg.xu_wager),
+    ).toMatchObject({ ok: false, playerId: low, reason: "LEVEL" });
+    expect(
+      await wallet.checkWager([{ playerId: c, ip: "3.3.3.3" }, { playerId: poor, ip: "4.4.4.4" }], 50, cfg.xu_wager),
+    ).toMatchObject({ ok: false, playerId: poor, reason: "BALANCE" });
+    await expect(
+      wallet.openMatch({
+        tableId: "T9", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50,
+        players: [{ playerId: c, seat: 0, ip: "3.3.3.3" }, { playerId: poor, seat: 1, ip: "4.4.4.4" }],
+      }),
+    ).rejects.toBeInstanceOf(WagerBlockedError);
+    // Mở ván thất bại không được trừ cược của người đủ Xu
+    expect(await goldOf(c)).toBe(1000);
+  });
+
+  it("xu_reward thưởng theo kết quả, không trừ gì lúc mở", async () => {
+    const c = await makePlayer(6);
+    const d = await makePlayer(7);
+    const { matchId } = await wallet.openMatch({
+      tableId: "R1", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0,
+      players: [{ playerId: c, seat: 0, ip: "5.5.5.5" }, { playerId: d, seat: 1, ip: "6.6.6.6" }],
+    });
+    expect(await goldOf(c)).toBe(1000);
+    await wallet.settle(matchId, { winners: [1], draw: false }, 60, false, cfg);
+    expect([await goldOf(c), await goldOf(d)]).toEqual([1000 + cfg.xu_reward.lose, 1000 + cfg.xu_reward.win]);
+  });
+});
