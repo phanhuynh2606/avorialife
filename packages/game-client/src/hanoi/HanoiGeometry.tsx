@@ -305,6 +305,14 @@ function frontageGeometry(map: HanoiMap) {
           // ~45% cửa sổ có người ở bật đèn khi tối (cố định theo nhà/tầng/nhịp)
           houseHash(house, 100 + floor * 7 + bay) < 0.45 ? "lit" : "glass",
         );
+        if (houseHash(house, 100 + floor * 7 + bay) < 0.45) {
+          // rèm vải kéo lệch trước kính sáng: ô sáng không còn là mảng kem phẳng, mỗi ô một kiểu
+          const r = houseHash(house, 300 + floor * 7 + bay);
+          const cw = opening * (0.3 + r * 0.35);
+          const curtain = ["#b8483a", "#3f6a8a", "#d9c58f", "#6d8a4e", "#8a5a7a"][Math.floor(r * 5)]!;
+          add(x + (r < 0.5 ? -1 : 1) * (opening - cw) / 2, base + 0.94, 0.16, cw, 1.4, 0.02, curtain);
+          if (r > 0.6) add(x, base + 1.55, 0.16, opening, 0.2, 0.02, curtain); // diềm rèm trên
+        }
         if (kind === "stucco" || kind === "brick") {
           for (const hand of [-1, 1])
             add(

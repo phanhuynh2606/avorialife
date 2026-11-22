@@ -14,6 +14,7 @@ import type { GameBridge, Quality } from "@avoria/game-client";
 import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
+import { LATEST_NEWS, WHATS_NEW, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 
 export type Profile = {
   id?: string;
@@ -48,6 +49,17 @@ export interface HudChatProps {
 }
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
+// Phím tắt thật đang có trong game (đổi phím ở đâu thì sửa danh sách này)
+const KEYBINDS: [string, string][] = [
+  ["W A S D / ←↑↓→", "Đi lại theo hướng camera"],
+  ["Kéo chuột / chạm kéo", "Xoay camera · lăn chuột để gần/xa"],
+  ["Bấm mặt đất", "Đi tới chỗ bấm"],
+  ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
+  ["V", "Đổi góc nhìn khi đang lái xe"],
+  ["M", "Mở / đóng bản đồ"],
+  ["Esc", "Đóng bảng đang mở"],
+];
+
 const QUALITIES = [
   "Thấp",
   "Trung",
@@ -167,9 +179,23 @@ export function Hud({
 }) {
   const [settings, setSettings] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [quality, setQuality] = useState<Quality>("Trung");
+  const [prefs, setPrefs] = useState<PlayerSettings>(loadSettings);
+  const quality = prefs.quality;
+  const [settingsTab, setSettingsTab] = useState("Chơi");
+  const setPref = (patch: Partial<PlayerSettings>) =>
+    setPrefs((p) => {
+      const next = { ...p, ...patch };
+      saveSettings(next);
+      return next;
+    });
   const [clock, setClock] = useState(vnHour);
   const [renderer, setRenderer] = useState("…");
+  // Cảnh 3D báo renderer = đã nghe lệnh: gửi lại cài đặt đã lưu (gửi sớm hơn sẽ bị rơi)
+  useEffect(() => {
+    if (renderer === "…") return;
+    bridge.send({ type: "setQuality", quality: prefs.quality });
+    bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
+  }, [bridge, renderer, prefs.quality, prefs.camSpeed, prefs.invertY]);
   const [fps, setFps] = useState(0);
   const [tip, setTip] = useState(0);
   const [tipOn, setTipOn] = useState(true);
@@ -396,6 +422,7 @@ export function Hud({
               onClick={() => setSettings(true)}
             >
               <Icon.settings />
+              {prefs.seenNews !== LATEST_NEWS ? <b className="hb-badge">!</b> : null}
             </button>
           </div>
           <div className="hd2-col">
@@ -585,31 +612,63 @@ export function Hud({
           onClose={() => setSettings(false)}
           size="sm"
         >
-          <div style={{ display: "grid", gap: 18 }}>
-            <div style={{ display: "grid", gap: 8 }}>
-              <b className="gpn-label">Đồ họa</b>
-              <Segmented
-                label="Mức đồ họa"
-                value={quality}
-                options={QUALITIES}
-                onChange={(q) => {
-                  setQuality(q);
-                  bridge.send({ type: "setQuality", quality: q });
-                }}
-              />
-            </div>
-            <div
-              className="num"
-              style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}
-            >
-              {renderer} · {fps} FPS
-            </div>
-            <button
-              className="gpn-btn danger"
-              onClick={() => setConfirmLogout(true)}
-            >
-              Đăng xuất
-            </button>
+          <div style={{ display: "grid", gap: 16 }}>
+            <Segmented
+              label="Mục cài đặt"
+              value={settingsTab}
+              options={[
+"Chơi",
+"Phím tắt",
+"Có gì mới",
+              ]}
+              onChange={(t) => {
+                setSettingsTab(t);
+                if (t === "Có gì mới") setPref({ seenNews: LATEST_NEWS });
+              }}
+            />
+            {settingsTab === "Chơi" && (
+              <>
+                <div style={{ display: "grid", gap: 8 }}>
+                  <b className="gpn-label">Đồ họa</b>
+                  <Segmented label="Mức đồ họa" value={quality} options={QUALITIES} onChange={(q) => setPref({ quality: q })} />
+                </div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  <b className="gpn-label">Camera · độ nhạy xoay {prefs.camSpeed.toFixed(1)}×</b>
+                  <input type="range" min={0.3} max={2} step={0.1} value={prefs.camSpeed} aria-label="Độ nhạy xoay camera"
+                    onChange={(e) => setPref({ camSpeed: Number(e.target.value) })} />
+                  <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                    <input type="checkbox" checked={prefs.invertY} onChange={(e) => setPref({ invertY: e.target.checked })} />
+                    Đảo trục dọc khi kéo chuột xoay camera
+                  </label>
+                </div>
+                <div className="num" style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}>
+                  {renderer} · {fps} FPS
+                </div>
+                <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>
+                  Đăng xuất
+                </button>
+              </>
+            )}
+            {settingsTab === "Phím tắt" && (
+              <dl className="set-keys">
+                {KEYBINDS.map(([k, v]) => (
+                  <React.Fragment key={k}>
+                    <dt><kbd>{k}</kbd></dt>
+                    <dd>{v}</dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+            )}
+            {settingsTab === "Có gì mới" && (
+              <div className="set-news">
+                {WHATS_NEW.map((n) => (
+                  <section key={n.version}>
+                    <b className="gpn-label">{n.date}</b>
+                    <ul>{n.items.map((it) => <li key={it}>{it}</li>)}</ul>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
         </GamePanel>
       )}

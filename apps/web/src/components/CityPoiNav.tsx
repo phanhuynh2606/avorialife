@@ -11,6 +11,7 @@ import {
   THE_HUC,
   TURTLE_TOWER,
   NGOC_SON,
+  SERVICE_BUILDING_OBSTACLES,
   isPedestrianPath,
   roadWidth,
   NPCS,
@@ -28,7 +29,7 @@ import {
   type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { computeViewBox } from "./city-map-view";
+import { computeViewBox, MAP_H, MAP_PAD, MAP_W } from "./city-map-view";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 
 export type MapFilter = "all" | "shop" | "rest" | "service";
@@ -90,6 +91,19 @@ function Leader({ from, to, w }: { from: Point; to: Point; w: number }) {
   );
 }
 
+/** Dấu nhiệm vụ nhỏ trên ghim: ❗ có việc nhờ, ✔ xong chờ báo, ★ cốt truyện đang theo. */
+function MarkBadge({ at, s, mark }: { at: Point; s: number; mark: string }) {
+  const bg = mark === "✔" ? "#3fae4f" : mark === "★" ? "#f2b632" : "#e0452f";
+  return (
+    <g pointerEvents="none">
+      <circle cx={at.x} cy={at.y} r={4.6 * s} fill={bg} stroke="#fff" strokeWidth={1 * s} />
+      <text x={at.x} y={at.y + 2.2 * s} textAnchor="middle" fontSize={6 * s} fontWeight="900" fill="#fff">
+        {mark === "❗" ? "!" : mark}
+      </text>
+    </g>
+  );
+}
+
 /** Huy hiệu tròn: viền màu theo loại + icon; `r` theo đơn vị bản đồ. */
 function IconPin({ at, r, ring, href, dim }: { at: Point; r: number; ring: string; href: string; dim?: boolean }) {
   return (
@@ -107,6 +121,7 @@ const SHOP_POIS = new Set([
   "cho_troi",
   "tiem_may",
   "tiem_xe_dap",
+  "showroom_oto",
 ]);
 const REST_POIS = new Set([
   "tra_da_ba_tu",
@@ -149,10 +164,16 @@ export function formatWalkBikeEta(meters: number, level: number) {
   return `${walkText} · ${bikeSec}s xe đạp`;
 }
 
+// trùng tên biển hiệu 3D (HanoiSigns) nhưng viết thường cho bản đồ
+const LANDMARK_LABELS: Record<string, string> = {
+  nha_tho_lon: "Nhà Thờ Lớn",
+  mua_roi: "Nhà Hát Múa Rối",
+  buu_dien: "Bưu Điện Hà Nội",
+};
+
 const MINI_ASPECT = 226 / 132;
 /** Bản đồ thế giới dọc, khung ngang: zoom để "Toàn khu" lấp đủ bề ngang (rồi bám theo tâm) thay vì để trống 2 bên. */
-export const fitWidthZoom = (aspect: number) =>
-  Math.max(WORLD_CONFIG.width, WORLD_CONFIG.height * aspect) / WORLD_CONFIG.width;
+export const fitWidthZoom = (aspect: number) => Math.max(MAP_W, MAP_H * aspect) / MAP_W;
 const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
@@ -228,6 +249,9 @@ export function CityMap2D({
   pois = POIS,
   extraCourts = [],
   onPickPoi,
+  marks = {},
+  cluster = false,
+  onZoomTo,
 }: {
   center: { x: number; y: number };
   zoom: number;
@@ -247,6 +271,10 @@ export function CityMap2D({
   pois?: readonly PoiDef[];
   extraCourts?: readonly Rect[];
   onPickPoi?: (poi: PoiDef) => void;
+  marks?: Record<string, string>;
+  /** Gộp ghim gần nhau thành vòng có số (bản đồ lớn lúc xem toàn khu) */
+  cluster?: boolean;
+  onZoomTo?: (at: Point) => void;
 }) {
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
@@ -272,25 +300,40 @@ export function CityMap2D({
         !p.code.endsWith(":tram_thu_mua")),
   );
   const shownShops = zoom >= 4 ? HANOI_SHOPS : [];
+  // Gộp tham lam: ghim cách tâm cụm < 30 đơn vị ghim thì vào cụm; cụm ≥ 2 vẽ thành vòng có số, bấm để phóng tới
+  const groups: { at: Point; members: PoiDef[] }[] = [];
+  if (cluster)
+    for (const p of shownPois) {
+      const g = groups.find((c) => Math.hypot(c.at.x - p.at.x, c.at.y - p.at.y) < 30 * s);
+      if (g) {
+        g.members.push(p);
+        const n = g.members.length;
+        g.at = { x: g.at.x + (p.at.x - g.at.x) / n, y: g.at.y + (p.at.y - g.at.y) / n };
+      } else groups.push({ at: p.at, members: [p] });
+    }
+  const clusters = groups.filter((g) => g.members.length > 1);
+  const clustered = new Set(clusters.flatMap((g) => g.members.map((m) => m.code)));
+  const pinPois = cluster ? shownPois.filter((p) => !clustered.has(p.code)) : shownPois;
   // Ảnh công trình cao hơn icon và có tên bên dưới nên cần khoảng cách lớn hơn
   const spot = spreadPins(
     [
       ...HANOI_PORTALS.map((p) => ({ key: p.id, at: p.at })),
       ...shownShops.map((p) => ({ key: `${p.gate}:${p.code}`, at: p.at })),
-      ...shownPois.map((p) => ({ key: p.code, at: p.at })),
+      ...pinPois.map((p) => ({ key: p.code, at: p.at })),
+      ...clusters.map((g, i) => ({ key: `cluster${i}`, at: g.at })),
     ],
-    (showPoiArt ? 21 : 15) * s,
+    (showPoiArt ? 26 : 18) * s,
   );
   // Tên dài hơn khoảng cách ghim: thử ghi dưới ghim, vướng thì ghi trên, vướng cả 2 thì ẩn (bấm ghim vẫn thấy biển tên)
   const labelY = new Map<string, number>();
   {
-    const fs = Math.max(4, 6.8 * s);
+    const fs = 6.8 * s;
     const boxes: { key?: string; x0: number; x1: number; y0: number; y1: number }[] = [];
     // ảnh/icon của ghim khác cũng là vật cản cho chữ (bỏ qua ghim của chính tên đó, vốn nằm ngay trên chữ)
     const art = (showPoiArt ? 19 : 13) * s;
     for (const [key, at] of spot)
       boxes.push({ key, x0: at.x - art / 2, x1: at.x + art / 2, y0: at.y - art + 2.5 * s, y1: at.y + 2.5 * s });
-    for (const p of shownPois) {
+    for (const p of pinPois) {
       const at = spot.get(p.code)!;
       const w = (p.name.length * fs * 0.56) / 2;
       for (const y of [at.y + 8.5 * s, at.y - art - 1.5 * s]) {
@@ -389,12 +432,28 @@ export function CityMap2D({
             </g>
           );
         })()}
+        {/* chân nhà công trình img2threejs (ẩn khỏi lớp nhà OSM) + công trình lớn có tên */}
+        {SERVICE_BUILDING_OBSTACLES.map((b) => (
+          <path key={b.id} d={`M ${polyPoints(b.outline)} Z`} fill="#c98f5c" stroke="#7d5b2d" strokeWidth={0.4} />
+        ))}
+        {(HANOI_MAP.landmarks ?? []).map((l) => (
+          <g key={l.id} transform={`translate(${l.x} ${l.y})`}>
+            <rect x={-l.w / 2} y={-l.d / 2} width={l.w} height={l.d} transform={`rotate(${l.angle})`}
+              fill="#b9794f" stroke="#6b4325" strokeWidth={0.6} />
+            {LANDMARK_LABELS[l.id] && (
+              <text y={2 * s} fontSize={6.5 * s} fontWeight="800" fill="#3b2410" stroke="#f5ecd2"
+                strokeWidth={1.6 * s} paintOrder="stroke" textAnchor="middle" pointerEvents="none">
+                {LANDMARK_LABELS[l.id]}
+              </text>
+            )}
+          </g>
+        ))}
         {[TURTLE_TOWER, NGOC_SON].map((p) => (
           <text
             key={p.name}
             x={p.x}
             y={p.y}
-            fontSize={6}
+            fontSize={6 * s}
             fill="#384b37"
             textAnchor="middle"
           >
@@ -418,8 +477,15 @@ export function CityMap2D({
               if (poi) onPickPoi?.({ ...poi, at: p.at });
             }}
           >
+            <title>{POIS.find((v) => v.code === p.code)?.name ?? p.code}</title>
             <Leader from={p.at} to={at} w={0.6 * s} />
             <IconPin at={at} r={4.2 * s} ring="#f2a93b" href={mapIcon(p.code)} />
+            {interactive && zoom >= 6 && (
+              <text x={at.x} y={at.y + 8 * s} textAnchor="middle" fontSize={5 * s} fontWeight="700" fill="#241608"
+                stroke="#f5ecd2" strokeWidth={1.5 * s} paintOrder="stroke" pointerEvents="none">
+                {POIS.find((v) => v.code === p.code)?.name ?? p.code}
+              </text>
+            )}
           </g>
         );
       })}
@@ -430,7 +496,7 @@ export function CityMap2D({
             points={polyPoints(previewRoute)}
             fill="none"
             stroke="#ffd86b"
-            strokeWidth={Math.max(1.4, 2.8 * s)}
+            strokeWidth={2.8 * s}
             strokeDasharray={`${4.5 * s} ${3 * s}`}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -445,7 +511,7 @@ export function CityMap2D({
             points={polyPoints(route)}
             fill="none"
             stroke="#13421d"
-            strokeWidth={Math.max(2.6, 5.2 * s)}
+            strokeWidth={5.2 * s}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -453,7 +519,7 @@ export function CityMap2D({
             points={polyPoints(route)}
             fill="none"
             stroke="#49e06c"
-            strokeWidth={Math.max(1.5, 3 * s)}
+            strokeWidth={3 * s}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -482,7 +548,21 @@ export function CityMap2D({
           strokeWidth={0.7}
         />
       ))}
-      {shownPois.map((p) => {
+      {clusters.map((g, i) => {
+        const at = spot.get(`cluster${i}`)!;
+        const mark = g.members.map((m) => marks[m.code]).find(Boolean);
+        return (
+          <g key={`cluster${i}`} style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); onZoomTo?.(g.at); }}>
+            <title>{g.members.map((m) => m.name).join(" · ")}</title>
+            <circle cx={at.x} cy={at.y} r={9 * s} fill="#fff4dc" stroke="#7d5b2d" strokeWidth={1.6 * s} />
+            <text x={at.x} y={at.y + 3.2 * s} textAnchor="middle" fontSize={9 * s} fontWeight="900" fill="#3b2410" pointerEvents="none">
+              {g.members.length}
+            </text>
+            {mark && <MarkBadge at={{ x: at.x + 7 * s, y: at.y - 8 * s }} s={s} mark={mark} />}
+          </g>
+        );
+      })}
+      {pinPois.map((p) => {
         const at = spot.get(p.code)!;
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
@@ -517,6 +597,7 @@ export function CityMap2D({
                 : undefined
             }
           >
+            <title>{p.name}</title>
             <Leader from={p.at} to={at} w={0.6 * s} />
             {isSel && (
               <circle
@@ -559,13 +640,14 @@ export function CityMap2D({
                 stroke="#f5ecd2"
                 strokeWidth={2 * s}
                 paintOrder="stroke"
-                fontSize={Math.max(4, 6.8 * s)}
+                fontSize={6.8 * s}
                 fontWeight="800"
                 pointerEvents="none"
               >
                 {p.name}
               </text>
             )}
+            {marks[p.code] && <MarkBadge at={{ x: at.x + 6 * s, y: at.y - (showPoiArt ? 20 : 9) * s }} s={s} mark={marks[p.code]!} />}
           </g>
         );
       })}
@@ -607,7 +689,7 @@ export function CityMap2D({
             y={-1.8 * s}
             textAnchor="middle"
             fill="#fff5dc"
-            fontSize={Math.max(4, 7 * s)}
+            fontSize={7 * s}
             fontWeight="800"
           >
             {activePoi.name}
@@ -647,6 +729,7 @@ export function CityPoiNav({
   onTargetCodeChange,
   onReturnFarm,
   onNotice,
+  marks = {},
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -658,11 +741,15 @@ export function CityPoiNav({
   onTargetCodeChange?: (code: string | null) => void;
   onReturnFarm: () => void;
   onNotice?: (msg: string) => void;
+  /** Dấu nhiệm vụ trên ghim theo mã POI: ❗ có việc nhờ · ✔ xong chờ báo · ★ cốt truyện đang theo */
+  marks?: Record<string, string>;
 }) {
   const [miniCollapsed, setMiniCollapsed] = useState(false);
   const [miniMode, setMiniMode] = useState<MapMode>("near");
   const [fullMode, setFullMode] = useState<MapMode>("all");
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
+  // thẻ công trình chỉ hiện sau khi người chơi chọn 1 địa điểm (không che bản đồ lúc mới mở)
+  const [cardOpen, setCardOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({
     x: WORLD_CONFIG.width / 2,
@@ -733,7 +820,11 @@ export function CityPoiNav({
     if (!el) return;
     const update = () => {
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) setBoxAspect(r.width / r.height);
+      if (r.width <= 0 || r.height <= 0) return;
+      const aspect = r.width / r.height;
+      setBoxAspect(aspect);
+      // không cho nhỏ hơn mức lấp ngang khung (tránh 2 dải đất trống hai bên)
+      setZoom((z) => Math.max(z, fitWidthZoom(aspect)));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -804,23 +895,22 @@ export function CityPoiNav({
     (mode: MapMode, focus?: Point) => {
       setFullMode(mode);
       if (mode === "all") {
-        setZoom(1);
-        setPan({ x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 });
+        // lấp đủ bề ngang khung (bản đồ dọc): kéo lên/xuống để xem hết, mở ra quanh vị trí mình
+        setZoom(fitWidthZoom(boxAspect));
+        setPan({ x: WORLD_CONFIG.width / 2, y: pos.y });
       } else {
         setZoom(6);
         setPan(focus ?? { x: pos.x, y: pos.y });
       }
     },
-    [pos.x, pos.y],
+    [pos.x, pos.y, boxAspect],
   );
 
   const changeZoom = (factor: number) => {
     setZoom((z) => {
-      const next = clamp(Number((z * factor).toFixed(2)), 1, 16);
-      if (next <= 1.05) {
-        setFullMode("all");
-        setPan({ x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 });
-      }
+      const fit = fitWidthZoom(boxAspect);
+      const next = clamp(Number((z * factor).toFixed(2)), fit, 16);
+      if (next <= fit * 1.05) setFullMode("all");
       return next;
     });
   };
@@ -856,7 +946,8 @@ export function CityPoiNav({
     setFullMode("near");
     setZoom((z) => Math.max(z, 5.5));
     setPan({ x: poi.at.x, y: poi.at.y });
-    setDrawerOpen(false);
+    setCardOpen(true);
+    if (window.innerWidth < 900) setDrawerOpen(false);
   };
 
   const nearbyPoi = useMemo(() => {
@@ -920,6 +1011,7 @@ export function CityPoiNav({
                 >
                   <CityMap2D
                     center={pos}
+                    marks={marks}
                     zoom={miniMode === "near" ? 5.5 : MINI_FIT_ZOOM}
                     aspect={MINI_ASPECT}
                     pos={pos}
@@ -1010,7 +1102,7 @@ export function CityPoiNav({
             }}
           >
             <div
-              className={`cm-dialog${fullMode === "all" && zoom <= 1.05 ? " cm-overview" : ""}`}
+              className={`cm-dialog${fullMode === "all" && zoom <= fitWidthZoom(boxAspect) * 1.05 ? " cm-overview" : ""}`}
               role="dialog"
               aria-modal="true"
               aria-label="Bản đồ Avoria Life"
@@ -1110,7 +1202,6 @@ export function CityPoiNav({
                       panY: pan.y,
                       moved: false,
                     };
-                    e.currentTarget.setPointerCapture(e.pointerId);
                   }}
                   onPointerMove={(e) => {
                     const d = dragRef.current;
@@ -1118,27 +1209,24 @@ export function CityPoiNav({
                     if (!d || !box || box.width <= 0) return;
                     const dx = e.clientX - d.clientX;
                     const dy = e.clientY - d.clientY;
-                    if (Math.hypot(dx, dy) > 4) d.moved = true;
+                    // chỉ giữ con trỏ khi đã kéo thật: giữ từ lúc nhấn thì click rơi vào khung, ghim không nhận
+                    if (!d.moved && Math.hypot(dx, dy) > 4) {
+                      d.moved = true;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    }
                     if (!d.moved) return;
                     const vb = computeViewBox(d.panX, d.panY, zoom, boxAspect);
                     const scale = box.width / vb.vw;
                     setPan({
+                      // kéo được tới cả phần lề quanh bản đồ (MAP_PAD) để thấy ghim sát mép
                       x:
-                        vb.vw >= WORLD_CONFIG.width
+                        vb.vw >= MAP_W
                           ? WORLD_CONFIG.width / 2
-                          : clamp(
-                              d.panX - dx / scale,
-                              vb.vw / 2,
-                              WORLD_CONFIG.width - vb.vw / 2,
-                            ),
+                          : clamp(d.panX - dx / scale, vb.vw / 2 - MAP_PAD, WORLD_CONFIG.width + MAP_PAD - vb.vw / 2),
                       y:
-                        vb.vh >= WORLD_CONFIG.height
+                        vb.vh >= MAP_H
                           ? WORLD_CONFIG.height / 2
-                          : clamp(
-                              d.panY - dy / scale,
-                              vb.vh / 2,
-                              WORLD_CONFIG.height - vb.vh / 2,
-                            ),
+                          : clamp(d.panY - dy / scale, vb.vh / 2 - MAP_PAD, WORLD_CONFIG.height + MAP_PAD - vb.vh / 2),
                     });
                   }}
                   onPointerUp={() => {
@@ -1163,8 +1251,17 @@ export function CityPoiNav({
                     interactive
                     showPoiArt
                     streetScale={zoom >= 2 ? 1 : 0}
+                    marks={marks}
+                    cluster={fullMode === "all"}
+                    onZoomTo={(at) => {
+                      setFullMode("near");
+                      setZoom((z) => Math.max(z * 2.2, 4));
+                      setPan(at);
+                    }}
                     onPickPoi={(p) => {
-                      if (!dragRef.current?.moved) setSelectedCode(p.code);
+                      if (dragRef.current?.moved) return;
+                      setSelectedCode(p.code);
+                      setCardOpen(true);
                     }}
                   />
                 </div>
@@ -1220,7 +1317,7 @@ export function CityPoiNav({
                                 />
                               )}
                               <div className="cm-item-txt">
-                                <strong>{p.name}</strong>
+                                <strong>{marks[p.code] && <b className="cm-mark">{marks[p.code]}</b>}{p.name}</strong>
                                 <small>
                                   {ZONES[p.zoneId].name}
                                   {p.npc
@@ -1243,8 +1340,8 @@ export function CityPoiNav({
                   </aside>
                 )}
 
-                {/* Thẻ công trình đang chọn nổi góc dưới trái (biển hiệu + ảnh 3D + nút chỉ đường) */}
-                <div className="cm-poi-card">
+                {/* Thẻ công trình đang chọn: nổi giữa phía trên, chỉ khi đã bấm chọn địa điểm */}
+                {cardOpen && <div className="cm-poi-card">
                   {POI_IMAGES[selected.code] && (
                     <img
                       src={POI_IMAGES[selected.code]}
@@ -1286,8 +1383,9 @@ export function CityPoiNav({
                         Chỉ đường
                       </button>
                     )}
+                    <button type="button" className="gpn-x sm" aria-label="Đóng thẻ" onClick={() => setCardOpen(false)}>✕</button>
                   </div>
-                </div>
+                </div>}
 
                 {/* Thanh điều khiển góc dưới phải: chế độ, zoom, tỷ lệ */}
                 <div className="cm-ctrl-pill">
@@ -1326,7 +1424,7 @@ export function CityPoiNav({
                     −
                   </button>
                   <span className="cm-ctrl-scale num">
-                    {zoom.toFixed(1)}×
+                    {(zoom / fitWidthZoom(boxAspect)).toFixed(1)}×
                   </span>
                 </div>
               </div>

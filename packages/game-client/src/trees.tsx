@@ -906,28 +906,42 @@ function buildFloweringStreetTree(opts: {
     {
       bark: "#736152",
       core: "#3a612c",
-      cards: "#5c9142",
+      // tên phải kết thúc "Cards" thì Tree mới gắn ảnh lá cắt alpha (tên "cards" ra tấm vuông đặc)
+      leafCards: "#9fc27e",
       [opts.bloomPart]: opts.bloomColor,
     } as Record<string, string>,
     opts.seed,
   );
   const id = new THREE.Quaternion();
   add("bark", curveTube(v(0, 0, 0), v(0.08, opts.trunkH * 0.55, 0), v(0, opts.trunkH, 0), 0.25, 0.16, 7, 7), v(0, 0, 0));
+  // Tán xòe kiểu cây đường phố: 5 cành chính chẻ 2–3 nhánh con, mỗi nhánh mang vài cụm lá nhỏ KHÔNG lõi
+  // (lõi cầu lộ thành "cục" giữa tán); hoa đậu ở đầu nhánh như chùm thật.
+  const clump = (at: THREE.Vector3, R: number) => {
+    foliage(add, rnd, at, R, { cards: "leafCards" }, opts.flat, 1.1);
+    for (let k = 0; k < 4; k++) {
+      const a2 = rnd() * 6.3;
+      const n = v(Math.cos(a2) * 0.6, 0.8, Math.sin(a2) * 0.6).normalize();
+      const p = at.clone().add(v(Math.cos(a2) * R * 0.55, R * opts.flat * (0.1 + 0.4 * Math.abs(rnd())), Math.sin(a2) * R * 0.55));
+      add(opts.bloomPart, card(n, 0.5 + Math.abs(rnd()) * 0.25, rnd() * 6.3), p, id, 0.1);
+    }
+  };
+  const top = v(0, opts.trunkH, 0);
   for (let i = 0; i < 5; i++) {
-    const ang = (i / 5) * Math.PI * 2 + 0.4;
-    const tip = v(Math.cos(ang) * 1.9, opts.trunkH + 1.15 + (i % 2) * 0.3, Math.sin(ang) * 1.9);
-    add("bark", curveTube(v(0, opts.trunkH - 0.25, 0), v(tip.x * 0.5, opts.trunkH + 0.7, tip.z * 0.5), tip, 0.1, 0.04, 5, 5), v(0, 0, 0));
-    foliage(add, rnd, tip, opts.crownR * 0.75, { core: "core", cards: "cards" }, opts.flat, 0.9);
-    // Chùm hoa phủ trên mặt trên từng cụm tán
-    for (let k = 0; k < 7; k++) {
-      const a2 = (k / 7) * Math.PI * 2 + rnd();
-      const rad = opts.crownR * 0.45 * (0.4 + Math.abs(rnd()));
-      const n = v(Math.cos(a2) * 0.5, 0.85, Math.sin(a2) * 0.5).normalize();
-      const p = v(tip.x + Math.cos(a2) * rad, tip.y + opts.crownR * opts.flat * 0.42, tip.z + Math.sin(a2) * rad);
-      add(opts.bloomPart, card(n, 0.62, rnd() * 6.3), p, id, 0.1);
+    const ang = (i / 5) * Math.PI * 2 + 0.4 + rnd() * 0.3;
+    const reach = opts.crownR * (0.75 + Math.abs(rnd()) * 0.25);
+    const mid = v(Math.cos(ang) * reach * 0.55, opts.trunkH + 0.8 + (i % 2) * 0.25, Math.sin(ang) * reach * 0.55);
+    add("bark", curveTube(v(0, opts.trunkH - 0.25, 0), top.clone().lerp(mid, 0.5).add(v(0, 0.2, 0)), mid, 0.1, 0.06, 5, 5), v(0, 0, 0));
+    const subs = 2 + (i % 2);
+    for (let j = 0; j < subs; j++) {
+      const a3 = ang + (j - (subs - 1) / 2) * 0.55 + rnd() * 0.2;
+      const tip = v(Math.cos(a3) * reach * 1.05, mid.y + 0.35 + Math.abs(rnd()) * 0.45, Math.sin(a3) * reach * 1.05);
+      add("bark", curveTube(mid, mid.clone().lerp(tip, 0.5).add(v(0, 0.15, 0)), tip, 0.05, 0.025, 4, 4), v(0, 0, 0));
+      clump(tip, opts.crownR * 0.42);
+      clump(mid.clone().lerp(tip, 0.55).add(v(0, 0.2, 0)), opts.crownR * 0.3);
     }
   }
-  foliage(add, rnd, v(0, opts.trunkH + 1.55, 0), opts.crownR * 0.85, { core: "core", cards: "cards" }, opts.flat, 0.9);
+  // cụm đỉnh nhỏ che chỗ các cành gặp nhau
+  clump(v(0, opts.trunkH + 1.35, 0), opts.crownR * 0.4);
   return finish();
 }
 

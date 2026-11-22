@@ -2,7 +2,8 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
-import type { VehicleKind } from "@avoria/game-config";
+import { outfitFromEquipment, type VehicleKind } from "@avoria/game-config";
+import type { RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createRealtimeServer } from "./server";
@@ -82,6 +83,17 @@ const rt = createRealtimeServer(server, {
   },
   chat: chatStore,
   rateLimiter,
+  looks: {
+    load: async (playerId) => {
+      const c = await db.character.findUnique({
+        where: { playerId },
+        select: { gender: true, hairColor: true, equipment: { select: { slot: true, itemCode: true, color: true } } },
+      });
+      return c
+        ? { gender: c.gender === "FEMALE" ? "female" : "male", hairColor: c.hairColor, outfit: outfitFromEquipment(c.equipment) as RealtimeLook["outfit"] }
+        : null;
+    },
+  },
   vehicles: {
     load: async (playerId) => {
       const p = await db.player.findUnique({

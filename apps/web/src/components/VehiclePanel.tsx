@@ -55,7 +55,9 @@ export function VehicleShop({
   state,
   onChanged,
   onToast,
+  shop = "tiem_xe_dap",
 }: {
+  shop?: "tiem_xe_dap" | "showroom_oto";
   level: number;
   state: VehicleState;
   onChanged: (next: VehicleState) => void;
@@ -65,7 +67,7 @@ export function VehicleShop({
   return (
     <div className="gpn-qlist">
       <p>Đạt cấp là mở mua, có thể sở hữu nhiều xe và chọn xe muốn đi. Phím <b>B</b> để lên/xuống xe ngoài phố.</p>
-      {VEHICLE_KINDS.map((kind) => {
+      {VEHICLE_KINDS.filter((kind) => VEHICLES[kind].soldAt === shop).map((kind) => {
         const v = VEHICLES[kind];
         const owned = state.vehicles.some((x) => x.kind === kind);
         const locked = level < v.unlockLevel;

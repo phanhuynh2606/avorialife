@@ -1,7 +1,8 @@
 // Người chơi khác ngoài phố: 3 tầng LOD (≤ 25 m Character đủ, 25–60 m 1 InstancedMesh tô màu áo, > 60 m ẩn).
-// shortcut: server chưa gửi ngoại hình người khác → chọn mẫu theo mã người chơi.
+// Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
 import { useDispose } from "./useDispose";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar } from "./avatar";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
@@ -21,7 +22,7 @@ const SIT = {
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 
-const NEAR_R = 25,
+const NEAR_R = 40,
   MID_R = 60,
   INST_CAP = 200;
 // xa quá ngần này (dịch chuyển, đổi zone, mất gói lâu) thì đặt thẳng tới chỗ mới thay vì trượt dài
@@ -89,12 +90,24 @@ const RemoteAvatar = memo(function RemoteAvatar({
         position-y={riding ? SIT[r.vehicle ?? "bicycle"].y : 0}
         position-z={riding ? SIT[r.vehicle ?? "bicycle"].z : 0}
       >
-        <Character
-          appearance={look.appearance}
-          outfit={look.outfit}
-          action={riding ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
-          speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
-        />
+        {/* cùng mẫu Avatar với nhân vật của mình; tải GLB xong mới thay hình thủ tục */}
+        <Suspense
+          fallback={
+            <Character
+              appearance={look.appearance}
+              outfit={look.outfit}
+              action={riding ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
+              speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
+            />
+          }
+        >
+          <Avatar
+            clip={riding ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            face={r.look?.gender ?? look.appearance.gender}
+            hair={r.look?.hairColor ?? look.appearance.hairColor}
+            outfit={r.look?.outfit ?? look.outfit}
+          />
+        </Suspense>
       </group>
       {riding && <VehicleMesh kind={r.vehicle ?? "bicycle"} speed={moving ? 1 : 0} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
@@ -270,7 +283,7 @@ export function RemotePlayers({
       dummy.position.copy(r.pos);
       dummy.updateMatrix();
       mesh.setMatrixAt(count, dummy.matrix);
-      mesh.setColorAt(count, color.set(lookOf(r.playerId).outfit.top.color));
+      mesh.setColorAt(count, color.set(r.look?.outfit.top?.color ?? lookOf(r.playerId).outfit.top.color));
       if (++count >= INST_CAP) break;
     }
     mesh.count = count;

@@ -751,6 +751,13 @@ export interface RealtimePlayerState {
   y: number | null;
   riding?: boolean;
   vehicle?: PlayerVehicleView["kind"] | null;
+  /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
+  look?: RealtimeLook;
+}
+export interface RealtimeLook {
+  gender: "male" | "female";
+  hairColor: string;
+  outfit: Outfit;
 }
 /** Gửi khi ra phố và mỗi lần đi qua ranh giới sang zone khác. */
 export interface ZoneSnapshotEvent {

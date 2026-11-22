@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { calculatePlotUnlockCost, DIG_CONFIG, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
+import { affinityKey, calculatePlotUnlockCost, DIG_CONFIG, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
 import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -75,6 +75,20 @@ export default function PlayPage() {
   const [story, setStory] = useState<DailyQuestResponse["story"]>(null);
   const [storyOpen, setStoryOpen] = useState(false);
   const [sideQuests, setSideQuests] = useState<DailyQuestResponse["side"]>([]);
+  // Dấu nhiệm vụ trên bản đồ theo POI có NPC: ✔ xong chờ báo, ★ cốt truyện đang theo, ❗ có việc nhờ
+  const mapMarks = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const p of POIS) {
+      if (!p.npc) continue;
+      const k = affinityKey(p.npc);
+      const side = sideQuests.find((q) => q.npc === k);
+      const st = story?.npc === k ? story.status : null;
+      if (side?.status === "CLAIMABLE" || st === "CLAIMABLE") m[p.code] = "✔";
+      else if (st === "AVAILABLE" || st === "ACTIVE") m[p.code] = "★";
+      else if (side?.status === "AVAILABLE") m[p.code] = "❗";
+    }
+    return m;
+  }, [sideQuests, story]);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const storySeen = useRef("");
   const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
@@ -307,7 +321,7 @@ export default function PlayPage() {
     const ready = (p: FarmPlotView) => p.status === "READY";
     const pick =
       tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_care" ? plots.find((p) => p.status === "GROWING" && (!p.hasWater || p.hasBug || p.hasWeed))
+      : tutCode === "tut_care" ? plots.find((p) => p.status === "EMPTY")
       : tutCode === "tut_harvest" ? plots.find(ready)
       : undefined;
     lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : guide.npc ? { type: "highlight", npc: guide.npc } : { type: "highlight" };
@@ -490,12 +504,12 @@ export default function PlayPage() {
           type: "remotes",
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
-            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding })),
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
@@ -621,6 +635,7 @@ export default function PlayPage() {
         event.code === "tra_da_ba_tu" ||
         event.code === "cong_vien" ||
         event.code === "tiem_xe_dap" ||
+        event.code === "showroom_oto" ||
         event.code === "tiem_may" ||
         event.code === "tiem_goi_dau" ||
         event.code === "khu_cau_ca" ||
@@ -788,6 +803,7 @@ export default function PlayPage() {
           onTargetCodeChange={setNavTarget}
           onReturnFarm={leaveCity}
           onNotice={setToast}
+          marks={mapMarks}
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
@@ -978,8 +994,9 @@ export default function PlayPage() {
               )}
             </div>
           )}
-          {cityPoi === "tiem_xe_dap" && profile && (
+          {(cityPoi === "tiem_xe_dap" || cityPoi === "showroom_oto") && profile && (
             <VehicleShop
+              shop={cityPoi}
               level={profile.level}
               state={vehicleState}
               onToast={setToast}

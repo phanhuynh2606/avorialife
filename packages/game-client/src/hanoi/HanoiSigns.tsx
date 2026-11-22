@@ -18,7 +18,7 @@ import {
   roadWidth,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
-import { isNhaOngLot } from "./hanoi-houses";
+import { houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
 
 interface Sign {
   text: string;
@@ -31,6 +31,8 @@ interface Sign {
   plaque: boolean;
   /** biển hiệu cửa hàng/dịch vụ gắn mặt tiền (đỏ chữ vàng) */
   shop?: boolean;
+  /** biển tiệm dân trên nhà ống: chỉ số màu nền trong SHOP_COLORS */
+  tone?: number;
 }
 
 const LANDMARK_NAMES: Record<string, string> = {
@@ -39,8 +41,29 @@ const LANDMARK_NAMES: Record<string, string> = {
   buu_dien: "BƯU ĐIỆN HÀ NỘI",
 };
 
+// Tiệm dân phố cổ gắn biển trên nhà ống mặt phố (chỉ trang trí, không bấm vào được)
+const SHOP_NAMES = [
+  "NHÀ THUỐC AN TÂM", "TIỆM VÀNG KIM PHÁT", "ĐIỆN THOẠI MINH KHÔI", "CÀ PHÊ MƯỜI", "BÁNH MÌ BÀ LAN",
+  "TẠP HÓA THU HẰNG", "SỬA XE HÙNG", "PHỞ BÒ GIA TRUYỀN", "BÚN CHẢ HƯƠNG LIÊN", "MAY ĐO THANH MAI",
+  "KÍNH MẮT VIỆT", "HIỆU SÁCH TIẾN THỌ", "ĐỒNG HỒ QUANG HUY", "CƠM RANG DƯA BÒ", "TRÀ CHANH GIÃ TAY",
+  "BÚN ỐC CÔ THÊM", "XÔI YẾN", "GIÀY DÉP HÀ THÀNH", "ĐIỆN MÁY PHÚ CƯỜNG", "LỤA HÀ ĐÔNG",
+  "NEM CHUA RÁN", "CHÈ BỐN MÙA", "QUẠT MÁY - ĐÈN", "PHOTO - IN ẤN", "KEM TRÀNG TIỀN",
+  "BÁNH CUỐN THANH VÂN", "HÀNG MÃ PHÚC LỘC", "SỬA ĐIỆN THOẠI 24H", "THỊT QUAY ĐÔNG KÝ", "NƯỚC MÍA SẦU RIÊNG",
+  "MỲ VẰN THẮN", "VĂN PHÒNG PHẨM HỒNG HÀ", "BÁNH GIÒ NÓNG", "TIỆM HOA THU CÚC", "GỐM BÁT TRÀNG",
+  "BÁNH CỐM NGUYÊN NINH", "Ô MAI HỒNG LAM", "NỒI NIÊU XOONG CHẢO", "VẢI SỢI HÀNG ĐÀO", "CHÁO SƯỜN SỤN",
+];
+const SHOP_COLORS = [
+  { bg: "#1d8a4e", fg: "#ffffff" }, // xanh lá chữ trắng (nhà thuốc)
+  { bg: "#c62828", fg: "#ffe066" }, // đỏ chữ vàng (vàng bạc, quán ăn)
+  { bg: "#1f56b0", fg: "#ffffff" }, // xanh dương chữ trắng (điện thoại, điện máy)
+  { bg: "#f2c230", fg: "#7a1f12" }, // vàng chữ đỏ nâu
+  { bg: "#2b2b2b", fg: "#f5d26b" }, // đen chữ vàng (cà phê)
+  { bg: "#f4f1ea", fg: "#b3261e" }, // trắng chữ đỏ
+];
+
 function planSigns(): Sign[] {
   const out: Sign[] = [];
+  const signed = new Set<number>();
   const roads = HANOI_MAP.roads.filter((r) => r.name && !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const ends = new Map<string, { name: string; p: Point }[]>();
   const key = (p: Point) => `${Math.round(p.x / 3)}:${Math.round(p.y / 3)}`;
@@ -113,6 +136,7 @@ function planSigns(): Sign[] {
     const nx = uy,
       ny = -ux;
     // tiệm gội: chữ nằm trên tấm biển trống của kiosk img2threejs (tâm 3,12 m, mặt biển nhô 0,14 m, rộng 1,9 m × hệ số co lô)
+    signed.add(best.h.id);
     const kiosk = svc.code === "tiem_goi_dau" && best.h.id === SALON_LOT_ID;
     const out_ = kiosk ? 0.17 : 0.3;
     out.push({
@@ -128,6 +152,34 @@ function planSigns(): Sign[] {
     });
     if (svc.code === "van_phong_phuong")
       out.push({ text: "", x: (a.x + b.x) / 2 + nx * 1.2 + ux * (len / 2 - 0.4), z: (a.y + b.y) / 2 + ny * 1.2 + uy * (len / 2 - 0.4), y: 0, yaw: Math.atan2(nx, ny), w: 0, h: 0, plaque: false });
+  }
+  // Nhà ống mặt phố buôn bán: ~70% căn mang biển tiệm; tên chạy vòng theo thứ tự nên 2 căn kề nhau không trùng
+  let shopNo = 0;
+  for (const h of HANOI_MAP.buildings) {
+    if (h.front === undefined || h.hidden3d || h.glb || h.back || signed.has(h.id) || isNhaOngLot(h) || !isOldQuarterSample(h)) continue;
+    if (houseHash(h, 41) > 0.7) continue;
+    const a = h.outline[h.front]!,
+      b = h.outline[h.front + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 3) continue;
+    const ux = (b.x - a.x) / len,
+      uy = (b.y - a.y) / len;
+    const nx = uy,
+      ny = -ux;
+    const i = (shopNo++ * 7) % SHOP_NAMES.length;
+    out.push({
+      text: SHOP_NAMES[i]!,
+      x: (a.x + b.x) / 2 + nx * 0.3,
+      z: (a.y + b.y) / 2 + ny * 0.3,
+      y: 3.35,
+      yaw: Math.atan2(nx, ny),
+      w: Math.min(len - 0.4, 4.2),
+      h: 0.8,
+      plaque: false,
+      shop: true,
+      // màu theo tên (không theo nhà) để atlas chỉ ~40 ô chữ
+      tone: i % SHOP_COLORS.length,
+    });
   }
   const tbDir = Math.atan2(0.991, 0.137);
   plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);
@@ -152,13 +204,14 @@ function atlas(texts: string[]) {
       y = Math.floor(i / COLS) * RH;
     const plaque = t.startsWith("§");
     const shop = t.startsWith("¤");
-    const text = plaque || shop ? t.slice(1) : t;
-    g.fillStyle = plaque ? "#5c4630" : shop ? "#b3261e" : "#1f5aa6";
+    const tone = t.startsWith("¢") ? SHOP_COLORS[Number(t[1])] : undefined;
+    const text = tone ? t.slice(2) : plaque || shop ? t.slice(1) : t;
+    g.fillStyle = tone ? tone.bg : plaque ? "#5c4630" : shop ? "#b3261e" : "#1f5aa6";
     g.fillRect(x, y, CW, RH);
     g.strokeStyle = plaque || shop ? "#e2c882" : "#ffffff";
     g.lineWidth = 4;
     g.strokeRect(x + 4, y + 4, CW - 8, RH - 8);
-    g.fillStyle = plaque ? "#f3e2b4" : shop ? "#ffd75e" : "#ffffff";
+    g.fillStyle = tone ? tone.fg : plaque ? "#f3e2b4" : shop ? "#ffd75e" : "#ffffff";
     let size = 34;
     g.font = `700 ${size}px "Segoe UI", Arial, sans-serif`;
     while (g.measureText(text).width > CW - 24 && size > 12) g.font = `700 ${(size -= 1)}px "Segoe UI", Arial, sans-serif`;
@@ -183,7 +236,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const built = useMemo(() => {
     const signs = planSigns();
-    const label = (s: Sign) => (s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
+    const label = (s: Sign) => (s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
     const flags = signs.filter((s) => !s.text);
     const texts = [...new Set(signs.filter((s) => s.text).map(label))];
     const { tex, rows } = atlas(texts);

@@ -32,6 +32,8 @@ export interface VehicleDef {
   readonly rangeM: number;
   /** Xe điện: số giây sạc từ cạn tới đầy (sạc một phần thì tính theo tỉ lệ). */
   readonly chargeSeconds?: number;
+  /** POI bán xe này (đứng gần mới mua được). */
+  readonly soldAt: "tiem_xe_dap" | "showroom_oto";
 }
 
 export type FuelKind = "electric" | "petrol";
@@ -72,6 +74,7 @@ export const RIDE_HANDLING = {
 export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   bicycle: {
     code: "bicycle",
+    soldAt: "tiem_xe_dap",
     name: "Xe đạp",
     unlockLevel: 5,
     priceXu: 0,
@@ -81,6 +84,7 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   },
   ebike: {
     code: "ebike",
+    soldAt: "tiem_xe_dap",
     name: "Xe đạp điện",
     unlockLevel: 10,
     priceXu: 2500,
@@ -92,6 +96,7 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   },
   motorbike: {
     code: "motorbike",
+    soldAt: "tiem_xe_dap",
     name: "Xe máy",
     unlockLevel: 16,
     priceXu: 10000,
@@ -101,6 +106,7 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
   },
   car: {
     code: "car",
+    soldAt: "showroom_oto",
     name: "Ô tô điện mini",
     unlockLevel: 25,
     priceXu: 45000,
@@ -344,6 +350,16 @@ export const POIS: PoiDef[] = [
     npc: "npc_chu_bay",
   },
   {
+    // Ô tô tách khỏi tiệm xe nhà ống của Chú Bảy: bán ở showroom mặt tiền kính riêng
+    code: "showroom_oto",
+    name: "Showroom Ô Tô Anh Khoa",
+    zoneId: "z1_xom_cho",
+    at: { x: 0, y: 0 },
+    radius: 8,
+    minLevel: 25,
+    npc: "npc_anh_khoa",
+  },
+  {
     code: "van_phong_phuong",
     name: "Văn phòng Phường",
     zoneId: "z2_ben_sen",
@@ -433,6 +449,7 @@ export const NPCS: NpcDef[] = [
   },
   { code: "npc_chi_lan", name: "Chị Lan", schedule: [{ poi: "tiem_may" }] },
   { code: "npc_chu_bay", name: "Chú Bảy", schedule: [{ poi: "tiem_xe_dap" }] },
+  { code: "npc_anh_khoa", name: "Anh Khoa", schedule: [{ poi: "showroom_oto" }] },
   {
     code: "npc_ong_nam",
     name: "Ông Năm",

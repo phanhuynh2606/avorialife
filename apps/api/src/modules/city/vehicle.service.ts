@@ -53,8 +53,9 @@ export class VehicleService {
 
   /** Xe đạp miễn phí từ Lv 5, các xe khác trừ Xu; xe mới giao đầy bình và tự chọn nếu đang chưa đi xe nào. */
   public async buy(playerId: string, kind: VehicleKind, key: string) {
-    await assertNearPoi(this.redis, playerId, "tiem_xe_dap");
     const def = VEHICLES[kind];
+    // xe đạp/xe điện/xe máy ở tiệm Chú Bảy, ô tô ở Showroom Anh Khoa
+    await assertNearPoi(this.redis, playerId, def.soldAt);
     const result = await withIdempotency(
       this.redis,
       "vehicle-buy",

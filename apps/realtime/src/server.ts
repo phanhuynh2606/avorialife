@@ -16,6 +16,7 @@ import {
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type RealtimeLook,
   type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
@@ -90,6 +91,7 @@ interface SocketData {
   // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
   fuelUsed: number;
   riding?: boolean;
+  look?: RealtimeLook | null;
   lastMoveAt: number;
   presenceAt: number;
   checkpointAt: number;
@@ -149,6 +151,8 @@ export function createRealtimeServer(
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
     vehicles?: VehicleStore;
+    // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
+    looks?: { load(playerId: string): Promise<RealtimeLook | null> };
     presenceRefreshMs?: number;
     banReconcileMs?: number;
   },
@@ -211,6 +215,7 @@ export function createRealtimeServer(
     y: d.pos?.y ?? null,
     riding: !!d.riding,
     vehicle: d.riding ? (d.vehicle ?? null) : null,
+    ...(d.look ? { look: d.look } : {}),
   });
 
   const fuelEvent = (d: SocketData): VehicleFuelEvent => ({
@@ -431,6 +436,8 @@ export function createRealtimeServer(
         const at =
           saved && isWalkable(saved) && zoneAt(saved) ? saved : SPAWN_POINT;
         await loadVehicle(socket);
+        // Đọc lại mỗi lần ra phố: đổi đồ ở nhà xong ra phố là người khác thấy đồ mới
+        socket.data.look = await opts.looks?.load(playerId).catch(() => null);
         if (!isCurrent(socket, lifecycle)) return;
         socket.data.pos = { x: at.x, y: at.y };
         socket.data.riding = false;
@@ -571,6 +578,7 @@ export function createRealtimeServer(
         .to(nearbyRooms(d.zoneId, target))
         .emit(RealtimeEvents.PLAYER_MOVED, {
           ...stateOf(d),
+          look: undefined,
           timestamp: now,
         } satisfies PlayerMovedEvent);
     });

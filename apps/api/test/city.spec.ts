@@ -187,7 +187,11 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(moto.active).toBe("bicycle");
     expect(moto.vehicles.find((v) => v.kind === "motorbike")?.fuelM).toBe(27500);
     await expect(svc.buy("p_1", "motorbike", "k3")).rejects.toThrow(/đã có/);
-    await expect(svc.buy("p_1", "car", "k4")).rejects.toThrow(/Cấp 25/);
+    // ô tô chỉ bán ở Showroom Anh Khoa: đứng ở tiệm Chú Bảy thì không mua được
+    await expect(svc.buy("p_1", "car", "k4")).rejects.toThrow(/đứng gần/);
+    const sr = poi("showroom_oto").at;
+    const atShowroom = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any);
+    await expect(atShowroom.buy("p_1", "car", "k5")).rejects.toThrow(/Cấp 25/);
     expect(redis.publish).toHaveBeenCalledWith("vehicle:changed", "p_1");
   });
 

@@ -2,6 +2,7 @@ import type {
   HanoiPolygon as Polygon,
   HanoiPoint as Point,
 } from "@avoria/game-config";
+import { BIKE_SHOP_LOT_ID } from "@avoria/game-config";
 
 export function planHanoiFacade(height: number, width: number, kind: string) {
   const floors = Math.max(1, Math.round(height / 3.1));
@@ -64,6 +65,7 @@ export function proceduralBuildings(buildings: readonly Polygon[]) {
 
 /** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ", ~1/15 số lô hợp lệ, cố định theo id. */
 export function isNhaOngLot(h: Polygon) {
+  if (h.id === BIKE_SHOP_LOT_ID) return true;
   if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
   const a = h.outline[h.front]!,
     b = h.outline[h.front + 1]!;

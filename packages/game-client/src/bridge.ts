@@ -1,6 +1,7 @@
 import type { VehicleKind } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
+import type { AvatarOutfit } from "./avatar";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -34,6 +35,8 @@ export interface DecorView {
 /** Lệnh HUD gửi xuống cảnh 3D. */
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
+  // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
+  | { type: "setCamera"; speed: number; invertY: boolean }
   // Tân thủ: mũi tên + vòng sáng chỉ ô đất hoặc NPC cần tới; không truyền gì = tắt
   | { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }
   // HUD báo vừa thao tác (gieo/tưới/thu/hái…): nhân vật diễn động tác 1 lần rồi về đứng yên
@@ -105,6 +108,8 @@ export interface RemotePlayerView {
   y: number;
   riding?: boolean;
   vehicle?: VehicleKind | null;
+  /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */
+  look?: { gender: "male" | "female"; hairColor: string; outfit: AvatarOutfit };
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */

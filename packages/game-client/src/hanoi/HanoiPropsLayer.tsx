@@ -3,10 +3,12 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
+import { BIKE_SHOP_LOT_ID, HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./street-props";
 import { buildSalonKiosk } from "./salon-kiosk";
+import { buildI2tGeometry } from "./i2t-parts";
+import { TIEM_XE_DAP_PARTS } from "./tiem-xe-dap.generated";
 import { frontFrame, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
 
 const PROP_DISTANCE = 90;
@@ -49,6 +51,7 @@ function planHanoiProps() {
   const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
   let prev: NhaOngVariant | null = null;
   const salon: THREE.Matrix4[] = [];
+  const bikeShop: THREE.Matrix4[] = [];
   const props: Record<StreetPropId, THREE.Matrix4[]> = { "ghe-da": [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
   for (const h of HANOI_MAP.buildings) {
     if (h.front === undefined) continue;
@@ -63,12 +66,14 @@ function planHanoiProps() {
       let v: NhaOngVariant = f.len >= 5.2 ? "phap" : SHOP[Math.floor(houseHash(h, 17) * 3)]!;
       if (v === prev && v !== "phap") v = SHOP[(SHOP.indexOf(v) + 1) % 3]!;
       // lô của Tiệm Gội Đầu (POI) luôn dựng mẫu tiệm gội; tầng trệt là kiosk img2threejs đặt cùng tư thế
-      if (h.id === SALON_LOT_ID) v = "goi-dau";
+      // lô Cửa Hàng Xe Chú Bảy: cùng thân nhà mở tầng trệt, lắp kiosk tiệm xe img2threejs
+      if (h.id === SALON_LOT_ID || h.id === BIKE_SHOP_LOT_ID) v = "goi-dau";
       prev = v;
       const size = NHA_ONG_SIZE[v];
       const at = pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth));
       nhaOng[v].push(at);
-      if (v === "goi-dau") salon.push(at);
+      if (h.id === BIKE_SHOP_LOT_ID) bikeShop.push(pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / 5.2, 1)); // kiosk đo thật rộng 5,2 m
+      else if (v === "goi-dau") salon.push(at);
       continue;
     }
     // đồ rong chỉ trước nhà buôn bán, tránh lô đã có quán cóc (street-life.ts: hash(id) > 0.87)
@@ -106,7 +111,7 @@ function planHanoiProps() {
       walked += len;
     }
   }
-  return { nhaOng, props, salon };
+  return { nhaOng, props, salon, bikeShop };
 }
 
 interface Part {
@@ -185,6 +190,11 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
       { geometry: k.foliage, material: createFoliageMaterial() },
     ];
   }, []);
+  // bỏ mái/đầu hồi của chòi cũ: tầng trên nhà ống đã che, giữ mái bạt + biển + xưởng + xe bày trước
+  const bikeParts = useMemo<Part[]>(
+    () => [{ geometry: buildI2tGeometry(TIEM_XE_DAP_PARTS, /^(roof_main|wall_rake|cap_|leaf|flower)/), material: propSolidMat, shadow: true }],
+    [],
+  );
   const propParts = useMemo(
     () =>
       (Object.keys(plan.props) as StreetPropId[]).map((id) => {
@@ -205,6 +215,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
         <Instances key={v} parts={parts} poses={plan.nhaOng[v]} maxDistance={HOUSE_DISTANCE} />
       ))}
       <Instances parts={salonParts} poses={plan.salon} maxDistance={HOUSE_DISTANCE} />
+      <Instances parts={bikeParts} poses={plan.bikeShop} maxDistance={HOUSE_DISTANCE} />
       {propParts.map(({ id, parts }) => (
         <Instances key={id} parts={parts} poses={plan.props[id]} maxDistance={PROP_DISTANCE} />
       ))}

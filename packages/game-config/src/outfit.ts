@@ -51,3 +51,15 @@ export const OUTFIT_CATALOG = [
     colors,
   })),
 ];
+
+/** Đồ đang mặc (dòng character_equipment) → bộ trang phục; món lạ/màu lạ bỏ qua, ô trống lấy mặc định. API và realtime dùng chung. */
+export function outfitFromEquipment(
+  equipment: { slot: string; itemCode: string; color: string }[],
+): Record<string, { style: string; color: string }> {
+  const parts: Record<string, { style: string; color: string }> = { ...DEFAULT_OUTFIT };
+  for (const entry of equipment) {
+    const item = OUTFIT_CATALOG.find((c) => c.itemCode === entry.itemCode && c.slot === entry.slot);
+    if (item && item.colors.includes(entry.color)) parts[entry.slot] = { style: item.style, color: entry.color };
+  }
+  return parts;
+}

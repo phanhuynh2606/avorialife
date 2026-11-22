@@ -11,7 +11,7 @@ type Story = NonNullable<DailyQuestResponse["story"]>;
 // Mã NPC cốt truyện (quest.ts) khác mã NPC thành phố nên giữ bảng tên riêng; NPC chưa có chân dung dùng linh vật
 export const NPC_NAME: Record<string, string> = {
   ba_tu: "Bà Tư", chu_sau: "Chú Sáu", anh_tin: "Anh Tín", chi_lan: "Chị Lan", bac_si_tam: "Bác sĩ Tâm",
-  bac_ba: "Bác Ba", co_hoa: "Cô Hòa", co_mai: "Cô Mai", ong_nam: "Ông Năm", chu_bay: "Chú Bảy", chi_ngan: "Chị Ngân",
+  bac_ba: "Bác Ba", co_hoa: "Cô Hòa", co_mai: "Cô Mai", ong_nam: "Ông Năm", chu_bay: "Chú Bảy", anh_khoa: "Anh Khoa", chi_ngan: "Chị Ngân",
 };
 // NPC nhắc theo thanh đang thấp nhất, kiêm gợi ý nên đi đâu (28.6 mục 9b)
 const NEED_LINE = {

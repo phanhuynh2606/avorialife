@@ -25,7 +25,15 @@ import {
   pickDailyQuests,
   DAY_MS,
   DAYS_PER_WEEK,
+  CROPS_CONFIG,
+  COOKING_CONFIG,
 } from "@avoria/game-config";
+
+// Báo lỗi bằng tên tiếng Việt thay vì mã thô (crop_wheat → Lúa Mì)
+const itemName = (code: string): string =>
+  Object.values(CROPS_CONFIG).find((c) => c.productCode === code)?.name ??
+  (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
+  code;
 import { GameConfigService } from "../game-config/game-config.service";
 import { gainMood, grantXp, lockPlayer } from "../../common/player-state";
 import {
@@ -566,7 +574,7 @@ export class QuestService {
         for (const d of story.deliver) {
           if ((await countInventoryItem(tx, playerId, d.itemCode)) < d.quantity)
             throw new BadRequestException({
-              message: `Chưa đủ ${d.quantity} ${d.itemCode}`,
+              message: `Chưa đủ ${d.quantity} ${itemName(d.itemCode)}`,
               code: "MISSING_GOODS",
             });
           await removeInventoryItem(tx, playerId, d.itemCode, d.quantity);

@@ -320,6 +320,8 @@ const lotCenter = (id: string) => {
 
 /** Lô nhà ống phố cổ Tây dựng tầng trệt thành Tiệm Gội Đầu (client đổi mẫu nhà theo id này). */
 export const SALON_LOT_ID = 726;
+/** Lô nhà ống mặt phố gần chỗ cũ (cách điểm dịch vụ khác ≥ 40 m): tầng trệt là Cửa Hàng Xe Chú Bảy (kiosk img2threejs), thay chòi đứng giữa vỉa hè. */
+export const BIKE_SHOP_LOT_ID = 588;
 // Điểm đứng trên vỉa hè trước mặt tiền lô, lùi ra phố `out` m
 const lotFront = (id: number, out: number) => {
   const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
@@ -336,7 +338,9 @@ export const serviceLots = {
   van_phong_phuong: [-135, -18],
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
   cho_troi: [31.5, -492],
-  tiem_xe_dap: [-40, 360],
+  tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 2.6),
+  // chỗ chòi tiệm xe cũ: mặt bằng rộng trước khối nhà lớn, hợp showroom
+  showroom_oto: [-40, 360],
   tiem_may: [-86, -394],
   thu_y: [441.5, -150],
   // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
@@ -366,8 +370,6 @@ export const serviceLots = {
  */
 export const SERVICE_BUILDINGS = [
   { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
-  // thân tiệm (sân trước bày xe để trống cho người đi)
-  { code: "tiem_xe_dap", deg: 330, gap: 2, w: 4.8, d: 2.6, base: "sidewalk" },
   { code: "khu_tro_choi", deg: 165, gap: 1.5, w: 6.4, d: 5.2, base: "sidewalk" },
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },

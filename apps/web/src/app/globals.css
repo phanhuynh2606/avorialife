@@ -4431,8 +4431,10 @@ a {
 }
 .cm-poi-card {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  /* giữa phía trên: không che chú thích/ điều khiển góc dưới */
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -4563,7 +4565,8 @@ a {
   .cm-poi-card {
     left: 8px;
     right: 8px;
-    bottom: 52px;
+    top: 8px;
+    transform: none;
     max-width: none;
   }
   .cm-ctrl-pill {
@@ -4676,3 +4679,46 @@ a {
 .kc-ings li.short em { color: #c0392b; }
 .kc-card .gpn-btn { width: 100%; }
 
+
+/* Bản đồ lớn trên màn rộng: danh sách nơi chốn thành cột cố định bên phải thay vì ngăn kéo đè lên bản đồ */
+@media (min-width: 900px) {
+  .cm-stage {
+    display: flex;
+  }
+  .cm-stage > .cm-canvas-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .cm-stage > .cm-drawer {
+    position: relative;
+    inset: auto;
+    flex: 0 0 300px;
+    width: 300px;
+    border-radius: 0;
+    border-width: 0 0 0 1.5px;
+    box-shadow: none;
+  }
+  .cm-stage .cm-poi-card {
+    left: calc(50% - 150px);
+  }
+}
+.cm-mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #e0452f;
+  color: #fff;
+  font-size: 10px;
+  vertical-align: 1px;
+}
+
+/* Cài đặt: bảng phím tắt + nhật ký "Có gì mới" */
+.set-keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0; font-size: 13px; }
+.set-keys dt { white-space: nowrap; }
+.set-keys dd { margin: 0; opacity: 0.9; }
+.set-keys kbd { padding: 2px 7px; border-radius: 6px; border: 1px solid #5a4528; background: #1d160c; color: #f5ecd2; font-size: 12px; }
+.set-news { display: grid; gap: 12px; max-height: 50vh; overflow-y: auto; }
+.set-news ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }

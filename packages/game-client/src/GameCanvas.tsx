@@ -349,12 +349,14 @@ export const GameCanvas = memo(function GameCanvas({
     if (place === "city") setWasCity(true);
   }, [place]);
   const [quality, setQuality] = useState<Quality>("Trung");
+  const [cam, setCam] = useState({ speed: 1, invertY: false });
   const [hour, setHour] = useState(vnHour);
   // Vườn từ server; skew = giờ server − giờ máy lúc nhận, để tiến độ lớn theo giờ server
   useEffect(
     () =>
       bridge.onCommand((cmd) => {
         if (cmd.type === "setQuality") setQuality(cmd.quality);
+        if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
       }),
     [bridge],
   );
@@ -464,6 +466,8 @@ export const GameCanvas = memo(function GameCanvas({
       <CameraControls
         makeDefault
         minDistance={2.5}
+        azimuthRotateSpeed={cam.speed}
+        polarRotateSpeed={cam.invertY ? -cam.speed : cam.speed}
         maxDistance={20}
         maxPolarAngle={Math.PI / 2.15}
       />

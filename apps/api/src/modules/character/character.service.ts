@@ -20,6 +20,7 @@ import {
   isDirty,
   DEFAULT_OUTFIT,
   OUTFIT_CATALOG,
+  outfitFromEquipment,
 } from "@avoria/game-config";
 
 @Injectable()
@@ -161,18 +162,7 @@ export class CharacterService {
   private toOutfit(
     equipment: { slot: string; itemCode: string; color: string }[],
   ): Outfit {
-    if (!equipment.length) return DEFAULT_OUTFIT;
-    const parts: Record<string, { style: string; color: string }> = {};
-    for (const entry of equipment) {
-      const item = OUTFIT_CATALOG.find(
-        (candidate) =>
-          candidate.itemCode === entry.itemCode &&
-          candidate.slot === entry.slot,
-      );
-      if (item && item.colors.includes(entry.color))
-        parts[entry.slot] = { style: item.style, color: entry.color };
-    }
-    return OutfitSchema.parse({ ...DEFAULT_OUTFIT, ...parts });
+    return OutfitSchema.parse(outfitFromEquipment(equipment));
   }
 
   /** Tắm ở vườn: Sạch sẽ về đầy, miễn phí, không giới hạn lượt; nhà tắm thêm Tâm trạng (sự kiện bath, giới hạn lượt/ngày theo config). */

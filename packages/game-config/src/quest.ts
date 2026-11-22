@@ -104,10 +104,11 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
     rewardXu: 20,
   },
   {
+    // Lúa mì chín 2 phút, đất không kịp khô nên không tưới được: bước 2 dạy gieo kín ô (giữ code để khoá thưởng)
     code: "tut_care",
-    name: "Chăm sóc ô đất",
-    event: "care",
-    target: 1,
+    name: "Gieo kín 3 ô đất",
+    event: "plant",
+    target: 3,
     rewardXu: 20,
   },
   {
