@@ -2,11 +2,19 @@ import {
   ActIntentSchema,
   CmdIntentSchema,
   CreateIntentSchema,
+  EconomyModeSchema,
   JoinIntentSchema,
   LeaveIntentSchema,
   LobbyIntentSchema,
+  MinigameCodeSchema,
+  MinigameVenueSchema,
   RealtimeEvents,
 } from "@avoria/contracts";
+import {
+  ECONOMY_MODES,
+  MINIGAME_CODES,
+  MINIGAME_VENUES,
+} from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 import { playToEnd, seededRng, type MinigameDefinition } from "../../src";
 
@@ -66,6 +74,12 @@ describe("Engine Khu Trò Chơi", () => {
 });
 
 describe("Contracts Khu Trò Chơi", () => {
+  it("khớp mã game, chế độ kinh tế và venue trong contracts", () => {
+    expect(MinigameCodeSchema.options).toEqual(MINIGAME_CODES);
+    expect(EconomyModeSchema.options).toEqual(ECONOMY_MODES);
+    expect(MinigameVenueSchema.options).toEqual(MINIGAME_VENUES);
+  });
+
   it("kiểm tra venue, lệnh bàn, chỉ số ghế và payload rời bàn", () => {
     expect(LobbyIntentSchema.safeParse({ venue: "khu_tro_choi" }).success).toBe(
       true,

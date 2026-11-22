@@ -1,26 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  EconomyModeSchema,
-  MinigameCodeSchema,
-  MinigameVenueSchema,
-} from "../../contracts/src/minigame";
-import {
   DEFAULT_GAMEPLAY_CONFIG,
-  ECONOMY_MODES,
   MINIGAME_CODES,
   MINIGAME_CONFIG,
-  MINIGAME_VENUES,
   minigameAvailable,
   parseConfigPayload,
 } from "../src";
 
 describe("Config Khu Trò Chơi", () => {
-  it("khớp mã game, chế độ kinh tế và venue trong contracts", () => {
-    expect(MinigameCodeSchema.options).toEqual(MINIGAME_CODES);
-    expect(EconomyModeSchema.options).toEqual(ECONOMY_MODES);
-    expect(MinigameVenueSchema.options).toEqual(MINIGAME_VENUES);
-  });
-
   it("seed đủ game hợp lệ", () => {
     expect(parseConfigPayload("minigame", MINIGAME_CONFIG)).toEqual(
       DEFAULT_GAMEPLAY_CONFIG.minigame,
