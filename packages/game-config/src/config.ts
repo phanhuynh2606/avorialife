@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
 import {
   QUEST_EVENTS,
@@ -643,6 +644,7 @@ export const CONFIG_SCHEMAS = {
   trees: TreesSchema,
   market: MarketSchema,
   chat: ChatSchema,
+  minigame: MinigameSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;
@@ -655,6 +657,7 @@ export type InventoryConfig = GameplayConfig["inventory"];
 export type ShopConfig = GameplayConfig["shop"];
 export type QuestConfig = GameplayConfig["quest"];
 export type ChatConfig = GameplayConfig["chat"];
+export type MinigameConfig = GameplayConfig["minigame"];
 
 /** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */
 export function parseConfigPayload<D extends ConfigDomain>(

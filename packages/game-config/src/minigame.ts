@@ -1,0 +1,215 @@
+import { z } from "zod";
+import type { MinigameConfig } from "./config";
+
+export const MINIGAME_CODES = [
+  "caro",
+  "oanquan",
+  "cotuong",
+  "covua",
+  "cothu",
+  "bantau",
+  "cangua",
+  "tienlen",
+  "baucua",
+  "typhu",
+] as const;
+export type MinigameCode = (typeof MINIGAME_CODES)[number];
+
+export const ECONOMY_MODES = [
+  "free_chips",
+  "ticket",
+  "xu_reward",
+  "xu_wager",
+] as const;
+export type EconomyMode = (typeof ECONOMY_MODES)[number];
+
+export const COMPLIANCE_TIERS = [
+  "clean_skill",
+  "card_party",
+  "card_wager",
+] as const;
+export type ComplianceTier = (typeof COMPLIANCE_TIERS)[number];
+
+export const MINIGAME_VENUES = ["cong_vien", "khu_tro_choi"] as const;
+export type MinigameVenue = (typeof MINIGAME_VENUES)[number];
+export type MinigameGameConfig = MinigameConfig["games"][MinigameCode];
+
+const int = z.number().int().nonnegative();
+const pos = z.number().int().positive();
+const VenueSchema = z.object({ name: z.string().min(1) });
+const GameSchema = z.object({
+  name: z.string().min(1),
+  enabled: z.boolean(),
+  tier: z.enum(COMPLIANCE_TIERS),
+  venues: z.array(z.enum(MINIGAME_VENUES)).min(1),
+  economy: z.array(z.enum(ECONOMY_MODES)).min(1),
+  players: z.tuple([pos, pos]).refine(([min, max]) => min <= max, {
+    message: "Số ghế tối thiểu không được vượt số ghế tối đa",
+  }),
+  turnSec: int,
+  opts: z.record(z.unknown()),
+});
+
+export const MinigameSchema = z.object({
+  tiers: z.object({
+    clean_skill: z.boolean(),
+    card_party: z.boolean(),
+    card_wager: z.boolean(),
+  }),
+  runtime: z.object({
+    awayMs: pos,
+    seatHoldMs: pos,
+    botDelayMs: z.tuple([int, int]).refine(([min, max]) => min <= max, {
+      message: "Độ trễ bot tối thiểu không được vượt độ trễ tối đa",
+    }),
+    maxTablesPerVenue: pos,
+    endedTableTtlMs: pos,
+    actRatePerSec: pos,
+  }),
+  economy: z.object({
+    free_chips: z.object({ startChips: pos }),
+    xu_reward: z.object({
+      win: int,
+      draw: int,
+      lose: int,
+      dailyCap: int,
+      minPlayers: pos,
+    }),
+    xu_wager: z.object({
+      stakes: z.array(pos).min(1),
+      rakePercent: z.number().min(0).max(20),
+      minLevel: pos,
+      dailyNetWinCap: int,
+      maxPairMatchesPerDay: pos,
+      minMatchSec: pos,
+      blockSameIp: z.boolean(),
+    }),
+    ticket: z.object({ dailyCap: int }),
+  }),
+  venues: z
+    .object({
+      cong_vien: VenueSchema,
+      khu_tro_choi: VenueSchema,
+    })
+    .strict(),
+  games: z
+    .object({
+      caro: GameSchema,
+      oanquan: GameSchema,
+      cotuong: GameSchema,
+      covua: GameSchema,
+      cothu: GameSchema,
+      bantau: GameSchema,
+      cangua: GameSchema,
+      tienlen: GameSchema,
+      baucua: GameSchema,
+      typhu: GameSchema,
+    })
+    .strict(),
+});
+
+// Game chỉ được bật khi plugin tương ứng đã sẵn sàng.
+const boardGame = {
+  enabled: false,
+  tier: "clean_skill",
+  venues: ["cong_vien", "khu_tro_choi"],
+  economy: ["free_chips", "xu_reward", "xu_wager"],
+  players: [2, 2],
+  turnSec: 30,
+  opts: {},
+} satisfies Omit<MinigameGameConfig, "name">;
+
+export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
+  tiers: { clean_skill: true, card_party: true, card_wager: true },
+  runtime: {
+    awayMs: 8000,
+    seatHoldMs: 12000,
+    botDelayMs: [600, 2500],
+    maxTablesPerVenue: 12,
+    endedTableTtlMs: 120000,
+    actRatePerSec: 8,
+  },
+  economy: {
+    free_chips: { startChips: 1000 },
+    xu_reward: { win: 30, draw: 10, lose: 5, dailyCap: 300, minPlayers: 2 },
+    xu_wager: {
+      stakes: [50, 100, 200, 500],
+      rakePercent: 5,
+      minLevel: 5,
+      dailyNetWinCap: 3000,
+      maxPairMatchesPerDay: 3,
+      minMatchSec: 15,
+      blockSameIp: true,
+    },
+    ticket: { dailyCap: 30 },
+  },
+  venues: {
+    cong_vien: { name: "Bàn đá Công Viên" },
+    khu_tro_choi: { name: "Khu Trò Chơi Anh Phúc" },
+  },
+  games: {
+    caro: { ...boardGame, name: "Cờ Caro", opts: { size: 15, block: true } },
+    oanquan: { ...boardGame, name: "Ô Ăn Quan", opts: { non: false } },
+    cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60 },
+    covua: { ...boardGame, name: "Cờ Vua", turnSec: 60 },
+    cothu: { ...boardGame, name: "Cờ Thú" },
+    bantau: {
+      ...boardGame,
+      name: "Bắn Tàu",
+      venues: ["khu_tro_choi"],
+      opts: { again: true, touch: true },
+    },
+    cangua: {
+      ...boardGame,
+      name: "Cờ Cá Ngựa",
+      venues: ["khu_tro_choi"],
+      players: [2, 4],
+      opts: {
+        fun: true,
+        dice: 2,
+        moveMode: "total",
+        exit2: "d16",
+        exit1: "6",
+        noJump: true,
+        homeRule: "thru",
+        dblUp: true,
+        dblHalf: true,
+        winRule: "top4",
+        triple: true,
+        playOn: false,
+      },
+    },
+    tienlen: {
+      ...boardGame,
+      name: "Tiến Lên Miền Nam",
+      tier: "card_wager",
+      players: [2, 4],
+      opts: { toiTrang: true, chatChong: true, veHeo: "heoHang" },
+    },
+    baucua: {
+      ...boardGame,
+      name: "Bầu Cua Tôm Cá",
+      tier: "card_wager",
+      economy: ["free_chips", "xu_reward"],
+      players: [1, 8],
+      turnSec: 20,
+      opts: { rounds: 10, chips: [5, 10, 20, 50] },
+    },
+    typhu: {
+      ...boardGame,
+      name: "Cờ Tỷ Phú Phố Avoria",
+      venues: ["khu_tro_choi"],
+      players: [2, 6],
+      turnSec: 60,
+    },
+  },
+} satisfies MinigameConfig);
+
+export function minigameAvailable(
+  config: MinigameConfig,
+  code: MinigameCode,
+  venue: MinigameVenue,
+): boolean {
+  const game = config.games[code];
+  return game.enabled && config.tiers[game.tier] && game.venues.includes(venue);
+}
