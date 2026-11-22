@@ -1,4 +1,4 @@
-import { MINIGAME_CONFIG, MinigameSchema } from "@avoria/game-config";
+import { z } from "zod";
 
 import type { BotLevel, GameResult, MinigameDefinition, Rng } from "../types";
 
@@ -16,9 +16,17 @@ interface Pit {
   quan: boolean;
 }
 
-interface OanquanOpts {
-  non: boolean;
-}
+const positiveInt = z.number().int().positive().safe();
+const optionsSchema = z
+  .object({
+    non: z.boolean(),
+    pitsPerSide: positiveInt,
+    seedsPerPit: positiveInt,
+    quanValue: positiveInt,
+    minQuanSeeds: positiveInt,
+  })
+  .strict();
+type OanquanOpts = z.infer<typeof optionsSchema>;
 
 interface OanquanView {
   pits: Pit[];
@@ -28,23 +36,8 @@ interface OanquanView {
   result: GameResult | null;
 }
 
-const defaults = MINIGAME_CONFIG.games.oanquan.opts;
-const optionsSchema = MinigameSchema.shape.games.shape.oanquan.shape.opts;
 const players = [0, 1] as const;
 const directions = [-1, 1] as const;
-
-function rule(key: string) {
-  const value = defaults[key];
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new Error(`Cấu hình Ô Ăn Quan không hợp lệ: ${key}`);
-  }
-  return value;
-}
-
-const pitsPerSide = rule("pitsPerSide");
-const seedsPerPit = rule("seedsPerPit");
-const quanValue = rule("quanValue");
-const minQuanSeeds = rule("minQuanSeeds");
 
 function opponent(seat: Player): Player {
   return seat === 0 ? 1 : 0;
@@ -59,6 +52,7 @@ function empty(pit: Pit) {
 }
 
 function resolveMove(view: OanquanView, move: Move): OanquanView {
+  const { non, minQuanSeeds, quanValue, pitsPerSide } = view.opts;
   const pits = view.pits.map((pit) => ({ ...pit }));
   const scores: [number, number] = [...view.scores];
   const seat = view.turn;
@@ -85,8 +79,7 @@ function resolveMove(view: OanquanView, move: Move): OanquanView {
   while (empty(pits[index]!)) {
     const target = step(index);
     const pit = pits[target]!;
-    if (empty(pit) || (pit.quan && view.opts.non && pit.seeds < minQuanSeeds))
-      break;
+    if (empty(pit) || (pit.quan && non && pit.seeds < minQuanSeeds)) break;
     scores[seat] += pit.seeds + (pit.quan ? quanValue : 0);
     pit.seeds = 0;
     pit.quan = false;
@@ -177,22 +170,14 @@ export const oanquanGame: MinigameDefinition<
   OanquanOpts
 > = {
   code: "oanquan",
-  parseOpts(raw) {
-    const { non = defaults.non } = optionsSchema.parse(
-      raw === undefined ? {} : raw,
-    );
-    if (typeof non !== "boolean")
-      throw new Error("Tùy chọn quan non phải là boolean");
-    return { non };
-  },
+  parseOpts: (raw) => optionsSchema.parse(raw),
   create(seatCount, opts, rng) {
-    if (seatCount !== players.length)
-      throw new Error("Ô Ăn Quan cần đúng hai ghế");
+    if (seatCount !== 2) throw new Error("Ô Ăn Quan cần đúng hai ghế");
     return {
       pits: players.flatMap((owner) => [
-        ...Array.from({ length: pitsPerSide }, () => ({
+        ...Array.from({ length: opts.pitsPerSide }, () => ({
           owner,
-          seeds: seedsPerPit,
+          seeds: opts.seedsPerPit,
           quan: false,
         })),
         { owner: null, seeds: 0, quan: true },

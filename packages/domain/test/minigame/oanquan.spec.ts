@@ -1,3 +1,4 @@
+import { MINIGAME_CONFIG } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 
 import { oanquanGame as game } from "../../src/minigame/games/oanquan";
@@ -6,14 +7,19 @@ import type { BotLevel } from "../../src/minigame/types";
 
 const rng = () => 0;
 const directions = [-1, 1] as const;
+const defaultOpts = MINIGAME_CONFIG.games.oanquan.opts;
 
 function position(
   seeds: number[],
-  options: { non?: boolean; quan?: number[]; scores?: [number, number] } = {},
+  options: {
+    opts?: Record<string, unknown>;
+    quan?: number[];
+    scores?: [number, number];
+  } = {},
 ) {
   const state = game.create(
     2,
-    game.parseOpts({ non: options.non ?? false }),
+    game.parseOpts({ ...defaultOpts, ...options.opts }),
     rng,
   );
   return {
@@ -39,7 +45,7 @@ function sow(
 
 describe("Ô Ăn Quan", () => {
   it("xếp 5 ô dân mỗi bên, 5 dân mỗi ô và 2 quân Quan", () => {
-    const state = game.create(2, game.parseOpts(undefined), rng);
+    const state = game.create(2, game.parseOpts(defaultOpts), rng);
     expect(state.pits.map(({ seeds }) => seeds)).toEqual([
       5, 5, 5, 5, 5, 0, 5, 5, 5, 5, 5, 0,
     ]);
@@ -47,7 +53,37 @@ describe("Ô Ăn Quan", () => {
       state.pits.flatMap(({ quan }, index) => (quan ? [index] : [])),
     ).toEqual([5, 11]);
     expect(game.actors(state)).toEqual([0]);
-    expect(() => game.parseOpts({ non: "true" })).toThrow();
+  });
+
+  it("dùng số ô và số dân từ opts để tạo bàn và tính nợ khi rải lại", () => {
+    const opts = { pitsPerSide: 3, seedsPerPit: 2, quanValue: 20 };
+    const parsed = game.parseOpts({ ...defaultOpts, ...opts });
+    expect(game.create(2, parsed, rng).pits.map(({ seeds }) => seeds)).toEqual([
+      2, 2, 2, 0, 2, 2, 2, 0,
+    ]);
+    expect(() => game.create(3, parsed, rng)).toThrow();
+    const next = sow(position([1], { opts }), 0, 1);
+    expect(next.scores).toEqual([20, -3]);
+    expect(next.pits.slice(4, 7).map(({ seeds }) => seeds)).toEqual([1, 1, 1]);
+  });
+
+  it("bot dùng ngưỡng quan non và điểm quan của ván từ view", () => {
+    const state = position([0, 0, 1, 0, 0, 4, 1], {
+      opts: { non: true, minQuanSeeds: 4, quanValue: 20 },
+    });
+    const action = game.bot(game.view(state, 0), 0, 2, rng);
+    expect(action).toEqual({ pit: 2, direction: 1 });
+    expect(sow(state, 2, 1).scores[0]).toBe(24);
+  });
+
+  it.each([
+    { non: "true" },
+    { pitsPerSide: 0 },
+    { seedsPerPit: 2.5 },
+    { quanValue: -1 },
+    { minQuanSeeds: undefined },
+  ])("từ chối opts không hợp lệ: %j", (overrides) => {
+    expect(() => game.parseOpts({ ...defaultOpts, ...overrides })).toThrow();
   });
 
   it.each(directions)(
@@ -109,10 +145,14 @@ describe("Ô Ăn Quan", () => {
 
   it("chặn quan non dưới 5 dân khi bật non và cho ăn từ đúng ngưỡng", () => {
     const seeds = [0, 0, 1, 0, 0, 4, 1];
-    expect(sow(position(seeds, { non: true }), 2, 1).pits[5]?.quan).toBe(true);
+    expect(
+      sow(position(seeds, { opts: { non: true } }), 2, 1).pits[5]?.quan,
+    ).toBe(true);
     expect(sow(position(seeds), 2, 1).scores[0]).toBe(14);
     seeds[5] = 5;
-    expect(sow(position(seeds, { non: true }), 2, 1).scores[0]).toBe(15);
+    expect(sow(position(seeds, { opts: { non: true } }), 2, 1).scores[0]).toBe(
+      15,
+    );
   });
 
   it("dừng ngay khi hết cả hai ô quan, gom dân hai bên và xét điểm sau nợ", () => {
@@ -174,7 +214,7 @@ describe("Ô Ăn Quan", () => {
       const { result, state } = playToEnd(
         mixedGame,
         2,
-        { non: seed % 2 === 0 },
+        { ...defaultOpts, non: seed % 2 === 0 },
         roll,
       );
       expect(result.winners).toHaveLength(result.draw ? 0 : 1);
