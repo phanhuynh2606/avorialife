@@ -157,7 +157,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       ...boardGame,
       name: "Bắn Tàu",
       venues: ["khu_tro_choi"],
-      opts: { again: true, touch: true },
+      opts: { size: 10, fleet: [5, 4, 3, 3, 2], again: true, touch: true },
     },
     cangua: {
       ...boardGame,
