@@ -176,7 +176,32 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60, opts: { maxPlies: 300, repeatDraw: 3 } },
     covua: { ...boardGame, name: "Cờ Vua", turnSec: 60, opts: { maxPlies: 400, repeatDraw: 3, fiftyMove: 100 } },
-    cothu: { ...boardGame, name: "Cờ Thú" },
+    cothu: {
+      ...boardGame,
+      name: "Cờ Thú",
+      opts: {
+        terrain: [
+          "..bBb..",
+          "...b...",
+          ".......",
+          ".~~.~~.",
+          ".~~.~~.",
+          ".~~.~~.",
+          ".......",
+          "...a...",
+          "..aAa..",
+        ],
+        // Quân ghế 1 xếp theo bậc; ghế 0 xoay đối xứng để cả hai có cùng thế xuất phát.
+        upperSetup: ["7.....6", ".3...2.", "1.5.4.8"],
+        ratRank: 1,
+        elephantRank: 8,
+        jumpRanks: [6, 7],
+        trappedRank: 0,
+        repeatLimit: 3,
+        botDepths: [1, 2, 4],
+        botTrapPenalty: 8,
+      },
+    },
     bantau: {
       ...boardGame,
       name: "Bắn Tàu",
