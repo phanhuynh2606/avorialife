@@ -151,7 +151,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
   games: {
     caro: {
       ...boardGame,
-      name: "Cờ Caro",
+      name: "Cờ Caro", enabled: true,
       opts: {
         size: 15,
         minSize: 13,
@@ -165,7 +165,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     oanquan: {
       ...boardGame,
-      name: "Ô Ăn Quan",
+      name: "Ô Ăn Quan", enabled: true,
       opts: {
         non: false,
         pitsPerSide: 5,
@@ -174,11 +174,11 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
         minQuanSeeds: 5,
       },
     },
-    cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60, opts: { maxPlies: 300, repeatDraw: 3 } },
-    covua: { ...boardGame, name: "Cờ Vua", turnSec: 60, opts: { maxPlies: 400, repeatDraw: 3, fiftyMove: 100 } },
+    cotuong: { ...boardGame, name: "Cờ Tướng", enabled: true, turnSec: 60, opts: { maxPlies: 300, repeatDraw: 3 } },
+    covua: { ...boardGame, name: "Cờ Vua", enabled: true, turnSec: 60, opts: { maxPlies: 400, repeatDraw: 3, fiftyMove: 100 } },
     cothu: {
       ...boardGame,
-      name: "Cờ Thú",
+      name: "Cờ Thú", enabled: true,
       opts: {
         terrain: [
           "..bBb..",
@@ -204,7 +204,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     bantau: {
       ...boardGame,
-      name: "Bắn Tàu",
+      name: "Bắn Tàu", enabled: true,
       venues: ["khu_tro_choi"],
       opts: { size: 10, fleet: [5, 4, 3, 3, 2], again: true, touch: true },
     },
@@ -230,7 +230,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     tienlen: {
       ...boardGame,
-      name: "Tiến Lên Miền Nam",
+      name: "Tiến Lên Miền Nam", enabled: true,
       tier: "card_wager",
       players: [2, 4],
       opts: { toiTrang: true, chatChong: true, veHeo: "heoHang" },
