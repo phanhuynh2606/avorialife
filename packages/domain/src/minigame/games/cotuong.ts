@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BotLevel, GameResult, MinigameDefinition, Rng, Seat } from "../types";
+import { BOT_LEVELS, MATE, searchBest, type SearchGame } from "../search";
 
 // Bàn 9 cột × 10 hàng, ô = hàng*9 + cột; hàng 0 phía Đen (ghế 1), hàng 9 phía Đỏ (ghế 0, đi trước).
 // Quân Đỏ viết hoa, Đen viết thường: K tướng, A sĩ, E tượng, H mã, R xe, C pháo, P tốt.
@@ -215,7 +216,7 @@ function apply(state: CoTuongState, seat: Seat, raw: unknown) {
   return { ok: true as const, state: s };
 }
 
-// ---------------- Bot: alpha-beta + quiescence, điểm quân + vị trí ----------------
+// ---------------- Bot: điểm quân + vị trí, tìm nước bằng search.ts ----------------
 const VALUE: Record<string, number> = { K: 0, A: 200, E: 200, H: 400, R: 900, C: 450, P: 100 };
 
 function evaluate(b: Board, side: Seat): number {
@@ -234,79 +235,23 @@ function evaluate(b: Board, side: Seat): number {
   return score;
 }
 
-const MATE = 100000;
-
-interface Search {
-  deadline: number;
-  nodes: number;
-  now: () => number;
+interface Pos {
+  b: Board;
+  side: Seat;
 }
 
-function quiesce(b: Board, side: Seat, alpha: number, beta: number, depth: number, ctx: Search): number {
-  const stand = evaluate(b, side);
-  if (stand >= beta || depth <= 0) return stand;
-  if (stand > alpha) alpha = stand;
-  for (const m of legalMoves(b, side, true)) {
-    const v = -quiesce(makeMove(b, m), (1 - side) as Seat, -beta, -alpha, depth - 1, ctx);
-    if (v >= beta) return v;
-    if (v > alpha) alpha = v;
-  }
-  return alpha;
-}
+const SEARCH: SearchGame<Pos, Move> = {
+  moves: (p, caps) => legalMoves(p.b, p.side, caps),
+  play: (p, m) => ({ b: makeMove(p.b, m), side: (1 - p.side) as Seat }),
+  evaluate: (p) => evaluate(p.b, p.side),
+  // Cờ tướng: hết nước đi (kể cả không bị chiếu) là thua
+  noMoves: () => -MATE,
+  // MVV-LVA: ăn quân giá trị cao bằng quân rẻ trước
+  orderKey: (p, m) => (p.b[m.to] ? VALUE[kind(p.b[m.to]!)]! * 10 - VALUE[kind(p.b[m.from]!)]! : -1),
+};
 
-function negamax(b: Board, side: Seat, depth: number, alpha: number, beta: number, ctx: Search): number {
-  ctx.nodes++;
-  if ((ctx.nodes & 255) === 0 && ctx.now() > ctx.deadline) throw TIMEOUT;
-  if (depth === 0) return quiesce(b, side, alpha, beta, 4, ctx);
-  const moves = order(b, legalMoves(b, side));
-  if (moves.length === 0) return -MATE - depth;
-  let best = -Infinity;
-  for (const m of moves) {
-    const v = -negamax(makeMove(b, m), (1 - side) as Seat, depth - 1, -beta, -alpha, ctx);
-    if (v > best) best = v;
-    if (v > alpha) alpha = v;
-    if (alpha >= beta) break;
-  }
-  return best;
-}
-
-// Ăn quân giá trị cao bằng quân rẻ trước (MVV-LVA) để cắt tỉa sớm
-const order = (b: Board, ms: Move[]) =>
-  ms
-    .map((m) => ({ m, k: b[m.to] ? VALUE[kind(b[m.to]!)]! * 10 - VALUE[kind(b[m.from]!)]! : -1 }))
-    .sort((x, y) => y.k - x.k)
-    .map((x) => x.m);
-
-const TIMEOUT = new Error("timeout");
-const LEVEL = { 1: { depth: 1, ms: 200, noise: 120 }, 2: { depth: 2, ms: 500, noise: 30 }, 3: { depth: 4, ms: 1000, noise: 0 } };
-
-/** Tìm nước tốt nhất; đào sâu dần và dừng khi hết giờ, giữ kết quả độ sâu đã xong. */
 export function bestMove(b: Board, side: Seat, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {
-  const cfg = LEVEL[level];
-  const ctx: Search = { deadline: now() + cfg.ms, nodes: 0, now };
-  const root = order(b, legalMoves(b, side));
-  let best = root[0]!;
-  for (let depth = 1; depth <= cfg.depth; depth++) {
-    try {
-      let alpha = -Infinity;
-      let pick = best;
-      // Nước tốt nhất lần trước xét trước để cắt tỉa hiệu quả hơn
-      for (const m of [best, ...root.filter((x) => x !== best)]) {
-        // Có nhiễu thì phải lấy điểm thật của từng nước (cửa sổ đầy đủ); cắt tỉa chỉ trả cận trên, cộng nhiễu sẽ sai thứ tự
-        const window = cfg.noise ? Infinity : -alpha;
-        const v = -negamax(makeMove(b, m), (1 - side) as Seat, depth - 1, -Infinity, window, ctx) + (rng() - 0.5) * cfg.noise;
-        if (v > alpha) {
-          alpha = v;
-          pick = m;
-        }
-      }
-      best = pick;
-    } catch (e) {
-      if (e !== TIMEOUT) throw e;
-      break;
-    }
-  }
-  return best;
+  return searchBest(SEARCH, { b, side }, BOT_LEVELS[level], rng, now);
 }
 
 export const cotuongGame: MinigameDefinition<CoTuongState, CoTuongView, CoTuongOpts> = {
