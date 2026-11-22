@@ -21,6 +21,7 @@ export default function CreatePage() {
   const [tryPreset, setTryPreset] = useState(false);
   const [presetColors, setPresetColors] = useState({ top: "#e8e4da", bottom: "#3b4a63", hair: "#2a201c" });
   const [clip, setClip] = useState("idle");
+  const [presetId, setPresetId] = useState("male_01");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,13 +56,22 @@ export default function CreatePage() {
       subtitle="Chọn ngoại hình để bắt đầu cuộc sống trong vườn."
       footer={null}
     >
-      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} preset={tryPreset ? { colors: presetColors, clip } : undefined} />
+      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} preset={tryPreset ? { id: presetId, colors: presetColors, clip } : undefined} />
       <label style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <input type="checkbox" checked={tryPreset} onChange={(e) => setTryPreset(e.target.checked)} />
         Thử nhân vật Meshy (bản thử)
       </label>
       {tryPreset && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
+          <label className="field">
+            Nhân vật{" "}
+            <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
+              <option value="male_01">Nam 1 (đổi màu được)</option>
+              <option value="male_02">Nam 2</option>
+              <option value="female_01">Nữ 1</option>
+              <option value="female_02">Nữ 2</option>
+            </select>
+          </label>
           {(["top", "bottom", "hair"] as const).map((k) => (
             <label key={k} className="field">
               {{ top: "Áo", bottom: "Quần", hair: "Tóc" }[k]}{" "}

@@ -1,11 +1,16 @@
 # Kho động tác dùng chung cho nhân vật Meshy (mẫu xương Mixamo): lấy 1 nhân vật làm gốc, retarget 12 động tác Mixamo cũ 1 lần,
 # xuất anims.glb (chỉ xương + động tác) và <nhân vật>.glb (chỉ mesh + xương). Nhân vật Meshy khác dùng chung anims.glb.
-# Chạy: blender -b --factory-startup --python scripts/build-anim-library.py -- <nhân vật.glb> <thư mục ra> <tên>
+# Chạy: blender -b --factory-startup --python scripts/build-anim-library.py -- <nhân vật.glb> <thư mục ra> <tên> [body]
+#   body: chỉ xuất thân nhân vật (nhân vật thêm sau), không đụng anims.glb chung
 import bpy, glob, os, sys
 from mathutils import Matrix
+import math
+
+ARM_SPREAD = 8.0  # độ
 
 args = sys.argv[sys.argv.index("--") + 1:]
-SRC_GLB, OUT_DIR, NAME = args
+SRC_GLB, OUT_DIR, NAME = args[:3]
+BODY_ONLY = args[3:] == ["body"]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANIM = os.path.join(ROOT, "apps/web/src/assests/models")
 
@@ -15,6 +20,15 @@ arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 mesh = next(o for o in arm.children if o.type == "MESH")  # file Meshy kèm Icosphere ẩn, không phải nhân vật
 key = lambda n: n.replace(":", "")
 own = {a.name for a in bpy.data.actions}  # động tác Meshy sẵn trong file
+if BODY_ONLY:
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    mesh.select_set(True)
+    out = os.path.join(OUT_DIR, f"{NAME}.glb")
+    bpy.ops.export_scene.gltf(filepath=out, use_selection=True, export_skins=True, export_animations=False,
+                              export_image_format="WEBP", export_image_quality=85)
+    print("EXPORTED", out, round(os.path.getsize(out) / 1e6, 1), "MB")
+    sys.exit(0)
 
 
 def world_rest(o, b):
@@ -31,7 +45,8 @@ def retarget(src, name):
     pairs = []
     for b in arm.data.bones:  # cha trước con
         s = sb.get(key(b.name))
-        if not s:
+        # ngón tay giữ tư thế gốc: trục xương ngón Mixamo cũ xoắn khác Meshy, bù theo hướng xương vẫn ra ngón vặn vuốt
+        if not s or any(f in b.name for f in ("Thumb", "Index", "Middle", "Ring", "Pinky")):
             continue
         swing = bone_dir(arm, b).rotation_difference(bone_dir(src, s))
         off = world_rest(src, s).to_quaternion().inverted() @ swing @ world_rest(arm, b).to_quaternion()
@@ -59,6 +74,10 @@ def retarget(src, name):
         for b, s, off in pairs:
             sw = src.matrix_world @ src.pose.bones[s.name].matrix
             rot = (sw.to_quaternion() @ off).to_matrix().to_4x4()
+            # tay động tác cũ (người nam, khép sát) xuyên hông nhân vật nữ/hông rộng: dang cả chuỗi tay ra ARM_SPREAD
+            side = "Left" if "Left" in b.name else "Right" if "Right" in b.name else None
+            if side and any(k in b.name for k in ("Arm", "ForeArm", "Hand")):
+                rot = Matrix.Rotation(math.radians(-ARM_SPREAD if side == "Left" else ARM_SPREAD), 4, "Y") @ rot
             par = posed.get(b.parent.name) if b.parent else None
             if par is not None:
                 rel = b.parent.matrix_local.inverted() @ b.matrix_local
