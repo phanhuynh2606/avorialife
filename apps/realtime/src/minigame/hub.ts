@@ -1,0 +1,788 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type {
+  ActIntent,
+  BotLevel,
+  CmdIntent,
+  CreateIntent,
+  EconomyMode,
+  GameResult,
+  JoinIntent,
+  LobbyAck,
+  MinigameCode,
+  MinigameVenue,
+  SeatView,
+  TableSummary,
+  TableView,
+} from "@avoria/contracts";
+import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
+import {
+  isNearPoi,
+  MINIGAME_CODES,
+  minigameAvailable,
+  type MinigameConfig,
+} from "@avoria/game-config";
+import type { MinigameConfigSource } from "./config-source";
+
+export interface HubPlayer {
+  playerId: string;
+  name: string;
+  ip: string;
+  level?: number;
+  pos: { x: number; y: number } | null;
+}
+
+type WalletPlayer = Pick<HubPlayer, "playerId" | "ip">;
+
+export interface MinigameWalletStore {
+  checkWager(
+    players: WalletPlayer[],
+    stake: number,
+    cfg: MinigameConfig["economy"]["xu_wager"],
+  ): Promise<
+    | { ok: true }
+    | {
+        ok: false;
+        playerId: string;
+        reason: "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP";
+      }
+  >;
+  openMatch(input: {
+    tableId: string;
+    game: MinigameCode;
+    venue: MinigameVenue;
+    economy: EconomyMode;
+    stake: number;
+    players: (WalletPlayer & { seat: number })[];
+  }): Promise<{ matchId: string }>;
+  settle(
+    matchId: string,
+    result: GameResult,
+    durationSec: number,
+    forfeited: boolean,
+  ): Promise<{ deltas: Record<string, number> }>;
+  recoverOpenMatches(): Promise<number>;
+}
+
+type Cancel = () => void;
+
+export interface HubDeps {
+  config: MinigameConfigSource;
+  emit(playerId: string, ev: TableView): void;
+  now(): number;
+  rng(): number;
+  wallet?: MinigameWalletStore;
+  setTimer(fn: () => void, ms: number): Cancel;
+}
+
+export class HubError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "HubError";
+  }
+}
+
+interface HumanSeat extends WalletPlayer {
+  kind: "human";
+  name: string;
+  connected: boolean;
+  away: boolean;
+  cancelHold?: Cancel;
+}
+
+interface BotSeat {
+  kind: "bot";
+  name: string;
+}
+
+type TableSeat = HumanSeat | BotSeat | null;
+type ActorMode = "human" | "bot";
+
+interface Match {
+  id?: string;
+  state: unknown;
+  startedAt: number;
+  forfeited: boolean;
+  result: GameResult | null;
+}
+
+interface Table {
+  id: string;
+  code: string;
+  game: MinigameCode;
+  venue: MinigameVenue;
+  economy: EconomyMode;
+  stake: number;
+  status: TableSummary["status"];
+  hostId: string;
+  seats: TableSeat[];
+  spectators: Map<string, HumanSeat>;
+  def: MinigameDefinition;
+  config: MinigameConfig;
+  opts: unknown;
+  botLevel: BotLevel;
+  turn: number;
+  deadline: number | null;
+  notice?: string;
+  match?: Match;
+  starting: boolean;
+  cancelExpiry?: Cancel;
+  actors: Map<number, { mode: ActorMode; cancel: Cancel }>;
+}
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const BOT_NAMES = ["Mochi", "Bơ", "Pudding", "Kẹo", "Xôi", "Đậu", "Nấm", "Sữa"];
+const DEFAULT_BOT_LEVEL: BotLevel = 2;
+const SECOND_MS = 1000;
+
+function humanSeat(player: HubPlayer): HumanSeat {
+  return {
+    kind: "human",
+    playerId: player.playerId,
+    name: player.name,
+    ip: player.ip,
+    connected: true,
+    away: false,
+  };
+}
+
+function isHuman(seat: TableSeat | undefined): seat is HumanSeat {
+  return seat?.kind === "human";
+}
+
+function seatOf(table: Table, playerId: string): number {
+  return table.seats.findIndex(
+    (seat) => isHuman(seat) && seat.playerId === playerId,
+  );
+}
+
+function summary(table: Table): TableSummary {
+  return {
+    id: table.id,
+    code: table.code,
+    game: table.game,
+    economy: table.economy,
+    stake: table.stake,
+    seats: table.seats.length,
+    filled: table.seats.filter(Boolean).length,
+    status: table.status,
+  };
+}
+
+function seatView(seat: TableSeat): SeatView {
+  if (seat === null) return { kind: "empty" };
+  if (seat.kind === "bot") return { kind: "bot", name: seat.name };
+  const { kind, playerId, name, connected, away } = seat;
+  return { kind, playerId, name, connected, away };
+}
+
+function requireRange(player: HubPlayer, venue: MinigameVenue) {
+  const { pos } = player;
+  if (!pos || !isNearPoi(pos, venue)) {
+    throw new HubError(
+      "NOT_IN_RANGE",
+      "Bạn cần đứng gần địa điểm này ngoài phố",
+    );
+  }
+}
+
+function requireAvailable(
+  config: MinigameConfig,
+  game: MinigameCode,
+  venue: MinigameVenue,
+) {
+  if (!MINIGAMES[game] || !minigameAvailable(config, game, venue)) {
+    throw new HubError("GAME_UNAVAILABLE", "Trò chơi chưa mở tại địa điểm này");
+  }
+}
+
+export class MinigameHub {
+  private readonly tables = new Map<string, Table>();
+  private readonly members = new Map<string, Table>();
+  private readonly actTimes = new Map<string, number[]>();
+
+  constructor(private readonly deps: HubDeps) {}
+
+  async lobby(playerId: string, venue: MinigameVenue): Promise<LobbyAck> {
+    const table = this.members.get(playerId);
+    if (table) this.resume(table, playerId);
+    const config = await this.deps.config.get();
+    return {
+      ok: true,
+      tables: [...this.tables.values()]
+        .filter((entry) => entry.venue === venue)
+        .map(summary),
+      games: MINIGAME_CODES.filter(
+        (code) => MINIGAMES[code] && minigameAvailable(config, code, venue),
+      ).map((code) => {
+        const { name, economy, players } = config.games[code];
+        return {
+          code,
+          name,
+          economy: economy.filter((mode) => mode !== "ticket"),
+          players,
+        };
+      }),
+      myTableId: this.tableOf(playerId),
+    };
+  }
+
+  async create(
+    player: HubPlayer,
+    intent: CreateIntent,
+  ): Promise<{ tableId: string }> {
+    const { game, venue, economy } = intent;
+    requireRange(player, venue);
+    const config = await this.deps.config.get();
+    requireRange(player, venue);
+    if (this.members.has(player.playerId)) {
+      throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
+    }
+    requireAvailable(config, game, venue);
+    const def = MINIGAMES[game]!;
+    const gameConfig = config.games[game];
+    if (economy === "ticket" || !gameConfig.economy.includes(economy)) {
+      throw new HubError(
+        "ECONOMY_UNAVAILABLE",
+        "Chế độ này chưa mở cho trò chơi",
+      );
+    }
+    const stake = economy === "xu_wager" ? (intent.stake ?? 0) : 0;
+    if (
+      economy === "xu_wager" &&
+      !config.economy.xu_wager.stakes.includes(stake)
+    ) {
+      throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
+    }
+    if (
+      [...this.tables.values()].filter((table) => table.venue === venue)
+        .length >= config.runtime.maxTablesPerVenue
+    ) {
+      throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
+    }
+    let code: string;
+    do {
+      code = Array.from(
+        { length: 5 },
+        () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
+      ).join("");
+    } while ([...this.tables.values()].some((table) => table.code === code));
+
+    const seats = Array<TableSeat>(gameConfig.players[1]).fill(null);
+    seats[0] = humanSeat(player);
+    const table: Table = {
+      id: randomUUID(),
+      code,
+      game,
+      venue,
+      economy,
+      stake,
+      status: "waiting",
+      hostId: player.playerId,
+      seats,
+      spectators: new Map(),
+      // Luật bàn lấy từ config publish để client không tự đặt tham số gameplay.
+      def,
+      config,
+      opts: def.parseOpts(gameConfig.opts),
+      botLevel: intent.botLevel ?? DEFAULT_BOT_LEVEL,
+      turn: 0,
+      deadline: null,
+      starting: false,
+      actors: new Map(),
+    };
+    this.tables.set(table.id, table);
+    this.members.set(player.playerId, table);
+    this.broadcast(table);
+    return { tableId: table.id };
+  }
+
+  async join(player: HubPlayer, intent: JoinIntent): Promise<void> {
+    const table =
+      "tableId" in intent
+        ? this.tables.get(intent.tableId)
+        : [...this.tables.values()].find((entry) => entry.code === intent.code);
+    if (!table) throw new HubError("TABLE_NOT_FOUND", "Không tìm thấy bàn");
+    if (this.members.get(player.playerId) === table) {
+      this.resume(table, player.playerId, player.ip);
+      return;
+    }
+    const config = await this.deps.config.get();
+    if (this.tables.get(table.id) !== table)
+      throw new HubError("TABLE_NOT_FOUND", "Không tìm thấy bàn");
+    requireRange(player, table.venue);
+    if (this.members.has(player.playerId))
+      throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
+    requireAvailable(config, table.game, table.venue);
+    if (intent.spectate)
+      table.spectators.set(player.playerId, humanSeat(player));
+    else {
+      this.requireWaiting(table);
+      table.seats[this.emptySeat(table)] = humanSeat(player);
+    }
+    this.members.set(player.playerId, table);
+    this.broadcast(table);
+  }
+
+  tableOf(playerId: string): string | null {
+    return this.members.get(playerId)?.id ?? null;
+  }
+
+  leave(playerId: string): void {
+    const table = this.members.get(playerId);
+    if (table?.status === "ended" && !table.spectators.has(playerId)) {
+      this.removeHuman(table, playerId);
+      return;
+    }
+    this.disconnect(playerId);
+  }
+
+  disconnect(playerId: string): void {
+    const table = this.members.get(playerId);
+    if (!table) return;
+    if (table.spectators.delete(playerId)) {
+      this.members.delete(playerId);
+      this.actTimes.delete(playerId);
+      return;
+    }
+    const seat = table.seats[seatOf(table, playerId)];
+    if (!isHuman(seat) || !seat.connected) return;
+    seat.connected = false;
+    if (table.status === "waiting") this.holdWaitingSeat(table, seat);
+    if (table.status === "playing") {
+      this.markPlayingAway(table, seat);
+      this.scheduleActors(table);
+    }
+    this.broadcast(table);
+  }
+
+  async cmd(playerId: string, intent: CmdIntent): Promise<void> {
+    const table = this.requireTable(playerId);
+    if (intent.cmd === "sit") {
+      this.requireWaiting(table);
+      const player = table.spectators.get(playerId);
+      if (!player) throw new HubError("ALREADY_SEATED", "Bạn đã có ghế");
+      const seat = this.emptySeat(table, intent.seat);
+      table.seats[seat] = player;
+      table.spectators.delete(playerId);
+    } else {
+      if (table.hostId !== playerId)
+        throw new HubError("NOT_HOST", "Chỉ chủ bàn có thể dùng lệnh này");
+      if (intent.cmd === "rematch") {
+        if (table.status !== "ended")
+          throw new HubError("NOT_ENDED", "Ván chưa kết thúc");
+        table.cancelExpiry?.();
+        table.match = undefined;
+        table.status = "waiting";
+        table.notice = undefined;
+        for (const seat of table.seats) {
+          if (isHuman(seat) && !seat.connected)
+            this.holdWaitingSeat(table, seat);
+        }
+      } else {
+        this.requireWaiting(table);
+        switch (intent.cmd) {
+          case "start":
+            await this.start(table, playerId);
+            return;
+          case "addBot": {
+            const index = this.emptySeat(table, intent.seat);
+            const names = table.seats.flatMap((seat) =>
+              seat ? [seat.name] : [],
+            );
+            const initials = new Set(
+              names.map((name) => name.charAt(0).toLocaleLowerCase("vi")),
+            );
+            const name =
+              BOT_NAMES.find(
+                (candidate) =>
+                  !initials.has(candidate.charAt(0).toLocaleLowerCase("vi")),
+              ) ?? BOT_NAMES.find((candidate) => !names.includes(candidate));
+            if (!name)
+              throw new HubError(
+                "BOT_UNAVAILABLE",
+                "Không còn tên bot phù hợp",
+              );
+            table.seats[index] = { kind: "bot", name };
+            break;
+          }
+          case "removeBot":
+            if (
+              intent.seat === undefined ||
+              table.seats[intent.seat]?.kind !== "bot"
+            ) {
+              throw new HubError("BAD_SEAT", "Ghế này không có bot");
+            }
+            table.seats[intent.seat] = null;
+            break;
+        }
+      }
+    }
+    this.broadcast(table);
+  }
+
+  act(playerId: string, intent: ActIntent): void {
+    const table = this.requireTable(playerId);
+    const now = this.deps.now();
+    const times = (this.actTimes.get(playerId) ?? []).filter(
+      (time) => now - time < SECOND_MS,
+    );
+    if (times.length >= table.config.runtime.actRatePerSec) {
+      throw new HubError("RATE_LIMITED", "Bạn thao tác quá nhanh");
+    }
+    times.push(now);
+    this.actTimes.set(playerId, times);
+    if (table.status !== "playing" || !table.match)
+      throw new HubError("NOT_PLAYING", "Bàn chưa bắt đầu ván");
+    if (intent.turn !== table.turn)
+      throw new HubError("STALE_TURN", "Lượt chơi đã thay đổi");
+    const seat = seatOf(table, playerId);
+    const human = table.seats[seat];
+    if (
+      !isHuman(human) ||
+      !human.connected ||
+      !table.def.actors(table.match.state).includes(seat)
+    ) {
+      throw new HubError("NOT_YOUR_TURN", "Chưa đến lượt bạn");
+    }
+    const applied = table.def.apply(
+      table.match.state,
+      seat,
+      intent.action,
+      this.deps.rng,
+    );
+    if (!applied.ok) throw new HubError("BAD_ACTION", applied.reason);
+    this.advance(table, applied.state);
+  }
+
+  close(): void {
+    for (const table of this.tables.values()) this.deleteTable(table);
+  }
+
+  private requireTable(playerId: string): Table {
+    const table = this.members.get(playerId);
+    if (!table) throw new HubError("TABLE_NOT_FOUND", "Bạn chưa vào bàn");
+    return table;
+  }
+
+  private requireWaiting(table: Table): void {
+    if (table.status !== "waiting" || table.starting) {
+      throw new HubError("NOT_WAITING", "Bàn không còn chờ người chơi");
+    }
+  }
+
+  private emptySeat(table: Table, requested?: number): number {
+    const index = requested ?? table.seats.indexOf(null);
+    if (table.seats[index] !== null)
+      throw new HubError("SEAT_UNAVAILABLE", "Ghế không còn trống");
+    return index;
+  }
+
+  private async start(table: Table, playerId: string): Promise<void> {
+    const config = await this.deps.config.get();
+    this.requireWaiting(table);
+    if (this.members.get(playerId) !== table || table.hostId !== playerId) {
+      throw new HubError("NOT_HOST", "Chỉ chủ bàn có thể bắt đầu");
+    }
+    requireAvailable(config, table.game, table.venue);
+    const gameConfig = config.games[table.game];
+    const seats = table.seats.filter((seat) => seat !== null);
+    if (
+      seats.length < gameConfig.players[0] ||
+      seats.length > gameConfig.players[1] ||
+      seats.some((seat) => isHuman(seat) && !seat.connected)
+    ) {
+      throw new HubError("NOT_ENOUGH_PLAYERS", "Bàn chưa đủ người sẵn sàng");
+    }
+    const hasBot = seats.some((seat) => seat.kind === "bot");
+    const economy = hasBot ? "free_chips" : table.economy;
+    if (!hasBot && !gameConfig.economy.includes(economy)) {
+      throw new HubError(
+        "ECONOMY_UNAVAILABLE",
+        "Chế độ này chưa mở cho trò chơi",
+      );
+    }
+    const stake = economy === "xu_wager" ? table.stake : 0;
+    const state = table.def.create(seats.length, table.opts, this.deps.rng);
+    let matchId: string | undefined;
+    if (economy !== "free_chips") {
+      const wallet = this.deps.wallet;
+      if (!wallet)
+        throw new HubError("WALLET_UNAVAILABLE", "Chế độ Xu chưa sẵn sàng");
+      const players = seats.flatMap((seat, index) =>
+        isHuman(seat)
+          ? [{ playerId: seat.playerId, ip: seat.ip, seat: index }]
+          : [],
+      );
+      table.starting = true;
+      try {
+        if (economy === "xu_wager") {
+          if (!config.economy.xu_wager.stakes.includes(stake)) {
+            throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
+          }
+          const check = await wallet.checkWager(
+            players,
+            stake,
+            config.economy.xu_wager,
+          );
+          if (!check.ok)
+            throw new HubError(
+              check.reason,
+              "Có người chưa đủ điều kiện cược Xu",
+            );
+        }
+        if (
+          economy === "xu_reward" &&
+          players.length < config.economy.xu_reward.minPlayers
+        ) {
+          throw new HubError(
+            "NOT_ENOUGH_PLAYERS",
+            "Bàn chưa đủ người để nhận thưởng Xu",
+          );
+        }
+        if (
+          players.some(({ seat }) => {
+            const player = seats[seat];
+            return isHuman(player) && !player.connected;
+          })
+        ) {
+          throw new HubError("PLAYER_AWAY", "Có người vừa mất kết nối");
+        }
+        ({ matchId } = await wallet.openMatch({
+          tableId: table.id,
+          game: table.game,
+          venue: table.venue,
+          economy,
+          stake,
+          players,
+        }));
+      } finally {
+        table.starting = false;
+      }
+    }
+    if (this.tables.get(table.id) !== table) return;
+    table.economy = economy;
+    table.stake = stake;
+    table.config = config;
+    table.notice = hasBot ? "Bàn có Bot nên không chơi bằng Xu" : undefined;
+    // Plugin dùng chỉ số ghế liên tiếp nên chỉ dồn ghế trước khi tạo ván.
+    table.seats = [
+      ...seats,
+      ...Array<TableSeat>(gameConfig.players[1] - seats.length).fill(null),
+    ];
+    table.status = "playing";
+    table.match = {
+      id: matchId,
+      state,
+      startedAt: this.deps.now(),
+      forfeited: false,
+      result: null,
+    };
+    for (const seat of seats) {
+      if (isHuman(seat) && !seat.connected) {
+        seat.cancelHold?.();
+        this.markPlayingAway(table, seat);
+      }
+    }
+    this.updateMatch(table);
+  }
+
+  private resume(table: Table, playerId: string, ip?: string): void {
+    const seat = table.seats[seatOf(table, playerId)];
+    if (!isHuman(seat)) {
+      this.emit(table, playerId, null);
+      return;
+    }
+    if (ip !== undefined) seat.ip = ip;
+    if (seat.connected) {
+      this.emit(table, playerId, table.seats.indexOf(seat));
+      return;
+    }
+    seat.cancelHold?.();
+    seat.cancelHold = undefined;
+    seat.connected = true;
+    seat.away = false;
+    this.scheduleActors(table);
+    this.broadcast(table);
+  }
+
+  private holdWaitingSeat(table: Table, seat: HumanSeat): void {
+    seat.cancelHold?.();
+    seat.cancelHold = this.deps.setTimer(() => {
+      if (table.starting) {
+        this.holdWaitingSeat(table, seat);
+        return;
+      }
+      this.removeHuman(table, seat.playerId);
+    }, table.config.runtime.seatHoldMs);
+  }
+
+  private markPlayingAway(table: Table, seat: HumanSeat): void {
+    seat.away = true;
+    seat.cancelHold = this.deps.setTimer(() => {
+      seat.cancelHold = undefined;
+      const index = table.seats.indexOf(seat);
+      if (table.seats.filter(Boolean).length === 2) this.forfeit(table, index);
+      else this.scheduleActors(table);
+    }, table.config.runtime.awayMs);
+  }
+
+  private removeHuman(table: Table, playerId: string): void {
+    const index = seatOf(table, playerId);
+    if (index < 0) return;
+    const seat = table.seats[index];
+    if (isHuman(seat)) seat.cancelHold?.();
+    table.seats[index] = null;
+    this.members.delete(playerId);
+    this.actTimes.delete(playerId);
+    const nextHost = table.seats.find(isHuman);
+    if (!nextHost) this.deleteTable(table);
+    else {
+      if (table.hostId === playerId) table.hostId = nextHost.playerId;
+      this.broadcast(table);
+    }
+  }
+
+  private advance(table: Table, state: unknown): void {
+    table.match!.state = state;
+    table.turn++;
+    this.updateMatch(table);
+  }
+
+  private forfeit(table: Table, seat: number): void {
+    const match = table.match!;
+    match.forfeited = true;
+    this.advance(table, table.def.forfeit(match.state, seat));
+  }
+
+  private updateMatch(table: Table): void {
+    const match = table.match!;
+    this.cancelActors(table);
+    match.result = table.def.result(match.state);
+    const turnSec = table.config.games[table.game].turnSec;
+    table.deadline =
+      !match.result && turnSec > 0
+        ? this.deps.now() + turnSec * SECOND_MS
+        : null;
+    if (match.result) {
+      table.status = "ended";
+      for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
+      if (match.id && this.deps.wallet) {
+        void this.deps.wallet
+          .settle(
+            match.id,
+            match.result,
+            (this.deps.now() - match.startedAt) / SECOND_MS,
+            match.forfeited,
+          )
+          .catch((error: unknown) =>
+            console.error("[Minigame] Không thể tất toán ván", match.id, error),
+          );
+      }
+      table.cancelExpiry = this.deps.setTimer(
+        () => this.deleteTable(table),
+        table.config.runtime.endedTableTtlMs,
+      );
+    } else this.scheduleActors(table);
+    this.broadcast(table);
+  }
+
+  private scheduleActors(table: Table): void {
+    if (table.status !== "playing" || !table.match) return;
+    for (const index of table.def.actors(table.match.state)) {
+      const seat = table.seats[index];
+      if (!seat) continue;
+      const mode =
+        seat.kind === "bot" || (seat.away && !seat.cancelHold)
+          ? "bot"
+          : seat.connected
+            ? "human"
+            : null;
+      const previous = table.actors.get(index);
+      if (previous?.mode === mode) continue;
+      previous?.cancel();
+      table.actors.delete(index);
+      if (!mode || (mode === "human" && table.deadline === null)) continue;
+      const [min, max] = table.config.runtime.botDelayMs;
+      const delay =
+        mode === "bot"
+          ? min + Math.floor(this.deps.rng() * (max - min + 1))
+          : Math.max(0, table.deadline! - this.deps.now());
+      table.actors.set(index, {
+        mode,
+        cancel: this.deps.setTimer(
+          () => this.autoAct(table, index, mode),
+          delay,
+        ),
+      });
+    }
+  }
+
+  private autoAct(table: Table, index: number, mode: ActorMode): void {
+    const match = table.match!;
+    const view = table.def.view(match.state, index);
+    if (
+      mode === "human" &&
+      !table.def.timeoutAction &&
+      table.seats.filter(Boolean).length === 2
+    ) {
+      this.forfeit(table, index);
+      return;
+    }
+    const action =
+      mode === "human" && table.def.timeoutAction
+        ? table.def.timeoutAction(view, index)
+        : table.def.bot(view, index, table.botLevel, this.deps.rng);
+    const applied = table.def.apply(match.state, index, action, this.deps.rng);
+    if (applied.ok) this.advance(table, applied.state);
+    else this.forfeit(table, index);
+  }
+
+  private cancelActors(table: Table): void {
+    for (const { cancel } of table.actors.values()) cancel();
+    table.actors.clear();
+  }
+
+  private deleteTable(table: Table): void {
+    table.cancelExpiry?.();
+    this.cancelActors(table);
+    for (const seat of table.seats) {
+      if (isHuman(seat)) {
+        seat.cancelHold?.();
+        this.members.delete(seat.playerId);
+        this.actTimes.delete(seat.playerId);
+      }
+    }
+    for (const playerId of table.spectators.keys()) {
+      this.members.delete(playerId);
+      this.actTimes.delete(playerId);
+    }
+    this.tables.delete(table.id);
+  }
+
+  private broadcast(table: Table): void {
+    table.seats.forEach((seat, index) => {
+      if (isHuman(seat) && seat.connected)
+        this.emit(table, seat.playerId, index);
+    });
+    for (const playerId of table.spectators.keys())
+      this.emit(table, playerId, null);
+  }
+
+  private emit(table: Table, playerId: string, mySeat: number | null): void {
+    this.deps.emit(playerId, {
+      ...summary(table),
+      venue: table.venue,
+      hostId: table.hostId,
+      seatList: table.seats.map(seatView),
+      mySeat,
+      view: table.match ? table.def.view(table.match.state, mySeat) : null,
+      result: table.match?.result ?? null,
+      deadline: table.deadline,
+      turn: table.turn,
+      notice: table.notice,
+    });
+  }
+}

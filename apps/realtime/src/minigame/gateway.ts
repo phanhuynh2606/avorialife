@@ -1,0 +1,119 @@
+import {
+  ActIntentSchema,
+  CmdIntentSchema,
+  CreateIntentSchema,
+  JoinIntentSchema,
+  LeaveIntentSchema,
+  LobbyIntentSchema,
+  RealtimeEvents,
+  type LobbyAck,
+} from "@avoria/contracts";
+import { HubError, type HubPlayer, type MinigameHub } from "./hub";
+
+type Reply =
+  | LobbyAck
+  | { ok: true; tableId?: string }
+  | { ok: false; code: string; error: string };
+type Ack = (reply: Reply) => void;
+
+interface MinigameSocket {
+  connected: boolean;
+  handshake: { address: string };
+  data: {
+    playerId: string;
+    username: string;
+    zoneId?: string;
+    pos?: HubPlayer["pos"];
+  };
+  on(
+    event: string,
+    listener: (payload?: unknown, ack?: unknown) => void,
+  ): unknown;
+}
+
+interface IntentSchema<TIntent> {
+  safeParse(
+    payload: unknown,
+  ): { success: true; data: TIntent } | { success: false };
+}
+
+export function registerMinigameHandlers(
+  socket: MinigameSocket,
+  hub: MinigameHub,
+): void {
+  const { playerId, username } = socket.data;
+  const player: HubPlayer = {
+    playerId,
+    name: username,
+    ip: socket.handshake.address,
+    // Config có thể cần đọc DB; kiểm tra vị trí hiện tại khi Hub xử lý xong bước đó.
+    get pos() {
+      return socket.connected && socket.data.zoneId
+        ? (socket.data.pos ?? null)
+        : null;
+    },
+  };
+
+  function on<TIntent>(
+    event: string,
+    schema: IntentSchema<TIntent>,
+    handler: (intent: TIntent) => Reply | Promise<Reply>,
+  ) {
+    socket.on(event, async (payload, rawAck) => {
+      if (!socket.connected) return;
+      const callback = typeof payload === "function" ? payload : rawAck;
+      const ack =
+        typeof callback === "function" ? (callback as Ack) : undefined;
+      if (typeof payload === "function") payload = undefined;
+      const parsed = schema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({
+          ok: false,
+          code: "BAD_INTENT",
+          error: "Yêu cầu trò chơi không hợp lệ",
+        });
+        return;
+      }
+      let reply: Reply;
+      try {
+        reply = await handler(parsed.data);
+      } catch (error) {
+        if (error instanceof HubError)
+          reply = { ok: false, code: error.code, error: error.message };
+        else {
+          console.error("[Minigame] Lỗi xử lý sự kiện", event, error);
+          reply = {
+            ok: false,
+            code: "MINIGAME_ERROR",
+            error: "Trò chơi đang bận, hãy thử lại",
+          };
+        }
+      }
+      ack?.(reply);
+    });
+  }
+
+  on(RealtimeEvents.MINIGAME_LOBBY, LobbyIntentSchema, ({ venue }) =>
+    hub.lobby(playerId, venue),
+  );
+  on(RealtimeEvents.MINIGAME_CREATE, CreateIntentSchema, async (intent) => ({
+    ok: true,
+    ...(await hub.create(player, intent)),
+  }));
+  on(RealtimeEvents.MINIGAME_JOIN, JoinIntentSchema, async (intent) => {
+    await hub.join(player, intent);
+    return { ok: true };
+  });
+  on(RealtimeEvents.MINIGAME_LEAVE, LeaveIntentSchema, () => {
+    hub.leave(playerId);
+    return { ok: true };
+  });
+  on(RealtimeEvents.MINIGAME_CMD, CmdIntentSchema, async (intent) => {
+    await hub.cmd(playerId, intent);
+    return { ok: true };
+  });
+  on(RealtimeEvents.MINIGAME_ACT, ActIntentSchema, (intent) => {
+    hub.act(playerId, intent);
+    return { ok: true };
+  });
+}
