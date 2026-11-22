@@ -47,7 +47,9 @@ Nhánh `trochoi-claude` (worktree `D:/Project/game/avorialife-t13`), chưa merge
 
 ## Việc còn lại (bàn giao — làm theo thứ tự)
 
-Bắt đầu: `git checkout trochoi-claude`, `pnpm install`, copy `.env` vào gốc + `packages/database/.env` + `apps/realtime/.env` (gitignore), build `shared → contracts → game-config → domain → database`. DB dev đã có migration `20261122230000_minigame_economy`. Trước khi code mỗi việc: đọc file liên quan, chạy test tương ứng; commit tiếng Việt `feat/fix(trò chơi): …`, không `Co-Authored-By`.
+Bắt đầu (code đã merge vào `main` ở d0b77b6, nhánh `trochoi-claude` đã xoá): `git pull` main, `pnpm install`, copy `.env` vào gốc + `packages/database/.env` + `apps/realtime/.env` (gitignore). **Máy mới/DB khác:** chạy `pnpm --filter @avoria/database exec prisma migrate deploy` (cần 2 migration mới: `20261122100000_character_presets`, `20261122230000_minigame_economy`) rồi `prisma generate`, build `pnpm run build`. Muốn test Khu Trò Chơi cần nhân vật Lv ≥ 10 (công viên thì không). Trước khi code mỗi việc: đọc file liên quan, chạy test tương ứng; commit tiếng Việt `feat/fix(trò chơi): …`, không `Co-Authored-By`; không push khi chưa được bảo.
+
+Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" là lúc viết; nay mọi thứ đã ở `main`.
 
 **A. Sửa lệch plan của Tỷ Phú** (`packages/domain/src/minigame/games/typhu.ts`, `packages/game-config/src/minigame-typhu.ts`, test `packages/domain/test/minigame/typhu.spec.ts`)
 - [ ] A1. `TYPHU_PRESETS.vui_nhanh.opts` thêm `auction: false` (từ chối mua thì bỏ qua, không đấu giá). Test: vui_nhanh `decline` ⇒ phase không phải `auction`.
