@@ -1,5 +1,5 @@
-import { ActIntentSchema, CreateIntentSchema } from "@avoria/contracts";
-import { MINIGAME_CONFIG } from "@avoria/game-config";
+import { ActIntentSchema } from "@avoria/contracts";
+import { z } from "zod";
 import type { BotLevel, MinigameDefinition, Rng } from "../types";
 
 type PlayerSeat = 0 | 1;
@@ -11,12 +11,23 @@ type Action =
   | { type: "shoot"; row: number; col: number }
   | { type: "reset" | "randomize" | "lock" | "autoPlace" };
 
-interface Opts {
-  size: number;
-  fleet: number[];
-  again: boolean;
-  touch: boolean;
-}
+const positiveInteger = z.number().int().positive().safe();
+const optsSchema = z
+  .object({
+    size: positiveInteger,
+    fleet: z.array(positiveInteger).min(1),
+    again: z.boolean(),
+    touch: z.boolean(),
+  })
+  .strict()
+  .refine(
+    ({ size, fleet }) =>
+      fleet.every((length) => length <= size) &&
+      fleet.reduce((total, length) => total + length, 0) <= size * size,
+    { path: ["fleet"], message: "Đội tàu vượt kích cỡ lưới" },
+  );
+
+type Opts = z.infer<typeof optsSchema>;
 
 interface Player {
   fleet: Ship[];
@@ -47,8 +58,6 @@ interface View {
   opponent: BoardView | null;
 }
 
-const { opts: defaultOpts } = MINIGAME_CONFIG.games.bantau;
-const optsSchema = CreateIntentSchema.shape.opts.unwrap();
 const isInteger = (value: unknown): value is number =>
   Number.isSafeInteger(value);
 const actionSchema = ActIntentSchema.innerType().shape.action.refine(
@@ -80,36 +89,6 @@ const actionSchema = ActIntentSchema.innerType().shape.action.refine(
     }
   },
 );
-
-function parseOpts(raw: unknown): Opts {
-  const { size, fleet } = defaultOpts;
-  if (
-    !isInteger(size) ||
-    size <= 0 ||
-    !Array.isArray(fleet) ||
-    !fleet.length ||
-    !fleet.every((length) => isInteger(length) && length > 0 && length <= size)
-  ) {
-    throw new Error("Cấu hình lưới hoặc đội tàu không hợp lệ");
-  }
-  const opts = {
-    ...defaultOpts,
-    ...optsSchema.parse(raw === undefined ? {} : raw),
-  };
-  const configuredFleet = opts.fleet;
-  // Phòng chỉ được đổi biến thể luật, vì kích cỡ lưới và đội tàu là cấu hình chung.
-  if (
-    opts.size !== size ||
-    !Array.isArray(configuredFleet) ||
-    configuredFleet.length !== fleet.length ||
-    !fleet.every((length, index) => configuredFleet[index] === length) ||
-    typeof opts.again !== "boolean" ||
-    typeof opts.touch !== "boolean"
-  ) {
-    throw new Error("Tuỳ chọn Bắn Tàu không hợp lệ");
-  }
-  return { size, fleet: [...fleet], again: opts.again, touch: opts.touch };
-}
 
 function isSeat(seat: number): seat is PlayerSeat {
   return seat === 0 || seat === 1;
@@ -292,10 +271,9 @@ function chooseShot(view: View, level: BotLevel, rng: Rng): Action | undefined {
 
 export const bantauGame: MinigameDefinition<State, View, Opts> = {
   code: "bantau",
-  parseOpts,
+  parseOpts: (raw) => optsSchema.parse(raw),
   create(seatCount, opts, rng) {
-    if (seatCount !== MINIGAME_CONFIG.games.bantau.players[0])
-      throw new Error("Bắn Tàu cần hai ghế");
+    if (seatCount !== 2) throw new Error("Bắn Tàu cần hai ghế");
     return {
       opts,
       players: [

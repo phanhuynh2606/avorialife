@@ -6,10 +6,11 @@ import type { BotLevel } from "../../src/minigame/types";
 
 const game = bantauGame;
 const rng = () => 0;
+const configOpts = MINIGAME_CONFIG.games.bantau.opts;
 type State = ReturnType<typeof game.create>;
 
 function setup(overrides = {}) {
-  return game.create(2, game.parseOpts(overrides), rng);
+  return game.create(2, game.parseOpts({ ...configOpts, ...overrides }), rng);
 }
 
 function apply(state: State, seat: number, action: unknown) {
@@ -37,11 +38,44 @@ function shoot(state: State, seat: number, row: number, col: number) {
 }
 
 describe("Bắn Tàu", () => {
-  it("đọc mặc định từ config và từ chối cấu hình sai", () => {
-    expect(game.parseOpts({})).toEqual(MINIGAME_CONFIG.games.bantau.opts);
-    expect(() => game.parseOpts({ again: "true" })).toThrow();
-    expect(() => game.parseOpts({ size: 1000 })).toThrow();
-    expect(() => game.parseOpts({ fleet: [1] })).toThrow();
+  it("parse toàn bộ opts và từ chối trường thiếu hoặc sai kiểu", () => {
+    expect(game.parseOpts(configOpts)).toEqual(configOpts);
+    expect(() => game.parseOpts({})).toThrow();
+    expect(() => game.parseOpts({ ...configOpts, again: "true" })).toThrow();
+    expect(() => game.parseOpts({ ...configOpts, touch: 0 })).toThrow();
+    expect(() => game.parseOpts({ ...configOpts, size: 0 })).toThrow();
+    expect(() => game.parseOpts({ ...configOpts, fleet: [] })).toThrow();
+    expect(() => game.parseOpts({ ...configOpts, fleet: [11] })).toThrow();
+    expect(() =>
+      game.parseOpts({ ...configOpts, size: 2, fleet: [2, 2, 2] }),
+    ).toThrow();
+  });
+
+  it("dùng kích cỡ lưới và đội tàu mới khi xếp, bắn và chạy bot", () => {
+    const opts = { ...configOpts, size: 4, fleet: [3], again: false };
+    const parsed = game.parseOpts(opts);
+    expect(parsed).toEqual(opts);
+    expect(() => game.create(1, parsed, rng)).toThrow();
+    expect(() => game.create(3, parsed, rng)).toThrow();
+
+    let state = game.create(2, parsed, rng);
+    for (const seat of [0, 1]) {
+      state = place(state, seat, 0);
+      state = apply(state, seat, { type: "lock" });
+    }
+    const view = game.view(state, 0);
+    expect(view.size).toBe(4);
+    expect(view.fleet).toEqual([3]);
+    expect(view.own?.board.cells).toHaveLength(16);
+    expect(game.bot(view, 0, 1, () => 0.25)).toEqual({
+      type: "shoot",
+      row: 0,
+      col: 3,
+    });
+    expect(game.actors(shoot(state, 0, 0, 2))).toEqual([1]);
+    expect(playToEnd(game, 2, opts, seededRng(9)).result.winners).toHaveLength(
+      1,
+    );
   });
 
   it("hai ghế cùng xếp, chỉ ghế chưa chốt còn là actor", () => {
@@ -208,7 +242,11 @@ describe("Bắn Tàu", () => {
             random,
           ),
       };
-      const opts = { again: seed % 2 === 0, touch: seed % 3 === 0 };
+      const opts = {
+        ...configOpts,
+        again: seed % 2 === 0,
+        touch: seed % 3 === 0,
+      };
       expect(
         playToEnd(varied, 2, opts, seededRng(seed), 202).result.winners,
       ).toHaveLength(1);
