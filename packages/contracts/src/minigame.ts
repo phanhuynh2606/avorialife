@@ -48,7 +48,9 @@ export const CreateIntentSchema = z
     economy: EconomyModeSchema,
     stake: z.number().int().nonnegative().safe().optional(),
     botLevel: BotLevelSchema.optional(),
-    opts: z.record(z.unknown()).optional(),
+    // Chủ bàn chọn bộ luật chuẩn; tweaks chỉ nhận ở bàn Chơi vui và phải nằm trong danh sách config cho phép
+    preset: z.string().max(40).optional(),
+    tweaks: z.record(z.unknown()).optional(),
   })
   .strict();
 export type CreateIntent = z.infer<typeof CreateIntentSchema>;
@@ -120,6 +122,8 @@ export interface TableSummary {
   seats: number;
   filled: number;
   status: "waiting" | "playing" | "ended";
+  /** Nhãn luật hiện ngoài sảnh, vd "🎲 Cổ điển · 40 vòng". */
+  rules: string | null;
 }
 
 export interface TableView extends TableSummary {

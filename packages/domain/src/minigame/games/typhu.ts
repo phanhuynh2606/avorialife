@@ -47,12 +47,12 @@ const RulesSchema = z.object({
   buybackMult: z.number().positive(),
   travel: z.boolean(),
   travelFee: z.number().int().nonnegative(),
+  landmark: z.boolean(),
+  tradeMaxSkew: z.number().min(0).max(1),
 });
-const OptsSchema = z.object({
-  preset: z.enum(["co_dien", "vui_nhanh"]),
+const OptsSchema = RulesSchema.extend({
   board: z.array(TileSchema).length(40),
   cards: z.object({ tin: z.array(CardSchema).min(1), quy: z.array(CardSchema).min(1) }),
-  presets: z.object({ co_dien: RulesSchema, vui_nhanh: RulesSchema }),
 });
 export type TyPhuOpts = z.infer<typeof OptsSchema>;
 type Rules = z.infer<typeof RulesSchema>;
@@ -110,6 +110,8 @@ export interface TyPhuState {
   winner: Seat | null;
   /** Ô vừa dừng: luật "xây ngay ô vừa dừng" chỉ cho xây ở ô này. */
   landed: number | null;
+  /** Luật xây ô vừa dừng: mỗi lần dừng chỉ xây 1 đợt. */
+  built: boolean;
 }
 
 export interface TyPhuView extends Omit<TyPhuState, "decks" | "cards" | "rules"> {
@@ -126,7 +128,7 @@ const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("decline") }),
   z.object({ type: z.literal("bid"), amount: z.number().int().positive() }),
   z.object({ type: z.literal("passBid") }),
-  z.object({ type: z.literal("build"), tile: z.number().int().min(0).max(39) }),
+  z.object({ type: z.literal("build"), tile: z.number().int().min(0).max(39), count: z.number().int().min(1).max(4).optional() }),
   z.object({ type: z.literal("sell"), tile: z.number().int().min(0).max(39) }),
   z.object({ type: z.literal("mortgage"), tile: z.number().int().min(0).max(39) }),
   z.object({ type: z.literal("unmortgage"), tile: z.number().int().min(0).max(39) }),
@@ -214,7 +216,7 @@ function liquidValue(s: TyPhuState, seat: Seat): number {
 
 // ======================= Khởi tạo =======================
 function create(seatCount: number, raw: TyPhuOpts, rng: Rng): TyPhuState {
-  const rules = raw.presets[raw.preset];
+  const { board: _b, cards: _c, ...rules } = raw;
   return {
     rules,
     board: raw.board,
@@ -235,6 +237,7 @@ function create(seatCount: number, raw: TyPhuOpts, rng: Rng): TyPhuState {
     log: [],
     winner: null,
     landed: null,
+    built: false,
   };
 }
 
@@ -297,6 +300,7 @@ function land(s: TyPhuState, seat: Seat, dice: number, mult = 1): void {
   const t = s.board[p.pos]!;
   const st = s.tiles[p.pos]!;
   s.landed = p.pos;
+  s.built = false;
   s.phase = { t: "manage" };
   if (isOwnable(t)) {
     if (st.owner === null) {
@@ -452,10 +456,11 @@ function canBuild(s: TyPhuState, seat: Seat, i: number): string | null {
   if (t.kind !== "street") return "Chỉ xây được trên đất phố";
   if (st.owner !== seat) return "Không phải đất của bạn";
   if (st.mortgaged) return "Đất đang thế chấp";
-  if (st.houses >= 5) return "Đã có khách sạn";
+  if (st.houses >= 5) return s.rules.landmark ? "Đã có Landmark" : "Đã có khách sạn";
   const group = groupTiles(s, t.group);
   if (s.rules.needFullSet && !ownsGroup(s, seat, t.group)) return "Cần sở hữu đủ bộ màu";
   if (s.rules.buildOnLanding && s.landed !== i) return "Chỉ xây ở ô vừa dừng";
+  if (s.rules.buildOnLanding && s.built) return "Lần dừng này đã xây rồi";
   if (group.some((k) => s.tiles[k]!.mortgaged)) return "Có đất trong bộ đang thế chấp";
   if (s.rules.evenBuild && st.houses > Math.min(...group.map((k) => s.tiles[k]!.houses))) return "Phải xây đều các ô trong bộ";
   if (st.houses === 4 ? s.bank.hotels === 0 : s.bank.houses === 0) return "Kho đã hết nhà";
@@ -552,7 +557,7 @@ function monopolyWinner(s: TyPhuState): Seat | null {
     const stations = s.board.every((t, i) => t.kind !== "station" || s.tiles[i]!.owner === seat);
     // Độc quyền 1 cạnh: mọi ô mua được trên cùng 1 cạnh bàn
     const side = [0, 1, 2, 3].some((k) =>
-      s.board.slice(k * 10 + 1, k * 10 + 10).every((t, j) => !isOwnable(t) || s.tiles[k * 10 + 1 + j]!.owner === seat),
+      s.board.slice(k * 10 + 1, k * 10 + 10).every((t, j) => !isOwnable(t) || (s.tiles[k * 10 + 1 + j]!.owner === seat && !s.tiles[k * 10 + 1 + j]!.mortgaged)),
     );
     if (full >= 3 || stations || side) return seat;
   }
@@ -580,6 +585,7 @@ function endTurn(s: TyPhuState) {
   s.doubles = 0;
   s.rolled = false;
   s.landed = null;
+  s.built = false;
   s.phase = { t: "roll" };
   checkOver(s);
 }
@@ -593,7 +599,22 @@ function canTrade(s: TyPhuState, o: TradeOffer): string | null {
   if (s.players[o.from]!.cash < o.give.cash || s.players[o.to]!.cash < o.get.cash) return "Không đủ tiền";
   if (s.players[o.from]!.jailCards.length < o.give.jailCards || s.players[o.to]!.jailCards.length < o.get.jailCards)
     return "Không đủ thẻ ra tù";
+  if (s.rules.tradeMaxSkew > 0) {
+    const a = tradeValue(s, o.give);
+    const b = tradeValue(s, o.get);
+    if (Math.abs(a - b) > Math.max(a, b) * s.rules.tradeMaxSkew)
+      return `Bàn cược không cho giao dịch lệch quá ${Math.round(s.rules.tradeMaxSkew * 100)}%`;
+  }
   return null;
+}
+
+// Giá trị 1 phía giao dịch: tiền + giá đất (đất thế chấp tính theo tỉ lệ thế chấp) + thẻ ra tù tính bằng tiền phạt
+function tradeValue(s: TyPhuState, part: TradeOffer["give"]) {
+  const land = part.tiles.reduce(
+    (n, i) => n + priceOf(s.board[i]!) * (s.tiles[i]!.mortgaged ? s.rules.mortgageRate : 1),
+    0,
+  );
+  return part.cash + land + part.jailCards * s.rules.jailFine;
 }
 
 function doTrade(s: TyPhuState, o: TradeOffer) {
@@ -627,9 +648,15 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
     if (!(ph.t === "roll" || ph.t === "manage" || (ph.t === "debt" && (a.type === "sell" || a.type === "mortgage"))))
       return fail("Không làm được lúc này");
     if (a.type === "build") {
-      const why = canBuild(s, seat, a.tile);
-      if (why) return fail(why);
-      build(s, seat, a.tile);
+      const count = a.count ?? 1;
+      // Xây nhiều nhà 1 lần chỉ có ở luật kiểu Việt và không vượt 4 nhà (Landmark phải đợi lần dừng sau)
+      if (count > 1 && (!s.rules.buildOnLanding || s.tiles[a.tile]!.houses + count > 4)) return fail("Không xây được chừng ấy nhà");
+      for (let k = 0; k < count; k++) {
+        const why = k === 0 ? canBuild(s, seat, a.tile) : s.bank.houses === 0 ? "Kho đã hết nhà" : p.cash < (s.board[a.tile] as { house: number }).house ? "Không đủ tiền" : null;
+        if (why) return fail(why);
+        build(s, seat, a.tile);
+      }
+      s.built = true;
     } else if (a.type === "sell") {
       const why = canSell(s, seat, a.tile);
       if (why) return fail(why);
@@ -747,8 +774,10 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
     case "manage":
       if (a.type === "buyback") {
         const st = s.tiles[p.pos]!;
-        const cost = Math.round(priceOf(s.board[p.pos]!) * s.rules.buybackMult);
-        if (!s.rules.buyback || st.owner === null || st.owner === seat || st.houses > 0 || s.landed !== p.pos)
+        const t = s.board[p.pos]!;
+        const value = priceOf(t) + (t.kind === "street" ? st.houses * t.house : 0);
+        const cost = Math.round(value * s.rules.buybackMult);
+        if (!s.rules.buyback || st.owner === null || st.owner === seat || st.houses >= 5 || s.landed !== p.pos)
           return fail("Không mua lại được ô này");
         if (p.cash < cost) return fail("Không đủ tiền mua lại");
         p.cash -= cost;
@@ -848,7 +877,12 @@ function bot(v: TyPhuView, seat: Seat, level: BotLevel, rng: Rng): unknown {
       if (level >= 2) {
         for (let i = 0; i < 40; i++) {
           const t = s.board[i]!;
-          if (!canBuild(s, seat, i) && t.kind === "street" && p.cash - t.house >= reserve) return { type: "build", tile: i };
+          if (!canBuild(s, seat, i) && t.kind === "street" && p.cash - t.house >= reserve) {
+            const st = s.tiles[i]!;
+            const room = s.rules.buildOnLanding && st.houses < 4 ? 4 - st.houses : 1;
+            const count = Math.max(1, Math.min(room, s.bank.houses, Math.floor((p.cash - reserve) / t.house)));
+            return { type: "build", tile: i, count };
+          }
         }
         for (let i = 0; i < 40; i++)
           if (s.tiles[i]!.owner === seat && s.tiles[i]!.mortgaged && p.cash - unmortgageCost(s, i) >= reserve * 2)

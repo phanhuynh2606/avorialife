@@ -30,7 +30,8 @@ interface TyPhuView {
   log: string[];
   winner: number | null;
   landed: number | null;
-  rules: { jailFine: number; buyback: boolean; buybackMult: number; travelFee: number; maxRounds: number };
+  rules: { jailFine: number; buyback: boolean; buybackMult: number; travelFee: number; maxRounds: number; buildOnLanding: boolean; landmark: boolean };
+  built: boolean;
 }
 
 const GROUP: Record<string, string> = {
@@ -54,6 +55,7 @@ function cellOf(i: number): { row: number; col: number } {
 export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<TyPhuView>) {
   const [sel, setSel] = useState<number | null>(null);
   const [bid, setBid] = useState(0);
+  const [count, setCount] = useState(1);
   const ph = v.phase;
   const me = mySeat === null ? null : v.players[mySeat];
   const myTurn = mySeat === v.turn && canAct;
@@ -76,7 +78,7 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
         {t.kind === "street" && <span className="tp-band" style={{ background: GROUP[t.group] }} />}
         <span className="tp-name">{label(t)}</span>
         {"price" in t && <span className="tp-price">{t.price}</span>}
-        {st.houses > 0 && <span className="tp-houses">{st.houses === 5 ? "🏨" : "🏠".repeat(st.houses)}</span>}
+        {st.houses > 0 && <span className="tp-houses">{st.houses === 5 ? (v.rules.landmark ? "🏛️" : "🏨") : "🏠".repeat(st.houses)}</span>}
         {st.owner !== null && <span className="tp-owner" style={{ background: TOKEN[st.owner] }} />}
         <span className="tp-tokens">
           {here.map((k) => (
@@ -195,8 +197,24 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
             {selState.owner !== null && <small>Chủ: ghế {selState.owner + 1}{selState.mortgaged && " (đang thế chấp)"}</small>}
             {iOwnSel && canManage && (
               <div className="mg-actions">
-                {selTile.kind === "street" && ph.t !== "debt" && (
-                  <button className="gpn-btn" type="button" onClick={() => act({ type: "build", tile: sel })}>Xây</button>
+                {selTile.kind === "street" && ph.t !== "debt" && selState.houses < 5 && (
+                  // Kiểu Việt: xây 1–4 nhà một lần ở ô vừa dừng; đủ 4 nhà thì lần dừng sau lên Landmark
+                  v.rules.buildOnLanding && selState.houses < 4 ? (
+                    <>
+                      <select value={Math.min(count, 4 - selState.houses)} onChange={(e) => setCount(Number(e.target.value))}>
+                        {Array.from({ length: 4 - selState.houses }, (_, k) => (
+                          <option key={k} value={k + 1}>{k + 1} nhà</option>
+                        ))}
+                      </select>
+                      <button className="gpn-btn" type="button" onClick={() => act({ type: "build", tile: sel, count: Math.min(count, 4 - selState.houses) })}>
+                        Xây
+                      </button>
+                    </>
+                  ) : (
+                    <button className="gpn-btn" type="button" onClick={() => act({ type: "build", tile: sel })}>
+                      {selState.houses === 4 ? (v.rules.landmark ? "Lên Landmark" : "Lên khách sạn") : "Xây"}
+                    </button>
+                  )
                 )}
                 {selState.houses > 0 && <button className="gpn-btn" type="button" onClick={() => act({ type: "sell", tile: sel })}>Bán nhà</button>}
                 {!selState.mortgaged && <button className="gpn-btn" type="button" onClick={() => act({ type: "mortgage", tile: sel })}>Thế chấp</button>}

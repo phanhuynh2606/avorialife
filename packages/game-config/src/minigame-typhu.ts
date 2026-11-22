@@ -126,15 +126,21 @@ const coDien = {
   buybackMult: 2,
   travel: false,
   travelFee: 100,
+  landmark: false,
+  // Bàn cược bật qua wagerOpts: 2 bên lệch quá tỉ lệ này thì không cho giao dịch (chống chuyển Xu qua nick phụ)
+  tradeMaxSkew: 0,
 };
 
-export const TYPHU_OPTS = {
-  preset: "co_dien" as "co_dien" | "vui_nhanh",
-  board: TYPHU_BOARD,
-  cards: TYPHU_CARDS,
-  presets: {
-    co_dien: coDien,
-    // Bản nhanh: xây ngay ô vừa dừng không cần đủ bộ, mua lại đất ×2, bãi đỗ xe = du lịch, thắng độc quyền, 30 vòng
-    vui_nhanh: { ...coDien, needFullSet: false, buildOnLanding: true, evenBuild: false, buyback: true, travel: true, monopolyWin: true, maxRounds: 30 },
+// Luật gốc = cổ điển; preset chỉ ghi phần khác
+export const TYPHU_OPTS = { board: TYPHU_BOARD, cards: TYPHU_CARDS, ...coDien };
+
+export const TYPHU_PRESETS = {
+  // Bàn online giới hạn 40 vòng để ván cổ điển không kéo quá 1 tiếng (PO 23/11)
+  co_dien: { name: "🎲 Cổ điển", xu: true, opts: { maxRounds: 40 } },
+  // Kiểu Việt: xây 1–4 nhà tại ô vừa dừng, Landmark ở lần dừng sau, mua lại ×2 (trừ Landmark), du lịch, thắng độc quyền
+  vui_nhanh: {
+    name: "⚡ Nhanh kiểu Việt",
+    xu: true,
+    opts: { needFullSet: false, buildOnLanding: true, evenBuild: false, landmark: true, buyback: true, travel: true, monopolyWin: true, maxRounds: 30 },
   },
 };

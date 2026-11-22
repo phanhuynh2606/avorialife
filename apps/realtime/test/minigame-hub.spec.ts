@@ -87,6 +87,13 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("bàn nhận preset + tweaks hợp lệ, hiện nhãn luật; preset lạ hoặc tweak ngoài danh sách bị từ chối", async () => {
+    await hub.create(host, { ...createIntent, preset: "tu_do", tweaks: { size: 19 } });
+    expect(views.get(host.playerId)).toMatchObject({ rules: "Tự do" });
+    await expect(hub.create(guest, { ...createIntent, preset: "zing" })).rejects.toMatchObject({ code: "BAD_RULES" });
+    await expect(hub.create(guest, { ...createIntent, tweaks: { size: 99 } })).rejects.toMatchObject({ code: "BAD_RULES" });
+  });
+
   it("tạo bàn ngoài vùng POI bị từ chối", async () => {
     expect(near).toBeDefined();
     await expect(

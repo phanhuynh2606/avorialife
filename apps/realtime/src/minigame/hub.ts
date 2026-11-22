@@ -19,6 +19,8 @@ import {
   isNearPoi,
   MINIGAME_CODES,
   minigameAvailable,
+  resolveTableRules,
+  TableRulesError,
   type MinigameConfig,
 } from "@avoria/game-config";
 import type { MinigameConfigSource } from "./config-source";
@@ -99,6 +101,7 @@ interface Table {
   def: MinigameDefinition;
   config: MinigameConfig;
   opts: unknown;
+  rules: string | null;
   botLevel: BotLevel;
   turn: number;
   deadline: number | null;
@@ -145,6 +148,7 @@ function summary(table: Table): TableSummary {
     seats: table.seats.length,
     filled: table.seats.filter(Boolean).length,
     status: table.status,
+    rules: table.rules,
   };
 }
 
@@ -239,6 +243,16 @@ export class MinigameHub {
     ) {
       throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
     }
+    let rules: ReturnType<typeof resolveTableRules>;
+    let opts: unknown;
+    try {
+      rules = resolveTableRules(gameConfig, economy, intent.preset, intent.tweaks);
+      // Luật chốt lúc mở bàn: Admin publish config mới chỉ áp dụng cho bàn mở sau
+      opts = def.parseOpts(rules.opts);
+    } catch (e) {
+      if (e instanceof TableRulesError) throw new HubError("BAD_RULES", e.message);
+      throw e;
+    }
     let code: string;
     do {
       code = Array.from(
@@ -263,7 +277,8 @@ export class MinigameHub {
       // Luật bàn lấy từ config publish để client không tự đặt tham số gameplay.
       def,
       config,
-      opts: def.parseOpts(gameConfig.opts),
+      opts,
+      rules: rules.label,
       botLevel: intent.botLevel ?? DEFAULT_BOT_LEVEL,
       turn: 0,
       deadline: null,

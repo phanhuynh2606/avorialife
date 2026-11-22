@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MINIGAME_CONFIG } from "@avoria/game-config";
+import { MINIGAME_CONFIG, resolveTableRules } from "@avoria/game-config";
 import { rentOf, typhuGame as g, type TyPhuState } from "../../src/minigame/games/typhu";
 import { playToEnd, seededRng, type Rng } from "../../src";
 
-const raw = MINIGAME_CONFIG.games.typhu.opts as Record<string, unknown>;
-const opts = g.parseOpts(raw);
-const fast = g.parseOpts({ ...raw, preset: "vui_nhanh" });
+const cfg = MINIGAME_CONFIG.games.typhu;
+const opts = g.parseOpts(resolveTableRules(cfg, "free_chips", "co_dien").opts);
+const fastRaw = resolveTableRules(cfg, "free_chips", "vui_nhanh").opts;
+const fast = g.parseOpts(fastRaw);
+const wager = g.parseOpts(resolveTableRules(cfg, "xu_wager").opts);
 
 // RNG cố định ra xúc xắc mong muốn: mỗi viên = 1 + floor(r*6)
 const dice = (...faces: number[]): Rng => {
@@ -37,7 +39,7 @@ describe("Cờ Tỷ Phú — bàn cờ & di chuyển", () => {
     const cash = s.players[0]!.cash;
     const r = act(s, 0, { type: "roll" }, dice(1, 2)); // 38 + 3 = ô 1 (đất thường, tránh ô rút thẻ)
     expect(r.players[0]!.pos).toBe(1);
-    expect(r.players[0]!.cash).toBe(cash + opts.presets.co_dien.goSalary);
+    expect(r.players[0]!.cash).toBe(cash + opts.goSalary);
     expect(r.moves[0]!.path).toEqual([39, 0, 1]);
   });
 
@@ -58,7 +60,7 @@ describe("Cờ Tỷ Phú — bàn cờ & di chuyển", () => {
     const r = act(s, 0, { type: "roll" }, dice(1, 2)); // không đôi, lượt thứ 3
     expect(r.players[0]!.jailed).toBe(false);
     expect(r.players[0]!.pos).toBe(13);
-    expect(r.players[0]!.cash).toBeLessThanOrEqual(cash - opts.presets.co_dien.jailFine);
+    expect(r.players[0]!.cash).toBeLessThanOrEqual(cash - opts.jailFine);
   });
 });
 
@@ -80,7 +82,7 @@ describe("Cờ Tỷ Phú — mua, thuê, đấu giá", () => {
     s = act(s, 2, { type: "passBid" });
     s = act(s, 0, { type: "passBid" });
     expect(s.tiles[3]!.owner).toBe(1);
-    expect(s.players[1]!.cash).toBe(opts.presets.co_dien.startMoney - 40);
+    expect(s.players[1]!.cash).toBe(opts.startMoney - 40);
   });
 });
 
@@ -146,6 +148,62 @@ describe("Cờ Tỷ Phú — nợ & phá sản", () => {
   });
 });
 
+describe("Cờ Tỷ Phú — Nhanh kiểu Việt & bàn cược", () => {
+  const landedOn = (tile: number, o = fast) => {
+    const s = own(fresh(2, o), 0, tile);
+    Object.assign(s, { phase: { t: "manage" }, landed: tile, built: false, rolled: true });
+    s.players[0]!.pos = tile;
+    return s;
+  };
+
+  it("xây 1–4 nhà một lần ở ô vừa dừng, không cần đủ bộ; Landmark phải đợi lần dừng sau", () => {
+    let s = act(landedOn(1), 0, { type: "build", tile: 1, count: 4 });
+    expect(s.tiles[1]!.houses).toBe(4);
+    expect(g.apply(s, 0, { type: "build", tile: 1 }, seededRng(1))).toMatchObject({ ok: false, reason: "Lần dừng này đã xây rồi" });
+    s.built = false; // lần dừng sau
+    s = act(s, 0, { type: "build", tile: 1 });
+    expect(s.tiles[1]!.houses).toBe(5);
+    expect(g.apply(landedOn(3), 0, { type: "build", tile: 1 }, seededRng(1)).ok).toBe(false); // không phải ô vừa dừng
+  });
+
+  it("cổ điển không cho xây nhiều nhà 1 lần", () => {
+    const s = own(fresh(), 0, 1, 3);
+    s.phase = { t: "manage" };
+    expect(g.apply(s, 0, { type: "build", tile: 1, count: 2 }, seededRng(1)).ok).toBe(false);
+  });
+
+  it("mua lại ×2 tính cả nhà, không mua lại được ô có Landmark", () => {
+    const s = landedOn(1);
+    s.tiles[1]!.owner = 1;
+    s.tiles[1]!.houses = 2;
+    const cash = s.players[0]!.cash;
+    const r = act(s, 0, { type: "buyback" });
+    expect(r.tiles[1]).toMatchObject({ owner: 0, houses: 2 });
+    expect(r.players[0]!.cash).toBe(cash - (60 + 2 * 50) * 2);
+    s.tiles[1]!.houses = 5;
+    expect(g.apply(s, 0, { type: "buyback" }, seededRng(1)).ok).toBe(false);
+  });
+
+  it("thắng 1 cạnh không tính khi có đất trong cạnh đang thế chấp", () => {
+    let s = own(fresh(2, fast), 0, 1, 3, 5, 6, 8);
+    s.tiles[1]!.mortgaged = true;
+    s.players[0]!.pos = 7;
+    s = act(s, 0, { type: "roll" }, dice(1, 1)); // 7 + 2 = 9, ô cuối cạnh 1
+    s = act(s, 0, { type: "buy" });
+    expect(g.result(s)).toBeNull();
+  });
+
+  it("bàn cược chặn giao dịch lệch quá 30%", () => {
+    const s = own(fresh(2, wager), 0, 39);
+    s.phase = { t: "manage" };
+    const gift = { type: "trade", to: 1, give: { cash: 0, tiles: [39], jailCards: 0 }, get: { cash: 10, tiles: [], jailCards: 0 } };
+    expect(g.apply(s, 0, gift, seededRng(1)).ok).toBe(false);
+    const fair = { ...gift, get: { cash: 350, tiles: [], jailCards: 0 } };
+    expect(act(s, 0, fair).phase.t).toBe("trade");
+    expect(g.apply(own(fresh(), 0, 39), 0, gift, seededRng(1)).ok).toBe(true); // bàn Chơi vui thì tự do
+  });
+});
+
 describe("Cờ Tỷ Phú — luật chung", () => {
   it("apply không mutate state cũ; view bỏ thứ tự chồng thẻ", () => {
     const s = fresh();
@@ -162,7 +220,7 @@ describe("Cờ Tỷ Phú — luật chung", () => {
   it("bot tự đấu: vui_nhanh 20 ván 2–6 người luôn kết thúc", () => {
     for (let seed = 1; seed <= 20; seed++) {
       const seats = 2 + (seed % 5);
-      const { result } = playToEnd(g, seats, { ...raw, preset: "vui_nhanh" }, seededRng(seed), 20_000);
+      const { result } = playToEnd(g, seats, fastRaw, seededRng(seed), 20_000);
       expect(result.winners.length + (result.draw ? 1 : 0)).toBeGreaterThan(0);
     }
   });

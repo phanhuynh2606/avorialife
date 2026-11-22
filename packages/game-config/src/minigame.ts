@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { MinigameConfig } from "./config";
-import { TYPHU_OPTS } from "./minigame-typhu";
+import { TYPHU_OPTS, TYPHU_PRESETS } from "./minigame-typhu";
 
 export const MINIGAME_CODES = [
   "caro",
@@ -49,6 +49,13 @@ const GameSchema = z.object({
   }),
   turnSec: int,
   opts: z.record(z.unknown()),
+  // Bộ luật chuẩn chủ bàn chọn 1 chạm; bàn Xu chỉ được dùng preset có xu: true
+  presets: z.record(z.object({ name: z.string().min(1), xu: z.boolean(), opts: z.record(z.unknown()) })),
+  defaultPreset: z.string().optional(),
+  // Bàn Chơi vui được chỉnh thêm các khoá này trong danh sách giá trị cho phép
+  tweaks: z.record(z.array(z.unknown()).min(1)),
+  // Ghép thêm vào luật của bàn cược Xu (vd. chặn giao dịch lệch giá)
+  wagerOpts: z.record(z.unknown()),
 });
 
 export const MinigameSchema = z.object({
@@ -118,6 +125,9 @@ const boardGame = {
   players: [2, 2],
   turnSec: 30,
   opts: {},
+  presets: {},
+  tweaks: {},
+  wagerOpts: {},
 } satisfies Omit<MinigameGameConfig, "name">;
 
 export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
@@ -162,6 +172,12 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
         botTopMoves: 5,
         botWeights: [0, 1, 12, 130, 1600, 100000],
       },
+      presets: {
+        chan_hai_dau: { name: "Chặn 2 đầu", xu: true, opts: { block: true } },
+        tu_do: { name: "Tự do", xu: true, opts: { block: false } },
+      },
+      defaultPreset: "chan_hai_dau",
+      tweaks: { size: [13, 15, 17, 19] },
     },
     oanquan: {
       ...boardGame,
@@ -173,6 +189,11 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
         quanValue: 10,
         minQuanSeeds: 5,
       },
+      presets: {
+        chuan: { name: "Chuẩn", xu: true, opts: { non: false } },
+        cam_quan_non: { name: "Cấm ăn quan non", xu: true, opts: { non: true } },
+      },
+      defaultPreset: "chuan",
     },
     cotuong: { ...boardGame, name: "Cờ Tướng", enabled: true, turnSec: 60, opts: { maxPlies: 300, repeatDraw: 3 } },
     covua: { ...boardGame, name: "Cờ Vua", enabled: true, turnSec: 60, opts: { maxPlies: 400, repeatDraw: 3, fiftyMove: 100 } },
@@ -234,6 +255,10 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       tier: "card_wager",
       players: [2, 4],
       opts: { toiTrang: true, chatChong: true, veHeo: "heoHang" },
+      presets: { mien_nam: { name: "Miền Nam chuẩn", xu: true, opts: {} } },
+      defaultPreset: "mien_nam",
+      // Bàn Xu luôn chơi luật chuẩn; bàn Chơi vui được đổi cách về heo
+      tweaks: { veHeo: ["heoHang", "heo", "free"] },
     },
     baucua: {
       ...boardGame,
@@ -251,6 +276,10 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       players: [2, 6],
       turnSec: 60,
       opts: TYPHU_OPTS,
+      presets: TYPHU_PRESETS,
+      defaultPreset: "co_dien",
+      tweaks: { maxRounds: [0, 20, 30, 40, 50] },
+      wagerOpts: { tradeMaxSkew: 0.3 },
     },
   },
 } satisfies MinigameConfig);
@@ -262,4 +291,33 @@ export function minigameAvailable(
 ): boolean {
   const game = config.games[code];
   return game.enabled && config.tiers[game.tier] && game.venues.includes(venue);
+}
+
+export class TableRulesError extends Error {}
+
+/**
+ * Luật của 1 bàn = opts gốc ← preset ← tweaks (chỉ bàn Chơi vui) ← wagerOpts (chỉ bàn cược).
+ * Trả kèm nhãn hiện ngoài sảnh để người chơi thấy luật trước khi ngồi.
+ */
+export function resolveTableRules(
+  game: MinigameConfig["games"][MinigameCode],
+  economy: (typeof ECONOMY_MODES)[number],
+  presetKey?: string,
+  tweaks: Record<string, unknown> = {},
+): { opts: Record<string, unknown>; preset: string | null; label: string | null } {
+  const key = presetKey ?? game.defaultPreset ?? null;
+  const preset = key === null ? null : game.presets[key];
+  if (key !== null && !preset) throw new TableRulesError("Bộ luật không tồn tại");
+  const xu = economy !== "free_chips";
+  if (xu && preset && !preset.xu) throw new TableRulesError("Bộ luật này chỉ dùng cho bàn Chơi vui");
+  const picked: Record<string, unknown> = {};
+  if (!xu)
+    for (const [k, v] of Object.entries(tweaks)) {
+      const allowed = game.tweaks[k];
+      if (!allowed?.some((a) => JSON.stringify(a) === JSON.stringify(v))) throw new TableRulesError("Tuỳ chọn không hợp lệ");
+      picked[k] = v;
+    }
+  const opts = { ...game.opts, ...preset?.opts, ...picked, ...(economy === "xu_wager" ? game.wagerOpts : {}) };
+  const rounds = typeof opts["maxRounds"] === "number" && opts["maxRounds"] > 0 ? ` · ${opts["maxRounds"]} vòng` : "";
+  return { opts, preset: key, label: preset ? preset.name + rounds : null };
 }
