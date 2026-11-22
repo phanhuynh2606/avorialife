@@ -1,0 +1,22 @@
+import type { MinigameCode } from "@avoria/game-config";
+import type { MinigameDefinition } from "./types";
+import { bantauGame } from "./games/bantau";
+import { caroGame } from "./games/caro";
+import { cothuGame } from "./games/cothu";
+import { cotuongGame } from "./games/cotuong";
+import { covuaGame } from "./games/covua";
+import { oanquanGame } from "./games/oanquan";
+import { tienlenGame } from "./games/tienlen";
+import { typhuGame } from "./games/typhu";
+
+// Game chưa có plugin thì hub từ chối mở bàn dù config có bật
+export const MINIGAMES: Partial<Record<MinigameCode, MinigameDefinition<any, any, any>>> = {
+  bantau: bantauGame,
+  caro: caroGame,
+  cothu: cothuGame,
+  cotuong: cotuongGame,
+  covua: covuaGame,
+  oanquan: oanquanGame,
+  tienlen: tienlenGame,
+  typhu: typhuGame,
+};

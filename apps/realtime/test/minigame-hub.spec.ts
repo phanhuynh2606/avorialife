@@ -1,0 +1,293 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  RealtimeEvents,
+  type CreateIntent,
+  type TableView,
+} from "@avoria/contracts";
+import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
+import { MINIGAME_CONFIG, POIS, isNearPoi } from "@avoria/game-config";
+import { registerMinigameHandlers } from "../src/minigame/gateway";
+import { MinigameHub, type HubPlayer } from "../src/minigame/hub";
+
+const game: MinigameDefinition<number, { seat: number | null; count: number }> =
+  {
+    code: "caro",
+    parseOpts: () => ({}),
+    create: () => 0,
+    apply: (count, _seat, action) =>
+      action === "count"
+        ? { ok: true, state: count + 1 }
+        : { ok: false, reason: "Sai nước đi" },
+    view: (count, seat) => ({ seat, count }),
+    actors: (count) => (count < 0 || count >= 3 ? [] : [count % 2]),
+    result: (count) =>
+      count < 0 || count >= 3
+        ? { winners: [count === -1 ? 1 : 0], draw: false }
+        : null,
+    bot: (view, seat) => (view.seat === seat ? "count" : null),
+    forfeit: (_count, seat) => -1 - seat,
+  };
+
+const venue = "cong_vien";
+const poi = POIS.find((point) => point.code === venue)!;
+const near = Array.from({ length: 25 }, (_, i) => ({
+  x: poi.at.x + (i % 5) - 2,
+  y: poi.at.y + Math.floor(i / 5) - 2,
+})).find((pos) => isNearPoi(pos, venue))!;
+
+const player = (name: string): HubPlayer => ({
+  playerId: name,
+  name,
+  ip: name,
+  pos: near,
+});
+
+const host = player("An");
+const guest = player("Bình");
+const watcher = player("Cúc");
+const createIntent: CreateIntent = {
+  venue,
+  game: "caro",
+  economy: "free_chips",
+};
+const start = { cmd: "start" } as const;
+const registeredGame = MINIGAMES.caro;
+let config: typeof MINIGAME_CONFIG;
+let hub: MinigameHub;
+let views: Map<string, TableView>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  MINIGAMES.caro = game;
+  config = structuredClone(MINIGAME_CONFIG);
+  config.games.caro.enabled = true;
+  views = new Map();
+  hub = new MinigameHub({
+    config: { get: async () => config },
+    emit: (id, view) => views.set(id, view),
+    now: Date.now,
+    rng: () => 0,
+    setTimer: (fn, ms) => {
+      const timer = setTimeout(fn, ms);
+      return () => clearTimeout(timer);
+    },
+  });
+});
+
+afterEach(() => {
+  if (registeredGame) MINIGAMES.caro = registeredGame;
+  else delete MINIGAMES.caro;
+  vi.useRealTimers();
+});
+
+async function withGuest() {
+  const { tableId } = await hub.create(host, createIntent);
+  await hub.join(guest, { tableId });
+  return tableId;
+}
+
+describe("MinigameHub", () => {
+  it("bàn nhận preset + tweaks hợp lệ, hiện nhãn luật; preset lạ hoặc tweak ngoài danh sách bị từ chối", async () => {
+    await hub.create(host, { ...createIntent, preset: "tu_do", tweaks: { size: 19 } });
+    expect(views.get(host.playerId)).toMatchObject({ rules: "Tự do" });
+    await expect(hub.create(guest, { ...createIntent, preset: "zing" })).rejects.toMatchObject({ code: "BAD_RULES" });
+    await expect(hub.create(guest, { ...createIntent, tweaks: { size: 99 } })).rejects.toMatchObject({ code: "BAD_RULES" });
+  });
+
+  it("tạo bàn ngoài vùng POI bị từ chối", async () => {
+    expect(near).toBeDefined();
+    await expect(
+      hub.create({ ...host, pos: null }, createIntent),
+    ).rejects.toMatchObject({
+      code: "NOT_IN_RANGE",
+    });
+  });
+
+  it("game bị tắt không tạo được bàn nhưng bàn đang chơi vẫn tiếp tục", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    config.games.caro.enabled = false;
+    await expect(hub.create(watcher, createIntent)).rejects.toMatchObject({
+      code: "GAME_UNAVAILABLE",
+    });
+    const turn = views.get(host.playerId)!.turn;
+    hub.act(host.playerId, { turn, action: "count" });
+    expect(views.get(host.playerId)?.turn).toBe(turn + 1);
+  });
+
+  it("thêm bot rồi start chuyển bàn Xu sang free_chips", async () => {
+    await hub.create(host, {
+      ...createIntent,
+      economy: "xu_wager",
+      stake: config.economy.xu_wager.stakes[0]!,
+    });
+    await hub.cmd(host.playerId, { cmd: "addBot" });
+    await hub.cmd(host.playerId, start);
+    expect(views.get(host.playerId)).toMatchObject({
+      economy: "free_chips",
+      stake: 0,
+      notice: "Bàn có Bot nên không chơi bằng Xu",
+    });
+  });
+
+  it("act sai turn bị từ chối và không áp lại action cũ", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    const turn = views.get(host.playerId)!.turn;
+    hub.act(host.playerId, { turn, action: "count" });
+    expect(() => hub.act(host.playerId, { turn, action: "count" })).toThrow(
+      expect.objectContaining({ code: "STALE_TURN" }),
+    );
+    expect(views.get(guest.playerId)?.view).toEqual({ seat: 1, count: 1 });
+  });
+
+  it("bot tự đi tới khi có result với view của đúng ghế", async () => {
+    await hub.create(host, createIntent);
+    await hub.cmd(host.playerId, { cmd: "addBot" });
+    await hub.cmd(host.playerId, start);
+    hub.act(host.playerId, {
+      turn: views.get(host.playerId)!.turn,
+      action: "count",
+    });
+    await vi.advanceTimersByTimeAsync(config.runtime.botDelayMs[0]);
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 2 });
+    hub.act(host.playerId, {
+      turn: views.get(host.playerId)!.turn,
+      action: "count",
+    });
+    expect(views.get(host.playerId)).toMatchObject({
+      status: "ended",
+      result: { winners: [0] },
+    });
+  });
+
+  it("reconnect giữ ghế và gửi state ngay", async () => {
+    const tableId = await withGuest();
+    await hub.cmd(host.playerId, start);
+    hub.disconnect(guest.playerId);
+    expect(views.get(host.playerId)?.seatList[1]).toMatchObject({
+      connected: false,
+      away: true,
+    });
+    views.delete(guest.playerId);
+    expect((await hub.lobby(guest.playerId, venue)).myTableId).toBe(tableId);
+    expect(views.get(guest.playerId)).toMatchObject({
+      mySeat: 1,
+      seatList: [{ kind: "human" }, { connected: true, away: false }],
+    });
+  });
+
+  it("bàn 2 người rớt mạng quá awayMs thì forfeit kể cả khi chưa đến lượt", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    hub.disconnect(guest.playerId);
+    await vi.advanceTimersByTimeAsync(config.runtime.awayMs);
+    expect(views.get(host.playerId)).toMatchObject({
+      status: "ended",
+      result: { winners: [0] },
+    });
+  });
+
+  it("khán giả nhận view(null) và có thể ngồi khi waiting", async () => {
+    const { tableId } = await hub.create(host, createIntent);
+    await hub.join(watcher, { tableId, spectate: true });
+    await hub.cmd(watcher.playerId, { cmd: "sit" });
+    expect(views.get(watcher.playerId)?.mySeat).toBe(1);
+    await hub.cmd(host.playerId, start);
+    await hub.join(guest, { tableId, spectate: true });
+    expect(views.get(guest.playerId)).toMatchObject({
+      mySeat: null,
+      view: { seat: null },
+    });
+  });
+
+  it("chủ bàn rời khi waiting thì chuyển chủ sau seatHoldMs", async () => {
+    await withGuest();
+    hub.leave(host.playerId);
+    await vi.advanceTimersByTimeAsync(config.runtime.seatHoldMs);
+    expect(views.get(guest.playerId)?.hostId).toBe(guest.playerId);
+    expect(hub.tableOf(host.playerId)).toBeNull();
+  });
+
+  it("từ chối payload sai và chấp nhận leave chỉ có Socket.IO ack", async () => {
+    await withGuest();
+    const handlers = new Map<
+      string,
+      (payload?: unknown, ack?: unknown) => void
+    >();
+    registerMinigameHandlers(
+      {
+        connected: true,
+        handshake: { address: host.ip },
+        data: { playerId: host.playerId, username: host.name },
+        on: (event, listener) => handlers.set(event, listener),
+      },
+      hub,
+    );
+    const ack = vi.fn();
+    await handlers.get(RealtimeEvents.MINIGAME_ACT)!(ack);
+    expect(ack).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ok: false, code: "BAD_INTENT" }),
+    );
+    await handlers.get(RealtimeEvents.MINIGAME_LEAVE)!(ack);
+    expect(ack).toHaveBeenLastCalledWith({ ok: true });
+    expect(views.get(guest.playerId)?.seatList[0]).toMatchObject({
+      connected: false,
+    });
+  });
+
+  it("ghế người hết deadline được xử lý bằng timeoutAction đã lọc view", async () => {
+    const withTimeout: typeof game = {
+      ...game,
+      timeoutAction: (view) => (view.seat === 0 ? "count" : null),
+    };
+    MINIGAMES.caro = withTimeout;
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    await vi.advanceTimersByTimeAsync(config.games.caro.turnSec * 1000);
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 1 });
+  });
+
+  it("bàn kết thúc tự xoá và giải phóng ghế sau TTL", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    hub.disconnect(guest.playerId);
+    await vi.advanceTimersByTimeAsync(
+      config.runtime.awayMs + config.runtime.endedTableTtlMs,
+    );
+    expect(hub.tableOf(host.playerId)).toBeNull();
+    expect(hub.tableOf(guest.playerId)).toBeNull();
+  });
+
+  it("bàn nhiều người chờ hết awayMs rồi để bot đi thay ghế rớt mạng", async () => {
+    config.games.caro.players = [3, 3];
+    const tableId = await withGuest();
+    await hub.join(watcher, { tableId });
+    await hub.cmd(host.playerId, start);
+    hub.act(host.playerId, {
+      turn: views.get(host.playerId)!.turn,
+      action: "count",
+    });
+    hub.disconnect(guest.playerId);
+    await vi.advanceTimersByTimeAsync(config.runtime.awayMs);
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 1 });
+    await vi.advanceTimersByTimeAsync(config.runtime.botDelayMs[0]);
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 2 });
+  });
+
+  it("giới hạn act theo người trong cửa sổ một giây dù action sai", async () => {
+    config.runtime.actRatePerSec = 1;
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    const turn = views.get(host.playerId)!.turn;
+    expect(() => hub.act(host.playerId, { turn, action: "wrong" })).toThrow(
+      expect.objectContaining({ code: "BAD_ACTION" }),
+    );
+    expect(() => hub.act(host.playerId, { turn, action: "count" })).toThrow(
+      expect.objectContaining({ code: "RATE_LIMITED" }),
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    hub.act(host.playerId, { turn, action: "count" });
+    expect(views.get(host.playerId)?.turn).toBe(turn + 1);
+  });
+});

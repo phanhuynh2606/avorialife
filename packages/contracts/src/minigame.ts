@@ -1,0 +1,158 @@
+import { z } from "zod";
+
+export const MinigameCodeSchema = z.enum([
+  "caro",
+  "oanquan",
+  "cotuong",
+  "covua",
+  "cothu",
+  "bantau",
+  "cangua",
+  "tienlen",
+  "baucua",
+  "typhu",
+]);
+export type MinigameCode = z.infer<typeof MinigameCodeSchema>;
+
+export const EconomyModeSchema = z.enum([
+  "free_chips",
+  "ticket",
+  "xu_reward",
+  "xu_wager",
+]);
+export type EconomyMode = z.infer<typeof EconomyModeSchema>;
+
+export const MinigameVenueSchema = z.enum(["cong_vien", "khu_tro_choi"]);
+export type MinigameVenue = z.infer<typeof MinigameVenueSchema>;
+
+export const BotLevelSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+export type BotLevel = z.infer<typeof BotLevelSchema>;
+
+const seatIndex = z.number().int().nonnegative().safe();
+const spectate = z.boolean().optional();
+const ACTION_BYTE_LIMIT = 4 * 1024;
+
+export const LobbyIntentSchema = z
+  .object({ venue: MinigameVenueSchema })
+  .strict();
+export type LobbyIntent = z.infer<typeof LobbyIntentSchema>;
+
+export const CreateIntentSchema = z
+  .object({
+    venue: MinigameVenueSchema,
+    game: MinigameCodeSchema,
+    economy: EconomyModeSchema,
+    stake: z.number().int().nonnegative().safe().optional(),
+    botLevel: BotLevelSchema.optional(),
+    // Chủ bàn chọn bộ luật chuẩn; tweaks chỉ nhận ở bàn Chơi vui và phải nằm trong danh sách config cho phép
+    preset: z.string().max(40).optional(),
+    tweaks: z.record(z.unknown()).optional(),
+  })
+  .strict();
+export type CreateIntent = z.infer<typeof CreateIntentSchema>;
+
+export const JoinIntentSchema = z.union([
+  z.object({ tableId: z.string().min(1), spectate }).strict(),
+  z
+    .object({ code: z.string().regex(/^[A-HJ-NP-Z2-9]{5}$/), spectate })
+    .strict(),
+]);
+export type JoinIntent = z.infer<typeof JoinIntentSchema>;
+
+export const LeaveIntentSchema = z.object({}).strict().optional();
+export type LeaveIntent = z.infer<typeof LeaveIntentSchema>;
+
+export const CmdIntentSchema = z
+  .object({
+    cmd: z.enum(["start", "addBot", "removeBot", "rematch", "sit"]),
+    seat: seatIndex.optional(),
+  })
+  .strict();
+export type CmdIntent = z.infer<typeof CmdIntentSchema>;
+
+export const ActIntentSchema = z
+  .object({
+    turn: z.number().int().nonnegative().safe(),
+    action: z.custom<unknown>((action) => {
+      try {
+        const json = JSON.stringify(action);
+        // Mỗi %HH là một byte UTF-8, dùng được ở cả server và trình duyệt.
+        return (
+          json !== undefined &&
+          json.length <= ACTION_BYTE_LIMIT &&
+          encodeURI(json).replace(/%[\dA-F]{2}/g, "x").length <=
+            ACTION_BYTE_LIMIT
+        );
+      } catch {
+        return false;
+      }
+    }, "Action phải là JSON tối đa 4 KB"),
+  })
+  .strict()
+  .transform(({ turn, action }) => ({ turn, action }));
+export type ActIntent = z.infer<typeof ActIntentSchema>;
+
+export interface GameResult {
+  winners: number[];
+  draw: boolean;
+  /** Danh sách ghế theo thứ hạng, phần tử đầu là hạng nhất để chia thưởng. */
+  ranks?: number[];
+  /** Số chip cuối ván theo ghế khi chơi free_chips. */
+  chips?: number[];
+}
+
+export interface SeatView {
+  kind: "human" | "bot" | "empty";
+  playerId?: string;
+  name?: string;
+  connected?: boolean;
+  away?: boolean;
+}
+
+export interface TableSummary {
+  id: string;
+  code: string;
+  game: MinigameCode;
+  economy: EconomyMode;
+  stake: number;
+  seats: number;
+  filled: number;
+  status: "waiting" | "playing" | "ended";
+  /** Nhãn luật hiện ngoài sảnh, vd "🎲 Cổ điển · 40 vòng". */
+  rules: string | null;
+}
+
+export interface TableView extends TableSummary {
+  venue: MinigameVenue;
+  hostId: string;
+  seatList: SeatView[];
+  mySeat: number | null;
+  view: unknown;
+  result: GameResult | null;
+  deadline: number | null;
+  turn: number;
+  actors: number[];
+  notice?: string;
+}
+
+export interface LobbyAck {
+  ok: boolean;
+  error?: string;
+  tables: TableSummary[];
+  games: {
+    code: MinigameCode;
+    name: string;
+    economy: EconomyMode[];
+    players: [number, number];
+    presets: { key: string; name: string; xu: boolean }[];
+    defaultPreset: string | null;
+    /** Mục bàn Chơi vui được chỉnh thêm và các giá trị cho phép. */
+    tweaks: Record<string, unknown[]>;
+  }[];
+  stakes: number[];
+  myTableId: string | null;
+}

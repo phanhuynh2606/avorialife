@@ -6,6 +6,8 @@ import { CHARACTERS_CONFIG, type VehicleKind } from "@avoria/game-config";
 import type { RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
+import { createMinigameConfigSource } from "./minigame/config-source";
+import { createPrismaMinigameWallet } from "./minigame/wallet-store";
 import { createRealtimeServer } from "./server";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
@@ -55,6 +57,13 @@ const db = getDatabaseClient();
 const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 
+const minigameWallet = createPrismaMinigameWallet(db);
+// Ván Xu còn PLAYING là ván của process cũ đã mất bàn trong bộ nhớ: hoàn cược trước khi nhận kết nối
+void minigameWallet
+  .recoverOpenMatches()
+  .then((n) => n && console.log(`[Avoria Realtime] Hoàn cược ${n} ván Xu dang dở`))
+  .catch((e) => console.error("[Avoria Realtime] Hoàn cược thất bại", e));
+
 const rt = createRealtimeServer(server, {
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
@@ -82,6 +91,8 @@ const rt = createRealtimeServer(server, {
       }),
   },
   chat: chatStore,
+  minigameConfig: createMinigameConfigSource(db, redis),
+  minigameWallet,
   rateLimiter,
   looks: {
     load: async (playerId) => {

@@ -14,6 +14,7 @@ import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { CHAT_CONFIG } from "./chat";
+import { MINIGAME_CONFIG } from "./minigame";
 import { SIDE_TITLES } from "./side-quests";
 
 export const MAX_LEVEL_CAP = 50;
@@ -800,9 +801,11 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   },
   chat: parseConfigPayload("chat", CHAT_CONFIG),
   characters: CHARACTERS_CONFIG,
+  minigame: MINIGAME_CONFIG,
 };
 export * from "./world";
 export * from "./chat";
+export * from "./minigame";
 export * from "./fishing";
 export * from "./affinity";
 export * from "./side-quests";

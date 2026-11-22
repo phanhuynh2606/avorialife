@@ -12,6 +12,7 @@ import {
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
   type RealtimePlayerState,
+  type TableView,
   type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
@@ -20,6 +21,9 @@ import { getAccessToken, refreshSession } from "./api";
 export const REALTIME_URL =
   process.env["NEXT_PUBLIC_REALTIME_URL"] || "http://localhost:4001";
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
+
+export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT";
+export type MinigameReply = { ok: true; tableId?: string } | { ok: false; code: string; error: string };
 
 export interface RealtimeHandlers {
   onSnapshot: (snap: ZoneSnapshotEvent) => void;
@@ -30,6 +34,7 @@ export interface RealtimeHandlers {
   onChatMessage?: (m: ChatMessageEvent) => void;
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
+  onMinigameState?: (t: TableView) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
   onError: (msg: string, fatal?: boolean) => void;
@@ -102,6 +107,7 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
     handlers.onVehicleFuel?.(ev),
   );
+  socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => handlers.onMinigameState?.(t));
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
     handlers.onChatMessage?.(ev);
   });
@@ -182,6 +188,17 @@ export function createRealtimeClient(
         );
       });
     },
+    /** Lệnh trò chơi (lobby/create/join/leave/cmd/act) có ack; hết 5 giây coi như lỗi mạng. */
+    minigame: <T = MinigameReply>(event: MinigameEvent, payload?: unknown): Promise<T> =>
+      new Promise<T>((resolve) => {
+        const fail = { ok: false, code: "NOT_CONNECTED", error: "Chưa kết nối khu phố" } as T;
+        if (!socket.connected) return resolve(fail);
+        const timer = setTimeout(() => resolve({ ...fail, code: "ACK_TIMEOUT", error: "Máy chủ chưa phản hồi" } as T), CHAT_ACK_TIMEOUT_MS);
+        socket.emit(RealtimeEvents[event], payload ?? {}, (r: T) => {
+          clearTimeout(timer);
+          resolve(r);
+        });
+      }),
     sendEmote: (code: EmoteCodeContract) => {
       if (!socket.connected) return;
       socket.emit(RealtimeEvents.PLAYER_EMOTE, {

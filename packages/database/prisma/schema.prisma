@@ -109,6 +109,7 @@ model Player {
   titles             PlayerTitle[]
   guardDog           GuardDog?
   vehicles           PlayerVehicle[]
+  minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
   shopOfferPurchases ShopOfferPurchase[]
@@ -213,6 +214,10 @@ enum LedgerReason {
   REST_BUY
   SALON_WASH
   BAIT_BUY
+  MINIGAME_STAKE
+  MINIGAME_WIN
+  MINIGAME_REFUND
+  MINIGAME_REWARD
 }
 
 enum Currency {
@@ -896,4 +901,48 @@ model ChatBannedWord {
   createdAt DateTime   @default(now()) @map("created_at")
 
   @@map("chat_banned_words")
+}
+
+// -------------------------------------------------------------
+// Khu Trò Chơi — ván chơi bằng Xu (Wave 1)
+// -------------------------------------------------------------
+// Chỉ ghi ván có Xu (xu_reward/xu_wager): đủ để tính trần thắng ngày, giới hạn cặp và hoàn cược khi realtime khởi động lại
+enum MinigameMatchStatus {
+  PLAYING
+  SETTLED
+  REFUNDED
+  FLAGGED
+}
+
+model MinigameMatch {
+  id        String                @id @default(uuid())
+  tableId   String                @map("table_id")
+  game      String                @db.VarChar(32)
+  venue     String                @db.VarChar(32)
+  economy   String                @db.VarChar(16)
+  stake     Int
+  status    MinigameMatchStatus   @default(PLAYING)
+  startedAt DateTime              @default(now()) @map("started_at")
+  endedAt   DateTime?             @map("ended_at")
+  players   MinigameMatchPlayer[]
+
+  @@index([status])
+  @@map("minigame_matches")
+}
+
+model MinigameMatchPlayer {
+  matchId   String        @map("match_id")
+  match     MinigameMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId  String        @map("player_id")
+  player    Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  seat      Int
+  ipHash    String        @map("ip_hash") @db.VarChar(64)
+  netXu     Int           @default(0) @map("net_xu")
+  rewardXu  Int           @default(0) @map("reward_xu")
+  // Chép mốc bắt đầu ván để đếm theo ngày bằng 1 index, không cần join
+  startedAt DateTime      @map("started_at")
+
+  @@id([matchId, playerId])
+  @@index([playerId, startedAt])
+  @@map("minigame_match_players")
 }

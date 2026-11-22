@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type http from "node:http";
 import { Server, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
@@ -41,6 +42,9 @@ import {
 } from "@avoria/game-config";
 import type { ChatRateLimiter } from "./chat-rate-limiter";
 import type { ChatStore } from "./chat-store";
+import type { MinigameConfigSource } from "./minigame/config-source";
+import { registerMinigameHandlers } from "./minigame/gateway";
+import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 
 export const PRESENCE_TTL_SECONDS = 60;
 // Gia hạn presence tối đa 1 lần / 20 giây thay vì mỗi gói di chuyển (đỡ tải Redis)
@@ -150,6 +154,8 @@ export function createRealtimeServer(
     checkpoints: CheckpointStore;
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
+    minigameConfig?: MinigameConfigSource;
+    minigameWallet?: MinigameWalletStore;
     vehicles?: VehicleStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
@@ -163,6 +169,21 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
+  const minigame =
+    opts.minigameConfig &&
+    new MinigameHub({
+      config: opts.minigameConfig,
+      wallet: opts.minigameWallet,
+      emit: (playerId, view) =>
+        online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
+      now: Date.now,
+      rng: () => randomInt(0x100000000) / 0x100000000,
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms).unref();
+        return () => clearTimeout(timer);
+      },
+    });
+  if (minigame) server.once("close", () => minigame.close());
   const checkpointWrites = new Map<string, Promise<void>>();
   const isCurrent = (socket: GameSocket, lifecycle: number) =>
     socket.connected && socket.data.lifecycle === lifecycle;
@@ -388,6 +409,7 @@ export function createRealtimeServer(
     }
     online.set(playerId, socket);
     writePresence(socket.data);
+    if (minigame) registerMinigameHandlers(socket, minigame);
 
     // Ra phố: đứng lại chỗ cũ nếu checkpoint còn hợp lệ, không thì đứng trước Cổng Xóm Vườn
     socket.on(RealtimeEvents.ZONE_JOIN, async (data: unknown) => {
@@ -802,6 +824,7 @@ export function createRealtimeServer(
       // Socket cũ bị thay thế: không xóa presence của kết nối mới
       if (online.get(playerId) !== socket) return;
       online.delete(playerId);
+      minigame?.disconnect(playerId);
       opts.presence
         .del(presenceKey(playerId))
         .catch((e) => console.error("[Realtime] presence del failed", e));

@@ -17,6 +17,8 @@ import { DecorBar } from "../../components/DecorBar";
 import { NpcAffinity } from "../../components/NpcAffinity";
 import { SideQuestButton } from "../../components/SideQuestButton";
 import { createRealtimeClient } from "../../lib/realtime";
+import { MinigamePanel } from "../../components/minigame/MinigamePanel";
+import type { MinigameVenue, TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
 import { Sheet } from "../../components/ui";
 import { Hud, type Profile } from "../../components/Hud";
@@ -122,6 +124,8 @@ export default function PlayPage() {
   const [vetOpen, setVetOpen] = useState(false);
   // Ngoài 5 tiệm cố định còn các cây xăng / trạm sạc (mã trong FUEL_STATIONS)
   const [cityPoi, setCityPoi] = useState<string | null>(null);
+  const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
+  const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [cityBusy, setCityBusy] = useState(false);
   const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
   const [rideSpeed, setRideSpeed] = useState(0);
@@ -484,6 +488,11 @@ export default function PlayPage() {
 
   useEffect(() => {
     const rt = createRealtimeClient({
+      // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
+      onMinigameState: (t) => {
+        setMgTable(t);
+        if (t) setMgVenue(t.venue);
+      },
       onSnapshot: (snap) => {
         setCitySpawn(snap.self);
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
@@ -630,6 +639,7 @@ export default function PlayPage() {
       if (event.code === "tram_thu_mua") { setNpc("tin"); return; }
       if (event.code === "cho_troi") { setMarketOpen(true); return; }
       if (event.code === "thu_y") { setVetOpen(true); return; }
+      if (event.code === "khu_tro_choi") { setMgVenue("khu_tro_choi"); return; }
       if (
         event.code === "tiem_tien_loi" ||
         event.code === "tra_da_ba_tu" ||
@@ -907,12 +917,28 @@ export default function PlayPage() {
         />,
         document.body,
       )}
+      {mgVenue && realtimeRef.current && createPortal(
+        <MinigamePanel
+          venue={mgVenue}
+          rt={realtimeRef.current}
+          table={mgTable?.venue === mgVenue ? mgTable : null}
+          onClose={() => setMgVenue(null)}
+          onLeft={() => setMgTable(null)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
       {cityPoi && createPortal(
         <Sheet
           title={POIS.find((p) => p.code === cityPoi)?.name ?? "Ngoài phố"}
           onClose={() => setCityPoi(null)}
         >
           <NpcAffinity poiCode={cityPoi} />
+          {cityPoi === "cong_vien" && (
+            <button type="button" className="btn btn-primary" onClick={() => { setCityPoi(null); setMgVenue("cong_vien"); }}>
+              🎲 Chơi cờ bàn đá
+            </button>
+          )}
           <SideQuestButton poiCode={cityPoi} side={sideQuests} onOpen={(code) => { setCityPoi(null); setSideOpen(code); }} />
           {cityPoi === "tiem_tien_loi" && (
             <div className="gpn-qlist">

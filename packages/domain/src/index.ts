@@ -1,6 +1,7 @@
 export * from "./onboarding";
 export * from "./farming";
 export * from "./chat";
+export * from "./minigame";
 
 import { PLAYER_BASE_SPEED } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";
