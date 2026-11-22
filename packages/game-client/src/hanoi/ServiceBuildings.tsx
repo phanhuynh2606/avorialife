@@ -11,6 +11,7 @@ import { TIEM_XE_DAP_PARTS } from "./tiem-xe-dap.generated";
 import { KHU_TRO_CHOI_PARTS } from "./khu-tro-choi.generated";
 import { KHU_CAU_CA_PARTS } from "./khu-cau-ca.generated";
 import { BEN_TAU_PARTS } from "./ben-tau.generated";
+import { SHOWROOM_OTO_PARTS } from "./showroom-oto.generated";
 
 const PARTS: Partial<Record<string, readonly I2tPart[]>> = {
   thu_y: THU_Y_PARTS,
@@ -18,9 +19,11 @@ const PARTS: Partial<Record<string, readonly I2tPart[]>> = {
   khu_tro_choi: KHU_TRO_CHOI_PARTS,
   khu_cau_ca: KHU_CAU_CA_PARTS,
   ben_tau: BEN_TAU_PARTS,
+  showroom_oto: SHOWROOM_OTO_PARTS,
 };
 // lá/hoa thành thẻ lá; đĩa nước + lá súng chỉ dùng cho ảnh kiểm (trong game đứng trên hồ thật)
-const SKIP = /^(leaf|flower|frond|water|lily)/;
+// tấm kính mặt tiền showroom ("glass") bỏ đi: lưới gộp không trong suốt, giữ khung nhôm để nhìn thấy xe bên trong
+const SKIP = /^(leaf|flower|frond|water|lily)|^glass$/;
 const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
 
 /** Thẻ lá: mọc từ miệng chậu ("pot") và phủ quanh các khối tán cây ("leaf_crown*", "leaf_bush"). */

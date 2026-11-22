@@ -11,6 +11,7 @@ import {
   HANOI_SURFACE,
   SALON_LOT_ID,
   SERVICE_BUILDINGS,
+  serviceBuildingFrame,
   SIDEWALK_WIDTH,
   THAP_BUT,
   THE_HUC,
@@ -59,6 +60,7 @@ const SHOP_COLORS = [
   { bg: "#f2c230", fg: "#7a1f12" }, // vàng chữ đỏ nâu
   { bg: "#2b2b2b", fg: "#f5d26b" }, // đen chữ vàng (cà phê)
   { bg: "#f4f1ea", fg: "#b3261e" }, // trắng chữ đỏ
+  { bg: "#f6ecd2", fg: "#17685f" }, // kem chữ teal (biển hộp đèn showroom)
 ];
 
 function planSigns(): Sign[] {
@@ -180,6 +182,14 @@ function planSigns(): Sign[] {
       // màu theo tên (không theo nhà) để atlas chỉ ~40 ô chữ
       tone: i % SHOP_COLORS.length,
     });
+  }
+  // chữ lên hộp biển trống của mô hình showroom img2threejs (tâm cao 4,62 m, nhô 0,22 m trước mặt tiền)
+  for (const b of SERVICE_BUILDINGS) {
+    if (b.code !== "showroom_oto") continue;
+    const f = serviceBuildingFrame(b);
+    const fx = Math.sin(f.yaw),
+      fz = Math.cos(f.yaw);
+    out.push({ text: "SHOWROOM Ô TÔ ANH KHOA", x: f.front.x + fx * 0.24, z: f.front.y + fz * 0.24, y: HANOI_SURFACE.sidewalk + 4.62, yaw: f.yaw, w: 7.6, h: 0.66, plaque: false, shop: true, tone: SHOP_COLORS.length - 1 });
   }
   const tbDir = Math.atan2(0.991, 0.137);
   plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);

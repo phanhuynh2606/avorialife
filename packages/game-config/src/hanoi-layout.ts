@@ -373,6 +373,8 @@ export const SERVICE_BUILDINGS = [
   { code: "khu_tro_choi", deg: 165, gap: 1.5, w: 6.4, d: 5.2, base: "sidewalk" },
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
+  // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân
+  { code: "showroom_oto", deg: 330, gap: 3.2, w: 10.8, d: 8, base: "sidewalk" },
 ] as const;
 
 /** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */

@@ -60,9 +60,12 @@ export function namePlate(title: string, sub: string, bg?: string) {
 
 const NPC_HEIGHT = 1.6;
 
+// NPC chưa có .glb riêng mượn mô hình NPC cùng dáng (thiếu file là cả cảnh phố lỗi 404)
+const MODEL_ALIAS: Partial<Record<string, string>> = { npc_anh_khoa: "npc_anh_phuc" };
+
 /** Hiển thị mô hình .glb của NPC (đã căn đáy Y=0) phóng về chiều cao chuẩn 1,6 m. */
 export function NpcModel({ code }: { code: string }) {
-  const { scene } = useGLTF(`/models/npcs/${code}.glb`);
+  const { scene } = useGLTF(`/models/npcs/${MODEL_ALIAS[code] ?? code}.glb`);
   const model = useMemo(() => {
     const clone = scene.clone();
     clone.updateMatrixWorld(true);

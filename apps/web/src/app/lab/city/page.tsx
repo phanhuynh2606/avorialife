@@ -77,7 +77,12 @@ export default function CityLab() {
   // ?at=x,y (toạ độ bản đồ Hà Nội) để xuất phát ngay tại một điểm khi chụp kiểm tra
   // đọc sau khi mount: đọc lúc render làm HTML server và client lệch nhau (lỗi hydration)
   const [at, setAt] = useState<string | null>(null);
-  useEffect(() => setAt(new URLSearchParams(window.location.search).get("at")), []);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setAt(q.get("at"));
+    // ?gl=1: ép WebGL2 cho Chrome không màn hình (WebGPU swiftshader không vẽ kịp khi chụp)
+    if (q.get("gl") === "1") setForceWebGL(true);
+  }, []);
   const base = entrances[gate]!;
   const cluster = useMemo(() => {
     const [x, y] = (at ?? "").split(",").map(Number);
