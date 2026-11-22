@@ -13,7 +13,8 @@
   "dependencies": {
     "@avoria/contracts": "workspace:*",
     "@avoria/game-config": "workspace:*",
-    "@avoria/shared": "workspace:*"
+    "@avoria/shared": "workspace:*",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "typescript": "^5.8.2"
