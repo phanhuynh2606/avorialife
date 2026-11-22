@@ -148,7 +148,20 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     khu_tro_choi: { name: "Khu Trò Chơi Anh Phúc" },
   },
   games: {
-    caro: { ...boardGame, name: "Cờ Caro", opts: { size: 15, block: true } },
+    caro: {
+      ...boardGame,
+      name: "Cờ Caro",
+      opts: {
+        size: 15,
+        minSize: 13,
+        maxSize: 19,
+        block: true,
+        winLength: 5,
+        botRadius: 2,
+        botTopMoves: 5,
+        botWeights: [0, 1, 12, 130, 1600, 100000],
+      },
+    },
     oanquan: { ...boardGame, name: "Ô Ăn Quan", opts: { non: false } },
     cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60 },
     covua: { ...boardGame, name: "Cờ Vua", turnSec: 60 },
