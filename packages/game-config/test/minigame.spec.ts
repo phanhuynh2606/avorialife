@@ -1,20 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  EconomyModeSchema,
+  MinigameCodeSchema,
+  MinigameVenueSchema,
+} from "../../contracts/src/minigame";
+import {
   DEFAULT_GAMEPLAY_CONFIG,
+  ECONOMY_MODES,
   MINIGAME_CODES,
   MINIGAME_CONFIG,
+  MINIGAME_VENUES,
   minigameAvailable,
   parseConfigPayload,
 } from "../src";
 
 describe("Config Khu Trò Chơi", () => {
-  it("seed đủ game hợp lệ, tất cả đều tắt", () => {
+  it("khớp mã game, chế độ kinh tế và venue trong contracts", () => {
+    expect(MinigameCodeSchema.options).toEqual(MINIGAME_CODES);
+    expect(EconomyModeSchema.options).toEqual(ECONOMY_MODES);
+    expect(MinigameVenueSchema.options).toEqual(MINIGAME_VENUES);
+  });
+
+  it("seed đủ game hợp lệ", () => {
     expect(parseConfigPayload("minigame", MINIGAME_CONFIG)).toEqual(
       DEFAULT_GAMEPLAY_CONFIG.minigame,
     );
     expect(Object.keys(MINIGAME_CONFIG.games)).toEqual(MINIGAME_CODES);
     for (const game of Object.values(MINIGAME_CONFIG.games)) {
-      expect(game.enabled).toBe(false);
       expect(game.players[0]).toBeLessThanOrEqual(game.players[1]);
     }
   });
@@ -31,6 +43,7 @@ describe("Config Khu Trò Chơi", () => {
 
   it("chỉ mở game khi game và tier bật, đúng venue", () => {
     const config = structuredClone(MINIGAME_CONFIG);
+    config.games.bantau.enabled = false;
     expect(minigameAvailable(config, "bantau", "khu_tro_choi")).toBe(false);
     config.games.bantau.enabled = true;
     config.games.tienlen.enabled = true;

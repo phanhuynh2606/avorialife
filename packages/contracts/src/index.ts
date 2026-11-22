@@ -1,4 +1,5 @@
 import { z } from "zod";
+export * from "./minigame";
 
 // =============================================================
 // Common ID Schemas
@@ -725,6 +726,13 @@ export const RealtimeEvents = {
   PLAYER_EMOTE: "player:emote",
   COMMAND_ERROR: "command:error",
   VEHICLE_FUEL: "vehicle:fuel",
+  MINIGAME_LOBBY: "minigame:lobby",
+  MINIGAME_CREATE: "minigame:create",
+  MINIGAME_JOIN: "minigame:join",
+  MINIGAME_LEAVE: "minigame:leave",
+  MINIGAME_CMD: "minigame:cmd",
+  MINIGAME_ACT: "minigame:act",
+  MINIGAME_STATE: "minigame:state",
 } as const;
 
 // Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
