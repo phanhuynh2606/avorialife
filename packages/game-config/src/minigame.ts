@@ -149,7 +149,17 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
   },
   games: {
     caro: { ...boardGame, name: "Cờ Caro", opts: { size: 15, block: true } },
-    oanquan: { ...boardGame, name: "Ô Ăn Quan", opts: { non: false } },
+    oanquan: {
+      ...boardGame,
+      name: "Ô Ăn Quan",
+      opts: {
+        non: false,
+        pitsPerSide: 5,
+        seedsPerPit: 5,
+        quanValue: 10,
+        minQuanSeeds: 5,
+      },
+    },
     cotuong: { ...boardGame, name: "Cờ Tướng", turnSec: 60 },
     covua: { ...boardGame, name: "Cờ Vua", turnSec: 60 },
     cothu: { ...boardGame, name: "Cờ Thú" },
