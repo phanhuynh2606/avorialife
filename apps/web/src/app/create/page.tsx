@@ -17,6 +17,10 @@ export default function CreatePage() {
   const router = useRouter();
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [busy, setBusy] = useState(false);
+  // Thử mẫu Streetwear: chỉ xem trước, chưa lưu (nối lưu preset sau khi màu/động tác ổn)
+  const [tryPreset, setTryPreset] = useState(false);
+  const [presetColors, setPresetColors] = useState({ top: "#e8e4da", bottom: "#3b4a63", hair: "#2a201c" });
+  const [clip, setClip] = useState("idle");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +55,26 @@ export default function CreatePage() {
       subtitle="Chọn ngoại hình để bắt đầu cuộc sống trong vườn."
       footer={null}
     >
-      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} />
+      <Preview appearance={appearance} outfit={DEFAULT_OUTFIT} preset={tryPreset ? { colors: presetColors, clip } : undefined} />
+      <label style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <input type="checkbox" checked={tryPreset} onChange={(e) => setTryPreset(e.target.checked)} />
+        Thử nhân vật Meshy (bản thử)
+      </label>
+      {tryPreset && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
+          {(["top", "bottom", "hair"] as const).map((k) => (
+            <label key={k} className="field">
+              {{ top: "Áo", bottom: "Quần", hair: "Tóc" }[k]}{" "}
+              <input type="color" value={presetColors[k]} onChange={(e) => setPresetColors({ ...presetColors, [k]: e.target.value })} />
+            </label>
+          ))}
+          {["idle", "walk", "run", "watering", "digging", "planting", "pick_fruit", "waving", "Stand_to_Sit_Transition_M"].map((c) => (
+            <button key={c} type="button" className={c === clip ? "btn btn-primary" : "btn"} onClick={() => setClip(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         onSubmit={submit}
         style={{ display: "grid", gap: 14, marginTop: 16 }}
