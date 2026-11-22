@@ -6,6 +6,7 @@ import { outfitFromEquipment, type VehicleKind } from "@avoria/game-config";
 import type { RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
+import { createMinigameConfigSource } from "./minigame/config-source";
 import { createRealtimeServer } from "./server";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
@@ -82,6 +83,7 @@ const rt = createRealtimeServer(server, {
       }),
   },
   chat: chatStore,
+  minigameConfig: createMinigameConfigSource(db, redis),
   rateLimiter,
   looks: {
     load: async (playerId) => {
