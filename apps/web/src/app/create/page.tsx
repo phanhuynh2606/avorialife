@@ -68,7 +68,7 @@ export default function CreatePage() {
               <input type="color" value={presetColors[k]} onChange={(e) => setPresetColors({ ...presetColors, [k]: e.target.value })} />
             </label>
           ))}
-          {["idle", "walk", "run", "watering", "digging", "planting", "pick_fruit", "waving", "Stand_to_Sit_Transition_M"].map((c) => (
+          {["idle", "walk", "run", "watering", "digging", "planting", "pick_fruit", "waving", "jumping", "vault", "run_to_walk", "sit"].map((c) => (
             <button key={c} type="button" className={c === clip ? "btn btn-primary" : "btn"} onClick={() => setClip(c)}>
               {c}
             </button>

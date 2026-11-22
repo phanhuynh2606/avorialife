@@ -102,10 +102,20 @@ for path in files:
     bpy.data.actions.remove(old)
     print("RETARGET", name)
 
-# tên clip trong game: walk/run lấy bản Meshy
-for a in bpy.data.actions:
+# clip Meshy giữ lại → tên trong game; clip Meshy không có trong danh sách bị bỏ (trùng việc)
+MESHY = {
+    "Walking": "walk",
+    "Running": "run",
+    "Run_to_Walk_Transition": "run_to_walk",  # thả Shift: hãm từ chạy về đi cho mượt
+    "Jump_Over_Obstacle": "vault",  # chống tay nhảy qua vật cản; "jumping" là bật qua vật thấp
+    "Stand_to_Sit_Transition_M": "sit",  # đứng dậy = phát ngược clip này
+}
+for a in list(bpy.data.actions):
+    if a.name in own and a.name not in MESHY:
+        bpy.data.actions.remove(a)
+        continue
     a.use_fake_user = True
-    a.name = {"Walking": "walk", "Running": "run"}.get(a.name, a.name)
+    a.name = MESHY.get(a.name, a.name)
 arm.animation_data.action = None
 for tr in list(arm.animation_data.nla_tracks):
     arm.animation_data.nla_tracks.remove(tr)
