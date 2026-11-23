@@ -11,7 +11,7 @@ export type RewardItem = { code: string; name: string; type: string; quantity: n
 
 export type DailyQuestResponse = {
   day: string;
-  tutorial: { code: string; name: string; progress: number; target: number; rewardXu: number; claimable: boolean; claimed: boolean }[];
+  tutorial: { code: string; name: string; progress: number; target: number; rewardXu: number; rewardXp?: number; claimable: boolean; claimed: boolean }[];
   daily: {
     quests: { code: string; name: string; progress: number; target: number; done: boolean; rewardXu: number; claimable: boolean; claimed: boolean }[];
     rerollsLeft: number;

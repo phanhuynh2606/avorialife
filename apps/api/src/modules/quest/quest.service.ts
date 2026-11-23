@@ -331,6 +331,7 @@ export class QuestService {
           progress,
           target: q.target,
           rewardXu: q.rewardXu ?? 0,
+          rewardXp: q.rewardXp ?? 0,
           claimable: progress >= q.target && !r?.claimedAt,
           claimed: !!r?.claimedAt,
         };
@@ -546,7 +547,8 @@ export class QuestService {
       view.daily.quests.some((q) => q.code === questCode);
     const period = isDaily ? view.day : ONCE;
     const rewardXu = (entry ?? story)!.rewardXu;
-    const rewardXp = story?.rewardXp ?? 0;
+    const rewardXp =
+      (entry && "rewardXp" in entry ? entry.rewardXp : story?.rewardXp) ?? 0;
 
     return this.prisma.$transaction(async (tx: Tx) => {
       await lockPlayer(tx, playerId);

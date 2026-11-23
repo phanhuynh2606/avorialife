@@ -78,6 +78,7 @@ interface QuestDefInput {
   alsoEvents?: QuestEvent[];
   target: number;
   rewardXu?: number;
+  rewardXp?: number;
   minLevel?: number;
   group?: string;
   enabled?: boolean;
@@ -102,6 +103,7 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
     event: "plant",
     target: 1,
     rewardXu: 20,
+    rewardXp: 20,
   },
   {
     // Lúa mì chín 2 phút, đất không kịp khô nên không tưới được: bước 2 dạy gieo kín ô (giữ code để khoá thưởng)
@@ -110,6 +112,7 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
     event: "plant",
     target: 3,
     rewardXu: 20,
+    rewardXp: 20,
   },
   {
     code: "tut_harvest",
@@ -117,13 +120,16 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
     event: "harvest",
     target: 1,
     rewardXu: 30,
+    rewardXp: 25,
   },
   {
+    // Tổng 90 XP từ 4 bước đầu + tối thiểu 10 XP thu 1 ô lúa mì = 100 XP → chắc chắn lên Cấp 2 mở Cà Rốt ở bước 5
     code: "tut_sell",
     name: "Bán nông sản",
     event: "sell",
     target: 1,
     rewardXu: 30,
+    rewardXp: 25,
   },
   {
     // Tạm (PO 2026-11-16): chưa có phố/tiệm cô Mai nên ăn nông sản trong túi; có phố thì đổi lại "eat" + tên cũ. Giữ code để khoá thưởng.

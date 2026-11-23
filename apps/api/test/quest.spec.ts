@@ -326,4 +326,29 @@ describe("API: QuestService v2", () => {
     const res = await service.claim("p_1", "plot_milestone_8", now);
     expect(res.rewardXu).toBe(20);
   });
+
+  it("4 bước tân thủ đầu cộng đủ 90 XP để cùng 1 lần gặt lúa mì (10 XP) chắc chắn lên Cấp 2 mở Cà Rốt", async () => {
+    const { service, db } = setup({ level: 1 });
+    let level = 1;
+    let currentXp = 0n;
+    db.player.findUnique = async () => ({ id: "p_1", level, currentXp });
+    db.player.findUniqueOrThrow = async () => ({ id: "p_1", level, currentXp, maxEnergy: 100, mood: 50, clean: 100 });
+    db.player.update = async ({ data }: any) => {
+      if (data.level != null) level = data.level;
+      if (data.currentXp != null) currentXp = data.currentXp;
+      return { id: "p_1", level, currentXp };
+    };
+    await service.track("p_1", "plant", 3, undefined, undefined, now);
+    await service.track("p_1", "harvest", 1, undefined, undefined, now);
+    await service.track("p_1", "sell", 1, undefined, undefined, now);
+    // Giả lập 10 XP từ 1 ô Lúa Mì đã thu hoạch
+    currentXp = 10n;
+    let totalXp = 0;
+    for (const code of ["tut_plant", "tut_care", "tut_harvest", "tut_sell"]) {
+      const r = await service.claim("p_1", code, now);
+      totalXp += r.rewardXp;
+    }
+    expect(totalXp).toBe(90);
+    expect(level).toBe(2);
+  });
 });

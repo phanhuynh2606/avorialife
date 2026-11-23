@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { TUTORIAL_DIALOG } from "@avoria/game-config";
+import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -81,7 +81,7 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
           {canClaim ? (
             <button type="button" className="gpn-btn tut-claim" disabled={busy} onClick={(e) => { e.stopPropagation(); void claim(); }}>
               <Icon.coin />
-              <span>Nhận +{quest.rewardXu} Xu</span>
+              <span>Nhận +{quest.rewardXu} Xu{quest.rewardXp ? ` · +${quest.rewardXp} XP` : ""}</span>
             </button>
           ) : (
             <span className="tut-more" aria-hidden>Chạm để tiếp ▼</span>
@@ -92,4 +92,80 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
         onClick={(e) => { e.stopPropagation(); close(); }}>✕</button>
     </section>
   </div>;
+}
+
+/** Thẻ nhiệm vụ tân thủ ghim trên HUD: luôn nhắc thao tác tiếp theo sau khi đóng hộp thoại. */
+export function TutorialPin({
+  quest,
+  step,
+  total,
+  hint,
+  onOpen,
+}: {
+  quest: TutorialQuest;
+  step: number;
+  total: number;
+  hint?: string;
+  onOpen: () => void;
+}) {
+  const sub = quest.claimable
+    ? "Xong rồi! Bấm nhận thưởng"
+    : hint ?? TUTORIAL_HINTS[quest.code] ?? `${Math.min(quest.progress, quest.target)}/${quest.target}`;
+  return (
+    <button
+      type="button"
+      className={`story-pin ${quest.claimable ? "claimable" : "active"}`}
+      onClick={onOpen}
+    >
+      <span aria-hidden>{quest.claimable ? "🎁" : "🌱"}</span>
+      <span className="story-pin-txt">
+        <b>{`Tân thủ ${step}/${total}: ${quest.name}`}</b>
+        <small>{sub}</small>
+      </span>
+    </button>
+  );
+}
+
+/** Hộp thoại hướng dẫn nhanh khi người chơi lần đầu đi ra phố. */
+export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; onOpenMap: () => void }) {
+  const [line, setLine] = useState(0);
+  const last = line + 1 >= CITY_INTRO_DIALOG.length;
+  return (
+    <div className="tut-wrap">
+      <section
+        className="tut-box"
+        role="dialog"
+        aria-label="Hướng dẫn ra phố"
+        onClick={() => { if (!last) setLine(line + 1); }}
+      >
+        <div className="tut-npc" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp" alt="" draggable={false} />
+        </div>
+        <div className="tut-body">
+          <div className="tut-head">
+            <span className="tut-name">Bà Tư</span>
+            <span className="tut-goal">🗺️ Lần đầu ra phố · {line + 1}/{CITY_INTRO_DIALOG.length}</span>
+          </div>
+          <p className="tut-text" key={line}>{CITY_INTRO_DIALOG[line]}</p>
+          <div className="tut-foot">
+            {last ? (
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className="gpn-btn sm" onClick={(e) => { e.stopPropagation(); onOpenMap(); }}>
+                  🗺️ Mở Bản đồ
+                </button>
+                <button type="button" className="gpn-btn sm alt" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+                  Tự khám phá
+                </button>
+              </div>
+            ) : (
+              <span className="tut-more" aria-hidden>Chạm để tiếp ▼</span>
+            )}
+          </div>
+        </div>
+        <button type="button" className="tut-skip" aria-label="Đóng" title="Đóng"
+          onClick={(e) => { e.stopPropagation(); onClose(); }}>✕</button>
+      </section>
+    </div>
+  );
 }

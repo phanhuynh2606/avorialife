@@ -167,6 +167,7 @@ const QuestDefSchema = z.object({
   /** Chỉ đếm sự kiện có chi tiết trùng (mã nông sản, loại chuồng, món, NPC…). */
   filter: z.string().min(1).optional(),
   rewardXu: int.optional(),
+  rewardXp: int.optional(),
   minLevel: pos.default(1),
   group: z.string().min(1).optional(),
   enabled: z.boolean().default(true),

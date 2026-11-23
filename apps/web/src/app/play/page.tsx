@@ -35,7 +35,7 @@ import { OrdersPanel } from "../../components/OrdersPanel";
 import { BarnPanel } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
-import { TutorialOverlay } from "../../components/TutorialOverlay";
+import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
 import { MailPanel } from "../../components/MailPanel";
@@ -149,8 +149,10 @@ export default function PlayPage() {
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
 
   const {
-    story, sideQuests, activeTutorial, guide, mapMarks, lastHighlight,
+    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
+    guide, mapMarks, lastHighlight,
     tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
+    cityIntroOpen, triggerCityIntro, closeCityIntro,
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
   } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, refreshFarm });
   // Đi-tới-rồi-làm: giữ thao tác chờ theo id, cảnh báo walkDone thì chạy (tới nơi) hoặc bỏ (người chơi tự đi chỗ khác)
@@ -238,6 +240,11 @@ export default function PlayPage() {
       if (t) setMgVenue(t.venue);
     },
   });
+
+  // Lần đầu bước chân ra phố thì hiện hộp thoại hướng dẫn nhanh của Bà Tư
+  useEffect(() => {
+    if (place === "city") triggerCityIntro();
+  }, [place, triggerCityIntro]);
 
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
@@ -374,9 +381,21 @@ export default function PlayPage() {
         <Hud
           profile={profile}
           bridge={bridge}
-          guide={unlockGuide ?? guide.hud}
+          guide={unlockGuide ?? tutorialHudGuide ?? guide.hud}
           onGuided={() => setUnlockGuide(undefined)}
-          pinned={story && !activeTutorial && !visiting ? <StoryPin story={story} onOpen={() => { closeModals(); setStoryOpen(true); }} /> : null}
+          pinned={
+            !visiting && activeTutorial ? (
+              <TutorialPin
+                quest={activeTutorial}
+                step={tutorialStep}
+                total={tutorialTotal}
+                hint={tutorialHint}
+                onOpen={() => { closeModals(); reopenTutorial(); }}
+              />
+            ) : story && !activeTutorial && !visiting ? (
+              <StoryPin story={story} onOpen={() => { closeModals(); setStoryOpen(true); }} />
+            ) : null
+          }
           chat={{
             active: place === "city",
             ...chat,
@@ -476,6 +495,10 @@ export default function PlayPage() {
       )}
       {tutorialOpen && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
+        document.body,
+      )}
+      {place === "city" && cityIntroOpen && !tutorialOpen && createPortal(
+        <CityIntroOverlay onClose={closeCityIntro} onOpenMap={() => { closeCityIntro(); setMapOpen(true); }} />,
         document.body,
       )}
       {unlock && !tutorialOpen && createPortal(<UnlockCard level={unlock.level} items={unlock.items} onClose={closeUnlock} />, document.body)}
