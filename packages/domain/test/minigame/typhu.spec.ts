@@ -217,6 +217,30 @@ describe("Cờ Tỷ Phú — Nhanh kiểu Việt & bàn cược", () => {
     expect(s.phase.t).not.toBe("travel");
   });
 
+  it("view pha trade cảnh báo kèo giúp gom đủ bộ", () => {
+    const s = own(fresh(2), 0, 1);
+    own(s, 1, 3);
+    s.phase = { t: "manage" };
+    const offer = { type: "trade", to: 1, give: { cash: 100, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [3], jailCards: 0 } };
+    const v = g.view(act(s, 0, offer), 1);
+    expect(v.tradeImpact?.from).toMatchObject({ groups: ["nau"], stations: false, winsNow: false });
+    expect(v.tradeImpact?.to.groups).toEqual([]);
+  });
+
+  it("view pha debt có xem trước tự bán, autoPayDebt bán đúng các món đó", () => {
+    const s = own(fresh(2), 0, 1, 3, 39);
+    s.tiles[1]!.houses = 1;
+    s.tiles[3]!.houses = 1;
+    s.players[0]!.cash = 0;
+    s.phase = { t: "debt", amount: 60, to: 1, then: "manage" };
+    const plan = g.view(s, 0).debtPlan!;
+    expect(plan.enough).toBe(true);
+    expect(plan.steps.map((x) => x.kind)).toEqual(["sell", "sell", "mortgage"]);
+    const r = act(s, 0, { type: "autoPayDebt" });
+    expect(r.tiles[1]).toMatchObject({ houses: 0, mortgaged: true });
+    expect(r.tiles[39]!.mortgaged).toBe(false);
+  });
+
   it("thắng 1 cạnh không tính khi có đất trong cạnh đang thế chấp", () => {
     let s = own(fresh(2, fast), 0, 1, 3, 5, 6, 8);
     s.tiles[1]!.mortgaged = true;

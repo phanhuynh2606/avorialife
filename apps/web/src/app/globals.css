@@ -4794,3 +4794,8 @@ a {
 .tp-center .mg-actions input { width: 80px; height: 34px; border-radius: 8px; border: 1px solid #b9a582; padding: 0 6px; }
 .tp-center .mg-card { width: auto; height: auto; display: grid; place-items: start; gap: 2px; padding: 8px; cursor: default; }
 .tp-log { margin: 0; padding-left: 18px; font-size: 12px; opacity: 0.8; }
+.tp-plan { display: block; font-size: 12px; opacity: 0.85; }
+.tp-center .tp-trade { display: flex; flex-direction: column; gap: 8px; }
+.tp-trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tp-trade-side { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.tp-trade-side input[type="number"] { width: 72px; }

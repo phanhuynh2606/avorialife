@@ -117,6 +117,10 @@ export interface TyPhuState {
 export interface TyPhuView extends Omit<TyPhuState, "decks" | "cards" | "rules"> {
   rules: Rules;
   buildings: number[];
+  /** Có khi đang chờ trả lời giao dịch. */
+  tradeImpact?: ReturnType<typeof tradeImpact>;
+  /** Có khi đang nợ: xem trước nút tự bán. */
+  debtPlan?: ReturnType<typeof planAutoRaise>;
 }
 
 // ======================= Hành động =======================
@@ -665,8 +669,7 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
     } else if (a.type === "mortgage") {
       const why = canMortgage(s, seat, a.tile);
       if (why) return fail(why);
-      s.tiles[a.tile]!.mortgaged = true;
-      p.cash += Math.floor(priceOf(s.board[a.tile]!) * s.rules.mortgageRate);
+      mortgage(s, seat, a.tile);
     } else if (a.type === "unmortgage") {
       const st = s.tiles[a.tile]!;
       if (st.owner !== seat || !st.mortgaged) return fail("Đất không thế chấp");
@@ -805,25 +808,71 @@ function endTurnIfMine(s: TyPhuState, seat: Seat) {
   else s.phase = { t: "manage" };
 }
 
-/** Tự bán nhà rồi thế chấp (đất rẻ trước) cho tới khi đủ `need`. */
-function autoRaise(s: TyPhuState, seat: Seat, need: number) {
+export interface RaiseStep {
+  kind: "sell" | "mortgage";
+  tile: number;
+  gain: number;
+}
+
+/** Danh sách món sẽ bán nhà rồi thế chấp (đất rẻ trước) để đủ `need`; dùng cho nút tự bán và xem trước. */
+export function planAutoRaise(state: TyPhuState, seat: Seat, need: number): { steps: RaiseStep[]; enough: boolean } {
+  const s = clone(state);
   const p = s.players[seat]!;
+  const steps: RaiseStep[] = [];
   const mine = () => s.tiles.map((st, i) => (st.owner === seat ? i : -1)).filter((i) => i >= 0);
   while (p.cash < need) {
+    const before = p.cash;
     const withHouse = mine()
       .filter((i) => !canSell(s, seat, i))
       .sort((a, b) => s.tiles[b]!.houses - s.tiles[a]!.houses);
     if (withHouse.length) {
       sell(s, seat, withHouse[0]!);
+      steps.push({ kind: "sell", tile: withHouse[0]!, gain: p.cash - before });
       continue;
     }
     const plain = mine()
       .filter((i) => !canMortgage(s, seat, i))
       .sort((a, b) => priceOf(s.board[a]!) - priceOf(s.board[b]!));
-    if (!plain.length) return;
-    s.tiles[plain[0]!]!.mortgaged = true;
-    p.cash += Math.floor(priceOf(s.board[plain[0]!]!) * s.rules.mortgageRate);
+    if (!plain.length) break;
+    mortgage(s, seat, plain[0]!);
+    steps.push({ kind: "mortgage", tile: plain[0]!, gain: p.cash - before });
   }
+  return { steps, enough: p.cash >= need };
+}
+
+function mortgage(s: TyPhuState, seat: Seat, i: number) {
+  s.tiles[i]!.mortgaged = true;
+  s.players[seat]!.cash += Math.floor(priceOf(s.board[i]!) * s.rules.mortgageRate);
+}
+
+function autoRaise(s: TyPhuState, seat: Seat, need: number) {
+  for (const step of planAutoRaise(s, seat, need).steps)
+    if (step.kind === "sell") sell(s, seat, step.tile);
+    else mortgage(s, seat, step.tile);
+}
+
+export interface TradeSideImpact {
+  /** Nhóm màu bên này gom đủ nhờ kèo. */
+  groups: string[];
+  /** Gom đủ cả 4 bến xe nhờ kèo. */
+  stations: boolean;
+  /** Kèo xong là thắng độc quyền ngay. */
+  winsNow: boolean;
+}
+
+/** Kèo giao dịch giúp mỗi bên gom bộ hay thắng ngay không, để HUD cảnh báo trước khi nhận. */
+export function tradeImpact(state: TyPhuState, o: TradeOffer): { from: TradeSideImpact; to: TradeSideImpact } {
+  const after = clone(state);
+  doTrade(after, o);
+  const groups = [...new Set(state.board.flatMap((t) => (t.kind === "street" ? [t.group] : [])))];
+  const allStations = (s: TyPhuState, seat: Seat) => s.board.every((t, i) => t.kind !== "station" || s.tiles[i]!.owner === seat);
+  const winner = monopolyWinner(after);
+  const side = (seat: Seat): TradeSideImpact => ({
+    groups: groups.filter((g) => !ownsGroup(state, seat, g) && ownsGroup(after, seat, g)),
+    stations: !allStations(state, seat) && allStations(after, seat),
+    winsNow: winner === seat,
+  });
+  return { from: side(o.from), to: side(o.to) };
 }
 
 function actorsOf(s: TyPhuState): Seat[] {
@@ -900,7 +949,10 @@ function bot(v: TyPhuView, seat: Seat, level: BotLevel, rng: Rng): unknown {
 
 function view(s: TyPhuState): TyPhuView {
   const { decks: _d, cards: _c, ...pub } = clone(s);
-  return { ...pub, buildings: s.tiles.map((t) => t.houses) };
+  const v: TyPhuView = { ...pub, buildings: s.tiles.map((t) => t.houses) };
+  if (s.phase.t === "trade") v.tradeImpact = tradeImpact(s, s.phase.offer);
+  if (s.phase.t === "debt") v.debtPlan = planAutoRaise(s, debtor(s), s.phase.amount);
+  return v;
 }
 
 const TIMEOUT: Record<string, unknown> = {

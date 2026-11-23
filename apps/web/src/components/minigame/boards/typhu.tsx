@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BoardProps } from "./types";
+import { TyPhuTradeForm } from "./TyPhuTradeForm";
 
 // Khớp TyPhuView của domain (chỉ phần bàn 2D cần)
 type Tile =
@@ -17,6 +18,7 @@ type Phase =
   | { t: "debt"; amount: number; to: number | null }
   | { t: "trade"; offer: { from: number; to: number; give: Side; get: Side } };
 interface Side { cash: number; tiles: number[]; jailCards: number }
+interface SideImpact { groups: string[]; stations: boolean; winsNow: boolean }
 interface TyPhuView {
   board: Tile[];
   players: { cash: number; pos: number; jailed: boolean; jailCards: string[]; bankrupt: boolean }[];
@@ -30,7 +32,9 @@ interface TyPhuView {
   log: string[];
   winner: number | null;
   landed: number | null;
-  rules: { jailFine: number; buyback: boolean; buybackMult: number; travelFee: number; maxRounds: number; buildOnLanding: boolean; landmark: boolean };
+  tradeImpact?: { from: SideImpact; to: SideImpact };
+  debtPlan?: { steps: { kind: "sell" | "mortgage"; tile: number; gain: number }[]; enough: boolean };
+  rules: { auction: boolean; jailFine: number; buyback: boolean; buybackMult: number; travelFee: number; maxRounds: number; buildOnLanding: boolean; landmark: boolean };
   built: boolean;
 }
 
@@ -40,6 +44,17 @@ const GROUP: Record<string, string> = {
 };
 const TOKEN = ["#d7322e", "#1f4fa3", "#2f9e48", "#f2c81b", "#8e44ad", "#f08a24"];
 const CORNER: Record<string, string> = { go: "Xuất Phát", jail: "Tù / Thăm", parking: "Bãi Đỗ Xe", goToJail: "Vào Tù" };
+
+const GROUP_NAME: Record<string, string> = {
+  nau: "Nâu", xanhNhat: "Xanh nhạt", hong: "Hồng", cam: "Cam", do: "Đỏ", vang: "Vàng", xanhLa: "Xanh lá", xanhDam: "Xanh đậm",
+};
+
+// Cảnh báo kèo giúp 1 bên gom bộ hoặc thắng ngay
+function impactText(who: string, x: SideImpact): string | null {
+  if (x.winsNow) return `${who} thắng ngay nếu nhận kèo này`;
+  const parts = [...x.groups.map((g) => `đủ bộ ${GROUP_NAME[g] ?? g}`), ...(x.stations ? ["đủ 4 bến xe"] : [])];
+  return parts.length ? `${who} gom ${parts.join(", ")}` : null;
+}
 
 const label = (t: Tile) =>
   "name" in t ? t.name : t.kind === "card" ? (t.deck === "tin" ? "Tin Phố" : "Quỹ Xóm") : CORNER[t.kind] ?? "";
@@ -56,6 +71,7 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
   const [sel, setSel] = useState<number | null>(null);
   const [bid, setBid] = useState(0);
   const [count, setCount] = useState(1);
+  const [trading, setTrading] = useState(false);
   const ph = v.phase;
   const me = mySeat === null ? null : v.players[mySeat];
   const myTurn = mySeat === v.turn && canAct;
@@ -136,7 +152,7 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "buy" })}>
                   Mua {label(v.board[ph.tile]!)} ({"price" in v.board[ph.tile]! ? (v.board[ph.tile] as { price: number }).price : 0})
                 </button>
-                <button className="gpn-btn" type="button" onClick={() => act({ type: "decline" })}>Không mua (đấu giá)</button>
+                <button className="gpn-btn" type="button" onClick={() => act({ type: "decline" })}>{v.rules.auction ? "Không mua (đấu giá)" : "Không mua"}</button>
               </>
             )}
             {ph.t === "auction" && (
@@ -159,6 +175,13 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
             {ph.t === "debt" && (
               <>
                 <span>Phải trả {ph.amount} — bán nhà / thế chấp đất (bấm ô) rồi trả</span>
+                {v.debtPlan && (
+                  <small className="tp-plan">
+                    Tự bán sẽ:{" "}
+                    {v.debtPlan.steps.map((x) => `${x.kind === "sell" ? "bán nhà" : "thế chấp"} ${label(v.board[x.tile]!)} (+${x.gain})`).join(", ") || "không có gì để bán"}
+                    {!v.debtPlan.enough && " — vẫn không đủ, sẽ phá sản"}
+                  </small>
+                )}
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "payDebt" })}>Trả nợ</button>
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "autoPayDebt" })}>Tự bán để trả</button>
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "bankrupt" })}>Tuyên bố phá sản</button>
@@ -170,6 +193,12 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
                   Ghế {ph.offer.from + 1} đề nghị: đưa {ph.offer.give.cash} + {ph.offer.give.tiles.map((i) => label(v.board[i]!)).join(", ") || "—"}
                   {" "}đổi {ph.offer.get.cash} + {ph.offer.get.tiles.map((i) => label(v.board[i]!)).join(", ") || "—"}
                 </span>
+                {v.tradeImpact &&
+                  [impactText(`Ghế ${ph.offer.from + 1}`, v.tradeImpact.from), impactText("Bạn", v.tradeImpact.to)]
+                    .filter(Boolean)
+                    .map((w) => (
+                      <small key={w} className="mg-alert">⚠️ {w}</small>
+                    ))}
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "tradeAccept" })}>Đồng ý</button>
                 <button className="gpn-btn" type="button" onClick={() => act({ type: "tradeReject" })}>Từ chối</button>
               </>
@@ -183,6 +212,23 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
               </>
             )}
           </div>
+        )}
+        {myTurn && (ph.t === "roll" || ph.t === "manage") && mySeat !== null && (
+          trading ? (
+            <TyPhuTradeForm
+              mySeat={mySeat}
+              players={v.players}
+              tiles={v.tiles}
+              label={(i) => label(v.board[i]!)}
+              onSend={(to, give, get) => {
+                act({ type: "trade", to, give, get });
+                setTrading(false);
+              }}
+              onClose={() => setTrading(false)}
+            />
+          ) : (
+            <button className="gpn-btn" type="button" onClick={() => setTrading(true)}>🤝 Đề nghị giao dịch</button>
+          )
         )}
         {!canAct && ph.t !== "over" && <small>{myTurn ? "" : `Đang chờ ghế ${v.turn + 1}…`}</small>}
 

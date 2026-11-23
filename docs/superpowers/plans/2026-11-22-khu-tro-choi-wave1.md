@@ -58,9 +58,9 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 - [x] A1. `TYPHU_PRESETS.vui_nhanh.opts` thêm `auction: false` (từ chối mua thì bỏ qua, không đấu giá). Test: vui_nhanh `decline` ⇒ phase không phải `auction`.
 - [x] A2. `buyback` chỉ áp dụng ô `street` (loại `station`/`utility`) và không áp dụng ô Landmark (đã có). Test: dừng ở bến xe của người khác ⇒ `buyback` bị từ chối.
 - [x] A3. Du lịch (`travel{to}`): cấm bay tới ô `goToJail` và `parking`; ô đích do thẻ đẩy tới không kích hoạt du lịch tiếp. Test: `travel` tới ô 30 bị từ chối.
-- [ ] A4. `tradeImpact` trong view khi có `phase.t === "trade"`: cờ cho biết kèo giúp bên nào gom đủ bộ màu hoặc thắng độc quyền ngay. HUD `boards/typhu.tsx` hiện cảnh báo ⚠️.
-- [ ] A5. Preview `autoPayDebt`: hàm thuần `planAutoRaise(state, seat, need)` trả danh sách món sẽ bán/thế chấp; `autoRaise` dùng lại; view pha `debt` kèm preview, HUD hiện trước khi bấm.
-- [ ] A6. HUD: form **đề nghị giao dịch** (chọn ghế, chọn đất mình/đất họ không có nhà, tiền đưa/nhận, thẻ ra tù) gửi `{type:"trade", to, give, get}`.
+- [x] A4. `tradeImpact` trong view khi có `phase.t === "trade"`: cờ cho biết kèo giúp bên nào gom đủ bộ màu hoặc thắng độc quyền ngay. HUD `boards/typhu.tsx` hiện cảnh báo ⚠️.
+- [x] A5. Preview `autoPayDebt`: hàm thuần `planAutoRaise(state, seat, need)` trả danh sách món sẽ bán/thế chấp; `autoRaise` dùng lại; view pha `debt` kèm preview, HUD hiện trước khi bấm.
+- [x] A6. HUD: form **đề nghị giao dịch** (chọn ghế, chọn đất mình/đất họ không có nhà, tiền đưa/nhận, thẻ ra tù) gửi `{type:"trade", to, give, get}`.
 
 **B. Game còn thiếu**
 - [ ] B1. Task 10 Cờ Cá Ngựa — `games/cangua.ts` + test + `boards/cangua.tsx`; opts đã có sẵn trong config (`fun, dice, moveMode, exit2, exit1, noJump, homeRule, dblUp, dblHalf, winRule, triple, playOn`). Thêm `presets`: `truyen_thong` (`dice:1`, `fun:false`, `homeRule:'vn'`, `dblUp:true`) / `vui_nhon` (`dice:2`, `fun:true`, `homeRule:'thru'`: ô an toàn + cổng dịch chuyển +14), `tweaks`: `dice`, `exit1`, `homeRule`, `defaultPreset: "truyen_thong"`. Parse toàn bộ opts bằng zod trong `parseOpts` — **không import `MINIGAME_CONFIG` trong file game**. Đăng ký `registry.ts`, `boards/index.ts`, bật `enabled`.
