@@ -1,0 +1,84 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
+import { api } from "../../lib/api";
+import type { FarmItem, TreeView } from "../PlotPanel";
+import type { VisitFarmData } from "../FriendsPanel";
+
+export type FarmState = { plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
+type Bridge = ReturnType<typeof createGameBridge>;
+
+/** Vườn nhà + vườn bạn đang thăm, đồng bộ sang cảnh 3D. Ref giữ bản mới nhất cho callback/sự kiện cảnh đọc không bị cũ. */
+export function useFarm(bridge: Bridge) {
+  const [farm, setFarm] = useState<FarmState | null>(null);
+  const farmRef = useRef<FarmState | null>(null);
+  const [visiting, setVisiting] = useState<VisitFarmData | null>(null);
+  const visitingRef = useRef<VisitFarmData | null>(null);
+
+  const sendFarm = useCallback((value: FarmState) => {
+    bridge.send({ type: "setFarm", plots: value.plots, unlocked: value.plots.length, trees: value.trees, serverNow: new Date(Date.now() + value.offset).toISOString() });
+  }, [bridge]);
+
+  const sendVisitFarm = useCallback((visit: VisitFarmData) => {
+    const offset = farmRef.current?.offset ?? 0;
+    bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: [], serverNow: new Date(Date.now() + offset).toISOString() });
+    bridge.send({ type: "setDecor", items: visit.decor ?? [], edit: null });
+  }, [bridge]);
+
+  const commitFarm = useCallback((next: FarmState) => {
+    farmRef.current = next;
+    setFarm(next);
+    sendFarm(next);
+  }, [sendFarm]);
+
+  const commitVisit = useCallback((next: VisitFarmData | null) => {
+    visitingRef.current = next;
+    setVisiting(next);
+    if (next) sendVisitFarm(next);
+    else if (farmRef.current) sendFarm(farmRef.current);
+  }, [sendFarm, sendVisitFarm]);
+
+  // vẽ trước kết quả thao tác lên ô (chờ server ~1 giây mới thấy là chậm); lần tải lại sau sẽ ghi đè bằng dữ liệu thật
+  const patchPlot = useCallback((plotIndex: number, patch: Partial<FarmPlotView>) => {
+    const apply = <T extends { plots: FarmPlotView[] }>(v: T): T => ({ ...v, plots: v.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) });
+    if (visitingRef.current) return commitVisit(apply(visitingRef.current));
+    if (farmRef.current) commitFarm(apply(farmRef.current));
+  }, [commitFarm, commitVisit]);
+
+  const patchPlots = useCallback((patches: Map<number, Partial<FarmPlotView>>) => {
+    const cur = farmRef.current;
+    if (cur) commitFarm({ ...cur, plots: cur.plots.map((p) => ({ ...p, ...patches.get(p.plotIndex) })) });
+  }, [commitFarm]);
+
+  const refreshFarm = useCallback(async () => {
+    let serverDate: string | null = null;
+    const [plots, trees, inventoryData] = await Promise.all([
+      api<{ plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
+      api<{ trees: TreeView[] }>("v1/trees"),
+      api<{ bag: { items: FarmItem[] } }>("v1/inventory"),
+    ]);
+    const parsed = serverDate ? Date.parse(serverDate) : NaN;
+    const value = { plots: plots.plots, trees: trees.trees, items: inventoryData.bag.items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
+    farmRef.current = value;
+    setFarm(value);
+    // đang thăm vườn bạn thì cảnh vẫn hiện vườn bạn, chỉ cập nhật dữ liệu nhà
+    if (!visitingRef.current) sendFarm(value);
+  }, [sendFarm]);
+
+  // Tải lại vườn bạn đang thăm; bỏ kết quả nếu người chơi đã sang vườn khác trong lúc chờ
+  const refreshVisit = useCallback(async () => {
+    const cur = visitingRef.current;
+    if (!cur) return;
+    const next = await api<VisitFarmData>(`v1/farms/${encodeURIComponent(cur.owner.username)}`).catch(() => null);
+    if (next && visitingRef.current?.owner.username === cur.owner.username) commitVisit(next);
+  }, [commitVisit]);
+
+  // cảnh 3D dựng lại thì gửi lại vườn đang hiện
+  const resendScene = useCallback(() => {
+    if (visitingRef.current) sendVisitFarm(visitingRef.current);
+    else if (farmRef.current) sendFarm(farmRef.current);
+  }, [sendFarm, sendVisitFarm]);
+
+  return { farm, farmRef, visiting, visitingRef, setVisit: commitVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene };
+}

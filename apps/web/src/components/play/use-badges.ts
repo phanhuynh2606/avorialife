@@ -1,0 +1,49 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { api } from "../../lib/api";
+import type { FarmItem } from "../PlotPanel";
+import type { RetentionData } from "../GiftPanel";
+import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../QuestPanel";
+import { countFriendInvites, type FriendsData } from "../FriendsPanel";
+import { countDeliverableOrders, type OrdersBoardData } from "../OrdersPanel";
+import { countUnclaimedMail, type MailView } from "../MailPanel";
+
+const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
+
+/**
+ * Số chấm đỏ trên HUD + nhiệm vụ ngày (tân thủ/cốt truyện/việc phụ). API nào lỗi thì giữ số cũ của mục đó.
+ * `fallbackItems`: túi đồ đã có khi API túi đồ lỗi, để vẫn đếm được đơn hàng giao được.
+ */
+export function useBadges(fallbackItems: () => FarmItem[] | undefined) {
+  const [badges, setBadges] = useState(NO_BADGES);
+  const [daily, setDaily] = useState<DailyQuestResponse | null>(null);
+
+  const refreshBadges = useCallback(async () => {
+    const [ret, dailyRes, weekly, friendsRes, ordersRes, mailRes, invRes] = await Promise.all([
+      api<RetentionData>("v1/retention").catch(() => null),
+      api<DailyQuestResponse>("v1/quests").catch(() => null),
+      api<WeeklyQuestResponse>("v1/quests/weekly").catch(() => null),
+      api<FriendsData>("v1/friends").catch(() => null),
+      api<OrdersBoardData>("v1/orders").catch(() => null),
+      api<MailView[]>("v1/mail").catch(() => null),
+      api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
+    ]);
+    if (dailyRes) setDaily(dailyRes);
+    let order: number | undefined;
+    if (ordersRes) {
+      const counts: Record<string, number> = {};
+      for (const it of invRes?.bag.items ?? fallbackItems() ?? []) counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
+      order = countDeliverableOrders(ordersRes, counts);
+    }
+    setBadges((b) => ({
+      gift: ret ? (ret.login.claimable ? 1 : 0) : b.gift,
+      quest: dailyRes || weekly ? countDailyClaimable(dailyRes) + countWeeklyClaimable(weekly) : b.quest,
+      friend: friendsRes ? countFriendInvites(friendsRes) : b.friend,
+      order: order ?? b.order,
+      mail: mailRes ? countUnclaimedMail(mailRes) : b.mail,
+    }));
+  }, [fallbackItems]);
+
+  return { badges, daily, refreshBadges };
+}

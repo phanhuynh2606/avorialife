@@ -18,16 +18,18 @@ import { MinigamePanel } from "../../components/minigame/MinigamePanel";
 import { CityPoiSheet } from "../../components/play/CityPoiSheet";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
+import { useFarm } from "../../components/play/use-farm";
+import { useBadges } from "../../components/play/use-badges";
 import type { MinigameVenue, TableView } from "@avoria/contracts";
-import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
+import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { InventoryPanel } from "../../components/InventoryPanel";
 import { NpcShopPanel } from "../../components/NpcShopPanel";
-import { GiftPanel, type RetentionData } from "../../components/GiftPanel";
-import { QuestPanel, countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../../components/QuestPanel";
-import { FriendsPanel, countFriendInvites, type FriendsData, type VisitFarmData } from "../../components/FriendsPanel";
-import { OrdersPanel, countDeliverableOrders, type OrdersBoardData } from "../../components/OrdersPanel";
+import { GiftPanel } from "../../components/GiftPanel";
+import { QuestPanel } from "../../components/QuestPanel";
+import { FriendsPanel, type VisitFarmData } from "../../components/FriendsPanel";
+import { OrdersPanel } from "../../components/OrdersPanel";
 import { BarnPanel } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
@@ -35,7 +37,7 @@ import { TutorialOverlay } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine, storyGuide } from "../../components/StoryDialog";
 import { UnlockCard, unlocksBetween } from "../../components/UnlockCard";
 import type { IconName } from "../../components/icons";
-import { MailPanel, countUnclaimedMail, type MailView } from "../../components/MailPanel";
+import { MailPanel } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
 import type { CharacterLook, ChatMessageEvent } from "@avoria/contracts";
 
@@ -69,13 +71,16 @@ export default function PlayPage() {
   const [npc, setNpc] = useState<"sau" | "tin" | null>(null);
   const [giftOpen, setGiftOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
-  const [tutorial, setTutorial] = useState<DailyQuestResponse["tutorial"] | null>(null);
+  const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
+  const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
+  const { badges, daily, refreshBadges } = useBadges(bagItems);
+  const tutorial = daily?.tutorial ?? null;
+  const story = daily?.story ?? null;
+  const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [tutorialIntro, setTutorialIntro] = useState(false);
   const tutorialSeen = useRef("");
-  const [story, setStory] = useState<DailyQuestResponse["story"]>(null);
   const [storyOpen, setStoryOpen] = useState(false);
-  const [sideQuests, setSideQuests] = useState<DailyQuestResponse["side"]>([]);
   // Dấu nhiệm vụ trên bản đồ theo POI có NPC: ✔ xong chờ báo, ★ cốt truyện đang theo, ❗ có việc nhờ
   const mapMarks = useMemo(() => {
     const m: Record<string, string> = {};
@@ -100,15 +105,7 @@ export default function PlayPage() {
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const [barnOpen, setBarnOpen] = useState<"CHICKEN" | "COW" | "PIG" | null>(null);
-  const [giftBadge, setGiftBadge] = useState(0);
-  const [questBadge, setQuestBadge] = useState(0);
-  const [friendBadge, setFriendBadge] = useState(0);
-  const [orderBadge, setOrderBadge] = useState(0);
-  const [mailBadge, setMailBadge] = useState(0);
-  const [visiting, setVisiting] = useState<VisitFarmData | null>(null);
-  const visitingRef = useRef<VisitFarmData | null>(null);
   const [guest, setGuest] = useState(false);
-  const [farm, setFarm] = useState<{ plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number } | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [toast, setToast] = useState<string | null>(null);
@@ -149,58 +146,6 @@ export default function PlayPage() {
   }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
-  const farmRef = useRef<typeof farm>(null);
-
-  const sendFarm = useCallback((value: NonNullable<typeof farm>) => {
-    bridge.send({ type: "setFarm", plots: value.plots, unlocked: value.plots.length, trees: value.trees, serverNow: new Date(Date.now() + value.offset).toISOString() });
-  }, [bridge]);
-
-  const sendVisitFarm = useCallback((visit: VisitFarmData) => {
-    const offset = farmRef.current?.offset ?? 0;
-    bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: [], serverNow: new Date(Date.now() + offset).toISOString() });
-    bridge.send({ type: "setDecor", items: visit.decor ?? [], edit: null });
-  }, [bridge]);
-
-  // vẽ trước kết quả thao tác lên ô (chờ server ~1 giây mới thấy là chậm); lần tải lại sau sẽ ghi đè bằng dữ liệu thật
-  const patchPlot = useCallback((plotIndex: number, patch: Partial<FarmPlotView>) => {
-    const curVisit = visitingRef.current;
-    if (curVisit) {
-      const nextVisit = { ...curVisit, plots: curVisit.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) };
-      visitingRef.current = nextVisit;
-      setVisiting(nextVisit);
-      sendVisitFarm(nextVisit);
-      return;
-    }
-    const cur = farmRef.current;
-    if (!cur) return;
-    const next = { ...cur, plots: cur.plots.map((p) => (p.plotIndex === plotIndex ? { ...p, ...patch } : p)) };
-    farmRef.current = next;
-    setFarm(next);
-    sendFarm(next);
-  }, [sendFarm, sendVisitFarm]);
-
-  const patchPlots = useCallback((patches: Map<number, Partial<FarmPlotView>>) => {
-    const cur = farmRef.current;
-    if (!cur) return;
-    const next = { ...cur, plots: cur.plots.map((p) => ({ ...p, ...patches.get(p.plotIndex) })) };
-    farmRef.current = next;
-    setFarm(next);
-    sendFarm(next);
-  }, [sendFarm]);
-
-  const refreshFarm = useCallback(async () => {
-    let serverDate: string | null = null;
-    const [plots, trees, inventoryData] = await Promise.all([
-      api<{ plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
-      api<{ trees: TreeView[] }>("v1/trees"),
-      api<{ bag: { items: FarmItem[] } }>("v1/inventory"),
-    ]);
-    const parsed = serverDate ? Date.parse(serverDate) : NaN;
-    const value = { plots: plots.plots, trees: trees.trees, items: inventoryData.bag.items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
-    farmRef.current = value;
-    setFarm(value);
-    if (!visitingRef.current) sendFarm(value);
-  }, [sendFarm]);
 
   // Nhân vật + màu cho cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
   const [look, setLook] = useState<CharacterLook | null>(null);
@@ -225,65 +170,21 @@ export default function PlayPage() {
     }
   }, [router]);
 
-  const refreshBadges = useCallback(async () => {
-    const [ret, daily, weekly, friendsRes, ordersRes, mailRes, invRes] = await Promise.all([
-      api<RetentionData>("v1/retention").catch(() => null),
-      api<DailyQuestResponse>("v1/quests").catch(() => null),
-      api<WeeklyQuestResponse>("v1/quests/weekly").catch(() => null),
-      api<FriendsData>("v1/friends").catch(() => null),
-      api<OrdersBoardData>("v1/orders").catch(() => null),
-      api<MailView[]>("v1/mail").catch(() => null),
-      api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
-    ]);
-    if (ret) setGiftBadge(ret.login.claimable ? 1 : 0);
-    if (daily) { setTutorial(daily.tutorial); setStory(daily.story); setSideQuests(daily.side ?? []); }
-    if (daily || weekly) setQuestBadge(countDailyClaimable(daily) + countWeeklyClaimable(weekly));
-    if (friendsRes) setFriendBadge(countFriendInvites(friendsRes));
-    if (ordersRes) {
-      const counts: Record<string, number> = {};
-      for (const it of invRes?.bag.items ?? farmRef.current?.items ?? []) {
-        counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
-      }
-      setOrderBadge(countDeliverableOrders(ordersRes, counts));
-    }
-    if (mailRes) setMailBadge(countUnclaimedMail(mailRes));
-  }, []);
-
   const enterVisit = useCallback((visit: VisitFarmData) => {
-    visitingRef.current = visit;
-    setVisiting(visit);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
-    sendVisitFarm(visit);
-  }, [sendVisitFarm]);
+    setVisit(visit);
+  }, [setVisit]);
 
   const goHome = useCallback(() => {
-    visitingRef.current = null;
-    setVisiting(null);
     setSelectedPlot(null);
-    if (farmRef.current) sendFarm(farmRef.current);
-  }, [sendFarm]);
+    setVisit(null);
+  }, [setVisit]);
 
   // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh.
   // shortcut: chưa có phiên thì vào xem cảnh 3D dạng khách (không HUD), bỏ khi mở chơi thật — trả lại router.replace("/login").
   const refreshAll = useCallback(async () => {
-    const curVisit = visitingRef.current;
-    await Promise.all([
-      refreshFarm(),
-      load(),
-      refreshBadges(),
-      curVisit
-        ? api<VisitFarmData>(`v1/farms/${encodeURIComponent(curVisit.owner.username)}`)
-            .then((next) => {
-              if (visitingRef.current?.owner.username === curVisit.owner.username) {
-                visitingRef.current = next;
-                setVisiting(next);
-                sendVisitFarm(next);
-              }
-            })
-            .catch(() => undefined)
-        : Promise.resolve(),
-    ]);
-  }, [refreshFarm, load, refreshBadges, sendVisitFarm]);
+    await Promise.all([refreshFarm(), load(), refreshBadges(), refreshVisit()]);
+  }, [refreshFarm, load, refreshBadges, refreshVisit]);
 
   const activeTutorial = tutorial?.find((q) => !q.claimed);
   // Tân thủ: chỉ mũi tên vào chỗ cần làm theo bước hiện tại; nhận thưởng xong/không còn bước thì tắt
@@ -583,10 +484,7 @@ export default function PlayPage() {
       if (run && event.ok) run();
       else if (run) setToast("Đã huỷ thao tác vì bạn đi chỗ khác");
     }
-    if (event.type === "ready" && (visitingRef.current || farmRef.current)) {
-      if (visitingRef.current) sendVisitFarm(visitingRef.current);
-      else if (farmRef.current) sendFarm(farmRef.current);
-    }
+    if (event.type === "ready") resendScene();
     if (event.type === "cityMove") {
       const sp = event.riding ? (event.speed ?? 0) : 0;
       setRidePushing(!!event.pushing);
@@ -676,7 +574,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, sendFarm, sendVisitFarm, closeModals, activeTutorial, leaveCity, refreshBadges, refreshAll]);
+  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, refreshBadges, refreshAll]);
 
   return (
     <main
@@ -751,11 +649,11 @@ export default function PlayPage() {
             },
             onReport: setReportMsg,
           }}
-          questBadge={questBadge}
-          giftBadge={giftBadge}
-          friendBadge={friendBadge}
-          orderBadge={orderBadge}
-          mailBadge={mailBadge}
+          questBadge={badges.quest}
+          giftBadge={badges.gift}
+          friendBadge={badges.friend}
+          orderBadge={badges.order}
+          mailBadge={badges.mail}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
           onInventory={() => { closeModals(); setInventory(true); }}
