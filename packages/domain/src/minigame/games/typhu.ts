@@ -295,7 +295,8 @@ function afterLanding(s: TyPhuState) {
   }
 }
 
-function land(s: TyPhuState, seat: Seat, dice: number, mult = 1): void {
+// viaCard: thẻ đẩy tới Bãi Đỗ thì chỉ nghỉ, không mở du lịch (tránh chuỗi bay liên tiếp)
+function land(s: TyPhuState, seat: Seat, dice: number, mult = 1, viaCard = false): void {
   const p = s.players[seat]!;
   const t = s.board[p.pos]!;
   const st = s.tiles[p.pos]!;
@@ -319,7 +320,7 @@ function land(s: TyPhuState, seat: Seat, dice: number, mult = 1): void {
     return sendToJail(s, seat);
   } else if (t.kind === "card") {
     return drawCard(s, seat, t.deck, dice);
-  } else if (t.kind === "parking" && s.rules.travel) {
+  } else if (t.kind === "parking" && s.rules.travel && !viaCard) {
     s.phase = { t: "travel" };
     return;
   }
@@ -342,17 +343,17 @@ function drawCard(s: TyPhuState, seat: Seat, deck: "tin" | "quy", dice: number):
   switch (c.fx) {
     case "moveTo":
       moveTo(s, seat, c.to!);
-      return land(s, seat, dice);
+      return land(s, seat, dice, 1, true);
     case "moveBy":
       p.pos = (p.pos + c.by! + 40) % 40;
       s.moves.push({ seat, path: [p.pos] });
-      return land(s, seat, dice);
+      return land(s, seat, dice, 1, true);
     case "nearestStation":
       moveTo(s, seat, nearest("station"));
-      return land(s, seat, dice, 2);
+      return land(s, seat, dice, 2, true);
     case "nearestUtility":
       moveTo(s, seat, nearest("utility"));
-      return land(s, seat, dice, 2);
+      return land(s, seat, dice, 2, true);
     case "collect":
       p.cash += c.amount!;
       break;
@@ -733,6 +734,8 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
     }
     case "travel":
       if (a.type === "travel") {
+        const dest = s.board[a.to]!.kind;
+        if (dest === "parking" || dest === "goToJail") return fail("Không bay tới ô này được");
         if (p.cash < s.rules.travelFee) return fail("Không đủ tiền vé du lịch");
         p.cash -= s.rules.travelFee;
         moveTo(s, seat, a.to);
@@ -777,7 +780,8 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
         const t = s.board[p.pos]!;
         const value = priceOf(t) + (t.kind === "street" ? st.houses * t.house : 0);
         const cost = Math.round(value * s.rules.buybackMult);
-        if (!s.rules.buyback || st.owner === null || st.owner === seat || st.houses >= 5 || s.landed !== p.pos)
+        // Chỉ mua lại ô phố; bến xe/công ty không có nhà nên mua lại ×2 vô nghĩa
+        if (!s.rules.buyback || t.kind !== "street" || st.owner === null || st.owner === seat || st.houses >= 5 || s.landed !== p.pos)
           return fail("Không mua lại được ô này");
         if (p.cash < cost) return fail("Không đủ tiền mua lại");
         p.cash -= cost;

@@ -184,6 +184,39 @@ describe("Cờ Tỷ Phú — Nhanh kiểu Việt & bàn cược", () => {
     expect(g.apply(s, 0, { type: "buyback" }, seededRng(1)).ok).toBe(false);
   });
 
+  it("vui_nhanh: từ chối mua thì bỏ qua, không đấu giá", () => {
+    let s = fresh(2, fast);
+    s = act(s, 0, { type: "roll" }, dice(1, 2)); // 0 + 3 = ô 3 (phố trống)
+    s = act(s, 0, { type: "decline" });
+    expect(s.phase.t).toBe("manage");
+    expect(s.tiles[3]!.owner).toBeNull();
+  });
+
+  it("không mua lại bến xe của người khác", () => {
+    const s = landedOn(5);
+    s.tiles[5]!.owner = 1;
+    expect(g.apply(s, 0, { type: "buyback" }, seededRng(1))).toMatchObject({ ok: false });
+  });
+
+  it("du lịch không bay tới Vào Tù hay Bãi Đỗ", () => {
+    const s = fresh(2, fast);
+    Object.assign(s, { phase: { t: "travel" }, rolled: true });
+    s.players[0]!.pos = 20;
+    expect(g.apply(s, 0, { type: "travel", to: 30 }, seededRng(1)).ok).toBe(false);
+    expect(g.apply(s, 0, { type: "travel", to: 20 }, seededRng(1)).ok).toBe(false);
+    expect(g.apply(s, 0, { type: "travel", to: 39 }, seededRng(1)).ok).toBe(true);
+  });
+
+  it("thẻ đẩy tới Bãi Đỗ thì chỉ nghỉ, không mở du lịch", () => {
+    let s = fresh(2, fast);
+    s.cards.tin = [{ fx: "moveTo", to: 20, text: "Tới Bãi Đỗ" } as (typeof s.cards.tin)[number]];
+    s.decks.tin = [0];
+    s.players[0]!.pos = 4;
+    s = act(s, 0, { type: "roll" }, dice(1, 2)); // 4 + 3 = ô 7 (Tin Phố)
+    expect(s.players[0]!.pos).toBe(20);
+    expect(s.phase.t).not.toBe("travel");
+  });
+
   it("thắng 1 cạnh không tính khi có đất trong cạnh đang thế chấp", () => {
     let s = own(fresh(2, fast), 0, 1, 3, 5, 6, 8);
     s.tiles[1]!.mortgaged = true;

@@ -137,10 +137,10 @@ export const TYPHU_OPTS = { board: TYPHU_BOARD, cards: TYPHU_CARDS, ...coDien };
 export const TYPHU_PRESETS = {
   // Bàn online giới hạn 40 vòng để ván cổ điển không kéo quá 1 tiếng (PO 23/11)
   co_dien: { name: "🎲 Cổ điển", xu: true, opts: { maxRounds: 40 } },
-  // Kiểu Việt: xây 1–4 nhà tại ô vừa dừng, Landmark ở lần dừng sau, mua lại ×2 (trừ Landmark), du lịch, thắng độc quyền
+  // Kiểu Việt: không đấu giá, xây 1–4 nhà tại ô vừa dừng, Landmark ở lần dừng sau, mua lại ×2 (trừ Landmark), du lịch, thắng độc quyền
   vui_nhanh: {
     name: "⚡ Nhanh kiểu Việt",
     xu: true,
-    opts: { needFullSet: false, buildOnLanding: true, evenBuild: false, landmark: true, buyback: true, travel: true, monopolyWin: true, maxRounds: 30 },
+    opts: { needFullSet: false, buildOnLanding: true, evenBuild: false, landmark: true, buyback: true, travel: true, monopolyWin: true, maxRounds: 30, auction: false },
   },
 };

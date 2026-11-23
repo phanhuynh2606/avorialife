@@ -12,12 +12,15 @@
 
 ## Quyết định đã chốt (PO 2026-11-22)
 
+> Sổ luật từng game (web gốc vs ngoài đời + quyết định PO): Notion "GameBoard — Khu Trò Chơi" https://app.notion.com/p/421c49753825819896b0d5c4294acce9 (mỗi game 1 trang con) — **làm/đổi luật game nào thì cập nhật trang game đó trong cùng việc.**
+
 - Wave 1 = 10 game: `caro`, `oanquan`, `cotuong`, `covua`, `cothu`, `bantau`, `cangua`, `tienlen`, `baucua`, `typhu`.
 - Nơi chơi theo `venues` trong config: game chơi được ngoài trời có `cong_vien`; mọi game có `khu_tro_choi`. Ngoài trời: caro, oanquan, cotuong, covua, cothu, tienlen, baucua. Trong nhà only: bantau, cangua, typhu.
 - Kinh tế 4 chế độ: `free_chips`, `xu_reward`, `xu_wager` làm ở Wave 1; `ticket` chỉ có chỗ trong schema (chưa làm).
 - **Bàn có Bot từ đầu ván ⇒ luôn `free_chips` (0 Xu cược, 0 Xu thưởng).** Chỉ bàn 100% người thật mới có Xu. Ngoại lệ: người rớt mạng giữa ván Xu ≥3 người thì bot đánh thay bằng phần cược của họ (không hoàn).
 - `typhu` = "Cờ Tỷ Phú Phố Avoria": luật cổ điển như bản giấy là mặc định (preset `co_dien`, thêm `maxRounds: 40` cho bàn online), preset `vui_nhanh` lấy biến thể BGVN/ZingPlay (đất thế chấp vẫn giữ chủ cũ, chỉ không thu thuê — `mortgagedAsVacant: false`). Tên ô/thẻ theo Avoria, KHÔNG dùng tên/thẻ/hình của Monopoly. Bàn 3D trong Khu Trò Chơi.
 - Chọn luật (PO 23/11, Notion 5.8): Wave 1 dùng **Preset**. Bàn Chơi vui chọn Preset + chỉnh `tweaks` trong danh sách config (số vòng, cỡ bàn, về heo); bàn Thưởng/Cược Xu chỉ dùng Preset `xu: true`, hiện nhãn luật ngoài sảnh. Toggle luật lẻ kiểu BGVN để Wave 2 (chỉ `free_chips`).
+- Cờ Cá Ngựa (PO 23/11): Preset `truyen_thong` (mặc định) = `dice: 1` (ra 6 mới xuất quân) + `homeRule: 'vn'` (dừng đúng cửa, ra đúng số lên từng bậc) + `dblUp: true`, `fun: false`; Preset `vui_nhon` = `dice: 2` + `homeRule: 'thru'` + `fun: true` (ô an toàn + cổng +14). Bàn Chơi vui cho chỉnh `tweaks`: `dice` (1/2), `exit1` (6 / 1-6), `homeRule` để hợp luật từng vùng; bàn Xu chỉ dùng Preset. Luật chi tiết: Notion BGVN mục 4 #16.
 - Tỷ Phú bàn cược: chặn giao dịch lệch giá quá 30% (`wagerOpts.tradeMaxSkew`), PO 23/11.
 - Không chép tên/hình game thương mại; luật dân gian/cổ điển thì được.
 
@@ -52,15 +55,15 @@ Bắt đầu (code đã merge vào `main` ở d0b77b6, nhánh `trochoi-claude` �
 Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" là lúc viết; nay mọi thứ đã ở `main`.
 
 **A. Sửa lệch plan của Tỷ Phú** (`packages/domain/src/minigame/games/typhu.ts`, `packages/game-config/src/minigame-typhu.ts`, test `packages/domain/test/minigame/typhu.spec.ts`)
-- [ ] A1. `TYPHU_PRESETS.vui_nhanh.opts` thêm `auction: false` (từ chối mua thì bỏ qua, không đấu giá). Test: vui_nhanh `decline` ⇒ phase không phải `auction`.
-- [ ] A2. `buyback` chỉ áp dụng ô `street` (loại `station`/`utility`) và không áp dụng ô Landmark (đã có). Test: dừng ở bến xe của người khác ⇒ `buyback` bị từ chối.
-- [ ] A3. Du lịch (`travel{to}`): cấm bay tới ô `goToJail` và `parking`; ô đích do thẻ đẩy tới không kích hoạt du lịch tiếp. Test: `travel` tới ô 30 bị từ chối.
+- [x] A1. `TYPHU_PRESETS.vui_nhanh.opts` thêm `auction: false` (từ chối mua thì bỏ qua, không đấu giá). Test: vui_nhanh `decline` ⇒ phase không phải `auction`.
+- [x] A2. `buyback` chỉ áp dụng ô `street` (loại `station`/`utility`) và không áp dụng ô Landmark (đã có). Test: dừng ở bến xe của người khác ⇒ `buyback` bị từ chối.
+- [x] A3. Du lịch (`travel{to}`): cấm bay tới ô `goToJail` và `parking`; ô đích do thẻ đẩy tới không kích hoạt du lịch tiếp. Test: `travel` tới ô 30 bị từ chối.
 - [ ] A4. `tradeImpact` trong view khi có `phase.t === "trade"`: cờ cho biết kèo giúp bên nào gom đủ bộ màu hoặc thắng độc quyền ngay. HUD `boards/typhu.tsx` hiện cảnh báo ⚠️.
 - [ ] A5. Preview `autoPayDebt`: hàm thuần `planAutoRaise(state, seat, need)` trả danh sách món sẽ bán/thế chấp; `autoRaise` dùng lại; view pha `debt` kèm preview, HUD hiện trước khi bấm.
 - [ ] A6. HUD: form **đề nghị giao dịch** (chọn ghế, chọn đất mình/đất họ không có nhà, tiền đưa/nhận, thẻ ra tù) gửi `{type:"trade", to, give, get}`.
 
 **B. Game còn thiếu**
-- [ ] B1. Task 10 Cờ Cá Ngựa — `games/cangua.ts` + test + `boards/cangua.tsx`; opts đã có sẵn trong config (`fun, dice, moveMode, exit2, exit1, noJump, homeRule, dblUp, dblHalf, winRule, triple, playOn`). Thêm `presets`: `truyen_thong` (`fun:false`) / `vui_nhon` (`fun:true`: ô an toàn + cổng dịch chuyển +14), `defaultPreset: "truyen_thong"`. Parse toàn bộ opts bằng zod trong `parseOpts` — **không import `MINIGAME_CONFIG` trong file game**. Đăng ký `registry.ts`, `boards/index.ts`, bật `enabled`.
+- [ ] B1. Task 10 Cờ Cá Ngựa — `games/cangua.ts` + test + `boards/cangua.tsx`; opts đã có sẵn trong config (`fun, dice, moveMode, exit2, exit1, noJump, homeRule, dblUp, dblHalf, winRule, triple, playOn`). Thêm `presets`: `truyen_thong` (`dice:1`, `fun:false`, `homeRule:'vn'`, `dblUp:true`) / `vui_nhon` (`dice:2`, `fun:true`, `homeRule:'thru'`: ô an toàn + cổng dịch chuyển +14), `tweaks`: `dice`, `exit1`, `homeRule`, `defaultPreset: "truyen_thong"`. Parse toàn bộ opts bằng zod trong `parseOpts` — **không import `MINIGAME_CONFIG` trong file game**. Đăng ký `registry.ts`, `boards/index.ts`, bật `enabled`.
 - [ ] B2. Task 12 Bầu Cua — `games/baucua.ts` + test + `boards/baucua.tsx` theo bảng Task 12 (chip ảo trong ván, opts riêng: `startChips: 100`, mệnh giá `[5,10,20,50]`, `rounds: 10`, cháy túi cứu trợ 20 — theo Notion mục 4 #13). Cùng quy tắc parseOpts/đăng ký/bật như B1.
 - [ ] B3. Tiến Lên: thêm 3 trường hợp tới trắng còn thiếu (đối chiếu BGVN `toiTrang` 7 trường hợp) + `thoiHang` (thối heo/hàng tính vào `result.ranks`/điểm phạt). Test từng trường hợp.
 
