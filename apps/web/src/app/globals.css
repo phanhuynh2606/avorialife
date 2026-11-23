@@ -4768,9 +4768,13 @@ a {
 /* Tiến Lên */
 .mg-tienlen .mg-table { min-height: 96px; display: flex; justify-content: center; align-items: center; padding: 10px; border-radius: 14px; background: #2f5d34; border: 3px solid #6a4a18; }
 .mg-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 0; }
+/* Tay mình: lá chồng nhẹ thành quạt để 13 lá vẫn 1 hàng trên mobile */
+.mg-hand.mine { flex-wrap: nowrap; gap: 0; padding: 14px 8px 8px; overflow-x: auto; }
+.mg-hand.mine .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.42); }
+.mg-tienlen .mg-seats-line { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; padding: 0; margin: 0 0 8px; }
+.mg-tienlen .mg-seats-line li { display: flex; align-items: center; gap: 6px; }
+.mg-tienlen .mg-seats-line li.turn { font-weight: 800; opacity: 1; }
 .mg-card { width: 42px; height: 60px; display: grid; place-items: center; border-radius: 6px; background: #fffaf0; color: #1f2a37; border: 1px solid #b9a582; font-weight: 900; cursor: pointer; transition: transform 0.12s; }
-.mg-card.red { color: #b3261e; }
-.mg-card.picked { transform: translateY(-10px); border-color: #4f9a2a; box-shadow: 0 4px 0 #4f9a2a; }
 
 /* Cờ Tỷ Phú: vòng 40 ô trên lưới 11×11, giữa là bảng điều khiển */
 .tp-board { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); grid-template-rows: repeat(11, minmax(0, 1fr)); width: min(100%, 760px); aspect-ratio: 1; margin-inline: auto; gap: 2px; padding: 4px; background: #6a4a18; border-radius: 10px; }
@@ -4817,3 +4821,19 @@ a {
 .bc-face.hit { border-color: #4f9a2a; box-shadow: 0 0 0 2px #4f9a2a55; }
 .bc-icon { font-size: 32px; }
 .bc-players { list-style: none; padding: 0; display: grid; gap: 2px; }
+
+/* Lá bài Tây dùng chung (PlayingCard): tỉ lệ 5:7, nền trắng ngà, góc trên trái số + chất */
+.pc-card { --pc-w: 46px; position: relative; flex: none; width: var(--pc-w); aspect-ratio: 5 / 7; border-radius: calc(var(--pc-w) * 0.1); background: #fffaf0; border: 1px solid #b9a582; box-shadow: 0 1px 2px #0003; font-family: inherit; padding: 0; transition: transform 0.12s; }
+button.pc-card { cursor: pointer; }
+button.pc-card:disabled { cursor: default; }
+.pc-card.picked { transform: translateY(-12px); border-color: #4f9a2a; box-shadow: 0 4px 0 #4f9a2a; z-index: 1; }
+.pc-corner { position: absolute; top: 3px; left: 4px; font-size: calc(var(--pc-w) * 0.3); font-weight: 900; line-height: 0.95; text-align: center; }
+.pc-pip { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 18%; font-size: calc(var(--pc-w) * 0.62); }
+.pc-back { display: block; object-fit: cover; }
+.pc-stack { position: relative; display: inline-flex; align-items: center; height: 34px; padding-left: 36px; }
+.pc-stack .pc-back { --pc-w: 24px; position: absolute; top: 0; }
+.pc-stack b { font-size: 12px; margin-left: 4px; }
+@media (min-width: 640px) {
+  .pc-card { --pc-w: 56px; }
+  .mg-hand.mine .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.3); }
+}

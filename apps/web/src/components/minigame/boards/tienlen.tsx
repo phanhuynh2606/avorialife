@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CardBackStack, PlayingCard, cardLabel, randomCardBack } from "../PlayingCard";
 import type { BoardProps } from "./types";
-
-// Khớp mã lá bài của domain: rank*4 + suit
-const RANKS = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"];
-const SUITS = ["♠", "♣", "♦", "♥"];
-const label = (c: number) => `${RANKS[Math.floor(c / 4)]}${SUITS[c % 4]}`;
-const red = (c: number) => c % 4 >= 2;
 
 interface TienLenView {
   hand: number[] | null;
@@ -22,25 +17,15 @@ interface TienLenView {
   penalties: number[] | null;
 }
 
-function Card({ c, picked, onClick }: { c: number; picked?: boolean; onClick?: () => void }) {
-  return (
-    <button
-      type="button"
-      className={`mg-card${red(c) ? " red" : ""}${picked ? " picked" : ""}`}
-      onClick={onClick}
-      disabled={!onClick}
-    >
-      {label(c)}
-    </button>
-  );
-}
-
 export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: BoardProps<TienLenView>) {
   const [picked, setPicked] = useState<number[]>([]);
   // Bàn đổi (người khác vừa đánh) thì bỏ chọn để tránh gửi lá đã không còn hợp lệ
   useEffect(() => setPicked([]), [v.table?.combo.cards.join(), v.hand?.length]);
   const name = (s: number) => seats[s]?.name ?? `Ghế ${s + 1}`;
   const toggle = (c: number) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
+  // Bàn mount lại mỗi ván nên chọn 1 mặt sau cho cả ván
+  const [backSrc] = useState(() => randomCardBack());
+  const [fourColor, setFourColor] = useFourColor();
 
   return (
     <div className="mg-tienlen">
@@ -48,7 +33,9 @@ export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: Bo
         {v.counts.map((n, s) =>
           s === mySeat ? null : (
             <li key={s} className={v.turn === s && !v.over ? "turn" : ""}>
-              {name(s)} · {n} lá{v.passed.includes(s) ? " · bỏ lượt" : ""}
+              <CardBackStack count={n} backSrc={backSrc} />
+              {name(s)}
+              {v.passed.includes(s) ? " · bỏ lượt" : ""}
               {v.finished.includes(s) ? ` · về ${v.finished.indexOf(s) + 1}` : ""}
             </li>
           ),
@@ -65,7 +52,11 @@ export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: Bo
         {v.table ? (
           <>
             <small>{name(v.table.seat)} đánh:</small>
-            <div className="mg-hand">{v.table.combo.cards.map((c) => <Card key={c} c={c} />)}</div>
+            <div className="mg-hand">
+              {v.table.combo.cards.map((c) => (
+                <PlayingCard key={c} code={c} fourColor={fourColor} />
+              ))}
+            </div>
           </>
         ) : (
           !v.over && <small>{v.turn === mySeat ? "Bạn được đánh tự do" : `${name(v.turn)} mở vòng mới`}</small>
@@ -75,11 +66,17 @@ export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: Bo
         <>
           <div className="mg-hand mine">
             {v.hand.map((c) => (
-              <Card key={c} c={c} picked={picked.includes(c)} onClick={canAct ? () => toggle(c) : undefined} />
+              <PlayingCard
+                key={c}
+                code={c}
+                fourColor={fourColor}
+                picked={picked.includes(c)}
+                onClick={canAct ? () => toggle(c) : undefined}
+              />
             ))}
           </div>
           {v.mustInclude >= 0 && v.hand.includes(v.mustInclude) && (
-            <small>Nước đầu phải có lá {label(v.mustInclude)}</small>
+            <small>Nước đầu phải có lá {cardLabel(v.mustInclude)}</small>
           )}
           <div className="mg-actions">
             <button
@@ -93,9 +90,37 @@ export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: Bo
             <button type="button" className="gpn-btn alt" disabled={!canAct || !v.table} onClick={() => act({ type: "pass" })}>
               Bỏ lượt
             </button>
+            <button
+              type="button"
+              className="gpn-btn sm alt"
+              aria-pressed={fourColor}
+              title="Bật 4 màu: ♠ đen, ♣ xanh lá, ♦ xanh dương, ♥ đỏ"
+              onClick={() => setFourColor(!fourColor)}
+            >
+              {fourColor ? "4 màu" : "2 màu"}
+            </button>
           </div>
         </>
       )}
     </div>
   );
+}
+
+const FOUR_COLOR_KEY = "avoria.cards.fourColor";
+
+/** Lựa chọn 2/4 màu chất lưu theo máy người chơi; storage hỏng (ẩn danh) thì dùng 2 màu. */
+function useFourColor() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    try {
+      setOn(localStorage.getItem(FOUR_COLOR_KEY) === "1");
+    } catch {}
+  }, []);
+  const set = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(FOUR_COLOR_KEY, next ? "1" : "0");
+    } catch {}
+  };
+  return [on, set] as const;
 }
