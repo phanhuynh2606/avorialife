@@ -1,0 +1,150 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
+import { affinityKey, POIS } from "@avoria/game-config";
+import type { Profile } from "../Hud";
+import type { DailyQuestResponse } from "../QuestPanel";
+import type { IconName } from "../icons";
+import { storyGuide } from "../StoryDialog";
+import { unlocksBetween } from "../UnlockCard";
+import type { FarmState } from "./use-farm";
+
+type Bridge = ReturnType<typeof createGameBridge>;
+type Highlight = { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" };
+
+type Input = {
+  bridge: Bridge;
+  profile: Profile | null;
+  guest: boolean;
+  daily: DailyQuestResponse | null;
+  farm: FarmState | null;
+  visiting: boolean;
+  sceneReady: boolean;
+  refreshFarm(): Promise<void>;
+};
+
+const safeGet = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const safeSet = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* storage bị chặn: bỏ qua */ } };
+
+/**
+ * Dẫn dắt người chơi: thư/bước tân thủ + mũi tên chỉ ô/NPC, cốt truyện tự mở, thẻ mở khoá khi lên cấp, dấu nhiệm vụ trên bản đồ.
+ * Thứ tự ưu tiên: tân thủ > thẻ lên cấp > cốt truyện.
+ */
+export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sceneReady, refreshFarm }: Input) {
+  const tutorial = daily?.tutorial ?? null;
+  const story = daily?.story ?? null;
+  const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
+  const activeTutorial = tutorial?.find((q) => !q.claimed);
+
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialIntro, setTutorialIntro] = useState(false);
+  const tutorialSeen = useRef("");
+  const [storyOpen, setStoryOpen] = useState(false);
+  const storySeen = useRef("");
+  const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
+  const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
+
+  // Dấu nhiệm vụ trên bản đồ theo POI có NPC: ✔ xong chờ báo, ★ cốt truyện đang theo, ❗ có việc nhờ
+  const mapMarks = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const p of POIS) {
+      if (!p.npc) continue;
+      const k = affinityKey(p.npc);
+      const side = sideQuests.find((q) => q.npc === k);
+      const st = story?.npc === k ? story.status : null;
+      if (side?.status === "CLAIMABLE" || st === "CLAIMABLE") m[p.code] = "✔";
+      else if (st === "AVAILABLE" || st === "ACTIVE") m[p.code] = "★";
+      else if (side?.status === "AVAILABLE") m[p.code] = "❗";
+    }
+    return m;
+  }, [sideQuests, story]);
+
+  // Tân thủ: chỉ mũi tên vào chỗ cần làm theo bước hiện tại; nhận thưởng xong/không còn bước thì tắt
+  const tutCode = activeTutorial && !activeTutorial.claimable && !visiting ? activeTutorial.code : null;
+  // hết tân thủ thì cốt truyện chỉ dẫn tiếp (không chỉ khi đang thăm vườn người khác)
+  const guide = !activeTutorial && !visiting ? storyGuide(story) : {};
+  // cảnh 3D dựng lại (ready lần nữa) thì phát lại chỉ dẫn cuối, lệnh cũ gửi lúc chưa có listener đã mất
+  const lastHighlight = useRef<Highlight>({ type: "highlight" });
+  // cây chín theo thời gian, không có lần tải vườn mới: soát lại mỗi 5 giây để mũi tên kịp chuyển sang ô chín
+  const [tutTick, setTutTick] = useState(0);
+  useEffect(() => {
+    if (tutCode !== "tut_harvest") return;
+    const id = setInterval(() => setTutTick((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, [tutCode]);
+  useEffect(() => {
+    const plots = farm?.plots ?? [];
+    const now = Date.now() + (farm?.offset ?? 0);
+    // chỉ ô server đã báo chín (bảng ô mới có nút thu); tới hạn mà chưa READY thì tải lại vườn
+    if (tutCode === "tut_harvest" && !plots.some((p) => p.status === "READY") && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
+      void refreshFarm().catch(() => undefined);
+    const ready = (p: FarmPlotView) => p.status === "READY";
+    const pick =
+      tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
+      : tutCode === "tut_care" ? plots.find((p) => p.status === "EMPTY")
+      : tutCode === "tut_harvest" ? plots.find(ready)
+      : undefined;
+    lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : guide.npc ? { type: "highlight", npc: guide.npc } : { type: "highlight" };
+    bridge.send(lastHighlight.current);
+  }, [bridge, farm, tutCode, sceneReady, tutTick, refreshFarm, guide.npc]);
+
+  useEffect(() => {
+    if (!profile || !tutorial || !activeTutorial) return;
+    const signature = `${profile.username}:${activeTutorial.code}:${activeTutorial.claimable}`;
+    if (tutorialSeen.current === signature) return;
+    const first = !tutorial.some((q) => q.claimed || q.progress > 0);
+    setTutorialIntro(first && safeGet(`avoria.tutorial.letter.${profile.username}`) !== "1");
+    tutorialSeen.current = signature;
+    setTutorialOpen(true);
+  }, [profile, tutorial, activeTutorial]);
+
+  // Cốt truyện: NPC tự lên tiếng khi có việc mới hoặc việc đã xong, mỗi trạng thái một lần/phiên; nhường tân thủ nói trước
+  useEffect(() => {
+    if (!profile || !tutorial || activeTutorial || !story || visiting) return;
+    if (story.status !== "AVAILABLE" && story.status !== "CLAIMABLE") return;
+    const signature = `${profile.username}:${story.code}:${story.status}`;
+    if (storySeen.current === signature) return;
+    storySeen.current = signature;
+    setStoryOpen(true);
+  }, [profile, tutorial, activeTutorial, story, visiting]);
+
+  // Lên cấp: so với cấp đã báo lần trước (lưu trên máy); lần đầu chỉ ghi lại, không báo dồn lịch sử. Đợi tân thủ xong.
+  const levelKey = profile ? `avoria.levelSeen.${profile.username}` : "";
+  useEffect(() => {
+    if (!profile || guest || activeTutorial || unlock) return;
+    let seen = NaN;
+    try { seen = Number(localStorage.getItem(levelKey) ?? NaN); } catch { /* storage bị chặn thì bỏ qua báo cấp */ return; }
+    if (Number.isNaN(seen)) return safeSet(levelKey, String(profile.level));
+    if (seen >= profile.level) return;
+    const { items, hud } = unlocksBetween(seen, profile.level);
+    if (items.length) setUnlock({ level: profile.level, items, hud });
+    else safeSet(levelKey, String(profile.level));
+  }, [profile, guest, activeTutorial, unlock, levelKey]);
+
+  const closeUnlock = useCallback(() => {
+    if (!unlock) return;
+    safeSet(levelKey, String(unlock.level));
+    setUnlockGuide(unlock.hud);
+    setUnlock(null);
+  }, [unlock, levelKey]);
+
+  const markIntroSeen = useCallback(() => {
+    if (!profile) return;
+    safeSet(`avoria.tutorial.letter.${profile.username}`, "1");
+    setTutorialIntro(false);
+  }, [profile]);
+
+  // Mở lại bước tân thủ đang làm (không kèm thư mở đầu)
+  const reopenTutorial = useCallback(() => {
+    setTutorialIntro(false);
+    setTutorialOpen(true);
+  }, []);
+
+  return {
+    story, sideQuests, activeTutorial, guide, mapMarks, lastHighlight,
+    tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
+    storyOpen, setStoryOpen,
+    unlock, closeUnlock, unlockGuide, setUnlockGuide,
+  };
+}

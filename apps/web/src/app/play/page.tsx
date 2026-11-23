@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
-import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { affinityKey, DIG_CONFIG, FUEL_STATIONS, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
+import { createGameBridge } from "@avoria/game-client/bridge";
+import { DIG_CONFIG, FUEL_STATIONS, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
 import { VehicleGauge, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -20,6 +20,7 @@ import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
 import { useFarm } from "../../components/play/use-farm";
 import { useBadges } from "../../components/play/use-badges";
+import { useGuidance } from "../../components/play/use-guidance";
 import type { MinigameVenue, TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
@@ -34,9 +35,8 @@ import { BarnPanel } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
 import { TutorialOverlay } from "../../components/TutorialOverlay";
-import { NPC_NAME, StoryDialog, StoryPin, needLine, storyGuide } from "../../components/StoryDialog";
-import { UnlockCard, unlocksBetween } from "../../components/UnlockCard";
-import type { IconName } from "../../components/icons";
+import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
+import { UnlockCard } from "../../components/UnlockCard";
 import { MailPanel } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
 import type { CharacterLook, ChatMessageEvent } from "@avoria/contracts";
@@ -74,31 +74,7 @@ export default function PlayPage() {
   const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
   const { badges, daily, refreshBadges } = useBadges(bagItems);
-  const tutorial = daily?.tutorial ?? null;
-  const story = daily?.story ?? null;
-  const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
-  const [tutorialIntro, setTutorialIntro] = useState(false);
-  const tutorialSeen = useRef("");
-  const [storyOpen, setStoryOpen] = useState(false);
-  // Dấu nhiệm vụ trên bản đồ theo POI có NPC: ✔ xong chờ báo, ★ cốt truyện đang theo, ❗ có việc nhờ
-  const mapMarks = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const p of POIS) {
-      if (!p.npc) continue;
-      const k = affinityKey(p.npc);
-      const side = sideQuests.find((q) => q.npc === k);
-      const st = story?.npc === k ? story.status : null;
-      if (side?.status === "CLAIMABLE" || st === "CLAIMABLE") m[p.code] = "✔";
-      else if (st === "AVAILABLE" || st === "ACTIVE") m[p.code] = "★";
-      else if (side?.status === "AVAILABLE") m[p.code] = "❗";
-    }
-    return m;
-  }, [sideQuests, story]);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
-  const storySeen = useRef("");
-  const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
-  const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
@@ -186,11 +162,11 @@ export default function PlayPage() {
     await Promise.all([refreshFarm(), load(), refreshBadges(), refreshVisit()]);
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
 
-  const activeTutorial = tutorial?.find((q) => !q.claimed);
-  // Tân thủ: chỉ mũi tên vào chỗ cần làm theo bước hiện tại; nhận thưởng xong/không còn bước thì tắt
-  const tutCode = activeTutorial && !activeTutorial.claimable && !visiting ? activeTutorial.code : null;
-  // cây chín theo thời gian, không có lần tải vườn mới: soát lại mỗi 5 giây để mũi tên kịp chuyển sang ô chín
-  const [tutTick, setTutTick] = useState(0);
+  const {
+    story, sideQuests, activeTutorial, guide, mapMarks, lastHighlight,
+    tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
+    storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
+  } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, refreshFarm });
   // Đi-tới-rồi-làm: giữ thao tác chờ theo id, cảnh báo walkDone thì chạy (tới nơi) hoặc bỏ (người chơi tự đi chỗ khác)
   const walkSeq = useRef(0);
   const walkRuns = useRef(new Map<number, () => void>());
@@ -201,76 +177,6 @@ export default function PlayPage() {
     walkRuns.current.set(id, run);
     bridge.send({ type: "walkTo", id, ...to });
   }, [bridge]);
-  // cảnh 3D dựng lại (ready lần nữa) thì phát lại chỉ dẫn cuối, lệnh cũ gửi lúc chưa có listener đã mất
-  const lastHighlight = useRef<{ type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }>({ type: "highlight" });
-  // hết tân thủ thì cốt truyện chỉ dẫn tiếp (không chỉ khi đang thăm vườn người khác)
-  const guide = !activeTutorial && !visiting ? storyGuide(story) : {};
-  useEffect(() => {
-    if (tutCode !== "tut_harvest") return;
-    const id = setInterval(() => setTutTick((n) => n + 1), 5000);
-    return () => clearInterval(id);
-  }, [tutCode]);
-  useEffect(() => {
-    const plots = farm?.plots ?? [];
-    const now = Date.now() + (farm?.offset ?? 0);
-    // chỉ ô server đã báo chín (bảng ô mới có nút thu); tới hạn mà chưa READY thì tải lại vườn
-    if (tutCode === "tut_harvest" && !plots.some((p) => p.status === "READY") && plots.some((p) => p.status === "GROWING" && !!p.harvestDueAt && Date.parse(p.harvestDueAt) <= now))
-      void refreshFarm().catch(() => undefined);
-    const ready = (p: FarmPlotView) => p.status === "READY";
-    const pick =
-      tutCode === "tut_plant" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_care" ? plots.find((p) => p.status === "EMPTY")
-      : tutCode === "tut_harvest" ? plots.find(ready)
-      : undefined;
-    lastHighlight.current = pick ? { type: "highlight", plotIndex: pick.plotIndex } : tutCode === "tut_sell" ? { type: "highlight", npc: "tin" } : guide.npc ? { type: "highlight", npc: guide.npc } : { type: "highlight" };
-    bridge.send(lastHighlight.current);
-  }, [bridge, farm, tutCode, sceneReady, tutTick, refreshFarm, guide.npc]);
-  useEffect(() => {
-    if (!profile || !tutorial || !activeTutorial) return;
-    const signature = `${profile.username}:${activeTutorial.code}:${activeTutorial.claimable}`;
-    if (tutorialSeen.current === signature) return;
-    const first = !tutorial.some((q) => q.claimed || q.progress > 0);
-    let seen = false;
-    try { seen = localStorage.getItem(`avoria.tutorial.letter.${profile.username}`) === "1"; } catch { /* Trình duyệt có thể chặn storage. */ }
-    setTutorialIntro(first && !seen);
-    tutorialSeen.current = signature;
-    setTutorialOpen(true);
-  }, [profile, tutorial, activeTutorial]);
-
-  // Cốt truyện: NPC tự lên tiếng khi có việc mới hoặc việc đã xong, mỗi trạng thái một lần/phiên; nhường tân thủ nói trước
-  useEffect(() => {
-    if (!profile || !tutorial || activeTutorial || !story || visiting) return;
-    if (story.status !== "AVAILABLE" && story.status !== "CLAIMABLE") return;
-    const signature = `${profile.username}:${story.code}:${story.status}`;
-    if (storySeen.current === signature) return;
-    storySeen.current = signature;
-    setStoryOpen(true);
-  }, [profile, tutorial, activeTutorial, story, visiting]);
-
-  // Lên cấp: so với cấp đã báo lần trước (lưu trên máy); lần đầu chỉ ghi lại, không báo dồn lịch sử. Đợi tân thủ xong.
-  const levelKey = profile ? `avoria.levelSeen.${profile.username}` : "";
-  useEffect(() => {
-    if (!profile || guest || activeTutorial || unlock) return;
-    let seen = NaN;
-    try { seen = Number(localStorage.getItem(levelKey) ?? NaN); } catch { /* storage bị chặn thì bỏ qua báo cấp */ return; }
-    if (Number.isNaN(seen)) { try { localStorage.setItem(levelKey, String(profile.level)); } catch { /* bỏ qua */ } return; }
-    if (seen >= profile.level) return;
-    const { items, hud } = unlocksBetween(seen, profile.level);
-    if (items.length) setUnlock({ level: profile.level, items, hud });
-    else try { localStorage.setItem(levelKey, String(profile.level)); } catch { /* bỏ qua */ }
-  }, [profile, guest, activeTutorial, unlock, levelKey]);
-  const closeUnlock = () => {
-    if (!unlock) return;
-    try { localStorage.setItem(levelKey, String(unlock.level)); } catch { /* bỏ qua */ }
-    setUnlockGuide(unlock.hud);
-    setUnlock(null);
-  };
-
-  const markIntroSeen = useCallback(() => {
-    if (!profile) return;
-    try { localStorage.setItem(`avoria.tutorial.letter.${profile.username}`, "1"); } catch { /* Không chặn người chơi khi storage bị tắt. */ }
-    setTutorialIntro(false);
-  }, [profile]);
 
   useEffect(() => {
     // vừa đăng nhập xong (token còn trong bộ nhớ) thì vào luôn; chỉ F5/mở tab mới mới cần refresh bằng cookie
@@ -571,7 +477,7 @@ export default function PlayPage() {
       if (nudge) setToast(nudge);
       // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
       // Bà Tư: thoại dẫn dắt (chưa có bảng) — tạm mở Nhiệm vụ
-      if (event.npc === "tu") { setNpc(null); if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); } else setQuestOpen(true); return; }
+      if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
   }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, refreshBadges, refreshAll]);
@@ -819,7 +725,7 @@ export default function PlayPage() {
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
             setCityPoi(null);
-            if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
+            if (activeTutorial) { reopenTutorial(); }
             else setQuestOpen(true);
           }}
           onChanged={refreshAll}
