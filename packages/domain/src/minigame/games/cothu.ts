@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BOT_LEVELS, MATE, nearRepeat, searchBest, type SearchGame } from "../search";
 import type { GameResult, MinigameDefinition, Seat } from "../types";
 
 type Side = 0 | 1;
@@ -16,6 +17,9 @@ interface CothuView {
   turn: Side;
   moves: Move[];
   rules: BoardRules;
+  /** Thế đã gặp đủ repeatLimit−1 lần (đi lại là hoà), để bot né lặp khi đang hơn. */
+  seen: Record<string, number>;
+  repeatLimit: number;
 }
 
 interface CothuState {
@@ -43,7 +47,7 @@ const CothuOptsSchema = z.object({
   botDepths: z.tuple([positive, positive, positive]),
   botTrapPenalty: nonnegative,
 }).strict().transform(({ terrain, upperSetup, repeatLimit, ...settings }, ctx) => {
-  const { ratRank, elephantRank, jumpRanks, trappedRank, botDepths } = settings;
+  const { ratRank, elephantRank, jumpRanks, trappedRank } = settings;
 
   const width = terrain[0].length;
   const cells = terrain.join("");
@@ -86,7 +90,6 @@ const CothuOptsSchema = z.object({
       height: terrain.length,
       cells,
       dens,
-      winScore: Number.MAX_SAFE_INTEGER - Math.max(...botDepths),
     },
   };
 });
@@ -193,28 +196,37 @@ function evaluate(rules: BoardRules, board: readonly number[], side: Side): numb
   return score;
 }
 
-function prioritized(rules: BoardRules, moves: Move[], board: readonly number[], side: Side): Move[] {
-  const den = rules.dens[opponent(side)];
-  const priority = ({ to }: Move) => to === den ? Infinity : Math.abs(board[to]!);
-  return moves.sort((left, right) => priority(right) - priority(left));
+// ---------------- Bot: tìm nước bằng search.ts (alpha-beta + quiescence + bảng nhớ) ----------------
+interface Pos {
+  rules: BoardRules;
+  board: readonly number[];
+  side: Side;
+  /** Bên vừa đi đã vào hang của bên tới lượt: bên tới lượt thua. */
+  lost: boolean;
+  seen?: Record<string, number>;
+  repeatLimit?: number;
 }
 
-function search(rules: BoardRules, board: readonly number[], side: Side, depth: number, alpha: number, beta: number): number {
-  const moves = legalMoves(rules, board, side);
-  const first = moves.next();
-  if (first.done) return -rules.winScore - depth;
-  if (depth === 0) return evaluate(rules, board, side);
+const DEN_BONUS = 200;
 
-  let best = -Infinity;
-  for (const move of prioritized(rules, [first.value, ...moves], board, side)) {
-    if (move.to === rules.dens[opponent(side)]) return rules.winScore + depth;
-    const score = -search(rules, afterMove(board, move), opponent(side), depth - 1, -beta, -alpha);
-    best = Math.max(best, score);
-    alpha = Math.max(alpha, best);
-    if (alpha >= beta) break;
-  }
-  return best;
-}
+const SEARCH: SearchGame<Pos, Move> = {
+  moves: (p, caps) => (p.lost ? [] : [...legalMoves(p.rules, p.board, p.side)].filter((m) => !caps || p.board[m.to] !== 0)),
+  play: (p, m) => ({
+    ...p,
+    board: afterMove(p.board, m),
+    side: opponent(p.side),
+    lost: m.to === p.rules.dens[opponent(p.side)],
+  }),
+  evaluate: (p) => (p.lost ? -MATE - DEN_BONUS : evaluate(p.rules, p.board, p.side)),
+  // Hết nước đi hoặc bị vào hang đều là thua; thắng bằng vào hang được ưu tiên hơn ép hết nước
+  noMoves: (p) => -MATE - (p.lost ? DEN_BONUS : 0),
+  // Vào hang trước hết, rồi ăn quân to bằng quân nhỏ
+  orderKey: (p, m) =>
+    m.to === p.rules.dens[opponent(p.side)] ? 1e6 : p.board[m.to] ? Math.abs(p.board[m.to]!) * 10 - Math.abs(p.board[m.from]!) : 0,
+  key: (p) => positionKey(p.board, p.side),
+  id: (m) => m.from * 128 + m.to,
+  drawsByRepetition: (p) => !!p.seen && !p.lost && (p.seen[positionKey(p.board, p.side)] ?? 0) + 1 >= p.repeatLimit!,
+};
 
 export const cothuGame: MinigameDefinition<CothuState, CothuView, CothuOpts> = {
   code: "cothu",
@@ -257,28 +269,17 @@ export const cothuGame: MinigameDefinition<CothuState, CothuView, CothuOpts> = {
       rules,
       turn: state.turn,
       moves: !state.result && seat === state.turn ? [...legalMoves(rules, state.board, state.turn)] : [],
+      seen: nearRepeat(Object.fromEntries(state.seen), state.opts.repeatLimit),
+      repeatLimit: state.opts.repeatLimit,
     };
   },
   actors: (state) => state.result ? [] : [state.turn],
   result: (state) => state.result,
+  // Độ khó theo config botDepths (Admin chỉnh được), không nhiễu như bản cũ; thời gian tối đa theo mức chung
   bot(view, seat, level, rng) {
     if (seat !== view.turn || view.moves.length === 0) return null;
-    const { rules } = view;
-    const offset = Math.floor(rng() * view.moves.length);
-    const moves = prioritized(rules, [...view.moves.slice(offset), ...view.moves.slice(0, offset)], view.board, view.turn);
-    let best = -Infinity;
-    let choice: Move | null = null;
-    const depth = rules.botDepths[level - 1]! - 1;
-    const other = opponent(view.turn);
-    for (const move of moves) {
-      if (move.to === rules.dens[other]) return move;
-      const score = -search(rules, afterMove(view.board, move), other, depth, -Infinity, -best);
-      if (score > best) {
-        choice = move;
-        best = score;
-      }
-    }
-    return choice;
+    const pos: Pos = { rules: view.rules, board: view.board, side: view.turn, lost: false, seen: view.seen, repeatLimit: view.repeatLimit };
+    return searchBest(SEARCH, pos, { ms: BOT_LEVELS[level].ms, depth: view.rules.botDepths[level - 1]!, noise: 0 }, rng);
   },
   forfeit(state, seat: Seat) {
     if (state.result || (seat !== 0 && seat !== 1)) return state;

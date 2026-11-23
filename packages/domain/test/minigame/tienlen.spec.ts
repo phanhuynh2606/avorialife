@@ -213,3 +213,42 @@ describe("Tiến Lên — vòng chơi", () => {
     }
   });
 });
+
+describe("Tiến Lên — tiền chặt & tiền hạng", () => {
+  it("chặt heo đỏ: người đánh heo trả người chặt 2 phần khi vòng đóng", () => {
+    let s = deal(["2h 9s", "3s 3c 4s 4c 5s 5c Kd", "6d 7d"]);
+    s = play(s, 0, "2h");
+    s = play(s, 1, "3s 3c 4s 4c 5s 5c");
+    expect(s.chain).toMatchObject({ from: 0, to: 1, pts: 2, label: "Bị chặt heo" });
+    s = pass(s, 2);
+    s = pass(s, 0);
+    expect(s.chain).toBeNull();
+    expect(s.chops).toEqual([{ from: 0, to: 1, pts: 2, label: "Bị chặt heo" }]);
+  });
+
+  it("chặt chồng: người bị chặt sau cùng trả cả dây (heo đen 1 + 3 đôi thông 3)", () => {
+    let s = deal(["2s 9s", "3s 3c 4s 4c 5s 5c Kd", "8s 8c 8d 8h Qd"]);
+    s = play(s, 0, "2s");
+    s = play(s, 1, "3s 3c 4s 4c 5s 5c");
+    s = play(s, 2, "8s 8c 8d 8h");
+    expect(s.chain).toMatchObject({ from: 1, to: 2, pts: 4, label: "Bị chặt chồng" });
+  });
+
+  it("sổ cuối ván 3 người: tiền hạng ba → nhất 2, nhì → nhất 1; thối heo trả người về nhất", () => {
+    let s = deal(["9s", "4s 6s", "2h 7c"]);
+    s = play(s, 0, "9s");
+    const v = g.view(s, 0);
+    expect(v.over).toBe(false);
+    s = pass(s, 1);
+    s = pass(s, 2);
+    // Ghế 0 hết bài trước; ghế 1, 2 còn bài → ván 3 người chưa xong, cho ghế 1 về nhì
+    s = play(s, 1, "4s");
+    s = pass(s, 2);
+    s = play(s, 1, "6s");
+    const end = g.view(s, 0).ledger!;
+    expect(end.items).toContainEqual({ from: 2, to: 0, pts: 2, label: "Thối 1 heo đỏ" });
+    expect(end.items).toContainEqual({ from: 2, to: 0, pts: 2, label: "Tiền hạng" });
+    expect(end.items).toContainEqual({ from: 1, to: 0, pts: 1, label: "Tiền hạng" });
+    expect(end.net.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+});

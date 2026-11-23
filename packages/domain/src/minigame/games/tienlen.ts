@@ -47,7 +47,14 @@ export interface TienLenState {
   mustInclude: Card;
   toiTrang: { seat: Seat; kind: string } | null;
   log: { seat: Seat; combo: Combo | null }[];
+  /** Tiền chặt heo/hàng đã chốt (vòng đã đóng). */
+  chops: Transfer[];
+  /** Dây chặt của vòng đang mở: chặt chồng thì người bị chặt sau cùng trả cả dây. */
+  chain: Transfer | null;
 }
+
+/** 1 khoản trả "phần" giữa 2 ghế. */
+export interface Transfer { from: Seat; to: Seat; pts: number; label: string }
 
 export interface TienLenView {
   hand: Card[] | null;
@@ -62,7 +69,8 @@ export interface TienLenView {
   over: boolean;
   /** Điểm phạt cuối ván theo ghế (chỉ có khi ván kết thúc). */
   penalties: number[] | null;
-  penaltyDetail: PenaltyItem[][] | null;
+  /** Sổ trả phần cuối ván: chặt, thối/cóng, tới trắng, tiền hạng; net[i] = phần ghế i được (+) / mất (−). */
+  ledger: { items: Transfer[]; net: number[] } | null;
 }
 
 const ActionSchema = z.union([
@@ -173,6 +181,23 @@ export function thoiDetail(hand: Card[], cong: boolean): PenaltyItem[] {
 
 export const thoiPoints = (hand: Card[], cong: boolean) => thoiDetail(hand, cong).reduce((t, i) => t + i.pts, 0);
 
+const isHeo = (c: Combo) => c.cards.every((x) => rankOf(x) === TWO);
+
+/** Giá bị chặt của bộ trên bàn (cùng bảng giá thối): heo đen 1/đỏ 2 mỗi lá; hàng theo loại. */
+export function chopPrice(c: Combo): number {
+  if (isHeo(c)) return c.cards.reduce((t, x) => t + (x % 4 >= 2 ? 2 : 1), 0);
+  if (c.type === "quad") return 4;
+  return c.len === 3 ? 3 : 5 + (c.len - 4);
+}
+
+/** Tiền hạng (phần) theo BGVN: 2 người thua → nhất 2; 3 người ba → nhất 2, nhì → nhất 1; 4 người bét → nhất 2, ba → nhì 1. */
+function rankMoney(ranks: Seat[]): Transfer[] {
+  const t = (from: number, to: number, pts: number): Transfer => ({ from: ranks[from]!, to: ranks[to]!, pts, label: "Tiền hạng" });
+  if (ranks.length === 2) return [t(1, 0, 2)];
+  if (ranks.length === 3) return [t(2, 0, 2), t(1, 0, 1)];
+  return [t(3, 0, 2), t(2, 1, 1)];
+}
+
 const out = (s: TienLenState, i: Seat) =>
   s.finished.includes(i) || s.forfeited.includes(i) || s.penalized.includes(i);
 const active = (s: TienLenState) => s.hands.map((_, i) => i).filter((i) => !out(s, i));
@@ -197,6 +222,8 @@ function closeRoundIfDone(s: TienLenState) {
   if (!s.table) return;
   const contenders = active(s).filter((i) => !s.passed.includes(i) && i !== s.table!.seat);
   if (contenders.length > 0) return;
+  if (s.chain) s.chops.push(s.chain);
+  s.chain = null;
   const owner = s.table.seat;
   s.turn = active(s).includes(owner) ? owner : nextSeat(s, owner, false);
   s.table = null;
@@ -226,6 +253,8 @@ function create(seatCount: number, opts: TienLenOpts, rng: Rng): TienLenState {
     penalized: [],
     mustInclude: lowest,
     toiTrang: null,
+    chops: [],
+    chain: null,
     log: [],
   };
   if (opts.toiTrang)
@@ -265,6 +294,14 @@ function apply(state: TienLenState, seat: Seat, raw: unknown) {
   const rest = hand.filter((c) => !combo.cards.includes(c));
   s.hands[seat] = rest;
   s.mustInclude = -1;
+  // Hàng đè heo/hàng là chặt: chặt chồng thì người vừa chặt (nay bị chặt) gánh cả dây cũ
+  const prev = s.table;
+  if (prev && isBomb(combo) && (isHeo(prev.combo) || isBomb(prev.combo))) {
+    const carried = s.chain && s.chain.to === prev.seat ? s.chain.pts : 0;
+    if (s.chain && !carried) s.chops.push(s.chain);
+    s.chain = { from: prev.seat, to: seat, pts: carried + chopPrice(prev.combo), label: isHeo(prev.combo) ? "Bị chặt heo" : "Bị chặt hàng" };
+    if (carried) s.chain.label = "Bị chặt chồng";
+  }
   s.table = { seat, combo };
   s.log.push({ seat, combo });
   if (rest.length === 0) {
@@ -293,6 +330,23 @@ const penaltyDetail = (s: TienLenState): PenaltyItem[][] =>
   );
 const penalties = (s: TienLenState) => penaltyDetail(s).map((items) => items.reduce((t, x) => t + x.pts, 0));
 
+/** Sổ trả phần cuối ván. Thối/cóng và tới trắng trả cho người về nhất. */
+function ledger(s: TienLenState): { items: Transfer[]; net: number[] } {
+  const res = result(s)!;
+  const winner = res.winners[0]!;
+  const items: Transfer[] = [...s.chops, ...(s.chain ? [s.chain] : [])];
+  penaltyDetail(s).forEach((list, seat) => {
+    for (const x of list) if (seat !== winner) items.push({ from: seat, to: winner, pts: x.pts, label: x.label });
+  });
+  if (!s.toiTrang) items.push(...rankMoney(res.ranks!));
+  const net = s.hands.map(() => 0);
+  for (const x of items) {
+    net[x.from]! -= x.pts;
+    net[x.to]! += x.pts;
+  }
+  return { items, net };
+}
+
 function result(s: TienLenState): GameResult | null {
   if (s.toiTrang) {
     const others = s.hands.map((_, i) => i).filter((i) => i !== s.toiTrang!.seat);
@@ -319,7 +373,7 @@ function view(s: TienLenState, seat: Seat | null): TienLenView {
     last: s.log[s.log.length - 1] ?? null,
     over: isOver(s),
     penalties: isOver(s) ? penalties(s) : null,
-    penaltyDetail: isOver(s) ? penaltyDetail(s) : null,
+    ledger: isOver(s) ? ledger(s) : null,
   };
 }
 

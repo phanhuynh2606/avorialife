@@ -15,7 +15,7 @@ interface TienLenView {
   toiTrang: { seat: number; kind: string } | null;
   over: boolean;
   penalties: number[] | null;
-  penaltyDetail: { label: string; pts: number }[][] | null;
+  ledger: { items: { from: number; to: number; pts: number; label: string }[]; net: number[] } | null;
 }
 
 export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, act }: BoardProps<TienLenView>) {
@@ -43,16 +43,19 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
       </ul>
       <div className="mg-table">
         {v.toiTrang && <p>🎉 {name(v.toiTrang.seat)} tới trắng: {v.toiTrang.kind}!</p>}
-        {v.penaltyDetail?.some((items) => items.length) && (
-          <ul className="mg-penalties">
-            {v.penaltyDetail.map((items, s) =>
-              items.length ? (
-                <li key={s}>
-                  <b>{name(s)}</b> trả {v.penalties![s]} phần: {items.map((i) => `${i.label} ${i.pts}`).join(" · ")}
+        {v.ledger && v.ledger.items.length > 0 && (
+          <div className="mg-penalties">
+            <p>
+              {v.ledger.net.map((n, s) => `${name(s)} ${n > 0 ? "+" : ""}${n}`).join(" · ")} phần
+            </p>
+            <ul>
+              {v.ledger.items.map((x, k) => (
+                <li key={k}>
+                  {name(x.from)} → {name(x.to)}: {x.label} {x.pts}
                 </li>
-              ) : null,
-            )}
-          </ul>
+              ))}
+            </ul>
+          </div>
         )}
         {v.table ? (
           <>
