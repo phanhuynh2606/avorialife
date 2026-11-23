@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CardBackStack, PlayingCard, cardLabel, randomCardBack } from "../PlayingCard";
+import { CardBackStack, PlayingCard, cardLabel, pickCardBack } from "../PlayingCard";
 import type { BoardProps } from "./types";
 
 interface TienLenView {
@@ -17,14 +17,13 @@ interface TienLenView {
   penalties: number[] | null;
 }
 
-export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: BoardProps<TienLenView>) {
+export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, act }: BoardProps<TienLenView>) {
   const [picked, setPicked] = useState<number[]>([]);
   // Bàn đổi (người khác vừa đánh) thì bỏ chọn để tránh gửi lá đã không còn hợp lệ
   useEffect(() => setPicked([]), [v.table?.combo.cards.join(), v.hand?.length]);
   const name = (s: number) => seats[s]?.name ?? `Ghế ${s + 1}`;
   const toggle = (c: number) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
-  // Bàn mount lại mỗi ván nên chọn 1 mặt sau cho cả ván
-  const [backSrc] = useState(() => randomCardBack());
+  const backSrc = pickCardBack(tableId);
   const [fourColor, setFourColor] = useFourColor();
 
   return (

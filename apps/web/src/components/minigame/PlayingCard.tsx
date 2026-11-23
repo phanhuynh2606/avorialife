@@ -12,8 +12,15 @@ export const CARD_BACKS = [
   { id: "jade", name: "Xanh Ngọc Cố Đô", src: "/minigames/cards/back-jade.webp" },
 ] as const;
 
-/** Chọn 1 mặt sau cho cả ván: mọi lá úp trong ván dùng chung 1 mẫu để không lộ bài qua mặt sau. */
-export const randomCardBack = (rng: () => number = Math.random) => CARD_BACKS[Math.floor(rng() * CARD_BACKS.length)]!.src;
+/**
+ * Chọn mặt sau theo hạt giống (vd. mã bàn): mọi lá úp dùng chung 1 mẫu để không lộ bài qua mặt sau,
+ * tải lại trang hay người khác cùng bàn đều ra cùng mẫu.
+ */
+export function pickCardBack(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return CARD_BACKS[Math.abs(h) % CARD_BACKS.length]!.src;
+}
 
 export const cardLabel = (c: number) => `${CARD_RANKS[Math.floor(c / 4)]}${CARD_SUITS[c % 4]}`;
 

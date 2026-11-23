@@ -304,6 +304,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
         Board ? (
           <Board
             view={t.view}
+            tableId={t.id}
             mySeat={t.mySeat}
             seats={t.seatList}
             canAct={canAct}
