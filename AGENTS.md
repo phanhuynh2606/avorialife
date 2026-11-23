@@ -101,6 +101,42 @@ Create only packages with a real boundary or consumer; avoid empty scaffolding.
 - Do not suppress errors globally to make a build pass.
 - Keep modules cohesive and comments focused on non-obvious invariants/security.
 
+## 6a. Code organization
+
+Goal: anyone can guess where a symbol lives without searching. Split by reason, not by habit.
+
+**Placement**
+
+| What | Where |
+|---|---|
+| Gameplay numbers (price, duration, XP, rates, unlocks) | `packages/game-config` only |
+| Constant used by 1 file | Top of that file, `SCREAMING_CASE` |
+| Constant shared by ≥2 files of a feature | `<feature>/constants.ts` |
+| Constant shared across features of an app | `src/constants/<topic>.ts` |
+| React hook used by ≥2 components | `<feature>/use-xxx.ts` (or `src/hooks/use-xxx.ts` when cross-feature) |
+| Hook used by 1 component | Same file, below the component |
+| Pure helper (no React/IO) shared by ≥2 files | `<feature>/utils.ts` or `src/lib/<topic>.ts` |
+| Types shared by ≥2 files | `<feature>/types.ts` |
+| Generated code | `*.generated.ts`, never hand-edited, header names the generator |
+
+Do not create empty `constants/`, `hooks/`, `utils/` folders or one-line wrapper files "for later".
+
+**Folder layout per workspace**
+
+- `apps/web/src`: `app/` routes only compose; `components/<feature>/` (e.g. `minigame/`, `farm/`, `city/`); shared bits in `components/ui/`, `hooks/`, `lib/`, `constants/`.
+- `apps/admin/src`: same as web (`app/`, `components/<feature>/`, `lib/`, `constants/`).
+- `apps/api/src/modules/<module>/`: `<module>.module|controller|service.ts`, `dto/`, `repositories/`, `guards/` as needed; cross-module helpers in `common/`.
+- `apps/realtime/src`: one folder per gateway feature (`zone/`, `chat/`, `minigame/`), `server.ts` only wires them.
+- `packages/game-client/src/<area>/` (`city/`, `farm/`, `avatar/`, `vehicles/`, `hanoi/`…): components, `use-*.ts`, `constants.ts`, pure `*.ts` helpers; package `index.ts` re-exports the public API.
+- `packages/domain/src/<module>/` once a module has >1 file; `packages/game-config/src/<domain>.ts` per config domain.
+
+**Files**
+
+- React component files: `PascalCase.tsx`; everything else: `kebab-case.ts` (Next.js route files keep framework names).
+- One main responsibility per file; aim ≤ 500 lines. Over 800 lines must be split when the file is next touched (split by responsibility: data/constants, hooks, sub-components).
+- Import from a package's public entry (`@avoria/xxx`), never `@avoria/xxx/src/...`. Within a package use relative imports; no barrel files inside feature folders except the package `index.ts`.
+- Remove dead code in the same change that replaces it (old components, schemas, assets, tests). Lab/prototype pages live under `app/lab/` and must not be the only consumer keeping old code alive.
+
 ## 7. Database and migrations
 
 - PostgreSQL is the durable source of truth.
