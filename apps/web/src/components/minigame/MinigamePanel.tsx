@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
 import { GamePanel } from "../ui";
+import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
+import { QuickRules } from "./QuickRules";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
@@ -258,6 +260,11 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
   const canAct = t.status === "playing" && t.mySeat !== null && t.actors.includes(t.mySeat);
   const left = t.deadline ? Math.max(0, Math.ceil((t.deadline - now) / 1000)) : null;
   const r = t.result;
+  // Khán giả ngồi được ghế trống khi bàn chờ, hoặc thế chỗ Bot khi đang chơi (bàn Bot luôn là Chơi vui)
+  const sitTarget = (i: number) =>
+    t.mySeat === null &&
+    ((t.status === "waiting" && t.seatList[i]?.kind === "empty") || (t.status === "playing" && t.seatList[i]?.kind === "bot"));
+  const canSit = t.seatList.some((_, i) => sitTarget(i));
   const seatName = (i: number) => {
     const s = t.seatList[i];
     return s && s.kind !== "empty" ? s.name : `Ghế ${i + 1}`;
@@ -271,8 +278,14 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
         <span className={`mg-badge eco-${t.economy}`}>{economyName(t.economy, t.stake)}</span>
         <small>Mã bàn #{t.code}</small>
         {left !== null && t.status === "playing" && <span className={`mg-clock${left <= 5 ? " low" : ""}`}>⏱ {left}s</span>}
+        <QuickRules game={t.game} />
       </header>
       {t.notice && <p className="mg-alert">{t.notice}</p>}
+      {t.mySeat === null && (
+        <p className="mg-watching" role="status">
+          👀 Đang xem{canSit ? " · bấm 🪑 Ngồi vào ghế để vào chơi" : ""}
+        </p>
+      )}
 
       <ol className="mg-seats">
         {t.seatList.map((s, i) => (
@@ -291,9 +304,9 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
                 ✕
               </button>
             )}
-            {t.mySeat === null && t.status === "waiting" && s.kind === "empty" && (
+            {sitTarget(i) && (
               <button className="gpn-btn sm" type="button" onClick={() => void call("MINIGAME_CMD", { cmd: "sit", seat: i })}>
-                Ngồi
+                {s.kind === "bot" ? "🪑 Ngồi thế Bot" : "🪑 Ngồi vào ghế"}
               </button>
             )}
           </li>
@@ -305,6 +318,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
           <Board
             view={t.view}
             tableId={t.id}
+            hints={hintsAllowed(t.seatList)}
             mySeat={t.mySeat}
             seats={t.seatList}
             canAct={canAct}

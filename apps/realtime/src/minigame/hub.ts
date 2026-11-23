@@ -361,12 +361,20 @@ export class MinigameHub {
   async cmd(playerId: string, intent: CmdIntent): Promise<void> {
     const table = this.requireTable(playerId);
     if (intent.cmd === "sit") {
-      this.requireWaiting(table);
       const player = table.spectators.get(playerId);
       if (!player) throw new HubError("ALREADY_SEATED", "Bạn đã có ghế");
-      const seat = this.emptySeat(table, intent.seat);
-      table.seats[seat] = player;
-      table.spectators.delete(playerId);
+      if (table.status === "playing") {
+        // Giữa ván chỉ thế chỗ Bot: bàn có Bot luôn là Chơi vui nên không đụng tới Xu
+        if (intent.seat === undefined || table.seats[intent.seat]?.kind !== "bot")
+          throw new HubError("SEAT_TAKEN", "Chỉ ngồi thế được ghế Bot khi ván đang chơi");
+        table.seats[intent.seat] = player;
+        table.spectators.delete(playerId);
+        this.scheduleActors(table);
+      } else {
+        this.requireWaiting(table);
+        table.seats[this.emptySeat(table, intent.seat)] = player;
+        table.spectators.delete(playerId);
+      }
     } else {
       if (table.hostId !== playerId)
         throw new HubError("NOT_HOST", "Chỉ chủ bàn có thể dùng lệnh này");
@@ -756,7 +764,8 @@ export class MinigameHub {
       .catch(() => local())
       .then((action) => {
         // Trong lúc bot nghĩ, ván có thể đã đổi (bỏ cuộc, hết bàn): bỏ nước đã cũ
-        if (table.match !== match || match.state !== state || match.result) return;
+        // Hoặc người thật vừa ngồi thế ghế Bot thì nước bot không còn được đi
+        if (table.match !== match || match.state !== state || match.result || table.seats[index]?.kind !== "bot") return;
         this.applyAuto(table, index, action);
       });
   }

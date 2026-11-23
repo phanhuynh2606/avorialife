@@ -195,6 +195,23 @@ describe("MinigameHub", () => {
     expect(views.get(host.playerId)).toMatchObject({ status: "ended" });
   });
 
+  it("khán giả thế chỗ ghế Bot giữa ván; ghế người thật thì không được", async () => {
+    const { tableId } = await hub.create(host, createIntent);
+    await hub.cmd(host.playerId, { cmd: "addBot" });
+    await hub.cmd(host.playerId, start);
+    await hub.join(watcher, { tableId, spectate: true });
+    expect(views.get(watcher.playerId)).toMatchObject({ mySeat: null });
+    await expect(hub.cmd(watcher.playerId, { cmd: "sit", seat: 0 })).rejects.toMatchObject({ code: "SEAT_TAKEN" });
+    hub.act(host.playerId, { turn: views.get(host.playerId)!.turn, action: "count" });
+    await hub.cmd(watcher.playerId, { cmd: "sit", seat: 1 });
+    expect(views.get(watcher.playerId)).toMatchObject({ mySeat: 1, seatList: [{ kind: "human" }, { kind: "human" }] });
+    // Bot đã bị thay: hết giờ chờ bot cũng không tự đi thay người mới ngồi
+    await vi.advanceTimersByTimeAsync(config.runtime.botDelayMs[1]);
+    expect(views.get(watcher.playerId)?.view).toEqual({ seat: 1, count: 1 });
+    hub.act(watcher.playerId, { turn: views.get(watcher.playerId)!.turn, action: "count" });
+    expect(views.get(watcher.playerId)?.view).toEqual({ seat: 1, count: 2 });
+  });
+
   it("reconnect giữ ghế và gửi state ngay", async () => {
     const tableId = await withGuest();
     await hub.cmd(host.playerId, start);

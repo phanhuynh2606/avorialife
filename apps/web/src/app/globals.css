@@ -4838,3 +4838,6 @@ button.pc-card:disabled { cursor: default; }
   .mg-hand.mine .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.3); }
 }
 .mg-penalties { list-style: none; padding: 0; margin: 0 0 6px; font-size: 13px; display: grid; gap: 2px; }
+.mg-watching { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: #e8f1ff; color: #1f3d6b; font-weight: 700; font-size: 13px; }
+.mg-rules-tabs { margin-bottom: 8px; }
+.mg-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
