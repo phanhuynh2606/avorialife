@@ -219,6 +219,31 @@ function apply(state: CoTuongState, seat: Seat, raw: unknown) {
 // ---------------- Bot: điểm quân + vị trí, tìm nước bằng search.ts ----------------
 const VALUE: Record<string, number> = { K: 0, A: 200, E: 200, H: 400, R: 900, C: 450, P: 100 };
 
+// Bảng điểm vị trí nhìn từ phía Đỏ (hàng 0 = đáy Đen, hàng 9 = đáy Đỏ); Sĩ, Tượng, Tướng không cần bảng
+const PST: Record<string, number[]> = {
+  // Tốt qua sông áp sát cung tướng địch rất mạnh, tốt chưa qua sông gần như vô dụng
+  P: [
+    0, 3, 6, 9, 12, 9, 6, 3, 0, 18, 36, 56, 80, 120, 80, 56, 36, 18, 14, 26, 42, 60, 80, 60, 42, 26, 14, 10, 20, 30, 34,
+    40, 34, 30, 20, 10, 6, 12, 18, 18, 20, 18, 18, 12, 6, 2, 0, 8, 0, 8, 0, 8, 0, 2, 0, 0, -2, 0, 4, 0, -2, 0, 0, ...Array(27).fill(0),
+  ],
+  H: [
+    4, 8, 16, 12, 4, 12, 16, 8, 4, 4, 10, 28, 16, 8, 16, 28, 10, 4, 12, 14, 16, 20, 18, 20, 16, 14, 12, 8, 24, 18, 24, 20,
+    24, 18, 24, 8, 6, 16, 14, 18, 16, 18, 14, 16, 6, 4, 12, 16, 14, 12, 14, 16, 12, 4, 2, 6, 8, 6, 10, 6, 8, 6, 2, 4, 2, 8,
+    8, 4, 8, 8, 2, 4, 0, 2, 4, 4, -2, 4, 4, 2, 0, 0, -4, 0, 0, 0, 0, 0, -4, 0,
+  ],
+  R: [
+    14, 14, 12, 18, 16, 18, 12, 14, 14, 16, 20, 18, 24, 26, 24, 18, 20, 16, 12, 12, 12, 18, 18, 18, 12, 12, 12, 12, 18, 16,
+    22, 22, 22, 16, 18, 12, 12, 14, 12, 18, 18, 18, 12, 14, 12, 12, 16, 14, 20, 20, 20, 14, 16, 12, 6, 10, 8, 14, 14, 14, 8,
+    10, 6, 4, 8, 6, 14, 12, 14, 6, 8, 4, 8, 4, 8, 16, 8, 16, 8, 4, 8, -2, 10, 6, 14, 12, 14, 6, 10, -2,
+  ],
+  // Pháo đầu (trung lộ) mạnh ở khai cuộc, pháo tụt sâu vào đáy địch dễ bị bắt
+  C: [
+    6, 4, 0, -10, -12, -10, 0, 4, 6, 2, 2, 0, -4, -14, -4, 0, 2, 2, 2, 2, 0, -10, -8, -10, 0, 2, 2, 0, 0, -2, 4, 10, 4, -2,
+    0, 0, 0, 0, 0, 2, 8, 2, 0, 0, 0, -2, 0, 4, 2, 6, 2, 4, 0, -2, 0, 0, 0, 2, 4, 2, 0, 0, 0, 4, 0, 8, 6, 10, 6, 8, 0, 4, 0,
+    2, 4, 6, 6, 6, 4, 2, 0, 0, 0, 2, 6, 6, 6, 2, 0, 0,
+  ],
+};
+
 function evaluate(b: Board, side: Seat): number {
   let score = 0;
   for (let i = 0; i < b.length; i++) {
@@ -226,10 +251,8 @@ function evaluate(b: Board, side: Seat): number {
     if (!p) continue;
     const s = sideOf(p);
     const [r, c] = rc(i);
-    let v = VALUE[kind(p)]!;
-    // Tốt qua sông mạnh gấp đôi, càng gần cung tướng địch càng tốt; mã/pháo ưu tiên trung lộ
-    if (kind(p) === "P" && !ownHalf(s, r)) v += 100 + (s === 0 ? 9 - r : r) * 5 - Math.abs(c - 4) * 5;
-    if (kind(p) === "H" || kind(p) === "C") v += 12 - Math.abs(c - 4) * 3;
+    // Đen soi gương theo hàng để dùng chung bảng của Đỏ
+    const v = VALUE[kind(p)]! + (PST[kind(p)]?.[s === 0 ? i : at(H - 1 - r, c)] ?? 0);
     score += s === side ? v : -v;
   }
   return score;
@@ -248,6 +271,9 @@ const SEARCH: SearchGame<Pos, Move> = {
   noMoves: () => -MATE,
   // MVV-LVA: ăn quân giá trị cao bằng quân rẻ trước
   orderKey: (p, m) => (p.b[m.to] ? VALUE[kind(p.b[m.to]!)]! * 10 - VALUE[kind(p.b[m.from]!)]! : -1),
+  key: (p) => key(p.b, p.side),
+  id: (m) => m.from * 90 + m.to,
+  inCheck: (p) => inCheck(p.b, p.side),
 };
 
 export function bestMove(b: Board, side: Seat, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {

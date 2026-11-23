@@ -247,22 +247,60 @@ function apply(state: CoVuaState, seat: Seat, raw: unknown) {
   return { ok: true as const, state: s };
 }
 
-// ---------------- Bot: điểm quân + vị trí đơn giản, tìm nước bằng search.ts ----------------
+// ---------------- Bot: điểm quân + bảng điểm vị trí (PST), tìm nước bằng search.ts ----------------
 const VALUE: Record<string, number> = { K: 0, Q: 900, R: 500, B: 330, N: 320, P: 100 };
 
+// Bảng điểm vị trí kiểu "Simplified Evaluation Function", nhìn từ phía Trắng, hàng 0 = hàng 8
+const PST: Record<string, number[]> = {
+  P: [
+    0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5,
+    0, 0, 0, 20, 20, 0, 0, 0, 5, -5, -10, 0, 0, -10, -5, 5, 5, 10, 10, -20, -20, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0,
+  ],
+  N: [
+    -50, -40, -30, -30, -30, -30, -40, -50, -40, -20, 0, 0, 0, 0, -20, -40, -30, 0, 10, 15, 15, 10, 0, -30, -30, 5, 15, 20,
+    20, 15, 5, -30, -30, 0, 15, 20, 20, 15, 0, -30, -30, 5, 10, 15, 15, 10, 5, -30, -40, -20, 0, 5, 5, 0, -20, -40, -50,
+    -40, -30, -30, -30, -30, -40, -50,
+  ],
+  B: [
+    -20, -10, -10, -10, -10, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 10, 10, 5, 0, -10, -10, 5, 5, 10, 10, 5,
+    5, -10, -10, 0, 10, 10, 10, 10, 0, -10, -10, 10, 10, 10, 10, 10, 10, -10, -10, 5, 0, 0, 0, 0, 5, -10, -20, -10, -10,
+    -10, -10, -10, -10, -20,
+  ],
+  R: [
+    0, 0, 0, 0, 0, 0, 0, 0, 5, 10, 10, 10, 10, 10, 10, 5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0,
+    0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, 0, 0, 0, 5, 5, 0, 0, 0,
+  ],
+  Q: [
+    -20, -10, -10, -5, -5, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 5, 5, 5, 0, -10, -5, 0, 5, 5, 5, 5, 0, -5,
+    0, 0, 5, 5, 5, 5, 0, -5, -10, 5, 5, 5, 5, 5, 0, -10, -10, 0, 5, 0, 0, 0, 0, -10, -20, -10, -10, -5, -5, -10, -10, -20,
+  ],
+  K: [
+    -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30,
+    -30, -40, -40, -50, -50, -40, -40, -30, -20, -30, -30, -40, -40, -30, -30, -20, -10, -20, -20, -20, -20, -20, -20, -10,
+    20, 20, 0, 0, 0, 0, 20, 20, 20, 30, 10, 0, 0, 10, 30, 20,
+  ],
+};
+// Tàn cuộc vua phải ra giữa bàn
+const KING_END = [
+  -50, -40, -30, -20, -20, -30, -40, -50, -30, -20, -10, 0, 0, -10, -20, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -10,
+  30, 40, 40, 30, -10, -30, -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -30, 0, 0, 0, 0,
+  -30, -30, -50, -30, -30, -30, -30, -30, -30, -50,
+];
+
 function evaluate(p: Pos): number {
+  // Tàn cuộc: hết hậu hoặc mỗi bên còn ít quân lớn
+  let heavy = 0;
+  for (const x of p.b) if (x && up(x) !== "P" && up(x) !== "K") heavy += VALUE[up(x)]!;
+  const endgame = heavy <= 2600 || !p.b.some((x) => x && up(x) === "Q");
   let score = 0;
   for (let i = 0; i < 64; i++) {
     const x = p.b[i];
     if (!x) continue;
     const s = sideOf(x);
-    const r = Math.floor(i / 8);
-    const c = i % 8;
-    const centre = 3.5 - Math.max(Math.abs(r - 3.5), Math.abs(c - 3.5));
-    let v = VALUE[up(x)]!;
-    // Tốt càng tiến càng quý; mã/tượng ưu tiên trung tâm
-    if (up(x) === "P") v += (s === 0 ? 6 - r : r - 1) * 8;
-    if (up(x) === "N" || up(x) === "B") v += centre * 8;
+    // Đen soi gương theo hàng để dùng chung bảng của Trắng
+    const sq = s === 0 ? i : (7 - Math.floor(i / 8)) * 8 + (i % 8);
+    const k = up(x);
+    const v = VALUE[k]! + (k === "K" && endgame ? KING_END[sq]! : PST[k]![sq]!);
     score += s === p.side ? v : -v;
   }
   return score;
@@ -274,6 +312,9 @@ const SEARCH: SearchGame<Pos, Move> = {
   evaluate,
   noMoves: (p) => (inCheck(p) ? -MATE : 0),
   orderKey: (p, m) => (p.b[m.to] ? VALUE[up(p.b[m.to]!)]! * 10 - VALUE[up(p.b[m.from]!)]! : 0) + (m.promo === "Q" ? 800 : 0),
+  key,
+  id: (m) => m.from * 64 + m.to + (m.promo ? PROMOS.indexOf(m.promo) * 4096 + 4096 : 0),
+  inCheck,
 };
 
 export function bestMove(p: Pos, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {

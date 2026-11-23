@@ -9,6 +9,12 @@ export interface SearchGame<P, M> {
   noMoves(p: P): number;
   /** Điểm thô để xếp nước: ăn quân to bằng quân nhỏ trước giúp cắt tỉa sớm. */
   orderKey?(p: P, m: M): number;
+  /** Khoá thế cờ (gồm bên đi) cho bảng nhớ; không có thì không dùng bảng nhớ. */
+  key?(p: P): string;
+  /** Số định danh nước đi, để nhớ nước gây cắt tỉa (killer/history). */
+  id?(m: M): number;
+  /** Bị chiếu thì đào thêm 1 nước để không bỏ sót chiếu bí. */
+  inCheck?(p: P): boolean;
 }
 
 export interface SearchLevel {
@@ -21,6 +27,12 @@ export interface SearchLevel {
 export const MATE = 100_000;
 const TIMEOUT = new Error("search-timeout");
 const QUIESCE_DEPTH = 4;
+const MAX_EXT = 4;
+// Giới hạn bảng nhớ để 1 nước tìm không ngốn RAM server
+const TT_MAX = 200_000;
+
+type Bound = 0 | 1 | 2; // 0 đúng, 1 cận dưới (cắt beta), 2 cận trên (không vượt alpha)
+interface Entry<M> { depth: number; score: number; bound: Bound; best: M | undefined }
 
 /** Tìm nước tốt nhất: đào sâu dần, hết giờ thì giữ kết quả độ sâu đã xong. */
 export function searchBest<P, M>(
@@ -32,14 +44,34 @@ export function searchBest<P, M>(
 ): M {
   const deadline = now() + level.ms;
   let nodes = 0;
-  const order = (p: P, ms: M[]) =>
-    g.orderKey ? ms.map((m) => ({ m, k: g.orderKey!(p, m) })).sort((a, b) => b.k - a.k).map((x) => x.m) : ms;
+  const tt = new Map<string, Entry<M>>();
+  const killers: (M | undefined)[][] = [];
+  const history = new Map<number, number>();
+  const same = (a: M | undefined, b: M) => a !== undefined && g.id !== undefined && g.id(a) === g.id(b);
+
+  /** Thứ tự: nước của bảng nhớ → ăn quân (MVV-LVA) → killer → history. */
+  const order = (p: P, ms: M[], ply: number, hint?: M) => {
+    const k = killers[ply] ?? [];
+    return ms
+      .map((m) => {
+        let s = g.orderKey ? g.orderKey(p, m) : 0;
+        if (same(hint, m)) s += 1e9;
+        else if (s <= 0) {
+          if (same(k[0], m)) s = 5e5;
+          else if (same(k[1], m)) s = 4e5;
+          else if (g.id) s = (history.get(g.id(m)) ?? 0) - 1e6;
+        }
+        return { m, s };
+      })
+      .sort((a, b) => b.s - a.s)
+      .map((x) => x.m);
+  };
 
   const quiesce = (p: P, alpha: number, beta: number, depth: number): number => {
     const stand = g.evaluate(p);
     if (stand >= beta || depth <= 0) return stand;
     if (stand > alpha) alpha = stand;
-    for (const m of order(p, g.moves(p, true))) {
+    for (const m of order(p, g.moves(p, true), 0)) {
       const v = -quiesce(g.play(p, m), -beta, -alpha, depth - 1);
       if (v >= beta) return v;
       if (v > alpha) alpha = v;
@@ -47,26 +79,53 @@ export function searchBest<P, M>(
     return alpha;
   };
 
-  const negamax = (p: P, depth: number, alpha: number, beta: number): number => {
+  const negamax = (p: P, depth: number, alpha: number, beta: number, ply: number, ext: number): number => {
     if ((++nodes & 255) === 0 && now() > deadline) throw TIMEOUT;
-    if (depth === 0) return quiesce(p, alpha, beta, QUIESCE_DEPTH);
-    const ms = order(p, g.moves(p, false));
+    const check = !!g.inCheck?.(p);
+    if (check && ext < MAX_EXT) {
+      depth++;
+      ext++;
+    }
+    if (depth <= 0) return quiesce(p, alpha, beta, QUIESCE_DEPTH);
+    const key = g.key?.(p);
+    const hit = key === undefined ? undefined : tt.get(key);
+    // Điểm chiếu bí phụ thuộc độ sâu nên không lấy từ bảng nhớ để tránh chọn sai đường chiếu bí
+    if (hit && hit.depth >= depth && Math.abs(hit.score) < MATE / 2) {
+      if (hit.bound === 0) return hit.score;
+      if (hit.bound === 1 && hit.score >= beta) return hit.score;
+      if (hit.bound === 2 && hit.score <= alpha) return hit.score;
+    }
+    const ms = order(p, g.moves(p, false), ply, hit?.best);
     if (ms.length === 0) {
       const end = g.noMoves(p);
       // Trừ thêm độ sâu còn lại để bên thắng ưu tiên chiếu bí sớm hơn
       return end < 0 ? end - depth : end;
     }
+    const alpha0 = alpha;
     let best = -Infinity;
+    let bestMove: M | undefined;
     for (const m of ms) {
-      const v = -negamax(g.play(p, m), depth - 1, -beta, -alpha);
-      if (v > best) best = v;
+      const v = -negamax(g.play(p, m), depth - 1, -beta, -alpha, ply + 1, ext);
+      if (v > best) {
+        best = v;
+        bestMove = m;
+      }
       if (v > alpha) alpha = v;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        if (g.id && !(g.orderKey && g.orderKey(p, m) > 0)) {
+          const k = (killers[ply] ??= []);
+          if (!same(k[0], m)) killers[ply] = [m, k[0]];
+          history.set(g.id(m), (history.get(g.id(m)) ?? 0) + depth * depth);
+        }
+        break;
+      }
     }
+    if (key !== undefined && (tt.size < TT_MAX || tt.has(key)))
+      tt.set(key, { depth, score: best, bound: best >= beta ? 1 : best <= alpha0 ? 2 : 0, best: bestMove });
     return best;
   };
 
-  const rootMoves = order(root, g.moves(root, false));
+  const rootMoves = order(root, g.moves(root, false), 0);
   let best: M = rootMoves[0]!;
   for (let depth = 1; depth <= level.depth; depth++) {
     try {
@@ -75,7 +134,7 @@ export function searchBest<P, M>(
       for (const m of [best, ...rootMoves.filter((x) => x !== best)]) {
         // Có nhiễu thì cần điểm thật của từng nước (cửa sổ đầy đủ): cắt tỉa chỉ trả cận, cộng nhiễu sẽ sai thứ tự
         const window = level.noise ? Infinity : -alpha;
-        const v = -negamax(g.play(root, m), depth - 1, -Infinity, window) + (rng() - 0.5) * level.noise;
+        const v = -negamax(g.play(root, m), depth - 1, -Infinity, window, 1, 0) + (rng() - 0.5) * level.noise;
         if (v > alpha) {
           alpha = v;
           pick = m;
@@ -93,5 +152,6 @@ export function searchBest<P, M>(
 export const BOT_LEVELS: Record<BotLevel, SearchLevel> = {
   1: { depth: 1, ms: 200, noise: 120 },
   2: { depth: 2, ms: 500, noise: 30 },
-  3: { depth: 4, ms: 1000, noise: 0 },
+  // Khó: có bảng nhớ + killer nên sâu 6 vẫn trong 2 giây; hết giờ thì giữ độ sâu đã xong
+  3: { depth: 6, ms: 2000, noise: 0 },
 };
