@@ -1,0 +1,90 @@
+import { MINIGAME_CONFIG, resolveTableRules } from "@avoria/game-config";
+import { describe, expect, it } from "vitest";
+
+import { canguaGame as game, legalMoves, type CaNguaState } from "../../src/minigame/games/cangua";
+import { playToEnd, seededRng } from "../../src/minigame/testing";
+
+const cfg = MINIGAME_CONFIG.games.cangua;
+const preset = (key: string) => game.parseOpts(resolveTableRules(cfg, "free_chips", key).opts);
+
+/** Ván 2 ghế, ghế 0 đang ở pha đi với xúc xắc cho trước. */
+function at(dice: number[], horses: number[][], key = "truyen_thong", extra: Record<string, unknown> = {}): CaNguaState {
+  const s = game.create(2, { ...preset(key), ...extra }, () => 0);
+  return { ...s, horses, turn: 0, phase: "move", dice, used: [] };
+}
+const off = [-1, -1, -1, -1];
+const tos = (s: CaNguaState) => legalMoves(s).map((m) => m.to);
+
+describe("Cờ Cá Ngựa", () => {
+  it("2 preset parse được, mặc định Truyền thống 1 xúc xắc", () => {
+    expect(resolveTableRules(cfg, "xu_reward").preset).toBe("truyen_thong");
+    expect(preset("truyen_thong")).toMatchObject({ dice: 1, homeRule: "vn", fun: false });
+    expect(preset("vui_nhon")).toMatchObject({ dice: 2, homeRule: "thru", fun: true });
+  });
+
+  it("1 xúc xắc: chỉ ra 6 mới xuất quân; exit1 16 cho ra cả 1", () => {
+    expect(tos(at([5], [off, off]))).toEqual([]);
+    expect(tos(at([6], [off, off]))).toEqual([0]);
+    expect(tos(at([1], [off, off], "truyen_thong", { exit1: "16" }))).toEqual([0]);
+  });
+
+  it("đứng trúng ngựa địch thì đá về chuồng", () => {
+    // Ghế 1 màu 2: tiến độ 26 của nó = ô 54 = tiến độ 54 của ghế 0
+    const s = at([4], [[50, -1, -1, -1], [26, -1, -1, -1]]);
+    const m = legalMoves(s).find((x) => x.to === 54)!;
+    expect(m.kick).toEqual({ seat: 1, horse: 0 });
+    const r = game.apply(s, 0, { type: "move", i: legalMoves(s).findIndex((x) => x.to === 54) }, () => 0);
+    expect(r.ok && r.state.horses[1]![0]).toBe(-1);
+  });
+
+  it("cấm nhảy qua đầu ngựa khác", () => {
+    const s = at([5], [[10, 12, -1, -1], off]);
+    expect(tos(s)).not.toContain(15);
+    expect(tos(s)).toContain(17);
+  });
+
+  it("luật vn: phải dừng đúng cửa, ra n lên bậc n, bậc k lên k+1", () => {
+    // ra 6 chỉ còn nước xuất quân, ngựa 52 không được vượt cửa
+    expect(tos(at([6], [[52, -1, -1, -1], off]))).toEqual([0]);
+    expect(tos(at([3], [[52, -1, -1, -1], off]))).toEqual([55]);
+    expect(tos(at([4], [[55, -1, -1, -1], off]))).toEqual([59]);
+    expect(tos(at([5], [[59, -1, -1, -1], off]))).toEqual([60]);
+    expect(tos(at([3], [[59, -1, -1, -1], off]))).toEqual([]);
+  });
+
+  it("luật thru: đếm thẳng vào chuồng, trong chuồng đổ đôi lên 1 bậc", () => {
+    const s = at([3, 4], [[52, -1, -1, -1], off], "vui_nhon");
+    expect(tos(s)).toContain(59);
+    expect(tos(at([3, 4], [[57, -1, -1, -1], off], "vui_nhon"))).toEqual([]);
+    expect(tos(at([2, 2], [[57, -1, -1, -1], off], "vui_nhon"))).toEqual([58, 0]);
+  });
+
+  it("Vui nhộn: cổng +14 và ô an toàn không bị đá", () => {
+    const s = at([1, 2], [[0, -1, -1, -1], off], "vui_nhon");
+    expect(legalMoves(s).some((m) => m.to === 17 && m.portal)).toBe(true);
+    // Ghế 1 đứng ô an toàn 7 (tiến độ 35 của nó)
+    const safe = at([3, 4], [[0, -1, -1, -1], [35, -1, -1, -1]], "vui_nhon");
+    expect(legalMoves(safe).find((m) => m.to === 7)?.kick).toBeUndefined();
+  });
+
+  it("thắng khi 4 ngựa ở bậc 3–6", () => {
+    // Bậc 4–6 đã có ngựa, ngựa ở cửa ra 3 lên bậc 3
+    const s = at([3], [[61, 59, 60, 55], off]);
+    const i = legalMoves(s).findIndex((m) => m.to === 58);
+    const r = game.apply(s, 0, { type: "move", i }, () => 0);
+    expect(r.ok && game.result(r.state)?.winners).toEqual([0]);
+  });
+
+  it("bot chơi hết ván cả 2 preset, 2–4 ghế", () => {
+    for (const key of ["truyen_thong", "vui_nhon"])
+      for (const n of [2, 3, 4]) {
+        const { result } = playToEnd(game, n, resolveTableRules(cfg, "free_chips", key).opts, seededRng(n * 7), 50_000);
+        expect(result.ranks).toHaveLength(n);
+      }
+  });
+
+  it("bỏ cuộc ở ván 2 người thì người còn lại thắng", () => {
+    const s = game.forfeit(game.create(2, preset("truyen_thong"), () => 0), 0);
+    expect(game.result(s)?.winners).toEqual([1]);
+  });
+});

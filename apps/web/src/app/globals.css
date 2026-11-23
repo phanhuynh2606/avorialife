@@ -4799,3 +4799,13 @@ a {
 .tp-trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tp-trade-side { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
 .tp-trade-side input[type="number"] { width: 72px; }
+
+/* Cờ Cá Ngựa: viền 56 ô trên lưới 15×15, giữa là chuồng từng người */
+.cn-rules { font-size: 13px; opacity: 0.8; }
+.cn-board { display: grid; grid-template-columns: repeat(15, minmax(18px, 1fr)); grid-template-rows: repeat(15, minmax(18px, 1fr)); gap: 2px; max-width: 520px; aspect-ratio: 1; }
+.cn-cell { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; border: 2px solid #c9b48c; border-radius: 4px; background: #fffaf0; font-size: 10px; overflow: hidden; }
+.cn-horse { width: 14px; height: 14px; border-radius: 50%; color: #fff; font-size: 9px; font-weight: 900; display: grid; place-items: center; }
+.cn-center { grid-row: 3 / 14; grid-column: 3 / 14; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: center; }
+.cn-player { border: 2px solid; border-radius: 8px; padding: 4px 6px; display: grid; gap: 2px; font-size: 12px; background: #fffdf7; }
+.cn-home { display: flex; gap: 2px; }
+.cn-step { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #c9b48c; display: grid; place-items: center; font-size: 10px; font-weight: 800; }

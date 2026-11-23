@@ -233,23 +233,31 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     cangua: {
       ...boardGame,
-      name: "Cờ Cá Ngựa",
+      name: "Cờ Cá Ngựa", enabled: true,
       venues: ["khu_tro_choi"],
       players: [2, 4],
       opts: {
-        fun: true,
-        dice: 2,
+        fun: false,
+        dice: 1,
         moveMode: "total",
         exit2: "d16",
         exit1: "6",
         noJump: true,
-        homeRule: "thru",
+        homeRule: "vn",
         dblUp: true,
         dblHalf: true,
         winRule: "top4",
         triple: true,
         playOn: false,
       },
+      // PO 23/11: ngoài đời phổ biến 1 xúc xắc, vào chuồng kiểu vn; Vui nhộn lấy biến thể BGVN
+      presets: {
+        truyen_thong: { name: "🐴 Truyền thống", xu: true, opts: { dice: 1, fun: false, homeRule: "vn", dblUp: true } },
+        vui_nhon: { name: "🎉 Vui nhộn", xu: true, opts: { dice: 2, fun: true, homeRule: "thru" } },
+      },
+      defaultPreset: "truyen_thong",
+      // Mỗi vùng chơi khác nhau nên bàn Chơi vui được đổi
+      tweaks: { dice: [1, 2], exit1: ["6", "16"], homeRule: ["vn", "thru", "count"] },
     },
     tienlen: {
       ...boardGame,
