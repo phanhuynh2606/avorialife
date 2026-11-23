@@ -216,39 +216,6 @@ export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 // =============================================================
 // Dùng hex để renderer và API diễn giải màu thống nhất.
 export const ColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
-export const AppearanceSchema = z
-  .object({
-    gender: z.enum(["male", "female"]),
-    skin: ColorSchema,
-    hair: z.enum(["short", "bob", "long"]),
-    hairColor: ColorSchema,
-  })
-  .strict();
-export type Appearance = z.infer<typeof AppearanceSchema>;
-export const OutfitSchema = z
-  .object({
-    top: z
-      .object({
-        style: z.enum(["tee", "tank", "longsleeve", "baba"]),
-        color: ColorSchema,
-      })
-      .strict(),
-    bottom: z
-      .object({
-        style: z.enum(["shorts", "pants", "skirt"]),
-        color: ColorSchema,
-      })
-      .strict(),
-    shoes: z
-      .object({ style: z.enum(["sandals", "boots"]), color: ColorSchema })
-      .strict(),
-    hat: z
-      .object({ style: z.enum(["nonla", "cap"]), color: ColorSchema })
-      .strict()
-      .optional(),
-  })
-  .strict();
-export type Outfit = z.infer<typeof OutfitSchema>;
 
 // Nhân vật chọn sẵn + màu áo/quần/tóc (mã preset kiểm theo config domain "characters" ở server)
 export const PresetCodeSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);

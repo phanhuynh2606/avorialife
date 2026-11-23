@@ -5,8 +5,8 @@
 import { DECOR_BLOCKS } from "./decor";
 import { barnFoot } from "./barns";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { type AvatarClip } from "./avatar";
-import { PresetAvatar } from "./presetAvatar";
+import { type AvatarClip } from "./avatar/constants";
+import { PresetAvatar } from "./avatar/PresetAvatar";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";

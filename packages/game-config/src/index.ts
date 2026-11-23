@@ -811,7 +811,6 @@ export * from "./affinity";
 export * from "./side-quests";
 export * from "./decor";
 
-export * from "./outfit";
 export * from "./characters";
 export * from "./farm-npcs";
 export * from "./tutorial";

@@ -1,5 +1,4 @@
 "use client";
-import { Avatar as GameAvatar, type AvatarClip } from "@avoria/game-client";
 
 // Trang so mô hình với bảng thiết kế: nền xám phẳng + đèn studio dịu như ảnh mẫu, 3 góc máy cố định để chụp tự động.
 // /lab/asset?m=papaya&v=3q|front|side&h=4&f=1 — v bỏ trống thì xoay tự do; h: chiều cao cây để lùi máy; f: tiến độ quả (khế).
@@ -22,66 +21,6 @@ import { Canvas, extend } from "@react-three/fiber";
 import { CameraControls, useGLTF } from "@react-three/drei";
 
 extend(THREE as never);
-
-// Nhân vật Mixamo (scripts/build-avatar.py): dùng chung Avatar của game-client (tóc theo giới tính, mặt bằng ảnh, màu tóc).
-const CLIPS = ["idle", "walk", "run", "waving", "jumping", "digging", "planting", "watering", "pick_fruit", "nho_co", "hai_khe"];
-const HAIRS = ["#3a2a24", "#111111", "#7a4a2a", "#d9b46a", "#c0392b"];
-const TOPS = ["#5b8fd9", "#f4f1ea", "#e98a8a", "#5f9a35", "#2d2a28"];
-const BOTTOMS = ["#6f8648", "#8a6a48", "#3b5f8a", "#2d2a28", "#e8d6a0"];
-function AvatarLab() {
-  const [clip, setClip] = React.useState("idle");
-  const [face, setFace] = React.useState<"male" | "female">("male");
-  const [hair, setHair] = React.useState(HAIRS[0]!);
-  const [topStyle, setTopStyle] = React.useState<"tee" | "oversize">("tee");
-  const [topColor, setTopColor] = React.useState(TOPS[0]!);
-  const [bottomStyle, setBottomStyle] = React.useState<"shorts" | "cargo">("shorts");
-  const [bottomColor, setBottomColor] = React.useState(BOTTOMS[0]!);
-  const [shoesStyle, setShoesStyle] = React.useState<"barefoot" | "jordan">("barefoot");
-  const outfit = React.useMemo(
-    () => ({ top: { style: topStyle, color: topColor }, bottom: { style: bottomStyle, color: bottomColor }, shoes: { style: shoesStyle } }),
-    [topStyle, topColor, bottomStyle, bottomColor, shoesStyle],
-  );
-  return (
-    <main style={{ position: "fixed", inset: 0, background: BG }}>
-      <Canvas shadows camera={{ position: [0, 1.1, 3.2], fov: 35 }} gl={async (props) => {
-        const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true });
-        await r.init();
-        return r;
-      }}>
-        <color attach="background" args={[BG]} />
-        <hemisphereLight args={["#ffffff", "#c9c4b8", 1.6]} />
-        <directionalLight position={[-3, 6, 4]} intensity={2.2} castShadow />
-        <mesh rotation-x={-Math.PI / 2} receiveShadow>
-          <planeGeometry args={[20, 20]} />
-          <meshStandardMaterial color={BG} roughness={1} />
-        </mesh>
-        <React.Suspense fallback={null}>
-          <GameAvatar key={face} clip={clip as AvatarClip} face={face} hair={hair} outfit={outfit} />
-        </React.Suspense>
-        {/* nhìn vào giữa người (cao ~1,3 m) thay vì gốc chân */}
-        <CameraControls makeDefault ref={(c) => void c?.setLookAt(0, 1, 3.6, 0, 0.65, 0, false)} />
-      </Canvas>
-      <div style={{ position: "fixed", left: 12, top: 12, display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 620, alignItems: "center" }}>
-        {CLIPS.map((c) => (
-          <button key={c} type="button" className="gpn-btn alt" style={{ opacity: c === clip ? 1 : 0.6 }} onClick={() => setClip(c)}>{c}</button>
-        ))}
-        <button type="button" className="gpn-btn" onClick={() => setFace(face === "male" ? "female" : "male")}>Giới tính: {face === "male" ? "Nam" : "Nữ"}</button>
-        <button type="button" className="gpn-btn" onClick={() => setTopStyle(topStyle === "tee" ? "oversize" : "tee")}>Áo: {topStyle === "tee" ? "Cơ bản" : "Oversize"}</button>
-        <button type="button" className="gpn-btn" onClick={() => setBottomStyle(bottomStyle === "shorts" ? "cargo" : "shorts")}>Quần: {bottomStyle === "shorts" ? "Đùi" : "Cargo"}</button>
-        <button type="button" className="gpn-btn" onClick={() => setShoesStyle(shoesStyle === "barefoot" ? "jordan" : "barefoot")}>Giày: {shoesStyle === "barefoot" ? "Chân trần" : "Jordan"}</button>
-        {HAIRS.map((c) => (
-          <button key={c} type="button" title="Màu tóc" aria-label={`Tóc ${c}`} onClick={() => setHair(c)} style={{ width: 24, height: 24, borderRadius: 12, background: c, border: c === hair ? "3px solid #fff" : "1px solid #0004" }} />
-        ))}
-        {TOPS.map((c) => (
-          <button key={c} type="button" title="Màu áo" aria-label={`Áo ${c}`} onClick={() => setTopColor(c)} style={{ width: 24, height: 24, borderRadius: 6, background: c, border: c === topColor ? "3px solid #fff" : "1px solid #0004" }} />
-        ))}
-        {BOTTOMS.map((c) => (
-          <button key={c} type="button" title="Màu quần" aria-label={`Quần ${c}`} onClick={() => setBottomColor(c)} style={{ width: 24, height: 24, borderRadius: 4, background: c, border: c === bottomColor ? "3px solid #fff" : "1px solid #0004" }} />
-        ))}
-      </div>
-    </main>
-  );
-}
 
 const BG = "#e6e6ea";
 // Góc máy theo bảng: 3/4 nhìn chếch từ trên trước-trái; trước/hông gần trực giao (ống kính hẹp, đứng xa)
@@ -176,7 +115,6 @@ export default function AssetLab() {
   const base = view ?? VIEWS["3q"]!;
   const cam = { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
   if (q.get("m") === "loading") return <LoadingScreen />;
-  if (q.get("m") === "avatar") return <AvatarLab />;
   if (q.get("m") === "hud") {
     // HUD với hồ sơ giả trên nền xanh cỏ để duyệt bố cục (không gọi API)
     const noop = () => undefined;

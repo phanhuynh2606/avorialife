@@ -2,7 +2,7 @@
 // Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
 import { useDispose } from "./useDispose";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PresetAvatar } from "./presetAvatar";
+import { PresetAvatar } from "./avatar/PresetAvatar";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { CHARACTERS_CONFIG, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
