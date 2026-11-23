@@ -67,6 +67,32 @@ describe("Cờ Cá Ngựa", () => {
     expect(legalMoves(safe).find((m) => m.to === 7)?.kick).toBeUndefined();
   });
 
+  it("cổng +14: tại p=45 không vụt được (quá cửa 55); cổng ra có ngựa nhà thì cấm, có ngựa địch thì đá", () => {
+    // Ghế 0 đứng p=42, ra 3 → đáp cổng p=45: 45+14 > 55 nên chỉ có nước thường
+    expect(legalMoves(at([1, 2], [[42, -1, -1, -1], off], "vui_nhon")).some((m) => m.portal)).toBe(false);
+    // Đáp cổng p=3 (ra 1+2): cổng ra p=17 có ngựa nhà → không có nước vụt
+    expect(legalMoves(at([1, 2], [[0, 17, -1, -1], off], "vui_nhon")).some((m) => m.portal)).toBe(false);
+    // Cổng ra p=17 của ghế 0 = ô 17 = tiến độ 45 của ghế 1 (màu 2): vụt cổng đá ngựa địch
+    const jump = legalMoves(at([1, 2], [[0, -1, -1, -1], [45, -1, -1, -1]], "vui_nhon")).find((m) => m.portal)!;
+    expect(jump.kick).toEqual({ seat: 1, horse: 0 });
+  });
+
+  it("ô an toàn: xuất quân không đá ngựa địch đứng ở ô xuất quân, không chắn đường noJump", () => {
+    // Ghế 1 (màu 2) tiến độ 28 = ô 0 = ô xuất quân ghế 0
+    const exit = legalMoves(at([6], [off, [28, -1, -1, -1]], "vui_nhon", { dice: 1 })).find((m) => m.to === 0)!;
+    expect(exit.kick).toBeUndefined();
+    // Ngựa địch đứng ô an toàn 7 không chắn ngựa ghế 0 đi từ 5 tới 9
+    expect(tos(at([1, 3], [[5, -1, -1, -1], [35, -1, -1, -1]], "vui_nhon"))).toContain(9);
+    // Không bật fun thì cùng thế đó bị chắn
+    expect(tos(at([4], [[5, -1, -1, -1], [35, -1, -1, -1]]))).not.toContain(9);
+  });
+
+  it("luật count: vào chuồng cộng đúng số bước, trong chuồng đi tiếp, không vượt bậc 6", () => {
+    expect(tos(at([5], [[53, -1, -1, -1], off], "truyen_thong", { homeRule: "count" }))).toEqual([58]);
+    expect(tos(at([2], [[58, -1, -1, -1], off], "truyen_thong", { homeRule: "count" }))).toEqual([60]);
+    expect(tos(at([5], [[58, -1, -1, -1], off], "truyen_thong", { homeRule: "count" }))).toEqual([]);
+  });
+
   it("thắng khi 4 ngựa ở bậc 3–6", () => {
     // Bậc 4–6 đã có ngựa, ngựa ở cửa ra 3 lên bậc 3
     const s = at([3], [[61, 59, 60, 55], off]);

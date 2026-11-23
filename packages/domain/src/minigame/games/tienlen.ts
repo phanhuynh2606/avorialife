@@ -62,6 +62,7 @@ export interface TienLenView {
   over: boolean;
   /** Điểm phạt cuối ván theo ghế (chỉ có khi ván kết thúc). */
   penalties: number[] | null;
+  penaltyDetail: PenaltyItem[][] | null;
 }
 
 const ActionSchema = z.union([
@@ -141,27 +142,36 @@ export function instantWin(hand: Card[], extra = false): string | null {
   return null;
 }
 
-/** Điểm phạt (phần) của bài còn trên tay: thối heo, thối hàng (tách tứ quý trước rồi gom đôi thông), cóng. */
-export function thoiPoints(hand: Card[], cong: boolean): number {
+export interface PenaltyItem { label: string; pts: number }
+const TOI_TRANG_PTS = 4;
+
+/** Từng khoản phạt (phần) của bài còn trên tay: thối heo, thối hàng (tách tứ quý trước rồi gom đôi thông), cóng. */
+export function thoiDetail(hand: Card[], cong: boolean): PenaltyItem[] {
+  const items: PenaltyItem[] = [];
   const byRank = new Map<number, number>();
   for (const c of hand) byRank.set(rankOf(c), (byRank.get(rankOf(c)) ?? 0) + 1);
-  let pts = hand.filter((c) => rankOf(c) === TWO).reduce((t, c) => t + (c % 4 >= 2 ? 2 : 1), 0);
+  const twos = hand.filter((c) => rankOf(c) === TWO);
+  const redTwos = twos.filter((c) => c % 4 >= 2).length;
+  if (twos.length > redTwos) items.push({ label: `Thối ${twos.length - redTwos} heo đen`, pts: twos.length - redTwos });
+  if (redTwos) items.push({ label: `Thối ${redTwos} heo đỏ`, pts: redTwos * 2 });
   for (const [r, k] of byRank)
     if (r !== TWO && k === 4) {
-      pts += 4;
+      items.push({ label: "Thối tứ quý", pts: 4 });
       byRank.set(r, 0);
     }
-  const seq = (n: number) => (n === 3 ? 3 : n === 4 ? 5 : n >= 5 ? 5 + (n - 4) : 0);
   let run = 0;
   for (let r = 0; r <= TWO; r++) {
     if (r < TWO && (byRank.get(r) ?? 0) >= 2) run++;
     else {
-      pts += seq(run);
+      if (run >= 3) items.push({ label: `Thối ${run} đôi thông`, pts: run === 3 ? 3 : 5 + (run - 4) });
       run = 0;
     }
   }
-  return pts + (cong ? 2 : 0);
+  if (cong) items.push({ label: "Cóng", pts: 2 });
+  return items;
 }
+
+export const thoiPoints = (hand: Card[], cong: boolean) => thoiDetail(hand, cong).reduce((t, i) => t + i.pts, 0);
 
 const out = (s: TienLenState, i: Seat) =>
   s.finished.includes(i) || s.forfeited.includes(i) || s.penalized.includes(i);
@@ -270,8 +280,18 @@ function apply(state: TienLenState, seat: Seat, raw: unknown) {
   return { ok: true as const, state: s };
 }
 
-const penalties = (s: TienLenState) =>
-  s.hands.map((h, i) => (active(s).includes(i) ? thoiPoints(h, !s.log.some((l) => l.seat === i && l.combo)) : 0));
+/** Chi tiết phạt cuối ván theo ghế; tới trắng thì mọi người còn lại trả 4 phần. */
+const penaltyDetail = (s: TienLenState): PenaltyItem[][] =>
+  s.hands.map((h, i) =>
+    s.toiTrang
+      ? i === s.toiTrang.seat
+        ? []
+        : [{ label: `Thua tới trắng (${s.toiTrang.kind})`, pts: TOI_TRANG_PTS }]
+      : active(s).includes(i)
+        ? thoiDetail(h, !s.log.some((l) => l.seat === i && l.combo))
+        : [],
+  );
+const penalties = (s: TienLenState) => penaltyDetail(s).map((items) => items.reduce((t, x) => t + x.pts, 0));
 
 function result(s: TienLenState): GameResult | null {
   if (s.toiTrang) {
@@ -298,7 +318,8 @@ function view(s: TienLenState, seat: Seat | null): TienLenView {
     toiTrang: s.toiTrang,
     last: s.log[s.log.length - 1] ?? null,
     over: isOver(s),
-    penalties: isOver(s) && !s.toiTrang ? penalties(s) : null,
+    penalties: isOver(s) ? penalties(s) : null,
+    penaltyDetail: isOver(s) ? penaltyDetail(s) : null,
   };
 }
 

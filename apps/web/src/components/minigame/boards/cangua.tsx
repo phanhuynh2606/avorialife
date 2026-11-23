@@ -58,7 +58,7 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
       <p role="status">{status}</p>
       <p className="cn-rules">
         {view.rules.dice} xúc xắc · vào chuồng {HOME_RULE[view.rules.homeRule]}
-        {view.rules.fun && " · ô an toàn ★ + cổng +14 ⚡"}
+        {view.rules.fun && " · 🛡️ ô an toàn (đứng chung, không bị đá) · 🌀 cổng vụt +14"}
       </p>
       <div className="cn-board">
         {Array.from({ length: 56 }, (_, sq) => {
@@ -71,8 +71,8 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
               style={{ ...cell(sq), borderColor: start?.hex }}
               title={`Ô ${sq}`}
             >
-              {view.rules.fun && SAFE.includes(sq) && !here.length && "★"}
-              {view.rules.fun && PORTALS.includes(sq) && !here.length && "⚡"}
+              {view.rules.fun && SAFE.includes(sq) && !here.length && "🛡️"}
+              {view.rules.fun && PORTALS.includes(sq) && !here.length && "🌀"}
               {here.map((h) => (
                 <span key={`${h.seat}-${h.horse}`} className="cn-horse" style={{ background: COLOR[view.colors[h.seat]!]!.hex }}>
                   {h.horse + 1}
@@ -117,8 +117,7 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
               const from = view.horses[mySeat!]![m.horse]!;
               return (
                 <button key={i} className="gpn-btn sm" type="button" onClick={() => act({ type: "move", i })}>
-                  Ngựa {m.horse + 1}: {from < 0 ? "xuất quân" : `${place(from)} → ${place(m.to)}`}
-                  {m.portal && " ⚡"}
+                  Ngựa {m.horse + 1}: {from < 0 ? "xuất quân" : m.portal ? `${place(from)} → 🌀 vụt cổng tới ${place(m.to)}` : `${place(from)} → ${place(m.to)}`}
                   {m.kick && ` · đá ${name(m.kick.seat)}`}
                 </button>
               );

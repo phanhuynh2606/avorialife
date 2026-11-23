@@ -4,6 +4,7 @@ import {
   beats,
   classify,
   instantWin,
+  thoiDetail,
   thoiPoints,
   tienlenGame as g,
   type TienLenState,
@@ -96,6 +97,29 @@ describe("Tiến Lên — nhận bộ & so bài", () => {
     expect(thoiPoints(cs("9s 9c 9d 9h 4s"), true)).toBe(6);
     expect(thoiPoints(cs("3s 3c 4s 4c 5s 5c 6s 6c"), false)).toBe(5);
     expect(thoiPoints(cs("4s 8c"), false)).toBe(0);
+  });
+
+  it("tách tứ quý trước rồi mới gom đôi thông; 5 đôi thông = 6 phần; cóng cộng dồn", () => {
+    // 55 6666 77 88: tách tứ quý 6 thì 5-7-8 không còn liền → chỉ phạt tứ quý
+    expect(thoiDetail(cs("5s 5c 6s 6c 6d 6h 7s 7c 8s 8c"), false)).toEqual([{ label: "Thối tứ quý", pts: 4 }]);
+    expect(thoiPoints(cs("3s 3c 4s 4c 5s 5c 6s 6c 7s 7c"), false)).toBe(6);
+    expect(thoiPoints(cs("2s 2h 3s 3c 4s 4c 5s 5c"), true)).toBe(1 + 2 + 3 + 2);
+  });
+
+  it("đủ 7 trường hợp tới trắng theo thứ tự ưu tiên", () => {
+    expect(instantWin(cs("3s 4s 5s 6s 7s 8s 9s 10s Js Qs Ks As 2h"))).toBe("Sảnh rồng");
+    expect(instantWin(cs("2s 2c 2d 2h 3s 3c 4s 4c 5s 5c 6s 6c 7s"))).toBe("Tứ quý heo");
+    expect(instantWin(cs("3s 3c 4s 4c 5s 5c 6s 6c 7s 7c Ks Ad 2h"))).toBe("Năm đôi thông");
+    expect(instantWin(cs("3s 3c 5s 5c 7s 7c 9s 9c Js Jc Ks Kc 2h"))).toBe("Sáu đôi");
+    expect(instantWin(cs("3s 3c 4c 5s 6c 8s 9c 10s Js Qc Ks As 2c"), true)).toBe("Đồng màu");
+    expect(instantWin(cs("3s 3c 4d 5h 6s 7c 8d 9h 10s As 2d 4h 6d"), true)).toBe("Không có J, Q, K");
+    expect(instantWin(cs("3s 3c 3d 3h 5s 7c 9s Jc Ks 2h 4d 6h 8d"))).toBe("Tứ quý 3");
+  });
+
+  it("tới trắng: mỗi người còn lại trả 4 phần", () => {
+    const s = g.create(3, opts, seededRng(1));
+    s.toiTrang = { seat: 1, kind: "Sảnh rồng" };
+    expect(g.view(s, 0).penalties).toEqual([4, 0, 4]);
   });
 });
 

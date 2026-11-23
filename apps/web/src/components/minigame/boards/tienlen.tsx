@@ -15,6 +15,7 @@ interface TienLenView {
   toiTrang: { seat: number; kind: string } | null;
   over: boolean;
   penalties: number[] | null;
+  penaltyDetail: { label: string; pts: number }[][] | null;
 }
 
 export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, act }: BoardProps<TienLenView>) {
@@ -42,11 +43,16 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
       </ul>
       <div className="mg-table">
         {v.toiTrang && <p>🎉 {name(v.toiTrang.seat)} tới trắng: {v.toiTrang.kind}!</p>}
-        {v.penalties?.some((p) => p > 0) && (
-          <p>
-            Phạt thối/cóng:{" "}
-            {v.penalties.map((p, s) => (p > 0 ? `${name(s)} ${p} phần` : null)).filter(Boolean).join(" · ")}
-          </p>
+        {v.penaltyDetail?.some((items) => items.length) && (
+          <ul className="mg-penalties">
+            {v.penaltyDetail.map((items, s) =>
+              items.length ? (
+                <li key={s}>
+                  <b>{name(s)}</b> trả {v.penalties![s]} phần: {items.map((i) => `${i.label} ${i.pts}`).join(" · ")}
+                </li>
+              ) : null,
+            )}
+          </ul>
         )}
         {v.table ? (
           <>
