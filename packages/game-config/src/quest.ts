@@ -262,7 +262,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
     target: 1,
     group: "street",
     minLevel: 10,
-    enabled: false,
+    enabled: true,
   },
   {
     code: "d_cook",

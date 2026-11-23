@@ -3,7 +3,7 @@ import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
 import { CHARACTERS_CONFIG, type VehicleKind } from "@avoria/game-config";
-import type { RealtimeLook } from "@avoria/contracts";
+import { MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createMinigameConfigSource } from "./minigame/config-source";
@@ -93,6 +93,10 @@ const rt = createRealtimeServer(server, {
   chat: chatStore,
   minigameConfig: createMinigameConfigSource(db, redis),
   minigameWallet,
+  minigamePlayed: (ids) => {
+    if (ids.length)
+      redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
+  },
   rateLimiter,
   looks: {
     load: async (playerId) => {

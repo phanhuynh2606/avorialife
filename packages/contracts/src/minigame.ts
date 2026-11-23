@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Hàng đợi Redis (list): realtime LPUSH playerId khi ván xong, api BRPOP để tính nhiệm vụ + Tâm trạng. */
+export const MINIGAME_PLAYED_QUEUE = "minigame:played";
+
 export const MinigameCodeSchema = z.enum([
   "caro",
   "oanquan",

@@ -50,6 +50,8 @@ export interface HubDeps {
   now(): number;
   rng(): number;
   wallet?: MinigameWalletStore;
+  /** Báo người thật vừa chơi xong 1 ván (nhiệm vụ d_minigame, Tâm trạng). */
+  played?(playerIds: string[]): void;
   setTimer(fn: () => void, ms: number): Cancel;
 }
 
@@ -673,6 +675,7 @@ export class MinigameHub {
     if (match.result) {
       table.status = "ended";
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
+      this.deps.played?.(table.seats.filter(isHuman).map((seat) => seat.playerId));
       if (match.id && this.deps.wallet) {
         void this.deps.wallet
           .settle(

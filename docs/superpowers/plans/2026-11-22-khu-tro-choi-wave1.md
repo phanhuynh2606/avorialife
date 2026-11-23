@@ -72,7 +72,7 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 - [ ] C2. Thử 2 tài khoản thật cùng bàn `xu_reward` và `xu_wager` (khác IP hoặc tắt `blockSameIp` trên DB dev): xác nhận Xu trừ/cộng đúng trong ledger, bàn có Bot thì không có Xu.
 
 **D. Task 17 — tích hợp**
-- [ ] D1. Hub phát `minigame_play` khi ván kết thúc cho từng người thật ⇒ Tâm trạng `needs.mood.sources.minigame_play` + nhiệm vụ `d_minigame` (`enabled: true`). Tìm use case quest/needs hiện có trong `apps/api` để gọi (Redis pub/sub hoặc gọi trực tiếp DB use case).
+- [x] D1. Hub phát `minigame_play` khi ván kết thúc cho từng người thật ⇒ Tâm trạng `needs.mood.sources.minigame_play` + nhiệm vụ `d_minigame` (`enabled: true`). Tìm use case quest/needs hiện có trong `apps/api` để gọi (Redis pub/sub hoặc gọi trực tiếp DB use case).
 - [ ] D2. Publish config `minigame` bản mới lên DB dev (API chỉ seed v1 cho domain chưa có; DB dev đã có v1 cũ với mọi game `enabled:false`) qua admin/API publish.
 - [ ] D3. Cập nhật Notion trang 27 (Cẩm Nang): Khu Trò Chơi, 10 game + luật Preset, 3 chế độ Xu và rào chắn (cấp 5, lãi 3.000/ngày, 3 ván/cặp/ngày, cùng IP, phí 5%), bàn có Bot không có Xu, xúc xắc/xáo bài dùng `crypto.randomInt` + Fisher–Yates.
 - [ ] D4. `pnpm run build && pnpm run typecheck && pnpm run test` toàn repo, báo đúng kết quả.

@@ -109,6 +109,11 @@ export class RedisTokenService implements OnModuleDestroy {
     return this.redis.publish(channel, message);
   }
 
+  /** Kết nối riêng cho lệnh chặn (BRPOP) để không treo các lệnh thường. */
+  public blockingClient(): Redis {
+    return this.redis.duplicate({ lazyConnect: false, maxRetriesPerRequest: null });
+  }
+
   public async onModuleDestroy(): Promise<void> {
     if (this.redis.status !== "end") {
       await this.redis.quit();

@@ -156,6 +156,7 @@ export function createRealtimeServer(
     rateLimiter: ChatRateLimiter;
     minigameConfig?: MinigameConfigSource;
     minigameWallet?: MinigameWalletStore;
+    minigamePlayed?(playerIds: string[]): void;
     vehicles?: VehicleStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
@@ -174,6 +175,7 @@ export function createRealtimeServer(
     new MinigameHub({
       config: opts.minigameConfig,
       wallet: opts.minigameWallet,
+      played: opts.minigamePlayed,
       emit: (playerId, view) =>
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,

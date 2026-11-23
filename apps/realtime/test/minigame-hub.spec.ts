@@ -55,6 +55,7 @@ const registeredGame = MINIGAMES.caro;
 let config: typeof MINIGAME_CONFIG;
 let hub: MinigameHub;
 let views: Map<string, TableView>;
+let played: string[][];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,7 +63,9 @@ beforeEach(() => {
   config = structuredClone(MINIGAME_CONFIG);
   config.games.caro.enabled = true;
   views = new Map();
+  played = [];
   hub = new MinigameHub({
+    played: (ids) => played.push(ids),
     config: { get: async () => config },
     emit: (id, view) => views.set(id, view),
     now: Date.now,
@@ -159,6 +162,8 @@ describe("MinigameHub", () => {
       status: "ended",
       result: { winners: [0] },
     });
+    // Chỉ người thật được tính nhiệm vụ/Tâm trạng, đúng 1 lần
+    expect(played).toEqual([[host.playerId]]);
   });
 
   it("reconnect giữ ghế và gửi state ngay", async () => {
