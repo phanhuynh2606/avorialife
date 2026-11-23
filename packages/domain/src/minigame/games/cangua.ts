@@ -273,15 +273,22 @@ const clone = (s: CaNguaState): CaNguaState => ({
   forfeited: [...s.forfeited],
 });
 
-/** Bot cấp 1 đi ngẫu nhiên; cấp 2–3 ưu tiên đá ngựa, vào chuồng, xuất quân rồi tới đi xa nhất. */
+/**
+ * Bot cấp 1 đi ngẫu nhiên; cấp 2 ưu tiên đá ngựa, vào chuồng, xuất quân rồi đi xa.
+ * Cấp 3 (đo 400 ván/preset thắng cấp 2 ~60%): đá và xuất quân mạnh tay hơn, dồn bước cho ngựa
+ * dẫn đầu về đích. Đã thử né ô bị đuổi / cứu ngựa bị doạ: không thắng thêm (cứu ngựa còn tệ đi) nên bỏ.
+ */
 function bot(v: CaNguaView, seat: Seat, level: BotLevel, rng: Rng) {
   if (v.result || v.turn !== seat) return null;
   if (v.phase === "roll") return { type: "roll" };
   if (!v.moves.length) return null;
   if (level === 1) return { type: "move", i: Math.floor(rng() * v.moves.length) };
+  const [kick, exit, lead] = level === 3 ? [150, 120, 8] : [100, 40, 0];
   const from = (m: CaNguaMove) => v.horses[seat]![m.horse]!;
-  const value = (m: CaNguaMove) =>
-    (m.kick ? 100 : 0) + (m.to > GATE ? 60 : 0) + (from(m) === STABLE ? 40 : 0) + (m.to - Math.max(from(m), 0));
+  const value = (m: CaNguaMove) => {
+    const p = Math.max(from(m), 0);
+    return (m.kick ? kick : 0) + (m.to > GATE ? 60 : 0) + (from(m) === STABLE ? exit : 0) + (m.to - p) * (1 + (lead * p) / GATE);
+  };
   let best = 0;
   v.moves.forEach((m, i) => {
     if (value(m) > value(v.moves[best]!)) best = i;

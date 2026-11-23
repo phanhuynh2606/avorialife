@@ -54,6 +54,16 @@ describe("Bầu Cua", () => {
     expect(result.chips).toHaveLength(4);
   });
 
+  it("bot 3 mức đều chốt được và không đặt quá 1/4 túi", () => {
+    for (const level of [1, 2, 3] as const) {
+      let s = game.create(1, opts, allNai);
+      const rng = seededRng(level);
+      for (let i = 0; i < 20 && !s.ready[0] && s.round === 1; i++) s = step(s, 0, game.bot(game.view(s, 0), 0, level, rng));
+      expect(s.round).toBe(2);
+      expect(100 - s.chips[0]!).toBeLessThanOrEqual(25);
+    }
+  });
+
   it("bỏ cuộc thì trả lại tiền đặt và không chờ người đó", () => {
     let s = game.create(2, opts, allNai);
     s = step(s, 0, { type: "bet", face: "nai", chip: 10 });

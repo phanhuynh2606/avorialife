@@ -83,6 +83,14 @@ describe("Cờ Cá Ngựa", () => {
       }
   });
 
+  it("bot Khó dồn bước cho ngựa dẫn đầu", () => {
+    // Ngựa 1 ở ô 40, ngựa 2 ở ô 5: đổ 3 thì bot Khó đi ngựa dẫn đầu
+    const s = at([3], [[40, 5, -1, -1], off]);
+    const v = game.view(s, 0);
+    const pick = game.bot(v, 0, 3, () => 0) as { i: number };
+    expect(v.moves[pick.i]!.horse).toBe(0);
+  });
+
   it("bỏ cuộc ở ván 2 người thì người còn lại thắng", () => {
     const s = game.forfeit(game.create(2, preset("truyen_thong"), () => 0), 0);
     expect(game.result(s)?.winners).toEqual([1]);

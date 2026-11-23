@@ -110,12 +110,21 @@ export const baucuaGame: MinigameDefinition<BauCuaState, BauCuaView, BauCuaOpts>
   // Mọi người đặt cược cùng lúc, ai chốt rồi thì chờ
   actors: (s) => (s.over ? [] : active(s).filter((i) => !s.ready[i])),
   result,
-  /** Bot đặt 1 chip nhỏ nhất vào 1 cửa ngẫu nhiên rồi chốt. */
-  bot(v, seat, _level, rng) {
+  /**
+   * May rủi thuần nên mức bot chỉ đổi "tính cách" cho giống người: Dễ đặt 1 chip nhỏ, Vừa 1–2 cửa,
+   * Khó rải 1–3 cửa với mệnh giá to hơn nhưng giữ lại phần lớn túi. Mỗi lần gọi đặt 1 chip rồi tới lượt sau.
+   */
+  bot(v, seat, level, rng) {
     if (v.result || v.ready[seat]) return null;
-    const chip = Math.min(...v.rules.chips);
-    if (staked(v.bets[seat]!) === 0 && v.chips[seat]! >= chip)
+    const placed = staked(v.bets[seat]!);
+    const budget = Math.floor((v.chips[seat]! + placed) * ({ 1: 0.05, 2: 0.15, 3: 0.25 } as const)[level]);
+    const faces = BAUCUA_FACES.filter((f) => v.bets[seat]![f] > 0).length;
+    const wantFaces = level === 1 ? 1 : 1 + Math.floor(rng() * (level === 2 ? 2 : 3));
+    const affordable = v.rules.chips.filter((c) => c <= v.chips[seat]! && placed + c <= Math.max(budget, Math.min(...v.rules.chips)));
+    if (affordable.length && (placed === 0 || faces < wantFaces)) {
+      const chip = level === 1 ? affordable[0]! : affordable[Math.floor(rng() * affordable.length)]!;
       return { type: "bet", face: BAUCUA_FACES[Math.floor(rng() * 6)], chip };
+    }
     return { type: "ready" };
   },
   forfeit(state, seat) {
