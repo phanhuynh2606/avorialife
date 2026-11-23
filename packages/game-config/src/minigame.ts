@@ -264,11 +264,11 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       name: "Tiến Lên Miền Nam", enabled: true,
       tier: "card_wager",
       players: [2, 4],
-      opts: { toiTrang: true, chatChong: true, veHeo: "heoHang" },
+      opts: { toiTrang: true, chatChong: true, veHeo: "heoHang", toiTrangExtra: false },
       presets: { mien_nam: { name: "Miền Nam chuẩn", xu: true, opts: {} } },
       defaultPreset: "mien_nam",
-      // Bàn Xu luôn chơi luật chuẩn; bàn Chơi vui được đổi cách về heo
-      tweaks: { veHeo: ["heoHang", "heo", "free"] },
+      // Bàn Xu luôn chơi luật chuẩn (5 trường hợp tới trắng); bàn Chơi vui được đổi cách về heo, bật tới trắng đồng màu/không J-Q-K
+      tweaks: { veHeo: ["heoHang", "heo", "free"], toiTrangExtra: [false, true] },
     },
     baucua: {
       ...boardGame,

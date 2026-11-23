@@ -65,7 +65,7 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 **B. Game còn thiếu**
 - [x] B1. Task 10 Cờ Cá Ngựa — `games/cangua.ts` + test + `boards/cangua.tsx`; opts đã có sẵn trong config (`fun, dice, moveMode, exit2, exit1, noJump, homeRule, dblUp, dblHalf, winRule, triple, playOn`). Thêm `presets`: `truyen_thong` (`dice:1`, `fun:false`, `homeRule:'vn'`, `dblUp:true`) / `vui_nhon` (`dice:2`, `fun:true`, `homeRule:'thru'`: ô an toàn + cổng dịch chuyển +14), `tweaks`: `dice`, `exit1`, `homeRule`, `defaultPreset: "truyen_thong"`. Parse toàn bộ opts bằng zod trong `parseOpts` — **không import `MINIGAME_CONFIG` trong file game**. Đăng ký `registry.ts`, `boards/index.ts`, bật `enabled`.
 - [x] B2. Task 12 Bầu Cua — `games/baucua.ts` + test + `boards/baucua.tsx` theo bảng Task 12 (chip ảo trong ván, opts riêng: `startChips: 100`, mệnh giá `[5,10,20,50]`, `rounds: 10`, cháy túi cứu trợ 20 — theo Notion mục 4 #13). Cùng quy tắc parseOpts/đăng ký/bật như B1.
-- [ ] B3. Tiến Lên: thêm 3 trường hợp tới trắng còn thiếu (đối chiếu BGVN `toiTrang` 7 trường hợp) + `thoiHang` (thối heo/hàng tính vào `result.ranks`/điểm phạt). Test từng trường hợp.
+- [x] B3. Tiến Lên: thêm 3 trường hợp tới trắng còn thiếu (đối chiếu BGVN `toiTrang` 7 trường hợp) + `thoiHang` (thối heo/hàng tính vào `result.ranks`/điểm phạt). Test từng trường hợp.
 
 **C. Chạy thử thật (Task 15 bước 4)**
 - [ ] C1. Chạy api + realtime + web của nhánh này (Postgres/Redis dev). Ra Công Viên, bấm "🎲 Chơi cờ bàn đá", mở bàn Caro + Bot, đánh hết ván; ở Khu Trò Chơi (cần Lv ≥ 10) mở bàn Tỷ Phú 2 Bot, chơi vài lượt. Chụp màn hình, sửa CSS/lỗi gặp phải. Kiểm: nhãn luật ngoài sảnh, tải lại trang khi đang ngồi bàn thì panel tự mở lại, rời bàn quay về sảnh.

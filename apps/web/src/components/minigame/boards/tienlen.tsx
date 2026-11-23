@@ -19,6 +19,7 @@ interface TienLenView {
   mustInclude: number;
   toiTrang: { seat: number; kind: string } | null;
   over: boolean;
+  penalties: number[] | null;
 }
 
 function Card({ c, picked, onClick }: { c: number; picked?: boolean; onClick?: () => void }) {
@@ -55,6 +56,12 @@ export default function TienLenBoard({ view: v, mySeat, seats, canAct, act }: Bo
       </ul>
       <div className="mg-table">
         {v.toiTrang && <p>🎉 {name(v.toiTrang.seat)} tới trắng: {v.toiTrang.kind}!</p>}
+        {v.penalties?.some((p) => p > 0) && (
+          <p>
+            Phạt thối/cóng:{" "}
+            {v.penalties.map((p, s) => (p > 0 ? `${name(s)} ${p} phần` : null)).filter(Boolean).join(" · ")}
+          </p>
+        )}
         {v.table ? (
           <>
             <small>{name(v.table.seat)} đánh:</small>

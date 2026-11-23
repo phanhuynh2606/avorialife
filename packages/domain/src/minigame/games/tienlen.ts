@@ -24,6 +24,8 @@ const OptsSchema = z
     toiTrang: z.boolean().default(true),
     chatChong: z.boolean().default(true),
     veHeo: z.enum(["heoHang", "heo", "free"]).default("heoHang"),
+    // Đồng màu, không J/Q/K: luật vùng miền, chỉ bàn Chơi vui bật (PO 23/11)
+    toiTrangExtra: z.boolean().default(false),
   })
   .strip();
 export type TienLenOpts = z.infer<typeof OptsSchema>;
@@ -58,6 +60,8 @@ export interface TienLenView {
   toiTrang: TienLenState["toiTrang"];
   last: TienLenState["log"][number] | null;
   over: boolean;
+  /** Điểm phạt cuối ván theo ghế (chỉ có khi ván kết thúc). */
+  penalties: number[] | null;
 }
 
 const ActionSchema = z.union([
@@ -114,20 +118,49 @@ export function beats(prev: Combo, next: Combo, chatChong = true): boolean {
   return false;
 }
 
-/** Tới trắng ngay khi chia: trả tên trường hợp hoặc null. */
-export function instantWin(hand: Card[]): string | null {
+/** Tới trắng ngay khi chia, theo thứ tự ưu tiên: trả tên trường hợp hoặc null. */
+export function instantWin(hand: Card[], extra = false): string | null {
   const byRank = new Map<number, number>();
   for (const c of hand) byRank.set(rankOf(c), (byRank.get(rankOf(c)) ?? 0) + 1);
-  if (byRank.get(TWO) === 4) return "Tứ quý heo";
   if (Array.from({ length: 12 }, (_, r) => byRank.has(r)).every(Boolean)) return "Sảnh rồng";
-  const pairs = [...byRank.values()].reduce((s, k) => s + Math.floor(k / 2), 0);
-  if (pairs >= 6) return "Sáu đôi";
+  if (byRank.get(TWO) === 4) return "Tứ quý heo";
   let run = 0;
   for (let r = 0; r < TWO; r++) {
     run = (byRank.get(r) ?? 0) >= 2 ? run + 1 : 0;
     if (run >= 5) return "Năm đôi thông";
   }
+  const pairs = [...byRank.values()].reduce((s, k) => s + Math.floor(k / 2), 0);
+  if (pairs >= 6) return "Sáu đôi";
+  if (extra) {
+    // Chất 0,1 = ♠♣ đen; 2,3 = ♦♥ đỏ
+    const red = hand.filter((c) => c % 4 >= 2).length;
+    if (red === 0 || red === hand.length) return "Đồng màu";
+    if (![8, 9, 10].some((r) => byRank.has(r))) return "Không có J, Q, K";
+  }
+  if (byRank.get(0) === 4) return "Tứ quý 3";
   return null;
+}
+
+/** Điểm phạt (phần) của bài còn trên tay: thối heo, thối hàng (tách tứ quý trước rồi gom đôi thông), cóng. */
+export function thoiPoints(hand: Card[], cong: boolean): number {
+  const byRank = new Map<number, number>();
+  for (const c of hand) byRank.set(rankOf(c), (byRank.get(rankOf(c)) ?? 0) + 1);
+  let pts = hand.filter((c) => rankOf(c) === TWO).reduce((t, c) => t + (c % 4 >= 2 ? 2 : 1), 0);
+  for (const [r, k] of byRank)
+    if (r !== TWO && k === 4) {
+      pts += 4;
+      byRank.set(r, 0);
+    }
+  const seq = (n: number) => (n === 3 ? 3 : n === 4 ? 5 : n >= 5 ? 5 + (n - 4) : 0);
+  let run = 0;
+  for (let r = 0; r <= TWO; r++) {
+    if (r < TWO && (byRank.get(r) ?? 0) >= 2) run++;
+    else {
+      pts += seq(run);
+      run = 0;
+    }
+  }
+  return pts + (cong ? 2 : 0);
 }
 
 const out = (s: TienLenState, i: Seat) =>
@@ -187,7 +220,7 @@ function create(seatCount: number, opts: TienLenOpts, rng: Rng): TienLenState {
   };
   if (opts.toiTrang)
     for (let s = 0; s < seatCount; s++) {
-      const kind = instantWin(hands[s]!);
+      const kind = instantWin(hands[s]!, opts.toiTrangExtra);
       if (kind) {
         state.toiTrang = { seat: s, kind };
         break;
@@ -237,13 +270,19 @@ function apply(state: TienLenState, seat: Seat, raw: unknown) {
   return { ok: true as const, state: s };
 }
 
+const penalties = (s: TienLenState) =>
+  s.hands.map((h, i) => (active(s).includes(i) ? thoiPoints(h, !s.log.some((l) => l.seat === i && l.combo)) : 0));
+
 function result(s: TienLenState): GameResult | null {
   if (s.toiTrang) {
     const others = s.hands.map((_, i) => i).filter((i) => i !== s.toiTrang!.seat);
     return { winners: [s.toiTrang.seat], draw: false, ranks: [s.toiTrang.seat, ...others] };
   }
   if (!isOver(s)) return null;
-  const ranks = [...s.finished, ...active(s), ...s.penalized, ...s.forfeited];
+  // Người còn bài xếp theo điểm thối/cóng: ít phạt hơn đứng trên
+  const pen = penalties(s);
+  const left = active(s).sort((a, b) => pen[a]! - pen[b]!);
+  const ranks = [...s.finished, ...left, ...s.penalized, ...s.forfeited];
   return { winners: [ranks[0]!], draw: false, ranks };
 }
 
@@ -259,6 +298,7 @@ function view(s: TienLenState, seat: Seat | null): TienLenView {
     toiTrang: s.toiTrang,
     last: s.log[s.log.length - 1] ?? null,
     over: isOver(s),
+    penalties: isOver(s) && !s.toiTrang ? penalties(s) : null,
   };
 }
 

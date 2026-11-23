@@ -4,6 +4,7 @@ import {
   beats,
   classify,
   instantWin,
+  thoiPoints,
   tienlenGame as g,
   type TienLenState,
 } from "../../src/minigame/games/tienlen";
@@ -71,6 +72,30 @@ describe("Tiến Lên — nhận bộ & so bài", () => {
     expect(instantWin(cs("3s 3c 5s 5c 7s 7c 9s 9c Js Jc Ks Kc 2h"))).toBe("Sáu đôi");
     expect(instantWin(cs("3s 3c 4s 4c 5s 5c 6s 6c 7s 7c Ks Ad 2h"))).toBe("Năm đôi thông");
     expect(instantWin(cs("3s 3c 5s 7c 9s Jc Ks 2h 4d 6h 8d 10h Qd"))).toBeNull();
+    expect(instantWin(cs("3s 3c 3d 3h 5s 7c 9s Jc Ks 2h 4d 6h 8d"))).toBe("Tứ quý 3");
+  });
+
+  it("đồng màu và không J/Q/K chỉ tính khi bật toiTrangExtra", () => {
+    const black = cs("3s 3c 4c 5s 6c 8s 9c 10s Js Qc Ks As 2c");
+    const noFace = cs("3s 3c 4d 5h 6s 7c 8d 9h 10s As 2d 4h 6d");
+    expect(instantWin(black)).toBeNull();
+    expect(instantWin(black, true)).toBe("Đồng màu");
+    expect(instantWin(noFace)).toBeNull();
+    expect(instantWin(noFace, true)).toBe("Không có J, Q, K");
+  });
+
+  it("bàn Xu không bật được tới trắng mở rộng", () => {
+    const cfg = MINIGAME_CONFIG.games.tienlen;
+    expect(cfg.opts["toiTrangExtra"]).toBe(false);
+    expect(cfg.tweaks["toiTrangExtra"]).toEqual([false, true]);
+  });
+
+  it("thối heo/hàng và cóng tính điểm phạt", () => {
+    expect(thoiPoints(cs("2s 2h"), false)).toBe(3);
+    expect(thoiPoints(cs("5s 5c 6s 6c 7s 7c"), false)).toBe(3);
+    expect(thoiPoints(cs("9s 9c 9d 9h 4s"), true)).toBe(6);
+    expect(thoiPoints(cs("3s 3c 4s 4c 5s 5c 6s 6c"), false)).toBe(5);
+    expect(thoiPoints(cs("4s 8c"), false)).toBe(0);
   });
 });
 
