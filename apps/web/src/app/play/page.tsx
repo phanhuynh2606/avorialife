@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { DIG_CONFIG, FUEL_STATIONS, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
+import { DIG_CONFIG, isMinigameVenue, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
 import { VehicleGauge, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -90,7 +90,6 @@ export default function PlayPage() {
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState(false);
-  // Ngoài 5 tiệm cố định còn các cây xăng / trạm sạc (mã trong FUEL_STATIONS)
   const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
@@ -274,25 +273,15 @@ export default function PlayPage() {
         void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
           .then(() => refreshBadges())
           .catch(() => undefined);
-      if (event.code === "tiem_hat_giong") { setNpc("sau"); return; }
-      if (event.code === "tram_thu_mua") { setNpc("tin"); return; }
-      if (event.code === "cho_troi") { setMarketOpen(true); return; }
-      if (event.code === "thu_y") { setVetOpen(true); return; }
-      if (event.code === "khu_tro_choi") { setMgVenue("khu_tro_choi"); return; }
-      if (
-        event.code === "tiem_tien_loi" ||
-        event.code === "tra_da_ba_tu" ||
-        event.code === "cong_vien" ||
-        event.code === "tiem_xe_dap" ||
-        event.code === "showroom_oto" ||
-        event.code === "tiem_may" ||
-        event.code === "tiem_goi_dau" ||
-        event.code === "khu_cau_ca" ||
-        event.code in FUEL_STATIONS
-      ) {
-        setCityPoi(event.code);
-        return;
-      }
+      const services = POIS.find((p) => p.code === event.code)?.services ?? [];
+      // điểm chỉ có 1 dịch vụ dạng bảng riêng thì mở thẳng bảng đó; còn lại hiện bảng điểm phố
+      const only = services.length === 1 ? services[0] : undefined;
+      if (only === "seed_shop") { setNpc("sau"); return; }
+      if (only === "buy_produce") { setNpc("tin"); return; }
+      if (only === "market") { setMarketOpen(true); return; }
+      if (only === "vet") { setVetOpen(true); return; }
+      if (only === "minigame" && isMinigameVenue(event.code)) { setMgVenue(event.code); return; }
+      if (services.length) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
       if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
       return;
@@ -562,7 +551,7 @@ export default function PlayPage() {
           vehicleState={vehicleState}
           onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
-          onOpenMinigame={() => { setCityPoi(null); setMgVenue("cong_vien"); }}
+          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) setMgVenue(cityPoi); setCityPoi(null); }}
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
             setCityPoi(null);

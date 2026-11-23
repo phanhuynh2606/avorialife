@@ -846,6 +846,7 @@ export {
 } from "./hanoi-world";
 
 export { POIS as LEGACY_CITY_POIS } from "./world";
+export { POI_SERVICES, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
 export { planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";

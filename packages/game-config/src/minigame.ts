@@ -33,6 +33,8 @@ export type ComplianceTier = (typeof COMPLIANCE_TIERS)[number];
 
 export const MINIGAME_VENUES = ["cong_vien", "khu_tro_choi"] as const;
 export type MinigameVenue = (typeof MINIGAME_VENUES)[number];
+/** Mã POI có bàn cờ (mã venue trùng mã POI). */
+export const isMinigameVenue = (code: string): code is MinigameVenue => (MINIGAME_VENUES as readonly string[]).includes(code);
 export type MinigameGameConfig = MinigameConfig["games"][MinigameCode];
 
 const int = z.number().int().nonnegative();

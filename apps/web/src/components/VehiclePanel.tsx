@@ -57,7 +57,8 @@ export function VehicleShop({
   onToast,
   shop = "tiem_xe_dap",
 }: {
-  shop?: "tiem_xe_dap" | "showroom_oto";
+  /** Mã POI bán xe; xe hiện theo VEHICLES[kind].soldAt. */
+  shop?: string;
   level: number;
   state: VehicleState;
   onChanged: (next: VehicleState) => void;
