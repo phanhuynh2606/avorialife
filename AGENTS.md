@@ -103,6 +103,8 @@ Create only packages with a real boundary or consumer; avoid empty scaffolding.
 
 ## 6a. Code organization
 
+Project map (what lives where, what to reuse first): [`docs/engineering/STRUCTURE.md`](docs/engineering/STRUCTURE.md). Read it before adding files; update it in the same commit when folders, packages or shared helpers change.
+
 Goal: anyone can guess where a symbol lives without searching. Split by reason, not by habit.
 
 **Placement**

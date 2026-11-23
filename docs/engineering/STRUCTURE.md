@@ -1,0 +1,151 @@
+# Cấu trúc dự án Avoria Life — đặt code ở đâu, dùng lại gì
+
+Tài liệu cho người và AI agent (Claude, Codex, Antigravity…) trước khi viết code. Luật bắt buộc nằm ở [`AGENTS.md`](../../AGENTS.md) (mục 3, 5, 6a); file này là **bản đồ** để biết một thứ nằm ở đâu và có gì sẵn để dùng lại.
+
+> Cập nhật file này trong cùng commit khi thêm/xoá/đổi tên thư mục, package, hoặc helper dùng chung được liệt kê dưới đây.
+
+---
+
+## 1. Toàn cảnh
+
+```
+Trình duyệt ── apps/web (Next.js) ──REST──▶ apps/api (NestJS) ──▶ PostgreSQL (Prisma)
+                 │  └ packages/game-client (3D R3F)        │            ▲
+                 └──────Socket.IO──────▶ apps/realtime ────┘            │
+apps/admin (Next.js nội bộ) ──REST /admin──▶ apps/api        apps/worker (BullMQ) ┘
+                                   Redis: cache, presence, pub/sub, hàng đợi
+```
+
+Hướng phụ thuộc giữa package (mũi tên = được import):
+
+```
+apps/web ──▶ game-client ──▶ game-config ──▶ (zod)
+   │  └────▶ contracts ◀── apps/api, apps/realtime, apps/admin
+   └────▶ game-config        apps/api, apps/realtime ──▶ domain ──▶ game-config, shared
+                             apps/api, apps/realtime, apps/worker ──▶ database
+```
+
+- `apps/web`, `apps/admin` **không** import `database`, `domain` server, hay code trong `apps/api`.
+- `domain` không biết NestJS/Prisma/Socket.IO/React.
+- Server là nguồn sự thật: client chỉ gửi *ý định* (intent), server kiểm và tính kết quả.
+
+## 2. Từng workspace
+
+### `packages/game-config` — số liệu & nội dung game
+Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
+- `config.ts`: `CONFIG_SCHEMAS` (zod theo domain), `CONFIG_DOMAINS`, `parseConfigPayload`. Domain trong đây được Admin publish/version vào bảng `config_versions`.
+- 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe), `hanoi-*.ts` (bản đồ Hà Nội)…
+- Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
+- `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
+
+### `packages/contracts` — hợp đồng client ↔ server
+Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
+
+### `packages/domain` — luật game thuần
+Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (mỗi game 1 plugin `games/<code>.ts` theo `MinigameDefinition`, `registry.ts`, `economy.ts`). Module có >1 file thì thành thư mục.
+
+### `packages/database` — lưu trữ
+`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
+
+### `packages/shared` — lỗi dùng chung
+`DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
+
+### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
+- `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu).
+- Theo khu vực: `avatar/` (nhân vật chọn sẵn), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
+- `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`.
+- `index.ts`: API công khai của package.
+
+### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
+- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, auth, character, chat, city, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `src/common/`: helper dùng chung giữa module (xem mục 4).
+
+### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
+`server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `minigame/` (`hub.ts` bàn/ghế/lượt/bot, `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
+
+### `apps/worker` — job nền BullMQ
+1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.
+
+### `apps/web` — giao diện người chơi (Next.js App Router)
+```
+src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
+src/components/              # chỉ component
+  ui.tsx                     # UI kit: Sheet, GamePanel, AlertDialog, TabBar, Switch, Segmented, Slider, ItemCard, DetailBar
+  <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
+  play/                      # bảng chỉ thuộc màn chơi (CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
+  minigame/                  # MinigamePanel + boards/<code>.tsx (mỗi game 1 renderer, đăng ký boards/index.ts)
+src/hooks/use-*.ts           # mọi hook có file riêng
+src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
+```
+
+### `apps/admin` — bảng quản trị nội bộ
+`src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+
+### Khác
+- `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `vehicle-from-parts.py`…).
+- `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
+- `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
+- `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
+
+## 3. Muốn làm X thì đặt ở đâu
+
+| Việc | Chỗ đặt |
+|---|---|
+| Thêm/chỉnh con số gameplay | `packages/game-config/src/<domain>.ts` (+ schema trong `config.ts` nếu Admin chỉnh được) |
+| Thêm loại dịch vụ/trạng thái/kiểu | Object hằng `as const` trong file config của thực thể đó, dùng qua tên |
+| Hành vi khác nhau theo thực thể (POI, xe, item) | Khai báo trường dữ liệu trên thực thể (`services`, `soldAt`…), **không** `if (code === "…")` |
+| Luật tính toán (thu hoạch, thưởng, ván cờ) | `packages/domain/src/<module>` + test `packages/domain/test/` |
+| Payload REST/WS mới | `packages/contracts/src` |
+| Endpoint mới | `apps/api/src/modules/<module>/` (controller → service → repository) — skill `avoria-api-endpoint` |
+| Đổi bảng DB | migration mới trong `packages/database/prisma/migrations/` — skill `avoria-database-migration` |
+| Sự kiện realtime mới | `apps/realtime/src/<tính năng>/` + tên sự kiện trong contracts — skill `avoria-realtime-zone` |
+| Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel` trong `ui.tsx`) |
+| Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
+| Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |
+| Nhân vật/động tác | skill `avoria-avatar-pipeline` |
+| Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
+| Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |
+
+## 4. Dùng lại trước khi viết mới
+
+**API (`apps/api/src/common/`)**
+| Helper | Dùng khi |
+|---|---|
+| `withIdempotency`, `requireIdempotencyKey` (`idempotency.ts`) | Mọi POST làm thay đổi tiền/đồ: chống gửi lặp |
+| `lockPlayer`, `lockPlayerRow`, `grantXp`, `changeEnergy`, `getEffectiveEnergy`, `needsOf`, `gainMood` (`player-state.ts`) | Đọc/sửa thể lực, XP, nhu cầu, tâm trạng trong transaction |
+| `addInventoryItem`, `removeInventoryItem`, `countInventoryItem`, `inventoryRoom` (`inventory.ts`) | Thêm/bớt/đếm đồ trong túi |
+| `assertNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI |
+| `eatFood` (`food.ts`), `gainServiceAffinity` (`affinity.ts`), `settleBuildJobs` (`build-jobs.ts`) | Ăn uống, thân thiết NPC, chốt việc xây |
+| `ZodValidationPipe` (`pipes/`), `DomainExceptionFilter`, `LedgerExceptionFilter` (`filters/`) | Kiểm input, đổi lỗi domain/ledger thành HTTP |
+| `GameConfigService.get(domain)` (`modules/game-config`) | Đọc config đã publish (fallback mặc định) |
+| `applyLedger` (`packages/database/src/ledger.ts`) | **Mọi** thay đổi tiền tệ |
+
+**Web**
+| Có sẵn | Dùng khi |
+|---|---|
+| `api()`, `ApiError` (`lib/api.ts`) | Gọi REST (tự làm mới phiên, thử lại) |
+| `createRealtimeClient` (`lib/realtime.ts`) | Socket.IO: phố, chat, minigame |
+| `Sheet`, `GamePanel`, `AlertDialog`, `TabBar`, `ItemCard`… (`components/ui.tsx`) | Khung bảng/UI chuẩn |
+| `usePanelAction` | Nút gọi API có busy/lỗi/toast |
+| `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
+| `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
+
+**Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.
+
+**Domain/minigame**: `MinigameDefinition`, `seededRng`, `playToEnd` (test), `resolveEconomy`, `wagerPayout`, `rewardFor`.
+
+## 5. Luồng một thao tác (ví dụ thu hoạch)
+
+1. Cảnh 3D phát `openPlot` qua `bridge` → `play/page.tsx` mở `PlotPanel`.
+2. Bấm "Thu hoạch": `walkThen` gửi `walkTo` cho nhân vật đi tới ô; tới nơi (`walkDone`) mới chạy tiếp.
+3. `PlotPanel` gọi `useFarm.patchPlot` (vẽ trước kết quả) rồi `api("v1/farming/harvest", …)`. Đường dẫn khai báo ở `ApiRoutes` trong `packages/contracts`.
+4. `apps/api` module `farming`: `farming.controller.ts` kiểm input → `repositories/prisma-farming.repository.ts` mở transaction, dùng luật trong `@avoria/domain`, cộng đồ, `grantXp`.
+5. Xong → `refreshAll` tải lại vườn/hồ sơ/huy hiệu, cảnh nhận `setFarm`.
+
+## 6. Quy ước nhanh (chi tiết: AGENTS.md 6a)
+
+- Component `PascalCase.tsx`; còn lại `kebab-case.ts`; hook `use-xxx.ts` trong `src/hooks/`.
+- Hằng 1 file dùng: đầu file đó; ≥2 file: `constants.ts` của tính năng; số gameplay: `game-config`.
+- File ≤ 500 dòng nên; > 800 dòng phải tách khi sửa tới.
+- Thay hệ mới thì xoá hệ cũ cùng lúc (code, schema, asset, test, skill cập nhật theo).
+- Comment tiếng Việt 1–2 dòng, nói *tại sao*; đường tắt ghi `// shortcut: <giới hạn>, <khi nào nâng cấp>`.
