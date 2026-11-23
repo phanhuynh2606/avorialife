@@ -4809,3 +4809,11 @@ a {
 .cn-player { border: 2px solid; border-radius: 8px; padding: 4px 6px; display: grid; gap: 2px; font-size: 12px; background: #fffdf7; }
 .cn-home { display: flex; gap: 2px; }
 .cn-step { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #c9b48c; display: grid; place-items: center; font-size: 10px; font-weight: 800; }
+
+/* Bầu Cua: 6 cửa 3×2, cửa ra mặt sáng viền xanh */
+.bc-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 480px; }
+.bc-face { display: grid; justify-items: center; gap: 2px; padding: 8px; border-radius: 10px; border: 2px solid #c9b48c; background: #fffaf0; color: #1f2a37; cursor: pointer; font-size: 12px; }
+.bc-face:disabled { cursor: default; opacity: 0.85; }
+.bc-face.hit { border-color: #4f9a2a; box-shadow: 0 0 0 2px #4f9a2a55; }
+.bc-icon { font-size: 32px; }
+.bc-players { list-style: none; padding: 0; display: grid; gap: 2px; }

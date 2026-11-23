@@ -272,12 +272,13 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     },
     baucua: {
       ...boardGame,
-      name: "Bầu Cua Tôm Cá",
+      name: "Bầu Cua Tôm Cá", enabled: true,
       tier: "card_wager",
       economy: ["free_chips", "xu_reward"],
       players: [1, 8],
       turnSec: 20,
-      opts: { rounds: 10, chips: [5, 10, 20, 50] },
+      // Chip ảo chỉ sống trong ván, cháy túi được cứu trợ để chơi tiếp
+      opts: { rounds: 10, chips: [5, 10, 20, 50], startChips: 100, relief: 20 },
     },
     typhu: {
       ...boardGame,
