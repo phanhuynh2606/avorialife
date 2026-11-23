@@ -13,7 +13,6 @@ import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
 import { DecorBar } from "../../components/DecorBar";
-import { createRealtimeClient } from "../../lib/realtime";
 import { MinigamePanel } from "../../components/minigame/MinigamePanel";
 import { CityPoiSheet } from "../../components/play/CityPoiSheet";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
@@ -21,6 +20,7 @@ import { ChatReportSheet } from "../../components/play/ChatReportSheet";
 import { useFarm } from "../../components/play/use-farm";
 import { useBadges } from "../../components/play/use-badges";
 import { useGuidance } from "../../components/play/use-guidance";
+import { useCity } from "../../components/play/use-city";
 import type { MinigameVenue, TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
@@ -39,7 +39,7 @@ import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/Stor
 import { UnlockCard } from "../../components/UnlockCard";
 import { MailPanel } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
-import type { CharacterLook, ChatMessageEvent } from "@avoria/contracts";
+import type { CharacterLook } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
@@ -86,10 +86,6 @@ export default function PlayPage() {
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [place, setPlace] = useState<"farm" | "toCity" | "city">("farm");
-  const [citySpawn, setCitySpawn] = useState<{ x: number; y: number } | undefined>(undefined);
-  const [cityErr, setCityErr] = useState<string | null>(null);
-  const [cityReconnecting, setCityReconnecting] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
@@ -104,17 +100,7 @@ export default function PlayPage() {
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
   const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
   const [hasDog, setHasDog] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
-  const [chatPending, setChatPending] = useState(false);
-  const [chatErr, setChatErr] = useState<string | null>(null);
-  const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
-  const placeRef = useRef(place);
-  placeRef.current = place;
-  const profileRef = useRef(profile);
-  profileRef.current = profile;
   const serverInCityRef = useRef(false);
-  const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean } | null>(null);
-  const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 3500);
@@ -237,150 +223,21 @@ export default function PlayPage() {
     });
   }, []);
 
-  const leaveCity = useCallback(() => {
-    realtimeRef.current?.leaveZone();
-    closeModals();
-    lastCityPosRef.current = null;
-    setCityErr(null);
-    setCityReconnecting(false);
-    setChatMessages([]);
-    setChatErr(null);
-    setChatPending(false);
-    setReportMsg(null);
-    bridge.send({ type: "clearChatVisuals" });
-    serverInCityRef.current = false;
-    try {
-      sessionStorage.removeItem("avoria.play.place");
-    } catch {
-      /* Bỏ qua nếu storage bị chặn. */
-    }
-    setPlace("farm");
-  }, [bridge, closeModals]);
-
-  // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố.
-  const restoredCityRef = useRef(false);
-  // Giữ màn chờ tới khi biết vào vườn hay ra phố: không lộ cảnh vườn rồi mới nhảy ra phố
-  const [placeKnown, setPlaceKnown] = useState(false);
-  useEffect(() => {
-    if (restoredCityRef.current || !profile || guest || !sceneReady) return;
-    restoredCityRef.current = true;
-    let tabCity = false;
-    try {
-      tabCity = sessionStorage.getItem("avoria.play.place") === "city";
-    } catch {
-      /* Bỏ qua nếu storage bị chặn. */
-    }
-    if ((tabCity || serverInCityRef.current) && placeRef.current === "farm") {
-      setPlace("toCity");
-      realtimeRef.current?.joinZone();
-    }
-    setPlaceKnown(true);
-  }, [profile, guest, sceneReady]);
-
-  useEffect(() => {
-    const rt = createRealtimeClient({
-      // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
-      onMinigameState: (t) => {
-        setMgTable(t);
-        if (t) setMgVenue(t.venue);
-      },
-      onSnapshot: (snap) => {
-        setCitySpawn(snap.self);
-        lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
-        setCityErr(null);
-        setCityReconnecting(false);
-        setChatMessages([]);
-        setChatErr(null);
-        setReportMsg(null);
-        bridge.send({ type: "clearChatVisuals" });
-        try {
-          sessionStorage.setItem("avoria.play.place", "city");
-        } catch {
-          /* Bỏ qua nếu storage bị chặn. */
-        }
-        setPlace("city");
-        bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
-        bridge.send({
-          type: "remotes",
-          players: snap.players
-            .filter((p) => p.x !== null && p.y !== null)
-            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) })),
-        });
-      },
-      onSpawn: (p) => {
-        if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) } });
-      },
-      onMoved: (p) => {
-        if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
-      },
-      onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
-      onCorrection: (c) => {
-        lastCityPosRef.current = { x: c.x, y: c.y };
-        bridge.send({ type: "citySync", x: c.x, y: c.y });
-      },
-      onChatMessage: (ev) => {
-        setChatMessages((prev) => [...prev.slice(-49), ev]);
-        const me = profileRef.current;
-        const isMe = (me?.id && ev.senderId === me.id) || ev.senderName === me?.username;
-        bridge.send({
-          type: "chatBubble",
-          playerId: isMe ? "self" : ev.senderId,
-          text: ev.message,
-          durationMs: 5000,
-        });
-      },
-      onVehicleFuel: (ev) => {
-        if (!ev.kind) return;
-        setVehicleState((prev) => ({
-          ...prev,
-          vehicles: prev.vehicles.map((v) =>
-            v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil ?? null } : v,
-          ),
-        }));
-      },
-      onPlayerEmote: (ev) => {
-        const me = profileRef.current;
-        const isMe = !!me?.id && ev.playerId === me.id;
-        bridge.send({
-          type: "playEmote",
-          playerId: isMe ? "self" : ev.playerId,
-          code: ev.code,
-          durationMs: 3000,
-        });
-      },
-      onReplaced: (msg) => {
-        closeModals();
-        lastCityPosRef.current = null;
-        setCityErr(null);
-        setCityReconnecting(false);
-        setChatMessages([]);
-        setChatErr(null);
-        setReportMsg(null);
-        bridge.send({ type: "clearChatVisuals" });
-        serverInCityRef.current = false;
-        try {
-          sessionStorage.removeItem("avoria.play.place");
-        } catch {
-          /* Bỏ qua nếu storage bị chặn. */
-        }
-        setPlace("farm");
-        setToast(msg);
-      },
-      onReconnecting: setCityReconnecting,
-      onError: (msg, fatal) => {
-        if (placeRef.current === "toCity") setCityErr(msg);
-        else if (fatal && placeRef.current === "city") { leaveCity(); setToast(msg); }
-        else if (!fatal && placeRef.current === "city") setToast(msg);
-      },
-    });
-    realtimeRef.current = rt;
-    return () => {
-      rt.dispose();
-      realtimeRef.current = null;
-    };
-  }, [bridge, closeModals, leaveCity]);
+  const {
+    place, placeKnown, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
+  } = useCity({
+    bridge, profile, guest, sceneReady, serverInCityRef, closeModals,
+    onToast: setToast,
+    onVehicleFuel: (ev) => setVehicleState((prev) => ({
+      ...prev,
+      vehicles: prev.vehicles.map((v) => (v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil } : v)),
+    })),
+    onMinigameState: (t) => {
+      setMgTable(t);
+      if (t) setMgVenue(t.venue);
+    },
+  });
 
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
@@ -395,11 +252,7 @@ export default function PlayPage() {
       const sp = event.riding ? (event.speed ?? 0) : 0;
       setRidePushing(!!event.pushing);
       setRideSpeed((prev) => (Math.abs(prev - sp) > 0.25 || (sp === 0 && prev !== 0) ? sp : prev));
-      const prev = lastCityPosRef.current;
-      if (!prev || event.x !== prev.x || event.y !== prev.y || !!event.riding !== !!prev.riding) {
-        lastCityPosRef.current = { x: event.x, y: event.y, riding: event.riding };
-        realtimeRef.current?.move(event.x, event.y, event.riding);
-      }
+      sendMove(event.x, event.y, event.riding);
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }
@@ -407,9 +260,7 @@ export default function PlayPage() {
       if (!profile) { setToast("Đăng nhập để ra phố gặp mọi người"); return; }
       if (visitingRef.current) { setToast("Hãy về vườn nhà trước khi ra phố"); return; }
       closeModals();
-      setCityErr(null);
-      setPlace("toCity");
-      realtimeRef.current?.joinZone();
+      joinCity();
       return;
     }
     if (!profile) return;
@@ -480,7 +331,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, refreshBadges, refreshAll]);
+  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll]);
 
   return (
     <main
@@ -538,18 +389,8 @@ export default function PlayPage() {
           pinned={story && !activeTutorial && !visiting ? <StoryPin story={story} onOpen={() => { closeModals(); setStoryOpen(true); }} /> : null}
           chat={{
             active: place === "city",
-            messages: chatMessages,
-            pending: chatPending,
-            error: chatErr,
-            onSend: async (text) => {
-              const rt = realtimeRef.current;
-              if (!rt) return;
-              setChatErr(null);
-              setChatPending(true);
-              const ack = await rt.sendChat(text);
-              setChatPending(false);
-              if (!ack.ok) setChatErr(ack.error);
-            },
+            ...chat,
+            onSend: sendChat,
             onEmote: (code) => {
               realtimeRef.current?.sendEmote(code);
             },
@@ -793,10 +634,7 @@ export default function PlayPage() {
         <LoadingScreen
           label="Đang ra phố…"
           error={cityErr}
-          onRetry={() => {
-            setCityErr(null);
-            realtimeRef.current?.joinZone();
-          }}
+          onRetry={joinCity}
           onBack={leaveCity}
         />
       ) : (

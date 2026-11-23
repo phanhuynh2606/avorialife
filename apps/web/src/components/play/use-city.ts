@@ -1,0 +1,194 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import type { createGameBridge } from "@avoria/game-client/bridge";
+import type { ChatMessageEvent, TableView } from "@avoria/contracts";
+import { createRealtimeClient } from "../../lib/realtime";
+import type { Profile } from "../Hud";
+
+type Bridge = ReturnType<typeof createGameBridge>;
+type VehicleFuel = { kind: string; fuelM: number; chargeUntil: string | null };
+export type Place = "farm" | "toCity" | "city";
+
+// Nhớ "đang ở phố" theo tab để F5 vào lại phố thay vì về vườn
+const PLACE_KEY = "avoria.play.place";
+const rememberCity = (inCity: boolean) => {
+  try {
+    if (inCity) sessionStorage.setItem(PLACE_KEY, "city");
+    else sessionStorage.removeItem(PLACE_KEY);
+  } catch { /* storage bị chặn: bỏ qua */ }
+};
+
+type Input = {
+  bridge: Bridge;
+  profile: Profile | null;
+  guest: boolean;
+  sceneReady: boolean;
+  /** Server báo người chơi đang ở phố (lấy từ v1/characters/me). */
+  serverInCityRef: MutableRefObject<boolean>;
+  closeModals(): void;
+  onToast(msg: string): void;
+  onVehicleFuel(ev: VehicleFuel): void;
+  onMinigameState(t: TableView | null): void;
+};
+
+/**
+ * Ra phố: kết nối realtime, đồng bộ người chơi khác/chat/biểu cảm lên cảnh 3D, vào lại phố sau F5.
+ * Client realtime tạo 1 lần cho cả trang; callback của trang đọc qua ref nên không phải tạo lại kết nối.
+ */
+export function useCity(input: Input) {
+  const { bridge, profile, guest, sceneReady, serverInCityRef } = input;
+  const cb = useRef(input);
+  cb.current = input;
+
+  const [place, setPlace] = useState<Place>("farm");
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  const [citySpawn, setCitySpawn] = useState<{ x: number; y: number } | undefined>(undefined);
+  const [cityErr, setCityErr] = useState<string | null>(null);
+  const [cityReconnecting, setCityReconnecting] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
+  const [chatPending, setChatPending] = useState(false);
+  const [chatErr, setChatErr] = useState<string | null>(null);
+  const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
+  const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean } | null>(null);
+  const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
+  // Giữ màn chờ tới khi biết vào vườn hay ra phố: không lộ cảnh vườn rồi mới nhảy ra phố
+  const [placeKnown, setPlaceKnown] = useState(false);
+
+  const resetCityView = useCallback(() => {
+    setCityErr(null);
+    setCityReconnecting(false);
+    setChatMessages([]);
+    setChatErr(null);
+    setReportMsg(null);
+    bridge.send({ type: "clearChatVisuals" });
+  }, [bridge]);
+
+  // Về vườn (tự bấm, bị đá, mất kết nối hẳn)
+  const backToFarm = useCallback(() => {
+    cb.current.closeModals();
+    lastCityPosRef.current = null;
+    resetCityView();
+    serverInCityRef.current = false;
+    rememberCity(false);
+    setPlace("farm");
+  }, [resetCityView, serverInCityRef]);
+
+  const leaveCity = useCallback(() => {
+    realtimeRef.current?.leaveZone();
+    setChatPending(false);
+    backToFarm();
+  }, [backToFarm]);
+
+  const joinCity = useCallback(() => {
+    setCityErr(null);
+    setPlace("toCity");
+    realtimeRef.current?.joinZone();
+  }, []);
+
+  // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || !profile || guest || !sceneReady) return;
+    restoredRef.current = true;
+    let tabCity = false;
+    try { tabCity = sessionStorage.getItem(PLACE_KEY) === "city"; } catch { /* storage bị chặn: bỏ qua */ }
+    if ((tabCity || serverInCityRef.current) && placeRef.current === "farm") {
+      setPlace("toCity");
+      realtimeRef.current?.joinZone();
+    }
+    setPlaceKnown(true);
+  }, [profile, guest, sceneReady, serverInCityRef]);
+
+  useEffect(() => {
+    const isSelf = (id: string, name?: string) => {
+      const me = cb.current.profile;
+      return (!!me?.id && id === me.id) || (name !== undefined && name === me?.username);
+    };
+    const rt = createRealtimeClient({
+      // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
+      onMinigameState: (t) => cb.current.onMinigameState(t),
+      onSnapshot: (snap) => {
+        setCitySpawn(snap.self);
+        lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
+        resetCityView();
+        rememberCity(true);
+        setPlace("city");
+        bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
+        bridge.send({
+          type: "remotes",
+          players: snap.players
+            .filter((p) => p.x !== null && p.y !== null)
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) })),
+        });
+      },
+      onSpawn: (p) => {
+        if (p.x !== null && p.y !== null)
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) } });
+      },
+      onMoved: (p) => {
+        if (p.x !== null && p.y !== null)
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
+      },
+      onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
+      onCorrection: (c) => {
+        lastCityPosRef.current = { x: c.x, y: c.y };
+        bridge.send({ type: "citySync", x: c.x, y: c.y });
+      },
+      onChatMessage: (ev) => {
+        setChatMessages((prev) => [...prev.slice(-49), ev]);
+        bridge.send({ type: "chatBubble", playerId: isSelf(ev.senderId, ev.senderName) ? "self" : ev.senderId, text: ev.message, durationMs: 5000 });
+      },
+      onVehicleFuel: (ev) => {
+        if (ev.kind) cb.current.onVehicleFuel({ kind: ev.kind, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil ?? null });
+      },
+      onPlayerEmote: (ev) => {
+        bridge.send({ type: "playEmote", playerId: isSelf(ev.playerId) ? "self" : ev.playerId, code: ev.code, durationMs: 3000 });
+      },
+      // đăng nhập ở tab/máy khác: về vườn, không gọi leaveZone vì server đã đá
+      onReplaced: (msg) => {
+        backToFarm();
+        cb.current.onToast(msg);
+      },
+      onReconnecting: setCityReconnecting,
+      onError: (msg, fatal) => {
+        if (placeRef.current === "toCity") setCityErr(msg);
+        else if (placeRef.current === "city") {
+          if (fatal) leaveCity();
+          cb.current.onToast(msg);
+        }
+      },
+    });
+    realtimeRef.current = rt;
+    return () => {
+      rt.dispose();
+      realtimeRef.current = null;
+    };
+  }, [bridge, resetCityView, backToFarm, leaveCity]);
+
+  // Gửi vị trí mình lên server khi đổi chỗ hoặc lên/xuống xe
+  const sendMove = useCallback((x: number, y: number, riding?: boolean) => {
+    const prev = lastCityPosRef.current;
+    if (prev && x === prev.x && y === prev.y && !!riding === !!prev.riding) return;
+    lastCityPosRef.current = { x, y, riding };
+    realtimeRef.current?.move(x, y, riding);
+  }, []);
+
+  const sendChat = useCallback(async (text: string) => {
+    const rt = realtimeRef.current;
+    if (!rt) return;
+    setChatErr(null);
+    setChatPending(true);
+    const ack = await rt.sendChat(text);
+    setChatPending(false);
+    if (!ack.ok) setChatErr(ack.error);
+  }, []);
+
+  return {
+    place, placeKnown, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    chat: { messages: chatMessages, pending: chatPending, error: chatErr },
+    reportMsg, setReportMsg,
+    joinCity, leaveCity, sendMove, sendChat,
+  };
+}
