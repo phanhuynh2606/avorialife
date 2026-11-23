@@ -73,10 +73,10 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 
 **D. Task 17 — tích hợp**
 - [x] D1. Hub phát `minigame_play` khi ván kết thúc cho từng người thật ⇒ Tâm trạng `needs.mood.sources.minigame_play` + nhiệm vụ `d_minigame` (`enabled: true`). Tìm use case quest/needs hiện có trong `apps/api` để gọi (Redis pub/sub hoặc gọi trực tiếp DB use case).
-- [ ] D2. Publish config `minigame` bản mới lên DB dev (API chỉ seed v1 cho domain chưa có; DB dev đã có v1 cũ với mọi game `enabled:false`) qua admin/API publish.
-- [ ] D3. Cập nhật Notion trang 27 (Cẩm Nang): Khu Trò Chơi, 10 game + luật Preset, 3 chế độ Xu và rào chắn (cấp 5, lãi 3.000/ngày, 3 ván/cặp/ngày, cùng IP, phí 5%), bàn có Bot không có Xu, xúc xắc/xáo bài dùng `crypto.randomInt` + Fisher–Yates.
-- [ ] D4. `pnpm run build && pnpm run typecheck && pnpm run test` toàn repo, báo đúng kết quả.
-- [ ] D5. Merge `trochoi-claude` vào `main` — **main đang có thay đổi chưa commit** (schema.prisma, `apps/realtime/src/index.ts`, `packages/contracts/src/index.ts`, migration `character_presets`…): commit/stash trước, rồi xử lý conflict (zod trong `packages/domain/package.json`, `minigame.ts`).
+- [x] D2. (minigame v2, quest v6 trên DB dev 23/11) Publish config `minigame` bản mới lên DB dev (API chỉ seed v1 cho domain chưa có; DB dev đã có v1 cũ với mọi game `enabled:false`) qua admin/API publish.
+- [x] D3. Cập nhật Notion trang 27 (Cẩm Nang): Khu Trò Chơi, 10 game + luật Preset, 3 chế độ Xu và rào chắn (cấp 5, lãi 3.000/ngày, 3 ván/cặp/ngày, cùng IP, phí 5%), bàn có Bot không có Xu, xúc xắc/xáo bài dùng `crypto.randomInt` + Fisher–Yates.
+- [x] D4. `pnpm run build && pnpm run typecheck && pnpm run test` toàn repo, báo đúng kết quả.
+- [x] D5. (Không cần: làm thẳng trên main, không còn nhánh trochoi-claude) Merge `trochoi-claude` vào `main` — **main đang có thay đổi chưa commit** (schema.prisma, `apps/realtime/src/index.ts`, `packages/contracts/src/index.ts`, migration `character_presets`…): commit/stash trước, rồi xử lý conflict (zod trong `packages/domain/package.json`, `minigame.ts`).
 
 **E. Sau Wave 1**
 - [ ] E1. Task 16 Tỷ Phú 3D (R3F) dùng `view.lastRoll/moves/buildings`.
