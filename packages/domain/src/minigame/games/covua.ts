@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { BotLevel, GameResult, MinigameDefinition, Rng, Seat } from "../types";
-import { BOT_LEVELS, MATE, searchBest, type SearchGame } from "../search";
+import { BOT_LEVELS, MATE, nearRepeat, searchBest, type SearchGame } from "../search";
 
 // Bàn 8×8, ô = hàng*8 + cột; hàng 0 là hàng 8 (Đen, ghế 1), hàng 7 là hàng 1 (Trắng, ghế 0, đi trước).
 // Trắng viết hoa, Đen viết thường: K vua, Q hậu, R xe, B tượng, N mã, P tốt.
@@ -51,6 +51,9 @@ export interface CoVuaView {
   turn: Seat;
   /** Công khai trong cờ vua; bot cần để sinh nước nhập thành/bắt tốt qua đường. */
   castle: string;
+  /** Thế đã gặp đủ repeatDraw−1 lần (đi lại là bị xử hoà), để bot né lặp khi đang hơn. */
+  seen: Record<string, number>;
+  repeatDraw: number;
   ep: number;
   last: Move | null;
   check: boolean;
@@ -306,18 +309,22 @@ function evaluate(p: Pos): number {
   return score;
 }
 
-const SEARCH: SearchGame<Pos, Move> = {
+/** Thế cờ cho bot: kèm số lần mỗi thế đã gặp để nước gốc né lặp khi đang hơn. */
+type SearchPos = Pos & { seen?: Record<string, number>; repeatDraw?: number };
+
+const SEARCH: SearchGame<SearchPos, Move> = {
   moves: (p, caps) => legalMoves(p, caps),
-  play,
+  play: (p, m) => ({ ...play(p, m), seen: p.seen, repeatDraw: p.repeatDraw }),
   evaluate,
   noMoves: (p) => (inCheck(p) ? -MATE : 0),
   orderKey: (p, m) => (p.b[m.to] ? VALUE[up(p.b[m.to]!)]! * 10 - VALUE[up(p.b[m.from]!)]! : 0) + (m.promo === "Q" ? 800 : 0),
   key,
   id: (m) => m.from * 64 + m.to + (m.promo ? PROMOS.indexOf(m.promo) * 4096 + 4096 : 0),
   inCheck,
+  drawsByRepetition: (p) => !!p.seen && (p.seen[key(p)] ?? 0) + 1 >= p.repeatDraw!,
 };
 
-export function bestMove(p: Pos, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {
+export function bestMove(p: SearchPos, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {
   return searchBest(SEARCH, p, BOT_LEVELS[level], rng, now);
 }
 
@@ -329,9 +336,10 @@ export const covuaGame: MinigameDefinition<CoVuaState, CoVuaView, CoVuaOpts> = {
     return { ...pos, opts, half: 0, ply: 0, last: null, seen: { [key(pos)]: 1 }, over: null, reason: null };
   },
   apply: (s, seat, a) => apply(s, seat, a),
-  view: (s) => ({ board: s.b.slice(), turn: s.side, castle: s.castle, ep: s.ep, last: s.last, check: !s.over && inCheck(s), over: s.over, reason: s.reason }),
+  view: (s) => ({ board: s.b.slice(), turn: s.side, castle: s.castle, seen: nearRepeat(s.seen, s.opts.repeatDraw), repeatDraw: s.opts.repeatDraw, ep: s.ep, last: s.last, check: !s.over && inCheck(s), over: s.over, reason: s.reason }),
   actors: (s) => (s.over ? [] : [s.side]),
   result: (s) => s.over,
-  bot: (v, seat, level, rng) => bestMove({ b: v.board, side: seat, castle: v.castle, ep: v.ep }, level, rng),
+  bot: (v, seat, level, rng) =>
+    bestMove({ b: v.board, side: seat, castle: v.castle, ep: v.ep, seen: v.seen, repeatDraw: v.repeatDraw }, level, rng),
   forfeit: (s, seat) => ({ ...s, over: { winners: [1 - seat], draw: false }, reason: "Bỏ cuộc" }),
 };

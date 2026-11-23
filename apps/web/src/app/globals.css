@@ -4841,3 +4841,7 @@ button.pc-card:disabled { cursor: default; }
 .mg-watching { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: #e8f1ff; color: #1f3d6b; font-weight: 700; font-size: 13px; }
 .mg-rules-tabs { margin-bottom: 8px; }
 .mg-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+/* Chạm 2 lần để đi: ô đang chờ xác nhận nhấp nháy viền vàng */
+.mg-cell.pending, .minigame-caro-board > button[data-pending="true"] { outline: 3px solid #e0a800; outline-offset: -3px; animation: mg-pending 0.8s ease-in-out infinite alternate; }
+@keyframes mg-pending { to { outline-color: #e0a80055; } }
+.mg-confirm-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 6px; }

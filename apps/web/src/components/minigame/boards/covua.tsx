@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirmMove } from "../../../hooks/use-confirm-move";
+import { ConfirmMoveToggle } from "../ConfirmMoveToggle";
 import type { BoardProps } from "./types";
 
 // Ký hiệu Unicode; Trắng viết hoa, Đen viết thường (khớp domain covua)
@@ -18,6 +20,7 @@ interface CoVuaView {
 
 export default function CoVuaBoard({ view: v, mySeat, canAct, act }: BoardProps<CoVuaView>) {
   const [sel, setSel] = useState<number | null>(null);
+  const confirm = useConfirmMove();
   const [promo, setPromo] = useState<keyof typeof PROMO>("Q");
   // Ghế Đen nhìn bàn xoay ngược để quân mình ở dưới
   const cells = Array.from({ length: 64 }, (_, k) => (mySeat === 1 ? 63 - k : k));
@@ -25,12 +28,17 @@ export default function CoVuaBoard({ view: v, mySeat, canAct, act }: BoardProps<
 
   const click = (i: number) => {
     if (!canAct) return;
-    if (mine(v.board[i] ?? null)) return setSel(i);
+    if (mine(v.board[i] ?? null)) {
+      confirm.clear();
+      return setSel(i);
+    }
     if (sel === null) return;
     const pawn = v.board[sel]?.toUpperCase() === "P";
     const lastRow = Math.floor(i / 8) === (mySeat === 0 ? 0 : 7);
-    act(pawn && lastRow ? { from: sel, to: i, promo } : { from: sel, to: i });
-    setSel(null);
+    confirm.tap(i, () => {
+      act(pawn && lastRow ? { from: sel, to: i, promo } : { from: sel, to: i });
+      setSel(null);
+    });
   };
 
   return (
@@ -45,7 +53,7 @@ export default function CoVuaBoard({ view: v, mySeat, canAct, act }: BoardProps<
             <button
               key={i}
               type="button"
-              className={`mg-cell sq${dark ? " dark" : ""}${sel === i ? " sel" : ""}${v.last && (v.last.from === i || v.last.to === i) ? " last" : ""}`}
+              className={`mg-cell sq${dark ? " dark" : ""}${sel === i ? " sel" : ""}${confirm.pending === i ? " pending" : ""}${v.last && (v.last.from === i || v.last.to === i) ? " last" : ""}`}
               onClick={() => click(i)}
             >
               {p && <span className="mg-glyph">{GLYPH[p]}</span>}
@@ -62,6 +70,7 @@ export default function CoVuaBoard({ view: v, mySeat, canAct, act }: BoardProps<
         </select>
       </label>
       <small>{v.over ? "" : v.turn === mySeat ? "Tới lượt bạn" : "Đối thủ đang nghĩ…"}</small>
+      <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
     </div>
   );
 }

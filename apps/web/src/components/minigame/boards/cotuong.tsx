@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirmMove } from "../../../hooks/use-confirm-move";
+import { ConfirmMoveToggle } from "../ConfirmMoveToggle";
 import type { BoardProps } from "./types";
 
 // Chữ Việt trên quân; Đỏ viết hoa, Đen viết thường (khớp domain cotuong)
@@ -17,6 +19,7 @@ interface CoTuongView {
 
 export default function CoTuongBoard({ view: v, mySeat, canAct, act }: BoardProps<CoTuongView>) {
   const [sel, setSel] = useState<number | null>(null);
+  const confirm = useConfirmMove();
   // Ghế Đen (1) nhìn bàn xoay ngược để quân mình luôn ở dưới
   const flip = mySeat === 1;
   const cells = Array.from({ length: 90 }, (_, k) => (flip ? 89 - k : k));
@@ -24,11 +27,15 @@ export default function CoTuongBoard({ view: v, mySeat, canAct, act }: BoardProp
 
   const click = (i: number) => {
     if (!canAct) return;
-    if (mine(v.board[i] ?? null)) return setSel(i);
-    if (sel !== null) {
-      act({ from: sel, to: i });
-      setSel(null);
+    if (mine(v.board[i] ?? null)) {
+      confirm.clear();
+      return setSel(i);
     }
+    if (sel !== null)
+      confirm.tap(i, () => {
+        act({ from: sel, to: i });
+        setSel(null);
+      });
   };
 
   return (
@@ -43,7 +50,7 @@ export default function CoTuongBoard({ view: v, mySeat, canAct, act }: BoardProp
             <button
               key={i}
               type="button"
-              className={`mg-cell${river ? " river" : ""}${sel === i ? " sel" : ""}${v.last && (v.last.from === i || v.last.to === i) ? " last" : ""}`}
+              className={`mg-cell${river ? " river" : ""}${sel === i ? " sel" : ""}${confirm.pending === i ? " pending" : ""}${v.last && (v.last.from === i || v.last.to === i) ? " last" : ""}`}
               onClick={() => click(i)}
             >
               {p && <span className={`mg-piece ${p === p.toUpperCase() ? "red" : "black"}`}>{NAME[p.toUpperCase()]}</span>}
@@ -52,6 +59,7 @@ export default function CoTuongBoard({ view: v, mySeat, canAct, act }: BoardProp
         })}
       </div>
       <small>{v.over ? "" : v.turn === mySeat ? "Tới lượt bạn" : "Đối thủ đang nghĩ…"}</small>
+      <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
     </div>
   );
 }

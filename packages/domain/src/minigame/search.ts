@@ -15,6 +15,8 @@ export interface SearchGame<P, M> {
   id?(m: M): number;
   /** Bị chiếu thì đào thêm 1 nước để không bỏ sót chiếu bí. */
   inCheck?(p: P): boolean;
+  /** Nước ở gốc dẫn tới thế đã lặp đủ để bị xử hoà: tính là hoà (0) để bên đang hơn không đi lặp. */
+  drawsByRepetition?(p: P): boolean;
 }
 
 export interface SearchLevel {
@@ -25,6 +27,10 @@ export interface SearchLevel {
 }
 
 export const MATE = 100_000;
+
+/** Chỉ giữ thế đã gặp đủ `repeatDraw − 1` lần: view gửi mỗi nước nên không kèm cả lịch sử ván. */
+export const nearRepeat = (seen: Record<string, number>, repeatDraw: number) =>
+  Object.fromEntries(Object.entries(seen).filter(([, n]) => n >= repeatDraw - 1));
 const TIMEOUT = new Error("search-timeout");
 const QUIESCE_DEPTH = 4;
 const MAX_EXT = 4;
@@ -134,7 +140,9 @@ export function searchBest<P, M>(
       for (const m of [best, ...rootMoves.filter((x) => x !== best)]) {
         // Có nhiễu thì cần điểm thật của từng nước (cửa sổ đầy đủ): cắt tỉa chỉ trả cận, cộng nhiễu sẽ sai thứ tự
         const window = level.noise ? Infinity : -alpha;
-        const v = -negamax(g.play(root, m), depth - 1, -Infinity, window, 1, 0) + (rng() - 0.5) * level.noise;
+        const child = g.play(root, m);
+        const v =
+          (g.drawsByRepetition?.(child) ? 0 : -negamax(child, depth - 1, -Infinity, window, 1, 0)) + (rng() - 0.5) * level.noise;
         if (v > alpha) {
           alpha = v;
           pick = m;
@@ -149,9 +157,10 @@ export function searchBest<P, M>(
   return best;
 }
 
+// Dễ: nhìn 2 nước nhưng nhiễu lớn nên hay chọn nước "tạm được"; Vừa: sâu 3 ít nhiễu; Khó: sâu 5 trong 1 giây
+// (PO 23/11: sâu 6 quá khó với người chơi phổ thông). Hết giờ thì giữ độ sâu đã xong.
 export const BOT_LEVELS: Record<BotLevel, SearchLevel> = {
-  1: { depth: 1, ms: 200, noise: 120 },
-  2: { depth: 2, ms: 500, noise: 30 },
-  // Khó: có bảng nhớ + killer nên sâu 6 vẫn trong 2 giây; hết giờ thì giữ độ sâu đã xong
-  3: { depth: 6, ms: 2000, noise: 0 },
+  1: { depth: 2, ms: 300, noise: 150 },
+  2: { depth: 3, ms: 600, noise: 25 },
+  3: { depth: 5, ms: 1000, noise: 0 },
 };

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { BotLevel, GameResult, MinigameDefinition, Rng, Seat } from "../types";
-import { BOT_LEVELS, MATE, searchBest, type SearchGame } from "../search";
+import { BOT_LEVELS, MATE, nearRepeat, searchBest, type SearchGame } from "../search";
 
 // Bàn 9 cột × 10 hàng, ô = hàng*9 + cột; hàng 0 phía Đen (ghế 1), hàng 9 phía Đỏ (ghế 0, đi trước).
 // Quân Đỏ viết hoa, Đen viết thường: K tướng, A sĩ, E tượng, H mã, R xe, C pháo, P tốt.
@@ -39,6 +39,9 @@ export interface CoTuongState {
 export interface CoTuongView {
   board: Board;
   turn: Seat;
+  /** Thế đã gặp đủ repeatDraw−1 lần (đi lại là bị xử hoà), để bot né lặp khi đang hơn. */
+  seen: Record<string, number>;
+  repeatDraw: number;
   last: Move | null;
   check: boolean;
   over: GameResult | null;
@@ -261,11 +264,14 @@ function evaluate(b: Board, side: Seat): number {
 interface Pos {
   b: Board;
   side: Seat;
+  seen?: Record<string, number>;
+  repeatDraw?: number;
 }
 
 const SEARCH: SearchGame<Pos, Move> = {
   moves: (p, caps) => legalMoves(p.b, p.side, caps),
-  play: (p, m) => ({ b: makeMove(p.b, m), side: (1 - p.side) as Seat }),
+  // Giữ seen để nước gốc biết thế nào sắp lặp; sâu hơn không cần
+  play: (p, m) => ({ b: makeMove(p.b, m), side: (1 - p.side) as Seat, seen: p.seen, repeatDraw: p.repeatDraw }),
   evaluate: (p) => evaluate(p.b, p.side),
   // Cờ tướng: hết nước đi (kể cả không bị chiếu) là thua
   noMoves: () => -MATE,
@@ -274,10 +280,19 @@ const SEARCH: SearchGame<Pos, Move> = {
   key: (p) => key(p.b, p.side),
   id: (m) => m.from * 90 + m.to,
   inCheck: (p) => inCheck(p.b, p.side),
+  drawsByRepetition: (p) => !!p.seen && (p.seen[key(p.b, p.side)] ?? 0) + 1 >= p.repeatDraw!,
 };
 
-export function bestMove(b: Board, side: Seat, level: BotLevel, rng: Rng, now: () => number = Date.now): Move {
-  return searchBest(SEARCH, { b, side }, BOT_LEVELS[level], rng, now);
+export function bestMove(
+  b: Board,
+  side: Seat,
+  level: BotLevel,
+  rng: Rng,
+  now: () => number = Date.now,
+  seen?: Record<string, number>,
+  repeatDraw = 3,
+): Move {
+  return searchBest(SEARCH, { b, side, seen, repeatDraw }, BOT_LEVELS[level], rng, now);
 }
 
 export const cotuongGame: MinigameDefinition<CoTuongState, CoTuongView, CoTuongOpts> = {
@@ -285,9 +300,9 @@ export const cotuongGame: MinigameDefinition<CoTuongState, CoTuongView, CoTuongO
   parseOpts: (raw) => OptsSchema.parse(raw ?? {}),
   create: (seats, opts) => create(seats, opts),
   apply: (s, seat, a) => apply(s, seat, a),
-  view: (s) => ({ board: s.board.slice(), turn: s.turn, last: s.last, check: !s.over && inCheck(s.board, s.turn), over: s.over, reason: s.reason }),
+  view: (s) => ({ board: s.board.slice(), turn: s.turn, seen: nearRepeat(s.seen, s.opts.repeatDraw), repeatDraw: s.opts.repeatDraw, last: s.last, check: !s.over && inCheck(s.board, s.turn), over: s.over, reason: s.reason }),
   actors: (s) => (s.over ? [] : [s.turn]),
   result: (s) => s.over,
-  bot: (v, seat, level, rng) => bestMove(v.board, seat, level, rng),
+  bot: (v, seat, level, rng) => bestMove(v.board, seat, level, rng, Date.now, v.seen, v.repeatDraw),
   forfeit: (s, seat) => ({ ...s, over: { winners: [1 - seat], draw: false }, reason: "Bỏ cuộc" }),
 };

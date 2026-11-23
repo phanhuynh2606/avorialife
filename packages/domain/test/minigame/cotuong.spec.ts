@@ -113,6 +113,30 @@ describe("Cờ Tướng — bot", () => {
     expect(legalMoves(next, 1)).toHaveLength(0);
   });
 
+  it("bot né mất xe: sau nước của bot, Đen không ăn được xe", () => {
+    // Xe Đỏ (5,2) bị mã Đen (3,1) đe doạ (chân mã (4,1) trống); 2 tướng lệch cột
+    const b = empty({ [at(9, 3)]: "K", [at(0, 4)]: "k", [at(5, 2)]: "R", [at(3, 1)]: "h", [at(0, 0)]: "r" });
+    const m = bestMove(b, 0, 2, seededRng(1));
+    const next = b.slice();
+    next[m.to] = next[m.from]!;
+    next[m.from] = null;
+    const rook = next.indexOf("R");
+    expect(rook).toBeGreaterThanOrEqual(0);
+    expect(legalMoves(next, 1).some((x) => x.to === rook)).toBe(false);
+  });
+
+  it("bot mức Khó nghĩ không quá ~1 giây mỗi nước", () => {
+    let s = g.create(2, opts, seededRng(1));
+    for (let i = 0; i < 4; i++) {
+      const t0 = performance.now();
+      const a = g.bot(g.view(s, s.turn), s.turn, 3, seededRng(i));
+      expect(performance.now() - t0).toBeLessThan(1300);
+      const r = g.apply(s, s.turn, a, seededRng(1));
+      if (!r.ok) throw new Error(r.reason);
+      s = r.state;
+    }
+  }, 30_000);
+
   it("ván bot mức 1 tự đấu luôn kết thúc (giới hạn số nước)", () => {
     for (let seed = 1; seed <= 3; seed++) {
       let s = g.create(2, g.parseOpts({ maxPlies: 80 }), seededRng(seed));

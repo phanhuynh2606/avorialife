@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmMove } from "../../../hooks/use-confirm-move";
+import { ConfirmMoveToggle } from "../ConfirmMoveToggle";
 import type { BoardProps } from "./types";
 
 interface CaroBoardView {
@@ -18,6 +20,7 @@ export default function CaroBoard({
 }: CaroBoardProps) {
   const { size, board, lastMove } = view;
   const canPlace = canAct && mySeat !== null;
+  const confirm = useConfirmMove();
 
   return (
     <div className="minigame-caro-scroll">
@@ -38,14 +41,16 @@ export default function CaroBoard({
               aria-label={`Hàng ${row + 1}, cột ${col + 1}, ${mark || "trống"}${index === lastMove ? ", nước đi cuối" : ""}`}
               data-mark={mark}
               data-last={index === lastMove}
+              data-pending={confirm.pending === index}
               disabled={!canPlace || cell !== null}
-              onClick={() => act({ type: "place", row, col })}
+              onClick={() => confirm.tap(index, () => act({ type: "place", row, col }))}
             >
               {mark}
             </button>
           );
         })}
       </div>
+      <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
       <style>{`
         .minigame-caro-scroll {
           max-width: 100%;

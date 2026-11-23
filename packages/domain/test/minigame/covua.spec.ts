@@ -107,6 +107,50 @@ describe("Cờ Vua — bot", () => {
     expect(bestMove(p, 3, seededRng(1))).toMatchObject({ from: sq("a1"), to: sq("a8") });
   });
 
+  it("bot né mất hậu: sau nước của bot, Đen không ăn được hậu", () => {
+    // Hậu d4 bị tốt e5 tấn công
+    const p: Pos = { b: empty({ g1: "K", d4: "Q", g8: "k", e5: "p", d6: "p" }), side: 0, castle: "", ep: -1 };
+    const next = play(p, bestMove(p, 2, seededRng(1)));
+    const queen = next.b.indexOf("Q");
+    expect(queen).toBeGreaterThanOrEqual(0);
+    expect(legalMoves(next).some((m) => m.to === queen)).toBe(false);
+  });
+
+  it("bot chiếu hết trong 2 nước (thang xe)", () => {
+    // 1.Ra7 Kg8 (nước duy nhất) 2.Rb8#
+    let s: CoVuaState = { ...g.create(2, opts, seededRng(1)), b: empty({ c1: "K", a1: "R", b1: "R", h8: "k" }), castle: "" };
+    for (let i = 0; i < 3 && !g.result(s); i++) {
+      const seat = g.actors(s)[0]!;
+      const r = g.apply(s, seat, g.bot(g.view(s, seat), seat, 3, seededRng(i)), seededRng(1));
+      if (!r.ok) throw new Error(r.reason);
+      s = r.state;
+    }
+    expect(g.result(s)).toEqual({ winners: [0], draw: false });
+  });
+
+  it("đang hơn thì bot không đi nước làm lặp thế lần 3", () => {
+    const s0: CoVuaState = { ...g.create(2, opts, seededRng(1)), b: empty({ e1: "K", d1: "Q", e8: "k" }), castle: "" };
+    const first = g.bot(g.view(s0, 0), 0, 2, seededRng(1)) as { from: number; to: number };
+    const r = g.apply(s0, 0, first, seededRng(1));
+    if (!r.ok) throw new Error(r.reason);
+    const repeatKey = Object.keys(r.state.seen).find((k) => !(k in s0.seen))!;
+    // Giả lập thế sau nước đó đã gặp 2 lần: đi lại là hoà do lặp, bot đang hơn hậu phải chọn nước khác
+    const v = { ...g.view(s0, 0), seen: { [repeatKey]: 2 } };
+    expect(g.bot(v, 0, 2, seededRng(1))).not.toEqual(first);
+  });
+
+  it("bot mức Khó nghĩ không quá ~1 giây mỗi nước", () => {
+    let s = g.create(2, opts, seededRng(1));
+    for (let i = 0; i < 4; i++) {
+      const t0 = performance.now();
+      const a = g.bot(g.view(s, s.side), s.side, 3, seededRng(i));
+      expect(performance.now() - t0).toBeLessThan(1300);
+      const r = g.apply(s, s.side, a, seededRng(1));
+      if (!r.ok) throw new Error(r.reason);
+      s = r.state;
+    }
+  }, 30_000);
+
   it("ván bot mức 1 tự đấu kết thúc trong giới hạn nước", () => {
     let s = g.create(2, g.parseOpts({ maxPlies: 60 }), seededRng(1));
     while (!g.result(s)) {
