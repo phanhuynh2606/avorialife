@@ -1,0 +1,44 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { calculatePlotUnlockCost } from "@avoria/game-config";
+import { api, ApiError } from "../../lib/api";
+import { Sheet } from "../ui";
+
+/** Xác nhận khai hoang 1 ô đất; xong thì tải lại vườn rồi đóng. */
+export function ExpandPlotSheet({ plotIndex, onClose, onDone }: { plotIndex: number; onClose(): void; onDone(): Promise<void> }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // chặn bấm đúp trước khi state kịp cập nhật
+  const busyRef = useRef(false);
+  const cost = calculatePlotUnlockCost(plotIndex);
+
+  async function expand() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await api("v1/farming/expand", { method: "POST", body: JSON.stringify({ plotIndex }) });
+      try {
+        await onDone();
+        onClose();
+      } catch {
+        setError("Đã khai hoang nhưng chưa tải lại được dữ liệu.");
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Không khai hoang được ô đất.");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Khai hoang ô đất" onClose={onClose}>
+      <p>Chi phí: {cost.goldCost.toLocaleString("vi-VN")} Xu và {cost.energyCost} thể lực.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <button className="btn btn-primary" disabled={busy} onClick={expand}>Xác nhận khai hoang</button>
+    </Sheet>
+  );
+}

@@ -7,20 +7,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type FarmPlotView } from "@avoria/game-client/bridge";
-import { affinityKey, calculatePlotUnlockCost, DIG_CONFIG, FUEL_STATIONS, NEEDS_CONFIG, NPCS, POIS, REST_CONFIG, SHOP_MEALS, type VehicleKind } from "@avoria/game-config";
-import { FuelStation, VehicleGauge, VehicleShop, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
+import { affinityKey, DIG_CONFIG, FUEL_STATIONS, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
+import { VehicleGauge, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
-import { FishingPanel } from "../../components/FishingPanel";
 import { DecorBar } from "../../components/DecorBar";
-import { NpcAffinity } from "../../components/NpcAffinity";
-import { SideQuestButton } from "../../components/SideQuestButton";
 import { createRealtimeClient } from "../../lib/realtime";
 import { MinigamePanel } from "../../components/minigame/MinigamePanel";
+import { CityPoiSheet } from "../../components/play/CityPoiSheet";
+import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
+import { ChatReportSheet } from "../../components/play/ChatReportSheet";
 import type { MinigameVenue, TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel, type FarmItem, type TreeView } from "../../components/PlotPanel";
-import { Sheet } from "../../components/ui";
 import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { InventoryPanel } from "../../components/InventoryPanel";
@@ -126,7 +125,6 @@ export default function PlayPage() {
   const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
-  const [cityBusy, setCityBusy] = useState(false);
   const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
   const [rideSpeed, setRideSpeed] = useState(0);
   const [ridePushing, setRidePushing] = useState(false);
@@ -137,8 +135,6 @@ export default function PlayPage() {
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
   const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
-  const [reportReason, setReportReason] = useState("Quấy rối / ngôn từ không phù hợp");
-  const [reportBusy, setReportBusy] = useState(false);
   const placeRef = useRef(place);
   placeRef.current = place;
   const profileRef = useRef(profile);
@@ -153,9 +149,6 @@ export default function PlayPage() {
   }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
-  const [buyError, setBuyError] = useState<string | null>(null);
-  const [buyBusy, setBuyBusy] = useState(false);
-  const buyBusyRef = useRef(false);
   const farmRef = useRef<typeof farm>(null);
 
   const sendFarm = useCallback((value: NonNullable<typeof farm>) => {
@@ -410,15 +403,6 @@ export default function PlayPage() {
     return () => clearInterval(id);
   }, [Boolean(profile), guest, refreshFarm, refreshBadges]);
 
-  async function expandPlot() {
-    if (buyPlot === null || buyBusyRef.current) return;
-    buyBusyRef.current = true; setBuyBusy(true); setBuyError(null);
-    try {
-      await api("v1/farming/expand", { method: "POST", body: JSON.stringify({ plotIndex: buyPlot }) });
-      try { await refreshAll(); setBuyPlot(null); } catch { setBuyError("Đã khai hoang nhưng chưa tải lại được dữ liệu."); }
-    } catch (e) { setBuyError(e instanceof ApiError ? e.message : "Không khai hoang được ô đất."); }
-    finally { buyBusyRef.current = false; setBuyBusy(false); }
-  }
 
   const closeInventory = useCallback(() => setInventory(false), []);
   const closeNpc = useCallback(() => setNpc(null), []);
@@ -665,7 +649,7 @@ export default function PlayPage() {
     }
     if (event.type === "buyPlot") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
-      closeModals(); setBuyError(null); setBuyPlot(event.plotIndex);
+      closeModals(); setBuyPlot(event.plotIndex);
     }
     if (event.type === "openWell") {
       if (visitingRef.current) return setToast("Giếng nhà bạn bè, về vườn mình rồi tắm nhé");
@@ -765,10 +749,7 @@ export default function PlayPage() {
             onEmote: (code) => {
               realtimeRef.current?.sendEmote(code);
             },
-            onReport: (msg) => {
-              setReportMsg(msg);
-              setReportReason("Quấy rối / ngôn từ không phù hợp");
-            },
+            onReport: setReportMsg,
           }}
           questBadge={questBadge}
           giftBadge={giftBadge}
@@ -929,155 +910,23 @@ export default function PlayPage() {
         document.body,
       )}
       {cityPoi && createPortal(
-        <Sheet
-          title={POIS.find((p) => p.code === cityPoi)?.name ?? "Ngoài phố"}
+        <CityPoiSheet
+          poi={cityPoi}
+          level={profile?.level}
+          side={sideQuests}
+          vehicleState={vehicleState}
+          onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
-        >
-          <NpcAffinity poiCode={cityPoi} />
-          {cityPoi === "cong_vien" && (
-            <button type="button" className="btn btn-primary" onClick={() => { setCityPoi(null); setMgVenue("cong_vien"); }}>
-              🎲 Chơi cờ bàn đá
-            </button>
-          )}
-          <SideQuestButton poiCode={cityPoi} side={sideQuests} onOpen={(code) => { setCityPoi(null); setSideOpen(code); }} />
-          {cityPoi === "tiem_tien_loi" && (
-            <div className="gpn-qlist">
-              <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>
-              {Object.values(SHOP_MEALS).map((m) => (
-                <button
-                  key={m.code}
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={cityBusy}
-                  onClick={async () => {
-                    setCityBusy(true);
-                    try {
-                      const res = await api<{ recovered: number }>("v1/shop/eat", {
-                        method: "POST",
-                        headers: { "Idempotency-Key": crypto.randomUUID() },
-                        body: JSON.stringify({ mealCode: m.code }),
-                      });
-                      setToast(`✓ Ăn ${m.name}: hồi +${res.recovered} Thể lực`);
-                      await refreshAll();
-                      setCityPoi(null);
-                    } catch (e) {
-                      setToast(e instanceof ApiError ? e.message : "Không mua được đồ ăn");
-                    } finally {
-                      setCityBusy(false);
-                    }
-                  }}
-                >
-                  {m.name} — {m.priceXu} Xu (+{m.energy} TL)
-                </button>
-              ))}
-            </div>
-          )}
-          {(cityPoi === "tra_da_ba_tu" || cityPoi === "cong_vien") && (
-            <div className="gpn-qlist">
-              <p>
-                Ngồi nghỉ 10 phút hồi Thể lực ×2 (tối đa {REST_CONFIG.maxMinutesPerDay} phút/ngày).
-                {cityPoi === "cong_vien" && ` Mở từ Cấp ${REST_CONFIG.parkUnlockLevel}.`}
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={cityBusy}
-                onClick={async () => {
-                  setCityBusy(true);
-                  try {
-                    const res = await api<{ restMinutesToday: number }>("v1/city/rest/start", {
-                      method: "POST",
-                      headers: { "Idempotency-Key": crypto.randomUUID() },
-                      body: JSON.stringify({ poiCode: cityPoi }),
-                    });
-                    setToast(`✓ Bắt đầu nghỉ 10 phút (đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay)`);
-                    await refreshAll();
-                    setCityPoi(null);
-                  } catch (e) {
-                    setToast(e instanceof ApiError ? e.message : "Chưa thể ngồi nghỉ lúc này");
-                  } finally {
-                    setCityBusy(false);
-                  }
-                }}
-              >
-                {cityPoi === "tra_da_ba_tu"
-                  ? `Uống trà đá (${REST_CONFIG.teaPriceXu} Xu · 10 phút ×2)`
-                  : "Ngồi ghế đá (Miễn phí · 10 phút ×2)"}
-              </button>
-              {cityPoi === "tra_da_ba_tu" && (
-                <button
-                  type="button"
-                  className="gpn-btn"
-                  onClick={() => {
-                    setCityPoi(null);
-                    if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
-                    else setQuestOpen(true);
-                  }}
-                >
-                  Nói chuyện với Bà Tư (Nhiệm vụ)
-                </button>
-              )}
-            </div>
-          )}
-          {(cityPoi === "tiem_xe_dap" || cityPoi === "showroom_oto") && profile && (
-            <VehicleShop
-              shop={cityPoi}
-              level={profile.level}
-              state={vehicleState}
-              onToast={setToast}
-              onChanged={(next) => {
-                setVehicleState(next);
-                void refreshAll().catch(() => undefined);
-              }}
-            />
-          )}
-          {cityPoi in FUEL_STATIONS && (
-            <FuelStation
-              code={cityPoi}
-              state={vehicleState}
-              onToast={setToast}
-              onRefueled={(kind, fuelM, chargeUntil) => {
-                setVehicleState((prev) => ({
-                  ...prev,
-                  vehicles: prev.vehicles.map((v) => (v.kind === kind ? { ...v, fuelM, chargeUntil } : v)),
-                }));
-                void refreshAll().catch(() => undefined);
-              }}
-            />
-          )}
-          {cityPoi === "khu_cau_ca" && <FishingPanel onToast={setToast} onChanged={refreshAll} />}
-          {cityPoi === "tiem_goi_dau" && (
-            <div className="gpn-qlist">
-              <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>
-              <p>Gội đầu: Sạch sẽ về đầy, Tâm trạng +{NEEDS_CONFIG.mood.sources.hair_wash?.gain} (1 lần vui/ngày). Mở từ Cấp {NEEDS_CONFIG.clean.unlockLevel}.</p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={cityBusy}
-                onClick={async () => {
-                  setCityBusy(true);
-                  try {
-                    await api("v1/city/salon/wash", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
-                    setToast("✓ Gội đầu xong, thơm tho mát rượi! 🧴");
-                    await refreshAll();
-                    setCityPoi(null);
-                  } catch (e) {
-                    setToast(e instanceof ApiError ? e.message : "Chưa gội được, thử lại nhé");
-                  } finally {
-                    setCityBusy(false);
-                  }
-                }}
-              >
-                Gội đầu — {NEEDS_CONFIG.clean.salonPriceXu} Xu
-              </button>
-            </div>
-          )}
-          {cityPoi === "tiem_may" && (
-            <div className="gpn-qlist">
-              <p>Hàng thời trang mới sẽ mở ở Task 57.</p>
-            </div>
-          )}
-        </Sheet>,
+          onOpenMinigame={() => { setCityPoi(null); setMgVenue("cong_vien"); }}
+          onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
+          onTalkBaTu={() => {
+            setCityPoi(null);
+            if (activeTutorial) { setTutorialIntro(false); setTutorialOpen(true); }
+            else setQuestOpen(true);
+          }}
+          onChanged={refreshAll}
+          onToast={setToast}
+        />,
         document.body,
       )}
       {mailOpen && createPortal(
@@ -1110,59 +959,11 @@ export default function PlayPage() {
           canDig={selectedTree === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
       {buyPlot !== null && createPortal(
-        <Sheet title="Khai hoang ô đất" onClose={() => setBuyPlot(null)}>
-          <p>Chi phí: {calculatePlotUnlockCost(buyPlot).goldCost.toLocaleString("vi-VN")} Xu và {calculatePlotUnlockCost(buyPlot).energyCost} thể lực.</p>
-          {buyError && <p className="alert" role="alert">{buyError}</p>}
-          <button className="btn btn-primary" disabled={buyBusy} onClick={expandPlot}>Xác nhận khai hoang</button>
-        </Sheet>, document.body,
+        <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
+        document.body,
       )}
       {reportMsg && createPortal(
-        <Sheet title={`Báo cáo ${reportMsg.senderName}`} onClose={() => setReportMsg(null)}>
-          <div style={{ display: "grid", gap: 10 }}>
-            <div className="gpn-fcard" style={{ padding: "8px 10px" }}>
-              <small>Nội dung tin nhắn:</small>
-              <div style={{ marginTop: 4, overflowWrap: "anywhere" }}>{reportMsg.message}</div>
-            </div>
-            <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
-              <span>Lý do báo cáo</span>
-              <input
-                value={reportReason}
-                maxLength={300}
-                onChange={(e) => setReportReason(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="gpn-btn danger"
-              disabled={reportBusy || reportReason.trim().length < 3}
-              onClick={async () => {
-                setReportBusy(true);
-                try {
-                  const res = await api<{ autoMuted?: boolean }>("v1/chat/reports", {
-                    method: "POST",
-                    body: JSON.stringify({
-                      targetId: reportMsg.senderId,
-                      chatLogId: reportMsg.id,
-                      reason: reportReason.trim(),
-                    }),
-                  });
-                  setReportMsg(null);
-                  setToast(
-                    res.autoMuted
-                      ? "✓ Đã báo cáo (người chơi đã bị tạm khóa chat 10 phút)"
-                      : "✓ Đã gửi báo cáo tới quản trị viên",
-                  );
-                } catch (err) {
-                  setToast(err instanceof ApiError ? err.message : "Không gửi được báo cáo");
-                } finally {
-                  setReportBusy(false);
-                }
-              }}
-            >
-              {reportBusy ? "Đang gửi…" : "Gửi báo cáo"}
-            </button>
-          </div>
-        </Sheet>,
+        <ChatReportSheet key={reportMsg.id} msg={reportMsg} onClose={() => setReportMsg(null)} onToast={setToast} />,
         document.body,
       )}
       {toast && (
