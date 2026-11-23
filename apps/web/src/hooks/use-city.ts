@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, TableView } from "@avoria/contracts";
-import { createRealtimeClient } from "../../lib/realtime";
-import type { Profile } from "../Hud";
+import { createRealtimeClient } from "../lib/realtime";
+import type { Profile } from "../components/Hud";
 
 type Bridge = ReturnType<typeof createGameBridge>;
 type VehicleFuel = { kind: string; fuelM: number; chargeUntil: string | null };

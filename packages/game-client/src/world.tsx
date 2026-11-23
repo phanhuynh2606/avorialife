@@ -1,6 +1,6 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {

@@ -1,7 +1,7 @@
 "use client";
 
 // Cửa Hàng Xe (nhận/mua/chọn xe), cây xăng/trạm sạc (nạp đầy) và đồng hồ xăng/pin trên HUD.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   FUEL_CONFIG,
   FUEL_STATIONS,
@@ -13,6 +13,7 @@ import {
 } from "@avoria/game-config";
 import type { PlayerVehicleView } from "@avoria/contracts";
 import { api, ApiError } from "../lib/api";
+import { useChargeLeft } from "../hooks/use-charge-left";
 
 export interface VehicleState {
   active: VehicleKind | null;
@@ -22,17 +23,6 @@ export interface VehicleState {
 const ENERGY_LABEL = { none: "Đạp chân", electric: "Điện", petrol: "Xăng" } as const;
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 
-/** Số giây còn phải chờ sạc (0 = không sạc); tự đếm lại mỗi giây khi đang sạc. */
-export function useChargeLeft(chargeUntil?: string | null) {
-  const end = chargeUntil ? Date.parse(chargeUntil) : 0;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (end <= Date.now()) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [end]);
-  return Math.max(0, Math.ceil((end - now) / 1000));
-}
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function useBusy(onToast: (m: string) => void) {

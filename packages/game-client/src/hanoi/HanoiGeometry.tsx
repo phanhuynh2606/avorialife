@@ -1,4 +1,4 @@
-import { useDispose } from "../useDispose";
+import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";

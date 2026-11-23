@@ -2,7 +2,7 @@
 // Sau trái: nhà + cây khế + ngõ đá + bàn ghế · Sau phải: ruộng lưới 8 × 6 ô riêng, mỗi ô 1 cây · Trước trái: ao viền đá có sen, cầu ao
 // · Trước phải: khu gà nền cỏ khô, đống rơm. Rào nan dọc bao ngoài; rào trong chỉ quanh ruộng, khu gà, mép khu nhà.
 // Bụi tre rậm ở các góc trong vườn, lũy tre thưa ngoài xa che mép thế giới. Gộp theo vật liệu → ~10 lần vẽ.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { Suspense, useMemo } from "react";
 import { calculatePlotUnlockCost } from "@avoria/game-config";
 import * as THREE from "three/webgpu";

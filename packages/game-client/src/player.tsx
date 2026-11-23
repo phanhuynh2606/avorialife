@@ -7,6 +7,7 @@ import { barnFoot } from "./barns";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { type AvatarClip } from "./avatar/constants";
 import { PresetAvatar } from "./avatar/PresetAvatar";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -60,16 +61,6 @@ const CIRCLES: [number, number, number][] = [
   ...SHOP_POLES.map(([x, z]) => [x, z, 0.12] as [number, number, number]),
 ];
 
-/**
- * Vị trí người chơi của cảnh đang chạy (gắn vào scene.userData, mỗi Canvas 1 bản riêng) để NPC quay mặt nhìn theo
- * và tính khoảng cách nói chuyện.
- */
-export function usePlayerPos() {
-  const scene = useThree((s) => s.scene);
-  return (scene.userData.playerPos ??= new THREE.Vector3(
-    ...FARM.spawn,
-  )) as THREE.Vector3;
-}
 // Chuồng gà bậc 1 (cảnh hiện dựng bậc mặc định); rào sân gà cộng 0,2 m bề dày
 const [CW, CD] = coopHalfSize(1);
 // chân chuồng bò/lợn theo vị trí đặt trong vườn (chuồng bò xoay π nên lật hình chữ nhật quanh gốc)

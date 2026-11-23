@@ -4,7 +4,8 @@ import { CARE_CONFIG, CROPS_CONFIG, dryHarvestDue } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { Sheet, useEscape } from "./ui";
+import { Sheet } from "./ui";
+import { useEscape } from "../hooks/use-escape";
 import { GiCheckMark } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 

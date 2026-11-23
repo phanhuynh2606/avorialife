@@ -1,6 +1,6 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -24,7 +24,7 @@ import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import { RemotePlayers } from "./RemotePlayers";
 import { vnHour } from "./world";
 import { citySurfaceHeight } from "./city-surface";

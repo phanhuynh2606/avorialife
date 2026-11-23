@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 
 /** Giếng đá góc sân: bấm vào để tắm (thanh Sạch sẽ, 28.6 mục 9b). Dựng bằng code như chó canh vườn. */
 export function Well({ bridge, position }: { bridge: GameBridge; position: [number, number, number] }) {

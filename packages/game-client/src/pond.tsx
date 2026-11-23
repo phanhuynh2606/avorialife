@@ -4,7 +4,7 @@
 //   nhỏ hơn điểm ảnh thì tắt dần theo fwidth để ở xa không nhấp nháy;
 // - phản chiếu trộn theo Fresnel (Schlick, nâng nền cho nét tranh vẽ): mức Trung/Cao là gương thật (reflector, nửa độ phân
 //   giải, méo theo sóng); mức Thấp chỉ ánh màu trời. Không làm khúc xạ màn hình: đáy là màu theo độ sâu, không lấy ảnh cảnh.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {

@@ -1,6 +1,6 @@
 // Bộ 7 dụng cụ & đạo cụ cầm tay dựng procedural bằng Three.js theo reference sheet (image-tool).
 // Không cần file .glb ngoài: dùng chung CanvasTexture + geometry gọn, tương thích WebGPURenderer & WebGL2.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 

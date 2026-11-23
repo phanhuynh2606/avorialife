@@ -1,6 +1,6 @@
 // Biển tên phố kiểu Hà Nội (xanh, chữ trắng) ở góc giao lộ + bia tên công trình biểu tượng.
 // Toàn bộ chữ vẽ vào 1 atlas canvas, mọi biển gộp 1 geometry → 1 draw call cho chữ, 1 cho cột/khung.
-import { useDispose } from "../useDispose";
+import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";

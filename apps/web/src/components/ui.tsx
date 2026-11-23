@@ -3,6 +3,7 @@
 // Thành phần Liquid Glass theo bộ Figma iOS 27; kiểu nằm ở globals.css (.lg-*), ở đây chỉ hành vi và trợ năng.
 import React, { useEffect, useRef } from "react";
 import { GiPadlock } from "./icons";
+import { useEscape } from "../hooks/use-escape";
 
 /** Công tắc bật/tắt (Toggle - Switch). */
 export function Switch({
@@ -116,15 +117,6 @@ export function TabBar({
       ))}
     </nav>
   );
-}
-
-// Esc đóng lớp trên cùng; dùng chung cho Sheet và Alert
-export function useEscape(onClose: () => void) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
 }
 
 /** Tấm trượt từ đáy (Sheet, detent Medium): bấm nền mờ hoặc nút ✕ để đóng. */

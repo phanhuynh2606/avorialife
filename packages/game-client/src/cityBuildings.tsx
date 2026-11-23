@@ -2,7 +2,7 @@
 // giống cố định, chợ trời, trà đá, quảng trường, công viên, bờ sông + cầu câu, cây hoa sữa, đèn đường, Cổng Xóm Vườn.
 // Toàn bộ gộp theo vật liệu bằng makeKit (≈ 40 lần vẽ cho cả 600 × 160 m); biển hiệu tiếng Việt vẽ chung 1 canvas
 // (Sign Atlas) → 1 lần vẽ, tự sáng lúc tối. Toạ độ bản đồ world.ts (x, y) = cảnh (x, z).
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { Suspense, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -35,7 +35,7 @@ import {
   planPreviewHouses,
   type HouseFrontage,
 } from "./city-layout-preview";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import {
   CITY_SIDEWALKS,
   CITY_SURFACE,

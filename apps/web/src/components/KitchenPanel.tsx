@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
-import { usePanelAction } from "./usePanelAction";
+import { usePanelAction } from "../hooks/use-panel-action";
 
 interface Recipe {
   code: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NEEDS_CONFIG, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { NEEDS_CONFIG, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { api, ApiError } from "../../lib/api";
 import { Sheet } from "../ui";
 import { NpcAffinity } from "../NpcAffinity";
@@ -48,13 +48,13 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
   return (
     <Sheet title={def?.name ?? "Ngoài phố"} onClose={onClose}>
       <NpcAffinity poiCode={poi} />
-      {has("minigame") && (
+      {has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
           🎲 Chơi cờ bàn đá
         </button>
       )}
       <SideQuestButton poiCode={poi} side={side} onOpen={onOpenSide} />
-      {has("meals") && (
+      {has(POI_SERVICE.MEALS) && (
         <div className="gpn-qlist">
           <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>
           {Object.values(SHOP_MEALS).map((m) => (
@@ -79,11 +79,11 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
           ))}
         </div>
       )}
-      {(has("rest_tea") || has("rest_bench")) && (
+      {(has(POI_SERVICE.REST_TEA) || has(POI_SERVICE.REST_BENCH)) && (
         <div className="gpn-qlist">
           <p>
             Ngồi nghỉ 10 phút hồi Thể lực ×2 (tối đa {REST_CONFIG.maxMinutesPerDay} phút/ngày).
-            {has("rest_bench") && ` Mở từ Cấp ${REST_CONFIG.parkUnlockLevel}.`}
+            {has(POI_SERVICE.REST_BENCH) && ` Mở từ Cấp ${REST_CONFIG.parkUnlockLevel}.`}
           </p>
           <button
             type="button"
@@ -100,18 +100,18 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
               }, "Chưa thể ngồi nghỉ lúc này")
             }
           >
-            {has("rest_tea")
+            {has(POI_SERVICE.REST_TEA)
               ? `Uống trà đá (${REST_CONFIG.teaPriceXu} Xu · 10 phút ×2)`
               : "Ngồi ghế đá (Miễn phí · 10 phút ×2)"}
           </button>
-          {has("quest_giver") && (
+          {has(POI_SERVICE.QUEST_GIVER) && (
             <button type="button" className="gpn-btn" onClick={onTalkBaTu}>
               Nói chuyện với Bà Tư (Nhiệm vụ)
             </button>
           )}
         </div>
       )}
-      {has("vehicle_shop") && level !== undefined && (
+      {has(POI_SERVICE.VEHICLE_SHOP) && level !== undefined && (
         <VehicleShop
           shop={poi}
           level={level}
@@ -123,7 +123,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
           }}
         />
       )}
-      {has("fuel") && (
+      {has(POI_SERVICE.FUEL) && (
         <FuelStation
           code={poi}
           state={vehicleState}
@@ -137,8 +137,8 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
           }}
         />
       )}
-      {has("fishing") && <FishingPanel onToast={onToast} onChanged={onChanged} />}
-      {has("salon") && (
+      {has(POI_SERVICE.FISHING) && <FishingPanel onToast={onToast} onChanged={onChanged} />}
+      {has(POI_SERVICE.SALON) && (
         <div className="gpn-qlist">
           <p>Chị Ngân: &quot;Ngồi xuống đây em, gội cái đầu cho mát, sạch sẽ thì làm gì cũng vui!&quot;</p>
           <p>Gội đầu: Sạch sẽ về đầy, Tâm trạng +{NEEDS_CONFIG.mood.sources.hair_wash?.gain} (1 lần vui/ngày). Mở từ Cấp {NEEDS_CONFIG.clean.unlockLevel}.</p>
@@ -157,7 +157,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
           </button>
         </div>
       )}
-      {has("tailor") && (
+      {has(POI_SERVICE.TAILOR) && (
         <div className="gpn-qlist">
           <p>Hàng thời trang mới sẽ mở ở Task 57.</p>
         </div>

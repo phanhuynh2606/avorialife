@@ -13,7 +13,7 @@ import {
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { CityMap2D, POI_IMAGES, fitWidthZoom, formatWalkBikeEta } from "./CityPoiNav";
 import { Icon } from "./icons";
-import { useEscape } from "./ui";
+import { useEscape } from "../hooks/use-escape";
 
 export type PhoneApp =
   "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events";

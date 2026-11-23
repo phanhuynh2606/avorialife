@@ -1,6 +1,6 @@
 // Cắt 1 geometry gộp toàn bản đồ thành ô vuông `cell` m để GPU tự bỏ ô ngoài khung nhìn,
 // ẩn ô chi tiết ở xa (maxDistance) và chỉ đổ bóng các ô gần camera (shadowDistance).
-import { useDispose } from "../useDispose";
+import { useDispose } from "../hooks/use-dispose";
 import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";

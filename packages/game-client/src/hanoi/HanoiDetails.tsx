@@ -1,4 +1,4 @@
-import { useDispose } from "../useDispose";
+import { useDispose } from "../hooks/use-dispose";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";

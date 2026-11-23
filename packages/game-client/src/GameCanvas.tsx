@@ -38,7 +38,7 @@ import {
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 
 extend(THREE as never);

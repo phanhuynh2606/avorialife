@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
-import { usePanelAction } from "./usePanelAction";
+import { usePanelAction } from "../hooks/use-panel-action";
 
 interface Listing { id: string; itemCode: string; itemName: string; quantity: number; unitPrice: number; seller?: { displayName: string } }
 interface NpcItem { code: string; name: string; price: number; perPlayer: number; bought: number }

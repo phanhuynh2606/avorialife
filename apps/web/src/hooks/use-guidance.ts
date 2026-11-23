@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
 import { affinityKey, POIS } from "@avoria/game-config";
-import type { Profile } from "../Hud";
-import type { DailyQuestResponse } from "../QuestPanel";
-import type { IconName } from "../icons";
-import { storyGuide } from "../StoryDialog";
-import { unlocksBetween } from "../UnlockCard";
+import type { Profile } from "../components/Hud";
+import type { DailyQuestResponse } from "../components/QuestPanel";
+import type { IconName } from "../components/icons";
+import { storyGuide } from "../components/StoryDialog";
+import { unlocksBetween } from "../components/UnlockCard";
 import type { FarmState } from "./use-farm";
 
 type Bridge = ReturnType<typeof createGameBridge>;

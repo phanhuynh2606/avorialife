@@ -7,8 +7,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { DIG_CONFIG, isMinigameVenue, NPCS, POIS, type VehicleKind } from "@avoria/game-config";
-import { VehicleGauge, useChargeLeft, type VehicleState } from "../../components/VehiclePanel";
+import { DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type VehicleKind } from "@avoria/game-config";
+import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
+import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
 import { VetPanel } from "../../components/VetPanel";
@@ -17,10 +18,10 @@ import { MinigamePanel } from "../../components/minigame/MinigamePanel";
 import { CityPoiSheet } from "../../components/play/CityPoiSheet";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
-import { useFarm } from "../../components/play/use-farm";
-import { useBadges } from "../../components/play/use-badges";
-import { useGuidance } from "../../components/play/use-guidance";
-import { useCity } from "../../components/play/use-city";
+import { useFarm } from "../../hooks/use-farm";
+import { useBadges } from "../../hooks/use-badges";
+import { useGuidance } from "../../hooks/use-guidance";
+import { useCity } from "../../hooks/use-city";
 import type { MinigameVenue, TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
@@ -276,11 +277,11 @@ export default function PlayPage() {
       const services = POIS.find((p) => p.code === event.code)?.services ?? [];
       // điểm chỉ có 1 dịch vụ dạng bảng riêng thì mở thẳng bảng đó; còn lại hiện bảng điểm phố
       const only = services.length === 1 ? services[0] : undefined;
-      if (only === "seed_shop") { setNpc("sau"); return; }
-      if (only === "buy_produce") { setNpc("tin"); return; }
-      if (only === "market") { setMarketOpen(true); return; }
-      if (only === "vet") { setVetOpen(true); return; }
-      if (only === "minigame" && isMinigameVenue(event.code)) { setMgVenue(event.code); return; }
+      if (only === POI_SERVICE.SEED_SHOP) { setNpc("sau"); return; }
+      if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
+      if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
+      if (only === POI_SERVICE.VET) { setVetOpen(true); return; }
+      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) { setMgVenue(event.code); return; }
       if (services.length) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
       if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);

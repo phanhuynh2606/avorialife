@@ -1,11 +1,11 @@
 // Luồng sáng chuyển cảnh: vòng sáng mặt đất + hào quang chân cổng nhẹ + bảng gỗ viền vàng "Ra Phố" / "Về Vườn".
 // Bước vào vòng thì phát sự kiện 1 lần; phải bước ra xa hẳn (ARM_R) mới kích hoạt lại.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 
 const R = 1.15, // bán kính vòng kích hoạt (m): lọt gọn giữa 2 đế trụ cổng (±1,25 m)
   ARM_R = 3.5, // ra ngoài bán kính này mới bật lại

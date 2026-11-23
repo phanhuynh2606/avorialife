@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { api } from "../../lib/api";
-import type { FarmItem } from "../PlotPanel";
-import type { RetentionData } from "../GiftPanel";
-import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../QuestPanel";
-import { countFriendInvites, type FriendsData } from "../FriendsPanel";
-import { countDeliverableOrders, type OrdersBoardData } from "../OrdersPanel";
-import { countUnclaimedMail, type MailView } from "../MailPanel";
+import { api } from "../lib/api";
+import type { FarmItem } from "../components/PlotPanel";
+import type { RetentionData } from "../components/GiftPanel";
+import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../components/QuestPanel";
+import { countFriendInvites, type FriendsData } from "../components/FriendsPanel";
+import { countDeliverableOrders, type OrdersBoardData } from "../components/OrdersPanel";
+import { countUnclaimedMail, type MailView } from "../components/MailPanel";
 
 const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
 

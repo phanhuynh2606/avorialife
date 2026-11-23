@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { api } from "../lib/api";
-import { usePanelAction } from "./usePanelAction";
+import { usePanelAction } from "../hooks/use-panel-action";
 import { GamePanel } from "./ui";
 
 export interface DogView {

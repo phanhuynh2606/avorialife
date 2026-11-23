@@ -1,6 +1,6 @@
 // Cây dựng bằng code theo bảng thiết kế (.img2threejs/<cây>/reference.png), so ảnh chụp 3 góc ở /lab/asset rồi chỉnh.
 // Gốc toạ độ ở chân thân, 1 đơn vị = 1 m. Gộp theo vật liệu qua kit → mỗi cây ~4–6 lần vẽ.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { Suspense, useMemo, useLayoutEffect, useRef, useCallback } from "react";
 import { useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";

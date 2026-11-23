@@ -1,4 +1,4 @@
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo } from "react";
 import type { Point } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";

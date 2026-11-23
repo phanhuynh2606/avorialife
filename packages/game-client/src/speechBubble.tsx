@@ -1,4 +1,4 @@
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { EMOTES, type EmoteCode } from "@avoria/game-config";

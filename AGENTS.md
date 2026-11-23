@@ -113,8 +113,8 @@ Goal: anyone can guess where a symbol lives without searching. Split by reason, 
 | Constant used by 1 file | Top of that file, `SCREAMING_CASE` |
 | Constant shared by ≥2 files of a feature | `<feature>/constants.ts` |
 | Constant shared across features of an app | `src/constants/<topic>.ts` |
-| React hook used by ≥2 components | `<feature>/use-xxx.ts` (or `src/hooks/use-xxx.ts` when cross-feature) |
-| Hook used by 1 component | Same file, below the component |
+| React hook in its own file (exported, or extracted to shrink a component) | `src/hooks/use-xxx.ts` (sub-folder `src/hooks/<feature>/` once a feature has >5 hooks). Never inside `components/`. |
+| Private hook used only by 1 component | Same file, below the component, not exported |
 | Pure helper (no React/IO) shared by ≥2 files | `<feature>/utils.ts` or `src/lib/<topic>.ts` |
 | Types shared by ≥2 files | `<feature>/types.ts` |
 | Generated code | `*.generated.ts`, never hand-edited, header names the generator |
@@ -123,11 +123,11 @@ Do not create empty `constants/`, `hooks/`, `utils/` folders or one-line wrapper
 
 **Folder layout per workspace**
 
-- `apps/web/src`: `app/` routes only compose; `components/<feature>/` (e.g. `minigame/`, `farm/`, `city/`); shared bits in `components/ui/`, `hooks/`, `lib/`, `constants/`.
-- `apps/admin/src`: same as web (`app/`, `components/<feature>/`, `lib/`, `constants/`).
+- `apps/web/src`: `app/` routes only compose; `components/<feature>/` (e.g. `minigame/`, `play/`, `farm/`) holds only components; `hooks/`, `lib/`, `constants/` at `src/` level.
+- `apps/admin/src`: same as web (`app/`, `components/<feature>/`, `hooks/`, `lib/`, `constants/`).
 - `apps/api/src/modules/<module>/`: `<module>.module|controller|service.ts`, `dto/`, `repositories/`, `guards/` as needed; cross-module helpers in `common/`.
 - `apps/realtime/src`: one folder per gateway feature (`zone/`, `chat/`, `minigame/`), `server.ts` only wires them.
-- `packages/game-client/src/<area>/` (`city/`, `farm/`, `avatar/`, `vehicles/`, `hanoi/`…): components, `use-*.ts`, `constants.ts`, pure `*.ts` helpers; package `index.ts` re-exports the public API.
+- `packages/game-client/src/<area>/` (`city/`, `farm/`, `avatar/`, `vehicles/`, `hanoi/`…): components, `constants.ts`, pure `*.ts` helpers; hooks in `src/hooks/use-*.ts`; package `index.ts` re-exports the public API.
 - `packages/domain/src/<module>/` once a module has >1 file; `packages/game-config/src/<domain>.ts` per config domain.
 
 **Files**
@@ -135,6 +135,8 @@ Do not create empty `constants/`, `hooks/`, `utils/` folders or one-line wrapper
 - React component files: `PascalCase.tsx`; everything else: `kebab-case.ts` (Next.js route files keep framework names).
 - One main responsibility per file; aim ≤ 500 lines. Over 800 lines must be split when the file is next touched (split by responsibility: data/constants, hooks, sub-components).
 - Import from a package's public entry (`@avoria/xxx`), never `@avoria/xxx/src/...`. Within a package use relative imports; no barrel files inside feature folders except the package `index.ts`.
+- No hard-coded entity codes in UI/logic branches (`if (poi === "cong_vien")`, `code === "tiem_xe_dap"`). Describe the behaviour as data on the entity in `game-config` (e.g. `PoiDef.services`, `VEHICLES[kind].soldAt`) and branch on that data, so adding an entity is a config change. Only the config file that defines the entity may list its code.
+- Enum-like values (service kinds, statuses, event types…) are declared once as an `as const` object (`export const POI_SERVICE = { REST_TEA: "rest_tea", … } as const`) with the type derived from it, and always referenced by name (`POI_SERVICE.REST_TEA`), never as a string literal, so a rename touches one line.
 - Remove dead code in the same change that replaces it (old components, schemas, assets, tests). Lab/prototype pages live under `app/lab/` and must not be the only consumer keeping old code alive.
 
 ## 7. Database and migrations

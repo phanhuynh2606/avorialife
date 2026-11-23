@@ -6,7 +6,7 @@ import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
 import { CHARACTERS_CONFIG } from "@avoria/game-config";
-import { useClipPlayback } from "./use-clip-playback";
+import { useClipPlayback } from "../hooks/use-clip-playback";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = 1.6;

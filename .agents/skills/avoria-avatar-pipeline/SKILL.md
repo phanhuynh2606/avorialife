@@ -19,7 +19,7 @@ Người chơi **chọn 1 nhân vật dựng sẵn** (không còn tóc/áo/quầ
 | `apps/web/src/assests/models/anim/*.fbx` | Động tác Mixamo gốc để retarget (digging, driving, hai_khe, jumping, nho_co, pick_fruit, planting, run, walk, watering, waving). |
 | `packages/game-config/src/characters.ts` | Config domain `characters`: tên, giới tính, `recolor`, màu mặc định, giá Xu, cấp mở, bật/tắt, `defaultPreset`, phí đổi. Admin chỉnh ở `apps/admin/src/app/config/CharactersEditor.tsx`. |
 | `packages/game-client/src/avatar/PresetAvatar.tsx` | Tải nhân vật + mask, đổi màu bằng TSL, phóng về cao 1,6 m, gắn clip. |
-| `packages/game-client/src/avatar/use-clip-playback.ts` | Phát clip (lặp/1 lần), gắn dụng cụ vào tay theo clip. |
+| `packages/game-client/src/hooks/use-clip-playback.ts` | Phát clip (lặp/1 lần), gắn dụng cụ vào tay theo clip. |
 | `packages/game-client/src/avatar/constants.ts` | `AVATAR_CLIPS`: tên clip player dùng. |
 
 **Không xoá asset cũ khỏi máy user:** bản gốc/bản Meshy tải về để ở `D:\Project\game\Assest\` (ngoài repo).

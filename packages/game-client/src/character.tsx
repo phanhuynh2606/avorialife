@@ -2,7 +2,7 @@
 // động tác Mixamo (hướng C) chạy thẳng lên khung bằng AnimationMixer. Mỗi bộ phận thân + mỗi món đồ là mesh gắn cứng
 // vào xương của nó → thay đồ = thay mesh trên xương, không cần skin weight. Đồ che vùng thân nào thì ẩn vùng đó
 // (chống da xuyên qua áo). Tỉ lệ chibi ~4,5 đầu, cao 1,6 m.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";

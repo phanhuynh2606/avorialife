@@ -1,6 +1,6 @@
 // Người chơi khác ngoài phố: 3 tầng LOD (≤ 25 m Character đủ, 25–60 m 1 InstancedMesh tô màu áo, > 60 m ẩn).
 // Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
-import { useDispose } from "./useDispose";
+import { useDispose } from "./hooks/use-dispose";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { useFrame } from "@react-three/fiber";
@@ -11,7 +11,7 @@ const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset
 import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
-import { usePlayerPos } from "./player";
+import { usePlayerPos } from "./hooks/use-player-pos";
 import { VehicleMesh } from "./vehicles";
 
 // Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình

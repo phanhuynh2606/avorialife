@@ -1,5 +1,5 @@
 // Cửa hàng ở 4 cổng Hà Nội & 2 Tiệm Tiện Lợi bước vào được bên trong (Seamless Walk-In theo 2 bộ ảnh turnaround 4 góc).
-import { useDispose } from "../useDispose";
+import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -9,7 +9,7 @@ import {
   type HanoiConvenienceStoreDef,
 } from "@avoria/game-config";
 import { E, makeKit } from "../kit";
-import { usePlayerPos } from "../player";
+import { usePlayerPos } from "../hooks/use-player-pos";
 
 const COLORS = {
   plaster: "#e6b85c",

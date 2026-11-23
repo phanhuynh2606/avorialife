@@ -203,8 +203,23 @@ export interface PoiDef {
  * Dịch vụ của 1 điểm phố. Bảng riêng (seed_shop, buy_produce, market, vet, minigame) mở thẳng khi điểm chỉ có 1 dịch vụ;
  * còn lại hiện chung trong bảng điểm phố.
  */
-export const POI_SERVICES = ["seed_shop", "buy_produce", "market", "vet", "minigame", "meals", "rest_tea", "rest_bench", "quest_giver", "vehicle_shop", "fuel", "fishing", "salon", "tailor"] as const;
-export type PoiService = (typeof POI_SERVICES)[number];
+export const POI_SERVICE = {
+  SEED_SHOP: "seed_shop",
+  BUY_PRODUCE: "buy_produce",
+  MARKET: "market",
+  VET: "vet",
+  MINIGAME: "minigame",
+  MEALS: "meals",
+  REST_TEA: "rest_tea",
+  REST_BENCH: "rest_bench",
+  QUEST_GIVER: "quest_giver",
+  VEHICLE_SHOP: "vehicle_shop",
+  FUEL: "fuel",
+  FISHING: "fishing",
+  SALON: "salon",
+  TAILOR: "tailor",
+} as const;
+export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
 export const POIS: PoiDef[] = [
   {
@@ -218,7 +233,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tram_thu_mua",
-    services: ["buy_produce"],
+    services: [POI_SERVICE.BUY_PRODUCE],
     name: "Trạm Thu Mua",
     zoneId: "z1_xom_cho",
     at: { x: 230, y: 140 },
@@ -229,7 +244,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tiem_tien_loi",
-    services: ["meals"],
+    services: [POI_SERVICE.MEALS],
     name: "Tiệm Tiện Lợi Cô Mai",
     zoneId: "z1_xom_cho",
     at: { x: 160, y: 135 },
@@ -240,7 +255,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tra_da_ba_tu",
-    services: ["rest_tea", "quest_giver"],
+    services: [POI_SERVICE.REST_TEA, POI_SERVICE.QUEST_GIVER],
     name: "Quán Trà Đá Bà Tư",
     zoneId: "z1_xom_cho",
     at: { x: 90, y: 110 },
@@ -251,7 +266,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tiem_hat_giong",
-    services: ["seed_shop"],
+    services: [POI_SERVICE.SEED_SHOP],
     name: "Tiệm Hạt Giống Chú Sáu",
     zoneId: "z1_xom_cho",
     at: { x: 200, y: 65 },
@@ -262,7 +277,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "cho_troi",
-    services: ["market"],
+    services: [POI_SERVICE.MARKET],
     name: "Chợ Trời Hoa Sữa",
     zoneId: "z1_xom_cho",
     at: { x: 110, y: 30 },
@@ -273,7 +288,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "thu_y",
-    services: ["vet"],
+    services: [POI_SERVICE.VET],
     name: "Phòng khám Thú Y",
     zoneId: "z1_xom_cho",
     at: { x: 40, y: 65 },
@@ -300,7 +315,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tiem_may",
-    services: ["tailor"],
+    services: [POI_SERVICE.TAILOR],
     name: "Tiệm May Chị Lan",
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 25 },
@@ -310,7 +325,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "cay_xang_1",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Cây Xăng Phố Cổ Tây",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -319,7 +334,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "cay_xang_2",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Cây Xăng Bắc Hồ",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -328,7 +343,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "cay_xang_3",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Cây Xăng Bờ Nam",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -337,7 +352,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tram_sac_1",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Trạm Sạc Hàng Trống",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -346,7 +361,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tram_sac_2",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Trạm Sạc Đông Bắc",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -355,7 +370,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tram_sac_3",
-    services: ["fuel"],
+    services: [POI_SERVICE.FUEL],
     name: "Trạm Sạc Phố Nam",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -364,7 +379,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tiem_xe_dap",
-    services: ["vehicle_shop"],
+    services: [POI_SERVICE.VEHICLE_SHOP],
     name: "Cửa Hàng Xe Chú Bảy",
     zoneId: "z2_ben_sen",
     at: { x: 500, y: 25 },
@@ -375,7 +390,7 @@ export const POIS: PoiDef[] = [
   {
     // Ô tô tách khỏi tiệm xe nhà ống của Chú Bảy: bán ở showroom mặt tiền kính riêng
     code: "showroom_oto",
-    services: ["vehicle_shop"],
+    services: [POI_SERVICE.VEHICLE_SHOP],
     name: "Showroom Ô Tô Anh Khoa",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -393,7 +408,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "tiem_goi_dau",
-    services: ["salon"],
+    services: [POI_SERVICE.SALON],
     name: "Tiệm Gội Đầu Chị Ngân",
     zoneId: "z1_xom_cho",
     at: { x: 0, y: 0 },
@@ -402,7 +417,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "khu_tro_choi",
-    services: ["minigame"],
+    services: [POI_SERVICE.MINIGAME],
     name: "Khu Trò Chơi",
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 85 },
@@ -421,7 +436,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "cong_vien",
-    services: ["rest_bench", "minigame"],
+    services: [POI_SERVICE.REST_BENCH, POI_SERVICE.MINIGAME],
     name: "Công Viên Bến Sen",
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 125 },
@@ -430,7 +445,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "khu_cau_ca",
-    services: ["fishing"],
+    services: [POI_SERVICE.FISHING],
     name: "Khu Câu Cá Bến Sen",
     zoneId: "z2_ben_sen",
     at: { x: 500, y: 150 },

@@ -2,9 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
-import { api } from "../../lib/api";
-import type { FarmItem, TreeView } from "../PlotPanel";
-import type { VisitFarmData } from "../FriendsPanel";
+import { api } from "../lib/api";
+import type { FarmItem, TreeView } from "../components/PlotPanel";
+import type { VisitFarmData } from "../components/FriendsPanel";
 
 export type FarmState = { plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
 type Bridge = ReturnType<typeof createGameBridge>;
