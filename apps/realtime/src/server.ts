@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
 import { Server, Socket } from "socket.io";
 import jwt from "jsonwebtoken";
@@ -157,6 +158,7 @@ export function createRealtimeServer(
     minigameConfig?: MinigameConfigSource;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
+    minigameBot?: BotRunner;
     vehicles?: VehicleStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
@@ -176,6 +178,7 @@ export function createRealtimeServer(
       config: opts.minigameConfig,
       wallet: opts.minigameWallet,
       played: opts.minigamePlayed,
+      botMove: opts.minigameBot,
       emit: (playerId, view) =>
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,

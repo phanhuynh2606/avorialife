@@ -50,6 +50,8 @@ export interface HubDeps {
   now(): number;
   rng(): number;
   wallet?: MinigameWalletStore;
+  /** Tính nước bot ngoài luồng chính (worker thread); không có thì tính ngay tại chỗ. */
+  botMove?(code: MinigameCode, view: unknown, seat: number, level: BotLevel): Promise<unknown>;
   /** Báo người thật vừa chơi xong 1 ván (nhiệm vụ d_minigame, Tâm trạng). */
   played?(playerIds: string[]): void;
   setTimer(fn: () => void, ms: number): Cancel;
@@ -739,10 +741,28 @@ export class MinigameHub {
       this.forfeit(table, index);
       return;
     }
-    const action =
-      mode === "human" && table.def.timeoutAction
-        ? table.def.timeoutAction(view, index)
-        : table.def.bot(view, index, table.botLevel, this.deps.rng);
+    if (mode === "human" && table.def.timeoutAction) {
+      this.applyAuto(table, index, table.def.timeoutAction(view, index));
+      return;
+    }
+    const local = () => table.def.bot(view, index, table.botLevel, this.deps.rng);
+    if (!this.deps.botMove) {
+      this.applyAuto(table, index, local());
+      return;
+    }
+    const state = match.state;
+    void this.deps
+      .botMove(table.game, view, index, table.botLevel)
+      .catch(() => local())
+      .then((action) => {
+        // Trong lúc bot nghĩ, ván có thể đã đổi (bỏ cuộc, hết bàn): bỏ nước đã cũ
+        if (table.match !== match || match.state !== state || match.result) return;
+        this.applyAuto(table, index, action);
+      });
+  }
+
+  private applyAuto(table: Table, index: number, action: unknown): void {
+    const match = table.match!;
     const applied = table.def.apply(match.state, index, action, this.deps.rng);
     if (applied.ok) this.advance(table, applied.state);
     else this.forfeit(table, index);

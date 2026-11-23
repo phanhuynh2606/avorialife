@@ -7,6 +7,7 @@ import { MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createMinigameConfigSource } from "./minigame/config-source";
+import { createBotPool } from "./minigame/bot-worker";
 import { createPrismaMinigameWallet } from "./minigame/wallet-store";
 import { createRealtimeServer } from "./server";
 
@@ -93,6 +94,8 @@ const rt = createRealtimeServer(server, {
   chat: chatStore,
   minigameConfig: createMinigameConfigSource(db, redis),
   minigameWallet,
+  // 2 luồng phụ: bot Khó tính tới 2 giây/nước mà không làm khựng socket của người khác
+  minigameBot: createBotPool(Number(process.env["MINIGAME_BOT_THREADS"]) || 2),
   minigamePlayed: (ids) => {
     if (ids.length)
       redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));

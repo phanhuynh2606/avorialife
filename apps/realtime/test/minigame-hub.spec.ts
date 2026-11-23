@@ -166,6 +166,35 @@ describe("MinigameHub", () => {
     expect(played).toEqual([[host.playerId]]);
   });
 
+  it("bot tính ở luồng phụ: nước trả về sau vẫn được đi, nước đã cũ thì bỏ", async () => {
+    const calls: ((a: unknown) => void)[] = [];
+    hub = new MinigameHub({
+      config: { get: async () => config },
+      emit: (id, view) => views.set(id, view),
+      now: Date.now,
+      rng: () => 0,
+      botMove: () => new Promise((resolve) => calls.push(resolve)),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    await hub.create(host, createIntent);
+    await hub.cmd(host.playerId, { cmd: "addBot" });
+    await hub.cmd(host.playerId, start);
+    hub.act(host.playerId, { turn: views.get(host.playerId)!.turn, action: "count" });
+    await vi.advanceTimersByTimeAsync(config.runtime.botDelayMs[1]);
+    expect(calls).toHaveLength(1);
+    // Chưa trả nước thì ván đứng yên, luồng chính vẫn rảnh
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 1 });
+    calls[0]!("count");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(views.get(host.playerId)?.view).toEqual({ seat: 0, count: 2 });
+    // Người chơi bỏ cuộc trong lúc bot đang nghĩ: nước bot về sau bị bỏ
+    hub.act(host.playerId, { turn: views.get(host.playerId)!.turn, action: "count" });
+    expect(views.get(host.playerId)).toMatchObject({ status: "ended" });
+  });
+
   it("reconnect giữ ghế và gửi state ngay", async () => {
     const tableId = await withGuest();
     await hub.cmd(host.playerId, start);
