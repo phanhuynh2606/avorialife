@@ -104,6 +104,7 @@ export class CityController {
       user.playerId,
       body.kind,
       requireIdempotencyKey(idempotencyKey),
+      body.currency,
     );
   }
 

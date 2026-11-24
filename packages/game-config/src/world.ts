@@ -15,15 +15,22 @@ export interface Point {
 
 export type ZoneId = "z1_xom_cho" | "z2_ben_sen";
 
+/** Loại xe = cách vẽ/ngồi/bánh xe (client) và luật hết nhiên liệu; một loại có nhiều mẫu (VEHICLES). */
 export const VEHICLE_KINDS = ["bicycle", "ebike", "motorbike", "car"] as const;
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
+/** Mã mẫu xe (khóa của VEHICLES, lưu ở player_vehicles.kind / players.active_vehicle). */
+export type VehicleCode = string;
 
 export interface VehicleDef {
-  readonly code: VehicleKind;
+  readonly kind: VehicleKind;
   readonly name: string;
+  /** Hạng hiển thị ở cửa hàng. */
+  readonly tier: "basic" | "mid" | "luxury" | "premium" | "legend";
   readonly unlockLevel: number;
   /** 0 = tặng miễn phí khi đạt cấp mở khóa. */
   readonly priceXu: number;
+  /** Giá Kim cương; null = không bán bằng Kim cương. */
+  readonly priceGems: number | null;
   /** Tốc độ tối đa ngoài phố (m/s). */
   readonly speed: number;
   /** Nguồn năng lượng: none = đạp chân, không tốn gì. */
@@ -71,62 +78,45 @@ export const RIDE_HANDLING = {
   steerFalloffSpeed: 9,
 } as const;
 
-export const VEHICLES: Record<VehicleKind, VehicleDef> = {
-  bicycle: {
-    code: "bicycle",
-    soldAt: "tiem_xe_dap",
-    name: "Xe đạp",
-    unlockLevel: 5,
-    priceXu: 0,
-    speed: 5.5,
-    energy: "none",
-    rangeM: 0,
-  },
-  ebike: {
-    code: "ebike",
-    soldAt: "tiem_xe_dap",
-    name: "Xe đạp điện",
-    unlockLevel: 10,
-    priceXu: 2500,
-    speed: 7.5,
-    energy: "electric",
-    // Quãng đường = ngoài đời ÷ 10 (90 km thật)
-    rangeM: 9000,
-    chargeSeconds: 90,
-  },
-  motorbike: {
-    code: "motorbike",
-    soldAt: "tiem_xe_dap",
-    name: "Xe máy",
-    unlockLevel: 16,
-    priceXu: 10000,
-    speed: 10,
-    energy: "petrol",
-    rangeM: 27500,
-  },
-  car: {
-    code: "car",
-    soldAt: "showroom_oto",
-    name: "Ô tô điện mini",
-    unlockLevel: 25,
-    priceXu: 45000,
-    speed: 13,
-    energy: "electric",
-    rangeM: 40000,
-    chargeSeconds: 180,
-  },
+// Giá/cấp/tốc độ chốt 2026-11-24 (Notion 27); Admin sửa qua config domain "vehicles". Xe đắt chạy nhanh hơn chút.
+// 4 mã đầu là mã cũ: giữ nguyên để xe người chơi đã mua không mất
+const D = { tiem: "tiem_xe_dap", showroom: "showroom_oto" } as const;
+export const VEHICLES: Record<VehicleCode, VehicleDef> = {
+  bicycle: { kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 5.5, energy: "none", rangeM: 0, soldAt: D.tiem },
+  // quãng đường = ngoài đời ÷ 10 (90 km thật)
+  ebike: { kind: "ebike", tier: "mid", name: "Xe cub điện", unlockLevel: 10, priceXu: 5000, priceGems: 5, speed: 7.5, energy: "electric", rangeM: 9000, chargeSeconds: 90, soldAt: D.tiem },
+  motorbike: { kind: "motorbike", tier: "luxury", name: "Xe cub cổ", unlockLevel: 16, priceXu: 20000, priceGems: 20, speed: 10, energy: "petrol", rangeM: 27500, soldAt: D.tiem },
+  adventure: { kind: "motorbike", tier: "premium", name: "Xe phượt", unlockLevel: 20, priceXu: 50000, priceGems: 50, speed: 11, energy: "petrol", rangeM: 30000, soldAt: D.tiem },
+  car: { kind: "car", tier: "basic", name: "Ô tô Hatchback", unlockLevel: 25, priceXu: 60000, priceGems: 60, speed: 13, energy: "electric", rangeM: 40000, chargeSeconds: 180, soldAt: D.showroom },
+  jeep: { kind: "car", tier: "mid", name: "Xe Jeep", unlockLevel: 28, priceXu: 150000, priceGems: 150, speed: 13.5, energy: "petrol", rangeM: 42000, soldAt: D.showroom },
+  muscle: { kind: "car", tier: "mid", name: "Xe Muscle", unlockLevel: 30, priceXu: 200000, priceGems: 200, speed: 14, energy: "petrol", rangeM: 42000, soldAt: D.showroom },
+  sedan_ev: { kind: "car", tier: "luxury", name: "Sedan điện", unlockLevel: 33, priceXu: 300000, priceGems: 300, speed: 14.5, energy: "electric", rangeM: 50000, chargeSeconds: 180, soldAt: D.showroom },
+  suv: { kind: "car", tier: "luxury", name: "SUV vuông", unlockLevel: 35, priceXu: 400000, priceGems: 400, speed: 15, energy: "petrol", rangeM: 50000, soldAt: D.showroom },
+  sport: { kind: "car", tier: "premium", name: "Xe thể thao", unlockLevel: 38, priceXu: 500000, priceGems: 500, speed: 15.5, energy: "petrol", rangeM: 45000, soldAt: D.showroom },
+  supercar: { kind: "car", tier: "premium", name: "Siêu xe", unlockLevel: 40, priceXu: 700000, priceGems: 700, speed: 16, energy: "petrol", rangeM: 45000, soldAt: D.showroom },
+  coupe: { kind: "car", tier: "premium", name: "Coupe bạc", unlockLevel: 43, priceXu: 1000000, priceGems: 1000, speed: 16.5, energy: "petrol", rangeM: 48000, soldAt: D.showroom },
+  // Huyền thoại: chỉ mua bằng Xu, không bán Kim cương
+  classic: { kind: "car", tier: "legend", name: "Xe cổ 1936", unlockLevel: 45, priceXu: 2000000, priceGems: null, speed: 15, energy: "petrol", rangeM: 40000, soldAt: D.showroom },
 };
 
+/** Client nhận bản Admin đã publish (GET /v1/config) rồi ghi đè số mặc định; mã lạ không có hình nên bỏ qua. */
+// shortcut: ghi đè module dùng chung thay vì truyền config qua mọi hàm xe; đổi khi cần nhiều bản config cùng lúc
+export function applyVehiclesConfig(cfg: Record<VehicleCode, VehicleDef>) {
+  for (const [code, def] of Object.entries(cfg)) if (VEHICLES[code]) VEHICLES[code] = def;
+}
+
+const defOf = (code: VehicleCode, table: Record<VehicleCode, VehicleDef>) => table[code] ?? VEHICLES.bicycle!;
+
 /** Tốc độ trần khi đang ngồi xe: hết pin xe đạp điện vẫn đạp được, hết xăng/điện xe máy/ô tô thì dắt bộ. */
-export function vehicleSpeed(kind: VehicleKind, fuelM: number): number {
-  const v = VEHICLES[kind];
+export function vehicleSpeed(code: VehicleCode, fuelM: number, table = VEHICLES): number {
+  const v = defOf(code, table);
   if (v.energy === "none" || fuelM > 0) return v.speed;
-  return kind === "ebike" ? VEHICLES.bicycle.speed : WORLD_CONFIG.walkSpeed;
+  return v.kind === "ebike" ? defOf("bicycle", table).speed : WORLD_CONFIG.walkSpeed;
 }
 
 /** Giây phải chờ để sạc đầy từ mức hiện tại (xe xăng đổ ngay = 0, tối thiểu 5 giây). */
-export function chargeSeconds(kind: VehicleKind, fuelM: number): number {
-  const v = VEHICLES[kind];
+export function chargeSeconds(code: VehicleCode, fuelM: number, table = VEHICLES): number {
+  const v = defOf(code, table);
   if (!v.chargeSeconds || !v.rangeM) return 0;
   const missing = Math.max(0, v.rangeM - fuelM) / v.rangeM;
   return Math.max(5, Math.ceil(v.chargeSeconds * missing));
@@ -137,8 +127,8 @@ export const fastChargeCost = (secondsLeft: number) =>
   secondsLeft > 0 ? Math.ceil(secondsLeft / FUEL_CONFIG.fastChargeSecondsPerXu) : 0;
 
 /** Xu cần để nạp đầy từ mức hiện tại. */
-export function refuelCost(kind: VehicleKind, fuelM: number): number {
-  const v = VEHICLES[kind];
+export function refuelCost(code: VehicleCode, fuelM: number, table = VEHICLES): number {
+  const v = defOf(code, table);
   if (v.energy === "none") return 0;
   const missing = Math.max(0, v.rangeM - fuelM);
   return Math.ceil(missing / FUEL_CONFIG.metersPerXu[v.energy]);
@@ -151,8 +141,8 @@ export const WORLD_CONFIG = {
   walkSpeed: 1.5,
   // Giữ Shift để chạy trong vườn và ngoài phố; realtime kiểm trần runSpeed khi đi bộ.
   runSpeed: 3.2,
-  bicycleSpeed: VEHICLES.bicycle.speed,
-  bicycleMinLevel: VEHICLES.bicycle.unlockLevel,
+  bicycleSpeed: VEHICLES.bicycle!.speed,
+  bicycleMinLevel: VEHICLES.bicycle!.unlockLevel,
   // PD-03: điểm dùng hằng ngày ≤ 160 m từ Cổng, mọi POI P1 ≤ 400 m
   dailyMaxDistance: 160,
   poiMaxDistance: 400,

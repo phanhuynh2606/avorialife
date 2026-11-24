@@ -27,6 +27,7 @@ import {
 } from "../../components/ui";
 import { Check, RotateCcw, Upload, Shield, Edit3 } from "lucide-react";
 import { CharactersEditor } from "./CharactersEditor";
+import { VehiclesEditor } from "./VehiclesEditor";
 
 const DOMAIN_OPTIONS: {
   id: ConfigDomain;
@@ -34,6 +35,12 @@ const DOMAIN_OPTIONS: {
   icon: string;
   desc: string;
 }[] = [
+  {
+    id: "vehicles",
+    label: "Xe",
+    icon: "🚗",
+    desc: "13 mẫu xe: giá Xu/Kim cương, cấp mở, tốc độ, quãng đường",
+  },
   {
     id: "characters",
     label: "Nhân vật",
@@ -1572,6 +1579,7 @@ export default function ConfigManagementPage() {
             )}
 
             {activeDomain === "characters" && <CharactersEditor />}
+            {activeDomain === "vehicles" && <VehiclesEditor />}
 
             {/* CÁC DOMAIN CÒN LẠI: SHOP, QUEST, COOKING */}
             {["shop", "quest", "cooking"].includes(activeDomain) && (

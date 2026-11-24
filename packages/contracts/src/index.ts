@@ -820,8 +820,9 @@ export const DecorPlaceRequestSchema = z.object({
 export type DecorPlaceRequest = z.infer<typeof DecorPlaceRequestSchema>;
 export const DecorRemoveRequestSchema = z.object({ id: z.string().uuid() });
 
-const VehicleKindSchema = z.enum(["bicycle", "ebike", "motorbike", "car"]);
-export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema });
+// kind = mã mẫu xe (VEHICLES trong game-config); server kiểm mã có thật
+const VehicleKindSchema = z.string().regex(/^[a-z0-9_]{1,32}$/);
+export const VehicleBuyRequestSchema = z.object({ kind: VehicleKindSchema, currency: z.enum(["GOLD", "GEMS"]).default("GOLD") });
 export type VehicleBuyRequest = z.infer<typeof VehicleBuyRequestSchema>;
 // null = cất xe, đi bộ
 export const VehicleActiveRequestSchema = z.object({
@@ -833,7 +834,7 @@ export const VehicleRefuelRequestSchema = z.object({
 });
 export type VehicleRefuelRequest = z.infer<typeof VehicleRefuelRequestSchema>;
 export interface PlayerVehicleView {
-  kind: "bicycle" | "ebike" | "motorbike" | "car";
+  kind: string;
   fuelM: number;
   /** ISO; còn ở tương lai = đang cắm sạc, chưa đi được. */
   chargeUntil?: string | null;

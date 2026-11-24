@@ -2,7 +2,7 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient } from "@avoria/database";
-import { CHARACTERS_CONFIG, type VehicleKind } from "@avoria/game-config";
+import { CHARACTERS_CONFIG } from "@avoria/game-config";
 import { MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
@@ -122,7 +122,7 @@ const rt = createRealtimeServer(server, {
       });
       const v = p?.vehicles.find((x) => x.kind === p.activeVehicle);
       return v
-        ? { kind: v.kind as VehicleKind, fuelM: v.fuelM, chargeUntil: v.chargeUntil }
+        ? { kind: v.kind, fuelM: v.fuelM, chargeUntil: v.chargeUntil }
         : null;
     },
     burn: (playerId, kind, meters) =>

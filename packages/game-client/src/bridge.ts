@@ -1,4 +1,4 @@
-import type { BarnType, VehicleKind } from "@avoria/game-config";
+import type { BarnType, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 import type { CharacterLook } from "@avoria/contracts";
@@ -118,7 +118,7 @@ export interface RemotePlayerView {
   x: number;
   y: number;
   riding?: boolean;
-  vehicle?: VehicleKind | null;
+  vehicle?: VehicleCode | null;
   /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */
   look?: CharacterLook;
 }

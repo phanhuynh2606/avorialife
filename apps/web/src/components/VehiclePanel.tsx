@@ -6,21 +6,23 @@ import {
   FUEL_CONFIG,
   FUEL_STATIONS,
   VEHICLES,
-  VEHICLE_KINDS,
   fastChargeCost,
   refuelCost,
-  type VehicleKind,
+  type VehicleCode,
+  type VehicleDef,
 } from "@avoria/game-config";
 import type { PlayerVehicleView } from "@avoria/contracts";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 
 export interface VehicleState {
-  active: VehicleKind | null;
+  active: VehicleCode | null;
   vehicles: PlayerVehicleView[];
 }
 
 const ENERGY_LABEL = { none: "Đạp chân", electric: "Điện", petrol: "Xăng" } as const;
+const TIER_LABEL: Record<VehicleDef["tier"], string> = { basic: "Cơ bản", mid: "Trung bình", luxury: "Sang trọng", premium: "Cao cấp", legend: "Huyền thoại" };
+const vnd = (n: number) => n.toLocaleString("vi-VN");
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -58,56 +60,66 @@ export function VehicleShop({
   return (
     <div className="gpn-qlist">
       <p>Đạt cấp là mở mua, có thể sở hữu nhiều xe và chọn xe muốn đi. Phím <b>B</b> để lên/xuống xe ngoài phố.</p>
-      {VEHICLE_KINDS.filter((kind) => VEHICLES[kind].soldAt === shop).map((kind) => {
-        const v = VEHICLES[kind];
+      <div className="vh-grid">
+      {Object.entries(VEHICLES)
+        .filter(([, v]) => v.soldAt === shop)
+        .map(([kind, v]) => {
         const owned = state.vehicles.some((x) => x.kind === kind);
-        const locked = level < v.unlockLevel;
-        const info = `${v.speed} m/s · ${ENERGY_LABEL[v.energy]}${v.rangeM ? ` · ${km(v.rangeM)} km/bình` : ""}`;
-        if (owned)
-          return (
-            <button
-              key={kind}
-              type="button"
-              className={state.active === kind ? "btn btn-primary" : "gpn-btn"}
-              disabled={busy || state.active === kind}
-              onClick={() =>
-                run(async () => {
-                  onChanged(
-                    await api<VehicleState>("v1/city/vehicles/active", {
-                      method: "POST",
-                      body: JSON.stringify({ kind }),
-                    }),
-                  );
-                  onToast(`✓ Đã chọn ${v.name}`);
-                }, "Chưa đổi được xe")
-              }
-            >
-              {v.name} — {state.active === kind ? "Đang đi" : "Đi xe này"} ({info})
-            </button>
-          );
+        const active = state.active === kind;
+        const locked = !owned && level < v.unlockLevel;
+        const buy = (currency: "GOLD" | "GEMS") =>
+          run(async () => {
+            const res = await api<VehicleState>("v1/city/vehicles/buy", {
+              method: "POST",
+              headers: { "Idempotency-Key": crypto.randomUUID() },
+              body: JSON.stringify({ kind, currency }),
+            });
+            onChanged(res);
+            onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
+          }, "Chưa mua được xe");
+        const choose = () =>
+          run(async () => {
+            onChanged(
+              await api<VehicleState>("v1/city/vehicles/active", {
+                method: "POST",
+                body: JSON.stringify({ kind }),
+              }),
+            );
+            onToast(`✓ Đã chọn ${v.name}`);
+          }, "Chưa đổi được xe");
         return (
-          <button
-            key={kind}
-            type="button"
-            className="btn btn-primary"
-            disabled={busy || locked}
-            onClick={() =>
-              run(async () => {
-                const res = await api<VehicleState>("v1/city/vehicles/buy", {
-                  method: "POST",
-                  headers: { "Idempotency-Key": crypto.randomUUID() },
-                  body: JSON.stringify({ kind }),
-                });
-                onChanged(res);
-                onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
-              }, "Chưa mua được xe")
-            }
-          >
-            {locked ? "🔒 " : ""}
-            {v.name} — {v.priceXu ? `${v.priceXu.toLocaleString("vi-VN")} Xu` : "Tặng miễn phí"} · Lv {v.unlockLevel} ({info})
-          </button>
+          <div key={kind} className={`vh-card vh-c-${v.tier}${locked ? " is-locked" : ""}${active ? " is-active" : ""}`}>
+            <span className={`vh-tier vh-${v.tier}`}>{TIER_LABEL[v.tier]}</span>
+            <div className="vh-pic">
+              <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
+              {locked && <span className="vh-lock">🔒 Cần cấp {v.unlockLevel}</span>}
+              {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
+            </div>
+            <b className="vh-name">{v.name}</b>
+            <div className="vh-stats">
+              <span>⚡ {Math.round(v.speed * 3.6)} km/h</span>
+              <span>{v.energy === "electric" ? "🔋" : v.energy === "petrol" ? "⛽" : "🦵"} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
+            </div>
+            {owned ? (
+              <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={choose}>
+                {active ? "Đang đi" : "Đi xe này"}
+              </button>
+            ) : (
+              <div className="vh-buy">
+                <button type="button" className="vh-btn vh-btn-xu" disabled={busy || locked} onClick={() => buy("GOLD")}>
+                  {v.priceXu ? <>🪙 {vnd(v.priceXu)}</> : "Nhận miễn phí"}
+                </button>
+                {v.priceXu > 0 && v.priceGems != null && (
+                  <button type="button" className="vh-btn vh-btn-gem" disabled={busy || locked} onClick={() => buy("GEMS")}>
+                    💎 {vnd(v.priceGems)}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -153,14 +165,14 @@ export function FuelStation({
 }: {
   code: string;
   state: VehicleState;
-  onRefueled: (kind: VehicleKind, fuelM: number, chargeUntil: string | null) => void;
+  onRefueled: (kind: VehicleCode, fuelM: number, chargeUntil: string | null) => void;
   onToast: (m: string) => void;
 }) {
   const [busy, run] = useBusy(onToast);
   const fuel = FUEL_STATIONS[code]!;
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
-  const def = active ? VEHICLES[active.kind] : null;
+  const def = active ? (VEHICLES[active.kind] ?? null) : null;
   const cost = active ? refuelCost(active.kind, active.fuelM) : 0;
   return (
     <div className="gpn-qlist">
@@ -183,7 +195,7 @@ export function FuelStation({
             disabled={busy || cost <= 0 || charging > 0}
             onClick={() =>
               run(async () => {
-                const res = await api<{ kind: VehicleKind; fuelM: number; cost: number; chargeUntil: string | null }>(
+                const res = await api<{ kind: VehicleCode; fuelM: number; cost: number; chargeUntil: string | null }>(
                   "v1/city/vehicles/refuel",
                   {
                     method: "POST",
@@ -231,15 +243,15 @@ export function VehicleGauge({
   /** m/s thật của xe đang lái, hiện thành km/h */
   speed?: number;
   state: VehicleState;
-  onSelect: (kind: VehicleKind | null) => void;
+  onSelect: (kind: VehicleCode | null) => void;
   /** Sạc nhanh xong: bỏ chargeUntil của xe này. */
-  onCharged: (kind: VehicleKind) => void;
+  onCharged: (kind: VehicleCode) => void;
   onToast: (m: string) => void;
 }) {
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
   if (!state.vehicles.length) return null;
-  const def = active ? VEHICLES[active.kind] : null;
+  const def = active ? (VEHICLES[active.kind] ?? null) : null;
   const ratio = def && def.rangeM ? active!.fuelM / def.rangeM : 1;
   const low = ratio < FUEL_CONFIG.lowRatio;
   return (
@@ -261,13 +273,13 @@ export function VehicleGauge({
       <select
         aria-label="Chọn xe"
         value={state.active ?? ""}
-        onChange={(e) => onSelect((e.target.value || null) as VehicleKind | null)}
+        onChange={(e) => onSelect((e.target.value || null) as VehicleCode | null)}
         style={{ width: "100%", background: "transparent", border: 0, fontWeight: 700, color: "inherit" }}
       >
         <option value="">Đi bộ</option>
         {state.vehicles.map((v) => (
           <option key={v.kind} value={v.kind}>
-            {VEHICLES[v.kind].name}
+            {VEHICLES[v.kind]?.name ?? v.kind}
           </option>
         ))}
       </select>

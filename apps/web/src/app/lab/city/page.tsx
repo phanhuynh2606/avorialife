@@ -10,7 +10,6 @@ import {
   HANOI_PORTALS,
   HANOI_SHOPS,
   POIS,
-  VEHICLE_KINDS,
   VEHICLES,
   gateSpawn,
   toHanoiWorld,
@@ -19,7 +18,7 @@ import {
   WORLD_CONFIG,
   type PoiDef,
   type Point,
-  type VehicleKind,
+  type VehicleCode,
 } from "@avoria/game-config";
 import { CityMap2D } from "../../../components/CityPoiNav";
 import styles from "./city-lab.module.css";
@@ -213,14 +212,14 @@ export default function CityLab() {
             >
               Đi bộ
             </button>
-            {VEHICLE_KINDS.map((kind) => (
+            {Object.keys(VEHICLES).map((kind) => (
               <button
                 key={kind}
                 type="button"
                 aria-pressed={vehicle === kind}
                 onClick={() => setVehicle(kind)}
               >
-                {VEHICLES[kind].name}
+                {VEHICLES[kind]!.name}
               </button>
             ))}
           </div>

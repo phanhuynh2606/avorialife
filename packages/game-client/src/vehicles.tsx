@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { VehicleKind } from "@avoria/game-config";
+import { VEHICLES, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import { E, makeKit, v } from "./kit";
 
 const COLORS = {
@@ -230,7 +230,7 @@ function Wheel({
  */
 const MODELS: Partial<
   Record<
-    VehicleKind,
+    VehicleCode,
     {
       url: string;
       wheelRadius: number;
@@ -250,7 +250,22 @@ const MODELS: Partial<
   // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), chuyển bằng scripts/vehicle-from-parts.py — số đo in ra từ script
   bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.3 },
   ebike: { url: "/models/vehicles/ebike.glb", wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217] },
+  // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
+  // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
+  adventure: { url: "/models/vehicles/adventure.glb", wheelRadius: 0.32 },
+  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31 },
+  jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46 },
+  muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33 },
+  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35 },
+  suv: { url: "/models/vehicles/suv.glb", wheelRadius: 0.41 },
+  sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34 },
+  supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31 },
+  coupe: { url: "/models/vehicles/coupe.glb", wheelRadius: 0.32 },
+  classic: { url: "/models/vehicles/classic.glb", wheelRadius: 0.35 },
 };
+
+/** Loại xe của một mẫu (mã lạ → xe đạp). */
+export const vehicleKindOf = (code: VehicleCode): VehicleKind => VEHICLES[code]?.kind ?? "bicycle";
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
 const MAX_STEER = 0.5;
@@ -287,7 +302,7 @@ function GlbVehicle({
   speedRef,
   steerRef,
 }: {
-  kind: VehicleKind;
+  kind: VehicleCode;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
 }) {
@@ -302,6 +317,8 @@ function GlbVehicle({
       if (o.name.startsWith("wheel")) wheels.push(o);
       if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
     });
+    // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
+    root.position.y -= new THREE.Box3().setFromObject(root).min.y;
     return { root, wheels, steer: root.getObjectByName("steer") ?? null };
   }, [scene]);
   const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
@@ -363,7 +380,8 @@ export const VehicleMesh = memo(function VehicleMesh({
   speedRef: liveSpeed,
   steerRef,
 }: {
-  kind: VehicleKind;
+  /** Mã mẫu xe (VEHICLES). */
+  kind: VehicleCode;
   speed?: number;
   /** -1..1 (dương = rẽ trái), tay lái/bánh trước xoay theo */
   steerRef?: React.MutableRefObject<number>;
@@ -373,7 +391,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   const own = useRef(speed);
   own.current = speed;
   const speedRef = liveSpeed ?? own;
-  const fallback = <ProceduralVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} />;
+  const fallback = <ProceduralVehicle kind={vehicleKindOf(kind)} speedRef={speedRef} steerRef={steerRef} />;
   // Đang tải GLB thì hiện xe dựng bằng code
   return MODELS[kind] ? (
     <Suspense fallback={fallback}>

@@ -25,7 +25,7 @@ import {
 import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
-import { vehicleSpeed, type VehicleKind } from "./world";
+import { vehicleSpeed, type VehicleCode } from "./world";
 
 // Positive game coordinates keep the existing transport and AOI contracts unchanged.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
@@ -78,7 +78,7 @@ export const pushingInWalkingStreet = (world: Point, now = new Date()) =>
   walkingStreetOpen(now) && inWalkingStreetZone(fromHanoiWorld(world));
 
 /** Tốc độ trần khi ngồi xe tại vị trí này: hết xăng hoặc vào phố đi bộ cuối tuần thì dắt bộ. */
-export function rideSpeedAt(kind: VehicleKind, fuelM: number, world: Point, now = new Date()) {
+export function rideSpeedAt(kind: VehicleCode, fuelM: number, world: Point, now = new Date()) {
   const v = vehicleSpeed(kind, fuelM);
   return pushingInWalkingStreet(world, now) ? Math.min(v, LEGACY_WORLD_CONFIG.walkSpeed) : v;
 }

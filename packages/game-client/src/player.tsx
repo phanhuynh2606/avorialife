@@ -26,6 +26,8 @@ import {
   type EmoteCode,
   type VehicleKind,
 } from "@avoria/game-config";
+  type VehicleCode,
+  VEHICLES,
 import { BicycleMesh, VEHICLE_RIDER, VehicleMesh, vehicleGrip } from "./vehicles";
 export { BicycleMesh };
 import {
@@ -438,7 +440,7 @@ export function PlayerController({
   spawn?: [number, number];
   spawnYaw?: number;
   /** Xe đang chọn (đã sở hữu); null/undefined = chưa có xe, phím B không làm gì. */
-  vehicle?: VehicleKind | null;
+  vehicle?: VehicleCode | null;
   /** Số mét còn chạy được; hết thì xe chỉ dắt bộ (vehicleSpeed). */
   fuelM?: number;
   /** Trang thử: chọn xe là ngồi lên luôn, khỏi bấm B. */
@@ -524,7 +526,9 @@ export function PlayerController({
   useEffect(() => {
     if (autoRide && city) setRiding(!!vehicle);
   }, [autoRide, city, vehicle]);
-  const activeVehicle: VehicleKind = vehicle ?? "bicycle";
+  // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
+  const activeCode: VehicleCode = vehicle ?? "bicycle";
+  const activeVehicle: VehicleKind = VEHICLES[activeCode]?.kind ?? "bicycle";
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
   const [oneShot, setOneShot] = useState<{
@@ -823,8 +827,8 @@ export function PlayerController({
     const citySpeed = ridingRef.current
       ? Math.min(
           (pushing.current
-            ? Math.min(WORLD_CONFIG.walkSpeed, vehicleSpeed(activeVehicle, fuelM))
-            : vehicleSpeed(activeVehicle, fuelM)) * 0.9,
+            ? Math.min(WORLD_CONFIG.walkSpeed, vehicleSpeed(activeCode, fuelM))
+            : vehicleSpeed(activeCode, fuelM)) * 0.9,
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
       : run.current
@@ -1131,9 +1135,11 @@ export function PlayerController({
             fallback={
               <Character
                 appearance={look.appearance}
+        {/* ô tô mô hình kín mui, kính đục: ngồi trong thì đầu xuyên nóc, nên ẩn người lái */}
                 outfit={look.outfit}
                 action={
                   riding
+          visible={!(riding && activeVehicle === "car")}
                     ? "sit"
                     : moving
                       ? running
@@ -1159,7 +1165,7 @@ export function PlayerController({
           </Suspense>
         </group>
         {riding && (
-          <VehicleMesh kind={activeVehicle} speedRef={rideV} steerRef={steer} />
+          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} />
         )}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>

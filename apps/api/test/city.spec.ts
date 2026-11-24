@@ -30,7 +30,7 @@ function fakeRedis(presence?: { zoneId: string | null; x: number; y: number } | 
   };
 }
 
-function fakeTx(player: Record<string, unknown> = {}, gold = 2000n) {
+function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0) {
   const p = {
     id: "p_1",
     level: 10,
@@ -47,7 +47,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n) {
   const vehicles: { playerId: string; kind: string; fuelM: number }[] = [];
   const byKey = (w: any) =>
     vehicles.find((v) => v.kind === w.playerId_kind.kind) ?? null;
-  const wallet = { gold, gems: 0 };
+  const wallet = { gold, gems };
   const dog: Record<string, any> = { id: "d1", playerId: "p_1", tier: 1, fedUntil: null };
   return {
     $queryRaw: vi.fn(),
@@ -59,8 +59,9 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n) {
     wallet: {
       findUniqueOrThrow: vi.fn(async () => ({ ...wallet })),
       updateMany: vi.fn(async ({ where, data }: any) => {
-        if (where.gold?.gte !== undefined && wallet.gold < where.gold.gte) return { count: 0 };
-        wallet.gold += data.gold.increment ?? -data.gold.decrement;
+        const f = data.gold ? "gold" : "gems";
+        if (where[f]?.gte !== undefined && wallet[f] < where[f].gte) return { count: 0 };
+        (wallet as any)[f] += data[f].increment ?? -data[f].decrement;
         return { count: 1 };
       }),
     },
@@ -175,9 +176,9 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
 
   it("Nhận xe đạp miễn phí Lv 5, mua xe máy trừ Xu, không mua trùng, chặn khi chưa đủ cấp", async () => {
     const xd = poi("tiem_xe_dap").at;
-    const tx = fakeTx({ level: 16 }, 20000n);
+    const tx = fakeTx({ level: 16 }, 30000n);
     const redis = fakeRedis({ zoneId: "z1_xom_cho", x: xd.x, y: xd.y });
-    const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, redis as any);
+    const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, redis as any, cfg);
     const bike = await svc.buy("p_1", "bicycle", "k1");
     expect(bike.remainingGold).toBeNull();
     expect(bike.active).toBe("bicycle");
@@ -190,9 +191,21 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     // ô tô chỉ bán ở Showroom Anh Khoa: đứng ở tiệm Chú Bảy thì không mua được
     await expect(svc.buy("p_1", "car", "k4")).rejects.toThrow(/đứng gần/);
     const sr = poi("showroom_oto").at;
-    const atShowroom = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any);
+    const atShowroom = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any, cfg);
     await expect(atShowroom.buy("p_1", "car", "k5")).rejects.toThrow(/Cấp 25/);
     expect(redis.publish).toHaveBeenCalledWith("vehicle:changed", "p_1");
+  });
+
+  it("Mua bằng Kim cương trừ gems; xe Huyền thoại không bán Kim cương; mã xe lạ bị từ chối", async () => {
+    const sr = poi("showroom_oto").at;
+    const tx = fakeTx({ level: 45 }, 0n, 1000);
+    const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis({ zoneId: "z1_xom_cho", x: sr.x, y: sr.y }) as any, cfg);
+    // Hatchback 60 Kim cương, không đụng Xu (ví 0 Xu vẫn mua được)
+    const res = await svc.buy("p_1", "car", "g1", "GEMS");
+    expect(res.remainingGems).toBe(940);
+    expect(res.remainingGold).toBe(0);
+    await expect(svc.buy("p_1", "classic", "g2", "GEMS")).rejects.toThrow(/không bán bằng Kim cương/);
+    await expect(svc.buy("p_1", "khong_co", "g3")).rejects.toThrow(/Không có mẫu xe/);
   });
 
   it("Nạp xăng đúng trạm: tính Xu theo phần thiếu, sai loại trạm hoặc đầy bình thì từ chối", async () => {
@@ -200,7 +213,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     tx.playerVehicle.create({ data: { playerId: "p_1", kind: "motorbike", fuelM: 2500 } });
     const at = (code: string) => fakeRedis({ zoneId: "z1_xom_cho", ...poi(code).at });
     const svc = (code: string) =>
-      new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, at(code) as any);
+      new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, at(code) as any, cfg);
     await expect(svc("tram_sac_1").refuel("p_1", "tram_sac_1", "k1")).rejects.toThrow(/cây xăng/);
     const res = await svc("cay_xang_1").refuel("p_1", "cay_xang_1", "k2");
     // Thiếu 25.000 m, 125 m/Xu → 200 Xu
@@ -215,6 +228,7 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     const svc = new VehicleService(
       { $transaction: vi.fn((cb) => cb(tx)) } as any,
       fakeRedis({ zoneId: "z1_xom_cho", ...poi("tram_sac_1").at }) as any,
+      cfg,
     );
     const res = await svc.refuel("p_1", "tram_sac_1", "k1", now);
     // Thiếu nửa pin → 45/90 giây

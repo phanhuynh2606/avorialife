@@ -7,14 +7,14 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   FUEL_STATIONS,
-  VEHICLES,
   chargeSeconds,
   fastChargeCost,
   refuelCost,
-  type VehicleKind,
+  type VehicleCode,
 } from "@avoria/game-config";
 import type { PlayerVehicleView } from "@avoria/contracts";
 import { RedisTokenService } from "../auth/services/redis-token.service";
+import { GameConfigService } from "../game-config/game-config.service";
 import { withIdempotency } from "../../common/idempotency";
 import { lockPlayer } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
@@ -27,7 +27,13 @@ export class VehicleService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly redis: RedisTokenService,
+    private readonly config: GameConfigService,
   ) {}
+
+  // Giá/cấp/tốc độ/quãng đường theo bản Admin đã publish
+  private async table() {
+    return (await this.config.get("vehicles")).data;
+  }
 
   public async list(playerId: string, db: Tx | PrismaClient = this.prisma) {
     const p = await db.player.findUniqueOrThrow({
@@ -35,10 +41,10 @@ export class VehicleService {
       select: { activeVehicle: true, vehicles: true },
     });
     return {
-      active: (p.activeVehicle as VehicleKind | null) ?? null,
+      active: p.activeVehicle ?? null,
       vehicles: p.vehicles.map(
         (v): PlayerVehicleView => ({
-          kind: v.kind as VehicleKind,
+          kind: v.kind,
           fuelM: v.fuelM,
           chargeUntil: v.chargeUntil?.toISOString() ?? null,
         }),
@@ -51,9 +57,12 @@ export class VehicleService {
     return this.redis.publish("vehicle:changed", playerId).catch(() => 0);
   }
 
-  /** Xe đạp miễn phí từ Lv 5, các xe khác trừ Xu; xe mới giao đầy bình và tự chọn nếu đang chưa đi xe nào. */
-  public async buy(playerId: string, kind: VehicleKind, key: string) {
-    const def = VEHICLES[kind];
+  /** Xe đạp miễn phí từ Lv 5, các xe khác trừ Xu hoặc Kim cương; xe mới giao đầy bình và tự chọn nếu đang chưa đi xe nào. */
+  public async buy(playerId: string, kind: VehicleCode, key: string, currency: "GOLD" | "GEMS" = "GOLD") {
+    const def = (await this.table())[kind];
+    if (!def) throw new NotFoundException("Không có mẫu xe này");
+    const price = currency === "GEMS" ? def.priceGems : def.priceXu;
+    if (price == null) throw new BadRequestException(`${def.name} không bán bằng Kim cương`);
     // xe đạp/xe điện/xe máy ở tiệm Chú Bảy, ô tô ở Showroom Anh Khoa
     await assertNearPoi(this.redis, playerId, def.soldAt);
     const result = await withIdempotency(
@@ -73,16 +82,18 @@ export class VehicleService {
           });
           if (owned) throw new ConflictException(`Bạn đã có ${def.name} rồi`);
           let remainingGold: number | null = null;
-          if (def.priceXu > 0) {
+          let remainingGems: number | null = null;
+          if (price > 0) {
             const wallet = await applyLedger(
               tx,
               playerId,
-              [{ currency: "GOLD", delta: -BigInt(def.priceXu) }],
+              [{ currency, delta: -BigInt(price) }],
               "SHOP_BUY",
               { type: "vehicle", id: kind },
               ledgerKey,
             );
             remainingGold = Number(wallet.gold);
+            remainingGems = Number(wallet.gems);
           }
           await tx.playerVehicle.create({
             data: { playerId, kind, fuelM: def.rangeM },
@@ -92,7 +103,7 @@ export class VehicleService {
               where: { id: playerId },
               data: { activeVehicle: kind },
             });
-          return { ...(await this.list(playerId, tx)), remainingGold };
+          return { ...(await this.list(playerId, tx)), remainingGold, remainingGems };
         }),
     );
     await this.notify(playerId);
@@ -100,7 +111,7 @@ export class VehicleService {
   }
 
   /** Đổi xe đang đi (chỉ xe đã sở hữu); null = cất xe. */
-  public async setActive(playerId: string, kind: VehicleKind | null) {
+  public async setActive(playerId: string, kind: VehicleCode | null) {
     if (kind) {
       const owned = await this.prisma.playerVehicle.findUnique({
         where: { playerId_kind: { playerId, kind } },
@@ -133,9 +144,11 @@ export class VehicleService {
       (ledgerKey) =>
         this.prisma.$transaction(async (tx: Tx) => {
           const player = await lockPlayer(tx, playerId);
-          const kind = player.activeVehicle as VehicleKind | null;
+          const kind = player.activeVehicle;
           if (!kind) throw new BadRequestException("Bạn chưa chọn xe nào");
-          const def = VEHICLES[kind];
+          const table = await this.table();
+          const def = table[kind];
+          if (!def) throw new BadRequestException("Mẫu xe không còn bán");
           if (def.energy !== fuel)
             throw new BadRequestException(
               fuel === "petrol"
@@ -147,7 +160,7 @@ export class VehicleService {
           });
           if (v.chargeUntil && v.chargeUntil > now)
             throw new ConflictException("Xe đang sạc, chờ sạc xong nhé");
-          const cost = refuelCost(kind, v.fuelM);
+          const cost = refuelCost(kind, v.fuelM, table);
           if (cost <= 0) throw new BadRequestException("Xe đã đầy rồi");
           const wallet = await applyLedger(
             tx,
@@ -157,7 +170,7 @@ export class VehicleService {
             { type: "refuel", id: stationCode },
             ledgerKey,
           );
-          const wait = chargeSeconds(kind, v.fuelM);
+          const wait = chargeSeconds(kind, v.fuelM, table);
           const chargeUntil = wait ? new Date(now.getTime() + wait * 1000) : null;
           await tx.playerVehicle.update({
             where: { playerId_kind: { playerId, kind } },
@@ -186,7 +199,7 @@ export class VehicleService {
       (ledgerKey) =>
         this.prisma.$transaction(async (tx: Tx) => {
           const player = await lockPlayer(tx, playerId);
-          const kind = player.activeVehicle as VehicleKind | null;
+          const kind = player.activeVehicle;
           const v = kind
             ? await tx.playerVehicle.findUnique({
                 where: { playerId_kind: { playerId, kind } },

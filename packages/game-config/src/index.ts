@@ -1,3 +1,4 @@
+import { VEHICLES } from "./world";
 import { CHARACTERS_CONFIG } from "./characters";
 import type { EnergyConfig, GameplayConfig } from "./config";
 import { parseConfigPayload } from "./config";
@@ -802,6 +803,8 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   chat: parseConfigPayload("chat", CHAT_CONFIG),
   characters: CHARACTERS_CONFIG,
   minigame: MINIGAME_CONFIG,
+  // bản sao: client ghi đè VEHICLES bằng bản publish, mặc định seed phải giữ số gốc
+  vehicles: JSON.parse(JSON.stringify(VEHICLES)) as typeof VEHICLES,
 };
 export * from "./world";
 export * from "./chat";

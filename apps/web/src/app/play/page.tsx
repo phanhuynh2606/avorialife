@@ -52,7 +52,7 @@ const GameCanvas = dynamic(
 
 type Me = {
   player: Omit<Profile, "gold" | "gems"> & {
-    activeVehicle?: VehicleKind | null;
+    activeVehicle?: VehicleCode | null;
     vehicles?: VehicleState["vehicles"];
     hasDog?: boolean;
     inCity?: boolean;
@@ -112,6 +112,12 @@ export default function PlayPage() {
     const id = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(id);
   }, [toast]);
+  // Giá/cấp/tốc độ xe theo bản Admin đã publish; lỗi thì giữ số mặc định trong code
+  useEffect(() => {
+    api<{ config: { vehicles?: Record<string, VehicleDef> } }>("v1/config")
+      .then((r) => r.config.vehicles && applyVehiclesConfig(r.config.vehicles))
+      .catch(() => {});
+  }, []);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
 
@@ -391,6 +397,9 @@ export default function PlayPage() {
         place={place === "city" ? "city" : "farm"}
         citySpawn={citySpawn}
         // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
+      <div className={`scene-fade${sceneFade ? " is-on" : ""}`} aria-hidden={!sceneFade}>
+        <span>{sceneFade}</span>
+      </div>
         vehicle={activeCharging > 0 ? null : vehicleState.active}
         fuelM={activeVehicle?.fuelM}
         guardDog={guardDog}

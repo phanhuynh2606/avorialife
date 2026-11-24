@@ -6,6 +6,7 @@ import { z } from "zod";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
+import { VEHICLES, VEHICLE_KINDS } from "./world";
 import {
   QUEST_EVENTS,
   STORY_QUESTS,
@@ -617,6 +618,29 @@ const OrdersSchema = OrderRewardSchema.extend({
   vip: OrderRewardSchema.extend({ unlockLevel: pos, perDay: int }),
 });
 
+const VehicleSchema = z
+  .object({
+    kind: z.enum(VEHICLE_KINDS),
+    name: z.string().min(1).max(40),
+    tier: z.enum(["basic", "mid", "luxury", "premium", "legend"]),
+    unlockLevel: pos,
+    priceXu: int,
+    priceGems: int.nullable(),
+    speed: z.number().positive(),
+    energy: z.enum(["none", "electric", "petrol"]),
+    rangeM: int,
+    chargeSeconds: pos.optional(),
+    soldAt: z.enum(["tiem_xe_dap", "showroom_oto"]),
+  })
+  .strict();
+// Mã xe gắn với file mô hình và xe người chơi đã mua: Admin chỉ sửa số, không thêm/bớt mã
+const VehiclesSchema = z.record(VehicleSchema).superRefine((all, ctx) => {
+  for (const code of Object.keys(VEHICLES))
+    if (!all[code]) ctx.addIssue({ code: "custom", path: [code], message: "không được xoá mẫu xe" });
+  for (const code of Object.keys(all))
+    if (!VEHICLES[code]) ctx.addIssue({ code: "custom", path: [code], message: "mẫu xe chưa có mô hình" });
+});
+
 export const CONFIG_SCHEMAS = {
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
@@ -648,6 +672,7 @@ export const CONFIG_SCHEMAS = {
   chat: ChatSchema,
   characters: CharactersSchema,
   minigame: MinigameSchema,
+  vehicles: VehiclesSchema,
 };
 
 export type ConfigDomain = keyof typeof CONFIG_SCHEMAS;

@@ -12,7 +12,7 @@ import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { VehicleMesh } from "./vehicles";
+import { VehicleMesh, vehicleKindOf } from "./vehicles";
 
 // Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình
 const SIT = {
@@ -45,7 +45,7 @@ function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
   if (d > TELEPORT) pos.set(r.x, 0, r.y);
   else if (d > 0.02) {
     const baseSpeed = r.riding
-      ? VEHICLES[r.vehicle ?? "bicycle"].speed
+      ? (VEHICLES[r.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed
       : r.motionSpeed;
     const step = Math.min(d, baseSpeed * 1.25 * Math.min(dt, 0.05));
     pos.x += (dx / d) * step;
@@ -89,8 +89,9 @@ const RemoteAvatar = memo(function RemoteAvatar({
   return (
     <group ref={group} position={r.pos}>
       <group
-        position-y={riding ? SIT[r.vehicle ?? "bicycle"].y : 0}
-        position-z={riding ? SIT[r.vehicle ?? "bicycle"].z : 0}
+        position-y={riding ? SIT[vehicleKindOf(r.vehicle ?? "bicycle")].y : 0}
+        position-z={riding ? SIT[vehicleKindOf(r.vehicle ?? "bicycle")].z : 0}
+        visible={!(riding && vehicleKindOf(r.vehicle ?? "bicycle") === "car")}
       >
         {/* cùng mẫu Avatar với nhân vật của mình; tải GLB xong mới thay hình thủ tục */}
         <Suspense

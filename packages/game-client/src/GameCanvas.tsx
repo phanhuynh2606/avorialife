@@ -17,7 +17,7 @@ import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
-import type { VehicleKind } from "@avoria/game-config";
+import type { VehicleCode } from "@avoria/game-config";
 import type { CharacterLook } from "@avoria/contracts";
 import {
   memo,
@@ -270,7 +270,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
-  vehicle?: VehicleKind | null;
+  vehicle?: VehicleCode | null;
   fuelM?: number;
   autoRide?: boolean;
   guardDog?: { owned: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
