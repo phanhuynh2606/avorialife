@@ -83,6 +83,35 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 - [ ] E2. Thời gian mỗi lượt (`turnSec`) cho chủ bàn chỉnh trong giới hạn config (Notion 5.8 nhắc tới, hiện là mức game).
 - [ ] E3. Bật/tắt luật lẻ kiểu BGVN cho bàn Chơi vui (Wave 2, chờ PO).
 
+### F. Hình ảnh bàn chơi (23/11, chưa xem trên trình duyệt)
+
+Chia kiểu hiển thị: **3D** Tỷ Phú (E1), Cá Ngựa sau; **2.5D** (CSS `rotateX`, quân sprite dựng đứng) Cờ Vua, Cờ Tướng, Cờ Thú, Bầu Cua; **2D** Caro, Ô Ăn Quan, Bắn Tàu, Tiến Lên. Sprite tạo bằng GPT Image (skill `gpt-image-bridge`), cắt nền trong ra `apps/web/public/minigames/<game>/*.webp`.
+
+- [x] F1. Bầu Cua: chiếu Đông Hồ `mat.webp` làm nền 6 ô (padding % khớp viền ảnh), đĩa + bát úp nhấc lên khi có kết quả, xúc xắc `xx.webp` + hình linh vật.
+- [x] F2. Cờ Thú: 8 tượng đứng trên đế, vòng màu dưới chân phân phe. Cờ Vua: 12 quân gỗ ngà/óc chó (`w-`/`b-` vì Windows không phân biệt hoa thường). Cờ Tướng: quân gỗ CSS (không dùng ảnh vì AI hay sai chữ Hán).
+- [x] F3. Cá Ngựa: ngựa 4 màu theo `COLOR`. Tỷ Phú: nhà, khách sạn, Landmark, 4 ô góc, thẻ Tin Phố/Quỹ Xóm.
+- [x] F4. Soát trên trình duyệt qua trang **`/lab/boards?g=<mã game>`** (chơi offline bằng luật domain thật, ghế 0 là mình, bot đi các ghế còn lại; không cần API/realtime/đăng nhập). Đã chụp đủ 10 bàn desktop + 3 bàn khổ 390px: 6 ô Bầu Cua trùng hình in, bát nhấc ra xúc xắc; Cờ Thú/Cờ Vua quân đứng không che ô; Cờ Tướng sửa tràn lưới + font dấu tiếng Việt; Bắn Tàu sửa 2 tàu chạm chữ T.
+- [x] F5. Ô Ăn Quan: ô gỗ + sỏi theo số dân + đá quan. Bắn Tàu: nước biển, thân tàu 2–5 ô (tự dò dải ô vì view không gửi vị trí tàu), ảnh trúng/trượt/chìm.
+- [x] F7. Làm đẹp lần 2 (ảnh GPT Image): Ô Ăn Quan bàn gỗ chạm sen + ô khoét lõm + sỏi rải theo số dân; Caro giấy kẻ ô khung gỗ + X/O bút lông; Tiến Lên mặt nỉ viền gỗ; Cá Ngựa khung gỗ, ô nhuộm màu từng cạnh, tranh chuồng ngựa giữa bàn. **Tỷ Phú không sửa 2D nữa — làm thẳng 3D (E1)** theo PO 23/11.
+- [x] F8. Hiệu ứng (học từ BGVN, chỉ phần hiệu ứng): lớp chung `components/minigame/fx.tsx` (banner, chữ bay, rung bàn, lật thẻ, `usePrev`, `useSlide`, tiêu đề tab nhấp nháy khi tới lượt), pháo giấy canvas `WinBurst`, xúc xắc 3D CSS `Dice3D`, khung `[data-mg-board].my-turn`, nút lún. Từng game: Cờ Vua/Tướng quân trượt + chiếu đỏ; Caro nét xoay + vạch thắng; Cờ Thú nhảy sông + vòng ăn; Ô Ăn Quan rải từng viên (`last.steps` trong domain, có bước `stop`) + điểm bay; Bắn Tàu viền phát cuối + chìm tàu rung; Cá Ngựa xúc xắc 3D + đá ngựa; Tiến Lên xoè quạt + lượt trước mờ + chặt; Bầu Cua bát rung chờ + xúc xắc lệch nhịp + ×n; Tỷ Phú xúc xắc 3D + lật thẻ + tiền bay. Âm thanh để sau (WebAudio, 0 file).
+- [ ] F6. Chưa xem trong panel thật ở `/play` (khung `GamePanel` hẹp hơn trang lab) — làm cùng C1.
+
+### G. Trạng thái từng game (PO duyệt 24/11)
+
+- [x] G1. Cờ Tướng — 2D SVG + 3D, gợi ý tự động, chấm nước đi, 7 chất liệu, mặt quân Việt/Hán/Hình vẽ, 7 kiểu chữ Hán.
+- [x] G2. Cờ Vua — toạ độ, 2D/3D, gợi ý tự động, chấm nước đi, khay quân ăn, thanh thế cờ.
+- [x] G3. Cờ Cá Ngựa — 3D + 2D fallback cùng bố cục, 3 góc camera, xúc xắc mp3.
+- [x] G4. Cờ Thú — 2D + rừng 3D chibi, huy hiệu bậc, mắc bẫy/bơi sông, dải 8 thú.
+- [x] G5. Bầu Cua.
+- [x] G6. Bắn Tàu — xếp tàu xem trước, thanh hạm đội, dò tàu chạm nhau.
+- [x] G7. Ô Ăn Quan — rải từng viên, nút ◀▶.
+- [ ] G8. Caro.
+- [ ] G9. Tiến Lên miền Nam.
+- [ ] G10. Cờ Tỷ Phú (chờ E1 3D).
+- [ ] G11. **Tá Lả** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
+- [ ] G12. **Sâm Lốc** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
+- Công cụ test C1/C2: `node --env-file=.env packages/database/scripts/dev-minigame.mjs <user...> [--level 10] [--xu 5000]` (chỉ DB dev); chạy realtime với `MINIGAME_DEV_ALLOW_SAME_IP=1` để 2 tài khoản cùng máy ngồi bàn Xu.
+
 ## Global Constraints
 
 - Sự kiện WebSocket colon-delimited: `minigame:lobby`, `minigame:create`, `minigame:join`, `minigame:leave`, `minigame:cmd`, `minigame:act`, `minigame:state`.
