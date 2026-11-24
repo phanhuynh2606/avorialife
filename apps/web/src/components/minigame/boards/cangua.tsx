@@ -1,5 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { onSfxMuted, setSfxMuted, sfx, sfxMuted } from "../../../lib/minigame-sfx";
+import { Dice3D } from "../Dice3D";
+import { fx, usePrev } from "../fx";
+import CaNgua2D from "./cangua2d";
 import type { BoardProps } from "./types";
 
 interface Move { horse: number; to: number; portal?: boolean; kick?: { seat: number; horse: number } }
@@ -23,15 +29,90 @@ const COLOR = [
   { name: "Xanh lá", hex: "#3c9a46" },
   { name: "Vàng", hex: "#e0b020" },
 ];
-const SAFE = [0, 7, 14, 21, 28, 35, 42, 49];
-const PORTALS = [3, 17, 31, 45];
 const HOME_RULE: Record<string, string> = { vn: "dừng đúng cửa", thru: "đếm thẳng vào", count: "đếm cả trong chuồng" };
 
-/** Ô thứ i trên viền lưới 15×15 theo chiều kim đồng hồ từ góc trên trái (56 ô = 4 cạnh × 14). */
-function cell(i: number) {
-  const side = Math.floor(i / 14), k = i % 14;
-  const [r, c] = [[0, k], [k, 14], [14, 14 - k], [14 - k, 0]][side]!;
-  return { gridRow: r! + 1, gridColumn: c! + 1 };
+// Bàn 3D tải sau (three.js nặng), chỉ khi người chơi bật 🐎 3D
+const CaNgua3D = dynamic(() => import("./cangua3d"), {
+  ssr: false,
+  loading: () => <div className="cn3d-canvas cn3d-loading">Đang dựng bàn 3D…</div>,
+});
+type Mode = "2d" | "3d";
+type Quality = "low" | "med" | "high";
+type CamMode = "tilt" | "top" | "follow";
+const CAMS: { v: CamMode; label: string; title: string }[] = [
+  { v: "tilt", label: "📐", title: "Nghiêng" },
+  { v: "top", label: "⬇️", title: "Từ trên" },
+  { v: "follow", label: "🎯", title: "Theo dõi" },
+];
+const store = {
+  get<T extends string>(k: string, d: T): T {
+    try {
+      return (localStorage.getItem(k) as T | null) ?? d;
+    } catch {
+      return d;
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* chế độ riêng tư: chỉ nhớ trong phiên */
+    }
+  },
+};
+// Máy cảm ứng mặc định mức vừa cho đỡ nóng máy; máy bàn mức cao
+const defaultQuality = (): Quality => (matchMedia("(pointer: coarse)").matches ? "med" : "high");
+
+/** Nút tròn giữ lấy lực: giữ ≥180ms hiện vòng lực rồi thả để đổ; chạm nhanh vẫn đổ ngay. Lực chỉ để cảm giác, kết quả do server. */
+function RollFab({ onRoll }: { onRoll: () => void }) {
+  const [power, setPower] = useState(0);
+  const t0 = useRef(0);
+  const raf = useRef(0);
+  const stop = (fire: boolean) => {
+    cancelAnimationFrame(raf.current);
+    if (fire && t0.current) onRoll();
+    t0.current = 0;
+    setPower(0);
+  };
+  const down = () => {
+    t0.current = performance.now();
+    const tick = () => {
+      const held = performance.now() - t0.current;
+      if (held >= 180) setPower(Math.min(1, (held - 180) / 900));
+      raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  return (
+    <button
+      id="rollfab"
+      type="button"
+      className="cn-rollfab"
+      style={{ ["--p" as string]: power }}
+      onPointerDown={down}
+      onPointerUp={() => stop(true)}
+      onPointerLeave={() => stop(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onRoll();
+        }
+      }}
+    >
+      <span>🎲</span>
+      <small>{power > 0 ? "THẢ ĐỂ ĐỔ" : "GIỮ ĐỂ ĐỔ"}</small>
+    </button>
+  );
+}
+
+function hasWebGL() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
 }
 
 const place = (p: number) => (p < 0 ? "chuồng" : p <= 55 ? `ô ${p}` : `bậc ${p - 55}`);
@@ -39,92 +120,195 @@ const place = (p: number) => (p < 0 ? "chuồng" : p <= 55 ? `ô ${p}` : `bậc 
 export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardProps<CaNguaBoardView>) {
   const name = (s: number) => seats[s]?.name ?? `Ghế ${s + 1}`;
   const myTurn = canAct && view.turn === mySeat && !view.result;
-  const onTrack = new Map<number, { seat: number; horse: number }[]>();
-  view.horses.forEach((hs, seat) =>
-    hs.forEach((p, horse) => {
-      if (p < 0 || p > 55) return;
-      const sq = (view.colors[seat]! * 14 + p) % 56;
-      onTrack.set(sq, [...(onTrack.get(sq) ?? []), { seat, horse }]);
-    }),
-  );
+  const prev = usePrev(view);
+  const rolls = useRef(0);
+  if (prev && prev.dice.join() !== view.dice.join() && view.dice.length) rolls.current++;
+  const [mode, setMode] = useState<Mode>("2d");
+  const [canGL, setCanGL] = useState(true);
+  const [quality, setQuality] = useState<Quality>("med");
+  const [cam, setCam] = useState<CamMode>("tilt");
+  const [muted, setMuted] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const [selHorse, setSelHorse] = useState<number | null>(null);
+  // Đọc lựa chọn đã lưu sau khi mount để HTML server/client không lệch nhau
+  useEffect(() => {
+    // Có WebGL thì mặc định 3D; không có thì khoá ở 2D (bản dự phòng cùng bố cục)
+    const gl = hasWebGL();
+    setCanGL(gl);
+    setMode(gl ? store.get<Mode>("avoria.cn.mode", "3d") : "2d");
+    setQuality(store.get<Quality>("avoria.cn.q", defaultQuality()));
+    setCam(store.get<CamMode>("avoria.cn.cam", "tilt"));
+    setMuted(sfxMuted());
+    sfx.preload();
+    return onSfxMuted(setMuted);
+  }, []);
+  const rollNo = rolls.current;
+  useEffect(() => {
+    if (rollNo) sfx.dice();
+  }, [rollNo]);
+  // Lượt hoặc danh sách nước đổi thì bỏ ngựa đang chọn
+  useEffect(() => {
+    setSelHorse(null);
+    setHover(null);
+  }, [view.phase, view.turn, view.moves.length]);
+  const pickMove = (i: number) => {
+    sfx.click();
+    act({ type: "move", i });
+  };
+
+  // Ngựa đang chạy trên đường mà về chuồng (-1) là bị đá: banner + rung bàn
+  useEffect(() => {
+    if (!prev) return;
+    view.horses.forEach((hs, seat) =>
+      hs.forEach((p, h) => {
+        if (p < 0 && (prev.horses[seat]?.[h] ?? -1) >= 0) {
+          fx.banner(seat === mySeat ? "Bị đá về chuồng! 😵" : "Đá bay về chuồng! 🦶", seat === mySeat ? "red" : "gold");
+          fx.shake();
+        }
+        if (p > 55 && (prev.horses[seat]?.[h] ?? -1) <= 55 && seat === mySeat) fx.banner("Lên chuồng! 🏁");
+      }),
+    );
+    if (view.result && !prev.result) fx.banner(`${name(view.result.winners[0]!)} về đích! 🏆`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
   const status = view.result
     ? `${name(view.result.winners[0]!)} thắng`
     : myTurn
       ? view.phase === "roll" ? "Tới lượt bạn: đổ xúc xắc" : "Chọn ngựa để đi"
       : `Lượt của ${name(view.turn)}`;
+  // Màu nút: đỏ đá địch, vàng xuất chuồng, xanh lên đích
+  const kind = (m: Move) => {
+    const from = view.horses[mySeat!]![m.horse]!;
+    return m.kick ? "kick" : from < 0 ? "exit" : m.to > 55 ? "home" : "";
+  };
 
   return (
-    <section aria-label="Bàn Cờ Cá Ngựa">
-      <p role="status">{status}</p>
+    <section aria-label="Bàn Cờ Cá Ngựa" className="cn-wrap">
+      <div className="cn-strip">
+        {view.horses.map((hs, seat) => {
+          const c = COLOR[view.colors[seat]!]!;
+          return (
+            <div key={seat} className={`cn-pcard${view.turn === seat && !view.result ? " turn" : ""}`} style={{ ["--c" as string]: c.hex }}>
+              <b>
+                {name(seat)}
+                {seat === mySeat && " (bạn)"}
+                {view.finished.includes(seat) && " 🏁"}
+              </b>
+              {/* 4 chấm tiến độ: rỗng = chuồng, nửa = đang chạy, đầy = lên đích */}
+              <span className="cn-dots" aria-label={`${hs.filter((p) => p < 0).length} trong chuồng, ${hs.filter((p) => p > 55).length} lên đích`}>
+                {hs.map((p, h) => (
+                  <i key={h} className={p < 0 ? "" : p > 55 ? "home" : "run"} />
+                ))}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="cn-tools">
+        <p role="status">{status}</p>
+        <span>
+          <button
+            type="button"
+            className="cn-tool"
+            disabled={!canGL}
+            title={canGL ? undefined : "Máy không hỗ trợ 3D (WebGL)"}
+            onClick={() => {
+              const m = mode === "3d" ? "2d" : "3d";
+              setMode(m);
+              store.set("avoria.cn.mode", m);
+            }}
+          >
+            {mode === "3d" ? "🗺️ 2D" : "🐎 3D"}
+          </button>
+          {mode === "3d" &&
+            CAMS.map((c) => (
+              <button key={c.v} type="button" className="cn-tool" title={c.title} aria-label={`Camera ${c.title}`} aria-pressed={cam === c.v}
+                onClick={() => { setCam(c.v); store.set("avoria.cn.cam", c.v); }}>
+                {c.label}
+              </button>
+            ))}
+          {mode === "3d" && (
+            <select
+              className="cn-tool"
+              value={quality}
+              aria-label="Chất lượng 3D"
+              onChange={(e) => {
+                const q = e.target.value as Quality;
+                setQuality(q);
+                store.set("avoria.cn.q", q);
+              }}
+            >
+              <option value="low">Nhẹ</option>
+              <option value="med">Vừa</option>
+              <option value="high">Đẹp</option>
+            </select>
+          )}
+          <button type="button" className="cn-tool" aria-label={muted ? "Bật âm" : "Tắt âm"} onClick={() => setSfxMuted(!muted)}>
+            {muted ? "🔇" : "🔊"}
+          </button>
+        </span>
+      </div>
       <p className="cn-rules">
         {view.rules.dice} xúc xắc · vào chuồng {HOME_RULE[view.rules.homeRule]}
         {view.rules.fun && " · 🛡️ ô an toàn (đứng chung, không bị đá) · 🌀 cổng vụt +14"}
       </p>
-      <div className="cn-board">
-        {Array.from({ length: 56 }, (_, sq) => {
-          const here = onTrack.get(sq) ?? [];
-          const start = sq % 14 === 0 ? COLOR[sq / 14] : undefined;
-          return (
-            <div
-              key={sq}
-              className="cn-cell"
-              style={{ ...cell(sq), borderColor: start?.hex }}
-              title={`Ô ${sq}`}
-            >
-              {view.rules.fun && SAFE.includes(sq) && !here.length && "🛡️"}
-              {view.rules.fun && PORTALS.includes(sq) && !here.length && "🌀"}
-              {here.map((h) => (
-                <span key={`${h.seat}-${h.horse}`} className="cn-horse" style={{ background: COLOR[view.colors[h.seat]!]!.hex }}>
-                  {h.horse + 1}
-                </span>
-              ))}
-            </div>
-          );
-        })}
-        <div className="cn-center">
-          {view.horses.map((hs, seat) => {
-            const c = COLOR[view.colors[seat]!]!;
-            return (
-              <div key={seat} className="cn-player" style={{ borderColor: c.hex }}>
-                <strong style={{ color: c.hex }}>
-                  {name(seat)} · {c.name}
-                  {view.finished.includes(seat) && " 🏁"}
-                </strong>
-                <span>Chuồng: {hs.filter((p) => p < 0).length} ngựa</span>
-                <div className="cn-home">
-                  {[1, 2, 3, 4, 5, 6].map((b) => {
-                    const h = hs.indexOf(55 + b);
-                    return (
-                      <span key={b} className="cn-step" style={h >= 0 ? { background: c.hex, color: "#fff" } : undefined}>
-                        {h >= 0 ? h + 1 : b}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <div className="cn-stage">
+      {mode === "3d" ? (
+        <CaNgua3D
+          view={view}
+          mySeat={mySeat}
+          myTurn={myTurn}
+          hover={hover}
+          selHorse={selHorse}
+          quality={quality}
+          cam={cam}
+          onPickMove={pickMove}
+          onPickHorse={setSelHorse}
+        />
+      ) : (
+        <CaNgua2D view={view} mySeat={mySeat} myTurn={myTurn} hover={hover} selHorse={selHorse} onPickMove={pickMove} onPickHorse={setSelHorse} />
+      )}
       </div>
-      {view.dice.length > 0 && <p className="tp-dice">🎲 {view.dice.join(" · ")}</p>}
+      {view.dice.length > 0 && (
+        <div className="cn-diceov" key={rollNo} aria-live="polite">
+          <Dice3D values={view.dice} rollKey={String(rollNo)} />
+        </div>
+      )}
       {view.last && <p>{view.last}</p>}
-      {myTurn && (
-        <div className="mg-actions">
-          {view.phase === "roll" ? (
-            <button className="gpn-btn" type="button" onClick={() => act({ type: "roll" })}>🎲 Đổ xúc xắc</button>
-          ) : (
-            view.moves.map((m, i) => {
+      {!myTurn && <div className="cn-actslot" />}
+      {myTurn &&
+        (view.phase === "roll" ? (
+          <div className="mg-actions">
+            <RollFab onRoll={() => act({ type: "roll" })} />
+          </div>
+        ) : (
+          <div className={`mg-actions cn-btns${view.moves.length >= 4 ? " many" : ""}`}>
+            {view.moves.map((m, i) => {
               const from = view.horses[mySeat!]![m.horse]!;
+              if (selHorse !== null && m.horse !== selHorse) return null;
               return (
-                <button key={i} className="gpn-btn sm" type="button" onClick={() => act({ type: "move", i })}>
+                <button
+                  key={i}
+                  className={`gpn-btn sm ${kind(m)}`}
+                  type="button"
+                  onClick={() => pickMove(i)}
+                  onPointerEnter={() => setHover(i)}
+                  onPointerLeave={() => setHover(null)}
+                  onFocus={() => setHover(i)}
+                  onBlur={() => setHover(null)}
+                >
                   Ngựa {m.horse + 1}: {from < 0 ? "xuất quân" : m.portal ? `${place(from)} → 🌀 vụt cổng tới ${place(m.to)}` : `${place(from)} → ${place(m.to)}`}
                   {m.kick && ` · đá ${name(m.kick.seat)}`}
                 </button>
               );
-            })
-          )}
-        </div>
-      )}
+            })}
+            {selHorse !== null && (
+              <button type="button" className="gpn-btn sm" onClick={() => setSelHorse(null)}>
+                ↩ Mọi ngựa
+              </button>
+            )}
+          </div>
+        ))}
     </section>
   );
 }

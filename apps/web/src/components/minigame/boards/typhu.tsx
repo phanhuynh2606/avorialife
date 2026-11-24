@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Dice3D } from "../Dice3D";
+import { fx, usePrev } from "../fx";
 import type { BoardProps } from "./types";
 import { TyPhuTradeForm } from "./TyPhuTradeForm";
 
@@ -44,6 +46,9 @@ const GROUP: Record<string, string> = {
 };
 const TOKEN = ["#d7322e", "#1f4fa3", "#2f9e48", "#f2c81b", "#8e44ad", "#f08a24"];
 const CORNER: Record<string, string> = { go: "Xuất Phát", jail: "Tù / Thăm", parking: "Bãi Đỗ Xe", goToJail: "Vào Tù" };
+// Ô góc và ô rút thẻ có ảnh minh hoạ; Vào Tù dùng chung ảnh song sắt
+const CORNER_ICON: Record<string, string> = { go: "go", jail: "jail", parking: "parking", goToJail: "jail" };
+const tileIcon = (t: Tile) => (t.kind === "card" ? t.deck : CORNER_ICON[t.kind]);
 
 const GROUP_NAME: Record<string, string> = {
   nau: "Nâu", xanhNhat: "Xanh nhạt", hong: "Hồng", cam: "Cam", do: "Đỏ", vang: "Vàng", xanhLa: "Xanh lá", xanhDam: "Xanh đậm",
@@ -75,6 +80,23 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
   const ph = v.phase;
   const me = mySeat === null ? null : v.players[mySeat];
   const myTurn = mySeat === v.turn && canAct;
+  const prev = usePrev(v);
+  const cashEls = useRef<(HTMLLIElement | null)[]>([]);
+  // So view cũ/mới: tiền đổi thì chữ bay, rút thẻ thì lật thẻ, phá sản thì rung bàn
+  useEffect(() => {
+    if (!prev) return;
+    v.players.forEach((p, k) => {
+      const d = p.cash - (prev.players[k]?.cash ?? p.cash);
+      if (d) fx.float(`${d > 0 ? "+" : ""}${d}`, cashEls.current[k], d > 0);
+      if (p.bankrupt && !prev.players[k]?.bankrupt) { fx.banner(`Ghế ${k + 1} phá sản! 💸`, "red"); fx.shake(); }
+    });
+    const line = v.log[v.log.length - 1];
+    if (line && line !== prev.log[prev.log.length - 1]) {
+      const m = /rút (Tin Phố|Quỹ Xóm): (.*)$/.exec(line);
+      if (m) fx.card(m[1] === "Tin Phố" ? "tin" : "quy", m[2]!);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v]);
 
   const tileBox = (i: number) => {
     const t = v.board[i]!;
@@ -92,9 +114,16 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
         title={label(t)}
       >
         {t.kind === "street" && <span className="tp-band" style={{ background: GROUP[t.group] }} />}
+        {tileIcon(t) && <img className="tp-ico" src={`/minigames/typhu/${tileIcon(t)}.webp`} alt="" />}
         <span className="tp-name">{label(t)}</span>
         {"price" in t && <span className="tp-price">{t.price}</span>}
-        {st.houses > 0 && <span className="tp-houses">{st.houses === 5 ? (v.rules.landmark ? "🏛️" : "🏨") : "🏠".repeat(st.houses)}</span>}
+        {st.houses > 0 && (
+          <span className="tp-houses">
+            {st.houses === 5
+              ? <img src={`/minigames/typhu/${v.rules.landmark ? "landmark" : "hotel"}.webp`} alt={v.rules.landmark ? "Landmark" : "Khách sạn"} />
+              : Array.from({ length: st.houses }, (_, k) => <img key={k} src="/minigames/typhu/house.webp" alt="Nhà" />)}
+          </span>
+        )}
         {st.owner !== null && <span className="tp-owner" style={{ background: TOKEN[st.owner] }} />}
         <span className="tp-tokens">
           {here.map((k) => (
@@ -119,11 +148,11 @@ export default function TyPhuBoard({ view: v, mySeat, canAct, act }: BoardProps<
           Vòng {v.round}
           {v.rules.maxRounds > 0 && `/${v.rules.maxRounds}`} · Kho: {v.bank.houses} nhà, {v.bank.hotels} khách sạn
         </p>
-        {v.lastRoll && <p className="tp-dice">🎲 {v.lastRoll[0]} + {v.lastRoll[1]}</p>}
+        {v.lastRoll && <p className="tp-dice"><Dice3D values={v.lastRoll} rollKey={v.log[v.log.length - 1] ?? ""} /></p>}
 
         <ul className="tp-players">
           {v.players.map((p, k) => (
-            <li key={k} className={`${k === v.turn ? "turn" : ""}${p.bankrupt ? " out" : ""}`}>
+            <li key={k} ref={(el) => { cashEls.current[k] = el; }} className={`${k === v.turn ? "turn" : ""}${p.bankrupt ? " out" : ""}`}>
               <i style={{ background: TOKEN[k] }} /> Ghế {k + 1}
               {k === mySeat && " (bạn)"}: {p.cash} {p.jailed && "· trong tù"} {p.jailCards.length > 0 && `· ${p.jailCards.length} thẻ ra tù`}
             </li>

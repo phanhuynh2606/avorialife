@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { WinBurst } from "./WinBurst";
+import { MinigameFxLayer, useTurnTitle } from "./fx";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
 import { GamePanel } from "../ui";
@@ -12,8 +14,11 @@ type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
 
 const VENUE_NAME: Record<MinigameVenue, string> = { khu_tro_choi: "Khu Trò Chơi Anh Phúc", cong_vien: "Cờ bàn đá Công Viên" };
-const TWEAK_NAME: Record<string, string> = { maxRounds: "Số vòng", size: "Cỡ bàn", veHeo: "Về heo" };
-const TWEAK_VALUE: Record<string, string> = { "0": "Không giới hạn", heoHang: "Heo hàng", heo: "Chỉ heo", free: "Tự do" };
+const TWEAK_NAME: Record<string, string> = { maxRounds: "Số vòng", size: "Cỡ bàn", veHeo: "Về heo", turns: "Số lượt", sam: "Báo Sâm",
+  eatPay: "Tiền ăn cây", chotPay: "Ăn chốt", denLang: "Đền làng", uKhan: "Ù khan", thoiPay: "Thối 2 (mỗi lá)", bao1: "Báo 1 đền làng" };
+const TWEAK_VALUE: Record<string, string> = { "0": "Không giới hạn", heoHang: "Heo hàng", heo: "Chỉ heo", free: "Tự do", true: "Có", false: "Không" };
+// Nhãn riêng theo khoá khi số 0 nghĩa là "tắt" chứ không phải "không giới hạn"
+const TWEAK_VALUE_BY_KEY: Record<string, string> = { "eatPay:0": "Tắt", "chotPay:0": "Tắt", "thoiPay:0": "Tắt", "eatPay:1": "Cây k trả k" };
 // Sảnh không có sự kiện đẩy: tải lại định kỳ khi đang mở
 const LOBBY_REFRESH_MS = 5_000;
 const NONE = "__none";
@@ -217,7 +222,7 @@ function CreateForm({
               <option value={NONE}>Theo luật</option>
               {values.map((v) => (
                 <option key={JSON.stringify(v)} value={JSON.stringify(v)}>
-                  {TWEAK_VALUE[String(v)] ?? String(v)}
+                  {TWEAK_VALUE_BY_KEY[`${k}:${String(v)}`] ?? TWEAK_VALUE[String(v)] ?? String(v)}
                 </option>
               ))}
             </select>
@@ -258,6 +263,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
   const me = t.mySeat === null ? null : t.seatList[t.mySeat];
   const isHost = me?.kind === "human" && me.playerId === t.hostId;
   const canAct = t.status === "playing" && t.mySeat !== null && t.actors.includes(t.mySeat);
+  useTurnTitle(canAct);
   const left = t.deadline ? Math.max(0, Math.ceil((t.deadline - now) / 1000)) : null;
   const r = t.result;
   // Khán giả ngồi được ghế trống khi bàn chờ, hoặc thế chỗ Bot khi đang chơi (bàn Bot luôn là Chơi vui)
@@ -315,6 +321,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
 
       {t.view !== null ? (
         Board ? (
+          <div data-mg-board className={canAct ? "my-turn" : undefined}>
           <Board
             view={t.view}
             tableId={t.id}
@@ -325,6 +332,8 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
             deadline={t.deadline}
             act={(action) => void call("MINIGAME_ACT", { turn: t.turn, action })}
           />
+          <MinigameFxLayer />
+          </div>
         ) : (
           <p className="mg-empty">Bàn chơi của trò này đang được làm.</p>
         )
@@ -334,6 +343,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
         </p>
       )}
 
+      {r && !r.draw && t.mySeat !== null && r.winners.includes(t.mySeat) && <WinBurst />}
       {r && (
         <p className="mg-alert">
           {r.draw

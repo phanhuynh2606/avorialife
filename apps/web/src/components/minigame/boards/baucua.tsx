@@ -16,15 +16,18 @@ interface BauCuaBoardView {
   result: { winners: number[] } | null;
 }
 
-const FACES: { f: Face; icon: string; name: string }[] = [
-  { f: "nai", icon: "🦌", name: "Nai" },
-  { f: "bau", icon: "🍐", name: "Bầu" },
-  { f: "ga", icon: "🐓", name: "Gà" },
-  { f: "ca", icon: "🐟", name: "Cá" },
-  { f: "cua", icon: "🦀", name: "Cua" },
-  { f: "tom", icon: "🦐", name: "Tôm" },
+const FACES: { f: Face; name: string }[] = [
+  { f: "nai", name: "Nai" },
+  { f: "bau", name: "Bầu" },
+  { f: "ga", name: "Gà" },
+  { f: "ca", name: "Cá" },
+  { f: "cua", name: "Cua" },
+  { f: "tom", name: "Tôm" },
 ];
-const icon = (f: Face) => FACES.find((x) => x.f === f)!.icon;
+// Ảnh tranh Đông Hồ thay emoji (emoji mỗi máy một kiểu); alt là tên chữ
+const FaceImg = ({ f, size }: { f: Face; size: string }) => (
+  <img src={`/minigames/baucua/${f}.webp`} alt={FACES.find((x) => x.f === f)!.name} style={{ width: size, height: size, objectFit: "contain" }} />
+);
 
 export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardProps<BauCuaBoardView>) {
   const [chip, setChip] = useState(view.rules.chips[0]!);
@@ -41,22 +44,35 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
           ? `Hết ${view.rules.rounds} ván · ${view.result.winners.map(name).join(", ")} thắng`
           : `Ván ${done}/${view.rules.rounds} · ${open ? "đặt cược rồi bấm Chốt" : "chờ mọi người chốt"}`}
       </p>
-      {view.roll && <p className="tp-dice">🎲 {view.roll.map(icon).join(" ")}</p>}
+      {/* Đĩa + bát úp: có kết quả thì nhấc bát (key theo số ván để chạy lại hiệu ứng mỗi lần lắc) */}
+      <div className={`bc-plate${view.roll ? " open" : open ? " wait" : ""}`} key={done}>
+        <img className="bc-dia" src="/minigames/baucua/dia.webp" alt="" />
+        {view.roll && (
+          <span className="bc-dice">
+            {view.roll.map((f, i) => (
+              // Bật ra lệch nhịp từng viên cho có cảm giác mở bát
+              <span key={i} className="bc-die" style={{ animationDelay: `${0.35 + i * 0.12}s` }}><FaceImg f={f} size="72%" /></span>
+            ))}
+          </span>
+        )}
+        <img className="bc-bat" src="/minigames/baucua/bat.webp" alt={view.roll ? "" : "Bát úp"} />
+      </div>
       <div className="bc-board">
-        {FACES.map(({ f, icon: ic, name: n }) => {
+        {FACES.map(({ f, name: n }) => {
           const total = view.bets.reduce((t, b) => t + b[f], 0);
           const hit = view.roll?.filter((x) => x === f).length ?? 0;
           return (
             <button
               key={f}
               type="button"
-              className={`bc-face${hit ? " hit" : ""}`}
+              className={`bc-face${hit ? " hit" : view.roll ? " miss" : ""}`}
               disabled={!open || view.chips[me]! < chip}
+              aria-label={`${n}: bạn ${myBets?.[f] ?? 0}, cả bàn ${total}`}
               onClick={() => act({ type: "bet", face: f, chip })}
             >
-              <span className="bc-icon">{ic}</span>
-              <strong>{n}</strong>
-              <span>Bạn: {myBets?.[f] ?? 0} · Bàn: {total}</span>
+              {/* Hình linh vật đã in trên chiếu; ô chỉ hiện tên + chip cược */}
+              {hit > 0 && <span className="bc-x">×{hit}</span>}
+              {total > 0 && <span className="bc-chip">{myBets?.[f] ? `${myBets[f]} / ` : ""}{total}</span>}
             </button>
           );
         })}

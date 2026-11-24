@@ -91,6 +91,60 @@ const RULES: Partial<Record<MinigameCode, { name: string; sections: Section[] }>
       },
     ],
   },
+  tala: {
+    name: "Tá Lả (Phỏm)",
+    sections: [
+      {
+        title: "Phỏm & lượt",
+        items: [
+          "Người đi đầu 10 lá (đánh ngay), các nhà còn lại 9 lá; mặc định 4 lượt đánh.",
+          "Phỏm sáp: 3–4 lá cùng số. Phỏm dây: ≥3 lá liên tiếp cùng chất (A-2-3 hợp lệ, không tính Q-K-A).",
+          "Mỗi lượt chọn ăn lá vừa đánh của người ngồi trước (nếu ghép được phỏm, tối đa 1 lá ăn/phỏm) hoặc bốc nọc, rồi đánh 1 lá rác.",
+        ],
+      },
+      {
+        title: "Hạ bài & Ù",
+        items: [
+          "Lượt cuối: sau khi bốc/ăn sẽ bấm Hạ phỏm, nhấc các lá lẻ hợp lệ lên Gửi vào phỏm trên bàn (chỉ người có phỏm mới được gửi), rồi đánh lá rác cuối.",
+          "Ù: toàn bộ 9 hoặc 10 lá đều nằm trong phỏm → thắng ngay, mỗi nhà trả 5 phần.",
+        ],
+      },
+      {
+        title: "Tính điểm",
+        items: [
+          "A = 1, 2..10 = đúng số, J = 11, Q = 12, K = 13. Ít điểm hơn xếp trên; hòa điểm xét ai hạ trước.",
+          "Không có phỏm gọi là móm (trả 4 phần). Nhì trả 1 · Ba trả 2 · Bét trả 3 phần cho người Nhất.",
+        ],
+      },
+    ],
+  },
+  sam: {
+    name: "Sâm Lốc",
+    sections: [
+      {
+        title: "Bộ & chặt",
+        items: [
+          "Mỗi người 10 lá, chất không phân hơn kém (3 nhỏ nhất … A, 2 lớn nhất). Không có đôi thông.",
+          "Sảnh ≥3 lá không cần cùng chất: A-2-3 nhỏ nhất, Q-K-A lớn nhất (cấm K-A-2).",
+          "Tứ quý chặt được 1 lá 2 lẻ. Cấm về bằng 2 (trừ khi trên tay chỉ còn toàn 2).",
+        ],
+      },
+      {
+        title: "Báo Sâm & Ăn trắng",
+        items: [
+          "Đầu ván hỏi 1 vòng: ai Báo Sâm đầu tiên được đánh trước. Thắng ăn mỗi nhà 20 phần; bị chặn kết thúc ngay và đền 20 × (số người − 1).",
+          "Ăn trắng (20 phần/nhà): Tứ quý 2 › Sảnh rồng 10 lá › Đồng màu › Ba sám cô › Năm đôi.",
+        ],
+      },
+      {
+        title: "Tính phần",
+        items: [
+          "Ai hết bài trước thắng ngay, ván kết thúc luôn.",
+          "Thắng thường: nhà thua trả 1 phần/lá còn lại; chưa đánh được lá nào (cóng) trả 15 phần.",
+        ],
+      },
+    ],
+  },
 };
 
 /** Nút "📖 Luật nhanh" + bảng tóm tắt theo tab; game chưa có bản tóm tắt thì không hiện nút. */

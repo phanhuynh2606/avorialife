@@ -245,6 +245,9 @@ importers:
       '@avoria/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@avoria/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@avoria/game-client':
         specifier: workspace:*
         version: link:../../packages/game-client
