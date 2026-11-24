@@ -4,7 +4,7 @@ import { useDispose } from "./hooks/use-dispose";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import type { GameBridge } from "./bridge";
+import type { GameBridge, GameEvent } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 
 const R = 1.15, // bán kính vòng kích hoạt (m): lọt gọn giữa 2 đế trụ cổng (±1,25 m)
@@ -12,7 +12,7 @@ const R = 1.15, // bán kính vòng kích hoạt (m): lọt gọn giữa 2 đế
   H = 1.45; // hào quang thấp ở chân cổng để không phủ sương che cánh cổng sắt
 
 /** Bảng gỗ viền vàng phong cách game: nổi rõ cả ban ngày lẫn nền trời đêm. */
-function makeGateSign(to: "city" | "farm") {
+function makeGateSign(label: string) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 112;
@@ -42,7 +42,6 @@ function makeGateSign(to: "city" | "farm") {
   g.roundRect(24, 16, 464, 76, 19);
   g.stroke();
 
-  const label = to === "city" ? "Ra Phố →" : "← Về Vườn";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.font = "800 44px 'Be Vietnam Pro', sans-serif";
@@ -99,13 +98,22 @@ export function GatePortal({
   bridge,
   at,
   to,
+  label,
+  onEnter,
+  y = 0,
 }: {
+  /** Độ cao mặt nền (vỉa hè ngoài phố cao hơn y = 0). */
+  y?: number;
   bridge: GameBridge;
   at: [number, number];
-  to: "city" | "farm";
+  to?: "city" | "farm";
+  /** Cửa khác (showroom…): chữ trên bảng + sự kiện phát khi bước vào. */
+  label?: string;
+  onEnter?: GameEvent;
 }) {
   const playerPos = usePlayerPos();
-  const plate = useMemo(() => makeGateSign(to), [to]);
+  const text = label ?? (to === "city" ? "Ra Phố →" : "← Về Vườn");
+  const plate = useMemo(() => makeGateSign(text), [text]);
   const beamTex = useMemo(makeBeamTex, []);
   const discTex = useMemo(makeDiscTex, []);
   useDispose(plate, () => {
@@ -127,11 +135,11 @@ export function GatePortal({
     if (d > ARM_R) armed.current = true;
     else if (armed.current && d < R) {
       armed.current = false;
-      bridge.emit({ type: to === "city" ? "enterCity" : "returnFarm" });
+      bridge.emit(onEnter ?? { type: to === "city" ? "enterCity" : "returnFarm" });
     }
   });
   return (
-    <group position={[at[0], 0, at[1]]}>
+    <group position={[at[0], y, at[1]]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} renderOrder={5}>
         <circleGeometry args={[R, 40]} />
         <meshBasicMaterial

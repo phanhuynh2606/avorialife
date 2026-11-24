@@ -150,6 +150,8 @@ export type GameEvent =
   // Bước vào luồng sáng: ở vườn → ra phố, ở phố → về vườn
   | { type: "enterCity" }
   | { type: "returnFarm" }
+  // Trong showroom bước ra cửa: HUD báo server ra lại phố
+  | { type: "leaveInterior" }
   // Ngoài phố: vị trí mình (toạ độ bản đồ) + hướng camera (rad, 0 = nhìn về -y) ~7 lần/giây khi đang đi
   | {
       type: "cityMove";

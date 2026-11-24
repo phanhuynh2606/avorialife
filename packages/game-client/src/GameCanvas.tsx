@@ -1,5 +1,6 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
+import { Showroom } from "./interior/showroom";
 import { DecorLayer } from "./decor";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel } from "./kennel";
@@ -249,6 +250,7 @@ export const GameCanvas = memo(function GameCanvas({
   character,
   houseLevel = 1,
   place = "farm",
+  interior,
   citySpawn,
   vehicle,
   fuelM,
@@ -266,7 +268,9 @@ export const GameCanvas = memo(function GameCanvas({
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
   /** Cảnh đang ở: vườn nhà hoặc ngoài phố. */
-  place?: "farm" | "city";
+  place?: "farm" | "city" | "interior";
+  /** Mã phòng trong nhà (INTERIORS) khi place = "interior". */
+  interior?: string | null;
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
@@ -343,7 +347,21 @@ export const GameCanvas = memo(function GameCanvas({
         intensity={L.intensity}
         shadow={Q.shadow}
       />
-      {place === "city" ? (
+      {place === "interior" && interior ? (
+        <>
+          <Showroom bridge={bridge} code={interior} />
+          <MPlayer
+            key="showroom"
+            mode="interior"
+            interior={interior}
+            spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
+            spawnYaw={Math.PI}
+            character={character}
+            bridge={bridge}
+            selfPlayerId={selfPlayerId}
+          />
+        </>
+      ) : place === "city" ? (
         <>
           <City
             bridge={bridge}
@@ -395,7 +413,8 @@ export const GameCanvas = memo(function GameCanvas({
         minDistance={2.5}
         azimuthRotateSpeed={cam.speed}
         polarRotateSpeed={cam.invertY ? -cam.speed : cam.speed}
-        maxDistance={20}
+        // trong phòng lùi tối đa 10 m: trần 7 m, xa hơn là camera chạm trần/tường
+        maxDistance={place === "interior" ? 10 : 20}
         maxPolarAngle={Math.PI / 2.15}
       />
       <Post aoOn={Q.ao} grade={Q.grade} />

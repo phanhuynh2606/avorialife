@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type BarnType, type VehicleKind } from "@avoria/game-config";
+import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -263,7 +263,7 @@ export default function PlayPage() {
   }, []);
 
   const {
-    place, placeKnown, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, sceneReady, serverInCityRef, closeModals,
@@ -300,6 +300,7 @@ export default function PlayPage() {
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }
+    if (event.type === "leaveInterior") { closeModals(); leaveInterior(); return; }
     if (event.type === "enterCity") {
       if (!profile) { setToast("Đăng nhập để ra phố gặp mọi người"); return; }
       if (visitingRef.current) { setToast("Hãy về vườn nhà trước khi ra phố"); return; }
@@ -318,6 +319,10 @@ export default function PlayPage() {
         void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
           .then(() => refreshBadges())
           .catch(() => undefined);
+      // Showroom: ngoài phố bấm E là bước vào phòng; trong phòng bấm E mới mở bảng mua
+      // POI có phòng trong nhà (INTERIORS): ngoài phố bước vào cửa là vào phòng; trong phòng bấm E mới mở bảng mua
+      const room = !interior && Object.entries(INTERIORS).find(([, r]) => r.poi === event.code);
+      if (room) { enterInterior(room[0]); return; }
       const services = POIS.find((p) => p.code === event.code)?.services ?? [];
       // điểm chỉ có 1 dịch vụ dạng bảng riêng thì mở thẳng bảng đó; còn lại hiện bảng điểm phố
       const only = services.length === 1 ? services[0] : undefined;
@@ -369,7 +374,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll]);
+  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, enterInterior, leaveInterior]);
 
   const dogOwned = hasDog || !!dog?.owned;
   const kennelVisible = !visiting && level !== undefined &&
@@ -392,14 +397,15 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
-      <GameCanvas
-        bridge={bridge}
-        place={place === "city" ? "city" : "farm"}
-        citySpawn={citySpawn}
-        // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
       <div className={`scene-fade${sceneFade ? " is-on" : ""}`} aria-hidden={!sceneFade}>
         <span>{sceneFade}</span>
       </div>
+      <GameCanvas
+        bridge={bridge}
+        place={place === "city" ? (interior ? "interior" : "city") : "farm"}
+        interior={interior}
+        citySpawn={citySpawn}
+        // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
         vehicle={activeCharging > 0 ? null : vehicleState.active}
         fuelM={activeVehicle?.fuelM}
         guardDog={guardDog}

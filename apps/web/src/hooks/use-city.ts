@@ -1,5 +1,6 @@
 "use client";
 
+import { INTERIORS, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, TableView } from "@avoria/contracts";
@@ -55,6 +56,26 @@ export function useCity(input: Input) {
   const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   // Giữ màn chờ tới khi biết vào vườn hay ra phố: không lộ cảnh vườn rồi mới nhảy ra phố
   const [placeKnown, setPlaceKnown] = useState(false);
+  // Đang trong phòng nào (showroom…); null = ngoài phố
+  const [interior, setInterior] = useState<string | null>(null);
+  // Màn tối chuyển cảnh vào/ra phòng: che lúc đổi cảnh để không tưởng bị giật
+  const [sceneFade, setSceneFade] = useState<string | null>(null);
+  const fadeTo = useCallback((text: string, go: () => void) => {
+    setSceneFade(text);
+    setTimeout(go, 350);
+    // server không trả (mất mạng, bị từ chối) thì vẫn mở lại màn sau 4 giây
+    setTimeout(() => setSceneFade(null), 4000);
+  }, []);
+  const enterInterior = useCallback(
+    (code: string) => fadeTo(`Đang vào ${INTERIORS[code]?.name ?? "trong nhà"}…`, () => realtimeRef.current?.enterInterior(code)),
+    [fadeTo],
+  );
+  const leaveInterior = useCallback(() => fadeTo("Đang ra phố…", () => realtimeRef.current?.leaveInterior()), [fadeTo]);
+  // cảnh mới đã dựng (server trả snapshot vào/ra phòng): chờ một nhịp cho cảnh vẽ xong rồi mở màn
+  useEffect(() => {
+    const t = setTimeout(() => setSceneFade(null), 450);
+    return () => clearTimeout(t);
+  }, [interior]);
 
   const resetCityView = useCallback(() => {
     setCityErr(null);
@@ -73,6 +94,7 @@ export function useCity(input: Input) {
     serverInCityRef.current = false;
     rememberCity(false);
     setPlace("farm");
+    setInterior(null);
   }, [resetCityView, serverInCityRef]);
 
   const leaveCity = useCallback(() => {
@@ -110,6 +132,7 @@ export function useCity(input: Input) {
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
       onSnapshot: (snap) => {
+        setInterior(interiorOfZone(snap.zoneId));
         setCitySpawn(snap.self);
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
         resetCityView();
@@ -186,7 +209,7 @@ export function useCity(input: Input) {
   }, []);
 
   return {
-    place, placeKnown, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat: { messages: chatMessages, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,
     joinCity, leaveCity, sendMove, sendChat,

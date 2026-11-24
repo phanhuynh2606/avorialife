@@ -10,6 +10,7 @@ import {
   HANOI_MAP,
   HANOI_OFFSET,
   HANOI_PORTALS,
+  INTERIORS,
   HANOI_SHOPS,
   POIS,
   WORLD_CONFIG,
@@ -120,7 +121,7 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
         n,
         i,
         poi: npcPoi(n.code, Math.floor(hour)),
-      })).filter((x) => x.poi),
+      })).filter((x) => x.poi && !INTERIORS[x.poi.code]),
     [hour],
   );
   const since = useRef(1);
@@ -435,6 +436,20 @@ export function City({
       <RemotePlayers bridge={bridge} maxNear={maxNear} />
       <PoiKey bridge={bridge} />
       <NavTrail bridge={bridge} />
+      {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}
+      {Object.values(INTERIORS).map((r) => {
+        const poi = POIS.find((p) => p.code === r.poi)!;
+        return (
+          <GatePortal
+            key={r.poi}
+            bridge={bridge}
+            at={[poi.at.x, poi.at.y]}
+            y={citySurfaceHeight(poi.at.x, poi.at.y)}
+            label="Vào Showroom"
+            onEnter={{ type: "openCityPoi", code: r.poi }}
+          />
+        );
+      })}
       {HANOI_PORTALS.map((p) => (
         <GatePortal
           key={p.id}

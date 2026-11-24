@@ -807,6 +807,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   vehicles: JSON.parse(JSON.stringify(VEHICLES)) as typeof VEHICLES,
 };
 export * from "./world";
+export * from "./interiors";
 export * from "./chat";
 export * from "./minigame";
 export * from "./fishing";

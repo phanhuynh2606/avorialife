@@ -5882,3 +5882,49 @@ button.pc-card:disabled { cursor: default; }
 @media (max-width: 380px) {
   .vh-grid { grid-template-columns: 1fr; }
 }
+
+/* Màn tối chuyển cảnh vào/ra showroom */
+.scene-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: #0b0b0e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.scene-fade.is-on { opacity: 1; pointer-events: auto; }
+.scene-fade span {
+  color: #f6d48a;
+  font: 700 20px "Be Vietnam Pro", sans-serif;
+  letter-spacing: 1px;
+}
+
+/* Gợi ý phím trong showroom: phím E kiểu bàn phím game */
+.sr-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 10px;
+  background: rgba(28, 20, 10, 0.88);
+  border: 2px solid #f6d48a;
+  color: #fff3d1;
+  font: 700 14px "Be Vietnam Pro", sans-serif;
+  white-space: nowrap;
+  animation: sr-bob 1.2s ease-in-out infinite;
+}
+.sr-prompt kbd {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: linear-gradient(#fff, #d9cdb4);
+  box-shadow: 0 3px 0 #8a7a5a;
+  color: #3a2405;
+  font: 900 15px sans-serif;
+}
+@keyframes sr-bob { 50% { translate: 0 -4px; } }

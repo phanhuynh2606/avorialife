@@ -12,6 +12,8 @@ import {
   courtPoint,
   toHanoiWorld,
   SPAWN_POINT,
+  POIS,
+  INTERIORS,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -434,6 +436,46 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       x: SPAWN_POINT.x,
       y: SPAWN_POINT.y - 2.8,
     });
+  });
+
+  it("showroom: đứng ở cửa mới vào được; trong phòng thấy nhau, presence vẫn ở cửa; ra lại đứng đúng cửa", async () => {
+    const sr = POIS.find((p) => p.code === "showroom_oto")!;
+    for (const id of ["si1", "si2"]) saved.set(id, { zoneId: sr.zoneId, x: sr.at.x, y: sr.at.y });
+    const a = client({ token: token("si1") });
+    await join(a);
+    const inside = once(a, RealtimeEvents.ZONE_SNAPSHOT);
+    a.emit(RealtimeEvents.INTERIOR_ENTER, { code: "showroom_oto" });
+    const snapA = await inside;
+    expect(snapA.zoneId).toBe("in:showroom_oto");
+    expect(snapA.self).toEqual(INTERIORS.showroom_oto!.spawn);
+    // API mua xe đọc presence: vẫn là chỗ cửa ngoài phố
+    expect(JSON.parse(store.get(presenceKey("si1"))!)).toMatchObject({ x: sr.at.x, y: sr.at.y });
+
+    const b = client({ token: token("si2") });
+    await join(b);
+    const spawn = once(a, RealtimeEvents.PLAYER_SPAWN);
+    const insideB = once(b, RealtimeEvents.ZONE_SNAPSHOT);
+    b.emit(RealtimeEvents.INTERIOR_ENTER, { code: "showroom_oto" });
+    expect((await insideB).players.map((p: any) => p.playerId)).toContain("si1");
+    expect((await spawn).playerId).toBe("si2");
+
+    // đi xuyên bục xe bị kéo lại
+    const fix = once(a, RealtimeEvents.MOVEMENT_CORRECTION);
+    await sleep(400);
+    move(a, 14, 9.5);
+    expect(await fix).toMatchObject(INTERIORS.showroom_oto!.spawn);
+
+    const out = once(a, RealtimeEvents.ZONE_SNAPSHOT);
+    a.emit(RealtimeEvents.INTERIOR_LEAVE);
+    expect((await out).self).toEqual({ x: sr.at.x, y: sr.at.y });
+  });
+
+  it("đứng xa cửa showroom thì không vào được", async () => {
+    const s = client({ token: token("si3") });
+    await join(s);
+    const err = once<any>(s, RealtimeEvents.COMMAND_ERROR);
+    s.emit(RealtimeEvents.INTERIOR_ENTER, { code: "showroom_oto" });
+    expect((await err).code).toBe("NOT_IN_RANGE");
   });
 
   it("lần đầu đứng ở Cổng; thoát rồi vào lại đứng đúng chỗ cũ", async () => {

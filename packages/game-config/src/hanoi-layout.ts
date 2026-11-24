@@ -340,7 +340,8 @@ export const serviceLots = {
   cho_troi: [31.5, -492],
   tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 1.2),
   // chỗ chòi tiệm xe cũ: mặt bằng rộng trước khối nhà lớn, hợp showroom
-  showroom_oto: [-40, 360],
+  // giữa khoảng trống ~52 m của dãy Hai Bà Trưng; điểm đứng cách tim phố 8,8 m (mặt tiền thẳng hàng nhà bên, 12 m)
+  showroom_oto: [-41.6, 360.6],
   tiem_may: [-86, -394],
   thu_y: [441.5, -150],
   // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
@@ -362,10 +363,10 @@ export const serviceLots = {
   tram_sac_3: lotCenter("tram_sac_3"),
 } as const satisfies Partial<Record<string, readonly [number, number]>>;
 
-/**
 /** Quán ăn vặt Dì Út tựa vào tường khối nhà phía Tây: chân tường gần điểm NPC nhất, mặt quán (+Z cục bộ) quay ra phố theo `deg`. */
 export const QUAN_AN_VAT_FRAME = { x: 24.46, y: 283.84, deg: 73.4 } as const;
 
+/**
  * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
  * mặt tiền (+Z mô hình) quay theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m sau điểm NPC; nhà rộng `w`, sâu `d`.
  * `gap` âm: mặt tiền vượt qua điểm NPC (bến tàu: đầu cầu chìa ra hồ, ki-ốt cuối cầu sát bờ).
@@ -377,7 +378,8 @@ export const SERVICE_BUILDINGS = [
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân
-  { code: "showroom_oto", deg: 330, gap: 3.2, w: 10.8, d: 8, base: "sidewalk" },
+  // mẫu img2threejs 10,8 × 8 kéo rộng 3,2 × sâu 1,5 (client: SCALE trong ServiceBuildings); deg vuông góc phố Hai Bà Trưng
+  { code: "showroom_oto", deg: 342.8, gap: 3.2, w: 34.6, d: 12, base: "sidewalk" },
 ] as const;
 
 /** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */

@@ -689,6 +689,9 @@ export const RealtimeEvents = {
   PLAYER_EMOTE: "player:emote",
   COMMAND_ERROR: "command:error",
   VEHICLE_FUEL: "vehicle:fuel",
+  // Vào/ra cảnh trong nhà (showroom…): server kiểm đứng ở cửa rồi chuyển sang vùng "in:<mã>"
+  INTERIOR_ENTER: "interior:enter",
+  INTERIOR_LEAVE: "interior:leave",
   MINIGAME_LOBBY: "minigame:lobby",
   MINIGAME_CREATE: "minigame:create",
   MINIGAME_JOIN: "minigame:join",
@@ -697,6 +700,8 @@ export const RealtimeEvents = {
   MINIGAME_ACT: "minigame:act",
   MINIGAME_STATE: "minigame:state",
 } as const;
+
+export const InteriorEnterIntentSchema = z.object({ code: z.string().regex(/^[a-z0-9_]{1,32}$/) });
 
 // Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
 export const ZoneJoinIntentSchema = z.object({

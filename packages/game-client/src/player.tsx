@@ -21,13 +21,14 @@ import {
   RIDE_HANDLING,
   vehicleSpeed,
   isWalkable,
+  interiorWalkable,
   findCityRoute,
   CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
-} from "@avoria/game-config";
   type VehicleCode,
   VEHICLES,
+} from "@avoria/game-config";
 import { BicycleMesh, VEHICLE_RIDER, VehicleMesh, vehicleGrip } from "./vehicles";
 export { BicycleMesh };
 import {
@@ -430,13 +431,17 @@ export function PlayerController({
   autoRide = false,
   kennel = false,
   selfPlayerId,
+  interior,
 }: {
+  /** Mã phòng (INTERIORS) khi mode = "interior": va chạm theo phòng đó. */
+  interior?: string | null;
   /** Nhân vật chọn sẵn + màu (GET /characters/me); chưa tải xong thì hiện nhân vật mẫu */
   character?: CharacterLook;
   houseLevel?: number;
   kennel?: boolean;
   bridge?: GameBridge;
-  mode?: "farm" | "city";
+  /** interior = trong phòng (showroom): đi bộ, gửi vị trí như ngoài phố nhưng va chạm theo phòng. */
+  mode?: "farm" | "city" | "interior";
   spawn?: [number, number];
   spawnYaw?: number;
   /** Xe đang chọn (đã sở hữu); null/undefined = chưa có xe, phím B không làm gì. */
@@ -448,7 +453,8 @@ export function PlayerController({
   selfPlayerId?: string;
 }) {
   const hasBicycle = !!vehicle;
-  const city = mode === "city";
+  const city = mode !== "farm";
+  const indoor = mode === "interior";
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [emote, setEmote] = useState<EmoteCode | null>(null);
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -733,7 +739,9 @@ export function PlayerController({
     [houseLevel, kennel, orchard],
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
-  const ok = city
+  const ok = indoor
+    ? (x: number, z: number) => interiorWalkable(interior ?? "", { x, y: z })
+    : city
     ? cityWalkable
     : (x: number, z: number) => walkable(x, z, rects, fences);
   const okRef = useRef(ok);
@@ -1127,19 +1135,19 @@ export function PlayerController({
       </mesh>
       <group ref={body} name="local-player">
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
+        {/* ô tô mô hình kín mui, kính đục: ngồi trong thì đầu xuyên nóc, nên ẩn người lái */}
         <group
           position-y={riding ? VEHICLE_RIDER[activeVehicle].y : 0}
           position-z={riding ? VEHICLE_RIDER[activeVehicle].z : 0}
+          visible={!(riding && activeVehicle === "car")}
         >
           <Suspense
             fallback={
               <Character
                 appearance={look.appearance}
-        {/* ô tô mô hình kín mui, kính đục: ngồi trong thì đầu xuyên nóc, nên ẩn người lái */}
                 outfit={look.outfit}
                 action={
                   riding
-          visible={!(riding && activeVehicle === "car")}
                     ? "sit"
                     : moving
                       ? running

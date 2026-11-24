@@ -86,4 +86,10 @@ export function legacyCitySurfaceHeight(x: number, z: number): number {
   return height;
 }
 
-export const citySurfaceHeight = hanoiWorldHeight;
+// Trong nhà (showroom…) sàn phẳng y = 0; phòng bật cờ khi gắn, tắt khi gỡ
+// shortcut: cờ dùng chung cả module, đổi sang context nếu sau này vẽ phố và phòng cùng lúc
+let indoor = false;
+export const setIndoorFloor = (on: boolean) => {
+  indoor = on;
+};
+export const citySurfaceHeight = (x: number, y: number) => (indoor ? 0 : hanoiWorldHeight(x, y));

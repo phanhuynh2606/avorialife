@@ -30,6 +30,7 @@ import {
 import {
   FUEL_CONFIG,
   SPAWN_POINT,
+  interiorWalkable,
   VEHICLES,
   WORLD_CONFIG,
   ZONES,
@@ -45,6 +46,7 @@ import type { ChatRateLimiter } from "./chat-rate-limiter";
 import type { ChatStore } from "./chat-store";
 import type { MinigameConfigSource } from "./minigame/config-source";
 import { registerMinigameHandlers } from "./minigame/gateway";
+import { registerInteriorHandlers } from "./interior/gateway";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 
 export const PRESENCE_TTL_SECONDS = 60;
@@ -89,6 +91,8 @@ interface SocketData {
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
   zoneId?: string;
   pos?: Position;
+  /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
+  interior?: { code: string; door: Position; doorZone: ZoneId };
   cell?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;
@@ -276,11 +280,11 @@ export function createRealtimeServer(
     opts.presence
       .set(
         presenceKey(d.playerId),
-        JSON.stringify({
-          zoneId: d.zoneId ?? null,
-          x: d.pos?.x ?? null,
-          y: d.pos?.y ?? null,
-        }),
+        JSON.stringify(
+          d.interior
+            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y }
+            : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null },
+        ),
         "EX",
         PRESENCE_TTL_SECONDS,
       )
@@ -292,8 +296,10 @@ export function createRealtimeServer(
     d.checkpointAt = Date.now();
     // Snapshot before leaveZone/disconnect clears mutable socket state. Serialize per player
     // so a slow, older write cannot overwrite the last position from a newer connection.
-    const { playerId, zoneId } = d;
-    const { x, y } = d.pos;
+    // Thoát game trong phòng: lần sau ra lại phố đứng ở cửa
+    const { playerId } = d;
+    const zoneId = d.interior?.doorZone ?? (d.zoneId as ZoneId);
+    const { x, y } = d.interior?.door ?? d.pos;
     const write = (checkpointWrites.get(playerId) ?? Promise.resolve())
       .catch(() => undefined)
       .then(() => opts.checkpoints.save(playerId, zoneId, x, y, inCity))
@@ -485,16 +491,19 @@ export function createRealtimeServer(
       }
     });
 
+    registerInteriorHandlers(socket, { leaveZone, enterZone, fail });
+
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
+
     socket.on(RealtimeEvents.ZONE_LEAVE, () => {
       socket.data.lifecycle++;
       socket.data.joining = false;
       saveCheckpoint(socket.data, false);
+      socket.data.interior = undefined;
       void flushFuel(socket);
       leaveZone(socket);
       socket.data.pos = undefined;
       writePresence(socket.data);
-
     });
 
     socket.on(RealtimeEvents.PLAYER_MOVE, async (data: unknown) => {
@@ -533,6 +542,7 @@ export function createRealtimeServer(
       const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0), 1.5);
       const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
       // Xe đang cắm sạc chưa đi được
+      const inside = d.interior?.code;
       const riding =
         !inside && !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
       // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
@@ -543,7 +553,10 @@ export function createRealtimeServer(
         distance === 0 ||
         (elapsed > 0 &&
           validatePlayerMovement(d.pos, target, elapsed, speed).valid);
-      if (!isPathWalkable(d.pos, target) || !speedOk) {
+      const pathOk = inside
+        ? interiorWalkable(inside, d.pos) && interiorWalkable(inside, target)
+        : isPathWalkable(d.pos, target);
+      if (!pathOk || !speedOk) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
           x: d.pos.x,
           y: d.pos.y,
