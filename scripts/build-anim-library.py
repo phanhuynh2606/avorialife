@@ -105,7 +105,9 @@ def retarget(src, name):
     return act
 
 
-files = sorted(glob.glob(os.path.join(ANIM, "anim/*.fbx"))) + [os.path.join(ANIM, "idle_male.fbx")]
+# idle Meshy (cùng mẫu xương, khỏi retarget nên không ưỡn ngực/xoay bàn chân); file 17 MB kèm mesh nên để ngoài repo
+IDLE_GLB = os.environ.get("MESHY_IDLE")
+files = sorted(glob.glob(os.path.join(ANIM, "anim/*.fbx"))) + ([] if IDLE_GLB else [os.path.join(ANIM, "idle_male.fbx")])
 for path in files:
     name = os.path.splitext(os.path.basename(path))[0].replace("_male", "")
     if name in ("walk", "run"):
@@ -135,6 +137,14 @@ for a in list(bpy.data.actions):
         continue
     a.use_fake_user = True
     a.name = MESHY.get(a.name, a.name)
+if IDLE_GLB:
+    before, acts = set(bpy.data.objects), set(bpy.data.actions)
+    bpy.ops.import_scene.gltf(filepath=IDLE_GLB)
+    for o in [o for o in bpy.data.objects if o not in before]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    idle = next(a for a in bpy.data.actions if a not in acts)
+    idle.name, idle.use_fake_user = "idle", True
+    print("MESHY idle", idle.frame_range)
 arm.animation_data.action = None
 for tr in list(arm.animation_data.nla_tracks):
     arm.animation_data.nla_tracks.remove(tr)
