@@ -44,7 +44,7 @@ const CAMS: { v: CamMode; label: string; title: string }[] = [
   { v: "top", label: "⬇️", title: "Từ trên" },
   { v: "follow", label: "🎯", title: "Theo dõi" },
 ];
-const store = {
+export const store = {
   get<T extends string>(k: string, d: T): T {
     try {
       return (localStorage.getItem(k) as T | null) ?? d;
@@ -64,13 +64,18 @@ const store = {
 const defaultQuality = (): Quality => (matchMedia("(pointer: coarse)").matches ? "med" : "high");
 
 /** Nút tròn giữ lấy lực: giữ ≥180ms hiện vòng lực rồi thả để đổ; chạm nhanh vẫn đổ ngay. Lực chỉ để cảm giác, kết quả do server. */
-function RollFab({ onRoll }: { onRoll: () => void }) {
+export function RollFab({ onRoll }: { onRoll: () => void }) {
   const [power, setPower] = useState(0);
+  const [fired, setFired] = useState(0);
   const t0 = useRef(0);
   const raf = useRef(0);
-  const stop = (fire: boolean) => {
+  const fire = () => {
+    onRoll();
+    setFired((n) => n + 1);
+  };
+  const stop = (go: boolean) => {
     cancelAnimationFrame(raf.current);
-    if (fire && t0.current) onRoll();
+    if (go && t0.current) fire();
     t0.current = 0;
     setPower(0);
   };
@@ -84,29 +89,50 @@ function RollFab({ onRoll }: { onRoll: () => void }) {
     raf.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const full = power >= 1;
   return (
     <button
       id="rollfab"
       type="button"
-      className="cn-rollfab"
+      className={`cn-rollfab${power > 0 ? " charging" : ""}${full ? " full" : ""}`}
       style={{ ["--p" as string]: power }}
+      aria-label="Đổ xúc xắc (giữ để lấy lực)"
       onPointerDown={down}
       onPointerUp={() => stop(true)}
       onPointerLeave={() => stop(false)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onRoll();
+          fire();
         }
       }}
     >
-      <span>🎲</span>
-      <small>{power > 0 ? "THẢ ĐỂ ĐỔ" : "GIỮ ĐỂ ĐỔ"}</small>
+      <span className="rf-ring" aria-hidden />
+      <span className="rf-coin" aria-hidden>
+        <span className="rf-shine" />
+        {/* Viên xúc xắc vẽ nghiêng 3 mặt; key đổi mỗi lần đổ để chạy lại hoạt ảnh bật lên */}
+        <svg className="rf-die" key={fired} viewBox="0 0 64 64">
+          <path d="M32 6 56 19 32 32 8 19Z" fill="#fffdf6" />
+          <path d="M8 19 32 32 32 59 8 46Z" fill="#eadfc6" />
+          <path d="M56 19 32 32 32 59 56 46Z" fill="#d9caa6" />
+          <path d="M32 6 56 19 56 46 32 59 8 46 8 19Z" fill="none" stroke="#7a5418" strokeWidth="2.2" strokeLinejoin="round" />
+          <ellipse cx="32" cy="19" rx="5" ry="2.9" fill="#d7322e" />
+          <g fill="#2a2016">
+            <ellipse cx="15" cy="28" rx="2.6" ry="3.2" />
+            <ellipse cx="25" cy="45" rx="2.6" ry="3.2" />
+            <ellipse cx="39" cy="29" rx="2.6" ry="3.2" />
+            <ellipse cx="49" cy="25" rx="2.6" ry="3.2" />
+            <ellipse cx="39" cy="49" rx="2.6" ry="3.2" />
+            <ellipse cx="49" cy="44" rx="2.6" ry="3.2" />
+          </g>
+        </svg>
+      </span>
+      <small className="rf-label">{full ? "THẢ!" : power > 0 ? "THẢ ĐỂ ĐỔ" : "GIỮ ĐỂ ĐỔ"}</small>
     </button>
   );
 }
 
-function hasWebGL() {
+export function hasWebGL() {
   try {
     const c = document.createElement("canvas");
     return !!(c.getContext("webgl2") ?? c.getContext("webgl"));

@@ -79,7 +79,7 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 - [x] D5. (Không cần: làm thẳng trên main, không còn nhánh trochoi-claude) Merge `trochoi-claude` vào `main` — **main đang có thay đổi chưa commit** (schema.prisma, `apps/realtime/src/index.ts`, `packages/contracts/src/index.ts`, migration `character_presets`…): commit/stash trước, rồi xử lý conflict (zod trong `packages/domain/package.json`, `minigame.ts`).
 
 **E. Sau Wave 1**
-- [ ] E1. Task 16 Tỷ Phú 3D (R3F) dùng `view.lastRoll/moves/buildings`.
+- [x] E1. Task 16 Tỷ Phú 3D: Three.js procedural (0 .glb) `boards/typhu3d.tsx` + `typhu3d-tiles.ts` + phông Hà Nội `typhu3d-city.ts`; ô CanvasTexture cache theo chủ/nhà/thế chấp, cờ/nhà/khách sạn/Landmark, quân nhảy từng ô, xúc xắc rơi, 3 theme, 3 góc camera, raycast mở Sổ Đỏ, 30fps khi rảnh. HUD mới: toolbar 2D↔3D, dải người chơi, dock hành động, Sổ Đỏ, nút +10/+50/+100 đấu giá, RollFab. (24/11)
 - [ ] E2. Thời gian mỗi lượt (`turnSec`) cho chủ bàn chỉnh trong giới hạn config (Notion 5.8 nhắc tới, hiện là mức game).
 - [ ] E3. Bật/tắt luật lẻ kiểu BGVN cho bàn Chơi vui (Wave 2, chờ PO).
 
@@ -107,7 +107,7 @@ Chia kiểu hiển thị: **3D** Tỷ Phú (E1), Cá Ngựa sau; **2.5D** (CSS `
 - [x] G7. Ô Ăn Quan — rải từng viên, nút ◀▶.
 - [ ] G8. Caro.
 - [ ] G9. Tiến Lên miền Nam.
-- [ ] G10. Cờ Tỷ Phú (chờ E1 3D).
+- [ ] G10. Cờ Tỷ Phú: E1 xong 24/11, còn chơi thử tay trên /lab/boards?g=typhu (co_dien + vui_nhanh, mobile 390px).
 - [ ] G11. **Tá Lả** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
 - [ ] G12. **Sâm Lốc** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
 - Công cụ test C1/C2: `node --env-file=.env packages/database/scripts/dev-minigame.mjs <user...> [--level 10] [--xu 5000]` (chỉ DB dev); chạy realtime với `MINIGAME_DEV_ALLOW_SAME_IP=1` để 2 tài khoản cùng máy ngồi bàn Xu.

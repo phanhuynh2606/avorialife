@@ -182,7 +182,7 @@ export function GamePanel({
   tab?: string;
   onTab?: (id: string) => void;
   footer?: React.ReactNode;
-  size?: "sm" | "lg";
+  size?: "sm" | "lg" | "wide";
   children: React.ReactNode;
 }) {
   useEscape(onClose);

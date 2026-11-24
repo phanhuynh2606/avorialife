@@ -9,6 +9,7 @@ const TileSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("street"),
     name: z.string(),
+    area: z.string().optional(),
     group: z.string(),
     price: z.number().int().positive(),
     house: z.number().int().positive(),
@@ -157,7 +158,7 @@ const isOwnable = (t: Tile) => t.kind === "street" || t.kind === "station" || t.
 const priceOf = (t: Tile) => (isOwnable(t) ? (t as { price: number }).price : 0);
 const nameOf = (s: TyPhuState, i: number) => {
   const t = s.board[i]!;
-  return "name" in t ? t.name : t.kind === "card" ? (t.deck === "tin" ? "Tin Phố" : "Quỹ Xóm") : `ô ${i}`;
+  return "name" in t ? t.name : t.kind === "card" ? (t.deck === "tin" ? "Cơ Hội" : "Khí Vận") : `ô ${i}`;
 };
 const alive = (s: TyPhuState) => s.players.map((_, i) => i).filter((i) => !s.players[i]!.bankrupt);
 const groupTiles = (s: TyPhuState, group: string) =>
@@ -336,7 +337,7 @@ function drawCard(s: TyPhuState, seat: Seat, deck: "tin" | "quy", dice: number):
   const c = s.cards[deck][idx]!;
   // Thẻ ra tù được giữ (rút khỏi chồng); các thẻ khác xếp xuống đáy
   if (c.fx !== "jailFree") s.decks[deck].push(idx);
-  say(s, `Ghế ${seat + 1} rút ${deck === "tin" ? "Tin Phố" : "Quỹ Xóm"}: ${c.text}`);
+  say(s, `Ghế ${seat + 1} rút ${deck === "tin" ? "Cơ Hội" : "Khí Vận"}: ${c.text}`);
   const p = s.players[seat]!;
   const others = alive(s).filter((i) => i !== seat);
   const nearest = (kind: "station" | "utility") => {

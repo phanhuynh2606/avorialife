@@ -55,7 +55,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
   useEffect(() => {
     if (total === n * 10 && !v.last && (prevTotal === undefined || prevTotal < total)) {
       dealFx(root.current, back, n, mySeat, 10);
-      setDealt((k) => k + 1);
+      if (prevTotal !== undefined) setDealt((k) => k + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total, v.last === null]);
@@ -158,7 +158,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
                   </>
                 )}
               </div>
-              <div className="mg-hand mine" key={dealt} style={dealt ? dealVars(n, hand.length) : undefined}>
+              <div className="mg-hand mine" key={dealt} style={dealVars(n, hand.length)}>
                 {hand.map((c, i) => (
                   <Card key={c} c={c} four={four} cls={sel.includes(c) ? "sel" : ""} style={{ ["--i" as string]: i }} onClick={v.phase === "play" && v.stage === "play" ? () => toggle(c) : undefined} />
                 ))}

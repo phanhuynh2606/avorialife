@@ -60,7 +60,7 @@ export function MinigameFxLayer() {
         timers.push(setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 1400));
       } else {
         setCard({ id, deck: e.deck, text: e.text });
-        timers.push(setTimeout(() => setCard((c) => (c?.id === id ? null : c)), 2800));
+        timers.push(setTimeout(() => setCard((c) => (c?.id === id ? null : c)), 3400));
       }
     };
     subs.add(on);
@@ -83,15 +83,27 @@ export function MinigameFxLayer() {
         </span>
       ))}
       {card && (
-        <button type="button" className="mg-fx-card" onClick={() => setCard(null)} aria-label="Đóng thẻ">
-          <span className="mg-fx-card-in">
-            <img className="front" src={`/minigames/typhu/${card.deck}.webp`} alt="" />
-            <span className="back">
-              <b>{card.deck === "tin" ? "📰 Tin Phố" : "🏮 Quỹ Xóm"}</b>
-              <span>{card.text}</span>
+        <div className="mg-fx-card-ov" role="presentation" onClick={() => setCard(null)}>
+          <button
+            key={card.id}
+            type="button"
+            className={`mg-fx-card ${card.deck}`}
+            onClick={() => setCard(null)}
+            aria-label="Đóng thẻ"
+          >
+            <span className="mg-fx-card-in">
+              <span className="front" aria-hidden>
+                <span className="mg-fx-card-em">{card.deck === "tin" ? "?" : "₫"}</span>
+                <b>{card.deck === "tin" ? "CƠ HỘI" : "KHÍ VẬN"}</b>
+              </span>
+              <span className="back">
+                <span className="mg-fx-card-dk">{card.deck === "tin" ? "CƠ HỘI" : "KHÍ VẬN"}</span>
+                <p>{card.text}</p>
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+          <span className="mg-fx-card-tap">Chạm để đóng</span>
+        </div>
       )}
     </div>
   );

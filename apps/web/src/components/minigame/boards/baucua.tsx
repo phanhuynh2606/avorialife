@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { sfx } from "../../../lib/minigame-sfx";
 
 import type { BoardProps } from "./types";
 
@@ -36,6 +37,14 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
   const myBets = view.bets[me];
   const open = canAct && me >= 0 && !view.ready[me] && !view.result;
   const done = Math.min(view.round, view.rules.rounds);
+  const rollKey = view.roll ? `${done}:${view.roll.join()}` : "";
+  // Tiếng lắc bát rồi cộc từng viên khớp nhịp CSS (lắc 0–0.6s, mở bát, xúc xắc rơi từ 0.65s)
+  useEffect(() => {
+    if (!rollKey || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    sfx.dice();
+    const t = [0, 1, 2].flatMap((i) => [780 + i * 140, 1000 + i * 140].map((ms) => setTimeout(() => sfx.knock(false, "da"), ms)));
+    return () => t.forEach(clearTimeout);
+  }, [rollKey]);
 
   return (
     <section aria-label="Bàn Bầu Cua">
@@ -51,7 +60,7 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
           <span className="bc-dice">
             {view.roll.map((f, i) => (
               // Bật ra lệch nhịp từng viên cho có cảm giác mở bát
-              <span key={i} className="bc-die" style={{ animationDelay: `${0.35 + i * 0.12}s` }}><FaceImg f={f} size="72%" /></span>
+              <span key={i} className="bc-die" style={{ ["--i" as string]: i }}><FaceImg f={f} size="72%" /></span>
             ))}
           </span>
         )}

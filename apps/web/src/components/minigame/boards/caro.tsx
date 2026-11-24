@@ -49,7 +49,7 @@ export default function CaroBoard({
         className="minigame-caro-board"
         role="group"
         aria-label="Bàn cờ Caro"
-        style={{ gridTemplateColumns: `repeat(${size}, minmax(24px, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(clamp(19px, 5.8vw, 24px), 1fr))` }}
       >
         {board.map((cell, index) => {
           const row = Math.floor(index / size);
@@ -88,16 +88,24 @@ export default function CaroBoard({
         }
         /* Giấy kẻ ô trên khung gỗ; quân là nét bút lông */
         .minigame-caro-board {
+          position: relative;
           display: grid;
+          width: 100%;
           max-width: 32rem;
           margin-inline: auto;
           padding: 8px;
+          touch-action: manipulation;
+          user-select: none;
+          -webkit-tap-highlight-color: transparent;
           background: #f7ecd2;
           border: 8px solid #7a5424;
           border-radius: 10px;
           box-shadow: inset 0 0 0 2px #c79a55, inset 0 0 24px rgba(150, 110, 50, 0.25), 0 6px 0 #4f3414, 0 12px 18px rgba(0, 0, 0, 0.3);
         }
-        .minigame-caro-board { position: relative; }
+        @media (max-width: 480px) {
+          .minigame-caro-board { padding: 4px; border-width: 4px; }
+          .caro-win { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+        }
         .caro-win { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); pointer-events: none; overflow: visible; }
         .caro-win line { stroke: #c0281e; stroke-width: 0.16; stroke-linecap: round; opacity: 0.85; stroke-dasharray: 30; stroke-dashoffset: 0; }
         @media (prefers-reduced-motion: no-preference) { .caro-win line { animation: caro-strike 0.5s ease-out both; } }

@@ -70,7 +70,8 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
     const fresh = total === n * 13 && !v.table && !v.over;
     if (fresh && (prevTotal === undefined || prevTotal < total)) {
       dealFx(root.current, backSrc, n, mySeat, 13);
-      setDealt((k) => k + 1);
+      // Lần mount đầu animation đã tự chạy 1 lần; chỉ tăng key khi bắt đầu ván mới trong cùng phòng để tránh giật remount
+      if (prevTotal !== undefined) setDealt((k) => k + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total]);
@@ -144,7 +145,7 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
                 </button>
                 <button type="button" className="gpn-btn" disabled={!canAct || picked.length === 0} onClick={() => act({ type: "play", cards: picked })}>Đánh</button>
               </div>
-              <div className="mg-hand mine" key={dealt} style={dealt ? dealVars(n, v.hand.length) : undefined}>
+              <div className="mg-hand mine" key={dealt} style={dealVars(n, v.hand.length)}>
                 {v.hand.map((c, i) => (
                   <PlayingCard
                     key={c}

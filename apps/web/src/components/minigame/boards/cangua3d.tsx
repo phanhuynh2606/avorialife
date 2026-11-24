@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { holdPause3d } from "../../../lib/pause-3d";
 import { sfx } from "../../../lib/minigame-sfx";
+import { createDice } from "./dice-three";
 import { heading, homeRC, horseRC, stableCenter, stepHeight, trackRC, world, type RC } from "./cangua-layout";
 
 export type Quality = "low" | "med" | "high";
@@ -18,6 +19,7 @@ export interface View3D {
   horses: number[][];
   turn: number;
   phase: "roll" | "move";
+  dice: number[];
   rules: { fun: boolean };
   moves: Move3D[];
   result: { winners: number[] } | null;
@@ -393,6 +395,9 @@ export default function CaNgua3D(props: Props) {
       return { ring, ghost, label, labelKey: "", move: -1, pos: new THREE.Vector3() };
     });
 
+    // Xúc xắc 3D bo tròn ném vào sân chuồng của màu tới lượt
+    const dice = createDice(scene, { size: 0.7, max: 2, reduce, castShadow: Q.shadow });
+
     // ── Vị trí & hoạt ảnh ──
     const tweens: Tween[] = [];
     const now = () => performance.now();
@@ -504,6 +509,10 @@ export default function CaNgua3D(props: Props) {
           }
         }),
       );
+      if (prev && v.dice.length && (v.dice.join() !== prev.dice.join() || (prev.phase === "roll" && v.phase === "move"))) {
+        const [cx, cz] = world(stableCenter(v.colors[v.turn] ?? 0));
+        dice.roll(v.dice, new THREE.Vector3(cx * 0.3, 0.07, cz * 0.3), new THREE.Vector3(cx, 0.07, cz), () => sfx.knock(false, "da"));
+      }
       // Tới lượt màu nào thì chuồng màu đó toả vòng sáng nhấp nháy
       turnColor = v.result ? -1 : (v.colors[v.turn] ?? -1);
       // Theo dõi chỉ lướt khi có ngựa đi thật hoặc tới lượt mình chọn nước; đổ xúc xắc/đổi lượt thì đứng yên
@@ -663,6 +672,7 @@ export default function CaNgua3D(props: Props) {
           (m.ring.material as THREE.MeshBasicMaterial).opacity = m.move === hov ? 1 : pulse;
         });
       }
+      dice.tick(t);
       flashA.intensity *= 0.9;
       flashB.intensity *= 0.95;
       controls.update();
@@ -677,6 +687,7 @@ export default function CaNgua3D(props: Props) {
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
       controls.dispose();
+      dice.dispose();
       marks.forEach((m) => (m.label.material as THREE.SpriteMaterial).map?.dispose());
       disposables.forEach((d) => d.dispose());
       tiles.dispose();

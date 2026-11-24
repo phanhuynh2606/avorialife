@@ -54,28 +54,36 @@ export default function BoardsLab() {
     return () => clearTimeout(t);
   }, [myTurn, state, def, cfg.turnSec, rng, code]);
 
-  // Bot đi khi tới lượt ghế khác 0
+  // Bot đi khi tới lượt ghế khác 0 (game bài chờ chia bài xong rồi mới đánh, và đi chậm rãi hơn)
+  const [freshGame, setFreshGame] = useState(true);
+  useEffect(() => {
+    setFreshGame(true);
+  }, [code, seats, preset, seed]);
   useEffect(() => {
     if (!def || state === null || def.result(state)) return;
     const bots = def.actors(state).filter((s) => s !== 0);
     if (!bots.length) return;
+    const isCard = code === "tienlen" || code === "sam" || code === "tala";
+    const delay = code === "typhu" ? 1800 : isCard ? (freshGame ? 2400 : 1100) : 650;
     const t = setTimeout(() => {
       let s = state;
       for (const b of bots) {
         const r = def.apply(s, b, def.bot(def.view(s, b), b, 2, rng), rng);
         if (r.ok) s = r.state;
       }
+      setFreshGame(false);
       setBox({ code, s });
-    }, 500);
+    }, delay);
     return () => clearTimeout(t);
-  }, [state, def, rng, code]);
+  }, [state, def, rng, code, freshGame]);
 
   const Board = BOARDS[code];
   const seatList = Array.from({ length: seats }, (_, i) => ({ kind: i ? ("bot" as const) : ("human" as const), name: i ? `Bot ${i}` : "Tôi" }));
 
+  const wide = code === "typhu";
   return (
-    <main style={{ padding: 16, maxWidth: 900, margin: "0 auto", background: "#f6ecd6", minHeight: "100vh", color: "#1f1a12" }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+    <main style={{ padding: wide ? "8px 12px" : 16, maxWidth: wide ? "100%" : 900, margin: "0 auto", background: wide ? "#c9ecff" : "#f6ecd6", height: wide ? "100dvh" : undefined, minHeight: "100dvh", display: wide ? "flex" : undefined, flexDirection: wide ? "column" : undefined, color: "#1f1a12" }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8, flexShrink: 0 }}>
         <select value={code} onChange={(e) => { setCode(e.target.value as MinigameCode); setPreset(""); }}>
           {MINIGAME_CODES.map((c) => <option key={c} value={c}>{MINIGAME_CONFIG.games[c].name}</option>)}
         </select>
@@ -91,7 +99,11 @@ export default function BoardsLab() {
       </div>
       {def && state !== null && def.result(state)?.winners.includes(0) && <WinBurst />}
       {Board && def && state !== null ? (
-        <div data-mg-board className={def.actors(state).includes(0) ? "my-turn" : undefined}>
+        <div
+          data-mg-board
+          className={def.actors(state).includes(0) ? "my-turn" : undefined}
+          style={wide ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } : undefined}
+        >
         <Board
           view={def.view(state, 0)}
           tableId={`lab-${seed}`}

@@ -98,7 +98,7 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
   useEffect(() => {
     if (v.phase === "play" && !v.last && (prevTotal === undefined || prevTotal < total)) {
       dealFx(root.current, back, n, mySeat, 9);
-      setDealt((k) => k + 1);
+      if (prevTotal !== undefined) setDealt((k) => k + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total, v.last === null]);
@@ -296,7 +296,7 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
                   </>
                 )}
               </div>
-              <div className="mg-hand mine ctb-groups" key={dealt} style={dealt ? dealVars(n, hand.length) : undefined}>
+              <div className="mg-hand mine ctb-groups" key={dealt} style={dealVars(n, hand.length)}>
                 {groups.map((g, gi) => (
                   <span key={gi} className="ctb-grp">
                     {g.map((c, i) => {

@@ -72,7 +72,7 @@ export function MinigamePanel({
   const gameName = (c: MinigameCode) => lobby?.games.find((g) => g.code === c)?.name ?? c;
 
   return (
-    <GamePanel title={VENUE_NAME[venue]} icon="🎲" onClose={onClose}>
+    <GamePanel title={VENUE_NAME[venue]} icon="🎲" size={table?.game === "typhu" && table.status === "playing" ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
       ) : creating && lobby && lobby.games.length > 0 ? (
