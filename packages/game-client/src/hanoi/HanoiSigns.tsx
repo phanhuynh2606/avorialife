@@ -5,13 +5,13 @@ import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  QUAN_AN_VAT_FRAME,
   FUEL_STATIONS,
   HANOI_MAP,
   HANOI_SERVICES,
   HANOI_SURFACE,
   SALON_LOT_ID,
   SERVICE_BUILDINGS,
-  serviceBuildingFrame,
   SIDEWALK_WIDTH,
   THAP_BUT,
   THE_HUC,
@@ -20,6 +20,7 @@ import {
   type HanoiPoint as Point,
 } from "@avoria/game-config";
 import { houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
+import { hanoiKitLots, KIT_SIGNS } from "./HanoiPropsLayer";
 
 interface Sign {
   text: string;
@@ -166,31 +167,44 @@ function planSigns(): Sign[] {
     if (len < 3) continue;
     const ux = (b.x - a.x) / len,
       uy = (b.y - a.y) / len;
-    const nx = uy,
-      ny = -ux;
+    // pháp tuyến ra phố: lật nếu trỏ vào tâm nhà (vài lô sinh ra theo chiều kim đồng hồ → biển quay vào tường, nhìn thấy mặt sau lật chữ)
+    const ring = h.outline.slice(0, -1);
+    const cx = ring.reduce((t, p) => t + p.x, 0) / ring.length,
+      cy = ring.reduce((t, p) => t + p.y, 0) / ring.length;
+    const flip = (cx - (a.x + b.x) / 2) * uy + (cy - (a.y + b.y) / 2) * -ux > 0 ? -1 : 1;
+    const nx = uy * flip,
+      ny = -ux * flip;
     const i = (shopNo++ * 7) % SHOP_NAMES.length;
     out.push({
       text: SHOP_NAMES[i]!,
       x: (a.x + b.x) / 2 + nx * 0.3,
       z: (a.y + b.y) / 2 + ny * 0.3,
-      y: 3.35,
+      // ngay trên mái hiên/cửa cuốn tầng trệt, dưới sàn ban công tầng 2
+      y: 2.92,
       yaw: Math.atan2(nx, ny),
       w: Math.min(len - 0.4, 4.2),
-      h: 0.8,
+      h: 0.55,
       plaque: false,
       shop: true,
       // màu theo tên (không theo nhà) để atlas chỉ ~40 ô chữ
       tone: i % SHOP_COLORS.length,
     });
   }
-  // chữ lên hộp biển trống của mô hình showroom img2threejs (tâm cao 4,62 m, nhô 0,22 m trước mặt tiền)
-  for (const b of SERVICE_BUILDINGS) {
-    if (b.code !== "showroom_oto") continue;
-    const f = serviceBuildingFrame(b);
-    const fx = Math.sin(f.yaw),
-      fz = Math.cos(f.yaw);
-    out.push({ text: "SHOWROOM Ô TÔ ANH KHOA", x: f.front.x + fx * 0.24, z: f.front.y + fz * 0.24, y: HANOI_SURFACE.sidewalk + 4.62, yaw: f.yaw, w: 7.6, h: 0.66, plaque: false, shop: true, tone: SHOP_COLORS.length - 1 });
+  // chữ biển bộ nhà ống img2threejs (khối biển trong mẫu chỉ là tấm màu trơn)
+  for (const k of hanoiKitLots()) {
+    const t = KIT_SIGNS[k.kind]!;
+    // mẫu bị giãn sâu theo lô (sz) nên khối biển nhô ra theo; đẩy chữ ra trước thêm 3 cm
+    const d = t.z * k.sz + 0.03;
+    out.push({ text: t.text, x: k.x + k.nx * d, z: k.y + k.ny * d, y: HANOI_SURFACE.sidewalk + t.y, yaw: Math.atan2(k.nx, k.ny),
+      w: t.w * Math.min(k.sx, 1.2), h: t.h, plaque: false, shop: true, tone: k.kind % SHOP_COLORS.length });
   }
+  // biển quán Dì Út trên mái tôn, gốc + hướng theo QUAN_AN_VAT_FRAME (cùng khung với quầy ở HanoiDetails)
+  {
+    const F = QUAN_AN_VAT_FRAME;
+    const a = (F.deg * Math.PI) / 180;
+    out.push({ text: "ĂN VẶT DÌ ÚT", x: F.x + Math.cos(a) * 0.4 + Math.sin(a) * 0.14, z: F.y - Math.sin(a) * 0.4 + Math.cos(a) * 0.14, y: HANOI_SURFACE.sidewalk + 3.4, yaw: a, w: 3.6, h: 0.75, plaque: false, shop: true, tone: 1 });
+  }
+  // showroom ô tô tự vẽ biển LED riêng (ServiceBuildings)
   const tbDir = Math.atan2(0.991, 0.137);
   plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);
   plaque("CẦU THÊ HÚC · ĐỀN NGỌC SƠN", { x: THE_HUC.viewpoint.x + 2, y: THE_HUC.viewpoint.y + 3.2 }, tbDir);
@@ -273,11 +287,11 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
       if (!s.text) continue;
       const row = texts.indexOf(label(s));
       m.makeRotationY(s.yaw).setPosition(s.x, s.y, s.z);
-      // 2 mặt biển (trước + sau) dùng cùng 1 dòng atlas
-      for (const back of [false, true]) {
+      // 2 mặt biển (trước + sau) dùng cùng 1 dòng atlas; mặt sau đã xoay 180° nên giữ nguyên u (lật u = chữ ngược)
+      for (const back of s.shop ? [false] : [false, true]) {
         const q = new THREE.PlaneGeometry(s.w, s.h);
         const uv = q.getAttribute("uv");
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, ...cellUV(row, rows, back ? 1 - uv.getX(i) : uv.getX(i), uv.getY(i)));
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, ...cellUV(row, rows, uv.getX(i), uv.getY(i)));
         if (back) q.rotateY(Math.PI);
         q.translate(0, 0, back ? -0.035 : 0.035).applyMatrix4(m);
         faces.push(q);

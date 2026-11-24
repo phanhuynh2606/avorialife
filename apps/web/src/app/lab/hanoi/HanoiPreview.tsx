@@ -62,6 +62,13 @@ const streetViews = [
     eye: { x: -59, y: 114.16 },
   },
   { id: "shore", name: "Ven hồ", start: HANOI_LAKE, eye: { x: 37.9, y: 2.9 } },
+  // trước Cửa Hàng Xe Chú Bảy (lô BIKE_SHOP_LOT_ID), camera ngoài lòng đường nhìn vào kiosk
+  // mỗi mẫu bộ nhà ống img2threejs 1 lô (HanoiPropsLayer: kitLots)
+  { id: "kit-phap", name: "Nhà Pháp vàng", start: { x: -78.4, y: -416.2 }, eye: { x: -81.3, y: -420.3 } },
+  { id: "kit-go", name: "Nhà gỗ xanh", start: { x: -135.7, y: -259.6 }, eye: { x: -139.9, y: -256.8 } },
+  { id: "kit-vang", name: "Nhà ban công", start: { x: 467.1, y: 136.7 }, eye: { x: 467.8, y: 131.7 } },
+  { id: "kit-trang", name: "Nhà sân thượng", start: { x: 46.1, y: 196.7 }, eye: { x: 50.9, y: 195.6 } },
+  { id: "bike", name: "Tiệm xe", start: { x: -186.2, y: 320.2 }, eye: { x: -186.6, y: 326 } },
   {
     id: "temple",
     name: "Đền Ngọc Sơn",
@@ -363,6 +370,7 @@ export default function HanoiPreview() {
       });
     return () => request.abort();
   }, []);
+  const night = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("night");
   return (
     <main className={styles.scene}>
       {scenery && (
@@ -382,7 +390,17 @@ export default function HanoiPreview() {
           }}
         >
           {walking && <fog attach="fog" args={["#c5dae5", 145, 430]} />}
-          <HanoiGeometry lighting map={scenery} />
+          {/* ?night=1: xem cửa sổ sáng/đèn tiệm ban đêm mà không cần vào game */}
+          {night ? (
+            <>
+              <color attach="background" args={["#0d1424"]} />
+              <hemisphereLight args={["#3b4a6b", "#1a1712", 0.6]} />
+              <directionalLight position={[-100, 190, 40]} intensity={0.25} />
+              <HanoiGeometry map={scenery} night={1} />
+            </>
+          ) : (
+            <HanoiGeometry lighting map={scenery} />
+          )}
           <HanoiDetails nearbyGate={nearbyGate} />
           {start && walk ? (
             <>

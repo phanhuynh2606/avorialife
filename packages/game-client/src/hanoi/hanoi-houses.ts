@@ -63,14 +63,16 @@ export function proceduralBuildings(buildings: readonly Polygon[]) {
   return buildings.filter((h) => !h.hidden3d && !h.glb && !isNhaOngLot(h));
 }
 
-/** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ", ~1/15 số lô hợp lệ, cố định theo id. */
+/** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ" (~20% số lô hợp lệ, cố định theo id).
+ * Mỗi căn ~11,7k tam giác vẽ instanced: 20% ≈ 70 căn, trong tầm HOUSE_DISTANCE còn vài chục căn. */
+export const NHA_ONG_SHARE = 0.2;
 export function isNhaOngLot(h: Polygon) {
   if (h.id === BIKE_SHOP_LOT_ID) return true;
   if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
   const a = h.outline[h.front]!,
     b = h.outline[h.front + 1]!;
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return len >= 3.4 && len <= 6 && houseHash(h, 9) < 0.07;
+  return len >= 3.4 && len <= 6 && houseHash(h, 9) < NHA_ONG_SHARE;
 }
 
 const profiles = [
@@ -168,7 +170,9 @@ export function houseStyle(house: Polygon) {
     // nhà vàng/kem (stucco) đổi sắc theo căn; shophouse/gạch giữ màu kiểu để dãy hàng nhận ra
     const pal = oldDistrict(house) ? HOUSE_PALETTE.old : HOUSE_PALETTE.pastel;
     const wall = pal[(hash >>> 13) % pal.length]!;
-    return { ...profile, wall, height: house.height ?? 7 };
+    // dãy mặt phố cao thấp nhấp nhô: lệch -1…+2 tầng theo căn (chân trời răng cưa như phố thật)
+    const jitter = house.front !== undefined ? [-1, 0, 0, 1, 1, 2][(hash >>> 5) % 6]! * 3.2 : 0;
+    return { ...profile, wall, height: Math.max(5.8, (house.height ?? 7) + jitter) };
   }
   const style = (hash >>> 16) % profiles.length;
   const height = house.height && house.height !== 5 ? house.height : [4.6, 6.4, 7.4, 8.8][(hash >>> 23) % 4]!;

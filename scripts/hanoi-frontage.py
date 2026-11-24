@@ -2,7 +2,9 @@
 
 Chạy sau import-osm-vector-tile.py:
   python scripts/hanoi-frontage.py in.json reserved.json out.json
-reserved.json: {"polys": [[[x,y],...]], "circles": [[x,y,r]]} — sân cổng, tiệm, lô dịch vụ… xuất từ game-config.
+reserved.json: {"polys": [[[x,y],...]], "circles": [[x,y,r]], "fill": [[x,y,r]]} — sân cổng, tiệm, lô dịch vụ… xuất từ game-config.
+Chỉ lấp lòng khu trống trên bản đồ có sẵn:
+  python scripts/hanoi-frontage.py fill packages/game-config/src/hanoi-map.ts fill-reserved.json
 
 Mỗi nhà là hình chữ nhật, cạnh 0 là mặt tiền nhìn ra phố (front = 0), kèm style/height theo khu phố.
 Nhà OSM lớn (≥ 450 m²) giữ nguyên làm khối công trình; nhà OSM nhỏ không chạm dãy mới giữ làm nền thấp phía sau.
@@ -310,6 +312,7 @@ def main(src, reserved_path, out):
         if any(x.intersects(g) for x in big):
             continue
         out_buildings.append(h)
+    out_buildings += fill_blocks(d, out_buildings, reserved.get("fill", []))
     for i, h in enumerate(out_buildings):
         h["id"] = i
     d["buildings"] = out_buildings
@@ -317,5 +320,116 @@ def main(src, reserved_path, out):
     print("frontage", len(houses), "kept osm", len(kept), "total", len(out_buildings))
 
 
+# id lô cố định game-config tham chiếu (BIKE_SHOP_LOT_ID, SALON_LOT_ID): không bao giờ ẩn để mở ngõ
+PROTECTED_IDS = {588, 726}
+FILL = {"ngo": 3.0, "alley": 1.6, "w": (7, 12), "d": (8, 11), "floors": (2, 4), "floor_h": 3.2, "min_free": 600}
+
+
+def fill_blocks(d, buildings, reserved):
+    """Lấp lòng khu phố trống (OSM không có nhà) bằng lô nhà 2–4 tầng cách nhau ngõ 1,6 m.
+
+    reserved: [[x, y, r], …] điểm chừa trống (cổng, lô dịch vụ, quảng trường, NPC).
+    """
+    from shapely.affinity import rotate, translate
+    from shapely.geometry import box
+
+    def poly(o):
+        g = Polygon([(q["x"], q["y"]) for q in o])
+        return g if g.is_valid else g.buffer(0)
+
+    occ = unary_union(
+        [LineString([(p["x"], p["y"]) for p in r["line"]]).buffer(ROAD_W.get(r["kind"], 1.6) / 2 + SIDEWALK + 0.5)
+         for r in d["roads"] if len(r["line"]) > 1]
+        + [poly(b["outline"]) for b in buildings]
+        + [poly(w["outline"]).buffer(3) for w in d["water"]]
+        + [poly(g["outline"]).buffer(1) for g in d["greenery"]]
+        + [Point(x, y).buffer(r) for x, y, r in reserved]
+    )
+    b = d["bounds"]
+    free = box(b["west"] + 4, b["north"] + 4, b["east"] - 4, b["south"] - 4).difference(occ.buffer(FILL["alley"]))
+    out = []
+    road_lines = [LineString([(p["x"], p["y"]) for p in r["line"]]) for r in d["roads"]
+                  if len(r["line"]) > 1 and r["kind"] in ROAD_W and r["kind"] != "service"]
+    for region in getattr(free, "geoms", [free]):
+        if region.area < FILL["min_free"]:
+            continue
+        # ngõ: lối 3 m từ giữa khu ra phố gần nhất; nhà mặt phố chắn lối bị ẩn (ngo=True), lô đặc biệt/công trình lớn thì thử phố khác
+        c = region.representative_point()
+        ngo = None
+        for ln in sorted(road_lines, key=lambda l: l.distance(c))[:6]:
+            q = ln.interpolate(ln.project(c))
+            lane = LineString([(c.x, c.y), (q.x, q.y)]).buffer(FILL["ngo"] / 2, cap_style="flat")
+            hits = [b for b in buildings if not b.get("fill") and poly(b["outline"]).intersects(lane)]
+            if any(b.get("glb") or b.get("big") or b.get("id") in PROTECTED_IDS or b.get("hidden3d") and not b.get("ngo") for b in hits):
+                continue
+            ngo = lane
+            for b in hits:
+                b["hidden3d"] = True
+                b["ngo"] = True
+            break
+        if ngo is not None:
+            region = region.difference(ngo.buffer(FILL["alley"] / 2))
+        for region in getattr(region, "geoms", [region]):
+          if region.area < FILL["min_free"] / 4:
+            continue
+          rng = random.Random(f"fill:{round(region.centroid.x)}:{round(region.centroid.y)}")
+          mrr = region.minimum_rotated_rectangle
+          cs = list(mrr.exterior.coords)
+          ang = atan2(cs[1][1] - cs[0][1], cs[1][0] - cs[0][0])
+          # quét lưới theo hướng cạnh dài của vùng để dãy nhà song song phố bao quanh
+          local = rotate(region, -ang, origin=(0, 0), use_radians=True)
+          x0, y0, x1, y1 = local.bounds
+          y = y0
+          while y < y1:
+              dd = rng.uniform(*FILL["d"])
+              x = x0
+              while x < x1:
+                  w = rng.uniform(*FILL["w"])
+                  cell = box(x, y, x + w, y + dd)
+                  if local.contains(cell):
+                      g = rotate(cell, ang, origin=(0, 0), use_radians=True)
+                      pts = list(g.exterior.coords)
+                      if not g.exterior.is_ccw:
+                          pts = pts[::-1]
+                      floors = rng.randint(*FILL["floors"])
+                      out.append({
+                          "outline": [{"x": round(px, 2), "y": round(py, 2)} for px, py in pts],
+                          "height": round(floors * FILL["floor_h"] + rng.uniform(-0.4, 0.6), 2),
+                          "fill": True,
+                      })
+                  x += w + FILL["alley"]
+              y += dd + FILL["alley"]
+    print("fill", len(out))
+    return out
+
+
+PREFIX = "JSON.parse(" + chr(10) + "  "
+
+
+def fill_existing(map_ts, reserved_path):
+    """Chạy riêng bước lấp lên hanoi-map.ts có sẵn (không cần nguồn OSM)."""
+    s = open(map_ts, encoding="utf-8").read()
+    key = "export const HANOI_MAP: HanoiMap = "
+    i = s.index(key) + len(key)
+    # dữ liệu nằm trong JSON.parse("…") — chuỗi JSON lồng trong chuỗi
+    lit, end = json.JSONDecoder().raw_decode(s[i + len(PREFIX):])
+    end += len(PREFIX)
+    d = json.loads(lit)
+    keep = [h for h in d["buildings"] if not h.get("fill")]
+    for h in keep:
+        # chạy lại: mở lại nhà từng bị ẩn để làm ngõ rồi tính ngõ mới
+        if h.pop("ngo", None):
+            h.pop("hidden3d", None)
+    keep += fill_blocks(d, keep, json.load(open(reserved_path, encoding="utf-8")))
+    for n, h in enumerate(keep):
+        h["id"] = n
+    d["buildings"] = keep
+    body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
+    open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if sys.argv[1] == "fill":
+        fill_existing(*sys.argv[2:4])
+    else:
+        main(*sys.argv[1:4])

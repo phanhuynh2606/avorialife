@@ -233,15 +233,16 @@ export const ROAD_MARKING = {
 
 export function planRoadMarkings(roads: HanoiMap["roads"]) {
   const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
+  // Giao lộ = đỉnh có ≥3 nhánh, tính cả đỉnh giữa tuyến (phố nhánh đâm vào giữa phố chạy thẳng)
   const key = (p: Point) => `${Math.round(p.x)}:${Math.round(p.y)}`;
   const degree = new Map<string, number>();
   const nodes = new Map<string, Point>();
   for (const r of vehicle)
-    for (const p of [r.line[0]!, r.line.at(-1)!]) {
-      degree.set(key(p), (degree.get(key(p)) ?? 0) + 1);
+    r.line.forEach((p, i) => {
+      degree.set(key(p), (degree.get(key(p)) ?? 0) + (i === 0 || i === r.line.length - 1 ? 1 : 2));
       nodes.set(key(p), p);
-    }
-  const junctions = [...degree].filter(([, n]) => n >= 2).map(([k]) => nodes.get(k)!);
+    });
+  const junctions = [...degree].filter(([, n]) => n >= 3).map(([k]) => nodes.get(k)!);
   const nearJunction = (p: Point, clear: number) => junctions.some((j) => Math.hypot(j.x - p.x, j.y - p.y) < clear);
   const quad = (c: Point, ux: number, uy: number, along: number, across: number): Point[] => [
     { x: c.x - ux * along - uy * across, y: c.y - uy * along + ux * across },
@@ -286,17 +287,26 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
     }
   }
   const zebras: Point[][] = [];
+  const done: Point[] = [];
   for (const j of junctions) {
-    const arms = vehicle.flatMap((r) => {
-      const first = Math.hypot(r.line[0]!.x - j.x, r.line[0]!.y - j.y) < 1.5;
-      const last = Math.hypot(r.line.at(-1)!.x - j.x, r.line.at(-1)!.y - j.y) < 1.5;
-      if (!first && !last) return [];
-      const line = first ? r.line : [...r.line].reverse();
-      const next = line[1]!;
-      const len = Math.hypot(next.x - j.x, next.y - j.y);
-      return len > 12 ? [{ r, ux: (next.x - j.x) / len, uy: (next.y - j.y) / len }] : [];
-    });
+    // 2 giao lộ sát nhau chỉ kẻ 1 bộ vạch, tránh vạch chồng chéo
+    if (done.some((d) => Math.hypot(d.x - j.x, d.y - j.y) < 15)) continue;
+    const arms: { r: (typeof vehicle)[number]; ux: number; uy: number }[] = [];
+    for (const r of vehicle)
+      r.line.forEach((p, i) => {
+        if (Math.hypot(p.x - j.x, p.y - j.y) >= 1.5) return;
+        for (const next of [r.line[i - 1], r.line[i + 1]]) {
+          if (!next) continue;
+          const len = Math.hypot(next.x - j.x, next.y - j.y);
+          if (len < 3) continue;
+          const ux = (next.x - j.x) / len,
+            uy = (next.y - j.y) / len;
+          // nhánh gần cùng hướng (đường đôi OSM) chỉ giữ 1
+          if (arms.every((o) => o.ux * ux + o.uy * uy < Math.cos(Math.PI / 5))) arms.push({ r, ux, uy });
+        }
+      });
     if (arms.length < 3) continue;
+    done.push(j);
     const reach = Math.max(...arms.map(({ r }) => roadWidth(r.kind))) / 2 + SIDEWALK_WIDTH + 1.6;
     for (const { r, ux, uy } of arms) {
       const w = roadWidth(r.kind);

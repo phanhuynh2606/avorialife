@@ -56,13 +56,16 @@ export function splitByCell(source: THREE.BufferGeometry, cell: number = CHUNK.c
 export function ChunkedMesh({
   geometry,
   children,
+  material,
   castShadow = false,
   receiveShadow = false,
   maxDistance,
 }: {
   geometry: THREE.BufferGeometry | null | undefined;
   /** vật liệu (JSX) dùng chung cho mọi ô */
-  children: ReactNode;
+  children?: ReactNode;
+  /** vật liệu dùng chung một bản (thay cho children) */
+  material?: THREE.Material;
   castShadow?: boolean;
   receiveShadow?: boolean;
   /** bỏ trống = luôn hiện (vẫn được cắt theo khung nhìn) */
@@ -98,6 +101,7 @@ export function ChunkedMesh({
             refs.current[i] = m;
           }}
           geometry={c.geometry}
+          material={material}
           castShadow={castShadow}
           receiveShadow={receiveShadow}
         >

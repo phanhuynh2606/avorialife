@@ -338,7 +338,7 @@ export const serviceLots = {
   van_phong_phuong: [-135, -18],
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
   cho_troi: [31.5, -492],
-  tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 2.6),
+  tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 1.2),
   // chỗ chòi tiệm xe cũ: mặt bằng rộng trước khối nhà lớn, hợp showroom
   showroom_oto: [-40, 360],
   tiem_may: [-86, -394],
@@ -363,6 +363,9 @@ export const serviceLots = {
 } as const satisfies Partial<Record<string, readonly [number, number]>>;
 
 /**
+/** Quán ăn vặt Dì Út tựa vào tường khối nhà phía Tây: chân tường gần điểm NPC nhất, mặt quán (+Z cục bộ) quay ra phố theo `deg`. */
+export const QUAN_AN_VAT_FRAME = { x: 24.46, y: 283.84, deg: 73.4 } as const;
+
  * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
  * mặt tiền (+Z mô hình) quay theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m sau điểm NPC; nhà rộng `w`, sâu `d`.
  * `gap` âm: mặt tiền vượt qua điểm NPC (bến tàu: đầu cầu chìa ra hồ, ki-ốt cuối cầu sát bờ).

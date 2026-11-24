@@ -22,7 +22,7 @@ export function planStreetLife(sidewalkY: number) {
     flags: Placement[] = [],
     lanterns: Placement[] = [];
   for (const h of HANOI_MAP.buildings) {
-    if (h.front === undefined) continue;
+    if (h.front === undefined || h.hidden3d) continue;
     const a = h.outline[h.front]!,
       b = h.outline[h.front + 1]!;
     const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -38,7 +38,8 @@ export function planStreetLife(sidewalkY: number) {
     // yaw để trục +Z của đồ vật nhìn ra phố
     const faceStreet = Math.atan2(nx, ny);
     const shop = h.style === 1 || h.style === 2 || h.style === 4;
-    if (shop && r > 0.87) {
+    // ~30% nhà buôn (cả nhà hiện đại) có quán cóc ghế nhựa trước cửa
+    if ((shop || h.style === 5) && r > 0.7) {
       // quán cóc: bàn thấp + 4 ghế nhựa quanh bàn, giữa vỉa hè
       const c = at(0, 1.45);
       tables.push({ x: c.x, y: sidewalkY, z: c.y, yaw: faceStreet, k: 0 });

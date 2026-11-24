@@ -30,6 +30,8 @@ import {
   HANOI_SURFACE,
   NGOC_SON,
   PARK_TREES,
+  QUAN_AN_VAT_FRAME,
+  hanoiSurfaceAt,
   STALL_Z,
   THE_HUC,
   TURTLE_TOWER,
@@ -104,7 +106,24 @@ function nearHouse(x: number, z: number, r = 2.5) {
   }
   return false;
 }
-const clearTrees = (list: StreetTreeInstance[]) => list.filter((t) => !nearHouse(t.position[0], t.position[2]));
+const inRing = (ring: readonly { x: number; y: number }[], x: number, z: number) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+    if (ring[i]!.y > z !== ring[j]!.y > z && x < ((ring[j]!.x - ring[i]!.x) * (z - ring[i]!.y)) / (ring[j]!.y - ring[i]!.y) + ring[i]!.x)
+      hit = !hit;
+  return hit;
+};
+// cây viết tay/sinh theo bờ có thể rơi xuống lòng hồ: bỏ cây nằm trong mặt nước (trừ đảo = lỗ của mặt nước)
+const inWater = (x: number, z: number) =>
+  HANOI_MAP.water.some((w) => inRing(w.outline, x, z) && !(w.holes ?? []).some((h) => inRing(h, x, z)));
+const clearTrees = (list: StreetTreeInstance[]) =>
+  list.filter(
+    (t) =>
+      !nearHouse(t.position[0], t.position[2]) &&
+      !inWater(t.position[0], t.position[2]) &&
+      // gốc cây không mọc giữa lòng đường (toạ độ viết tay/sinh theo phố cũ có thể lệch vào làn xe)
+      hanoiSurfaceAt({ x: t.position[0], y: t.position[2] }) !== "road",
+  );
 
 // Cây Sấu Hà Nội trồng dọc vườn hoa, đảo Ngọc Sơn và 4 sân cổng.
 const STREET_TREES: StreetTreeInstance[] = clearTrees([
@@ -420,11 +439,70 @@ function buildDetails() {
       .setPosition(gate.x, 0, gate.y);
   }
 
+  // Quán Dì Út theo ảnh docs/references/hanoi-street/quan-di-ut.png: mặt tiền mở sáng ấm, mái bạt sọc xanh,
+  // tủ kính đồ chiên, bếp ga + chảo, thùng đá, 3 bàn inox thấp + ghế nhựa đỏ/xanh, bảng menu. Gốc = chân tường, +Z ra phố.
+  function diUtStall() {
+    const F = QUAN_AN_VAT_FRAME;
+    matrix.makeRotationY(THREE.MathUtils.degToRad(F.deg)).setPosition(F.x, HANOI_SURFACE.sidewalk, F.y);
+    const cyl = (x: number, y: number, z: number, r: number, h: number, color: string) =>
+      add(new THREE.CylinderGeometry(r, r * 0.9, h, 10).translate(x, y, z), color);
+    box(0, 0.02, 1.9, 5.4, 0.04, 3.8, "#b9b0a2");
+    // mặt tiền nhà: lòng tiệm sáng ấm + khung cửa gỗ xanh + nền gạch đỏ
+    box(0.4, 1.35, 0.04, 3.2, 2.6, 0.06, "#f2cf86");
+    for (const sx of [-1.25, 2.05]) box(sx, 1.35, 0.1, 0.14, 2.7, 0.12, "#2f6b55");
+    box(0.4, 2.72, 0.1, 3.5, 0.14, 0.12, "#2f6b55");
+    // mái tôn + bạt sọc xanh trắng, 2 cột thép trước
+    box(0, 2.95, 1.25, 5.6, 0.05, 2.6, "#8f9aa0", -0.18);
+    for (let i = 0; i < 11; i++) {
+      const sx = -2.5 + i * 0.5;
+      const c = i % 2 ? "#f4f1ea" : "#5b6fc4";
+      box(sx, 2.55, 1.85, 0.5, 0.04, 2.5, c, -0.14);
+      box(sx, 2.27, 3.08, 0.5, 0.26, 0.03, c);
+    }
+    for (const sx of [-2.6, 2.6]) box(sx, 1.2, 3.05, 0.06, 2.4, 0.06, "#7d8487");
+    for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(0.08, 8, 6).translate(-2 + i, 2.25, 2.9), "#fff2c0");
+    // tủ kính đồ chiên trên xe đẩy inox
+    box(-1.5, 0.45, 1.4, 1.5, 0.8, 0.6, "#c6c9cc");
+    box(-1.5, 1.1, 1.4, 1.5, 0.5, 0.6, "#cfe3e6");
+    ([["#d98a3a", -2.0], ["#f0c64a", -1.5], ["#e7a25a", -1.0]] as const).forEach(([c, sx]) => box(sx, 0.95, 1.4, 0.42, 0.12, 0.42, c));
+    box(-1.5, 1.38, 1.4, 1.55, 0.05, 0.65, "#b9bdc0");
+    cyl(-1.95, 1.5, 1.4, 0.05, 0.22, "#c8282a");
+    cyl(-1.8, 1.5, 1.4, 0.05, 0.22, "#f2bf2a");
+    // bếp ga + chảo, bình ga, rổ rau, thùng đá đỏ
+    box(1.1, 0.45, 0.8, 1.1, 0.9, 0.6, "#b9bdc0");
+    cyl(1.1, 0.98, 0.8, 0.28, 0.12, "#2b2b2b");
+    cyl(0.35, 0.3, 0.6, 0.18, 0.6, "#3f7a52");
+    box(1.1, 1.1, 0.35, 0.6, 0.22, 0.35, "#c8282a");
+    box(2.1, 0.25, 0.7, 0.75, 0.5, 0.5, "#d33b30");
+    box(2.1, 0.52, 0.7, 0.77, 0.06, 0.52, "#f2f0ea");
+    // 3 bàn inox thấp, mỗi bàn 2–3 ghế nhựa đỏ/xanh
+    for (const [tx, tz] of [[-1.7, 2.55], [0.1, 2.75], [1.8, 2.55]] as const) {
+      box(tx, 0.5, tz, 0.85, 0.04, 0.55, "#c6c9cc");
+      for (const lx of [-0.38, 0.38]) for (const lz of [-0.24, 0.24]) box(tx + lx, 0.25, tz + lz, 0.04, 0.5, 0.04, "#9ea2a5");
+      [[-0.55, 0], [0.55, 0], [0, 0.5]].forEach(([sx, sz], k) =>
+        cyl(tx + sx!, 0.15, tz + sz!, 0.15, 0.3, (k + Math.round(tx)) % 2 ? "#2f6ec2" : "#cc4238"),
+      );
+      cyl(tx + 0.2, 0.6, tz, 0.035, 0.18, "#c8282a");
+    }
+    // bảng menu phấn + chậu cây hai bên
+    box(2.75, 0.7, 2.2, 0.7, 1.0, 0.05, "#2e2b27", -0.15);
+    box(2.75, 0.7, 2.2, 0.76, 1.06, 0.03, "#8a5f3b", -0.15);
+    for (const sx of [-2.4, 2.4]) {
+      cyl(sx, 0.25, 0.45, 0.22, 0.5, "#e8e2d6");
+      add(new THREE.SphereGeometry(0.42, 7, 5).scale(1, 1.2, 1).translate(sx, 0.85, 0.45), "#4f8a3a");
+    }
+    matrix.identity();
+  }
+
   matrix.identity();
   // lô có công trình img2threejs riêng (SERVICE_BUILDINGS) cũng không dựng quầy gỗ chung
-  const NO_STALL = new Set<string>(["cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau", ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  const NO_STALL = new Set<string>(["tiem_xe_dap", "cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau", ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
+    if (code === "quan_an_vat") {
+      diUtStall();
+      continue;
+    }
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
     if (code === "tra_da_ba_tu") {
       // Quầy vách nhà phía sau + dù che + bàn trà đá thấp, phích nước & 4 ghế nhựa
