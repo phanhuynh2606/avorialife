@@ -1,0 +1,298 @@
+import { Billboard } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { LIVESTOCK_CONFIG } from "@avoria/game-config";
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import * as THREE from "three";
+import type { BarnStateView, GameBridge } from "./bridge";
+import { Barn, barnFoot } from "./barns";
+import { ChickenCoop, coopHalfSize } from "./coop";
+import { FARM } from "./farm";
+import { FarmAnimal, FarmAnimalBatch, isFarmAnimalSpecies, type AnimalSpecies, type FarmAnimalPlacement } from "./FarmAnimal";
+
+type BarnKey = "CHICKEN" | "COW" | "PIG";
+const NAME: Record<BarnKey, string> = { CHICKEN: "Chuồng gà", COW: "Chuồng bò", PIG: "Chuồng heo" };
+const ICON: Record<BarnKey, string> = { CHICKEN: "🐔", COW: "🐄", PIG: "🐖" };
+
+/** Biển gỗ chữ vẽ bằng canvas, luôn quay về camera; đặt trên cọc để đọc được từ xa. */
+const signTex = new Map<string, THREE.CanvasTexture>();
+function signTexture(lines: string[], hot: boolean) {
+  const key = lines.join("|") + hot;
+  let t = signTex.get(key);
+  if (t) return t;
+  // canvas 2x để chữ nét khi biển to; dòng 2 cỡ gần bằng dòng 1 cho đọc được từ xa
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 400;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#5e3a1c";
+  g.beginPath();
+  g.roundRect(6, 6, 1012, 388, 48);
+  g.fill();
+  g.fillStyle = hot ? "#ffe39a" : "#f3dcae";
+  g.beginPath();
+  g.roundRect(30, 30, 964, 340, 34);
+  g.fill();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = "#3e250f";
+  g.font = "900 120px system-ui, sans-serif";
+  g.fillText(lines[0]!, 512, lines[1] ? 140 : 200, 920);
+  if (lines[1]) {
+    g.font = "800 84px system-ui, sans-serif";
+    g.fillStyle = hot ? "#b5470f" : "#6a4a20";
+    g.fillText(lines[1], 512, 280, 920);
+  }
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  signTex.set(key, t);
+  return t;
+}
+
+function Sign({ at, lines, hot = false, height = 2.2 }: { at: [number, number, number]; lines: string[]; hot?: boolean; height?: number }) {
+  const tex = useMemo(() => signTexture(lines, hot), [lines, hot]);
+  return (
+    <group position={at}>
+      <mesh position={[0, height / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.05, 0.06, height, 6]} />
+        <meshStandardMaterial color="#7a4e28" roughness={0.9} />
+      </mesh>
+      <Billboard position={[0, height + 0.5, 0]}>
+        <mesh>
+          <planeGeometry args={[2.8, 1.1]} />
+          <meshBasicMaterial map={tex} transparent toneMapped={false} />
+        </mesh>
+      </Billboard>
+    </group>
+  );
+}
+
+/** Bản mờ của chuồng (kiểu game xây dựng): clone vật liệu rồi cho trong suốt; khoá thì ngả xám. */
+function Ghost({ locked, children }: { locked: boolean; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    ref.current?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material)!.clone() as THREE.MeshStandardMaterial;
+      mat.transparent = true;
+      mat.opacity = locked ? 0.22 : 0.38;
+      mat.depthWrite = false;
+      if (locked) mat.color = new THREE.Color("#9a9a9a");
+      else mat.emissive = new THREE.Color("#5a4a10");
+      m.material = mat;
+      m.castShadow = false;
+      m.raycast = () => undefined; // bấm xuyên qua bản mờ vào nền/biển
+    });
+  }, [locked]);
+  return <group ref={ref}>{children}</group>;
+}
+
+/** Đất chừa sẵn để dựng: rào dây cọc tre thấp quanh nền, chồng ván, bó rơm ở góc — có không khí "sắp xây", không trơ trọi. */
+function Lot({ foot, locked }: { foot: [number, number, number, number]; locked: boolean }) {
+  const [x0, z0, x1, z1] = foot;
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const stakes: [number, number][] = [];
+  for (let k = 0; k <= 4; k++) stakes.push([x0 + (w * k) / 4, z0], [x0 + (w * k) / 4, z1]);
+  for (let k = 1; k < 3; k++) stakes.push([x0, z0 + (d * k) / 3], [x1, z0 + (d * k) / 3]);
+  return (
+    <group>
+      {/* mặt bấm vô hình phủ cả nền để bấm đâu trong ô cũng mở bảng chuồng */}
+      <mesh position={[cx, 0.3, cz]} visible={false}>
+        <boxGeometry args={[w, 0.6, d]} />
+      </mesh>
+      {stakes.map(([x, z], i) => (
+        <mesh key={i} position={[x, 0.22, z]} castShadow>
+          <cylinderGeometry args={[0.03, 0.035, 0.44, 5]} />
+          <meshStandardMaterial color="#b89a50" roughness={0.9} />
+        </mesh>
+      ))}
+      {/* dây đỏ trắng căng quanh cọc */}
+      {[[cx, z0, w, 0], [cx, z1, w, 0], [x0, cz, d, Math.PI / 2], [x1, cz, d, Math.PI / 2]].map(([x, z, len, r], i) => (
+        <mesh key={`r${i}`} position={[x!, 0.38, z!]} rotation={[0, r!, Math.PI / 2]}>
+          <cylinderGeometry args={[0.008, 0.008, len!, 4]} />
+          <meshStandardMaterial color={locked ? "#bdbdbd" : "#e05a3a"} roughness={0.7} />
+        </mesh>
+      ))}
+      {!locked && (
+        <group position={[x0 + 0.5, 0, z1 + 0.55]}>
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} position={[0, 0.06 + k * 0.1, 0]} rotation-y={k * 0.12} castShadow>
+              <boxGeometry args={[1.2, 0.08, 0.22]} />
+              <meshStandardMaterial color={k % 2 ? "#c48a50" : "#b07a42"} roughness={0.9} />
+            </mesh>
+          ))}
+          <mesh position={[0.95, 0.22, 0.05]} rotation-z={Math.PI / 2} castShadow>
+            <cylinderGeometry args={[0.22, 0.22, 0.45, 10]} />
+            <meshStandardMaterial color="#e2c25a" roughness={1} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+/** Rải con vật thành lưới trong vùng [x0,z0,x1,z1], hướng lệch nhau cho tự nhiên. */
+interface FarmHerdProps {
+  species: string[];
+  area: [number, number, number, number];
+  fullDetail?: boolean;
+  /** Ban đêm: cả đàn nằm ngủ tại chỗ, không đi lại/mổ. */
+  sleeping?: boolean;
+}
+
+const ANIMATED_PER_HERD = 3;
+const ANIMAL_DETAIL_ENTER_M = 13;
+const ANIMAL_DETAIL_EXIT_M = 15;
+
+export function FarmHerd({ species, area, fullDetail = false, sleeping = false }: FarmHerdProps) {
+  const root = useRef<THREE.Group>(null);
+  const checkIn = useRef(0);
+  const localCamera = useMemo(() => new THREE.Vector3(), []);
+  const [near, setNear] = useState<number[]>([]);
+  const [x0, z0, x1, z1] = area;
+  const animals = useMemo(() => {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(species.length * ((x1 - x0) / Math.max(0.1, z1 - z0)))));
+    const rows = Math.ceil(species.length / cols);
+    return species.flatMap((s, i) => {
+      if (!isFarmAnimalSpecies(s)) return [];
+      const x = x0 + ((i % cols + 0.5) / cols) * (x1 - x0);
+      const z = z0 + ((Math.floor(i / cols) + 0.5) / rows) * (z1 - z0);
+      const bird = s === "CHICKEN" || s === "DUCK";
+      const at: FarmAnimalPlacement["at"] = [x, 0, z];
+      const action: "eat" | "idle" | "sleep" = sleeping ? "sleep" : bird && i % 3 === 2 ? "eat" : "idle";
+      return [{
+        i, species: s, at, turn: (i * 2.3) % (Math.PI * 2),
+        phase: i * 1.7,
+        pace: !sleeping && bird && i % 3 === 1 ? Math.min(0.32, ((x1 - x0) / cols) * 0.22, ((z1 - z0) / rows) * 0.22) : 0,
+        action,
+      }];
+    });
+  }, [species, x0, z0, x1, z1, sleeping]);
+
+  useFrame(({ camera }, dt) => {
+    if (fullDetail || !root.current || !animals.length) return;
+    checkIn.current -= dt;
+    if (checkIn.current > 0) return;
+    checkIn.current = 0.25;
+    root.current.worldToLocal(camera.getWorldPosition(localCamera));
+    const next = animals
+      .map(({ at: [x, y, z], i }) => {
+        const distance = Math.hypot(localCamera.x - x, localCamera.y - y, localCamera.z - z);
+        const detailed = near.includes(i);
+        return { i, distance, detailed, priority: detailed ? distance - 1 : distance };
+      })
+      .filter(({ distance, detailed }) => distance <= (detailed ? ANIMAL_DETAIL_EXIT_M : ANIMAL_DETAIL_ENTER_M))
+      // Giữ con đang vẽ chi tiết nếu con kế bên chỉ gần hơn chút ít khi camera xoay.
+      .sort((a, b) => a.priority - b.priority)
+      .slice(0, ANIMATED_PER_HERD)
+      .map(({ i }) => i)
+      .sort((a, b) => a - b);
+    if (next.length !== near.length || next.some((id, index) => id !== near[index])) setNear(next);
+  });
+
+  const { animated, batches } = useMemo(() => {
+    const animated: typeof animals = [];
+    const batches = new Map<AnimalSpecies, { placements: FarmAnimalPlacement[]; capacity: number }>();
+    for (const animal of animals) {
+      const group = batches.get(animal.species) ?? { placements: [], capacity: 0 };
+      batches.set(animal.species, group);
+      group.capacity++;
+      if (fullDetail || near.includes(animal.i)) {
+        animated.push(animal);
+      } else {
+        group.placements.push(animal);
+      }
+    }
+    return { animated, batches };
+  }, [animals, fullDetail, near]);
+
+  return (
+    <group ref={root}>
+      {animated.map(({ i, ...props }) => (
+        <Suspense key={i} fallback={null}><FarmAnimal {...props} /></Suspense>
+      ))}
+      {[...batches].filter(([, group]) => group.placements.length > 0).map(([species, group]) => (
+        <Suspense key={species} fallback={null}><FarmAnimalBatch species={species} sleeping={sleeping} {...group} /></Suspense>
+      ))}
+    </group>
+  );
+}
+
+function Clickable({ bridge, barn, children }: { bridge: GameBridge; barn: BarnKey; children: ReactNode }) {
+  return (
+    <group
+      onClick={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "";
+        bridge.emit({ type: "openBarn", barn });
+      }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      {children}
+    </group>
+  );
+}
+
+/**
+ * Chuồng theo dữ liệu thật (setBarns): chưa đủ cấp = nền đất + biển khoá; đủ cấp chưa dựng = nền + biển "bấm để dựng";
+ * đã dựng = chuồng đúng bậc + con vật đang nuôi, còn chỗ thì biển gợi ý mua. Thăm vườn bạn: chỉ vẽ chuồng của họ.
+ */
+export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = false }: { bridge: GameBridge; sleeping?: boolean }) {
+  const [st, setSt] = useState<{ level: number; barns: BarnStateView[]; visit: boolean } | null>(null);
+  useEffect(() => bridge.onCommand((c) => { if (c.type === "setBarns") setSt(c); }), [bridge]);
+  if (!st) return null;
+  return (
+    <>
+      {(["CHICKEN", "COW", "PIG"] as const).map((type) => {
+        const cfg = LIVESTOCK_CONFIG[type];
+        const b = st.barns.find((x) => x.type === type);
+        const tier = Math.min(3, Math.max(1, b?.tier ?? 1)) as 1 | 2 | 3;
+        const pos = type === "CHICKEN" ? FARM.coop : type === "COW" ? FARM.cowBarn : FARM.pigSty;
+        const rotY = type === "COW" ? Math.PI : 0;
+        // vùng chuồng (toạ độ trong chuồng) để đặt nền, con vật, biển
+        let foot: [number, number, number, number];
+        if (type === "CHICKEN") {
+          const [hw, hd] = coopHalfSize(tier);
+          foot = [-hw, -hd, hw, hd];
+        } else foot = barnFoot(type === "COW" ? "cow" : "pig", tier);
+        // biển cắm giữa mặt trước chuồng: nhìn là biết biển của chuồng nào
+        const signAt: [number, number, number] = [(foot[0] + foot[2]) / 2, 0, foot[3] + 0.35];
+        if (!b) {
+          if (st.visit) return null;
+          const locked = st.level < cfg.unlockLevel;
+          // khoá còn xa (> 5 cấp) thì để cỏ trống, khỏi bày nhiều bản mờ lúc mới chơi
+          if (cfg.unlockLevel - st.level > 5) return null;
+          return (
+            <Clickable key={type} bridge={bridge} barn={type}>
+              <Ghost locked={locked}>
+                {type === "CHICKEN" ? <ChickenCoop position={pos} tier={1} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={1} position={pos} rotY={rotY} />}
+              </Ghost>
+              <group position={pos} rotation-y={rotY}>
+                <Lot foot={foot} locked={locked} />
+                <Sign at={signAt} hot={!locked}
+                  lines={locked ? [`🔒 ${NAME[type]}`, `Mở ở Cấp ${cfg.unlockLevel}`] : [`${ICON[type]} ${NAME[type]}`, "Bấm để dựng chuồng"]} />
+              </group>
+            </Clickable>
+          );
+        }
+        const cap = cfg.tiers?.find((t) => t.tier === b.tier)?.capacity ?? 0;
+        const inset = type === "CHICKEN" ? 0.6 : 0.45;
+        const area: [number, number, number, number] = [foot[0] + inset, foot[1] + inset, foot[2] - inset, foot[3] - inset];
+        return (
+          <Clickable key={type} bridge={bridge} barn={type}>
+            {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} />}
+            <group position={pos} rotation-y={rotY}>
+              <FarmHerd species={b.animals} area={area} sleeping={sleeping} />
+              {!st.visit && b.animals.length < cap && (
+                <Sign at={signAt} hot
+                  lines={b.animals.length ? [`${ICON[type]} Còn ${cap - b.animals.length} chỗ`, "Bấm để mua thêm"] : [`${ICON[type]} Chuồng trống`, "Bấm để mua con giống"]} />
+              )}
+            </group>
+          </Clickable>
+        );
+      })}
+    </>
+  );
+});

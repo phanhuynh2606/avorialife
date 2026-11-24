@@ -4,6 +4,7 @@ import React from "react";
 import { NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
+// Chưa làm (Ao cá, Làm thêm, ô lưu bộ đồ) thì không khai ở đây để thẻ không hứa suông.
 // Tên hiển thị cho mã tính năng trong LEVEL_MILESTONES (Lv 1–20); hud = nút cần bấm để dùng. Mã không có ở đây thì không báo.
 const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   fertilizer_basic: { label: "Phân bón thường ở tiệm Chú Sáu", hud: "shop" },
@@ -18,34 +19,31 @@ const FEATURE: Record<string, { label: string; hud?: IconName }> = {
   chicken_duck_coop_tier1: { label: "Chuồng gà: bấm vào chuồng góc vườn để dựng chuồng, mua gà con và thức ăn ngay trong đó" },
   flea_market_4_stalls: { label: "Chợ trời (4 sạp)", hud: "market" },
   guard_dog_tier1: { label: "Chó giữ vườn" },
-  house_tier2: { label: "Nâng nhà cấp 2" },
-  home_chest_40: { label: "Rương nhà 40 ô" },
+  house_tier2: { label: "Nâng nhà cấp 2: Điện thoại → Nhà & Vườn", hud: "phone" },
+  home_chest_40: { label: "Nhà kho 40 ô" },
   chicken_coop_tier2: { label: "Chuồng gà bậc 2" },
   fertilizer_premium: { label: "Phân bón cao cấp", hud: "shop" },
-  part_time_job: { label: "Làm thêm", hud: "phone" },
   steal_crops: { label: "Vặt trộm vườn bạn", hud: "friends" },
   cow_barn_tier1: { label: "Chuồng bò: bấm vào chuồng trong vườn để dựng chuồng, mua con giống và thức ăn" },
   park_bench_rest: { label: "Ghế đá nghỉ chân ngoài phố", hud: "phone" },
   ben_sen_zone: { label: "Khu Bến Sen", hud: "phone" },
   pig_pen_tier1: { label: "Chuồng heo: bấm vào chuồng trong vườn để dựng chuồng, mua con giống và thức ăn" },
   cow_barn_tier2: { label: "Chuồng bò bậc 2" },
-  house_tier3: { label: "Nâng nhà cấp 3" },
+  house_tier3: { label: "Nâng nhà cấp 3: Điện thoại → Nhà & Vườn", hud: "phone" },
   kitchen_2_stoves: { label: "Bếp nấu (2 lò)", hud: "kitchen" },
-  home_chest_60: { label: "Rương nhà 60 ô" },
-  apple_tree: { label: "Cây táo" },
+  home_chest_60: { label: "Nhà kho 60 ô" },
+  apple_tree: { label: "Cây táo: Điện thoại → Nhà & Vườn", hud: "phone" },
   flea_market_6_stalls: { label: "Chợ trời (6 sạp)", hud: "market" },
   chicken_coop_tier3: { label: "Chuồng gà bậc 3" },
   pig_pen_tier2: { label: "Chuồng heo bậc 2" },
-  fish_pond: { label: "Ao cá" },
   fishing: { label: "Câu cá ở Bến Sen", hud: "phone" },
   vip_orders: { label: "Đơn hàng VIP", hud: "orders" },
-  orange_tree: { label: "Cây cam" },
+  orange_tree: { label: "Cây cam: Điện thoại → Nhà & Vườn", hud: "phone" },
   cow_barn_tier3: { label: "Chuồng bò bậc 3" },
   guard_dog_tier2: { label: "Chó giữ vườn bậc 2" },
-  golden_tree: { label: "Cây Vàng" },
+  golden_tree: { label: "Cây Vàng: Điện thoại → Nhà & Vườn", hud: "phone" },
   pig_pen_tier3: { label: "Chuồng heo bậc 3" },
   title_rich_farmer: { label: "Danh hiệu Phú Nông" },
-  outfit_slot: { label: "Thêm ô lưu bộ đồ" },
 };
 
 /** Tính năng mở ở các cấp (from, to]; kèm nút HUD đầu tiên cần chỉ dẫn. */

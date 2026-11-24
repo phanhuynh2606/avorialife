@@ -267,7 +267,7 @@ export function Hud({
         style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)" }}
       >
         <div className="hd2-res">
-          <span className="pill" title="Xu">
+          <span className="pill" data-tip="Xu: tiền mua hạt, đồ. Bấm + để bán nông sản lấy Xu">
             <i className="ic coin">
               <Icon.coin />
             </i>
@@ -282,13 +282,13 @@ export function Hud({
               <PlusIcon />
             </button>
           </span>
-          <span className="pill" title="Ngọc">
+          <span className="pill" data-tip="Ngọc: tiền hiếm, dùng cho đồ đặc biệt">
             <i className="ic gem">
               <Icon.gem />
             </i>
             <b className="num">{fmt(profile.gems)}</b>
           </span>
-          <span className={`pill${lowEnergy ? " low" : ""}`} title="Thể lực">
+          <span className={`pill${lowEnergy ? " low" : ""}`} data-tip="Thể lực: gieo, tưới, gặt đều tốn. Tự hồi theo thời gian, ăn để hồi nhanh">
             <i className="ic energy">
               <Icon.energy />
             </i>
@@ -298,25 +298,25 @@ export function Hud({
             </b>
           </span>
           {profile.hunger != null && (
-            <span className={`pill${profile.hungry ? " low" : ""}`} title={profile.hungry ? "No bụng: đang đói, Thể lực hồi chậm — ăn gì đi" : "No bụng"}>
+            <span className={`pill${profile.hungry ? " low" : ""}`} data-tip={profile.hungry ? "No bụng: đang đói, Thể lực hồi chậm — ăn gì đi" : "No bụng: làm việc sẽ đói dần, ăn để no"}>
               <i className="ic need" aria-hidden>🍚</i>
               <b className="num">{profile.hunger}</b>
             </span>
           )}
           {profile.mood != null && (
-            <span className={`pill${profile.happy ? " happy" : ""}`} title={profile.happy ? "Tâm trạng vui: được thêm XP" : "Tâm trạng: trà đá, giúp vườn bạn, nấu ăn… để vui lên"}>
+            <span className={`pill${profile.happy ? " happy" : ""}`} data-tip={profile.happy ? "Tâm trạng vui: được thêm XP" : "Tâm trạng: trà đá, giúp vườn bạn, nấu ăn… để vui lên"}>
               <i className="ic need" aria-hidden>{profile.happy ? "😊" : "😐"}</i>
               <b className="num">{profile.mood}</b>
             </span>
           )}
           {profile.clean != null && (
-            <span className={`pill${profile.dirty ? " low" : ""}`} title={profile.dirty ? "Sạch sẽ: đang lấm lem, nguồn vui chỉ cộng một nửa — ra giếng góc sân tắm" : "Sạch sẽ"}>
+            <span className={`pill${profile.dirty ? " low" : ""}`} data-tip={profile.dirty ? "Sạch sẽ: đang lấm lem, nguồn vui chỉ cộng một nửa — ra giếng góc sân tắm" : "Sạch sẽ: làm việc sẽ lấm lem, ra giếng góc sân tắm"}>
               <i className="ic need" aria-hidden>🧼</i>
               <b className="num">{profile.clean}</b>
             </span>
           )}
         </div>
-        <div className="hd2-me">
+        <div className="hd2-me" data-tip={`Cấp ${profile.level} · Kinh nghiệm (XP): đủ thanh vàng thì lên cấp, mở thêm tính năng`}>
           <div className="hd2-ava" aria-hidden>
             <Icon.avatar className="hd2-ava-img" />
             <Icon.avatarFrame className="hd2-ava-frame" />
@@ -645,7 +645,7 @@ export function Hud({
                   {renderer} · {fps} FPS
                 </div>
                 {/* ponytail: tạm ở Cài đặt; chuyển vào Tiệm May Chị Lan khi tiệm có chức năng */}
-                <a className="gpn-btn" href="/create">
+                <a className="gpn-btn" href="/create" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
                   Đổi nhân vật
                 </a>
                 <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>

@@ -28,3 +28,11 @@ export const HANOI_MODELS = {
   xe_mia: "/models/city/xe_mia.glb",
   ghe_da: "/models/city/ghe_da.glb",
 } as const;
+
+export const FARM_ANIMAL_MODELS = {
+  CHICKEN: "/models/animals/chicken.glb",
+  DUCK: "/models/animals/duck.glb",
+  COW: "/models/animals/cow.glb",
+  PIG: "/models/animals/pig.glb",
+  DOG: "/models/animals/dog.glb",
+} as const;

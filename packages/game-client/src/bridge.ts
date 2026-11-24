@@ -1,4 +1,4 @@
-import type { VehicleKind } from "@avoria/game-config";
+import type { BarnType, VehicleKind } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 import type { CharacterLook } from "@avoria/contracts";
@@ -33,6 +33,13 @@ export interface DecorView {
 }
 
 /** Lệnh HUD gửi xuống cảnh 3D. */
+/** Chuồng đã dựng (GET v1/livestock/barns rút gọn): bậc + loài từng con đang nuôi. */
+export interface BarnStateView {
+  type: string;
+  tier: number;
+  animals: string[];
+}
+
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
@@ -52,7 +59,8 @@ export type GameCommand =
         | "nho_co"
         | "hai_khe";
       plotIndex?: number;
-      tree?: boolean;
+      /** true = cây khế; mã cây (tree_apple…) = cây ăn quả đó */
+      tree?: boolean | string;
     }
   // plotIndex: quay mặt về ô đó; tree: quay về cây khế
   | {
@@ -65,10 +73,13 @@ export type GameCommand =
         | "nho_co"
         | "hai_khe";
       plotIndex?: number;
-      tree?: boolean;
+      /** true = cây khế; mã cây (tree_apple…) = cây ăn quả đó */
+      tree?: boolean | string;
     }
   // Trạng thái vườn từ server; gửi lại toàn bộ mỗi lần tải/sau mỗi thao tác. unlocked = số ô đã khai hoang.
   // serverNow để cảnh tính tiến độ lớn theo giờ server, không theo đồng hồ máy người chơi.
+  // Chuồng theo dữ liệu thật; level để biết chuồng chưa dựng là khoá hay dựng được; visit = đang thăm vườn bạn
+  | { type: "setBarns"; level: number; barns: BarnStateView[]; visit: boolean }
   | {
       type: "setFarm";
       plots: FarmPlotView[];
@@ -132,7 +143,8 @@ export type GameEvent =
   // Kết quả walkTo: ok = đã tới nơi; false = người chơi tự đi chỗ khác/kẹt giữa đường (huỷ thao tác)
   | { type: "walkDone"; id: number; ok: boolean }
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
-  | { type: "openBarn"; barn: "CHICKEN" | "COW" | "PIG" }
+  | { type: "openBarn"; barn: BarnType }
+  | { type: "openKennel" }
   // Bấm vào giếng góc sân / nhà tắm: HUD gọi tắm (POST v1/characters/me/wash); nhà tắm thêm Tâm trạng
   | { type: "openWell"; spot?: "well" | "bath" }
   // Bước vào luồng sáng: ở vườn → ra phố, ở phố → về vườn
@@ -171,6 +183,7 @@ export function createGameBridge() {
     send: (cmd: GameCommand) => {
       if (
         cmd.type === "setFarm" ||
+        cmd.type === "setBarns" ||
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute"

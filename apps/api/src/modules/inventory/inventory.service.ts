@@ -172,7 +172,7 @@ export class InventoryService {
           if (req.targetSlot >= cap[req.targetStorage]) {
             throw new BadRequestException(
               cap[req.targetStorage] === 0
-                ? "Chưa có rương: nâng nhà lên cấp 2 để mở"
+                ? "Chưa có Nhà kho: nâng nhà lên cấp 2 để mở"
                 : `Ô đích vượt sức chứa (${cap[req.targetStorage]} ô)`,
             );
           }

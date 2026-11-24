@@ -1,8 +1,8 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { DecorLayer } from "./decor";
-import { ChickenCoop } from "./coop";
-import { Barn } from "./barns";
+import { LivestockLayer } from "./livestockLayer";
+import { FarmKennel } from "./kennel";
 import { Highlight } from "./highlight";
 import { House } from "./house";
 import { FARM, Yard } from "./farm";
@@ -26,7 +26,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
+
 } from "react";
 import * as THREE from "three/webgpu";
 import {
@@ -136,9 +136,9 @@ const FarmLayer = memo(function FarmLayer({
   );
   const clock = useCallback(() => Date.now() + skew, [skew]);
   const openTree = useCallback(
-    (e: ThreeEvent<MouseEvent>) => {
+    (e: ThreeEvent<MouseEvent>, code = "tree_starfruit") => {
       e.stopPropagation();
-      bridge.emit({ type: "openTree", code: "tree_starfruit" });
+      bridge.emit({ type: "openTree", code });
     },
     [bridge],
   );
@@ -163,6 +163,15 @@ const FarmLayer = memo(function FarmLayer({
           fruit={treeProgress(farm?.trees, "tree_starfruit", clock())}
         />
       </group>
+      {/* táo/cam chỉ mọc khi đã mua cây giống; quả hiện khi tới lứa chín */}
+      {Object.entries(FARM.orchard).map(([code, pos]) => {
+        const p = treeProgress(farm?.trees, code, clock());
+        return p === undefined || p < 0 ? null : (
+          <group key={code} onClick={(e) => openTree(e, code)}>
+            <Tree kind={code === "tree_apple" ? "apple" : "orange"} position={pos} fruit={p} />
+          </group>
+        );
+      })}
     </>
   );
 });
@@ -170,37 +179,10 @@ const FarmLayer = memo(function FarmLayer({
 // Phần không đổi theo giờ/chất lượng: giữ nguyên khi kéo thanh giờ hoặc qua mỗi phút (trước đây cả cảnh vẽ lại → giật)
 const MSurroundings = memo(Surroundings);
 const MHouse = memo(House);
-const MCoop = memo(ChickenCoop);
-const MBarn = memo(Barn);
 const MPlayer = memo(PlayerController);
 const MNpcs = memo(FarmNpcs);
 const MLamps = memo(Lamps);
 const MPond = memo(PondWater);
-
-// Bọc chuồng để bấm vào mở bảng chuồng; stopPropagation để mặt đất không nhận cú bấm đi tới
-function BarnClick({
-  bridge,
-  barn,
-  children,
-}: {
-  bridge: GameBridge;
-  barn: "CHICKEN" | "COW" | "PIG";
-  children: ReactNode;
-}) {
-  return (
-    <group
-      onClick={(e) => {
-        e.stopPropagation();
-        document.body.style.cursor = "";
-        bridge.emit({ type: "openBarn", barn });
-      }}
-      onPointerOver={() => (document.body.style.cursor = "pointer")}
-      onPointerOut={() => (document.body.style.cursor = "")}
-    >
-      {children}
-    </group>
-  );
-}
 
 // Luồng sáng "Ra Phố" đặt ngay lòng cổng sắt hai cột trắng đối diện ngõ (x = 18.26, z = 25.1)
 const FARM_PORTAL: [number, number] = [CITY_GATE.x, CITY_GATE.z - 0.1];
@@ -260,54 +242,6 @@ function Sun({
   );
 }
 
-// Chú chó canh vườn dựng đơn giản bằng code, ngồi cạnh cổng vườn khi đã nhận nuôi
-function GuardDogMesh({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position} rotation-y={0.4}>
-      <mesh position={[0, 0.26, 0]} castShadow>
-        <boxGeometry args={[0.32, 0.28, 0.56]} />
-        <meshStandardMaterial color="#b57a42" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.44, 0.28]} castShadow>
-        <boxGeometry args={[0.26, 0.24, 0.26]} />
-        <meshStandardMaterial color="#b57a42" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.39, 0.43]} castShadow>
-        <boxGeometry args={[0.14, 0.12, 0.12]} />
-        <meshStandardMaterial color="#3b2c20" roughness={0.7} />
-      </mesh>
-      <mesh position={[-0.1, 0.57, 0.24]} castShadow>
-        <boxGeometry args={[0.07, 0.12, 0.07]} />
-        <meshStandardMaterial color="#7a4c25" roughness={0.85} />
-      </mesh>
-      <mesh position={[0.1, 0.57, 0.24]} castShadow>
-        <boxGeometry args={[0.07, 0.12, 0.07]} />
-        <meshStandardMaterial color="#7a4c25" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.34, -0.32]} rotation-x={0.6} castShadow>
-        <boxGeometry args={[0.07, 0.07, 0.24]} />
-        <meshStandardMaterial color="#b57a42" roughness={0.85} />
-      </mesh>
-      <mesh position={[-0.1, 0.09, 0.18]} castShadow>
-        <boxGeometry args={[0.08, 0.18, 0.08]} />
-        <meshStandardMaterial color="#9a6434" roughness={0.85} />
-      </mesh>
-      <mesh position={[0.1, 0.09, 0.18]} castShadow>
-        <boxGeometry args={[0.08, 0.18, 0.08]} />
-        <meshStandardMaterial color="#9a6434" roughness={0.85} />
-      </mesh>
-      <mesh position={[-0.1, 0.09, -0.18]} castShadow>
-        <boxGeometry args={[0.08, 0.18, 0.08]} />
-        <meshStandardMaterial color="#9a6434" roughness={0.85} />
-      </mesh>
-      <mesh position={[0.1, 0.09, -0.18]} castShadow>
-        <boxGeometry args={[0.08, 0.18, 0.08]} />
-        <meshStandardMaterial color="#9a6434" roughness={0.85} />
-      </mesh>
-    </group>
-  );
-}
-
 /** `character`: nhân vật chọn sẵn + màu từ API (bỏ trống = nhân vật mặc định). */
 export const GameCanvas = memo(function GameCanvas({
   bridge,
@@ -319,11 +253,14 @@ export const GameCanvas = memo(function GameCanvas({
   vehicle,
   fuelM,
   autoRide,
-  hasDog = false,
+  guardDog,
   dirty = false,
   selfPlayerId,
+  paused = false,
 }: {
   bridge: GameBridge;
+  /** Dừng vòng render (vd đang mở bàn minigame 3D) để không chạy song song 2 cảnh 3D trên máy yếu. */
+  paused?: boolean;
   forceWebGL?: boolean;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
@@ -336,7 +273,7 @@ export const GameCanvas = memo(function GameCanvas({
   vehicle?: VehicleKind | null;
   fuelM?: number;
   autoRide?: boolean;
-  hasDog?: boolean;
+  guardDog?: { owned: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
   /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
   dirty?: boolean;
   selfPlayerId?: string;
@@ -370,6 +307,7 @@ export const GameCanvas = memo(function GameCanvas({
   const Q = QUALITY[quality];
   return (
     <Canvas
+      frameloop={paused ? "never" : "always"}
       shadows="percentage"
       dpr={Q.dpr}
       camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 750 }}
@@ -430,25 +368,18 @@ export const GameCanvas = memo(function GameCanvas({
           <FarmLayer bridge={bridge} houseLevel={houseLevel} />
           <MSurroundings night={night} />
           <MLamps night={night} />
-          <MPond reflect={quality !== "Thấp"} night={night} />
+          <MPond bridge={bridge} reflect={quality === "Cao"} night={night} />
           <MHouse position={FARM.house} level={houseLevel} />
-          <BarnClick bridge={bridge} barn="CHICKEN">
-            <MCoop position={FARM.coop} />
-          </BarnClick>
-          <BarnClick bridge={bridge} barn="COW">
-            <MBarn kind="cow" position={FARM.cowBarn} rotY={Math.PI} />
-          </BarnClick>
-          <BarnClick bridge={bridge} barn="PIG">
-            <MBarn kind="pig" position={FARM.pigSty} />
-          </BarnClick>
+          <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
           <MNpcs bridge={bridge} night={night} />
-          {hasDog && <GuardDogMesh position={[-2.8, 0, 16.2]} />}
+          {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
           <Well bridge={bridge} position={FARM.well} />
           <Bathhouse bridge={bridge} position={FARM.bath} />
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
           <MPlayer
             key="farm"
+            kennel={!!guardDog}
             spawn={wasCity ? FARM_RETURN : undefined}
             spawnYaw={Math.PI}
             character={character}

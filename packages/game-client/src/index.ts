@@ -35,6 +35,9 @@ export {
 export { FarmNpcs } from "./npcs";
 export { Shop } from "./shops";
 export { Barn, type BarnKind, type BarnTier } from "./barns";
+export { FarmKennel, Kennel, KENNEL_FOOT } from "./kennel";
+export { FarmAnimal, isFarmAnimalSpecies } from "./FarmAnimal";
+export { FarmHerd } from "./livestockLayer";
 export { PondWater } from "./pond";
 export { FarmCrops } from "./crops";
 export { AVATAR_CLIPS, type AvatarClip } from "./avatar/constants";

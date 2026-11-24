@@ -5,8 +5,10 @@
 // m=character&o=0|1|2&a=idle|walk: nhân vật với bộ đồ mẫu thứ o; o=all đứng cả 3 bộ cạnh nhau để so thay đồ.
 import React from "react";
 import * as THREE from "three/webgpu";
-import { type NhaOngVariant, buildSalonKiosk, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Character, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
+import { type NhaOngVariant, buildSalonKiosk, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Kennel, Character, FarmAnimal, FarmKennel, isFarmAnimalSpecies, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
+import { FARM, FarmHerd, GameCanvas, rendererInfo } from "@avoria/game-client";
+import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { Hud } from "../../../components/Hud";
@@ -17,17 +19,53 @@ import { QuestPanel, type DailyQuestResponse, type WeeklyQuestResponse } from ".
 import { FriendsPanel, type FriendsData } from "../../../components/FriendsPanel";
 import { OrdersPanel, type OrdersBoardData } from "../../../components/OrdersPanel";
 import { MailPanel, type MailView } from "../../../components/MailPanel";
-import { Canvas, extend } from "@react-three/fiber";
+import { addAfterEffect, Canvas, extend, useThree } from "@react-three/fiber";
 import { CameraControls, useGLTF } from "@react-three/drei";
 
 extend(THREE as never);
 
 const BG = "#e6e6ea";
+const LAB_BARNS = (["CHICKEN", "COW", "PIG", "FISH"] as const).flatMap((type) => {
+  const max = LIVESTOCK_CONFIG[type].tiers?.at(-1);
+  if (!max) return [];
+  return [{
+    type,
+    tier: max.tier,
+    animals: Array.from({ length: max.capacity }, (_, i) => type === "CHICKEN" && i % 2 ? "DUCK" : type),
+  }];
+});
+const LAB_LAND_BARNS = LAB_BARNS.filter((barn) => barn.type !== "FISH");
+
+function HerdStats({ output }: { output: React.RefObject<HTMLOutputElement | null> }) {
+  const renderer = useThree((state) => state.gl) as unknown as THREE.WebGPURenderer;
+  React.useEffect(() => {
+    let start = performance.now(), frames = 0, calls = 0, triangles = 0;
+    return addAfterEffect(() => {
+      const { drawCalls, triangles: drawn } = renderer.info.render;
+      if (!drawCalls) return;
+      frames++;
+      calls += drawCalls;
+      triangles += drawn;
+      const now = performance.now();
+      if (now - start < 1000 || !output.current) return;
+      output.current.value = JSON.stringify({
+        backend: rendererInfo(renderer).backend,
+        fps: Math.round(frames * 1000 / (now - start)),
+        drawCalls: Math.round(calls / frames),
+        triangles: Math.round(triangles / frames),
+      });
+      start = now;
+      frames = calls = triangles = 0;
+    });
+  }, [output, renderer]);
+  return null;
+}
 // Góc máy theo bảng: 3/4 nhìn chếch từ trên trước-trái; trước/hông gần trực giao (ống kính hẹp, đứng xa)
 const VIEWS: Record<string, { pos: [number, number, number]; fov: number }> = {
   "3q": { pos: [-7, 4.8, 8.5], fov: 30 },
   front: { pos: [0, 2.1, 20], fov: 14 },
   side: { pos: [20, 2.1, 0], fov: 14 },
+  top: { pos: [0, 11, 1.8], fov: 51 },
 };
 
 const COZY = ["Props/Prop_Soil_Tile", "Props/Prop_Soil_Tile_Watered", "Crops/Tomato/Tomato_S1_Seed", "Crops/Tomato/Tomato_S2_Sprout", "Crops/Tomato/Tomato_S3_Young", "Crops/Tomato/Tomato_S4_Growing", "Crops/Tomato/Tomato_S5_Flowering", "Crops/Tomato/Tomato_S6_Harvest", "Crops/Tomato/Tomato_Withered"];
@@ -90,7 +128,7 @@ const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", 
 // 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / đang lớn đã bón), dấu hiệu bật xen kẽ;
 // ô 36 mua được, ô 37+ bỏ hoang để xem đủ 13 trạng thái
 const LAB_UNLOCKED = 36;
-const LAB_PLOTS = Array.from({ length: LAB_UNLOCKED }, (_, i) => {
+const labPlot = (i: number) => {
   const st = i % 7;
   const k = [0, 0.05, 0.3, 0.7, 1, 1, 0.6][st] ?? 0;
   return {
@@ -104,17 +142,74 @@ const LAB_PLOTS = Array.from({ length: LAB_UNLOCKED }, (_, i) => {
     hasWater: i % 3 === 0,
     fertilized: st === 6,
   } as const;
-});
+};
+const LAB_PLOTS = Array.from({ length: LAB_UNLOCKED }, (_, i) => labPlot(i));
+const FULL_FARM_PLOTS = FARM.plots.map((_, i) => labPlot(i));
+
+function FullFarmLab({ empty, forceWebGL }: { empty: boolean; forceWebGL: boolean }) {
+  const output = React.useRef<HTMLOutputElement>(null);
+  const bridge = React.useMemo(() => {
+    const scene = createGameBridge();
+    scene.send({
+      type: "setBarns",
+      level: 50,
+      visit: empty,
+      barns: empty ? LAB_BARNS.map((barn) => ({ ...barn, animals: [] })) : LAB_BARNS,
+    });
+    scene.send({
+      type: "setFarm",
+      plots: FULL_FARM_PLOTS,
+      unlocked: FULL_FARM_PLOTS.length,
+      trees: [],
+      serverNow: new Date(LAB_NOW).toISOString(),
+    });
+    return scene;
+  }, [empty]);
+
+  React.useEffect(() => {
+    let backend = "";
+    return bridge.onEvent((event) => {
+      if (event.type === "ready") backend = event.backend;
+      if (event.type === "openBarn" && output.current) output.current.dataset.barn = event.barn;
+      if (event.type !== "fps" || !output.current) return;
+      output.current.value = JSON.stringify({
+        backend, fps: event.fps, drawCalls: event.drawCalls, triangles: event.triangles,
+      });
+    });
+  }, [bridge]);
+
+  const count = empty ? 0 : LAB_BARNS.reduce((sum, barn) => sum + barn.animals.length, 0);
+  return (
+    <main style={{ position: "fixed", inset: 0, touchAction: "none" }}>
+      <GameCanvas bridge={bridge} houseLevel={3} forceWebGL={forceWebGL} />
+      <div style={{ position: "absolute", left: 12, top: 12, padding: 8, background: "#151a11e8", color: "#fff", pointerEvents: "none" }}>
+        <div>{count} con · {FULL_FARM_PLOTS.length} ô ruộng · mức Trung</div>
+        <output ref={output} />
+      </div>
+    </main>
+  );
+}
 
 export default function AssetLab() {
   const q = new URLSearchParams(window.location.search);
+  const herd = q.get("m") === "herd";
+  const fishBench = q.get("m") === "pond" && q.has("fish");
+  const maxFish = LIVESTOCK_CONFIG.FISH.tiers?.at(-1)?.capacity ?? 0;
+  const previewFish = Math.min(maxFish, Math.max(0, Number.parseInt(q.get("fish") ?? "", 10) || 0));
+  const herdStats = React.useRef<HTMLOutputElement>(null);
   const kind = (q.get("m") ?? "papaya") as TreeKind;
+  const animal = q.get("s")?.toUpperCase() ?? "DOG";
   const view = VIEWS[q.get("v") ?? ""];
   // h = chiều cao cây theo bảng (m): góc máy mặc định khung cho cây 4 m, cây to hơn thì lùi máy theo tỉ lệ
-  const k = Number(q.get("h") ?? 4) / 4;
+  const k = Number(q.get("h") ?? (q.get("m") === "animal" ? 0.9 : 4)) / 4;
   const base = view ?? VIEWS["3q"]!;
-  const cam = { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
+  const cam = herd
+    ? { pos: (q.get("v") === "far" ? [0, 10, 20] : [0, 5, 11]) as [number, number, number], fov: 45 }
+    : { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
   if (q.get("m") === "loading") return <LoadingScreen />;
+  if (q.get("m") === "farm-full") {
+    return <FullFarmLab empty={q.get("empty") === "1"} forceWebGL={q.get("gl") === "webgl"} />;
+  }
   if (q.get("m") === "hud") {
     // HUD với hồ sơ giả trên nền xanh cỏ để duyệt bố cục (không gọi API)
     const noop = () => undefined;
@@ -173,15 +268,16 @@ export default function AssetLab() {
   if (q.get("m") === "mailui") return <ShopUiLab initial="mail" />;
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
+      {(herd || fishBench) && <output ref={herdStats} style={{ position: "absolute", left: 12, top: 12, zIndex: 1, color: "#242424" }} />}
       <Canvas
         shadows
         camera={{ position: cam.pos, fov: cam.fov }}
         gl={async (props) => {
-          const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true });
+          const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true, forceWebGL: q.get("gl") === "webgl" });
           await r.init();
           return r;
         }}
-        onCreated={({ camera }) => camera.lookAt(0, 2 * k, 0)}
+        onCreated={({ camera }) => camera.lookAt(0, herd || fishBench ? 0 : 2 * k, 0)}
       >
         <color attach="background" args={[kind === ("pond" as TreeKind) ? "#8fb8d8" : BG]} />
         <hemisphereLight args={["#ffffff", "#c9c4b8", 1.6]} />
@@ -194,7 +290,16 @@ export default function AssetLab() {
           </mesh>
         )}
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {kind === ("tomato" as TreeKind) ? (
+        {herd ? (
+          <>
+            {LAB_LAND_BARNS.map(({ type, animals }, i) => (
+              <group key={type} position={[(i - 1) * 3.4, 0, 0]}>
+                <FarmHerd species={animals} area={[-1.5, -3.2, 1.5, 3.2]} fullDetail={q.get("full") === "1"} />
+              </group>
+            ))}
+            <HerdStats output={herdStats} />
+          </>
+        ) : kind === ("tomato" as TreeKind) ? (
           // 7 giai đoạn cà chua Cozy Farm + 2 ô đất (khô/ướt) xếp hàng ngang để duyệt mô hình gốc
           <React.Suspense fallback={null}>
             {COZY.map((n, i) => (
@@ -211,7 +316,8 @@ export default function AssetLab() {
           // ao thật trong vườn, dời tâm ao về gốc khung; r=0 xem mức không gương
           <group position={[10.5, 0, -8.5]}>
             <Yard />
-            <PondWater reflect={q.get("r") !== "0"} night={Number(q.get("n") ?? 0)} />
+            <PondWater reflect={q.get("r") !== "0"} night={Number(q.get("n") ?? 0)} previewFish={previewFish} />
+            {fishBench && <HerdStats output={herdStats} />}
           </group>
         ) : kind === ("prop" as TreeKind) ? (
           <StreetProp id={(q.get("p") ?? "ghe-da") as StreetPropId} />
@@ -221,6 +327,15 @@ export default function AssetLab() {
         ) : kind === ("shop" as TreeKind) ? (
           // s = sau | tin, n = độ tối 0–1 để xem bóng điện
           <Shop id={q.get("s") === "tin" ? "tin" : "sau"} night={Number(q.get("n") ?? 0)} />
+        ) : kind === ("kennel" as TreeKind) ? (
+          q.get("dog") === "1"
+            ? <FarmKennel position={[0, 0, 0]} owned fedUntil={q.get("fed") === "0" ? null : new Date(Date.now() + 3600_000).toISOString()} />
+            : <Kennel position={[0, 0, 0]} fed={q.get("fed") !== "0"} />
+        ) : q.get("m") === "animal" ? (
+          <React.Suspense fallback={null}>
+            <FarmAnimal species={isFarmAnimalSpecies(animal) ? animal : "DOG"} at={[0, 0, 0]}
+              action={(["idle", "walk", "eat", "sleep"] as const).find((action) => action === q.get("a")) ?? "idle"} />
+          </React.Suspense>
         ) : kind === ("barn" as TreeKind) ? (
           // b = cow | pig, t = bậc 1–3
           <Barn kind={q.get("b") === "pig" ? "pig" : "cow"} tier={(Number(q.get("t") ?? 1) as 1 | 2 | 3) || 1} position={[0, 0, 0]} />

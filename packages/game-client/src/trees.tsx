@@ -516,6 +516,7 @@ const LEAFY_COLORS = {
 // cards: tấm lá riêng của loài (ảnh màu sẵn nên nhuộm trắng); bỏ trống = lá tròn/nhọn chung
 function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; branches: number; reach: number; crownR: number; flat: number; dark: boolean; cards?: SpeciesCards }) {
   const { add, rnd, finish } = makeKit({ ...LEAFY_COLORS, ...(o.cards ? { [o.cards]: "#ffffff" } : {}) } as Record<string, string>, o.seed);
+
   const r01 = () => rnd() + 0.5;
   const top = v(rnd() * 0.3, o.trunkH, rnd() * 0.3);
   add("bark", curveTube(v(0, 0, 0), v(rnd() * 0.3, o.trunkH * 0.5, rnd() * 0.3), top, o.trunkR, o.trunkR * 0.7, 6, 8), v(0, 0, 0), new THREE.Quaternion(), 0.06);
@@ -610,6 +611,66 @@ function buildStarfruit() {
         STARFRUIT_ANCHORS.push(c.clone().add(v(Math.sin(a) * R * 0.55, -R * 0.32 - r01() * 0.12, Math.cos(a) * R * 0.55)));
       }
     });
+  }
+  return finish();
+}
+
+// ─────────────────────────────── TÁO / CAM ───────────────────────────────
+// Cùng cách cây khế: thân ngắn tách cành, đầu mỗi cành 1 tầng lá rải tấm cành-lá (ảnh vẽ tay), pháp tuyến theo khối tán
+// chung để sáng tối mềm; không có lõi cầu (lõi cầu lộ ra thành cục xanh khi đứng gần). Quả là khối cầu dưới mép tầng.
+function buildOrchard(o: { seed: number; cards: "appleCards" | "orangeCards"; fruit: string; fruitR: number; forkH: number; arms: number; armLen: number; crownH: number; padR: number; fruits: number; trunkR: number; lowPads: boolean; fruitDrop: number }) {
+  const { add, rnd, finish } = makeKit({ bark: "#efe4d8", [o.cards]: "#ffffff", fruit: o.fruit, fruitStem: "#6b4a2a" }, o.seed);
+  const r01 = () => rnd() + 0.5;
+  const id = new THREE.Quaternion();
+  const O = v(0, 0, 0);
+  const fork = v(0.05, o.forkH, 0.02);
+  add("bark", curveTube(v(0, 0, 0), v(-0.08, o.forkH * 0.5, 0.04), fork, o.trunkR, o.trunkR * 0.7, 8, 8), O, id, 0.05);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + rnd() * 0.5;
+    add("bark", curveTube(v(Math.sin(a) * 0.1, 0.2, Math.cos(a) * 0.1), v(Math.sin(a) * 0.25, 0.05, Math.cos(a) * 0.25), v(Math.sin(a) * 0.42, 0.01, Math.cos(a) * 0.42), 0.08, 0.025, 4, 5), O, id, 0.05);
+  }
+  const pads: [THREE.Vector3, number, THREE.Vector3][] = [];
+  const a0 = rnd() * 2;
+  for (let k = 0; k < o.arms; k++) {
+    const a = a0 + (k / o.arms) * Math.PI * 2 + rnd() * 0.3;
+    const out = v(Math.sin(a), 0, Math.cos(a));
+    const tip = fork.clone().addScaledVector(out, o.armLen * (0.85 + r01() * 0.3)).add(v(0, (o.crownH - o.forkH) * (k % 2 ? 0.25 : 0.6) + rnd() * 0.15, 0));
+    add("bark", curveTube(fork, fork.clone().addScaledVector(out, o.armLen * 0.4).add(v(0, 0.35, 0)), tip, o.trunkR * 0.55, o.trunkR * 0.2, 6, 6), O, id, 0.05);
+    pads.push([tip.clone().add(v(0, 0.15, 0)), o.padR * (0.9 + r01() * 0.2), out]);
+    // tầng thấp chìa ra giữa cành (cam tán liền khối); táo để cụm tách bạch có khe như bảng
+    if (o.lowPads) pads.push([fork.clone().addScaledVector(out, o.armLen * 1.25).add(v(0, (o.crownH - o.forkH) * 0.25, 0)), o.padR * 0.75, out]);
+  }
+  const top = v(0, o.crownH, 0);
+  add("bark", curveTube(fork, v(0.04, (o.forkH + o.crownH) / 2, 0), top, 0.08, 0.03, 6, 6), O, id, 0.05);
+  pads.push([top.clone().add(v(0, 0.1, 0)), o.padR * 1.05, v(0, 0, 1)]);
+  // tâm & bán trục khối tán chung cho pháp tuyến
+  const C = v(0, (o.forkH + o.crownH) / 2 + 0.3, 0), CR = v(o.armLen * 2 + o.padR, (o.crownH - o.forkH) / 2 + o.padR, o.armLen * 2 + o.padR);
+  for (const [c, R] of pads) {
+    const n = Math.round(R * R * 170); // tấm nhỏ nên cần nhiều: cụm dày như bảng
+    for (let i = 0; i < n; i++) {
+      const u = v(rnd() * 2, rnd() * 2, rnd() * 2);
+      if (u.lengthSq() > 1) u.normalize().multiplyScalar(r01() * 0.9);
+      const at = c.clone().add(v(u.x * R * 1.05, Math.max(u.y, -0.35) * R * 0.85, u.z * R * 1.05)); // cụm vòm, đáy phẳng
+      const edge = Math.hypot(u.x, u.z);
+      const out = v(at.x - c.x, 0, at.z - c.z).normalize();
+      const face = v(0, 1, 0).addScaledVector(out, 0.3 + edge * 0.9).add(v(rnd() * 0.7, 0, rnd() * 0.7)).normalize();
+      if (edge > 0.8) face.y -= 0.2; // chúc nhẹ thôi: chúc nhiều thì tấm dựng đứng thành vệt sọc ở mép
+      const g = card(face.normalize(), R * (0.42 + r01() * 0.2), rnd() * 6.3);
+      const nv = v((at.x - C.x) / CR.x, (at.y - C.y) / CR.y, (at.z - C.z) / CR.z).normalize().add(at.clone().sub(c).normalize().multiplyScalar(1.2)).add(v(0, 0.4, 0)).normalize();
+      const nor = g.getAttribute("normal");
+      for (let k = 0; k < nor.count; k++) nor.setXYZ(k, nv.x, nv.y, nv.z);
+      add(o.cards, g, at, id, 0.14);
+    }
+  }
+  // quả treo dưới mép các tầng ngoài, nhiều độ cao; cuống ngắn nối lên lá
+  const ball = new THREE.SphereGeometry(o.fruitR, 10, 8);
+  for (let i = 0; i < o.fruits; i++) {
+    const [c, R, d] = pads[i % pads.length]!;
+    const a = Math.atan2(d.x, d.z) + rnd() * 5; // quả quanh cả cụm, không dồn 1 phía
+    // táo treo dưới cụm (fruitDrop lớn); cam lộ trên mặt tán dày (fruitDrop ~0)
+    const at = c.clone().add(v(Math.sin(a) * R * (0.88 + rnd() * 0.1), -R * o.fruitDrop + rnd() * R * 0.5, Math.cos(a) * R * (0.88 + rnd() * 0.1)));
+    add("fruit", ball.clone(), at, id, 0.03);
+    add("fruitStem", new THREE.CylinderGeometry(0.008, 0.008, 0.08, 4), at.clone().add(v(0, o.fruitR + 0.03, 0)), id, 0.02);
   }
   return finish();
 }
@@ -958,6 +1019,9 @@ const BUILDERS = {
   longan: () => buildLeafy({ seed: 83, trunkH: 1.4, trunkR: 0.24, branches: 5, reach: 2.4, crownR: 1.7, flat: 0.55, dark: true }),
   sau: () => buildLeafy({ seed: 97, trunkH: 4.2, trunkR: 0.22, branches: 3, reach: 1.2, crownR: 1.8, flat: 0.8, dark: false }),
   willow: buildWillow,
+  // cây ăn quả mua trong vườn (bảng .img2threejs/ref_apple.png, ref_orange.png)
+  apple: () => buildOrchard({ seed: 307, cards: "appleCards", fruit: "#d42a22", fruitR: 0.09, forkH: 1.1, arms: 5, armLen: 1.25, crownH: 3.0, padR: 0.8, fruits: 34, trunkR: 0.24, lowPads: false, fruitDrop: 0.45 }),
+  orange: () => buildOrchard({ seed: 311, cards: "orangeCards", fruit: "#f2911a", fruitR: 0.1, forkH: 1.35, arms: 6, armLen: 0.6, crownH: 3.0, padR: 0.78, fruits: 40, trunkR: 0.15, lowPads: false, fruitDrop: 0.1 }),
   // cây đặc trưng Hà Nội: bàng tán tầng xoè ngang, hoa sữa tán cao tròn, lộc vừng thân thấp toả rộng ven hồ
   bang: () => buildLeafy({ seed: 211, trunkH: 3.0, trunkR: 0.28, branches: 6, reach: 2.6, crownR: 1.6, flat: 0.38, dark: false, cards: "bangCards" }),
   hoasua: () => buildLeafy({ seed: 223, trunkH: 4.6, trunkR: 0.26, branches: 4, reach: 1.4, crownR: 2.2, flat: 0.95, dark: false, cards: "hoasuaCards" }),
@@ -996,6 +1060,8 @@ const TEX = {
   peachCards: "/textures/foliage/flower_peach.webp",
   kumquatCards: "/textures/foliage/kumquat_twig.webp",
   starfruitCards: "/textures/foliage/leaf_starfruit.webp",
+  appleCards: "/textures/foliage/leaf_apple.webp",
+  orangeCards: "/textures/foliage/leaf_orange.webp",
   bark: "/textures/bark/bark.webp",
   bangCards: "/textures/foliage/leaf_bang.webp",
   hoasuaCards: "/textures/foliage/leaf_hoasua.webp",
@@ -1077,7 +1143,8 @@ export function Tree({
   return (
     <group position={position} rotation-y={rotationY} scale={scale}>
       {geos.map(([p, g]) =>
-        p.endsWith("Cards") ? (
+        (p === "fruit" || p === "fruitStem") && (kind === "apple" || kind === "orange") && fruit < 1 ? null
+        : p.endsWith("Cards") ? (
           <Suspense key={p} fallback={null}>
             <CardsMesh g={g} part={p} castShadow={castShadow} />
           </Suspense>
@@ -1224,7 +1291,8 @@ export function StreetTrees({ instances, kind = "sau" }: StreetTreesProps) {
   );
 }
 
-const FLOWER_GEO = new THREE.IcosahedronGeometry(0.06, 0);
+// hoa khế thật nhỏ li ti mọc chùm: hạt tròn nhỏ, nhiều hạt/chùm (khối 20 mặt to cũ trông như cục đá tím)
+const FLOWER_GEO = new THREE.SphereGeometry(0.022, 6, 4);
 // Quả = ảnh vẽ tay (quả + cuống + 2 lá) dán 2 tấm bắt chéo có chiếu sáng; 2 ảnh riêng quả xanh / quả chín vàng
 let fruitTex: THREE.Texture | undefined, greenTex: THREE.Texture | undefined;
 const loadTex = (url: string) => new THREE.TextureLoader().load(url, (t) => (t.colorSpace = THREE.SRGBColorSpace));
@@ -1248,11 +1316,11 @@ function StarfruitFruits({ progress, count }: { progress: number; count: number 
     if (flowering) {
       // chùm 4 bông nhỏ quanh mỗi chỗ đậu
       if (!n) return g;
-      const m = new THREE.InstancedMesh(FLOWER_GEO, new THREE.MeshStandardMaterial({ roughness: 0.55, color: PINK }), n * 4);
+      const m = new THREE.InstancedMesh(FLOWER_GEO, new THREE.MeshStandardMaterial({ roughness: 0.55, color: PINK }), n * 7);
       const mat = new THREE.Matrix4();
       for (let i = 0; i < n; i++)
-        for (let k = 0; k < 4; k++)
-          m.setMatrixAt(i * 4 + k, mat.makeTranslation(STARFRUIT_ANCHORS[i]!.clone().add(new THREE.Vector3(Math.cos(k * 1.6) * 0.06, -0.02 * k, Math.sin(k * 1.6) * 0.06))));
+        for (let k = 0; k < 7; k++)
+          m.setMatrixAt(i * 7 + k, mat.makeTranslation(STARFRUIT_ANCHORS[i]!.clone().add(new THREE.Vector3(Math.cos(k * 2.4) * 0.05, -0.025 * (k % 3), Math.sin(k * 2.4) * 0.05))));
       g.add(m);
       return g;
     }

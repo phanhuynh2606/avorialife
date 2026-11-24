@@ -5,6 +5,7 @@ import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS } from "@avoria/game
 import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
+import { unlocksBetween } from "./UnlockCard";
 
 type TutorialQuest = DailyQuestResponse["tutorial"][number];
 type DialogKey = keyof typeof TUTORIAL_DIALOG;
@@ -35,7 +36,12 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
   const close = () => { finishIntro(); onClose(); };
   const who = key === "letter" ? "Thư của Bà Tư" : key === "tut_sell" ? "Anh Tín" : "Bà Tư";
   const doneLine = code === "tut_sell" ? "Hàng đẹp quá! Nhận thưởng rồi tiếp tục làm giàu nha." : "Giỏi lắm con! Nhận thưởng rồi mình làm bước tiếp theo.";
-  const lines: readonly string[] = quest.claimable && key !== "letter" && key !== "gate" && key !== "levelup" ? [doneLine] : TUTORIAL_DIALOG[key];
+  const next3 = unlocksBetween(level, level + 1).items.map((i) => i.label).join(", ");
+  const lines: readonly string[] =
+    quest.claimable && key !== "letter" && key !== "gate" && key !== "levelup"
+      ? code === "tut_eat_city" ? [...TUTORIAL_DIALOG.graduate, doneLine] : [doneLine]
+      : key === "levelup" && next3 ? [`${TUTORIAL_DIALOG.levelup[0]} Lên cấp ${level + 1} sẽ mở: ${next3}.`]
+      : TUTORIAL_DIALOG[key];
   function next() {
     if (line + 1 < lines.length) return setLine(line + 1);
     if (step + 1 < steps.length) { setStep(step + 1); setLine(0); return; }

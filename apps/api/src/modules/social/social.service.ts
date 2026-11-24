@@ -280,6 +280,11 @@ export class SocialService {
         where: { playerId: other.id },
         select: { id: true, itemCode: true, x: true, z: true, rot: true },
       }),
+      // chó canh của chủ vườn: khách thấy cũi, chó còn no thì chạy ra sủa
+      guardDog: await this.prisma.guardDog.findUnique({
+        where: { playerId: other.id },
+        select: { tier: true, fedUntil: true },
+      }),
     };
   }
 

@@ -4,9 +4,7 @@ import { CARE_CONFIG, CROPS_CONFIG, dryHarvestDue } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { Sheet } from "./ui";
 import { useEscape } from "../hooks/use-escape";
-import { GiCheckMark } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
@@ -86,7 +84,10 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
       <button type="button" className="gp-x" onClick={onClose} aria-label="Đóng">✕</button>
       <div className="gp-head">
         <span className="gp-crop">
-          {plot.status === "WITHERED" ? "🥀" : plot.cropKey ? <ItemIcon code={plot.cropKey} size={42} /> : "🟫"}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {plot.status === "WITHERED" ? <img src="/icons/care/withered.webp" alt="" width={42} height={42} /> : plot.cropKey ? <ItemIcon code={plot.cropKey} size={42} /> :
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/icons/care/sow.webp" alt="" width={42} height={42} />}
         </span>
         <div>
           <div className="gp-name">{crop?.name ?? "Chưa trồng gì"}</div>
@@ -102,28 +103,26 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
       {plot.status === "GROWING" && (
         <div className="gp-flags">
           <span className={plot.hasWater ? "ok" : "bad"}>
-            {plot.hasWater ? <GiCheckMark aria-hidden /> : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src="/icons/actions/radial_water.webp" alt="" width={14} height={14} />
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={plot.hasWater ? "/icons/care/moist.webp" : "/icons/care/dry.webp"} alt="" width={20} height={20} />
             {plot.hasWater ? "Đất ẩm" : "Khô"}
           </span>
           {plot.hasBug && (
             <span className="bad">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/actions/incident_pest.webp" alt="" width={14} height={14} /> Có sâu
+              <img src="/icons/care/pest.webp" alt="" width={20} height={20} /> Có sâu
             </span>
           )}
           {plot.hasWeed && (
             <span className="bad">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/actions/incident_weed.webp" alt="" width={14} height={14} /> Có cỏ
+              <img src="/icons/care/weed.webp" alt="" width={20} height={20} /> Có cỏ
             </span>
           )}
           {plot.fertilized && (
             <span className="ok">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/actions/radial_fertilize.webp" alt="" width={14} height={14} /> Đã bón
+              <img src="/icons/care/fertilizer.webp" alt="" width={20} height={20} /> Đã bón
             </span>
           )}
         </div>
@@ -147,22 +146,22 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
       ) : <div className="gp-empty">Túi chưa có hạt giống, ghé Chú Sáu ngoài ngõ mua nhé!</div>)}
       {plot.status === "GROWING" && (!plot.hasWater || plot.hasBug || plot.hasWeed || (!visitUsername && !plot.fertilized && fertilizers.length > 0)) && (
         <div className="gp-acts">
-          {!plot.hasWater && <GpAct icon="/icons/actions/radial_water.webp" label="Tưới" warn onClick={() => act("care", { action: "WATER" }, { hasWater: true })} />}
-          {plot.hasBug && <GpAct icon="/icons/actions/radial_pesticide.webp" label="Bắt sâu" warn onClick={() => act("care", { action: "CURE_BUG" }, { hasBug: false })} />}
-          {plot.hasWeed && <GpAct icon="/icons/actions/radial_shears.webp" label="Làm cỏ" warn onClick={() => act("care", { action: "WEED" }, { hasWeed: false })} />}
-          {!visitUsername && !plot.fertilized && fertilizers.slice(0, 1).map((item) => <GpAct key={item.code} icon="/icons/actions/radial_fertilize.webp" label={`Bón (${item.quantity})`} onClick={() => act("fertilize", { fertilizerCode: item.code }, { fertilized: true })} />)}
+          {!plot.hasWater && <GpAct icon="/icons/care/water.webp" label="Tưới" warn onClick={() => act("care", { action: "WATER" }, { hasWater: true })} />}
+          {plot.hasBug && <GpAct icon="/icons/care/pesticide.webp" label="Bắt sâu" warn onClick={() => act("care", { action: "CURE_BUG" }, { hasBug: false })} />}
+          {plot.hasWeed && <GpAct icon="/icons/care/shears.webp" label="Làm cỏ" warn onClick={() => act("care", { action: "WEED" }, { hasWeed: false })} />}
+          {!visitUsername && !plot.fertilized && fertilizers.slice(0, 1).map((item) => <GpAct key={item.code} icon="/icons/care/fertilizer.webp" label={`Bón (${item.quantity})`} onClick={() => act("fertilize", { fertilizerCode: item.code }, { fertilized: true })} />)}
         </div>
       )}
       {!visitUsername && plot.status === "READY" && (
         <button type="button" className="gp-big" onClick={() => act("harvest", {}, EMPTY)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/actions/radial_harvest.webp" alt="" width={20} height={20} /> Thu hoạch
+          <img src="/icons/care/harvest.webp" alt="" width={26} height={26} /> Thu hoạch
         </button>
       )}
       {!visitUsername && plot.status === "WITHERED" && (
         <button type="button" className="gp-big dull" onClick={() => act("clear", {}, EMPTY)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/actions/tool_shovel.webp" alt="" width={20} height={20} /> Dọn cây héo
+          <img src="/icons/care/shovel.webp" alt="" width={26} height={26} /> Dọn cây héo
         </button>
       )}
     </section>
@@ -175,7 +174,7 @@ function GpAct({ icon, label, onClick, warn }: { icon: string; label: string; on
     <button type="button" className={`gp-act${warn ? " warn" : ""}`} onClick={onClick}>
       <span className="ic">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={icon} alt="" width={24} height={24} draggable={false} />
+        <img src={icon} alt="" width={36} height={36} draggable={false} />
       </span>
       <span>{label}</span>
     </button>
@@ -185,6 +184,7 @@ function GpAct({ icon, label, onClick, warn }: { icon: string; label: string; on
 
 interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void>; onError: (message: string) => void; onWalk?: (run: () => void) => void; canDig?: boolean }
 export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, canDig }: TreePanelProps) {
+  useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   // hái chạy nền như ô đất: đóng bảng ngay, lỗi thì trang báo
@@ -206,8 +206,38 @@ export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, c
       .finally(() => void onChanged().catch(() => undefined));
   }
   const ripe = tree.owned && tree.readyAt !== null && Date.parse(tree.readyAt) <= now + offset;
-  return <Sheet title={tree.name} onClose={onClose}>
-    {!tree.owned ? <p>Bạn chưa sở hữu cây này.</p> : ripe ? <button className="btn btn-primary" onClick={harvest}>Hái quả</button> : <p>Quả chín sau: {remaining(tree.readyAt, offset, now)}</p>}
-    {canDig && <button className="btn" onClick={dig}>⛏ Đào gốc khế (theo sổ tay ông Hai)</button>}
-  </Sheet>;
+  // cùng kiểu thẻ nổi với ô đất; cây không có toạ độ màn hình nên đặt giữa màn
+  const due = tree.readyAt ? Date.parse(tree.readyAt) : 0;
+  const pct = tree.owned && due ? Math.min(100, Math.max(0, 100 - ((due - now - offset) / (tree.cycleSeconds * 1000)) * 100)) : 0;
+  const product = (tree as TreeView & { productCode?: string }).productCode;
+  return <>
+    <div style={{ position: "fixed", inset: 0, zIndex: 19 }} onClick={onClose} />
+    <section className="gp" role="dialog" aria-label={tree.name} style={{ left: "50%", top: "40%", translate: "-50% -50%" }}>
+      <div className="gp-ribbon">{tree.name}</div>
+      <button type="button" className="gp-x" onClick={onClose} aria-label="Đóng">✕</button>
+      <div className="gp-head">
+        <span className="gp-crop">{product ? <ItemIcon code={product} size={42} /> : "🌳"}</span>
+        <div>
+          <div className="gp-name">{tree.name}</div>
+          <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? "Chưa trồng" : ripe ? "Chín rồi!" : "Đang ra quả"}</div>
+        </div>
+      </div>
+      {tree.owned && !ripe && (
+        <div className="gp-bar"><i style={{ width: `${pct}%` }} /><span>⏳ {remaining(tree.readyAt, offset, now)}</span></div>
+      )}
+      {!tree.owned && <div className="gp-empty">Mua cây giống ở Điện thoại → Nhà & Vườn.</div>}
+      {ripe && (
+        <button type="button" className="gp-big" onClick={harvest}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/care/harvest.webp" alt="" width={26} height={26} /> Hái quả
+        </button>
+      )}
+      {canDig && (
+        <button type="button" className="gp-big dull" onClick={dig}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/care/shovel.webp" alt="" width={26} height={26} /> Đào gốc khế
+        </button>
+      )}
+    </section>
+  </>;
 }

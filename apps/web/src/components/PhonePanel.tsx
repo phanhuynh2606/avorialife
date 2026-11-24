@@ -12,11 +12,11 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { CityMap2D, POI_IMAGES, fitWidthZoom, formatWalkBikeEta } from "./CityPoiNav";
-import { Icon } from "./icons";
+import { GiHouse, Icon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 
 export type PhoneApp =
-  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events";
+  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events" | "home";
 
 type AppSpec = {
   id: PhoneApp;
@@ -49,6 +49,12 @@ const HOME_APPS: AppSpec[] = [
     icon: () => <Icon.appEvents />,
     tone: "ph-t-purple",
     label: "Sự Kiện",
+  },
+  {
+    id: "home",
+    icon: () => <GiHouse />,
+    tone: "ph-t-green",
+    label: "Nhà & Vườn",
   },
 ];
 

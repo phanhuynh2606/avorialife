@@ -63,7 +63,7 @@ export function GuardDogCard({
             {a === "buy"
               ? "Nhận nuôi (300 Xu · Lv 9)"
               : a === "feed"
-                ? "Mua cơm chó (20 Xu / 24h)"
+                ? "Cho ăn (20 Xu / 24h)"
                 : "Nâng bậc (3.000 Xu · Lv 19)"}
           </button>
         ))}
@@ -76,22 +76,28 @@ export function GuardDogCard({
 export function VetPanel({
   onClose,
   onChanged,
+  atClinic = true,
+  onDogLoaded,
 }: {
   onClose: () => void;
   onChanged: () => void;
+  atClinic?: boolean;
+  onDogLoaded?: (dog: DogView) => void;
 }) {
   const [dog, setDog] = useState<DogView | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setDog(await api<DogView>(ApiRoutes.SOCIAL.DOG));
+      const next = await api<DogView>(ApiRoutes.SOCIAL.DOG);
+      setDog(next);
+      onDogLoaded?.(next);
       setLoadError(false);
     } catch (e) {
       setLoadError(true);
       throw e;
     }
-  }, []);
+  }, [onDogLoaded]);
 
   useEffect(() => {
     void load().catch(() => undefined);
@@ -100,11 +106,11 @@ export function VetPanel({
   const { busy, error, act } = usePanelAction(load, onChanged);
 
   return (
-    <GamePanel title="Phòng khám Thú Y — Bác sĩ Tâm" icon={<span>🩺</span>} onClose={onClose}>
+    <GamePanel title={atClinic ? "Phòng khám Thú Y — Bác sĩ Tâm" : "Cũi chó giữ nhà"} icon={<span>{atClinic ? "🩺" : "🐕"}</span>} onClose={onClose}>
       <div className="gpn-qlist">
         {loadError && (
           <div className="gpn-err">
-            Không tải được dữ liệu Thú Y.{" "}
+            Không tải được dữ liệu chó giữ nhà.{" "}
             <button
               className="gpn-btn sm"
               onClick={() => void load().catch(() => undefined)}
@@ -119,7 +125,7 @@ export function VetPanel({
           <GuardDogCard
             dog={dog}
             busy={busy}
-            atClinic
+            atClinic={atClinic}
             onAction={(a) => void act(`${ApiRoutes.SOCIAL.DOG}/${a}`)}
           />
         ) : (

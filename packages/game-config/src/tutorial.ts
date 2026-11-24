@@ -2,12 +2,18 @@
 export const TUTORIAL_DIALOG = {
   letter: ["Con à, ông nội để lại cho con căn nhà với mảnh vườn. Cây khế vẫn còn đó.", "Về đi con. — Bà Tư"],
   gate: ["Trời đất, lớn quá bà nhận không ra! Vườn ông con bỏ lâu rồi, mà đất còn tốt lắm."],
-  tut_plant: ["Bà để sẵn mấy hạt lúa mì trong túi con đó. Bấm vào ô đất, chọn hạt mà gieo."],
+  tut_plant: ["Bấm mặt đất (hoặc W A S D) để đi, kéo chuột để xoay camera. Lại gần ô đất bấm phím E cũng được.", "Bà để sẵn mấy hạt lúa mì trong túi con đó. Bấm vào ô đất, chọn hạt mà gieo."],
   tut_care: ["Một ô thì ăn thua gì con. Gieo kín mấy ô kia đi, lúa mì chín nhanh lắm, khỏi tưới.", "Cây trồng lâu ngày mới khô đất, lúc đó bấm vào ô mà tưới."],
   wait: ["Hồi đó ông con trồng gì cũng chia cho cả xóm. Thôi, gieo nốt mấy ô kia đi, đứng chờ chi cho mỏi."],
   tut_harvest: ["Chín rồi đó! Gặt đi con.", "Mỗi lần gặt là thêm kinh nghiệm."],
   tut_sell: ["Alo, Tín thu mua đây. Có lúa hả?", "Bán bao nhiêu anh lấy bấy nhiêu, trả tiền liền."],
-  levelup: ["Lên cấp 2! Mở khóa tiếp theo ở cấp 3: Bảng đơn hàng, thêm 2 ô đất."],
+  // Câu mở khoá cấp sau ghép từ LEVEL_MILESTONES lúc hiện (TutorialOverlay), không viết cứng
+  levelup: ["Lên cấp 2 rồi đó con!"],
+  // Nói sau khi xong bước tân thủ cuối, trước nút nhận thưởng
+  graduate: [
+    "Mỗi việc trong vườn tốn chút Thể lực (thanh ⚡ góc trên). Hết thì nghỉ một lát hoặc ăn gì đó cho lại sức.",
+    "Mỗi ngày bấm nút Nhiệm vụ để làm việc ngày lấy Xu. Bấm M mở Bản đồ để ra phố, ghé tiệm, gặp hàng xóm.",
+  ],
   tut_eat_city: ["Làm nãy giờ đói rồi phải không? Lên cấp rồi đó, ghé Chú Sáu mua hạt cà rốt trồng, chín thì mở túi ăn sống một củ cho lại sức.", "Còn khỏe re thì làm thêm việc vườn cho mỏi đã, no quá ăn không vô đâu con."],
 } as const;
 

@@ -208,7 +208,7 @@ export function BatchBar({
                       </button>
                     ))
                   ) : (
-                    <div className="gp-empty">Túi chưa có hạt giống</div>
+                    <div className="gp-empty" style={{ gridColumn: "1 / -1" }}>Túi chưa có hạt giống, ghé Chú Sáu mua nhé!</div>
                   )}
                 </div>
               )}

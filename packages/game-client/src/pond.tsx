@@ -5,7 +5,9 @@
 // - phản chiếu trộn theo Fresnel (Schlick, nâng nền cho nét tranh vẽ): mức Trung/Cao là gương thật (reflector, nửa độ phân
 //   giải, méo theo sóng); mức Thấp chỉ ánh màu trời. Không làm khúc xạ màn hình: đáy là màu theo độ sâu, không lấy ảnh cảnh.
 import { useDispose } from "./hooks/use-dispose";
-import { useMemo } from "react";
+import { LIVESTOCK_CONFIG } from "@avoria/game-config";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import {
   attribute,
@@ -29,6 +31,8 @@ import {
   vec3,
 } from "three/tsl";
 import { FARM, POND_LEVEL, pondFloor } from "./farm";
+import type { GameBridge } from "./bridge";
+import { POND_FISH_LAYER, PondFishSchool } from "./PondFishSchool";
 
 const SPAN = 13; // lưới phủ trọn ao (bán kính ~5,9 m), ô 0,25 m đủ mịn cho độ sâu ven bờ
 // [kx, kz (rad/m), biên độ (m), tốc độ góc (rad/s)]: 3 hướng gió lệch nhau để không ra sọc đều
@@ -50,8 +54,33 @@ function geometry() {
   return g;
 }
 
-export function PondWater({ reflect, night }: { reflect: boolean; night: number }) {
+interface PondWaterProps {
+  reflect: boolean;
+  night: number;
+  bridge?: GameBridge;
+  previewFish?: number;
+}
+
+export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWaterProps) {
   const geo = useMemo(geometry, []);
+  const camera = useThree((state) => state.camera);
+  const [pond, setPond] = useState({ count: 0, interactive: false });
+  const hovering = useRef(false);
+  const clearHover = () => {
+    if (!hovering.current) return;
+    hovering.current = false;
+    document.body.style.cursor = "";
+  };
+
+  useEffect(() => bridge?.onCommand((command) => {
+    if (command.type !== "setBarns") return;
+    const fish = command.barns.find((barn) => barn.type === "FISH");
+    const count = command.visit ? 0 : fish?.animals.length ?? 0;
+    const interactive = !command.visit && (fish !== undefined || command.level >= LIVESTOCK_CONFIG.FISH.unlockLevel);
+    setPond((before) => before.count === count && before.interactive === interactive ? before : { count, interactive });
+  }), [bridge]);
+  useEffect(() => clearHover, [pond.interactive]);
+
   const sky = useMemo(() => uniform(new THREE.Color()), []);
   // màu trời ánh lên mặt nước khi không có gương: xanh nhạt ban ngày, gần đen lúc tối
   sky.value.set("#a9c9dc").lerp(new THREE.Color("#0b1220"), night);
@@ -94,10 +123,38 @@ export function PondWater({ reflect, night }: { reflect: boolean; night: number 
     });
   useDispose(geo, (geo) => geo.dispose());
   const [x, , z] = FARM.pond;
+  const count = bridge ? pond.count : previewFish;
+  const hasFish = count > 0;
+  useLayoutEffect(() => {
+    if (!hasFish) return;
+    const enabled = camera.layers.isEnabled(POND_FISH_LAYER);
+    camera.layers.enable(POND_FISH_LAYER);
+    // Cá nằm dưới nước, camera phản chiếu chỉ cần vẽ phần trên mặt ao.
+    mirror?.reflector.getVirtualCamera(camera).layers.disable(POND_FISH_LAYER);
+    return () => { if (!enabled) camera.layers.disable(POND_FISH_LAYER); };
+  }, [camera, hasFish, mirror]);
+  const interact = bridge && pond.interactive;
   return (
     <group position={[x, POND_LEVEL, z]}>
       {mirror && <primitive object={mirror.target} rotation-x={-Math.PI / 2} />}
-      <mesh geometry={geo} material={mat} renderOrder={1} />
+      <mesh
+        geometry={geo}
+        material={mat}
+        renderOrder={1}
+        onPointerMove={interact ? (event) => {
+          if (pondFloor(event.point.x, event.point.z) >= POND_LEVEL) return clearHover();
+          hovering.current = true;
+          document.body.style.cursor = "pointer";
+        } : undefined}
+        onPointerOut={interact ? clearHover : undefined}
+        onClick={interact ? (event) => {
+          if (pondFloor(event.point.x, event.point.z) >= POND_LEVEL) return;
+          event.stopPropagation();
+          clearHover();
+          bridge.emit({ type: "openBarn", barn: "FISH" });
+        } : undefined}
+      />
+      {hasFish && <PondFishSchool count={count} night={night} />}
     </group>
   );
 }

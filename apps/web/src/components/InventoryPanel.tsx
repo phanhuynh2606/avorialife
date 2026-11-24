@@ -16,7 +16,8 @@ export type InvItem = {
   type: string;
   quantity: number;
 };
-export type InventoryData = { bag: { capacity: number; items: InvItem[] } };
+type Storage = { capacity: number; items: InvItem[] };
+export type InventoryData = { bag: Storage; chest?: Storage };
 
 interface InventoryPanelProps {
   onClose: () => void;
@@ -62,6 +63,7 @@ export function InventoryPanel({
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const [tab, setTab] = useState<"bag" | "chest">("bag");
 
   const load = useCallback(async () => {
     if (mockData) return;
@@ -77,7 +79,7 @@ export function InventoryPanel({
   const grouped = useMemo(() => {
     if (!inv) return [];
     const map = new Map<GroupKey, InvItem[]>();
-    for (const it of inv.bag.items) {
+    for (const it of (tab === "chest" ? inv.chest?.items : inv.bag.items) ?? []) {
       if (it.quantity <= 0) continue;
       const g = groupOf(it);
       const list = map.get(g) ?? [];
@@ -85,7 +87,7 @@ export function InventoryPanel({
       map.set(g, list);
     }
     return GROUPS.map((g) => ({ ...g, items: map.get(g.key) ?? [] })).filter((g) => g.items.length > 0);
-  }, [inv]);
+  }, [inv, tab]);
 
   async function eat(item: InvItem) {
     if (busyRef.current) return;
@@ -118,8 +120,46 @@ export function InventoryPanel({
   }
 
   const rawGain = selected ? FOOD_CONFIG.raw[selected.code] : undefined;
+  const chestCap = inv?.chest?.capacity ?? 0;
+
+  // Cất/lấy cả chồng sang ô trống đầu tiên của bên kia (server gộp nếu trùng món)
+  async function move(item: InvItem, from: "INVENTORY" | "CHEST") {
+    if (busyRef.current || !inv) return;
+    const to = from === "INVENTORY" ? "CHEST" : "INVENTORY";
+    const dest = to === "CHEST" ? inv.chest! : inv.bag;
+    const same = dest.items.find((i) => i.code === item.code);
+    let slot = same?.slot ?? 0;
+    if (!same) while (dest.items.some((i) => i.slot === slot)) slot++;
+    if (slot >= dest.capacity) return setError(to === "CHEST" ? "Nhà kho đã đầy." : "Túi đã đầy.");
+    busyRef.current = true; setBusy(true); setError(null);
+    try {
+      await api("v1/inventory/move", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ sourceStorage: from, sourceSlot: item.slot, targetStorage: to, targetSlot: slot }),
+      });
+      setSelected(null);
+      await load();
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Không chuyển được đồ.");
+    } finally { busyRef.current = false; setBusy(false); }
+  }
 
   function renderFooter() {
+    if (tab === "chest") {
+      if (!selected) return chestCap ? <div className="gpn-foot-hint">Chọn món trong Nhà kho để lấy ra túi.</div> : null;
+      return <DetailBar icon={<ItemIcon code={selected.code} type={selected.type} size={44} />} name={selected.name} meta={`Trong kho: ${selected.quantity}`}
+        actionLabel="Lấy ra túi" actionDisabled={busy} onAction={() => void move(selected, "CHEST")} />;
+    }
+    if (selected && chestCap) {
+      // còn kho thì món nào trong túi cũng cất được; thao tác riêng theo loại vẫn ở dòng dưới
+      return <>{renderBagFooter()}<button type="button" className="gpn-btn sm alt" disabled={busy} onClick={() => void move(selected, "INVENTORY")}>Cất vào Nhà kho</button></>;
+    }
+    return renderBagFooter();
+  }
+
+  function renderBagFooter() {
     if (!selected) {
       return <div className="gpn-foot-hint">Chọn một vật phẩm trong túi để xem chi tiết hoặc thao tác.</div>;
     }
@@ -208,10 +248,14 @@ export function InventoryPanel({
       onClose={onClose}
       tabs={
         inv
-          ? [{ id: "bag", label: `Sức chứa ${inv.bag.items.length}/${inv.bag.capacity}` }]
+          ? [
+              { id: "bag", label: `Túi ${inv.bag.items.length}/${inv.bag.capacity}` },
+              { id: "chest", label: chestCap ? `Nhà kho ${inv.chest!.items.length}/${chestCap}` : "Nhà kho 🔒" },
+            ]
           : undefined
       }
-      tab="bag"
+      tab={tab}
+      onTab={(id) => { setTab(id as "bag" | "chest"); setSelected(null); }}
       footer={renderFooter()}
     >
       {error && (
@@ -220,7 +264,7 @@ export function InventoryPanel({
         </div>
       )}
       {!inv && !error && <div className="gpn-empty">Đang mở túi…</div>}
-      {inv && grouped.length === 0 && <div className="gpn-empty">Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!</div>}
+      {inv && grouped.length === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho: nâng nhà lên cấp 2 ở Điện thoại → Nhà & Vườn.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
       {inv && grouped.length > 0 && (
         <div className="gpn-groups">
           {grouped.map((g) => (

@@ -269,6 +269,8 @@ export const pondFloor = (x: number, z: number) => {
 export const FARM = {
   house: [-10, 0, -12] as [number, number, number],
   tree: [-18.3, 0, -8.6] as [number, number, number],
+  // cây táo/cam mua ở bảng Nhà & Vườn: dãy trái vườn, tránh bụi tre và ao
+  orchard: { tree_apple: [-18.8, 0, -1.5], tree_orange: [-19.3, 0, 9.5] } as Record<string, [number, number, number]>,
   pond: [-10.5, 0, 8.5] as [number, number, number],
   coop: [15, 0, 6] as [number, number, number],
   // khu chăn nuôi gom ở góc phải trước cùng chuồng gà: chuồng bò sát rào ngoài, quay cửa vào trong (xoay π);
@@ -499,9 +501,23 @@ function build(unlocked: number, houseLevel: number) {
   ] as const) {
     const w = x1 - x0;
     if (w < 0.8) continue;
-    add("bush", box(w, 0.22, 0.9), [(x0 + x1) / 2, 0.11, -PATH - 0.6], E(0, 0, 0), 0.08);
-    for (let i = 0; i < w * 3; i++)
-      add((["flowerW", "flowerP", "flowerY"] as const)[i % 3]!, new THREE.SphereGeometry(0.07, 6, 4), [x0 + (rnd() * 0.5 + 0.5) * w, 0.27, -PATH - 0.6 + rnd() * 0.4], E(0, 0, 0), 0.1);
+    // luống đất viền gạch thấp, trên là khóm lá + hoa 5 cánh có thân (bi tròn nằm trên tấm phẳng cũ trông như sỏi màu)
+    add("soil", box(w, 0.12, 0.9), [(x0 + x1) / 2, 0.06, -PATH - 0.6], E(0, 0, 0), 0.04);
+    for (const dz of [-0.47, 0.47]) add("stone", box(w + 0.1, 0.16, 0.08), [(x0 + x1) / 2, 0.08, -PATH - 0.6 + dz], E(0, 0, 0), 0.03);
+    for (let i = 0; i < w * 4; i++) {
+      const x = x0 + 0.1 + (rnd() + 0.5) * (w - 0.2), z = -PATH - 0.6 + rnd() * 0.6;
+      add("bush", new THREE.SphereGeometry(0.13 + Math.abs(rnd()) * 0.06, 7, 5).scale(1, 0.55, 1), [x, 0.15, z], E(0, rnd() * 3, 0), 0.1);
+    }
+    for (let i = 0; i < w * 3; i++) {
+      const x = x0 + 0.1 + (rnd() + 0.5) * (w - 0.2), z = -PATH - 0.6 + rnd() * 0.6, h = 0.3 + Math.abs(rnd()) * 0.15;
+      const col = (["flowerW", "flowerP", "flowerY"] as const)[i % 3]!;
+      add("leaf", new THREE.CylinderGeometry(0.008, 0.01, h, 4), [x, 0.12 + h / 2, z], E(0, 0, 0), 0.02);
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        add(col, new THREE.SphereGeometry(0.035, 6, 4).scale(1.4, 0.35, 0.8), [x + Math.cos(a) * 0.035, 0.12 + h, z + Math.sin(a) * 0.035], E(0, -a, 0), 0.01);
+      }
+      add("flowerY", new THREE.SphereGeometry(0.018, 6, 4), [x, 0.13 + h, z], E(0, 0, 0), 0.01);
+    }
   }
 
   // ── Ao làng: mép lượn tự nhiên, bờ đất, đá chỉ vài cụm, khóm sậy, sen nở, cầu ao ván gỗ từ bờ ra nước, chum sành

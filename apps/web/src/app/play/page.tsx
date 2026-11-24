@@ -4,25 +4,27 @@ import { BatchBar } from "../../components/BatchBar";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type VehicleKind } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type BarnType, type VehicleKind } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
-import { VetPanel } from "../../components/VetPanel";
+import { VetPanel, type DogView } from "../../components/VetPanel";
 import { DecorBar } from "../../components/DecorBar";
 import { MinigamePanel } from "../../components/minigame/MinigamePanel";
 import { CityPoiSheet } from "../../components/play/CityPoiSheet";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
+import { HomeSheet } from "../../components/play/HomeSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
 import { useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
-import type { MinigameVenue, TableView } from "@avoria/contracts";
+import { ApiRoutes, type MinigameVenue, type TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
@@ -32,7 +34,7 @@ import { GiftPanel } from "../../components/GiftPanel";
 import { QuestPanel } from "../../components/QuestPanel";
 import { FriendsPanel, type VisitFarmData } from "../../components/FriendsPanel";
 import { OrdersPanel } from "../../components/OrdersPanel";
-import { BarnPanel } from "../../components/BarnPanel";
+import { BarnPanel, type BarnView } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
@@ -66,6 +68,9 @@ export default function PlayPage() {
   const router = useRouter();
   const bridge = useMemo(createGameBridge, []);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
+  const [paused3d, setPaused3d] = useState(false);
+  useEffect(() => onPause3d(setPaused3d), []);
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [inventory, setInventory] = useState(false);
@@ -81,7 +86,7 @@ export default function PlayPage() {
   const [marketOpen, setMarketOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
-  const [barnOpen, setBarnOpen] = useState<"CHICKEN" | "COW" | "PIG" | null>(null);
+  const [barnOpen, setBarnOpen] = useState<BarnType | null>(null);
   const [guest, setGuest] = useState(false);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
@@ -90,7 +95,7 @@ export default function PlayPage() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
-  const [vetOpen, setVetOpen] = useState(false);
+  const [vetOpen, setVetOpen] = useState<"clinic" | "farm" | null>(null);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   const [mgTable, setMgTable] = useState<TableView | null>(null);
@@ -100,6 +105,7 @@ export default function PlayPage() {
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
   const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
   const [hasDog, setHasDog] = useState(false);
+  const [dog, setDog] = useState<DogView | null>(null);
   const serverInCityRef = useRef(false);
   useEffect(() => {
     if (!toast) return;
@@ -112,6 +118,7 @@ export default function PlayPage() {
   // Nhân vật + màu cho cảnh; chỉ cập nhật khi đổi để không dựng lại nhân vật mỗi phút
   const [look, setLook] = useState<CharacterLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
+  const [homeOpen, setHomeOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -144,6 +151,30 @@ export default function PlayPage() {
 
   // Mở trang (hoặc F5) thì access token trong bộ nhớ đã mất: lấy lại bằng cookie refresh.
   // shortcut: chưa có phiên thì vào xem cảnh 3D dạng khách (không HUD), bỏ khi mở chơi thật — trả lại router.replace("/login").
+  // Chuồng trong cảnh theo dữ liệu thật: tải lại mỗi khi vườn đổi (mua/cho ăn/nâng chuồng đều gọi refreshAll → farm mới)
+  const level = profile?.level;
+  useEffect(() => {
+    if (!hasDog) return;
+    let active = true;
+    api<DogView>(ApiRoutes.SOCIAL.DOG)
+      .then((result) => { if (active) setDog((prev) => prev ?? result); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [hasDog]);
+  useEffect(() => {
+    if (!level) return;
+    if (visiting) {
+      // chưa có API xem chuồng nhà bạn: vẽ đủ 3 chuồng bậc 1 trống như trước
+      bridge.send({ type: "setBarns", level, visit: true, barns: ["CHICKEN", "COW", "PIG"].map((type) => ({ type, tier: 1, animals: [] })) });
+      return;
+    }
+    let active = true;
+    api<BarnView[]>("v1/livestock/barns")
+      .then((all) => { if (active) bridge.send({ type: "setBarns", level, visit: false, barns: all.map((b) => ({ type: b.type, tier: b.tier, animals: b.animals.map((a) => a.species) })) }); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [bridge, level, visiting, farm]);
+
   const refreshAll = useCallback(async () => {
     await Promise.all([refreshFarm(), load(), refreshBadges(), refreshVisit()]);
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
@@ -210,7 +241,7 @@ export default function PlayPage() {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setVetOpen(false); setCityPoi(null);
+    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const patchBalance = useCallback((deltaGold: number, deltaGems = 0) => {
@@ -287,7 +318,7 @@ export default function PlayPage() {
       if (only === POI_SERVICE.SEED_SHOP) { setNpc("sau"); return; }
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
       if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
-      if (only === POI_SERVICE.VET) { setVetOpen(true); return; }
+      if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
       if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) { setMgVenue(event.code); return; }
       if (services.length) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
@@ -315,6 +346,10 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals(); setBarnOpen(event.barn);
     }
+    if (event.type === "openKennel" && !visitingRef.current) {
+      closeModals();
+      setVetOpen("farm");
+    }
     if (event.type === "openNpc") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
@@ -329,6 +364,18 @@ export default function PlayPage() {
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
   }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll]);
+
+  const dogOwned = hasDog || !!dog?.owned;
+  const kennelVisible = !visiting && level !== undefined &&
+    (dogOwned || level >= DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel);
+  const fedUntil = dog?.fedUntil ?? null;
+  const clockOffset = farm?.offset ?? 0;
+  const visitDog = visiting?.guardDog;
+  const guardDog = useMemo(() => visiting
+    // vườn bạn: chỉ có cũi khi chủ đã nuôi chó; chó no thì chạy ra sủa khách
+    ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true } : undefined
+    : kennelVisible ? { owned: dogOwned, fedUntil, clockOffset } : undefined,
+    [visiting, visitDog, kennelVisible, dogOwned, fedUntil, clockOffset]);
 
   return (
     <main
@@ -346,11 +393,12 @@ export default function PlayPage() {
         // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
         vehicle={activeCharging > 0 ? null : vehicleState.active}
         fuelM={activeVehicle?.fuelM}
-        hasDog={!visiting && hasDog}
+        guardDog={guardDog}
         dirty={!!profile?.dirty}
         character={look ?? undefined}
         houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
         selfPlayerId={profile?.id}
+        paused={paused3d}
       />
       {place === "city" && (
         <VehicleGauge
@@ -531,19 +579,22 @@ export default function PlayPage() {
         document.body,
       )}
       {barnOpen && createPortal(
-        <BarnPanel key={barnOpen} type={barnOpen} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
+        <BarnPanel key={barnOpen} type={barnOpen} level={profile?.level ?? 1} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
           onChanged={() => void refreshAll().catch(() => undefined)} onError={setToast} />,
         document.body,
       )}
       {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
-      {vetOpen && createPortal(<VetPanel onClose={() => setVetOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {vetOpen && createPortal(
+        <VetPanel atClinic={vetOpen === "clinic"} onClose={() => setVetOpen(null)}
+          onDogLoaded={setDog} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
         <PhonePanel
           onClose={() => setPhoneOpen(false)}
           onOpenApp={(app: PhoneApp) => {
             setPhoneOpen(false);
-            if (app === "seeds") setNpc("sau");
+            if (app === "home") setHomeOpen(true);
+            else if (app === "seeds") setNpc("sau");
             else if (app === "sell") setNpc("tin");
             else if (app === "orders") setOrdersOpen(true);
             else if (app === "friends") setFriendsOpen(true);
@@ -613,8 +664,12 @@ export default function PlayPage() {
         document.body,
       )}
       {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
-        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
+        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: selectedTree ?? true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
           canDig={selectedTree === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
+      )}
+      {homeOpen && profile && createPortal(
+        <HomeSheet level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}
+          onHouseLevel={(l) => setHouseLevel(Math.min(3, Math.max(1, l)) as 1 | 2 | 3)} />, document.body,
       )}
       {buyPlot !== null && createPortal(
         <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,

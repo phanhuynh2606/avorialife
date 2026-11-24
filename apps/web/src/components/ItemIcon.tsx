@@ -19,6 +19,7 @@ const CROP_IMG: Record<string, string> = {
   chili: "/icons/crops/chili_item.webp",
   sugarcane: "/icons/crops/item_mia.webp",
   rose: "/icons/crops/item_hoa_hong.webp",
+  starfruit: "/icons/crops/tree_fruit_starfruit.webp",
   apple: "/icons/crops/tree_fruit_apple.webp",
   orange: "/icons/crops/tree_fruit_orange.webp",
   golden_fruit: "/icons/crops/item_vu_sua.webp",

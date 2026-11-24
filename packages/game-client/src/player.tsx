@@ -4,6 +4,7 @@
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
 import { DECOR_BLOCKS } from "./decor";
 import { barnFoot } from "./barns";
+import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { type AvatarClip } from "./avatar/constants";
 import { PresetAvatar } from "./avatar/PresetAvatar";
@@ -48,6 +49,11 @@ const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
   LANE_X = 60, // ngõ dài 140 m (surroundings), cho đi trong đoạn giữa
   BODY_R = 0.3; // bán kính thân khi va chạm
+// Gốc cây cần đi tới: mã cây ăn quả trong FARM.orchard, còn lại là cây khế
+const treeXZ = (t: boolean | string) => {
+  const at = (typeof t === "string" && FARM.orchard[t]) || FARM.tree;
+  return [at[0], at[2]] as const;
+};
 // Vật cản tròn [x, z, r]: gốc khế + NPC đứng yên (ao dùng đúng đường viền lượn insidePond)
 const CIRCLES: [number, number, number][] = [
   [FARM.tree[0], FARM.tree[2], 0.6],
@@ -420,11 +426,13 @@ export function PlayerController({
   vehicle,
   fuelM = Infinity,
   autoRide = false,
+  kennel = false,
   selfPlayerId,
 }: {
   /** Nhân vật chọn sẵn + màu (GET /characters/me); chưa tải xong thì hiện nhân vật mẫu */
   character?: CharacterLook;
   houseLevel?: number;
+  kennel?: boolean;
   bridge?: GameBridge;
   mode?: "farm" | "city";
   spawn?: [number, number];
@@ -552,7 +560,7 @@ export function PlayerController({
       bridge?.onCommand((c) => {
         if (c.type !== "walkTo") return;
         const p = c.tree
-          ? ([FARM.tree[0], FARM.tree[2]] as const)
+          ? treeXZ(c.tree)
           : c.plotIndex != null
             ? FARM.plots[c.plotIndex]
             : undefined;
@@ -621,7 +629,7 @@ export function PlayerController({
         if (c.type !== "playClip") return;
         const p = c.plotIndex != null ? FARM.plots[c.plotIndex] : undefined;
         faceTo.current = c.tree
-          ? [FARM.tree[0], FARM.tree[2]]
+          ? [...treeXZ(c.tree)]
           : p
             ? [p[0], p[1]]
             : null;
@@ -704,10 +712,21 @@ export function PlayerController({
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
+  // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
+  const [orchard, setOrchard] = useState("");
+  useEffect(() => bridge?.onCommand((c) => {
+    if (c.type === "setFarm") setOrchard(c.trees.filter((t) => t.owned && t.code in FARM.orchard).map((t) => t.code).join());
+  }), [bridge]);
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(
-    () => [...houseFootprint(houseLevel), COOP, ...BARNS],
-    [houseLevel],
+    () => [
+      ...houseFootprint(houseLevel), COOP, ...BARNS, ...(kennel ? [FARM_KENNEL_FOOT] : []),
+      ...(orchard ? orchard.split(",") : []).map((code) => {
+        const [x, , z] = FARM.orchard[code]!;
+        return [x - 0.4, z - 0.4, x + 0.4, z + 0.4] as [number, number, number, number];
+      }),
+    ],
+    [houseLevel, kennel, orchard],
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const ok = city
@@ -1102,7 +1121,7 @@ export function PlayerController({
           args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]}
         />
       </mesh>
-      <group ref={body}>
+      <group ref={body} name="local-player">
         {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
         <group
           position-y={riding ? VEHICLE_RIDER[activeVehicle].y : 0}
