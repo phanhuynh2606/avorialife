@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import city from "../public/maps/hanoi-preview.json";
+import cityJson from "../public/maps/hanoi-preview.json";
+import type { HanoiMap } from "@avoria/game-config";
+
+// JSON bản đồ quá lớn nên TS không suy nổi kiểu phần tử (thành any): gán kiểu rõ
+const city = cityJson as unknown as HanoiMap;
 import {
   houseStyle,
   proceduralBuildings,
