@@ -8,6 +8,8 @@ import { cothuGame } from "./games/cothu";
 import { cotuongGame } from "./games/cotuong";
 import { covuaGame } from "./games/covua";
 import { oanquanGame } from "./games/oanquan";
+import { samGame } from "./games/sam";
+import { talaGame } from "./games/tala";
 import { tienlenGame } from "./games/tienlen";
 import { typhuGame } from "./games/typhu";
 
@@ -23,4 +25,6 @@ export const MINIGAMES: Partial<Record<MinigameCode, MinigameDefinition<any, any
   oanquan: oanquanGame,
   tienlen: tienlenGame,
   typhu: typhuGame,
+  tala: talaGame,
+  sam: samGame,
 };

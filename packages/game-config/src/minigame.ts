@@ -13,6 +13,8 @@ export const MINIGAME_CODES = [
   "tienlen",
   "baucua",
   "typhu",
+  "tala",
+  "sam",
 ] as const;
 export type MinigameCode = (typeof MINIGAME_CODES)[number];
 
@@ -59,6 +61,42 @@ const GameSchema = z.object({
   // Ghép thêm vào luật của bàn cược Xu (vd. chặn giao dịch lệch giá)
   wagerOpts: z.record(z.unknown()),
 });
+
+// Tá Lả & Sâm Lốc theo boardgamevui.com (docs/references/bgvn-tala-sam-spec.md)
+const TALA_GAME = {
+  name: "Tá Lả (Phỏm)", enabled: true,
+  tier: "card_party",
+  venues: ["cong_vien", "khu_tro_choi"],
+  economy: ["free_chips", "xu_reward", "xu_wager"],
+  players: [2, 4],
+  turnSec: 30,
+  // Phần cuối ván: ù mỗi nhà 5, móm 4, Nhì/Ba/Bét 1/2/3
+  // Luật phụ tắt mặc định (đúng BGVN); "Luật nhà": ăn cây k trả k, ăn chốt 4, đền làng, ù khan
+  opts: { turns: 4, uPay: 5, momPay: 4, rankPay: [1, 2, 3], eatPay: 0, chotPay: 0, denLang: false, uKhan: false },
+  presets: {
+    chuan: { name: "4 lượt (chuẩn)", xu: true, opts: { turns: 4 } },
+    nhanh: { name: "3 lượt (nhanh)", xu: true, opts: { turns: 3 } },
+    luat_nha: { name: "Luật nhà (ăn cây, chốt, đền)", xu: true, opts: { turns: 4, eatPay: 1, chotPay: 4, denLang: true, uKhan: true } },
+  },
+  defaultPreset: "chuan",
+  tweaks: { turns: [4, 3], eatPay: [0, 1], chotPay: [0, 4], denLang: [false, true], uKhan: [false, true] },
+  wagerOpts: {},
+} satisfies z.input<typeof GameSchema>;
+const SAM_GAME = {
+  name: "Sâm Lốc", enabled: true,
+  tier: "card_party",
+  venues: ["cong_vien", "khu_tro_choi"],
+  economy: ["free_chips", "xu_reward", "xu_wager"],
+  players: [2, 5],
+  turnSec: 30,
+  // Báo Sâm/ăn trắng ăn mỗi nhà 20, chặn Sâm người báo đền 20×(n-1), cóng 15
+  // Luật phụ tắt mặc định: thối mỗi lá 2 là 2, báo 1 không chặn đền làng
+  opts: { sam: true, samPay: 20, whitePay: 20, congPay: 15, thoiPay: 0, bao1: false },
+  presets: { co_sam: { name: "Có báo Sâm", xu: true, opts: { sam: true } }, khong_sam: { name: "Không báo Sâm", xu: true, opts: { sam: false } } },
+  defaultPreset: "co_sam",
+  tweaks: { sam: [true, false], thoiPay: [0, 2], bao1: [false, true] },
+  wagerOpts: {},
+} satisfies z.input<typeof GameSchema>;
 
 export const MinigameSchema = z.object({
   tiers: z.object({
@@ -114,6 +152,9 @@ export const MinigameSchema = z.object({
       tienlen: GameSchema,
       baucua: GameSchema,
       typhu: GameSchema,
+      // Game thêm sau: config đã publish trên DB chưa có khoá này thì lấy mặc định trong code
+      tala: GameSchema.default(TALA_GAME),
+      sam: GameSchema.default(SAM_GAME),
     })
     .strict(),
 });
@@ -292,6 +333,8 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       tweaks: { maxRounds: [0, 20, 30, 40, 50] },
       wagerOpts: { tradeMaxSkew: 0.3 },
     },
+    tala: TALA_GAME,
+    sam: SAM_GAME,
   },
 } satisfies MinigameConfig);
 

@@ -14,6 +14,8 @@ export const MinigameCodeSchema = z.enum([
   "tienlen",
   "baucua",
   "typhu",
+  "tala",
+  "sam",
 ]);
 export type MinigameCode = z.infer<typeof MinigameCodeSchema>;
 

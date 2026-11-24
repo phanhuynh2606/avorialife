@@ -28,7 +28,11 @@ const optionsSchema = z
   .strict();
 type OanquanOpts = z.infer<typeof optionsSchema>;
 
+// Các bước của nước vừa đi để client phát lại hiệu ứng rải: bốc ô, thả từng viên, ăn ô, dừng không ăn, vay dân
+type SowStep = ["pick", number] | ["drop", number] | ["eat", number] | ["stop", number] | ["borrow", Player];
+
 interface OanquanView {
+  last: { seat: Player; steps: SowStep[] } | null;
   pits: Pit[];
   scores: [number, number];
   turn: Player;
@@ -59,15 +63,18 @@ function resolveMove(view: OanquanView, move: Move): OanquanView {
   const other = opponent(seat);
   const step = (index: number) =>
     (index + move.direction + pits.length) % pits.length;
+  const steps: SowStep[] = [];
   let index = move.pit;
 
   for (;;) {
     const start = pits[index]!;
     const seeds = start.seeds;
     start.seeds = 0;
+    steps.push(["pick", index]);
     for (let count = 0; count < seeds; count++) {
       index = step(index);
       pits[index]!.seeds++;
+      steps.push(["drop", index]);
     }
     index = step(index);
     const next = pits[index]!;
@@ -75,17 +82,21 @@ function resolveMove(view: OanquanView, move: Move): OanquanView {
   }
 
   const quanPits = pits.filter((pit) => pit.owner === null);
+  // Dừng mà không ăn được (gặp ô quan hoặc 2 ô trống): client loé ô dừng để người chơi hiểu vì sao hết lượt
+  const ateBefore = steps.length;
   // Sau lần ăn đầu tiên, chỉ ăn tiếp qua một ô trống để lượt không chuyển lại sang rải.
   while (empty(pits[index]!)) {
     const target = step(index);
     const pit = pits[target]!;
     if (empty(pit) || (pit.quan && non && pit.seeds < minQuanSeeds)) break;
     scores[seat] += pit.seeds + (pit.quan ? quanValue : 0);
+    steps.push(["eat", target]);
     pit.seeds = 0;
     pit.quan = false;
     if (quanPits.every(empty)) break;
     index = step(target);
   }
+  if (steps.length === ateBefore) steps.push(["stop", index]);
 
   if (quanPits.every(empty)) {
     for (const pit of pits) {
@@ -95,6 +106,7 @@ function resolveMove(view: OanquanView, move: Move): OanquanView {
     const draw = scores[0] === scores[1];
     return {
       ...view,
+      last: { seat, steps },
       pits,
       scores,
       result: { draw, winners: draw ? [] : [scores[0] > scores[1] ? 0 : 1] },
@@ -107,8 +119,9 @@ function resolveMove(view: OanquanView, move: Move): OanquanView {
     }
     // Điểm âm ghi phần dân vay để khi gom dân cuối ván chỉ tính khoản nợ một lần.
     scores[other] -= pitsPerSide;
+    steps.push(["borrow", other]);
   }
-  return { ...view, pits, scores, turn: other };
+  return { ...view, last: { seat, steps }, pits, scores, turn: other };
 }
 
 function moves(view: OanquanView, seat: Player): Move[] {
@@ -183,6 +196,7 @@ export const oanquanGame: MinigameDefinition<
         { owner: null, seeds: 0, quan: true },
       ]),
       scores: [0, 0],
+      last: null,
       turn: rng() < 1 / seatCount ? 0 : 1,
       opts,
       result: null,

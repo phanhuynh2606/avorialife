@@ -72,7 +72,9 @@ const ref = (matchId: string) => ({ type: "minigame_match", id: matchId });
 export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStore {
   return {
     async checkWager(players, stake, cfg, now = new Date()) {
-      if (cfg.blockSameIp) {
+      // Máy dev chỉ có 1 IP nên cho tắt để test 2 tài khoản; production luôn chặn
+      const devSameIp = process.env.NODE_ENV !== "production" && process.env.MINIGAME_DEV_ALLOW_SAME_IP === "1";
+      if (cfg.blockSameIp && !devSameIp) {
         const seen = new Set<string>();
         for (const p of players) {
           if (seen.has(p.ip)) return { ok: false, playerId: p.playerId, reason: "SAME_IP" };

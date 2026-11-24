@@ -221,4 +221,23 @@ describe("Ô Ăn Quan", () => {
       expect(state.scores[0] + state.scores[1]).toBe(70);
     }
   });
+
+  // Client phát lại hiệu ứng rải từ last.steps nên tổng bước phải khớp kết quả cuối
+  it("ghi lại bước rải: bốc ô, thả từng viên, ăn ô", () => {
+    const start = game.create(2, game.parseOpts(defaultOpts), () => 0.9);
+    const from = start.pits.findIndex((p) => p.owner === start.turn && p.seeds > 0);
+    const next = game.apply(start, start.turn, { pit: from, direction: 1 }, rng);
+    if (!next.ok) throw new Error(next.reason);
+    const steps = next.state.last!.steps;
+    expect(steps[0]).toEqual(["pick", from]);
+    const replay = start.pits.map((p) => p.seeds);
+    let hand = 0;
+    for (const [kind, i] of steps) {
+      if (kind === "pick") { hand = replay[i as number]!; replay[i as number] = 0; }
+      if (kind === "drop") { replay[i as number]!++; hand--; }
+      if (kind === "eat") replay[i as number] = 0;
+    }
+    expect(hand).toBe(0);
+    expect(replay).toEqual(next.state.pits.map((p) => p.seeds));
+  });
 });
