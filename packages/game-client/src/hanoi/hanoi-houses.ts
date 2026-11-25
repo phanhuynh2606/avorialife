@@ -241,6 +241,9 @@ export function isOldQuarterSample(house: Polygon) {
   return house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
 }
 
+// trệt 4,2 m + 1 tầng 3,6 m + phào: thấp hơn thì không đủ chỗ cho cửa vòm và ban công sắt
+const FRENCH_MIN_HEIGHT = 8.8;
+
 export function houseStyle(house: Polygon) {
   const hash = Math.imul(house.id + 1, 2654435761) >>> 0;
   const dist = hanoiDistrict(house);
@@ -254,7 +257,11 @@ export function houseStyle(house: Polygon) {
     const wall = pal[(hash >>> 13) % pal.length]!;
     const jitter = house.front !== undefined ? [-1, 0, 0, 1, 1, 2][(hash >>> 5) % 6]! * 3.1 : 0;
     const bonus = dist === HANOI_DISTRICT.TRANG_TIEN || dist === HANOI_DISTRICT.FRENCH_EAST ? 3.2 : 0;
-    return { ...profile, wall, height: Math.max(5.8, (house.height ?? 7) + jitter + bonus) };
+    const height = Math.max(5.8, (house.height ?? 7) + jitter + bonus);
+    // Tràng Tiền: nhà mặt phố không hiện đại dựng mặt tiền tân cổ điển Pháp (facade-french.ts), mái bằng có lan can
+    if (dist === HANOI_DISTRICT.TRANG_TIEN && profile.kind !== "modern")
+      return { ...profile, kind: "french" as const, trim: "#f4ecda", wall, height: Math.max(height, FRENCH_MIN_HEIGHT) };
+    return { ...profile, wall, height };
   }
   const style = (hash >>> 16) % profiles.length;
   const height = house.height && house.height !== 5 ? house.height : [4.6, 6.4, 7.4, 8.8][(hash >>> 23) % 4]!;
