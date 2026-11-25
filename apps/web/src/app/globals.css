@@ -6026,3 +6026,5 @@ button.pc-card:disabled { cursor: default; }
   font: 900 15px sans-serif;
 }
 @keyframes sr-bob { 50% { translate: 0 -4px; } }
+.job-tracker { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; border: 3px solid #5a4528; background: #f6e7c4; color: #3a2a12; font-weight: 900; box-shadow: 0 4px 0 #5a4528; }
+.job-tracker button { padding: 4px 10px; border-radius: 8px; border: 2px solid #5a4528; background: #e8cf9a; color: #3a2a12; font-weight: 800; cursor: pointer; }

@@ -17,6 +17,7 @@ import { VetPanel, type DogView } from "../../components/VetPanel";
 import { DecorBar } from "../../components/DecorBar";
 import { MinigamePanel } from "../../components/minigame/MinigamePanel";
 import { CityPoiSheet } from "../../components/play/CityPoiSheet";
+import { JobTracker, jobAt } from "../../components/JobPanel";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
 import { HomeSheet } from "../../components/play/HomeSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
@@ -383,7 +384,7 @@ export default function PlayPage() {
         setMgVenue(event.code);
         return;
       }
-      if (services.length) { setCityPoi(event.code); return; }
+      if (services.length || jobAt(event.code)) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
       if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
       return;
@@ -713,9 +714,11 @@ export default function PlayPage() {
           }}
           onChanged={refreshAll}
           onToast={setToast}
+          rt={realtimeRef.current}
         />,
         document.body,
       )}
+      {place === "city" && <JobTracker rt={realtimeRef.current} />}
       {mailOpen && createPortal(
         <MailPanel
           onClose={closeMail}

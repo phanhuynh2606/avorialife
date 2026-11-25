@@ -699,7 +699,36 @@ export const RealtimeEvents = {
   MINIGAME_CMD: "minigame:cmd",
   MINIGAME_ACT: "minigame:act",
   MINIGAME_STATE: "minigame:state",
+  // Làm thêm ngoài phố: nhận ca, bỏ ca, xem trạng thái; server tự tính nhặt/giao theo vị trí di chuyển
+  JOB_START: "job:start",
+  JOB_QUIT: "job:quit",
+  JOB_INFO: "job:info",
+  JOB_STATE: "job:state",
 } as const;
+
+export const JobStartIntentSchema = z.object({
+  job: z.enum(["cleanup", "paper"]),
+  /** Khu dọn (mã POI) với Dọn rác; Phát báo bỏ trống. */
+  area: z.string().max(32).optional(),
+});
+export type JobStartIntent = z.infer<typeof JobStartIntentSchema>;
+
+export interface JobStateEvent {
+  /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu (trần trong JOBS_CONFIG). */
+  today: { shifts: number; xu: number };
+  /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
+  session: null | {
+    job: "cleanup" | "paper";
+    area?: string;
+    points: { x: number; y: number }[];
+    /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`). */
+    done: boolean[];
+    startedAt: number;
+    endsAt: number;
+  };
+  /** Ca vừa kết thúc: Xu nhận được (0 = hết giờ/bỏ ca, hoặc đã chạm trần). */
+  finished?: { job: "cleanup" | "paper"; xu: number; reason: "done" | "timeout" | "quit" };
+}
 
 // room: vào đúng phòng (đổi phòng / theo bạn); bỏ trống thì server chọn phòng đông nhất còn chỗ
 export const InteriorEnterIntentSchema = z.object({

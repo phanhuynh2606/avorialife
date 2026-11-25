@@ -7,6 +7,8 @@ import {
   type ChatSendAck,
   type CommandErrorEvent,
   type EmoteCodeContract,
+  type JobStartIntent,
+  type JobStateEvent,
   type MovementCorrectionEvent,
   type PlayerDespawnEvent,
   type PlayerEmoteEvent,
@@ -35,6 +37,7 @@ export interface RealtimeHandlers {
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onMinigameState?: (t: TableView) => void;
+  onJobState?: (e: JobStateEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
   onError: (msg: string, fatal?: boolean) => void;
@@ -108,6 +111,7 @@ export function createRealtimeClient(
     handlers.onVehicleFuel?.(ev),
   );
   socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => handlers.onMinigameState?.(t));
+  socket.on(RealtimeEvents.JOB_STATE, (e: JobStateEvent) => handlers.onJobState?.(e));
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
     handlers.onChatMessage?.(ev);
   });
@@ -147,6 +151,16 @@ export function createRealtimeClient(
     // Vào/ra phòng trong nhà; server trả zone:snapshot mới (zoneId "in:<mã>" hoặc vùng phố)
     enterInterior: (code: string, room?: number) => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_ENTER, room ? { code, room } : { code });
+    },
+    // Làm thêm: server tự tính nhặt/giao theo vị trí, trả job:state
+    startJob: (job: JobStartIntent["job"], area?: string) => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
+    },
+    quitJob: () => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_QUIT);
+    },
+    jobInfo: () => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_INFO);
     },
     leaveInterior: () => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);

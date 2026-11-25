@@ -7,6 +7,7 @@ import { Sheet } from "../ui";
 import { NpcAffinity } from "../NpcAffinity";
 import { SideQuestButton } from "../SideQuestButton";
 import { FishingPanel } from "../FishingPanel";
+import { JobPanel } from "../JobPanel";
 import { FuelStation, VehicleShop, type VehicleState } from "../VehiclePanel";
 import type { DailyQuestResponse } from "../QuestPanel";
 
@@ -22,10 +23,11 @@ type Props = {
   onTalkBaTu(): void;
   onChanged(): Promise<void>;
   onToast(msg: string): void;
+  rt: Parameters<typeof JobPanel>[0]["rt"];
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, onClose, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast }: Props) {
+export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, onClose, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
   const has = (s: PoiService) => !!def?.services?.includes(s);
@@ -54,6 +56,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
         </button>
       )}
       <SideQuestButton poiCode={poi} side={side} onOpen={onOpenSide} />
+      <JobPanel poi={poi} level={level} rt={rt} />
       {has(POI_SERVICE.MEALS) && (
         <div className="gpn-qlist">
           <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>

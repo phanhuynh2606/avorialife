@@ -10,6 +10,7 @@ import { createMinigameConfigSource } from "./minigame/config-source";
 import { createBotPool } from "./minigame/bot-worker";
 import { createPrismaMinigameWallet } from "./minigame/wallet-store";
 import { createRealtimeServer } from "./server";
+import { createPrismaJobStore } from "./jobs/store";
 
 const PORT = Number(process.env["REALTIME_PORT"] || 4001);
 const JWT_SECRET =
@@ -101,6 +102,7 @@ const rt = createRealtimeServer(server, {
       redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
   rateLimiter,
+  jobs: createPrismaJobStore(db),
   looks: {
     load: async (playerId) => {
       const c = await db.character.findUnique({

@@ -43,6 +43,8 @@ import type { MinigameConfigSource } from "./minigame/config-source";
 import { registerMinigameHandlers } from "./minigame/gateway";
 import { registerInteriorHandlers } from "./interior/gateway";
 import { registerChatHandlers } from "./chat/gateway";
+import { registerJobHandlers } from "./jobs/gateway";
+import type { JobStore } from "./jobs/store";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
 
 export const PRESENCE_TTL_SECONDS = 60;
@@ -153,6 +155,8 @@ export function createRealtimeServer(
     minigamePlayed?(playerIds: string[]): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
+    /** Làm thêm ngoài phố; bỏ trống thì không mở việc. */
+    jobs?: JobStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
     presenceRefreshMs?: number;
@@ -417,6 +421,7 @@ export function createRealtimeServer(
     online.set(playerId, socket);
     writePresence(socket.data);
     if (minigame) registerMinigameHandlers(socket, minigame);
+    const jobs = opts.jobs && registerJobHandlers(socket, { store: opts.jobs, fail });
 
     // Ra phố: đứng lại chỗ cũ nếu checkpoint còn hợp lệ, không thì đứng trước Cổng Xóm Vườn
     socket.on(RealtimeEvents.ZONE_JOIN, async (data: unknown) => {
@@ -569,6 +574,7 @@ export function createRealtimeServer(
       d.pos = target;
       d.lastMoveAt = now;
       d.riding = riding;
+      jobs?.onMove();
       // dắt xe qua phố đi bộ thì không tốn xăng/điện
       if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0 && !pushingInWalkingStreet(target)) {
         const used = Math.min(distance, d.fuelM);
@@ -636,6 +642,7 @@ export function createRealtimeServer(
     });
 
     socket.on("disconnect", () => {
+      jobs?.dispose();
       socket.data.lifecycle++;
       socket.data.joining = false;
       saveCheckpoint(socket.data);

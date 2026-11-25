@@ -1,0 +1,21 @@
+// Trạng thái ca làm thêm từ job:state: bảng nhận việc và thanh tiến độ đọc chung, cảnh 3D vẽ túi rác/điểm giao.
+import { useSyncExternalStore } from "react";
+import type { JobStateEvent } from "@avoria/contracts";
+import { setJobMarkers } from "@avoria/game-client";
+
+let state: JobStateEvent | null = null;
+const subs = new Set<() => void>();
+
+export function setJobState(next: JobStateEvent | null) {
+  state = next;
+  const s = next?.session;
+  setJobMarkers(s ? { job: s.job, points: s.points, done: s.done } : null);
+  subs.forEach((f) => f());
+}
+
+export const useJobState = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => void subs.delete(f)),
+    () => state,
+    () => null,
+  );

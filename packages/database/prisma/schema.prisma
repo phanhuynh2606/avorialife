@@ -218,6 +218,7 @@ enum LedgerReason {
   MINIGAME_WIN
   MINIGAME_REFUND
   MINIGAME_REWARD
+  JOB_REWARD
 }
 
 enum Currency {

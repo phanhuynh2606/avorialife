@@ -15,6 +15,8 @@ import {
   POIS,
   INTERIORS,
   floorArrival,
+  JOBS_CONFIG,
+  zoneAt,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -93,6 +95,16 @@ beforeAll(async () => {
       },
       burn: async () => undefined,
     },
+    jobs: {
+      level: async (id) => (id.startsWith("lv1") ? 1 : 20),
+      today: async (id) => jobDays.get(id) ?? { shifts: 0, xu: 0 },
+      pay: async (id, xu) => {
+        const t = jobDays.get(id) ?? { shifts: 0, xu: 0 };
+        const today = { shifts: t.shifts + 1, xu: t.xu + xu };
+        jobDays.set(id, today);
+        return { paid: xu, today };
+      },
+    },
   });
   await new Promise<void>((r) => server.listen(0, r));
   url = `http://localhost:${(server.address() as AddressInfo).port}`;
@@ -102,6 +114,7 @@ afterAll(() => {
   server.close();
 });
 
+const jobDays = new Map<string, { shifts: number; xu: number }>();
 const token = (playerId: string) =>
   jwt.sign({ sub: `a-${playerId}`, playerId, username: playerId }, SECRET);
 const client = (auth: object) => {
@@ -595,6 +608,32 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(100);
     expect(got.zoneId).toBe("z2_ben_sen");
     expect(got.self).toEqual({ x: 353.5, y: 30 });
+  });
+
+  it("Làm thêm: chưa đủ cấp / hết ca / đang làm thì từ chối; bỏ ca không có Xu", async () => {
+    const area = JOBS_CONFIG.cleanup.areas[0];
+    const at = POIS.find((p) => p.code === area)!.at;
+    for (const id of ["lv1-job", "full-job", "jobber"]) saved.set(id, { zoneId: zoneAt(at)!, x: at.x, y: at.y });
+    jobDays.set("full-job", { shifts: JOBS_CONFIG.shiftsPerDay, xu: 0 });
+    for (const [id, code] of [["lv1-job", "LEVEL_LOCKED"], ["full-job", "DAILY_LIMIT_REACHED"]] as const) {
+      const s = client({ token: token(id) });
+      await join(s);
+      const err = once<any>(s, RealtimeEvents.COMMAND_ERROR);
+      s.emit(RealtimeEvents.JOB_START, { job: "cleanup", area });
+      expect((await err).code).toBe(code);
+    }
+    const s = client({ token: token("jobber") });
+    await join(s);
+    const started = once<any>(s, RealtimeEvents.JOB_STATE);
+    s.emit(RealtimeEvents.JOB_START, { job: "cleanup", area });
+    const { session } = await started;
+    expect(session.points).toHaveLength(JOBS_CONFIG.cleanup.bags);
+    const again = once<any>(s, RealtimeEvents.COMMAND_ERROR);
+    s.emit(RealtimeEvents.JOB_START, { job: "cleanup", area });
+    expect((await again).code).toBe("JOB_ACTIVE");
+    const quit = once<any>(s, RealtimeEvents.JOB_STATE);
+    s.emit(RealtimeEvents.JOB_QUIT);
+    expect((await quit).finished).toEqual({ job: "cleanup", xu: 0, reason: "quit" });
   });
 
   it("AOI liền ranh zone: hai người đứng hai bên ranh vẫn thấy nhau", async () => {

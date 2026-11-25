@@ -41,6 +41,7 @@ import {
 import { CameraControls } from "@react-three/drei";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { JobMarkers } from "./job-markers";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 
 extend(THREE as never);
@@ -381,6 +382,7 @@ export const GameCanvas = memo(function GameCanvas({
             maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
           />
+          <JobMarkers />
           <MPlayer
             key="city"
             mode="city"

@@ -1,11 +1,14 @@
 "use client";
 
-import { INTERIORS, interiorOfZone } from "@avoria/game-config";
+import { INTERIORS, JOBS_CONFIG, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, TableView } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
+import { setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
+
+const JOB_NAMES = { cleanup: JOBS_CONFIG.cleanup.name, paper: JOBS_CONFIG.paper.name } as const;
 
 type Bridge = ReturnType<typeof createGameBridge>;
 type VehicleFuel = { kind: string; fuelM: number; chargeUntil: string | null };
@@ -139,6 +142,10 @@ export function useCity(input: Input) {
     const rt = createRealtimeClient({
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
+      onJobState: (e) => {
+        setJobState(e);
+        if (e.finished) cb.current.onToast(e.finished.xu > 0 ? `✓ Xong ca ${JOB_NAMES[e.finished.job]}: +${e.finished.xu} Xu` : e.finished.reason === "timeout" ? `Hết giờ ca ${JOB_NAMES[e.finished.job]}` : e.finished.reason === "done" ? "Xong ca nhưng hôm nay đã nhận đủ Xu làm thêm" : "Đã bỏ ca")
+      },
       onSnapshot: (snap) => {
         const inside = interiorOfZone(snap.zoneId);
         setInterior(inside?.code ?? null);
