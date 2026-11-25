@@ -1,14 +1,15 @@
 // Cung Giải Trí trong nhà 40 × 30 m: mỗi trò một bàn thật (mặt bàn vẽ đúng kiểu bàn cờ/bài), biển tên treo trên bàn.
 // Đứng gần bàn bấm E mở sảnh minigame chọn sẵn trò đó; gần quầy anh Phúc bấm E mở sảnh chung; ra cửa thì về phố.
-import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useGLTF } from "@react-three/drei";
+import { useFrame, type ThreeElements } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { INTERIORS, MINIGAME_CONFIG, type GameHallDef, type GameTable } from "@avoria/game-config";
 import type { TableSummary } from "@avoria/contracts";
 import type { GameBridge } from "../bridge";
 import { useDispose } from "../hooks/use-dispose";
 import { RemotePlayers } from "../RemotePlayers";
-import { KeyPrompt, Plant, RoomShell, Sofa, ZoneSign, useKeyE, useRoomDoor } from "./shell";
+import { KeyPrompt, RoomShell, Sofa, WALL_H, ZoneSign, useKeyE, useRoomDoor } from "./shell";
 
 // đứng trong bán kính này quanh tâm bàn (tính từ mép ghế) thì bàn sáng gợi ý
 const NEAR = { board: 2.6, round: 3, big: 4.4 } as const;
@@ -95,21 +96,56 @@ function faceTexture(t: GameTable) {
   return tex;
 }
 
-function Stool({ a, r }: { a: number; r: number }) {
+// Đồ nội thất từ Hotel Casino kit của Polyfork (low-poly, màu theo đỉnh, kích thước mét thật): public/models/polyfork/casino-*.glb
+type Prop = "chair" | "pendant-lamp" | "pit-sign" | "chandelier" | "urn-palm" | "velvet-rope";
+const url = (n: Prop) => `/models/polyfork/casino-${n}.glb`;
+
+function Model({ name, ...rest }: { name: Prop } & ThreeElements["group"]) {
+  const { scene } = useGLTF(url(name));
+  const obj = useMemo(() => scene.clone(), [scene]);
+  return <primitive object={obj} {...rest} />;
+}
+
+/** Dây treo từ trần xuống móc của đèn (mẫu đèn dựng cho trần 4 m, phòng mình cao 7 m). */
+const Cord = ({ from, x = 0 }: { from: number; x?: number }) => (
+  <mesh position={[x, (from + WALL_H) / 2, 0]}>
+    <cylinderGeometry args={[0.015, 0.015, WALL_H - from, 6]} />
+    <meshStandardMaterial color="#2a1a12" />
+  </mesh>
+);
+
+/** Ghế bàn chơi quay mặt vào tâm bàn (mẫu nhìn về +Z). */
+const Chair = ({ a, r }: { a: number; r: number }) => <Model name="chair" position={[Math.sin(a) * r, 0, Math.cos(a) * r]} rotation-y={a + Math.PI} />;
+
+/** Biển treo khu kiểu casino (nhãn trống), dán tên khu tiếng Việt lên cả hai mặt. */
+function PitSign({ name, x, y, h }: { name: string; x: number; y: number; h: number }) {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 160;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#f6d48a";
+    g.font = "800 64px 'Be Vietnam Pro', serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(name.toUpperCase(), 256, 84, 480);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [name]);
+  useDispose(tex, (t) => t.dispose());
+  // mẫu biển: mặt biển quanh 2.95 m, hai thanh treo lên tới 4 m; dời cả khối để tâm biển ở độ cao h
   return (
-    <group position={[Math.sin(a) * r, 0, Math.cos(a) * r]} rotation-y={a}>
-      <mesh position-y={0.45} castShadow>
-        <cylinderGeometry args={[0.28, 0.28, 0.1, 16]} />
-        <meshStandardMaterial color="#8a2f2f" roughness={0.7} />
-      </mesh>
-      <mesh position-y={0.22}>
-        <cylinderGeometry args={[0.05, 0.12, 0.44, 8]} />
-        <meshStandardMaterial color="#2b2e33" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.8, 0.26]}>
-        <boxGeometry args={[0.5, 0.6, 0.06]} />
-        <meshStandardMaterial color="#6b4423" roughness={0.6} />
-      </mesh>
+    <group position={[x, h - 2.95, y]}>
+      <Model name="pit-sign" />
+      <Cord from={4} x={-0.9} />
+      <Cord from={4} x={0.9} />
+      {[0.1, -0.1].map((z) => (
+        <mesh key={z} position={[0, 2.95, z]} rotation-y={z < 0 ? Math.PI : 0}>
+          <planeGeometry args={[1.7, 0.53]} />
+          <meshBasicMaterial map={tex} transparent toneMapped={false} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -219,17 +255,21 @@ function Table({ t, near, stat }: { t: GameTable; near: boolean; stat?: TableSta
         <meshStandardMaterial color="#3b2a1e" roughness={0.6} />
       </mesh>
       {Array.from({ length: seats }, (_, i) => (
-        <Stool key={i} a={(i / seats) * Math.PI * 2 + (t.kind === "board" ? Math.PI / 2 : 0)} r={seatR} />
+        <Chair key={i} a={(i / seats) * Math.PI * 2 + (t.kind === "board" ? Math.PI / 2 : 0)} r={seatR} />
       ))}
-      {/* đèn thả: chụp đèn + nguồn sáng; bàn đang được nhắm sáng vàng hơn */}
-      <mesh position-y={3.2}>
-        <coneGeometry args={[t.kind === "big" ? 1.1 : 0.55, 0.45, 20, 1, true]} />
-        <meshStandardMaterial color="#2f4a36" side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position-y={3.02}>
-        <sphereGeometry args={[0.14, 12, 8]} />
-        <meshBasicMaterial color={near ? "#ffe08a" : stat?.waiting ? "#9dffb0" : "#fff4dc"} toneMapped={false} />
-      </mesh>
+      {/* đèn: bàn Tỷ Phú treo đèn chùm pha lê (đung đưa nhẹ), bàn khác đèn thả bàn chơi; bàn được nhắm/có người sáng hơn */}
+      {t.kind === "big" ? (
+        <group position-y={2.3}>
+          <Model name="chandelier" />
+          <Cord from={6.3} />
+        </group>
+      ) : (
+        <group position-y={-0.6} rotation-y={t.kind === "board" ? Math.PI / 2 : 0}>
+          <Model name="pendant-lamp" />
+          <Cord from={3.4} x={-0.72} />
+          <Cord from={3.4} x={0.72} />
+        </group>
+      )}
       {/* bàn có người chờ sáng xanh mời vào, đang chơi sáng vàng, trống thì mờ */}
       <pointLight
         position={[0, 2.9, 0]}
@@ -286,7 +326,9 @@ export function GameHallRoom({ bridge, code }: { bridge: GameBridge; code: strin
             <planeGeometry args={[z.w, z.d]} />
             <meshStandardMaterial color={z.color} roughness={0.85} />
           </mesh>
-          <ZoneSign name={z.name} x={z.x + z.w / 2} y={z.y + 0.4} h={z.name === "Sảnh Tỷ Phú" ? 5.6 : 4.8} size={z.name === "Sảnh Tỷ Phú" ? 5 : 3.6} />
+          <Suspense fallback={null}>
+            <PitSign name={z.name} x={z.x + z.w / 2} y={z.y + 0.4} h={z.name === "Sảnh Tỷ Phú" ? 5.6 : 5.2} />
+          </Suspense>
         </group>
       ))}
       {/* màn LED bảng xếp hạng sau bàn Tỷ Phú */}
@@ -295,22 +337,28 @@ export function GameHallRoom({ bridge, code }: { bridge: GameBridge; code: strin
         <meshBasicMaterial color="#1a1030" toneMapped={false} />
       </mesh>
       <RoomShell code={code} npc="npc_anh_phuc" counterLabel="Quầy · Anh Phúc" backWall="#5a1a20" sideWall="#f3e6c8" />
-      {def.tables.map((t, i) => (
-        <Table key={t.game} t={t} near={near === i} stat={stats.get(t.game)} />
-      ))}
+      <Suspense fallback={null}>
+        {def.tables.map((t, i) => (
+          <Table key={t.game} t={t} near={near === i} stat={stats.get(t.game)} />
+        ))}
+        {/* dây nhung chắn trước Sảnh Tỷ Phú, chừa lối thảm đỏ ở giữa */}
+        {[14.6, 16.2, 22.2, 23.8].map((x) => (
+          <Model key={x} name="velvet-rope" position={[x, 0, 10.6]} rotation-y={Math.PI / 2} />
+        ))}
+        {[
+          [2, 28.5],
+          [38, 28.5],
+          [16, 28.5],
+          [24, 28.5],
+          [2, 10.5],
+          [38, 10.5],
+        ].map(([x, y]) => (
+          <Model key={`${x}:${y}`} name="urn-palm" position={[x!, 0, y!]} />
+        ))}
+      </Suspense>
       {/* góc chờ cạnh cửa */}
       <Sofa x={31.8} y={27} />
       <Sofa x={36.3} y={27} />
-      {[
-        [2, 28.5],
-        [38, 28.5],
-        [16, 28.5],
-        [24, 28.5],
-        [2, 10.5],
-        [38, 10.5],
-      ].map(([x, y]) => (
-        <Plant key={`${x}:${y}`} x={x!} y={y!} />
-      ))}
       <RemotePlayers bridge={bridge} />
     </group>
   );

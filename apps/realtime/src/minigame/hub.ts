@@ -245,11 +245,12 @@ export class MinigameHub {
     ) {
       throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
     }
-    if (
-      [...this.tables.values()].filter((table) => table.venue === venue)
-        .length >= config.runtime.maxTablesPerVenue
-    ) {
+    const here = [...this.tables.values()].filter((table) => table.venue === venue);
+    if (here.length >= config.runtime.maxTablesPerVenue) {
       throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
+    }
+    if (here.filter((table) => table.game === game).length >= config.runtime.maxTablesPerGame) {
+      throw new HubError("VENUE_FULL", "Trò này đã đủ bàn, hãy vào một bàn đang chờ");
     }
     let rules: ReturnType<typeof resolveTableRules>;
     let opts: unknown;

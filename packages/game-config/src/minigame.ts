@@ -111,6 +111,8 @@ export const MinigameSchema = z.object({
       message: "Độ trễ bot tối thiểu không được vượt độ trễ tối đa",
     }),
     maxTablesPerVenue: pos,
+    // mỗi trò tối đa chừng này bàn để một trò đông không chiếm hết chỗ của trò khác (cấu hình cũ chưa có thì lấy 10)
+    maxTablesPerGame: pos.default(10),
     endedTableTtlMs: pos,
     actRatePerSec: pos,
   }),
@@ -179,7 +181,8 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     awayMs: 8000,
     seatHoldMs: 12000,
     botDelayMs: [600, 2500],
-    maxTablesPerVenue: 12,
+    maxTablesPerVenue: 60,
+    maxTablesPerGame: 10,
     endedTableTtlMs: 120000,
     actRatePerSec: 8,
   },

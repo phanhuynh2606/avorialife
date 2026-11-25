@@ -107,6 +107,12 @@ describe("MinigameHub", () => {
     await expect(hub.create(guest, { ...createIntent, tweaks: { size: 99 } })).rejects.toMatchObject({ code: "BAD_RULES" });
   });
 
+  it("mỗi trò chỉ mở tới maxTablesPerGame bàn trong một địa điểm", async () => {
+    config.runtime.maxTablesPerGame = 1;
+    await hub.create(host, createIntent);
+    await expect(hub.create(guest, createIntent)).rejects.toMatchObject({ code: "VENUE_FULL" });
+  });
+
   it("tạo bàn ngoài vùng POI bị từ chối", async () => {
     expect(near).toBeDefined();
     await expect(
