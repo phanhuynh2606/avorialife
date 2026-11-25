@@ -58,6 +58,13 @@ export function useCity(input: Input) {
   const [placeKnown, setPlaceKnown] = useState(false);
   // Đang trong phòng nào (showroom…); null = ngoài phố
   const [interior, setInterior] = useState<string | null>(null);
+  // Cung Giải Trí có nhiều tầng giống nhau; showroom luôn tầng 1
+  const [interiorRoom, setInteriorRoom] = useState(1);
+  // đọc trong callback cố định để chữ màn chuyển biết đang lên hay xuống
+  const interiorRef = useRef(interior);
+  interiorRef.current = interior;
+  const roomRef = useRef(interiorRoom);
+  roomRef.current = interiorRoom;
   // Màn tối chuyển cảnh vào/ra phòng: che lúc đổi cảnh để không tưởng bị giật
   const [sceneFade, setSceneFade] = useState<string | null>(null);
   const fadeTo = useCallback((text: string, go: () => void) => {
@@ -67,7 +74,8 @@ export function useCity(input: Input) {
     setTimeout(() => setSceneFade(null), 4000);
   }, []);
   const enterInterior = useCallback(
-    (code: string) => fadeTo(`Đang vào ${INTERIORS[code]?.name ?? "trong nhà"}…`, () => realtimeRef.current?.enterInterior(code)),
+    (code: string, room?: number) =>
+      fadeTo(room && interiorRef.current === code ? `Đang ${room > roomRef.current ? "lên" : "xuống"} Tầng ${room}…` : `Đang vào ${INTERIORS[code]?.name ?? "trong nhà"}${room ? ` · Tầng ${room}` : ""}…`, () => realtimeRef.current?.enterInterior(code, room)),
     [fadeTo],
   );
   const leaveInterior = useCallback(() => fadeTo("Đang ra phố…", () => realtimeRef.current?.leaveInterior()), [fadeTo]);
@@ -75,7 +83,7 @@ export function useCity(input: Input) {
   useEffect(() => {
     const t = setTimeout(() => setSceneFade(null), 450);
     return () => clearTimeout(t);
-  }, [interior]);
+  }, [interior, interiorRoom]);
 
   const resetCityView = useCallback(() => {
     setCityErr(null);
@@ -132,7 +140,9 @@ export function useCity(input: Input) {
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
       onSnapshot: (snap) => {
-        setInterior(interiorOfZone(snap.zoneId));
+        const inside = interiorOfZone(snap.zoneId);
+        setInterior(inside?.code ?? null);
+        setInteriorRoom(inside?.room ?? 1);
         setCitySpawn(snap.self);
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
         resetCityView();
@@ -209,7 +219,7 @@ export function useCity(input: Input) {
   }, []);
 
   return {
-    place, placeKnown, interior, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat: { messages: chatMessages, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,
     joinCity, leaveCity, sendMove, sendChat,

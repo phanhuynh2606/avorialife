@@ -41,6 +41,15 @@ const seatIndex = z.number().int().nonnegative().safe();
 const spectate = z.boolean().optional();
 const ACTION_BYTE_LIMIT = 4 * 1024;
 
+/** Bàn 3D trong Cung Giải Trí: phòng thứ mấy + chỉ số bàn trong INTERIORS.tables. */
+export const TableSpotSchema = z
+  .object({
+    room: z.number().int().min(1).max(999),
+    slot: z.number().int().nonnegative().max(99),
+  })
+  .strict();
+export type TableSpot = z.infer<typeof TableSpotSchema>;
+
 export const LobbyIntentSchema = z
   .object({ venue: MinigameVenueSchema })
   .strict();
@@ -56,12 +65,16 @@ export const CreateIntentSchema = z
     // Chủ bàn chọn bộ luật chuẩn; tweaks chỉ nhận ở bàn Chơi vui và phải nằm trong danh sách config cho phép
     preset: z.string().max(40).optional(),
     tweaks: z.record(z.unknown()).optional(),
+    // Mở bàn tại đúng bàn 3D đang đứng (mỗi chỗ chỉ 1 bàn chưa kết thúc)
+    spot: TableSpotSchema.optional(),
   })
   .strict();
 export type CreateIntent = z.infer<typeof CreateIntentSchema>;
 
 export const JoinIntentSchema = z.union([
   z.object({ tableId: z.string().min(1), spectate }).strict(),
+  // Ngồi vào bàn 3D: vào ghế nếu bàn đang chờ, xem nếu đang chơi
+  z.object({ spot: TableSpotSchema, spectate }).strict(),
   z
     .object({ code: z.string().regex(/^[A-HJ-NP-Z2-9]{5}$/), spectate })
     .strict(),
@@ -142,6 +155,9 @@ export interface TableSummary {
   status: "waiting" | "playing" | "ended";
   /** Nhãn luật hiện ngoài sảnh, vd "🎲 Cổ điển · 40 vòng". */
   rules: string | null;
+  spot?: TableSpot;
+  /** Bàn gắn chỗ: playerId người thật theo từng ghế để cả phòng vẽ họ ngồi đúng ghế. */
+  players?: (string | null)[];
 }
 
 export interface TableView extends TableSummary {
@@ -173,4 +189,6 @@ export interface LobbyAck {
   }[];
   stakes: number[];
   myTableId: string | null;
+  /** Các phòng Cung Giải Trí đang mở và số người trong mỗi phòng. */
+  rooms?: { room: number; people: number }[];
 }

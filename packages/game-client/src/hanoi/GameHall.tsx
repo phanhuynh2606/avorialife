@@ -1,4 +1,4 @@
-// Cung Giải Trí (POI khu_tro_choi) ngoài phố: nhà 2 tầng kiểu Pháp vàng Hà Nội trên bãi cỏ Tây vườn hoa Lý Thái Tổ.
+// Cung Giải Trí (POI khu_tro_choi) ngoài phố: nhà 3 tầng kiểu Pháp vàng Hà Nội trên bãi cỏ Tây vườn hoa Lý Thái Tổ (khớp 3 tầng bên trong).
 // Hàng hiên 5 vòm, ban công giữa, tháp biển neon "CUNG GIẢI TRÍ" và quân Tướng lớn trên đỉnh; cửa giữa là lối vào phòng trong.
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
@@ -9,8 +9,9 @@ const DEF = SERVICE_BUILDINGS.find((b) => b.code === "khu_tro_choi")!;
 const W = DEF.w;
 const D = DEF.d;
 const F1 = 4.6; // cao tầng trệt
-const F2 = 4; // cao tầng lầu
-const TOP = F1 + F2;
+const F2 = 4; // cao mỗi tầng lầu
+const UPPER = 2; // số tầng lầu trên tầng trệt
+const TOP = F1 + F2 * UPPER;
 const TOWER_W = 7;
 const BAYS = 5;
 const BAY = W / BAYS;
@@ -144,7 +145,9 @@ export const GameHall = memo(function GameHall() {
       <Box s={[W + 0.6, 0.3, D + 0.6]} p={[0, 0.15, -D / 2]} c={C.base} />
       <Box s={[W, TOP, D]} p={[0, 0.3 + TOP / 2, -D / 2]} c={C.wall} />
       {/* gờ ngăn tầng + phào mái */}
-      <Box s={[W + 0.3, 0.3, D + 0.3]} p={[0, 0.3 + F1, -D / 2]} c={C.trim} />
+      {Array.from({ length: UPPER }, (_, k) => (
+        <Box key={k} s={[W + 0.3, 0.3, D + 0.3]} p={[0, 0.3 + F1 + k * F2, -D / 2]} c={C.trim} />
+      ))}
       <Box s={[W + 0.5, 0.4, D + 0.5]} p={[0, 0.3 + TOP, -D / 2]} c={C.trim} />
       {/* chân tường ốp đá */}
       <Box s={[W + 0.04, 0.6, D + 0.04]} p={[0, 0.6, -D / 2]} c={C.base} />
@@ -158,9 +161,12 @@ export const GameHall = memo(function GameHall() {
         ))}
       </group>
       {/* tầng lầu: cửa sổ chớp xanh 2 bên, ban công giữa */}
-      {[-4, -3, -1, 1, 3, 4].map((k) => (
-        <Window key={k} x={k * (W / 9.2)} y={0.3 + F1 + F2 / 2} />
-      ))}
+      {Array.from({ length: UPPER }, (_, f) =>
+        // tầng 2 chừa giữa cho ban công, tầng trên đủ cửa sổ
+        (f === 0 ? [-4, -3, -1, 1, 3, 4] : [-4, -3, -2, 0, 2, 3, 4]).map((k) => (
+          <Window key={`${f}:${k}`} x={k * (W / 9.2)} y={0.3 + F1 + f * F2 + F2 / 2} />
+        )),
+      )}
       <Box s={[TOWER_W, 0.25, 1.4]} p={[0, 0.45 + F1, 0.7]} c={C.trim} />
       <Balustrade len={TOWER_W} y={0.58 + F1} z={1.3} />
       <Box s={[TOWER_W - 2.4, 2.8, 0.05]} p={[0, 0.3 + F1 + 1.7, 0.02]} c={C.glass} e />

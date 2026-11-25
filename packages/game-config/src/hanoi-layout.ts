@@ -349,8 +349,8 @@ export const serviceLots = {
   khu_cau_ca: [49.5, -33.7],
   ben_tau: [54.8, 61.9],
   // Vui chơi: Vườn hoa Lý Thái Tổ, Quảng trường Đông Kinh Nghĩa Thục (Bắc hồ), Bờ Nam hồ
-  // Cung Giải Trí trên bãi cỏ Tây vòng tròn vườn hoa: cửa ra lối dạo cong, mặt tiền nhìn vào vòng tròn
-  khu_tro_choi: [377.1, 87],
+  // Cung Giải Trí trên bãi cỏ Tây vườn hoa: cửa đứng trên lối đi bộ, mặt tiền nhìn ra phố Lê Thạch (~14 m)
+  khu_tro_choi: [362, 103.5],
   cong_vien: [171.7, 283],
   quang_truong: [60, -410],
   quan_an_vat: [25, 284],
@@ -375,8 +375,8 @@ export const QUAN_AN_VAT_FRAME = { x: 24.46, y: 283.84, deg: 73.4 } as const;
  */
 export const SERVICE_BUILDINGS = [
   { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
-  // nhà 2 tầng code dựng (hanoi/GameHall), chân 22 × 14 m nằm gọn giữa các lối dạo của bãi cỏ Tây
-  { code: "khu_tro_choi", deg: 90, gap: 1.6, w: 22, d: 14, base: "sidewalk" },
+  // nhà 3 tầng code dựng (hanoi/GameHall), chân 22 × 14 m nằm gọn giữa các lối dạo của bãi cỏ Tây, quay ra phố Lê Thạch
+  { code: "khu_tro_choi", deg: 351, gap: 1.6, w: 22, d: 14, base: "sidewalk" },
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân

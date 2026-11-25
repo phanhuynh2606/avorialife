@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { WinBurst } from "./WinBurst";
 import { MinigameFxLayer, useTurnTitle } from "./fx";
-import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableView } from "@avoria/contracts";
+import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
 import { GamePanel } from "../ui";
 import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
+import { INTERIORS } from "@avoria/game-config";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
@@ -33,12 +34,20 @@ export function MinigamePanel({
   onLeft,
   onToast,
   game,
+  spot,
+  room,
+  onRoom,
 }: {
   venue: MinigameVenue;
   rt: Rt;
   table: TableView | null;
   /** Mở từ một bàn trong Cung Giải Trí: chỉ hiện bàn của trò này, Mở bàn chọn sẵn trò này. */
   game?: MinigameCode;
+  /** Bấm E ở bàn 3D: ngồi vào bàn đó, bàn trống thì mở bàn ngay tại chỗ. */
+  spot?: TableSpot;
+  /** Tầng đang đứng (Cung Giải Trí) và đổi sang tầng khác. */
+  room?: number;
+  onRoom?: (room: number) => void;
   onClose: () => void;
   /** Hub không đẩy trạng thái khi rời bàn nên trang tự xoá bàn đang hiện. */
   onLeft: () => void;
@@ -47,12 +56,27 @@ export function MinigamePanel({
   const [lobby, setLobby] = useState<LobbyAck | null>(null);
   const [creating, setCreating] = useState(false);
   const [createGame, setCreateGame] = useState<MinigameCode | undefined>(game);
+  // bàn 3D chưa có ai mở: form Mở bàn sẽ gắn vào đúng chỗ này
+  const [spotFree, setSpotFree] = useState(false);
+  const hall = INTERIORS[venue];
+  const floors = hall?.kind === "game_hall" ? hall.floors : 1;
+  const capacity = hall?.kind === "game_hall" ? hall.roomCapacity : 0;
 
   const call: Call = async (event, payload) => {
     const r = await rt.minigame<MinigameReply>(event, payload);
     if (!r.ok) onToast(r.error);
     return r.ok;
   };
+
+  useEffect(() => {
+    if (!spot) return;
+    void rt.minigame<MinigameReply>("MINIGAME_JOIN", { spot }).then((r) => {
+      if (r.ok) return;
+      if (r.code !== "TABLE_NOT_FOUND") return onToast(r.error);
+      setSpotFree(true);
+      setCreating(true);
+    });
+  }, [rt, spot, onToast]);
 
   useEffect(() => {
     if (table) return;
@@ -81,7 +105,7 @@ export function MinigamePanel({
   };
 
   return (
-    <GamePanel title={VENUE_NAME[venue]} icon="🎲" size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
+    <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon="🎲" size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
       ) : creating && lobby && lobby.games.length > 0 ? (
@@ -90,10 +114,24 @@ export function MinigamePanel({
           game={createGame}
           onBack={() => setCreating(false)}
           onCreate={async (intent) => {
-            if (await call("MINIGAME_CREATE", { venue, ...intent })) setCreating(false);
+            if (await call("MINIGAME_CREATE", { venue, ...intent, ...(spotFree && intent.game === game ? { spot } : {}) })) setCreating(false);
           }}
         />
       ) : (
+        <>
+        {room && onRoom && floors > 1 && (
+          <div className="mg-rooms" role="group" aria-label="Đổi tầng">
+            {Array.from({ length: floors }, (_, i) => i + 1).map((n) => {
+              const people = lobby?.rooms?.find((r) => r.room === n)?.people ?? 0;
+              const full = people >= capacity;
+              return (
+                <button key={n} type="button" className={n === room ? "is-on" : ""} disabled={n === room || full} onClick={() => onRoom(n)}>
+                  Tầng {n} · 👥 {people}/{capacity}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <LobbyBoard
           lobby={lobby}
           game={game}
@@ -106,6 +144,7 @@ export function MinigamePanel({
           }}
           onCode={(c) => void call("MINIGAME_JOIN", { code: c })}
         />
+        </>
       )}
     </GamePanel>
   );

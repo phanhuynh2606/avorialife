@@ -88,8 +88,10 @@ export function legacyCitySurfaceHeight(x: number, z: number): number {
 
 // Trong nhà (showroom…) sàn phẳng y = 0; phòng bật cờ khi gắn, tắt khi gỡ
 // shortcut: cờ dùng chung cả module, đổi sang context nếu sau này vẽ phố và phòng cùng lúc
-let indoor = false;
-export const setIndoorFloor = (on: boolean) => {
+// Trong nhà: sàn phẳng (true) hoặc hàm độ cao (cầu thang Cung Giải Trí)
+let indoor: boolean | ((x: number, y: number) => number) = false;
+export const setIndoorFloor = (on: boolean | ((x: number, y: number) => number)) => {
   indoor = on;
 };
-export const citySurfaceHeight = (x: number, y: number) => (indoor ? 0 : hanoiWorldHeight(x, y));
+export const citySurfaceHeight = (x: number, y: number) =>
+  typeof indoor === "function" ? indoor(x, y) : indoor ? 0 : hanoiWorldHeight(x, y);

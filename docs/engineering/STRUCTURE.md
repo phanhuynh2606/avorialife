@@ -34,7 +34,7 @@ apps/web ──▶ game-client ──▶ game-config ──▶ (zod)
 ### `packages/game-config` — số liệu & nội dung game
 Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
 - `config.ts`: `CONFIG_SCHEMAS` (zod theo domain), `CONFIG_DOMAINS`, `parseConfigPayload`. Domain trong đây được Admin publish/version vào bảng `config_versions`.
-- 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom: kích thước, chỗ xe, vật cản, `interiorWalkable`), `hanoi-*.ts` (bản đồ Hà Nội)…
+- 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 
@@ -52,7 +52,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu).
-- Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
+- Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
+- `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`.
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server.
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
@@ -64,7 +65,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
-`server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra phòng trong nhà: vùng riêng `in:<mã>`, presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` bàn/ghế/lượt/bot, `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
+`server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
 
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.

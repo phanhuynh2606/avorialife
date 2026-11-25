@@ -24,6 +24,7 @@ interface MinigameSocket {
     username: string;
     zoneId?: string;
     pos?: HubPlayer["pos"];
+    interior?: { code: string; room: number };
   };
   on(
     event: string,
@@ -51,6 +52,10 @@ export function registerMinigameHandlers(
       return socket.connected && socket.data.zoneId
         ? (socket.data.pos ?? null)
         : null;
+    },
+    get interior() {
+      const i = socket.data.interior;
+      return i ? { code: i.code, room: i.room } : null;
     },
   };
 

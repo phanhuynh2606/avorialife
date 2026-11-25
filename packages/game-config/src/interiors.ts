@@ -59,7 +59,35 @@ export interface GameTable {
 
 export interface GameHallDef extends InteriorBase {
   kind: "game_hall";
+  /** Bàn 3D, chỉ số trong mảng = slot của bàn minigame gắn chỗ. */
   tables: GameTable[];
+  /** Sức chứa mỗi tầng; đầy thì người sau lên tầng khác giống hệt (đỡ vẽ quá nhiều nhân vật). */
+  roomCapacity: number;
+  /** Số tầng (khớp nhà nhìn ngoài phố); mọi tầng đầy thì báo kín chỗ. */
+  floors: number;
+  /** Cầu thang nối tiếp dọc tường: stairs[k] đi từ tầng k+1 lên tầng k+2 (tầng trên thấy nó là lỗ thang xuống). */
+  stairs: Flight[];
+}
+
+/**
+ * Một đoạn thang sát tường chạy dọc trục `axis`: chân thang `from` ở tầng dưới, đầu thang `to` cao hơn `rise` m (là sàn
+ * tầng trên); bề ngang c0..c1 theo trục còn lại, `rail` là mép ngoài có lan can (mép kia là tường).
+ */
+export interface Flight {
+  axis: "x" | "y";
+  from: number;
+  to: number;
+  c0: number;
+  c1: number;
+  rail: number;
+  rise: number;
+}
+
+/** Hình chữ nhật theo (dọc, ngang) của thang đổi ra toạ độ phòng. */
+export function flightRect(f: Flight, a0: number, a1: number, b0: number, b1: number): Rect {
+  const [lo, hi] = [Math.min(a0, a1), Math.max(a0, a1)];
+  const [clo, chi] = [Math.min(b0, b1), Math.max(b0, b1)];
+  return f.axis === "x" ? { x: lo, y: clo, w: hi - lo, h: chi - clo } : { x: clo, y: lo, w: chi - clo, h: hi - lo };
 }
 
 export type InteriorDef = ShowroomDef | GameHallDef;
@@ -87,24 +115,38 @@ const D = 30;
 const COUNTER = { x: 8, y: 26.5 };
 const STAGE = { x: 7, y: 1, w: 30, h: 9 };
 
-// Cung Giải Trí 40 × 30 m: Phòng Cờ trái, Sòng Bài phải, Sảnh Tỷ Phú giữa cuối, 2 góc trò vui hai bên
+// Cung Giải Trí 40 × 30 m: Phòng Cờ trái, Sòng Bài phải, Sảnh Tỷ Phú giữa cuối, 2 góc trò vui hai bên.
+// Trò bài đông (Tiến Lên, Tá Lả, Sâm) và Bầu Cua có 2 bàn mỗi phòng. Chỉ thêm bàn vào cuối mảng để slot cũ không đổi.
 const HALL_TABLES: GameTable[] = [
   { game: "cotuong", x: 4.5, y: 14.5, kind: "board" },
   { game: "covua", x: 10.5, y: 14.5, kind: "board" },
   { game: "cothu", x: 4.5, y: 20.5, kind: "board" },
   { game: "caro", x: 10.5, y: 20.5, kind: "board" },
-  { game: "tienlen", x: 29, y: 15, kind: "round" },
-  { game: "tala", x: 35.5, y: 15, kind: "round" },
-  { game: "sam", x: 32.2, y: 20.8, kind: "round" },
+  { game: "tienlen", x: 28.5, y: 14.5, kind: "round" },
+  { game: "tala", x: 35, y: 14.5, kind: "round" },
+  { game: "sam", x: 28.5, y: 20.5, kind: "round" },
   { game: "typhu", x: 20, y: 5.5, kind: "big" },
   { game: "cangua", x: 4.5, y: 5, kind: "board" },
   { game: "oanquan", x: 9.5, y: 5, kind: "board" },
   { game: "bantau", x: 30.5, y: 5, kind: "board" },
   { game: "baucua", x: 35.5, y: 5, kind: "round" },
+  { game: "tienlen", x: 35, y: 20.5, kind: "round" },
+  // giữa sảnh, chừa lối 2 m ở x=20 từ cửa lên Sảnh Tỷ Phú
+  { game: "tala", x: 17, y: 14.5, kind: "round" },
+  { game: "sam", x: 23, y: 14.5, kind: "round" },
+  { game: "baucua", x: 23, y: 20.5, kind: "round" },
 ];
 // nửa cạnh vật cản tính cả ghế quanh bàn
 const TABLE_R = { board: 1.6, round: 2, big: 3.2 } as const;
 const HALL_COUNTER = { x: 8, y: 27 };
+// Cầu thang dựa tường phải, chân thang ở góc cạnh cửa (vào cửa là thấy): đoạn 1 lên tầng 2 (y 28 → 22.5), tới tầng 2
+// là chiếu nghỉ phẳng 2 m (y 22.5 → 20.5, ngỏ phía trong phòng để bước vào) rồi đoạn 2 lên tầng 3 (y 20.5 → 13)
+const HALL_STAIRS: Flight[] = [
+  { axis: "y", from: 28, to: 22.5, c0: 38.2, c1: 40, rail: 38.2, rise: 3.5 },
+  { axis: "y", from: 20.5, to: 13, c0: 38.2, c1: 40, rail: 38.2, rise: 3.5 },
+];
+// chừa chân thang lên rộng chừng này để bước vào cả từ bên hông
+const STAIR_GAP = 0.4;
 
 export const INTERIORS: Record<string, InteriorDef> = {
   showroom_oto: {
@@ -151,31 +193,92 @@ export const INTERIORS: Record<string, InteriorDef> = {
       { name: "Sảnh Tỷ Phú", x: 14, y: 1, w: 12, d: 9.5, color: "#7a1f24" },
       { name: "Góc Vui", x: 27, y: 1.5, w: 11.5, d: 8, color: "#3f6fa0" },
       { name: "Phòng Cờ", x: 1.5, y: 11.5, w: 13, d: 12.5, color: "#8a5a34" },
-      { name: "Sòng Bài", x: 25.5, y: 11.5, w: 13, d: 12.5, color: "#1f5a3c" },
+      { name: "Sòng Bài", x: 25.5, y: 11.5, w: 12.2, d: 12.5, color: "#1f5a3c" },
     ],
     tables: HALL_TABLES,
+    roomCapacity: 40,
+    floors: 3,
+    stairs: HALL_STAIRS,
     solids: [
       ...HALL_TABLES.map((t) => {
         const r = TABLE_R[t.kind];
         return { x: t.x - r, y: t.y - r, w: r * 2, h: r * 2 };
       }),
       { x: HALL_COUNTER.x - 2.5, y: HALL_COUNTER.y - 0.6, w: 5, h: 1.2 },
+      // góc chờ 2 sofa, chừa trống chân cầu thang ở góc phải
+      { x: 25.5, y: 26.5, w: 3.6, h: 1 },
       { x: 30, y: 26.5, w: 3.6, h: 1 },
-      { x: 34.5, y: 26.5, w: 3.6, h: 1 },
     ],
   },
 };
 
-export const interiorZone = (code: string) => `in:${code}`;
-export const interiorOfZone = (zoneId: string | null | undefined) =>
-  zoneId?.startsWith("in:") ? zoneId.slice(3) : null;
+// Tầng 1 giữ mã "in:<mã>" như cũ; tầng n ≥ 2 là "in:<mã>#n"
+export const interiorZone = (code: string, room = 1) => (room > 1 ? `in:${code}#${room}` : `in:${code}`);
+export function interiorOfZone(zoneId: string | null | undefined): { code: string; room: number } | null {
+  // khớp nguyên mã vùng, không nhận phòng con AOI "in:<mã>:cx:cy"
+  const m = zoneId?.match(/^in:([a-z0-9_]+)(?:#(\d+))?$/);
+  return m ? { code: m[1]!, room: m[2] ? Number(m[2]) : 1 } : null;
+}
 
-/** Thân người bán kính r đứng được ở p: trong phòng (chừa tường) và không chạm vật cản. */
-export function interiorWalkable(code: string, p: Point, r = 0.3): boolean {
+/** Thang lên và lỗ thang xuống có ở tầng `room`. */
+export function floorFlights(def: GameHallDef, room: number) {
+  return { up: room < def.floors ? def.stairs[room - 1] : undefined, down: room > 1 ? def.stairs[room - 2] : undefined };
+}
+
+/** Điểm giữa bề ngang thang ở phần dọc t (0 = chân, 1 = đầu). */
+export function flightPoint(f: Flight, t: number): Point {
+  const a = f.from + (f.to - f.from) * t, c = (f.c0 + f.c1) / 2;
+  return f.axis === "x" ? { x: a, y: c } : { x: c, y: a };
+}
+
+/** Chỗ đứng khi đổi từ tầng `from` sang `to`: lên thì ở đầu đoạn thang vừa đi (sàn tầng trên), xuống thì ở chân thang. */
+export function floorArrival(def: GameHallDef, from: number, to: number): Point {
+  return to > from ? flightPoint(def.stairs[to - 2]!, 1) : flightPoint(def.stairs[to - 1]!, 0);
+}
+
+/** Vật cản cầu thang riêng từng tầng: lan can mép ngoài (chừa đầu ngang sàn) và tường chắn đầu cao / đáy lỗ thang. */
+export function stairSolids(def: GameHallDef, room: number): Rect[] {
+  const { up, down } = floorFlights(def, room);
+  const out: Rect[] = [];
+  const rail = (f: Flight, a0: number, a1: number) => out.push(flightRect(f, a0, a1, f.rail, f.rail + (f.rail === f.c0 ? -0.2 : 0.2)));
+  const end = (f: Flight, at: number, dir: number) => out.push(flightRect(f, at, at + dir * 1.4, f.c0 - 0.2, f.c1));
+  if (up) {
+    const s = Math.sign(up.to - up.from);
+    rail(up, up.from + s * STAIR_GAP, up.to);
+    end(up, up.to, s);
+  }
+  if (down) {
+    const s = Math.sign(down.to - down.from);
+    rail(down, down.from, down.to);
+    end(down, down.from, -s);
+  }
+  return out;
+}
+
+/** Thân người bán kính r đứng được ở p: trong phòng (chừa tường) và không chạm vật cản (cả cầu thang của tầng `room`). */
+export function interiorWalkable(code: string, p: Point, r = 0.3, room = 1): boolean {
   const def = INTERIORS[code];
   if (!def) return false;
   if (p.x < r || p.y < r || p.x > def.w - r || p.y > def.d - r) return false;
-  return !def.solids.some((s) => p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r);
+  const solids = def.kind === "game_hall" ? [...def.solids, ...stairSolids(def, room)] : def.solids;
+  return !solids.some((s) => p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r);
+}
+
+/** Phần đã đi trên thang (0 ở chân → 1 ở đầu); null = không đứng trên thang. */
+export function onFlight(f: Flight, p: Point): number | null {
+  const [a, c] = f.axis === "x" ? [p.x, p.y] : [p.y, p.x];
+  if (c < f.c0 || c > f.c1) return null;
+  const t = (a - f.from) / (f.to - f.from);
+  return t >= 0 && t <= 1 ? t : null;
+}
+
+/** Độ cao sàn ở tầng `room`: lên thang cao dần tới +rise, lỗ thang xuống sâu dần từ 0 (đầu) tới -rise (chân); còn lại 0. */
+export function hallFloorHeight(def: GameHallDef, room: number, p: Point): number {
+  const { up, down } = floorFlights(def, room);
+  const tu = up ? onFlight(up, p) : null;
+  if (tu !== null) return tu * up!.rise;
+  const td = down ? onFlight(down, p) : null;
+  return td !== null ? -(1 - td) * down!.rise : 0;
 }
 
 export const nearInteriorDoor = (code: string, p: Point) => {

@@ -12,7 +12,7 @@ import type { GameBridge, RemotePlayerView } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { VehicleMesh, vehicleKindOf } from "./vehicles";
+import { VehicleMesh, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
 
 // Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình
 const SIT = {
@@ -23,6 +23,7 @@ const SIT = {
 } as const;
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
+import { hallSeatOf } from "./interior/hall-seats";
 
 const NEAR_R = 40,
   MID_R = 60,
@@ -67,6 +68,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
+  const [seated, setSeated] = useState(false);
   const plate = useMemo(() => namePlate(r.username, ""), [r.username]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
@@ -76,22 +78,30 @@ const RemoteAvatar = memo(function RemoteAvatar({
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
-    const { dx, dz, d } = stepPos(g.position, r, dt);
+    // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
+    const seat = hallSeatOf(r.playerId);
+    const { dx, dz, d } = seat ? { dx: 0, dz: 0, d: 0 } : stepPos(g.position, r, dt);
+    if (seat) g.position.set(seat.x, 0, seat.z);
     g.position.y = citySurfaceHeight(g.position.x, g.position.z) + 0.008;
     r.pos.copy(g.position);
-    if (d > 0.02) g.rotation.y = Math.atan2(dx, dz);
+    if (seat) g.rotation.y = seat.yaw;
+    else if (d > 0.02) g.rotation.y = Math.atan2(dx, dz);
+    if (!!seat !== seated) setSeated(!!seat);
     const go = d > 0.05;
     if (go !== moving) setMoving(go);
     const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
     if (run !== running) setRunning(run);
     if (!!r.riding !== riding) setRiding(!!r.riding);
   });
+  const remoteCode = r.vehicle ?? "bicycle";
+  const remoteSeat = riding ? vehicleRiderSeat(remoteCode) : null;
   return (
     <group ref={group} position={r.pos}>
       <group
-        position-y={riding ? SIT[vehicleKindOf(r.vehicle ?? "bicycle")].y : 0}
-        position-z={riding ? SIT[vehicleKindOf(r.vehicle ?? "bicycle")].z : 0}
-        visible={!(riding && vehicleKindOf(r.vehicle ?? "bicycle") === "car")}
+        position-x={remoteSeat?.x ?? 0}
+        position-y={remoteSeat ? (remoteSeat.x !== 0 ? remoteSeat.y : SIT[vehicleKindOf(remoteCode)].y) : 0}
+        position-z={remoteSeat?.z ?? 0}
+        visible={remoteSeat ? remoteSeat.visible : true}
       >
         {/* cùng mẫu Avatar với nhân vật của mình; tải GLB xong mới thay hình thủ tục */}
         <Suspense
@@ -99,7 +109,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
             <Character
               appearance={look.appearance}
               outfit={look.outfit}
-              action={riding ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
+              action={riding || seated ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
               speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
             />
           }
@@ -108,7 +118,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
-            clip={riding ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            clip={riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
           />
         </Suspense>
       </group>

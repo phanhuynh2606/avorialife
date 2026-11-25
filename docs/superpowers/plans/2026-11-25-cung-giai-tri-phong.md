@@ -1,6 +1,6 @@
 # Cung Giải Trí chia phòng — mỗi bàn 3D là một bàn chơi thật
 
-Ngày: 25/11/2026. Trạng thái: kế hoạch, chưa code. Nền: commit `82f8791` (Cung Giải Trí) + thay đổi chưa commit (nội thất Polyfork, `maxTablesPerGame`).
+Ngày: 25/11/2026. Trạng thái: đã code B1–B6 (25/11, chưa thử trình duyệt). Đổi sau: "phòng" thành **3 tầng** cố định (40 người/tầng, đổi tầng ở cầu thang), nhà ngoài phố 3 tầng quay ra phố Lê Thạch; bàn đầy thì vào xem. Lệch kế hoạch: mã bạn bè vào bàn phòng khác không tự chuyển phòng; danh sách phòng đi kèm `MINIGAME_LOBBY` (không có event riêng); dáng ngồi lấy từ `players` của sảnh (trễ ≤5 giây với người khác) thay vì presence. Nền: commit `82f8791` (Cung Giải Trí) + thay đổi chưa commit (nội thất Polyfork, `maxTablesPerGame`).
 
 ## Mục tiêu
 

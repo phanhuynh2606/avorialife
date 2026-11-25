@@ -145,8 +145,8 @@ export function createRealtimeClient(
       socket.disconnect();
     },
     // Vào/ra phòng trong nhà; server trả zone:snapshot mới (zoneId "in:<mã>" hoặc vùng phố)
-    enterInterior: (code: string) => {
-      if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_ENTER, { code });
+    enterInterior: (code: string, room?: number) => {
+      if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_ENTER, room ? { code, room } : { code });
     },
     leaveInterior: () => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);

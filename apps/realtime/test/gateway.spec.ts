@@ -14,6 +14,7 @@ import {
   SPAWN_POINT,
   POIS,
   INTERIORS,
+  floorArrival,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -468,6 +469,65 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const out = once(a, RealtimeEvents.ZONE_SNAPSHOT);
     a.emit(RealtimeEvents.INTERIOR_LEAVE);
     expect((await out).self).toEqual({ x: sr.at.x, y: sr.at.y });
+  });
+
+  it("Cung Giải Trí chia tầng: đông thì lên tầng khác, khác tầng không thấy nhau, đổi tầng, kín chỗ, ra đúng cửa", async () => {
+    const hall = INTERIORS.khu_tro_choi as Extract<(typeof INTERIORS)[string], { kind: "game_hall" }>;
+    const cap = hall.roomCapacity;
+    hall.roomCapacity = 2; // hạ sức chứa để test nhanh
+    try {
+      const poi = POIS.find((p) => p.code === "khu_tro_choi")!;
+      const ids = ["gh1", "gh2", "gh3", "gh4", "gh5", "gh6", "gh7"];
+      for (const id of ids) saved.set(id, { zoneId: poi.zoneId, x: poi.at.x, y: poi.at.y });
+      const enter = async (id: string, room?: number) => {
+        const s = client({ token: token(id) });
+        await join(s);
+        const snap = once<any>(s, RealtimeEvents.ZONE_SNAPSHOT);
+        s.emit(RealtimeEvents.INTERIOR_ENTER, room ? { code: "khu_tro_choi", room } : { code: "khu_tro_choi" });
+        return { s, snap: await snap };
+      };
+      const a = await enter("gh1");
+      const b = await enter("gh2");
+      expect([a.snap.zoneId, b.snap.zoneId]).toEqual(["in:khu_tro_choi", "in:khu_tro_choi"]);
+      expect(b.snap.players.map((p: any) => p.playerId)).toContain("gh1");
+      // tầng 1 đủ 2 người: người thứ 3 lên tầng 2, không thấy ai
+      const c = await enter("gh3");
+      expect(c.snap.zoneId).toBe("in:khu_tro_choi#2");
+      expect(c.snap.players).toEqual([]);
+      // tầng 2 còn chỗ thì người sau vào tầng 2 (đông nhất còn chỗ) và thấy gh3
+      const d = await enter("gh4");
+      expect(d.snap.zoneId).toBe("in:khu_tro_choi#2");
+      expect(d.snap.players.map((p: any) => p.playerId)).toEqual(["gh3"]);
+      // đổi sang tầng đầy bị từ chối; đổi sang tầng còn chỗ thì được, giữ chỗ cửa ngoài phố
+      const err = once<any>(d.s, RealtimeEvents.COMMAND_ERROR);
+      d.s.emit(RealtimeEvents.INTERIOR_ENTER, { code: "khu_tro_choi", room: 1 });
+      expect((await err).code).toBe("ROOM_FULL");
+      const moved = once<any>(d.s, RealtimeEvents.ZONE_SNAPSHOT);
+      d.s.emit(RealtimeEvents.INTERIOR_ENTER, { code: "khu_tro_choi", room: 3 });
+      const m = await moved;
+      expect(m.zoneId).toBe("in:khu_tro_choi#3");
+      // lên tầng bằng thang: ló ra ở lỗ thang xuống của tầng trên
+      expect(m.self).toEqual(floorArrival(hall, 2, 3));
+      // tầng 4 không tồn tại
+      const e4 = once<any>(d.s, RealtimeEvents.COMMAND_ERROR);
+      d.s.emit(RealtimeEvents.INTERIOR_ENTER, { code: "khu_tro_choi", room: 4 });
+      expect((await e4).code).toBe("ROOM_FULL");
+      // lấp đầy cả 3 tầng (2+2+2) rồi người thứ 7 bị báo kín chỗ
+      await enter("gh5");
+      await enter("gh6");
+      const g = client({ token: token("gh7") });
+      await join(g);
+      const full = once<any>(g, RealtimeEvents.COMMAND_ERROR);
+      g.emit(RealtimeEvents.INTERIOR_ENTER, { code: "khu_tro_choi" });
+      expect((await full).code).toBe("ROOM_FULL");
+      // ra phố từ tầng 3 về đúng chỗ cửa lúc vào
+      const out = once<any>(d.s, RealtimeEvents.ZONE_SNAPSHOT);
+      d.s.emit(RealtimeEvents.INTERIOR_LEAVE);
+      expect((await out).self).toEqual({ x: poi.at.x, y: poi.at.y });
+      for (const x of [a, b, c, d]) x.s.close();
+    } finally {
+      hall.roomCapacity = cap;
+    }
   });
 
   it("đứng xa cửa showroom thì không vào được", async () => {

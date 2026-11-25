@@ -19,13 +19,13 @@ const CEIL = { side: THREE.FrontSide };
 export const BLOCK = { camBlock: true };
 
 /** Bật sàn phẳng trong nhà khi vào phòng và báo HUD ra phố khi người chơi quay lại cửa. */
-export function useRoomDoor(bridge: GameBridge, code: string) {
+export function useRoomDoor(bridge: GameBridge, code: string, floor: boolean | ((x: number, y: number) => number) = true) {
   const playerPos = usePlayerPos();
   const atDoor = useRef(true);
   useEffect(() => {
-    setIndoorFloor(true);
+    setIndoorFloor(floor);
     return () => setIndoorFloor(false);
-  }, []);
+  }, [floor]);
   useFrame(() => {
     // vừa vào đứng sát cửa: phải bước vào trong rồi quay ra mới tính là ra
     const door = nearInteriorDoor(code, { x: playerPos.x, y: playerPos.z });

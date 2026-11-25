@@ -5,7 +5,7 @@ import type { Quality } from "@avoria/game-client";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { createGameBridge } from "@avoria/game-client/bridge";
-import {
+import { floorArrival,
   HANOI_GATES,
   INTERIORS,
   HANOI_PORTALS,
@@ -80,6 +80,10 @@ export default function CityLab() {
   // ?at=x,y (toạ độ bản đồ Hà Nội) để xuất phát ngay tại một điểm khi chụp kiểm tra
   // đọc sau khi mount: đọc lúc render làm HTML server và client lệch nhau (lỗi hydration)
   const [at, setAt] = useState<string | null>(null);
+  // ?room=khu_tro_choi&sit=<chỉ số bàn>: mình ngồi ghế 0, người giả ngồi các ghế còn lại để xem dáng ngồi
+  const [sit, setSit] = useState<number | null>(null);
+  // ?floor=N: xem tầng N của Cung Giải Trí; đi hết cầu thang thì đổi tầng tại chỗ (không có realtime)
+  const [floor, setFloor] = useState(1);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setAt(q.get("at"));
@@ -90,6 +94,8 @@ export default function CityLab() {
     }
     // ?gl=1: ép WebGL2 cho Chrome không màn hình (WebGPU swiftshader không vẽ kịp khi chụp)
     if (q.get("gl") === "1") setForceWebGL(true);
+    if (q.has("sit")) setSit(Number(q.get("sit")));
+    if (q.has("floor")) setFloor(Number(q.get("floor")) || 1);
   }, []);
   const base = entrances[gate]!;
   const cluster = useMemo(() => {
@@ -109,8 +115,19 @@ export default function CityLab() {
   useEffect(
     () =>
       bridge.onEvent((event) => {
-        if (event.type === "ready")
+        if (event.type === "ready") {
           setStats((s) => ({ ...s, backend: event.backend }));
+          const hall = INTERIORS[room];
+          const t = sit !== null && hall?.kind === "game_hall" ? hall.tables[sit] : undefined;
+          if (t) {
+            const ids = ["me", "lab1", "lab2", "lab3", "lab4", "lab5"];
+            bridge.send({ type: "remotes", players: ids.slice(1).map((id) => ({ playerId: id, username: id, x: t.x, y: t.y + 3, riding: false })) });
+            bridge.send({
+              type: "hallTables",
+              tables: [{ id: "lab", code: "LAB22", game: t.game, economy: "free_chips", stake: 0, seats: ids.length, filled: ids.length, status: "playing", rules: null, spot: { room: 1, slot: sit! }, players: ids }],
+            });
+          }
+        }
         if (event.type === "fps")
           setStats((s) => ({
             ...s,
@@ -118,6 +135,15 @@ export default function CityLab() {
             drawCalls: event.drawCalls ?? 0,
             triangles: event.triangles ?? 0,
           }));
+        if (event.type === "changeFloor") {
+          const hall = INTERIORS[room];
+          if (hall?.kind !== "game_hall") return;
+          const next = floor + event.dir;
+          if (next < 1 || next > hall.floors) return;
+          const at = floorArrival(hall, floor, next);
+          setFloor(next);
+          bridge.send({ type: "citySync", x: at.x, y: at.y });
+        }
         if (event.type === "cityMove") {
           lastPosition.current = event;
           setPosition(event);
@@ -134,19 +160,26 @@ export default function CityLab() {
           setPlace("farm");
         }
       }),
-    [bridge, cluster],
+    [bridge, cluster, room, sit, floor],
   );
 
   useEffect(() => {
     bridge.send({ type: "setQuality", quality });
   }, [bridge, quality, forceWebGL, gate, stats.backend]);
 
-  function showRoute(poi: PoiDef | null) {
-    const points = poi ? findCityRoute(lastPosition.current, poi.at) : [];
+  function showRoute(poi: PoiDef | null, driving = vehicle !== null) {
+    const points = poi ? findCityRoute(lastPosition.current, poi.at, driving) : [];
     setTarget(poi);
     setRoute(points);
     bridge.send({ type: "setNavRoute", points });
   }
+
+  useEffect(() => {
+    if (!target) return;
+    const points = findCityRoute(lastPosition.current, target.at, vehicle !== null);
+    setRoute(points);
+    bridge.send({ type: "setNavRoute", points });
+  }, [bridge, target, vehicle]);
 
   return (
     <main className={styles.scene}>
@@ -159,6 +192,8 @@ export default function CityLab() {
         vehicle={vehicle}
         autoRide
         interior={room}
+        selfPlayerId="me"
+        interiorRoom={floor}
         citySpawn={place === "interior" ? INTERIORS[room]!.spawn : cluster.spawn}
       />
       <div className={styles.controls}>

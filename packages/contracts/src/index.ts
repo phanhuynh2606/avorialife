@@ -701,7 +701,11 @@ export const RealtimeEvents = {
   MINIGAME_STATE: "minigame:state",
 } as const;
 
-export const InteriorEnterIntentSchema = z.object({ code: z.string().regex(/^[a-z0-9_]{1,32}$/) });
+// room: vào đúng phòng (đổi phòng / theo bạn); bỏ trống thì server chọn phòng đông nhất còn chỗ
+export const InteriorEnterIntentSchema = z.object({
+  code: z.string().regex(/^[a-z0-9_]{1,32}$/),
+  room: z.number().int().min(1).max(999).optional(),
+});
 
 // Ra phố: server tự chọn zone + vị trí (checkpoint cũ hoặc Cổng Xóm Vườn), client không chọn zone (ADR-033)
 export const ZoneJoinIntentSchema = z.object({

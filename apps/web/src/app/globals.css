@@ -4756,6 +4756,11 @@ a {
 
 /* ===== Khu Trò Chơi: sảnh, bàn chơi và các bàn 2D (nền gỗ sẫm của .gpn, giấy kem cho mặt bàn) ===== */
 .mg-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hall-pick { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; padding: 12px 26px; border-radius: 14px; border: 3px solid #5a4528; background: linear-gradient(#f6e7c4, #e8cf9a); color: #3a2a12; font-size: 17px; font-weight: 900; box-shadow: 0 4px 0 #5a4528, 0 8px 18px rgba(0,0,0,.35); cursor: pointer; }
+.hall-pick:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 1px 0 #5a4528; }
+.mg-rooms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.mg-rooms button { padding: 6px 12px; border-radius: 999px; border: 2px solid #5a4528; background: #f3e6cc; color: #3a2a12; font-weight: 800; cursor: pointer; }
+.mg-rooms button.is-on { background: #5a4528; color: #f3e6cc; cursor: default; }
 .mg-empty { opacity: 0.75; text-align: center; padding: 18px 0; }
 .mg-alert { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #4a3416; border: 1px solid #c99a4e; color: #ffe2a0; font-weight: 800; text-align: center; }
 .mg-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f3e6cc; color: #3a2a12; font-size: 12px; font-weight: 800; }

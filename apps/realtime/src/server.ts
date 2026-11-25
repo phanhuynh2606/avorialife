@@ -30,6 +30,7 @@ import {
 import {
   FUEL_CONFIG,
   SPAWN_POINT,
+  interiorOfZone,
   interiorWalkable,
   VEHICLES,
   WORLD_CONFIG,
@@ -92,7 +93,7 @@ interface SocketData {
   zoneId?: string;
   pos?: Position;
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
-  interior?: { code: string; door: Position; doorZone: ZoneId };
+  interior?: { code: string; room: number; door: Position; doorZone: ZoneId };
   cell?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;
@@ -184,6 +185,13 @@ export function createRealtimeServer(
       wallet: opts.minigameWallet,
       played: opts.minigamePlayed,
       botMove: opts.minigameBot,
+      rooms: (venue) =>
+        [...io.of("/").adapter.rooms]
+          .flatMap(([id, set]) => {
+            const z = interiorOfZone(id);
+            return z?.code === venue ? [{ room: z.room, people: set.size }] : [];
+          })
+          .sort((a, b) => a.room - b.room),
       emit: (playerId, view) =>
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,
@@ -491,7 +499,13 @@ export function createRealtimeServer(
       }
     });
 
-    registerInteriorHandlers(socket, { leaveZone, enterZone, fail });
+    registerInteriorHandlers(socket, {
+      leaveZone,
+      enterZone,
+      fail,
+      // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis
+      zoneSize: (zoneId) => io.of("/").adapter.rooms.get(zoneId)?.size ?? 0,
+    });
 
     // Về nhà (vào cổng): lưu chỗ đứng để lần sau ra phố đứng đúng chỗ
 
@@ -554,7 +568,7 @@ export function createRealtimeServer(
         (elapsed > 0 &&
           validatePlayerMovement(d.pos, target, elapsed, speed).valid);
       const pathOk = inside
-        ? interiorWalkable(inside, d.pos) && interiorWalkable(inside, target)
+        ? interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
         : isPathWalkable(d.pos, target);
       if (!pathOk || !speedOk) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {

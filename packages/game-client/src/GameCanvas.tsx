@@ -252,6 +252,7 @@ export const GameCanvas = memo(function GameCanvas({
   houseLevel = 1,
   place = "farm",
   interior,
+  interiorRoom = 1,
   citySpawn,
   vehicle,
   fuelM,
@@ -275,6 +276,8 @@ export const GameCanvas = memo(function GameCanvas({
   place?: "farm" | "city" | "interior";
   /** Mã phòng trong nhà (INTERIORS) khi place = "interior". */
   interior?: string | null;
+  /** Tầng đang đứng trong Cung Giải Trí (1 = tầng trệt). */
+  interiorRoom?: number;
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
   citySpawn?: { x: number; y: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
@@ -354,7 +357,7 @@ export const GameCanvas = memo(function GameCanvas({
       {place === "interior" && interior ? (
         <>
           {INTERIORS[interior]?.kind === "game_hall" ? (
-            <GameHallRoom bridge={bridge} code={interior} />
+            <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} />
           ) : (
             <Showroom bridge={bridge} code={interior} />
           )}
@@ -362,6 +365,7 @@ export const GameCanvas = memo(function GameCanvas({
             key="showroom"
             mode="interior"
             interior={interior}
+            interiorRoom={interiorRoom}
             spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
             spawnYaw={Math.PI}
             character={character}
@@ -425,7 +429,7 @@ export const GameCanvas = memo(function GameCanvas({
         maxDistance={place === "interior" ? 10 : topDown ? 260 : 20}
         maxPolarAngle={Math.PI / 2.15}
       />
-      <TopDownCamera active={topDown} />
+      <TopDownCamera active={topDown} spawn={place === "city" ? citySpawn : undefined} />
       <Post aoOn={Q.ao} grade={Q.grade} />
       <Report bridge={bridge} />
     </Canvas>
@@ -433,14 +437,17 @@ export const GameCanvas = memo(function GameCanvas({
 });
 
 /** Nâng/hạ camera sang góc nhìn từ trên xuống quanh vị trí nhân vật khi bật chế độ quan sát toàn cảnh. */
-function TopDownCamera({ active }: { active: boolean }) {
+function TopDownCamera({ active, spawn }: { active: boolean; spawn?: { x: number; y: number } }) {
   const controls = useThree((s) => s.controls) as CameraControls | null;
   const playerPos = usePlayerPos();
+  const wasActive = useRef(false);
   useEffect(() => {
     if (!controls) return;
-    const { x, z } = playerPos;
-    if (active) controls.setLookAt(x, 85, z + 38, x, 0, z, true);
-    else controls.setLookAt(x, 6.5, z + 11, x, 1.4, z, true);
-  }, [active, controls, playerPos]);
+    const x = spawn?.x ?? playerPos.x;
+    const z = spawn?.y ?? playerPos.z;
+    if (active) controls.setLookAt(x, 85, z + 38, x, 0, z, false);
+    else if (wasActive.current) controls.setLookAt(x, 6.5, z + 11, x, 1.4, z, true);
+    wasActive.current = active;
+  }, [active, controls, playerPos, spawn?.x, spawn?.y]);
   return null;
 }

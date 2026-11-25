@@ -167,7 +167,9 @@ export type GameEvent =
       pushing?: boolean;
     }
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E); game: bàn trong Cung Giải Trí chọn sẵn trò
-  | { type: "openCityPoi"; code: string; game?: MinigameCode };
+  | { type: "openCityPoi"; code: string; game?: MinigameCode; /** chỉ số bàn 3D trong Cung Giải Trí */ slot?: number }
+  /** Đi hết cầu thang Cung Giải Trí: dir 1 = lên tầng trên, -1 = xuống tầng dưới. */
+  | { type: "changeFloor"; dir: 1 | -1 };
 
 type Listener<T> = (msg: T) => void;
 

@@ -113,6 +113,69 @@ describe("MinigameHub", () => {
     await expect(hub.create(guest, createIntent)).rejects.toMatchObject({ code: "VENUE_FULL" });
   });
 
+  it("bàn 3D Cung Giải Trí: mỗi chỗ 1 bàn, ngồi vào thì vào ghế, đang chơi thì xem, sai phòng bị từ chối", async () => {
+    const inHall = (name: string, room = 1): HubPlayer => ({ ...player(name), pos: { x: 1, y: 1 }, interior: { code: "khu_tro_choi", room } });
+    const spot = { room: 1, slot: 3 }; // bàn caro
+    const spotIntent: CreateIntent = { ...createIntent, venue: "khu_tro_choi", spot };
+    const [a, b, c] = [inHall("A"), inHall("B"), inHall("C")];
+    await expect(hub.create(inHall("X", 2), spotIntent)).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
+    await expect(hub.create(a, { ...spotIntent, spot: { room: 1, slot: 0 } })).rejects.toMatchObject({ code: "BAD_SPOT" });
+    await expect(hub.join(a, { spot })).rejects.toMatchObject({ code: "TABLE_NOT_FOUND" });
+    const { tableId } = await hub.create(a, spotIntent);
+    await expect(hub.create(b, spotIntent)).rejects.toMatchObject({ code: "SPOT_TAKEN" });
+    await hub.join(b, { spot });
+    expect(views.get("B")).toMatchObject({ mySeat: 1, spot });
+    // sảnh báo ai ngồi ghế nào để cả phòng vẽ họ ngồi đúng ghế
+    expect((await hub.lobby("A", "khu_tro_choi")).tables[0]).toMatchObject({ spot, players: ["A", "B"] });
+    await hub.cmd("A", start);
+    await hub.join(c, { spot });
+    expect(views.get("C")).toMatchObject({ id: tableId, mySeat: null });
+  });
+
+  it("bàn 3D: bàn đầy thì vào xem; cùng chỗ ở 2 tầng là 2 bàn riêng; mã bạn bè vào được từ tầng khác", async () => {
+    const inHall = (name: string, room = 1): HubPlayer => ({ ...player(name), pos: { x: 1, y: 1 }, interior: { code: "khu_tro_choi", room } });
+    const spot1 = { room: 1, slot: 3 };
+    const spot2 = { room: 2, slot: 3 };
+    const intent = (spot: { room: number; slot: number }): CreateIntent => ({ ...createIntent, venue: "khu_tro_choi", spot });
+    const t1 = await hub.create(inHall("A"), intent(spot1));
+    await hub.join(inHall("B"), { spot: spot1 }); // caro 2 ghế: đủ người, vẫn đang chờ
+    await hub.join(inHall("C"), { spot: spot1 });
+    expect(views.get("C")).toMatchObject({ id: t1.tableId, mySeat: null, status: "waiting" });
+    // cùng bàn caro ở tầng 2 là bàn khác
+    const t2 = await hub.create(inHall("D", 2), intent(spot2));
+    expect(t2.tableId).not.toBe(t1.tableId);
+    // bạn ở tầng 2 vào bàn tầng 1 bằng mã: được xem
+    await hub.join(inHall("E", 2), { code: views.get("A")!.code, spectate: true });
+    expect(views.get("E")).toMatchObject({ id: t1.tableId });
+    // người ngoài phố không vào được bàn trong Cung Giải Trí
+    await expect(hub.join(player("F"), { tableId: t2.tableId })).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
+  });
+
+  it("bàn 3D: rời ghế thì bàn giải phóng chỗ khi hết người", async () => {
+    const a: HubPlayer = { ...player("A"), pos: { x: 1, y: 1 }, interior: { code: "khu_tro_choi", room: 1 } };
+    const spot = { room: 1, slot: 3 };
+    await hub.create(a, { ...createIntent, venue: "khu_tro_choi", spot });
+    hub.disconnect("A");
+    vi.advanceTimersByTime(config.runtime.seatHoldMs + 1);
+    // hết giữ ghế, bàn bị xoá nên chỗ trống mở được bàn mới
+    await expect(hub.create(a, { ...createIntent, venue: "khu_tro_choi", spot })).resolves.toMatchObject({ tableId: expect.any(String) });
+  });
+
+  it("mở bàn từ sảnh trong Cung Giải Trí: tự gắn bàn 3D trống, ưu tiên tầng mình rồi tầng khác, hết thì báo", async () => {
+    const at = (name: string, room: number): HubPlayer => ({ ...player(name), pos: { x: 1, y: 1 }, interior: { code: "khu_tro_choi", room } });
+    const hallIntent: CreateIntent = { ...createIntent, venue: "khu_tro_choi" };
+    await hub.create(at("A", 2), hallIntent);
+    expect(views.get("A")).toMatchObject({ spot: { room: 2, slot: 3 } }); // caro chỉ có 1 bàn mỗi tầng
+    await hub.create(at("B", 2), hallIntent);
+    expect(views.get("B")!.spot).toEqual({ room: 1, slot: 3 });
+    await hub.create(at("C", 2), hallIntent);
+    expect(views.get("C")!.spot).toEqual({ room: 3, slot: 3 });
+    await expect(hub.create(at("D", 2), hallIntent)).rejects.toMatchObject({ code: "VENUE_FULL" });
+    // bàn đá Công Viên vẫn là bàn không gắn chỗ
+    await hub.create(player("E"), createIntent);
+    expect(views.get("E")!.spot).toBeUndefined();
+  });
+
   it("tạo bàn ngoài vùng POI bị từ chối", async () => {
     expect(near).toBeDefined();
     await expect(

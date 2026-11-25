@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { solveTwoBone } from "../src/player";
+import { solveTwoBone } from "../src/rider-rig";
 
 describe("solveTwoBone", () => {
   it("đưa cổ tay tới đích với cánh tay gập sẵn", () => {

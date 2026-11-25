@@ -1,187 +1,50 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type {
   ActIntent,
-  BotLevel,
   CmdIntent,
   CreateIntent,
-  EconomyMode,
-  GameResult,
   JoinIntent,
   LobbyAck,
   MinigameCode,
   MinigameVenue,
-  SeatView,
-  TableSummary,
-  TableView,
+  TableSpot,
 } from "@avoria/contracts";
-import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
+import { MINIGAMES } from "@avoria/domain";
 import {
-  isNearPoi,
+  INTERIORS,
   MINIGAME_CODES,
   minigameAvailable,
   resolveTableRules,
   TableRulesError,
-  type MinigameConfig,
 } from "@avoria/game-config";
-import type { MinigameConfigSource } from "./config-source";
 import {
   WAGER_BLOCK_MESSAGE,
   WagerBlockedError,
   type MinigameWalletStore,
 } from "./wallet-store";
 
-export interface HubPlayer {
-  playerId: string;
-  name: string;
-  ip: string;
-  level?: number;
-  pos: { x: number; y: number } | null;
-}
-
-type WalletPlayer = Pick<HubPlayer, "playerId" | "ip">;
-
+import {
+  type ActorMode,
+  BOT_NAMES,
+  CODE_ALPHABET,
+  DEFAULT_BOT_LEVEL,
+  type HubDeps,
+  HubError,
+  type HubPlayer,
+  type HumanSeat,
+  SECOND_MS,
+  type Table,
+  type TableSeat,
+  humanSeat,
+  isHuman,
+  requireAvailable,
+  requireRange,
+  seatOf,
+  seatView,
+  summary,
+} from "./table";
+export { HubError, type HubDeps, type HubPlayer } from "./table";
 export type { MinigameWalletStore };
-
-type Cancel = () => void;
-
-export interface HubDeps {
-  config: MinigameConfigSource;
-  emit(playerId: string, ev: TableView): void;
-  now(): number;
-  rng(): number;
-  wallet?: MinigameWalletStore;
-  /** Tính nước bot ngoài luồng chính (worker thread); không có thì tính ngay tại chỗ. */
-  botMove?(code: MinigameCode, view: unknown, seat: number, level: BotLevel): Promise<unknown>;
-  /** Báo người thật vừa chơi xong 1 ván (nhiệm vụ d_minigame, Tâm trạng). */
-  played?(playerIds: string[]): void;
-  setTimer(fn: () => void, ms: number): Cancel;
-}
-
-export class HubError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "HubError";
-  }
-}
-
-interface HumanSeat extends WalletPlayer {
-  kind: "human";
-  name: string;
-  connected: boolean;
-  away: boolean;
-  cancelHold?: Cancel;
-}
-
-interface BotSeat {
-  kind: "bot";
-  name: string;
-}
-
-type TableSeat = HumanSeat | BotSeat | null;
-type ActorMode = "human" | "bot";
-
-interface Match {
-  id?: string;
-  state: unknown;
-  startedAt: number;
-  forfeited: boolean;
-  result: GameResult | null;
-}
-
-interface Table {
-  id: string;
-  code: string;
-  game: MinigameCode;
-  venue: MinigameVenue;
-  economy: EconomyMode;
-  stake: number;
-  status: TableSummary["status"];
-  hostId: string;
-  seats: TableSeat[];
-  spectators: Map<string, HumanSeat>;
-  def: MinigameDefinition;
-  config: MinigameConfig;
-  opts: unknown;
-  rules: string | null;
-  botLevel: BotLevel;
-  turn: number;
-  deadline: number | null;
-  notice?: string;
-  match?: Match;
-  starting: boolean;
-  cancelExpiry?: Cancel;
-  actors: Map<number, { mode: ActorMode; cancel: Cancel }>;
-}
-
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const BOT_NAMES = ["Mochi", "Bơ", "Pudding", "Kẹo", "Xôi", "Đậu", "Nấm", "Sữa"];
-const DEFAULT_BOT_LEVEL: BotLevel = 2;
-const SECOND_MS = 1000;
-
-function humanSeat(player: HubPlayer): HumanSeat {
-  return {
-    kind: "human",
-    playerId: player.playerId,
-    name: player.name,
-    ip: player.ip,
-    connected: true,
-    away: false,
-  };
-}
-
-function isHuman(seat: TableSeat | undefined): seat is HumanSeat {
-  return seat?.kind === "human";
-}
-
-function seatOf(table: Table, playerId: string): number {
-  return table.seats.findIndex(
-    (seat) => isHuman(seat) && seat.playerId === playerId,
-  );
-}
-
-function summary(table: Table): TableSummary {
-  return {
-    id: table.id,
-    code: table.code,
-    game: table.game,
-    economy: table.economy,
-    stake: table.stake,
-    seats: table.seats.length,
-    filled: table.seats.filter(Boolean).length,
-    status: table.status,
-    rules: table.rules,
-  };
-}
-
-function seatView(seat: TableSeat): SeatView {
-  if (seat === null) return { kind: "empty" };
-  if (seat.kind === "bot") return { kind: "bot", name: seat.name };
-  const { kind, playerId, name, connected, away } = seat;
-  return { kind, playerId, name, connected, away };
-}
-
-function requireRange(player: HubPlayer, venue: MinigameVenue) {
-  const { pos } = player;
-  if (!pos || !isNearPoi(pos, venue)) {
-    throw new HubError(
-      "NOT_IN_RANGE",
-      "Bạn cần đứng gần địa điểm này ngoài phố",
-    );
-  }
-}
-
-function requireAvailable(
-  config: MinigameConfig,
-  game: MinigameCode,
-  venue: MinigameVenue,
-) {
-  if (!MINIGAMES[game] || !minigameAvailable(config, game, venue)) {
-    throw new HubError("GAME_UNAVAILABLE", "Trò chơi chưa mở tại địa điểm này");
-  }
-}
 
 export class MinigameHub {
   private readonly tables = new Map<string, Table>();
@@ -208,13 +71,18 @@ export class MinigameHub {
           name: g.name,
           economy: g.economy.filter((mode) => mode !== "ticket"),
           players: g.players,
-          presets: Object.entries(g.presets).map(([key, p]) => ({ key, name: p.name, xu: p.xu })),
+          presets: Object.entries(g.presets).map(([key, p]) => ({
+            key,
+            name: p.name,
+            xu: p.xu,
+          })),
           defaultPreset: g.defaultPreset ?? null,
           tweaks: g.tweaks,
         };
       }),
       stakes: config.economy.xu_wager.stakes,
       myTableId: this.tableOf(playerId),
+      ...(this.deps.rooms ? { rooms: this.deps.rooms(venue) } : {}),
     };
   }
 
@@ -223,9 +91,11 @@ export class MinigameHub {
     intent: CreateIntent,
   ): Promise<{ tableId: string }> {
     const { game, venue, economy } = intent;
-    requireRange(player, venue);
+    // Mở bàn từ sảnh trong Cung Giải Trí: tự gắn vào bàn 3D còn trống đúng trò để ai cũng thấy người ngồi
+    const spot = intent.spot ?? this.freeSpot(player, venue, game);
+    requireRange(player, venue, intent.spot?.room);
     const config = await this.deps.config.get();
-    requireRange(player, venue);
+    requireRange(player, venue, intent.spot?.room);
     if (this.members.has(player.playerId)) {
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     }
@@ -245,21 +115,47 @@ export class MinigameHub {
     ) {
       throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
     }
-    const here = [...this.tables.values()].filter((table) => table.venue === venue);
-    if (here.length >= config.runtime.maxTablesPerVenue) {
-      throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
-    }
-    if (here.filter((table) => table.game === game).length >= config.runtime.maxTablesPerGame) {
-      throw new HubError("VENUE_FULL", "Trò này đã đủ bàn, hãy vào một bàn đang chờ");
+    if (spot) {
+      // Bàn 3D giới hạn tự nhiên theo số bàn × số phòng nên không áp trần số bàn
+      const hall = INTERIORS[venue];
+      if (hall?.kind !== "game_hall" || hall.tables[spot.slot]?.game !== game)
+        throw new HubError("BAD_SPOT", "Bàn này không chơi trò đó");
+      if (this.spotTable(venue, spot))
+        throw new HubError(
+          "SPOT_TAKEN",
+          "Bàn này vừa có người mở, hãy ngồi vào",
+        );
+    } else {
+      const here = [...this.tables.values()].filter(
+        (table) => table.venue === venue && !table.spot,
+      );
+      if (here.length >= config.runtime.maxTablesPerVenue) {
+        throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
+      }
+      if (
+        here.filter((table) => table.game === game).length >=
+        config.runtime.maxTablesPerGame
+      ) {
+        throw new HubError(
+          "VENUE_FULL",
+          "Trò này đã đủ bàn, hãy vào một bàn đang chờ",
+        );
+      }
     }
     let rules: ReturnType<typeof resolveTableRules>;
     let opts: unknown;
     try {
-      rules = resolveTableRules(gameConfig, economy, intent.preset, intent.tweaks);
+      rules = resolveTableRules(
+        gameConfig,
+        economy,
+        intent.preset,
+        intent.tweaks,
+      );
       // Luật chốt lúc mở bàn: Admin publish config mới chỉ áp dụng cho bàn mở sau
       opts = def.parseOpts(rules.opts);
     } catch (e) {
-      if (e instanceof TableRulesError) throw new HubError("BAD_RULES", e.message);
+      if (e instanceof TableRulesError)
+        throw new HubError("BAD_RULES", e.message);
       throw e;
     }
     let code: string;
@@ -288,6 +184,7 @@ export class MinigameHub {
       config,
       opts,
       rules: rules.label,
+      ...(spot ? { spot } : {}),
       botLevel: intent.botLevel ?? DEFAULT_BOT_LEVEL,
       turn: 0,
       deadline: null,
@@ -304,9 +201,14 @@ export class MinigameHub {
     const table =
       "quick" in intent
         ? this.quickTable(intent.quick)
-        : "tableId" in intent
-          ? this.tables.get(intent.tableId)
-          : [...this.tables.values()].find((entry) => entry.code === intent.code);
+        : "spot" in intent
+          ? player.interior &&
+            this.spotTable(player.interior.code as MinigameVenue, intent.spot)
+          : "tableId" in intent
+            ? this.tables.get(intent.tableId)
+            : [...this.tables.values()].find(
+                (entry) => entry.code === intent.code,
+              );
     if (!table) throw new HubError("TABLE_NOT_FOUND", "Không tìm thấy bàn");
     if (this.members.get(player.playerId) === table) {
       this.resume(table, player.playerId, player.ip);
@@ -319,8 +221,11 @@ export class MinigameHub {
     if (this.members.has(player.playerId))
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     requireAvailable(config, table.game, table.venue);
-    if ("spectate" in intent && intent.spectate)
-      table.spectators.set(player.playerId, humanSeat(player));
+    // Bàn 3D đang chơi hoặc đã đủ ghế thì ngồi xem, có ghế trống mới bấm Ngồi
+    const watch =
+      ("spectate" in intent && intent.spectate) ||
+      ("spot" in intent && (table.status !== "waiting" || !table.seats.includes(null)));
+    if (watch) table.spectators.set(player.playerId, humanSeat(player));
     else {
       this.requireWaiting(table);
       table.seats[this.emptySeat(table)] = humanSeat(player);
@@ -368,8 +273,14 @@ export class MinigameHub {
       if (!player) throw new HubError("ALREADY_SEATED", "Bạn đã có ghế");
       if (table.status === "playing") {
         // Giữa ván chỉ thế chỗ Bot: bàn có Bot luôn là Chơi vui nên không đụng tới Xu
-        if (intent.seat === undefined || table.seats[intent.seat]?.kind !== "bot")
-          throw new HubError("SEAT_TAKEN", "Chỉ ngồi thế được ghế Bot khi ván đang chơi");
+        if (
+          intent.seat === undefined ||
+          table.seats[intent.seat]?.kind !== "bot"
+        )
+          throw new HubError(
+            "SEAT_TAKEN",
+            "Chỉ ngồi thế được ghế Bot khi ván đang chơi",
+          );
         table.seats[intent.seat] = player;
         table.spectators.delete(playerId);
         this.scheduleActors(table);
@@ -479,7 +390,9 @@ export class MinigameHub {
   }
 
   /** Bàn đang chờ còn ghế đúng trò/loại/mức cược, ưu tiên bàn đông nhất để ván bắt đầu sớm. */
-  private quickTable(q: Extract<JoinIntent, { quick: unknown }>["quick"]): Table {
+  private quickTable(
+    q: Extract<JoinIntent, { quick: unknown }>["quick"],
+  ): Table {
     const open = [...this.tables.values()].filter(
       (t) =>
         t.venue === q.venue &&
@@ -490,9 +403,38 @@ export class MinigameHub {
         !t.starting &&
         t.seats.includes(null),
     );
-    const best = open.sort((a, b) => b.seats.filter(Boolean).length - a.seats.filter(Boolean).length)[0];
-    if (!best) throw new HubError("NO_OPEN_TABLE", "Chưa có bàn nào hợp, mở bàn mới nhé");
+    const best = open.sort(
+      (a, b) => b.seats.filter(Boolean).length - a.seats.filter(Boolean).length,
+    )[0];
+    if (!best)
+      throw new HubError(
+        "NO_OPEN_TABLE",
+        "Chưa có bàn nào hợp, mở bàn mới nhé",
+      );
     return best;
+  }
+
+  /** Bàn 3D trống đúng trò, ưu tiên tầng đang đứng rồi tới các tầng khác; ngoài Cung Giải Trí thì không có. */
+  private freeSpot(player: HubPlayer, venue: MinigameVenue, game: MinigameCode): TableSpot | undefined {
+    const hall = INTERIORS[venue];
+    if (hall?.kind !== "game_hall" || player.interior?.code !== venue) return undefined;
+    const here = player.interior.room;
+    const rooms = [here, ...Array.from({ length: hall.floors }, (_, i) => i + 1).filter((r) => r !== here)];
+    for (const room of rooms)
+      for (const [slot, t] of hall.tables.entries())
+        if (t.game === game && !this.spotTable(venue, { room, slot })) return { room, slot };
+    throw new HubError("VENUE_FULL", "Trò này đã kín hết bàn ở mọi tầng, hãy vào xem một bàn");
+  }
+
+  /** Bàn chưa kết thúc đang gắn ở bàn 3D này (mỗi chỗ tối đa 1). */
+  private spotTable(venue: MinigameVenue, spot: TableSpot): Table | undefined {
+    return [...this.tables.values()].find(
+      (t) =>
+        t.venue === venue &&
+        t.spot?.room === spot.room &&
+        t.spot.slot === spot.slot &&
+        t.status !== "ended",
+    );
   }
 
   private requireWaiting(table: Table): void {
@@ -556,7 +498,9 @@ export class MinigameHub {
             config.economy.xu_wager,
           );
           if (!check.ok) {
-            const who = seats.find((x) => isHuman(x) && x.playerId === check.playerId);
+            const who = seats.find(
+              (x) => isHuman(x) && x.playerId === check.playerId,
+            );
             throw new HubError(
               check.reason,
               `${who && isHuman(who) ? who.name + ": " : ""}${WAGER_BLOCK_MESSAGE[check.reason]}`,
@@ -591,7 +535,8 @@ export class MinigameHub {
             players,
           })
           .catch((e: unknown) => {
-            if (e instanceof WagerBlockedError) throw new HubError(e.reason, e.message);
+            if (e instanceof WagerBlockedError)
+              throw new HubError(e.reason, e.message);
             throw e;
           }));
       } finally {
@@ -705,7 +650,9 @@ export class MinigameHub {
     if (match.result) {
       table.status = "ended";
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
-      this.deps.played?.(table.seats.filter(isHuman).map((seat) => seat.playerId));
+      this.deps.played?.(
+        table.seats.filter(isHuman).map((seat) => seat.playerId),
+      );
       if (match.id && this.deps.wallet) {
         void this.deps.wallet
           .settle(
@@ -773,7 +720,8 @@ export class MinigameHub {
       this.applyAuto(table, index, table.def.timeoutAction(view, index));
       return;
     }
-    const local = () => table.def.bot(view, index, table.botLevel, this.deps.rng);
+    const local = () =>
+      table.def.bot(view, index, table.botLevel, this.deps.rng);
     if (!this.deps.botMove) {
       this.applyAuto(table, index, local());
       return;
@@ -785,7 +733,13 @@ export class MinigameHub {
       .then((action) => {
         // Trong lúc bot nghĩ, ván có thể đã đổi (bỏ cuộc, hết bàn): bỏ nước đã cũ
         // Hoặc người thật vừa ngồi thế ghế Bot thì nước bot không còn được đi
-        if (table.match !== match || match.state !== state || match.result || table.seats[index]?.kind !== "bot") return;
+        if (
+          table.match !== match ||
+          match.state !== state ||
+          match.result ||
+          table.seats[index]?.kind !== "bot"
+        )
+          return;
         this.applyAuto(table, index, action);
       });
   }
@@ -840,7 +794,10 @@ export class MinigameHub {
       deadline: table.deadline,
       turn: table.turn,
       // Ghế đang được phép đi (Tỷ Phú đấu giá, Bắn Tàu cùng xếp tàu…) để client bật nút đúng người
-      actors: table.match && !table.match.result ? table.def.actors(table.match.state) : [],
+      actors:
+        table.match && !table.match.result
+          ? table.def.actors(table.match.state)
+          : [],
       notice: table.notice,
     });
   }

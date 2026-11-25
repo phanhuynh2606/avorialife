@@ -24,7 +24,7 @@ import { useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
-import { ApiRoutes, type LobbyAck, type MinigameCode, type MinigameVenue, type TableView } from "@avoria/contracts";
+import { ApiRoutes, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
@@ -100,6 +100,8 @@ export default function PlayPage() {
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   // bàn trong Cung Giải Trí: sảnh lọc theo trò của bàn
   const [mgGame, setMgGame] = useState<MinigameCode | undefined>();
+  // Bấm E ở một bàn 3D: ngồi vào đúng bàn đó (phòng + chỉ số bàn)
+  const [mgSpot, setMgSpot] = useState<TableSpot | undefined>();
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
   const [rideSpeed, setRideSpeed] = useState(0);
@@ -265,7 +267,7 @@ export default function PlayPage() {
   }, []);
 
   const {
-    place, placeKnown, interior, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, sceneReady, serverInCityRef, closeModals,
@@ -280,6 +282,23 @@ export default function PlayPage() {
     },
   });
 
+  // Từ phố bước vào Cung Giải Trí thì bảng chọn bàn tự mở (đổi tầng không mở lại); khách đóng bảng để tự đi tới bàn
+  const prevInterior = useRef<string | null>(null);
+  useEffect(() => {
+    const from = prevInterior.current;
+    prevInterior.current = interior;
+    if (!interior || from === interior || !isMinigameVenue(interior) || INTERIORS[interior]?.kind !== "game_hall") return;
+    setMgGame(undefined);
+    setMgSpot(undefined);
+    setMgVenue(interior);
+  }, [interior]);
+
+  // Vào bàn ở tầng khác (bấm trong bảng, mã bạn bè, tự gắn bàn trống) thì tự sang tầng đó để ngồi đúng ghế
+  const tableRoom = mgTable?.venue === interior ? mgTable?.spot?.room : undefined;
+  useEffect(() => {
+    if (interior && tableRoom && tableRoom !== interiorRoom) enterInterior(interior, tableRoom);
+  }, [mgTable?.id, tableRoom]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ chạy khi đổi bàn, không chạy lại khi đổi tầng xong
+
   // Trong Cung Giải Trí: tải sảnh định kỳ để biển trên từng bàn 3D hiện số bàn/người/mức cược
   useEffect(() => {
     const room = interior ? INTERIORS[interior] : undefined;
@@ -289,12 +308,14 @@ export default function PlayPage() {
     const load = () =>
       realtimeRef.current
         ?.minigame<LobbyAck | { ok: false }>("MINIGAME_LOBBY", { venue })
-        .then((r) => { if (alive && r.ok) bridge.send({ type: "hallTables", tables: r.tables }); })
+        // biển trên bàn 3D chỉ lấy bàn gắn chỗ của phòng mình đang đứng
+        .then((r) => { if (alive && r.ok) bridge.send({ type: "hallTables", tables: r.tables.filter((t) => t.spot?.room === interiorRoom) }); })
         .catch(() => undefined);
     void load();
     const t = setInterval(load, 5_000);
     return () => { alive = false; clearInterval(t); };
-  }, [interior, bridge, realtimeRef]);
+    // vừa ngồi/rời bàn thì tải ngay để nhân vật vào/ra ghế không chờ tới lượt 5 giây
+  }, [interior, interiorRoom, bridge, realtimeRef, mgTable?.id, mgTable?.mySeat]);
 
   // Lần đầu bước chân ra phố thì hiện hộp thoại hướng dẫn nhanh của Bà Tư
   useEffect(() => {
@@ -319,6 +340,14 @@ export default function PlayPage() {
     }
     if (event.type === "returnFarm") { leaveCity(); return; }
     if (event.type === "leaveInterior") { closeModals(); leaveInterior(); return; }
+    if (event.type === "changeFloor" && interior) {
+      const hall = INTERIORS[interior];
+      const next = interiorRoom + event.dir;
+      if (hall?.kind !== "game_hall" || next < 1 || next > hall.floors) { setToast("Đây là tầng cao nhất"); return; }
+      closeModals();
+      enterInterior(interior, next);
+      return;
+    }
     if (event.type === "enterCity") {
       if (!profile) { setToast("Đăng nhập để ra phố gặp mọi người"); return; }
       if (visitingRef.current) { setToast("Hãy về vườn nhà trước khi ra phố"); return; }
@@ -348,7 +377,12 @@ export default function PlayPage() {
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
       if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
-      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) { setMgGame(event.game); setMgVenue(event.code); return; }
+      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) {
+        setMgGame(event.game);
+        setMgSpot(event.slot !== undefined ? { room: interiorRoom, slot: event.slot } : undefined);
+        setMgVenue(event.code);
+        return;
+      }
       if (services.length) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
       if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
@@ -392,7 +426,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, enterInterior, leaveInterior]);
+  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
 
   const dogOwned = hasDog || !!dog?.owned;
   const kennelVisible = !visiting && level !== undefined &&
@@ -422,6 +456,7 @@ export default function PlayPage() {
         bridge={bridge}
         place={place === "city" ? (interior ? "interior" : "city") : "farm"}
         interior={interior}
+        interiorRoom={interiorRoom}
         citySpawn={citySpawn}
         // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
         vehicle={activeCharging > 0 ? null : vehicleState.active}
@@ -509,6 +544,12 @@ export default function PlayPage() {
             router.replace("/login");
           }}
         />
+      )}
+      {/* Trong Cung Giải Trí: nút cố định mở lại bảng chọn bàn bất cứ lúc nào (khách cũng có thể tự đi tới bàn bấm E) */}
+      {place === "city" && interior && INTERIORS[interior]?.kind === "game_hall" && isMinigameVenue(interior) && !mgVenue && (
+        <button type="button" className="hall-pick" onClick={() => { setMgGame(undefined); setMgSpot(undefined); setMgVenue(interior); }}>
+          🎲 Chọn bàn
+        </button>
       )}
       {place === "farm" && !visiting && farm && profile && (
         <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
@@ -644,6 +685,9 @@ export default function PlayPage() {
         <MinigamePanel
           venue={mgVenue}
           game={mgGame}
+          spot={mgSpot}
+          room={interior === mgVenue ? interiorRoom : undefined}
+          onRoom={(n) => { setMgVenue(null); enterInterior(mgVenue, n); }}
           rt={realtimeRef.current}
           table={mgTable?.venue === mgVenue ? mgTable : null}
           onClose={() => setMgVenue(null)}
