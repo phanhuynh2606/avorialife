@@ -119,8 +119,9 @@ const cellOf = (p: Position) => [
   Math.floor(p.x / WORLD_CONFIG.aoiCellSize),
   Math.floor(p.y / WORLD_CONFIG.aoiCellSize),
 ];
+// Ô AOI ngoài phố dùng chung mọi zone để hai người đứng hai bên ranh zone vẫn thấy nhau; phòng trong nhà giữ ô riêng
 const cellRoom = (zoneId: string, cx: number, cy: number) =>
-  `${zoneId}:${cx}:${cy}`;
+  `${zoneId.startsWith("in:") ? zoneId : "city"}:${cx}:${cy}`;
 // AOI: ô mình đứng + 8 ô quanh (32 m mỗi ô)
 const nearbyRooms = (zoneId: string, p: Position) => {
   const [cx, cy] = cellOf(p);

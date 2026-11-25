@@ -597,6 +597,21 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(got.self).toEqual({ x: 353.5, y: 30 });
   });
 
+  it("AOI liền ranh zone: hai người đứng hai bên ranh vẫn thấy nhau", async () => {
+    saved.set("bw", { zoneId: "z1_xom_cho", x: 350, y: 30 });
+    saved.set("be", { zoneId: "z2_ben_sen", x: 353.5, y: 30 });
+    const w = client({ token: token("bw") });
+    const e = client({ token: token("be") });
+    expect((await join(w)).zoneId).toBe("z1_xom_cho");
+    const snapE = await join(e);
+    expect(snapE.zoneId).toBe("z2_ben_sen");
+    expect(snapE.players.some((p: any) => p.playerId === "bw")).toBe(true);
+    const got = once<any>(w, RealtimeEvents.PLAYER_MOVED);
+    await sleep(1300);
+    move(e, 354.5, 30);
+    expect((await got).playerId).toBe("be");
+  });
+
   it("AOI: người ở xa > 2 ô không nhận player:moved, người gần thì nhận", async () => {
     saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 140 });
     saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 140 });
