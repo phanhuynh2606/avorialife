@@ -90,6 +90,16 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("vào nhanh chỉ vào bàn đang chờ còn ghế đúng trò + loại bàn; không có thì báo NO_OPEN_TABLE", async () => {
+    const quick = { venue, game: "caro", economy: "free_chips", stake: 0 } as const;
+    const { tableId } = await hub.create(host, createIntent);
+    await expect(hub.join(guest, { quick: { ...quick, economy: "xu_reward" } })).rejects.toMatchObject({ code: "NO_OPEN_TABLE" });
+    await hub.join(guest, { quick });
+    expect(hub.tableOf(guest.playerId)).toBe(tableId);
+    // bàn caro 2 ghế đã đầy
+    await expect(hub.join(watcher, { quick })).rejects.toMatchObject({ code: "NO_OPEN_TABLE" });
+  });
+
   it("bàn nhận preset + tweaks hợp lệ, hiện nhãn luật; preset lạ hoặc tweak ngoài danh sách bị từ chối", async () => {
     await hub.create(host, { ...createIntent, preset: "tu_do", tweaks: { size: 19 } });
     expect(views.get(host.playerId)).toMatchObject({ rules: "Tự do" });

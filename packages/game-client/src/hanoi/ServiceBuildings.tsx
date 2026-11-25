@@ -8,7 +8,6 @@ import { buildI2tGeometry, partMatrix, type I2tPart } from "./i2t-parts";
 import { createFoliageMaterial, foliageBuilder } from "./nha-ong";
 import { THU_Y_PARTS } from "./thu-y.generated";
 import { TIEM_XE_DAP_PARTS } from "./tiem-xe-dap.generated";
-import { KHU_TRO_CHOI_PARTS } from "./khu-tro-choi.generated";
 import { KHU_CAU_CA_PARTS } from "./khu-cau-ca.generated";
 import { BEN_TAU_PARTS } from "./ben-tau.generated";
 import { SHOWROOM_OTO_PARTS } from "./showroom-oto.generated";
@@ -56,7 +55,6 @@ function makeShowroomSign() {
 const PARTS: Partial<Record<string, readonly I2tPart[]>> = {
   thu_y: THU_Y_PARTS,
   tiem_xe_dap: TIEM_XE_DAP_PARTS,
-  khu_tro_choi: KHU_TRO_CHOI_PARTS,
   khu_cau_ca: KHU_CAU_CA_PARTS,
   ben_tau: BEN_TAU_PARTS,
   showroom_oto: SHOWROOM_OTO_PARTS,

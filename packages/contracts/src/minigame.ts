@@ -65,6 +65,19 @@ export const JoinIntentSchema = z.union([
   z
     .object({ code: z.string().regex(/^[A-HJ-NP-Z2-9]{5}$/), spectate })
     .strict(),
+  // Vào nhanh: server chọn bàn đang chờ còn ghế đúng trò + loại bàn + mức cược (tránh 2 người tranh 1 ghế)
+  z
+    .object({
+      quick: z
+        .object({
+          venue: MinigameVenueSchema,
+          game: MinigameCodeSchema,
+          economy: EconomyModeSchema,
+          stake: z.number().int().nonnegative().safe(),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 export type JoinIntent = z.infer<typeof JoinIntentSchema>;
 

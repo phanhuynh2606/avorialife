@@ -59,8 +59,7 @@ const pins = [
   ),
   ...common.flatMap((g) => g.pois),
 ];
-// ?room=1 mở phòng đầu tiên trong INTERIORS
-const ROOM = Object.keys(INTERIORS)[0]!;
+const FIRST_ROOM = Object.keys(INTERIORS)[0]!;
 const overview = { x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 };
 
 export default function CityLab() {
@@ -75,6 +74,7 @@ export default function CityLab() {
   const [quality, setQuality] = useState<Quality>("Trung");
   const [vehicle, setVehicle] = useState<VehicleCode | null>(null);
   const [place, setPlace] = useState<"farm" | "city" | "interior">("city");
+  const [room, setRoom] = useState(FIRST_ROOM);
   const [gate, setGate] = useState(0);
   // ?at=x,y (toạ độ bản đồ Hà Nội) để xuất phát ngay tại một điểm khi chụp kiểm tra
   // đọc sau khi mount: đọc lúc render làm HTML server và client lệch nhau (lỗi hydration)
@@ -82,8 +82,11 @@ export default function CityLab() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setAt(q.get("at"));
-    // ?room=1: xem thẳng showroom ô tô (không cần đăng nhập/realtime)
-    if (q.has("room")) setPlace("interior");
+    // ?room=<mã> (vd. khu_tro_choi) hoặc ?room=1 (phòng đầu): xem thẳng phòng trong nhà, không cần đăng nhập/realtime
+    if (q.has("room")) {
+      setRoom(INTERIORS[q.get("room")!] ? q.get("room")! : FIRST_ROOM);
+      setPlace("interior");
+    }
     // ?gl=1: ép WebGL2 cho Chrome không màn hình (WebGPU swiftshader không vẽ kịp khi chụp)
     if (q.get("gl") === "1") setForceWebGL(true);
   }, []);
@@ -153,8 +156,8 @@ export default function CityLab() {
         place={place}
         vehicle={vehicle}
         autoRide
-        interior={ROOM}
-        citySpawn={place === "interior" ? INTERIORS[ROOM]!.spawn : cluster.spawn}
+        interior={room}
+        citySpawn={place === "interior" ? INTERIORS[room]!.spawn : cluster.spawn}
       />
       <div className={styles.controls}>
         <h1>Hà Nội · Bản đồ thử</h1>

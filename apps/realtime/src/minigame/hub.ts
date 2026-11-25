@@ -301,9 +301,11 @@ export class MinigameHub {
 
   async join(player: HubPlayer, intent: JoinIntent): Promise<void> {
     const table =
-      "tableId" in intent
-        ? this.tables.get(intent.tableId)
-        : [...this.tables.values()].find((entry) => entry.code === intent.code);
+      "quick" in intent
+        ? this.quickTable(intent.quick)
+        : "tableId" in intent
+          ? this.tables.get(intent.tableId)
+          : [...this.tables.values()].find((entry) => entry.code === intent.code);
     if (!table) throw new HubError("TABLE_NOT_FOUND", "Không tìm thấy bàn");
     if (this.members.get(player.playerId) === table) {
       this.resume(table, player.playerId, player.ip);
@@ -316,7 +318,7 @@ export class MinigameHub {
     if (this.members.has(player.playerId))
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     requireAvailable(config, table.game, table.venue);
-    if (intent.spectate)
+    if ("spectate" in intent && intent.spectate)
       table.spectators.set(player.playerId, humanSeat(player));
     else {
       this.requireWaiting(table);
@@ -473,6 +475,23 @@ export class MinigameHub {
     const table = this.members.get(playerId);
     if (!table) throw new HubError("TABLE_NOT_FOUND", "Bạn chưa vào bàn");
     return table;
+  }
+
+  /** Bàn đang chờ còn ghế đúng trò/loại/mức cược, ưu tiên bàn đông nhất để ván bắt đầu sớm. */
+  private quickTable(q: Extract<JoinIntent, { quick: unknown }>["quick"]): Table {
+    const open = [...this.tables.values()].filter(
+      (t) =>
+        t.venue === q.venue &&
+        t.game === q.game &&
+        t.economy === q.economy &&
+        t.stake === (q.economy === "xu_wager" ? q.stake : 0) &&
+        t.status === "waiting" &&
+        !t.starting &&
+        t.seats.includes(null),
+    );
+    const best = open.sort((a, b) => b.seats.filter(Boolean).length - a.seats.filter(Boolean).length)[0];
+    if (!best) throw new HubError("NO_OPEN_TABLE", "Chưa có bàn nào hợp, mở bàn mới nhé");
+    return best;
   }
 
   private requireWaiting(table: Table): void {

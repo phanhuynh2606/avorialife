@@ -24,7 +24,7 @@ import { useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
-import { ApiRoutes, type MinigameVenue, type TableView } from "@avoria/contracts";
+import { ApiRoutes, type LobbyAck, type MinigameCode, type MinigameVenue, type TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
 import { LoadingScreen } from "../../components/LoadingScreen";
@@ -98,6 +98,8 @@ export default function PlayPage() {
   const [vetOpen, setVetOpen] = useState<"clinic" | "farm" | null>(null);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
+  // bàn trong Cung Giải Trí: sảnh lọc theo trò của bàn
+  const [mgGame, setMgGame] = useState<MinigameCode | undefined>();
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
   const [rideSpeed, setRideSpeed] = useState(0);
@@ -274,9 +276,25 @@ export default function PlayPage() {
     })),
     onMinigameState: (t) => {
       setMgTable(t);
-      if (t) setMgVenue(t.venue);
+      if (t) { setMgGame(undefined); setMgVenue(t.venue); }
     },
   });
+
+  // Trong Cung Giải Trí: tải sảnh định kỳ để biển trên từng bàn 3D hiện số bàn/người/mức cược
+  useEffect(() => {
+    const room = interior ? INTERIORS[interior] : undefined;
+    if (room?.kind !== "game_hall" || !isMinigameVenue(room.poi)) return;
+    const venue = room.poi;
+    let alive = true;
+    const load = () =>
+      realtimeRef.current
+        ?.minigame<LobbyAck | { ok: false }>("MINIGAME_LOBBY", { venue })
+        .then((r) => { if (alive && r.ok) bridge.send({ type: "hallTables", tables: r.tables }); })
+        .catch(() => undefined);
+    void load();
+    const t = setInterval(load, 5_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [interior, bridge, realtimeRef]);
 
   // Lần đầu bước chân ra phố thì hiện hộp thoại hướng dẫn nhanh của Bà Tư
   useEffect(() => {
@@ -330,7 +348,7 @@ export default function PlayPage() {
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
       if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
-      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) { setMgVenue(event.code); return; }
+      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) { setMgGame(event.game); setMgVenue(event.code); return; }
       if (services.length) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
       if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
@@ -625,6 +643,7 @@ export default function PlayPage() {
       {mgVenue && realtimeRef.current && createPortal(
         <MinigamePanel
           venue={mgVenue}
+          game={mgGame}
           rt={realtimeRef.current}
           table={mgTable?.venue === mgVenue ? mgTable : null}
           onClose={() => setMgVenue(null)}
@@ -641,7 +660,7 @@ export default function PlayPage() {
           vehicleState={vehicleState}
           onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
-          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) setMgVenue(cityPoi); setCityPoi(null); }}
+          onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
             setCityPoi(null);

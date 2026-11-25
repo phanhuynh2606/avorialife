@@ -9,6 +9,7 @@ import { GamePanel } from "../ui";
 import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
+import { LobbyBoard, economyName } from "./LobbyBoard";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
@@ -23,8 +24,6 @@ const TWEAK_VALUE_BY_KEY: Record<string, string> = { "eatPay:0": "Tắt", "chotP
 const LOBBY_REFRESH_MS = 5_000;
 const NONE = "__none";
 
-const economyName = (e: EconomyMode, stake = 0) =>
-  e === "xu_wager" ? (stake ? `Cược ${stake} Xu` : "Cược Xu") : e === "xu_reward" ? "Thưởng Xu" : "Chơi vui";
 
 export function MinigamePanel({
   venue,
@@ -33,10 +32,13 @@ export function MinigamePanel({
   onClose,
   onLeft,
   onToast,
+  game,
 }: {
   venue: MinigameVenue;
   rt: Rt;
   table: TableView | null;
+  /** Mở từ một bàn trong Cung Giải Trí: chỉ hiện bàn của trò này, Mở bàn chọn sẵn trò này. */
+  game?: MinigameCode;
   onClose: () => void;
   /** Hub không đẩy trạng thái khi rời bàn nên trang tự xoá bàn đang hiện. */
   onLeft: () => void;
@@ -44,7 +46,7 @@ export function MinigamePanel({
 }) {
   const [lobby, setLobby] = useState<LobbyAck | null>(null);
   const [creating, setCreating] = useState(false);
-  const [code, setCode] = useState("");
+  const [createGame, setCreateGame] = useState<MinigameCode | undefined>(game);
 
   const call: Call = async (event, payload) => {
     const r = await rt.minigame<MinigameReply>(event, payload);
@@ -70,65 +72,40 @@ export function MinigamePanel({
   }, [rt, venue, table, onToast]);
 
   const gameName = (c: MinigameCode) => lobby?.games.find((g) => g.code === c)?.name ?? c;
+  const quickJoin = async (quickGame: MinigameCode, economy: EconomyMode, stake: number) => {
+    const r = await rt.minigame<MinigameReply>("MINIGAME_JOIN", { quick: { venue, game: quickGame, economy, stake } });
+    if (r.ok) return;
+    // không có bàn hợp thì mở bàn mới đúng lựa chọn, luật chuẩn
+    if (r.code !== "NO_OPEN_TABLE") return onToast(r.error);
+    await call("MINIGAME_CREATE", { venue, game: quickGame, economy, ...(economy === "xu_wager" ? { stake } : {}) });
+  };
 
   return (
-    <GamePanel title={VENUE_NAME[venue]} icon="🎲" size={table?.game === "typhu" && table.status === "playing" ? "wide" : "lg"} onClose={onClose}>
+    <GamePanel title={VENUE_NAME[venue]} icon="🎲" size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
       ) : creating && lobby && lobby.games.length > 0 ? (
         <CreateForm
           lobby={lobby}
+          game={createGame}
           onBack={() => setCreating(false)}
           onCreate={async (intent) => {
             if (await call("MINIGAME_CREATE", { venue, ...intent })) setCreating(false);
           }}
         />
       ) : (
-        <div className="mg-lobby">
-          <div className="mg-actions">
-            <button className="gpn-btn" type="button" disabled={!lobby?.games.length} onClick={() => setCreating(true)}>
-              + Mở bàn
-            </button>
-            <input
-              className="mg-code"
-              placeholder="Mã bàn"
-              maxLength={5}
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-            />
-            <button className="gpn-btn alt" type="button" disabled={code.length !== 5} onClick={() => void call("MINIGAME_JOIN", { code })}>
-              Vào
-            </button>
-          </div>
-          {!lobby ? (
-            <p className="mg-empty">Đang tải sảnh…</p>
-          ) : lobby.tables.length === 0 ? (
-            <p className="mg-empty">Chưa có bàn nào. Mở bàn mới hoặc chơi với Bot nhé!</p>
-          ) : (
-            <ul className="mg-tables">
-              {lobby.tables.map((t) => (
-                <li key={t.id} className="mg-tbl">
-                  <b>{gameName(t.game)}</b>
-                  {t.rules && <span className="mg-badge">{t.rules}</span>}
-                  <span className={`mg-badge eco-${t.economy}`}>{economyName(t.economy, t.stake)}</span>
-                  <small>
-                    {t.filled}/{t.seats} ghế · {t.status === "waiting" ? "Đang chờ" : t.status === "playing" ? "Đang chơi" : "Đã xong"} · #{t.code}
-                  </small>
-                  <span className="mg-actions">
-                    {t.status === "waiting" && t.filled < t.seats && (
-                      <button className="gpn-btn sm" type="button" onClick={() => void call("MINIGAME_JOIN", { tableId: t.id })}>
-                        Vào bàn
-                      </button>
-                    )}
-                    <button className="gpn-btn sm alt" type="button" onClick={() => void call("MINIGAME_JOIN", { tableId: t.id, spectate: true })}>
-                      Xem
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <LobbyBoard
+          lobby={lobby}
+          game={game}
+          onJoin={(tableId) => void call("MINIGAME_JOIN", { tableId })}
+          onWatch={(tableId) => void call("MINIGAME_JOIN", { tableId, spectate: true })}
+          onQuick={(g, economy, stake) => void quickJoin(g, economy, stake)}
+          onCreate={(g) => {
+            setCreateGame(g);
+            setCreating(true);
+          }}
+          onCode={(c) => void call("MINIGAME_JOIN", { code: c })}
+        />
       )}
     </GamePanel>
   );
@@ -136,14 +113,16 @@ export function MinigamePanel({
 
 function CreateForm({
   lobby,
+  game,
   onBack,
   onCreate,
 }: {
   lobby: LobbyAck;
+  game?: MinigameCode;
   onBack: () => void;
   onCreate: (intent: Record<string, unknown>) => void;
 }) {
-  const [gameCode, setGame] = useState<MinigameCode>(lobby.games[0]!.code);
+  const [gameCode, setGame] = useState<MinigameCode>(lobby.games.find((x) => x.code === game)?.code ?? lobby.games[0]!.code);
   const g = lobby.games.find((x) => x.code === gameCode) ?? lobby.games[0]!;
   const [economy, setEconomy] = useState<EconomyMode>(g.economy[0]!);
   const [stake, setStake] = useState(lobby.stakes[0] ?? 0);

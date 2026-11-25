@@ -445,7 +445,7 @@ export function City({
             bridge={bridge}
             at={[poi.at.x, poi.at.y]}
             y={citySurfaceHeight(poi.at.x, poi.at.y)}
-            label="Vào Showroom"
+            label={`Vào ${r.name}`}
             onEnter={{ type: "openCityPoi", code: r.poi }}
           />
         );

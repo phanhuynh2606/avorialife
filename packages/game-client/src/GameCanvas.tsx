@@ -1,6 +1,7 @@
 // Khung chứa cảnh 3D cho trang chơi (task 19): renderer, ánh sáng theo giờ, mức đồ họa, kênh 2 chiều với HUD.
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { Showroom } from "./interior/showroom";
+import { GameHallRoom } from "./interior/game-hall";
 import { DecorLayer } from "./decor";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel } from "./kennel";
@@ -18,7 +19,7 @@ import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
-import type { VehicleCode } from "@avoria/game-config";
+import { INTERIORS, type VehicleCode } from "@avoria/game-config";
 import type { CharacterLook } from "@avoria/contracts";
 import {
   memo,
@@ -349,7 +350,11 @@ export const GameCanvas = memo(function GameCanvas({
       />
       {place === "interior" && interior ? (
         <>
-          <Showroom bridge={bridge} code={interior} />
+          {INTERIORS[interior]?.kind === "game_hall" ? (
+            <GameHallRoom bridge={bridge} code={interior} />
+          ) : (
+            <Showroom bridge={bridge} code={interior} />
+          )}
           <MPlayer
             key="showroom"
             mode="interior"

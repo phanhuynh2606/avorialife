@@ -1,7 +1,7 @@
-import type { BarnType, VehicleCode } from "@avoria/game-config";
+import type { BarnType, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook } from "@avoria/contracts";
+import type { CharacterLook, TableSummary } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -42,6 +42,8 @@ export interface BarnStateView {
 
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
+  // Cung Giải Trí: bàn đang mở ở sảnh (HUD tải lại 5 giây/lần khi đứng trong phòng) để biển trên bàn 3D hiện số người/mức cược
+  | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
   | { type: "setCamera"; speed: number; invertY: boolean }
   // Tân thủ: mũi tên + vòng sáng chỉ ô đất hoặc NPC cần tới; không truyền gì = tắt
@@ -164,8 +166,8 @@ export type GameEvent =
       /** đang dắt xe qua phố đi bộ cuối tuần */
       pushing?: boolean;
     }
-  // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E)
-  | { type: "openCityPoi"; code: string };
+  // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E); game: bàn trong Cung Giải Trí chọn sẵn trò
+  | { type: "openCityPoi"; code: string; game?: MinigameCode };
 
 type Listener<T> = (msg: T) => void;
 
@@ -188,7 +190,8 @@ export function createGameBridge() {
         cmd.type === "setBarns" ||
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
-        cmd.type === "setNavRoute"
+        cmd.type === "setNavRoute" ||
+        cmd.type === "hallTables"
       )
         state.set(cmd.type, cmd);
       toGame.forEach((fn) => fn(cmd));

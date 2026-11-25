@@ -2,6 +2,7 @@ import { useDispose } from "../hooks/use-dispose";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
+import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
@@ -810,6 +811,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         <HanoiPropsLayer />
         <HanoiLandmarks />
         <ServiceBuildings />
+        <GameHall />
         <HanoiSigns night={night} />
         <WalkingStreetBarriers />
         <Landmark
