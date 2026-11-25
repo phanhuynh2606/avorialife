@@ -13,7 +13,7 @@ Nhà OSM lớn (≥ 450 m²) giữ nguyên làm khối công trình; nhà OSM nh
 import json
 import random
 import sys
-from math import atan2, cos, hypot, sin
+from math import atan2, cos, hypot, radians, sin
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -40,10 +40,81 @@ LOT_REQUESTS = [
 # Hình đáy được đánh dấu glb (ẩn khối, giữ va chạm); xuất landmarks = hộp bao xoay, trục z cục bộ hướng ra phố.
 LANDMARK_POINTS = {
     "mua_roi": [(254.97, -384.62)],
-    "buu_dien": [(275.04, 203.43), (277.83, 172.77)],
 }
 # Nhà Thờ Lớn thật nằm ở quảng trường cuối phố Nhà Thờ, mặt tiền nhìn về phía Đông dọc phố
-FIXED_LANDMARKS = [{"id": "nha_tho_lon", "x": -176.0, "y": -59.0, "angle": 115.0, "w": 22.0, "d": 38.0}]
+FIXED_LANDMARKS = [
+    {"id": "nha_tho_lon", "x": -176.0, "y": -59.0, "angle": 115.0, "w": 22.0, "d": 38.0},
+    {"id": "buu_dien", "x": 279.5, "y": 178.0, "angle": -97.12, "w": 62, "d": 20},
+]
+# Hai footprint OSM chồng nhau của số 75 Đinh Tiên Hoàng; giữ khối thuộc địa riêng ở phía Nam.
+POST_OFFICE_OSM_POINTS = [(275.04, 203.43), (277.83, 172.77)]
+OPEN_SPACES = [
+    (61.5, -426.1, 32),  # Đông Kinh Nghĩa Thục
+    (340, -159, 50),     # Quảng trường / công viên bờ Đông
+    (-8, -87, 24),       # Đài Vua Lê và sân Đình Nam Hương
+    (444, 178, 38),      # Sân Bắc Bộ Phủ
+    (288, -320, 26),     # Đền Bà Kiệu và Tượng đài Cảm Tử Quân
+    (-165, -65, 24),     # Sân Nhà Thờ Lớn
+    (-160, -68, 22),
+    (-71, 180, 28),      # Vườn hoa Tây Sơn
+    (-157, 96, 22),      # Vườn hoa Hàng Trống
+    (384, 86, 48),       # Vườn hoa Lý Thái Tổ
+]
+LANDMARK_PADS = [
+    (264, 176, 18),      # Sân trước Bưu điện
+    (33.5, 175.7, 12),   # Báo Hà Nội Mới
+    (274.3, 292.4, 18),  # Trung tâm Triển lãm 45 Tràng Tiền
+    (-36.5, 8.4, 15),    # Apricot Hotel
+    (397.2, 333.8, 15),  # Rạp Công Nhân
+    (378, 355, 10),      # Kem Tràng Tiền
+]
+
+
+def footprint(h):
+    g = Polygon([(p["x"], p["y"]) for p in h["outline"]],
+                [[(p["x"], p["y"]) for p in ring] for ring in h.get("holes", [])])
+    return g if g.is_valid else g.buffer(0)
+
+
+def outline(ring):
+    return [{"x": round(x, 2), "y": round(y, 2)} for x, y in ring.coords]
+
+
+def post_office_source(g):
+    return any(g.contains(Point(x, y)) for x, y in POST_OFFICE_OSM_POINTS)
+
+
+def front_clearance():
+    from shapely.geometry import box
+
+    return unary_union([box(256, 132, 295, 214)] + [Point(x, y).buffer(r) for x, y, r in LANDMARK_PADS])
+
+
+def rect(x, y, angle, w, dd):
+    a = radians(angle)
+    zx, zy = sin(a), cos(a)
+    xx, xy = cos(a), -sin(a)
+    return Polygon([(x + xx * sx * w / 2 + zx * sz * dd / 2, y + xy * sx * w / 2 + zy * sz * dd / 2)
+                    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+
+def landmark_collision(landmark, inset=0):
+    g = rect(landmark["x"], landmark["y"], landmark["angle"], landmark["w"] - inset, landmark["d"] - inset)
+    return {"outline": outline(g.exterior), "glb": True, "height": 20}
+
+
+def trim_post_office_neighbor(h, collision):
+    g = footprint(h)
+    if not g.intersects(collision):
+        return h
+    remainder = g.difference(collision)
+    if remainder.geom_type != "Polygon":
+        raise ValueError("Unexpected footprint at the Hanoi post office boundary")
+    result = {**h, "outline": outline(remainder.exterior)}
+    result.pop("holes", None)
+    if remainder.interiors:
+        result["holes"] = [outline(ring) for ring in remainder.interiors]
+    return result
 
 # Khớp WALKING_STREET_NAMES / streetRadius / lakeRadius trong game-config
 WALKING_STREET_NAMES = {
@@ -93,9 +164,7 @@ def main(src, reserved_path, out):
     def line(r):
         return LineString([(p["x"], p["y"]) for p in r["line"]])
 
-    def poly(p):
-        g = Polygon([(q["x"], q["y"]) for q in p["outline"]], [[(q["x"], q["y"]) for q in h] for h in p.get("holes", [])])
-        return g if g.is_valid else g.buffer(0)
+    poly = footprint
 
     # Không gian không được xây: lòng đường + vỉa hè, lối đi bộ, mặt nước, vườn hoa, ô dành riêng
     corridor = unary_union(
@@ -118,14 +187,6 @@ def main(src, reserved_path, out):
 
     zone_lines = unary_union([line(r) for r in streets if r.get("name") in WALKING_STREET_NAMES])
     big_osm = [poly(h) for h in d["buildings"] if poly(h).area >= 450 or lake.buffer(-1).contains(poly(h).centroid)]
-
-    def rect(x, y, angle, w, dd):
-        from math import radians
-        a = radians(angle)
-        zx, zy = sin(a), cos(a)
-        xx, xy = cos(a), -sin(a)
-        return Polygon([(x + xx * sx * w / 2 + zx * sz * dd / 2, y + xy * sx * w / 2 + zy * sz * dd / 2)
-                        for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
     lots = [dict(l, entrance={"x": l["x"], "y": l["y"]}, street="") for l in FIXED_LANDMARKS]
     lot_polys = [rect(l["x"], l["y"], l["angle"], l["w"], l["d"]) for l in FIXED_LANDMARKS]
@@ -197,9 +258,10 @@ def main(src, reserved_path, out):
 
     houses = []
     placed = []
+    front_reserved = front_clearance()
 
     def free(g):
-        if not inside.contains(g) or blocked.intersects(g):
+        if not inside.contains(g) or blocked.intersects(g) or front_reserved.intersects(g):
             return False
         return not any(o.intersects(g) for o in placed_near(g))
 
@@ -252,10 +314,14 @@ def main(src, reserved_path, out):
     front_union = unary_union(placed).buffer(0.6) if placed else Polygon()
 
     kept = []
+    post_office = next(l for l in FIXED_LANDMARKS if l["id"] == "buu_dien")
+    post_office_buffer = poly(landmark_collision(post_office)).buffer(0.4)
     for h in d["buildings"]:
         g = poly(h)
-        if g.is_empty:
+        if g.is_empty or post_office_source(g):
             continue
+        h = trim_post_office_neighbor(h, post_office_buffer)
+        g = poly(h)
         if lake.buffer(-1).contains(g.centroid):
             # đảo Ngọc Sơn, Tháp Rùa, mặt cầu: GLB vẽ thay nhưng vẫn giữ va chạm
             kept.append({**h, "glb": True})
@@ -301,20 +367,20 @@ def main(src, reserved_path, out):
                           "angle": round(atan2(zx, zy) * 180 / 3.141592653589793, 2), "w": round(w, 2), "d": round(dd, 2)})
     d["landmarks"] = landmarks
     for l in FIXED_LANDMARKS:
-        # va chạm cho lô cố định: khối nhà thờ (không có hình đáy OSM)
-        g = rect(l["x"], l["y"], l["angle"], l["w"] - 1, l["d"] - 1)
-        kept.append({"outline": [{"x": round(x, 2), "y": round(y, 2)} for x, y in list(g.exterior.coords)], "glb": True, "height": 20})
+        kept.append(landmark_collision(l, inset=1 if l["id"] == "nha_tho_lon" else 0))
 
-    big = [poly(h) for h in kept if h.get("big")]
-    out_buildings = kept
+    obstacles = [poly(h) for h in kept if h.get("big") or h.get("glb")]
+    out_buildings = list(kept)
     for h in houses:
         g = Polygon([(p["x"], p["y"]) for p in h["outline"]])
-        if any(x.intersects(g) for x in big):
+        if any(obstacle.intersects(g) for obstacle in obstacles):
             continue
         out_buildings.append(h)
-    out_buildings += fill_blocks(d, out_buildings, reserved.get("fill", []))
     for i, h in enumerate(out_buildings):
         h["id"] = i
+    source = [poly(h) for h in d["buildings"] if not post_office_source(poly(h))]
+    fill = fill_blocks(d, out_buildings, reserved.get("fill", []), source)
+    out_buildings.extend({**h, "id": i} for i, h in enumerate(fill, len(out_buildings)))
     d["buildings"] = out_buildings
     json.dump(d, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("frontage", len(houses), "kept osm", len(kept), "total", len(out_buildings))
@@ -322,15 +388,46 @@ def main(src, reserved_path, out):
 
 # id lô cố định game-config tham chiếu (BIKE_SHOP_LOT_ID, SALON_LOT_ID): không bao giờ ẩn để mở ngõ
 PROTECTED_IDS = {588, 726}
-FILL = {"ngo": 3.0, "alley": 1.6, "w": (7, 12), "d": (8, 11), "floors": (2, 4), "floor_h": 3.2, "min_free": 600}
+# Lõi khối phố: chỉ 1 ngõ chính 3,5 m chạy thẳng ra phố (luôn thông, đi được), còn lại nhà sát vai kín khối —
+# không chừa ngách song song (ngách cụt, không nối ra phố chỉ thành khe tối vô dụng). clear: lùi khỏi nhà/đường có sẵn.
+FILL = {"ngo": 3.5, "clear": 0.4, "w": (4, 7), "d": (7, 10), "floors": (2, 4), "floor_h": 3.2,
+        "min_free": 120, "min_house": 14, "front_reach": 9.0}
+# khu Pháp (Tràng Tiền, phía Đông hồ): khối nhà lớn 3–5 tầng thay cho nhà ống hẹp
+FILL_FRENCH = {"w": (12, 20), "d": (12, 18), "floors": (3, 5), "floor_h": 3.6}
 
 
-def fill_blocks(d, buildings, reserved):
+def infill_reserve(d, buildings):
+    return unary_union(
+        [Point(x, y).buffer(r) for x, y, r in OPEN_SPACES + LANDMARK_PADS]
+        + [footprint(g) for g in d["greenery"]]
+        + [footprint(h) for h in buildings if h.get("glb")]
+        # Không lấp sân quanh các khối thật lớn ở khu phố Pháp.
+        + [g.buffer(8) for h in buildings if h.get("big")
+           for g in [footprint(h)] if district(g.centroid.x, g.centroid.y) == "french"]
+    )
+
+
+def dense_fabric(source):
+    tree = STRtree(source)
+
+    def allows(g):
+        center = g.centroid
+        french = district(center.x, center.y) == "french"
+        if not len(tree.query(center, predicate="dwithin", distance=5 if french else 7)):
+            return False
+        sample = center.buffer(30)
+        mapped = unary_union([source[i] for i in tree.query(sample, predicate="intersects")])
+        return mapped.intersection(sample).area >= sample.area * (0.35 if french else 0.25)
+
+    return allows
+
+
+def fill_blocks(d, buildings, reserved, source):
     """Lấp lòng khu phố trống (OSM không có nhà) bằng lô nhà 2–4 tầng cách nhau ngõ 1,6 m.
 
     reserved: [[x, y, r], …] điểm chừa trống (cổng, lô dịch vụ, quảng trường, NPC).
     """
-    from shapely.affinity import rotate, translate
+    from shapely.affinity import rotate
     from shapely.geometry import box
 
     def poly(o):
@@ -344,18 +441,43 @@ def fill_blocks(d, buildings, reserved):
         + [poly(w["outline"]).buffer(3) for w in d["water"]]
         + [poly(g["outline"]).buffer(1) for g in d["greenery"]]
         + [Point(x, y).buffer(r) for x, y, r in reserved]
+        + [infill_reserve(d, buildings)]
     )
     b = d["bounds"]
-    free = box(b["west"] + 4, b["north"] + 4, b["east"] - 4, b["south"] - 4).difference(occ.buffer(FILL["alley"]))
+    free = box(b["west"] + 4, b["north"] + 4, b["east"] - 4, b["south"] - 4).difference(occ.buffer(FILL["clear"]))
     out = []
-    road_lines = [LineString([(p["x"], p["y"]) for p in r["line"]]) for r in d["roads"]
-                  if len(r["line"]) > 1 and r["kind"] in ROAD_W and r["kind"] != "service"]
+    named = [r for r in d["roads"] if len(r["line"]) > 1 and r["kind"] in ROAD_W and r["kind"] != "service"]
+    road_lines = [LineString([(p["x"], p["y"]) for p in r["line"]]) for r in named]
+    road_tree = STRtree(road_lines)
+    allows = dense_fabric(source)
+
+    def street_front(pts):
+        """Cạnh quay ra phố xe chạy gần nhất (trong front_reach m, pháp tuyến hướng ra phố) → mặt tiền dựng đủ chi tiết."""
+        best = None
+        cx = sum(p[0] for p in pts[:-1]) / (len(pts) - 1)
+        cy = sum(p[1] for p in pts[:-1]) / (len(pts) - 1)
+        for e in range(len(pts) - 1):
+            (ax, ay), (bx, by) = pts[e], pts[e + 1]
+            ln = hypot(bx - ax, by - ay)
+            if ln < 3:
+                continue
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            m = Point(mx, my)
+            i = road_tree.nearest(m)
+            dist = road_lines[int(i)].distance(m)
+            q = road_lines[int(i)].interpolate(road_lines[int(i)].project(m))
+            outward = (mx - cx) * (q.x - mx) + (my - cy) * (q.y - my) > 0
+            if dist < FILL["front_reach"] + ROAD_W[named[int(i)]["kind"]] / 2 and outward and (best is None or dist < best[0]):
+                best = (dist, e, named[int(i)].get("name"))
+        return best
     for region in getattr(free, "geoms", [free]):
         if region.area < FILL["min_free"]:
             continue
         # ngõ: lối 3 m từ giữa khu ra phố gần nhất; nhà mặt phố chắn lối bị ẩn (ngo=True), lô đặc biệt/công trình lớn thì thử phố khác
         c = region.representative_point()
         ngo = None
+        opened = []
+        before = len(out)
         for ln in sorted(road_lines, key=lambda l: l.distance(c))[:6]:
             q = ln.interpolate(ln.project(c))
             lane = LineString([(c.x, c.y), (q.x, q.y)]).buffer(FILL["ngo"] / 2, cap_style="flat")
@@ -363,42 +485,55 @@ def fill_blocks(d, buildings, reserved):
             if any(b.get("glb") or b.get("big") or b.get("id") in PROTECTED_IDS or b.get("hidden3d") and not b.get("ngo") for b in hits):
                 continue
             ngo = lane
-            for b in hits:
-                b["hidden3d"] = True
-                b["ngo"] = True
+            opened = hits
             break
         if ngo is not None:
-            region = region.difference(ngo.buffer(FILL["alley"] / 2))
+            region = region.difference(ngo)
         for region in getattr(region, "geoms", [region]):
           if region.area < FILL["min_free"] / 4:
             continue
           rng = random.Random(f"fill:{round(region.centroid.x)}:{round(region.centroid.y)}")
+          size = {**FILL, **FILL_FRENCH} if district(region.centroid.x, region.centroid.y) == "french" else FILL
           mrr = region.minimum_rotated_rectangle
           cs = list(mrr.exterior.coords)
           ang = atan2(cs[1][1] - cs[0][1], cs[1][0] - cs[0][0])
-          # quét lưới theo hướng cạnh dài của vùng để dãy nhà song song phố bao quanh
+          # quét theo hướng cạnh dài của vùng: cặp 2 dãy quay lưng nhau rồi 1 ngách, ô mép vùng cắt theo vùng (không bỏ trống)
           local = rotate(region, -ang, origin=(0, 0), use_radians=True)
           x0, y0, x1, y1 = local.bounds
           y = y0
           while y < y1:
-              dd = rng.uniform(*FILL["d"])
+              dd = rng.uniform(*size["d"])
               x = x0
               while x < x1:
-                  w = rng.uniform(*FILL["w"])
-                  cell = box(x, y, x + w, y + dd)
-                  if local.contains(cell):
-                      g = rotate(cell, ang, origin=(0, 0), use_radians=True)
+                  w = rng.uniform(*size["w"])
+                  cell = box(x, y, x + w, y + dd).intersection(local)
+                  for part in getattr(cell, "geoms", [cell]):
+                      if part.geom_type != "Polygon" or part.area < FILL["min_house"]:
+                          continue
+                      g = rotate(part.simplify(0.2), ang, origin=(0, 0), use_radians=True)
+                      if not allows(g):
+                          continue
                       pts = list(g.exterior.coords)
                       if not g.exterior.is_ccw:
                           pts = pts[::-1]
-                      floors = rng.randint(*FILL["floors"])
-                      out.append({
+                      floors = rng.randint(*size["floors"])
+                      house = {
                           "outline": [{"x": round(px, 2), "y": round(py, 2)} for px, py in pts],
-                          "height": round(floors * FILL["floor_h"] + rng.uniform(-0.4, 0.6), 2),
+                          "height": round(floors * size["floor_h"] + rng.uniform(-0.4, 0.6), 2),
                           "fill": True,
-                      })
-                  x += w + FILL["alley"]
-              y += dd + FILL["alley"]
+                      }
+                      front = street_front(pts)
+                      if front:
+                          house["front"] = front[1]
+                          if front[2]:
+                              house["street"] = front[2]
+                      out.append(house)
+                  x += w
+              y += dd
+        if len(out) > before:
+            for b in opened:
+                b["hidden3d"] = True
+                b["ngo"] = True
     print("fill", len(out))
     return out
 
@@ -420,9 +555,10 @@ def fill_existing(map_ts, reserved_path):
         # chạy lại: mở lại nhà từng bị ẩn để làm ngõ rồi tính ngõ mới
         if h.pop("ngo", None):
             h.pop("hidden3d", None)
-    keep += fill_blocks(d, keep, json.load(open(reserved_path, encoding="utf-8")))
-    for n, h in enumerate(keep):
-        h["id"] = n
+    source = [footprint(h) for h in keep if h.get("big") or h.get("back")]
+    fill = fill_blocks(d, keep, json.load(open(reserved_path, encoding="utf-8")), source)
+    next_id = max(h["id"] for h in keep) + 1
+    keep.extend({**h, "id": i} for i, h in enumerate(fill, next_id))
     d["buildings"] = keep
     body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
     open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])

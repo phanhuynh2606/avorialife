@@ -1,0 +1,322 @@
+// Hàng Đào: https://commons.wikimedia.org/wiki/File:H%C3%A0ng_%C4%90%C3%A0o,_one_of_36_streets_of_HaNoi.jpg
+// Hàng Gai: https://commons.wikimedia.org/wiki/File:Hanoi_-_H%C3%A0ng_Gai_%26_L%C6%B0%C6%A1ng_V%C4%83n_Can_streets.jpg
+// Hàng Bạc: https://commons.wikimedia.org/wiki/File:H%C3%A0ng_B%E1%BA%A1c_and_H%C3%A0ng_B%E1%BB%93_streets.jpg
+// Mã Mây: https://vnanet.vn/en/anh/vna-photos-1027/hanoi-ancient-house-at-87-ma-may-street-5054544.html
+// Tạ Hiện: https://commons.wikimedia.org/wiki/File:Ta-hien-street-3559133.jpg
+
+import type { FacadeAdd } from "./facade-french";
+import { OPEN_SHOP } from "./hanoi-houses";
+
+const TUBE_FACADE = {
+  // Dùng cùng độ lùi với khối nhà OSM để mảng hậu và đèn nằm trong ô tiệm thật.
+  groundHeight: OPEN_SHOP.groundHeight,
+  shopRecess: OPEN_SHOP.recess,
+  floorHeight: 3.15,
+  concrete: "#91867a",
+  iron: "#3f4240",
+  gate: "#777b73",
+  cable: "#302c29",
+  shutters: ["#53694d", "#627568", "#725640"],
+  signs: ["#973c31", "#2e5d52", "#385674", "#7b4c31"],
+  signLettering: "#f2dda3",
+  shopGlow: "#eed2a0",
+  windowGlow: "#ebcb88",
+  windowShade: "#364049",
+  acBody: "#ccc5b7",
+  tile: {
+    courses: 4,
+    pitch: 0.21,
+    run: 0.3,
+    rise: 0.16,
+    colors: ["#743e31", "#92513e", "#aa6250"],
+  },
+} as const;
+
+interface TubeOpts {
+  width: number;
+  height: number;
+  wall: string;
+  trim: string;
+  detailed: boolean;
+  hash: (salt: number) => number;
+  stories?: number;
+}
+
+export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
+  const T = TUBE_FACADE;
+  const { width, height, wall, trim, detailed, hash } = o;
+  const stories = Math.max(1, Math.round(o.stories ?? height / T.floorHeight));
+  const ground = Math.min(
+    T.groundHeight,
+    stories === 1 ? height : (height / stories) * 1.12,
+  );
+  const floorHeight = (height - ground) / Math.max(1, stories - 1);
+  const side = hash(10) < 0.5 ? -1 : 1;
+  const sign = T.signs[Math.floor(hash(11) * T.signs.length)]!;
+  const shutter = T.shutters[Math.floor(hash(12) * T.shutters.length)]!;
+  const shopWidth = width * 0.84;
+  const opening = ground * 0.77;
+
+  // Cửa xếp dồn vào một bên để giữ phần lớn khẩu độ trệt thông ra phố.
+  add(
+    0,
+    opening / 2,
+    -T.shopRecess + 0.06,
+    shopWidth,
+    opening,
+    0.06,
+    T.shopGlow,
+    "lit",
+  );
+  add(0, 0.04, -T.shopRecess / 2, shopWidth, 0.08, T.shopRecess, T.concrete);
+  for (const edge of [-1, 1]) {
+    add(
+      edge * width * 0.46,
+      opening / 2,
+      0.045,
+      width * 0.08,
+      opening,
+      0.18,
+      trim,
+    );
+  }
+  add(0, opening, 0.1, shopWidth, ground * 0.055, 0.2, T.iron);
+  add(
+    side * width * 0.35,
+    opening / 2,
+    0.075,
+    width * 0.14,
+    opening,
+    0.08,
+    T.gate,
+  );
+  if (detailed) {
+    for (let i = 0; i < 4; i++) {
+      add(
+        side * width * (0.295 + i * 0.035),
+        opening / 2,
+        0.12,
+        width * 0.012,
+        opening,
+        0.035,
+        T.iron,
+      );
+    }
+    add(
+      0,
+      opening * 0.97,
+      -T.shopRecess * 0.45,
+      shopWidth * 0.6,
+      0.05,
+      0.08,
+      T.shopGlow,
+      "lit",
+    );
+  }
+
+  // Hai lớp biển giao nhau và lệch tâm để tạo nhịp cửa hiệu khác nhau giữa các căn liền kề.
+  add(0, ground * 0.89, 0.045, width, ground * 0.22, 0.16, wall);
+  add(
+    -side * width * 0.045,
+    ground * 0.88,
+    0.18,
+    width * 0.82,
+    ground * 0.16,
+    0.14,
+    sign,
+  );
+  add(
+    side * width * 0.4,
+    ground * 0.87,
+    0.31,
+    width * 0.14,
+    ground * 0.24,
+    0.16,
+    T.iron,
+  );
+  add(
+    side * width * 0.4,
+    ground * 0.87,
+    0.4,
+    width * 0.11,
+    ground * 0.21,
+    0.04,
+    sign,
+    "lit",
+  );
+  if (detailed) {
+    add(
+      -side * width * 0.1,
+      ground * 0.894,
+      0.257,
+      width * 0.5,
+      ground * 0.023,
+      0.02,
+      T.signLettering,
+    );
+    add(
+      -side * width * 0.17,
+      ground * 0.85,
+      0.257,
+      width * 0.3,
+      ground * 0.011,
+      0.02,
+      T.signLettering,
+    );
+    add(0, ground * 0.98, 0.155, width, 0.025, 0.025, T.cable);
+    add(
+      -side * width * 0.12,
+      ground * 0.98 - 0.04,
+      0.169,
+      width * 0.76,
+      0.022,
+      0.02,
+      T.cable,
+    );
+  }
+
+  const firstStyle = Math.floor(hash(13) * 3);
+  for (let floor = 0; floor < stories - 1; floor++) {
+    const base = ground + floor * floorHeight;
+    const sill = base + floorHeight * 0.18;
+    const mid = base + floorHeight * 0.51;
+    const style = (firstStyle + floor) % 3;
+    const windowWidth = width * 0.52;
+    const windowHeight = floorHeight * 0.58;
+    const lit = hash(20 + floor) < 0.28;
+    add(
+      0,
+      mid,
+      0.035,
+      windowWidth + width * 0.064,
+      windowHeight + floorHeight * 0.06,
+      0.08,
+      trim,
+    );
+    add(
+      0,
+      mid,
+      0.085,
+      windowWidth,
+      windowHeight,
+      0.04,
+      lit ? T.windowGlow : T.windowShade,
+      lit ? "lit" : "glass",
+    );
+    add(0, mid, 0.115, width * 0.023, windowHeight, 0.035, shutter);
+
+    if (style === 2) {
+      for (const edge of [-1, 1]) {
+        const x = edge * width * 0.34;
+        add(x, mid, 0.105, width * 0.14, windowHeight, 0.07, shutter);
+        if (detailed) {
+          for (let slat = 1; slat < 8; slat++) {
+            add(
+              x,
+              mid + (slat / 8 - 0.5) * windowHeight,
+              0.15,
+              width * 0.12,
+              0.024,
+              0.024,
+              T.iron,
+            );
+          }
+        }
+      }
+      add(0, sill, 0.14, width * 0.85, 0.13, 0.28, trim);
+    } else {
+      const balconyWidth = width * 0.88;
+      const cage = style === 0;
+      const depth = cage ? 0.54 : 0.67;
+      const railHeight = floorHeight * 0.28;
+      add(0, sill, depth / 2, balconyWidth, 0.15, depth, T.concrete);
+      if (cage) {
+        const cageHeight = windowHeight + floorHeight * 0.05;
+        const top = sill + cageHeight;
+        add(0, top, depth / 2, balconyWidth, 0.065, depth, T.iron);
+        add(0, sill + railHeight, depth, balconyWidth, 0.032, 0.045, T.iron);
+        const bars = detailed ? 11 : 4;
+        for (let bar = 0; bar < bars; bar++) {
+          add(
+            (bar / (bars - 1) - 0.5) * balconyWidth * 0.96,
+            sill + cageHeight / 2,
+            depth,
+            width * 0.009,
+            cageHeight,
+            0.042,
+            T.iron,
+          );
+        }
+      } else {
+        add(
+          0,
+          sill + railHeight / 2,
+          depth,
+          balconyWidth,
+          railHeight,
+          0.1,
+          T.concrete,
+        );
+        add(0, sill + railHeight, depth, balconyWidth, 0.07, 0.14, trim);
+      }
+      for (const edge of [-1, 1]) {
+        add(
+          edge * balconyWidth * 0.48,
+          sill + railHeight / 2,
+          depth / 2,
+          width * 0.027,
+          railHeight,
+          depth,
+          cage ? T.iron : T.concrete,
+        );
+      }
+    }
+
+    if (detailed && style !== 0 && hash(40 + floor) < 0.65) {
+      const x = side * width * 0.36;
+      const y = base + floorHeight * 0.34;
+      add(x, y, 0.17, width * 0.18, floorHeight * 0.15, 0.31, T.acBody);
+      for (let vent = -1; vent <= 1; vent++) {
+        add(
+          x,
+          y + vent * floorHeight * 0.034,
+          0.336,
+          width * 0.13,
+          0.021,
+          0.025,
+          T.gate,
+        );
+      }
+    }
+  }
+
+  if (stories > 2) {
+    add(0, height - 0.09, 0.085, width, 0.18, 0.17, trim);
+    return;
+  }
+
+  // Các hàng hộp gối theo bậc mái; dải sáng xen rãnh tối gợi các viên ngói âm dương.
+  const { courses, pitch, run, rise, colors } = T.tile;
+  const tiles = Math.max(1, Math.round(width / pitch));
+  const tileWidth = width / tiles;
+  add(0, height - 0.06, 0.13, width, 0.16, 0.27, shutter);
+  for (let row = 0; row < courses; row++) {
+    const y = height + row * rise;
+    const z = run - row * run;
+    add(0, y, z, width, rise, run + 0.04, colors[0]);
+    if (detailed) {
+      for (let tile = 0; tile < tiles; tile++) {
+        const x = (tile + 0.5) * tileWidth - width / 2;
+        add(
+          x,
+          y + rise * 0.54,
+          z,
+          tileWidth * 0.59,
+          0.08,
+          run + 0.06,
+          colors[1 + ((tile + row) % 2)]!,
+        );
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
+import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import type { Point, Rect } from "./world";
 
 export interface InteriorSlot {
@@ -90,7 +91,11 @@ export function flightRect(f: Flight, a0: number, a1: number, b0: number, b1: nu
   return f.axis === "x" ? { x: lo, y: clo, w: hi - lo, h: chi - clo } : { x: clo, y: lo, w: chi - clo, h: hi - lo };
 }
 
-export type InteriorDef = ShowroomDef | GameHallDef;
+interface StreetDistrictDef extends InteriorBase {
+  kind: "street_district";
+}
+
+export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef;
 
 // Bục xe đặt chéo nên chắn hình vuông; bục tròn Huyền thoại có dây chắn rộng hơn
 const POD = 5;
@@ -149,6 +154,17 @@ const HALL_STAIRS: Flight[] = [
 const STAIR_GAP = 0.4;
 
 export const INTERIORS: Record<string, InteriorDef> = {
+  [HANG_HANH]: {
+    kind: "street_district",
+    poi: HANG_HANH,
+    name: HANG_HANH_NAME,
+    ...HANG_HANH_SIZE,
+    spawn: hangHanhPoint(0, -54),
+    door: { ...hangHanhPoint(0, -56), r: 1.4 },
+    counter: hangHanhPoint(0, -56),
+    zones: [],
+    solids: hangHanhSolids(),
+  },
   showroom_oto: {
     kind: "showroom",
     poi: "showroom_oto",

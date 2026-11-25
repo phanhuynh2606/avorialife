@@ -808,6 +808,17 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
 };
 export * from "./world";
 export * from "./interiors";
+export {
+  HANG_HANH,
+  HANG_HANH_ORIGIN,
+  HANG_HANH_SHORE,
+  buildCompactLayout,
+  h01,
+  isHangHanhShop,
+  hangHanhPoint,
+  hangHanhShopDepth,
+  type PlotDef,
+} from "./hang-hanh";
 export * from "./chat";
 export * from "./minigame";
 export * from "./jobs";

@@ -144,6 +144,7 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
   }
   return { ...p, at, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
 });
+// Phố cổ dựng thẳng trên bản đồ (old-quarter-lab.tsx), không còn cổng vào khu Hàng Hành riêng
 export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
   (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),
 );

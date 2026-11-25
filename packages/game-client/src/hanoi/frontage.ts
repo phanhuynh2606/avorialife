@@ -1,8 +1,21 @@
 import * as THREE from "three/webgpu";
 import { HANOI_GATES, type HanoiMap, type HanoiPoint as Point } from "@avoria/game-config";
-import { HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, isOpenShop, frontagePaint, houseStyle, isNhaOngLot, planHanoiFacade, facadeIsExposed, isOldQuarterSample } from "./hanoi-houses";
+import { HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, isOpenShop, frontagePaint, houseStyle, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, isOldQuarterSample } from "./hanoi-houses";
 import { merge } from "./geo-utils";
 import { frenchFacade } from "./facade-french";
+import { villaFacade } from "./facade-villa";
+import { cathedralFacade } from "./facade-cathedral";
+import { lakesideFacade } from "./facade-lakeside";
+import { tubeHouseFacade } from "./facade-tube";
+
+/** Mặt tiền theo khu (houseStyle().kind): mỗi bộ dựng trọn mặt tiền thay cho cửa sổ/ban công chung. */
+const DISTRICT_BUILDERS = {
+  french: frenchFacade,
+  villa: villaFacade,
+  cathedral: cathedralFacade,
+  lakeside: lakesideFacade,
+  tube: tubeHouseFacade,
+} as const;
 /** Biển hiệu gộp 1 lưới + 1 ảnh atlas (mỗi mẫu 1 dải ngang): cả phố 1 lệnh vẽ, chỉ mặt trước nên không lật chữ. */
 export function signGeometry(signIndex: number, width: number, x: number, y: number, z: number, rotY: number) {
   const g = new THREE.PlaneGeometry(width, width * 0.22).rotateY(rotY).translate(x, y, z);
@@ -48,7 +61,7 @@ export function frontageGeometry(map: HanoiMap) {
   const streetFrontages: (readonly [number, number, boolean])[] = [];
   for (const h of map.buildings) {
     const { id, outline, hidden3d, glb, minHeight, front, back } = h;
-    if (hidden3d || glb || minHeight || back || isNhaOngLot(h)) continue;
+    if (hidden3d || glb || minHeight || back || isLandmarkReplacedBuilding(id) || isNhaOngLot(h)) continue;
     // nhà ống sinh theo mặt phố: biết sẵn cạnh nhìn ra phố, dựng chi tiết đủ
     if (front !== undefined) {
       streetFrontages.push([id, front, true]);
@@ -86,13 +99,16 @@ export function frontageGeometry(map: HanoiMap) {
         nearRoad(mx, mz, nx, nz)
       ) {
         closeSet.add(`${id}:${edge}`);
+        // nhà lấp lõi khối (fill): chỉ 1 mặt ra ngõ, chi tiết thấp — nhà trong ngõ đơn sơ hơn nhà mặt phố, giữ nhẹ GPU
         streetFrontages.push([
           id,
           edge,
-          HANOI_GATES.some((g) => Math.hypot(g.x - mx, g.y - mz) < 65) ||
-            Math.hypot(mx + 51, mz - 111) < 65 ||
-            Math.hypot(mx - 44, mz - 5) < 45,
+          !h.fill &&
+            (HANOI_GATES.some((g) => Math.hypot(g.x - mx, g.y - mz) < 65) ||
+              Math.hypot(mx + 51, mz - 111) < 65 ||
+              Math.hypot(mx - 44, mz - 5) < 45),
         ]);
+        if (h.fill) break;
       }
     }
     if (bestGateEdge !== -1 && !closeSet.has(`${id}:${bestGateEdge}`)) {
@@ -140,8 +156,9 @@ export function frontageGeometry(map: HanoiMap) {
     };
     const { kind, frames, trim, height, roof, wall } = houseStyle(house);
     const width = length - 0.42;
-    if (kind === "french") {
-      frenchFacade(add, { width, height, wall, trim, detailed, hash: (s) => houseHash(house, s) });
+    const facade = DISTRICT_BUILDERS[kind as keyof typeof DISTRICT_BUILDERS];
+    if (facade) {
+      facade(add, { width, height, wall, trim, detailed, hash: (s) => houseHash(house, s) });
       continue;
     }
     const {

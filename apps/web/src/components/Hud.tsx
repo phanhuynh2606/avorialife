@@ -139,6 +139,7 @@ export function Hud({
   friendBadge,
   orderBadge,
   mailBadge,
+  locationName = "Vườn nhà",
   visiting,
   onGoHome,
   chat,
@@ -173,6 +174,7 @@ export function Hud({
   friendBadge?: number;
   orderBadge?: number;
   mailBadge?: number;
+  locationName?: string;
   visiting?: { username: string; displayName: string; level: number } | null;
   onGoHome?: () => void;
   chat?: HudChatProps;
@@ -344,7 +346,7 @@ export function Hud({
                 <Icon.place />{" "}
                 {visiting
                   ? `Vườn của ${visiting.displayName}`
-                  : `${profile.displayName} · Vườn nhà`}
+                  : `${profile.displayName} · ${locationName}`}
               </span>
               {visiting && onGoHome && (
                 <button

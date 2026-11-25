@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
 import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { createDistrictSurfaceTextures, surfaceKindAt } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, houseHash, isOpenShop, houseStyle, proceduralBuildings, facadeIsExposed } from "./hanoi-houses";
 import { surfaceTextures, surfaceUV } from "./hanoi-surfaces";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
@@ -204,6 +205,17 @@ function gutterGeometry(roads: HanoiMap["roads"]) {
   return g;
 }
 
+/** Lòng đường/vỉa hè/lối đi tính một lần, dùng chung cho HanoiGeometry và phố cổ kiểu lab. */
+const streetCache = new WeakMap<HanoiMap, ReturnType<typeof planHanoiStreets>>();
+export function cityStreets(map: HanoiMap) {
+  let s = streetCache.get(map);
+  if (!s) {
+    const ramps = HANOI_GATES.map((g) => streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2));
+    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps)));
+  }
+  return s;
+}
+
 export function buildHanoiMeshes(map: HanoiMap) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
@@ -274,10 +286,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
     else if (pitched) buildings.push(pitched);
     else if (!minHeight) buildings.push(...roofClutter(house, height, wall));
   }
-  const ramps = HANOI_GATES.map((g) =>
-    streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2),
-  );
-  const streets = planHanoiStreets(map.roads, ramps);
+  const streets = cityStreets(map);
   const flatMesh = (rings: Point[][], height: number) => {
     const vertices: number[] = [];
     for (const ring of rings)
@@ -294,12 +303,29 @@ export function buildHanoiMeshes(map: HanoiMap) {
     surfaceUV(geometry);
     return geometry;
   };
-  const roadMesh = flatMesh(streets.roads, HANOI_SURFACE.road);
+  // mặt đường/vỉa hè khu Phố cổ do old-quarter-lab.tsx vẽ bằng texture của lab
+  // mặt đường/vỉa hè chia theo loại hoàn thiện của khu (district-surfaces.ts): mỗi loại một mesh, một texture
+  const byFinish = (rings: Point[][], pick: "road" | "sidewalk", y: number) => {
+    const groups = new Map<string, Point[][]>();
+    for (const r of rings) {
+      const c = r.reduce((t, p) => ({ x: t.x + p.x / r.length, y: t.y + p.y / r.length }), { x: 0, y: 0 });
+      const f = surfaceKindAt(c)[pick];
+      groups.set(f, [...(groups.get(f) ?? []), r]);
+    }
+    return [...groups].map(([finish, list]) => {
+      const g = flatMesh(list, y);
+      surfaceUV(g);
+      return { finish, geometry: g };
+    });
+  };
+  const roadsBy = byFinish(streets.roads, "road", HANOI_SURFACE.road);
+  const sidewalksBy = byFinish(streets.sidewalks, "sidewalk", HANOI_SURFACE.sidewalk);
+  const roadMesh = flatMesh([], HANOI_SURFACE.road);
   // vạch sơn nổi 4 mm trên mặt nhựa: đủ tránh z-fighting, dưới mép vỉa hè
   const marks = planRoadMarkings(map.roads);
   const markingMesh = flatMesh([...marks.dashes, ...marks.zebras], HANOI_SURFACE.road + 0.004);
   const yellowMesh = flatMesh(marks.yellow, HANOI_SURFACE.road + 0.004);
-  const sidewalkMesh = flatMesh(streets.sidewalks, HANOI_SURFACE.sidewalk);
+  const sidewalkMesh = flatMesh([], HANOI_SURFACE.sidewalk);
   const footpathMesh = flatMesh(streets.footpaths, HANOI_SURFACE.footway);
   const courtsMesh = flatMesh(
     HANOI_GATES.map((g) => gateCourt(g).outline.slice(0, -1)),
@@ -414,6 +440,8 @@ export function buildHanoiMeshes(map: HanoiMap) {
     buildings: buildingMesh,
     promenade: promenadeMesh,
     roads: roadMesh,
+    roadsBy,
+    sidewalksBy,
     markings: markingMesh,
     yellowLines: yellowMesh,
     sidewalks: sidewalkMesh,
@@ -524,6 +552,8 @@ export const HanoiGeometry = memo(function HanoiGeometry({
     [],
   );
   const roadMaterial = useMemo(() => asphaltMaterial(surfaces.asphalt), [surfaces]);
+  const districtTex = useMemo(createDistrictSurfaceTextures, []);
+  useDispose(districtTex, (t) => Object.values(t).forEach((x) => x.dispose()));
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
   const waterMat = useMemo(() => hanoiWaterMaterial(), []);
   const glintsMat = useMemo(() => hanoiLakeGlintsMaterial(), []);
@@ -575,14 +605,16 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           <meshStandardMaterial color="#a7a69b" roughness={0.95} />
         </mesh>
       )}
-      <mesh geometry={meshes.sidewalks} receiveShadow>
-        <meshStandardMaterial
-          {...surfaces.paving}
-          roughness={0.95}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      <mesh geometry={meshes.roads} material={roadMaterial} receiveShadow />
+      {meshes.sidewalksBy.map(({ finish, geometry }) => (
+        <mesh key={finish} geometry={geometry} receiveShadow>
+          <meshStandardMaterial map={districtTex[finish as keyof typeof districtTex]} roughness={0.95} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {meshes.roadsBy.map(({ finish, geometry }) => (
+        <mesh key={finish} geometry={geometry} receiveShadow>
+          <meshStandardMaterial map={districtTex[finish as keyof typeof districtTex]} roughness={0.92} />
+        </mesh>
+      ))}
       <mesh geometry={meshes.markings} receiveShadow>
         <meshStandardMaterial
           color="#eeeae0"

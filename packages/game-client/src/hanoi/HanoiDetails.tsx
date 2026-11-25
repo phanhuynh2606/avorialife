@@ -4,20 +4,24 @@ import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
 import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
+import { planDistrictTrees } from "./street-trees-plan";
+import { HanoiFlags } from "./street-flags";
+import { SidewalkLife } from "./sidewalk-life";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
 import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildThapButGeometry } from "./thap-but";
 import { HanoiStreetLife } from "./HanoiStreetLife";
-import { planStreetLife } from "./street-life";
+
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import {
   LANDMARK_BUILDERS,
   buildThapHoaPhong,
-  buildTrangTienPlaza,
+  buildTrangTienPlaza, TRANG_TIEN_PLAZA,
   buildTuongDaiLyThaiTo,
 } from "./landmarks";
+import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { HanoiSigns } from "./HanoiSigns";
 import { ChunkedMesh } from "./ChunkedMesh";
 import * as THREE from "three/webgpu";
@@ -48,7 +52,6 @@ import {
   walkingStreetOpen,
   courtPoint,
   roadWidth,
-  SIDEWALK_WIDTH,
   serviceLots,
   type HanoiGate,
 } from "@avoria/game-config";
@@ -203,40 +206,21 @@ function lakeLocVung() {
   return out;
 }
 
-/** Bàng và hoa sữa xen nhau mỗi 50 m trên vỉa hè phố có tên, phía hàng đèn, cách đèn ≥ 3 m. */
-function streetBangHoaSua() {
-  const lamps = planStreetLife(HANOI_SURFACE.sidewalk).lamps;
-  const bang: [number, number][] = [],
-    sua: [number, number][] = [];
-  for (const road of HANOI_MAP.roads) {
-    if (!road.name || ["path", "service", "pedestrian", "footway"].includes(road.kind)) continue;
-    const off = roadWidth(road.kind) / 2 + SIDEWALK_WIDTH * 0.55;
-    let walked = 0,
-      next = 25;
-    for (let i = 1; i < road.line.length; i++) {
-      const a = road.line[i - 1]!,
-        b = road.line[i]!;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len < 0.01) continue;
-      const ux = (b.x - a.x) / len,
-        uy = (b.y - a.y) / len;
-      while (next <= walked + len) {
-        const t = next - walked;
-        const p: [number, number] = [a.x + ux * t + uy * off, a.y + uy * t - ux * off];
-        if (!lamps.some((l) => Math.hypot(l.x - p[0], l.z - p[1]) < 3)) ((bang.length + sua.length) % 2 ? sua : bang).push(p);
-        next += 50;
-      }
-      walked += len;
-    }
+/** Gom cây theo loài để mỗi loài là một lớp instanced. */
+function districtTreeGroups() {
+  const by = new Map<TreeKind, StreetTreeInstance[]>();
+  for (const t of planDistrictTrees()) {
+    const list = by.get(t.kind) ?? [];
+    list.push({ position: [t.x, HANOI_SURFACE.sidewalk, t.z], scale: t.scale, rotationY: t.yaw });
+    by.set(t.kind, list);
   }
-  return { bang, sua };
+  return [...by].map(([kind, instances]) => ({ kind, instances }));
 }
-const BANG_SUA = streetBangHoaSua();
 
 const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
   { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 0.9, 0.08) },
-  { kind: "bang", instances: toTrees(BANG_SUA.bang, HANOI_SURFACE.sidewalk, 0.82, 0.06) },
-  { kind: "hoasua", instances: toTrees(BANG_SUA.sua, HANOI_SURFACE.sidewalk, 0.8, 0.06) },
+  // cây đường phố đúng loài từng phố (street-trees-plan.ts) thay cho bàng/hoa sữa xen đều mọi phố
+  ...districtTreeGroups(),
   {
     kind: "willow",
     instances: toTrees(LAKE_WILLOWS, HANOI_SURFACE.greenery, 0.92, 0.06),
@@ -819,6 +803,8 @@ export const HanoiDetails = memo(function HanoiDetails({
         <ServiceBuildings />
         <GameHall />
         <HanoiSigns night={night} />
+        <HanoiFlags night={night > 0.5} />
+        <SidewalkLife />
         <WalkingStreetBarriers />
         <Landmark
           name="thap_rua"
@@ -980,9 +966,9 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
       // Tràng Tiền Plaza đặt khớp dấu chân OSM id=535 (góc Hàng Bài × Tràng Tiền, không đè NPC/lối đi)
       {
         id: "trang_tien_plaza",
-        pos: [244.5, HANOI_SURFACE.ground, 373.5] as [number, number, number],
-        rotY: Math.atan2(11.1, -49.6),
-        geometry: buildTrangTienPlaza(35, 76),
+        pos: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y] as [number, number, number],
+        rotY: TRANG_TIEN_PLAZA.rotY,
+        geometry: buildTrangTienPlaza(TRANG_TIEN_PLAZA.w, TRANG_TIEN_PLAZA.d),
       },
       // Tháp Hòa Phong ven bờ Đông Hồ Gươm (đúng tọa độ OSM 240, 213)
       {
@@ -991,13 +977,20 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
         rotY: 0.15,
         geometry: buildThapHoaPhong(),
       },
-      // Tượng đài Lý Thái Tổ ở trung tâm vườn hoa (cách Cung Giải Trí 377.1, 87 tận 21 m)
+      // Tượng đài Lý Thái Tổ tại đúng trục lịch sử Vườn hoa Lý Thái Tổ (Cung Giải Trí đã dời ra ngoài)
       {
         id: "tuong_dai_ly_thai_to",
-        pos: [398, HANOI_SURFACE.greenery, 87] as [number, number, number],
+        pos: [364, HANOI_SURFACE.greenery, 85] as [number, number, number],
         rotY: -Math.PI / 2,
         geometry: buildTuongDaiLyThaiTo(),
       },
+      // Các công trình trọng điểm quanh vòng 360° Hồ Gươm (Đợt 1 + 2 + 3)
+      ...EXTRA_LANDMARKS.map((l) => ({
+        id: l.id,
+        pos: [l.x, HANOI_SURFACE[l.surface], l.y] as [number, number, number],
+        rotY: l.rotY,
+        geometry: l.build(),
+      })),
     ],
     [],
   );

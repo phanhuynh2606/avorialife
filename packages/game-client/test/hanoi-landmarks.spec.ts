@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three/webgpu";
+import { hanoiSurfaceAt } from "@avoria/game-config";
+import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
+import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
+import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
+
+const cases: [string, () => THREE.BufferGeometry, number, number][] = [
+  ["buu_dien", () => buildBuuDien(), 20, 32],
+  ["buu_dien nhỏ", () => buildBuuDien(30, 12), 15, 32],
+  ["mua_roi", () => buildMuaRoi(), 14, 22],
+  ["nha_tho_lon", () => buildNhaTho(), 24, 32],
+  ["trang_tien_plaza", () => buildTrangTienPlaza(), 25, 36],
+  ["thap_hoa_phong", buildThapHoaPhong, 9, 14],
+  ["ly_thai_to", buildTuongDaiLyThaiTo, 8, 13],
+  ...EXTRA_LANDMARKS.map((l) => [l.id, l.build, 0.03, 25] as [string, () => THREE.BufferGeometry, number, number]),
+];
+
+describe("hanoi landmarks", () => {
+  it.each(cases)("%s: hình hợp lệ, có màu, chiều cao hợp lý", (_, build, minH, maxH) => {
+    const g = build();
+    expect(g.index).toBeNull();
+    const pos = g.getAttribute("position");
+    const nor = g.getAttribute("normal");
+    const col = g.getAttribute("color");
+    expect(pos.count).toBeGreaterThan(0);
+    expect(nor.count).toBe(pos.count);
+    expect(col.count).toBe(pos.count);
+    for (const a of [pos, nor, col]) for (const v of a.array as Float32Array) expect(Number.isFinite(v)).toBe(true);
+    for (const v of col.array as Float32Array) expect(v >= 0 && v <= 1).toBe(true);
+    g.computeBoundingBox();
+    const b = g.boundingBox!;
+    expect(b.max.x - b.min.x).toBeGreaterThan(0.5);
+    expect(b.max.z - b.min.z).toBeGreaterThan(0.5);
+    expect(b.min.y).toBeGreaterThanOrEqual(-0.01);
+    expect(b.max.y).toBeGreaterThan(minH);
+    expect(b.max.y).toBeLessThan(maxH);
+    g.dispose();
+  });
+
+  it("giữ hợp đồng export cũ", () => {
+    expect(Object.keys(LANDMARK_BUILDERS).sort()).toEqual(["buu_dien", "mua_roi", "nha_tho_lon", "trang_tien_plaza"]);
+    expect(TRANG_TIEN_PLAZA.board).toMatchObject({ y: 6.65, w: 7.2, h: 0.8 });
+  });
+
+  it("EXTRA_LANDMARKS đủ 14 mục, id duy nhất", () => {
+    expect(EXTRA_LANDMARKS).toHaveLength(14);
+    expect(new Set(EXTRA_LANDMARKS.map((l) => l.id)).size).toBe(14);
+  });
+
+  it("không có bảng tên công trình/công viên nào cắm cột xuống lòng đường", () => {
+    const plaques = planHanoiSigns().filter((s) => s.plaque);
+    expect(plaques.length).toBeGreaterThan(10);
+    for (const p of plaques) {
+      const cx = Math.cos(p.yaw),
+        sz = Math.sin(p.yaw);
+      for (const o of [-1.45, 0, 1.45]) {
+        expect(hanoiSurfaceAt({ x: p.x + o * cx, y: p.z - o * sz }), `${p.text} offset=${o}`).not.toBe("road");
+      }
+    }
+  });
+});

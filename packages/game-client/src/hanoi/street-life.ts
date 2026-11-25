@@ -1,6 +1,9 @@
 // Đồ vật đường phố Hà Nội (quán cóc, cờ, đèn lồng, cột & dây điện) tính từ dãy nhà mặt phố.
 // Chỉ ra danh sách biến đổi; HanoiStreetLife vẽ bằng InstancedMesh (1 draw call mỗi loại).
-import { HANOI_MAP, roadWidth, SIDEWALK_WIDTH, type HanoiPoint as Point } from "@avoria/game-config";
+import { HANOI_MAP, hanoiSurfaceAt, roadWidth, SIDEWALK_WIDTH, type HanoiPoint as Point } from "@avoria/game-config";
+
+/** Cột đèn/cột điện chỉ dựng trên vỉa hè thật: điểm rơi vào lòng phố khác (giao lộ), lối đi hay đất trống thì bỏ. */
+const onSidewalk = (p: Point) => hanoiSurfaceAt(p) === "sidewalk";
 
 export interface Placement {
   x: number;
@@ -86,9 +89,12 @@ export function planStreetLife(sidewalkY: number) {
       while (next <= walked + len) {
         const t = next - walked;
         const p = { x: a.x + ux * t - uy * off, y: a.y + uy * t + ux * off };
-        poles.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(ux, uy), k: hash(poles.length) });
-        if (last && Math.hypot(last.x - p.x, last.y - p.y) < 40) wires.push({ a: last, b: p, sag: 0.5 + hash(poles.length * 5) * 0.6 });
-        last = p;
+        // dây chỉ võng giữa 2 cột thật liên tiếp; cột bị bỏ (rơi vào giao lộ) thì đứt dây ở đó
+        if (onSidewalk(p)) {
+          poles.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(ux, uy), k: hash(poles.length) });
+          if (last && Math.hypot(last.x - p.x, last.y - p.y) < 40) wires.push({ a: last, b: p, sag: 0.5 + hash(poles.length * 5) * 0.6 });
+          last = p;
+        } else last = null;
         next += 28;
       }
       walked += len;
@@ -111,7 +117,7 @@ export function planStreetLife(sidewalkY: number) {
       while (next <= walked + len) {
         const t = next - walked;
         const p = { x: a.x + ux * t + uy * off, y: a.y + uy * t - ux * off };
-        if (!lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12))
+        if (onSidewalk(p) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12))
           // yaw: tay đèn vươn ra phía lòng đường
           lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
         next += 22;

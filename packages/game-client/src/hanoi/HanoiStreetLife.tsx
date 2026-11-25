@@ -60,7 +60,8 @@ function instanced(
 }
 
 // Đèn đường: cột gang 4,6 m, tay vươn ra lòng đường 1,1 m, bóng tròn ở đầu tay
-const LAMP = { height: 4.6, arm: 1.1, poolRadius: 5.5, realLights: 6, lightRange: 16 } as const;
+// Đèn lồng gang kiểu Pháp phố Hà Nội (Tràng Tiền, ven hồ): cột xanh chai, đèn lồng kính 4 mặt trên đỉnh, không tay vươn
+const LAMP = { height: 4.2, lantern: 0.36, poolRadius: 5.5, realLights: 6, lightRange: 16, green: "#24503d", gold: "#b8954a" } as const;
 
 function poolTexture() {
   const c = document.createElement("canvas");
@@ -137,7 +138,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
   const heads = useMemo(
     () =>
       L.lamps.map(
-        (l) => new THREE.Vector3(l.x + Math.cos(l.yaw) * LAMP.arm, l.y + LAMP.height - 0.25, l.z - Math.sin(l.yaw) * LAMP.arm),
+        (l) => new THREE.Vector3(l.x, l.y + LAMP.height + LAMP.lantern, l.z),
       ),
     [L],
   );
@@ -242,15 +243,27 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     out.push(wire);
     // cột đèn gang xanh rêu: đế, thân, vòng trang trí, tay vươn ra lòng đường
     const lampGeo = mergeGeometries([
-      colored(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 8).translate(0, 0.25, 0), "#26322b"),
-      colored(new THREE.CylinderGeometry(0.07, 0.1, LAMP.height, 8).translate(0, LAMP.height / 2, 0), "#2e3b33"),
-      colored(new THREE.TorusGeometry(0.13, 0.03, 5, 10).rotateX(Math.PI / 2).translate(0, LAMP.height * 0.6, 0), "#c9a64a"),
-      colored(new THREE.CylinderGeometry(0.03, 0.03, LAMP.arm, 5).rotateZ(Math.PI / 2).translate(LAMP.arm / 2, LAMP.height - 0.05, 0), "#2e3b33"),
-      colored(new THREE.ConeGeometry(0.22, 0.2, 8).translate(LAMP.arm, LAMP.height - 0.1, 0), "#26322b"),
+      // đế gang 2 bậc, thân thon dần, 2 vòng đai đồng, cổ đỡ đèn
+      colored(new THREE.CylinderGeometry(0.2, 0.3, 0.55, 8).translate(0, 0.27, 0), LAMP.green),
+      colored(new THREE.CylinderGeometry(0.13, 0.2, 0.5, 8).translate(0, 0.8, 0), LAMP.green),
+      colored(new THREE.CylinderGeometry(0.055, 0.09, LAMP.height - 1, 8).translate(0, 0.5 + LAMP.height / 2, 0), LAMP.green),
+      colored(new THREE.TorusGeometry(0.1, 0.025, 5, 10).rotateX(Math.PI / 2).translate(0, 1.15, 0), LAMP.gold),
+      colored(new THREE.TorusGeometry(0.075, 0.02, 5, 10).rotateX(Math.PI / 2).translate(0, LAMP.height - 0.2, 0), LAMP.gold),
+      colored(new THREE.CylinderGeometry(0.16, 0.06, 0.18, 4).rotateY(Math.PI / 4).translate(0, LAMP.height + 0.05, 0), LAMP.green),
+      // khung đèn lồng: 4 thanh đứng + mũ chóp 4 mặt + núm
+      ...[0, 1, 2, 3].map((k) =>
+        colored(
+          new THREE.BoxGeometry(0.03, LAMP.lantern * 2, 0.03).translate(Math.cos((k * Math.PI) / 2 + Math.PI / 4) * 0.2, LAMP.height + LAMP.lantern, Math.sin((k * Math.PI) / 2 + Math.PI / 4) * 0.2),
+          LAMP.green,
+        ),
+      ),
+      colored(new THREE.ConeGeometry(0.3, 0.26, 4).rotateY(Math.PI / 4).translate(0, LAMP.height + LAMP.lantern * 2 + 0.13, 0), LAMP.green),
+      colored(new THREE.SphereGeometry(0.05, 6, 4).translate(0, LAMP.height + LAMP.lantern * 2 + 0.3, 0), LAMP.gold),
     ]);
     out.push(instanced(lampGeo, vc, L.lamps, (m, p) => at(m, p)));
     const headList = L.lamps.map((p, i) => ({ ...p, x: heads[i]!.x, y: heads[i]!.y, z: heads[i]!.z }));
-    out.push(instanced(new THREE.SphereGeometry(0.17, 10, 8), mats.bulb, headList, (m, p) => at(m, p)));
+    // kính đèn lồng phát sáng (loe lên trên như đèn thật)
+    out.push(instanced(new THREE.CylinderGeometry(0.2, 0.14, LAMP.lantern * 2, 4).rotateY(Math.PI / 4), mats.bulb, headList, (m, p) => at(m, p)));
     // vệt sáng tròn dưới mỗi bóng đèn (cộng sáng, chỉ hiện ban đêm)
     const poolList = headList.map((p) => ({ ...p, y: HANOI_SURFACE.sidewalk + 0.03 }));
     out.push(

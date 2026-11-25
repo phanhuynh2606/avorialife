@@ -8,11 +8,16 @@ import {
   HANOI_STALLS,
   STALL_Z,
   HANOI_WALK,
+  createHanoiWalk,
   POIS,
   SPAWN_POINT,
   WORLD_CONFIG,
   THE_HUC,
   CONVENIENCE_STORES,
+  SERVICE_BUILDINGS,
+  serviceBuildingFrame,
+  BIKE_SHOP_LOT_ID,
+  SALON_LOT_ID,
   serviceLots,
   hanoiSurfaceAt,
   findCityRoute,
@@ -26,10 +31,34 @@ import {
   gateSpawn,
   courtPoint,
   GATE_Z,
+  INTERIORS,
+  HANG_HANH,
+  buildCompactLayout,
+  hangHanhPoint,
+  hangHanhShopDepth,
+  interiorWalkable,
+  nearInteriorDoor,
 } from "../src";
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 
 describe("Hanoi main city", () => {
+  it("validates walking inside the Hàng Hành street district (lab scene)", () => {
+    const room = INTERIORS[HANG_HANH]!;
+    const walk = (x: number, z: number) => interiorWalkable(HANG_HANH, hangHanhPoint(x, z));
+    expect(interiorWalkable(HANG_HANH, room.spawn)).toBe(true);
+    expect(nearInteriorDoor(HANG_HANH, room.spawn)).toBe(false);
+    expect(interiorWalkable(HANG_HANH, room.door)).toBe(true);
+    expect(walk(0, 8)).toBe(true);
+    expect(walk(-20, -22.6)).toBe(true);
+    expect(walk(20, -36.7)).toBe(true);
+    expect(walk(0, 25)).toBe(true);
+    expect(walk(0, 29)).toBe(false);
+    expect(buildCompactLayout().filter((plot) => !plot.far).length).toBeGreaterThan(40);
+    expect(walk(-8, -50)).toBe(false);
+    const shop = buildCompactLayout().find((plot) => plot.id.startsWith("mainW") && hangHanhShopDepth(plot) > 0)!;
+    expect(walk(shop.x - 0.65, shop.z)).toBe(true);
+    expect(walk(shop.x - hangHanhShopDepth(shop) - 0.4, shop.z)).toBe(false);
+  });
   it("uses the exact lab snapshot and reversible world coordinates", () => {
     expect(HANOI_MAP).toEqual(snapshot);
     expect(fromHanoiWorld(toHanoiWorld(THE_HUC.shore))).toEqual(THE_HUC.shore);
@@ -39,6 +68,53 @@ describe("Hanoi main city", () => {
     expect(isPathWalkable(SPAWN_POINT, { x: NaN, y: 2 })).toBe(false);
     expect(findCityRoute(SPAWN_POINT, { x: Infinity, y: 2 })).toEqual([]);
     expect(isWalkable({ x: WORLD_CONFIG.width + 1, y: 20 })).toBe(false);
+  });
+  it("matches Bưu điện Hà Nội collision to the main building and keeps its forecourt clear", () => {
+    const landmark = HANOI_MAP.landmarks!.find(({ id }) => id === "buu_dien")!;
+    expect(landmark.w).toBeLessThanOrEqual(75);
+    expect(landmark.d).toBeLessThanOrEqual(28);
+    const { x, y, w, d, angle } = landmark;
+    const radians = (angle * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const corners = ([
+      [-w / 2, -d / 2],
+      [w / 2, -d / 2],
+      [w / 2, d / 2],
+      [-w / 2, d / 2],
+    ] as const).map(([u, v]) => ({ x: x + u * cos + v * sin, y: y - u * sin + v * cos }));
+    const collision = HANOI_MAP.buildings.filter(({ glb }) => glb).find(({ outline }) =>
+      corners.every((corner) => outline.some((p) => Math.hypot(p.x - corner.x, p.y - corner.y) < 0.02)),
+    );
+    expect(collision).toBeDefined();
+    expect(isWalkable(toHanoiWorld({ x, y }))).toBe(false);
+    const otherBuildings = HANOI_MAP.buildings.filter(({ glb }) => !glb);
+    const other = createHanoiWalk(otherBuildings);
+    expect(corners.every((corner, i) => other.clear(corner, corners[(i + 1) % corners.length]!))).toBe(true);
+    expect(otherBuildings.flatMap(({ outline }) => outline).some((p) =>
+      Math.abs((p.x - x) * cos - (p.y - y) * sin) < w / 2 &&
+      Math.abs((p.x - x) * sin + (p.y - y) * cos) < d / 2,
+    )).toBe(false);
+    expect(other.walkable({ x: 264, y: 176 })).toBe(true);
+  });
+  it.each([
+    ["Đông Kinh Nghĩa Thục", 61.5, -426.1, 32],
+    ["Đài Vua Lê", -8, -87, 24],
+    ["Bắc Bộ Phủ", 444, 178, 38],
+    ["Nhà Thờ Lớn", -165, -65, 24],
+    ["Tượng đài Lý Thái Tổ", 364, 85, 12],
+  ] as const)("keeps %s free of synthetic infill", (_name, x, y, radius) => {
+    const fill = HANOI_MAP.buildings.filter((building) => building.fill);
+    const intersecting = fill.filter(({ outline }) => outline.some((p, index) => {
+      if (index === 0) return Math.hypot(x - p.x, y - p.y) < radius;
+      const a = outline[index - 1]!;
+      const dx = p.x - a.x;
+      const dy = p.y - a.y;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - a.x - t * dx, y - a.y - t * dy) < radius;
+    }));
+    expect(intersecting.map(({ id }) => id)).toEqual([]);
+    expect(createHanoiWalk(fill).walkable({ x, y })).toBe(true);
   });
   it("keeps all four return portals and shop approaches reachable", () => {
     for (const gate of HANOI_GATES) {
@@ -90,9 +166,15 @@ describe("Hanoi main city", () => {
     expect(HANOI_WALK.walkable(fromHanoiWorld(a))).toBe(isWalkable(a));
   });
   it("places every service lot off carriageways and spaced at least 40 m apart", () => {
-    const entries = Object.entries(serviceLots);
+    const entries = [
+      ...Object.entries(serviceLots),
+      ...CONVENIENCE_STORES
+        .filter(({ id }) => id !== "hang-trong") // Tiệm Hàng Trống dùng chung điểm dịch vụ tiem_tien_loi.
+        .map(({ id, x, y }) => [id, [x, y]] as const),
+    ];
     for (const [code, [x, y]] of entries) {
       expect(hanoiSurfaceAt({ x, y }), `${code} surface`).not.toBe("road");
+      expect(isWalkable(toHanoiWorld({ x, y })), `${code} access`).toBe(true);
     }
     for (let i = 0; i < entries.length; i++) {
       for (let j = i + 1; j < entries.length; j++) {
@@ -104,6 +186,17 @@ describe("Hanoi main city", () => {
         ).toBeGreaterThanOrEqual(40);
       }
     }
+    const [plazaX, plazaY] = serviceLots.quang_truong;
+    expect(plazaY).toBeGreaterThan(-426.1);
+    expect(Math.hypot(plazaX - 61.5, plazaY + 426.1)).toBeGreaterThan(10);
+    for (const id of [BIKE_SHOP_LOT_ID, SALON_LOT_ID]) {
+      const lot = HANOI_MAP.buildings.find((b) => b.id === id);
+      expect(lot?.front, `lot ${id}`).toBeDefined();
+      expect(lot?.hidden3d, `lot ${id}`).toBeFalsy();
+    }
+    const hall = SERVICE_BUILDINGS.find(({ code }) => code === "khu_tro_choi")!;
+    const { outline } = serviceBuildingFrame(hall);
+    expect(outline.every((p) => p.x > 384 + 48)).toBe(true);
   });
   it("places every ambient street NPC and patrol route on walkable non-road ground", () => {
     expect(HANOI_AMBIENT_NPCS.length).toBeGreaterThanOrEqual(15);

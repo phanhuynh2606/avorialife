@@ -312,7 +312,7 @@ export const NGOC_SON = { x: 144, y: -275, name: "Đền Ngọc Sơn" };
 
 // Lô dịch vụ theo chất từng khu của bản đồ v2: dùng hằng ngày ở phía Tây gần cổng (ngoài phố đi bộ),
 // Chợ Trời ở Hàng Đào, Tiệm may ở Hàng Gai (phố tơ lụa), Cửa hàng xe + cây xăng/trạm sạc nằm ngoài vùng cấm xe cuối tuần.
-// Mọi lô đứng trên vỉa hè/lối đi bộ, cách nhau ≥ 35 m và đi bộ tới được từ Cổng Hàng Trống.
+// Các điểm đứng ngoài lòng đường, cách nhau ≥ 40 m và đi bộ tới được từ Cổng Hàng Trống.
 const lotCenter = (id: string) => {
   const { x, y } = hanoiLot(id);
   return [x, y] as const;
@@ -348,9 +348,8 @@ export const serviceLots = {
   // điểm đứng NPC sát mép nước để cầu câu / bến tàu (SERVICE_BUILDINGS) chìa thẳng ra hồ
   khu_cau_ca: [49.5, -33.7],
   ben_tau: [54.8, 61.9],
-  // Vui chơi: Vườn hoa Lý Thái Tổ, Quảng trường Đông Kinh Nghĩa Thục (Bắc hồ), Bờ Nam hồ
-  // Cung Giải Trí trên bãi cỏ Tây vườn hoa: cửa đứng trên lối đi bộ, mặt tiền nhìn ra phố Lê Thạch (~14 m)
-  khu_tro_choi: [362, 103.5],
+  // Cung Giải Trí ở lô phía Đông khu Cung Thiếu nhi, chừa trục tượng đài trong vườn hoa.
+  khu_tro_choi: [469, 6],
   cong_vien: [171.7, 283],
   quang_truong: [60, -410],
   quan_an_vat: [25, 284],
@@ -375,13 +374,12 @@ export const QUAN_AN_VAT_FRAME = { x: 24.46, y: 283.84, deg: 73.4 } as const;
  */
 export const SERVICE_BUILDINGS = [
   { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
-  // nhà 3 tầng code dựng (hanoi/GameHall), chân 22 × 14 m nằm gọn giữa các lối dạo của bãi cỏ Tây, quay ra phố Lê Thạch
-  { code: "khu_tro_choi", deg: 351, gap: 1.6, w: 22, d: 14, base: "sidewalk" },
+  { code: "khu_tro_choi", deg: 75, gap: 1.6, w: 22, d: 14, base: "sidewalk" },
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân
   // mẫu img2threejs 10,8 × 8 kéo rộng 3,2 × sâu 1,5 (client: SCALE trong ServiceBuildings); deg vuông góc phố Hai Bà Trưng
-  { code: "showroom_oto", deg: 342.8, gap: 3.2, w: 34.6, d: 12, base: "sidewalk" },
+  { code: "showroom_oto", deg: 342.8, gap: 3.2, w: 24, d: 11, base: "sidewalk" },
 ] as const;
 
 /** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */
@@ -425,14 +423,21 @@ export const HANOI_AMBIENT_NPCS: readonly HanoiAmbientNpc[] = [
   { id: "dan_bo_tay_2", name: "Bạn Thảo", role: "Chụp ảnh Hồ Gươm", x: 45.8, y: -6, facing: 1.5, look: 0 },
   { id: "dan_bo_tay_3", name: "Chú Dũng", role: "Hóng gió hồ", x: 46, y: 28, facing: 1.4, look: 3, patrol: [2, 6] },
   { id: "dan_bo_tay_4", name: "Cô Nga", role: "Dạo bờ hồ", x: 51.5, y: 46, facing: -0.8, look: 2 },
+  { id: "dan_dai_vua_le", name: "Bác Phúc", role: "Khách viếng Đài Vua Lê", x: 1, y: -82, facing: -2.5, look: 1, patrol: [-1, 4] },
+  { id: "dan_bao_ha_noi_moi", name: "Chị Liên", role: "Đọc báo bên hồ", x: 41, y: 181, facing: -2.25, look: 2, patrol: [2, 0] },
+  { id: "dan_nha_tho_lon", name: "Anh Vũ", role: "Khách tham quan Nhà Thờ Lớn", x: -153, y: -68, facing: -1.2, look: 3 },
   // Khu Cổng Bắc (vỉa hè)
   { id: "dan_cong_bac_1", name: "Anh Tuấn", role: "Cư dân phố Bắc", x: -66, y: -142, facing: 0.8, look: 3 },
+  { id: "dan_dong_kinh_nghia_thuc", name: "Bạn My", role: "Dạo Quảng trường Đông Kinh Nghĩa Thục", x: 66, y: -409, facing: -2.8, look: 0, patrol: [3, 0] },
   // Khu vực Cầu Thê Húc & Đền Ngọc Sơn
   { id: "dan_ngoc_son_1", name: "Ông Thành", role: "Khách vãn cảnh", x: 216, y: -276, facing: -1.4, look: 1 },
-  { id: "dan_ngoc_son_2", name: "Bạn Vy", role: "Du khách", x: 162.5, y: -282.5, facing: 1.5, look: 0 },
+  { id: "dan_ngoc_son_2", name: "Bạn Vy", role: "Du khách", x: 159, y: -283, facing: 1.5, look: 0 },
   // Bờ Đông & Cổng Đông Hồ (vỉa hè)
   { id: "dan_cong_dong_1", name: "Chị Hương", role: "Cư dân Đông Hồ", x: 240.5, y: 250, facing: -1.6, look: 0 },
   { id: "dan_cong_dong_2", name: "Anh Khoa", role: "Chạy bộ ven hồ", x: 212, y: 256, facing: -1.5, look: 3 },
+  { id: "dan_buu_dien_km0", name: "Chú Bình", role: "Khách gửi thư tại Bưu điện", x: 264, y: 182, facing: 1.7, look: 1, patrol: [0, 4] },
+  { id: "dan_vuon_hoa_ly_thai_to", name: "Cô Hương", role: "Dạo Vườn hoa Lý Thái Tổ", x: 373, y: 108, facing: -2.8, look: 2, patrol: [4, 0] },
+  { id: "dan_trang_tien_plaza", name: "Bạn An", role: "Khách dạo phố Tràng Tiền", x: 245, y: 321, facing: 0.4, look: 0, patrol: [4, 0] },
   // Công viên & Quảng trường Bờ Nam
   { id: "dan_cong_vien_1", name: "Bác Sơn", role: "Ngồi ghế đá", x: 136, y: 245, facing: 0.6, look: 1 },
   { id: "dan_cong_vien_2", name: "Bạn Nam", role: "Khách vãn cảnh", x: 98, y: 250, facing: -0.5, look: 3 },

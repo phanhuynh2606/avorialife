@@ -3,7 +3,7 @@
 // Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
 import { FARM_KENNEL_FOOT } from "./kennel";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AvatarClip } from "./avatar/constants";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { usePlayerPos } from "./hooks/use-player-pos";
@@ -100,11 +100,14 @@ export function PlayerController({
   selfPlayerId,
   interior,
   interiorRoom = 1,
+  freeCam = false,
 }: {
   /** Mã phòng (INTERIORS) khi mode = "interior": va chạm theo phòng đó. */
   interior?: string | null;
   /** Tầng đang đứng (cầu thang mỗi tầng chắn khác nhau). */
   interiorRoom?: number;
+  /** Camera tự do (góc từ trên xuống ở lab): nhân vật không kéo/xoay camera theo mình. */
+  freeCam?: boolean;
   /** Nhân vật chọn sẵn + màu (GET /characters/me); chưa tải xong thì hiện nhân vật mẫu */
   character?: CharacterLook;
   houseLevel?: number;
@@ -327,8 +330,10 @@ export function PlayerController({
     (s) => s.controls,
   ) as unknown as CameraControlsImpl | null;
   // Khi lái xe ngoài phố: khóa xoay camera bằng chuột/chạm để chase-cam bám cố định sau đuôi xe, xuống xe thì mở lại.
+  const freeCamRef = useRef(freeCam);
+  freeCamRef.current = freeCam;
   useEffect(() => {
-    if (!controls || !city || !riding) return;
+    if (!controls || !city || !riding || freeCam) return;
     const prevLeft = controls.mouseButtons.left;
     const prevRight = controls.mouseButtons.right;
     const prevTouch = controls.touches.one;
@@ -356,7 +361,7 @@ export function PlayerController({
       controls.minDistance = prevMin;
       controls.maxPolarAngle = prevMaxPolar;
     };
-  }, [controls, city, riding]);
+  }, [controls, city, riding, freeCam]);
   const body = useRef<THREE.Group>(null);
   const playerPos = usePlayerPos();
   const pos = useMemo(
@@ -366,6 +371,10 @@ export function PlayerController({
         : new THREE.Vector3(...FARM.spawn),
     [],
   ); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ lấy chỗ đứng lúc vào cảnh
+  useLayoutEffect(() => {
+    // Cổng đọc vị trí trước frame đầu, tránh tự mở lại cửa khi vừa quay về phố.
+    playerPos.copy(pos);
+  }, [playerPos, pos]);
   // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí, xoay camera hoặc lên/xuống xe, ≤ 1 gói / CITY_SEND_MS
   const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0, riding: false, speed: 0 });
   useEffect(
@@ -701,7 +710,7 @@ export function PlayerController({
       if (ridingRef.current && city)
         body.current.position.y += Math.sin(performance.now() / 70) * 0.004 * Math.min(1, Math.abs(rideV.current) / 4);
     }
-    if (!controls) return;
+    if (!controls || freeCamRef.current) return;
     // Lái xe: camera nhìn ra phía trước đầu xe, chạy càng nhanh nhìn càng xa và góc nhìn mở rộng
     const ride = city && ridingRef.current;
     const sp = Math.abs(rideV.current);

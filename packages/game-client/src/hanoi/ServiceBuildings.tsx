@@ -14,7 +14,7 @@ import { SHOWROOM_OTO_PARTS } from "./showroom-oto.generated";
 import { VehicleMesh } from "../vehicles";
 
 // Phóng mẫu theo [rộng, cao, sâu]; khớp w/d của SERVICE_BUILDINGS (va chạm)
-const SCALE: Partial<Record<string, readonly [number, number, number]>> = { showroom_oto: [3.2, 1.5, 1.5] };
+const SCALE: Partial<Record<string, readonly [number, number, number]>> = { showroom_oto: [2.2, 1.3, 1.3] };
 
 // Hạ mẫu cho mặt sân lát (đỉnh "slab" cao 0,2 m mẫu) ngang vỉa hè: người đi lên sân không lún nửa thân
 const SINK: Partial<Record<string, number>> = { showroom_oto: 0.2 };

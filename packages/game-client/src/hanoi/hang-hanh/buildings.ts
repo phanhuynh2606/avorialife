@@ -3,7 +3,8 @@
 // Toàn bộ ~65 căn nhà gộp chung thành 5 BufferGeometry (walls, details, glass, lit, signs) → ~5 draw calls.
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { LAB_SIGNS } from "./lab-textures";
+import { h01, isHangHanhShop, hangHanhShopDepth, type PlotDef } from "@avoria/game-config";
+import { LAB_SIGNS } from "./textures";
 
 // Bảng 11 màu vữa chuẩn Phố Có Hẹn (WALLW, 62% vàng mù tạt/ochre, L_avg = 0.786, C_avg = 0.100)
 const WALLW: readonly [string, number][] = [
@@ -16,15 +17,6 @@ const TILE_ROOF = ["#a64b33", "#b25538", "#94402c", "#ba603d", "#456852"];
 const MANSARD = ["#8c3e2b", "#3d424b", "#9b4830"];
 const BRICKS = ["#9c4b34", "#8a402c", "#ab573c"];
 const MORTAR = "#b5ab99";
-
-export const h01 = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h / 4294967296;
-};
 
 function shadeHex(hex: string, dl: number, ds = 0, dh = 0) {
   const c = new THREE.Color(hex);
@@ -43,19 +35,6 @@ function pickWall(r: number) {
   return WALLW[0]![0];
 }
 
-export interface PlotDef {
-  id: string;
-  /** Tâm cạnh mặt tiền trên mặt phẳng XZ */
-  x: number;
-  z: number;
-  /** Hướng pháp tuyến mặt tiền nhìn ra phố (radian, 0 = +Z) */
-  yaw: number;
-  w: number;
-  d: number;
-  alley?: boolean;
-  far?: boolean;
-}
-
 export interface ShopOpening {
   x: number;
   z: number;
@@ -63,83 +42,6 @@ export interface ShopOpening {
   w: number;
   alley: boolean;
   isShop: boolean;
-}
-
-/** Danh sách lô gọn: Phố chính dài 72 m (2 bên), Ngõ 42 Tây (chữ L), Ngõ Phở Đông, dãy chặn Bắc & bờ đối diện Hồ. */
-export function buildCompactLayout(): PlotDef[] {
-  const plots: PlotDef[] = [];
-
-  // Helper xếp 1 dãy nhà sát vai nhau (bít kín khe hở), chừa đúng khoảng gap làm ngõ
-  const addRow = (
-    prefix: string,
-    start: number,
-    end: number,
-    fixed: number,
-    axis: "z" | "x",
-    yaw: number,
-    depth: number,
-    gaps: readonly [number, number][],
-    opts: { alley?: boolean; far?: boolean; minW?: number; maxW?: number } = {},
-  ) => {
-    let cur = start;
-    let idx = 0;
-    const minW = opts.minW ?? 3.6;
-    const maxW = opts.maxW ?? 5.2;
-    while (cur < end - 2.4) {
-      const hitGap = gaps.find(([g0, g1]) => cur >= g0 - 0.5 && cur < g1);
-      if (hitGap) {
-        cur = hitGap[1];
-        continue;
-      }
-      const nextGap = gaps.find(([g0]) => g0 > cur);
-      const limit = nextGap ? Math.min(end, nextGap[0]) : end;
-      const rem = limit - cur;
-      if (rem < 2.4) break;
-      let w = minW + h01(`${prefix}_${idx}_w`) * (maxW - minW);
-      if (rem - w < 2.6) w = rem; // co giãn nhẹ để chạm khít mép ngõ/góc phố, không để khe trống chết
-      const mid = cur + w / 2;
-      plots.push({
-        id: `${prefix}_${idx}`,
-        x: axis === "z" ? fixed : mid,
-        z: axis === "z" ? mid : fixed,
-        yaw,
-        w,
-        d: depth,
-        alley: opts.alley,
-        far: opts.far,
-      });
-      cur += w;
-      idx++;
-    }
-  };
-
-  // 1. Dãy Tây phố chính (x = -6.3, mặt tiền hướng +X = Math.PI/2), mở Ngõ 42 tại z = [-24, -21.2]
-  addRow("mainW", -56, 15, -6.3, "z", Math.PI / 2, 9.5, [[-24, -21.2]]);
-  // 2. Dãy Đông phố chính (x = +6.3, mặt tiền hướng -X = -Math.PI/2), mở Ngõ Phở tại z = [-38, -35.4]
-  addRow("mainE", -56, 15, 6.3, "z", -Math.PI / 2, 9.5, [[-38, -35.4]]);
-
-  // 3. Ngõ 42 Hàng Hành (bên Tây, đi sâu vào -X từ x=-15.8 đến -36, lòng ngõ rộng 2.8 m: z=-24..-21.2)
-  addRow("ngo42N", -36, -15.8, -24.0, "x", 0, 7.5, [], { alley: true, minW: 3.4, maxW: 4.5 });
-  addRow("ngo42S", -36, -15.8, -21.2, "x", Math.PI, 7.5, [], { alley: true, minW: 3.4, maxW: 4.5 });
-  // Nhà chặn cuối Ngõ 42 (x=-36, hướng +X) tạo ngõ cụt/chữ L ấm cúng không hở khoảng trắng
-  plots.push({ id: "ngo42_end", x: -36, z: -22.6, yaw: Math.PI / 2, w: 6.0, d: 7.0, alley: true });
-
-  // 4. Ngõ Phở (bên Đông, x=+15.8..+32, lòng ngõ rộng 2.6 m: z=-38..-35.4)
-  addRow("ngoPN", 15.8, 32, -38.0, "x", 0, 7.0, [], { alley: true, minW: 3.4, maxW: 4.4 });
-  addRow("ngoPS", 15.8, 32, -35.4, "x", Math.PI, 7.0, [], { alley: true, minW: 3.4, maxW: 4.4 });
-  plots.push({ id: "ngoP_end", x: 32, z: -36.7, yaw: -Math.PI / 2, w: 5.5, d: 7.0, alley: true });
-
-  // 5. Dãy phố cắt ngang phía Bắc (Hàng Gai, z = -64, mặt tiền hướng +Z) chặn kín tầm nhìn cuối phố
-  addRow("north", -32, 32, -64, "x", 0, 10, [], { minW: 4.0, maxW: 5.6 });
-
-  // 6. Dãy nhà ven hồ phía Tây & Đông đường ven hồ (z = 15, mặt tiền nhìn ra Hồ Gươm hướng +Z)
-  addRow("lakeW", -48, -15.8, 15, "x", 0, 10, [], { minW: 4.2, maxW: 5.8 });
-  addRow("lakeE", 15.8, 48, 15, "x", 0, 10, [], { minW: 4.2, maxW: 5.8 });
-
-  // 7. Dãy nhà bờ đối diện Hồ Gươm (z = 92, mặt tiền hướng -Z) khóa kín đường chân trời qua hồ
-  addRow("farShore", -62, 62, 92, "x", Math.PI, 12, [], { far: true, minW: 5.5, maxW: 8.0 });
-
-  return plots;
 }
 
 interface Spec {
@@ -192,7 +94,7 @@ function chooseSpec(p: PlotDef, prev: Spec | null): Spec {
   const wall = shadeHex(baseWall, (r("jl") - 0.5) * 0.05, (r("jc") - 0.5) * 0.04, (r("jh") - 0.5) * 0.025);
   const trim = r("tr") < 0.35 ? "#ede4d0" : shadeHex(wall, 0.09, -0.08);
   const shut = SHUTTERS[Math.floor(r("sh") * SHUTTERS.length)]!;
-  const shop = !p.far && (p.alley ? r("sp") < 0.28 : r("sp") < 0.68);
+  const shop = isHangHanhShop(p);
   let win: Spec["win"] = r("w") < 0.4 ? "glass" : r("w") < 0.86 ? "shutter" : "mix";
   let balcony: Spec["balcony"] = !mod && storeys >= 2 && r("b") < 0.58 ? (r("bt") < 0.7 ? "baluster" : "iron") : null;
   if (prev && !mod && prev.win === win && !!prev.balcony === !!balcony && storeys >= 2) {
@@ -234,7 +136,7 @@ export interface BuiltBuildings {
 }
 
 /** Dựng toàn bộ dãy nhà, mặt tiền, 7 lớp wear và biển hiệu thành 6 geometry gộp. */
-export function buildPhoCoHenBuildings(plots: readonly PlotDef[]): BuiltBuildings {
+export function buildHangHanhBuildings(plots: readonly PlotDef[]): BuiltBuildings {
   const walls: THREE.BufferGeometry[] = [];
   const details: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
@@ -325,11 +227,11 @@ export function buildPhoCoHenBuildings(plots: readonly PlotDef[]): BuiltBuilding
     const D = p.d;
     // Chừa khoảng sạch phía trên cửa hàng để biển hiệu ngang không đụng lan can ban công tầng 2
     const gh = f.shop ? Math.min(2.4, f.sh - 0.62) : Math.min(2.7, f.sh - 0.25);
-    const openShop = f.shop && !p.far && p.w >= 2.8;
+    const rd = hangHanhShopDepth(p);
+    const openShop = rd > 0;
 
     // 1. Thân nhà (walls — dùng texture vữa loang 512x512)
     if (openShop) {
-      const rd = Math.min(3.8, D - 1.2);
       box(-W, W, gh, f.body, -D, 0, f.wall, "wall");
       box(-W, W, 0, gh, -D, -rd, f.wall, "wall");
       // 2 trụ biên mở lòng cửa hàng đi nhìn xuyên được

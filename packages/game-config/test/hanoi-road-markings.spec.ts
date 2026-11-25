@@ -14,8 +14,16 @@ describe("Vạch kẻ đường Hà Nội", () => {
     }
   });
 
-  it("không kẻ vạch trên phố hẹp hay lối đi bộ", () => {
-    const narrow = HANOI_MAP.roads.filter((r) => r.kind === "minor" || r.kind === "path");
+  it("không kẻ vạch trên phố hẹp hai chiều hay lối đi bộ", () => {
+    const narrow = HANOI_MAP.roads.filter((r) => (r.kind === "minor" && !r.oneway) || r.kind === "path");
     expect(planRoadMarkings(narrow).dashes).toHaveLength(0);
+  });
+
+  it("phố một chiều có mũi tên chỉ chiều, không có vạch vàng tim đường", () => {
+    const oneway = HANOI_MAP.roads.filter((r) => r.oneway && r.kind !== "path");
+    const m = planRoadMarkings(oneway);
+    expect(oneway.length).toBeGreaterThan(20);
+    expect(m.dashes.some((ring) => ring.length === 3)).toBe(true);
+    expect(m.yellow).toHaveLength(0);
   });
 });

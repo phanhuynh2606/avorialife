@@ -13,6 +13,7 @@ import {
   toHanoiWorld,
   SPAWN_POINT,
   POIS,
+  HANG_HANH,
   INTERIORS,
   floorArrival,
   JOBS_CONFIG,
@@ -273,9 +274,9 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       ["boundary-east", "z1_xom_cho", 352, "z2_ben_sen"],
       ["boundary-west", "z2_ben_sen", 350, "z1_xom_cho"],
     ] as const) {
-      saved.set(id, { zoneId, x, y: 30 });
+      saved.set(id, { zoneId, x, y: 45 });
       const snap = await join(client({ token: token(id) }));
-      expect(snap.self).toEqual({ x, y: 30 });
+      expect(snap.self).toEqual({ x, y: 45 });
       expect(snap.zoneId).toBe(expectedZone);
     }
   });
@@ -594,20 +595,20 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("đi qua ranh giới quá 2 m: tự sang zone kia, giữ vị trí; ở mép thì chưa đổi", async () => {
-    saved.set("pz", { zoneId: "z1_xom_cho", x: 350, y: 30 });
+    saved.set("pz", { zoneId: "z1_xom_cho", x: 350, y: 45 });
     const s = client({ token: token("pz") });
     expect((await join(s)).zoneId).toBe("z1_xom_cho");
     let got: any = null;
     s.on(RealtimeEvents.ZONE_SNAPSHOT, (e) => (got = e));
     await sleep(1300);
-    move(s, 352, 30); // mới qua 1 m: vẫn Z1
+    move(s, 352, 45); // mới qua 1 m: vẫn Z1
     await sleep(100);
     expect(got).toBeNull();
     await sleep(1000);
-    move(s, 353.5, 30);
+    move(s, 353.5, 45);
     await sleep(100);
     expect(got.zoneId).toBe("z2_ben_sen");
-    expect(got.self).toEqual({ x: 353.5, y: 30 });
+    expect(got.self).toEqual({ x: 353.5, y: 45 });
   });
 
   it("Làm thêm: chưa đủ cấp / hết ca / đang làm thì từ chối; bỏ ca không có Xu", async () => {
@@ -637,8 +638,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("AOI liền ranh zone: hai người đứng hai bên ranh vẫn thấy nhau", async () => {
-    saved.set("bw", { zoneId: "z1_xom_cho", x: 350, y: 30 });
-    saved.set("be", { zoneId: "z2_ben_sen", x: 353.5, y: 30 });
+    saved.set("bw", { zoneId: "z1_xom_cho", x: 350, y: 45 });
+    saved.set("be", { zoneId: "z2_ben_sen", x: 353.5, y: 45 });
     const w = client({ token: token("bw") });
     const e = client({ token: token("be") });
     expect((await join(w)).zoneId).toBe("z1_xom_cho");
@@ -647,14 +648,14 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(snapE.players.some((p: any) => p.playerId === "bw")).toBe(true);
     const got = once<any>(w, RealtimeEvents.PLAYER_MOVED);
     await sleep(1300);
-    move(e, 354.5, 30);
+    move(e, 354.5, 45);
     expect((await got).playerId).toBe("be");
   });
 
   it("AOI: người ở xa > 2 ô không nhận player:moved, người gần thì nhận", async () => {
-    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 140 });
-    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 140 });
-    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 140 });
+    saved.set("near", { zoneId: "z1_xom_cho", x: 20, y: 185 });
+    saved.set("far", { zoneId: "z1_xom_cho", x: 200, y: 185 });
+    saved.set("mover", { zoneId: "z1_xom_cho", x: 25, y: 185 });
     const near = client({ token: token("near") });
     const far = client({ token: token("far") });
     const mover = client({ token: token("mover") });
@@ -665,7 +666,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     far.on(RealtimeEvents.PLAYER_MOVED, () => (farGot = true));
     const nearGot = once(near, RealtimeEvents.PLAYER_MOVED);
     await sleep(700);
-    move(mover, 26, 140);
+    move(mover, 26, 185);
     expect((await nearGot).playerId).toBe("mover");
     await sleep(100);
     expect(farGot).toBe(false);
@@ -689,12 +690,12 @@ describe("Di chuyển server-authoritative (task 22)", () => {
   });
 
   it("AOI snapshot/spawn/despawn: chỉ thấy người trong 9 ô, sang ô mới thì spawn/despawn", async () => {
-    // Hàng y = 185 (ô thứ 5) đi được ở cả 4 điểm; giữ ranh ô x=64 của người di chuyển.
-    expect(isWalkable({ x: 26, y: 185 })).toBe(true);
-    expect(isWalkable({ x: 70, y: 185 })).toBe(true);
-    expect(isWalkable({ x: 65, y: 185 })).toBe(true);
-    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 185 });
-    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 185 });
+    // Hàng y = 600 đi được ở cả 4 điểm; giữ ranh ô x=64 của người di chuyển.
+    expect(isWalkable({ x: 26, y: 600 })).toBe(true);
+    expect(isWalkable({ x: 70, y: 600 })).toBe(true);
+    expect(isWalkable({ x: 65, y: 600 })).toBe(true);
+    saved.set("a0", { zoneId: "z1_xom_cho", x: 26, y: 600 });
+    saved.set("a2", { zoneId: "z1_xom_cho", x: 70, y: 600 });
     const c0 = client({ token: token("a0") });
     const snap0 = await join(c0);
     expect(snap0.players.some((p: any) => p.playerId === "a2")).toBe(false);
@@ -709,21 +710,21 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(spawnedFor0).toBe(false);
 
     // c2 đang ở (70, 20) ô (2,0); cho đứng ở (65, 185) rồi bước sang (63.5, 185) ô (1,0) → lọt vào 9 ô quanh (0,0)
-    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 185 });
+    saved.set("a2b", { zoneId: "z1_xom_cho", x: 65, y: 600 });
     const c2b = client({ token: token("a2b") });
     await join(c2b);
     const spawn0 = once<any>(c0, RealtimeEvents.PLAYER_SPAWN);
     const got2b: string[] = [];
     c2b.on(RealtimeEvents.PLAYER_SPAWN, (p: any) => got2b.push(p.playerId));
     await sleep(1200);
-    move(c2b, 63.5, 185);
+    move(c2b, 63.5, 600);
     expect((await spawn0).playerId).toBe("a2b");
     await sleep(50);
     expect(got2b).toContain("a0");
 
     const despawn0 = once<any>(c0, RealtimeEvents.PLAYER_DESPAWN);
     await sleep(1200);
-    move(c2b, 65, 185);
+    move(c2b, 65, 600);
     expect((await despawn0).playerId).toBe("a2b");
   });
 
@@ -919,9 +920,9 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
   });
 
   it("player:emote phát đúng trong AOI và chặn spam theo cooldown", async () => {
-    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 140 });
-    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 140 });
-    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 140 });
+    saved.set("em_a", { zoneId: "z1_xom_cho", x: 20, y: 185 });
+    saved.set("em_b", { zoneId: "z1_xom_cho", x: 22, y: 185 });
+    saved.set("em_far", { zoneId: "z1_xom_cho", x: 200, y: 185 });
     const a = client({ token: token("em_a") });
     const b = client({ token: token("em_b") });
     const far = client({ token: token("em_far") });

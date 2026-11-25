@@ -19,7 +19,7 @@ import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
-import { INTERIORS, type VehicleCode } from "@avoria/game-config";
+import { INTERIORS, HANG_HANH, type VehicleCode } from "@avoria/game-config";
 import type { CharacterLook } from "@avoria/contracts";
 import {
   memo,
@@ -39,9 +39,12 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
+import CameraControlsImpl from "camera-controls";
 import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { JobMarkers } from "./job-markers";
+import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
+import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 
 extend(THREE as never);
@@ -317,6 +320,7 @@ export const GameCanvas = memo(function GameCanvas({
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
   const Q = QUALITY[quality];
+  const hangHanh = place === "interior" && interior === HANG_HANH;
   return (
     <Canvas
       frameloop={paused ? "never" : "always"}
@@ -335,40 +339,31 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
-      {/* Ngoài phố rộng 450×772 m: fog dịu 110–380 m vừa trong rõ trong phố & Hồ Gươm vừa làm mềm mép chân trời. */}
-      <color attach="background" args={[L.fog]} />
-      <fog
-        attach="fog"
-        args={[
-          L.fog,
-          place === "city" ? 110 : 65,
-          place === "city" ? 380 : 280,
-        ]}
-      />
-      <Sky sun={L.sun} night={L.night} />
-      {/* Trời xanh lạnh rọi vùng bóng, nắng ấm từ mặt trời: tách sáng-tối như cảnh thật */}
-      <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
-      <Sun
-        follow={place === "city"}
-        sun={L.sun}
-        color={L.color}
-        intensity={L.intensity}
-        shadow={Q.shadow}
-      />
+      {!hangHanh && (
+        <>
+          <color attach="background" args={[L.fog]} />
+          <fog attach="fog" args={[L.fog, place === "city" ? 110 : 65, place === "city" ? 380 : 280]} />
+          <Sky sun={L.sun} night={L.night} />
+          <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
+          <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} />
+        </>
+      )}
       {place === "interior" && interior ? (
         <>
-          {INTERIORS[interior]?.kind === "game_hall" ? (
+          {hangHanh ? (
+            <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} />
+          ) : INTERIORS[interior]?.kind === "game_hall" ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} />
           ) : (
             <Showroom bridge={bridge} code={interior} />
           )}
           <MPlayer
-            key="showroom"
+            key={interior}
             mode="interior"
             interior={interior}
             interiorRoom={interiorRoom}
             spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
-            spawnYaw={Math.PI}
+            spawnYaw={hangHanh ? 0 : Math.PI}
             character={character}
             bridge={bridge}
             selfPlayerId={selfPlayerId}
@@ -386,6 +381,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MPlayer
             key="city"
             mode="city"
+            freeCam={topDown}
             vehicle={vehicle}
             fuelM={fuelM}
             autoRide={autoRide}
@@ -428,28 +424,50 @@ export const GameCanvas = memo(function GameCanvas({
         azimuthRotateSpeed={cam.speed}
         polarRotateSpeed={cam.invertY ? -cam.speed : cam.speed}
         // trong phòng lùi tối đa 10 m; chế độ từ trên xuống cho zoom cao tới 260 m
-        maxDistance={place === "interior" ? 10 : topDown ? 260 : 20}
+        maxDistance={place === "interior" && !hangHanh ? 10 : topDown ? 260 : 20}
         maxPolarAngle={Math.PI / 2.15}
       />
-      <TopDownCamera active={topDown} spawn={place === "city" ? citySpawn : undefined} />
-      <Post aoOn={Q.ao} grade={Q.grade} />
+      <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
+      {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : <Post aoOn={Q.ao} grade={Q.grade} />}
       <Report bridge={bridge} />
     </Canvas>
   );
 });
 
-/** Nâng/hạ camera sang góc nhìn từ trên xuống quanh vị trí nhân vật khi bật chế độ quan sát toàn cảnh. */
-function TopDownCamera({ active, spawn }: { active: boolean; spawn?: { x: number; y: number } }) {
-  const controls = useThree((s) => s.controls) as CameraControls | null;
+/**
+ * Góc nhìn từ trên xuống: kéo chuột trái/1 ngón để dời camera đi khắp bản đồ, chuột phải xoay, lăn chuột zoom.
+ * Tắt chế độ thì báo tâm camera qua bridge (trang lab đưa nhân vật tới đó) rồi trả nút chuột như cũ.
+ */
+function TopDownCamera({ active, bridge, spawn }: { active: boolean; bridge: GameBridge; spawn?: { x: number; y: number } }) {
+  const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
   const playerPos = usePlayerPos();
   const wasActive = useRef(false);
   useEffect(() => {
     if (!controls) return;
     const x = spawn?.x ?? playerPos.x;
     const z = spawn?.y ?? playerPos.z;
-    if (active) controls.setLookAt(x, 85, z + 38, x, 0, z, false);
-    else if (wasActive.current) controls.setLookAt(x, 6.5, z + 11, x, 1.4, z, true);
+    const { left, right } = controls.mouseButtons;
+    const one = controls.touches.one;
+    if (active) {
+      controls.setLookAt(x, 85, z + 38, x, 0, z, false);
+      controls.mouseButtons.left = CameraControlsImpl.ACTION.TRUCK;
+      controls.mouseButtons.right = CameraControlsImpl.ACTION.ROTATE;
+      controls.touches.one = CameraControlsImpl.ACTION.TOUCH_TRUCK;
+      // dời theo mặt đất (không theo mặt phẳng màn hình) để kéo là đi ngang bản đồ, không chúi xuống đất
+      controls.verticalDragToForward = true;
+    } else if (wasActive.current) {
+      const t = controls.getTarget(new THREE.Vector3());
+      bridge.emit({ type: "topDownLook", x: t.x, z: t.z });
+      controls.verticalDragToForward = false;
+      controls.setLookAt(x, 6.5, z + 11, x, 1.4, z, true);
+    }
     wasActive.current = active;
-  }, [active, controls, playerPos, spawn?.x, spawn?.y]);
+    return () => {
+      if (!active) return;
+      controls.mouseButtons.left = left;
+      controls.mouseButtons.right = right;
+      controls.touches.one = one;
+    };
+  }, [active, bridge, controls, playerPos, spawn?.x, spawn?.y]);
   return null;
 }

@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import type { Quality } from "@avoria/game-client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { floorArrival,
   HANOI_GATES,
+  HANG_HANH,
   INTERIORS,
   HANOI_PORTALS,
   HANOI_SHOPS,
@@ -14,6 +15,7 @@ import { floorArrival,
   VEHICLES,
   gateSpawn,
   toHanoiWorld,
+  fromHanoiWorld,
   findCityRoute,
   routeLength,
   WORLD_CONFIG,
@@ -110,7 +112,24 @@ export default function CityLab() {
   const [target, setTarget] = useState<PoiDef | null>(null);
   const [route, setRoute] = useState<Point[]>([]);
   const lastPosition = useRef(position);
+  const hangHanhReturn = useRef<typeof position | null>(null);
   useEffect(() => setPosition({ ...cluster.spawn, heading: 0 }), [cluster]);
+
+  const enterHangHanh = useCallback(() => {
+    hangHanhReturn.current = lastPosition.current;
+    setTarget(null);
+    setRoute([]);
+    bridge.send({ type: "setNavRoute", points: [] });
+    setVehicle(null);
+    setRoom(HANG_HANH);
+    setPlace("interior");
+  }, [bridge]);
+
+  const leaveHangHanh = useCallback(() => {
+    lastPosition.current = hangHanhReturn.current ?? { ...cluster.spawn, heading: 0 };
+    setPosition(lastPosition.current);
+    setPlace("city");
+  }, [cluster]);
 
   useEffect(
     () =>
@@ -135,6 +154,11 @@ export default function CityLab() {
             drawCalls: event.drawCalls ?? 0,
             triangles: event.triangles ?? 0,
           }));
+        // tắt góc nhìn từ trên xuống: đưa nhân vật tới chỗ camera đang nhìn (đổi ?at= dựng lại cảnh tại đó)
+        if (event.type === "topDownLook") {
+          const p = fromHanoiWorld({ x: event.x, y: event.z });
+          setAt(`${Math.round(p.x)},${Math.round(p.y)}`);
+        }
         if (event.type === "changeFloor") {
           const hall = INTERIORS[room];
           if (hall?.kind !== "game_hall") return;
@@ -148,7 +172,14 @@ export default function CityLab() {
           lastPosition.current = event;
           setPosition(event);
         }
+        if (event.type === "openCityPoi" && event.code === HANG_HANH && place === "city") {
+          enterHangHanh();
+        }
+        if (event.type === "leaveInterior" && room === HANG_HANH && place === "interior") {
+          leaveHangHanh();
+        }
         if (event.type === "enterCity") {
+          hangHanhReturn.current = null;
           lastPosition.current = { ...cluster.spawn, heading: 0 };
           setPosition(lastPosition.current);
           setPlace("city");
@@ -160,7 +191,7 @@ export default function CityLab() {
           setPlace("farm");
         }
       }),
-    [bridge, cluster, room, sit, floor],
+    [bridge, cluster, room, sit, floor, place, enterHangHanh, leaveHangHanh],
   );
 
   useEffect(() => {
@@ -194,10 +225,10 @@ export default function CityLab() {
         interior={room}
         selfPlayerId="me"
         interiorRoom={floor}
-        citySpawn={place === "interior" ? INTERIORS[room]!.spawn : cluster.spawn}
+        citySpawn={place === "interior" ? INTERIORS[room]!.spawn : hangHanhReturn.current ?? cluster.spawn}
       />
       <div className={styles.controls}>
-        <h1>Hà Nội · Bản đồ thử</h1>
+        <h1>{place === "interior" && room === HANG_HANH ? INTERIORS[room]!.name : "Hà Nội · Bản đồ thử"}</h1>
         <p>Dùng WASD hoặc bấm mặt đường để đi.</p>
         <p>
           <output>
@@ -243,6 +274,7 @@ export default function CityLab() {
               type="button"
               aria-pressed={index === gate && place === "city"}
               onClick={() => {
+                hangHanhReturn.current = null;
                 setAt(null);
                 lastPosition.current = { ...item.spawn, heading: 0 };
                 setPosition(lastPosition.current);
@@ -268,6 +300,7 @@ export default function CityLab() {
               key={label}
               type="button"
               onClick={() => {
+                hangHanhReturn.current = null;
                 const [x, y] = coord.split(",").map(Number);
                 const world = toHanoiWorld({ x: x!, y: y! });
                 setAt(coord);
@@ -280,6 +313,16 @@ export default function CityLab() {
               {label}
             </button>
           ))}
+          {place === "city" && (
+            <button type="button" onClick={enterHangHanh}>
+              Vào {INTERIORS[HANG_HANH]!.name}
+            </button>
+          )}
+          {place === "interior" && room === HANG_HANH && (
+            <button type="button" onClick={leaveHangHanh}>
+              Về bản đồ Hà Nội
+            </button>
+          )}
         </div>
         {place === "city" && (
           <div className={styles.buttons}>

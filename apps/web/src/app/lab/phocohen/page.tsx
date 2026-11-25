@@ -1,9 +1,5 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const PhoCoHenLab = dynamic(() => import("./PhoCoHenLab"), { ssr: false });
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <PhoCoHenLab />;
+  redirect("/lab/hang-hanh");
 }

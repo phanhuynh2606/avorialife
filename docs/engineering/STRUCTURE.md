@@ -107,6 +107,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |
 | Phòng trong nhà mới (cửa hàng có nội thất) | Khai báo trong `INTERIORS` (`game-config/src/interiors.ts`, gắn `poi`); cảnh trong `game-client/src/interior/`; realtime dùng chung `interior/gateway.ts` |
+| Phố cổ Hàng Hành | Layout và va chạm ở `game-config/src/hang-hanh.ts`; cảnh dùng chung giữa `/play` và `/lab/hang-hanh` ở `game-client/src/hanoi/hang-hanh/`; vào từ POI ngoài phố qua `interior/gateway.ts` |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |

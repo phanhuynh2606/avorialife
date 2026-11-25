@@ -231,6 +231,50 @@ export const ROAD_MARKING = {
   centerFrom: 8,
 } as const;
 
+/** Mũi tên một chiều: thân dài 2,4 m + đầu tam giác, cách nhau ONEWAY_ARROW.every m, né giao lộ. */
+export const ONEWAY_ARROW = { every: 24, shaft: 2.4, shaftWidth: 0.22, head: 1.2, headWidth: 0.9 } as const;
+
+function onewayMarks(
+  r: HanoiMap["roads"][number],
+  w: number,
+  nearJunction: (p: Point, clear: number) => boolean,
+  quad: (c: Point, ux: number, uy: number, along: number, across: number) => Point[],
+  out: Point[][],
+) {
+  const A = ONEWAY_ARROW;
+  const line = r.oneway === -1 ? [...r.line].reverse() : r.line;
+  const clear = w / 2 + SIDEWALK_WIDTH + 2;
+  // phố đủ 2 làn cùng chiều: mỗi làn một mũi tên, giữa là vạch trắng đứt
+  const lanes = w >= ROAD_MARKING.centerFrom ? [-w / 4, w / 4] : [0];
+  let next = A.every / 2;
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!,
+      b = line[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.01) continue;
+    const ux = (b.x - a.x) / len,
+      uy = (b.y - a.y) / len;
+    for (; next < walked + len; next += A.every) {
+      const t = next - walked;
+      const c = { x: a.x + ux * t, y: a.y + uy * t };
+      if (nearJunction(c, clear)) continue;
+      for (const o of lanes) {
+        const m = { x: c.x - uy * o, y: c.y + ux * o };
+        out.push(quad(m, ux, uy, A.shaft / 2, A.shaftWidth / 2));
+        const tip = { x: m.x + ux * (A.shaft / 2 + A.head), y: m.y + uy * (A.shaft / 2 + A.head) };
+        const base = { x: m.x + ux * (A.shaft / 2), y: m.y + uy * (A.shaft / 2) };
+        const hw = A.headWidth / 2;
+        // cùng chiều vòng với quad() để mặt tam giác quay lên trời
+        out.push([{ x: base.x - uy * hw, y: base.y + ux * hw }, tip, { x: base.x + uy * hw, y: base.y - ux * hw }]);
+      }
+      if (lanes.length > 1)
+        out.push(quad({ x: c.x + ux * (A.every / 2), y: c.y + uy * (A.every / 2) }, ux, uy, ROAD_MARKING.dash / 2, ROAD_MARKING.lineWidth / 2));
+    }
+    walked += len;
+  }
+}
+
 export function planRoadMarkings(roads: HanoiMap["roads"]) {
   const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   // Giao lộ = đỉnh có ≥3 nhánh, tính cả đỉnh giữa tuyến (phố nhánh đâm vào giữa phố chạy thẳng)
@@ -255,6 +299,11 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
     edges: Point[][] = [];
   for (const r of vehicle) {
     const w = roadWidth(r.kind);
+    // phố một chiều: không có vạch vàng tim đường; kẻ mũi tên trắng chỉ chiều đi (cả phố nhỏ) + vạch trắng đứt chia làn
+    if (r.oneway) {
+      onewayMarks(r, w, nearJunction, quad, dashes);
+      continue;
+    }
     if (w < ROAD_MARKING.centerFrom) continue; // phố nhỏ: không kẻ vạch
     const clear = w / 2 + SIDEWALK_WIDTH + 2;
     const solid = w >= ROAD_MARKING.doubleFrom;

@@ -438,7 +438,9 @@ export function City({
       <NavTrail bridge={bridge} />
       {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}
       {Object.values(INTERIORS).map((r) => {
-        const poi = POIS.find((p) => p.code === r.poi)!;
+        // phòng không còn cửa ngoài phố (Hàng Hành giờ dựng thẳng trên bản đồ) thì không vẽ cổng
+        const poi = POIS.find((p) => p.code === r.poi);
+        if (!poi) return null;
         return (
           <GatePortal
             key={r.poi}

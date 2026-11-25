@@ -15,6 +15,7 @@ import {
   isPedestrianPath,
   roadWidth,
   NPCS,
+  HANG_HANH,
   POIS,
   SPAWN_POINT,
   WORLD_CONFIG,
@@ -38,14 +39,14 @@ export type MapMode = "all" | "near";
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
-  POIS.filter((p) => !(p.code in FUEL_STATIONS)).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
+  POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
 );
 
 /** Icon tròn 2D (sinh bằng GPT Image, `/icons/map/`) cho chỗ không vẽ ảnh công trình: minimap, cây xăng/trạm sạc. */
 export function mapIcon(code: string) {
   const base = code.split(":").pop()!;
   const key =
-    base === "gate" ? "cong_xom_vuon"
+    base === "gate" || base === HANG_HANH ? "cong_xom_vuon"
     : base === "seeds" ? "tiem_hat_giong"
     : base === "produce" ? "tram_thu_mua"
     : base.startsWith("cay_xang") ? "cay_xang"

@@ -47,6 +47,7 @@ export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
 export { HANOI_MODELS } from "@avoria/assets-manifest";
 export { HanoiGeometry } from "./hanoi/HanoiGeometry";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
+export { HangHanhPost, HangHanhScene } from "./hanoi/hang-hanh/HangHanhScene";
 export { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./hanoi/street-props";
 export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, foliageBuilder, FOLIAGE_ATLAS_URL, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";
 export { buildSalonKiosk } from "./hanoi/salon-kiosk";

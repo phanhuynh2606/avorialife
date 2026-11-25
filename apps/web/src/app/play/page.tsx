@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, POI_SERVICE, POIS, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
+import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -527,6 +527,7 @@ export default function PlayPage() {
           friendBadge={badges.friend}
           orderBadge={badges.order}
           mailBadge={badges.mail}
+          locationName={interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
           onInventory={() => { closeModals(); setInventory(true); }}
@@ -558,7 +559,7 @@ export default function PlayPage() {
       {place === "farm" && !visiting && farm && profile && (
         <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
-      {place === "city" && (
+      {place === "city" && interior !== HANG_HANH && (
         <CityPoiNav
           bridge={bridge}
           inCity={place === "city"}
@@ -675,7 +676,8 @@ export default function PlayPage() {
             else if (app === "friends") setFriendsOpen(true);
             else if (app === "mail") setMailOpen(true);
             else if (app === "map") {
-              if (place === "city") setToast("Bấm nút Chỉ đường phố ở góc phải để chọn điểm đến");
+              if (interior === HANG_HANH) setToast("Qua vòng Quay lại phố Hà Nội để mở bản đồ thành phố");
+              else if (place === "city") setToast("Bấm nút Chỉ đường phố ở góc phải để chọn điểm đến");
               else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
             }
           }}

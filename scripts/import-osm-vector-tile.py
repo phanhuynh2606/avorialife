@@ -143,6 +143,9 @@ def extract(raw, zoom, tile_x, tile_y, bbox, source, context_bbox=None, shift=(0
                                 "id": index, "line": points(part.coords),
                                 "kind": properties.get("class", ""),
                             }
+                            # chiều một chiều OSM: 1 = theo thứ tự điểm của đường, -1 = ngược lại
+                            if properties.get("oneway") in (1, -1):
+                                road["oneway"] = properties["oneway"]
                             if name_tree is not None:
                                 mid = part.interpolate(0.5, normalized=True)
                                 near = name_tree.query_nearest(mid, max_distance=extent * 0.002)

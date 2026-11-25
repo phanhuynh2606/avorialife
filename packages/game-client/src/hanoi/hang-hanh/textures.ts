@@ -1,4 +1,4 @@
-// Texture procedural 512x512 cho Lab Phố Có Hẹn: vữa loang tương phản rõ (kiểu LIME_TEX),
+// Texture procedural 512x512 cho khu Hàng Hành: vữa loang tương phản rõ (kiểu LIME_TEX),
 // nhựa đường sẫm nhám, đá lát vỉa hè 4x4, đá kè hồ, và atlas biển hiệu 4 kiểu + biển ngõ.
 import * as THREE from "three/webgpu";
 

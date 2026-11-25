@@ -2,13 +2,26 @@
 // và toạ độ đặt cây thật (StreetTrees), đồ phố thật (buildStreetProp) + Tháp Rùa GLB của dự án.
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import {
-  foliageBuilder,
-  type StreetPropId,
-  type StreetTreeInstance,
-  type TreeKind,
-} from "@avoria/game-client";
-import { h01, type ShopOpening } from "./lab-buildings";
+import { h01, HANG_HANH_ORIGIN, HANG_HANH_SHORE } from "@avoria/game-config";
+import type { StreetTreeInstance, TreeKind } from "../../trees";
+import { foliageBuilder } from "../nha-ong";
+import type { StreetPropId } from "../street-props";
+import type { ShopOpening } from "./buildings";
+
+const ROAD_Y = -0.15;
+const ROADS = [
+  { w: 7, d: 82, x: 0, z: -23 },
+  { w: 116, d: 5.8, x: 0, z: 20.4 },
+  { w: 70, d: 8, x: 0, z: -60 },
+];
+
+export function hangHanhFloor(x: number, z: number) {
+  const localX = x - HANG_HANH_ORIGIN.x;
+  const localZ = z - HANG_HANH_ORIGIN.y;
+  return ROADS.some((road) => Math.abs(localX - road.x) < road.w / 2 && Math.abs(localZ - road.z) < road.d / 2)
+    ? ROAD_Y
+    : 0;
+}
 
 export interface PropPlacement {
   id: StreetPropId;
@@ -30,7 +43,7 @@ export interface BuiltEnvironment {
   thapRuaPos: [number, number, number];
 }
 
-function paint(g: THREE.BufferGeometry, hex: string) {
+export function paint(g: THREE.BufferGeometry, hex: string) {
   const geo = g.index ? g.toNonIndexed() : g;
   const pos = geo.getAttribute("position");
   const c = new THREE.Color(hex);
@@ -53,7 +66,7 @@ function worldUVPlane(w: number, d: number, cx: number, y: number, cz: number, t
   return g.index ? g.toNonIndexed() : g;
 }
 
-export function buildPhoCoHenEnvironment(openings: readonly ShopOpening[]): BuiltEnvironment {
+export function buildHangHanhEnvironment(openings: readonly ShopOpening[]): BuiltEnvironment {
   const asphaltParts: THREE.BufferGeometry[] = [];
   const sidewalkParts: THREE.BufferGeometry[] = [];
   const solid: THREE.BufferGeometry[] = [];
@@ -108,9 +121,7 @@ export function buildPhoCoHenEnvironment(openings: readonly ShopOpening[]): Buil
   };
 
   // --- 1. MẶT ĐƯỜNG NHỰA (y = -0.15) & VẠCH KẺ ĐƯỜNG ---
-  asphaltParts.push(worldUVPlane(7.0, 82, 0, -0.15, -23, 4.0));
-  asphaltParts.push(worldUVPlane(116, 5.8, 0, -0.15, 20.4, 4.0));
-  asphaltParts.push(worldUVPlane(70, 8.0, 0, -0.15, -60, 4.0));
+  for (const road of ROADS) asphaltParts.push(worldUVPlane(road.w, road.d, road.x, ROAD_Y, road.z, 4));
   for (let z = -53; z < 15; z += 5.5) addBox(0, -0.144, z, 0.14, 0.01, 2.5, "#dbd6c8");
   for (let x = -48; x <= 48; x += 6.0) addBox(x, -0.144, 20.4, 2.8, 0.01, 0.14, "#dbd6c8");
   for (let x = -3.0; x <= 3.0; x += 0.75) addBox(x, -0.144, 17.0, 0.35, 0.01, 1.9, "#e0dbd0");
@@ -133,7 +144,7 @@ export function buildPhoCoHenEnvironment(openings: readonly ShopOpening[]): Buil
 
   // --- 3. HỒ GƯƠM 4 LỚP (Kè đá đứng + Rêu + Lá trôi + Đảo Tháp Rùa GLB + Lake Glints) ---
   const WATER_Y = -0.22;
-  const SHORE_Z = 27.8;
+  const SHORE_Z = HANG_HANH_SHORE;
   const lakeWater = worldUVPlane(124, 68, 0, WATER_Y, SHORE_Z + 33, 6.0);
 
   for (let x = -56; x < 56; x += 1.5) {
@@ -276,55 +287,7 @@ export function buildPhoCoHenEnvironment(openings: readonly ShopOpening[]): Buil
     addCyl(x, 3.45, -36.7, 0.12, 0.12, 0.22, "#ffcb6b", 6, emissive);
   }
 
-  // Tiểu cảnh vỉa hè dùng đồ phố thật của dự án (ganh-hang, xe-dap-hoa, xe-banh-mi) + bàn trà đá & cờ đỏ
-  openings.forEach((op, idx) => {
-    const nx = Math.sin(op.yaw);
-    const nz = Math.cos(op.yaw);
-    const tx = nz;
-    const tz = -nx;
-    const at = (along: number, out: number): [number, number] => [op.x + tx * along + nx * out, op.z + tz * along + nz * out];
-
-    if (!op.alley && h01(`flg_${idx}`) < 0.28) {
-      const [fx, fz] = at(op.w * 0.35, 0.45);
-      addBox(fx, 3.7, fz, 0.85, 0.56, 0.03, "#d4261c", op.yaw + 0.35);
-      addBox(fx, 3.7, fz, 0.22, 0.22, 0.04, "#ffd22e", op.yaw + 0.35);
-    }
-
-    const r = h01(`prop_${idx}`);
-    if (op.alley) {
-      // Trong ngõ nhỏ: chậu gốm + dương xỉ thật sát mép tường
-      if (r < 0.45) {
-        const [px, pz] = at(0.4, 0.34);
-        addCyl(px, 0.17, pz, 0.18, 0.13, 0.34, "#a65c3a");
-        const root = new THREE.Vector3(px, 0.34, pz);
-        for (let k = 0; k < 6; k++) foliageF.frond(root, (k / 6) * Math.PI * 2 + r, 0.6, 0.42);
-      }
-      return;
-    }
-
-    const mode = idx % 5;
-    if (mode === 0 && op.isShop) {
-      // Quán trà đá vỉa hè gọn trong vỉa hè (out = 1.0 m): bàn gỗ 4 chân, ấm trà + chén, 3 ghế nhựa Song Long 4 chân
-      const [cx, cz] = at(0, 1.0);
-      addTeaTable(cx, cz, op.yaw, addBox, addCyl);
-    } else if (mode === 1 && r < 0.6) {
-      const [gx, gz] = at(-0.1, 1.15);
-      propPlacements.push({ id: "ganh-hang", position: [gx, 0, gz], rotationY: op.yaw + 0.15 });
-    } else if (mode === 2 && r < 0.55) {
-      const [bx, bz] = at(0.1, 1.2);
-      propPlacements.push({ id: "xe-dap-hoa", position: [bx, 0, bz], rotationY: op.yaw + Math.PI / 2 + 0.1 });
-    } else if (mode === 3 && r < 0.45) {
-      const [mx, mz] = at(0, 1.05);
-      propPlacements.push({ id: "xe-banh-mi", position: [mx, 0, mz], rotationY: op.yaw });
-    } else if (r < 0.45) {
-      // Chậu gốm đất nung trồng dương xỉ thật sát tường thay cho khối hộp thùng rác thô
-      const [px, pz] = at(0.55, 0.52);
-      addCyl(px, 0.2, pz, 0.24, 0.17, 0.4, "#a65c3a", 10);
-      addCyl(px, 0.4, pz, 0.26, 0.25, 0.05, "#8f4a2c", 10);
-      const root = new THREE.Vector3(px, 0.41, pz);
-      for (let k = 0; k < 7; k++) foliageF.frond(root, (k / 7) * Math.PI * 2 + r, 0.62, 0.48);
-    }
-  });
+  addShopfrontProps(openings, { addBox, addCyl, foliage: foliageF, propPlacements });
 
   // Quán trà đá góc miệng Ngõ 42 (bàn 4 chân + ghế nhựa + ô che nắng)
   addTeaTable(-7.4, -20.3, 0, addBox, addCyl);
@@ -394,4 +357,68 @@ function addTeaTable(
       addBox(legX, 0.13, legZ, 0.03, 0.26, 0.03, col, yaw);
     }
   }
+}
+
+type BoxFn = (cx: number, cy: number, cz: number, w: number, h: number, d: number, hex: string, rotY?: number) => void;
+type CylFn = (cx: number, cy: number, cz: number, rt: number, rb: number, h: number, hex: string, seg?: number) => void;
+export interface ShopfrontKit {
+  addBox: BoxFn;
+  addCyl: CylFn;
+  foliage: ReturnType<typeof foliageBuilder>;
+  propPlacements: PropPlacement[];
+}
+
+/** Đồ vỉa hè trước từng cửa tiệm (cờ, trà đá, gánh hàng, xe hoa, xe bánh mì, chậu dương xỉ); dùng chung cho phố cổ trên bản đồ. */
+export function addShopfrontProps(openings: readonly ShopOpening[], kit: ShopfrontKit) {
+  // Tiểu cảnh vỉa hè dùng đồ phố thật của dự án (ganh-hang, xe-dap-hoa, xe-banh-mi) + bàn trà đá & cờ đỏ
+  const { addBox, addCyl, foliage: foliageF, propPlacements } = kit;
+  openings.forEach((op, idx) => {
+    const nx = Math.sin(op.yaw);
+    const nz = Math.cos(op.yaw);
+    const tx = nz;
+    const tz = -nx;
+    const at = (along: number, out: number): [number, number] => [op.x + tx * along + nx * out, op.z + tz * along + nz * out];
+
+    if (!op.alley && h01(`flg_${idx}`) < 0.28) {
+      const [fx, fz] = at(op.w * 0.35, 0.45);
+      addBox(fx, 3.7, fz, 0.85, 0.56, 0.03, "#d4261c", op.yaw + 0.35);
+      addBox(fx, 3.7, fz, 0.22, 0.22, 0.04, "#ffd22e", op.yaw + 0.35);
+    }
+
+    const r = h01(`prop_${idx}`);
+    if (op.alley) {
+      // Trong ngõ nhỏ: chậu gốm + dương xỉ thật sát mép tường
+      if (r < 0.45) {
+        const [px, pz] = at(0.4, 0.34);
+        addCyl(px, 0.17, pz, 0.18, 0.13, 0.34, "#a65c3a");
+        const root = new THREE.Vector3(px, 0.34, pz);
+        for (let k = 0; k < 6; k++) foliageF.frond(root, (k / 6) * Math.PI * 2 + r, 0.6, 0.42);
+      }
+      return;
+    }
+
+    const mode = idx % 5;
+    if (mode === 0 && op.isShop) {
+      // Quán trà đá vỉa hè gọn trong vỉa hè (out = 1.0 m): bàn gỗ 4 chân, ấm trà + chén, 3 ghế nhựa Song Long 4 chân
+      const [cx, cz] = at(0, 1.0);
+      addTeaTable(cx, cz, op.yaw, addBox, addCyl);
+    } else if (mode === 1 && r < 0.6) {
+      const [gx, gz] = at(-0.1, 1.15);
+      propPlacements.push({ id: "ganh-hang", position: [gx, 0, gz], rotationY: op.yaw + 0.15 });
+    } else if (mode === 2 && r < 0.55) {
+      const [bx, bz] = at(0.1, 1.2);
+      propPlacements.push({ id: "xe-dap-hoa", position: [bx, 0, bz], rotationY: op.yaw + Math.PI / 2 + 0.1 });
+    } else if (mode === 3 && r < 0.45) {
+      const [mx, mz] = at(0, 1.05);
+      propPlacements.push({ id: "xe-banh-mi", position: [mx, 0, mz], rotationY: op.yaw });
+    } else if (r < 0.45) {
+      // Chậu gốm đất nung trồng dương xỉ thật sát tường thay cho khối hộp thùng rác thô
+      const [px, pz] = at(0.55, 0.52);
+      addCyl(px, 0.2, pz, 0.24, 0.17, 0.4, "#a65c3a", 10);
+      addCyl(px, 0.4, pz, 0.26, 0.25, 0.05, "#8f4a2c", 10);
+      const root = new THREE.Vector3(px, 0.41, pz);
+      for (let k = 0; k < 7; k++) foliageF.frond(root, (k / 7) * Math.PI * 2 + r, 0.62, 0.48);
+    }
+  });
+
 }

@@ -170,7 +170,8 @@ describe("Hanoi walking preview", () => {
 
   it("lines each street with varied tube houses facing the road", () => {
     // dãy nhà ống trên một phố: nhiều sắc tường, nhiều chiều cao, mặt tiền (cạnh 0) dài 4–6,5 m
-    const street = city.buildings.filter((h) => "front" in h && h.street === "Phố Hàng Gai");
+    // nhà lấp lõi khối (fill) cắt theo hình lô nên mặt tiền có thể ngắn; chỉ xét dãy nhà ống sinh theo mặt phố
+    const street = city.buildings.filter((h) => "front" in h && !h.fill && h.street === "Phố Hàng Gai");
     expect(street.length).toBeGreaterThan(10);
     const styles = street.map((h) => houseStyle(h));
     expect(new Set(styles.map(({ wall }) => wall)).size).toBeGreaterThan(2);

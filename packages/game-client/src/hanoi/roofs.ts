@@ -102,7 +102,9 @@ export function stripQuad(
 export function rooftop(house: Polygon, height: number, wall: string) {
   const out: THREE.BufferGeometry[] = [];
   const f = frontFrame(house);
-  const depthEdge = house.outline[(house.front ?? 0) + 2]!;
+  // đỉnh đối diện mặt tiền theo vòng: nhà lấp cắt theo lô có thể chỉ 3 góc, không phải hình chữ nhật
+  const corners = house.outline.length - 1;
+  const depthEdge = house.outline[((house.front ?? 0) + 2) % corners]!;
   const depth = Math.hypot(depthEdge.x - f.b.x, depthEdge.y - f.b.y);
   const yaw = Math.atan2(f.nx, f.ny);
   // tâm mái + khung cục bộ: x dọc mặt tiền, z hướng ra phố

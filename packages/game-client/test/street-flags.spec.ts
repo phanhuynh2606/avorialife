@@ -1,0 +1,114 @@
+import {
+  HANOI_MAP,
+  HANOI_SURFACE,
+  hanoiSurfaceAt,
+  isPedestrianPath,
+} from "@avoria/game-config";
+import { expect, it } from "vitest";
+import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
+import { planFlags } from "../src/hanoi/street-flags";
+
+it("plans deterministic holiday flags with denser townhouse frontage and a civic pair", () => {
+  const plan = planFlags();
+  expect(planFlags()).toEqual(plan);
+  expect(plan.facades.length).toBeGreaterThan(0);
+  expect(plan.spans.length).toBeGreaterThan(0);
+
+  const density = (district: string) => {
+    const available = HANOI_MAP.buildings.filter(
+      (house) =>
+        house.front !== undefined &&
+        !house.hidden3d &&
+        hanoiDistrict(house) === district,
+    );
+    expect(available.length).toBeGreaterThan(0);
+    return (
+      plan.facades.filter((flag) => flag.district === district).length /
+      available.length
+    );
+  };
+  expect(density(HANOI_DISTRICT.OLD_QUARTER)).toBeGreaterThan(
+    2 * density(HANOI_DISTRICT.FRENCH_EAST),
+  );
+
+  const partyFlags = plan.facades.filter((flag) => flag.kind === "party");
+  expect(partyFlags.length).toBeGreaterThan(0);
+  for (const party of partyFlags) {
+    expect(
+      plan.facades.some(
+        (flag) =>
+          flag.kind === "national" &&
+          flag.buildingId === party.buildingId &&
+          flag.height === party.height &&
+          flag.scale === party.scale &&
+          Math.hypot(
+            flag.anchor.x - party.anchor.x,
+            flag.anchor.y - party.anchor.y,
+          ) < 3,
+      ),
+    ).toBe(true);
+  }
+});
+
+it("keeps sidewalks, doorways and intersections clear using only elevated wall anchors", () => {
+  const { facades, spans } = planFlags();
+  const degree = new Map<string, number>();
+  for (const road of HANOI_MAP.roads) {
+    if (
+      isPedestrianPath(road.kind) ||
+      road.kind === "service" ||
+      road.line.length < 2
+    )
+      continue;
+    road.line.forEach(({ x, y }, index) => {
+      const key = `${Math.round(x)}:${Math.round(y)}`;
+      degree.set(
+        key,
+        (degree.get(key) ?? 0) +
+          (index === 0 || index === road.line.length - 1 ? 1 : 2),
+      );
+    });
+  }
+  const junctions = [...degree]
+    .filter(([, count]) => count >= 3)
+    .map(([key]) => key.split(":").map(Number));
+
+  for (const flag of facades) {
+    expect(flag.bottom - HANOI_SURFACE.sidewalk).toBeGreaterThanOrEqual(2.4);
+    expect(
+      junctions.every(
+        ([x = 0, y = 0]) =>
+          Math.hypot(flag.anchor.x - x, flag.anchor.y - y) >= 8,
+      ),
+    ).toBe(true);
+  }
+  for (const span of spans) {
+    expect(hanoiSurfaceAt(span.center)).toBe("road");
+    expect(span.bottom - HANOI_SURFACE.road).toBeGreaterThanOrEqual(5);
+    for (const side of [0, 1] as const) {
+      const start = span.sidewalkStarts[side];
+      const end = span.sidewalkEnds[side];
+      expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeCloseTo(1.2);
+      for (const t of [-1 / 3, 0, 1 / 3, 2 / 3, 1]) {
+        expect(
+          hanoiSurfaceAt({
+            x: start.x + t * (end.x - start.x),
+            y: start.y + t * (end.y - start.y),
+          }),
+        ).toBe("sidewalk");
+      }
+    }
+    const { a, b } = span;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    for (const [x = 0, y = 0] of junctions) {
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)),
+      );
+      expect(
+        Math.hypot(a.x + t * dx - x, a.y + t * dy - y),
+      ).toBeGreaterThanOrEqual(8);
+    }
+  }
+});

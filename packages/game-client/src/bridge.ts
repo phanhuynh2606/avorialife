@@ -169,7 +169,9 @@ export type GameEvent =
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E); game: bàn trong Cung Giải Trí chọn sẵn trò
   | { type: "openCityPoi"; code: string; game?: MinigameCode; /** chỉ số bàn 3D trong Cung Giải Trí */ slot?: number }
   /** Đi hết cầu thang Cung Giải Trí: dir 1 = lên tầng trên, -1 = xuống tầng dưới. */
-  | { type: "changeFloor"; dir: 1 | -1 };
+  | { type: "changeFloor"; dir: 1 | -1 }
+  /** Tắt góc nhìn từ trên xuống: tâm camera lúc đó (toạ độ cảnh) để trang lab đưa nhân vật tới đúng chỗ đang nhìn. */
+  | { type: "topDownLook"; x: number; z: number };
 
 type Listener<T> = (msg: T) => void;
 

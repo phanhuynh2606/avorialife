@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
 import { HanoiGeometry } from "@avoria/game-client";
 import { HanoiDetails } from "./HanoiDetails";
+import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
 import { HanoiWalker } from "./HanoiWalker";
 import {
@@ -125,10 +126,12 @@ function MiniMap({
   map,
   player,
   route,
+  pinned,
 }: {
   map: HanoiMap;
   player?: Point & { heading: number };
   route: Point[];
+  pinned?: Point;
 }) {
   const { west, north, east, south } = player ? HANOI_WALK_BOUNDS : map.bounds;
   return (
@@ -215,6 +218,16 @@ function MiniMap({
           </g>
         </>
       )}
+      {pinned && (
+        <circle
+          cx={pinned.x}
+          cy={pinned.y}
+          r={8}
+          fill="#ff5a4f"
+          stroke="#ffd24c"
+          strokeWidth={3}
+        />
+      )}
     </svg>
   );
 }
@@ -291,6 +304,14 @@ export default function HanoiPreview() {
   const [destination, setDestination] = useState("lake");
   const [route, setRoute] = useState<Point[]>([]);
   const [noRoute, setNoRoute] = useState(false);
+  const [satellite, setSatellite] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [satelliteOpacity, setSatelliteOpacity] = useState(0.75);
+  const [aboveRoofs, setAboveRoofs] = useState(false);
+  const [pickMode, setPickMode] = useState(false);
+  const [pinned, setPinned] = useState<Point>();
   const target =
     destinations.find(({ code }) => code === destination) ?? destinations[0]!;
   const walking = !!view;
@@ -402,6 +423,16 @@ export default function HanoiPreview() {
             <HanoiGeometry lighting map={scenery} />
           )}
           <HanoiDetails nearbyGate={nearbyGate} />
+          <SatelliteOverlay
+            bounds={scenery.bounds}
+            visible={satellite}
+            opacity={satelliteOpacity}
+            aboveRoofs={aboveRoofs}
+            pickMode={pickMode}
+            pinned={pinned}
+            onPick={setPinned}
+            onStatusChange={setSatelliteStatus}
+          />
           {start && walk ? (
             <>
               <HanoiWalker
@@ -447,6 +478,21 @@ export default function HanoiPreview() {
               map={scenery}
               player={walking ? player : undefined}
               route={route}
+              pinned={pinned}
+            />
+            <ReferenceControls
+              satellite={satellite}
+              onToggleSatellite={() => setSatellite((v) => !v)}
+              satelliteStatus={satelliteStatus}
+              opacity={satelliteOpacity}
+              onOpacityChange={setSatelliteOpacity}
+              aboveRoofs={aboveRoofs}
+              onToggleAboveRoofs={() => setAboveRoofs((v) => !v)}
+              pickMode={pickMode}
+              onTogglePickMode={() => setPickMode((v) => !v)}
+              activePoint={pinned ?? (walking ? player : undefined)}
+              pointLabel={pinned ? "Điểm đã chấm" : "Vị trí đang đứng"}
+              onClearPin={pinned ? () => setPinned(undefined) : undefined}
             />
             <div className={styles.actions}>
               {HANOI_GATES.map((item) => (
