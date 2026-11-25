@@ -82,16 +82,6 @@ function buildStreetPropRaw(id: StreetPropId) {
     box(-L / 2, L / 2, 0.4, 0.42, -0.18, 0.2, C.stoneDark);
     const back = new THREE.BoxGeometry(L, 0.32, 0.06).rotateX(-0.17).translate(0, 0.78, -0.24);
     add(back, C.stone);
-    // hạt đá mài: chấm trắng/đen lấm tấm trên mặt ghế và mặt lưng (hạt nhỏ gộp chung, không cần texture)
-    for (let i = 0; i < 280; i++) {
-      const x = (F.rnd() - 0.5) * (L - 0.06),
-        col = F.rnd() > 0.45 ? "#f2f1ec" : "#3a3b3a",
-        r = 0.003 + F.rnd() * 0.004;
-      const z = -0.18 + F.rnd() * 0.38;
-      if (i % 2) box(x - r, x + r, 0.49, 0.4915, z - r, z + r, col);
-      // đặt hạt lên mặt trước tấm lưng theo đúng phép xoay/dời của tấm lưng
-      else add(new THREE.BoxGeometry(r * 2, r * 2, 0.002).translate(x, (F.rnd() - 0.5) * 0.28, 0.031).rotateX(-0.17).translate(0, 0.78, -0.24), col);
-    }
     // khung gang đúc: tấm biên dạng cạnh (chân trước, chân sau, tay cuộn, cột tựa) khoét 3 lỗ hoa văn
     const frame = new THREE.Shape(
       ([[0.25, 0], [0.13, 0], [0.11, 0.2], [-0.11, 0.2], [-0.13, 0], [-0.25, 0], [-0.18, 0.3], [-0.2, 0.42], [-0.31, 0.95],

@@ -197,8 +197,101 @@ export function buildBuuDien(W: number, D: number) {
   return k.done();
 }
 
+/** Tràng Tiền Plaza (góc Tràng Tiền × Hàng Bài): tân cổ điển Pháp kem ngà, góc vát mái vòm đồng xanh & cửa vòm lớn. */
+export function buildTrangTienPlaza(W = 35, D = 76) {
+  const k = kit();
+  const C = {
+    plinth: "#7c776e",
+    wall: "#f3ede0",
+    trim: "#fbf8f0",
+    gold: "#cfa042",
+    glass: "#263842",
+    lit: "#f5dc9b",
+    mansard: "#474d54",
+    dome: "#3b6657",
+  };
+  const H = 16.2;
+  // Đế đá + thân 4 tầng + mái mansard
+  k.box(W, 1.2, D, 0, 0, 0, C.plinth);
+  k.box(W - 0.5, H, D - 0.5, 0, 1.2, 0, C.wall);
+  for (const y of [5.4, 9.4, 13.4, 17.4]) k.box(W + 0.35, 0.38, D + 0.35, 0, y, 0, C.trim);
+  // Mái mansard giật cấp + lan can con tiện trên mái
+  k.box(W - 1.2, 2.2, D - 1.2, 0, 17.75, 0, C.mansard);
+  k.box(W + 0.1, 0.25, D + 0.1, 0, 17.75, 0, C.gold);
+  // Khối góc vát mặt tiền (+Z hướng ngã tư Tràng Tiền – Hồ Gươm) có vòm đồng xanh cổ + chóp vàng
+  const rotZ = D / 2 - 2.2;
+  k.add(new THREE.CylinderGeometry(6.8, 7.1, H + 1.2, 16).translate(0, (H + 1.2) / 2, rotZ), C.wall);
+  k.add(new THREE.CylinderGeometry(7.3, 7.3, 0.45, 16).translate(0, 17.6, rotZ), C.trim);
+  k.add(new THREE.SphereGeometry(6.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1, 0.92, 1).translate(0, 17.8, rotZ), C.dome);
+  k.add(new THREE.CylinderGeometry(1.1, 1.4, 2.1, 12).translate(0, 24.1, rotZ), C.trim);
+  k.add(new THREE.ConeGeometry(1.2, 2.6, 12).translate(0, 26.4, rotZ), C.gold);
+  // Trụ cột & ô cửa kính trưng bày 2 mặt phố chính (+Z mặt Tràng Tiền, +X/-X mặt Hàng Bài & Ngô Quyền)
+  for (let x = -W / 2 + 3.2; x <= W / 2 - 3.2; x += 4.6) {
+    if (Math.abs(x) < 7.2) continue;
+    k.box(0.65, H, 0.5, x - 2.2, 1.2, D / 2 - 0.1, C.trim);
+    k.box(2.8, 3.6, 0.25, x, 1.5, D / 2 - 0.1, C.lit);
+    for (const y of [6.1, 10.1, 14.0]) k.box(2.2, 2.5, 0.22, x, y, D / 2 - 0.1, C.glass);
+  }
+  for (let z = -D / 2 + 5; z <= D / 2 - 9; z += 5.8) {
+    for (const sx of [-1, 1]) {
+      const fx = sx * (W / 2 - 0.1);
+      k.box(0.5, H, 0.7, fx, 1.2, z - 2.8, C.trim);
+      k.box(0.25, 3.6, 3.2, fx, 1.5, z, C.lit);
+      for (const y of [6.1, 10.1, 14.0]) k.box(0.22, 2.5, 2.5, fx, y, z, C.glass);
+    }
+  }
+  // Cổng chính mặt vòm + bảng hiệu vàng đồng
+  k.box(5.2, 4.4, 0.4, 0, 1.2, rotZ + 6.75, C.lit);
+  k.box(7.4, 0.9, 0.45, 0, 6.2, rotZ + 6.9, C.gold);
+  return k.done();
+}
+
+/** Tháp Hòa Phong bờ Đông Hồ Gươm: tháp gạch cổ 3 tầng, 4 cửa vòm thông thoáng, mái ngói rêu. */
+export function buildThapHoaPhong() {
+  const k = kit();
+  const C = { stone: "#8a857b", brick: "#8b5a44", mortar: "#a6957c", roof: "#6e3829", dark: "#2a2420" };
+  k.box(5.6, 0.55, 5.6, 0, 0, 0, C.stone);
+  // Tầng 1: 4 trụ góc tạo 4 vòm cửa thông thoáng 4 phía
+  for (const sx of [-1.7, 1.7]) for (const sz of [-1.7, 1.7]) k.box(1.3, 3.3, 1.3, sx, 0.55, sz, C.brick);
+  k.box(4.8, 0.75, 4.8, 0, 3.85, 0, C.brick);
+  k.hip(5.8, 5.8, 1.15, 0, 4.6, 0, C.roof);
+  // Tầng 2
+  k.box(3.3, 2.2, 3.3, 0, 5.4, 0, C.mortar);
+  for (const s of [-1, 1]) {
+    k.box(0.95, 1.3, 0.12, 0, 5.8, s * 1.66, C.dark);
+    k.box(0.12, 1.3, 0.95, s * 1.66, 5.8, 0, C.dark);
+  }
+  k.hip(4.3, 4.3, 0.95, 0, 7.6, 0, C.roof);
+  // Tầng 3 + chóp hồ lô
+  k.box(2.0, 1.5, 2.0, 0, 8.2, 0, C.brick);
+  k.hip(2.8, 2.8, 1.2, 0, 9.7, 0, C.roof);
+  k.add(new THREE.CylinderGeometry(0.14, 0.24, 0.9, 8).translate(0, 11.2, 0), C.mortar);
+  return k.done();
+}
+
+/** Tượng đài vua Lý Thái Tổ (trung tâm Vườn hoa Lý Thái Tổ, quay mặt hướng -X ra Hồ Gươm). */
+export function buildTuongDaiLyThaiTo() {
+  const k = kit();
+  const C = { granite: "#aba79d", plinth: "#7a756c", bronze: "#45594c", gold: "#c79a44" };
+  // Tam cấp đá bát giác
+  k.add(new THREE.CylinderGeometry(7.2, 7.6, 0.35, 8).translate(0, 0.175, 0), C.granite);
+  k.add(new THREE.CylinderGeometry(5.6, 5.9, 0.35, 8).translate(0, 0.525, 0), C.granite);
+  k.add(new THREE.CylinderGeometry(4.0, 4.3, 0.45, 8).translate(0, 0.925, 0), C.plinth);
+  // Bệ trụ đứng + mảng phù điêu đồng
+  k.box(3.2, 4.2, 3.2, 0, 1.15, 0, C.plinth);
+  k.box(3.5, 0.35, 3.5, 0, 5.35, 0, C.granite);
+  k.box(2.4, 1.1, 3.3, 0, 2.6, 0, C.gold);
+  // Tượng đồng đứng uy nghi (áo bào + đầu đội mũ bình thiên + tay cầm Chiếu dời đô)
+  k.add(new THREE.CylinderGeometry(0.72, 1.15, 3.6, 12).translate(0, 7.5, 0), C.bronze);
+  k.add(new THREE.SphereGeometry(0.42, 10, 8).translate(0, 9.75, 0), C.bronze);
+  k.box(0.95, 0.14, 0.65, 0, 10.12, 0, C.bronze);
+  k.box(0.35, 0.25, 1.2, 0.65, 8.35, 0.35, C.bronze);
+  return k.done();
+}
+
 export const LANDMARK_BUILDERS: Record<string, (w: number, d: number) => THREE.BufferGeometry> = {
   mua_roi: buildMuaRoi,
   nha_tho_lon: buildNhaTho,
   buu_dien: buildBuuDien,
+  trang_tien_plaza: buildTrangTienPlaza,
 };

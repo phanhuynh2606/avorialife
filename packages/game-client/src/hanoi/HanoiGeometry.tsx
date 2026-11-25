@@ -2,7 +2,30 @@ import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
+import {
+  attribute,
+  cameraPosition,
+  dot,
+  float,
+  floor,
+  fract,
+  max,
+  mix,
+  mx_noise_float,
+  normalWorld,
+  normalize,
+  oneMinus,
+  positionWorld,
+  pow,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  time,
+  uniform,
+  vec3,
+  vertexColor,
+} from "three/tsl";
 import {
   HANOI_GATES,
   HANOI_SURFACE,
@@ -495,13 +518,35 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
   const lit = step(hash, 0.42).mul(glass);
   const wall = texture(maps.map).rgb.mul(vertexColor());
-  let color = mix(wall, wall.mul(1.18), sill);
+  // Ẩm/rêu nhẹ chân tường (0..0.95 m) + mảng cũ theo vị trí thế giới để dãy phố hết bị trắng phẳng
+  const damp = oneMinus(smoothstep(0.15, 0.95, positionWorld.y)).mul(0.18);
+  let color = mix(wall, wall.mul(vec3(0.72, 0.76, 0.62)), damp);
+  color = mix(color, color.mul(1.16), sill);
   color = mix(color, vec3(0.9, 0.88, 0.82), frame.sub(glass).max(0));
   color = mix(color, mix(vec3(0.2, 0.26, 0.3), vec3(0.95, 0.82, 0.58), lit.mul(glow)), glass);
   m.colorNode = color;
-  m.roughnessNode = mix(float(0.95), float(0.3), glass);
-  m.emissiveNode = vec3(1, 0.78, 0.45).mul(lit).mul(glow).mul(0.9);
+  m.roughnessNode = mix(float(0.94), float(0.28), glass);
+  // Shop-spill vàng ấm tầng trệt ban đêm (0.4..4.6 m, loang theo noise, +0 PointLight)
+  const spillBand = oneMinus(smoothstep(0.4, 4.6, positionWorld.y));
+  const spillPools = smoothstep(-0.3, 0.55, mx_noise_float(positionWorld.mul(0.18))).mul(0.8).add(0.2);
+  const shopSpill = color.mul(vec3(1.0, 0.62, 0.22)).mul(spillBand).mul(spillPools).mul(glow).mul(0.42);
+  m.emissiveNode = vec3(1, 0.78, 0.45).mul(lit).mul(glow).mul(0.95).add(shopSpill);
   return { material: m, glow };
+}
+
+/** Mặt nước Hồ Gươm TSL: sóng 2 tầng + Fresnel phản chiếu trời ngày/đêm, roughness thấp. */
+function hanoiWaterMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.08, metalness: 0.06, transparent: true, opacity: 0.94 });
+  const nightU = uniform(0);
+  const w1 = mx_noise_float(positionWorld.xz.mul(0.45).add(vec3(time.mul(0.28), time.mul(0.18), 0).xy));
+  const w2 = mx_noise_float(positionWorld.xz.mul(1.25).sub(vec3(time.mul(0.4), time.mul(0.22), 0).xy));
+  const ripple = w1.mul(0.6).add(w2.mul(0.4));
+  const viewDir = normalize(cameraPosition.sub(positionWorld));
+  const fresnel = pow(oneMinus(max(dot(normalWorld, viewDir), 0)), 3.2);
+  const jade = vec3(0.17, 0.41, 0.36).mul(float(0.88).add(ripple.mul(0.24)));
+  const skyRef = mix(vec3(0.6, 0.74, 0.85), vec3(0.08, 0.13, 0.22), nightU);
+  m.colorNode = mix(jade, skyRef, fresnel.mul(0.55));
+  return { material: m, night: nightU };
 }
 const WINDOW = { bay: 3.2, floor: 3.3, fadeFrom: 70, fadeTo: 110 } as const;
 
@@ -1139,8 +1184,11 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   );
   const roadMaterial = useMemo(() => asphaltMaterial(surfaces.asphalt), [surfaces]);
   const wallMaterial = useMemo(() => buildingMaterial(surfaces.plaster), [surfaces]);
+  const waterMat = useMemo(() => hanoiWaterMaterial(), []);
   wallMaterial.glow.value = glow;
+  waterMat.night.value = night;
   useDispose(wallMaterial, (w) => w.material.dispose());
+  useDispose(waterMat, (w) => w.material.dispose());
   useDispose(roadMaterial, (roadMaterial) => roadMaterial.dispose());
   useDispose(surfaces, () =>
       Object.values(surfaces).forEach((maps) =>
@@ -1228,15 +1276,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           side={THREE.DoubleSide}
         />
       </mesh>
-      {meshes.water && (
-        <mesh geometry={meshes.water}>
-          <meshStandardMaterial
-            color="#367270"
-            roughness={0.22}
-            metalness={0.12}
-          />
-        </mesh>
-      )}
+      {meshes.water && <mesh geometry={meshes.water} material={waterMat.material} />}
       {meshes.islands && (
         <mesh geometry={meshes.islands}>
           <meshStandardMaterial color="#728755" />

@@ -260,10 +260,13 @@ export const GameCanvas = memo(function GameCanvas({
   dirty = false,
   selfPlayerId,
   paused = false,
+  topDown = false,
 }: {
   bridge: GameBridge;
   /** Dừng vòng render (vd đang mở bàn minigame 3D) để không chạy song song 2 cảnh 3D trên máy yếu. */
   paused?: boolean;
+  /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
+  topDown?: boolean;
   forceWebGL?: boolean;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
@@ -418,12 +421,26 @@ export const GameCanvas = memo(function GameCanvas({
         minDistance={2.5}
         azimuthRotateSpeed={cam.speed}
         polarRotateSpeed={cam.invertY ? -cam.speed : cam.speed}
-        // trong phòng lùi tối đa 10 m: trần 7 m, xa hơn là camera chạm trần/tường
-        maxDistance={place === "interior" ? 10 : 20}
+        // trong phòng lùi tối đa 10 m; chế độ từ trên xuống cho zoom cao tới 260 m
+        maxDistance={place === "interior" ? 10 : topDown ? 260 : 20}
         maxPolarAngle={Math.PI / 2.15}
       />
+      <TopDownCamera active={topDown} />
       <Post aoOn={Q.ao} grade={Q.grade} />
       <Report bridge={bridge} />
     </Canvas>
   );
 });
+
+/** Nâng/hạ camera sang góc nhìn từ trên xuống quanh vị trí nhân vật khi bật chế độ quan sát toàn cảnh. */
+function TopDownCamera({ active }: { active: boolean }) {
+  const controls = useThree((s) => s.controls) as CameraControls | null;
+  const playerPos = usePlayerPos();
+  useEffect(() => {
+    if (!controls) return;
+    const { x, z } = playerPos;
+    if (active) controls.setLookAt(x, 85, z + 38, x, 0, z, true);
+    else controls.setLookAt(x, 6.5, z + 11, x, 1.4, z, true);
+  }, [active, controls, playerPos]);
+  return null;
+}

@@ -76,6 +76,7 @@ export default function CityLab() {
   const [place, setPlace] = useState<"farm" | "city" | "interior">("city");
   const [room, setRoom] = useState(FIRST_ROOM);
   const [gate, setGate] = useState(0);
+  const [topDown, setTopDown] = useState(false);
   // ?at=x,y (toạ độ bản đồ Hà Nội) để xuất phát ngay tại một điểm khi chụp kiểm tra
   // đọc sau khi mount: đọc lúc render làm HTML server và client lệch nhau (lỗi hydration)
   const [at, setAt] = useState<string | null>(null);
@@ -150,8 +151,9 @@ export default function CityLab() {
   return (
     <main className={styles.scene}>
       <GameCanvas
-        key={`${gate}:${forceWebGL}`}
+        key={`${gate}:${at ?? ""}:${forceWebGL}`}
         forceWebGL={forceWebGL}
+        topDown={topDown}
         bridge={bridge}
         place={place}
         vehicle={vehicle}
@@ -191,6 +193,14 @@ export default function CityLab() {
           />{" "}
           WebGL2 fallback
         </label>
+        <label style={{ marginLeft: 10 }}>
+          <input
+            type="checkbox"
+            checked={topDown}
+            onChange={(e) => setTopDown(e.target.checked)}
+          />{" "}
+          Từ trên xuống (cuộn zoom 260m)
+        </label>
         <div className={styles.buttons}>
           {entrances.map((item, index) => (
             <button
@@ -198,6 +208,7 @@ export default function CityLab() {
               type="button"
               aria-pressed={index === gate && place === "city"}
               onClick={() => {
+                setAt(null);
                 lastPosition.current = { ...item.spawn, heading: 0 };
                 setPosition(lastPosition.current);
                 showRoute(null);
@@ -209,6 +220,29 @@ export default function CityLab() {
               }}
             >
               {item.name}
+            </button>
+          ))}
+          {(
+            [
+              ["Tràng Tiền Plaza", "225,330"],
+              ["Tháp Hòa Phong", "232,213"],
+              ["Vườn hoa Lý Thái Tổ", "390,87"],
+            ] as const
+          ).map(([label, coord]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                const [x, y] = coord.split(",").map(Number);
+                const world = toHanoiWorld({ x: x!, y: y! });
+                setAt(coord);
+                lastPosition.current = { ...world, heading: 0 };
+                setPosition(lastPosition.current);
+                bridge.send({ type: "citySync", ...world });
+                setPlace("city");
+              }}
+            >
+              {label}
             </button>
           ))}
         </div>

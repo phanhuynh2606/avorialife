@@ -9,6 +9,19 @@ const noise = (x: number, y: number) => {
   return n - Math.floor(n);
 };
 
+const vnoise = (x: number, y: number, p: number) => {
+  const xi = Math.floor(x),
+    yi = Math.floor(y);
+  const fx = x - xi,
+    fy = y - yi;
+  const sx = fx * fx * (3 - 2 * fx),
+    sy = fy * fy * (3 - 2 * fy);
+  const g = (a: number, b: number) => noise(((a % p) + p) % p, ((b % p) + p) % p);
+  const top = g(xi, yi) + (g(xi + 1, yi) - g(xi, yi)) * sx;
+  const bot = g(xi, yi + 1) + (g(xi + 1, yi + 1) - g(xi, yi + 1)) * sx;
+  return top + (bot - top) * sy;
+};
+
 /** One four-metre tile per material; color and relief share the same stone boundaries. */
 export function surfaceTextures(kind: HanoiSurfaceKind) {
   const color = new Uint8Array(SIZE * SIZE * 4),
@@ -18,20 +31,22 @@ export function surfaceTextures(kind: HanoiSurfaceKind) {
   const stone = kind === "paving" || kind === "court";
   const base =
     kind === "grass"
-      ? [114, 135, 80]
+      ? [108, 128, 76]
       : kind === "plaster"
-        ? [242, 241, 236]
+        ? [235, 230, 218]
         : kind === "asphalt"
-          ? [61, 65, 65]
+          ? [54, 57, 58]
           : kind === "ground"
-            ? [156, 153, 138]
+            ? [150, 147, 132]
             : kind === "court"
-              ? [180, 166, 145]
-              : [165, 164, 155];
+              ? [176, 162, 141]
+              : [158, 157, 148];
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++) {
       const i = y * SIZE + x,
         k = i * 4;
+      const u = x / SIZE,
+        v = y / SIZE;
       const grain = noise(x, y) - 0.5;
       const rowHeight = SIZE / (kind === "court" ? 8 : 10),
         tileWidth = SIZE / (kind === "court" ? 8 : 5);
@@ -42,19 +57,27 @@ export function surfaceTextures(kind: HanoiSurfaceKind) {
         sy = y % rowHeight;
       const edge = Math.min(sx, tileWidth - sx, sy, rowHeight - sy);
       const joint = stone && edge < 1.1;
-      const variation = stone
-        ? (noise(column, row) - 0.5) * 15
-        : kind === "ground" || kind === "plaster" || kind === "grass"
-          ? Math.sin(x * 0.035) * Math.cos(y * 0.027) * 5
+      // Vữa vôi loang 3 tầng fBm + vệt chảy mưa dọc (thay cho sin/cos biên độ 5 phẳng trắng cũ)
+      const plasterFbm =
+        kind === "plaster"
+          ? (vnoise(u * 4, v * 4, 4) * 0.5 + vnoise(u * 12 + 3.1, v * 12 + 1.7, 12) * 0.32 + vnoise(u * 32, v * 32, 32) * 0.18 - 0.5) * 48 -
+            (vnoise(u * 18, v * 3, 18) > 0.7 ? 16 : 0)
           : 0;
+      const variation = stone
+        ? (noise(column, row) - 0.5) * 18
+        : kind === "plaster"
+          ? plasterFbm
+          : kind === "ground" || kind === "grass"
+            ? (vnoise(u * 6, v * 6, 6) - 0.5) * 18
+            : 0;
       const fleck =
         kind === "asphalt" && noise(x + 25, y + 14) > 0.965 ? 13 : 0;
       const shade =
         variation +
-        grain * (kind === "asphalt" ? 17 : 6) +
+        grain * (kind === "asphalt" ? 17 : kind === "plaster" ? 9 : 6) +
         fleck -
         (joint ? 25 : 0);
-      for (let c = 0; c < 3; c++) color[k + c] = base[c]! + shade;
+      for (let c = 0; c < 3; c++) color[k + c] = Math.max(0, Math.min(255, base[c]! + shade));
       color[k + 3] = 255;
       const r = joint
         ? 245

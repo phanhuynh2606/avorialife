@@ -67,6 +67,7 @@ export function card(n: THREE.Vector3, size: number, spin: number) {
   return g;
 }
 
+/** Tán lá tỏa tự nhiên: rải thẻ lá xòe tự do trong thể tích cụm (không lõi cầu, không dán bọc vỏ bóng). */
 export function foliage<P extends string>(
   add: (part: P, g: THREE.BufferGeometry, pos: THREE.Vector3, rot: THREE.Quaternion, tone?: number) => void,
   rnd: () => number,
@@ -77,48 +78,31 @@ export function foliage<P extends string>(
   density = 1,
 ) {
   const id = new THREE.Quaternion();
-  // lõi nhỏ (45%) chỉ để lấp khe sâu; to hơn thì lộ thành quả bóng nhẵn giữa các tấm lá
-  if (parts.core) add(parts.core, new THREE.IcosahedronGeometry(R * 0.45, 1).scale(1, flat, 1), c, id, 0.06);
-  // bụi thấp nhìn gần (chậu, bờ rào) cần dày tấm hơn tán cây cao, không thì lộ lõi
-  const n = Math.round((9 + R * R * 5) * density);
+  const r01 = () => rnd() + 0.5;
+  // Rải nhiều thẻ lá đan xòe trong thể tích elipxoit để tán dày tự nhiên mà vẫn thấy khe hở bầu trời & cành cây
+  const n = Math.round((14 + R * R * 10) * density);
   for (let i = 0; i < n; i++) {
-    // hướng thiên lên trên: mặt dưới tán thưa tấm hơn, lộ lòng tán tối như ảnh mẫu
-    const u = rnd() + 0.5,
-      ph = (rnd() + 0.5) * Math.PI * 2;
-    const y = 1 - u * 1.85; // phủ cả mặt dưới cụm (thưa hơn mặt trên) để không lộ lõi phẳng
-    const rr = Math.sqrt(Math.max(0, 1 - y * y));
-    const dir = v(Math.cos(ph) * rr, Math.max(-0.85, y), Math.sin(ph) * rr).normalize();
-    const center = c.clone().add(v(dir.x * R * 0.58, dir.y * R * flat * 0.6, dir.z * R * 0.58));
-    // khung tấm: pháp tuyến ≈ dir (lệch ngẫu nhiên), xoay quanh pháp tuyến ngẫu nhiên
-    const nrm = dir.clone().add(v(rnd() * 0.5, rnd() * 0.5, rnd() * 0.5)).normalize();
-    const t0 = Math.abs(nrm.y) < 0.95 ? v(0, 1, 0).cross(nrm).normalize() : v(1, 0, 0);
-    const b0 = nrm.clone().cross(t0);
-    const ang = (rnd() + 0.5) * Math.PI * 2;
-    const t = t0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(b0, Math.sin(ang));
-    const b = nrm.clone().cross(t);
-    const half = (R * (0.8 + (rnd() + 0.5) * 0.3)) / 2;
-    const corners = [
-      [-1, -1, 0, 0],
-      [1, -1, 1, 0],
-      [1, 1, 1, 1],
-      [-1, 1, 0, 1],
-    ].map(([sx, sy, uu, vv]) => ({ p: center.clone().addScaledVector(t, sx! * half).addScaledVector(b, sy! * half), uv: [uu!, vv!] }));
-    const pos: number[] = [],
-      nor: number[] = [],
-      uvs: number[] = [];
-    for (const k of [0, 1, 2, 0, 2, 3]) {
-      const q = corners[k]!;
-      pos.push(q.p.x - c.x, q.p.y - c.y, q.p.z - c.z);
-      // pháp tuyến cầu: từ tâm cụm (đã ép dẹt theo flat) tới đỉnh tấm
-      const sn = v((q.p.x - c.x) / R, (q.p.y - c.y) / (R * flat), (q.p.z - c.z) / R).normalize();
-      nor.push(sn.x, sn.y, sn.z);
-      uvs.push(q.uv[0]!, q.uv[1]!);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    add(parts.cards, g, c, id, 0.14);
+    const u = v(rnd() * 2, rnd() * 2, rnd() * 2);
+    if (u.lengthSq() > 1) u.normalize().multiplyScalar(0.35 + r01() * 0.65);
+    // Đẩy một phần lá vươn ra rìa bất đối xứng (tới 1.15R) để mép tán xòe lởm chởm như lá thật
+    const spread = 0.85 + r01() * 0.35;
+    const off = v(u.x * R * spread, u.y * R * flat * (0.75 + r01() * 0.35), u.z * R * spread);
+    const edge = Math.hypot(u.x, u.z);
+    const out = v(off.x, 0, off.z);
+    if (out.lengthSq() < 1e-4) out.set(1, 0, 0);
+    else out.normalize();
+    // Lá trên ngửa hứng nắng, lá rìa xòe nghiêng/rủ nhẹ ra ngoài thay vì dán tiếp tuyến vỏ cầu
+    const face = v(0, 1, 0)
+      .addScaledVector(out, 0.35 + edge * 1.1)
+      .add(v(rnd() * 0.9, rnd() * 0.5 - (edge > 0.65 ? 0.45 : 0), rnd() * 0.9))
+      .normalize();
+    const size = R * (0.58 + r01() * 0.34);
+    const g = card(face, size, r01() * Math.PI * 2);
+    // Pháp tuyến chiếu sáng mềm theo khối tán để chuyển sáng-tối êm
+    const nv = v(off.x / R, off.y / (R * flat) + 0.4, off.z / R).normalize();
+    const nor = g.getAttribute("normal");
+    for (let k = 0; k < nor.count; k++) nor.setXYZ(k, nv.x, nv.y, nv.z);
+    add(parts.cards, g, c.clone().add(off), id, 0.14);
   }
 }
 
@@ -520,15 +504,22 @@ function buildLeafy(o: { seed: number; trunkH: number; trunkR: number; branches:
   const r01 = () => rnd() + 0.5;
   const top = v(rnd() * 0.3, o.trunkH, rnd() * 0.3);
   add("bark", curveTube(v(0, 0, 0), v(rnd() * 0.3, o.trunkH * 0.5, rnd() * 0.3), top, o.trunkR, o.trunkR * 0.7, 6, 8), v(0, 0, 0), new THREE.Quaternion(), 0.06);
-  const parts = { core: "core" as const, cards: o.cards ?? (o.dark ? ("pointedCards" as const) : ("leafCards" as const)) };
+  const parts = { cards: o.cards ?? (o.dark ? ("pointedCards" as const) : ("leafCards" as const)) };
   for (let i = 0; i < o.branches; i++) {
     const a = (i / o.branches) * Math.PI * 2 + rnd() * 0.5;
     const out = v(Math.sin(a), 0, Math.cos(a));
-    const end = top.clone().addScaledVector(out, o.reach * (0.7 + r01() * 0.4)).add(v(0, o.crownR * (0.3 + r01() * 0.5), 0));
-    add("bark", curveTube(top.clone().add(v(0, -0.3, 0)), top.clone().addScaledVector(out, o.reach * 0.4).add(v(0, 0.1, 0)), end, o.trunkR * 0.55, o.trunkR * 0.25, 5, 6), v(0, 0, 0), new THREE.Quaternion(), 0.06);
-    foliage(add, rnd, end.clone().add(v(0, o.crownR * 0.25, 0)), o.crownR * (0.75 + r01() * 0.3), parts, o.flat);
+    const end = top.clone().addScaledVector(out, o.reach * (0.7 + r01() * 0.35)).add(v(0, o.crownR * (0.28 + r01() * 0.45), 0));
+    add("bark", curveTube(top.clone().add(v(0, -0.3, 0)), top.clone().addScaledVector(out, o.reach * 0.4).add(v(0, 0.1, 0)), end, o.trunkR * 0.55, o.trunkR * 0.22, 5, 6), v(0, 0, 0), new THREE.Quaternion(), 0.06);
+    // Chẻ 2 nhánh con ở đầu cành chính để tán lá xòe nhiều cụm tự nhiên thay vì 1 cục tròn
+    for (const s of [-0.5, 0.5]) {
+      const a2 = a + s + rnd() * 0.25;
+      const d2 = v(Math.sin(a2), 0, Math.cos(a2));
+      const tip = end.clone().addScaledVector(d2, o.crownR * (0.42 + r01() * 0.25)).add(v(0, o.crownR * (0.12 + r01() * 0.25), 0));
+      add("bark", curveTube(end, end.clone().lerp(tip, 0.5).add(v(0, 0.12, 0)), tip, o.trunkR * 0.2, o.trunkR * 0.08, 4, 5), v(0, 0, 0), new THREE.Quaternion(), 0.06);
+      foliage(add, rnd, tip, o.crownR * (0.58 + r01() * 0.22), parts, o.flat, 0.85);
+    }
   }
-  foliage(add, rnd, top.clone().add(v(0, o.crownR * 0.75, 0)), o.crownR, parts, o.flat);
+  foliage(add, rnd, top.clone().add(v(0, o.crownR * 0.72, 0)), o.crownR * 0.85, parts, o.flat, 0.85);
   return finish();
 }
 
@@ -921,36 +912,44 @@ function buildBougainvillea() {
   return finish();
 }
 
-/** Liễu rủ Hồ Gươm: thân nghiêng nhẹ, cành tỏa vòm và nhiều dải lá xanh mướt rủ mềm xuống gần mặt đất/nước. */
+/** Liễu rủ Hồ Gươm: thân nghiêng nhẹ về +Z, tán vòm thoáng và các dải thẻ lá nhọn rủ mềm (không dùng ống đặc). */
 function buildWillow() {
   const { add, rnd, finish } = makeKit(
     {
-      bark: "#6e5c4a",
-      core: "#4e7c3e",
-      pointedCards: "#7cb852",
-      drape: "#6ba845",
+      bark: "#665545",
+      core: "#466e38",
+      pointedCards: "#689448",
     },
     131,
   );
-  add("bark", curveTube(v(0, 0, 0), v(0.28, 1.5, 0.12), v(0.45, 3.1, 0.18), 0.24, 0.13, 8, 7), v(0, 0, 0));
   const id = new THREE.Quaternion();
+  // Thân hơi nghiêng về +Z để khi đặt ven hồ cành vươn ra mặt nước
+  add("bark", curveTube(v(0, 0, 0), v(0.08, 1.7, 0.35), v(0.14, 3.4, 0.65), 0.24, 0.13, 8, 7), v(0, 0, 0));
   for (let i = 0; i < 6; i++) {
     const ang = (i / 6) * Math.PI * 2 + 0.3;
-    const tip = v(0.45 + Math.cos(ang) * 2.1, 3.8 + (i % 2) * 0.45, 0.18 + Math.sin(ang) * 2.1);
-    const mid = v(0.45 + Math.cos(ang) * 1.1, 3.95, 0.18 + Math.sin(ang) * 1.1);
-    add("bark", curveTube(v(0.42, 2.85, 0.16), mid, tip, 0.08, 0.03, 6, 5), v(0, 0, 0));
-    foliage(add, rnd, tip, 1.15, { core: "core", cards: "pointedCards" }, 0.72, 0.9);
-    // Dải lá liễu rủ xuống từ mép tán
-    for (let k = 0; k < 4; k++) {
-      const a2 = ang + (k - 1.5) * 0.35;
-      const top = v(tip.x + Math.cos(a2) * 0.65, tip.y - 0.1, tip.z + Math.sin(a2) * 0.65);
-      const len = 1.65 + (k % 3) * 0.4;
-      const bot = v(top.x + Math.cos(a2) * 0.15, Math.max(0.45, top.y - len), top.z + Math.sin(a2) * 0.15);
-      const ctrl = v((top.x + bot.x) / 2 + Math.cos(a2) * 0.12, (top.y + bot.y) / 2, (top.z + bot.z) / 2 + Math.sin(a2) * 0.12);
-      add("drape", curveTube(top, ctrl, bot, 0.045, 0.015, 5, 4), v(0, 0, 0), id, 0.1);
+    const reach = 2.0 + (i % 2) * 0.4;
+    const tip = v(0.14 + Math.cos(ang) * reach, 4.1 + (i % 2) * 0.4, 0.65 + Math.sin(ang) * reach);
+    const mid = v(0.14 + Math.cos(ang) * reach * 0.52, 4.35, 0.65 + Math.sin(ang) * reach * 0.52);
+    add("bark", curveTube(v(0.13, 3.1, 0.58), mid, tip, 0.08, 0.028, 6, 5), v(0, 0, 0));
+    foliage(add, rnd, tip, 1.05, { core: "core", cards: "pointedCards" }, 0.68, 0.9);
+    // Dải cành lá liễu rủ bằng chuỗi thẻ lá alpha đan chéo (nhẹ, mềm, không lộ ống nhựa)
+    for (let k = 0; k < 5; k++) {
+      const a2 = ang + (k - 2) * 0.32;
+      const r2 = 0.55 + (k % 2) * 0.35;
+      const sx = tip.x + Math.cos(a2) * r2;
+      const sz = tip.z + Math.sin(a2) * r2;
+      const drops = 4 + (k % 3);
+      for (let d = 0; d < drops; d++) {
+        const py = Math.max(0.85, tip.y - 0.35 - d * 0.46);
+        const sway = d * 0.06;
+        const p = v(sx + Math.cos(a2) * sway, py, sz + Math.sin(a2) * sway);
+        const szCard = 0.62 - d * 0.05;
+        add("pointedCards", card(v(Math.cos(a2), 0.15, Math.sin(a2)).normalize(), szCard, Math.PI), p, id, 0.1);
+        add("pointedCards", card(v(-Math.sin(a2), 0.15, Math.cos(a2)).normalize(), szCard * 0.9, Math.PI), p, id, 0.1);
+      }
     }
   }
-  foliage(add, rnd, v(0.45, 4.35, 0.18), 1.35, { core: "core", cards: "pointedCards" }, 0.65, 0.9);
+  foliage(add, rnd, v(0.14, 4.7, 0.65), 1.35, { core: "core", cards: "pointedCards" }, 0.62, 0.95);
   return finish();
 }
 
@@ -1022,10 +1021,10 @@ const BUILDERS = {
   // cây ăn quả mua trong vườn (bảng .img2threejs/ref_apple.png, ref_orange.png)
   apple: () => buildOrchard({ seed: 307, cards: "appleCards", fruit: "#d42a22", fruitR: 0.09, forkH: 1.1, arms: 5, armLen: 1.25, crownH: 3.0, padR: 0.8, fruits: 34, trunkR: 0.24, lowPads: false, fruitDrop: 0.45 }),
   orange: () => buildOrchard({ seed: 311, cards: "orangeCards", fruit: "#f2911a", fruitR: 0.1, forkH: 1.35, arms: 6, armLen: 0.6, crownH: 3.0, padR: 0.78, fruits: 40, trunkR: 0.15, lowPads: false, fruitDrop: 0.1 }),
-  // cây đặc trưng Hà Nội: bàng tán tầng xoè ngang, hoa sữa tán cao tròn, lộc vừng thân thấp toả rộng ven hồ
-  bang: () => buildLeafy({ seed: 211, trunkH: 3.0, trunkR: 0.28, branches: 6, reach: 2.6, crownR: 1.6, flat: 0.38, dark: false, cards: "bangCards" }),
+  // cây đặc trưng Hà Nội: bàng tán tầng xoè ngang, hoa sữa tán cao tròn, lộc vừng thân cổ thụ toả rộng ven hồ
+  bang: () => buildLeafy({ seed: 211, trunkH: 3.0, trunkR: 0.28, branches: 6, reach: 2.6, crownR: 1.6, flat: 0.38, dark: true, cards: "bangCards" }),
   hoasua: () => buildLeafy({ seed: 223, trunkH: 4.6, trunkR: 0.26, branches: 4, reach: 1.4, crownR: 2.2, flat: 0.95, dark: false, cards: "hoasuaCards" }),
-  locvung: () => buildLeafy({ seed: 227, trunkH: 1.5, trunkR: 0.34, branches: 5, reach: 2.8, crownR: 1.7, flat: 0.55, dark: false, cards: "locvungCards" }),
+  locvung: () => buildLeafy({ seed: 227, trunkH: 2.55, trunkR: 0.32, branches: 5, reach: 2.7, crownR: 1.75, flat: 0.56, dark: true, cards: "locvungCards" }),
   flamboyant: () =>
     buildFloweringStreetTree({
       seed: 149,
@@ -1199,8 +1198,8 @@ function StreetTreePart({ part, geometry, instances }: StreetTreePartProps) {
   const leafUrl =
     part === "pointedCards"
       ? TEX.leafPointed
-      : part === "bloomCards" || part === "hibiscusCards" || part === "peachCards" || part === "kumquatCards" || part === "starfruitCards"
-        ? TEX[part]
+      : part in TEX
+        ? TEX[part as keyof typeof TEX]
         : TEX.leafRound;
   const { bark, leaf } = useTexture({ bark: TEX.bark, leaf: leafUrl });
   const source = cards ? twoSided(geometry) : geometry;

@@ -58,9 +58,12 @@ export function facadeIsExposed(
   );
 }
 
+/** ID khối OSM của Tràng Tiền Plaza (góc Hàng Bài × Tràng Tiền): ẩn khối thô để dựng landmark riêng, giữ nguyên va chạm. */
+export const TRANG_TIEN_PLAZA_BUILDING_ID = 535;
+
 export function proceduralBuildings(buildings: readonly Polygon[]) {
-  // These snapshot footprints are rendered by the landmark GLBs instead; lô nhà đinh dựng bằng nha-ong.ts.
-  return buildings.filter((h) => !h.hidden3d && !h.glb && !isNhaOngLot(h));
+  // These snapshot footprints are rendered by the landmark GLBs/builders instead; lô nhà đinh dựng bằng nha-ong.ts.
+  return buildings.filter((h) => !h.hidden3d && !h.glb && h.id !== TRANG_TIEN_PLAZA_BUILDING_ID && !isNhaOngLot(h));
 }
 
 /** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ" (~20% số lô hợp lệ, cố định theo id).
@@ -120,21 +123,96 @@ const profiles = [
   },
 ] as const;
 
-// Bảng màu dịu kiểu phố Việt: pastel cho nhà mặt phố, "cũ" (be/đất/rêu bạc) cho phố cổ và nhà nền phía sau
+// 5 phân khu kiến trúc chuẩn Hà Nội theo tên phố thật trong HANOI_MAP
+export const HANOI_DISTRICT = {
+  OLD_QUARTER: "old_quarter",
+  LAKESIDE: "lakeside",
+  CATHEDRAL: "cathedral",
+  TRANG_TIEN: "trang_tien",
+  FRENCH_EAST: "french_east",
+} as const;
+export type HanoiDistrict = (typeof HANOI_DISTRICT)[keyof typeof HANOI_DISTRICT];
+
+// Bảng màu tường theo từng phân khu: Phố Cổ giàu vàng mù tạt/ochre (học từ Phố Có Hẹn), Tràng Tiền & Đông Hồ thiên kem Pháp & hiện đại
 export const HOUSE_PALETTE = {
-  pastel: ["#a9c9e8", "#f1e2b0", "#f2c4cc", "#a8dccb", "#f4f1ea", "#e9b99b", "#cfdcaa", "#e2b35d", "#e6cc9e"],
-  old: ["#b9b3a6", "#cdbf9f", "#a9a79f", "#d8cdb2", "#b7c2b4", "#c9a98f", "#d9a24c"],
+  oldQuarter: ["#e3b750", "#deaf56", "#dea645", "#d8953d", "#d18e45", "#ecddb9", "#e9d1a8", "#b0cea9", "#e2afaf", "#ca7b57", "#dad7cf"],
+  lakeside: ["#e3ba5c", "#e6c982", "#ebdcb8", "#d8a852", "#dfd4bd", "#c9c4b5"],
+  cathedral: ["#e5c988", "#dfd4be", "#c9c2b2", "#d8b46a", "#b8c0ae", "#d4b098"],
+  trangTien: ["#ede5d4", "#e3d9c3", "#d4cec2", "#c8d2d8", "#e5c882", "#dfd7c7"],
+  frenchEast: ["#e2b858", "#e8d49c", "#ddd6c5", "#cfd6dc", "#d6ad58", "#c8c5bc"],
+  old: ["#c7ba9d", "#d4be8c", "#b7b2a4", "#d9c9a2", "#b7c2ad", "#c9a482", "#d89e48"],
+  pastel: ["#e3b750", "#e9d1a8", "#e5c882", "#b0cea9", "#e2afaf", "#dad7cf", "#c8d2d8", "#d8953d", "#ecddb9"],
   sign: ["#c0392b", "#f2b01e", "#1f6fb2", "#1e8e5a", "#e2572b", "#7d3c98"],
 } as const;
 
 /** Băm ổn định theo id nhà + muối: mọi lựa chọn ngẫu nhiên của 1 căn giữ nguyên giữa các lần tải. */
 export const houseHash = (h: Polygon, salt: number) => ((Math.imul(h.id + 1 + salt * 7919, 2654435761) >>> 0) % 10000) / 10000;
 
-/** Phố cổ phía Bắc (khớp district() của scripts/hanoi-frontage.py) */
-function oldDistrict(h: Polygon) {
+const STREET_DISTRICT: Record<string, HanoiDistrict> = {
+  "Phố Hàng Gai": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Cầu Gỗ": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Đào": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Đinh Liệt": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Lương Văn Can": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Bè": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Dầu": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Trống": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Báo Khánh": HANOI_DISTRICT.OLD_QUARTER,
+  "Ngõ Báo Khánh": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Tố Tịch": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Hòm": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Quạt": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Bông": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Tre": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Hàng Thùng": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Lò Sũ": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Nguyễn Hữu Huân": HANOI_DISTRICT.OLD_QUARTER,
+  "Phố Đinh Tiên Hoàng": HANOI_DISTRICT.LAKESIDE,
+  "Phố Lê Thái Tổ": HANOI_DISTRICT.LAKESIDE,
+  "Phố Hàng Khay": HANOI_DISTRICT.LAKESIDE,
+  "Phố Hồ Hoàn Kiếm": HANOI_DISTRICT.LAKESIDE,
+  "Phố Nhà Thờ": HANOI_DISTRICT.CATHEDRAL,
+  "Phố Nhà Chung": HANOI_DISTRICT.CATHEDRAL,
+  "Ngõ Nhà Chung": HANOI_DISTRICT.CATHEDRAL,
+  "Phố Lý Quốc Sư": HANOI_DISTRICT.CATHEDRAL,
+  "Phố Ấu Triệu": HANOI_DISTRICT.CATHEDRAL,
+  "Phố Tràng Tiền": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Tràng Thi": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Hàng Bài": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Đinh Lễ": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Nguyễn Xí": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Bà Triệu": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Hai Bà Trưng": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Quang Trung": HANOI_DISTRICT.TRANG_TIEN,
+  "Phố Lý Thái Tổ": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Ngô Quyền": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Lê Lai": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Lê Thạch": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Lê Phụng Hiểu": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Trần Nguyên Hãn": HANOI_DISTRICT.FRENCH_EAST,
+  "Phố Nguyễn Khắc Cần": HANOI_DISTRICT.FRENCH_EAST,
+  "Đường Trần Quang Khải": HANOI_DISTRICT.FRENCH_EAST,
+};
+
+/** Xác định phân khu kiến trúc theo tên phố OSM (rơi về toạ độ nếu là nhà nền/không ghi tên phố). */
+export function hanoiDistrict(h: Polygon): HanoiDistrict {
+  if (h.street && STREET_DISTRICT[h.street]) return STREET_DISTRICT[h.street]!;
   const p = h.outline[0];
-  return !!p && (p.y < -330 || (p.x < -60 && p.y < -120));
+  if (!p) return HANOI_DISTRICT.OLD_QUARTER;
+  if (p.y > 260) return HANOI_DISTRICT.TRANG_TIEN;
+  if (p.x > 250 && p.y > -220) return HANOI_DISTRICT.FRENCH_EAST;
+  if (p.x < -75 && p.y > -120 && p.y <= 240) return HANOI_DISTRICT.CATHEDRAL;
+  if (p.x >= 20 && p.x <= 250 && p.y >= -320 && p.y <= 260) return HANOI_DISTRICT.LAKESIDE;
+  return HANOI_DISTRICT.OLD_QUARTER;
 }
+
+const DISTRICT_PALETTE: Record<HanoiDistrict, readonly string[]> = {
+  old_quarter: HOUSE_PALETTE.oldQuarter,
+  lakeside: HOUSE_PALETTE.lakeside,
+  cathedral: HOUSE_PALETTE.cathedral,
+  trang_tien: HOUSE_PALETTE.trangTien,
+  french_east: HOUSE_PALETTE.frenchEast,
+};
 
 /** Nhà buôn mở tầng trệt (lùi vào 2,2 m, cửa cuốn kéo nửa, quầy kệ + đèn tuýp bên trong). */
 export function isOpenShop(h: Polygon) {
@@ -165,21 +243,24 @@ export function isOldQuarterSample(house: Polygon) {
 
 export function houseStyle(house: Polygon) {
   const hash = Math.imul(house.id + 1, 2654435761) >>> 0;
+  const dist = hanoiDistrict(house);
+  const pal = DISTRICT_PALETTE[dist];
   if (house.style !== undefined) {
-    const profile = profiles[house.style] ?? profiles[0]!;
-    // nhà vàng/kem (stucco) đổi sắc theo căn; shophouse/gạch giữ màu kiểu để dãy hàng nhận ra
-    const pal = oldDistrict(house) ? HOUSE_PALETTE.old : HOUSE_PALETTE.pastel;
+    // Khu Tràng Tiền & phía Đông thiên về mặt tiền thương mại/hiện đại; Phố Cổ giữ tỷ lệ nhà ống Pháp + buôn bán
+    const profile =
+      dist === HANOI_DISTRICT.TRANG_TIEN && (hash >>> 3) % 3 === 0
+        ? profiles[5]!
+        : (profiles[house.style] ?? profiles[0]!);
     const wall = pal[(hash >>> 13) % pal.length]!;
-    // dãy mặt phố cao thấp nhấp nhô: lệch -1…+2 tầng theo căn (chân trời răng cưa như phố thật)
-    const jitter = house.front !== undefined ? [-1, 0, 0, 1, 1, 2][(hash >>> 5) % 6]! * 3.2 : 0;
-    return { ...profile, wall, height: Math.max(5.8, (house.height ?? 7) + jitter) };
+    const jitter = house.front !== undefined ? [-1, 0, 0, 1, 1, 2][(hash >>> 5) % 6]! * 3.1 : 0;
+    const bonus = dist === HANOI_DISTRICT.TRANG_TIEN || dist === HANOI_DISTRICT.FRENCH_EAST ? 3.2 : 0;
+    return { ...profile, wall, height: Math.max(5.8, (house.height ?? 7) + jitter + bonus) };
   }
   const style = (hash >>> 16) % profiles.length;
   const height = house.height && house.height !== 5 ? house.height : [4.6, 6.4, 7.4, 8.8][(hash >>> 23) % 4]!;
-  // nhà nền phía sau dãy mặt phố thấp hẳn; khối công trình lớn không quá 22 m
   const base = profiles[style]!;
-  const wall = house.back ? HOUSE_PALETTE.old[(hash >>> 13) % HOUSE_PALETTE.old.length]! : base.wall;
-  return { ...base, wall, height: Math.min(height, house.back ? 8 : 22) };
+  const wall = house.back ? HOUSE_PALETTE.old[(hash >>> 13) % HOUSE_PALETTE.old.length]! : pal[(hash >>> 13) % pal.length]!;
+  return { ...base, wall, height: Math.min(height, house.back ? 8 : 24) };
 }
 
 /** Bản v1 sơn theo id nhà; bản v2 sinh màu theo từng căn nên không cần bảng cố định. */

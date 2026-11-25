@@ -23,7 +23,7 @@ export {
   lightAt,
   vnHour,
 } from "./world";
-export { Tree, type TreeKind } from "./trees";
+export { Tree, StreetTrees, type TreeKind, type StreetTreeInstance } from "./trees";
 export { Lamps } from "./lamps";
 export {
   Character,
@@ -44,10 +44,11 @@ export { AVATAR_CLIPS, type AvatarClip } from "./avatar/constants";
 export { PresetAvatar, type PresetColors } from "./avatar/PresetAvatar";
 export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
 
+export { HANOI_MODELS } from "@avoria/assets-manifest";
 export { HanoiGeometry } from "./hanoi/HanoiGeometry";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
 export { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./hanoi/street-props";
-export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";
+export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, foliageBuilder, FOLIAGE_ATLAS_URL, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";
 export { buildSalonKiosk } from "./hanoi/salon-kiosk";
 
 export {

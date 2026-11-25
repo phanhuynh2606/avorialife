@@ -27,6 +27,11 @@ export const HANOI_MODELS = {
   sap_hoa_qua: "/models/city/sap_hoa_qua.glb",
   xe_mia: "/models/city/xe_mia.glb",
   ghe_da: "/models/city/ghe_da.glb",
+  polyfork_french_villa: "/models/polyfork/french-quarter-townhouse.glb",
+  polyfork_walkup: "/models/polyfork/narrow-walk-up.glb",
+  polyfork_moped: "/models/polyfork/delivery-moped.glb",
+  polyfork_litter_bin: "/models/polyfork/seafront-litter-bin.glb",
+  polyfork_promenade_bench: "/models/polyfork/promenade-bench.glb",
 } as const;
 
 export const FARM_ANIMAL_MODELS = {

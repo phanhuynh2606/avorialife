@@ -12,7 +12,12 @@ import { buildThapButGeometry } from "./thap-but";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 import { planStreetLife } from "./street-life";
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
-import { LANDMARK_BUILDERS } from "./landmarks";
+import {
+  LANDMARK_BUILDERS,
+  buildThapHoaPhong,
+  buildTrangTienPlaza,
+  buildTuongDaiLyThaiTo,
+} from "./landmarks";
 import { HanoiSigns } from "./HanoiSigns";
 import { ChunkedMesh } from "./ChunkedMesh";
 import * as THREE from "three/webgpu";
@@ -810,6 +815,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         <HanoiStreetLife night={night} lampLights={lampLights} />
         <HanoiPropsLayer />
         <HanoiLandmarks />
+        <PolyforkCityAccents />
         <ServiceBuildings />
         <GameHall />
         <HanoiSigns night={night} />
@@ -958,24 +964,52 @@ const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
   );
 });
 
-/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện: dựng bằng code đúng hình đáy/lô thật trong HANOI_MAP.landmarks. */
+/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện + Tràng Tiền Plaza, Tháp Hòa Phong, Tượng đài Lý Thái Tổ. */
 const HanoiLandmarks = memo(function HanoiLandmarks() {
   const items = useMemo(
-    () =>
-      (HANOI_MAP.landmarks ?? [])
+    () => [
+      ...(HANOI_MAP.landmarks ?? [])
         .filter((l) => LANDMARK_BUILDERS[l.id])
-        .map((l) => ({ l, geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d) })),
+        .map((l) => ({
+          id: l.id,
+          pos: [l.x, HANOI_SURFACE.ground, l.y] as [number, number, number],
+          // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
+          rotY: ((l.id === "buu_dien" ? -97.12 : l.angle) * Math.PI) / 180,
+          geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d),
+        })),
+      // Tràng Tiền Plaza đặt khớp dấu chân OSM id=535 (góc Hàng Bài × Tràng Tiền, không đè NPC/lối đi)
+      {
+        id: "trang_tien_plaza",
+        pos: [244.5, HANOI_SURFACE.ground, 373.5] as [number, number, number],
+        rotY: Math.atan2(11.1, -49.6),
+        geometry: buildTrangTienPlaza(35, 76),
+      },
+      // Tháp Hòa Phong ven bờ Đông Hồ Gươm (đúng tọa độ OSM 240, 213)
+      {
+        id: "thap_hoa_phong",
+        pos: [240, HANOI_SURFACE.greenery, 213] as [number, number, number],
+        rotY: 0.15,
+        geometry: buildThapHoaPhong(),
+      },
+      // Tượng đài Lý Thái Tổ ở trung tâm vườn hoa (cách Cung Giải Trí 377.1, 87 tận 21 m)
+      {
+        id: "tuong_dai_ly_thai_to",
+        pos: [398, HANOI_SURFACE.greenery, 87] as [number, number, number],
+        rotY: -Math.PI / 2,
+        geometry: buildTuongDaiLyThaiTo(),
+      },
+    ],
     [],
   );
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   return (
     <>
-      {items.map(({ l, geometry }) => (
+      {items.map(({ id, pos, rotY, geometry }) => (
         <mesh
-          key={l.id}
+          key={id}
           geometry={geometry}
-          position={[l.x, HANOI_SURFACE.ground, l.y]}
-          rotation-y={(l.angle * Math.PI) / 180}
+          position={pos}
+          rotation-y={rotY}
           castShadow
           receiveShadow
           userData={{ camBlock: true }}
@@ -983,6 +1017,87 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
           <meshStandardMaterial vertexColors roughness={0.85} />
         </mesh>
       ))}
+    </>
+  );
+});
+
+/** Điểm nhấn vòng ngoài & xe máy đỗ vỉa hè từ Polyfork (giữ đúng kích thước mét thật, chừa sạch lối đi & NPC). */
+function PolyforkModel({
+  url,
+  position,
+  rotationY = 0,
+  hideNodes,
+}: {
+  url: string;
+  position: [number, number, number];
+  rotationY?: number;
+  hideNodes?: readonly string[];
+}) {
+  const { scene } = useGLTF(url, false, false);
+  const model = useMemo(() => {
+    const clone = scene.clone(true);
+    clone.traverse((o) => {
+      if (hideNodes?.includes(o.name)) o.visible = false;
+      if (o instanceof THREE.Mesh) o.userData.camBlock = true;
+    });
+    return clone;
+  }, [scene, hideNodes]);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <primitive object={model} dispose={null} />
+    </group>
+  );
+}
+
+const WALKUP_HIDE = ["fire-escape", "fire-escape-iron", "drop-ladder", "drop-ladder-iron"] as const;
+
+const PolyforkCityAccents = memo(function PolyforkCityAccents() {
+  return (
+    <>
+      {/* Xe máy Cub đỗ gọn sát mép vỉa hè các khu (cách NPC & lối đi ≥ 3 m) */}
+      {(
+        [
+          [-114, HANOI_SURFACE.sidewalk, 122.4, 1.4],
+          [-74, HANOI_SURFACE.sidewalk, 114.8, -1.6],
+          [268, HANOI_SURFACE.sidewalk, 245, 0.2],
+          [222, HANOI_SURFACE.sidewalk, 336, 1.7],
+          [348, HANOI_SURFACE.sidewalk, 145, -1.4],
+          [-26, HANOI_SURFACE.sidewalk, 344, 0.3],
+        ] as const
+      ).map(([x, y, z, rot], i) => (
+        <PolyforkModel key={`moped-${i}`} url={HANOI_MODELS.polyfork_moped} position={[x, y, z]} rotationY={rot} />
+      ))}
+      {/* Thùng rác ven Hồ Gươm & vỉa hè phố (Seafront Litter Bin — Polyfork) */}
+      {(
+        [
+          [-107, HANOI_SURFACE.sidewalk, 121.5, 0.2],
+          [-118, HANOI_SURFACE.sidewalk, 123.5, 0.1],
+          [-92, HANOI_SURFACE.sidewalk, 118, 0.2],
+          [48, HANOI_SURFACE.footway, -14, 1.5],
+          [53, HANOI_SURFACE.footway, 38, 1.4],
+          [116, HANOI_SURFACE.footway, 246, 0],
+          [192, HANOI_SURFACE.footway, 256, -0.3],
+          [238, HANOI_SURFACE.footway, 168, -1.6],
+        ] as const
+      ).map(([x, y, z, rot], i) => (
+        <PolyforkModel key={`bin-${i}`} url={HANOI_MODELS.polyfork_litter_bin} position={[x, y, z]} rotationY={rot} />
+      ))}
+      {/* Ghế băng đôi công viên Bờ Nam & Vườn hoa Lý Thái Tổ (Back-to-Back Promenade Bench — Polyfork) */}
+      {(
+        [
+          [148, HANOI_SURFACE.footway, 252, 0.1],
+          [184, HANOI_SURFACE.footway, 266, -0.25],
+          [392, HANOI_SURFACE.greenery, 72, 0],
+          [392, HANOI_SURFACE.greenery, 102, 0],
+        ] as const
+      ).map(([x, y, z, rot], i) => (
+        <PolyforkModel key={`pbench-${i}`} url={HANOI_MODELS.polyfork_promenade_bench} position={[x, y, z]} rotationY={rot} />
+      ))}
+      {/* Biệt thự Pháp cổ & nhà tập thể cao tầng vòng ngoài (Khu Đông Lý Thái Tổ & Khu Nam Tràng Tiền) */}
+      <PolyforkModel url={HANOI_MODELS.polyfork_french_villa} position={[446, HANOI_SURFACE.ground, 125]} rotationY={-Math.PI / 2} />
+      <PolyforkModel url={HANOI_MODELS.polyfork_french_villa} position={[332, HANOI_SURFACE.ground, 366]} rotationY={Math.PI} />
+      <PolyforkModel url={HANOI_MODELS.polyfork_walkup} position={[472, HANOI_SURFACE.ground, 225]} rotationY={-Math.PI / 2} hideNodes={WALKUP_HIDE} />
+      <PolyforkModel url={HANOI_MODELS.polyfork_walkup} position={[470, HANOI_SURFACE.ground, -65]} rotationY={-Math.PI / 2} hideNodes={WALKUP_HIDE} />
     </>
   );
 });
