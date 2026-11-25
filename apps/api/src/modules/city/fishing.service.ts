@@ -66,6 +66,8 @@ export class FishingService {
 
   /** Kéo cần: trong [biteAt, biteAt + cửa sổ + bù trễ] thì nhận cá; sớm/muộn thì mất lượt. */
   public async reel(playerId: string, castId: string, now = new Date()) {
+    // rời chỗ câu thì lượt này mất (cast hết hạn theo TTL)
+    await assertNearPoi(this.redis, playerId, F.poi);
     const raw = await this.redis.get(key(playerId));
     const cast = raw ? (JSON.parse(raw) as Cast) : null;
     if (!cast || cast.castId !== castId) throw new BadRequestException({ code: "NO_CAST", message: "Chưa quăng câu hoặc lượt đã hết" });
