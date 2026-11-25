@@ -764,6 +764,7 @@ export function CityPoiNav({
     x: initialPos.x,
     y: initialPos.y,
     heading: 0,
+    riding: false,
   });
 
   const targetCode =
@@ -793,7 +794,7 @@ export function CityPoiNav({
     () =>
       bridge.onEvent((ev) => {
         if (ev.type === "cityMove") {
-          setPos({ x: ev.x, y: ev.y, heading: ev.heading });
+          setPos({ x: ev.x, y: ev.y, heading: ev.heading, riding: !!ev.riding });
         }
       }),
     [bridge],
@@ -857,16 +858,17 @@ export function CityPoiNav({
 
   const posKeyX = pos.x;
   const posKeyY = pos.y;
+  const driving = pos.riding;
 
   const activeRoute = useMemo(() => {
     if (!inCity || !target) return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at);
-  }, [inCity, target, posKeyX, posKeyY]);
+    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at, driving);
+  }, [inCity, target, posKeyX, posKeyY, driving]);
 
   const previewRoute = useMemo(() => {
     if (!mapOpen) return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at);
-  }, [mapOpen, selected, posKeyX, posKeyY]);
+    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
+  }, [mapOpen, selected, posKeyX, posKeyY, driving]);
 
   useEffect(() => {
     bridge.send({ type: "setNavRoute", points: activeRoute });

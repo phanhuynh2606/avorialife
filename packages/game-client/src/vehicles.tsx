@@ -237,6 +237,10 @@ const MODELS: Partial<
       logo?: { pos: [number, number, number]; tilt: number; size: number };
       /** node `steer` (tay lái + phuộc + chắn bùn + bánh trước) xoay quanh trục cổ lái này */
       steerAxis?: [number, number, number];
+      /** Ô tô mui trần: hiện người ngồi ở ghế lái [x, y, z] (toạ độ xe, +z = đầu xe, +x = bên trái). */
+      openSeat?: readonly [number, number, number];
+      /** Vô-lăng ô tô mui trần [tâm x, bán kính r, y, z] để IK 2 tay nắm đúng vành vô-lăng. */
+      wheelGrip?: readonly [number, number, number, number];
     }
   >
 > = {
@@ -261,11 +265,26 @@ const MODELS: Partial<
   sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34 },
   supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31 },
   coupe: { url: "/models/vehicles/coupe.glb", wheelRadius: 0.32 },
-  classic: { url: "/models/vehicles/classic.glb", wheelRadius: 0.35 },
+  classic: {
+    url: "/models/vehicles/classic.glb",
+    wheelRadius: 0.35,
+    // Xe cổ 1936 mui trần (đo từ classic.glb trong Blender: vô-lăng bên trái +x = 0,28, y = 0,86, z = -0,12)
+    openSeat: [0.28, -0.18, -0.52],
+    wheelGrip: [0.28, 0.16, 0.86, -0.12],
+  },
 };
 
 /** Loại xe của một mẫu (mã lạ → xe đạp). */
 export const vehicleKindOf = (code: VehicleCode): VehicleKind => VEHICLES[code]?.kind ?? "bicycle";
+
+/** Vị trí và trạng thái hiển thị nhân vật khi ngồi xe: ô tô kín mui ẩn người lái, xe mui trần hiện đúng ghế lái. */
+export function vehicleRiderSeat(code: VehicleCode) {
+  const open = MODELS[code]?.openSeat;
+  if (open) return { x: open[0], y: open[1], z: open[2], visible: true };
+  const kind = vehicleKindOf(code);
+  const r = VEHICLE_RIDER[kind];
+  return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
+}
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
 const MAX_STEER = 0.5;
@@ -286,10 +305,16 @@ const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [numb
 const steerQ = new THREE.Quaternion();
 const steerAxisV = new THREE.Vector3();
 /** Vị trí tay nắm (side 1 = trái, -1 = phải) theo toạ độ xe, đã xoay theo góc lái hiện tại. */
-export function vehicleGrip(kind: VehicleKind, side: 1 | -1, steer: number, speed: number, out: THREE.Vector3) {
+export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, speed: number, out: THREE.Vector3) {
+  const wg = MODELS[code]?.wheelGrip;
+  if (wg) {
+    out.set(wg[0] + wg[1] * side, wg[2], wg[3]);
+    return out;
+  }
+  const kind = vehicleKindOf(code);
   const { grip, pivot } = GRIPS[kind];
   out.set(grip[0] * side, grip[1], grip[2]);
-  const axis = MODELS[kind]?.steerAxis;
+  const axis = MODELS[code]?.steerAxis ?? MODELS[kind]?.steerAxis;
   if (pivot && axis) {
     steerQ.setFromAxisAngle(steerAxisV.set(...axis).normalize(), steerAngle(steer, speed));
     out.sub(steerAxisV.set(...pivot)).applyQuaternion(steerQ).add(steerAxisV.set(...pivot));

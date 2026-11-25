@@ -97,7 +97,7 @@ function lightForHour(hour: number) {
 
 /** Tải model GLB Polyfork dùng trực tiếp theo kích thước mét thật (Seafront Litter Bin, Promenade Bench). */
 function PolyforkLabProp({ url, position, rotationY = 0 }: { url: string; position: [number, number, number]; rotationY?: number }) {
-  const { scene } = useGLTF(url, false, false);
+  const { scene } = useGLTF(url, false, true);
   const model = useMemo(() => scene.clone(true), [scene]);
   return (
     <group position={position} rotation-y={rotationY}>

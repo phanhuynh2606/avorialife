@@ -32,6 +32,10 @@ export const HANOI_MODELS = {
   polyfork_moped: "/models/polyfork/delivery-moped.glb",
   polyfork_litter_bin: "/models/polyfork/seafront-litter-bin.glb",
   polyfork_promenade_bench: "/models/polyfork/promenade-bench.glb",
+  polyfork_corner_shophouse: "/models/polyfork/corner-shophouse.glb",
+  polyfork_three_storey_shophouse: "/models/polyfork/three-storey-shophouse.glb",
+  polyfork_apartment_block: "/models/polyfork/apartment-block.glb",
+  polyfork_restaurant_cafe: "/models/polyfork/modern-restaurant-cafe.glb",
 } as const;
 
 export const FARM_ANIMAL_MODELS = {

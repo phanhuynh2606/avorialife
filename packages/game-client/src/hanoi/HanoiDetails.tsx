@@ -6,7 +6,7 @@ import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
-import { memo, Suspense, useEffect, useMemo, useState } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildThapButGeometry } from "./thap-but";
 import { HanoiStreetLife } from "./HanoiStreetLife";
@@ -1021,83 +1021,174 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
   );
 });
 
-/** Điểm nhấn vòng ngoài & xe máy đỗ vỉa hè từ Polyfork (giữ đúng kích thước mét thật, chừa sạch lối đi & NPC). */
-function PolyforkModel({
+type PolyforkPose = readonly [x: number, y: number, z: number, rotY: number];
+
+interface PolyforkPart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+  localMatrix: THREE.Matrix4;
+}
+
+/** Vẽ hàng loạt bản sao 1 model Polyfork bằng InstancedMesh (1 draw call / mesh part), bật MeshoptDecoder nội bộ. */
+const InstancedPolyfork = memo(function InstancedPolyfork({
   url,
-  position,
-  rotationY = 0,
+  instances,
   hideNodes,
 }: {
   url: string;
-  position: [number, number, number];
-  rotationY?: number;
+  instances: readonly PolyforkPose[];
   hideNodes?: readonly string[];
 }) {
-  const { scene } = useGLTF(url, false, false);
-  const model = useMemo(() => {
-    const clone = scene.clone(true);
-    clone.traverse((o) => {
-      if (hideNodes?.includes(o.name)) o.visible = false;
-      if (o instanceof THREE.Mesh) o.userData.camBlock = true;
+  const { scene } = useGLTF(url, false, true);
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const parts = useMemo<PolyforkPart[]>(() => {
+    scene.updateMatrixWorld(true);
+    const rootInv = scene.matrixWorld.clone().invert();
+    const skip = hideNodes ? new Set(hideNodes) : null;
+    const isHidden = (obj: THREE.Object3D): boolean => {
+      if (!skip) return false;
+      for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
+        if (skip.has(cur.name)) return true;
+      }
+      return false;
+    };
+    const out: PolyforkPart[] = [];
+    scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && !isHidden(o)) {
+        out.push({
+          geometry: o.geometry,
+          material: o.material,
+          localMatrix: rootInv.clone().multiply(o.matrixWorld),
+        });
+      }
     });
-    return clone;
+    return out;
   }, [scene, hideNodes]);
+
+  useLayoutEffect(() => {
+    const world = new THREE.Matrix4();
+    const pose = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const one = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    parts.forEach((part, partIdx) => {
+      const mesh = refs.current[partIdx];
+      if (!mesh) return;
+      mesh.userData.camBlock = true;
+      instances.forEach(([x, y, z, rotY], i) => {
+        pose.compose(pos.set(x, y, z), quat.setFromAxisAngle(up, rotY), one);
+        world.multiplyMatrices(pose, part.localMatrix);
+        mesh.setMatrixAt(i, world);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    });
+  }, [parts, instances]);
+
+  if (!instances.length) return null;
   return (
-    <group position={position} rotation-y={rotationY}>
-      <primitive object={model} dispose={null} />
-    </group>
+    <>
+      {parts.map((part, i) => (
+        <instancedMesh
+          key={i}
+          ref={(m) => {
+            refs.current[i] = m;
+          }}
+          args={[part.geometry, part.material, instances.length]}
+          dispose={null}
+          castShadow
+          receiveShadow
+          frustumCulled={false}
+        />
+      ))}
+    </>
   );
-}
+});
 
 const WALKUP_HIDE = ["fire-escape", "fire-escape-iron", "drop-ladder", "drop-ladder-iron"] as const;
+
+// Vị trí đã kiểm chứng hình học trên HANOI_MAP: không đè nhà OSM, không lấn lòng đường/mặt hồ, chừa sạch NPC & lối đi.
+const POLYFORK_MOPEDS: readonly PolyforkPose[] = [
+  [-114, HANOI_SURFACE.sidewalk, 122.4, 1.4],
+  [-74, HANOI_SURFACE.sidewalk, 114.8, -1.6],
+  [268.5, HANOI_SURFACE.sidewalk, 244.5, -0.35],
+  [221, HANOI_SURFACE.sidewalk, 328.5, 1.36],
+  [348, HANOI_SURFACE.sidewalk, 145, -1.4],
+  [-27, HANOI_SURFACE.sidewalk, 349, -0.31],
+];
+
+const POLYFORK_BINS: readonly PolyforkPose[] = [
+  [-107, HANOI_SURFACE.sidewalk, 121.5, 0.2],
+  [-118, HANOI_SURFACE.sidewalk, 123.5, 0.1],
+  [-92, HANOI_SURFACE.sidewalk, 118, 0.2],
+  [48, HANOI_SURFACE.footway, -14, 1.5],
+  [51.5, HANOI_SURFACE.footway, 38, 1.4],
+  [116, HANOI_SURFACE.footway, 246, 0],
+  [192, HANOI_SURFACE.footway, 256, -0.3],
+  [238, HANOI_SURFACE.footway, 168, -1.6],
+];
+
+const POLYFORK_BENCHES: readonly PolyforkPose[] = [
+  [148, HANOI_SURFACE.footway, 252, 0.1],
+  [184, HANOI_SURFACE.footway, 266, -0.25],
+  [388.5, HANOI_SURFACE.greenery, 69.5, 0.25],
+  [388.5, HANOI_SURFACE.greenery, 106.5, -0.25],
+];
+
+// Vòng ngoài Khu 4 & Khu 5 (Tràng Tiền – Lý Thái Tổ – Ngô Quyền – Lê Thạch – Đinh Lễ – Hàng Bài):
+// vẽ bằng InstancedMesh để đường chân trời đầy đặn mà giữ draw calls gọn.
+const POLYFORK_FRENCH_VILLAS: readonly PolyforkPose[] = [
+  [375, HANOI_SURFACE.ground, 130, 2.99],
+  [275, HANOI_SURFACE.ground, 125, -1.73],
+  [440, HANOI_SURFACE.ground, 290, 1.28],
+];
+
+const POLYFORK_WALKUPS: readonly PolyforkPose[] = [
+  [465, HANOI_SURFACE.ground, 220, 1.28],
+  [500, HANOI_SURFACE.ground, 10, -1.28],
+  [500, HANOI_SURFACE.ground, -95, -0.09],
+];
+
+const POLYFORK_APARTMENTS: readonly PolyforkPose[] = [
+  [465, HANOI_SURFACE.ground, 370, -0.29],
+  [395, HANOI_SURFACE.ground, 415, 1.46],
+  [225, HANOI_SURFACE.ground, 415, -1.78],
+  [470, HANOI_SURFACE.ground, 160, 1.32],
+];
+
+const POLYFORK_RESTAURANTS: readonly PolyforkPose[] = [
+  [455, HANOI_SURFACE.ground, 250, 1.28],
+  [345, HANOI_SURFACE.ground, 255, -0.35],
+  [450, HANOI_SURFACE.ground, 155, 2.99],
+];
+
+const POLYFORK_CORNER_SHOPS: readonly PolyforkPose[] = [
+  [430, HANOI_SURFACE.ground, 410, -1.86],
+  [390, HANOI_SURFACE.ground, 285, -0.35],
+  [475, HANOI_SURFACE.ground, -90, 0.08],
+  [260, HANOI_SURFACE.ground, 220, -1.7],
+];
+
+const POLYFORK_THREE_STOREY_SHOPS: readonly PolyforkPose[] = [
+  [435, HANOI_SURFACE.ground, 275, 1.28],
+  [440, HANOI_SURFACE.ground, 255, 1.28],
+  [385, HANOI_SURFACE.ground, 265, -0.35],
+  [285, HANOI_SURFACE.ground, 160, -1.73],
+];
 
 const PolyforkCityAccents = memo(function PolyforkCityAccents() {
   return (
     <>
-      {/* Xe máy Cub đỗ gọn sát mép vỉa hè các khu (cách NPC & lối đi ≥ 3 m) */}
-      {(
-        [
-          [-114, HANOI_SURFACE.sidewalk, 122.4, 1.4],
-          [-74, HANOI_SURFACE.sidewalk, 114.8, -1.6],
-          [268, HANOI_SURFACE.sidewalk, 245, 0.2],
-          [222, HANOI_SURFACE.sidewalk, 336, 1.7],
-          [348, HANOI_SURFACE.sidewalk, 145, -1.4],
-          [-26, HANOI_SURFACE.sidewalk, 344, 0.3],
-        ] as const
-      ).map(([x, y, z, rot], i) => (
-        <PolyforkModel key={`moped-${i}`} url={HANOI_MODELS.polyfork_moped} position={[x, y, z]} rotationY={rot} />
-      ))}
-      {/* Thùng rác ven Hồ Gươm & vỉa hè phố (Seafront Litter Bin — Polyfork) */}
-      {(
-        [
-          [-107, HANOI_SURFACE.sidewalk, 121.5, 0.2],
-          [-118, HANOI_SURFACE.sidewalk, 123.5, 0.1],
-          [-92, HANOI_SURFACE.sidewalk, 118, 0.2],
-          [48, HANOI_SURFACE.footway, -14, 1.5],
-          [53, HANOI_SURFACE.footway, 38, 1.4],
-          [116, HANOI_SURFACE.footway, 246, 0],
-          [192, HANOI_SURFACE.footway, 256, -0.3],
-          [238, HANOI_SURFACE.footway, 168, -1.6],
-        ] as const
-      ).map(([x, y, z, rot], i) => (
-        <PolyforkModel key={`bin-${i}`} url={HANOI_MODELS.polyfork_litter_bin} position={[x, y, z]} rotationY={rot} />
-      ))}
-      {/* Ghế băng đôi công viên Bờ Nam & Vườn hoa Lý Thái Tổ (Back-to-Back Promenade Bench — Polyfork) */}
-      {(
-        [
-          [148, HANOI_SURFACE.footway, 252, 0.1],
-          [184, HANOI_SURFACE.footway, 266, -0.25],
-          [392, HANOI_SURFACE.greenery, 72, 0],
-          [392, HANOI_SURFACE.greenery, 102, 0],
-        ] as const
-      ).map(([x, y, z, rot], i) => (
-        <PolyforkModel key={`pbench-${i}`} url={HANOI_MODELS.polyfork_promenade_bench} position={[x, y, z]} rotationY={rot} />
-      ))}
-      {/* Biệt thự Pháp cổ & nhà tập thể cao tầng vòng ngoài (Khu Đông Lý Thái Tổ & Khu Nam Tràng Tiền) */}
-      <PolyforkModel url={HANOI_MODELS.polyfork_french_villa} position={[446, HANOI_SURFACE.ground, 125]} rotationY={-Math.PI / 2} />
-      <PolyforkModel url={HANOI_MODELS.polyfork_french_villa} position={[332, HANOI_SURFACE.ground, 366]} rotationY={Math.PI} />
-      <PolyforkModel url={HANOI_MODELS.polyfork_walkup} position={[472, HANOI_SURFACE.ground, 225]} rotationY={-Math.PI / 2} hideNodes={WALKUP_HIDE} />
-      <PolyforkModel url={HANOI_MODELS.polyfork_walkup} position={[470, HANOI_SURFACE.ground, -65]} rotationY={-Math.PI / 2} hideNodes={WALKUP_HIDE} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_moped} instances={POLYFORK_MOPEDS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_litter_bin} instances={POLYFORK_BINS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_promenade_bench} instances={POLYFORK_BENCHES} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_french_villa} instances={POLYFORK_FRENCH_VILLAS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_walkup} instances={POLYFORK_WALKUPS} hideNodes={WALKUP_HIDE} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_apartment_block} instances={POLYFORK_APARTMENTS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_restaurant_cafe} instances={POLYFORK_RESTAURANTS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_corner_shophouse} instances={POLYFORK_CORNER_SHOPS} />
+      <InstancedPolyfork url={HANOI_MODELS.polyfork_three_storey_shophouse} instances={POLYFORK_THREE_STOREY_SHOPS} />
     </>
   );
 });

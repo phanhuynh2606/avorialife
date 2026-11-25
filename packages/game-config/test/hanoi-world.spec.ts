@@ -141,4 +141,18 @@ describe("Hanoi main city", () => {
       expect(isWalkable(backWall), `${store.id} back wall blocked`).toBe(false);
     }
   });
+  it("routes vehicles along carriageways instead of cutting through lakeside park footpaths", () => {
+    // Ngã tư Lê Thái Tổ × Hàng Khay (góc Tây Nam Hồ Gươm) -> Khu Trò Chơi / Bờ Đông
+    const from = toHanoiWorld({ x: 60, y: 234 });
+    const to = POIS.find((p) => p.code === "khu_tro_choi")!.at;
+    const driveRoute = findCityRoute(from, to, true);
+    expect(driveRoute.length).toBeGreaterThan(2);
+    for (let i = 1; i < driveRoute.length; i++)
+      expect(isPathWalkable(driveRoute[i - 1]!, driveRoute[i]!)).toBe(true);
+    // Các đoạn giữa hành trình (bỏ 2 đoạn đầu/cuối nối lề đường vào đích) phải bám đường xe chạy, không chui qua lối đi bộ công viên
+    const mid = driveRoute.slice(2, -2);
+    expect(mid.length).toBeGreaterThan(0);
+    const roadPoints = mid.filter((p) => hanoiSurfaceAt(fromHanoiWorld(p)) === "road").length;
+    expect(roadPoints / mid.length).toBeGreaterThan(0.8);
+  });
 });

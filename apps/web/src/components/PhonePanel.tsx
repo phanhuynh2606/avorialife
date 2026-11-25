@@ -123,6 +123,7 @@ export function PhonePanel({
     x: initialPos.x,
     y: initialPos.y,
     heading: 0,
+    riding: false,
   });
 
   const pagerRef = useRef<HTMLDivElement>(null);
@@ -142,7 +143,7 @@ export function PhonePanel({
     if (!bridge) return;
     return bridge.onEvent((ev) => {
       if (ev.type === "cityMove") {
-        setPos({ x: ev.x, y: ev.y, heading: ev.heading });
+        setPos({ x: ev.x, y: ev.y, heading: ev.heading, riding: !!ev.riding });
       }
     });
   }, [bridge]);
@@ -175,16 +176,17 @@ export function PhonePanel({
 
   const posKeyX = Math.round(pos.x);
   const posKeyY = Math.round(pos.y);
+  const driving = pos.riding;
 
   const route = useMemo(() => {
     if (!target || screen !== "map") return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at);
-  }, [target, screen, posKeyX, posKeyY]);
+    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at, driving);
+  }, [target, screen, posKeyX, posKeyY, driving]);
 
   const previewRoute = useMemo(() => {
     if (screen !== "map") return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at);
-  }, [screen, selected, posKeyX, posKeyY]);
+    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
+  }, [screen, selected, posKeyX, posKeyY, driving]);
 
   const nearbyList = useMemo(
     () => [...POIS].sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
