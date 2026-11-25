@@ -1,4 +1,6 @@
 import { randomInt } from "node:crypto";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { MINIGAMES, type BotLevel } from "@avoria/domain";
 import type { MinigameCode } from "@avoria/game-config";
@@ -27,7 +29,8 @@ export function createBotPool(size: number): BotRunner {
   let seq = 0;
   let next = 0;
   // Chạy dev bằng tsx thì file là .ts, cần nạp tsx trong luồng phụ
-  const execArgv = __filename.endsWith(".ts") ? ["--import", "tsx"] : [];
+  // tìm tsx theo vị trí file này chứ không theo cwd (chạy test từ gốc repo không có tsx)
+  const execArgv = __filename.endsWith(".ts") ? ["--import", pathToFileURL(createRequire(__filename).resolve("tsx")).href] : [];
   const spawn = (slot: number): Worker => {
     const w = new Worker(__filename, { execArgv });
     w.unref();
