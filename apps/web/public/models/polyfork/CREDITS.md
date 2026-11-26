@@ -10,3 +10,5 @@
 - Apartment Block by Polyfork (https://polyfork.dev/asset/apartment-block-6445af), CC BY 4.0
 - Corner Restaurant Unit by Polyfork (https://polyfork.dev/asset/corner-restaurant-unit-d85304), CC BY 4.0
 - Hotel Casino kit by Polyfork (https://polyfork.dev/kit/casino-3dd029): Table Game Pendant Lamp, Table Game Chair, Hanging Pit Sign (label blank), Crystal Chandelier (one tier), Gilded Urn Palm, Velvet Rope Stanchion — casino-*.glb, CC BY 4.0 / Polyfork licence (commercial use, no attribution required)
+- Paper Lantern by Polyfork (https://polyfork.dev/asset/paper-lantern-3387e9), CC BY 4.0
+- Backyard Doghouse by Polyfork (https://polyfork.dev/asset/backyard-doghouse-50a492), CC BY 4.0
