@@ -52,6 +52,13 @@ def without_parallel_sidewalk(line, street_tree):
                   key=lambda part: (-part.length, line.project(Point(part.coords[0]))))
 
 
+def has_no_houses_alongside(line, houses):
+    """Có nhà ở bất kỳ bên nào trong 8 m thì phần ngõ đó có phục vụ nhà."""
+    nearby = houses.query(line, predicate="dwithin", distance=8)
+    covered = unary_union([line.intersection(houses.geometries[int(i)].buffer(8)) for i in nearby])
+    return covered.length <= line.length * 0.3 + 1e-9
+
+
 def turns_cleanly(segments):
     turns = list(zip(segments, segments[1:]))
     if any(not -0.50001 <= alignment(a, b) <= PARALLEL for a, b in turns):
@@ -219,16 +226,16 @@ def revise_alleys(data, footprint, road_width, trim_only=False):
                 dependencies.setdefault(i, []).append((door, ids))
         connected_doors.append(connected)
 
-    def leaves_access(i, replacement, keep_mouths=True):
+    def leaves_access(i, replacement, keep_mouths=True, removing=frozenset()):
         doors_ok = all((replacement is not None and reaches(door, replacement))
-                       or any(j != i and j in network and reaches(door, network[j]) for j in old_ids)
+                       or any(j != i and j not in removing and j in network and reaches(door, network[j]) for j in old_ids)
                        for door, old_ids in dependencies.get(i, []))
         if not doors_ok:
             return False
         for other, point, links in junctions.get(i, []):
-            if other in current and current[other].distance(point) < 0.1 and not (
+            if other not in removing and other in current and current[other].distance(point) < 0.1 and not (
                     (replacement is not None and replacement.distance(point) <= 2.5)
-                    or any(j != i and j in network and network[j].distance(point) <= 2.5 for j in links)):
+                    or any(j != i and j not in removing and j in network and network[j].distance(point) <= 2.5 for j in links)):
                 return False
         if replacement is not None and keep_mouths:
             for point in attached.get(i, []):
@@ -349,6 +356,7 @@ def revise_alleys(data, footprint, road_width, trim_only=False):
 
     if trim_only:
         trim_parallel_sidewalks(current, network, streets, leaves_access)
+        drop_empty_alleys(current, network, STRtree(house_shapes), leaves_access)
 
     # Một đầu chạm bất kỳ đoạn trong mạng, kể cả đầu ngõ cha chạm vào thân ngõ khác.
     connected = set(fixed_lines)
@@ -415,6 +423,34 @@ def trim_parallel_sidewalks(current, network, streets, leaves_access):
                 print("drop sidewalk", i, round(line.length, 2), "m")
             else:
                 print("keep sidewalk for access", i)
+
+
+def drop_empty_alleys(current, network, houses, leaves_access):
+    empty = [i for i, line in current.items() if has_no_houses_alongside(line, houses)]
+    # Kiểm tra cả nhóm để hai ngõ trống nối với nhau không tự giữ lại nhau.
+    removing = set(empty)
+    while removing:
+        safe = {i for i in removing if leaves_access(i, None, removing=removing)}
+        if safe == removing:
+            break
+        removing = safe
+    for i in empty:
+        if i in removing:
+            print("drop alley without houses", i, round(current[i].length, 2), "m")
+            del current[i], network[i]
+    empty = [i for i in empty if i in current]
+    while empty:
+        kept = []
+        for i in empty:
+            if leaves_access(i, None):
+                print("drop alley without houses", i, round(current[i].length, 2), "m")
+                del current[i], network[i]
+            else:
+                kept.append(i)
+        if kept == empty:
+            print("keep alley without houses for access", kept)
+            break
+        empty = kept
 
 
 def cut_fill_fronts(houses, shapes, original, current, alleys, road_width):

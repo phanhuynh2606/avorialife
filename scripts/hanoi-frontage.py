@@ -15,7 +15,8 @@ Chỉ lấp lòng khu trống trên bản đồ có sẵn:
 Nắn ngõ đã duyệt, giữ lại nhà có sẵn, chỉ lấp thêm vùng ngõ được giải phóng:
   git show 3cab6f9:packages/game-config/src/hanoi-map.ts > alley-base.ts
   python scripts/hanoi-frontage.py fill packages/game-config/src/hanoi-map.ts fill-reserved.json --osm raw.json --revise-alleys-from alley-base.ts
-Sau bước nắn, lấy bản 55d82ac làm alley-base.ts rồi chạy lại lệnh trên với --trim-sidewalks.
+Sau bước cắt vỉa hè, lấy bản a4792b7 làm alley-base.ts rồi chạy lại lệnh trên với --trim-sidewalks
+để bỏ ngõ không phục vụ nhà, trừ khi cần giữ lối vào.
 
 Khi bắt đầu từ bản đồ trước khi có ngõ OSM, thêm
 `--append-alleys packages/game-config/src/hanoi-map.ts --reserved fill-reserved.json`

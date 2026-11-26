@@ -34,13 +34,20 @@ class OsmImportTest(unittest.TestCase):
         self.assertEqual(right["name"], "Ngõ 6 Hàng Bạc")
         self.assertEqual(branch["name"], "Ngách 3 / Ngõ 5 Hàng Bạc")
 
-    def test_alley_turn_filter(self):
-        from hanoi_alleys import legs, turns_cleanly
-        from shapely.geometry import LineString
+    def test_alley_geometry_filters(self):
+        from hanoi_alleys import has_no_houses_alongside, legs, turns_cleanly
+        from shapely.geometry import LineString, box
+        from shapely.strtree import STRtree
 
         self.assertTrue(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5, 5), (0, 5)]))))
         self.assertFalse(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5, 5), (10, 5)]))))
         self.assertFalse(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5.5, 0.1)]))))
+
+        alley = LineString([(0, 0), (100, 0)])
+        self.assertTrue(has_no_houses_alongside(alley, STRtree([box(0, 9, 100, 14)])))
+        self.assertTrue(has_no_houses_alongside(alley, STRtree([box(0, 4, 20, 6)])))
+        self.assertFalse(has_no_houses_alongside(alley, STRtree([box(0, 4, 40, 6)])))
+        self.assertFalse(has_no_houses_alongside(alley, STRtree([box(0, -6, 40, -4)])))
 
     def test_parallel_sidewalk_filter(self):
         from shapely.geometry import LineString
