@@ -245,8 +245,8 @@ export function planHanoiSigns(): Sign[] {
   return out;
 }
 
-// Lưới 3 cột × N hàng, mỗi ô 340×78 px (tỉ lệ ≈ mặt biển 2,2×0,5 m) để chữ không méo; ~80 tên chỉ cao ~2100 px
-const COLS = 3,
+// Bốn cột giữ atlas biển phố và biển ngõ dưới 4.096 px trên bản đồ Hoàn Kiếm.
+const COLS = 4,
   CW = 340,
   RH = 78;
 
