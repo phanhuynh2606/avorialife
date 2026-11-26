@@ -528,6 +528,7 @@ export default function PlayPage() {
           orderBadge={badges.order}
           mailBadge={badges.mail}
           locationName={interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
+          outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
           onInventory={() => { closeModals(); setInventory(true); }}

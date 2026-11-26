@@ -4,6 +4,7 @@ import { hanoiSurfaceAt } from "@avoria/game-config";
 import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
+import { planHanoiAlleySigns } from "../src/hanoi/alley-signs";
 
 const cases: [string, () => THREE.BufferGeometry, number, number][] = [
   ["buu_dien", () => buildBuuDien(), 20, 32],
@@ -65,5 +66,17 @@ describe("hanoi landmarks", () => {
         expect(hanoiSurfaceAt({ x: p.x + o * cx, y: p.z - o * sz }), `${p.text} offset=${o}`).not.toBe("road");
       }
     }
+  });
+
+  it("đặt biển ở miệng ngõ mở ra phố và bỏ qua đường không có tên", () => {
+    const alley = { id: 2, kind: "ngo", name: "Ngõ 24 Hàng Bạc", line: [{ x: 0, y: 0 }, { x: 0, y: -40 }] };
+    const signs = planHanoiAlleySigns([
+      { id: 1, kind: "secondary", name: "Phố Hàng Bạc", line: [{ x: -30, y: 0 }, { x: 30, y: 0 }] },
+      alley,
+      { ...alley, id: 3, name: undefined, line: [{ x: 20, y: 0 }, { x: 20, y: -40 }] },
+    ]);
+    expect(signs).toHaveLength(1);
+    expect(signs[0]).toMatchObject({ text: alley.name, x: 1.66, z: -8.4 });
+    expect(signs[0]!.yaw).toBeCloseTo(0);
   });
 });

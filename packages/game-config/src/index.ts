@@ -835,6 +835,8 @@ export * from "./hanoi-map";
 export * from "./hanoi-layout";
 export * from "./hanoi-bridge";
 export * from "./hanoi-roads";
+export * from "./hanoi-districts";
+export * from "./hanoi-road-names";
 export { createHanoiWalk, HANOI_START, HANOI_LAKE } from "./hanoi-walk";
 export {
   WORLD_CONFIG,

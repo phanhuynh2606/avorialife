@@ -8,7 +8,10 @@ import type { ChatMessageEvent } from "@avoria/contracts";
 import {
   CHAT_PROTOCOL_MAX_LENGTH,
   EMOTES,
+  fromHanoiWorld,
+  hanoiRoadNameAt,
   type EmoteCode,
+  type Point,
 } from "@avoria/game-config";
 import type { GameBridge, Quality } from "@avoria/game-client";
 import { AlertDialog, GamePanel, Segmented } from "./ui";
@@ -140,6 +143,7 @@ export function Hud({
   orderBadge,
   mailBadge,
   locationName = "Vườn nhà",
+  outdoorPosition,
   visiting,
   onGoHome,
   chat,
@@ -175,6 +179,7 @@ export function Hud({
   orderBadge?: number;
   mailBadge?: number;
   locationName?: string;
+  outdoorPosition?: Point;
   visiting?: { username: string; displayName: string; level: number } | null;
   onGoHome?: () => void;
   chat?: HudChatProps;
@@ -199,6 +204,17 @@ export function Hud({
     bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
   }, [bridge, renderer, prefs.quality, prefs.camSpeed, prefs.invertY]);
   const [fps, setFps] = useState(0);
+  const [streetName, setStreetName] = useState<string>();
+  const outdoorX = outdoorPosition?.x;
+  const outdoorY = outdoorPosition?.y;
+  useEffect(() => {
+    if (outdoorX === undefined || outdoorY === undefined) return;
+    const at = (x: number, y: number) => hanoiRoadNameAt(fromHanoiWorld({ x, y }));
+    setStreetName(at(outdoorX, outdoorY));
+    return bridge.onEvent((ev) => {
+      if (ev.type === "cityMove") setStreetName(at(ev.x, ev.y));
+    });
+  }, [bridge, outdoorX, outdoorY]);
   const [tip, setTip] = useState(0);
   const [tipOn, setTipOn] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
@@ -346,7 +362,7 @@ export function Hud({
                 <Icon.place />{" "}
                 {visiting
                   ? `Vườn của ${visiting.displayName}`
-                  : `${profile.displayName} · ${locationName}`}
+                  : `${profile.displayName} · ${outdoorPosition ? streetName ?? "Hà Nội" : locationName}`}
               </span>
               {visiting && onGoHome && (
                 <button

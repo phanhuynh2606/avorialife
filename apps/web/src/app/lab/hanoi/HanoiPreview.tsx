@@ -5,7 +5,8 @@ import { Canvas } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
 import { HanoiGeometry } from "@avoria/game-client";
-import type { HanoiPlot } from "@avoria/game-config";
+import { createHanoiRoadNames, type HanoiPlot } from "@avoria/game-config";
+import { HanoiStreetLabels } from "../../../components/HanoiStreetLabels";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
@@ -28,7 +29,6 @@ import {
 import {
   createHanoiWalk,
   HANOI_LAKE,
-  HANOI_WALK_BOUNDS,
   type Point,
   type Polygon,
 } from "./hanoi-walk";
@@ -38,7 +38,7 @@ type HanoiMap = {
   bounds: { west: number; south: number; east: number; north: number };
   buildings: Polygon[];
   water: Polygon[];
-  roads: { id: number; line: Point[]; kind: string }[];
+  roads: { id: number; line: Point[]; kind: string; name?: string }[];
   greenery: (Polygon & { kind: string })[];
   plots?: HanoiPlot[];
   context?: HanoiMap;
@@ -135,13 +135,16 @@ function MiniMap({
   route: Point[];
   pinned?: Point;
 }) {
-  const { west, north, east, south } = player ? HANOI_WALK_BOUNDS : map.bounds;
+  const { west, north, east, south } = player
+    ? { west: player.x - 96, north: player.y - 126, east: player.x + 96, south: player.y + 126 }
+    : map.bounds;
   return (
     <svg
       viewBox={`${west} ${north} ${east - west} ${south - north}`}
       aria-label="Mặt bằng Hà Nội từ OpenStreetMap"
     >
       <MapSurface map={map} />
+      {player && <HanoiStreetLabels roads={map.roads} left={west} right={east} top={north} bottom={south} font={5.5} />}
       <line
         x1={THE_HUC.island.x}
         y1={THE_HUC.island.y}
@@ -361,6 +364,8 @@ export default function HanoiPreview() {
       ),
     [map],
   );
+  const roadNameAt = useMemo(() => map && createHanoiRoadNames(map.roads), [map]);
+  const locationName = walking ? roadNameAt?.(player) : undefined;
   const scenery = useMemo(() => {
     if (!map?.context) return map;
     const context = map.context;
@@ -522,7 +527,7 @@ export default function HanoiPreview() {
               pickMode={pickMode}
               onTogglePickMode={() => setPickMode((v) => !v)}
               activePoint={pinned ?? (walking ? player : undefined)}
-              pointLabel={pinned ? "Điểm đã chấm" : "Vị trí đang đứng"}
+              pointLabel={pinned ? "Điểm đã chấm" : locationName ?? "Vị trí đang đứng"}
               onClearPin={pinned ? () => setPinned(undefined) : undefined}
             />
             <div className={styles.actions}>

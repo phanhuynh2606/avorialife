@@ -1,6 +1,6 @@
-import { WORLD_CONFIG } from "@avoria/game-config";
+import { FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG } from "@avoria/game-config";
 
-function clamp(v: number, min: number, max: number) {
+export function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
 
@@ -28,4 +28,56 @@ export function computeViewBox(
       ? WORLD_CONFIG.height / 2 - vh / 2
       : clamp(centerY - vh / 2, -MAP_PAD, WORLD_CONFIG.height + MAP_PAD - vh);
   return { x, y, vw, vh };
+}
+
+export type MapFilter = "all" | "shop" | "rest" | "service";
+/** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
+export const POI_IMAGES: Record<string, string> = Object.fromEntries(
+  // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
+  POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
+);
+
+const SHOP_POIS = new Set([
+  "tram_thu_mua",
+  "tiem_tien_loi",
+  "tiem_hat_giong",
+  "cho_troi",
+  "tiem_may",
+  "tiem_xe_dap",
+  "showroom_oto",
+]);
+const REST_POIS = new Set([
+  "tra_da_ba_tu",
+  "cong_vien",
+  "quan_an_vat",
+  "khu_cau_ca",
+]);
+
+export function poiCategory(code: string): Exclude<MapFilter, "all"> {
+  if (SHOP_POIS.has(code)) return "shop";
+  if (REST_POIS.has(code)) return "rest";
+  return "service";
+}
+
+export function poiPinColor(code: string) {
+  if (code === "cong_xom_vuon" || code.endsWith(":gate")) return "#58c44a";
+  if (code.endsWith(":seeds") || code.endsWith(":produce")) return "#f2a93b";
+  const cat = poiCategory(code);
+  if (cat === "shop") return "#f2a93b";
+  if (cat === "rest") return "#46b6c9";
+  return "#a882eb";
+}
+
+
+/** Icon tròn 2D (sinh bằng GPT Image, `/icons/map/`) cho chỗ không vẽ ảnh công trình: minimap, cây xăng/trạm sạc. */
+export function mapIcon(code: string) {
+  const base = code.split(":").pop()!;
+  const key =
+    base === "gate" || base === HANG_HANH ? "cong_xom_vuon"
+    : base === "seeds" ? "tiem_hat_giong"
+    : base === "produce" ? "tram_thu_mua"
+    : base.startsWith("cay_xang") ? "cay_xang"
+    : base.startsWith("tram_sac") ? "tram_sac"
+    : base;
+  return `/icons/map/${key}.webp`;
 }

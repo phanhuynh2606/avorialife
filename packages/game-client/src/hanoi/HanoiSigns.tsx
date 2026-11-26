@@ -1,7 +1,8 @@
 // Biển tên phố kiểu Hà Nội (xanh, chữ trắng) ở góc giao lộ + bia tên công trình biểu tượng.
 // Toàn bộ chữ vẽ vào 1 atlas canvas, mọi biển gộp 1 geometry → 1 draw call cho chữ, 1 cho cột/khung.
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
@@ -26,6 +27,7 @@ import { hanoiKitLots, KIT_SIGNS } from "./HanoiPropsLayer";
 import { planDistrictSigns } from "./district-signs";
 import { TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
+import { ALLEY_SIGN_RANGE, planHanoiAlleySigns } from "./alley-signs";
 
 /** Bảng tên công trình: tâm bảng 2,5 m trên vỉa hè, 2 chân cao 2,1 m chạm đất. */
 const PLAQUE = { center: 2.5, post: 2.1 } as const;
@@ -47,6 +49,7 @@ interface Sign {
   bg?: string;
   fg?: string;
   vertical?: boolean;
+  alley?: boolean;
 }
 
 const LANDMARK_NAMES: Record<string, string> = {
@@ -66,7 +69,7 @@ const SHOP_COLORS = [
 ];
 
 export function planHanoiSigns(): Sign[] {
-  const out: Sign[] = [];
+  const out: Sign[] = planHanoiAlleySigns(HANOI_MAP.roads);
   const signed = new Set<number>();
   const vehicleRoads = HANOI_MAP.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const roads = vehicleRoads.filter((r) => r.name);
@@ -299,6 +302,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
     const { tex, rows } = atlas(texts);
     const faces: THREE.BufferGeometry[] = [];
     const frame: THREE.BufferGeometry[] = [];
+    const alleys: { x: number; y: number; z: number; faces: THREE.BufferGeometry; post: THREE.BufferGeometry }[] = [];
     const m = new THREE.Matrix4();
     const tint = (g: THREE.BufferGeometry, color: string) => {
       const geo = g.index ? g.toNonIndexed() : g;
@@ -320,6 +324,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
       if (!s.text) continue;
       const row = texts.indexOf(label(s));
       m.makeRotationY(s.yaw).setPosition(s.x, s.y, s.z);
+      const panes: THREE.BufferGeometry[] = [];
       // 2 mặt biển (trước + sau) dùng cùng 1 dòng atlas; mặt sau đã xoay 180° nên giữ nguyên u (lật u = chữ ngược)
       for (const back of s.shop ? [false] : [false, true]) {
         // biển dọc: ô chữ ngang trong atlas dán xoay 90° lên tấm đứng (đọc từ dưới lên như biển dọc phố cổ)
@@ -328,8 +333,19 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
         for (let i = 0; i < uv.count; i++) uv.setXY(i, ...cellUV(row, rows, uv.getX(i), uv.getY(i)));
         if (back) q.rotateY(Math.PI);
         q.translate(0, 0, back ? -0.035 : 0.035).applyMatrix4(m);
-        faces.push(q);
+        panes.push(q);
       }
+      if (s.alley) {
+        const faces = mergeGeometries(panes)!;
+        panes.forEach((pane) => pane.dispose());
+        const postTop = s.y - s.h / 2;
+        const postHeight = postTop - hanoiFootHeight({ x: s.x, y: s.z });
+        const post = new THREE.BoxGeometry(0.07, postHeight, 0.07)
+          .translate(s.x, postTop - postHeight / 2, s.z);
+        alleys.push({ x: s.x, y: s.y, z: s.z, faces, post });
+        continue;
+      }
+      faces.push(...panes);
       frame.push(tint(new THREE.BoxGeometry(s.w + 0.06, s.h + 0.06, 0.06).applyMatrix4(m), s.plaque ? "#3e2f22" : s.shop ? "#e2b84a" : "#e8eef5"));
       if (s.shop) continue; // biển hiệu treo trên mặt tiền, không cần cột
       const post = s.plaque ? PLAQUE.post : 2.75;
@@ -346,21 +362,48 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
     return {
       faces: faces.length ? mergeGeometries(faces) : null,
       frame: frame.length ? mergeGeometries(frame) : null,
+      alleys,
+      signsMaterial: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: "#ffffff", emissiveMap: tex }),
+      postsMaterial: new THREE.MeshStandardMaterial({ color: "#5d6168", roughness: 0.7 }),
       tex,
     };
   }, []);
+  built.signsMaterial.emissiveIntensity = 0.12 + glow * 0.7;
+  const alleyGroup = useRef<THREE.Group>(null);
+  const localCamera = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    const group = alleyGroup.current;
+    if (!group) return;
+    group.worldToLocal(camera.getWorldPosition(localCamera));
+    built.alleys.forEach(({ x, y, z }, i) => {
+      const distanceSquared = (localCamera.x - x) ** 2 + (localCamera.y - y) ** 2 + (localCamera.z - z) ** 2;
+      group.children[i]!.visible = distanceSquared <= ALLEY_SIGN_RANGE ** 2;
+    });
+  });
   useDispose(built, () => {
       built.faces?.dispose();
       built.frame?.dispose();
+    built.alleys.forEach(({ faces, post }) => {
+      faces.dispose();
+      post.dispose();
+    });
+    built.signsMaterial.dispose();
+    built.postsMaterial.dispose();
       built.tex.dispose();
     });
   return (
     <group name="signs" userData={{ hanoiLayer: "signs" }}>
       {built.faces && (
-        <mesh geometry={built.faces}>
-          <meshStandardMaterial map={built.tex} roughness={0.6} emissive="#ffffff" emissiveMap={built.tex} emissiveIntensity={0.12 + glow * 0.7} />
-        </mesh>
+        <mesh geometry={built.faces} material={built.signsMaterial} />
       )}
+      <group ref={alleyGroup} name="alley signs" userData={{ hanoiLayer: "alley signs" }}>
+        {built.alleys.map(({ x, z, faces, post }) => (
+          <group key={`${x}:${z}`} visible={false}>
+            <mesh geometry={faces} material={built.signsMaterial} />
+            <mesh geometry={post} material={built.postsMaterial} />
+          </group>
+        ))}
+      </group>
       {built.frame && (
         <mesh geometry={built.frame} castShadow>
           <meshStandardMaterial vertexColors roughness={0.7} />
