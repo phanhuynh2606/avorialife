@@ -12,6 +12,7 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
+  basePresetOf,
   getGameDayStart,
   getRequiredXpForLevel,
   isDirty,
@@ -136,9 +137,10 @@ export class CharacterService {
       const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
       const first = !c.appearanceSetAt;
       const switching = !first && c.preset !== look.preset;
-      const currentGender = !first ? cfg.presets[c.preset]?.gender : undefined;
-      if (currentGender && def.gender !== currentGender)
-        throw new BadRequestException("Trang phục này không dành cho giới tính nhân vật của bạn");
+      if (first && def.basePreset)
+        throw new BadRequestException("Vui lòng chọn nhân vật cơ bản khi khởi tạo");
+      if (!first && basePresetOf(cfg, look.preset) !== basePresetOf(cfg, c.preset))
+        throw new BadRequestException("Trang phục này không dành cho nhân vật của bạn");
       if (c.preset !== look.preset || first) {
         if (!def.enabled) throw new BadRequestException(`${def.name} hiện không mở`);
         if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
@@ -173,9 +175,8 @@ export class CharacterService {
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
       const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
-      const currentGender = c.appearanceSetAt ? cfg.presets[c.preset]?.gender : undefined;
-      if (currentGender && def.gender !== currentGender)
-        throw new BadRequestException("Trang phục này không dành cho giới tính nhân vật của bạn");
+      if (c.appearanceSetAt && basePresetOf(cfg, preset) !== basePresetOf(cfg, c.preset))
+        throw new BadRequestException("Trang phục này không dành cho nhân vật của bạn");
       if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
       if (await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset } } }))
         throw new ConflictException(`Bạn đã có ${def.name} rồi`);

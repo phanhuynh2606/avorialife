@@ -13,7 +13,8 @@ Người chơi **chọn 1 nhân vật dựng sẵn** (không còn tóc/áo/quầ
 
 | File | Vai trò |
 |---|---|
-| `apps/web/public/models/characters/<code>.glb` | Nhân vật runtime: mesh + xương, **không** động tác. `<code>` khớp `^[a-z0-9_]{1,32}$` (vd. `male_01`, `female_02`). |
+| `apps/web/public/models/characters/<code>.glb` | Nhân vật gốc runtime: mesh + xương, **không** động tác. `<code>` khớp `^[a-z0-9_]{1,32}$` (vd. `male_01`, `female_02`). |
+| `apps/web/public/models/outfits/<code>.glb` | Trang phục Tiệm May (có `basePreset` trong `characters.ts`, vd. `male_01_aodai`, `female_01_aodai`): tách riêng khỏi nhân vật gốc và khóa theo đúng nhân vật gốc. |
 | `apps/web/public/models/characters/<code>_mask.png` | Mask đổi màu (tuỳ chọn), cùng UV với texture gốc: **R = áo, G = quần, B = tóc**, đen = giữ màu gốc. |
 | `apps/web/public/models/characters/anims.glb` | Kho động tác dùng chung (chỉ xương + clip), mọi nhân vật dùng chung. |
 | `apps/web/src/assests/models/anim/*.fbx` | Động tác Mixamo gốc để retarget (digging, driving, hai_khe, jumping, nho_co, pick_fruit, planting, run, walk, watering, waving). |

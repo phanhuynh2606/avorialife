@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { CharacterLook } from "@avoria/contracts";
-import { CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
+import { basePresetOf, CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
 import { AuthShell } from "../../components/AuthShell";
 import { api, refreshSession } from "../../lib/api";
 
@@ -49,11 +49,12 @@ export default function CreatePage() {
     if (p.priceXu > 0 && !owned.has(code)) return `${p.priceXu.toLocaleString("vi-VN")} Xu`;
     return null;
   };
-  // Màn tạo nhân vật lần đầu chỉ hiện bộ khởi đầu miễn phí (đồ bán ở Tiệm May chỉ hiện khi vào Tiệm May / đổi nhân vật)
+  // Lần đầu chỉ hiện nhân vật gốc miễn phí; về sau chỉ hiện đúng nhân vật gốc + các bộ trang phục của nhân vật đó
+  const myBase = me?.character?.appearanceSetAt ? basePresetOf(cfg, me.character.preset) : undefined;
   const list = Object.entries(cfg.presets).filter(([code, p]) =>
     first
-      ? p.enabled && p.priceXu === 0 && p.unlockLevel <= 1
-      : p.enabled || code === me?.character?.preset,
+      ? p.enabled && !p.basePreset && p.priceXu === 0 && p.unlockLevel <= 1
+      : (!myBase || basePresetOf(cfg, code) === myBase) && (p.enabled || code === me?.character?.preset),
   );
 
   function pick(code: string) {

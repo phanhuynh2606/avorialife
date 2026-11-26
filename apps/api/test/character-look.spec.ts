@@ -33,48 +33,51 @@ describe("chọn nhân vật", () => {
   });
 
   it("nhân vật không đổi màu được thì bỏ màu gửi lên, dùng màu mặc định", async () => {
-    const { svc } = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
+    const cfg = structuredClone(CHARACTERS_CONFIG);
+    cfg.presets.male_02!.enabled = true;
+    const { svc } = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
     const look = await svc.setLook("p", { preset: "male_02", colors: red });
-    expect(look.colors).toEqual(CHARACTERS_CONFIG.presets.male_02!.defaultColors);
+    expect(look.colors).toEqual(cfg.presets.male_02!.defaultColors);
   });
 
   it("nhân vật tính phí chưa mua thì không chọn được", async () => {
-    const cfg = structuredClone(CHARACTERS_CONFIG);
-    cfg.presets.male_02!.priceXu = 5000;
-    const { svc } = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null });
-    await expect(svc.setLook("p", { preset: "male_02", colors: red })).rejects.toThrow("chưa mua");
+    const { svc } = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 6);
+    await expect(svc.setLook("p", { preset: "male_01_aodai", colors: red })).rejects.toThrow("chưa mua");
   });
 
-  it("lần đầu tạo nhân vật chọn được giới tính khác mặc định; sau đó khóa theo giới tính", async () => {
+  it("lần đầu tạo nhân vật chọn được nhân vật gốc bất kỳ; sau đó chỉ mặc được đồ của đúng nhân vật gốc", async () => {
     const first = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
     await expect(first.svc.setLook("p", { preset: "female_01", colors: red })).resolves.toMatchObject({ preset: "female_01" });
+    await expect(first.svc.setLook("p", { preset: "female_01_aodai", colors: red })).rejects.toThrow("nhân vật cơ bản");
 
-    const locked = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
-    await expect(locked.svc.setLook("p", { preset: "female_01", colors: red })).rejects.toThrow("giới tính");
+    // female_02 không thể mặc hoặc mua đồ của female_01 (female_01_aodai)
+    const f2 = setup(CHARACTERS_CONFIG, { preset: "female_02", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
+    await expect(f2.svc.setLook("p", { preset: "female_01_aodai", colors: red })).rejects.toThrow("không dành cho nhân vật");
+    await expect(f2.svc.buyPreset("p", "female_01_aodai")).rejects.toThrow("không dành cho nhân vật");
 
-    const cfg = structuredClone(CHARACTERS_CONFIG);
-    cfg.presets.female_02!.priceXu = 1200;
-    const buyLocked = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
-    await expect(buyLocked.svc.buyPreset("p", "female_02")).rejects.toThrow("giới tính");
+    // female_01 đang mặc áo dài vẫn đổi về đồ gốc female_01 được
+    const f1Back = setup(CHARACTERS_CONFIG, { preset: "female_01_aodai", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
+    await expect(f1Back.svc.setLook("p", { preset: "female_01", colors: red })).resolves.toMatchObject({ preset: "female_01" });
   });
 
   it("đổi nhân vật trong thời gian chờ thì bị chặn", async () => {
     const cfg = structuredClone(CHARACTERS_CONFIG);
     cfg.change.cooldownSec = 3600;
     const now = new Date();
-    const { svc } = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: now, presetChangedAt: new Date(now.getTime() - 60_000) });
-    await expect(svc.setLook("p", { preset: "male_02", colors: red }, now)).rejects.toThrow("59 phút");
+    const { tx, svc } = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: now, presetChangedAt: new Date(now.getTime() - 60_000) }, 6);
+    tx.playerPreset.findUnique.mockResolvedValue({ playerId: "p", preset: "male_01_aodai" });
+    await expect(svc.setLook("p", { preset: "male_01_aodai", colors: red }, now)).rejects.toThrow("59 phút");
   });
 
   it("mua nhân vật tính phí: trừ đúng giá, khoá sổ tiền theo người chơi + nhân vật", async () => {
     const cfg = structuredClone(CHARACTERS_CONFIG);
-    cfg.presets.female_02!.priceXu = 5000;
-    const { tx, svc } = setup(cfg, {});
+    cfg.presets.female_01_aodai!.priceXu = 5000;
+    const { tx, svc } = setup(cfg, { preset: "female_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 6);
     (tx as Record<string, unknown>).playerPreset = { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() };
-    const res = await svc.buyPreset("p", "female_02");
-    expect(res).toEqual({ preset: "female_02", remainingGold: 1000 });
+    const res = await svc.buyPreset("p", "female_01_aodai");
+    expect(res).toEqual({ preset: "female_01_aodai", remainingGold: 1000 });
     const call = vi.mocked(applyLedger).mock.calls[0]!;
     expect(call[2]).toEqual([{ currency: "GOLD", delta: -5000n }]);
-    expect(call[5]).toBe("preset:p:female_02");
+    expect(call[5]).toBe("preset:p:female_01_aodai");
   });
 });

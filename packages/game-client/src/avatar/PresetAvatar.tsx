@@ -5,7 +5,7 @@ import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
-import { CHARACTERS_CONFIG } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
@@ -57,7 +57,7 @@ function MaskedPreset({
   colors,
   ...play
 }: { preset: string; colors: PresetColors } & Play) {
-  const mask = useTexture(`${DIR}/${preset}_mask.png`);
+  const mask = useTexture(presetModelUrl(preset).replace(/\.glb$/, "_mask.png"));
   return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
 }
 
@@ -70,7 +70,7 @@ function Preset({
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
-  const { scene } = useGLTF(`${DIR}/${preset}.glb`);
+  const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(`${DIR}/anims.glb`);
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(

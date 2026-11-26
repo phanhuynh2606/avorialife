@@ -1,6 +1,6 @@
 "use client";
 
-// Lab thử nhân vật & động tác: ?p=male_aodai&clip=walk&view=x,y,z,tx,ty,tz
+// Lab thử nhân vật & động tác: ?p=male_01_aodai&clip=walk&view=x,y,z,tx,ty,tz
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { CHARACTERS_CONFIG } from "@avoria/game-config";
@@ -17,7 +17,7 @@ export default function PresetLab() {
     const q = new URLSearchParams(window.location.search);
     if (q.get("view")) setView(q.get("view")!.split(",").map(Number));
     const c = (k: string, d: string) => "#" + (q.get(k) ?? d);
-    const id = q.get("p") ?? "male_aodai";
+    const id = q.get("p") ?? "male_01_aodai";
     setP({
       id,
       colors: { top: c("top", "e8e4da"), bottom: c("bottom", "3b4a63"), hair: c("hair", "2a201c") },

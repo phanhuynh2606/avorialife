@@ -5,7 +5,7 @@ import { useAdminStore } from "../../lib/admin-store";
 import { Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui";
 
 // Cùng hình CharactersSchema trong packages/game-config (admin không phụ thuộc gói đó; server kiểm lại khi validate/publish)
-type Preset = { name: string; gender: "male" | "female"; recolor: boolean; defaultColors: Record<string, string>; priceXu: number; unlockLevel: number; enabled: boolean };
+type Preset = { name: string; gender: "male" | "female"; basePreset?: string; recolor: boolean; defaultColors: Record<string, string>; priceXu: number; unlockLevel: number; enabled: boolean };
 type CharactersConfig = { presets: Record<string, Preset>; defaultPreset: string; change: { costXu: number; cooldownSec: number } };
 
 /** Bảng nhân vật chọn sẵn: giá, cấp mở, bật/tắt + luật đổi nhân vật. Sửa vào bản nháp rawConfig.characters rồi publish như domain khác. */
@@ -22,7 +22,7 @@ export function CharactersEditor() {
     <div style={{ backgroundColor: "#FFFFFF", border: "1px solid #E3E6E1", borderRadius: 12, padding: 20, display: "grid", gap: 16 }}>
       <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Nhân vật chọn sẵn</h3>
       <p style={{ margin: 0, fontSize: 13, color: "#59615A" }}>
-        Thêm nhân vật mới cần đưa file mô hình lên trước (public/models/characters) rồi thêm dòng trong packages/game-config.
+        Thêm nhân vật gốc đặt file ở <code>public/models/characters</code>, trang phục Tiệm May đặt riêng ở <code>public/models/outfits</code> rồi khai báo trong <code>packages/game-config</code>.
         Giá 0 = miễn phí. Tắt = không hiện để chọn/mua, người đang dùng vẫn giữ.
       </p>
       <Table className="text-[13px]">
@@ -41,7 +41,7 @@ export function CharactersEditor() {
             <TableRow key={code}>
               <TableCell className="p-3 font-mono">
                 {code}
-                {code === cfg.defaultPreset ? " (mặc định)" : ""}
+                {code === cfg.defaultPreset ? " (mặc định)" : p.basePreset ? ` (đồ của ${p.basePreset})` : ""}
               </TableCell>
               <TableCell className="p-3">
                 <Input value={p.name} onChange={(e) => setPreset(code, { name: e.target.value })} />

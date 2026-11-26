@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import type { CharacterLook } from "@avoria/contracts";
-import { CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
+import { basePresetOf, CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 
 const Preview = dynamic(() => import("../app/create/Preview"), {
@@ -51,12 +51,12 @@ export function TailorPanel({
 
   const level = me?.player.level ?? 1;
   const owned = new Set(me?.character?.owned ?? []);
-  const myGender = me?.character ? cfg.presets[me.character.preset]?.gender : undefined;
+  const myBase = me?.character ? basePresetOf(cfg, me.character.preset) : undefined;
   const def = cfg.presets[look.preset];
   const needLevel = !!def && level < def.unlockLevel;
   const needBuy = !!def && def.priceXu > 0 && !owned.has(look.preset);
   const list = Object.entries(cfg.presets).filter(
-    ([code, p]) => (!myGender || p.gender === myGender) && (p.enabled || code === me?.character?.preset),
+    ([code, p]) => (!myBase || basePresetOf(cfg, code) === myBase) && (p.enabled || code === me?.character?.preset),
   );
   // Ưu tiên hàng Tiệm May (có giá / mở cấp sau) lên đầu danh sách để người chơi thấy đồ mới ngay
   const sorted = [...list].sort(([, a], [, b]) => Number(b.priceXu > 0) - Number(a.priceXu > 0));
