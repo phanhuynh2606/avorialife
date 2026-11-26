@@ -16,6 +16,7 @@ export function facadeIsExposed(
   edge: number,
   neighbors: readonly Polygon[],
   clearance = 0.2,
+  wholeWall = false,
 ) {
   const a = house.outline[edge]!,
     b = house.outline[edge + 1]!;
@@ -30,10 +31,12 @@ export function facadeIsExposed(
         0,
       ),
   );
-  const points = [0.2, 0.5, 0.8].map((t) => ({
-    x: a.x + (b.x - a.x) * t + ((sign * (b.y - a.y)) / length) * clearance,
-    y: a.y + (b.y - a.y) * t - ((sign * (b.x - a.x)) / length) * clearance,
-  }));
+  const ux = (b.x - a.x) / length, uy = (b.y - a.y) / length;
+  const nx = sign * uy, ny = -sign * ux;
+  const sample = (t: number, distance: number) => ({
+    x: a.x + (b.x - a.x) * t + nx * distance,
+    y: a.y + (b.y - a.y) * t + ny * distance,
+  });
   const inside = (p: Point, ring: Point[]) => {
     let hit = false;
     for (let i = 1; i < ring.length; i++) {
@@ -47,15 +50,29 @@ export function facadeIsExposed(
     }
     return hit;
   };
-  return !neighbors.some(
-    (n) =>
-      n.id !== house.id &&
-      !n.hidden3d &&
-      points.some(
-        (p) =>
-          inside(p, n.outline) && !(n.holes ?? []).some((r) => inside(p, r)),
-      ),
-  );
+  const points = [0.2, 0.5, 0.8].map((t) => sample(t, clearance));
+  return !neighbors.some((n) => {
+    if (n.id === house.id || n.hidden3d) return false;
+    const contains = (p: Point) => inside(p, n.outline) && !(n.holes ?? []).some((r) => inside(p, r));
+    if (!wholeWall) return points.some(contains);
+    // shortcut: thử ba lát song song, dùng khoảng phủ liên tục nếu cần gộp nhiều nhà che cùng tường.
+    return [0.0001, clearance / 2, clearance + 0.0001].some((d) => {
+      if (!contains(sample(0.0001, d)) || !contains(sample(0.9999, d))) return false;
+      // Một sân trong hoặc góc lõm cắt qua lát thì tường vẫn lộ ra.
+      return ![n.outline, ...(n.holes ?? [])].some((ring) => {
+        for (let i = 1; i < ring.length; i++) {
+          const p = ring[i - 1]!, q = ring[i]!;
+          const pd = (p.x - a.x) * nx + (p.y - a.y) * ny - d;
+          const qd = (q.x - a.x) * nx + (q.y - a.y) * ny - d;
+          if ((pd > 0) === (qd > 0)) continue;
+          const t = pd / (pd - qd);
+          const along = (p.x + (q.x - p.x) * t - a.x) * ux + (p.y + (q.y - p.y) * t - a.y) * uy;
+          if (along > length * 0.0001 && along < length * 0.9999) return true;
+        }
+        return false;
+      });
+    });
+  });
 }
 
 /** ID khối OSM của Tràng Tiền Plaza (góc Hàng Bài × Tràng Tiền): ẩn khối thô để dựng landmark riêng, giữ nguyên va chạm. */
@@ -91,7 +108,7 @@ export function isLabLot(h: Polygon) {
 export const NHA_ONG_SHARE = 0.2;
 export function isNhaOngLot(h: Polygon) {
   if (h.id === BIKE_SHOP_LOT_ID) return true;
-  if (isLabLot(h)) return false;
+  if (h.fill || h.inner || isLabLot(h)) return false;
   if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
   const a = h.outline[h.front]!,
     b = h.outline[h.front + 1]!;
@@ -259,7 +276,11 @@ export function frontFrame(h: Polygon) {
 
 /** Nhà ống mặt phố mang biển hiệu cửa hàng: kiểu shophouse/gạch (phố buôn bán). */
 export function isOldQuarterSample(house: Polygon) {
-  return house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
+  return !house.inner && house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
+}
+
+export function hasSimpleFacade({ inner, fill, street }: Polygon, alleyNames?: ReadonlySet<string>) {
+  return Boolean(inner || (fill && (!street || alleyNames?.has(street))));
 }
 
 /** Bộ mặt tiền riêng của từng khu (Tràng Tiền "french" xử lý riêng vì cần nâng chiều cao tối thiểu). */
@@ -277,6 +298,10 @@ export function houseStyle(house: Polygon) {
   const hash = Math.imul(house.id + 1, 2654435761) >>> 0;
   const dist = hanoiDistrict(house);
   const pal = DISTRICT_PALETTE[dist];
+  if (house.fill || house.inner) {
+    const profile = profiles[house.style ?? (hash >>> 16) % profiles.length] ?? profiles[0]!;
+    return { ...profile, wall: pal[(hash >>> 13) % pal.length]!, height: house.height ?? 7 };
+  }
   if (house.style !== undefined) {
     // Khu Tràng Tiền & phía Đông thiên về mặt tiền thương mại/hiện đại; Phố Cổ giữ tỷ lệ nhà ống Pháp + buôn bán
     const profile =
@@ -308,6 +333,83 @@ export function houseStyle(house: Polygon) {
     if (own) return { ...base, kind: own, wall, height: h };
   }
   return { ...base, wall, height: h };
+}
+
+export function planHouseStyles(houses: readonly Polygon[], inferredFronts?: ReadonlyMap<number, number>, alleyNames?: ReadonlySet<string>) {
+  const styles = new Map(houses.map((house) => [house.id, {
+    ...houseStyle(house),
+    floors: 0,
+    door: Math.floor(houseHash(house, 12) * 3),
+    windows: Math.floor(houseHash(house, 13) * 3),
+    balcony: !hasSimpleFacade(house, alleyNames) && houseHash(house, 40) < 0.65,
+    lowRun: 0,
+    facadeRun: 0,
+  }]));
+  const rows = houses.flatMap((house) => {
+    const edge = house.front ?? inferredFronts?.get(house.id);
+    if (edge === undefined || house.hidden3d || house.glb || house.inner || house.minHeight) return [];
+    const a = house.outline[edge], b = house.outline[edge + 1];
+    if (!a || !b) return [];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    return len >= 2.3 ? [{ house, a, b, len, ux: (b.x - a.x) / len, uy: (b.y - a.y) / len }] : [];
+  }).sort((a, b) => a.house.id - b.house.id);
+  const previous = rows.map(({ house, a, ux, uy }) => {
+    let closest = 3;
+    let prev = -1;
+    for (const [j, other] of rows.entries()) {
+      if (other.house === house || (house.street && other.house.street && house.street !== other.house.street)) continue;
+      if (ux * other.ux + uy * other.uy < 0.94) continue;
+      const dx = a.x - other.b.x, dy = a.y - other.b.y;
+      const gap = Math.hypot(dx, dy);
+      if (gap >= closest || dx * ux + dy * uy < -0.3) continue;
+      closest = gap;
+      prev = j;
+    }
+    return prev;
+  });
+  const visiting = new Set<number>();
+  const apply = (i: number) => {
+    if (i === -1 || visiting.has(i)) return;
+    const { house, len } = rows[i]!;
+    const style = styles.get(house.id)!;
+    if (style.floors) return;
+    visiting.add(i);
+    const j = previous[i]!;
+    apply(j);
+    visiting.delete(i);
+    const neighbor = rows[j];
+    const prev = neighbor && styles.get(neighbor.house.id);
+    let floors = planHanoiFacade(style.height, len, style.kind).floors;
+    if (prev?.floors && neighbor) {
+      const prevFloors = prev.floors;
+      if ((floors === prevFloors && Math.abs(len - neighbor.len) < 0.3) || (floors <= 2 && prev.lowRun === 2)) {
+        const target = hasSimpleFacade(house, alleyNames) && floors === 3 ? 2 : floors + 1;
+        style.height += (target - floors) * 3.1;
+        floors = target;
+      }
+      if (style.wall === prev.wall) {
+        const palette = house.back && house.style === undefined && !house.fill ? HOUSE_PALETTE.old : DISTRICT_PALETTE[hanoiDistrict(house)];
+        style.wall = palette[(palette.indexOf(style.wall) + 1) % palette.length]!;
+      }
+      if (style.door === prev.door) style.door = (style.door + 1) % 3;
+      if (floors === prevFloors && style.windows === prev.windows && style.balcony === prev.balcony)
+        style.windows = (style.windows + 1) % 3;
+      if (style.kind === prev.kind && prev.facadeRun === 3)
+        style.kind = style.kind === "stucco" ? "shophouse" : "stucco";
+    }
+    style.floors = floors;
+    style.lowRun = floors <= 2 ? (prev?.lowRun ?? 0) + 1 : 0;
+    style.facadeRun = prev?.kind === style.kind ? prev.facadeRun + 1 : 1;
+  };
+  rows.forEach((_, i) => apply(i));
+  return styles;
+}
+
+export function houseWallColor(house: Polygon, base: string) {
+  const shade = (houseHash(house, 73) - 0.5) * 13;
+  const value = Number.parseInt(base.slice(1), 16);
+  const rgb = [16, 8, 0].map((shift) => Math.min(255, Math.max(0, Math.round(((value >> shift) & 255) + shade))));
+  return `#${rgb.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Bản v1 sơn theo id nhà; bản v2 sinh màu theo từng căn nên không cần bảng cố định. */

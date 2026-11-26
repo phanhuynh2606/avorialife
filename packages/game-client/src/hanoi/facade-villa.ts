@@ -3,7 +3,7 @@
 // https://thanhnien.vn/dien-mao-sau-tan-trang-cua-biet-thu-co-49-tran-hung-dao-sau-lan-gay-bao-mang-vi-185240129082206143.htm
 // https://sunjinvietnam.vn/khanh-thanh-tru-so-51-tran-hung-dao-trai-tim-cua-gioi-van-hoc-nghe-thuat-nuoc-nha/
 // https://special.nhandan.vn/dau-an-di-san-kien-truc-phap-hanoi/index.html
-import type { FacadeAdd } from "./facade-french";
+import type { FacadeAdd, FacadeOptions } from "./facade-french";
 
 // Nhịp cửa cao và mái ngói có độ đua giữ dáng biệt thự khi nhìn từ phố.
 // Chiều sâu hiên và hàng rào được giới hạn vì chỉ biết cạnh mặt tiền từ OSM.
@@ -33,19 +33,10 @@ const VILLA_FACADE = {
   maxBarsPerSpan: 24,
 } as const;
 
-interface VillaOpts {
-  width: number;
-  height: number;
-  wall: string;
-  trim: string;
-  detailed: boolean;
-  hash: (salt: number) => number;
-}
-
-export function villaFacade(add: FacadeAdd, opts: VillaOpts) {
+export function villaFacade(add: FacadeAdd, opts: FacadeOptions) {
   const V = VILLA_FACADE;
-  const { width, height, wall, trim, detailed, hash } = opts;
-  const storeys = height < V.thirdStoreyAt ? 2 : 3;
+  const { width, height, wall, trim, detailed, hash, variant } = opts;
+  const storeys = opts.stories ?? (height < V.thirdStoreyAt ? 2 : 3);
   const floorHeight = height / storeys;
   const sideBays = Math.min(
     V.maxSideBays,
@@ -54,16 +45,17 @@ export function villaFacade(add: FacadeAdd, opts: VillaOpts) {
   const bayWidth = width / (2 * sideBays + 1);
   const shutter = hash(70) < 0.5 ? V.shutters[0] : V.shutters[1];
 
-  add(0, height / 2, 0.015, width, height, 0.04, V.wallCoat);
+  add(0, height / 2, 0.015, width, height, 0.04, variant ? wall : V.wallCoat);
   add(0, 0.21, 0.055, width, 0.42, 0.12, V.plinth);
   for (let floor = 1; floor < storeys; floor++) {
     add(0, floor * floorHeight - 0.08, 0.08, width, 0.22, 0.16, wall);
   }
   for (let bay = -sideBays; bay <= sideBays; bay++) {
     const x = bay * bayWidth;
-    const openingWidth = Math.min(1.24, bayWidth * 0.36);
+    const widthLimit = Math.min(1.24, bayWidth * 0.36);
     for (let floor = 0; floor < storeys; floor++) {
       const door = bay === 0 && floor === 0;
+      const openingWidth = widthLimit * (variant ? 0.8 + (door ? variant.door : variant.windows) * 0.1 : 1);
       const openingHeight = floorHeight * (door ? 0.59 : 0.51);
       const bottom = floor * floorHeight + (door ? 0.2 : floorHeight * 0.24);
       const y = bottom + openingHeight / 2;

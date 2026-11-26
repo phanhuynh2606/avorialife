@@ -355,7 +355,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
       built.tex.dispose();
     });
   return (
-    <>
+    <group name="signs" userData={{ hanoiLayer: "signs" }}>
       {built.faces && (
         <mesh geometry={built.faces}>
           <meshStandardMaterial map={built.tex} roughness={0.6} emissive="#ffffff" emissiveMap={built.tex} emissiveIntensity={0.12 + glow * 0.7} />
@@ -366,6 +366,6 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
           <meshStandardMaterial vertexColors roughness={0.7} />
         </mesh>
       )}
-    </>
+    </group>
   );
 });

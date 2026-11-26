@@ -9,6 +9,8 @@ export const CHUNK = {
   cell: 80,
   // chi tiết mặt tiền/kính/biển: quá tầm này đã chìm trong sương (fog far 380 m) nên ẩn hẳn
   detailDistance: 200,
+  alleyDetailDistance: 120,
+  streetDetailDistance: 95,
   // bóng đổ đắt nhất: chỉ ô trong tầm này mới vẽ vào shadow map
   shadowDistance: 120,
   // kiểm tra lại mỗi 0,4 giây, không cần mỗi frame
@@ -54,13 +56,16 @@ export function splitByCell(source: THREE.BufferGeometry, cell: number = CHUNK.c
 }
 
 export function ChunkedMesh({
+  name,
   geometry,
   children,
   material,
   castShadow = false,
   receiveShadow = false,
   maxDistance,
+  cell = CHUNK.cell,
 }: {
+  name?: string;
   geometry: THREE.BufferGeometry | null | undefined;
   /** vật liệu (JSX) dùng chung cho mọi ô */
   children?: ReactNode;
@@ -70,8 +75,9 @@ export function ChunkedMesh({
   receiveShadow?: boolean;
   /** bỏ trống = luôn hiện (vẫn được cắt theo khung nhìn) */
   maxDistance?: number;
+  cell?: number;
 }) {
-  const chunks = useMemo(() => (geometry ? splitByCell(geometry) : []), [geometry]);
+  const chunks = useMemo(() => (geometry ? splitByCell(geometry, cell) : []), [geometry, cell]);
   useDispose(chunks, (cs) => cs.forEach((c) => c.geometry.dispose()));
   const group = useRef<THREE.Group>(null);
   const refs = useRef<(THREE.Mesh | null)[]>([]);
@@ -80,20 +86,19 @@ export function ChunkedMesh({
   useFrame(({ camera }, dt) => {
     if ((since.current += dt) < CHUNK.checkEvery || !group.current) return;
     since.current = 0;
-    group.current.getWorldPosition(origin);
-    const x = camera.position.x - origin.x,
-      z = camera.position.z - origin.z;
+    group.current.worldToLocal(camera.getWorldPosition(origin));
+    const { x, z } = origin;
     chunks.forEach((c, i) => {
       const m = refs.current[i];
       if (!m) return;
       // khoảng cách tới mép ô (không phải tâm) để ô vừa chạm tầm đã hiện
-      const d = Math.max(0, Math.hypot(c.cx - x, c.cz - z) - CHUNK.cell * 0.71);
+      const d = Math.hypot(Math.max(0, Math.abs(c.cx - x) - cell / 2), Math.max(0, Math.abs(c.cz - z) - cell / 2));
       m.visible = maxDistance === undefined || d < maxDistance;
       m.castShadow = castShadow && d < CHUNK.shadowDistance;
     });
   });
   return (
-    <group ref={group}>
+    <group ref={group} name={name} userData={name ? { hanoiLayer: name } : undefined}>
       {chunks.map((c, i) => (
         <mesh
           key={i}

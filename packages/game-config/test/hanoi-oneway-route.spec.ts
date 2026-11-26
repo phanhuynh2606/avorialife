@@ -1,22 +1,98 @@
 import { describe, expect, it } from "vitest";
-import { HANOI_MAP, HANOI_ROAD_GRAPH } from "../src";
+import { HANOI_MAP } from "../src/hanoi-map";
+import { buildRoadGraph } from "../src/hanoi-road-graph";
+import {
+  HANOI_ONEWAY_KEEP,
+  hanoiOneway,
+  isHanoiAlley,
+} from "../src/hanoi-roads";
+import { hanoiAlleyClearance } from "../src/hanoi-street-layout";
+import { findCityRoute, HANOI_WALK, toHanoiWorld } from "../src/hanoi-world";
 
-const len = (ps: { x: number; y: number }[]) => ps.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - ps[i]!.x, p.y - ps[i]!.y), 0);
+const west = { x: 0, y: 0 };
+const east = { x: 100, y: 0 };
+const halfway = { x: 50, y: 0 };
+const south = { x: 50, y: 30 };
+const retained = {
+  id: 1,
+  kind: "secondary",
+  name: "Phố Đinh Tiên Hoàng",
+  oneway: 1,
+  line: [west, east],
+} as const;
 
 describe("Chỉ đường theo chiều phố một chiều", () => {
-  it("đồ thị có cạnh ngược chiều; lái xe ngược chiều phải đi vòng phố khác", () => {
-    expect(HANOI_ROAD_GRAPH.adj.flat().some((e) => e.against)).toBe(true);
-    let detours = 0;
-    for (const road of HANOI_MAP.roads.filter((r) => r.oneway && r.kind !== "path" && r.line.length >= 2)) {
-      const line = road.oneway === 1 ? road.line : [...road.line].reverse();
-      // đi từ cuối về đầu tuyến = ngược chiều cho phép
-      const from = line.at(-1)!, to = line[0]!;
-      if (Math.hypot(to.x - from.x, to.y - from.y) < 20) continue;
-      const walk = HANOI_ROAD_GRAPH.route(from, to, undefined, false);
-      const drive = HANOI_ROAD_GRAPH.route(from, to, undefined, true);
-      // không có đường vòng (sát mép bản đồ) thì rỗng; có thì phải dài hơn hẳn lối đi bộ thẳng
-      if (drive.length > 1 && len(drive) > len(walk) * 1.5) detours++;
+  it("chỉ giữ chiều OSM trên danh sách phố được duyệt", () => {
+    const original = HANOI_MAP.roads.filter((r) => r.oneway);
+    const active = original.filter(hanoiOneway);
+    expect(HANOI_ONEWAY_KEEP.size).toBe(6);
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.length).toBeLessThanOrEqual(50);
+    expect(active.length).toBeLessThan(original.length);
+    expect(
+      hanoiOneway({ ...retained, line: [...retained.line], oneway: -1 }),
+    ).toBe(-1);
+    expect(
+      hanoiOneway({ ...retained, line: [...retained.line], kind: "ngo" }),
+    ).toBe(0);
+  });
+
+  it("chặn chỉ đường ngược chiều cả khi bắt đầu hoặc kết thúc giữa một cạnh", () => {
+    const road = { ...retained, line: [...retained.line] };
+    const graph = buildRoadGraph([road]);
+    expect(graph.route(west, halfway, undefined, true)).toEqual([
+      west,
+      halfway,
+    ]);
+    expect(graph.route(east, halfway, undefined, true)).toEqual([]);
+    expect(graph.route(halfway, west, undefined, true)).toEqual([]);
+    expect(graph.route(east, halfway)).toEqual([east, halfway]);
+
+    const loop = buildRoadGraph([
+      road,
+      { id: 2, kind: "minor", line: [east, south, west] },
+    ]);
+    expect(loop.route(east, halfway, undefined, true)).toContain(south);
+    const reversed = buildRoadGraph([{ ...road, oneway: -1 }]);
+    expect(reversed.route(west, halfway, undefined, true)).toEqual([]);
+    expect(reversed.route(halfway, west, undefined, true)).toEqual([
+      halfway,
+      west,
+    ]);
+  });
+
+  it("cho phép chỉ đường hai chiều trên phố đã bỏ hạn chế", () => {
+    const graph = buildRoadGraph([
+      { ...retained, name: "Phố Hàng Trống", line: [...retained.line] },
+    ]);
+    expect(graph.route(east, west, undefined, true)).toEqual([east, west]);
+    expect(graph.adj.flat().some(({ against }) => against)).toBe(false);
+  });
+
+  it("chỉ đường đi bộ nhưng không chỉ đường lái xe vào giữa ngõ thật hoặc ngõ sinh thêm", () => {
+    const clear = hanoiAlleyClearance(HANOI_MAP.roads);
+    for (const generated of [false, true]) {
+      const segment = HANOI_MAP.roads
+        .filter(
+          (road) => isHanoiAlley(road.kind) && !!road.generated === generated,
+        )
+        .flatMap((road) =>
+          road.line.slice(1).map((b, i) => [road.line[i]!, b] as const),
+        )
+        .map(([a, b]) =>
+          [0.4, 0.6].map((t) => ({
+            x: a.x + (b.x - a.x) * t,
+            y: a.y + (b.y - a.y) * t,
+          })),
+        )
+        .find(
+          ([a, b]) =>
+            !clear(a!, a!) && !clear(b!, b!) && HANOI_WALK.clear(a!, b!),
+        );
+      expect(segment).toBeDefined();
+      const [a, b] = segment!.map(toHanoiWorld);
+      expect(findCityRoute(a!, b!)).toEqual([a, b]);
+      expect(findCityRoute(a!, b!, true)).toEqual([]);
     }
-    expect(detours).toBeGreaterThan(5);
   });
 });

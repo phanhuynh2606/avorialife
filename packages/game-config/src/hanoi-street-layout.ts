@@ -1,5 +1,5 @@
 import type { HanoiMap, HanoiPoint as Point } from "./hanoi-map";
-import { isPedestrianPath, roadWidth } from "./hanoi-roads";
+import { hanoiOneway, isHanoiAlley, isPedestrianPath, roadWidth } from "./hanoi-roads";
 
 interface Area {
   ring: Point[];
@@ -11,6 +11,7 @@ interface Area {
 
 /** Vỉa hè mỗi bên (m), khớp SIDEWALK trong scripts/hanoi-frontage.py: đủ chỗ người đi, quán cóc, xe dựng. */
 export const SIDEWALK_WIDTH = 2.5;
+const ALLEY_EDGE_WIDTH = 0.14;
 
 export function isTheHucDeck(road: HanoiMap["roads"][number]) {
   if (road.name !== "Cầu Thê Húc") return false;
@@ -121,48 +122,87 @@ function spatialIndex(areas: Area[]) {
   };
 }
 
+const cut = (ring: Point[], index: ReturnType<typeof spatialIndex>) =>
+  index(ring).reduce(
+    (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring)),
+    [ring],
+  );
+
 function streetAreas(roads: HanoiMap["roads"]) {
   const vehicle: Point[][] = [],
     footpaths: Point[][] = [],
+    alleys: Point[][] = [],
+    alleyEdges: Point[][] = [],
     sidewalks: Point[][] = [],
     curbs: Point[][] = [];
   const joints = new Map<
     string,
-    { p: Point; width: number; pedestrian: boolean }
+    { p: Point; width: number; surface: Point[][] }
   >();
   for (const road of roads) {
     // Mặt cầu Thê Húc do GLB cầu đảm nhận; nhận theo tên + độ dài vì id đổi mỗi lần import OSM
     if (isTheHucDeck(road)) continue;
     const pedestrian = isPedestrianPath(road.kind),
+      alley = isHanoiAlley(road.kind),
+      surface = alley ? alleys : pedestrian ? footpaths : vehicle,
       width = roadWidth(road.kind);
     for (let i = 1; i < road.line.length; i++) {
       const a = road.line[i - 1]!,
         b = road.line[i]!;
       const strip = streetStrip(a, b, width);
       if (!strip.length) continue;
-      (pedestrian ? footpaths : vehicle).push(strip);
+      surface.push(strip);
+      if (alley)
+        for (const side of [-1, 1])
+          alleyEdges.push(streetStrip(a, b, ALLEY_EDGE_WIDTH, side * (width - ALLEY_EDGE_WIDTH) / 2));
       if (!pedestrian) {
         sidewalks.push(streetStrip(a, b, width + SIDEWALK_WIDTH * 2));
         for (const side of [-1, 1])
           curbs.push(streetStrip(a, b, 0.18, side * (width / 2 + 0.1)));
       }
       for (const p of [a, b]) {
-        const key = `${p.x}:${p.y}:${pedestrian}`;
+        const key = `${p.x}:${p.y}:${alley ? "alley" : pedestrian ? "footway" : "road"}`;
         if ((joints.get(key)?.width ?? 0) < width)
-          joints.set(key, { p, width, pedestrian });
+          joints.set(key, { p, width, surface });
       }
     }
   }
-  for (const { p, width, pedestrian } of joints.values()) {
+  for (const { p, width, surface } of joints.values()) {
     const circle = (radius: number) =>
       Array.from({ length: 12 }, (_, i) => ({
         x: p.x + Math.cos((i * Math.PI) / 6) * radius,
         y: p.y + Math.sin((i * Math.PI) / 6) * radius,
       }));
-    (pedestrian ? footpaths : vehicle).push(circle(width / 2));
-    if (!pedestrian) sidewalks.push(circle(width / 2 + SIDEWALK_WIDTH));
+    surface.push(circle(width / 2));
+    if (surface === vehicle) sidewalks.push(circle(width / 2 + SIDEWALK_WIDTH));
   }
-  return { vehicle, footpaths, sidewalks, curbs };
+  return { vehicle, footpaths, alleys, alleyEdges, sidewalks, curbs };
+}
+
+/** Lòng phố được ưu tiên tại miệng ngõ, kể cả khi tim ngõ nối vào tim phố. */
+export function hanoiAlleyClearance(roads: HanoiMap["roads"]) {
+  const { vehicle, alleys } = streetAreas(roads);
+  const roadIndex = spatialIndex(vehicle.map(area));
+  const alleyIndex = spatialIndex(alleys.flatMap((ring) => cut(ring, roadIndex)).map(area));
+  return (from: Point, to: Point) =>
+    !alleyIndex([from, to]).some(({ ring }) => {
+      let start = 0;
+      let end = 1;
+      const side = Math.sign(signedArea(ring));
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!;
+        const b = ring[(i + 1) % ring.length]!;
+        const f = cross(a, b, from) * side + 1e-7;
+        const t = cross(a, b, to) * side + 1e-7;
+        if (f >= 0 && t >= 0) continue;
+        if (f < 0 && t < 0) return false;
+        const crossing = f / (f - t);
+        if (f < 0) start = Math.max(start, crossing);
+        else end = Math.min(end, crossing);
+        if (start > end) return false;
+      }
+      return true;
+    });
 }
 
 export function planHanoiStreets(
@@ -171,35 +211,35 @@ export function planHanoiStreets(
 ) {
   const areas = streetAreas(roads);
   const roadIndex = spatialIndex(areas.vehicle.map(area));
+  const alleyIndex = spatialIndex([...areas.vehicle, ...areas.alleys].map(area));
   const curbIndex = spatialIndex(
-    [...areas.vehicle, ...areas.footpaths, ...ramps].map(area),
+    [...areas.vehicle, ...areas.footpaths, ...areas.alleys, ...ramps].map(area),
   );
-  const cut = (ring: Point[], index: ReturnType<typeof spatialIndex>) =>
-    index(ring).reduce(
-      (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring)),
-      [ring],
-    );
   return {
     roads: areas.vehicle,
     // lối đi bộ OSM hay chạy cắt ngang/đâm vào lòng đường: cắt bỏ phần trên mặt nhựa như vỉa hè
-    footpaths: areas.footpaths.flatMap((ring) => cut(ring, roadIndex)),
-    sidewalks: areas.sidewalks.flatMap((ring) => cut(ring, roadIndex)),
+    footpaths: areas.footpaths.flatMap((ring) => cut(ring, alleyIndex)),
+    alleys: areas.alleys.flatMap((ring) => cut(ring, roadIndex)),
+    alleyEdges: areas.alleyEdges.flatMap((ring) => cut(ring, roadIndex)),
+    sidewalks: areas.sidewalks.flatMap((ring) => cut(ring, alleyIndex)),
     curbs: areas.curbs.flatMap((ring) => cut(ring, curbIndex)),
   };
 }
 
 export function indexHanoiStreets(roads: HanoiMap["roads"]) {
-  const { vehicle, footpaths, sidewalks } = streetAreas(roads);
-  const types = new Map<Point[], "road" | "footway" | "sidewalk">();
+  const { vehicle, footpaths, alleys, sidewalks } = streetAreas(roads);
+  const types = new Map<Point[], "road" | "footway" | "sidewalk" | "alley">();
   for (const [rings, type] of [
     [sidewalks, "sidewalk"],
     [footpaths, "footway"],
+    [alleys, "alley"],
     [vehicle, "road"],
   ] as const)
     for (const ring of rings) types.set(ring, type);
   const index = spatialIndex([...types.keys()].map(area));
   return (p: Point) => {
-    let surface: "ground" | "road" | "sidewalk" | "footway" = "ground";
+    let surface: "ground" | "sidewalk" | "footway" = "ground";
+    let alley = false;
     for (const { ring } of index([p])) {
       const side = Math.sign(signedArea(ring));
       if (
@@ -210,9 +250,10 @@ export function indexHanoiStreets(roads: HanoiMap["roads"]) {
         continue;
       const type = types.get(ring)!;
       if (type === "road") return type;
-      if (type === "sidewalk" || surface === "ground") surface = type;
+      if (type === "alley") alley = true;
+      else if (type === "sidewalk" || surface === "ground") surface = type;
     }
-    return surface;
+    return alley ? "footway" : surface;
   };
 }
 
@@ -235,14 +276,13 @@ export const ROAD_MARKING = {
 export const ONEWAY_ARROW = { every: 24, shaft: 2.4, shaftWidth: 0.22, head: 1.2, headWidth: 0.9 } as const;
 
 function onewayMarks(
-  r: HanoiMap["roads"][number],
+  line: Point[],
   w: number,
   nearJunction: (p: Point, clear: number) => boolean,
   quad: (c: Point, ux: number, uy: number, along: number, across: number) => Point[],
   out: Point[][],
 ) {
   const A = ONEWAY_ARROW;
-  const line = r.oneway === -1 ? [...r.line].reverse() : r.line;
   const clear = w / 2 + SIDEWALK_WIDTH + 2;
   // phố đủ 2 làn cùng chiều: mỗi làn một mũi tên, giữa là vạch trắng đứt
   const lanes = w >= ROAD_MARKING.centerFrom ? [-w / 4, w / 4] : [0];
@@ -299,9 +339,10 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
     edges: Point[][] = [];
   for (const r of vehicle) {
     const w = roadWidth(r.kind);
+    const way = hanoiOneway(r);
     // phố một chiều: không có vạch vàng tim đường; kẻ mũi tên trắng chỉ chiều đi (cả phố nhỏ) + vạch trắng đứt chia làn
-    if (r.oneway) {
-      onewayMarks(r, w, nearJunction, quad, dashes);
+    if (way) {
+      onewayMarks(way === -1 ? [...r.line].reverse() : r.line, w, nearJunction, quad, dashes);
       continue;
     }
     if (w < ROAD_MARKING.centerFrom) continue; // phố nhỏ: không kẻ vạch

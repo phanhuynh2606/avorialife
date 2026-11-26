@@ -4,7 +4,7 @@
 // Mã Mây: https://vnanet.vn/en/anh/vna-photos-1027/hanoi-ancient-house-at-87-ma-may-street-5054544.html
 // Tạ Hiện: https://commons.wikimedia.org/wiki/File:Ta-hien-street-3559133.jpg
 
-import type { FacadeAdd } from "./facade-french";
+import type { FacadeAdd, FacadeOptions } from "./facade-french";
 import { OPEN_SHOP } from "./hanoi-houses";
 
 const TUBE_FACADE = {
@@ -32,19 +32,9 @@ const TUBE_FACADE = {
   },
 } as const;
 
-interface TubeOpts {
-  width: number;
-  height: number;
-  wall: string;
-  trim: string;
-  detailed: boolean;
-  hash: (salt: number) => number;
-  stories?: number;
-}
-
-export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
+export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
   const T = TUBE_FACADE;
-  const { width, height, wall, trim, detailed, hash } = o;
+  const { width, height, wall, trim, detailed, hash, variant } = o;
   const stories = Math.max(1, Math.round(o.stories ?? height / T.floorHeight));
   const ground = Math.min(
     T.groundHeight,
@@ -53,8 +43,8 @@ export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
   const floorHeight = (height - ground) / Math.max(1, stories - 1);
   const side = hash(10) < 0.5 ? -1 : 1;
   const sign = T.signs[Math.floor(hash(11) * T.signs.length)]!;
-  const shutter = T.shutters[Math.floor(hash(12) * T.shutters.length)]!;
-  const shopWidth = width * 0.84;
+  const shutter = T.shutters[variant?.door ?? Math.floor(hash(12) * T.shutters.length)]!;
+  const shopWidth = width * (variant ? 0.72 + variant.door * 0.06 : 0.84);
   const opening = ground * 0.77;
 
   // Cửa xếp dồn vào một bên để giữ phần lớn khẩu độ trệt thông ra phố.
@@ -175,7 +165,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
     );
   }
 
-  const firstStyle = Math.floor(hash(13) * 3);
+  const firstStyle = variant?.windows ?? Math.floor(hash(13) * 3);
   for (let floor = 0; floor < stories - 1; floor++) {
     const base = ground + floor * floorHeight;
     const sill = base + floorHeight * 0.18;
@@ -224,7 +214,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
         }
       }
       add(0, sill, 0.14, width * 0.85, 0.13, 0.28, trim);
-    } else {
+    } else if (variant?.balcony ?? true) {
       const balconyWidth = width * 0.88;
       const cage = style === 0;
       const depth = cage ? 0.54 : 0.67;
@@ -272,7 +262,7 @@ export function tubeHouseFacade(add: FacadeAdd, o: TubeOpts) {
       }
     }
 
-    if (detailed && style !== 0 && hash(40 + floor) < 0.65) {
+    if (detailed && style !== 0 && (variant?.balcony ?? hash(40 + floor) < 0.65)) {
       const x = side * width * 0.36;
       const y = base + floorHeight * 0.34;
       add(x, y, 0.17, width * 0.18, floorHeight * 0.15, 0.31, T.acBody);

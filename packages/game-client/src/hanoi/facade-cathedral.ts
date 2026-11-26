@@ -4,17 +4,7 @@
 // Góc Ấu Triệu – Lý Quốc Sư — cửa vòm và ban công sắt: https://cdn.hellodd.com/news/photo/202309/101882_320834_4157.jpg
 // Nhà Chung – Nhà Thờ — hàng quán tầng trệt sát vỉa hè: https://vtv.vn/xa-hoi/ha-noi-tai-dien-tinh-trang-lan-chiem-via-he-long-duong-gay-un-tac-giao-thong-tren-pho-nha-tho-20231209004535887.htm
 
-/** Cùng chữ ký `add` trong frontage.ts: x dọc mặt tiền, y là tâm, z nhô ra phố. */
-export type FacadeAdd = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  color: string,
-  slot?: "solid" | "glass" | "lit",
-) => void;
+import type { FacadeAdd, FacadeOptions } from "./facade-french";
 
 export const CATHEDRAL_FACADE = {
   // Nhịp hẹp và tầng trệt cao giữ dáng nhà ống trên chiều cao có sẵn từ OSM.
@@ -57,30 +47,21 @@ export const CATHEDRAL_FACADE = {
   archWidths: [0.78, 0.49, 0.2],
 } as const;
 
-interface CathedralOpts {
-  width: number;
-  height: number;
-  wall: string;
-  trim: string;
-  detailed: boolean;
-  hash: (salt: number) => number;
-}
-
-export function cathedralFacade(add: FacadeAdd, opts: CathedralOpts) {
+export function cathedralFacade(add: FacadeAdd, opts: FacadeOptions) {
   const F = CATHEDRAL_FACADE;
-  const { width, height, wall, trim, detailed, hash } = opts;
+  const { width, height, wall, trim, detailed, hash, variant } = opts;
   const ground = Math.min(F.groundHeight, height * 0.55);
   const roofBand = Math.min(F.roofBand, height * 0.08);
   const upperHeight = height - ground - roofBand;
-  const upperFloors = Math.min(
+  const upperFloors = opts.stories === undefined ? Math.min(
     F.maxUpperFloors,
     Math.max(1, Math.round(upperHeight / F.floorHeight)),
-  );
-  const floorHeight = upperHeight / upperFloors;
+  ) : Math.max(0, opts.stories - 1);
+  const floorHeight = upperHeight / Math.max(1, upperFloors);
   const bays = Math.max(1, Math.round(width / F.bay));
   const bayWidth = width / bays;
-  const shop = F.shops[Math.floor(hash(40) * F.shops.length)]!;
-  const pointed = hash(41) < F.archChance;
+  const shop = F.shops[variant?.door ?? Math.floor(hash(40) * F.shops.length)]!;
+  const pointed = variant ? variant.windows === 0 : hash(41) < F.archChance;
 
   add(0, height / 2, 0.015, width, height, 0.04, wall);
   add(0, ground + roofBand / 4, 0.08, width, roofBand / 2, 0.16, trim);
@@ -155,7 +136,7 @@ export function cathedralFacade(add: FacadeAdd, opts: CathedralOpts) {
 
     for (let floor = 0; floor < upperFloors; floor++) {
       const base = ground + floor * floorHeight;
-      const windowWidth = Math.min(1.28, bayWidth * 0.52);
+      const windowWidth = Math.min(1.28, bayWidth * 0.52) * (variant ? 0.8 + variant.windows * 0.1 : 1);
       const windowHeight = Math.min(1.85, floorHeight * 0.55);
       const sill = base + floorHeight * 0.18;
       const windowY = sill + windowHeight / 2;
@@ -221,7 +202,7 @@ export function cathedralFacade(add: FacadeAdd, opts: CathedralOpts) {
         );
       add(x, sill, 0.1, windowWidth * 1.24, floorHeight * 0.045, 0.2, trim);
 
-      if (floor === 0) {
+      if (floor === 0 && (variant?.balcony ?? true)) {
         const balconyWidth = Math.min(2.1, bayWidth * 0.78);
         const railHeight = Math.min(0.82, floorHeight * 0.39);
         const railY = sill + railHeight / 2;

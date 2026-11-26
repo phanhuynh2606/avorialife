@@ -5,6 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
 import { HanoiGeometry } from "@avoria/game-client";
+import type { HanoiPlot } from "@avoria/game-config";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
@@ -39,6 +40,7 @@ type HanoiMap = {
   water: Polygon[];
   roads: { id: number; line: Point[]; kind: string }[];
   greenery: (Polygon & { kind: string })[];
+  plots?: HanoiPlot[];
   context?: HanoiMap;
 };
 
@@ -355,6 +357,7 @@ export default function HanoiPreview() {
       createHanoiWalk(
         [...map.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
         map.water,
+        map.plots,
       ),
     [map],
   );
@@ -367,6 +370,7 @@ export default function HanoiPreview() {
       water: [...map.water, ...context.water],
       roads: [...map.roads, ...context.roads],
       greenery: [...map.greenery, ...context.greenery],
+      plots: map.plots,
     };
   }, [map]);
   const onMove = useCallback((point: Point, heading: number) => {
@@ -401,6 +405,33 @@ export default function HanoiPreview() {
           frameloop={walking ? "always" : "demand"}
           dpr={[1, 1.5]}
           camera={camera}
+          onCreated={({ gl, scene, camera, invalidate }) => {
+            if (process.env.NODE_ENV !== "development") return;
+            const renderer = gl as unknown as THREE.WebGPURenderer;
+            Object.assign(renderer.domElement, {
+              measureHanoiFrame: () => {
+                const { info } = renderer;
+                const autoReset = info.autoReset;
+                info.autoReset = false;
+                try {
+                  info.reset();
+                  renderer.render(scene, camera);
+                  const { drawCalls, triangles } = info.render;
+                  let sceneTriangles = 0;
+                  scene.traverse((object) => {
+                    if (!(object instanceof THREE.Mesh)) return;
+                    const geometry = object.geometry;
+                    const count = geometry.index?.count ?? geometry.getAttribute("position")?.count ?? 0;
+                    sceneTriangles += count / 3 * (object instanceof THREE.InstancedMesh ? object.count : 1);
+                  });
+                  return { drawCalls, triangles, sceneTriangles };
+                } finally {
+                  info.autoReset = autoReset;
+                  invalidate();
+                }
+              },
+            });
+          }}
           gl={async (props) => {
             const renderer = new THREE.WebGPURenderer({
               ...(props as object),

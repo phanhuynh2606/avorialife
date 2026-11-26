@@ -1,4 +1,5 @@
 import { onHanoiBridge } from "./hanoi-bridge";
+import type { HanoiPlot } from "./hanoi-map";
 
 export type Point = { x: number; y: number };
 export type Polygon = {
@@ -59,10 +60,26 @@ function nearRing(point: Point, ring: Point[]) {
 export function createHanoiWalk(
   polygons: readonly Polygon[],
   water: readonly Polygon[] = [],
+  plots: readonly HanoiPlot[] = [],
 ) {
   const bounds = HANOI_WALK_BOUNDS;
+  const fences: Polygon[] = [];
+  for (const plot of plots) {
+    for (let i = 0; i + 1 < plot.outline.length; i++) {
+      const a = plot.outline[i]!, b = plot.outline[i + 1]!;
+      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+      if (!length) continue;
+      const ux = dx / length, uy = dy / length, nx = -uy * 0.08, ny = ux * 0.08;
+      const spans = i === plot.front ? [[0, (length - 2.4) / 2], [(length + 2.4) / 2, length]] : [[0, length]];
+      for (const [start = 0, end = 0] of spans) {
+        if (end <= start) continue;
+        const p = (t: number, side: number) => ({ x: a.x + ux * t + nx * side, y: a.y + uy * t + ny * side });
+        fences.push({ id: -10000 - fences.length, outline: [p(start, -1), p(end, -1), p(end, 1), p(start, 1), p(start, -1)] });
+      }
+    }
+  }
   const obstacles = [
-    ...polygons
+    ...[...polygons, ...fences]
       .filter(
         ({ id, hidden3d, minHeight }) =>
           !hidden3d &&
@@ -153,8 +170,9 @@ export function createHanoiWalk(
     return true;
   }
 
-  function route(from: Point, to: Point): Point[] {
-    if (clear(from, to)) return [from, to];
+  function route(from: Point, to: Point, allowed?: (a: Point, b: Point) => boolean): Point[] {
+    const canCross = (a: Point, b: Point) => (!allowed || allowed(a, b)) && clear(a, b);
+    if (canCross(from, to)) return [from, to];
     const step = 2;
     const cols = Math.floor((bounds.east - bounds.west) / step) + 1;
     const rows = Math.floor((bounds.south - bounds.north) / step) + 1;
@@ -172,7 +190,7 @@ export function createHanoiWalk(
           const id = j * cols + i;
           const p = point(id);
           const d = Math.hypot(target.x - p.x, target.y - p.y);
-          if (d < distance && clear(target, p)) {
+          if (d < distance && canCross(target, p)) {
             best = id;
             distance = d;
           }
@@ -203,7 +221,7 @@ export function createHanoiWalk(
           open = clear(current, point(next));
           edgeCache.set(edge, open);
         }
-        if (!open) continue;
+        if (!open || (allowed && !allowed(current, point(next)))) continue;
         parent[next] = id;
         queue.push(next);
       }
@@ -216,7 +234,7 @@ export function createHanoiWalk(
     const result = [from];
     for (let i = 1; i < points.length; i++) {
       const next = points[i + 1];
-      if (!next || !clear(result.at(-1)!, next)) result.push(points[i]!);
+      if (!next || !canCross(result.at(-1)!, next)) result.push(points[i]!);
     }
     return result;
   }

@@ -23,7 +23,7 @@ export const FRENCH_FACADE = {
   shopGlow: ["#f6dfaa", "#f1e4c6", "#f3d08e"],
 } as const;
 
-interface FrenchOpts {
+export interface FacadeOptions {
   width: number;
   height: number;
   wall: string;
@@ -31,6 +31,8 @@ interface FrenchOpts {
   /** Gần tuyến chính: thêm con tiện, nan chớp, răng cưa phào (xa thì bỏ cho nhẹ). */
   detailed: boolean;
   hash: (salt: number) => number;
+  stories?: number;
+  variant?: { door: number; windows: number; balcony: boolean };
 }
 
 /** Bóng đổ của rãnh/hốc: pha đen nhẹ vào màu tường. */
@@ -40,15 +42,15 @@ const darken = (hex: string, k: number) => {
   return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, "0")}`;
 };
 
-export function frenchFacade(add: FacadeAdd, o: FrenchOpts) {
+export function frenchFacade(add: FacadeAdd, o: FacadeOptions) {
   const F = FRENCH_FACADE;
-  const { width, height, wall, trim, detailed, hash } = o;
+  const { width, height, wall, trim, detailed, hash, variant } = o;
   const G = Math.min(F.groundHeight, height * 0.45);
-  const upper = Math.max(0, Math.floor((height - G - 0.9) / F.floorHeight));
+  const upper = Math.max(0, o.stories === undefined ? Math.floor((height - G - 0.9) / F.floorHeight) : o.stories - 1);
   const fh = upper ? (height - G - 0.9) / upper : 0;
   const bays = Math.max(1, Math.round(width / F.bay));
   const bw = width / bays;
-  const shut = F.shutters[Math.floor(hash(70) * F.shutters.length)]!;
+  const shut = F.shutters[variant?.windows ?? Math.floor(hash(70) * F.shutters.length)]!;
   const groove = darken(wall, 0.18);
 
   // Tầng trệt đá giả: rãnh ngang mỗi 0,45 m + đế đá xám
@@ -68,7 +70,7 @@ export function frenchFacade(add: FacadeAdd, o: FrenchOpts) {
     }
 
     // Cửa vòm tầng trệt: lòng kính trưng bày sáng ấm, vòm bậc thang 3 cấp + đá khoá đỉnh vòm
-    const ow = Math.min(bw - 0.9, 2.3);
+    const ow = Math.min(bw - 0.9, 2.3) * (variant ? 0.8 + variant.door * 0.1 : 1);
     const oh = G - 1.3;
     const glow = F.shopGlow[Math.floor(hash(80 + i) * F.shopGlow.length)]!;
     add(x, 0.2 + oh / 2, 0.03, ow, oh, 0.04, glow, "lit");
@@ -85,8 +87,8 @@ export function frenchFacade(add: FacadeAdd, o: FrenchOpts) {
     // Tầng trên: cửa sổ cao 1:2, khung đá, chớp gỗ 2 cánh, mũ cửa (tầng 2 mũ tam giác giả bằng 2 bậc)
     for (let f = 0; f < upper; f++) {
       const base = G + 0.25 + f * fh;
-      const ww = Math.min(1.15, bw * 0.38);
-      const wh = Math.min(2.3, fh - 0.9);
+      const ww = Math.min(1.15, bw * 0.38) * (variant ? 0.8 + variant.windows * 0.1 : 1);
+      const wh = Math.max(0.2, Math.min(2.3, fh - 0.9));
       const wy = base + 0.55 + wh / 2;
       const lit = hash(100 + f * 7 + i) < 0.4;
       add(x, wy, 0.03, ww, wh, 0.04, lit ? "#f5d790" : "#3c4a4c", lit ? "lit" : "glass");
@@ -109,7 +111,7 @@ export function frenchFacade(add: FacadeAdd, o: FrenchOpts) {
       }
 
       // Ban công sắt tầng 2: sàn đá đua + lan can sắt hoa văn (thanh đứng dày + 2 thanh ngang)
-      if (f === 0) {
+      if (f === 0 && (variant?.balcony ?? true)) {
         const bwid = Math.min(bw - 0.3, ww + 1.3);
         add(x, base + 0.5, 0.35, bwid, 0.14, 0.7, trim);
         add(x, base + 0.38, 0.32, bwid * 0.9, 0.1, 0.55, darken(trim, 0.1));

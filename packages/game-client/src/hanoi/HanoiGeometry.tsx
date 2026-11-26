@@ -4,24 +4,29 @@ import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
 import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
-import { createDistrictSurfaceTextures, surfaceKindAt } from "./district-surfaces";
-import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, houseHash, isOpenShop, houseStyle, proceduralBuildings, facadeIsExposed } from "./hanoi-houses";
+import { ALLEY_TINT, createDistrictSurfaceTextures, surfaceKindAt } from "./district-surfaces";
+import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed } from "./hanoi-houses";
 import { surfaceTextures, surfaceUV } from "./hanoi-surfaces";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { merge } from "./geo-utils";
 import { frontageGeometry } from "./frontage";
+import { WaitingPlots } from "./WaitingPlots";
 import { buildLakeShoreDetails, hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
 import { buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
 /**
  * Mỗi tam giác tường đứng nhận (u dọc cạnh, độ dài cạnh, đỉnh nhà) để shader vẽ cửa sổ căn giữa cạnh;
  * mái, đáy và cạnh đã có mặt tiền chi tiết nhận 0 (không vẽ).
  */
-function facadeAttribute(shape: THREE.BufferGeometry, poly: Polygon, top: number, faced: ReadonlySet<string>, covered: (e: number) => boolean) {
+function finishBuilding(shape: THREE.BufferGeometry, poly: Polygon, top: number, faced: ReadonlySet<string>, covered: (e: number) => boolean, underside: boolean, simple?: { floors: number; windows: number; door: number }) {
   const pos = shape.getAttribute("position"),
     nor = shape.getAttribute("normal");
   const out = new Float32Array(pos.count * 3);
+  const flatFront = new Float32Array(pos.count * 3);
+  const kept: number[] = [];
   const ring = poly.outline;
   for (let t = 0; t + 2 < pos.count; t += 3) {
+    if (nor.getY(t) < -0.5 && !underside) continue;
+    kept.push(t, t + 1, t + 2);
     if (Math.abs(nor.getY(t)) > 0.5) continue;
     const cx = (pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3,
       cz = (pos.getZ(t) + pos.getZ(t + 1) + pos.getZ(t + 2)) / 3;
@@ -35,13 +40,24 @@ function facadeAttribute(shape: THREE.BufferGeometry, poly: Polygon, top: number
       if (Math.abs((cx - a.x) * uy - (cz - a.y) * ux) > 0.05) continue;
       const along = (cx - a.x) * ux + (cz - a.y) * uy;
       if (along < -0.05 || along > L + 0.05) continue;
-      if (faced.has(`${poly.id}:${e}`) || covered(e)) break;
-      for (let k = t; k < t + 3; k++)
+      if (covered(e)) {
+        kept.length -= 3;
+        break;
+      }
+      if (faced.has(`${poly.id}:${e}`)) break;
+      for (let k = t; k < t + 3; k++) {
         out.set([(pos.getX(k) - a.x) * ux + (pos.getZ(k) - a.y) * uy, L, top], k * 3);
+        if (simple) flatFront.set([simple.floors || Math.max(1, Math.round(top / 3.1)), simple.windows, simple.door], k * 3);
+      }
       break;
     }
   }
-  return new THREE.BufferAttribute(out, 3);
+  shape.setAttribute("facade", new THREE.BufferAttribute(out, 3));
+  shape.setAttribute("flatFront", new THREE.BufferAttribute(flatFront, 3));
+  shape.setIndex(kept);
+  const result = shape.toNonIndexed();
+  shape.dispose();
+  return result;
 }
 
 /** Tường nhà + cửa sổ vẽ bằng shader trên mọi mặt tường trơn (0 tam giác thêm); ô sáng về đêm theo `glow`. */
@@ -49,25 +65,34 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const m = new THREE.MeshStandardNodeMaterial({ ...maps, roughness: 0.95 });
   const glow = uniform(0);
   const f = attribute<"vec3">("facade", "vec3");
+  const flatFront = attribute<"vec3">("flatFront", "vec3");
+  const flatFloors = floor(flatFront.x.add(0.5));
+  const simple = step(1, flatFloors);
   const L = f.y,
     top = f.z;
   const n = max(floor(L.div(WINDOW.bay)), 1);
-  const cu = f.x.div(L.div(n));
+  const cu = f.x.div(max(L, 0.01).div(n));
   const fu = fract(cu);
-  const yRow = positionWorld.y.sub(0.3).div(WINDOW.floor);
+  const storey = mix(float(WINDOW.floor), top.div(max(flatFloors, 1)), simple).max(0.01);
+  const yRow = positionWorld.y.sub(mix(float(0.3), float(0), simple)).div(storey);
   const row = floor(yRow),
     fv = fract(yRow);
   // hàng cửa phải nằm trọn dưới đỉnh tường (nhà 1 tầng vẫn có cửa sổ trệt)
   const ok = step(0, row)
-    .mul(step(row.add(1).mul(WINDOW.floor).add(0.3), top.sub(0.4)))
+    .mul(mix(step(row.add(1).mul(WINDOW.floor).add(0.3), top.sub(0.4)), step(row.add(1), flatFloors), simple))
     .mul(step(2.5, L));
-  const rect = (x0: number, x1: number, y0: number, y1: number) =>
+  const rect = (x0: number | typeof fu, x1: number | typeof fu, y0: number | typeof fu, y1: number) =>
     step(x0, fu).mul(step(fu, x1)).mul(step(y0, fv)).mul(step(fv, y1));
   // ô cửa xa > 70 m mờ dần về tường trơn: khung/bậu chỉ vài pixel sẽ răng cưa và nháy khi camera chạy
-  const near = float(1).sub(smoothstep(WINDOW.fadeFrom, WINDOW.fadeTo, positionWorld.distance(cameraPosition)));
-  const glass = rect(0.3, 0.7, 0.24, 0.68).mul(ok).mul(near);
-  const frame = rect(0.27, 0.73, 0.2, 0.72).mul(ok).mul(near);
-  const sill = rect(0.25, 0.75, 0.17, 0.2).mul(ok).mul(near);
+  const near = oneMinus(smoothstep(WINDOW.fadeFrom, mix(float(WINDOW.fadeTo), float(CHUNK.alleyDetailDistance), simple), positionWorld.distance(cameraPosition)));
+  const ground = oneMinus(step(0.5, row));
+  const windowWidth = flatFront.y.mul(0.045).add(0.15);
+  const doorWidth = flatFront.z.mul(0.045).add(0.18);
+  const opening = mix(float(0.2), mix(windowWidth, doorWidth, ground), simple);
+  const sillHeight = float(0.24).sub(ground.mul(simple).mul(0.22));
+  const glass = rect(float(0.5).sub(opening), float(0.5).add(opening), sillHeight, 0.68).mul(ok).mul(near);
+  const frame = rect(0.27, 0.73, 0.2, 0.72).mul(ok).mul(near).mul(oneMinus(simple));
+  const sill = rect(0.25, 0.75, 0.17, 0.2).mul(ok).mul(near).mul(oneMinus(simple));
   // băm chỉ từ số nguyên (L, top là varying nội suy, lệch vài ulp mỗi pixel → ô sáng/tối lấm tấm và nháy khi camera chạy)
   const seed = floor(cu).mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
@@ -220,6 +245,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
   const facades = frontageGeometry({ ...map, buildings: visibleBuildings });
+  const { styles, alleyNames } = facades;
   // khối đùn + tô màu: mái/đáy theo màu mái, tường tối dần sát đất (AO giả 28%) để nhà "đứng" xuống mặt đường
   // Tường bị khối OSM khác đè trùng (2 đa giác chung cạnh) không vẽ cửa sổ: 2 mặt trùng z-fight,
   // mỗi mặt một kiểu ô sáng/tối → lấm tấm và nháy khi camera chạy
@@ -229,16 +255,17 @@ export function buildHanoiMeshes(map: HanoiMap) {
     return { h, x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1 };
   });
   const coveredCache = new Map<string, boolean>();
-  const covered = (poly: Polygon, e: number) => {
-    const k = `${poly.id}:${e}`;
+  const covered = (poly: Polygon, e: number, from: number, to: number) => {
+    const k = `${poly.id}:${e}:${from}:${to}`;
     let v = coveredCache.get(k);
     if (v === undefined) {
       const a = poly.outline[e]!,
         b = poly.outline[e + 1]!;
       const near = boxes
-        .filter((o) => o.x1 >= Math.min(a.x, b.x) && o.x0 <= Math.max(a.x, b.x) && o.y1 >= Math.min(a.y, b.y) && o.y0 <= Math.max(a.y, b.y))
+        .filter((o) => o.x1 >= Math.min(a.x, b.x) && o.x0 <= Math.max(a.x, b.x) && o.y1 >= Math.min(a.y, b.y) && o.y0 <= Math.max(a.y, b.y)
+          && (o.h.minHeight || -0.12) <= from && styles.get(o.h.id)!.height >= to && !isOpenShop(o.h))
         .map((o) => o.h);
-      v = !facadeIsExposed(poly, e, near);
+      v = !facadeIsExposed(poly, e, near, 0.3, true);
       coveredCache.set(k, v);
     }
     return v;
@@ -259,18 +286,21 @@ export function buildHanoiMeshes(map: HanoiMap) {
       c.toArray(colors, i * 3);
     }
     shape.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    shape.setAttribute("facade", facadeAttribute(shape, poly, wallTop, facades.faced, (e) => covered(poly, e)));
-    buildings.push(shape);
+    const simple = hasSimpleFacade(poly, alleyNames) ? styles.get(poly.id) : undefined;
+    buildings.push(finishBuilding(shape, poly, wallTop, facades.faced, (e) => covered(poly, e, from, to), from > 0, simple));
   };
   for (const house of visibleBuildings) {
-    const { height, wall, roof, kind } = houseStyle(house);
+    const { height, wall: baseWall, roof, kind } = styles.get(house.id)!;
+    const wall = houseWallColor(house, baseWall);
     const minHeight = house.minHeight ?? 0;
     const base = minHeight || -0.12;
+    const simple = hasSimpleFacade(house, alleyNames);
     const flat = hasFlatRoof(house);
-    const pitched = flat ? null : buildRoof(house, height, kind, roof);
+    const roofSideCovered = (edge: number, top: number) => covered(house, edge, height, top);
+    const pitched = flat ? null : buildRoof(house, height, kind, roof, roofSideCovered);
     // khối không lợp được mái ngói: sân thượng bê tông xám (không còn mảng đỏ trơn rộng hàng trăm m²) + tum/bồn nước
     const top = flat || pitched ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
-    if (isOpenShop(house)) {
+    if (!simple && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
       const f = frontFrame(house);
       const k = house.front!;
@@ -282,9 +312,9 @@ export function buildHanoiMeshes(map: HanoiMap) {
       block({ ...house, outline }, base, OPEN_SHOP.groundHeight, wall, top, height);
       block(house, OPEN_SHOP.groundHeight, height, wall, top);
     } else block(house, base, height, wall, top);
-    if (flat) buildings.push(...rooftop(house, height, wall));
+    if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
     else if (pitched) buildings.push(pitched);
-    else if (!minHeight) buildings.push(...roofClutter(house, height, wall));
+    else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
   }
   const streets = cityStreets(map);
   const flatMesh = (rings: Point[][], height: number) => {
@@ -327,6 +357,20 @@ export function buildHanoiMeshes(map: HanoiMap) {
   const yellowMesh = flatMesh(marks.yellow, HANOI_SURFACE.road + 0.004);
   const sidewalkMesh = flatMesh([], HANOI_SURFACE.sidewalk);
   const footpathMesh = flatMesh(streets.footpaths, HANOI_SURFACE.footway);
+  const alleyLayers = [
+    { rings: streets.alleys, height: HANOI_SURFACE.footway, tint: ALLEY_TINT.paving },
+    { rings: streets.alleyEdges, height: HANOI_SURFACE.footway + 0.004, tint: ALLEY_TINT.edge },
+  ].map(({ rings, height, tint }) => {
+    const geometry = flatMesh(rings, height);
+    const count = geometry.getAttribute("position").count;
+    const color = new THREE.Color(tint);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    return geometry;
+  });
+  const alleyMesh = mergeGeometries(alleyLayers);
+  for (const layer of alleyLayers) layer.dispose();
   const courtsMesh = flatMesh(
     HANOI_GATES.map((g) => gateCourt(g).outline.slice(0, -1)),
     HANOI_SURFACE.court + 0.002,
@@ -417,9 +461,12 @@ export function buildHanoiMeshes(map: HanoiMap) {
   const gutters = gutterGeometry(map.roads);
   const contact = walls ? mergeGeometries([walls, gutters]) : gutters;
   // mái/sân thượng không có cửa sổ: thêm thuộc tính facade = 0 để gộp chung được
-  for (const g of buildings)
-    if (!g.getAttribute("facade"))
-      g.setAttribute("facade", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3));
+  for (const g of buildings) {
+    for (const name of ["facade", "flatFront"]) {
+      if (!g.getAttribute(name))
+        g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3));
+    }
+  }
   const buildingMesh = merge(buildings);
   if (buildingMesh) {
     const positions = buildingMesh.getAttribute("position"),
@@ -446,6 +493,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
     yellowLines: yellowMesh,
     sidewalks: sidewalkMesh,
     footpaths: footpathMesh,
+    alleys: alleyMesh,
     curbs: curbMesh,
     courts: courtsMesh,
     embankment: embankmentMesh,
@@ -518,7 +566,7 @@ function StreetSignboards({ geometry }: { geometry: THREE.BufferGeometry }) {
   }, []);
   useDispose(atlas, (t) => t.dispose());
   return (
-    <ChunkedMesh geometry={geometry} maxDistance={CHUNK.detailDistance}>
+    <ChunkedMesh name="signs" geometry={geometry} maxDistance={CHUNK.detailDistance}>
       <meshBasicMaterial map={atlas} />
     </ChunkedMesh>
   );
@@ -600,6 +648,11 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       <mesh geometry={meshes.footpaths} receiveShadow>
         <meshStandardMaterial {...surfaces.paving} roughness={1} />
       </mesh>
+      {meshes.alleys && (
+        <mesh name="Hanoi alleys" geometry={meshes.alleys} receiveShadow>
+          <meshStandardMaterial {...surfaces.paving} roughness={1} vertexColors />
+        </mesh>
+      )}
       {meshes.curbs && (
         <mesh geometry={meshes.curbs} receiveShadow>
           <meshStandardMaterial color="#a7a69b" roughness={0.95} />
@@ -667,14 +720,15 @@ export const HanoiGeometry = memo(function HanoiGeometry({
         </mesh>
       )}
       {/* nhà/mặt tiền/kính cắt theo ô 80 m: chỉ ô trong khung nhìn được vẽ, chi tiết ở xa ẩn, bóng chỉ ô gần */}
-      <ChunkedMesh geometry={meshes.buildings} castShadow receiveShadow material={wallMaterial.material} />
-      <ChunkedMesh geometry={meshes.contact} maxDistance={CHUNK.detailDistance}>
+      <WaitingPlots plots={map.plots ?? []} />
+      <ChunkedMesh name="buildings" geometry={meshes.buildings} castShadow receiveShadow material={wallMaterial.material} />
+      <ChunkedMesh name="contact" geometry={meshes.contact} maxDistance={CHUNK.detailDistance}>
         <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
       </ChunkedMesh>
-      <ChunkedMesh geometry={meshes.windows} maxDistance={CHUNK.detailDistance}>
+      <ChunkedMesh name="windows" geometry={meshes.windows} maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial vertexColors roughness={0.38} metalness={0.08} />
       </ChunkedMesh>
-      <ChunkedMesh geometry={meshes.litWindows} maxDistance={CHUNK.detailDistance}>
+      <ChunkedMesh name="windows" geometry={meshes.litWindows} maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial
           vertexColors
           roughness={0.4}
@@ -682,7 +736,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           emissiveIntensity={glow * 1.5}
         />
       </ChunkedMesh>
-      <ChunkedMesh geometry={meshes.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
+      <ChunkedMesh name="frontages" geometry={meshes.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial vertexColors roughness={0.85} />
       </ChunkedMesh>
       {meshes.signs && <StreetSignboards geometry={meshes.signs} />}

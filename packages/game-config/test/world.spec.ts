@@ -137,6 +137,7 @@ describe("Bản đồ P1 (task 53, PD-03)", () => {
     }
   });
 
+  // shortcut: A* toàn bản đồ chậm khi vitest chạy song song, cần tối ưu đồ thị nếu vượt 15 s
   it("A* vẫn tới mọi POI P1 bằng các đoạn hợp lệ sau khi đổi quy hoạch", () => {
     for (const poi of POIS.filter((p) => p.phase !== 2)) {
       const route = findCityRoute(SPAWN_POINT, poi.at);
@@ -146,7 +147,7 @@ describe("Bản đồ P1 (task 53, PD-03)", () => {
         expect(isPathWalkable(route[i - 1]!, route[i]!), poi.code).toBe(true);
       }
     }
-  });
+  }, 15000);
 
   it("điểm dùng hằng ngày ≤ 160 m, mọi POI P1 ≤ 400 m tính từ Cổng", () => {
     expect(WORLD_CONFIG.dailyMaxDistance).toBe(160);

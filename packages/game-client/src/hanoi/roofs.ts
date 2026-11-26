@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import type { HanoiPolygon as Polygon } from "@avoria/game-config";
 import { frontFrame, houseHash } from "./hanoi-houses";
 import { paintGeometry } from "./geo-utils";
-export function buildRoof(house: Polygon, height: number, kind: string, roof: string) {
+export function buildRoof(house: Polygon, height: number, kind: string, roof: string, covered?: (edge: number, top: number) => boolean) {
   if (
     (kind !== "stucco" && kind !== "brick" && kind !== "shophouse") ||
     height > 14 ||
@@ -26,6 +26,7 @@ export function buildRoof(house: Polygon, height: number, kind: string, roof: st
       uz = (b.y - a.y) / len;
     }
   }
+  const signedArea = area;
   area = Math.abs(area) / 2;
   if (area < 9) return null;
   let minU = Infinity;
@@ -46,7 +47,7 @@ export function buildRoof(house: Polygon, height: number, kind: string, roof: st
   const cx = ((minU + maxU) / 2) * ux - ((minV + maxV) / 2) * uz;
   const cz = ((minU + maxU) / 2) * uz + ((minV + maxV) / 2) * ux;
   const rise = Math.min(2.1, Math.max(0.85, Math.min(spanU, spanV) * 0.28));
-  const geom = new THREE.CylinderGeometry(
+  const base = new THREE.CylinderGeometry(
     0.12,
     1,
     rise,
@@ -55,10 +56,41 @@ export function buildRoof(house: Polygon, height: number, kind: string, roof: st
     false,
     Math.PI / 4,
   )
-    .toNonIndexed()
     .scale(spanU / Math.SQRT2 + 0.25, 1, spanV / Math.SQRT2 + 0.25)
     .rotateY(-Math.atan2(uz, ux))
     .translate(cx, height + rise / 2 - 0.02, cz);
+  const normals = base.getAttribute("normal"), positions = base.getAttribute("position");
+  const indices = base.index!;
+  const kept: number[] = [];
+  const normal = new THREE.Vector3(), triangle = new THREE.Triangle();
+  const sideIndexCount = base.groups[0]!.count;
+  for (let i = 0; i < indices.count; i += 3) {
+    const verts = [indices.getX(i), indices.getX(i + 1), indices.getX(i + 2)] as const;
+    const [a, b, c] = verts;
+    if (i >= sideIndexCount && normals.getY(a) < 0) continue;
+    // Chỉ bỏ dốc mái áp lưng khi hàng xóm che tới đỉnh mái. Sân mái và đỉnh mái vẫn kín.
+    if (i < sideIndexCount && covered && ring.length === 5) {
+      triangle.a.fromBufferAttribute(positions, a);
+      triangle.b.fromBufferAttribute(positions, b);
+      triangle.c.fromBufferAttribute(positions, c);
+      triangle.getNormal(normal);
+      normal.y = 0;
+      const { x: nx, z: nz } = normal.normalize();
+      const edge = ring.findIndex((p, e) => {
+        const q = ring[e + 1];
+        if (!q) return false;
+        const dx = q.x - p.x, dz = q.y - p.y;
+        const len = Math.hypot(dx, dz);
+        return len > 0 && (nx * dz - nz * dx) * Math.sign(signedArea) > len * 0.95 &&
+          Math.min(...verts.map((v) => Math.abs((positions.getX(v) - p.x) * dz - (positions.getZ(v) - p.y) * dx) / len)) < 0.25;
+      });
+      if (edge >= 0 && covered(edge, height + rise)) continue;
+    }
+    kept.push(...verts);
+  }
+  base.setIndex(kept);
+  const geom = base.toNonIndexed();
+  base.dispose();
   return paintGeometry(geom, roof);
 }
 
@@ -98,8 +130,8 @@ export function stripQuad(
 }
 
 
-/** Sân thượng mái bằng: lan can bao, + bồn nước inox / mái tôn che sân phơi / giàn hoa giấy (băm theo căn). */
-export function rooftop(house: Polygon, height: number, wall: string) {
+/** Sân thượng mái bằng: lan can bao, bồn nước inox và mái tôn che sân phơi. */
+export function rooftop(house: Polygon, height: number, wall: string, covered?: (edge: number, top: number) => boolean) {
   const out: THREE.BufferGeometry[] = [];
   const f = frontFrame(house);
   // đỉnh đối diện mặt tiền theo vòng: nhà lấp cắt theo lô có thể chỉ 3 góc, không phải hình chữ nhật
@@ -116,13 +148,14 @@ export function rooftop(house: Polygon, height: number, wall: string) {
   const W = f.len,
     D = depth;
   const parapet = new THREE.Color(wall).multiplyScalar(0.92).getStyle();
-  for (const [x, z, w, d] of [
-    [0, D / 2 - 0.08, W, 0.16],
-    [0, -D / 2 + 0.08, W, 0.16],
-    [-W / 2 + 0.08, 0, 0.16, D],
-    [W / 2 - 0.08, 0, 0.16, D],
+  for (const [edgeOffset, x, z, w, d] of [
+    [0, 0, D / 2 - 0.08, W, 0.16],
+    [2, 0, -D / 2 + 0.08, W, 0.16],
+    [3, -W / 2 + 0.08, 0, 0.16, D],
+    [1, W / 2 - 0.08, 0, 0.16, D],
   ] as const)
-    put(new THREE.BoxGeometry(w, 0.9, d).translate(x, 0.45, z), parapet);
+    if (corners !== 4 || !covered?.(((house.front ?? 0) + edgeOffset) % corners, height + 0.9))
+      put(new THREE.BoxGeometry(w, 0.9, d).translate(x, 0.45, z), parapet);
   const r = houseHash(house, 3);
   if (r < 0.45) {
     // bồn nước inox nằm ngang trên chân đế
@@ -140,14 +173,6 @@ export function rooftop(house: Polygon, height: number, wall: string) {
     for (const x of [-W / 4, W / 4]) {
       put(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 5).translate(x, 1.1, D / 4), "#d9d6cf");
       put(new THREE.ConeGeometry(1.2, 0.45, 8).translate(x, 2.25, D / 4), "#a3262a");
-    }
-  }
-  if (r > 0.7) {
-    // giàn hoa giấy + chậu cây sát lan can mặt tiền
-    for (let i = 0; i < 4; i++) {
-      const x = -W / 2 + 0.6 + (i * (W - 1.2)) / 3;
-      put(new THREE.BoxGeometry(0.4, 0.35, 0.4).translate(x, 0.18, D / 2 - 0.5), "#a86647");
-      put(new THREE.IcosahedronGeometry(0.42, 0).scale(1, 0.8, 1).translate(x, 0.75, D / 2 - 0.5), i % 2 ? "#c2327a" : "#4f8a3a");
     }
   }
   return out;

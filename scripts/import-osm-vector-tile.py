@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import json
+import subprocess
 from math import asinh, cos, pi, radians, tan
 from pathlib import Path
 
@@ -225,6 +226,134 @@ def simplify_roads(data, green_polys):
     return before, len(data["roads"])
 
 
+def is_parallel_sidewalk(line, street_segments, tree):
+    """Đếm phần chiều dài vừa sát phố, vừa cùng phương (không đếm hai lần ở ngã tư)."""
+    from math import cos, radians
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    aligned = 0
+    cosine = cos(radians(20))
+    for a, b in zip(line.coords, list(line.coords)[1:]):
+        segment = LineString([a, b])
+        if not segment.length:
+            continue
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        nearby = []
+        for i in tree.query(segment, predicate="dwithin", distance=12):
+            street = street_segments[int(i)]
+            p, q = street.coords
+            dot = dx * (q[0] - p[0]) + dy * (q[1] - p[1])
+            if abs(dot) > segment.length * street.length * cosine:
+                nearby.append(segment.intersection(street.buffer(12)))
+        aligned += unary_union(nearby).length
+    return aligned >= 0.6 * line.length
+
+
+def append_alleys(raw, map_path, reserved_path):
+    """Bổ sung ngõ OSM vào bản đồ đã chốt, không thay đổi các đường cũ."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import nearest_points, unary_union
+
+    text = map_path.read_text(encoding="utf-8")
+    start = text.index('"', text.index("JSON.parse("))
+    encoded, encoded_length = json.JSONDecoder().raw_decode(text[start:])
+    data = json.loads(encoded)
+    old_roads = [r for r in data["roads"] if r["kind"] not in ("ngo", "ngach")]
+    named = [LineString([(p["x"], p["y"]) for p in r["line"]]) for r in old_roads
+             if r.get("name") and len(r["line"]) > 1 and r["kind"] not in ("path", "footway", "steps")]
+    streets = unary_union(named)
+    segments = [LineString([a, b]) for line in named for a, b in zip(line.coords, list(line.coords)[1:]) if a != b]
+    segment_tree = STRtree(segments)
+    circles = json.loads(reserved_path.read_text(encoding="utf-8-sig"))
+    if isinstance(circles, dict):
+        circles = circles["circles"]
+    landmarks = set(json.loads(subprocess.check_output(["node", "scripts/hanoi-fill-reserved.cjs", "--landmarks"], text=True)))
+    forbidden = unary_union(
+        [Point(x, y).buffer(radius) for x, y, radius in circles]
+        + [Polygon([(p["x"], p["y"]) for p in g["outline"]]).buffer(1)
+           for g in data["greenery"] + data["water"] if len(g["outline"]) >= 4]
+        + [Polygon([(p["x"], p["y"]) for p in b["outline"]]).buffer(1.5)
+           for b in data["buildings"] if (b.get("glb") or b["id"] in landmarks) and len(b["outline"]) >= 4]
+    ).buffer(1.5)
+    houses = [Polygon([(p["x"], p["y"]) for p in b["outline"]]).buffer(0)
+              for b in data["buildings"] if not b.get("fill") and not b.get("hidden3d")
+              and not b.get("glb") and len(b["outline"]) >= 4]
+    house_tree = STRtree(houses)
+    accepted = []
+    old_count = len(old_roads)
+    for road in raw["roads"]:
+        if road.get("name") or road["kind"] not in ("path", "service", "minor") or len(road["line"]) < 2:
+            continue
+        line = LineString([(p["x"], p["y"]) for p in road["line"]]).simplify(1.5)
+        if line.is_empty or line.length < 15 or line.interpolate(0.5, normalized=True).distance(streets) < 9:
+            continue
+        clipped = line.difference(forbidden)
+        for part in getattr(clipped, "geoms", [clipped]):
+            if part.geom_type != "LineString" or part.length < 15:
+                continue
+            half_width = 1.5
+            corridor = part.buffer(half_width, cap_style="flat")
+            grazed = [houses[int(i)] for i in house_tree.query(corridor, predicate="intersects")
+                      if not corridor.intersects(houses[int(i)].buffer(-0.8))]
+            if grazed:
+                for shift in (0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3):
+                    moved = part.offset_curve(shift)
+                    if moved.geom_type == "LineString" and not moved.buffer(half_width, cap_style="flat").intersects(forbidden) and not any(
+                            moved.buffer(half_width, cap_style="flat").intersects(h) for h in grazed):
+                        part = moved
+                        break
+                else:
+                    continue
+            ax, ay = part.coords[0]
+            bx, by = part.coords[-1]
+            dx, dy = bx - ax, by - ay
+            length = (dx * dx + dy * dy) ** 0.5
+            if any(abs(dx * (other.coords[-1][0] - other.coords[0][0]) + dy * (other.coords[-1][1] - other.coords[0][1]))
+                   / max(0.001, length * Point(other.coords[0]).distance(Point(other.coords[-1]))) > 0.9
+                   and part.buffer(8, cap_style="flat").intersection(other).length > part.length * 0.7 for other in accepted):
+                continue
+            coords = list(part.coords)
+            touches = []
+            for i in (0, -1):
+                p = Point(coords[i])
+                nearest = nearest_points(p, streets)[1]
+                connector = LineString([p, nearest])
+                connected = p.distance(nearest) < 6 and not connector.intersects(forbidden)
+                touches.append(connected)
+                if connected:
+                    coords[i] = (nearest.x, nearest.y)
+            accepted.append(LineString(coords))
+            kind = "ngo" if road["kind"] in ("service", "minor") or all(touches) else "ngach"
+            old_roads.append({"id": max(r["id"] for r in old_roads) + 1, "kind": kind,
+                              "line": [{"x": round(x, 2), "y": round(y, 2)} for x, y in coords]})
+    sidewalks = {i for i, line in enumerate(accepted) if is_parallel_sidewalk(line, segments, segment_tree)}
+    print("parallel sidewalks", len(sidewalks), "metres", round(sum(accepted[i].length for i in sidewalks)))
+    old_roads = old_roads[:old_count] + [r for i, r in enumerate(old_roads[old_count:]) if i not in sidewalks]
+    accepted = [line for i, line in enumerate(accepted) if i not in sidewalks]
+    # Chỉ giữ ngõ có thể đi từ mạng đường cũ, kể cả qua ngõ khác.
+    base = STRtree([LineString([(p["x"], p["y"]) for p in r["line"]])
+                    for r in old_roads[:old_count] if len(r["line"]) > 1])
+    graph = STRtree(accepted)
+    connected = {i for i, line in enumerate(accepted)
+                 if any(len(base.query(Point(p), predicate="dwithin", distance=2.5)) for p in (line.coords[0], line.coords[-1]))}
+    while True:
+        found = connected | {int(j) for i in connected for p in (accepted[i].coords[0], accepted[i].coords[-1])
+                             for j in graph.query(Point(p), predicate="dwithin", distance=2.5)}
+        found |= {i for i, line in enumerate(accepted) if any(
+            int(j) in connected for p in (line.coords[0], line.coords[-1])
+            for j in graph.query(Point(p), predicate="dwithin", distance=2.5))}
+        if found == connected:
+            break
+        connected = found
+    old_roads = old_roads[:old_count] + [r for i, r in enumerate(old_roads[old_count:]) if i in connected]
+    accepted = [line for i, line in enumerate(accepted) if i in connected]
+    data["roads"] = old_roads
+    body = json.dumps(json.dumps(data, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
+    map_path.write_text(text[:start] + body + text[start + encoded_length:], encoding="utf-8")
+    print("alleys", len(accepted), "metres", round(sum(line.length for line in accepted)))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -235,6 +364,8 @@ if __name__ == "__main__":
     parser.add_argument("--source", required=True)
     parser.add_argument("--shift", type=float, nargs=2, default=(0.0, 0.0), metavar=("DX", "DY"))
     parser.add_argument("--simplify-roads", action="store_true")
+    parser.add_argument("--append-alleys", type=Path)
+    parser.add_argument("--reserved", type=Path)
     args = parser.parse_args()
     data = extract(args.input.read_bytes(), *args.tile, args.bbox, args.source, args.context_bbox, tuple(args.shift))
     if args.simplify_roads:
@@ -242,3 +373,7 @@ if __name__ == "__main__":
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
         output.write("\n")
+    if args.append_alleys:
+        if not args.reserved:
+            parser.error("--append-alleys requires --reserved")
+        append_alleys(data, args.append_alleys, args.reserved)

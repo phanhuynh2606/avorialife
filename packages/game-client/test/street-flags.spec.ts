@@ -19,6 +19,7 @@ it("plans deterministic holiday flags with denser townhouse frontage and a civic
       (house) =>
         house.front !== undefined &&
         !house.hidden3d &&
+        !house.fill &&
         hanoiDistrict(house) === district,
     );
     expect(available.length).toBeGreaterThan(0);

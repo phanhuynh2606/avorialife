@@ -1,5 +1,5 @@
 import type { HanoiMap, HanoiPoint as Point } from "./hanoi-map";
-import { isPedestrianPath } from "./hanoi-roads";
+import { hanoiOneway, isHanoiAlley, isPedestrianPath } from "./hanoi-roads";
 
 // lối đi bộ vẫn dùng được (quanh hồ, trong vườn) nhưng tính đắt hơn để chỉ đường ưu tiên bám phố
 const FOOTPATH_COST = 3;
@@ -12,6 +12,7 @@ export interface Edge {
   to: number;
   cost: number;
   pedestrian?: boolean;
+  noVehicles?: boolean;
   /** cạnh đi ngược chiều phố một chiều: đi bộ được, lái xe thì cấm */
   against?: boolean;
 }
@@ -33,14 +34,16 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     return id;
   };
   // way: 1 = chỉ được lái từ a sang b (phố một chiều), 0 = hai chiều
-  const segs: { a: number; b: number; w: number; pedestrian: boolean; way: 0 | 1 | -1 }[] = [];
+  const segs: { a: number; b: number; w: number; pedestrian: boolean; noVehicles: boolean; way: 0 | 1 | -1 }[] = [];
   for (const r of roads) {
     const pedestrian = isPedestrianPath(r.kind);
+    const noVehicles = isHanoiAlley(r.kind);
+    const way = hanoiOneway(r);
     const w = pedestrian ? FOOTPATH_COST : 1;
     for (let i = 1; i < r.line.length; i++) {
       const a = node(r.line[i - 1]!),
         b = node(r.line[i]!);
-      if (a !== b) segs.push({ a, b, w, pedestrian, way: r.oneway ?? 0 });
+      if (a !== b) segs.push({ a, b, w, pedestrian, noVehicles, way });
     }
   }
   const degree = new Map<number, number>();
@@ -64,12 +67,13 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     list.push({ t: bestT, n });
     splits.set(best, list);
   }
-  const link = (a: number, b: number, w: number, pedestrian: boolean, way: 0 | 1 | -1 = 0) => {
-    if (!open(nodes[a]!, nodes[b]!)) return;
+  const link = (a: number, b: number, w: number, pedestrian: boolean, noVehicles: boolean, way: 0 | 1 | -1 = 0) => {
+    if (a === b || !open(nodes[a]!, nodes[b]!)) return;
     const cost = Math.hypot(nodes[a]!.x - nodes[b]!.x, nodes[a]!.y - nodes[b]!.y) * w;
-    adj[a]!.push({ to: b, cost, pedestrian, against: way === -1 });
-    adj[b]!.push({ to: a, cost, pedestrian, against: way === 1 });
+    adj[a]!.push({ to: b, cost, pedestrian, noVehicles, against: way === -1 });
+    adj[b]!.push({ to: a, cost, pedestrian, noVehicles, against: way === 1 });
   };
+  const alleyNodes = new Set(segs.filter((s) => s.noVehicles).flatMap((s) => [s.a, s.b]));
   segs.forEach((s, i) => {
     const cuts = (splits.get(i) ?? []).sort((x, y) => x.t - y.t);
     let prev = s.a;
@@ -77,29 +81,35 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       const A = nodes[s.a]!,
         B = nodes[s.b]!;
       const m = node({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t });
-      link(prev, m, s.w, s.pedestrian, s.way);
-      if (m !== n) link(m, n, s.w, s.pedestrian);
+      link(prev, m, s.w, s.pedestrian, s.noVehicles, s.way);
+      link(m, n, s.w, s.pedestrian, s.noVehicles || alleyNodes.has(n));
       prev = m;
     }
-    link(prev, s.b, s.w, s.pedestrian, s.way);
+    link(prev, s.b, s.w, s.pedestrian, s.noVehicles, s.way);
   });
 
   /** Điểm gần nhất trên đồ thị mà `reach` cho đi thẳng tới (không có thì lấy điểm gần nhất); kèm 2 đầu cạnh để A* xuất phát giữa cạnh. */
   function nearest(p: Point, reach?: (a: Point, b: Point) => boolean, preferVehicle = false) {
-    const found: { d: number; at: Point; a: number; b: number; pedestrian: boolean }[] = [];
+    const found: { d: number; t: number; at: Point; a: number; b: number; pedestrian: boolean; forward: boolean; backward: boolean }[] = [];
     adj.forEach((edges, a) => {
-      for (const { to: b, pedestrian } of edges) {
-        if (b < a) continue;
+      for (const { to: b, pedestrian, noVehicles, against } of edges) {
+        if (b <= a) continue;
+        if (preferVehicle && noVehicles) continue;
         const pr = project(p, nodes[a]!, nodes[b]!);
-        found.push({ d: pr.d, at: pr.at, a, b, pedestrian: !!pedestrian });
+        found.push({
+          ...pr, a, b, pedestrian: !!pedestrian, forward: !against,
+          backward: !preferVehicle || adj[b]!.some((e) => e.to === a && !e.noVehicles && !e.against),
+        });
       }
     });
     found.sort((x, y) => x.d - y.d);
     if (preferVehicle) {
-      const road = found.find((f) => !f.pedestrian && (!reach || reach(p, f.at))) ?? found.find((f) => !f.pedestrian);
+      const road = found.find((f) => !f.pedestrian && (!reach || reach(p, f.at))) ??
+        found.find((f) => !f.pedestrian);
       if (road) return road;
     }
-    return found.find((f) => !reach || reach(p, f.at)) ?? found[0] ?? { d: Infinity, at: p, a: -1, b: -1, pedestrian: false };
+    return found.find((f) => !reach || reach(p, f.at)) ?? found[0] ??
+      { d: Infinity, t: 0, at: p, a: -1, b: -1, pedestrian: false, forward: false, backward: false };
   }
 
   /** Tuyến theo tim đường từ điểm chiếu của `from` tới điểm chiếu của `to` (A*). `driving`: bám đường xe chạy, né lối bộ công viên. */
@@ -107,17 +117,27 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     const s = nearest(from, reach, driving),
       e = nearest(to, reach, driving);
     if (s.a < 0 || e.a < 0) return [];
-    if ((s.a === e.a && s.b === e.b) || (s.a === e.b && s.b === e.a)) return [s.at, e.at];
+    if (
+      s.a === e.a && s.b === e.b &&
+      (!driving || s.t === e.t || (s.t < e.t ? s.forward : s.backward))
+    ) return [s.at, e.at];
     const n = nodes.length;
     const g = new Float64Array(n).fill(Infinity);
     const parent = new Int32Array(n).fill(-1);
     const h = (i: number) => Math.hypot(nodes[i]!.x - e.at.x, nodes[i]!.y - e.at.y);
     const open: number[] = [];
-    for (const i of [s.a, s.b]) {
-      g[i] = Math.hypot(nodes[i]!.x - s.at.x, nodes[i]!.y - s.at.y);
+    const distance = (p: Point, i: number) => Math.hypot(nodes[i]!.x - p.x, nodes[i]!.y - p.y);
+    for (const [i, allowed] of [[s.a, s.backward], [s.b, s.forward]] as const) {
+      const cost = distance(s.at, i);
+      if (driving && !allowed && cost > 1e-7) continue;
+      g[i] = cost;
       open.push(i);
     }
-    const goal = new Map([e.a, e.b].map((i) => [i, Math.hypot(nodes[i]!.x - e.at.x, nodes[i]!.y - e.at.y)]));
+    const goal = new Map<number, number>();
+    for (const [i, allowed] of [[e.a, e.forward], [e.b, e.backward]] as const) {
+      const cost = distance(e.at, i);
+      if (!driving || allowed || cost <= 1e-7) goal.set(i, cost);
+    }
     let end = -1,
       endCost = Infinity;
     while (open.length) {
@@ -128,9 +148,9 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       if (g[cur]! + h(cur) >= endCost) break;
       const tail = goal.get(cur);
       if (tail !== undefined && g[cur]! + tail < endCost) [end, endCost] = [cur, g[cur]! + tail];
-      for (const { to: nb, cost, pedestrian, against } of adj[cur]!) {
+      for (const { to: nb, cost, pedestrian, noVehicles, against } of adj[cur]!) {
         // lái xe không đi ngược chiều phố một chiều (đi bộ thì được)
-        if (driving && against) continue;
+        if (driving && (against || noVehicles)) continue;
         const stepCost = driving && pedestrian ? cost * VEHICLE_FOOTPATH_PENALTY : cost;
         if (g[cur]! + stepCost >= g[nb]!) continue;
         g[nb] = g[cur]! + stepCost;

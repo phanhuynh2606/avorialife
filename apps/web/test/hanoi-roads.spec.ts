@@ -11,7 +11,11 @@ describe("Hanoi road surfaces", () => {
     // số đoạn đổi theo mỗi lần import OSM: chỉ kiểm cả hai loại đều có và lối đi bộ luôn rộng 1,8 m
     const paths = city.roads.filter((road) => isPedestrianPath(road.kind));
     expect(paths.length).toBeGreaterThan(100);
-    expect(paths.every((road) => roadWidth(road.kind) === 1.8)).toBe(true);
+    expect(paths.some(({ kind }) => kind === "ngo")).toBe(true);
+    expect(paths.some(({ kind }) => kind === "ngach")).toBe(true);
+    for (const { kind } of paths) {
+      expect(roadWidth(kind)).toBe(kind === "ngo" ? 3 : kind === "ngach" ? 2 : 1.8);
+    }
     expect(
       city.roads.filter((road) => !isPedestrianPath(road.kind)).length,
     ).toBeGreaterThan(50);

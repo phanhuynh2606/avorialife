@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -7,6 +8,17 @@ import unittest
 
 
 class OsmImportTest(unittest.TestCase):
+    def test_parallel_sidewalk_filter(self):
+        from shapely.geometry import LineString
+        from shapely.strtree import STRtree
+
+        filter_sidewalk = runpy.run_path(str(Path(__file__).with_name("import-osm-vector-tile.py")))["is_parallel_sidewalk"]
+        streets = [LineString([(0, 0), (100, 0)]), LineString([(0, 1), (100, 1)])]
+        tree = STRtree(streets)
+        self.assertTrue(filter_sidewalk(LineString([(0, 10), (61, 10), (61, 48)]), streets, tree))
+        self.assertFalse(filter_sidewalk(LineString([(0, 10), (59, 10), (59, 51)]), streets, tree))
+        self.assertFalse(filter_sidewalk(LineString([(15, -10), (15, 10)]), streets, tree))
+
     def test_shared_node_splits_way_and_footprint_stays_closed(self):
         with TemporaryDirectory() as directory:
             source = Path(directory) / "sample.osm"

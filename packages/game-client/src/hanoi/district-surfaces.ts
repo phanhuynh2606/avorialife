@@ -23,6 +23,8 @@ export const DISTRICT_SURFACE_SCALE = {
   repeatMetres: 4,
   manholeMetres: 0.72,
 } as const;
+// Màu nhân với texture gạch lát để mặt ngõ tối hơn nền đất và viền vẫn rõ.
+export const ALLEY_TINT = { paving: "#99918b", edge: "#b2aaa2" } as const;
 const TILE_SIZE = 256;
 const DECAL_SIZE = 128;
 const DISTRICT_REACH = SIDEWALK_WIDTH + 10;

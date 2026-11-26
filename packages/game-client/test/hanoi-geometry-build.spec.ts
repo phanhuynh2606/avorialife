@@ -1,9 +1,91 @@
 import { it, expect } from "vitest";
 import { HANOI_MAP } from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
+import { facadeIsExposed, hasSimpleFacade, houseHash, planHouseStyles } from "../src/hanoi/hanoi-houses";
+import { frontageGeometry } from "../src/hanoi/frontage";
+import { buildRoof } from "../src/hanoi/roofs";
 
 // Dựng toàn bộ hình học bản đồ thật: bắt lỗi dữ liệu (nhà lấp 3 góc có mặt tiền…) mà chỉ hiện khi mở trang
 it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
   const m = buildHanoiMeshes(HANOI_MAP);
   expect(m.buildings.getAttribute("position").count).toBeGreaterThan(0);
+  if (process.env.HANOI_MESH_STATS) {
+    const triangles = (geometry: NonNullable<typeof m.buildings>) =>
+      (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
+    console.table(Object.fromEntries(Object.entries(m).map(([layer, geometry]) => [
+      layer,
+      Array.isArray(geometry)
+        ? geometry.reduce((total, part) => total + triangles(part.geometry), 0)
+        : geometry ? triangles(geometry) : 0,
+    ])));
+  }
 }, 120000);
+
+it("đổi tầng, màu và cửa khi hai lô cùng dãy dễ bị lặp", () => {
+  const houses = Array.from({ length: 8 }, (_, i) => ({
+    id: i + 10000,
+    outline: [
+      { x: i * 7, y: -480 }, { x: i * 7 + 6, y: -480 },
+      { x: i * 7 + 6, y: -473 }, { x: i * 7, y: -473 }, { x: i * 7, y: -480 },
+    ],
+    height: 6.2,
+    style: 1,
+    front: 0,
+  }));
+  const styles = planHouseStyles(houses);
+  expect(planHouseStyles([...houses].reverse())).toEqual(styles);
+  const row = houses.map((h) => styles.get(h.id)!);
+  for (let i = 1; i < row.length; i++) {
+    const current = row[i]!, previous = row[i - 1]!;
+    expect(Math.round(current.height / 3.1)).not.toBe(Math.round(previous.height / 3.1));
+    expect(current.wall).not.toBe(previous.wall);
+    expect(current.door).not.toBe(previous.door);
+    expect(current.lowRun).toBeLessThan(3);
+    expect(current.facadeRun).toBeLessThan(4);
+  }
+  expect(houses.every((house) => house.height === 6.2)).toBe(true);
+});
+
+it("giữ mái và tường lộ, bỏ tường liền khối trong phạm vi 0,3 m", () => {
+  const rectangle = (id: number, x: number, y: number, w: number, d: number) => ({
+    id, outline: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x, y: y + d }, { x, y }],
+  });
+  const house = rectangle(1, 0, 0, 6, 7);
+  const neighbor = rectangle(2, 6.3, 0, 5, 7);
+  expect(facadeIsExposed(house, 1, [neighbor], 0.3, true)).toBe(false);
+  expect(facadeIsExposed(house, 1, [rectangle(2, 6.31, 0, 5, 7)], 0.3, true)).toBe(true);
+  expect(facadeIsExposed(house, 1, [rectangle(2, 6.2, 1, 5, 5)], 0.3, true)).toBe(true);
+  const hollow = { ...rectangle(2, 6, 0, 5, 7), holes: [rectangle(3, 6.00001, 3.1, 1, 0.2).outline] };
+  expect(facadeIsExposed(house, 1, [hollow], 0.3, true)).toBe(true);
+  const roof = buildRoof(house, 6.2, "stucco", "#ab673a", (edge) => edge === 1)!;
+  const normals = roof.getAttribute("normal");
+  expect(normals.count).toBe(30);
+  expect(Array.from({ length: normals.count }, (_, i) => normals.getY(i)).every((y) => y >= 0)).toBe(true);
+  roof.dispose();
+});
+
+it("giữ nhà trong ngõ và lõi khối ở mặt tiền phẳng", () => {
+  const house = {
+    id: 90000, fill: true, front: 0, height: 6.2,
+    outline: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 8 }, { x: 0, y: 8 }, { x: 0, y: 0 }],
+  };
+  const roads = [{ id: 90000, kind: "ngo", name: "Ngõ thử", line: [{ x: 0, y: -2 }, { x: 8, y: -2 }] }];
+  const alley = { ...house, street: roads[0]!.name };
+  const inner = { ...house, id: house.id + 1, inner: true };
+  const facades = frontageGeometry({ ...HANOI_MAP, buildings: [alley, inner], roads });
+  expect(hasSimpleFacade(alley, facades.alleyNames)).toBe(true);
+  expect(hasSimpleFacade({ ...alley, street: "Phố thử" }, facades.alleyNames)).toBe(false);
+  expect(facades.solid).toBeNull();
+  expect(facades.faced.size).toBe(0);
+  const ids = Array.from({ length: 30 }, (_, i) => house.id + i).filter((id) =>
+    Math.floor(houseHash({ ...house, id }, 13) * 3) === 0);
+  const row = [
+    { ...house, id: ids[0]!, height: 9.3 },
+    { ...house, id: ids[1]!, height: 9.3, outline: house.outline.map(({ x, y }) => ({ x: 5.2 + x * 1.2, y })) },
+  ];
+  const planned = planHouseStyles(row);
+  const styles = row.map(({ id }) => planned.get(id)!);
+  expect(styles.map(({ floors }) => floors)).toEqual([3, 3]);
+  expect(styles.map(({ balcony }) => balcony)).toEqual([false, false]);
+  expect(styles.map(({ windows }) => windows)).toEqual([0, 1]);
+});

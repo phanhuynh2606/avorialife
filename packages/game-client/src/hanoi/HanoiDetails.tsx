@@ -9,6 +9,7 @@ import { HanoiFlags } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildThapButGeometry } from "./thap-but";
@@ -749,6 +750,32 @@ function Landmark({
 const BRIDGE_DX = THE_HUC.shore.x - THE_HUC.island.x;
 const BRIDGE_DZ = THE_HUC.shore.y - THE_HUC.island.y;
 
+function NearbyStreetTrees() {
+  const group = useRef<THREE.Group>(null);
+  const groups = useMemo(() => [{ kind: "sau" as const, instances: STREET_TREES }, ...DECOR_TREES], []);
+  const [visible, setVisible] = useState<typeof groups>([]);
+  const cameraLocal = useMemo(() => new THREE.Vector3(), []);
+  const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
+  useFrame(({ camera }) => {
+    if (!group.current) return;
+    group.current.worldToLocal(camera.getWorldPosition(cameraLocal));
+    if (lastCamera.distanceToSquared(cameraLocal) < 6 ** 2) return;
+    lastCamera.copy(cameraLocal);
+    setVisible(groups.map(({ kind, instances }) => ({
+      kind,
+      instances: instances.filter(({ position: [x, y, z] }) =>
+        (x - cameraLocal.x) ** 2 + (y - cameraLocal.y) ** 2 + (z - cameraLocal.z) ** 2 < 250 ** 2),
+    })));
+  });
+  return (
+    <group ref={group} name="trees" userData={{ hanoiLayer: "trees" }}>
+      {visible.map(({ kind, instances }, i) =>
+        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} />,
+      )}
+    </group>
+  );
+}
+
 export const HanoiDetails = memo(function HanoiDetails({
   nearbyGate,
   night = 0,
@@ -763,9 +790,10 @@ export const HanoiDetails = memo(function HanoiDetails({
   useDispose(geometry, (g) => g?.dispose());
   return (
     <>
-      <ChunkedMesh geometry={geometry}>
+      <ChunkedMesh name="details" geometry={geometry}>
         <meshStandardMaterial vertexColors roughness={0.92} />
       </ChunkedMesh>
+      <group name="shops" userData={{ hanoiLayer: "shops" }}>
       {CONVENIENCE_STORES.map((store) => (
         <WalkInConvenienceStore
           key={store.id}
@@ -781,11 +809,9 @@ export const HanoiDetails = memo(function HanoiDetails({
           }
         />
       ))}
+      </group>
       <Suspense fallback={null}>
-        <StreetTrees instances={STREET_TREES} />
-        {DECOR_TREES.map(({ kind, instances }) => (
-          <StreetTrees key={kind} kind={kind} instances={instances} />
-        ))}
+        <NearbyStreetTrees />
         {CITY_PROPS.map((prop, index) => (
           <Landmark
             key={`${prop.name}-${index}`}
@@ -796,7 +822,9 @@ export const HanoiDetails = memo(function HanoiDetails({
           />
         ))}
         <ThapBut />
-        <HanoiStreetLife night={night} lampLights={lampLights} />
+        <group name="street life" userData={{ hanoiLayer: "street life" }}>
+          <HanoiStreetLife night={night} lampLights={lampLights} />
+        </group>
         <HanoiPropsLayer />
         <HanoiLandmarks />
         <PolyforkCityAccents />

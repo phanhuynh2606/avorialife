@@ -5,16 +5,8 @@
 // Dãy cửa hàng đầu hồ: https://www.flickr.com/photos/tony_wasserman/4413184531
 // Sân thượng Avalon: https://mytour.vn/en/blog/bai-viet/arrive-at-hanoi-and-enjoy-the-breathtaking-view-of-hoan-kiem-lake-from-the-heights-at-avalon-cafe-and-lounge-an-ideal-spot-for-relaxation-and-sightseeing.html
 
-export type FacadeAdd = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  d: number,
-  color: string,
-  slot?: "solid" | "glass" | "lit",
-) => void;
+import type { FacadeAdd, FacadeOptions } from "./facade-french";
+export type { FacadeAdd } from "./facade-french";
 
 const LAKESIDE_FACADE = {
   // Giữ nhịp 3–6 tầng theo chiều cao có sẵn. Tầng trệt cao hơn để dành chỗ cho kính và biển hiệu.
@@ -43,25 +35,16 @@ const LAKESIDE_FACADE = {
   salts: { french: 201, sign: 202, terrace: 203, umbrellas: 204, windows: 220 },
 } as const;
 
-interface LakesideOpts {
-  width: number;
-  height: number;
-  wall: string;
-  trim: string;
-  detailed: boolean;
-  hash: (salt: number) => number;
-}
-
-export function lakesideFacade(add: FacadeAdd, o: LakesideOpts) {
+export function lakesideFacade(add: FacadeAdd, o: FacadeOptions) {
   const F = LAKESIDE_FACADE;
-  const { width, height, wall, trim, detailed, hash } = o;
-  const french = hash(F.salts.french) < F.frenchShare;
+  const { width, height, wall, trim, detailed, hash, variant } = o;
+  const french = variant ? variant.windows === 0 : hash(F.salts.french) < F.frenchShare;
   const ground = Math.min(F.groundHeight, height * 0.42);
-  const upper = Math.max(
+  const upper = o.stories === undefined ? Math.max(
     F.minStories - 1,
     Math.min(F.maxStories - 1, Math.round((height - ground) / F.floorHeight)),
-  );
-  const floor = (height - ground) / upper;
+  ) : Math.max(0, o.stories - 1);
+  const floor = (height - ground) / Math.max(1, upper);
   const bays = Math.max(1, Math.min(F.maxBays, Math.round(width / F.bayWidth)));
   const bay = width / bays;
   const shopSign =
@@ -72,7 +55,7 @@ export function lakesideFacade(add: FacadeAdd, o: LakesideOpts) {
 
   for (let i = 0; i < bays; i++) {
     const x = -width / 2 + bay * (i + 0.5);
-    const shopWidth = bay * 0.86;
+    const shopWidth = bay * (variant ? 0.7 + variant.door * 0.08 : 0.86);
     add(
       x,
       ground * 0.43,
@@ -110,7 +93,7 @@ export function lakesideFacade(add: FacadeAdd, o: LakesideOpts) {
 
   for (let f = 0; f < upper; f++) {
     const base = ground + f * floor;
-    const balcony = !french || f === 0;
+    const balcony = (variant?.balcony ?? true) && (!french || f === 0);
     const bandWidth = width * 0.94;
     add(
       0,
@@ -159,7 +142,7 @@ export function lakesideFacade(add: FacadeAdd, o: LakesideOpts) {
     for (let i = 0; i < bays; i++) {
       const x = -width / 2 + bay * (i + 0.5);
       const windowY = base + floor * 0.51;
-      const windowWidth = bay * (french ? 0.39 : 0.79);
+      const windowWidth = bay * (french ? 0.39 : variant?.windows === 1 ? 0.62 : 0.79);
       const windowHeight = floor * (french ? 0.61 : 0.68);
       const lit =
         hash(F.salts.windows + f * F.maxBays + i) < F.windowLightShare;

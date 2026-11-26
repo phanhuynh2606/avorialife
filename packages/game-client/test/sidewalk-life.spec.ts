@@ -83,6 +83,12 @@ describe("planSidewalkLife", () => {
 
   it("keeps the whole prop off the carriageway and a 1.2 m walkable strip beside it", () => {
     const roads = HANOI_MAP.roads.filter(({ kind }) => !isPedestrianPath(kind));
+    const segments = roads.flatMap(({ line, kind }) => line.slice(1).map((b, i) => {
+      const a = line[i]!;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      return { a, dx, dy, squared: dx * dx + dy * dy, clear: roadWidth(kind) / 2 + 0.4 };
+    }));
     const nodes = new Map<string, { x: number; y: number; degree: number }>();
     for (const { line } of roads) {
       line.forEach((p, index) => {
@@ -110,13 +116,7 @@ describe("planSidewalkLife", () => {
             junctions.every((j) => Math.hypot(x - j.x, y - j.y) >= 8),
           ).toBe(true);
           expect(
-            roads.every(({ line, kind }) => {
-              const clear = roadWidth(kind) / 2 + 0.4;
-              return line.slice(1).every((b, k) => {
-                const a = line[k]!;
-                const dx = b.x - a.x;
-                const dy = b.y - a.y;
-                const squared = dx * dx + dy * dy;
+            segments.every(({ a, dx, dy, squared, clear }) => {
                 const t = squared
                   ? Math.min(
                       1,
@@ -126,7 +126,6 @@ describe("planSidewalkLife", () => {
                 return (
                   Math.hypot(x - a.x - t * dx, y - a.y - t * dy) >= clear - 1e-6
                 );
-              });
             }),
           ).toBe(true);
         }

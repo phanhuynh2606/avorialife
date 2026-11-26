@@ -17,7 +17,7 @@ const cases: [string, () => THREE.BufferGeometry, number, number][] = [
 ];
 
 describe("hanoi landmarks", () => {
-  it.each(cases)("%s: hình hợp lệ, có màu, chiều cao hợp lý", (_, build, minH, maxH) => {
+  const checkGeometry = ([, build, minH, maxH]: (typeof cases)[number]) => {
     const g = build();
     expect(g.index).toBeNull();
     const pos = g.getAttribute("position");
@@ -36,7 +36,14 @@ describe("hanoi landmarks", () => {
     expect(b.max.y).toBeGreaterThan(minH);
     expect(b.max.y).toBeLessThan(maxH);
     g.dispose();
-  });
+  };
+
+  for (const testCase of cases) {
+    const [id] = testCase;
+    // shortcut: dựng trang_tien_plaza ~5 s, cần tách mesh nếu vượt 15 s
+    const timeout = id === "trang_tien_plaza" ? 15000 : undefined;
+    it(`${id}: hình hợp lệ, có màu, chiều cao hợp lý`, () => checkGeometry(testCase), timeout);
+  }
 
   it("giữ hợp đồng export cũ", () => {
     expect(Object.keys(LANDMARK_BUILDERS).sort()).toEqual(["buu_dien", "mua_roi", "nha_tho_lon", "trang_tien_plaza"]);

@@ -19,6 +19,8 @@ import {
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
+import { useNearbyInstances } from "../hooks/use-nearby-instances";
+import { CHUNK } from "./ChunkedMesh";
 import { CATHEDRAL_FACADE } from "./facade-cathedral";
 import { FRENCH_FACADE } from "./facade-french";
 import { merge, paintGeometry } from "./geo-utils";
@@ -627,6 +629,7 @@ export function SidewalkLife({ detail = "full" }: SidewalkLifeProps) {
         material,
         instances.length,
       );
+      mesh.name = `sidewalk:${kind}:${variant}`;
       instances.forEach((p, index) => {
         transform.position.set(p.x, p.y, p.z);
         transform.rotation.y = p.yaw;
@@ -640,6 +643,7 @@ export function SidewalkLife({ detail = "full" }: SidewalkLifeProps) {
     });
     return { material, meshes };
   }, [detail, placements]);
+  useNearbyInstances(batches.meshes, CHUNK.streetDetailDistance);
 
   useDispose(batches, ({ material, meshes }) => {
     meshes.forEach((mesh) => {
@@ -649,7 +653,7 @@ export function SidewalkLife({ detail = "full" }: SidewalkLifeProps) {
     material.dispose();
   });
   return (
-    <group>
+    <group name="sidewalk life" userData={{ hanoiLayer: "sidewalk life" }}>
       {batches.meshes.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}

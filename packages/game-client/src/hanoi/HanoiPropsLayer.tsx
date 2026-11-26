@@ -24,7 +24,7 @@ export const KIT_SIGNS = [
   { text: "CÀ PHÊ", y: 2.6, z: 0.11, w: 3.3, h: 0.5 },
 ] as const;
 export interface KitLot { kind: number; x: number; y: number; nx: number; ny: number; sx: number; sz: number }
-import { frontFrame, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
+import { frontFrame, hasSimpleFacade, houseHash, isNhaOngLot, isOldQuarterSample } from "./hanoi-houses";
 
 const PROP_DISTANCE = 90;
 // nhà đinh: ngoài tầm này đã gần chìm trong sương (fog far 380 m)
@@ -70,10 +70,12 @@ function planHanoiProps() {
   const kit: THREE.Matrix4[][] = KIT_HOUSES.map(() => []);
   let narrowNo = 0;
   const kitLots: KitLot[] = [];
+  const alleyNames = new Set(HANOI_MAP.roads.flatMap(({ kind, name }) =>
+    name && (kind === "ngo" || kind === "ngach") ? [name] : []));
   const props: Record<StreetPropId, THREE.Matrix4[]> = { "ghe-da": [], "ganh-hang": [], "xe-dap-hoa": [], "xe-banh-mi": [] };
   for (const h of HANOI_MAP.buildings) {
     // nhà ẩn để mở ngõ (hidden3d): miệng ngõ để trống
-    if (h.front === undefined || h.hidden3d) continue;
+    if (h.front === undefined || h.hidden3d || hasSimpleFacade(h, alleyNames)) continue;
     const f = frontFrame(h);
     const mx = (f.a.x + f.b.x) / 2,
       my = (f.a.y + f.b.y) / 2;
@@ -153,6 +155,8 @@ interface Part {
 
 /** Vẽ nhiều bản sao của 1 món; maxDistance thì mỗi 0,5 s chỉ giữ các bản trong tầm camera. */
 const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts: Part[]; poses: THREE.Matrix4[]; maxDistance?: number }) {
+  const group = useRef<THREE.Group>(null);
+  const cameraLocal = useMemo(() => new THREE.Vector3(), []);
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const centers = useMemo(() => poses.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), [poses]);
   const last = useRef(-1);
@@ -166,19 +170,20 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
     for (const m of refs.current) {
       if (!m) continue;
       m.count = n;
+      m.visible = n > 0;
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
     }
   };
   useEffect(() => fill(), [poses]);
   useFrame(({ camera, clock }) => {
-    if (!maxDistance || clock.elapsedTime - last.current < 0.5) return;
+    if (!maxDistance || !group.current || clock.elapsedTime - last.current < 0.5) return;
     last.current = clock.elapsedTime;
-    fill(camera.position);
+    fill(group.current.worldToLocal(camera.getWorldPosition(cameraLocal)));
   });
   if (!poses.length) return null;
   return (
-    <>
+    <group ref={group} name="props/nha-ong" userData={{ hanoiLayer: "props/nha-ong" }}>
       {parts.map((p, i) => (
         <instancedMesh
           key={i}
@@ -188,10 +193,9 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
           dispose={null}
           castShadow={p.shadow}
           receiveShadow
-          frustumCulled={false}
         />
       ))}
-    </>
+    </group>
   );
 });
 

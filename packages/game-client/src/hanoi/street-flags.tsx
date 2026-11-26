@@ -17,6 +17,7 @@ import {
 } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
+import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { merge, paintGeometry } from "./geo-utils";
 import {
   facadeIsExposed,
@@ -327,8 +328,7 @@ export function HanoiFlags({
   if (!geometry) return null;
 
   return (
-    <mesh name="HanoiFlags">
-      <primitive object={geometry} attach="geometry" />
+    <ChunkedMesh name="flags" geometry={geometry} maxDistance={CHUNK.streetDetailDistance} cell={32}>
       <meshStandardMaterial
         vertexColors
         map={atlas}
@@ -336,7 +336,7 @@ export function HanoiFlags({
         roughness={0.95}
         side={THREE.DoubleSide}
       />
-    </mesh>
+    </ChunkedMesh>
   );
 }
 

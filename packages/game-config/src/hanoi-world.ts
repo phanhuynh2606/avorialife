@@ -24,6 +24,7 @@ import {
 } from "./hanoi-layout";
 import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
+import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleCode } from "./world";
 
@@ -60,6 +61,7 @@ export const HANOI_WALK = createHanoiWalk(
     ...SERVICE_BUILDING_OBSTACLES,
   ],
   HANOI_MAP.water,
+  HANOI_MAP.plots,
 );
 export function zoneAt(p: Point): ZoneId | null {
   if (
@@ -90,12 +92,24 @@ export const isPathWalkable = (a: Point, b: Point) =>
   isWalkable(b) &&
   HANOI_WALK.clear(fromHanoiWorld(a), fromHanoiWorld(b));
 export const HANOI_ROAD_GRAPH = buildRoadGraph(HANOI_MAP.roads, HANOI_WALK.clear);
+const alleyClear = hanoiAlleyClearance(HANOI_MAP.roads);
 
 /** Chỉ đường bám tim phố: ra phố gần nhất, đi theo đồ thị đường, rồi vào đích; đoạn nào bị chắn thì đi vòng bằng lưới. */
 function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
-  if ((!driving || Math.hypot(to.x - from.x, to.y - from.y) < 12) && HANOI_WALK.clear(from, to))
-    return [from, to];
-  const road = HANOI_ROAD_GRAPH.route(from, to, HANOI_WALK.clear, driving);
+  if (driving) {
+    const clear = (a: Point, b: Point) => alleyClear(a, b) && HANOI_WALK.clear(a, b);
+    if (!alleyClear(from, from) || !alleyClear(to, to)) return [];
+    const route = HANOI_ROAD_GRAPH.route(from, to, clear, true);
+    if (route.length < 2) return [];
+    if (route.some((p, i) => i > 0 && !alleyClear(route[i - 1]!, p))) return [];
+    const start = HANOI_WALK.route(from, route[0]!, alleyClear);
+    const end = HANOI_WALK.route(route.at(-1)!, to, alleyClear);
+    if (start.length < 2 || end.length < 2) return [];
+    const path = [...start.slice(0, -1), ...route, ...end.slice(1)];
+    return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);
+  }
+  if (HANOI_WALK.clear(from, to)) return [from, to];
+  const road = HANOI_ROAD_GRAPH.route(from, to, HANOI_WALK.clear);
   if (road.length < 2) return HANOI_WALK.route(from, to);
   const out: Point[] = [from];
   for (const p of [...road, to]) {
