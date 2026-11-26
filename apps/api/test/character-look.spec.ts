@@ -40,9 +40,22 @@ describe("chọn nhân vật", () => {
 
   it("nhân vật tính phí chưa mua thì không chọn được", async () => {
     const cfg = structuredClone(CHARACTERS_CONFIG);
-    cfg.presets.female_02!.priceXu = 5000;
+    cfg.presets.male_02!.priceXu = 5000;
     const { svc } = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null });
-    await expect(svc.setLook("p", { preset: "female_02", colors: red })).rejects.toThrow("chưa mua");
+    await expect(svc.setLook("p", { preset: "male_02", colors: red })).rejects.toThrow("chưa mua");
+  });
+
+  it("lần đầu tạo nhân vật chọn được giới tính khác mặc định; sau đó khóa theo giới tính", async () => {
+    const first = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
+    await expect(first.svc.setLook("p", { preset: "female_01", colors: red })).resolves.toMatchObject({ preset: "female_01" });
+
+    const locked = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
+    await expect(locked.svc.setLook("p", { preset: "female_01", colors: red })).rejects.toThrow("giới tính");
+
+    const cfg = structuredClone(CHARACTERS_CONFIG);
+    cfg.presets.female_02!.priceXu = 1200;
+    const buyLocked = setup(cfg, { preset: "male_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
+    await expect(buyLocked.svc.buyPreset("p", "female_02")).rejects.toThrow("giới tính");
   });
 
   it("đổi nhân vật trong thời gian chờ thì bị chặn", async () => {

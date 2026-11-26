@@ -8,8 +8,8 @@ import {
 } from "../src";
 
 describe("Chat config (Task 54 / R4)", () => {
-  it("có đủ 8 emote 12+ và default chat hợp lệ theo schema", () => {
-    expect(EMOTES).toHaveLength(8);
+  it("có đủ emote 12+ (kể cả triumph mở khoá) và default chat hợp lệ theo schema", () => {
+    expect(EMOTES).toHaveLength(9);
     expect(EMOTES.map((e) => e.code)).toEqual([
       "heart",
       "wave",
@@ -19,6 +19,7 @@ describe("Chat config (Task 54 / R4)", () => {
       "sit",
       "laugh",
       "sad",
+      "triumph",
     ]);
     expect(DEFAULT_GAMEPLAY_CONFIG.chat).toEqual(CHAT_CONFIG);
     expect(DEFAULT_GAMEPLAY_CONFIG.chat.maxLength).toBe(

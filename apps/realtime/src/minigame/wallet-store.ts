@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import {
   applyLedger,
+  earnedTicketsToday,
   InsufficientBalanceError,
+  LedgerReplayError,
   type PrismaClient,
 } from "@avoria/database";
-import { rewardFor, wagerPayout, type GameResult } from "@avoria/domain";
+import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
 import { getGameDayStart, type MinigameConfig } from "@avoria/game-config";
 
 type EconomyCfg = MinigameConfig["economy"];
@@ -59,6 +61,15 @@ export interface MinigameWalletStore {
   ): Promise<{ deltas: Record<string, number> }>;
   /** Gọi lúc realtime khởi động: ván còn PLAYING là ván mất theo process cũ, hoàn cược hết. */
   recoverOpenMatches(): Promise<number>;
+  /** Thưởng Phiếu Giải Trí sau ván đối kháng PvP (không có bot), idempotent và khóa trần 30 phiếu/ngày. */
+  awardTickets?(input: {
+    matchKey: string;
+    game: string;
+    result: GameResult;
+    players: { playerId: string; seat: number }[];
+    cfg: EconomyCfg["ticket"];
+    now?: Date;
+  }): Promise<Record<string, number>>;
 }
 
 // Không lưu IP thô; chỉ cần so trùng giữa các ghế
@@ -255,6 +266,35 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
         });
       }
       return refunded;
+    },
+
+    async awardTickets({ matchKey, game, result, players, cfg, now = new Date() }) {
+      const out: Record<string, number> = {};
+      const dayStart = getGameDayStart(now);
+      for (const p of players) {
+        const awarded = await db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM players WHERE id = ${p.playerId} FOR UPDATE`;
+          const earned = await earnedTicketsToday(tx, p.playerId, dayStart);
+          const amount = ticketRewardFor(cfg, game, result, p.seat, earned);
+          if (amount <= 0) return 0;
+          try {
+            await applyLedger(
+              tx,
+              p.playerId,
+              [{ currency: "TICKET", delta: BigInt(amount) }],
+              "TICKET_REWARD",
+              { type: "minigame_ticket", id: matchKey },
+              `minigame-ticket:${matchKey}:${p.playerId}`,
+            );
+            return amount;
+          } catch (e) {
+            if (e instanceof LedgerReplayError) return 0;
+            throw e;
+          }
+        });
+        out[p.playerId] = awarded;
+      }
+      return out;
     },
   };
 }

@@ -2,23 +2,23 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
-import { HanoiGeometry } from "@avoria/game-client";
-import { createHanoiRoadNames, type HanoiPlot } from "@avoria/game-config";
+import { BaTuHousePreview, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
+import { createHanoiRoadNames, indexHanoiStreets, type HanoiMap } from "@avoria/game-config";
 import { HanoiStreetLabels } from "../../../components/HanoiStreetLabels";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
+import { BA_TU_HOUSE, baTuHousePoint, createPreviewWalk, hanoiAccess, planHanoiPreview } from "./hanoi-planning";
 import { HanoiWalker } from "./HanoiWalker";
+import { HanoiPerimeter } from "./HanoiPerimeter";
 import {
-  COURT_OBSTACLES,
   HANOI_GATES,
   HANOI_SERVICES,
   HANOI_SURFACE,
   NGOC_SON,
   THE_HUC,
-  TREE_OBSTACLES,
   TURTLE_TOWER,
   courtPoint,
   gateCourt,
@@ -27,22 +27,11 @@ import {
   type HanoiGate,
 } from "./hanoi-layout";
 import {
-  createHanoiWalk,
   HANOI_LAKE,
   type Point,
   type Polygon,
 } from "./hanoi-walk";
 import styles from "./hanoi.module.css";
-
-type HanoiMap = {
-  bounds: { west: number; south: number; east: number; north: number };
-  buildings: Polygon[];
-  water: Polygon[];
-  roads: { id: number; line: Point[]; kind: string; name?: string }[];
-  greenery: (Polygon & { kind: string })[];
-  plots?: HanoiPlot[];
-  context?: HanoiMap;
-};
 
 const source = "/maps/hanoi-preview.json";
 const overviewCamera = {
@@ -51,12 +40,41 @@ const overviewCamera = {
   far: 1700,
   fov: 48,
 };
+// Sân dùng cùng mặt bằng với lối vào đã kiểm tra. Mặt lát nằm dưới đường và vỉa hè.
+const entranceCourts = hanoiAccess.courts.map(({ outline, holes }) => {
+  const vertices = (ring: typeof outline) => ring.map(({ x, y }) => new THREE.Vector2(x, -y));
+  const shape = new THREE.Shape(vertices(outline));
+  shape.holes = holes.map((ring) => new THREE.Path(vertices(ring)));
+  return shape;
+});
 const destinations = [
   { ...HANOI_LAKE, name: "Bờ Tây Hồ Gươm", code: "lake" },
   { x: 156, y: -283, name: "Cổng đảo Ngọc", code: "ngoc-son-gate" },
   { ...THE_HUC.viewpoint, name: "Đầu cầu Thê Húc", code: "the-huc" },
   ...HANOI_SERVICES,
 ];
+const courtViewAnchors = [
+  { id: "court-north", name: "Ngõ bổ sung phía Bắc", x: 0, y: -455 },
+  { id: "court-west", name: "Ngõ bổ sung phía Tây", x: -150, y: -260 },
+  { id: "court-east", name: "Ngõ bổ sung phía Đông", x: 412, y: -115 },
+  { id: "court-south", name: "Ngõ bổ sung phía Nam", x: 165, y: 373 },
+];
+const courtViews = courtViewAnchors.flatMap(({ id, name, x, y }) => {
+  const segments = hanoiAccess.courtLanes.flatMap(({ line }) =>
+    line.slice(1).map((end, i) => {
+      const start = line[i]!;
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      const distance = Math.hypot((start.x + end.x) / 2 - x, (start.y + end.y) / 2 - y);
+      return { start, end, length, distance };
+    }),
+  );
+  const segment = segments.filter(({ length }) => length >= 13)
+    .sort((a, b) => a.distance - b.distance)[0];
+  if (!segment) return [];
+  const { start, end } = segment;
+  const point = (t: number) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+  return [{ id, name, start: point(0.6), eye: point(0.12) }];
+});
 const streetViews = [
   {
     id: "street",
@@ -72,6 +90,24 @@ const streetViews = [
   { id: "kit-vang", name: "Nhà ban công", start: { x: 467.1, y: 136.7 }, eye: { x: 467.8, y: 131.7 } },
   { id: "kit-trang", name: "Nhà sân thượng", start: { x: 46.1, y: 196.7 }, eye: { x: 50.9, y: 195.6 } },
   { id: "bike", name: "Tiệm xe", start: { x: -186.2, y: 320.2 }, eye: { x: -186.6, y: 326 } },
+  { id: "lo-su-north", name: "Ngõ Lò Sũ giao phố", start: { x: 385.1, y: -344.25 }, eye: { x: 378.1, y: -338.8 } },
+  { id: "lo-su-court", name: "Ngõ sân Lò Sũ", start: { x: 427, y: -293 }, eye: { x: 427.5, y: -304 } },
+  { id: "east-ring", name: "Đường ven phía Đông", start: { x: 513.9, y: -31 }, eye: { x: 505.5, y: -41 } },
+  { id: "west-ring", name: "Đường ven phía Tây", start: { x: -223, y: -110 }, eye: { x: -214, y: -100 } },
+  { id: "north-ring", name: "Đường ven phía Bắc", start: { x: 120, y: -544 }, eye: { x: 110, y: -535 } },
+  { id: "south-ring", name: "Đường ven phía Nam", start: { x: 120, y: 432.6 }, eye: { x: 130, y: 424 } },
+  { id: "trang-thi-alley", name: "Ngõ 7 Tràng Thi", start: { x: -143.37, y: 221.31 }, eye: { x: -140.87, y: 213.2 } },
+  { id: "trang-thi-court-mouth", name: "Lối vào ngõ xuyên sân", start: { x: -150, y: 227.95 }, eye: { x: -142.35, y: 229.7 } },
+  { id: "trang-thi-court", name: "Ngõ xuyên sân Tràng Thi", start: { x: -176.7, y: 240.3 }, eye: { x: -170.5, y: 235.1 } },
+  { id: "new-alley", name: "Ngõ thông trong khối", start: { x: -121.15, y: -316.76 }, eye: { x: -129.55, y: -311.3 } },
+  { id: "alley-junction", name: "Ngã ba trong ngõ", start: { x: -132.54, y: -187.73 }, eye: { x: -137.62, y: -194.62 } },
+  ...courtViews,
+  {
+    id: "ba-tu-house",
+    name: "Mẫu nhà Bà Tư",
+    start: baTuHousePoint(-0.65, -5.1),
+    eye: baTuHousePoint(4, -11.7),
+  },
   {
     id: "temple",
     name: "Đền Ngọc Sơn",
@@ -354,17 +390,12 @@ export default function HanoiPreview() {
     setRoute([]);
     setNoRoute(false);
   }
-  const walk = useMemo(
-    () =>
-      map &&
-      createHanoiWalk(
-        [...map.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
-        map.water,
-        map.plots,
-      ),
-    [map],
-  );
+  const walk = useMemo(() => map && createPreviewWalk(map), [map]);
   const roadNameAt = useMemo(() => map && createHanoiRoadNames(map.roads), [map]);
+  const heightAt = useMemo(() => {
+    const surfaceAt = map && indexHanoiStreets(map.roads);
+    return (point: Point) => hanoiFootHeight(point, surfaceAt);
+  }, [map]);
   const locationName = walking ? roadNameAt?.(player) : undefined;
   const scenery = useMemo(() => {
     if (!map?.context) return map;
@@ -394,12 +425,12 @@ export default function HanoiPreview() {
         if (!response.ok) throw new Error("Hanoi data unavailable");
         return response.json() as Promise<HanoiMap>;
       })
-      .then(setMap)
+      .then((data) => setMap(planHanoiPreview(data)))
       .catch(() => {
         if (!request.signal.aborted) setError(true);
       });
     return () => request.abort();
-  }, []);
+  }, [planHanoiPreview]);
   const night = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("night");
   return (
     <main className={styles.scene}>
@@ -458,7 +489,24 @@ export default function HanoiPreview() {
           ) : (
             <HanoiGeometry lighting map={scenery} />
           )}
-          <HanoiDetails nearbyGate={nearbyGate} />
+          <HanoiFlagMapContext.Provider value={scenery}>
+            <HanoiDetails nearbyGate={nearbyGate} />
+          </HanoiFlagMapContext.Provider>
+          <mesh rotation-x={-Math.PI / 2} position-y={(HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2} receiveShadow>
+            <shapeGeometry args={[entranceCourts]} />
+            <meshStandardMaterial color="#baab95" roughness={1} />
+          </mesh>
+          {map && <HanoiPerimeter bounds={map.bounds} />}
+          <Suspense fallback={null}>
+            <BaTuHousePreview
+              position={[
+                BA_TU_HOUSE.x,
+                hanoiFootHeight(BA_TU_HOUSE),
+                BA_TU_HOUSE.y,
+              ]}
+              rotationY={BA_TU_HOUSE.yaw}
+            />
+          </Suspense>
           <SatelliteOverlay
             bounds={scenery.bounds}
             visible={satellite}
@@ -474,6 +522,7 @@ export default function HanoiPreview() {
               <HanoiWalker
                 start={start}
                 walkable={walk.walkable}
+                heightAt={heightAt}
                 onMove={onMove}
               />
               <WalkTrail route={route} />

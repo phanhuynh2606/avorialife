@@ -130,7 +130,28 @@ export function stripQuad(
 }
 
 
-/** Sân thượng mái bằng: lan can bao, bồn nước inox và mái tôn che sân phơi. */
+/** Viền mái bám từng cạnh thật, kể cả lô vát trong ngõ. */
+export function alleyParapet(house: Polygon, height: number, trim: string) {
+  const ring = house.outline;
+  const winding = Math.sign(ring.slice(1).reduce((sum, p, i) =>
+    sum + ring[i]!.x * p.y - p.x * ring[i]!.y, 0));
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1]!, b = ring[i]!;
+    const dx = b.x - a.x, dz = b.y - a.y, length = Math.hypot(dx, dz);
+    if (length < 0.16) continue;
+    const inset = winding * 0.08 / length;
+    const box = new THREE.BoxGeometry(length, 0.45, 0.16);
+    box.rotateY(-Math.atan2(dz, dx)).translate(
+      (a.x + b.x) / 2 - dz * inset, height + 0.225, (a.y + b.y) / 2 + dx * inset,
+    );
+    parts.push(paintGeometry(box.toNonIndexed(), trim));
+    box.dispose();
+  }
+  return parts;
+}
+
+/** Sân thượng mặt phố có lan can, bồn nước và mái tôn che sân phơi. */
 export function rooftop(house: Polygon, height: number, wall: string, covered?: (edge: number, top: number) => boolean) {
   const out: THREE.BufferGeometry[] = [];
   const f = frontFrame(house);

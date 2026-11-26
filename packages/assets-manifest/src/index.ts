@@ -27,6 +27,7 @@ export const HANOI_MODELS = {
   sap_hoa_qua: "/models/city/sap_hoa_qua.glb",
   xe_mia: "/models/city/xe_mia.glb",
   ghe_da: "/models/city/ghe_da.glb",
+  npc_house_ba_tu: "/models/city/npc-house-ba-tu.glb",
   polyfork_french_villa: "/models/polyfork/french-quarter-townhouse.glb",
   polyfork_walkup: "/models/polyfork/narrow-walk-up.glb",
   polyfork_moped: "/models/polyfork/delivery-moped.glb",
@@ -45,3 +46,7 @@ export const FARM_ANIMAL_MODELS = {
   PIG: "/models/animals/pig.glb",
   DOG: "/models/animals/dog.glb",
 } as const;
+
+export function npcModelPath(code: string) {
+  return `/models/npcs/${code}.glb`;
+}

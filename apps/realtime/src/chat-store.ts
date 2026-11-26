@@ -9,6 +9,7 @@ import {
 export interface ChatModerationState {
   accountStatus: "ACTIVE" | "BANNED" | "SUSPENDED";
   chatMutedUntil: Date | null;
+  unlockedEmotes?: string[];
 }
 
 export interface ChatStore {
@@ -49,6 +50,7 @@ export function createPrismaChatStore(
         where: { id: playerId },
         select: {
           chatMutedUntil: true,
+          unlockedEmotes: true,
           account: { select: { status: true } },
         },
       });
@@ -56,6 +58,7 @@ export function createPrismaChatStore(
       return {
         accountStatus: row.account.status,
         chatMutedUntil: row.chatMutedUntil,
+        unlockedEmotes: row.unlockedEmotes,
       };
     },
 

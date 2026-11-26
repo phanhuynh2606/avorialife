@@ -7,6 +7,8 @@ import {
   CityRestStartRequestSchema,
   FishingReelRequest,
   FishingReelRequestSchema,
+  TicketRedeemRequest,
+  TicketRedeemRequestSchema,
   VehicleActiveRequest,
   VehicleActiveRequestSchema,
   VehicleBuyRequest,
@@ -22,6 +24,7 @@ import { requireIdempotencyKey } from "../../common/idempotency";
 import { CityService } from "./city.service";
 import { VehicleService } from "./vehicle.service";
 import { FishingService } from "./fishing.service";
+import { TicketService } from "./ticket.service";
 
 @Controller(ApiRoutes.CITY.BASE)
 @UseGuards(JwtAuthGuard)
@@ -30,6 +33,7 @@ export class CityController {
     private readonly city: CityService,
     private readonly vehicles: VehicleService,
     private readonly fishing: FishingService,
+    private readonly tickets: TicketService,
   ) {}
 
   @Post(ApiRoutes.CITY.NPC_TALK)
@@ -140,5 +144,27 @@ export class CityController {
       body.stationCode,
       requireIdempotencyKey(idempotencyKey),
     );
+  }
+
+  @Get(ApiRoutes.CITY.TICKET_SHOP)
+  public async ticketShop(@CurrentUser() user: JwtPayload) {
+    return this.tickets.overview(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.TICKET_REDEEM)
+  public async redeemTicket(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(TicketRedeemRequestSchema)) body: TicketRedeemRequest,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.tickets.redeem(user.playerId, body.code, requireIdempotencyKey(idempotencyKey));
+  }
+
+  @Post(ApiRoutes.CITY.CLEAN_STREET_CLAIM)
+  public async claimCleanStreet(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.tickets.claimCleanStreet(user.playerId, requireIdempotencyKey(idempotencyKey));
   }
 }

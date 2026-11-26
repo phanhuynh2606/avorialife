@@ -1,6 +1,7 @@
 "use client";
 
 import { Canvas, extend } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import { Suspense } from "react";
 import { PresetAvatar, type PresetColors } from "@avoria/game-client";
 import * as THREE from "three/webgpu";
@@ -15,9 +16,12 @@ interface PreviewProps {
   /** Lab: [x,y,z, nhìn x,y,z] để chụp cận (bàn tay…). */
   view?: number[];
   height?: number;
+  /** Cho phép kéo chuột xoay 360° quanh nhân vật (dùng cho lab/gương thử đồ). */
+  orbit?: boolean;
 }
 
-export default function Preview({ preset, forceWebGL, view, height = 300 }: PreviewProps) {
+export default function Preview({ preset, forceWebGL, view, height = 300, orbit = false }: PreviewProps) {
+  const target: [number, number, number] = [view?.[3] ?? 0, view?.[4] ?? 0.8, view?.[5] ?? 0];
   return (
     <div style={{ height, borderRadius: 20, overflow: "hidden" }}>
       <Canvas
@@ -31,7 +35,7 @@ export default function Preview({ preset, forceWebGL, view, height = 300 }: Prev
           await renderer.init();
           return renderer;
         }}
-        onCreated={({ camera }) => camera.lookAt(view?.[3] ?? 0, view?.[4] ?? 0.8, view?.[5] ?? 0)}
+        onCreated={({ camera }) => camera.lookAt(...target)}
       >
         <color attach="background" args={["#e3efda"]} />
         <hemisphereLight args={["#ffffff", "#b6c8a8", 2]} />
@@ -39,6 +43,7 @@ export default function Preview({ preset, forceWebGL, view, height = 300 }: Prev
         <Suspense fallback={null}>
           <PresetAvatar key={preset.id} preset={preset.id} colors={preset.colors} clip={preset.clip} />
         </Suspense>
+        {orbit && <OrbitControls target={target} enablePan={false} minDistance={1.1} maxDistance={5.5} />}
       </Canvas>
     </div>
   );

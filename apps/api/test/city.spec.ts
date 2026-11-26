@@ -7,6 +7,7 @@ import {
 import { assertNearPoi } from "../src/common/poi-range";
 import { CityService } from "../src/modules/city/city.service";
 import { VehicleService } from "../src/modules/city/vehicle.service";
+import { TicketService } from "../src/modules/city/ticket.service";
 import { MarketService } from "../src/modules/market/market.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 import { StealService } from "../src/modules/social/steal.service";
@@ -30,7 +31,7 @@ function fakeRedis(presence?: { zoneId: string | null; x: number; y: number } | 
   };
 }
 
-function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0) {
+function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, tickets = 0) {
   const p = {
     id: "p_1",
     level: 10,
@@ -42,12 +43,13 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0) {
     restMinutesToday: 0,
     restDay: null,
     activeVehicle: null as string | null,
+    unlockedEmotes: [] as string[],
     ...player,
   };
   const vehicles: { playerId: string; kind: string; fuelM: number }[] = [];
   const byKey = (w: any) =>
     vehicles.find((v) => v.kind === w.playerId_kind.kind) ?? null;
-  const wallet = { gold, gems };
+  const wallet = { gold, gems, tickets };
   const dog: Record<string, any> = { id: "d1", playerId: "p_1", tier: 1, fedUntil: null };
   return {
     $queryRaw: vi.fn(),
@@ -59,7 +61,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0) {
     wallet: {
       findUniqueOrThrow: vi.fn(async () => ({ ...wallet })),
       updateMany: vi.fn(async ({ where, data }: any) => {
-        const f = data.gold ? "gold" : "gems";
+        const f = data.gold ? "gold" : data.gems ? "gems" : "tickets";
         if (where[f]?.gte !== undefined && wallet[f] < where[f].gte) return { count: 0 };
         (wallet as any)[f] += data[f].increment ?? -data[f].decrement;
         return { count: 1 };
@@ -238,5 +240,58 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     const fast = await svc.fastCharge("p_1", "k3", new Date(now.getTime() + 5_000));
     expect(fast.cost).toBe(3);
     await expect(svc.fastCharge("p_1", "k4", now)).rejects.toThrow(/không đang sạc/);
+  });
+
+  it("Task 62: Quầy Đổi Quà kiểm vị trí, trừ Phiếu Giải Trí, mở khóa danh hiệu/emote 1 lần và thưởng Phố Sạch tuần", async () => {
+    const titles = new Set<string>();
+    let csServer = 50;
+    let csRow: { points: number; claimedAt: Date | null } | null = { points: 1, claimedAt: null };
+    const tx: any = {
+      ...fakeTx({}, 0n, 0, 400),
+      playerTitle: {
+        findUnique: vi.fn(async ({ where }: any) =>
+          titles.has(where.playerId_titleCode.titleCode) ? { titleCode: where.playerId_titleCode.titleCode } : null,
+        ),
+        create: vi.fn(async ({ data }: any) => void titles.add(data.titleCode)),
+      },
+      cleanStreetContribution: {
+        aggregate: vi.fn(async () => ({ _sum: { points: csServer } })),
+        updateMany: vi.fn(async () => {
+          if (!csRow || csRow.points < 1 || csRow.claimedAt) return { count: 0 };
+          csRow.claimedAt = now;
+          return { count: 1 };
+        }),
+        findUnique: vi.fn(async () => csRow),
+      },
+    };
+    const origUpdate = tx.player.update;
+    tx.player.update = vi.fn(async ({ data }: any) => {
+      if (data.unlockedEmotes?.push) {
+        const cur = (await tx.player.findUnique()).unlockedEmotes;
+        return origUpdate({ data: { unlockedEmotes: [...cur, data.unlockedEmotes.push] } });
+      }
+      return origUpdate({ data });
+    });
+
+    const atHall = fakeRedis({ zoneId: "z2_ben_sen", ...poi("khu_tro_choi").at });
+    const svc = new TicketService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, atHall as any);
+
+    // Đổi danh hiệu Kỳ Thủ Phố (150 phiếu) thành công, đổi lần 2 bị chặn
+    const tRes = await svc.redeem("p_1", "title_ky_thu_pho", "r1");
+    expect(tRes.tickets).toBe(250);
+    await expect(svc.redeem("p_1", "title_ky_thu_pho", "r2")).rejects.toThrow(/đã sở hữu/);
+
+    // Đổi biểu cảm Đắc thắng (200 phiếu) thành công, đổi lần 2 bị chặn
+    const eRes = await svc.redeem("p_1", "emote_triumph", "r3");
+    expect(eRes.tickets).toBe(50);
+    await expect(svc.redeem("p_1", "emote_triumph", "r4")).rejects.toThrow(/đã mở khoá/);
+
+    // Phố Sạch chưa đạt 100 điểm bị chặn; đạt 100 điểm thì nhận +20 phiếu, nhận lần 2 bị chặn
+    await expect(svc.claimCleanStreet("p_1", "c1", now)).rejects.toThrow(/50\/100/);
+    csServer = 100;
+    const cRes = await svc.claimCleanStreet("p_1", "c2", now);
+    expect(cRes.rewardTickets).toBe(20);
+    expect(cRes.tickets).toBe(70);
+    await expect(svc.claimCleanStreet("p_1", "c3", now)).rejects.toThrow(/đã nhận/);
   });
 });

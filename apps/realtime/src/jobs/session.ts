@@ -1,12 +1,27 @@
-import { JOBS_CONFIG as J, POIS, isNearPoi, isWalkable, type JobCode } from "@avoria/game-config";
+import {
+  JOBS_CONFIG as J,
+  POIS,
+  STALL_RECIPES,
+  isNearPoi,
+  isWalkable,
+  type JobCode,
+} from "@avoria/game-config";
 
 type Point = { x: number; y: number };
+
+export interface StallState {
+  orderIdx: number;
+  step: number;
+  completed: number;
+  mistakes: number;
+}
 
 export interface JobSession {
   job: JobCode;
   area?: string;
   points: Point[];
   done: boolean[];
+  stall?: StallState;
   startedAt: number;
   endsAt: number;
   /** Phát báo: giờ chuẩn (ms) theo độ dài tuyến. */
@@ -51,6 +66,13 @@ function paperRoute(start: Point, rng: () => number): Point[] {
   return route;
 }
 
+function nextRecipeIndex(prev: number, rng: () => number): number {
+  const n = STALL_RECIPES.length;
+  if (n <= 1) return 0;
+  const idx = Math.floor(rng() * n);
+  return idx === prev ? (idx + 1) % n : idx;
+}
+
 /** Nhận ca tại chỗ đang đứng; trả chuỗi lỗi khi không nhận được. */
 export function startSession(job: JobCode, area: string | undefined, pos: Point, now: number, rng: () => number): JobSession | string {
   if (job === "cleanup") {
@@ -59,6 +81,20 @@ export function startSession(job: JobCode, area: string | undefined, pos: Point,
     if (!isNearPoi(pos, area!)) return "Hãy tới khu cần dọn rồi nhận việc";
     const points = scatter(center, rng);
     return { job, area, points, done: points.map(() => false), startedAt: now, endsAt: now + J.cleanup.timeLimitSec * 1000, parMs: 0 };
+  }
+  if (job === "stall") {
+    if (!isNearPoi(pos, J.stall.poi)) return "Hãy tới Quán Ăn Vặt Dì Út để phụ quán";
+    const orderIdx = Math.floor(rng() * STALL_RECIPES.length);
+    return {
+      job,
+      area: J.stall.poi,
+      points: [],
+      done: [],
+      stall: { orderIdx, step: 0, completed: 0, mistakes: 0 },
+      startedAt: now,
+      endsAt: now + J.stall.timeLimitSec * 1000,
+      parMs: 0,
+    };
   }
   const start = poiAt(J.paper.poi)!;
   if (!isNearPoi(pos, J.paper.poi)) return "Nhận báo ở Nhà Văn Hóa Phường";
@@ -69,8 +105,9 @@ export function startSession(job: JobCode, area: string | undefined, pos: Point,
   return { job, points, done: points.map(() => false), startedAt: now, endsAt: now + parMs * J.paper.limitRatio, parMs };
 }
 
-/** Cập nhật theo vị trí mới; true khi có điểm vừa xong. Phát báo phải giao đúng thứ tự. */
+/** Cập nhật theo vị trí mới; true khi có điểm vừa xong. Phát báo phải giao đúng thứ tự; Phụ quán không dùng di chuyển. */
 export function stepSession(s: JobSession, pos: Point): boolean {
+  if (s.job === "stall") return false;
   if (s.job === "paper") {
     const i = s.done.indexOf(false);
     if (i < 0 || dist(pos, s.points[i]!) > J.paper.stopRadius) return false;
@@ -84,11 +121,37 @@ export function stepSession(s: JobSession, pos: Point): boolean {
   return hit;
 }
 
-export const sessionComplete = (s: JobSession) => s.done.every(Boolean);
+/** Xử lý bấm nguyên liệu cho Phụ quán; server xác thực đúng thứ tự từng bước, sai thì làm lại món hiện tại. */
+export function actStallSession(s: JobSession, ingredient: string, rng: () => number): boolean {
+  if (s.job !== "stall" || !s.stall) return false;
+  const recipe = STALL_RECIPES[s.stall.orderIdx];
+  if (!recipe) return false;
+  if (recipe.steps[s.stall.step] === ingredient) {
+    s.stall.step++;
+    if (s.stall.step >= recipe.steps.length) {
+      s.stall.completed++;
+      s.stall.step = 0;
+      s.stall.orderIdx = nextRecipeIndex(s.stall.orderIdx, rng);
+    }
+  } else {
+    s.stall.step = 0;
+    s.stall.mistakes++;
+  }
+  return true;
+}
 
-/** Xu của ca đã xong: Dọn rác cố định; Phát báo đủ trong giờ chuẩn là tối đa, chậm hơn giảm dần tới tối thiểu. */
+export const sessionComplete = (s: JobSession) => s.job !== "stall" && s.done.every(Boolean);
+
+/** Xu của ca đã xong: Dọn rác cố định; Phát báo theo giờ; Phụ quán nội suy 40–80 Xu theo số đơn đúng. */
 export function sessionXu(s: JobSession, now: number): number {
   if (s.job === "cleanup") return J.cleanup.xu;
+  if (s.job === "stall") {
+    const done = s.stall?.completed ?? 0;
+    if (done < 1) return 0;
+    const { xuMin, xuMax, targetOrders } = J.stall;
+    const ratio = Math.min(1, (done - 1) / Math.max(1, targetOrders - 1));
+    return Math.round(xuMin + (xuMax - xuMin) * ratio);
+  }
   const { xuMin, xuMax, limitRatio } = J.paper;
   const late = Math.min(1, Math.max(0, (now - s.startedAt - s.parMs) / (s.parMs * (limitRatio - 1))));
   return Math.round(xuMax - (xuMax - xuMin) * late);

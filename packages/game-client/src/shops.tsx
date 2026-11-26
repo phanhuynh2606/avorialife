@@ -7,6 +7,8 @@ import * as THREE from "three/webgpu";
 import { E, makeKit, v } from "./kit";
 import { lampLevel } from "./lamps";
 
+export const TIN_SHOP_STOOL = [0.55, -0.1] as const;
+
 const COLORS = {
   wall: "#efd9a0",
   wallDirt: "#d9bf86",
@@ -234,7 +236,7 @@ function buildTin() {
   B("board", 0.12, 0.03, 0.17, 1.2, 0.79, -1.05);
   B("woodDark", 0.4, 0.04, 0.4, 0.95, 0.45, -1.65);
   B("woodDark", 0.4, 0.5, 0.04, 0.95, 0.7, -1.85);
-  stool("stool", 0.55, -0.1);
+  stool("stool", ...TIN_SHOP_STOOL);
   // xe ba gác cạnh lán: thùng gỗ khung xanh trên 2 bánh sau, đầu xe máy phía trước
   const tx = W / 2 + 0.65;
   B("trikeBlue", 0.95, 0.06, 1.3, tx, 0.5, -1.0);

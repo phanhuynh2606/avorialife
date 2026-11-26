@@ -32,7 +32,8 @@ export {
   type Outfit,
   type CharacterAction,
 } from "./character";
-export { FarmNpcs } from "./npcs";
+export { FarmNpcs, NpcModel } from "./npcs";
+export { NPC_ACTION, type NpcAction } from "./npc-animation";
 export { Shop } from "./shops";
 export { Barn, type BarnKind, type BarnTier } from "./barns";
 export { FarmKennel, Kennel, KENNEL_FOOT } from "./kennel";
@@ -46,7 +47,9 @@ export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
 
 export { HANOI_MODELS } from "@avoria/assets-manifest";
 export { HanoiGeometry } from "./hanoi/HanoiGeometry";
+export { BaTuHousePreview } from "./hanoi/BaTuHousePreview";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
+export { HanoiFlagMapContext } from "./hanoi/street-flags";
 export { HangHanhPost, HangHanhScene } from "./hanoi/hang-hanh/HangHanhScene";
 export { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./hanoi/street-props";
 export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, foliageBuilder, FOLIAGE_ATLAS_URL, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";

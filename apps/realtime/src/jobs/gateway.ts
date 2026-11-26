@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
-import { JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J } from "@avoria/game-config";
-import { sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
+import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
+import { JOBS_CONFIG as J, STALL_RECIPES } from "@avoria/game-config";
+import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobStore } from "./store";
 
 type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; interior?: unknown }>;
@@ -12,14 +12,31 @@ export interface JobDeps<S extends JobSocket> {
   fail(socket: S, code: string, error: string): void;
 }
 
-/** Làm thêm ngoài phố: ca giữ trong bộ nhớ socket (mất kết nối là mất ca), nhặt/giao tính theo vị trí server đã duyệt. */
+/** Làm thêm ngoài phố: ca giữ trong bộ nhớ socket (mất kết nối là mất ca), nhặt/giao/bấm nguyên liệu đều do server duyệt. */
 export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDeps<S>) {
   const playerId = socket.data.playerId;
   let session: JobSession | null = null;
   let timer: NodeJS.Timeout | undefined;
 
   const view = (s: JobSession | null): JobStateEvent["session"] =>
-    s && { job: s.job, area: s.area, points: s.points, done: [...s.done], startedAt: s.startedAt, endsAt: s.endsAt };
+    s && {
+      job: s.job,
+      area: s.area,
+      points: s.points,
+      done: [...s.done],
+      ...(s.stall
+        ? {
+            stall: {
+              orderCode: STALL_RECIPES[s.stall.orderIdx]!.code,
+              step: s.stall.step,
+              completed: s.stall.completed,
+              mistakes: s.stall.mistakes,
+            },
+          }
+        : {}),
+      startedAt: s.startedAt,
+      endsAt: s.endsAt,
+    };
 
   const emit = async (finished?: JobStateEvent["finished"], today?: JobStateEvent["today"]) => {
     today ??= await deps.store.today(playerId, new Date());
@@ -31,9 +48,20 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!s) return;
     session = null;
     clearTimeout(timer);
-    if (reason !== "done") return emit({ job: s.job, xu: 0, reason });
-    const { paid, today } = await deps.store.pay(playerId, sessionXu(s, Date.now()), randomUUID(), new Date());
-    await emit({ job: s.job, xu: paid, reason }, today);
+    // Phụ quán chạy đủ 90 giây: hết giờ mà hoàn thành ≥1 đơn thì tính xong ca và trả thưởng theo điểm
+    const effectiveReason = reason === "timeout" && s.job === "stall" && (s.stall?.completed ?? 0) >= 1 ? "done" : reason;
+    if (effectiveReason !== "done") return emit({ job: s.job, xu: 0, tickets: 0, reason: effectiveReason });
+    const { paid, tickets, cleanStreetAdded, today } = await deps.store.pay(
+      playerId,
+      s.job,
+      sessionXu(s, Date.now()),
+      randomUUID(),
+      new Date(),
+    );
+    await emit(
+      { job: s.job, xu: paid, tickets, ...(cleanStreetAdded ? { cleanStreetAdded } : {}), reason: effectiveReason },
+      today,
+    );
   };
   const safe = (p: Promise<unknown>) => p.catch((e) => console.error("[Realtime] job failed", e));
 
@@ -59,6 +87,13 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       console.error("[Realtime] job start failed", e);
       deps.fail(socket, "JOB_UNAVAILABLE", "Chưa nhận được việc, thử lại sau");
     }
+  });
+
+  socket.on(RealtimeEvents.JOB_ACT, (raw: unknown) => {
+    const parse = JobActIntentSchema.safeParse(raw);
+    if (!parse.success) return deps.fail(socket, "BAD_JOB_ACT", "Thao tác không hợp lệ");
+    if (!session || session.job !== "stall") return;
+    if (actStallSession(session, parse.data.ingredient, Math.random)) void safe(emit());
   });
 
   socket.on(RealtimeEvents.JOB_QUIT, () => void safe(end("quit")));

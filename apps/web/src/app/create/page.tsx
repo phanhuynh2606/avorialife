@@ -49,8 +49,12 @@ export default function CreatePage() {
     if (p.priceXu > 0 && !owned.has(code)) return `${p.priceXu.toLocaleString("vi-VN")} Xu`;
     return null;
   };
-  // nhân vật đang dùng vẫn hiện dù Admin đã tắt
-  const list = Object.entries(cfg.presets).filter(([code, p]) => p.enabled || code === me?.character?.preset);
+  // Màn tạo nhân vật lần đầu chỉ hiện bộ khởi đầu miễn phí (đồ bán ở Tiệm May chỉ hiện khi vào Tiệm May / đổi nhân vật)
+  const list = Object.entries(cfg.presets).filter(([code, p]) =>
+    first
+      ? p.enabled && p.priceXu === 0 && p.unlockLevel <= 1
+      : p.enabled || code === me?.character?.preset,
+  );
 
   function pick(code: string) {
     setLook({ preset: code, colors: cfg.presets[code]!.defaultColors });

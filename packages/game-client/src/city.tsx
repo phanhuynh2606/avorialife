@@ -25,6 +25,7 @@ import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
+import { NPC_ACTION } from "./npc-animation";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { RemotePlayers } from "./RemotePlayers";
 import { vnHour } from "./world";
@@ -63,11 +64,14 @@ const CityNpc = memo(function CityNpc({
       plate.material.dispose();
     });
   const body = useRef<THREE.Group>(null);
+  const [near, setNear] = useState(false);
   // quay mặt nhìn người chơi khi lại gần
   useFrame((_, dt) => {
     const g = body.current;
-    if (!g || Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) > 8)
-      return;
+    const distance = Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y);
+    const inTalkRange = distance <= WORLD_CONFIG.npcTalkRange;
+    if (near !== inTalkRange) setNear(inTalkRange);
+    if (!g || distance > 8) return;
     const want = Math.atan2(playerPos.x - poi.at.x, playerPos.z - poi.at.y);
     g.rotation.y +=
       Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) *
@@ -98,7 +102,7 @@ const CityNpc = memo(function CityNpc({
         onPointerOut={() => (document.body.style.cursor = "")}
       >
         <Suspense fallback={null}>
-          <NpcModel code={code} />
+          <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} />
         </Suspense>
       </group>
       <primitive object={plate} position={[0, 1.95, 0]} />

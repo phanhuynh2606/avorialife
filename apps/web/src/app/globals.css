@@ -6074,3 +6074,18 @@ button.pc-card:disabled { cursor: default; }
 @keyframes sr-bob { 50% { translate: 0 -4px; } }
 .job-tracker { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; border: 3px solid #5a4528; background: #f6e7c4; color: #3a2a12; font-weight: 900; box-shadow: 0 4px 0 #5a4528; }
 .job-tracker button { padding: 4px 10px; border-radius: 8px; border: 2px solid #5a4528; background: #e8cf9a; color: #3a2a12; font-weight: 800; cursor: pointer; }
+.stall-panel { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 32; width: min(440px, calc(100vw - 24px)); display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 3px solid #5a4528; background: #f6e7c4; color: #3a2a12; box-shadow: 0 6px 0 #5a4528; }
+.stall-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; }
+.stall-head button { padding: 4px 10px; border-radius: 8px; border: 2px solid #5a4528; background: #e8cf9a; color: #3a2a12; font-weight: 800; cursor: pointer; }
+.stall-order { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #fff6df; border: 2px solid #c9a76a; }
+.stall-dish { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.stall-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.stall-step { padding: 3px 8px; border-radius: 8px; font-size: 13px; background: #ede0c0; border: 1.5px solid #b8985f; opacity: 0.72; }
+.stall-step.cur { opacity: 1; background: #ffe49c; border-color: #a86b14; font-weight: 800; }
+.stall-step.done { opacity: 0.55; text-decoration: line-through; background: #d6ecc8; border-color: #5b8c3e; }
+.stall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stall-ing { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; border-radius: 10px; border: 2px solid #5a4528; background: #fff3d2; color: #3a2a12; font-weight: 800; font-size: 13px; cursor: pointer; }
+.stall-ing:active { transform: translateY(1px); background: #ffe09a; }
+.ticket-cs-box { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(91, 140, 62, 0.14); border: 1.5px solid rgba(91, 140, 62, 0.45); font-size: 13px; }
+.ticket-shop-list { display: grid; gap: 6px; }
+.ticket-shop-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.35); }

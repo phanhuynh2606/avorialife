@@ -8,6 +8,8 @@ import { NpcAffinity } from "../NpcAffinity";
 import { SideQuestButton } from "../SideQuestButton";
 import { FishingPanel } from "../FishingPanel";
 import { JobPanel } from "../JobPanel";
+import { TailorPanel } from "../TailorPanel";
+import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehicleShop, type VehicleState } from "../VehiclePanel";
 import type { DailyQuestResponse } from "../QuestPanel";
 
@@ -52,11 +54,12 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       <NpcAffinity poiCode={poi} />
       {has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
-          🎲 Chơi cờ bàn đá
+          🎲 Sảnh trò chơi
         </button>
       )}
+      {has(POI_SERVICE.TICKET_SHOP) && <TicketShopPanel onChanged={onChanged} onToast={onToast} />}
       <SideQuestButton poiCode={poi} side={side} onOpen={onOpenSide} />
-      <JobPanel poi={poi} level={level} rt={rt} />
+      <JobPanel poi={poi} level={level} rt={rt} onStarted={onClose} />
       {has(POI_SERVICE.MEALS) && (
         <div className="gpn-qlist">
           <p>Ăn ngay tại quầy (tối đa 3 bữa/ngày):</p>
@@ -160,11 +163,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
           </button>
         </div>
       )}
-      {has(POI_SERVICE.TAILOR) && (
-        <div className="gpn-qlist">
-          <p>Hàng thời trang mới sẽ mở ở Task 57.</p>
-        </div>
-      )}
+      {has(POI_SERVICE.TAILOR) && <TailorPanel onChanged={onChanged} onToast={onToast} />}
     </Sheet>
   );
 }

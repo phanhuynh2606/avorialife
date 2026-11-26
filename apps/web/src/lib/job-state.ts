@@ -9,7 +9,7 @@ const subs = new Set<() => void>();
 export function setJobState(next: JobStateEvent | null) {
   state = next;
   const s = next?.session;
-  setJobMarkers(s ? { job: s.job, points: s.points, done: s.done } : null);
+  setJobMarkers(s && s.job !== "stall" ? { job: s.job, points: s.points, done: s.done } : null);
   subs.forEach((f) => f());
 }
 

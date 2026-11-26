@@ -8,6 +8,33 @@ import { expect, it } from "vitest";
 import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
 import { planFlags } from "../src/hanoi/street-flags";
 
+it("replans facade flags from the displayed map when houses are removed or moved", () => {
+  const [first, second] = planFlags().facades.filter(
+    ({ kind }) => kind === "national",
+  );
+  const shift = 0.1;
+  const changed = planFlags({
+    ...HANOI_MAP,
+    buildings: HANOI_MAP.buildings
+      .filter(({ id }) => id !== first!.buildingId)
+      .map((house) =>
+        house.id === second!.buildingId
+          ? {
+              ...house,
+              outline: house.outline.map(({ x, y }) => ({ x: x + shift, y })),
+            }
+          : house,
+      ),
+  });
+  expect(
+    changed.facades.some(({ buildingId }) => buildingId === first!.buildingId),
+  ).toBe(false);
+  expect(
+    changed.facades.find(({ buildingId }) => buildingId === second!.buildingId)
+      ?.anchor.x,
+  ).toBeCloseTo(second!.anchor.x + shift, 5);
+});
+
 it("plans deterministic holiday flags with denser townhouse frontage and a civic pair", () => {
   const plan = planFlags();
   expect(planFlags()).toEqual(plan);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JOBS_CONFIG as J, POIS, isWalkable } from "@avoria/game-config";
-import { sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
+import { JOBS_CONFIG as J, POIS, STALL_RECIPES, isWalkable } from "@avoria/game-config";
+import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
 
 // rng cố định để tuyến/túi rác tái lập được
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -38,5 +38,28 @@ describe("Làm thêm ngoài phố", () => {
     expect(sessionXu(s, s.endsAt)).toBe(J.paper.xuMin);
     expect(sessionXu(s, s.parMs * 1.5)).toBeGreaterThan(J.paper.xuMin);
     expect(sessionXu(s, s.parMs * 1.5)).toBeLessThan(J.paper.xuMax);
+  });
+
+  it("Phụ quán: nhận ở Quán Ăn Vặt, bấm đúng thứ tự tăng đơn, bấm sai reset bước, Xu 40–80 theo số đơn", () => {
+    expect(startSession("stall", undefined, { x: 0, y: 0 }, 0, seeded())).toBeTypeOf("string");
+    const rng = seeded(7);
+    const s = startSession("stall", undefined, at(J.stall.poi), 0, rng) as JobSession;
+    expect(s.stall).toBeDefined();
+    expect(sessionXu(s, 1000)).toBe(0); // chưa xong đơn nào
+    // Bấm sai nguyên liệu đầu tiên → reset bước, tăng mistakes
+    const firstRecipe = STALL_RECIPES[s.stall!.orderIdx]!;
+    expect(actStallSession(s, "khong_dung", rng)).toBe(true);
+    expect(s.stall!.step).toBe(0);
+    expect(s.stall!.mistakes).toBe(1);
+    // Hoàn thành đúng 1 đơn → đạt xuMin (40)
+    for (const ing of firstRecipe.steps) expect(actStallSession(s, ing, rng)).toBe(true);
+    expect(s.stall!.completed).toBe(1);
+    expect(sessionXu(s, 5000)).toBe(J.stall.xuMin);
+    // Hoàn thành đủ targetOrders → đạt xuMax (80)
+    while (s.stall!.completed < J.stall.targetOrders) {
+      const r = STALL_RECIPES[s.stall!.orderIdx]!;
+      for (const ing of r.steps) actStallSession(s, ing, rng);
+    }
+    expect(sessionXu(s, 5000)).toBe(J.stall.xuMax);
   });
 });

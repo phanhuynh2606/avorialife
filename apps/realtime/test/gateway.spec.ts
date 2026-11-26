@@ -98,12 +98,13 @@ beforeAll(async () => {
     },
     jobs: {
       level: async (id) => (id.startsWith("lv1") ? 1 : 20),
-      today: async (id) => jobDays.get(id) ?? { shifts: 0, xu: 0 },
-      pay: async (id, xu) => {
-        const t = jobDays.get(id) ?? { shifts: 0, xu: 0 };
-        const today = { shifts: t.shifts + 1, xu: t.xu + xu };
+      today: async (id) => jobDays.get(id) ?? { shifts: 0, xu: 0, tickets: 0 },
+      pay: async (id, job, xu) => {
+        const t = jobDays.get(id) ?? { shifts: 0, xu: 0, tickets: 0 };
+        const tickets = Math.min(JOBS_CONFIG.ticketPerShift, 30 - t.tickets);
+        const today = { shifts: t.shifts + 1, xu: t.xu + xu, tickets: t.tickets + tickets };
         jobDays.set(id, today);
-        return { paid: xu, today };
+        return { paid: xu, tickets, cleanStreetAdded: job === "cleanup" ? 1 : 0, today };
       },
     },
   });
@@ -115,7 +116,7 @@ afterAll(() => {
   server.close();
 });
 
-const jobDays = new Map<string, { shifts: number; xu: number }>();
+const jobDays = new Map<string, { shifts: number; xu: number; tickets: number }>();
 const token = (playerId: string) =>
   jwt.sign({ sub: `a-${playerId}`, playerId, username: playerId }, SECRET);
 const client = (auth: object) => {
@@ -615,7 +616,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const area = JOBS_CONFIG.cleanup.areas[0];
     const at = POIS.find((p) => p.code === area)!.at;
     for (const id of ["lv1-job", "full-job", "jobber"]) saved.set(id, { zoneId: zoneAt(at)!, x: at.x, y: at.y });
-    jobDays.set("full-job", { shifts: JOBS_CONFIG.shiftsPerDay, xu: 0 });
+    jobDays.set("full-job", { shifts: JOBS_CONFIG.shiftsPerDay, xu: 0, tickets: 0 });
     for (const [id, code] of [["lv1-job", "LEVEL_LOCKED"], ["full-job", "DAILY_LIMIT_REACHED"]] as const) {
       const s = client({ token: token(id) });
       await join(s);
@@ -634,7 +635,12 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect((await again).code).toBe("JOB_ACTIVE");
     const quit = once<any>(s, RealtimeEvents.JOB_STATE);
     s.emit(RealtimeEvents.JOB_QUIT);
-    expect((await quit).finished).toEqual({ job: "cleanup", xu: 0, reason: "quit" });
+    expect((await quit).finished).toEqual({ job: "cleanup", xu: 0, tickets: 0, reason: "quit" });
+
+    // Biểu cảm "triumph" chưa mở khoá bị từ chối bằng EMOTE_LOCKED
+    const locked = once<any>(s, RealtimeEvents.COMMAND_ERROR);
+    s.emit(RealtimeEvents.PLAYER_EMOTE, { code: "triumph", clientTimestamp: Date.now() });
+    expect((await locked).code).toBe("EMOTE_LOCKED");
   });
 
   it("AOI liền ranh zone: hai người đứng hai bên ranh vẫn thấy nhau", async () => {

@@ -54,6 +54,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu).
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
 - `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
+- `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-nearby-instances` (giữ lại instance gần camera trong cùng batch).
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói ngoài ngõ vườn (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
@@ -88,8 +89,10 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 ### Khác
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
+- `apps/web/src/app/lab/hanoi/hanoi-planning.ts` đặt đường ven khu. `HanoiPerimeter.tsx` dựng tường, cây và nền cảnh quan bốn cạnh. `python scripts/hanoi-lab-access.py` sinh ngõ thông, lối vào nhà lấp và sân xanh cho lab từ snapshot Hoàn Kiếm. `scripts/hanoi_court_network.py` tìm lối nối qua các sân còn trống và xếp nhà hai bên khi còn đủ đất. Ngõ xuyên sân nối hai lối có sẵn. Ngách cụt phục vụ cửa nhà phía sau. Snapshot lab lưu cả cạnh cửa, đoạn tiếp cận và mặt lát sân để đối chiếu với collision.
 - `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
+- Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
 - `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
 

@@ -134,7 +134,14 @@ export const MinigameSchema = z.object({
       minMatchSec: pos,
       blockSameIp: z.boolean(),
     }),
-    ticket: z.object({ dailyCap: int }),
+    ticket: z.object({
+      dailyCap: int,
+      win: int.default(5),
+      draw: int.default(3),
+      lose: int.default(2),
+      oanquanWin: int.default(6),
+      oanquanLose: int.default(3),
+    }),
   }),
   venues: z
     .object({
@@ -198,7 +205,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
       minMatchSec: 15,
       blockSameIp: true,
     },
-    ticket: { dailyCap: 30 },
+    ticket: { dailyCap: 30, win: 5, draw: 3, lose: 2, oanquanWin: 6, oanquanLose: 3 },
   },
   venues: {
     cong_vien: { name: "Bàn đá Công Viên" },

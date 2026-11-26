@@ -51,6 +51,13 @@ describe("hanoi landmarks", () => {
     expect(TRANG_TIEN_PLAZA.board).toMatchObject({ y: 6.65, w: 7.2, h: 0.8 });
   });
 
+  it("aligns Báo Hà Nội Mới with the nearby Lê Thái Tổ street", () => {
+    const landmark = EXTRA_LANDMARKS.find(({ id }) => id === "bao_ha_noi_moi")!;
+    const roadDirection = new THREE.Vector2(60.44 - 45.39, 233.53 - 168.87).normalize();
+    const frontageNormal = new THREE.Vector2(Math.sin(landmark.rotY), Math.cos(landmark.rotY));
+    expect(Math.abs(frontageNormal.dot(roadDirection))).toBeLessThan(0.03);
+  });
+
   it("EXTRA_LANDMARKS đủ 14 mục, id duy nhất", () => {
     expect(EXTRA_LANDMARKS).toHaveLength(14);
     expect(new Set(EXTRA_LANDMARKS.map((l) => l.id)).size).toBe(14);

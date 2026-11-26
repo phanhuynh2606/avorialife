@@ -61,8 +61,9 @@ type Me = {
     inCity?: boolean;
     restUntil?: string | null;
     restMinutesToday?: number;
+    unlockedEmotes?: string[];
   };
-  wallet: { gold: string; gems: number } | null;
+  wallet: { gold: string; gems: number; tickets?: number } | null;
   character: (CharacterLook & { appearanceSetAt: string | null; owned: string[] }) | null;
   home: { houseLevel: number } | null;
 };
@@ -147,7 +148,12 @@ export default function PlayPage() {
       setVehicleState({ active: me.player.activeVehicle ?? null, vehicles: me.player.vehicles ?? [] });
       setHasDog(!!me.player.hasDog);
       serverInCityRef.current = !!me.player.inCity;
-      setProfile({ ...me.player, gold: me.wallet?.gold ?? "0", gems: me.wallet?.gems ?? 0 });
+      setProfile({
+        ...me.player,
+        gold: me.wallet?.gold ?? "0",
+        gems: me.wallet?.gems ?? 0,
+        tickets: me.wallet?.tickets ?? 0,
+      });
       setError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401)
@@ -287,6 +293,7 @@ export default function PlayPage() {
       setMgTable(t);
       if (t) { setMgGame(undefined); setMgVenue(t.venue); }
     },
+    onJobFinished: () => void load(),
   });
 
   // Từ phố bước vào Cung Giải Trí thì bảng chọn bàn tự mở (đổi tầng không mở lại); khách đóng bảng để tự đi tới bàn
@@ -388,7 +395,7 @@ export default function PlayPage() {
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
       if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
-      if (only === POI_SERVICE.MINIGAME && isMinigameVenue(event.code)) {
+      if ((only === POI_SERVICE.MINIGAME || event.slot !== undefined || event.game) && isMinigameVenue(event.code)) {
         setMgGame(event.game);
         setMgSpot(event.slot !== undefined ? { room: interiorRoom, slot: event.slot } : undefined);
         setMgVenue(event.code);

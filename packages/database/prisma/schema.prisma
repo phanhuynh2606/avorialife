@@ -80,6 +80,8 @@ model Player {
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
   lastComebackAt DateTime? @map("last_comeback_at")
   activeTitle    String?   @map("active_title")
+  /// Biểu cảm đặc biệt đã mở khoá (ví dụ "triumph" từ Quầy Đổi Quà, task 62)
+  unlockedEmotes String[]  @default([]) @map("unlocked_emotes")
   spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
   chatMutedUntil DateTime? @map("chat_muted_until") // Quản trị chat công cộng
 
@@ -121,6 +123,7 @@ model Player {
   chatReportsSent    ChatReport[]         @relation("ChatReporter")
   chatReportsTarget  ChatReport[]         @relation("ChatReportTarget")
   moderationActions  ModerationAction[]
+  cleanStreetContributions CleanStreetContribution[]
 
   @@map("players")
 }
@@ -178,6 +181,7 @@ model Wallet {
   player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
   gold      BigInt   @default(0) // Xu (Soft currency)
   gems      Int      @default(0) // Lượng (Hard currency)
+  tickets   Int      @default(0) // Phiếu Giải Trí (28.7, task 62)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -219,11 +223,15 @@ enum LedgerReason {
   MINIGAME_REFUND
   MINIGAME_REWARD
   JOB_REWARD
+  TICKET_REWARD
+  TICKET_REDEEM
+  CLEAN_STREET_REWARD
 }
 
 enum Currency {
   GOLD
   GEMS
+  TICKET
 }
 
 enum LedgerDirection {
@@ -946,4 +954,19 @@ model MinigameMatchPlayer {
   @@id([matchId, playerId])
   @@index([playerId, startedAt])
   @@map("minigame_match_players")
+}
+
+/// Điểm "Phố Sạch" mục tiêu chung tuần (28.7, task 62): mỗi ca Dọn rác cộng +1 điểm.
+/// Tổng điểm tuần toàn server = SUM(points) theo week_key; claimed_at chặn nhận thưởng mốc tuần 2 lần.
+model CleanStreetContribution {
+  weekKey   String    @map("week_key") @db.VarChar(16)
+  playerId  String    @map("player_id")
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  points    Int       @default(0)
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@id([weekKey, playerId])
+  @@index([weekKey])
+  @@map("clean_street_contributions")
 }

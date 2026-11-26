@@ -64,6 +64,10 @@ export const ApiRoutes = {
     VEHICLE_ACTIVE: "vehicles/active",
     VEHICLE_REFUEL: "vehicles/refuel",
     VEHICLE_FAST_CHARGE: "vehicles/fast-charge",
+    // Quầy Đổi Quà bằng Phiếu Giải Trí (Khu Trò Chơi Anh Phúc) và thưởng tuần Phố Sạch (28.7, task 62)
+    TICKET_SHOP: "ticket-shop",
+    TICKET_REDEEM: "ticket-shop/redeem",
+    CLEAN_STREET_CLAIM: "clean-street/claim",
   },
   FARM_NPCS: {
     BASE: "v1/farm-npcs",
@@ -699,35 +703,55 @@ export const RealtimeEvents = {
   MINIGAME_CMD: "minigame:cmd",
   MINIGAME_ACT: "minigame:act",
   MINIGAME_STATE: "minigame:state",
-  // Làm thêm ngoài phố: nhận ca, bỏ ca, xem trạng thái; server tự tính nhặt/giao theo vị trí di chuyển
+  // Làm thêm ngoài phố: nhận ca, thao tác (Phụ quán), bỏ ca, xem trạng thái
   JOB_START: "job:start",
+  JOB_ACT: "job:act",
   JOB_QUIT: "job:quit",
   JOB_INFO: "job:info",
   JOB_STATE: "job:state",
 } as const;
 
 export const JobStartIntentSchema = z.object({
-  job: z.enum(["cleanup", "paper"]),
-  /** Khu dọn (mã POI) với Dọn rác; Phát báo bỏ trống. */
+  job: z.enum(["cleanup", "paper", "stall"]),
+  /** Khu dọn (mã POI) với Dọn rác; Phát báo / Phụ quán bỏ trống. */
   area: z.string().max(32).optional(),
 });
 export type JobStartIntent = z.infer<typeof JobStartIntentSchema>;
 
+export const JobActIntentSchema = z.object({
+  /** Mã nguyên liệu người chơi bấm trong ca Phụ quán (server kiểm thứ tự món). */
+  ingredient: z.string().min(1).max(32),
+});
+export type JobActIntent = z.infer<typeof JobActIntentSchema>;
+
 export interface JobStateEvent {
-  /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu (trần trong JOBS_CONFIG). */
-  today: { shifts: number; xu: number };
+  /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu & Phiếu (trần trong JOBS_CONFIG / MINIGAME_CONFIG). */
+  today: { shifts: number; xu: number; tickets: number };
   /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
   session: null | {
-    job: "cleanup" | "paper";
+    job: "cleanup" | "paper" | "stall";
     area?: string;
     points: { x: number; y: number }[];
-    /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`). */
+    /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`; Phụ quán: rỗng). */
     done: boolean[];
+    /** Trạng thái ca Phụ quán (chỉ có khi job === "stall"). */
+    stall?: {
+      orderCode: string;
+      step: number;
+      completed: number;
+      mistakes: number;
+    };
     startedAt: number;
     endsAt: number;
   };
-  /** Ca vừa kết thúc: Xu nhận được (0 = hết giờ/bỏ ca, hoặc đã chạm trần). */
-  finished?: { job: "cleanup" | "paper"; xu: number; reason: "done" | "timeout" | "quit" };
+  /** Ca vừa kết thúc: Xu & Phiếu nhận được (0 = hết giờ/bỏ ca, hoặc đã chạm trần). */
+  finished?: {
+    job: "cleanup" | "paper" | "stall";
+    xu: number;
+    tickets: number;
+    cleanStreetAdded?: number;
+    reason: "done" | "timeout" | "quit";
+  };
 }
 
 // room: vào đúng phòng (đổi phòng / theo bạn); bỏ trống thì server chọn phòng đông nhất còn chỗ
@@ -816,6 +840,7 @@ export const EmoteCodeSchema = z.enum([
   "sit",
   "laugh",
   "sad",
+  "triumph",
 ]);
 export type EmoteCodeContract = z.infer<typeof EmoteCodeSchema>;
 
@@ -835,6 +860,11 @@ export const CityRestStartRequestSchema = z.object({
   poiCode: z.enum(["tra_da_ba_tu", "cong_vien"]),
 });
 export type CityRestStartRequest = z.infer<typeof CityRestStartRequestSchema>;
+
+export const TicketRedeemRequestSchema = z.object({
+  code: z.string().min(1).max(64),
+});
+export type TicketRedeemRequest = z.infer<typeof TicketRedeemRequestSchema>;
 
 // Bấm vào NPC ngoài phố: server kiểm đứng gần POI rồi ghi sự kiện npc_talk (nhiệm vụ S13/S20)
 // Tắm ở vườn nhà: giếng (chỉ sạch) hoặc nhà tắm (sạch + Tâm trạng); bỏ trống = giếng

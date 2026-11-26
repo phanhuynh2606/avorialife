@@ -4,15 +4,17 @@
 // https://nguoihanoi.vn/pho-hang-ma-rop-sac-co-to-quoc-chao-mung-quoc-khanh-2-9-92531.html
 // https://baoxaydung.vn/rop-troi-co-hoa-tu-quang-truong-ba-dinh-den-ho-guom-mung-quoc-khanh-2-9-192260827182856976.htm
 // https://xaydungchinhsach.chinhphu.vn/quy-dinh-ve-quy-cach-co-dang-119230309172726915.htm
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import {
   HANOI_MAP,
   HANOI_SURFACE,
   hanoiSurfaceAt,
+  indexHanoiStreets,
   isPedestrianPath,
   ROAD_MARKING,
   roadWidth,
   type HanoiPoint as Point,
+  type HanoiMap,
   type HanoiPolygon,
 } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
@@ -142,8 +144,11 @@ function wallAcross(
   return wall;
 }
 
-export function planFlags() {
-  const roads = HANOI_MAP.roads.filter(
+export const HanoiFlagMapContext = createContext(HANOI_MAP);
+
+export function planFlags(map: HanoiMap = HANOI_MAP) {
+  const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
+  const roads = map.roads.filter(
     (road) =>
       !isPedestrianPath(road.kind) &&
       road.kind !== "service" &&
@@ -172,7 +177,7 @@ export function planFlags() {
   const facades: FacadeFlag[] = [];
   const spans: FlagSpan[] = [];
   const spanFronts = new Map<string, Front[]>();
-  const houses = HANOI_MAP.buildings.filter(
+  const houses = map.buildings.filter(
     (house) => !house.hidden3d && !house.glb,
   );
   const addFacade = (
@@ -276,10 +281,10 @@ export function planFlags() {
         const center = offset(start, tangent, next - walked);
         if (spans.some((span) => distance(span.center, center) < SPAN.spacing))
           continue;
-        if (hanoiSurfaceAt(center) !== "road") continue;
+        if (surfaceAt(center) !== "road") continue;
         const hasClearSidewalk = (side: Point) =>
           [curb - 0.4, curb, curb + 0.4, curb + 0.8, walkEnd].every(
-            (d) => hanoiSurfaceAt(offset(center, side, d)) === "sidewalk",
+            (d) => surfaceAt(offset(center, side, d)) === "sidewalk",
           );
         if (!hasClearSidewalk(left) || !hasClearSidewalk(right)) continue;
         const a = wallAcross(center, left, fronts, walkEnd);
@@ -317,7 +322,8 @@ export function HanoiFlags({
   night = false,
   lowDetail = false,
 }: HanoiFlagsProps) {
-  const plan = useMemo(() => planFlags(), []);
+  const map = useContext(HanoiFlagMapContext);
+  const plan = useMemo(() => planFlags(map), [map]);
   const geometry = useMemo(
     () => buildGeometry(plan, lowDetail),
     [plan, lowDetail],

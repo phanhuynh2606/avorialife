@@ -2,14 +2,18 @@
 // (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
 import { useDispose } from "./hooks/use-dispose";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { npcModelPath } from "@avoria/assets-manifest";
 import * as THREE from "three/webgpu";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
-import { Shop, SHOP_BACK } from "./shops";
+import { Shop, SHOP_BACK, TIN_SHOP_STOOL } from "./shops";
+import { createNpcPoseClips, findNpcWalkClip, NPC_ACTION, NPC_ONE_SHOT_ACTIONS, type NpcAction } from "./npc-animation";
+import { advanceNpcSeat, NPC_SEAT_TRANSITION_SECONDS, SEATED_NPC } from "./npc-seat-routine";
 
 type NpcId = keyof typeof FARM_NPCS;
 // Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
@@ -60,43 +64,105 @@ export function namePlate(title: string, sub: string, bg?: string) {
 
 const NPC_HEIGHT = 1.6;
 
-// NPC chưa có .glb riêng mượn mô hình NPC cùng dáng (thiếu file là cả cảnh phố lỗi 404)
-const MODEL_ALIAS: Partial<Record<string, string>> = { npc_anh_khoa: "npc_anh_phuc" };
+interface NpcModelProps {
+  code: string;
+  action?: NpcAction;
+  actionNonce?: number;
+}
 
-/** Hiển thị mô hình .glb của NPC (đã căn đáy Y=0) phóng về chiều cao chuẩn 1,6 m. */
-export function NpcModel({ code }: { code: string }) {
-  const { scene } = useGLTF(`/models/npcs/${MODEL_ALIAS[code] ?? code}.glb`);
-  const model = useMemo(() => {
-    const clone = scene.clone();
+export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0 }: NpcModelProps) {
+  const { scene, animations } = useGLTF(npcModelPath(code));
+  const { model, mixer, actions } = useMemo(() => {
+    const clone = cloneSkeleton(scene);
     clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
     const h = box.max.y - box.min.y;
     const s = h > 0.05 ? NPC_HEIGHT / h : 1;
+    const clips = createNpcPoseClips(clone);
+    const walk = findNpcWalkClip(animations);
     clone.scale.setScalar(s);
     clone.position.y = -box.min.y * s;
     clone.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
-    return clone;
-  }, [scene]);
+    const mixer = new THREE.AnimationMixer(clone);
+    const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
+    if (walk) actions.set(NPC_ACTION.WALK, mixer.clipAction(walk));
+    for (const name of NPC_ONE_SHOT_ACTIONS) {
+      const gesture = actions.get(name);
+      if (!gesture) continue;
+      gesture.setLoop(THREE.LoopOnce, 1);
+      gesture.clampWhenFinished = true;
+    }
+    return { model: clone, mixer, actions };
+  }, [scene, animations]);
+  const playback = useRef<{ active?: THREE.AnimationAction; blend: number }>({ blend: 0 });
+
+  useLayoutEffect(() => () => {
+    mixer.stopAllAction();
+    playback.current = { blend: 0 };
+  }, [mixer]);
+
+  useLayoutEffect(() => {
+    const idle = actions.get(NPC_ACTION.IDLE);
+    const next = actions.get(action) ?? idle;
+    const play = (target: THREE.AnimationAction | undefined, duration: number) => {
+      if (!target) return;
+      const previous = playback.current.active;
+      if (previous === target && target.loop !== THREE.LoopOnce) return;
+      target.reset().play();
+      if (previous && previous !== target) target.crossFadeFrom(previous, duration, false);
+      playback.current = { active: target, blend: duration };
+    };
+    play(next, action === NPC_ACTION.SIT || action === NPC_ACTION.STAND_UP ? NPC_SEAT_TRANSITION_SECONDS : 0.20);
+    const onFinished = (event: { action: THREE.AnimationAction }) => {
+      if (event.action.loop === THREE.LoopOnce && playback.current.active === event.action) play(idle, 0.15);
+    };
+    mixer.addEventListener("finished", onFinished);
+    return () => mixer.removeEventListener("finished", onFinished);
+  }, [action, actionNonce, actions, mixer]);
+
+  useFrame((_, delta) => {
+    const { active, blend } = playback.current;
+    if (!active || (blend <= 0 && active !== actions.get(NPC_ACTION.WALK) && active.loop !== THREE.LoopOnce)) return;
+    playback.current.blend = Math.max(0, blend - delta);
+    mixer.update(delta);
+  });
+
   return <primitive object={model} />;
 }
 
-const FARM_NPC_CODES: Record<NpcId, { code: string; role: string }> = {
+interface FarmNpcModel {
+  code: string;
+  role: string;
+  seat?: { x: number; z: number; lift: number };
+}
+
+const FARM_NPC_CODES: Record<NpcId, FarmNpcModel> = {
   sau: { code: "npc_chu_sau", role: "Bán giống · phân · thức ăn" },
   tu: { code: "npc_ba_tu", role: "Hàng xóm · dẫn đường" },
-  tin: { code: "npc_anh_tin", role: "Thu mua nông sản" },
+  tin: {
+    code: "npc_anh_tin",
+    role: "Thu mua nông sản",
+    // Lán xoay π. Bù 8,4 cm để đế giày và mặt ghế cùng khớp tư thế ngồi của rig.
+    seat: { x: -TIN_SHOP_STOOL[0], z: SHOP_BACK.tin - TIN_SHOP_STOOL[1], lift: 0.084 },
+  },
 };
 
 function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; distances: Record<NpcId, number>; night: number }) {
   const def = FARM_NPCS[id];
-  const meta = FARM_NPC_CODES[id];
+  const { code, role, seat } = FARM_NPC_CODES[id];
   const group = useRef<THREE.Group>(null);
+  const anchor = useRef<THREE.Group>(null);
   const home = useMemo(() => new THREE.Vector3(...def.position), [def]);
   const nearRef = useRef(false);
+  const approaching = useRef(false);
+  const routine = useRef(SEATED_NPC);
+  const [action, setAction] = useState<NpcAction>(seat ? NPC_ACTION.SIT : NPC_ACTION.IDLE);
   const restYaw = Math.PI; // không ai lại gần: quay mặt về phía cổng vườn (-z)
+  const seatYaw = seat ? Math.atan2(-seat.x, -seat.z) : restYaw;
   const playerPos = usePlayerPos();
-  const plate = useMemo(() => namePlate(def.name, meta.role), [def, meta]);
+  const plate = useMemo(() => namePlate(def.name, role), [def, role]);
   const hint = useMemo(() => namePlate(id === "tu" ? "Bấm E hoặc chạm để nói chuyện" : "Bấm E hoặc chạm để mua bán", "", "#2e7d32"), [id]);
   useDispose(plate, () => {
       for (const sp of [plate, hint]) {
@@ -106,14 +172,35 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
     });
   useFrame((_, dt) => {
     const g = group.current;
-    if (!g) return;
-    const d = home.distanceTo(playerPos);
+    const at = anchor.current;
+    if (!g || !at) return;
+    const homeDistance = home.distanceTo(playerPos);
+    let turnSpeed = 4;
+    let want = homeDistance < LOOK_RANGE ? Math.atan2(playerPos.x - home.x, playerPos.z - home.z) : restYaw;
+    if (seat) {
+      // Dùng khoảng cách tới điểm giao dịch cố định để không đổi hướng khi tự đi ra.
+      approaching.current = homeDistance < (approaching.current ? 4.2 : 3.8);
+      const previous = routine.current;
+      const next = advanceNpcSeat(previous, approaching.current, Math.min(dt, 0.08));
+      routine.current = next;
+      if (next.action !== previous.action) setAction(next.action);
+      at.position.set(seat.x * (1 - next.progress), 0, seat.z * (1 - next.progress));
+      g.position.y = THREE.MathUtils.damp(g.position.y, next.action === NPC_ACTION.SIT ? seat.lift : 0, 11, dt);
+      const labelDrop = next.action === NPC_ACTION.SIT ? 0.42 : 0;
+      plate.position.y = THREE.MathUtils.damp(plate.position.y, LABEL_Y - labelDrop, 11, dt);
+      hint.position.y = plate.position.y - 0.32;
+      if (next.action !== NPC_ACTION.GREET) {
+        want = next.action === NPC_ACTION.WALK && !approaching.current ? seatYaw + Math.PI : seatYaw;
+      }
+      if (next.action === NPC_ACTION.IDLE) turnSpeed = 9;
+    }
+    const d = Math.hypot(playerPos.x - home.x - at.position.x, playerPos.y - home.y, playerPos.z - home.z - at.position.z);
     distances[id] = d;
-    const want = d < LOOK_RANGE ? Math.atan2(playerPos.x - home.x, playerPos.z - home.z) : restYaw;
-    g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * 4);
+    g.rotation.y += Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y)) * Math.min(1, dt * turnSpeed);
     const n = d < TALK_RANGE;
     if (n !== nearRef.current) {
       nearRef.current = n;
+      if (!seat) setAction(n ? NPC_ACTION.GREET : NPC_ACTION.IDLE);
       hint.visible = n;
     }
   });
@@ -132,14 +219,15 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
           <Shop id={id} night={night} />
         </group>
       )}
-      <group ref={group} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
-        <Suspense fallback={null}>
-          <NpcModel code={meta.code} />
-        </Suspense>
+      <group ref={anchor} position={seat ? [seat.x, 0, seat.z] : undefined}>
+        <group ref={group} position-y={seat?.lift ?? 0} rotation-y={seat ? seatYaw : undefined} onClick={open} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={resetCursor}>
+          <Suspense fallback={null}>
+            <NpcModel code={code} action={action} />
+          </Suspense>
+        </group>
+        <primitive object={plate} position={LABEL_POS} />
+        <primitive object={hint} position={HINT_POS} />
       </group>
-      {/* Bảng tên nổi trên đầu (sprite: luôn quay về camera, bị nhà/cây che theo chiều sâu); gần thì hiện gợi ý E */}
-      <primitive object={plate} position={LABEL_POS} />
-      <primitive object={hint} position={HINT_POS} />
     </group>
   );
 }

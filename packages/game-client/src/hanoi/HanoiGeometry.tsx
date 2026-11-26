@@ -12,7 +12,7 @@ import { merge } from "./geo-utils";
 import { frontageGeometry } from "./frontage";
 import { WaitingPlots } from "./WaitingPlots";
 import { buildLakeShoreDetails, hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
-import { buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
+import { alleyParapet, buildRoof, roofClutter, rooftop, stripQuad } from "./roofs";
 /**
  * Mỗi tam giác tường đứng nhận (u dọc cạnh, độ dài cạnh, đỉnh nhà) để shader vẽ cửa sổ căn giữa cạnh;
  * mái, đáy và cạnh đã có mặt tiền chi tiết nhận 0 (không vẽ).
@@ -47,7 +47,7 @@ function finishBuilding(shape: THREE.BufferGeometry, poly: Polygon, top: number,
       if (faced.has(`${poly.id}:${e}`)) break;
       for (let k = t; k < t + 3; k++) {
         out.set([(pos.getX(k) - a.x) * ux + (pos.getZ(k) - a.y) * uy, L, top], k * 3);
-        if (simple) flatFront.set([simple.floors || Math.max(1, Math.round(top / 3.1)), simple.windows, simple.door], k * 3);
+        if (simple && e === poly.front) flatFront.set([simple.floors || Math.max(1, Math.round(top / 3.1)), simple.windows, simple.door], k * 3);
       }
       break;
     }
@@ -72,7 +72,6 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
     top = f.z;
   const n = max(floor(L.div(WINDOW.bay)), 1);
   const cu = f.x.div(max(L, 0.01).div(n));
-  const fu = fract(cu);
   const storey = mix(float(WINDOW.floor), top.div(max(flatFloors, 1)), simple).max(0.01);
   const yRow = positionWorld.y.sub(mix(float(0.3), float(0), simple)).div(storey);
   const row = floor(yRow),
@@ -80,16 +79,20 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   // hàng cửa phải nằm trọn dưới đỉnh tường (nhà 1 tầng vẫn có cửa sổ trệt)
   const ok = step(0, row)
     .mul(mix(step(row.add(1).mul(WINDOW.floor).add(0.3), top.sub(0.4)), step(row.add(1), flatFloors), simple))
-    .mul(step(2.5, L));
-  const rect = (x0: number | typeof fu, x1: number | typeof fu, y0: number | typeof fu, y1: number) =>
-    step(x0, fu).mul(step(fu, x1)).mul(step(y0, fv)).mul(step(fv, y1));
+    .mul(step(mix(float(2.5), float(2.4), simple), L));
   // ô cửa xa > 70 m mờ dần về tường trơn: khung/bậu chỉ vài pixel sẽ răng cưa và nháy khi camera chạy
   const near = oneMinus(smoothstep(WINDOW.fadeFrom, mix(float(WINDOW.fadeTo), float(CHUNK.alleyDetailDistance), simple), positionWorld.distance(cameraPosition)));
   const ground = oneMinus(step(0.5, row));
   const windowWidth = flatFront.y.mul(0.045).add(0.15);
   const doorWidth = flatFront.z.mul(0.045).add(0.18);
-  const opening = mix(float(0.2), mix(windowWidth, doorWidth, ground), simple);
-  const sillHeight = float(0.24).sub(ground.mul(simple).mul(0.22));
+  // Một cửa đi ở nhịp giữa mặt tiền, các nhịp bên và tầng trên là cửa sổ.
+  const fromDoor = f.x.sub(L.mul(0.5)).div(WINDOW.bay);
+  const entrance = ground.mul(simple).mul(oneMinus(step(0.5, fromDoor.abs())));
+  const fu = mix(fract(cu), fromDoor.add(0.5), entrance);
+  const rect = (x0: number | typeof fu, x1: number | typeof fu, y0: number | typeof fu, y1: number) =>
+    step(x0, fu).mul(step(fu, x1)).mul(step(y0, fv)).mul(step(fv, y1));
+  const opening = mix(float(0.2), mix(windowWidth, doorWidth, entrance), simple);
+  const sillHeight = float(0.24).sub(entrance.mul(0.22));
   const glass = rect(float(0.5).sub(opening), float(0.5).add(opening), sillHeight, 0.68).mul(ok).mul(near);
   const frame = rect(0.27, 0.73, 0.2, 0.72).mul(ok).mul(near).mul(oneMinus(simple));
   const sill = rect(0.25, 0.75, 0.17, 0.2).mul(ok).mul(near).mul(oneMinus(simple));
@@ -104,6 +107,11 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   color = mix(color, color.mul(1.16), sill);
   color = mix(color, vec3(0.9, 0.88, 0.82), frame.sub(glass).max(0));
   color = mix(color, mix(vec3(0.2, 0.26, 0.3), vec3(0.95, 0.82, 0.58), lit.mul(glow)), glass);
+  const reveal = rect(float(0.48).sub(opening), float(0.52).add(opening), sillHeight.sub(0.025), 0.705)
+    .mul(simple).mul(near).mul(ok).sub(glass).max(0);
+  color = mix(color, wall.mul(1.35), reveal);
+  const joinery = step(fu.sub(0.5).abs(), 0.014).max(step(fv.sub(0.55).abs(), 0.014));
+  color = mix(color, vec3(0.26, 0.22, 0.17), glass.mul(joinery).mul(simple));
   m.colorNode = color;
   m.roughnessNode = mix(float(0.94), float(0.28), glass);
   // Shop-spill vàng ấm tầng trệt ban đêm (0.4..4.6 m, loang theo noise, +0 PointLight)
@@ -299,7 +307,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
     const roofSideCovered = (edge: number, top: number) => covered(house, edge, height, top);
     const pitched = flat ? null : buildRoof(house, height, kind, roof, roofSideCovered);
     // khối không lợp được mái ngói: sân thượng bê tông xám (không còn mảng đỏ trơn rộng hàng trăm m²) + tum/bồn nước
-    const top = flat || pitched ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
+    const top = pitched || (flat && !simple) ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
     if (!simple && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
       const f = frontFrame(house);
@@ -313,6 +321,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
       block(house, OPEN_SHOP.groundHeight, height, wall, top);
     } else block(house, base, height, wall, top);
     if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
+    else if (flat && simple) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
     else if (pitched) buildings.push(pitched);
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
   }

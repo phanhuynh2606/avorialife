@@ -7,8 +7,8 @@ import React from "react";
 import * as THREE from "three/webgpu";
 import { type NhaOngVariant, buildSalonKiosk, buildStreetProp, PROPS_ATLAS_URL, type StreetPropId, buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, Barn, Kennel, Character, FarmAnimal, FarmKennel, isFarmAnimalSpecies, FarmCrops, FarmNpcs, PondWater, Shop, Yard, SAMPLE_LOOKS, Tree, ToolProp, TOOL_IDS, type ToolId, type TreeKind } from "@avoria/game-client";
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { FARM, FarmHerd, GameCanvas, rendererInfo } from "@avoria/game-client";
-import { LIVESTOCK_CONFIG } from "@avoria/game-config";
+import { FARM, FarmHerd, GameCanvas, NPC_ACTION, NpcModel, rendererInfo, type NpcAction } from "@avoria/game-client";
+import { FARM_NPCS, LIVESTOCK_CONFIG, NPCS } from "@avoria/game-config";
 import { PlotPanel } from "../../../components/PlotPanel";
 import { LoadingScreen } from "../../../components/LoadingScreen";
 import { Hud } from "../../../components/Hud";
@@ -21,10 +21,20 @@ import { OrdersPanel, type OrdersBoardData } from "../../../components/OrdersPan
 import { MailPanel, type MailView } from "../../../components/MailPanel";
 import { addAfterEffect, Canvas, extend, useThree } from "@react-three/fiber";
 import { CameraControls, useGLTF } from "@react-three/drei";
+import styles from "./npc-preview.module.css";
 
 extend(THREE as never);
 
 const BG = "#e6e6ea";
+const NPC_ACTION_LABELS: Record<NpcAction, string> = {
+  [NPC_ACTION.IDLE]: "Đứng yên",
+  [NPC_ACTION.WALK]: "Đi",
+  [NPC_ACTION.GREET]: "Chào",
+  [NPC_ACTION.NOD]: "Gật đầu",
+  [NPC_ACTION.LOOK_AROUND]: "Nhìn quanh",
+  [NPC_ACTION.SIT]: "Ngồi",
+  [NPC_ACTION.STAND_UP]: "Đứng dậy",
+};
 const LAB_BARNS = (["CHICKEN", "COW", "PIG", "FISH"] as const).flatMap((type) => {
   const max = LIVESTOCK_CONFIG[type].tiers?.at(-1);
   if (!max) return [];
@@ -58,6 +68,17 @@ function HerdStats({ output }: { output: React.RefObject<HTMLOutputElement | nul
       frames = calls = triangles = 0;
     });
   }, [output, renderer]);
+  return null;
+}
+
+function FarmNpcPreviewPlayer({ near }: { near: boolean }) {
+  const scene = useThree((state) => state.scene);
+  React.useLayoutEffect(() => {
+    const pos = (scene.userData.playerPos ??= new THREE.Vector3()) as THREE.Vector3;
+    const [x, y, z] = FARM_NPCS.tin.position;
+    if (near) pos.set(x + 0.5, y, z - 1.4);
+    else pos.set(...FARM.spawn);
+  }, [near, scene]);
   return null;
 }
 // Góc máy theo bảng: 3/4 nhìn chếch từ trên trước-trái; trước/hông gần trực giao (ống kính hẹp, đứng xa)
@@ -192,6 +213,11 @@ function FullFarmLab({ empty, forceWebGL }: { empty: boolean; forceWebGL: boolea
 
 export default function AssetLab() {
   const q = new URLSearchParams(window.location.search);
+  const npcPreview = q.get("m") === "npc";
+  const npcPilot = q.get("m") === "npcs" && q.get("pilot") === "1";
+  const [pilotNear, setPilotNear] = React.useState(false);
+  const [npcCode, setNpcCode] = React.useState(() => NPCS.find(({ code }) => code === q.get("npc"))?.code ?? NPCS[0]!.code);
+  const [npcPose, setNpcPose] = React.useState<{ action: NpcAction; nonce: number }>({ action: NPC_ACTION.IDLE, nonce: 0 });
   const herd = q.get("m") === "herd";
   const fishBench = q.get("m") === "pond" && q.has("fish");
   const maxFish = LIVESTOCK_CONFIG.FISH.tiers?.at(-1)?.capacity ?? 0;
@@ -201,9 +227,15 @@ export default function AssetLab() {
   const animal = q.get("s")?.toUpperCase() ?? "DOG";
   const view = VIEWS[q.get("v") ?? ""];
   // h = chiều cao cây theo bảng (m): góc máy mặc định khung cho cây 4 m, cây to hơn thì lùi máy theo tỉ lệ
-  const k = Number(q.get("h") ?? (q.get("m") === "animal" ? 0.9 : 4)) / 4;
+  const k = Number(q.get("h") ?? (npcPreview ? 1.8 : npcPilot ? 2.8 : q.get("m") === "animal" ? 0.9 : 4)) / 4;
+  const centerNpc = React.useCallback((controls: React.ComponentRef<typeof CameraControls> | null) => {
+    if (npcPilot) void controls?.setTarget(0, 0.9, 0.55, false);
+    else if (npcPreview) void controls?.setTarget(0, 2 * k, 0, false);
+  }, [npcPreview, npcPilot, k]);
   const base = view ?? VIEWS["3q"]!;
-  const cam = herd
+  const cam = npcPilot && !view
+    ? { pos: [2.5, 2, -5] as [number, number, number], fov: 39 }
+    : herd
     ? { pos: (q.get("v") === "far" ? [0, 10, 20] : [0, 5, 11]) as [number, number, number], fov: 45 }
     : { pos: base.pos.map((c) => c * k) as [number, number, number], fov: base.fov };
   if (q.get("m") === "loading") return <LoadingScreen />;
@@ -268,6 +300,26 @@ export default function AssetLab() {
   if (q.get("m") === "mailui") return <ShopUiLab initial="mail" />;
   return (
     <main style={{ position: "fixed", inset: 0, background: BG }}>
+      {npcPreview && (
+        <div className={styles.controls}>
+          <select aria-label="Nhân vật" value={npcCode} onChange={(event) => setNpcCode(event.target.value)}>
+            {NPCS.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          </select>
+          {Object.values(NPC_ACTION).map((action) => (
+            <button key={action} type="button" aria-pressed={npcPose.action === action}
+              onClick={() => setNpcPose(({ nonce }) => ({ action, nonce: nonce + 1 }))}>
+              {NPC_ACTION_LABELS[action]}
+            </button>
+          ))}
+        </div>
+      )}
+      {npcPilot && (
+        <div className={styles.controls}>
+          <button type="button" aria-pressed={pilotNear} onClick={() => setPilotNear(true)}>Lại gần Anh Tín</button>
+          <button type="button" aria-pressed={!pilotNear} onClick={() => setPilotNear(false)}>Rời đi</button>
+          <output ref={herdStats} />
+        </div>
+      )}
       {(herd || fishBench) && <output ref={herdStats} style={{ position: "absolute", left: 12, top: 12, zIndex: 1, color: "#242424" }} />}
       <Canvas
         shadows
@@ -277,7 +329,7 @@ export default function AssetLab() {
           await r.init();
           return r;
         }}
-        onCreated={({ camera }) => camera.lookAt(0, herd || fishBench ? 0 : 2 * k, 0)}
+        onCreated={({ camera }) => camera.lookAt(0, npcPilot ? 0.9 : herd || fishBench ? 0 : 2 * k, npcPilot ? 0.55 : 0)}
       >
         <color attach="background" args={[kind === ("pond" as TreeKind) ? "#8fb8d8" : BG]} />
         <hemisphereLight args={["#ffffff", "#c9c4b8", 1.6]} />
@@ -290,7 +342,11 @@ export default function AssetLab() {
           </mesh>
         )}
         {/* f = tiến độ lứa quả 0–1 (chỉ cây khế) để xem từng giai đoạn: hoa / quả non / chín */}
-        {herd ? (
+        {npcPreview ? (
+          <React.Suspense fallback={null}>
+            <NpcModel code={npcCode} action={npcPose.action} actionNonce={npcPose.nonce} />
+          </React.Suspense>
+        ) : herd ? (
           <>
             {LAB_LAND_BARNS.map(({ type, animals }, i) => (
               <group key={type} position={[(i - 1) * 3.4, 0, 0]}>
@@ -341,9 +397,13 @@ export default function AssetLab() {
           <Barn kind={q.get("b") === "pig" ? "pig" : "cow"} tier={(Number(q.get("t") ?? 1) as 1 | 2 | 3) || 1} position={[0, 0, 0]} />
         ) : kind === ("npcs" as TreeKind) ? (
           // NPC đứng đúng toạ độ thế giới ngoài ngõ trước cổng: dời cả cụm về giữa khung
-          <group position={[3, 0, -23]}>
-            <FarmNpcs bridge={createGameBridge()} night={Number(q.get("n") ?? 0)} />
-          </group>
+          <>
+            {npcPilot && <FarmNpcPreviewPlayer near={pilotNear} />}
+            <group position={npcPilot ? [-FARM_NPCS.tin.position[0], 0, -FARM_NPCS.tin.position[2]] : [3, 0, -23]}>
+              <FarmNpcs bridge={createGameBridge()} night={Number(q.get("n") ?? 0)} />
+            </group>
+            {npcPilot && <HerdStats output={herdStats} />}
+          </>
         ) : kind === ("character" as TreeKind) ? (
           q.get("o") === "all" ? (
             SAMPLE_LOOKS.map((l, i) => <Character key={i} {...l} action={(["walk", "run"] as const).find((a) => a === q.get("a")) ?? "idle"} position={[(i - 1) * 0.9, 0, 0]} />)
@@ -362,7 +422,7 @@ export default function AssetLab() {
         ) : (
           <Tree kind={kind} fruit={q.get("f") ? Number(q.get("f")) : undefined} />
         )}
-        {!view && <CameraControls makeDefault />}
+        {!view && <CameraControls ref={centerNpc} makeDefault />}
       </Canvas>
     </main>
   );

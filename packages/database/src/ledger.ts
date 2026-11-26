@@ -11,9 +11,15 @@ export interface LedgerReference {
   id: string;
 }
 
+const CURRENCY_LABEL: Record<Currency, string> = {
+  GOLD: "Xu",
+  GEMS: "Lượng",
+  TICKET: "Phiếu Giải Trí",
+};
+
 export class InsufficientBalanceError extends Error {
   constructor(public readonly currency: Currency) {
-    super(`Số dư ${currency === "GOLD" ? "Xu" : "Lượng"} không đủ`);
+    super(`Số dư ${CURRENCY_LABEL[currency]} không đủ`);
   }
 }
 
@@ -34,7 +40,7 @@ export async function applyLedger(
   reason: LedgerReason,
   reference: LedgerReference | null,
   idempotencyKey: string,
-): Promise<{ gold: bigint; gems: bigint }> {
+): Promise<{ gold: bigint; gems: bigint; tickets: number }> {
   // Retry/song song cùng key: UNIQUE(player_id, idempotency_key) chặn lần sau (P2002)
   const ledgerTx = await tx.ledgerTransaction
     .create({
@@ -53,7 +59,7 @@ export async function applyLedger(
   let wallet = await tx.wallet.findUniqueOrThrow({ where: { playerId } });
   for (const { currency, delta } of entries) {
     if (delta === 0n) continue;
-    const field = currency === "GOLD" ? "gold" : "gems";
+    const field = currency === "GOLD" ? "gold" : currency === "GEMS" ? "gems" : "tickets";
     const amount = delta < 0n ? -delta : delta;
     const value = field === "gold" ? amount : Number(amount);
     // Trừ có điều kiện để 2 request song song không đẩy số dư xuống âm
@@ -71,9 +77,33 @@ export async function applyLedger(
         currency,
         direction: delta < 0n ? "DEBIT" : "CREDIT",
         amount,
-        balanceAfter: field === "gold" ? wallet.gold : BigInt(wallet.gems),
+        balanceAfter:
+          field === "gold"
+            ? wallet.gold
+            : BigInt(field === "gems" ? wallet.gems : wallet.tickets),
       },
     });
   }
-  return { gold: wallet.gold, gems: BigInt(wallet.gems) };
+  return { gold: wallet.gold, gems: BigInt(wallet.gems), tickets: wallet.tickets };
+}
+
+/** Tổng Phiếu Giải Trí nhận trong ngày (tính vào trần 30 phiếu/ngày; thưởng mục tiêu tuần Phố Sạch tính riêng). */
+export async function earnedTicketsToday(
+  db: Pick<Prisma.TransactionClient, "ledgerEntry">,
+  playerId: string,
+  dayStart: Date,
+): Promise<number> {
+  const agg = await db.ledgerEntry.aggregate({
+    where: {
+      currency: "TICKET",
+      direction: "CREDIT",
+      transaction: {
+        playerId,
+        createdAt: { gte: dayStart },
+        reason: { in: ["JOB_REWARD", "MINIGAME_REWARD", "TICKET_REWARD"] },
+      },
+    },
+    _sum: { amount: true },
+  });
+  return Number(agg._sum.amount ?? 0n);
 }

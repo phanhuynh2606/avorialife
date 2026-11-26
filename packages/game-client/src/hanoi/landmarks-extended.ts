@@ -128,7 +128,7 @@ export function buildDaiVuaLe() {
   k.box(2.4, 0.5, 2.4, 0, 10.4, 0, "#c2bcae");
   k.box(1.8, 0.6, 1.8, 0, 10.9, 0, GRANITE);
   k.figure(2.8, 0, 11.5, 0, BRONZE, { crown: true, sword: true });
-  return k.done();
+  return k.done().scale(1.2, 1.2, 1.2);
 }
 
 /** Đình Nam Hương: cổng tam quan + nhà đình 5 gian mái ngói cong. */
@@ -357,9 +357,9 @@ export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
   { id: "dong_kinh_nghia_thuc", name: "Quảng trường Đông Kinh Nghĩa Thục", x: 61.5, y: -426.1, rotY: 0, surface: "ground", build: buildDongKinhNghiaThuc },
   { id: "cam_tu_quan", name: "Tượng đài Cảm Tử Quân", x: 285.0, y: -313.4, rotY: -Math.PI / 2, surface: "greenery", build: buildCamTuQuan, sign: { dx: 0, dz: 4.2, yaw: 0 } },
   { id: "den_ba_kieu", name: "Đền Bà Kiệu", x: 291.5, y: -330.1, rotY: -1.45, surface: "ground", build: buildDenBaKieu, sign: { dx: 0, dz: 7.4, yaw: 0 } },
-  { id: "dai_vua_le", name: "Đài tưởng niệm Vua Lê Thái Tổ", x: -4.3, y: -89.6, rotY: Math.PI / 2, surface: "greenery", build: buildDaiVuaLe, sign: { dx: 0, dz: 6.4, yaw: 0 } },
+  { id: "dai_vua_le", name: "Đài tưởng niệm Vua Lê Thái Tổ", x: -4.3, y: -89.6, rotY: Math.PI / 2, surface: "greenery", build: buildDaiVuaLe, sign: { dx: 0, dz: 7.7, yaw: 0 } },
   { id: "dinh_nam_huong", name: "Đình Nam Hương", x: -15.1, y: -84.7, rotY: 1.45, surface: "ground", build: buildDinhNamHuong, sign: { dx: 0, dz: 6.4, yaw: 0 } },
-  { id: "bao_ha_noi_moi", name: "Báo Hà Nội Mới", x: 33.5, y: 175.7, rotY: 1.35, surface: "sidewalk", build: buildBaoHaNoiMoi, sign: { dx: 2, dz: 5.25, yaw: 0 } },
+  { id: "bao_ha_noi_moi", name: "Báo Hà Nội Mới", x: 33.5, y: 175.7, rotY: 1.8, surface: "sidewalk", build: buildBaoHaNoiMoi, sign: { dx: 2, dz: 5.25, yaw: 0 } },
   { id: "tuong_duc_me", name: "Tượng Đức Mẹ", x: -171.5, y: -72.9, rotY: 1.9, surface: "greenery", build: buildTuongDucMe },
   { id: "cot_moc_km0", name: "Cột mốc Km0 Hà Nội", x: 265.5, y: 176.0, rotY: -1.69, surface: "sidewalk", build: buildCotMocKm0 },
   { id: "nha_bat_giac", name: "Nhà Bát Giác", x: 388.0, y: 85.0, rotY: 0, surface: "greenery", build: buildNhaBatGiac },

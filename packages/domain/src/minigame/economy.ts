@@ -35,3 +35,17 @@ export function rewardFor(
   const base = result.draw ? cfg.draw : result.winners.includes(seat) ? cfg.win : cfg.lose;
   return Math.max(0, Math.min(base, cfg.dailyCap - earnedToday));
 }
+
+/** Phiếu Giải Trí thưởng sau ván PvP (không có bot), cắt theo trần ngày chung (30 phiếu/ngày). */
+export function ticketRewardFor(
+  cfg: MinigameConfig["economy"]["ticket"],
+  game: string,
+  result: GameResult,
+  seat: Seat,
+  earnedToday: number,
+): number {
+  const win = game === "oanquan" ? cfg.oanquanWin : cfg.win;
+  const lose = game === "oanquan" ? cfg.oanquanLose : cfg.lose;
+  const base = result.draw ? cfg.draw : result.winners.includes(seat) ? win : lose;
+  return Math.max(0, Math.min(base, cfg.dailyCap - earnedToday));
+}

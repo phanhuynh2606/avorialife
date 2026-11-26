@@ -793,6 +793,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "chu_trai", name: "Chủ Trại" },
       { code: "sat_ca_ben_sen", name: "Sát Cá Bến Sen" },
       { code: "phu_nong", name: "Phú Nông" },
+      { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
       ...SIDE_TITLES,
     ],
     collectionMilestones: [
@@ -867,5 +868,5 @@ export { POIS as LEGACY_CITY_POIS } from "./world";
 export { POI_SERVICE, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
-export { planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
+export { indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
 export * from "./hanoi-walking-street";

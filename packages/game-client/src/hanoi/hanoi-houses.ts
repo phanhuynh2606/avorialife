@@ -212,8 +212,8 @@ export function isOldQuarterSample(house: Polygon) {
   return !house.inner && house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
 }
 
-export function hasSimpleFacade({ inner, fill, street }: Polygon, alleyNames?: ReadonlySet<string>) {
-  return Boolean(inner || (fill && (!street || alleyNames?.has(street))));
+export function hasSimpleFacade({ inner, fill, street, back, front }: Polygon, alleyNames?: ReadonlySet<string>) {
+  return Boolean(inner || (back && front !== undefined) || (fill && (!street || alleyNames?.has(street))));
 }
 
 /** Bộ mặt tiền riêng của từng khu (Tràng Tiền "french" xử lý riêng vì cần nâng chiều cao tối thiểu). */
@@ -244,7 +244,10 @@ export function houseStyle(house: Polygon) {
     const wall = pal[(hash >>> 13) % pal.length]!;
     const jitter = house.front !== undefined ? [-1, 0, 0, 1, 1, 2][(hash >>> 5) % 6]! * 3.1 : 0;
     const bonus = dist === HANOI_DISTRICT.TRANG_TIEN || dist === HANOI_DISTRICT.FRENCH_EAST ? 3.2 : 0;
-    const height = Math.max(5.8, (house.height ?? 7) + jitter + bonus);
+    // Generator đã chọn số tầng theo khu. Cộng tầng lần nữa làm cả dãy cao quá tỷ lệ.
+    const streetHeight = house.street && house.front !== undefined && !house.big && !house.glb
+      && !isOpenShop(house) && !isLandmarkReplacedBuilding(house.id) ? house.height : undefined;
+    const height = Math.max(5.8, streetHeight ?? (house.height ?? 7) + jitter + bonus);
     // Tràng Tiền: nhà mặt phố không hiện đại dựng mặt tiền tân cổ điển Pháp (facade-french.ts), mái bằng có lan can
     if (dist === HANOI_DISTRICT.TRANG_TIEN && profile.kind !== "modern")
       return { ...profile, kind: "french" as const, trim: "#f4ecda", wall, height: Math.max(height, FRENCH_MIN_HEIGHT) };

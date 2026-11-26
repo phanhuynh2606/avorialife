@@ -13,7 +13,12 @@ export const EMOTES = [
   { code: "sit", label: "Ngồi", icon: "🪑" },
   { code: "laugh", label: "Cười", icon: "😄" },
   { code: "sad", label: "Buồn", icon: "😢" },
+  { code: "triumph", label: "Đắc thắng", icon: "🏆" },
 ] as const;
+
+/** Biểu cảm cần mở khóa (đổi bằng Phiếu Giải Trí ở Quầy Đổi Quà). */
+export const UNLOCKABLE_EMOTES = ["triumph"] as const;
+export type UnlockableEmoteCode = (typeof UNLOCKABLE_EMOTES)[number];
 
 export type EmoteDef = (typeof EMOTES)[number];
 export type EmoteCode = EmoteDef["code"];

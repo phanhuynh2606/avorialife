@@ -140,7 +140,7 @@ export function onStationLot(p: Point) {
   });
 }
 
-export function hanoiFootHeight({ x, y }: Point) {
+export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
   const onCourt = HANOI_GATES.some((gate) => {
@@ -180,7 +180,7 @@ export function hanoiFootHeight({ x, y }: Point) {
     if (Math.hypot(x - ax - dx * t, y - ay - dy * t) <= radius)
       return HANOI_SURFACE.footway;
   }
-  return HANOI_SURFACE[streetSurface({ x, y })];
+  return HANOI_SURFACE[surfaceAt({ x, y })];
 }
 
 export const COURT_OBSTACLES = HANOI_GATES.flatMap((gate, index) =>

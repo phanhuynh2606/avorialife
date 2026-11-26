@@ -8,6 +8,7 @@ import type { ChatMessageEvent } from "@avoria/contracts";
 import {
   CHAT_PROTOCOL_MAX_LENGTH,
   EMOTES,
+  UNLOCKABLE_EMOTES,
   fromHanoiWorld,
   hanoiRoadNameAt,
   type EmoteCode,
@@ -39,6 +40,8 @@ export type Profile = {
   sad?: boolean;
   gold: string;
   gems: number;
+  tickets?: number;
+  unlockedEmotes?: string[];
 };
 
 export interface HudChatProps {
@@ -306,6 +309,13 @@ export function Hud({
             </i>
             <b className="num">{fmt(profile.gems)}</b>
           </span>
+          <span
+            className="pill"
+            data-tip="Phiếu Giải Trí: nhận từ làm thêm & mini-game PvP (tối đa 30/ngày), đổi quà ở Khu Trò Chơi Anh Phúc"
+          >
+            <i className="ic" aria-hidden="true">🎟️</i>
+            <b className="num">{fmt(profile.tickets ?? 0)}</b>
+          </span>
           <span className={`pill${lowEnergy ? " low" : ""}`} data-tip="Thể lực: gieo, tưới, gặt đều tốn. Tự hồi theo thời gian, ăn để hồi nhanh">
             <i className="ic energy">
               <Icon.energy />
@@ -530,7 +540,11 @@ export function Hud({
         </div>
         {chat?.active && emoteOpen && (
           <div className="hd2-emote-bar" role="menu" aria-label="Bảng biểu cảm">
-            {EMOTES.map((e) => (
+            {EMOTES.filter(
+              (e) =>
+                !(UNLOCKABLE_EMOTES as readonly string[]).includes(e.code) ||
+                profile.unlockedEmotes?.includes(e.code),
+            ).map((e) => (
               <button
                 key={e.code}
                 type="button"

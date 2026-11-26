@@ -8,6 +8,7 @@ import {
   type PlayerEmoteEvent,
 } from "@avoria/contracts";
 import { prepareChatMessage, type Position } from "@avoria/domain";
+import { UNLOCKABLE_EMOTES } from "@avoria/game-config";
 import type { ChatRateLimiter } from "../chat-rate-limiter";
 import type { ChatStore } from "../chat-store";
 
@@ -222,6 +223,12 @@ export function registerChatHandlers<S extends ChatSocket>(socket: S, deps: Chat
       }
       if (!mod || mod.accountStatus !== "ACTIVE") {
         return kickIfBanned(socket);
+      }
+      if (
+        (UNLOCKABLE_EMOTES as readonly string[]).includes(parse.data.code) &&
+        !mod.unlockedEmotes?.includes(parse.data.code)
+      ) {
+        return fail(socket, "EMOTE_LOCKED", "Biểu cảm này cần đổi bằng Phiếu Giải Trí ở Quầy Đổi Quà");
       }
       let rl;
       try {

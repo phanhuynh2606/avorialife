@@ -8,7 +8,11 @@ import { createRealtimeClient } from "../lib/realtime";
 import { setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
 
-const JOB_NAMES = { cleanup: JOBS_CONFIG.cleanup.name, paper: JOBS_CONFIG.paper.name } as const;
+const JOB_NAMES = {
+  cleanup: JOBS_CONFIG.cleanup.name,
+  paper: JOBS_CONFIG.paper.name,
+  stall: JOBS_CONFIG.stall.name,
+} as const;
 
 type Bridge = ReturnType<typeof createGameBridge>;
 type VehicleFuel = { kind: string; fuelM: number; chargeUntil: string | null };
@@ -33,6 +37,7 @@ type Input = {
   onToast(msg: string): void;
   onVehicleFuel(ev: VehicleFuel): void;
   onMinigameState(t: TableView | null): void;
+  onJobFinished?(): void;
 };
 
 /**
@@ -143,7 +148,26 @@ export function useCity(input: Input) {
       onMinigameState: (t) => cb.current.onMinigameState(t),
       onJobState: (e) => {
         setJobState(e);
-        if (e.finished) cb.current.onToast(e.finished.xu > 0 ? `✓ Xong ca ${JOB_NAMES[e.finished.job]}: +${e.finished.xu} Xu` : e.finished.reason === "timeout" ? `Hết giờ ca ${JOB_NAMES[e.finished.job]}` : e.finished.reason === "done" ? "Xong ca nhưng hôm nay đã nhận đủ Xu làm thêm" : "Đã bỏ ca")
+        if (e.finished) {
+          const f = e.finished;
+          if (f.reason === "done" && (f.xu > 0 || f.tickets > 0)) {
+            const parts = [
+              f.xu > 0 ? `+${f.xu} Xu` : "",
+              f.tickets > 0 ? `+${f.tickets} 🎟️` : "",
+              f.cleanStreetAdded ? `+${f.cleanStreetAdded} Phố Sạch` : "",
+            ].filter(Boolean);
+            cb.current.onToast(`✓ Xong ca ${JOB_NAMES[f.job]}: ${parts.join(" · ")}`);
+            cb.current.onJobFinished?.();
+          } else {
+            cb.current.onToast(
+              f.reason === "timeout"
+                ? `Hết giờ ca ${JOB_NAMES[f.job]}`
+                : f.reason === "done"
+                  ? "Xong ca nhưng hôm nay đã nhận đủ trần làm thêm"
+                  : "Đã bỏ ca",
+            );
+          }
+        }
       },
       onSnapshot: (snap) => {
         const inside = interiorOfZone(snap.zoneId);

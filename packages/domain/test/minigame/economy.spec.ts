@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MINIGAME_CONFIG } from "@avoria/game-config";
-import { resolveEconomy, rewardFor, wagerPayout } from "../../src";
+import { resolveEconomy, rewardFor, ticketRewardFor, wagerPayout } from "../../src";
 
 const reward = MINIGAME_CONFIG.economy.xu_reward;
+const ticket = MINIGAME_CONFIG.economy.ticket;
 
 describe("Kinh tế Khu Trò Chơi", () => {
   it("bàn có bot luôn về free_chips", () => {
@@ -41,5 +42,16 @@ describe("Kinh tế Khu Trò Chơi", () => {
     expect(rewardFor(reward, { winners: [], draw: true }, 1, 0)).toBe(reward.draw);
     expect(rewardFor(reward, win, 0, reward.dailyCap - 7)).toBe(7);
     expect(rewardFor(reward, win, 0, reward.dailyCap + 5)).toBe(0);
+  });
+
+  it("thưởng Phiếu Giải Trí theo game (Ô Ăn Quan 6/3, game khác 5/2) và không vượt trần 30/ngày", () => {
+    const win = { winners: [0], draw: false };
+    expect(ticketRewardFor(ticket, "oanquan", win, 0, 0)).toBe(6);
+    expect(ticketRewardFor(ticket, "oanquan", win, 1, 0)).toBe(3);
+    expect(ticketRewardFor(ticket, "caro", win, 0, 0)).toBe(5);
+    expect(ticketRewardFor(ticket, "caro", win, 1, 0)).toBe(2);
+    expect(ticketRewardFor(ticket, "caro", { winners: [], draw: true }, 0, 0)).toBe(3);
+    expect(ticketRewardFor(ticket, "oanquan", win, 0, ticket.dailyCap - 4)).toBe(4);
+    expect(ticketRewardFor(ticket, "caro", win, 0, ticket.dailyCap)).toBe(0);
   });
 });

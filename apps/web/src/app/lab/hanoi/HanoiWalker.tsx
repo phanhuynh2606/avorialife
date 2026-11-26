@@ -3,7 +3,6 @@ import { OrbitControls } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import * as THREE from "three/webgpu";
-import { hanoiFootHeight } from "./hanoi-layout";
 import type { Point } from "./hanoi-walk";
 
 const keys = new Set([
@@ -20,10 +19,12 @@ const keys = new Set([
 export function HanoiWalker({
   start,
   walkable,
+  heightAt,
   onMove,
 }: {
   start: Point;
   walkable: (point: Point) => boolean;
+  heightAt: (point: Point) => number;
   onMove: (point: Point, heading: number) => void;
 }) {
   const held = useRef(new Set<string>());
@@ -107,7 +108,7 @@ export function HanoiWalker({
       const previousHeight = body.current.position.y;
       body.current.position.y = THREE.MathUtils.damp(
         previousHeight,
-        hanoiFootHeight(p),
+        heightAt(p),
         16,
         delta,
       );
@@ -139,7 +140,7 @@ export function HanoiWalker({
 
   return (
     <>
-      <group ref={body} position={[start.x, hanoiFootHeight(start), start.y]}>
+      <group ref={body} position={[start.x, heightAt(start), start.y]}>
         <Character
           {...SAMPLE_LOOKS[0]!}
           action={moving ? "walk" : "idle"}

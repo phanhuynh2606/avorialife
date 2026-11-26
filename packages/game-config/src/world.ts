@@ -208,6 +208,7 @@ export const POI_SERVICE = {
   FISHING: "fishing",
   SALON: "salon",
   TAILOR: "tailor",
+  TICKET_SHOP: "ticket_shop",
 } as const;
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
@@ -407,7 +408,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "khu_tro_choi",
-    services: [POI_SERVICE.MINIGAME],
+    services: [POI_SERVICE.MINIGAME, POI_SERVICE.TICKET_SHOP],
     name: "Khu Trò Chơi",
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 85 },

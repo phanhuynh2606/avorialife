@@ -61,8 +61,8 @@ export function createHanoiWalk(
   polygons: readonly Polygon[],
   water: readonly Polygon[] = [],
   plots: readonly HanoiPlot[] = [],
+  bounds = HANOI_WALK_BOUNDS,
 ) {
-  const bounds = HANOI_WALK_BOUNDS;
   const fences: Polygon[] = [];
   for (const plot of plots) {
     for (let i = 0; i + 1 < plot.outline.length; i++) {

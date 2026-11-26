@@ -39,17 +39,37 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
 const DIR = "/models/characters";
 type Play = { clip?: string; nonce?: number; timeScale?: number; onFinished?: () => void };
 
-export function PresetAvatar({ preset = "male_01", colors, ...play }: { preset?: string; colors: PresetColors } & Play) {
+export function PresetAvatar({
+  preset = "male_01",
+  colors,
+  ...play
+}: { preset?: string; colors: PresetColors } & Play) {
   // có mask (<code>_mask.png) mới đổi màu được: theo cờ recolor của nhân vật (đi kèm file, không chỉnh ở Admin)
-  return CHARACTERS_CONFIG.presets[preset]?.recolor ? <MaskedPreset preset={preset} colors={colors} {...play} /> : <Preset preset={preset} {...play} />;
+  return CHARACTERS_CONFIG.presets[preset]?.recolor ? (
+    <MaskedPreset preset={preset} colors={colors} {...play} />
+  ) : (
+    <Preset preset={preset} {...play} />
+  );
 }
 
-function MaskedPreset({ preset, colors, ...play }: { preset: string; colors: PresetColors } & Play) {
+function MaskedPreset({
+  preset,
+  colors,
+  ...play
+}: { preset: string; colors: PresetColors } & Play) {
   const mask = useTexture(`${DIR}/${preset}_mask.png`);
   return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
 }
 
-function Preset({ preset, clip = "idle", nonce, timeScale, onFinished, mask, colors }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
+function Preset({
+  preset,
+  clip = "idle",
+  nonce,
+  timeScale,
+  onFinished,
+  mask,
+  colors,
+}: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(`${DIR}/${preset}.glb`);
   const { animations } = useGLTF(`${DIR}/anims.glb`);
   const model = useMemo(() => clone(scene), [scene]);
@@ -96,9 +116,11 @@ function Preset({ preset, clip = "idle", nonce, timeScale, onFinished, mask, col
   }, [model, mask, u]);
 
   useMemo(() => {
-    // phóng theo chiều cao bbox: rig Meshy đặt tên xương không đồng nhất nên không đo theo xương đầu
+    // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy
     model.scale.setScalar(1);
-    const h = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y;
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const h = box.max.y - box.min.y;
     if (h > 0.1) model.scale.setScalar(HEIGHT / h);
   }, [model]);
 

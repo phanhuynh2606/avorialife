@@ -1,19 +1,61 @@
 "use client";
 
-// Chụp kiểm nhân vật mẫu: ?top=hex&bottom=hex&hair=hex&clip=walk (không cần đăng nhập như /create)
+// Lab thử nhân vật & động tác: ?p=male_aodai&clip=walk&view=x,y,z,tx,ty,tz
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { CHARACTERS_CONFIG } from "@avoria/game-config";
 
 const Preview = dynamic(() => import("../../create/Preview"), { ssr: false });
+const CLIPS = ["idle", "walk", "run", "digging", "watering", "driving", "waving", "jumping"] as const;
+const PRESETS = Object.entries(CHARACTERS_CONFIG.presets);
 
 export default function PresetLab() {
   const [p, setP] = useState<{ id: string; colors: { top: string; bottom: string; hair: string }; clip: string } | null>(null);
   const [view, setView] = useState<number[] | undefined>();
+
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("view")) setView(q.get("view")!.split(",").map(Number));
     const c = (k: string, d: string) => "#" + (q.get(k) ?? d);
-    setP({ id: q.get("p") ?? "male_01", colors: { top: c("top", "e8e4da"), bottom: c("bottom", "3b4a63"), hair: c("hair", "2a201c") }, clip: q.get("clip") ?? "idle" });
+    const id = q.get("p") ?? "male_aodai";
+    setP({
+      id,
+      colors: { top: c("top", "e8e4da"), bottom: c("bottom", "3b4a63"), hair: c("hair", "2a201c") },
+      clip: q.get("clip") ?? "idle",
+    });
   }, []);
-  return p && <Preview preset={p} forceWebGL view={view} height={view ? 700 : 300} />;
+
+  if (!p) return null;
+  if (view) return <Preview preset={p} forceWebGL view={view} height={700} />;
+
+  return (
+    <main style={{ maxWidth: 680, margin: "16px auto", padding: 16, display: "grid", gap: 12 }}>
+      <h2 style={{ margin: 0 }}>Lab thử nhân vật (kéo chuột để xoay 360°)</h2>
+      <Preview preset={p} orbit height={460} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {PRESETS.map(([code, def]) => (
+          <button
+            key={code}
+            type="button"
+            className={p.id === code ? "btn btn-primary" : "btn"}
+            onClick={() => setP({ ...p, id: code, colors: def.defaultColors })}
+          >
+            {def.name} ({def.gender === "male" ? "Nam" : "Nữ"})
+          </button>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {CLIPS.map((clip) => (
+          <button
+            key={clip}
+            type="button"
+            className={p.clip === clip ? "btn btn-primary" : "btn"}
+            onClick={() => setP({ ...p, clip })}
+          >
+            {clip}
+          </button>
+        ))}
+      </div>
+    </main>
+  );
 }

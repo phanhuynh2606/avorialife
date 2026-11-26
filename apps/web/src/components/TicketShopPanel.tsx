@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError } from "../lib/api";
+
+interface TicketShopData {
+  tickets: number;
+  earnedToday: number;
+  dailyCap: number;
+  items: {
+    code: string;
+    name: string;
+    priceTickets: number;
+    kind: "decor" | "title" | "emote";
+    owned: boolean;
+  }[];
+  cleanStreet: {
+    weekKey: string;
+    serverPoints: number;
+    myPoints: number;
+    goal: number;
+    rewardTickets: number;
+    claimed: boolean;
+    claimable: boolean;
+  };
+}
+
+/** Quầy Đổi Quà bằng Phiếu Giải Trí tại Khu Trò Chơi Anh Phúc + tiến độ tuần "Phố Sạch". */
+export function TicketShopPanel({
+  onChanged,
+  onToast,
+}: {
+  onChanged(): Promise<void>;
+  onToast(msg: string): void;
+}) {
+  const [data, setData] = useState<TicketShopData | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<TicketShopData>("v1/city/ticket-shop"));
+    } catch {
+      /* giữ trạng thái cũ nếu mất mạng tạm */
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const redeem = async (code: string) => {
+    setBusy(code);
+    try {
+      const res = await api<{ name: string; tickets: number }>("v1/city/ticket-shop/redeem", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ code }),
+      });
+      onToast(`✓ Đổi thành công: ${res.name} (còn ${res.tickets} 🎟️)`);
+      await Promise.all([load(), onChanged()]);
+    } catch (e) {
+      onToast(e instanceof ApiError ? e.message : "Chưa đổi được quà");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const claimCleanStreet = async () => {
+    setBusy("clean_street");
+    try {
+      const res = await api<{ rewardTickets: number }>("v1/city/clean-street/claim", {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      });
+      onToast(`✓ Nhận thưởng Phố Sạch tuần: +${res.rewardTickets} 🎟️`);
+      await Promise.all([load(), onChanged()]);
+    } catch (e) {
+      onToast(e instanceof ApiError ? e.message : "Chưa nhận được thưởng Phố Sạch");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!data) return <p>Đang mở Quầy Đổi Quà…</p>;
+  const cs = data.cleanStreet;
+  return (
+    <div className="gpn-qlist">
+      <p>
+        <b>🎟️ Quầy Đổi Quà</b> — Đang có <b>{data.tickets}</b> Phiếu Giải Trí (hôm nay nhận {data.earnedToday}/{data.dailyCap} phiếu từ làm thêm &amp; mini-game PvP).
+      </p>
+      <div className="ticket-cs-box">
+        <span>
+          🧹 <b>Phố Sạch ({cs.weekKey})</b>: {cs.serverPoints}/{cs.goal} điểm toàn phố · Bạn góp: {cs.myPoints}
+        </span>
+        {cs.claimable ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy !== null}
+            onClick={() => void claimCleanStreet()}
+          >
+            Nhận +{cs.rewardTickets} 🎟️
+          </button>
+        ) : cs.claimed ? (
+          <small>✓ Đã nhận thưởng tuần này</small>
+        ) : (
+          <small>Đạt {cs.goal} điểm &amp; góp ≥1 ca Dọn rác → +{cs.rewardTickets} 🎟️</small>
+        )}
+      </div>
+      <div className="ticket-shop-list">
+        {data.items.map((it) => {
+          const disabled = busy !== null || it.owned || data.tickets < it.priceTickets;
+          return (
+            <div key={it.code} className="ticket-shop-row">
+              <span>
+                <b>{it.name}</b> <small>({it.kind === "decor" ? "Trang trí vườn" : it.kind === "title" ? "Danh hiệu" : "Biểu cảm"})</small>
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={disabled}
+                onClick={() => void redeem(it.code)}
+              >
+                {it.owned ? "Đã có" : `${it.priceTickets} 🎟️`}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

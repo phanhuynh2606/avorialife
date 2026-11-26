@@ -102,6 +102,7 @@ export class CharacterService {
         vehicles: player.vehicles,
         hasDog: !!player.guardDog,
         inCity: !!player.locationCheckpoint?.inCity,
+        unlockedEmotes: player.unlockedEmotes,
       },
       character: player.character
         ? {
@@ -115,6 +116,7 @@ export class CharacterService {
         ? {
             gold: player.wallet.gold.toString(),
             gems: player.wallet.gems,
+            tickets: player.wallet.tickets,
           }
         : null,
       home: player.home,
@@ -134,6 +136,9 @@ export class CharacterService {
       const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
       const first = !c.appearanceSetAt;
       const switching = !first && c.preset !== look.preset;
+      const currentGender = !first ? cfg.presets[c.preset]?.gender : undefined;
+      if (currentGender && def.gender !== currentGender)
+        throw new BadRequestException("Trang phục này không dành cho giới tính nhân vật của bạn");
       if (c.preset !== look.preset || first) {
         if (!def.enabled) throw new BadRequestException(`${def.name} hiện không mở`);
         if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
@@ -167,6 +172,10 @@ export class CharacterService {
     if (def.priceXu <= 0) throw new BadRequestException(`${def.name} miễn phí, chọn luôn được`);
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
+      const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
+      const currentGender = c.appearanceSetAt ? cfg.presets[c.preset]?.gender : undefined;
+      if (currentGender && def.gender !== currentGender)
+        throw new BadRequestException("Trang phục này không dành cho giới tính nhân vật của bạn");
       if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
       if (await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset } } }))
         throw new ConflictException(`Bạn đã có ${def.name} rồi`);

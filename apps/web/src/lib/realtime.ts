@@ -156,6 +156,9 @@ export function createRealtimeClient(
     startJob: (job: JobStartIntent["job"], area?: string) => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
     },
+    actJob: (ingredient: string) => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, { ingredient });
+    },
     quitJob: () => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_QUIT);
     },

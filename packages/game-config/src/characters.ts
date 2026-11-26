@@ -58,6 +58,16 @@ export const CHARACTERS_CONFIG: CharactersConfig = {
       unlockLevel: 1,
       enabled: true,
     },
+    male_aodai: {
+      name: "Áo Dài Nam",
+      gender: "male",
+      recolor: false,
+      defaultColors: { top: "#2b6f8a", bottom: "#3a3a3d", hair: "#2a211d" },
+      // Bán tại Tiệm May Chị Lan (mở Cấp 6); Admin chỉnh giá/cấp trong CharactersEditor
+      priceXu: 1200,
+      unlockLevel: 6,
+      enabled: true,
+    },
     female_01: {
       name: "Nữ 1",
       gender: "female",
