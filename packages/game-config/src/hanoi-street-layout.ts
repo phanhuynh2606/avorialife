@@ -257,160 +257,230 @@ export function indexHanoiStreets(roads: HanoiMap["roads"]) {
   };
 }
 
-/** Vạch sơn theo QCVN 41: vạch vàng chia 2 chiều (đứt ở phố vừa, liền kép ở phố lớn), vạch trắng sát mép, vạch qua đường ở giao lộ. */
+/** Vạch tim đứt và vạch qua đường; mũi tên đặt theo từng nhánh giao lộ. */
 export const ROAD_MARKING = {
   dash: 2.5,
   gap: 3.5,
   lineWidth: 0.15,
-  // khoảng chừa trống quanh giao lộ (m) để vạch không chạy vào ngã tư
   junctionClear: 8,
   zebraStripe: 0.5,
   zebraGap: 0.6,
   zebraLength: 3,
-  // phố từ 10 m: vạch vàng liền kép; từ 8 m: vạch vàng đứt + vạch trắng mép
-  doubleFrom: 10,
-  centerFrom: 8,
 } as const;
 
-/** Mũi tên một chiều: thân dài 2,4 m + đầu tam giác, cách nhau ONEWAY_ARROW.every m, né giao lộ. */
-export const ONEWAY_ARROW = { every: 24, shaft: 2.4, shaftWidth: 0.22, head: 1.2, headWidth: 0.9 } as const;
+const ARROW = {
+  junctionOffset: 13.5,
+  midpointFrom: 120,
+  shaft: 2.4,
+  shaftWidth: 0.22,
+  head: 1.2,
+  headWidth: 0.9,
+} as const;
+const TWO_LANE_WIDTH = 8;
 
-function onewayMarks(
-  line: Point[],
-  w: number,
-  nearJunction: (p: Point, clear: number) => boolean,
-  quad: (c: Point, ux: number, uy: number, along: number, across: number) => Point[],
-  out: Point[][],
-) {
-  const A = ONEWAY_ARROW;
-  const clear = w / 2 + SIDEWALK_WIDTH + 2;
-  // phố đủ 2 làn cùng chiều: mỗi làn một mũi tên, giữa là vạch trắng đứt
-  const lanes = w >= ROAD_MARKING.centerFrom ? [-w / 4, w / 4] : [0];
-  let next = A.every / 2;
-  let walked = 0;
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]!,
-      b = line[i]!;
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len < 0.01) continue;
-    const ux = (b.x - a.x) / len,
-      uy = (b.y - a.y) / len;
-    for (; next < walked + len; next += A.every) {
-      const t = next - walked;
-      const c = { x: a.x + ux * t, y: a.y + uy * t };
-      if (nearJunction(c, clear)) continue;
-      for (const o of lanes) {
-        const m = { x: c.x - uy * o, y: c.y + ux * o };
-        out.push(quad(m, ux, uy, A.shaft / 2, A.shaftWidth / 2));
-        const tip = { x: m.x + ux * (A.shaft / 2 + A.head), y: m.y + uy * (A.shaft / 2 + A.head) };
-        const base = { x: m.x + ux * (A.shaft / 2), y: m.y + uy * (A.shaft / 2) };
-        const hw = A.headWidth / 2;
-        // cùng chiều vòng với quad() để mặt tam giác quay lên trời
-        out.push([{ x: base.x - uy * hw, y: base.y + ux * hw }, tip, { x: base.x + uy * hw, y: base.y - ux * hw }]);
-      }
-      if (lanes.length > 1)
-        out.push(quad({ x: c.x + ux * (A.every / 2), y: c.y + uy * (A.every / 2) }, ux, uy, ROAD_MARKING.dash / 2, ROAD_MARKING.lineWidth / 2));
-    }
-    walked += len;
-  }
+interface MarkingNode {
+  p: Point;
+  edges: MarkingEdge[];
 }
 
-export function planRoadMarkings(roads: HanoiMap["roads"]) {
-  const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
-  // Giao lộ = đỉnh có ≥3 nhánh, tính cả đỉnh giữa tuyến (phố nhánh đâm vào giữa phố chạy thẳng)
-  const key = (p: Point) => `${Math.round(p.x)}:${Math.round(p.y)}`;
-  const degree = new Map<string, number>();
-  const nodes = new Map<string, Point>();
-  for (const r of vehicle)
-    r.line.forEach((p, i) => {
-      degree.set(key(p), (degree.get(key(p)) ?? 0) + (i === 0 || i === r.line.length - 1 ? 1 : 2));
-      nodes.set(key(p), p);
-    });
-  const junctions = [...degree].filter(([, n]) => n >= 3).map(([k]) => nodes.get(k)!);
-  const nearJunction = (p: Point, clear: number) => junctions.some((j) => Math.hypot(j.x - p.x, j.y - p.y) < clear);
-  const quad = (c: Point, ux: number, uy: number, along: number, across: number): Point[] => [
+interface MarkingEdge {
+  a: MarkingNode;
+  b: MarkingNode;
+  length: number;
+  width: number;
+  way: number;
+}
+
+interface MarkingSpan {
+  start: MarkingNode;
+  end: MarkingNode;
+  parts: { a: Point; ux: number; uy: number; length: number }[];
+  length: number;
+  width: number;
+  way: number;
+}
+
+const otherEnd = (edge: MarkingEdge, node: MarkingNode) =>
+  edge.a === node ? edge.b : edge.a;
+const directionFrom = (edge: MarkingEdge, node: MarkingNode) =>
+  edge.a === node ? edge.way : -edge.way;
+
+function markingNetwork(roads: HanoiMap["roads"]) {
+  const nodes = new Map<string, MarkingNode>();
+  const edges: MarkingEdge[] = [];
+  function node(p: Point) {
+    const key = [Math.round(p.x), Math.round(p.y)].join(":");
+    let found = nodes.get(key);
+    if (!found) {
+      found = { p, edges: [] };
+      nodes.set(key, found);
+    }
+    return found;
+  }
+  for (const road of roads) {
+    if (isPedestrianPath(road.kind)) continue;
+    const width = roadWidth(road.kind);
+    const way = hanoiOneway(road);
+    for (let i = 1; i < road.line.length; i++) {
+      const a = node(road.line[i - 1]!);
+      const b = node(road.line[i]!);
+      if (a === b) continue;
+      const edge = { a, b, width, way, length: Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y) };
+      edges.push(edge);
+      a.edges.push(edge);
+      b.edges.push(edge);
+    }
+  }
+
+  function continuation(at: MarkingNode, incoming: MarkingEdge): MarkingEdge | undefined {
+    if (at.edges.length !== 2) return;
+    const next = at.edges.find((edge) => edge !== incoming)!;
+    if (next.width === incoming.width && directionFrom(next, at) === -directionFrom(incoming, at))
+      return next;
+    return undefined;
+  }
+
+  const seen = new Set<MarkingEdge>();
+  const spans: MarkingSpan[] = [];
+  function addSpan(start: MarkingNode, first: MarkingEdge) {
+    const parts: MarkingSpan["parts"] = [];
+    let end = start;
+    let length = 0;
+    for (let edge: MarkingEdge | undefined = first; edge && !seen.has(edge); edge = continuation(end, edge)) {
+      seen.add(edge);
+      const a = end.p;
+      end = otherEnd(edge, end);
+      parts.push({
+        a, ux: (end.p.x - a.x) / edge.length, uy: (end.p.y - a.y) / edge.length, length: edge.length,
+      });
+      length += edge.length;
+    }
+    spans.push({ start, end, parts, length, width: first.width, way: directionFrom(first, start) });
+  }
+
+  // Ghép các mảnh OSM qua đỉnh bậc hai để đặt vạch theo khoảng cách trên cả đoạn phố.
+  for (const edge of edges)
+    for (const end of [edge.a, edge.b])
+      if (!seen.has(edge) && !continuation(end, edge)) addSpan(end, edge);
+  for (const edge of edges)
+    if (!seen.has(edge)) addSpan(edge.a, edge);
+  return { spans, junctions: [...nodes.values()].filter(({ edges }) => edges.length >= 3) };
+}
+
+function markingQuad(c: Point, ux: number, uy: number, along: number, across: number): Point[] {
+  return [
     { x: c.x - ux * along - uy * across, y: c.y - uy * along + ux * across },
     { x: c.x + ux * along - uy * across, y: c.y + uy * along + ux * across },
     { x: c.x + ux * along + uy * across, y: c.y + uy * along - ux * across },
     { x: c.x - ux * along + uy * across, y: c.y - uy * along - ux * across },
   ];
-  const dashes: Point[][] = [],
-    yellow: Point[][] = [],
-    edges: Point[][] = [];
-  for (const r of vehicle) {
-    const w = roadWidth(r.kind);
-    const way = hanoiOneway(r);
-    // phố một chiều: không có vạch vàng tim đường; kẻ mũi tên trắng chỉ chiều đi (cả phố nhỏ) + vạch trắng đứt chia làn
-    if (way) {
-      onewayMarks(way === -1 ? [...r.line].reverse() : r.line, w, nearJunction, quad, dashes);
-      continue;
+}
+
+function roadOffset(c: Point, ux: number, uy: number, offset: number): Point {
+  return { x: c.x - uy * offset, y: c.y + ux * offset };
+}
+
+function appendArrow(out: Point[][], c: Point, ux: number, uy: number) {
+  const base = {
+    x: c.x + ux * (ARROW.shaft - ARROW.head) / 2,
+    y: c.y + uy * (ARROW.shaft - ARROW.head) / 2,
+  };
+  const shaft = { x: base.x - ux * ARROW.shaft / 2, y: base.y - uy * ARROW.shaft / 2 };
+  out.push(markingQuad(shaft, ux, uy, ARROW.shaft / 2, ARROW.shaftWidth / 2));
+  out.push([
+    roadOffset(base, ux, uy, ARROW.headWidth / 2),
+    { x: base.x + ux * ARROW.head, y: base.y + uy * ARROW.head },
+    roadOffset(base, ux, uy, -ARROW.headWidth / 2),
+  ]);
+}
+
+export function planRoadMarkings(roads: HanoiMap["roads"]) {
+  const { spans, junctions } = markingNetwork(roads);
+  const nearJunction = (p: Point, clear: number) =>
+    junctions.some(({ p: j }) => Math.hypot(j.x - p.x, j.y - p.y) < clear);
+  const dashes: Point[][] = [];
+  const yellow: Point[][] = [];
+  const zebras: Point[][] = [];
+  const dashStep = ROAD_MARKING.dash + ROAD_MARKING.gap;
+  const dashHalfWidth = ROAD_MARKING.lineWidth / 2;
+
+  for (const { start, end, parts, length, width, way } of spans) {
+    const clear = width / 2 + SIDEWALK_WIDTH + 2;
+    const hasTwoLanes = width >= TWO_LANE_WIDTH;
+    const positions: number[] = [];
+    const before = start.edges.length >= 3;
+    const after = end.edges.length >= 3;
+    const offset = ARROW.junctionOffset;
+    const arrowLength = ARROW.shaft + ARROW.head;
+    const minLength = offset + arrowLength / 2;
+    if (before && after && length >= 24 && length < 2 * offset + arrowLength) {
+      // Hai nhánh sát nhau dùng chung một bộ ở giữa để mũi tên không chồng.
+      positions.push(length / 2);
+    } else {
+      if (before && length >= minLength) positions.push(offset);
+      if (after && length >= minLength) positions.push(length - offset);
     }
-    if (w < ROAD_MARKING.centerFrom) continue; // phố nhỏ: không kẻ vạch
-    const clear = w / 2 + SIDEWALK_WIDTH + 2;
-    const solid = w >= ROAD_MARKING.doubleFrom;
-    let phase = 0;
-    for (let i = 1; i < r.line.length; i++) {
-      const a = r.line[i - 1]!,
-        b = r.line[i]!;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len < 0.01) continue;
-      const ux = (b.x - a.x) / len,
-        uy = (b.y - a.y) / len;
-      const step = solid ? 1.5 : ROAD_MARKING.dash + ROAD_MARKING.gap;
-      const piece = solid ? 1.5 : ROAD_MARKING.dash;
-      for (let t = -phase; t < len; t += step) {
-        const s = Math.max(0, t),
-          e = Math.min(len, t + piece);
-        if (e - s < 0.3) continue;
-        const c = { x: a.x + ux * ((s + e) / 2), y: a.y + uy * ((s + e) / 2) };
+    if (way && length > ARROW.midpointFrom) positions.push(length / 2);
+
+    let walked = 0;
+    for (const part of parts) {
+      const { a, ux, uy } = part;
+      const at = (distance: number) => ({ x: a.x + ux * distance, y: a.y + uy * distance });
+      for (const position of positions) {
+        if (position < walked || position >= walked + part.length) continue;
+        const c = at(position - walked);
         if (nearJunction(c, clear)) continue;
-        const half = (e - s) / 2 + (solid ? 0.01 : 0);
-        if (solid)
-          for (const o of [-0.14, 0.14]) yellow.push(quad({ x: c.x - uy * o, y: c.y + ux * o }, ux, uy, half, ROAD_MARKING.lineWidth / 2));
-        else yellow.push(quad(c, ux, uy, half, ROAD_MARKING.lineWidth / 2));
-        for (const side of [-1, 1]) {
-          const o = side * (w / 2 - 0.45);
-          edges.push(quad({ x: c.x - uy * o, y: c.y + ux * o }, ux, uy, half, ROAD_MARKING.lineWidth / 2));
+        if (!way) {
+          appendArrow(dashes, roadOffset(c, ux, uy, width / 4), ux, uy);
+          appendArrow(dashes, roadOffset(c, ux, uy, -width / 4), -ux, -uy);
+        } else {
+          for (const lane of hasTwoLanes ? [-width / 4, width / 4] : [0])
+            appendArrow(dashes, roadOffset(c, ux, uy, lane), ux * way, uy * way);
         }
       }
-      phase = (phase + len) % step;
+      if (!way || hasTwoLanes) {
+        for (let t = -(walked % dashStep); t < part.length; t += dashStep) {
+          const s = Math.max(0, t);
+          const e = Math.min(part.length, t + ROAD_MARKING.dash);
+          if (e - s < 0.3) continue;
+          const c = at((s + e) / 2);
+          if (nearJunction(c, clear)) continue;
+          const half = (e - s) / 2;
+          (way ? dashes : yellow).push(markingQuad(c, ux, uy, half, dashHalfWidth));
+          if (!way && hasTwoLanes)
+            for (const side of [-1, 1])
+              dashes.push(markingQuad(roadOffset(c, ux, uy, side * (width / 2 - 0.45)), ux, uy, half, dashHalfWidth));
+        }
+      }
+      walked += part.length;
     }
   }
-  const zebras: Point[][] = [];
+
   const done: Point[] = [];
   for (const j of junctions) {
-    // 2 giao lộ sát nhau chỉ kẻ 1 bộ vạch, tránh vạch chồng chéo
-    if (done.some((d) => Math.hypot(d.x - j.x, d.y - j.y) < 15)) continue;
-    const arms: { r: (typeof vehicle)[number]; ux: number; uy: number }[] = [];
-    for (const r of vehicle)
-      r.line.forEach((p, i) => {
-        if (Math.hypot(p.x - j.x, p.y - j.y) >= 1.5) return;
-        for (const next of [r.line[i - 1], r.line[i + 1]]) {
-          if (!next) continue;
-          const len = Math.hypot(next.x - j.x, next.y - j.y);
-          if (len < 3) continue;
-          const ux = (next.x - j.x) / len,
-            uy = (next.y - j.y) / len;
-          // nhánh gần cùng hướng (đường đôi OSM) chỉ giữ 1
-          if (arms.every((o) => o.ux * ux + o.uy * uy < Math.cos(Math.PI / 5))) arms.push({ r, ux, uy });
-        }
-      });
+    // Hai cụm nút OSM sát nhau chỉ vẽ một bộ vạch qua đường.
+    if (done.some((d) => Math.hypot(d.x - j.p.x, d.y - j.p.y) < 15)) continue;
+    const arms: { width: number; ux: number; uy: number }[] = [];
+    for (const edge of j.edges) {
+      if (edge.length < 3) continue;
+      const next = otherEnd(edge, j).p;
+      const ux = (next.x - j.p.x) / edge.length;
+      const uy = (next.y - j.p.y) / edge.length;
+      if (arms.every((o) => o.ux * ux + o.uy * uy < Math.cos(Math.PI / 5)))
+        arms.push({ width: edge.width, ux, uy });
+    }
     if (arms.length < 3) continue;
-    done.push(j);
-    const reach = Math.max(...arms.map(({ r }) => roadWidth(r.kind))) / 2 + SIDEWALK_WIDTH + 1.6;
-    for (const { r, ux, uy } of arms) {
-      const w = roadWidth(r.kind);
-      const c = { x: j.x + ux * reach, y: j.y + uy * reach };
+    done.push(j.p);
+    const reach = Math.max(...arms.map(({ width }) => width)) / 2 + SIDEWALK_WIDTH + 1.6;
+    for (const { width, ux, uy } of arms) {
+      const c = { x: j.p.x + ux * reach, y: j.p.y + uy * reach };
       const step = ROAD_MARKING.zebraStripe + ROAD_MARKING.zebraGap;
-      const n = Math.floor((w - 0.6) / step);
+      const n = Math.floor((width - 0.6) / step);
       for (let k = 0; k < n; k++) {
-        const off = -((n - 1) * step) / 2 + k * step;
-        const sc = { x: c.x - uy * off, y: c.y + ux * off };
-        zebras.push(quad(sc, ux, uy, ROAD_MARKING.zebraLength / 2, ROAD_MARKING.zebraStripe / 2));
+        const off = (k - (n - 1) / 2) * step;
+        zebras.push(markingQuad(roadOffset(c, ux, uy, off), ux, uy, ROAD_MARKING.zebraLength / 2, ROAD_MARKING.zebraStripe / 2));
       }
     }
   }
-  // dashes (trắng) = vạch mép; yellow = vạch chia 2 chiều
-  dashes.push(...edges);
   return { dashes, yellow, zebras };
 }

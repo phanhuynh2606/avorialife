@@ -25,9 +25,11 @@ describe("Chỉ đường theo chiều phố một chiều", () => {
   it("chỉ giữ chiều OSM trên danh sách phố được duyệt", () => {
     const original = HANOI_MAP.roads.filter((r) => r.oneway);
     const active = original.filter(hanoiOneway);
-    expect(HANOI_ONEWAY_KEEP.size).toBe(6);
-    expect(active.length).toBeGreaterThan(0);
-    expect(active.length).toBeLessThanOrEqual(50);
+    expect([...HANOI_ONEWAY_KEEP]).toEqual([
+      "Phố Đinh Tiên Hoàng",
+      "Phố Lê Thái Tổ",
+    ]);
+    expect(active).toHaveLength(29);
     expect(active.length).toBeLessThan(original.length);
     expect(
       hanoiOneway({ ...retained, line: [...retained.line], oneway: -1 }),
@@ -63,7 +65,7 @@ describe("Chỉ đường theo chiều phố một chiều", () => {
 
   it("cho phép chỉ đường hai chiều trên phố đã bỏ hạn chế", () => {
     const graph = buildRoadGraph([
-      { ...retained, name: "Phố Hàng Trống", line: [...retained.line] },
+      { ...retained, name: "Phố Ngô Quyền", line: [...retained.line] },
     ]);
     expect(graph.route(east, west, undefined, true)).toEqual([east, west]);
     expect(graph.adj.flat().some(({ against }) => against)).toBe(false);

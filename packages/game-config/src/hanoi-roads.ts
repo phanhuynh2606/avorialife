@@ -3,10 +3,6 @@ import type { HanoiMap } from "./hanoi-map";
 export const HANOI_ONEWAY_KEEP: ReadonlySet<string> = new Set([
   "Phố Đinh Tiên Hoàng",
   "Phố Lê Thái Tổ",
-  "Phố Hàng Bài",
-  "Phố Bà Triệu",
-  "Phố Ngô Quyền",
-  "Phố Quang Trung",
 ]);
 
 export function hanoiOneway({ kind, name, oneway }: HanoiMap["roads"][number]) {
