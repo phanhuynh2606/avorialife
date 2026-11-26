@@ -17,7 +17,9 @@ Hôm nay nhánh `main` ghi nhận các thay đổi ở bản đồ Hoàn Kiếm,
 - Lệnh lint chạy thành công. Script lint của cả hai workspace chỉ trả mã 0. Prettier báo 11 file CSS/TypeScript cần định dạng, và cả 11 file đã có sai khác định dạng ở commit trước.
 - Lần chạy `pnpm test` có 700 test đạt, 34 bỏ qua, 3 quá thời gian ở kiểm tra mặt bằng Hà Nội và mô phỏng bot Cờ Caro, Cờ Thú.
 - Chạy lại ba bộ test trên với `pnpm exec vitest run --maxWorkers=1 apps/web/test/hanoi-building-overlap.spec.ts packages/domain/test/minigame/caro.spec.ts packages/domain/test/minigame/cothu.spec.ts` cho kết quả 42/42 đạt.
+- Chạy lại toàn bộ suite với `pnpm exec vitest run --maxWorkers=1` có 703 test đạt, 34 bỏ qua.
+- Orca mở bản build tại `/lab/city`, chọn Quán Trà Đá Bà Tư và xác nhận tuyến đường, ghim điểm đến, ghim người chơi và ba ghim công trình. Bản đồ hiện ở viewport 390 × 844, với bảng điều khiển của lab che một phần nút Trạm Thu Mua. `/lab/asset?m=shopui` tải được ảnh chân dung 256 px của Chú Sáu và Anh Tín. Luồng `/play` dừng ở bước tải hồ sơ vì API cục bộ chưa chạy.
 
 ## Phạm vi bàn giao
 
-Đợt cập nhật giao diện chỉ thay đổi trình bày và asset. Không cần migration, thay cấu hình runtime hay cập nhật wiki cơ chế gameplay cho commit `07a0f65`. Chưa kiểm tra giao diện trong trình duyệt. Bảy bảng ảnh thiết kế được đưa vào Git cùng asset runtime. Log, ảnh thử và script xử lý ảnh còn trong thư mục thiết kế cục bộ.
+Đợt cập nhật giao diện chỉ thay đổi trình bày và asset. Không cần migration, thay cấu hình runtime hay cập nhật wiki cơ chế gameplay cho commit `07a0f65`. Commit `9cc9446` lưu thêm ảnh nguồn, ảnh kiểm tra và script xử lý. Các log và năm tệp chỉ chứa đường dẫn tuyệt đối được giữ cục bộ. [Ảnh hội thoại, cửa hàng NPC và tab Bác Ba](../../design/icon-redesign/screens/).
