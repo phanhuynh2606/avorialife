@@ -128,6 +128,8 @@ export interface RemotePlayerView {
 /** Sự kiện cảnh 3D báo lên HUD. */
 export type GameEvent =
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
+  // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen
+  | { type: "sceneLoading"; active: boolean; label?: string; description?: string; progress?: number }
   | { type: "fps"; fps: number; drawCalls?: number; triangles?: number }
   // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
   // tu = Bà Tư: HUD mở thoại dẫn dắt/nhiệm vụ của bà thay vì bảng mua bán
@@ -147,6 +149,8 @@ export type GameEvent =
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
   | { type: "openBarn"; barn: BarnType }
   | { type: "openKennel" }
+  // Bấm vào Lán xe ngoài ngõ vườn: HUD mở bảng Tủ xe / đổi xe
+  | { type: "openGarage" }
   // Bấm vào giếng góc sân / nhà tắm: HUD gọi tắm (POST v1/characters/me/wash); nhà tắm thêm Tâm trạng
   | { type: "openWell"; spot?: "well" | "bath" }
   // Bước vào luồng sáng: ở vườn → ra phố, ở phố → về vườn
@@ -195,7 +199,8 @@ export function createGameBridge() {
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute" ||
-        cmd.type === "hallTables"
+        cmd.type === "hallTables" ||
+        cmd.type === "remotes"
       )
         state.set(cmd.type, cmd);
       toGame.forEach((fn) => fn(cmd));
