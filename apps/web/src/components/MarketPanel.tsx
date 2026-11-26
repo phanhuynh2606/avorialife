@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
+import { POIS, POI_SERVICE } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
@@ -11,6 +12,8 @@ import { usePanelAction } from "../hooks/use-panel-action";
 interface Listing { id: string; itemCode: string; itemName: string; quantity: number; unitPrice: number; seller?: { displayName: string } }
 interface NpcItem { code: string; name: string; price: number; perPlayer: number; bought: number }
 interface MarketPanelProps { onClose: () => void; onChanged: () => void }
+
+const MARKET_NPC = POIS.find((poi) => poi.services?.includes(POI_SERVICE.MARKET))?.npc;
 
 export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
   const [listings, setListings] = useState<Listing[] | null>(null);
@@ -34,6 +37,14 @@ export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
   useEffect(() => { void load().catch(() => undefined); }, [load]);
   const { busy, error, act } = usePanelAction(load, onChanged);
   return <GamePanel title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
+    {tab === "npc" && MARKET_NPC && (
+      <div className="gpn-fcard gpn-market-npc">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="npc-portrait" src={`/icons/npc/${MARKET_NPC}.webp`} alt=""
+          onError={({ currentTarget }) => { currentTarget.style.visibility = "hidden"; }} />
+        <strong>Bác Ba</strong>
+      </div>
+    )}
     {loadError && <div className="gpn-err">Không tải được chợ. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
     {error && <div className="gpn-err">{error}</div>}
     {!listings && !loadError && <div className="gpn-empty">Đang tải…</div>}

@@ -1874,6 +1874,22 @@ a {
   filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
   pointer-events: none;
 }
+.npc-portrait,
+.tut-npc:not(.mail) img {
+  border-radius: 12px;
+  background: #523e24;
+  object-fit: cover;
+  object-position: top;
+}
+.npc-portrait {
+  width: 40px;
+  height: 40px;
+  vertical-align: middle;
+}
+.gpn-icon .npc-portrait {
+  width: 54px;
+  height: 54px;
+}
 .gpn-head {
   display: flex;
   align-items: center;
@@ -2943,6 +2959,9 @@ a {
   gap: 3px;
   min-width: 0;
 }
+.gpn-market-npc {
+  margin-bottom: 8px;
+}
 .gpn-finfo small {
   font-size: 12px;
   color: #b8a484;
@@ -3317,6 +3336,13 @@ a {
   object-position: bottom center;
   display: block;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+}
+.tut-npc:not(.mail) img {
+  height: auto;
+  aspect-ratio: 1;
+}
+.tut-npc img[hidden] {
+  display: none;
 }
 .tut-npc.mail {
   flex-basis: 80px;

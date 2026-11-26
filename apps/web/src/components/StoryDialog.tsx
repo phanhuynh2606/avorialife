@@ -27,11 +27,7 @@ export function needLine(who: string, p: { hunger?: number | null; mood?: number
   return low ? `${who}: ${NEED_LINE[low[0]]}` : null;
 }
 
-const NPC_IMG: Record<string, string> = {
-  ba_tu: "/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp",
-  anh_tin: "/xomfarm/icons/atlas_sliced/animals/npc_uncle_nam.webp",
-  chu_sau: "/xomfarm/icons/atlas_sliced/animals/npc_uncle_hai.webp",
-};
+const MASCOT_IMG = "/icons/hud/mascot_be_ma.webp";
 
 // Việc dở → nút HUD mở đúng bảng; việc ngoài phố chỉ vào Điện thoại (app Bản Đồ). Việc làm trong cảnh 3D chưa chỉ.
 const STORY_HUD: Partial<Record<string, IconName>> = {
@@ -67,6 +63,9 @@ export function StoryPin({ story, onOpen }: { story: Story; onOpen: () => void }
 /** Hộp thoại NPC cốt truyện: AVAILABLE nói lời mở + Nhận việc, ACTIVE nhắc việc, CLAIMABLE cảm ơn + nhận thưởng. */
 export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClose: () => void; onChanged: () => Promise<void> }) {
   const who = NPC_NAME[story.npc] ?? story.npc;
+  const portrait = story.npc === "chi_ngan"
+    ? MASCOT_IMG
+    : `/icons/npc/npc_${story.npc === "bac_si_tam" ? "bs_tam" : story.npc}.webp`;
   const raw = (story.status === "AVAILABLE" ? story.dialog?.open : story.status === "CLAIMABLE" ? story.dialog?.done : story.dialog?.remind) ?? [story.name];
   // lời mở/lời xong đã ghi "Tên: ..." ở đầu; bỏ đi vì tên đã hiện trên hộp
   const lines = raw.map((l) => (l.startsWith(`${who}: `) ? l.slice(who.length + 2) : l));
@@ -96,7 +95,16 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
       onClick={() => { if (!busy && !last) setLine(line + 1); }}>
       <div className="tut-npc" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={NPC_IMG[story.npc] ?? "/icons/hud/mascot_be_ma.webp"} alt="" draggable={false} />
+        <img
+          key={portrait}
+          src={portrait}
+          alt=""
+          draggable={false}
+          onError={({ currentTarget }) => {
+            if (currentTarget.getAttribute("src") === MASCOT_IMG) currentTarget.hidden = true;
+            else currentTarget.src = MASCOT_IMG;
+          }}
+        />
       </div>
       <div className="tut-body">
         <div className="tut-head">

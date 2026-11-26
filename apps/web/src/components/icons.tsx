@@ -89,7 +89,7 @@ export const GiTicket = InlineImg("/icons/hud/btn_menu_gift.webp");
 export const GiFarmer = InlineImg("/icons/hud/ui_find_friend.webp");
 export const GiPerson = InlineImg("/icons/hud/mascot_be_ma.webp");
 export const GiCalendar = InlineImg("/icons/hud/ui_clock.webp");
-export const GiPlantSeed = InlineImg("/icons/actions/radial_sow.webp");
+export const GiPlantSeed = InlineImg("/icons/care/sow.webp");
 export const GiCardboardBox = InlineImg("/icons/hud/btn_menu_storage.webp");
 export const GiChest = InlineImg("/icons/hud/btn_menu_storage.webp");
 export const GiMeal = InlineImg("/icons/items/food_banh_xeo.webp");
@@ -113,8 +113,8 @@ export const Icon = {
   friends: HudImg("/icons/hud/ui_find_friend.webp"),
   bag: HudImg("/icons/hud/btn_menu_storage.webp"),
   orders: HudImg("/icons/hud/building_order_board.webp"),
-  kitchen: HudImg("/xomfarm/icons/decorations/deco_bep_am.webp"),
-  market: HudImg("/xomfarm/icons/ui/ui_village_market.webp"),
+  kitchen: HudImg("/icons/hud/btn_kitchen.webp"),
+  market: HudImg("/icons/hud/btn_market.webp"),
   shop: HudImg("/icons/hud/btn_menu_shop.webp"),
   clock: HudImg("/icons/hud/ui_clock.webp"),
   mail: HudImg("/icons/hud/ui_mail.webp"),

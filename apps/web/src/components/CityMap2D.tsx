@@ -52,10 +52,16 @@ function MarkBadge({ at, s, mark }: { at: Point; s: number; mark: string }) {
   const bg = mark === "✔" ? "#3fae4f" : mark === "★" ? "#f2b632" : "#e0452f";
   return (
     <g pointerEvents="none">
-      <circle cx={at.x} cy={at.y} r={4.6 * s} fill={bg} stroke="#fff" strokeWidth={1 * s} />
-      <text x={at.x} y={at.y + 2.2 * s} textAnchor="middle" fontSize={6 * s} fontWeight="900" fill="#fff">
-        {mark === "❗" ? "!" : mark}
-      </text>
+      {mark === "❗" ? (
+        <IconPin at={at} r={4.6 * s} ring={bg} href={mapIcon("quest")} />
+      ) : (
+        <>
+          <circle cx={at.x} cy={at.y} r={4.6 * s} fill={bg} stroke="#fff" strokeWidth={1 * s} />
+          <text x={at.x} y={at.y + 2.2 * s} textAnchor="middle" fontSize={6 * s} fontWeight="900" fill="#fff">
+            {mark}
+          </text>
+        </>
+      )}
     </g>
   );
 }
@@ -76,6 +82,9 @@ const LANDMARK_LABELS: Record<string, string> = {
   mua_roi: "Nhà Hát Múa Rối",
   buu_dien: "Bưu Điện Hà Nội",
 };
+
+// Mũi tên trong ảnh nghiêng 45° sang phải so với hướng lên của bản đồ.
+const PLAYER_ICON_ANGLE_OFFSET = 45;
 
 function routeArrows(points: readonly Point[], spacing: number) {
   const arrows: { x: number; y: number; deg: number }[] = [];
@@ -289,10 +298,13 @@ export function CityMap2D({
             <rect x={-l.w / 2} y={-l.d / 2} width={l.w} height={l.d} transform={`rotate(${l.angle})`}
               fill="#b9794f" stroke="#6b4325" strokeWidth={0.6} />
             {LANDMARK_LABELS[l.id] && (
-              <text y={2 * s} fontSize={6.5 * s} fontWeight="800" fill="#3b2410" stroke="#f5ecd2"
-                strokeWidth={1.6 * s} paintOrder="stroke" textAnchor="middle" pointerEvents="none">
-                {LANDMARK_LABELS[l.id]}
-              </text>
+              <g pointerEvents="none">
+                <IconPin at={{ x: 0, y: -10 * s }} r={5 * s} ring={poiPinColor(l.id)} href={mapIcon(l.id)} />
+                <text y={2 * s} fontSize={6.5 * s} fontWeight="800" fill="#3b2410" stroke="#f5ecd2"
+                  strokeWidth={1.6 * s} paintOrder="stroke" textAnchor="middle">
+                  {LANDMARK_LABELS[l.id]}
+                </text>
+              </g>
             )}
           </g>
         ))}
@@ -500,21 +512,27 @@ export function CityMap2D({
         );
       })}
 
+      {target && (
+        <image
+          href={mapIcon("destination")}
+          x={target.at.x - 8 * s}
+          y={target.at.y - 8 * s}
+          width={16 * s}
+          height={16 * s}
+          pointerEvents="none"
+        />
+      )}
+
       {/* Vị trí & hướng nhìn người chơi */}
-      <g transform={`translate(${pos.x} ${pos.y}) rotate(${headingDeg})`}>
-        <polygon
-          points={`0,${-12 * s} ${5.5 * s},${2 * s} ${-5.5 * s},${2 * s}`}
-          fill="rgba(70, 140, 255, 0.5)"
-        />
-        <circle
-          cx={0}
-          cy={0}
-          r={4.4 * s}
-          fill="#2f7bff"
-          stroke="#ffffff"
-          strokeWidth={1.5 * s}
-        />
-      </g>
+      <image
+        href={mapIcon("player")}
+        x={-10 * s}
+        y={-10 * s}
+        width={20 * s}
+        height={20 * s}
+        transform={`translate(${pos.x} ${pos.y}) rotate(${headingDeg - PLAYER_ICON_ANGLE_OFFSET})`}
+        pointerEvents="none"
+      />
 
       {/* Biển tên POI đang chọn */}
       {interactive && activePoi && (

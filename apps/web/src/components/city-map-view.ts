@@ -73,7 +73,7 @@ export function poiPinColor(code: string) {
 export function mapIcon(code: string) {
   const base = code.split(":").pop()!;
   const key =
-    base === "gate" || base === HANG_HANH ? "cong_xom_vuon"
+    base === "gate" ? "cong_xom_vuon"
     : base === "seeds" ? "tiem_hat_giong"
     : base === "produce" ? "tram_thu_mua"
     : base.startsWith("cay_xang") ? "cay_xang"

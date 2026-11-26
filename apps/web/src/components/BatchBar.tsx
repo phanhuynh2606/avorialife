@@ -122,7 +122,7 @@ export function BatchBar({
             >
               <span className="ic">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/actions/radial_harvest.webp" alt="" width={22} height={22} draggable={false} />
+                <img src="/icons/care/harvest.webp" alt="" width={22} height={22} draggable={false} />
               </span>{" "}
               Thu hết <b>{ready.length}</b>
               {lock}
@@ -145,7 +145,7 @@ export function BatchBar({
             >
               <span className="ic">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/actions/radial_water.webp" alt="" width={22} height={22} draggable={false} />
+                <img src="/icons/care/water.webp" alt="" width={22} height={22} draggable={false} />
               </span>{" "}
               Chăm hết <b>{needCare.length}</b>
               {lock}
@@ -161,7 +161,7 @@ export function BatchBar({
               >
                 <span className="ic">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/actions/radial_sow.webp" alt="" width={22} height={22} draggable={false} />
+                  <img src="/icons/care/sow.webp" alt="" width={22} height={22} draggable={false} />
                 </span>{" "}
                 Gieo hết <b>{empty.length}</b>
                 {lock}

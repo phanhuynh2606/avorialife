@@ -61,8 +61,8 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
     key === "letter"
       ? "/icons/hud/ui_mail.webp"
       : key === "tut_sell"
-        ? "/xomfarm/icons/atlas_sliced/animals/npc_uncle_nam.webp"
-        : "/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp";
+        ? "/icons/npc/npc_anh_tin.webp"
+        : "/icons/npc/npc_ba_tu.webp";
   const canClaim = quest.claimable && key !== "letter" && key !== "gate" && line + 1 >= lines.length && step + 1 >= steps.length;
   return <div className="tut-wrap">
     {/* nhân vật đứng nhô ngoài bên trái + hộp kính tối đồng bộ HUD; chạm để đọc tiếp hoặc bấm nhận thưởng */}
@@ -70,7 +70,8 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
       onClick={() => { if (!busy && !canClaim) next(); }}>
       <div className={`tut-npc${key === "letter" ? " mail" : ""}`} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={portrait} alt="" draggable={false} />
+        <img key={portrait} src={portrait} alt="" draggable={false}
+          onError={({ currentTarget }) => { currentTarget.hidden = true; }} />
       </div>
       <div className="tut-body">
         <div className="tut-head">
@@ -146,7 +147,8 @@ export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; 
       >
         <div className="tut-npc" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/xomfarm/icons/atlas_sliced/animals/npc_aunt_ba.webp" alt="" draggable={false} />
+          <img src="/icons/npc/npc_ba_tu.webp" alt="" draggable={false}
+            onError={({ currentTarget }) => { currentTarget.hidden = true; }} />
         </div>
         <div className="tut-body">
           <div className="tut-head">

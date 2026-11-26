@@ -468,11 +468,11 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
 // (ảnh trong apps/web/public/icons). Chín → ảnh nông sản đúng loại; ô trống → túi hạt; nhiều việc thì hiện việc gấp nhất.
 type Need = "ready" | "dead" | "bug" | "weed" | "dry" | "sow";
 const NEED_IMG: Record<Exclude<Need, "ready">, string> = {
-  dead: "/icons/actions/tool_shovel.webp",
-  bug: "/icons/actions/incident_pest.webp",
-  weed: "/icons/actions/incident_weed.webp",
-  dry: "/icons/actions/radial_water.webp",
-  sow: "/icons/actions/radial_sow.webp",
+  dead: "/icons/care/shovel.webp",
+  bug: "/icons/care/pest.webp",
+  weed: "/icons/care/weed.webp",
+  dry: "/icons/care/water.webp",
+  sow: "/icons/care/sow.webp",
 };
 // khớp CROP_IMG trong apps/web/src/components/ItemIcon.tsx (ảnh nông sản theo loại cây)
 const CROP_IMG: Record<string, string> = {
@@ -521,8 +521,7 @@ function bubbleMaterial(src: string) {
     // ảnh tải xong mới vẽ vào giữa đĩa rồi báo cập nhật texture
     const img = new Image();
     img.onload = () => {
-      // ảnh radial_* có sẵn vòng tròn riêng: phóng to rồi cắt theo đĩa để khỏi thành 2 vòng lồng nhau
-      const sz = src.includes("/radial_") ? 118 : 76;
+      const sz = 76;
       g.save();
       g.beginPath();
       g.arc(64, 64, 44, 0, Math.PI * 2);

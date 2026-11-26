@@ -5,6 +5,7 @@ import {
   ShopBuyRequestSchema,
   type BuyFeedRequest,
 } from "@avoria/contracts";
+import { POIS, POI_SERVICE } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
 import { api, ApiError } from "../lib/api";
@@ -219,6 +220,8 @@ export function NpcShopPanel({
   }
 
   const title = npc === "sau" ? "Cửa hàng Chú Sáu" : "Sạp Anh Tín";
+  const service = npc === "sau" ? POI_SERVICE.SEED_SHOP : POI_SERVICE.BUY_PRODUCE;
+  const npcCode = POIS.find((poi) => poi.services?.includes(service))?.npc;
   const maximum =
     selection?.kind === "crop"
       ? selection.item.quantity
@@ -289,7 +292,11 @@ export function NpcShopPanel({
   return (
     <GamePanel
       title={title}
-      icon={npc === "sau" ? <Icon.shop /> : <Icon.coin />}
+      icon={npcCode ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={npcCode} className="npc-portrait" src={`/icons/npc/${npcCode}.webp`} alt=""
+          onError={({ currentTarget }) => { currentTarget.hidden = true; }} />
+      ) : npc === "sau" ? <Icon.shop /> : <Icon.coin />}
       onClose={onClose}
       tabs={npc === "tin" ? [{ id: "sell", label: "Bán nông sản", badge: crops.length }] : undefined}
       tab={npc === "tin" ? "sell" : undefined}

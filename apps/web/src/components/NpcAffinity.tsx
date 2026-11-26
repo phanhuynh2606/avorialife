@@ -21,6 +21,9 @@ export function NpcAffinity({ poiCode }: { poiCode: string }) {
   if (!npc || !row) return null;
   return (
     <p className="npc-affinity">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={npc.code} className="npc-portrait" src={`/icons/npc/${npc.code}.webp`} alt=""
+        onError={({ currentTarget }) => { currentTarget.hidden = true; }} />{" "}
       ❤ Độ thân với {npc.name}: <b>{row.points}</b>{row.tier && ` · ${row.tier}`}
       {row.next && <small> (còn {row.next.min - row.points} tới “{row.next.name}”)</small>}
     </p>
