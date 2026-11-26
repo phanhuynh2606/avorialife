@@ -8,6 +8,19 @@ import unittest
 
 
 class OsmImportTest(unittest.TestCase):
+    def test_trims_only_parallel_part_within_ten_metres(self):
+        from hanoi_alleys import without_parallel_sidewalk
+        from shapely.geometry import LineString
+        from shapely.strtree import STRtree
+
+        streets = STRtree([LineString([(0, 0), (60, 0)])])
+        alley = LineString([(3, 4), (30, 4), (30, 20)])
+        remaining = without_parallel_sidewalk(alley, streets)
+        self.assertEqual(len(remaining), 1)
+        self.assertTrue(remaining[0].equals(LineString([(30, 4), (30, 20)])))
+        self.assertEqual(without_parallel_sidewalk(LineString([(3, 4), (30, 4), (30, 11)]), streets), [])
+        self.assertIsNone(without_parallel_sidewalk(LineString([(3, 10), (30, 10)]), streets))
+
     def test_alley_names_use_branch_parent_and_street_side(self):
         from hanoi_alleys import assign_names, line_of
 

@@ -15,6 +15,7 @@ Chỉ lấp lòng khu trống trên bản đồ có sẵn:
 Nắn ngõ đã duyệt, giữ lại nhà có sẵn, chỉ lấp thêm vùng ngõ được giải phóng:
   git show 3cab6f9:packages/game-config/src/hanoi-map.ts > alley-base.ts
   python scripts/hanoi-frontage.py fill packages/game-config/src/hanoi-map.ts fill-reserved.json --osm raw.json --revise-alleys-from alley-base.ts
+Sau bước nắn, lấy bản 55d82ac làm alley-base.ts rồi chạy lại lệnh trên với --trim-sidewalks.
 
 Khi bắt đầu từ bản đồ trước khi có ngõ OSM, thêm
 `--append-alleys packages/game-config/src/hanoi-map.ts --reserved fill-reserved.json`
@@ -834,7 +835,7 @@ def hide_overlaps(d, buildings):
     return len(hidden)
 
 
-def fill_existing(map_ts, reserved_path, osm_path, revise_from=None):
+def fill_existing(map_ts, reserved_path, osm_path, revise_from=None, trim_only=False):
     """Chạy riêng bước lấp lên hanoi-map.ts có sẵn, dùng footprint OSM gốc làm mật độ."""
     s = open(map_ts, encoding="utf-8").read()
     key = "export const HANOI_MAP: HanoiMap = "
@@ -846,7 +847,7 @@ def fill_existing(map_ts, reserved_path, osm_path, revise_from=None):
     if revise_from:
         with open(revise_from, encoding="utf-8-sig") as baseline:
             previous = baseline.read().split(key + PREFIX, 1)[1]
-            d = revise_existing_alleys(json.loads(json.JSONDecoder().raw_decode(previous)[0]), reserved_path, osm_path)
+            d = revise_existing_alleys(json.loads(json.JSONDecoder().raw_decode(previous)[0]), reserved_path, osm_path, trim_only)
         body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
         open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
         return
@@ -869,11 +870,11 @@ def fill_existing(map_ts, reserved_path, osm_path, revise_from=None):
     open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
 
 
-def revise_existing_alleys(d, reserved_path, osm_path):
+def revise_existing_alleys(d, reserved_path, osm_path, trim_only=False):
     from hanoi_alleys import ALLEY_KINDS, assign_names, revise_alleys
 
     width = lambda kind: ROAD_W.get(kind, 1.8)
-    original, current, streets, access, verify_access = revise_alleys(d, footprint, width)
+    original, current, streets, access, verify_access = revise_alleys(d, footprint, width, trim_only)
     alleys = [r for r in d["roads"] if r["kind"] in ALLEY_KINDS and r["id"] in current]
     for road in alleys:
         road["line"] = [{"x": x, "y": y} for x, y in current[road["id"]].coords]
@@ -906,7 +907,10 @@ if __name__ == "__main__":
         parser.add_argument("reserved")
         parser.add_argument("--osm", required=True)
         parser.add_argument("--revise-alleys-from")
+        parser.add_argument("--trim-sidewalks", action="store_true")
         args = parser.parse_args()
-        fill_existing(args.map, args.reserved, args.osm, args.revise_alleys_from)
+        if args.trim_sidewalks and not args.revise_alleys_from:
+            parser.error("--trim-sidewalks requires --revise-alleys-from")
+        fill_existing(args.map, args.reserved, args.osm, args.revise_alleys_from, args.trim_sidewalks)
     else:
         main(*sys.argv[1:4])

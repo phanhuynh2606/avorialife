@@ -12,6 +12,7 @@ from shapely.strtree import STRtree
 ALLEY_KINDS = {"ngo", "ngach"}
 WALK_KINDS = ALLEY_KINDS | {"path", "footway", "steps", "cycleway"}
 PARALLEL = cos(radians(25))
+SIDEWALK_ALIGNMENT = cos(radians(20))
 
 
 def line_of(road):
@@ -26,6 +27,29 @@ def alignment(a, b):
     (x, y), (u, v) = a.coords
     (p, q), (r, s) = b.coords
     return ((u - x) * (r - p) + (v - y) * (s - q)) / (a.length * b.length)
+
+
+def without_parallel_sidewalk(line, street_tree):
+    """Trừ đúng phần song song trong dải 10 m, giữ các đoạn còn nối được."""
+    from shapely.ops import linemerge
+
+    parts = []
+    changed = False
+    for leg in legs(line):
+        strips = [street.buffer(10) for i in street_tree.query(leg, predicate="dwithin", distance=10)
+                  for street in [street_tree.geometries[int(i)]]
+                  if street.distance(leg) < 10 and abs(alignment(leg, street)) > SIDEWALK_ALIGNMENT]
+        remaining = leg.difference(unary_union(strips)) if strips else leg
+        changed |= remaining.length < leg.length - 0.001
+        parts += [part for part in getattr(remaining, "geoms", [remaining])
+                  if part.geom_type == "LineString" and part.length > 0]
+    if not changed:
+        return None
+    if not parts:
+        return []
+    merged = linemerge(parts)
+    return sorted((part for part in getattr(merged, "geoms", [merged]) if part.length >= 8),
+                  key=lambda part: (-part.length, line.project(Point(part.coords[0]))))
 
 
 def turns_cleanly(segments):
@@ -108,7 +132,7 @@ def at_mouth(line, streets, street_tree, road_width, reverse=False):
             yield LineString(fixed[::-1] if reverse else fixed)
 
 
-def revise_alleys(data, footprint, road_width):
+def revise_alleys(data, footprint, road_width, trim_only=False):
     alleys = {r["id"]: r for r in data["roads"] if r["kind"] in ALLEY_KINDS}
     original = {i: line_of(r) for i, r in alleys.items()}
     current = dict(original)
@@ -195,7 +219,7 @@ def revise_alleys(data, footprint, road_width):
                 dependencies.setdefault(i, []).append((door, ids))
         connected_doors.append(connected)
 
-    def leaves_access(i, replacement):
+    def leaves_access(i, replacement, keep_mouths=True):
         doors_ok = all((replacement is not None and reaches(door, replacement))
                        or any(j != i and j in network and reaches(door, network[j]) for j in old_ids)
                        for door, old_ids in dependencies.get(i, []))
@@ -206,7 +230,7 @@ def revise_alleys(data, footprint, road_width):
                     (replacement is not None and replacement.distance(point) <= 2.5)
                     or any(j != i and j in network and network[j].distance(point) <= 2.5 for j in links)):
                 return False
-        if replacement is not None:
+        if replacement is not None and keep_mouths:
             for point in attached.get(i, []):
                 end = min((Point(replacement.coords[0]), Point(replacement.coords[-1])), key=point.distance)
                 if not any(j != i and other.distance(end) <= 2.5 for j, other in network.items()):
@@ -240,7 +264,8 @@ def revise_alleys(data, footprint, road_width):
         return True
 
     exceptions = []
-    for i, line in sorted(original.items(), key=lambda pair: (pair[1].length, pair[0])):
+    to_straighten = [] if trim_only else sorted(original.items(), key=lambda pair: (pair[1].length, pair[0]))
+    for i, line in to_straighten:
         width = road_width(alleys[i]["kind"])
         fallback = None
         fallback_score = (True, True, float("inf"))
@@ -302,7 +327,7 @@ def revise_alleys(data, footprint, road_width):
 
     # Chỉ coi là vòng khi cùng khối nhà có ngõ ở ít nhất ba cạnh khác nhau.
     blocks = {}
-    for i, line in current.items():
+    for i, line in (() if trim_only else current.items()):
         for house, edges in sides(line, road_width(alleys[i]["kind"]) / 2)[0].items():
             blocks.setdefault(house, {})[i] = edges
     for matches in blocks.values():
@@ -314,13 +339,16 @@ def revise_alleys(data, footprint, road_width):
                 network.pop(i)
                 current.pop(i)
 
-    for i, line in list(current.items()):
+    for i, line in ([] if trim_only else list(current.items())):
         if line.length <= 40 or dependencies.get(i):
             continue
         if leaves_access(i, None) and any(not any(j != i and other.distance(Point(end)) <= 2.5 for j, other in network.items())
                for end in (line.coords[0], line.coords[-1])):
             network.pop(i)
             current.pop(i)
+
+    if trim_only:
+        trim_parallel_sidewalks(current, network, streets, leaves_access)
 
     # Một đầu chạm bất kỳ đoạn trong mạng, kể cả đầu ngõ cha chạm vào thân ngõ khác.
     connected = set(fixed_lines)
@@ -363,6 +391,30 @@ def revise_alleys(data, footprint, road_width):
 
     print("access-first exceptions", exceptions)
     return original, current, streets, verify_access(), verify_access
+
+
+def trim_parallel_sidewalks(current, network, streets, leaves_access):
+    segments = STRtree([segment for _, street in streets for segment in legs(street)])
+    for i, line in list(current.items()):
+        remaining = without_parallel_sidewalk(line, segments)
+        if remaining is None:
+            continue
+        for part in remaining:
+            if leaves_access(i, part, keep_mouths=False) and any(
+                j != i and path.distance(Point(end)) <= 2.5
+                for j, other in network.items() for path, child in ((other, part), (part, other))
+                for end in (child.coords[0], child.coords[-1])
+            ):
+                current[i] = network[i] = part
+                print("trim sidewalk", i, round(line.length, 2), "->", round(part.length, 2), "m")
+                break
+        else:
+            if leaves_access(i, None):
+                network.pop(i)
+                current.pop(i)
+                print("drop sidewalk", i, round(line.length, 2), "m")
+            else:
+                print("keep sidewalk for access", i)
 
 
 def cut_fill_fronts(houses, shapes, original, current, alleys, road_width):
