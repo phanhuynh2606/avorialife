@@ -396,8 +396,13 @@ function appendArrow(out: Point[][], c: Point, ux: number, uy: number) {
 
 export function planRoadMarkings(roads: HanoiMap["roads"]) {
   const { spans, junctions } = markingNetwork(roads);
-  const nearJunction = (p: Point, clear: number) =>
-    junctions.some(({ p: j }) => Math.hypot(j.x - p.x, j.y - p.y) < clear);
+  const crossings = junctions.map(({ p, edges }) => ({
+    p,
+    radius: Math.max(...edges.map(({ width }) => width)) / 2 +
+      SIDEWALK_WIDTH + 1.6 + ROAD_MARKING.zebraLength / 2,
+  }));
+  const nearJunction = (p: Point, extra: number) =>
+    crossings.some(({ p: j, radius }) => Math.hypot(j.x - p.x, j.y - p.y) < radius + extra);
   const dashes: Point[][] = [];
   const yellow: Point[][] = [];
   const zebras: Point[][] = [];
@@ -405,7 +410,6 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
   const dashHalfWidth = ROAD_MARKING.lineWidth / 2;
 
   for (const { start, end, parts, length, width, way } of spans) {
-    const clear = width / 2 + SIDEWALK_WIDTH + 2;
     const hasTwoLanes = width >= TWO_LANE_WIDTH;
     const positions: number[] = [];
     const before = start.edges.length >= 3;
@@ -429,7 +433,7 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
       for (const position of positions) {
         if (position < walked || position >= walked + part.length) continue;
         const c = at(position - walked);
-        if (nearJunction(c, clear)) continue;
+        if (nearJunction(c, arrowLength / 2)) continue;
         if (!way) {
           appendArrow(dashes, roadOffset(c, ux, uy, width / 4), ux, uy);
           appendArrow(dashes, roadOffset(c, ux, uy, -width / 4), -ux, -uy);
@@ -444,8 +448,8 @@ export function planRoadMarkings(roads: HanoiMap["roads"]) {
           const e = Math.min(part.length, t + ROAD_MARKING.dash);
           if (e - s < 0.3) continue;
           const c = at((s + e) / 2);
-          if (nearJunction(c, clear)) continue;
           const half = (e - s) / 2;
+          if (nearJunction(c, half)) continue;
           (way ? dashes : yellow).push(markingQuad(c, ux, uy, half, dashHalfWidth));
           if (!way && hasTwoLanes)
             for (const side of [-1, 1])
