@@ -1,0 +1,152 @@
+"use client";
+
+// Bảng Lán Xe tại Nông trại: xem toàn bộ xe đã sở hữu, chọn xe đậu dưới lán và lái ra phố (không sạc miễn phí ở vườn).
+import { useState } from "react";
+import { FUEL_CONFIG, VEHICLES, type VehicleCode, type VehicleDef } from "@avoria/game-config";
+import { api, ApiError } from "../lib/api";
+import { useChargeLeft } from "../hooks/use-charge-left";
+import { GamePanel } from "./ui";
+import type { VehicleState } from "./VehiclePanel";
+
+const TIER_LABEL: Record<VehicleDef["tier"], string> = {
+  basic: "Cơ bản",
+  mid: "Trung bình",
+  luxury: "Sang trọng",
+  premium: "Cao cấp",
+  legend: "Huyền thoại",
+};
+const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function GarageCard({
+  kind,
+  fuelM,
+  chargeUntil,
+  active,
+  busy,
+  onSelect,
+}: {
+  kind: VehicleCode;
+  fuelM: number;
+  chargeUntil: string | null;
+  active: boolean;
+  busy: boolean;
+  onSelect: () => void;
+}) {
+  const def = VEHICLES[kind];
+  const charging = useChargeLeft(chargeUntil);
+  if (!def) return null;
+  const ratio = def.rangeM ? fuelM / def.rangeM : 1;
+  const low = def.energy !== "none" && ratio < FUEL_CONFIG.lowRatio;
+  return (
+    <div className={`vh-card vh-c-${def.tier}${active ? " is-active" : ""}`}>
+      <span className={`vh-tier vh-${def.tier}`}>{TIER_LABEL[def.tier]}</span>
+      <div className="vh-pic">
+        <img src={`/images/vehicles/${kind}.webp`} alt={def.name} loading="lazy" />
+        <span className="vh-own">{active ? "★ Đang đậu ở lán" : "✓ Trong kho"}</span>
+      </div>
+      <b className="vh-name">{def.name}</b>
+      <div className="vh-stats">
+        <span>⚡ {Math.round(def.speed * 3.6)} km/h</span>
+        <span>
+          {def.energy === "none"
+            ? "🦵 Đạp chân"
+            : charging > 0
+              ? `⚡ Sạc ${clock(charging)}`
+              : `${def.energy === "electric" ? "🔋" : "⛽"} ${km(fuelM)}/${km(def.rangeM)} km`}
+        </span>
+      </div>
+      {low && charging <= 0 && <small style={{ color: "#c8342b", fontWeight: 700 }}>Sắp cạn — nạp tại phố</small>}
+      <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={onSelect}>
+        {active ? "Đang đậu ở lán" : "Đem ra đậu"}
+      </button>
+    </div>
+  );
+}
+
+export function GaragePanel({
+  state,
+  inCity = false,
+  onChanged,
+  onDriveToCity,
+  onClose,
+  onToast,
+}: {
+  state: VehicleState;
+  inCity?: boolean;
+  onChanged: (next: VehicleState) => void;
+  onDriveToCity: () => void;
+  onClose: () => void;
+  onToast: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const active = state.vehicles.find((v) => v.kind === state.active);
+  const charging = useChargeLeft(active?.chargeUntil);
+
+  const select = async (kind: VehicleCode | null) => {
+    setBusy(true);
+    try {
+      const next = await api<VehicleState>("v1/city/vehicles/active", {
+        method: "POST",
+        body: JSON.stringify({ kind }),
+      });
+      onChanged(next);
+      onToast(kind ? `✓ Đã đưa ${VEHICLES[kind]?.name ?? kind} ra lán` : "✓ Đã cất xe vào kho");
+    } catch (e) {
+      onToast(e instanceof ApiError ? e.message : "Chưa đổi được xe");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <GamePanel title="Lán Xe Nông Trại" icon="🛵" onClose={onClose}>
+      <div className="gpn-qlist">
+        <p style={{ margin: 0 }}>
+          Chọn 1 chiếc đậu dưới lán để chuẩn bị ra phố. Đổ xăng & sạc điện thực hiện tại Cây xăng / Trạm sạc ngoài phố.
+        </p>
+        {state.vehicles.length === 0 ? (
+          <p className="gpn-empty">
+            Bạn chưa sở hữu xe nào. Đạt <b>Cấp 5</b> rồi ra <b>Tiệm Xe Đạp</b> ngoài phố để nhận Xe Đạp miễn phí!
+          </p>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {!inCity && active && charging <= 0 && (
+                <button
+                  type="button"
+                  className="gp-big"
+                  disabled={busy}
+                  onClick={() => {
+                    onClose();
+                    onDriveToCity();
+                  }}
+                >
+                  Lái {VEHICLES[active.kind]?.name ?? "xe"} ra phố
+                </button>
+              )}
+              {active && (
+                <button type="button" className="gpn-btn" disabled={busy} onClick={() => void select(null)}>
+                  Cất xe (đi bộ)
+                </button>
+              )}
+            </div>
+            <div className="vh-grid">
+              {state.vehicles.map((v) => (
+                <GarageCard
+                  key={v.kind}
+                  kind={v.kind}
+                  fuelM={v.fuelM}
+                  chargeUntil={v.chargeUntil ?? null}
+                  active={state.active === v.kind}
+                  busy={busy}
+                  onSelect={() => void select(v.kind)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </GamePanel>
+  );
+}

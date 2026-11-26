@@ -60,7 +60,7 @@ export function lightAt(hour: number): Light {
 export const vnHour = () =>
   (new Date().getUTCHours() + 7 + new Date().getUTCMinutes() / 60) % 24;
 
-// Mức đồ họa: cùng code, chỉ bật/tắt bóng, AO, chỉnh màu và độ phân giải
+// Mức đồ họa: phân tầng đồng bộ DPR, bóng, AO, mật độ lưới đất, búi cỏ và đèn đêm
 export type Quality = "Thấp" | "Trung" | "Cao";
 export const QUALITY: Record<
   Quality,
@@ -69,11 +69,15 @@ export const QUALITY: Record<
     shadow: number;
     ao: boolean;
     grade: boolean;
+    groundSegs: number;
+    grassTufts: number;
+    farmSpotLights: number;
+    farmPortLights: boolean;
   }
 > = {
-  Thấp: { dpr: 1, shadow: 0, ao: false, grade: false },
-  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true },
-  Cao: { dpr: [1, 1.75], shadow: 2048, ao: true, grade: true },
+  Thấp: { dpr: 1, shadow: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false },
+  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true },
+  Cao: { dpr: [1, 1.75], shadow: 2048, ao: true, grade: true, groundSegs: 140, grassTufts: 4500, farmSpotLights: 4, farmPortLights: true },
 };
 
 export function StarfruitTree({ position, scale = 1 }: { position?: [number, number, number]; scale?: number }) {

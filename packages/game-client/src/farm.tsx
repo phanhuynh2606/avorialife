@@ -10,6 +10,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { positionLocal, sin, time, vec3 } from "three/tsl";
 import { E, makeKit, v } from "./kit";
 import { CardsMesh, curveTube, Tree } from "./trees";
+import { QUALITY, type Quality } from "./world";
 
 const HW = 22, // nửa rộng
   HD = 18, // nửa sâu
@@ -639,12 +640,10 @@ function bare(x: number, z: number, houseLevel: number) {
   return Math.abs(x - FARM.house[0]) < y.walkW / 2 && z > y.z1 - 0.1 && z < -PATH;
 }
 
-/**
- * Búi cỏ 3 lá vẽ instancing (1 lần vẽ): ~3.000 búi rải đều + ~1.800 búi dồn sát chân rào và mép đất,
- * mỗi búi lệch cỡ/hướng/màu. Không đổ bóng (nhỏ, tốn) nhưng nhận bóng.
- */
-function GrassTufts({ houseLevel }: { houseLevel: number }) {
+/** Búi cỏ 3 lá vẽ instancing (1 lần vẽ); mật độ giảm theo mức đồ họa để nhẹ máy yếu. */
+function GrassTufts({ houseLevel, count }: { houseLevel: number; count: number }) {
   const mesh = useMemo(() => {
+    if (count <= 0) return null;
     const blade = (yaw: number) =>
       new THREE.BufferGeometry()
         .setAttribute("position", new THREE.Float32BufferAttribute([-0.035, 0, 0, 0.035, 0, 0, 0.01, 0.28, 0.05], 3))
@@ -656,9 +655,11 @@ function GrassTufts({ houseLevel }: { houseLevel: number }) {
     const tryAdd = (x: number, z: number) => {
       if (Math.abs(x) < HW - 0.1 && Math.abs(z) < HD - 0.1 && !bare(x, z, houseLevel)) spots.push([x, z]);
     };
-    for (let i = 0; i < 3000; i++) tryAdd((r() - 0.5) * 2 * HW, (r() - 0.5) * 2 * HD);
+    const fieldCount = Math.round(count * 0.62);
+    const edgeCount = count - fieldCount;
+    for (let i = 0; i < fieldCount; i++) tryAdd((r() - 0.5) * 2 * HW, (r() - 0.5) * 2 * HD);
     // Chân rào ngoài và mép lối đất: cỏ mọc dày nơi ít bị giẫm
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < edgeCount; i++) {
       const t = r(),
         o = r() * 0.7;
       const [x, z] = [
@@ -684,8 +685,13 @@ function GrassTufts({ houseLevel }: { houseLevel: number }) {
     });
     m.receiveShadow = true;
     return m;
-  }, [houseLevel]);
-  return <primitive object={mesh} />;
+  }, [houseLevel, count]);
+  useDispose(mesh, (m) => {
+    if (!m) return;
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+  });
+  return mesh ? <primitive object={mesh} /> : null;
 }
 
 // Lá + hoa sen nhấp nhô theo sóng ao: cùng pha theo vị trí nên lá và hoa trên nó lên xuống cùng nhau
@@ -702,14 +708,16 @@ function floatMat(p: string) {
   return m;
 }
 
-export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; houseLevel?: number }) {
+export function Yard({ unlocked = 6, houseLevel = 1, quality = "Trung" }: { unlocked?: number; houseLevel?: number; quality?: Quality }) {
+  const q = QUALITY[quality];
   const geos = useMemo(() => build(unlocked, houseLevel), [unlocked, houseLevel]);
   // tự huỷ hình cũ; mesh để dispose={null} vì vật liệu mặt nước (floatMat) dùng chung giữa các lần dựng
   useDispose(geos, (gs) => gs.forEach(([, g]) => g.dispose()));
   const lawn = useMemo(() => {
-    // Một mặt đất 120 m, lưới 0,5 m trong vườn đủ mịn cho mép đất mềm; màu đỉnh từ groundColor
+    // Một mặt đất 120 m, mật độ lưới theo mức đồ họa (96–140 thay vì 240) để nhẹ CPU/GPU lúc vào vườn
     const size = 120;
-    const geo = new THREE.PlaneGeometry(size, size, 240, 240).rotateX(-Math.PI / 2);
+    const segs = q.groundSegs;
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs).rotateX(-Math.PI / 2);
     const pos = geo.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
@@ -733,7 +741,11 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
     const tex = detailTexture();
     tex.repeat.set(size / 2, size / 2);
     return { geo, tex };
-  }, []);
+  }, [q.groundSegs]);
+  useDispose(lawn, (l) => {
+    l.geo.dispose();
+    l.tex.dispose();
+  });
   const bricks = useMemo(() => {
     const y = courtyard(houseLevel);
     return (
@@ -749,7 +761,7 @@ export function Yard({ unlocked = 6, houseLevel = 1 }: { unlocked?: number; hous
       <mesh geometry={lawn.geo} receiveShadow>
         <meshStandardMaterial map={lawn.tex} vertexColors roughness={1} />
       </mesh>
-      <GrassTufts houseLevel={houseLevel} />
+      <GrassTufts houseLevel={houseLevel} count={q.grassTufts} />
       {/* Bụi tre góc vườn (mô hình chung trees.tsx) */}
       {BAMBOO_SPOTS.map(([x, z], i) => (
         <Tree key={`bamboo${i}`} kind="bamboo" position={[x, 0, z]} rotationY={i * 1.7} scale={1.1} />

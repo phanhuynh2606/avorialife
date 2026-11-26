@@ -1,0 +1,234 @@
+// Lán xe mái ngói đỏ đặt sát mép ngõ bên trái cổng "VƯỜN NHÀ": tự mở rộng khi người chơi sở hữu ô tô,
+// đậu chiếc xe đang chọn (VehicleMesh) bên dưới và bấm vào để mở bảng Tủ xe.
+import { memo, useMemo } from "react";
+import * as THREE from "three/webgpu";
+import type { VehicleCode } from "@avoria/game-config";
+import type { GameBridge } from "./bridge";
+import { useDispose } from "./hooks/use-dispose";
+import { E, makeKit, v } from "./kit";
+import { lampLevel } from "./lamps";
+import { curveTube } from "./trees";
+import { VehicleMesh } from "./vehicles";
+
+/** Tâm lán xe trên lề ngõ trái cổng (song song rào ngoài z = 18, cách Chú Sáu và cổng > 2,4 m). */
+export const GARAGE_POS: [number, number, number] = [-7.2, 0, 19.7];
+
+const COLORS = {
+  stone: "#9a968c",
+  stoneLight: "#b4afa4",
+  pad: "#c9c1b2",
+  wood: "#8f5528",
+  woodLight: "#bd7b3d",
+  woodDark: "#5e3619",
+  roof: "#b84e2e",
+  tileRib: "#cf623b",
+  ridge: "#9c3e22",
+  redCan: "#c93b2e",
+  metal: "#6f7780",
+  lampCap: "#3c3a36",
+} as const;
+
+let signTexCache: THREE.CanvasTexture | null = null;
+function garageSignTex() {
+  if (signTexCache) return signTexCache;
+  const c = document.createElement("canvas");
+  c.width = 384;
+  c.height = 112;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#6b3d1c";
+  g.fillRect(0, 0, 384, 112);
+  for (let i = 0; i < 10; i++) {
+    g.fillStyle = i % 2 ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.05)";
+    g.fillRect(0, i * 11 + 2, 384, 4);
+  }
+  g.strokeStyle = "#d9a441";
+  g.lineWidth = 5;
+  g.strokeRect(8, 8, 368, 96);
+  g.fillStyle = "#f4c85a";
+  g.font = "bold 54px 'Be Vietnam Pro', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("LÁN XE", 192, 58);
+  signTexCache = new THREE.CanvasTexture(c);
+  signTexCache.colorSpace = THREE.SRGBColorSpace;
+  return signTexCache;
+}
+
+function buildShed(wide: boolean) {
+  const { add, box, rod, finish } = makeKit(COLORS, wide ? 83 : 79);
+  const W = wide ? 5.4 : 3.4; // dọc theo rào (trục X)
+  const D = wide ? 3.0 : 2.3; // nhô ra phía ngõ (trục Z)
+  const H = wide ? 2.55 : 2.25; // cao đầu cột
+  const rise = wide ? 0.95 : 0.72; // đỉnh mái
+
+  // ── Nền bê tông bo viền đá xám + mép vát cho xe lên xuống
+  add("stone", box(W + 0.36, 0.06, D + 0.36), [0, 0.03, 0], E(0, 0, 0), 0.05);
+  add("pad", box(W + 0.12, 0.065, D + 0.12), [0, 0.035, 0], E(0, 0, 0), 0.03);
+  add("stoneLight", box(W - 0.4, 0.04, 0.32), [0, 0.02, D / 2 + 0.24], E(0.18, 0, 0), 0.04);
+
+  // ── Cột gỗ tròn kê chân đá tảng 2 tầng + cổ cột + giằng góc
+  const xs = wide ? [-W / 2 + 0.25, 0, W / 2 - 0.25] : [-W / 2 + 0.25, W / 2 - 0.25];
+  const zs = [-D / 2 + 0.22, D / 2 - 0.22];
+  for (const x of xs) {
+    for (const z of zs) {
+      add("stone", box(0.34, 0.18, 0.34), [x, 0.15, z], E(0, 0, 0), 0.05);
+      add("stoneLight", box(0.26, 0.07, 0.26), [x, 0.27, z], E(0, 0, 0), 0.04);
+      rod("wood", v(x, 0.3, z), v(x, H, z), 0.09);
+      add("woodLight", new THREE.CylinderGeometry(0.115, 0.115, 0.07, 10), [x, H - 0.14, z], E(0, 0, 0), 0.04);
+    }
+    // Kèo ngang nối cột trước–sau + thanh kèo chống giữa lên nóc
+    rod("wood", v(x, H - 0.04, zs[0]!), v(x, H - 0.04, zs[1]!), 0.075);
+    rod("woodLight", v(x, H, 0), v(x, H + rise - 0.06, 0), 0.06);
+    for (const sz of [-1, 1]) {
+      rod("woodLight", v(x, H - 0.48, sz * (D / 2 - 0.22)), v(x, H - 0.04, sz * (D / 2 - 0.65)), 0.042);
+    }
+  }
+
+  // ── Xà dọc trước/sau + giằng chéo góc mặt trước
+  for (const z of zs) {
+    rod("wood", v(-W / 2 - 0.12, H, z), v(W / 2 + 0.12, H, z), 0.08);
+    rod("woodDark", v(-W / 2 + 0.25, H - 0.28, z), v(W / 2 - 0.25, H - 0.28, z), 0.045);
+  }
+  for (const s of [-1, 1]) {
+    rod("woodLight", v(s * (W / 2 - 0.25), H - 0.62, zs[1]!), v(s * (W / 2 - 0.72), H - 0.04, zs[1]!), 0.045);
+  }
+
+  // ── Vách nan gỗ thưa phía lưng (-z, sát rào) tạo chiều sâu, chống hắt mưa
+  const backZ = zs[0]! - 0.06;
+  add("woodDark", box(W - 0.4, 0.1, 0.05), [0, 0.45, backZ], E(0, 0, 0), 0.05);
+  add("woodDark", box(W - 0.4, 0.1, 0.05), [0, 1.35, backZ], E(0, 0, 0), 0.05);
+  const slats = Math.floor((W - 0.6) / 0.24);
+  for (let i = 0; i <= slats; i++) {
+    const sx = -(W - 0.6) / 2 + (i * (W - 0.6)) / slats;
+    add("woodLight", box(0.09, 1.25, 0.03), [sx, 0.92, backZ], E(0, 0, 0), 0.09);
+  }
+
+  // ── Kệ nhỏ góc sau-trái: can dầu đỏ + hộp đồ nghề
+  const shelfX = -W / 2 + 0.68;
+  const shelfZ = backZ + 0.22;
+  add("wood", box(0.75, 0.05, 0.28), [shelfX, 0.95, shelfZ], E(0, 0, 0), 0.05);
+  add("redCan", box(0.18, 0.26, 0.12), [shelfX - 0.18, 1.11, shelfZ], E(0, 0.15, 0), 0.04);
+  add("metal", box(0.32, 0.16, 0.18), [shelfX + 0.14, 1.06, shelfZ], E(0, -0.08, 0), 0.05);
+
+  // ── Mái ngói đỏ 2 dốc + hàng ngói ống nổi + bờ nóc + 2 đầu đao cong
+  const ovX = 0.42;
+  const ovZ = 0.45;
+  const halfSpan = D / 2 + ovZ;
+  const pitch = Math.atan2(rise, D / 2);
+  const slope = halfSpan / Math.cos(pitch);
+  const roofW = W + ovX * 2;
+  const ribs = Math.max(7, Math.round(roofW / 0.46));
+
+  for (const sz of [-1, 1]) {
+    const cz = (sz * halfSpan) / 2;
+    const cy = H + rise - (halfSpan / 2) * Math.tan(pitch) + 0.05;
+    add("roof", box(roofW, 0.07, slope), [0, cy, cz], E(sz * pitch, 0, 0), 0.05);
+    for (let i = 0; i <= ribs; i++) {
+      const rx = -roofW / 2 + 0.12 + (i * (roofW - 0.24)) / ribs;
+      add(
+        "tileRib",
+        new THREE.CylinderGeometry(0.042, 0.042, slope + 0.04, 6).rotateX(Math.PI / 2),
+        [rx, cy + 0.045, cz],
+        E(sz * pitch, 0, 0),
+        0.07,
+      );
+    }
+  }
+  // Bờ nóc + đầu đao cong 2 bên giống cổng "VƯỜN NHÀ"
+  const ridgeY = H + rise + 0.1;
+  rod("ridge", v(-roofW / 2, ridgeY, 0), v(roofW / 2, ridgeY, 0), 0.075);
+  for (const s of [-1, 1]) {
+    add(
+      "tileRib",
+      curveTube(v(s * (roofW / 2 - 0.04), ridgeY, 0), v(s * (roofW / 2 + 0.22), ridgeY + 0.02, 0), v(s * (roofW / 2 + 0.34), ridgeY + 0.26, 0), 0.065, 0.022, 5, 5),
+      v(0, 0, 0),
+      E(0, 0, 0),
+      0.04,
+    );
+  }
+  // Đầu hồi nan gỗ tam giác ở 2 đầu mái
+  const gable = new THREE.Shape([
+    new THREE.Vector2(-D / 2, 0),
+    new THREE.Vector2(D / 2, 0),
+    new THREE.Vector2(0, rise),
+  ]);
+  for (const s of [-1, 1]) {
+    add(
+      "woodDark",
+      new THREE.ExtrudeGeometry(gable, { depth: 0.06, bevelEnabled: false }).rotateY(Math.PI / 2),
+      [s * (W / 2 - 0.25) - 0.03, H, 0],
+      E(0, 0, 0),
+      0.05,
+    );
+  }
+
+  // Chụp đèn kim loại treo dưới xà trước
+  for (const lx of wide ? [-1.35, 1.35] : [0]) {
+    add("lampCap", new THREE.ConeGeometry(0.15, 0.09, 10), [lx, H - 0.18, zs[1]! - 0.12], E(0, 0, 0), 0.04);
+  }
+
+  return { geos: finish(), W, D, H, frontZ: zs[1]! };
+}
+
+export const GarageShed = memo(function GarageShed({
+  bridge,
+  vehicle,
+  hasCar = false,
+  night = 0,
+  castShadow = true,
+}: {
+  bridge: GameBridge;
+  /** Xe đang chọn để đậu dưới lán (null = lán trống). */
+  vehicle?: VehicleCode | null;
+  /** Sở hữu ít nhất 1 ô tô → tự mở rộng kích thước lán. */
+  hasCar?: boolean;
+  night?: number;
+  castShadow?: boolean;
+}) {
+  const { geos, H, frontZ } = useMemo(() => buildShed(hasCar), [hasCar]);
+  useDispose(geos, (list) => list.forEach(([, g]) => g.dispose()));
+  const signTex = useMemo(garageSignTex, []);
+  const k = lampLevel(night);
+  const lampXs = hasCar ? [-1.35, 1.35] : [0];
+
+  return (
+    <group
+      position={GARAGE_POS}
+      onClick={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "";
+        bridge.emit({ type: "openGarage" });
+      }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      {geos.map(([part, geo]) => (
+        <mesh key={part} geometry={geo} dispose={null} castShadow={castShadow} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={part === "metal" ? 0.45 : 0.85} metalness={part === "metal" ? 0.35 : 0} />
+        </mesh>
+      ))}
+      {/* Biển gỗ "LÁN XE" treo giữa xà mặt trước */}
+      <mesh position={[0, H - 0.12, frontZ + 0.09]} castShadow={castShadow}>
+        <boxGeometry args={[1.18, 0.34, 0.04]} />
+        <meshStandardMaterial color="#6b3d1c" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, H - 0.12, frontZ + 0.115]}>
+        <planeGeometry args={[1.12, 0.3]} />
+        <meshStandardMaterial map={signTex} roughness={0.75} />
+      </mesh>
+      {/* Bóng đèn vàng treo dưới mái, tự sáng ấm áp ban đêm (emissive, không tốn đèn thật) */}
+      {lampXs.map((lx) => (
+        <mesh key={lx} position={[lx, H - 0.25, frontZ - 0.12]}>
+          <sphereGeometry args={[0.075, 10, 8]} />
+          <meshStandardMaterial color="#fff4d6" emissive="#ffc86e" emissiveIntensity={0.2 + k * 4.5} roughness={0.25} />
+        </mesh>
+      ))}
+      {/* Xe đang chọn đậu song song rào, đầu hướng về phía cổng Ra Phố (+X) */}
+      {vehicle && (
+        <group position={[0, 0.065, 0.05]} rotation-y={Math.PI / 2}>
+          <VehicleMesh kind={vehicle} />
+        </group>
+      )}
+    </group>
+  );
+});

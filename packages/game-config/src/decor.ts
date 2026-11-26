@@ -3,13 +3,21 @@
 // Chỉ đặt trong các vùng cỏ trống bên dưới (né ruộng, nhà, ao, chuồng, lối đi); server kiểm trong vùng + không chồng.
 // =============================================================
 
+export type DecorVisual =
+  | { kind: "glb"; path: string; rotY?: number; post?: boolean }
+  | { kind: "tree"; tree: "kumquat" }
+  | { kind: "stool" }
+  | { kind: "teaSet" };
+
 export interface DecorItem {
   name: string;
   /** Số ô chiếm theo trục x, z khi chưa xoay. */
   w: number;
   d: number;
-  /** Màu khối giữ chỗ tới khi có mô hình 3D thật. */
+  /** Màu khung xem trước khi đang chọn chỗ đặt. */
   color: string;
+  /** Nguồn dựng hình 3D trong vườn. */
+  visual?: DecorVisual;
 }
 
 export const DECOR_CONFIG = {
@@ -24,12 +32,48 @@ export const DECOR_CONFIG = {
   ] as [number, number, number, number][],
   maxPlaced: 30,
   items: {
-    decor_xe_phuong_hoang: { name: "Xe Đạp Phượng Hoàng", w: 2, d: 1, color: "#2f5d8a" },
-    decor_chau_bo_ket: { name: "Chậu Bồ Kết", w: 1, d: 1, color: "#5c8a3a" },
-    decor_ghe_cau_go: { name: "Ghế Câu Gỗ", w: 1, d: 1, color: "#8a5a32" },
-    decor_bo_am_tra: { name: "Bộ Ấm Trà Đất", w: 1, d: 1, color: "#a0522d" },
-    decor_den_long_giay: { name: "Đèn Lồng Giấy", w: 1, d: 1, color: "#d64541" },
-    decor_nha_go_cho: { name: "Nhà Gỗ Cho Chó", w: 2, d: 1, color: "#9c6b3c" },
+    decor_xe_phuong_hoang: {
+      name: "Xe Đạp Phượng Hoàng",
+      w: 2,
+      d: 1,
+      color: "#2f5d8a",
+      visual: { kind: "glb", path: "/models/vehicles/bicycle.glb", rotY: Math.PI / 2 },
+    },
+    decor_chau_bo_ket: {
+      name: "Chậu Bồ Kết",
+      w: 1,
+      d: 1,
+      color: "#5c8a3a",
+      visual: { kind: "tree", tree: "kumquat" },
+    },
+    decor_ghe_cau_go: {
+      name: "Ghế Câu Gỗ",
+      w: 1,
+      d: 1,
+      color: "#8a5a32",
+      visual: { kind: "stool" },
+    },
+    decor_bo_am_tra: {
+      name: "Bộ Ấm Trà Đất",
+      w: 1,
+      d: 1,
+      color: "#a0522d",
+      visual: { kind: "teaSet" },
+    },
+    decor_den_long_giay: {
+      name: "Đèn Lồng Giấy",
+      w: 1,
+      d: 1,
+      color: "#d64541",
+      visual: { kind: "glb", path: "/models/polyfork/paper-lantern.glb", post: true },
+    },
+    decor_nha_go_cho: {
+      name: "Nhà Gỗ Cho Chó",
+      w: 2,
+      d: 1,
+      color: "#9c6b3c",
+      visual: { kind: "glb", path: "/models/polyfork/backyard-doghouse.glb" },
+    },
   } as Record<string, DecorItem>,
 };
 

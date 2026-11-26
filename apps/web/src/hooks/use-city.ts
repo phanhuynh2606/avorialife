@@ -27,7 +27,6 @@ type Input = {
   bridge: Bridge;
   profile: Profile | null;
   guest: boolean;
-  sceneReady: boolean;
   /** Server báo người chơi đang ở phố (lấy từ v1/characters/me). */
   serverInCityRef: MutableRefObject<boolean>;
   closeModals(): void;
@@ -41,7 +40,7 @@ type Input = {
  * Client realtime tạo 1 lần cho cả trang; callback của trang đọc qua ref nên không phải tạo lại kết nối.
  */
 export function useCity(input: Input) {
-  const { bridge, profile, guest, sceneReady, serverInCityRef } = input;
+  const { bridge, profile, guest, serverInCityRef } = input;
   const cb = useRef(input);
   cb.current = input;
 
@@ -120,10 +119,10 @@ export function useCity(input: Input) {
     realtimeRef.current?.joinZone();
   }, []);
 
-  // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố.
+  // Tự động vào lại phố sau khi F5/reload hoặc đổi máy nếu người chơi đang ở phố (không chờ cảnh vườn dựng xong).
   const restoredRef = useRef(false);
   useEffect(() => {
-    if (restoredRef.current || !profile || guest || !sceneReady) return;
+    if (restoredRef.current || !profile || guest) return;
     restoredRef.current = true;
     let tabCity = false;
     try { tabCity = sessionStorage.getItem(PLACE_KEY) === "city"; } catch { /* storage bị chặn: bỏ qua */ }
@@ -132,7 +131,7 @@ export function useCity(input: Input) {
       realtimeRef.current?.joinZone();
     }
     setPlaceKnown(true);
-  }, [profile, guest, sceneReady, serverInCityRef]);
+  }, [profile, guest, serverInCityRef]);
 
   useEffect(() => {
     const isSelf = (id: string, name?: string) => {
