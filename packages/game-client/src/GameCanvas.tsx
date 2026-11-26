@@ -19,6 +19,7 @@ import { City } from "./city";
 import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
+import { GarageShed } from "./garage-shed";
 import { INTERIORS, HANG_HANH, type VehicleCode } from "@avoria/game-config";
 import type { CharacterLook } from "@avoria/contracts";
 import {
@@ -73,11 +74,24 @@ export function rendererInfo(gl: THREE.WebGPURenderer) {
   };
 }
 
-function Report({ bridge }: { bridge: GameBridge }) {
+function Report({
+  bridge,
+  warmupKey,
+  warmupInfo,
+}: {
+  bridge: GameBridge;
+  warmupKey: number;
+  warmupInfo: { label: string; description: string };
+}) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const frames = useRef(0);
+  const readySent = useRef(false);
+  const waitFrames = useRef(0);
+  const onWarmed = useRef<(() => void) | null>(null);
+
   useEffect(() => {
-    bridge.emit({ type: "ready", ...rendererInfo(gl) });
     const id = setInterval(() => {
       bridge.emit({
         type: "fps",
@@ -89,7 +103,67 @@ function Report({ bridge }: { bridge: GameBridge }) {
     }, 1000);
     return () => clearInterval(id);
   }, [gl, bridge]);
-  useFrame(() => void frames.current++);
+
+  // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen để lúc mở cảnh không khựng
+  useEffect(() => {
+    let cancelled = false;
+    const isSwitch = warmupKey > 0;
+    const finish = () => {
+      if (cancelled) return;
+      onWarmed.current = null;
+      if (!readySent.current) {
+        readySent.current = true;
+        bridge.emit({ type: "ready", ...rendererInfo(gl) });
+      }
+      bridge.emit({ type: "sceneLoading", active: false });
+    };
+    const safety = setTimeout(finish, 2500);
+    const run = async () => {
+      if (isSwitch) {
+        bridge.emit({
+          type: "sceneLoading",
+          active: true,
+          label: warmupInfo.label,
+          description: warmupInfo.description,
+          progress: 65,
+        });
+      }
+      try {
+        if (typeof gl.compileAsync === "function") await gl.compileAsync(scene, camera);
+      } catch {
+        // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
+      }
+      if (cancelled) return;
+      if (isSwitch) {
+        bridge.emit({
+          type: "sceneLoading",
+          active: true,
+          label: warmupInfo.label,
+          description: warmupInfo.description,
+          progress: 92,
+        });
+      }
+      waitFrames.current = 4;
+      onWarmed.current = () => {
+        clearTimeout(safety);
+        finish();
+      };
+    };
+    void run();
+    return () => {
+      cancelled = true;
+      clearTimeout(safety);
+      onWarmed.current = null;
+    };
+  }, [gl, scene, camera, bridge, warmupKey, warmupInfo]);
+
+  useFrame(() => {
+    frames.current++;
+    if (waitFrames.current > 0) {
+      waitFrames.current--;
+      if (waitFrames.current === 0) onWarmed.current?.();
+    }
+  });
   return null;
 }
 
@@ -115,9 +189,15 @@ function treeProgress(
 const FarmLayer = memo(function FarmLayer({
   bridge,
   houseLevel,
+  quality,
+  night,
+  castShadow,
 }: {
   bridge: GameBridge;
   houseLevel: 1 | 2 | 3;
+  quality: Quality;
+  night: number;
+  castShadow: boolean;
 }) {
   const [farm, setFarm] = useState<{
     plots: FarmPlotView[];
@@ -135,10 +215,10 @@ const FarmLayer = memo(function FarmLayer({
   );
   const skew = farm?.skew ?? 0;
   const unlocked = farm?.unlocked;
-  // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô: giữ nguyên phần tử để React không đi lại cả cây con
+  // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô hoặc đổi mức đồ họa
   const yard = useMemo(
-    () => <Yard houseLevel={houseLevel} unlocked={unlocked} />,
-    [houseLevel, unlocked],
+    () => <Yard houseLevel={houseLevel} unlocked={unlocked} quality={quality} />,
+    [houseLevel, unlocked, quality],
   );
   const clock = useCallback(() => Date.now() + skew, [skew]);
   const openTree = useCallback(
@@ -159,7 +239,7 @@ const FarmLayer = memo(function FarmLayer({
           clock={clock}
         />
       )}
-      <DecorLayer bridge={bridge} />
+      <DecorLayer bridge={bridge} castShadow={castShadow} night={night} />
       {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
       <group onClick={openTree}>
         <Tree
@@ -252,6 +332,7 @@ function Sun({
 export const GameCanvas = memo(function GameCanvas({
   bridge,
   forceWebGL = false,
+  initialQuality = "Trung",
   character,
   houseLevel = 1,
   place = "farm",
@@ -259,6 +340,7 @@ export const GameCanvas = memo(function GameCanvas({
   interiorRoom = 1,
   citySpawn,
   vehicle,
+  hasCar = false,
   fuelM,
   autoRide,
   guardDog,
@@ -268,6 +350,8 @@ export const GameCanvas = memo(function GameCanvas({
   topDown = false,
 }: {
   bridge: GameBridge;
+  /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
+  initialQuality?: Quality;
   /** Dừng vòng render (vd đang mở bàn minigame 3D) để không chạy song song 2 cảnh 3D trên máy yếu. */
   paused?: boolean;
   /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
@@ -286,6 +370,8 @@ export const GameCanvas = memo(function GameCanvas({
   citySpawn?: { x: number; y: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
   vehicle?: VehicleCode | null;
+  /** Người chơi đã sở hữu ít nhất 1 ô tô → lán xe ở vườn tự mở rộng. */
+  hasCar?: boolean;
   fuelM?: number;
   autoRide?: boolean;
   guardDog?: { owned: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
@@ -298,18 +384,50 @@ export const GameCanvas = memo(function GameCanvas({
   useEffect(() => {
     if (place === "city") setWasCity(true);
   }, [place]);
-  const [quality, setQuality] = useState<Quality>("Trung");
+  const [quality, setQuality] = useState<Quality>(initialQuality);
+  const qualityRef = useRef<Quality>(initialQuality);
+  const [warmup, setWarmup] = useState({ key: 0, label: "Đang tải cảnh…", description: "" });
+  const prevSceneKey = useRef(`${place}:${interior ?? ""}`);
+  // Đổi khu vực lớn (vườn ↔ phố ↔ trong nhà): kích hoạt warm-up phía sau LoadingScreen để không giật khung hình đầu
+  useEffect(() => {
+    const next = `${place}:${interior ?? ""}`;
+    if (next === prevSceneKey.current) return;
+    prevSceneKey.current = next;
+    const label = place === "city" ? "Đang vào phố…" : place === "farm" ? "Đang về vườn…" : "Đang chuyển khu vực…";
+    const description = "Đang nạp mô hình & biên dịch đồ họa 3D…";
+    bridge.emit({ type: "sceneLoading", active: true, label, description, progress: 35 });
+    setWarmup((w) => ({ key: w.key + 1, label, description }));
+  }, [place, interior, bridge]);
   const [cam, setCam] = useState({ speed: 1, invertY: false });
   const [hour, setHour] = useState(vnHour);
-  // Vườn từ server; skew = giờ server − giờ máy lúc nhận, để tiến độ lớn theo giờ server
-  useEffect(
-    () =>
-      bridge.onCommand((cmd) => {
-        if (cmd.type === "setQuality") setQuality(cmd.quality);
-        if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
-      }),
-    [bridge],
-  );
+  // Khi đổi mức đồ họa: bật LoadingScreen trước 2 frame để trình duyệt kịp vẽ rồi mới đổi state & biên dịch shader
+  useEffect(() => {
+    let raf1 = 0,
+      raf2 = 0;
+    const unsub = bridge.onCommand((cmd) => {
+      if (cmd.type === "setQuality") {
+        if (cmd.quality === qualityRef.current) return;
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+        const label = "Đang đổi đồ họa…";
+        const description = `Áp dụng chế độ ${cmd.quality}`;
+        bridge.emit({ type: "sceneLoading", active: true, label, description, progress: 25 });
+        raf1 = requestAnimationFrame(() => {
+          raf2 = requestAnimationFrame(() => {
+            qualityRef.current = cmd.quality;
+            setQuality(cmd.quality);
+            setWarmup((w) => ({ key: w.key + 1, label, description }));
+          });
+        });
+      }
+      if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      unsub();
+    };
+  }, [bridge]);
   // Ánh sáng đi theo giờ thật, cập nhật mỗi phút
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
@@ -393,9 +511,9 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : (
         <>
-          <FarmLayer bridge={bridge} houseLevel={houseLevel} />
+          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} />
           <MSurroundings night={night} />
-          <MLamps night={night} />
+          <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
           <MPond bridge={bridge} reflect={quality === "Cao"} night={night} />
           <MHouse position={FARM.house} level={houseLevel} />
           <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
@@ -403,6 +521,7 @@ export const GameCanvas = memo(function GameCanvas({
           {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
           <Well bridge={bridge} position={FARM.well} />
           <Bathhouse bridge={bridge} position={FARM.bath} />
+          <GarageShed bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
           <MPlayer
@@ -428,8 +547,8 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
-      {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : <Post aoOn={Q.ao} grade={Q.grade} />}
-      <Report bridge={bridge} />
+      {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />}
+      <Report bridge={bridge} warmupKey={warmup.key} warmupInfo={warmup} />
     </Canvas>
   );
 });

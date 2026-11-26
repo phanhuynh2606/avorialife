@@ -8,8 +8,9 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
+import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
+import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
@@ -43,6 +44,7 @@ import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/Stor
 import { UnlockCard } from "../../components/UnlockCard";
 import { MailPanel } from "../../components/MailPanel";
 import { api, ApiError, hasSession, logout, refreshSession, setReconnectListener } from "../../lib/api";
+import { loadSettings } from "../../lib/settings";
 import type { CharacterLook } from "@avoria/contracts";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
@@ -93,6 +95,8 @@ export default function PlayPage() {
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [sceneLoading, setSceneLoading] = useState<{ label?: string; description?: string; progress?: number } | null>(null);
+  const initialQuality = useMemo(() => loadSettings().quality, []);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
@@ -105,6 +109,8 @@ export default function PlayPage() {
   const [mgSpot, setMgSpot] = useState<TableSpot | undefined>();
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [vehicleState, setVehicleState] = useState<VehicleState>({ active: null, vehicles: [] });
+  const [garageOpen, setGarageOpen] = useState(false);
+  const [autoRideCity, setAutoRideCity] = useState(false);
   const [rideSpeed, setRideSpeed] = useState(0);
   const [ridePushing, setRidePushing] = useState(false);
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
@@ -251,7 +257,7 @@ export default function PlayPage() {
   const closeModals = useCallback(() => {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
-    setKitchenOpen(false); setMarketOpen(false);
+    setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
@@ -271,7 +277,7 @@ export default function PlayPage() {
     place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
-    bridge, profile, guest, sceneReady, serverInCityRef, closeModals,
+    bridge, profile, guest, serverInCityRef, closeModals,
     onToast: setToast,
     onVehicleFuel: (ev) => setVehicleState((prev) => ({
       ...prev,
@@ -325,6 +331,10 @@ export default function PlayPage() {
 
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
+    if (event.type === "sceneLoading") {
+      setSceneLoading(event.active ? { label: event.label, description: event.description, progress: event.progress } : null);
+      return;
+    }
     if (event.type === "walkDone") {
       const run = walkRuns.current.get(event.id);
       walkRuns.current.delete(event.id);
@@ -414,6 +424,11 @@ export default function PlayPage() {
       closeModals();
       setVetOpen("farm");
     }
+    if (event.type === "openGarage") {
+      if (visitingRef.current) return setToast("Lán xe nhà bạn bè");
+      closeModals();
+      setGarageOpen(true);
+    }
     if (event.type === "openNpc") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
@@ -441,6 +456,11 @@ export default function PlayPage() {
     : kennelVisible ? { owned: dogOwned, fedUntil, clockOffset } : undefined,
     [visiting, visitDog, kennelVisible, dogOwned, fedUntil, clockOffset]);
 
+  // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
+  // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.
+  const canvasMountedRef = useRef(false);
+  if (guest || (placeKnown && place !== "toCity")) canvasMountedRef.current = true;
+
   return (
     <main
       style={{
@@ -453,22 +473,27 @@ export default function PlayPage() {
       <div className={`scene-fade${sceneFade ? " is-on" : ""}`} aria-hidden={!sceneFade}>
         <span>{sceneFade}</span>
       </div>
-      <GameCanvas
-        bridge={bridge}
-        place={place === "city" ? (interior ? "interior" : "city") : "farm"}
-        interior={interior}
-        interiorRoom={interiorRoom}
-        citySpawn={citySpawn}
-        // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
-        vehicle={activeCharging > 0 ? null : vehicleState.active}
-        fuelM={activeVehicle?.fuelM}
-        guardDog={guardDog}
-        dirty={!!profile?.dirty}
-        character={look ?? undefined}
-        houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
-        selfPlayerId={profile?.id}
-        paused={paused3d}
-      />
+      {canvasMountedRef.current && (
+        <GameCanvas
+          bridge={bridge}
+          initialQuality={initialQuality}
+          place={place === "city" ? (interior ? "interior" : "city") : "farm"}
+          interior={interior}
+          interiorRoom={interiorRoom}
+          citySpawn={citySpawn}
+          // Xe đang cắm sạc: coi như chưa có xe để nhân vật tự xuống xe
+          vehicle={activeCharging > 0 ? null : vehicleState.active}
+          hasCar={vehicleState.vehicles.some((v) => VEHICLES[v.kind]?.kind === "car")}
+          fuelM={activeVehicle?.fuelM}
+          autoRide={autoRideCity}
+          guardDog={guardDog}
+          dirty={!!profile?.dirty}
+          character={look ?? undefined}
+          houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
+          selfPlayerId={profile?.id}
+          paused={paused3d}
+        />
+      )}
       {place === "city" && (
         <VehicleGauge
           speed={rideSpeed}
@@ -659,6 +684,21 @@ export default function PlayPage() {
           onChanged={() => void refreshAll().catch(() => undefined)} onError={setToast} />,
         document.body,
       )}
+      {garageOpen && createPortal(
+        <GaragePanel
+          state={vehicleState}
+          inCity={place === "city"}
+          onChanged={setVehicleState}
+          onDriveToCity={() => {
+            if (!profile) return setToast("Đăng nhập để ra phố gặp mọi người");
+            setAutoRideCity(true);
+            joinCity();
+          }}
+          onClose={() => setGarageOpen(false)}
+          onToast={setToast}
+        />,
+        document.body,
+      )}
       {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {vetOpen && createPortal(
@@ -670,6 +710,7 @@ export default function PlayPage() {
           onOpenApp={(app: PhoneApp) => {
             setPhoneOpen(false);
             if (app === "home") setHomeOpen(true);
+            else if (app === "garage") setGarageOpen(true);
             else if (app === "seeds") setNpc("sau");
             else if (app === "sell") setNpc("tin");
             else if (app === "orders") setOrdersOpen(true);
@@ -780,16 +821,37 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
         </div>
       )}
-      {/* màn chờ tới khi có hồ sơ người chơi và cảnh 3D đã dựng xong (sự kiện ready), hoặc đang ra phố */}
+      {/* màn chờ tới khi có hồ sơ + dữ liệu nông trại + cảnh 3D warm-up xong, hoặc đang ra phố / đổi đồ họa */}
       {place === "toCity" ? (
         <LoadingScreen
           label="Đang ra phố…"
+          description="Đang kết nối khu phố chung"
           error={cityErr}
           onRetry={joinCity}
           onBack={leaveCity}
         />
+      ) : sceneLoading ? (
+        <LoadingScreen
+          label={sceneLoading.label ?? "Đang tối ưu cảnh…"}
+          description={sceneLoading.description}
+          progress={sceneLoading.progress}
+        />
       ) : (
-        (!sceneReady || (!profile && !guest) || (!!profile && !guest && !placeKnown)) && <LoadingScreen error={error} onRetry={load} />
+        (!sceneReady || (!profile && !guest) || (!!profile && !guest && (!placeKnown || (place === "farm" && !farm)))) && (
+          <LoadingScreen
+            label="Đang vào vườn…"
+            description={
+              !profile && !guest
+                ? "Đang tải hồ sơ người chơi…"
+                : !farm && !guest && place === "farm"
+                  ? "Đang tải dữ liệu nông trại…"
+                  : "Đang nạp mô hình & tối ưu đồ họa 3D…"
+            }
+            progress={!profile && !guest ? 25 : !farm && !guest && place === "farm" ? 55 : 85}
+            error={error}
+            onRetry={load}
+          />
+        )
       )}
     </main>
   );

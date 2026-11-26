@@ -12,25 +12,53 @@ const TIPS = [
   "Bấm E khi đứng gần ô đất hoặc NPC để thao tác nhanh.",
 ];
 
-/** Màn chờ vào vườn/phố kiểu web game: trời xanh, đồi cỏ, logo Avoria Life nảy nhẹ, thanh gỗ chạy hạt, mẹo chơi. */
+export interface LoadingAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface LoadingScreenProps {
+  /** Dòng trạng thái chính trên thanh tiến độ. */
+  label?: string;
+  /** Mô tả ngắn dưới ảnh/logo (tên khu vực, bước đang nạp…). */
+  description?: string;
+  /** Ảnh minh hoạ/logo tuỳ chỉnh; mặc định logo Avoria Life. */
+  image?: string;
+  imageAlt?: string;
+  /** Tiến độ 0–100; bỏ trống = thanh sọc chạy liên tục. */
+  progress?: number;
+  /** Mẹo xoay vòng riêng cho màn này; truyền [] để ẩn mẹo. */
+  tips?: readonly string[];
+  /** Nút hành động tuỳ chọn trong lúc đang nạp (vd. Quay lại, Huỷ). */
+  action?: LoadingAction;
+  error?: string | null;
+  onRetry?: () => void;
+  onBack?: () => void;
+  backLabel?: string;
+}
+
+/** Màn chờ chuyển cảnh dùng chung (vào vườn, ra phố, đổi đồ họa…), hỗ trợ tuỳ biến ảnh, chữ, mô tả, tiến độ và nút bấm. */
 export function LoadingScreen({
   error,
   onRetry,
   onBack,
   backLabel = "Về vườn",
   label = "Đang vào vườn…",
-}: {
-  error?: string | null;
-  onRetry?: () => void;
-  onBack?: () => void;
-  backLabel?: string;
-  label?: string;
-}) {
+  description,
+  image = "/brand/official.webp",
+  imageAlt = "Avoria Life",
+  progress,
+  tips = TIPS,
+  action,
+}: LoadingScreenProps) {
   const [tip, setTip] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 3500);
+    if (tips.length <= 1) return;
+    const id = setInterval(() => setTip((t) => (t + 1) % tips.length), 3500);
     return () => clearInterval(id);
-  }, []);
+  }, [tips.length]);
+  const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
+  const isCustomImg = image !== "/brand/official.webp";
   return (
     <div className="ls" role="status" aria-live="polite">
       <div className="ls-cloud c1" />
@@ -40,7 +68,8 @@ export function LoadingScreen({
       <div className="ls-hill front" />
       <div className="ls-body">
         {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
-        <img className="ls-logo" src="/brand/official.webp" alt="Avoria Life" />
+        <img className={isCustomImg ? "ls-img" : "ls-logo"} src={image} alt={imageAlt} />
+        {description && <p className="ls-desc">{description}</p>}
         {error ? (
           <div className="ls-err">
             <span className="ls-err-msg">
@@ -62,13 +91,20 @@ export function LoadingScreen({
         ) : (
           <>
             <div className="ls-bar">
-              <i />
-              <span>{label}</span>
+              <i style={pct === undefined ? undefined : { width: `${pct}%`, right: "auto", transition: "width 0.2s ease-out" }} />
+              <span>{pct === undefined ? label : `${label} (${pct}%)`}</span>
             </div>
-            <p className="ls-tip" key={tip}>
-              <GiLightBulb aria-hidden />
-              <span>{TIPS[tip]}</span>
-            </p>
+            {tips.length > 0 && (
+              <p className="ls-tip" key={tip % tips.length}>
+                <GiLightBulb aria-hidden />
+                <span>{tips[tip % tips.length]}</span>
+              </p>
+            )}
+            {action && (
+              <button type="button" className="gp-big ls-act" onClick={action.onClick}>
+                {action.label}
+              </button>
+            )}
           </>
         )}
       </div>
