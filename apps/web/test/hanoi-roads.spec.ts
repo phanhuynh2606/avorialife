@@ -300,36 +300,92 @@ describe("Hanoi road surfaces", () => {
     }
   });
 
-  it("opens both Tràng Thi courtyard coordinates and lines the connection with facing houses", () => {
+  it("implements approved Tràng Thi T1 layout (removed #1302, straightened -20005, 201 m² courtyard, L-row houses)", () => {
+    // Thay thế các assertion tọa độ cũ (-150,227 / -176.7,240.3 / moved 1302) theo phương án T1 chủ dự án đã duyệt.
     const map = planHanoiPreview(city);
     const court = map.roads.find(({ id }) => id === -20005)!;
-    const walk = createHanoiWalk(
-      map.buildings,
-      map.water,
-      map.plots,
-      map.bounds,
-    );
+    const spur = map.roads.find(({ id }) => id === -20006)!;
+    const walk = createPreviewWalk(map);
     const surface = indexHanoiStreets(map.roads);
-    expect(surface({ x: -150, y: 227 })).toBe("footway");
-    expect(surface({ x: -176.7, y: 240.3 })).toBe("footway");
-    for (const [i, end] of court.line.slice(1).entries()) {
-      expect(walk.clear(court.line[i]!, end)).toBe(true);
+    expect(court).toBeDefined();
+    expect(spur).toBeDefined();
+    expect(spur.kind).toBe("ngach");
+    expect(surface({ x: -165.0, y: 227.4 })).toBe("footway");
+    expect(surface({ x: -168.06, y: 237.66 })).toBe("footway");
+    for (const lane of [court, spur]) {
+      for (const [i, end] of lane.line.slice(1).entries()) {
+        expect(walk.clear(lane.line[i]!, end), `lane ${lane.id}:${i}`).toBe(true);
+      }
     }
-    const otherRoads = map.roads.filter(({ id }) => id !== court.id);
-    for (const point of [court.line[0]!, court.line.at(-1)!]) {
-      expect(
-        otherRoads.some(({ line }) => distanceToRoad(point, line) <= 0.07),
-      ).toBe(true);
-    }
-    expect(map.buildings.find(({ id }) => id === 1302)?.outline).toEqual(
-      hanoiAccess.moved[1302],
-    );
+    const ngo7 = map.roads.find(({ id }) => id === 766)!;
+    const westLane = map.roads.find(({ id }) => id === -21009)!;
+    expect(distanceToRoad(court.line[0]!, ngo7.line)).toBeLessThan(0.07);
+    expect(distanceToRoad(court.line.at(-1)!, westLane.line)).toBeLessThan(0.07);
+    expect(distanceToRoad(spur.line[0]!, court.line)).toBeLessThan(0.07);
+    expect(map.buildings.some(({ id }) => id === 1302)).toBe(false);
     expect(hanoiAccess.courtHouses).toHaveLength(4);
     for (const { id } of hanoiAccess.courtHouses) {
       const [door, lane] = hanoiAccess.fronts[id]!.approach;
-      expect(distanceToRoad(lane!, court.line)).toBeLessThan(0.03);
-      expect(walk.clear(door!, lane!)).toBe(true);
+      expect(distanceToRoad(lane!, spur.line)).toBeLessThan(0.03);
+      expect(walk.clear(door!, lane!), `court house ${id}`).toBe(true);
     }
+    const ringArea = (ring: HanoiPoint[]) =>
+      Math.abs(ring.slice(1).reduce((s, p, i) => s + ring[i]!.x * p.y - p.x * ring[i]!.y, 0)) / 2;
+    const inRing = (pt: HanoiPoint, ring: HanoiPoint[]) => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i]!, b = ring[j]!;
+        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    };
+    const ttCourtSurface = hanoiAccess.courts.find((c) => inRing({ x: -168.5, y: 234.0 }, c.outline));
+    expect(ttCourtSurface).toBeDefined();
+    expect(ringArea(ttCourtSurface!.outline)).toBeGreaterThanOrEqual(190);
+  });
+
+  it("implements approved North block B2 layout (kept -23015/-27026, protected #214/#212, elbow courtyard)", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const through = map.roads.find(({ id }) => id === -23015)!;
+    const stub = map.roads.find(({ id }) => id === -27026)!;
+    expect(through).toBeDefined();
+    expect(stub).toBeDefined();
+    for (const lane of [through, stub]) {
+      for (const [i, end] of lane.line.slice(1).entries()) {
+        expect(walk.clear(lane.line[i]!, end), `north lane ${lane.id}:${i}`).toBe(true);
+      }
+    }
+    for (const protectedId of [212, 214]) {
+      const rawBuilding = city.buildings.find(({ id }) => id === protectedId)!;
+      const plannedBuilding = map.buildings.find(({ id }) => id === protectedId)!;
+      expect(plannedBuilding.outline).toEqual(rawBuilding.outline);
+    }
+    for (const id of [-24039, -24038, -24037, -24036]) {
+      const entry = hanoiAccess.fronts[id]!;
+      expect(entry, `north house ${id}`).toBeDefined();
+      expect(walk.clear(entry.approach[0]!, entry.approach[1]!)).toBe(true);
+    }
+    const rear213 = hanoiAccess.rearFronts[213]!;
+    expect(rear213).toBeDefined();
+    expect(walk.clear(rear213.approach[0]!, rear213.approach[1]!)).toBe(true);
+    const ringArea = (ring: HanoiPoint[]) =>
+      Math.abs(ring.slice(1).reduce((s, p, i) => s + ring[i]!.x * p.y - p.x * ring[i]!.y, 0)) / 2;
+    const inRing = (pt: HanoiPoint, ring: HanoiPoint[]) => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i]!, b = ring[j]!;
+        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    };
+    const northCourtSurface = hanoiAccess.courts.find((c) => inRing({ x: -2.0, y: -493.0 }, c.outline));
+    expect(northCourtSurface).toBeDefined();
+    expect(ringArea(northCourtSurface!.outline)).toBeGreaterThanOrEqual(100);
   });
 
   it("opens both enclosed Lò Sũ blocks to the street network", () => {

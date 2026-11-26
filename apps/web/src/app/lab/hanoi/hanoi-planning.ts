@@ -18,6 +18,7 @@ interface HanoiAccess {
   extensions: Partial<Record<number, HanoiPoint[]>>;
   trangThiBranch: HanoiPoint[];
   trangThiCourt: HanoiPoint[];
+  trangThiCourtSpur: HanoiPoint[];
   moved: Partial<Record<number, HanoiPoint[]>>;
   courtHouses: HanoiMap["buildings"];
   mouthLinks: Partial<Record<number, HanoiPoint>>;
@@ -283,6 +284,12 @@ export function planHanoiPreview(map: HanoiMap): HanoiMap {
         kind: "ngo",
         name: "Ngõ xuyên sân Tràng Thi",
         line: hanoiAccess.trangThiCourt,
+      },
+      {
+        id: -20006,
+        kind: "ngach",
+        name: "Nhánh sân Tràng Thi",
+        line: hanoiAccess.trangThiCourtSpur,
       },
       {
         id: -26000,

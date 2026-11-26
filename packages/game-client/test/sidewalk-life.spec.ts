@@ -3,11 +3,13 @@ import {
   HANOI_SURFACE,
   HANOI_WALK,
   hanoiSurfaceAt,
+  indexHanoiStreets,
   isPedestrianPath,
   roadWidth,
 } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 import { frontFrame, houseStyle } from "../src/hanoi/hanoi-houses";
+import { planDistrictSigns } from "../src/hanoi/district-signs";
 import { planSidewalkLife } from "../src/hanoi/sidewalk-life";
 import { planStreetLife } from "../src/hanoi/street-life";
 
@@ -152,5 +154,74 @@ describe("planSidewalkLife", () => {
         }
       }
     }
+  });
+
+  it("keeps street-life props and lamps on sidewalks and clear of ngo/ngach mouths", () => {
+    // Bản đồ mô phỏng có thêm ngõ -23015 và gỡ 2 lô mở miệng #1049, #1115 như tại /lab/hanoi.
+    const plannedMap = {
+      ...HANOI_MAP,
+      buildings: HANOI_MAP.buildings.filter((b) => b.id !== 1049 && b.id !== 1115),
+      roads: [
+        ...HANOI_MAP.roads,
+        {
+          id: -23015,
+          kind: "ngo" as const,
+          line: [
+            { x: 25.57, y: -498.11 },
+            { x: -1.23, y: -491.18 },
+            { x: 1.28, y: -458.54 },
+            { x: 0.9, y: -453.56 },
+          ],
+        },
+      ],
+    };
+    const surface = indexHanoiStreets(plannedMap.roads);
+    const alleySegs = plannedMap.roads.flatMap((r) => {
+      if ((r.kind !== "ngo" && r.kind !== "ngach") || r.line.length < 2) return [];
+      const half = roadWidth(r.kind) / 2;
+      return r.line.slice(1).map((b, i) => ({ a: r.line[i]!, b, half }));
+    });
+    const distToAlley = (x: number, y: number) =>
+      Math.min(
+        ...alleySegs.map(({ a, b, half }) => {
+          const dx = b.x - a.x,
+            dy = b.y - a.y,
+            sq = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / sq));
+          return Math.hypot(x - a.x - dx * t, y - a.y - dy * t) - half;
+        }),
+      );
+
+    const street = planStreetLife(HANOI_SURFACE.sidewalk, plannedMap);
+    for (const lamp of street.lamps) {
+      expect(surface({ x: lamp.x, y: lamp.z })).toBe("sidewalk");
+      expect(distToAlley(lamp.x, lamp.z)).toBeGreaterThanOrEqual(0.45 - 1e-6);
+    }
+    for (const pole of street.poles) {
+      expect(surface({ x: pole.x, y: pole.z })).toBe("sidewalk");
+      expect(distToAlley(pole.x, pole.z)).toBeGreaterThanOrEqual(0.45 - 1e-6);
+    }
+    for (const table of street.tables) {
+      expect(surface({ x: table.x, y: table.z })).toBe("sidewalk");
+      expect(distToAlley(table.x, table.z)).toBeGreaterThanOrEqual(0.45 - 1e-6);
+    }
+    for (const stool of street.stools) {
+      expect(surface({ x: stool.x, y: stool.z })).toBe("sidewalk");
+      expect(distToAlley(stool.x, stool.z)).toBeGreaterThanOrEqual(0.3 - 1e-6);
+    }
+    // Đảm bảo cột đèn Phố Hàng Đào không biến mất mà đã dịch lên vỉa hè cạnh miệng ngõ (25.57, -498.11)
+    expect(
+      street.lamps.some(
+        (l) =>
+          Math.hypot(l.x - 25.57, l.z - -498.11) < 8 &&
+          surface({ x: l.x, y: l.z }) === "sidewalk" &&
+          distToAlley(l.x, l.z) >= 0.45 - 1e-6,
+      ),
+    ).toBe(true);
+    // Không còn biển hiệu lơ lửng của nhà #1049 đã mở miệng ngõ Hàng Gai
+    const signs = planDistrictSigns(plannedMap);
+    expect(
+      signs.every((s) => Math.hypot(s.x - 1.33, s.z - -460.2) > 2.0),
+    ).toBe(true);
   });
 });

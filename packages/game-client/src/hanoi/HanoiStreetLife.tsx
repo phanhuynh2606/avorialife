@@ -1,12 +1,13 @@
 // Vẽ đồ vật đường phố bằng InstancedMesh: mỗi loại 1 draw call dù hàng trăm món.
 import { useDispose } from "../hooks/use-dispose";
 import { useNearbyInstances } from "../hooks/use-nearby-instances";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_SURFACE } from "@avoria/game-config";
 import { planStreetLife, type Placement } from "./street-life";
+import { HanoiFlagMapContext } from "./street-flags";
 import { CHUNK } from "./ChunkedMesh";
 
 
@@ -140,7 +141,8 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
   lampLights?: number;
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
-  const L = useMemo(() => planStreetLife(HANOI_SURFACE.sidewalk), []);
+  const map = useContext(HanoiFlagMapContext);
+  const L = useMemo(() => planStreetLife(HANOI_SURFACE.sidewalk, map), [map]);
   const heads = useMemo(
     () =>
       L.lamps.map(

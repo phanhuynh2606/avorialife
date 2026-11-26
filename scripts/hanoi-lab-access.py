@@ -27,9 +27,17 @@ EXTENSIONS = {
     787: [(435.49, -383.63)],
 }
 TRANG_THI_BRANCH = [(-143.37, 221.31), (-173.95, 211.9)]
-TRANG_THI_COURT = [(-145.39, 227.88), (-151, 228), (-162, 228),
-                  (-176.7, 240.3), (-191.02, 226.98)]
-TRANG_THI_HOUSE_SHIFT = {1302: (-4.3, 3.8)}
+# Phương án T1 đã duyệt: nắn thẳng -20005 dọc mép Bắc sân chung Tràng Thi, thêm nhánh nội sân -20006.
+TRANG_THI_COURT = [(-146.91, 232.81), (-184.81, 221.5)]
+TRANG_THI_COURT_SPUR = [(-165.0, 227.41), (-168.06, 237.66), (-173.33, 236.09)]
+# Quyết định T1 chỉ áp dụng bỏ duy nhất lô #1302 tại ô Tràng Thi để mở cổ chai vào sân.
+TRANG_THI_REMOVED = {1302}
+TRANG_THI_HOUSE_SHIFT = {}
+# Hai mặt sân đã duyệt: sân lệch bên Tràng Thi (T1, 201,3 m²) và sân khuỷu Khu phía Bắc (B2, 114,8 m²).
+AUTHORED_COURTS = [
+    [(-178.37, 224.99), (-162.56, 229.7), (-166.05, 241.39), (-181.86, 236.68)],
+    [(-6.5, -498.5), (5.0, -498.5), (5.0, -487.5), (-6.5, -487.5)],
+]
 # Two enclosed blocks by Lò Sũ and Lý Thái Tổ need a street-facing entrance.
 LO_SU_LANES = [
     [(430.70, -347.92), (427.0, -293.0), (393.04, -284.05)],
@@ -38,11 +46,12 @@ LO_SU_LANES = [
 LO_SU_MOUTHS = {590, 796}
 # Parcels already displaced by the authored L? Lai and L? Th?i T? layouts.
 LAB_REPLACED = {412, 413, 806, 1031, 1093, 1985, 2894}
+# Dãy chữ L 4 căn (-22300..-22303) quay cửa vào sân chung Tràng Thi (phương án T1).
 TRANG_THI_HOUSE_LOTS = [
-    [(-167.64, 229.52), (-171.78, 232.99), (-176.08, 227.85), (-171.94, 224.38)],
-    [(-181.52, 239.17), (-185.47, 235.49), (-190.03, 240.39), (-186.08, 244.07)],
-    [(-167.56, 235.85), (-171.7, 239.31), (-167.4, 244.45), (-163.26, 240.99)],
-    [(-181.84, 232.17), (-185.79, 228.49), (-181.23, 223.59), (-177.28, 227.27)],
+    [(-162.34, 230.71), (-156.11, 232.57), (-157.68, 237.84), (-163.91, 235.98)],
+    [(-177.02, 238.64), (-171.75, 240.21), (-173.61, 246.44), (-178.88, 244.87)],
+    [(-163.99, 236.27), (-157.77, 238.13), (-159.34, 243.4), (-165.57, 241.54)],
+    [(-171.46, 240.3), (-166.19, 241.87), (-168.05, 248.1), (-173.32, 246.53)],
 ]
 
 
@@ -313,7 +322,9 @@ def generate(data):
     through_lanes = link_arms(arms, targets, fixed, hard, fill_tree, mouth_indices, city_area)
     lo_su_lanes = [LineString(coords) for coords in LO_SU_LANES]
     assert LO_SU_MOUTHS <= mouth_ids and not LO_SU_MOUTHS & protected_ids
-    added = fixed + through_lanes + [LineString(TRANG_THI_COURT)] + lo_su_lanes
+    trang_thi_spur = LineString(TRANG_THI_COURT_SPUR)
+    added = fixed + through_lanes + [LineString(TRANG_THI_COURT), trang_thi_spur] + lo_su_lanes
+    authored_court_polys = [Polygon(coords).buffer(0) for coords in AUTHORED_COURTS]
 
     # Measured courtyard between Ngõ 7 and the western through lane.
     moved = {}
@@ -337,9 +348,14 @@ def generate(data):
     doors = [list(fronts(house, footprint)) for house, footprint in zip(fills, fill_shapes)]
     cuts = set()
     for line in added:
-        cuts.update(fill_tree.query(line.buffer(LANE_RADIUS), predicate="intersects"))
-    cuts.update(i for i, house in enumerate(fills) if house["id"] in LO_SU_MOUTHS)
+        radius = WIDTHS["ngach"] / 2 + 0.25 if line == trang_thi_spur else LANE_RADIUS
+        cuts.update(fill_tree.query(line.buffer(radius), predicate="intersects"))
+    cuts.update(i for i, house in enumerate(fills) if house["id"] in LO_SU_MOUTHS | TRANG_THI_REMOVED)
     authored_ids = set(moved) | {house["id"] for house in court_houses}
+    court_house_ids = {house["id"] for house in court_houses}
+    # Trừ toàn bộ lô fill raw nằm trong diện tích sân chung Tràng Thi (trình tự A3: trừ sân trước khi xếp lô).
+    cuts.update(i for i in fill_tree.query(authored_court_polys[0], predicate="intersects")
+                if fills[i].get("fill") and fills[i]["id"] not in authored_ids)
     for i, house in enumerate(fills):
         if house["id"] not in authored_ids:
             continue
@@ -352,12 +368,16 @@ def generate(data):
 
     # Only retain infill whose frontage reaches a street or a lane connected to one.
     access = [lines[i] for i in sorted(connected)] + added
-    widths = [WIDTHS.get(roads[i]["kind"], 1.8) / 2 for i in sorted(connected)] + [1.5] * len(added)
+    widths = ([WIDTHS.get(roads[i]["kind"], 1.8) / 2 for i in sorted(connected)]
+              + [WIDTHS["ngach"] / 2 if line == trang_thi_spur else 1.5 for line in added])
     access_tree = STRtree(access)
     def find_access(i, obstructs):
         matches = []
+        only_spur = fills[i]["id"] in court_house_ids
         for front in doors[i]:
             for k in access_tree.query(front[1].buffer(10), predicate="intersects"):
+                if only_spur and access[k] != trang_thi_spur:
+                    continue
                 approach = reaches(front, access[k], widths[k] + 4)
                 if approach is None or len(clear_houses.query(approach, predicate="intersects")):
                     continue
@@ -405,14 +425,18 @@ def generate(data):
                              if i in cuts or (h.get("fill") and i not in retained)])
     road_clearances = [line.buffer(WIDTHS.get(road["kind"], 1.8) / 2 +
                       (0.4 if road["kind"] in FOOT else 2.65))
-                       for line, road in zip(lines, roads)] + [line.buffer(1.85) for line in added]
+                       for line, road in zip(lines, roads)] + [
+        line.buffer(WIDTHS["ngach"] / 2 + 0.35 if line == trang_thi_spur else 1.85) for line in added
+    ]
+    # Trừ đất sân đã duyệt tại Tràng Thi (T1) trước bước court_connections để không sinh ngõ tự động cắt qua sân.
+    court_search_land = landscape.difference(authored_court_polys[0])
     frontage_candidates = {
         i: fill_shapes[i] for i in sorted(occupied)
         if fills[i]["id"] not in authored_ids and (fills[i].get("fill") or i in mouth_indices)
     }
     targets = [lines[i] for i in sources] + added
     court_routes, cleared, audited = court_connections(
-        landscape, targets,
+        court_search_land, targets,
         [*protected, *(fill_shapes[i] for i in sorted(occupied) if i not in frontage_candidates)],
         frontage_candidates, city_area,
     )
@@ -425,9 +449,11 @@ def generate(data):
     court_lanes = [line for line, _ in court_routes]
     road_clearances.extend(line.buffer(width / 2 + 0.35) for line, width in court_routes)
     doors_reserved = [LineString(coordinates(entry["approach"])).buffer(0.38) for entry in retained.values()]
+    # Trừ sân Tràng Thi và khoảng mở Tây-Nam hướng ra ngõ Tây khỏi vùng đặt nhà tự động.
+    lot_clearances = [*road_clearances, authored_court_polys[0].buffer(6.0)]
     network_houses = []
     for i, (footprint, outline, approach) in enumerate(
-        frontage_lots(lo_su_lanes + court_lanes + through_lanes, landscape, occupied_land, road_clearances, doors_reserved)
+        frontage_lots(lo_su_lanes + court_lanes + through_lanes, landscape, occupied_land, lot_clearances, doors_reserved)
     ):
         house = {"id": -24000 - i, "outline": points(outline), "height": [6.2, 8.5, 6.6, 7.1][i % 4],
                  "fill": True}
@@ -602,7 +628,9 @@ def generate(data):
             b = (middle[0] + ux * half, middle[1] + uy * half)
         dx, dy = lane[0] - middle[0], lane[1] - middle[1]
         aprons.append(Polygon([a, b, (b[0] + dx, b[1] + dy), (a[0] + dx, a[1] + dy)]))
-    paving = unary_union(aprons).difference(unary_union([*occupied_land, *fill_shapes[len(doors):]]))
+    paving = unary_union([*aprons, *authored_court_polys]).difference(
+        unary_union([*occupied_land, *fill_shapes[len(doors):]])
+    )
     courts = [{"outline": points(p.exterior.coords), "holes": [points(r.coords) for r in p.interiors]}
               for p in getattr(paving, "geoms", [paving]) if p.geom_type == "Polygon" and p.area >= 1]
     setbacks = unary_union([streets, paving, *home_edges, *entrance_paths])
@@ -634,7 +662,8 @@ def generate(data):
             "networkHouses": network_houses,
             "extensions": {key: points(path) for key, path in EXTENSIONS.items()},
             "trangThiBranch": points(TRANG_THI_BRANCH),
-            "trangThiCourt": points(TRANG_THI_COURT), "moved": moved, "courtHouses": court_houses,
+            "trangThiCourt": points(TRANG_THI_COURT),
+            "trangThiCourtSpur": points(TRANG_THI_COURT_SPUR), "moved": moved, "courtHouses": court_houses,
             "fronts": {str(fills[i]["id"]): entry for i, entry in sorted(retained.items()) if fills[i]["id"] not in LAB_REPLACED}, "gardens": gardens,
             "mouths": sorted(LAB_REPLACED | {fills[i]["id"] for i in cuts if not fills[i].get("fill")})}
 

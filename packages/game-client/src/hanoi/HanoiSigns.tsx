@@ -1,7 +1,7 @@
 // Biển tên phố kiểu Hà Nội (xanh, chữ trắng) ở góc giao lộ + bia tên công trình biểu tượng.
 // Toàn bộ chữ vẽ vào 1 atlas canvas, mọi biển gộp 1 geometry → 1 draw call cho chữ, 1 cho cột/khung.
 import { useDispose } from "../hooks/use-dispose";
-import { memo, useMemo, useRef } from "react";
+import { memo, useContext, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -20,6 +20,7 @@ import {
   hanoiSurfaceAt,
   isPedestrianPath,
   roadWidth,
+  type HanoiMap,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
 import { isNhaOngLot } from "./hanoi-houses";
@@ -28,6 +29,7 @@ import { planDistrictSigns } from "./district-signs";
 import { TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { ALLEY_SIGN_RANGE, planHanoiAlleySigns } from "./alley-signs";
+import { HanoiFlagMapContext } from "./street-flags";
 
 /** Bảng tên công trình: tâm bảng 2,5 m trên vỉa hè, 2 chân cao 2,1 m chạm đất. */
 const PLAQUE = { center: 2.5, post: 2.1 } as const;
@@ -68,10 +70,10 @@ const SHOP_COLORS = [
   { bg: "#f6ecd2", fg: "#17685f" }, // kem chữ teal (biển hộp đèn showroom)
 ];
 
-export function planHanoiSigns(): Sign[] {
-  const out: Sign[] = planHanoiAlleySigns(HANOI_MAP.roads);
+export function planHanoiSigns(map: HanoiMap = HANOI_MAP): Sign[] {
+  const out: Sign[] = planHanoiAlleySigns(map.roads);
   const signed = new Set<number>();
-  const vehicleRoads = HANOI_MAP.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
+  const vehicleRoads = map.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const roads = vehicleRoads.filter((r) => r.name);
   const ends = new Map<string, { name: string; p: Point }[]>();
   const key = (p: Point) => `${Math.round(p.x / 3)}:${Math.round(p.y / 3)}`;
@@ -180,7 +182,7 @@ export function planHanoiSigns(): Sign[] {
       continue;
     }
     let best: { d: number; h: (typeof HANOI_MAP.buildings)[number] } | null = null;
-    for (const h of HANOI_MAP.buildings) {
+    for (const h of map.buildings) {
       // nhà ống dựng riêng không mang biển, trừ căn tiệm gội của chính POI này
       const ownSalon = svc.code === "tiem_goi_dau" && h.id === SALON_LOT_ID;
       if (h.front === undefined || (isNhaOngLot(h) && !ownSalon) || (svc.code === "tiem_goi_dau" && !ownSalon)) continue;
@@ -220,7 +222,7 @@ export function planHanoiSigns(): Sign[] {
       out.push({ text: "", x: (a.x + b.x) / 2 + nx * 1.2 + ux * (len / 2 - 0.4), z: (a.y + b.y) / 2 + ny * 1.2 + uy * (len / 2 - 0.4), y: 0, yaw: Math.atan2(nx, ny), w: 0, h: 0, plaque: false });
   }
   // biển tiệm theo khu (district-signs.ts): tên đúng nghề từng phố, biển dọc/ngang chồng nhau ở phố cổ, gọn ở phố Pháp
-  for (const d of planDistrictSigns())
+  for (const d of planDistrictSigns(map))
     out.push({ text: d.text, x: d.x, z: d.z, y: d.y, yaw: d.yaw, w: d.w, h: d.h, plaque: false, shop: true, bg: d.bg, fg: d.fg, vertical: d.vertical });
 
   // chữ biển bộ nhà ống img2threejs (khối biển trong mẫu chỉ là tấm màu trơn)
@@ -293,8 +295,9 @@ function cellUV(i: number, rows: number, u: number, v: number) {
 
 export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: number }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
+  const map = useContext(HanoiFlagMapContext);
   const built = useMemo(() => {
-    const signs = planHanoiSigns();
+    const signs = planHanoiSigns(map);
     const label = (s: Sign) =>
       (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
     const flags = signs.filter((s) => !s.text);
@@ -367,7 +370,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
       postsMaterial: new THREE.MeshStandardMaterial({ color: "#5d6168", roughness: 0.7 }),
       tex,
     };
-  }, []);
+  }, [map]);
   built.signsMaterial.emissiveIntensity = 0.12 + glow * 0.7;
   const alleyGroup = useRef<THREE.Group>(null);
   const localCamera = useMemo(() => new THREE.Vector3(), []);

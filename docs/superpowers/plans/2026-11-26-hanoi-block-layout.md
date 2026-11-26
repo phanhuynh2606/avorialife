@@ -6,6 +6,13 @@
 
 ## Bàn giao cho Antigravity — bắt đầu tại đây
 
+> **Tiến độ thực tế (cập nhật 2026-11-27):**
+> - **A0–A2:** Hoàn thành. PO đã phê duyệt **Tràng Thi = `T1`** (bỏ duy nhất `#1302`, nắn thẳng `-20005`, thêm nhánh nội sân `-20006`, dịch 4 căn chữ L `-22300..-22303` quanh sân `201,3 m²`), **Khu phía Bắc = `B2`** (giữ 2 miệng Hàng Gai & Hàng Đào, giữ nguyên `0 m` tim đường `-23015`/`-27026`, mở sân khuỷu `114,8 m²` phục vụ 5 căn) và **giữ nguyên 100% `#214`, `#212` cùng mọi khối `big` chưa xác minh**.
+> - **A3:** Hoàn thành trong code (11 file gồm cả bổ sung dọn/dịch prop miệng ngõ lên vỉa hè); generator deterministic (`SHA256` trùng 2 lần), `vitest` 132/132, `unittest` 5/5, `typecheck` 12/12, `game-client build` & `web build` pass.
+> - **A4:** Hoàn thành kiểm chứng hình học, bảo toàn dữ liệu, mặt bằng tắt mái, ảnh 3D `1050×700`, ảnh tầm mắt miệng ngõ và đi thử WASD liên tục cả 2 ô (**còn thiếu:** xuất file video WASD — hiện có ảnh nút rẽ + log tọa độ).
+> - **A5:** Đã lập [blocks.csv](../../handoff/2026-11-26-hanoi-block-layout/blocks.csv) (41 ô phố thật / 20 vùng 1A–5D) và [full-map-diff.svg](../../handoff/2026-11-26-hanoi-block-layout/full-map-diff.svg). **Còn lại:** (1) triển khai theo từng cụm ô cho phần đất `fill` hợp lệ của 39 ô còn lại + ảnh giữ nguyên cho các ô `kept_good`, (2) bảng đối chiếu riêng 16 đường `path` cảnh quan chưa nối mạng phố, (3) video WASD + ảnh đa dạng ô, (4) tối ưu ngân sách tam giác (`1,334M → ≤ 1,2M`, tầm mắt Tràng Thi `760k → ≤ 600k`) và bước hậu mặt bằng (chiều cao/mái/vật liệu).
+> - **Hồ sơ lưu trong repo:** [`docs/handoff/2026-11-26-hanoi-block-layout/README.md`](../../handoff/2026-11-26-hanoi-block-layout/README.md)
+
 **Lượt thực hiện đầu tiên chạy từ A0 đến A2.** Bàn giao hai phương án mặt bằng có tọa độ và ID để chủ dự án duyệt. A3–A5 là phần triển khai sau khi chủ dự án chọn mặt bằng. Nếu chủ dự án đã duyệt một bản cụ thể, ghi lại tên bản đó rồi chạy tiếp từ A3. Trạng thái đầu vào hiện tại là bản đề xuất.
 
 ### A0. Mở đúng workspace và lưu baseline của lần làm mới
@@ -140,10 +147,10 @@ Handoff cuối gồm bảng tổng số ô theo trạng thái, danh sách còn v
 
 ## 1. Chốt hiện trạng và quyền thay đổi
 
-- [ ] Kiểm tra Git và chụp lại trạng thái lab đang chạy, kể cả dữ liệu chưa commit. Dùng hiện trạng **sau lần sửa vừa rồi** làm mốc mới. Lưu bằng chứng đợt này ở thư mục riêng để còn đối chiếu được cả hai lần sửa.
-- [ ] Đọc spec trong `docs/superpowers/specs/2026-11-26-hanoi-ngo-quy-hoach-design.md`, Acceptance Criteria của chủ dự án và tài liệu Notion/ADR khi có quyền. Ghi rõ nguồn xác nhận cho từng ngoại lệ. Khi ranh sử dụng của khối OSM còn mơ hồ, khoanh vùng giữ nguyên và tiếp tục thiết kế phần đất xác định được.
-- [ ] Lập lớp bảo vệ gồm phố chính, đường một chiều, mặt nước, vườn đã có, landmark, GLB, lô dịch vụ, lối vào, hàng rào và vị trí NPC. Ghi ID cùng hình học trước sửa để kiểm tra tự động sau mỗi đợt.
-- [ ] Dùng 20 khu từ 1A đến 5D làm chỉ mục khảo sát. Bên trong từng khu, lần theo các phố bao quanh để xác định **ô phố thật**. Một ô nằm qua hai khu chỉ có một hồ sơ thiết kế. Ghi tên phố biên, tọa độ, camera, ID nhà và đường liên quan.
+- [x] Kiểm tra Git và chụp lại trạng thái lab đang chạy, kể cả dữ liệu chưa commit. Dùng hiện trạng **sau lần sửa vừa rồi** làm mốc mới. Lưu bằng chứng đợt này ở thư mục riêng để còn đối chiếu được cả hai lần sửa.
+- [x] Đọc spec trong `docs/superpowers/specs/2026-11-26-hanoi-ngo-quy-hoach-design.md`, Acceptance Criteria của chủ dự án và tài liệu Notion/ADR khi có quyền. Ghi rõ nguồn xác nhận cho từng ngoại lệ. Khi ranh sử dụng của khối OSM còn mơ hồ, khoanh vùng giữ nguyên và tiếp tục thiết kế phần đất xác định được.
+- [x] Lập lớp bảo vệ gồm phố chính, đường một chiều, mặt nước, vườn đã có, landmark, GLB, lô dịch vụ, lối vào, hàng rào và vị trí NPC. Ghi ID cùng hình học trước sửa để kiểm tra tự động sau mỗi đợt.
+- [ ] Dùng 20 khu từ 1A đến 5D làm chỉ mục khảo sát. Bên trong từng khu, lần theo các phố bao quanh để xác định **ô phố thật**. Một ô nằm qua hai khu chỉ có một hồ sơ thiết kế. Ghi tên phố biên, tọa độ, camera, ID nhà và đường liên quan. *(Đã lập bảng 41 ô trong `blocks.csv`; còn đối chiếu riêng 16 đường `path` cảnh quan chưa nối mạng phố và chụp camera riêng từng ô còn lại.)*
 
 **Đầu ra** là bản đồ nền cùng bảng mỗi ô thuộc một trong bốn nhóm: được phép sắp lại lô sinh tự động, giữ nguyên, cần xác minh ranh hoặc đã đủ chất lượng. Đối chiếu 217 footprint phía sau và 16 đường cảnh quan còn mở trong báo cáo trước theo danh sách ID. Số lượng đó là mốc rà soát, không phải chỉ tiêu mở thêm ngõ.
 
@@ -154,21 +161,21 @@ Handoff cuối gồm bảng tổng số ô theo trạng thái, danh sách còn v
 | Sân Tràng Thi, quanh X −165, Z 232 | Giữ miệng Ngõ 7. Từ phố đi qua đoạn hẹp rồi mở vào sân lệch bên. Xếp các lô dân cư có thể di chuyển thành hai cạnh chữ L, cửa quay vào sân. Kiểm tra lối đi tiếp đang được ngõ xuyên sân phục vụ. | Từ phố nhìn thấy hướng vào sân. Đứng trong sân nhận ra các cửa dùng chung sân. Phần giữa dành cho đi lại. Ghi cụ thể lô nào dịch, gộp vào sân hoặc giữ vị trí. |
 | Ô phía bắc, quanh X 2, Z −458 | Giữ nút giao và dãy nhà mặt phố. Tìm một miệng ngõ từ cạnh phố phù hợp rồi vạch tuyến dọc theo chiều sâu lô. Nhà trong ngõ bám cạnh lối đi. | Thấy được chuỗi từ phố tới cửa cuối. Thử điểm kết ở sân trước và phương án thông sang đường bên nếu có hành lang thật. Khối mái vàng lớn có ID, ranh bảo vệ và nguồn xác minh trước khi xem xét chia lô. |
 
-- [ ] Vẽ hai cột **hiện trạng / đề xuất** cùng tỷ lệ, hướng bắc và khung nhìn. Hiện phố, ranh nhà, cạnh cửa, miệng ngõ, tim và bề rộng lối đi, sân, cây và vật cản; ẩn toàn bộ mái.
-- [ ] Trong mỗi ô, đánh dấu ba điểm đứng: ngoài vỉa hè, ngay sau miệng ngõ và trước cửa cuối hoặc trong sân. Vẽ mũi tên hướng nhìn và đường đi qua ba điểm. Mỗi sân ghi ID của các nhà dùng sân.
-- [ ] Xuất lớp chênh lệch riêng cho **đường thêm, nắn, bỏ, giữ**, và lớp riêng cho nhà **dịch, xoay, chia, bỏ**. Một đoạn ngõ giữ đúng vị trí vẫn có thể tốt lên nhờ sắp lại nhà, nhưng bảng phải ghi rõ tim đoạn đó giữ nguyên.
-- [ ] Đặt hai phương án cạnh nhau tại điểm có đánh đổi. Với Tràng Thi, so diện tích sân hữu dụng với số lô phải dịch. Với khu bắc, so nhà được phục vụ và tác động lên mặt phố giữa ngõ cụt và ngõ thông. Dùng kích thước đo trên snapshot và quy cách ngõ/ngách hiện có.
+- [x] Vẽ hai cột **hiện trạng / đề xuất** cùng tỷ lệ, hướng bắc và khung nhìn. Hiện phố, ranh nhà, cạnh cửa, miệng ngõ, tim và bề rộng lối đi, sân, cây và vật cản; ẩn toàn bộ mái.
+- [x] Trong mỗi ô, đánh dấu ba điểm đứng: ngoài vỉa hè, ngay sau miệng ngõ và trước cửa cuối hoặc trong sân. Vẽ mũi tên hướng nhìn và đường đi qua ba điểm. Mỗi sân ghi ID của các nhà dùng sân.
+- [x] Xuất lớp chênh lệch riêng cho **đường thêm, nắn, bỏ, giữ**, và lớp riêng cho nhà **dịch, xoay, chia, bỏ**. Một đoạn ngõ giữ đúng vị trí vẫn có thể tốt lên nhờ sắp lại nhà, nhưng bảng phải ghi rõ tim đoạn đó giữ nguyên.
+- [x] Đặt hai phương án cạnh nhau tại điểm có đánh đổi. Với Tràng Thi, so diện tích sân hữu dụng với số lô phải dịch. Với khu bắc, so nhà được phục vụ và tác động lên mặt phố giữa ngõ cụt và ngõ thông. Dùng kích thước đo trên snapshot và quy cách ngõ/ngách hiện có.
 
-**Điểm duyệt đầu tiên** là hai mặt bằng và danh sách thay đổi theo ID. Người xem phải chỉ được miệng ngõ, đường tới cửa và nhóm nhà quanh sân khi toàn bộ nhà có cùng chiều cao. Nếu còn phải dựa vào màu mái để giải thích, sửa mặt bằng ở bước này.
+**Điểm duyệt đầu tiên** là hai mặt bằng và danh sách thay đổi theo ID. Người xem phải chỉ được miệng ngõ, đường tới cửa và nhóm nhà quanh sân khi toàn bộ nhà có cùng chiều cao. Nếu còn phải dựa vào màu mái để giải thích, sửa mặt bằng ở bước này. *(Đã duyệt: Tràng Thi `T1`, Khu phía Bắc `B2`, giữ nguyên `#214`/`#212` và mọi khối `big`.)*
 
 ## 3. Dựng hai ô mẫu từ mặt bằng đã chọn
 
-- [ ] Trong `scripts/hanoi-lab-access.py`, dành đất cho miệng ngõ, hành lang đi bộ và sân trước khi xếp lô dân cư. Đối chiếu các tuyến và lô Tràng Thi đang khai báo để tránh giữ đồng thời tuyến cũ và tuyến thay thế.
-- [ ] Trong `scripts/hanoi_court_network.py`, dùng kiểm tra hình học hiện có cho cả bề rộng tuyến. Với mỗi lô, chọn cạnh cửa nhìn ra phố, ngõ hoặc sân. Nếu cửa quay vào sân, kiểm tra đủ hai đoạn từ cửa tới sân và từ sân ra mạng phố. Loại phương án có cửa quay vào tường hoặc miệng ngõ bị chắn.
-- [ ] Sinh lại snapshot bằng `python scripts/hanoi-lab-access.py`. Trong `apps/web/src/app/lab/hanoi/hanoi-planning.ts`, dùng cùng bản quy hoạch cho `planHanoiPreview` và `createPreviewWalk`. Đối chiếu mặt lát trong `HanoiPreview.tsx` với polygon sân đã vẽ.
-- [ ] Chạy hai ô với nhà cùng chiều cao, rồi bật lại renderer thường. Chỉ điều chỉnh mặt tiền, mái hoặc nhịp tầng khi các căn đúng vị trí nhưng vẫn khó phân biệt. Với renderer dùng chung, kiểm tra ảnh hưởng đến các cảnh Hà Nội khác.
+- [x] Trong `scripts/hanoi-lab-access.py`, dành đất cho miệng ngõ, hành lang đi bộ và sân trước khi xếp lô dân cư. Đối chiếu các tuyến và lô Tràng Thi đang khai báo để tránh giữ đồng thời tuyến cũ và tuyến thay thế.
+- [x] Trong `scripts/hanoi_court_network.py`, dùng kiểm tra hình học hiện có cho cả bề rộng tuyến. Với mỗi lô, chọn cạnh cửa nhìn ra phố, ngõ hoặc sân. Nếu cửa quay vào sân, kiểm tra đủ hai đoạn từ cửa tới sân và từ sân ra mạng phố. Loại phương án có cửa quay vào tường hoặc miệng ngõ bị chắn.
+- [x] Sinh lại snapshot bằng `python scripts/hanoi-lab-access.py`. Trong `apps/web/src/app/lab/hanoi/hanoi-planning.ts`, dùng cùng bản quy hoạch cho `planHanoiPreview` và `createPreviewWalk`. Đối chiếu mặt lát trong `HanoiPreview.tsx` với polygon sân đã vẽ.
+- [x] Chạy hai ô với nhà cùng chiều cao, rồi bật lại renderer thường. Chỉ điều chỉnh mặt tiền, mái hoặc nhịp tầng khi các căn đúng vị trí nhưng vẫn khó phân biệt. Với renderer dùng chung, kiểm tra ảnh hưởng đến các cảnh Hà Nội khác. *(Đã kiểm chứng thêm và lọc/dịch prop miệng ngõ lên vỉa hè trong `street-life.ts`, `sidewalk-life.tsx`, `district-signs.ts`, `HanoiSigns.tsx`.)*
 
-**Điểm duyệt thứ hai** là hai ô chạy được trong lab. Mỗi ô có ảnh cùng camera trên cao, góc nghiêng và tầm người đi bộ, kèm một lượt đi liên tục từ phố đến cửa cuối. Ghi rõ đoạn nào thực sự đổi hình học.
+**Điểm duyệt thứ hai** là hai ô chạy được trong lab. Mỗi ô có ảnh cùng camera trên cao, góc nghiêng và tầm người đi bộ, kèm một lượt đi liên tục từ phố đến cửa cuối. Ghi rõ đoạn nào thực sự đổi hình học. *(Đã đạt cho 2 ô mẫu; lưu tại `docs/handoff/2026-11-26-hanoi-block-layout/`.)*
 
 ## 4. Áp dụng theo hình dạng từng ô trên toàn bản đồ
 
@@ -180,16 +187,16 @@ Handoff cuối gồm bảng tổng số ô theo trạng thái, danh sách còn v
 | Ô méo, có nhiều mặt phố | Chọn cửa ngõ theo hướng lô và điểm đi bộ thực tế | Chỉ nối xuyên khi cả hai đầu có ích và có đủ hành lang. |
 | Ô có landmark, hồ, vườn hoặc footprint chưa rõ | Lấy ranh bảo vệ làm mép quy hoạch | Giữ khoảng nhìn và đường tiếp cận đã có; ghi phần cần quyết định riêng. |
 
-- [ ] Ưu tiên các ô có nhà phía sau mất lối vào, tiếp đến ô có đường đi được nhưng khó nhận ra miệng, rồi các ô có sân và cây xanh rời rạc. Xử lý theo cụm ô liền kề để kiểm tra cả hai bên một phố.
-- [ ] Mỗi ô lập một hàng gồm phố biên, vấn đề, nguyên nhân, loại bố cục, ID thay đổi, nhà được phục vụ, ảnh kiểm tra và phần còn vướng. Ô giữ nguyên cũng cần có lý do và ảnh.
+- [ ] Ưu tiên các ô có nhà phía sau mất lối vào, tiếp đến ô có đường đi được nhưng khó nhận ra miệng, rồi các ô có sân và cây xanh rời rạc. Xử lý theo cụm ô liền kề để kiểm tra cả hai bên một phố. *(Mới xong 2 ô mẫu; 39 ô còn lại mới phân loại trong `blocks.csv`.)*
+- [ ] Mỗi ô lập một hàng gồm phố biên, vấn đề, nguyên nhân, loại bố cục, ID thay đổi, nhà được phục vụ, ảnh kiểm tra và phần còn vướng. Ô giữ nguyên cũng cần có lý do và ảnh. *(Đã đủ 41 hàng trong `blocks.csv`; còn thiếu ảnh kiểm tra riêng cho các ô ngoài 2 ô mẫu.)*
 - [ ] Sau từng cụm, so hình học ngoài phạm vi vừa sửa, kiểm tra phố tiếp giáp và toàn bộ lớp bảo vệ. Nếu một quy tắc sinh lô làm hỏng ô khác, sửa quy tắc hoặc giới hạn điều kiện áp dụng trước khi mở rộng.
 
 ## 5. Kiểm chứng và bàn giao
 
-- [ ] **Hình học và kết nối.** Kiểm tra trùng footprint, hành lang cả bề rộng, miệng ngõ giao với phố/vỉa hè và các cửa của từng nhà trong phạm vi sửa. Dùng `createPreviewWalk` với vật cản thực tế gồm cây, tường và lô có rào. Mỗi ngõ cụt phải ghi được cửa hoặc sân phục vụ.
-- [ ] **Trực quan.** Chụp lại cùng camera, viewport và ánh sáng. Bàn giao bản mặt bằng tắt mái, lớp đường chênh lệch, ảnh 3D và lượt đi bằng WASD qua các miệng ngõ đã đổi. Ghi riêng những tuyến chỉ được kiểm tra tự động.
-- [ ] **Hồi quy.** Chạy generator hai lần từ cùng đầu vào và so nội dung. Chạy `pnpm exec vitest run hanoi`, `python -m unittest discover -s scripts -p test_import_osm_city.py`, `pnpm typecheck`, `pnpm lint`, `pnpm --filter @avoria/game-client build` và `pnpm --filter @avoria/web build`. Báo exit code và phạm vi thực của lint.
-- [ ] **Chi phí dựng cảnh.** So triangles, draw calls và frame time trước/sau ở cùng camera. Theo dõi riêng mốc 1,2 triệu tam giác toàn cảnh và 600 nghìn tam giác/frame ở tầm phố trong spec repo. Báo số vượt nếu còn.
-- [ ] **Bàn giao.** Tổng hợp số ô thật đã rà, đã sửa, giữ nguyên, chờ xác minh và chưa kiểm tra. Đính kèm danh sách ID, ảnh và kết quả test. Giữ nguyên dữ liệu lưu trữ và cơ chế gameplay. Không commit, push hoặc deploy.
+- [x] **Hình học và kết nối.** Kiểm tra trùng footprint, hành lang cả bề rộng, miệng ngõ giao với phố/vỉa hè và các cửa của từng nhà trong phạm vi sửa. Dùng `createPreviewWalk` với vật cản thực tế gồm cây, tường và lô có rào. Mỗi ngõ cụt phải ghi được cửa hoặc sân phục vụ. *(Đạt cho 2 ô mẫu + toàn bộ 816 tuyến `blocked: []`.)*
+- [ ] **Trực quan.** Chụp lại cùng camera, viewport và ánh sáng. Bàn giao bản mặt bằng tắt mái, lớp đường chênh lệch, ảnh 3D và lượt đi bằng WASD qua các miệng ngõ đã đổi. Ghi riêng những tuyến chỉ được kiểm tra tự động. *(Đã có đủ cho 2 ô mẫu dạng ảnh + log WASD; còn thiếu file video WASD và ảnh các cụm ô còn lại sau Mục 4.)*
+- [x] **Hồi quy.** Chạy generator hai lần từ cùng đầu vào và so nội dung. Chạy `pnpm exec vitest run hanoi`, `python -m unittest discover -s scripts -p test_import_osm_city.py`, `pnpm typecheck`, `pnpm lint`, `pnpm --filter @avoria/game-client build` và `pnpm --filter @avoria/web build`. Báo exit code và phạm vi thực của lint.
+- [ ] **Chi phí dựng cảnh.** So triangles, draw calls và frame time trước/sau ở cùng camera. Theo dõi riêng mốc 1,2 triệu tam giác toàn cảnh và 600 nghìn tam giác/frame ở tầm phố trong spec repo. Báo số vượt nếu còn. *(Đã đo và báo vượt: tổng scene `1,334M` > `1,2M`, tầm mắt Tràng Thi `760k` > `600k`; chưa tối ưu giảm tam giác.)*
+- [ ] **Bàn giao.** Tổng hợp số ô thật đã rà, đã sửa, giữ nguyên, chờ xác minh và chưa kiểm tra. Đính kèm danh sách ID, ảnh và kết quả test. Giữ nguyên dữ liệu lưu trữ và cơ chế gameplay. Không commit, push hoặc deploy. *(Đã bàn giao chặng 2 ô mẫu + khung 41 ô tại `docs/handoff/2026-11-26-hanoi-block-layout/`; chờ hoàn tất Mục 4 để chốt bàn giao toàn bản đồ.)*
 
 **Thứ tự thực hiện đề xuất:** chốt baseline → duyệt hai mặt bằng → đi thử hai ô mẫu → triển khai theo cụm đến hết 20 khu khảo sát → nghiệm thu từng ô. Việc đầu tiên để chủ dự án xem là mặt bằng Tràng Thi có đánh dấu chính xác phần đất chuyển thành sân, các căn đổi vị trí và tuyến từ vỉa hè đến từng cửa.

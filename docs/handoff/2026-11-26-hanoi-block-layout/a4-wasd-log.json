@@ -1,0 +1,354 @@
+{
+  "trang-thi": [
+    {
+      "step": "start",
+      "target": [
+        -129.0,
+        192.0
+      ],
+      "actual": {
+        "x": -129,
+        "y": 192
+      },
+      "dist": 0.0,
+      "ok": true
+    },
+    {
+      "step": "ngo7-mouth",
+      "target": [
+        -131.32,
+        195.29
+      ],
+      "actual": {
+        "x": -129,
+        "y": 192
+      },
+      "dist": 4.03,
+      "ok": false,
+      "screenshot": null
+    },
+    {
+      "step": "ngo7-mid",
+      "target": [
+        -139.25,
+        207.93
+      ],
+      "actual": {
+        "x": -129.10822088020572,
+        "y": 192.16819108504168
+      },
+      "dist": 18.74,
+      "ok": false,
+      "screenshot": null
+    },
+    {
+      "step": "ngo7-branch",
+      "target": [
+        -143.37,
+        221.31
+      ],
+      "actual": {
+        "x": -143.2194301828692,
+        "y": 220.97094644844105
+      },
+      "dist": 0.37,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "court-throat",
+      "target": [
+        -146.91,
+        232.81
+      ],
+      "actual": {
+        "x": -146.68925313123677,
+        "y": 232.1018616554832
+      },
+      "dist": 0.74,
+      "ok": true,
+      "screenshot": "wasd-trang-thi-4-throat.jpg"
+    },
+    {
+      "step": "court-entry",
+      "target": [
+        -165.0,
+        227.41
+      ],
+      "actual": {
+        "x": -164.83696518570827,
+        "y": 227.45177529180904
+      },
+      "dist": 0.17,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "door-22300",
+      "target": [
+        -164.0,
+        233.0
+      ],
+      "actual": {
+        "x": -164.01482683958653,
+        "y": 232.90171319053138
+      },
+      "dist": 0.1,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "court-center",
+      "target": [
+        -168.06,
+        237.66
+      ],
+      "actual": {
+        "x": -167.72204218272483,
+        "y": 237.26246442851078
+      },
+      "dist": 0.52,
+      "ok": true,
+      "screenshot": "wasd-trang-thi-7-court-center.jpg"
+    },
+    {
+      "step": "door-22302",
+      "target": [
+        -165.8,
+        238.5
+      ],
+      "actual": {
+        "x": -166.41444118007,
+        "y": 238.10438286747353
+      },
+      "dist": 0.73,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "door-22303",
+      "target": [
+        -168.67,
+        240.1
+      ],
+      "actual": {
+        "x": -168.21070999858674,
+        "y": 239.69364083635497
+      },
+      "dist": 0.61,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "court-west",
+      "target": [
+        -173.33,
+        236.09
+      ],
+      "actual": {
+        "x": -173.149071871586,
+        "y": 236.21736140984737
+      },
+      "dist": 0.22,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "door-22301",
+      "target": [
+        -174.1,
+        238.5
+      ],
+      "actual": {
+        "x": -174.0572401784559,
+        "y": 238.39735794341595
+      },
+      "dist": 0.11,
+      "ok": true,
+      "screenshot": "wasd-trang-thi-11-doors-L.jpg"
+    },
+    {
+      "step": "back-to-20005",
+      "target": [
+        -165.0,
+        227.41
+      ],
+      "actual": {
+        "x": -165.1122221732923,
+        "y": 227.5461369647769
+      },
+      "dist": 0.18,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "west-junction-21009",
+      "target": [
+        -184.81,
+        221.5
+      ],
+      "actual": {
+        "x": -184.412684677519,
+        "y": 221.6219540030888
+      },
+      "dist": 0.42,
+      "ok": true,
+      "screenshot": "wasd-trang-thi-13-west-exit.jpg"
+    },
+    {
+      "step": "west-lane-exit",
+      "target": [
+        -191.5,
+        227.5
+      ],
+      "actual": {
+        "x": -191.06458240836525,
+        "y": 227.1388752983272
+      },
+      "dist": 0.57,
+      "ok": true,
+      "screenshot": null
+    }
+  ],
+  "north": [
+    {
+      "step": "start",
+      "target": [
+        0.8,
+        -450.5
+      ],
+      "actual": {
+        "x": 0.8,
+        "y": -450.5
+      },
+      "dist": 0.0,
+      "ok": true
+    },
+    {
+      "step": "hanggai-mouth",
+      "target": [
+        0.9,
+        -453.56
+      ],
+      "actual": {
+        "x": 0.895517636300589,
+        "y": -453.422839670798
+      },
+      "dist": 0.14,
+      "ok": true,
+      "screenshot": "wasd-north-1-hanggai-mouth.jpg"
+    },
+    {
+      "step": "alley-entry",
+      "target": [
+        1.28,
+        -458.54
+      ],
+      "actual": {
+        "x": 1.271849376496766,
+        "y": -458.43152155940874
+      },
+      "dist": 0.11,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "alley-mid",
+      "target": [
+        0.0,
+        -475.0
+      ],
+      "actual": {
+        "x": 0.009461810593913081,
+        "y": -474.876740274649
+      },
+      "dist": 0.12,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "elbow-courtyard",
+      "target": [
+        -1.23,
+        -491.18
+      ],
+      "actual": {
+        "x": -1.1908301697295554,
+        "y": -490.66477967547036
+      },
+      "dist": 0.52,
+      "ok": true,
+      "screenshot": "wasd-north-4-elbow-court.jpg"
+    },
+    {
+      "step": "door-213",
+      "target": [
+        -2.81,
+        -495.77
+      ],
+      "actual": {
+        "x": -2.776310631402282,
+        "y": -495.6637778816838
+      },
+      "dist": 0.11,
+      "ok": true,
+      "screenshot": "wasd-north-5-door-213.jpg"
+    },
+    {
+      "step": "back-to-elbow",
+      "target": [
+        -1.23,
+        -491.18
+      ],
+      "actual": {
+        "x": -1.2617304570541206,
+        "y": -491.27200759448027
+      },
+      "dist": 0.1,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "east-leg-mid",
+      "target": [
+        12.0,
+        -494.6
+      ],
+      "actual": {
+        "x": 11.357006497733018,
+        "y": -494.43864266437384
+      },
+      "dist": 0.66,
+      "ok": true,
+      "screenshot": null
+    },
+    {
+      "step": "hangdao-mouth",
+      "target": [
+        25.57,
+        -498.11
+      ],
+      "actual": {
+        "x": 25.348170001076685,
+        "y": -498.0526991088351
+      },
+      "dist": 0.23,
+      "ok": true,
+      "screenshot": "wasd-north-8-hangdao-exit.jpg"
+    },
+    {
+      "step": "hangdao-sidewalk",
+      "target": [
+        28.5,
+        -498.9
+      ],
+      "actual": {
+        "x": 28.110882541458036,
+        "y": -498.79539424096384
+      },
+      "dist": 0.4,
+      "ok": true,
+      "screenshot": null
+    }
+  ]
+}

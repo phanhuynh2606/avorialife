@@ -1,9 +1,15 @@
 // Đồ vật đường phố Hà Nội (quán cóc, cờ, đèn lồng, cột & dây điện) tính từ dãy nhà mặt phố.
 // Chỉ ra danh sách biến đổi; HanoiStreetLife vẽ bằng InstancedMesh (1 draw call mỗi loại).
-import { HANOI_MAP, hanoiSurfaceAt, roadWidth, SIDEWALK_WIDTH, type HanoiPoint as Point } from "@avoria/game-config";
-
-/** Cột đèn/cột điện chỉ dựng trên vỉa hè thật: điểm rơi vào lòng phố khác (giao lộ), lối đi hay đất trống thì bỏ. */
-const onSidewalk = (p: Point) => hanoiSurfaceAt(p) === "sidewalk";
+import {
+  HANOI_MAP,
+  hanoiSurfaceAt,
+  indexHanoiStreets,
+  isPedestrianPath,
+  roadWidth,
+  SIDEWALK_WIDTH,
+  type HanoiMap,
+  type HanoiPoint as Point,
+} from "@avoria/game-config";
 
 export interface Placement {
   x: number;
@@ -19,16 +25,40 @@ const hash = (n: number) => ((Math.imul(n + 0x9e37, 2654435761) >>> 0) % 1000) /
 /** Phố cổ phía Bắc (khớp district() trong scripts/hanoi-frontage.py) */
 const oldQuarter = (x: number, y: number) => y < -330 || (x < -60 && y < -120);
 
-export function planStreetLife(sidewalkY: number) {
+const ALLEY_NUDGE_SHIFTS = [0, 2.2, -2.2, 3.2, -3.2, 4.2, -4.2] as const;
+
+export function planStreetLife(sidewalkY: number, map: HanoiMap = HANOI_MAP) {
+  const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
+  const alleys = map.roads.flatMap((road) => {
+    if ((road.kind !== "ngo" && road.kind !== "ngach") || road.line.length < 2) return [];
+    const half = roadWidth(road.kind) / 2;
+    return road.line.slice(1).map((b, i) => {
+      const a = road.line[i]!;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      return { a, dx, dy, lenSq: dx * dx + dy * dy || 1, half };
+    });
+  });
+  /** Điểm đặt vật dụng phải nằm trên vỉa hè thật và chừa khoảng mở miệng ngõ (ngo/ngach). */
+  const onClearSidewalk = (p: Point, alleyMargin = 0.45) => {
+    if (surfaceAt(p) !== "sidewalk") return false;
+    for (const seg of alleys) {
+      const t = Math.max(0, Math.min(1, ((p.x - seg.a.x) * seg.dx + (p.y - seg.a.y) * seg.dy) / seg.lenSq));
+      if (Math.hypot(p.x - seg.a.x - seg.dx * t, p.y - seg.a.y - seg.dy * t) < seg.half + alleyMargin) return false;
+    }
+    return true;
+  };
+
   const stools: Placement[] = [],
     tables: Placement[] = [],
     flags: Placement[] = [],
     lanterns: Placement[] = [];
-  for (const h of HANOI_MAP.buildings) {
+  for (const h of map.buildings) {
     if (h.front === undefined || h.hidden3d) continue;
     const a = h.outline[h.front]!,
       b = h.outline[h.front + 1]!;
     const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.01) continue;
     const ux = (b.x - a.x) / len,
       uy = (b.y - a.y) / len;
     // pháp tuyến ngoài của cạnh mặt tiền (vòng CCW theo toạ độ bản đồ) → hướng ra phố
@@ -41,20 +71,20 @@ export function planStreetLife(sidewalkY: number) {
     // yaw để trục +Z của đồ vật nhìn ra phố
     const faceStreet = Math.atan2(nx, ny);
     const shop = h.style === 1 || h.style === 2 || h.style === 4;
-    // ~30% nhà buôn (cả nhà hiện đại) có quán cóc ghế nhựa trước cửa
+    // ~30% nhà buôn (cả nhà hiện đại) có quán cóc ghế nhựa trên vỉa hè, dịch sang vỉa hè nếu chạm miệng ngõ
     if ((shop || h.style === 5) && r > 0.7) {
-      // quán cóc: bàn thấp + 4 ghế nhựa quanh bàn, giữa vỉa hè
-      const c = at(0, 1.45);
-      tables.push({ x: c.x, y: sidewalkY, z: c.y, yaw: faceStreet, k: 0 });
-      for (let i = 0; i < 4; i++) {
-        const ang = (i * Math.PI) / 2 + 0.4;
-        stools.push({
-          x: c.x + Math.cos(ang) * 0.62,
-          y: sidewalkY,
-          z: c.y + Math.sin(ang) * 0.62,
-          yaw: ang,
-          k: (h.id + i) % 2,
+      const maxShift = Math.max(0, len / 2 - 0.8);
+      for (const shift of [0, 1.2, -1.2, 2.0, -2.0]) {
+        if (Math.abs(shift) > maxShift) continue;
+        const c = at(shift, 1.45);
+        const seats = Array.from({ length: 4 }, (_, i) => {
+          const ang = (i * Math.PI) / 2 + 0.4;
+          return { x: c.x + Math.cos(ang) * 0.62, y: c.y + Math.sin(ang) * 0.62, ang, k: (h.id + i) % 2 };
         });
+        if (!onClearSidewalk(c, 0.45) || seats.some((s) => !onClearSidewalk(s, 0.3))) continue;
+        tables.push({ x: c.x, y: sidewalkY, z: c.y, yaw: faceStreet, k: 0 });
+        for (const s of seats) stools.push({ x: s.x, y: sidewalkY, z: s.y, yaw: s.ang, k: s.k });
+        break;
       }
     }
     const height = h.height ?? 7;
@@ -70,11 +100,11 @@ export function planStreetLife(sidewalkY: number) {
     }
   }
 
-  // Cột điện dọc phố có tên, mép vỉa hè sát lòng đường; dây võng nối các cột liên tiếp
+  // Cột điện dọc phố có tên, mép vỉa hè sát lòng đường; gặp miệng ngõ thì dịch lên vỉa hè cạnh miệng ngõ
   const poles: Placement[] = [];
   const wires: { a: Point; b: Point; sag: number }[] = [];
-  for (const road of HANOI_MAP.roads) {
-    if (!road.name || ["path", "service"].includes(road.kind)) continue;
+  for (const road of map.roads) {
+    if (!road.name || isPedestrianPath(road.kind) || road.kind === "service") continue;
     const off = roadWidth(road.kind) / 2 + SIDEWALK_WIDTH - 0.35;
     let walked = 0;
     let next = 14; // cột đầu cách đầu phố 14 m, sau đó cứ 28 m một cột
@@ -88,22 +118,32 @@ export function planStreetLife(sidewalkY: number) {
         uy = (b.y - a.y) / len;
       while (next <= walked + len) {
         const t = next - walked;
-        const p = { x: a.x + ux * t - uy * off, y: a.y + uy * t + ux * off };
+        let placed: Point | null = null;
+        for (const shift of ALLEY_NUDGE_SHIFTS) {
+          const ts = t + shift;
+          if (ts < 0 || ts > len) continue;
+          const p = { x: a.x + ux * ts - uy * off, y: a.y + uy * ts + ux * off };
+          if (onClearSidewalk(p, 0.45)) {
+            placed = p;
+            break;
+          }
+        }
         // dây chỉ võng giữa 2 cột thật liên tiếp; cột bị bỏ (rơi vào giao lộ) thì đứt dây ở đó
-        if (onSidewalk(p)) {
-          poles.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(ux, uy), k: hash(poles.length) });
-          if (last && Math.hypot(last.x - p.x, last.y - p.y) < 40) wires.push({ a: last, b: p, sag: 0.5 + hash(poles.length * 5) * 0.6 });
-          last = p;
+        if (placed) {
+          poles.push({ x: placed.x, y: sidewalkY, z: placed.y, yaw: Math.atan2(ux, uy), k: hash(poles.length) });
+          if (last && Math.hypot(last.x - placed.x, last.y - placed.y) < 40)
+            wires.push({ a: last, b: placed, sag: 0.5 + hash(poles.length * 5) * 0.6 });
+          last = placed;
         } else last = null;
         next += 28;
       }
       walked += len;
     }
   }
-  // Đèn đường cột gang kiểu ven hồ: mỗi 22 m, phía đối diện cột điện (bên trái chiều vẽ đường), cách bó vỉa 0,5 m
+  // Đèn đường cột gang kiểu ven hồ: mỗi 22 m, phía đối diện cột điện; gặp miệng ngõ thì dịch lên vỉa hè liền kề
   const lamps: Placement[] = [];
-  for (const road of HANOI_MAP.roads) {
-    if (!road.name || ["path", "service"].includes(road.kind)) continue;
+  for (const road of map.roads) {
+    if (!road.name || isPedestrianPath(road.kind) || road.kind === "service") continue;
     const off = roadWidth(road.kind) / 2 + 0.5;
     let walked = 0;
     let next = 6;
@@ -116,10 +156,16 @@ export function planStreetLife(sidewalkY: number) {
         uy = (b.y - a.y) / len;
       while (next <= walked + len) {
         const t = next - walked;
-        const p = { x: a.x + ux * t + uy * off, y: a.y + uy * t - ux * off };
-        if (onSidewalk(p) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12))
-          // yaw: tay đèn vươn ra phía lòng đường
-          lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
+        for (const shift of ALLEY_NUDGE_SHIFTS) {
+          const ts = t + shift;
+          if (ts < 0 || ts > len) continue;
+          const p = { x: a.x + ux * ts + uy * off, y: a.y + uy * ts - ux * off };
+          if (onClearSidewalk(p, 0.45) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12)) {
+            // yaw: tay đèn vươn ra phía lòng đường
+            lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
+            break;
+          }
+        }
         next += 22;
       }
       walked += len;

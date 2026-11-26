@@ -11,12 +11,15 @@ import {
   HANOI_SURFACE,
   HANOI_WALK,
   SIDEWALK_WIDTH,
+  createHanoiWalk,
   hanoiSurfaceAt,
+  indexHanoiStreets,
   isPedestrianPath,
   roadWidth,
+  type HanoiMap,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { useNearbyInstances } from "../hooks/use-nearby-instances";
@@ -35,6 +38,7 @@ import {
   planHanoiFacade,
   type HanoiDistrict,
 } from "./hanoi-houses";
+import { HanoiFlagMapContext } from "./street-flags";
 import { planStreetLife } from "./street-life";
 import { buildStreetProp } from "./street-props";
 
@@ -175,10 +179,14 @@ function distanceToFootprint(p: Point, rect: Footprint) {
   );
 }
 
-export function planSidewalkLife(): SidewalkPlacement[] {
+export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[] {
+  const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
+  const walkCheck = map === HANOI_MAP
+    ? HANOI_WALK
+    : createHanoiWalk(map.buildings, map.water, map.plots, map.bounds);
   const roads: Segment[] = [];
   const nodes = new Map<string, { point: Point; degree: number }>();
-  for (const road of HANOI_MAP.roads) {
+  for (const road of map.roads) {
     if (isPedestrianPath(road.kind)) continue;
     road.line.forEach((point, i) => {
       const key = `${Math.round(point.x)}:${Math.round(point.y)}`;
@@ -210,7 +218,7 @@ export function planSidewalkLife(): SidewalkPlacement[] {
     byName.set(road.name, segments);
   }
 
-  const frontages = HANOI_MAP.buildings.flatMap((house) => {
+  const frontages = map.buildings.flatMap((house) => {
     if (
       house.front === undefined ||
       house.hidden3d ||
@@ -246,7 +254,7 @@ export function planSidewalkLife(): SidewalkPlacement[] {
   });
 
   // Dữ liệu OSM ghi cạnh mặt tiền. Chừa lối vào rộng 1,44 m ở tâm từng nhịp.
-  const entries: Footprint[] = HANOI_MAP.buildings.flatMap((house) => {
+  const entries: Footprint[] = map.buildings.flatMap((house) => {
     if (house.front === undefined || house.hidden3d || house.glb || house.back)
       return [];
     const edge = frontFrame(house);
@@ -275,7 +283,7 @@ export function planSidewalkLife(): SidewalkPlacement[] {
       depth: 3.7,
     }));
   });
-  const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk);
+  const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
   const fixtures: Footprint[] = [...poles, ...lamps].map(({ x, z }) => ({
     x,
     y: z,
@@ -375,13 +383,13 @@ export function planSidewalkLife(): SidewalkPlacement[] {
       );
     });
     const invalidSurface = (p: Point) =>
-      hanoiSurfaceAt(p) !== "sidewalk" || !HANOI_WALK.walkable(p);
+      surfaceAt(p) !== "sidewalk" || !walkCheck.walkable(p);
     if (
       nearRoad ||
-      someSample(walk, (p) => hanoiSurfaceAt(p) !== "sidewalk") ||
+      someSample(walk, (p) => surfaceAt(p) !== "sidewalk") ||
       someSample(
         { ...walk, depth: WALK_WIDTH - WALK_EDGE_INSET * 2 },
-        (p) => !HANOI_WALK.walkable(p),
+        (p) => !walkCheck.walkable(p),
       ) ||
       someSample(prop, invalidSurface)
     )
@@ -607,7 +615,8 @@ function propGeometry(kind: PropKind, variant: number, low: boolean) {
 }
 
 export function SidewalkLife({ detail = "full" }: SidewalkLifeProps) {
-  const placements = useMemo(() => planSidewalkLife(), []);
+  const map = useContext(HanoiFlagMapContext);
+  const placements = useMemo(() => planSidewalkLife(map), [map]);
   const batches = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,

@@ -11,8 +11,10 @@ import {
   ROAD_MARKING,
   SALON_LOT_ID,
   hanoiSurfaceAt,
+  indexHanoiStreets,
   isPedestrianPath,
   roadWidth,
+  type HanoiMap,
   type HanoiPoint,
 } from "@avoria/game-config";
 import {
@@ -186,9 +188,9 @@ const BLADE = {
   edgeInset: 0.48,
 };
 
-function roadClearanceChecks() {
+function roadClearanceChecks(roads: HanoiMap["roads"]) {
   const nodes = new Map<string, { point: HanoiPoint; degree: number }>();
-  const segments = HANOI_MAP.roads.flatMap(({ line, kind }) => {
+  const segments = roads.flatMap(({ line, kind }) => {
     if (isPedestrianPath(kind) || line.length < 2) return [];
     if (kind !== "service") {
       // Cùng cách nhận nút có ít nhất ba nhánh với planner vạch sơn, kể cả nhánh chữ T.
@@ -239,10 +241,11 @@ function roadClearanceChecks() {
 }
 
 /** Dữ liệu mặt biển (+Z nhìn ra ngoài). LOD xa chỉ cần giữ các biển ngang trong atlas gộp. */
-export function planDistrictSigns(): DistrictSign[] {
+export function planDistrictSigns(map: HanoiMap = HANOI_MAP): DistrictSign[] {
   const out: DistrictSign[] = [];
-  const { junctions, nearRoad } = roadClearanceChecks();
-  for (const house of proceduralBuildings(HANOI_MAP.buildings)) {
+  const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
+  const { junctions, nearRoad } = roadClearanceChecks(map.roads);
+  for (const house of proceduralBuildings(map.buildings)) {
     if (
       house.front === undefined ||
       house.back ||
@@ -315,7 +318,7 @@ export function planDistrictSigns(): DistrictSign[] {
         for (let j = 0; j <= walkSamples; j++) {
           const walk = (j * PLACEMENT.walkWidth) / walkSamples;
           if (
-            hanoiSurfaceAt({ x: p.x + nx * walk, y: p.y + nz * walk }) !==
+            surfaceAt({ x: p.x + nx * walk, y: p.y + nz * walk }) !==
             "sidewalk"
           )
             return false;

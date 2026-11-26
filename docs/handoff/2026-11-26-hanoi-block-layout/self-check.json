@@ -1,0 +1,91 @@
+{
+  "trang-thi": {
+    "courtyard_area_m2": 201.3,
+    "old_20005_len_m": 55.34,
+    "new_through_len_m": 39.55,
+    "new_spur_t1_len_m": 16.2,
+    "new_spur_t2_len_m": 22.7,
+    "shapely_diff_added_or_realigned_m": 52.03,
+    "shapely_diff_removed_m": 51.53,
+    "shapely_diff_kept_m": 212.71,
+    "through_clear_r175": true,
+    "spur_t1_clear_r100": true,
+    "east_join_766_m": 0.0013,
+    "west_join_21009_m": 0.0011,
+    "doors": {
+      "-22300": {
+        "length_m": 2.95,
+        "clear": true,
+        "overlap_kept": 0.0
+      },
+      "-22302": {
+        "length_m": 2.97,
+        "clear": true,
+        "overlap_kept": 0.0
+      },
+      "-22303": {
+        "length_m": 2.97,
+        "clear": true,
+        "overlap_kept": 0.0
+      },
+      "-22301": {
+        "length_m": 2.96,
+        "clear": true,
+        "overlap_kept": 0.0
+      },
+      "1302_T2": {
+        "length_m": 2.96,
+        "clear": true,
+        "overlap_kept": 0.0
+      }
+    },
+    "protected_untouched": true
+  },
+  "north": {
+    "block_area_m2": 6805.3,
+    "yellow_big_protected": {
+      "212": 734.9,
+      "214": 685.1
+    },
+    "outside_big_in_frame": {
+      "155": 992.1,
+      "280": 709.4
+    },
+    "B1_dead_end": {
+      "kept_m": 43.24,
+      "removed_m": 27.33,
+      "added_m": 0.0,
+      "courtyard_area_m2": 108.3,
+      "restored_street_house": 1115,
+      "removed_infill_houses": [
+        -24036,
+        -24037
+      ],
+      "served_houses": [
+        -24039,
+        -24038,
+        213
+      ],
+      "protected_untouched": true
+    },
+    "B2_through": {
+      "kept_m": 70.58,
+      "removed_m": 0.0,
+      "added_m": 0.0,
+      "courtyard_area_m2": 114.8,
+      "mouths_open": [
+        1049,
+        1115
+      ],
+      "dist_to_cho_troi_m": 8.51,
+      "served_houses": [
+        -24039,
+        -24038,
+        -24037,
+        -24036,
+        213
+      ],
+      "protected_untouched": true
+    }
+  }
+}

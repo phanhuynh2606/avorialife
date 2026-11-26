@@ -1,0 +1,2006 @@
+{
+  "type": "FeatureCollection",
+  "name": "hanoi-block-layout-proposal-a2",
+  "crs_note": "Local meters [X, Z] matching apps/web/public/maps/hanoi-preview.json (+X East, +Z South).",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "courtyard",
+        "action": "add",
+        "sourceIds": [
+          -22106,
+          -22111,
+          -22116,
+          -22110
+        ],
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "servedHouseIdsT2": [
+          -22300,
+          -22302,
+          -22303,
+          -22301,
+          1302
+        ],
+        "areaM2": 201.3,
+        "reason": "Khoanh sân chung lệch phía Nam tuyến xuyên sân -20005, gom đất trống thành một không gian liền mạch không bị đường xẻ đôi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -178.37,
+              224.99
+            ],
+            [
+              -162.56,
+              229.7
+            ],
+            [
+              -166.05,
+              241.39
+            ],
+            [
+              -181.86,
+              236.68
+            ],
+            [
+              -178.37,
+              224.99
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "road",
+        "action": "remove",
+        "pairKey": "tt-road-20005",
+        "sourceIds": [
+          -20005
+        ],
+        "servedHouseIds": [
+          1302,
+          -22300,
+          -22301,
+          -22302,
+          -22303
+        ],
+        "lengthM": 55.34,
+        "reason": "Bỏ đoạn tuyến cũ -20005 bẻ chữ V gắt cắt đôi giữa lòng khối."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -145.39,
+            227.88
+          ],
+          [
+            -151.0,
+            228.0
+          ],
+          [
+            -162.0,
+            228.0
+          ],
+          [
+            -176.7,
+            240.3
+          ],
+          [
+            -191.02,
+            226.98
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "road",
+        "action": "realign",
+        "pairKey": "tt-road-20005",
+        "sourceIds": [
+          -20005
+        ],
+        "roadKind": "ngo",
+        "widthM": 3.0,
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "lengthM": 39.55,
+        "reason": "Nắn thẳng -20005 dọc mép Bắc sân (song song lưng 1314-1315), nối kín Ngõ 7 (766) sang ngõ Tây (-21009)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -146.91,
+            232.81
+          ],
+          [
+            -184.81,
+            221.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1",
+        "category": "road",
+        "action": "add",
+        "sourceIds": [],
+        "roadKind": "ngach",
+        "widthM": 2.0,
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "lengthM": 16.2,
+        "reason": "Nhánh đi bộ nội sân trong phạm vi mặt lát sân để toàn bộ 4 cửa chữ L cách tim lối đi ≤ 3 m."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -165.0,
+            227.41
+          ],
+          [
+            -168.06,
+            237.66
+          ],
+          [
+            -173.33,
+            236.09
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T2",
+        "category": "road",
+        "action": "add",
+        "sourceIds": [],
+        "roadKind": "ngach",
+        "widthM": 2.0,
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301,
+          1302
+        ],
+        "lengthM": 22.7,
+        "reason": "Biến thể T2 kéo dài nhánh nội sân thêm 6,5 m về Tây để nối cửa 1302 khi giữ 1302."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -165.0,
+            227.41
+          ],
+          [
+            -168.06,
+            237.66
+          ],
+          [
+            -179.56,
+            234.23
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          766
+        ],
+        "servedHouseIds": [],
+        "reason": "Giữ nguyên tim và kết nối hiện hữu của Ngõ 7 Tràng Thi (766)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -131.32,
+            195.29
+          ],
+          [
+            -139.25,
+            207.93
+          ],
+          [
+            -143.37,
+            221.31
+          ],
+          [
+            -156.9,
+            265.28
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          -20004
+        ],
+        "servedHouseIds": [],
+        "reason": "Giữ nguyên tim và kết nối hiện hữu của Ngách 1 / Ngõ 7 Tràng Thi (-20004)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -143.37,
+            221.31
+          ],
+          [
+            -173.95,
+            211.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          -21009
+        ],
+        "servedHouseIds": [],
+        "reason": "Giữ nguyên tim và kết nối hiện hữu của Ngõ Tây Tràng Thi (-21009)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -186.24,
+            178.95
+          ],
+          [
+            -203.91,
+            238.38
+          ],
+          [
+            -173.95,
+            211.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1",
+        "category": "building",
+        "action": "remove",
+        "pairKey": "tt-house-1302",
+        "sourceIds": [
+          1302
+        ],
+        "servedHouseIds": [
+          1302
+        ],
+        "areaM2": 61.7,
+        "heightM": 12.99,
+        "reason": "Đề xuất T1: Bỏ lô fill 1302 (61,7 m², 4 tầng) đang chắn cổ chai vào sân để mở tầm nhìn từ Ngõ 7 vào sân chung 201 m²."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -158.19,
+              241.22
+            ],
+            [
+              -155.56,
+              232.38
+            ],
+            [
+              -161.97,
+              230.47
+            ],
+            [
+              -164.6,
+              239.32
+            ],
+            [
+              -158.19,
+              241.22
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T2",
+        "category": "building",
+        "action": "move",
+        "pairKey": "tt-house-1302",
+        "role": "new",
+        "sourceIds": [
+          1302
+        ],
+        "servedHouseIds": [
+          1302
+        ],
+        "areaM2": 61.6,
+        "heightM": 12.99,
+        "reason": "Biến thể T2 (0 căn mất): Dịch 1302 về góc Tây-Nam cạnh Nam chữ L, cửa quay Bắc vào sân chung."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -183.72,
+              236.64
+            ],
+            [
+              -177.3,
+              238.56
+            ],
+            [
+              -179.94,
+              247.37
+            ],
+            [
+              -186.36,
+              245.46
+            ],
+            [
+              -183.72,
+              236.64
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T2",
+        "category": "door",
+        "action": "move",
+        "pairKey": "tt-house-1302",
+        "sourceIds": [
+          1302
+        ],
+        "servedHouseIds": [
+          1302
+        ],
+        "reason": "Vị trí cửa 1302 trong phương án T2 quay Bắc vào sân chung."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -180.36,
+          237.08
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "old",
+        "pairKey": "tt-house--22300",
+        "sourceIds": [
+          -22300
+        ],
+        "servedHouseIds": [
+          -22300
+        ],
+        "areaM2": 36.2,
+        "heightM": 6.2,
+        "reason": "Vị trí hiện trạng lô -22300 nằm rải rác hai bên khúc chữ V của -20005."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -167.64,
+              229.52
+            ],
+            [
+              -171.94,
+              224.38
+            ],
+            [
+              -176.08,
+              227.85
+            ],
+            [
+              -171.78,
+              232.99
+            ],
+            [
+              -167.64,
+              229.52
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "new",
+        "pairKey": "tt-house--22300",
+        "sourceIds": [
+          -22300
+        ],
+        "servedHouseIds": [
+          -22300
+        ],
+        "areaM2": 35.8,
+        "heightM": 6.2,
+        "reason": "Dịch lô -22300 vào Cạnh Đông (Bắc) dãy chữ L, cửa quay thẳng vào sân chung Tràng Thi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -162.34,
+              230.71
+            ],
+            [
+              -156.11,
+              232.57
+            ],
+            [
+              -157.68,
+              237.84
+            ],
+            [
+              -163.91,
+              235.98
+            ],
+            [
+              -162.34,
+              230.71
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "door",
+        "action": "move",
+        "pairKey": "tt-house--22300",
+        "sourceIds": [
+          -22300
+        ],
+        "servedHouseIds": [
+          -22300
+        ],
+        "reason": "Cửa mới của lô -22300 hướng vào sân chung (cách tim lối nội sân 2.95 m)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -163.64,
+          233.19
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "old",
+        "pairKey": "tt-house--22302",
+        "sourceIds": [
+          -22302
+        ],
+        "servedHouseIds": [
+          -22302
+        ],
+        "areaM2": 36.2,
+        "heightM": 6.4,
+        "reason": "Vị trí hiện trạng lô -22302 nằm rải rác hai bên khúc chữ V của -20005."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -163.26,
+              240.99
+            ],
+            [
+              -167.56,
+              235.85
+            ],
+            [
+              -171.7,
+              239.31
+            ],
+            [
+              -167.4,
+              244.45
+            ],
+            [
+              -163.26,
+              240.99
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "new",
+        "pairKey": "tt-house--22302",
+        "sourceIds": [
+          -22302
+        ],
+        "servedHouseIds": [
+          -22302
+        ],
+        "areaM2": 35.7,
+        "heightM": 6.4,
+        "reason": "Dịch lô -22302 vào Cạnh Đông (Nam) dãy chữ L, cửa quay thẳng vào sân chung Tràng Thi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -163.99,
+              236.27
+            ],
+            [
+              -157.77,
+              238.13
+            ],
+            [
+              -159.34,
+              243.4
+            ],
+            [
+              -165.57,
+              241.54
+            ],
+            [
+              -163.99,
+              236.27
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "door",
+        "action": "move",
+        "pairKey": "tt-house--22302",
+        "sourceIds": [
+          -22302
+        ],
+        "servedHouseIds": [
+          -22302
+        ],
+        "reason": "Cửa mới của lô -22302 hướng vào sân chung (cách tim lối nội sân 2.97 m)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -165.3,
+          238.75
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "old",
+        "pairKey": "tt-house--22303",
+        "sourceIds": [
+          -22303
+        ],
+        "servedHouseIds": [
+          -22303
+        ],
+        "areaM2": 36.1,
+        "heightM": 8.8,
+        "reason": "Vị trí hiện trạng lô -22303 nằm rải rác hai bên khúc chữ V của -20005."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -181.84,
+              232.17
+            ],
+            [
+              -177.28,
+              227.27
+            ],
+            [
+              -181.23,
+              223.59
+            ],
+            [
+              -185.79,
+              228.49
+            ],
+            [
+              -181.84,
+              232.17
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "new",
+        "pairKey": "tt-house--22303",
+        "sourceIds": [
+          -22303
+        ],
+        "servedHouseIds": [
+          -22303
+        ],
+        "areaM2": 35.8,
+        "heightM": 8.8,
+        "reason": "Dịch lô -22303 vào Cạnh Nam (Đông) dãy chữ L, cửa quay thẳng vào sân chung Tràng Thi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -171.46,
+              240.3
+            ],
+            [
+              -166.19,
+              241.87
+            ],
+            [
+              -168.05,
+              248.1
+            ],
+            [
+              -173.32,
+              246.53
+            ],
+            [
+              -171.46,
+              240.3
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "door",
+        "action": "move",
+        "pairKey": "tt-house--22303",
+        "sourceIds": [
+          -22303
+        ],
+        "servedHouseIds": [
+          -22303
+        ],
+        "reason": "Cửa mới của lô -22303 hướng vào sân chung (cách tim lối nội sân 2.97 m)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -168.67,
+          240.57
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "old",
+        "pairKey": "tt-house--22301",
+        "sourceIds": [
+          -22301
+        ],
+        "servedHouseIds": [
+          -22301
+        ],
+        "areaM2": 36.1,
+        "heightM": 7.0,
+        "reason": "Vị trí hiện trạng lô -22301 nằm rải rác hai bên khúc chữ V của -20005."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -186.08,
+              244.07
+            ],
+            [
+              -181.52,
+              239.17
+            ],
+            [
+              -185.47,
+              235.49
+            ],
+            [
+              -190.03,
+              240.39
+            ],
+            [
+              -186.08,
+              244.07
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "building",
+        "action": "move",
+        "role": "new",
+        "pairKey": "tt-house--22301",
+        "sourceIds": [
+          -22301
+        ],
+        "servedHouseIds": [
+          -22301
+        ],
+        "areaM2": 35.8,
+        "heightM": 7.0,
+        "reason": "Dịch lô -22301 vào Cạnh Nam (Tây) dãy chữ L, cửa quay thẳng vào sân chung Tràng Thi."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -177.02,
+              238.64
+            ],
+            [
+              -171.75,
+              240.21
+            ],
+            [
+              -173.61,
+              246.44
+            ],
+            [
+              -178.88,
+              244.87
+            ],
+            [
+              -177.02,
+              238.64
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "door",
+        "action": "move",
+        "pairKey": "tt-house--22301",
+        "sourceIds": [
+          -22301
+        ],
+        "servedHouseIds": [
+          -22301
+        ],
+        "reason": "Cửa mới của lô -22301 hướng vào sân chung (cách tim lối nội sân 2.96 m)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -174.23,
+          238.91
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          766,
+          -20005
+        ],
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "step": 1,
+        "reason": "Điểm đứng 1: Vỉa hè Phố Tràng Thi trước miệng Ngõ 7"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -131.32,
+          195.29
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          766,
+          -20005
+        ],
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "step": 2,
+        "reason": "Điểm đứng 2: Ngã ba Ngõ 7 vào cổ chai mở ra sân Tràng Thi"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -146.91,
+          232.81
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "trang-thi",
+        "option": "T1+T2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          766,
+          -20005
+        ],
+        "servedHouseIds": [
+          -22300,
+          -22302,
+          -22303,
+          -22301
+        ],
+        "step": 3,
+        "reason": "Điểm đứng 3: Giữa sân chung Tràng Thi trước dãy cửa chữ L"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -168.06,
+          237.66
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "protected",
+        "action": "protect",
+        "sourceIds": [
+          212
+        ],
+        "servedHouseIds": [],
+        "areaM2": 734.9,
+        "reason": "Khối mái/tường vàng lớn #212 (big=True, chưa xác minh công năng). Giữ nguyên 100% footprint theo chỉ đạo PO."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -41.0,
+              -511.71
+            ],
+            [
+              -34.87,
+              -512.82
+            ],
+            [
+              -34.87,
+              -510.59
+            ],
+            [
+              -39.33,
+              -509.48
+            ],
+            [
+              -41.56,
+              -512.26
+            ],
+            [
+              -44.9,
+              -510.04
+            ],
+            [
+              -44.9,
+              -507.25
+            ],
+            [
+              -48.25,
+              -511.71
+            ],
+            [
+              -48.81,
+              -512.82
+            ],
+            [
+              -53.82,
+              -510.59
+            ],
+            [
+              -52.71,
+              -508.92
+            ],
+            [
+              -49.36,
+              -502.23
+            ],
+            [
+              -44.9,
+              -505.02
+            ],
+            [
+              -42.12,
+              -505.58
+            ],
+            [
+              -38.22,
+              -502.23
+            ],
+            [
+              -38.77,
+              -498.89
+            ],
+            [
+              -36.54,
+              -497.77
+            ],
+            [
+              -36.54,
+              -501.67
+            ],
+            [
+              -34.31,
+              -502.79
+            ],
+            [
+              -28.18,
+              -504.46
+            ],
+            [
+              -24.28,
+              -505.58
+            ],
+            [
+              -23.17,
+              -504.46
+            ],
+            [
+              -16.48,
+              -505.02
+            ],
+            [
+              -1.98,
+              -507.81
+            ],
+            [
+              14.18,
+              -511.71
+            ],
+            [
+              12.51,
+              -516.72
+            ],
+            [
+              11.39,
+              -520.07
+            ],
+            [
+              10.28,
+              -522.86
+            ],
+            [
+              9.72,
+              -524.53
+            ],
+            [
+              9.16,
+              -526.2
+            ],
+            [
+              -8.67,
+              -521.18
+            ],
+            [
+              -9.23,
+              -523.41
+            ],
+            [
+              -17.59,
+              -521.18
+            ],
+            [
+              -18.15,
+              -518.95
+            ],
+            [
+              -38.77,
+              -513.94
+            ],
+            [
+              -39.33,
+              -515.05
+            ],
+            [
+              -42.12,
+              -514.49
+            ],
+            [
+              -41.0,
+              -511.71
+            ]
+          ],
+          [
+            [
+              12.51,
+              -516.72
+            ],
+            [
+              -3.1,
+              -512.82
+            ],
+            [
+              -18.15,
+              -510.04
+            ],
+            [
+              -19.26,
+              -512.26
+            ],
+            [
+              -32.08,
+              -509.48
+            ],
+            [
+              6.38,
+              -518.4
+            ],
+            [
+              6.93,
+              -515.61
+            ],
+            [
+              12.51,
+              -516.72
+            ]
+          ],
+          [
+            [
+              9.72,
+              -524.53
+            ],
+            [
+              -0.31,
+              -521.18
+            ],
+            [
+              -31.53,
+              -512.26
+            ],
+            [
+              9.72,
+              -524.53
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "protected",
+        "action": "protect",
+        "sourceIds": [
+          214
+        ],
+        "servedHouseIds": [],
+        "areaM2": 685.1,
+        "reason": "Khối mái/tường vàng lớn #214 (big=True, chưa xác minh công năng). Giữ nguyên 100% footprint theo chỉ đạo PO."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -38.22,
+              -494.43
+            ],
+            [
+              -39.33,
+              -494.99
+            ],
+            [
+              -40.44,
+              -498.33
+            ],
+            [
+              -41.0,
+              -501.12
+            ],
+            [
+              -42.12,
+              -503.9
+            ],
+            [
+              -48.81,
+              -500.56
+            ],
+            [
+              -47.13,
+              -498.33
+            ],
+            [
+              -46.02,
+              -495.54
+            ],
+            [
+              -43.79,
+              -492.76
+            ],
+            [
+              -42.12,
+              -489.97
+            ],
+            [
+              -41.0,
+              -487.18
+            ],
+            [
+              -35.43,
+              -478.82
+            ],
+            [
+              -29.85,
+              -470.46
+            ],
+            [
+              -26.51,
+              -468.23
+            ],
+            [
+              -24.84,
+              -467.67
+            ],
+            [
+              -21.49,
+              -468.23
+            ],
+            [
+              -18.71,
+              -467.67
+            ],
+            [
+              -15.92,
+              -467.12
+            ],
+            [
+              -10.9,
+              -466.56
+            ],
+            [
+              -8.67,
+              -466.56
+            ],
+            [
+              -7.0,
+              -466.56
+            ],
+            [
+              -4.21,
+              -466.0
+            ],
+            [
+              -1.43,
+              -466.0
+            ],
+            [
+              -1.98,
+              -474.92
+            ],
+            [
+              -4.77,
+              -475.48
+            ],
+            [
+              -5.33,
+              -478.82
+            ],
+            [
+              -5.33,
+              -480.49
+            ],
+            [
+              -6.44,
+              -488.85
+            ],
+            [
+              -7.56,
+              -488.85
+            ],
+            [
+              -8.67,
+              -488.85
+            ],
+            [
+              -8.12,
+              -482.17
+            ],
+            [
+              -10.35,
+              -481.61
+            ],
+            [
+              -11.46,
+              -484.4
+            ],
+            [
+              -12.58,
+              -483.28
+            ],
+            [
+              -17.03,
+              -483.84
+            ],
+            [
+              -17.59,
+              -483.84
+            ],
+            [
+              -20.94,
+              -498.33
+            ],
+            [
+              -22.05,
+              -500.56
+            ],
+            [
+              -24.28,
+              -500.56
+            ],
+            [
+              -25.95,
+              -499.44
+            ],
+            [
+              -22.05,
+              -476.03
+            ],
+            [
+              -25.95,
+              -476.03
+            ],
+            [
+              -27.07,
+              -476.03
+            ],
+            [
+              -28.74,
+              -482.17
+            ],
+            [
+              -31.53,
+              -481.61
+            ],
+            [
+              -33.2,
+              -487.74
+            ],
+            [
+              -34.87,
+              -496.1
+            ],
+            [
+              -35.99,
+              -496.66
+            ],
+            [
+              -38.22,
+              -494.43
+            ]
+          ],
+          [
+            [
+              -38.22,
+              -494.43
+            ],
+            [
+              -37.1,
+              -488.85
+            ],
+            [
+              -37.66,
+              -490.53
+            ],
+            [
+              -38.22,
+              -494.43
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          -23015
+        ],
+        "roadKind": "ngo",
+        "widthM": 3.0,
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          213
+        ],
+        "lengthM": 37.73,
+        "reason": "B1 (Ngõ cụt): Giữ đoạn trục Bắc-Nam từ miệng Phố Hàng Gai vào sâu lòng ô tới sân cuối (tim không đổi)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            0.9,
+            -453.56
+          ],
+          [
+            1.28,
+            -458.54
+          ],
+          [
+            -1.23,
+            -491.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "road",
+        "action": "remove",
+        "sourceIds": [
+          -23015
+        ],
+        "roadKind": "ngo",
+        "widthM": 3.0,
+        "servedHouseIds": [
+          -24037,
+          -24036
+        ],
+        "lengthM": 27.68,
+        "reason": "B1 (Ngõ cụt): Bỏ nhánh rẽ Đông ra Phố Hàng Đào để khôi phục dãy mặt phố #1115."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -1.23,
+            -491.18
+          ],
+          [
+            25.57,
+            -498.11
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          -27026
+        ],
+        "roadKind": "ngach",
+        "widthM": 2.0,
+        "servedHouseIds": [
+          213
+        ],
+        "lengthM": 5.16,
+        "reason": "Giữ nhánh -27026 nối trực tiếp sân cuối/khuỷu vào cửa nhà OSM phía sau #213."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -1.21,
+            -490.86
+          ],
+          [
+            -2.81,
+            -495.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "courtyard",
+        "action": "add",
+        "sourceIds": [
+          -22064,
+          -22062
+        ],
+        "servedHouseIds": [
+          -24038,
+          213
+        ],
+        "areaM2": 108.3,
+        "reason": "B1: Sân cuối ngõ cụt kết nối nhà #213 và cụm nhà trong ngõ (-24038, -24039), giữ nguyên ranh #214 và #212."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4.2,
+              -499.0
+            ],
+            [
+              -3.280713581332213,
+              -499.0
+            ],
+            [
+              -3.4825143581717772,
+              -497.91647993162985
+            ],
+            [
+              -6.5,
+              -497.5597524722039
+            ],
+            [
+              -6.5,
+              -489.3
+            ],
+            [
+              -6.029066260233463,
+              -489.03339427886795
+            ],
+            [
+              -5.873191900546656,
+              -488.0
+            ],
+            [
+              0.9244028052538398,
+              -488.0
+            ],
+            [
+              1.0962825800495946,
+              -489.3912470720252
+            ],
+            [
+              4.2,
+              -489.6661216838026
+            ],
+            [
+              4.2,
+              -499.0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "building",
+        "action": "restore",
+        "sourceIds": [
+          1115
+        ],
+        "servedHouseIds": [
+          1115
+        ],
+        "areaM2": 75.9,
+        "reason": "B1: Khôi phục nhà mặt phố Hàng Đào #1115 (75,9 m²) khi đóng miệng Đông."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              17.25,
+              -503.73
+            ],
+            [
+              4.53,
+              -500.45
+            ],
+            [
+              5.98,
+              -494.85
+            ],
+            [
+              18.69,
+              -498.14
+            ],
+            [
+              17.25,
+              -503.73
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "building",
+        "action": "remove",
+        "sourceIds": [
+          -24036
+        ],
+        "servedHouseIds": [
+          -24036
+        ],
+        "areaM2": 25.6,
+        "reason": "B1: Bỏ lô nội bộ -24036 vì chồng 23,3 m² lên đất nhà mặt phố #1115 khi khôi phục."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              16.51,
+              -498.19
+            ],
+            [
+              15.08,
+              -503.71
+            ],
+            [
+              10.73,
+              -502.59
+            ],
+            [
+              12.15,
+              -497.07
+            ],
+            [
+              16.51,
+              -498.19
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1",
+        "category": "building",
+        "action": "remove",
+        "sourceIds": [
+          -24037
+        ],
+        "servedHouseIds": [
+          -24037
+        ],
+        "areaM2": 25.6,
+        "reason": "B1: Bỏ lô nội bộ -24037 vì chồng 23,3 m² lên đất nhà mặt phố #1115 khi khôi phục."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              10.7,
+              -496.69
+            ],
+            [
+              9.27,
+              -502.21
+            ],
+            [
+              4.92,
+              -501.08
+            ],
+            [
+              6.34,
+              -495.57
+            ],
+            [
+              10.7,
+              -496.69
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B2",
+        "category": "road",
+        "action": "keep",
+        "sourceIds": [
+          -23015
+        ],
+        "roadKind": "ngo",
+        "widthM": 3.0,
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          -24037,
+          -24036,
+          213
+        ],
+        "lengthM": 65.41,
+        "reason": "B2 (Ngõ thông): Giữ nguyên tim thông tuyến -23015 nối Phố Hàng Gai ↔ Phố Hàng Đào (cách cho_troi 8,51 m)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            25.57,
+            -498.11
+          ],
+          [
+            -1.23,
+            -491.18
+          ],
+          [
+            1.28,
+            -458.54
+          ],
+          [
+            0.9,
+            -453.56
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B2",
+        "category": "courtyard",
+        "action": "add",
+        "sourceIds": [
+          -22064,
+          -22062
+        ],
+        "servedHouseIds": [
+          -24038,
+          -24037,
+          213
+        ],
+        "areaM2": 114.8,
+        "reason": "B2: Sân đệm góc khuỷu tại giao điểm ngoặt sang Hàng Đào, kết nối cửa #213, -24038 và -24037."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              5.0,
+              -498.5
+            ],
+            [
+              -3.2259327048381894,
+              -498.5
+            ],
+            [
+              -3.5238424031010864,
+              -497.90109312338603
+            ],
+            [
+              -6.5,
+              -497.5597524722039
+            ],
+            [
+              -6.5,
+              -489.3
+            ],
+            [
+              -6.013391086646919,
+              -488.9931950943563
+            ],
+            [
+              -5.806804340738044,
+              -487.5
+            ],
+            [
+              0.9626437230358664,
+              -487.5
+            ],
+            [
+              0.8501067071836672,
+              -488.9997992386887
+            ],
+            [
+              1.0962825800495946,
+              -489.3912470720252
+            ],
+            [
+              5.0,
+              -489.72812776282996
+            ],
+            [
+              5.0,
+              -498.5
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "mouth",
+        "action": "keep",
+        "sourceIds": [
+          1049,
+          -23015
+        ],
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          213
+        ],
+        "reason": "Miệng ngõ chính trên Phố Hàng Gai (khe giữa #2151 và #1050 bảo vệ, lô 1049 đã mở)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          0.9,
+          -453.56
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B2",
+        "category": "mouth",
+        "action": "keep",
+        "sourceIds": [
+          1115,
+          -23015
+        ],
+        "servedHouseIds": [
+          -24037,
+          -24036
+        ],
+        "reason": "Miệng ngõ thông trên Phố Hàng Đào (lô 1115; giữ ở B2, đóng để khôi phục #1115 ở B1)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.57,
+          -498.11
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          -23015,
+          -27026
+        ],
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          213
+        ],
+        "step": 1,
+        "reason": "Điểm đứng 1: Vỉa hè Phố Hàng Gai trước miệng ngõ"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          0.9,
+          -451.8
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          -23015,
+          -27026
+        ],
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          213
+        ],
+        "step": 2,
+        "reason": "Điểm đứng 2: Ngay sau miệng ngõ giữa #2151 và #1050, nhìn dọc trục ngõ"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.0,
+          -465.0
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "block": "north",
+        "option": "B1+B2",
+        "category": "viewpoint",
+        "action": "keep",
+        "sourceIds": [
+          -23015,
+          -27026
+        ],
+        "servedHouseIds": [
+          -24039,
+          -24038,
+          213
+        ],
+        "step": 3,
+        "reason": "Điểm đứng 3: Sân cuối / góc khuỷu trước cửa #213 và -24038 (B2 rẽ Đông ra Hàng Đào)"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.23,
+          -491.18
+        ]
+      }
+    }
+  ]
+}

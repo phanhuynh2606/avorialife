@@ -1,0 +1,27 @@
+{
+  "all": {
+    "drawCalls": 385,
+    "triangles": 649940,
+    "sceneTriangles": 1334080
+  },
+  "trangthi-oblique": {
+    "drawCalls": 102,
+    "triangles": 388804,
+    "sceneTriangles": 1334080
+  },
+  "trangthi-mouth-eye": {
+    "drawCalls": 139,
+    "triangles": 760772,
+    "sceneTriangles": 2178104
+  },
+  "north-oblique": {
+    "drawCalls": 143,
+    "triangles": 555272,
+    "sceneTriangles": 1822058
+  },
+  "north-hanggai-mouth-eye": {
+    "drawCalls": 112,
+    "triangles": 578310,
+    "sceneTriangles": 1922700
+  }
+}
