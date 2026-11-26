@@ -12,6 +12,10 @@ Chỉ lấp lòng khu trống trên bản đồ có sẵn:
   pnpm --filter @avoria/game-config build
   node scripts/hanoi-fill-reserved.cjs --preview apps/web/public/maps/hanoi-preview.json
 
+Nắn ngõ đã duyệt, giữ lại nhà có sẵn, chỉ lấp thêm vùng ngõ được giải phóng:
+  git show 3cab6f9:packages/game-config/src/hanoi-map.ts > alley-base.ts
+  python scripts/hanoi-frontage.py fill packages/game-config/src/hanoi-map.ts fill-reserved.json --osm raw.json --revise-alleys-from alley-base.ts
+
 Khi bắt đầu từ bản đồ trước khi có ngõ OSM, thêm
 `--append-alleys packages/game-config/src/hanoi-map.ts --reserved fill-reserved.json`
 vào lệnh import bên trên. Không dùng --simplify-roads để lấy raw.json.
@@ -662,7 +666,7 @@ def waiting_plots(d, buildings, reserved):
     return plots
 
 
-def fill_blocks(d, buildings, reserved, source, accessible=()):
+def fill_blocks(d, buildings, reserved, source, accessible=(), released=None, access=None):
     """Lấp lòng khu phố trống (OSM không có nhà) bằng lô nhà 2–4 tầng cách nhau ngõ 1,6 m.
 
     reserved: [[x, y, r], …] điểm chừa trống (cổng, lô dịch vụ, quảng trường, NPC).
@@ -683,6 +687,7 @@ def fill_blocks(d, buildings, reserved, source, accessible=()):
         + [Point(x, y).buffer(r) for x, y, r in reserved]
         + [poly(plot["outline"]).buffer(FILL["clear"]) for plot in d.get("plots", [])]
         + [infill_reserve(d, buildings)]
+        + ([access] if access is not None else [])
     )
     b = d["bounds"]
     free = box(b["west"] + 4, b["north"] + 4, b["east"] - 4, b["south"] - 4).difference(occ.buffer(FILL["clear"]))
@@ -738,7 +743,10 @@ def fill_blocks(d, buildings, reserved, source, accessible=()):
                           continue
                       simpler = part.simplify(0.2)
                       g = rotate(simpler if part.covers(simpler) else part, ang, origin=(0, 0), use_radians=True)
-                      if not allows(g) and not len(opened.query(g.representative_point(), predicate="within")):
+                      if released is not None:
+                          if g.intersection(released).area < 1:
+                              continue
+                      elif not allows(g) and not len(opened.query(g.representative_point(), predicate="within")):
                           continue
                       pts = list(g.exterior.coords)
                       if not g.exterior.is_ccw:
@@ -756,7 +764,7 @@ def fill_blocks(d, buildings, reserved, source, accessible=()):
                       front = street_front(pts)
                       if front:
                           house["front"] = front[1]
-                          if front[2]:
+                          if front[2] and front[3] not in ("ngo", "ngach"):
                               house["street"] = front[2]
                           if front[3] in ("ngo", "ngach"):
                               house["height"] = round(rng.randint(2, 3) * size["floor_h"], 2)
@@ -826,7 +834,7 @@ def hide_overlaps(d, buildings):
     return len(hidden)
 
 
-def fill_existing(map_ts, reserved_path, osm_path):
+def fill_existing(map_ts, reserved_path, osm_path, revise_from=None):
     """Chạy riêng bước lấp lên hanoi-map.ts có sẵn, dùng footprint OSM gốc làm mật độ."""
     s = open(map_ts, encoding="utf-8").read()
     key = "export const HANOI_MAP: HanoiMap = "
@@ -835,6 +843,13 @@ def fill_existing(map_ts, reserved_path, osm_path):
     lit, end = json.JSONDecoder().raw_decode(s[i + len(PREFIX):])
     end += len(PREFIX)
     d = json.loads(lit)
+    if revise_from:
+        with open(revise_from, encoding="utf-8-sig") as baseline:
+            previous = baseline.read().split(key + PREFIX, 1)[1]
+            d = revise_existing_alleys(json.loads(json.JSONDecoder().raw_decode(previous)[0]), reserved_path, osm_path)
+        body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
+        open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
+        return
     keep = [h for h in d["buildings"] if not h.get("fill")]
     hidden = hide_overlaps(d, keep)
     raw = json.load(open(osm_path, encoding="utf-8-sig"))
@@ -854,6 +869,34 @@ def fill_existing(map_ts, reserved_path, osm_path):
     open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])
 
 
+def revise_existing_alleys(d, reserved_path, osm_path):
+    from hanoi_alleys import ALLEY_KINDS, assign_names, revise_alleys
+
+    width = lambda kind: ROAD_W.get(kind, 1.8)
+    original, current, streets, access, verify_access = revise_alleys(d, footprint, width)
+    alleys = [r for r in d["roads"] if r["kind"] in ALLEY_KINDS and r["id"] in current]
+    for road in alleys:
+        road["line"] = [{"x": x, "y": y} for x, y in current[road["id"]].coords]
+    raw = json.load(open(osm_path, encoding="utf-8-sig"))
+    assign_names(alleys, streets, raw["roads"])
+    old_roads = [r for r in d["roads"] if r["kind"] not in ALLEY_KINDS]
+    d["roads"] = old_roads + alleys
+    released = unary_union([line.buffer(2, cap_style="flat") for line in original.values()])
+    released = released.difference(unary_union([line.buffer(2, cap_style="flat") for line in current.values()]))
+    reserved = json.load(open(reserved_path, encoding="utf-8-sig"))
+    if isinstance(reserved, dict):
+        reserved = reserved["circles"] + reserved.get("approaches", [])
+    source = [footprint(h) for h in raw["buildings"]]
+    if not released.is_empty:
+        fill = fill_blocks(d, d["buildings"], reserved, source, released=released, access=access)
+        next_id = max(h["id"] for h in d["buildings"]) + 1
+        d["buildings"].extend({**h, "id": i} for i, h in enumerate(fill, next_id))
+        verify_access()
+    print("alleys", len(original), round(sum(line.length for line in original.values())),
+          "->", len(current), round(sum(line.length for line in current.values())), "metres")
+    return d
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "fill":
         import argparse
@@ -862,7 +905,8 @@ if __name__ == "__main__":
         parser.add_argument("map")
         parser.add_argument("reserved")
         parser.add_argument("--osm", required=True)
+        parser.add_argument("--revise-alleys-from")
         args = parser.parse_args()
-        fill_existing(args.map, args.reserved, args.osm)
+        fill_existing(args.map, args.reserved, args.osm, args.revise_alleys_from)
     else:
         main(*sys.argv[1:4])

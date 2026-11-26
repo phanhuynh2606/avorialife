@@ -8,6 +8,27 @@ import unittest
 
 
 class OsmImportTest(unittest.TestCase):
+    def test_alley_names_use_branch_parent_and_street_side(self):
+        from hanoi_alleys import assign_names, line_of
+
+        road = lambda id, coords, **tags: {"id": id, "line": [{"x": x, "y": y} for x, y in coords], **tags}
+        street = road(1, [(0, 0), (80, 0)], name="Phố Hàng Bạc")
+        left = road(2, [(16, 0), (16, -20)], kind="ngo")
+        right = road(3, [(16, 0), (16, 20)], kind="ngo")
+        branch = road(4, [(16, -8), (11, -8)], kind="ngach")
+        assign_names([left, right, branch], [(street, line_of(street))], [])
+        self.assertEqual(left["name"], "Ngõ 5 Hàng Bạc")
+        self.assertEqual(right["name"], "Ngõ 6 Hàng Bạc")
+        self.assertEqual(branch["name"], "Ngách 3 / Ngõ 5 Hàng Bạc")
+
+    def test_alley_turn_filter(self):
+        from hanoi_alleys import legs, turns_cleanly
+        from shapely.geometry import LineString
+
+        self.assertTrue(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5, 5), (0, 5)]))))
+        self.assertFalse(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5, 5), (10, 5)]))))
+        self.assertFalse(turns_cleanly(legs(LineString([(0, 0), (5, 0), (5.5, 0.1)]))))
+
     def test_parallel_sidewalk_filter(self):
         from shapely.geometry import LineString
         from shapely.strtree import STRtree

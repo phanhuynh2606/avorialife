@@ -25,10 +25,12 @@ export function WaitingPlots({ plots }: { plots: readonly HanoiPlot[] }) {
       const geometry = input.index ? input.toNonIndexed() : input;
       if (geometry !== input) input.dispose();
       const uv = geometry.getAttribute("uv");
+      const signFace = sign ? geometry.groups[4] : undefined; // +Z cục bộ của mặt biển
       const rgb = new THREE.Color(color);
       const colors = new Float32Array(geometry.getAttribute("position").count * 3);
       for (let i = 0; i < uv.count; i++) {
-        if (sign) uv.setX(i, 0.5 + uv.getX(i) * 0.5);
+        if (signFace && i >= signFace.start && i < signFace.start + signFace.count)
+          uv.setX(i, 0.5 + uv.getX(i) * 0.5);
         else uv.setXY(i, 0.25, 0.5);
         rgb.toArray(colors, i * 3);
       }
@@ -36,6 +38,10 @@ export function WaitingPlots({ plots }: { plots: readonly HanoiPlot[] }) {
       parts.push(geometry);
     };
     for (const plot of plots) {
+      const area = plot.outline.slice(1).reduce((sum, p, i) => {
+        const a = plot.outline[i]!;
+        return sum + a.x * p.y - p.x * a.y;
+      }, 0);
       const shape = new THREE.Shape();
       plot.outline.forEach((p, i) => i ? shape.lineTo(p.x, -p.y) : shape.moveTo(p.x, -p.y));
       add(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, 0.06, 0), "#ad9574");
@@ -52,8 +58,9 @@ export function WaitingPlots({ plots }: { plots: readonly HanoiPlot[] }) {
         }
         if (i === plot.front) {
           const x = a.x + ux * (length / 2 + 1.8), z = a.y + uy * (length / 2 + 1.8);
+          const yaw = rotation + (area > 0 ? Math.PI : 0);
           add(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(x, 0.8, z), "#674a31");
-          add(new THREE.PlaneGeometry(2.7, 0.7).rotateY(rotation).translate(x, 1.4, z), "#ffffff", true);
+          add(new THREE.BoxGeometry(2.7, 0.7, 0.04).rotateY(yaw).translate(x, 1.4, z), "#ffffff", true);
         }
       }
     }
@@ -63,5 +70,5 @@ export function WaitingPlots({ plots }: { plots: readonly HanoiPlot[] }) {
   }, [plots]);
   useDispose(assets, ({ geometry, texture }) => { geometry.dispose(); texture.dispose(); });
   if (!plots.length) return null;
-  return <mesh geometry={assets.geometry} receiveShadow><meshStandardMaterial map={assets.texture} vertexColors roughness={0.9} side={THREE.DoubleSide} /></mesh>;
+  return <mesh geometry={assets.geometry} receiveShadow><meshStandardMaterial map={assets.texture} vertexColors roughness={0.9} /></mesh>;
 }
