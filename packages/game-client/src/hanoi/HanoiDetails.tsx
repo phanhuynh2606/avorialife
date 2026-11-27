@@ -18,9 +18,7 @@ import { HanoiStreetLife } from "./HanoiStreetLife";
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import {
   LANDMARK_BUILDERS,
-  buildThapHoaPhong,
   TRANG_TIEN_PLAZA,
-  buildTuongDaiLyThaiTo,
 } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { HanoiSigns } from "./HanoiSigns";
@@ -1032,12 +1030,75 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   );
 });
 
-const GLB_LANDMARK_IDS = new Set(["buu_dien", "trang_tien_plaza"]);
+const GLB_LANDMARK_IDS = new Set([
+  "buu_dien",
+  "trang_tien_plaza",
+  "nha_tho_lon",
+  "bac_bo_phu",
+  "nha_bat_giac",
+  "mua_roi",
+  "den_ba_kieu",
+  "trien_lam_trang_tien",
+  "apricot_hotel",
+  "rap_cong_nhan",
+  "dinh_nam_huong",
+  "tuong_duc_me",
+  "dai_vua_le",
+  "cam_tu_quan",
+]);
 
-/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện (GLB) + Tràng Tiền Plaza (GLB), Tháp Hòa Phong, Tượng đài Lý Thái Tổ. */
+/** Các công trình biểu tượng & tượng đài GLB (16 mục đã nâng cấp) + các công trình dựng code còn lại. */
 const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: number }) {
   const buuDien = useMemo(
     () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "buu_dien"),
+    [],
+  );
+  const nhaThoLon = useMemo(
+    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "nha_tho_lon"),
+    [],
+  );
+  const muaRoi = useMemo(
+    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "mua_roi"),
+    [],
+  );
+  const bacBoPhu = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "bac_bo_phu"),
+    [],
+  );
+  const nhaBatGiac = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "nha_bat_giac"),
+    [],
+  );
+  const denBaKieu = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "den_ba_kieu"),
+    [],
+  );
+  const trienLam = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "trien_lam_trang_tien"),
+    [],
+  );
+  const apricotHotel = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "apricot_hotel"),
+    [],
+  );
+  const rapCongNhan = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "rap_cong_nhan"),
+    [],
+  );
+  const dinhNamHuong = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "dinh_nam_huong"),
+    [],
+  );
+  const tuongDucMe = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "tuong_duc_me"),
+    [],
+  );
+  const daiVuaLe = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "dai_vua_le"),
+    [],
+  );
+  const camTuQuan = useMemo(
+    () => EXTRA_LANDMARKS.find((l) => l.id === "cam_tu_quan"),
     [],
   );
   const items = useMemo(
@@ -1050,22 +1111,8 @@ const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: num
           rotY: (l.angle * Math.PI) / 180,
           geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d),
         })),
-      // Tháp Hòa Phong ven bờ Đông Hồ Gươm (đúng tọa độ OSM 240, 213)
-      {
-        id: "thap_hoa_phong",
-        pos: [240, HANOI_SURFACE.greenery, 213] as [number, number, number],
-        rotY: 0.15,
-        geometry: buildThapHoaPhong(),
-      },
-      // Tượng đài Lý Thái Tổ tại đúng trục lịch sử Vườn hoa Lý Thái Tổ (Cung Giải Trí đã dời ra ngoài)
-      {
-        id: "tuong_dai_ly_thai_to",
-        pos: [364, HANOI_SURFACE.greenery, 85] as [number, number, number],
-        rotY: -Math.PI / 2,
-        geometry: buildTuongDaiLyThaiTo(),
-      },
-      // Các công trình trọng điểm quanh vòng 360° Hồ Gươm (Đợt 1 + 2 + 3)
-      ...EXTRA_LANDMARKS.map((l) => ({
+      // Các công trình trọng điểm quanh vòng 360° Hồ Gươm (Đợt 1 + 2 + 3, bỏ qua mục đã có GLB)
+      ...EXTRA_LANDMARKS.filter((l) => !GLB_LANDMARK_IDS.has(l.id)).map((l) => ({
         id: l.id,
         pos: [l.x, HANOI_SURFACE[l.surface], l.y] as [number, number, number],
         rotY: l.rotY,
@@ -1087,10 +1134,118 @@ const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: num
             night={night}
           />
         )}
+        {nhaThoLon && (
+          <MeterLandmarkGlb
+            name="nha_tho_lon"
+            position={[nhaThoLon.x, HANOI_SURFACE.ground, nhaThoLon.y]}
+            rotationY={(nhaThoLon.angle * Math.PI) / 180}
+            night={night}
+          />
+        )}
+        {muaRoi && (
+          <MeterLandmarkGlb
+            name="mua_roi_thang_long"
+            position={[muaRoi.x, HANOI_SURFACE.ground, muaRoi.y]}
+            rotationY={(muaRoi.angle * Math.PI) / 180}
+            night={night}
+          />
+        )}
+        {bacBoPhu && (
+          <MeterLandmarkGlb
+            name="bac_bo_phu"
+            position={[bacBoPhu.x, HANOI_SURFACE[bacBoPhu.surface], bacBoPhu.y]}
+            rotationY={bacBoPhu.rotY}
+            night={night}
+          />
+        )}
+        {nhaBatGiac && (
+          <MeterLandmarkGlb
+            name="nha_bat_giac"
+            position={[nhaBatGiac.x, HANOI_SURFACE[nhaBatGiac.surface], nhaBatGiac.y]}
+            rotationY={nhaBatGiac.rotY}
+            night={night}
+          />
+        )}
+        {denBaKieu && (
+          <MeterLandmarkGlb
+            name="den_ba_kieu"
+            position={[denBaKieu.x, HANOI_SURFACE[denBaKieu.surface], denBaKieu.y]}
+            rotationY={denBaKieu.rotY}
+            night={night}
+          />
+        )}
+        {trienLam && (
+          <MeterLandmarkGlb
+            name="trien_lam_trang_tien"
+            position={[trienLam.x, HANOI_SURFACE[trienLam.surface], trienLam.y]}
+            rotationY={trienLam.rotY}
+            night={night}
+          />
+        )}
+        {apricotHotel && (
+          <MeterLandmarkGlb
+            name="apricot_hotel"
+            position={[apricotHotel.x, HANOI_SURFACE[apricotHotel.surface], apricotHotel.y]}
+            rotationY={apricotHotel.rotY}
+            night={night}
+          />
+        )}
+        {rapCongNhan && (
+          <MeterLandmarkGlb
+            name="rap_cong_nhan"
+            position={[rapCongNhan.x, HANOI_SURFACE[rapCongNhan.surface], rapCongNhan.y]}
+            rotationY={rapCongNhan.rotY}
+            night={night}
+          />
+        )}
+        {dinhNamHuong && (
+          <MeterLandmarkGlb
+            name="dinh_nam_huong"
+            position={[dinhNamHuong.x, HANOI_SURFACE[dinhNamHuong.surface], dinhNamHuong.y]}
+            rotationY={dinhNamHuong.rotY}
+            night={night}
+          />
+        )}
+        {tuongDucMe && (
+          <MeterLandmarkGlb
+            name="tuong_duc_me"
+            position={[tuongDucMe.x, HANOI_SURFACE[tuongDucMe.surface], tuongDucMe.y]}
+            rotationY={tuongDucMe.rotY}
+            night={night}
+          />
+        )}
+        {daiVuaLe && (
+          <MeterLandmarkGlb
+            name="dai_vua_le"
+            position={[daiVuaLe.x, HANOI_SURFACE[daiVuaLe.surface], daiVuaLe.y]}
+            rotationY={daiVuaLe.rotY}
+            night={night}
+          />
+        )}
+        {camTuQuan && (
+          <MeterLandmarkGlb
+            name="cam_tu_quan"
+            position={[camTuQuan.x, HANOI_SURFACE[camTuQuan.surface], camTuQuan.y]}
+            rotationY={camTuQuan.rotY}
+            night={night}
+          />
+        )}
         <MeterLandmarkGlb
           name="trang_tien_plaza"
           position={[TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y]}
           rotationY={TRANG_TIEN_PLAZA.rotY}
+          night={night}
+        />
+        <MeterLandmarkGlb
+          name="thap_hoa_phong"
+          position={[240, HANOI_SURFACE.greenery, 213]}
+          rotationY={0.15}
+          night={night}
+        />
+        <MeterLandmarkGlb
+          name="tuong_dai_ly_thai_to"
+          position={[364, HANOI_SURFACE.greenery, 85]}
+          rotationY={-Math.PI / 2}
           night={night}
         />
       </Suspense>

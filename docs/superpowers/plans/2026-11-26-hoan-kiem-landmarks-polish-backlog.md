@@ -2,12 +2,27 @@
 
 Ngày ghi nhận: 2026-11-26  
 Cập nhật gần nhất: 2026-11-27  
-Trạng thái: **Đang triển khai (2/11 công trình GLB Đợt A–B đã hoàn thành & tích hợp)**
+Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 công trình kiến trúc & tượng đài GLB Đợt A–B)**
 
 > **Tiến độ phiên 2026-11-27 (Blender 5.3 + Meshopt/WebP):**
-> - Đã dựng & tích hợp xong **Bưu điện Hà Nội** (`buu_dien_ha_noi.glb`, `42.5k tris`, `15 mesh`, `851 KB` / `258 KB` gzip) và **Tràng Tiền Plaza** (`trang_tien_plaza.glb`, `90.4k tris`, `10 mesh`, `1,405 KB` / `511 KB` gzip) qua `MeterLandmarkGlb` (1:1 theo mét, tự tăng phát sáng khi `?night=1`, giải nén Meshopt nội bộ `useGLTF(url, false, true)`).
-> - Pipeline chuẩn đã kiểm chứng trên **Blender 5.3**: ghi tạm PNG trước `img.pack()` để tránh mất buffer ảnh, xuất `EXT_meshopt_compression` + `WEBP` (tắt Draco), giữ trần cứng **`≤ 100.000 tris`** và **`≤ 15 mesh`**.
-> - **Gợi ý cặp làm tiếp theo:** **Nhà Thờ Lớn Hà Nội** (`-176.0, -59.0`) + **Bắc Bộ Phủ** (`443.9, 178.0`) hoặc **Nhà hát Múa rối Thăng Long** (`252.47, -386.05`).
+> - Đã dựng & tích hợp xong **100% Hạng mục 1 (12 công trình kiến trúc + 4 tượng đài = 16 GLB PBR)**:
+>   1. **Bưu điện Hà Nội** (`buu_dien_ha_noi.glb`, `42.5k tris`, `15 mesh`, `851 KB` / `259 KB` gzip)
+>   2. **Tràng Tiền Plaza** (`trang_tien_plaza.glb`, `90.5k tris`, `10 mesh`, `1,405 KB` / `515 KB` gzip)
+>   3. **Nhà Thờ Lớn Hà Nội** (`nha_tho_lon.glb`, `48.3k tris`, `9 mesh`, `1,536 KB` / `523 KB` gzip)
+>   4. **Bắc Bộ Phủ (12 Ngô Quyền)** (`bac_bo_phu.glb`, `94.9k tris`, `12 mesh`, `2,238 KB` / `974 KB` gzip)
+>   5. **Nhà Bát Giác (Nhà Kèn)** (`nha_bat_giac.glb`, `26.9k tris`, `8 mesh`, `845 KB` / `317 KB` gzip)
+>   6. **Nhà hát Múa rối nước Thăng Long (57B Đinh Tiên Hoàng)** (`mua_roi_thang_long.glb`, `54.2k tris`, `12 mesh`, `1,419 KB` / `490 KB` gzip)
+>   7. **Tháp Hòa Phong** (`thap_hoa_phong.glb`, `5.7k tris`, `7 mesh`, `243 KB` / `139 KB` gzip)
+>   8. **Đền Bà Kiệu (59 Đinh Tiên Hoàng)** (`den_ba_kieu.glb`, `55.0k tris`, `11 mesh`, `1,393 KB` / `754 KB` gzip)
+>   9. **Trung tâm Triển lãm 45 Tràng Tiền** (`trien_lam_trang_tien.glb`, `37.4k tris`, `11 mesh`, `863 KB` / `172 KB` gzip)
+>   10. **Khách sạn Apricot (136 Hàng Trống)** (`apricot_hotel.glb`, `74.9k tris`, `13 mesh`, `1,841 KB` / `711 KB` gzip)
+>   11. **Rạp Công Nhân (42 Tràng Tiền)** (`rap_cong_nhan.glb`, `28.8k tris`, `11 mesh`, `678 KB` / `160 KB` gzip)
+>   12. **Đình Nam Hương (75 Hàng Trống)** (`dinh_nam_huong.glb`, `53.9k tris`, `12 mesh`, `1,379 KB` / `750 KB` gzip)
+>   13. **Tượng đài Vua Lý Thái Tổ** (`tuong_dai_ly_thai_to.glb`, `21.9k tris`, `8 mesh`, `486 KB` / `291 KB` gzip)
+>   14. **Đài tưởng niệm Vua Lê Thái Tổ** (`dai_vua_le.glb`, `57.8k tris`, `10 mesh`, `1,057 KB` / `536 KB` gzip)
+>   15. **Tượng Đức Mẹ (Nhà Thờ Lớn)** (`tuong_duc_me.glb`, `12.1k tris`, `10 mesh`, `314 KB` / `180 KB` gzip)
+>   16. **Tượng đài Cảm Tử Quân** (`cam_tu_quan.glb`, `50.0k tris`, `12 mesh`, `975 KB` / `641 KB` gzip)
+> - Pipeline chuẩn đã kiểm chứng trên **Blender 5.3**: ghi tạm PNG trước `img.pack()` để tránh mất buffer ảnh, xuất `EXT_meshopt_compression` + `WEBP` (tắt Draco), giữ trần cứng **`≤ 100.000 tris`** và **`≤ 15 mesh`**, gắn qua `MeterLandmarkGlb` (1:1 theo mét, tự tăng phát sáng khi `?night=1`).
 
 ## 1. Nền tảng đã hoàn thành sẵn (2026-11-26)
 
@@ -30,33 +45,43 @@ Trạng thái: **Đang triển khai (2/11 công trình GLB Đợt A–B đã ho�
 > Đặt file `.glb` nén Meshopt (`EXT_meshopt_compression`) + WebP vào `apps/web/public/models/city/`, đăng ký trong `@avoria/assets-manifest`, thay thế từng `id` trong `HanoiDetails.tsx` (giữ nguyên tọa độ, góc xoay, va chạm). **Chuẩn hiệu năng:** mỗi công trình **`≤ 100.000 tris`**, **`≤ 15` mesh (draw call)**, dựng tỉ lệ 1:1 theo mét (`+Z` mặt tiền, `Y = 0` mặt đất).
 
 **Đợt A — Ưu tiên cao nhất (6 cụm mặt tiền & điêu khắc cận cảnh quanh hồ):**
-- [ ] **Nhà Thờ Lớn Hà Nội** `(-176.0, -59.0)` + **Tượng Đức Mẹ** `(-171.5, -72.9)` — đá Gothic rêu phong, cửa hoa hồng, đồng hồ mặt tiền.
-- [ ] **Tượng đài Vua Lý Thái Tổ** `(364.0, 85.0)` + **Nhà Bát Giác (Nhà Kèn)** `(388.0, 85.0)` — tượng đồng điêu khắc & kèo sắt Pháp cổ.
+- [x] **Nhà Thờ Lớn Hà Nội** `(-176.0, -59.0)` (`scripts/build-nha-tho-lon.py` → `nha_tho_lon.glb`) + **Tượng Đức Mẹ** `(-171.5, -72.9)` (`scripts/build-tuong-duc-me.py` → `tuong_duc_me.glb`).
+- [x] **Tượng đài Vua Lý Thái Tổ** `(364.0, 85.0)` (`scripts/build-tuong-dai-ly-thai-to.py` → `tuong_dai_ly_thai_to.glb`) + **Nhà Bát Giác (Nhà Kèn)** `(388.0, 85.0)` (`scripts/build-nha-bat-giac.py` → `nha_bat_giac.glb`).
 - [x] **Bưu điện Hà Nội (75 Đinh Tiên Hoàng)** `(279.5, 178.0, 62×20m, -97.12°)` — mặt tiền 4 tầng thập niên 70, lam chắn nắng, tháp đồng hồ 4 mặt, chữ nổi (`scripts/build-buu-dien-ha-noi.py` → `buu_dien_ha_noi.glb`).
 - [x] **Tràng Tiền Plaza** `(244.5, 373.5, 35×76m, id=535)` — 6 tầng tân cổ điển Pháp, cửa vòm kính trưng bày, mái mansard & vòm đồng xanh chóp vàng (`scripts/build-trang-tien-plaza.py` → `trang_tien_plaza.glb`).
-- [ ] **Tháp Hòa Phong** `(240.0, 213.0)` + **Đền Bà Kiệu** `(293.0, -327.0)` + **Tượng đài Cảm Tử Quân** `(285.0, -313.4)` — gạch cổ mái rêu & cụm di tích đối diện Tháp Bút.
-- [ ] **Đài tưởng niệm Vua Lê Thái Tổ** `(-4.3, -89.6)` + **Đình Nam Hương** `(-14.5, -85.0)` — trụ tượng đồng cao & tam quan mái đao cổ bờ Tây.
+- [x] **Tháp Hòa Phong** `(240.0, 213.0)` (`thap_hoa_phong.glb`) + **Đền Bà Kiệu** `(291.5, -330.1)` (`den_ba_kieu.glb`) + **Tượng đài Cảm Tử Quân** `(285.0, -313.4)` (`scripts/build-cam-tu-quan.py` → `cam_tu_quan.glb`).
+- [x] **Đài tưởng niệm Vua Lê Thái Tổ** `(-4.3, -89.6)` (`scripts/build-dai-vua-le.py` → `dai_vua_le.glb`) + **Đình Nam Hương (75 Hàng Trống)** `(-14.5, -85.0)` (`scripts/build-dinh-nam-huong.py` → `dinh_nam_huong.glb`).
 
 **Đợt B — Công trình lớn vòng ngoài & văn hóa:**
-- [ ] **Bắc Bộ Phủ (Nhà khách Chính phủ)** `(443.9, 178.0)` — dinh thự Pháp cổ vàng, cầu thang đôi, hàng rào sắt uốn.
-- [ ] **Nhà hát Múa rối nước Thăng Long (57B Đinh Tiên Hoàng)** `(252.47, -386.05)` — mặt tiền 4 tầng + sảnh biểu diễn.
-- [ ] **Trung tâm Thông tin Triển lãm 45 Tràng Tiền** `(274.3, 292.4)`.
-- [ ] **Khách sạn Apricot (136 Hàng Trống)** `(-36.5, 8.4)`.
-- [ ] **Rạp Công Nhân (42 Tràng Tiền)** `(397.2, 333.8)`.
+- [x] **Bắc Bộ Phủ (Nhà khách Chính phủ)** `(444.4, 180.9)` — dinh thự Pháp cổ vàng, cầu thang đôi, hàng rào sắt uốn (`scripts/build-bac-bo-phu.py` → `bac_bo_phu.glb`).
+- [x] **Nhà hát Múa rối nước Thăng Long (57B Đinh Tiên Hoàng)** `(252.47, -386.05)` — mặt tiền 4 tầng + sảnh biểu diễn (`scripts/build-mua-roi-thang-long.py` → `mua_roi_thang_long.glb`).
+- [x] **Trung tâm Thông tin Triển lãm 45 Tràng Tiền** `(278.6, 289.3)` (`scripts/build-trien-lam-trang-tien.py` → `trien_lam_trang_tien.glb`).
+- [x] **Khách sạn Apricot (136 Hàng Trống)** `(-19.8, 14.1)` (`scripts/build-apricot-hotel.py` → `apricot_hotel.glb`).
+- [x] **Rạp Công Nhân (42 Tràng Tiền)** `(397.2, 333.8)` — mặt tiền Art Deco, mái đón & tháp sân khấu (`scripts/build-rap-cong-nhan.py` → `rap_cong_nhan.glb`).
 
-*(Các điểm quy mô gọn như **Quảng trường Đông Kinh Nghĩa Thục**, **Báo Hà Nội Mới**, **Cột mốc Km0**, **Kem Tràng Tiền** có thể giữ procedural + nâng texture PBR/biển hiệu.)*
+**Đợt C (Tùy chọn — Bước 5) — 5 điểm check-in nhỏ quanh hồ (hiện đang dựng procedural):**
+- [ ] **Kem Tràng Tiền** `(35 Tràng Tiền)` — `kem_trang_tien`
+- [ ] **Tòa soạn Báo Hà Nội Mới** `(44 Lê Thái Tổ + tủ báo)` — `bao_ha_noi_moi`
+- [ ] **Quảng trường Đông Kinh Nghĩa Thục** `(đài phun nước 3 tầng & ghế đá)` — `dong_kinh_nghia_thuc`
+- [ ] **Cột mốc Km0 Hà Nội** — `cot_moc_km0`
+- [ ] **Tháp Bút & Đài Nghiên** `(lối vào cầu Thê Húc)` — `thap-but.ts`
 
-### Hạng mục 2 — Nâng chất mặt tiền & cửa nhà dân theo 5 khu (`facade-*.ts`)
+> **Lưu ý về file `.blend`:** Toàn bộ 16 file `.blend` nguồn (`51 MB`) đã tách ra ngoài repo tại `D:\Projects\model_game\hoan-kiem-landmarks\` và đã ignore `*.blend`, `*.blend1`, `*.blend2` trong `.gitignore`. Repo chỉ giữ `scripts/build-*.py` + `.glb` nén Meshopt/WebP + ảnh preview.
+
+### Hạng mục 2 (Bước 3) — Nâng chất mặt tiền & cửa nhà dân theo 5 khu (`facade-*.ts`)
 - [ ] Tinh chỉnh chi tiết cửa tầng trệt trong `facade-tube.ts`, `facade-lakeside.ts`, `facade-cathedral.ts`, `facade-french.ts`, `facade-villa.ts`: cửa cuốn, cửa gỗ bức bàn, cửa kính sáng ban đêm, mái hiên vải/tôn, bậc tam cấp, lan can ban công.
 - [ ] Đối chiếu `/lab/hanoi` (bật `Ảnh vệ tinh` + `Street View`) để chuẩn hóa chiều cao tầng thật cho dãy mặt hồ Đinh Tiên Hoàng, Lê Thái Tổ, Hàng Khay, Tràng Tiền.
 - [ ] Rà lại toàn bộ biển tên công trình mới (`EXTRA_LANDMARKS`) xem góc xoay và khoảng cách đứng so với vỉa hè đã đẹp mắt chưa.
 
-### Hạng mục 3 — Cây xanh thật từ OSM & cảnh quan bờ hồ
+### Hạng mục 3 (Bước 4) — Cây xanh thật từ OSM & cảnh quan bờ hồ
 - [ ] Lọc và đồng bộ **742 gốc cây thật (`natural=tree`) trên OSM** quanh bờ Hồ Gươm, Vườn hoa Lý Thái Tổ, Tây Sơn, Hàng Trống (lọc không đè nhà/lòng đường, phân loài lộc vừng, liễu rủ, đa cổ thụ, sấu).
 - [ ] Tinh chỉnh bờ kè đá xanh Hồ Gươm, mặt nước phản chiếu & đèn đường ven hồ.
 
-### Hạng mục 4 — Kiểm tra trực quan, hiệu năng & mở rộng tùy chọn
-- [ ] Chụp & duyệt trực quan từng góc quanh hồ trên trình duyệt (ngày & `?night=1`), đo FPS thật ở mức đồ họa Cao / Trung bình (WebGPU & WebGL2).
+### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, tối ưu Mobile & mở rộng
+- [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo, đo FPS thật (WebGPU & WebGL2).
+- [ ] **Tối ưu hiệu năng / VRAM Mobile (nếu đo thấy nặng RAM):**
+  - Bật **lazy-mount theo khoảng cách (~250–300 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để giảm draw call & shadow pass.
+  - Nén texture **KTX2/Basis** cho 5 tòa VRAM lớn nhất (`trang_tien_plaza`, `bac_bo_phu`, `den_ba_kieu`, `dinh_nam_huong`, `mua_roi_thang_long` — hiện chiếm `110 MB` / `179 MB` tổng texture VRAM của 16 GLB).
 - [ ] *(Tùy chọn mở rộng bản đồ)* Nếu muốn đưa **Nhà Hát Lớn Hà Nội** (`21.0242, 105.8577`) vào map thì mở rộng `east` của `HANOI_MAP` thêm ~200 m về phía Đông Nam.
 
 ---
@@ -68,21 +93,14 @@ Trạng thái: **Đang triển khai (2/11 công trình GLB Đợt A–B đã ho�
 
 ---
 
-## 4. Prompt mẫu chạy tiếp trên máy ở nhà (copy-paste)
+## 4. Kế hoạch chạy tiếp phiên sau (copy-paste)
 
-> **Chuẩn bị 1 lần trên máy nhà:** Cài Blender (bản mới nhất/LTS, mặc định vào `C:\Program Files\Blender Foundation\...`, **không cần cài MCP Blender**), rồi `git pull`.
+> **Trạng thái đã chốt:** 16/16 GLB Hạng mục 1 đã push lên `origin/main` (0 file `.blend` trong repo; file `.blend` lưu tại `D:\Projects\model_game\hoan-kiem-landmarks\`).
 
 ```text
-Đọc @docs/superpowers/plans/2026-11-26-hoan-kiem-landmarks-polish-backlog.md và làm tiếp 2 công trình chưa tick ở Hạng mục 1:
-- Bạn làm: <Tên công trình 1, VD: Nhà Thờ Lớn Hà Nội>
-- Giao 1 worker Codex chạy song song qua Orca (--worktree current) làm: <Tên công trình 2, VD: Bắc Bộ Phủ hoặc Nhà hát Múa rối Thăng Long>
-
-Làm đúng pipeline đã kiểm chứng trong scripts/build-buu-dien-ha-noi.py và scripts/build-trang-tien-plaza.py:
-1. Chạy Blender headless (CLI `blender -b --factory-startup --python scripts/build-<ten>.py`), không cần MCP.
-2. Quy ước tọa độ: dựng tỉ lệ thật 1:1 theo mét, tâm đáy tại (0,0,0), Z=0 là mặt đất, -Y trong Blender là mặt tiền (+Z trong glTF/Three.js), khớp đúng footprint & góc xoay hiện có trong landmarks.ts / landmarks-extended.ts / HanoiDetails.tsx (nếu có biển hiệu ở HanoiSigns.tsx thì chừa hở 3–5 cm tránh z-fighting).
-3. Vật liệu PBR thật (Albedo + Normal + Roughness) tạo ảnh bằng numpy rồi ghi tạm PNG trước khi `img.pack()` (tránh lỗi Blender 5.3 làm rỗng buffer ảnh). Render engine `BLENDER_EEVEE`, bầu trời `MULTIPLE_SCATTERING`.
-4. Xuất đủ 4 file mỗi công trình: `scripts/build-<ten>.py`, `design/landmarks/<ten>.blend`, `design/landmarks/<ten>_preview.png` (ảnh ghép 4 góc), và `apps/web/public/models/city/<ten>.glb`.
-5. Bắt buộc tự xem ảnh `*_preview.png` để kiểm duyệt hình khối, tỷ lệ, ánh sáng, chất liệu rồi mới tích hợp; nếu lỗi thì sửa và render lại.
-6. Chuẩn hiệu năng & xuất GLB: `≤ 100.000 tris`, `≤ 15 mesh` (gom theo vật liệu), bật `export_meshopt_compression_enable=True` (`EXT_meshopt_compression`) + `export_image_format='WEBP'` (`quality=78`), tắt Draco (`export_draco_mesh_compression_enable=False`) để dùng thẳng `useGLTF(url, false, true)`.
-7. Khi cả 2 bên xong: đăng ký vào `packages/assets-manifest/src/index.ts`, gắn vào `HanoiDetails.tsx` bằng `MeterLandmarkGlb`, chạy build `@avoria/assets-manifest`, `vitest run packages/game-client/test/hanoi-landmarks.spec.ts`, typecheck `@avoria/game-client` & `@avoria/web`, cập nhật trạng thái trong file backlog và hiển thị ảnh preview 4 góc cho mình xem.
+Đọc @docs/superpowers/plans/2026-11-26-hoan-kiem-landmarks-polish-backlog.md và chạy tiếp theo thứ tự:
+1. Bước 2 (Hạng mục 4): Mở /lab/hanoi kiểm tra trực quan 16 công trình & tượng đài GLB (ngày & ?night=1), đo FPS & kiểm tra lệch góc/chìm nền/đè biển; bật lazy-mount 250 m hoặc nén KTX2 nếu cần cho Mobile.
+2. Bước 3 (Hạng mục 2): Nâng chất mặt tiền & cửa tầng trệt 5 khu nhà dân (facade-*.ts) + chuẩn hóa chiều cao tầng quanh hồ.
+3. Bước 4 (Hạng mục 3): Đồng bộ 742 cây xanh thật OSM & tinh chỉnh bờ kè đá xanh Hồ Gươm.
+4. Bước 5 (Tùy chọn — Đợt C): Lên GLB PBR (Meshopt+WebP, lưu .blend ra D:\Projects\model_game\hoan-kiem-landmarks\) cho 5 điểm check-in nhỏ (Kem Tràng Tiền, Báo Hà Nội Mới, Đông Kinh Nghĩa Thục, Cột mốc Km0, Tháp Bút).
 ```

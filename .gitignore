@@ -53,3 +53,8 @@ __pycache__/
 
 # ảnh map vật liệu do trang lab img2threejs dùng khi chụp kiểm
 apps/web/public/lab-i2t/
+
+# File nguồn & backup tự động của Blender (lưu ngoài repo tại D:\Projects\model_game)
+*.blend
+*.blend1
+*.blend2
