@@ -67,6 +67,10 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 - [ ] **Tháp Bút & Đài Nghiên** `(lối vào cầu Thê Húc)` — `thap-but.ts`
 
 > **Lưu ý về file `.blend`:** Toàn bộ 16 file `.blend` nguồn (`51 MB`) đã tách ra ngoài repo tại `D:\Projects\model_game\hoan-kiem-landmarks\` và đã ignore `*.blend`, `*.blend1`, `*.blend2` trong `.gitignore`. Repo chỉ giữ `scripts/build-*.py` + `.glb` nén Meshopt/WebP + ảnh preview.
+>
+> **Kinh nghiệm phân công Agent (rút ra từ 16 GLB — 8 Antigravity vs 8 Codex):**
+> - **Codex** mạnh rõ về mỹ thuật chi tiết, mái đao cong, rêu phong, phào chỉ cổ & điêu khắc tượng (Đình Nam Hương, Đền Bà Kiệu, Đài Vua Lê, Cảm Tử Quân, Bắc Bộ Phủ, Tràng Tiền Plaza), nhưng dễ đẩy tris/VRAM cao nếu không khóa trần → **giao Codex các công trình cầu kỳ / di tích / điêu khắc và luôn ghi rõ trần VRAM `≤ 10 MB` (texture `256×256`, tối đa `512×512` cho hero) trong spec**.
+> - **Antigravity** mạnh về độ gọn nhẹ real-time (nhẹ hơn ~2.3× tris & ~2.7× VRAM), tốc độ nhanh, kiến trúc hình khối/hiện đại, tích hợp code, tối ưu hiệu năng & duyệt chất lượng.
 
 ### Hạng mục 2 (Bước 3) — Nâng chất mặt tiền & cửa nhà dân theo 5 khu (`facade-*.ts`)
 - [ ] Tinh chỉnh chi tiết cửa tầng trệt trong `facade-tube.ts`, `facade-lakeside.ts`, `facade-cathedral.ts`, `facade-french.ts`, `facade-villa.ts`: cửa cuốn, cửa gỗ bức bàn, cửa kính sáng ban đêm, mái hiên vải/tôn, bậc tam cấp, lan can ban công.
