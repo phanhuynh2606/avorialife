@@ -1,7 +1,13 @@
 # Backlog lớn (làm sau) — Hoàn Kiếm 3D: Nâng cấp Công trình Biểu tượng GLB PBR & Mặt tiền Phố thật
 
 Ngày ghi nhận: 2026-11-26  
-Trạng thái: **Backlog (P2 — làm sau khi hoàn thiện tính năng lõi)**
+Cập nhật gần nhất: 2026-11-27  
+Trạng thái: **Đang triển khai (2/11 công trình GLB Đợt A–B đã hoàn thành & tích hợp)**
+
+> **Tiến độ phiên 2026-11-27 (Blender 5.3 + Meshopt/WebP):**
+> - Đã dựng & tích hợp xong **Bưu điện Hà Nội** (`buu_dien_ha_noi.glb`, `42.5k tris`, `15 mesh`, `851 KB` / `258 KB` gzip) và **Tràng Tiền Plaza** (`trang_tien_plaza.glb`, `90.4k tris`, `10 mesh`, `1,405 KB` / `511 KB` gzip) qua `MeterLandmarkGlb` (1:1 theo mét, tự tăng phát sáng khi `?night=1`, giải nén Meshopt nội bộ `useGLTF(url, false, true)`).
+> - Pipeline chuẩn đã kiểm chứng trên **Blender 5.3**: ghi tạm PNG trước `img.pack()` để tránh mất buffer ảnh, xuất `EXT_meshopt_compression` + `WEBP` (tắt Draco), giữ trần cứng **`≤ 100.000 tris`** và **`≤ 15 mesh`**.
+> - **Gợi ý cặp làm tiếp theo:** **Nhà Thờ Lớn Hà Nội** (`-176.0, -59.0`) + **Bắc Bộ Phủ** (`443.9, 178.0`) hoặc **Nhà hát Múa rối Thăng Long** (`252.47, -386.05`).
 
 ## 1. Nền tảng đã hoàn thành sẵn (2026-11-26)
 
@@ -21,13 +27,13 @@ Trạng thái: **Backlog (P2 — làm sau khi hoàn thiện tính năng lõi)**
 ## 2. Công việc lớn cần làm sau (Checklist triển khai)
 
 ### Hạng mục 1 — Thiết kế model `.glb` PBR thật thay thế khối dựng bằng code
-> Đặt file `.glb` nén Meshopt/WebP vào `apps/web/public/models/city/`, đăng ký trong `@avoria/assets-manifest`, thay thế từng `id` trong `HanoiDetails.tsx` (giữ nguyên tọa độ, góc xoay, va chạm).
+> Đặt file `.glb` nén Meshopt (`EXT_meshopt_compression`) + WebP vào `apps/web/public/models/city/`, đăng ký trong `@avoria/assets-manifest`, thay thế từng `id` trong `HanoiDetails.tsx` (giữ nguyên tọa độ, góc xoay, va chạm). **Chuẩn hiệu năng:** mỗi công trình **`≤ 100.000 tris`**, **`≤ 15` mesh (draw call)**, dựng tỉ lệ 1:1 theo mét (`+Z` mặt tiền, `Y = 0` mặt đất).
 
 **Đợt A — Ưu tiên cao nhất (6 cụm mặt tiền & điêu khắc cận cảnh quanh hồ):**
 - [ ] **Nhà Thờ Lớn Hà Nội** `(-176.0, -59.0)` + **Tượng Đức Mẹ** `(-171.5, -72.9)` — đá Gothic rêu phong, cửa hoa hồng, đồng hồ mặt tiền.
 - [ ] **Tượng đài Vua Lý Thái Tổ** `(364.0, 85.0)` + **Nhà Bát Giác (Nhà Kèn)** `(388.0, 85.0)` — tượng đồng điêu khắc & kèo sắt Pháp cổ.
-- [ ] **Bưu điện Hà Nội (75 Đinh Tiên Hoàng)** `(279.5, 178.0, 62×20m, -97.12°)` — mặt tiền 4 tầng thập niên 70, lam chắn nắng, tháp đồng hồ 4 mặt, chữ nổi.
-- [ ] **Tràng Tiền Plaza** `(244.5, 373.5, 35×76m, id=535)` — 6 tầng tân cổ điển Pháp, cửa vòm kính trưng bày, mái mansard & vòm đồng xanh chóp vàng.
+- [x] **Bưu điện Hà Nội (75 Đinh Tiên Hoàng)** `(279.5, 178.0, 62×20m, -97.12°)` — mặt tiền 4 tầng thập niên 70, lam chắn nắng, tháp đồng hồ 4 mặt, chữ nổi (`scripts/build-buu-dien-ha-noi.py` → `buu_dien_ha_noi.glb`).
+- [x] **Tràng Tiền Plaza** `(244.5, 373.5, 35×76m, id=535)` — 6 tầng tân cổ điển Pháp, cửa vòm kính trưng bày, mái mansard & vòm đồng xanh chóp vàng (`scripts/build-trang-tien-plaza.py` → `trang_tien_plaza.glb`).
 - [ ] **Tháp Hòa Phong** `(240.0, 213.0)` + **Đền Bà Kiệu** `(293.0, -327.0)` + **Tượng đài Cảm Tử Quân** `(285.0, -313.4)` — gạch cổ mái rêu & cụm di tích đối diện Tháp Bút.
 - [ ] **Đài tưởng niệm Vua Lê Thái Tổ** `(-4.3, -89.6)` + **Đình Nam Hương** `(-14.5, -85.0)` — trụ tượng đồng cao & tam quan mái đao cổ bờ Tây.
 

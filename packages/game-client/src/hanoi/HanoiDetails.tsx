@@ -19,7 +19,7 @@ import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import {
   LANDMARK_BUILDERS,
   buildThapHoaPhong,
-  buildTrangTienPlaza, TRANG_TIEN_PLAZA,
+  TRANG_TIEN_PLAZA,
   buildTuongDaiLyThaiTo,
 } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
@@ -712,7 +712,7 @@ function Landmark({
   sourceRotationX = 0,
   groundNode,
 }: LandmarkProps) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, false);
+  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
   const model = useMemo(() => {
     const clone = scene.clone(true);
     clone.rotateX(sourceRotationX);
@@ -826,7 +826,7 @@ export const HanoiDetails = memo(function HanoiDetails({
           <HanoiStreetLife night={night} lampLights={lampLights} />
         </group>
         <HanoiPropsLayer />
-        <HanoiLandmarks />
+        <HanoiLandmarks night={night} />
         <PolyforkCityAccents />
         <ServiceBuildings />
         <GameHall />
@@ -978,26 +978,78 @@ const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
   );
 });
 
-/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện + Tràng Tiền Plaza, Tháp Hòa Phong, Tượng đài Lý Thái Tổ. */
-const HanoiLandmarks = memo(function HanoiLandmarks() {
+/** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
+const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
+  name,
+  position,
+  rotationY,
+  night = 0,
+}: {
+  name: keyof typeof HANOI_MODELS;
+  position: [number, number, number];
+  rotationY: number;
+  night?: number;
+}) {
+  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
+  const { model, emissives } = useMemo(() => {
+    const clone = scene.clone(true);
+    const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
+    const clonedMats = new Map<THREE.Material, THREE.Material>();
+    clone.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.userData.camBlock = true;
+      const src = o.material;
+      if (src instanceof THREE.MeshStandardMaterial && src.emissiveIntensity > 0) {
+        let copy = clonedMats.get(src) as THREE.MeshStandardMaterial | undefined;
+        if (!copy) {
+          copy = src.clone();
+          clonedMats.set(src, copy);
+          list.push({ mat: copy, base: src.emissiveIntensity });
+        }
+        o.material = copy;
+      }
+    });
+    return { model: clone, emissives: list };
+  }, [scene]);
+
+  useDispose(emissives, (list) => list.forEach(({ mat }) => mat.dispose()));
+
+  useEffect(() => {
+    const boost = 1 + night * 2.2;
+    for (const { mat, base } of emissives) mat.emissiveIntensity = base * boost;
+  }, [emissives, night]);
+
+  return (
+    <primitive
+      name={`hanoi:${name}`}
+      object={model}
+      position={position}
+      rotation-y={rotationY}
+      dispose={null}
+    />
+  );
+});
+
+const GLB_LANDMARK_IDS = new Set(["buu_dien", "trang_tien_plaza"]);
+
+/** Nhà Thờ Lớn, Nhà hát Múa rối, Bưu điện (GLB) + Tràng Tiền Plaza (GLB), Tháp Hòa Phong, Tượng đài Lý Thái Tổ. */
+const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: number }) {
+  const buuDien = useMemo(
+    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "buu_dien"),
+    [],
+  );
   const items = useMemo(
     () => [
       ...(HANOI_MAP.landmarks ?? [])
-        .filter((l) => LANDMARK_BUILDERS[l.id])
+        .filter((l) => LANDMARK_BUILDERS[l.id] && !GLB_LANDMARK_IDS.has(l.id))
         .map((l) => ({
           id: l.id,
           pos: [l.x, HANOI_SURFACE.ground, l.y] as [number, number, number],
-          // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
-          rotY: ((l.id === "buu_dien" ? -97.12 : l.angle) * Math.PI) / 180,
+          rotY: (l.angle * Math.PI) / 180,
           geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d),
         })),
-      // Tràng Tiền Plaza đặt khớp dấu chân OSM id=535 (góc Hàng Bài × Tràng Tiền, không đè NPC/lối đi)
-      {
-        id: "trang_tien_plaza",
-        pos: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y] as [number, number, number],
-        rotY: TRANG_TIEN_PLAZA.rotY,
-        geometry: buildTrangTienPlaza(TRANG_TIEN_PLAZA.w, TRANG_TIEN_PLAZA.d),
-      },
       // Tháp Hòa Phong ven bờ Đông Hồ Gươm (đúng tọa độ OSM 240, 213)
       {
         id: "thap_hoa_phong",
@@ -1025,6 +1077,23 @@ const HanoiLandmarks = memo(function HanoiLandmarks() {
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   return (
     <>
+      <Suspense fallback={null}>
+        {buuDien && (
+          <MeterLandmarkGlb
+            name="buu_dien_ha_noi"
+            position={[buuDien.x, HANOI_SURFACE.ground, buuDien.y]}
+            // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
+            rotationY={(-97.12 * Math.PI) / 180}
+            night={night}
+          />
+        )}
+        <MeterLandmarkGlb
+          name="trang_tien_plaza"
+          position={[TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y]}
+          rotationY={TRANG_TIEN_PLAZA.rotY}
+          night={night}
+        />
+      </Suspense>
       {items.map(({ id, pos, rotY, geometry }) => (
         <mesh
           key={id}

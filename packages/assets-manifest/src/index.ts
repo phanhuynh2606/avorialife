@@ -24,6 +24,8 @@ export const HANOI_MODELS = {
   den_ngoc_son: "/models/city/den_ngoc_son.glb",
   dinh_tran_ba: "/models/city/dinh_tran_ba.glb",
   dac_nguyet_lau: "/models/city/dac_nguyet_lau.glb",
+  buu_dien_ha_noi: "/models/city/buu_dien_ha_noi.glb",
+  trang_tien_plaza: "/models/city/trang_tien_plaza.glb",
   sap_hoa_qua: "/models/city/sap_hoa_qua.glb",
   xe_mia: "/models/city/xe_mia.glb",
   ghe_da: "/models/city/ghe_da.glb",
