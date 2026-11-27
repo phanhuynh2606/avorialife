@@ -3,6 +3,8 @@ import { HANOI_MAP } from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
 import { facadeIsExposed, hasSimpleFacade, houseHash, planHouseStyles } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
+import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
+import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
 
 // Dựng toàn bộ hình học bản đồ thật: bắt lỗi dữ liệu (nhà lấp 3 góc có mặt tiền…) mà chỉ hiện khi mở trang
@@ -88,4 +90,26 @@ it("giữ nhà trong ngõ và lõi khối ở mặt tiền phẳng", () => {
   expect(styles.map(({ floors }) => floors)).toEqual([3, 3]);
   expect(styles.map(({ balcony }) => balcony)).toEqual([false, false]);
   expect(styles.map(({ windows }) => windows)).toEqual([0, 1]);
+});
+
+it("thay chi tiết mặt tiền và nhà mẫu bằng hình học nhẹ hơn trong lab", () => {
+  const outline = [{ x: 300, y: 0 }, { x: 310, y: 0 }, { x: 310, y: 7 }, { x: 300, y: 7 }, { x: 300, y: 0 }];
+  const house = { id: 90000, outline, height: 9.3, front: 0 };
+  const big = {
+    ...house,
+    id: 90001,
+    big: true,
+    outline: outline.map(({ x, y }) => ({ x: x + 18, y })),
+  };
+  const map = { ...HANOI_MAP, buildings: [house, big], roads: [] };
+  const full = frontageGeometry(map);
+  const compact = frontageGeometry(map, true);
+  expect([...compact.flatFronts]).toEqual([[house.id, 0]]);
+  expect(compact.faced).toEqual(new Set([`${big.id}:0`]));
+  expect(compact.solid!.getAttribute("position").count).toBeLessThan(full.solid!.getAttribute("position").count);
+  const detailedKit = buildI2tGeometry(NHA_PHAP_VANG_PARTS)!;
+  const overviewKit = buildI2tGeometry(NHA_PHAP_VANG_PARTS, undefined, true)!;
+  expect(overviewKit.getAttribute("position").count).toBeLessThan(detailedKit.getAttribute("position").count / 2);
+  detailedKit.dispose();
+  overviewKit.dispose();
 });

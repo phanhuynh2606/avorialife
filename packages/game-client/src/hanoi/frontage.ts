@@ -25,7 +25,7 @@ export function signGeometry(signIndex: number, width: number, x: number, y: num
   return g;
 }
 
-export function frontageGeometry(map: HanoiMap) {
+export function frontageGeometry(map: HanoiMap, compact = false) {
   const parts: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
   // ô kính/đèn sáng về đêm (vật liệu phát sáng riêng, cường độ theo độ tối)
@@ -112,6 +112,7 @@ export function frontageGeometry(map: HanoiMap) {
     }
   }
   const styles = planHouseStyles(map.buildings, new Map(streetFrontages.map(([id, edge]) => [id, edge])), alleyNames);
+  const flatFronts = new Map<number, number>();
   const houses = new Map(map.buildings.map((house) => [house.id, house]));
   for (const [id, edge, detailed] of streetFrontages) {
     const house = houses.get(id);
@@ -119,6 +120,10 @@ export function frontageGeometry(map: HanoiMap) {
     const b = house?.outline[edge + 1];
     if (!house || !a || !b || !facadeIsExposed(house, edge, map.buildings))
       continue;
+    if (compact && !house.big) {
+      flatFronts.set(id, edge);
+      continue;
+    }
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     if (length < 2.3) continue;
     faced.add(`${id}:${edge}`);
@@ -432,6 +437,6 @@ export function frontageGeometry(map: HanoiMap) {
       add(sx, floorHeight + 2.5, 0.3, 0.06, 0.06, 0.6, "#3b3f41");
     }
   }
-  return { solid: merge(parts), glass: merge(glass), lit: merge(lit), signs: merge(signs), faced, styles, alleyNames };
+  return { solid: merge(parts), glass: merge(glass), lit: merge(lit), signs: merge(signs), faced, styles, alleyNames, flatFronts };
 }
 

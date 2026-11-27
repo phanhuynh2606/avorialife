@@ -1,0 +1,362 @@
+{
+  "map": "/lab/hanoi",
+  "input": "Phím W, theo từng đoạn và chụp ảnh khi lớp cảnh đã tải",
+  "routes": [
+    {
+      "roadId": -27118,
+      "houseId": 40,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            -17.87
+          ],
+          "actualXZ": [
+            -217.81,
+            -17.87
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            -17.87
+          ],
+          "actualXZ": [
+            -209.543,
+            -17.87
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            -17.87
+          ],
+          "actualXZ": [
+            -208.41,
+            -17.87
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27119,
+      "houseId": 42,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            12.85
+          ],
+          "actualXZ": [
+            -217.81,
+            12.85
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            12.85
+          ],
+          "actualXZ": [
+            -209.543,
+            12.85
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            12.85
+          ],
+          "actualXZ": [
+            -208.41,
+            12.85
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27120,
+      "houseId": 44,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            51.74
+          ],
+          "actualXZ": [
+            -217.81,
+            51.74
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            51.74
+          ],
+          "actualXZ": [
+            -209.543,
+            51.74
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            51.74
+          ],
+          "actualXZ": [
+            -208.41,
+            51.74
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27121,
+      "houseId": 45,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            112
+          ],
+          "actualXZ": [
+            -217.81,
+            112
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            112
+          ],
+          "actualXZ": [
+            -209.543,
+            112
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            112
+          ],
+          "actualXZ": [
+            -208.41,
+            112
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27122,
+      "houseId": 525,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            -62.09
+          ],
+          "actualXZ": [
+            -217.81,
+            -62.09
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            -62.09
+          ],
+          "actualXZ": [
+            -209.543,
+            -62.09
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            -62.09
+          ],
+          "actualXZ": [
+            -208.41,
+            -62.09
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27123,
+      "houseId": 526,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -217.81,
+            -44.5
+          ],
+          "actualXZ": [
+            -217.81,
+            -44.5
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -209.46,
+            -44.5
+          ],
+          "actualXZ": [
+            -209.543,
+            -44.5
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            -208.35,
+            -44.5
+          ],
+          "actualXZ": [
+            -208.41,
+            -44.5
+          ],
+          "errorM": 0.06
+        }
+      ]
+    },
+    {
+      "roadId": -27124,
+      "houseId": 134,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -114.43,
+            143.42
+          ],
+          "actualXZ": [
+            -114.43,
+            143.42
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -115.81,
+            143.3
+          ],
+          "actualXZ": [
+            -115.758,
+            143.304
+          ],
+          "errorM": 0.052
+        },
+        {
+          "targetXZ": [
+            -119.33,
+            142.38
+          ],
+          "actualXZ": [
+            -119.243,
+            142.402
+          ],
+          "errorM": 0.089
+        }
+      ]
+    },
+    {
+      "roadId": -23031,
+      "houseId": 2810,
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -120.95,
+            9.53
+          ],
+          "actualXZ": [
+            -120.95,
+            9.53
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -116.55,
+            8.06
+          ],
+          "actualXZ": [
+            -116.65,
+            8.094
+          ],
+          "errorM": 0.106
+        },
+        {
+          "targetXZ": [
+            -115.47,
+            7.69
+          ],
+          "actualXZ": [
+            -115.515,
+            7.705
+          ],
+          "errorM": 0.047
+        },
+        {
+          "targetXZ": [
+            -115.465,
+            7.691
+          ],
+          "actualXZ": [
+            -115.515,
+            7.705
+          ],
+          "errorM": 0.052
+        },
+        {
+          "targetXZ": [
+            -115.328,
+            6.7
+          ],
+          "actualXZ": [
+            -115.344,
+            6.788
+          ],
+          "errorM": 0.089
+        },
+        {
+          "targetXZ": [
+            -115.33,
+            6.7
+          ],
+          "actualXZ": [
+            -115.344,
+            6.788
+          ],
+          "errorM": 0.089
+        },
+        {
+          "targetXZ": [
+            -113.03,
+            7.02
+          ],
+          "actualXZ": [
+            -113.089,
+            7.014
+          ],
+          "errorM": 0.059
+        }
+      ]
+    }
+  ]
+}

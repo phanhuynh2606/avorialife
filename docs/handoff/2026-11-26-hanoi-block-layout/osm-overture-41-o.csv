@@ -1,0 +1,42 @@
+﻿Ô,Phố biên,Mặt bằng Overture giao ô,Tuyến đường OSM giao ô,Đoạn cần rà còn lại,OSM IDs cần rà,Đoạn đã bổ sung
+HK-001,Phố Hàng Quạt | Đường ven khu Hoàn Kiếm,90,3,0,,
+HK-002,Phố Hàng Thùng | Phố Hàng Tre | Đường Trần Quang Khải | Đường ven khu Hoàn Kiếm,3,5,0,,
+HK-003,Phố Hàng Gai | Phố Hàng Đào | Phố Lương Văn Can | Đường ven khu Hoàn Kiếm,153,11,0,,
+HK-004,Phố Cầu Gỗ | Phố Hàng Đào | Phố Đinh Liệt | Đường ven khu Hoàn Kiếm,121,11,0,,-23030 (way/28193031)
+HK-005,Phố Cầu Gỗ | Phố Hàng Bè | Phố Đinh Liệt | Đường ven khu Hoàn Kiếm,238,16,0,,
+HK-006,Phố Hàng Bè | Phố Hàng Thùng | Phố Nguyễn Hữu Huân | Đường ven khu Hoàn Kiếm,58,11,0,,
+HK-007,Phố Hàng Thùng | Phố Hàng Tre | Phố Nguyễn Hữu Huân | Đường ven khu Hoàn Kiếm,73,10,0,,-23027 (way/599128288)
+HK-008,Phố Hàng Gai | Phố Hàng Hòm | Phố Hàng Quạt | Phố Lương Văn Can | Đường ven khu Hoàn Kiếm,511,19,1,way/399599300,
+HK-009,Phố Hàng Gai | Phố Lê Thái Tổ | Phố Lương Văn Can,26,29,0,,
+HK-010,Phố Đinh Tiên Hoàng,2,13,0,,
+HK-011,Phố Cầu Gỗ | Phố Hàng Dầu | Phố Lê Thái Tổ | Phố Lò Sũ | Phố Đinh Tiên Hoàng,96,58,0,,
+HK-012,Phố Hàng Dầu | Phố Hàng Thùng | Phố Lò Sũ | Phố Nguyễn Hữu Huân,38,12,0,,
+HK-013,Phố Hàng Thùng | Phố Hàng Tre | Phố Lò Sũ | Phố Nguyễn Hữu Huân | Đường ven khu Hoàn Kiếm,103,21,0,,
+HK-014,Phố Hàng Thùng | Phố Hàng Tre | Đường ven khu Hoàn Kiếm,32,6,0,,
+HK-015,Phố Hàng Bông | Phố Hàng Hòm | Đường ven khu Hoàn Kiếm,15,4,0,,
+HK-016,Phố Báo Khánh | Phố Hàng Gai | Phố Hàng Trống | Phố Lê Thái Tổ | Phố Lương Văn Can,378,45,0,,
+HK-017,Phố Hàng Dầu | Phố Lò Sũ | Phố Đinh Tiên Hoàng,5,40,0,,-23028 (way/1135420640);-23029 (way/1135420641)
+HK-018,Phố Lò Sũ | Phố Lý Thái Tổ | Phố Trần Nguyên Hãn | Đường ven khu Hoàn Kiếm,103,26,1,way/1572096872,
+HK-019,Phố Hàng Bông | Phố Hàng Trống | Phố Lý Quốc Sư | Phố Nhà Thờ | Đường ven khu Hoàn Kiếm,246,33,0,,
+HK-020,Phố Hàng Dầu | Phố Lò Sũ | Phố Lý Thái Tổ | Phố Trần Nguyên Hãn | Phố Đinh Tiên Hoàng,127,55,0,,-23024 (way/1558737327)
+HK-021,Phố Lý Quốc Sư | Phố Ấu Triệu | Đường ven khu Hoàn Kiếm,49,8,2,way/1340978206;way/1525451875,-23026 (way/399607413);-23025 (way/1525451876)
+HK-022,Phố Báo Khánh | Phố Hàng Trống | Phố Lê Thái Tổ,62,61,7,way/1274302651;way/1274302652;way/1274302653;way/1274302654;way/1274302656;way/1274302658;way/701882958,
+HK-023,Phố Lê Thái Tổ | Phố Tràng Tiền | Phố Đinh Tiên Hoàng,125,300,0,,
+HK-024,Phố Lý Thái Tổ | Phố Trần Nguyên Hãn | Đường ven khu Hoàn Kiếm,10,12,0,,
+HK-025,Phố Lê Lai | Phố Lý Thái Tổ | Phố Trần Nguyên Hãn | Phố Đinh Tiên Hoàng | Đường ven khu Hoàn Kiếm,23,60,4,way/1087731719;way/1087731720,
+HK-026,Phố Lý Quốc Sư | Phố Nhà Chung | Phố Quang Trung | Phố Tràng Thi | Phố Ấu Triệu | Đường ven khu Hoàn Kiếm,129,43,8,way/1340978206;way/1340978207;way/1523244025;way/1523244026;way/399608005;way/701882947;way/771520202,
+HK-027,Phố Hàng Trống | Phố Lê Thái Tổ | Phố Nhà Chung | Phố Nhà Thờ | Phố Quang Trung | Phố Tràng Thi,167,114,1,way/1523244027,
+HK-028,Phố Lê Thái Tổ,15,46,0,,
+HK-029,Phố Lê Lai | Phố Ngô Quyền | Phố Đinh Lễ | Phố Đinh Tiên Hoàng | Đường ven khu Hoàn Kiếm,50,129,2,way/1108975152;way/599510061,
+HK-030,Phố Lê Phụng Hiểu | Phố Ngô Quyền | Đường ven khu Hoàn Kiếm,0,18,1,way/1233758058,
+HK-031,Phố Hai Bà Trưng | Phố Quang Trung | Phố Tràng Thi | Đường ven khu Hoàn Kiếm,24,22,3,way/599510065;way/599622831,
+HK-032,Phố Bà Triệu | Phố Hai Bà Trưng | Phố Nhà Chung | Phố Quang Trung | Phố Tràng Thi,84,61,1,way/599635074,
+HK-033,Phố Nguyễn Xí | Phố Tràng Tiền | Phố Đinh Lễ | Phố Đinh Tiên Hoàng,28,34,0,,
+HK-034,Phố Lê Phụng Hiểu | Phố Ngô Quyền | Phố Tràng Tiền | Đường ven khu Hoàn Kiếm,12,26,0,,
+HK-035,Phố Hai Bà Trưng | Phố Quang Trung | Đường ven khu Hoàn Kiếm,39,12,1,way/599622822,
+HK-036,Phố Bà Triệu | Phố Hai Bà Trưng | Phố Hàng Bài | Phố Tràng Tiền | Đường ven khu Hoàn Kiếm,122,59,0,,
+HK-037,Phố Hàng Bài | Phố Ngô Quyền | Phố Tràng Tiền | Đường ven khu Hoàn Kiếm,87,45,1,way/1227171730,-23023 (way/1533766155)
+HK-038,Phố Nguyễn Xí | Phố Ngô Quyền | Phố Tràng Tiền | Phố Đinh Lễ,15,38,0,,-23023 (way/1533766155)
+HK-039,Phố Bà Triệu | Phố Hai Bà Trưng | Phố Quang Trung | Đường ven khu Hoàn Kiếm,32,31,2,way/1396498172;way/1396498173,
+HK-040,Phố Bà Triệu | Phố Hai Bà Trưng | Đường ven khu Hoàn Kiếm,10,17,1,way/1455366196,
+HK-041,Phố Nguyễn Khắc Cần | Phố Ngô Quyền | Phố Tràng Tiền | Đường ven khu Hoàn Kiếm,8,15,0,,

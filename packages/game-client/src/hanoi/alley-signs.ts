@@ -10,7 +10,14 @@ import {
 
 export const ALLEY_SIGN_RANGE = 60;
 
-export function planHanoiAlleySigns(roads: HanoiMap["roads"]) {
+export type AlleySignPositions = Partial<
+  Record<number, readonly [HanoiPoint?, HanoiPoint?]>
+>;
+
+export function planHanoiAlleySigns(
+  roads: HanoiMap["roads"],
+  positions?: AlleySignPositions,
+) {
   const access = roads.flatMap((r) => {
     if (!isHanoiAlley(r.kind) && isPedestrianPath(r.kind)) return [];
     const setback =
@@ -61,8 +68,9 @@ export function planHanoiAlleySigns(roads: HanoiMap["roads"]) {
     const name = road.name?.trim();
     if (!name || !isHanoiAlley(road.kind) || road.line.length < 2) continue;
     const ends = [road.line, [...road.line].reverse()]
-      .map((line) => ({
+      .map((line, endpoint) => ({
         line,
+        endpoint,
         ...nearestAccess(line[0]!, road.id, name),
       }))
       .sort((a, b) => a.distance - b.distance);
@@ -82,7 +90,7 @@ export function planHanoiAlleySigns(roads: HanoiMap["roads"]) {
         const uy = (b.y - a.y) / length;
         const along = Math.min(remaining, length * 0.95);
         const side = roadWidth(road.kind) / 2 + 0.16;
-        const p = {
+        const p = positions?.[road.id]?.[end.endpoint] ?? {
           x: a.x + ux * along - uy * side,
           y: a.y + uy * along + ux * side,
         };

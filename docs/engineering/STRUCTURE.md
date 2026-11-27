@@ -89,12 +89,12 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 ### Khác
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
-- `apps/web/src/app/lab/hanoi/hanoi-planning.ts` đặt đường ven khu. `HanoiPerimeter.tsx` dựng tường, cây và nền cảnh quan bốn cạnh. `python scripts/hanoi-lab-access.py` sinh ngõ thông, lối vào nhà lấp và sân xanh cho lab từ snapshot Hoàn Kiếm. `scripts/hanoi_court_network.py` tìm lối nối qua các sân còn trống và xếp nhà hai bên khi còn đủ đất. Ngõ xuyên sân nối hai lối có sẵn. Ngách cụt phục vụ cửa nhà phía sau. Snapshot lab lưu cả cạnh cửa, đoạn tiếp cận và mặt lát sân để đối chiếu với collision.
+- `apps/web/src/app/lab/hanoi/hanoi-planning.ts` đặt đường ven khu. `HanoiPerimeter.tsx` dựng tường, cây và nền cảnh quan bốn cạnh. `python scripts/hanoi-lab-access.py` sinh ngõ thông, lối vào nhà lấp và sân xanh cho lab từ snapshot Hoàn Kiếm. `scripts/hanoi_court_network.py` tìm lối nối qua sân, xếp nhà và tính cạnh cửa có thể tiếp cận từ lối đi. Ngõ xuyên sân nối hai lối có sẵn. Ngách cụt phục vụ cửa nhà phía sau. Snapshot lab lưu cả cạnh cửa, đoạn tiếp cận và mặt lát sân để đối chiếu với collision.
 - `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
 - Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
-- `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
+- `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `runbooks/` (hướng dẫn deploy/vận hành), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
 
 ## 3. Muốn làm X thì đặt ở đâu
 

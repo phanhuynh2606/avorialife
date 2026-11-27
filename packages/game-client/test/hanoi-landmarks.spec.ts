@@ -86,4 +86,14 @@ describe("hanoi landmarks", () => {
     expect(signs[0]).toMatchObject({ text: alley.name, x: 1.66, z: -8.4 });
     expect(signs[0]!.yaw).toBeCloseTo(0);
   });
+
+  it("uses the supplied sign positions for both ends of an alley", () => {
+    const roads = [
+      { id: 1, kind: "ngo", name: "Ngõ", line: [{ x: 0, y: 0 }, { x: 0, y: -30 }] },
+      { id: 2, kind: "ngach", line: [{ x: -5, y: 0.5 }, { x: 5, y: 0.5 }] },
+      { id: 3, kind: "ngach", line: [{ x: -5, y: -30 }, { x: 5, y: -30 }] },
+    ];
+    const signs = planHanoiAlleySigns(roads, { 1: [{ x: 2, y: -2 }, { x: -2, y: -28 }] });
+    expect(signs.map(({ x, z }) => [x, z])).toEqual([[-2, -28], [2, -2]]);
+  });
 });

@@ -1,6 +1,6 @@
 // Đặt căn nhà đinh (nha-ong.ts) và đồ vật phố (street-props.ts) lên bản đồ Hoàn Kiếm.
 // Mỗi phần lưới vẽ bằng 1 InstancedMesh; đồ nhỏ chỉ hiện trong PROP_DISTANCE quanh camera.
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { BIKE_SHOP_LOT_ID, HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, roadWidth, type HanoiPoint as Point } from "@avoria/game-config";
@@ -13,6 +13,8 @@ import { NHA_PHAP_VANG_PARTS } from "./nha-phap-vang.generated";
 import { NHA_GO_XANH_PARTS } from "./nha-go-xanh.generated";
 import { NHA_VANG_BAN_CONG_PARTS } from "./nha-vang-ban-cong.generated";
 import { NHA_TRANG_SAN_THUONG_PARTS } from "./nha-trang-san-thuong.generated";
+import { HanoiFlagMapContext } from "./street-flags";
+import { useDispose } from "../hooks/use-dispose";
 
 // bộ nhà ống img2threejs theo docs/references/landmark-houses/08–11 (rộng 4 m, sâu 9 m)
 const KIT_HOUSES = [NHA_PHAP_VANG_PARTS, NHA_GO_XANH_PARTS, NHA_VANG_BAN_CONG_PARTS, NHA_TRANG_SAN_THUONG_PARTS];
@@ -207,20 +209,21 @@ const propSolidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 export const hanoiKitLots = () => planHanoiProps().kitLots;
 
 export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
+  const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;
   const plan = useMemo(() => planHanoiProps(), []);
   const houses = useMemo(() => {
     const solidMat = createNhaOngMaterial();
     return (Object.keys(plan.nhaOng) as NhaOngVariant[]).map((v) => {
-      const g = buildNhaOngGeometry(v);
+      const g = buildNhaOngGeometry(v, overview && v !== "goi-dau");
       const parts: Part[] = [
         { geometry: g.solid, material: solidMat, shadow: true },
         { geometry: g.glass, material: glassMat },
         { geometry: g.glow, material: glowMat },
       ];
-      if (g.foliage.attributes.position) parts.push({ geometry: g.foliage, material: createFoliageMaterial(), shadow: true });
+      if ((!overview || v === "goi-dau") && g.foliage.attributes.position) parts.push({ geometry: g.foliage, material: createFoliageMaterial(), shadow: true });
       return { v, parts };
     });
-  }, [plan]);
+  }, [plan, overview]);
   const salonParts = useMemo<Part[]>(() => {
     const k = buildSalonKiosk();
     return [
@@ -234,12 +237,14 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
     [],
   );
   const kitParts = useMemo<Part[][]>(
-    () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p), material: propSolidMat, shadow: true }]),
-    [],
+    () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p, undefined, overview), material: propSolidMat, shadow: true }]),
+    [overview],
   );
+  useDispose(kitParts, (kits) => kits.flat().forEach(({ geometry }) => geometry.dispose()));
   const propParts = useMemo(
-    () =>
-      (Object.keys(plan.props) as StreetPropId[]).map((id) => {
+    () => overview
+      ? []
+      : (Object.keys(plan.props) as StreetPropId[]).map((id) => {
         const g = buildStreetProp(id);
         const parts: Part[] = [
           { geometry: g.solid, material: propSolidMat, shadow: true },
@@ -248,7 +253,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer() {
         if (g.glass) parts.push({ geometry: g.glass, material: glassMat });
         return { id, parts };
       }),
-    [plan],
+    [plan, overview],
   );
   return (
     <>

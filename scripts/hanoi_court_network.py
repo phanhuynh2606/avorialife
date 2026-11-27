@@ -4,12 +4,35 @@ from itertools import combinations
 from math import hypot
 
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import polylabel, substring
+from shapely.ops import nearest_points, polylabel, substring
 from shapely.strtree import STRtree
 
 
 def rounded_line(coords):
     return LineString([(round(x, 2), round(y, 2)) for x, y in coords])
+
+
+def fronts(house, footprint):
+    ring = [(p["x"], p["y"]) for p in house["outline"]]
+    for i, ((ax, ay), (bx, by)) in enumerate(zip(ring, ring[1:])):
+        length = hypot(bx - ax, by - ay)
+        if length < 2.4:
+            continue
+        x, y = (ax + bx) / 2, (ay + by) / 2
+        nx, ny = (by - ay) / length, (ax - bx) / length
+        if footprint.covers(Point(x + nx * 0.1, y + ny * 0.1)):
+            nx, ny = -nx, -ny
+        yield i, Point(x + nx * 0.54, y + ny * 0.54), nx, ny
+
+
+def reaches(front, line, reach):
+    _, door, dx, dy = front
+    if door.distance(line) > reach:
+        return None
+    anchor = nearest_points(door, line)[1]
+    if dx * (anchor.x - door.x) + dy * (anchor.y - door.y) <= 0:
+        return None
+    return LineString([door, anchor])
 
 
 def court_centers(core):

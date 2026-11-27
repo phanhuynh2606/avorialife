@@ -11,7 +11,7 @@ from pathlib import Path
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, substring, unary_union
 from shapely.strtree import STRtree
-from hanoi_court_network import rounded_line, backland_routes, court_connections, frontage_lots
+from hanoi_court_network import backland_routes, court_connections, frontage_lots, fronts, reaches, rounded_line
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "apps/web/public/maps/hanoi-preview.json"
@@ -66,29 +66,6 @@ def points(items):
 def shape(record):
     return Polygon(coordinates(record["outline"]),
                    [coordinates(hole) for hole in record.get("holes", [])]).buffer(0)
-
-
-def fronts(house, footprint):
-    ring = coordinates(house["outline"])
-    for i, ((ax, ay), (bx, by)) in enumerate(zip(ring, ring[1:])):
-        length = hypot(bx - ax, by - ay)
-        if length < 2.4:
-            continue
-        x, y = (ax + bx) / 2, (ay + by) / 2
-        nx, ny = (by - ay) / length, (ax - bx) / length
-        if footprint.covers(Point(x + nx * 0.1, y + ny * 0.1)):
-            nx, ny = -nx, -ny
-        yield i, Point(x + nx * 0.54, y + ny * 0.54), nx, ny
-
-
-def reaches(front, line, reach):
-    _, door, dx, dy = front
-    if door.distance(line) > reach:
-        return None
-    anchor = nearest_points(door, line)[1]
-    if dx * (anchor.x - door.x) + dy * (anchor.y - door.y) <= 0:
-        return None
-    return LineString([door, anchor])
 
 
 def connector_options(arm, target, anchor):
@@ -581,6 +558,7 @@ def generate(data):
         entry = {"front": edge, "approach": points(access_path.coords)}
         rear_fronts[house["id"]] = entry
         entries.append((house, entry))
+
     # Imported generated alleys sometimes stop at the far side of the sidewalk.
     # Join their street end to the connected centreline without moving either road.
     graph = lines + added + court_lanes + residential_lanes
@@ -633,11 +611,150 @@ def generate(data):
     )
     courts = [{"outline": points(p.exterior.coords), "holes": [points(r.coords) for r in p.interiors]}
               for p in getattr(paving, "geoms", [paving]) if p.geom_type == "Polygon" and p.area >= 1]
+    # Reviewed OSM lanes use the lab's shared 2 m pedestrian width.
+    reviewed = json.loads(Path(__file__).with_name("hanoi-lab-reviewed-lanes.json").read_text(encoding="utf-8"))
+    alley_width = WIDTHS["ngach"]
+    reviewed_lines = [rounded_line(lane["line"]) for lane in reviewed]
+    corridor = unary_union([line.buffer(alley_width / 2) for line in reviewed_lines])
+    # World bounds of the rendered 12 × 7 m Cảm Tử Quân bottom step.
+    assert not corridor.intersects(box(281.5, -319.4, 288.5, -307.4)), "Cảm Tử Quân base overlaps a lane"
+    # Rendered showroom slab, including the apron outside its collision outline.
+    slab = Polygon([(-50.61, 343.57), (-24.55, 351.64), (-28.78, 365.30), (-54.84, 357.24)])
+    assert not corridor.intersects(slab), "Showroom slab overlaps a lane"
+    assert not len(hard.query(corridor, predicate="intersects"))
+    assert all(not corridor.intersects(fill_shapes[i]) for i in occupied)
+    assert all(not corridor.intersects(shape(house)) for house in network_houses + court_houses)
+    branch_specs = json.loads(Path(__file__).with_name("hanoi-lab-frontage-branches.json").read_text(encoding="utf-8"))
+    reviewed_clearance = corridor
+    # HK-025: thu gọn lô fill #2391 trong footprint cũ để nối Ngõ 17 Lê Lai tới cửa #493.
+    lot_index = next(i for i in retained if fills[i]["id"] == 2391)
+    rear_house = next(house for house in rear_houses if house["id"] == 493)
+    assert fills[lot_index].get("fill") and 2391 not in protected_ids and 493 not in rear_fronts
+    outline = points([(388.73, 15.43), (395.88, 16.52), (395.88, 19.38),
+                      (387.87, 18.28), (388.73, 15.43)])
+    resized = {**fills[lot_index], "outline": outline}
+    footprint = shape(resized)
+    assert fill_shapes[lot_index].covers(footprint)
+    alley = lines[next(i for i, road in enumerate(roads) if road["id"] == 757)]
+    branch = rounded_line([(397.16, 22.0), (397.75, 17.70)])
+    passage = branch.buffer(WIDTHS["ngach"] / 2, cap_style="flat")
+    assert alley.distance(Point(branch.coords[0])) < 0.07
+    assert not passage.intersects(footprint) and not len(hard.query(passage, predicate="intersects"))
+    assert all(not passage.intersects(fill_shapes[i]) for i in occupied if i != lot_index)
+    for house, edge, target, entries_by_id, key in [
+        (resized, 2, alley, retained, lot_index),
+        (rear_house, 1, branch, rear_fronts, 493),
+    ]:
+        front = next(front for front in fronts(house, shape(house)) if front[0] == edge)
+        approach = reaches(front, target, WIDTHS["ngo"] / 2 + 4)
+        assert approach is not None
+        entries_by_id[key] = {"front": edge, "approach": points(approach.coords)}
+    moved[2391] = outline
+    residential_lanes.append(branch)
+
+    # Nối ngõ 17 qua khoảng trống sau #2390 đến lối cảnh quan #269; nhánh Đông vào sân sau #493.
+    through = rounded_line([(369.96, 18.26), (373, 3), (375.7, 2.6), (398, 2),
+                            (399.25, -16.75), (417.25, -59.75), (419.14, -66.49)])
+    east = rounded_line([(398, 2), (399.75, 5), (413.5, 9.1)])
+    footpath = lines[next(i for i, road in enumerate(roads) if road["id"] == 269)]
+    assert alley.distance(Point(through.coords[0])) < 0.07
+    assert footpath.distance(Point(through.coords[-1])) < 0.07
+    assert through.distance(Point(east.coords[0])) < 0.01
+    rear_court = Polygon([(408.2, 6.75), (415.8, 7.85), (415.35, 10.9), (407.8, 9.8)])
+    assert rear_court.covers(Point(east.coords[-1]))
+    backland = unary_union([through.buffer(1), east.buffer(1), rear_court])
+    assert not len(hard.query(backland, predicate="intersects"))
+    assert all(not backland.intersects(fill_shapes[i]) for i in occupied)
+    court_routes.extend([(through, WIDTHS["ngach"]), (east, WIDTHS["ngach"])])
+
+    # Giải phóng hết bề ngang trước Cung. Phần còn lại của #2155 quá nông để giữ một lô riêng.
+    south_index, north_index = (next(i for i in retained if fills[i]["id"] == hid)
+                                for hid in (2155, 2296))
+    assert all(fills[i].get("fill") and fills[i]["id"] not in protected_ids
+               for i in (south_index, north_index))
+    del retained[south_index]
+    north_outline = points([(467.1, -19.08), (460.31, -20.72), (458.03, -11.26),
+                            (459.56, -9.75), (462.05, -9.74), (463.36, -9.54),
+                            (464.94, -9.11), (469.65, -10.53), (467.1, -19.08)])
+    north_lot = {**fills[north_index], "outline": north_outline}
+    north_shape = shape(north_lot)
+    assert fill_shapes[north_index].covers(north_shape)
+    north_front = next(front for front in fronts(north_lot, north_shape) if front[0] == 7)
+    north_approach = reaches(north_front, footpath, 5)
+    assert north_approach is not None
+    retained[north_index] = {"front": north_front[0], "approach": points(north_approach.coords)}
+    moved[2296] = north_outline
+    hall_court = Polygon([(470.83, 14.01), (464.38, -7.44), (475.58, -10.81), (482.04, 10.64)])
+    # Sân thuộc chính khu dịch vụ nên có thể nằm trong vòng dự trữ của Cung.
+    assert not any(hall_court.intersects(p) for p in hard_buildings)
+    assert not any(hall_court.intersects(shape(h)) for h in data["water"] + data["greenery"] + data["plots"])
+    assert not hall_court.intersects(north_shape)
+    assert all(not hall_court.intersects(fill_shapes[i]) for i in occupied - {south_index, north_index})
+
+    # Giữ vỉa lát hiện có cạnh lô fill và chỉ thêm thềm cửa nhà phía sau.
+    door, tip = coordinates(rear_fronts[493]["approach"])
+    front = LineString(coordinates(rear_house["outline"])[1:3])
+    middle = front.interpolate(0.5, normalized=True)
+    step = LineString([middle, door, tip]).buffer(0.5, cap_style="flat")
+    extra_steps = [step]
+    # Chỉ thu gọn những lô fill được kiểm tra cùng nhánh, giữ các footprint OSM.
+    for spec in branch_specs:
+        lot_ids = spec.get("fillIds", [])
+        branch = rounded_line(spec["line"])
+        radius = WIDTHS["ngach"] / 2
+        corridor = branch.buffer(radius)
+        affected = {i for i in retained if fills[i]["id"] in lot_ids}
+        assert len(affected) == len(lot_ids)
+        assert not len(hard.query(corridor, predicate="intersects"))
+        assert all(not corridor.intersects(fill_shapes[i]) for i in occupied - affected)
+        for i in sorted(affected):
+            house = fills[i]
+            assert house.get("fill") and house["id"] not in protected_ids
+            remainder = fill_shapes[i].difference(branch.buffer(radius + 0.21, cap_style="square"))
+            remainder = remainder.buffer(-0.04, join_style="mitre")
+            largest = max(getattr(remainder, "geoms", [remainder]), key=lambda p: p.area)
+            lot_outline = points(largest.simplify(0.07, preserve_topology=True).exterior.coords)
+            lot = {**house, "outline": lot_outline}
+            footprint = shape(lot)
+            if not fill_shapes[i].covers(footprint):
+                # Preserve concave parcel edges when simplification crosses the original boundary.
+                lot_outline = points(largest.simplify(0.025, preserve_topology=True).exterior.coords)
+                lot = {**house, "outline": lot_outline}
+                footprint = shape(lot)
+            assert fill_shapes[i].covers(footprint) and not footprint.intersects(corridor), house["id"]
+            options = []
+            for front in fronts(lot, footprint):
+                approach = reaches(front, branch, 4)
+                if approach is not None and not approach.buffer(0.38).intersects(footprint):
+                    options.append((approach.length, front[0], approach))
+            _, door_edge, approach = min(options, key=lambda item: item[:2])
+            retained[i] = {"front": door_edge, "approach": points(approach.coords)}
+            moved[house["id"]] = lot_outline
+        for house_id, edge in spec.get("doors", []):
+            rear = next(house for house in rear_houses if house["id"] == house_id)
+            assert house_id not in rear_fronts
+            front = next(front for front in fronts(rear, shape(rear)) if front[0] == edge)
+            approach = reaches(front, branch, 4)
+            assert approach is not None
+            rear_fronts[house_id] = {"front": edge, "approach": points(approach.coords)}
+            a, b = coordinates(rear["outline"])[edge:edge + 2]
+            middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            extra_steps.append(LineString([middle, *approach.coords]).buffer(0.5, cap_style="flat"))
+        residential_lanes.append(branch)
+    additions = unary_union([*extra_steps, rear_court, hall_court]).difference(paving)
+    for polygon in getattr(additions, "geoms", [additions]):
+        if polygon.geom_type == "Polygon" and polygon.area > 0.01:
+            courts.append({"outline": points(polygon.exterior.coords),
+                           "holes": [points(ring.coords) for ring in polygon.interiors]})
+    garden_clearance = unary_union([
+        reviewed_clearance, *extra_steps, *(rounded_line(spec["line"]).buffer(alley_width / 2) for spec in branch_specs),
+    ]).buffer(0.04)
     setbacks = unary_union([streets, paving, *home_edges, *entrance_paths])
     landscape = landscape.difference(setbacks)
     core = landscape.buffer(-WIDTHS["ngach"] / 2)
     landscape = core.buffer(WIDTHS["ngach"] / 2, join_style="mitre").intersection(landscape)
     gardens = []
+    split_gardens = []
     for polygon in getattr(landscape, "geoms", [landscape]):
         if polygon.geom_type != "Polygon" or polygon.area < 44:
             continue
@@ -647,8 +764,17 @@ def generate(data):
         ):
             continue
         garden = polygon.simplify(0.25, preserve_topology=True)
-        gardens.append({"kind": "park", "outline": points(garden.exterior.coords),
-                        "holes": [points(ring.coords) for ring in garden.interiors]})
+        # Clip only the generated garden where the new pavement crosses it.
+        clipped = garden.difference(garden_clearance) if garden.intersects(garden_clearance) else garden
+        pieces = sorted((p for p in getattr(clipped, "geoms", [clipped])
+                         if p.geom_type == "Polygon" and not p.is_empty), key=lambda p: -p.area)
+        assert pieces
+        records = [{"kind": "park", "outline": points(p.exterior.coords),
+                    "holes": [points(ring.coords) for ring in p.interiors]} for p in pieces]
+        gardens.append(records[0])
+        split_gardens.extend(records[1:])
+    gardens.extend(split_gardens)
+
     print(f"{len(candidates)} candidates, {len(added)} selected, {len(retained)} retaining access")
     assert len(added) > 15 and len(retained) > 400
     kept_ids = {fills[i]["id"] for i in retained}
@@ -657,7 +783,10 @@ def generate(data):
     print(f"Audited {audited} vacant courts, joined {len(court_lanes)}, placed {len(network_houses)} houses")
     return {"mouthLinks": mouth_links, "residentialLanes": [points(line.coords) for line in residential_lanes],
             "rearFronts": rear_fronts, "courts": courts, "alleyHeights": alley_heights, "lanes": [points(line.coords) for line in through_lanes],
-            "courtLanes": [{"line": points(line.coords), "width": width} for line, width in court_routes],
+            "courtLanes": [{"line": points(line.coords), "width": width} for line, width in court_routes]
+            + [{"line": points(line.coords), "width": alley_width,
+                **({"name": lane["name"]} if "name" in lane else {})}
+               for lane, line in zip(reviewed, reviewed_lines)],
             "loSuLanes": [points(line.coords) for line in lo_su_lanes],
             "networkHouses": network_houses,
             "extensions": {key: points(path) for key, path in EXTENSIONS.items()},

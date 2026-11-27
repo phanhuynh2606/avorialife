@@ -1,0 +1,238 @@
+{
+  "map": "/lab/hanoi",
+  "viewport": [
+    1050,
+    700
+  ],
+  "capture": "Phát sự kiện phím W vào HanoiWalker trong Chrome. Điều khiển camera ở mỗi đoạn, tiến mô phỏng 60 Hz và ghi hình 10 fps. Điểm xuất phát được đặt một lần cho mỗi lượt.",
+  "routes": {
+    "trang-thi": {
+      "video": "a4-wasd-trang-thi.webm",
+      "fps": 10,
+      "frames": 209,
+      "durationSeconds": 20.9,
+      "maxCheckpointErrorM": 0.097,
+      "pageErrors": [],
+      "checkpoints": [
+        {
+          "point": "Phố Tràng Thi",
+          "targetXZ": [
+            -129,
+            192
+          ],
+          "actualXZ": [
+            -129,
+            192
+          ],
+          "errorM": 0,
+          "atSeconds": 0.0
+        },
+        {
+          "point": "Miệng Ngõ 7",
+          "targetXZ": [
+            -131.32,
+            195.29
+          ],
+          "actualXZ": [
+            -131.267,
+            195.214
+          ],
+          "errorM": 0.092,
+          "atSeconds": 0.9
+        },
+        {
+          "point": "Giữa Ngõ 7",
+          "targetXZ": [
+            -139.25,
+            207.93
+          ],
+          "actualXZ": [
+            -139.207,
+            207.862
+          ],
+          "errorM": 0.081,
+          "atSeconds": 4.7
+        },
+        {
+          "point": "Nút rẽ trong ngõ",
+          "targetXZ": [
+            -143.37,
+            221.31
+          ],
+          "actualXZ": [
+            -143.347,
+            221.236
+          ],
+          "errorM": 0.078,
+          "atSeconds": 8.3
+        },
+        {
+          "point": "Lối vào ngõ xuyên sân",
+          "targetXZ": [
+            -146.91,
+            232.81
+          ],
+          "actualXZ": [
+            -146.897,
+            232.768
+          ],
+          "errorM": 0.044,
+          "atSeconds": 11.3
+        },
+        {
+          "point": "Nhánh vào sân chữ L",
+          "targetXZ": [
+            -165,
+            227.41
+          ],
+          "actualXZ": [
+            -164.924,
+            227.432
+          ],
+          "errorM": 0.079,
+          "atSeconds": 16.4
+        },
+        {
+          "point": "Sân chữ L",
+          "targetXZ": [
+            -168.06,
+            237.66
+          ],
+          "actualXZ": [
+            -168.031,
+            237.567
+          ],
+          "errorM": 0.097,
+          "atSeconds": 19.4
+        },
+        {
+          "point": "Cửa nhà #-22303",
+          "targetXZ": [
+            -168.67,
+            240.1
+          ],
+          "actualXZ": [
+            -168.651,
+            240.023
+          ],
+          "errorM": 0.079,
+          "atSeconds": 20.0
+        }
+      ]
+    },
+    "khu-phia-bac": {
+      "video": "a4-wasd-khu-phia-bac.webm",
+      "fps": 10,
+      "frames": 223,
+      "durationSeconds": 22.3,
+      "maxCheckpointErrorM": 0.088,
+      "pageErrors": [],
+      "checkpoints": [
+        {
+          "point": "Phố Hàng Gai",
+          "targetXZ": [
+            0.8,
+            -450.5
+          ],
+          "actualXZ": [
+            0.8,
+            -450.5
+          ],
+          "errorM": 0,
+          "atSeconds": 0.0
+        },
+        {
+          "point": "Miệng Hàng Gai",
+          "targetXZ": [
+            0.9,
+            -453.56
+          ],
+          "actualXZ": [
+            0.898,
+            -453.498
+          ],
+          "errorM": 0.062,
+          "atSeconds": 0.7
+        },
+        {
+          "point": "Đầu đoạn trong ngõ",
+          "targetXZ": [
+            1.28,
+            -458.54
+          ],
+          "actualXZ": [
+            1.276,
+            -458.484
+          ],
+          "errorM": 0.056,
+          "atSeconds": 2.0
+        },
+        {
+          "point": "Sân khuỷu",
+          "targetXZ": [
+            -1.23,
+            -491.18
+          ],
+          "actualXZ": [
+            -1.226,
+            -491.122
+          ],
+          "errorM": 0.058,
+          "atSeconds": 10.2
+        },
+        {
+          "point": "Cửa nhà #213",
+          "targetXZ": [
+            -2.81,
+            -495.77
+          ],
+          "actualXZ": [
+            -2.796,
+            -495.728
+          ],
+          "errorM": 0.044,
+          "atSeconds": 11.5
+        },
+        {
+          "point": "Trở lại sân khuỷu",
+          "targetXZ": [
+            -1.23,
+            -491.18
+          ],
+          "actualXZ": [
+            -1.255,
+            -491.253
+          ],
+          "errorM": 0.077,
+          "atSeconds": 13.4
+        },
+        {
+          "point": "Miệng Hàng Đào",
+          "targetXZ": [
+            25.57,
+            -498.11
+          ],
+          "actualXZ": [
+            25.485,
+            -498.088
+          ],
+          "errorM": 0.088,
+          "atSeconds": 20.6
+        },
+        {
+          "point": "Phố Hàng Đào",
+          "targetXZ": [
+            28.5,
+            -498.9
+          ],
+          "actualXZ": [
+            28.446,
+            -498.886
+          ],
+          "errorM": 0.056,
+          "atSeconds": 21.4
+        }
+      ]
+    }
+  }
+}

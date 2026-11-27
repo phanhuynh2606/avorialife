@@ -249,10 +249,10 @@ export function cityStreets(map: HanoiMap) {
   return s;
 }
 
-export function buildHanoiMeshes(map: HanoiMap) {
+export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
-  const facades = frontageGeometry({ ...map, buildings: visibleBuildings });
+  const facades = frontageGeometry({ ...map, buildings: visibleBuildings }, compactFacades);
   const { styles, alleyNames } = facades;
   // khối đùn + tô màu: mái/đáy theo màu mái, tường tối dần sát đất (AO giả 28%) để nhà "đứng" xuống mặt đường
   // Tường bị khối OSM khác đè trùng (2 đa giác chung cạnh) không vẽ cửa sổ: 2 mặt trùng z-fight,
@@ -294,8 +294,10 @@ export function buildHanoiMeshes(map: HanoiMap) {
       c.toArray(colors, i * 3);
     }
     shape.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const simple = hasSimpleFacade(poly, alleyNames) ? styles.get(poly.id) : undefined;
-    buildings.push(finishBuilding(shape, poly, wallTop, facades.faced, (e) => covered(poly, e, from, to), from > 0, simple));
+    const flatFront = facades.flatFronts.get(poly.id);
+    const wallPolygon = flatFront === undefined ? poly : { ...poly, front: flatFront };
+    const simple = flatFront !== undefined || hasSimpleFacade(poly, alleyNames) ? styles.get(poly.id) : undefined;
+    buildings.push(finishBuilding(shape, wallPolygon, wallTop, facades.faced, (e) => covered(poly, e, from, to), from > 0, simple));
   };
   for (const house of visibleBuildings) {
     const { height, wall: baseWall, roof, kind } = styles.get(house.id)!;
@@ -308,7 +310,7 @@ export function buildHanoiMeshes(map: HanoiMap) {
     const pitched = flat ? null : buildRoof(house, height, kind, roof, roofSideCovered);
     // khối không lợp được mái ngói: sân thượng bê tông xám (không còn mảng đỏ trơn rộng hàng trăm m²) + tum/bồn nước
     const top = pitched || (flat && !simple) ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
-    if (!simple && isOpenShop(house)) {
+    if (!simple && !facades.flatFronts.has(house.id) && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
       const f = frontFrame(house);
       const k = house.front!;
@@ -585,18 +587,21 @@ export const HanoiGeometry = memo(function HanoiGeometry({
   map,
   lighting = false,
   night = 0,
+  labDetail,
 }: {
   map: HanoiMap;
   lighting?: boolean;
+  labDetail?: "overview" | "street";
   /** 0 = ngày, 1 = đêm hẳn: cửa sổ có người, đèn tuýp tiệm bật dần */
   night?: number;
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const meshes = useMemo(() => {
-    const built = buildHanoiMeshes(map);
+    const built = buildHanoiMeshes(map, labDetail !== undefined);
     if (built.grass) surfaceUV(built.grass);
     return built;
-  }, [map]);
+  }, [map, labDetail]);
+  const CurbMesh = labDetail === "street" ? ChunkedMesh : "mesh";
   const surfaces = useMemo(
     () => ({
       paving: surfaceTextures("paving"),
@@ -663,9 +668,9 @@ export const HanoiGeometry = memo(function HanoiGeometry({
         </mesh>
       )}
       {meshes.curbs && (
-        <mesh geometry={meshes.curbs} receiveShadow>
+        <CurbMesh name="curbs" geometry={meshes.curbs} receiveShadow>
           <meshStandardMaterial color="#a7a69b" roughness={0.95} />
-        </mesh>
+        </CurbMesh>
       )}
       {meshes.sidewalksBy.map(({ finish, geometry }) => (
         <mesh key={finish} geometry={geometry} receiveShadow>

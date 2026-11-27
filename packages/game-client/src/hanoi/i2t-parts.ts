@@ -14,33 +14,41 @@ export type I2tPart = {
 };
 
 // Hình đơn vị đúng quy ước bộ sinh img2threejs (hộp 1 m, cầu r=0,5, trụ r=0,5 h=1); độ mịn mức "standard" cho game
-function unitGeometry(p: I2tPart) {
+function unitGeometry(p: I2tPart, overview: boolean) {
   switch (p.kind) {
     case "box":
       return new THREE.BoxGeometry(1, 1, 1);
     case "sphere":
-      return new THREE.SphereGeometry(0.5, 16, 10);
+      return new THREE.SphereGeometry(0.5, overview ? 6 : 16, overview ? 5 : 10);
     case "cylinder":
       return p.h !== undefined
-        ? new THREE.CylinderGeometry(p.r0 ?? 0.5, p.r1 ?? 0.5, p.h, 12)
-        : new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+        ? new THREE.CylinderGeometry(p.r0 ?? 0.5, p.r1 ?? 0.5, p.h, overview ? 6 : 12)
+        : new THREE.CylinderGeometry(0.5, 0.5, 1, overview ? 6 : 12);
     case "torus":
       // bộ sinh: vòng bán kính 0,45, ống 0,08 khi không khai torusTubeRatio
-      return new THREE.TorusGeometry(0.45, 0.08, 6, 16);
+      return new THREE.TorusGeometry(0.45, 0.08, overview ? 4 : 6, overview ? 8 : 16);
     default:
       throw new Error(`i2t-parts: chưa hỗ trợ khối ${p.kind} (${p.id})`);
   }
 }
 
 /** Gộp các khối (bỏ qua id khớp `skip`) thành 1 hình học có thuộc tính color. */
-export function buildI2tGeometry(parts: readonly I2tPart[], skip?: RegExp) {
+export function buildI2tGeometry(parts: readonly I2tPart[], skip?: RegExp, overview = false) {
   const out: THREE.BufferGeometry[] = [];
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
+  const size = new THREE.Vector3();
   for (const p of parts) {
     if (skip?.test(p.id)) continue;
-    const g = unitGeometry(p).toNonIndexed();
-    g.applyMatrix4(m.fromArray(p.m as number[]));
+    m.fromArray(p.m);
+    if (overview) {
+      const { x, y, z } = size.setFromMatrixScale(m);
+      if (Math.max(x * y, y * z, z * x) < 0.25) continue;
+    }
+    const unit = unitGeometry(p, overview);
+    const g = unit.toNonIndexed();
+    unit.dispose();
+    g.applyMatrix4(m);
     color.set(p.c);
     const n = g.getAttribute("position").count;
     const cols = new Float32Array(n * 3);

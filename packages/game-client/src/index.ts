@@ -50,6 +50,8 @@ export { HanoiGeometry } from "./hanoi/HanoiGeometry";
 export { BaTuHousePreview } from "./hanoi/BaTuHousePreview";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
 export { HanoiFlagMapContext } from "./hanoi/street-flags";
+export { GameHallPlacementContext } from "./hanoi/GameHall";
+export { DINH_NAM_HUONG_POSE } from "./hanoi/landmarks-extended";
 export { HangHanhPost, HangHanhScene } from "./hanoi/hang-hanh/HangHanhScene";
 export { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "./hanoi/street-props";
 export { buildNhaOngGeometry, createNhaOngMaterial, createFoliageMaterial, foliageBuilder, FOLIAGE_ATLAS_URL, NHA_ONG, NHA_ONG_SIZE, type NhaOngVariant } from "./hanoi/nha-ong";

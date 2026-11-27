@@ -28,7 +28,7 @@ import { hanoiKitLots, KIT_SIGNS } from "./HanoiPropsLayer";
 import { planDistrictSigns } from "./district-signs";
 import { TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
-import { ALLEY_SIGN_RANGE, planHanoiAlleySigns } from "./alley-signs";
+import { ALLEY_SIGN_RANGE, planHanoiAlleySigns, type AlleySignPositions } from "./alley-signs";
 import { HanoiFlagMapContext } from "./street-flags";
 
 /** Bảng tên công trình: tâm bảng 2,5 m trên vỉa hè, 2 chân cao 2,1 m chạm đất. */
@@ -70,8 +70,8 @@ const SHOP_COLORS = [
   { bg: "#f6ecd2", fg: "#17685f" }, // kem chữ teal (biển hộp đèn showroom)
 ];
 
-export function planHanoiSigns(map: HanoiMap = HANOI_MAP): Sign[] {
-  const out: Sign[] = planHanoiAlleySigns(map.roads);
+export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions): Sign[] {
+  const out: Sign[] = planHanoiAlleySigns(map.roads, alleySignPositions);
   const signed = new Set<number>();
   const vehicleRoads = map.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const roads = vehicleRoads.filter((r) => r.name);
@@ -297,7 +297,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const map = useContext(HanoiFlagMapContext);
   const built = useMemo(() => {
-    const signs = planHanoiSigns(map);
+    const signs = planHanoiSigns(map, map.alleySignPositions);
     const label = (s: Sign) =>
       (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
     const flags = signs.filter((s) => !s.text);

@@ -11,6 +11,8 @@ import {
 import {
   createPreviewWalk,
   hanoiAccess,
+  LAB_GAME_HALL,
+  NAM_HUONG_VISITOR_ENTRY,
   perimeterWalls,
   planHanoiPreview,
 } from "../src/app/lab/hanoi/hanoi-planning";
@@ -38,7 +40,109 @@ function distanceToRoad(point: HanoiPoint, line: HanoiPoint[]) {
   );
 }
 
+function inRing(point: HanoiPoint, ring: HanoiPoint[]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 describe("Hanoi road surfaces", () => {
+  it("aligns the lab Game Hall with Lý Thái Tổ and clears its full facade", () => {
+    const planned = planHanoiPreview(city);
+    const [a, b] = planned.roads.find(({ id }) => id === 612)!.line;
+    const { front, yaw, depth } = LAB_GAME_HALL;
+    const x = Math.sin(yaw);
+    const y = Math.cos(yaw);
+    const walk = createPreviewWalk(planned);
+    expect((b!.x - a!.x) * x + (b!.y - a!.y) * y).toBeCloseTo(0, 8);
+    expect((b!.x - front.x) * x + (b!.y - front.y) * y).toBeGreaterThan(0);
+    expect(walk.walkable({ x: front.x - x * depth / 2, y: front.y - y * depth / 2 })).toBe(false);
+    const streetDistance = (a!.x - front.x) * x + (a!.y - front.y) * y;
+    for (const offset of [-11, -8, -4, 0, 4, 8, 11]) {
+      const at = (distance: number) => ({
+        x: front.x + y * offset + x * distance,
+        y: front.y - x * offset + y * distance,
+      });
+      expect(walk.clear(at(1), at(streetDistance)), `hall facade offset ${offset}`).toBe(true);
+    }
+  });
+
+  it("opens the Lê Lai rear door through the resized fill lot", () => {
+    const planned = planHanoiPreview(city);
+    const walk = createPreviewWalk(planned);
+    const fill = planned.buildings.find(({ id }) => id === 2391)!;
+    const rear = planned.buildings.find(({ id }) => id === 493)!;
+    const alley = planned.roads.find(({ id }) => id === 757)!;
+    const approach = hanoiAccess.rearFronts[493]!;
+    const [door, tip] = approach.approach;
+    const lane = hanoiAccess.residentialLanes.find((line) => distanceToRoad(tip!, line) < 0.01)!;
+    const mouth = lane[0]!;
+    expect(fill.outline).not.toEqual(city.buildings.find(({ id }) => id === 2391)!.outline);
+    expect(rear.outline).toEqual(city.buildings.find(({ id }) => id === 493)!.outline);
+    expect(rear.front).toBe(approach.front);
+    expect(distanceToRoad(mouth, alley.line)).toBeLessThan(0.07);
+    expect(walk.clear(mouth, tip!)).toBe(true);
+    expect(walk.clear(tip!, door!)).toBe(true);
+  });
+
+  it("connects the Lê Lai alley to the northern path and a rear courtyard", () => {
+    const planned = planHanoiPreview(city);
+    const walk = createPreviewWalk(planned);
+    const road = (id: number) => planned.roads.find((item) => item.id === id)!;
+    const through = road(-23021);
+    const east = road(-23022);
+    const alley = road(757);
+    expect(distanceToRoad(through.line[0]!, alley.line)).toBeLessThan(0.07);
+    expect(distanceToRoad(through.line.at(-1)!, road(269).line)).toBeLessThan(0.07);
+    expect(distanceToRoad(east.line[0]!, through.line)).toBeLessThan(0.07);
+    expect(hanoiAccess.courts.some(({ outline, holes }) => {
+      const end = east.line.at(-1)!;
+      return inRing(end, outline) && !holes.some((hole) => inRing(end, hole));
+    })).toBe(true);
+    for (const route of [alley, through, east]) {
+      for (const [index, end] of route.line.slice(1).entries()) {
+        expect(walk.clear(route.line[index]!, end), `road ${route.id} segment ${index}`).toBe(true);
+      }
+    }
+  });
+
+  it.each([
+    { rearId: 279, parentId: -21003, fillIds: [1948] },
+    { rearId: 409, parentId: 579, fillIds: [2000, 2001] },
+    { rearId: 274, parentId: -20001, fillIds: [] },
+    { rearId: 313, parentId: -20001, fillIds: [] },
+    { rearId: 467, parentId: -20001, fillIds: [] },
+    { rearId: 371, parentId: 770, fillIds: [] },
+    { rearId: 319, parentId: -27090, fillIds: [] },
+    { rearId: 320, parentId: -27090, fillIds: [] },
+    { rearId: 322, parentId: -27090, fillIds: [] },
+    { rearId: 314, parentId: -27090, fillIds: [] },
+  ])("opens rear house $rearId while keeping access to the resized fill lots", ({ rearId, parentId, fillIds }) => {
+    const planned = planHanoiPreview(city);
+    const walk = createPreviewWalk(planned);
+    const [door, tip] = hanoiAccess.rearFronts[rearId]!.approach;
+    const branch = hanoiAccess.residentialLanes.find((line) => distanceToRoad(tip!, line) < 0.01)!;
+    const parent = planned.roads.find(({ id }) => id === parentId)!;
+    expect(distanceToRoad(branch[0]!, parent.line)).toBeLessThan(0.07);
+    for (const [i, point] of branch.slice(1).entries()) {
+      expect(walk.clear(branch[i]!, point)).toBe(true);
+    }
+    expect(walk.clear(tip!, door!)).toBe(true);
+    expect(planned.buildings.find(({ id }) => id === rearId)!.outline).toEqual(
+      city.buildings.find(({ id }) => id === rearId)!.outline,
+    );
+    for (const id of fillIds) {
+      expect(hanoiAccess.moved[id]).toBeDefined();
+      const [door, lane] = hanoiAccess.fronts[id]!.approach;
+      expect(walk.clear(door!, lane!)).toBe(true);
+    }
+  });
+
   it("connects Ngõ 27 Cầu Gỗ through to the northern ring without a blocked alley", () => {
     const planned = planHanoiPreview(city);
     const alley = planned.roads.find(({ id }) => id === 770)!;
@@ -244,9 +348,14 @@ describe("Hanoi road surfaces", () => {
     expect(hanoiAccess.networkHouses.length).toBeGreaterThan(40);
     for (const { id, line } of newLanes) {
       const connections = planned.roads.filter((road) => road.id !== id);
-      for (const endpoint of [line[0]!, line.at(-1)!]) {
+      for (const [index, endpoint] of [line[0]!, line.at(-1)!].entries()) {
+        const endsInCourt = index === 1 && hanoiAccess.courts.some(({ outline, holes }) =>
+          inRing(endpoint, outline) && !holes.some((hole) => inRing(endpoint, hole)),
+        );
+        // OSM way 1558737327 is a cul-de-sac with a junction partway along it.
+        const mappedDeadEnd = index === 1 && id === -23024;
         expect(
-          connections.some(
+          endsInCourt || mappedDeadEnd || connections.some(
             ({ line }) => distanceToRoad(endpoint, line) <= 0.07,
           ),
           `connection at ${id} (${endpoint.x}, ${endpoint.y})`,
@@ -331,16 +440,6 @@ describe("Hanoi road surfaces", () => {
     }
     const ringArea = (ring: HanoiPoint[]) =>
       Math.abs(ring.slice(1).reduce((s, p, i) => s + ring[i]!.x * p.y - p.x * ring[i]!.y, 0)) / 2;
-    const inRing = (pt: HanoiPoint, ring: HanoiPoint[]) => {
-      let inside = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
-          inside = !inside;
-        }
-      }
-      return inside;
-    };
     const ttCourtSurface = hanoiAccess.courts.find((c) => inRing({ x: -168.5, y: 234.0 }, c.outline));
     expect(ttCourtSurface).toBeDefined();
     expect(ringArea(ttCourtSurface!.outline)).toBeGreaterThanOrEqual(190);
@@ -373,19 +472,210 @@ describe("Hanoi road surfaces", () => {
     expect(walk.clear(rear213.approach[0]!, rear213.approach[1]!)).toBe(true);
     const ringArea = (ring: HanoiPoint[]) =>
       Math.abs(ring.slice(1).reduce((s, p, i) => s + ring[i]!.x * p.y - p.x * ring[i]!.y, 0)) / 2;
-    const inRing = (pt: HanoiPoint, ring: HanoiPoint[]) => {
-      let inside = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
-          inside = !inside;
-        }
-      }
-      return inside;
-    };
     const northCourtSurface = hanoiAccess.courts.find((c) => inRing({ x: -2.0, y: -493.0 }, c.outline));
     expect(northCourtSurface).toBeDefined();
     expect(ringArea(northCourtSurface!.outline)).toBeGreaterThanOrEqual(100);
+  });
+
+  it("serves the Nhà Chung cluster while preserving the existing lots", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const road = (id: number) => map.roads.find((item) => item.id === id)!;
+    const link = road(-23031);
+    const innerLane = road(-21022);
+    expect(distanceToRoad(link.line[0]!, road(588).line)).toBeLessThan(0.07);
+    expect(distanceToRoad(link.line.at(-1)!, innerLane.line)).toBeLessThan(0.07);
+    const [fillDoor, fillJoin] = hanoiAccess.fronts[2810]!.approach;
+    expect(distanceToRoad(fillJoin!, innerLane.line)).toBeLessThan(0.07);
+    expect(walk.clear(fillJoin!, fillDoor!)).toBe(true);
+
+    for (const id of [40, 42, 44, 45, 134, 525, 526]) {
+      const [door, join] = hanoiAccess.rearFronts[id]!.approach;
+      expect(walk.clear(join!, door!), `rear door #${id}`).toBe(true);
+      expect(
+        map.roads.some(
+          ({ id, line }) => id <= -27118 && distanceToRoad(join!, line) < 0.07,
+        ),
+      ).toBe(true);
+    }
+    for (const id of [190, 193, 2810]) {
+      expect(map.buildings.find((house) => house.id === id)?.outline).toEqual(
+        city.buildings.find((house) => house.id === id)?.outline,
+      );
+    }
+  });
+
+  it("connects the reviewed doors in the Quang Trung and Hai Bà Trưng cluster", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const road = (id: number) => map.roads.find((item) => item.id === id)!;
+    const link = road(-23032);
+    expect(distanceToRoad(link.line[0]!, road(667).line)).toBeLessThan(0.07);
+    expect(distanceToRoad(link.line.at(-1)!, road(395).line)).toBeLessThan(0.07);
+
+    const houseIds = [205, 269, 300, 49, 50, 56, 60, 65, 67];
+    for (const [index, houseId] of houseIds.entries()) {
+      const house = map.buildings.find(({ id }) => id === houseId);
+      const [door, join] = hanoiAccess.rearFronts[houseId]!.approach;
+      const branch = road(-27125 - index);
+      expect(roadWidth(branch.kind)).toBe(2);
+      expect(distanceToRoad(join!, branch.line)).toBeLessThan(0.07);
+      expect(walk.clear(join!, door!), `door #${houseId}`).toBe(true);
+      expect(house?.outline).toEqual(
+        city.buildings.find(({ id }) => id === houseId)?.outline,
+      );
+    }
+  });
+
+  it("shares the Tràng Tiền approaches between their rear doors", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const roads = new Map(map.roads.map((road) => [road.id, road]));
+    const groups = [
+      [-27134, 394],
+      [-27135, 396, 400, 402],
+      [-27136, 403],
+      [-27137, 404],
+      [-27138, 405],
+      [-27139, 399, 406],
+      [-27140, 407],
+      [-27141, 408],
+      [-27142, 460],
+      [-27143, 463],
+      [-27144, 464],
+      [-27145, 465],
+    ];
+    for (const [roadId, ...houseIds] of groups) {
+      const { kind, line } = roads.get(roadId!)!;
+      expect(roadWidth(kind)).toBe(2);
+      for (const houseId of houseIds) {
+        const [door, join] = hanoiAccess.rearFronts[houseId]!.approach;
+        expect(distanceToRoad(join!, line)).toBeLessThan(0.07);
+        expect(walk.clear(join!, door!), `rear door #${houseId}`).toBe(true);
+        for (const t of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+          const point = {
+            x: door!.x + t * (join!.x - door!.x),
+            y: door!.y + t * (join!.y - door!.y),
+          };
+          const inGarden = hanoiAccess.gardens.some(
+            ({ outline, holes }) =>
+              inRing(point, outline) && !holes?.some((ring) => inRing(point, ring)),
+          );
+          expect(inGarden, `garden over approach to #${houseId}`).toBe(false);
+        }
+      }
+    }
+    const ngo39 = roads.get(-23023)!.line;
+    for (const roadId of [-27143, -27144, -27145]) {
+      expect(distanceToRoad(roads.get(roadId)!.line[0]!, ngo39)).toBeLessThan(
+        0.07,
+      );
+    }
+    for (const id of [457, 532, 535, 541]) {
+      expect(map.buildings.find((house) => house.id === id)).toEqual(
+        city.buildings.find((house) => house.id === id),
+      );
+    }
+  });
+
+  it("connects the Bà Triệu rear doors and retains access to the trimmed lots", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const road = (id: number) => map.roads.find((item) => item.id === id)!;
+    const connections = [
+      { houseId: 273, roadId: -27146, parent: -20001 },
+      { houseId: 299, roadId: -27147, parent: 782, fill: 2519 },
+      { houseId: 303, roadId: -27148, parent: 733, fill: 1226 },
+      { houseId: 305, roadId: -27149, parent: -23010, fill: 1220 },
+      { houseId: 360, roadId: -27150, parent: -27092 },
+      { houseId: 369, roadId: -27151, parent: -20001 },
+      { houseId: 552, roadId: -27152, parent: -20001 },
+    ];
+    for (const { houseId, roadId, parent, fill } of connections) {
+      const { kind, line } = road(roadId);
+      const [door, join] = hanoiAccess.rearFronts[houseId]!.approach;
+      expect(roadWidth(kind)).toBe(2);
+      expect(distanceToRoad(line[0]!, road(parent).line)).toBeLessThan(0.07);
+      expect(distanceToRoad(join!, line)).toBeLessThan(0.07);
+      expect(walk.clear(join!, door!), `rear door #${houseId}`).toBe(true);
+      if (fill) {
+        const { front, approach: [fillDoor, fillJoin] } = hanoiAccess.fronts[fill]!;
+        const lot = map.buildings.find(({ id }) => id === fill)!;
+        const [a, b] = [lot.outline[front]!, lot.outline[front + 1]!];
+        expect(hanoiAccess.moved[fill]).toBeDefined();
+        expect(lot.front).toBe(front);
+        expect(Math.hypot(fillDoor!.x - (a.x + b.x) / 2, fillDoor!.y - (a.y + b.y) / 2)).toBeCloseTo(0.54, 1);
+        expect(distanceToRoad(fillJoin!, line)).toBeLessThan(0.07);
+        expect(walk.clear(fillJoin!, fillDoor!), `fill door #${fill}`).toBe(true);
+      }
+    }
+    for (const id of [153, 208, 209, 212, 214, 290, 312, 367]) {
+      expect(map.buildings.find((house) => house.id === id)).toEqual(
+        city.buildings.find((house) => house.id === id),
+      );
+    }
+  });
+
+  it("keeps the west gate reachable from Hàng Trống outside the temple collider", () => {
+    const map = planHanoiPreview(city);
+    const temple = map.buildings.find(({ id }) => id === 232);
+    expect(temple).toEqual(city.buildings.find(({ id }) => id === 232));
+    const walk = createPreviewWalk(map);
+    const { pathJoin, gate, landing } = NAM_HUONG_VISITOR_ENTRY;
+    const path = map.roads.find(({ id }) => id === 411)!;
+    expect(distanceToRoad(pathJoin, path.line)).toBeLessThan(0.07);
+    expect(walk.clear(pathJoin, gate)).toBe(true);
+    expect(walk.clear(gate, landing)).toBe(true);
+    expect(walk.walkable({ x: -22.33, y: -81.97 })).toBe(false);
+  });
+
+  it("connects Ngõ 39 Tràng Tiền to the lab street network", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const alley = map.roads.find(({ id }) => id === -23023)!;
+    const street = map.roads.find(({ id }) => id === 665)!;
+    const ring = map.roads.find(({ id }) => id === -20001)!;
+    const feeder = map.roads.find(({ id }) => id === 503)!;
+    expect(roadWidth(alley.kind)).toBe(2);
+    expect(distanceToRoad(alley.line[0]!, street.line)).toBeLessThan(0.07);
+    expect(distanceToRoad(alley.line.at(-1)!, ring.line)).toBeLessThan(0.07);
+    const crossing = { x: 365.75, y: 359.05 };
+    expect(distanceToRoad(crossing, alley.line)).toBeLessThan(0.07);
+    expect(distanceToRoad(crossing, feeder.line)).toBeLessThan(0.07);
+    for (const [i, end] of alley.line.slice(1).entries()) {
+      expect(walk.clear(alley.line[i]!, end), `alley segment ${i}`).toBe(true);
+    }
+  });
+
+  it("restores the reviewed OSM links without leaving isolated alleys", () => {
+    const map = planHanoiPreview(city);
+    const walk = createPreviewWalk(map);
+    const junctions = [
+      [-23024, 671, 271],
+      [-23025, -20001, 565],
+      [-23026, -20001, 567],
+      [-23027, -20001, 579],
+      [-23028, -23029, 461],
+      [-23029, 470, -23028, -27045],
+      [-23030, 647, -20001],
+    ];
+    const road = (id: number) => map.roads.find((item) => item.id === id)!;
+    const touches = (alley: HanoiPoint[], target: HanoiPoint[]) =>
+      alley.some((point) => distanceToRoad(point, target) < 0.07) ||
+      target.some((point) => distanceToRoad(point, alley) < 0.07);
+    for (const [id, ...neighbors] of junctions) {
+      const { line, kind } = road(id!);
+      expect(roadWidth(kind)).toBe(2);
+      for (const neighbor of neighbors) {
+        expect(touches(line, road(neighbor).line), `${id} ↔ ${neighbor}`).toBe(
+          true,
+        );
+      }
+      for (const [i, end] of line.slice(1).entries()) {
+        expect(walk.clear(line[i]!, end), `${id} segment ${i}`).toBe(true);
+      }
+    }
+    expect(road(-23024).line.at(-1)).toEqual({ x: 368.68, y: -137.14 });
   });
 
   it("opens both enclosed Lò Sũ blocks to the street network", () => {

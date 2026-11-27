@@ -21,6 +21,7 @@ import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { merge, paintGeometry } from "./geo-utils";
+import type { AlleySignPositions } from "./alley-signs";
 import {
   facadeIsExposed,
   frontFrame,
@@ -144,7 +145,10 @@ function wallAcross(
   return wall;
 }
 
-export const HanoiFlagMapContext = createContext(HANOI_MAP);
+export const HanoiFlagMapContext = createContext<HanoiMap & {
+  alleySignPositions?: AlleySignPositions;
+  compactOverview?: boolean;
+}>(HANOI_MAP);
 
 export function planFlags(map: HanoiMap = HANOI_MAP) {
   const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);

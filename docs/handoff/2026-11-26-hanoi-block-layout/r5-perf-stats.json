@@ -1,0 +1,135 @@
+{
+  "route": "/lab/hanoi",
+  "renderer": "WebGPU",
+  "viewport": [
+    1050,
+    700
+  ],
+  "notes": "Chrome headless. Cùng điểm nhìn A4, cảnh đã tải chi tiết. Lấy trung vị 5 lượt render đã làm nóng ở từng góc. renderAndWait tính từ lúc gọi render đến lúc hàng đợi GPU xử lý xong. Đây là thời gian đo cố định, không phải FPS khi đi.",
+  "budgets": {
+    "allSceneTriangles": 1200000,
+    "trangThiStreetFrameTriangles": 600000
+  },
+  "views": {
+    "all": {
+      "camera": [
+        145,
+        1190,
+        -54,
+        145,
+        0,
+        -55
+      ],
+      "before": {
+        "sceneTriangles": 2172236,
+        "frameTriangles": 1484420,
+        "drawCalls": 739,
+        "medianCpuSubmitMs": 19.4,
+        "medianRenderAndWaitMs": 31.2
+      },
+      "after": {
+        "sceneTriangles": 1100110,
+        "frameTriangles": 965519,
+        "drawCalls": 697,
+        "medianCpuSubmitMs": 11,
+        "medianRenderAndWaitMs": 22.4
+      }
+    },
+    "trangthi-oblique": {
+      "camera": [
+        -117,
+        67,
+        281,
+        -165,
+        0,
+        232
+      ],
+      "before": {
+        "sceneTriangles": 2177312,
+        "frameTriangles": 399197,
+        "drawCalls": 102,
+        "medianCpuSubmitMs": 9.9,
+        "medianRenderAndWaitMs": 19.6
+      },
+      "after": {
+        "sceneTriangles": 1105186,
+        "frameTriangles": 365170,
+        "drawCalls": 98,
+        "medianCpuSubmitMs": 17,
+        "medianRenderAndWaitMs": 24.5
+      }
+    },
+    "north-oblique": {
+      "camera": [
+        50,
+        75,
+        -400,
+        2,
+        0,
+        -458
+      ],
+      "before": {
+        "sceneTriangles": 2256406,
+        "frameTriangles": 990309,
+        "drawCalls": 153,
+        "medianCpuSubmitMs": 9,
+        "medianRenderAndWaitMs": 17.3
+      },
+      "after": {
+        "sceneTriangles": 1184280,
+        "frameTriangles": 492608,
+        "drawCalls": 132,
+        "medianCpuSubmitMs": 8.4,
+        "medianRenderAndWaitMs": 18.2
+      }
+    },
+    "trangthi-mouth-eye": {
+      "camera": [
+        -128.5,
+        1.7,
+        190.8,
+        -139.25,
+        1.5,
+        207.93
+      ],
+      "before": {
+        "sceneTriangles": 1791364,
+        "frameTriangles": 667535,
+        "drawCalls": 213,
+        "medianCpuSubmitMs": 14.8,
+        "medianRenderAndWaitMs": 24.2
+      },
+      "after": {
+        "sceneTriangles": 1175878,
+        "frameTriangles": 535879,
+        "drawCalls": 214,
+        "medianCpuSubmitMs": 7.4,
+        "medianRenderAndWaitMs": 14.1
+      }
+    },
+    "north-hanggai-mouth-eye": {
+      "camera": [
+        0.5,
+        1.7,
+        -448.0,
+        1.0,
+        1.5,
+        -475.0
+      ],
+      "before": {
+        "sceneTriangles": 1756556,
+        "frameTriangles": 477819,
+        "drawCalls": 108,
+        "medianCpuSubmitMs": 10.9,
+        "medianRenderAndWaitMs": 18.3
+      },
+      "after": {
+        "sceneTriangles": 1141070,
+        "frameTriangles": 359521,
+        "drawCalls": 104,
+        "medianCpuSubmitMs": 3.7,
+        "medianRenderAndWaitMs": 10
+      }
+    }
+  }
+}

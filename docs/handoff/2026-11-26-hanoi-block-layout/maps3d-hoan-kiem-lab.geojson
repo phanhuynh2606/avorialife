@@ -1,0 +1,45 @@
+{
+  "type": "FeatureCollection",
+  "bbox": [
+    105.8489038,
+    21.0244102,
+    105.8558962,
+    21.0330898
+  ],
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hoan Kiem lab - 41 city blocks",
+        "source": "Lab perimeter road -20001"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.8489038,
+              21.0244102
+            ],
+            [
+              105.8558962,
+              21.0244102
+            ],
+            [
+              105.8558962,
+              21.0330898
+            ],
+            [
+              105.8489038,
+              21.0330898
+            ],
+            [
+              105.8489038,
+              21.0244102
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -248,14 +248,28 @@ export function createFoliageMaterial(url = FOLIAGE_ATLAS_URL) {
 /** Trả về 4 lưới: khối chính (vertex color), kính tủ, đèn tuýp phát sáng, thẻ lá — 4 draw call cho cả căn. */
 // Hình dựng 1 lần mỗi mẫu rồi dùng chung: gắn lại component (đổi scene, đổi đồ hoạ) không phải ghép lại hàng nghìn khối
 const buildNhaOngGeometryCache = new Map<NhaOngVariant, ReturnType<typeof buildNhaOngGeometryRaw>>();
-export function buildNhaOngGeometry(variant: NhaOngVariant = "pho-co") {
-  let g = buildNhaOngGeometryCache.get(variant);
-  if (!g) buildNhaOngGeometryCache.set(variant, (g = buildNhaOngGeometryRaw(variant)));
+const overviewNhaOngGeometryCache = new Map<NhaOngVariant, ReturnType<typeof buildNhaOngGeometryRaw>>();
+export function buildNhaOngGeometry(variant: NhaOngVariant = "pho-co", overview = false) {
+  const cache = overview ? overviewNhaOngGeometryCache : buildNhaOngGeometryCache;
+  let g = cache.get(variant);
+  if (!g) cache.set(variant, (g = buildNhaOngGeometryRaw(variant, overview)));
   return g;
 }
 
-function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
-  if (variant === "phap") return buildVillaGeometry();
+// At map scale, keep roofs and wall panels but drop small freestanding ornament pieces.
+function overviewBody(parts: THREE.BufferGeometry[]) {
+  const extent = new THREE.Vector3();
+  return parts.filter((part) => {
+    part.computeBoundingBox();
+    const { x, y, z } = part.boundingBox!.getSize(extent);
+    if (Math.max(x * y, y * z, z * x) >= 0.5) return true;
+    part.dispose();
+    return false;
+  });
+}
+
+function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co", overview = false) {
+  if (variant === "phap") return buildVillaGeometry(overview);
   const pho = variant === "quan-pho",
     taphoa = variant === "tap-hoa",
     salon = variant === "goi-dau";
@@ -555,7 +569,7 @@ function buildNhaOngGeometryRaw(variant: NhaOngVariant = "pho-co") {
     g.computeVertexNormals();
     return g;
   };
-  const body = merge(solid);
+  const body = merge(overview ? overviewBody(solid) : solid);
   boxUV(body);
   // gộp mọi cụm lá (ban công, cây trước cửa, dương xỉ trong tiệm), giữ pháp tuyến tự đặt của thẻ lá
   return { solid: body, glass: merge(glass), glow: merge(glow), foliage: foliage.length > 1 ? mergeGeometries(foliage) : foliage[0]! };
@@ -613,7 +627,7 @@ function buildTapHoaUpper(box: BoxFn, add: AddFn, foliage: THREE.BufferGeometry[
 }
 
 /** Biệt thự Pháp ven hồ (bảng 02): 8 m, 2 tầng + mái mansard đá đen 3 cửa sổ mái; trệt 3 vòm, lầu 3 cửa chớp cao + ban công sắt giữa. */
-function buildVillaGeometry() {
+function buildVillaGeometry(overview: boolean) {
   const solid: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
   const glow: THREE.BufferGeometry[] = [];
@@ -732,7 +746,7 @@ function buildVillaGeometry() {
     g.computeVertexNormals();
     return g;
   };
-  const body = merge(solid);
+  const body = merge(overview ? overviewBody(solid) : solid);
   boxUV(body);
   return { solid: body, glass: merge(glass), glow: merge(glow), foliage: foliageBuilder().geometry() };
 }

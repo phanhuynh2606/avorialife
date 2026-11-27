@@ -372,9 +372,13 @@ export const QUAN_AN_VAT_FRAME = { x: 24.46, y: 283.84, deg: 73.4 } as const;
  * `gap` âm: mặt tiền vượt qua điểm NPC (bến tàu: đầu cầu chìa ra hồ, ki-ốt cuối cầu sát bờ).
  * `base`: đặt trên vỉa hè hay mặt nước. Vị trí do dò tự động: chân nhà trên nền đi được, tránh lòng đường.
  */
+export const GAME_HALL_BUILDING = {
+  code: "khu_tro_choi", deg: 75, gap: 1.6, w: 22, d: 14, base: "sidewalk",
+} as const;
+
 export const SERVICE_BUILDINGS = [
   { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
-  { code: "khu_tro_choi", deg: 75, gap: 1.6, w: 22, d: 14, base: "sidewalk" },
+  GAME_HALL_BUILDING,
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân

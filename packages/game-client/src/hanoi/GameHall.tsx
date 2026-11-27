@@ -1,13 +1,17 @@
 // Cung Giải Trí (POI khu_tro_choi) ngoài phố: nhà 3 tầng kiểu Pháp vàng Hà Nội trên bãi cỏ Tây vườn hoa Lý Thái Tổ (khớp 3 tầng bên trong).
 // Hàng hiên 5 vòm, ban công giữa, tháp biển neon "CUNG GIẢI TRÍ" và quân Tướng lớn trên đỉnh; cửa giữa là lối vào phòng trong.
-import { memo, useMemo } from "react";
+import { createContext, memo, useContext, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame } from "@avoria/game-config";
+import { GAME_HALL_BUILDING, HANOI_SURFACE, serviceBuildingFrame } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
 
-const DEF = SERVICE_BUILDINGS.find((b) => b.code === "khu_tro_choi")!;
-const W = DEF.w;
-const D = DEF.d;
+const W = GAME_HALL_BUILDING.w;
+const defaultFrame = serviceBuildingFrame(GAME_HALL_BUILDING);
+export const GameHallPlacementContext = createContext({
+  front: defaultFrame.front,
+  yaw: defaultFrame.yaw,
+  depth: Number(GAME_HALL_BUILDING.d),
+});
 const F1 = 4.6; // cao tầng trệt
 const F2 = 4; // cao mỗi tầng lầu
 const UPPER = 2; // số tầng lầu trên tầng trệt
@@ -133,14 +137,14 @@ function Balustrade({ len, y, z }: { len: number; y: number; z: number }) {
 }
 
 export const GameHall = memo(function GameHall() {
-  const f = useMemo(() => serviceBuildingFrame(DEF), []);
+  const { front, yaw, depth: D } = useContext(GameHallPlacementContext);
   const sign = useMemo(makeSign, []);
   const piece = useMemo(makePiece, []);
   useDispose(sign, (t) => t.dispose());
   useDispose(piece, (t) => t.dispose());
   const towerTop = TOP + 3.6;
   return (
-    <group position={[f.front.x, HANOI_SURFACE.sidewalk, f.front.y]} rotation-y={f.yaw}>
+    <group position={[front.x, HANOI_SURFACE.sidewalk, front.y]} rotation-y={yaw}>
       {/* nền đá + thân nhà */}
       <Box s={[W + 0.6, 0.3, D + 0.6]} p={[0, 0.15, -D / 2]} c={C.base} />
       <Box s={[W, TOP, D]} p={[0, 0.3 + TOP / 2, -D / 2]} c={C.wall} />

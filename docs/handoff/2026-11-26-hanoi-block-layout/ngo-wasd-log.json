@@ -1,0 +1,327 @@
+{
+  "map": "/lab/hanoi",
+  "viewport": [
+    1050,
+    700
+  ],
+  "method": "Chờ lớp mô hình và prop tải xong. Mô phỏng điều khiển bằng phím W, căn camera theo từng đoạn, đối chiếu vị trí dọc tim đường và xem ảnh đầu, giữa, cuối.",
+  "routes": [
+    {
+      "roadId": -23024,
+      "name": "Lối nội khu đông hồ",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            295.8,
+            -139.95
+          ],
+          "actualXZ": [
+            295.8,
+            -139.95
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            302.93,
+            -139.48
+          ],
+          "actualXZ": [
+            302.851,
+            -139.485
+          ],
+          "errorM": 0.079
+        },
+        {
+          "targetXZ": [
+            304.15,
+            -139.66
+          ],
+          "actualXZ": [
+            304.107,
+            -139.654
+          ],
+          "errorM": 0.044
+        },
+        {
+          "targetXZ": [
+            306.96,
+            -139.24
+          ],
+          "actualXZ": [
+            306.878,
+            -139.252
+          ],
+          "errorM": 0.083
+        },
+        {
+          "targetXZ": [
+            368.68,
+            -137.14
+          ],
+          "actualXZ": [
+            368.575,
+            -137.144
+          ],
+          "errorM": 0.105
+        }
+      ]
+    },
+    {
+      "roadId": -23025,
+      "name": "Ngõ Huyện từ Lý Quốc Sư",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -189.87,
+            -170.13
+          ],
+          "actualXZ": [
+            -189.87,
+            -170.13
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -217.81,
+            -156.37
+          ],
+          "actualXZ": [
+            -217.74,
+            -156.404
+          ],
+          "errorM": 0.078
+        }
+      ]
+    },
+    {
+      "roadId": -23026,
+      "name": "Ngõ Huyện từ Ấu Triệu",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            -200.66,
+            -83.98
+          ],
+          "actualXZ": [
+            -200.66,
+            -83.98
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            -213,
+            -109.12
+          ],
+          "actualXZ": [
+            -212.968,
+            -109.055
+          ],
+          "errorM": 0.072
+        },
+        {
+          "targetXZ": [
+            -217.81,
+            -119.24
+          ],
+          "actualXZ": [
+            -217.777,
+            -119.171
+          ],
+          "errorM": 0.077
+        }
+      ]
+    },
+    {
+      "roadId": -23027,
+      "name": "Ngõ Nguyễn Hữu Huân",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            359.59,
+            -533.39
+          ],
+          "actualXZ": [
+            359.59,
+            -533.39
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            367.98,
+            -535.06
+          ],
+          "actualXZ": [
+            367.894,
+            -535.043
+          ],
+          "errorM": 0.088
+        },
+        {
+          "targetXZ": [
+            386.88,
+            -538.77
+          ],
+          "actualXZ": [
+            386.8,
+            -538.754
+          ],
+          "errorM": 0.082
+        }
+      ]
+    },
+    {
+      "roadId": -23028,
+      "name": "Hàng Dầu nối nhánh #−23029",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            291.94,
+            -283.36
+          ],
+          "actualXZ": [
+            291.94,
+            -283.36
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            286.68,
+            -306.15
+          ],
+          "actualXZ": [
+            286.693,
+            -306.096
+          ],
+          "errorM": 0.056
+        }
+      ]
+    },
+    {
+      "roadId": -23029,
+      "name": "Hàng Dầu từ lối #470",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            281.17,
+            -284.85
+          ],
+          "actualXZ": [
+            281.17,
+            -284.85
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            269.9,
+            -302.1
+          ],
+          "actualXZ": [
+            269.939,
+            -302.04
+          ],
+          "errorM": 0.072
+        },
+        {
+          "targetXZ": [
+            283.5,
+            -306.14
+          ],
+          "actualXZ": [
+            283.404,
+            -306.111
+          ],
+          "errorM": 0.1
+        },
+        {
+          "targetXZ": [
+            286.68,
+            -306.15
+          ],
+          "actualXZ": [
+            286.604,
+            -306.149
+          ],
+          "errorM": 0.076
+        },
+        {
+          "targetXZ": [
+            288.4,
+            -306.1
+          ],
+          "actualXZ": [
+            288.336,
+            -306.102
+          ],
+          "errorM": 0.064
+        },
+        {
+          "targetXZ": [
+            289.65,
+            -306.68
+          ],
+          "actualXZ": [
+            289.557,
+            -306.639
+          ],
+          "errorM": 0.102
+        },
+        {
+          "targetXZ": [
+            300.13,
+            -310.66
+          ],
+          "actualXZ": [
+            300.088,
+            -310.644
+          ],
+          "errorM": 0.045
+        }
+      ]
+    },
+    {
+      "roadId": -23030,
+      "name": "Phố Gia Ngư",
+      "checkpoints": [
+        {
+          "targetXZ": [
+            17.21,
+            -528.62
+          ],
+          "actualXZ": [
+            17.21,
+            -528.62
+          ],
+          "errorM": 0
+        },
+        {
+          "targetXZ": [
+            50.9,
+            -538.26
+          ],
+          "actualXZ": [
+            50.795,
+            -538.23
+          ],
+          "errorM": 0.109
+        },
+        {
+          "targetXZ": [
+            51.96,
+            -538.77
+          ],
+          "actualXZ": [
+            51.884,
+            -538.735
+          ],
+          "errorM": 0.084
+        }
+      ]
+    }
+  ]
+}

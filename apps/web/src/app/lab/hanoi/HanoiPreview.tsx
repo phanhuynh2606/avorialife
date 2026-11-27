@@ -4,15 +4,24 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
-import { BaTuHousePreview, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
+import { BaTuHousePreview, GameHallPlacementContext, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
 import { createHanoiRoadNames, indexHanoiStreets, type HanoiMap } from "@avoria/game-config";
 import { HanoiStreetLabels } from "../../../components/HanoiStreetLabels";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
-import { BA_TU_HOUSE, baTuHousePoint, createPreviewWalk, hanoiAccess, planHanoiPreview } from "./hanoi-planning";
+import {
+  BA_TU_HOUSE,
+  LAB_GAME_HALL,
+  NAM_HUONG_VISITOR_ENTRY,
+  baTuHousePoint,
+  createPreviewWalk,
+  hanoiAccess,
+  planHanoiPreview,
+} from "./hanoi-planning";
 import { HanoiWalker } from "./HanoiWalker";
 import { HanoiPerimeter } from "./HanoiPerimeter";
+import { NamHuongEntrance } from "./NamHuongEntrance";
 import {
   HANOI_GATES,
   HANOI_SERVICES,
@@ -34,6 +43,10 @@ import {
 import styles from "./hanoi.module.css";
 
 const source = "/maps/hanoi-preview.json";
+// Keep both Ngách 4 signs out of Ngõ 23 and the new turn toward #299.
+const ALLEY_SIGN_POSITIONS = {
+  782: [{ x: 106.4, y: 339.2 }, { x: 113.13, y: 333.65 }],
+} as const;
 const overviewCamera = {
   position: [380, 760, 650] as [number, number, number],
   near: 8,
@@ -76,6 +89,12 @@ const courtViews = courtViewAnchors.flatMap(({ id, name, x, y }) => {
   return [{ id, name, start: point(0.6), eye: point(0.12) }];
 });
 const streetViews = [
+  {
+    id: "nam-huong-entrance",
+    name: "Lối vào Đình Nam Hương",
+    start: NAM_HUONG_VISITOR_ENTRY.pathJoin,
+    eye: { x: -27.41, y: -79.64 },
+  },
   {
     id: "street",
     name: "Dãy phố",
@@ -398,7 +417,8 @@ export default function HanoiPreview() {
   }, [map]);
   const locationName = walking ? roadNameAt?.(player) : undefined;
   const scenery = useMemo(() => {
-    if (!map?.context) return map;
+    if (!map) return map;
+    if (!map.context) return { ...map, alleySignPositions: ALLEY_SIGN_POSITIONS, compactOverview: !walking };
     const context = map.context;
     return {
       bounds: context.bounds,
@@ -407,8 +427,10 @@ export default function HanoiPreview() {
       roads: [...map.roads, ...context.roads],
       greenery: [...map.greenery, ...context.greenery],
       plots: map.plots,
+      alleySignPositions: ALLEY_SIGN_POSITIONS,
+      compactOverview: !walking,
     };
-  }, [map]);
+  }, [map, walking]);
   const onMove = useCallback((point: Point, heading: number) => {
     setPlayer((current) =>
       current.x === point.x &&
@@ -432,6 +454,7 @@ export default function HanoiPreview() {
     return () => request.abort();
   }, [planHanoiPreview]);
   const night = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("night");
+  const labDetail = walking ? "street" : "overview";
   return (
     <main className={styles.scene}>
       {scenery && (
@@ -484,14 +507,17 @@ export default function HanoiPreview() {
               <color attach="background" args={["#0d1424"]} />
               <hemisphereLight args={["#3b4a6b", "#1a1712", 0.6]} />
               <directionalLight position={[-100, 190, 40]} intensity={0.25} />
-              <HanoiGeometry map={scenery} night={1} />
+              <HanoiGeometry map={scenery} night={1} labDetail={labDetail} />
             </>
           ) : (
-            <HanoiGeometry lighting map={scenery} />
+            <HanoiGeometry lighting map={scenery} labDetail={labDetail} />
           )}
           <HanoiFlagMapContext.Provider value={scenery}>
-            <HanoiDetails nearbyGate={nearbyGate} />
+            <GameHallPlacementContext.Provider value={LAB_GAME_HALL}>
+              <HanoiDetails nearbyGate={nearbyGate} />
+            </GameHallPlacementContext.Provider>
           </HanoiFlagMapContext.Provider>
+          <NamHuongEntrance />
           <mesh rotation-x={-Math.PI / 2} position-y={(HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2} receiveShadow>
             <shapeGeometry args={[entranceCourts]} />
             <meshStandardMaterial color="#baab95" roughness={1} />
