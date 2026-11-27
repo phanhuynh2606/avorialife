@@ -65,3 +65,24 @@ Trạng thái: **Đang triển khai (2/11 công trình GLB Đợt A–B đã ho�
 1. Mỗi công trình lớn được thay bằng `.glb` khớp đúng footprint/góc xoay trên ảnh vệ tinh trong `/lab/hanoi`, không đè đường/vỉa hè/NPC và có va chạm đầy đủ.
 2. Không có biển báo hoặc cột cắm xuống `"road"`, không có nhà `fill` mọc trong quảng trường/vườn hoa.
 3. Pass toàn bộ test `@avoria/game-config`, `@avoria/game-client`, `@avoria/web` và giữ FPS mượt trên trình duyệt.
+
+---
+
+## 4. Prompt mẫu chạy tiếp trên máy ở nhà (copy-paste)
+
+> **Chuẩn bị 1 lần trên máy nhà:** Cài Blender (bản mới nhất/LTS, mặc định vào `C:\Program Files\Blender Foundation\...`, **không cần cài MCP Blender**), rồi `git pull`.
+
+```text
+Đọc @docs/superpowers/plans/2026-11-26-hoan-kiem-landmarks-polish-backlog.md và làm tiếp 2 công trình chưa tick ở Hạng mục 1:
+- Bạn làm: <Tên công trình 1, VD: Nhà Thờ Lớn Hà Nội>
+- Giao 1 worker Codex chạy song song qua Orca (--worktree current) làm: <Tên công trình 2, VD: Bắc Bộ Phủ hoặc Nhà hát Múa rối Thăng Long>
+
+Làm đúng pipeline đã kiểm chứng trong scripts/build-buu-dien-ha-noi.py và scripts/build-trang-tien-plaza.py:
+1. Chạy Blender headless (CLI `blender -b --factory-startup --python scripts/build-<ten>.py`), không cần MCP.
+2. Quy ước tọa độ: dựng tỉ lệ thật 1:1 theo mét, tâm đáy tại (0,0,0), Z=0 là mặt đất, -Y trong Blender là mặt tiền (+Z trong glTF/Three.js), khớp đúng footprint & góc xoay hiện có trong landmarks.ts / landmarks-extended.ts / HanoiDetails.tsx (nếu có biển hiệu ở HanoiSigns.tsx thì chừa hở 3–5 cm tránh z-fighting).
+3. Vật liệu PBR thật (Albedo + Normal + Roughness) tạo ảnh bằng numpy rồi ghi tạm PNG trước khi `img.pack()` (tránh lỗi Blender 5.3 làm rỗng buffer ảnh). Render engine `BLENDER_EEVEE`, bầu trời `MULTIPLE_SCATTERING`.
+4. Xuất đủ 4 file mỗi công trình: `scripts/build-<ten>.py`, `design/landmarks/<ten>.blend`, `design/landmarks/<ten>_preview.png` (ảnh ghép 4 góc), và `apps/web/public/models/city/<ten>.glb`.
+5. Bắt buộc tự xem ảnh `*_preview.png` để kiểm duyệt hình khối, tỷ lệ, ánh sáng, chất liệu rồi mới tích hợp; nếu lỗi thì sửa và render lại.
+6. Chuẩn hiệu năng & xuất GLB: `≤ 100.000 tris`, `≤ 15 mesh` (gom theo vật liệu), bật `export_meshopt_compression_enable=True` (`EXT_meshopt_compression`) + `export_image_format='WEBP'` (`quality=78`), tắt Draco (`export_draco_mesh_compression_enable=False`) để dùng thẳng `useGLTF(url, false, true)`.
+7. Khi cả 2 bên xong: đăng ký vào `packages/assets-manifest/src/index.ts`, gắn vào `HanoiDetails.tsx` bằng `MeterLandmarkGlb`, chạy build `@avoria/assets-manifest`, `vitest run packages/game-client/test/hanoi-landmarks.spec.ts`, typecheck `@avoria/game-client` & `@avoria/web`, cập nhật trạng thái trong file backlog và hiển thị ảnh preview 4 góc cho mình xem.
+```
