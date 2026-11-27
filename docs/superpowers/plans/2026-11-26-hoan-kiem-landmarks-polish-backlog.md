@@ -82,10 +82,10 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 - [ ] **Đo hiệu năng & phát hiện giật lag (profiling thực tế):**
   - Đo **FPS trung bình**, **1% low FPS / frame-time p95–p99 (ms)** và phát hiện **stutter/spike** khi xoay camera 360° và di chuyển dọc bờ Hồ Gươm (ngày & `?night=1`, cả WebGPU & WebGL2, mức Cao / Trung bình).
   - Ghi nhận chỉ số `renderer.info` (**draw calls**, **triangles trong frustum**, **geometries/textures đang nạp**) và **thời gian tải + giải nén GLB lần đầu (cold load)** để tìm chính xác nút thắt gây lag (shadow pass, shader compile, texture upload hay VRAM).
-- [ ] **Tối ưu theo kết quả đo thực tế (chỉ làm chỗ thật sự nghẽn):**
-  - Bật **lazy-mount theo khoảng cách (~250–300 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để giảm draw call, shadow pass & tải mạng ban đầu.
-  - Nén texture **KTX2/Basis** cho 5 tòa VRAM lớn nhất (`trang_tien_plaza`, `bac_bo_phu`, `den_ba_kieu`, `dinh_nam_huong`, `mua_roi_thang_long` — hiện chiếm `110 MB` / `179 MB` tổng texture VRAM của 16 GLB) nếu Mobile bị căng bộ nhớ.
-  - Tinh chỉnh bán kính/độ phân giải shadow map hoặc tắt `castShadow` cho công trình ở xa nếu shadow pass gây tụt frame-time.
+- [ ] **Tối ưu VRAM & hiệu năng cho Mobile (tách thành 2 bước độc lập):**
+  - [ ] **Nén texture KTX2/Basis (`gltf-transform etc1s / uastc`) cho 5 tòa nặng VRAM nhất:** `trang_tien_plaza` (`28.2 MB`), `den_ba_kieu` (`27.2 MB`), `dinh_nam_huong` (`27.2 MB`), `bac_bo_phu` (`26.9 MB`), `mua_roi_thang_long` (`22.3 MB`) — hiện 5 tòa này chiếm **`110 MB / 179.4 MB`** tổng texture VRAM của cả 16 GLB; nén KTX2 kéo tổng VRAM xuống còn **`~90–100 MB`**.
+  - [ ] **Bật lazy-mount theo khoảng cách (~250 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để chỉ tải & đổ bóng các công trình gần người chơi, giảm draw call, shadow pass và RAM ban đầu trên Mobile/iOS Safari.
+  - [ ] Tinh chỉnh bán kính/độ phân giải shadow map hoặc tắt `castShadow` cho công trình ở xa nếu profiling cho thấy shadow pass gây tụt frame-time.
 - [ ] *(Tùy chọn mở rộng bản đồ)* Nếu muốn đưa **Nhà Hát Lớn Hà Nội** (`21.0242, 105.8577`) vào map thì mở rộng `east` của `HANOI_MAP` thêm ~200 m về phía Đông Nam.
 
 ---
