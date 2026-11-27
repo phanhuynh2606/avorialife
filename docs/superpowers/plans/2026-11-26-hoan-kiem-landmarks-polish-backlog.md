@@ -77,11 +77,15 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 - [ ] Lọc và đồng bộ **742 gốc cây thật (`natural=tree`) trên OSM** quanh bờ Hồ Gươm, Vườn hoa Lý Thái Tổ, Tây Sơn, Hàng Trống (lọc không đè nhà/lòng đường, phân loài lộc vừng, liễu rủ, đa cổ thụ, sấu).
 - [ ] Tinh chỉnh bờ kè đá xanh Hồ Gươm, mặt nước phản chiếu & đèn đường ven hồ.
 
-### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, tối ưu Mobile & mở rộng
-- [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo, đo FPS thật (WebGPU & WebGL2).
-- [ ] **Tối ưu hiệu năng / VRAM Mobile (nếu đo thấy nặng RAM):**
-  - Bật **lazy-mount theo khoảng cách (~250–300 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để giảm draw call & shadow pass.
-  - Nén texture **KTX2/Basis** cho 5 tòa VRAM lớn nhất (`trang_tien_plaza`, `bac_bo_phu`, `den_ba_kieu`, `dinh_nam_huong`, `mua_roi_thang_long` — hiện chiếm `110 MB` / `179 MB` tổng texture VRAM của 16 GLB).
+### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, đo FPS / giật lag & tối ưu
+- [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo.
+- [ ] **Đo hiệu năng & phát hiện giật lag (profiling thực tế):**
+  - Đo **FPS trung bình**, **1% low FPS / frame-time p95–p99 (ms)** và phát hiện **stutter/spike** khi xoay camera 360° và di chuyển dọc bờ Hồ Gươm (ngày & `?night=1`, cả WebGPU & WebGL2, mức Cao / Trung bình).
+  - Ghi nhận chỉ số `renderer.info` (**draw calls**, **triangles trong frustum**, **geometries/textures đang nạp**) và **thời gian tải + giải nén GLB lần đầu (cold load)** để tìm chính xác nút thắt gây lag (shadow pass, shader compile, texture upload hay VRAM).
+- [ ] **Tối ưu theo kết quả đo thực tế (chỉ làm chỗ thật sự nghẽn):**
+  - Bật **lazy-mount theo khoảng cách (~250–300 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để giảm draw call, shadow pass & tải mạng ban đầu.
+  - Nén texture **KTX2/Basis** cho 5 tòa VRAM lớn nhất (`trang_tien_plaza`, `bac_bo_phu`, `den_ba_kieu`, `dinh_nam_huong`, `mua_roi_thang_long` — hiện chiếm `110 MB` / `179 MB` tổng texture VRAM của 16 GLB) nếu Mobile bị căng bộ nhớ.
+  - Tinh chỉnh bán kính/độ phân giải shadow map hoặc tắt `castShadow` cho công trình ở xa nếu shadow pass gây tụt frame-time.
 - [ ] *(Tùy chọn mở rộng bản đồ)* Nếu muốn đưa **Nhà Hát Lớn Hà Nội** (`21.0242, 105.8577`) vào map thì mở rộng `east` của `HANOI_MAP` thêm ~200 m về phía Đông Nam.
 
 ---
@@ -99,7 +103,7 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 
 ```text
 Đọc @docs/superpowers/plans/2026-11-26-hoan-kiem-landmarks-polish-backlog.md và chạy tiếp theo thứ tự:
-1. Bước 2 (Hạng mục 4): Mở /lab/hanoi kiểm tra trực quan 16 công trình & tượng đài GLB (ngày & ?night=1), đo FPS & kiểm tra lệch góc/chìm nền/đè biển; bật lazy-mount 250 m hoặc nén KTX2 nếu cần cho Mobile.
+1. Bước 2 (Hạng mục 4): Mở /lab/hanoi kiểm tra trực quan 16 công trình & tượng đài GLB (ngày & ?night=1); đo FPS trung bình, 1% low / frame-time p95–p99, draw calls, shader/GLB stutter khi đi quanh hồ để tối ưu đúng nút thắt (lazy-mount 250 m, KTX2 cho 5 tòa VRAM lớn, shadow pass).
 2. Bước 3 (Hạng mục 2): Nâng chất mặt tiền & cửa tầng trệt 5 khu nhà dân (facade-*.ts) + chuẩn hóa chiều cao tầng quanh hồ.
 3. Bước 4 (Hạng mục 3): Đồng bộ 742 cây xanh thật OSM & tinh chỉnh bờ kè đá xanh Hồ Gươm.
 4. Bước 5 (Tùy chọn — Đợt C): Lên GLB PBR (Meshopt+WebP, lưu .blend ra D:\Projects\model_game\hoan-kiem-landmarks\) cho 5 điểm check-in nhỏ (Kem Tràng Tiền, Báo Hà Nội Mới, Đông Kinh Nghĩa Thục, Cột mốc Km0, Tháp Bút).
