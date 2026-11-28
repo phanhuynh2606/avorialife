@@ -59,12 +59,12 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 - [x] **Khách sạn Apricot (136 Hàng Trống)** `(-19.8, 14.1)` (`scripts/build-apricot-hotel.py` → `apricot_hotel.glb`).
 - [x] **Rạp Công Nhân (42 Tràng Tiền)** `(397.2, 333.8)` — mặt tiền Art Deco, mái đón & tháp sân khấu (`scripts/build-rap-cong-nhan.py` → `rap_cong_nhan.glb`).
 
-**Đợt C (Tùy chọn — Bước 5) — 5 điểm check-in nhỏ quanh hồ (hiện đang dựng procedural):**
-- [ ] **Kem Tràng Tiền** `(35 Tràng Tiền)` — `kem_trang_tien`
-- [ ] **Tòa soạn Báo Hà Nội Mới** `(44 Lê Thái Tổ + tủ báo)` — `bao_ha_noi_moi`
-- [ ] **Quảng trường Đông Kinh Nghĩa Thục** `(đài phun nước 3 tầng & ghế đá)` — `dong_kinh_nghia_thuc`
-- [ ] **Cột mốc Km0 Hà Nội** — `cot_moc_km0`
-- [ ] **Tháp Bút & Đài Nghiên** `(lối vào cầu Thê Húc)` — `thap-but.ts`
+**Đợt C (Bước 5) — 5 điểm check-in nhỏ quanh hồ (đã lên 21/21 GLB PBR):**
+- [x] **Kem Tràng Tiền** `(35 Tràng Tiền)` — `scripts/build-kem-trang-tien.py` → `kem_trang_tien.glb` (`25,192 tris`, `10 meshes`, `309 KB`).
+- [x] **Tòa soạn Báo Hà Nội Mới** `(44 Lê Thái Tổ + tủ báo)` — `scripts/build-bao-ha-noi-moi.py` → `bao_ha_noi_moi.glb` (`11,920 tris`, `12 meshes`, `223 KB`).
+- [x] **Quảng trường Đông Kinh Nghĩa Thục** `(đài phun nước 3 tầng & ghế đá)` — `scripts/build-dong-kinh-nghia-thuc.py` → `dong_kinh_nghia_thuc.glb` (`42,388 tris`, `9 meshes`, `790 KB`).
+- [x] **Cột mốc Km0 Hà Nội** — `scripts/build-cot-moc-km0.py` → `cot_moc_km0.glb` (`7,716 tris`, `6 meshes`, `103 KB`).
+- [x] **Tháp Bút & Đài Nghiên** `(lối vào cầu Thê Húc)` — `scripts/build-thap-but.py` → `thap_but.glb` (`40,503 tris`, `10 meshes`, `793 KB`).
 
 > **Lưu ý về file `.blend`:** Toàn bộ 16 file `.blend` nguồn (`51 MB`) đã tách ra ngoài repo tại `D:\Projects\model_game\hoan-kiem-landmarks\` và đã ignore `*.blend`, `*.blend1`, `*.blend2` trong `.gitignore`. Repo chỉ giữ `scripts/build-*.py` + `.glb` nén Meshopt/WebP + ảnh preview.
 >

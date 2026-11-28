@@ -322,6 +322,17 @@ const lotCenter = (id: string) => {
 export const SALON_LOT_ID = 726;
 /** Lô nhà ống mặt phố gần chỗ cũ (cách điểm dịch vụ khác ≥ 40 m): tầng trệt là Cửa Hàng Xe Chú Bảy (kiosk img2threejs), thay chòi đứng giữa vỉa hè. */
 export const BIKE_SHOP_LOT_ID = 588;
+/** Các lô phố thật được thay bằng nhà NPC / dịch vụ GLB PBR (giữ nguyên va chạm OSM của lô). */
+export const TIEM_MAY_LOT_ID = 3246;
+export const CHO_TROI_LOT_ID = 1950;
+export const NHA_VAN_HOA_LOT_ID = 915;
+export const VAN_PHONG_PHUONG_LOT_ID = 1400;
+export const NPC_HOUSE_LOT_IDS = [
+  TIEM_MAY_LOT_ID,
+  CHO_TROI_LOT_ID,
+  NHA_VAN_HOA_LOT_ID,
+  VAN_PHONG_PHUONG_LOT_ID,
+] as const;
 // Điểm đứng trên vỉa hè trước mặt tiền lô, lùi ra phố `out` m
 const lotFront = (id: number, out: number) => {
   const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
@@ -331,18 +342,18 @@ const lotFront = (id: number, out: number) => {
 };
 
 export const serviceLots = {
-  // Dùng hằng ngày — phía Tây (Hàng Trống – Nhà Thờ), gần Cổng Hàng Trống
+  // Dùng hằng ngày — phía Tây (Hàng Trống – Nhà Thờ – Tràng Thi), gần Cổng Hàng Trống
   tiem_tien_loi: [-102, 124],
   tra_da_ba_tu: [-141, 98],
-  nha_van_hoa: [-138.1, 198.5],
-  van_phong_phuong: [-135, -18],
+  nha_van_hoa: lotFront(NHA_VAN_HOA_LOT_ID, 1.4),
+  van_phong_phuong: lotFront(VAN_PHONG_PHUONG_LOT_ID, 1.4),
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
-  cho_troi: [31.5, -492],
+  cho_troi: lotFront(CHO_TROI_LOT_ID, 1.4),
   tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 1.2),
   // chỗ chòi tiệm xe cũ: mặt bằng rộng trước khối nhà lớn, hợp showroom
   // giữa khoảng trống ~52 m của dãy Hai Bà Trưng; điểm đứng cách tim phố 8,8 m (mặt tiền thẳng hàng nhà bên, 12 m)
   showroom_oto: [-41.6, 360.6],
-  tiem_may: [-86, -394],
+  tiem_may: lotFront(TIEM_MAY_LOT_ID, 1.4),
   thu_y: [441.5, -150],
   // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
   // điểm đứng NPC sát mép nước để cầu câu / bến tàu (SERVICE_BUILDINGS) chìa thẳng ra hồ
@@ -377,6 +388,7 @@ export const GAME_HALL_BUILDING = {
 } as const;
 
 export const SERVICE_BUILDINGS = [
+  { code: "tra_da_ba_tu", deg: 16, gap: 1.8, w: 5.8, d: 4.2, base: "sidewalk" },
   { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
   GAME_HALL_BUILDING,
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },

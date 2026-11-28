@@ -1,0 +1,602 @@
+"""Build 6 Hanoi Hoan Kiem NPC & service houses as Blender 5.3 PBR GLBs (Meshopt + WebP).
+
+Run: blender -b --factory-startup --python-exit-code 1 --python scripts/build-npc-houses.py
+Coordinate: 1 unit = 1 m, Z-up, centered at (0, 0, 0), -Y = front (+Z glTF).
+"""
+
+import gzip
+import math
+import os
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Matrix, Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BLEND_DIR = r"D:\Projects\model_game\hoan-kiem-landmarks"
+GLB_DIR = os.path.join(ROOT, "apps", "web", "public", "models", "city")
+PREVIEW_OUT = os.path.join(ROOT, "design", "landmarks", "npc_houses_preview.png")
+FONT_PATH = r"C:\Windows\Fonts\arialbd.ttf"
+
+os.makedirs(BLEND_DIR, exist_ok=True)
+os.makedirs(GLB_DIR, exist_ok=True)
+os.makedirs(os.path.dirname(PREVIEW_OUT), exist_ok=True)
+
+
+def _noise2d(h, w, scale, seed):
+    rng = np.random.default_rng(seed)
+    gh, gw = max(2, int(h // scale) + 2), max(2, int(w // scale) + 2)
+    grid = rng.random((gh, gw), dtype=np.float32)
+    ys = np.linspace(0, gh - 2, h, dtype=np.float32)
+    xs = np.linspace(0, gw - 2, w, dtype=np.float32)
+    yi, xi = np.floor(ys).astype(np.int32), np.floor(xs).astype(np.int32)
+    fy, fx = (ys - yi)[:, None], (xs - xi)[None, :]
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    return (grid[yi[:, None], xi[None, :]] * (1 - fx) + grid[yi[:, None], xi[None, :] + 1] * fx) * (1 - fy) + \
+           (grid[yi[:, None] + 1, xi[None, :]] * (1 - fx) + grid[yi[:, None] + 1, xi[None, :] + 1] * fx) * fy
+
+
+def fbm(size, seed, octaves=(16, 8, 4)):
+    acc = np.zeros((size, size), dtype=np.float32)
+    amp, tot = 1.0, 0.0
+    for i, sc in enumerate(octaves):
+        acc += _noise2d(size, size, sc, seed + i * 31) * amp
+        tot += amp
+        amp *= 0.5
+    return acc / tot
+
+
+def pack_image(name, rgba_u8, is_data=False):
+    h, w, _ = rgba_u8.shape
+    img = bpy.data.images.new(name=name, width=w, height=h, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = "Non-Color" if is_data else "sRGB"
+    arr = np.ascontiguousarray(rgba_u8[::-1, :, :], dtype=np.float32) / 255.0
+    img.pixels.foreach_set(arr.ravel())
+    tmp = os.path.join(ROOT, "design", "landmarks", f"_tmp_npc_{name}.png")
+    try:
+        img.filepath_raw = tmp
+        img.file_format = "PNG"
+        img.save()
+        img.pack()
+        img.colorspace_settings.name = "Non-Color" if is_data else "sRGB"
+        assert img.packed_file is not None and len(img.packed_file.data) > 100
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return img
+
+
+def height_to_normal(h_map, strength=1.6):
+    gy, gx = np.gradient(h_map.astype(np.float32))
+    nx, ny, nz = -gx * strength, -gy * strength, np.ones_like(gx)
+    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    r = np.clip((nx * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    g = np.clip((ny * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    b = np.clip((nz * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    return np.stack([r, g, b, np.full_like(r, 255)], axis=-1)
+
+
+def make_pbr_mat(name, base_rgb, roughness, metallic=0.0, seed=1, size=256,
+                 var=0.06, normal_str=1.2, emissive_rgb=None, emissive_strength=0.0):
+    mat = bpy.data.materials.new(name=name)
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Metallic"].default_value = metallic
+    if emissive_rgb and emissive_strength > 0:
+        bsdf.inputs["Emission Color"].default_value = (*emissive_rgb, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = emissive_strength
+
+    if size > 0:
+        n1 = fbm(size, seed, (max(4, size // 8), max(2, size // 16), max(2, size // 32)))
+        albedo = np.zeros((size, size, 4), dtype=np.uint8)
+        for c in range(3):
+            v = np.clip(base_rgb[c] + (n1 - 0.5) * var * 2.0, 0.0, 1.0)
+            albedo[:, :, c] = (v * 255.0).astype(np.uint8)
+        albedo[:, :, 3] = 255
+        img_col = pack_image(f"{name}_col", albedo, is_data=False)
+        tex_col = nt.nodes.new("ShaderNodeTexImage")
+        tex_col.image = img_col
+        nt.links.new(tex_col.outputs["Color"], bsdf.inputs["Base Color"])
+
+        rough_v = np.clip((roughness + (n1 - 0.5) * 0.14) * 255.0, 10, 250).astype(np.uint8)
+        img_r = pack_image(f"{name}_rgh", np.stack([rough_v, rough_v, rough_v, np.full_like(rough_v, 255)], axis=-1), is_data=True)
+        tex_r = nt.nodes.new("ShaderNodeTexImage")
+        tex_r.image = img_r
+        nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+
+        img_n = pack_image(f"{name}_nrm", height_to_normal(n1, normal_str), is_data=True)
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        tex_n.image = img_n
+        nrm = nt.nodes.new("ShaderNodeNormalMap")
+        nrm.inputs["Strength"].default_value = 0.45
+        nt.links.new(tex_n.outputs["Color"], nrm.inputs["Color"])
+        nt.links.new(nrm.outputs["Normal"], bsdf.inputs["Normal"])
+    else:
+        bsdf.inputs["Base Color"].default_value = (*base_rgb, 1.0)
+        bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+class Builder:
+    """Groups geometry by material key so each house exports as <= 12 meshes."""
+
+    def __init__(self, mats):
+        self.mats = mats
+        self.bms = {k: bmesh.new() for k in mats}
+
+    def box(self, key, cx, cy, cz, sx, sy, sz, rot_x=0.0, rot_z=0.0):
+        mat = Matrix.Translation((cx, cy, cz))
+        if rot_z:
+            mat = mat @ Matrix.Rotation(rot_z, 4, "Z")
+        if rot_x:
+            mat = mat @ Matrix.Rotation(rot_x, 4, "X")
+        mat = mat @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        bmesh.ops.create_cube(self.bms[key], size=1.0, matrix=mat)
+
+    def cyl(self, key, cx, cy, cz, r1, r2, h, segs=12, rot_x=0.0):
+        mat = Matrix.Translation((cx, cy, cz))
+        if rot_x:
+            mat = mat @ Matrix.Rotation(rot_x, 4, "X")
+        bmesh.ops.create_cone(
+            self.bms[key], cap_ends=True, cap_tris=False, segments=segs,
+            radius1=r1, radius2=r2, depth=h, matrix=mat,
+        )
+
+    def pitched_roof(self, key, cx, cy, z0, sx, sy, h, steps=7):
+        for i in range(steps):
+            t0 = i / steps
+            t1 = (i + 1) / steps
+            w = sx * (1.0 - t0 * 0.78)
+            d = sy * (1.0 - t0 * 0.25)
+            sh = h * (t1 - t0) + 0.02
+            self.box(key, cx, cy, z0 + h * (t0 + t1) * 0.5, w, d, sh)
+
+    def gable_roof(self, key, cx, cy, z0, sx, sy, h, steps=8):
+        """Pitched roof running front-to-back (ridge along Y) or side-to-side (ridge along X)."""
+        for i in range(steps):
+            t = i / steps
+            d = sy * (1.0 - t * 0.92)
+            sh = h / steps + 0.03
+            self.box(key, cx, cy, z0 + h * (t + 0.5 / steps), sx, d, sh)
+
+    def awning(self, k1, k2, cx, y_front, z_top, width, depth, stripes=7, drop=0.35):
+        sw = width / stripes
+        slope = math.atan2(drop, depth)
+        for i in range(stripes):
+            sx = cx - width * 0.5 + (i + 0.5) * sw
+            k = k1 if i % 2 == 0 else k2
+            self.box(k, sx, y_front - depth * 0.5, z_top - drop * 0.5, sw * 0.99, depth, 0.05, rot_x=slope)
+
+    def add_text(self, key, text, cx, cy, cz, size=0.36, extrude=0.03):
+        font = bpy.data.fonts.load(FONT_PATH, check_existing=True)
+        bpy.ops.object.text_add(location=(cx, cy, cz), rotation=(math.pi / 2, 0, 0))
+        obj = bpy.context.active_object
+        obj.data.body = text
+        obj.data.font = font
+        obj.data.size = size
+        obj.data.align_x = "CENTER"
+        obj.data.align_y = "CENTER"
+        obj.data.extrude = extrude
+        obj.data.resolution_u = 3
+        bpy.context.view_layer.update()
+        bpy.ops.object.convert(target="MESH")
+        mesh_obj = bpy.context.active_object
+        mesh_obj.data.transform(mesh_obj.matrix_world)
+        self.bms[key].from_mesh(mesh_obj.data)
+        bpy.data.objects.remove(mesh_obj, do_unlink=True)
+
+    def finalize(self):
+        objs = []
+        for k, bm in self.bms.items():
+            if len(bm.verts) == 0:
+                bm.free()
+                continue
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            uv_layer = bm.loops.layers.uv.verify()
+            for f in bm.faces:
+                n = f.normal
+                ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+                for l in f.loops:
+                    v = l.vert.co
+                    if az >= ax and az >= ay:
+                        l[uv_layer].uv = (v.x * 0.35, v.y * 0.35)
+                    elif ax >= ay:
+                        l[uv_layer].uv = (v.y * 0.35, v.z * 0.35)
+                    else:
+                        l[uv_layer].uv = (v.x * 0.35, v.z * 0.35)
+            mesh = bpy.data.meshes.new(k)
+            bm.to_mesh(mesh)
+            bm.free()
+            obj = bpy.data.objects.new(k, mesh)
+            obj.data.materials.append(self.mats[k])
+            bpy.context.collection.objects.link(obj)
+            objs.append(obj)
+        return objs
+
+
+def base_palette(seed_off=0):
+    return {
+        "wall": make_pbr_mat("wall", (0.87, 0.77, 0.54), 0.84, seed=10 + seed_off, size=256, var=0.07),
+        "trim": make_pbr_mat("trim", (0.94, 0.92, 0.87), 0.72, seed=20 + seed_off, size=256, var=0.04),
+        "roof": make_pbr_mat("roof", (0.58, 0.22, 0.14), 0.80, seed=30 + seed_off, size=256, var=0.07, normal_str=1.9),
+        "wood": make_pbr_mat("wood", (0.34, 0.21, 0.12), 0.72, seed=40 + seed_off, size=256, var=0.06),
+        "green": make_pbr_mat("green", (0.11, 0.36, 0.21), 0.64, seed=50 + seed_off, size=256, var=0.05),
+        "red": make_pbr_mat("red", (0.68, 0.12, 0.11), 0.58, seed=60 + seed_off, size=0),
+        "iron": make_pbr_mat("iron", (0.14, 0.15, 0.17), 0.42, metallic=0.72, size=0),
+        "stone": make_pbr_mat("stone", (0.42, 0.41, 0.39), 0.88, seed=70 + seed_off, size=256, var=0.06),
+        "glass": make_pbr_mat("glass", (0.22, 0.33, 0.42), 0.14, metallic=0.15, size=0),
+        "gold": make_pbr_mat("gold", (0.95, 0.82, 0.36), 0.35, metallic=0.55, size=0,
+                             emissive_rgb=(1.0, 0.82, 0.36), emissive_strength=0.45),
+        "lamp": make_pbr_mat("lamp", (1.0, 0.90, 0.65), 0.25, size=0,
+                             emissive_rgb=(1.0, 0.78, 0.38), emissive_strength=1.8),
+        "accent": make_pbr_mat("accent", (0.18, 0.46, 0.76), 0.45, size=0),
+    }
+
+
+def build_tra_da_ba_tu():
+    """1. Quán Trà Đá Bà Tư (5.8 x 4.2 x 4.6 m): nhà mái ngói nhỏ + dù xanh, bàn trà, phích đỏ, 4 ghế nhựa."""
+    mats = base_palette(100)
+    b = Builder(mats)
+    # Nền gạch sân vỉa hè
+    b.box("stone", 0, 0, 0.06, 5.8, 4.2, 0.12)
+    # Thân quán phía sau (y = -0.3 .. +2.1)
+    b.box("wall", 0, 0.85, 1.56, 5.4, 2.4, 2.88)
+    b.box("trim", 0, 0.85, 3.05, 5.6, 2.6, 0.14)
+    # Cột gỗ mặt tiền + cửa bức bàn mở
+    for sx in (-2.55, -0.95, 0.95, 2.55):
+        b.box("wood", sx, -0.35, 1.45, 0.16, 0.16, 2.75)
+    # Quầy pha trà gỗ + hộp kính bánh kẹo
+    b.box("wood", 0, -0.25, 0.54, 2.4, 0.62, 0.88)
+    b.box("glass", -0.65, -0.25, 1.15, 0.75, 0.42, 0.42)
+    b.box("trim", 0, -0.25, 0.99, 2.46, 0.68, 0.05)
+    # Cửa sổ xanh 2 bên
+    for sx in (-1.75, 1.75):
+        b.box("glass", sx, -0.37, 1.75, 1.0, 0.08, 1.1)
+        b.box("green", sx - 0.62, -0.40, 1.75, 0.24, 0.06, 1.1)
+        b.box("green", sx + 0.62, -0.40, 1.75, 0.24, 0.06, 1.1)
+    # Mái ngói đỏ
+    b.pitched_roof("roof", 0, 0.85, 3.12, 5.8, 2.8, 1.35, steps=7)
+    # Mái hiên sọc xanh - trắng che sân trước
+    b.awning("green", "trim", 0, -0.35, 2.78, 5.4, 1.25, stripes=9, drop=0.32)
+    # Biển hiệu TRÀ ĐÁ BÀ TƯ (đưa ra trước mép mái ngói để luôn rõ)
+    b.box("green", 0, -0.62, 3.24, 4.0, 0.10, 0.62)
+    b.box("trim", 0, -0.60, 3.24, 4.14, 0.08, 0.74)
+    b.add_text("gold", "TRÀ ĐÁ BÀ TƯ", 0, -0.69, 3.24, size=0.34, extrude=0.025)
+    # 2 đèn lồng ấm treo hiên
+    for sx in (-2.0, 2.0):
+        b.cyl("lamp", sx, -1.15, 2.38, 0.14, 0.14, 0.30, segs=10)
+        b.cyl("iron", sx, -1.15, 2.58, 0.02, 0.02, 0.14, segs=6)
+    # Dù xanh lá + bàn trà thấp + phích nước đỏ + 4 ghế nhựa
+    ux, uy = 1.45, -1.35
+    b.cyl("iron", ux, uy, 1.28, 0.035, 0.035, 2.32, segs=8)
+    b.cyl("green", ux, uy, 2.48, 1.28, 0.08, 0.42, segs=10)
+    b.box("wood", ux, uy, 0.30, 0.78, 0.56, 0.36)
+    b.cyl("red", ux - 0.18, uy, 0.62, 0.08, 0.09, 0.28, segs=10)
+    b.box("green", ux + 0.16, uy, 0.54, 0.22, 0.16, 0.12)
+    for dx, dy, k in ((-0.62, -0.2, "accent"), (-0.62, 0.28, "red"), (0.62, -0.2, "red"), (0.62, 0.28, "accent")):
+        b.cyl(k, ux + dx, uy + dy, 0.24, 0.16, 0.13, 0.26, segs=8)
+    # Bộ bàn ghế thứ 2 bên trái
+    ux2, uy2 = -1.35, -1.35
+    b.box("wood", ux2, uy2, 0.30, 0.72, 0.54, 0.36)
+    for dx, dy, k in ((-0.56, 0.0, "accent"), (0.56, 0.0, "red"), (0.0, -0.48, "accent")):
+        b.cyl(k, ux2 + dx, uy2 + dy, 0.24, 0.15, 0.12, 0.26, segs=8)
+    return b.finalize(), (6.8, -6.5, 4.2), (0, 0, 1.8)
+
+
+def build_tiem_may():
+    """2. Tiệm May Áo Dài Chị Lan (4.4 x 6.9 x 9.2 m) — Phố Hàng Gai (lô 3246)."""
+    mats = base_palette(200)
+    b = Builder(mats)
+    W, D = 4.4, 6.9
+    yf = -D * 0.5
+    # Nền đá & thân nhà ống 2 tầng
+    b.box("stone", 0, 0, 0.10, W, D, 0.20)
+    b.box("wall", 0, 0.15, 3.85, W - 0.04, D - 0.3, 7.3)
+    # Phào phân tầng & mái
+    b.box("trim", 0, 0, 3.82, W + 0.08, D + 0.06, 0.18)
+    b.box("trim", 0, 0, 7.52, W + 0.12, D + 0.10, 0.22)
+    for sx in (-W * 0.5 + 0.16, W * 0.5 - 0.16):
+        b.box("trim", sx, yf + 0.08, 3.85, 0.28, 0.22, 7.3)
+    # Tầng trệt: tủ kính trưng bày Áo Dài hai bên + cửa gỗ ở giữa
+    b.box("wood", 0, yf + 0.16, 1.9, W - 0.5, 0.22, 3.4)
+    b.box("glass", -1.25, yf + 0.08, 1.72, 1.15, 0.08, 2.35)
+    b.box("glass", 1.25, yf + 0.08, 1.72, 1.15, 0.08, 2.35)
+    # Ma-nơ-canh Áo Dài đỏ & vàng phát sáng nhẹ trong tủ kính
+    for sx, k in ((-1.25, "red"), (1.25, "gold")):
+        b.cyl(k, sx, yf + 0.42, 1.35, 0.22, 0.11, 1.35, segs=10)
+        b.cyl("trim", sx, yf + 0.42, 2.18, 0.11, 0.11, 0.22, segs=8)
+        b.box("lamp", sx, yf + 0.35, 2.72, 0.85, 0.16, 0.08)
+    # Cửa ra vào kính khung gỗ giữa
+    b.box("glass", 0, yf + 0.12, 1.55, 1.05, 0.08, 2.55)
+    b.box("gold", 0.35, yf + 0.04, 1.35, 0.05, 0.06, 0.28)
+    # Mái hiên vải đỏ - kem nhỏ
+    b.awning("red", "trim", 0, yf - 0.02, 3.42, W - 0.3, 0.85, stripes=7, drop=0.25)
+    # Biển hiệu gỗ đỏ chữ vàng TIỆM MAY CHỊ LAN
+    b.box("red", 0, yf - 0.06, 3.92, 3.6, 0.10, 0.62)
+    b.box("gold", 0, yf - 0.04, 3.92, 3.74, 0.08, 0.72)
+    b.add_text("gold", "TIỆM MAY CHỊ LAN", 0, yf - 0.13, 3.92, size=0.27, extrude=0.025)
+    # Tầng 2: 2 cửa chớp xanh + ban công sắt uốn
+    for sx in (-1.02, 1.02):
+        b.box("glass", sx, yf + 0.04, 5.55, 0.92, 0.10, 1.95)
+        b.box("green", sx - 0.60, yf - 0.02, 5.55, 0.28, 0.07, 1.95)
+        b.box("green", sx + 0.60, yf - 0.02, 5.55, 0.28, 0.07, 1.95)
+        b.box("trim", sx, yf - 0.04, 6.60, 1.48, 0.18, 0.14)
+    # Ban công sắt tầng 2
+    b.box("trim", 0, yf - 0.32, 4.50, 3.4, 0.66, 0.12)
+    b.box("iron", 0, yf - 0.62, 5.38, 3.4, 0.05, 0.06)
+    for i in range(11):
+        bx = -1.6 + i * 0.32
+        b.box("iron", bx, yf - 0.62, 4.94, 0.04, 0.04, 0.84)
+    # Mái ngói phố cổ
+    b.pitched_roof("roof", 0, 0.15, 7.62, W - 0.2, D - 0.4, 1.55, steps=7)
+    return b.finalize(), (8.5, -10.0, 6.5), (0, 0, 4.2)
+
+
+def build_cho_troi():
+    """3. Cổng & Nhà Lồng Chợ Trời Hàng Đào — Bác Ba (6.7 x 5.8 x 7.2 m, lô 1950)."""
+    mats = base_palette(300)
+    b = Builder(mats)
+    W, D = 6.7, 5.8
+    yf = -D * 0.5
+    # Nền chợ
+    b.box("stone", 0, 0, 0.10, W, D, 0.20)
+    # Tường hậu & 2 cánh tường bên mở sảnh chợ (cao khít mép mái ngói)
+    b.box("wall", 0, D * 0.5 - 0.25, 2.55, W - 0.1, 0.45, 4.72)
+    for sx in (-W * 0.5 + 0.25, W * 0.5 - 0.25):
+        b.box("wall", sx, 0.1, 2.55, 0.45, D - 0.4, 4.72)
+    # 4 cột cổng chợ mặt tiền
+    for sx in (-2.85, -1.35, 1.35, 2.85):
+        b.box("trim", sx, yf + 0.25, 2.25, 0.36, 0.36, 4.3)
+        b.box("stone", sx, yf + 0.25, 0.45, 0.46, 0.46, 0.72)
+    # Khung biển đỏ lớn trên cổng chợ
+    b.box("red", 0, yf + 0.18, 4.35, 6.2, 0.24, 1.05)
+    b.box("gold", 0, yf + 0.20, 4.35, 6.38, 0.18, 1.18)
+    b.add_text("gold", "CHỢ TRỜI HÀNG ĐÀO", 0, yf + 0.04, 4.35, size=0.40, extrude=0.03)
+    # Mái ngói 2 lớp kiểu nhà lồng chợ
+    b.pitched_roof("roof", 0, 0.1, 4.88, W + 0.2, D + 0.2, 1.35, steps=6)
+    b.box("trim", 0, 0.1, 6.22, 3.8, 3.2, 0.28)
+    b.pitched_roof("roof", 0, 0.1, 6.36, 4.0, 3.4, 0.85, steps=4)
+    # Mái bạt sọc đỏ-trắng phía trước
+    b.awning("red", "trim", 0, yf + 0.05, 3.55, 5.6, 1.05, stripes=9, drop=0.28)
+    # 2 dãy sạp hàng gỗ bên trong sảnh chợ + sọt hàng nhiều màu
+    for sx in (-1.95, 1.95):
+        b.box("wood", sx, 0.3, 0.58, 1.7, 3.4, 0.86)
+        b.box("red", sx - 0.35, -0.4, 1.12, 0.45, 0.55, 0.24)
+        b.box("green", sx + 0.32, 0.4, 1.12, 0.48, 0.55, 0.24)
+        b.box("gold", sx, 1.2, 1.12, 0.55, 0.45, 0.24)
+    # Đèn lồng chợ
+    for sx in (-2.0, 0.0, 2.0):
+        b.cyl("lamp", sx, yf - 0.35, 3.12, 0.16, 0.16, 0.32, segs=10)
+    return b.finalize(), (9.2, -9.8, 5.5), (0, 0, 3.2)
+
+
+def build_nha_van_hoa():
+    """4. Nhà Văn Hóa Hoàn Kiếm — Cô Hòa (5.0 x 13.6 x 9.6 m, lô 915 mặt phố Tràng Thi)."""
+    mats = base_palette(400)
+    b = Builder(mats)
+    W, D = 5.0, 13.6
+    yf = -D * 0.5
+    # Nền bậc tam cấp
+    b.box("stone", 0, 0, 0.16, W, D, 0.32)
+    b.box("stone", 0, yf - 0.30, 0.10, 3.2, 0.65, 0.20)
+    # Thân nhà 2 tầng vàng Pháp cổ
+    b.box("wall", 0, 0.4, 4.0, W - 0.06, D - 0.8, 7.4)
+    b.box("trim", 0, 0.4, 4.0, W + 0.08, D - 0.6, 0.20)
+    b.box("trim", 0, 0.4, 7.72, W + 0.14, D - 0.5, 0.24)
+    # Hiên cột trắng mặt tiền Phố Tràng Thi
+    for sx in (-2.1, -0.9, 0.9, 2.1):
+        b.cyl("trim", sx, yf + 0.22, 2.15, 0.18, 0.16, 3.7, segs=12)
+        b.box("stone", sx, yf + 0.22, 0.45, 0.44, 0.44, 0.35)
+    # Cửa chính gỗ kính lớn + bảng tin kính bên cạnh
+    b.box("wood", 0, yf + 0.85, 1.65, 1.75, 0.16, 2.75)
+    b.box("glass", 0, yf + 0.82, 1.85, 1.35, 0.10, 1.85)
+    # Bảng tin cộng đồng sáng đèn
+    b.box("trim", -1.55, yf + 0.78, 1.75, 0.95, 0.10, 1.15)
+    b.box("lamp", -1.55, yf + 0.74, 1.75, 0.78, 0.06, 0.92)
+    # Biển đỏ chữ vàng NHÀ VĂN HÓA + sao vàng
+    b.box("red", 0, yf + 0.10, 4.18, 4.4, 0.16, 0.76)
+    b.box("gold", 0, yf + 0.12, 4.18, 4.54, 0.12, 0.88)
+    b.add_text("gold", "NHÀ VĂN HÓA", 0, yf - 0.02, 4.18, size=0.38, extrude=0.03)
+    # Tầng 2: 3 cửa sổ vòm chớp xanh áp sát mặt tường chính (y = yf + 0.8) + cửa sổ dọc hông
+    for sx in (-1.45, 0.0, 1.45):
+        b.box("glass", sx, yf + 0.78, 5.75, 0.82, 0.10, 1.85)
+        b.box("green", sx - 0.50, yf + 0.73, 5.75, 0.20, 0.06, 1.85)
+        b.box("green", sx + 0.50, yf + 0.73, 5.75, 0.20, 0.06, 1.85)
+    for sy in (-3.2, -0.4, 2.4, 5.0):
+        for side in (-1, 1):
+            b.box("glass", side * (W * 0.5 - 0.02), sy, 2.05, 0.08, 1.1, 1.65)
+            b.box("glass", side * (W * 0.5 - 0.02), sy, 5.75, 0.08, 1.1, 1.65)
+    # Đèn tường ấm
+    for sx in (-2.1, 2.1):
+        b.cyl("lamp", sx, yf + 0.02, 2.85, 0.11, 0.11, 0.24, segs=8)
+    # Mái ngói đỏ
+    b.pitched_roof("roof", 0, 0.4, 7.84, W + 0.1, D - 0.6, 1.72, steps=8)
+    return b.finalize(), (11.5, -13.5, 7.2), (0, 0, 4.2)
+
+
+def build_van_phong_phuong():
+    """5. Văn Phòng Phường Hàng Trống (6.0 x 6.4 x 9.2 m, lô 1400 mặt phố Nhà Chung)."""
+    mats = base_palette(500)
+    b = Builder(mats)
+    W, D = 6.0, 6.4
+    yf = -D * 0.5
+    b.box("stone", 0, 0, 0.16, W, D, 0.32)
+    b.box("wall", 0, 0.15, 3.9, W - 0.06, D - 0.3, 7.2)
+    b.box("trim", 0, 0.15, 3.92, W + 0.08, D - 0.1, 0.18)
+    b.box("trim", 0, 0.15, 7.52, W + 0.14, D, 0.22)
+    # Pilasters
+    for sx in (-2.75, -1.05, 1.05, 2.75):
+        b.box("trim", sx, yf + 0.06, 3.9, 0.28, 0.22, 7.2)
+    # Cửa gỗ lớn + cửa sổ 2 bên
+    b.box("wood", 0, yf + 0.10, 1.68, 1.65, 0.16, 2.75)
+    b.box("glass", 0, yf + 0.06, 1.92, 1.25, 0.10, 1.75)
+    for sx in (-1.92, 1.92):
+        b.box("glass", sx, yf + 0.06, 1.95, 1.05, 0.10, 1.55)
+        b.box("green", sx - 0.62, yf + 0.01, 1.95, 0.22, 0.06, 1.55)
+        b.box("green", sx + 0.62, yf + 0.01, 1.95, 0.22, 0.06, 1.55)
+    # Tầng 2 cửa chớp xanh + ban công chính giữa
+    for sx in (-1.92, 0.0, 1.92):
+        b.box("glass", sx, yf + 0.06, 5.62, 1.05, 0.10, 1.85)
+        b.box("green", sx - 0.62, yf + 0.01, 5.62, 0.22, 0.06, 1.85)
+        b.box("green", sx + 0.62, yf + 0.01, 5.62, 0.22, 0.06, 1.85)
+    # Biển UBND / VĂN PHÒNG PHƯỜNG
+    b.box("red", 0, yf - 0.05, 3.98, 4.9, 0.12, 0.68)
+    b.box("gold", 0, yf - 0.03, 3.98, 5.04, 0.08, 0.78)
+    b.add_text("gold", "VĂN PHÒNG PHƯỜNG", 0, yf - 0.13, 3.98, size=0.31, extrude=0.025)
+    # Cột cờ đỏ sao vàng gắn mặt tiền tầng 2
+    b.cyl("iron", 0, yf - 0.45, 7.65, 0.03, 0.03, 2.2, segs=8, rot_x=0.45)
+    b.box("red", 0, yf - 0.95, 8.25, 0.06, 1.1, 0.72)
+    b.box("gold", 0, yf - 0.95, 8.25, 0.09, 0.22, 0.22)
+    # 2 đèn tường ấm
+    for sx in (-1.05, 1.05):
+        b.cyl("lamp", sx, yf - 0.08, 2.65, 0.11, 0.11, 0.24, segs=8)
+    b.pitched_roof("roof", 0, 0.15, 7.64, W + 0.1, D - 0.1, 1.55, steps=7)
+    return b.finalize(), (9.5, -10.5, 6.5), (0, 0, 4.2)
+
+
+def build_quan_an_vat():
+    """6. Quán Ăn Vặt Dì Út (5.4 x 3.0 x 4.0 m) — tựa tường gần Hàng Khay / Bà Triệu."""
+    mats = base_palette(600)
+    mats["orange"] = make_pbr_mat("orange", (0.86, 0.42, 0.14), 0.56, seed=610, size=0)
+    b = Builder(mats)
+    # Nền lát gạch
+    b.box("stone", 0, 0, 0.06, 5.4, 3.0, 0.12)
+    # Ki-ốt phía sau (y = +0.1 .. +1.5)
+    b.box("wall", 0, 0.85, 1.48, 5.2, 1.35, 2.72)
+    b.box("trim", 0, 0.85, 2.90, 5.36, 1.48, 0.14)
+    # Quầy gỗ + tủ kính bày xiên nướng/nem chua + nồi nước dùng inox
+    b.box("wood", -0.5, 0.05, 0.52, 3.4, 0.66, 0.84)
+    b.box("glass", -1.15, 0.02, 1.22, 1.45, 0.48, 0.56)
+    b.box("orange", -1.45, 0.02, 1.08, 0.35, 0.28, 0.14)
+    b.box("red", -0.90, 0.02, 1.08, 0.35, 0.28, 0.14)
+    b.cyl("iron", 0.55, 0.05, 1.12, 0.22, 0.22, 0.36, segs=12)
+    # Mái ngói nhỏ + mái hiên sọc cam-trắng
+    b.pitched_roof("roof", 0, 0.85, 2.96, 5.4, 1.55, 0.95, steps=5)
+    b.awning("orange", "trim", 0, 0.15, 2.74, 5.2, 1.45, stripes=9, drop=0.32)
+    # Biển sáng ĂN VẶT DÌ ÚT
+    b.box("red", 0, 0.10, 3.06, 3.8, 0.10, 0.58)
+    b.box("gold", 0, 0.12, 3.06, 3.94, 0.08, 0.68)
+    b.add_text("gold", "ĂN VẶT DÌ ÚT", 0, 0.03, 3.06, size=0.33, extrude=0.025)
+    # Dây bóng đèn vàng ấm dưới hiên
+    for sx in (-2.0, -1.0, 0.0, 1.0, 2.0):
+        b.cyl("lamp", sx, -0.95, 2.38, 0.08, 0.08, 0.14, segs=8)
+    # 2 bàn nhựa thấp + ghế nhựa đỏ/xanh
+    for tx in (-1.35, 1.35):
+        b.box("wood", tx, -0.92, 0.28, 0.82, 0.58, 0.34)
+        for dx, dy, k in ((-0.58, 0, "red"), (0.58, 0, "accent"), (0, -0.45, "red")):
+            b.cyl(k, tx + dx, -0.92 + dy, 0.22, 0.15, 0.12, 0.24, segs=8)
+    return b.finalize(), (6.5, -6.2, 3.8), (0, 0, 1.7)
+
+
+SPECS = [
+    ("npc_tra_da_ba_tu", build_tra_da_ba_tu),
+    ("npc_tiem_may", build_tiem_may),
+    ("npc_cho_troi", build_cho_troi),
+    ("npc_nha_van_hoa", build_nha_van_hoa),
+    ("npc_van_phong_phuong", build_van_phong_phuong),
+    ("npc_quan_an_vat", build_quan_an_vat),
+]
+
+
+def render_tile(cam_loc, target, out_path):
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 480
+    scene.render.image_settings.file_format = "PNG"
+
+    world = bpy.data.worlds.new("Studio")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs[0].default_value = (0.58, 0.67, 0.78, 1.0)
+        bg.inputs[1].default_value = 0.85
+
+    sun_data = bpy.data.lights.new("Sun", type="SUN")
+    sun_data.energy = 2.8
+    sun_obj = bpy.data.objects.new("Sun", sun_data)
+    sun_obj.rotation_euler = (math.radians(52), math.radians(15), math.radians(-38))
+    scene.collection.objects.link(sun_obj)
+
+    cam_data = bpy.data.cameras.new("Cam")
+    cam_data.lens = 38
+    cam_obj = bpy.data.objects.new("Cam", cam_data)
+    cam_obj.location = cam_loc
+    direction = Vector(target) - Vector(cam_loc)
+    cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(cam_obj)
+    scene.camera = cam_obj
+
+    scene.render.filepath = out_path
+    bpy.ops.render.render(write_still=True)
+
+
+def stitch_contact_sheet(paths, out_path):
+    imgs = []
+    for p in paths:
+        im = bpy.data.images.load(p)
+        w, h = im.size
+        px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        imgs.append(px)
+        bpy.data.images.remove(im)
+    row1 = np.concatenate(imgs[0:3], axis=1)
+    row2 = np.concatenate(imgs[3:6], axis=1)
+    grid = np.concatenate([row2, row1], axis=0)  # Blender image bottom-to-top
+    gh, gw, _ = grid.shape
+    out = bpy.data.images.new("sheet", width=gw, height=gh, alpha=False)
+    out.pixels.foreach_set(grid.ravel())
+    out.filepath_raw = out_path
+    out.file_format = "PNG"
+    out.save()
+    bpy.data.images.remove(out)
+
+
+def main():
+    tile_paths = []
+    for name, fn in SPECS:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.preferences.filepaths.save_version = 0
+        objs, cam_loc, target = fn()
+
+        blend_path = os.path.join(BLEND_DIR, f"{name}.blend")
+        glb_path = os.path.join(GLB_DIR, f"{name}.glb")
+        bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.ops.export_scene.gltf(
+            filepath=glb_path,
+            use_selection=True,
+            export_format="GLB",
+            export_yup=True,
+            export_apply=True,
+            export_meshopt_compression_enable=True,
+            export_meshopt_extension="EXT_meshopt_compression",
+            export_draco_mesh_compression_enable=False,
+            export_image_format="WEBP",
+            export_image_quality=78,
+        )
+        tris = sum(len(o.data.polygons) * 2 for o in objs)
+        disk_kb = os.path.getsize(glb_path) / 1024.0
+        gz_kb = len(gzip.compress(open(glb_path, "rb").read(), compresslevel=6)) / 1024.0
+        print(f"OK {name:22s}: {len(objs):2d} meshes, ~{tris:5d} tris, {disk_kb:5.1f} KB (gz {gz_kb:4.1f} KB)", flush=True)
+
+        tile = os.path.join(ROOT, "design", "landmarks", f"_tile_{name}.png")
+        render_tile(cam_loc, target, tile)
+        tile_paths.append(tile)
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    stitch_contact_sheet(tile_paths, PREVIEW_OUT)
+    for p in tile_paths:
+        if os.path.exists(p):
+            os.remove(p)
+    print(f"PREVIEW SAVED: {PREVIEW_OUT}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

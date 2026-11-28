@@ -2,7 +2,8 @@ import type {
   HanoiPolygon as Polygon,
   HanoiPoint as Point,
 } from "@avoria/game-config";
-import { BIKE_SHOP_LOT_ID, HANOI_DISTRICT, SALON_LOT_ID, hanoiDistrict, type HanoiDistrict } from "@avoria/game-config";
+import { BIKE_SHOP_LOT_ID, HANOI_DISTRICT, NPC_HOUSE_LOT_IDS, SALON_LOT_ID, hanoiDistrict, type HanoiDistrict } from "@avoria/game-config";
+const NPC_HOUSE_LOT_SET = new Set<number>(NPC_HOUSE_LOT_IDS);
 export { HANOI_DISTRICT, hanoiDistrict, type HanoiDistrict } from "@avoria/game-config";
 
 export function planHanoiFacade(height: number, width: number, kind: string) {
@@ -84,9 +85,9 @@ export const isLandmarkReplacedBuilding = (id: number) =>
   id === TRANG_TIEN_PLAZA_BUILDING_ID || EXTRA_LANDMARK_BUILDING_IDS.has(id);
 
 export function proceduralBuildings(buildings: readonly Polygon[]) {
-  // These snapshot footprints are rendered by the landmark GLBs/builders instead; lô nhà đinh dựng bằng nha-ong.ts.
+  // These snapshot footprints are rendered by the landmark/NPC GLBs/builders instead; lô nhà đinh dựng bằng nha-ong.ts.
   return buildings.filter(
-    (h) => !h.hidden3d && !h.glb && !isLandmarkReplacedBuilding(h.id) && !isNhaOngLot(h) && !isLabLot(h),
+    (h) => !h.hidden3d && !h.glb && !isLandmarkReplacedBuilding(h.id) && !NPC_HOUSE_LOT_SET.has(h.id) && !isNhaOngLot(h) && !isLabLot(h),
   );
 }
 
@@ -108,6 +109,7 @@ export function isLabLot(h: Polygon) {
  * Mỗi căn ~11,7k tam giác vẽ instanced: 20% ≈ 70 căn, trong tầm HOUSE_DISTANCE còn vài chục căn. */
 export const NHA_ONG_SHARE = 0.2;
 export function isNhaOngLot(h: Polygon) {
+  if (NPC_HOUSE_LOT_SET.has(h.id)) return false;
   if (h.id === BIKE_SHOP_LOT_ID) return true;
   if (h.fill || h.inner || isLabLot(h)) return false;
   if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
