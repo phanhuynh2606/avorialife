@@ -518,7 +518,7 @@ export default function HanoiPreview() {
           }}
         >
           <CameraSync config={camera} />
-          {walking && <fog attach="fog" args={["#c5dae5", 145, 430]} />}
+          {walking && <fog attach="fog" args={[night ? "#0d1424" : "#c5dae5", 145, 430]} />}
           {/* ?night=1: xem cửa sổ sáng/đèn tiệm ban đêm mà không cần vào game */}
           {night ? (
             <>
