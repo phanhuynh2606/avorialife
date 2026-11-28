@@ -78,8 +78,8 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 - [ ] Rà lại toàn bộ biển tên công trình mới (`EXTRA_LANDMARKS`) xem góc xoay và khoảng cách đứng so với vỉa hè đã đẹp mắt chưa.
 
 ### Hạng mục 3 (Bước 4) — Cây xanh thật từ OSM & cảnh quan bờ hồ
-- [ ] Lọc và đồng bộ **742 gốc cây thật (`natural=tree`) trên OSM** quanh bờ Hồ Gươm, Vườn hoa Lý Thái Tổ, Tây Sơn, Hàng Trống (lọc không đè nhà/lòng đường, phân loài lộc vừng, liễu rủ, đa cổ thụ, sấu).
-- [ ] Tinh chỉnh bờ kè đá xanh Hồ Gươm, mặt nước phản chiếu & đèn đường ven hồ.
+- [x] Lọc và đồng bộ **297 gốc cây thật** (từ 742 node `natural=tree` trên OSM) quanh bờ Hồ Gươm, Vườn hoa Lý Thái Tổ, Tây Sơn, Hàng Trống trong `osm-park-trees.ts` (lọc sạch nhà/lòng đường/mặt nước/16 công trình GLB, phân loài lộc vừng, liễu rủ, sấu, bằng lăng, phượng vĩ, đa cổ thụ và gộp chung `InstancedMesh` theo loài — `+0 draw call`).
+- [x] Tinh chỉnh **gờ bờ kè đá xanh Hồ Gươm** (khối đá xanh kèm mạch vữa mỗi 1,8 m trong `lake.ts`, `+0 draw call`) và chuyển `lakeGlints` sang `visible={night > 0.05}` để hoàng hôn → đêm không nháy khung hình.
 
 ### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, đo FPS / giật lag & tối ưu
 - [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo.

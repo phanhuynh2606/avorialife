@@ -725,8 +725,12 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           <meshStandardMaterial vertexColors roughness={0.94} />
         </mesh>
       )}
-      {meshes.lakeGlints && night > 0.05 && (
-        <mesh geometry={meshes.lakeGlints} material={glintsMat.material} />
+      {meshes.lakeGlints && (
+        <mesh
+          geometry={meshes.lakeGlints}
+          material={glintsMat.material}
+          visible={night > 0.05}
+        />
       )}
       {meshes.islands && (
         <mesh geometry={meshes.islands}>

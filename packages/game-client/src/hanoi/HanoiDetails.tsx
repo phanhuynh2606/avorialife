@@ -5,6 +5,7 @@ import { ServiceBuildings } from "./ServiceBuildings";
 import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { planDistrictTrees } from "./street-trees-plan";
+import { OSM_PARK_TREES } from "./osm-park-trees";
 import { HanoiFlags } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
@@ -216,8 +217,24 @@ function districtTreeGroups() {
   return [...by].map(([kind, instances]) => ({ kind, instances }));
 }
 
-const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
+/** Gom các nhóm cây trùng loài thành 1 InstancedMesh duy nhất mỗi loài để giữ draw call gọn. */
+function mergeTreeGroups(list: readonly { kind: TreeKind; instances: StreetTreeInstance[] }[]) {
+  const by = new Map<TreeKind, StreetTreeInstance[]>();
+  for (const { kind, instances } of list) {
+    const bucket = by.get(kind) ?? [];
+    bucket.push(...instances);
+    by.set(kind, bucket);
+  }
+  return [...by].map(([kind, instances]) => ({ kind, instances }));
+}
+
+const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = mergeTreeGroups([
   { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 0.9, 0.08) },
+  // 297 gốc cây thật lọc từ 742 node natural=tree trên OSM quanh Hồ Gươm & Vườn hoa Lý Thái Tổ
+  ...OSM_PARK_TREES.map(({ kind, points }) => ({
+    kind,
+    instances: toTrees(points, HANOI_SURFACE.greenery, kind === "banyan" ? 0.85 : 0.92, 0.07),
+  })),
   // cây đường phố đúng loài từng phố (street-trees-plan.ts) thay cho bàng/hoa sữa xen đều mọi phố
   ...districtTreeGroups(),
   {
@@ -298,7 +315,7 @@ const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = [
       0.05,
     ),
   },
-];
+]);
 
 const CITY_PROPS: {
   name: keyof typeof HANOI_MODELS;

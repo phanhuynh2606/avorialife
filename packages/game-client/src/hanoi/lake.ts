@@ -78,6 +78,23 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
           .translate(mx + ix * 0.5, 0.06, mz + iz * 0.5),
         "#394f3d",
       );
+      // Gờ bờ kè đá xanh Hồ Gươm: khối đá xanh vát mép trên bờ kèm mạch vữa mỗi 1,8 m (+0 draw call)
+      const copingStep = 1.8;
+      const blocks = Math.max(1, Math.round(len / copingStep));
+      const bw = len / blocks;
+      for (let bi = 0; bi < blocks; bi++) {
+        const s = (bi + 0.5) * bw;
+        const bx = a.x + ux * s + ix * 0.14;
+        const bz = a.y + uz * s + iz * 0.14;
+        const shade = (bi + i) % 2 === 0 ? "#6d7879" : "#788382";
+        pushPainted(
+          mossParts,
+          new THREE.BoxGeometry(Math.max(0.25, bw - 0.045), 0.11, 0.44)
+            .rotateY(rotY)
+            .translate(bx, 0.095, bz),
+          shade,
+        );
+      }
       // Mảng rêu bám từng cụm (~65% mỗi 1,7 m dọc kè)
       const step = 1.7;
       for (let s = 0.85; s < len - 0.3; s += step) {
