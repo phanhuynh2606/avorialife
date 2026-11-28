@@ -66,6 +66,10 @@ export function frenchFacade(add: FacadeAdd, o: FacadeOptions) {
     if (i > 0) {
       const px = -width / 2 + bw * i;
       add(px, G / 2, 0.09, 0.42, G, 0.18, trim);
+      if (detailed) {
+        // Đèn cầu tường gắn trên trụ đá giữa các nhịp showroom Pháp
+        add(px, G * 0.66, 0.22, 0.14, 0.16, 0.14, "#f7e2a8", "lit");
+      }
       if (upper) add(px, G + (height - G) / 2, 0.07, 0.3, height - G - 0.5, 0.14, trim);
     }
 
@@ -76,6 +80,12 @@ export function frenchFacade(add: FacadeAdd, o: FacadeOptions) {
     add(x, 0.2 + oh / 2, 0.03, ow, oh, 0.04, glow, "lit");
     add(x, 0.2 + oh * 0.72, 0.06, ow, 0.06, 0.04, F.iron); // song ngang cửa kính
     add(x, 0.2 + oh / 2, 0.06, 0.06, oh, 0.04, F.iron);
+    if (detailed) {
+      // Bậc tam cấp granite + tấm đá chân cửa & tay nắm đồng
+      add(x, 0.08, 0.16, ow + 0.16, 0.16, 0.24, "#8b857a");
+      add(x, 0.28, 0.07, ow * 0.94, 0.16, 0.04, F.iron);
+      for (const s of [-1, 1]) add(x + s * 0.1, 0.2 + oh * 0.42, 0.09, 0.035, 0.42, 0.04, "#c8a454");
+    }
     for (let k = 0; k < 3; k++) {
       const aw = ow * (0.86 - k * 0.24);
       add(x, 0.2 + oh + 0.12 + k * 0.17, 0.05, aw, 0.18, 0.08, glow, "lit");

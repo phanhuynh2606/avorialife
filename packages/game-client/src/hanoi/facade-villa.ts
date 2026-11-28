@@ -82,7 +82,16 @@ export function villaFacade(add: FacadeAdd, opts: FacadeOptions) {
         0.18,
         trim,
       );
-      if (door) continue;
+      if (door) {
+        if (detailed) {
+          // Chân cánh cửa gỗ 2 cánh + tay nắm đồng cho lối vào chính biệt thự
+          add(x, bottom + openingHeight * 0.18, 0.1, openingWidth * 0.92, openingHeight * 0.32, 0.03, shutter);
+          for (const s of [-1, 1]) {
+            add(x + s * openingWidth * 0.12, bottom + openingHeight * 0.48, 0.12, 0.035, 0.24, 0.03, "#c8a454");
+          }
+        }
+        continue;
+      }
 
       add(x, bottom - 0.04, 0.11, openingWidth * 1.28, 0.11, 0.22, trim);
       for (const side of [-1, 1]) {
@@ -110,12 +119,18 @@ export function villaFacade(add: FacadeAdd, opts: FacadeOptions) {
   const porchHeight = floorHeight * 0.84;
   const columnWidth = Math.min(0.28, porchWidth * 0.09);
   add(0, 0.09, V.porchFront / 2, porchWidth, 0.18, V.porchFront, V.plinth);
+  if (detailed) {
+    // Bậc tam cấp đá trước hiên (giữ z + d/2 <= 0.72 theo chuẩn mặt tiền biệt thự)
+    add(0, 0.05, V.porchFront + 0.09, porchWidth * 0.72, 0.1, 0.18, V.plinth);
+  }
   for (const side of [-1, 1]) {
     const x = side * porchWidth * 0.41;
     add(x, porchHeight / 2, 0.39, columnWidth, porchHeight, 0.19, trim);
     if (detailed) {
       add(x, 0.24, 0.39, columnWidth * 1.4, 0.16, 0.24, trim);
       add(x, porchHeight - 0.08, 0.39, columnWidth * 1.4, 0.16, 0.24, trim);
+      // Đèn lồng tường trên 2 cột hiên biệt thự
+      add(x, porchHeight * 0.74, 0.54, 0.13, 0.2, 0.13, V.glow, "lit");
     }
   }
   add(0, porchHeight, V.porchFront / 2, porchWidth, 0.17, V.porchFront, trim);

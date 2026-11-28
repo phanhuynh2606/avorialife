@@ -15,6 +15,10 @@ const TUBE_FACADE = {
   concrete: "#91867a",
   iron: "#3f4240",
   gate: "#777b73",
+  timber: "#5a3a28",
+  timberTrim: "#3f2619",
+  shutterBox: "#b7bec2",
+  awningColors: ["#2f6b55", "#964234", "#3d597a"],
   cable: "#302c29",
   shutters: ["#53694d", "#627568", "#725640"],
   signs: ["#973c31", "#2e5d52", "#385674", "#7b4c31"],
@@ -47,7 +51,8 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
   const shopWidth = width * (variant ? 0.72 + variant.door * 0.06 : 0.84);
   const opening = ground * 0.77;
 
-  // Cửa xếp dồn vào một bên để giữ phần lớn khẩu độ trệt thông ra phố.
+  // Cửa tầng trệt đa dạng đúng phố cổ: cửa cuốn tôn, cửa gỗ bức bàn cổ hoặc cửa xếp sắt + bậc thềm & mái hiên.
+  const doorKind = hash(13);
   add(
     0,
     opening / 2,
@@ -70,28 +75,57 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
       trim,
     );
   }
-  add(0, opening, 0.1, shopWidth, ground * 0.055, 0.2, T.iron);
-  add(
-    side * width * 0.35,
-    opening / 2,
-    0.075,
-    width * 0.14,
-    opening,
-    0.08,
-    T.gate,
-  );
-  if (detailed) {
-    for (let i = 0; i < 4; i++) {
-      add(
-        side * width * (0.295 + i * 0.035),
-        opening / 2,
-        0.12,
-        width * 0.012,
-        opening,
-        0.035,
-        T.iron,
-      );
+  if (doorKind < 0.34) {
+    // Cửa cuốn tôn: hộp lô cuốn trên đỉnh + lá tôn cuốn dở + 2 ray dẫn hướng hai bên
+    add(0, opening + ground * 0.04, 0.14, shopWidth, ground * 0.11, 0.24, T.shutterBox);
+    add(0, opening - ground * 0.09, 0.09, shopWidth * 0.96, ground * 0.16, 0.05, T.gate);
+    if (detailed) {
+      for (const edge of [-1, 1]) {
+        add(edge * (shopWidth * 0.48), opening / 2, 0.1, width * 0.025, opening, 0.05, T.iron);
+      }
+      for (let s = 0; s < 3; s++) {
+        add(0, opening - ground * (0.04 + s * 0.045), 0.12, shopWidth * 0.94, 0.018, 0.02, T.iron);
+      }
     }
+  } else if (doorKind < 0.66) {
+    // Cửa gỗ bức bàn cổ: xà ngang gỗ lim + 2 cánh xếp gọn hai bên đố cửa
+    add(0, opening, 0.1, shopWidth, ground * 0.065, 0.2, T.timberTrim);
+    for (const edge of [-1, 1]) {
+      add(edge * shopWidth * 0.41, opening / 2, 0.08, shopWidth * 0.16, opening * 0.96, 0.08, T.timber);
+      if (detailed) {
+        add(edge * shopWidth * 0.41, opening * 0.3, 0.125, shopWidth * 0.12, opening * 0.36, 0.025, T.timberTrim);
+        add(edge * shopWidth * 0.41, opening * 0.72, 0.125, shopWidth * 0.12, opening * 0.32, 0.025, T.timberTrim);
+      }
+    }
+  } else {
+    // Cửa xếp sắt Hà Nội dồn một bên
+    add(0, opening, 0.1, shopWidth, ground * 0.055, 0.2, T.iron);
+    add(
+      side * width * 0.35,
+      opening / 2,
+      0.075,
+      width * 0.14,
+      opening,
+      0.08,
+      T.gate,
+    );
+    if (detailed) {
+      for (let i = 0; i < 4; i++) {
+        add(
+          side * width * (0.295 + i * 0.035),
+          opening / 2,
+          0.12,
+          width * 0.012,
+          opening,
+          0.035,
+          T.iron,
+        );
+      }
+    }
+  }
+  if (detailed) {
+    // Bậc thềm đá trước cửa + đèn huỳnh quang trong ô tiệm + mái hiên di động (~45% căn)
+    add(0, 0.06, 0.16, shopWidth * 0.96, 0.12, 0.24, T.concrete);
     add(
       0,
       opening * 0.97,
@@ -102,6 +136,12 @@ export function tubeHouseFacade(add: FacadeAdd, o: FacadeOptions) {
       T.shopGlow,
       "lit",
     );
+    if (hash(14) < 0.45) {
+      const awning = T.awningColors[Math.floor(hash(15) * T.awningColors.length)]!;
+      add(0, opening + ground * 0.03, 0.26, shopWidth * 0.96, 0.06, 0.34, awning);
+      add(0, opening - ground * 0.02, 0.48, shopWidth * 0.96, 0.06, 0.22, awning);
+      add(0, opening - ground * 0.07, 0.58, shopWidth * 0.96, 0.09, 0.04, T.signLettering);
+    }
   }
 
   // Hai lớp biển giao nhau và lệch tâm để tạo nhịp cửa hiệu khác nhau giữa các căn liền kề.

@@ -101,6 +101,13 @@ export function cathedralFacade(add: FacadeAdd, opts: FacadeOptions) {
       0.12,
       shop.frame,
     );
+    if (detailed) {
+      // Bậc thềm đá + chân cửa gỗ/sắt + đố ngang + đèn tường vàng ấm bên đố cửa
+      add(x, 0.06, 0.14, shopWidth * 0.96, 0.12, 0.2, trim);
+      add(x, shopY - shopHeight * 0.38, 0.11, shopWidth * 0.91, shopHeight * 0.14, 0.04, shop.frame);
+      add(x, shopY + shopHeight * 0.24, 0.11, shopWidth * 0.91, shopHeight * 0.04, 0.04, shop.frame);
+      add(x - shopWidth * 0.44, ground * 0.62, 0.14, 0.09, 0.16, 0.09, shop.glow, "lit");
+    }
 
     // Ba bậc hộp hạ dần ra phố để gợi độ dốc của mái vải.
     const panelDepth = F.canopyDepth / F.canopySteps;

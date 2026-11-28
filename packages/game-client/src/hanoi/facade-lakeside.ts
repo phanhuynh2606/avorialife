@@ -70,6 +70,15 @@ export function lakesideFacade(add: FacadeAdd, o: FacadeOptions) {
     if (detailed) {
       add(x, ground * 0.43, 0.115, bay * 0.025, ground * 0.62, 0.06, F.iron);
       add(x, ground * 0.66, 0.115, shopWidth, ground * 0.025, 0.06, F.iron);
+      // Bậc thềm đá + tay nắm cửa kính đôi + mái hiên vải (~50% cửa hàng ven hồ)
+      add(x, 0.07, 0.16, shopWidth * 0.94, 0.14, 0.22, trim);
+      for (const s of [-1, 1]) {
+        add(x + s * bay * 0.045, ground * 0.38, 0.14, bay * 0.014, ground * 0.18, 0.04, F.signLettering);
+      }
+      if (hash(F.salts.sign + 30 + i) < 0.5) {
+        add(x, ground * 0.75, 0.28, shopWidth * 0.96, 0.06, 0.42, shopSign);
+        add(x, ground * 0.71, 0.48, shopWidth * 0.96, 0.08, 0.04, F.signLettering);
+      }
       add(
         x - bay * 0.23,
         ground * 0.82,

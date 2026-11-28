@@ -73,7 +73,7 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 > - **Antigravity** mạnh về độ gọn nhẹ real-time (nhẹ hơn ~2.3× tris & ~2.7× VRAM), tốc độ nhanh, kiến trúc hình khối/hiện đại, tích hợp code, tối ưu hiệu năng & duyệt chất lượng.
 
 ### Hạng mục 2 (Bước 3) — Nâng chất mặt tiền & cửa nhà dân theo 5 khu (`facade-*.ts`)
-- [ ] Tinh chỉnh chi tiết cửa tầng trệt trong `facade-tube.ts`, `facade-lakeside.ts`, `facade-cathedral.ts`, `facade-french.ts`, `facade-villa.ts`: cửa cuốn, cửa gỗ bức bàn, cửa kính sáng ban đêm, mái hiên vải/tôn, bậc tam cấp, lan can ban công.
+- [x] Tinh chỉnh chi tiết cửa tầng trệt trong `facade-tube.ts` (3 kiểu cửa: cửa cuốn tôn, cửa gỗ bức bàn cổ, cửa xếp sắt + bậc thềm & mái hiên di động), `facade-lakeside.ts` (bậc thềm, tay nắm cửa kính đôi, mái hiên vải), `facade-cathedral.ts` (bậc thềm, chân cửa & đèn tường vàng), `facade-french.ts` (bậc tam cấp, chân cửa/tay nắm đồng, đèn cầu tường trên trụ đá), `facade-villa.ts` (bậc tam cấp, chân cửa gỗ 2 cánh & đèn lồng cột hiên) — 0 thêm draw call.
 - [ ] Đối chiếu `/lab/hanoi` (bật `Ảnh vệ tinh` + `Street View`) để chuẩn hóa chiều cao tầng thật cho dãy mặt hồ Đinh Tiên Hoàng, Lê Thái Tổ, Hàng Khay, Tràng Tiền.
 - [ ] Rà lại toàn bộ biển tên công trình mới (`EXTRA_LANDMARKS`) xem góc xoay và khoảng cách đứng so với vỉa hè đã đẹp mắt chưa.
 
