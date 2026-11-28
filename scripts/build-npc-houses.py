@@ -491,6 +491,109 @@ def build_quan_an_vat():
     return b.finalize(), (6.5, -6.2, 3.8), (0, 0, 1.7)
 
 
+def build_thu_y():
+    """7. Phòng Khám Thú Y Bác Sĩ Tâm (3.9 x 3.6 x 4.4 m) — Phố Lý Thái Tổ."""
+    mats = base_palette(700)
+    mats["mint"] = make_pbr_mat("mint", (0.84, 0.94, 0.90), 0.72, seed=710, size=256, var=0.04)
+    mats["teal"] = make_pbr_mat("teal", (0.10, 0.50, 0.44), 0.52, seed=720, size=0)
+    b = Builder(mats)
+    W, D = 3.9, 3.6
+    yf = -D * 0.5
+    b.box("stone", 0, 0, 0.08, W, D, 0.16)
+    b.box("mint", 0, 0.15, 1.58, W - 0.1, D - 0.3, 2.88)
+    b.box("trim", 0, 0.15, 3.08, W + 0.08, D - 0.15, 0.16)
+    # Cửa kính lớn + cửa sổ phòng khám + bàn tiếp đón
+    b.box("teal", 0, yf + 0.16, 1.48, 3.2, 0.16, 2.55)
+    b.box("glass", -0.65, yf + 0.12, 1.48, 1.45, 0.08, 2.25)
+    b.box("glass", 0.85, yf + 0.12, 1.42, 1.10, 0.08, 2.35)
+    b.box("gold", 0.45, yf + 0.04, 1.25, 0.05, 0.06, 0.28)
+    # Biểu tượng chữ thập xanh thú y nổi bật + biển phòng khám
+    b.box("teal", 0, yf - 0.04, 3.28, 3.55, 0.10, 0.62)
+    b.box("trim", 0, yf - 0.02, 3.28, 3.68, 0.08, 0.72)
+    b.add_text("trim", "THÚ Y BÁC SĨ TÂM", 0.22, yf - 0.11, 3.28, size=0.25, extrude=0.025)
+    # Chữ thập xanh-trắng bên trái biển
+    b.box("trim", -1.42, yf - 0.10, 3.28, 0.36, 0.04, 0.12)
+    b.box("trim", -1.42, yf - 0.10, 3.28, 0.12, 0.04, 0.36)
+    # Mái hiên sọc xanh ngọc - trắng + đèn tường ấm
+    b.awning("teal", "trim", 0, yf - 0.02, 2.86, 3.6, 0.78, stripes=7, drop=0.22)
+    for sx in (-1.65, 1.65):
+        b.cyl("lamp", sx, yf - 0.06, 2.42, 0.10, 0.10, 0.22, segs=8)
+    b.pitched_roof("roof", 0, 0.15, 3.16, W + 0.06, D - 0.15, 1.15, steps=6)
+    return b.finalize(), (6.0, -5.8, 3.8), (0, 0, 1.8)
+
+
+def build_khu_cau_ca():
+    """8. Chòi & Cầu Câu Cá Ông Năm (3.7 x 3.5 x 4.0 m) — Bờ Tây Hồ Gươm."""
+    mats = base_palette(800)
+    b = Builder(mats)
+    W, D = 3.7, 3.5
+    # 6 cọc gỗ đóng xuống nước + sàn ván gỗ cao 0.55 m trên mặt hồ
+    for sx in (-1.55, 0.0, 1.55):
+        for sy in (-1.45, 1.45):
+            b.cyl("wood", sx, sy, 0.0, 0.09, 0.10, 1.15, segs=8)
+    b.box("wood", 0, 0, 0.56, W, D, 0.12)
+    # Lan can gỗ 3 mặt (chừa mặt tiền -Y lên bờ)
+    for sy in (-1.55, 1.55):
+        if sy > 0:
+            b.box("wood", 0, sy, 1.28, W - 0.1, 0.08, 0.08)
+    for sx in (-1.75, 1.75):
+        b.box("wood", sx, 0.15, 1.28, 0.08, D - 0.4, 0.08)
+    # 4 cột chòi + mái ngói đỏ 4 mái cong nhẹ
+    for sx in (-1.55, 1.55):
+        for sy in (-1.35, 1.35):
+            b.cyl("wood", sx, sy, 1.72, 0.09, 0.09, 2.25, segs=8)
+    b.box("trim", 0, 0, 2.86, W - 0.1, D - 0.2, 0.14)
+    b.pitched_roof("roof", 0, 0, 2.94, W + 0.25, D + 0.25, 1.05, steps=6)
+    # Biển gỗ chữ vàng KHU CÂU CÁ ÔNG NĂM
+    b.box("wood", 0, -1.62, 2.82, 3.1, 0.10, 0.50)
+    b.box("gold", 0, -1.60, 2.82, 3.22, 0.08, 0.58)
+    b.add_text("gold", "KHU CÂU CÁ ÔNG NĂM", 0, -1.69, 2.82, size=0.22, extrude=0.02)
+    # Ghế câu gỗ, xô đựng cá xanh & 2 cần câu dựng trên sàn
+    b.box("wood", -0.85, 0.55, 0.84, 0.95, 0.42, 0.44)
+    b.cyl("accent", 0.55, 0.65, 0.82, 0.18, 0.15, 0.36, segs=10)
+    b.cyl("wood", 1.15, 1.25, 1.45, 0.025, 0.012, 1.9, segs=6, rot_x=-0.55)
+    b.cyl("wood", -1.15, 1.25, 1.45, 0.025, 0.012, 1.9, segs=6, rot_x=-0.48)
+    # 2 đèn lồng câu đêm
+    for sx in (-1.35, 1.35):
+        b.cyl("lamp", sx, -1.42, 2.48, 0.12, 0.12, 0.26, segs=8)
+    return b.finalize(), (6.0, -5.8, 3.8), (0, 0, 1.8)
+
+
+def build_ben_tau():
+    """9. Bến Tàu Hồ Gươm (3.4 x 6.2 x 4.2 m) — cầu tàu gỗ chìa ra hồ + ki-ốt bán vé."""
+    mats = base_palette(900)
+    b = Builder(mats)
+    W, D = 3.4, 6.2
+    # Cầu tàu gỗ dài 6.2 m trên cọc đóng xuống nước
+    for sx in (-1.45, 1.45):
+        for sy in (-2.7, -1.35, 0.0, 1.35, 2.7):
+            b.cyl("wood", sx, sy, 0.0, 0.09, 0.10, 1.12, segs=8)
+    b.box("wood", 0, 0, 0.54, W, D, 0.12)
+    # Lan can hai bên cầu + 4 cọc buộc dây tàu bằng gang
+    for sx in (-1.62, 1.62):
+        b.box("wood", sx, -0.35, 1.25, 0.08, 4.9, 0.08)
+        for sy in (-2.6, -1.4, -0.2, 1.0):
+            b.box("wood", sx, sy, 0.90, 0.07, 0.07, 0.72)
+        for sy in (-2.4, -0.8):
+            b.cyl("iron", sx * 0.85, sy, 0.76, 0.09, 0.11, 0.34, segs=8)
+    # Ki-ốt bán vé mái ngói đỏ ở đầu cầu phía bờ (y = +1.3 .. +3.0)
+    b.box("wall", 0, 2.15, 1.62, 2.75, 1.65, 2.12)
+    b.box("glass", 0, 1.30, 1.68, 1.55, 0.08, 1.15)
+    b.box("wood", 0, 1.24, 1.08, 1.75, 0.32, 0.10)
+    b.box("trim", 0, 2.15, 2.74, 2.95, 1.85, 0.14)
+    b.pitched_roof("roof", 0, 2.15, 2.82, 3.25, 2.15, 1.15, steps=6)
+    # Biển BẾN TÀU HỒ GƯƠM
+    b.box("accent", 0, 1.22, 2.88, 2.75, 0.10, 0.48)
+    b.box("trim", 0, 1.24, 2.88, 2.88, 0.08, 0.56)
+    b.add_text("gold", "BẾN TÀU HỒ GƯƠM", 0, 1.15, 2.88, size=0.22, extrude=0.02)
+    # 4 cột đèn cầu tàu phát sáng đêm
+    for sx in (-1.55, 1.55):
+        for sy in (-2.6, 0.6):
+            b.cyl("iron", sx, sy, 1.62, 0.04, 0.04, 1.25, segs=6)
+            b.cyl("lamp", sx, sy, 2.32, 0.11, 0.11, 0.24, segs=8)
+    return b.finalize(), (7.2, -7.2, 4.2), (0, 0.3, 1.7)
+
+
 SPECS = [
     ("npc_tra_da_ba_tu", build_tra_da_ba_tu),
     ("npc_tiem_may", build_tiem_may),
@@ -498,6 +601,9 @@ SPECS = [
     ("npc_nha_van_hoa", build_nha_van_hoa),
     ("npc_van_phong_phuong", build_van_phong_phuong),
     ("npc_quan_an_vat", build_quan_an_vat),
+    ("npc_thu_y", build_thu_y),
+    ("npc_khu_cau_ca", build_khu_cau_ca),
+    ("npc_ben_tau", build_ben_tau),
 ]
 
 
@@ -543,9 +649,8 @@ def stitch_contact_sheet(paths, out_path):
         px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)
         imgs.append(px)
         bpy.data.images.remove(im)
-    row1 = np.concatenate(imgs[0:3], axis=1)
-    row2 = np.concatenate(imgs[3:6], axis=1)
-    grid = np.concatenate([row2, row1], axis=0)  # Blender image bottom-to-top
+    rows = [np.concatenate(imgs[i:i + 3], axis=1) for i in range(0, len(imgs), 3)]
+    grid = np.concatenate(list(reversed(rows)), axis=0)  # Blender image bottom-to-top
     gh, gw, _ = grid.shape
     out = bpy.data.images.new("sheet", width=gw, height=gh, alpha=False)
     out.pixels.foreach_set(grid.ravel())

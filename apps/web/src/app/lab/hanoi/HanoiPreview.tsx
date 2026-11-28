@@ -2,19 +2,17 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
-import { BaTuHousePreview, GameHallPlacementContext, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
+import { GameHallPlacementContext, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
 import { createHanoiRoadNames, indexHanoiStreets, type HanoiMap } from "@avoria/game-config";
 import { HanoiStreetLabels } from "../../../components/HanoiStreetLabels";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
 import {
-  BA_TU_HOUSE,
   LAB_GAME_HALL,
   NAM_HUONG_VISITOR_ENTRY,
-  baTuHousePoint,
   createPreviewWalk,
   hanoiAccess,
   planHanoiPreview,
@@ -121,12 +119,6 @@ const streetViews = [
   { id: "new-alley", name: "Ngõ thông trong khối", start: { x: -121.15, y: -316.76 }, eye: { x: -129.55, y: -311.3 } },
   { id: "alley-junction", name: "Ngã ba trong ngõ", start: { x: -132.54, y: -187.73 }, eye: { x: -137.62, y: -194.62 } },
   ...courtViews,
-  {
-    id: "ba-tu-house",
-    name: "Mẫu nhà Bà Tư",
-    start: baTuHousePoint(-0.65, -5.1),
-    eye: baTuHousePoint(4, -11.7),
-  },
   {
     id: "temple",
     name: "Đền Ngọc Sơn",
@@ -541,16 +533,6 @@ export default function HanoiPreview() {
             <meshStandardMaterial color="#baab95" roughness={1} />
           </mesh>
           {map && <HanoiPerimeter bounds={map.bounds} />}
-          <Suspense fallback={null}>
-            <BaTuHousePreview
-              position={[
-                BA_TU_HOUSE.x,
-                hanoiFootHeight(BA_TU_HOUSE),
-                BA_TU_HOUSE.y,
-              ]}
-              rotationY={BA_TU_HOUSE.yaw}
-            />
-          </Suspense>
           <SatelliteOverlay
             bounds={scenery.bounds}
             visible={satellite}

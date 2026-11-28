@@ -6,7 +6,6 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  QUAN_AN_VAT_FRAME,
   FUEL_STATIONS,
   HANOI_MAP,
   HANOI_SERVICES,
@@ -172,8 +171,8 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
   }
   // Dịch vụ không có công trình riêng chiếm căn nhà mặt phố gần nhất: biển hiệu lớn trên mặt tiền tầng 1
   const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
-  // công trình img2threejs (SERVICE_BUILDINGS) tự mang biển hình (vd. dấu chân Thú Y) nên không gắn biển chữ lên nhà bên cạnh
-  const SKIP = new Set<string>(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  // công trình GLB / img2threejs riêng tự mang biển hiệu 3D nên không gắn thêm biển trùng lên mặt tiền
+  const SKIP = new Set<string>(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", "tiem_may", "nha_van_hoa", "van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const svc of HANOI_SERVICES) {
     if (SKIP.has(svc.code)) continue;
     const name = svc.name.toUpperCase();
@@ -233,13 +232,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     out.push({ text: t.text, x: k.x + k.nx * d, z: k.y + k.ny * d, y: HANOI_SURFACE.sidewalk + t.y, yaw: Math.atan2(k.nx, k.ny),
       w: t.w * Math.min(k.sx, 1.2), h: t.h, plaque: false, shop: true, tone: k.kind % SHOP_COLORS.length });
   }
-  // biển quán Dì Út trên mái tôn, gốc + hướng theo QUAN_AN_VAT_FRAME (cùng khung với quầy ở HanoiDetails)
-  {
-    const F = QUAN_AN_VAT_FRAME;
-    const a = (F.deg * Math.PI) / 180;
-    out.push({ text: "ĂN VẶT DÌ ÚT", x: F.x + Math.cos(a) * 0.4 + Math.sin(a) * 0.14, z: F.y - Math.sin(a) * 0.4 + Math.cos(a) * 0.14, y: HANOI_SURFACE.sidewalk + 3.4, yaw: a, w: 3.6, h: 0.75, plaque: false, shop: true, tone: 1 });
-  }
-  // showroom ô tô tự vẽ biển LED riêng (ServiceBuildings)
+  // showroom ô tô tự vẽ biển LED riêng (ServiceBuildings), quán Dì Út mang biển 3D trong npc_quan_an_vat.glb
   const tbDir = Math.atan2(0.991, 0.137);
   plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);
   plaque("CẦU THÊ HÚC · ĐỀN NGỌC SƠN", { x: THE_HUC.viewpoint.x + 2, y: THE_HUC.viewpoint.y + 3.2 }, tbDir);

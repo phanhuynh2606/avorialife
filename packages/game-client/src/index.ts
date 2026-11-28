@@ -47,7 +47,6 @@ export { ToolProp, TOOL_IDS, type ToolId } from "./tools";
 
 export { HANOI_MODELS } from "@avoria/assets-manifest";
 export { HanoiGeometry } from "./hanoi/HanoiGeometry";
-export { BaTuHousePreview } from "./hanoi/BaTuHousePreview";
 export { HanoiDetails } from "./hanoi/HanoiDetails";
 export { HanoiFlagMapContext } from "./hanoi/street-flags";
 export { GameHallPlacementContext } from "./hanoi/GameHall";

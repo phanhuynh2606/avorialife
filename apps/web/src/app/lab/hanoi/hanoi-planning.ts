@@ -40,39 +40,6 @@ export const NAM_HUONG_VISITOR_ENTRY = {
   landing: { x: -22.87, y: -81.73 },
 } as const;
 
-// South side of Phố Tràng Thi, behind the existing sidewalk.
-export const BA_TU_HOUSE = {
-  x: -159.03,
-  y: 199.72,
-  yaw: -16.56 * Math.PI / 180,
-};
-
-export function baTuHousePoint(x: number, y: number): HanoiPoint {
-  const cos = Math.cos(BA_TU_HOUSE.yaw);
-  const sin = Math.sin(BA_TU_HOUSE.yaw);
-  return {
-    x: BA_TU_HOUSE.x + x * cos + y * sin,
-    y: BA_TU_HOUSE.y - x * sin + y * cos,
-  };
-}
-
-const BA_TU_HOUSE_FOOTPRINTS = [
-  [-2.26, -2.6, 2.26, 2.6],
-  [2.19, -3.88, 2.85, -3.38],
-] as const;
-const BA_TU_HOUSE_OBSTACLES = BA_TU_HOUSE_FOOTPRINTS.map(
-  ([left, front, right, back], index): HanoiMap["buildings"][number] => ({
-    id: -11000 - index,
-    outline: [
-      baTuHousePoint(left, front),
-      baTuHousePoint(right, front),
-      baTuHousePoint(right, back),
-      baTuHousePoint(left, back),
-      baTuHousePoint(left, front),
-    ],
-  }),
-);
-
 // Mặt tiền song song đoạn #612 Phố Lý Thái Tổ. Lùi cạnh sau khỏi các khối #492 và #494.
 export const LAB_GAME_HALL = {
   front: { x: 467.32, y: 3.37 },
@@ -94,7 +61,7 @@ const gameHallOutline = gameHallCorners.map(([x, z]) => ({
 
 export function createPreviewWalk(map: HanoiMap) {
   return createHanoiWalk([
-    ...map.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES, ...BA_TU_HOUSE_OBSTACLES,
+    ...map.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES,
     { id: -11002, outline: gameHallOutline },
     ...perimeterWalls(map.bounds).map(({ obstacle }) => obstacle),
   ], map.water, map.plots, map.bounds);

@@ -1097,14 +1097,20 @@ const HanoiLandmarks = memo(function HanoiLandmarks({
         rotationY: Math.atan2(nx, ny),
       });
     }
-    // Quán Trà Đá Bà Tư (lô góc đường dạo gần Cổng Hàng Trống, đồng bộ khung va chạm SERVICE_BUILDINGS)
-    const baTu = SERVICE_BUILDINGS.find((b) => b.code === "tra_da_ba_tu");
-    if (baTu) {
-      const f = serviceBuildingFrame(baTu);
-      const rad = (baTu.deg * Math.PI) / 180;
+    // 4 công trình dịch vụ dùng GLB PBR đồng bộ khung va chạm SERVICE_BUILDINGS
+    for (const [code, name] of [
+      ["tra_da_ba_tu", "npc_tra_da_ba_tu"],
+      ["thu_y", "npc_thu_y"],
+      ["khu_cau_ca", "npc_khu_cau_ca"],
+      ["ben_tau", "npc_ben_tau"],
+    ] as const) {
+      const sb = SERVICE_BUILDINGS.find((b) => b.code === code);
+      if (!sb) continue;
+      const f = serviceBuildingFrame(sb);
+      const rad = (sb.deg * Math.PI) / 180;
       out.push({
-        name: "npc_tra_da_ba_tu",
-        position: [f.front.x - Math.sin(rad) * (baTu.d / 2), HANOI_SURFACE[baTu.base], f.front.y - Math.cos(rad) * (baTu.d / 2)],
+        name,
+        position: [f.front.x - Math.sin(rad) * (sb.d / 2), HANOI_SURFACE[sb.base], f.front.y - Math.cos(rad) * (sb.d / 2)],
         rotationY: f.yaw,
       });
     }
