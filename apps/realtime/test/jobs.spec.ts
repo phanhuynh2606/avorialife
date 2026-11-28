@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { EventEmitter } from "node:events";
+import { describe, expect, it, vi } from "vitest";
+import { RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
 import { JOBS_CONFIG as J, POIS, STALL_RECIPES, isWalkable } from "@avoria/game-config";
+import { registerJobHandlers } from "../src/jobs/gateway";
 import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
+import { createPrismaJobStore, type JobStore } from "../src/jobs/store";
 
 // rng cố định để tuyến/túi rác tái lập được
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -61,5 +65,90 @@ describe("Làm thêm ngoài phố", () => {
       for (const ing of r.steps) actStallSession(s, ing, rng);
     }
     expect(sessionXu(s, 5000)).toBe(J.stall.xuMax);
+  });
+
+  it("Phụ quán: giữ tiến độ khi rời quầy, chốt đúng hạn và thử lại thưởng với cùng mã", async () => {
+    vi.useFakeTimers();
+    const counter = POIS.find((p) => p.code === J.stall.poi)!;
+    const raw = Object.assign(new EventEmitter(), {
+      data: { playerId: "player", pos: counter.at, zoneId: counter.zoneId },
+    });
+    const socket = raw as unknown as Parameters<typeof registerJobHandlers>[0];
+    const states: JobStateEvent[] = [];
+    raw.on(RealtimeEvents.JOB_STATE, (state: JobStateEvent) => states.push(state));
+    const fail = vi.fn();
+    const pay = vi.fn<JobStore["pay"]>()
+      .mockRejectedValueOnce(new Error("temporary DB failure"))
+      .mockResolvedValueOnce({
+        paid: J.stall.xuMin,
+        tickets: J.ticketPerShift,
+        cleanStreetAdded: 0,
+        today: { shifts: 1, xu: J.stall.xuMin, tickets: J.ticketPerShift },
+      });
+    const handlers = registerJobHandlers(socket, {
+      store: { level: async () => J.unlockLevel, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay },
+      fail,
+    });
+    const act = (ingredient: string) => raw.emit(RealtimeEvents.JOB_ACT, { ingredient });
+    const recipe = () => STALL_RECIPES.find((r) => r.code === states.at(-1)?.session?.stall?.orderCode)!;
+
+    try {
+      raw.emit(RealtimeEvents.JOB_START, { job: "stall" });
+      await vi.advanceTimersByTimeAsync(0);
+      const first = recipe();
+      act(first.steps[0]!);
+      await vi.advanceTimersByTimeAsync(0);
+      raw.data.pos = { x: 0, y: 0 };
+      act(first.steps[1]!);
+      expect(fail).toHaveBeenLastCalledWith(socket, "NOT_IN_RANGE", expect.any(String));
+      expect(states.at(-1)?.session?.stall?.step).toBe(1);
+
+      raw.data.pos = counter.at;
+      first.steps.slice(1).forEach(act);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(states.at(-1)?.session?.stall?.completed).toBe(1);
+      const next = recipe();
+      next.steps.slice(0, -1).forEach(act);
+      await vi.advanceTimersByTimeAsync(0);
+      const deadline = states.at(-1)!.session!.endsAt;
+      vi.setSystemTime(deadline);
+      act(next.steps.at(-1)!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pay).toHaveBeenCalledTimes(1);
+      expect(pay.mock.calls[0]?.[2]).toBe(J.stall.xuMin);
+
+      await vi.advanceTimersByTimeAsync(250);
+      expect(pay).toHaveBeenCalledTimes(2);
+      expect(pay.mock.calls[1]?.[3]).toBe(pay.mock.calls[0]?.[3]);
+      expect(states.at(-1)).toMatchObject({ session: null, finished: { reason: "done", xu: J.stall.xuMin } });
+    } finally {
+      handlers.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("Trả thưởng lại cùng mã: đọc kết quả đã ghi trước khi xét giới hạn ca và không cộng Phố Sạch lần nữa", async () => {
+    const upsert = vi.fn();
+    const findUnique = vi.fn().mockResolvedValue({
+      entries: [{ currency: "GOLD", amount: 40n }, { currency: "TICKET", amount: 10n }],
+    });
+    const tx = {
+      $queryRaw: vi.fn(),
+      ledgerTransaction: {
+        findUnique,
+        findMany: vi.fn().mockResolvedValue(Array.from({ length: J.shiftsPerDay }, () => ({ entries: [{ amount: 40n }] }))),
+      },
+      ledgerEntry: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 30n } }) },
+      cleanStreetContribution: { upsert },
+    };
+    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
+    const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0]);
+    await expect(store.pay("player", "cleanup", 40, "shift", new Date())).resolves.toMatchObject({
+      paid: 40, tickets: 10, cleanStreetAdded: J.cleanStreet.pointsPerShift,
+    });
+    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { playerId_idempotencyKey: { playerId: "player", idempotencyKey: "job:shift" } },
+    }));
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

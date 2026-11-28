@@ -54,7 +54,7 @@ def texture(name, pixels, folder, data=False):
 
 
 def materials(folder):
-    axis = np.arange(512, dtype=np.float32) / 512
+    axis = np.arange(256, dtype=np.float32) / 256
     u, v = np.meshgrid(axis, axis)
     rng = np.random.default_rng(1919)
     grain = rng.normal(0, .55, u.shape).clip(-2, 2)

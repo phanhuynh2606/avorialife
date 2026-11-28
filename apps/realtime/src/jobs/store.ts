@@ -49,7 +49,20 @@ export function createPrismaJobStore(db: Db): JobStore {
     pay(playerId, job, xu, key, now) {
       return db.$transaction(async (tx: Tx) => {
         await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const idempotencyKey = `job:${key}`;
+        const previous = await tx.ledgerTransaction.findUnique({
+          where: { playerId_idempotencyKey: { playerId, idempotencyKey } },
+          select: { entries: { select: { currency: true, amount: true } } },
+        });
         const today = await countToday(tx, playerId, now);
+        if (previous) {
+          return {
+            paid: Number(previous.entries.find((entry) => entry.currency === "GOLD")?.amount ?? 0n),
+            tickets: Number(previous.entries.find((entry) => entry.currency === "TICKET")?.amount ?? 0n),
+            cleanStreetAdded: job === "cleanup" ? J.cleanStreet.pointsPerShift : 0,
+            today,
+          };
+        }
         if (today.shifts >= J.shiftsPerDay) {
           return { paid: 0, tickets: 0, cleanStreetAdded: 0, today };
         }
@@ -62,7 +75,7 @@ export function createPrismaJobStore(db: Db): JobStore {
         if (entries.length === 0) {
           return { paid: 0, tickets: 0, cleanStreetAdded: 0, today };
         }
-        await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, `job:${key}`);
+        await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, idempotencyKey);
         let cleanStreetAdded = 0;
         if (job === "cleanup") {
           cleanStreetAdded = J.cleanStreet.pointsPerShift;

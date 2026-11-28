@@ -423,8 +423,12 @@ export function City({
   night = 0,
   maxNear = 24,
   lampLights = 2,
+  landmarkRange,
+  landmarkShadow,
 }: {
   lampLights?: number;
+  landmarkRange?: number;
+  landmarkShadow?: number;
   bridge: GameBridge;
   night: number;
   maxNear?: number;
@@ -433,7 +437,12 @@ export function City({
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
         <HanoiGeometry map={HANOI_MAP} night={night} />
-        <HanoiDetails night={night} lampLights={lampLights} />
+        <HanoiDetails
+          night={night}
+          lampLights={lampLights}
+          landmarkRange={landmarkRange}
+          landmarkShadow={landmarkShadow}
+        />
       </group>
       <CityNpcs bridge={bridge} />
       <AmbientStreetNpcs />

@@ -778,8 +778,12 @@ export const HanoiDetails = memo(function HanoiDetails({
   nearbyGate,
   night = 0,
   lampLights,
+  landmarkRange = LANDMARK_MOUNT_R,
+  landmarkShadow = LANDMARK_SHADOW_R,
 }: {
   lampLights?: number;
+  landmarkRange?: number;
+  landmarkShadow?: number;
   nearbyGate?: HanoiGate["id"];
   /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
   night?: number;
@@ -824,7 +828,11 @@ export const HanoiDetails = memo(function HanoiDetails({
           <HanoiStreetLife night={night} lampLights={lampLights} />
         </group>
         <HanoiPropsLayer />
-        <HanoiLandmarks night={night} />
+        <HanoiLandmarks
+          night={night}
+          mountRange={landmarkRange}
+          shadowRange={landmarkShadow}
+        />
         <PolyforkCityAccents />
         <ServiceBuildings />
         <GameHall />
@@ -982,22 +990,26 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   position,
   rotationY,
   night = 0,
+  castShadow = true,
 }: {
   name: keyof typeof HANOI_MODELS;
   position: [number, number, number];
   rotationY: number;
   night?: number;
+  castShadow?: boolean;
 }) {
   const { scene } = useGLTF(HANOI_MODELS[name], false, true);
-  const { model, emissives } = useMemo(() => {
+  const { model, meshes, emissives } = useMemo(() => {
     const clone = scene.clone(true);
+    const meshList: THREE.Mesh[] = [];
     const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
     const clonedMats = new Map<THREE.Material, THREE.Material>();
     clone.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      o.castShadow = true;
+      o.castShadow = castShadow;
       o.receiveShadow = true;
       o.userData.camBlock = true;
+      meshList.push(o);
       const src = o.material;
       if (src instanceof THREE.MeshStandardMaterial && src.emissiveIntensity > 0) {
         let copy = clonedMats.get(src) as THREE.MeshStandardMaterial | undefined;
@@ -1009,10 +1021,14 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         o.material = copy;
       }
     });
-    return { model: clone, emissives: list };
+    return { model: clone, meshes: meshList, emissives: list };
   }, [scene]);
 
   useDispose(emissives, (list) => list.forEach(({ mat }) => mat.dispose()));
+
+  useEffect(() => {
+    for (const m of meshes) m.castShadow = castShadow;
+  }, [meshes, castShadow]);
 
   useEffect(() => {
     const boost = 1 + night * 2.2;
@@ -1029,6 +1045,17 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
     />
   );
 });
+
+const LANDMARK_MOUNT_R = 250;
+const LANDMARK_HYSTERESIS = 35;
+const LANDMARK_SHADOW_R = 120;
+const LANDMARK_OVERVIEW_Y = 160;
+
+interface MeterLandmarkEntry {
+  name: keyof typeof HANOI_MODELS;
+  position: [number, number, number];
+  rotationY: number;
+}
 
 const GLB_LANDMARK_IDS = new Set([
   "buu_dien",
@@ -1047,60 +1074,120 @@ const GLB_LANDMARK_IDS = new Set([
   "cam_tu_quan",
 ]);
 
-/** Các công trình biểu tượng & tượng đài GLB (16 mục đã nâng cấp) + các công trình dựng code còn lại. */
-const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: number }) {
-  const buuDien = useMemo(
-    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "buu_dien"),
-    [],
-  );
-  const nhaThoLon = useMemo(
-    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "nha_tho_lon"),
-    [],
-  );
-  const muaRoi = useMemo(
-    () => (HANOI_MAP.landmarks ?? []).find((l) => l.id === "mua_roi"),
-    [],
-  );
-  const bacBoPhu = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "bac_bo_phu"),
-    [],
-  );
-  const nhaBatGiac = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "nha_bat_giac"),
-    [],
-  );
-  const denBaKieu = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "den_ba_kieu"),
-    [],
-  );
-  const trienLam = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "trien_lam_trang_tien"),
-    [],
-  );
-  const apricotHotel = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "apricot_hotel"),
-    [],
-  );
-  const rapCongNhan = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "rap_cong_nhan"),
-    [],
-  );
-  const dinhNamHuong = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "dinh_nam_huong"),
-    [],
-  );
-  const tuongDucMe = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "tuong_duc_me"),
-    [],
-  );
-  const daiVuaLe = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "dai_vua_le"),
-    [],
-  );
-  const camTuQuan = useMemo(
-    () => EXTRA_LANDMARKS.find((l) => l.id === "cam_tu_quan"),
-    [],
-  );
+/** Các công trình biểu tượng & tượng đài GLB (16 mục, lazy-mount & shadow theo mức đồ họa) + công trình dựng code còn lại. */
+const HanoiLandmarks = memo(function HanoiLandmarks({
+  night = 0,
+  mountRange = LANDMARK_MOUNT_R,
+  shadowRange = LANDMARK_SHADOW_R,
+}: {
+  night?: number;
+  mountRange?: number;
+  shadowRange?: number;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const cameraLocal = useMemo(() => new THREE.Vector3(), []);
+  const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
+  // Đổi mức đồ họa Thấp/Trung/Cao buộc cập nhật lại bán kính mount & shadow ngay frame kế tiếp
+  useEffect(() => {
+    lastCamera.x = Infinity;
+  }, [lastCamera, mountRange, shadowRange]);
+
+  const glbEntries = useMemo<MeterLandmarkEntry[]>(() => {
+    const mapLandmarks = HANOI_MAP.landmarks ?? [];
+    const byMap = (id: string) => mapLandmarks.find((l) => l.id === id);
+    const byExtra = (id: string) => EXTRA_LANDMARKS.find((l) => l.id === id);
+    const out: MeterLandmarkEntry[] = [
+      {
+        name: "trang_tien_plaza",
+        position: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y],
+        rotationY: TRANG_TIEN_PLAZA.rotY,
+      },
+      {
+        name: "thap_hoa_phong",
+        position: [240, HANOI_SURFACE.greenery, 213],
+        rotationY: 0.15,
+      },
+      {
+        name: "tuong_dai_ly_thai_to",
+        position: [364, HANOI_SURFACE.greenery, 85],
+        rotationY: -Math.PI / 2,
+      },
+    ];
+    const buuDien = byMap("buu_dien");
+    if (buuDien) {
+      // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
+      out.push({
+        name: "buu_dien_ha_noi",
+        position: [buuDien.x, HANOI_SURFACE.ground, buuDien.y],
+        rotationY: (-97.12 * Math.PI) / 180,
+      });
+    }
+    for (const [id, name] of [
+      ["nha_tho_lon", "nha_tho_lon"],
+      ["mua_roi", "mua_roi_thang_long"],
+    ] as const) {
+      const l = byMap(id);
+      if (l) out.push({ name, position: [l.x, HANOI_SURFACE.ground, l.y], rotationY: (l.angle * Math.PI) / 180 });
+    }
+    for (const id of [
+      "bac_bo_phu",
+      "nha_bat_giac",
+      "den_ba_kieu",
+      "trien_lam_trang_tien",
+      "apricot_hotel",
+      "rap_cong_nhan",
+      "dinh_nam_huong",
+      "tuong_duc_me",
+      "dai_vua_le",
+      "cam_tu_quan",
+    ] as const) {
+      const l = byExtra(id);
+      if (l) out.push({ name: id, position: [l.x, HANOI_SURFACE[l.surface], l.y], rotationY: l.rotY });
+    }
+    return out;
+  }, []);
+
+  // Theo dõi các công trình nằm trong bán kính 250 m (hysteresis 285 m) để tránh tải/đổ bóng cả 16 GLB cùng lúc
+  const [visibleGlbs, setVisibleGlbs] = useState<{ entry: MeterLandmarkEntry; shadow: boolean }[]>([]);
+  const mountedRef = useRef(new Set<string>());
+
+  useFrame(({ camera }) => {
+    if (!groupRef.current) return;
+    groupRef.current.worldToLocal(camera.getWorldPosition(cameraLocal));
+    if (lastCamera.distanceToSquared(cameraLocal) < 8 ** 2) return;
+    lastCamera.copy(cameraLocal);
+
+    const overview = cameraLocal.y > LANDMARK_OVERVIEW_Y;
+    const next: { entry: MeterLandmarkEntry; shadow: boolean }[] = [];
+    const nextMounted = new Set<string>();
+    for (const entry of glbEntries) {
+      if (overview) {
+        next.push({ entry, shadow: false });
+        nextMounted.add(entry.name);
+        continue;
+      }
+      const dx = entry.position[0] - cameraLocal.x;
+      const dz = entry.position[2] - cameraLocal.z;
+      const dSq = dx * dx + dz * dz;
+      const wasMounted = mountedRef.current.has(entry.name);
+      const limit = wasMounted ? mountRange + LANDMARK_HYSTERESIS : mountRange;
+      if (dSq <= limit * limit) {
+        next.push({ entry, shadow: shadowRange > 0 && dSq <= shadowRange * shadowRange });
+        nextMounted.add(entry.name);
+      }
+    }
+    mountedRef.current = nextMounted;
+    setVisibleGlbs((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every((p, i) => p.entry.name === next[i]!.entry.name && p.shadow === next[i]!.shadow)
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  });
+
   const items = useMemo(
     () => [
       ...(HANOI_MAP.landmarks ?? [])
@@ -1123,132 +1210,18 @@ const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: num
   );
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   return (
-    <>
-      <Suspense fallback={null}>
-        {buuDien && (
+    <group ref={groupRef} name="hanoi-landmarks">
+      {visibleGlbs.map(({ entry, shadow }) => (
+        <Suspense key={entry.name} fallback={null}>
           <MeterLandmarkGlb
-            name="buu_dien_ha_noi"
-            position={[buuDien.x, HANOI_SURFACE.ground, buuDien.y]}
-            // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
-            rotationY={(-97.12 * Math.PI) / 180}
+            name={entry.name}
+            position={entry.position}
+            rotationY={entry.rotationY}
             night={night}
+            castShadow={shadow}
           />
-        )}
-        {nhaThoLon && (
-          <MeterLandmarkGlb
-            name="nha_tho_lon"
-            position={[nhaThoLon.x, HANOI_SURFACE.ground, nhaThoLon.y]}
-            rotationY={(nhaThoLon.angle * Math.PI) / 180}
-            night={night}
-          />
-        )}
-        {muaRoi && (
-          <MeterLandmarkGlb
-            name="mua_roi_thang_long"
-            position={[muaRoi.x, HANOI_SURFACE.ground, muaRoi.y]}
-            rotationY={(muaRoi.angle * Math.PI) / 180}
-            night={night}
-          />
-        )}
-        {bacBoPhu && (
-          <MeterLandmarkGlb
-            name="bac_bo_phu"
-            position={[bacBoPhu.x, HANOI_SURFACE[bacBoPhu.surface], bacBoPhu.y]}
-            rotationY={bacBoPhu.rotY}
-            night={night}
-          />
-        )}
-        {nhaBatGiac && (
-          <MeterLandmarkGlb
-            name="nha_bat_giac"
-            position={[nhaBatGiac.x, HANOI_SURFACE[nhaBatGiac.surface], nhaBatGiac.y]}
-            rotationY={nhaBatGiac.rotY}
-            night={night}
-          />
-        )}
-        {denBaKieu && (
-          <MeterLandmarkGlb
-            name="den_ba_kieu"
-            position={[denBaKieu.x, HANOI_SURFACE[denBaKieu.surface], denBaKieu.y]}
-            rotationY={denBaKieu.rotY}
-            night={night}
-          />
-        )}
-        {trienLam && (
-          <MeterLandmarkGlb
-            name="trien_lam_trang_tien"
-            position={[trienLam.x, HANOI_SURFACE[trienLam.surface], trienLam.y]}
-            rotationY={trienLam.rotY}
-            night={night}
-          />
-        )}
-        {apricotHotel && (
-          <MeterLandmarkGlb
-            name="apricot_hotel"
-            position={[apricotHotel.x, HANOI_SURFACE[apricotHotel.surface], apricotHotel.y]}
-            rotationY={apricotHotel.rotY}
-            night={night}
-          />
-        )}
-        {rapCongNhan && (
-          <MeterLandmarkGlb
-            name="rap_cong_nhan"
-            position={[rapCongNhan.x, HANOI_SURFACE[rapCongNhan.surface], rapCongNhan.y]}
-            rotationY={rapCongNhan.rotY}
-            night={night}
-          />
-        )}
-        {dinhNamHuong && (
-          <MeterLandmarkGlb
-            name="dinh_nam_huong"
-            position={[dinhNamHuong.x, HANOI_SURFACE[dinhNamHuong.surface], dinhNamHuong.y]}
-            rotationY={dinhNamHuong.rotY}
-            night={night}
-          />
-        )}
-        {tuongDucMe && (
-          <MeterLandmarkGlb
-            name="tuong_duc_me"
-            position={[tuongDucMe.x, HANOI_SURFACE[tuongDucMe.surface], tuongDucMe.y]}
-            rotationY={tuongDucMe.rotY}
-            night={night}
-          />
-        )}
-        {daiVuaLe && (
-          <MeterLandmarkGlb
-            name="dai_vua_le"
-            position={[daiVuaLe.x, HANOI_SURFACE[daiVuaLe.surface], daiVuaLe.y]}
-            rotationY={daiVuaLe.rotY}
-            night={night}
-          />
-        )}
-        {camTuQuan && (
-          <MeterLandmarkGlb
-            name="cam_tu_quan"
-            position={[camTuQuan.x, HANOI_SURFACE[camTuQuan.surface], camTuQuan.y]}
-            rotationY={camTuQuan.rotY}
-            night={night}
-          />
-        )}
-        <MeterLandmarkGlb
-          name="trang_tien_plaza"
-          position={[TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y]}
-          rotationY={TRANG_TIEN_PLAZA.rotY}
-          night={night}
-        />
-        <MeterLandmarkGlb
-          name="thap_hoa_phong"
-          position={[240, HANOI_SURFACE.greenery, 213]}
-          rotationY={0.15}
-          night={night}
-        />
-        <MeterLandmarkGlb
-          name="tuong_dai_ly_thai_to"
-          position={[364, HANOI_SURFACE.greenery, 85]}
-          rotationY={-Math.PI / 2}
-          night={night}
-        />
-      </Suspense>
+        </Suspense>
+      ))}
       {items.map(({ id, pos, rotY, geometry }) => (
         <mesh
           key={id}
@@ -1262,7 +1235,7 @@ const HanoiLandmarks = memo(function HanoiLandmarks({ night = 0 }: { night?: num
           <meshStandardMaterial vertexColors roughness={0.85} />
         </mesh>
       ))}
-    </>
+    </group>
   );
 });
 

@@ -494,6 +494,8 @@ export const GameCanvas = memo(function GameCanvas({
             night={night}
             maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
+            landmarkRange={Q.landmarkRange}
+            landmarkShadow={Q.landmarkShadow}
           />
           <JobMarkers />
           <MPlayer

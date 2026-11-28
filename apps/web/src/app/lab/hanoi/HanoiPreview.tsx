@@ -1,7 +1,7 @@
 "use client";
 
 import { OrbitControls } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
 import { BaTuHousePreview, GameHallPlacementContext, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
@@ -353,6 +353,24 @@ function WalkTrail({ route }: { route: Point[] }) {
   );
 }
 
+/** Đồng bộ camera khi đổi góc xem trong lab mà không phải hủy/dựng lại toàn bộ WebGPU Canvas. */
+function CameraSync({
+  config,
+}: {
+  config: { position: [number, number, number]; near: number; far: number; fov: number };
+}) {
+  const { camera, invalidate } = useThree();
+  useEffect(() => {
+    camera.position.set(...config.position);
+    camera.near = config.near;
+    camera.far = config.far;
+    if (camera instanceof THREE.PerspectiveCamera) camera.fov = config.fov;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, config, invalidate]);
+  return null;
+}
+
 export default function HanoiPreview() {
   const [map, setMap] = useState<HanoiMap>();
   const [error, setError] = useState(false);
@@ -460,7 +478,6 @@ export default function HanoiPreview() {
       {scenery && (
         <Canvas
           shadows="percentage"
-          key={view?.id ?? "overview"}
           frameloop={walking ? "always" : "demand"}
           dpr={[1, 1.5]}
           camera={camera}
@@ -500,6 +517,7 @@ export default function HanoiPreview() {
             return renderer as never;
           }}
         >
+          <CameraSync config={camera} />
           {walking && <fog attach="fog" args={["#c5dae5", 145, 430]} />}
           {/* ?night=1: xem cửa sổ sáng/đèn tiệm ban đêm mà không cần vào game */}
           {night ? (
@@ -514,7 +532,7 @@ export default function HanoiPreview() {
           )}
           <HanoiFlagMapContext.Provider value={scenery}>
             <GameHallPlacementContext.Provider value={LAB_GAME_HALL}>
-              <HanoiDetails nearbyGate={nearbyGate} />
+              <HanoiDetails nearbyGate={nearbyGate} night={night ? 1 : 0} />
             </GameHallPlacementContext.Provider>
           </HanoiFlagMapContext.Provider>
           <NamHuongEntrance />

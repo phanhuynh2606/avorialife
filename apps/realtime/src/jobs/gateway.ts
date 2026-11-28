@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J, STALL_RECIPES } from "@avoria/game-config";
+import { JOBS_CONFIG as J, STALL_RECIPES, isNearPoi } from "@avoria/game-config";
 import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
-import type { JobStore } from "./store";
+import type { JobPayResult, JobStore, JobToday } from "./store";
+
+const PAY_RETRY_DELAYS_MS = [250, 750] as const;
 
 type JobSocket = Socket<any, any, any, { playerId: string; pos?: { x: number; y: number }; zoneId?: string; interior?: unknown }>;
 
@@ -17,6 +19,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   const playerId = socket.data.playerId;
   let session: JobSession | null = null;
   let timer: NodeJS.Timeout | undefined;
+  let settling = false;
+  let lastToday: JobToday | undefined;
 
   const view = (s: JobSession | null): JobStateEvent["session"] =>
     s && {
@@ -40,28 +44,48 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
 
   const emit = async (finished?: JobStateEvent["finished"], today?: JobStateEvent["today"]) => {
     today ??= await deps.store.today(playerId, new Date());
+    lastToday = today;
     socket.emit(RealtimeEvents.JOB_STATE, { today, session: view(session), ...(finished ? { finished } : {}) } satisfies JobStateEvent);
   };
 
   const end = async (reason: "done" | "timeout" | "quit") => {
     const s = session;
     if (!s) return;
+    const finishedAt = Date.now();
     session = null;
     clearTimeout(timer);
     // Phụ quán chạy đủ 90 giây: hết giờ mà hoàn thành ≥1 đơn thì tính xong ca và trả thưởng theo điểm
-    const effectiveReason = reason === "timeout" && s.job === "stall" && (s.stall?.completed ?? 0) >= 1 ? "done" : reason;
+    const outcome = reason === "quit" && finishedAt >= s.endsAt ? "timeout" : reason;
+    const effectiveReason = outcome === "timeout" && s.job === "stall" && (s.stall?.completed ?? 0) >= 1 ? "done" : outcome;
     if (effectiveReason !== "done") return emit({ job: s.job, xu: 0, tickets: 0, reason: effectiveReason });
-    const { paid, tickets, cleanStreetAdded, today } = await deps.store.pay(
-      playerId,
-      s.job,
-      sessionXu(s, Date.now()),
-      randomUUID(),
-      new Date(),
-    );
-    await emit(
-      { job: s.job, xu: paid, tickets, ...(cleanStreetAdded ? { cleanStreetAdded } : {}), reason: effectiveReason },
-      today,
-    );
+    const key = randomUUID();
+    const xu = sessionXu(s, finishedAt);
+    settling = true;
+    try {
+      for (let attempt = 0; ; attempt++) {
+        let result: JobPayResult;
+        try {
+          result = await deps.store.pay(playerId, s.job, xu, key, new Date());
+        } catch (error) {
+          const retryDelay = PAY_RETRY_DELAYS_MS[attempt];
+          if (retryDelay === undefined) throw error;
+          await new Promise<void>((resolve) => setTimeout(resolve, retryDelay));
+          continue;
+        }
+        const { paid, tickets, cleanStreetAdded, today } = result;
+        await emit(
+          { job: s.job, xu: paid, tickets, ...(cleanStreetAdded ? { cleanStreetAdded } : {}), reason: effectiveReason },
+          today,
+        );
+        return;
+      }
+    } catch (error) {
+      console.error("[Realtime] job payout failed", { playerId, key, error });
+      deps.fail(socket, "JOB_PAYOUT_FAILED", "Chưa xác nhận được thưởng ca. Hãy kiểm tra lại số dư.");
+      await emit(undefined, lastToday);
+    } finally {
+      settling = false;
+    }
   };
   const safe = (p: Promise<unknown>) => p.catch((e) => console.error("[Realtime] job failed", e));
 
@@ -72,12 +96,13 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!parse.success) return deps.fail(socket, "BAD_JOB", "Gói nhận việc không hợp lệ");
     const d = socket.data;
     if (!d.pos || !d.zoneId || d.interior) return deps.fail(socket, "NOT_IN_ZONE", "Ra phố rồi nhận việc");
+    if (settling) return deps.fail(socket, "JOB_SETTLING", "Đang xác nhận thưởng ca trước");
     if (session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
     try {
       const [level, today] = await Promise.all([deps.store.level(playerId), deps.store.today(playerId, new Date())]);
       if (level < J.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `Làm thêm mở ở Cấp ${J.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
-      if (session || !d.pos) return;
+      if (session || settling || !d.pos || !d.zoneId || d.interior) return;
       const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random);
       if (typeof s === "string") return deps.fail(socket, "NOT_IN_RANGE", s);
       session = s;
@@ -93,6 +118,10 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const parse = JobActIntentSchema.safeParse(raw);
     if (!parse.success) return deps.fail(socket, "BAD_JOB_ACT", "Thao tác không hợp lệ");
     if (!session || session.job !== "stall") return;
+    if (Date.now() >= session.endsAt) return void safe(end("timeout"));
+    const { pos, zoneId, interior } = socket.data;
+    if (!pos || !zoneId || interior || !isNearPoi(pos, J.stall.poi))
+      return deps.fail(socket, "NOT_IN_RANGE", "Hãy trở lại Quán Ăn Vặt Dì Út để tiếp tục ca");
     if (actStallSession(session, parse.data.ingredient, Math.random)) void safe(emit());
   });
 
@@ -102,7 +131,9 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     /** Gọi sau mỗi bước đi đã được server duyệt. */
     onMove() {
       const pos = socket.data.pos;
-      if (!session || !pos || socket.data.interior || !stepSession(session, pos)) return;
+      if (!session || !pos || socket.data.interior) return;
+      if (Date.now() >= session.endsAt) return void safe(end("timeout"));
+      if (!stepSession(session, pos)) return;
       void safe(sessionComplete(session) ? end("done") : emit());
     },
     dispose() {

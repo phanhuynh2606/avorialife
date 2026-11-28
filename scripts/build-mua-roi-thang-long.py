@@ -43,7 +43,7 @@ PIPELINE = runpy.run_path(str(ROOT / "scripts/build-bac-bo-phu.py"))
 def make_materials(folder):
     make_material = PIPELINE["material"]
     texture = PIPELINE["texture"]
-    axis = np.arange(384, dtype=np.float32) / 384
+    axis = np.arange(256, dtype=np.float32) / 256
     u, v = np.meshgrid(axis, axis)
     rng = np.random.default_rng(574)
     grain = rng.normal(0, .36, u.shape).clip(-1.4, 1.4)

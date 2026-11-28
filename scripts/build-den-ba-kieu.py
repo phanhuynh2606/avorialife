@@ -62,7 +62,7 @@ def material(name, color, roughness, metallic=0, emission=0):
 
 def materials(folder):
     mats = {}
-    size = 512
+    size = 256
     v, u = np.indices((size, size), dtype=np.float32) / size
     textures = [
         ("Bluestone", (.43, .43, .405), .81),

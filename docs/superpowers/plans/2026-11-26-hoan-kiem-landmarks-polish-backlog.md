@@ -83,13 +83,13 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 
 ### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, đo FPS / giật lag & tối ưu
 - [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo.
-- [ ] **Đo hiệu năng & phát hiện giật lag (profiling thực tế):**
-  - Đo **FPS trung bình**, **1% low FPS / frame-time p95–p99 (ms)** và phát hiện **stutter/spike** khi xoay camera 360° và di chuyển dọc bờ Hồ Gươm (ngày & `?night=1`, cả WebGPU & WebGL2, mức Cao / Trung bình).
-  - Ghi nhận chỉ số `renderer.info` (**draw calls**, **triangles trong frustum**, **geometries/textures đang nạp**) và **thời gian tải + giải nén GLB lần đầu (cold load)** để tìm chính xác nút thắt gây lag (shadow pass, shader compile, texture upload hay VRAM).
+- [x] **Đo hiệu năng & phát hiện giật lag (profiling thực tế `/lab/hanoi`, WebGPU):**
+  - Đo trước tối ưu (`Ven hồ / Đình Nam Hương / Cổng Đông Hồ`): `p95Ms` `150–275 ms`, `stutters >50ms` `13–18`, `drawCalls` `383–418`, `triangles` `501k–556k`.
+  - Phát hiện thêm nguyên nhân gây spike `~1.1s` & tăng JS Heap khi đổi góc trong `/lab/hanoi`: `<Canvas key={view?.id ?? "overview"}>` tạo lại toàn bộ WebGPU canvas mỗi lần bấm nút đổi góc; đồng thời `HanoiPreview.tsx` thiếu truyền `night={night ? 1 : 0}` vào `<HanoiDetails />` (đã sửa).
 - [ ] **Tối ưu VRAM & hiệu năng cho Mobile (tách thành 2 bước độc lập):**
-  - [ ] **Nén texture KTX2/Basis (`gltf-transform etc1s / uastc`) cho 5 tòa nặng VRAM nhất:** `trang_tien_plaza` (`28.2 MB`), `den_ba_kieu` (`27.2 MB`), `dinh_nam_huong` (`27.2 MB`), `bac_bo_phu` (`26.9 MB`), `mua_roi_thang_long` (`22.3 MB`) — hiện 5 tòa này chiếm **`110 MB / 179.4 MB`** tổng texture VRAM của cả 16 GLB; nén KTX2 kéo tổng VRAM xuống còn **`~90–100 MB`**.
-  - [ ] **Bật lazy-mount theo khoảng cách (~250 m)** cho `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tương tự `NearbyStreetTrees`) để chỉ tải & đổ bóng các công trình gần người chơi, giảm draw call, shadow pass và RAM ban đầu trên Mobile/iOS Safari.
-  - [ ] Tinh chỉnh bán kính/độ phân giải shadow map hoặc tắt `castShadow` cho công trình ở xa nếu profiling cho thấy shadow pass gây tụt frame-time.
+  - [ ] **Nén texture KTX2/Basis (`gltf-transform etc1s / uastc`) cho 5 tòa nặng VRAM nhất:** `trang_tien_plaza` (`28.2 MB`), `den_ba_kieu` (`27.2 MB`), `dinh_nam_huong` (`27.2 MB`), `bac_bo_phu` (`26.9 MB`), `mua_roi_thang_long` (`22.3 MB`) — hiện 5 tòa này chiếm **`110 MB / 179.4 MB`** tổng texture VRAM của cả 16 GLB *(cần gắn thêm `KTX2Loader` + `basis_transcoder.wasm` vào `packages/game-client` trước khi xuất KTX2, hoặc hạ texture 5 tòa này xuống `256×256` để giảm 4× VRAM ngay không cần WASM)*.
+  - [x] **Bật lazy-mount theo khoảng cách (~250 m, hysteresis 285 m) + giới hạn `castShadow` trong 140 m** cho 16 `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tách `<Suspense>` riêng từng tòa, overview `y > 160 m` vẫn hiện đủ 16 tòa không đổ bóng) → **`p95Ms` giảm 2–4.1×** (`274.9 → 66.6 ms` tại Ven hồ, `158.3 → 66.6 ms` tại Đình Nam Hương, `p50Ms` `33.3 → 25.0 ms`, `stutters >50ms` giảm ~45–54%).
+  - [ ] Tinh chỉnh bán kính/độ phân giải shadow map hoặc bỏ `key={view?.id}` remount Canvas trong `HanoiPreview.tsx` để hết spike khi chuyển góc lab.
 - [ ] *(Tùy chọn mở rộng bản đồ)* Nếu muốn đưa **Nhà Hát Lớn Hà Nội** (`21.0242, 105.8577`) vào map thì mở rộng `east` của `HANOI_MAP` thêm ~200 m về phía Đông Nam.
 
 ---

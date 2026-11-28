@@ -24,9 +24,10 @@ STONE, TRIM, GRANITE, SLATE, COPPER, DISPLAY, GLASS, IRON, BRASS = (
 
 
 def texture(name, pixels, data=False):
-    img = bpy.data.images.new(name, width=512, height=512, alpha=False)
+    h, w = pixels.shape[:2]
+    img = bpy.data.images.new(name, width=w, height=h, alpha=False)
     img.colorspace_settings.name = "Non-Color" if data else "sRGB"
-    rgba = np.ones((512, 512, 4), dtype=np.float32)
+    rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(pixels, 0, 1)
     img.pixels.foreach_set(rgba.ravel())
     img.pack()
@@ -45,7 +46,7 @@ def material(name, color, rough, metal=0):
 
 
 def make_materials():
-    axis = np.arange(512, dtype=np.float32) / 512
+    axis = np.arange(256, dtype=np.float32) / 256
     u, v = np.meshgrid(axis, axis)
     tau = math.tau
     rng = np.random.default_rng(535)

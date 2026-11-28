@@ -73,11 +73,13 @@ export const QUALITY: Record<
     grassTufts: number;
     farmSpotLights: number;
     farmPortLights: boolean;
+    landmarkRange: number;
+    landmarkShadow: number;
   }
 > = {
-  Thấp: { dpr: 1, shadow: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false },
-  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true },
-  Cao: { dpr: [1, 1.75], shadow: 2048, ao: true, grade: true, groundSegs: 140, grassTufts: 4500, farmSpotLights: 4, farmPortLights: true },
+  Thấp: { dpr: 1, shadow: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 160, landmarkShadow: 0 },
+  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 250, landmarkShadow: 120 },
+  Cao: { dpr: [1, 1.75], shadow: 2048, ao: true, grade: true, groundSegs: 140, grassTufts: 4500, farmSpotLights: 4, farmPortLights: true, landmarkRange: 360, landmarkShadow: 200 },
 };
 
 export function StarfruitTree({ position, scale = 1 }: { position?: [number, number, number]; scale?: number }) {
