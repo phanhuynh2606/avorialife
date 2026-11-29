@@ -94,7 +94,7 @@ export function walkable(
     Math.abs(z - FARM_BOUNDS.sideGateZ) < FARM_BOUNDS.sideGateW / 2 - r;
   // Sân Lán xe bên kia hàng rào trái (nối từ cửa hông ra tới ngõ)
   const inGarageYard =
-    x > -28.2 + r && x <= -HW - 0.4 - r && z > 8.7 + r && z <= LANE.z0 + 0.5;
+    x > -30.9 + r && x <= -HW - 0.4 - r && z > 7.0 + r && z <= LANE.z0 + 0.5;
   const inLane = Math.abs(x) < LANE_X && z > LANE.z0 + r && z < LANE.z1 - r;
   const inCityGate =
     Math.abs(x - CITY_GATE.x) < CITY_GATE.halfW &&

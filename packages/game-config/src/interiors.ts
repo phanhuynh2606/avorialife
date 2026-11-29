@@ -37,6 +37,8 @@ interface InteriorBase {
   door: Point & { r: number };
   /** Quầy lễ tân (NPC đứng sau): đứng gần bấm E mở bảng dịch vụ của POI. */
   counter: Point;
+  /** Ảnh nền màn chờ khi vào khu vực này (đặt trong apps/web/public/images/). */
+  loadingBg?: string;
   zones: InteriorZoneDef[];
   /** Vật cản (bục xe, bàn, quầy, sofa) để đi không xuyên. */
   solids: Rect[];
@@ -174,6 +176,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     spawn: { x: 22, y: 28.2 },
     door: { x: 22, y: 29.5, r: 1.1 },
     counter: COUNTER,
+    loadingBg: "/images/showroom-loading-bg.webp",
     stage: STAGE,
     zones: [
       { name: "Cao cấp", x: STAGE.x, y: STAGE.y, w: STAGE.w, d: STAGE.h, color: "#2a2d33" },
@@ -204,6 +207,7 @@ export const INTERIORS: Record<string, InteriorDef> = {
     spawn: { x: 20, y: 28.2 },
     door: { x: 20, y: 29.5, r: 1.1 },
     counter: HALL_COUNTER,
+    loadingBg: "/images/game-hall-loading-bg.webp",
     zones: [
       { name: "Góc Gia Đình", x: 1.5, y: 1.5, w: 11.5, d: 8, color: "#e7c98f" },
       { name: "Sảnh Tỷ Phú", x: 14, y: 1, w: 12, d: 9.5, color: "#7a1f24" },

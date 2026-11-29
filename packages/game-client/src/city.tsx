@@ -23,6 +23,7 @@ import type { GameBridge } from "./bridge";
 import { Character, SAMPLE_LOOKS } from "./character";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
+import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
@@ -436,7 +437,8 @@ export function City({
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} night={night} />
+        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" />
+        <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         <HanoiDetails
           night={night}
           lampLights={lampLights}

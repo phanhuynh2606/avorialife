@@ -1,9 +1,9 @@
 // Cây dựng bằng code theo bảng thiết kế (.img2threejs/<cây>/reference.png), so ảnh chụp 3 góc ở /lab/asset rồi chỉnh.
 // Gốc toạ độ ở chân thân, 1 đơn vị = 1 m. Gộp theo vật liệu qua kit → mỗi cây ~4–6 lần vẽ.
 import { useDispose } from "./hooks/use-dispose";
-import { Suspense, useMemo, useLayoutEffect, useRef, useCallback } from "react";
+import { Suspense, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useStreetTreeInstances } from "./hooks/use-street-tree-instances";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
@@ -1191,9 +1191,9 @@ interface StreetTreePartProps {
   part: string;
   geometry: THREE.BufferGeometry;
   instances: readonly StreetTreeInstance[];
+  capacity: number;
 }
-function StreetTreePart({ part, geometry, instances }: StreetTreePartProps) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
+function StreetTreePart({ part, geometry, instances, capacity }: StreetTreePartProps) {
   const cards = part.endsWith("Cards");
   const leafUrl =
     part === "pointedCards"
@@ -1214,61 +1214,12 @@ function StreetTreePart({ part, geometry, instances }: StreetTreePartProps) {
     });
   }, [bark, leaf, cards, part]);
   useDispose(material, (material) => material.dispose());
-  const camera = useThree((s) => s.camera);
-  const elapsed = useRef(1);
-  const shown = useRef(new Set<number>());
-  const scratch = useMemo(
-    () => ({
-      camera: new THREE.Vector3(),
-      dummy: new THREE.Object3D(),
-      color: new THREE.Color(),
-    }),
-    [],
-  );
-  const refresh = useCallback(() => {
-    const target = mesh.current;
-    if (!target) return;
-    target.updateWorldMatrix(true, false);
-    target.worldToLocal(scratch.camera.copy(camera.position));
-    let count = 0;
-    instances.forEach((instance, i) => {
-      // Far trees retain the same trunk and crown core; only individual leaf cards drop out.
-      const limit = shown.current.has(i) ? 105 : 90;
-      const near =
-        Math.hypot(
-          instance.position[0] - scratch.camera.x,
-          instance.position[2] - scratch.camera.z,
-        ) < limit;
-      if (cards && !near) {
-        shown.current.delete(i);
-        return;
-      }
-      if (cards) shown.current.add(i);
-      scratch.dummy.position.set(...instance.position);
-      scratch.dummy.scale.setScalar(instance.scale);
-      scratch.dummy.rotation.set(0, instance.rotationY, 0);
-      scratch.dummy.updateMatrix();
-      target.setMatrixAt(count, scratch.dummy.matrix);
-      const shade = 0.96 + Math.sin(i * 2.4) * 0.04;
-      target.setColorAt(count, scratch.color.setRGB(shade, shade, shade));
-      count++;
-    });
-    target.count = count;
-    target.instanceMatrix.needsUpdate = true;
-    if (target.instanceColor) target.instanceColor.needsUpdate = true;
-    target.computeBoundingSphere();
-  }, [camera, instances, cards, scratch]);
-  useLayoutEffect(refresh, [refresh]);
-  useFrame((_, delta) => {
-    if (!cards || (elapsed.current += delta) < 0.4) return;
-    elapsed.current = 0;
-    refresh();
-  });
+  const mesh = useStreetTreeInstances(instances, cards, source, material, capacity);
   // Cached tree geometry and leaf/bark maps are also used by farm trees.
   return (
     <instancedMesh
       ref={mesh}
-      args={[source, material, instances.length]}
+      args={[source, material, capacity]}
       dispose={null}
       castShadow={!cards}
       receiveShadow={!cards}
@@ -1277,14 +1228,15 @@ function StreetTreePart({ part, geometry, instances }: StreetTreePartProps) {
 }
 interface StreetTreesProps {
   instances: readonly StreetTreeInstance[];
+  capacity?: number;
   kind?: TreeKind;
 }
-export function StreetTrees({ instances, kind = "sau" }: StreetTreesProps) {
+export function StreetTrees({ instances, capacity = instances.length, kind = "sau" }: StreetTreesProps) {
   const parts = useMemo(() => (cache[kind] ??= BUILDERS[kind]()), [kind]);
   return (
     <group name={`hanoi:street-trees:${kind}`}>
       {parts.map(([part, geometry]) => (
-        <StreetTreePart key={part} part={part} geometry={geometry} instances={instances} />
+        <StreetTreePart key={part} part={part} geometry={geometry} instances={instances} capacity={Math.max(capacity, instances.length)} />
       ))}
     </group>
   );

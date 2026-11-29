@@ -833,6 +833,8 @@ export * from "./farm-npcs";
 export * from "./tutorial";
 
 export * from "./hanoi-map";
+export { hanoiAccess, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
+export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";
 export * from "./hanoi-bridge";
 export * from "./hanoi-roads";

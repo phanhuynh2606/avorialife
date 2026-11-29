@@ -12,6 +12,39 @@ export function planHanoiFacade(height: number, width: number, kind: string) {
   return { floors, floorHeight: height / floors, bays, bayWidth: width / bays };
 }
 
+const FACADE_CELL_SIZE = 32;
+
+/** Chỉ xét footprint có thể chạm dải lấy mẫu của cạnh. */
+export function indexFacadeNeighbors(buildings: readonly Polygon[]) {
+  const cells = new Map<string, Polygon[]>();
+  function* cellKeys(west: number, north: number, east: number, south: number) {
+    for (let x = Math.floor(west / FACADE_CELL_SIZE); x <= Math.floor(east / FACADE_CELL_SIZE); x++) {
+      for (let y = Math.floor(north / FACADE_CELL_SIZE); y <= Math.floor(south / FACADE_CELL_SIZE); y++) {
+        yield `${x}:${y}`;
+      }
+    }
+  }
+  for (const house of buildings) {
+    const x = house.outline.map((point) => point.x);
+    const y = house.outline.map((point) => point.y);
+    for (const key of cellKeys(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y))) {
+      let bucket = cells.get(key);
+      if (!bucket) cells.set(key, (bucket = []));
+      bucket.push(house);
+    }
+  }
+  return (a: Point, b: Point, padding: number) => {
+    const result = new Set<Polygon>();
+    for (const key of cellKeys(
+      Math.min(a.x, b.x) - padding, Math.min(a.y, b.y) - padding,
+      Math.max(a.x, b.x) + padding, Math.max(a.y, b.y) + padding,
+    )) {
+      for (const house of cells.get(key) ?? []) result.add(house);
+    }
+    return [...result];
+  };
+}
+
 /** An ornament belongs to an exposed wall, never to a shared party wall. */
 export function facadeIsExposed(
   house: Polygon,
@@ -80,7 +113,7 @@ export function facadeIsExposed(
 /** ID khối OSM của Tràng Tiền Plaza (góc Hàng Bài × Tràng Tiền): ẩn khối thô để dựng landmark riêng, giữ nguyên va chạm. */
 export const TRANG_TIEN_PLAZA_BUILDING_ID = 535;
 /** Các khối OSM phẳng đã được thay bằng công trình trọng điểm dựng riêng trong landmarks-extended.ts (ẩn khối thô, giữ va chạm). */
-const EXTRA_LANDMARK_BUILDING_IDS = new Set([232, 237, 509, 510, 514, 532, 534, 541, 1047]);
+const EXTRA_LANDMARK_BUILDING_IDS = new Set([232, 237, 383, 509, 510, 514, 532, 534, 541, 1047]);
 export const isLandmarkReplacedBuilding = (id: number) =>
   id === TRANG_TIEN_PLAZA_BUILDING_ID || EXTRA_LANDMARK_BUILDING_IDS.has(id);
 
@@ -264,9 +297,10 @@ export function houseStyle(house: Polygon) {
   const wall = house.back ? HOUSE_PALETTE.old[(hash >>> 13) % HOUSE_PALETTE.old.length]! : pal[(hash >>> 13) % pal.length]!;
   const h = Math.min(height, house.back ? 8 : 24);
   // nhà OSM gốc (kể cả nhà sau) có cạnh lộ ra phố cũng mang mặt tiền của khu, không lẫn kiểu chung cũ giữa dãy
-  if (base.kind !== "modern") {
-    if (dist === HANOI_DISTRICT.TRANG_TIEN)
+  if (dist === HANOI_DISTRICT.TRANG_TIEN) {
+    if (base.kind !== "modern")
       return { ...base, kind: "french" as const, trim: "#f4ecda", wall, height: Math.max(h, FRENCH_MIN_HEIGHT) };
+  } else {
     const own = DISTRICT_FACADE[dist];
     if (own) return { ...base, kind: own, wall, height: h };
   }

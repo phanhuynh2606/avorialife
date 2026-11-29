@@ -12,6 +12,31 @@ import { frontFrame, houseStyle } from "../src/hanoi/hanoi-houses";
 import { planDistrictSigns } from "../src/hanoi/district-signs";
 import { planSidewalkLife } from "../src/hanoi/sidewalk-life";
 import { planStreetLife } from "../src/hanoi/street-life";
+import { CITY_PROPS } from "../src/hanoi/city-prop-placements";
+
+it("reuses street placements for the same map and sidewalk height", () => {
+  const map = { ...HANOI_MAP, buildings: [], roads: [] };
+  const layout = planStreetLife(0.22, map);
+  expect(planStreetLife(0.22, map)).toBe(layout);
+  expect(planStreetLife(0.22, { ...map })).not.toBe(layout);
+  expect(planStreetLife(0.15, map)).not.toBe(layout);
+});
+
+it("keeps the Hàng Đào fruit stall and canopy off the carriageway", () => {
+  const stalls = CITY_PROPS.filter(({ name, position }) => name === "sap_hoa_qua" && position[2] < -480);
+  expect(stalls.length).toBeGreaterThan(0);
+  for (const { position: [x, , y], size, rotationY = 0 } of stalls) {
+    const cos = Math.cos(rotationY);
+    const sin = Math.sin(rotationY);
+    // The canopy is 0.51 times the model width, including the overhang.
+    const corners = ([[-0.5, -0.255], [0.5, -0.255], [0.5, 0.255], [-0.5, 0.255]] as const)
+      .map(([u, v]) => ({ x: x + size * (u * cos + v * sin), y: y + size * (-u * sin + v * cos) }));
+    for (const [i, corner] of corners.entries()) {
+      expect(hanoiSurfaceAt(corner)).toBe("sidewalk");
+      expect(HANOI_WALK.clear(corner, corners[(i + 1) % corners.length]!)).toBe(true);
+    }
+  }
+});
 
 describe("planSidewalkLife", () => {
   const placements = planSidewalkLife();

@@ -1,7 +1,7 @@
 "use client";
 
-// Cửa Hàng Xe (nhận/mua/chọn xe), cây xăng/trạm sạc (nạp đầy) và đồng hồ xăng/pin trên HUD.
-import { useState } from "react";
+// Cửa Hàng Xe (nhận/mua/chọn xe), cây xăng/trạm sạc (nạp đầy) và đồng hồ + bảng gọi xe nhanh trên HUD.
+import { useEffect, useState } from "react";
 import {
   FUEL_CONFIG,
   FUEL_STATIONS,
@@ -229,7 +229,7 @@ export function FuelStation({
   );
 }
 
-/** Đồng hồ xăng/pin xe đang chọn + đổi nhanh giữa các xe đã có. */
+/** Đồng hồ tốc độ/nhiên liệu + nút điều khiển và bảng gọi xe nhanh ngoài phố. */
 export function VehicleGauge({
   state,
   onSelect,
@@ -237,9 +237,14 @@ export function VehicleGauge({
   onToast,
   speed = 0,
   pushing = false,
+  riding = false,
+  onToggleRide,
+  onCycleView,
 }: {
   /** đang dắt xe qua phố đi bộ cuối tuần */
   pushing?: boolean;
+  /** đang ngồi trên xe */
+  riding?: boolean;
   /** m/s thật của xe đang lái, hiện thành km/h */
   speed?: number;
   state: VehicleState;
@@ -247,77 +252,167 @@ export function VehicleGauge({
   /** Sạc nhanh xong: bỏ chargeUntil của xe này. */
   onCharged: (kind: VehicleCode) => void;
   onToast: (m: string) => void;
+  onToggleRide?: () => void;
+  onCycleView?: () => void;
 }) {
+  const [callerOpen, setCallerOpen] = useState(false);
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
+  useEffect(() => {
+    if (!state.vehicles.length) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      if (e.code === "KeyG") {
+        e.preventDefault();
+        setCallerOpen((v) => !v);
+      } else if (e.code === "Escape" && callerOpen) {
+        setCallerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.vehicles.length, callerOpen]);
   if (!state.vehicles.length) return null;
   const def = active ? (VEHICLES[active.kind] ?? null) : null;
   const ratio = def && def.rangeM ? active!.fuelM / def.rangeM : 1;
   const low = ratio < FUEL_CONFIG.lowRatio;
+  const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
   return (
-    <div
-      style={{
-        position: "fixed",
-        left: 12,
-        bottom: 96,
-        zIndex: 20,
-        padding: "6px 10px",
-        borderRadius: 10,
-        background: "rgba(250,243,226,0.94)",
-        border: "2px solid #8a5f3b",
-        color: "#3d2a1a",
-        fontSize: 13,
-        minWidth: 150,
-      }}
-    >
-      <select
-        aria-label="Chọn xe"
-        value={state.active ?? ""}
-        onChange={(e) => onSelect((e.target.value || null) as VehicleCode | null)}
-        style={{ width: "100%", background: "transparent", border: 0, fontWeight: 700, color: "inherit" }}
-      >
-        <option value="">Đi bộ</option>
-        {state.vehicles.map((v) => (
-          <option key={v.kind} value={v.kind}>
-            {VEHICLES[v.kind]?.name ?? v.kind}
-          </option>
-        ))}
-      </select>
-      {def && (
-        <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 2 }}>
-          <b style={{ fontSize: 26, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{Math.round(speed * 3.6)}</b>
-          <small>km/h · tối đa {Math.round(def.speed * 3.6)}</small>
-        </div>
-      )}
-      {pushing && (
-        <div style={{ marginTop: 4, padding: "2px 6px", borderRadius: 6, background: "#c8342b", color: "#fff", fontSize: 12 }}>
-          🚶 Phố đi bộ cuối tuần — dắt xe
-        </div>
-      )}
-      {def && (
-        <small style={{ opacity: 0.75 }}>
-          <b>B</b> lên/xuống xe · <b>V</b> đổi góc nhìn
-        </small>
-      )}
-      {def && def.energy !== "none" && (
-        <div title={`${km(active!.fuelM)} km`} style={{ marginTop: 4 }}>
-          <div style={{ height: 6, borderRadius: 3, background: "#d9cdb3", overflow: "hidden" }}>
-            <div
-              style={{
-                width: `${Math.max(0, Math.min(1, ratio)) * 100}%`,
-                height: "100%",
-                background: low ? "#c8342b" : def.energy === "petrol" ? "#e0a030" : "#2e9c63",
-              }}
-            />
+    <div className="vhud-wrap">
+      {callerOpen && (
+        <div className="vhud-caller" role="dialog" aria-label="Gọi xe nhanh">
+          <div className="vhud-caller-head">
+            <span>Gọi xe nhanh · {state.vehicles.length} xe</span>
+            <button type="button" className="vhud-close" onClick={() => setCallerOpen(false)} aria-label="Đóng">
+              ✕
+            </button>
           </div>
-          <small style={{ color: low ? "#c8342b" : undefined }}>
-            {charging > 0
-              ? `⚡ Đang sạc… ${clock(charging)}`
-              : `${def.energy === "petrol" ? "Xăng" : "Pin"} ${km(active!.fuelM)} km${low ? " · sắp cạn!" : ""}`}
-          </small>
-          <FastChargeButton secondsLeft={charging} onToast={onToast} onDone={() => onCharged(active!.kind)} />
+          <div className="vhud-grid">
+            <button
+              type="button"
+              className={`vhud-item ${state.active === null ? "active" : ""}`}
+              onClick={() => {
+                onSelect(null);
+                setCallerOpen(false);
+              }}
+            >
+              <span className="vhud-item-ic">🚶</span>
+              <span className="vhud-item-meta">
+                <b>Đi bộ</b>
+                <small>Cất xe, chạy bộ</small>
+              </span>
+            </button>
+            {state.vehicles.map((v) => {
+              const vDef = VEHICLES[v.kind];
+              const isCurrent = state.active === v.kind;
+              const isCharging = !!v.chargeUntil && new Date(v.chargeUntil).getTime() > Date.now();
+              const vPct = vDef?.rangeM ? Math.max(0, Math.min(100, Math.round((v.fuelM / vDef.rangeM) * 100))) : 100;
+              return (
+                <button
+                  key={v.kind}
+                  type="button"
+                  className={`vhud-item ${isCurrent ? "active" : ""}`}
+                  onClick={() => {
+                    onSelect(v.kind);
+                    setCallerOpen(false);
+                  }}
+                >
+                  <img src={`/images/vehicles/${v.kind}.webp`} alt="" className="vhud-item-img" />
+                  <span className="vhud-item-meta">
+                    <b>{vDef?.name ?? v.kind}</b>
+                    <small>
+                      {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
+                      {vDef && vDef.energy !== "none"
+                        ? isCharging
+                          ? " · ⚡ Đang sạc"
+                          : ` · ${vPct}% ${vDef.energy === "petrol" ? "xăng" : "pin"}`
+                        : " · Đạp chân"}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
+
+      <div className="vhud-dock">
+        <div className="vhud-thumb">
+          {active ? (
+            <img src={`/images/vehicles/${active.kind}.webp`} alt={def?.name ?? active.kind} />
+          ) : (
+            <span aria-hidden="true">🚶</span>
+          )}
+        </div>
+
+        <div className="vhud-info">
+          <div className="vhud-top">
+            <span className="vhud-name">{def ? def.name : "Đang đi bộ"}</span>
+            {def && (
+              <span className="vhud-speed">
+                <b>{Math.round(speed * 3.6)}</b>
+                <small>km/h · max {Math.round(def.speed * 3.6)}</small>
+              </span>
+            )}
+          </div>
+
+          {pushing && <div className="vhud-warn">🚶 Phố đi bộ cuối tuần — dắt xe</div>}
+
+          {def && def.energy !== "none" && (
+            <div className="vhud-energy" title={`${km(active!.fuelM)} km`}>
+              <div className="vhud-bar">
+                <div
+                  className={`vhud-fill ${low ? "low" : def.energy}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <span className={`vhud-energy-txt ${low ? "low" : ""}`}>
+                {charging > 0
+                  ? `⚡ Sạc ${clock(charging)}`
+                  : `${def.energy === "petrol" ? "Xăng" : "Pin"} ${km(active!.fuelM)} km${low ? " · sắp cạn!" : ""}`}
+              </span>
+              {charging > 0 && (
+                <FastChargeButton secondsLeft={charging} onToast={onToast} onDone={() => onCharged(active!.kind)} />
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="vhud-acts">
+          {def && onToggleRide && (
+            <button
+              type="button"
+              className={`vhud-btn ${riding ? "is-riding" : ""}`}
+              onClick={onToggleRide}
+              title="Lên / xuống xe (phím B)"
+            >
+              <span>{riding ? "Xuống" : "Lên"}</span>
+              <kbd>B</kbd>
+            </button>
+          )}
+          {def && riding && onCycleView && (
+            <button
+              type="button"
+              className="vhud-btn"
+              onClick={onCycleView}
+              title="Đổi góc nhìn (phím V)"
+            >
+              <span>Góc nhìn</span>
+              <kbd>V</kbd>
+            </button>
+          )}
+          <button
+            type="button"
+            className={`vhud-btn primary ${callerOpen ? "open" : ""}`}
+            onClick={() => setCallerOpen((v) => !v)}
+            title="Gọi hoặc đổi xe khác (phím G)"
+          >
+            <span>{def ? "Đổi xe" : "Gọi xe"}</span>
+            <kbd>G</kbd>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

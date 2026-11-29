@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { HanoiStreetLabels } from "./HanoiStreetLabels";
 import {
   HANOI_MAP, HANOI_OFFSET, HANOI_PORTALS, HANOI_SHOPS, THE_HUC,
@@ -9,6 +9,35 @@ import {
   type HanoiPolygon, type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
 import { clamp, computeViewBox, mapIcon, poiPinColor, POI_IMAGES } from "./city-map-view";
+
+const polyPoints = (pts: readonly Point[]) =>
+  pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+const mapPath = (p: HanoiPolygon) =>
+  [p.outline, ...(p.holes ?? [])].map((r) => `M ${polyPoints(r)} Z`).join(" ");
+
+// Vị trí người chơi chỉ đổi viewBox và ghim, lớp đường/nhà giữ nguyên.
+const MapTerrain = memo(function MapTerrain() {
+  return (
+    <>
+      {HANOI_MAP.greenery.map((p) => (
+        <path key={`g${p.id}`} d={mapPath(p)} fill="#a8c486" fillRule="evenodd" />
+      ))}
+      {HANOI_MAP.water.map((p) => (
+        <path key={`w${p.id}`} d={mapPath(p)} fill="#79b3c4" fillRule="evenodd" />
+      ))}
+      {HANOI_MAP.roads.map((r) => (
+        <polyline key={r.id} points={polyPoints(r.line)} fill="none"
+          stroke={isPedestrianPath(r.kind) ? "#efe3c4" : "#fffaf0"}
+          strokeWidth={roadWidth(r.kind)} strokeLinejoin="round" />
+      ))}
+      {HANOI_MAP.buildings.filter((p) => !p.hidden3d).map((p) => (
+        <path key={`b${p.id}`} d={mapPath(p)} fill="#cfa682" fillRule="evenodd" />
+      ))}
+      <line x1={THE_HUC.shore.x} y1={THE_HUC.shore.y}
+        x2={THE_HUC.island.x} y2={THE_HUC.island.y} stroke="#b83d2c" strokeWidth={6.8} />
+    </>
+  );
+});
 
 /**
  * Đẩy các ghim đứng sát nhau ra cho cách nhau ít nhất `gap` (đơn vị bản đồ); trả vị trí vẽ theo key.
@@ -158,67 +187,63 @@ export function CityMap2D({
     () => (route.length >= 2 ? routeArrows(route, Math.max(10, 22 * s)) : []),
     [route, s],
   );
-  const mapPath = (p: HanoiPolygon) =>
-    [p.outline, ...(p.holes ?? [])]
-      .map((r) => `M ${polyPoints(r)} Z`)
-      .join(" ");
-  const polyPoints = (pts: readonly Point[]) =>
-    pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-
-  const shownPois = pois.filter(
-    (p) =>
-      zoom >= 4 ||
-      (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
-        p.code !== "cong_xom_vuon" &&
-        !p.code.endsWith(":tiem_hat_giong") &&
-        !p.code.endsWith(":tram_thu_mua")),
-  );
-  const shownShops = zoom >= 4 ? HANOI_SHOPS : [];
-  // Gộp tham lam: ghim cách tâm cụm < 30 đơn vị ghim thì vào cụm; cụm ≥ 2 vẽ thành vòng có số, bấm để phóng tới
-  const groups: { at: Point; members: PoiDef[] }[] = [];
-  if (cluster)
-    for (const p of shownPois) {
-      const g = groups.find((c) => Math.hypot(c.at.x - p.at.x, c.at.y - p.at.y) < 30 * s);
-      if (g) {
-        g.members.push(p);
-        const n = g.members.length;
-        g.at = { x: g.at.x + (p.at.x - g.at.x) / n, y: g.at.y + (p.at.y - g.at.y) / n };
-      } else groups.push({ at: p.at, members: [p] });
-    }
-  const clusters = groups.filter((g) => g.members.length > 1);
-  const clustered = new Set(clusters.flatMap((g) => g.members.map((m) => m.code)));
-  const pinPois = cluster ? shownPois.filter((p) => !clustered.has(p.code)) : shownPois;
-  // Ảnh công trình cao hơn icon và có tên bên dưới nên cần khoảng cách lớn hơn
-  const spot = spreadPins(
-    [
-      ...HANOI_PORTALS.map((p) => ({ key: p.id, at: p.at })),
-      ...shownShops.map((p) => ({ key: `${p.gate}:${p.code}`, at: p.at })),
-      ...pinPois.map((p) => ({ key: p.code, at: p.at })),
-      ...clusters.map((g, i) => ({ key: `cluster${i}`, at: g.at })),
-    ],
-    (showPoiArt ? 26 : 18) * s,
-  );
-  // Tên dài hơn khoảng cách ghim: thử ghi dưới ghim, vướng thì ghi trên, vướng cả 2 thì ẩn (bấm ghim vẫn thấy biển tên)
-  const labelY = new Map<string, number>();
-  {
-    const fs = 6.8 * s;
-    const boxes: { key?: string; x0: number; x1: number; y0: number; y1: number }[] = [];
-    // ảnh/icon của ghim khác cũng là vật cản cho chữ (bỏ qua ghim của chính tên đó, vốn nằm ngay trên chữ)
-    const art = (showPoiArt ? 19 : 13) * s;
-    for (const [key, at] of spot)
-      boxes.push({ key, x0: at.x - art / 2, x1: at.x + art / 2, y0: at.y - art + 2.5 * s, y1: at.y + 2.5 * s });
-    for (const p of pinPois) {
-      const at = spot.get(p.code)!;
-      const w = (p.name.length * fs * 0.56) / 2;
-      for (const y of [at.y + 8.5 * s, at.y - art - 1.5 * s]) {
-        const b = { x0: at.x - w, x1: at.x + w, y0: y - fs, y1: y + fs * 0.3 };
-        if (boxes.some((o) => o.key !== p.code && b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)) continue;
-        boxes.push(b);
-        labelY.set(p.code, y);
-        break;
+  const { shownShops, clusters, pinPois, spot, labelY } = useMemo(() => {
+    const shownPois = pois.filter(
+      (p) =>
+        zoom >= 4 ||
+        (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
+          p.code !== "cong_xom_vuon" &&
+          !p.code.endsWith(":tiem_hat_giong") &&
+          !p.code.endsWith(":tram_thu_mua")),
+    );
+    const shownShops = zoom >= 4 ? HANOI_SHOPS : [];
+    // Gộp tham lam: ghim cách tâm cụm < 30 đơn vị ghim thì vào cụm; cụm ≥ 2 vẽ thành vòng có số, bấm để phóng tới
+    const groups: { at: Point; members: PoiDef[] }[] = [];
+    if (cluster)
+      for (const p of shownPois) {
+        const g = groups.find((c) => Math.hypot(c.at.x - p.at.x, c.at.y - p.at.y) < 30 * s);
+        if (g) {
+          g.members.push(p);
+          const n = g.members.length;
+          g.at = { x: g.at.x + (p.at.x - g.at.x) / n, y: g.at.y + (p.at.y - g.at.y) / n };
+        } else groups.push({ at: p.at, members: [p] });
+      }
+    const clusters = groups.filter((g) => g.members.length > 1);
+    const clustered = new Set(clusters.flatMap((g) => g.members.map((m) => m.code)));
+    const pinPois = cluster ? shownPois.filter((p) => !clustered.has(p.code)) : shownPois;
+    // Ảnh công trình cao hơn icon và có tên bên dưới nên cần khoảng cách lớn hơn
+    const spot = spreadPins(
+      [
+        ...HANOI_PORTALS.map((p) => ({ key: p.id, at: p.at })),
+        ...shownShops.map((p) => ({ key: `${p.gate}:${p.code}`, at: p.at })),
+        ...pinPois.map((p) => ({ key: p.code, at: p.at })),
+        ...clusters.map((g, i) => ({ key: `cluster${i}`, at: g.at })),
+      ],
+      (showPoiArt ? 26 : 18) * s,
+    );
+    // Tên dài hơn khoảng cách ghim: thử ghi dưới ghim, vướng thì ghi trên, vướng cả 2 thì ẩn (bấm ghim vẫn thấy biển tên)
+    const labelY = new Map<string, number>();
+    {
+      const fs = 6.8 * s;
+      const boxes: { key?: string; x0: number; x1: number; y0: number; y1: number }[] = [];
+      // ảnh/icon của ghim khác cũng là vật cản cho chữ (bỏ qua ghim của chính tên đó, vốn nằm ngay trên chữ)
+      const art = (showPoiArt ? 19 : 13) * s;
+      for (const [key, at] of spot)
+        boxes.push({ key, x0: at.x - art / 2, x1: at.x + art / 2, y0: at.y - art + 2.5 * s, y1: at.y + 2.5 * s });
+      for (const p of pinPois) {
+        const at = spot.get(p.code)!;
+        const w = (p.name.length * fs * 0.56) / 2;
+        for (const y of [at.y + 8.5 * s, at.y - art - 1.5 * s]) {
+          const b = { x0: at.x - w, x1: at.x + w, y0: y - fs, y1: y + fs * 0.3 };
+          if (boxes.some((o) => o.key !== p.code && b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0)) continue;
+          boxes.push(b);
+          labelY.set(p.code, y);
+          break;
+        }
       }
     }
-  }
+    return { shownShops, clusters, pinPois, spot, labelY };
+  }, [pois, zoom, cluster, s, showPoiArt]);
 
   return (
     <svg
@@ -228,57 +253,14 @@ export function CityMap2D({
       aria-label="Bản đồ Hà Nội 2D"
     >
       <rect
-        x={0}
-        y={0}
+        x={WORLD_CONFIG.origin.x}
+        y={WORLD_CONFIG.origin.y}
         width={WORLD_CONFIG.width}
         height={WORLD_CONFIG.height}
         fill="#e4e2c6"
       />
       <g transform={`translate(${HANOI_OFFSET.x} ${HANOI_OFFSET.y})`}>
-        {HANOI_MAP.greenery.map((p) => (
-          <path
-            key={`g${p.id}`}
-            d={mapPath(p)}
-            fill="#a8c486"
-            fillRule="evenodd"
-          />
-        ))}
-        {HANOI_MAP.water.map((p) => (
-          <path
-            key={`w${p.id}`}
-            d={mapPath(p)}
-            fill="#79b3c4"
-            fillRule="evenodd"
-          />
-        ))}
-        {HANOI_MAP.roads.map((r) => (
-          <polyline
-            key={r.id}
-            points={polyPoints(r.line)}
-            fill="none"
-            stroke={isPedestrianPath(r.kind) ? "#efe3c4" : "#fffaf0"}
-            strokeWidth={roadWidth(r.kind)}
-            strokeLinejoin="round"
-          />
-        ))}
-        {HANOI_MAP.buildings
-          .filter((p) => !p.hidden3d)
-          .map((p) => (
-            <path
-              key={`b${p.id}`}
-              d={mapPath(p)}
-              fill="#cfa682"
-              fillRule="evenodd"
-            />
-          ))}
-        <line
-          x1={THE_HUC.shore.x}
-          y1={THE_HUC.shore.y}
-          x2={THE_HUC.island.x}
-          y2={THE_HUC.island.y}
-          stroke="#b83d2c"
-          strokeWidth={6.8}
-        />
+        <MapTerrain />
         {streetScale > 0 && (
           <HanoiStreetLabels
             roads={HANOI_MAP.roads}

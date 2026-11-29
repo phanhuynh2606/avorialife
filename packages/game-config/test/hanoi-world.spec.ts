@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  HANOI_BASE_MAP,
   HANOI_MAP,
+  NAM_HUONG_VISITOR_ENTRY,
+  planHanoiMap,
+  planHanoiPerimeter,
   HANOI_GATES,
   HANOI_AMBIENT_NPCS,
   HANOI_PORTALS,
@@ -10,6 +14,7 @@ import {
   HANOI_WALK,
   createHanoiWalk,
   POIS,
+  QUAN_AN_VAT_FRAME,
   SPAWN_POINT,
   WORLD_CONFIG,
   THE_HUC,
@@ -42,6 +47,53 @@ import {
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 
 describe("Hanoi main city", () => {
+  it("opens all four sides of the ring road and stops movement at the perimeter wall", () => {
+    const ring = planHanoiPerimeter(HANOI_BASE_MAP.bounds).road.line.map(toHanoiWorld);
+    for (const [i, end] of ring.slice(1).entries()) {
+      expect(isPathWalkable(ring[i]!, end)).toBe(true);
+    }
+    const hangBe = toHanoiWorld({ x: 291.4, y: -524 });
+    const onRing = { x: hangBe.x, y: ring[0]!.y };
+    const outside = { x: hangBe.x, y: WORLD_CONFIG.origin.y - 1 };
+    expect(isPathWalkable(hangBe, onRing)).toBe(true);
+    expect(findCityRoute(hangBe, onRing).at(-1)).toEqual(onRing);
+    expect(zoneAt(onRing)).toBe(zoneAt(hangBe));
+    expect(isPathWalkable(onRing, outside)).toBe(false);
+    expect(zoneAt(outside)).toBeNull();
+  });
+
+  it("validates movement through the shared Tràng Thi and northern alleys", () => {
+    for (const id of [-20005, -23015]) {
+      const alley = HANOI_MAP.roads.find((road) => road.id === id)!;
+      for (const [i, end] of alley.line.slice(1).entries()) {
+        expect(isPathWalkable(toHanoiWorld(alley.line[i]!), toHanoiWorld(end))).toBe(true);
+      }
+    }
+    const { pathJoin, gate, landing } = NAM_HUONG_VISITOR_ENTRY;
+    expect(isPathWalkable(toHanoiWorld(pathJoin), toHanoiWorld(gate))).toBe(true);
+    expect(isPathWalkable(toHanoiWorld(gate), toHanoiWorld(landing))).toBe(true);
+    expect(isWalkable(toHanoiWorld({ x: -15, y: -85 }))).toBe(false);
+  });
+
+  it("places Dì Út's kiosk and interaction on the Tràng Thi frontage", () => {
+    const [x, y] = serviceLots.quan_an_vat;
+    expect(hanoiSurfaceAt({ x, y })).toBe("sidewalk");
+    expect(HANOI_WALK.clear({ x: 28.4, y: 246.1 }, { x, y })).toBe(true);
+
+    const frame = QUAN_AN_VAT_FRAME;
+    const angle = (frame.deg * Math.PI) / 180;
+    const forward = { x: Math.sin(angle), y: Math.cos(angle) };
+    const corners = ([[-2.7, -1.625], [2.7, -1.625], [2.7, 1.52], [-2.7, 1.52]] as const)
+      .map(([u, v]) => ({
+        x: frame.x + u * forward.y + v * forward.x,
+        y: frame.y - u * forward.x + v * forward.y,
+      }));
+    for (const [i, corner] of corners.entries()) {
+      expect(hanoiSurfaceAt(corner)).not.toBe("road");
+      expect(HANOI_WALK.clear(corner, corners[(i + 1) % corners.length]!)).toBe(true);
+    }
+  });
+
   it("validates walking inside the Hàng Hành street district (lab scene)", () => {
     const room = INTERIORS[HANG_HANH]!;
     const walk = (x: number, z: number) => interiorWalkable(HANG_HANH, hangHanhPoint(x, z));
@@ -59,15 +111,16 @@ describe("Hanoi main city", () => {
     expect(walk(shop.x - 0.65, shop.z)).toBe(true);
     expect(walk(shop.x - hangHanhShopDepth(shop) - 0.4, shop.z)).toBe(false);
   });
-  it("uses the exact lab snapshot and reversible world coordinates", () => {
-    expect(HANOI_MAP).toEqual(snapshot);
+  it("uses the planned layout from the import snapshot and reversible world coordinates", () => {
+    expect(HANOI_BASE_MAP).toEqual(snapshot);
+    expect(HANOI_MAP).toEqual(planHanoiMap(HANOI_BASE_MAP));
     expect(fromHanoiWorld(toHanoiWorld(THE_HUC.shore))).toEqual(THE_HUC.shore);
     expect(zoneAt(SPAWN_POINT)).toBe(SPAWN_POINT.zoneId);
     expect(isWalkable(SPAWN_POINT)).toBe(true);
     expect(zoneAt({ x: NaN, y: 2 })).toBeNull();
     expect(isPathWalkable(SPAWN_POINT, { x: NaN, y: 2 })).toBe(false);
     expect(findCityRoute(SPAWN_POINT, { x: Infinity, y: 2 })).toEqual([]);
-    expect(isWalkable({ x: WORLD_CONFIG.width + 1, y: 20 })).toBe(false);
+    expect(isWalkable({ x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width + 1, y: 20 })).toBe(false);
   });
   it("matches Bưu điện Hà Nội collision to the main building and keeps its forecourt clear", () => {
     const landmark = HANOI_MAP.landmarks!.find(({ id }) => id === "buu_dien")!;
@@ -213,6 +266,16 @@ describe("Hanoi main city", () => {
         expect(isPathWalkable(start, end), `${npc.id} patrol`).toBe(true);
         expect(hanoiSurfaceAt(endLocal), `${npc.id} patrol surface`).not.toBe("road");
       }
+    }
+  });
+  it("places at least two reachable ambient NPCs within view of each city gate", () => {
+    for (const gate of HANOI_GATES) {
+      const spawn = gateSpawn(gate);
+      const nearby = HANOI_AMBIENT_NPCS.filter((npc) =>
+        Math.hypot(npc.x - spawn.x, npc.y - spawn.y) < 60 &&
+        HANOI_WALK.route(spawn, npc).length > 1,
+      );
+      expect(nearby.length, gate.name).toBeGreaterThanOrEqual(2);
     }
   });
   it("allows walking straight into both convenience store interiors while blocking walls", () => {

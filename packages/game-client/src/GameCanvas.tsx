@@ -41,12 +41,14 @@ import {
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import CameraControlsImpl from "camera-controls";
-import type { FarmPlotView, FarmTreeView, GameBridge } from "./bridge";
+import type { FarmPlotView, FarmTreeView, FpsLimit, GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { preloadPresetAvatar } from "./avatar/PresetAvatar";
 import { JobMarkers } from "./job-markers";
 import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
+import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 
 extend(THREE as never);
 
@@ -76,92 +78,90 @@ export function rendererInfo(gl: THREE.WebGPURenderer) {
 
 function Report({
   bridge,
+  paused,
+  limitFps,
   warmupKey,
-  warmupInfo,
+  avatarReady,
+  onWarmed,
 }: {
   bridge: GameBridge;
+  paused: boolean;
+  limitFps: FpsLimit;
   warmupKey: number;
-  warmupInfo: { label: string; description: string };
+  avatarReady: boolean;
+  onWarmed: (key: number) => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
+  useGameFrameLoop(paused, limitFps);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const frames = useRef(0);
   const readySent = useRef(false);
   const waitFrames = useRef(0);
-  const onWarmed = useRef<(() => void) | null>(null);
+  const finishWarmup = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    let reportedAt = performance.now();
     const id = setInterval(() => {
+      const now = performance.now();
       bridge.emit({
         type: "fps",
-        fps: frames.current,
+        fps: Math.round(frames.current * 1000 / (now - reportedAt)),
         drawCalls: gl.info.render.drawCalls,
         triangles: gl.info.render.triangles,
       });
       frames.current = 0;
+      reportedAt = now;
     }, 1000);
     return () => clearInterval(id);
   }, [gl, bridge]);
 
-  // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen để lúc mở cảnh không khựng
+  // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen.
   useEffect(() => {
+    if (!avatarReady) return;
     let cancelled = false;
-    const isSwitch = warmupKey > 0;
+    let safety: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (cancelled) return;
-      onWarmed.current = null;
+      waitFrames.current = 0;
+      finishWarmup.current = null;
+      clearTimeout(safety);
       if (!readySent.current) {
         readySent.current = true;
         bridge.emit({ type: "ready", ...rendererInfo(gl) });
       }
-      bridge.emit({ type: "sceneLoading", active: false });
+      onWarmed(warmupKey);
     };
-    const safety = setTimeout(finish, 2500);
     const run = async () => {
-      if (isSwitch) {
-        bridge.emit({
-          type: "sceneLoading",
-          active: true,
-          label: warmupInfo.label,
-          description: warmupInfo.description,
-          progress: 65,
-        });
-      }
       try {
         if (typeof gl.compileAsync === "function") await gl.compileAsync(scene, camera);
       } catch {
         // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
       }
       if (cancelled) return;
-      if (isSwitch) {
-        bridge.emit({
-          type: "sceneLoading",
-          active: true,
-          label: warmupInfo.label,
-          description: warmupInfo.description,
-          progress: 92,
-        });
-      }
       waitFrames.current = 4;
-      onWarmed.current = () => {
-        clearTimeout(safety);
-        finish();
-      };
+      finishWarmup.current = finish;
+      // Minigame có thể tạm dừng vòng render của cảnh nền.
+      safety = setTimeout(() => {
+        if (pausedRef.current) finish();
+      }, 2500);
     };
     void run();
     return () => {
       cancelled = true;
       clearTimeout(safety);
-      onWarmed.current = null;
+      waitFrames.current = 0;
+      finishWarmup.current = null;
     };
-  }, [gl, scene, camera, bridge, warmupKey, warmupInfo]);
+  }, [gl, scene, camera, bridge, warmupKey, avatarReady, onWarmed]);
 
   useFrame(() => {
     frames.current++;
     if (waitFrames.current > 0) {
       waitFrames.current--;
-      if (waitFrames.current === 0) onWarmed.current?.();
+      if (waitFrames.current === 0) finishWarmup.current?.();
     }
   });
   return null;
@@ -266,12 +266,18 @@ const FarmLayer = memo(function FarmLayer({
 const MSurroundings = memo(Surroundings);
 const MHouse = memo(House);
 const MPlayer = memo(PlayerController);
+const MCity = memo(City);
 const MNpcs = memo(FarmNpcs);
 const MLamps = memo(Lamps);
 const MPond = memo(PondWater);
 
 // Luồng sáng "Ra Phố" đặt ngay lòng cổng sắt hai cột trắng đối diện ngõ (x = 18.26, z = 25.1)
 const FARM_PORTAL: [number, number] = [CITY_GATE.x, CITY_GATE.z - 0.1];
+const AREA_LOADING_LABELS = {
+  city: "Đang vào phố…",
+  farm: "Đang về vườn…",
+  interior: "Đang chuyển khu vực…",
+};
 // Về từ phố: đứng trên ngõ trước cổng sắt, ngoài ARM_R (3.5 m) để không bị hút ngược ra phố
 const FARM_RETURN: [number, number] = [CITY_GATE.x, 21.0];
 
@@ -333,11 +339,12 @@ export const GameCanvas = memo(function GameCanvas({
   bridge,
   forceWebGL = false,
   initialQuality = "Trung",
+  initialLimitFps = 0,
   character,
   houseLevel = 1,
-  place = "farm",
-  interior,
-  interiorRoom = 1,
+  place: nextPlace = "farm",
+  interior: nextInterior,
+  interiorRoom: nextInteriorRoom = 1,
   citySpawn,
   vehicle,
   hasCar = false,
@@ -352,6 +359,7 @@ export const GameCanvas = memo(function GameCanvas({
   bridge: GameBridge;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
   initialQuality?: Quality;
+  initialLimitFps?: FpsLimit;
   /** Dừng vòng render (vd đang mở bàn minigame 3D) để không chạy song song 2 cảnh 3D trên máy yếu. */
   paused?: boolean;
   /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
@@ -379,55 +387,67 @@ export const GameCanvas = memo(function GameCanvas({
   dirty?: boolean;
   selfPlayerId?: string;
 }) {
+  const [nextQuality, setQuality] = useState<Quality>(initialQuality);
+  const [limitFps, setLimitFps] = useState(initialLimitFps);
+  const nextScene = useMemo(
+    () => ({ place: nextPlace, interior: nextInterior, room: nextInteriorRoom, quality: nextQuality }),
+    [nextPlace, nextInterior, nextInteriorRoom, nextQuality],
+  );
+  const [rendered, setRendered] = useState(() => ({ scene: nextScene, key: 0 }));
+  const { place, interior, room: interiorRoom, quality } = rendered.scene;
+  const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
+  const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
+  const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
+  useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
+  const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
+  const latestWarmup = useRef(0);
+  useEffect(() => {
+    if (rendered.scene === nextScene) return;
+    const key = ++latestWarmup.current;
+    let label = "Đang đổi đồ họa…";
+    let description = `Áp dụng chế độ ${nextScene.quality}`;
+    if (switchingArea) {
+      const changingFloor =
+        nextScene.place === "interior" &&
+        rendered.scene.place === "interior" &&
+        nextScene.interior === rendered.scene.interior &&
+        nextScene.room !== rendered.scene.room;
+      const interiorName = nextScene.interior ? INTERIORS[nextScene.interior]?.name : undefined;
+      label = changingFloor
+        ? `Đang chuyển đến Tầng ${nextScene.room}…`
+        : nextScene.place === "interior" && interiorName
+          ? `Đang vào ${interiorName}…`
+          : AREA_LOADING_LABELS[nextScene.place];
+      description = "Đang dựng cảnh và chuẩn bị đồ họa 3D…";
+    }
+    bridge.emit({ type: "sceneLoading", active: true, label, description });
+
+    // Chừa một lần paint cho màn chờ trước khi dựng scene hoặc đổi pipeline.
+    let apply = 0;
+    const paint = requestAnimationFrame(() => {
+      apply = requestAnimationFrame(() => setRendered({ scene: nextScene, key }));
+    });
+    return () => {
+      cancelAnimationFrame(paint);
+      cancelAnimationFrame(apply);
+    };
+  }, [bridge, rendered.scene, nextScene, switchingArea]);
+  const onWarmed = useCallback((key: number) => {
+    if (key === latestWarmup.current) bridge.emit({ type: "sceneLoading", active: false });
+  }, [bridge]);
+
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
   const [wasCity, setWasCity] = useState(false);
   useEffect(() => {
     if (place === "city") setWasCity(true);
   }, [place]);
-  const [quality, setQuality] = useState<Quality>(initialQuality);
-  const qualityRef = useRef<Quality>(initialQuality);
-  const [warmup, setWarmup] = useState({ key: 0, label: "Đang tải cảnh…", description: "" });
-  const prevSceneKey = useRef(`${place}:${interior ?? ""}`);
-  // Đổi khu vực lớn (vườn ↔ phố ↔ trong nhà): kích hoạt warm-up phía sau LoadingScreen để không giật khung hình đầu
-  useEffect(() => {
-    const next = `${place}:${interior ?? ""}`;
-    if (next === prevSceneKey.current) return;
-    prevSceneKey.current = next;
-    const label = place === "city" ? "Đang vào phố…" : place === "farm" ? "Đang về vườn…" : "Đang chuyển khu vực…";
-    const description = "Đang nạp mô hình & biên dịch đồ họa 3D…";
-    bridge.emit({ type: "sceneLoading", active: true, label, description, progress: 35 });
-    setWarmup((w) => ({ key: w.key + 1, label, description }));
-  }, [place, interior, bridge]);
   const [cam, setCam] = useState({ speed: 1, invertY: false });
   const [hour, setHour] = useState(vnHour);
-  // Khi đổi mức đồ họa: bật LoadingScreen trước 2 frame để trình duyệt kịp vẽ rồi mới đổi state & biên dịch shader
-  useEffect(() => {
-    let raf1 = 0,
-      raf2 = 0;
-    const unsub = bridge.onCommand((cmd) => {
-      if (cmd.type === "setQuality") {
-        if (cmd.quality === qualityRef.current) return;
-        cancelAnimationFrame(raf1);
-        cancelAnimationFrame(raf2);
-        const label = "Đang đổi đồ họa…";
-        const description = `Áp dụng chế độ ${cmd.quality}`;
-        bridge.emit({ type: "sceneLoading", active: true, label, description, progress: 25 });
-        raf1 = requestAnimationFrame(() => {
-          raf2 = requestAnimationFrame(() => {
-            qualityRef.current = cmd.quality;
-            setQuality(cmd.quality);
-            setWarmup((w) => ({ key: w.key + 1, label, description }));
-          });
-        });
-      }
-      if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-      unsub();
-    };
-  }, [bridge]);
+  useEffect(() => bridge.onCommand((cmd) => {
+    if (cmd.type === "setQuality") setQuality(cmd.quality);
+    if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
+    if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
+  }), [bridge]);
   // Ánh sáng đi theo giờ thật, cập nhật mỗi phút
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
@@ -439,9 +459,14 @@ export const GameCanvas = memo(function GameCanvas({
   const night = Math.round(L.night * 50) / 50;
   const Q = QUALITY[quality];
   const hangHanh = place === "interior" && interior === HANG_HANH;
+  const { x: spawnX, y: spawnY } = citySpawn ?? {};
+  const spawn = useMemo<[number, number] | undefined>(
+    () => spawnX === undefined || spawnY === undefined ? undefined : [spawnX, spawnY],
+    [spawnX, spawnY],
+  );
   return (
     <Canvas
-      frameloop={paused ? "never" : "always"}
+      frameloop="never"
       shadows="percentage"
       dpr={Q.dpr}
       camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 750 }}
@@ -480,16 +505,17 @@ export const GameCanvas = memo(function GameCanvas({
             mode="interior"
             interior={interior}
             interiorRoom={interiorRoom}
-            spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
+            spawn={spawn}
             spawnYaw={hangHanh ? 0 : Math.PI}
             character={character}
+            onAvatarReady={onAvatarReady}
             bridge={bridge}
             selfPlayerId={selfPlayerId}
           />
         </>
       ) : place === "city" ? (
         <>
-          <City
+          <MCity
             bridge={bridge}
             night={night}
             maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
@@ -505,8 +531,9 @@ export const GameCanvas = memo(function GameCanvas({
             vehicle={vehicle}
             fuelM={fuelM}
             autoRide={autoRide}
-            spawn={citySpawn ? [citySpawn.x, citySpawn.y] : undefined}
+            spawn={spawn}
             character={character}
+            onAvatarReady={onAvatarReady}
             bridge={bridge}
             selfPlayerId={selfPlayerId}
           />
@@ -533,6 +560,7 @@ export const GameCanvas = memo(function GameCanvas({
             spawn={wasCity ? FARM_RETURN : undefined}
             spawnYaw={Math.PI}
             character={character}
+            onAvatarReady={onAvatarReady}
             houseLevel={houseLevel}
             bridge={bridge}
           />
@@ -551,7 +579,7 @@ export const GameCanvas = memo(function GameCanvas({
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />}
-      <Report bridge={bridge} warmupKey={warmup.key} warmupInfo={warmup} />
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} avatarReady={avatarKey === readyAvatarKey} onWarmed={onWarmed} />
     </Canvas>
   );
 });

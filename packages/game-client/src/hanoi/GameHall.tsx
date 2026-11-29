@@ -1,17 +1,12 @@
 // Cung Giải Trí (POI khu_tro_choi) ngoài phố: nhà 3 tầng kiểu Pháp vàng Hà Nội trên bãi cỏ Tây vườn hoa Lý Thái Tổ (khớp 3 tầng bên trong).
 // Hàng hiên 5 vòm, ban công giữa, tháp biển neon "CUNG GIẢI TRÍ" và quân Tướng lớn trên đỉnh; cửa giữa là lối vào phòng trong.
-import { createContext, memo, useContext, useMemo } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { GAME_HALL_BUILDING, HANOI_SURFACE, serviceBuildingFrame } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
 
 const W = GAME_HALL_BUILDING.w;
 const defaultFrame = serviceBuildingFrame(GAME_HALL_BUILDING);
-export const GameHallPlacementContext = createContext({
-  front: defaultFrame.front,
-  yaw: defaultFrame.yaw,
-  depth: Number(GAME_HALL_BUILDING.d),
-});
 const F1 = 4.6; // cao tầng trệt
 const F2 = 4; // cao mỗi tầng lầu
 const UPPER = 2; // số tầng lầu trên tầng trệt
@@ -137,7 +132,8 @@ function Balustrade({ len, y, z }: { len: number; y: number; z: number }) {
 }
 
 export const GameHall = memo(function GameHall() {
-  const { front, yaw, depth: D } = useContext(GameHallPlacementContext);
+  const { front, yaw } = defaultFrame;
+  const D = Number(GAME_HALL_BUILDING.d);
   const sign = useMemo(makeSign, []);
   const piece = useMemo(makePiece, []);
   useDispose(sign, (t) => t.dispose());

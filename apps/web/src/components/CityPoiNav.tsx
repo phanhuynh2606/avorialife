@@ -41,6 +41,7 @@ export const fitWidthZoom = (aspect: number) => Math.max(MAP_W, MAP_H * aspect) 
 const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
+const EMPTY_ROUTE: Point[] = [];
 
 /**
  * Minimap góc phải + Bản đồ Thành phố phong cách bảng gỗ/minh họa Avoria (khác hẳn bố cục xeomvn.online),
@@ -80,8 +81,8 @@ export function CityPoiNav({
   const [cardOpen, setCardOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({
-    x: WORLD_CONFIG.width / 2,
-    y: WORLD_CONFIG.height / 2,
+    x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2,
+    y: WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2,
   });
   const [boxAspect, setBoxAspect] = useState(1.78);
   const [filter, setFilter] = useState<MapFilter>("all");
@@ -189,12 +190,12 @@ export function CityPoiNav({
   const driving = pos.riding;
 
   const activeRoute = useMemo(() => {
-    if (!inCity || !target) return [];
+    if (!inCity || !target) return EMPTY_ROUTE;
     return findCityRoute({ x: posKeyX, y: posKeyY }, target.at, driving);
   }, [inCity, target, posKeyX, posKeyY, driving]);
 
   const previewRoute = useMemo(() => {
-    if (!mapOpen) return [];
+    if (!mapOpen) return EMPTY_ROUTE;
     return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
   }, [mapOpen, selected, posKeyX, posKeyY, driving]);
 
@@ -227,7 +228,7 @@ export function CityPoiNav({
       if (mode === "all") {
         // lấp đủ bề ngang khung (bản đồ dọc): kéo lên/xuống để xem hết, mở ra quanh vị trí mình
         setZoom(fitWidthZoom(boxAspect));
-        setPan({ x: WORLD_CONFIG.width / 2, y: pos.y });
+        setPan({ x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2, y: pos.y });
       } else {
         setZoom(6);
         setPan(focus ?? { x: pos.x, y: pos.y });
@@ -248,6 +249,7 @@ export function CityPoiNav({
   const zoneId: ZoneId = pos.x >= 300 ? "z2_ben_sen" : "z1_xom_cho";
 
   const filteredPois = useMemo(() => {
+    if (!mapOpen) return [];
     const q = search.trim().toLowerCase();
     return POIS.filter((p) => {
       if (filter !== "all" && poiCategory(p.code) !== filter) return false;
@@ -259,7 +261,7 @@ export function CityPoiNav({
         ZONES[p.zoneId].name.toLowerCase().includes(q)
       );
     }).sort((a, b) => distance(pos, a.at) - distance(pos, b.at));
-  }, [filter, search, npcByCode, pos]);
+  }, [mapOpen, filter, search, npcByCode, pos]);
 
   const startRoute = (poi: PoiDef) => {
     setSelectedCode(poi.code);
@@ -551,12 +553,12 @@ export function CityPoiNav({
                       // kéo được tới cả phần lề quanh bản đồ (MAP_PAD) để thấy ghim sát mép
                       x:
                         vb.vw >= MAP_W
-                          ? WORLD_CONFIG.width / 2
-                          : clamp(d.panX - dx / scale, vb.vw / 2 - MAP_PAD, WORLD_CONFIG.width + MAP_PAD - vb.vw / 2),
+                          ? WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2
+                          : clamp(d.panX - dx / scale, WORLD_CONFIG.origin.x + vb.vw / 2 - MAP_PAD, WORLD_CONFIG.origin.x + WORLD_CONFIG.width + MAP_PAD - vb.vw / 2),
                       y:
                         vb.vh >= MAP_H
-                          ? WORLD_CONFIG.height / 2
-                          : clamp(d.panY - dy / scale, vb.vh / 2 - MAP_PAD, WORLD_CONFIG.height + MAP_PAD - vb.vh / 2),
+                          ? WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2
+                          : clamp(d.panY - dy / scale, WORLD_CONFIG.origin.y + vb.vh / 2 - MAP_PAD, WORLD_CONFIG.origin.y + WORLD_CONFIG.height + MAP_PAD - vb.vh / 2),
                     });
                   }}
                   onPointerUp={() => {

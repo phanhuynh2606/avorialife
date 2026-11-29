@@ -6,14 +6,11 @@ import {
   type ZoneId,
 } from "./world";
 import { HANOI_MAP } from "./hanoi-map";
+import { hanoiPerimeterBounds } from "./hanoi-perimeter";
 import {
   HANOI_GATES,
-  COURT_OBSTACLES,
-  STORE_WALL_OBSTACLES,
+  createHanoiMapWalk,
   CONVENIENCE_STORES,
-  TREE_OBSTACLES,
-  THAP_BUT_OBSTACLES,
-  SERVICE_BUILDING_OBSTACLES,
   serviceLots,
   gateSpawn,
   courtPoint,
@@ -22,13 +19,13 @@ import {
   HANOI_STALLS,
   hanoiFootHeight,
 } from "./hanoi-layout";
-import { createHanoiWalk, HANOI_WALK_BOUNDS } from "./hanoi-walk";
+import { HANOI_WALK_BOUNDS } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleCode } from "./world";
 
-// Positive game coordinates keep the existing transport and AOI contracts unchanged.
+// Keep the original coordinate origin so checkpoints and zone IDs stay valid.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
 export const toHanoiWorld = (p: Point): Point => ({
   x: p.x + HANOI_OFFSET.x,
@@ -38,39 +35,31 @@ export const fromHanoiWorld = (p: Point): Point => ({
   x: p.x - HANOI_OFFSET.x,
   y: p.y - HANOI_OFFSET.y,
 });
-const W = HANOI_WALK_BOUNDS.east - HANOI_WALK_BOUNDS.west;
-const H = HANOI_WALK_BOUNDS.south - HANOI_WALK_BOUNDS.north;
+const bounds = hanoiPerimeterBounds(HANOI_MAP.bounds);
+const min = toHanoiWorld({ x: bounds.west, y: bounds.north });
+const max = toHanoiWorld({ x: bounds.east, y: bounds.south });
+const W = max.x - min.x;
+const H = max.y - min.y;
 // Ranh 2 zone chạy dọc giữa bản đồ (qua lòng hồ): Tây = phố cổ Hàng Trống, Đông = bờ Đông Hồ Gươm
-const SPLIT = Math.round(W / 2);
-export const WORLD_CONFIG = { ...LEGACY_WORLD_CONFIG, width: W, height: H };
+const SPLIT = Math.round((HANOI_WALK_BOUNDS.east - HANOI_WALK_BOUNDS.west) / 2);
+export const WORLD_CONFIG = { ...LEGACY_WORLD_CONFIG, origin: min, width: W, height: H };
 export const ZONES = {
-  z1_xom_cho: { name: "Hàng Trống", bounds: { x: 0, y: 0, w: SPLIT, h: H } },
-  z2_ben_sen: { name: "Hồ Gươm", bounds: { x: SPLIT, y: 0, w: W - SPLIT, h: H } },
+  z1_xom_cho: { name: "Hàng Trống", bounds: { x: min.x, y: min.y, w: SPLIT - min.x, h: H } },
+  z2_ben_sen: { name: "Hồ Gươm", bounds: { x: SPLIT, y: min.y, w: max.x - SPLIT, h: H } },
 };
 export const SPAWN_POINT = {
   ...toHanoiWorld(gateSpawn(HANOI_GATES[0])),
   zoneId: "z1_xom_cho" as const,
 };
-export const HANOI_WALK = createHanoiWalk(
-  [
-    ...HANOI_MAP.buildings,
-    ...COURT_OBSTACLES,
-    ...STORE_WALL_OBSTACLES,
-    ...TREE_OBSTACLES,
-    ...THAP_BUT_OBSTACLES,
-    ...SERVICE_BUILDING_OBSTACLES,
-  ],
-  HANOI_MAP.water,
-  HANOI_MAP.plots,
-);
+export const HANOI_WALK = createHanoiMapWalk(HANOI_MAP);
 export function zoneAt(p: Point): ZoneId | null {
   if (
     !Number.isFinite(p.x) ||
     !Number.isFinite(p.y) ||
-    p.x < 0 ||
-    p.y < 0 ||
-    p.x > WORLD_CONFIG.width ||
-    p.y > WORLD_CONFIG.height
+    p.x < min.x ||
+    p.y < min.y ||
+    p.x > max.x ||
+    p.y > max.y
   )
     return null;
   return p.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen";

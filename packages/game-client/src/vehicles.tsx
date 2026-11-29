@@ -28,9 +28,9 @@ type P = keyof typeof COLORS;
 /** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
 // hạ 5 cm so với bản đầu để mông ngồi lún vào yên thay vì lơ lửng trên yên
 export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
-  bicycle: { y: -0.08, z: -0.2 },
-  ebike: { y: -0.1, z: -0.22 },
-  motorbike: { y: -0.02, z: -0.2 },
+  bicycle: { y: -0.02, z: -0.14 },
+  ebike: { y: -0.1, z: -0.16 },
+  motorbike: { y: -0.02, z: -0.17 },
   car: { y: 0.03, z: -0.28 },
 };
 
@@ -251,8 +251,8 @@ const MODELS: Partial<
     // cổ lái nghiêng 24° về sau (đo từ phuộc trên mô hình, scripts/vehicle-split-wheels + tách cụm lái)
     steerAxis: [0, 0.915, -0.403],
   },
-  // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), chuyển bằng scripts/vehicle-from-parts.py — số đo in ra từ script
-  bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.3 },
+  // Sketchfab CC-BY-4.0 (ghi công trong Cài đặt), sửa cỡ 0.84x + tay lái + bàn đạp + cổ phốt bằng Blender 5.3
+  bicycle: { url: "/models/vehicles/bicycle.glb", wheelRadius: 0.2856, steerAxis: [0, 0.9608, -0.2773] },
   ebike: { url: "/models/vehicles/ebike.glb", wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217] },
   // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
@@ -297,7 +297,7 @@ const steerAngle = (steer: number, speed: number) =>
  * pivot: điểm trên cổ lái mà tay nắm xoay quanh khi đánh lái (chỉ xe có node `steer` xoay được).
  */
 const GRIPS: Record<VehicleKind, { grip: [number, number, number]; pivot?: [number, number, number] }> = {
-  bicycle: { grip: [0.235, 0.984, 0.368] },
+  bicycle: { grip: [0.185, 0.831, 0.115], pivot: [0, 0.753, 0.249] },
   ebike: { grip: [0.277, 0.978, 0.293], pivot: [0, 0.271, 0.574] },
   motorbike: { grip: [0.36, 1.076, 0.21], pivot: [0, 0.97, 0.361] },
   car: { grip: [0.13, 0.9, 0.36] },
@@ -322,6 +322,8 @@ export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, spee
   return out;
 }
 
+const CRANK_DRIVE_RADIUS = 0.46;
+
 function GlbVehicle({
   kind,
   speedRef,
@@ -335,22 +337,44 @@ function GlbVehicle({
   const { scene } = useGLTF(def.url);
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, steer } = useMemo(() => {
+  const { root, wheels, frontWheels, steer, crank, pedals } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
+    const frontWheels: THREE.Object3D[] = [];
+    const steer = root.getObjectByName("steer") ?? null;
     root.traverse((o) => {
-      if (o.name.startsWith("wheel")) wheels.push(o);
+      if (o.name.startsWith("wheel")) {
+        wheels.push(o);
+        if (!steer && o.name.startsWith("wheel_f")) {
+          // Xe không có node `steer` riêng (ô tô, adventure): xoay Y trước X để bánh trước vừa rẽ vừa lăn
+          o.rotation.order = "YXZ";
+          frontWheels.push(o);
+        }
+      }
       if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
     });
+    const crank = root.getObjectByName("crank") ?? null;
+    const pedals = ["pedal_l", "pedal_r"]
+      .map((n) => root.getObjectByName(n))
+      .filter((p): p is THREE.Object3D => !!p);
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     root.position.y -= new THREE.Box3().setFromObject(root).min.y;
-    return { root, wheels, steer: root.getObjectByName("steer") ?? null };
+    return { root, wheels, frontWheels, steer, crank, pedals };
   }, [scene]);
   const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
   useFrame((_, dt) => {
     const v = speedRef.current;
-    if (Math.abs(v) > 0.05) for (const w of wheels) w.rotation.x += (v / def.wheelRadius) * Math.min(dt, 0.05);
-    if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, steerAngle(steerRef?.current ?? 0, v));
+    const step = Math.min(dt, 0.05);
+    if (Math.abs(v) > 0.05) {
+      for (const w of wheels) w.rotation.x += (v / def.wheelRadius) * step;
+      if (crank) {
+        crank.rotation.x += (v / CRANK_DRIVE_RADIUS) * step;
+        for (const p of pedals) p.rotation.x = -crank.rotation.x;
+      }
+    }
+    const ang = steerAngle(steerRef?.current ?? 0, v);
+    if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, ang);
+    else for (const w of frontWheels) w.rotation.y = ang;
   });
   return (
     <group>

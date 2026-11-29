@@ -3,19 +3,19 @@ import cityJson from "../public/maps/hanoi-preview.json";
 import {
   COURT_OBSTACLES,
   createHanoiWalk,
+  createHanoiMapWalk,
+  GAME_HALL_BUILDING,
+  hanoiAccess,
+  NAM_HUONG_VISITOR_ENTRY,
+  namHuongEntranceHeight,
+  planHanoiMap,
   indexHanoiStreets,
+  perimeterWalls,
+  planHanoiPerimeter,
   TREE_OBSTACLES,
   type HanoiMap,
   type HanoiPoint,
 } from "@avoria/game-config";
-import {
-  createPreviewWalk,
-  hanoiAccess,
-  LAB_GAME_HALL,
-  NAM_HUONG_VISITOR_ENTRY,
-  perimeterWalls,
-  planHanoiPreview,
-} from "../src/app/lab/hanoi/hanoi-planning";
 
 // JSON bản đồ quá lớn nên TS không suy nổi kiểu phần tử (thành any): gán kiểu rõ
 const city = cityJson as unknown as HanoiMap;
@@ -53,12 +53,13 @@ function inRing(point: HanoiPoint, ring: HanoiPoint[]) {
 
 describe("Hanoi road surfaces", () => {
   it("aligns the lab Game Hall with Lý Thái Tổ and clears its full facade", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     const [a, b] = planned.roads.find(({ id }) => id === 612)!.line;
-    const { front, yaw, depth } = LAB_GAME_HALL;
+    const { front, yaw } = GAME_HALL_BUILDING.placement;
+    const depth = GAME_HALL_BUILDING.d;
     const x = Math.sin(yaw);
     const y = Math.cos(yaw);
-    const walk = createPreviewWalk(planned);
+    const walk = createHanoiMapWalk(planned);
     expect((b!.x - a!.x) * x + (b!.y - a!.y) * y).toBeCloseTo(0, 8);
     expect((b!.x - front.x) * x + (b!.y - front.y) * y).toBeGreaterThan(0);
     expect(walk.walkable({ x: front.x - x * depth / 2, y: front.y - y * depth / 2 })).toBe(false);
@@ -73,8 +74,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("opens the Lê Lai rear door through the resized fill lot", () => {
-    const planned = planHanoiPreview(city);
-    const walk = createPreviewWalk(planned);
+    const planned = planHanoiMap(city);
+    const walk = createHanoiMapWalk(planned);
     const fill = planned.buildings.find(({ id }) => id === 2391)!;
     const rear = planned.buildings.find(({ id }) => id === 493)!;
     const alley = planned.roads.find(({ id }) => id === 757)!;
@@ -91,8 +92,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("connects the Lê Lai alley to the northern path and a rear courtyard", () => {
-    const planned = planHanoiPreview(city);
-    const walk = createPreviewWalk(planned);
+    const planned = planHanoiMap(city);
+    const walk = createHanoiMapWalk(planned);
     const road = (id: number) => planned.roads.find((item) => item.id === id)!;
     const through = road(-23021);
     const east = road(-23022);
@@ -123,8 +124,8 @@ describe("Hanoi road surfaces", () => {
     { rearId: 322, parentId: -27090, fillIds: [] },
     { rearId: 314, parentId: -27090, fillIds: [] },
   ])("opens rear house $rearId while keeping access to the resized fill lots", ({ rearId, parentId, fillIds }) => {
-    const planned = planHanoiPreview(city);
-    const walk = createPreviewWalk(planned);
+    const planned = planHanoiMap(city);
+    const walk = createHanoiMapWalk(planned);
     const [door, tip] = hanoiAccess.rearFronts[rearId]!.approach;
     const branch = hanoiAccess.residentialLanes.find((line) => distanceToRoad(tip!, line) < 0.01)!;
     const parent = planned.roads.find(({ id }) => id === parentId)!;
@@ -144,7 +145,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("connects Ngõ 27 Cầu Gỗ through to the northern ring without a blocked alley", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     const alley = planned.roads.find(({ id }) => id === 770)!;
     const street = planned.roads.find(({ id }) => id === 627)!;
     const ring = planned.roads.find(({ id }) => id === -20001)!;
@@ -157,7 +158,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("opens the Hàng Thùng courtyard to the existing alley and two streets", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     const through = planned.roads.find(({ id }) => id === -26000)!;
     const branch = planned.roads.find(({ id }) => id === -26001)!;
     const oldAlley = planned.roads.find(({ id }) => id === -23011)!;
@@ -174,7 +175,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("keeps the new Lê Lai alley houses reachable and the alley open", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     const alley = planned.roads.find(({ id }) => id === -23016)!;
     const houses = planned.buildings.filter(({ id }) => id <= -25000 && id > -25008);
     const walk = createHanoiWalk(planned.buildings, planned.water, planned.plots, planned.bounds);
@@ -196,7 +197,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("connects the monument courtyard alley to both streets without crossing houses", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     expect(planned.roads.some(({ id }) => id === 749)).toBe(false);
     const alley = planned.roads.find(({ id }) => id === 748)!;
     expect(distanceToRoad(alley.line[0]!, planned.roads.find(({ id }) => id === 669)!.line)).toBeLessThan(0.2);
@@ -254,8 +255,18 @@ describe("Hanoi road surfaces", () => {
   );
 
   it("connects the four sides of the ring to the city streets", () => {
-    const planned = planHanoiPreview(city);
-    const ring = planned.roads.find(({ id }) => id === -20001)!;
+    const planned = planHanoiMap(city);
+    const perimeter = planHanoiPerimeter(city.bounds);
+    const ring = perimeter.road;
+    expect(planned.bounds).toEqual(perimeter.bounds);
+    expect(planned.roads).toContainEqual(ring);
+    const cityRoads = city.roads.map(perimeter.extendRoad);
+    for (const corner of ring.line.slice(0, -1)) {
+      expect(cityRoads.some((road) => !isPedestrianPath(road.kind) &&
+        road.line.some((point) => point.x === corner.x))).toBe(true);
+      expect(cityRoads.some((road) => !isPedestrianPath(road.kind) &&
+        road.line.some((point) => point.y === corner.y))).toBe(true);
+    }
     const walls = perimeterWalls(planned.bounds);
     const walk = createHanoiWalk(
       [...planned.buildings, ...walls.map(({ obstacle }) => obstacle)],
@@ -302,7 +313,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("opens Ngõ 7 Tràng Thi into the block and connects its side lane", () => {
-    const planned = planHanoiPreview(city);
+    const planned = planHanoiMap(city);
     const walk = createHanoiWalk(
       planned.buildings,
       planned.water,
@@ -331,8 +342,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("gives every retained infill house a walkable approach and opens the planned lanes", () => {
-    const planned = planHanoiPreview(city);
-    const walk = createPreviewWalk(planned);
+    const planned = planHanoiMap(city);
+    const walk = createHanoiMapWalk(planned);
     const newLanes = planned.roads.filter(({ id }) => id <= -21000 && id > -27000);
     expect(newLanes.length).toBeGreaterThan(20);
     const courtLanes = newLanes.filter(({ id }) => id <= -23000);
@@ -411,10 +422,10 @@ describe("Hanoi road surfaces", () => {
 
   it("implements approved Tràng Thi T1 layout (removed #1302, straightened -20005, 201 m² courtyard, L-row houses)", () => {
     // Thay thế các assertion tọa độ cũ (-150,227 / -176.7,240.3 / moved 1302) theo phương án T1 chủ dự án đã duyệt.
-    const map = planHanoiPreview(city);
+    const map = planHanoiMap(city);
     const court = map.roads.find(({ id }) => id === -20005)!;
     const spur = map.roads.find(({ id }) => id === -20006)!;
-    const walk = createPreviewWalk(map);
+    const walk = createHanoiMapWalk(map);
     const surface = indexHanoiStreets(map.roads);
     expect(court).toBeDefined();
     expect(spur).toBeDefined();
@@ -446,8 +457,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("implements approved North block B2 layout (kept -23015/-27026, protected #214/#212, elbow courtyard)", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const through = map.roads.find(({ id }) => id === -23015)!;
     const stub = map.roads.find(({ id }) => id === -27026)!;
     expect(through).toBeDefined();
@@ -478,8 +489,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("serves the Nhà Chung cluster while preserving the existing lots", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const road = (id: number) => map.roads.find((item) => item.id === id)!;
     const link = road(-23031);
     const innerLane = road(-21022);
@@ -506,8 +517,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("connects the reviewed doors in the Quang Trung and Hai Bà Trưng cluster", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const road = (id: number) => map.roads.find((item) => item.id === id)!;
     const link = road(-23032);
     expect(distanceToRoad(link.line[0]!, road(667).line)).toBeLessThan(0.07);
@@ -528,8 +539,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("shares the Tràng Tiền approaches between their rear doors", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const roads = new Map(map.roads.map((road) => [road.id, road]));
     const groups = [
       [-27134, 394],
@@ -579,8 +590,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("connects the Bà Triệu rear doors and retains access to the trimmed lots", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const road = (id: number) => map.roads.find((item) => item.id === id)!;
     const connections = [
       { houseId: 273, roadId: -27146, parent: -20001 },
@@ -616,22 +627,30 @@ describe("Hanoi road surfaces", () => {
     }
   });
 
-  it("keeps the west gate reachable from Hàng Trống outside the temple collider", () => {
-    const map = planHanoiPreview(city);
+  it("opens the street-facing gate and connects Hàng Trống to the Vua Lê monument", () => {
+    const map = planHanoiMap(city);
     const temple = map.buildings.find(({ id }) => id === 232);
     expect(temple).toEqual(city.buildings.find(({ id }) => id === 232));
-    const walk = createPreviewWalk(map);
+    const walk = createHanoiMapWalk(map);
     const { pathJoin, gate, landing } = NAM_HUONG_VISITOR_ENTRY;
     const path = map.roads.find(({ id }) => id === 411)!;
     expect(distanceToRoad(pathJoin, path.line)).toBeLessThan(0.07);
     expect(walk.clear(pathJoin, gate)).toBe(true);
     expect(walk.clear(gate, landing)).toBe(true);
-    expect(walk.walkable({ x: -22.33, y: -81.97 })).toBe(false);
+    expect(namHuongEntranceHeight(landing)).toBeCloseTo(0.31);
+    expect(namHuongEntranceHeight(pathJoin)).toBeUndefined();
+    expect(walk.walkable({ x: -15, y: -85 })).toBe(false);
+    const passage = map.roads.find(({ name }) => name === "Lối đi Đài Vua Lê")!;
+    expect(passage.line[0]).toEqual(pathJoin);
+    for (const [i, point] of passage.line.slice(1).entries()) {
+      expect(walk.clear(passage.line[i]!, point), `monument passage ${i}`).toBe(true);
+    }
+    expect(walk.route(pathJoin, passage.line.at(-1)!).length).toBeGreaterThan(1);
   });
 
   it("connects Ngõ 39 Tràng Tiền to the lab street network", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const alley = map.roads.find(({ id }) => id === -23023)!;
     const street = map.roads.find(({ id }) => id === 665)!;
     const ring = map.roads.find(({ id }) => id === -20001)!;
@@ -648,8 +667,8 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("restores the reviewed OSM links without leaving isolated alleys", () => {
-    const map = planHanoiPreview(city);
-    const walk = createPreviewWalk(map);
+    const map = planHanoiMap(city);
+    const walk = createHanoiMapWalk(map);
     const junctions = [
       [-23024, 671, 271],
       [-23025, -20001, 565],
@@ -679,7 +698,7 @@ describe("Hanoi road surfaces", () => {
   });
 
   it("opens both enclosed Lò Sũ blocks to the street network", () => {
-    const map = planHanoiPreview(city);
+    const map = planHanoiMap(city);
     const walk = createHanoiWalk(
       [...map.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
       map.water,

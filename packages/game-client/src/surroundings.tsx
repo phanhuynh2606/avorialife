@@ -117,10 +117,10 @@ function build() {
     }
   };
   hedge(-HW - 1.2, -HD - 1.2, HW + 1.2, -HD - 1.2);
-  // Bờ dâm bụt hông trái vòng qua khoảng sân Lán xe (z = 8,2..17,5, x = -28,8..-23,2) để mở lối ra ngõ
-  hedge(-HW - 1.2, -HD - 1.2, -HW - 1.2, 8.2);
-  hedge(-HW - 1.2, 8.2, -28.8, 8.2);
-  hedge(-28.8, 8.2, -28.8, HD - 0.5);
+  // Bờ dâm bụt hông trái vòng qua khoảng sân Lán xe (z = 6,5..17,5, x = -31,5..-23,2) để mở lối ra ngõ
+  hedge(-HW - 1.2, -HD - 1.2, -HW - 1.2, 6.5);
+  hedge(-HW - 1.2, 6.5, -31.5, 6.5);
+  hedge(-31.5, 6.5, -31.5, HD - 0.5);
   hedge(HW + 1.2, -HD - 1.2, HW + 1.2, HD - 0.5);
 
   /** Nhà cấp 4 hàng xóm: thân vôi vàng, mái ngói 2 mái. */
@@ -216,7 +216,7 @@ function build() {
       const nx = -HW - out;
       const nz = t * (HD + 4) - 4;
       // Không đặt nhà/cây hàng xóm đè lên sân Lán xe ngoài rào trái
-      if (nx <= -33 || nz <= 4 || nz >= 20) around(nx, nz);
+      if (nx <= -35 || nz <= 3 || nz >= 20) around(nx, nz);
     } else around(HW + out, t * (HD + 4) - 4);
   }
 
@@ -250,6 +250,9 @@ function build() {
     for (const y of [0.35, 0.8])
       rod("post", v(ax, y, zf + 0.05), v(bx, y, zf + 0.05), 0.02);
   };
+  // Tách PRNG riêng cho dãy lô bên kia ngõ để việc sửa bờ dâm bụt / cây quanh sân Lán xe không làm lệch cổng Ra Phố
+  let ls = 755372283;
+  const lr01 = () => (ls = (ls * 16807) % 2147483647) / 2147483647;
   for (let lot = -70; lot < 66;) {
     // Chừa sân gốc đa: lô nào chạm khoảng x của sân thì nhảy qua
     if (lot < BANYAN.x + 7 && lot + 11 > BANYAN.x - 7) {
@@ -257,11 +260,13 @@ function build() {
       continue;
     }
     const w = Math.min(
-      11 + r01() * 15,
+      11 + lr01() * 15,
       lot < BANYAN.x ? BANYAN.x - 7 - lot : 99,
     );
-    const gx = lot + 3 + r01() * (w - 6); // cổng lệch ngẫu nhiên trong lô
-    const kind = r01();
+    let gx = lot + 3 + lr01() * (w - 6); // cổng lệch ngẫu nhiên trong lô
+    // Lô chứa cổng Ra Phố luôn ghim đúng tâm CITY_GATE.x để khớp trụ đèn và luồng sáng
+    if (lot + 3 < CITY_GATE.x && lot + w - 3 > CITY_GATE.x) gx = CITY_GATE.x;
+    const kind = lr01();
     const raw =
       kind < 0.5
         ? (a: number, b: number) => hedge(a, zf, b, zf)
@@ -285,9 +290,9 @@ function build() {
       continue;
     }
     const gateColor = (["gate", "gateBlue", "gateRust"] as const)[
-      Math.floor(r01() * 3)
+      Math.floor(lr01() * 3)
     ]!;
-    const pillarH = 1.7 + r01() * 0.6;
+    const pillarH = 1.7 + lr01() * 0.6;
     // Trụ cổng: chân đế đá, thân vôi trắng, gờ + mũ ngói; cánh cổng sắt: khung, song dọc đầu nhọn, 3 thanh ngang
     for (const s2 of [-1, 1]) {
       const px = gx + s2 * 1.55;
@@ -315,7 +320,8 @@ function build() {
       );
       const hinge = gx + s2 * 1.3,
         leafW = 1.25;
-      const open = s2 * -(r01() * 0.9); // mỗi cánh hé một độ khác nhau, có cánh đóng hẳn
+      const randOpen = lr01();
+      const open = gx === CITY_GATE.x ? s2 * -0.85 : s2 * -(randOpen * 0.9); // cổng Ra Phố mở sẵn để đi qua mượt mà
       // Điểm cách bản lề u mét dọc cánh: cánh chạy về phía tâm cổng (-s2 theo x), xoay quanh trục đứng tại bản lề
       const L = (u: number): [number, number, number] => [
         hinge - s2 * Math.cos(open) * u,

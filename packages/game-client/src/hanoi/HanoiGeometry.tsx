@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
 import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { ALLEY_TINT, createDistrictSurfaceTextures, surfaceKindAt } from "./district-surfaces";
-import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed } from "./hanoi-houses";
+import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceTextures, surfaceUV } from "./hanoi-surfaces";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
 import { merge } from "./geo-utils";
@@ -160,9 +160,10 @@ function wallContactGeometry(houses: readonly Polygon[]) {
         [b.x + nx * W, b.y + ny * W, 0],
         [a.x + nx * W, a.y + ny * W, 0],
       ] as const;
+      const heights = quad.map(([x, z]) => hanoiFootHeight({ x, y: z }) + CONTACT.lift);
       for (const k of [0, 1, 2, 0, 2, 3]) {
         const [x, z, al] = quad[k]!;
-        pos.push(x, hanoiFootHeight({ x, y: z }) + CONTACT.lift, z);
+        pos.push(x, heights[k]!, z);
         col.push(0, 0, 0, al);
       }
     }
@@ -257,11 +258,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
   // khối đùn + tô màu: mái/đáy theo màu mái, tường tối dần sát đất (AO giả 28%) để nhà "đứng" xuống mặt đường
   // Tường bị khối OSM khác đè trùng (2 đa giác chung cạnh) không vẽ cửa sổ: 2 mặt trùng z-fight,
   // mỗi mặt một kiểu ô sáng/tối → lấm tấm và nháy khi camera chạy
-  const boxes = visibleBuildings.map((h) => {
-    const xs = h.outline.map((p) => p.x),
-      ys = h.outline.map((p) => p.y);
-    return { h, x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1 };
-  });
+  const neighborsAt = indexFacadeNeighbors(visibleBuildings);
   const coveredCache = new Map<string, boolean>();
   const covered = (poly: Polygon, e: number, from: number, to: number) => {
     const k = `${poly.id}:${e}:${from}:${to}`;
@@ -269,10 +266,8 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     if (v === undefined) {
       const a = poly.outline[e]!,
         b = poly.outline[e + 1]!;
-      const near = boxes
-        .filter((o) => o.x1 >= Math.min(a.x, b.x) && o.x0 <= Math.max(a.x, b.x) && o.y1 >= Math.min(a.y, b.y) && o.y0 <= Math.max(a.y, b.y)
-          && (o.h.minHeight || -0.12) <= from && styles.get(o.h.id)!.height >= to && !isOpenShop(o.h))
-        .map((o) => o.h);
+      const near = neighborsAt(a, b, 1)
+        .filter((house) => (house.minHeight || -0.12) <= from && styles.get(house.id)!.height >= to && !isOpenShop(house));
       v = !facadeIsExposed(poly, e, near, 0.3, true);
       coveredCache.set(k, v);
     }
@@ -351,7 +346,9 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     for (const r of rings) {
       const c = r.reduce((t, p) => ({ x: t.x + p.x / r.length, y: t.y + p.y / r.length }), { x: 0, y: 0 });
       const f = surfaceKindAt(c)[pick];
-      groups.set(f, [...(groups.get(f) ?? []), r]);
+      let group = groups.get(f);
+      if (!group) groups.set(f, (group = []));
+      group.push(r);
     }
     return [...groups].map(([finish, list]) => {
       const g = flatMesh(list, y);
@@ -507,6 +504,11 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     alleys: alleyMesh,
     curbs: curbMesh,
     courts: courtsMesh,
+    pavedCourts: map.pavedCourts?.length
+      ? new THREE.ShapeGeometry(map.pavedCourts.map((area, id) => polygon({ ...area, id })))
+        .rotateX(-Math.PI / 2)
+        .translate(0, (HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2, 0)
+      : undefined,
     embankment: embankmentMesh,
     frontages: facades.solid,
     contact,
@@ -597,7 +599,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
 }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const meshes = useMemo(() => {
-    const built = buildHanoiMeshes(map, labDetail !== undefined);
+    const built = buildHanoiMeshes(map, labDetail === "overview");
     if (built.grass) surfaceUV(built.grass);
     return built;
   }, [map, labDetail]);
@@ -659,6 +661,11 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       <mesh geometry={meshes.courts} receiveShadow>
         <meshStandardMaterial {...surfaces.court} roughness={1} />
       </mesh>
+      {meshes.pavedCourts && (
+        <mesh geometry={meshes.pavedCourts} receiveShadow>
+          <meshStandardMaterial color="#baab95" roughness={1} />
+        </mesh>
+      )}
       <mesh geometry={meshes.footpaths} receiveShadow>
         <meshStandardMaterial {...surfaces.paving} roughness={1} />
       </mesh>

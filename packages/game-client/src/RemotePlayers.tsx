@@ -9,7 +9,7 @@ import { CHARACTERS_CONFIG, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avor
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
-import { Character, SAMPLE_LOOKS } from "./character";
+import { SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { VehicleMesh, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
@@ -74,7 +74,6 @@ const RemoteAvatar = memo(function RemoteAvatar({
       plate.material.map?.dispose();
       plate.material.dispose();
     });
-  const look = lookOf(r.playerId);
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
@@ -103,17 +102,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
         position-z={remoteSeat?.z ?? 0}
         visible={remoteSeat ? remoteSeat.visible : true}
       >
-        {/* cùng mẫu Avatar với nhân vật của mình; tải GLB xong mới thay hình thủ tục */}
-        <Suspense
-          fallback={
-            <Character
-              appearance={look.appearance}
-              outfit={look.outfit}
-              action={riding || seated ? "sit" : moving ? running ? "run" : "walk" : emote === "wave" ? "wave" : "idle"}
-              speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
-            />
-          }
-        >
+        <Suspense fallback={null}>
           {/* server chưa gửi ngoại hình thì hiện nhân vật mặc định */}
           <PresetAvatar
             preset={r.look?.preset}

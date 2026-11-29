@@ -839,7 +839,7 @@ def hide_overlaps(d, buildings):
 def fill_existing(map_ts, reserved_path, osm_path, revise_from=None, trim_only=False):
     """Chạy riêng bước lấp lên hanoi-map.ts có sẵn, dùng footprint OSM gốc làm mật độ."""
     s = open(map_ts, encoding="utf-8").read()
-    key = "export const HANOI_MAP: HanoiMap = "
+    key = "export const HANOI_BASE_MAP: HanoiMap = "
     i = s.index(key) + len(key)
     # dữ liệu nằm trong JSON.parse("…") — chuỗi JSON lồng trong chuỗi
     lit, end = json.JSONDecoder().raw_decode(s[i + len(PREFIX):])
@@ -847,7 +847,7 @@ def fill_existing(map_ts, reserved_path, osm_path, revise_from=None, trim_only=F
     d = json.loads(lit)
     if revise_from:
         with open(revise_from, encoding="utf-8-sig") as baseline:
-            previous = baseline.read().split(key + PREFIX, 1)[1]
+            previous = baseline.read().replace("export const HANOI_MAP: HanoiMap = ", key).split(key + PREFIX, 1)[1]
             d = revise_existing_alleys(json.loads(json.JSONDecoder().raw_decode(previous)[0]), reserved_path, osm_path, trim_only)
         body = json.dumps(json.dumps(d, ensure_ascii=False, separators=(",", ":")), ensure_ascii=False)
         open(map_ts, "w", encoding="utf-8").write(s[:i] + PREFIX + body + s[i + end:])

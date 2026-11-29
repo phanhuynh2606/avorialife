@@ -2,56 +2,44 @@ import { useDispose } from "../hooks/use-dispose";
 import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
+import { HanoiModels } from "./HanoiModels";
 import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
 import { HanoiFlags } from "./street-flags";
 import { SidewalkLife } from "./sidewalk-life";
-import { HANOI_MODELS } from "@avoria/assets-manifest";
-import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
 import {
-  LANDMARK_BUILDERS,
-  TRANG_TIEN_PLAZA,
-} from "./landmarks";
-import { EXTRA_LANDMARKS } from "./landmarks-extended";
+  HanoiLandmarks,
+  LANDMARK_MOUNT_R,
+  LANDMARK_SHADOW_R,
+} from "./HanoiLandmarks";
 import { HanoiSigns } from "./HanoiSigns";
 import { ChunkedMesh } from "./ChunkedMesh";
 import * as THREE from "three/webgpu";
 import {
   CONVENIENCE_STORES,
-  CHO_TROI_LOT_ID,
   COURT_DEPTH,
   COURT_PLANTERS,
   COURT_WIDTH,
   GATE_Z,
   HANOI_GATES,
   HANOI_MAP,
-  HANOI_OFFSET,
   HANOI_SERVICES,
-  NHA_VAN_HOA_LOT_ID,
   SERVICE_BUILDINGS,
   HANOI_STALLS,
   HANOI_SURFACE,
-  NGOC_SON,
   PARK_TREES,
-  QUAN_AN_VAT_FRAME,
-  TIEM_MAY_LOT_ID,
-  VAN_PHONG_PHUONG_LOT_ID,
   hanoiSurfaceAt,
-  serviceBuildingFrame,
   STALL_Z,
-  THE_HUC,
   TURTLE_TOWER,
-  THAP_BUT,
   FUEL_STATIONS,
-  WORLD_CONFIG,
   planWalkingStreetBarriers,
   walkingStreetOpen,
   courtPoint,
@@ -321,30 +309,6 @@ const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = merge
   },
 ]);
 
-const CITY_PROPS: {
-  name: keyof typeof HANOI_MODELS;
-  position: [number, number, number];
-  size: number;
-  rotationY?: number;
-}[] = [
-  // Chợ Trời Hoa Sữa: 3 sạp hoa quả đặt bám theo lô cho_troi
-  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0] - 3.5, HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 2.8], size: 2.35 },
-  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0], HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 3.6], size: 2.35 },
-  { name: "sap_hoa_qua", position: [serviceLots.cho_troi[0] + 3.5, HANOI_SURFACE.greenery, serviceLots.cho_troi[1] - 2.8], size: 2.35 },
-  // Sạp trái cây đặt ngay cạnh Tiệm Tiện Lợi Cô Mai
-  { name: "sap_hoa_qua", position: [serviceLots.tiem_tien_loi[0] + 3.4, HANOI_SURFACE.footway, serviceLots.tiem_tien_loi[1] + 0.2], size: 2.05 },
-  // Xe nước mía bên Quán Trà Đá Bà Tư & Quán Ăn Vặt
-  { name: "xe_mia", position: [serviceLots.tra_da_ba_tu[0] + 3.2, HANOI_SURFACE.footway, serviceLots.tra_da_ba_tu[1] - 0.3], size: 1.75 },
-  { name: "xe_mia", position: [serviceLots.quan_an_vat[0] - 2.5, HANOI_SURFACE.greenery, serviceLots.quan_an_vat[1] - 1.0], size: 1.75 },
-  // Ghế đá công viên, quảng trường & vỉa hè phố Hàng Trống
-  { name: "ghe_da", position: [serviceLots.cong_vien[0] - 4, HANOI_SURFACE.footway, serviceLots.cong_vien[1] - 3], size: 1.65, rotationY: 0.4 },
-  { name: "ghe_da", position: [serviceLots.cong_vien[0] + 4, HANOI_SURFACE.footway, serviceLots.cong_vien[1] - 3], size: 1.65, rotationY: -0.4 },
-  { name: "ghe_da", position: [serviceLots.quang_truong[0] - 5, HANOI_SURFACE.greenery, serviceLots.quang_truong[1] - 4], size: 1.65, rotationY: 0.5 },
-  { name: "ghe_da", position: [serviceLots.quang_truong[0] + 5, HANOI_SURFACE.greenery, serviceLots.quang_truong[1] - 4], size: 1.65, rotationY: -0.5 },
-  { name: "ghe_da", position: [-120.2, HANOI_SURFACE.footway, 122.2], size: 1.65, rotationY: 0 },
-  { name: "ghe_da", position: [-96.5, HANOI_SURFACE.greenery, 121.5], size: 1.65, rotationY: Math.PI },
-];
-
 function buildDetails() {
   const parts: THREE.BufferGeometry[] = [];
   const matrix = new THREE.Matrix4();
@@ -522,49 +486,6 @@ function buildDetails() {
       box(x, 0.34, z + offset, 0.39, 0.47, 0.11, "#625f55");
   }
 
-  // Rào chắn vàng-đen tại các giao điểm đường với ranh giới đi bộ của bản đồ (báo rõ hết khu vực).
-  const minX = -HANOI_OFFSET.x;
-  const maxX = WORLD_CONFIG.width - HANOI_OFFSET.x;
-  const minZ = -HANOI_OFFSET.y;
-  const maxZ = WORLD_CONFIG.height - HANOI_OFFSET.y;
-  const placedBarriers: [number, number][] = [];
-  const addBarrier = (x: number, z: number, yaw: number, w: number) => {
-    if (placedBarriers.some(([px, pz]) => Math.hypot(px - x, pz - z) < 5)) return;
-    placedBarriers.push([x, z]);
-    matrix.makeRotationY(yaw).setPosition(x, 0, z);
-    const span = Math.min(8, Math.max(2.6, w));
-    const stripes = Math.max(3, Math.round(span / 0.6));
-    const sw = span / stripes;
-    for (let i = 0; i < stripes; i++) {
-      box(-span / 2 + (i + 0.5) * sw, 0.92, 0, sw - 0.01, 0.24, 0.08, i % 2 ? "#252629" : "#e6b82e");
-    }
-    for (const px of [-span / 2 + 0.25, span / 2 - 0.25]) {
-      box(px, 0.52, 0, 0.1, 1.04, 0.12, "#4a4e54");
-      box(px, 0.08, 0, 0.26, 0.12, 0.42, "#3a3d42");
-    }
-  };
-  for (const road of HANOI_MAP.roads) {
-    const w = roadWidth(road.kind);
-    for (let i = 1; i < road.line.length; i++) {
-      const a = road.line[i - 1]!;
-      const b = road.line[i]!;
-      const edges: [number, number, number][] = [
-        [minX, a.x, b.x],
-        [maxX, a.x, b.x],
-        [minZ, a.y, b.y],
-        [maxZ, a.y, b.y],
-      ];
-      edges.forEach(([bound, v0, v1], idx) => {
-        if ((v0 - bound) * (v1 - bound) > 0 || v0 === v1) return;
-        const t = (bound - v0) / (v1 - v0);
-        const ix = a.x + (b.x - a.x) * t;
-        const iz = a.y + (b.y - a.y) * t;
-        if (ix < minX - 1 || ix > maxX + 1 || iz < minZ - 1 || iz > maxZ + 1) return;
-        const yaw = idx < 2 ? Math.PI / 2 : 0;
-        addBarrier(ix, iz, yaw, w);
-      });
-    }
-  }
 
   matrix.makeTranslation(TURTLE_TOWER.x, 0, TURTLE_TOWER.y);
   add(
@@ -622,61 +543,6 @@ function Sign({
   ));
 }
 
-interface LandmarkProps {
-  name: keyof typeof HANOI_MODELS;
-  position: [number, number, number];
-  size: [number, number, number] | number;
-  rotationY?: number;
-  sourceRotationX?: number;
-  groundNode?: string;
-}
-
-function Landmark({
-  name,
-  position,
-  size,
-  rotationY = 0,
-  sourceRotationX = 0,
-  groundNode,
-}: LandmarkProps) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
-  const model = useMemo(() => {
-    const clone = scene.clone(true);
-    clone.rotateX(sourceRotationX);
-    clone.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.userData.camBlock = true;
-    });
-    return clone;
-  }, [scene, sourceRotationX]);
-  const bounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
-  const ground = useMemo(() => {
-    const node = groundNode ? model.getObjectByName(groundNode) : model;
-    return new THREE.Box3().setFromObject(node ?? model).min.y;
-  }, [model, groundNode]);
-  const dimensions = bounds.getSize(new THREE.Vector3());
-  const center = bounds.getCenter(new THREE.Vector3());
-  const scale: [number, number, number] =
-    typeof size === "number"
-      ? [
-          size / Math.max(dimensions.x, 1e-4),
-          size / Math.max(dimensions.x, 1e-4),
-          size / Math.max(dimensions.x, 1e-4),
-        ]
-      : [size[0] / dimensions.x, size[1] / dimensions.y, size[2] / dimensions.z];
-  return (
-    <group name={`hanoi:${name}`} position={position} rotation-y={rotationY}>
-      <group scale={scale}>
-        <group position={[-center.x, -ground, -center.z]}>
-          <primitive object={model} dispose={null} />
-        </group>
-      </group>
-    </group>
-  );
-}
-
-const BRIDGE_DX = THE_HUC.shore.x - THE_HUC.island.x;
-const BRIDGE_DZ = THE_HUC.shore.y - THE_HUC.island.y;
-
 function NearbyStreetTrees() {
   const group = useRef<THREE.Group>(null);
   const groups = useMemo(() => [{ kind: "sau" as const, instances: STREET_TREES }, ...DECOR_TREES], []);
@@ -688,16 +554,21 @@ function NearbyStreetTrees() {
     group.current.worldToLocal(camera.getWorldPosition(cameraLocal));
     if (lastCamera.distanceToSquared(cameraLocal) < 6 ** 2) return;
     lastCamera.copy(cameraLocal);
-    setVisible(groups.map(({ kind, instances }) => ({
-      kind,
-      instances: instances.filter(({ position: [x, y, z] }) =>
-        (x - cameraLocal.x) ** 2 + (y - cameraLocal.y) ** 2 + (z - cameraLocal.z) ** 2 < 250 ** 2),
-    })));
+    const next = groups.map(({ kind, instances }, i) => {
+      const nearby = instances.filter(({ position: [x, y, z] }) =>
+        (x - cameraLocal.x) ** 2 + (y - cameraLocal.y) ** 2 + (z - cameraLocal.z) ** 2 < 250 ** 2);
+      const previous = visible[i];
+      // Giữ nguyên buffer của loài cây có cùng danh sách sau khi camera di chuyển.
+      if (previous && previous.instances.length === nearby.length &&
+          nearby.every((tree, index) => tree === previous.instances[index])) return previous;
+      return { kind, instances: nearby };
+    });
+    if (next.some((group, i) => group !== visible[i])) setVisible(next);
   });
   return (
     <group ref={group} name="trees" userData={{ hanoiLayer: "trees" }}>
       {visible.map(({ kind, instances }, i) =>
-        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} />,
+        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} capacity={groups[i]!.instances.length} />,
       )}
     </group>
   );
@@ -741,67 +612,26 @@ export const HanoiDetails = memo(function HanoiDetails({
         />
       ))}
       </group>
+      {/* Dựng các lớp này ngay để Report chuẩn bị shader cùng cảnh nền. */}
+      <group name="street life" userData={{ hanoiLayer: "street life" }}>
+        <HanoiStreetLife night={night} lampLights={lampLights} />
+      </group>
+      <HanoiPropsLayer />
+      <HanoiLandmarks
+        night={night}
+        mountRange={landmarkRange}
+        shadowRange={landmarkShadow}
+      />
+      <ServiceBuildings />
+      <GameHall />
+      <HanoiSigns night={night} hideNamHuongPlaque />
+      <HanoiFlags night={night > 0.5} />
+      <SidewalkLife />
+      <WalkingStreetBarriers />
       <Suspense fallback={null}>
         <NearbyStreetTrees />
-        {CITY_PROPS.map((prop, index) => (
-          <Landmark
-            key={`${prop.name}-${index}`}
-            name={prop.name}
-            position={prop.position}
-            size={prop.size}
-            rotationY={prop.rotationY}
-          />
-        ))}
-        <group name="street life" userData={{ hanoiLayer: "street life" }}>
-          <HanoiStreetLife night={night} lampLights={lampLights} />
-        </group>
-        <HanoiPropsLayer />
-        <HanoiLandmarks
-          night={night}
-          mountRange={landmarkRange}
-          shadowRange={landmarkShadow}
-        />
-        <PolyforkCityAccents />
-        <ServiceBuildings />
-        <GameHall />
-        <HanoiSigns night={night} />
-        <HanoiFlags night={night > 0.5} />
-        <SidewalkLife />
-        <WalkingStreetBarriers />
-        <Landmark
-          name="thap_rua"
-          position={[TURTLE_TOWER.x, 0.33, TURTLE_TOWER.y]}
-          size={[5.7, 6.5, 6.7]}
-        />
-        <Landmark
-          name="den_ngoc_son"
-          position={[NGOC_SON.x, 0.055, NGOC_SON.y]}
-          size={[19, 6.2, 19.2]}
-        />
-        <Landmark
-          name="dinh_tran_ba"
-          position={[148.3, 0.055, -249.4]}
-          size={[8.4, 6.4, 8.3]}
-        />
-        <Landmark
-          name="dac_nguyet_lau"
-          position={[160.3, 0.055, -282.65]}
-          size={[8.5, 7, 4.8]}
-          rotationY={Math.PI / 2}
-        />
-        <Landmark
-          name="cau_the_huc"
-          position={[
-            (THE_HUC.island.x + THE_HUC.shore.x) / 2,
-            0.055,
-            (THE_HUC.island.y + THE_HUC.shore.y) / 2,
-          ]}
-          size={[Math.hypot(BRIDGE_DX, BRIDGE_DZ), 5.394, 6.8]}
-          rotationY={-Math.atan2(BRIDGE_DZ, BRIDGE_DX)}
-          sourceRotationX={-Math.PI / 2}
-          groundNode="deck_geometry"
-        />
       </Suspense>
+      <HanoiModels />
       {HANOI_GATES.map((gate) => (
         <group
           key={gate.id}
@@ -891,499 +721,5 @@ const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
     <mesh geometry={geometry} castShadow>
       <meshStandardMaterial vertexColors roughness={0.7} />
     </mesh>
-  );
-});
-
-/** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
-const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
-  name,
-  position,
-  rotationY,
-  night = 0,
-  castShadow = true,
-}: {
-  name: keyof typeof HANOI_MODELS;
-  position: [number, number, number];
-  rotationY: number;
-  night?: number;
-  castShadow?: boolean;
-}) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
-  const { model, meshes, emissives } = useMemo(() => {
-    const clone = scene.clone(true);
-    const meshList: THREE.Mesh[] = [];
-    const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
-    const clonedMats = new Map<THREE.Material, THREE.Material>();
-    clone.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.castShadow = castShadow;
-      o.receiveShadow = true;
-      o.userData.camBlock = true;
-      meshList.push(o);
-      const src = o.material;
-      if (src instanceof THREE.MeshStandardMaterial && src.emissiveIntensity > 0) {
-        let copy = clonedMats.get(src) as THREE.MeshStandardMaterial | undefined;
-        if (!copy) {
-          copy = src.clone();
-          clonedMats.set(src, copy);
-          list.push({ mat: copy, base: src.emissiveIntensity });
-        }
-        o.material = copy;
-      }
-    });
-    return { model: clone, meshes: meshList, emissives: list };
-  }, [scene]);
-
-  useDispose(emissives, (list) => list.forEach(({ mat }) => mat.dispose()));
-
-  useEffect(() => {
-    for (const m of meshes) m.castShadow = castShadow;
-  }, [meshes, castShadow]);
-
-  useEffect(() => {
-    const boost = 1 + night * 2.2;
-    for (const { mat, base } of emissives) mat.emissiveIntensity = base * boost;
-  }, [emissives, night]);
-
-  return (
-    <primitive
-      name={`hanoi:${name}`}
-      object={model}
-      position={position}
-      rotation-y={rotationY}
-      dispose={null}
-    />
-  );
-});
-
-const LANDMARK_MOUNT_R = 250;
-const LANDMARK_HYSTERESIS = 35;
-const LANDMARK_SHADOW_R = 120;
-const LANDMARK_OVERVIEW_Y = 160;
-
-interface MeterLandmarkEntry {
-  name: keyof typeof HANOI_MODELS;
-  position: [number, number, number];
-  rotationY: number;
-}
-
-const GLB_LANDMARK_IDS = new Set([
-  "buu_dien",
-  "trang_tien_plaza",
-  "nha_tho_lon",
-  "bac_bo_phu",
-  "nha_bat_giac",
-  "mua_roi",
-  "den_ba_kieu",
-  "trien_lam_trang_tien",
-  "apricot_hotel",
-  "rap_cong_nhan",
-  "dinh_nam_huong",
-  "tuong_duc_me",
-  "dai_vua_le",
-  "cam_tu_quan",
-  "kem_trang_tien",
-  "bao_ha_noi_moi",
-  "cot_moc_km0",
-  "dong_kinh_nghia_thuc",
-]);
-
-/** Các công trình biểu tượng & tượng đài GLB (21 mục, lazy-mount & shadow theo mức đồ họa) + công trình dựng code còn lại. */
-const HanoiLandmarks = memo(function HanoiLandmarks({
-  night = 0,
-  mountRange = LANDMARK_MOUNT_R,
-  shadowRange = LANDMARK_SHADOW_R,
-}: {
-  night?: number;
-  mountRange?: number;
-  shadowRange?: number;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const cameraLocal = useMemo(() => new THREE.Vector3(), []);
-  const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
-  // Đổi mức đồ họa Thấp/Trung/Cao buộc cập nhật lại bán kính mount & shadow ngay frame kế tiếp
-  useEffect(() => {
-    lastCamera.x = Infinity;
-  }, [lastCamera, mountRange, shadowRange]);
-
-  const glbEntries = useMemo<MeterLandmarkEntry[]>(() => {
-    const mapLandmarks = HANOI_MAP.landmarks ?? [];
-    const byMap = (id: string) => mapLandmarks.find((l) => l.id === id);
-    const byExtra = (id: string) => EXTRA_LANDMARKS.find((l) => l.id === id);
-    const out: MeterLandmarkEntry[] = [
-      {
-        name: "trang_tien_plaza",
-        position: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y],
-        rotationY: TRANG_TIEN_PLAZA.rotY,
-      },
-      {
-        name: "thap_hoa_phong",
-        position: [240, HANOI_SURFACE.greenery, 213],
-        rotationY: 0.15,
-      },
-      {
-        name: "tuong_dai_ly_thai_to",
-        position: [364, HANOI_SURFACE.greenery, 85],
-        rotationY: -Math.PI / 2,
-      },
-      {
-        name: "thap_but",
-        position: [THAP_BUT.tower.x, HANOI_SURFACE.footway, THAP_BUT.tower.y],
-        rotationY: THAP_BUT.rotY,
-      },
-    ];
-    const buuDien = byMap("buu_dien");
-    if (buuDien) {
-      // Bưu điện Hà Nội trong OSM bị lệch +13° so với tim phố Đinh Tiên Hoàng (-97.12°)
-      out.push({
-        name: "buu_dien_ha_noi",
-        position: [buuDien.x, HANOI_SURFACE.ground, buuDien.y],
-        rotationY: (-97.12 * Math.PI) / 180,
-      });
-    }
-    for (const [id, name] of [
-      ["nha_tho_lon", "nha_tho_lon"],
-      ["mua_roi", "mua_roi_thang_long"],
-    ] as const) {
-      const l = byMap(id);
-      if (l) out.push({ name, position: [l.x, HANOI_SURFACE.ground, l.y], rotationY: (l.angle * Math.PI) / 180 });
-    }
-    for (const id of [
-      "bac_bo_phu",
-      "nha_bat_giac",
-      "den_ba_kieu",
-      "trien_lam_trang_tien",
-      "apricot_hotel",
-      "rap_cong_nhan",
-      "dinh_nam_huong",
-      "tuong_duc_me",
-      "dai_vua_le",
-      "cam_tu_quan",
-      "kem_trang_tien",
-      "bao_ha_noi_moi",
-      "cot_moc_km0",
-      "dong_kinh_nghia_thuc",
-    ] as const) {
-      const l = byExtra(id);
-      if (l) out.push({ name: id, position: [l.x, HANOI_SURFACE[l.surface], l.y], rotationY: l.rotY });
-    }
-    // 4 nhà NPC / dịch vụ thay thế trực tiếp lô OSM mặt phố (tâm hộp bao theo trục mặt tiền)
-    for (const [lotId, name] of [
-      [TIEM_MAY_LOT_ID, "npc_tiem_may"],
-      [CHO_TROI_LOT_ID, "npc_cho_troi"],
-      [NHA_VAN_HOA_LOT_ID, "npc_nha_van_hoa"],
-      [VAN_PHONG_PHUONG_LOT_ID, "npc_van_phong_phuong"],
-    ] as const) {
-      const b = HANOI_MAP.buildings.find((h) => h.id === lotId);
-      if (!b || b.front === undefined) continue;
-      const pts = b.outline;
-      const n = pts.length - (pts[0]!.x === pts[pts.length - 1]!.x && pts[0]!.y === pts[pts.length - 1]!.y ? 1 : 0);
-      const a = pts[b.front]!, c = pts[b.front + 1]!;
-      const flen = Math.hypot(c.x - a.x, c.y - a.y) || 1;
-      const ux = (c.x - a.x) / flen, uy = (c.y - a.y) / flen;
-      const nx = (c.y - a.y) / flen, ny = -(c.x - a.x) / flen;
-      const fx = (a.x + c.x) / 2, fy = (a.y + c.y) / 2;
-      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const u = (pts[i]!.x - fx) * ux + (pts[i]!.y - fy) * uy;
-        const v = (pts[i]!.x - fx) * nx + (pts[i]!.y - fy) * ny;
-        if (u < minU) minU = u; if (u > maxU) maxU = u;
-        if (v < minV) minV = v; if (v > maxV) maxV = v;
-      }
-      const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
-      out.push({
-        name,
-        position: [fx + cu * ux + cv * nx, HANOI_SURFACE.ground, fy + cu * uy + cv * ny],
-        rotationY: Math.atan2(nx, ny),
-      });
-    }
-    // 4 công trình dịch vụ dùng GLB PBR đồng bộ khung va chạm SERVICE_BUILDINGS
-    for (const [code, name] of [
-      ["tra_da_ba_tu", "npc_tra_da_ba_tu"],
-      ["thu_y", "npc_thu_y"],
-      ["khu_cau_ca", "npc_khu_cau_ca"],
-      ["ben_tau", "npc_ben_tau"],
-    ] as const) {
-      const sb = SERVICE_BUILDINGS.find((b) => b.code === code);
-      if (!sb) continue;
-      const f = serviceBuildingFrame(sb);
-      const rad = (sb.deg * Math.PI) / 180;
-      out.push({
-        name,
-        position: [f.front.x - Math.sin(rad) * (sb.d / 2), HANOI_SURFACE[sb.base], f.front.y - Math.cos(rad) * (sb.d / 2)],
-        rotationY: f.yaw,
-      });
-    }
-    // Quán Ăn Vặt Dì Út tựa tường tại QUAN_AN_VAT_FRAME (+Z hướng ra phố)
-    const diUtRad = (QUAN_AN_VAT_FRAME.deg * Math.PI) / 180;
-    out.push({
-      name: "npc_quan_an_vat",
-      position: [QUAN_AN_VAT_FRAME.x + Math.sin(diUtRad) * 1.5, HANOI_SURFACE.sidewalk, QUAN_AN_VAT_FRAME.y + Math.cos(diUtRad) * 1.5],
-      rotationY: diUtRad,
-    });
-    return out;
-  }, []);
-
-  // Theo dõi các công trình nằm trong bán kính 250 m (hysteresis 285 m) để tránh tải/đổ bóng cả 16 GLB cùng lúc
-  const [visibleGlbs, setVisibleGlbs] = useState<{ entry: MeterLandmarkEntry; shadow: boolean }[]>([]);
-  const mountedRef = useRef(new Set<string>());
-
-  useFrame(({ camera }) => {
-    if (!groupRef.current) return;
-    groupRef.current.worldToLocal(camera.getWorldPosition(cameraLocal));
-    if (lastCamera.distanceToSquared(cameraLocal) < 8 ** 2) return;
-    lastCamera.copy(cameraLocal);
-
-    const overview = cameraLocal.y > LANDMARK_OVERVIEW_Y;
-    const next: { entry: MeterLandmarkEntry; shadow: boolean }[] = [];
-    const nextMounted = new Set<string>();
-    for (const entry of glbEntries) {
-      if (overview) {
-        next.push({ entry, shadow: false });
-        nextMounted.add(entry.name);
-        continue;
-      }
-      const dx = entry.position[0] - cameraLocal.x;
-      const dz = entry.position[2] - cameraLocal.z;
-      const dSq = dx * dx + dz * dz;
-      const wasMounted = mountedRef.current.has(entry.name);
-      const limit = wasMounted ? mountRange + LANDMARK_HYSTERESIS : mountRange;
-      if (dSq <= limit * limit) {
-        next.push({ entry, shadow: shadowRange > 0 && dSq <= shadowRange * shadowRange });
-        nextMounted.add(entry.name);
-      }
-    }
-    mountedRef.current = nextMounted;
-    setVisibleGlbs((prev) => {
-      if (
-        prev.length === next.length &&
-        prev.every((p, i) => p.entry.name === next[i]!.entry.name && p.shadow === next[i]!.shadow)
-      ) {
-        return prev;
-      }
-      return next;
-    });
-  });
-
-  const items = useMemo(
-    () => [
-      ...(HANOI_MAP.landmarks ?? [])
-        .filter((l) => LANDMARK_BUILDERS[l.id] && !GLB_LANDMARK_IDS.has(l.id))
-        .map((l) => ({
-          id: l.id,
-          pos: [l.x, HANOI_SURFACE.ground, l.y] as [number, number, number],
-          rotY: (l.angle * Math.PI) / 180,
-          geometry: LANDMARK_BUILDERS[l.id]!(l.w, l.d),
-        })),
-      // Các công trình trọng điểm quanh vòng 360° Hồ Gươm (Đợt 1 + 2 + 3, bỏ qua mục đã có GLB)
-      ...EXTRA_LANDMARKS.filter((l) => !GLB_LANDMARK_IDS.has(l.id)).map((l) => ({
-        id: l.id,
-        pos: [l.x, HANOI_SURFACE[l.surface], l.y] as [number, number, number],
-        rotY: l.rotY,
-        geometry: l.build(),
-      })),
-    ],
-    [],
-  );
-  useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
-  return (
-    <group ref={groupRef} name="hanoi-landmarks">
-      {visibleGlbs.map(({ entry, shadow }) => (
-        <Suspense key={entry.name} fallback={null}>
-          <MeterLandmarkGlb
-            name={entry.name}
-            position={entry.position}
-            rotationY={entry.rotationY}
-            night={night}
-            castShadow={shadow}
-          />
-        </Suspense>
-      ))}
-      {items.map(({ id, pos, rotY, geometry }) => (
-        <mesh
-          key={id}
-          geometry={geometry}
-          position={pos}
-          rotation-y={rotY}
-          castShadow
-          receiveShadow
-          userData={{ camBlock: true }}
-        >
-          <meshStandardMaterial vertexColors roughness={0.85} />
-        </mesh>
-      ))}
-    </group>
-  );
-});
-
-type PolyforkPose = readonly [x: number, y: number, z: number, rotY: number];
-
-interface PolyforkPart {
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material | THREE.Material[];
-  localMatrix: THREE.Matrix4;
-}
-
-/** Vẽ hàng loạt bản sao 1 model Polyfork bằng InstancedMesh (1 draw call / mesh part), bật MeshoptDecoder nội bộ. */
-const InstancedPolyfork = memo(function InstancedPolyfork({
-  url,
-  instances,
-  hideNodes,
-}: {
-  url: string;
-  instances: readonly PolyforkPose[];
-  hideNodes?: readonly string[];
-}) {
-  const { scene } = useGLTF(url, false, true);
-  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const parts = useMemo<PolyforkPart[]>(() => {
-    scene.updateMatrixWorld(true);
-    const rootInv = scene.matrixWorld.clone().invert();
-    const skip = hideNodes ? new Set(hideNodes) : null;
-    const isHidden = (obj: THREE.Object3D): boolean => {
-      if (!skip) return false;
-      for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
-        if (skip.has(cur.name)) return true;
-      }
-      return false;
-    };
-    const out: PolyforkPart[] = [];
-    scene.traverse((o) => {
-      if (o instanceof THREE.Mesh && !isHidden(o)) {
-        out.push({
-          geometry: o.geometry,
-          material: o.material,
-          localMatrix: rootInv.clone().multiply(o.matrixWorld),
-        });
-      }
-    });
-    return out;
-  }, [scene, hideNodes]);
-
-  useLayoutEffect(() => {
-    const world = new THREE.Matrix4();
-    const pose = new THREE.Matrix4();
-    const quat = new THREE.Quaternion();
-    const pos = new THREE.Vector3();
-    const one = new THREE.Vector3(1, 1, 1);
-    const up = new THREE.Vector3(0, 1, 0);
-    parts.forEach((part, partIdx) => {
-      const mesh = refs.current[partIdx];
-      if (!mesh) return;
-      mesh.userData.camBlock = true;
-      instances.forEach(([x, y, z, rotY], i) => {
-        pose.compose(pos.set(x, y, z), quat.setFromAxisAngle(up, rotY), one);
-        world.multiplyMatrices(pose, part.localMatrix);
-        mesh.setMatrixAt(i, world);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    });
-  }, [parts, instances]);
-
-  if (!instances.length) return null;
-  return (
-    <>
-      {parts.map((part, i) => (
-        <instancedMesh
-          key={i}
-          ref={(m) => {
-            refs.current[i] = m;
-          }}
-          args={[part.geometry, part.material, instances.length]}
-          dispose={null}
-          castShadow
-          receiveShadow
-          frustumCulled={false}
-        />
-      ))}
-    </>
-  );
-});
-
-const WALKUP_HIDE = ["fire-escape", "fire-escape-iron", "drop-ladder", "drop-ladder-iron"] as const;
-
-// Vị trí đã kiểm chứng hình học trên HANOI_MAP: không đè nhà OSM, không lấn lòng đường/mặt hồ, chừa sạch NPC & lối đi.
-const POLYFORK_MOPEDS: readonly PolyforkPose[] = [
-  [-114, HANOI_SURFACE.sidewalk, 122.4, 1.4],
-  [-74, HANOI_SURFACE.sidewalk, 114.8, -1.6],
-  [268.5, HANOI_SURFACE.sidewalk, 244.5, -0.35],
-  [221, HANOI_SURFACE.sidewalk, 328.5, 1.36],
-  [348, HANOI_SURFACE.sidewalk, 145, -1.4],
-  [-27, HANOI_SURFACE.sidewalk, 349, -0.31],
-];
-
-const POLYFORK_BINS: readonly PolyforkPose[] = [
-  [-107, HANOI_SURFACE.sidewalk, 121.5, 0.2],
-  [-118, HANOI_SURFACE.sidewalk, 123.5, 0.1],
-  [-92, HANOI_SURFACE.sidewalk, 118, 0.2],
-  [48, HANOI_SURFACE.footway, -14, 1.5],
-  [51.5, HANOI_SURFACE.footway, 38, 1.4],
-  [116, HANOI_SURFACE.footway, 246, 0],
-  [192, HANOI_SURFACE.footway, 256, -0.3],
-  [238, HANOI_SURFACE.footway, 168, -1.6],
-];
-
-const POLYFORK_BENCHES: readonly PolyforkPose[] = [
-  [148, HANOI_SURFACE.footway, 252, 0.1],
-  [184, HANOI_SURFACE.footway, 266, -0.25],
-  [388.5, HANOI_SURFACE.greenery, 69.5, 0.25],
-  [388.5, HANOI_SURFACE.greenery, 106.5, -0.25],
-];
-
-// Vòng ngoài Khu 4 & Khu 5 (Tràng Tiền – Lý Thái Tổ – Ngô Quyền – Lê Thạch – Đinh Lễ – Hàng Bài):
-// vẽ bằng InstancedMesh để đường chân trời đầy đặn mà giữ draw calls gọn.
-const POLYFORK_FRENCH_VILLAS: readonly PolyforkPose[] = [
-  [375, HANOI_SURFACE.ground, 130, 2.99],
-  [275, HANOI_SURFACE.ground, 125, -1.73],
-  [440, HANOI_SURFACE.ground, 290, 1.28],
-];
-
-const POLYFORK_WALKUPS: readonly PolyforkPose[] = [
-  [465, HANOI_SURFACE.ground, 220, 1.28],
-  [500, HANOI_SURFACE.ground, 10, -1.28],
-  [500, HANOI_SURFACE.ground, -95, -0.09],
-];
-
-const POLYFORK_APARTMENTS: readonly PolyforkPose[] = [
-  [465, HANOI_SURFACE.ground, 370, -0.29],
-  [395, HANOI_SURFACE.ground, 415, 1.46],
-  [225, HANOI_SURFACE.ground, 415, -1.78],
-  [470, HANOI_SURFACE.ground, 160, 1.32],
-];
-
-const POLYFORK_RESTAURANTS: readonly PolyforkPose[] = [
-  [455, HANOI_SURFACE.ground, 250, 1.28],
-  [345, HANOI_SURFACE.ground, 255, -0.35],
-  [450, HANOI_SURFACE.ground, 155, 2.99],
-];
-
-const POLYFORK_CORNER_SHOPS: readonly PolyforkPose[] = [
-  [430, HANOI_SURFACE.ground, 410, -1.86],
-  [390, HANOI_SURFACE.ground, 285, -0.35],
-  [475, HANOI_SURFACE.ground, -90, 0.08],
-  [260, HANOI_SURFACE.ground, 220, -1.7],
-];
-
-const POLYFORK_THREE_STOREY_SHOPS: readonly PolyforkPose[] = [
-  [435, HANOI_SURFACE.ground, 275, 1.28],
-  [440, HANOI_SURFACE.ground, 255, 1.28],
-  [385, HANOI_SURFACE.ground, 265, -0.35],
-  [285, HANOI_SURFACE.ground, 160, -1.73],
-];
-
-const PolyforkCityAccents = memo(function PolyforkCityAccents() {
-  return (
-    <>
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_moped} instances={POLYFORK_MOPEDS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_litter_bin} instances={POLYFORK_BINS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_promenade_bench} instances={POLYFORK_BENCHES} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_french_villa} instances={POLYFORK_FRENCH_VILLAS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_walkup} instances={POLYFORK_WALKUPS} hideNodes={WALKUP_HIDE} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_apartment_block} instances={POLYFORK_APARTMENTS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_restaurant_cafe} instances={POLYFORK_RESTAURANTS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_corner_shophouse} instances={POLYFORK_CORNER_SHOPS} />
-      <InstancedPolyfork url={HANOI_MODELS.polyfork_three_storey_shophouse} instances={POLYFORK_THREE_STOREY_SHOPS} />
-    </>
   );
 });

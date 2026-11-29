@@ -40,8 +40,12 @@ export interface BarnStateView {
   animals: string[];
 }
 
+export const FPS_LIMITS = [0, 30, 60, 90, 120, 144, 165, 240] as const;
+export type FpsLimit = (typeof FPS_LIMITS)[number];
+
 export type GameCommand =
   | { type: "setQuality"; quality: Quality }
+  | { type: "setFpsLimit"; limit: FpsLimit }
   // Cung Giải Trí: bàn đang mở ở sảnh (HUD tải lại 5 giây/lần khi đứng trong phòng) để biển trên bàn 3D hiện số người/mức cược
   | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
@@ -111,7 +115,10 @@ export type GameCommand =
     }
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
-  | { type: "setNavRoute"; points: { x: number; y: number }[] };
+  | { type: "setNavRoute"; points: { x: number; y: number }[] }
+  // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
+  | { type: "toggleRide"; on?: boolean }
+  | { type: "cycleRideView" };
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
@@ -206,8 +213,8 @@ export function createGameBridge() {
       toGame.forEach((fn) => fn(cmd));
     },
     emit: (ev: GameEvent) => {
-      // chỉ nhớ trạng thái (ready/fps); thao tác bấm (mở NPC/ô đất) phát lại sẽ tự mở bảng khi HUD gắn lại
-      if (ev.type === "ready" || ev.type === "fps") last.set(ev.type, ev);
+      // HUD đăng ký lại khi đổi tầng, nên cần đọc được trạng thái tải đang diễn ra.
+      if (ev.type === "ready" || ev.type === "fps" || ev.type === "sceneLoading") last.set(ev.type, ev);
       toHud.forEach((fn) => fn(ev));
     },
     onCommand: (fn: Listener<GameCommand>) => {

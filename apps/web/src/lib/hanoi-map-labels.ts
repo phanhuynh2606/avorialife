@@ -61,18 +61,12 @@ function textBounds(
   };
 }
 
-export function planHanoiStreetLabels(
-  roads: HanoiMap["roads"],
-  view: HanoiMapLabelBounds,
-  font: number,
-) {
-  const showAlleys = view.right - view.left <= ALLEY_VIEW_WIDTH;
-  const candidates = roads
+export function prepareHanoiStreetLabels(roads: HanoiMap["roads"], font: number) {
+  return roads
     .flatMap((road) => {
       const name = road.name?.trim().replace(/^Phố /, "");
       if (!name || name === "Cầu Thê Húc" || road.line.length < 2) return [];
       const alley = isHanoiAlley(road.kind);
-      if (alley && !showAlleys) return [];
       const first = road.line[0]!;
       const last = road.line.at(-1)!;
       const line =
@@ -95,13 +89,6 @@ export function planHanoiStreetLabels(
         (length + width) / 2,
         size,
       );
-      if (
-        box.left < view.left ||
-        box.right > view.right ||
-        box.top < view.top ||
-        box.bottom > view.bottom
-      )
-        return [];
       return [
         {
           ...box,
@@ -117,9 +104,22 @@ export function planHanoiStreetLabels(
       ];
     })
     .sort((a, b) => Number(a.alley) - Number(b.alley) || b.length - a.length);
+}
 
+export function planHanoiStreetLabels(
+  candidates: readonly Label[],
+  view: HanoiMapLabelBounds,
+) {
+  const showAlleys = view.right - view.left <= ALLEY_VIEW_WIDTH;
   const labels: Label[] = [];
   for (const c of candidates) {
+    if (
+      (c.alley && !showAlleys) ||
+      c.left < view.left ||
+      c.right > view.right ||
+      c.top < view.top ||
+      c.bottom > view.bottom
+    ) continue;
     if (
       labels.some(
         (l) =>

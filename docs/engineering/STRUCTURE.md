@@ -55,7 +55,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
 - `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
-- `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-nearby-instances` (giữ lại instance gần camera trong cùng batch).
+- `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-camera-colliders` (đồng bộ vật cản camera), `use-nearby-instances` (giữ lại instance gần camera trong cùng batch).
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
 - `pond.tsx` vẽ mặt ao và mở bảng nuôi cá qua bridge. `PondFishSchool.tsx` vẽ đàn trong một batch sprite 2.5D. Kiểm tra ao đầy tại `/lab/asset?m=pond&fish=8&v=top`.
@@ -78,7 +78,7 @@ src/components/              # chỉ component
   public-site/               # giao diện trang chủ, Cẩm Nang và hỗ trợ đồ họa dùng chung
   ui.tsx                     # UI kit: Sheet, GamePanel, AlertDialog, TabBar, Switch, Segmented, Slider, ItemCard, DetailBar
   <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
-  play/                      # bảng chỉ thuộc màn chơi (CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
+  play/                      # giao diện chỉ thuộc màn chơi (PlayLoading, CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
   minigame/                  # MinigamePanel + boards/<code>.tsx (mỗi game 1 renderer, đăng ký boards/index.ts)
 src/hooks/use-*.ts           # mọi hook có file riêng
 src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
@@ -90,7 +90,10 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 ### Khác
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
-- `apps/web/src/app/lab/hanoi/hanoi-planning.ts` đặt đường ven khu. `HanoiPerimeter.tsx` dựng tường, cây và nền cảnh quan bốn cạnh. `python scripts/hanoi-lab-access.py` sinh ngõ thông, lối vào nhà lấp và sân xanh cho lab từ snapshot Hoàn Kiếm. `scripts/hanoi_court_network.py` tìm lối nối qua sân, xếp nhà và tính cạnh cửa có thể tiếp cận từ lối đi. Ngõ xuyên sân nối hai lối có sẵn. Ngách cụt phục vụ cửa nhà phía sau. Snapshot lab lưu cả cạnh cửa, đoạn tiếp cận và mặt lát sân để đối chiếu với collision.
+- `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.
+- `game-client/src/hooks/use-street-tree-instances.ts` cập nhật buffer cây phố theo tập cây đang hiển thị và khoảng cách tới camera.
+- `game-client/src/hooks/use-game-frame-loop.ts` điều khiển nhịp render theo màn hình, tùy chọn giới hạn FPS và tạm dừng khi ẩn tab.
+- `python scripts/hanoi-lab-access.py` sinh `packages/game-config/src/hanoi-access.generated.json` từ snapshot Hoàn Kiếm. Chỉnh generator khi đổi ngõ, lối vào và sân phát sinh. `createHanoiMapWalk` dùng footprint cùng bố cục, và mở đường ven khu đến tường bao. Gốc tọa độ checkpoint và ranh giữa hai zone giữ theo `HANOI_WALK_BOUNDS` cũ.
 - `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
 - Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
@@ -116,6 +119,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Chuyển cảnh / đổi màn 3D / đổi đồ họa | **Bắt buộc** dùng chung `LoadingScreen` (`apps/web/src/components/LoadingScreen.tsx`, tuỳ biến `label`, `description`, `image`, `progress`, `tips`, `action`) kết hợp sự kiện `sceneLoading` trên `bridge` để biên dịch shader & warm-up trước khi mở cảnh — không tự viết màn chờ riêng |
 | Phố cổ Hàng Hành | Layout và va chạm ở `game-config/src/hang-hanh.ts`; cảnh dùng chung giữa `/play` và `/lab/hang-hanh` ở `game-client/src/hanoi/hang-hanh/`; vào từ POI ngoài phố qua `interior/gateway.ts` |
 | Tên phố và ngõ Hoàn Kiếm | Tên vị trí và phân khu ở `game-config/src/hanoi-road-names.ts` và `hanoi-districts.ts`; lớp chữ dùng chung trong `HanoiStreetLabels.tsx`; biển 3D ghép atlas ở `game-client/src/hanoi/HanoiSigns.tsx` |
+| Model GLB của Phố | `game-client/src/hanoi/HanoiModels.tsx` gắn từng model trang trí độc lập. Các lớp dựng bằng code ở `HanoiDetails.tsx` tham gia warm-up ngay khi dựng cảnh. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |

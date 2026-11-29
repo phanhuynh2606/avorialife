@@ -77,11 +77,14 @@ function subtract(subject: Point[], clip: Point[]): Point[][] {
   for (let i = 0; i < clip.length && rest.length >= 3; i++) {
     const a = clip[i]!,
       b = clip[(i + 1) % clip.length]!;
+    if (a.x === b.x && a.y === b.y) continue;
     const outside = halfPlane(rest, a, b, -side);
     if (outside.length >= 3 && Math.abs(signedArea(outside)) > 0.002)
       result.push(outside);
     rest = halfPlane(rest, a, b, side);
   }
+  // Disjoint convex rings can share a bounding box or touch along one edge.
+  if (Math.abs(signedArea(rest)) < 1e-9) return [subject];
   return result;
 }
 
@@ -127,6 +130,15 @@ const cut = (ring: Point[], index: ReturnType<typeof spatialIndex>) =>
     (pieces, clip) => pieces.flatMap((p) => subtract(p, clip.ring)),
     [ring],
   );
+
+function disjointSurfaces(rings: Point[][]) {
+  const areas = rings.map(area);
+  const order = new Map(areas.map((bounds, i) => [bounds, i]));
+  const index = spatialIndex(areas);
+  return rings.flatMap((ring, i) =>
+    cut(ring, (piece) => index(piece).filter((other) => order.get(other)! < i)),
+  );
+}
 
 function streetAreas(roads: HanoiMap["roads"]) {
   const vehicle: Point[][] = [],
@@ -215,14 +227,16 @@ export function planHanoiStreets(
   const curbIndex = spatialIndex(
     [...areas.vehicle, ...areas.footpaths, ...areas.alleys, ...ramps].map(area),
   );
+  const curbs = disjointSurfaces(areas.curbs).flatMap((ring) => cut(ring, curbIndex));
+  const pavingCuts = spatialIndex([...areas.vehicle, ...areas.alleys, ...curbs].map(area));
   return {
-    roads: areas.vehicle,
+    roads: disjointSurfaces(areas.vehicle),
     // lối đi bộ OSM hay chạy cắt ngang/đâm vào lòng đường: cắt bỏ phần trên mặt nhựa như vỉa hè
     footpaths: areas.footpaths.flatMap((ring) => cut(ring, alleyIndex)),
     alleys: areas.alleys.flatMap((ring) => cut(ring, roadIndex)),
     alleyEdges: areas.alleyEdges.flatMap((ring) => cut(ring, roadIndex)),
-    sidewalks: areas.sidewalks.flatMap((ring) => cut(ring, alleyIndex)),
-    curbs: areas.curbs.flatMap((ring) => cut(ring, curbIndex)),
+    sidewalks: disjointSurfaces(areas.sidewalks).flatMap((ring) => cut(ring, pavingCuts)),
+    curbs,
   };
 }
 

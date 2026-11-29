@@ -2,6 +2,7 @@ import { useId, useMemo } from "react";
 import type { HanoiMap } from "@avoria/game-config";
 import {
   planHanoiStreetLabels,
+  prepareHanoiStreetLabels,
   type HanoiMapLabelBounds,
 } from "../lib/hanoi-map-labels";
 
@@ -14,9 +15,10 @@ export function HanoiStreetLabels({
   font,
 }: HanoiMapLabelBounds & { roads: HanoiMap["roads"]; font: number }) {
   const mapId = useId();
+  const candidates = useMemo(() => prepareHanoiStreetLabels(roads, font), [roads, font]);
   const labels = useMemo(
-    () => planHanoiStreetLabels(roads, { left, right, top, bottom }, font),
-    [roads, left, right, top, bottom, font],
+    () => planHanoiStreetLabels(candidates, { left, right, top, bottom }),
+    [candidates, left, right, top, bottom],
   );
   return (
     <g pointerEvents="none">

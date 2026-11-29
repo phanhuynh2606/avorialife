@@ -28,6 +28,7 @@ import {
   HANOI_DISTRICT,
   hanoiDistrict,
   houseHash,
+  indexFacadeNeighbors,
 } from "./hanoi-houses";
 
 // Phố cổ nhiều nhà ống liền vách nên cờ nối tiếp nhau, khu biệt thự và công sở treo thưa hơn.
@@ -217,6 +218,7 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
     }
   };
 
+  const neighborsAt = indexFacadeNeighbors(houses);
   for (const house of houses) {
     if (house.id === CIVIC_FRONT.buildingId) {
       const front = frontFrame({ ...house, front: CIVIC_FRONT.edge });
@@ -246,7 +248,9 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
     const front = frontFrame(house);
     if (front.len < 2.2 || height < WALL.height + WALL.poleRise + 0.25)
       continue;
-    if (!facadeIsExposed(house, house.front, houses)) continue;
+    const a = house.outline[house.front]!;
+    const b = house.outline[house.front + 1]!;
+    if (!facadeIsExposed(house, house.front, neighborsAt(a, b, 0.2))) continue;
     if (
       house.street &&
       FESTIVE_STREETS.has(house.street) &&

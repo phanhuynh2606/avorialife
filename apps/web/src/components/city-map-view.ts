@@ -19,14 +19,15 @@ export function computeViewBox(
   const safeAspect = Math.max(0.6, aspect);
   const vw = Math.max(MAP_W, MAP_H * safeAspect) / zoom;
   const vh = vw / safeAspect;
+  const { x: left, y: top } = WORLD_CONFIG.origin;
   const x =
     vw >= MAP_W
-      ? WORLD_CONFIG.width / 2 - vw / 2
-      : clamp(centerX - vw / 2, -MAP_PAD, WORLD_CONFIG.width + MAP_PAD - vw);
+      ? left + WORLD_CONFIG.width / 2 - vw / 2
+      : clamp(centerX - vw / 2, left - MAP_PAD, left + WORLD_CONFIG.width + MAP_PAD - vw);
   const y =
     vh >= MAP_H
-      ? WORLD_CONFIG.height / 2 - vh / 2
-      : clamp(centerY - vh / 2, -MAP_PAD, WORLD_CONFIG.height + MAP_PAD - vh);
+      ? top + WORLD_CONFIG.height / 2 - vh / 2
+      : clamp(centerY - vh / 2, top - MAP_PAD, top + WORLD_CONFIG.height + MAP_PAD - vh);
   return { x, y, vw, vh };
 }
 

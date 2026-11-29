@@ -11,13 +11,19 @@ import { curveTube } from "./trees";
 import { VehicleMesh } from "./vehicles";
 
 /** Tâm lán xe đặt ngoài hàng rào trái (gần ao, ngay trước cửa hông z = 12.5), mặt trước quay vào cửa (+X). */
-export const GARAGE_POS: [number, number, number] = [-25.5, 0, 12.5];
+export const GARAGE_POS: [number, number, number] = [-26.2, 0, 12.5];
 export const GARAGE_ROT_Y = Math.PI / 2;
+
+const SHED_SIZE = {
+  normal: { W: 5.4, D: 3.4, H: 2.55, rise: 0.95 },
+  wide: { W: 6.8, D: 4.0, H: 2.75, rise: 1.1 },
+} as const;
 
 /** Vùng va chạm thế giới [x0, z0, x1, z1] của Lán xe để nhân vật không đi xuyên qua lán/xe. */
 export function garageFoot(hasCar: boolean): [number, number, number, number] {
-  const halfW = (hasCar ? 5.4 : 3.4) / 2 + 0.1; // dọc trục Z sau khi xoay 90°
-  const halfD = (hasCar ? 3.0 : 2.3) / 2 + 0.1; // dọc trục X sau khi xoay 90°
+  const { W, D } = hasCar ? SHED_SIZE.wide : SHED_SIZE.normal;
+  const halfW = W / 2 + 0.1; // dọc trục Z sau khi xoay 90°
+  const halfD = D / 2 + 0.1; // dọc trục X sau khi xoay 90°
   return [
     GARAGE_POS[0] - halfD,
     GARAGE_POS[2] - halfW,
@@ -69,18 +75,15 @@ function garageSignTex() {
 
 function buildShed(wide: boolean) {
   const { add, box, rod, finish } = makeKit(COLORS, wide ? 83 : 79);
-  const W = wide ? 5.4 : 3.4; // dọc theo rào (trục X)
-  const D = wide ? 3.0 : 2.3; // nhô ra phía ngõ (trục Z)
-  const H = wide ? 2.55 : 2.25; // cao đầu cột
-  const rise = wide ? 0.95 : 0.72; // đỉnh mái
+  const { W, D, H, rise } = wide ? SHED_SIZE.wide : SHED_SIZE.normal;
 
   // ── Nền bê tông bo viền đá xám + mép vát cho xe lên xuống
   add("stone", box(W + 0.36, 0.06, D + 0.36), [0, 0.03, 0], E(0, 0, 0), 0.05);
   add("pad", box(W + 0.12, 0.065, D + 0.12), [0, 0.035, 0], E(0, 0, 0), 0.03);
   add("stoneLight", box(W - 0.4, 0.04, 0.32), [0, 0.02, D / 2 + 0.24], E(0.18, 0, 0), 0.04);
 
-  // ── Cột gỗ tròn kê chân đá tảng 2 tầng + cổ cột + giằng góc
-  const xs = wide ? [-W / 2 + 0.25, 0, W / 2 - 0.25] : [-W / 2 + 0.25, W / 2 - 0.25];
+  // ── Cột gỗ tròn kê chân đá tảng 2 tầng + cổ cột + giằng góc (6 cột đủ vững cho khổ rộng)
+  const xs = [-W / 2 + 0.25, 0, W / 2 - 0.25];
   const zs = [-D / 2 + 0.22, D / 2 - 0.22];
   for (const x of xs) {
     for (const z of zs) {
@@ -176,11 +179,13 @@ function buildShed(wide: boolean) {
   }
 
   // Chụp đèn kim loại treo dưới xà trước
-  for (const lx of wide ? [-1.35, 1.35] : [0]) {
-    add("lampCap", new THREE.ConeGeometry(0.15, 0.09, 10), [lx, H - 0.18, zs[1]! - 0.12], E(0, 0, 0), 0.04);
+  for (const lx of [-1.45, 1.45]) {
+    add("lampCap", new THREE.ConeGeometry(0.16, 0.1, 10), [lx, H - 0.18, zs[1]! - 0.12], E(0, 0, 0), 0.04);
   }
 
-  return { geos: finish(), W, D, H, frontZ: zs[1]! };
+  const eaveZ = halfSpan;
+  const eaveY = H - ovZ * (rise / (D / 2)) + 0.05;
+  return { geos: finish(), W, D, H, frontZ: zs[1]!, eaveZ, eaveY };
 }
 
 export const GarageShed = memo(function GarageShed({
@@ -198,11 +203,11 @@ export const GarageShed = memo(function GarageShed({
   night?: number;
   castShadow?: boolean;
 }) {
-  const { geos, H, frontZ } = useMemo(() => buildShed(hasCar), [hasCar]);
+  const { geos, H, frontZ, eaveZ, eaveY } = useMemo(() => buildShed(hasCar), [hasCar]);
   useDispose(geos, (list) => list.forEach(([, g]) => g.dispose()));
   const signTex = useMemo(garageSignTex, []);
   const k = lampLevel(night);
-  const lampXs = hasCar ? [-1.35, 1.35] : [0];
+  const lampXs = [-1.45, 1.45];
 
   return (
     <group
@@ -221,13 +226,13 @@ export const GarageShed = memo(function GarageShed({
           <meshStandardMaterial vertexColors roughness={part === "metal" ? 0.45 : 0.85} metalness={part === "metal" ? 0.35 : 0} />
         </mesh>
       ))}
-      {/* Biển gỗ "LÁN XE" treo giữa xà mặt trước */}
-      <mesh position={[0, H - 0.12, frontZ + 0.09]} castShadow={castShadow}>
-        <boxGeometry args={[1.18, 0.34, 0.04]} />
+      {/* Biển gỗ "LÁN XE" treo ngay mép ngoài diềm mái trước để không bị mái che khuất */}
+      <mesh position={[0, eaveY + 0.05, eaveZ + 0.05]} castShadow={castShadow}>
+        <boxGeometry args={[1.5, 0.42, 0.05]} />
         <meshStandardMaterial color="#6b3d1c" roughness={0.85} />
       </mesh>
-      <mesh position={[0, H - 0.12, frontZ + 0.115]}>
-        <planeGeometry args={[1.12, 0.3]} />
+      <mesh position={[0, eaveY + 0.05, eaveZ + 0.08]}>
+        <planeGeometry args={[1.42, 0.36]} />
         <meshStandardMaterial map={signTex} roughness={0.75} />
       </mesh>
       {/* Bóng đèn vàng treo dưới mái, tự sáng ấm áp ban đêm (emissive, không tốn đèn thật) */}

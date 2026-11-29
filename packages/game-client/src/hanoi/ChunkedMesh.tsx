@@ -102,6 +102,7 @@ export function ChunkedMesh({
       {chunks.map((c, i) => (
         <mesh
           key={i}
+          matrixAutoUpdate={false}
           ref={(m) => {
             refs.current[i] = m;
           }}

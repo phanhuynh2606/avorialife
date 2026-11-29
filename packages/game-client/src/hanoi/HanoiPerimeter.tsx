@@ -1,9 +1,8 @@
-import { HANOI_SURFACE, type HanoiMap } from "@avoria/game-config";
-import { StreetTrees, type StreetTreeInstance } from "@avoria/game-client";
+import { HANOI_SURFACE, perimeterWalls, type HanoiMap } from "@avoria/game-config";
 import { Instance, Instances } from "@react-three/drei";
 import { Suspense, useMemo } from "react";
 import { Path, Shape } from "three/webgpu";
-import { perimeterWalls } from "./hanoi-planning";
+import { StreetTrees, type StreetTreeInstance } from "../trees";
 
 interface HanoiPerimeterProps {
   bounds: HanoiMap["bounds"];
@@ -80,7 +79,7 @@ function PerimeterSide({ wall }: PerimeterSideProps) {
         <boxGeometry args={[wall.length, 0.16, wall.width + 0.2]} />
         <meshStandardMaterial color="#6c6559" roughness={0.9} />
       </mesh>
-      <Instances limit={sections.length}>
+      <Instances limit={sections.length} frames={1}>
         <boxGeometry args={[0.64, 2.32, 0.71]} />
         <meshStandardMaterial color="#95907e" roughness={0.93} />
         {sections.map((x) => (

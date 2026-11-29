@@ -33,6 +33,6 @@ Khoảng hở nhỏ nhất từ cụm Thê Húc tới mạng tim là 0,560 m gi�
 
 ## Kiểm chứng
 
-- Snapshot đọc tại HEAD `a6e6621`, từ [hanoi-preview.json](../../../apps/web/public/maps/hanoi-preview.json) và [hanoi-access.generated.json](../../../apps/web/src/app/lab/hanoi/hanoi-access.generated.json). So sánh dữ liệu trước và sau khi ghép xác nhận #212, #214 và mọi building mang cờ `big` đều bằng nhau.
+- Snapshot đọc tại HEAD `a6e6621`, từ [hanoi-preview.json](../../../apps/web/public/maps/hanoi-preview.json) và [hanoi-access.generated.json](../../../packages/game-config/src/hanoi-access.generated.json). So sánh dữ liệu trước và sau khi ghép xác nhận #212, #214 và mọi building mang cờ `big` đều bằng nhau.
 - `pnpm --filter @avoria/game-config build` thành công. Lần chạy test đầu dùng `dist` cũ và hỏng 4 test. Sau khi build lại, `pnpm exec vitest run hanoi` đạt 126/126 test trong 15 file. Quét riêng toàn cảnh đã ghép cho kết quả 816 tuyến, 666 tuyến đi bộ và 1.251/1.251 đoạn đi bộ đạt `walk.clear`.
 - Phạm vi bằng chứng là kiểm tra dữ liệu và va chạm tự động. Ảnh camera và lượt WASD thuộc các mục nghiệm thu riêng của Plan.

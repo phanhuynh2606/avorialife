@@ -705,7 +705,8 @@ def build_buu_dien():
         wh = H_FLOOR - 1.05
         # Mặt tiền & mặt sau
         for s_y in (-1, 1):
-            gy = s_y * (D / 2 - 0.36)
+            # The solid rear wing reaches D / 2; seat its glazing against that wall.
+            gy = -(D / 2 - 0.36) if s_y < 0 else D / 2 + 0.01
             B["glass_upper"].add_box(0.0, gy, wz, W - 1.2, 0.10, wh)
             # Thanh ngang giữa cửa sổ + khung trên/dưới
             B["bronze"].add_box(0.0, gy + s_y * 0.04, wz + wh * 0.66, W - 1.2, 0.08, 0.06)
@@ -800,8 +801,16 @@ def build_buu_dien():
         fy = ct_y + ny * face_dist
 
         # Khung viền đồng quanh ô vuông mặt đồng hồ + mặt kính phát sáng kem ấm
-        B["bronze"].add_box(fx, fy, dial_cz - dial_sz * 0.5, dial_sz + 0.24, 0.16, dial_sz + 0.24, bevel=0.02, rot_z=rot_z)
-        B["clock_face"].add_box(fx + nx * 0.05, fy + ny * 0.05, dial_cz - dial_sz * 0.48, dial_sz - 0.04, 0.08, dial_sz - 0.04, rot_z=rot_z)
+        # Frame only the perimeter so the depth buffer never compares two full dial faces.
+        dial_width = dial_sz - 0.04
+        dial_bottom = dial_cz - dial_sz * 0.48
+        rim = 0.14
+        for z in (dial_bottom - rim, dial_bottom + dial_width):
+            B["bronze"].add_box(fx, fy, z, dial_width + 2 * rim, 0.16, rim, rot_z=rot_z)
+        for side in (-1, 1):
+            offset = side * (dial_width + rim) / 2
+            B["bronze"].add_box(fx + tx * offset, fy + ty * offset, dial_bottom, rim, 0.16, dial_width, rot_z=rot_z)
+        B["clock_face"].add_box(fx + nx * 0.05, fy + ny * 0.05, dial_bottom, dial_width, 0.08, dial_width, rot_z=rot_z)
 
         # 12 cọc số kim loại nổi
         ring_cz = dial_cz + 0.26

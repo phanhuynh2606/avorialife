@@ -29,7 +29,7 @@ import { useCity } from "../../hooks/use-city";
 import { ApiRoutes, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
 import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud, type Profile } from "../../components/Hud";
-import { LoadingScreen } from "../../components/LoadingScreen";
+import { PlayLoading } from "../../components/play/PlayLoading";
 import { InventoryPanel } from "../../components/InventoryPanel";
 import { NpcShopPanel } from "../../components/NpcShopPanel";
 import { GiftPanel } from "../../components/GiftPanel";
@@ -97,7 +97,7 @@ export default function PlayPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneLoading, setSceneLoading] = useState<{ label?: string; description?: string; progress?: number } | null>(null);
-  const initialQuality = useMemo(() => loadSettings().quality, []);
+  const initialSettings = useMemo(loadSettings, []);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export default function PlayPage() {
   const [autoRideCity, setAutoRideCity] = useState(false);
   const [rideSpeed, setRideSpeed] = useState(0);
   const [ridePushing, setRidePushing] = useState(false);
+  const [riding, setRiding] = useState(false);
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
   const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
   const [hasDog, setHasDog] = useState(false);
@@ -351,8 +352,9 @@ export default function PlayPage() {
     if (event.type === "ready") resendScene();
     if (event.type === "cityMove") {
       const sp = event.riding ? (event.speed ?? 0) : 0;
+      setRiding(!!event.riding);
       setRidePushing(!!event.pushing);
-      setRideSpeed((prev) => (Math.abs(prev - sp) > 0.25 || (sp === 0 && prev !== 0) ? sp : prev));
+      setRideSpeed((prev) => (Math.round(prev * 3.6) !== Math.round(sp * 3.6) || (sp === 0 && prev !== 0) ? sp : prev));
       sendMove(event.x, event.y, event.riding);
       return;
     }
@@ -482,7 +484,8 @@ export default function PlayPage() {
       {canvasMountedRef.current && (
         <GameCanvas
           bridge={bridge}
-          initialQuality={initialQuality}
+          initialQuality={initialSettings.quality}
+          initialLimitFps={initialSettings.limitFps}
           place={place === "city" ? (interior ? "interior" : "city") : "farm"}
           interior={interior}
           interiorRoom={interiorRoom}
@@ -504,8 +507,11 @@ export default function PlayPage() {
         <VehicleGauge
           speed={rideSpeed}
           pushing={ridePushing}
+          riding={riding}
           state={vehicleState}
           onToast={setToast}
+          onToggleRide={() => bridge.send({ type: "toggleRide" })}
+          onCycleView={() => bridge.send({ type: "cycleRideView" })}
           onCharged={(kind) => {
             setVehicleState((prev) => ({
               ...prev,
@@ -519,6 +525,7 @@ export default function PlayPage() {
                 method: "POST",
                 body: JSON.stringify({ kind }),
               }));
+              bridge.send({ type: "toggleRide", on: kind !== null });
             } catch (e) {
               setToast(e instanceof ApiError ? e.message : "Chưa đổi được xe");
             }
@@ -828,38 +835,21 @@ export default function PlayPage() {
           <button type="button" className="gpn-btn" onClick={() => router.push("/login")}>Đăng nhập để chơi</button>
         </div>
       )}
-      {/* màn chờ tới khi có hồ sơ + dữ liệu nông trại + cảnh 3D warm-up xong, hoặc đang ra phố / đổi đồ họa */}
-      {place === "toCity" ? (
-        <LoadingScreen
-          label="Đang ra phố…"
-          description="Đang kết nối khu phố chung"
-          error={cityErr}
-          onRetry={joinCity}
-          onBack={leaveCity}
-        />
-      ) : sceneLoading ? (
-        <LoadingScreen
-          label={sceneLoading.label ?? "Đang tối ưu cảnh…"}
-          description={sceneLoading.description}
-          progress={sceneLoading.progress}
-        />
-      ) : (
-        (!sceneReady || (!profile && !guest) || (!!profile && !guest && (!placeKnown || (place === "farm" && !farm)))) && (
-          <LoadingScreen
-            label="Đang vào vườn…"
-            description={
-              !profile && !guest
-                ? "Đang tải hồ sơ người chơi…"
-                : !farm && !guest && place === "farm"
-                  ? "Đang tải dữ liệu nông trại…"
-                  : "Đang nạp mô hình & tối ưu đồ họa 3D…"
-            }
-            progress={!profile && !guest ? 25 : !farm && !guest && place === "farm" ? 55 : 85}
-            error={error}
-            onRetry={load}
-          />
-        )
-      )}
+      <PlayLoading
+        place={place}
+        destinationKnown={guest || placeKnown}
+        interiorName={interior ? INTERIORS[interior]?.name : undefined}
+        interiorBg={interior ? INTERIORS[interior]?.loadingBg : undefined}
+        profilePending={!profile && !guest}
+        farmPending={!!profile && !guest && placeKnown && place === "farm" && !farm}
+        scenePending={!sceneReady || (!!profile && !guest && !placeKnown)}
+        sceneLoading={sceneLoading}
+        error={error}
+        cityError={cityErr}
+        onRetry={load}
+        onJoinCity={joinCity}
+        onLeaveCity={leaveCity}
+      />
     </main>
   );
 }

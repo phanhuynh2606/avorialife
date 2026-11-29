@@ -4,22 +4,16 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
-import { GameHallPlacementContext, HanoiFlagMapContext, HanoiGeometry } from "@avoria/game-client";
-import { createHanoiRoadNames, indexHanoiStreets, type HanoiMap } from "@avoria/game-config";
+import { HanoiFlagMapContext, HanoiGeometry, HanoiPerimeter } from "@avoria/game-client";
+import {
+  createHanoiMapWalk, createHanoiRoadNames, HANOI_MAP, hanoiAccess, indexHanoiStreets,
+  NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, type HanoiMap,
+} from "@avoria/game-config";
 import { HanoiStreetLabels } from "../../../components/HanoiStreetLabels";
 import { HanoiDetails } from "./HanoiDetails";
 import { ReferenceControls, SatelliteOverlay } from "./HanoiReference";
 import { isPedestrianPath, roadWidth } from "./hanoi-roads";
-import {
-  LAB_GAME_HALL,
-  NAM_HUONG_VISITOR_ENTRY,
-  createPreviewWalk,
-  hanoiAccess,
-  planHanoiPreview,
-} from "./hanoi-planning";
 import { HanoiWalker } from "./HanoiWalker";
-import { HanoiPerimeter } from "./HanoiPerimeter";
-import { NamHuongEntrance } from "./NamHuongEntrance";
 import {
   HANOI_GATES,
   HANOI_SERVICES,
@@ -40,28 +34,17 @@ import {
 } from "./hanoi-walk";
 import styles from "./hanoi.module.css";
 
-const source = "/maps/hanoi-preview.json";
-// Keep both Ngách 4 signs out of Ngõ 23 and the new turn toward #299.
-const ALLEY_SIGN_POSITIONS = {
-  782: [{ x: 106.4, y: 339.2 }, { x: 113.13, y: 333.65 }],
-} as const;
 const overviewCamera = {
   position: [380, 760, 650] as [number, number, number],
   near: 8,
   far: 1700,
   fov: 48,
 };
-// Sân dùng cùng mặt bằng với lối vào đã kiểm tra. Mặt lát nằm dưới đường và vỉa hè.
-const entranceCourts = hanoiAccess.courts.map(({ outline, holes }) => {
-  const vertices = (ring: typeof outline) => ring.map(({ x, y }) => new THREE.Vector2(x, -y));
-  const shape = new THREE.Shape(vertices(outline));
-  shape.holes = holes.map((ring) => new THREE.Path(vertices(ring)));
-  return shape;
-});
 const destinations = [
   { ...HANOI_LAKE, name: "Bờ Tây Hồ Gươm", code: "lake" },
   { x: 156, y: -283, name: "Cổng đảo Ngọc", code: "ngoc-son-gate" },
   { ...THE_HUC.viewpoint, name: "Đầu cầu Thê Húc", code: "the-huc" },
+  VUA_LE_VISIT,
   ...HANOI_SERVICES,
 ];
 const courtViewAnchors = [
@@ -306,8 +289,8 @@ function WalkTrail({ route }: { route: Point[] }) {
           x: from.x + (dx * (step + 1)) / steps,
           y: from.y + (dz * (step + 1)) / steps,
         };
-        const ay = hanoiFootHeight(a) + 0.08;
-        const by = hanoiFootHeight(b) + 0.08;
+        const ay = (hanoiFootHeight(a)) + 0.08;
+        const by = (hanoiFootHeight(b)) + 0.08;
         vertices.push(
           a.x + ox,
           ay,
@@ -364,8 +347,7 @@ function CameraSync({
 }
 
 export default function HanoiPreview() {
-  const [map, setMap] = useState<HanoiMap>();
-  const [error, setError] = useState(false);
+  const map = HANOI_MAP;
   const [view, setView] = useState<HanoiView>();
   const [player, setPlayer] = useState({
     ...gateSpawn(HANOI_GATES[0]),
@@ -419,28 +401,14 @@ export default function HanoiPreview() {
     setRoute([]);
     setNoRoute(false);
   }
-  const walk = useMemo(() => map && createPreviewWalk(map), [map]);
-  const roadNameAt = useMemo(() => map && createHanoiRoadNames(map.roads), [map]);
+  const walk = useMemo(() => createHanoiMapWalk(map), [map]);
+  const roadNameAt = useMemo(() => createHanoiRoadNames(map.roads), [map]);
   const heightAt = useMemo(() => {
-    const surfaceAt = map && indexHanoiStreets(map.roads);
+    const surfaceAt = indexHanoiStreets(map.roads);
     return (point: Point) => hanoiFootHeight(point, surfaceAt);
   }, [map]);
   const locationName = walking ? roadNameAt?.(player) : undefined;
-  const scenery = useMemo(() => {
-    if (!map) return map;
-    if (!map.context) return { ...map, alleySignPositions: ALLEY_SIGN_POSITIONS, compactOverview: !walking };
-    const context = map.context;
-    return {
-      bounds: context.bounds,
-      buildings: [...map.buildings, ...context.buildings],
-      water: [...map.water, ...context.water],
-      roads: [...map.roads, ...context.roads],
-      greenery: [...map.greenery, ...context.greenery],
-      plots: map.plots,
-      alleySignPositions: ALLEY_SIGN_POSITIONS,
-      compactOverview: !walking,
-    };
-  }, [map, walking]);
+  const scenery = useMemo(() => ({ ...map, compactOverview: !walking }), [map, walking]);
   const onMove = useCallback((point: Point, heading: number) => {
     setPlayer((current) =>
       current.x === point.x &&
@@ -450,136 +418,109 @@ export default function HanoiPreview() {
         : { ...point, heading },
     );
   }, []);
-  useEffect(() => {
-    const request = new AbortController();
-    fetch(source, { signal: request.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("Hanoi data unavailable");
-        return response.json() as Promise<HanoiMap>;
-      })
-      .then((data) => setMap(planHanoiPreview(data)))
-      .catch(() => {
-        if (!request.signal.aborted) setError(true);
-      });
-    return () => request.abort();
-  }, [planHanoiPreview]);
   const night = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("night");
   const labDetail = walking ? "street" : "overview";
   return (
     <main className={styles.scene}>
-      {scenery && (
-        <Canvas
-          shadows="percentage"
-          frameloop={walking ? "always" : "demand"}
-          dpr={[1, 1.5]}
-          camera={camera}
-          onCreated={({ gl, scene, camera, invalidate }) => {
-            if (process.env.NODE_ENV !== "development") return;
-            const renderer = gl as unknown as THREE.WebGPURenderer;
-            Object.assign(renderer.domElement, {
-              measureHanoiFrame: () => {
-                const { info } = renderer;
-                const autoReset = info.autoReset;
-                info.autoReset = false;
-                try {
-                  info.reset();
-                  renderer.render(scene, camera);
-                  const { drawCalls, triangles } = info.render;
-                  let sceneTriangles = 0;
-                  scene.traverse((object) => {
-                    if (!(object instanceof THREE.Mesh)) return;
-                    const geometry = object.geometry;
-                    const count = geometry.index?.count ?? geometry.getAttribute("position")?.count ?? 0;
-                    sceneTriangles += count / 3 * (object instanceof THREE.InstancedMesh ? object.count : 1);
-                  });
-                  return { drawCalls, triangles, sceneTriangles };
-                } finally {
-                  info.autoReset = autoReset;
-                  invalidate();
-                }
-              },
-            });
-          }}
-          gl={async (props) => {
-            const renderer = new THREE.WebGPURenderer({
-              ...(props as object),
-              antialias: true,
-            });
-            await renderer.init();
-            return renderer as never;
-          }}
-        >
-          <CameraSync config={camera} />
-          {walking && <fog attach="fog" args={[night ? "#0d1424" : "#c5dae5", 145, 430]} />}
-          {/* ?night=1: xem cửa sổ sáng/đèn tiệm ban đêm mà không cần vào game */}
-          {night ? (
-            <>
-              <color attach="background" args={["#0d1424"]} />
-              <hemisphereLight args={["#3b4a6b", "#1a1712", 0.6]} />
-              <directionalLight position={[-100, 190, 40]} intensity={0.25} />
-              <HanoiGeometry map={scenery} night={1} labDetail={labDetail} />
-            </>
-          ) : (
-            <HanoiGeometry lighting map={scenery} labDetail={labDetail} />
-          )}
-          <HanoiFlagMapContext.Provider value={scenery}>
-            <GameHallPlacementContext.Provider value={LAB_GAME_HALL}>
-              <HanoiDetails nearbyGate={nearbyGate} night={night ? 1 : 0} />
-            </GameHallPlacementContext.Provider>
-          </HanoiFlagMapContext.Provider>
-          <NamHuongEntrance />
-          <mesh rotation-x={-Math.PI / 2} position-y={(HANOI_SURFACE.ground + HANOI_SURFACE.greenery) / 2} receiveShadow>
-            <shapeGeometry args={[entranceCourts]} />
-            <meshStandardMaterial color="#baab95" roughness={1} />
-          </mesh>
-          {map && <HanoiPerimeter bounds={map.bounds} />}
-          <SatelliteOverlay
-            bounds={scenery.bounds}
-            visible={satellite}
-            opacity={satelliteOpacity}
-            aboveRoofs={aboveRoofs}
-            pickMode={pickMode}
-            pinned={pinned}
-            onPick={setPinned}
-            onStatusChange={setSatelliteStatus}
-          />
-          {start && walk ? (
-            <>
-              <HanoiWalker
-                start={start}
-                walkable={walk.walkable}
-                heightAt={heightAt}
-                onMove={onMove}
-              />
-              <WalkTrail route={route} />
-              {route.length > 0 && (
-                <mesh
-                  position={[target.x, HANOI_SURFACE.guide, target.y]}
-                  rotation-x={-Math.PI / 2}
-                >
-                  <ringGeometry args={[1.5, 1.65, 32]} />
-                  <meshBasicMaterial color="#f8c661" />
-                </mesh>
-              )}
-            </>
-          ) : (
-            <OrbitControls
-              minDistance={35}
-              maxDistance={1050}
-              maxPolarAngle={Math.PI / 2.15}
-              enableDamping={false}
+      <Canvas
+        shadows="percentage"
+        frameloop={walking ? "always" : "demand"}
+        dpr={[1, 1.5]}
+        camera={camera}
+        onCreated={({ gl, scene, camera, invalidate }) => {
+          if (process.env.NODE_ENV !== "development") return;
+          const renderer = gl as unknown as THREE.WebGPURenderer;
+          Object.assign(renderer.domElement, {
+            measureHanoiFrame: () => {
+              const { info } = renderer;
+              const autoReset = info.autoReset;
+              info.autoReset = false;
+              try {
+                info.reset();
+                renderer.render(scene, camera);
+                const { drawCalls, triangles } = info.render;
+                let sceneTriangles = 0;
+                scene.traverse((object) => {
+                  if (!(object instanceof THREE.Mesh)) return;
+                  const geometry = object.geometry;
+                  const count = geometry.index?.count ?? geometry.getAttribute("position")?.count ?? 0;
+                  sceneTriangles += count / 3 * (object instanceof THREE.InstancedMesh ? object.count : 1);
+                });
+                return { drawCalls, triangles, sceneTriangles };
+              } finally {
+                info.autoReset = autoReset;
+                invalidate();
+              }
+            },
+          });
+        }}
+        gl={async (props) => {
+          const renderer = new THREE.WebGPURenderer({
+            ...(props as object),
+            antialias: true,
+          });
+          await renderer.init();
+          return renderer as never;
+        }}
+      >
+        <CameraSync config={camera} />
+        {walking && <fog attach="fog" args={[night ? "#0d1424" : "#c5dae5", 145, 430]} />}
+        {/* ?night=1: xem cửa sổ sáng/đèn tiệm ban đêm mà không cần vào game */}
+        {night ? (
+          <>
+            <color attach="background" args={["#0d1424"]} />
+            <hemisphereLight args={["#3b4a6b", "#1a1712", 0.6]} />
+            <directionalLight position={[-100, 190, 40]} intensity={0.25} />
+            <HanoiGeometry map={scenery} night={1} labDetail={labDetail} />
+          </>
+        ) : (
+          <HanoiGeometry lighting map={scenery} labDetail={labDetail} />
+        )}
+        <HanoiFlagMapContext.Provider value={scenery}>
+          <HanoiDetails nearbyGate={nearbyGate} night={night ? 1 : 0} />
+        </HanoiFlagMapContext.Provider>
+        <HanoiPerimeter bounds={map.bounds} />
+        <SatelliteOverlay
+          bounds={scenery.bounds}
+          visible={satellite}
+          opacity={satelliteOpacity}
+          aboveRoofs={aboveRoofs}
+          pickMode={pickMode}
+          pinned={pinned}
+          onPick={setPinned}
+          onStatusChange={setSatelliteStatus}
+        />
+        {start && walk ? (
+          <>
+            <HanoiWalker
+              start={start}
+              walkable={walk.walkable}
+              heightAt={heightAt}
+              onMove={onMove}
             />
-          )}
-        </Canvas>
-      )}
+            <WalkTrail route={route} />
+            {route.length > 0 && (
+              <mesh
+                position={[target.x, HANOI_SURFACE.guide, target.y]}
+                rotation-x={-Math.PI / 2}
+              >
+                <ringGeometry args={[1.5, 1.65, 32]} />
+                <meshBasicMaterial color="#f8c661" />
+              </mesh>
+            )}
+          </>
+        ) : (
+          <OrbitControls
+            minDistance={35}
+            maxDistance={1050}
+            maxPolarAngle={Math.PI / 2.15}
+            enableDamping={false}
+          />
+        )}
+      </Canvas>
       <section className={styles.panel}>
         <h1>Hà Nội · Hồ Gươm</h1>
-        {error ? (
-          <p>Chưa tải được dữ liệu bản đồ.</p>
-        ) : !scenery ? (
-          <p>Đang tải mặt bằng…</p>
-        ) : (
-          <>
+        <>
             <p>
               {walking
                 ? "WASD hoặc phím mũi tên để đi. Kéo chuột để đổi hướng."
@@ -666,8 +607,7 @@ export default function HanoiPreview() {
             ) : noRoute ? (
               <p>Chưa tìm được lối từ vị trí này.</p>
             ) : null}
-          </>
-        )}
+        </>
         <a href="https://www.openstreetmap.org/copyright">
           © OpenStreetMap contributors
         </a>

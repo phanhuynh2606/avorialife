@@ -25,6 +25,8 @@ export interface LoadingScreenProps {
   /** Ảnh minh hoạ/logo tuỳ chỉnh; mặc định logo Avoria Life. */
   image?: string;
   imageAlt?: string;
+  /** Ảnh nền toàn màn hình (thay thế nền đồi cỏ mặc định khi truyền vào). */
+  backgroundImage?: string;
   /** Tiến độ 0–100; bỏ trống = thanh sọc chạy liên tục. */
   progress?: number;
   /** Mẹo xoay vòng riêng cho màn này; truyền [] để ẩn mẹo. */
@@ -47,6 +49,7 @@ export function LoadingScreen({
   description,
   image = "/brand/official.webp",
   imageAlt = "Avoria Life",
+  backgroundImage,
   progress,
   tips = TIPS,
   action,
@@ -61,11 +64,21 @@ export function LoadingScreen({
   const isCustomImg = image !== "/brand/official.webp";
   return (
     <div className="ls" role="status" aria-live="polite">
-      <div className="ls-cloud c1" />
-      <div className="ls-cloud c2" />
-      <div className="ls-cloud c3" />
-      <div className="ls-hill back" />
-      <div className="ls-hill front" />
+      {backgroundImage ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
+          <img className="ls-bg" src={backgroundImage} alt="" aria-hidden />
+          <div className="ls-bg-scrim" aria-hidden />
+        </>
+      ) : (
+        <>
+          <div className="ls-cloud c1" />
+          <div className="ls-cloud c2" />
+          <div className="ls-cloud c3" />
+          <div className="ls-hill back" />
+          <div className="ls-hill front" />
+        </>
+      )}
       <div className="ls-body">
         {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
         <img className={isCustomImg ? "ls-img" : "ls-logo"} src={image} alt={imageAlt} />

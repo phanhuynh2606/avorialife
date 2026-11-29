@@ -29,10 +29,6 @@ import {
 import { BicycleMesh, VEHICLE_RIDER, VehicleMesh, vehicleRiderSeat } from "./vehicles";
 export { BicycleMesh };
 import {
-  Character,
-  SAMPLE_LOOKS,
-} from "./character";
-import {
   FARM,
   houseFootprint,
 } from "./farm";
@@ -41,6 +37,7 @@ import { citySurfaceHeight } from "./city-surface";
 import { BARNS, COOP, cityWalkable, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
+import { useCameraColliders } from "./hooks/use-camera-colliders";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
@@ -59,7 +56,7 @@ const CAM_H = 1.6;
  */
 const RIDE_VIEWS = [
   { first: false, fov: 40, dist: 6.5, carDist: 2, polar: 1.33, height: CAM_H, carHeight: CAM_H, ahead: 2, eyeZ: 0 },
-  { first: true, fov: 62, dist: 3, carDist: 0, polar: Math.PI / 2 - 0.3, height: 1.43, carHeight: 1.3, ahead: 0, eyeZ: 0.02 },
+  { first: true, fov: 66, dist: 2.3, carDist: 0, polar: Math.PI / 2 - 0.34, height: 1.29, carHeight: 1.32, ahead: 0, eyeZ: 0.11 },
 ] as const;
 const CAM = {
   height: CAM_H,
@@ -103,6 +100,7 @@ export function PlayerController({
   interior,
   interiorRoom = 1,
   freeCam = false,
+  onAvatarReady,
 }: {
   /** Mã phòng (INTERIORS) khi mode = "interior": va chạm theo phòng đó. */
   interior?: string | null;
@@ -110,8 +108,9 @@ export function PlayerController({
   interiorRoom?: number;
   /** Camera tự do (góc từ trên xuống ở lab): nhân vật không kéo/xoay camera theo mình. */
   freeCam?: boolean;
-  /** Nhân vật chọn sẵn + màu (GET /characters/me); chưa tải xong thì hiện nhân vật mẫu */
+  /** Nhân vật chọn sẵn + màu (GET /characters/me). */
   character?: CharacterLook;
+  onAvatarReady?: () => void;
   houseLevel?: number;
   kennel?: boolean;
   hasCar?: boolean;
@@ -179,6 +178,16 @@ export function PlayerController({
             emoteTimerRef.current = null;
             setEmote(null);
           }, c.durationMs ?? 3000);
+        } else if (c.type === "toggleRide") {
+          if (!cityRef.current) return;
+          if (c.on === true && !canRideRef.current) {
+            wantRideRef.current = true;
+          } else {
+            wantRideRef.current = false;
+            if (canRideRef.current) setRiding((r) => c.on ?? !r);
+          }
+        } else if (c.type === "cycleRideView") {
+          if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEWS.length;
         }
       }),
     [bridge, selfPlayerId],
@@ -191,10 +200,19 @@ export function PlayerController({
   const [riding, setRiding] = useState(false);
   const ridingRef = useRef(false);
   ridingRef.current = riding;
+  const cityRef = useRef(city);
+  cityRef.current = city;
+  const canRideRef = useRef(false);
+  canRideRef.current = !!(city && hasBicycle);
+  const wantRideRef = useRef(false);
   useEffect(() => {
     if (!city || !hasBicycle) {
       setRiding(false);
       return;
+    }
+    if (wantRideRef.current) {
+      wantRideRef.current = false;
+      setRiding(true);
     }
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
@@ -328,7 +346,6 @@ export function PlayerController({
       }),
     [bridge],
   );
-  const look = SAMPLE_LOOKS[0]!;
   const controls = useThree(
     (s) => s.controls,
   ) as unknown as CameraControlsImpl | null;
@@ -401,6 +418,7 @@ export function PlayerController({
   const pushing = useRef(false);
   const pushCheck = useRef(1);
   const rideView = useRef(0);
+  const viewBlend = useRef(0);
   const firstPersonRef = useRef(false);
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
@@ -449,26 +467,7 @@ export function PlayerController({
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
     controls.dollyTo(CAM.distance, false);
   }, [controls, pos]);
-  const scene = useThree((s) => s.scene);
-  useEffect(() => {
-    if (!controls) return;
-    // gom sau 1 nhịp để nhà/cổng (dựng trong Suspense) đã gắn vào cảnh; nâng cấp nhà thì gom lại
-    const id = setInterval(() => {
-      const list: THREE.Mesh[] = [];
-      scene.traverse(
-        (o) =>
-          o.userData.camBlock &&
-          (o as THREE.Mesh).isMesh &&
-          list.push(o as THREE.Mesh),
-      );
-      // đang lái xe: bỏ va chạm camera, không thì chạy ngang cổng/đền camera bị giật sát vào như đổi góc nhìn
-      controls.colliderMeshes = ridingRef.current ? [] : list;
-    }, 500);
-    return () => {
-      clearInterval(id);
-      if (controls) controls.colliderMeshes = [];
-    };
-  }, [controls, scene, houseLevel]);
+  useCameraColliders(controls, houseLevel, riding);
 
   useEffect(() => {
     const typing = () => {
@@ -532,9 +531,9 @@ export function PlayerController({
     const onRaised = city && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
     const citySpeed = ridingRef.current
       ? Math.min(
-          (pushing.current
+          pushing.current
             ? Math.min(WORLD_CONFIG.walkSpeed, vehicleSpeed(activeCode, fuelM))
-            : vehicleSpeed(activeCode, fuelM)) * 0.9,
+            : vehicleSpeed(activeCode, fuelM),
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
       : run.current
@@ -706,37 +705,42 @@ export function PlayerController({
     if (body.current && city)
       body.current.position.y = citySurfaceHeight(pos.x, pos.z) + 0.008;
     playerPos.copy(pos);
-    // Xe hai bánh nghiêng vào cua, thân nhún nhẹ theo tốc độ
+    // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
-    if (body.current) {
-      body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
-      if (ridingRef.current && city)
-        body.current.position.y += Math.sin(performance.now() / 70) * 0.004 * Math.min(1, Math.abs(rideV.current) / 4);
-    }
+    if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
-    // Lái xe: camera nhìn ra phía trước đầu xe, chạy càng nhanh nhìn càng xa và góc nhìn mở rộng
+    // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
     const ride = city && ridingRef.current;
     const sp = Math.abs(rideV.current);
-    const view = RIDE_VIEWS[rideView.current]!;
-    const firstPerson = view.first;
-    firstPersonRef.current = !!ride && firstPerson;
-    // góc thứ nhất: camera quay quanh điểm nhìn nên dời điểm nhìn ra trước + xuống theo góc chúc để camera nằm đúng ở mắt
-    const fpDrop = firstPerson ? view.dist * Math.cos(view.polar) : 0;
-    const ahead = ride
-      ? view.eyeZ + VEHICLE_RIDER[activeVehicle].z + (firstPerson ? view.dist * Math.sin(view.polar) : view.ahead + sp * 0.5)
+    const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
+    viewBlend.current = ride
+      ? viewBlend.current + ((targetFirst ? 1 : 0) - viewBlend.current) * (1 - Math.exp(-8 * dt))
       : 0;
+    const u = viewBlend.current;
+    const v3 = RIDE_VIEWS[0];
+    const v1 = RIDE_VIEWS[1];
+    firstPersonRef.current = !!ride && u > 0.55;
+    const fpDrop1 = v1.dist * Math.cos(v1.polar);
+    const riderOffset = VEHICLE_RIDER[activeVehicle];
+    const ahead3 = v3.ahead + sp * 0.5;
+    const ahead1 = v1.dist * Math.sin(v1.polar);
+    const ahead = ride ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u : 0;
+    const h3 = activeVehicle === "car" ? v3.carHeight : v3.height;
+    const h1 = activeVehicle === "car" ? v1.carHeight : v1.height;
+    const targetY = ride ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y : CAM.height;
     const persp = camera as THREE.PerspectiveCamera;
-    const wantFov = ride ? view.fov + Math.min(1, sp / 13) * 12 : 40;
-    if (Math.abs(persp.fov - wantFov) > 0.05) {
-      persp.fov += (wantFov - persp.fov) * Math.min(1, dt * 3);
+    const wantFov = ride ? v3.fov + (v1.fov - v3.fov) * u + Math.min(1, sp / 13) * 12 : 40;
+    const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
+    if (Math.abs(persp.fov - wantFov) > 0.05 || Math.abs(persp.near - wantNear) > 0.01) {
+      if (Math.abs(persp.fov - wantFov) > 0.05) persp.fov += (wantFov - persp.fov) * Math.min(1, dt * 6);
+      persp.near = wantNear;
       persp.updateProjectionMatrix();
     }
-    // tâm camera bám nhân vật (không xoay); dời đúng theo nhân vật, không transition mỗi frame
+    // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
     if (pos.x !== px || pos.z !== pz || ride)
       controls.moveTo(
         pos.x + Math.sin(yaw.current) * ahead,
-        (ride ? (activeVehicle === "car" ? view.carHeight : view.height) + VEHICLE_RIDER[activeVehicle].y - fpDrop : CAM.height) +
-          (city ? citySurfaceHeight(pos.x, pos.z) : 0),
+        targetY + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
         pos.z + Math.cos(yaw.current) * ahead,
         false,
       );
@@ -757,18 +761,18 @@ export function PlayerController({
       const az = controls.azimuthAngle;
       const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
       // camera thấp sau đuôi xe (~15° chúc xuống) để thấy mặt đường phía trước
-      const wantPolar = view.polar - (activeVehicle === "car" ? 0.03 : 0);
+      const wantPolar = v3.polar + (v1.polar - v3.polar) * u - (activeVehicle === "car" ? 0.03 : 0);
       controls.rotateTo(
         az + diff * Math.min(1, dt * 6),
-        controls.polarAngle + (wantPolar - controls.polarAngle) * Math.min(1, dt * 4),
+        controls.polarAngle + (wantPolar - controls.polarAngle) * Math.min(1, dt * 6),
         false,
       );
-      // điểm nhìn đã dời ra trước đầu xe `ahead` m: lùi camera thêm đúng bấy nhiêu để vẫn đứng sau đuôi xe
-      const wantDist =
-        view.dist + (activeVehicle === "car" ? view.carDist : 0) + (firstPerson ? 0 : ahead);
-      if (Math.abs(controls.distance - wantDist) > 0.08) {
+      // điểm nhìn đã dời ra trước đầu xe `ahead3` m: lùi camera thêm đúng bấy nhiêu khi ở góc nhìn thứ 3
+      const dist3 = v3.dist + (activeVehicle === "car" ? v3.carDist : 0) + ahead3;
+      const wantDist = dist3 * (1 - u) + v1.dist * u;
+      if (Math.abs(controls.distance - wantDist) > 0.02) {
         controls.dollyTo(
-          controls.distance + (wantDist - controls.distance) * Math.min(1, dt * 4),
+          controls.distance + (wantDist - controls.distance) * Math.min(1, dt * 8),
           false,
         );
       }
@@ -786,6 +790,8 @@ export function PlayerController({
         false,
       );
     }
+    // CameraControls tự update ở priority -1 (trước PlayerController): đồng bộ lại ngay với delta=0 để camera không trễ 1 frame khi chạy xe
+    if (city && ridingRef.current) controls.update(0);
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
@@ -824,7 +830,7 @@ export function PlayerController({
         rotation-x={-Math.PI / 2}
         position={
           city
-            ? [WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.height / 2]
+            ? [WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2, 0.001, WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2]
             : [0, 0.001, 0]
         }
         onClick={onGround}
@@ -835,7 +841,10 @@ export function PlayerController({
         />
       </mesh>
       <group ref={body} name="local-player">
-        {/* Nhân vật Mixamo; lúc đang tải file thì hiện nhân vật dựng bằng code */}
+        {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
+        {riding && (
+          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} />
+        )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
           position-x={seatPose?.x ?? 0}
@@ -843,26 +852,7 @@ export function PlayerController({
           position-z={seatPose?.z ?? 0}
           visible={seatPose ? seatPose.visible : true}
         >
-          <Suspense
-            fallback={
-              <Character
-                appearance={look.appearance}
-                outfit={look.outfit}
-                action={
-                  riding || seat
-                    ? "sit"
-                    : moving
-                      ? running
-                        ? "run"
-                        : "walk"
-                      : oneShot?.clip === "waving"
-                        ? "wave"
-                        : "idle"
-                }
-                speed={running ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed}
-              />
-            }
-          >
+          <Suspense fallback={null}>
             <PresetAvatar
               preset={character?.preset}
               colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
@@ -870,13 +860,11 @@ export function PlayerController({
               nonce={oneShot?.n}
               timeScale={city && moving && !riding ? 0.9 : 1}
               onFinished={() => setOneShot(null)}
+              onReady={onAvatarReady}
             />
             <RiderRig hide={firstPersonRef} steer={steer} speed={rideV} vehicle={riding ? activeCode : null} />
           </Suspense>
         </group>
-        {riding && (
-          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} />
-        )}
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}
       </group>
     </>

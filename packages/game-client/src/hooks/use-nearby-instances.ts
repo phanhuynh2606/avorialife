@@ -2,6 +2,49 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 
+export function createNearbyInstanceCuller(mesh: THREE.InstancedMesh) {
+  const count = mesh.count;
+  const matrices = mesh.instanceMatrix.array.slice();
+  const colors = mesh.instanceColor?.array.slice();
+  const slots = Int32Array.from({ length: count }, (_, index) => index);
+
+  return (
+    local: THREE.Vector3,
+    distanceSquared: number,
+    matrix: THREE.Matrix4,
+    color: THREE.Color,
+  ) => {
+    let shown = 0;
+    let changed = false;
+    for (let i = 0; i < count; i++) {
+      const offset = i * 16;
+      if (
+        (matrices[offset + 12]! - local.x) ** 2 +
+          (matrices[offset + 13]! - local.y) ** 2 +
+          (matrices[offset + 14]! - local.z) ** 2 >=
+        distanceSquared
+      )
+        continue;
+      if (slots[shown] !== i) {
+        slots[shown] = i;
+        mesh.setMatrixAt(shown, matrix.fromArray(matrices, offset));
+        if (colors) mesh.setColorAt(shown, color.fromArray(colors, i * 3));
+        changed = true;
+      }
+      shown++;
+    }
+    const visible = shown > 0;
+    if (!changed && mesh.count === shown && mesh.visible === visible) return;
+    mesh.count = shown;
+    mesh.visible = visible;
+    if (changed) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    if (visible) mesh.computeBoundingSphere();
+  };
+}
+
 /** Gom các instance trong tầm vào chính batch, giữ số draw call tối đa của batch cũ. */
 export function useNearbyInstances(
   meshes: readonly THREE.InstancedMesh[],
@@ -11,9 +54,7 @@ export function useNearbyInstances(
     () =>
       meshes.map((mesh) => ({
         mesh,
-        count: mesh.count,
-        matrices: mesh.instanceMatrix.array.slice(),
-        colors: mesh.instanceColor?.array.slice(),
+        update: createNearbyInstanceCuller(mesh),
       })),
     [meshes],
   );
@@ -29,30 +70,10 @@ export function useNearbyInstances(
   );
   const refresh = (camera: THREE.Camera) => {
     camera.getWorldPosition(scratch.camera);
-    for (const { mesh, count, matrices, colors } of batches) {
+    for (const { mesh, update } of batches) {
       mesh.updateWorldMatrix(true, false);
       const local = mesh.worldToLocal(scratch.position.copy(scratch.camera));
-      let shown = 0;
-      for (let i = 0; i < count; i++) {
-        const offset = i * 16;
-        if (
-          (matrices[offset + 12]! - local.x) ** 2 +
-            (matrices[offset + 13]! - local.y) ** 2 +
-            (matrices[offset + 14]! - local.z) ** 2 >=
-          maxDistance ** 2
-        )
-          continue;
-        mesh.setMatrixAt(shown, scratch.matrix.fromArray(matrices, offset));
-        if (colors)
-          mesh.setColorAt(shown, scratch.color.fromArray(colors, i * 3));
-        shown++;
-      }
-      mesh.count = shown;
-      mesh.visible = shown > 0;
-      if (shown === 0) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      update(local, maxDistance ** 2, scratch.matrix, scratch.color);
     }
   };
   useLayoutEffect(() => {

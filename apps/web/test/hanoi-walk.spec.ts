@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cityJson from "../public/maps/hanoi-preview.json";
-import type { HanoiMap } from "@avoria/game-config";
+import { createHanoiMapWalk, HANOI_MAP, type HanoiMap } from "@avoria/game-config";
 
 // JSON bản đồ quá lớn nên TS không suy nổi kiểu phần tử (thành any): gán kiểu rõ
 const city = cityJson as unknown as HanoiMap;
@@ -9,7 +9,6 @@ import {
   proceduralBuildings,
 } from "../src/app/lab/hanoi/hanoi-houses";
 import {
-  COURT_OBSTACLES,
   COURT_PLANTERS,
   HANOI_GATES,
   HANOI_SERVICES,
@@ -17,7 +16,6 @@ import {
   HANOI_SURFACE,
   STALL_Z,
   THE_HUC,
-  TREE_OBSTACLES,
   courtPoint,
   gateCourt,
   gateSpawn,
@@ -30,10 +28,7 @@ import {
 } from "../src/app/lab/hanoi/hanoi-walk";
 
 const walk = createHanoiWalk(city.buildings, city.water);
-const layoutWalk = createHanoiWalk(
-  [...city.buildings, ...COURT_OBSTACLES, ...TREE_OBSTACLES],
-  city.water,
-);
+const layoutWalk = createHanoiMapWalk(HANOI_MAP);
 
 describe("Hanoi walking preview", () => {
   it("excludes landmark footprints from both procedural houses and their frontages", () => {

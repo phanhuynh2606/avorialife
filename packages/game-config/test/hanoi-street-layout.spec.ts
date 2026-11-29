@@ -35,6 +35,27 @@ const roads = [
 describe("Hanoi street surfaces", () => {
   const plan = planHanoiStreets(roads);
   const surface = indexHanoiStreets(roads);
+  it("renders one top face at a duplicate street, curb, junction and crossing", () => {
+    const layout = planHanoiStreets([...roads, { ...roads[0]!, id: 4 }]);
+    function covers(ring: typeof roads[number]["line"], x: number, y: number) {
+      return ring.every((a, i) => {
+        const b = ring[(i + 1) % ring.length]!;
+        return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= -1e-8;
+      });
+    }
+    for (const [x, y, expected] of [
+      [5.17, 0.31, "roads"],
+      [5.17, 2.61, "curbs"],
+      [5.17, 3.21, "sidewalks"],
+      [3.41, 3.57, "sidewalks"],
+      [10.13, 2.61, "sidewalks"],
+    ] as const) {
+      const faces = (["roads", "curbs", "sidewalks"] as const).flatMap((layer) =>
+        layout[layer].filter((ring) => covers(ring, x, y)).map(() => layer),
+      );
+      expect(faces).toEqual([expected]);
+    }
+  });
   it("keeps raised sidewalks and curb fragments out of both intersecting carriageways", () => {
     for (const ring of [...plan.sidewalks, ...plan.curbs]) {
       const center = ring.reduce(

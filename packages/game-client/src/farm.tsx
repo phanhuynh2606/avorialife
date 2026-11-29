@@ -117,12 +117,12 @@ function groundMix(x: number, z: number) {
   const edge = Math.min(Math.abs(x), Math.abs(z)) - PATH + 0.22 * n;
   let dirt = inFarm ? 1 - smooth(-0.45, 0.45, edge) : 0;
   // Lối đất nhỏ từ trong vườn qua cửa hông trái (z = 12.5) ra sân Lán xe và nối xuống ngõ (z = 18.8)
-  if (x >= -26.5 && x <= -16.5 && z >= 10.8 && z <= 14.2) {
-    const sidePath = Math.max(Math.abs(z - 12.5) - 1.0, x - -17.2, -25.8 - x) + 0.2 * n;
+  if (x >= -27.5 && x <= -16.5 && z >= 10.8 && z <= 14.2) {
+    const sidePath = Math.max(Math.abs(z - 12.5) - 1.0, x - -17.2, -26.8 - x) + 0.2 * n;
     dirt = Math.max(dirt, 1 - smooth(-0.4, 0.4, sidePath));
   }
-  if (x >= -27.5 && x <= -22.2 && z >= 9.5 && z <= 19.3) {
-    const garageYard = Math.max(Math.abs(x - -24.8) - 2.0, 10.2 - z, z - 18.9) + 0.2 * n;
+  if (x >= -30.2 && x <= -22.2 && z >= 7.8 && z <= 19.3) {
+    const garageYard = Math.max(Math.abs(x - -26.0) - 3.2, 8.6 - z, z - 18.9) + 0.2 * n;
     dirt = Math.max(dirt, 1 - smooth(-0.4, 0.4, garageYard));
   }
   let hay = 0;

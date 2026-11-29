@@ -62,7 +62,10 @@ const pins = [
   ...common.flatMap((g) => g.pois),
 ];
 const FIRST_ROOM = Object.keys(INTERIORS)[0]!;
-const overview = { x: WORLD_CONFIG.width / 2, y: WORLD_CONFIG.height / 2 };
+const overview = {
+  x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2,
+  y: WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2,
+};
 
 export default function CityLab() {
   const bridge = useMemo(createGameBridge, []);

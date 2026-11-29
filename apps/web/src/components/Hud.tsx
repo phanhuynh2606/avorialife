@@ -20,6 +20,7 @@ import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
 import { LATEST_NEWS, WHATS_NEW, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { FPS_LIMITS } from "@avoria/game-client/bridge";
 
 export type Profile = {
   id?: string;
@@ -63,6 +64,8 @@ const KEYBINDS: [string, string][] = [
   ["Kéo chuột / chạm kéo", "Xoay camera · lăn chuột để gần/xa"],
   ["Bấm mặt đất", "Đi tới chỗ bấm"],
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
+  ["B", "Lên / xuống xe ngoài phố"],
+  ["G", "Mở bảng gọi / đổi xe nhanh ngoài phố"],
   ["V", "Đổi góc nhìn khi đang lái xe"],
   ["M", "Mở / đóng bản đồ"],
   ["Esc", "Đóng bảng đang mở"],
@@ -206,8 +209,9 @@ export function Hud({
   useEffect(() => {
     if (renderer === "…") return;
     bridge.send({ type: "setQuality", quality: prefs.quality });
+    bridge.send({ type: "setFpsLimit", limit: prefs.limitFps });
     bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
-  }, [bridge, renderer, prefs.quality, prefs.camSpeed, prefs.invertY]);
+  }, [bridge, renderer, prefs.quality, prefs.limitFps, prefs.camSpeed, prefs.invertY]);
   const [fps, setFps] = useState(0);
   const [streetName, setStreetName] = useState<string>();
   const outdoorX = outdoorPosition?.x;
@@ -665,6 +669,17 @@ export function Hud({
                 <div style={{ display: "grid", gap: 8 }}>
                   <b className="gpn-label">Đồ họa</b>
                   <Segmented label="Mức đồ họa" value={quality} options={QUALITIES} onChange={(q) => setPref({ quality: q })} />
+                  <label>
+                    Giới hạn FPS{" "}
+                    <select value={prefs.limitFps} onChange={(e) => {
+                      const limitFps = FPS_LIMITS.find((fps) => String(fps) === e.target.value);
+                      if (limitFps !== undefined) setPref({ limitFps });
+                    }}>
+                      {FPS_LIMITS.map((fps) => (
+                        <option key={fps} value={fps}>{fps === 0 ? "Theo màn hình" : `${fps} FPS`}</option>
+                      ))}
+                    </select>
+                  </label>
                   <Link href="/huong-dan/do-hoa" target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>Game giật? Xem hướng dẫn</Link>
                 </div>
                 <div style={{ display: "grid", gap: 8 }}>
@@ -720,7 +735,10 @@ export function Hud({
           action="Đăng xuất"
           destructive
           onCancel={() => setConfirmLogout(false)}
-          onAction={onLogout}
+          onAction={() => {
+            setConfirmLogout(false);
+            onLogout();
+          }}
         />
       )}
     </div>

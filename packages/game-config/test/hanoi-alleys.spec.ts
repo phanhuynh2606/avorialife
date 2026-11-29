@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HANOI_MAP } from "../src/hanoi-map";
+import { HANOI_BASE_MAP } from "../src/hanoi-map";
 import { buildRoadGraph } from "../src/hanoi-road-graph";
 import { isPedestrianPath, roadWidth } from "../src/hanoi-roads";
 
 describe("Ngõ và ngách", () => {
-  it("mỗi ngõ có tên riêng và tối đa ba đoạn thẳng", () => {
-    const alleys = HANOI_MAP.roads.filter(({ kind }) => kind === "ngo" || kind === "ngach");
+  it("giữ tên riêng và tối đa ba đoạn thẳng cho mỗi ngõ trong snapshot gốc", () => {
+    const alleys = HANOI_BASE_MAP.roads.filter(({ kind }) => kind === "ngo" || kind === "ngach");
     const names = alleys.map(({ name }) => name?.trim());
     expect(alleys.length).toBeGreaterThan(0);
     expect(names.every(Boolean)).toBe(true);

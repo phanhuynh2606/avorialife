@@ -85,7 +85,7 @@ function NearLampLights({ heads, glow, count }: { heads: THREE.Vector3[]; glow: 
   const since = useRef(1);
   const origin = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
-    if ((since.current += dt) < 0.5 || !group.current) return;
+    if (!count || !glow || (since.current += dt) < 0.5 || !group.current) return;
     since.current = 0;
     group.current.getWorldPosition(origin);
     const x = camera.position.x - origin.x,

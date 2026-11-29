@@ -69,7 +69,7 @@ const SHOP_COLORS = [
   { bg: "#f6ecd2", fg: "#17685f" }, // kem chữ teal (biển hộp đèn showroom)
 ];
 
-export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions): Sign[] {
+export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions, hideNamHuongPlaque = false): Sign[] {
   const out: Sign[] = planHanoiAlleySigns(map.roads, alleySignPositions);
   const signed = new Set<number>();
   const vehicleRoads = map.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
@@ -160,7 +160,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
       y: HANOI_SURFACE.ground + P.board.y, yaw: P.rotY, w: P.board.w, h: P.board.h, plaque: false, shop: true });
   }
   for (const l of EXTRA_LANDMARKS) {
-    if (!l.sign) continue;
+    if (!l.sign || (hideNamHuongPlaque && l.id === "dinh_nam_huong")) continue;
     const c = Math.cos(l.rotY),
       s = Math.sin(l.rotY);
     plaque(
@@ -286,11 +286,14 @@ function cellUV(i: number, rows: number, u: number, v: number) {
   return [(col + u) / COLS, 1 - (row + 1 - v) / rows] as const;
 }
 
-export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: number }) {
+export const HanoiSigns = memo(function HanoiSigns({
+  night = 0,
+  hideNamHuongPlaque = false,
+}: { night?: number; hideNamHuongPlaque?: boolean }) {
   const glow = Math.min(1, Math.max(0, (night - 0.15) / 0.5));
   const map = useContext(HanoiFlagMapContext);
   const built = useMemo(() => {
-    const signs = planHanoiSigns(map, map.alleySignPositions);
+    const signs = planHanoiSigns(map, map.alleySignPositions, hideNamHuongPlaque);
     const label = (s: Sign) =>
       (s.bg ? `£${s.bg}|${s.fg ?? "#ffffff"}|` : s.tone !== undefined ? `¢${s.tone}` : s.plaque ? "§" : s.shop ? "¤" : "") + s.text;
     const flags = signs.filter((s) => !s.text);
@@ -363,7 +366,7 @@ export const HanoiSigns = memo(function HanoiSigns({ night = 0 }: { night?: numb
       postsMaterial: new THREE.MeshStandardMaterial({ color: "#5d6168", roughness: 0.7 }),
       tex,
     };
-  }, [map]);
+  }, [map, hideNamHuongPlaque]);
   built.signsMaterial.emissiveIntensity = 0.12 + glow * 0.7;
   const alleyGroup = useRef<THREE.Group>(null);
   const localCamera = useMemo(() => new THREE.Vector3(), []);

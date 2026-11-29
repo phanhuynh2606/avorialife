@@ -15,7 +15,7 @@ from hanoi_court_network import backland_routes, court_connections, frontage_lot
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "apps/web/public/maps/hanoi-preview.json"
-OUTPUT = ROOT / "apps/web/src/app/lab/hanoi/hanoi-access.generated.json"
+OUTPUT = ROOT / "packages/game-config/src/hanoi-access.generated.json"
 WIDTHS = {"primary": 12, "secondary": 10, "tertiary": 8, "minor": 5,
           "service": 3, "ngo": 3, "ngach": 2}
 FOOT = {"path", "footway", "steps", "cycleway", "ngo", "ngach"}

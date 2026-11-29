@@ -1,11 +1,17 @@
 import { it, expect } from "vitest";
 import { HANOI_MAP } from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
-import { facadeIsExposed, hasSimpleFacade, houseHash, planHouseStyles } from "../src/hanoi/hanoi-houses";
+import { facadeIsExposed, hasSimpleFacade, houseHash, indexFacadeNeighbors, planHouseStyles, proceduralBuildings } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
 import { buildI2tGeometry } from "../src/hanoi/i2t-parts";
 import { NHA_PHAP_VANG_PARTS } from "../src/hanoi/nha-phap-vang.generated";
 import { buildRoof } from "../src/hanoi/roofs";
+
+it("không dựng khối nhà thô đè lên Tượng đài Cảm Tử Quân", () => {
+  const monumentFootprint = HANOI_MAP.buildings.find(({ id }) => id === 383);
+  expect(monumentFootprint).toBeDefined();
+  expect(proceduralBuildings(HANOI_MAP.buildings)).not.toContain(monumentFootprint);
+});
 
 // Dựng toàn bộ hình học bản đồ thật: bắt lỗi dữ liệu (nhà lấp 3 góc có mặt tiền…) mà chỉ hiện khi mở trang
 it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
@@ -66,6 +72,18 @@ it("giữ mái và tường lộ, bỏ tường liền khối trong phạm vi 0,
   roof.dispose();
 });
 
+it("tìm đủ các nhà sát cạnh ở hai bên ranh ô mà không lặp footprint", () => {
+  const rectangle = (id: number, x: number, y: number, w: number, d: number) => ({
+    id, outline: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x, y: y + d }, { x, y }],
+  });
+  const house = rectangle(1, -6, -8, 5.9, 16);
+  const adjacent = rectangle(2, 0, -8, 5, 16);
+  const far = rectangle(3, 64, 64, 5, 5);
+  const neighbors = indexFacadeNeighbors([house, adjacent, far])(house.outline[1]!, house.outline[2]!, 0.72);
+  expect(neighbors).toEqual([house, adjacent]);
+  expect(facadeIsExposed(house, 1, neighbors)).toBe(false);
+});
+
 it("giữ nhà trong ngõ và lõi khối ở mặt tiền phẳng", () => {
   const house = {
     id: 90000, fill: true, front: 0, height: 6.2,
@@ -112,4 +130,33 @@ it("thay chi tiết mặt tiền và nhà mẫu bằng hình học nhẹ hơn tr
   expect(overviewKit.getAttribute("position").count).toBeLessThan(detailedKit.getAttribute("position").count / 2);
   detailedKit.dispose();
   overviewKit.dispose();
+});
+
+it("tách khối Phố cổ rộng thành nhiều lô nhà ống thay vì kéo giãn một cửa", () => {
+  const single = {
+    id: 91000,
+    front: 0,
+    style: 0,
+    height: 6.4,
+    outline: [
+      { x: 0, y: -420 }, { x: 5, y: -420 },
+      { x: 5, y: -412 }, { x: 0, y: -412 }, { x: 0, y: -420 },
+    ],
+  };
+  const wide = {
+    ...single,
+    id: 91001,
+    big: true,
+    outline: [
+      { x: 20, y: -420 }, { x: 40, y: -420 },
+      { x: 40, y: -412 }, { x: 20, y: -412 }, { x: 20, y: -420 },
+    ],
+  };
+  const oneLot = frontageGeometry({ ...HANOI_MAP, buildings: [single], roads: [] });
+  const fourLots = frontageGeometry({ ...HANOI_MAP, buildings: [wide], roads: [] });
+  expect(fourLots.solid!.getAttribute("position").count).toBeGreaterThan(
+    oneLot.solid!.getAttribute("position").count * 3,
+  );
+  oneLot.solid?.dispose();
+  fourLots.solid?.dispose();
 });

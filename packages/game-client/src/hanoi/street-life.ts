@@ -28,6 +28,16 @@ const oldQuarter = (x: number, y: number) => y < -330 || (x < -60 && y < -120);
 const ALLEY_NUDGE_SHIFTS = [0, 2.2, -2.2, 3.2, -3.2, 4.2, -4.2] as const;
 
 export function planStreetLife(sidewalkY: number, map: HanoiMap = HANOI_MAP) {
+  const previous = streetPlans.get(map);
+  if (previous?.height === sidewalkY) return previous.layout;
+  const layout = buildStreetLife(sidewalkY, map);
+  streetPlans.set(map, { height: sidewalkY, layout });
+  return layout;
+}
+
+const streetPlans = new WeakMap<HanoiMap, { height: number; layout: ReturnType<typeof buildStreetLife> }>();
+
+function buildStreetLife(sidewalkY: number, map: HanoiMap) {
   const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
   const alleys = map.roads.flatMap((road) => {
     if ((road.kind !== "ngo" && road.kind !== "ngach") || road.line.length < 2) return [];

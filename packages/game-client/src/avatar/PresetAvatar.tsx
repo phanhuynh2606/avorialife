@@ -1,6 +1,6 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -36,11 +36,19 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   }
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
-const DIR = "/models/characters";
-type Play = { clip?: string; nonce?: number; timeScale?: number; onFinished?: () => void };
+const ANIMATIONS_URL = "/models/characters/anims.glb";
+const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
+type Play = { clip?: string; nonce?: number; timeScale?: number; onFinished?: () => void; onReady?: () => void };
+
+export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
+  // Khởi động cả ba request trước khi từng Suspense phải chờ asset trước đó.
+  useGLTF.preload(presetModelUrl(preset));
+  useGLTF.preload(ANIMATIONS_URL);
+  if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
+}
 
 export function PresetAvatar({
-  preset = "male_01",
+  preset = CHARACTERS_CONFIG.defaultPreset,
   colors,
   ...play
 }: { preset?: string; colors: PresetColors } & Play) {
@@ -57,7 +65,7 @@ function MaskedPreset({
   colors,
   ...play
 }: { preset: string; colors: PresetColors } & Play) {
-  const mask = useTexture(presetModelUrl(preset).replace(/\.glb$/, "_mask.png"));
+  const mask = useTexture(maskUrl(preset));
   return <Preset preset={preset} mask={mask} colors={colors} {...play} />;
 }
 
@@ -67,11 +75,12 @@ function Preset({
   nonce,
   timeScale,
   onFinished,
+  onReady,
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset));
-  const { animations } = useGLTF(`${DIR}/anims.glb`);
+  const { animations } = useGLTF(ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(
     () => ({
@@ -152,6 +161,7 @@ function Preset({
   }, [animations]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale);
+  useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   return <primitive object={model} />;
 }

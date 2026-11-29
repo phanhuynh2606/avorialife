@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import { HANOI_GATES, type HanoiMap, type HanoiPoint as Point } from "@avoria/game-config";
-import { HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, houseWallColor, hasSimpleFacade, isOpenShop, frontagePaint, planHouseStyles, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, isOldQuarterSample } from "./hanoi-houses";
+import { HANOI_SHOP_SIGNS, HOUSE_PALETTE, OPEN_SHOP, houseHash, houseWallColor, hasSimpleFacade, isOpenShop, frontagePaint, planHouseStyles, isLandmarkReplacedBuilding, isNhaOngLot, planHanoiFacade, facadeIsExposed, indexFacadeNeighbors, isOldQuarterSample } from "./hanoi-houses";
 import { merge } from "./geo-utils";
 import { frenchFacade } from "./facade-french";
 import { villaFacade } from "./facade-villa";
@@ -114,12 +114,14 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
   const styles = planHouseStyles(map.buildings, new Map(streetFrontages.map(([id, edge]) => [id, edge])), alleyNames);
   const flatFronts = new Map<number, number>();
   const houses = new Map(map.buildings.map((house) => [house.id, house]));
+  const neighborsAt = indexFacadeNeighbors(map.buildings);
   for (const [id, edge, detailed] of streetFrontages) {
     const house = houses.get(id);
     const a = house?.outline[edge];
     const b = house?.outline[edge + 1];
-    if (!house || !a || !b || !facadeIsExposed(house, edge, map.buildings))
-      continue;
+    if (!house || !a || !b) continue;
+    const neighbors = neighborsAt(a, b, 0.72);
+    if (!facadeIsExposed(house, edge, neighbors)) continue;
     if (compact && !house.big) {
       flatFronts.set(id, edge);
       continue;
@@ -172,13 +174,42 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
     const { kind, frames, trim, height, roof, wall: base, door: doorStyle, windows, balcony, floors } = styles.get(id)!;
     const wall = houseWallColor(house, base);
     const width = length - 0.42;
+    const balconyClear = facadeIsExposed(house, edge, neighbors, 0.72);
     const facade = DISTRICT_BUILDERS[kind as keyof typeof DISTRICT_BUILDERS];
     if (facade) {
-      facade(add, {
-        width, height, wall, trim, detailed, stories: floors || undefined,
-        variant: { door: doorStyle, windows, balcony: balcony && facadeIsExposed(house, edge, map.buildings, 0.72) },
-        hash: (salt) => houseHash(house, salt),
-      });
+      if (kind === "tube" && width > 7.5) {
+        // Khối nhà lớn ở Phố cổ: tách thành các lô nhà ống ~4,8 m để không bị kéo giãn 1 cửa suốt mặt phố
+        const segments = Math.max(2, Math.round(width / 4.8));
+        const segW = width / segments;
+        for (let seg = 0; seg < segments; seg++) {
+          const offset = -width / 2 + segW * (seg + 0.5);
+          const segWall = HOUSE_PALETTE.oldQuarter[
+            Math.floor(houseHash(house, 17 + seg * 13) * HOUSE_PALETTE.oldQuarter.length)
+          ]!;
+          const segAdd: typeof add = (ox, y, z, w, h, d, c, slot) => add(offset + ox, y, z, w, h, d, c, slot);
+          segAdd(0, height / 2, 0.015, segW - 0.02, height - 0.04, 0.03, segWall);
+          facade(segAdd, {
+            width: segW - 0.08,
+            height,
+            wall: segWall,
+            trim,
+            detailed,
+            stories: floors || undefined,
+            variant: {
+              door: (doorStyle + seg) % 3,
+              windows: (windows + seg) % 3,
+              balcony: balconyClear && houseHash(house, 40 + seg) < 0.72,
+            },
+            hash: (salt) => houseHash(house, salt + seg * 37),
+          });
+        }
+      } else {
+        facade(add, {
+          width, height, wall, trim, detailed, stories: floors || undefined,
+          variant: { door: doorStyle, windows, balcony: balcony && balconyClear },
+          hash: (salt) => houseHash(house, salt),
+        });
+      }
       continue;
     }
     const {
@@ -187,7 +218,6 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
       floors: stories,
       floorHeight,
     } = planHanoiFacade(height, width, kind);
-    const balconyClear = facadeIsExposed(house, edge, map.buildings, 0.72);
     const commercial = kind === "shophouse" || kind === "modern";
     if (open) {
       // Tầng trệt mở: nhìn vào thấy tường hậu sáng ấm, quầy, kệ hàng, đèn tuýp; ngoài có 2 trụ, cửa cuốn kéo nửa, mái bạt sọc
@@ -216,7 +246,12 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
     for (let bay = 0; bay < bays; bay++) {
       const x = -width / 2 + bayWidth * (bay + 0.5);
       const paint = frontagePaint[id];
-      if (paint)
+      const bayWall = paint
+        ? paint[bay % paint.length]!
+        : bays > 1 && commercial
+          ? HOUSE_PALETTE.pastel[Math.floor(houseHash(house, 20 + Math.floor(bay / 2)) * HOUSE_PALETTE.pastel.length)]!
+          : undefined;
+      if (bayWall) {
         add(
           x,
           height / 2,
@@ -224,14 +259,24 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
           bayWidth + 0.002,
           height - 0.07,
           0.035,
-          paint[bay % paint.length]!,
+          bayWall,
         );
+        if (bays > 1 && bay > 0 && bay % 2 === 0)
+          add(x - bayWidth / 2, height / 2, 0.06, 0.14, height - 0.16, 0.1, trim);
+      }
       const door = bayWidth * (commercial ? 0.66 : 0.38) + doorStyle * 0.08;
-      // ~65% nhịp nhà buôn mở cửa: lòng tiệm sáng ấm, cửa cuốn kéo lên còn 0,5 m, kệ hàng + quầy nhô ra hè
-      const shopOpen = commercial && !open && houseHash(house, 60 + bay) < 0.65;
+      // Đa dạng mặt tiền trệt theo từng nhịp: kính showroom/quán cà phê, cửa cuốn mở quầy, hoặc cửa đóng có đèn tường
+      const shopRoll = houseHash(house, 60 + bay);
+      const shopOpen = commercial && !open && shopRoll < 0.72;
+      const glassFront = shopOpen && shopRoll < 0.36;
       if (!open) {
         add(x, 1.2, 0.04, door + 0.16, 2.4, 0.08, trim);
-        if (shopOpen) {
+        if (glassFront) {
+          add(x, 1.2, 0.085, door, 2.25, 0.04, ["#7aa0aa", "#eed8aa", "#e6d8bd"][(id + bay) % 3]!, bay % 3 === 1 ? "lit" : "glass");
+          add(x, 1.2, 0.115, 0.045, 2.25, 0.03, frames);
+          add(x - 0.09, 1.05, 0.145, 0.025, 0.34, 0.03, "#d5b474");
+          add(x + 0.09, 1.05, 0.145, 0.025, 0.34, 0.03, "#d5b474");
+        } else if (shopOpen) {
           add(x, 1.05, 0.085, door, 2.1, 0.04, ["#f3dfb4", "#efe3c8", "#e9d2a6"][(id + bay) % 3]!, "lit");
           add(x, 2.15, 0.11, door, 0.5, 0.06, "#7d8487");
           for (let lv = 0; lv < 3; lv++)
@@ -239,7 +284,10 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
               add(x + hand * door * 0.3, 0.45 + lv * 0.55, 0.16, door * 0.34, 0.2, 0.12, HOUSE_PALETTE.sign[(id + bay + lv + hand + 2) % 6]!);
           add(x, 0.45, 0.45, door * 0.5, 0.9, 0.5, "#7b5a3c");
           add(x, 0.92, 0.45, door * 0.52, 0.05, 0.54, "#d8d2c4");
-        } else add(x, 1.15, 0.085, door, 2.3, 0.04, commercial ? "#69746f" : frames);
+        } else {
+          add(x, 1.15, 0.085, door, 2.3, 0.04, commercial ? "#69746f" : frames);
+          if (detailed) add(x - door * 0.42, 1.85, 0.13, 0.09, 0.14, 0.08, "#f0cf8c", "lit");
+        }
       }
       if (detailed && balconyClear && !commercial) {
         add(
@@ -281,7 +329,7 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
           for (let k = 0; k < n; k++)
             add(x - (door + 0.42) / 2 + sw * (k + 0.5), 2.38, 0.36, sw, 0.08, 0.64, k % 2 ? "#f4f1ea" : awning);
         } else add(x, 2.38, 0.36, door + 0.42, 0.08, 0.64, awning);
-        if (detailed)
+        if (detailed && !shopOpen)
           for (let slat = 1; slat <= 9; slat++)
             add(x, slat * 0.23, 0.11, door * 0.94, 0.017, 0.02, "#78817c");
       } else if (kind === "stucco") {
@@ -313,8 +361,9 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
       }
       for (let floor = 1; floor < stories; floor++) {
         const base = floor * floorHeight;
+        const winVariant = Math.floor(houseHash(house, 80 + bay * 5 + floor) * 3);
         add(x, base, 0.075, bayWidth - 0.03, 0.09, 0.15, trim);
-        const opening = bayWidth * ((kind === "modern" ? 0.68 : 0.4) + windows * 0.04);
+        const opening = bayWidth * ((kind === "modern" ? (winVariant === 0 ? 0.68 : 0.48) : 0.4) + windows * 0.04);
         add(x, base + 0.94, 0.06, opening + 0.15, 1.58, 0.12, trim);
         add(
           x,
@@ -335,7 +384,7 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
           add(x + (r < 0.5 ? -1 : 1) * (opening - cw) / 2, base + 0.94, 0.16, cw, 1.4, 0.02, curtain);
           if (r > 0.6) add(x, base + 1.55, 0.16, opening, 0.2, 0.02, curtain); // diềm rèm trên
         }
-        if (windows !== 0 && (kind === "stucco" || kind === "brick")) {
+        if ((windows !== 0 && (kind === "stucco" || kind === "brick")) || (kind === "modern" && winVariant === 1)) {
           for (const hand of [-1, 1])
             add(
               x + hand * opening * 0.43,
@@ -362,13 +411,18 @@ export function frontageGeometry(map: HanoiMap, compact = false) {
         } else {
           add(x, base + 0.94, 0.17, 0.055, 1.43, 0.04, trim);
           add(x, base + 1.29, 0.17, opening, 0.045, 0.04, trim);
+          if (kind === "modern" && winVariant === 0 && detailed) {
+            // lam chắn nắng ngang hiện đại
+            for (let l = 0; l < 3; l++) add(x, base + 1.45 - l * 0.2, 0.22, opening + 0.08, 0.03, 0.14, frames);
+          }
         }
         add(x, base + 0.16, 0.16, opening + 0.23, 0.09, 0.32, trim);
         add(x, base + 1.79, 0.095, opening + 0.26, 0.09, 0.22, trim);
         if (
           balconyClear && balcony &&
           ((kind === "stucco" && floor === 1 && bay % 4 !== 3) ||
-            (kind === "shophouse" && (bay + floor) % 4 !== 1))
+            (kind === "shophouse" && (bay + floor) % 4 !== 1) ||
+            (kind === "modern" && winVariant === 2))
         ) {
           const balconyWidth = bayWidth * 0.78;
           add(x, base + 0.15, 0.3, balconyWidth, 0.13, 0.61, trim);
