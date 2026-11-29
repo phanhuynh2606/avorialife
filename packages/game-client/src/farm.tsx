@@ -115,7 +115,16 @@ function groundMix(x: number, z: number) {
   const n = wobble(x, z);
   const inFarm = Math.abs(x) < HW && Math.abs(z) < HD + 1;
   const edge = Math.min(Math.abs(x), Math.abs(z)) - PATH + 0.22 * n;
-  const dirt = inFarm ? 1 - smooth(-0.45, 0.45, edge) : 0;
+  let dirt = inFarm ? 1 - smooth(-0.45, 0.45, edge) : 0;
+  // Lối đất nhỏ từ trong vườn qua cửa hông trái (z = 12.5) ra sân Lán xe và nối xuống ngõ (z = 18.8)
+  if (x >= -26.5 && x <= -16.5 && z >= 10.8 && z <= 14.2) {
+    const sidePath = Math.max(Math.abs(z - 12.5) - 1.0, x - -17.2, -25.8 - x) + 0.2 * n;
+    dirt = Math.max(dirt, 1 - smooth(-0.4, 0.4, sidePath));
+  }
+  if (x >= -27.5 && x <= -22.2 && z >= 9.5 && z <= 19.3) {
+    const garageYard = Math.max(Math.abs(x - -24.8) - 2.0, 10.2 - z, z - 18.9) + 0.2 * n;
+    dirt = Math.max(dirt, 1 - smooth(-0.4, 0.4, garageYard));
+  }
   let hay = 0;
   for (const [cx, cz, rx, rz] of COOP_YARD) {
     const q = Math.hypot((x - cx) / rx, (z - cz) / rz) + 0.18 * n;
@@ -232,8 +241,8 @@ export function houseFootprint(level: number): [number, number, number, number][
   return [main, [hx + W / 2, hz - D / 2 - 0.2, hx + W / 2 + 2.2, hz + D / 2 + 0.5]];
 }
 
-/** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng. */
-export const FARM_BOUNDS = { HW, HD, PATH, gateW: 3.4 };
+/** Kích thước vườn dùng chung cho dựng hình và va chạm: nửa rộng/nửa sâu rào ngoài, nửa bề rộng lối, khe cổng chính & cửa hông trái. */
+export const FARM_BOUNDS = { HW, HD, PATH, gateW: 3.4, sideGateZ: 12.5, sideGateW: 2.4 };
 
 // Đa giác mép bờ đất ao (cách mép nước danh nghĩa 0,5 m), đỉnh theo toạ độ tương đối tâm ao
 const POND_POLY = Array.from({ length: 64 }, (_, i) => pondEdge((i / 64) * Math.PI * 2, 0.5));
@@ -388,9 +397,17 @@ function build(unlocked: number, houseLevel: number) {
 
   // ── Rào ngoài + cổng (bảng rào: rộng 3200, cao 2100, cột 300 có đế, xà 300 chìa đầu, giằng chéo)
   fence(v(-HW, 0, -HD), v(HW, 0, -HD));
-  fence(v(-HW, 0, -HD), v(-HW, 0, HD));
+  fence(v(-HW, 0, -HD), v(-HW, 0, HD), [gap(2 * HD, FARM_BOUNDS.sideGateZ + HD, FARM_BOUNDS.sideGateW)]);
   fence(v(HW, 0, -HD), v(HW, 0, HD));
   fence(v(-HW, 0, HD), v(HW, 0, HD), [gap(2 * HW, HW, FARM_BOUNDS.gateW)]);
+  // Cửa đi hông trái ra Lán xe: 2 trụ gỗ trên chân đá + xà ngang + giằng góc
+  for (const sz of [-1, 1]) {
+    const gz = FARM_BOUNDS.sideGateZ + sz * (FARM_BOUNDS.sideGateW / 2 - 0.08);
+    add("stone", box(0.36, 0.2, 0.36), [-HW, 0.1, gz], E(0, 0, 0), 0.05);
+    rod("wood", v(-HW, 0.2, gz), v(-HW, 2.05, gz), 0.095);
+    rod("woodLight", v(-HW, 1.55, gz), v(-HW, 1.92, gz - sz * 0.38), 0.04);
+  }
+  rod("wood", v(-HW, 1.98, FARM_BOUNDS.sideGateZ - FARM_BOUNDS.sideGateW / 2 - 0.28), v(-HW, 1.98, FARM_BOUNDS.sideGateZ + FARM_BOUNDS.sideGateW / 2 + 0.28), 0.08);
   // Cổng làng: 2 cột gỗ tròn trên chân đá tảng có đầu cột, xà đôi chìa đầu, giằng góc; mái ngói 2 dốc có hàng ngói
   // úp nổi + bờ nóc + 2 đầu đao cong vểnh; bảng tên khắc chữ (mesh riêng trong Yard vì cần ảnh chữ)
   for (const s of [-1, 1]) {

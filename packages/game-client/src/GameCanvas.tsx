@@ -374,7 +374,7 @@ export const GameCanvas = memo(function GameCanvas({
   hasCar?: boolean;
   fuelM?: number;
   autoRide?: boolean;
-  guardDog?: { owned: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
+  guardDog?: { owned: boolean; locked?: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
   /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
   dirty?: boolean;
   selfPlayerId?: string;
@@ -529,6 +529,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MPlayer
             key="farm"
             kennel={!!guardDog}
+            hasCar={hasCar}
             spawn={wasCity ? FARM_RETURN : undefined}
             spawnYaw={Math.PI}
             character={character}

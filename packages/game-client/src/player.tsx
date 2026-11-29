@@ -2,6 +2,7 @@
 // camera CameraControls bám theo (vẫn xoay/zoom được). Vườn: va chạm rào (chỉ ra ngõ qua cổng), nhà, ao, chuồng, gốc khế.
 // Phố: va chạm theo OBSTACLES của world.ts (cùng nguồn server dùng), toạ độ bản đồ (x, y) = cảnh (x, z); gửi vị trí qua
 // bridge "cityMove" để trang chơi đẩy lên realtime. shortcut: chưa chặn luống ruộng.
+import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AvatarClip } from "./avatar/constants";
@@ -97,6 +98,7 @@ export function PlayerController({
   fuelM = Infinity,
   autoRide = false,
   kennel = false,
+  hasCar = false,
   selfPlayerId,
   interior,
   interiorRoom = 1,
@@ -112,6 +114,7 @@ export function PlayerController({
   character?: CharacterLook;
   houseLevel?: number;
   kennel?: boolean;
+  hasCar?: boolean;
   bridge?: GameBridge;
   /** interior = trong phòng (showroom): đi bộ, gửi vị trí như ngoài phố nhưng va chạm theo phòng. */
   mode?: "farm" | "city" | "interior";
@@ -414,13 +417,13 @@ export function PlayerController({
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(
     () => [
-      ...houseFootprint(houseLevel), COOP, ...BARNS, ...(kennel ? [FARM_KENNEL_FOOT] : []),
+      ...houseFootprint(houseLevel), COOP, ...BARNS, garageFoot(hasCar), ...(kennel ? [FARM_KENNEL_FOOT] : []),
       ...(orchard ? orchard.split(",") : []).map((code) => {
         const [x, , z] = FARM.orchard[code]!;
         return [x - 0.4, z - 0.4, x + 0.4, z + 0.4] as [number, number, number, number];
       }),
     ],
-    [houseLevel, kennel, orchard],
+    [houseLevel, kennel, hasCar, orchard],
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const ok = indoor

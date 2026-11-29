@@ -49,10 +49,10 @@ function signTexture(lines: string[], hot: boolean) {
   return t;
 }
 
-function Sign({ at, lines, hot = false, height = 2.2 }: { at: [number, number, number]; lines: string[]; hot?: boolean; height?: number }) {
+export function Sign({ at, lines, hot = false, height = 2.2, scale = 1 }: { at: [number, number, number]; lines: string[]; hot?: boolean; height?: number; scale?: number }) {
   const tex = useMemo(() => signTexture(lines, hot), [lines, hot]);
   return (
-    <group position={at}>
+    <group position={at} scale={scale}>
       <mesh position={[0, height / 2, 0]} castShadow>
         <cylinderGeometry args={[0.05, 0.06, height, 6]} />
         <meshStandardMaterial color="#7a4e28" roughness={0.9} />
@@ -88,46 +88,71 @@ function Ghost({ locked, children }: { locked: boolean; children: ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
-/** Đất chừa sẵn để dựng: rào dây cọc tre thấp quanh nền, chồng ván, bó rơm ở góc — có không khí "sắp xây", không trơ trọi. */
-function Lot({ foot, locked }: { foot: [number, number, number, number]; locked: boolean }) {
+/** Đất chừa sẵn dạng chưa xây: nền đất san phẳng, cọc gỗ/tre rào dây quanh nền, đá kê móng & vật liệu chờ dựng. */
+export function Lot({ foot, locked }: { foot: [number, number, number, number]; locked: boolean }) {
   const [x0, z0, x1, z1] = foot;
   const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const stakes: [number, number][] = [];
   for (let k = 0; k <= 4; k++) stakes.push([x0 + (w * k) / 4, z0], [x0 + (w * k) / 4, z1]);
   for (let k = 1; k < 3; k++) stakes.push([x0, z0 + (d * k) / 3], [x1, z0 + (d * k) / 3]);
+  const corners: [number, number][] = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]];
   return (
     <group>
       {/* mặt bấm vô hình phủ cả nền để bấm đâu trong ô cũng mở bảng chuồng */}
       <mesh position={[cx, 0.3, cz]} visible={false}>
         <boxGeometry args={[w, 0.6, d]} />
       </mesh>
+      {/* nền đất san phẳng đánh dấu khu đất chuồng chưa xây */}
+      <mesh position={[cx, 0.015, cz]} receiveShadow>
+        <boxGeometry args={[Math.max(0.5, w - 0.12), 0.03, Math.max(0.5, d - 0.12)]} />
+        <meshStandardMaterial color={locked ? "#a7997e" : "#be9b68"} roughness={0.98} />
+      </mesh>
+      {/* 4 cọc góc + đá kê móng thô */}
+      {corners.map(([x, z], i) => (
+        <group key={`c${i}`} position={[x, 0, z]}>
+          <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.26, 0.16, 0.26]} />
+            <meshStandardMaterial color="#969288" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 0.34, 0]} castShadow>
+            <boxGeometry args={[0.1, 0.68, 0.1]} />
+            <meshStandardMaterial color="#8f6338" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
       {stakes.map(([x, z], i) => (
-        <mesh key={i} position={[x, 0.22, z]} castShadow>
-          <cylinderGeometry args={[0.03, 0.035, 0.44, 5]} />
+        <mesh key={i} position={[x, 0.24, z]} castShadow>
+          <cylinderGeometry args={[0.032, 0.038, 0.48, 5]} />
           <meshStandardMaterial color="#b89a50" roughness={0.9} />
         </mesh>
       ))}
-      {/* dây đỏ trắng căng quanh cọc */}
+      {/* dây căng rào quanh cọc */}
       {[[cx, z0, w, 0], [cx, z1, w, 0], [x0, cz, d, Math.PI / 2], [x1, cz, d, Math.PI / 2]].map(([x, z, len, r], i) => (
-        <mesh key={`r${i}`} position={[x!, 0.38, z!]} rotation={[0, r!, Math.PI / 2]}>
-          <cylinderGeometry args={[0.008, 0.008, len!, 4]} />
-          <meshStandardMaterial color={locked ? "#bdbdbd" : "#e05a3a"} roughness={0.7} />
+        <mesh key={`r${i}`} position={[x!, 0.4, z!]} rotation={[0, r!, Math.PI / 2]}>
+          <cylinderGeometry args={[0.01, 0.01, len!, 4]} />
+          <meshStandardMaterial color={locked ? "#c4b698" : "#e05a3a"} roughness={0.75} />
         </mesh>
       ))}
-      {!locked && (
-        <group position={[x0 + 0.5, 0, z1 + 0.55]}>
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} position={[0, 0.06 + k * 0.1, 0]} rotation-y={k * 0.12} castShadow>
-              <boxGeometry args={[1.2, 0.08, 0.22]} />
-              <meshStandardMaterial color={k % 2 ? "#c48a50" : "#b07a42"} roughness={0.9} />
-            </mesh>
-          ))}
-          <mesh position={[0.95, 0.22, 0.05]} rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[0.22, 0.22, 0.45, 10]} />
-            <meshStandardMaterial color="#e2c25a" roughness={1} />
-          </mesh>
-        </group>
-      )}
+      {/* bó gỗ/ván xếp sẵn ở góc: thể hiện khu đang chờ thi công */}
+      {(() => {
+        const pw = Math.min(1.15, Math.max(0.45, w * 0.55));
+        return (
+          <group position={[x0 + pw * 0.65, 0, z1 - 0.45]}>
+            {[0, 1, 2].map((k) => (
+              <mesh key={k} position={[0, 0.06 + k * 0.09, 0]} rotation-y={k * 0.12} castShadow receiveShadow>
+                <boxGeometry args={[pw, 0.075, 0.2]} />
+                <meshStandardMaterial color={k % 2 ? "#c48a50" : "#a8743e"} roughness={0.9} />
+              </mesh>
+            ))}
+            {!locked && w > 1.8 && (
+              <mesh position={[pw * 0.8, 0.22, 0.05]} rotation-z={Math.PI / 2} castShadow>
+                <cylinderGeometry args={[0.22, 0.22, 0.45, 10]} />
+                <meshStandardMaterial color="#e2c25a" roughness={1} />
+              </mesh>
+            )}
+          </group>
+        );
+      })()}
     </group>
   );
 }
@@ -262,17 +287,17 @@ export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = 
         if (!b) {
           if (st.visit) return null;
           const locked = st.level < cfg.unlockLevel;
-          // khoá còn xa (> 5 cấp) thì để cỏ trống, khỏi bày nhiều bản mờ lúc mới chơi
-          if (cfg.unlockLevel - st.level > 5) return null;
           return (
             <Clickable key={type} bridge={bridge} barn={type}>
-              <Ghost locked={locked}>
-                {type === "CHICKEN" ? <ChickenCoop position={pos} tier={1} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={1} position={pos} rotY={rotY} />}
-              </Ghost>
+              {!locked && (
+                <Ghost locked={false}>
+                  {type === "CHICKEN" ? <ChickenCoop position={pos} tier={1} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={1} position={pos} rotY={rotY} />}
+                </Ghost>
+              )}
               <group position={pos} rotation-y={rotY}>
                 <Lot foot={foot} locked={locked} />
                 <Sign at={signAt} hot={!locked}
-                  lines={locked ? [`🔒 ${NAME[type]}`, `Mở ở Cấp ${cfg.unlockLevel}`] : [`${ICON[type]} ${NAME[type]}`, "Bấm để dựng chuồng"]} />
+                  lines={locked ? [`🔒 ${NAME[type]}`, `Chưa xây · Cấp ${cfg.unlockLevel}`] : [`${ICON[type]} ${NAME[type]}`, "Bấm để dựng chuồng"]} />
               </group>
             </Clickable>
           );

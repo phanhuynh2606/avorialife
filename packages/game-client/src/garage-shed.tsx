@@ -10,8 +10,21 @@ import { lampLevel } from "./lamps";
 import { curveTube } from "./trees";
 import { VehicleMesh } from "./vehicles";
 
-/** Tâm lán xe trên lề ngõ trái cổng (song song rào ngoài z = 18, cách Chú Sáu và cổng > 2,4 m). */
-export const GARAGE_POS: [number, number, number] = [-7.2, 0, 19.7];
+/** Tâm lán xe đặt ngoài hàng rào trái (gần ao, ngay trước cửa hông z = 12.5), mặt trước quay vào cửa (+X). */
+export const GARAGE_POS: [number, number, number] = [-25.5, 0, 12.5];
+export const GARAGE_ROT_Y = Math.PI / 2;
+
+/** Vùng va chạm thế giới [x0, z0, x1, z1] của Lán xe để nhân vật không đi xuyên qua lán/xe. */
+export function garageFoot(hasCar: boolean): [number, number, number, number] {
+  const halfW = (hasCar ? 5.4 : 3.4) / 2 + 0.1; // dọc trục Z sau khi xoay 90°
+  const halfD = (hasCar ? 3.0 : 2.3) / 2 + 0.1; // dọc trục X sau khi xoay 90°
+  return [
+    GARAGE_POS[0] - halfD,
+    GARAGE_POS[2] - halfW,
+    GARAGE_POS[0] + halfD,
+    GARAGE_POS[2] + halfW,
+  ];
+}
 
 const COLORS = {
   stone: "#9a968c",
@@ -194,6 +207,7 @@ export const GarageShed = memo(function GarageShed({
   return (
     <group
       position={GARAGE_POS}
+      rotation-y={GARAGE_ROT_Y}
       onClick={(e) => {
         e.stopPropagation();
         document.body.style.cursor = "";
@@ -223,9 +237,9 @@ export const GarageShed = memo(function GarageShed({
           <meshStandardMaterial color="#fff4d6" emissive="#ffc86e" emissiveIntensity={0.2 + k * 4.5} roughness={0.25} />
         </mesh>
       ))}
-      {/* Xe đang chọn đậu song song rào, đầu hướng về phía cổng Ra Phố (+X) */}
+      {/* Xe đang chọn đậu song song cửa hông, đầu hướng ra ngõ (+Z thế giới) */}
       {vehicle && (
-        <group position={[0, 0.065, 0.05]} rotation-y={Math.PI / 2}>
+        <group position={[0, 0.065, 0.05]} rotation-y={-Math.PI / 2}>
           <VehicleMesh kind={vehicle} />
         </group>
       )}

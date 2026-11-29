@@ -452,16 +452,15 @@ export default function PlayPage() {
   }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
 
   const dogOwned = hasDog || !!dog?.owned;
-  const kennelVisible = !visiting && level !== undefined &&
-    (dogOwned || level >= DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel);
+  const dogLocked = !dogOwned && (level ?? 0) < DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel;
   const fedUntil = dog?.fedUntil ?? null;
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
   const guardDog = useMemo(() => visiting
     // vườn bạn: chỉ có cũi khi chủ đã nuôi chó; chó no thì chạy ra sủa khách
     ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true } : undefined
-    : kennelVisible ? { owned: dogOwned, fedUntil, clockOffset } : undefined,
-    [visiting, visitDog, kennelVisible, dogOwned, fedUntil, clockOffset]);
+    : level !== undefined ? { owned: dogOwned, locked: dogLocked, fedUntil, clockOffset } : undefined,
+    [visiting, visitDog, level, dogOwned, dogLocked, fedUntil, clockOffset]);
 
   // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
   // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.

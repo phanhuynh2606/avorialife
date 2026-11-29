@@ -56,7 +56,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-nearby-instances` (giữ lại instance gần camera trong cùng batch).
-- `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói ngoài ngõ vườn (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
+- `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
 - `pond.tsx` vẽ mặt ao và mở bảng nuôi cá qua bridge. `PondFishSchool.tsx` vẽ đàn trong một batch sprite 2.5D. Kiểm tra ao đầy tại `/lab/asset?m=pond&fish=8&v=top`.
 - `index.ts`: API công khai của package.

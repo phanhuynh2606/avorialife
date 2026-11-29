@@ -117,7 +117,10 @@ function build() {
     }
   };
   hedge(-HW - 1.2, -HD - 1.2, HW + 1.2, -HD - 1.2);
-  hedge(-HW - 1.2, -HD - 1.2, -HW - 1.2, HD - 0.5);
+  // Bờ dâm bụt hông trái vòng qua khoảng sân Lán xe (z = 8,2..17,5, x = -28,8..-23,2) để mở lối ra ngõ
+  hedge(-HW - 1.2, -HD - 1.2, -HW - 1.2, 8.2);
+  hedge(-HW - 1.2, 8.2, -28.8, 8.2);
+  hedge(-28.8, 8.2, -28.8, HD - 0.5);
   hedge(HW + 1.2, -HD - 1.2, HW + 1.2, HD - 0.5);
 
   /** Nhà cấp 4 hàng xóm: thân vôi vàng, mái ngói 2 mái. */
@@ -209,8 +212,12 @@ function build() {
     const t = rnd() * 2;
     const out = 6 + r01() * 29;
     if (side === 0) around(t * (HW + 30), -HD - out);
-    else if (side === 1) around(-HW - out, t * (HD + 4) - 4);
-    else around(HW + out, t * (HD + 4) - 4);
+    else if (side === 1) {
+      const nx = -HW - out;
+      const nz = t * (HD + 4) - 4;
+      // Không đặt nhà/cây hàng xóm đè lên sân Lán xe ngoài rào trái
+      if (nx <= -33 || nz <= 4 || nz >= 20) around(nx, nz);
+    } else around(HW + out, t * (HD + 4) - 4);
   }
 
   // Bên kia ngõ: các lô rộng 11–26 m ngẫu nhiên; mỗi lô một kiểu mặt tiền (bờ dâm bụt / tường thấp quét vôi có gờ ngói /

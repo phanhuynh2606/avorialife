@@ -88,12 +88,19 @@ export function walkable(
   const inFarm =
     Math.abs(x) < HW - 0.4 - r && z > -HD + 0.4 + r && z < HD - 0.2;
   const inGate = Math.abs(x) < GATE - r && z >= HD - 0.4 && z <= LANE.z0 + 0.5;
+  const inSideGate =
+    x >= -HW - 0.8 &&
+    x <= -HW + 0.8 &&
+    Math.abs(z - FARM_BOUNDS.sideGateZ) < FARM_BOUNDS.sideGateW / 2 - r;
+  // Sân Lán xe bên kia hàng rào trái (nối từ cửa hông ra tới ngõ)
+  const inGarageYard =
+    x > -28.2 + r && x <= -HW - 0.4 - r && z > 8.7 + r && z <= LANE.z0 + 0.5;
   const inLane = Math.abs(x) < LANE_X && z > LANE.z0 + r && z < LANE.z1 - r;
   const inCityGate =
     Math.abs(x - CITY_GATE.x) < CITY_GATE.halfW &&
     z >= LANE.z1 - 0.5 &&
     z <= CITY_GATE.z + 0.2;
-  if (!inFarm && !inGate && !inLane && !inCityGate) return false;
+  if (!inFarm && !inGate && !inSideGate && !inGarageYard && !inLane && !inCityGate) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
   for (const list of [rects, DECOR_BLOCKS])
     for (const [x0, z0, x1, z1] of list)

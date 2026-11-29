@@ -9,6 +9,7 @@ import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
+import { Lot, Sign } from "./livestockLayer";
 
 const COLORS = {
   wood: "#b8783e",
@@ -190,6 +191,8 @@ export const FARM_KENNEL_FOOT: [number, number, number, number] = [
 interface FarmKennelProps {
   bridge?: GameBridge;
   owned: boolean;
+  /** Chưa đủ cấp mở cũi chó: hiện bãi đất chưa xây + biển thông báo cấp mở. */
+  locked?: boolean;
   fedUntil: string | null;
   clockOffset?: number;
   position?: [number, number, number];
@@ -207,7 +210,7 @@ const playerAt = new THREE.Vector3();
 const step = new THREE.Vector3();
 type GuardMode = "post" | "run" | "bark" | "back";
 
-export function FarmKennel({ bridge, owned, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false }: FarmKennelProps) {
+export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false }: FarmKennelProps) {
   const [, setNow] = useState(0);
   const [eatingUntil, setEatingUntil] = useState<string | null>(null);
   const previousFedUntil = useRef(fedUntil);
@@ -294,7 +297,30 @@ export function FarmKennel({ bridge, owned, fedUntil, clockOffset = 0, position 
       onPointerOver={bridge && (() => { document.body.style.cursor = "pointer"; })}
       onPointerOut={bridge && (() => { document.body.style.cursor = ""; })}
     >
-      <Kennel position={[0, 0, 0]} fed={fed} />
+      {locked && !owned ? (
+        <>
+          <Lot foot={KENNEL_FOOT} locked />
+          <Sign
+            at={[0, 0, KENNEL_FOOT[1] - 0.35]}
+            height={1.6}
+            scale={0.72}
+            lines={["🔒 Cũi chó", `Chưa xây · Cấp ${DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel}`]}
+          />
+        </>
+      ) : (
+        <>
+          <Kennel position={[0, 0, 0]} fed={fed} />
+          {!owned && !guardVisitor && (
+            <Sign
+              at={[0, 0, KENNEL_FOOT[1] - 0.35]}
+              height={1.6}
+              scale={0.72}
+              hot
+              lines={["🐶 Cũi chó", "Nhận nuôi ở Thú Y"]}
+            />
+          )}
+        </>
+      )}
       {owned && (
         <Suspense fallback={null}>
           <group ref={dog}>
