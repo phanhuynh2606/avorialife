@@ -8,11 +8,13 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
+import { color, saturation, texture, vec4 } from "three/tsl";
 import type { FarmPlotView, GameBridge } from "./bridge";
 import { FARM } from "./farm";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { cropVisualStage } from "./crop-visual-stage";
 
 const COLORS = {
   leaf: "#5fa83a",
@@ -71,17 +73,6 @@ const LOOK: Record<string, { kind: Kind; fruit: P; leaf?: P }> = {
 const SOIL_TOP = FARM.plotSoilTop;
 const PS = FARM.plotSize;
 const SCALE = 1.8 * (PS / 1.6); // 1 cây mỗi ô: cỡ cây theo cạnh ô (1,8 lần ở ô 1,6 m)
-
-/** Giai đoạn 0 hạt · 1 mầm · 2 đang lớn · 3 chín · 4 héo (-1 trống). */
-function stageOf(p: FarmPlotView, now: number) {
-  if (p.status === "EMPTY" || !p.cropKey) return -1;
-  if (p.status === "WITHERED") return 4;
-  if (p.status === "READY") return 3;
-  const t0 = p.plantedAt ? Date.parse(p.plantedAt) : now,
-    t1 = p.harvestDueAt ? Date.parse(p.harvestDueAt) : now;
-  const k = t1 > t0 ? (now - t0) / (t1 - t0) : 1;
-  return k < 0.15 ? 0 : k < 0.5 ? 1 : 2;
-}
 
 // Một vật liệu chung cho cả ruộng: phần mới xuất hiện (đất ướt, cỏ, sâu) không bắt card đồ họa dựng thêm bộ vẽ → không khựng
 const CROP_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -213,8 +204,6 @@ const XOM: Record<string, string> = {
   potato: "khoai_tay", onion: "hanh_tay", aloe: "nha_dam",
 };
 const xomOf = (p: FarmPlotView) => XOM[(p.cropKey ?? "").replace(/^seed_/, "")];
-// giai đoạn game → nút mô hình; héo dùng cây đang lớn nhuộm xám
-const XOM_STATE = ["", "mam", "lon", "chin", "lon"] as const;
 const MESHY_STAGE_SCALE = [0, 0.35, 0.68, 1, 0.85] as const;
 // Cỡ theo cây chín của từng loại: tán rộng (ngô, ớt) thu lại cho lọt ô, cây hẹp giữ tỉ lệ ô 2 m → PS
 const FIT = new Map<string, number>();
@@ -226,30 +215,33 @@ const fitScale = (scene: THREE.Object3D, id: string) => {
   }
   return FIT.get(id)!;
 };
-const WITHER = new Map<THREE.Material, THREE.Material>();
-const withered = (m: THREE.Material) => {
+const WITHER = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardNodeMaterial>();
+const withered = (m: THREE.MeshStandardMaterial) => {
   if (!WITHER.has(m)) {
-    const w = (m as THREE.MeshStandardMaterial).clone();
-    w.color.multiply(new THREE.Color("#9a8a6a"));
+    const w = new THREE.MeshStandardNodeMaterial();
+    // Giữ các thuộc tính glTF, gồm map và alpha test của lá mỏng.
+    THREE.MeshStandardMaterial.prototype.copy.call(w, m);
+    const baseColor = vec4(color(m.color), 1);
+    const base = m.map ? baseColor.mul(texture(m.map)) : baseColor;
+    w.colorNode = vec4(saturation(base.rgb, 0).mul(0.45), base.a);
     WITHER.set(m, w);
   }
   return WITHER.get(m)!;
 };
 
-function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
+function XomLayer({ plots, visuals }: { plots: FarmPlotView[]; visuals: ReturnType<typeof cropVisualStage>[] }) {
   const files = Object.values(XOM);
   const gltfs = useGLTF(files.map((f) => `${XOM_URL}${f}.glb`));
   // nodes + danh sách lắc gió tạo chung 1 memo (thuần, Strict Mode gọi 2 lần cũng không lẫn clone cũ)
   const { nodes, sway } = useMemo(() => {
     const sway: { o: THREE.Object3D; ph: number; k: number }[] = [];
     const nodes = plots.flatMap((p, i) => {
-        const f = xomOf(p),
-          s = stages[i]!,
-          c = FARM.plots[p.plotIndex];
-        if (!f || s < 1 || !c) return [];
-        const id = f;
-        const root = gltfs[files.indexOf(f)]!.scene;
-        const staged = root.getObjectByName(`crop__${id}__${XOM_STATE[s]}`);
+        const id = xomOf(p);
+        const { stage: s, model } = visuals[i]!;
+        const c = FARM.plots[p.plotIndex];
+        if (!id || !model || !c) return [];
+        const root = gltfs[files.indexOf(id)]!.scene;
+        const staged = root.getObjectByName(`crop__${id}__${model}`);
         const src = staged ?? root;
         // ponytail: clone từng ô (≤48 ô, vài mesh mỗi cây); chuyển sang instancing nếu số lần vẽ thành vấn đề
         const o = src.clone();
@@ -258,7 +250,7 @@ function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }
           if (!mesh.isMesh) return;
           mesh.castShadow = mesh.receiveShadow = true;
           (mesh.material as THREE.Material).side = THREE.DoubleSide; // tấm lá mỏng 1 mặt
-          if (s === 4) mesh.material = withered(mesh.material as THREE.Material);
+          if (s === 4) mesh.material = withered(mesh.material as THREE.MeshStandardMaterial);
         });
         o.position.set(c[0], SOIL_TOP + TILE_LIFT, c[1]);
         o.rotation.y = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
@@ -269,7 +261,7 @@ function XomLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }
         return [<primitive key={p.plotIndex} object={o} />];
       });
     return { nodes, sway };
-  }, [gltfs, plots, stages]);
+  }, [gltfs, plots, visuals]);
   useFrame(({ clock }) => {
     // Gió: nghiêng quanh gốc theo 2 sóng lệch pha từng ô (cả ruộng gợn như sóng, không lắc đồng loạt); mầm lắc nhẹ hơn
     const t = clock.elapsedTime;
@@ -571,7 +563,8 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
     return () => clearInterval(id);
   }, []);
   const now = clock();
-  const stages = plots.map((p) => stageOf(p, now));
+  const visuals = plots.map((p) => cropVisualStage(p, now));
+  const stages = visuals.map(({ stage }) => stage);
   const sig = plots.map((p, i) => `${p.plotIndex}:${p.cropKey}:${stages[i]}:${+p.hasWater}${+p.hasBug}${+p.hasWeed}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ dựng lại khi chữ ký đổi
   const geos = useMemo(() => build(plots, stages), [sig]);
@@ -639,7 +632,7 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
       <Suspense fallback={null}>
         <SoilLayer plots={plots} stages={stages} />
         <CozyLayer plots={plots} stages={stages} />
-        <XomLayer plots={plots} stages={stages} />
+        <XomLayer plots={plots} visuals={visuals} />
       </Suspense>
       <Bubbles plots={plots} stages={stages} />
       {/* vùng bấm vô hình phủ mỗi ô đã mở + ô kế tiếp (biển MUA) */}
