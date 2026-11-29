@@ -6,13 +6,13 @@ import { useState } from "react";
 import { hasSession, refreshSession } from "../../lib/api";
 import styles from "./public-site.module.css";
 
-export function PlayLink() {
+export function PlayLink({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [checking, setChecking] = useState(false);
 
   return (
     <Link
-      className={styles.button}
+      className={compact ? `${styles.button} ${styles.buttonCompact}` : styles.button}
       href="/register"
       prefetch={false}
       aria-busy={checking}
@@ -32,7 +32,7 @@ export function PlayLink() {
       }}
     >
       {checking ? (
-        "Đang vào game…"
+        "Đang vào…"
       ) : (
         <>
           Chơi ngay <span aria-hidden="true">↗</span>
