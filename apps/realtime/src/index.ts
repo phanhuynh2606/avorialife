@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
 const db = getDatabaseClient();
 const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
+const minigameConfig = createMinigameConfigSource(db, redis);
 
 const minigameWallet = createPrismaMinigameWallet(db);
 // Ván Xu còn PLAYING là ván của process cũ đã mất bàn trong bộ nhớ: hoàn cược trước khi nhận kết nối
@@ -93,7 +94,7 @@ const rt = createRealtimeServer(server, {
       }),
   },
   chat: chatStore,
-  minigameConfig: createMinigameConfigSource(db, redis),
+  minigameConfig,
   minigameWallet,
   // 2 luồng phụ: bot Khó tính tới 2 giây/nước mà không làm khựng socket của người khác
   minigameBot: createBotPool(Number(process.env["MINIGAME_BOT_THREADS"]) || 2),
@@ -102,7 +103,7 @@ const rt = createRealtimeServer(server, {
       redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
   rateLimiter,
-  jobs: createPrismaJobStore(db),
+  jobs: createPrismaJobStore(db, minigameConfig),
   looks: {
     load: async (playerId) => {
       const c = await db.character.findUnique({

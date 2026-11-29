@@ -8,6 +8,7 @@ import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
 import { MINIGAME_CONFIG, POIS, isNearPoi } from "@avoria/game-config";
 import { registerMinigameHandlers } from "../src/minigame/gateway";
 import { MinigameHub, type HubPlayer } from "../src/minigame/hub";
+import type { MinigameWalletStore } from "../src/minigame/wallet-store";
 
 const game: MinigameDefinition<number, { seat: number | null; count: number }> =
   {
@@ -56,6 +57,7 @@ let config: typeof MINIGAME_CONFIG;
 let hub: MinigameHub;
 let views: Map<string, TableView>;
 let played: string[][];
+const awardTickets = vi.fn<NonNullable<MinigameWalletStore["awardTickets"]>>();
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -64,12 +66,20 @@ beforeEach(() => {
   config.games.caro.enabled = true;
   views = new Map();
   played = [];
+  awardTickets.mockReset().mockResolvedValue({});
   hub = new MinigameHub({
     played: (ids) => played.push(ids),
     config: { get: async () => config },
     emit: (id, view) => views.set(id, view),
     now: Date.now,
     rng: () => 0,
+    wallet: {
+      checkWager: vi.fn().mockResolvedValue({ ok: true }),
+      openMatch: vi.fn().mockResolvedValue({ matchId: "match" }),
+      settle: vi.fn().mockResolvedValue({ deltas: {} }),
+      recoverOpenMatches: vi.fn().mockResolvedValue(0),
+      awardTickets,
+    },
     setTimer: (fn, ms) => {
       const timer = setTimeout(fn, ms);
       return () => clearTimeout(timer);
@@ -90,6 +100,22 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("ván đang chơi dùng trần phiếu mới nhất và giữ mức thưởng lúc mở bàn", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    const win = config.economy.ticket.win;
+    config = structuredClone(config);
+    config.economy.ticket.dailyCap = 12;
+    config.economy.ticket.win = win + 1;
+    for (const who of [host, guest, host]) {
+      hub.act(who.playerId, { turn: views.get(who.playerId)!.turn, action: "count" });
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(awardTickets).toHaveBeenCalledWith(expect.objectContaining({
+      cfg: expect.objectContaining({ dailyCap: 12, win }),
+    }));
+  });
+
   it("vào nhanh chỉ vào bàn đang chờ còn ghế đúng trò + loại bàn; không có thì báo NO_OPEN_TABLE", async () => {
     const quick = { venue, game: "caro", economy: "free_chips", stake: 0 } as const;
     const { tableId } = await hub.create(host, createIntent);

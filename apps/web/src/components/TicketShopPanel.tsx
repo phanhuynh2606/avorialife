@@ -1,17 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ApiRoutes } from "@avoria/contracts";
 import { api, ApiError } from "../lib/api";
 
 interface TicketShopData {
   tickets: number;
   earnedToday: number;
   dailyCap: number;
+  activeTitle: string | null;
   items: {
     code: string;
     name: string;
     priceTickets: number;
     kind: "decor" | "title" | "emote";
+    titleCode?: string;
     owned: boolean;
   }[];
   cleanStreet: {
@@ -81,6 +84,19 @@ export function TicketShopPanel({
     }
   };
 
+  const setTitle = async (code: string | null) => {
+    setBusy("title");
+    try {
+      await api(ApiRoutes.RETENTION.TITLE_ACTIVE, { method: "POST", body: JSON.stringify({ code }) });
+      onToast(code ? "Đã dùng danh hiệu" : "Đã ẩn danh hiệu");
+      await Promise.all([load(), onChanged()]);
+    } catch (e) {
+      onToast(e instanceof ApiError ? e.message : "Chưa cập nhật được danh hiệu");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!data) return <p>Đang mở Quầy Đổi Quà…</p>;
   const cs = data.cleanStreet;
   return (
@@ -110,6 +126,8 @@ export function TicketShopPanel({
       <div className="ticket-shop-list">
         {data.items.map((it) => {
           const disabled = busy !== null || it.owned || data.tickets < it.priceTickets;
+          const titleCode = it.owned ? it.titleCode : undefined;
+          const active = titleCode !== undefined && data.activeTitle === titleCode;
           return (
             <div key={it.code} className="ticket-shop-row">
               <span>
@@ -118,10 +136,10 @@ export function TicketShopPanel({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={disabled}
-                onClick={() => void redeem(it.code)}
+                disabled={titleCode ? busy !== null : disabled}
+                onClick={() => void (titleCode ? setTitle(active ? null : titleCode) : redeem(it.code))}
               >
-                {it.owned ? "Đã có" : `${it.priceTickets} 🎟️`}
+                {titleCode ? (active ? "Ẩn danh hiệu" : "Dùng danh hiệu") : it.owned ? "Đã có" : `${it.priceTickets} 🎟️`}
               </button>
             </div>
           );

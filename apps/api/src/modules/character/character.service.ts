@@ -12,6 +12,7 @@ import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import {
+  DEFAULT_GAMEPLAY_CONFIG,
   basePresetOf,
   getGameDayStart,
   getRequiredXpForLevel,
@@ -66,6 +67,11 @@ export class CharacterService {
     const { needs } = energyCfg;
 
     const chars = (await this.config.get("characters")).data;
+    const activeTitleName = player.activeTitle
+      ? ((await this.config.get("retention")).data.titles.find((title) => title.code === player.activeTitle)?.name
+        ?? DEFAULT_GAMEPLAY_CONFIG.retention.titles.find((title) => title.code === player.activeTitle)?.name
+        ?? null)
+      : null;
     const owned = await this.prisma.playerPreset.findMany({ where: { playerId }, select: { preset: true } });
 
     return {
@@ -73,6 +79,7 @@ export class CharacterService {
         id: player.id,
         username: player.username,
         displayName: player.displayName,
+        activeTitleName,
         level: player.level,
         currentXp: player.currentXp.toString(),
         // XP của cấp hiện tại (ADR-025, đếm lại từ 0 mỗi cấp) cho thanh XP trên HUD

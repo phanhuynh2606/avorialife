@@ -146,12 +146,12 @@ function SalonKiosk() {
 const LAB_NOW =Date.parse("2026-01-01T00:00:00Z");
 const LAB_CROPS = ["wheat", "carrot", "corn", "tomato", "strawberry", "potato", "watermelon", "peanut", "sunflower", "onion", "aloe", "pumpkin", "chili", "sugarcane", "rose"];
 // 48 ô: lần lượt các loại cây, giai đoạn xoay vòng; vài ô bật khô/sâu/cỏ để xem dấu hiệu
-// 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / đang lớn đã bón), dấu hiệu bật xen kẽ;
+// 36 ô mở: trạng thái xoay vòng (trống / vừa gieo / mầm / đang lớn / chín / héo / gần chín đã bón), dấu hiệu bật xen kẽ;
 // ô 36 mua được, ô 37+ bỏ hoang để xem đủ 13 trạng thái
 const LAB_UNLOCKED = 36;
 const labPlot = (i: number) => {
   const st = i % 7;
-  const k = [0, 0.05, 0.3, 0.7, 1, 1, 0.6][st] ?? 0;
+  const k = [0, 0.05, 0.3, 0.7, 1, 1, 0.88][st] ?? 0;
   return {
     plotIndex: i,
     status: st === 0 ? "EMPTY" : st === 4 ? "READY" : st === 5 ? "WITHERED" : "GROWING",

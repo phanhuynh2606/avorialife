@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@avoria/database", async (orig) => ({ ...(await orig<object>()), applyLedger: vi.fn().mockResolvedValue({ gold: 1000n }) }));
 import { applyLedger } from "@avoria/database";
-import { CHARACTERS_CONFIG, type CharactersConfig } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, DEFAULT_GAMEPLAY_CONFIG, testConfigReader, type CharactersConfig } from "@avoria/game-config";
 import { CharacterService } from "../src/modules/character/character.service";
 
 const red = { top: "#ff0000", bottom: "#000000", hair: "#111111" };
@@ -24,6 +24,24 @@ function setup(cfg: CharactersConfig, character: object, level = 1) {
 }
 
 describe("chọn nhân vật", () => {
+  it("hồ sơ hiện tên danh hiệu đang dùng, kể cả khi cấu hình cũ chưa có danh hiệu của Quầy Đổi Quà", async () => {
+    const player = {
+      id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
+      energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho",
+    };
+    const prisma = {
+      $transaction: (callback: (tx: object) => unknown) => callback({ buildJob: { findMany: async () => [] } }),
+      player: { findUnique: async () => ({ ...player }) },
+      playerPreset: { findMany: async () => [] },
+    };
+    const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    config.retention.titles = config.retention.titles.filter((title) => title.code !== player.activeTitle);
+    const svc = new CharacterService(prisma as never, testConfigReader(config) as never);
+    await expect(svc.getMyProfile("p")).resolves.toMatchObject({
+      player: { activeTitleName: "Kỳ Thủ Phố" },
+    });
+  });
+
   it("lần đầu chọn miễn phí, lưu màu riêng nhân vật đổi màu được, không tính nhiệm vụ", async () => {
     const { tx, quest, svc } = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
     const look = await svc.setLook("p", { preset: "male_01", colors: red });

@@ -75,6 +75,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component
+  public-site/               # giao diện trang chủ, Cẩm Nang và hỗ trợ đồ họa dùng chung
   ui.tsx                     # UI kit: Sheet, GamePanel, AlertDialog, TabBar, Switch, Segmented, Slider, ItemCard, DetailBar
   <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
   play/                      # bảng chỉ thuộc màn chơi (CityPoiSheet, ExpandPlotSheet, ChatReportSheet)

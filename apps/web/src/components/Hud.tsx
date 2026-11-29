@@ -3,6 +3,7 @@
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { GiHouse } from "./icons";
 import type { ChatMessageEvent } from "@avoria/contracts";
 import {
@@ -25,6 +26,7 @@ export type Profile = {
   /** ID công khai tự sinh lúc đăng ký, bạn bè dùng để tìm và thăm vườn */
   username: string;
   displayName: string;
+  activeTitleName?: string | null;
   level: number;
   currentXp: string;
   xpToNextLevel: number;
@@ -372,7 +374,7 @@ export function Hud({
                 <Icon.place />{" "}
                 {visiting
                   ? `Vườn của ${visiting.displayName}`
-                  : `${profile.displayName} · ${outdoorPosition ? streetName ?? "Hà Nội" : locationName}`}
+                  : [profile.displayName, profile.activeTitleName, outdoorPosition ? streetName ?? "Hà Nội" : locationName].filter(Boolean).join(" · ")}
               </span>
               {visiting && onGoHome && (
                 <button
@@ -663,6 +665,7 @@ export function Hud({
                 <div style={{ display: "grid", gap: 8 }}>
                   <b className="gpn-label">Đồ họa</b>
                   <Segmented label="Mức đồ họa" value={quality} options={QUALITIES} onChange={(q) => setPref({ quality: q })} />
+                  <Link href="/huong-dan/do-hoa" target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>Game giật? Xem hướng dẫn</Link>
                 </div>
                 <div style={{ display: "grid", gap: 8 }}>
                   <b className="gpn-label">Camera · độ nhạy xoay {prefs.camSpeed.toFixed(1)}×</b>

@@ -242,6 +242,32 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     await expect(svc.fastCharge("p_1", "k4", now)).rejects.toThrow(/không đang sạc/);
   });
 
+  it("Task 62: Quầy Đổi Quà hiển thị trần đã publish và trạng thái danh hiệu", async () => {
+    const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    config.minigame.economy.ticket.dailyCap = 19;
+    const prisma = {
+      wallet: { findUnique: vi.fn().mockResolvedValue({ tickets: 150 }) },
+      player: { findUnique: vi.fn().mockResolvedValue({ activeTitle: "ky_thu_pho", unlockedEmotes: [] }) },
+      playerTitle: { findMany: vi.fn().mockResolvedValue([{ titleCode: "ky_thu_pho" }]) },
+      ledgerEntry: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 17n } }) },
+      cleanStreetContribution: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { points: 0 } }),
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+    };
+    const svc = new TicketService(
+      prisma as unknown as ConstructorParameters<typeof TicketService>[0],
+      testConfigReader(config) as ConstructorParameters<typeof TicketService>[1],
+      fakeRedis() as unknown as ConstructorParameters<typeof TicketService>[2],
+    );
+    await expect(svc.overview("p_1", now)).resolves.toMatchObject({
+      earnedToday: 17,
+      dailyCap: 19,
+      activeTitle: "ky_thu_pho",
+      items: expect.arrayContaining([expect.objectContaining({ titleCode: "ky_thu_pho", owned: true })]),
+    });
+  });
+
   it("Task 62: Quầy Đổi Quà kiểm vị trí, trừ Phiếu Giải Trí, mở khóa danh hiệu/emote 1 lần và thưởng Phố Sạch tuần", async () => {
     const titles = new Set<string>();
     let csServer = 50;

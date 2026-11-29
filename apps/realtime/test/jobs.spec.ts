@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J, POIS, STALL_RECIPES, isWalkable } from "@avoria/game-config";
+import { JOBS_CONFIG as J, MINIGAME_CONFIG, POIS, STALL_RECIPES, isWalkable } from "@avoria/game-config";
 import { registerJobHandlers } from "../src/jobs/gateway";
 import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
 import { createPrismaJobStore, type JobStore } from "../src/jobs/store";
@@ -142,7 +142,9 @@ describe("Làm thêm ngoài phố", () => {
       cleanStreetContribution: { upsert },
     };
     const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
-    const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0]);
+    const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], {
+      get: async () => MINIGAME_CONFIG,
+    });
     await expect(store.pay("player", "cleanup", 40, "shift", new Date())).resolves.toMatchObject({
       paid: 40, tickets: 10, cleanStreetAdded: J.cleanStreet.pointsPerShift,
     });
@@ -150,5 +152,30 @@ describe("Làm thêm ngoài phố", () => {
       where: { playerId_idempotencyKey: { playerId: "player", idempotencyKey: "job:shift" } },
     }));
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("Trả thưởng ca theo trần phiếu đã publish, tính cả phiếu từ mini-game", async () => {
+    const config = structuredClone(MINIGAME_CONFIG);
+    config.economy.ticket.dailyCap = 19;
+    const wallet = { gold: 0n, gems: 0, tickets: 17 };
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const aggregate = vi.fn().mockResolvedValue({ _sum: { amount: 17n } });
+    const tx = {
+      $queryRaw: vi.fn(),
+      wallet: { findUniqueOrThrow: vi.fn().mockResolvedValue(wallet), updateMany },
+      ledgerTransaction: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockResolvedValue({ id: "ledger" }),
+      },
+      ledgerEntry: { aggregate, create: vi.fn() },
+    };
+    const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
+    const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], { get: async () => config });
+    await expect(store.pay("player", "stall", J.stall.xuMin, "shift", new Date())).resolves.toMatchObject({
+      paid: J.stall.xuMin, tickets: 2, today: { tickets: 19 },
+    });
+    expect(aggregate.mock.calls[0]?.[0].where.transaction.reason.in).toContain("TICKET_REWARD");
+    expect(updateMany).toHaveBeenCalledWith({ where: { playerId: "player" }, data: { tickets: { increment: 2 } } });
   });
 });

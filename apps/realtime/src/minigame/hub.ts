@@ -666,19 +666,21 @@ export class MinigameHub {
             console.error("[Minigame] Không thể tất toán ván", match.id, error),
           );
       }
-      // Thưởng Phiếu Giải Trí cho mọi ván đối kháng PvP (không có bot), dùng chung trần 30 phiếu/ngày (28.7, task 62)
+      // Giữ mức thưởng lúc mở bàn, áp dụng trần chung đang có hiệu lực khi trả thưởng.
       const hasBot = table.seats.some((s) => s?.kind === "bot");
       const humans = table.seats.flatMap((s, seat) => (isHuman(s) ? [{ playerId: s.playerId, seat }] : []));
-      if (!hasBot && humans.length >= 2 && this.deps.wallet?.awardTickets) {
+      const wallet = this.deps.wallet;
+      const result = match.result;
+      if (!hasBot && humans.length >= 2 && wallet?.awardTickets) {
         const matchKey = match.id ?? `${table.id}:${match.startedAt}`;
-        void this.deps.wallet
-          .awardTickets({
+        void this.deps.config.get()
+          .then((current) => wallet.awardTickets?.({
             matchKey,
             game: table.game,
-            result: match.result,
+            result,
             players: humans,
-            cfg: table.config.economy.ticket,
-          })
+            cfg: { ...table.config.economy.ticket, dailyCap: current.economy.ticket.dailyCap },
+          }))
           .catch((error: unknown) =>
             console.error("[Minigame] Không thể thưởng phiếu", matchKey, error),
           );

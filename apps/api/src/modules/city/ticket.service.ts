@@ -8,7 +8,6 @@ import {
 } from "@avoria/database";
 import {
   JOBS_CONFIG as J,
-  MINIGAME_CONFIG,
   TICKET_SHOP_ITEMS,
   TICKET_SHOP_POI,
   getGameDayStart,
@@ -35,9 +34,9 @@ export class TicketService {
   public async overview(playerId: string, now = new Date()) {
     const dayStart = getGameDayStart(now);
     const weekKey = getGameWeekKey(now);
-    const [wallet, player, ownedTitles, earnedToday, weekAgg, myWeek] = await Promise.all([
+    const [wallet, player, ownedTitles, earnedToday, weekAgg, myWeek, minigame] = await Promise.all([
       this.prisma.wallet.findUnique({ where: { playerId }, select: { tickets: true } }),
-      this.prisma.player.findUnique({ where: { id: playerId }, select: { unlockedEmotes: true } }),
+      this.prisma.player.findUnique({ where: { id: playerId }, select: { unlockedEmotes: true, activeTitle: true } }),
       this.prisma.playerTitle.findMany({ where: { playerId }, select: { titleCode: true } }),
       earnedTicketsToday(this.prisma, playerId, dayStart),
       this.prisma.cleanStreetContribution.aggregate({
@@ -48,6 +47,7 @@ export class TicketService {
         where: { weekKey_playerId: { weekKey, playerId } },
         select: { points: true, claimedAt: true },
       }),
+      this.config.get("minigame"),
     ]);
 
     const titleSet = new Set(ownedTitles.map((t) => t.titleCode));
@@ -60,12 +60,14 @@ export class TicketService {
     return {
       tickets: wallet?.tickets ?? 0,
       earnedToday,
-      dailyCap: MINIGAME_CONFIG.economy.ticket.dailyCap,
+      dailyCap: minigame.data.economy.ticket.dailyCap,
+      activeTitle: player?.activeTitle ?? null,
       items: TICKET_SHOP_ITEMS.map((it) => ({
         code: it.code,
         name: it.name,
         priceTickets: it.priceTickets,
         kind: it.kind,
+        ...(it.kind === "title" ? { titleCode: it.titleCode } : {}),
         owned:
           it.kind === "title"
             ? titleSet.has(it.titleCode)

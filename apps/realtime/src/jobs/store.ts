@@ -1,5 +1,6 @@
 import { applyLedger, earnedTicketsToday, type PrismaClient } from "@avoria/database";
-import { JOBS_CONFIG as J, MINIGAME_CONFIG, getGameDayStart, getGameWeekKey, type JobCode } from "@avoria/game-config";
+import { JOBS_CONFIG as J, getGameDayStart, getGameWeekKey, type JobCode } from "@avoria/game-config";
+import type { MinigameConfigSource } from "../minigame/config-source";
 
 export interface JobToday {
   shifts: number;
@@ -40,13 +41,14 @@ async function countToday(db: Tx | Db, playerId: string, now: Date): Promise<Job
   };
 }
 
-export function createPrismaJobStore(db: Db): JobStore {
+export function createPrismaJobStore(db: Db, config: MinigameConfigSource): JobStore {
   return {
     async level(playerId) {
       return (await db.player.findUnique({ where: { id: playerId }, select: { level: true } }))?.level ?? 0;
     },
     today: (playerId, now) => countToday(db, playerId, now),
-    pay(playerId, job, xu, key, now) {
+    async pay(playerId, job, xu, key, now) {
+      const { dailyCap } = (await config.get()).economy.ticket;
       return db.$transaction(async (tx: Tx) => {
         await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
         const idempotencyKey = `job:${key}`;
@@ -67,7 +69,7 @@ export function createPrismaJobStore(db: Db): JobStore {
           return { paid: 0, tickets: 0, cleanStreetAdded: 0, today };
         }
         const paid = Math.max(0, Math.min(xu, J.dailyXuCap - today.xu));
-        const tickets = Math.max(0, Math.min(J.ticketPerShift, MINIGAME_CONFIG.economy.ticket.dailyCap - today.tickets));
+        const tickets = Math.max(0, Math.min(J.ticketPerShift, dailyCap - today.tickets));
         const entries = [
           ...(paid > 0 ? [{ currency: "GOLD" as const, delta: BigInt(paid) }] : []),
           ...(tickets > 0 ? [{ currency: "TICKET" as const, delta: BigInt(tickets) }] : []),
