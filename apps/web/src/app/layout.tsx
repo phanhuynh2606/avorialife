@@ -9,9 +9,13 @@ const font = Be_Vietnam_Pro({
   weight: ["400", "600", "700"],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
+
 export const metadata: Metadata = {
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   title: "Avoria Life",
-  icons: { icon: "/brand/logo.webp", apple: "/brand/logo.webp" },
+  icons: { icon: "/brand/icon.webp", apple: "/brand/icon.webp" },
   description:
     "Trồng trọt, chăn nuôi và sống cùng hàng xóm trong một xóm vườn 3D ngay trên trình duyệt",
 };
