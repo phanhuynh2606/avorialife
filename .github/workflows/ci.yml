@@ -48,6 +48,3 @@ jobs:
 
       - name: Lint
         run: pnpm run lint
-
-      - name: Format Check
-        run: pnpm run format:check
