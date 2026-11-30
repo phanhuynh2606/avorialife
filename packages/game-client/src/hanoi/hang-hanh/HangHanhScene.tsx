@@ -2,6 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { attachKtx2 } from "../../gltf-ktx2";
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import { buildCompactLayout, HANG_HANH_SHORE } from "@avoria/game-config";
 import {
@@ -63,7 +64,7 @@ function lightForHour(hour: number) {
 
 /** Tải model GLB Polyfork dùng trực tiếp theo kích thước mét thật (Seafront Litter Bin, Promenade Bench). */
 function PolyforkLabProp({ url, position, rotationY = 0 }: { url: string; position: [number, number, number]; rotationY?: number }) {
-  const { scene } = useGLTF(url, false, true);
+  const { scene } = useGLTF(url, false, true, attachKtx2);
   const model = useMemo(() => scene.clone(true), [scene]);
   return (
     <group position={position} rotation-y={rotationY}>
@@ -74,7 +75,7 @@ function PolyforkLabProp({ url, position, rotationY = 0 }: { url: string; positi
 
 /** Tải model Tháp Rùa GLB thật của dự án (cùng kích thước chuẩn [5.7, 6.5, 6.7] như HanoiDetails). */
 function ThapRuaModel({ position }: { position: [number, number, number] }) {
-  const { scene } = useGLTF(HANOI_MODELS.thap_rua, false, false);
+  const { scene } = useGLTF(HANOI_MODELS.thap_rua, false, false, attachKtx2);
   const { model, scale, offset } = useMemo(() => {
     const clone = scene.clone(true);
     const bounds = new THREE.Box3().setFromObject(clone);

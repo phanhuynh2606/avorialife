@@ -4,7 +4,7 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import * as THREE from "three/webgpu";
-import { HanoiFlagMapContext, HanoiGeometry, HanoiPerimeter } from "@avoria/game-client";
+import { HanoiFlagMapContext, HanoiGeometry, HanoiPerimeter, initKtx2Loader, rendererInfo } from "@avoria/game-client";
 import {
   createHanoiMapWalk, createHanoiRoadNames, HANOI_MAP, hanoiAccess, indexHanoiStreets,
   NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, type HanoiMap,
@@ -332,22 +332,45 @@ function WalkTrail({ route }: { route: Point[] }) {
 function CameraSync({
   config,
 }: {
-  config: { position: [number, number, number]; near: number; far: number; fov: number };
+  config: { position: [number, number, number]; target?: [number, number, number]; near: number; far: number; fov: number };
 }) {
-  const { camera, invalidate } = useThree();
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     camera.position.set(...config.position);
+    if (config.target && controls) {
+      controls.target.set(...config.target);
+      controls.update();
+    }
     camera.near = config.near;
     camera.far = config.far;
     if (camera instanceof THREE.PerspectiveCamera) camera.fov = config.fov;
     camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, config, invalidate]);
+  }, [camera, controls, config, invalidate]);
   return null;
+}
+
+function parseCamParam(): number[] | null {
+  const hash = window.location.hash.startsWith("#cam=")
+    ? window.location.hash.slice(5)
+    : new URLSearchParams(window.location.search).get("cam");
+  const nums = hash?.split(",").map(Number);
+  return nums?.length === 6 && nums.every(Number.isFinite) ? nums : null;
 }
 
 export default function HanoiPreview() {
   const map = HANOI_MAP;
+  const query = new URLSearchParams(window.location.search);
+  const night = query.has("night");
+  const forceWebGL = query.get("gl") === "1";
+  const [camPose, setCamPose] = useState<number[] | null>(() => parseCamParam());
+  useEffect(() => {
+    const onHash = () => setCamPose(parseCamParam());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [view, setView] = useState<HanoiView>();
   const [player, setPlayer] = useState({
     ...gateSpawn(HANOI_GATES[0]),
@@ -356,7 +379,7 @@ export default function HanoiPreview() {
   const [destination, setDestination] = useState("lake");
   const [route, setRoute] = useState<Point[]>([]);
   const [noRoute, setNoRoute] = useState(false);
-  const [satellite, setSatellite] = useState(false);
+  const [satellite, setSatellite] = useState(() => query.has("sat"));
   const [satelliteStatus, setSatelliteStatus] = useState<
     "idle" | "loading" | "ready" | "error"
   >("idle");
@@ -377,7 +400,16 @@ export default function HanoiPreview() {
     [view],
   );
   const camera = useMemo(() => {
-    if (!view) return overviewCamera;
+    if (!view) {
+      if (!camPose) return overviewCamera;
+      return {
+        position: [camPose[0]!, camPose[1]!, camPose[2]!] as [number, number, number],
+        target: [camPose[3]!, camPose[4]!, camPose[5]!] as [number, number, number],
+        near: 0.5,
+        far: 1700,
+        fov: 48,
+      };
+    }
     const eye = "eye" in view ? view.eye : courtPoint(view, 0, 9.8);
     return {
       position: [eye.x, "eye" in view ? 2.35 : 3.25, eye.y] as [
@@ -389,7 +421,7 @@ export default function HanoiPreview() {
       far: 470,
       fov: 65,
     };
-  }, [view]);
+  }, [view, camPose]);
   function selectView(next?: HanoiView) {
     if (view?.id === next?.id) return;
     setView(next);
@@ -408,7 +440,8 @@ export default function HanoiPreview() {
     return (point: Point) => hanoiFootHeight(point, surfaceAt);
   }, [map]);
   const locationName = walking ? roadNameAt?.(player) : undefined;
-  const scenery = useMemo(() => ({ ...map, compactOverview: !walking }), [map, walking]);
+  const streetMode = walking || !!camPose;
+  const scenery = useMemo(() => ({ ...map, compactOverview: !streetMode }), [map, streetMode]);
   const onMove = useCallback((point: Point, heading: number) => {
     setPlayer((current) =>
       current.x === point.x &&
@@ -418,13 +451,12 @@ export default function HanoiPreview() {
         : { ...point, heading },
     );
   }, []);
-  const night = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("night");
-  const labDetail = walking ? "street" : "overview";
+  const labDetail = streetMode ? "street" : "overview";
   return (
     <main className={styles.scene}>
       <Canvas
         shadows="percentage"
-        frameloop={walking ? "always" : "demand"}
+        frameloop={streetMode ? "always" : "demand"}
         dpr={[1, 1.5]}
         camera={camera}
         onCreated={({ gl, scene, camera, invalidate }) => {
@@ -446,7 +478,7 @@ export default function HanoiPreview() {
                   const count = geometry.index?.count ?? geometry.getAttribute("position")?.count ?? 0;
                   sceneTriangles += count / 3 * (object instanceof THREE.InstancedMesh ? object.count : 1);
                 });
-                return { drawCalls, triangles, sceneTriangles };
+                return { ...rendererInfo(renderer), drawCalls, triangles, sceneTriangles };
               } finally {
                 info.autoReset = autoReset;
                 invalidate();
@@ -458,8 +490,10 @@ export default function HanoiPreview() {
           const renderer = new THREE.WebGPURenderer({
             ...(props as object),
             antialias: true,
+            forceWebGL,
           });
           await renderer.init();
+          initKtx2Loader(renderer);
           return renderer as never;
         }}
       >
@@ -511,9 +545,11 @@ export default function HanoiPreview() {
           </>
         ) : (
           <OrbitControls
-            minDistance={35}
+            makeDefault
+            minDistance={camPose ? 4 : 35}
             maxDistance={1050}
             maxPolarAngle={Math.PI / 2.15}
+            target={camPose ? [camPose[3]!, camPose[4]!, camPose[5]!] : undefined}
             enableDamping={false}
           />
         )}

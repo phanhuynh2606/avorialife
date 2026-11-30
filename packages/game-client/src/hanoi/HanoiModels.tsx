@@ -6,6 +6,7 @@ import {
   TURTLE_TOWER,
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
+import { attachKtx2 } from "../gltf-ktx2";
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import { CITY_PROPS } from "./city-prop-placements";
@@ -35,7 +36,7 @@ function LandmarkModel({
   sourceRotationX = 0,
   groundNode,
 }: LandmarkProps) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
+  const { scene } = useGLTF(HANOI_MODELS[name], false, true, attachKtx2);
   const model = useMemo(() => {
     const clone = scene.clone(true);
     clone.rotateX(sourceRotationX);
@@ -105,7 +106,7 @@ const InstancedPolyforkModel = memo(function InstancedPolyforkModel({
   instances,
   hideNodes,
 }: InstancedPolyforkProps) {
-  const { scene } = useGLTF(url, false, true);
+  const { scene } = useGLTF(url, false, true, attachKtx2);
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const parts = useMemo<PolyforkPart[]>(() => {
     scene.updateMatrixWorld(true);

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { Canvas, extend, useFrame, useThree } from "@react-three/fiber";
-import { HangHanhPost, HangHanhScene } from "@avoria/game-client";
+import { HangHanhPost, HangHanhScene, initKtx2Loader } from "@avoria/game-client";
 
 extend(THREE as never);
 
@@ -139,6 +139,7 @@ export default function HangHanhLab() {
         gl={async (props) => {
           const r = new THREE.WebGPURenderer({ ...(props as object), antialias: true, forceWebGL, powerPreference: "high-performance" });
           await r.init();
+          initKtx2Loader(r);
           return r as never;
         }}
       >

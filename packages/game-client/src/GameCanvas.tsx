@@ -44,6 +44,7 @@ import CameraControlsImpl from "camera-controls";
 import type { FarmPlotView, FarmTreeView, FpsLimit, GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { preloadPresetAvatar } from "./avatar/PresetAvatar";
+import { initKtx2Loader } from "./gltf-ktx2";
 import { JobMarkers } from "./job-markers";
 import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
@@ -320,7 +321,7 @@ function Sun({
   return (
     <directionalLight
       ref={light}
-      key={shadow}
+      key={shadow > 0 ? 1 : 0}
       color={color}
       intensity={intensity}
       castShadow={shadow > 0}
@@ -479,6 +480,7 @@ export const GameCanvas = memo(function GameCanvas({
           powerPreference: "high-performance",
         });
         await r.init();
+        initKtx2Loader(r);
         return r as never;
       }}
     >
@@ -518,7 +520,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MCity
             bridge={bridge}
             night={night}
-            maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 40 : 24}
+            maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 28 : 24}
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
             landmarkRange={Q.landmarkRange}
             landmarkShadow={Q.landmarkShadow}

@@ -5,6 +5,7 @@
 import { useDispose } from "./hooks/use-dispose";
 import { Suspense, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
+import { attachKtx2 } from "./gltf-ktx2";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -1485,7 +1486,7 @@ function StreetLights({ heads, night }: { heads: V3[]; night: number }) {
 
 /** Đạo cụ / công trình .glb ngoài phố: tự phóng theo bề rộng `width` và đặt đáy tại `Y=0`. */
 function CityPropModel({ name, width, pos, rotY = 0 }: CityPropSpec) {
-  const { scene } = useGLTF(`/models/city/${name}.glb`);
+  const { scene } = useGLTF(`/models/city/${name}.glb`, true, true, attachKtx2);
   const model = useMemo(() => {
     const clone = scene.clone();
     clone.updateMatrixWorld(true);

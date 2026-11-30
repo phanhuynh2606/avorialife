@@ -1,6 +1,7 @@
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_MAP,
+  HANOI_PARK_LANDMARKS,
   NAM_HUONG_POSE,
   HANOI_SURFACE,
   CHO_TROI_LOT_ID,
@@ -13,6 +14,7 @@ import {
   serviceBuildingFrame,
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
+import { attachKtx2 } from "../gltf-ktx2";
 import { useFrame } from "@react-three/fiber";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
@@ -34,7 +36,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   night?: number;
   castShadow?: boolean;
 }) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, true);
+  const { scene } = useGLTF(HANOI_MODELS[name], false, true, attachKtx2);
   const { model, meshes, emissives } = useMemo(() => {
     const clone = scene.clone(true);
     const meshList: THREE.Mesh[] = [];
@@ -144,16 +146,10 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         position: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y],
         rotationY: TRANG_TIEN_PLAZA.rotY,
       },
-      {
-        name: "thap_hoa_phong",
-        position: [240, HANOI_SURFACE.greenery, 213],
-        rotationY: 0.15,
-      },
-      {
-        name: "tuong_dai_ly_thai_to",
-        position: [364, HANOI_SURFACE.greenery, 85],
-        rotationY: -Math.PI / 2,
-      },
+      ...(["thap_hoa_phong", "tuong_dai_ly_thai_to"] as const).map((name): MeterLandmarkEntry => {
+        const { x, y, rotY } = HANOI_PARK_LANDMARKS[name];
+        return { name, position: [x, HANOI_SURFACE.greenery, y], rotationY: rotY };
+      }),
       {
         name: "thap_but",
         position: [THAP_BUT.tower.x, HANOI_SURFACE.footway, THAP_BUT.tower.y],

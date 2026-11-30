@@ -4,17 +4,18 @@ import { useDispose } from "./hooks/use-dispose";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
-  builtinAOContext,
   float,
   length,
-  mrt,
-  normalView,
+  mix,
   pass,
+  renderOutput,
   saturation,
   screenUV,
   smoothstep,
+  vec4,
 } from "three/tsl";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
+import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { SkyMesh } from "three/addons/objects/SkyMesh.js";
 import { useFrame, useThree } from "@react-three/fiber";
 
@@ -78,8 +79,9 @@ export const QUALITY: Record<
   }
 > = {
   Thấp: { dpr: 1, shadow: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 160, landmarkShadow: 0 },
-  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 250, landmarkShadow: 120 },
-  Cao: { dpr: [1, 1.75], shadow: 2048, ao: true, grade: true, groundSegs: 140, grassTufts: 4500, farmSpotLights: 4, farmPortLights: true, landmarkRange: 360, landmarkShadow: 200 },
+  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 250, landmarkShadow: 80 },
+  // shadow 1024 trên khung ±20 m đạt ~3,9 cm/texel; cùng shadow size với Trung để đổi preset không biên dịch lại toàn bộ shader bóng
+  Cao: { dpr: [1, 1.5], shadow: 1024, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80 },
 };
 
 export function StarfruitTree({ position, scale = 1 }: { position?: [number, number, number]; scale?: number }) {
@@ -137,28 +139,25 @@ export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
   const { gl, scene, camera } = useThree();
   const pipeline = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
-    const scenePass = pass(scene, camera);
-    if (aoOn) {
-      const pre = pass(scene, camera, { samples: 0 }); // ao() không đọc được depth đa mẫu
-      pre.setMRT(mrt({ output: normalView }));
-      // AO là bóng mờ nên nửa độ phân giải nhìn như nhau mà rẻ ~4 lần; full-res ở dpr 2 làm WebGPU rớt còn ~14 FPS
-      pre.setResolutionScale(0.5);
-      const aoPass = ao(
-        pre.getTextureNode("depth"),
-        pre.getTextureNode(),
-        camera,
-      );
-      aoPass.resolutionScale = 0.5;
-      scenePass.contextNode = builtinAOContext(
-        aoPass.getTextureNode().sample(screenUV).r,
-      );
-    }
+    // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
+    const scenePass = pass(scene, camera, aoOn ? { samples: 0 } : undefined);
     const color = scenePass.getTextureNode("output");
     const vignette = float(1).sub(
       smoothstep(0.35, 0.9, length(screenUV.sub(0.5))).mul(0.35),
     );
     // Hơi nhạt màu: xanh lá + đỏ ngói bão hòa đều làm cảnh giống đồ chơi nhựa
-    p.outputNode = grade ? saturation(color, 0.94).mul(vignette) : color;
+    const rgb = grade ? saturation(color, 0.94).mul(vignette) : color.rgb;
+    if (aoOn) {
+      // Bỏ normalNode để GTAONode tự dựng pháp tuyến từ depth mà không cần pass normalView MRT
+      const aoPass = ao(scenePass.getTextureNode("depth"), null as never, camera);
+      aoPass.resolutionScale = 0.5;
+      aoPass.samples.value = 6;
+      const occ = mix(float(1), aoPass.getTextureNode().sample(screenUV).r, float(0.45));
+      p.outputColorTransform = false;
+      p.outputNode = fxaa(renderOutput(vec4(rgb.mul(occ), color.a)));
+    } else {
+      p.outputNode = vec4(rgb, color.a);
+    }
     return p;
   }, [gl, scene, camera, aoOn, grade]);
   useDispose(pipeline, (p) => p.dispose());
