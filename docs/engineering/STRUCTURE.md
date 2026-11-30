@@ -69,7 +69,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
-- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 
@@ -82,6 +82,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Lịch đọc Game Config đã publish tại `startsAt`. Sau khi mở lịch, giữ nguyên `eventCode`, `startsAt`, `configOverride` và mốc mục tiêu để tiến độ, giá và thưởng cùng dùng một phiên bản. Công tắc trong `enabledComponents` có thể đổi riêng. Để retry job close đã hết lượt, dùng lại job thất bại trong BullMQ sau khi xử lý nguyên nhân.
 - Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
 - `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
+- `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 ```
@@ -164,6 +165,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `LoadingScreen` (`components/LoadingScreen.tsx`) | Màn chờ chuyển cảnh dùng chung (hỗ trợ `label`, `description`, `image`, `progress`, `tips`, `action`, `error`) |
 | `usePanelAction` | Nút gọi API có busy/lỗi/toast |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
+| `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. |
+| `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và chó cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 
 **Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.

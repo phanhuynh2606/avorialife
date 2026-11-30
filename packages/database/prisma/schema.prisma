@@ -99,6 +99,9 @@ model Player {
   npcAffinity        NpcAffinity[]
   decorPlacements    DecorPlacement[]
   mails              Mail[]
+  pushSubscriptions       PushSubscription[]
+  notificationPreferences NotificationPreference?
+  notificationLogs        NotificationLog[]
   giftRedemptions    GiftCodeRedemption[]
   friendsA           Friendship[]         @relation("FriendA")
   friendsB           Friendship[]         @relation("FriendB")
@@ -933,6 +936,63 @@ model GuardDog {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("guard_dogs")
+}
+
+enum NotificationKind {
+  CROP_READY
+  BUILD_DONE
+  EVENT_START
+  DOG_HUNGRY
+}
+
+enum NotificationChannel {
+  IN_APP
+  WEB_PUSH
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  playerId  String   @map("player_id")
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([playerId])
+  @@map("push_subscriptions")
+}
+
+model NotificationPreference {
+  playerId          String   @id @map("player_id")
+  player            Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cropsReady        Boolean  @default(true) @map("crops_ready")
+  buildDone         Boolean  @default(true) @map("build_done")
+  eventStart        Boolean  @default(true) @map("event_start")
+  dogHungry         Boolean  @default(true) @map("dog_hungry")
+  quietHoursEnabled Boolean  @default(true) @map("quiet_hours_enabled")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("notification_preferences")
+}
+
+model NotificationLog {
+  id        String              @id @default(uuid())
+  playerId  String              @map("player_id")
+  player    Player              @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  kind      NotificationKind
+  channel   NotificationChannel
+  dedupeKey String              @unique @map("dedupe_key")
+  title     String
+  body      String
+  readAt    DateTime?           @map("read_at")
+  sentAt    DateTime            @default(now()) @map("sent_at")
+
+  @@index([playerId, kind, sentAt])
+  @@index([playerId, channel, sentAt])
+  @@map("notification_logs")
 }
 
 // Mỗi người chơi giữ tối đa 1 xe mỗi loại; fuel_m = số mét còn chạy được (xe đạp luôn 0)

@@ -2,6 +2,7 @@ import { Worker, Job } from "bullmq";
 import { getDatabaseClient } from "@avoria/database";
 import { createEventCloseWorker, registerEventScheduler } from "./event-close.worker";
 import { startAnalyticsRetention } from "./analytics-retention.worker";
+import { startNotifications } from "./notification.worker";
 import {
   createChatRetentionWorker,
   registerChatRetentionScheduler,
@@ -53,6 +54,9 @@ if (process.env["NODE_ENV"] !== "test") {
   );
   createSmokeTestWorker();
   const db = getDatabaseClient();
+  void startNotifications(connection, db).catch((err) => {
+    console.error("[Worker][Notifications] Không đăng ký được lịch mỗi phút:", err);
+  });
   const events = createEventCloseWorker(connection, db);
   void registerEventScheduler(events.queue).catch((err) => {
     console.error("[Worker][Events] Không đăng ký được lịch kiểm tra sự kiện:", err);

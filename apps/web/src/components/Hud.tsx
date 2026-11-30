@@ -17,6 +17,7 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge, Quality } from "@avoria/game-client";
 import { AlertDialog, GamePanel, Segmented } from "./ui";
+import { NotificationSettings } from "./notifications/NotificationSettings";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
 import { LATEST_NEWS, WHATS_NEW, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
@@ -142,6 +143,7 @@ export function Hud({
   onFriends,
   onOrders,
   onMail,
+  onNotifications,
   onKitchen,
   onMarket,
   onPhone,
@@ -150,6 +152,8 @@ export function Hud({
   friendBadge,
   orderBadge,
   mailBadge,
+  notificationBadge,
+  tutorialFinished = false,
   locationName = "Vườn nhà",
   outdoorPosition,
   visiting,
@@ -172,6 +176,7 @@ export function Hud({
   onFriends?: () => void;
   onOrders?: () => void;
   onMail?: () => void;
+  onNotifications?: () => void;
   onKitchen?: () => void;
   /** Dòng nhiệm vụ ghim dưới avatar (cốt truyện đang theo) */
   pinned?: React.ReactNode;
@@ -186,6 +191,8 @@ export function Hud({
   friendBadge?: number;
   orderBadge?: number;
   mailBadge?: number;
+  notificationBadge?: number;
+  tutorialFinished?: boolean;
   locationName?: string;
   outdoorPosition?: Point;
   visiting?: { username: string; displayName: string; level: number } | null;
@@ -449,6 +456,17 @@ export function Hud({
               <Icon.mail />
               {mailBadge ? <b className="hb-badge">{mailBadge}</b> : null}
             </button>
+            {onNotifications && (
+              <button
+                type="button"
+                className="sq"
+                aria-label={notificationBadge ? `Thông báo, ${notificationBadge} chưa đọc` : "Thông báo"}
+                onClick={onNotifications}
+              >
+                <span aria-hidden="true">🔔</span>
+                {notificationBadge ? <b className="hb-badge">{notificationBadge}</b> : null}
+              </button>
+            )}
             <button
               type="button"
               className="sq"
@@ -657,6 +675,7 @@ export function Hud({
               options={[
 "Chơi",
 "Phím tắt",
+"Thông báo",
 "Có gì mới",
               ]}
               onChange={(t) => {
@@ -712,6 +731,7 @@ export function Hud({
                 ))}
               </dl>
             )}
+            {settingsTab === "Thông báo" && <NotificationSettings tutorialFinished={tutorialFinished} />}
             {settingsTab === "Có gì mới" && (
               <div className="set-news">
                 {WHATS_NEW.map((n) => (

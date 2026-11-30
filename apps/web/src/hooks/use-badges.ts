@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { NotificationRoutes, type NotificationFeed } from "@avoria/contracts";
 import { api } from "../lib/api";
 import type { FarmItem } from "../components/PlotPanel";
 import type { RetentionData } from "../components/GiftPanel";
@@ -15,12 +16,18 @@ const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
  * Số chấm đỏ trên HUD + nhiệm vụ ngày (tân thủ/cốt truyện/việc phụ). API nào lỗi thì giữ số cũ của mục đó.
  * `fallbackItems`: túi đồ đã có khi API túi đồ lỗi, để vẫn đếm được đơn hàng giao được.
  */
-export function useBadges(fallbackItems: () => FarmItem[] | undefined) {
+export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: (message: string) => void) {
   const [badges, setBadges] = useState(NO_BADGES);
   const [daily, setDaily] = useState<DailyQuestResponse | null>(null);
+  const [notifications, setNotifications] = useState<NotificationFeed | null>(null);
+  const knownNotifications = useRef<Set<string> | null>(null);
+  const knownMail = useRef<Set<string> | null>(null);
+  const refreshSequence = useRef(0);
+  const appliedSequence = useRef(0);
 
   const refreshBadges = useCallback(async () => {
-    const [ret, dailyRes, weekly, friendsRes, ordersRes, mailRes, invRes] = await Promise.all([
+    const sequence = ++refreshSequence.current;
+    const [ret, dailyRes, weekly, friendsRes, ordersRes, mailRes, invRes, feed] = await Promise.all([
       api<RetentionData>("v1/retention").catch(() => null),
       api<DailyQuestResponse>("v1/quests").catch(() => null),
       api<WeeklyQuestResponse>("v1/quests/weekly").catch(() => null),
@@ -28,7 +35,27 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined) {
       api<OrdersBoardData>("v1/orders").catch(() => null),
       api<MailView[]>("v1/mail").catch(() => null),
       api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
+      api<NotificationFeed>(`${NotificationRoutes.BASE}/${NotificationRoutes.FEED}`).catch(() => null),
     ]);
+    if (sequence < appliedSequence.current) return;
+    appliedSequence.current = sequence;
+    const messages: string[] = [];
+    if (feed) {
+      const previous = knownNotifications.current;
+      if (previous) {
+        messages.push(...feed.items.filter((item) => !item.readAt && !previous.has(item.id)).map((item) => item.title));
+      }
+      knownNotifications.current = new Set(feed.items.map((item) => item.id));
+      setNotifications(feed);
+    }
+    if (mailRes) {
+      const previous = knownMail.current;
+      if (previous && mailRes.some((mail) => !mail.claimed && !previous.has(mail.id))) {
+        messages.push("Bạn có thư mới.");
+      }
+      knownMail.current = new Set(mailRes.map((mail) => mail.id));
+    }
+    if (messages.length) onToast(`✓ ${[...new Set(messages)].join(" · ")}`);
     if (dailyRes) setDaily(dailyRes);
     let order: number | undefined;
     if (ordersRes) {
@@ -43,7 +70,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined) {
       order: order ?? b.order,
       mail: mailRes ? countUnclaimedMail(mailRes) : b.mail,
     }));
-  }, [fallbackItems]);
+  }, [fallbackItems, onToast]);
 
-  return { badges, daily, refreshBadges };
+  return { badges, daily, notifications, refreshBadges };
 }

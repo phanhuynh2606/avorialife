@@ -1,3 +1,8 @@
+import {
+  BUILD_NOTIFICATION_MESSAGE,
+  BUILD_NOTIFICATION_PREFIX,
+  NOTIFICATION_KIND,
+} from "@avoria/contracts";
 import type { Prisma } from "@avoria/database";
 
 type Tx = Prisma.TransactionClient;
@@ -15,10 +20,29 @@ export async function settleBuildJobs(tx: Tx, playerId: string, now: Date) {
       where: { id: job.id, completedAt: null },
       data: { completedAt: job.finishAt },
     });
-    if (count && job.target === "HOUSE")
+    if (!count) continue;
+    if (job.target === "HOUSE")
       await tx.home.update({
         where: { playerId },
         data: { houseLevel: job.toLevel },
       });
+    // API có thể chốt công trình trước lượt quét. Giữ toast in-app bằng cùng dedupe key của worker.
+    const preference = await tx.notificationPreference.findUnique({
+      where: { playerId },
+      select: { buildDone: true },
+    });
+    if (preference?.buildDone !== false) {
+      await tx.notificationLog.createMany({
+        data: {
+          playerId,
+          kind: NOTIFICATION_KIND.BUILD_DONE,
+          channel: "IN_APP",
+          dedupeKey: BUILD_NOTIFICATION_PREFIX + job.id,
+          ...BUILD_NOTIFICATION_MESSAGE,
+          sentAt: now,
+        },
+        skipDuplicates: true,
+      });
+    }
   }
 }
