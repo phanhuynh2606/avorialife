@@ -1,0 +1,141 @@
+# Compose production cho cụm backend trên VPS (nối với avoria-postgres & Traefik qua dokploy-network).
+# Nếu sau này bỏ Dokploy, bỏ dokploy-network và thêm service postgres + caddy.
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+        "--requirepass",
+        "${REDIS_PASSWORD}",
+      ]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - avoria_redis_data:/data
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - avoria-internal
+
+  migrate:
+    image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    restart: "no"
+    command:
+      [
+        "prisma",
+        "migrate",
+        "deploy",
+        "--schema=packages/database/prisma/schema.prisma",
+      ]
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    networks:
+      - avoria-internal
+      - dokploy-network
+
+  api:
+    image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    restart: unless-stopped
+    command: ["node", "apps/api/dist/main.js"]
+    mem_limit: 448m
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=384"
+      API_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WEB_ORIGINS: ${WEB_ORIGINS}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - avoria-internal
+      - dokploy-network
+
+  realtime:
+    image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    restart: unless-stopped
+    command: ["node", "apps/realtime/dist/index.js"]
+    mem_limit: 448m
+    stop_grace_period: 15s
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=384"
+      REALTIME_PORT: 4001
+      MINIGAME_BOT_THREADS: ${MINIGAME_BOT_THREADS:-1}
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WEB_ORIGINS: ${WEB_ORIGINS}
+      JWT_SECRET: ${JWT_SECRET}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - avoria-internal
+      - dokploy-network
+
+  worker:
+    image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    restart: unless-stopped
+    command: ["node", "apps/worker/dist/index.js"]
+    mem_limit: 256m
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=192"
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks:
+      - avoria-internal
+      - dokploy-network
+
+volumes:
+  avoria_redis_data:
+
+networks:
+  avoria-internal:
+    driver: bridge
+  dokploy-network:
+    external: true

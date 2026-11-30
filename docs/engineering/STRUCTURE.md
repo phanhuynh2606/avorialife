@@ -99,6 +99,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
 - `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `runbooks/` (hướng dẫn deploy/vận hành), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
+- `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
+- `.github/workflows/`: `ci.yml` kiểm chất lượng; `deploy-backend.yml` build & push Docker image backend lên GHCR.
 
 ## 3. Muốn làm X thì đặt ở đâu
 
