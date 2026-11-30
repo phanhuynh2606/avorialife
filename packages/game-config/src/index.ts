@@ -824,6 +824,7 @@ export * from "./chat";
 export * from "./minigame";
 export * from "./jobs";
 export * from "./fishing";
+export * from "./economy-simulation";
 export * from "./affinity";
 export * from "./side-quests";
 export * from "./decor";

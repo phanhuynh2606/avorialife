@@ -9,6 +9,7 @@
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm -r run typecheck",
     "test": "vitest run",
+    "economy:sim": "pnpm --filter @avoria/game-config build && pnpm --filter @avoria/economy-sim sim",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "docker:up": "docker compose -f infra/compose/docker-compose.yml up -d",
