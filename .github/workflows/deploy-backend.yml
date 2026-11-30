@@ -67,5 +67,11 @@ jobs:
           WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
         run: |
           if [ -n "$WEBHOOK_URL" ]; then
-            curl -fsS -X POST "$WEBHOOK_URL"
+            BODY=$(mktemp)
+            CODE=$(curl -sS -o "$BODY" -w "%{http_code}" -X POST "$WEBHOOK_URL" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"refs/heads/main","commits":[]}')
+            cat "$BODY"
+            rm -f "$BODY"
+            test "$CODE" -ge 200 -a "$CODE" -lt 300
           fi
