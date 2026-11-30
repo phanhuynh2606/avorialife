@@ -40,12 +40,18 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
+- `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
+<<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
+=======
+`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
+- `src/analytics.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
+>>>>>>> p1-task-68-analytics
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -63,7 +69,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
-- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
@@ -74,6 +81,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `event-close.worker.ts` chuẩn bị quầy đổi và tiền sự kiện khi mở lịch, rồi đối soát vé và gửi thư khi hết hạn. Task 66 ghi lịch `SCHEDULED` với giờ UTC và JSON được kiểm bằng `EventComponentsSchema`, `EventTargetsSchema`, `EventOverrideSchema`. Giữ mã tiền cố định theo `eventCode` và xếp đợt tiếp theo sau hạn đổi quà của đợt trước. Worker cập nhật `LIVE`, `ENDED` và `CLOSED`.
 - Lịch đọc Game Config đã publish tại `startsAt`. Sau khi mở lịch, giữ nguyên `eventCode`, `startsAt`, `configOverride` và mốc mục tiêu để tiến độ, giá và thưởng cùng dùng một phiên bản. Công tắc trong `enabledComponents` có thể đổi riêng. Để retry job close đã hết lượt, dùng lại job thất bại trong BullMQ sau khi xử lý nguyên nhân.
 - Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
+- `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 ```
@@ -90,6 +98,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+- `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
 - `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16.

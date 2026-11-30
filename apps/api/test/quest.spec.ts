@@ -38,6 +38,7 @@ function setup(
       if (v && typeof v === "object" && !(v instanceof Date)) {
         if ("in" in v) return v.in.includes(val);
         if ("lt" in v) return val < v.lt;
+        if ("not" in v) return val !== v.not;
       }
       return val === v;
     });
@@ -59,7 +60,9 @@ function setup(
   const bag = { ...(opts.bag ?? {}) };
   const ledger = vi.fn().mockResolvedValue({ id: "t1" });
   const db: any = {
+    analyticsEvent: { create: vi.fn() },
     questProgress: {
+      count: async ({ where }: any) => rows.filter((r) => match(r, where)).length,
       findMany: async ({ where }: any) => rows.filter((r) => match(r, where)),
       findFirst: async ({ where }: any) =>
         rows.find((r) => match(r, where)) ?? null,
@@ -117,6 +120,7 @@ function setup(
         id: "p_1",
         level: opts.level ?? 5,
         currentXp: 0n,
+        createdAt: now,
       }),
       update: async () => ({ id: "p_1", level: opts.level ?? 5 }),
     },
@@ -181,7 +185,7 @@ describe("API: QuestService v2", () => {
   });
 
   it("ghi bộ 4 nhiệm vụ ngày vào DB, mỗi cái thưởng 10 + 2 × cấp, xong cả 4 nhận thêm thưởng tổng", async () => {
-    const { service, rows } = setup({ level: 5 });
+    const { service, rows, db } = setup({ level: 5 });
     const view = await service.list("p_1", now);
     expect(view.daily.quests).toHaveLength(4);
     expect(rows.filter((r) => r.periodKey === day)).toHaveLength(4);
@@ -195,6 +199,14 @@ describe("API: QuestService v2", () => {
     expect(first.rewardXu).toBe(20);
     const bonus = await service.claim("p_1", "daily_bonus", now);
     expect(bonus.rewardXu).toBe(20);
+    await vi.waitFor(() => {
+      for (const count of [1, 4])
+        expect(db.analyticsEvent.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ eventName: "daily_claim", payload: { count } }),
+          }),
+        );
+    });
   });
 
   it("track chỉ cộng nhiệm vụ ngày đúng sự kiện", async () => {
@@ -331,7 +343,7 @@ describe("API: QuestService v2", () => {
     const { service, db } = setup({ level: 1 });
     let level = 1;
     let currentXp = 0n;
-    db.player.findUnique = async () => ({ id: "p_1", level, currentXp });
+    db.player.findUnique = async () => ({ id: "p_1", level, currentXp, createdAt: now });
     db.player.findUniqueOrThrow = async () => ({ id: "p_1", level, currentXp, maxEnergy: 100, mood: 50, clean: 100 });
     db.player.update = async ({ data }: any) => {
       if (data.level != null) level = data.level;
@@ -350,5 +362,11 @@ describe("API: QuestService v2", () => {
     }
     expect(totalXp).toBe(90);
     expect(level).toBe(2);
+    expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ eventName: "tutorial_step", payload: { n: 4 } }),
+    }));
+    expect(db.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ eventName: "level_up", payload: { level: 2, playtime: expect.any(Number) } }),
+    }));
   });
 });

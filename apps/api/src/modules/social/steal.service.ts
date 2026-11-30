@@ -1,3 +1,4 @@
+import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -15,6 +16,7 @@ import {
   stealCap,
   HOUR_MS,
 } from "@avoria/game-config";
+import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -60,7 +62,7 @@ export class StealService {
     const now = new Date();
     const since = getGameDayStart(now);
 
-    return this.prisma.$transaction(async (tx: Tx) => {
+    const result = await withAnalyticsTransaction(this.prisma, async (tx) => {
       // Khóa theo thứ tự id: kẻ trộm (Thể lực, Xu) và chủ vườn (ô đất, Xu phạt) không deadlock
       for (const id of [meId, owner.id].sort()) await lockPlayerRow(tx, id);
       const me = await lockPlayer(tx, meId);
@@ -158,6 +160,8 @@ export class StealService {
       });
       return { caught: false, itemCode: t.product.code, quantity: 1 };
     });
+    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.STEAL, payload: {} }, now);
+    return result;
   }
 
   // Chỗ bị trộm: ô đất đã chín (chưa héo) hoặc cây ăn quả đang có quả; cycle định danh vụ/lứa hiện tại

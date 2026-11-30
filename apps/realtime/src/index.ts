@@ -1,9 +1,9 @@
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
-import { getDatabaseClient, recordEventQuest } from "@avoria/database";
+import { getDatabaseClient, insertAnalyticsEvent, recordEventQuest } from "@avoria/database";
 import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC } from "@avoria/game-config";
-import { MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
+import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createMinigameConfigSource } from "./minigame/config-source";
@@ -68,6 +68,12 @@ void minigameWallet
   .catch((e) => console.error("[Avoria Realtime] Hoàn cược thất bại", e));
 
 const rt = createRealtimeServer(server, {
+  onZoneJoin: (playerId) => insertAnalyticsEvent(db, {
+    playerId,
+    eventName: ANALYTICS_EVENT.ZONE_JOIN,
+    payload: {},
+    occurredAt: new Date(),
+  }),
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,

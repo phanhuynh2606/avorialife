@@ -1,3 +1,4 @@
+import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
   BadRequestException,
   ConflictException,
@@ -12,6 +13,7 @@ import {
   GetHomePlotsUseCase,
 } from "@avoria/domain";
 import { getGameDayStart } from "@avoria/game-config";
+import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { PrismaFarmingRepository } from "../farming/repositories/prisma-farming.repository";
@@ -149,7 +151,7 @@ export class SocialService {
       throw new BadRequestException(
         `Người này chưa đạt Cấp ${cfg.unlockLevel}`,
       );
-    return this.prisma.$transaction(async (tx: Tx) => {
+    return withAnalyticsTransaction(this.prisma, async (tx) => {
       await this.assertNotBlocked(tx, meId, other.id);
       const key = pair(meId, other.id);
       const existing = await tx.friendship.findUnique({
@@ -172,7 +174,7 @@ export class SocialService {
 
   public async respond(meId: string, otherId: string, acceptIt: boolean) {
     const cfg = await this.social();
-    return this.prisma.$transaction(async (tx: Tx) => {
+    return withAnalyticsTransaction(this.prisma, async (tx) => {
       const key = pair(meId, otherId);
       const row = await tx.friendship.findUnique({
         where: { playerAId_playerBId: key },
@@ -210,8 +212,10 @@ export class SocialService {
       where: { playerAId_playerBId: pair(meId, otherId) },
       data: { state: "ACCEPTED" },
     });
-    for (const id of [meId, otherId])
+    for (const id of [meId, otherId]) {
       await this.quest.track(id, "friend_add", 1, undefined, tx);
+      recordEvent(tx, id, { name: ANALYTICS_EVENT.FRIEND_ADD, payload: {} });
+    }
     return { state: "ACCEPTED" as const };
   }
 
@@ -333,6 +337,7 @@ export class SocialService {
       throw error;
     }
     // Ngoài try: chăm đã commit thì lượt phải giữ, kể cả khi tính nhiệm vụ lỗi
+    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.FARM_HELP, payload: {} });
     await this.quest.track(meId, "farm_help", 1, other.username);
     return {
       plotIndex,
@@ -347,6 +352,7 @@ export class SocialService {
     if (!(await this.quest.hasOpenObjective(meId, "farm_help", npc)))
       throw new BadRequestException("Chưa có việc cần giúp ở vườn này");
     await this.quest.track(meId, "farm_help", 1, npc);
+    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.FARM_HELP, payload: {} });
     return { npc, xpGained: 0 };
   }
 

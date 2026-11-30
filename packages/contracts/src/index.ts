@@ -1,6 +1,7 @@
 import { z } from "zod";
 export * from "./minigame";
 export * from "./events";
+export * from "./analytics";
 
 // =============================================================
 // Common ID Schemas

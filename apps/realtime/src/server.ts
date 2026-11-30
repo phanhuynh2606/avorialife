@@ -157,6 +157,7 @@ export function createRealtimeServer(
     minigameConfig?: MinigameConfigSource;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
+    onZoneJoin?(playerId: string): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
     /** Làm thêm ngoài phố; bỏ trống thì không mở việc. */
@@ -499,7 +500,10 @@ export function createRealtimeServer(
         socket.data.riding = false;
         socket.data.lastMoveAt = Date.now();
         await enterZone(socket, zoneAt(at)!, lifecycle);
-        if (isCurrent(socket, lifecycle)) saveCheckpoint(socket.data, true);
+        if (isCurrent(socket, lifecycle)) {
+          saveCheckpoint(socket.data, true);
+          if (socket.data.zoneId) opts.onZoneJoin?.(playerId);
+        }
       } catch (error) {
         console.error("[Realtime] zone join failed", error);
         if (isCurrent(socket, lifecycle))

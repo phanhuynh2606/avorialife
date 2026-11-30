@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { FISHING_CONFIG as F, rollCast } from "@avoria/game-config";
+import { withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { QuestService } from "../quest/quest.service";
@@ -81,7 +82,7 @@ export class FishingService {
     const { fish } = rollCast(castId, cast.hour, F);
     if (!fish) return { result: "junk" as const };
     const [inv, energy] = await Promise.all([this.config.get("inventory"), this.config.get("energy")]);
-    return this.prisma.$transaction(async (tx: Tx) => {
+    return withAnalyticsTransaction(this.prisma, async (tx: Tx) => {
       await addInventoryItem(tx, playerId, { code: fish.code, name: fish.name, type: "MATERIAL", sellPriceGold: fish.sellXu, isTradeable: !fish.rare }, 1, inv.data);
       const { player, xp } = await grantXp(tx, playerId, fish.xp, energy.data.needs);
       await this.quest.track(playerId, "fish_catch", 1, fish.code, tx, now);

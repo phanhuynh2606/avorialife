@@ -23,6 +23,7 @@ export const ADMIN_PERMISSIONS = {
   "config.publish": ["OWNER"],
   "giftcodes.manage": ["OWNER", "OPERATOR"],
   "audit.read": ["OWNER"],
+  "analytics.read": ["OWNER"],
 } as const satisfies Record<string, readonly AdminRole[]>;
 export type AdminAction = keyof typeof ADMIN_PERMISSIONS;
 

@@ -27,3 +27,4 @@ export function getDatabaseClient(): PrismaClient {
 }
 export * from "./ledger";
 export * from "./events";
+export { insertAnalyticsEvent } from "./analytics";

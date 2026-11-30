@@ -1,4 +1,5 @@
 // Gọi Admin API thật (task 42) và đổi dữ liệu server sang kiểu giao diện đang dùng
+import { ADMIN_ANALYTICS_OVERVIEW, type AdminAnalyticsOverview } from "@avoria/contracts";
 import type {
   AdminUser,
   AuditLogEntry,
@@ -42,6 +43,9 @@ export async function adminApi<T>(
   // API bọc mọi response thành { success, serverTime, data }
   return (data as { data: T }).data;
 }
+
+export const getAdminAnalytics = (days: number) =>
+  adminApi<AdminAnalyticsOverview>(`${ADMIN_ANALYTICS_OVERVIEW}?days=${days}`);
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("vi-VN");
 

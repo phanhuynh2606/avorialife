@@ -8,6 +8,7 @@ import { JwtService } from "@nestjs/jwt";
 import { PrismaClient } from "@avoria/database";
 import { RegisterPlayerUseCase, ConflictError } from "@avoria/domain";
 import {
+  ANALYTICS_EVENT,
   RegisterRequest,
   RegisterRequestSchema,
   LoginRequest,
@@ -20,6 +21,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
 } from "../../common/constants";
+import { recordEvent } from "../analytics/record-event";
 
 export interface TokenPair {
   accessToken: string;
@@ -260,6 +262,10 @@ export class AuthService {
       REFRESH_TOKEN_TTL_SECONDS,
     );
 
+    recordEvent(this.prisma, playerId, {
+      name: ANALYTICS_EVENT.SESSION_START,
+      payload: {},
+    });
     return {
       accessToken,
       refreshToken,

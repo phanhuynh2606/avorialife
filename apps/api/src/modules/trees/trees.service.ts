@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { DIG_CONFIG, DIG_QUEST, QuestEvents } from "@avoria/game-config";
+import { withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -123,7 +124,7 @@ export class TreesService {
       this.config.get("energy"),
       this.config.get("inventory"),
     ]);
-    const result = await this.prisma.$transaction(async (tx: Tx) => {
+    const result = await withAnalyticsTransaction(this.prisma, async (tx: Tx) => {
       const me = await lockPlayer(tx, playerId);
       await this.ensureDefaults(tx, playerId, me.level, now);
       const slot = await tx.treeSlot.findUnique({
