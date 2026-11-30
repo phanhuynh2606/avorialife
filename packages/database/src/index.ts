@@ -26,3 +26,4 @@ export function getDatabaseClient(): PrismaClient {
   return globalPrisma;
 }
 export * from "./ledger";
+export * from "./events";

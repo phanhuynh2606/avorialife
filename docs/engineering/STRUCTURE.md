@@ -45,7 +45,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
-`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
+`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -62,9 +62,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `index.ts`: API công khai của package.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
-
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
-- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, auth, character, chat, city, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
@@ -72,6 +71,9 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.
+- `event-close.worker.ts` chuẩn bị quầy đổi và tiền sự kiện khi mở lịch, rồi đối soát vé và gửi thư khi hết hạn. Task 66 ghi lịch `SCHEDULED` với giờ UTC và JSON được kiểm bằng `EventComponentsSchema`, `EventTargetsSchema`, `EventOverrideSchema`. Giữ mã tiền cố định theo `eventCode` và xếp đợt tiếp theo sau hạn đổi quà của đợt trước. Worker cập nhật `LIVE`, `ENDED` và `CLOSED`.
+- Lịch đọc Game Config đã publish tại `startsAt`. Sau khi mở lịch, giữ nguyên `eventCode`, `startsAt`, `configOverride` và mốc mục tiêu để tiến độ, giá và thưởng cùng dùng một phiên bản. Công tắc trong `enabledComponents` có thể đổi riêng. Để retry job close đã hết lượt, dùng lại job thất bại trong BullMQ sau khi xử lý nguyên nhân.
+- Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 ```

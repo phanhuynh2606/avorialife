@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { DAY_MS, GameplayConfig, getGameDayKey } from "@avoria/game-config";
+import {
+  DAY_MS,
+  GameplayConfig,
+  getGameDayKey,
+  OPENING_TITLE,
+} from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayer } from "../../common/player-state";
@@ -292,9 +297,14 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
+    const definitions = cfg.titles.some(
+      (title) => title.code === OPENING_TITLE.code,
+    )
+      ? cfg.titles
+      : [...cfg.titles, OPENING_TITLE];
     return {
       active: player?.activeTitle ?? null,
-      titles: cfg.titles.map((t) => ({
+      titles: definitions.map((t) => ({
         ...t,
         owned: owned.some((o) => o.titleCode === t.code),
       })),

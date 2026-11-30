@@ -1,3 +1,5 @@
+import { EVENT_DECOR } from "./events";
+
 // =============================================================
 // Đặt đồ trang trí trong vườn (PD-41, PO chốt 21/11/2026: đặt tự do theo lưới 1 m, xoay 90°, thay 16 điểm cố định)
 // Chỉ đặt trong các vùng cỏ trống bên dưới (né ruộng, nhà, ao, chuồng, lối đi); server kiểm trong vùng + không chồng.
@@ -32,6 +34,19 @@ export const DECOR_CONFIG = {
   ] as [number, number, number, number][],
   maxPlaced: 30,
   items: {
+    // shortcut: dùng hình dự phòng, thay khi có model trang trí chính thức của sự kiện.
+    [EVENT_DECOR.BANNER.code]: {
+      name: EVENT_DECOR.BANNER.name,
+      w: 2,
+      d: 1,
+      color: "#b14b3c",
+    },
+    [EVENT_DECOR.GATE.code]: {
+      name: EVENT_DECOR.GATE.name,
+      w: 3,
+      d: 1,
+      color: "#af7546",
+    },
     decor_xe_phuong_hoang: {
       name: "Xe Đạp Phượng Hoàng",
       w: 2,

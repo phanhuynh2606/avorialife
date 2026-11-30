@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
@@ -672,6 +673,7 @@ export const CONFIG_SCHEMAS = {
   chat: ChatSchema,
   characters: CharactersSchema,
   minigame: MinigameSchema,
+  events: EventsSchema,
   vehicles: VehiclesSchema,
 };
 

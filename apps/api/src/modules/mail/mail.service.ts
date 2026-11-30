@@ -32,6 +32,7 @@ export interface MailItem extends ItemDefInput {
 export interface MailAttachments {
   xu?: number;
   items?: MailItem[];
+  titleCode?: string;
 }
 
 /** Chặn đính kèm âm/lẻ: thư Xu âm sẽ trừ tiền người nhận. Dùng cả khi tạo giftcode. */
@@ -149,6 +150,11 @@ export class MailService {
     now: Date,
   ) {
     const att = (mail.attachments ?? {}) as MailAttachments;
+    if (mail.kind === "EVENT" && att.titleCode)
+      await tx.playerTitle.createMany({
+        data: [{ playerId, titleCode: att.titleCode }],
+        skipDuplicates: true,
+      });
     const xu = att.xu ?? 0;
     if (xu > 0)
       await applyLedger(
@@ -216,6 +222,7 @@ export class MailService {
       id: mail.id,
       xu,
       items: received,
+      ...(mail.kind === "EVENT" && att.titleCode && { titleCode: att.titleCode }),
       remaining: left,
       complete: !left.length,
     };

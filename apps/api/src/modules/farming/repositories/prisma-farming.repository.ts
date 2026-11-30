@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
+import { EVENT_QUEST_METRIC } from "@avoria/game-config";
 import {
   FarmingRepository,
   FarmPlotEntity,
@@ -326,6 +327,10 @@ export class PrismaFarmingRepository implements FarmingRepository {
             hasBug: false,
             hasWeed: false,
           },
+        );
+
+        await recordEventQuest(
+          tx, params.playerId, { metric: EVENT_QUEST_METRIC.HARVEST }, params.now,
         );
 
         return {

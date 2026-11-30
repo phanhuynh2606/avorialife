@@ -17,6 +17,9 @@ import { ORDERS_CONFIG } from "./orders";
 import { CHAT_CONFIG } from "./chat";
 import { MINIGAME_CONFIG } from "./minigame";
 import { SIDE_TITLES } from "./side-quests";
+import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
+
+export * from "./events";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -606,6 +609,7 @@ export const HOME_CONFIG = {
 };
 
 export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
+  events: EVENT_DEFINITIONS,
   crops: CROPS_CONFIG,
   energy: ENERGY_CONFIG,
   inventory: INVENTORY_CONFIG,
@@ -795,6 +799,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       { code: "phu_nong", name: "Phú Nông" },
       { code: "ky_thu_pho", name: "Kỳ Thủ Phố" },
       ...SIDE_TITLES,
+      OPENING_TITLE,
     ],
     collectionMilestones: [
       { page: "crops", count: 5, title: "tay_cuoc_moi" },

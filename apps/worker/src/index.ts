@@ -1,5 +1,6 @@
 import { Worker, Job } from "bullmq";
 import { getDatabaseClient } from "@avoria/database";
+import { createEventCloseWorker, registerEventScheduler } from "./event-close.worker";
 import {
   createChatRetentionWorker,
   registerChatRetentionScheduler,
@@ -51,6 +52,10 @@ if (process.env["NODE_ENV"] !== "test") {
   );
   createSmokeTestWorker();
   const db = getDatabaseClient();
+  const events = createEventCloseWorker(connection, db);
+  void registerEventScheduler(events.queue).catch((err) => {
+    console.error("[Worker][Events] Không đăng ký được lịch kiểm tra sự kiện:", err);
+  });
   const retention = createChatRetentionWorker(connection, db);
   void registerChatRetentionScheduler(retention.queue).catch((err) => {
     console.error(
