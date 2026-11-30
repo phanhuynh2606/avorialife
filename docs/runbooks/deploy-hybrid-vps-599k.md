@@ -2,6 +2,10 @@
 
 > **Mục tiêu:** Vận hành đầy đủ toàn bộ hệ thống Avoria Life (Web 3D, Admin, API, Realtime, Worker, PostgreSQL/PostGIS, Redis) ổn định cho giai đoạn **dev / staging / closed beta (~50–100+ CCU tại Việt Nam)** với chi phí tối thiểu (~599k/năm VPS + tên miền).
 
+> **Ghi chú tên miền (2026-11-30):**
+> - **Tên miền tạm đang dùng:** `bkscloud.cyou` (gợi ý tách subdomain để tránh trùng với service khác trên cùng VPS: `xomvuon.bkscloud.cyou`, `admin-xv.bkscloud.cyou`, `api-xv.bkscloud.cyou`, `ws-xv.bkscloud.cyou`).
+> - **Tên miền chính thức dự kiến mua sau:** `xomvuon.com` (đã kiểm tra RDAP chưa đăng ký tại thời điểm ghi chú).
+
 ---
 
 ## 1. Kiến trúc tổng quan
