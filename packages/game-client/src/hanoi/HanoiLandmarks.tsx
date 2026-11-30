@@ -16,7 +16,7 @@ import {
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
 import { useFrame } from "@react-three/fiber";
-import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
@@ -25,18 +25,19 @@ import { EXTRA_LANDMARKS } from "./landmarks-extended";
 /** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
 const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   name,
+  scene,
   position,
   rotationY,
   night = 0,
   castShadow = true,
 }: {
   name: keyof typeof HANOI_MODELS;
+  scene: THREE.Object3D;
   position: [number, number, number];
   rotationY: number;
   night?: number;
   castShadow?: boolean;
 }) {
-  const { scene } = useGLTF(HANOI_MODELS[name], false, true, attachKtx2);
   const { model, meshes, emissives } = useMemo(() => {
     const clone = scene.clone(true);
     const meshList: THREE.Mesh[] = [];
@@ -121,12 +122,35 @@ interface HanoiLandmarksProps {
   night?: number;
   mountRange?: number;
   shadowRange?: number;
+  onModelsReady?: () => void;
+}
+
+interface LandmarkModelsProps {
+  entries: MeterLandmarkEntry[];
+  visible: { entry: MeterLandmarkEntry; shadow: boolean }[];
+  night: number;
+  onReady?: () => void;
+}
+
+function LandmarkModels({ entries, visible, night, onReady }: LandmarkModelsProps) {
+  const urls = useMemo(() => entries.map(({ name }) => HANOI_MODELS[name]), [entries]);
+  const models = useGLTF(urls, false, true, attachKtx2);
+  const scenes = useMemo(
+    () => new Map(entries.map(({ name }, i) => [name, models[i]!.scene])),
+    [entries, models],
+  );
+  useLayoutEffect(() => onReady?.(), [onReady, models]);
+
+  return visible.map(({ entry, shadow }) => (
+    <MeterLandmarkGlb key={entry.name} {...entry} scene={scenes.get(entry.name)!} night={night} castShadow={shadow} />
+  ));
 }
 
 export const HanoiLandmarks = memo(function HanoiLandmarks({
   night = 0,
   mountRange = LANDMARK_MOUNT_R,
   shadowRange = LANDMARK_SHADOW_R,
+  onModelsReady,
 }: HanoiLandmarksProps) {
   const groupRef = useRef<THREE.Group>(null);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
@@ -249,7 +273,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     return out;
   }, []);
 
-  // Theo dõi các công trình nằm trong bán kính 250 m (hysteresis 285 m) để tránh tải/đổ bóng cả 16 GLB cùng lúc
+  // Giới hạn số model dựng và đổ bóng theo khoảng cách sau khi tải cùng cảnh phố.
   const [visibleGlbs, setVisibleGlbs] = useState<{ entry: MeterLandmarkEntry; shadow: boolean }[]>([]);
   const mountedRef = useRef(new Set<string>());
 
@@ -313,17 +337,9 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   return (
     <group ref={groupRef} name="hanoi-landmarks">
-      {visibleGlbs.map(({ entry, shadow }) => (
-        <Suspense key={entry.name} fallback={null}>
-          <MeterLandmarkGlb
-            name={entry.name}
-            position={entry.position}
-            rotationY={entry.rotationY}
-            night={night}
-            castShadow={shadow}
-          />
-        </Suspense>
-      ))}
+      <Suspense fallback={null}>
+        <LandmarkModels entries={glbEntries} visible={visibleGlbs} night={night} onReady={onModelsReady} />
+      </Suspense>
       {items.map(({ id, pos, rotY, geometry }) => (
         <mesh
           key={id}

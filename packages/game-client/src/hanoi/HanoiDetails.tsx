@@ -580,10 +580,12 @@ export const HanoiDetails = memo(function HanoiDetails({
   lampLights,
   landmarkRange = LANDMARK_MOUNT_R,
   landmarkShadow = LANDMARK_SHADOW_R,
+  onLandmarkModelsReady,
 }: {
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
+  onLandmarkModelsReady?: () => void;
   nearbyGate?: HanoiGate["id"];
   /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
   night?: number;
@@ -621,6 +623,7 @@ export const HanoiDetails = memo(function HanoiDetails({
         night={night}
         mountRange={landmarkRange}
         shadowRange={landmarkShadow}
+        onModelsReady={onLandmarkModelsReady}
       />
       <ServiceBuildings />
       <GameHall />

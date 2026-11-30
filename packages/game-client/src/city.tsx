@@ -426,10 +426,12 @@ export function City({
   lampLights = 2,
   landmarkRange,
   landmarkShadow,
+  onLandmarkModelsReady,
 }: {
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
+  onLandmarkModelsReady?: () => void;
   bridge: GameBridge;
   night: number;
   maxNear?: number;
@@ -444,6 +446,7 @@ export function City({
           lampLights={lampLights}
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
+          onLandmarkModelsReady={onLandmarkModelsReady}
         />
       </group>
       <CityNpcs bridge={bridge} />

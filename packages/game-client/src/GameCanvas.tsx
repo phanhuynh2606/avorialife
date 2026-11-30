@@ -82,14 +82,14 @@ function Report({
   paused,
   limitFps,
   warmupKey,
-  avatarReady,
+  assetsReady,
   onWarmed,
 }: {
   bridge: GameBridge;
   paused: boolean;
   limitFps: FpsLimit;
   warmupKey: number;
-  avatarReady: boolean;
+  assetsReady: boolean;
   onWarmed: (key: number) => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
@@ -121,7 +121,7 @@ function Report({
 
   // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen.
   useEffect(() => {
-    if (!avatarReady) return;
+    if (!assetsReady) return;
     let cancelled = false;
     let safety: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
@@ -156,7 +156,7 @@ function Report({
       waitFrames.current = 0;
       finishWarmup.current = null;
     };
-  }, [gl, scene, camera, bridge, warmupKey, avatarReady, onWarmed]);
+  }, [gl, scene, camera, bridge, warmupKey, assetsReady, onWarmed]);
 
   useFrame(() => {
     frames.current++;
@@ -398,7 +398,10 @@ export const GameCanvas = memo(function GameCanvas({
   const { place, interior, room: interiorRoom, quality } = rendered.scene;
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
+  const [readyLandmarkKey, setReadyLandmarkKey] = useState<number>();
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
+  const onLandmarkModelsReady = useCallback(() => setReadyLandmarkKey(rendered.key), [rendered.key]);
+  const assetsReady = avatarKey === readyAvatarKey && (place !== "city" || readyLandmarkKey === rendered.key);
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
@@ -524,6 +527,7 @@ export const GameCanvas = memo(function GameCanvas({
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
             landmarkRange={Q.landmarkRange}
             landmarkShadow={Q.landmarkShadow}
+            onLandmarkModelsReady={onLandmarkModelsReady}
           />
           <JobMarkers />
           <MPlayer
@@ -581,7 +585,7 @@ export const GameCanvas = memo(function GameCanvas({
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />}
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} avatarReady={avatarKey === readyAvatarKey} onWarmed={onWarmed} />
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} />
     </Canvas>
   );
 });
