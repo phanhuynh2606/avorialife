@@ -62,8 +62,6 @@ const BIRD_RIGS = {
     peck: [0.6, 1.42, 0.34],
   },
 } as const;
-// Loài không có clip ngủ: hạ thân (chân lún vào nền/rơm) + gục đầu + thở chậm, tính theo tỉ lệ chiều cao.
-export const SLEEP_SINK: Record<AnimalSpecies, number> = { CHICKEN: 0.16, DUCK: 0.16, COW: 0.3, PIG: 0.28, DOG: 0 };
 const SLEEP_HEAD: Partial<Record<AnimalSpecies, { neck: string; head: string }>> = {
   COW: { neck: "neck1", head: "head" },
   PIG: { neck: "neck1", head: "head" },
@@ -219,8 +217,6 @@ export function FarmAnimal({
         : species === "PIG"
           ? 0.01
           : 0;
-  const sink = action === "sleep" ? SLEEP_SINK[species] * HEIGHT[species] : 0;
-
   return (
     <group
       ref={root}
@@ -233,7 +229,7 @@ export function FarmAnimal({
         object={model}
         position={[
           offset.x * growth,
-          (offset.y + groundShift - sink) * growth,
+          (offset.y + groundShift) * growth,
           offset.z * growth,
         ]}
         scale={scale * growth}
@@ -247,7 +243,6 @@ export function FarmAnimalBatch({
   species,
   placements,
   capacity,
-  sleeping = false,
 }: {
   species: AnimalSpecies;
   placements: FarmAnimalPlacement[];
@@ -282,22 +277,20 @@ export function FarmAnimalBatch({
   useLayoutEffect(() => {
     const matrix = new Matrix4();
     const growthVec = new Vector3();
-    // bản tĩnh ở xa cũng hạ thân khi ngủ cho khớp với con gần đang ngủ
-    const sink = sleeping ? SLEEP_SINK[species] * HEIGHT[species] : 0;
     for (const { batch, local } of meshes) {
       batch.count = placements.length;
       placements.forEach(({ at, turn, scale: growth = 1 }, i) => {
         matrix
           .makeRotationY(turn)
           .scale(growthVec.setScalar(growth))
-          .setPosition(at[0], at[1] - sink * growth, at[2])
+          .setPosition(at[0], at[1], at[2])
           .multiply(local);
         batch.setMatrixAt(i, matrix);
       });
       batch.instanceMatrix.needsUpdate = true;
       batch.computeBoundingSphere();
     }
-  }, [meshes, placements, sleeping, species]);
+  }, [meshes, placements]);
   useDispose(meshes, (entries) =>
     entries.forEach(({ batch }) => batch.dispose()),
   );
