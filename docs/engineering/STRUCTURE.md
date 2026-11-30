@@ -40,12 +40,14 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
+- `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (mỗi game 1 plugin `games/<code>.ts` theo `MinigameDefinition`, `registry.ts`, `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
+- `src/analytics.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -62,7 +64,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `index.ts`: API công khai của package.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
-- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, auth, character, chat, city, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
+- `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
@@ -70,6 +73,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.
+- `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 ```
@@ -86,6 +90,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+- `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).

@@ -20,6 +20,7 @@ import {
 } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { recordCollection } from "../retention/retention.service";
+import { withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import {
   addInventoryItem,
@@ -545,7 +546,7 @@ export class LivestockService {
       scope,
       playerId,
       idempotencyKey,
-      (ledgerKey) => this.prisma.$transaction((tx: Tx) => run(tx, ledgerKey)),
+      (ledgerKey) => withAnalyticsTransaction(this.prisma, (tx: Tx) => run(tx, ledgerKey)),
     );
   }
 

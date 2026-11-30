@@ -13,6 +13,7 @@ import {
   type Order,
 } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
+import { withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { withIdempotency } from "../../common/idempotency";
@@ -225,7 +226,7 @@ export class OrdersService {
     run: (tx: Tx) => Promise<T>,
   ): Promise<T> {
     return withIdempotency(this.redis, scope, playerId, idempotencyKey, () =>
-      this.prisma.$transaction((tx: Tx) => run(tx)),
+      withAnalyticsTransaction(this.prisma, (tx: Tx) => run(tx)),
     );
   }
 }

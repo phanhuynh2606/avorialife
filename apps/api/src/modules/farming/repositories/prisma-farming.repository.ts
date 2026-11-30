@@ -16,6 +16,7 @@ import {
   getEffectiveEnergy,
   grantXp,
 } from "../../../common/player-state";
+import { withAnalyticsTransaction } from "../../analytics/record-event";
 import { GameConfigService } from "../../game-config/game-config.service";
 
 @Injectable()
@@ -199,7 +200,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     harvestDueAt?: Date;
     expectedDueAt?: Date;
   }) {
-    return this.prisma.$transaction(
+    return withAnalyticsTransaction(
+      this.prisma,
       async (tx: Prisma.TransactionClient | any) => {
         const home = await tx.home.findUnique({
           where: { playerId: params.playerId },
@@ -262,7 +264,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     xpGained: number;
     now: Date;
   }) {
-    return this.prisma.$transaction(
+    return withAnalyticsTransaction(
+      this.prisma,
       async (tx: Prisma.TransactionClient | any) => {
         const home = await tx.home.findUnique({
           where: { playerId: params.playerId },

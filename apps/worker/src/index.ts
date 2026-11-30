@@ -1,5 +1,6 @@
 import { Worker, Job } from "bullmq";
 import { getDatabaseClient } from "@avoria/database";
+import { startAnalyticsRetention } from "./analytics-retention.worker";
 import {
   createChatRetentionWorker,
   registerChatRetentionScheduler,
@@ -51,6 +52,9 @@ if (process.env["NODE_ENV"] !== "test") {
   );
   createSmokeTestWorker();
   const db = getDatabaseClient();
+  void startAnalyticsRetention(connection, db).catch((err) => {
+    console.error("[AnalyticsRetention] Không đăng ký được lịch hằng ngày:", err);
+  });
   const retention = createChatRetentionWorker(connection, db);
   void registerChatRetentionScheduler(retention.queue).catch((err) => {
     console.error(

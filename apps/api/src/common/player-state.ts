@@ -1,3 +1,4 @@
+import { ANALYTICS_EVENT } from "@avoria/contracts";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@avoria/database";
 import {
@@ -11,6 +12,8 @@ import {
   isHungry,
   moodXp,
 } from "@avoria/game-config";
+
+import { recordEvent } from "../modules/analytics/record-event";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,6 +36,7 @@ export async function lockPlayer(tx: Tx, playerId: string) {
 /**
  * Cộng XP (lên cấp, danh vọng khi chạm trần) trên dòng người chơi đã khóa; mọi nguồn XP đi qua đây để luật lên cấp chỉ ở 1 chỗ.
  * Truyền `needs` thì Tâm trạng cao được thưởng thêm XP (28.6 mục 9b).
+ * Dùng `withAnalyticsTransaction` ở caller để chỉ ghi lượt lên cấp sau khi commit.
  */
 export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: NeedsConfig) {
   const current = await lockPlayer(tx, playerId);
@@ -46,6 +50,20 @@ export async function grantXp(tx: Tx, playerId: string, xp: number, needs?: Need
       reputation: { increment: res.reputationGained },
     },
   });
+  if (player.level > current.level) {
+    const now = new Date();
+    const playtime = Math.max(
+      0,
+      Math.floor((now.getTime() - current.createdAt.getTime()) / 1_000),
+    );
+    for (let level = current.level + 1; level <= player.level; level++)
+      recordEvent(
+        tx,
+        playerId,
+        { name: ANALYTICS_EVENT.LEVEL_UP, payload: { level, playtime } },
+        now,
+      );
+  }
   return { player, reputationGained: res.reputationGained, xp };
 }
 

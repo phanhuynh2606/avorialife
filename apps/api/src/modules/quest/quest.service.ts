@@ -5,8 +5,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
   DAILY_BONUS_CODE,
+  TUTORIAL_QUESTS,
   QuestConfig,
   QuestDefinition,
   QuestEvent,
@@ -43,6 +45,7 @@ import {
   removeInventoryItem,
 } from "../../common/inventory";
 import { sendMail } from "../mail/mail.service";
+import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 
 const ONCE = "once";
 const REROLL_CODE = "daily_reroll";
@@ -550,7 +553,7 @@ export class QuestService {
     const rewardXp =
       (entry && "rewardXp" in entry ? entry.rewardXp : story?.rewardXp) ?? 0;
 
-    return this.prisma.$transaction(async (tx: Tx) => {
+    const result = await withAnalyticsTransaction(this.prisma, async (tx) => {
       await lockPlayer(tx, playerId);
       await tx.questProgress.upsert({
         where: {
@@ -634,6 +637,38 @@ export class QuestService {
         dialog: story?.dialog?.done ?? null,
       };
     });
+    const step = TUTORIAL_QUESTS.findIndex((quest) => quest.code === questCode) + 1;
+    if (step)
+      recordEvent(
+        this.prisma,
+        playerId,
+        { name: ANALYTICS_EVENT.TUTORIAL_STEP, payload: { n: step } },
+        now,
+      );
+    if (isDaily) {
+      // Read the committed claim count without making telemetry part of gameplay.
+      void Promise.resolve()
+        .then(async () => {
+          const count = questCode === DAILY_BONUS_CODE
+            ? view.daily.quests.length
+            : await this.prisma.questProgress.count({
+                where: {
+                  playerId,
+                  periodKey: period,
+                  questCode: { in: view.daily.quests.map((quest) => quest.code) },
+                  claimedAt: { not: null },
+                },
+              });
+          recordEvent(
+            this.prisma,
+            playerId,
+            { name: ANALYTICS_EVENT.DAILY_CLAIM, payload: { count } },
+            now,
+          );
+        })
+        .catch(() => console.warn("[Analytics] Không đếm được nhiệm vụ ngày đã nhận"));
+    }
+    return result;
   }
 
   // ---------------- Nhiệm vụ tuần & Chuyên Cần (PD-24) ----------------

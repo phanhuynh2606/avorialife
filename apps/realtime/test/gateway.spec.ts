@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
 import { REALTIME_PROTOCOL_VERSION, RealtimeEvents } from "@avoria/contracts";
@@ -76,6 +76,7 @@ let server: http.Server;
 let url: string;
 let rtHandle: ReturnType<typeof createRealtimeServer>;
 const sockets: Socket[] = [];
+const onZoneJoin = vi.fn();
 
 beforeAll(async () => {
   server = http.createServer();
@@ -85,6 +86,7 @@ beforeAll(async () => {
     presence,
     checkpoints,
     chat: fakeChat,
+    onZoneJoin,
     rateLimiter: createMemoryChatRateLimiter(),
     vehicles: {
       load: async (id) => {
@@ -157,6 +159,7 @@ describe("Zone Gateway (task 21)", () => {
   it("ra phố: snapshot có người cũ, người cũ nhận spawn; thoát thì despawn và xóa presence", async () => {
     const a = client({ token: token("pa") });
     await join(a);
+    expect(onZoneJoin).toHaveBeenCalledWith("pa");
     expect(JSON.parse(store.get(presenceKey("pa"))!).zoneId).toBe(
       SPAWN_POINT.zoneId,
     );
@@ -179,6 +182,7 @@ describe("Zone Gateway (task 21)", () => {
     const err = once(s, RealtimeEvents.COMMAND_ERROR);
     s.emit(RealtimeEvents.ZONE_JOIN, { protocolVersion: 999 });
     expect((await err).code).toBe("BAD_JOIN");
+    expect(onZoneJoin).not.toHaveBeenCalledWith("pv");
   });
 
   it("đăng nhập trùng: kết nối cũ bị đá, presence vẫn còn cho kết nối mới", async () => {

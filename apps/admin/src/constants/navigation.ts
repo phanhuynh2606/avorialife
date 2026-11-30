@@ -19,6 +19,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     title: "Tổng quan",
     items: [
       { label: "Dashboard", href: "/dashboard" },
+      { label: "Phân tích trò chơi", href: "/analytics" },
       {
         label: "Giám sát hệ thống",
         href: "/monitoring",
