@@ -32,7 +32,7 @@ export function TailorPanel({
   });
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ keepPreview = false } = {}) => {
     const [snap, profile] = await Promise.all([
       api<{ config: { characters?: CharactersConfig } }>("v1/config"),
       api<Me>("v1/characters/me"),
@@ -40,7 +40,7 @@ export function TailorPanel({
     const chars = snap.config.characters ?? CHARACTERS_CONFIG;
     setCfg(chars);
     setMe(profile);
-    if (profile.character) {
+    if (profile.character && !keepPreview) {
       setLook({ preset: profile.character.preset, colors: profile.character.colors });
     }
   }, []);
@@ -61,11 +61,11 @@ export function TailorPanel({
   // Ưu tiên hàng Tiệm May (có giá / mở cấp sau) lên đầu danh sách để người chơi thấy đồ mới ngay
   const sorted = [...list].sort(([, a], [, b]) => Number(b.priceXu > 0) - Number(a.priceXu > 0));
 
-  const run = async (fn: () => Promise<string>) => {
+  const run = async (fn: () => Promise<string>, options?: { keepPreview: boolean }) => {
     setBusy(true);
     try {
       onToast(await fn());
-      await Promise.all([load(), onChanged()]);
+      await Promise.all([load(options), onChanged()]);
     } catch (e) {
       onToast(e instanceof ApiError ? e.message : "Thao tác chưa thành công");
     } finally {
@@ -80,7 +80,7 @@ export function TailorPanel({
         body: JSON.stringify({ preset: look.preset }),
       });
       return `✓ Đã mua ${def?.name ?? look.preset}! Bấm "Mặc bộ này" để thay ngay`;
-    });
+    }, { keepPreview: true });
 
   const equip = () =>
     run(async () => {
