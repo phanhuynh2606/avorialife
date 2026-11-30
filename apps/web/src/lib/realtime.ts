@@ -20,8 +20,9 @@ import {
 } from "@avoria/contracts";
 import { getAccessToken, refreshSession } from "./api";
 
+// Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const REALTIME_URL =
-  process.env["NEXT_PUBLIC_REALTIME_URL"] || "http://localhost:4001";
+  process.env.NEXT_PUBLIC_REALTIME_URL || "http://localhost:4001";
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
 
 export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT";

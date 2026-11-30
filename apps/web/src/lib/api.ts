@@ -1,6 +1,7 @@
 // Gọi API người chơi (ADR-043): access token chỉ giữ trong bộ nhớ, refresh token nằm trong cookie httpOnly do API đặt.
+// Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const API_URL =
-  process.env["NEXT_PUBLIC_API_URL"] || "http://localhost:4000";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
