@@ -83,7 +83,7 @@ Trạng thái bảng Tiến độ phía trên ghi "Nhánh `trochoi-claude`…" l
 - [ ] E2. Thời gian mỗi lượt (`turnSec`) cho chủ bàn chỉnh trong giới hạn config (Notion 5.8 nhắc tới, hiện là mức game).
 - [ ] E3. Bật/tắt luật lẻ kiểu BGVN cho bàn Chơi vui (Wave 2, chờ PO).
 
-### F. Hình ảnh bàn chơi (23/11, chưa xem trên trình duyệt)
+### F. Hình ảnh bàn chơi (23/11 — đã soát `/lab/boards` desktop + 390px tới 30/11; còn `/play` F6)
 
 Chia kiểu hiển thị: **3D** Tỷ Phú (E1), Cá Ngựa sau; **2.5D** (CSS `rotateX`, quân sprite dựng đứng) Cờ Vua, Cờ Tướng, Cờ Thú, Bầu Cua; **2D** Caro, Ô Ăn Quan, Bắn Tàu, Tiến Lên. Sprite tạo bằng GPT Image (skill `gpt-image-bridge`), cắt nền trong ra `apps/web/public/minigames/<game>/*.webp`.
 
@@ -105,11 +105,11 @@ Chia kiểu hiển thị: **3D** Tỷ Phú (E1), Cá Ngựa sau; **2.5D** (CSS `
 - [x] G5. Bầu Cua.
 - [x] G6. Bắn Tàu — xếp tàu xem trước, thanh hạm đội, dò tàu chạm nhau.
 - [x] G7. Ô Ăn Quan — rải từng viên, nút ◀▶.
-- [ ] G8. Caro.
-- [ ] G9. Tiến Lên miền Nam.
-- [ ] G10. Cờ Tỷ Phú: E1 xong 24/11, còn chơi thử tay trên /lab/boards?g=typhu (co_dien + vui_nhanh, mobile 390px).
-- [ ] G11. **Tá Lả** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
-- [ ] G12. **Sâm Lốc** (game mới, Wave 2): luật + bot + bàn, opts/preset vào `game-config`, cập nhật Notion 27.
+- [ ] G8. Caro — đã soát hiển thị `/lab/boards?g=caro` desktop + 390px (30/11, 0 lỗi/tràn); còn test live `/play` (C1).
+- [ ] G9. Tiến Lên miền Nam — đã soát `/lab/boards?g=tienlen` desktop + 390px (30/11, sửa cắt 13 lá trên 390px); còn chơi thử đủ ván + live `/play`.
+- [ ] G10. Cờ Tỷ Phú: E1 xong 24/11; đã soát `/lab/boards?g=typhu` desktop + 390px (30/11, bỏ nhãn trùng `🎲 Tới lượt bạn!`), còn chơi thử tay `co_dien + vui_nhanh`.
+- [ ] G11. **Tá Lả** (game mới, Wave 2): đã có code/test + soát hiển thị `/lab/boards?g=tala` desktop + 390px (30/11); còn cập nhật Notion 27.
+- [ ] G12. **Sâm Lốc** (game mới, Wave 2): đã có code/test + soát hiển thị `/lab/boards?g=sam` desktop + 390px (30/11); còn cập nhật Notion 27.
 - Công cụ test C1/C2: `node --env-file=.env packages/database/scripts/dev-minigame.mjs <user...> [--level 10] [--xu 5000]` (chỉ DB dev); chạy realtime với `MINIGAME_DEV_ALLOW_SAME_IP=1` để 2 tài khoản cùng máy ngồi bàn Xu.
 
 ## Global Constraints

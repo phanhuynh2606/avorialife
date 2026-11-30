@@ -51,7 +51,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
 
 ### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
-- `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu).
+- `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
 - `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
@@ -88,13 +88,13 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
 
 ### Khác
-- `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
+- `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
 - `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.
 - `game-client/src/hooks/use-street-tree-instances.ts` cập nhật buffer cây phố theo tập cây đang hiển thị và khoảng cách tới camera.
 - `game-client/src/hooks/use-game-frame-loop.ts` điều khiển nhịp render theo màn hình, tùy chọn giới hạn FPS và tạm dừng khi ẩn tab.
-- `python scripts/hanoi-lab-access.py` sinh `packages/game-config/src/hanoi-access.generated.json` từ snapshot Hoàn Kiếm. Chỉnh generator khi đổi ngõ, lối vào và sân phát sinh. `createHanoiMapWalk` dùng footprint cùng bố cục, và mở đường ven khu đến tường bao. Gốc tọa độ checkpoint và ranh giữa hai zone giữ theo `HANOI_WALK_BOUNDS` cũ.
-- `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
+- `python scripts/hanoi-lab-access.py` sinh `packages/game-config/src/hanoi-access.generated.json` từ snapshot Hoàn Kiếm. Chỉnh generator khi đổi ngõ, lối vào và sân phát sinh. `createHanoiMapWalk` dùng footprint cùng bố cục, bổ sung đế và bậc GLB công viên chưa có trong snapshot, và mở đường ven khu đến tường bao. `HANOI_PARK_LANDMARKS` trong `hanoi-layout.ts` cấp tọa độ và góc xoay cho cả va chạm lẫn GLB. Gốc tọa độ checkpoint và ranh giữa hai zone giữ theo `HANOI_WALK_BOUNDS` cũ.
+- `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/public/basis/`: `basis_transcoder.{js,wasm}` phục vụ giải mã GLB nén KTX2; `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
 - Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.

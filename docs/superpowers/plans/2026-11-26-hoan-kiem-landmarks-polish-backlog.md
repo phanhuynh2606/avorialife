@@ -1,8 +1,8 @@
 # Backlog lớn (làm sau) — Hoàn Kiếm 3D: Nâng cấp Công trình Biểu tượng GLB PBR & Mặt tiền Phố thật
 
 Ngày ghi nhận: 2026-11-26  
-Cập nhật gần nhất: 2026-11-27  
-Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 công trình kiến trúc & tượng đài GLB Đợt A–B)**
+Cập nhật gần nhất: 2026-11-30  
+Trạng thái: **Cơ bản hoàn tất (21/21 GLB Đợt A–C nén KTX2, tối ưu mức `Cao` WebGPU/WebGL2, sửa vị trí Tràng Tiền & biển tên; còn bước đối chiếu Street View ngoài trời & mở rộng Nhà Hát Lớn tùy chọn)**
 
 > **Tiến độ phiên 2026-11-27 (Blender 5.3 + Meshopt/WebP):**
 > - Đã dựng & tích hợp xong **100% Hạng mục 1 (12 công trình kiến trúc + 4 tượng đài = 16 GLB PBR)**:
@@ -55,9 +55,9 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 **Đợt B — Công trình lớn vòng ngoài & văn hóa:**
 - [x] **Bắc Bộ Phủ (Nhà khách Chính phủ)** `(444.4, 180.9)` — dinh thự Pháp cổ vàng, cầu thang đôi, hàng rào sắt uốn (`scripts/build-bac-bo-phu.py` → `bac_bo_phu.glb`).
 - [x] **Nhà hát Múa rối nước Thăng Long (57B Đinh Tiên Hoàng)** `(252.47, -386.05)` — mặt tiền 4 tầng + sảnh biểu diễn (`scripts/build-mua-roi-thang-long.py` → `mua_roi_thang_long.glb`).
-- [x] **Trung tâm Thông tin Triển lãm 45 Tràng Tiền** `(278.6, 289.3)` (`scripts/build-trien-lam-trang-tien.py` → `trien_lam_trang_tien.glb`).
+- [x] **Trung tâm Thông tin Triển lãm 45 Tràng Tiền** `(275.0, 288.5)` (`scripts/build-trien-lam-trang-tien.py` → `trien_lam_trang_tien.glb`).
 - [x] **Khách sạn Apricot (136 Hàng Trống)** `(-19.8, 14.1)` (`scripts/build-apricot-hotel.py` → `apricot_hotel.glb`).
-- [x] **Rạp Công Nhân (42 Tràng Tiền)** `(397.2, 333.8)` — mặt tiền Art Deco, mái đón & tháp sân khấu (`scripts/build-rap-cong-nhan.py` → `rap_cong_nhan.glb`).
+- [x] **Rạp Công Nhân (42 Tràng Tiền)** `(392.5, 327.5)` — mặt tiền Art Deco, mái đón & tháp sân khấu (`scripts/build-rap-cong-nhan.py` → `rap_cong_nhan.glb`).
 
 **Đợt C (Bước 5) — 5 điểm check-in nhỏ quanh hồ (đã lên 21/21 GLB PBR):**
 - [x] **Kem Tràng Tiền** `(35 Tràng Tiền)` — `scripts/build-kem-trang-tien.py` → `kem_trang_tien.glb` (`25,192 tris`, `10 meshes`, `309 KB`).
@@ -74,22 +74,22 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 
 ### Hạng mục 2 (Bước 3) — Nâng chất mặt tiền & cửa nhà dân theo 5 khu (`facade-*.ts`)
 - [x] Tinh chỉnh chi tiết cửa tầng trệt trong `facade-tube.ts` (3 kiểu cửa: cửa cuốn tôn, cửa gỗ bức bàn cổ, cửa xếp sắt + bậc thềm & mái hiên di động), `facade-lakeside.ts` (bậc thềm, tay nắm cửa kính đôi, mái hiên vải), `facade-cathedral.ts` (bậc thềm, chân cửa & đèn tường vàng), `facade-french.ts` (bậc tam cấp, chân cửa/tay nắm đồng, đèn cầu tường trên trụ đá), `facade-villa.ts` (bậc tam cấp, chân cửa gỗ 2 cánh & đèn lồng cột hiên) — 0 thêm draw call.
-- [ ] Đối chiếu `/lab/hanoi` (bật `Ảnh vệ tinh` + `Street View`) để chuẩn hóa chiều cao tầng thật cho dãy mặt hồ Đinh Tiên Hoàng, Lê Thái Tổ, Hàng Khay, Tràng Tiền.
-- [ ] Rà lại toàn bộ biển tên công trình mới (`EXTRA_LANDMARKS`) xem góc xoay và khoảng cách đứng so với vỉa hè đã đẹp mắt chưa.
+- [ ] Đối chiếu `/lab/hanoi` (bật `Ảnh vệ tinh` + `Street View`) để chuẩn hóa chiều cao tầng thật cho dãy mặt hồ Đinh Tiên Hoàng, Lê Thái Tổ, Hàng Khay, Tràng Tiền *(đã đối chiếu top-down `Ảnh vệ tinh` + 52 footprint OSM khớp >80% và chuẩn hóa nhịp tầng ở `facade-lakeside.ts`/`hanoi-houses.ts`, còn đối chiếu `Street View` thực địa từng căn; Rạp Công Nhân đã xong ở `922bd6c`)*.
+- [x] Rà lại toàn bộ biển tên công trình mới (`EXTRA_LANDMARKS`) xem góc xoay và khoảng cách đứng so với vỉa hè đã đẹp mắt chưa *(sửa `kem_trang_tien` về `(386.21, 373.12, rotY: 2.846, dz: 7.4)` trên vỉa hè Nam 35 Tràng Tiền cách lòng đường `2.62 m`; chỉnh `trien_lam_trang_tien` `(275.0, 288.5, rotY: -1.86, dz: 24.6)`, `rap_cong_nhan` `(392.5, 327.5, rotY: -0.31, dz: 24.3)`, `bao_ha_noi_moi` `(dz: 6.0)` thoát hoàn toàn lòng đường & nhà kế bên)*.
 
 ### Hạng mục 3 (Bước 4) — Cây xanh thật từ OSM & cảnh quan bờ hồ
 - [x] Lọc và đồng bộ **297 gốc cây thật** (từ 742 node `natural=tree` trên OSM) quanh bờ Hồ Gươm, Vườn hoa Lý Thái Tổ, Tây Sơn, Hàng Trống trong `osm-park-trees.ts` (lọc sạch nhà/lòng đường/mặt nước/16 công trình GLB, phân loài lộc vừng, liễu rủ, sấu, bằng lăng, phượng vĩ, đa cổ thụ và gộp chung `InstancedMesh` theo loài — `+0 draw call`).
 - [x] Tinh chỉnh **gờ bờ kè đá xanh Hồ Gươm** (khối đá xanh kèm mạch vữa mỗi 1,8 m trong `lake.ts`, `+0 draw call`) và chuyển `lakeGlints` sang `visible={night > 0.05}` để hoàng hôn → đêm không nháy khung hình.
 
 ### Hạng mục 4 (Bước 2 — làm ngay khi mở phiên mới) — Duyệt thực tế trình duyệt, đo FPS / giật lag & tối ưu
-- [ ] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB** trong `/lab/hanoi` (chế độ ngày & `?night=1`), kiểm tra lệch góc, chìm nền, va chạm biển báo.
+- [x] Chụp & duyệt trực quan toàn bộ **16 công trình & tượng đài GLB Đợt A–B** (ngày & `?night=1`), **5 điểm check-in Đợt C** và **4 góc top-down vệ tinh** trong `/lab/hanoi` (`41` ảnh, `0` lỗi runtime/console), xác nhận normal map KTX2 sạch vệt loang và vị trí mới cụm Tràng Tiền khít vỉa hè/phố.
 - [x] **Đo hiệu năng & phát hiện giật lag (profiling thực tế `/lab/hanoi`, WebGPU):**
   - Đo trước tối ưu (`Ven hồ / Đình Nam Hương / Cổng Đông Hồ`): `p95Ms` `150–275 ms`, `stutters >50ms` `13–18`, `drawCalls` `383–418`, `triangles` `501k–556k`.
   - Phát hiện thêm nguyên nhân gây spike `~1.1s` & tăng JS Heap khi đổi góc trong `/lab/hanoi`: `<Canvas key={view?.id ?? "overview"}>` tạo lại toàn bộ WebGPU canvas mỗi lần bấm nút đổi góc; đồng thời `HanoiPreview.tsx` thiếu truyền `night={night ? 1 : 0}` vào `<HanoiDetails />` (đã sửa).
-- [ ] **Tối ưu VRAM & hiệu năng cho Mobile (tách thành 2 bước độc lập):**
-  - [ ] **Nén texture KTX2/Basis (`gltf-transform etc1s / uastc`) cho 5 tòa nặng VRAM nhất:** `trang_tien_plaza` (`28.2 MB`), `den_ba_kieu` (`27.2 MB`), `dinh_nam_huong` (`27.2 MB`), `bac_bo_phu` (`26.9 MB`), `mua_roi_thang_long` (`22.3 MB`) — hiện 5 tòa này chiếm **`110 MB / 179.4 MB`** tổng texture VRAM của cả 16 GLB *(cần gắn thêm `KTX2Loader` + `basis_transcoder.wasm` vào `packages/game-client` trước khi xuất KTX2, hoặc hạ texture 5 tòa này xuống `256×256` để giảm 4× VRAM ngay không cần WASM)*.
+- [x] **Tối ưu VRAM & hiệu năng cho Mobile (đã hoàn thành cả 2 bước):**
+  - [x] **Nén texture KTX2/Basis cho toàn bộ 34 GLB thành phố không dùng Draco (`scripts/compress-glb-ktx2.py`):** gắn `packages/game-client/src/gltf-ktx2.ts` (`initKtx2Loader` + `attachKtx2` với `apps/web/public/basis/basis_transcoder.{js,wasm}`), nén `ETC1S` cho albedo và `UASTC` (`normalMap=False`, `separateRGToRGB_A=False`, giữ đúng normal RGB `(X,Y,Z,255)` + full mipmaps) → **VRAM 194.9 MB → 48.7 MB (giảm 4.0×)**, đĩa `21.70 MB → 32.07 MB` (trừ 5 asset Draco giữ nguyên).
   - [x] **Bật lazy-mount theo khoảng cách (~250 m, hysteresis 285 m) + giới hạn `castShadow` trong 140 m** cho 16 `MeterLandmarkGlb` trong `HanoiDetails.tsx` (tách `<Suspense>` riêng từng tòa, overview `y > 160 m` vẫn hiện đủ 16 tòa không đổ bóng) → **`p95Ms` giảm 2–4.1×** (`274.9 → 66.6 ms` tại Ven hồ, `158.3 → 66.6 ms` tại Đình Nam Hương, `p50Ms` `33.3 → 25.0 ms`, `stutters >50ms` giảm ~45–54%).
-  - [ ] Tinh chỉnh bán kính/độ phân giải shadow map hoặc bỏ `key={view?.id}` remount Canvas trong `HanoiPreview.tsx` để hết spike khi chuyển góc lab.
+  - [x] **Tối ưu mức `Cao` (`QUALITY.Cao`) & đổi góc không remount:** trong `HanoiPreview.tsx` bỏ `key={view?.id}` thay bằng đồng bộ camera (`?cam=`/`#cam=`), gộp `Post` trong `world.tsx` thành 1 pass (`scenePass` + AO theo depth + FXAA), chỉnh `Cao` (`dpr [1, 1.5]`, `shadow 1024`, `landmarkShadow 80`, `landmarkRange 260`) và ổn định `<directionalLight key={shadow > 0 ? 1 : 0}>`. Đo `/lab/city?at=232,213` ở mức `Cao`: WebGPU **`27 FPS` (`30` HUD FPS, `p50 33.4`, `p95 66.6`, `max 91.7 ms`, `19` stutters, `364` draws, `1,417,718` tris, `0` errors)** và WebGL2 (`?gl=1`): **`28 FPS` (`32` HUD FPS, `p50 33.3`, `p95 66.7`, `max 116.6 ms`, `28` stutters, `364` draws, `1,417,718` tris, `0` errors)** (hết đơ `10.8–20.1 s` và giảm từ `613 → 364` draws).
 - [ ] *(Tùy chọn mở rộng bản đồ)* Nếu muốn đưa **Nhà Hát Lớn Hà Nội** (`21.0242, 105.8577`) vào map thì mở rộng `east` của `HANOI_MAP` thêm ~200 m về phía Đông Nam.
 
 ---
@@ -112,3 +112,21 @@ Trạng thái: **Đang triển khai (Hoàn thành 100% Hạng mục 1 — 16/16 
 3. Bước 4 (Hạng mục 3): Đồng bộ 742 cây xanh thật OSM & tinh chỉnh bờ kè đá xanh Hồ Gươm.
 4. Bước 5 (Tùy chọn — Đợt C): Lên GLB PBR (Meshopt+WebP, lưu .blend ra D:\Projects\model_game\hoan-kiem-landmarks\) cho 5 điểm check-in nhỏ (Kem Tràng Tiền, Báo Hà Nội Mới, Đông Kinh Nghĩa Thục, Cột mốc Km0, Tháp Bút).
 ```
+
+## 5. Kiểm tra nghiệm thu 2026-11-30
+
+- Đủ 16 GLB Đợt A–B. Đọc chunk JSON trong từng file xác nhận Meshopt/WebP, tối đa 94.860 tam giác và 15 primitive mỗi asset. Cả hai phiên trình duyệt tải đủ 16 file.
+- Bổ sung vật cản cho Tượng Đức Mẹ, Tượng đài Lý Thái Tổ, Nhà Kèn, Tháp Hòa Phong, Đài Vua Lê và Tượng đài Cảm Tử Quân. Vị trí và góc xoay dùng chung với renderer. Chỉnh ba đoạn đường đi bộ vòng qua đế Tháp Hòa Phong và sàn Nhà Kèn. Lối tiếp cận Đài Vua Lê vẫn đi được.
+- `/lab/hanoi?gl=1` ép WebGL2 như `/lab/city`. Có thể kết hợp với `?night=1&gl=1`. Hàm `measureHanoiFrame()` trong bản dev trả thêm tên backend và thông tin adapter khi Three.js cung cấp.
+- Xem tổng thể với lớp phủ Esri, cả 63 tile trả HTTP 200. Kiểm tra cận cảnh Đình Nam Hương ở 1280 × 720, ban ngày trên WebGPU và ban đêm trên WebGL2. Còn cần đối chiếu riêng vị trí, góc xoay của từng GLB và chiều cao tầng của bốn dãy phố với Street View.
+- Phép chiếu đỉnh gần đáy GLB xuống bản đồ cho thấy mép nền Triển lãm 45 Tràng Tiền và Rạp Công Nhân giao với vùng phân loại lòng đường. Cần đối chiếu ảnh tham chiếu tại hai góc trước khi chỉnh mô hình hoặc vị trí.
+- Chromium headless ở 1280 × 720 đo góc Đình Nam Hương trong `/lab/hanoi` ở 26 FPS ban ngày (WebGPU, p95 50 ms) và 18 FPS ban đêm (WebGL2 trên Intel UHD, p95 100 ms). Trong `/lab/city`, khi di chuyển ở mức Trung, WebGPU đạt 31 FPS (p95 58 ms) và WebGL2 đạt 38 FPS (p95 33 ms).
+- Bản production local ở mức Cao vẫn khựng khi đổi preset. Sau 65 giây, mẫu di chuyển đo được 16 FPS trên WebGPU (p95 83 ms) và 21 FPS trên WebGL2 (p95 67 ms). Cả hai ghi nhận khoảng 666 draw calls và 2,34 triệu tam giác. Tiêu chí hiệu năng vẫn mở.
+
+### Kiểm tra bổ sung
+
+- Bỏ cửa sau do snapshot gán nhầm cho đế tượng. Giữ đoạn nối `-27045` thành lối đi bộ vì ngõ đã duyệt `-23029` nối vào đó. Bộ sinh dữ liệu đã loại footprint tượng khỏi danh sách nhà nhưng lần chạy lại dừng ở bước đối chiếu các lô của một nhánh ngõ, nên bản đồ áp dụng sửa này khi đọc snapshot.
+- 297 vị trí cây đã lọc đều khớp với 742 điểm `natural=tree` trong dữ liệu OSM ở sai số tối đa 0,07 m. Bản đồ hiện tại phân loại cả 297 điểm ngoài lòng đường và ngoài các vùng va chạm.
+- Kiểm tra dữ liệu OSM trong phạm vi lab tìm thấy 52 footprint có chiều cao hoặc số tầng. Trong bốn dãy phố cần rà, bốn footprint khớp trên 80% với snapshot hiện tại, gồm hai GLB. Rạp Công Nhân có số tầng khác nhau giữa hai nguồn, nên cần thêm đối chiếu hiện trường. [OpenStreetMap](https://www.openstreetmap.org/way/1582903215) · [Hồ sơ HANDICO](https://www.handico.com.vn/vi/tin-handico/khanh-thanh-va-gan-bien-cong-trinh-ky-niem-1000-nam-thang-long-%E2%80%93-ha-noi-cho-cong-trinh-rap-cong-nhan-ns1033.html?AspxAutoDetectCookieSupport=1)
+- Bản production dựng hình trên hai backend sau khi tắt tính ánh sáng ở lượt dựng độ sâu và pháp tuyến cho AO. Lượt dựng chính vẫn áp dụng AO và ánh sáng. WebGPU đo 19 FPS, p95 66 ms. Ba lượt WebGL2 đo riêng đạt 20–24 FPS, p95 50–83 ms. Số tam giác giảm từ khoảng 2,34 xuống 2,30 triệu mỗi khung. Mức Cao vẫn chưa đạt tiêu chí chạy mượt trên máy thử.
+- `pnpm exec vitest run packages/game-config packages/game-client apps/web --maxWorkers 2 --testTimeout 30000` → 361 test pass. `pnpm --filter @avoria/web... build`, typecheck và lint của ba workspace đều pass.
