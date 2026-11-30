@@ -790,11 +790,78 @@ model AdminUser {
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
 
-  resolvedReports   ChatReport[]       @relation("ReportResolver")
-  moderationActions ModerationAction[] @relation("ModerationActor")
-  bannedWordsAdded  ChatBannedWord[]   @relation("BannedWordAdder")
+  resolvedReports    ChatReport[]        @relation("ReportResolver")
+  moderationActions  ModerationAction[]  @relation("ModerationActor")
+  bannedWordsAdded   ChatBannedWord[]    @relation("BannedWordAdder")
+  announcements      Announcement[]
+  maintenanceWindows MaintenanceWindow[]
+  mailBroadcasts     MailBroadcast[]
 
   @@map("admin_users")
+}
+
+model Announcement {
+  id        String    @id @default(uuid())
+  title     String
+  body      String
+  startsAt  DateTime  @map("starts_at")
+  endsAt    DateTime  @map("ends_at")
+  enabled   Boolean   @default(true)
+  createdBy String    @map("created_by")
+  creator   AdminUser @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([enabled, startsAt])
+  @@map("announcements")
+}
+
+enum MaintenanceMode {
+  WARN_ONLY
+  BLOCK_LOGIN
+}
+
+model MaintenanceWindow {
+  id          String          @id @default(uuid())
+  startsAt    DateTime        @map("starts_at")
+  endsAt      DateTime        @map("ends_at")
+  mode        MaintenanceMode
+  message     String
+  cancelledAt DateTime?      @map("cancelled_at")
+  createdBy   String         @map("created_by")
+  creator     AdminUser      @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  @@index([cancelledAt, startsAt])
+  @@map("maintenance_windows")
+}
+
+enum MailBroadcastStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model MailBroadcast {
+  id              String              @id @default(uuid())
+  title           String
+  body            String
+  targetFilter    Json                @map("target_filter")
+  rewardXu        Int                 @default(0) @map("reward_xu")
+  rewardItems     Json                @map("reward_items")
+  reason          String
+  status          MailBroadcastStatus @default(PENDING)
+  totalRecipients Int                 @default(0) @map("total_recipients")
+  sentCount       Int                 @default(0) @map("sent_count")
+  createdBy       String              @map("created_by")
+  creator         AdminUser           @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt       DateTime            @default(now()) @map("created_at")
+  completedAt     DateTime?           @map("completed_at")
+
+  @@index([status, createdAt])
+  @@map("mail_broadcasts")
 }
 
 // Mọi thao tác Admin (và hệ thống) đổi dữ liệu: ai, lúc nào, cũ/mới, lý do

@@ -72,6 +72,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, orders, quest, retention, shop, social, trees.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
+- `src/modules/ops/`: trạng thái công khai `GET /v1/ops/status`, cache Redis 60 giây và kiểm tra bảo trì tại player Auth. `src/modules/admin/admin-ops.*` và `admin-event-schedules.service.ts` quản lý thay đổi có audit trong cùng transaction.
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
 `server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
@@ -79,6 +80,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.
 - `event-close.worker.ts` chuẩn bị quầy đổi và tiền sự kiện khi mở lịch, rồi đối soát vé và gửi thư khi hết hạn. Task 66 ghi lịch `SCHEDULED` với giờ UTC và JSON được kiểm bằng `EventComponentsSchema`, `EventTargetsSchema`, `EventOverrideSchema`. Giữ mã tiền cố định theo `eventCode` và xếp đợt tiếp theo sau hạn đổi quà của đợt trước. Worker cập nhật `LIVE`, `ENDED` và `CLOSED`.
+- `mail-broadcast.worker.ts` lấy đợt gửi từ PostgreSQL, ghi các batch vào `mails` với dedupe key theo đợt và người chơi, đồng thời cập nhật số người đã nhận.
 - Lịch đọc Game Config đã publish tại `startsAt`. Sau khi mở lịch, giữ nguyên `eventCode`, `startsAt`, `configOverride` và mốc mục tiêu để tiến độ, giá và thưởng cùng dùng một phiên bản. Công tắc trong `enabledComponents` có thể đổi riêng. Để retry job close đã hết lượt, dùng lại job thất bại trong BullMQ sau khi xử lý nguyên nhân.
 - Danh hiệu Cư Dân Đầu Tiên dành cho đợt khai trương. Khi dùng lại kịch bản cho đợt khác, đặt phần thưởng mốc 3 mới trong `configOverride.communityGoal` ngay từ lúc lập lịch.
 - `analytics-retention.worker.ts` duy trì phân vùng analytics mỗi ngày.
@@ -98,6 +100,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+- `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API.
 - `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
@@ -152,6 +155,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `eatFood` (`food.ts`), `gainServiceAffinity` (`affinity.ts`), `settleBuildJobs` (`build-jobs.ts`) | Ăn uống, thân thiết NPC, chốt việc xây |
 | `ZodValidationPipe` (`pipes/`), `DomainExceptionFilter`, `LedgerExceptionFilter` (`filters/`) | Kiểm input, đổi lỗi domain/ledger thành HTTP |
 | `GameConfigService.get(domain)` (`modules/game-config`) | Đọc config đã publish (fallback mặc định) |
+| `REDIS_REPLACE_CACHE_VALUE` (`@avoria/shared`) | Thay token cache bằng dữ liệu vừa đọc nếu Admin chưa vô hiệu hóa token đó |
 | `applyLedger` (`packages/database/src/ledger.ts`) | **Mọi** thay đổi tiền tệ |
 
 **Web**

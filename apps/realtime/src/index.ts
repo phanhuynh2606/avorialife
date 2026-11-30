@@ -143,17 +143,13 @@ const rt = createRealtimeServer(server, {
   },
 });
 
-// Lắng nghe sự kiện BAN / đổi từ cấm từ API để đá socket đang nối và xóa cache ngay (R2, R6)
+// Lắng nghe sự kiện BAN để đá socket đang nối và đồng bộ thay đổi phương tiện.
 subscriber
-  .subscribe("moderation:events", "chat:banned_words_changed", "vehicle:changed")
+  .subscribe("moderation:events", "vehicle:changed")
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
 subscriber.on("message", (channel, message) => {
-  if (channel === "chat:banned_words_changed") {
-    chatStore.invalidateBannedWords?.();
-    return;
-  }
   if (channel === "vehicle:changed") {
     void rt.reloadVehicle(message).catch(() => undefined);
     return;

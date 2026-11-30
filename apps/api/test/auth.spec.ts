@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { ServiceUnavailableException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { AuthController } from "../src/modules/auth/auth.controller";
@@ -40,15 +41,37 @@ const prisma = {
 } as any;
 const hasher = { compare: async (p: string) => p === "dung-mat-khau" } as any;
 const redis = { storeRefreshToken: async () => {} } as any;
+const assertLoginAllowed = vi
+  .fn<() => Promise<void>>()
+  .mockResolvedValue(undefined);
 const auth = new AuthService(
   prisma,
   new JwtService({}),
   {} as any,
   hasher,
   redis,
+  { assertLoginAllowed },
 );
 
 describe("Đăng nhập & tên nhân vật", () => {
+  it("kiểm tra bảo trì trước khi xử lý đăng nhập hoặc đăng ký", async () => {
+    assertLoginAllowed.mockRejectedValueOnce(
+      new ServiceUnavailableException("Bảo trì"),
+    );
+    await expect(
+      auth.login({ email: "a@x.vn", password: "sai" }),
+    ).rejects.toMatchObject({ status: 503 });
+    assertLoginAllowed.mockRejectedValueOnce(
+      new ServiceUnavailableException("Bảo trì"),
+    );
+    await expect(
+      auth.register({
+        email: "a@x.vn",
+        password: "dung-mat-khau",
+        displayName: "Bà Tư",
+      }),
+    ).rejects.toMatchObject({ status: 503 });
+  });
   it("sai mật khẩu thì không lộ tài khoản bị khóa; đúng mật khẩu mới nói rõ cấm hay tạm khóa", async () => {
     await expect(
       auth.login({ email: "ban@x.vn", password: "sai" }),
@@ -70,7 +93,9 @@ describe("Đăng nhập & tên nhân vật", () => {
       available: false,
       reason: "Tên này đã có người dùng",
     });
-    expect(await auth.displayNameAvailable("Ông Năm")).toEqual({ available: true });
+    expect(await auth.displayNameAvailable("Ông Năm")).toEqual({
+      available: true,
+    });
   });
 
   it("đăng nhập: refresh token chỉ vào cookie httpOnly, không nằm trong body (ADR-043)", async () => {

@@ -443,17 +443,13 @@ describe("Chat Moderation & Reports (Task 54 / R1, R2, R5, R6)", () => {
 
     // Từ cấm CRUD + xóa cache
     await adminSvc.addBannedWord(adminUser, {
-      word: "Từ Xấu",
+      word: "Từ Xấu %",
       reason: "bổ sung từ cấm",
     });
     expect((await adminSvc.listBannedWords()).map((w) => w.word)).toEqual([
-      "từ xấu",
+      "từ xấu %",
     ]);
-    await adminSvc.deleteBannedWord(
-      adminUser,
-      encodeURIComponent("từ xấu"),
-      "xóa từ thử nghiệm",
-    );
+    await adminSvc.deleteBannedWord(adminUser, "từ xấu %", "xóa từ thử nghiệm");
     expect(await adminSvc.listBannedWords()).toEqual([]);
     expect(
       published.some(

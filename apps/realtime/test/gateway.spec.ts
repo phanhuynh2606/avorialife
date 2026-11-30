@@ -50,7 +50,7 @@ const checkpoints = {
 };
 
 const modStates = new Map<string, ChatModerationState>();
-let testBannedWords: string[] = ["scam", "óc chó"];
+let testBannedWords: string[] = ["từ test"];
 let failNextSave = false;
 let saveDelayMs = 0;
 let logSeq = 0;
@@ -828,14 +828,14 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
       );
     });
 
-  it("gửi chat thành công trong zone, che từ cấm thành ***, giữ < > &, tôn trọng DB rỗng []", async () => {
+  it("che cả từ cấm tĩnh và từ của Admin, giữ < > & và bỏ từ của Admin sau khi gỡ", async () => {
     const a = client({ token: token("chat_a") });
     const b = client({ token: token("chat_b") });
     await join(a);
     await join(b);
 
     const msgPromise = once<any>(b, RealtimeEvents.CHAT_MESSAGE);
-    const ack = await sendChatAck(a, "<b>Chào</b> đồ scam & óc chó!");
+    const ack = await sendChatAck(a, "<b>Chào</b> đồ scam & từ test!");
     expect(ack.ok).toBe(true);
     expect(ack.message).toBe("<b>Chào</b> đồ *** & ***!");
 
@@ -843,13 +843,12 @@ describe("Chat zone, emote & moderation (Task 54 / R2, R6, R7)", () => {
     expect(ev.id).toBe(ack.id);
     expect(ev.message).toBe("<b>Chào</b> đồ *** & ***!");
 
-    // Admin xóa hết từ cấm ([]): giữ nguyên, KHÔNG fallback về default
     testBannedWords = [];
     await sleep(2100);
-    const ack2 = await sendChatAck(a, "scam vẫn hiện nếu danh sách trống");
+    const ack2 = await sendChatAck(a, "scam và từ test");
     expect(ack2.ok).toBe(true);
-    expect(ack2.message).toBe("scam vẫn hiện nếu danh sách trống");
-    testBannedWords = ["scam", "óc chó"];
+    expect(ack2.message).toBe("*** và từ test");
+    testBannedWords = ["từ test"];
   });
 
   it("chặn link (kể cả lách control char), >200 ký tự, và gói reject không đốt quota", async () => {

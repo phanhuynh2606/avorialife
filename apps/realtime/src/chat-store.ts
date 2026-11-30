@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
 import type Redis from "ioredis";
 import type { PrismaClient } from "@avoria/database";
+import { OPS_CACHE_KEY, OPS_CACHE_TTL_SECONDS } from "@avoria/contracts";
+import { REDIS_REPLACE_CACHE_VALUE } from "@avoria/shared";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   parseConfigPayload,
@@ -23,27 +26,21 @@ export interface ChatStore {
     username: string;
     message: string;
   }): Promise<{ id: string; createdAt: Date }>;
-  invalidateBannedWords?(): void;
 }
 
-const BANNED_WORDS_KEY = "chat:banned_words";
+const BANNED_WORDS_KEY = OPS_CACHE_KEY.BANNED_WORDS;
 const CONFIG_PUBLISHED_CHAT_KEY = "config:published:chat";
 const MEM_CACHE_MS = 15_000;
-const REDIS_BANNED_TTL_SECONDS = 60;
+const REDIS_BANNED_TTL_SECONDS = OPS_CACHE_TTL_SECONDS;
 const REDIS_CONFIG_TTL_SECONDS = 300;
 
 export function createPrismaChatStore(
   db: PrismaClient,
   redis: Redis,
 ): ChatStore {
-  let wordsCache: { words: string[]; expiresAt: number } | null = null;
   let configCache: { data: ChatConfig; expiresAt: number } | null = null;
 
   return {
-    invalidateBannedWords() {
-      wordsCache = null;
-    },
-
     // Nguồn chuẩn là DB: không dùng cache mute để tránh lệch sau MUTE/UNMUTE/BAN (R2)
     async getModerationState(playerId) {
       const row = await db.player.findUnique({
@@ -62,18 +59,32 @@ export function createPrismaChatStore(
       };
     },
 
-    // DB trả [] là hợp lệ (Admin đã xóa hết từ cấm) -> KHÔNG fallback về DEFAULT_BANNED_WORDS (R6)
+    // Cache chỉ lưu danh sách Admin. Gateway gộp thêm danh sách mặc định.
     async getBannedWords() {
-      const now = Date.now();
-      if (wordsCache && wordsCache.expiresAt > now) {
-        return wordsCache.words;
-      }
+      let pending: string | undefined;
       try {
         const cached = await redis.get(BANNED_WORDS_KEY);
-        if (cached !== null) {
-          const parsed = JSON.parse(cached) as string[];
-          wordsCache = { words: parsed, expiresAt: now + MEM_CACHE_MS };
-          return parsed;
+        if (cached?.startsWith("[")) {
+          pending = cached;
+          const parsed: unknown = JSON.parse(cached);
+          if (
+            Array.isArray(parsed) &&
+            parsed.every((word): word is string => typeof word === "string")
+          ) {
+            return parsed;
+          }
+        } else if (cached === null) {
+          const token = randomUUID();
+          if (
+            await redis.set(
+              BANNED_WORDS_KEY,
+              token,
+              "EX",
+              REDIS_BANNED_TTL_SECONDS,
+              "NX",
+            )
+          )
+            pending = token;
         }
       } catch {
         // Redis cache miss/lỗi: đọc trực tiếp DB bên dưới
@@ -83,15 +94,17 @@ export function createPrismaChatStore(
         select: { word: true },
       });
       const words = rows.map((r) => r.word);
-      wordsCache = { words, expiresAt: now + MEM_CACHE_MS };
-      redis
-        .set(
-          BANNED_WORDS_KEY,
-          JSON.stringify(words),
-          "EX",
-          REDIS_BANNED_TTL_SECONDS,
-        )
-        .catch(() => undefined);
+      if (pending)
+        await redis
+          .eval(
+            REDIS_REPLACE_CACHE_VALUE,
+            1,
+            BANNED_WORDS_KEY,
+            pending,
+            JSON.stringify(words),
+            REDIS_BANNED_TTL_SECONDS,
+          )
+          .catch(() => undefined);
       return words;
     },
 

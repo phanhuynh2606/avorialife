@@ -491,7 +491,7 @@ export class AdminService {
     rawWord: string,
     reason: string,
   ) {
-    const word = decodeURIComponent(rawWord).trim().toLowerCase();
+    const word = rawWord.trim().toLowerCase();
     await this.prisma.$transaction(async (tx: Tx) => {
       const res = await tx.chatBannedWord.deleteMany({ where: { word } });
       if (res.count === 0) {

@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import Redis from "ioredis";
+import { REDIS_REPLACE_CACHE_VALUE } from "@avoria/shared";
 import { REFRESH_TOKEN_TTL_SECONDS } from "../../../common/constants";
 
 @Injectable()
@@ -102,6 +103,23 @@ export class RedisTokenService implements OnModuleDestroy {
   public async del(key: string): Promise<void> {
     await this.ensureConnection();
     await this.redis.del(key);
+  }
+
+  public async replaceCacheValue(
+    key: string,
+    expected: string,
+    value: string,
+    ttlSeconds: number,
+  ): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.eval(
+      REDIS_REPLACE_CACHE_VALUE,
+      1,
+      key,
+      expected,
+      value,
+      ttlSeconds,
+    );
   }
 
   public async publish(channel: string, message: string): Promise<number> {

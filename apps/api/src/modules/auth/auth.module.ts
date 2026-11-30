@@ -8,18 +8,21 @@ import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-o
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
 import { RedisTokenService } from "./services/redis-token.service";
 import { JwtStrategy } from "./strategies/jwt.strategy";
+import { OpsStatusController } from "../ops/ops-status.controller";
+import { OpsStatusService } from "../ops/ops-status.service";
 
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.register({}),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, OpsStatusController],
   providers: [
     AuthService,
     JwtStrategy,
     BcryptPasswordHasher,
     RedisTokenService,
+    OpsStatusService,
     {
       provide: PrismaClient,
       useFactory: () => getDatabaseClient(),
@@ -31,6 +34,12 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
       inject: [PrismaClient],
     },
   ],
-  exports: [AuthService, PassportModule, JwtModule, RedisTokenService],
+  exports: [
+    AuthService,
+    PassportModule,
+    JwtModule,
+    RedisTokenService,
+    OpsStatusService,
+  ],
 })
 export class AuthModule {}

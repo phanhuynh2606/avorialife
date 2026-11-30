@@ -30,3 +30,7 @@ export class NotFoundError extends DomainError {
     this.name = "NotFoundError";
   }
 }
+
+// Kiểm token khi ghi để cache đọc trước lần invalidation không thể xuất hiện lại.
+export const REDIS_REPLACE_CACHE_VALUE =
+  "if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end";
