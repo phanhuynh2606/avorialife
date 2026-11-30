@@ -10,13 +10,28 @@ import { useClipPlayback } from "../hooks/use-clip-playback";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = 1.6;
-const OUTFIT_SHOE_OFFSETS = /(?:ToeBase|Foot)\.(?:position|scale)$/;
+const SHOE_OFFSETS = /(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/;
 const TOE_ROTATION = /ToeBase\.quaternion$/;
 const RUN_SHOE_TOE_BLEND = 0.44;
 const RUN_SHOE_ANKLE_BLEND = 0.35;
 const RUN_PLANT_START = 0.012;
 const RUN_PLANT_END = 0.04;
-const groundedRuns = new WeakMap<THREE.Object3D, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
+const GROUNDED_CLIPS = new Set([
+  "idle",
+  "walk",
+  "run_to_walk",
+  "digging",
+  "watering",
+  "planting",
+  "nho_co",
+  "pick_fruit",
+  "hai_khe",
+  "waving",
+]);
+const groundedClips = new WeakMap<
+  THREE.Object3D,
+  Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>
+>();
 
 /** Độ sáng trung bình ảnh gốc trong từng vùng mask (R áo, G quần, B tóc), đo trên bản thu nhỏ 128 px. */
 function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, number, number] {
@@ -88,7 +103,6 @@ function Preset({
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(ANIMATIONS_URL);
-  const isOutfit = !!CHARACTERS_CONFIG.presets[preset]?.basePreset;
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(
     () => ({
@@ -151,16 +165,20 @@ function Preset({
   // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
   // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
   const clips = useMemo(() => {
+    const cache = groundedClips.get(scene) ?? new Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
+    groundedClips.set(scene, cache);
     return animations.map((a) => {
+      const running = a.name === "run";
+      const grounded = running || GROUNDED_CLIPS.has(a.name);
+      const cached = grounded ? cache.get(a.name) : undefined;
+      if (cached?.source === a) return cached.clip;
       const c = a.clone();
-      const running = c.name === "run";
-      const grounded = running ? groundedRuns.get(scene) : undefined;
-      if (grounded?.source === a) return grounded.clip;
       // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
-      // Giày preset bị kéo méo khi clip dùng chung ghi đè offset bàn chân hoặc bẻ mũi giày.
+      // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
       c.tracks = c.tracks.filter((t) =>
         !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
-        !(isOutfit && (OUTFIT_SHOE_OFFSETS.test(t.name) || (!running && TOE_ROTATION.test(t.name)))),
+        !SHOE_OFFSETS.test(t.name) &&
+        !(!running && TOE_ROTATION.test(t.name)),
       );
       for (const t of c.tracks) {
         // khoá hông theo mặt phẳng ngang: clip có dời gốc, game tự di chuyển nhân vật
@@ -172,13 +190,15 @@ function Preset({
         }
       }
       if (running) {
-        if (isOutfit) adjustRunningShoes(c, model);
+        adjustRunningShoes(c, model);
         plantRunningShoes(c, model);
-        groundedRuns.set(scene, { source: a, clip: c });
+      } else if (grounded) {
+        groundClipShoes(c, model);
       }
+      if (grounded) cache.set(a.name, { source: a, clip: c });
       return c;
     });
-  }, [animations, isOutfit, model, scene]);
+  }, [animations, model, scene]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
@@ -220,18 +240,19 @@ function adjustRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
   }
 }
 
-function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+type GroundSetup = ReturnType<typeof prepareGroundSetup>;
+
+function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fps: number, requireTrack: boolean) {
   // Dựng trước track tiếp đất từ chính đế giày của preset, không chạy phép đo trong mỗi khung hình.
   const pose = clone(model);
   pose.updateMatrixWorld(true);
   const mesh = pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh | undefined;
   const hipsTrack = clip.tracks.find((track) => track.name.endsWith("Hips.position"));
   const hips = hipsTrack && pose.getObjectByName(hipsTrack.name.replace(/\.position$/, ""));
-  if (!mesh || !hipsTrack || !hips?.parent || clip.duration <= 0) return;
-  const hipsParent = hips.parent;
+  if (!mesh || !hipsTrack || !hips?.parent || clip.duration <= 0) return null;
 
   const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
-  if (!skinIndex || !skinWeight || !position) return;
+  if (!skinIndex || !skinWeight || !position) return null;
   const point = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const vertex = (index: number, target: THREE.Vector3) =>
@@ -240,7 +261,7 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
     const ankle = mesh.skeleton.bones.find((bone) => bone.name.endsWith(`${side}Foot`));
     const toe = mesh.skeleton.bones.find((bone) => bone.name.endsWith(`${side}ToeBase`));
     const track = ankle && clip.tracks.find((item) => item.name === `${ankle.name}.quaternion`);
-    if (!ankle?.parent || !toe || !track) return [];
+    if (!ankle?.parent || !toe || (requireTrack && !track)) return [];
     const joints = new Set([mesh.skeleton.bones.indexOf(ankle), mesh.skeleton.bones.indexOf(toe)]);
     const forward = toe.getWorldPosition(new THREE.Vector3()).sub(ankle.getWorldPosition(point));
     forward.y = 0;
@@ -264,11 +285,13 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
     const heel = points.slice(0, count);
     const tip = points.slice(-count);
     points.sort((a, b) => a.across - b.across);
-    return [{ ankle, parent: ankle.parent, track, points: sole, heel, tip, left: points.slice(0, count), right: points.slice(-count) }];
+    // Chỉ giữ vùng đế + mũi giày (~8 cm dưới đáy) để kiểm tra chạm đất nhanh hơn gấp nhiều lần.
+    const shoeBottom = sole.filter(({ y }) => y <= bottom + 0.08);
+    return [{ ankle, parent: ankle.parent, track, points: shoeBottom, heel, tip, left: points.slice(0, count), right: points.slice(-count) }];
   });
-  if (!soles.length) return;
+  if (!soles.length) return null;
 
-  const steps = Math.ceil(clip.duration * 120);
+  const steps = Math.ceil(clip.duration * fps);
   const times = Float32Array.from({ length: steps + 1 }, (_, i) => clip.duration * i / steps);
   const mixer = new THREE.AnimationMixer(pose);
   mixer.clipAction(clip).play();
@@ -276,11 +299,39 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
     mixer.setTime(index === steps ? 0 : times[index]!);
     pose.updateMatrixWorld(true);
   };
-  const height = ({ points }: (typeof soles)[number]) => {
+  const height = (sole: { points: { index: number }[] }) => {
     let y = Infinity;
-    for (const { index } of points) y = Math.min(y, vertex(index, point).y);
+    for (const { index } of sole.points) y = Math.min(y, vertex(index, point).y);
     return y;
   };
+  return { pose, hipsTrack, hips, hipsParent: hips.parent, soles, times, mixer, setPose, height, point, up };
+}
+
+/** Cân lại Hips.y theo chân thấp nhất mỗi khung hình để đứng/đi không lún hoặc lơ lửng đế giày. */
+function groundClipShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+  const setup = prepareGroundSetup(clip, model, 30, false);
+  if (!setup) return;
+  const { hipsTrack, hips, hipsParent, soles, times, mixer, setPose, height } = setup;
+  const hipPosition = new THREE.Vector3();
+  const hipValues = new Float32Array(times.length * 3);
+  times.forEach((_, frame) => {
+    setPose(frame);
+    let low = Infinity;
+    for (const sole of soles) low = Math.min(low, height(sole));
+    hips.getWorldPosition(hipPosition).y -= low;
+    hipsParent.worldToLocal(hipPosition).toArray(hipValues, frame * 3);
+  });
+  mixer.stopAllAction();
+  hipsTrack.times = times;
+  hipsTrack.values = hipValues;
+}
+
+function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+  const setup: GroundSetup = prepareGroundSetup(clip, model, 120, true);
+  if (!setup) return;
+  const { pose, hipsTrack, hips, hipsParent, soles, times, mixer, setPose, height, point, up } = setup;
+  const vertex = (index: number, target: THREE.Vector3) =>
+    (pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh).getVertexPosition(index, target).applyMatrix4(pose.matrixWorld);
   const heights = Array.from(times, (_, i) => {
     setPose(i);
     return soles.map(height);
@@ -326,12 +377,17 @@ function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
     });
     pose.updateMatrixWorld(true);
     const support = contact.indexOf(Math.max(...contact));
-    hips.getWorldPosition(hipPosition).y -= height(soles[support]!) * contact[support]!;
+    let shift = height(soles[support]!) * contact[support]!;
+    // Chặn trường hợp chân còn lại hoặc pha chuyển tiếp vẫn lún âm dưới mặt đất.
+    const minAfter = Math.min(...soles.map(height)) - shift;
+    if (minAfter < 0) shift += minAfter;
+    hips.getWorldPosition(hipPosition).y -= shift;
     hipsParent.worldToLocal(hipPosition).toArray(hipValues, frame * 3);
     soles.forEach(({ ankle }, side) => ankle.quaternion.copy(originalAnkles[side]!));
   });
   mixer.stopAllAction();
   soles.forEach(({ track }, i) => {
+    if (!track) return;
     track.times = times;
     track.values = ankleValues[i]!;
   });

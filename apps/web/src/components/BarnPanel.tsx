@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
 
-type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null };
+type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null; createdAt?: string };
 export type BarnView = { type: BarnType; tier: number; capacity: number; feedPortions: number; troughCapacity: number; animals: AnimalView[] };
 
 const TITLE: Record<BarnType, string> = { CHICKEN: "Chuồng gà", COW: "Chuồng bò", PIG: "Chuồng lợn", FISH: "Ao cá" };

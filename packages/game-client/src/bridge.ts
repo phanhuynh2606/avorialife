@@ -33,11 +33,13 @@ export interface DecorView {
 }
 
 /** Lệnh HUD gửi xuống cảnh 3D. */
-/** Chuồng đã dựng (GET v1/livestock/barns rút gọn): bậc + loài từng con đang nuôi. */
+/** Chuồng đã dựng (GET v1/livestock/barns rút gọn): bậc + loài từng con đang nuôi + tỉ lệ lớn + độ đầy máng. */
 export interface BarnStateView {
   type: string;
   tier: number;
   animals: string[];
+  scales?: number[];
+  feedRatio?: number;
 }
 
 export const FPS_LIMITS = [0, 30, 60, 90, 120, 144, 165, 240] as const;

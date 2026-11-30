@@ -813,7 +813,7 @@ export function Yard({ unlocked = 6, houseLevel = 1, quality = "Trung" }: { unlo
       })()}
       {/* Sân gạch trước thềm + ngõ gạch thẳng ra khe rào (theo ảnh mẫu khu nhà) */}
       {bricks.map(({ x, z, w, d, tex }, i) => (
-        <mesh key={`b${i}`} rotation-x={-Math.PI / 2} position={[x, 0.02 + i * 0.001, z]} receiveShadow>
+        <mesh key={`b${i}`} rotation-x={-Math.PI / 2} position={[x, 0.003 + i * 0.001, z]} receiveShadow>
           <planeGeometry args={[w, d]} />
           <meshStandardMaterial map={tex} roughness={0.9} />
         </mesh>

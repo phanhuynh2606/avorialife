@@ -205,6 +205,7 @@ export class LivestockService {
             cycleStartedAt: null,
             pendingCycles: 0,
             configVersion: null,
+            createdAt: animal.createdAt,
           });
           return s;
         });
@@ -519,6 +520,7 @@ export class LivestockService {
         readyAt: a.cycleStartedAt
           ? new Date(a.cycleStartedAt.getTime() + durMs(a))
           : null,
+        createdAt: a.createdAt,
       })),
     };
   }

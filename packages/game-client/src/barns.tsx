@@ -169,7 +169,6 @@ function buildCow(tier: BarnTier) {
   B("woodOld", TL, 0.1, 0.42, 0.3, 0.5, tz);
   for (let x = -TL / 2 + 0.3; x <= TL / 2; x += 1.6) B("woodDark", 0.1, 0.5, 0.36, x, 0.25, tz);
   for (const s2 of [-1, 1]) B("woodOld", TL, 0.18, 0.06, 0.3, 0.64, tz + s2 * 0.2);
-  B("feed", TL - 0.1, 0.06, 0.34, 0.3, 0.7, tz);
   B("stone", 0.8, 0.36, 0.5, -W / 2 + 0.75, 0.18, tz + 0.1);
   B("water", 0.64, 0.02, 0.34, -W / 2 + 0.75, 0.355, tz + 0.1);
   B("bamboo", 1.5, 0.45, 0.03, -0.6, H - 0.3, D / 2 - 0.05);
@@ -292,7 +291,6 @@ function buildPig(tier: BarnTier) {
   }
   // ── bên trong: máng đá đựng cám, xô gỗ, chum
   B("stone", 0.85 + tier * 0.3, 0.3, 0.45, -W / 2 + 0.75 + tier * 0.15, 0.15, -D / 2 + 0.55);
-  B("grain", 0.7 + tier * 0.3, 0.03, 0.3, -W / 2 + 0.75 + tier * 0.15, 0.31, -D / 2 + 0.55);
   put("woodOld", new THREE.CylinderGeometry(0.15, 0.12, 0.28, 10), 0.4, 0.16, -D / 2 + 0.4);
   put("rope", new THREE.TorusGeometry(0.15, 0.015, 4, 12), 0.4, 0.24, -D / 2 + 0.4, Math.PI / 2, 0, 0);
   jar(W / 2 - 0.55, -D / 2 + 0.6, 1.1);
@@ -301,8 +299,11 @@ function buildPig(tier: BarnTier) {
 }
 
 /** Chuồng bò / chuồng lợn tĩnh theo bậc (mỗi vật liệu 1 lần vẽ); `rotY` xoay cả chuồng quanh gốc. */
-export function Barn({ kind, tier = 1, position, rotY = 0 }: { kind: BarnKind; tier?: BarnTier; position: [number, number, number]; rotY?: number }) {
+export function Barn({ kind, tier = 1, position, rotY = 0, feedRatio = 0 }: { kind: BarnKind; tier?: BarnTier; position: [number, number, number]; rotY?: number; feedRatio?: number }) {
   const geos = useMemo(() => (kind === "cow" ? buildCow(tier) : buildPig(tier)), [kind, tier]);
+  const r = Math.min(1, Math.max(0, feedRatio));
+  const [cowW, cowD] = COW_SIZE[tier];
+  const [pigW, pigD] = PIG_SIZE[tier];
   return (
     <group position={position} rotation-y={rotY}>
       {geos.map(([p, g]) => (
@@ -310,6 +311,18 @@ export function Barn({ kind, tier = 1, position, rotY = 0 }: { kind: BarnKind; t
           <meshStandardMaterial vertexColors roughness={p === "puddle" || p === "water" ? 0.2 : 0.9} side={DOUBLE.includes(p) ? THREE.DoubleSide : THREE.FrontSide} />
         </mesh>
       ))}
+      {r > 0 && kind === "cow" && (
+        <mesh position={[0.3, 0.58 + 0.07 * r, cowD / 2 - 0.65]} castShadow receiveShadow>
+          <boxGeometry args={[cowW - 2.5, 0.04 + 0.12 * r, 0.34]} />
+          <meshStandardMaterial color={COLORS.feed} roughness={0.9} />
+        </mesh>
+      )}
+      {r > 0 && kind === "pig" && (
+        <mesh position={[-pigW / 2 + 0.75 + tier * 0.15, 0.29 + 0.03 * r, -pigD / 2 + 0.55]} castShadow receiveShadow>
+          <boxGeometry args={[0.7 + tier * 0.3, 0.03 + 0.06 * r, 0.3]} />
+          <meshStandardMaterial color={COLORS.grain} roughness={0.9} />
+        </mesh>
+      )}
     </group>
   );
 }

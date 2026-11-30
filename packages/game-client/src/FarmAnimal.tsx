@@ -74,6 +74,7 @@ const bindBounds = new WeakMap<Object3D, Box3>();
 export interface FarmAnimalPlacement {
   at: [number, number, number];
   turn: number;
+  scale?: number;
 }
 
 interface FarmAnimalProps extends Omit<FarmAnimalPlacement, "turn"> {
@@ -88,6 +89,7 @@ export function FarmAnimal({
   species,
   at,
   turn = 0,
+  scale: growth = 1,
   action = "idle",
   phase = 0,
   pace = 0,
@@ -229,8 +231,12 @@ export function FarmAnimal({
     >
       <primitive
         object={model}
-        position={[offset.x, offset.y + groundShift - sink, offset.z]}
-        scale={scale}
+        position={[
+          offset.x * growth,
+          (offset.y + groundShift - sink) * growth,
+          offset.z * growth,
+        ]}
+        scale={scale * growth}
       />
     </group>
   );
@@ -275,14 +281,16 @@ export function FarmAnimalBatch({
 
   useLayoutEffect(() => {
     const matrix = new Matrix4();
+    const growthVec = new Vector3();
     // bản tĩnh ở xa cũng hạ thân khi ngủ cho khớp với con gần đang ngủ
     const sink = sleeping ? SLEEP_SINK[species] * HEIGHT[species] : 0;
     for (const { batch, local } of meshes) {
       batch.count = placements.length;
-      placements.forEach(({ at, turn }, i) => {
+      placements.forEach(({ at, turn, scale: growth = 1 }, i) => {
         matrix
           .makeRotationY(turn)
-          .setPosition(at[0], at[1] - sink, at[2])
+          .scale(growthVec.setScalar(growth))
+          .setPosition(at[0], at[1] - sink * growth, at[2])
           .multiply(local);
         batch.setMatrixAt(i, matrix);
       });

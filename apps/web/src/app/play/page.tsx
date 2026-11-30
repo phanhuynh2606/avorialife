@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
+import { applyVehiclesConfig, INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, LIVESTOCK_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType, type VehicleCode, type VehicleDef } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
@@ -52,6 +52,22 @@ const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
   { ssr: false },
 );
+
+const BABY_ANIMAL_SCALE = 0.58;
+/** Tỉ lệ kích thước (0.58–1) thuần hiển thị: vật nuôi mới mua lớn dần trong chu kỳ đầu. */
+function animalGrowthScale(a: BarnView["animals"][number], now: number) {
+  const cfg = LIVESTOCK_CONFIG[a.species];
+  const cycleMs = cfg.cycleMinutes * 60_000;
+  if (cfg.kind === "MEAT") {
+    if (a.pendingCycles > 0) return 1;
+    if (!a.readyAt) return BABY_ANIMAL_SCALE;
+    const p = Math.min(1, Math.max(0, 1 - (Date.parse(a.readyAt) - now) / cycleMs));
+    return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
+  }
+  if (!a.createdAt) return 1;
+  const p = Math.min(1, Math.max(0, (now - Date.parse(a.createdAt)) / cycleMs));
+  return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
+}
 
 type Me = {
   player: Omit<Profile, "gold" | "gems"> & {
@@ -194,7 +210,22 @@ export default function PlayPage() {
     }
     let active = true;
     api<BarnView[]>("v1/livestock/barns")
-      .then((all) => { if (active) bridge.send({ type: "setBarns", level, visit: false, barns: all.map((b) => ({ type: b.type, tier: b.tier, animals: b.animals.map((a) => a.species) })) }); })
+      .then((all) => {
+        if (!active) return;
+        const now = Date.now() + (farm?.offset ?? 0);
+        bridge.send({
+          type: "setBarns",
+          level,
+          visit: false,
+          barns: all.map((b) => ({
+            type: b.type,
+            tier: b.tier,
+            animals: b.animals.map((a) => a.species),
+            scales: b.animals.map((a) => animalGrowthScale(a, now)),
+            feedRatio: b.troughCapacity > 0 ? Math.min(1, b.feedPortions / b.troughCapacity) : 0,
+          })),
+        });
+      })
       .catch(() => undefined);
     return () => { active = false; };
   }, [bridge, level, visiting, farm]);

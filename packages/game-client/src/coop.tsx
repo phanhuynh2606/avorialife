@@ -209,16 +209,17 @@ function build(tier: CoopTier) {
   bamboo(v(-0.9, 0, 1.2), v(-0.9, 0.5, 1.2), 0.05);
   bamboo(v(1.4, 0, 1.2), v(1.4, 0.5, 1.2), 0.05);
   bamboo(v(-1.05, 0.5, 1.2), v(1.55, 0.5, 1.2), 0.045);
+  // Máng ăn gỗ dựng cho mọi bậc (cạnh hàng rào trái, phía trước sân) để dễ thấy khi đổ thức ăn.
+  const tx = -W + 0.45,
+    tz = 0.55;
+  add("wood", box(0.36, 0.05, 1.2), [tx, 0.12, tz]);
+  for (const s of [-1, 1]) add("wood", box(0.04, 0.14, 1.2), [tx + s * 0.18, 0.17, tz]);
+  for (const dz of [-0.6, 0.6]) add("wood", box(0.36, 0.14, 0.04), [tx, 0.17, tz + dz]);
   if (tier === 3) {
-    // Sào đậu thứ hai cao hơn + máng ăn gỗ dài cạnh hàng rào trái
+    // Sào đậu thứ hai cao hơn ở bậc 3.
     bamboo(v(-1.8, 0, 0.6), v(-1.8, 0.85, 0.6), 0.05);
     bamboo(v(-1.8, 0, 1.6), v(-1.8, 0.85, 1.6), 0.05);
     bamboo(v(-1.8, 0.85, 0.45), v(-1.8, 0.85, 1.75), 0.045);
-    const tx = -W + 0.45;
-    add("wood", box(0.36, 0.05, 1.6), [tx, 0.12, -0.6]);
-    for (const s of [-1, 1]) add("wood", box(0.04, 0.16, 1.6), [tx + s * 0.18, 0.18, -0.6]);
-    for (const z of [-1.4, 0.2]) add("wood", box(0.36, 0.16, 0.04), [tx, 0.18, z]);
-    add("thatch", box(0.28, 0.06, 1.5), [tx, 0.18, -0.6], E(0, 0, 0), 0.1);
   }
 
   return finish();
@@ -229,9 +230,12 @@ export function ChickenCoop(props: {
   position?: [number, number, number];
   rotationY?: number;
   tier?: CoopTier;
+  feedRatio?: number;
 }) {
   const tier = props.tier ?? 1;
   const geos = useMemo(() => build(tier), [tier]);
+  const [W] = coopHalfSize(tier);
+  const r = Math.min(1, Math.max(0, props.feedRatio ?? 0));
   return (
     <group position={props.position} rotation-y={props.rotationY ?? 0}>
       {geos.map(([p, g]) => (
@@ -244,6 +248,12 @@ export function ChickenCoop(props: {
           />
         </mesh>
       ))}
+      {r > 0 && (
+        <mesh position={[-W + 0.45, 0.155 + 0.03 * r, 0.55]} castShadow receiveShadow>
+          <boxGeometry args={[0.28, 0.03 + 0.06 * r, 1.12]} />
+          <meshStandardMaterial color="#e3b63a" roughness={0.9} />
+        </mesh>
+      )}
     </group>
   );
 }

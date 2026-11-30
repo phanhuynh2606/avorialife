@@ -197,6 +197,7 @@ export interface AnimalState {
   pendingCycles: number;
   /** Version config livestock của chu kỳ đang chạy; null = bản ghi cũ trước khi có version. */
   configVersion: number | null;
+  createdAt?: Date;
 }
 
 /** Config hiện hành (cho chu kỳ mới) và config theo version (cho chu kỳ đang chạy), mọi loài. */

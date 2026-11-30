@@ -160,6 +160,7 @@ export function Lot({ foot, locked }: { foot: [number, number, number, number]; 
 /** Rải con vật thành lưới trong vùng [x0,z0,x1,z1], hướng lệch nhau cho tự nhiên. */
 interface FarmHerdProps {
   species: string[];
+  scales?: number[];
   area: [number, number, number, number];
   fullDetail?: boolean;
   /** Ban đêm: cả đàn nằm ngủ tại chỗ, không đi lại/mổ. */
@@ -170,7 +171,7 @@ const ANIMATED_PER_HERD = 3;
 const ANIMAL_DETAIL_ENTER_M = 13;
 const ANIMAL_DETAIL_EXIT_M = 15;
 
-export function FarmHerd({ species, area, fullDetail = false, sleeping = false }: FarmHerdProps) {
+export function FarmHerd({ species, scales, area, fullDetail = false, sleeping = false }: FarmHerdProps) {
   const root = useRef<THREE.Group>(null);
   const checkIn = useRef(0);
   const localCamera = useMemo(() => new THREE.Vector3(), []);
@@ -188,12 +189,13 @@ export function FarmHerd({ species, area, fullDetail = false, sleeping = false }
       const action: "eat" | "idle" | "sleep" = sleeping ? "sleep" : bird && i % 3 === 2 ? "eat" : "idle";
       return [{
         i, species: s, at, turn: (i * 2.3) % (Math.PI * 2),
+        scale: scales?.[i],
         phase: i * 1.7,
         pace: !sleeping && bird && i % 3 === 1 ? Math.min(0.32, ((x1 - x0) / cols) * 0.22, ((z1 - z0) / rows) * 0.22) : 0,
         action,
       }];
     });
-  }, [species, x0, z0, x1, z1, sleeping]);
+  }, [species, scales, x0, z0, x1, z1, sleeping]);
 
   useFrame(({ camera }, dt) => {
     if (fullDetail || !root.current || !animals.length) return;
@@ -307,9 +309,12 @@ export const LivestockLayer = memo(function LivestockLayer({ bridge, sleeping = 
         const area: [number, number, number, number] = [foot[0] + inset, foot[1] + inset, foot[2] - inset, foot[3] - inset];
         return (
           <Clickable key={type} bridge={bridge} barn={type}>
-            {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} />}
+            {type === "CHICKEN" ? <ChickenCoop position={pos} tier={tier} feedRatio={b.feedRatio} /> : <Barn kind={type === "COW" ? "cow" : "pig"} tier={tier} position={pos} rotY={rotY} feedRatio={b.feedRatio} />}
             <group position={pos} rotation-y={rotY}>
-              <FarmHerd species={b.animals} area={area} sleeping={sleeping} />
+              {/* Nền đất chuồng gà cao 0.08 m (coop.tsx), nền chuồng bò/lợn 0.04 m (barns.tsx) — nâng đàn lên mặt nền để khỏi lún chân. */}
+              <group position-y={type === "CHICKEN" ? 0.08 : 0.04}>
+                <FarmHerd species={b.animals} scales={b.scales} area={area} sleeping={sleeping} />
+              </group>
               {!st.visit && b.animals.length < cap && (
                 <Sign at={signAt} hot
                   lines={b.animals.length ? [`${ICON[type]} Còn ${cap - b.animals.length} chỗ`, "Bấm để mua thêm"] : [`${ICON[type]} Chuồng trống`, "Bấm để mua con giống"]} />
