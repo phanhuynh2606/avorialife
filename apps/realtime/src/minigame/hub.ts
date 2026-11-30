@@ -13,6 +13,7 @@ import { MINIGAMES } from "@avoria/domain";
 import {
   INTERIORS,
   MINIGAME_CODES,
+  MOLE_GAME_POI,
   minigameAvailable,
   resolveTableRules,
   TableRulesError,
@@ -82,6 +83,7 @@ export class MinigameHub {
       }),
       stakes: config.economy.xu_wager.stakes,
       myTableId: this.tableOf(playerId),
+      moleEnabled: venue === MOLE_GAME_POI && config.mole.enabled,
       ...(this.deps.rooms ? { rooms: this.deps.rooms(venue) } : {}),
     };
   }

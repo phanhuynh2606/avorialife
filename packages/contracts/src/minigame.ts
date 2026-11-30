@@ -3,6 +3,18 @@ import { z } from "zod";
 /** Hàng đợi Redis (list): realtime LPUSH playerId khi ván xong, api BRPOP để tính nhiệm vụ + Tâm trạng. */
 export const MINIGAME_PLAYED_QUEUE = "minigame:played";
 
+const MoleInputSchema = z.object({
+  cell: z.number().int().nonnegative(),
+  atMs: z.number().int().nonnegative(),
+}).strict();
+
+export const MoleFinishRequestSchema = z.object({
+  roundId: z.string().uuid(),
+  inputs: z.array(MoleInputSchema).max(256),
+}).strict();
+export type MoleFinishRequest = z.infer<typeof MoleFinishRequestSchema>;
+export type MoleInput = z.infer<typeof MoleInputSchema>;
+
 export const MinigameCodeSchema = z.enum([
   "caro",
   "oanquan",
@@ -189,6 +201,7 @@ export interface LobbyAck {
   }[];
   stakes: number[];
   myTableId: string | null;
+  moleEnabled?: boolean;
   /** Các phòng Cung Giải Trí đang mở và số người trong mỗi phòng. */
   rooms?: { room: number; people: number }[];
 }

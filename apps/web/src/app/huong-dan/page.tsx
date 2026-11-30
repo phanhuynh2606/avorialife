@@ -208,8 +208,12 @@ export default function GuidePage() {
                 và bấm nguyên liệu theo thứ tự. Bấm sai thì làm lại món đang chuẩn bị.
               </li>
               <li>
-                <strong>Phiếu Giải Trí:</strong> Hoàn thành ca hoặc chơi đối kháng
-                với người thật để kiếm phiếu. Đổi phiếu tại quầy Anh Phúc để
+                <strong>Đuổi Chuột Đồng:</strong> Mở trò chơi trong sảnh Khu Trò Chơi,
+                bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà con.
+              </li>
+              <li>
+                <strong>Phiếu Giải Trí:</strong> Hoàn thành ca, chơi Đuổi Chuột Đồng
+                hoặc đối kháng với người thật để kiếm phiếu. Đổi phiếu tại quầy Anh Phúc để
                 lấy đồ trang trí, danh hiệu hoặc biểu cảm.
               </li>
             </ul>

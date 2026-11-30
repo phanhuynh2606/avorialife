@@ -59,6 +59,8 @@ export const ApiRoutes = {
     FISHING_BAIT: "fishing/bait",
     FISHING_CAST: "fishing/cast",
     FISHING_REEL: "fishing/reel",
+    MOLE_START: "mole/start",
+    MOLE_FINISH: "mole/finish",
     VEHICLES: "vehicles",
     VEHICLE_BUY: "vehicles/buy",
     VEHICLE_ACTIVE: "vehicles/active",

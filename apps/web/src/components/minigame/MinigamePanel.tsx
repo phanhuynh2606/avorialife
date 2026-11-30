@@ -10,6 +10,7 @@ import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
+import { MoleGame } from "./MoleGame";
 import { INTERIORS } from "@avoria/game-config";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
@@ -55,6 +56,7 @@ export function MinigamePanel({
 }) {
   const [lobby, setLobby] = useState<LobbyAck | null>(null);
   const [creating, setCreating] = useState(false);
+  const [moleOpen, setMoleOpen] = useState(false);
   const [createGame, setCreateGame] = useState<MinigameCode | undefined>(game);
   // bàn 3D chưa có ai mở: form Mở bàn sẽ gắn vào đúng chỗ này
   const [spotFree, setSpotFree] = useState(false);
@@ -108,6 +110,8 @@ export function MinigamePanel({
     <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon="🎲" size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
+      ) : moleOpen ? (
+        <MoleGame onBack={() => setMoleOpen(false)} />
       ) : creating && lobby && lobby.games.length > 0 ? (
         <CreateForm
           lobby={lobby}
@@ -131,6 +135,9 @@ export function MinigamePanel({
               );
             })}
           </div>
+        )}
+        {!game && lobby?.moleEnabled && (
+          <button type="button" className="gpn-btn" onClick={() => setMoleOpen(true)}>Đuổi Chuột Đồng</button>
         )}
         <LobbyBoard
           lobby={lobby}

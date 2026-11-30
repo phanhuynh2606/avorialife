@@ -6,6 +6,7 @@ import { CityController } from "./city.controller";
 import { CityService } from "./city.service";
 import { VehicleService } from "./vehicle.service";
 import { FishingService } from "./fishing.service";
+import { MoleService } from "./mole.service";
 import { TicketService } from "./ticket.service";
 
 @Module({
@@ -15,6 +16,7 @@ import { TicketService } from "./ticket.service";
     CityService,
     VehicleService,
     FishingService,
+    MoleService,
     TicketService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],

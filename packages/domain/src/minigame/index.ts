@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./registry";
 export * from "./testing";
 export * from "./economy";
+export * from "./mole";
 export * from "./search";
 // Sinh nước hợp lệ cho client chấm ô đi được khi chọn quân (cùng luật server, chỉ đọc)
 export { legalMoves as chessLegalMoves } from "./games/covua";

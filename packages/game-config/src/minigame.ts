@@ -41,6 +41,48 @@ export type MinigameGameConfig = MinigameConfig["games"][MinigameCode];
 
 const int = z.number().int().nonnegative();
 const pos = z.number().int().positive();
+export const MOLE_GAME_POI = "khu_tro_choi";
+
+const MoleGameSchema = z.object({
+  enabled: z.boolean(),
+  durationMs: pos.max(120_000),
+  gridSize: pos.min(2).max(5),
+  spawnEveryMs: pos,
+  lastSpawnMs: pos,
+  visibleMs: pos,
+  moleChance: z.number().min(0).max(1),
+  molePoints: pos,
+  chickPenalty: pos,
+  rewards: z.array(z.object({ minScore: pos, tickets: int })).min(1).max(10),
+}).strict().refine(
+  (g) => g.lastSpawnMs >= g.spawnEveryMs &&
+    g.lastSpawnMs + g.visibleMs <= g.durationMs &&
+    g.lastSpawnMs / g.spawnEveryMs <= 240 &&
+    Math.ceil(g.visibleMs / g.spawnEveryMs) <= g.gridSize ** 2 &&
+    g.rewards.every((r, i) => i === 0 || r.minScore > g.rewards[i - 1]!.minScore),
+  "Kiểm tra lại lịch chuột, sức chứa lưới và thứ tự các mốc thưởng",
+);
+export type MoleGameConfig = z.infer<typeof MoleGameSchema>;
+
+const DEFAULT_MOLE_GAME: MoleGameConfig = {
+  enabled: true,
+  durationMs: 60_000,
+  gridSize: 3,
+  spawnEveryMs: 1000,
+  lastSpawnMs: 57_000,
+  visibleMs: 1400,
+  moleChance: 0.8,
+  molePoints: 10,
+  chickPenalty: 15,
+  rewards: [
+    { minScore: 1, tickets: 2 },
+    { minScore: 100, tickets: 3 },
+    { minScore: 180, tickets: 4 },
+    { minScore: 260, tickets: 5 },
+    { minScore: 340, tickets: 6 },
+  ],
+};
+
 const VenueSchema = z.object({ name: z.string().min(1) });
 const GameSchema = z.object({
   name: z.string().min(1),
@@ -99,6 +141,8 @@ const SAM_GAME = {
 } satisfies z.input<typeof GameSchema>;
 
 export const MinigameSchema = z.object({
+  // Cấu hình PUBLISHED trước khi có trò solo vẫn dùng được.
+  mole: MoleGameSchema.default(DEFAULT_MOLE_GAME),
   tiers: z.object({
     clean_skill: z.boolean(),
     card_party: z.boolean(),
@@ -183,6 +227,7 @@ const boardGame = {
 } satisfies Omit<MinigameGameConfig, "name">;
 
 export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
+  mole: DEFAULT_MOLE_GAME,
   tiers: { clean_skill: true, card_party: true, card_wager: true },
   runtime: {
     awayMs: 8000,

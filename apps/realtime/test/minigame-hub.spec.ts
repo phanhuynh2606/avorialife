@@ -5,7 +5,7 @@ import {
   type TableView,
 } from "@avoria/contracts";
 import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
-import { MINIGAME_CONFIG, POIS, isNearPoi } from "@avoria/game-config";
+import { MINIGAME_CONFIG, MOLE_GAME_POI, POIS, isNearPoi } from "@avoria/game-config";
 import { registerMinigameHandlers } from "../src/minigame/gateway";
 import { MinigameHub, type HubPlayer } from "../src/minigame/hub";
 import type { MinigameWalletStore } from "../src/minigame/wallet-store";
@@ -100,6 +100,13 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("chỉ hiện Đuổi Chuột Đồng ở Khu Trò Chơi và theo config đang publish", async () => {
+    expect((await hub.lobby(host.playerId, MOLE_GAME_POI)).moleEnabled).toBe(true);
+    expect((await hub.lobby(host.playerId, "cong_vien")).moleEnabled).toBe(false);
+    config.mole.enabled = false;
+    expect((await hub.lobby(host.playerId, MOLE_GAME_POI)).moleEnabled).toBe(false);
+  });
+
   it("ván đang chơi dùng trần phiếu mới nhất và giữ mức thưởng lúc mở bàn", async () => {
     await withGuest();
     await hub.cmd(host.playerId, start);

@@ -7,6 +7,8 @@ import {
   CityRestStartRequestSchema,
   FishingReelRequest,
   FishingReelRequestSchema,
+  MoleFinishRequest,
+  MoleFinishRequestSchema,
   TicketRedeemRequest,
   TicketRedeemRequestSchema,
   VehicleActiveRequest,
@@ -24,6 +26,7 @@ import { requireIdempotencyKey } from "../../common/idempotency";
 import { CityService } from "./city.service";
 import { VehicleService } from "./vehicle.service";
 import { FishingService } from "./fishing.service";
+import { MoleService } from "./mole.service";
 import { TicketService } from "./ticket.service";
 
 @Controller(ApiRoutes.CITY.BASE)
@@ -34,6 +37,7 @@ export class CityController {
     private readonly vehicles: VehicleService,
     private readonly fishing: FishingService,
     private readonly tickets: TicketService,
+    private readonly mole: MoleService,
   ) {}
 
   @Post(ApiRoutes.CITY.NPC_TALK)
@@ -76,6 +80,19 @@ export class CityController {
     @Body(new ZodValidationPipe(FishingReelRequestSchema)) body: FishingReelRequest,
   ) {
     return this.fishing.reel(user.playerId, body.castId);
+  }
+
+  @Post(ApiRoutes.CITY.MOLE_START)
+  public async startMole(@CurrentUser() user: JwtPayload) {
+    return this.mole.start(user.playerId);
+  }
+
+  @Post(ApiRoutes.CITY.MOLE_FINISH)
+  public async finishMole(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(MoleFinishRequestSchema)) body: MoleFinishRequest,
+  ) {
+    return this.mole.finish(user.playerId, body);
   }
 
   @Post(ApiRoutes.CITY.REST_START)

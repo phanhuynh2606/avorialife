@@ -28,6 +28,15 @@ describe("Config Khu Trò Chơi", () => {
     );
   });
 
+  it("giữ config cũ và từ chối lịch solo vượt sức chứa lưới", () => {
+    const { mole, ...legacy } = MINIGAME_CONFIG;
+    expect(parseConfigPayload("minigame", legacy).mole).toEqual(mole);
+    expect(() => parseConfigPayload("minigame", {
+      ...legacy,
+      mole: { ...mole, spawnEveryMs: 250, visibleMs: 3000 },
+    })).toThrow(/sức chứa lưới/);
+  });
+
   it("chỉ mở game khi game và tier bật, đúng venue", () => {
     const config = structuredClone(MINIGAME_CONFIG);
     config.games.bantau.enabled = false;

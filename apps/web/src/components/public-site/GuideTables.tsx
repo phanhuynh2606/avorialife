@@ -119,6 +119,9 @@ export function GuideTables() {
     ["Trần ngày từ làm thêm và mini-game", ticket.dailyCap],
     ["Ô Ăn Quan · Thắng / Hòa / Thua", `${ticket.oanquanWin} / ${ticket.draw} / ${ticket.oanquanLose}`],
     ["Cờ Caro · Thắng / Hòa / Thua", `${ticket.win} / ${ticket.draw} / ${ticket.lose}`],
+    ...(minigame.mole?.enabled
+      ? minigame.mole.rewards.map(({ minScore, tickets }) => [`Đuổi Chuột Đồng · Từ ${number.format(minScore)} điểm`, tickets])
+      : []),
   ];
 
   return (

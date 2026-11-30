@@ -283,7 +283,14 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     const cached = this.redis
       ? await this.redis.get(publishedKey(domain))
       : null;
-    if (cached) return JSON.parse(cached) as VersionedConfig<ConfigDomain>;
+    if (cached) {
+      const result = JSON.parse(cached) as VersionedConfig<ConfigDomain>;
+      // Bản Redis do API cũ ghi trước khi thêm Đuổi Chuột Đồng chưa có mặc định này.
+      if (domain === "minigame" && !("mole" in result.data)) {
+        return { ...result, data: parseConfigPayload("minigame", result.data) };
+      }
+      return result;
+    }
 
     const row = await this.prisma.configVersion.findFirst({
       where: { domain, status: "PUBLISHED" },
