@@ -29,6 +29,8 @@ import {
   VEHICLES,
   WORLD_CONFIG,
   ZONES,
+  POIS,
+  isNearPoi,
   isPathWalkable,
   isWalkable,
   pushingInWalkingStreet,
@@ -105,6 +107,7 @@ interface SocketData {
   chatIngress?: number[];
   lifecycle: number;
   joining: boolean;
+  eventVisitChecks?: Map<string, number>;
 }
 type GameSocket = Socket<any, any, any, SocketData>;
 
@@ -147,6 +150,7 @@ export function createRealtimeServer(
     jwtSecret: string;
     origins: string[];
     presence: PresenceStore;
+    recordEventVisit?(playerId: string, poiCode: string, now: Date): Promise<void>;
     checkpoints: CheckpointStore;
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
@@ -274,8 +278,26 @@ export function createRealtimeServer(
     socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(socket.data));
   };
 
+  const checkEventVisit = (d: SocketData, now: number) => {
+    if (!opts.recordEventVisit || !d.zoneId || !d.pos || d.interior) return;
+    const position = d.pos;
+    for (const poi of POIS) {
+      if (
+        Math.abs(position.x - poi.at.x) > poi.radius ||
+        Math.abs(position.y - poi.at.y) > poi.radius
+      ) continue;
+      const checks = (d.eventVisitChecks ??= new Map());
+      if ((checks.get(poi.code) ?? 0) > now || !isNearPoi(position, poi.code)) continue;
+      checks.set(poi.code, now + PRESENCE_REFRESH_MS);
+      void opts.recordEventVisit(d.playerId, poi.code, new Date(now)).catch(
+        (error) => console.error("[Realtime] Không ghi được lượt ghé sự kiện:", error),
+      );
+    }
+  };
+
   const writePresence = (d: SocketData) => {
     d.presenceAt = Date.now();
+    checkEventVisit(d, d.presenceAt);
     opts.presence
       .set(
         presenceKey(d.playerId),
@@ -572,6 +594,7 @@ export function createRealtimeServer(
       }
       const prevPos = d.pos;
       d.pos = target;
+      checkEventVisit(d, now);
       d.lastMoveAt = now;
       d.riding = riding;
       jobs?.onMove();

@@ -124,6 +124,10 @@ model Player {
   chatReportsTarget  ChatReport[]         @relation("ChatReportTarget")
   moderationActions  ModerationAction[]
   cleanStreetContributions CleanStreetContribution[]
+  eventProgress      EventProgress[]
+  eventCurrencies    PlayerCurrency[]
+  eventContributions CommunityGoalContribution[]
+  eventMutations     EventMutation[]
 
   @@map("players")
 }
@@ -226,6 +230,7 @@ enum LedgerReason {
   TICKET_REWARD
   TICKET_REDEEM
   CLEAN_STREET_REWARD
+  EVENT_CONVERT
 }
 
 enum Currency {
@@ -299,6 +304,7 @@ model ItemDefinition {
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   inventoryItems InventoryItem[]
+  shopOffers ShopOffer[]
 
   @@map("item_definitions")
 }
@@ -515,6 +521,145 @@ model ShopOfferPurchase {
   @@map("shop_offer_purchases")
 }
 
+enum EventScheduleStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+  ENDED
+  CLOSED
+}
+
+enum EventProgressState {
+  ACTIVE
+  CLAIMED
+}
+
+model EventSchedule {
+  id                   String                      @id @default(uuid())
+  eventCode            String                      @map("event_code") @db.VarChar(64)
+  status               EventScheduleStatus         @default(DRAFT)
+  startsAt             DateTime                    @map("starts_at")
+  endsAt               DateTime                    @map("ends_at")
+  claimEndsAt          DateTime                    @map("claim_ends_at")
+  enabledComponents    Json                        @map("enabled_components")
+  communityGoalTargets Json                        @map("community_goal_targets")
+  configOverride       Json?                       @map("config_override")
+  createdBy            String?                     @map("created_by")
+  createdAt            DateTime                    @default(now()) @map("created_at")
+  updatedAt            DateTime                    @updatedAt @map("updated_at")
+  progress             EventProgress[]
+  communityGoal        CommunityGoal?
+  contributions        CommunityGoalContribution[]
+  mutations            EventMutation[]
+
+  @@index([status, startsAt])
+  @@index([status, claimEndsAt])
+  @@map("event_schedules")
+}
+
+model CurrencyDefinition {
+  code          String           @id @db.VarChar(64)
+  name          String
+  eventCode     String           @unique @map("event_code") @db.VarChar(64)
+  convertRateXu Int              @default(2) @map("convert_rate_xu")
+  convertCapXu  Int              @default(500) @map("convert_cap_xu")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  balances      PlayerCurrency[]
+
+  @@map("currency_definitions")
+}
+
+model PlayerCurrency {
+  playerId     String             @map("player_id")
+  currencyCode String             @map("currency_code") @db.VarChar(64)
+  balance      Int                @default(0)
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  player       Player             @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  currency     CurrencyDefinition @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+
+  @@id([playerId, currencyCode])
+  @@index([currencyCode, playerId])
+  @@map("player_currencies")
+}
+
+model EventProgress {
+  playerId   String             @map("player_id")
+  scheduleId String             @map("schedule_id")
+  questCode  String             @map("quest_code") @db.VarChar(64)
+  periodKey  String             @map("period_key") @db.VarChar(16)
+  progress   Int                @default(0)
+  state      EventProgressState @default(ACTIVE)
+  claimedAt  DateTime?          @map("claimed_at")
+  player     Player             @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  schedule   EventSchedule      @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+
+  @@id([playerId, scheduleId, questCode, periodKey])
+  @@index([scheduleId])
+  @@map("event_progress")
+}
+
+model CommunityGoal {
+  scheduleId       String        @id @map("schedule_id")
+  schedule         EventSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  metricCode       String        @map("metric_code") @db.VarChar(64)
+  currentValue     BigInt        @default(0) @map("current_value")
+  milestone1SentAt DateTime?     @map("milestone_1_sent_at")
+  milestone2SentAt DateTime?     @map("milestone_2_sent_at")
+  milestone3SentAt DateTime?     @map("milestone_3_sent_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@map("community_goals")
+}
+
+model CommunityGoalContribution {
+  scheduleId       String        @map("schedule_id")
+  playerId         String        @map("player_id")
+  totalContributed Int           @default(0) @map("total_contributed")
+  contributedToday Int           @default(0) @map("contributed_today")
+  contributionDay  DateTime      @map("contribution_day")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  schedule         EventSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  player           Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, playerId])
+  @@index([playerId])
+  @@map("community_goal_contributions")
+}
+
+model EventMutation {
+  playerId    String        @map("player_id")
+  scheduleId  String        @map("schedule_id")
+  operation   String        @db.VarChar(16)
+  key         String        @db.VarChar(128)
+  requestHash String        @map("request_hash") @db.VarChar(64)
+  result      Json
+  player      Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  schedule    EventSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+
+  @@id([playerId, scheduleId, operation, key])
+  @@index([scheduleId])
+  @@map("event_mutations")
+}
+
+model ShopOffer {
+  id               String         @id
+  shopCode         String         @map("shop_code") @db.VarChar(64)
+  itemDefinitionId String         @map("item_definition_id")
+  itemDefinition   ItemDefinition @relation(fields: [itemDefinitionId], references: [id], onDelete: Restrict)
+  currency         String         @db.VarChar(64)
+  price            Int
+  quantity         Int            @default(1)
+  eventCode        String?        @map("event_code") @db.VarChar(64)
+  startsAt         DateTime?      @map("starts_at")
+  endsAt           DateTime?      @map("ends_at")
+  perPlayerLimit   Int?           @map("per_player_limit")
+  isActive         Boolean        @default(true) @map("is_active")
+
+  @@index([eventCode, isActive])
+  @@index([itemDefinitionId])
+  @@map("shop_offers")
+}
+
 // Xây/nâng công trình theo thời gian thực (task 35). Hoàn tất lazy khi đọc: tới finish_at thì chốt cấp
 model BuildJob {
   id          String    @id @default(uuid())
@@ -570,6 +715,7 @@ model DailyOrder {
 // Hộp thư (PD-15, M10): attachments = { xu, items[] } còn lại chưa nhận; nhận hết thì đặt claimed_at
 model Mail {
   id          String    @id @default(uuid())
+  dedupeKey   String?   @unique @map("dedupe_key")
   playerId    String    @map("player_id")
   player      Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
   kind        String

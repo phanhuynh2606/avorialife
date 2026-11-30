@@ -11,6 +11,14 @@ export interface FertilizerSpec {
   reduction: number;
 }
 
+export const PREMIUM_FERTILIZER = {
+  code: "fert_premium",
+  name: "Phân Bón Hảo Hạng",
+  unlockLevel: 10,
+  priceXu: 50,
+  reduction: 0.5,
+} satisfies FertilizerSpec;
+
 export const CARE_CONFIG = {
   dryMultiplier: 1.25,
   // Gieo xong đất ẩm sẵn; khô lại sau phần này của thời gian lớn (cây ngắn hơn minGrowSecondsForDry không bao giờ khô)
@@ -31,13 +39,7 @@ export const CARE_CONFIG = {
       priceXu: 20,
       reduction: 0.3,
     },
-    fert_premium: {
-      code: "fert_premium",
-      name: "Phân Bón Hảo Hạng",
-      unlockLevel: 10,
-      priceXu: 50,
-      reduction: 0.5,
-    },
+    [PREMIUM_FERTILIZER.code]: PREMIUM_FERTILIZER,
   } as Record<string, FertilizerSpec>,
 };
 

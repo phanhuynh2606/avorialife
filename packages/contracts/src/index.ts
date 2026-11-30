@@ -1,5 +1,6 @@
 import { z } from "zod";
 export * from "./minigame";
+export * from "./events";
 
 // =============================================================
 // Common ID Schemas
@@ -46,6 +47,13 @@ export const ApiRoutes = {
     BUY: "buy",
     SELL: "sell",
     EAT: "eat",
+  },
+  EVENTS: {
+    BASE: "v1/events",
+    ACTIVE: "active",
+    QUEST_CLAIM: ":scheduleId/quests/claim",
+    COMMUNITY_CONTRIBUTE: ":scheduleId/community/contribute",
+    SHOP_REDEEM: ":scheduleId/shop/redeem",
   },
   CITY: {
     BASE: "v1/city",

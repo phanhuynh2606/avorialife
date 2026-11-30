@@ -1,8 +1,8 @@
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
-import { getDatabaseClient } from "@avoria/database";
-import { CHARACTERS_CONFIG } from "@avoria/game-config";
+import { getDatabaseClient, recordEventQuest } from "@avoria/database";
+import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC } from "@avoria/game-config";
 import { MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
@@ -71,6 +71,10 @@ const rt = createRealtimeServer(server, {
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
+  recordEventVisit: (playerId, poiCode, now) =>
+    db.$transaction((tx) => recordEventQuest(
+      tx, playerId, { metric: EVENT_QUEST_METRIC.VISIT, detail: poiCode }, now,
+    )),
   checkpoints: {
     load: async (playerId) =>
       currentMapCheckpoint(
