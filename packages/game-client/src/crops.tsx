@@ -192,6 +192,46 @@ const XOM: Record<string, string> = {
 };
 const xomOf = (p: FarmPlotView) => XOM[(p.cropKey ?? "").replace(/^seed_/, "")];
 const MESHY_STAGE_SCALE = [0, 0.35, 0.68, 1, 0.85] as const;
+
+// 11 GLB cây trồng dùng chung foliage.png (và 2 GLB dùng chung huong_duong_tex.png):
+// dùng chung promise ImageBitmap theo URL để trình duyệt chỉ fetch/decode mỗi ảnh 1 lần thay vì lặp lại song song.
+const cropBitmapCache = new Map<string, Promise<ImageBitmap>>();
+const cropManager = new THREE.LoadingManager();
+if (typeof createImageBitmap !== "undefined") {
+  cropManager.addHandler(/\.(png|webp|jpe?g)$/i, {
+    isImageBitmapLoader: true,
+    load(
+      url: string,
+      onLoad?: (bmp: ImageBitmap) => void,
+      _onProgress?: unknown,
+      onError?: (err: unknown) => void,
+    ) {
+      let pending = cropBitmapCache.get(url);
+      if (!pending) {
+        pending = fetch(url)
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+            return res.blob();
+          })
+          .then((blob) =>
+            createImageBitmap(blob, {
+              premultiplyAlpha: "none",
+              colorSpaceConversion: "none",
+            }),
+          )
+          .catch((err) => {
+            cropBitmapCache.delete(url);
+            throw err;
+          });
+        cropBitmapCache.set(url, pending);
+      }
+      pending.then((bmp) => onLoad?.(bmp), (err) => onError?.(err));
+    },
+  } as never);
+}
+const attachCropCache = (loader: { manager: THREE.LoadingManager }) => {
+  loader.manager = cropManager;
+};
 // Cỡ theo cây chín của từng loại: tán rộng (ngô, ớt) thu lại cho lọt ô, cây hẹp giữ tỉ lệ ô 2 m → PS
 const FIT = new Map<string, number>();
 const fitScale = (scene: THREE.Object3D, id: string) => {
@@ -216,9 +256,21 @@ const withered = (m: THREE.MeshStandardMaterial) => {
   return WITHER.get(m)!;
 };
 
-function XomLayer({ plots, visuals }: { plots: FarmPlotView[]; visuals: ReturnType<typeof cropVisualStage>[] }) {
-  const files = Object.values(XOM);
-  const gltfs = useGLTF(files.map((f) => `${XOM_URL}${f}.glb`));
+function XomLayer({
+  files,
+  plots,
+  visuals,
+}: {
+  files: string[];
+  plots: FarmPlotView[];
+  visuals: ReturnType<typeof cropVisualStage>[];
+}) {
+  const gltfs = useGLTF(
+    files.map((f) => `${XOM_URL}${f}.glb`),
+    true,
+    true,
+    attachCropCache as never,
+  );
   // nodes + danh sách lắc gió tạo chung 1 memo (thuần, Strict Mode gọi 2 lần cũng không lẫn clone cũ)
   const { nodes, sway } = useMemo(() => {
     const sway: { o: THREE.Object3D; ph: number; k: number }[] = [];
@@ -262,7 +314,6 @@ function XomLayer({ plots, visuals }: { plots: FarmPlotView[]; visuals: ReturnTy
 }
 // Biên độ nghiêng do gió (radian) — hiệu ứng hình ảnh, không phải số gameplay
 const WIND = 0.05;
-for (const f of Object.values(XOM)) useGLTF.preload(`${XOM_URL}${f}.glb`);
 
 function build(plots: FarmPlotView[], stages: number[]) {
   // Mỗi ô một bộ dựng có hạt ngẫu nhiên riêng theo số ô: đổi 1 ô không làm lá/cỏ/màu các ô khác xê dịch
@@ -500,9 +551,26 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
     const id = setInterval(() => setTick((t) => t + 1), 5000);
     return () => clearInterval(id);
   }, []);
+  // Chỉ làm ấm các mẫu cây còn lại sau khi vườn đã mở xong, không chặn lúc vào thành phố
+  useEffect(() => {
+    const id = setTimeout(() => {
+      for (const f of Object.values(XOM)) {
+        useGLTF.preload(`${XOM_URL}${f}.glb`, true, true, attachCropCache as never);
+      }
+    }, 1500);
+    return () => clearTimeout(id);
+  }, []);
   const now = clock();
   const visuals = plots.map((p) => cropVisualStage(p, now));
   const stages = visuals.map(({ stage }) => stage);
+  const plantedFiles = useMemo(() => {
+    const seen = new Set<string>();
+    for (let i = 0; i < plots.length; i++) {
+      const f = xomOf(plots[i]!);
+      if (f && visuals[i]?.model) seen.add(f);
+    }
+    return [...seen];
+  }, [plots, visuals]);
   const sig = plots.map((p, i) => `${p.plotIndex}:${p.cropKey}:${stages[i]}:${+p.hasWater}${+p.hasBug}${+p.hasWeed}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ dựng lại khi chữ ký đổi
   const geos = useMemo(() => build(plots, stages), [sig]);
@@ -569,7 +637,9 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
       ))}
       <Suspense fallback={null}>
         <SoilLayer plots={plots} stages={stages} />
-        <XomLayer plots={plots} visuals={visuals} />
+        {plantedFiles.length > 0 && (
+          <XomLayer files={plantedFiles} plots={plots} visuals={visuals} />
+        )}
       </Suspense>
       <Bubbles plots={plots} stages={stages} />
       {/* vùng bấm vô hình phủ mỗi ô đã mở + ô kế tiếp (biển MUA) */}
