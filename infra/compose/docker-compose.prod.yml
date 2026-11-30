@@ -12,7 +12,7 @@ services:
         "--maxmemory",
         "128mb",
         "--maxmemory-policy",
-        "allkeys-lru",
+        "noeviction",
         "--requirepass",
         "${REDIS_PASSWORD}",
       ]
