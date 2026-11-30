@@ -31,6 +31,7 @@ services:
 
   migrate:
     image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    pull_policy: always
     restart: "no"
     command:
       [
@@ -47,6 +48,7 @@ services:
 
   api:
     image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    pull_policy: always
     restart: unless-stopped
     command: ["node", "apps/api/dist/main.js"]
     mem_limit: 448m
@@ -81,6 +83,7 @@ services:
 
   realtime:
     image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    pull_policy: always
     restart: unless-stopped
     command: ["node", "apps/realtime/dist/index.js"]
     mem_limit: 448m
@@ -113,6 +116,7 @@ services:
 
   worker:
     image: ${BACKEND_IMAGE:-ghcr.io/phanhuynh2606/avoria-backend:latest}
+    pull_policy: always
     restart: unless-stopped
     command: ["node", "apps/worker/dist/index.js"]
     mem_limit: 256m
