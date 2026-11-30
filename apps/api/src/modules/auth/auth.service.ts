@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   UnauthorizedException,
   ConflictException,
@@ -22,6 +23,7 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
 } from "../../common/constants";
 import { recordEvent } from "../analytics/record-event";
+import { OpsStatusService } from "../ops/ops-status.service";
 
 export interface TokenPair {
   accessToken: string;
@@ -39,6 +41,8 @@ export class AuthService {
     private readonly onboardingRepo: PrismaPlayerOnboardingRepository,
     private readonly hasher: BcryptPasswordHasher,
     private readonly redisTokenService: RedisTokenService,
+    @Inject(OpsStatusService)
+    private readonly opsStatus: Pick<OpsStatusService, "assertLoginAllowed">,
   ) {
     this.onboardingUseCase = new RegisterPlayerUseCase(
       this.onboardingRepo,
@@ -50,6 +54,7 @@ export class AuthService {
    * Đăng ký tài khoản và khởi tạo dữ liệu tân thủ.
    */
   public async register(dto: RegisterRequest) {
+    await this.opsStatus.assertLoginAllowed();
     try {
       const onboarded = await this.onboardingUseCase.execute({
         request: dto,
@@ -87,6 +92,7 @@ export class AuthService {
    * Đăng nhập người chơi và cấp cặp Dual-Token.
    */
   public async login(dto: LoginRequest) {
+    await this.opsStatus.assertLoginAllowed();
     const account = await this.prisma.account.findUnique({
       where: { email: dto.email.toLowerCase().trim() },
       include: {

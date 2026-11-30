@@ -9,16 +9,26 @@ import { AdminAuthService } from "./admin-auth.service";
 import { AdminService } from "./admin.service";
 import { AdminGuard } from "./admin-rbac";
 import { ModerationService } from "./moderation.service";
+import { AdminEventSchedulesService } from "./admin-event-schedules.service";
+import { AdminOpsController } from "./admin-ops.controller";
+import { AdminOpsService } from "./admin-ops.service";
 
 @Module({
   imports: [AuthModule, GiftcodeModule],
-  controllers: [AdminAuthController, AdminController, AdminAnalyticsController],
+  controllers: [
+    AdminAuthController,
+    AdminController,
+    AdminAnalyticsController,
+    AdminOpsController,
+  ],
   providers: [
     AdminAuthService,
     AdminService,
     ModerationService,
     AdminGuard,
     AnalyticsService,
+    AdminEventSchedulesService,
+    AdminOpsService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
   exports: [ModerationService],

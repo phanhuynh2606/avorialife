@@ -36,7 +36,7 @@ export const CHAT_CONFIG = {
   reportRetentionDays: 180,
 } as const;
 
-// Danh sách khởi tạo để seed lần đầu vào bảng chat_banned_words (Admin chỉnh sau đó, không tự hồi sinh khi xóa hết).
+// Bộ lọc tĩnh luôn được áp dụng cùng danh sách Admin trong chat_banned_words.
 export const DEFAULT_BANNED_WORDS = [
   "địt",
   "đụ",

@@ -8,7 +8,7 @@ import {
   type PlayerEmoteEvent,
 } from "@avoria/contracts";
 import { prepareChatMessage, type Position } from "@avoria/domain";
-import { UNLOCKABLE_EMOTES } from "@avoria/game-config";
+import { DEFAULT_BANNED_WORDS, UNLOCKABLE_EMOTES } from "@avoria/game-config";
 import type { ChatRateLimiter } from "../chat-rate-limiter";
 import type { ChatStore } from "../chat-store";
 
@@ -126,7 +126,7 @@ export function registerChatHandlers<S extends ChatSocket>(socket: S, deps: Chat
 
         const prepared = prepareChatMessage(
           parse.data.message,
-          bannedWords,
+          [...new Set([...DEFAULT_BANNED_WORDS, ...bannedWords])],
           chatCfg.maxLength,
         );
         if (!prepared.ok) {

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { ModerationKind, Prisma } from "@avoria/database";
+import { OPS_CACHE_KEY } from "@avoria/contracts";
 import { ACCESS_TOKEN_TTL_SECONDS } from "../../common/constants";
 import { lockPlayerRow } from "../../common/player-state";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -9,7 +10,7 @@ import { writeAudit } from "./audit";
 type Tx = Prisma.TransactionClient;
 
 export const MODERATION_EVENTS_CHANNEL = "moderation:events";
-export const BANNED_WORDS_CACHE_KEY = "chat:banned_words";
+export const BANNED_WORDS_CACHE_KEY = OPS_CACHE_KEY.BANNED_WORDS;
 export const BANNED_WORDS_CHANNEL = "chat:banned_words_changed";
 
 export interface ApplyModerationInput {

@@ -54,6 +54,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { label: "Vật phẩm & Shop", href: "/items" },
       { label: "Trồng trọt & Chăn nuôi", href: "/config" },
       { label: "Cấu hình game", href: "/game-config" },
+      { label: "Lịch & vận hành", href: "/ops" },
       { label: "Thế giới & Zone", href: "/world" },
     ],
   },
