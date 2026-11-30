@@ -1,0 +1,19 @@
+{
+  "name": "@avoria/economy-sim",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sim": "pnpm run build && node dist/cli.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test"
+  },
+  "dependencies": {
+    "@avoria/game-config": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,498 @@
+import {
+  DAY_MS,
+  FISHING_CONFIG,
+  HOUR_MS,
+  JOBS_CONFIG,
+  PD16_SIMULATION_CONFIG,
+  QuestEvents,
+  STARTING_STATE,
+  calculateLazyEnergyRecovery,
+  calculateXpGain,
+  generateOrder,
+  getGameDayStart,
+  hashUnit,
+  orderGoods,
+  rollCast,
+  type Order,
+} from "@avoria/game-config";
+
+import { Barns } from "./barns";
+import { CROPS, Farm } from "./farm";
+import {
+  ACTION_MS,
+  BICYCLE,
+  CONFIG,
+  MINUTE_MS,
+  SECOND_MS,
+  SIM_DAYS,
+  SIM_SEED,
+  TARGET,
+  type Profile,
+} from "./scenario";
+import { Provisions } from "./provisions";
+import { Story } from "./story";
+
+type Ledger = Record<string, number>;
+
+export interface Options {
+  seed?: string;
+  pd16Bicycle?: boolean;
+}
+
+export interface Day {
+  day: number;
+  level: number;
+  xp: number;
+  balance: number;
+  minEnergy: number;
+  foodEnergy: number;
+  cookedEnergy: number;
+  shopEnergy: number;
+  rawEnergy: number;
+  jobsXu: number;
+  helpXp: number;
+  normalOrders: number;
+  vipOrders: number;
+  story: number;
+}
+
+const EPOCH = getGameDayStart(new Date("2026-01-01T12:00:00Z")).getTime();
+const DOG = CONFIG.steal.dog;
+const FISHING = FISHING_CONFIG;
+function add(ledger: Ledger, key: string, amount: number) {
+  if (amount) ledger[key] = (ledger[key] ?? 0) + amount;
+}
+
+export class Simulation {
+  now = EPOCH;
+  energy = STARTING_STATE.ENERGY;
+  level = STARTING_STATE.LEVEL;
+  balance = STARTING_STATE.GOLD;
+  readonly story = new Story();
+  readonly provisions = new Provisions();
+  private readonly barns = new Barns();
+  private readonly farm: Farm;
+  private readonly earned: Ledger = {};
+  private readonly spent: Ledger = {};
+  private readonly xpSources: Ledger = {};
+  private totalXp = 0;
+  private xp = 0n;
+  readonly orders: Order[] = [];
+  private readonly days: Day[] = [];
+  private house = STARTING_STATE.HOUSE_LEVEL;
+  private houseDue = 0;
+  private dogTier = 0;
+  private dogFedUntil = 0;
+  private hasBicycle = false;
+  private hasOutfit = false;
+  private boardLevel = 0;
+  private shifts = 0;
+  private helpVisits = 0;
+  private bait = 0;
+  private castIndex = 0;
+  private energyAnchor = new Date(EPOCH);
+  day!: Day;
+  private level20Day: number | null = null;
+  private level20Balance: number | null = null;
+
+  constructor(
+    readonly profile: Profile,
+    private readonly seed: string,
+    private readonly bicyclePrice: number,
+  ) {
+    this.farm = new Farm(seed);
+  }
+
+  earn(source: string, xu: number) {
+    this.balance += xu;
+    add(this.earned, source, xu);
+  }
+
+  pay(source: string, xu: number, reserve = 0) {
+    if (this.balance < xu + reserve) return false;
+    this.balance -= xu;
+    add(this.spent, source, xu);
+    return true;
+  }
+
+  private recover() {
+    const result = calculateLazyEnergyRecovery(
+      this.energy,
+      CONFIG.energy.DEFAULT_MAX_ENERGY,
+      this.energyAnchor,
+      new Date(this.now),
+      CONFIG.energy,
+    );
+    this.energy = result.newEnergy;
+    this.energyAnchor = result.anchor;
+  }
+
+  useEnergy(amount: number) {
+    if (this.energy < amount) return false;
+    if (this.energy === CONFIG.energy.DEFAULT_MAX_ENERGY)
+      this.energyAnchor = new Date(this.now);
+    this.energy -= amount;
+    this.day.minEnergy = Math.min(this.day.minEnergy, this.energy);
+    return true;
+  }
+
+  gainXp(xp: number, source: string) {
+    add(this.xpSources, source, xp);
+    this.totalXp += xp;
+    const next = calculateXpGain(this.level, this.xp, xp);
+    this.level = next.newLevel;
+    this.xp = next.newXp;
+    if (this.level >= TARGET.level) this.level20Day ??= this.day.day;
+  }
+
+  run() {
+    for (let day = 1; day <= SIM_DAYS; day++) {
+      this.day = {
+        day,
+        level: this.level,
+        xp: 0,
+        balance: 0,
+        minEnergy: this.energy,
+        foodEnergy: 0,
+        cookedEnergy: 0,
+        rawEnergy: 0,
+        shopEnergy: 0,
+        jobsXu: 0,
+        helpXp: 0,
+        normalOrders: 0,
+        vipOrders: 0,
+        story: 0,
+      };
+      this.orders.length = 0;
+      this.boardLevel = this.shifts = this.helpVisits = 0;
+      this.provisions.startDay();
+      this.farm.startDay();
+      const login =
+        CONFIG.retention.loginRewards[
+          (day - 1) % CONFIG.retention.loginRewards.length
+        ]!;
+      this.earn("Điểm danh", login.xu);
+      for (const item of login.items)
+        this.provisions.stock(item.code, item.quantity);
+      const bestSeed = CROPS.filter(
+        (crop) => crop.unlockLevel <= this.level,
+      ).sort((a, b) => b.unlockLevel - a.unlockLevel)[0];
+      if (bestSeed && login.bestSeeds)
+        this.provisions.stock(bestSeed.code, login.bestSeeds);
+      this.profile.sessions.forEach((session, index) =>
+        this.session(session, index),
+      );
+      if (this.day.day === this.level20Day) this.level20Balance = this.balance;
+      this.days.push({
+        ...this.day,
+        level: this.level,
+        xp: this.totalXp,
+        balance: this.balance,
+        story: this.story.completed,
+      });
+    }
+    return {
+      name: this.profile.name,
+      days: this.days,
+      earned: this.earned,
+      spent: this.spent,
+      balance: this.balance,
+      xpSources: this.xpSources,
+      level20Day: this.level20Day,
+      level20Balance: this.level20Balance,
+    };
+  }
+
+  private session(session: Profile["sessions"][number], sessionIndex: number) {
+    const dayStart = EPOCH + (this.day.day - 1) * DAY_MS;
+    this.now = dayStart + session.hour * HOUR_MS;
+    const end = this.now + session.minutes * MINUTE_MS;
+    const farmEnd =
+      this.now + session.minutes * MINUTE_MS * this.profile.farmTimeShare;
+    const nextVisit = this.profile.sessions[sessionIndex + 1]?.hour;
+    const nextStart =
+      dayStart +
+      (nextVisit === undefined
+        ? DAY_MS + this.profile.sessions[0]!.hour * HOUR_MS
+        : nextVisit * HOUR_MS);
+    let helps = 0;
+    let jobs = 0;
+    let casts = 0;
+    this.recover();
+    while (this.now + ACTION_MS <= end) {
+      this.recover();
+      if (this.houseDue && this.houseDue <= this.now) {
+        this.house++;
+        this.houseDue = 0;
+      }
+      this.openBoard();
+      this.claimStory();
+      this.barns.tend(this);
+      this.provisions.collectKitchen(this);
+      this.provisions.sellSurplus(this);
+      const workReserve = this.farm.workingCapital;
+      if (
+        this.fulfillOrder() ||
+        this.simpleStoryStep() ||
+        this.farm.harvestTree(this) ||
+        this.farm.harvestPlots(this, farmEnd) ||
+        this.provisions.startCooking(this) ||
+        this.provisions.eat(this, workReserve) ||
+        this.invest(workReserve)
+      ) {
+        this.now += ACTION_MS;
+      } else if (helps < this.profile.helpsPerSession && this.help()) {
+        helps++;
+        this.now += ACTION_MS;
+      } else if (
+        jobs < this.profile.jobShiftsPerSession &&
+        this.workShift(end)
+      ) {
+        jobs++;
+      } else if (
+        casts < this.profile.fishingCastsPerSession &&
+        this.fish(end, session.hour)
+      ) {
+        casts++;
+      } else {
+        if (this.now < farmEnd) this.farm.plant(this, farmEnd, nextStart);
+        this.now += ACTION_MS;
+      }
+    }
+  }
+
+  private openBoard() {
+    const cfg = CONFIG.orders;
+    if (this.level < cfg.unlockLevel) return;
+    const hasVip = this.level >= cfg.vip.unlockLevel;
+    if (this.boardLevel && (!hasVip || this.boardLevel >= cfg.vip.unlockLevel))
+      return;
+    const goods = orderGoods(
+      this.level,
+      CONFIG.crops,
+      CONFIG.livestock,
+      CONFIG.cooking,
+    );
+    const batches = [
+      { open: this.boardLevel === 0, vip: false, count: cfg.perDay },
+      {
+        open: hasVip && this.boardLevel < cfg.vip.unlockLevel,
+        vip: true,
+        count: cfg.vip.perDay,
+      },
+    ];
+    for (const batch of batches) {
+      if (!batch.open) continue;
+      for (let slot = 0; slot < batch.count; slot++) {
+        const order = generateOrder(
+          `${this.seed}:${this.day.day}:${batch.vip}:${slot}`,
+          this.level,
+          batch.vip,
+          batch.vip ? goods.vip : goods.normal,
+          cfg,
+        );
+        if (order) this.orders.push(order);
+      }
+    }
+    this.boardLevel = this.level;
+  }
+
+  private fulfillOrder() {
+    const index = this.orders.findIndex((order) =>
+      order.items.every(
+        (item) => this.provisions.count(item.code) >= item.quantity,
+      ),
+    );
+    if (index < 0) return false;
+    const [order] = this.orders.splice(index, 1);
+    for (const item of order!.items)
+      this.provisions.stock(item.code, -item.quantity);
+    const key = order!.vip ? "Đơn VIP" : "Đơn thường";
+    this.earn(key, order!.rewardXu);
+    this.gainXp(order!.xp, key);
+    if (order!.vip) this.day.vipOrders++;
+    else this.day.normalOrders++;
+    this.story.record(
+      QuestEvents.ORDER_DONE,
+      1,
+      order!.vip ? "VIP" : undefined,
+    );
+    return true;
+  }
+
+  private claimStory() {
+    this.story.accept(this.level);
+    const quest = this.story.claim(this.house, this.provisions.count);
+    if (!quest) return;
+    for (const item of quest.deliver)
+      this.provisions.stock(item.itemCode, -item.quantity);
+    this.earn("Cốt truyện", quest.rewardXu);
+    this.gainXp(quest.rewardXp, "Cốt truyện");
+    this.farm.grantTree(quest.tree, this.now);
+  }
+
+  private simpleStoryStep() {
+    for (const event of ["journal_open", "seat_sit", "npc_talk"] as const) {
+      const objective = this.story.remaining(event)[0];
+      if (!objective) continue;
+      this.story.record(event, 1, objective.filter);
+      return true;
+    }
+    const npcHelp = this.story
+      .remaining("farm_help")
+      .find((objective) => objective.filter);
+    if (npcHelp) {
+      this.story.record("farm_help", 1, npcHelp.filter);
+      return true;
+    }
+    return false;
+  }
+
+  private workShift(end: number) {
+    const job = JOBS_CONFIG.stall;
+    if (
+      this.level < JOBS_CONFIG.unlockLevel ||
+      this.shifts >= JOBS_CONFIG.shiftsPerDay ||
+      this.now + job.timeLimitSec * SECOND_MS > end
+    )
+      return false;
+    const payout =
+      this.profile.jobShiftsPerSession >= JOBS_CONFIG.shiftsPerDay
+        ? job.xuMax
+        : Math.round(
+            job.xuMin +
+              hashUnit(`${this.seed}:job:${this.day.day}:${this.shifts}`) *
+                (job.xuMax - job.xuMin),
+          );
+    const xu = Math.min(payout, JOBS_CONFIG.dailyXuCap - this.day.jobsXu);
+    if (!xu) return false;
+    this.now += job.timeLimitSec * SECOND_MS;
+    this.shifts++;
+    this.day.jobsXu += xu;
+    this.earn("Làm thêm", xu);
+    return true;
+  }
+
+  private help() {
+    if (
+      this.level < CONFIG.social.unlockLevel ||
+      this.helpVisits >= CONFIG.social.helpsPerDay
+    )
+      return false;
+    if (!this.useEnergy(CONFIG.energy.CARE_PLOT_COST)) return false;
+    this.helpVisits++;
+    this.day.helpXp += CONFIG.social.helpXp;
+    this.gainXp(CONFIG.social.helpXp, "Giúp vườn");
+    return true;
+  }
+
+  private fish(end: number, hour: number) {
+    if (this.level < FISHING.unlockLevel || this.energy < FISHING.energyCost)
+      return false;
+    const cast = rollCast(`${this.seed}:cast:${this.castIndex}`, hour, FISHING);
+    const duration = cast.biteMs + ACTION_MS;
+    if (this.now + duration > end) return false;
+    if (!this.bait) {
+      if (!this.pay("Mồi câu", FISHING.bait.packPriceXu)) return false;
+      this.bait = FISHING.bait.packSize;
+    }
+    this.castIndex++;
+    this.bait--;
+    this.useEnergy(FISHING.energyCost);
+    this.now += duration;
+    if (cast.fish) {
+      const { code, xp } = cast.fish;
+      this.provisions.stockFish(cast.fish);
+      this.gainXp(xp, "Câu cá");
+      this.story.record("fish_catch", 1, code);
+    }
+    return true;
+  }
+
+  houseReadyForKitchen() {
+    return CONFIG.home.houseLevels.some(
+      (tier) => tier.level <= this.house && tier.unlocks.includes("kitchen"),
+    );
+  }
+
+  private invest(reserve: number) {
+    if (this.farm.expand(this, reserve)) return true;
+    const house = CONFIG.home.houseLevels.find(
+      (tier) => tier.level === this.house + 1,
+    );
+    if (
+      !this.houseDue &&
+      house &&
+      house.unlockLevel <= this.level &&
+      this.pay("Nâng nhà", house.costXu, reserve)
+    ) {
+      this.houseDue = this.now + house.buildMinutes * MINUTE_MS;
+      return true;
+    }
+    if (this.farm.buyTree(this, reserve)) return true;
+    if (
+      !this.hasBicycle &&
+      this.level >= BICYCLE.unlockLevel &&
+      this.pay("Xe đạp", this.bicyclePrice, this.bicyclePrice ? reserve : 0)
+    ) {
+      this.hasBicycle = true;
+      return true;
+    }
+    const outfit = Object.values(CONFIG.characters.presets)
+      .filter(
+        (preset) =>
+          preset.enabled &&
+          preset.priceXu > 0 &&
+          preset.unlockLevel <= this.level &&
+          preset.basePreset === CONFIG.characters.defaultPreset,
+      )
+      .sort((a, b) => a.priceXu - b.priceXu)[0];
+    if (
+      !this.hasOutfit &&
+      outfit &&
+      this.story.canDoOnce("fashion_buy") &&
+      this.pay("Trang phục/preset", outfit.priceXu, reserve)
+    ) {
+      this.hasOutfit = true;
+      this.story.record("fashion_buy");
+      return true;
+    }
+    const dogTier = DOG.tiers[this.dogTier];
+    if (
+      dogTier &&
+      this.level >= dogTier.unlockLevel &&
+      (this.dogTier === 0
+        ? this.story.canDoOnce("dog_adopt")
+        : this.profile.investInBarnTiers) &&
+      this.pay(
+        this.dogTier ? "Nâng cấp chó" : "Nhận nuôi chó",
+        this.dogTier ? dogTier.upgradeXu : DOG.priceXu,
+        reserve,
+      )
+    ) {
+      this.dogTier++;
+      this.story.record("dog_adopt");
+      return true;
+    }
+    if (
+      this.dogTier &&
+      this.now >= this.dogFedUntil &&
+      this.pay("Thức ăn chó", DOG.foodPriceXu, reserve)
+    ) {
+      this.dogFedUntil = this.now + DOG.foodHours * HOUR_MS;
+      this.story.record("dog_feed");
+      return true;
+    }
+    return this.barns.invest(this, reserve);
+  }
+}
+
+export function simulate(
+  profile: Profile,
+  { seed = SIM_SEED, pd16Bicycle = false }: Options = {},
+) {
+  const price = pd16Bicycle
+    ? PD16_SIMULATION_CONFIG.bicyclePriceXu
+    : BICYCLE.priceXu;
+  return new Simulation(profile, `${seed}:${profile.name}`, price).run();
+}
