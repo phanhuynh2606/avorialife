@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   HANOI_BASE_MAP,
   HANOI_MAP,
+  HANOI_PARK_LANDMARKS,
+  hanoiAccess,
   NAM_HUONG_VISITOR_ENTRY,
+  VUA_LE_VISIT,
   planHanoiMap,
   planHanoiPerimeter,
   HANOI_GATES,
@@ -47,6 +50,19 @@ import {
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 
 describe("Hanoi main city", () => {
+  it("blocks the park landmark bases and keeps the Vua Le approach walkable", () => {
+    for (const [name, point] of Object.entries(HANOI_PARK_LANDMARKS)) {
+      expect(isWalkable(toHanoiWorld(point)), name).toBe(false);
+    }
+    const pavilion = HANOI_PARK_LANDMARKS.nha_bat_giac;
+    expect(isWalkable(toHanoiWorld({ x: pavilion.x, y: pavilion.y + 8 }))).toBe(false);
+    const memorial = HANOI_PARK_LANDMARKS.cam_tu_quan;
+    expect(isWalkable(toHanoiWorld({ x: memorial.x, y: memorial.y - 5 }))).toBe(false);
+    expect(hanoiAccess.rearFronts[383]).toBeUndefined();
+    expect(HANOI_MAP.roads.find(({ id }) => id === -27045)?.kind).toBe("footway");
+    expect(isWalkable(toHanoiWorld(VUA_LE_VISIT))).toBe(true);
+  });
+
   it("opens all four sides of the ring road and stops movement at the perimeter wall", () => {
     const ring = planHanoiPerimeter(HANOI_BASE_MAP.bounds).road.line.map(toHanoiWorld);
     for (const [i, end] of ring.slice(1).entries()) {

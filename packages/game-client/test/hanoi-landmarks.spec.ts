@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three/webgpu";
-import { hanoiSurfaceAt } from "@avoria/game-config";
+import { HANOI_WALK, hanoiSurfaceAt } from "@avoria/game-config";
 import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
 import { planHanoiAlleySigns } from "../src/hanoi/alley-signs";
+import { OSM_PARK_TREES } from "../src/hanoi/osm-park-trees";
 
 const cases: [string, () => THREE.BufferGeometry, number, number][] = [
   ["buu_dien", () => buildBuuDien(), 20, 32],
@@ -73,6 +74,11 @@ describe("hanoi landmarks", () => {
         expect(hanoiSurfaceAt({ x: p.x + o * cx, y: p.z - o * sz }), `${p.text} offset=${o}`).not.toBe("road");
       }
     }
+  });
+
+  it("keeps surveyed tree locations clear of roads and landmark footprints", () => {
+    const points = OSM_PARK_TREES.flatMap(({ points }) => points.map(([x, y]) => ({ x, y })));
+    expect(points.filter((point) => hanoiSurfaceAt(point) === "road" || !HANOI_WALK.walkable(point))).toEqual([]);
   });
 
   it("đặt biển ở miệng ngõ mở ra phố và bỏ qua đường không có tên", () => {

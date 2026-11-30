@@ -434,6 +434,57 @@ export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.map((b, i
   height: 3.7,
 }));
 
+export const HANOI_PARK_LANDMARKS = {
+  tuong_duc_me: { x: -171.5, y: -72.9, rotY: 1.9 },
+  tuong_dai_ly_thai_to: { x: 364, y: 85, rotY: -Math.PI / 2 },
+  nha_bat_giac: { x: 388, y: 85, rotY: 0 },
+  thap_hoa_phong: { x: 240, y: 213, rotY: 0.15 },
+  dai_vua_le: { x: -4.3, y: -89.6, rotY: Math.PI / 2 },
+  cam_tu_quan: { x: 285, y: -313.4, rotY: -Math.PI / 2 },
+} as const;
+
+function parkLandmarkObstacle(
+  name: keyof typeof HANOI_PARK_LANDMARKS,
+  id: number,
+  points: readonly (readonly [number, number])[],
+): Polygon {
+  const { x, y, rotY } = HANOI_PARK_LANDMARKS[name];
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const outline = points.map(([u, v]) => ({
+    x: x + u * cos + v * sin,
+    y: y - u * sin + v * cos,
+  }));
+  return { id, outline: [...outline, outline[0]!] };
+}
+
+function parkLandmarkBase(
+  name: keyof typeof HANOI_PARK_LANDMARKS,
+  id: number,
+  radius: number,
+  sides: number,
+  phase: number,
+): Polygon {
+  return parkLandmarkObstacle(name, id, Array.from({ length: sides }, (_, i) => {
+    const angle = phase + (i * 2 * Math.PI) / sides;
+    return [radius * Math.cos(angle), radius * Math.sin(angle)];
+  }));
+}
+
+// Các đế GLB trong công viên nằm ngoài footprint nhà trong snapshot OSM.
+const PARK_LANDMARK_OBSTACLES = [
+  parkLandmarkBase("tuong_duc_me", -420, 2.66, 32, 0),
+  parkLandmarkBase("tuong_dai_ly_thai_to", -421, 7.6, 8, Math.PI / 8),
+  parkLandmarkBase("nha_bat_giac", -422, 6.75, 8, Math.PI / 8),
+  parkLandmarkBase("thap_hoa_phong", -423, Math.hypot(3.3, 3.3), 4, Math.PI / 4),
+  parkLandmarkBase("dai_vua_le", -424, 7, 8, Math.PI / 8),
+  parkLandmarkObstacle("nha_bat_giac", -425, [[-2.02, 5.8], [2.02, 5.8], [2.02, 8.7], [-2.02, 8.7]]),
+  parkLandmarkObstacle("tuong_dai_ly_thai_to", -426, [[-7.8, -1.65], [7.8, -1.65], [7.8, 1.65], [-7.8, 1.65]]),
+  parkLandmarkObstacle("tuong_dai_ly_thai_to", -427, [[-1.65, -7.8], [1.65, -7.8], [1.65, 7.8], [-1.65, 7.8]]),
+  parkLandmarkObstacle("dai_vua_le", -428, [[-1.5, -7.2], [1.5, -7.2], [1.5, 7.2], [-1.5, 7.2]]),
+  parkLandmarkObstacle("cam_tu_quan", -429, [[-6, -3.5], [6, -3.5], [6, 3.5], [-6, 3.5]]),
+];
+
 export function createHanoiMapWalk(map: HanoiMap) {
   return createHanoiWalk([
     ...map.buildings.filter(({ id }) => id !== DINH_NAM_HUONG_BUILDING_ID),
@@ -443,6 +494,7 @@ export function createHanoiMapWalk(map: HanoiMap) {
     ...TREE_OBSTACLES,
     ...THAP_BUT_OBSTACLES,
     ...SERVICE_BUILDING_OBSTACLES,
+    ...PARK_LANDMARK_OBSTACLES,
     ...perimeterWalls(map.bounds).map(({ obstacle }) => obstacle),
   ], map.water, map.plots, hanoiPerimeterBounds(map.bounds));
 }
