@@ -3,6 +3,7 @@ import {
   JOBS_CONFIG,
   PD16_SIMULATION_CONFIG,
   STARTING_STATE,
+  VEHICLES,
   getRequiredXpForLevel,
 } from "@avoria/game-config";
 
@@ -10,6 +11,7 @@ import {
   BICYCLE,
   CONFIG,
   PROFILES,
+  SHOWROOM_VEHICLES,
   SIM_DAYS,
   SIM_SEED,
   TARGET,
@@ -25,12 +27,12 @@ const within = (value: number | null, bounds: readonly [number, number]) =>
 const verdict = (pass: boolean) => (pass ? "Đạt" : "Không đạt");
 const display = (value: number | null) => (value === null ? "—" : xu(value));
 const surplus = (result: Result) => total(result.earned) - total(result.spent);
+const vehicleSpend = (result: Result) => result.spent["Mua xe"] ?? 0;
 
 function checks(results: Result[]) {
   const [, normal, hardcore] = results;
   return {
     normalDays: within(normal!.level20Day, TARGET.normalDays),
-    normalSurplus: within(surplus(normal!), TARGET.normalSurplus),
     hardcoreLead:
       hardcore!.level20Day !== null &&
       normal!.level20Day !== null &&
@@ -42,15 +44,34 @@ function summary(results: Result[]) {
   const target = checks(results);
   const statuses = [
     "Không có ngưỡng",
-    `Lv 20: ${verdict(target.normalDays)} · Số dư thuần: ${verdict(target.normalSurplus)}`,
+    `Lv 20: ${verdict(target.normalDays)}`,
     `Sớm hơn Normal: ${verdict(target.hardcoreLead)}`,
   ];
   return [
-    "| Archetype | Ngày đạt Lv 20 | Tổng thu Xu | Tổng chi Xu | Dư Xu thuần | Ví cuối ngày đạt Lv 20 | Ví ngày 30 | So với mục tiêu |",
-    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-    ...results.map(
-      (result, index) =>
-        `| ${result.name} | ${display(result.level20Day)} | ${xu(total(result.earned))} | ${xu(total(result.spent))} | ${xu(surplus(result))} | ${display(result.level20Balance)} | ${xu(result.balance)} | ${statuses[index]} |`,
+    "| Archetype | Ngày đạt Lv 20 | Tổng thu Xu | Tổng chi Xu | Ví cuối ngày đạt Lv 20 | Cấp ngày 30 | Xe đã mua (ngày) | Chi mua xe | Xu dư trước mua xe | Xu dư sau mua xe | Xe kế tiếp | So với mục tiêu |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- | --- |",
+    ...results.map((result, index) => {
+      const bought = result.vehicles
+        .map(({ code, day }) => `\`${code}\` (N${day})`)
+        .join(", ");
+      const next = SHOWROOM_VEHICLES[result.vehicles.length];
+      const nextVehicle = next
+        ? `\`${next[0]}\` · Lv ${next[1].unlockLevel} · ${xu(next[1].priceXu)} Xu`
+        : "—";
+      return `| ${result.name} | ${display(result.level20Day)} | ${xu(total(result.earned))} | ${xu(total(result.spent))} | ${display(result.level20Balance)} | ${result.days.at(-1)!.level} | ${bought || "—"} | ${xu(vehicleSpend(result))} | ${xu(result.balance + vehicleSpend(result))} | ${xu(result.balance)} | ${nextVehicle} | ${statuses[index]} |`;
+    }),
+  ].join("\n");
+}
+
+function referenceSummary(baseline: Result[], pd16: Result[]) {
+  return [
+    "| Kịch bản | Archetype | Ngày đạt Lv 20 | Tổng thu Xu | Tổng chi Xu | Dư Xu thuần | Ví cuối ngày đạt Lv 20 | Ví ngày 30 |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ...[baseline, pd16].flatMap((results, index) =>
+      results.map(
+        (result) =>
+          `| ${index === 0 ? "Baseline" : "PD-16"} | ${result.name} | ${display(result.level20Day)} | ${xu(total(result.earned))} | ${xu(total(result.spent))} | ${xu(surplus(result))} | ${display(result.level20Balance)} | ${xu(result.balance)} |`,
+      ),
     ),
   ].join("\n");
 }
@@ -123,24 +144,11 @@ function recommendations(results: Result[]) {
       `- Tiến độ Normal ${fast ? "nhanh hơn" : "chậm hơn"} mục tiêu. Trong Admin thử ${fast ? "giảm" : "tăng"} 10% \`crops.*.xpReward\` ở nhóm Lv ${Math.min(...crops.map((crop) => crop.unlockLevel))}–${Math.max(...crops.map((crop) => crop.unlockLevel))}, giữ giá bán trong lần thử đầu để đo riêng ảnh hưởng của XP. Chạy lại ba archetype trước khi publish.`,
     );
   }
-  if (!target.normalSurplus) {
-    const high = surplus(normal) > TARGET.normalSurplus[1];
-    const gap = high
-      ? surplus(normal) - TARGET.normalSurplus[1]
-      : TARGET.normalSurplus[0] - surplus(normal);
-    const cropRevenue = normal.earned["Nông sản"] ?? 0;
+  const next = SHOWROOM_VEHICLES[normal.vehicles.length];
+  if (next)
     advice.push(
-      `- Dư Xu Normal lệch ${xu(gap)} Xu so với biên gần nhất. Bán nông sản trực tiếp góp ${xu(cropRevenue)} Xu trong 30 ngày. Thử ${high ? "giảm" : "tăng"} 10% \`crops.*.sellXuPerUnit\` cho cây Lv 16–20, rồi chạy lại cả ba archetype để đo ảnh hưởng lên bán NPC và đơn hàng. Chạy riêng một lượt với giá cây giữ nguyên và điều chỉnh \`orders.xuMultiplier\` ${high ? "từ cấu hình hiện tại về gần 1,0" : "lên 10%"} để đo đòn bẩy tiền thưởng đơn.`,
+      `- Giữ giá cây và thưởng đơn trong lượt kiểm tiếp theo. Đo thời gian Normal tích đủ ${xu(next[1].priceXu)} Xu cộng vốn dự phòng và đạt Lv ${next[1].unlockLevel} để mua \`${next[0]}\`. Sau đó theo dõi số dư khi người chơi đi tiếp qua các bậc Showroom trước khi đề xuất chỉnh nguồn thu.`,
     );
-    if (
-      high &&
-      normal.level20Balance !== null &&
-      normal.level20Balance < TARGET.normalSurplus[0]
-    )
-      advice.push(
-        `- Normal còn ${xu(normal.level20Balance)} Xu cuối ngày đạt Lv 20 và tăng thêm ${xu(normal.balance - normal.level20Balance)} Xu tới ngày 30. Giữ giá nâng nhà và mở ô đầu game trong lượt thử đầu để tránh siết thêm vốn tận dụng bếp. Nếu lần thử giảm giá cây cuối P1 vẫn còn dư lớn, cần PO duyệt một sink lặp lại sau Lv 20 với mục tiêu thu hẹp chênh lệch đã đo, rồi chạy lại simulator trước khi publish.`,
-      );
-  }
   if (!target.hardcoreLead)
     advice.push(
       "- Chưa thấy chênh lệch tiến độ đủ rõ. Thử thay đổi nhóm cây ngắn qua `crops.*.growSeconds`, rồi đo lại mức hưởng lợi theo số phiên và kiểm tra trần Thể lực từ ăn.",
@@ -155,6 +163,24 @@ export function renderReport() {
   const pd16 = PROFILES.map((profile) =>
     simulate(profile, { pd16Bicycle: true }),
   );
+  const baselineReference = PROFILES.map((profile) =>
+    simulate(profile, { showroom: false }),
+  );
+  const pd16Reference = PROFILES.map((profile) =>
+    simulate(profile, { pd16Bicycle: true, showroom: false }),
+  );
+  const afterLevel20 = baseline.flatMap((result) => {
+    const { level20Day, level20Balance } = result;
+    if (level20Day === null || level20Balance === null) return [];
+    const laterPurchases = result.vehicles.filter(
+      ({ day }) => day > level20Day,
+    );
+    const laterSpend = laterPurchases.reduce(
+      (sum, { code }) => sum + VEHICLES[code]!.priceXu,
+      0,
+    );
+    return `- ${result.name} còn ${xu(level20Balance)} Xu cuối ngày đạt Lv ${TARGET.level}. Từ đó đến ngày ${SIM_DAYS}, ví tăng ròng ${xu(result.balance + laterSpend - level20Balance)} Xu trước khi tính chi mua xe trong giai đoạn này. Khoản mua xe sau ngày đạt mốc là ${xu(laterSpend)} Xu và ví còn ${xu(result.balance)} Xu.`;
+  });
   const xp20 = Array.from(
     { length: TARGET.level - STARTING_STATE.LEVEL },
     (_, index) => getRequiredXpForLevel(index + STARTING_STATE.LEVEL),
@@ -187,9 +213,15 @@ Phase P1 · Chạy ${SIM_DAYS} ngày, seed \`${SIM_SEED}\`. [ADR-041 / PD-16](ht
 
 ## Kết luận
 
-Baseline kiểm Normal đạt Lv ${TARGET.level} trong ${TARGET.normalDays.join("–")} ngày, dư thuần ${TARGET.normalSurplus.map(xu).join("–")} Xu sau ${SIM_DAYS} ngày và Hardcore về đích sớm hơn Normal ít nhất ${TARGET.hardcoreLeadDays} ngày. Dư thuần là tổng thu trừ tổng chi; số dư ví cộng thêm ${STARTING_STATE.GOLD} Xu khởi tạo.
+Tiêu chí chính là Normal đạt Lv ${TARGET.level} trong ${TARGET.normalDays.join("–")} ngày. Tiêu chí phụ là Hardcore về đích sớm hơn Normal ít nhất ${TARGET.hardcoreLeadDays} ngày. Sau mốc Lv ${TARGET.level}, đánh giá Xu tích lũy theo số bậc xe đã mua và cấp cùng giá của xe kế tiếp. Phần tiền còn lại có thể dành cho bậc Showroom tiếp theo.
+
+Baseline dùng xe đạp Lv ${BICYCLE.unlockLevel} giá ${BICYCLE.priceXu} Xu. Mô phỏng xét mua xe trả Xu tại Tiệm xe và Showroom sau các khoản đầu tư sinh lời trong mỗi lượt, giữ lại vốn mua hạt giống cho các ô đất. Lộ trình theo giá trong config là ${SHOWROOM_VEHICLES.map(([code]) => `\`${code}\``).join(" → ")}. Xe kế tiếp phải đủ cấp và đủ giá cộng vốn dự phòng. Mỗi lần mua dùng một thao tác chuẩn. Chi phí nhiên liệu, sạc và lợi ích di chuyển nằm ngoài mô hình.
+
+“Xu dư sau mua xe” là số dư ví thực tế ngày ${SIM_DAYS}, gồm ${STARTING_STATE.GOLD} Xu khởi tạo. “Xu dư trước mua xe” cộng lại khoản “Mua xe” vào số dư đó trong cùng lượt chạy. Bảng đối chiếu bên dưới chạy riêng với Showroom tắt để đo cả thay đổi dòng tiền do quyết định chi tiêu.
 
 ${summary(baseline)}
+
+${afterLevel20.join("\n")}
 
 ## Kịch bản PD-16 với xe đạp ${PD16_SIMULATION_CONFIG.bicyclePriceXu} Xu
 
@@ -197,7 +229,13 @@ Baseline dùng giá ${BICYCLE.priceXu} Xu từ domain vehicles. Kịch bản nà
 
 ${summary(pd16)}
 
-Thay đổi dư Xu thuần so với baseline: ${pd16.map((result, index) => `${result.name} ${xu(surplus(result) - surplus(baseline[index]!))} Xu`).join(", ")}.
+## Đối chiếu hai kịch bản trước khi mô hình hóa Tiệm xe và Showroom
+
+Hai lượt đối chiếu giữ nguyên chính sách SIM-003 cũ và giá xe đạp tương ứng. Dư Xu thuần bằng tổng thu trừ tổng chi.
+
+${referenceSummary(baselineReference, pd16Reference)}
+
+Chênh lệch dư Xu thuần của PD-16 so với Baseline trong lượt đối chiếu là ${pd16Reference.map((result, index) => `${result.name} ${xu(surplus(result) - surplus(baselineReference[index]!))} Xu`).join(", ")}.
 
 ## Mốc hằng ngày của baseline
 

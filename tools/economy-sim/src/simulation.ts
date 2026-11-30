@@ -24,6 +24,7 @@ import {
   CONFIG,
   MINUTE_MS,
   SECOND_MS,
+  SHOWROOM_VEHICLES,
   SIM_DAYS,
   SIM_SEED,
   TARGET,
@@ -37,6 +38,15 @@ type Ledger = Record<string, number>;
 export interface Options {
   seed?: string;
   pd16Bicycle?: boolean;
+  showroom?: boolean;
+}
+
+interface VehiclePurchase {
+  code: string;
+  day: number;
+  level: number;
+  reserve: number;
+  balance: number;
 }
 
 export interface Day {
@@ -74,6 +84,7 @@ export class Simulation {
   private readonly farm: Farm;
   private readonly earned: Ledger = {};
   private readonly spent: Ledger = {};
+  private readonly vehicles: VehiclePurchase[] = [];
   private readonly xpSources: Ledger = {};
   private totalXp = 0;
   private xp = 0n;
@@ -99,6 +110,7 @@ export class Simulation {
     readonly profile: Profile,
     private readonly seed: string,
     private readonly bicyclePrice: number,
+    private readonly showroom = true,
   ) {
     this.farm = new Farm(seed);
   }
@@ -196,6 +208,7 @@ export class Simulation {
       days: this.days,
       earned: this.earned,
       spent: this.spent,
+      vehicles: this.vehicles,
       balance: this.balance,
       xpSources: this.xpSources,
       level20Day: this.level20Day,
@@ -483,16 +496,39 @@ export class Simulation {
       this.story.record("dog_feed");
       return true;
     }
-    return this.barns.invest(this, reserve);
+    if (this.barns.invest(this, reserve)) return true;
+    const next = this.showroom
+      ? SHOWROOM_VEHICLES[this.vehicles.length]
+      : undefined;
+    if (!next) return false;
+    const [code, vehicle] = next;
+    if (
+      this.level < vehicle.unlockLevel ||
+      !this.pay("Mua xe", vehicle.priceXu, reserve)
+    )
+      return false;
+    this.vehicles.push({
+      code,
+      day: this.day.day,
+      level: this.level,
+      reserve,
+      balance: this.balance,
+    });
+    return true;
   }
 }
 
 export function simulate(
   profile: Profile,
-  { seed = SIM_SEED, pd16Bicycle = false }: Options = {},
+  { seed = SIM_SEED, pd16Bicycle = false, showroom = true }: Options = {},
 ) {
   const price = pd16Bicycle
     ? PD16_SIMULATION_CONFIG.bicyclePriceXu
     : BICYCLE.priceXu;
-  return new Simulation(profile, `${seed}:${profile.name}`, price).run();
+  return new Simulation(
+    profile,
+    `${seed}:${profile.name}`,
+    price,
+    showroom,
+  ).run();
 }

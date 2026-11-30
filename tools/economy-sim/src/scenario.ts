@@ -2,6 +2,7 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   HOUR_MS,
   JOBS_CONFIG,
+  VEHICLES,
 } from "@avoria/game-config";
 
 export const CONFIG = DEFAULT_GAMEPLAY_CONFIG;
@@ -10,6 +11,9 @@ const bicycle = Object.values(CONFIG.vehicles).find(
 );
 if (!bicycle) throw new Error("SIM-003 cần config xe đạp.");
 export const BICYCLE = bicycle;
+export const SHOWROOM_VEHICLES = Object.entries(VEHICLES)
+  .filter(([, vehicle]) => vehicle.priceXu > 0)
+  .sort(([, a], [, b]) => a.priceXu - b.priceXu);
 export const SIM_DAYS = 30;
 export const SIM_SEED = "SIM-003-v3";
 export const SECOND_MS = 1000;
@@ -19,7 +23,6 @@ export const MINUTE_MS = HOUR_MS / 60;
 export const TARGET = {
   level: 20,
   normalDays: [11, 16],
-  normalSurplus: [5000, 15000],
   hardcoreLeadDays: 2,
 } as const;
 

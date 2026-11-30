@@ -3,6 +3,7 @@ import {
   JOBS_CONFIG,
   PD16_SIMULATION_CONFIG,
   STARTING_STATE,
+  VEHICLES,
 } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 
@@ -67,6 +68,35 @@ describe("Economy Simulation v3", () => {
     expect(baseline.xpSources["Làm thêm"]).toBeUndefined();
   });
 
+  it.each([false, true])(
+    "mua xe theo bậc giá và cấp mở trong kịch bản PD-16 = %s",
+    (pd16Bicycle) => {
+      const profile = PROFILES[2]!;
+      const result = simulate(profile, { pd16Bicycle });
+      const reference = simulate(profile, { pd16Bicycle, showroom: false });
+      const catalog = Object.entries(VEHICLES)
+        .filter(([, vehicle]) => vehicle.priceXu > 0)
+        .sort(([, a], [, b]) => a.priceXu - b.priceXu);
+      expect(reference.vehicles).toEqual([]);
+      expect(reference.spent["Mua xe"]).toBeUndefined();
+      expect(result.vehicles.length).toBeGreaterThan(1);
+      expect(result.vehicles.map(({ code }) => code)).toEqual(
+        catalog.slice(0, result.vehicles.length).map(([code]) => code),
+      );
+      for (const { code, level, balance, reserve } of result.vehicles) {
+        expect(level).toBeGreaterThanOrEqual(VEHICLES[code]!.unlockLevel);
+        expect(reserve).toBeGreaterThan(0);
+        expect(balance).toBeGreaterThanOrEqual(reserve);
+      }
+      expect(result.spent["Mua xe"]).toBe(
+        result.vehicles.reduce(
+          (sum, { code }) => sum + VEHICLES[code]!.priceXu,
+          0,
+        ),
+      );
+    },
+  );
+
   it("xuất timeline, hai kịch bản và kết luận cân bằng", () => {
     const report = renderReport();
     expect(report).toBe(renderReport());
@@ -77,5 +107,7 @@ describe("Economy Simulation v3", () => {
     expect(report).toContain(`${PD16_SIMULATION_CONFIG.bicyclePriceXu} Xu`);
     expect(report).toContain("Admin");
     expect(report).toContain("Kết luận");
+    expect(report).toContain("Xu dư trước mua xe");
+    expect(report).toContain("Xu dư sau mua xe");
   });
 });
