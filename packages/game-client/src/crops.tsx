@@ -77,19 +77,6 @@ const SCALE = 1.8 * (PS / 1.6); // 1 cây mỗi ô: cỡ cây theo cạnh ô (1,
 // Một vật liệu chung cho cả ruộng: phần mới xuất hiện (đất ướt, cỏ, sâu) không bắt card đồ họa dựng thêm bộ vẽ → không khựng
 const CROP_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 
-// ── Mô hình Cozy Farm (asset Fab, apps/web/public/vendor/cozyfarm, không commit): ô đất khô/ướt + các giai đoạn cà chua
-const COZY_URL = "/vendor/cozyfarm/";
-const COZY = {
-  seed: "Crops/Tomato/Tomato_S1_Seed",
-  sprout: "Crops/Tomato/Tomato_S2_Sprout",
-  young: "Crops/Tomato/Tomato_S3_Young",
-  growing: "Crops/Tomato/Tomato_S4_Growing",
-  harvest: "Crops/Tomato/Tomato_S6_Harvest",
-  withered: "Crops/Tomato/Tomato_Withered",
-} as const;
-type CozyKey = keyof typeof COZY;
-// Mặt đất từng ô: 3 luống đất nhô bo tròn chạy dọc + cục đất trên luống (khối thật, nhìn chếch vẫn ra hình như game nông trại);
-// rãnh giữa luống là mặt khối đất đắp. Màu theo trạng thái, không dùng ảnh nên không mờ.
 // Mặt đất từng ô: 1 mặt phẳng dán texture đất vẽ tay nhìn thẳng từ trên, không đổ sáng sẵn (.img2threejs/soil/tex_*.png)
 type SoilKind = "tilled" | "wet" | "dry" | "dead";
 const SOIL_KINDS: SoilKind[] = ["tilled", "wet", "dry", "dead"];
@@ -277,66 +264,6 @@ function XomLayer({ plots, visuals }: { plots: FarmPlotView[]; visuals: ReturnTy
 const WIND = 0.05;
 for (const f of Object.values(XOM)) useGLTF.preload(`${XOM_URL}${f}.glb`);
 
-const isTomato = (p: FarmPlotView) => (p.cropKey ?? "").endsWith("tomato");
-/** Giai đoạn nào dùng mô hình cà chua: hạt/mầm/héo cho mọi loại; đang lớn + chín riêng cà chua (loại khác chờ dựng theo ảnh mẫu). */
-function cozyModel(p: FarmPlotView, s: number): CozyKey | null {
-  if (s === 0) return "seed";
-  if (xomOf(p)) return null;
-  if (s === 1) return "sprout";
-  if (s === 2) return isTomato(p) ? "growing" : "young";
-  if (s === 3) return isTomato(p) ? "harvest" : null;
-  if (s === 4) return "withered";
-  return null;
-}
-const cozyPlant = (p: FarmPlotView, s: number) => s > 0 && (!!xomOf(p) || cozyModel(p, s) !== null);
-
-function CozyLayer({ plots, stages }: { plots: FarmPlotView[]; stages: number[] }) {
-  const gltfs = useGLTF(Object.values(COZY).map((n) => `${COZY_URL}${n}.glb`));
-  const parts = useMemo(() => {
-    const keys = Object.keys(COZY) as CozyKey[];
-    const mesh = (k: CozyKey) => gltfs[keys.indexOf(k)]!.scene.getObjectByProperty("isMesh", true) as THREE.Mesh;
-    const at = new Map<CozyKey, THREE.Matrix4[]>();
-    const push = (k: CozyKey, m: THREE.Matrix4) => (at.get(k) ?? at.set(k, []).get(k)!).push(m);
-    plots.forEach((p, i) => {
-      const c = FARM.plots[p.plotIndex];
-      if (!c) return;
-      const s = stages[i]!;
-      // ô đất 1 × 1 m, gốc ở mặt trên: phóng 1,4 lần phủ kín lòng ô, đặt ngay mặt đất đắp (héo thì lớp đất chết phủ lên)
-      const k = cozyModel(p, s);
-      if (k) {
-        // xoay ngẫu nhiên cố định theo số ô cho đỡ đều; cây lớn hơi thu nhỏ cho vừa ô 1,6 m
-        const yaw = ((p.plotIndex * 2.39996) % (Math.PI * 2)) - Math.PI;
-        const sc = (k === "seed" || k === "sprout" || k === "young" ? 1.6 : 0.9) * (PS / 1.6);
-        push(k, new THREE.Matrix4().compose(new THREE.Vector3(c[0], SOIL_TOP + TILE_LIFT, c[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(sc, sc, sc)));
-      }
-    });
-    return [...at].map(([k, ms]) => {
-      const m = mesh(k);
-      const mat = m.material as THREE.Material;
-      mat.side = THREE.DoubleSide; // lá mỏng 1 mặt (README: bật vẽ 2 mặt cho lá)
-      return { k, geo: m.geometry, mat, ms };
-    });
-  }, [gltfs, plots, stages]);
-  return (
-    <>
-      {parts.map(({ k, geo, mat, ms }) => (
-        <instancedMesh
-          key={`${k}${ms.length}`}
-          args={[geo, mat, ms.length]}
-          castShadow
-          receiveShadow
-          ref={(im) => {
-            if (!im) return;
-            ms.forEach((m, j) => im.setMatrixAt(j, m));
-            im.instanceMatrix.needsUpdate = true;
-          }}
-        />
-      ))}
-    </>
-  );
-}
-for (const n of Object.values(COZY)) useGLTF.preload(`${COZY_URL}${n}.glb`);
-
 function build(plots: FarmPlotView[], stages: number[]) {
   // Mỗi ô một bộ dựng có hạt ngẫu nhiên riêng theo số ô: đổi 1 ô không làm lá/cỏ/màu các ô khác xê dịch
   const all = new Map<P, THREE.BufferGeometry[]>();
@@ -368,8 +295,19 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
         wz = cz + Math.sin(a) * PS * 0.4;
       for (let j = 0; j < 5; j++) leafBlade("weed", wx + rnd() * 0.08, wz + rnd() * 0.08, 0.3 + Math.abs(rnd()) * 0.2, rnd() * 6, 0.35);
     }
-  // cây do mô hình Cozy Farm vẽ (CozyLayer): chỉ thêm sâu bò quanh gốc rồi thôi
-  if (s <= 0 || cozyPlant(p, s)) {
+  // Giai đoạn gieo hạt: đắp ụ đất nhỏ kèm hạt giống thay cho asset Cozy Farm ngoài repo
+  if (s === 0) {
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + rnd() * 0.4;
+      const sx = cx + Math.cos(a) * 0.14;
+      const sz = cz + Math.sin(a) * 0.14;
+      ball("ridge", 0.06, sx, SOIL_TOP + 0.005, sz, 0.45);
+      ball("seed", 0.032, sx, SOIL_TOP + 0.022, sz, 0.7);
+    }
+    return;
+  }
+  // Cây vẽ bằng mô hình GLB (XomLayer): chỉ thêm sâu bò quanh gốc rồi thôi
+  if (s < 0 || xomOf(p)) {
     if (p.hasBug && s > 0 && s < 4)
       for (let k = 0; k < 2; k++) {
         const a = k * Math.PI + rnd();
@@ -631,7 +569,6 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
       ))}
       <Suspense fallback={null}>
         <SoilLayer plots={plots} stages={stages} />
-        <CozyLayer plots={plots} stages={stages} />
         <XomLayer plots={plots} visuals={visuals} />
       </Suspense>
       <Bubbles plots={plots} stages={stages} />
