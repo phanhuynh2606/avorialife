@@ -101,6 +101,7 @@ describe("Economy Simulation v3", () => {
     },
   );
 
+  // Hai báo cáo chạy tổng cộng 24 lượt mô phỏng, có thể vượt 5 giây trên CI.
   it("xuất timeline, hai kịch bản và kết luận cân bằng", () => {
     const report = renderReport();
     expect(report).toBe(renderReport());
@@ -113,5 +114,5 @@ describe("Economy Simulation v3", () => {
     expect(report).toContain("Kết luận");
     expect(report).toContain("Xu dư trước mua xe");
     expect(report).toContain("Xu dư sau mua xe");
-  });
+  }, 30_000);
 });
