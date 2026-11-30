@@ -35,6 +35,14 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: Setup Python (for map geometry test)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python test dependencies
+        run: pip install --quiet shapely
+
       - name: Unit Tests
         run: pnpm run test
 

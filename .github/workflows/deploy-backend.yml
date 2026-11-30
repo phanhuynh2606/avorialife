@@ -63,5 +63,9 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trigger Dokploy redeploy
-        if: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK != '' }}
-        run: curl -fsS -X POST "${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}"
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          fi
