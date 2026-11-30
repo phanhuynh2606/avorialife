@@ -182,11 +182,15 @@ export class CharacterService {
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
       const c = await tx.character.findUniqueOrThrow({ where: { playerId } });
+      if (!c.appearanceSetAt && def.basePreset)
+        throw new BadRequestException("Vui lòng chọn nhân vật cơ bản trước khi mua trang phục");
       if (c.appearanceSetAt && basePresetOf(cfg, preset) !== basePresetOf(cfg, c.preset))
         throw new BadRequestException("Trang phục này không dành cho nhân vật của bạn");
+      if (await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset } } })) {
+        const wallet = await tx.wallet.findUniqueOrThrow({ where: { playerId }, select: { gold: true } });
+        return { preset, remainingGold: Number(wallet.gold) };
+      }
       if (player.level < def.unlockLevel) throw new BadRequestException(`${def.name} mở ở Cấp ${def.unlockLevel}`);
-      if (await tx.playerPreset.findUnique({ where: { playerId_preset: { playerId, preset } } }))
-        throw new ConflictException(`Bạn đã có ${def.name} rồi`);
       const wallet = await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(def.priceXu) }], "SHOP_BUY",
         { type: "preset", id: preset }, `preset:${playerId}:${preset}`);
       await tx.playerPreset.create({ data: { playerId, preset } });

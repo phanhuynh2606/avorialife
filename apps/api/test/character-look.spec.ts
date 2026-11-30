@@ -15,7 +15,8 @@ function setup(cfg: CharactersConfig, character: object, level = 1) {
       findUniqueOrThrow: vi.fn().mockResolvedValue(character),
       update: vi.fn(async ({ data }) => ({ ...character, ...data })),
     },
-    playerPreset: { findUnique: vi.fn().mockResolvedValue(null) },
+    playerPreset: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() },
+    wallet: { findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 1000n }) },
   };
   const prisma = { $transaction: vi.fn((cb) => cb(tx)) };
   const config = { get: vi.fn().mockResolvedValue({ data: cfg }) };
@@ -67,6 +68,7 @@ describe("chọn nhân vật", () => {
     const first = setup(CHARACTERS_CONFIG, { preset: "male_01", colors: {}, appearanceSetAt: null, presetChangedAt: null });
     await expect(first.svc.setLook("p", { preset: "female_01", colors: red })).resolves.toMatchObject({ preset: "female_01" });
     await expect(first.svc.setLook("p", { preset: "female_01_aodai", colors: red })).rejects.toThrow("nhân vật cơ bản");
+    await expect(first.svc.buyPreset("p", "female_01_aodai")).rejects.toThrow("nhân vật cơ bản");
 
     // female_02 không thể mặc hoặc mua đồ của female_01 (female_01_aodai)
     const f2 = setup(CHARACTERS_CONFIG, { preset: "female_02", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 10);
@@ -87,13 +89,19 @@ describe("chọn nhân vật", () => {
     await expect(svc.setLook("p", { preset: "male_01_aodai", colors: red }, now)).rejects.toThrow("59 phút");
   });
 
-  it("mua nhân vật tính phí: trừ đúng giá, khoá sổ tiền theo người chơi + nhân vật", async () => {
+  it("mua đúng giá và gửi lại vẫn thành công mà không trừ Xu hay tạo quyền sở hữu lần nữa", async () => {
     const cfg = structuredClone(CHARACTERS_CONFIG);
     cfg.presets.female_01_aodai!.priceXu = 5000;
     const { tx, svc } = setup(cfg, { preset: "female_01", colors: {}, appearanceSetAt: new Date(), presetChangedAt: null }, 6);
-    (tx as Record<string, unknown>).playerPreset = { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() };
+    vi.mocked(applyLedger).mockClear();
+    tx.playerPreset.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ playerId: "p", preset: "female_01_aodai" });
     const res = await svc.buyPreset("p", "female_01_aodai");
     expect(res).toEqual({ preset: "female_01_aodai", remainingGold: 1000 });
+    await expect(svc.buyPreset("p", "female_01_aodai")).resolves.toEqual(res);
+    expect(applyLedger).toHaveBeenCalledTimes(1);
+    expect(tx.playerPreset.create).toHaveBeenCalledExactlyOnceWith({
+      data: { playerId: "p", preset: "female_01_aodai" },
+    });
     const call = vi.mocked(applyLedger).mock.calls[0]!;
     expect(call[2]).toEqual([{ currency: "GOLD", delta: -5000n }]);
     expect(call[5]).toBe("preset:p:female_01_aodai");

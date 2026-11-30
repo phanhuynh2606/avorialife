@@ -15,7 +15,7 @@ const Preview = dynamic(() => import("./Preview"), {
 
 type Me = { player: { level: number }; character: (CharacterLook & { appearanceSetAt: string | null; owned: string[] }) | null };
 
-/** Chọn nhân vật + màu. Lần đầu sau đăng ký, và quay lại đây để đổi nhân vật (luật đổi theo config "characters"). */
+/** Chọn nhân vật lần đầu, sau đó mở lại để thử và mặc các bộ tương thích. */
 export default function CreatePage() {
   const router = useRouter();
   // bản Admin đã publish; chưa tải xong thì dùng mặc định trong code
@@ -50,11 +50,11 @@ export default function CreatePage() {
     return null;
   };
   // Lần đầu chỉ hiện nhân vật gốc miễn phí; về sau chỉ hiện đúng nhân vật gốc + các bộ trang phục của nhân vật đó
-  const myBase = me?.character?.appearanceSetAt ? basePresetOf(cfg, me.character.preset) : undefined;
+  const myBase = me?.character && basePresetOf(cfg, me.character.preset);
   const list = Object.entries(cfg.presets).filter(([code, p]) =>
     first
       ? p.enabled && !p.basePreset && p.priceXu === 0 && p.unlockLevel <= 1
-      : (!myBase || basePresetOf(cfg, code) === myBase) && (p.enabled || code === me?.character?.preset),
+      : basePresetOf(cfg, code) === myBase && (p.enabled || code === me?.character?.preset),
   );
 
   function pick(code: string) {
@@ -86,8 +86,16 @@ export default function CreatePage() {
 
   const lock = locked(look.preset);
   const switching = !first && look.preset !== me?.character?.preset;
+  if (!me) {
+    return (
+      <AuthShell title="Nhân vật" subtitle="" footer={null}>
+        <p role="status">{error ?? "Đang tải nhân vật…"}</p>
+      </AuthShell>
+    );
+  }
+
   return (
-    <AuthShell title={first ? "Chọn nhân vật" : "Đổi nhân vật"} subtitle="Chọn nhân vật và màu áo, quần, tóc." footer={null}>
+    <AuthShell title={first ? "Chọn nhân vật" : "Tủ đồ"} subtitle={first ? "Chọn nhân vật và màu áo, quần, tóc." : "Thử và mặc bộ đồ hợp với nhân vật của bạn."} footer={null}>
       <Preview preset={{ id: look.preset, colors: look.colors, clip }} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         {list.map(([code, p]) => (

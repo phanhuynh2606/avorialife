@@ -84,7 +84,7 @@ export function GuideTables() {
       </div>
     );
 
-  const { energy, food } = config;
+  const { characters, energy, food, minigame } = config;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
     crop.unlockLevel,
@@ -109,6 +109,16 @@ export function GuideTables() {
     ["Thu hoạch", `−${energy.HARVEST_COST} Thể lực`],
     ["Hồi tự nhiên 1 Thể lực", duration(energy.NATURAL_RECOVER_MINUTES * 60)],
     ["Trần hồi Thể lực từ ăn uống", `${food.dailyCap} mỗi ngày`],
+  ];
+  const outfitRows = Object.values(characters.presets).flatMap((preset) => {
+    const base = preset.basePreset && characters.presets[preset.basePreset];
+    return preset.enabled && base ? [[preset.name, base.name, preset.unlockLevel, preset.priceXu]] : [];
+  });
+  const ticket = minigame.economy.ticket;
+  const ticketRows: Cell[][] = [
+    ["Trần ngày từ làm thêm và mini-game", ticket.dailyCap],
+    ["Ô Ăn Quan · Thắng / Hòa / Thua", `${ticket.oanquanWin} / ${ticket.draw} / ${ticket.oanquanLose}`],
+    ["Cờ Caro · Thắng / Hòa / Thua", `${ticket.win} / ${ticket.draw} / ${ticket.lose}`],
   ];
 
   return (
@@ -170,6 +180,20 @@ export function GuideTables() {
             columns={["Hoạt động", "Thể lực hoặc thời gian"]}
             rows={energyRows}
           />
+        </details>
+        {outfitRows.length > 0 && (
+          <details onToggle={syncAllExpanded}>
+            <summary><span>Trang phục Tiệm May</span></summary>
+            <GuideTable
+              label="Trang phục Tiệm May"
+              columns={["Bộ đồ", "Nhân vật gốc", "Cấp mở", "Giá mua (Xu)"]}
+              rows={outfitRows}
+            />
+          </details>
+        )}
+        <details onToggle={syncAllExpanded}>
+          <summary><span>Phiếu Giải Trí</span></summary>
+          <GuideTable label="Phiếu Giải Trí" columns={["Nguồn", "Số phiếu"]} rows={ticketRows} />
         </details>
       </div>
     </div>

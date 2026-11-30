@@ -26,11 +26,9 @@ export function TailorPanel({
 }) {
   const [cfg, setCfg] = useState<CharactersConfig>(CHARACTERS_CONFIG);
   const [me, setMe] = useState<Me | null>(null);
-  const [look, setLook] = useState<CharacterLook>({
-    preset: CHARACTERS_CONFIG.defaultPreset,
-    colors: CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors,
-  });
+  const [look, setLook] = useState<CharacterLook | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async ({ keepPreview = false } = {}) => {
     const [snap, profile] = await Promise.all([
@@ -46,17 +44,21 @@ export function TailorPanel({
   }, []);
 
   useEffect(() => {
-    void load().catch(() => onToast("Chưa mở được tủ đồ Tiệm May"));
-  }, [load, onToast]);
+    void load().catch(() => setLoadFailed(true));
+  }, [load]);
 
-  const level = me?.player.level ?? 1;
-  const owned = new Set(me?.character?.owned ?? []);
-  const myBase = me?.character ? basePresetOf(cfg, me.character.preset) : undefined;
+  if (!me?.character || !look) {
+    return <p role="status">{loadFailed || me ? "Chưa mở được tủ đồ Tiệm May" : "Đang tải tủ đồ…"}</p>;
+  }
+
+  const level = me.player.level;
+  const owned = new Set(me.character.owned);
+  const myBase = basePresetOf(cfg, me.character.preset);
   const def = cfg.presets[look.preset];
   const needLevel = !!def && level < def.unlockLevel;
   const needBuy = !!def && def.priceXu > 0 && !owned.has(look.preset);
   const list = Object.entries(cfg.presets).filter(
-    ([code, p]) => (!myBase || basePresetOf(cfg, code) === myBase) && (p.enabled || code === me?.character?.preset),
+    ([code, p]) => basePresetOf(cfg, code) === myBase && (p.enabled || code === me.character?.preset),
   );
   // Ưu tiên hàng Tiệm May (có giá / mở cấp sau) lên đầu danh sách để người chơi thấy đồ mới ngay
   const sorted = [...list].sort(([, a], [, b]) => Number(b.priceXu > 0) - Number(a.priceXu > 0));
@@ -105,6 +107,7 @@ export function TailorPanel({
             <button
               key={code}
               type="button"
+              disabled={busy}
               className={code === look.preset ? "btn btn-primary" : "btn"}
               onClick={() => setLook({ preset: code, colors: p.defaultColors })}
             >
@@ -121,6 +124,7 @@ export function TailorPanel({
               {{ top: "Áo", bottom: "Quần", hair: "Tóc" }[k]}{" "}
               <input
                 type="color"
+                disabled={busy}
                 value={look.colors[k]}
                 onChange={(e) => setLook({ ...look, colors: { ...look.colors, [k]: e.target.value } })}
               />
@@ -137,7 +141,7 @@ export function TailorPanel({
           {busy ? "Đang mua…" : `Mua ${def.name} · ${def.priceXu.toLocaleString("vi-VN")} Xu`}
         </button>
       ) : (
-        <button type="button" className="btn btn-primary" disabled={busy || !me} onClick={() => void equip()}>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void equip()}>
           {busy ? "Đang thay…" : `Mặc ${def?.name ?? "bộ này"}`}
         </button>
       )}

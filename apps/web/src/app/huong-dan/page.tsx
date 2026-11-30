@@ -13,7 +13,13 @@ const WIKI_URL = "https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  openGraph: { title: TITLE, description: DESCRIPTION, locale: "vi_VN" },
+  openGraph: {
+    type: "website",
+    title: TITLE,
+    description: DESCRIPTION,
+    locale: "vi_VN",
+    images: ["/images/landing/farm.webp"],
+  },
 };
 
 const TOC = [
@@ -21,6 +27,7 @@ const TOC = [
   { href: "#vuon-nha", label: "Vườn nhà & Vật nuôi" },
   { href: "#the-luc", label: "Thể lực · No bụng · Tâm trạng" },
   { href: "#ngoai-pho", label: "Phố Hồ Gươm & Bạn bè" },
+  { href: "#giai-tri", label: "Làm thêm & Giải trí" },
   { href: "#so-lieu", label: "Bảng số liệu trong game" },
 ] as const;
 
@@ -146,14 +153,14 @@ export default function GuidePage() {
                 <span className={styles.statTag}>No bụng</span>
                 <p>
                   Đói làm Thể lực hồi chậm hơn. Một số nông sản ăn được ngay trong
-                  túi; sau khi ăn cần đợi tiêu hóa xong rồi mới ăn tiếp.
+                  túi. Sau khi ăn, đợi tiêu hóa xong rồi mới ăn tiếp.
                 </p>
               </div>
               <div className={styles.statCard}>
                 <span className={styles.statTag}>Tâm trạng</span>
                 <p>
-                  Tăng khi ghé quán trà đá, ăn món ngon hoặc dạo phố gặp bạn bè.
-                  Giữ tâm trạng tốt giúp nhịp sinh hoạt ổn định hơn.
+                  Tăng khi ngồi nghỉ, ăn uống, giúp bạn bè chăm vườn hoặc chơi xong
+                  một ván với người thật. Tâm trạng cao giúp nhận thêm kinh nghiệm.
                 </p>
               </div>
             </div>
@@ -185,6 +192,29 @@ export default function GuidePage() {
             </ul>
           </section>
 
+          <section id="giai-tri" className={styles.guideSection}>
+            <h2>Làm thêm, chơi cùng bạn và đổi quà</h2>
+            <ul className={styles.bulletList}>
+              <li>
+                <strong>Dọn rác:</strong> Nhận ca tại điểm dọn rồi đi qua từng túi rác.
+                Hoàn thành ca góp điểm vào mục tiêu tuần Phố Sạch.
+              </li>
+              <li>
+                <strong>Phát báo:</strong> Nhận báo ở Nhà Văn Hóa Phường rồi đi theo
+                thứ tự các cột sáng. Đến đúng giờ chuẩn để nhận mức thưởng cao nhất.
+              </li>
+              <li>
+                <strong>Phụ quán:</strong> Đến Quán Ăn Vặt Dì Út, nhìn hình món khách gọi
+                và bấm nguyên liệu theo thứ tự. Bấm sai thì làm lại món đang chuẩn bị.
+              </li>
+              <li>
+                <strong>Phiếu Giải Trí:</strong> Hoàn thành ca hoặc chơi đối kháng
+                với người thật để kiếm phiếu. Đổi phiếu tại quầy Anh Phúc để
+                lấy đồ trang trí, danh hiệu hoặc biểu cảm.
+              </li>
+            </ul>
+          </section>
+
           <section id="so-lieu" className={styles.guideSection}>
             <h2>Bảng số liệu trong game</h2>
             <GuideTables />
@@ -192,9 +222,9 @@ export default function GuidePage() {
 
           <div className={styles.guideEndBox}>
             <div>
-              <h3>Muốn đọc sâu hơn về mọi cơ chế?</h3>
+              <h3>Cẩm nang đầy đủ trên Notion</h3>
               <p>
-                Tham khảo tài liệu đầy đủ tại{" "}
+                Hướng dẫn trên trang này tóm tắt từ{" "}
                 <a href={WIKI_URL} target="_blank" rel="noreferrer">
                   Cẩm Nang Thế Giới &amp; Cơ Chế Gameplay
                 </a>

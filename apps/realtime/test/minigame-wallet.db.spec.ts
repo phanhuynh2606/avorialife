@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
-import { MINIGAME_CONFIG } from "@avoria/game-config";
+import { JOBS_CONFIG, MINIGAME_CONFIG } from "@avoria/game-config";
+import { createPrismaJobStore } from "../src/jobs/store";
 import {
   createPrismaMinigameWallet,
   WagerBlockedError,
@@ -152,5 +153,40 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     expect(await goldOf(c)).toBe(1000);
     await wallet.settle(matchId, { winners: [1], draw: false }, 60, false, cfg);
     expect([await goldOf(c), await goldOf(d)]).toEqual([1000 + cfg.xu_reward.lose, 1000 + cfg.xu_reward.win]);
+  });
+
+  it("khóa trần chung khi nhiều ca và ván PvP trả thưởng đồng thời", async () => {
+    const playerId = await makePlayer(8, 0);
+    const jobs = createPrismaJobStore(db, { get: async () => MINIGAME_CONFIG });
+    const now = new Date();
+    const pay = (index: number) => index % 2 === 0
+      ? jobs.pay(playerId, "paper", JOBS_CONFIG.paper.xuMax, `${tag}-${index}`, now)
+      : jobs.pay(playerId, "stall", JOBS_CONFIG.stall.xuMax, `${tag}-${index}`, now);
+    await pay(0);
+    await pay(1);
+
+    const award = (index: number) => wallet.awardTickets!({
+      matchKey: `${tag}-match-${index}`,
+      game: "caro",
+      result: { winners: [0], draw: false },
+      players: [{ playerId, seat: 0 }],
+      cfg: cfg.ticket,
+      now,
+    });
+    const [shifts] = await Promise.all([
+      Promise.all([pay(2), pay(3), pay(4), pay(5)]),
+      award(1),
+      award(2),
+    ]);
+
+    expect(shifts.filter(({ paid }) => paid > 0)).toHaveLength(1);
+    expect(await jobs.today(playerId, now)).toEqual({
+      shifts: JOBS_CONFIG.shiftsPerDay,
+      xu: JOBS_CONFIG.dailyXuCap,
+      tickets: cfg.ticket.dailyCap,
+    });
+    const saved = await db.wallet.findUniqueOrThrow({ where: { playerId } });
+    expect(saved.gold).toBe(BigInt(JOBS_CONFIG.dailyXuCap));
+    expect(saved.tickets).toBe(cfg.ticket.dailyCap);
   });
 });
