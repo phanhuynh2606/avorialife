@@ -5116,7 +5116,8 @@ a {
 .ctb-grp .ctb-c + .ctb-c { margin-left: calc(var(--pc-w, 50px) * -0.32); }
 .mg-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 0; }
 /* Tay mình: lá bài to rõ, chồng nhẹ thành quạt, hover nhấc mượt; ẩn scrollbar + giữ min-height để không nhảy chiều cao lúc chia bài */
-.mg-hand.mine { flex-wrap: nowrap; align-items: flex-end; gap: 0; padding: 18px 10px 6px; overflow-x: auto; scrollbar-width: none; --pc-w: 52px; min-height: calc(var(--pc-w) * 1.4 + 26px); }
+.mg-hand.mine { flex-wrap: nowrap; justify-content: safe center; align-items: flex-end; gap: 0; padding: 18px 10px 6px; overflow-x: auto; scrollbar-width: none; --pc-w: 52px; min-height: calc(var(--pc-w) * 1.4 + 26px); }
+.mg-hand.mine .pc-card { --pc-w: 52px; }
 .mg-hand.mine::-webkit-scrollbar { display: none; }
 .mg-hand.mine .pc-card + .pc-card, .mg-hand.mine > .ctb-c + .ctb-c { margin-left: calc(var(--pc-w, 52px) * -0.34); }
 .mg-hand.mine .pc-card:hover:not(:disabled), .mg-hand.mine .ctb-c:hover { z-index: 3; }
@@ -5140,7 +5141,8 @@ a {
   .ctb-acts { justify-content: center; gap: 6px; padding: 4px 4px; }
   .ctb-acts .gpn-btn { padding-inline: 12px; font-size: 13px; }
   .ctb-hint { flex: 1 0 100%; min-height: 18px; margin-right: 0; text-align: center; }
-  .mg-hand.mine { padding: 16px 4px 6px; --pc-w: clamp(40px, 11.8vw, 50px); }
+  .mg-hand.mine { padding: 16px 4px 6px; --pc-w: clamp(38px, 10.6vw, 46px); }
+  .mg-hand.mine .pc-card { --pc-w: clamp(38px, 10.6vw, 46px); }
   .mg-hand.mine .pc-card + .pc-card, .mg-hand.mine > .ctb-c + .ctb-c { margin-left: calc(var(--pc-w) * -0.48); }
   .ctb-seat.left, .ctb-seat.right { max-width: 30%; }
   .ctb-seat.top { top: 16px; max-width: 80%; }
@@ -5296,6 +5298,7 @@ button.pc-card:disabled { cursor: default; }
 .pc-stack b { font-size: 12px; margin-left: 4px; }
 @media (min-width: 640px) {
   .pc-card { --pc-w: 58px; }
+  .mg-hand.mine, .mg-hand.mine .pc-card { --pc-w: 62px; }
   .mg-hand.mine .pc-card + .pc-card { margin-left: calc(var(--pc-w) * -0.3); }
 }
 .mg-penalties { margin: 0 0 6px; font-size: 13px; }
@@ -5372,6 +5375,8 @@ button.pc-card:disabled { cursor: default; }
 [data-mg-board] { position: relative; border-radius: 16px; transition: box-shadow 0.3s; }
 [data-mg-board].my-turn { box-shadow: 0 0 0 3px #ffc83d, 0 10px 24px -8px #ff9f1caa; }
 [data-mg-board].my-turn::before { content: "🎲 Tới lượt bạn!"; position: absolute; left: 10px; top: -12px; z-index: 5; padding: 2px 10px; border-radius: 999px; background: #ffc83d; color: #4a2a00; font: 800 12px/1.6 inherit; box-shadow: 0 2px 0 #c98a10; }
+/* Tỷ Phú đã có pill lượt ngay trong .tp-topbar nên không lặp thêm nhãn nổi đè lên thanh trên. */
+[data-mg-board]:has(> .tp-wrap).my-turn::before { content: none; }
 
 /* Nút lún khi bấm */
 .gpn-btn { transition: translate 0.12s, filter 0.12s, box-shadow 0.12s; }

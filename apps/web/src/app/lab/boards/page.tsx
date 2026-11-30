@@ -83,7 +83,7 @@ export default function BoardsLab() {
   const wide = code === "typhu";
   return (
     <main style={{ padding: wide ? "8px 12px" : 16, maxWidth: wide ? "100%" : 900, margin: "0 auto", background: wide ? "#c9ecff" : "#f6ecd6", height: wide ? "100dvh" : undefined, minHeight: "100dvh", display: wide ? "flex" : undefined, flexDirection: wide ? "column" : undefined, color: "#1f1a12" }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8, flexShrink: 0 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14, flexShrink: 0 }}>
         <select value={code} onChange={(e) => { setCode(e.target.value as MinigameCode); setPreset(""); }}>
           {MINIGAME_CODES.map((c) => <option key={c} value={c}>{MINIGAME_CONFIG.games[c].name}</option>)}
         </select>

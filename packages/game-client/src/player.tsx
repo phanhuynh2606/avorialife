@@ -397,6 +397,7 @@ export function PlayerController({
   }, [playerPos, pos]);
   // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí, xoay camera hoặc lên/xuống xe, ≤ 1 gói / CITY_SEND_MS
   const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0, riding: false, speed: 0 });
+  const syncCam = useRef(false);
   useEffect(
     () =>
       bridge?.onCommand((c) => {
@@ -404,6 +405,7 @@ export function PlayerController({
         if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
         pos.set(c.x, 0, c.y);
         target.current = null;
+        syncCam.current = true;
       }),
     [bridge, city, pos],
   );
@@ -512,6 +514,8 @@ export function PlayerController({
   }, []);
 
   useFrame(({ camera }, dt) => {
+    const px = pos.x,
+      pz = pos.z;
     const sitting = seatRef.current;
     if (sitting) {
       standAt.current ??= pos.clone();
@@ -613,8 +617,6 @@ export function PlayerController({
       } else dir.normalize();
     }
     const go = dir.lengthSq() > 0;
-    const px = pos.x,
-      pz = pos.z;
     if (go) {
       // Chia bước nhỏ khi chạy xe nhanh để trượt êm qua mép nhà/vỉa hè thay vì khựng cứng
       const subSteps = stepNow > 0.3 ? Math.ceil(stepNow / 0.25) : 1;
@@ -737,13 +739,15 @@ export function PlayerController({
       persp.updateProjectionMatrix();
     }
     // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
-    if (pos.x !== px || pos.z !== pz || ride)
+    if (pos.x !== px || pos.z !== pz || ride || syncCam.current) {
+      syncCam.current = false;
       controls.moveTo(
         pos.x + Math.sin(yaw.current) * ahead,
         targetY + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
         pos.z + Math.cos(yaw.current) * ahead,
         false,
       );
+    }
     // người chơi kéo xoay: tính thời gian rảnh tay để chưa tự xoay về
     if (controls.currentAction !== CameraControlsImpl.ACTION.NONE)
       sinceDrag.current = 0;
