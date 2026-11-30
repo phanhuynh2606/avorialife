@@ -10,6 +10,13 @@ import { useClipPlayback } from "../hooks/use-clip-playback";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = 1.6;
+const OUTFIT_SHOE_OFFSETS = /(?:ToeBase|Foot)\.(?:position|scale)$/;
+const TOE_ROTATION = /ToeBase\.quaternion$/;
+const RUN_SHOE_TOE_BLEND = 0.44;
+const RUN_SHOE_ANKLE_BLEND = 0.35;
+const RUN_PLANT_START = 0.012;
+const RUN_PLANT_END = 0.04;
+const groundedRuns = new WeakMap<THREE.Object3D, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
 
 /** Độ sáng trung bình ảnh gốc trong từng vùng mask (R áo, G quần, B tóc), đo trên bản thu nhỏ 128 px. */
 function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, number, number] {
@@ -81,6 +88,7 @@ function Preset({
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(ANIMATIONS_URL);
+  const isOutfit = !!CHARACTERS_CONFIG.presets[preset]?.basePreset;
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(
     () => ({
@@ -145,8 +153,15 @@ function Preset({
   const clips = useMemo(() => {
     return animations.map((a) => {
       const c = a.clone();
+      const running = c.name === "run";
+      const grounded = running ? groundedRuns.get(scene) : undefined;
+      if (grounded?.source === a) return grounded.clip;
       // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
-      c.tracks = c.tracks.filter((t) => !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name));
+      // Giày preset bị kéo méo khi clip dùng chung ghi đè offset bàn chân hoặc bẻ mũi giày.
+      c.tracks = c.tracks.filter((t) =>
+        !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(t.name) &&
+        !(isOutfit && (OUTFIT_SHOE_OFFSETS.test(t.name) || (!running && TOE_ROTATION.test(t.name)))),
+      );
       for (const t of c.tracks) {
         // khoá hông theo mặt phẳng ngang: clip có dời gốc, game tự di chuyển nhân vật
         if (!t.name.endsWith("Hips.position")) continue;
@@ -156,12 +171,170 @@ function Preset({
           v[i + 2] = v[2]!;
         }
       }
+      if (running) {
+        if (isOutfit) adjustRunningShoes(c, model);
+        plantRunningShoes(c, model);
+        groundedRuns.set(scene, { source: a, clip: c });
+      }
       return c;
     });
-  }, [animations]);
+  }, [animations, isOutfit, model, scene]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   return <primitive object={model} />;
+}
+
+function adjustRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+  const key = new THREE.Quaternion();
+  const delta = new THREE.Quaternion();
+  const blended = new THREE.Quaternion();
+  const up = new THREE.Vector3();
+  const pitchAxis = new THREE.Vector3();
+  for (const toe of clip.tracks.filter((track) => TOE_ROTATION.test(track.name))) {
+    if (toe.getInterpolation() !== THREE.InterpolateLinear || toe.getValueSize() !== 4) continue;
+    const bone = model.getObjectByName(toe.name.replace(/\.quaternion$/, ""));
+    if (!bone) continue;
+    const rest = bone.quaternion;
+    const inverseRest = rest.clone().invert();
+    const ankle = clip.tracks.find((track) => track.name === toe.name.replace("ToeBase", "Foot"));
+    if (ankle?.getValueSize() === 4 && bone.parent) {
+      // Chỉ chuyển góc gập lên cổ chân để giày bớt chúc mà không bị xoay ngang theo mũi.
+      up.set(0, 1, 0).applyQuaternion(bone.parent.getWorldQuaternion(key).invert());
+      pitchAxis.crossVectors(bone.position, up).normalize();
+      const sample = toe.InterpolantFactoryMethodLinear();
+      ankle.times.forEach((time, i) => {
+        const offset = i * 4;
+        delta.fromArray(sample.evaluate(time)).multiply(inverseRest);
+        const pitch = delta.x * pitchAxis.x + delta.y * pitchAxis.y + delta.z * pitchAxis.z;
+        delta.set(pitch * pitchAxis.x, pitch * pitchAxis.y, pitch * pitchAxis.z, delta.w).normalize();
+        blended.identity().slerp(delta, RUN_SHOE_ANKLE_BLEND);
+        key.fromArray(ankle.values, offset).multiply(blended).toArray(ankle.values, offset);
+      });
+    }
+    for (let offset = 0; offset < toe.values.length; offset += 4) {
+      key.fromArray(toe.values, offset);
+      blended.copy(rest).slerp(key, RUN_SHOE_TOE_BLEND).toArray(toe.values, offset);
+    }
+  }
+}
+
+function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
+  // Dựng trước track tiếp đất từ chính đế giày của preset, không chạy phép đo trong mỗi khung hình.
+  const pose = clone(model);
+  pose.updateMatrixWorld(true);
+  const mesh = pose.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh | undefined;
+  const hipsTrack = clip.tracks.find((track) => track.name.endsWith("Hips.position"));
+  const hips = hipsTrack && pose.getObjectByName(hipsTrack.name.replace(/\.position$/, ""));
+  if (!mesh || !hipsTrack || !hips?.parent || clip.duration <= 0) return;
+  const hipsParent = hips.parent;
+
+  const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
+  if (!skinIndex || !skinWeight || !position) return;
+  const point = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const vertex = (index: number, target: THREE.Vector3) =>
+    mesh.getVertexPosition(index, target).applyMatrix4(mesh.matrixWorld);
+  const soles = ["Left", "Right"].flatMap((side) => {
+    const ankle = mesh.skeleton.bones.find((bone) => bone.name.endsWith(`${side}Foot`));
+    const toe = mesh.skeleton.bones.find((bone) => bone.name.endsWith(`${side}ToeBase`));
+    const track = ankle && clip.tracks.find((item) => item.name === `${ankle.name}.quaternion`);
+    if (!ankle?.parent || !toe || !track) return [];
+    const joints = new Set([mesh.skeleton.bones.indexOf(ankle), mesh.skeleton.bones.indexOf(toe)]);
+    const forward = toe.getWorldPosition(new THREE.Vector3()).sub(ankle.getWorldPosition(point));
+    forward.y = 0;
+    forward.normalize();
+    const across = new THREE.Vector3().crossVectors(up, forward);
+    const sole: { index: number; y: number; along: number; across: number }[] = [];
+    let bottom = Infinity;
+    for (let index = 0; index < position.count; index++) {
+      let weight = 0;
+      for (let joint = 0; joint < 4; joint++) {
+        if (joints.has(skinIndex.getComponent(index, joint))) weight += skinWeight.getComponent(index, joint);
+      }
+      if (weight <= 0.9) continue;
+      vertex(index, point);
+      bottom = Math.min(bottom, point.y);
+      sole.push({ index, y: point.y, along: point.dot(forward), across: point.dot(across) });
+    }
+    const points = sole.filter(({ y }) => y <= bottom + 0.025).sort((a, b) => a.along - b.along);
+    if (points.length < 4) return [];
+    const count = Math.max(2, Math.floor(points.length * 0.2));
+    const heel = points.slice(0, count);
+    const tip = points.slice(-count);
+    points.sort((a, b) => a.across - b.across);
+    return [{ ankle, parent: ankle.parent, track, points: sole, heel, tip, left: points.slice(0, count), right: points.slice(-count) }];
+  });
+  if (!soles.length) return;
+
+  const steps = Math.ceil(clip.duration * 120);
+  const times = Float32Array.from({ length: steps + 1 }, (_, i) => clip.duration * i / steps);
+  const mixer = new THREE.AnimationMixer(pose);
+  mixer.clipAction(clip).play();
+  const setPose = (index: number) => {
+    mixer.setTime(index === steps ? 0 : times[index]!);
+    pose.updateMatrixWorld(true);
+  };
+  const height = ({ points }: (typeof soles)[number]) => {
+    let y = Infinity;
+    for (const { index } of points) y = Math.min(y, vertex(index, point).y);
+    return y;
+  };
+  const heights = Array.from(times, (_, i) => {
+    setPose(i);
+    return soles.map(height);
+  });
+  const lows = soles.map((_, i) => Math.min(...heights.map((row) => row[i]!)));
+
+  const heel = new THREE.Vector3();
+  const tip = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  const lateral = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const hipPosition = new THREE.Vector3();
+  const parentRotation = new THREE.Quaternion();
+  const parentInverse = new THREE.Quaternion();
+  const correction = new THREE.Quaternion();
+  const identity = new THREE.Quaternion();
+  const ankleValues = soles.map(() => new Float32Array(times.length * 4));
+  const originalAnkles = soles.map(() => new THREE.Quaternion());
+  const hipValues = new Float32Array(times.length * 3);
+  const center = (points: { index: number }[], result: THREE.Vector3) => {
+    result.set(0, 0, 0);
+    for (const { index } of points) result.add(vertex(index, point));
+    return result.multiplyScalar(1 / points.length);
+  };
+  times.forEach((_, frame) => {
+    setPose(frame);
+    const contact = lows.map((low, side) =>
+      1 - THREE.MathUtils.smoothstep(heights[frame]![side]! - low, RUN_PLANT_START, RUN_PLANT_END),
+    );
+    soles.forEach((sole, side) => {
+      originalAnkles[side]!.copy(sole.ankle.quaternion);
+      direction.subVectors(center(sole.tip, tip), center(sole.heel, heel)).normalize();
+      lateral.subVectors(center(sole.right, tip), center(sole.left, heel)).normalize();
+      normal.crossVectors(direction, lateral).normalize();
+      if (normal.y > 0) {
+        correction.setFromUnitVectors(normal, up).slerp(identity, 1 - contact[side]!);
+        sole.parent.getWorldQuaternion(parentRotation);
+        parentInverse.copy(parentRotation).invert();
+        correction.premultiply(parentInverse).multiply(parentRotation);
+        sole.ankle.quaternion.premultiply(correction);
+      }
+      sole.ankle.quaternion.toArray(ankleValues[side]!, frame * 4);
+    });
+    pose.updateMatrixWorld(true);
+    const support = contact.indexOf(Math.max(...contact));
+    hips.getWorldPosition(hipPosition).y -= height(soles[support]!) * contact[support]!;
+    hipsParent.worldToLocal(hipPosition).toArray(hipValues, frame * 3);
+    soles.forEach(({ ankle }, side) => ankle.quaternion.copy(originalAnkles[side]!));
+  });
+  mixer.stopAllAction();
+  soles.forEach(({ track }, i) => {
+    track.times = times;
+    track.values = ankleValues[i]!;
+  });
+  hipsTrack.times = times;
+  hipsTrack.values = hipValues;
 }
