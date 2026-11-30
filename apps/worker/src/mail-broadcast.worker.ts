@@ -6,6 +6,7 @@ import {
   OpsBroadcastWriteSchema,
 } from "@avoria/contracts";
 import {
+  DAY_MS,
   DEFAULT_GAMEPLAY_CONFIG,
   parseConfigPayload,
 } from "@avoria/game-config";
@@ -15,7 +16,6 @@ const QUEUE = "mail-broadcast";
 const SWEEP = "mail-broadcast-sweep";
 const BATCH_SIZE = 100;
 const BATCHES_PER_JOB = 20;
-const DAY_MS = 86_400_000;
 const { PENDING, PROCESSING, COMPLETED, FAILED } = OPS_BROADCAST_STATUS;
 const unfinished = [PENDING, PROCESSING];
 

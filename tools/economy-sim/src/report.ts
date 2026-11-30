@@ -1,7 +1,6 @@
 import {
   FISHING_CONFIG,
   JOBS_CONFIG,
-  PD16_SIMULATION_CONFIG,
   STARTING_STATE,
   VEHICLES,
   getRequiredXpForLevel,
@@ -10,6 +9,7 @@ import {
 import {
   BICYCLE,
   CONFIG,
+  PD16_BICYCLE_PRICE_XU,
   PROFILES,
   SHOWROOM_VEHICLES,
   SIM_DAYS,
@@ -223,7 +223,7 @@ ${summary(baseline)}
 
 ${afterLevel20.join("\n")}
 
-## Kịch bản PD-16 với xe đạp ${PD16_SIMULATION_CONFIG.bicyclePriceXu} Xu
+## Kịch bản PD-16 với xe đạp ${PD16_BICYCLE_PRICE_XU} Xu
 
 Baseline dùng giá ${BICYCLE.priceXu} Xu từ domain vehicles. Kịch bản này đặt giá mua xe đạp theo PD-16, dùng cùng seed và chính sách chơi để đo cả tác động của việc thiếu vốn sớm.
 

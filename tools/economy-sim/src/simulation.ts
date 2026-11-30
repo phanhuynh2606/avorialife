@@ -3,7 +3,6 @@ import {
   FISHING_CONFIG,
   HOUR_MS,
   JOBS_CONFIG,
-  PD16_SIMULATION_CONFIG,
   QuestEvents,
   STARTING_STATE,
   calculateLazyEnergyRecovery,
@@ -23,6 +22,7 @@ import {
   BICYCLE,
   CONFIG,
   MINUTE_MS,
+  PD16_BICYCLE_PRICE_XU,
   SECOND_MS,
   SHOWROOM_VEHICLES,
   SIM_DAYS,
@@ -522,9 +522,7 @@ export function simulate(
   profile: Profile,
   { seed = SIM_SEED, pd16Bicycle = false, showroom = true }: Options = {},
 ) {
-  const price = pd16Bicycle
-    ? PD16_SIMULATION_CONFIG.bicyclePriceXu
-    : BICYCLE.priceXu;
+  const price = pd16Bicycle ? PD16_BICYCLE_PRICE_XU : BICYCLE.priceXu;
   return new Simulation(
     profile,
     `${seed}:${profile.name}`,

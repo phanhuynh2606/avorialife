@@ -1,13 +1,17 @@
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   JOBS_CONFIG,
-  PD16_SIMULATION_CONFIG,
   STARTING_STATE,
   VEHICLES,
 } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 
-import { BICYCLE, PROFILES, SIM_DAYS } from "../src/scenario";
+import {
+  BICYCLE,
+  PD16_BICYCLE_PRICE_XU,
+  PROFILES,
+  SIM_DAYS,
+} from "../src/scenario";
 import { renderReport } from "../src/report";
 import { simulate } from "../src/simulation";
 
@@ -56,7 +60,7 @@ describe("Economy Simulation v3", () => {
     const baseline = simulate(hardcore);
     const pd16 = simulate(hardcore, { pd16Bicycle: true });
     expect(baseline.spent["Xe đạp"] ?? 0).toBe(BICYCLE.priceXu);
-    expect(pd16.spent["Xe đạp"]).toBe(PD16_SIMULATION_CONFIG.bicyclePriceXu);
+    expect(pd16.spent["Xe đạp"]).toBe(PD16_BICYCLE_PRICE_XU);
     expect(baseline.days.at(-1)?.story).toBe(
       DEFAULT_GAMEPLAY_CONFIG.quest.story.length,
     );
@@ -104,7 +108,7 @@ describe("Economy Simulation v3", () => {
     expect(report).toContain("| Normal |");
     expect(report).toContain("| Hardcore |");
     expect(report).toContain("| 30 |");
-    expect(report).toContain(`${PD16_SIMULATION_CONFIG.bicyclePriceXu} Xu`);
+    expect(report).toContain(`${PD16_BICYCLE_PRICE_XU} Xu`);
     expect(report).toContain("Admin");
     expect(report).toContain("Kết luận");
     expect(report).toContain("Xu dư trước mua xe");

@@ -11,6 +11,8 @@ const bicycle = Object.values(CONFIG.vehicles).find(
 );
 if (!bicycle) throw new Error("SIM-003 cần config xe đạp.");
 export const BICYCLE = bicycle;
+// Giá thử theo PD-16 cho SIM-003. Config xe đang chạy lấy từ vehicles.
+export const PD16_BICYCLE_PRICE_XU = 800;
 export const SHOWROOM_VEHICLES = Object.entries(VEHICLES)
   .filter(([, vehicle]) => vehicle.priceXu > 0)
   .sort(([, a], [, b]) => a.priceXu - b.priceXu);

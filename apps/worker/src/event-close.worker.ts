@@ -11,6 +11,7 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import {
+  DAY_MS,
   DEFAULT_GAMEPLAY_CONFIG,
   EVENT_REWARD_KIND,
   parseConfigPayload,
@@ -21,7 +22,6 @@ import { EventScheduleIdSchema } from "@avoria/contracts";
 const QUEUE = "event-close";
 const SWEEP = "event-schedule-sweep";
 const BATCH_SIZE = 100;
-const DAY_MS = 86_400_000;
 const milestoneFields = [
   "milestone1SentAt",
   "milestone2SentAt",

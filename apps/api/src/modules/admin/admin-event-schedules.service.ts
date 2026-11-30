@@ -14,6 +14,7 @@ import {
 } from "@avoria/database";
 import { OpsEventCreateSchema, OpsEventEditSchema } from "@avoria/contracts";
 import {
+  DAY_MS,
   EventComponentsSchema,
   EventOverrideSchema,
   EventTargetsSchema,
@@ -35,7 +36,6 @@ export const EventEditSchema = OpsEventEditSchema.extend({
 type EventCreate = ReturnType<typeof EventCreateSchema.parse>;
 type EventEdit = ReturnType<typeof EventEditSchema.parse>;
 
-const DAY_MS = 86_400_000;
 const { DRAFT, SCHEDULED, LIVE, ENDED, CLOSED } = EventScheduleStatus;
 type Tx = Prisma.TransactionClient;
 
