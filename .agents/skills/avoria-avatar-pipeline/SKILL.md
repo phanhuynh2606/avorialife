@@ -63,5 +63,5 @@ Người chơi **chọn 1 nhân vật dựng sẵn** (không còn tóc/áo/quầ
 
 - Đã thử bù tư thế gốc từng xương khi gắn clip của nhân vật khác ⇒ trục ngón/cổ tay lệch làm bàn tay vặn; gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2).
 - File Meshy kèm Icosphere ẩn: script lấy mesh là **con của Armature**, không lấy mesh đầu tiên.
-- React dev chạy `useMemo` 2 lần: material gốc giữ ở `userData.src` để lần 2 không mất `map`.
+- React dev chạy `useMemo` 2 lần: giữ material gốc trong `WeakMap` theo mesh. `userData` bị tuần tự hóa khi sao chép nhân vật.
 - Hệ cũ (thân Mixamo + tóc/áo/quần rời, `split-avatar.py`, `OUTFIT_CATALOG`) đã bỏ ở commit `f558e65`/`50e7686`; đừng khôi phục.

@@ -16,6 +16,7 @@ const RUN_SHOE_TOE_BLEND = 0.44;
 const RUN_SHOE_ANKLE_BLEND = 0.35;
 const RUN_PLANT_START = 0.012;
 const RUN_PLANT_END = 0.04;
+const sourceMaterials = new WeakMap<THREE.SkinnedMesh, THREE.MeshStandardMaterial>();
 const GROUNDED_CLIPS = new Set([
   "idle",
   "walk",
@@ -123,8 +124,9 @@ function Preset({
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
-      // giữ material gốc: React dev chạy useMemo 2 lần, lần sau m.material đã là bản node không có map
-      const src = (m.userData.src ??= m.material) as THREE.MeshStandardMaterial;
+      // Giữ material gốc qua Strict Mode mà không mã hóa texture khi SkeletonUtils clone userData.
+      const src = sourceMaterials.get(m) ?? (m.material as THREE.MeshStandardMaterial);
+      sourceMaterials.set(m, src);
       const mat = new THREE.MeshStandardNodeMaterial();
       mat.normalMap = src.normalMap;
       mat.roughnessMap = src.roughnessMap;
