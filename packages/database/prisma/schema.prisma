@@ -114,6 +114,8 @@ model Player {
   titles             PlayerTitle[]
   guardDog           GuardDog?
   vehicles           PlayerVehicle[]
+  shipperProfile     ShipperProfile?
+  shipperOrders      ShipperOrder[]
   minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
@@ -234,6 +236,7 @@ enum LedgerReason {
   TICKET_REDEEM
   CLEAN_STREET_REWARD
   EVENT_CONVERT
+  SHIPPER_REWARD
 }
 
 enum Currency {
@@ -1076,6 +1079,43 @@ model PlayerVehicle {
 
   @@id([playerId, kind])
   @@map("player_vehicles")
+}
+
+enum ShipperOrderStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+model ShipperProfile {
+  playerId           String    @id @map("player_id")
+  player             Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  reputation         Int       @default(0)
+  firstTripCompleted Boolean   @default(false) @map("first_trip_completed")
+  cooldownUntil      DateTime? @map("cooldown_until")
+  board              Json      @default("[]")
+  boardExpiresAt     DateTime? @map("board_expires_at")
+
+  @@map("shipper_profiles")
+}
+
+model ShipperOrder {
+  id                 String             @id
+  playerId           String             @map("player_id")
+  player             Player             @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  status             ShipperOrderStatus @default(ACTIVE)
+  offer              Json
+  firstTripReward    Json               @map("first_trip_reward")
+  acceptedAt         DateTime           @map("accepted_at")
+  deadlineAt         DateTime           @map("deadline_at")
+  pickedUpAt         DateTime?          @map("picked_up_at")
+  completedAt        DateTime?          @map("completed_at")
+  deliveryKey        String?            @map("delivery_key")
+  deliveryReceipt    Json?              @map("delivery_receipt")
+
+  @@index([playerId, status, completedAt])
+  @@map("shipper_orders")
 }
 
 model LoginReward {

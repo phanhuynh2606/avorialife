@@ -4,6 +4,7 @@ export * from "./minigame";
 export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
+export * from "./shipper";
 
 // =============================================================
 // Common ID Schemas
@@ -170,6 +171,10 @@ export const ApiRoutes = {
     BASE: "v1/orders",
     DELIVER: "deliver",
     REROLL: "reroll",
+  },
+  SHIPPER: {
+    BASE: "v1/shipper",
+    ACTION: ":action",
   },
   CHAT: {
     BASE: "v1/chat",

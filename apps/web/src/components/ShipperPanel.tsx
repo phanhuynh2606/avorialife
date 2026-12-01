@@ -1,0 +1,309 @@
+"use client";
+
+import {
+  ApiRoutes,
+  SHIPPER_ACTION,
+  ShipperDeliverySchema,
+  type ShipperAction,
+  type ShipperBoard,
+  type ShipperOffer,
+} from "@avoria/contracts";
+import { POIS, SHIPPER_KIND, SHIPPER_VEHICLE_TIER } from "@avoria/game-config";
+import { useEffect, useState } from "react";
+import { usePanelAction } from "../hooks/use-panel-action";
+import { GiCar, GiCardboardBox, GiCrown } from "./icons";
+import { GamePanel } from "./ui";
+
+interface ShipperPanelProps {
+  board: ShipperBoard | null;
+  clockOffset: number;
+  loadError: string;
+  inCity: boolean;
+  level: number;
+  onClose: () => void;
+  onRefresh: () => Promise<void>;
+  onChanged: () => void;
+  onNavigate: (code: string) => void;
+  onToast: (text: string) => void;
+}
+
+const TITLE = {
+  [SHIPPER_KIND.AGRI]: "Giao nông sản",
+  [SHIPPER_KIND.FOOD]: "Giao đồ ăn",
+  [SHIPPER_KIND.PASSENGER]: "Chở khách",
+};
+const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
+const poiName = (code: string) =>
+  POIS.find((poi) => poi.code === code)?.name ?? code;
+const formatXu = (xu: number) => xu.toLocaleString("vi-VN");
+const remaining = (until: string | null | undefined, now: number) =>
+  until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
+const clock = (s: number) =>
+  `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export function ShipperPanel({
+  board,
+  clockOffset,
+  loadError,
+  inCity,
+  level,
+  onClose,
+  onRefresh,
+  onChanged,
+  onNavigate,
+  onToast,
+}: ShipperPanelProps) {
+  const [now, setNow] = useState(Date.now);
+  const { busy, error, act } = usePanelAction(
+    onRefresh,
+    onChanged,
+    (result) => {
+      const receipt = ShipperDeliverySchema.safeParse(result);
+      if (receipt.success) {
+        const { rewardXu, xpGained, firstTrip } = receipt.data;
+        onToast(
+          `${firstTrip ? "Hoàn thành Chuyến đầu" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
+        );
+      }
+    },
+  );
+  const active = board?.active;
+  const serverNow = now + clockOffset;
+  const timeLeft = remaining(active?.deadlineAt, serverNow);
+  const cooldown = remaining(board?.cooldownUntil, serverNow);
+  const to = active && (active.pickedUp ? active.dropoffPoi : active.pickupPoi);
+
+  function command(action: ShipperAction, id: string) {
+    return act(`${ApiRoutes.SHIPPER.BASE}/${action}`, { orderId: id });
+  }
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <GamePanel
+      title="Shipper"
+      icon={<GiCardboardBox />}
+      onClose={onClose}
+      size="lg"
+      footer={
+        board &&
+        (board.unlocked || active) && (
+          <div className="gpn-obar">
+            Hôm nay{" "}
+            <b>
+              {board.completedToday}/{board.dailyLimit} đơn
+            </b>{" "}
+            · Làm mới lượt lúc 00:00 giờ Việt Nam
+          </div>
+        )
+      }
+    >
+      {(error || loadError) && (
+        <div className="gpn-err" role="alert">
+          {error || loadError}{" "}
+          {loadError && (
+            <button
+              className="gpn-btn sm alt"
+              type="button"
+              onClick={() => void onRefresh().catch(() => undefined)}
+            >
+              Tải lại
+            </button>
+          )}
+        </div>
+      )}
+      {!board && !loadError && (
+        <div className="gpn-empty">Đang tải bảng đơn Shipper…</div>
+      )}
+      {board && !board.unlocked && !active && (
+        <div className="gpn-empty">
+          {level < board.unlockLevel
+            ? `Shipper mở ở cấp ${board.unlockLevel} và cần sở hữu ít nhất một xe.`
+            : "Hãy nhận hoặc mua một xe để bắt đầu làm Shipper."}
+        </div>
+      )}
+      {board && (board.unlocked || active) && (
+        <>
+          <div className="gpn-obar">
+            <span>
+              Uy tín <b>{board.reputation}</b> ·{" "}
+              {board.rank === "VIP"
+                ? "Đã mở đơn VIP"
+                : `Mở VIP ở ${board.vipReputation}`}
+            </span>
+            <progress
+              aria-label="Tiến độ mở đơn Shipper VIP"
+              value={Math.min(board.reputation, board.vipReputation)}
+              max={board.vipReputation}
+            />
+          </div>
+          {!board.firstTripCompleted && (
+            <p className="gpn-obar">
+              Chuyến đầu · Thưởng thêm {formatXu(board.firstTripReward.xu)} Xu,{" "}
+              {board.firstTripReward.xp} XP và{" "}
+              {board.firstTripReward.reputation} uy tín.
+            </p>
+          )}
+          {cooldown > 0 && (
+            <p className="gpn-obar">
+              Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b>
+            </p>
+          )}
+          {!active && board.offers.length > 0 && (
+            <p className="gpn-obar">
+              Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi
+              nhận.
+            </p>
+          )}
+          {active && to ? (
+            <article
+              className={active.vip ? "gpn-ocard vip" : "gpn-ocard"}
+              aria-label="Đơn Shipper đang thực hiện"
+            >
+              <OrderInfo offer={active} />
+              <p className="gpn-obar">
+                {active.pickedUp
+                  ? "Đang trên đường giao"
+                  : "Chưa đón hàng hoặc khách"}{" "}
+                ·{" "}
+                <b className="num">
+                  {timeLeft > 0 ? clock(timeLeft) : "Đã hết hạn"}
+                </b>
+              </p>
+              <div className="gpn-ofoot">
+                <button
+                  className="gpn-btn sm alt"
+                  type="button"
+                  title="Sau khi hủy, cần đợi mới nhận được đơn tiếp theo"
+                  disabled={busy || timeLeft === 0}
+                  onClick={() => void command(CANCEL, active.id)}
+                >
+                  Hủy đơn
+                </button>
+                <div className="gpn-factions">
+                  <button
+                    className="gpn-btn sm alt"
+                    type="button"
+                    disabled={!inCity || timeLeft === 0}
+                    onClick={() => onNavigate(to)}
+                  >
+                    Chỉ đường
+                  </button>
+                  <button
+                    className="gpn-btn sm"
+                    type="button"
+                    disabled={busy || !inCity || timeLeft === 0}
+                    onClick={() =>
+                      void command(
+                        active.pickedUp ? DELIVER : PICKUP,
+                        active.id,
+                      )
+                    }
+                  >
+                    {active.pickedUp ? "Hoàn thành giao" : "Xác nhận đón"}
+                  </button>
+                </div>
+              </div>
+              {!inCity && (
+                <p className="gpn-obar">
+                  Ra phố Hà Nội để đến điểm đón hoặc điểm giao.
+                </p>
+              )}
+            </article>
+          ) : (
+            <div className="gpn-ogrid">
+              {board.offers.map((offer) => {
+                const needsMotor =
+                  offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
+                  !board.canCarryPassenger;
+                return (
+                  <article
+                    className={offer.vip ? "gpn-ocard vip" : "gpn-ocard"}
+                    key={offer.id}
+                  >
+                    <OrderInfo offer={offer} />
+                    <div className="gpn-ofoot">
+                      <small>
+                        {needsMotor
+                          ? "Cần chọn xe máy hoặc ô tô"
+                          : `Thời hạn ${clock(offer.durationSeconds)}`}
+                      </small>
+                      <button
+                        className="gpn-btn sm"
+                        type="button"
+                        disabled={
+                          busy ||
+                          cooldown > 0 ||
+                          needsMotor ||
+                          board.completedToday >= board.dailyLimit
+                        }
+                        onClick={() => void command(ACCEPT, offer.id)}
+                      >
+                        Nhận đơn
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {!active && board.offers.length === 0 && (
+            <p className="gpn-empty">Hiện chưa có đơn khả dụng.</p>
+          )}
+        </>
+      )}
+    </GamePanel>
+  );
+}
+
+function OrderInfo({ offer }: { offer: ShipperOffer }) {
+  return (
+    <>
+      <div className="gpn-ohead">
+        <strong>
+          {offer.kind === SHIPPER_KIND.PASSENGER ? (
+            <GiCar aria-hidden />
+          ) : (
+            <GiCardboardBox aria-hidden />
+          )}{" "}
+          {TITLE[offer.kind]}
+        </strong>
+        {offer.vip && (
+          <span>
+            <GiCrown aria-hidden /> VIP
+          </span>
+        )}
+      </div>
+      <div className="gpn-oitems">
+        <div>
+          Đón tại <b>{poiName(offer.pickupPoi)}</b>
+        </div>
+        <div>
+          Giao tại <b>{poiName(offer.dropoffPoi)}</b> ·{" "}
+          {Math.round(offer.distanceM)} m
+        </div>
+        {offer.item && (
+          <div>
+            Từ túi đồ{" "}
+            <b>
+              {offer.item.quantity} × {offer.item.name}
+            </b>
+          </div>
+        )}
+        <div>
+          {formatXu(offer.rewardXu)} Xu · {offer.xp} XP · {offer.reputation} uy
+          tín
+        </div>
+        {offer.fastRewardXu > offer.rewardXu && (
+          <small>
+            Giao trước {Math.round(offer.tipBefore * 100)}% thời hạn nhận{" "}
+            {formatXu(offer.fastRewardXu)} Xu.
+          </small>
+        )}
+      </div>
+    </>
+  );
+}

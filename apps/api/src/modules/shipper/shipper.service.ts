@@ -1,0 +1,475 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  SHIPPER_ACTION,
+  ShipperBoardSchema,
+  ShipperDeliverySchema,
+  ShipperOfferSchema,
+  type ShipperAction,
+  type ShipperBoard,
+  type ShipperDelivery,
+  type ShipperOffer,
+} from "@avoria/contracts";
+import {
+  applyLedger,
+  Prisma,
+  PrismaClient,
+  ShipperOrderStatus,
+} from "@avoria/database";
+import {
+  SHIPPER_RANK,
+  shipperExpired,
+  shipperRank,
+  shipperSpeedTip,
+} from "@avoria/domain";
+import {
+  DAY_MS,
+  getGameDayStart,
+  orderGoods,
+  SHIPPER_VEHICLE_TIER,
+  shipperVehicleAllowed,
+  type ShipperConfig,
+} from "@avoria/game-config";
+import {
+  countInventoryItem,
+  removeInventoryItem,
+} from "../../common/inventory";
+import { withIdempotency } from "../../common/idempotency";
+import { grantXp, lockPlayer } from "../../common/player-state";
+import { assertNearPoi } from "../../common/poi-range";
+import { withAnalyticsTransaction } from "../analytics/record-event";
+import { RedisTokenService } from "../auth/services/redis-token.service";
+import { GameConfigService } from "../game-config/game-config.service";
+import { buildShipperOffers } from "./shipper-offers";
+
+type Tx = Prisma.TransactionClient;
+const { ACTIVE, CANCELLED, COMPLETED, EXPIRED } = ShipperOrderStatus;
+const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
+const offerList = ShipperOfferSchema.array();
+
+@Injectable()
+export class ShipperService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly config: GameConfigService,
+    private readonly redis: RedisTokenService,
+  ) {}
+
+  async getBoard(playerId: string, at?: Date): Promise<ShipperBoard> {
+    const [{ data: cfg }, { data: vehicles }] = await this.settings();
+    return this.prisma.$transaction(async (tx) => {
+      const player = await lockPlayer(tx, playerId);
+      const now = at ?? new Date();
+      const owned = await this.ownedVehicles(tx, playerId);
+      const hasVehicle = owned.some(({ kind }) =>
+        Object.hasOwn(vehicles, kind),
+      );
+      const canCarryPassenger = owned.some(
+        ({ kind }) =>
+          kind === player.activeVehicle &&
+          shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
+      );
+      const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
+      const active = await tx.shipperOrder.findFirst({
+        where: { playerId, status: ACTIVE },
+      });
+      const expired =
+        active && shipperExpired(now.getTime(), active.deadlineAt.getTime());
+      if (expired)
+        await tx.shipperOrder.update({
+          where: { id: active.id },
+          data: { status: EXPIRED },
+        });
+      let profile = await tx.shipperProfile.findUnique({ where: { playerId } });
+      const reputation = profile?.reputation ?? 0;
+      const rank = shipperRank(reputation, cfg.vipReputation);
+      let offers: ShipperOffer[] = [];
+      if (unlocked && (!active || expired)) {
+        if (
+          !expired &&
+          profile?.boardExpiresAt &&
+          profile.boardExpiresAt > now
+        ) {
+          offers = offerList.parse(profile.board);
+        } else {
+          const [{ data: crops }, { data: livestock }, { data: cooking }] =
+            await Promise.all([
+              this.config.get("crops"),
+              this.config.get("livestock"),
+              this.config.get("cooking"),
+            ]);
+          const goods = orderGoods(player.level, crops, livestock, cooking);
+          const definitions = await tx.itemDefinition.findMany({
+            where: {
+              code: {
+                in: [...goods.normal, ...goods.vip].map(({ code }) => code),
+              },
+            },
+            select: { code: true, sellPriceGold: true },
+          });
+          const prices = new Map(
+            definitions.map(({ code, sellPriceGold }) => [
+              code,
+              Number(sellPriceGold),
+            ]),
+          );
+          const priced = (list: typeof goods.normal) =>
+            list.map((good) => ({
+              ...good,
+              sellXu: prices.get(good.code) ?? good.sellXu,
+            }));
+          offers = buildShipperOffers(
+            cfg,
+            vehicles,
+            {
+              normal: priced(goods.normal),
+              vip: priced(goods.vip),
+            },
+            rank === SHIPPER_RANK.VIP,
+          );
+          const boardExpiresAt = new Date(
+            now.getTime() + cfg.boardRefreshSeconds * 1000,
+          );
+          profile = await tx.shipperProfile.upsert({
+            where: { playerId },
+            create: { playerId, board: offers, boardExpiresAt },
+            update: { board: offers, boardExpiresAt },
+          });
+        }
+      }
+      return this.board(tx, playerId, now, cfg, {
+        profile,
+        reputation,
+        rank,
+        hasVehicle,
+        canCarryPassenger,
+        unlocked,
+        offers,
+        active:
+          active && !expired
+            ? {
+                ...ShipperOfferSchema.parse(active.offer),
+                pickedUp: active.pickedUpAt !== null,
+                deadlineAt: active.deadlineAt.toISOString(),
+              }
+            : null,
+        refreshAt:
+          unlocked && (!active || expired)
+            ? (profile?.boardExpiresAt?.toISOString() ?? null)
+            : null,
+      });
+    });
+  }
+
+  public command(
+    playerId: string,
+    action: ShipperAction,
+    orderId: string,
+    key: string,
+    at?: Date,
+  ) {
+    return withIdempotency(
+      this.redis,
+      `shipper-${action}:${orderId}`,
+      playerId,
+      key,
+      async () => {
+        const [{ data: cfg }, { data: vehicles }] = await this.settings();
+        return withAnalyticsTransaction(this.prisma, async (tx) => {
+          const player = await lockPlayer(tx, playerId);
+          const now = at ?? new Date();
+          const profile = await tx.shipperProfile.findUnique({
+            where: { playerId },
+          });
+          const {
+            reputation = 0,
+            boardExpiresAt,
+            cooldownUntil,
+          } = profile ?? {};
+          if (action === ACCEPT) {
+            const active = await tx.shipperOrder.findFirst({
+              where: { playerId, status: ACTIVE },
+            });
+            if (
+              active &&
+              !shipperExpired(now.getTime(), active.deadlineAt.getTime())
+            ) {
+              if (active.id === orderId) return { orderId };
+              throw new ConflictException("Bạn đang có đơn Shipper");
+            }
+            if (cooldownUntil && cooldownUntil > now)
+              throw new ConflictException(
+                "Bạn đang trong thời gian chờ sau khi hủy đơn",
+              );
+            const offer =
+              profile &&
+              boardExpiresAt &&
+              boardExpiresAt > now &&
+              offerList
+                .parse(profile.board)
+                .find((item) => item.id === orderId);
+            if (!offer || active)
+              throw new ConflictException(
+                "Bảng đơn đã đổi. Hãy tải lại bảng đơn",
+              );
+            if (player.level < cfg.unlockLevel)
+              throw new BadRequestException(
+                `Shipper mở ở cấp ${cfg.unlockLevel}`,
+              );
+            const owned = await this.ownedVehicles(tx, playerId);
+            if (!owned.some(({ kind }) => Object.hasOwn(vehicles, kind)))
+              throw new BadRequestException("Bạn cần sở hữu xe để nhận đơn");
+            if (
+              offer.vip &&
+              shipperRank(reputation, cfg.vipReputation) !== SHIPPER_RANK.VIP
+            ) {
+              throw new BadRequestException("Chưa đủ uy tín để nhận đơn VIP");
+            }
+            this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
+            await this.assertDailyLimit(tx, playerId, now, cfg.dailyLimit);
+            await tx.shipperOrder.create({
+              data: {
+                id: orderId,
+                playerId,
+                offer,
+                firstTripReward: cfg.firstTrip,
+                acceptedAt: now,
+                deadlineAt: new Date(
+                  now.getTime() + offer.durationSeconds * 1000,
+                ),
+              },
+            });
+            return { orderId };
+          }
+
+          const order = await tx.shipperOrder.findFirst({
+            where: { id: orderId, playerId },
+          });
+          if (!order || !profile)
+            throw new NotFoundException("Không tìm thấy đơn Shipper");
+          if (
+            action === DELIVER &&
+            order.status === COMPLETED &&
+            order.deliveryKey === key
+          ) {
+            return ShipperDeliverySchema.parse(order.deliveryReceipt);
+          }
+          if (action === CANCEL && order.status === CANCELLED)
+            return { orderId };
+          if (
+            order.status === EXPIRED ||
+            (order.status === ACTIVE &&
+              shipperExpired(now.getTime(), order.deadlineAt.getTime()))
+          ) {
+            throw new ConflictException("Đơn Shipper đã hết hạn");
+          }
+          if (order.status !== ACTIVE)
+            throw new ConflictException("Đơn Shipper đã kết thúc");
+          if (action === CANCEL) {
+            await tx.shipperOrder.update({
+              where: { id: orderId },
+              data: { status: CANCELLED },
+            });
+            await tx.shipperProfile.update({
+              where: { playerId },
+              data: {
+                cooldownUntil: new Date(
+                  now.getTime() + cfg.cancelCooldownSeconds * 1000,
+                ),
+                boardExpiresAt: null,
+              },
+            });
+            return { orderId };
+          }
+
+          const offer = ShipperOfferSchema.parse(order.offer);
+          if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE) {
+            this.assertVehicle(
+              offer,
+              await this.ownedVehicles(tx, playerId),
+              player.activeVehicle,
+              vehicles,
+            );
+          }
+          if (action === DELIVER && !order.pickedUpAt)
+            throw new ConflictException("Bạn chưa đón hàng hoặc khách");
+          if (action === PICKUP && order.pickedUpAt) return { orderId };
+          // Đơn tính theo một tọa độ cụ thể dù POI có nhiều cơ sở cùng mã.
+          await assertNearPoi(
+            this.redis,
+            playerId,
+            action === PICKUP ? offer.pickupPoi : offer.dropoffPoi,
+            { exactPlacement: true },
+          );
+          const arrivedAt = at ?? new Date();
+          if (shipperExpired(arrivedAt.getTime(), order.deadlineAt.getTime()))
+            throw new ConflictException("Đơn Shipper đã hết hạn");
+          if (action === PICKUP) {
+            await tx.shipperOrder.update({
+              where: { id: orderId },
+              data: { pickedUpAt: arrivedAt },
+            });
+            return { orderId };
+          }
+          await this.assertDailyLimit(tx, playerId, arrivedAt, cfg.dailyLimit);
+          if (offer.item) {
+            const { code, name, quantity } = offer.item;
+            if ((await countInventoryItem(tx, playerId, code)) < quantity)
+              throw new BadRequestException(`Chưa đủ ${quantity} ${name}`);
+            await removeInventoryItem(tx, playerId, code, quantity);
+          }
+          const firstTrip = !profile.firstTripCompleted;
+          const bonus = firstTrip
+            ? ShipperBoardSchema.shape.firstTripReward.parse(
+                order.firstTripReward,
+              )
+            : { xu: 0, xp: 0, reputation: 0 };
+          const fast = shipperSpeedTip(
+            arrivedAt.getTime() - order.acceptedAt.getTime(),
+            order.deadlineAt.getTime() - order.acceptedAt.getTime(),
+            offer.tipBefore,
+          );
+          const rewardXu =
+            (fast ? offer.fastRewardXu : offer.rewardXu) + bonus.xu;
+          const xpGained = offer.xp + bonus.xp;
+          const reputationGained = offer.reputation + bonus.reputation;
+          const wallet = await applyLedger(
+            tx,
+            playerId,
+            [{ currency: "GOLD", delta: BigInt(rewardXu) }],
+            "SHIPPER_REWARD",
+            { type: "shipper", id: orderId },
+            `shipper:${orderId}`,
+          );
+          const { player: leveled } = await grantXp(tx, playerId, xpGained);
+          await tx.player.update({
+            where: { id: playerId },
+            data: { reputation: { increment: reputationGained } },
+          });
+          await tx.shipperProfile.update({
+            where: { playerId },
+            data: {
+              reputation: { increment: reputationGained },
+              firstTripCompleted: true,
+              boardExpiresAt: null,
+            },
+          });
+          const receipt: ShipperDelivery = {
+            orderId,
+            rewardXu,
+            xpGained,
+            reputationGained,
+            firstTrip,
+            remainingGold: Number(wallet.gold),
+            level: leveled.level,
+          };
+          await tx.shipperOrder.update({
+            where: { id: orderId },
+            data: {
+              status: COMPLETED,
+              completedAt: arrivedAt,
+              deliveryKey: key,
+              deliveryReceipt: receipt,
+            },
+          });
+          return receipt;
+        });
+      },
+    );
+  }
+
+  private settings() {
+    return Promise.all([
+      this.config.get("shipper"),
+      this.config.get("vehicles"),
+    ]);
+  }
+
+  private ownedVehicles(tx: Tx, playerId: string) {
+    return tx.playerVehicle.findMany({
+      where: { playerId },
+      select: { kind: true },
+    });
+  }
+
+  private assertVehicle(
+    offer: ShipperOffer,
+    owned: { kind: string }[],
+    selected: string | null,
+    vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
+  ) {
+    if (
+      offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
+      (!selected ||
+        !owned.some(({ kind }) => kind === selected) ||
+        !shipperVehicleAllowed(offer.minVehicleTier, vehicles[selected]))
+    ) {
+      throw new BadRequestException(
+        "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
+      );
+    }
+  }
+
+  private completedToday(tx: Tx, playerId: string, now: Date) {
+    const day = getGameDayStart(now);
+    return tx.shipperOrder.count({
+      where: {
+        playerId,
+        status: COMPLETED,
+        completedAt: { gte: day, lt: new Date(day.getTime() + DAY_MS) },
+      },
+    });
+  }
+
+  private async assertDailyLimit(
+    tx: Tx,
+    playerId: string,
+    now: Date,
+    limit: number,
+  ) {
+    if ((await this.completedToday(tx, playerId, now)) >= limit)
+      throw new ConflictException("Bạn đã đạt giới hạn đơn hôm nay");
+  }
+
+  private async board(
+    tx: Tx,
+    playerId: string,
+    now: Date,
+    cfg: ShipperConfig,
+    state: Pick<
+      ShipperBoard,
+      | "reputation"
+      | "rank"
+      | "hasVehicle"
+      | "canCarryPassenger"
+      | "unlocked"
+      | "offers"
+      | "active"
+      | "refreshAt"
+    > & {
+      profile: {
+        firstTripCompleted: boolean;
+        cooldownUntil: Date | null;
+      } | null;
+    },
+  ): Promise<ShipperBoard> {
+    const { profile, ...view } = state;
+    return {
+      ...view,
+      serverNow: now.toISOString(),
+      unlockLevel: cfg.unlockLevel,
+      vipReputation: cfg.vipReputation,
+      dailyLimit: cfg.dailyLimit,
+      completedToday: view.unlocked
+        ? await this.completedToday(tx, playerId, now)
+        : 0,
+      firstTripCompleted: profile?.firstTripCompleted ?? false,
+      firstTripReward: cfg.firstTrip,
+      cooldownUntil: profile?.cooldownUntil?.toISOString() ?? null,
+    };
+  }
+}

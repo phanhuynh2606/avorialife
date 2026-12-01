@@ -1,0 +1,314 @@
+import { BadRequestException } from "@nestjs/common";
+import type { PrismaClient } from "@avoria/database";
+import { DEFAULT_GAMEPLAY_CONFIG, POIS } from "@avoria/game-config";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
+import type { GameConfigService } from "../src/modules/game-config/game-config.service";
+import { ShipperService } from "../src/modules/shipper/shipper.service";
+
+const {
+  applyLedger,
+  grantXp,
+  lockPlayer,
+  countInventoryItem,
+  removeInventoryItem,
+} = vi.hoisted(() => ({
+  applyLedger: vi.fn(),
+  grantXp: vi.fn(),
+  lockPlayer: vi.fn(),
+  countInventoryItem: vi.fn(),
+  removeInventoryItem: vi.fn(),
+}));
+vi.mock("@avoria/database", async (original) => ({
+  ...(await original<typeof import("@avoria/database")>()),
+  applyLedger,
+}));
+vi.mock("../src/common/player-state", () => ({ grantXp, lockPlayer }));
+vi.mock("../src/common/inventory", () => ({
+  countInventoryItem,
+  removeInventoryItem,
+}));
+
+const acceptedAt = new Date("2026-12-01T03:00:00Z");
+const orderId = "44969247-9e81-48ac-b54f-16e060d86bd7";
+const offer = {
+  id: orderId,
+  kind: "AGRI",
+  minVehicleTier: "bicycle",
+  vip: false,
+  pickupPoi: "cho_troi",
+  dropoffPoi: "quan_an_vat",
+  distanceM: 100,
+  durationSeconds: 90,
+  item: { code: "crop_wheat", name: "Lúa mì", quantity: 1 },
+  rewardXu: 145,
+  fastRewardXu: 173,
+  tipBefore: 0.5,
+  xp: 35,
+  reputation: 5,
+};
+const active = {
+  id: orderId,
+  status: "ACTIVE",
+  offer,
+  playerId: "p1",
+  acceptedAt,
+  deadlineAt: new Date(acceptedAt.getTime() + 90_000),
+  pickedUpAt: null,
+  firstTripReward: { xu: 200, xp: 50, reputation: 20 },
+};
+const profile = {
+  reputation: 0,
+  firstTripCompleted: false,
+  cooldownUntil: null,
+  board: [offer],
+  boardExpiresAt: new Date(acceptedAt.getTime() + 600_000),
+};
+
+const tx = {
+  player: { update: vi.fn() },
+  playerVehicle: { findMany: vi.fn() },
+  itemDefinition: { findMany: vi.fn() },
+  shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+  shipperOrder: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn(),
+    update: vi.fn(),
+  },
+};
+const cache = new Map<string, string>();
+const redis = {
+  set: vi.fn(async (key: string, value: string, _ttl: number, nx?: boolean) => {
+    if (nx && cache.has(key)) return false;
+    cache.set(key, value);
+    return true;
+  }),
+  get: vi.fn(async (key: string) => cache.get(key)),
+  del: vi.fn(async (key: string) => cache.delete(key)),
+};
+const prisma = {
+  $transaction: async <T>(run: (client: typeof tx) => Promise<T>) => run(tx),
+};
+const config = {
+  get: async (domain: keyof typeof DEFAULT_GAMEPLAY_CONFIG) => ({
+    version: 1,
+    data: DEFAULT_GAMEPLAY_CONFIG[domain],
+  }),
+};
+const service = new ShipperService(
+  prisma as unknown as PrismaClient,
+  config as unknown as GameConfigService,
+  redis as unknown as RedisTokenService,
+);
+
+function standAt(code: string) {
+  const poi = POIS.find((p) => p.code === code)!;
+  cache.set("presence:p1", JSON.stringify({ ...poi.at, zoneId: poi.zoneId }));
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  cache.clear();
+  lockPlayer.mockResolvedValue({
+    id: "p1",
+    level: 18,
+    activeVehicle: "bicycle",
+  });
+  tx.playerVehicle.findMany.mockResolvedValue([{ kind: "bicycle" }]);
+  tx.itemDefinition.findMany.mockResolvedValue([]);
+  tx.shipperProfile.findUnique.mockResolvedValue(profile);
+  tx.shipperProfile.upsert.mockImplementation(async ({ create }) => ({
+    ...profile,
+    ...create,
+  }));
+  tx.shipperOrder.findFirst.mockResolvedValue(null);
+  tx.shipperOrder.count.mockResolvedValue(0);
+  applyLedger.mockResolvedValue({ gold: 900n });
+  grantXp.mockResolvedValue({ player: { level: 18 }, xp: 85 });
+  countInventoryItem.mockResolvedValue(1);
+});
+
+describe("ShipperService", () => {
+  it("nhận đơn đã chốt và chặn nhận chuyến thứ hai hoặc vượt trần ngày", async () => {
+    await expect(
+      service.command("p1", "accept", orderId, "accept1", acceptedAt),
+    ).resolves.toEqual({ orderId });
+    expect(tx.shipperOrder.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        id: orderId,
+        deadlineAt: active.deadlineAt,
+        offer,
+      }),
+    });
+    tx.shipperOrder.findFirst.mockResolvedValueOnce({ ...active, id: "other" });
+    await expect(
+      service.command("p1", "accept", orderId, "accept2", acceptedAt),
+    ).rejects.toThrow("đang có đơn");
+    tx.shipperOrder.count.mockResolvedValueOnce(15);
+    await expect(
+      service.command("p1", "accept", orderId, "accept3", acceptedAt),
+    ).rejects.toThrow("giới hạn");
+  });
+
+  it("tạo bốn đơn thường hoặc sáu đơn khi mở VIP", async () => {
+    tx.shipperProfile.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        ...profile,
+        boardExpiresAt: null,
+        reputation: 100,
+      });
+    const normal = await service.getBoard("p1", acceptedAt);
+    const vip = await service.getBoard("p1", acceptedAt);
+    expect(normal.offers).toHaveLength(4);
+    expect(new Set(normal.offers.map((o) => o.kind))).toEqual(
+      new Set(["AGRI", "FOOD", "PASSENGER"]),
+    );
+    expect(vip.offers).toHaveLength(6);
+    expect(vip.offers.filter((o) => o.vip)).toHaveLength(2);
+  });
+
+  it("từ chối nhận khách bằng xe đạp và nhận bằng xe máy đã chọn và sở hữu", async () => {
+    tx.shipperProfile.findUnique.mockResolvedValue({
+      ...profile,
+      board: [
+        {
+          ...offer,
+          item: null,
+          kind: "PASSENGER",
+          minVehicleTier: "motorbike",
+        },
+      ],
+    });
+    await expect(
+      service.command("p1", "accept", orderId, "passenger1", acceptedAt),
+    ).rejects.toThrow("xe máy hoặc ô tô");
+    lockPlayer.mockResolvedValue({
+      id: "p1",
+      level: 18,
+      activeVehicle: "motorbike",
+    });
+    await expect(
+      service.command("p1", "accept", orderId, "passenger2", acceptedAt),
+    ).rejects.toThrow("xe máy hoặc ô tô");
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
+    await expect(
+      service.command("p1", "accept", orderId, "passenger3", acceptedAt),
+    ).resolves.toEqual({ orderId });
+  });
+
+  it("chặn đón ngoài khoảng cách, đón đúng POI và không trừ hàng", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue(active);
+    standAt(offer.dropoffPoi);
+    await expect(
+      service.command("p1", "pickup", orderId, "pickup1", acceptedAt),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.shipperOrder.update).not.toHaveBeenCalled();
+    standAt(offer.pickupPoi);
+    await expect(
+      service.command("p1", "pickup", orderId, "pickup2", acceptedAt),
+    ).resolves.toEqual({ orderId });
+    expect(tx.shipperOrder.update).toHaveBeenCalledWith({
+      where: { id: orderId },
+      data: { pickedUpAt: acceptedAt },
+    });
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+  });
+
+  it("giao đúng POI, trừ hàng, thưởng qua ledger và replay chính xác cả khi Redis đã mất cache", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active,
+      pickedUpAt: acceptedAt,
+    });
+    standAt(offer.pickupPoi);
+    await expect(
+      service.command("p1", "deliver", orderId, "far", acceptedAt),
+    ).rejects.toThrow();
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+    standAt(offer.dropoffPoi);
+    const doneAt = new Date(acceptedAt.getTime() + 44_999);
+    const first = await service.command(
+      "p1",
+      "deliver",
+      orderId,
+      "deliver",
+      doneAt,
+    );
+    const cached = await service.command(
+      "p1",
+      "deliver",
+      orderId,
+      "deliver",
+      doneAt,
+    );
+    expect(first).toEqual({
+      orderId,
+      rewardXu: 373,
+      xpGained: 85,
+      reputationGained: 25,
+      firstTrip: true,
+      remainingGold: 900,
+      level: 18,
+    });
+    expect(cached).toEqual(first);
+    expect(removeInventoryItem).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      "p1",
+      "crop_wheat",
+      1,
+    );
+    expect(applyLedger).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      "p1",
+      [{ currency: "GOLD", delta: 373n }],
+      "SHIPPER_REWARD",
+      { type: "shipper", id: orderId },
+      `shipper:${orderId}`,
+    );
+    expect(grantXp).toHaveBeenCalledExactlyOnceWith(tx, "p1", 85);
+    expect(tx.player.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: { reputation: { increment: 25 } },
+    });
+    expect(tx.shipperProfile.update).toHaveBeenCalledWith({
+      where: { playerId: "p1" },
+      data: expect.objectContaining({
+        firstTripCompleted: true,
+        reputation: { increment: 25 },
+      }),
+    });
+    cache.clear();
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active,
+      status: "COMPLETED",
+      deliveryKey: "deliver",
+      deliveryReceipt: first,
+    });
+    await expect(
+      service.command("p1", "deliver", orderId, "deliver", doneAt),
+    ).resolves.toEqual(first);
+    expect(applyLedger).toHaveBeenCalledTimes(1);
+  });
+
+  it("chặn đơn hết hạn tại đúng deadline và hủy không mất hàng, đặt cooldown 5 phút", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active,
+      pickedUpAt: acceptedAt,
+    });
+    standAt(offer.dropoffPoi);
+    await expect(
+      service.command("p1", "deliver", orderId, "expired", active.deadlineAt),
+    ).rejects.toThrow("hết hạn");
+    await service.command("p1", "cancel", orderId, "cancel", acceptedAt);
+    expect(tx.shipperProfile.update).toHaveBeenCalledWith({
+      where: { playerId: "p1" },
+      data: {
+        cooldownUntil: new Date(acceptedAt.getTime() + 300_000),
+        boardExpiresAt: null,
+      },
+    });
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+    expect(applyLedger).not.toHaveBeenCalled();
+  });
+});

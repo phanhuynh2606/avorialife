@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, LIVESTOCK_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
@@ -38,7 +38,9 @@ import { GiftPanel } from "../../components/GiftPanel";
 import { QuestPanel } from "../../components/QuestPanel";
 import { FriendsPanel, type VisitFarmData } from "../../components/FriendsPanel";
 import { OrdersPanel } from "../../components/OrdersPanel";
-import { BarnPanel, type BarnView } from "../../components/BarnPanel";
+import { ShipperPanel } from "../../components/ShipperPanel";
+import { useShipper } from "../../hooks/use-shipper";
+import { BarnPanel, animalGrowthScale, type BarnView } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
@@ -53,22 +55,6 @@ const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
   { ssr: false },
 );
-
-const BABY_ANIMAL_SCALE = 0.58;
-/** Tỉ lệ kích thước (0.58–1) thuần hiển thị: vật nuôi mới mua lớn dần trong chu kỳ đầu. */
-function animalGrowthScale(a: BarnView["animals"][number], now: number) {
-  const cfg = LIVESTOCK_CONFIG[a.species];
-  const cycleMs = cfg.cycleMinutes * 60_000;
-  if (cfg.kind === "MEAT") {
-    if (a.pendingCycles > 0) return 1;
-    if (!a.readyAt) return BABY_ANIMAL_SCALE;
-    const p = Math.min(1, Math.max(0, 1 - (Date.parse(a.readyAt) - now) / cycleMs));
-    return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
-  }
-  if (!a.createdAt) return 1;
-  const p = Math.min(1, Math.max(0, (now - Date.parse(a.createdAt)) / cycleMs));
-  return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
-}
 
 export default function PlayPage() {
   const router = useRouter();
@@ -91,6 +77,7 @@ export default function PlayPage() {
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
+  const [shipperOpen, setShipperOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [barnOpen, setBarnOpen] = useState<BarnType | null>(null);
@@ -211,7 +198,7 @@ export default function PlayPage() {
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   const closeModals = useCallback(() => {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
-    setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
+    setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
@@ -232,6 +219,7 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior, setNavTarget });
 
   // Từ phố bước vào Cung Giải Trí thì bảng chọn bàn tự mở (đổi tầng không mở lại); khách đóng bảng để tự đi tới bàn
   const prevInterior = useRef<string | null>(null);
@@ -378,7 +366,7 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
       setInventory(false); setGiftOpen(false); setQuestOpen(false);
-      setFriendsOpen(false); setOrdersOpen(false); setMailOpen(false); setBarnOpen(null);
+      setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setBarnOpen(null);
       setKitchenOpen(false); setMarketOpen(false);
       const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profile);
       if (nudge) setToast(nudge);
@@ -549,7 +537,7 @@ export default function PlayPage() {
           onTargetCodeChange={setNavTarget}
           onReturnFarm={leaveCity}
           onNotice={setToast}
-          marks={mapMarks}
+          marks={shipper.target ? { ...mapMarks, [shipper.target]: "📦" } : mapMarks}
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}
@@ -667,6 +655,8 @@ export default function PlayPage() {
             else if (app === "seeds") setNpc("sau");
             else if (app === "sell") setNpc("tin");
             else if (app === "orders") setOrdersOpen(true);
+            else if (app === "shipper" && !guest) setShipperOpen(true);
+            else if (app === "shipper") setToast("Đăng nhập để nhận đơn Shipper");
             else if (app === "friends") setFriendsOpen(true);
             else if (app === "mail") setMailOpen(true);
             else if (app === "map") {
@@ -678,6 +668,11 @@ export default function PlayPage() {
         />,
         document.body,
       )}
+      {shipperOpen && profile && createPortal(
+        <ShipperPanel board={shipper.board} clockOffset={shipper.clockOffset} loadError={shipper.error}
+          inCity={place === "city" && !interior} level={profile.level} onClose={() => setShipperOpen(false)}
+          onRefresh={shipper.refresh} onChanged={() => void refreshAll().catch(() => undefined)} onToast={setToast}
+          onNavigate={(code) => { setNavTarget(code); setShipperOpen(false); }} />, document.body)}
       {mgVenue && realtimeRef.current && createPortal(
         <MinigamePanel
           venue={mgVenue}

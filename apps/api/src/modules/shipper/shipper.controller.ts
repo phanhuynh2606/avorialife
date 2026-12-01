@@ -1,0 +1,49 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiRoutes,
+  ShipperActionSchema,
+  ShipperCommandSchema,
+  type ShipperAction,
+  type ShipperCommand,
+} from "@avoria/contracts";
+import { requireIdempotencyKey } from "../../common/idempotency";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { CurrentUser } from "../auth/current-user.decorator";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { JwtPayload } from "../auth/strategies/jwt.strategy";
+import { ShipperService } from "./shipper.service";
+
+@Controller(ApiRoutes.SHIPPER.BASE)
+@UseGuards(JwtAuthGuard)
+export class ShipperController {
+  constructor(private readonly shipper: ShipperService) {}
+
+  @Get()
+  getBoard(@CurrentUser() user: JwtPayload) {
+    return this.shipper.getBoard(user.playerId);
+  }
+
+  @Post(ApiRoutes.SHIPPER.ACTION)
+  command(
+    @CurrentUser() user: JwtPayload,
+    @Param("action", new ZodValidationPipe(ShipperActionSchema))
+    action: ShipperAction,
+    @Body(new ZodValidationPipe(ShipperCommandSchema)) body: ShipperCommand,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.shipper.command(
+      user.playerId,
+      action,
+      body.orderId,
+      requireIdempotencyKey(key),
+    );
+  }
+}
