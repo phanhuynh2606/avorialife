@@ -31,7 +31,7 @@ export async function eatFood(
   const player = await lockPlayer(tx, playerId);
   const plan = planFoodIntake(
     {
-      energy: getEffectiveEnergy(player, cfg.energy, now).newEnergy,
+      energy: (await getEffectiveEnergy(tx, player, cfg.energy, now)).newEnergy,
       maxEnergy: player.maxEnergy,
       foodEnergyToday: player.foodEnergyToday,
       foodEnergyResetAt: player.foodEnergyResetAt,

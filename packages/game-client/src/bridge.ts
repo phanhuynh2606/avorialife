@@ -125,6 +125,8 @@ export type GameCommand =
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
+  petSpecies?: string | null;
+  petName?: string | null;
   playerId: string;
   username: string;
   guildTag?: string | null;

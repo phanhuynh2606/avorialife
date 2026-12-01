@@ -3,6 +3,7 @@ import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
 import { MARRIAGE_CONFIG } from "./marriage";
 export { PARK_POI_CODE } from "./world";
+import { PETS_CONFIG } from "./pets";
 import { CHARACTERS_CONFIG } from "./characters";
 import type { EnergyConfig, GameplayConfig } from "./config";
 import { parseConfigPayload } from "./config";
@@ -326,6 +327,12 @@ export const PLOT_MILESTONES = getPlotMilestones();
  * Khi có `restUntil`, phần thời gian giao với [restUntil − blockMinutes, restUntil] được nhân ×multiplier.
  * `anchor` là mốc tính tiếp: quy đổi phần đã tiêu về thời gian thực để chốt nhiều lần không bị nhân hai lần.
  */
+export interface EnergyRecoveryBonus {
+  from: Date;
+  until: Date;
+  rate: number;
+}
+
 export function calculateLazyEnergyRecovery(
   currentEnergy: number,
   maxEnergy: number,
@@ -337,6 +344,7 @@ export function calculateLazyEnergyRecovery(
   > = ENERGY_CONFIG,
   restUntil?: Date | null,
   rest: { blockMinutes: number; multiplier: number } = REST_CONFIG,
+  bonuses: readonly EnergyRecoveryBonus[] = [],
 ): { newEnergy: number; recovered: number; anchor: Date } {
   const t0 = lastTimestamp.getTime();
   const tNow = now.getTime();
@@ -359,11 +367,20 @@ export function calculateLazyEnergyRecovery(
 
   const rEnd = restUntil ? restUntil.getTime() : t0;
   const rStart = restUntil ? rEnd - rest.blockMinutes * 60 * 1000 : t0;
-  const seg1End = Math.min(tNow, Math.max(t0, rStart));
-  const seg2End = Math.min(tNow, Math.max(seg1End, rEnd));
-  const d1 = seg1End - t0;
-  const d2Eff = (seg2End - seg1End) * rest.multiplier;
-  const effectiveMs = elapsedMs + (seg2End - seg1End) * (rest.multiplier - 1);
+  const periods = [
+    { from: rStart, until: rEnd },
+    ...bonuses.map(({ from, until }) => ({ from: from.getTime(), until: until.getTime() })),
+  ];
+  const edges = [t0, ...periods.flatMap(({ from, until }) => [from, until])
+    .filter((edge) => edge > t0 && edge < tNow).sort((a, b) => a - b), tNow];
+  const segments = edges.slice(0, -1).map((start, i) => {
+    const end = edges[i + 1]!;
+    const bonus = Math.max(0, ...bonuses.filter(({ from, until }) => from.getTime() <= start && start < until.getTime())
+      .map(({ rate }) => rate));
+    const rate = (start >= rStart && start < rEnd ? rest.multiplier : 1) * (1 + bonus);
+    return { start, rate, effectiveMs: (end - start) * rate };
+  });
+  const effectiveMs = segments.reduce((total, segment) => total + segment.effectiveMs, 0);
 
   const intervalMs = energy.NATURAL_RECOVER_MINUTES * 60 * 1000;
   const recovered = Math.min(
@@ -376,9 +393,13 @@ export function calculateLazyEnergyRecovery(
     anchorMs = tNow;
   } else {
     let rem = recovered * intervalMs;
-    if (rem <= d1) anchorMs = t0 + rem;
-    else if ((rem -= d1) <= d2Eff) anchorMs = seg1End + rem / rest.multiplier;
-    else anchorMs = seg2End + (rem - d2Eff);
+    for (const segment of segments) {
+      if (rem <= segment.effectiveMs) {
+        anchorMs = segment.start + rem / segment.rate;
+        break;
+      }
+      rem -= segment.effectiveMs;
+    }
   }
   return {
     newEnergy,
@@ -436,6 +457,7 @@ export const HOME_CONFIG = {
 };
 
 export { MARRIAGE_CONFIG, MARRIAGE_DAILY_QUEST, MARRIAGE_RING } from "./marriage";
+export * from "./pets";
 
 export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   marriage: MARRIAGE_CONFIG,
@@ -569,7 +591,8 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
       },
     ],
   },
-  // PD-05; bậc 3 Chó Ngao là P2 nên chưa có
+  pets: PETS_CONFIG,
+  // PD-05: bậc 3 mở khi giá và cấp được duyệt rồi publish qua config steal.
   steal: {
     unlockLevel: 11,
     ratio: 0.2,
@@ -586,11 +609,6 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     ownerXpPerCatch: 10,
     ownerXpCatchesPerDay: 5,
     dog: {
-      unlockLevel: 9,
-      priceXu: 300,
-      foodPriceXu: 20,
-      foodHours: 24,
-      maxFedDays: 7,
       tiers: [
         { unlockLevel: 9, upgradeXu: 0, catchChance: 0.4 },
         { unlockLevel: 19, upgradeXu: 3000, catchChance: 0.6 },

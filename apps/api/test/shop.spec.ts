@@ -34,6 +34,7 @@ function fakeTx(player: Record<string, unknown>, gold = 1000n, gems = 0) {
   const bought = new Map<string, number>();
   return {
     $queryRaw: vi.fn(),
+    pet: { findMany: vi.fn().mockResolvedValue([]) },
     player: {
       findUnique: vi.fn(async () => ({ ...p })),
       findUniqueOrThrow: vi.fn(async () => ({ ...p })),

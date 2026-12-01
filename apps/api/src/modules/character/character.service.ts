@@ -17,6 +17,7 @@ import {
   getGameDayStart,
   getRequiredXpForLevel,
   isDirty,
+  PET_ROLE,
   type CharacterColors,
   type CharactersConfig,
 } from "@avoria/game-config";
@@ -51,7 +52,7 @@ export class CharacterService {
         character: true,
         wallet: true,
         home: true,
-        guardDog: { select: { playerId: true } },
+        pets: { where: { role: PET_ROLE.GUARD }, select: { id: true } },
         vehicles: { select: { kind: true, fuelM: true } },
         locationCheckpoint: { select: { inCity: true } },
       },
@@ -63,7 +64,7 @@ export class CharacterService {
 
     // Thể lực hiển thị đã cộng phần hồi tự nhiên; giá trị lưu DB chỉ đổi khi người chơi tiêu/hồi
     const energyCfg = (await this.config.get("energy")).data;
-    player.energy = getEffectiveEnergy(player, energyCfg).newEnergy;
+    player.energy = (await getEffectiveEnergy(this.prisma, player, energyCfg)).newEnergy;
     const { needs } = energyCfg;
 
     const chars = (await this.config.get("characters")).data;
@@ -108,7 +109,7 @@ export class CharacterService {
             : 0,
         activeVehicle: player.activeVehicle,
         vehicles: player.vehicles,
-        hasDog: !!player.guardDog,
+        hasDog: player.pets.length > 0,
         inCity: !!player.locationCheckpoint?.inCity,
         unlockedEmotes: player.unlockedEmotes,
       },

@@ -10,7 +10,7 @@ import { VehicleService } from "../src/modules/city/vehicle.service";
 import { TicketService } from "../src/modules/city/ticket.service";
 import { MarketService } from "../src/modules/market/market.service";
 import { ShopService } from "../src/modules/shop/shop.service";
-import { StealService } from "../src/modules/social/steal.service";
+import { PetsService } from "../src/modules/pets/pets.service";
 
 const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any;
 const now = new Date("2026-11-12T03:00:00Z");
@@ -50,7 +50,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
   const byKey = (w: any) =>
     vehicles.find((v) => v.kind === w.playerId_kind.kind) ?? null;
   const wallet = { gold, gems, tickets };
-  const dog: Record<string, any> = { id: "d1", playerId: "p_1", tier: 1, fedUntil: null };
+  const dog: Record<string, any> = { id: "d1", ownerId: "p_1", species: "shiba", role: "guard", tier: 1, fedUntil: null };
   return {
     $queryRaw: vi.fn(),
     player: {
@@ -76,8 +76,9 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
     ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "t1" }) },
     ledgerEntry: { create: vi.fn() },
     npcAffinity: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
-    guardDog: {
-      findUnique: vi.fn(async () => (p.hasDog === false ? null : { ...dog })),
+    pet: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(async () => (p.hasDog === false ? null : { ...dog })),
       create: vi.fn(async ({ data }: any) => ({ ...dog, ...data })),
       update: vi.fn(async ({ data }: any) => Object.assign(dog, data)),
     },
@@ -140,10 +141,10 @@ describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
   it("Thú Y: nhận nuôi & nâng bậc kiểm NOT_IN_RANGE tại thu_y; cho ăn làm được từ xa", async () => {
     const tx = fakeTx({ level: 20, hasDog: true });
     const far = fakeRedis({ zoneId: "z1_xom_cho", x: 200, y: 140 });
-    const steal = new StealService({ $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, far as any);
-    await expect(steal.dogAction("p_1", "buy", "k1")).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
-    await expect(steal.dogAction("p_1", "upgrade", "k2")).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
-    await expect(steal.dogAction("p_1", "feed", "k3")).resolves.toBeDefined();
+    const pets = new PetsService({ pet: tx.pet, $transaction: vi.fn((cb) => cb(tx)) } as any, cfg, far as any);
+    await expect(pets.dogAction("p_1", "buy", "k1")).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+    await expect(pets.dogAction("p_1", "upgrade", "k2")).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+    await expect(pets.dogAction("p_1", "feed", "k3")).resolves.toBeDefined();
   });
 });
 

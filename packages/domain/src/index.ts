@@ -5,6 +5,7 @@ export { resolveStoredPlotWeather } from "./farming/plot-weather";
 export * from "./weather";
 export * from "./marriage";
 export * from "./chat";
+export * from "./pets";
 export * from "./minigame";
 export * from "./shipper";
 

@@ -28,7 +28,7 @@ describe("chọn nhân vật", () => {
   it("hồ sơ hiện tên danh hiệu đang dùng, kể cả khi cấu hình cũ chưa có danh hiệu của Quầy Đổi Quà", async () => {
     const player = {
       id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
-      energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho",
+      energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho", pets: [],
     };
     const prisma = {
       $transaction: (callback: (tx: object) => unknown) => callback({ buildJob: { findMany: async () => [] } }),

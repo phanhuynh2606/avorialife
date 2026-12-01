@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
 import { REALTIME_PROTOCOL_VERSION, RealtimeEvents,
-  type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState,
+  type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState, type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
@@ -54,6 +54,7 @@ const checkpoints = {
   },
 };
 
+const walkingPets = new Map<string, { species: string; name: string; fedUntil: Date; walkSpeedBonus: number }>();
 const modStates = new Map<string, ChatModerationState>();
 let testBannedWords: string[] = ["từ test"];
 let failNextSave = false;
@@ -95,6 +96,7 @@ beforeAll(async () => {
     onZoneJoin,
     loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
+    pets: { load: async (id) => walkingPets.get(id) ?? null },
     vehicles: {
       load: async (id) => {
         if (delayedBikeLookup?.playerId === id) {
@@ -229,6 +231,37 @@ describe("Zone Gateway (task 21)", () => {
     expect(await changed).toEqual({ playerId: "spouse", marriage: null });
     spouse.close();
     observer.close();
+  });
+
+  it("đồng bộ pet từ server lúc join, đổi tên và bỏ dắt ngay khi đứng yên", async () => {
+    const ownerId = "pet-walker";
+    const pet = { species: "corgi", name: "Bắp", fedUntil: new Date(Date.now() + 3_600_000), walkSpeedBonus: 0.05 };
+    walkingPets.set(ownerId, pet);
+    const owner = client({ token: token(ownerId) });
+    const neighbor = client({ token: token("pet-neighbor") });
+    try {
+      await join(owner);
+      const snapshot: ZoneSnapshotEvent = await join(neighbor);
+      expect(snapshot.players.find((player) => player.playerId === ownerId)).toMatchObject({
+        petSpecies: "corgi", petName: "Bắp",
+      });
+      const changed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
+      walkingPets.set(ownerId, { ...pet, name: "Đậu" });
+      await rtHandle.reloadWalkingPet(ownerId);
+      const moved = await changed;
+      expect(moved).toMatchObject({ playerId: ownerId, petSpecies: "corgi", petName: "Đậu" });
+      expect(moved).not.toHaveProperty("petX");
+      expect(moved).not.toHaveProperty("petY");
+
+      const removed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
+      walkingPets.delete(ownerId);
+      await rtHandle.reloadWalkingPet(ownerId);
+      expect(await removed).toMatchObject({ petSpecies: null, petName: null });
+    } finally {
+      owner.close();
+      neighbor.close();
+      walkingPets.delete(ownerId);
+    }
   });
 
   it("sai protocolVersion bị từ chối", async () => {

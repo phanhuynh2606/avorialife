@@ -967,8 +967,8 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     expect((await steal.log(owner.id))[0]).toMatchObject({ kind: "STEAL" });
 
     // Chó đã cho ăn: kết quả cố định theo hash; bị bắt thì chủ vườn nhận nửa tiền phạt
-    await p.guardDog.create({
-      data: { playerId: owner.id, fedUntil: new Date(Date.now() + 3600_000) },
+    await p.pet.create({
+      data: { ownerId: owner.id, species: "shiba", name: "Cậu Vàng", role: "guard", fedUntil: new Date(Date.now() + 3600_000) },
     });
     await ripe(3, "seed_potato");
     const before = await gold();

@@ -90,8 +90,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
             finishAt: now,
           },
         });
-        const dog = await db.guardDog.create({
-          data: { playerId: player.id, fedUntil: now },
+        const dog = await db.pet.create({
+          data: { ownerId: player.id, species: "shiba", name: "Cậu Vàng", role: "guard", fedUntil: now },
         });
         const plots = await db.farmPlot.findMany({
           where: { homeId: home.id },
@@ -118,7 +118,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           await db.buildJob.findUnique({ where: { id: build.id } }),
         ).toEqual(build);
         expect(
-          await db.guardDog.findUnique({ where: { playerId: player.id } }),
+          await db.pet.findUnique({ where: { id: dog.id } }),
         ).toEqual(dog);
 
         await db.farmPlot.deleteMany({

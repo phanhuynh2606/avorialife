@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { GuildConfigSchema } from "./guild";
+import { PetsSchema } from "./pets";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { MarriageConfigSchema } from "./marriage";
@@ -559,11 +560,6 @@ const StealSchema = z.object({
   ownerXpPerCatch: int,
   ownerXpCatchesPerDay: int,
   dog: z.object({
-    unlockLevel: pos,
-    priceXu: pos,
-    foodPriceXu: pos,
-    foodHours: pos,
-    maxFedDays: pos,
     tiers: z
       .array(
         z.object({
@@ -686,6 +682,7 @@ export const CONFIG_SCHEMAS = {
   marriage: MarriageConfigSchema,
   retention: RetentionSchema,
   steal: StealSchema,
+  pets: PetsSchema,
   trees: TreesSchema,
   market: MarketSchema,
   guild: GuildConfigSchema,

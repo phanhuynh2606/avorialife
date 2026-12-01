@@ -1,16 +1,17 @@
 "use client";
 
-import { ApiRoutes, type CharacterLook } from "@avoria/contracts";
+import { ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
 import {
   applyVehiclesConfig,
+  PETS_CONFIG,
+  PET_ROLE,
   type VehicleCode,
   type VehicleDef,
 } from "@avoria/game-config";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Profile } from "../components/Hud";
 import type { VehicleState } from "../components/VehiclePanel";
-import type { DogView } from "../components/VetPanel";
 import {
   api,
   ApiError,
@@ -23,7 +24,6 @@ interface Me {
   player: Omit<Profile, "gold" | "gems"> & {
     activeVehicle?: VehicleCode | null;
     vehicles?: VehicleState["vehicles"];
-    hasDog?: boolean;
     inCity?: boolean;
     restUntil?: string | null;
     restMinutesToday?: number;
@@ -46,8 +46,10 @@ export function usePlayProfile() {
     active: null,
     vehicles: [],
   });
-  const [hasDog, setHasDog] = useState(false);
-  const [dog, setDog] = useState<DogView | null>(null);
+  const [pets, updatePets] = useState<PetsView | null>(null);
+  const setPets = useCallback((next: PetsView) => {
+    updatePets((previous) => previous && previous.serverTime > next.serverTime ? previous : next);
+  }, []);
   const [look, setLook] = useState<CharacterLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);
@@ -68,7 +70,7 @@ export function usePlayProfile() {
         active: me.player.activeVehicle ?? null,
         vehicles: me.player.vehicles ?? [],
       });
-      setHasDog(!!me.player.hasDog);
+      void api<PetsView>(ApiRoutes.PETS).then(setPets).catch(() => undefined);
       serverInCityRef.current = !!me.player.inCity;
       setProfile({
         ...me.player,
@@ -82,7 +84,7 @@ export function usePlayProfile() {
         return router.replace("/login");
       setError(e instanceof ApiError ? e.message : "Không tải được nhân vật");
     }
-  }, [router]);
+  }, [router, setPets]);
 
   const patchBalance = useCallback((deltaGold: number, deltaGems = 0) => {
     setProfile((prev) => {
@@ -126,30 +128,30 @@ export function usePlayProfile() {
     };
   }, [load, guest]);
 
-  useEffect(() => {
-    if (!hasDog) return;
-    let active = true;
-    api<DogView>(ApiRoutes.SOCIAL.DOG)
-      .then((result) => {
-        if (active) setDog((prev) => prev ?? result);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [hasDog]);
+  const guardPet = pets?.pets.find((pet) => pet.role === PET_ROLE.GUARD);
+  const guardUnlockLevel = Object.values(pets?.config.species ?? PETS_CONFIG.species).find((species) => species.canGuard)?.unlockLevel;
+  const petFoodHours = pets?.config.foodHours ?? PETS_CONFIG.foodHours;
+  const homePets = useMemo(() => pets?.pets.filter((pet) => pet.role !== PET_ROLE.GUARD), [pets]);
+  const walkingPet = useMemo(() => {
+    const pet = pets?.pets.find(({ id }) => id === pets.walkingPetId);
+    if (!pet || !pets) return undefined;
+    return { ...pet, walkSpeedBonus: pets.walkingSpeedBonus, clockOffset: Date.parse(pets.serverTime) - Date.now() };
+  }, [pets]);
 
   return {
     profile,
+    homePets,
+    walkingPet,
+    guardPet,
+    guardUnlockLevel,
+    petFoodHours,
     error,
     setError,
     reconnecting,
     guest,
     vehicleState,
     setVehicleState,
-    hasDog,
-    dog,
-    setDog,
+    setPets,
     look,
     houseLevel,
     setHouseLevel,

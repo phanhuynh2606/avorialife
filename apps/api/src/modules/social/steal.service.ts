@@ -14,12 +14,10 @@ import {
   getGameDayStart,
   hashUnit,
   stealCap,
-  HOUR_MS,
+  PET_ROLE,
 } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
-import { RedisTokenService } from "../auth/services/redis-token.service";
-import { withIdempotency } from "../../common/idempotency";
 import {
   changeEnergy,
   grantXp,
@@ -27,7 +25,6 @@ import {
   lockPlayerRow,
 } from "../../common/player-state";
 import { addInventoryItem } from "../../common/inventory";
-import { assertNearPoi } from "../../common/poi-range";
 import { QuestService } from "../quest/quest.service";
 
 type Tx = Prisma.TransactionClient;
@@ -38,7 +35,6 @@ export class StealService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
-    @Optional() private readonly redis?: RedisTokenService,
     @Optional() private readonly quest?: QuestService,
   ) {}
 
@@ -134,8 +130,8 @@ export class StealService {
 
       await changeEnergy(tx, meId, -cfg.energyCost, energyCfg, now);
 
-      const dog = await tx.guardDog.findUnique({
-        where: { playerId: owner.id },
+      const dog = await tx.pet.findFirst({
+        where: { ownerId: owner.id, role: PET_ROLE.GUARD },
       });
       const tier = dog?.fedUntil && dog.fedUntil > now ? dog.tier : 0;
       const chance = tier ? (cfg.dog.tiers[tier - 1]?.catchChance ?? 0) : 0;
@@ -351,100 +347,4 @@ export class StealService {
     }));
   }
 
-  // ---------------- Chó canh ----------------
-
-  public async dog(meId: string) {
-    const [cfg, dog] = await Promise.all([
-      this.steal(),
-      this.prisma.guardDog.findUnique({ where: { playerId: meId } }),
-    ]);
-    const now = new Date();
-    return {
-      owned: !!dog,
-      tier: dog?.tier ?? 0,
-      fedUntil: dog?.fedUntil ?? null,
-      guarding: !!dog?.fedUntil && dog.fedUntil > now,
-      catchChance: dog ? (cfg.dog.tiers[dog.tier - 1]?.catchChance ?? 0) : 0,
-      config: cfg.dog,
-    };
-  }
-
-  // Mua chó (1 lần), cho ăn (+giờ canh, cộng dồn có trần), nâng bậc: đều trừ Xu qua ledger
-  public async dogAction(
-    meId: string,
-    action: "buy" | "feed" | "upgrade",
-    key: string,
-  ) {
-    if (action === "buy" || action === "upgrade") {
-      await assertNearPoi(this.redis, meId, "thu_y");
-    }
-    return withIdempotency(
-      this.redis,
-      `dog-${action}`,
-      meId,
-      key,
-      (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
-          const cfg = await this.steal();
-          const me = await lockPlayer(tx, meId);
-          const dog = await tx.guardDog.findUnique({
-            where: { playerId: meId },
-          });
-          const now = new Date();
-          const pay = (xu: number, reason: "DOG_BUY" | "DOG_FOOD") =>
-            applyLedger(
-              tx,
-              meId,
-              [{ currency: "GOLD", delta: -BigInt(xu) }],
-              reason,
-              { type: "dog", id: action },
-              ledgerKey,
-            );
-
-          if (action === "buy") {
-            if (dog) throw new ConflictException("Đã có chó canh");
-            if (me.level < cfg.dog.unlockLevel)
-              throw new BadRequestException(
-                `Cần đạt Cấp ${cfg.dog.unlockLevel}`,
-              );
-            await pay(cfg.dog.priceXu, "DOG_BUY");
-            // Sự kiện cho nhiệm vụ S09 và nguồn Tâm trạng
-            await this.quest?.track(meId, "dog_adopt", 1, undefined, tx, now);
-            return tx.guardDog.create({ data: { playerId: meId } });
-          }
-          if (!dog) throw new NotFoundException("Chưa có chó canh");
-
-          if (action === "feed") {
-            const from =
-              dog.fedUntil && dog.fedUntil > now ? dog.fedUntil : now;
-            const fedUntil = new Date(
-              from.getTime() + cfg.dog.foodHours * HOUR_MS,
-            );
-            if (
-              fedUntil.getTime() >
-              now.getTime() + cfg.dog.maxFedDays * 24 * HOUR_MS
-            )
-              throw new BadRequestException(
-                `Chó chỉ ăn trước tối đa ${cfg.dog.maxFedDays} ngày`,
-              );
-            await pay(cfg.dog.foodPriceXu, "DOG_FOOD");
-            await this.quest?.track(meId, "dog_feed", 1, undefined, tx, now);
-            return tx.guardDog.update({
-              where: { playerId: meId },
-              data: { fedUntil },
-            });
-          }
-
-          const next = cfg.dog.tiers[dog.tier];
-          if (!next) throw new BadRequestException("Chó đã ở bậc cao nhất");
-          if (me.level < next.unlockLevel)
-            throw new BadRequestException(`Cần đạt Cấp ${next.unlockLevel}`);
-          await pay(next.upgradeXu, "DOG_BUY");
-          return tx.guardDog.update({
-            where: { playerId: meId },
-            data: { tier: dog.tier + 1 },
-          });
-        }),
-    );
-  }
 }
