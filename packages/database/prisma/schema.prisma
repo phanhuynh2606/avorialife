@@ -112,6 +112,9 @@ model Player {
   loginReward        LoginReward?
   collection         CollectionEntry[]
   titles             PlayerTitle[]
+  pets               Pet[] @relation("PetOwner")
+  walkingPetId       String? @map("walking_pet_id")
+  walkingPet         Pet? @relation("WalkingPet", fields: [walkingPetId], references: [id], onDelete: SetNull)
   guardDog           GuardDog?
   vehicles           PlayerVehicle[]
   minigameMatches    MinigameMatchPlayer[]
@@ -132,6 +135,7 @@ model Player {
   eventContributions CommunityGoalContribution[]
   eventMutations     EventMutation[]
 
+  @@index([walkingPetId])
   @@map("players")
 }
 
@@ -220,6 +224,8 @@ enum LedgerReason {
   THIEF_FINE_BURN
   DOG_BUY
   DOG_FOOD
+  PET_BUY
+  PET_FOOD
   TREE_BUY
   MARKET_FEE
   REST_BUY
@@ -995,6 +1001,7 @@ model TreeSlot {
 }
 
 // Chó canh vườn (PD-05): mua 1 lần; chỉ canh khi fed_until > now
+// Bảng lịch sử giữ lại để đối soát dữ liệu sau migration.
 model GuardDog {
   playerId  String    @id @map("player_id")
   player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -1003,6 +1010,28 @@ model GuardDog {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("guard_dogs")
+}
+
+/// Tối đa một guard được thực thi bằng partial unique index trong migration.
+model Pet {
+  id           String    @id @default(uuid())
+  ownerId      String    @map("owner_id")
+  owner        Player    @relation("PetOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  walkedBy     Player[]  @relation("WalkingPet")
+  species      String
+  name         String
+  tier         Int       @default(1)
+  fedSince     DateTime? @map("fed_since")
+  fedUntil     DateTime? @map("fed_until")
+  affection    Int       @default(0)
+  lastPettedAt DateTime? @map("last_petted_at")
+  pettedToday  Int       @default(0) @map("petted_today")
+  role         String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@index([ownerId])
+  @@map("pets")
 }
 
 enum NotificationKind {

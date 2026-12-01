@@ -81,10 +81,10 @@ export async function readNotificationCandidates(
         ))
     `,
     DOG_HUNGRY: Prisma.sql`
-      SELECT d.player_id, 'dog:' || d.player_id || ':' || to_char(d.fed_until, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS dedupe_key
-      FROM guard_dogs d
-      LEFT JOIN notification_preferences p ON p.player_id = d.player_id
-      WHERE d.fed_until <= ${scanAt}::timestamp AND COALESCE(p.dog_hungry, true)
+      SELECT d.owner_id AS player_id, 'dog:' || d.owner_id || ':' || to_char(d.fed_until, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS dedupe_key
+      FROM pets d
+      LEFT JOIN notification_preferences p ON p.player_id = d.owner_id
+      WHERE d.role = 'guard' AND d.fed_until <= ${scanAt}::timestamp AND COALESCE(p.dog_hungry, true)
     `,
   } satisfies Record<Kind, Prisma.Sql>;
 

@@ -1,9 +1,9 @@
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
-import { getDatabaseClient, insertAnalyticsEvent, recordEventQuest } from "@avoria/database";
-import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC } from "@avoria/game-config";
-import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
+import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest } from "@avoria/database";
+import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, isPetSpecies } from "@avoria/game-config";
+import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createMinigameConfigSource } from "./minigame/config-source";
@@ -127,6 +127,18 @@ const rt = createRealtimeServer(server, {
       return { preset: c.preset, colors };
     },
   },
+  pets: {
+    load: async (playerId) => {
+      const player = await db.player.findUnique({
+        where: { id: playerId },
+        select: { walkingPet: { select: { ownerId: true, species: true, name: true, fedUntil: true } } },
+      });
+      const pet = player?.walkingPet;
+      if (!pet || pet.ownerId !== playerId || !isPetSpecies(pet.species)) return null;
+      const config = await readPetsConfig(db);
+      return { ...pet, walkSpeedBonus: config.species[pet.species].walkSpeedBonus };
+    },
+  },
   vehicles: {
     load: async (playerId) => {
       const p = await db.player.findUnique({
@@ -145,11 +157,15 @@ const rt = createRealtimeServer(server, {
 
 // Lắng nghe sự kiện BAN để đá socket đang nối và đồng bộ thay đổi phương tiện.
 subscriber
-  .subscribe("moderation:events", "vehicle:changed")
+  .subscribe("moderation:events", "vehicle:changed", PET_CHANGED_CHANNEL)
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
 subscriber.on("message", (channel, message) => {
+  if (channel === PET_CHANGED_CHANNEL) {
+    void rt.reloadWalkingPet(message).catch(() => undefined);
+    return;
+  }
   if (channel === "vehicle:changed") {
     void rt.reloadVehicle(message).catch(() => undefined);
     return;

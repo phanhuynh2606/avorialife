@@ -137,6 +137,7 @@ export const ApiRoutes = {
     TITLES: "v1/titles",
     TITLE_ACTIVE: "v1/titles/active",
   },
+  PETS: "v1/pets",
   SOCIAL: {
     FRIENDS: "v1/friends",
     FARMS: "v1/farms",
@@ -790,7 +791,11 @@ export const PlayerMoveIntentSchema = z.object({
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
+export * from "./pets";
+
 export interface RealtimePlayerState {
+  petSpecies?: string | null;
+  petName?: string | null;
   playerId: string;
   username: string;
   x: number | null;

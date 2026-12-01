@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { PetsSchema } from "./pets";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
@@ -554,11 +555,6 @@ const StealSchema = z.object({
   ownerXpPerCatch: int,
   ownerXpCatchesPerDay: int,
   dog: z.object({
-    unlockLevel: pos,
-    priceXu: pos,
-    foodPriceXu: pos,
-    foodHours: pos,
-    maxFedDays: pos,
     tiers: z
       .array(
         z.object({
@@ -668,6 +664,7 @@ export const CONFIG_SCHEMAS = {
   social: SocialSchema,
   retention: RetentionSchema,
   steal: StealSchema,
+  pets: PetsSchema,
   trees: TreesSchema,
   market: MarketSchema,
   chat: ChatSchema,

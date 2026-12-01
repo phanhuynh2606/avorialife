@@ -10,6 +10,7 @@ import { PresetAvatar } from "./avatar/PresetAvatar";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
+import { PetCompanion } from "./PetCompanion";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
@@ -26,7 +27,7 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, VEHICLE_RIDER, VehicleMesh, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, VehicleMesh, vehicleRiderSeat } from "./vehicles";
 export { BicycleMesh };
 import {
   FARM,
@@ -37,6 +38,7 @@ import { citySurfaceHeight } from "./city-surface";
 import { BARNS, COOP, cityWalkable, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
+import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
@@ -44,27 +46,6 @@ const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
   CITY_SEND_MS = 150,
   // server lệch quá ngần này mới dịch về chỗ server (lệch nhỏ do trễ mạng tự khớp lại sau vài gói)
   CITY_SNAP = 1.5;
-
-// Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
-// mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
-// recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
-const CAM_H = 1.6;
-/**
- * Góc nhìn khi lái (phím V): 0 = thứ ba (sau lưng), 1 = thứ nhất (mắt người lái).
- * Thứ nhất: nhìn vào điểm cách mắt `dist` m phía trước nên camera nằm đúng ở mắt (đầu đã ẩn nên đặt mắt ngay chỗ đầu);
- * FOV rộng + chúc ~17° để thấy tay lái và hai tay ở mép dưới màn hình.
- */
-const RIDE_VIEWS = [
-  { first: false, fov: 40, dist: 6.5, carDist: 2, polar: 1.33, height: CAM_H, carHeight: CAM_H, ahead: 2, eyeZ: 0 },
-  { first: true, fov: 66, dist: 2.3, carDist: 0, polar: Math.PI / 2 - 0.34, height: 1.29, carHeight: 1.32, ahead: 0, eyeZ: 0.11 },
-] as const;
-const CAM = {
-  height: CAM_H,
-  distance: 5.5,
-  polar: 1.35,
-  recenter: 1.2,
-  idle: 1.5,
-};
 
 // WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
@@ -81,8 +62,6 @@ const KEYS: Record<string, [number, number]> = {
 };
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
-
 /** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
 export function PlayerController({
   character,
@@ -97,6 +76,7 @@ export function PlayerController({
   kennel = false,
   hasCar = false,
   selfPlayerId,
+  walkingPet,
   interior,
   interiorRoom = 1,
   freeCam = false,
@@ -126,6 +106,7 @@ export function PlayerController({
   /** Trang thử: chọn xe là ngồi lên luôn, khỏi bấm B. */
   autoRide?: boolean;
   selfPlayerId?: string;
+  walkingPet?: { species: string; name: string; fedUntil: string | null; walkSpeedBonus: number; clockOffset: number };
 }) {
   const hasBicycle = !!vehicle;
   const city = mode !== "farm";
@@ -187,7 +168,7 @@ export function PlayerController({
             if (canRideRef.current) setRiding((r) => c.on ?? !r);
           }
         } else if (c.type === "cycleRideView") {
-          if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEWS.length;
+          if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
       }),
     [bridge, selfPlayerId],
@@ -370,7 +351,7 @@ export function PlayerController({
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (e.code !== "KeyV" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
-      rideView.current = (rideView.current + 1) % RIDE_VIEWS.length;
+      rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -542,7 +523,8 @@ export function PlayerController({
         )
       : run.current
         ? WORLD_CONFIG.runSpeed * 0.9
-        : CITY_SPEED;
+        : CITY_SPEED * (1 + (!indoor && walkingPet?.fedUntil && Date.parse(walkingPet.fedUntil) > Date.now() + walkingPet.clockOffset
+          ? walkingPet.walkSpeedBonus : 0));
     const step =
       Math.min(dt, 0.05) *
       (city
@@ -711,91 +693,9 @@ export function PlayerController({
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
-    // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
-    const ride = city && ridingRef.current;
-    const sp = Math.abs(rideV.current);
-    const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
-    viewBlend.current = ride
-      ? viewBlend.current + ((targetFirst ? 1 : 0) - viewBlend.current) * (1 - Math.exp(-8 * dt))
-      : 0;
-    const u = viewBlend.current;
-    const v3 = RIDE_VIEWS[0];
-    const v1 = RIDE_VIEWS[1];
-    firstPersonRef.current = !!ride && u > 0.55;
-    const fpDrop1 = v1.dist * Math.cos(v1.polar);
-    const riderOffset = VEHICLE_RIDER[activeVehicle];
-    const ahead3 = v3.ahead + sp * 0.5;
-    const ahead1 = v1.dist * Math.sin(v1.polar);
-    const ahead = ride ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u : 0;
-    const h3 = activeVehicle === "car" ? v3.carHeight : v3.height;
-    const h1 = activeVehicle === "car" ? v1.carHeight : v1.height;
-    const targetY = ride ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y : CAM.height;
-    const persp = camera as THREE.PerspectiveCamera;
-    const wantFov = ride ? v3.fov + (v1.fov - v3.fov) * u + Math.min(1, sp / 13) * 12 : 40;
-    const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
-    if (Math.abs(persp.fov - wantFov) > 0.05 || Math.abs(persp.near - wantNear) > 0.01) {
-      if (Math.abs(persp.fov - wantFov) > 0.05) persp.fov += (wantFov - persp.fov) * Math.min(1, dt * 6);
-      persp.near = wantNear;
-      persp.updateProjectionMatrix();
-    }
-    // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
-    if (pos.x !== px || pos.z !== pz || ride || syncCam.current) {
-      syncCam.current = false;
-      controls.moveTo(
-        pos.x + Math.sin(yaw.current) * ahead,
-        targetY + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
-        pos.z + Math.cos(yaw.current) * ahead,
-        false,
-      );
-    }
-    // người chơi kéo xoay: tính thời gian rảnh tay để chưa tự xoay về
-    if (controls.currentAction !== CameraControlsImpl.ACTION.NONE)
-      sinceDrag.current = 0;
-    else sinceDrag.current += dt;
-    // chỉ tự về sau lưng khi đang đi thẳng bằng W (không khi đi ngang/lùi — tránh vòng xoay) và đã rảnh tay một lúc
-    const onlyForward =
-      held.current.size > 0 &&
-      [...held.current].every((k) => FORWARD_KEYS.has(k));
-    // phải giữ riêng W đủ lâu (nhân vật đã quay mặt xong theo hướng camera) mới tự xoay: đổi từ đi ngang sang W
-    // không làm camera xoay theo yaw còn đang quay dở (rẽ lệch ngoài ý muốn)
-    forwardFor.current = onlyForward ? forwardFor.current + dt : 0;
-    // Khi lái xe: chase-cam luôn bám mượt sau đuôi xe & giữ góc nhìn cố định thoáng mặt đường
-    if (city && ridingRef.current) {
-      const behind = yaw.current + Math.PI;
-      const az = controls.azimuthAngle;
-      const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
-      // camera thấp sau đuôi xe (~15° chúc xuống) để thấy mặt đường phía trước
-      const wantPolar = v3.polar + (v1.polar - v3.polar) * u - (activeVehicle === "car" ? 0.03 : 0);
-      controls.rotateTo(
-        az + diff * Math.min(1, dt * 6),
-        controls.polarAngle + (wantPolar - controls.polarAngle) * Math.min(1, dt * 6),
-        false,
-      );
-      // điểm nhìn đã dời ra trước đầu xe `ahead3` m: lùi camera thêm đúng bấy nhiêu khi ở góc nhìn thứ 3
-      const dist3 = v3.dist + (activeVehicle === "car" ? v3.carDist : 0) + ahead3;
-      const wantDist = dist3 * (1 - u) + v1.dist * u;
-      if (Math.abs(controls.distance - wantDist) > 0.02) {
-        controls.dollyTo(
-          controls.distance + (wantDist - controls.distance) * Math.min(1, dt * 8),
-          false,
-        );
-      }
-    } else if (
-      forwardFor.current > CAM.idle &&
-      (pos.x !== px || pos.z !== pz) &&
-      sinceDrag.current > CAM.idle
-    ) {
-      const behind = yaw.current + Math.PI;
-      const az = controls.azimuthAngle;
-      const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
-      controls.rotateTo(
-        az + diff * Math.min(1, dt * CAM.recenter),
-        controls.polarAngle,
-        false,
-      );
-    }
-    // CameraControls tự update ở priority -1 (trước PlayerController): đồng bộ lại ngay với delta=0 để camera không trễ 1 frame khi chạy xe
-    if (city && ridingRef.current) controls.update(0);
+    updatePlayerCamera({ controls, camera, pos, city, riding: ridingRef.current, activeVehicle,
+      yaw: yaw.current, speed: rideV.current, moved: pos.x !== px || pos.z !== pz, held: held.current,
+      rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
@@ -844,6 +744,9 @@ export function PlayerController({
           args={city ? [WORLD_CONFIG.width, WORLD_CONFIG.height] : [160, 160]}
         />
       </mesh>
+      {walkingPet && mode === "city" && (
+        <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} />
+      )}
       <group ref={body} name="local-player">
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {riding && (

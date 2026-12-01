@@ -82,7 +82,16 @@ export interface CheckpointStore {
   ): Promise<unknown>;
 }
 
+interface WalkingPet {
+  species: string;
+  name: string;
+  fedUntil: Date | null;
+  walkSpeedBonus: number;
+}
+
 interface SocketData {
+  walkingPet?: WalkingPet | null;
+  petLoadVersion?: number;
   accountId: string;
   playerId: string;
   username: string;
@@ -160,6 +169,7 @@ export function createRealtimeServer(
     onZoneJoin?(playerId: string): void;
     minigameBot?: BotRunner;
     vehicles?: VehicleStore;
+    pets?: { load(playerId: string): Promise<WalkingPet | null> };
     /** Làm thêm ngoài phố; bỏ trống thì không mở việc. */
     jobs?: JobStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
@@ -251,7 +261,19 @@ export function createRealtimeServer(
     riding: !!d.riding,
     vehicle: d.riding ? (d.vehicle ?? null) : null,
     ...(d.look ? { look: d.look } : {}),
+    petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
+    petName: d.interior ? null : d.walkingPet?.name ?? null,
   });
+
+  const loadWalkingPet = async (socket: GameSocket) => {
+    const data = socket.data;
+    const version = (data.petLoadVersion ?? 0) + 1;
+    data.petLoadVersion = version;
+    const pet = await opts.pets?.load(data.playerId).catch(() => null);
+    if (data.petLoadVersion !== version) return false;
+    data.walkingPet = pet ?? null;
+    return true;
+  };
 
   const fuelEvent = (d: SocketData): VehicleFuelEvent => ({
     kind: d.vehicle ?? null,
@@ -492,7 +514,7 @@ export function createRealtimeServer(
         if (!isCurrent(socket, lifecycle)) return;
         const at =
           saved && isWalkable(saved) && zoneAt(saved) ? saved : SPAWN_POINT;
-        await loadVehicle(socket);
+        await Promise.all([loadVehicle(socket), loadWalkingPet(socket)]);
         // Đọc lại mỗi lần ra phố: đổi đồ ở nhà xong ra phố là người khác thấy đồ mới
         socket.data.look = await opts.looks?.load(playerId).catch(() => null);
         if (!isCurrent(socket, lifecycle)) return;
@@ -578,9 +600,12 @@ export function createRealtimeServer(
       const riding =
         !inside && !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
       // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
+      const pet = inside ? null : d.walkingPet;
+      const walkBonus = pet?.fedUntil && pet.fedUntil.getTime() > now ? pet.walkSpeedBonus : 0;
+      const footSpeed = Math.max(WORLD_CONFIG.runSpeed, WORLD_CONFIG.walkSpeed * (1 + walkBonus));
       const speed = riding
         ? Math.max(WORLD_CONFIG.runSpeed, rideSpeedAt(d.vehicle!, d.fuelM, d.pos))
-        : WORLD_CONFIG.runSpeed;
+        : footSpeed;
       const speedOk =
         distance === 0 ||
         (elapsed > 0 &&
@@ -704,6 +729,17 @@ export function createRealtimeServer(
       if (!s) return;
       await flushFuel(s);
       await loadVehicle(s);
+    },
+    async reloadWalkingPet(playerId: string) {
+      const socket = online.get(playerId);
+      if (!socket || !(await loadWalkingPet(socket))) return;
+      const { data } = socket;
+      if (online.get(playerId) !== socket || data.interior || !data.zoneId || !data.pos) return;
+      socket.to(nearbyRooms(data.zoneId, data.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
+        ...stateOf(data),
+        look: undefined,
+        timestamp: Date.now(),
+      } satisfies PlayerMovedEvent);
     },
     kickPlayer(playerId: string) {
       const s = online.get(playerId);

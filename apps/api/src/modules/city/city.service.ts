@@ -110,7 +110,7 @@ export class CityService {
           }
 
           // Chốt phần hồi trước đó và kiểm Thể lực trước khi trừ Xu / tính phút nghỉ
-          const eff = getEffectiveEnergy(player, energyCfg, now);
+          const eff = await getEffectiveEnergy(tx, player, energyCfg, now);
           if (eff.newEnergy >= player.maxEnergy) {
             throw new BadRequestException("Thể lực đang đầy, chưa cần nghỉ ngơi");
           }

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { calculateLazyEnergyRecovery, PETS_CONFIG } from "@avoria/game-config";
+import {
+  nextPetFeeding,
+  petIsFed,
+  petIssueChances,
+  pettingStatus,
+} from "../src/pets";
+
+describe("PET-001", () => {
+  const now = new Date("2026-12-01T01:00:00Z");
+  const hour = 3_600_000;
+
+  it("giữ pet đói và tính thời gian no theo mốc lớn hơn", () => {
+    expect(petIsFed({ fedUntil: now }, now)).toBe(false);
+    expect(nextPetFeeding(now, now, PETS_CONFIG)).toEqual(
+      new Date(+now + 24 * hour),
+    );
+    expect(nextPetFeeding(new Date(+now + 2 * hour), now, PETS_CONFIG)).toEqual(
+      new Date(+now + 26 * hour),
+    );
+    expect(
+      nextPetFeeding(new Date(+now + 7 * 24 * hour), now, PETS_CONFIG),
+    ).toBeNull();
+  });
+
+  it("áp cooldown và số lượt mỗi ngày theo giờ Việt Nam", () => {
+    expect(
+      pettingStatus(new Date(+now - 60_000), 1, now, PETS_CONFIG).nextPetAt,
+    ).toEqual(new Date(+now + hour - 60_000));
+    expect(
+      pettingStatus(new Date(+now - 2 * hour), 3, now, PETS_CONFIG).nextPetAt,
+    ).toEqual(new Date("2026-12-01T17:00:00Z"));
+    expect(
+      pettingStatus(new Date("2026-11-30T16:59:00Z"), 3, now, PETS_CONFIG),
+    ).toEqual({ today: 0, nextPetAt: null });
+  });
+
+  it("thỏ trừ điểm phần trăm trực tiếp và floor ở 0", () => {
+    const care = petIssueChances({ pestChance: 0.02, weedChance: 0.15 }, 0.05);
+    expect(care.pestChance).toBe(0);
+    expect(care.weedChance).toBeCloseTo(0.1);
+  });
+
+  it("mèo chỉ tăng hồi tự nhiên trong thời gian no và buff cùng loại không cộng dồn", () => {
+    const bonus = {
+      from: new Date(+now + hour),
+      until: new Date(+now + 2 * hour),
+      rate: 0.1,
+    };
+    const energy = { NATURAL_RECOVER_MINUTES: 6, OVERNIGHT_HOURS: 10 };
+    const end = new Date(+now + 3 * hour);
+    const outcome = calculateLazyEnergyRecovery(
+      10,
+      100,
+      now,
+      end,
+      energy,
+      null,
+      undefined,
+      [bonus, bonus],
+    );
+    expect(outcome).toEqual({ newEnergy: 41, recovered: 31, anchor: end });
+  });
+});

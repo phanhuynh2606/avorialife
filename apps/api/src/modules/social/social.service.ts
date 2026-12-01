@@ -12,7 +12,7 @@ import {
   CropCareAction,
   GetHomePlotsUseCase,
 } from "@avoria/domain";
-import { getGameDayStart } from "@avoria/game-config";
+import { getGameDayStart, PET_ROLE } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
@@ -272,6 +272,11 @@ export class SocialService {
         });
         await this.quest.track(meId, "farm_visit", 1, undefined, tx);
       });
+    const pets = await this.prisma.pet.findMany({
+      where: { ownerId: other.id },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true },
+    });
     return {
       owner: {
         username: other.username,
@@ -285,10 +290,9 @@ export class SocialService {
         select: { id: true, itemCode: true, x: true, z: true, rot: true },
       }),
       // chó canh của chủ vườn: khách thấy cũi, chó còn no thì chạy ra sủa
-      guardDog: await this.prisma.guardDog.findUnique({
-        where: { playerId: other.id },
-        select: { tier: true, fedUntil: true },
-      }),
+      guardDog: pets.find(({ role }) => role === PET_ROLE.GUARD) ?? null,
+      pets: pets.filter(({ role }) => role !== PET_ROLE.GUARD)
+        .map(({ id, name, species }) => ({ id, name, species })),
     };
   }
 

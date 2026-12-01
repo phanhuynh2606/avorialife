@@ -15,6 +15,7 @@ import { MailModule } from "./modules/mail/mail.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { PetsModule } from "./modules/pets/pets.module";
 import { SocialModule } from "./modules/social/social.module";
 import { RetentionModule } from "./modules/retention/retention.module";
 import { TreesModule } from "./modules/trees/trees.module";
@@ -41,6 +42,7 @@ import { EventsModule } from "./modules/events/events.module";
     GiftcodeModule,
     AdminModule,
     SocialModule,
+    PetsModule,
     RetentionModule,
     TreesModule,
     MarketModule,

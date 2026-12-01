@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
-import { EVENT_QUEST_METRIC } from "@avoria/game-config";
+import { EVENT_QUEST_METRIC, isPetSpecies } from "@avoria/game-config";
 import {
   FarmingRepository,
   FarmPlotEntity,
@@ -51,7 +51,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: getEffectiveEnergy(player, await this.energyCfg()).newEnergy,
+        energy: (await getEffectiveEnergy(this.prisma, player, await this.energyCfg())).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
         gold: player.wallet?.gold ?? 0n,
@@ -64,7 +64,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     };
   }
 
-  public async getPlot(playerId: string, plotIndex: number) {
+  public async getPlot(playerId: string, plotIndex: number, plantingAt?: Date) {
     const player = await this.prisma.player.findUnique({
       where: { id: playerId },
     });
@@ -91,18 +91,27 @@ export class PrismaFarmingRepository implements FarmingRepository {
       select: { itemDefinition: { select: { code: true } } },
     });
     const itemCodes = new Set(items.map((i) => i.itemDefinition.code));
+    const pets = plantingAt ? await this.prisma.pet.findMany({
+      where: { ownerId: playerId, fedSince: { lte: plantingAt }, fedUntil: { gt: plantingAt } },
+      select: { species: true },
+    }) : [];
+    const petConfig = pets.length ? (await this.config.get("pets")).data : null;
+    const petPestReduction = Math.max(0, ...pets.map(({ species }) =>
+      petConfig && isPetSpecies(species) ? petConfig.species[species].pestReduction : 0,
+    ));
 
     return {
       player: {
         id: player.id,
         level: player.level,
         currentXp: player.currentXp,
-        energy: getEffectiveEnergy(player, await this.energyCfg()).newEnergy,
+        energy: (await getEffectiveEnergy(this.prisma, player, await this.energyCfg())).newEnergy,
         maxEnergy: player.maxEnergy,
         reputation: player.reputation,
       },
       plot: this.mapPlot(plot),
       hasItemInInventory: (code: string) => itemCodes.has(code),
+      petPestReduction,
     };
   }
 

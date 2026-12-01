@@ -67,7 +67,8 @@ export interface Day {
 }
 
 const EPOCH = getGameDayStart(new Date("2026-01-01T12:00:00Z")).getTime();
-const DOG = CONFIG.steal.dog;
+const GUARD_TIERS = CONFIG.steal.dog.tiers;
+const GUARD_SPECIES = Object.values(CONFIG.pets.species).find((species) => species.canGuard);
 const FISHING = FISHING_CONFIG;
 function add(ledger: Ledger, key: string, amount: number) {
   if (amount) ledger[key] = (ledger[key] ?? 0) + amount;
@@ -470,16 +471,16 @@ export class Simulation {
       this.story.record("fashion_buy");
       return true;
     }
-    const dogTier = DOG.tiers[this.dogTier];
+    const dogTier = GUARD_TIERS[this.dogTier];
     if (
-      dogTier &&
-      this.level >= dogTier.unlockLevel &&
+      GUARD_SPECIES && dogTier &&
+      this.level >= (this.dogTier ? dogTier.unlockLevel : GUARD_SPECIES.unlockLevel) &&
       (this.dogTier === 0
         ? this.story.canDoOnce("dog_adopt")
         : this.profile.investInBarnTiers) &&
       this.pay(
         this.dogTier ? "Nâng cấp chó" : "Nhận nuôi chó",
-        this.dogTier ? dogTier.upgradeXu : DOG.priceXu,
+        this.dogTier ? dogTier.upgradeXu : GUARD_SPECIES.priceXu,
         reserve,
       )
     ) {
@@ -488,11 +489,11 @@ export class Simulation {
       return true;
     }
     if (
-      this.dogTier &&
+      GUARD_SPECIES && this.dogTier &&
       this.now >= this.dogFedUntil &&
-      this.pay("Thức ăn chó", DOG.foodPriceXu, reserve)
+      this.pay("Thức ăn chó", GUARD_SPECIES.foodPriceXu, reserve)
     ) {
-      this.dogFedUntil = this.now + DOG.foodHours * HOUR_MS;
+      this.dogFedUntil = this.now + CONFIG.pets.foodHours * HOUR_MS;
       this.story.record("dog_feed");
       return true;
     }

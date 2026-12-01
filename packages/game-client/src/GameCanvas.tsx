@@ -13,6 +13,7 @@ import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
 import { FarmCrops } from "./crops";
 import { Tree } from "./trees";
+import { HomePets } from "./PetCompanion";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
@@ -352,6 +353,8 @@ export const GameCanvas = memo(function GameCanvas({
   fuelM,
   autoRide,
   guardDog,
+  homePets,
+  walkingPet,
   dirty = false,
   selfPlayerId,
   paused = false,
@@ -383,7 +386,9 @@ export const GameCanvas = memo(function GameCanvas({
   hasCar?: boolean;
   fuelM?: number;
   autoRide?: boolean;
-  guardDog?: { owned: boolean; locked?: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean };
+  homePets?: Parameters<typeof HomePets>[0]["pets"];
+  walkingPet?: Parameters<typeof PlayerController>[0]["walkingPet"];
+  guardDog?: { owned: boolean; locked?: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean; foodHours?: number; unlockLevel?: number };
   /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
   dirty?: boolean;
   selfPlayerId?: string;
@@ -537,6 +542,7 @@ export const GameCanvas = memo(function GameCanvas({
           <MPlayer
             key="city"
             mode="city"
+            walkingPet={walkingPet}
             freeCam={topDown}
             vehicle={vehicle}
             fuelM={fuelM}
@@ -558,6 +564,7 @@ export const GameCanvas = memo(function GameCanvas({
           <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
           <MNpcs bridge={bridge} night={night} />
           {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
+          {homePets?.length ? <HomePets pets={homePets} /> : null}
           <Well bridge={bridge} position={FARM.well} />
           <Bathhouse bridge={bridge} position={FARM.bath} />
           <GarageShed bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />

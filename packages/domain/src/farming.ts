@@ -12,6 +12,7 @@ import {
   isDry,
 } from "@avoria/game-config";
 import { NotFoundError, ValidationError } from "@avoria/shared";
+import { petIssueChances } from "./pets";
 
 export type PlotStatus = "EMPTY" | "GROWING" | "READY" | "WITHERED";
 export type CropCareAction = "WATER" | "CURE_BUG" | "WEED";
@@ -57,10 +58,12 @@ export interface FarmingRepository {
   getPlot(
     playerId: string,
     plotIndex: number,
+    plantingAt?: Date,
   ): Promise<{
     player: FarmingPlayerState;
     plot: FarmPlotEntity;
     hasItemInInventory: (seedCode: string) => boolean;
+    petPestReduction?: number;
   } | null>;
 
   plantCrop(params: {
@@ -185,7 +188,7 @@ export class PlantCropUseCase {
       throw new ValidationError(`Hạt giống không tồn tại: ${input.cropKey}`);
     }
 
-    const data = await this.repo.getPlot(input.playerId, input.plotIndex);
+    const data = await this.repo.getPlot(input.playerId, input.plotIndex, now);
     if (!data) {
       throw new NotFoundError(
         "Ô đất hoặc người chơi",
@@ -221,7 +224,7 @@ export class PlantCropUseCase {
 
     // Gieo xong đất ẩm; giờ chín tính sẵn cho trường hợp khô lại mà không tưới; sâu/cỏ quyết định ngay lúc gieo
     const harvestDueAt = dryHarvestDue(now, crop.growSeconds, care);
-    const issues = rollPlotIssues(plot.id, now, crop.growSeconds, care);
+    const issues = rollPlotIssues(plot.id, now, crop.growSeconds, petIssueChances(care, data.petPestReduction ?? 0));
 
     return this.repo.plantCrop({
       playerId: input.playerId,

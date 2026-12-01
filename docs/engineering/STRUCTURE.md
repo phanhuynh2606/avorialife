@@ -33,6 +33,7 @@ apps/web ──▶ game-client ──▶ game-config ──▶ (zod)
 
 ### `packages/game-config` — số liệu & nội dung game
 Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
+- `pets.ts` khai báo loài, giá, chăm sóc và buff PET-001. Bậc chó canh đọc từ `steal.dog.tiers` như trước.
 - `config.ts`: `CONFIG_SCHEMAS` (zod theo domain), `CONFIG_DOMAINS`, `parseConfigPayload`. Domain trong đây được Admin publish/version vào bảng `config_versions`.
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
@@ -41,17 +42,17 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
+- `pets.ts` khai báo payload cho `v1/pets`. Realtime gửi `petSpecies` và `petName` trong state của chủ.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
+`pets.ts` chứa luật no/đói, cooldown, giới hạn vuốt ve và hiệu chỉnh xác suất sâu/cỏ.
+
 ### `packages/database` — lưu trữ
-<<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
-=======
-`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
->>>>>>> p1-task-68-analytics
+- `src/pets.ts` đọc bản publish của domain `pets` cho lazy recovery của API và bộ tải thú đi dạo của realtime.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -59,7 +60,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 ### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
-- `player.tsx` điều khiển người chơi; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
+- `PetCompanion.tsx` nội suy thú cách chủ khoảng 1 m ngoài phố, dùng cùng mesh cho người chơi chính, avatar ở gần và cảnh vườn. Coordinator chuẩn bị bốn GLB thay mesh sau tại `apps/web/public/models/pets/shiba.glb`, `tabby_cat.glb`, `corgi.glb` và `white_rabbit.glb`.
+- `player.tsx` điều khiển người chơi, `player-camera.ts` xử lý camera theo nhân vật và phương tiện; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-camera-colliders` (đồng bộ vật cản camera), `use-nearby-instances` (giữ lại instance gần camera trong cùng batch).
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
@@ -113,6 +115,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `game-client/src/hooks/use-game-frame-loop.ts` điều khiển nhịp render theo màn hình, tùy chọn giới hạn FPS và tạm dừng khi ẩn tab.
 - `python scripts/hanoi-lab-access.py` sinh `packages/game-config/src/hanoi-access.generated.json` từ snapshot Hoàn Kiếm. Chỉnh generator khi đổi ngõ, lối vào và sân phát sinh. `createHanoiMapWalk` dùng footprint cùng bố cục, bổ sung đế và bậc GLB công viên chưa có trong snapshot, và mở đường ven khu đến tường bao. `HANOI_PARK_LANDMARKS` trong `hanoi-layout.ts` cấp tọa độ và góc xoay cho cả va chạm lẫn GLB. Gốc tọa độ checkpoint và ranh giữa hai zone giữ theo `HANOI_WALK_BOUNDS` cũ.
 - `apps/web/public/models/`: file 3D runtime (`characters/`, `city/`, `crops/`, `npcs/`, `vehicles/`); `apps/web/public/basis/`: `basis_transcoder.{js,wasm}` phục vụ giải mã GLB nén KTX2; `apps/web/src/assests/models/`: file gốc để dựng (FBX…), không tải ở runtime.
+- `apps/web/public/icons/pets/` có bốn chân dung WebP cho `VetPanel.tsx`. `apps/api/src/modules/pets/` quản lý quyền sở hữu và thao tác đi dạo, chăm sóc. Route `v1/dog` vẫn đọc và ghi qua bảng `pets`.
 - `apps/web/public/icons/npc/`: chân dung WebP cho hội thoại và bảng NPC. `apps/web/public/images/shop-signs/`: ảnh WebP biển hiệu cửa hàng. Các bảng ảnh thiết kế cho bộ icon nằm trong `design/icon-redesign/`.
 - Mẫu nhà Bà Tư trong `/lab/hanoi` tải từ `apps/web/public/models/city/npc-house-ba-tu.glb`. File Blender và ảnh render nằm trong `design/`.
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
@@ -171,7 +174,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `usePanelAction` | Nút gọi API có busy/lỗi/toast |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. |
-| `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và chó cho `/play` |
+| `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và thú cưng cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 
 **Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.

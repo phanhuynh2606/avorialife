@@ -1,6 +1,6 @@
 import { ANALYTICS_EVENT } from "@avoria/contracts";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
-import type { Prisma } from "@avoria/database";
+import { readPetsConfig, type Prisma } from "@avoria/database";
 import {
   EnergyConfig,
   NeedsConfig,
@@ -10,6 +10,7 @@ import {
   calculateLazyEnergyRecovery,
   calculateXpGain,
   isHungry,
+  isPetSpecies,
   moodXp,
 } from "@avoria/game-config";
 
@@ -102,8 +103,10 @@ export async function gainMood(tx: Tx, playerId: string, event: string, needs: N
 }
 
 /** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên, tính cả nghỉ ×2), không ghi DB. */
-export function getEffectiveEnergy(
+export async function getEffectiveEnergy(
+  db: Pick<Tx, "pet" | "configVersion">,
   player: {
+    id: string;
     energy: number;
     maxEnergy: number;
     energyUpdatedAt: Date;
@@ -119,6 +122,18 @@ export function getEffectiveEnergy(
     player.hunger != null && isHungry(player.hunger, player.level ?? 1, energy.needs)
       ? energy.needs.hunger.slowRecoverFactor
       : 1;
+  const pets = player.energy < player.maxEnergy && player.energyUpdatedAt < now
+    ? await db.pet.findMany({
+      where: { ownerId: player.id, fedSince: { lt: now }, fedUntil: { gt: player.energyUpdatedAt } },
+      select: { species: true, fedSince: true, fedUntil: true },
+    })
+    : [];
+  const config = pets.length ? await readPetsConfig(db) : null;
+  const bonuses = config ? pets.flatMap(({ species, fedSince, fedUntil }) =>
+    isPetSpecies(species) && fedSince && fedUntil && config.species[species].energyRegenBonus > 0
+      ? [{ from: fedSince, until: fedUntil, rate: config.species[species].energyRegenBonus }]
+      : [],
+  ) : [];
   return calculateLazyEnergyRecovery(
     player.energy,
     player.maxEnergy,
@@ -126,6 +141,8 @@ export function getEffectiveEnergy(
     now,
     { ...energy, NATURAL_RECOVER_MINUTES: energy.NATURAL_RECOVER_MINUTES * slow },
     player.restUntil,
+    undefined,
+    bonuses,
   );
 }
 
@@ -141,7 +158,7 @@ export async function changeEnergy(
   now = new Date(),
 ): Promise<number> {
   const player = await lockPlayer(tx, playerId);
-  const { newEnergy, anchor } = getEffectiveEnergy(player, energyCfg, now);
+  const { newEnergy, anchor } = await getEffectiveEnergy(tx, player, energyCfg, now);
   if (newEnergy + delta < 0) {
     throw new BadRequestException(
       `Không đủ Thể lực (cần ${-delta}, hiện có ${newEnergy})`,

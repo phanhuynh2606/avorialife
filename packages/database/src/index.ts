@@ -45,3 +45,5 @@ export function insertAnalyticsEvent(
 
 export * from "./ledger";
 export * from "./events";
+
+export { readPetsConfig } from "./pets";

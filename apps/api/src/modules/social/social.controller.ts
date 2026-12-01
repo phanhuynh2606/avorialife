@@ -3,8 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
@@ -29,7 +27,6 @@ import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { SocialService } from "./social.service";
 import { StealService } from "./steal.service";
-import { requireIdempotencyKey } from "../../common/idempotency";
 
 // Bạn bè, chặn, thăm/giúp/thả tim vườn, tặng quà (PD-28). Thả tim/giúp idempotent theo giới hạn ngày nên không cần Idempotency-Key
 @Controller()
@@ -137,24 +134,4 @@ export class SocialController {
     return this.stealing.log(u.playerId);
   }
 
-  @Get(ApiRoutes.SOCIAL.DOG)
-  public async dog(@CurrentUser() u: JwtPayload) {
-    return this.stealing.dog(u.playerId);
-  }
-
-  // Express 5 bỏ regex trong đường dẫn (":action(buy|…)" làm API không khởi động): kiểm tra action trong handler
-  @Post(`${ApiRoutes.SOCIAL.DOG}/:action`)
-  public async dogAction(
-    @CurrentUser() u: JwtPayload,
-    @Param("action") action: string,
-    @Headers("idempotency-key") key?: string,
-  ) {
-    if (action !== "buy" && action !== "feed" && action !== "upgrade")
-      throw new NotFoundException(`Không có thao tác chó canh: ${action}`);
-    return this.stealing.dogAction(
-      u.playerId,
-      action,
-      requireIdempotencyKey(key),
-    );
-  }
 }

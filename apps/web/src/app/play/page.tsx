@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, LIVESTOCK_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { INTERIORS, DIG_CONFIG, LIVESTOCK_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
@@ -73,7 +73,7 @@ function animalGrowthScale(a: BarnView["animals"][number], now: number) {
 export default function PlayPage() {
   const router = useRouter();
   const bridge = useMemo(createGameBridge, []);
-  const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, hasDog, dog, setDog, look,
+  const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, setPets, homePets, walkingPet, guardPet, guardUnlockLevel, petFoodHours, look,
     houseLevel, setHouseLevel, serverInCityRef, load, patchBalance } = usePlayProfile();
   // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
   const [paused3d, setPaused3d] = useState(false);
@@ -389,16 +389,13 @@ export default function PlayPage() {
     }
   }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
 
-  const dogOwned = hasDog || !!dog?.owned;
-  const dogLocked = !dogOwned && (level ?? 0) < DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel;
-  const fedUntil = dog?.fedUntil ?? null;
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
   const guardDog = useMemo(() => visiting
     // vườn bạn: chỉ có cũi khi chủ đã nuôi chó; chó no thì chạy ra sủa khách
     ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true } : undefined
-    : level !== undefined ? { owned: dogOwned, locked: dogLocked, fedUntil, clockOffset } : undefined,
-    [visiting, visitDog, level, dogOwned, dogLocked, fedUntil, clockOffset]);
+    : level !== undefined ? { owned: !!guardPet, locked: !guardPet && level < (guardUnlockLevel ?? Infinity), fedUntil: guardPet?.fedUntil ?? null, clockOffset, foodHours: petFoodHours, unlockLevel: guardUnlockLevel } : undefined,
+    [visiting, visitDog, level, guardPet, clockOffset, petFoodHours, guardUnlockLevel]);
 
   // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
   // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.
@@ -432,6 +429,8 @@ export default function PlayPage() {
           fuelM={activeVehicle?.fuelM}
           autoRide={autoRideCity}
           guardDog={guardDog}
+          homePets={visiting ? visiting.pets : homePets}
+          walkingPet={walkingPet}
           dirty={!!profile?.dirty}
           character={look ?? undefined}
           houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
@@ -656,7 +655,7 @@ export default function PlayPage() {
       {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {vetOpen && createPortal(
         <VetPanel atClinic={vetOpen === "clinic"} onClose={() => setVetOpen(null)}
-          onDogLoaded={setDog} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+          level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
         <PhonePanel
           onClose={() => setPhoneOpen(false)}

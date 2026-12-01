@@ -1,5 +1,6 @@
 // Người chơi khác ngoài phố: 3 tầng LOD (≤ 25 m Character đủ, 25–60 m 1 InstancedMesh tô màu áo, > 60 m ẩn).
 // Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
+import { PetCompanion } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
@@ -65,6 +66,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   emote?: EmoteCode;
 }) {
   const group = useRef<THREE.Group>(null);
+  const [pet, setPet] = useState({ species: r.petSpecies, name: r.petName });
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
@@ -77,6 +79,9 @@ const RemoteAvatar = memo(function RemoteAvatar({
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
+    if (pet.species !== r.petSpecies || pet.name !== r.petName) {
+      setPet({ species: r.petSpecies, name: r.petName });
+    }
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
     const seat = hallSeatOf(r.playerId);
     const { dx, dz, d } = seat ? { dx: 0, dz: 0, d: 0 } : stepPos(g.position, r, dt);
@@ -95,6 +100,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const remoteCode = r.vehicle ?? "bicycle";
   const remoteSeat = riding ? vehicleRiderSeat(remoteCode) : null;
   return (
+    <>
+      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} />}
     <group ref={group} position={r.pos}>
       <group
         position-x={remoteSeat?.x ?? 0}
@@ -115,6 +122,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
       <primitive object={plate} position={[0, 1.95, 0]} />
       <OverheadBubble chat={chat} emote={emote} />
     </group>
+    </>
   );
 });
 

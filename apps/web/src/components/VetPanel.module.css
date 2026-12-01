@@ -1,0 +1,23 @@
+.petCard {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.actions {
+  flex-wrap: wrap;
+}
+
+.nameInput {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  color: #40301d;
+  background: #fff8e9;
+  border: 1px solid #d7bd8a;
+  border-radius: 0.5rem;
+}
+
+.portrait {
+  border-radius: 0.75rem;
+  object-fit: cover;
+}

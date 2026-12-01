@@ -4,7 +4,7 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { PETS_CONFIG } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
@@ -189,6 +189,8 @@ export const FARM_KENNEL_FOOT: [number, number, number, number] = [
 ];
 
 interface FarmKennelProps {
+  foodHours?: number;
+  unlockLevel?: number;
   bridge?: GameBridge;
   owned: boolean;
   /** Chưa đủ cấp mở cũi chó: hiện bãi đất chưa xây + biển thông báo cấp mở. */
@@ -210,7 +212,7 @@ const playerAt = new THREE.Vector3();
 const step = new THREE.Vector3();
 type GuardMode = "post" | "run" | "bark" | "back";
 
-export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false }: FarmKennelProps) {
+export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false, foodHours = PETS_CONFIG.foodHours, unlockLevel }: FarmKennelProps) {
   const [, setNow] = useState(0);
   const [eatingUntil, setEatingUntil] = useState<string | null>(null);
   const previousFedUntil = useRef(fedUntil);
@@ -230,13 +232,13 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
     previousFedUntil.current = fedUntil;
     if (!fedUntil || (previous && Date.parse(fedUntil) <= Date.parse(previous))) return;
     // null → có hạn: có thể chỉ là lần tải đầu, nên chỉ diễn khi bữa vừa bắt đầu (cho ăn lúc còn no thì server cộng dồn, previous đã có)
-    const startedAgo = Date.now() + clockOffset - (Date.parse(fedUntil) - DEFAULT_GAMEPLAY_CONFIG.steal.dog.foodHours * 3_600_000);
+    const startedAgo = Date.now() + clockOffset - (Date.parse(fedUntil) - foodHours * 3_600_000);
     if (!previous && (startedAgo < 0 || startedAgo > 30_000)) return;
     setEatingUntil(fedUntil);
     // Clip dog_chigouliang dài 4,17 giây.
     const timer = setTimeout(() => setEatingUntil(null), 4200);
     return () => clearTimeout(timer);
-  }, [fedUntil]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fedUntil, clockOffset, foodHours]);
 
   const home = useRef<THREE.Group>(null);
   const dog = useRef<THREE.Group>(null);
@@ -304,7 +306,7 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
             at={[0, 0, KENNEL_FOOT[1] - 0.35]}
             height={1.6}
             scale={0.72}
-            lines={["🔒 Cũi chó", `Chưa xây · Cấp ${DEFAULT_GAMEPLAY_CONFIG.steal.dog.unlockLevel}`]}
+            lines={["🔒 Cũi chó", unlockLevel ? `Chưa xây · Cấp ${unlockLevel}` : "Chưa xây"]}
           />
         </>
       ) : (
