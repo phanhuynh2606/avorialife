@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NEEDS_CONFIG, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { INTERIORS, NEEDS_CONFIG, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { api, ApiError } from "../../lib/api";
 import { Sheet } from "../ui";
 import { NpcAffinity } from "../NpcAffinity";
@@ -11,6 +11,7 @@ import { JobPanel } from "../JobPanel";
 import { TailorPanel } from "../TailorPanel";
 import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehicleShop, type VehicleState } from "../VehiclePanel";
+import { mapIcon } from "../city-map-view";
 import type { DailyQuestResponse } from "../QuestPanel";
 
 type Props = {
@@ -50,7 +51,13 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
   };
 
   return (
-    <Sheet title={def?.name ?? "Ngoài phố"} onClose={onClose}>
+    <Sheet
+      title={def?.name ?? "Ngoài phố"}
+      onClose={onClose}
+      trailing={INTERIORS[poi]?.kind === "showroom" && (
+        <img src={mapIcon(poi)} alt="" width={32} height={32} />
+      )}
+    >
       <NpcAffinity poiCode={poi} />
       {has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
