@@ -222,26 +222,28 @@ export class PetsService {
               message: "Thú cưng cần nghỉ trước khi được vuốt ve tiếp",
               nextPetAt,
             });
-          await gainMood(
-            tx,
-            ownerId,
-            `pet:${petId}`,
-            {
-              ...energy.needs,
-              mood: {
-                ...energy.needs.mood,
-                sources: {
-                  ...energy.needs.mood.sources,
-                  [`pet:${petId}`]: {
-                    unlockLevel: 1,
-                    gain: config.moodPerPet,
-                    perDay: config.petsPerDay,
+          if (petIsFed(pet, now)) {
+            await gainMood(
+              tx,
+              ownerId,
+              `pet:${petId}`,
+              {
+                ...energy.needs,
+                mood: {
+                  ...energy.needs.mood,
+                  sources: {
+                    ...energy.needs.mood.sources,
+                    [`pet:${petId}`]: {
+                      unlockLevel: 1,
+                      gain: config.moodPerPet,
+                      perDay: config.petsPerDay,
+                    },
                   },
                 },
               },
-            },
-            now,
-          );
+              now,
+            );
+          }
           return tx.pet.update({
             where: { id: petId },
             data: {

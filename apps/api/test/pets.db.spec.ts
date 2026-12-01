@@ -104,4 +104,51 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       await db.player.findUniqueOrThrow({ where: { id: ownerId } }),
     ).toMatchObject({ mood: 42 });
   });
+
+  it("vuốt ve thú đang đói tăng thân thiết và ghi lượt, không tăng Tâm trạng", async () => {
+    const identity = randomUUID();
+    const account = await db.account.create({
+      data: {
+        email: `${identity}@pets.test`,
+        passwordHash: "test",
+        player: {
+          create: {
+            username: identity,
+            displayName: identity,
+            level: 20,
+            mood: 40,
+            pets: {
+              create: {
+                species: "tabby_cat",
+                name: "Mướp",
+                fedUntil: new Date(Date.now() - 60_000),
+              },
+            },
+          },
+        },
+      },
+      include: { player: { include: { pets: true } } },
+    });
+    try {
+      const owner = account.player!;
+      const pet = owner.pets[0]!;
+      const reader = testConfigReader(DEFAULT_GAMEPLAY_CONFIG);
+      const service = new PetsService(db, reader as GameConfigService);
+
+      await service.pet(owner.id, pet.id, "hungry-pet");
+
+      expect(
+        await db.player.findUniqueOrThrow({ where: { id: owner.id } }),
+      ).toMatchObject({ mood: 40 });
+      expect(
+        await db.pet.findUniqueOrThrow({ where: { id: pet.id } }),
+      ).toMatchObject({
+        affection: 5,
+        pettedToday: 1,
+        lastPettedAt: expect.any(Date),
+      });
+    } finally {
+      await db.account.delete({ where: { id: account.id } });
+    }
+  });
 });
