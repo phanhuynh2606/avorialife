@@ -235,7 +235,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         const energy = await this.energyCfg();
         const remainingEnergy = params.energyCost > 0
           ? await changeEnergy(tx, actor, -params.energyCost, energy)
-          : getEffectiveEnergy(await lockPlayer(tx, actor), energy).newEnergy;
+          : (await getEffectiveEnergy(tx, await lockPlayer(tx, actor), energy)).newEnergy;
         const { player: updatedPlayer } = await grantXp(
           tx,
           actor,

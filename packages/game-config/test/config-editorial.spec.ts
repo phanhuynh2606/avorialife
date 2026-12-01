@@ -95,12 +95,19 @@ describe("Published config presentation", () => {
       "Nâng cấp nhà",
       "Phân bón",
       "Chăm sóc cây",
+      "Thời tiết và mùa vụ",
+      "Nghề Shipper giao hàng",
+      "Kết hôn và farm chung",
+      "Hợp Tác Xã (Guild)",
+      "Thú cưng",
     ]) {
       expect(markdown).toContain(`## ${title}`);
     }
+    expect(markdown).toContain("Hoa Đào Mini");
+    expect(markdown).toContain("Xuân");
     expect(markdown).toContain("crops@12.vehicles@1");
     expect(markdown).toContain("Lúa \\| mới<br>Vụ 2");
-    expect(markdown).toMatch(/Lúa .* \| 421 \|/);
+    expect(markdown).toMatch(/Lúa .* \| Quanh năm \| .* \| 421 \|/);
   });
 
   it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {

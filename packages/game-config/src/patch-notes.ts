@@ -23,6 +23,11 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   characters: "Nhân vật và trang phục",
   minigame: "Trò chơi",
   events: "Sự kiện",
+  shipper: "Giao hàng Shipper",
+  weather: "Thời tiết và mùa vụ",
+  marriage: "Kết hôn và farm chung",
+  guild: "Hợp Tác Xã",
+  pets: "Thú cưng",
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -89,6 +94,25 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   meals: "Bữa ăn",
   recipes: "Công thức",
   fertilizers: "Phân bón",
+  season: "Mùa vụ",
+  seasonDays: "Số ngày mỗi mùa",
+  windowHours: "Khung đổi thời tiết (giờ)",
+  vipReputation: "Uy tín mở đơn VIP",
+  dailyLimit: "Giới hạn mỗi ngày",
+  tipPct: "Tỉ lệ tiền boa",
+  minIntimacy: "Độ thân thiết tối thiểu",
+  sharedChestSlots: "Số ô Rương Tân Hôn",
+  coupleCareEnergy: "Thể lực chăm vườn bạn đời",
+  coupleXpBonusPct: "Thưởng XP Hạnh Phúc Đôi (%)",
+  createCostXu: "Phí lập Hợp Tác Xã (Xu)",
+  donationLimitXu: "Trần góp quỹ mỗi ngày (Xu)",
+  harvestXu: "Xu thu hoạch",
+  memberLimit: "Giới hạn thành viên",
+  maxPetsPerPlayer: "Số thú cưng tối đa",
+  foodPriceXu: "Giá thức ăn thú cưng (Xu)",
+  energyRegenBonus: "Thưởng hồi Thể lực tự nhiên",
+  walkSpeedBonus: "Thưởng tốc độ đi bộ ngoài phố",
+  pestReduction: "Giảm tỉ lệ sâu và cỏ",
 };
 
 interface ConfigChange {

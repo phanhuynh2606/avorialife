@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { INTERIORS, DEFAULT_GAMEPLAY_CONFIG, DIG_CONFIG, LIVESTOCK_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";

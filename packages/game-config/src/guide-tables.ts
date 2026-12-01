@@ -1,4 +1,5 @@
 import type { ConfigDomain, GameplayConfig } from "./config";
+import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
 
 /** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
 export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
@@ -15,6 +16,11 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   shop: "wiki",
   characters: "wiki",
   minigame: "wiki",
+  weather: "wiki",
+  shipper: "wiki",
+  marriage: "wiki",
+  guild: "wiki",
+  pets: "wiki",
   orders: "internal",
   quest: "internal",
   mail: "internal",
@@ -59,11 +65,25 @@ function duration(seconds: number) {
 }
 
 export function guideTables(config: GameplayConfig): GuideTableData[] {
-  const { care, characters, cooking, energy, food, minigame, shop, trees } =
-    config;
+  const {
+    care,
+    characters,
+    cooking,
+    energy,
+    food,
+    guild,
+    marriage,
+    minigame,
+    pets,
+    shipper,
+    shop,
+    trees,
+    weather,
+  } = config;
   const ticket = minigame.economy.ticket;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
+    crop.season ? SEASON_NAMES[crop.season] : "Quanh năm",
     crop.unlockLevel,
     crop.seedCostXu,
     duration(crop.growSeconds),
@@ -96,6 +116,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Cây trồng",
       columns: [
         "Cây",
+        "Mùa",
         "Cấp mở",
         "Giá hạt (Xu)",
         "Thời gian",
@@ -294,6 +315,104 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
             ])
           : []),
       ],
+    },
+    {
+      label: "Thời tiết và mùa vụ",
+      columns: ["Chỉ số", "Giá trị"],
+      rows: [
+        ["Chu kỳ mỗi mùa (4 mùa Xuân / Hạ / Thu / Đông)", `${weather.seasonDays} ngày`],
+        ["Khung đổi thời tiết", `${weather.windowHours} giờ`],
+        [
+          "Tỉ lệ thời tiết",
+          `${WEATHER_NAMES.SUNNY} ${weather.weights.SUNNY}% · ${WEATHER_NAMES.CLOUDY} ${weather.weights.CLOUDY}% · ${WEATHER_NAMES.RAINY} ${weather.weights.RAINY}% · ${WEATHER_NAMES.HEATWAVE} ${weather.weights.HEATWAVE}%`,
+        ],
+        [
+          "Nắng gắt · Khô đất sớm / hệ số chậm",
+          `${percent.format(weather.heatwave.dryAfterFraction)} tiến độ · ×${weather.heatwave.dryMultiplier}`,
+        ],
+      ],
+    },
+    {
+      label: "Nghề Shipper giao hàng",
+      columns: ["Hạng mục", "Thông số"],
+      rows: [
+        ["Cấp mở / Giới hạn hoàn thành mỗi ngày", `Cấp ${shipper.unlockLevel} · ${shipper.dailyLimit} đơn/ngày`],
+        ["Mốc Uy tín mở đơn VIP / Hệ số cước VIP", `${shipper.vipReputation} điểm · ×${shipper.vip.multiplier}`],
+        [
+          "Thưởng chuyến đầu (1 lần)",
+          `+${number.format(shipper.firstTrip.xu)} Xu · +${shipper.firstTrip.xp} XP · +${shipper.firstTrip.reputation} Uy tín`,
+        ],
+        [
+          "Tiền boa giao nhanh",
+          `+${percent.format(shipper.tipPct)} khi giao trước ${percent.format(shipper.tipBefore)} hạn`,
+        ],
+        [
+          "Đơn Nông sản / Đồ ăn",
+          `Từ Xe đạp trở lên · ${shipper.rules.AGRI.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.AGRI.minSeconds} giây`,
+        ],
+        [
+          "Đơn Chở khách",
+          `Từ Xe máy / Ô tô trở lên · ${shipper.rules.PASSENGER.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.PASSENGER.minSeconds} giây`,
+        ],
+        ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
+      ],
+    },
+    {
+      label: "Kết hôn và farm chung",
+      columns: ["Hạng mục", "Thông số"],
+      rows: [
+        ["Cấp mở / Độ thân thiết tối thiểu", `Cấp ${marriage.unlockLevel} · ${marriage.minIntimacy} điểm (tối đa +${marriage.intimacyDailyCap}/ngày)`],
+        ["Hạn lời cầu hôn / Rương Tân Hôn", `${marriage.proposalExpireHours} giờ · ${marriage.sharedChestSlots} ô`],
+        ["Chăm vườn & chuồng bạn đời", `${marriage.coupleCareEnergy} Thể lực · +${marriage.coupleXpBonusPct}% XP`],
+        [
+          "Nhiệm vụ đôi hằng ngày",
+          `Mục tiêu ${marriage.dailyQuest.target} lượt · +${marriage.dailyQuest.intimacy} thân thiết · +${number.format(marriage.dailyQuest.rewardXu)} Xu · +${marriage.dailyQuest.rewardTickets} Phiếu`,
+        ],
+        ...Object.values(marriage.rings).map((ring) => [
+          `${ring.name} (${ring.title})`,
+          `${number.format(ring.priceXu)} Xu`,
+        ]),
+      ],
+    },
+    {
+      label: "Hợp Tác Xã (Guild)",
+      columns: ["Bậc / Giống", "Chi phí (Xu)", "Chi tiết"],
+      rows: [
+        [
+          `Lập Hợp Tác Xã (từ Cấp ${guild.unlockLevel})`,
+          guild.createCostXu,
+          `Góp tối đa ${number.format(guild.donationLimitXu)} Xu/ngày · Chăm vườn tối đa ${guild.careLimit} lượt/ngày · Cooldown rời ${guild.leaveCooldownHours} giờ`,
+        ],
+        ...guild.levels.map((lv, idx) => [
+          `Cấp ${idx + 1}`,
+          lv.upgradeCostXu,
+          `${lv.memberLimit} thành viên · ${lv.plots} ô đất · Giảm ${lv.marketDiscountBps / 100}% phí Chợ Trời · +${lv.farmXpBonusBps / 100}% XP nông trại`,
+        ]),
+        ...Object.values(guild.crops).map((crop) => [
+          `Giống thần thoại · ${crop.name}`,
+          crop.costXu,
+          `${duration(crop.growthSeconds)} · Thu ${number.format(crop.harvestXu)} Xu · +${crop.score} điểm Phú Nông`,
+        ]),
+      ],
+    },
+    {
+      label: "Thú cưng",
+      columns: ["Loài", "Cấp mở", "Giá (Xu)", "Thức ăn (Xu)", "Hiệu ứng khi no"],
+      rows: Object.values(pets.species).map((s) => {
+        const perks = [
+          s.canGuard ? "Giữ vườn chống trộm" : "",
+          s.energyRegenBonus > 0 ? `+${percent.format(s.energyRegenBonus)} hồi Thể lực tự nhiên` : "",
+          s.walkSpeedBonus > 0 ? `+${percent.format(s.walkSpeedBonus)} tốc độ đi bộ ngoài phố` : "",
+          s.pestReduction > 0 ? `−${percent.format(s.pestReduction)} tỉ lệ sâu & cỏ` : "",
+        ].filter(Boolean);
+        return [
+          s.name,
+          s.unlockLevel,
+          s.priceXu,
+          s.foodPriceXu,
+          perks.join(" · ") || "Đồng hành",
+        ];
+      }),
     },
   ];
   return tables.filter(({ rows }) => rows.length > 0);
