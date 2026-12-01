@@ -169,6 +169,7 @@ Do not create empty `constants/`, `hooks/`, `utils/` folders or one-line wrapper
 - Security tests: ownership spoofing, replay, duplicate requests, privilege escalation and rate limits where relevant.
 - Done means Acceptance Criteria pass, relevant tests run, lint/typecheck/build pass, docs/config updated, and limitations reported.
 - Mandatory Gameplay Documentation: Whenever adding or modifying any gameplay mechanic (formulas, energy, farm/animal rules, crops, recipes, timers, pricing, drop rates), you MUST synchronize and update Notion page `27 — Cẩm Nang Thế Giới & Cơ Chế Gameplay (Player Wiki & Web Guide)` before marking the task Done.
+- Exception (ADR-026): Numeric-only changes published through Admin do not require manually editing Notion page 27. The public guide tables and wiki Markdown read the Published config. Changes to rules or mechanics still require updating page 27.
 - Never claim a test passed unless it was executed. Include commands and results.
 
 ## 10. Git and operational safety

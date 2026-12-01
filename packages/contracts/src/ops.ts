@@ -84,7 +84,8 @@ export const OpsMaintenanceWriteSchema = maintenance
   .refine(validRange, "Thời điểm kết thúc phải sau thời điểm bắt đầu");
 export type OpsAnnouncementWrite = z.infer<typeof OpsAnnouncementWriteSchema>;
 export type OpsMaintenanceWrite = z.infer<typeof OpsMaintenanceWriteSchema>;
-export type OpsAnnouncement = z.infer<typeof announcement> & { id: string };
+export const OpsAnnouncementSchema = announcement.extend({ id: z.string() }).strip();
+export type OpsAnnouncement = z.infer<typeof OpsAnnouncementSchema>;
 export type OpsMaintenance = z.infer<typeof maintenance> & {
   id: string;
   cancelledAt: string | null;

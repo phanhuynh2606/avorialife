@@ -1,0 +1,173 @@
+import type { ConfigDomain } from "./config";
+
+const GROUP_LABELS: Record<ConfigDomain, string> = {
+  crops: "Cây trồng",
+  livestock: "Chăn nuôi",
+  energy: "Thể lực",
+  vehicles: "Xe cộ",
+  cooking: "Bếp nấu",
+  shop: "Cửa hàng",
+  home: "Nâng cấp nhà",
+  trees: "Cây ăn quả",
+  care: "Chăm sóc và phân bón",
+  inventory: "Túi đồ",
+  food: "Ăn uống",
+  orders: "Đơn hàng",
+  quest: "Nhiệm vụ",
+  mail: "Hộp thư",
+  social: "Bạn bè",
+  retention: "Điểm danh",
+  steal: "Vặt trộm và chó canh",
+  market: "Chợ Trời",
+  chat: "Trò chuyện",
+  characters: "Nhân vật và trang phục",
+  minigame: "Trò chơi",
+  events: "Sự kiện",
+};
+
+const FIELD_LABELS: Readonly<Record<string, string>> = {
+  name: "Tên",
+  unlockLevel: "Cấp mở",
+  level: "Bậc",
+  tier: "Bậc",
+  seedCostXu: "Giá hạt (Xu)",
+  growSeconds: "Thời gian lớn (giây)",
+  harvestQuantity: "Sản lượng",
+  sellXuPerUnit: "Giá bán mỗi đơn vị (Xu)",
+  animalCostXu: "Giá mua con giống (Xu)",
+  cycleMinutes: "Chu kỳ (phút)",
+  cycleSeconds: "Chu kỳ (giây)",
+  feedPerCycle: "Phần ăn mỗi chu kỳ",
+  xpPerCycle: "XP mỗi chu kỳ",
+  xpReward: "XP thưởng",
+  xp: "XP",
+  priceXu: "Giá (Xu)",
+  priceGems: "Giá (Kim cương)",
+  price: "Giá",
+  costXu: "Chi phí (Xu)",
+  sellXu: "Giá bán (Xu)",
+  quantity: "Số lượng",
+  energy: "Thể lực",
+  speed: "Tốc độ",
+  rangeM: "Quãng đường (m)",
+  chargeSeconds: "Thời gian sạc (giây)",
+  cookSeconds: "Thời gian nấu (giây)",
+  mealsDailyLimit: "Số bữa tối đa mỗi ngày",
+  stoves: "Số lò",
+  currency: "Đơn vị tiền",
+  isActive: "Đang bán",
+  enabled: "Đang bật",
+  perPlayerLimit: "Lượt mua mỗi người",
+  startsAt: "Bắt đầu",
+  endsAt: "Kết thúc",
+  buildMinutes: "Thời gian xây (phút)",
+  chestSlots: "Số ô rương",
+  matureSeconds: "Thời gian trưởng thành (giây)",
+  saplingXu: "Giá cây giống (Xu)",
+  yield: "Sản lượng",
+  harvestEnergy: "Thể lực khi thu hái",
+  reduction: "Tỉ lệ giảm thời gian",
+  dryMultiplier: "Hệ số thời gian khi khô",
+  pestChance: "Xác suất có sâu",
+  weedChance: "Xác suất có cỏ",
+  witherAfterSeconds: "Thời gian trước khi héo (giây)",
+  batchUnlockLevel: "Cấp mở chăm sóc hàng loạt",
+  DEFAULT_MAX_ENERGY: "Thể lực tối đa",
+  PLANT_SEED_COST: "Thể lực khi gieo",
+  CARE_PLOT_COST: "Thể lực khi chăm cây",
+  CARE_PLOT_XP: "XP khi chăm cây",
+  CLEAR_WITHERED_COST: "Thể lực khi dọn cây héo",
+  HARVEST_COST: "Thể lực khi thu hoạch",
+  NATURAL_RECOVER_MINUTES: "Thời gian hồi 1 Thể lực (phút)",
+  OVERNIGHT_HOURS: "Số giờ qua đêm",
+  FILL_TROUGH_COST: "Thể lực khi đổ thức ăn",
+  product: "Sản phẩm",
+  feed: "Thức ăn",
+  tiers: "Các bậc",
+  ingredients: "Nguyên liệu",
+  offers: "Suất bán",
+  meals: "Bữa ăn",
+  recipes: "Công thức",
+  fertilizers: "Phân bón",
+};
+
+interface ConfigChange {
+  keys: string[];
+  from: unknown;
+  to: unknown;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function read(value: unknown, key: string): unknown {
+  return isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+}
+
+/** Dùng cùng thuật toán diff cho preview, audit và lời nháp. */
+export function diffPaths(
+  from: unknown,
+  to: unknown,
+  keys: string[] = [],
+): ConfigChange[] {
+  if (
+    isObject(from) &&
+    isObject(to) &&
+    Array.isArray(from) === Array.isArray(to)
+  ) {
+    return [...new Set([...Object.keys(from), ...Object.keys(to)])].flatMap(
+      (key) => diffPaths(read(from, key), read(to, key), [...keys, key]),
+    );
+  }
+  return from === to ? [] : [{ keys, from, to }];
+}
+
+function nameOf(value: unknown): string | undefined {
+  const name = read(value, "name");
+  return typeof name === "string" ? name : undefined;
+}
+
+function formatValue(value: unknown): string {
+  if (value === undefined) return "Không có";
+  if (value === null) return "Không áp dụng";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (value === "") return "Trống";
+  if (typeof value === "string" || typeof value === "number")
+    return String(value);
+  return nameOf(value) ?? JSON.stringify(value);
+}
+
+export function formatPatchNotes(
+  domain: ConfigDomain,
+  before: unknown,
+  after: unknown,
+  changes = diffPaths(before, after),
+): string {
+  const group = GROUP_LABELS[domain];
+  if (!changes.length) return `${group}\nKhông có thay đổi thông số.`;
+  const lines = changes.map(({ keys, from, to }) => {
+    const labels: string[] = [];
+    let oldNode = before;
+    let newNode = after;
+    for (const key of keys) {
+      oldNode = read(oldNode, key);
+      newNode = read(newNode, key);
+      const name = nameOf(newNode) ?? nameOf(oldNode);
+      if (name) labels.length = 0;
+      const field =
+        domain === "vehicles" && key === "energy"
+          ? "Nguồn năng lượng"
+          : Object.hasOwn(FIELD_LABELS, key)
+            ? FIELD_LABELS[key]
+            : undefined;
+      labels.push(name ?? field ?? key);
+    }
+    return `• ${labels.join(" · ") || group}: ${formatValue(from)} → ${formatValue(to)}`;
+  });
+  return [group, ...lines].join("\n");
+}
+
+export function patchNotesTitle(domain: ConfigDomain, version: number) {
+  return `Cập nhật ${GROUP_LABELS[domain]} · v${version}`;
+}

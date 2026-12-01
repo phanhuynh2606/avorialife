@@ -14,10 +14,19 @@ import {
   AdminBannedWordRequest,
   AdminGiftcodeCreate,
   AdminModerateRequest,
+  AdminPublishResponseSchema,
   AdminReportsQuery,
   AdminResolveReportRequest,
+  AdminWikiMarkdownSchema,
 } from "@avoria/contracts";
-import { CONFIG_DOMAINS, ConfigDomain } from "@avoria/game-config";
+import {
+  CONFIG_DOMAINS,
+  ConfigDomain,
+  diffPaths,
+  formatPatchNotes,
+  patchNotesTitle,
+  renderGuideMarkdown,
+} from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GiftcodeService } from "../giftcode/giftcode.service";
@@ -37,32 +46,8 @@ const PAGE = 50;
 // Token xác nhận bước 2 của điều chỉnh: đủ để đọc lại bản xem trước, không đủ để bị lấy dùng lại lâu
 const CONFIRM_TTL_SECONDS = 5 * 60;
 
-/** Các đường dẫn khác nhau giữa 2 JSON, để Admin thấy publish sẽ đổi gì so với bản đang chạy. */
-export function diffPaths(
-  a: unknown,
-  b: unknown,
-  path = "",
-): { path: string; from: unknown; to: unknown }[] {
-  if (
-    typeof a === "object" &&
-    a &&
-    typeof b === "object" &&
-    b &&
-    Array.isArray(a) === Array.isArray(b)
-  ) {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    return [...keys].flatMap((k) =>
-      diffPaths(
-        (a as Record<string, unknown>)[k],
-        (b as Record<string, unknown>)[k],
-        path ? `${path}.${k}` : k,
-      ),
-    );
-  }
-  return JSON.stringify(a) === JSON.stringify(b)
-    ? []
-    : [{ path, from: a, to: b }];
-}
+const flattenChange = ({ keys, ...values }: ReturnType<typeof diffPaths>[number]) =>
+  ({ path: keys.join("."), ...values });
 
 @Injectable()
 export class AdminService {
@@ -532,6 +517,14 @@ export class AdminService {
     return this.config.snapshot();
   }
 
+  public async configWikiMarkdown() {
+    const snapshot = await this.config.snapshot();
+    return AdminWikiMarkdownSchema.parse({
+      configVersion: snapshot.configVersion,
+      markdown: renderGuideMarkdown(snapshot),
+    });
+  }
+
   public async configVersions(domain: string) {
     return this.config.versions(this.domain(domain));
   }
@@ -550,7 +543,7 @@ export class AdminService {
     return {
       valid: true,
       currentVersion: current.version,
-      changes: diffPaths(current.data, next),
+      changes: diffPaths(current.data, next).map(flattenChange),
     };
   }
 
@@ -570,27 +563,40 @@ export class AdminService {
     });
     if (!(await consumeTotp(this.redis, admin.sub, user.totpSecret, totp)))
       throw new UnauthorizedException("Mã xác thực không đúng hoặc đã dùng");
-    const before = await this.config.get(d);
     // Audit ghi trong cùng transaction với bản publish: không có bản mới nào thiếu dấu vết
-    const published = await this.config.publish(
+    let response: ReturnType<typeof AdminPublishResponseSchema.parse> | undefined;
+    await this.config.publish(
       d,
       payload,
       admin.sub,
-      (tx, next) =>
-        writeAudit(tx, {
+      async (tx, next, previous) => {
+        const before = previous?.data ?? {};
+        const changes = diffPaths(before, next.data);
+        response = AdminPublishResponseSchema.parse({
+          domain: d,
+          version: next.version,
+          patchNotes: {
+            previousVersion: previous?.version ?? null,
+            title: patchNotesTitle(d, next.version),
+            body: formatPatchNotes(d, before, next.data, changes),
+          },
+        });
+        await writeAudit(tx, {
           admin,
           action: "config.publish",
           targetType: "config",
           targetId: `${d}@${next.version}`,
           reason,
           before: {
-            version: before.version,
-            changes: diffPaths(before.data, next.data),
+            version: previous?.version ?? null,
+            changes: changes.map(flattenChange),
           },
           after: { version: next.version },
-        }),
+        });
+      },
     );
-    return { domain: d, version: published.version };
+    if (!response) throw new Error("Thiếu kết quả publish config");
+    return response;
   }
 
   // ---------------- Giftcode & audit ----------------

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { AdminPublishResponseSchema, type AdminPublishResponse } from "@avoria/contracts";
 import {
   AdminUser,
   AuditLogEntry,
@@ -106,7 +107,7 @@ export interface AdminState {
     scope: string,
     reason: string,
     totpCode?: string,
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<AdminPublishResponse | null>;
   rollbackDomainConfig: (
     domain: ConfigDomain,
     version: number,
@@ -428,21 +429,21 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   publishDomainConfig: async (domain, _scope, reason, totpCode) => {
     const payload = draftPayload(get(), domain);
     try {
-      const res = await adminApi<{ version: number }>(
+      const res = AdminPublishResponseSchema.parse(await adminApi(
         `config/${domain}/publish`,
         {
           body: { payload, totp: totpCode ?? "", reason },
         },
-      );
+      ));
       await get().loadAll();
       get().showNotification(
         `Đã xuất bản ${domain}@v${res.version}`,
         "success",
       );
-      return { success: true };
+      return res;
     } catch (e) {
       get().showNotification((e as Error).message, "error");
-      return { success: false, error: (e as Error).message };
+      return null;
     }
   },
 

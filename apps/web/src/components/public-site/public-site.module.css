@@ -704,6 +704,10 @@
   gap: 10px;
 }
 
+.configVersion {
+  overflow-wrap: anywhere;
+}
+
 .accordionHint {
   font-size: 0.88rem;
   color: var(--muted);
@@ -918,24 +922,9 @@
   }
 
   .tableScroll td::before {
+    content: attr(data-label) ": ";
     font-weight: 600;
     color: var(--muted);
-  }
-
-  .tableScroll td:nth-child(2)::before {
-    content: var(--label-2) ": ";
-  }
-
-  .tableScroll td:nth-child(3)::before {
-    content: var(--label-3) ": ";
-  }
-
-  .tableScroll td:nth-child(4)::before {
-    content: var(--label-4) ": ";
-  }
-
-  .tableScroll td:nth-child(5)::before {
-    content: var(--label-5) ": ";
   }
 }
 
