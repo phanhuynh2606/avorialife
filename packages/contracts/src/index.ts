@@ -4,6 +4,7 @@ export * from "./minigame";
 export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
+export * from "./guild";
 
 // =============================================================
 // Common ID Schemas
@@ -793,6 +794,8 @@ export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 export interface RealtimePlayerState {
   playerId: string;
   username: string;
+  guildTag?: string | null;
+  guildBadge?: string | null;
   x: number | null;
   y: number | null;
   riding?: boolean;

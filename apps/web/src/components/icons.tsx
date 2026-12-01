@@ -111,6 +111,7 @@ export const Icon = {
   quests: HudImg("/icons/hud/ui_quests.webp"),
   gifts: HudImg("/icons/hud/btn_menu_gift.webp"),
   friends: HudImg("/icons/hud/ui_find_friend.webp"),
+  guild: HudImg("/icons/guild/myth_diamond_rice.webp"),
   bag: HudImg("/icons/hud/btn_menu_storage.webp"),
   orders: HudImg("/icons/hud/building_order_board.webp"),
   kitchen: HudImg("/icons/hud/btn_kitchen.webp"),

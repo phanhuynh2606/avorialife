@@ -37,21 +37,20 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
+- `guild.ts`: domain `guild` theo ADR-026 cho phí lập/góp HTX, cấp và phúc lợi, giống thần thoại, chia thưởng và phần thưởng BXH. Vụ HTX dùng version lúc gieo, thưởng BXH dùng version đầu kỳ.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
+- `guild.ts` khai báo các lệnh HTX, kỳ BXH và payload cho `GuildPanel`.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
-<<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
-=======
-`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
->>>>>>> p1-task-68-analytics
+- Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -65,9 +64,11 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
 - `pond.tsx` vẽ mặt ao và mở bảng nuôi cá qua bridge. `PondFishSchool.tsx` vẽ đàn trong một batch sprite 2.5D. Kiểm tra ao đầy tại `/lab/asset?m=pond&fish=8&v=top`.
+- `RemotePlayers.tsx`: nameplate đọc `guildTag`/`guildBadge` từ presence server. `apps/realtime/src/server.ts` đọc khi vào phố và đồng bộ theo nhịp presence.
 - `index.ts`: API công khai của package.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
+- `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
 - `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
@@ -87,6 +88,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
+- Điện thoại trong `/play` mở `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
+
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component

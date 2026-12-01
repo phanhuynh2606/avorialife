@@ -117,6 +117,7 @@ export interface FarmingRepository {
     currentXp: bigint;
     reputation: number;
     reputationGained: number;
+    guildXpBonus?: number;
   }>;
 
   clearPlot(params: {
@@ -344,6 +345,7 @@ export interface HarvestCropOutput {
     quantity: number;
   };
   xpGained: number;
+  guildXpBonus: number;
   newLevel: number;
   newXp: bigint;
   reputationGained: number;
@@ -441,7 +443,8 @@ export class HarvestCropUseCase {
         code: productCode,
         quantity,
       },
-      xpGained: crop.xpReward,
+      xpGained: crop.xpReward + (result.guildXpBonus ?? 0),
+      guildXpBonus: result.guildXpBonus ?? 0,
       newLevel: result.level,
       newXp: result.currentXp,
       reputationGained: result.reputationGained,
@@ -700,6 +703,7 @@ export interface BatchFarmResult {
   /** Thu hoạch: nông sản và số lượng nhận được. */
   itemCode?: string;
   quantity?: number;
+  guildXpBonus?: number;
 }
 
 /**
@@ -762,6 +766,7 @@ export class BatchFarmUseCase {
             ok: true,
             itemCode: r.harvestedCrop.code,
             quantity: r.harvestedCrop.quantity,
+            ...(r.guildXpBonus ? { guildXpBonus: r.guildXpBonus } : {}),
           });
         } else if (action === "PLANT") {
           await this.plant.execute(

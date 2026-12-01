@@ -23,7 +23,7 @@ const NEVER_EXPIRES = new Date("9999-12-31T00:00:00Z");
 
 // Nguồn gửi thư; ADMIN (bồi thường) giữ lâu hơn
 export type MailKind =
-  "SYSTEM" | "ADMIN" | "GIFTCODE" | "MARKET" | "EVENT" | "GIFT" | "COMEBACK";
+  "SYSTEM" | "ADMIN" | "GIFTCODE" | "MARKET" | "EVENT" | "GIFT" | "COMEBACK" | "GUILD";
 
 export interface MailItem extends ItemDefInput {
   quantity: number;
@@ -60,6 +60,7 @@ export async function sendMail(
     title: string;
     body?: string;
     attachments?: MailAttachments;
+    dedupeKey?: string;
   },
   cfg: GameplayConfig["mail"],
   now = new Date(),
@@ -70,6 +71,7 @@ export async function sendMail(
     data: {
       playerId,
       kind: mail.kind,
+      dedupeKey: mail.dedupeKey,
       title: mail.title,
       body: mail.body ?? "",
       attachments: (mail.attachments ?? {}) as Prisma.InputJsonValue,
@@ -168,7 +170,9 @@ export class MailService {
             ? "ADMIN_ADJUST"
             : mail.kind === "COMEBACK"
               ? "COMEBACK"
-              : "MAIL_CLAIM",
+              : mail.kind === "GUILD"
+                ? "GUILD_REWARD"
+                : "MAIL_CLAIM",
         { type: "mail", id: mail.id },
         `mail:${mail.id}`,
       );

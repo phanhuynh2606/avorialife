@@ -20,6 +20,7 @@ import {
   getGameDayStart,
   hashUnit,
 } from "@avoria/game-config";
+import { guildMarketFee } from "@avoria/domain";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -33,6 +34,7 @@ import {
 } from "../../common/inventory";
 
 import { assertNearPoi } from "../../common/poi-range";
+import { guildBenefits } from "../guild/guild-benefits";
 
 type Tx = Prisma.TransactionClient;
 type MarketCfg = GameplayConfig["market"];
@@ -307,7 +309,10 @@ export class MarketService {
           });
 
         const total = l.unitPrice * BigInt(quantity);
-        const fee = BigInt(Math.ceil(Number(total) * cfg.feeRatio));
+        const benefits = await guildBenefits(tx, l.sellerId, this.config);
+        const fee = benefits?.marketDiscountBps
+          ? guildMarketFee(total, cfg.feeRatio, benefits.marketDiscountBps)
+          : BigInt(Math.ceil(Number(total) * cfg.feeRatio));
         const ref = { type: "market", id: listingId };
         await applyLedger(
           tx,

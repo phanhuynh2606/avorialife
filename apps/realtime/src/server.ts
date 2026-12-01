@@ -86,6 +86,8 @@ interface SocketData {
   accountId: string;
   playerId: string;
   username: string;
+  guildTag?: string | null;
+  guildBadge?: string | null;
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
   zoneId?: string;
   pos?: Position;
@@ -164,6 +166,7 @@ export function createRealtimeServer(
     jobs?: JobStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
+    guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string; badge: string | null }>> };
     presenceRefreshMs?: number;
     banReconcileMs?: number;
   },
@@ -202,10 +205,27 @@ export function createRealtimeServer(
   const isCurrent = (socket: GameSocket, lifecycle: number) =>
     socket.connected && socket.data.lifecycle === lifecycle;
   // Gia hạn presence định kỳ cho người đứng yên ở quầy (tránh hết TTL 60s khi không di chuyển)
+  let guildRefreshPending = false;
   const refreshTimer = setInterval(() => {
     for (const s of online.values()) {
       if (s.data.zoneId && s.data.pos) writePresence(s.data);
     }
+    const active = [...online.values()].filter(s => s.data.zoneId && s.data.pos);
+    if (!opts.guilds || !active.length || guildRefreshPending) return;
+    guildRefreshPending = true;
+    void opts.guilds.load(active.map(s => s.data.playerId)).then(guilds => {
+      for (const s of active) {
+        const d = s.data;
+        if (!s.connected || !d.zoneId || !d.pos) continue;
+        const guild = guilds.get(d.playerId);
+        const tag = guild?.tag ?? null;
+        const badge = guild?.badge ?? null;
+        if (d.guildTag === tag && d.guildBadge === badge) continue;
+        d.guildTag = tag;
+        d.guildBadge = badge;
+        s.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(d));
+      }
+    }).catch(() => undefined).finally(() => { guildRefreshPending = false; });
   }, opts.presenceRefreshMs ?? PRESENCE_REFRESH_MS);
   refreshTimer.unref?.();
 
@@ -246,6 +266,8 @@ export function createRealtimeServer(
   const stateOf = (d: SocketData): RealtimePlayerState => ({
     playerId: d.playerId,
     username: d.username,
+    guildTag: d.guildTag,
+    guildBadge: d.guildBadge,
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
@@ -494,7 +516,14 @@ export function createRealtimeServer(
           saved && isWalkable(saved) && zoneAt(saved) ? saved : SPAWN_POINT;
         await loadVehicle(socket);
         // Đọc lại mỗi lần ra phố: đổi đồ ở nhà xong ra phố là người khác thấy đồ mới
-        socket.data.look = await opts.looks?.load(playerId).catch(() => null);
+        const [look, guilds] = await Promise.all([
+          opts.looks?.load(playerId).catch(() => null),
+          opts.guilds?.load([playerId]).catch(() => undefined),
+        ]);
+        socket.data.look = look;
+        const guild = guilds?.get(playerId);
+        socket.data.guildTag = guild?.tag ?? null;
+        socket.data.guildBadge = guild?.badge ?? null;
         if (!isCurrent(socket, lifecycle)) return;
         socket.data.pos = { x: at.x, y: at.y };
         socket.data.riding = false;
@@ -655,6 +684,8 @@ export function createRealtimeServer(
         .emit(RealtimeEvents.PLAYER_MOVED, {
           ...stateOf(d),
           look: undefined,
+          guildTag: undefined,
+          guildBadge: undefined,
           timestamp: now,
         } satisfies PlayerMovedEvent);
     });

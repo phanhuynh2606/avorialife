@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { GuildConfigSchema } from "./guild";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
@@ -670,6 +671,7 @@ export const CONFIG_SCHEMAS = {
   steal: StealSchema,
   trees: TreesSchema,
   market: MarketSchema,
+  guild: GuildConfigSchema,
   chat: ChatSchema,
   characters: CharactersSchema,
   minigame: MinigameSchema,

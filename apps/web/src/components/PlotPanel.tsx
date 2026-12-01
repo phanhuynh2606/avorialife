@@ -34,9 +34,10 @@ interface PlotPanelProps {
   /** Nhân vật đi tới ô rồi mới chạy `run` (gửi server); bỏ trống = làm ngay */
   onWalk?: (clip: "digging" | "planting" | "watering" | "pick_fruit" | "nho_co" | "hai_khe", plotIndex: number, run: () => void) => void;
   onError: (message: string) => void;
+  onGuildXp?: (message: string) => void;
 }
 
-export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onChanged, onPatch, onWalk, onError }: PlotPanelProps) {
+export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onChanged, onPatch, onWalk, onError, onGuildXp }: PlotPanelProps) {
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
@@ -54,7 +55,10 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
   function send(path: string, body: object, patch: Partial<FarmPlotView>) {
     onPatch(patch);
     const url = visitUsername ? `v1/farms/${encodeURIComponent(visitUsername)}/help` : `v1/farming/${path}`;
-    api(url, { method: "POST", body: JSON.stringify({ plotIndex: plot.plotIndex, ...body }) })
+    api<{ guildXpBonus?: number }>(url, { method: "POST", body: JSON.stringify({ plotIndex: plot.plotIndex, ...body }) })
+      .then(result => {
+        if (result?.guildXpBonus) onGuildXp?.(`+${result.guildXpBonus} XP phúc lợi HTX`);
+      })
       .catch((e) => onError(e instanceof ApiError ? e.message : "Không thực hiện được thao tác."))
       .finally(() => void onChanged().catch(() => undefined));
   }

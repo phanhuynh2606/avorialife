@@ -37,6 +37,7 @@ const KIND_LABELS: Record<string, string> = {
   ADMIN: "Quản trị viên",
   GIFTCODE: "Giftcode",
   MARKET: "Chợ Trời",
+  GUILD: "Hợp tác xã",
   EVENT: "Sự kiện",
   GIFT: "Quà bạn bè",
   COMEBACK: "Hồi hương",

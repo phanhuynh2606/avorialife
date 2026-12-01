@@ -80,6 +80,7 @@ model Player {
   // Quà hồi hương tối đa 1 lần/14 ngày (PD-27)
   lastComebackAt DateTime? @map("last_comeback_at")
   activeTitle    String?   @map("active_title")
+  guildLeftAt    DateTime? @map("guild_left_at")
   /// Biểu cảm đặc biệt đã mở khoá (ví dụ "triumph" từ Quầy Đổi Quà, task 62)
   unlockedEmotes String[]  @default([]) @map("unlocked_emotes")
   spouseId       String?   @map("spouse_id") // Dành cho kết hôn / farm chung P2
@@ -117,6 +118,11 @@ model Player {
   minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
+  guildMember        GuildMember?
+  guildApplications  GuildApplication[]
+  guildDaily         GuildDaily[]
+  guildContributions GuildCropContribution[]
+  guildAwards        GuildAwardRecipient[]
   shopOfferPurchases ShopOfferPurchase[]
   buildJobs          BuildJob[]
   dailyOrders        DailyOrder[]
@@ -234,6 +240,9 @@ enum LedgerReason {
   TICKET_REDEEM
   CLEAN_STREET_REWARD
   EVENT_CONVERT
+  GUILD_CREATE
+  GUILD_DONATE
+  GUILD_REWARD
 }
 
 enum Currency {
@@ -1256,4 +1265,140 @@ model CleanStreetContribution {
   @@id([weekKey, playerId])
   @@index([weekKey])
   @@map("clean_street_contributions")
+}
+enum GuildRole {
+  LEADER
+  OFFICER
+  MEMBER
+}
+
+enum GuildPeriod {
+  weekly
+  monthly
+}
+
+model Guild {
+  id            String @id @default(uuid())
+  name          String @db.VarChar(24)
+  nameKey       String @unique @map("name_key") @db.VarChar(72)
+  tag           String @unique @db.VarChar(5)
+  level         Int    @default(1)
+  fundXu        BigInt @default(0) @map("fund_xu")
+  badge         String? @db.VarChar(16)
+  badgePeriod   String? @map("badge_period") @db.VarChar(8)
+  titleCode     String? @map("title_code")
+  titleName     String? @map("title_name")
+  titlePeriod   String? @map("title_period") @db.VarChar(8)
+  createdAt     DateTime @default(now()) @map("created_at")
+  members       GuildMember[]
+  applications  GuildApplication[]
+  plots         GuildFarmPlot[]
+  scores        GuildScore[]
+  awards        GuildAward[]
+
+  @@map("guilds")
+}
+
+model GuildMember {
+  guildId      String @map("guild_id")
+  guild        Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  playerId     String @id @map("player_id")
+  player       Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  role         GuildRole @default(MEMBER)
+  points       BigInt @default(0)
+  joinedAt     DateTime @default(now()) @map("joined_at")
+
+  @@index([guildId, joinedAt])
+  @@map("guild_members")
+}
+
+model GuildApplication {
+  guildId   String @map("guild_id")
+  guild     Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  playerId  String @map("player_id")
+  player    Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([guildId, playerId])
+  @@index([playerId])
+  @@map("guild_applications")
+}
+
+model GuildDaily {
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  dayKey   String @map("day_key") @db.VarChar(10)
+  donatedXu Int @default(0) @map("donated_xu")
+  careCount Int @default(0) @map("care_count")
+
+  @@id([playerId, dayKey])
+  @@map("guild_daily")
+}
+
+model GuildFarmPlot {
+  id           String @id @default(uuid())
+  guildId      String @map("guild_id")
+  guild        Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  slot         Int
+  cropCode     String? @map("crop_code")
+  configVersion Int? @map("config_version")
+  readyAt      DateTime? @map("ready_at")
+  harvestSeq   Int @default(0) @map("harvest_seq")
+  contributions GuildCropContribution[]
+
+  @@unique([guildId, slot])
+  @@map("guild_farm_plots")
+}
+
+model GuildCropContribution {
+  plotId   String @map("plot_id")
+  plot     GuildFarmPlot @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  points   BigInt
+
+  @@id([plotId, playerId])
+  @@index([playerId])
+  @@map("guild_crop_contributions")
+}
+
+model GuildScore {
+  guildId   String @map("guild_id")
+  guild     Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  period    GuildPeriod
+  periodKey String @map("period_key") @db.VarChar(8)
+  points    BigInt @default(0)
+
+  @@id([guildId, period, periodKey])
+  @@index([period, periodKey, points(sort: Desc), guildId])
+  @@map("guild_scores")
+}
+
+model GuildAward {
+  id        String @id @default(uuid())
+  guildId   String @map("guild_id")
+  guild     Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  period    GuildPeriod
+  periodKey String @map("period_key") @db.VarChar(8)
+  rank      Int
+  fundXu    Int @map("fund_xu")
+  badge     String?
+  titleCode String? @map("title_code")
+  titleName String? @map("title_name")
+  claimedAt DateTime @default(now()) @map("claimed_at")
+  recipients GuildAwardRecipient[]
+
+  @@unique([guildId, period, periodKey])
+  @@map("guild_awards")
+}
+
+model GuildAwardRecipient {
+  awardId String @map("award_id")
+  award   GuildAward @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([awardId, playerId])
+  @@index([playerId])
+  @@map("guild_award_recipients")
 }

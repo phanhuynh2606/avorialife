@@ -183,12 +183,12 @@ export function useCity(input: Input) {
           type: "remotes",
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
-            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) })),
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, guildTag: p.guildTag, guildBadge: p.guildBadge, ...(p.look ? { look: p.look } : {}) })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, guildTag: p.guildTag, guildBadge: p.guildBadge, ...(p.look ? { look: p.look } : {}) } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)

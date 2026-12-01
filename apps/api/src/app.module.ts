@@ -19,6 +19,7 @@ import { SocialModule } from "./modules/social/social.module";
 import { RetentionModule } from "./modules/retention/retention.module";
 import { TreesModule } from "./modules/trees/trees.module";
 import { MarketModule } from "./modules/market/market.module";
+import { GuildModule } from "./modules/guild/guild.module";
 import { CityModule } from "./modules/city/city.module";
 import { ChatModule } from "./modules/chat/chat.module";
 import { EventsModule } from "./modules/events/events.module";
@@ -44,6 +45,7 @@ import { EventsModule } from "./modules/events/events.module";
     RetentionModule,
     TreesModule,
     MarketModule,
+    GuildModule,
     CityModule,
     ChatModule,
     EventsModule,

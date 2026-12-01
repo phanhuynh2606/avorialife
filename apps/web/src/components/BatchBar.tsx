@@ -9,7 +9,7 @@ import { ItemIcon } from "./ItemIcon";
 
 type Item = { code: string; name: string; quantity: number };
 type Result = {
-  results: { plotIndex: number; ok: boolean }[];
+  results: { plotIndex: number; ok: boolean; guildXpBonus?: number }[];
   stopped?: string;
 };
 const EMPTY: Partial<FarmPlotView> = {
@@ -74,10 +74,12 @@ export function BatchBar({
           r.results.filter((x) => x.ok).map((x) => x.plotIndex),
         ).size;
         const left = targets.length - done;
+        const bonus = r.results.reduce((sum, row) => sum + (row.guildXpBonus ?? 0), 0);
+        const guildXp = bonus > 0 ? ` · +${bonus} XP phúc lợi HTX` : "";
         onToast(
           r.stopped || left > 0
-            ? `${verb} ${done} ô · còn ${left} ô chưa làm${r.stopped ? `: ${r.stopped}` : ""}`
-            : `✓ ${verb} ${done} ô`,
+            ? `${verb} ${done} ô${guildXp} · còn ${left} ô chưa làm${r.stopped ? `: ${r.stopped}` : ""}`
+            : `✓ ${verb} ${done} ô${guildXp}`,
         );
       })
       .catch((e) =>

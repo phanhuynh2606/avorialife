@@ -5,7 +5,7 @@ import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { CHARACTERS_CONFIG, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, GUILD_BADGE, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
@@ -69,7 +69,12 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
   const [seated, setSeated] = useState(false);
-  const plate = useMemo(() => namePlate(r.username, ""), [r.username]);
+  const plate = useMemo(() => {
+    const badge = r.guildBadge;
+    const badgeLabel = badge === GUILD_BADGE.GOLD ? "Vàng" : badge === GUILD_BADGE.SILVER ? "Bạc" : badge === GUILD_BADGE.BRONZE ? "Đồng" : "";
+    const guild = r.guildTag ? [`[${r.guildTag}]`, badgeLabel].filter(Boolean).join(" · ") : "";
+    return namePlate(r.username, guild);
+  }, [r.username, r.guildTag, r.guildBadge]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
@@ -212,7 +217,15 @@ export function RemotePlayers({
             const now = performance.now();
             const dt = (now - cur.updatedAt) / 1000;
             const speed = dt > 0.03 && dt < 1 ? Math.hypot(c.player.x - cur.x, c.player.y - cur.y) / dt : 0;
-            Object.assign(cur, c.player, { updatedAt: now, motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed });
+            const changed =
+              (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
+              (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
+            const next = changed ? { ...cur } : cur;
+            Object.assign(next, c.player, { updatedAt: now, motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed });
+            if (changed) {
+              m.set(next.playerId, next);
+              setNearIds(ids => ids.includes(next.playerId) ? [...ids] : ids);
+            }
           }
           else
             m.set(c.player.playerId, {
