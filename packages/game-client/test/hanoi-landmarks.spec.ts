@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three/webgpu";
-import { HANOI_WALK, hanoiSurfaceAt } from "@avoria/game-config";
+import { HANOI_WALK, hanoiSurfaceAt, toHanoiWorld } from "@avoria/game-config";
 import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
 import { planHanoiAlleySigns } from "../src/hanoi/alley-signs";
 import { OSM_PARK_TREES } from "../src/hanoi/osm-park-trees";
+import { cityWalkable } from "../src/player-walk";
 
 const cases: [string, () => THREE.BufferGeometry, number, number][] = [
   ["buu_dien", () => buildBuuDien(), 20, 32],
@@ -19,6 +20,20 @@ const cases: [string, () => THREE.BufferGeometry, number, number][] = [
 ];
 
 describe("hanoi landmarks", () => {
+  it("fits the full avatar through the Dac Nguyet Lau arch and blocks the wall", () => {
+    const arch = toHanoiWorld({ x: 160.3, y: -282.65 });
+    const wall = toHanoiWorld({ x: 160.46, y: -284.44 });
+    expect(cityWalkable(arch.x, arch.y)).toBe(true);
+    expect(cityWalkable(wall.x, wall.y)).toBe(false);
+  });
+
+  it("lets the full avatar walk beside the Ngoc Son plinth", () => {
+    const grass = toHanoiWorld({ x: 134.6, y: -272 });
+    const plinth = toHanoiWorld({ x: 136, y: -272 });
+    expect(cityWalkable(grass.x, grass.y)).toBe(true);
+    expect(cityWalkable(plinth.x, plinth.y)).toBe(false);
+  });
+
   const checkGeometry = ([, build, minH, maxH]: (typeof cases)[number]) => {
     const g = build();
     expect(g.index).toBeNull();

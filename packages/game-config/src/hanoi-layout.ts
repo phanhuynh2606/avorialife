@@ -1,7 +1,7 @@
-import { bridgeFootHeight } from "./hanoi-bridge";
+import { bridgeFootHeight, THE_HUC } from "./hanoi-bridge";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
-import { DEN_BA_KIEU_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
+import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
 import { indexHanoiStreets } from "./hanoi-street-layout";
 export { THE_HUC } from "./hanoi-bridge";
@@ -335,6 +335,14 @@ export const THAP_BUT_OBSTACLES: Polygon[] = [
 
 export const TURTLE_TOWER = { x: 134.3, y: 42.1, name: "Tháp Rùa" };
 export const NGOC_SON = { x: 144, y: -275, name: "Đền Ngọc Sơn" };
+export const DAC_NGUYET_LAU = {
+  x: 160.3,
+  y: -282.65,
+  rotY: Math.atan2(
+    THE_HUC.shore.x - THE_HUC.island.x,
+    THE_HUC.shore.y - THE_HUC.island.y,
+  ),
+} as const;
 
 // Lô dịch vụ theo chất từng khu của bản đồ v2: dùng hằng ngày ở phía Tây gần cổng (ngoài phố đi bộ),
 // Chợ Trời ở Hàng Đào, Tiệm may ở Hàng Gai (phố tơ lụa), Cửa hàng xe + cây xăng/trạm sạc nằm ngoài vùng cấm xe cuối tuần.
@@ -539,6 +547,16 @@ const LANDMARK_COLLISION: {
     [-4.20, 5.65, -1.88, 5.85], [1.88, 5.65, 4.20, 5.85],
     [-0.30, 2.62, 0.30, 3.22],
   ] },
+  { pose: { ...NGOC_SON, rotY: 0 }, rectangles: [
+    [-8.60, -8.73, 8.47, 8.72],
+    [-4.56, 8.72, 4.27, 9.56],
+  ] },
+  { pose: DAC_NGUYET_LAU, rectangles: [
+    // Vách vòm, chân trụ và tường cánh theo build-dac-nguyet-lau.py sau khi scale GLB.
+    [-2.56, -1.04, -1.17, 1.04], [1.17, -1.04, 2.56, 1.04],
+    [-2.93, 0.70, -2.03, 1.47], [2.03, 0.70, 2.93, 1.47],
+    [-4.20, -0.79, -2.48, 1.04], [2.48, -0.79, 4.20, 1.04],
+  ] },
 ];
 const ADJUSTED_LANDMARK_OBSTACLES = LANDMARK_COLLISION.flatMap(({ pose, rectangles }, group) => {
   const cos = Math.cos(pose.rotY);
@@ -549,7 +567,12 @@ const ADJUSTED_LANDMARK_OBSTACLES = LANDMARK_COLLISION.flatMap(({ pose, rectangl
       .map(([x, z]) => ({ x: pose.x + x * cos + z * sin, y: pose.y - x * sin + z * cos })),
   }));
 });
-const REPLACED_COLLISION_IDS = new Set([DEN_BA_KIEU_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_TRAN_BA_BUILDING_ID]);
+const REPLACED_COLLISION_IDS = new Set([
+  DEN_BA_KIEU_BUILDING_ID,
+  DEN_NGOC_SON_BUILDING_ID,
+  DINH_NAM_HUONG_BUILDING_ID,
+  DINH_TRAN_BA_BUILDING_ID,
+]);
 
 export function createHanoiMapWalk(map: HanoiMap) {
   const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);

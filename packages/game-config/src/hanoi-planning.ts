@@ -26,16 +26,18 @@ interface HanoiAccess {
 const CAM_TU_QUAN_BUILDING_ID = 383;
 const KEM_TRANG_TIEN_NEIGHBOR_ID = 496;
 export const DINH_TRAN_BA_BUILDING_ID = 331;
+export const DEN_NGOC_SON_BUILDING_ID = 524;
 export const DEN_BA_KIEU_BUILDING_ID = 1047;
 export const HANOI_LANDMARK_POSE = {
   dinhTranBa: { x: 148.3, y: -249.4, rotY: 0, base: 0.055 },
   kemTrangTien: { x: 386.21, y: 373.12, rotY: 2.846 },
   denBaKieu: { x: 291.5, y: -330.1, rotY: -1.45 },
 } as const;
+const NGOC_SON_PATH_JUNCTION = { x: 157.8, y: -282.87 };
 const LAKE_LANDMARK_GLB_BUILDING_IDS = new Set([
   3, // Tháp Rùa
   DINH_TRAN_BA_BUILDING_ID,
-  524, // Đền Ngọc Sơn
+  DEN_NGOC_SON_BUILDING_ID,
 ]);
 // Remainders of the two surveyed building rings after cutting the placed GLB bounds.
 const LANDMARK_NEIGHBOR_OUTLINES: Partial<Record<number, readonly (readonly [number, number])[]>> = {
@@ -150,6 +152,18 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
   const { bounds, road: ringRoad, extendRoad } = planHanoiPerimeter(map.bounds);
   // Replace the disconnected courtyard loop and stub with a through alley.
   const roads = map.roads.filter((road) => road.id !== 749).map((road) => {
+    // Nối cầu qua vòm Đắc Nguyệt Lâu rồi mới rẽ theo đường vòng phía trong đảo.
+    if (road.id === 455) {
+      return { ...road, line: [road.line[0]!, NGOC_SON_PATH_JUNCTION] };
+    }
+    if (road.id === 456) {
+      return { ...road, line: [
+        NGOC_SON_PATH_JUNCTION,
+        { x: 157.8, y: -277.3 },
+        ...road.line.slice(1, -1),
+        NGOC_SON_PATH_JUNCTION,
+      ] };
+    }
     // Route imported footpaths around the convenience stores used by the live city.
     if (road.id === 96) {
       return { ...road, line: [road.line[0]!, { x: 123, y: 240 }, ...road.line.slice(1)] };
@@ -224,7 +238,7 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
     ...hanoiAccess.networkHouses,
   ].flatMap((house) => {
     if (mouths.has(house.id)) return [];
-    // The landmark GLBs replace the generic meshes. Walking checks still use the outlines.
+    // The landmark GLBs replace the generic meshes; hanoi-layout can override collision.
     if (LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
     const perimeter = LANDMARK_NEIGHBOR_OUTLINES[house.id];
     if (perimeter) {

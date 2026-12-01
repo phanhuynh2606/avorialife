@@ -1,5 +1,6 @@
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
+  DAC_NGUYET_LAU,
   HANOI_LANDMARK_POSE,
   HANOI_SURFACE,
   NGOC_SON,
@@ -324,9 +325,9 @@ export const HanoiModels = memo(function HanoiModels() {
       />
       <Landmark
         name="dac_nguyet_lau"
-        position={[160.3, 0.055, -282.65]}
+        position={[DAC_NGUYET_LAU.x, 0.055, DAC_NGUYET_LAU.y]}
         size={[8.5, 7, 4.8]}
-        rotationY={Math.atan2(BRIDGE_DX, BRIDGE_DZ)}
+        rotationY={DAC_NGUYET_LAU.rotY}
       />
       <Landmark
         name="cau_the_huc"

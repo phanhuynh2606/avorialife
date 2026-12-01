@@ -256,12 +256,26 @@ describe("Hanoi main city", () => {
     expect(isWalkable(toHanoiWorld({ x: 130, y: 0 }))).toBe(false);
     expect(HANOI_WALK.walkable(fromHanoiWorld(a))).toBe(isWalkable(a));
   });
-  it("renders the Ngoc Son temple from its GLB while preserving the temple footprint and gate approach", () => {
+  it("uses the Ngoc Son GLB plinth for collision and leaves the grass and gate approach open", () => {
     const temple = HANOI_MAP.buildings.find(({ id }) => id === 524);
     const original = HANOI_BASE_MAP.buildings.find(({ id }) => id === 524);
     expect(temple).toMatchObject({ glb: true, outline: original?.outline });
     expect(HANOI_WALK.walkable({ x: 144, y: -275 })).toBe(false);
+    expect(
+      isPathWalkable(
+        toHanoiWorld({ x: 134.6, y: -280 }),
+        toHanoiWorld({ x: 134.6, y: -266 }),
+      ),
+    ).toBe(true);
+    expect(isWalkable(toHanoiWorld({ x: 152, y: -267 }))).toBe(false);
+    expect(isWalkable(toHanoiWorld({ x: 144, y: -265.6 }))).toBe(false);
     expect(HANOI_WALK.clear(THE_HUC.island, { x: 156, y: -282.65 })).toBe(true);
+  });
+  it("keeps the Dac Nguyet Lau arch open and blocks its masonry", () => {
+    expect(HANOI_WALK.clear({ x: 157.8, y: -282.87 }, THE_HUC.island)).toBe(true);
+    expect(HANOI_WALK.walkable({ x: 160.46, y: -284.44 })).toBe(false);
+    expect(HANOI_WALK.walkable({ x: 160.14, y: -280.86 })).toBe(false);
+    expect(HANOI_WALK.walkable({ x: 160.01, y: -279.46 })).toBe(false);
   });
   it.each([
     ["Đình Trấn Ba", 331],
