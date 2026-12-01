@@ -139,7 +139,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Chuyển cảnh / đổi màn 3D / đổi đồ họa | **Bắt buộc** dùng chung `LoadingScreen` (`apps/web/src/components/LoadingScreen.tsx`, tuỳ biến `label`, `description`, `image`, `progress`, `tips`, `action`) kết hợp sự kiện `sceneLoading` trên `bridge` để biên dịch shader & warm-up trước khi mở cảnh — không tự viết màn chờ riêng |
 | Phố cổ Hàng Hành | Layout và va chạm ở `game-config/src/hang-hanh.ts`; cảnh dùng chung giữa `/play` và `/lab/hang-hanh` ở `game-client/src/hanoi/hang-hanh/`; vào từ POI ngoài phố qua `interior/gateway.ts` |
 | Tên phố và ngõ Hoàn Kiếm | Tên vị trí và phân khu ở `game-config/src/hanoi-road-names.ts` và `hanoi-districts.ts`; lớp chữ dùng chung trong `HanoiStreetLabels.tsx`; biển 3D ghép atlas ở `game-client/src/hanoi/HanoiSigns.tsx` |
-| Model GLB của Phố | `game-client/src/hanoi/HanoiModels.tsx` gắn từng model trang trí độc lập. Các lớp dựng bằng code ở `HanoiDetails.tsx` tham gia warm-up ngay khi dựng cảnh. |
+| Model GLB của Phố | `game-client/src/hanoi/HanoiLandmarks.tsx` đưa landmark trong vòng 80 m quanh camera vào warm-up. Sau khi mở điều khiển, game nạp từng landmark trong bán kính hiển thị, ưu tiên các công trình gần và phía trước camera. Apricot dùng một GLB giữ hình học tầng trệt và giảm tam giác ở các tầng trên, dựng bởi `scripts/build-apricot-hotel.py`. `HanoiModels.tsx` gắn các model trang trí độc lập. |
+| Đắc Nguyệt Lâu và Đền Ngọc Sơn | `scripts/build-dac-nguyet-lau.py` dựng GLB của cổng phía đảo Ngọc. `HanoiModels.tsx` đặt mặt tiền theo hướng cầu Thê Húc. `game-config/src/hanoi-planning.ts` giữ footprint của đền cho va chạm và chuyển phần hiển thị sang GLB của đền. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |

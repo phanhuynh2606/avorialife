@@ -1,5 +1,6 @@
 """Build Apricot Hotel with Blender 5.3: blender -b --factory-startup --python scripts/build-apricot-hotel.py.
 
+For the game asset, run scripts/compress-glb-ktx2.py on the exported GLB.
 Facade and marquise reference: https://www.audleytravel.com/vietnam/accommodation/apricot-hotel
 Hotel and One36 reference: https://apricothotels.com/gallery
 The street frontage faces Blender -Y. All dimensions are in metres.
@@ -223,16 +224,15 @@ def facing(g, mat, a, b, low, high, back, front, edges=(0,1,2,3)):
     G.add(mat,pts,[(0,1,2,3),*(side_faces[i][::-1] for i in edges)])
 
 
-def lathe(g, mat, x, d, z, profile, sides=10, fluted=False):
-    angles = [a*math.tau/sides for a in range(sides//2+1 if fluted else sides)]
+def lathe(g, mat, x, d, z, profile, sides=10):
+    angles = [a*math.tau/sides for a in range(sides)]
     count = len(angles)
-    pts = [point(g, x + r*math.cos(angle)*(.87 if fluted and a % 2 else 1),
-                 d + r*math.sin(angle)*(.87 if fluted and a % 2 else 1), z+h)
-           for h, r in profile for a,angle in enumerate(angles)]
+    pts = [point(g, x + r*math.cos(angle), d + r*math.sin(angle), z+h)
+           for h, r in profile for angle in angles]
     faces = [tuple(j*count+i for j, i in ((row, k), (row, (k+1) % count),
                                          (row+1, (k+1) % count), (row+1, k)))
-             for row in range(len(profile)-1) for k in range(count-1 if fluted else count)]
-    G.add(mat, pts, [f[::-1] for f in faces], smooth=not fluted)
+             for row in range(len(profile)-1) for k in range(count)]
+    G.add(mat, pts, [f[::-1] for f in faces], smooth=True)
 
 
 def tube(g, mat, path, radius, sides=5):
@@ -321,40 +321,30 @@ def balustrade(g, a, b, z, back, front):
         lathe(g, TRIM, x, d, z+.12, [(0,.086),(.23,.052),(.39,.083),(.64,.061)], 6)
 
 
-def balcony(g, w, z, stone=False, elaborate=False):
-    a = w/2 + .26
-    depth = .74 if stone else .50
-    box(g, TRIM, -a-.06, a+.06, z-.14, z+.035, -.015, depth+.09)
-    molding(g, -a-.08, a+.08, z-.17, depth+.12, .10)
-    for x in (-a+.25, a-.25):
-        prism(offset(g, x, 0), TRIM, rectangle(-.09,.09,z-.35,z-.15), .05, .32)
-    if stone:
-        balustrade(g, -a, a, z+.01, depth-.20, depth)
-        for x in (-a, a):
-            box(g, TRIM, x-.12, x+.12, z+.04, z+.87, .04, depth+.04)
-        return
-    rail = [(-a,.10), (-a,depth-.10), (-a+.10,depth), (a-.10,depth), (a,depth-.10), (a,.10)]
-    for h in (.10, .75):
-        tube(g, IRON, [(x, d, z+h) for x,d in rail], .026, 4)
-    for x in np.linspace(-a, a, 7):
-        d = depth if abs(x) < a else depth-.10
-        facing(g, IRON,x-.017,x+.017,z+.063,z+.755,d-.027,d,(1,3))
-    for sign in (-1,1):
-        facing(g, IRON, sign*a-.016,sign*a+.016,z+.07,z+.75,.215,.24,(1,3))
-        if elaborate:
-            path = [(sign*(a*.51 + .20*(1-t)*math.cos(t*math.tau*1.35)), depth+.01,
-                     z+.44 + .32*(1-t)*math.sin(t*math.tau*1.35)) for t in np.linspace(0, 1, 10)]
-            # A folded ribbon holds the scroll's front silhouette and catches a narrow highlight.
-            pts = []
-            for i,(x,d,h) in enumerate(path):
-                prev,next_pt = path[max(i-1,0)],path[min(i+1,len(path)-1)]
-                tangent = Vector((next_pt[0]-prev[0],next_pt[2]-prev[2])).normalized()
-                pts.extend((point(g,x-.018*tangent.y,d,h+.018*tangent.x), point(g,x,d+.013,h),
-                            point(g,x+.018*tangent.y,d,h-.018*tangent.x)))
-            G.add(IRON,pts,[(3*i+j,3*i+j+1,3*(i+1)+j+1,3*(i+1)+j)
-                           for i in range(len(path)-1) for j in (0,1)])
-    center = [( .084*math.cos(i*math.tau/8), z+.43+.116*math.sin(i*math.tau/8)) for i in range(8)]
-    prism(g, GOLD, center, depth-.035, depth+.032)
+def upper_window(g, pitch, base, top, width, sill, header):
+    half = width / 2
+    wall = rectangle(-pitch/2, pitch/2, base, top)
+    opening_outline = rectangle(-half, half, sill, header)
+    front = [point(g, x, 0, z) for x, z in wall + opening_outline]
+    recess = [point(g, x, -.18, z) for x, z in opening_outline]
+    surround = [(0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)]
+    reveals = [(4+i, 4+(i+1)%4, 8+(i+1)%4, 8+i) for i in range(4)]
+    G.add(STONE, front + recess, surround + reveals)
+    pane(g, ROOM, opening_outline, -.18, (abs(g[0])*.029 + abs(g[1])*.047) % .34)
+    facing(g, TRIM, -half-.13, half+.13, header, header+.13, -.03, .17)
+    facing(g, TRIM, -half-.12, half+.12, sill-.10, sill, -.03, .14)
+
+
+def balcony(g, width, floor):
+    span = width / 2 + .14
+    depth = .42
+    box(g, TRIM, -span-.07, span+.07, floor-.13, floor, -.02, depth+.08)
+    for height in (0, .74):
+        facing(g, IRON, -span, span, floor+height, floor+height+.045, depth-.04, depth, (0,2))
+    for x in np.linspace(-span+.022, span-.022, 9):
+        facing(g, IRON, x-.021, x+.021, floor+.045, floor+.74, depth-.04, depth, (1,3))
+    for x in (-span, span):
+        box(g, IRON, x-.021, x+.021, floor+.74, floor+.785, .02, depth-.04)
 
 
 def pilaster(g, x, bottom, top, width=.32, pair=False):
@@ -363,8 +353,7 @@ def pilaster(g, x, bottom, top, width=.32, pair=False):
         for z,w,d in ((bottom,width+.13,.28), (top-.24,width+.20,.32)):
             facing(h, TRIM, -w/2, w/2, z, z+.24, -.10, d)
             facing(h, TRIM, -w/2-.02, w/2+.02, z+.15,z+.23,-.08,d+.035)
-        lathe(h, TRIM, 0, -.04, bottom+.23,
-              [(0,width*.54),(top-bottom-.46,width*.46)], 16, fluted=True)
+        facing(h, TRIM, -width/2, width/2, bottom+.23, top-.23, -.025, .16, (1,3))
 
 
 def facade(g, half, count, front=False, flank=False):
@@ -385,10 +374,15 @@ def facade(g, half, count, front=False, flank=False):
             width = (1.66 if front else 1.45) + (.26 if j == 0 else 0) + (.21 if center else 0)
             spring = high-(.75 if j in (0,4) else .62)
             sill = low+(.32 if front else .48)
-            opening(bay, pitch, low, high, width, sill, spring,
-                    .23 if front and j in (0,4) else 0)
+            upper_window(bay, pitch, low, high, width, sill, spring)
             if front or (flank and j in (1,3) and i % 2 == 0):
-                balcony(bay, width, sill-.025, stone=front and j == 0, elaborate=front)
+                floor = sill-.025
+                balcony(bay, width, floor)
+                if front and j == 0:
+                    # These brackets extend below the ground-floor cornice.
+                    outer = width/2 + .26
+                    for support in (-outer+.25, outer-.25):
+                        prism(offset(bay, support, 0), TRIM, rectangle(-.09,.09,floor-.35,floor-.13), .05,.32)
         if front or flank:
             x0 = x-pitch/2
             for row in range(6):
@@ -722,7 +716,7 @@ def main():
         folder = Path(temp)
         mats = materials(folder)
         build()
-        model = G.meshes(mats,collection)
+        model = G.meshes(mats, collection)
         for obj in model:
             obj.select_set(True)
         bpy.context.view_layer.objects.active = model[0]

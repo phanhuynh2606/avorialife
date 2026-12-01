@@ -426,11 +426,13 @@ export function City({
   lampLights = 2,
   landmarkRange,
   landmarkShadow,
+  streamLandmarks,
   onLandmarkModelsReady,
 }: {
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
+  streamLandmarks?: boolean;
   onLandmarkModelsReady?: () => void;
   bridge: GameBridge;
   night: number;
@@ -446,6 +448,7 @@ export function City({
           lampLights={lampLights}
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
+          streamLandmarks={streamLandmarks}
           onLandmarkModelsReady={onLandmarkModelsReady}
         />
       </group>

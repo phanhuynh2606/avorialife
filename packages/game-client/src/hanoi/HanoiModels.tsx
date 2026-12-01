@@ -324,7 +324,7 @@ export const HanoiModels = memo(function HanoiModels() {
         name="dac_nguyet_lau"
         position={[160.3, 0.055, -282.65]}
         size={[8.5, 7, 4.8]}
-        rotationY={Math.PI / 2}
+        rotationY={Math.atan2(BRIDGE_DX, BRIDGE_DZ)}
       />
       <Landmark
         name="cau_the_huc"

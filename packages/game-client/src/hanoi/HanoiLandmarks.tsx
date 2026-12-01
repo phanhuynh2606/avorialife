@@ -16,7 +16,17 @@ import {
 import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
 import { useFrame } from "@react-three/fiber";
-import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
@@ -66,7 +76,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   useDispose(emissives, (list) => list.forEach(({ mat }) => mat.dispose()));
 
   useEffect(() => {
-    for (const m of meshes) m.castShadow = castShadow;
+    for (const mesh of meshes) mesh.castShadow = castShadow;
   }, [meshes, castShadow]);
 
   useEffect(() => {
@@ -89,6 +99,11 @@ export const LANDMARK_MOUNT_R = 250;
 const LANDMARK_HYSTERESIS = 35;
 export const LANDMARK_SHADOW_R = 120;
 const LANDMARK_OVERVIEW_Y = 160;
+const STARTUP_RANGE = 80;
+const FIRST_STREAM_DELAY_MS = 500;
+const STREAM_COOLDOWN_MS = 150;
+const SLOW_FRAME_SECONDS = 0.075;
+const MAX_STREAM_DEFERRAL_MS = 1000;
 
 interface MeterLandmarkEntry {
   name: keyof typeof HANOI_MODELS;
@@ -122,38 +137,51 @@ interface HanoiLandmarksProps {
   night?: number;
   mountRange?: number;
   shadowRange?: number;
+  streamEnabled?: boolean;
   onModelsReady?: () => void;
 }
 
-interface LandmarkModelsProps {
-  entries: MeterLandmarkEntry[];
-  visible: { entry: MeterLandmarkEntry; shadow: boolean }[];
+type VisibleLandmark = {
+  entry: MeterLandmarkEntry;
+  shadow: boolean;
+  distanceSq: number;
+};
+type LandmarkName = MeterLandmarkEntry["name"];
+
+function LandmarkModel({
+  entry,
+  shadow,
+  night,
+  onReady,
+}: {
+  entry: MeterLandmarkEntry;
+  shadow: boolean | undefined;
   night: number;
-  onReady?: () => void;
-}
-
-function LandmarkModels({ entries, visible, night, onReady }: LandmarkModelsProps) {
-  const urls = useMemo(() => entries.map(({ name }) => HANOI_MODELS[name]), [entries]);
-  const models = useGLTF(urls, false, true, attachKtx2);
-  const scenes = useMemo(
-    () => new Map(entries.map(({ name }, i) => [name, models[i]!.scene])),
-    [entries, models],
+  onReady: (name: LandmarkName) => void;
+}) {
+  const { scene } = useGLTF(HANOI_MODELS[entry.name], false, true, attachKtx2);
+  useLayoutEffect(() => onReady(entry.name), [entry.name, onReady]);
+  return shadow === undefined ? null : (
+    <MeterLandmarkGlb
+      {...entry}
+      scene={scene}
+      night={night}
+      castShadow={shadow}
+    />
   );
-  useLayoutEffect(() => onReady?.(), [onReady, models]);
-
-  return visible.map(({ entry, shadow }) => (
-    <MeterLandmarkGlb key={entry.name} {...entry} scene={scenes.get(entry.name)!} night={night} castShadow={shadow} />
-  ));
 }
 
 export const HanoiLandmarks = memo(function HanoiLandmarks({
   night = 0,
   mountRange = LANDMARK_MOUNT_R,
   shadowRange = LANDMARK_SHADOW_R,
+  streamEnabled = true,
   onModelsReady,
 }: HanoiLandmarksProps) {
   const groupRef = useRef<THREE.Group>(null);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
+  const cameraForward = useMemo(() => new THREE.Vector3(), []);
+  const inverseWorld = useMemo(() => new THREE.Matrix4(), []);
   const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
   // Đổi mức đồ họa Thấp/Trung/Cao buộc cập nhật lại bán kính mount & shadow ngay frame kế tiếp
   useEffect(() => {
@@ -273,45 +301,120 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     return out;
   }, []);
 
-  // Giới hạn số model dựng và đổ bóng theo khoảng cách sau khi tải cùng cảnh phố.
-  const [visibleGlbs, setVisibleGlbs] = useState<{ entry: MeterLandmarkEntry; shadow: boolean }[]>([]);
-  const mountedRef = useRef(new Set<string>());
+  // Giới hạn landmark hiển thị và đổ bóng theo khoảng cách tới camera.
+  const [visibleGlbs, setVisibleGlbs] = useState<VisibleLandmark[]>([]);
+  const nearby = useRef<VisibleLandmark[]>([]);
+  const nearbyNames = useRef(new Set<LandmarkName>());
+  const startupPending = useRef<Set<LandmarkName> | null>(null);
+  const admitted = useRef(new Set<LandmarkName>());
+  const [startupReady, setStartupReady] = useState(false);
+  const [streaming, setStreaming] = useState<MeterLandmarkEntry>();
+  const streamInFlight = useRef<LandmarkName | undefined>(undefined);
+  const streamAfter = useRef(0);
 
-  useFrame(({ camera }) => {
-    if (!groupRef.current) return;
-    groupRef.current.worldToLocal(camera.getWorldPosition(cameraLocal));
-    if (lastCamera.distanceToSquared(cameraLocal) < 8 ** 2) return;
-    lastCamera.copy(cameraLocal);
+  const onModelReady = useCallback((name: LandmarkName) => {
+    if (
+      startupPending.current?.delete(name) &&
+      startupPending.current.size === 0
+    ) {
+      setStartupReady(true);
+    }
+    if (streamInFlight.current === name) {
+      admitted.current.add(name);
+      streamInFlight.current = undefined;
+      streamAfter.current = performance.now() + STREAM_COOLDOWN_MS;
+      setStreaming(undefined);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    if (startupReady) onModelsReady?.();
+  }, [startupReady, onModelsReady]);
 
+  useFrame(({ camera }, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+    group.worldToLocal(camera.getWorldPosition(cameraLocal));
     const overview = cameraLocal.y > LANDMARK_OVERVIEW_Y;
-    const next: { entry: MeterLandmarkEntry; shadow: boolean }[] = [];
-    const nextMounted = new Set<string>();
-    for (const entry of glbEntries) {
-      if (overview) {
-        next.push({ entry, shadow: false });
-        nextMounted.add(entry.name);
-        continue;
-      }
+    const wasOverview = lastCamera.y > LANDMARK_OVERVIEW_Y;
+    if (
+      lastCamera.distanceToSquared(cameraLocal) >= 8 ** 2 ||
+      overview !== wasOverview
+    ) {
+      lastCamera.copy(cameraLocal);
+      nearby.current = glbEntries.flatMap((entry) => {
+        const dx = entry.position[0] - cameraLocal.x;
+        const dz = entry.position[2] - cameraLocal.z;
+        const distanceSq = dx * dx + dz * dz;
+        const limit =
+          mountRange +
+          (nearbyNames.current.has(entry.name) ? LANDMARK_HYSTERESIS : 0);
+        if (!overview && distanceSq > limit * limit) return [];
+        const shadow =
+          !overview &&
+          shadowRange > 0 &&
+          distanceSq <= shadowRange * shadowRange;
+        return [{ entry, shadow, distanceSq }];
+      });
+      nearbyNames.current = new Set(
+        nearby.current.map(({ entry }) => entry.name),
+      );
+      const current = nearby.current;
+      setVisibleGlbs((previous) =>
+        previous.length === current.length &&
+        previous.every(
+          ({ entry, shadow }, i) =>
+            entry === current[i]!.entry && shadow === current[i]!.shadow,
+        )
+          ? previous
+          : current,
+      );
+    }
+
+    if (!startupPending.current) {
+      // Set the warm-up batch once so camera movement cannot extend it.
+      const initial = nearby.current.filter(
+        ({ distanceSq }) => distanceSq <= STARTUP_RANGE ** 2,
+      );
+      startupPending.current = new Set(initial.map(({ entry }) => entry.name));
+      for (const { entry } of initial) admitted.current.add(entry.name);
+      if (initial.length === 0) setStartupReady(true);
+    }
+
+    if (
+      !streamEnabled ||
+      !startupReady ||
+      streamInFlight.current ||
+      !nearby.current.some(({ entry }) => !admitted.current.has(entry.name))
+    )
+      return;
+    const now = performance.now();
+    streamAfter.current ||= now + FIRST_STREAM_DELAY_MS;
+    if (
+      now < streamAfter.current ||
+      (delta > SLOW_FRAME_SECONDS &&
+        now < streamAfter.current + MAX_STREAM_DEFERRAL_MS)
+    )
+      return;
+
+    camera
+      .getWorldDirection(cameraForward)
+      .transformDirection(inverseWorld.copy(group.matrixWorld).invert());
+    let next: MeterLandmarkEntry | undefined;
+    let bestScore = Infinity;
+    for (const { entry } of nearby.current) {
+      if (admitted.current.has(entry.name)) continue;
       const dx = entry.position[0] - cameraLocal.x;
       const dz = entry.position[2] - cameraLocal.z;
-      const dSq = dx * dx + dz * dz;
-      const wasMounted = mountedRef.current.has(entry.name);
-      const limit = wasMounted ? mountRange + LANDMARK_HYSTERESIS : mountRange;
-      if (dSq <= limit * limit) {
-        next.push({ entry, shadow: shadowRange > 0 && dSq <= shadowRange * shadowRange });
-        nextMounted.add(entry.name);
-      }
+      const ahead = dx * cameraForward.x + dz * cameraForward.z >= 0;
+      const score = (dx * dx + dz * dz) * (ahead ? 1 : 4);
+      if (score >= bestScore) continue;
+      next = entry;
+      bestScore = score;
     }
-    mountedRef.current = nextMounted;
-    setVisibleGlbs((prev) => {
-      if (
-        prev.length === next.length &&
-        prev.every((p, i) => p.entry.name === next[i]!.entry.name && p.shadow === next[i]!.shadow)
-      ) {
-        return prev;
-      }
-      return next;
-    });
+    if (next) {
+      streamInFlight.current = next.name;
+      startTransition(() => setStreaming(next));
+    }
   });
 
   const items = useMemo(
@@ -335,11 +438,30 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     [],
   );
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
+  const visibleShadows = new Map(
+    visibleGlbs.map(({ entry, shadow }) => [entry.name, shadow]),
+  );
   return (
     <group ref={groupRef} name="hanoi-landmarks">
-      <Suspense fallback={null}>
-        <LandmarkModels entries={glbEntries} visible={visibleGlbs} night={night} onReady={onModelsReady} />
-      </Suspense>
+      {glbEntries.map((entry) => {
+        const shadow = visibleShadows.get(entry.name);
+        if (
+          entry !== streaming &&
+          (!admitted.current.has(entry.name) ||
+            (shadow === undefined && !startupPending.current?.has(entry.name)))
+        )
+          return null;
+        return (
+          <Suspense key={entry.name} fallback={null}>
+            <LandmarkModel
+              entry={entry}
+              shadow={shadow}
+              night={night}
+              onReady={onModelReady}
+            />
+          </Suspense>
+        );
+      })}
       {items.map(({ id, pos, rotY, geometry }) => (
         <mesh
           key={id}

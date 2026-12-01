@@ -24,6 +24,7 @@ interface HanoiAccess {
 }
 
 const CAM_TU_QUAN_BUILDING_ID = 383;
+const NGOC_SON_HALL_BUILDING_ID = 524;
 const CAM_TU_QUAN_REAR_LANE_ID = -27045;
 // shortcut: reclassify the memorial's house approach until the access snapshot can be regenerated.
 const { [CAM_TU_QUAN_BUILDING_ID]: memorialApproach, ...rearFronts } = accessSnapshot.rearFronts;
@@ -199,6 +200,8 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
     ...hanoiAccess.networkHouses,
   ].flatMap((house) => {
     if (mouths.has(house.id)) return [];
+    // The temple GLB draws this footprint. Keep the outline for walking checks.
+    if (house.id === NGOC_SON_HALL_BUILDING_ID) return [{ ...house, glb: true }];
     if (!house.fill) {
       const entrance = hanoiAccess.rearFronts[house.id];
       return entrance ? [{ ...house, front: entrance.front }] : [house];

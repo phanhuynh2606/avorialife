@@ -234,6 +234,13 @@ describe("Hanoi main city", () => {
     expect(isWalkable(toHanoiWorld({ x: 130, y: 0 }))).toBe(false);
     expect(HANOI_WALK.walkable(fromHanoiWorld(a))).toBe(isWalkable(a));
   });
+  it("renders the Ngoc Son temple from its GLB while preserving the temple footprint and gate approach", () => {
+    const temple = HANOI_MAP.buildings.find(({ id }) => id === 524);
+    const original = HANOI_BASE_MAP.buildings.find(({ id }) => id === 524);
+    expect(temple).toMatchObject({ glb: true, outline: original?.outline });
+    expect(HANOI_WALK.walkable({ x: 144, y: -275 })).toBe(false);
+    expect(HANOI_WALK.clear(THE_HUC.island, { x: 156, y: -282.65 })).toBe(true);
+  });
   it("places every service lot off carriageways and spaced at least 40 m apart", () => {
     const entries = [
       ...Object.entries(serviceLots),

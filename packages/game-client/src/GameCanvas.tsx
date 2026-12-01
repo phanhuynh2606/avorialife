@@ -399,6 +399,7 @@ export const GameCanvas = memo(function GameCanvas({
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyLandmarkKey, setReadyLandmarkKey] = useState<number>();
+  const [warmedKey, setWarmedKey] = useState<number>();
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
   const onLandmarkModelsReady = useCallback(() => setReadyLandmarkKey(rendered.key), [rendered.key]);
   const assetsReady = avatarKey === readyAvatarKey && (place !== "city" || readyLandmarkKey === rendered.key);
@@ -437,7 +438,9 @@ export const GameCanvas = memo(function GameCanvas({
     };
   }, [bridge, rendered.scene, nextScene, switchingArea]);
   const onWarmed = useCallback((key: number) => {
-    if (key === latestWarmup.current) bridge.emit({ type: "sceneLoading", active: false });
+    if (key !== latestWarmup.current) return;
+    setWarmedKey(key);
+    bridge.emit({ type: "sceneLoading", active: false });
   }, [bridge]);
 
   // vào vườn lần đầu: giữa sân; vào lại từ phố: đứng cạnh luồng sáng ngoài ngõ
@@ -527,6 +530,7 @@ export const GameCanvas = memo(function GameCanvas({
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
             landmarkRange={Q.landmarkRange}
             landmarkShadow={Q.landmarkShadow}
+            streamLandmarks={warmedKey === rendered.key}
             onLandmarkModelsReady={onLandmarkModelsReady}
           />
           <JobMarkers />
