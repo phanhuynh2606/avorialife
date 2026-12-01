@@ -1,0 +1,28 @@
+.content :global(.gpn-fcard) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.content :global(.gpn-finfo) {
+  flex: 1 1 9rem;
+  overflow-wrap: anywhere;
+}
+
+.content :global(.gpn-gc-form) {
+  flex-wrap: wrap;
+}
+
+.content :global(.gpn-gc-form) input {
+  flex-basis: 8rem;
+  min-width: 0;
+}
+
+.content select {
+  max-width: 100%;
+  margin-inline-start: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid #5a4528;
+  border-radius: 0.35rem;
+  background: #2b2115;
+  color: #fff;
+}

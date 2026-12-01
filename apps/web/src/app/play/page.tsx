@@ -44,6 +44,7 @@ import { useShipper } from "../../hooks/use-shipper";
 import { BarnPanel, animalGrowthScale, type BarnView } from "../../components/BarnPanel";
 import { KitchenPanel } from "../../components/KitchenPanel";
 import { MarketPanel } from "../../components/MarketPanel";
+import { GuildPanel } from "../../components/GuildPanel";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
@@ -78,6 +79,7 @@ export default function PlayPage() {
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [guildOpen, setGuildOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [shipperOpen, setShipperOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -201,7 +203,7 @@ export default function PlayPage() {
   const closeModals = useCallback(() => {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
-    setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
+    setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false); setGuildOpen(false);
     setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
@@ -369,7 +371,7 @@ export default function PlayPage() {
       setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
       setInventory(false); setGiftOpen(false); setQuestOpen(false);
       setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setBarnOpen(null);
-      setKitchenOpen(false); setMarketOpen(false);
+      setKitchenOpen(false); setMarketOpen(false); setGuildOpen(false);
       const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profile);
       if (nudge) setToast(nudge);
       // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
@@ -654,6 +656,7 @@ export default function PlayPage() {
       {vetOpen && createPortal(
         <VetPanel atClinic={vetOpen === "clinic"} onClose={() => setVetOpen(null)}
           onDogLoaded={setDog} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
+      {guildOpen && profile && !guest && createPortal(<GuildPanel playerId={profile.id} level={profile.level} onClose={() => setGuildOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
         <PhonePanel
           onClose={() => setPhoneOpen(false)}
@@ -661,6 +664,7 @@ export default function PlayPage() {
             setPhoneOpen(false);
             if (app === "home") setHomeOpen(true);
             else if (app === "garage") setGarageOpen(true);
+            else if (app === "guild" && !guest) setGuildOpen(true);
             else if (app === "seeds") setNpc("sau");
             else if (app === "sell") setNpc("tin");
             else if (app === "orders") setOrdersOpen(true);
@@ -746,6 +750,7 @@ export default function PlayPage() {
           onChanged={refreshAll}
           onPatch={(patch) => patchPlot(selectedPlot, patch)}
           onError={setToast}
+          onGuildXp={setToast}
         />,
         document.body,
       )}

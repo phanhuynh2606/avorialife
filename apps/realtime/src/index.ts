@@ -135,6 +135,15 @@ const rt = createRealtimeServer(server, {
     return { spouseId, spouseDisplayName: spouse.displayName, ringCode: marriage.ringCode,
       ringTitle: ring.title, heartRangeM: settings.heartRangeM };
   },
+  guilds: {
+    load: async (playerIds) => {
+      const rows = await db.guildMember.findMany({
+        where: { playerId: { in: playerIds } },
+        select: { playerId: true, guild: { select: { tag: true, badge: true } } },
+      });
+      return new Map(rows.map(row => [row.playerId, row.guild]));
+    },
+  },
   looks: {
     load: async (playerId) => {
       const c = await db.character.findUnique({

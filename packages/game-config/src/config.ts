@@ -4,6 +4,7 @@
 // =============================================================
 import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
+import { GuildConfigSchema } from "./guild";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { MarriageConfigSchema } from "./marriage";
@@ -687,6 +688,7 @@ export const CONFIG_SCHEMAS = {
   steal: StealSchema,
   trees: TreesSchema,
   market: MarketSchema,
+  guild: GuildConfigSchema,
   chat: ChatSchema,
   characters: CharactersSchema,
   minigame: MinigameSchema,

@@ -125,6 +125,7 @@ export interface FarmingRepository {
     currentXp: bigint;
     reputation: number;
     reputationGained: number;
+    guildXpBonus?: number;
   }>;
 
   clearPlot(params: {
@@ -367,6 +368,7 @@ export interface HarvestCropOutput {
     quantity: number;
   };
   xpGained: number;
+  guildXpBonus: number;
   newLevel: number;
   newXp: bigint;
   reputationGained: number;
@@ -467,7 +469,8 @@ export class HarvestCropUseCase {
         code: productCode,
         quantity,
       },
-      xpGained: crop.xpReward,
+      xpGained: crop.xpReward + (result.guildXpBonus ?? 0),
+      guildXpBonus: result.guildXpBonus ?? 0,
       newLevel: result.level,
       newXp: result.currentXp,
       reputationGained: result.reputationGained,

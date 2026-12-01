@@ -22,6 +22,7 @@ import {
   floorArrival,
   JOBS_CONFIG,
   zoneAt,
+  GUILD_BADGE,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
@@ -795,6 +796,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const s2 = (await import("node:http")).createServer();
     const store2 = new Map<string, string>();
     let boughtBike = false;
+    let affiliation = { tag: "RUA", badge: GUILD_BADGE.GOLD } as { tag: string; badge: string } | null;
     const burned: number[] = [];
     const rt2 = createRealtimeServer(s2, {
       jwtSecret: SECRET,
@@ -806,6 +808,9 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       checkpoints,
       chat: fakeChat,
       rateLimiter: createMemoryChatRateLimiter(),
+      guilds: {
+        load: async ids => new Map(affiliation && ids.includes("biker") ? [["biker", affiliation]] : []),
+      },
       vehicles: {
         load: async (id) =>
           id === "biker" && boughtBike ? { kind: "motorbike", fuelM: 4 } : null,
@@ -833,7 +838,13 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       forceNew: true,
     });
     sockets.push(obs);
-    await join(obs);
+    const snapshot = await join(obs);
+    expect(snapshot.players).toContainEqual(expect.objectContaining({
+      playerId: "biker", guildTag: "RUA", guildBadge: GUILD_BADGE.GOLD,
+    }));
+    const refreshed = once<RealtimePlayerState>(obs, RealtimeEvents.PLAYER_SPAWN);
+    affiliation = null;
+    expect(await refreshed).toMatchObject({ playerId: "biker", guildTag: null, guildBadge: null });
     boughtBike = true;
     // API báo vừa mua xe qua pub/sub → gateway đọc lại xe
     await rt2.reloadVehicle("biker");
@@ -847,6 +858,8 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true);
     const bikerMove = await movedByBiker;
     expect(bikerMove.riding).toBe(true);
+    expect(bikerMove).not.toHaveProperty("guildTag");
+    expect(bikerMove).not.toHaveProperty("guildBadge");
     expect((bikerMove as { vehicle?: string }).vehicle).toBe("motorbike");
     expect(corrected).toBe(false);
     // Người chưa có xe cố gửi riding: true vẫn bị ép về false

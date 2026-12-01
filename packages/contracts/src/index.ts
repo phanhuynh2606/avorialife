@@ -11,6 +11,7 @@ export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
 export * from "./marriage";
+export * from "./guild";
 
 // =============================================================
 // 0. REST API Routes — dùng chung cho controller (server) và client để đường dẫn không lệch
@@ -614,6 +615,8 @@ export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   playerId: string;
   username: string;
+  guildTag?: string | null;
+  guildBadge?: string | null;
   x: number | null;
   y: number | null;
   riding?: boolean;

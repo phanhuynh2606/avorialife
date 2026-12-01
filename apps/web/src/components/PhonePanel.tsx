@@ -16,7 +16,7 @@ import { GiCar, GiCardboardBox, GiHouse, Icon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 
 export type PhoneApp =
-  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events" | "home" | "garage" | "shipper";
+  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events" | "home" | "garage" | "shipper" | "guild";
 
 type AppSpec = {
   id: PhoneApp;
@@ -68,6 +68,7 @@ const HOME_APPS: AppSpec[] = [
     tone: "ph-t-blue",
     label: "Lán Xe",
   },
+  { id: "guild", icon: () => <Icon.guild />, tone: "ph-t-teal", label: "Hợp tác xã" },
 ];
 
 const DOCK_APPS: AppSpec[] = [

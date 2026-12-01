@@ -19,6 +19,7 @@ export interface BatchFarmResult {
   /** Thu hoạch: nông sản và số lượng nhận được. */
   itemCode?: string;
   quantity?: number;
+  guildXpBonus?: number;
 }
 
 /**
@@ -83,6 +84,7 @@ export class BatchFarmUseCase {
             ok: true,
             itemCode: r.harvestedCrop.code,
             quantity: r.harvestedCrop.quantity,
+            ...(r.guildXpBonus ? { guildXpBonus: r.guildXpBonus } : {}),
           });
         } else if (action === "PLANT") {
           await this.plant.execute(

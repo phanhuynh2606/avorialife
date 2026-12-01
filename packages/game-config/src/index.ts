@@ -14,13 +14,13 @@ import {
 } from "./quest";
 import { LIVESTOCK_CONFIG } from "./livestock";
 import { CARE_CONFIG } from "./care";
-import { CROPS_CONFIG } from "./crops";
 import { FOOD_CONFIG } from "./food";
 import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
 import { CHAT_CONFIG } from "./chat";
+import { GUILD_CONFIG } from "./guild";
 import { MINIGAME_CONFIG } from "./minigame";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
@@ -29,6 +29,7 @@ export * from "./events";
 export * from "./shipper";
 export * from "./crops";
 export * from "./weather";
+export * from "./guild";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -282,7 +283,7 @@ import {
   getGameWeekKey,
   getGameWeekStart,
 } from "./game-day";
-export { getGameDayStart, getGameWeekKey, getGameWeekStart };
+export { GAME_DAY_OFFSET_MS, getGameDayStart, getGameWeekKey, getGameWeekStart };
 export { HOUR_MS, DAY_MS, DAYS_PER_WEEK } from "./game-day";
 
 /** Số bữa đã mua trong ngày game hiện tại; sang ngày mới thì coi như 0. */
@@ -497,6 +498,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
     itemTypes: ["CROP", "FOOD", "MATERIAL"],
     npc: { itemsPerDay: 5, priceRatio: 1.5, perPlayerPerItem: 5 },
   },
+  guild: GUILD_CONFIG,
   // PD-10: Khế có sẵn từ Lv 5, Táo/Cam mua cây giống, Cây Vàng thưởng S20
   trees: {
     harvestEnergy: 2,

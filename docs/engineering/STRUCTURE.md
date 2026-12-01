@@ -43,6 +43,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 - `weather.ts`: mốc UTC+7, trọng số khung thời tiết, chu kỳ mùa, hệ số nắng gắt và số liệu bốn giống mùa. `crops.ts` ghép chúng vào danh mục cây dùng chung và giữ thuộc tính `season`.
 - `marriage.ts`: cấu hình mở khóa, nhẫn, tiến độ thân thiết, phúc lợi và thưởng đôi. Domain `marriage` dùng quy trình validate, publish và rollback trong Admin Config.
+- `guild.ts`: domain `guild` theo ADR-026 cho phí lập/góp HTX, cấp và phúc lợi, giống thần thoại, chia thưởng và phần thưởng BXH. Vụ HTX dùng version lúc gieo, thưởng BXH dùng version đầu kỳ.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
@@ -51,6 +52,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 - `shipper.ts` khai báo bảng đơn, snapshot đơn đang chạy, lệnh và biên nhận của `/v1/shipper`.
 - `weather.ts` định nghĩa phản hồi `GET /v1/world/weather` cho HUD và cảnh 3D.
 - `marriage.ts` khai báo payload cầu hôn, Rương Tân Hôn, trạng thái trang Kết Hôn và sự kiện hôn nhân ngoài phố.
+- `guild.ts` khai báo các lệnh HTX, kỳ BXH và payload cho `GuildPanel`.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
@@ -63,6 +65,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Migration `20261201100000_shipper_delivery` thêm bảng `shipper_profiles`, `shipper_orders`, unique index một đơn đang chạy và ledger reason `SHIPPER_REWARD`. Chạy migration trước khi bật API mới. Nếu cần lùi app, giữ bảng và ledger để bảo toàn biên nhận. Sửa schema bằng migration tiến nếu cần.
 - Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.
 - Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
+- Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -77,11 +80,13 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `FarmAnimal.tsx` tải GLB qua asset manifest, chơi clip theo từng rig và tạo chuyển động từ xương cho gà/vịt. `kennel.tsx` dựng cũi, khay thức ăn và hiển thị trạng thái chó từ server. `garage-shed.tsx` dựng Lán xe mái ngói đặt ngoài hàng rào trái gần ao, đi qua cửa hông (tự mở rộng khi có ô tô, đậu `VehicleMesh` đang chọn và mở `GaragePanel`).
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
 - `pond.tsx` vẽ mặt ao và mở bảng nuôi cá qua bridge. `PondFishSchool.tsx` vẽ đàn trong một batch sprite 2.5D. Kiểm tra ao đầy tại `/lab/asset?m=pond&fish=8&v=top`.
+- `RemotePlayers.tsx`: nameplate đọc `guildTag`/`guildBadge` từ presence server. `apps/realtime/src/server.ts` đọc khi vào phố và đồng bộ theo nhịp presence.
 - `index.ts`: API công khai của package.
 - `WeatherRain.tsx` dùng một instanced mesh cho mưa ngoài trời, tắt ở preset Thấp. `world.tsx` phối tông mùa/thời tiết với ánh sáng theo giờ Việt Nam. `crops.tsx` dựng hình riêng cho bốn giống mùa bằng geometry gộp theo vật liệu.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
 - `src/modules/world/world-weather.controller.ts` trả lịch dự báo công khai. Đọc ô đất tính mưa tại thời điểm truy vấn. Khi thu hoạch, chăm sóc hoặc bón phân, transaction đối chiếu timestamp gốc của phiên cây trước khi ghi kết quả.
+- `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
 - `src/modules/shipper/` tạo và làm mới bảng đơn, kiểm tra xe đã sở hữu và đúng POI, chốt trừ hàng và cộng thưởng trong cùng transaction. Profile giữ uy tín nghề để mở VIP. Mỗi chuyến thành công cộng số điểm đó vào `Player.reputation` và giữ biên nhận trong PostgreSQL để replay cả khi cache hết hạn.
 - `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
@@ -105,8 +110,8 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
-
-`hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
+- `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
+- Điện thoại trong `/play` mở `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component

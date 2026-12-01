@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
 import { EVENT_QUEST_METRIC } from "@avoria/game-config";
+import { guildFarmXp } from "@avoria/domain";
+import { guildBenefits } from "../../guild/guild-benefits";
 import {
   FarmingRepository,
   FarmPlotEntity,
@@ -274,7 +276,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
   }) {
     return withAnalyticsTransaction(
       this.prisma,
-      async (tx: Prisma.TransactionClient | any) => {
+      async (tx) => {
         const home = await tx.home.findUnique({
           where: { playerId: params.playerId },
         });
@@ -308,11 +310,14 @@ export class PrismaFarmingRepository implements FarmingRepository {
           -params.energyCost,
           await this.energyCfg(),
         );
+        const benefits = await guildBenefits(tx, params.playerId, this.config);
+        const guildXpBonus = guildFarmXp(params.xpGained, benefits?.farmXpBonusBps ?? 0);
         const { player: updatedPlayer, reputationGained } = await grantXp(
           tx,
           params.playerId,
           params.xpGained,
           (await this.energyCfg()).needs,
+          guildXpBonus,
         );
 
         // Chỉ ô đang chín mới thu được: request thu hoạch thứ 2 song song bị từ chối
@@ -352,6 +357,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           currentXp: updatedPlayer.currentXp,
           reputation: updatedPlayer.reputation,
           reputationGained,
+          guildXpBonus,
         };
       },
     );

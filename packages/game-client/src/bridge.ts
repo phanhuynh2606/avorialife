@@ -127,6 +127,8 @@ export type GameCommand =
 export interface RemotePlayerView {
   playerId: string;
   username: string;
+  guildTag?: string | null;
+  guildBadge?: string | null;
   x: number;
   y: number;
   riding?: boolean;
