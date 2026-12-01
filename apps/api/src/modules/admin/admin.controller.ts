@@ -110,6 +110,12 @@ export class AdminController {
     return this.admin.configOverview();
   }
 
+  @Get("config/wiki-markdown")
+  @AdminAction("config.read")
+  public async configWikiMarkdown() {
+    return this.admin.configWikiMarkdown();
+  }
+
   @Get("config/:domain/versions")
   @AdminAction("config.read")
   public async versions(@Param("domain") domain: string) {

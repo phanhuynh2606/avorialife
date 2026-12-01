@@ -34,6 +34,8 @@ apps/web ──▶ game-client ──▶ game-config ──▶ (zod)
 ### `packages/game-config` — số liệu & nội dung game
 Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh sách nội dung (cây, vật nuôi, POI, NPC, xe, minigame…).
 - `config.ts`: `CONFIG_SCHEMAS` (zod theo domain), `CONFIG_DOMAINS`, `parseConfigPayload`. Domain trong đây được Admin publish/version vào bảng `config_versions`.
+- `patch-notes.ts`: diff config dùng chung cho preview, audit và nháp patch notes tiếng Việt. `guide-tables.ts`: cùng định nghĩa bảng cho `/huong-dan` và Markdown từ snapshot Published.
+- `crops.ts`: cấu hình cây trồng dùng để seed bản mặc định, export qua `index.ts`.
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
@@ -41,18 +43,15 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
+- `admin.ts`: schema Admin, gồm phản hồi publish config và xuất Markdown wiki. `ids.ts`: schema định danh dùng chung.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
-<<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
-=======
-`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
->>>>>>> p1-task-68-analytics
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -103,6 +102,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
+- `src/components/config/` chứa các editor domain và `ConfigEditorial` (sửa nháp patch notes, đăng qua Ops Announcement, tải Markdown wiki Published).
 - `/ops` ghép các tab lịch sự kiện, thông báo, bảo trì, từ cấm và thư hàng loạt từ `src/components/ops/`. Form lịch dùng giờ Việt Nam (UTC+7) và đổi sang ISO UTC để gọi Admin API.
 - `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
@@ -127,7 +127,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 | Việc | Chỗ đặt |
 |---|---|
-| Thêm/chỉnh con số gameplay | `packages/game-config/src/<domain>.ts` (+ schema trong `config.ts` nếu Admin chỉnh được) |
+| Thêm/chỉnh con số gameplay | `packages/game-config/src/<domain>.ts` (+ schema trong `config.ts` nếu Admin chỉnh được; bắt buộc cập nhật `patch-notes.ts` & `guide-tables.ts` trong cùng PR) |
 | Thêm loại dịch vụ/trạng thái/kiểu | Object hằng `as const` trong file config của thực thể đó, dùng qua tên |
 | Hành vi khác nhau theo thực thể (POI, xe, item) | Khai báo trường dữ liệu trên thực thể (`services`, `soldAt`…), **không** `if (code === "…")` |
 | Luật tính toán (thu hoạch, thưởng, ván cờ) | `packages/domain/src/<module>` + test `packages/domain/test/` |
@@ -174,6 +174,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `usePanelAction` | Nút gọi API có busy/lỗi/toast |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. |
+| `components/Hud.tsx` → Có gì mới | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở tab. |
 | `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và chó cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 

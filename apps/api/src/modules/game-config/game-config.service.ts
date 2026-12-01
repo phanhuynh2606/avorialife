@@ -243,6 +243,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     onPublished?: (
       tx: Prisma.TransactionClient,
       next: VersionedConfig<D>,
+      previous: VersionedConfig<D> | null,
     ) => Promise<void>,
   ): Promise<VersionedConfig<D>> {
     const data = await this.validate(domain, payload);
@@ -251,6 +252,12 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
         where: { domain },
         orderBy: { version: "desc" },
         select: { version: true },
+      });
+      // Đọc PostgreSQL trong transaction thay vì dùng cache cho diff và audit.
+      const previous = onPublished && await tx.configVersion.findFirst({
+        where: { domain, status: "PUBLISHED" },
+        orderBy: { version: "desc" },
+        select: { version: true, payload: true },
       });
       await tx.configVersion.updateMany({
         where: { domain, status: "PUBLISHED" },
@@ -266,7 +273,13 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
           publishedAt: new Date(),
         },
       });
-      await onPublished?.(tx, { version: created.version, data });
+      await onPublished?.(
+        tx,
+        { version: created.version, data },
+        previous
+          ? { version: previous.version, data: parseConfigPayload(domain, previous.payload) }
+          : null,
+      );
       return created;
     });
     const result = { version: row.version, data };

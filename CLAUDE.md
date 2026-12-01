@@ -23,3 +23,5 @@ If instructions conflict, stop and report the conflicting sources. Do not silent
 ## Mandatory Gameplay Documentation Rule
 
 Whenever introducing or modifying any gameplay mechanic (energy, crops, animals, formulas, recipes, timers, currencies, rules), you MUST update and synchronize Notion page `27 — Cẩm Nang Thế Giới & Cơ Chế Gameplay (Player Wiki & Web Guide)` as part of the Definition of Done before completing the task.
+
+Follow the ADR-026 exception in `AGENTS.md`: numeric-only changes published through Admin do not require manually editing Notion page 27.

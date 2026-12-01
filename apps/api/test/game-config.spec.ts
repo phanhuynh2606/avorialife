@@ -1,6 +1,25 @@
+import "reflect-metadata";
+import type { ExecutionContext } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { JwtService } from "@nestjs/jwt";
+import {
+  AdminPublishResponseSchema,
+  AdminWikiMarkdownSchema,
+  OpsAnnouncementWriteSchema,
+} from "@avoria/contracts";
+import type { PrismaClient } from "@avoria/database";
 import { describe, it, expect, vi } from "vitest";
 import { CONFIG_DOMAINS, DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { AdminController } from "../src/modules/admin/admin.controller";
+import { generateTotpSecret, totp } from "../src/modules/admin/admin-crypto";
+import { AdminOpsController } from "../src/modules/admin/admin-ops.controller";
+import { AdminOpsService } from "../src/modules/admin/admin-ops.service";
+import { AdminGuard, adminJwtSecret, type AdminPayload } from "../src/modules/admin/admin-rbac";
+import { AdminService } from "../src/modules/admin/admin.service";
+import type { AdminEventSchedulesService } from "../src/modules/admin/admin-event-schedules.service";
+import type { GiftcodeService } from "../src/modules/giftcode/giftcode.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
+import type { OpsStatusService } from "../src/modules/ops/ops-status.service";
 import { ShopService } from "../src/modules/shop/shop.service";
 
 // Bảng config_versions giả trong bộ nhớ, đủ cho seed/get/publish
@@ -204,5 +223,81 @@ describe("GameConfigService", () => {
     await expect(service.publish("crops", crops)).rejects.toThrow(
       /seed_wheat.code/,
     );
+  });
+});
+
+describe("Admin editorial workflow", () => {
+  it("returns the draft from the previous Published row and audits the edited announcement", async () => {
+    const { prisma, rows } = fakePrisma();
+    const db: PrismaClient = prisma;
+    const redis = fakeRedis();
+    const config = new GameConfigService(db, redis as unknown as ConstructorParameters<typeof GameConfigService>[1]);
+    await config.seedDefaults();
+    const current = { ...DEFAULT_GAMEPLAY_CONFIG.energy, HARVEST_COST: 4 };
+    await config.publish("energy", current);
+    // Redis đang có bản cũ, DB còn một nháp mới hơn. Không bản nào là mốc so sánh.
+    redis.store.set("config:published:energy", JSON.stringify({ version: 1, data: DEFAULT_GAMEPLAY_CONFIG.energy }));
+    rows.push({ domain: "energy", version: 3, status: "DRAFT", payload: current });
+
+    const totpSecret = generateTotpSecret();
+    const role = vi.fn<() => Promise<{ role: AdminPayload["role"]; disabled: boolean }>>();
+    const createAudit = vi.fn();
+    const createAnnouncement = vi.fn(async ({ data }: { data: object }) => ({ id: "announcement-1", ...data }));
+    prisma.adminUser = { findUniqueOrThrow: async () => ({ totpSecret }), findUnique: role };
+    prisma.auditLog = { create: createAudit };
+    prisma.announcement = { create: createAnnouncement };
+    const invalidate = vi.fn(async () => {});
+    const jwt = new JwtService();
+    const controller = new AdminController(new AdminService(db, config, {} as GiftcodeService, jwt));
+    const ops = new AdminOpsController(
+      {} as AdminEventSchedulesService,
+      new AdminOpsService(db, { invalidate } as unknown as OpsStatusService, config),
+    );
+    const me: AdminPayload = { sub: "admin-1", email: "admin@test.test", role: "OWNER", typ: "admin" };
+    const token = await jwt.signAsync(me, { secret: adminJwtSecret() });
+    const guard = new AdminGuard(jwt, new Reflector(), db);
+    const context = (handler: object) => ({
+      getHandler: () => handler,
+      switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: `Bearer ${token}` } }) }),
+    }) as ExecutionContext;
+
+    role.mockResolvedValue({ role: "OPERATOR", disabled: false });
+    await expect(guard.canActivate(context(controller.publish))).rejects.toMatchObject({ status: 403 });
+    role.mockResolvedValue({ role: "SUPPORT", disabled: false });
+    await expect(guard.canActivate(context(ops.createAnnouncement))).rejects.toMatchObject({ status: 403 });
+    role.mockResolvedValue({ role: "OWNER", disabled: false });
+    await expect(guard.canActivate(context(controller.publish))).resolves.toBe(true);
+    const published = AdminPublishResponseSchema.parse(await controller.publish(me, "energy", {
+      payload: { ...current, HARVEST_COST: 8 },
+      totp: totp(totpSecret),
+      reason: "Cân bằng mùa vụ",
+    }));
+    expect(published).toMatchObject({ version: 4, patchNotes: { previousVersion: 2 } });
+    expect(published.patchNotes.body).toContain("Thể lực khi thu hoạch: 4 → 8");
+    expect(createAudit).toHaveBeenCalledWith({ data: expect.objectContaining({
+      action: "config.publish", targetId: "energy@4", before: expect.objectContaining({ version: 2 }),
+    }) });
+    const wiki = AdminWikiMarkdownSchema.parse(await controller.configWikiMarkdown());
+    expect(wiki.configVersion).toContain("energy@4");
+    expect(wiki.markdown).toContain("−8 Thể lực");
+
+    await expect(guard.canActivate(context(ops.createAnnouncement))).resolves.toBe(true);
+    const edited = OpsAnnouncementWriteSchema.parse({
+      title: published.patchNotes.title,
+      body: "Từ hôm nay, thu hoạch tốn 8 Thể lực.",
+      enabled: true,
+      startsAt: "2026-11-25T10:00:00Z",
+      endsAt: "2026-11-26T10:00:00Z",
+      reason: "Thông báo đổi số thu hoạch",
+    });
+    await ops.createAnnouncement(me, edited);
+    expect(createAnnouncement).toHaveBeenCalledWith({ data: expect.objectContaining({
+      body: edited.body, createdBy: me.sub, enabled: true,
+    }) });
+    expect(createAudit).toHaveBeenCalledWith({ data: expect.objectContaining({
+      actorId: me.sub, action: "ops.announcement.create", targetId: "announcement-1",
+      reason: edited.reason, after: expect.objectContaining({ body: edited.body }),
+    }) });
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 });
