@@ -1,6 +1,6 @@
 "use client";
 
-import { CARE_CONFIG, CROPS_CONFIG, dryHarvestDue } from "@avoria/game-config";
+import { CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
@@ -20,6 +20,7 @@ export function remaining(due: string | null, offset: number, now: number) {
 
 interface PlotPanelProps {
   plot: FarmPlotView;
+  season?: SeasonCode;
   /** Toạ độ màn hình phía trên ô (cảnh 3D gửi qua openPlot) để đặt bảng ngay cạnh ô. */
   at: [number, number];
   items: FarmItem[];
@@ -36,7 +37,7 @@ interface PlotPanelProps {
   onError: (message: string) => void;
 }
 
-export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onChanged, onPatch, onWalk, onError }: PlotPanelProps) {
+export function PlotPanel({ plot, season, at, items, offset, visitUsername, onClose, onChanged, onPatch, onWalk, onError }: PlotPanelProps) {
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
@@ -91,6 +92,7 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
         </span>
         <div>
           <div className="gp-name">{crop?.name ?? "Chưa trồng gì"}</div>
+          {crop?.season && <span className="season-badge">Mùa {SEASON_NAMES[crop.season]}</span>}
           <div className={`gp-status s-${plot.status}`}>{status}</div>
         </div>
       </div>
@@ -134,13 +136,19 @@ export function PlotPanel({ plot, at, items, offset, visitUsername, onClose, onC
         <>
           <div className="gp-label">Chọn hạt để gieo</div>
           <div className="gp-seeds">
-            {seeds.map((item) => (
-              <button type="button" key={item.code} className="gp-seed" onClick={() => plant(item.code)} title={item.name}>
-                <span className="ic"><ItemIcon code={item.code} size={40} /></span>
-                <b>{item.quantity}</b>
-                <small>{CROPS_CONFIG[item.code]?.name ?? item.name}</small>
-              </button>
-            ))}
+            {seeds.map((item) => {
+              const cropSeason = CROPS_CONFIG[item.code]?.season;
+              const offSeason = !!season && !!cropSeason && cropSeason !== season;
+              return (
+                <button type="button" key={item.code} className="gp-seed" onClick={() => plant(item.code)}
+                  disabled={offSeason} title={offSeason ? "Chỉ gieo được đúng mùa" : item.name}>
+                  <span className="ic"><ItemIcon code={item.code} size={40} /></span>
+                  <b>{item.quantity}</b>
+                  <small>{CROPS_CONFIG[item.code]?.name ?? item.name}</small>
+                  {cropSeason && <span className="season-badge">Mùa {SEASON_NAMES[cropSeason]}</span>}
+                </button>
+              );
+            })}
           </div>
         </>
       ) : <div className="gp-empty">Túi chưa có hạt giống, ghé Chú Sáu ngoài ngõ mua nhé!</div>)}

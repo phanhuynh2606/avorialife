@@ -20,8 +20,8 @@ import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
 import { GarageShed } from "./garage-shed";
-import { INTERIORS, HANG_HANH, type VehicleCode } from "@avoria/game-config";
-import type { CharacterLook } from "@avoria/contracts";
+import { INTERIORS, HANG_HANH, WEATHER, type VehicleCode } from "@avoria/game-config";
+import type { CharacterLook, WorldWeather } from "@avoria/contracts";
 import {
   memo,
   useCallback,
@@ -48,6 +48,7 @@ import { initKtx2Loader } from "./gltf-ktx2";
 import { JobMarkers } from "./job-markers";
 import { HangHanhDistrict } from "./hanoi/hang-hanh/HangHanhDistrict";
 import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
+import { WeatherRain } from "./WeatherRain";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 
@@ -356,6 +357,7 @@ export const GameCanvas = memo(function GameCanvas({
   selfPlayerId,
   paused = false,
   topDown = false,
+  weather,
 }: {
   bridge: GameBridge;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
@@ -366,6 +368,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Góc nhìn từ trên cao (dùng cho /lab/city để quan sát toàn thành phố). */
   topDown?: boolean;
   forceWebGL?: boolean;
+  weather?: Pick<WorldWeather, "season" | "weather">;
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
@@ -461,7 +464,8 @@ export const GameCanvas = memo(function GameCanvas({
     return () => clearInterval(id);
   }, []);
 
-  const L = lightAt(hour);
+  const outdoorWeather = place === "interior" ? undefined : weather;
+  const L = lightAt(hour, outdoorWeather?.season, outdoorWeather?.weather.code);
   // độ tối làm tròn 0,02: ban ngày luôn 0 nên đèn/NPC/ao không vẽ lại; chạng vạng chỉ đổi theo bậc nhỏ
   const night = Math.round(L.night * 50) / 50;
   const Q = QUALITY[quality];
@@ -494,7 +498,8 @@ export const GameCanvas = memo(function GameCanvas({
         <>
           <color attach="background" args={[L.fog]} />
           <fog attach="fog" args={[L.fog, place === "city" ? 110 : 65, place === "city" ? 380 : 280]} />
-          <Sky sun={L.sun} night={L.night} />
+          <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
+          {outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
           <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
           <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} />
         </>

@@ -1546,6 +1546,54 @@ a {
 .hd2-clock.night {
   color: #c9d8ff;
 }
+
+.hd-weather {
+  position: relative;
+  align-self: flex-end;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+.hd-weather > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.82rem;
+}
+.hd-weather.is-heatwave > summary { background: #743219; color: #fff5e3; }
+.hd-weather > summary::-webkit-details-marker { display: none; }
+.hd-weather-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 2;
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(400px, 62dvh);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid #b8ccd5;
+  border-radius: 12px;
+  background: #f5fbfd;
+  color: #203a49;
+  box-shadow: 0 6px 18px #1e3c4d40;
+}
+.hd-weather-popup p { margin: 4px 0 8px; }
+.hd-weather-popup ul { list-style: none; margin: 6px 0 10px; padding: 0; }
+.hd-weather-popup li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.hd-weather-warning { color: #914012; font-weight: 700; }
+@media (max-width: 700px) {
+  .hd2-right:has(.hd-weather) { padding-top: 40px; }
+  .hd-weather > summary { padding-inline: 7px; font-size: 0.75rem; }
+}
+.season-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #f8e6bb;
+  color: #60431f;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.gp-seed:disabled { opacity: 0.55; cursor: not-allowed; }
 .hd2-clock-ic {
   width: 20px;
   height: 20px;

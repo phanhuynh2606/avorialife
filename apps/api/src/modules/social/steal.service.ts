@@ -7,12 +7,12 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import { resolvePlotStatus, resolveStoredPlotWeather } from "@avoria/domain";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   GameplayConfig,
   getGameDayStart,
   hashUnit,
-  isWithered,
   stealCap,
   HOUR_MS,
 } from "@avoria/game-config";
@@ -216,10 +216,11 @@ export class StealService {
       !plot?.cropKey ||
       !plot.plantedAt ||
       !plot.harvestDueAt ||
-      plot.status !== "GROWING" ||
-      plot.harvestDueAt > now ||
-      isWithered(plot.harvestDueAt, now, care)
+      plot.status !== "GROWING"
     )
+      throw new BadRequestException("Ô này chưa có nông sản chín");
+    const resolved = await resolveStoredPlotWeather(this.config, plot, now, care);
+    if (resolvePlotStatus(resolved.plot, now, care) !== "READY")
       throw new BadRequestException("Ô này chưa có nông sản chín");
     const [{ data: crops }, { data: market }] = await Promise.all([
       this.config.get("crops", plot.configVersion),
@@ -245,6 +246,7 @@ export class StealService {
             where: {
               id: plot.id,
               plantedAt: plot.plantedAt,
+              harvestDueAt: plot.harvestDueAt,
               stolenCount: plot.stolenCount,
             },
             data: { stolenCount: { increment: 1 } },

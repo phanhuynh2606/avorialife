@@ -7,21 +7,99 @@ import {
   ExpandPlotUseCase,
   FertilizePlotUseCase,
   GetHomePlotsUseCase,
-  BatchFarmUseCase,
   FarmingRepository,
   FarmPlotEntity,
   FarmingPlayerState,
 } from "../src/farming";
+import { BatchFarmUseCase } from "../src/farming/batch";
 import {
   CROPS_CONFIG,
   DEFAULT_GAMEPLAY_CONFIG,
   ENERGY_CONFIG,
+  CARE_CONFIG,
+  SEASONAL_CROPS,
+  WEATHER_CONFIG,
+  wateredHarvestDue,
   calculateXpGain,
   rollPlotIssues,
   testConfigReader,
 } from "@avoria/game-config";
 
 const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG);
+
+const weatherEpoch = Date.parse(WEATHER_CONFIG.epoch);
+const worldAt = (seconds: number) => new Date(weatherEpoch + seconds * 1000);
+const controlledWeather = (code: keyof typeof WEATHER_CONFIG.weights) => testConfigReader({
+  ...DEFAULT_GAMEPLAY_CONFIG,
+  weather: { ...WEATHER_CONFIG, weights: { SUNNY: 0, CLOUDY: 0, RAINY: 0, HEATWAVE: 0, [code]: 100 } },
+});
+
+describe("weather and seasonal farming", () => {
+  const input = { playerId: "p_123", plotIndex: 0 };
+
+  it.each(SEASONAL_CROPS.map((crop, index) => [crop, index] as const))(
+    "allows $season planting only in season, and harvesting after it ends",
+    async (crop, index) => {
+      const config = controlledWeather("SUNNY");
+      const { repo } = createMockFarmingRepo({ player: { level: 8 } });
+      const plant = new PlantCropUseCase(repo, config);
+      const plantInput = { ...input, cropKey: crop.code };
+      const tomorrow = worldAt((index + 1) * 604_800);
+      await expect(plant.execute(plantInput, tomorrow)).rejects.toThrow("Chưa đến mùa");
+      const { plot } = await plant.execute(plantInput, new Date(tomorrow.getTime() - 1000));
+      const result = await new HarvestCropUseCase(repo, config).execute(input, plot.harvestDueAt!);
+      expect(result.harvestedCrop.code).toBe(crop.productCode);
+    },
+  );
+
+  it("uses approved heat modifiers and allows the usual manual watering formula", async () => {
+    const config = controlledWeather("HEATWAVE");
+    const { repo } = createMockFarmingRepo({ player: { level: 8 } });
+    const growSeconds = CROPS_CONFIG.seed_corn!.growSeconds;
+    const planted = await new PlantCropUseCase(repo, config).execute({ ...input, cropKey: "seed_corn" }, worldAt(0));
+    const heatDue = worldAt(growSeconds * (0.35 + 0.65 * 1.4));
+    expect(planted.plot.harvestDueAt).toEqual(heatDue);
+    const plots = new GetHomePlotsUseCase(repo, config);
+    const drySeconds = growSeconds * 0.35;
+    expect((await plots.execute(input.playerId, worldAt(drySeconds - 1))).plots[0]?.hasWater).toBe(true);
+    expect((await plots.execute(input.playerId, worldAt(drySeconds))).plots[0]?.hasWater).toBe(false);
+    const { plot } = await new CarePlotUseCase(repo, config).execute({ ...input, action: "WATER" }, worldAt(drySeconds));
+    expect(plot.harvestDueAt).toEqual(worldAt(growSeconds));
+  });
+
+  it("slows dry growth when a heatwave arrives after the soil is already dry", async () => {
+    const { repo } = createMockFarmingRepo({ player: { level: 8 } });
+    const plantedSeconds = 15 * 3600 - 400;
+    const planted = await new PlantCropUseCase(repo, cfg).execute(
+      { ...input, cropKey: "seed_corn" }, worldAt(plantedSeconds),
+    );
+    expect(planted.plot.harvestDueAt).toEqual(worldAt(plantedSeconds + 708));
+    const watered = await new CarePlotUseCase(repo, cfg).execute(
+      { ...input, action: "WATER" }, worldAt(plantedSeconds + 350),
+    );
+    expect(watered.plot.harvestDueAt).toEqual(worldAt(plantedSeconds + 610));
+  });
+
+  it("applies an earlier rain window once without charging energy or writing during reads", async () => {
+    const { repo } = createMockFarmingRepo({ player: { level: 8 } });
+    const plantedAt = worldAt(20_400);
+    const { plot } = await new PlantCropUseCase(repo, cfg).execute({ ...input, cropKey: "seed_tomato" }, plantedAt);
+    const rawDue = plot.harvestDueAt!;
+    const rainAt = worldAt(21_600);
+    const expectedDue = wateredHarvestDue(rawDue, rainAt, CARE_CONFIG);
+    // Tomato matures after rain only if it was planted late enough for the dry penalty to remain.
+    const read = new GetHomePlotsUseCase(repo, cfg);
+    const harvest = vi.spyOn(repo, "harvestCrop");
+    const care = vi.spyOn(repo, "carePlot");
+    await expect(new CarePlotUseCase(repo, cfg).execute({ ...input, action: "WATER" }, rainAt)).rejects.toThrow("còn ẩm");
+    expect(care).not.toHaveBeenCalled();
+    const ready = await read.execute(input.playerId, expectedDue);
+    expect(ready.plots[0]).toMatchObject({ hasWater: true, status: "READY", harvestDueAt: expectedDue });
+    expect((await repo.getPlot(input.playerId, 0))?.plot).toMatchObject({ hasWater: false, harvestDueAt: rawDue });
+    await new HarvestCropUseCase(repo, cfg).execute(input, expectedDue);
+    expect(harvest.mock.calls[0]?.[0]).toMatchObject({ expectedDueAt: rawDue, expectedPlantedAt: plantedAt });
+  });
+});
 
 function createMockFarmingRepo(initialOverrides?: {
   player?: Partial<FarmingPlayerState>;
@@ -85,6 +163,7 @@ function createMockFarmingRepo(initialOverrides?: {
       plot.harvestDueAt = params.harvestDueAt;
       plot.status = "GROWING";
       plot.configVersion = params.configVersion;
+      plot.weatherVersion = params.weatherVersion;
       plot.hasWater = false;
       plot.hasBug = params.hasBug;
       plot.hasWeed = params.hasWeed;
@@ -166,6 +245,7 @@ function createMockFarmingRepo(initialOverrides?: {
       player.energy -= params.energyCost;
       plot.fertilized = true;
       plot.harvestDueAt = params.harvestDueAt;
+      plot.hasWater = params.hasWater;
       return { plot, remainingEnergy: player.energy };
     },
 

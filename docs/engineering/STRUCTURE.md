@@ -37,15 +37,20 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
+- `weather.ts`: mốc UTC+7, trọng số khung thời tiết, chu kỳ mùa, hệ số nắng gắt và số liệu bốn giống mùa. `crops.ts` ghép chúng vào danh mục cây dùng chung và giữ thuộc tính `season`.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
+- `weather.ts` định nghĩa phản hồi `GET /v1/world/weather` cho HUD và cảnh 3D.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
+- `weather.ts` tính mùa, khung thời tiết và dự báo từ timestamp. `farming/plot-weather.ts` áp dụng cùng phép tính tưới tay ở lần mưa đầu tiên chạm đất khô. `farming/batch.ts` dùng lại các use case trong `farming.ts`.
 
 ### `packages/database` — lưu trữ
+
+- Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.
 <<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
 =======
@@ -66,8 +71,10 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `livestockLayer.tsx` đặt đàn theo dữ liệu chuồng. Mỗi chuồng giữ animation cho tối đa ba con gần camera, các con còn lại gom theo loài bằng `InstancedMesh`. Kiểm tra đàn đủ 24 con tại `/lab/asset?m=herd`, thêm `&full=1` để so với cách vẽ riêng từng con.
 - `pond.tsx` vẽ mặt ao và mở bảng nuôi cá qua bridge. `PondFishSchool.tsx` vẽ đàn trong một batch sprite 2.5D. Kiểm tra ao đầy tại `/lab/asset?m=pond&fish=8&v=top`.
 - `index.ts`: API công khai của package.
+- `WeatherRain.tsx` dùng một instanced mesh cho mưa ngoài trời, tắt ở preset Thấp. `world.tsx` phối tông mùa/thời tiết với ánh sáng theo giờ Việt Nam. `crops.tsx` dựng hình riêng cho bốn giống mùa bằng geometry gộp theo vật liệu.
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
+- `src/modules/world/world-weather.controller.ts` trả lịch dự báo công khai. Đọc ô đất tính mưa tại thời điểm truy vấn. Khi thu hoạch, chăm sóc hoặc bón phân, transaction đối chiếu timestamp gốc của phiên cây trước khi ghi kết quả.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
 - `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
@@ -87,6 +94,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `notification.worker.ts` quét mỗi phút, đọc các lô từ `notification-candidates.ts`, ghi log in-app và gửi Web Push. Xem [runbook thông báo](../runbooks/notifications.md).
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
+
+`hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component

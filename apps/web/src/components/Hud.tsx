@@ -5,7 +5,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GiHouse } from "./icons";
-import type { ChatMessageEvent } from "@avoria/contracts";
+import { WeatherWidget } from "./play/WeatherWidget";
+import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
 import {
   CHAT_PROTOCOL_MAX_LENGTH,
   EMOTES,
@@ -133,6 +134,7 @@ function RoundBtn({
 
 export function Hud({
   profile,
+  weather,
   bridge,
   onInventory,
   onLogout,
@@ -164,6 +166,7 @@ export function Hud({
   onGuided,
 }: {
   profile: Profile;
+  weather?: WorldWeather;
   bridge: GameBridge;
   onInventory: () => void;
   onLogout: () => void;
@@ -440,6 +443,7 @@ export function Hud({
         }}
       >
         <section className="hd2-right">
+          {weather && <WeatherWidget weather={weather} />}
           <div className="hd2-sys">
             <span
               className={`hd2-clock num${isNight(clock) ? " night" : ""}`}

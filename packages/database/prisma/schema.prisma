@@ -386,6 +386,7 @@ model FarmPlot {
   fertilized    Boolean    @default(false) // đã bón phân vụ này (1 lần/vụ, PD-09)
   // Version config crops lúc gieo: thu hoạch dùng đúng số của lúc gieo dù Admin đã publish bản mới
   configVersion Int?       @map("config_version")
+  weatherVersion Int?      @map("weather_version")
   // Số đơn vị đã bị vặt trộm vụ này (PD-05); gieo mới thì về 0
   stolenCount   Int        @default(0) @map("stolen_count")
   updatedAt     DateTime   @updatedAt @map("updated_at")

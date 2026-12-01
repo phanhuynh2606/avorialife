@@ -12,11 +12,13 @@ import {
 } from "@avoria/contracts";
 import {
   CropConfig,
+  type SeasonCode,
   QuestEvent,
   QuestEvents,
   getGameDayStart,
   getShopMealsToday,
 } from "@avoria/game-config";
+import { isCropInSeason } from "@avoria/domain";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { RedisTokenService } from "../auth/services/redis-token.service";
@@ -44,6 +46,7 @@ export interface ShopOffer {
   endsAt?: string;
   perPlayerLimit?: number;
   isActive: boolean;
+  season?: SeasonCode;
 }
 
 // Suất bán đang mở: bật và nằm trong khung thời gian (offer sự kiện)
@@ -93,6 +96,7 @@ export class ShopService {
         unlockLevel: crop.unlockLevel,
         growSeconds: crop.growSeconds,
         harvestQuantity: crop.harvestQuantity,
+        season: crop.season,
         isActive: true,
       })),
       ...Object.values(care.fertilizers).map((f) => ({
@@ -109,13 +113,18 @@ export class ShopService {
         ...o,
         code: itemCode,
         type: itemType,
+        season: itemType === "SEED" ? crops[itemCode]?.season : undefined,
       })),
     ];
   }
 
   /** Suất đang mở; suất có giới hạn kèm số lượt người chơi đã mua để màn tiệm hiện "còn x/y". */
   public async getAvailableItems(playerId?: string, now = new Date()) {
-    const open = (await this.catalog()).filter((o) => isOpen(o, now));
+    const [catalog, { data: weather }] = await Promise.all([
+      this.catalog(),
+      this.config.get("weather"),
+    ]);
+    const open = catalog.filter((o) => isOpen(o, now) && isCropInSeason(o.season, now, weather));
     const limited = open.filter((o) => o.perPlayerLimit).map((o) => o.id);
     if (!playerId || !limited.length) return open;
     const rows = await this.prisma.shopOfferPurchase.findMany({
@@ -159,8 +168,17 @@ export class ShopService {
       "shop-buy",
       playerId,
       idempotencyKey,
-      (ledgerKey) =>
-        this.prisma.$transaction(async (tx: Tx) => {
+      async (ledgerKey) => {
+        if (
+          offer.season &&
+          !isCropInSeason(offer.season, now, (await this.config.get("weather")).data)
+        ) {
+          throw new BadRequestException({
+            message: "Hạt giống này chỉ bán đúng mùa",
+            code: "CROP_OFF_SEASON",
+          });
+        }
+        return this.prisma.$transaction(async (tx: Tx) => {
           const player = await lockPlayer(tx, playerId);
           if (player.level < offer.unlockLevel) {
             throw new BadRequestException(
@@ -216,7 +234,8 @@ export class ShopService {
             remainingGold: Number(wallet.gold),
             remainingGems: Number(wallet.gems),
           };
-        }),
+        });
+      },
     );
   }
 

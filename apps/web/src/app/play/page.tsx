@@ -22,6 +22,7 @@ import { JobTracker, jobAt } from "../../components/JobPanel";
 import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
 import { HomeSheet } from "../../components/play/HomeSheet";
 import { ChatReportSheet } from "../../components/play/ChatReportSheet";
+import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
@@ -82,6 +83,7 @@ export default function PlayPage() {
   const [npc, setNpc] = useState<"sau" | "tin" | null>(null);
   const [giftOpen, setGiftOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
+  const weather = useWorldWeather();
   const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
   const [toast, setToast] = useState<string | null>(null);
@@ -420,6 +422,7 @@ export default function PlayPage() {
       {canvasMountedRef.current && (
         <GameCanvas
           bridge={bridge}
+          weather={weather}
           initialQuality={initialSettings.quality}
           initialLimitFps={initialSettings.limitFps}
           place={place === "city" ? (interior ? "interior" : "city") : "farm"}
@@ -470,6 +473,7 @@ export default function PlayPage() {
       )}
       {profile && (
         <Hud
+          weather={weather}
           profile={profile}
           bridge={bridge}
           guide={unlockGuide ?? tutorialHudGuide ?? guide.hud}
@@ -532,7 +536,7 @@ export default function PlayPage() {
         </button>
       )}
       {place === "farm" && !visiting && farm && profile && (
-        <BatchBar plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
+        <BatchBar season={weather?.season} plots={farm.plots} level={profile.level} items={farm.items} offset={farm.offset} onPatch={patchPlots} onDone={() => void refreshAll().catch(() => undefined)} onToast={setToast} />
       )}
       {place === "farm" && !visiting && farm && profile && (
         <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
@@ -566,6 +570,7 @@ export default function PlayPage() {
       )}
       {npc && createPortal(
         <NpcShopPanel
+          season={weather?.season}
           key={npc}
           npc={npc}
           level={profile?.level ?? 1}
@@ -730,6 +735,7 @@ export default function PlayPage() {
       )}
       {selectedPlot !== null && (visiting?.plots ?? farm?.plots)?.find((p) => p.plotIndex === selectedPlot) && createPortal(
         <PlotPanel
+          season={weather?.season}
           onWalk={(clip, plotIndex, run) => walkThen(run, { clip, plotIndex })}
           key={`${visiting?.owner.username ?? "home"}-${selectedPlot}`}
           at={plotAt}

@@ -1,7 +1,9 @@
 "use client";
 
 // Thanh thao tác cả vườn (PD-21, mở ở cấp batchUnlockLevel): Thu hết / Chăm hết / Gieo hết, gọi POST v1/farming/batch.
-import { CARE_CONFIG, CROPS_CONFIG, dryHarvestDue } from "@avoria/game-config";
+import {
+  CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode,
+} from "@avoria/game-config";
 import type { FarmPlotView } from "@avoria/game-client/bridge";
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
@@ -25,6 +27,7 @@ const EMPTY: Partial<FarmPlotView> = {
 
 export function BatchBar({
   plots,
+  season,
   level,
   items,
   offset,
@@ -33,6 +36,7 @@ export function BatchBar({
   onToast,
 }: {
   plots: FarmPlotView[];
+  season?: SeasonCode;
   level: number;
   items: Item[];
   offset: number;
@@ -169,44 +173,50 @@ export function BatchBar({
               {seedMenu && (
                 <div className="bb-menu">
                   {seeds.length ? (
-                    seeds.map((s) => (
-                      <button
-                        type="button"
-                        key={s.code}
-                        className="gp-seed"
-                        title={s.name}
-                        onClick={() => {
-                          const now = new Date(Date.now() + offset);
-                          const patch: Partial<FarmPlotView> = {
-                            status: "GROWING",
-                            cropKey: s.code,
-                            plantedAt: now.toISOString(),
-                            hasWater: true,
-                            hasBug: false,
-                            hasWeed: false,
-                            fertilized: false,
-                            harvestDueAt: dryHarvestDue(
-                              now,
-                              CROPS_CONFIG[s.code]?.growSeconds ?? 60,
-                              CARE_CONFIG,
-                            ).toISOString(),
-                          };
-                          run(
-                            "PLANT",
-                            empty.slice(0, s.quantity),
-                            patch,
-                            "Đã gieo",
-                            s.code,
-                          );
-                        }}
-                      >
-                        <span className="ic">
-                          <ItemIcon code={s.code} size={36} />
-                        </span>
-                        <b>{s.quantity}</b>
-                        <small>{CROPS_CONFIG[s.code]?.name ?? s.name}</small>
-                      </button>
-                    ))
+                    seeds.map((s) => {
+                      const cropSeason = CROPS_CONFIG[s.code]?.season;
+                      const offSeason = !!season && !!cropSeason && cropSeason !== season;
+                      return (
+                        <button
+                          type="button"
+                          key={s.code}
+                          className="gp-seed"
+                          title={offSeason ? "Chỉ gieo được đúng mùa" : s.name}
+                          disabled={offSeason}
+                          onClick={() => {
+                            const now = new Date(Date.now() + offset);
+                            const patch: Partial<FarmPlotView> = {
+                              status: "GROWING",
+                              cropKey: s.code,
+                              plantedAt: now.toISOString(),
+                              hasWater: true,
+                              hasBug: false,
+                              hasWeed: false,
+                              fertilized: false,
+                              harvestDueAt: dryHarvestDue(
+                                now,
+                                CROPS_CONFIG[s.code]?.growSeconds ?? 60,
+                                CARE_CONFIG,
+                              ).toISOString(),
+                            };
+                            run(
+                              "PLANT",
+                              empty.slice(0, s.quantity),
+                              patch,
+                              "Đã gieo",
+                              s.code,
+                            );
+                          }}
+                        >
+                          <span className="ic">
+                            <ItemIcon code={s.code} size={36} />
+                          </span>
+                          <b>{s.quantity}</b>
+                          <small>{CROPS_CONFIG[s.code]?.name ?? s.name}</small>
+                          {cropSeason && <span className="season-badge">Mùa {SEASON_NAMES[cropSeason]}</span>}
+                        </button>
+                      );
+                    })
                   ) : (
                     <div className="gp-empty" style={{ gridColumn: "1 / -1" }}>Túi chưa có hạt giống, ghé Chú Sáu mua nhé!</div>
                   )}
