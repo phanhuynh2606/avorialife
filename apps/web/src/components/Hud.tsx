@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
-import { OPS_STATUS, OpsStatusSchema, type ChatMessageEvent, type OpsStatus, type WorldWeather } from "@avoria/contracts";
+import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
 import {
   CHAT_PROTOCOL_MAX_LENGTH,
   EMOTES,
@@ -21,7 +21,6 @@ import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { NotificationSettings } from "./notifications/NotificationSettings";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
-import { api } from "../lib/api";
 import { LATEST_NEWS, WHATS_NEW, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 import { FPS_LIMITS } from "@avoria/game-client/bridge";
 
@@ -761,28 +760,8 @@ export function Hud({
 }
 
 function WhatsNew() {
-  const [announcements, setAnnouncements] = useState<OpsStatus["announcements"]>([]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api(OPS_STATUS, { signal: controller.signal })
-      .then((result) => {
-        if (!controller.signal.aborted) {
-          setAnnouncements(OpsStatusSchema.parse(result).announcements);
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-
   return (
     <div className="set-news">
-      {announcements.map(({ id, title, body }) => (
-        <section key={id}>
-          <b className="gpn-label">{title}</b>
-          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{body}</p>
-        </section>
-      ))}
       {WHATS_NEW.map((n) => (
         <section key={n.version}>
           <b className="gpn-label">{n.date}</b>

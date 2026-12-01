@@ -207,7 +207,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `usePanelAction` | Nút gọi API có busy/lỗi và callback kết quả tùy chọn để hiện thông báo từ biên nhận |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. |
-| `components/Hud.tsx` → Có gì mới | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở tab. |
+| `components/notifications/NotificationFeedPanel.tsx` | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở bảng bằng nút chuông. |
+| `components/Hud.tsx` → Có gì mới | Hiển thị nhật ký cập nhật từ `lib/settings.ts`. |
 | `usePlayProfile` (`hooks/use-play-profile.ts`) | Khôi phục phiên và đồng bộ hồ sơ, ví, xe, nhà và thú cưng cho `/play` |
 | `ItemIcon`, `icons.tsx`, `svgIcons.tsx` | Icon đồ vật/HUD |
 
