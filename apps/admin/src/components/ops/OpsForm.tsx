@@ -100,8 +100,10 @@ export function ListFeedback({ state }: ListFeedbackProps) {
   );
 }
 
-export const formLayout = "grid gap-4 rounded-xl border bg-card p-4";
+export const formLayout =
+  "grid gap-4 rounded-xl border border-border bg-card p-5 shadow-card";
 export const fieldGrid = "grid gap-3 md:grid-cols-2";
-export const listLayout = "divide-y rounded-xl border bg-card";
+export const listLayout =
+  "divide-y divide-border/70 rounded-xl border border-border bg-card shadow-card overflow-hidden";
 export const listRow =
-  "flex flex-wrap items-center justify-between gap-3 px-4 py-3";
+  "flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted/30 transition-colors";

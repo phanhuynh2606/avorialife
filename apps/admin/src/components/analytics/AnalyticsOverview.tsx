@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AdminAnalyticsOverview } from "@avoria/contracts";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { getAdminAnalytics } from "../../lib/admin-api";
 import {
   Button,
@@ -9,12 +10,16 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
+  CardTitle,
+  PageHeader,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  Tabs,
 } from "../ui";
 
 const PERIODS = [7, 30, 90] as const;
@@ -29,7 +34,8 @@ const rateText = (value: number | null) =>
 
 function Warning({ children }: { children: string }) {
   return (
-    <span className="inline-flex w-fit rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950">
+    <span className="inline-flex w-fit items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+      <AlertTriangle className="h-3 w-3 shrink-0" />
       {children}
     </span>
   );
@@ -48,10 +54,11 @@ export function AnalyticsOverview() {
         if (active) setResult(data);
       })
       .catch((reason: unknown) => {
-        if (active)
+        if (active) {
           setError(
             reason instanceof Error ? reason.message : "Lỗi khi tải chỉ số.",
           );
+        }
       });
     return () => {
       active = false;
@@ -60,45 +67,29 @@ export function AnalyticsOverview() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Phân tích trò chơi
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Chỉ tính các ngày đã kết thúc theo giờ Việt Nam. Kinh tế dùng 7 ngày
-            gần nhất.
-          </p>
-        </div>
-        <div
-          className="flex gap-1"
-          role="group"
-          aria-label="Khoảng thời gian báo cáo"
-        >
-          {PERIODS.map((period) => (
-            <Button
-              key={period}
-              size="sm"
-              variant={days === period ? "default" : "outline"}
-              aria-pressed={days === period}
-              onClick={() => {
-                if (days === period) return;
-                setResult(null);
-                setError(null);
-                setDays(period);
-              }}
-            >
-              {period} ngày
-            </Button>
-          ))}
-        </div>
-      </header>
+      <PageHeader
+        title="Phân tích trò chơi"
+        description="Chỉ tính các ngày đã kết thúc theo giờ Việt Nam (UTC+7). Dòng tiền kinh tế sử dụng cửa sổ 7 ngày gần nhất."
+      >
+        <Tabs
+          items={PERIODS.map((p) => ({ id: String(p), label: `${p} ngày` }))}
+          activeId={String(days)}
+          onChange={(id) => {
+            const next = Number(id);
+            if (next === days) return;
+            setResult(null);
+            setError(null);
+            setDays(next);
+          }}
+        />
+      </PageHeader>
+
       {error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-lg border p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-400"
         >
-          <p>{error}</p>
+          <span>{error}</span>
           <Button
             size="sm"
             variant="outline"
@@ -107,15 +98,28 @@ export function AnalyticsOverview() {
               setAttempt(attempt + 1);
             }}
           >
+            <RefreshCw className="h-3.5 w-3.5" />
             Thử lại
           </Button>
         </div>
       ) : result ? (
         <AnalyticsMetrics data={result} />
       ) : (
-        <p className="text-sm text-muted-foreground" role="status">
-          Đang tải chỉ số…
-        </p>
+        <div className="grid gap-5 xl:grid-cols-2" role="status" aria-label="Đang tải chỉ số">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-3.5 w-64 mt-1.5" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-3/4" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -127,38 +131,48 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
     <div className="grid gap-5 xl:grid-cols-2">
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Hoàn thành tân thủ</h2>
+          <CardTitle>Hoàn thành tân thủ (FTUE)</CardTitle>
           <CardDescription>
             Tỷ lệ trên số người đã nhận thưởng bước 1 trong kỳ.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {data.ftue.map((step) => (
-            <div key={step.step} className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>
-                  {step.step}. {step.label}
-                </span>
-                <span className="tabular-nums">
-                  {integer.format(step.count)} · {rateText(step.rate)}
-                </span>
+          {data.ftue.map((step) => {
+            const pct = step.rate !== null ? Math.min(100, step.rate * 100) : 0;
+            return (
+              <div key={step.step} className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-foreground">
+                    <span className="font-mono text-xs text-muted-foreground mr-1.5">
+                      {String(step.step).padStart(2, "0")}
+                    </span>
+                    {step.label}
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    <strong className="text-foreground">
+                      {integer.format(step.count)}
+                    </strong>{" "}
+                    · {rateText(step.rate)}
+                  </span>
+                </div>
+                {step.rate !== null && (
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      style={{ width: `${pct}%` }}
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                    />
+                  </div>
+                )}
+                {step.warning && <Warning>Bước cuối dưới 70%</Warning>}
               </div>
-              {step.rate !== null && (
-                <progress
-                  className="block h-2 w-full accent-emerald-700"
-                  value={step.rate}
-                  max={1}
-                  aria-label={step.label}
-                />
-              )}
-              {step.warning && <Warning>Bước cuối dưới 70%</Warning>}
-            </div>
-          ))}
+            );
+          })}
         </CardContent>
       </Card>
+
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Người chơi quay lại</h2>
+          <CardTitle>Người chơi quay lại (Retention)</CardTitle>
           <CardDescription>
             Mỗi mốc tính trên các nhóm đã có đủ ngày quan sát kể từ phiên đầu
             tiên ghi nhận.
@@ -169,20 +183,21 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Mốc</TableHead>
-                <TableHead>Quay lại / đủ ngày</TableHead>
+                <TableHead>Quay lại / Đủ ngày</TableHead>
                 <TableHead>Tỷ lệ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.retention.map((item) => (
                 <TableRow key={item.day}>
-                  <TableCell className="font-medium">D{item.day}</TableCell>
-                  <TableCell className="tabular-nums">
-                    {integer.format(item.count)} /{" "}
-                    {integer.format(item.eligible)}
+                  <TableCell className="font-mono font-semibold text-foreground">
+                    D{item.day}
+                  </TableCell>
+                  <TableCell className="tabular-nums font-mono text-xs text-muted-foreground">
+                    {integer.format(item.count)} / {integer.format(item.eligible)}
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold tabular-nums">
                       {rateText(item.rate)}
                       {item.warning && (
                         <Warning>
@@ -197,9 +212,10 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
           </Table>
         </CardContent>
       </Card>
+
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Tiến độ lên cấp</h2>
+          <CardTitle>Tiến độ lên cấp</CardTitle>
           <CardDescription>
             Thời gian trung vị từ cấp trước theo đồng hồ thực, gồm cả thời gian
             offline.
@@ -207,7 +223,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
         </CardHeader>
         <CardContent>
           {data.levels.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               Chưa ghi nhận lượt lên cấp trong kỳ.
             </p>
           ) : (
@@ -222,12 +238,14 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
               <TableBody>
                 {data.levels.map((level) => (
                   <TableRow key={level.level}>
-                    <TableCell>{level.level}</TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="font-mono font-semibold text-primary">
+                      Lv {level.level}
+                    </TableCell>
+                    <TableCell className="tabular-nums font-mono">
                       {integer.format(level.reached)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
                         {level.medianSeconds === null
                           ? "Chưa đủ dữ liệu"
                           : `${decimal.format(level.medianSeconds / 60)} phút`}
@@ -243,52 +261,56 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
           )}
         </CardContent>
       </Card>
+
       <Card>
         <CardHeader>
-          <h2 className="text-lg font-semibold">Nhiệm vụ ngày</h2>
+          <CardTitle>Nhiệm vụ ngày</CardTitle>
           <CardDescription>
             Tỷ lệ ngày hoạt động mà người chơi hoàn thành đủ 4 nhiệm vụ.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-2xl font-semibold tabular-nums">
-            {rateText(data.daily.rate)}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {integer.format(data.daily.count)} /{" "}
-            {integer.format(data.daily.activePlayerDays)} lượt người chơi theo
-            ngày
-          </p>
-          {data.daily.warning && <Warning>Dưới 40%</Warning>}
+        <CardContent className="space-y-3">
+          <div className="rounded-xl border border-border/80 bg-muted/40 p-5 space-y-2">
+            <p className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+              {rateText(data.daily.rate)}
+            </p>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {integer.format(data.daily.count)} /{" "}
+              {integer.format(data.daily.activePlayerDays)} lượt người chơi theo
+              ngày
+            </p>
+            {data.daily.warning && <Warning>Dưới 40%</Warning>}
+          </div>
         </CardContent>
       </Card>
+
       <Card className="xl:col-span-2">
         <CardHeader>
-          <h2 className="text-lg font-semibold">Dòng Xu trong 7 ngày</h2>
+          <CardTitle>Dòng Xu trong 7 ngày</CardTitle>
           <CardDescription>
-            Tổng theo lý do trong sổ cái, sau khi loại chuyển Xu giữa người
-            chơi.
+            Tổng theo lý do trong sổ cái, sau khi loại trừ giao dịch chuyển Xu
+            giữa người chơi.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-sm text-muted-foreground">Xu sinh</dt>
-              <dd className="text-xl font-semibold tabular-nums">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-border/80 bg-muted/40 p-4">
+              <dt className="text-xs text-muted-foreground">Xu sinh (Faucet)</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {integer.format(BigInt(economy.faucet))}
               </dd>
             </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Xu tiêu</dt>
-              <dd className="text-xl font-semibold tabular-nums">
+            <div className="rounded-lg border border-border/80 bg-muted/40 p-4">
+              <dt className="text-xs text-muted-foreground">Xu tiêu (Sink)</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {integer.format(BigInt(economy.sink))}
               </dd>
             </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">
-                Xu sinh / Xu tiêu
+            <div className="rounded-lg border border-border/80 bg-muted/40 p-4 space-y-1.5">
+              <dt className="text-xs text-muted-foreground">
+                Tỷ số Xu sinh / Xu tiêu
               </dt>
-              <dd className="text-xl font-semibold tabular-nums">
+              <dd className="text-2xl font-bold tabular-nums text-foreground">
                 {economy.ratio === null
                   ? "Chưa có Xu tiêu"
                   : decimal.format(economy.ratio)}
@@ -296,6 +318,7 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
               {economy.warning && <Warning>Vượt ngưỡng 1,3</Warning>}
             </div>
           </dl>
+
           {economy.reasons.length > 0 && (
             <Table>
               <TableHeader>
@@ -308,11 +331,13 @@ function AnalyticsMetrics({ data }: { data: AdminAnalyticsOverview }) {
               <TableBody>
                 {economy.reasons.map((row) => (
                   <TableRow key={row.reason}>
-                    <TableCell>{row.reason}</TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="font-mono text-xs font-medium">
+                      {row.reason}
+                    </TableCell>
+                    <TableCell className="tabular-nums font-mono text-emerald-600 dark:text-emerald-400">
                       {integer.format(BigInt(row.faucet))}
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="tabular-nums font-mono text-rose-600 dark:text-rose-400">
                       {integer.format(BigInt(row.sink))}
                     </TableCell>
                   </TableRow>

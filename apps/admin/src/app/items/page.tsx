@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
+import { Edit3, Save, ShoppingBag } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Input,
   PageHeader,
   SortableTableHead,
@@ -17,16 +22,19 @@ import {
   Tabs,
   useTableSort,
 } from "../../components/ui";
-import { ShoppingBag, Edit3, Save } from "lucide-react";
+import { cn } from "../../lib/utils";
 
 export default function ItemsShopPage() {
   const { shops, updateShopOfferPrice } = useAdminStore();
-  const [activeShopKey, setActiveShopKey] = useState<keyof typeof shops>("seed");
+  const [activeShopKey, setActiveShopKey] =
+    useState<keyof typeof shops>("seed");
   const [selectedOfferId, setSelectedOfferId] = useState<string>("seed_tomato");
   const [editingPrice, setEditingPrice] = useState<number | null>(null);
 
   const currentShop = shops[activeShopKey];
-  const selectedOffer = currentShop.offers.find((o) => o.id === selectedOfferId) || currentShop.offers[0];
+  const selectedOffer =
+    currentShop.offers.find((o) => o.id === selectedOfferId) ||
+    currentShop.offers[0];
 
   const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
     "name" | "category" | "level" | "price"
@@ -46,197 +54,243 @@ export default function ItemsShopPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        {/* Header & Tabs */}
+      <div className="space-y-6">
         <PageHeader
-          title="Vật phẩm & Cửa hàng (Shop & Catalog)"
+          title="Vật phẩm & Cửa hàng"
           description="Cấu hình niêm yết giá bán Xu/Lượng (gems), cấp độ mở khóa và điều kiện mua bán tại các NPC Shop."
         >
           <Tabs
             items={[
-              { id: "seed", label: "Cửa hàng hạt giống" },
+              { id: "seed", label: "Hạt giống" },
               { id: "feed", label: "Vật tư & Thức ăn" },
               { id: "general", label: "Tiệm tạp hóa" },
-              { id: "fashion", label: "Shop thời trang" },
+              { id: "fashion", label: "Thời trang" },
             ]}
             activeId={activeShopKey}
             onChange={(id) => {
-              setActiveShopKey(id as any);
+              setActiveShopKey(id as keyof typeof shops);
               setEditingPrice(null);
             }}
           />
         </PageHeader>
 
-        {/* 2-Column Layout */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "20px", alignItems: "flex-start" }}>
-          {/* Left: Offers Table */}
-          <section
-            style={{
-              flex: "2 1 600px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: "16px 20px", borderBottom: "1px solid #E3E6E1", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Bảng vật phẩm */}
+          <Card className="lg:col-span-8 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-4">
               <div>
-                <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>{currentShop.name}</h2>
-                <div style={{ fontSize: "12px", color: "#59615A", marginTop: "2px" }}>Bản nháp SHOP_CONFIG đang chỉnh sửa</div>
+                <CardTitle>{currentShop.name}</CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Bản nháp SHOP_CONFIG đang chỉnh sửa
+                </p>
               </div>
-              <span style={{ fontSize: "12px", backgroundColor: "#E5F1EA", color: "#14502F", padding: "3px 8px", borderRadius: "4px", fontWeight: 600 }}>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 {currentShop.offers.length} mặt hàng
               </span>
-            </div>
+            </CardHeader>
 
-            <div className="overflow-x-auto">
-              <Table className="text-[13px]">
-                <TableHeader>
-                  <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
-                    <SortableTableHead sortKey="name" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("name")} className="px-4 h-10">Vật phẩm</SortableTableHead>
-                    <SortableTableHead sortKey="category" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("category")} className="px-4 h-10">Phân loại</SortableTableHead>
-                    <SortableTableHead sortKey="level" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("level")} className="px-4 h-10">Cấp mở</SortableTableHead>
-                    <SortableTableHead sortKey="price" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("price")} className="px-4 h-10">Giá bán (Xu)</SortableTableHead>
-                    <TableHead className="px-4 h-10">Trạng thái</TableHead>
-                    <TableHead className="px-4 h-10 text-right">Thao tác</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedOffers.map((o) => {
-                    const isSelected = o.id === selectedOffer?.id;
-                    const isEditing = editingPrice !== null && isSelected;
+            <Table className="text-[13px]">
+              <TableHeader>
+                <TableRow>
+                  <SortableTableHead
+                    sortKey="name"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("name")}
+                  >
+                    Vật phẩm
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="category"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("category")}
+                  >
+                    Phân loại
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="level"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("level")}
+                  >
+                    Cấp mở
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="price"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("price")}
+                  >
+                    Giá bán (Xu)
+                  </SortableTableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedOffers.map((o) => {
+                  const isSelected = o.id === selectedOffer?.id;
+                  const isEditing = editingPrice !== null && isSelected;
 
-                    return (
-                      <TableRow
-                        key={o.id}
-                        onClick={() => setSelectedOfferId(o.id)}
-                        className={isSelected ? "bg-[#F0F6F2] hover:bg-[#F0F6F2] cursor-pointer" : "cursor-pointer"}
-                      >
-                        <TableCell className="px-4 py-3">
-                          <div style={{ fontWeight: 600, color: "#161A17" }}>{o.name}</div>
-                          <div style={{ fontSize: "11px", fontFamily: "'JetBrains Mono', monospace", color: "#8A9A8F" }}>{o.id}</div>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-[#59615A]">{o.category}</TableCell>
-                        <TableCell className="px-4 py-3">
-                          <span style={{ fontSize: "12px", fontWeight: 600, color: "#1E6B47" }}>Lv {o.requiredLevel}</span>
-                        </TableCell>
-                        <TableCell className="px-4 py-3">
-                          {isEditing ? (
-                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              <Input
-                                type="number"
-                                value={editingPrice}
-                                onChange={(e) => setEditingPrice(Number(e.target.value))}
-                                className="w-20 h-[30px] border-[#1E6B47] px-1.5 text-[13px] font-bold"
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => handleSavePrice(o.id)}
-                                className="h-[30px] px-2 text-[11px]"
-                              >
-                                Lưu
-                              </Button>
-                            </div>
-                          ) : (
-                            <div style={{ fontWeight: 700, color: "#14502F" }}>
-                              {o.priceXu.toLocaleString()} Xu
-                              {o.priceRuby && <span style={{ color: "#0D6EFD", marginLeft: "6px" }}>/ {o.priceRuby} Lượng</span>}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <span style={{ fontSize: "11px", fontWeight: 600, padding: "2px 8px", borderRadius: "999px", backgroundColor: "#E5F1EA", color: "#14502F" }}>
-                            Đang bán
-                          </span>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs gap-1"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedOfferId(o.id);
-                              setEditingPrice(o.priceXu);
-                            }}
+                  return (
+                    <TableRow
+                      key={o.id}
+                      onClick={() => setSelectedOfferId(o.id)}
+                      className={cn(
+                        "cursor-pointer",
+                        isSelected && "bg-primary/10 hover:bg-primary/15",
+                      )}
+                    >
+                      <TableCell>
+                        <div className="font-semibold text-foreground">
+                          {o.name}
+                        </div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                          {o.id}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {o.category}
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-mono text-xs font-semibold text-primary tabular-nums">
+                          Lv {o.requiredLevel}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {isEditing ? (
+                          <div
+                            className="flex items-center gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            <Edit3 className="w-3 h-3" />
-                            Đổi giá
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </section>
+                            <Input
+                              type="number"
+                              value={editingPrice}
+                              onChange={(e) =>
+                                setEditingPrice(Number(e.target.value))
+                              }
+                              className="w-24 h-8 font-mono text-xs font-bold tabular-nums"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => handleSavePrice(o.id)}
+                              className="h-8 px-2.5 text-xs"
+                            >
+                              Lưu
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="font-mono font-semibold tabular-nums text-foreground">
+                            {o.priceXu.toLocaleString()} Xu
+                            {o.priceRuby && (
+                              <span className="ml-1.5 text-sky-600 dark:text-sky-400">
+                                / {o.priceRuby} Lượng
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Đang bán
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedOfferId(o.id);
+                            setEditingPrice(o.priceXu);
+                          }}
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          Đổi giá
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Card>
 
-          {/* Right: Item Detail Panel */}
+          {/* Chi tiết mặt hàng */}
           {selectedOffer && (
-            <section
-              style={{
-                flex: "1 1 320px",
-                minWidth: 0,
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "24px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "18px",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "48px", height: "48px", borderRadius: "10px", backgroundColor: "#E5F1EA", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "22px" }}>
-                  <ShoppingBag width={24} height={24} color="#14502F" />
+            <Card className="lg:col-span-4">
+              <CardContent className="p-5 space-y-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-foreground truncate">
+                      {selectedOffer.name}
+                    </h3>
+                    <div className="font-mono text-xs text-muted-foreground truncate">
+                      {selectedOffer.id}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>{selectedOffer.name}</h3>
-                  <div style={{ fontSize: "12px", fontFamily: "'JetBrains Mono', monospace", color: "#59615A" }}>{selectedOffer.id}</div>
-                </div>
-              </div>
 
-              <div style={{ backgroundColor: "#F6F7F5", borderRadius: "8px", padding: "14px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "13px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#59615A" }}>Cửa hàng niêm yết:</span>
-                  <span style={{ fontWeight: 600 }}>{currentShop.name}</span>
+                <div className="rounded-xl border border-border/80 bg-muted/35 p-4 space-y-2.5 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Cửa hàng niêm yết
+                    </span>
+                    <span className="font-semibold text-foreground text-right">
+                      {currentShop.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Giá niêm yết hiện tại
+                    </span>
+                    <span className="font-mono font-bold text-primary tabular-nums">
+                      {selectedOffer.priceXu.toLocaleString()} Xu
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Yêu cầu cấp độ
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      Cấp {selectedOffer.requiredLevel}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Tồn kho</span>
+                    <span className="font-semibold text-foreground">
+                      Vô hạn (NPC Shop)
+                    </span>
+                  </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#59615A" }}>Giá niêm yết hiện tại:</span>
-                  <span style={{ fontWeight: 700, color: "#14502F" }}>{selectedOffer.priceXu.toLocaleString()} Xu</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#59615A" }}>Yêu cầu cấp độ:</span>
-                  <span style={{ fontWeight: 600 }}>Cấp {selectedOffer.requiredLevel}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#59615A" }}>Tồn kho:</span>
-                  <span style={{ fontWeight: 600 }}>Vô hạn (NPC Shop)</span>
-                </div>
-              </div>
 
-              <div>
-                <div style={{ fontSize: "12px", fontWeight: 600, color: "#59615A", textTransform: "uppercase", marginBottom: "6px" }}>
-                  Ghi chú cân bằng kinh tế:
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Ghi chú cân bằng kinh tế
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-muted/25 p-3 text-xs leading-relaxed text-foreground/90">
+                    {selectedOffer.note}
+                  </div>
                 </div>
-                <div style={{ fontSize: "13px", color: "#161A17", lineHeight: "1.5", backgroundColor: "#FAFAF9", padding: "12px", borderRadius: "6px", border: "1px solid #EEF1EC" }}>
-                  {selectedOffer.note}
-                </div>
-              </div>
 
-              <Button
-                type="button"
-                onClick={() => setEditingPrice(selectedOffer.priceXu)}
-                className="mt-auto"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Lưu vào bản nháp SHOP_CONFIG
-              </Button>
-            </section>
+                <Button
+                  type="button"
+                  onClick={() => setEditingPrice(selectedOffer.priceXu)}
+                  className="w-full"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Sửa giá trong bản nháp SHOP_CONFIG
+                </Button>
+              </CardContent>
+            </Card>
           )}
         </div>
       </div>

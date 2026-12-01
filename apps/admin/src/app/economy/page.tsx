@@ -1,12 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   Input,
   Label,
+  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -22,12 +35,12 @@ import {
   Textarea,
   useTableSort,
 } from "../../components/ui";
+import { cn } from "../../lib/utils";
 
 export default function EconomyPage() {
   const { ledger, players, addAdminAdjust, prepareAdminAdjust, loadLedger } =
     useAdminStore();
 
-  // Search & Filters for Ledger
   const [currencyFilter, setCurrencyFilter] = useState<"All" | "Xu" | "Ruby">(
     "All",
   );
@@ -45,6 +58,13 @@ export default function EconomyPage() {
   const [step, setStep] = useState<"form" | "confirm" | "done">("form");
   const [lastCreatedTxId, setLastCreatedTxId] = useState<string>("");
   const [validationError, setValidationError] = useState<string>("");
+
+  // Nhận ?playerId= khi điều hướng từ hồ sơ người chơi
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const pid = new URLSearchParams(window.location.search).get("playerId");
+    if (pid) setSelectedPlayerId(pid);
+  }, []);
 
   const targetPlayer =
     players.find((p) => p.id === selectedPlayerId) || players[0];
@@ -75,8 +95,7 @@ export default function EconomyPage() {
     time: (tx) => tx.time,
   });
 
-  // Ledger thật theo từng người chơi đang chọn
-  React.useEffect(() => {
+  useEffect(() => {
     if (targetPlayer) loadLedger(targetPlayer.id).catch(() => undefined);
   }, [targetPlayer?.id, loadLedger]);
 
@@ -90,7 +109,6 @@ export default function EconomyPage() {
       setValidationError("Số lượng điều chỉnh phải lớn hơn 0.");
       return;
     }
-    // Bước 1 gọi server: nhận bản xem trước + token xác nhận
     if (!targetPlayer) return;
     if (
       await prepareAdminAdjust(
@@ -98,8 +116,9 @@ export default function EconomyPage() {
         delta,
         `[${reasonCategory}] ${reasonNote}`,
       )
-    )
+    ) {
       setStep("confirm");
+    }
   };
 
   const handleCommitAdjust = async () => {
@@ -123,69 +142,36 @@ export default function EconomyPage() {
     setValidationError("");
   };
 
+  const steps = [
+    { id: "form", label: "1. Nhập thông tin" },
+    { id: "confirm", label: "2. Xem lại" },
+    { id: "done", label: "3. Hoàn tất" },
+  ] as const;
+
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: "26px",
-              fontWeight: 700,
-              letterSpacing: "-0.01em",
-            }}
-          >
-            Ví, Ledger &amp; Điều chỉnh
-          </h1>
-          <p style={{ margin: "6px 0 0", color: "#59615A", fontSize: "14px" }}>
-            Sổ cái giao dịch bất biến (Immutable Ledger). Mọi điều chỉnh thủ
-            công bắt buộc lý do và xác nhận 2 bước.
-          </p>
-        </div>
+      <div className="space-y-6">
+        <PageHeader
+          title="Ví, Ledger & Điều chỉnh"
+          description="Sổ cái giao dịch bất biến (Immutable Ledger). Mọi điều chỉnh thủ công bắt buộc lý do và xác nhận 2 bước."
+        />
 
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "16px",
-            alignItems: "flex-start",
-          }}
-        >
-          {/* Left: Ledger History Table */}
-          <section
-            aria-labelledby="led-h"
-            style={{
-              flex: "3 1 540px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                padding: "16px 20px",
-                borderBottom: "1px solid #E3E6E1",
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "12px",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <h2
-                id="led-h"
-                style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}
-              >
-                Giao dịch Ledger
-              </h2>
-              <div className="flex gap-2 flex-wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Cột trái: Bảng giao dịch Ledger */}
+          <Card className="lg:col-span-7 xl:col-span-8 overflow-hidden">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border py-4">
+              <div className="flex items-center gap-2">
+                <Wallet className="h-4 w-4 text-primary" />
+                <CardTitle>Giao dịch Ledger</CardTitle>
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <Select
                   value={currencyFilter}
-                  onValueChange={(val) => setCurrencyFilter(val as any)}
+                  onValueChange={(val) =>
+                    setCurrencyFilter(val as "All" | "Xu" | "Ruby")
+                  }
                 >
-                  <SelectTrigger className="h-9 w-[140px] text-[13px]">
+                  <SelectTrigger className="h-9 w-[140px] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -196,540 +182,460 @@ export default function EconomyPage() {
                 </Select>
 
                 <Select value={typeFilter} onValueChange={setTypeFilter}>
-                  <SelectTrigger className="h-9 w-[200px] text-[13px]">
+                  <SelectTrigger className="h-9 w-[200px] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="All">Mọi loại giao dịch</SelectItem>
-                    <SelectItem value="ADMIN_ADJUST">ADMIN_ADJUST (Admin)</SelectItem>
-                    <SelectItem value="SHOP_BUY">SHOP_BUY (Cửa hàng)</SelectItem>
-                    <SelectItem value="FARM_HARVEST">FARM_HARVEST (Nông trại)</SelectItem>
+                    <SelectItem value="ADMIN_ADJUST">
+                      ADMIN_ADJUST (Admin)
+                    </SelectItem>
+                    <SelectItem value="SHOP_BUY">
+                      SHOP_BUY (Cửa hàng)
+                    </SelectItem>
+                    <SelectItem value="FARM_HARVEST">
+                      FARM_HARVEST (Nông trại)
+                    </SelectItem>
                     <SelectItem value="LIVESTOCK_COLLECT">
                       LIVESTOCK_COLLECT (Chăn nuôi)
                     </SelectItem>
-                    <SelectItem value="QUEST_REWARD">QUEST_REWARD (Nhiệm vụ)</SelectItem>
+                    <SelectItem value="QUEST_REWARD">
+                      QUEST_REWARD (Nhiệm vụ)
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-            </div>
+            </CardHeader>
 
-            <div className="overflow-x-auto">
-              <Table className="min-w-[680px] text-[13px]">
-                <TableHeader>
-                  <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
-                    <SortableTableHead sortKey="id" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("id")} className="px-4 h-11">Mã GD</SortableTableHead>
-                    <SortableTableHead sortKey="player" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("player")} className="px-4 h-11">Người chơi</SortableTableHead>
-                    <SortableTableHead sortKey="type" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("type")} className="px-4 h-11">Loại GD</SortableTableHead>
-                    <SortableTableHead sortKey="amount" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("amount")} align="right" className="px-4 h-11">
-                      Biến động
-                    </SortableTableHead>
-                    <SortableTableHead sortKey="balanceAfter" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("balanceAfter")} align="right" className="px-4 h-11">
-                      Số dư sau
-                    </SortableTableHead>
-                    <TableHead className="px-4 h-11">Lý do / Diễn giải</TableHead>
-                    <SortableTableHead sortKey="time" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("time")} className="px-4 h-11">Thời gian</SortableTableHead>
+            <Table className="min-w-[680px] text-[13px]">
+              <TableHeader>
+                <TableRow>
+                  <SortableTableHead
+                    sortKey="id"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("id")}
+                  >
+                    Mã GD
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="player"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("player")}
+                  >
+                    Người chơi
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="type"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("type")}
+                  >
+                    Loại GD
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="amount"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("amount")}
+                    align="right"
+                  >
+                    Biến động
+                  </SortableTableHead>
+                  <SortableTableHead
+                    sortKey="balanceAfter"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("balanceAfter")}
+                    align="right"
+                  >
+                    Số dư sau
+                  </SortableTableHead>
+                  <TableHead>Lý do / Diễn giải</TableHead>
+                  <SortableTableHead
+                    sortKey="time"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={() => toggleSort("time")}
+                  >
+                    Thời gian
+                  </SortableTableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedLedger.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={7}
+                      className="py-10 text-center text-muted-foreground"
+                    >
+                      Chưa có giao dịch phù hợp bộ lọc.
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedLedger.map((tx) => (
+                ) : (
+                  sortedLedger.map((tx) => (
                     <TableRow key={tx.id}>
-                      <TableCell className="px-4 py-3 font-mono text-xs text-[#161A17]">
+                      <TableCell className="font-mono text-xs text-foreground">
                         {tx.id}
                       </TableCell>
-                      <TableCell className="px-4 py-3 font-semibold">
-                        {tx.playerName}
-                        <div className="text-[11px] text-[#8A9A8F] font-mono">
+                      <TableCell>
+                        <div className="font-semibold text-foreground">
+                          {tx.playerName}
+                        </div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
                           {tx.playerId}
                         </div>
                       </TableCell>
-                      <TableCell className="px-4 py-3">
+                      <TableCell>
                         <span
-                          style={{
-                            fontFamily: "'JetBrains Mono', monospace",
-                            fontSize: "11px",
-                            padding: "3px 7px",
-                            borderRadius: "4px",
-                            backgroundColor:
-                              tx.type === "ADMIN_ADJUST"
-                                ? "#FDF1E2"
-                                : "#EEF1EC",
-                            color:
-                              tx.type === "ADMIN_ADJUST"
-                                ? "#8A4200"
-                                : "#3F4741",
-                            fontWeight: 600,
-                          }}
+                          className={cn(
+                            "inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold",
+                            tx.type === "ADMIN_ADJUST"
+                              ? "border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                              : "border-border bg-muted text-muted-foreground",
+                          )}
                         >
                           {tx.type}
                         </span>
                       </TableCell>
                       <TableCell
-                        className={`px-4 py-3 text-right font-bold ${
-                          tx.amount > 0 ? "text-[#14502F]" : "text-[#B42318]"
-                        }`}
+                        className={cn(
+                          "text-right font-mono font-bold tabular-nums",
+                          tx.amount > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400",
+                        )}
                       >
                         {tx.amount > 0
                           ? `+${tx.amount.toLocaleString()}`
                           : tx.amount.toLocaleString()}{" "}
                         {tx.currency}
                       </TableCell>
-                      <TableCell className="px-4 py-3 text-right text-[#59615A]">
+                      <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
                         {tx.balanceAfter.toLocaleString()} {tx.currency}
                       </TableCell>
-                      <TableCell className="px-4 py-3 text-[#3F4741] max-w-[220px]">
+                      <TableCell className="max-w-[220px] text-muted-foreground">
                         {tx.reason}
                       </TableCell>
-                      <TableCell className="px-4 py-3 text-[#8A9A8F] whitespace-nowrap text-xs">
+                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums">
                         {tx.time}
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <div
-              style={{
-                padding: "12px 20px",
-                fontSize: "13px",
-                color: "#59615A",
-                display: "flex",
-                justifyContent: "space-between",
-              }}
-            >
-              <span>{filteredLedger.length} giao dịch hiển thị</span>
-              <span
-                style={{ fontSize: "12px", color: "#14502F", fontWeight: 600 }}
-              >
+                  ))
+                )}
+              </TableBody>
+            </Table>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                {filteredLedger.length} giao dịch hiển thị
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="h-3.5 w-3.5" />
                 Ledger Hash Valid · Zero Drift
               </span>
             </div>
-          </section>
+          </Card>
 
-          {/* Right: ADMIN_ADJUST Form with 2-Step Verification */}
-          <section
-            aria-labelledby="adj-h"
-            style={{
-              flex: "2 1 360px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              padding: "24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <div>
-              <h2
-                id="adj-h"
-                style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}
-              >
-                Điều chỉnh ví (ADMIN_ADJUST)
-              </h2>
-              <p
-                style={{
-                  margin: "4px 0 0",
-                  fontSize: "13px",
-                  color: "#59615A",
-                }}
-              >
+          {/* Cột phải: Form điều chỉnh ADMIN_ADJUST 2 bước */}
+          <Card className="lg:col-span-5 xl:col-span-4">
+            <CardHeader className="border-b border-border pb-4">
+              <CardTitle>Điều chỉnh ví (ADMIN_ADJUST)</CardTitle>
+              <CardDescription>
                 Bắt buộc nhập lý do + xác nhận 2 bước theo yêu cầu Task 42.
-              </p>
-            </div>
+              </CardDescription>
 
-            {/* Stepper Indicator */}
-            <div
-              style={{
-                display: "flex",
-                gap: "8px",
-                fontSize: "12px",
-                fontWeight: 600,
-              }}
-            >
-              <span
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "999px",
-                  backgroundColor: step === "form" ? "#1E6B47" : "#E5F1EA",
-                  color: step === "form" ? "#FFFFFF" : "#14502F",
-                }}
-              >
-                1. Nhập thông tin
-              </span>
-              <span
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "999px",
-                  backgroundColor:
-                    step === "confirm"
-                      ? "#1E6B47"
-                      : step === "done"
-                        ? "#E5F1EA"
-                        : "#EEF1EC",
-                  color:
-                    step === "confirm"
-                      ? "#FFFFFF"
-                      : step === "done"
-                        ? "#14502F"
-                        : "#8A9A8F",
-                }}
-              >
-                2. Xem lại &amp; Xác nhận
-              </span>
-              <span
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: "999px",
-                  backgroundColor: step === "done" ? "#1E6B47" : "#EEF1EC",
-                  color: step === "done" ? "#FFFFFF" : "#8A9A8F",
-                }}
-              >
-                3. Hoàn tất
-              </span>
-            </div>
-
-            {/* STEP 1: FORM */}
-            {step === "form" && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "14px",
-                }}
-              >
-                {validationError && (
-                  <div
-                    style={{
-                      padding: "8px 12px",
-                      backgroundColor: "#FDECEA",
-                      color: "#B42318",
-                      borderRadius: "8px",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                    }}
-                  >
-                    {validationError}
-                  </div>
-                )}
-
-                {/* Select Player */}
-                <div className="flex flex-col gap-1.5">
-                  <Label>Người chơi thụ hưởng</Label>
-                  <Select
-                    value={selectedPlayerId}
-                    onValueChange={setSelectedPlayerId}
-                  >
-                    <SelectTrigger className="h-11">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {players.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name} ({p.id}) — {p.xu.toLocaleString()} Xu /{" "}
-                          {p.gems ?? p.ruby} Lượng
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Currency & Direction */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="flex flex-col gap-1.5">
-                    <Label>Loại tiền</Label>
-                    <Select
-                      value={adjustCurrency}
-                      onValueChange={(val) => setAdjustCurrency(val as any)}
+              {/* Stepper */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                {steps.map((s) => {
+                  const isCurrent = step === s.id;
+                  const isPast =
+                    (s.id === "form" && step !== "form") ||
+                    (s.id === "confirm" && step === "done");
+                  return (
+                    <span
+                      key={s.id}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                        isCurrent
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : isPast
+                            ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                            : "border-border bg-muted/50 text-muted-foreground",
+                      )}
                     >
-                      <SelectTrigger className="h-[42px]">
+                      {s.label}
+                    </span>
+                  );
+                })}
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-5">
+              {step === "form" && (
+                <div className="space-y-4">
+                  {validationError && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-500"
+                    >
+                      {validationError}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label>Người chơi thụ hưởng</Label>
+                    <Select
+                      value={selectedPlayerId}
+                      onValueChange={setSelectedPlayerId}
+                    >
+                      <SelectTrigger className="h-10">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Xu">Xu</SelectItem>
-                        <SelectItem value="Ruby">Lượng (gems)</SelectItem>
+                        {players.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name} ({p.id}) — {p.xu.toLocaleString()} Xu /{" "}
+                            {p.gems ?? p.ruby} Lượng
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
-                    <Label>Thao tác</Label>
-                    <div className="flex gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setAdjustDirection("+")}
-                        className={`flex-1 h-[42px] text-[13px] font-semibold ${
-                          adjustDirection === "+"
-                            ? "border-2 border-[#1E6B47] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]"
-                            : ""
-                        }`}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1.5">
+                      <Label>Loại tiền</Label>
+                      <Select
+                        value={adjustCurrency}
+                        onValueChange={(val) =>
+                          setAdjustCurrency(val as "Xu" | "Ruby")
+                        }
                       >
-                        + Cộng thêm
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setAdjustDirection("-")}
-                        className={`flex-1 h-[42px] text-[13px] font-semibold ${
-                          adjustDirection === "-"
-                            ? "border-2 border-[#B42318] bg-[#FDECEA] text-[#B42318] hover:bg-[#fbd5d1]"
-                            : ""
-                        }`}
-                      >
-                        - Khấu trừ
-                      </Button>
+                        <SelectTrigger className="h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Xu">Xu</SelectItem>
+                          <SelectItem value="Ruby">Lượng (gems)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label>Thao tác</Label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setAdjustDirection("+")}
+                          className={cn(
+                            "h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer",
+                            adjustDirection === "+"
+                              ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              : "border-border bg-muted/30 text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          + Cộng
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAdjustDirection("-")}
+                          className={cn(
+                            "h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer",
+                            adjustDirection === "-"
+                              ? "border-rose-500/60 bg-rose-500/15 text-rose-500"
+                              : "border-border bg-muted/30 text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          - Trừ
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Amount */}
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="amt-input">Số lượng {adjustCurrency}</Label>
-                  <Input
-                    id="amt-input"
-                    type="number"
-                    min="1"
-                    value={adjustAmount}
-                    onChange={(e) =>
-                      setAdjustAmount(
-                        Math.max(1, parseInt(e.target.value) || 0),
-                      )
-                    }
-                    className="h-11 text-[15px]"
-                  />
-                  <span className="text-xs text-[#59615A]">
-                    Số dư hiện tại:{" "}
-                    <b>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="amt-input">Số lượng {adjustCurrency}</Label>
+                    <Input
+                      id="amt-input"
+                      type="number"
+                      min="1"
+                      value={adjustAmount}
+                      onChange={(e) =>
+                        setAdjustAmount(
+                          Math.max(1, parseInt(e.target.value, 10) || 0),
+                        )
+                      }
+                      className="h-10 font-mono text-base font-bold tabular-nums"
+                    />
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Số dư hiện tại:{" "}
+                      <strong className="font-mono text-foreground">
+                        {currentBalance.toLocaleString()} {adjustCurrency}
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Nhóm lý do</Label>
+                    <Select
+                      value={reasonCategory}
+                      onValueChange={setReasonCategory}
+                    >
+                      <SelectTrigger className="h-10">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Bù lỗi hệ thống">
+                          Bù lỗi hệ thống (Bug compensation)
+                        </SelectItem>
+                        <SelectItem value="Hoàn tiền giao dịch lỗi">
+                          Hoàn tiền giao dịch lỗi (Refund)
+                        </SelectItem>
+                        <SelectItem value="Thu hồi do khai thác lỗi">
+                          Thu hồi do khai thác lỗi (Rollback exploit)
+                        </SelectItem>
+                        <SelectItem value="Trao thưởng sự kiện thủ công">
+                          Trao thưởng sự kiện thủ công (Event reward)
+                        </SelectItem>
+                        <SelectItem value="Khác">
+                          Khác (Yêu cầu giải trình chi tiết)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="why-textarea">
+                      Mô tả và mã ticket tham chiếu{" "}
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Textarea
+                      id="why-textarea"
+                      rows={3}
+                      required
+                      value={reasonNote}
+                      onChange={(e) => setReasonNote(e.target.value)}
+                      placeholder="Ví dụ: Bù 500 Xu do lỗi thu hoạch cà chua không ghi nhận kho, ticket hỗ trợ #218"
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={handleToReview}
+                    className="w-full font-semibold"
+                  >
+                    Xem lại (Bước 2/2)
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+
+              {step === "confirm" && targetPlayer && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-border/80 bg-muted/40 p-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2.5 text-xs">
+                    <span className="text-muted-foreground">Người chơi</span>
+                    <span className="font-semibold text-foreground">
+                      {targetPlayer.name} ({targetPlayer.id})
+                    </span>
+
+                    <span className="text-muted-foreground">
+                      Số dư hiện tại
+                    </span>
+                    <span className="font-mono tabular-nums text-foreground">
                       {currentBalance.toLocaleString()} {adjustCurrency}
-                    </b>
-                  </span>
+                    </span>
+
+                    <span className="text-muted-foreground">Biến động</span>
+                    <span
+                      className={cn(
+                        "font-mono font-bold tabular-nums",
+                        delta > 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-500",
+                      )}
+                    >
+                      {delta > 0
+                        ? `+${delta.toLocaleString()}`
+                        : delta.toLocaleString()}{" "}
+                      {adjustCurrency}
+                    </span>
+
+                    <span className="text-muted-foreground">
+                      Số dư sau điều chỉnh
+                    </span>
+                    <span className="font-mono font-bold tabular-nums text-foreground">
+                      {balanceAfter.toLocaleString()} {adjustCurrency}
+                    </span>
+
+                    <span className="text-muted-foreground">
+                      Lý do điều chỉnh
+                    </span>
+                    <span className="text-foreground/90">
+                      [{reasonCategory}] {reasonNote}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
+                    <span>
+                      <strong>Lưu ý quan trọng:</strong> Giao dịch Ledger là bất
+                      biến và không thể sửa hoặc xóa. Mọi thay đổi được ghi ngay
+                      vào Audit Log với định danh của bạn.
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStep("form")}
+                      className="flex-1"
+                    >
+                      Quay lại
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleCommitAdjust}
+                      className="flex-[2] font-semibold"
+                    >
+                      Xác nhận điều chỉnh ví
+                    </Button>
+                  </div>
                 </div>
+              )}
 
-                {/* Category */}
-                <div className="flex flex-col gap-1.5">
-                  <Label>Nhóm lý do</Label>
-                  <Select value={reasonCategory} onValueChange={setReasonCategory}>
-                    <SelectTrigger className="h-11">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Bù lỗi hệ thống">
-                        Bù lỗi hệ thống (Bug compensation)
-                      </SelectItem>
-                      <SelectItem value="Hoàn tiền giao dịch lỗi">
-                        Hoàn tiền giao dịch lỗi (Refund)
-                      </SelectItem>
-                      <SelectItem value="Thu hồi do khai thác lỗi">
-                        Thu hồi do khai thác lỗi (Rollback exploit)
-                      </SelectItem>
-                      <SelectItem value="Trao thưởng sự kiện thủ công">
-                        Trao thưởng sự kiện thủ công (Event reward)
-                      </SelectItem>
-                      <SelectItem value="Khác">
-                        Khác (Yêu cầu giải trình chi tiết)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              {step === "done" && targetPlayer && (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/12 p-4">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5 text-emerald-500" />
+                    <div className="space-y-1 text-sm">
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400">
+                        Đã tạo thành công giao dịch {lastCreatedTxId}
+                      </div>
+                      <p className="text-xs leading-relaxed text-foreground/90">
+                        Số dư mới của <strong>{targetPlayer.name}</strong> là{" "}
+                        <strong className="font-mono tabular-nums">
+                          {balanceAfter.toLocaleString()} {adjustCurrency}
+                        </strong>
+                        . Đã lưu sổ cái Ledger và ghi nhận Audit Log.
+                      </p>
+                    </div>
+                  </div>
 
-                {/* Detailed Reason Note (Mandatory) */}
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="why-textarea">
-                    Mô tả và mã ticket tham chiếu{" "}
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Textarea
-                    id="why-textarea"
-                    rows={3}
-                    required
-                    value={reasonNote}
-                    onChange={(e) => setReasonNote(e.target.value)}
-                    placeholder="Ví dụ: Bù 500 Xu do lỗi thu hoạch cà chua không ghi nhận kho, ticket hỗ trợ #218"
-                  />
-                </div>
-
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={handleToReview}
-                  className="h-[46px] font-semibold mt-1.5"
-                >
-                  Xem lại (Bước 2/2) →
-                </Button>
-              </div>
-            )}
-
-            {/* STEP 2: 2-STEP CONFIRMATION */}
-            {step === "confirm" && targetPlayer && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "16px",
-                }}
-              >
-                <div
-                  style={{
-                    backgroundColor: "#F6F7F5",
-                    borderRadius: "8px",
-                    padding: "16px",
-                    display: "grid",
-                    gridTemplateColumns: "max-content 1fr",
-                    gap: "10px 16px",
-                    fontSize: "14px",
-                  }}
-                >
-                  <span style={{ color: "#59615A" }}>Người chơi:</span>
-                  <span style={{ fontWeight: 600 }}>
-                    {targetPlayer.name} ({targetPlayer.id})
-                  </span>
-
-                  <span style={{ color: "#59615A" }}>Số dư hiện tại:</span>
-                  <span>
-                    {currentBalance.toLocaleString()} {adjustCurrency}
-                  </span>
-
-                  <span style={{ color: "#59615A" }}>Biến động:</span>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      color: delta > 0 ? "#14502F" : "#B42318",
-                    }}
-                  >
-                    {delta > 0
-                      ? `+${delta.toLocaleString()}`
-                      : delta.toLocaleString()}{" "}
-                    {adjustCurrency}
-                  </span>
-
-                  <span style={{ color: "#59615A" }}>
-                    Số dư sau điều chỉnh:
-                  </span>
-                  <span style={{ fontWeight: 700, color: "#161A17" }}>
-                    {balanceAfter.toLocaleString()} {adjustCurrency}
-                  </span>
-
-                  <span style={{ color: "#59615A" }}>Lý do điều chỉnh:</span>
-                  <span style={{ color: "#3F4741" }}>
-                    [{reasonCategory}] {reasonNote}
-                  </span>
-                </div>
-
-                {/* Security warning banner */}
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "10px",
-                    alignItems: "flex-start",
-                    backgroundColor: "#FDF1E2",
-                    color: "#5C3300",
-                    borderRadius: "8px",
-                    padding: "12px",
-                    fontSize: "13px",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#8A4200"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{ flexShrink: 0, marginTop: "2px" }}
-                  >
-                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                    <line x1="12" y1="9" x2="12" y2="13" />
-                    <line x1="12" y1="17" x2="12.01" y2="17" />
-                  </svg>
-                  <span>
-                    <b>Lưu ý quan trọng:</b> Giao dịch Ledger là bất biến và
-                    không thể sửa hoặc xóa. Mọi thay đổi sẽ được ghi nhận ngay
-                    vào Audit Log với định danh của bạn.
-                  </span>
-                </div>
-
-                <div className="flex gap-2.5">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setStep("form")}
-                    className="flex-1 h-[46px] text-sm font-semibold"
+                    onClick={handleResetForm}
+                    className="w-full"
                   >
-                    Quay lại
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleCommitAdjust}
-                    className="flex-[2] h-[46px] text-sm font-semibold"
-                  >
-                    Xác nhận điều chỉnh ví
+                    Tạo lệnh điều chỉnh khác
                   </Button>
                 </div>
-              </div>
-            )}
-
-            {/* STEP 3: DONE */}
-            {step === "done" && targetPlayer && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "16px",
-                }}
-              >
-                <div
-                  style={{
-                    backgroundColor: "#E5F1EA",
-                    color: "#14502F",
-                    borderRadius: "8px",
-                    padding: "16px",
-                    display: "flex",
-                    gap: "12px",
-                    alignItems: "flex-start",
-                  }}
-                >
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#14502F"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{ flexShrink: 0, marginTop: "2px" }}
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: "15px" }}>
-                      Đã tạo thành công giao dịch {lastCreatedTxId}!
-                    </div>
-                    <div style={{ fontSize: "13px", marginTop: "4px" }}>
-                      Số dư mới của người chơi <b>{targetPlayer.name}</b> là{" "}
-                      <b>
-                        {balanceAfter.toLocaleString()} {adjustCurrency}
-                      </b>
-                      . Đã lưu sổ cái Ledger và ghi nhận Audit Log.
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetForm}
-                  className="h-11 font-semibold"
-                >
-                  Tạo lệnh điều chỉnh khác
-                </Button>
-              </div>
-            )}
-          </section>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
     </AdminShell>

@@ -44,17 +44,22 @@ export function PlayerPenaltyModal({
     mode === "mute"
       ? "Cấm chat người chơi (Mute)"
       : mode === "ban"
-      ? "Khóa tài khoản (Ban)"
-      : "Mở khóa tài khoản";
+        ? "Khóa tài khoản (Ban)"
+        : "Mở khóa tài khoản";
 
   const description = `Người chơi: ${player.name} (${player.id})`;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} description={description}>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      description={description}
+    >
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {mode !== "unban" && (
           <div className="flex flex-col gap-1.5">
-            <Label>Thời hạn kỷ luật:</Label>
+            <Label>Thời hạn kỷ luật</Label>
             <Select value={duration} onValueChange={onDurationChange}>
               <SelectTrigger>
                 <SelectValue />
@@ -73,7 +78,7 @@ export function PlayerPenaltyModal({
 
         <div className="flex flex-col gap-1.5">
           <Label>
-            Lý do xử lý <span className="text-destructive">*</span>:
+            Lý do xử lý <span className="text-destructive">*</span>
           </Label>
           <Textarea
             required
@@ -84,16 +89,24 @@ export function PlayerPenaltyModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2.5 mt-2">
+        <div className="flex justify-end gap-2.5 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Hủy bỏ
           </Button>
           <Button
             type="submit"
             variant={mode === "ban" ? "destructive" : "default"}
-            className={mode === "mute" ? "bg-[#B45309] hover:bg-[#92400E]" : ""}
+            className={
+              mode === "mute"
+                ? "bg-amber-600 text-white hover:bg-amber-700"
+                : ""
+            }
           >
-            {mode === "ban" ? "Xác nhận Ban" : mode === "mute" ? "Xác nhận Mute" : "Mở khóa"}
+            {mode === "ban"
+              ? "Xác nhận Ban"
+              : mode === "mute"
+                ? "Xác nhận Mute"
+                : "Mở khóa"}
           </Button>
         </div>
       </form>

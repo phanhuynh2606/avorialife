@@ -2,6 +2,29 @@
 
 import type { AdminPublishResponse } from "@avoria/contracts";
 import React, { useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Backpack,
+  Beef,
+  Bike,
+  Building2,
+  Car,
+  Check,
+  CloudSun,
+  Droplets,
+  Heart,
+  Home,
+  PawPrint,
+  RotateCcw,
+  ScrollText,
+  Shield,
+  ShoppingCart,
+  Upload,
+  User,
+  UtensilsCrossed,
+  Wheat,
+  Zap,
+} from "lucide-react";
 import { ConfigEditorial } from "../../components/config/ConfigEditorial";
 import { CropsConfigEditor } from "../../components/config/CropsConfigEditor";
 import { LivestockConfigEditor } from "../../components/config/LivestockConfigEditor";
@@ -12,6 +35,10 @@ import { useAdminStore } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
 import {
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Input,
   Label,
   PageHeader,
@@ -22,9 +49,9 @@ import {
   SelectValue,
   Textarea,
 } from "../../components/ui";
-import { Check, RotateCcw, Upload, Shield } from "lucide-react";
 import { CharactersEditor } from "./CharactersEditor";
 import { VehiclesEditor } from "./VehiclesEditor";
+import { cn } from "../../lib/utils";
 
 const JSON_DRAFT_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
   "shipper",
@@ -37,103 +64,103 @@ const JSON_DRAFT_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
 const DOMAIN_OPTIONS: {
   id: ConfigDomain;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   desc: string;
 }[] = [
   {
     id: "shipper",
     label: "Shipper",
-    icon: "🛵",
+    icon: Bike,
     desc: "Tuyến giao hàng, cước Xu/m, tiền boa, mốc VIP và giới hạn ngày",
   },
   {
     id: "weather",
     label: "Thời tiết & Mùa",
-    icon: "🌦️",
+    icon: CloudSun,
     desc: "Chu kỳ 4 mùa, khung đổi thời tiết, tỉ lệ mưa và nắng gắt",
   },
   {
     id: "marriage",
     label: "Kết hôn",
-    icon: "💍",
+    icon: Heart,
     desc: "Điều kiện, nhẫn, chăm vườn, nhiệm vụ đôi và Rương Tân Hôn",
   },
   {
     id: "guild",
     label: "Hợp Tác Xã",
-    icon: "🏛️",
+    icon: Building2,
     desc: "5 cấp HTX, quỹ, 3 giống thần thoại, chia thưởng và BXH Phú Nông",
   },
   {
     id: "pets",
     label: "Thú cưng",
-    icon: "🐾",
+    icon: PawPrint,
     desc: "4 loài thú cưng, giá mua, thức ăn, vuốt ve và buff khi no",
   },
   {
     id: "vehicles",
     label: "Xe",
-    icon: "🚗",
+    icon: Car,
     desc: "13 mẫu xe: giá Xu/Kim cương, cấp mở, tốc độ, quãng đường",
   },
   {
     id: "characters",
     label: "Nhân vật",
-    icon: "🧍",
+    icon: User,
     desc: "Nhân vật chọn sẵn: giá, cấp mở, bật/tắt, luật đổi",
   },
   {
     id: "crops",
     label: "Cây trồng",
-    icon: "🌾",
-    desc: "15 loại cây P1 (lúa mì, dâu tây, cà chua...)",
+    icon: Wheat,
+    desc: "15 loại cây P1 (lúa mì, dâu tây, cà chua…)",
   },
   {
     id: "livestock",
     label: "Chăn nuôi",
-    icon: "🐄",
+    icon: Beef,
     desc: "Gà, Vịt, Bò Sữa, Heo, Cá Đồng & chuồng trại",
   },
   {
     id: "inventory",
     label: "Túi đồ",
-    icon: "🎒",
+    icon: Backpack,
     desc: "MAX_STACK: 99, 30 ô gốc & các mốc nâng túi",
   },
   {
     id: "energy",
     label: "Thể lực",
-    icon: "⚡",
+    icon: Zap,
     desc: "100 max, hồi 5p/điểm, gieo/chăm/thu hoạch",
   },
   {
     id: "care",
     label: "Chăm sóc & Phân bón",
-    icon: "💧",
+    icon: Droplets,
     desc: "Sâu bệnh, cỏ dại, héo sau 24h & phân bón",
   },
   {
     id: "home",
     label: "Nâng cấp nhà",
-    icon: "🏡",
+    icon: Home,
     desc: "3 cấp nhà, mở rộng rương & bếp 2 lò",
   },
   {
     id: "shop",
     label: "Cửa hàng & Bữa ăn",
-    icon: "🛒",
+    icon: ShoppingCart,
     desc: "3 bữa ăn ngày & suất bán Xu/Lượng",
   },
   {
     id: "quest",
     label: "Nhiệm vụ",
-    icon: "📜",
+    icon: ScrollText,
     desc: "Nhiệm vụ tân thủ & 3 nhiệm vụ hằng ngày",
   },
   {
     id: "cooking",
     label: "Bếp nấu",
-    icon: "🍳",
+    icon: UtensilsCrossed,
     desc: "Bếp 2 lò, công thức món & hồi thể lực",
   },
 ];
@@ -156,16 +183,26 @@ export default function ConfigManagementPage() {
     validateDomainConfig,
   } = useAdminStore();
 
-  const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
+  const [versions, setVersions] = useState<
+    { version: number; status: string }[]
+  >([]);
   const [versionsError, setVersionsError] = useState("");
   React.useEffect(() => {
     let active = true;
     setVersions([]);
     setVersionsError("");
-    adminApi<{ version: number; status: string }[]>(`config/${activeDomain}/versions`)
-      .then((data) => { if (active) setVersions(data); })
-      .catch((error: Error) => { if (active) setVersionsError(error.message); });
-    return () => { active = false; };
+    adminApi<{ version: number; status: string }[]>(
+      `config/${activeDomain}/versions`,
+    )
+      .then((data) => {
+        if (active) setVersions(data);
+      })
+      .catch((error: Error) => {
+        if (active) setVersionsError(error.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [activeDomain, domainVersions]);
 
   const [selectedAnimal, setSelectedAnimal] = useState<string>("COW");
@@ -173,7 +210,9 @@ export default function ConfigManagementPage() {
     "Staging" | "Production (Canary 10%)" | "Production (Toàn bộ)"
   >("Production (Toàn bộ)");
   const [publishReason, setPublishReason] = useState("");
-  const [publication, setPublication] = useState<AdminPublishResponse | null>(null);
+  const [publication, setPublication] = useState<AdminPublishResponse | null>(
+    null,
+  );
   const [publishing, setPublishing] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [isValidating, setIsValidating] = useState(false);
@@ -190,7 +229,6 @@ export default function ConfigManagementPage() {
   const currentVersion = domainVersions[activeDomain] || 1;
   const draftVersion = `v${currentVersion + 1}-draft`;
 
-  // Đổi domain hoặc sửa nháp thì phải kiểm lại
   React.useEffect(() => {
     setChanges(null);
     setValidationError("");
@@ -216,9 +254,13 @@ export default function ConfigManagementPage() {
         try {
           parsed = JSON.parse(jsonDraftText);
         } catch {
-          throw new Error(`JSON cấu hình ${activeDomainMeta?.label ?? activeDomain} chưa hợp lệ.`);
+          throw new Error(
+            `JSON cấu hình ${activeDomainMeta?.label ?? activeDomain} chưa hợp lệ.`,
+          );
         }
-        useAdminStore.setState((s) => ({ rawConfig: { ...s.rawConfig, [activeDomain]: parsed } }));
+        useAdminStore.setState((s) => ({
+          rawConfig: { ...s.rawConfig, [activeDomain]: parsed },
+        }));
       }
       setChanges((await validateDomainConfig(activeDomain)).changes);
     } catch (e) {
@@ -236,8 +278,13 @@ export default function ConfigManagementPage() {
         String(currentVersion - 1),
       ),
     );
-    if (Number.isInteger(v) && versions.some((item) => item.version === v) && v < currentVersion)
+    if (
+      Number.isInteger(v) &&
+      versions.some((item) => item.version === v) &&
+      v < currentVersion
+    ) {
       rollbackDomainConfig(activeDomain, v);
+    }
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -258,7 +305,6 @@ export default function ConfigManagementPage() {
     setTotpCode("");
   };
 
-  // Tính toán kinh tế cho loài vật nuôi đang chọn
   const defaultAnimal = Object.values(livestockMap)[0]!;
   const animal = (livestockMap[selectedAnimal] ||
     livestockMap.COW ||
@@ -271,477 +317,354 @@ export default function ConfigManagementPage() {
   );
   const xpPerHour = Math.round((60 / animal.cycleMinutes) * animal.xpPerCycle);
 
-
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      <div className="space-y-6">
         <PageHeader
-          title="Quản lý Cấu hình Game (Gameplay Config)"
-          description="9 Domain độc lập theo ADR-026. Mọi domain đều có thể sửa tham số nháp trực tiếp → Kiểm tra Zod → Publish Staging/Prod → Rollback."
+          title="Quản lý Cấu hình Game"
+          description="Các Domain độc lập theo ADR-026. Chỉnh tham số bản nháp → Kiểm tra Zod Schema → Publish Staging/Prod → Rollback."
         />
 
-        <ConfigEditorial publication={publication} canPublish={user?.role === "Owner"} />
+        <ConfigEditorial
+          publication={publication}
+          canPublish={user?.role === "Owner"}
+        />
 
-        {/* Thanh chọn 9 Domain */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: "8px",
-            backgroundColor: "#F6F7F5",
-            padding: "8px",
-            borderRadius: "12px",
-            border: "1px solid #E3E6E1",
-          }}
-        >
+        {/* Lưới chọn Domain */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-2 rounded-xl border border-border bg-muted/35 p-2.5">
           {DOMAIN_OPTIONS.map((domain) => {
+            const Icon = domain.icon;
             const isSelected = activeDomain === domain.id;
             const v = domainVersions[domain.id] || 1;
             return (
-              <Button
+              <button
                 key={domain.id}
                 type="button"
-                variant="ghost"
                 onClick={() => setActiveDomain(domain.id)}
-                className={`h-auto flex-col items-start justify-start gap-0.5 px-3 py-2.5 text-left whitespace-normal ${
+                className={cn(
+                  "flex flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer",
                   isSelected
-                    ? "border border-[#1E6B47] bg-white text-[#1E6B47] shadow-sm hover:bg-white hover:text-[#1E6B47]"
-                    : "border border-transparent text-[#59615A]"
-                }`}
+                    ? "border-primary bg-card text-foreground shadow-sm"
+                    : "border-transparent bg-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                )}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    width: "100%",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "13px",
-                      fontWeight: isSelected ? 700 : 600,
-                    }}
-                  >
-                    {domain.icon} {domain.label}
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold">
+                    <Icon
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        isSelected ? "text-primary" : "text-muted-foreground",
+                      )}
+                    />
+                    <span className="truncate">{domain.label}</span>
                   </span>
                   <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      padding: "1px 5px",
-                      borderRadius: "4px",
-                      backgroundColor: isSelected ? "#E5F1EA" : "#EAECE8",
-                      color: isSelected ? "#14502F" : "#59615A",
-                    }}
+                    className={cn(
+                      "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
+                      isSelected
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
                   >
                     v{v}
                   </span>
                 </div>
-                <span
-                  style={{
-                    fontSize: "11px",
-                    color: "#8A9A8F",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    maxWidth: "100%",
-                  }}
-                >
+                <span className="w-full truncate text-[11px] text-muted-foreground">
                   {domain.desc}
                 </span>
-              </Button>
+              </button>
             );
           })}
         </div>
 
         {/* Version Bar */}
-        <div
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E3E6E1",
-            borderRadius: "12px",
-            padding: "16px 20px",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "24px",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontSize: "12px", color: "#59615A" }}>
-              Domain đang chọn
-            </span>
-            <span
-              style={{
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: "14px",
-                fontWeight: 700,
-                color: "#1E6B47",
-              }}
-            >
-              {activeDomain.toUpperCase()}
-            </span>
-          </div>
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-6 px-5 py-4">
+            <div className="space-y-0.5">
+              <div className="text-[11px] text-muted-foreground">
+                Domain đang chọn
+              </div>
+              <div className="font-mono text-sm font-bold text-primary">
+                {activeDomain.toUpperCase()}
+              </div>
+            </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontSize: "12px", color: "#59615A" }}>
-              Bản đang chạy (Live)
-            </span>
-            <span
-              style={{
-                fontSize: "13px",
-                fontWeight: 700,
-                color: "#14502F",
-                backgroundColor: "#E5F1EA",
-                padding: "2px 8px",
-                borderRadius: "4px",
-                display: "inline-block",
-              }}
-            >
-              {activeDomain}@v{currentVersion} (Active)
-            </span>
-          </div>
+            <div className="space-y-0.5">
+              <div className="text-[11px] text-muted-foreground">
+                Bản đang chạy (Live)
+              </div>
+              <span className="inline-flex rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {activeDomain}@v{currentVersion} (Active)
+              </span>
+            </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontSize: "12px", color: "#59615A" }}>
-              Bản nháp đang chỉnh sửa
-            </span>
-            <span
-              style={{
-                fontSize: "13px",
-                fontWeight: 600,
-                color: "#8A4200",
-                backgroundColor: "#FDF1E2",
-                padding: "2px 8px",
-                borderRadius: "4px",
-                display: "inline-block",
-              }}
-            >
-              {draftVersion}
-            </span>
-          </div>
+            <div className="space-y-0.5">
+              <div className="text-[11px] text-muted-foreground">
+                Bản nháp chỉnh sửa
+              </div>
+              <span className="inline-flex rounded-md border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
+                {draftVersion}
+              </span>
+            </div>
 
-          {currentVersion > 1 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRollback}
-              className="h-8 px-3 text-xs font-semibold text-[#59615A]"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Rollback về v{currentVersion - 1}
-            </Button>
-          )}
+            {currentVersion > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRollback}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Rollback về v{currentVersion - 1}
+              </Button>
+            )}
 
-          {/* Stepper Status */}
-          <div
-            style={{
-              marginLeft: "auto",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "13px",
-              fontWeight: 600,
-            }}
-          >
-            <span style={{ color: "#14502F" }}>1. Sửa nháp</span>
-            <span>→</span>
-            <span style={{ color: validationSuccess ? "#14502F" : "#59615A" }}>
-              2. Kiểm tra Schema
-            </span>
-            <span>→</span>
-            <span style={{ color: "#59615A" }}>3. Publish</span>
-          </div>
-        </div>
+            <div className="ml-auto flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="text-primary">1. Sửa nháp</span>
+              <span className="text-muted-foreground">→</span>
+              <span
+                className={
+                  validationSuccess ? "text-primary" : "text-muted-foreground"
+                }
+              >
+                2. Kiểm tra Schema
+              </span>
+              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground">3. Publish</span>
+            </div>
+          </CardContent>
+        </Card>
 
-        {/* Nội dung chi tiết theo Domain */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "16px",
-            alignItems: "flex-start",
-          }}
-        >
-          {/* Main Workspace Column */}
-          <div
-            style={{
-              flex: "3 1 600px",
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <LivestockConfigEditor animal={animal} selectedAnimal={selectedAnimal} setSelectedAnimal={setSelectedAnimal} />
+        {/* Nội dung chính & Sidebar Publish */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-8 space-y-5 min-w-0">
+            <LivestockConfigEditor
+              animal={animal}
+              selectedAnimal={selectedAnimal}
+              setSelectedAnimal={setSelectedAnimal}
+            />
             <CropsConfigEditor />
             <OtherConfigEditors />
             {activeDomain === "characters" && <CharactersEditor />}
             {activeDomain === "vehicles" && <VehiclesEditor />}
             {isJsonDraftDomain && (
-              <div className="space-y-2 rounded-xl border bg-white p-5">
-                <Label htmlFor="json-draft-config">
-                  Bản nháp cấu hình {activeDomainMeta?.label ?? activeDomain} (JSON)
-                </Label>
-                <Textarea
-                  id="json-draft-config"
-                  className="min-h-96 font-mono text-sm"
-                  spellCheck={false}
-                  disabled={isValidating}
-                  value={jsonDraftText ?? JSON.stringify(activeRawValue ?? {}, null, 2)}
-                  onChange={(e) => { setJsonDraftText(e.target.value); setChanges(null); setValidationError(""); }}
-                />
-              </div>
+              <Card>
+                <CardHeader className="pb-3">
+                  <Label htmlFor="json-draft-config" className="text-sm font-semibold">
+                    Bản nháp cấu hình {activeDomainMeta?.label ?? activeDomain}{" "}
+                    (JSON)
+                  </Label>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    id="json-draft-config"
+                    className="min-h-96 font-mono text-xs leading-relaxed"
+                    spellCheck={false}
+                    disabled={isValidating}
+                    value={
+                      jsonDraftText ??
+                      JSON.stringify(activeRawValue ?? {}, null, 2)
+                    }
+                    onChange={(e) => {
+                      setJsonDraftText(e.target.value);
+                      setChanges(null);
+                      setValidationError("");
+                    }}
+                  />
+                </CardContent>
+              </Card>
             )}
 
-            {/* CÁC DOMAIN CÒN LẠI: SHOP, QUEST, COOKING */}
             {["shop", "quest", "cooking"].includes(activeDomain) && (
-              <div
-                style={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E3E6E1",
-                  borderRadius: "12px",
-                  padding: "24px",
-                }}
-              >
-                <h3
-                  style={{
-                    margin: "0 0 12px",
-                    fontSize: "16px",
-                    fontWeight: 700,
-                  }}
-                >
-                  Cấu hình Domain {activeDomain.toUpperCase()}
-                </h3>
-                <p style={{ margin: 0, fontSize: "13px", color: "#59615A" }}>
-                  Đang đồng bộ từ packages/game-config theo schema ADR-026. Hỗ
-                  trợ validate và publish độc lập từng domain lên môi trường
-                  Staging/Production.
-                </p>
-              </div>
+              <Card>
+                <CardContent className="p-6 space-y-2">
+                  <h3 className="text-base font-bold text-foreground">
+                    Cấu hình Domain {activeDomain.toUpperCase()}
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Đang đồng bộ từ packages/game-config theo schema ADR-026. Hỗ
+                    trợ validate và publish độc lập từng domain lên môi trường
+                    Staging/Production.
+                  </p>
+                </CardContent>
+              </Card>
             )}
           </div>
 
-          {/* Right Sidebar: Validation & Publish Action Box */}
-          <aside
-            style={{
-              flex: "1 1 320px",
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
+          <aside className="lg:col-span-4 space-y-5">
             {/* Validation Checklist */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "18px",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 700 }}>
-                  Kiểm tra Zod Schema
-                </h4>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <CardTitle className="text-sm">Kiểm tra Zod Schema</CardTitle>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleValidate}
-                  className="h-7 px-2.5 text-xs font-semibold"
+                  disabled={isValidating}
+                  className="h-7 px-2.5 text-xs"
                 >
-                  {isValidating ? "Đang quét..." : "Validate"}
+                  {isValidating ? "Đang quét…" : "Validate"}
                 </Button>
-              </div>
+              </CardHeader>
+              <CardContent>
+                {validationError ? (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500 whitespace-pre-wrap"
+                  >
+                    {validationError}
+                  </p>
+                ) : changes === null ? (
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Bấm Validate để server kiểm bản nháp và liệt kê khác biệt so
+                    với bản đang chạy. Publish chỉ mở sau khi validate thành
+                    công.
+                  </p>
+                ) : changes.length === 0 ? (
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    Hợp lệ, không khác bản đang chạy.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs max-h-60 overflow-y-auto">
+                    {changes.map((c) => (
+                      <li key={c.path} className="flex items-start gap-2">
+                        <Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
+                        <span className="break-all text-muted-foreground">
+                          <strong className="font-mono text-foreground">
+                            {c.path}
+                          </strong>
+                          : {JSON.stringify(c.from)} → {JSON.stringify(c.to)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
 
-              {validationError ? (
-                <p
-                  role="alert"
-                  style={{
-                    margin: 0,
-                    fontSize: "13px",
-                    color: "#A12A1E",
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
-                  {validationError}
-                </p>
-              ) : changes === null ? (
-                <p style={{ margin: 0, fontSize: "13px", color: "#59615A" }}>
-                  Bấm Validate để server kiểm bản nháp và liệt kê khác biệt so
-                  với bản đang chạy. Publish mở sau khi validate.
-                </p>
-              ) : changes.length === 0 ? (
-                <p style={{ margin: 0, fontSize: "13px", color: "#14502F" }}>
-                  Hợp lệ, không khác bản đang chạy.
-                </p>
-              ) : (
-                <ul
-                  style={{
-                    listStyle: "none",
-                    margin: 0,
-                    padding: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                    fontSize: "12px",
-                    maxHeight: "240px",
-                    overflowY: "auto",
-                  }}
-                >
-                  {changes.map((c) => (
-                    <li
-                      key={c.path}
-                      style={{
-                        display: "flex",
-                        gap: "8px",
-                        alignItems: "baseline",
-                      }}
-                    >
-                      <Check width={13} height={13} color="#14502F" />
-                      <span
-                        style={{ color: "#3F4741", wordBreak: "break-all" }}
-                      >
-                        <b>{c.path}</b>: {JSON.stringify(c.from)} →{" "}
-                        {JSON.stringify(c.to)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            {/* Economic Impact Card (nếu chọn livestock) */}
+            {/* Economic Impact Card */}
             {activeDomain === "livestock" && (
-              <section
-                style={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E3E6E1",
-                  borderRadius: "12px",
-                  padding: "18px",
-                }}
-              >
-                <h4
-                  style={{
-                    margin: "0 0 10px",
-                    fontSize: "14px",
-                    fontWeight: 700,
-                  }}
-                >
-                  Ước tính kinh tế ({animal.name})
-                </h4>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr auto",
-                    gap: "6px",
-                    fontSize: "13px",
-                  }}
-                >
-                  <span style={{ color: "#59615A" }}>Xu sinh ra / giờ:</span>
-                  <b style={{ color: "#14502F" }}>{xuPerHour} Xu/h</b>
-                  <span style={{ color: "#59615A" }}>XP sinh ra / giờ:</span>
-                  <b style={{ color: "#14502F" }}>{xpPerHour} XP/h</b>
-                  <span style={{ color: "#59615A" }}>Thức ăn / giờ:</span>
-                  <b>
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm">
+                    Ước tính kinh tế ({animal.name})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-[1fr_auto] gap-y-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Xu sinh ra / giờ
+                  </span>
+                  <strong className="font-mono text-primary tabular-nums">
+                    {xuPerHour} Xu/h
+                  </strong>
+                  <span className="text-muted-foreground">
+                    XP sinh ra / giờ
+                  </span>
+                  <strong className="font-mono text-primary tabular-nums">
+                    {xpPerHour} XP/h
+                  </strong>
+                  <span className="text-muted-foreground">Thức ăn / giờ</span>
+                  <strong className="font-mono text-foreground tabular-nums">
                     {Math.round(
                       (60 / animal.cycleMinutes) * animal.feedPerCycle * 10,
                     ) / 10}{" "}
                     phần
-                  </b>
-                </div>
-              </section>
+                  </strong>
+                </CardContent>
+              </Card>
             )}
 
             {/* Publish Form */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "18px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-              }}
-            >
-              <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 700 }}>
-                Publish {activeDomain}@v{currentVersion + 1}
-              </h4>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm">
+                  Publish {activeDomain}@v{currentVersion + 1}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handlePublish} className="space-y-3.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Môi trường áp dụng</Label>
+                    <Select
+                      value={publishScope}
+                      onValueChange={(val) =>
+                        setPublishScope(
+                          val as
+                            | "Staging"
+                            | "Production (Canary 10%)"
+                            | "Production (Toàn bộ)",
+                        )
+                      }
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Staging">
+                          Staging (Thử nghiệm)
+                        </SelectItem>
+                        <SelectItem value="Production (Canary 10%)">
+                          Production (Canary 10%)
+                        </SelectItem>
+                        <SelectItem value="Production (Toàn bộ)">
+                          Production (Toàn bộ Server)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-              <form onSubmit={handlePublish} className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <Label className="text-xs">Môi trường áp dụng</Label>
-                  <Select
-                    value={publishScope}
-                    onValueChange={(val) => setPublishScope(val as any)}
-                  >
-                    <SelectTrigger className="h-[38px] text-[13px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Staging">Staging (Thử nghiệm)</SelectItem>
-                      <SelectItem value="Production (Canary 10%)">
-                        Production (Canary 10%)
-                      </SelectItem>
-                      <SelectItem value="Production (Toàn bộ)">
-                        Production (Toàn bộ Server)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <Label className="text-xs">Lý do publish *</Label>
-                  <Textarea
-                    rows={2}
-                    required
-                    value={publishReason}
-                    onChange={(e) => setPublishReason(e.target.value)}
-                    placeholder={`Ví dụ: Cập nhật thông số ${activeDomain} v${currentVersion + 1} theo PD-08`}
-                    className="text-xs min-h-[60px]"
-                  />
-                </div>
-
-                {publishScope.includes("Production") && (
-                  <div className="flex flex-col gap-1 bg-[#FDECEA] p-2.5 rounded-md">
-                    <Label className="text-xs font-bold text-[#B42318] flex items-center gap-1">
-                      <Shield className="w-3.5 h-3.5" />
-                      TOTP MFA (6 số):
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">
+                      Lý do publish <span className="text-destructive">*</span>
                     </Label>
-                    <Input
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="123456"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                      className="h-9 border-[#B42318] text-center tracking-[0.2em] font-mono bg-white"
+                    <Textarea
+                      rows={2}
+                      required
+                      value={publishReason}
+                      onChange={(e) => setPublishReason(e.target.value)}
+                      placeholder={`Ví dụ: Cập nhật thông số ${activeDomain} v${currentVersion + 1} theo PD-08`}
+                      className="text-xs min-h-[64px]"
                     />
                   </div>
-                )}
 
-                <Button
-                  type="submit"
-                  disabled={!validationSuccess || publishing}
-                  title={validationSuccess ? undefined : "Validate bản nháp trước khi publish"}
-                  className="h-10 text-[13px] font-semibold"
-                >
-                  <Upload className="w-4 h-4" />
-                  Xuất bản {activeDomain}@v{currentVersion + 1}
-                </Button>
-              </form>
-            </section>
+                  {publishScope.includes("Production") && (
+                    <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
+                      <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
+                        <Shield className="h-3.5 w-3.5" />
+                        TOTP MFA (6 chữ số)
+                      </Label>
+                      <Input
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="123456"
+                        value={totpCode}
+                        onChange={(e) =>
+                          setTotpCode(
+                            e.target.value.replace(/\D/g, "").slice(0, 6),
+                          )
+                        }
+                        className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    disabled={!validationSuccess || publishing}
+                    title={
+                      validationSuccess
+                        ? undefined
+                        : "Validate bản nháp trước khi publish"
+                    }
+                    className="w-full font-semibold"
+                  >
+                    <Upload className="h-4 w-4" />
+                    Xuất bản {activeDomain}@v{currentVersion + 1}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
           </aside>
         </div>
       </div>

@@ -76,8 +76,8 @@ export function ConfigEditorial({
           canPublish={canPublish}
         />
       )}
-      <section className="grid gap-3 rounded-xl border bg-white p-4">
-        <h2 className="font-semibold">
+      <section className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-card">
+        <h2 className="text-sm font-semibold text-foreground">
           Bảng số liệu wiki từ cấu hình Published
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -145,8 +145,8 @@ function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
   }
 
   return (
-    <section className="grid gap-3 rounded-xl border bg-white p-4">
-      <h2 className="font-semibold">
+    <section className="grid gap-3 rounded-xl border border-border bg-card p-5 shadow-card">
+      <h2 className="text-sm font-semibold text-foreground">
         Nháp patch notes · {domain}@v{version}
       </h2>
       <p className="text-sm text-muted-foreground">

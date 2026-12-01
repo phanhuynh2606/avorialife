@@ -4,6 +4,10 @@ import { Edit3 } from "lucide-react";
 import { useState } from "react";
 import { useAdminStore } from "../../lib/admin-store";
 import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Input,
   Label,
   SortableTableHead,
@@ -14,6 +18,7 @@ import {
   TableRow,
   useTableSort,
 } from "../ui";
+import { cn } from "../../lib/utils";
 
 export function CropsConfigEditor() {
   const { activeDomain, cropsConfig, updateCropItem } = useAdminStore();
@@ -46,288 +51,223 @@ export function CropsConfigEditor() {
   });
 
   if (activeDomain !== "crops") return null;
-  // Cây trồng đang chọn để sửa
   const selectedCrop =
     cropsConfig[selectedCropCode] ||
     cropsConfig.seed_wheat ||
     Object.values(cropsConfig)[0]!;
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "16px",
-      }}
-    >
-      {/* Form chỉnh sửa nhanh cây trồng đang chọn */}
-      <div
-        style={{
-          backgroundColor: "#FFFFFF",
-          border: "1px solid #E3E6E1",
-          borderRadius: "12px",
-          padding: "20px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-            }}
-          >
-            <Edit3 width={16} height={16} color="#1E6B47" />
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
-              Chỉnh sửa thông số cây: {selectedCrop.name} ({selectedCrop.code})
-            </h3>
-          </div>
-          <span style={{ fontSize: "12px", color: "#59615A" }}>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Edit3 className="h-4 w-4 text-primary" />
+            Chỉnh sửa thông số cây: {selectedCrop.name} ({selectedCrop.code})
+          </CardTitle>
+          <span className="font-mono text-xs text-muted-foreground">
             Cấp mở khóa: Lv {selectedCrop.unlockLevel}
           </span>
-        </div>
+        </CardHeader>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-            gap: "12px",
-          }}
-        >
-          <div className="flex flex-col gap-1">
+        <CardContent className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          <div className="space-y-1">
             <Label className="text-xs">Giá hạt mua (Xu)</Label>
             <Input
               type="number"
               value={selectedCrop.seedCostXu}
               onChange={(e) =>
                 updateCropItem(selectedCrop.code, {
-                  seedCostXu: parseInt(e.target.value) || 0,
+                  seedCostXu: parseInt(e.target.value, 10) || 0,
                 })
               }
-              className="h-9 px-2 text-[13px]"
+              className="font-mono tabular-nums"
             />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="space-y-1">
             <Label className="text-xs">Thời gian chín (giây)</Label>
             <Input
               type="number"
               value={selectedCrop.growSeconds}
               onChange={(e) =>
                 updateCropItem(selectedCrop.code, {
-                  growSeconds: parseInt(e.target.value) || 0,
+                  growSeconds: parseInt(e.target.value, 10) || 0,
                 })
               }
-              className="h-9 px-2 text-[13px]"
+              className="font-mono tabular-nums"
             />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="space-y-1">
             <Label className="text-xs">Sản lượng thu</Label>
             <Input
               type="number"
               value={selectedCrop.harvestQuantity}
               onChange={(e) =>
                 updateCropItem(selectedCrop.code, {
-                  harvestQuantity: parseInt(e.target.value) || 0,
+                  harvestQuantity: parseInt(e.target.value, 10) || 0,
                 })
               }
-              className="h-9 px-2 text-[13px]"
+              className="font-mono tabular-nums"
             />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="space-y-1">
             <Label className="text-xs">Giá bán / đơn vị (Xu)</Label>
             <Input
               type="number"
               value={selectedCrop.sellXuPerUnit}
               onChange={(e) =>
                 updateCropItem(selectedCrop.code, {
-                  sellXuPerUnit: parseInt(e.target.value) || 0,
+                  sellXuPerUnit: parseInt(e.target.value, 10) || 0,
                 })
               }
-              className="h-9 px-2 text-[13px]"
+              className="font-mono tabular-nums"
             />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="space-y-1">
             <Label className="text-xs">XP thu hoạch</Label>
             <Input
               type="number"
               value={selectedCrop.xpReward}
               onChange={(e) =>
                 updateCropItem(selectedCrop.code, {
-                  xpReward: parseInt(e.target.value) || 0,
+                  xpReward: parseInt(e.target.value, 10) || 0,
                 })
               }
-              className="h-9 px-2 text-[13px]"
+              className="font-mono tabular-nums"
             />
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* Bảng 15 loại cây */}
-      <div
-        style={{
-          backgroundColor: "#FFFFFF",
-          border: "1px solid #E3E6E1",
-          borderRadius: "12px",
-          padding: "20px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "12px",
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
-            Danh mục 15 loại cây trồng (Click để sửa)
-          </h3>
-          <span style={{ fontSize: "12px", color: "#59615A" }}>
-            Click dòng để chọn cây chỉnh sửa ở trên
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border py-4">
+          <CardTitle>Danh mục 15 loại cây trồng</CardTitle>
+          <span className="text-xs text-muted-foreground">
+            Click dòng để chỉnh sửa ở trên
           </span>
-        </div>
-        <div className="overflow-x-auto">
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
-                <SortableTableHead
-                  sortKey="name"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("name")}
-                  className="px-3 h-10"
+        </CardHeader>
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <SortableTableHead
+                sortKey="name"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("name")}
+              >
+                Cây trồng
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="code"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("code")}
+              >
+                Mã hạt
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="unlockLevel"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("unlockLevel")}
+              >
+                Cấp mở
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="seedCostXu"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("seedCostXu")}
+                align="right"
+              >
+                Giá hạt (Xu)
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="growSeconds"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("growSeconds")}
+                align="right"
+              >
+                Thời gian chín
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="harvestQuantity"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("harvestQuantity")}
+                align="right"
+              >
+                Sản lượng
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="sellXuPerUnit"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("sellXuPerUnit")}
+                align="right"
+              >
+                Giá bán/đv
+              </SortableTableHead>
+              <SortableTableHead
+                sortKey="xpReward"
+                activeKey={cropSortKey}
+                direction={cropSortDir}
+                onSort={() => toggleCropSort("xpReward")}
+                align="right"
+              >
+                XP
+              </SortableTableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedCrops.map((crop) => {
+              const isSel = selectedCropCode === crop.code;
+              return (
+                <TableRow
+                  key={crop.code}
+                  onClick={() => setSelectedCropCode(crop.code)}
+                  className={cn(
+                    "cursor-pointer",
+                    isSel && "bg-primary/10 hover:bg-primary/15",
+                  )}
                 >
-                  Cây trồng
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="code"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("code")}
-                  className="px-3 h-10"
-                >
-                  Mã hạt
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="unlockLevel"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("unlockLevel")}
-                  className="px-3 h-10"
-                >
-                  Cấp mở
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="seedCostXu"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("seedCostXu")}
-                  align="right"
-                  className="px-3 h-10"
-                >
-                  Giá hạt (Xu)
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="growSeconds"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("growSeconds")}
-                  align="right"
-                  className="px-3 h-10"
-                >
-                  Thời gian chín
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="harvestQuantity"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("harvestQuantity")}
-                  align="right"
-                  className="px-3 h-10"
-                >
-                  Sản lượng
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="sellXuPerUnit"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("sellXuPerUnit")}
-                  align="right"
-                  className="px-3 h-10"
-                >
-                  Giá bán/đv
-                </SortableTableHead>
-                <SortableTableHead
-                  sortKey="xpReward"
-                  activeKey={cropSortKey}
-                  direction={cropSortDir}
-                  onSort={() => toggleCropSort("xpReward")}
-                  align="right"
-                  className="px-3 h-10"
-                >
-                  XP
-                </SortableTableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedCrops.map((crop) => {
-                const isSel = selectedCropCode === crop.code;
-                return (
-                  <TableRow
-                    key={crop.code}
-                    onClick={() => setSelectedCropCode(crop.code)}
-                    className={
-                      isSel
-                        ? "bg-[#F0F6F2] hover:bg-[#F0F6F2] cursor-pointer"
-                        : "cursor-pointer"
-                    }
+                  <TableCell
+                    className={cn(
+                      "font-semibold",
+                      isSel ? "text-primary" : "text-foreground",
+                    )}
                   >
-                    <TableCell
-                      className={`px-3 py-2.5 font-semibold ${
-                        isSel ? "text-[#1E6B47]" : ""
-                      }`}
-                    >
-                      {crop.name} {isSel && "✏️"}
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 font-mono text-[#59615A]">
-                      {crop.code}
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5">
-                      Lv {crop.unlockLevel}
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right">
-                      {crop.seedCostXu} Xu
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right">
-                      {crop.growSeconds >= 3600
-                        ? `${crop.growSeconds / 3600}h`
-                        : `${crop.growSeconds / 60}p`}
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right">
-                      {crop.harvestQuantity} đv
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right text-[#1E6B47] font-semibold">
-                      {crop.sellXuPerUnit} Xu
-                    </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right font-bold text-[#14502F]">
-                      +{crop.xpReward} XP
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+                    {crop.name}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {crop.code}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    Lv {crop.unlockLevel}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {crop.seedCostXu} Xu
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {crop.growSeconds >= 3600
+                      ? `${crop.growSeconds / 3600}h`
+                      : `${crop.growSeconds / 60}p`}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {crop.harvestQuantity} đv
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-semibold text-primary tabular-nums">
+                    {crop.sellXuPerUnit} Xu
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    +{crop.xpReward} XP
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Card>
     </div>
   );
 }

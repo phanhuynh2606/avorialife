@@ -1,12 +1,14 @@
 "use client";
 
 import React from "react";
+import { Package } from "lucide-react";
 import { INVENTORY_MAX_SLOTS, INVENTORY_MAX_STACK } from "../../../constants";
+import { cn } from "../../../lib/utils";
 
 export interface InventoryItem {
   name: string;
   qty: number;
-  icon: string;
+  icon?: string;
   slotIndex: number;
 }
 
@@ -16,54 +18,60 @@ interface PlayerInventoryGridProps {
 
 // Lưới 35 ô túi đồ người chơi theo chuẩn Board 03
 export function PlayerInventoryGrid({ items }: PlayerInventoryGridProps) {
-  const slots = Array.from({ length: INVENTORY_MAX_SLOTS }, (_, i) => items.find((item) => item.slotIndex === i) || null);
+  const slots = Array.from(
+    { length: INVENTORY_MAX_SLOTS },
+    (_, i) => items.find((item) => item.slotIndex === i) || null,
+  );
   const usedSlotsCount = items.length;
 
   return (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Túi đồ người chơi (35 ô)</h3>
-          <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#59615A" }}>
-            Sức chứa: {usedSlotsCount} / {INVENTORY_MAX_SLOTS} ô · Xếp chồng tối đa {INVENTORY_MAX_STACK} / ô
+          <h3 className="text-sm font-semibold text-foreground">
+            Túi đồ người chơi ({INVENTORY_MAX_SLOTS} ô)
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            Sức chứa: {usedSlotsCount} / {INVENTORY_MAX_SLOTS} ô · Xếp chồng tối
+            đa {INVENTORY_MAX_STACK} / ô
           </p>
         </div>
-        <span style={{ fontSize: "12px", backgroundColor: "#E5F1EA", color: "#14502F", padding: "4px 10px", borderRadius: "999px", fontWeight: 600 }}>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
           Trạng thái: Bình thường
         </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "10px" }}>
+      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-2.5">
         {slots.map((slot, idx) => (
           <div
             key={idx}
-            style={{
-              minHeight: "84px",
-              borderRadius: "8px",
-              padding: "8px",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              backgroundColor: slot ? "#FFFFFF" : "#F6F7F5",
-              border: slot ? "1px solid #D3D8D1" : "1px dashed #D3D8D1",
-              boxShadow: slot ? "0 1px 3px rgba(0,0,0,0.05)" : "none",
-            }}
+            className={cn(
+              "min-h-[84px] rounded-xl p-2.5 flex flex-col justify-between transition-colors",
+              slot
+                ? "border border-border bg-card shadow-sm hover:border-primary/40"
+                : "border border-dashed border-border/70 bg-muted/30",
+            )}
           >
             {slot ? (
               <>
-                <div style={{ fontSize: "20px" }}>{slot.icon}</div>
-                <div>
-                  <div style={{ fontSize: "12px", fontWeight: 600, color: "#161A17", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {slot.name}
+                <div className="flex items-center justify-between">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                    <Package className="h-3.5 w-3.5" />
                   </div>
-                  <div style={{ fontSize: "11px", color: "#1E6B47", fontWeight: 700 }}>
+                  <span className="font-mono text-[11px] font-bold text-primary tabular-nums">
                     ×{slot.qty}
-                  </div>
+                  </span>
+                </div>
+                <div
+                  title={slot.name}
+                  className="mt-2 truncate text-xs font-semibold text-foreground"
+                >
+                  {slot.name}
                 </div>
               </>
             ) : (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#8A9A8F", fontSize: "11px" }}>
-                Trống
+              <div className="flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground/60">
+                #{idx + 1}
               </div>
             )}
           </div>

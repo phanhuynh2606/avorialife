@@ -1,11 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
+import { Check, Copy, Gift, Plus, Users, X } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import { GiftcodeItem } from "../../lib/admin-mock-data";
 import {
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   Input,
   Label,
   PageHeader,
@@ -23,28 +29,55 @@ import {
   Tabs,
   useTableSort,
 } from "../../components/ui";
-import { Gift, Plus, Copy, Check, Users } from "lucide-react";
+import { cn } from "../../lib/utils";
+
+const RECENT_CLAIMS = [
+  {
+    time: "11:42",
+    player: "Minh Khang (P-10231)",
+    status: "Thành công",
+    reward: "+500 Xu, 10 Lúa Mì",
+  },
+  {
+    time: "11:35",
+    player: "Hải Đăng (P-10482)",
+    status: "Thành công",
+    reward: "+500 Xu, 10 Lúa Mì",
+  },
+  {
+    time: "11:10",
+    player: "Bảo Ngọc (P-10877)",
+    status: "Thành công",
+    reward: "+500 Xu, 10 Lúa Mì",
+  },
+  {
+    time: "10:50",
+    player: "Thu Trang (P-09311)",
+    status: "Đã nhận trước đó",
+    reward: "Lỗi: CodeSingleUse",
+  },
+];
 
 export default function GiftcodePage() {
   const { giftcodes, createGiftcode, setGiftcodeEnabled, showNotification } =
     useAdminStore();
 
-  // Tắt / bật lại mã: hỏi lý do (≥ 5 ký tự, server ghi audit)
   const handleToggle = (id: string, enable: boolean) => {
     const reason = window
       .prompt(enable ? "Lý do bật lại mã?" : "Lý do tắt mã?")
       ?.trim();
     if (!reason || reason.length < 5) {
-      if (reason !== undefined)
+      if (reason !== undefined) {
         showNotification("Lý do tối thiểu 5 ký tự", "error");
+      }
       return;
     }
     setGiftcodeEnabled(id, enable, reason);
   };
+
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Form state tạo code mới
   const [newCode, setNewCode] = useState("");
   const [newKind, setNewKind] = useState<"newbie" | "event" | "compensation">(
     "event",
@@ -114,41 +147,12 @@ export default function GiftcodePage() {
     setNewCode("");
   };
 
-  // Mock lượt nhập gần đây của mã TANTHU2026
-  const recentClaims = [
-    {
-      time: "11:42",
-      player: "Minh Khang (P-10231)",
-      status: "Thành công",
-      reward: "+500 Xu, 10 Lúa Mì",
-    },
-    {
-      time: "11:35",
-      player: "Hải Đăng (P-10482)",
-      status: "Thành công",
-      reward: "+500 Xu, 10 Lúa Mì",
-    },
-    {
-      time: "11:10",
-      player: "Bảo Ngọc (P-10877)",
-      status: "Thành công",
-      reward: "+500 Xu, 10 Lúa Mì",
-    },
-    {
-      time: "10:50",
-      player: "Thu Trang (P-09311)",
-      status: "Đã nhận trước đó",
-      reward: "Lỗi: CodeSingleUse",
-    },
-  ];
-
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        {/* Header & Tabs */}
+      <div className="space-y-6">
         <PageHeader
-          title="Quản lý Giftcode (Mã quà tặng)"
-          description="Phát hành mã quà tặng tân thủ, sự kiện và đền bù lỗi game. Server-authoritative idempotency."
+          title="Quản lý Giftcode"
+          description="Phát hành mã quà tặng tân thủ, sự kiện và đền bù lỗi game với cơ chế idempotency trên server."
         >
           <Tabs
             items={[
@@ -162,71 +166,84 @@ export default function GiftcodePage() {
           />
         </PageHeader>
 
-        {/* 2-Column Layout */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "20px",
-            alignItems: "flex-start",
-          }}
-        >
-          {/* Left Column: Code List Table & Recent Claims */}
-          <div
-            style={{
-              flex: "2 1 600px",
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: "20px",
-            }}
-          >
-            {/* Table */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  padding: "16px 20px",
-                  borderBottom: "1px solid #E3E6E1",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Cột trái: Danh sách mã + Lượt nhập gần đây */}
+          <div className="lg:col-span-8 space-y-5">
+            <Card className="overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-4">
+                <CardTitle>
                   Danh sách mã quà tặng ({filteredCodes.length})
-                </h2>
-                <span style={{ fontSize: "12px", color: "#59615A" }}>
+                </CardTitle>
+                <span className="text-xs text-muted-foreground">
                   Giới hạn 1 lần / Player ID
                 </span>
-              </div>
+              </CardHeader>
 
-              <div className="overflow-x-auto">
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow className="bg-[#F6F7F5] hover:bg-[#F6F7F5]">
-                      <SortableTableHead sortKey="code" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("code")} className="px-4 h-10">Mã Code</SortableTableHead>
-                      <SortableTableHead sortKey="kind" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("kind")} className="px-4 h-10">Loại</SortableTableHead>
-                      <SortableTableHead sortKey="reward" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("reward")} className="px-4 h-10">Phần thưởng</SortableTableHead>
-                      <SortableTableHead sortKey="used" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("used")} className="px-4 h-10">
-                        Đã nhập / Hạn mức
-                      </SortableTableHead>
-                      <SortableTableHead sortKey="expiresAt" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("expiresAt")} className="px-4 h-10">Hạn dùng</SortableTableHead>
-                      <SortableTableHead sortKey="status" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("status")} className="px-4 h-10">Trạng thái</SortableTableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sortedCodes.map((c) => (
+              <Table className="text-[13px]">
+                <TableHeader>
+                  <TableRow>
+                    <SortableTableHead
+                      sortKey="code"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("code")}
+                    >
+                      Mã Code
+                    </SortableTableHead>
+                    <SortableTableHead
+                      sortKey="kind"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("kind")}
+                    >
+                      Loại
+                    </SortableTableHead>
+                    <SortableTableHead
+                      sortKey="reward"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("reward")}
+                    >
+                      Phần thưởng
+                    </SortableTableHead>
+                    <SortableTableHead
+                      sortKey="used"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("used")}
+                    >
+                      Đã nhập / Hạn mức
+                    </SortableTableHead>
+                    <SortableTableHead
+                      sortKey="expiresAt"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("expiresAt")}
+                    >
+                      Hạn dùng
+                    </SortableTableHead>
+                    <SortableTableHead
+                      sortKey="status"
+                      activeKey={sortKey}
+                      direction={sortDir}
+                      onSort={() => toggleSort("status")}
+                    >
+                      Trạng thái
+                    </SortableTableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedCodes.map((c) => {
+                    const usagePct = Math.min(
+                      100,
+                      Math.round((c.usedCount / Math.max(1, c.maxUses)) * 100),
+                    );
+                    const full = c.usedCount >= c.maxUses;
+                    return (
                       <TableRow key={c.code}>
-                        <TableCell className="px-4 py-3">
+                        <TableCell>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-sm text-[#1E6B47]">
+                            <span className="font-mono text-sm font-bold text-primary">
                               {c.code}
                             </span>
                             <Button
@@ -235,342 +252,277 @@ export default function GiftcodePage() {
                               size="icon"
                               onClick={() => handleCopy(c.code)}
                               title="Sao chép mã"
-                              className="h-6 w-6 text-[#8A9A8F]"
+                              aria-label={`Sao chép mã ${c.code}`}
+                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
                             >
                               {copiedCode === c.code ? (
-                                <Check className="w-3.5 h-3.5 text-[#14502F]" />
+                                <Check className="h-3.5 w-3.5 text-emerald-500" />
                               ) : (
-                                <Copy className="w-3.5 h-3.5" />
+                                <Copy className="h-3.5 w-3.5" />
                               )}
                             </Button>
                           </div>
                         </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              padding: "2px 8px",
-                              borderRadius: "4px",
-                              backgroundColor: "#F6F7F5",
-                              color: "#59615A",
-                            }}
-                          >
+                        <TableCell>
+                          <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                             {c.kindLabel}
                           </span>
                         </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <div style={{ fontWeight: 600, color: "#161A17" }}>
+                        <TableCell>
+                          <div className="font-mono font-semibold text-foreground tabular-nums">
                             +{c.xuReward.toLocaleString()} Xu
                           </div>
                           {c.items.length > 0 && (
-                            <div style={{ fontSize: "11px", color: "#59615A" }}>
+                            <div className="text-[11px] text-muted-foreground">
                               {c.items
                                 .map((it) => `${it.name} ×${it.quantity}`)
                                 .join(", ")}
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <div className="font-mono font-semibold">
+                        <TableCell>
+                          <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
                             {c.usedCount.toLocaleString()} /{" "}
                             {c.maxUses.toLocaleString()}
                           </div>
-                          <div
-                            style={{
-                              height: "4px",
-                              backgroundColor: "#E3E6E1",
-                              borderRadius: "2px",
-                              width: "100px",
-                              marginTop: "4px",
-                            }}
-                          >
+                          <div className="mt-1.5 h-1.5 w-24 overflow-hidden rounded-full bg-muted">
                             <div
-                              style={{
-                                height: "4px",
-                                width: `${Math.min(100, Math.round((c.usedCount / c.maxUses) * 100))}%`,
-                                backgroundColor:
-                                  c.usedCount >= c.maxUses
-                                    ? "#B42318"
-                                    : "#2F8F5F",
-                                borderRadius: "2px",
-                              }}
+                              style={{ width: `${usagePct}%` }}
+                              className={cn(
+                                "h-full rounded-full",
+                                full ? "bg-rose-500" : "bg-primary",
+                              )}
                             />
                           </div>
                         </TableCell>
-                        <TableCell className="px-4 py-3 text-[#59615A]">
+                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                           {c.expiresAt}
                         </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <span
-                            style={{
-                              fontSize: "11px",
-                              fontWeight: 600,
-                              padding: "2px 8px",
-                              borderRadius: "999px",
-                              backgroundColor:
-                                c.status === "active" ? "#E5F1EA" : "#FDECEA",
-                              color:
-                                c.status === "active" ? "#14502F" : "#B42318",
-                            }}
-                          >
-                            {c.status === "active"
-                              ? "Đang chạy"
-                              : c.status === "disabled"
-                                ? "Đã tắt"
-                                : "Hết hạn"}
-                          </span>
-                          {c.id && c.status !== "expired" && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                handleToggle(c.id!, c.status === "disabled")
-                              }
-                              className="ml-2 h-6 px-2 text-[11px] font-semibold"
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                                c.status === "active"
+                                  ? "border-emerald-500/25 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                                  : "border-rose-500/30 bg-rose-500/12 text-rose-500",
+                              )}
                             >
-                              {c.status === "disabled" ? "Bật lại" : "Tắt"}
-                            </Button>
-                          )}
+                              {c.status === "active"
+                                ? "Đang chạy"
+                                : c.status === "disabled"
+                                  ? "Đã tắt"
+                                  : "Hết hạn"}
+                            </span>
+                            {c.id && c.status !== "expired" && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  handleToggle(c.id!, c.status === "disabled")
+                                }
+                                className="h-6 px-2 text-[11px]"
+                              >
+                                {c.status === "disabled" ? "Bật lại" : "Tắt"}
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </section>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
 
-            {/* Recent Claims Section */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "20px",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  marginBottom: "14px",
-                }}
-              >
-                <Users width={18} height={18} color="#1E6B47" />
-                <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-primary" />
                   Lượt nhập gần đây · TANTHU2026
-                </h2>
-              </div>
-
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-              >
-                {recentClaims.map((r, i) => (
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {RECENT_CLAIMS.map((r, i) => (
                   <div
                     key={i}
-                    style={{
-                      padding: "10px 14px",
-                      backgroundColor: "#F6F7F5",
-                      borderRadius: "6px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      fontSize: "13px",
-                    }}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-3.5 py-2.5 text-xs"
                   >
-                    <div>
-                      <span style={{ fontWeight: 600, color: "#161A17" }}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">
                         {r.player}
                       </span>
-                      <span
-                        style={{
-                          color: "#59615A",
-                          marginLeft: "10px",
-                          fontSize: "12px",
-                        }}
-                      >
-                        {r.reward}
-                      </span>
+                      <span className="text-muted-foreground">{r.reward}</span>
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
-                    >
+                    <div className="flex items-center gap-3">
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          color:
-                            r.status === "Thành công" ? "#14502F" : "#B42318",
-                        }}
+                        className={cn(
+                          "font-semibold",
+                          r.status === "Thành công"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-500",
+                        )}
                       >
                         {r.status}
                       </span>
-                      <span style={{ fontSize: "12px", color: "#8A9A8F" }}>
+                      <span className="font-mono text-muted-foreground tabular-nums">
                         {r.time}
                       </span>
                     </div>
                   </div>
                 ))}
-              </div>
-            </section>
+              </CardContent>
+            </Card>
           </div>
 
-          {/* Right Column: Create Code Form */}
-          <section
-            style={{
-              flex: "1 1 320px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              padding: "24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Gift width={20} height={20} color="#1E6B47" />
-              <h2 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>
+          {/* Cột phải: Form tạo mã mới */}
+          <Card className="lg:col-span-4">
+            <CardHeader className="border-b border-border pb-4">
+              <CardTitle className="flex items-center gap-2">
+                <Gift className="h-4 w-4 text-primary" />
                 Tạo mã Giftcode mới
-              </h2>
-            </div>
-            <p style={{ margin: 0, fontSize: "13px", color: "#59615A" }}>
-              Mỗi mã tạo ra sẽ lập tức có hiệu lực và ghi Audit Log.
-            </p>
+              </CardTitle>
+              <CardDescription>
+                Mỗi mã tạo ra sẽ lập tức có hiệu lực và được ghi Audit Log.
+              </CardDescription>
+            </CardHeader>
 
-            <form onSubmit={handleCreateSubmit} className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <Label>Mã code (Viết hoa):</Label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="VD: TET2027, TRIAN100K"
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-                  className="font-mono text-sm font-bold"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label>Mục đích phát hành:</Label>
-                <Select
-                  value={newKind}
-                  onValueChange={(val) => setNewKind(val as any)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="event">Sự kiện cộng đồng</SelectItem>
-                    <SelectItem value="newbie">Chào đón Tân thủ</SelectItem>
-                    <SelectItem value="compensation">Đền bù bảo trì / lỗi</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="flex flex-col gap-1.5">
-                  <Label>Thưởng Xu:</Label>
+            <CardContent className="p-5">
+              <form onSubmit={handleCreateSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label>Mã code (Viết hoa)</Label>
                   <Input
-                    type="number"
-                    min={0}
-                    value={newXu}
-                    onChange={(e) => setNewXu(Number(e.target.value))}
+                    type="text"
+                    required
+                    placeholder="VD: TET2027, TRIAN100K"
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value.toUpperCase())}
+                    className="font-mono font-bold tracking-wider"
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label>Hạn mức nhập:</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    value={newLimit}
-                    onChange={(e) => setNewLimit(Number(e.target.value))}
-                  />
-                </div>
-              </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label>Ngày hết hạn:</Label>
-                <Input
-                  type="text"
-                  placeholder="DD/MM/YYYY"
-                  value={newExpiry}
-                  onChange={(e) => setNewExpiry(e.target.value)}
-                />
-              </div>
-
-              {/* Items Attached */}
-              <div className="flex flex-col gap-2">
-                <div className="flex justify-between items-center">
-                  <Label>Vật phẩm đính kèm:</Label>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={handleAddItem}
-                    className="h-auto p-0 text-xs font-semibold"
+                <div className="space-y-1.5">
+                  <Label>Mục đích phát hành</Label>
+                  <Select
+                    value={newKind}
+                    onValueChange={(val) =>
+                      setNewKind(val as "newbie" | "event" | "compensation")
+                    }
                   >
-                    + Thêm vật phẩm
-                  </Button>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="event">Sự kiện cộng đồng</SelectItem>
+                      <SelectItem value="newbie">Chào đón Tân thủ</SelectItem>
+                      <SelectItem value="compensation">
+                        Đền bù bảo trì / lỗi
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                {items.map((it, idx) => (
-                  <div key={idx} className="flex gap-2 items-center">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <Label>Thưởng Xu</Label>
                     <Input
-                      type="text"
-                      value={it.name}
-                      placeholder="Mã vật phẩm, VD: seed_carrot"
-                      aria-label="Mã vật phẩm"
-                      onChange={(e) => {
-                        const copy = [...items];
-                        if (copy[idx]) {
-                          copy[idx] = { ...copy[idx], name: e.target.value };
-                          setItems(copy);
-                        }
-                      }}
-                      className="flex-[2] h-9 text-xs"
+                      type="number"
+                      min={0}
+                      value={newXu}
+                      onChange={(e) => setNewXu(Number(e.target.value))}
+                      className="font-mono tabular-nums"
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Hạn mức nhập</Label>
                     <Input
                       type="number"
                       min={1}
-                      value={it.quantity}
-                      onChange={(e) => {
-                        const copy = [...items];
-                        if (copy[idx]) {
-                          copy[idx] = {
-                            ...copy[idx],
-                            quantity: Number(e.target.value),
-                          };
-                          setItems(copy);
-                        }
-                      }}
-                      className="w-[60px] h-9 text-xs px-2"
+                      value={newLimit}
+                      onChange={(e) => setNewLimit(Number(e.target.value))}
+                      className="font-mono tabular-nums"
                     />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Ngày hết hạn</Label>
+                  <Input
+                    type="text"
+                    placeholder="DD/MM/YYYY"
+                    value={newExpiry}
+                    onChange={(e) => setNewExpiry(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Vật phẩm đính kèm</Label>
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleRemoveItem(idx)}
-                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      variant="link"
+                      size="sm"
+                      onClick={handleAddItem}
+                      className="h-auto p-0 text-xs font-semibold"
                     >
-                      ×
+                      + Thêm vật phẩm
                     </Button>
                   </div>
-                ))}
-              </div>
 
-              <Button type="submit" size="lg" className="h-11 font-semibold mt-2">
-                <Plus className="w-4 h-4" />
-                Tạo mã Giftcode
-              </Button>
-            </form>
-          </section>
+                  {items.map((it, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <Input
+                        type="text"
+                        value={it.name}
+                        placeholder="Mã vật phẩm, VD: seed_carrot"
+                        aria-label="Mã vật phẩm"
+                        onChange={(e) => {
+                          const copy = [...items];
+                          if (copy[idx]) {
+                            copy[idx] = { ...copy[idx], name: e.target.value };
+                            setItems(copy);
+                          }
+                        }}
+                        className="flex-[2] font-mono text-xs"
+                      />
+                      <Input
+                        type="number"
+                        min={1}
+                        value={it.quantity}
+                        onChange={(e) => {
+                          const copy = [...items];
+                          if (copy[idx]) {
+                            copy[idx] = {
+                              ...copy[idx],
+                              quantity: Number(e.target.value),
+                            };
+                            setItems(copy);
+                          }
+                        }}
+                        className="w-16 font-mono text-xs tabular-nums px-2"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemoveItem(idx)}
+                        aria-label="Xóa vật phẩm"
+                        className="h-8 w-8 text-muted-foreground hover:text-rose-500"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+
+                <Button type="submit" size="lg" className="w-full font-semibold">
+                  <Plus className="h-4 w-4" />
+                  Tạo mã Giftcode
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </AdminShell>

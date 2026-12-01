@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowUpRight, MapPin, Search, ShieldOff, Unlock, VolumeX, Wallet } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
+  Card,
   Input,
   PageHeader,
   Select,
@@ -23,11 +25,23 @@ import {
   Tabs,
 } from "../../components/ui";
 import { PlayerStatsGrid } from "./components/PlayerStatsGrid";
-import { PlayerInventoryGrid, InventoryItem } from "./components/PlayerInventoryGrid";
+import {
+  PlayerInventoryGrid,
+  type InventoryItem,
+} from "./components/PlayerInventoryGrid";
 import { adminApi } from "../../lib/admin-api";
 import { PlayerPenaltyModal } from "./components/PlayerPenaltyModal";
+import { cn } from "../../lib/utils";
 
-interface PlayerDetail { id: string; inventoryItems: { storageType: string; slotIndex: number; quantity: number; itemDefinition: { name: string } }[] }
+interface PlayerDetail {
+  id: string;
+  inventoryItems: {
+    storageType: string;
+    slotIndex: number;
+    quantity: number;
+    itemDefinition: { name: string };
+  }[];
+}
 
 export default function PlayersPage() {
   const { players, ledger, loadLedger, updatePlayerStatus } = useAdminStore();
@@ -36,21 +50,38 @@ export default function PlayersPage() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState<"overview" | "inventory" | "ledger" | "activity">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "inventory" | "ledger" | "activity"
+  >("overview");
 
   // State Modal kỷ luật
-  const [modalMode, setModalMode] = useState<"mute" | "ban" | "unban" | null>(null);
+  const [modalMode, setModalMode] = useState<"mute" | "ban" | "unban" | null>(
+    null,
+  );
   const [penaltyDuration, setPenaltyDuration] = useState("24 giờ");
   const [penaltyReason, setPenaltyReason] = useState("");
 
+  // Đồng bộ tham số ?q= từ thanh tìm kiếm toàn cục
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setSearchQuery(q);
+  }, []);
+
   const filteredPlayers = players.filter((p) => {
     const q = searchQuery.toLowerCase();
-    const matchesSearch = p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
+    const matchesSearch =
+      p.name.toLowerCase().includes(q) ||
+      p.id.toLowerCase().includes(q) ||
+      p.email.toLowerCase().includes(q);
     const matchesStatus = statusFilter === "all" || p.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const selectedPlayer = players.find((p) => p.id === selectedPlayerId) || players[0];
+  const selectedPlayer =
+    players.find((p) => p.id === selectedPlayerId) ||
+    filteredPlayers[0] ||
+    players[0];
 
   useEffect(() => {
     if (!selectedPlayer?.id) return;
@@ -59,65 +90,93 @@ export default function PlayersPage() {
     setDetailError("");
     useAdminStore.setState({ ledger: [] });
     adminApi<PlayerDetail>(`players/${selectedPlayer.id}`)
-      .then((value) => { if (active) setDetail(value); })
-      .catch((error: Error) => { if (active) setDetailError(error.message); });
-    loadLedger(selectedPlayer.id).catch((error: Error) => { if (active) setDetailError(error.message); });
-    return () => { active = false; };
+      .then((value) => {
+        if (active) setDetail(value);
+      })
+      .catch((error: Error) => {
+        if (active) setDetailError(error.message);
+      });
+    loadLedger(selectedPlayer.id).catch((error: Error) => {
+      if (active) setDetailError(error.message);
+    });
+    return () => {
+      active = false;
+    };
   }, [selectedPlayer?.id, loadLedger]);
 
-  const inventory: InventoryItem[] = detail && detail.id === selectedPlayer?.id
-    ? detail.inventoryItems.filter((item) => item.storageType === "INVENTORY").map((item) => ({ name: item.itemDefinition.name, qty: item.quantity, icon: "📦", slotIndex: item.slotIndex }))
-    : [];
+  const inventory: InventoryItem[] =
+    detail && detail.id === selectedPlayer?.id
+      ? detail.inventoryItems
+          .filter((item) => item.storageType === "INVENTORY")
+          .map((item) => ({
+            name: item.itemDefinition.name,
+            qty: item.quantity,
+            slotIndex: item.slotIndex,
+          }))
+      : [];
 
   const handlePenaltySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlayer) return;
     if (modalMode === "unban") {
-      updatePlayerStatus(selectedPlayer.id, "active", penaltyReason || "Mở khóa trước hạn");
+      updatePlayerStatus(
+        selectedPlayer.id,
+        "active",
+        penaltyReason || "Mở khóa trước hạn",
+      );
     } else if (modalMode === "mute") {
-      updatePlayerStatus(selectedPlayer.id, "muted", penaltyReason || "Vi phạm quy tắc chat", penaltyDuration);
+      updatePlayerStatus(
+        selectedPlayer.id,
+        "muted",
+        penaltyReason || "Vi phạm quy tắc chat",
+        penaltyDuration,
+      );
     } else if (modalMode === "ban") {
-      updatePlayerStatus(selectedPlayer.id, "banned", penaltyReason || "Vi phạm điều khoản", penaltyDuration);
+      updatePlayerStatus(
+        selectedPlayer.id,
+        "banned",
+        penaltyReason || "Vi phạm điều khoản",
+        penaltyDuration,
+      );
     }
     setModalMode(null);
     setPenaltyReason("");
   };
 
+  const playerLedger = selectedPlayer
+    ? ledger.filter((entry) => entry.playerId === selectedPlayer.id)
+    : [];
+
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        {/* Header chuẩn hóa */}
+      <div className="space-y-6">
         <PageHeader
           title="Người chơi"
-          description="Tra cứu account, tiến trình, ví và lịch sử. 1 Account : 1 Player : 1 Character (ADR-004 & ADR-005)."
+          description="Tra cứu hồ sơ tài khoản, tiến trình nông trại, ví tiền và lịch sử sổ cái. 1 Account : 1 Player : 1 Character (ADR-004 & ADR-005)."
         />
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-start" }}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Cột trái: Bộ lọc & Danh sách người chơi */}
-          <section
-            style={{
-              flex: "1 1 340px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            <div className="p-4 border-b border-[#E3E6E1] flex flex-col gap-2.5">
-              <Input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tên, Player ID, email…"
-                className="h-11"
-              />
+          <Card className="lg:col-span-4 overflow-hidden">
+            <div className="p-4 border-b border-border space-y-2.5 bg-muted/20">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tên, Player ID, email…"
+                  className="h-9 pl-9"
+                />
+              </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-[38px] text-[13px]">
+                <SelectTrigger className="h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Mọi trạng thái ({players.length})</SelectItem>
+                  <SelectItem value="all">
+                    Mọi trạng thái ({players.length})
+                  </SelectItem>
                   <SelectItem value="active">Đang hoạt động</SelectItem>
                   <SelectItem value="muted">Đang cấm chat (Mute)</SelectItem>
                   <SelectItem value="banned">Bị khóa (Banned)</SelectItem>
@@ -125,138 +184,97 @@ export default function PlayersPage() {
               </Select>
             </div>
 
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "560px", overflowY: "auto" }}>
-              {filteredPlayers.map((p) => {
-                const isSelected = p.id === selectedPlayer?.id;
-                return (
-                  <li
-                    key={p.id}
-                    onClick={() => setSelectedPlayerId(p.id)}
-                    style={{
-                      padding: "14px 16px",
-                      borderBottom: "1px solid #EEF1EC",
-                      backgroundColor: isSelected ? "#F0F6F2" : "#FFFFFF",
-                      borderLeft: isSelected ? "3px solid #1E6B47" : "3px solid transparent",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: "40px",
-                        height: "40px",
-                        borderRadius: "50%",
-                        backgroundColor: "#E5F1EA",
-                        color: "#14502F",
-                        fontWeight: 700,
-                        fontSize: "15px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
+            <ul className="divide-y divide-border/70 max-h-[600px] overflow-y-auto">
+              {filteredPlayers.length === 0 ? (
+                <li className="p-8 text-center text-sm text-muted-foreground">
+                  Không tìm thấy người chơi phù hợp.
+                </li>
+              ) : (
+                filteredPlayers.map((p) => {
+                  const isSelected = p.id === selectedPlayer?.id;
+                  return (
+                    <li
+                      key={p.id}
+                      onClick={() => setSelectedPlayerId(p.id)}
+                      className={cn(
+                        "flex items-center gap-3 px-4 py-3.5 cursor-pointer transition-colors border-l-2",
+                        isSelected
+                          ? "bg-primary/10 border-l-primary"
+                          : "border-l-transparent hover:bg-muted/40",
+                      )}
                     >
-                      {p.avatar}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                        <span style={{ fontWeight: 600, fontSize: "14px", color: "#161A17" }}>{p.name}</span>
-                        <span style={{ fontSize: "12px", color: "#1E6B47", fontWeight: 700 }}>Lv {p.level}</span>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 border border-primary/25 text-sm font-bold text-primary">
+                        {p.avatar}
                       </div>
-                      <div style={{ fontSize: "12px", color: "#59615A", display: "flex", justifyContent: "space-between", marginTop: "2px" }}>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>{p.id}</span>
-                        <StatusBadge variant={p.status} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-sm font-semibold text-foreground">
+                            {p.name}
+                          </span>
+                          <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
+                            Lv {p.level}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-xs text-muted-foreground">
+                            {p.id}
+                          </span>
+                          <StatusBadge variant={p.status} />
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
+                    </li>
+                  );
+                })
+              )}
             </ul>
-          </section>
+          </Card>
 
           {/* Cột phải: Chi tiết người chơi & Tabs */}
           {selectedPlayer && (
-            <section
-              style={{
-                flex: "2 1 560px",
-                minWidth: 0,
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-              }}
-            >
+            <Card className="lg:col-span-8 overflow-hidden">
               {/* Header chi tiết */}
-              <div
-                style={{
-                  padding: "20px 24px",
-                  borderBottom: "1px solid #E3E6E1",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "16px",
-                  alignItems: "center",
-                }}
-              >
-                <div
-                  style={{
-                    width: "56px",
-                    height: "56px",
-                    borderRadius: "50%",
-                    backgroundColor: "#E5F1EA",
-                    color: "#14502F",
-                    fontWeight: 700,
-                    fontSize: "20px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {selectedPlayer.avatar}
-                </div>
-                <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                    <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>{selectedPlayer.name}</h2>
-                    <StatusBadge variant={selectedPlayer.status} />
-                    <span style={{ fontSize: "12px", color: "#14502F", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                      <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#2F8F5F" }} />
-                      {selectedPlayer.location}
-                    </span>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:p-6">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/15 border border-primary/25 text-lg font-bold text-primary">
+                    {selectedPlayer.avatar}
                   </div>
-                  <div style={{ fontSize: "13px", color: "#59615A", marginTop: "4px" }}>
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>{selectedPlayer.id}</span> · {selectedPlayer.email} · Đăng ký {selectedPlayer.registeredAt}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-xl font-bold tracking-tight text-foreground">
+                        {selectedPlayer.name}
+                      </h2>
+                      <StatusBadge variant={selectedPlayer.status} />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <MapPin className="h-3 w-3" />
+                        {selectedPlayer.location}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
+                      <span className="font-mono text-foreground/80">
+                        {selectedPlayer.id}
+                      </span>{" "}
+                      · {selectedPlayer.email} · Đăng ký{" "}
+                      {selectedPlayer.registeredAt}
+                    </p>
                   </div>
                 </div>
 
                 {/* Nút hành động */}
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <Link
-                    href={`/economy?playerId=${selectedPlayer.id}`}
-                    style={{
-                      height: "38px",
-                      padding: "0 14px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "8px",
-                      display: "flex",
-                      alignItems: "center",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      color: "#161A17",
-                      textDecoration: "none",
-                      backgroundColor: "#FFFFFF",
-                    }}
-                  >
-                    Điều chỉnh ví
-                  </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/economy?playerId=${selectedPlayer.id}`}>
+                      <Wallet className="h-3.5 w-3.5" />
+                      Điều chỉnh ví
+                    </Link>
+                  </Button>
 
                   {selectedPlayer.status !== "active" ? (
                     <Button
                       type="button"
-                      variant="secondary"
+                      size="sm"
                       onClick={() => setModalMode("unban")}
-                      className="h-[38px] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]"
                     >
+                      <Unlock className="h-3.5 w-3.5" />
                       Mở khóa
                     </Button>
                   ) : (
@@ -264,17 +282,20 @@ export default function PlayersPage() {
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => setModalMode("mute")}
-                        className="h-[38px] bg-[#FDF1E2] text-[#8A4200] border-[#D3D8D1] hover:bg-[#fae5cc] hover:text-[#8A4200]"
+                        className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20"
                       >
+                        <VolumeX className="h-3.5 w-3.5" />
                         Cấm chat
                       </Button>
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant="destructive"
+                        size="sm"
                         onClick={() => setModalMode("ban")}
-                        className="h-[38px] bg-[#FDECEA] text-[#B42318] hover:bg-[#fbd5d1]"
                       >
+                        <ShieldOff className="h-3.5 w-3.5" />
                         Ban
                       </Button>
                     </>
@@ -283,70 +304,135 @@ export default function PlayersPage() {
               </div>
 
               {/* Tabs chuyển đổi phân vùng */}
-              <div style={{ padding: "0 20px" }}>
+              <div className="px-5 border-b border-border/60">
                 <Tabs
                   variant="underline"
                   items={[
                     { id: "overview", label: "Tổng quan" },
                     { id: "inventory", label: "Túi đồ" },
                     { id: "ledger", label: "Ledger" },
-                    { id: "activity", label: "Hoạt động & Vi phạm", count: selectedPlayer.penalties.length },
+                    {
+                      id: "activity",
+                      label: "Hoạt động & Vi phạm",
+                      count: selectedPlayer.penalties.length,
+                    },
                   ]}
                   activeId={activeTab}
-                  onChange={(id) => setActiveTab(id as any)}
+                  onChange={(id) =>
+                    setActiveTab(
+                      id as "overview" | "inventory" | "ledger" | "activity",
+                    )
+                  }
                 />
               </div>
 
               {/* Tab Content */}
-              <div style={{ padding: "24px" }}>
-                {activeTab === "overview" && <PlayerStatsGrid player={selectedPlayer} />}
+              <div className="p-5 sm:p-6">
+                {activeTab === "overview" && (
+                  <PlayerStatsGrid player={selectedPlayer} />
+                )}
 
-                {activeTab === "inventory" && (detailError ? <p>{detailError}</p> : detail ? <PlayerInventoryGrid items={inventory} /> : <p>Đang tải túi đồ…</p>)}
+                {activeTab === "inventory" &&
+                  (detailError ? (
+                    <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-500">
+                      {detailError}
+                    </div>
+                  ) : detail ? (
+                    <PlayerInventoryGrid items={inventory} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground py-6 text-center">
+                      Đang tải túi đồ…
+                    </p>
+                  ))}
 
                 {activeTab === "ledger" && (
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                      <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Sổ cái giao dịch của {selectedPlayer.name}</h3>
-                      <Link href={`/economy?playerId=${selectedPlayer.id}`} style={{ fontSize: "13px", color: "#1E6B47", fontWeight: 600, textDecoration: "none" }}>
-                        Mở trong Ví &amp; Ledger →
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Sổ cái giao dịch của {selectedPlayer.name}
+                      </h3>
+                      <Link
+                        href={`/economy?playerId=${selectedPlayer.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        Mở trong Ví &amp; Ledger
+                        <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
 
-                    <Table className="text-[13px]">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="px-0 h-9">Thời gian</TableHead>
-                          <TableHead className="px-0 h-9">Loại giao dịch</TableHead>
-                          <TableHead className="px-0 h-9">Biến động</TableHead>
-                          <TableHead className="px-0 h-9">Số dư sau</TableHead>
-                          <TableHead className="px-0 h-9">Diễn giải</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {ledger.filter((entry) => entry.playerId === selectedPlayer.id).map((entry, index) => (
-                          <TableRow key={`${entry.id}-${entry.currency}-${index}`}>
-                            <TableCell>{entry.time}</TableCell><TableCell>{entry.type}</TableCell>
-                            <TableCell>{entry.amount.toLocaleString()} {entry.currency}</TableCell>
-                            <TableCell>{entry.balanceAfter.toLocaleString()}</TableCell><TableCell>{entry.reason}</TableCell>
+                    <div className="rounded-lg border border-border overflow-hidden">
+                      <Table className="text-[13px]">
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Thời gian</TableHead>
+                            <TableHead>Loại giao dịch</TableHead>
+                            <TableHead>Biến động</TableHead>
+                            <TableHead>Số dư sau</TableHead>
+                            <TableHead>Diễn giải</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                        </TableHeader>
+                        <TableBody>
+                          {playerLedger.length === 0 ? (
+                            <TableRow>
+                              <TableCell
+                                colSpan={5}
+                                className="py-8 text-center text-muted-foreground"
+                              >
+                                Chưa có giao dịch nào cho người chơi này.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            playerLedger.map((entry, index) => (
+                              <TableRow
+                                key={`${entry.id}-${entry.currency}-${index}`}
+                              >
+                                <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                                  {entry.time}
+                                </TableCell>
+                                <TableCell>
+                                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium">
+                                    {entry.type}
+                                  </span>
+                                </TableCell>
+                                <TableCell
+                                  className={cn(
+                                    "font-mono font-semibold tabular-nums",
+                                    entry.amount >= 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-rose-600 dark:text-rose-400",
+                                  )}
+                                >
+                                  {entry.amount >= 0 ? "+" : ""}
+                                  {entry.amount.toLocaleString()}{" "}
+                                  {entry.currency}
+                                </TableCell>
+                                <TableCell className="font-mono tabular-nums">
+                                  {entry.balanceAfter.toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                  {entry.reason}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
                   </div>
                 )}
 
                 {activeTab === "activity" && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-                    <p>Chưa có API lịch sử hoạt động và xử phạt.</p>
+                  <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                    Chưa có API lịch sử hoạt động và xử phạt chi tiết cho nhân
+                    vật này.
                   </div>
                 )}
               </div>
-            </section>
+            </Card>
           )}
         </div>
       </div>
 
-      {/* Modal Kỷ luật tách riêng component */}
       <PlayerPenaltyModal
         isOpen={!!modalMode}
         onClose={() => setModalMode(null)}

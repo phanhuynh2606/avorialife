@@ -1,145 +1,134 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 120 7% 97%;
-    --foreground: 135 9% 10%;
+    --background: 150 14% 97%;
+    --foreground: 160 22% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 135 9% 10%;
+    --card-foreground: 160 22% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 135 9% 10%;
-    --primary: 152 56% 27%;
+    --popover-foreground: 160 22% 10%;
+    --primary: 158 68% 31%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 100 10% 94%;
-    --secondary-foreground: 135 9% 10%;
-    --muted: 100 10% 94%;
-    --muted-foreground: 129 4% 37%;
-    --accent: 100 10% 94%;
-    --accent-foreground: 135 9% 10%;
-    --destructive: 4 67% 41%;
+    --secondary: 150 12% 93%;
+    --secondary-foreground: 160 20% 14%;
+    --muted: 150 12% 94%;
+    --muted-foreground: 158 8% 41%;
+    --accent: 154 24% 92%;
+    --accent-foreground: 158 56% 24%;
+    --destructive: 0 72% 48%;
     --destructive-foreground: 0 0% 100%;
-    --border: 96 7% 89%;
-    --input: 96 7% 84%;
-    --ring: 152 56% 27%;
-    --radius: 0.5rem;
+    --border: 150 12% 88%;
+    --input: 150 12% 83%;
+    --ring: 158 68% 33%;
+    --radius: 0.625rem;
+
+    /* Sidebar & Semantic surface tokens */
+    --sidebar-bg: 160 20% 99%;
+    --sidebar-border: 150 12% 88%;
+    --sidebar-fg: 160 14% 34%;
+    --sidebar-fg-strong: 160 24% 11%;
+    --sidebar-muted: 155 8% 48%;
+    --sidebar-active-bg: 156 42% 93%;
+    --sidebar-active-fg: 158 68% 26%;
+
+    /* Legacy CSS variable compatibility */
+    --bg-app: hsl(var(--background));
+    --bg-surface: hsl(var(--card));
+    --brand-primary: #19855B;
+    --brand-primary-hover: #136B49;
+    --brand-accent: #22A36F;
+    --border-subtle: hsl(var(--border));
+    --border-input: hsl(var(--input));
+    --text-main: hsl(var(--foreground));
+    --text-muted: hsl(var(--muted-foreground));
+    --text-dim: hsl(var(--muted-foreground));
   }
+
   .dark {
-    --background: 147 23% 11%;
-    --foreground: 135 11% 81%;
-    --card: 145 20% 15%;
-    --card-foreground: 135 11% 81%;
-    --popover: 145 20% 15%;
-    --popover-foreground: 135 11% 81%;
-    --primary: 152 56% 35%;
+    --background: 160 18% 5%;
+    --foreground: 150 14% 94%;
+    --card: 160 15% 8%;
+    --card-foreground: 150 14% 94%;
+    --popover: 160 15% 9%;
+    --popover-foreground: 150 14% 94%;
+    --primary: 158 66% 36%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 145 15% 20%;
-    --secondary-foreground: 135 11% 81%;
-    --muted: 145 15% 20%;
-    --muted-foreground: 138 9% 58%;
-    --accent: 145 15% 20%;
-    --accent-foreground: 135 11% 81%;
-    --destructive: 4 67% 41%;
+    --secondary: 160 13% 13%;
+    --secondary-foreground: 150 14% 92%;
+    --muted: 160 12% 12%;
+    --muted-foreground: 155 9% 60%;
+    --accent: 158 24% 15%;
+    --accent-foreground: 156 64% 72%;
+    --destructive: 0 70% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 145 15% 25%;
-    --input: 145 15% 25%;
-    --ring: 152 56% 35%;
+    --border: 160 12% 16%;
+    --input: 160 12% 19%;
+    --ring: 158 64% 44%;
+
+    /* Sidebar & Semantic surface tokens */
+    --sidebar-bg: 160 18% 6%;
+    --sidebar-border: 160 12% 14%;
+    --sidebar-fg: 155 10% 68%;
+    --sidebar-fg-strong: 150 16% 96%;
+    --sidebar-muted: 155 8% 48%;
+    --sidebar-active-bg: 158 34% 14%;
+    --sidebar-active-fg: 156 70% 64%;
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    min-height: 100dvh;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 }
 
-:root {
-  --bg-app: #F6F7F5;
-  --bg-surface: #FFFFFF;
-  --sidebar-bg: #14211A;
-  --sidebar-text: #C9D3CC;
-  --sidebar-muted: #8A9A8F;
-  --sidebar-active: #24382C;
-  --brand-primary: #1E6B47;
-  --brand-primary-hover: #14502F;
-  --brand-accent: #2F8F5F;
-  --border-subtle: #E3E6E1;
-  --border-input: #D3D8D1;
-  --text-main: #161A17;
-  --text-muted: #59615A;
-  --text-dim: #8A9A8F;
-  --color-danger: #B42318;
-  --color-danger-bg: #FDECEA;
-  --color-warning: #8A4200;
-  --color-warning-bg: #FDF1E2;
-  --color-success: #14502F;
-  --color-success-bg: #E5F1EA;
-  --color-info: #1D4ED8;
-  --color-info-bg: #EFF6FF;
+@layer utilities {
+  .mono {
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .bg-dot-grid {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .bg-ops-glow {
+    background-image:
+      radial-gradient(60% 50% at 15% 15%, rgba(16, 185, 129, 0.14), transparent 70%),
+      radial-gradient(50% 45% at 85% 85%, rgba(16, 185, 129, 0.08), transparent 70%);
+  }
+
+  .surface-panel {
+    @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm;
+  }
+
+  .surface-subtle {
+    @apply rounded-lg border border-border/70 bg-muted/50;
+  }
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html, body {
-  min-height: 100vh;
-  background-color: var(--bg-app);
-  color: var(--text-main);
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-a {
-  color: var(--brand-primary);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-a:hover {
-  color: var(--brand-primary-hover);
-}
-
-button {
-  font-family: inherit;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
-}
-
-button:active {
-  transform: translateY(1px);
-}
-
-input, select, textarea {
-  font-family: inherit;
-  color: var(--text-main);
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-input:focus, select:focus, textarea:focus {
-  border-color: var(--brand-primary) !important;
-  box-shadow: 0 0 0 3px rgba(30, 107, 71, 0.15);
-}
-
-.mono {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-/* Accessibility screen reader */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
-
-/* Scrollbar styles */
+/* Scrollbar tinh gọn, tự thích ứng Dark/Light */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -150,12 +139,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D3D8D1;
-  border-radius: 3px;
+  background: hsl(var(--muted-foreground) / 0.25);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #A0ABA2;
+  background: hsl(var(--muted-foreground) / 0.45);
 }
 
 /* Loading: mầm cây mọc (components/ui/Loading.tsx) */
@@ -165,44 +154,75 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   gap: 10px;
   padding: 24px;
-  color: #5b6b61;
+  color: hsl(var(--muted-foreground));
   font-size: 14px;
 }
+
 .loading-full {
   flex-direction: column;
   gap: 14px;
-  min-height: 100vh;
-  background: radial-gradient(circle at 50% 45%, #1d3226 0%, #14211a 60%);
-  color: #8fa596;
-  font-size: 15px;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% 40%, hsl(158 32% 11%) 0%, hsl(160 18% 5%) 68%);
+  color: hsl(155 14% 72%);
+  font-size: 14px;
   letter-spacing: 0.01em;
 }
+
 .sprout-stem {
   stroke-dasharray: 1;
   animation: sprout-stem 2.4s ease-out infinite;
 }
+
 .sprout-leaf {
   transform-box: fill-box;
   animation: sprout-leaf 2.4s cubic-bezier(0.3, 1.4, 0.5, 1) infinite;
 }
+
 .sprout-leaf-l {
   transform-origin: 100% 100%;
   animation-delay: 0.1s;
 }
+
 .sprout-leaf-r {
   transform-origin: 0% 100%;
   animation-delay: 0.25s;
 }
+
 @keyframes sprout-stem {
-  0% { stroke-dashoffset: 1; }
-  35%, 85% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
+  0% {
+    stroke-dashoffset: 1;
+  }
+  35%,
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
 }
+
 @keyframes sprout-leaf {
-  0%, 30% { transform: scale(0); opacity: 1; }
-  50%, 85% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1); opacity: 0; }
+  0%,
+  30% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  50%,
+  85% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .sprout-stem, .sprout-leaf { animation: none; }
+  .sprout-stem,
+  .sprout-leaf {
+    animation: none;
+  }
 }

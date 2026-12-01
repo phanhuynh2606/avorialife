@@ -1,12 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import { Globe, Radio, Send, Settings, Users } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
-import { Globe, Radio, Settings, Send, Users } from "lucide-react";
 import {
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   Label,
+  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -14,12 +20,29 @@ import {
   SelectValue,
   Textarea,
 } from "../../components/ui";
+import { cn } from "../../lib/utils";
+
+const GATEWAY_PARAMS = [
+  { label: "Sức chứa mỗi kênh", value: "200 người" },
+  { label: "Ngưỡng mở kênh mới", value: "> 190 người (95%)" },
+  { label: "Tốc độ di chuyển", value: "1,5 m/giây (Authoritative)" },
+  { label: "Giới hạn chat", value: "5 tin / 10 giây" },
+  {
+    label: "Kiểm tra va chạm",
+    value: "Server Grid Walkability",
+    highlight: true,
+  },
+];
 
 export default function WorldZonesPage() {
   const { zones, broadcastAnnouncement } = useAdminStore();
-  const [broadcastTarget, setBroadcastTarget] = useState("Tất cả người chơi online");
+  const [broadcastTarget, setBroadcastTarget] = useState(
+    "Tất cả người chơi online",
+  );
   const [broadcastMessage, setBroadcastMessage] = useState("");
-  const [maintenanceZones, setMaintenanceZones] = useState<Record<string, boolean>>({});
+  const [maintenanceZones, setMaintenanceZones] = useState<
+    Record<string, boolean>
+  >({});
 
   const handleSendBroadcast = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,123 +52,134 @@ export default function WorldZonesPage() {
   };
 
   const toggleZoneMaintenance = (zoneId: string) => {
-    setMaintenanceZones({
-      ...maintenanceZones,
-      [zoneId]: !maintenanceZones[zoneId],
-    });
+    setMaintenanceZones((prev) => ({
+      ...prev,
+      [zoneId]: !prev[zoneId],
+    }));
   };
 
-  const totalCcu = zones.reduce((acc, z) => acc + (maintenanceZones[z.id] ? 0 : z.ccu), 0);
+  const totalCcu = zones.reduce(
+    (acc, z) => acc + (maintenanceZones[z.id] ? 0 : z.ccu),
+    0,
+  );
 
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        {/* Header */}
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "16px" }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: "26px", fontWeight: 700, letterSpacing: "-0.01em" }}>
-              Thế giới &amp; Quản lý Zone (City Gateway)
-            </h1>
-            <p style={{ margin: "6px 0 0", color: "#59615A", fontSize: "14px" }}>
-              Giám sát kênh Socket.IO, tải CCU từng khu vực và tham số di chuyển server-authoritative (ADR-003).
-            </p>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", backgroundColor: "#FFFFFF", padding: "8px 16px", borderRadius: "8px", border: "1px solid #E3E6E1" }}>
-            <Users width={18} height={18} color="#1E6B47" />
+      <div className="space-y-6">
+        <PageHeader
+          title="Thế giới & Quản lý Zone"
+          description="Giám sát kênh Socket.IO, tải CCU từng khu vực và tham số di chuyển server-authoritative (ADR-003)."
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-card">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+              <Users className="h-4 w-4" />
+            </div>
             <div>
-              <div style={{ fontSize: "11px", color: "#59615A" }}>Tổng CCU trong Zone</div>
-              <div style={{ fontSize: "18px", fontWeight: 700, color: "#14502F" }}>{totalCcu} người chơi</div>
+              <div className="text-[11px] text-muted-foreground">
+                Tổng CCU trong Zone
+              </div>
+              <div className="text-lg font-bold tabular-nums text-foreground leading-tight">
+                {totalCcu} người chơi
+              </div>
             </div>
           </div>
-        </div>
+        </PageHeader>
 
-        {/* 2-Column Layout */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "20px", alignItems: "flex-start" }}>
-          {/* Left Column: Zones List & Status */}
-          <section
-            style={{
-              flex: "2 1 600px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: "16px 20px", borderBottom: "1px solid #E3E6E1", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Globe width={18} height={18} color="#1E6B47" />
-                <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Khu vực thành phố Avoria ({zones.length} zones)</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Cột trái: Danh sách Zone */}
+          <Card className="lg:col-span-8 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-4">
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-primary" />
+                <CardTitle>
+                  Khu vực thành phố Avoria ({zones.length} zones)
+                </CardTitle>
               </div>
-              <span style={{ fontSize: "12px", color: "#59615A" }}>Tick-rate 10Hz · AOI Grid Broadcast</span>
-            </div>
+              <span className="font-mono text-xs text-muted-foreground">
+                Tick-rate 10Hz · AOI Grid
+              </span>
+            </CardHeader>
 
-            <div style={{ display: "flex", flexDirection: "column" }}>
+            <div className="divide-y divide-border/70">
               {zones.map((z) => {
-                const isMaint = maintenanceZones[z.id];
-                const ccuPercent = Math.min(100, Math.round((z.ccu / z.maxCcu) * 100));
+                const isMaint = !!maintenanceZones[z.id];
+                const ccuPercent = Math.min(
+                  100,
+                  Math.round((z.ccu / Math.max(1, z.maxCcu)) * 100),
+                );
 
                 return (
                   <div
                     key={z.id}
-                    style={{
-                      padding: "18px 20px",
-                      borderBottom: "1px solid #EEF1EC",
-                      display: "flex",
-                      flexWrap: "wrap",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "16px",
-                      backgroundColor: isMaint ? "#FDECEA" : "#FFFFFF",
-                    }}
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors",
+                      isMaint ? "bg-rose-500/8" : "hover:bg-muted/30",
+                    )}
                   >
-                    <div style={{ flex: "1 1 240px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span style={{ fontSize: "15px", fontWeight: 700, color: isMaint ? "#B42318" : "#161A17" }}>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={cn(
+                            "text-[15px] font-semibold",
+                            isMaint ? "text-rose-500" : "text-foreground",
+                          )}
+                        >
                           {z.name}
                         </span>
                         <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            padding: "2px 8px",
-                            borderRadius: "999px",
-                            backgroundColor: isMaint ? "#B42318" : "#E5F1EA",
-                            color: isMaint ? "#FFFFFF" : "#14502F",
-                          }}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                            isMaint
+                              ? "border-rose-500/35 bg-rose-500/15 text-rose-500"
+                              : "border-emerald-500/25 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+                          )}
                         >
-                          {isMaint ? "Đang bảo trì" : `${z.channels} kênh hoạt động`}
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 rounded-full",
+                              isMaint ? "bg-rose-500" : "bg-emerald-500",
+                            )}
+                          />
+                          {isMaint
+                            ? "Đang bảo trì"
+                            : `${z.channels} kênh hoạt động`}
                         </span>
                       </div>
-                      <div style={{ fontSize: "12px", color: "#59615A", marginTop: "4px" }}>
+                      <p className="text-xs text-muted-foreground">
                         {z.description}
-                      </div>
+                      </p>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-                      <div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: isMaint ? "#8A9A8F" : "#14502F" }}>
+                    <div className="flex items-center gap-5 shrink-0">
+                      <div className="w-28 space-y-1.5">
+                        <div
+                          className={cn(
+                            "font-mono text-xs font-semibold tabular-nums text-right",
+                            isMaint
+                              ? "text-muted-foreground"
+                              : "text-foreground",
+                          )}
+                        >
                           {isMaint ? "0" : z.ccu} / {z.maxCcu} CCU
                         </div>
-                        <div style={{ height: "4px", backgroundColor: "#E3E6E1", borderRadius: "2px", width: "100px", marginTop: "4px" }}>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                           <div
                             style={{
-                              height: "4px",
                               width: isMaint ? "0%" : `${ccuPercent}%`,
-                              backgroundColor: ccuPercent > 80 ? "#B45309" : "#2F8F5F",
-                              borderRadius: "2px",
                             }}
+                            className={cn(
+                              "h-full rounded-full transition-all",
+                              ccuPercent > 80 ? "bg-amber-500" : "bg-primary",
+                            )}
                           />
                         </div>
                       </div>
 
                       <Button
                         type="button"
-                        variant={isMaint ? "secondary" : "outline"}
+                        variant={isMaint ? "default" : "outline"}
                         size="sm"
                         onClick={() => toggleZoneMaintenance(z.id)}
-                        className={isMaint ? "border border-[#14502F] bg-[#E5F1EA] text-[#14502F] hover:bg-[#d5e9dd]" : ""}
                       >
                         {isMaint ? "Mở lại Zone" : "Bảo trì Zone"}
                       </Button>
@@ -154,105 +188,96 @@ export default function WorldZonesPage() {
                 );
               })}
             </div>
-          </section>
+          </Card>
 
-          {/* Right Column: Parameters & Server Broadcast */}
-          <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: "20px" }}>
-            {/* Realtime Parameters */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "14px",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Settings width={18} height={18} color="#1E6B47" />
-                <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Tham số Gateway Realtime</h3>
-              </div>
+          {/* Cột phải: Tham số & Phát thanh */}
+          <div className="lg:col-span-4 space-y-5">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="h-4 w-4 text-primary" />
+                  Tham số Gateway Realtime
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="divide-y divide-border/70 text-xs">
+                {GATEWAY_PARAMS.map((param) => (
+                  <div
+                    key={param.label}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <span className="text-muted-foreground">{param.label}</span>
+                    <span
+                      className={cn(
+                        "font-mono font-semibold text-right",
+                        param.highlight
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-foreground",
+                      )}
+                    >
+                      {param.value}
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #EEF1EC" }}>
-                  <span style={{ color: "#59615A" }}>Sức chứa mỗi kênh:</span>
-                  <span style={{ fontWeight: 600 }}>200 người</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #EEF1EC" }}>
-                  <span style={{ color: "#59615A" }}>Ngưỡng mở kênh mới:</span>
-                  <span style={{ fontWeight: 600 }}>&gt; 190 người (95%)</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #EEF1EC" }}>
-                  <span style={{ color: "#59615A" }}>Tốc độ di chuyển:</span>
-                  <span style={{ fontWeight: 600 }}>1,5 m/giây (Authoritative)</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #EEF1EC" }}>
-                  <span style={{ color: "#59615A" }}>Giới hạn chat:</span>
-                  <span style={{ fontWeight: 600 }}>5 tin / 10 giây</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0" }}>
-                  <span style={{ color: "#59615A" }}>Kiểm tra va chạm:</span>
-                  <span style={{ fontWeight: 600, color: "#14502F" }}>Server Grid Walkability</span>
-                </div>
-              </div>
-            </section>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Radio className="h-4 w-4 text-primary" />
+                  Phát thanh toàn server
+                </CardTitle>
+                <CardDescription>
+                  Gửi thông điệp khẩn cấp hiển thị trên banner của toàn bộ người
+                  chơi đang online.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSendBroadcast} className="space-y-3.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Khu vực nhận</Label>
+                    <Select
+                      value={broadcastTarget}
+                      onValueChange={setBroadcastTarget}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Tất cả người chơi online">
+                          Tất cả người chơi online
+                        </SelectItem>
+                        <SelectItem value="Quảng trường trung tâm">
+                          Chỉ Quảng trường trung tâm
+                        </SelectItem>
+                        <SelectItem value="Khu phố mua sắm">
+                          Chỉ Khu phố mua sắm
+                        </SelectItem>
+                        <SelectItem value="Công viên Avoria">
+                          Chỉ Công viên Avoria
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-            {/* Server Announcement Broadcast */}
-            <section
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                padding: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "14px",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Radio width={18} height={18} color="#1E6B47" />
-                <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Phát thanh toàn server</h3>
-              </div>
-              <p style={{ margin: 0, fontSize: "12px", color: "#59615A" }}>
-                Gửi thông điệp khẩn cấp hiển thị trên thanh banner của toàn bộ người chơi đang online.
-              </p>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Nội dung thông báo</Label>
+                    <Textarea
+                      rows={3}
+                      required
+                      placeholder="VD: Máy chủ sẽ khởi động lại sau 15 phút để bảo trì định kỳ…"
+                      value={broadcastMessage}
+                      onChange={(e) => setBroadcastMessage(e.target.value)}
+                    />
+                  </div>
 
-              <form onSubmit={handleSendBroadcast} className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs">Khu vực nhận:</Label>
-                  <Select value={broadcastTarget} onValueChange={setBroadcastTarget}>
-                    <SelectTrigger className="h-9 text-[13px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Tất cả người chơi online">Tất cả người chơi online</SelectItem>
-                      <SelectItem value="Quảng trường trung tâm">Chỉ Quảng trường trung tâm</SelectItem>
-                      <SelectItem value="Khu phố mua sắm">Chỉ Khu phố mua sắm</SelectItem>
-                      <SelectItem value="Công viên Avoria">Chỉ Công viên Avoria</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs">Nội dung thông báo:</Label>
-                  <Textarea
-                    rows={3}
-                    required
-                    placeholder="VD: Máy chủ sẽ khởi động lại sau 15 phút để bảo trì định kỳ…"
-                    value={broadcastMessage}
-                    onChange={(e) => setBroadcastMessage(e.target.value)}
-                    className="text-[13px]"
-                  />
-                </div>
-
-                <Button type="submit" size="sm" className="h-[38px]">
-                  <Send className="w-3.5 h-3.5" />
-                  Gửi thông báo
-                </Button>
-              </form>
-            </section>
+                  <Button type="submit" className="w-full">
+                    <Send className="h-3.5 w-3.5" />
+                    Gửi thông báo ngay
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>

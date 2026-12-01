@@ -2,21 +2,38 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import {
+  AlertCircle,
+  Check,
+  Coins,
+  ExternalLink,
+  Send,
+} from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
+  Card,
   Input,
   Label,
   Modal,
   PageHeader,
+  StatusBadge,
   Tabs,
   Textarea,
 } from "../../components/ui";
-import { Check, Send, AlertCircle, Coins, ExternalLink } from "lucide-react";
+import { cn } from "../../lib/utils";
+
+const QUICK_MACROS = [
+  "Hệ thống đã kiểm tra và hoàn trả Xu vào ví của bạn. Vui lòng kiểm tra lại số dư.",
+  "Lệnh mute chat của bạn được áp dụng tự động do gửi tin nhắn quá nhanh. Mong bạn chú ý quy định trò chuyện.",
+  "Đội ngũ kỹ thuật đã xác nhận lỗi va chạm cổng chuyển cảnh và đưa bạn về điểm hồi sinh an toàn.",
+  "Cảm ơn bạn đã đóng góp ý kiến để hoàn thiện thế giới Avoria Life!",
+];
 
 export default function SupportPage() {
-  const { tickets, replyTicket, resolveTicketWithCompensation } = useAdminStore();
+  const { tickets, replyTicket, resolveTicketWithCompensation } =
+    useAdminStore();
   const [selectedTicketId, setSelectedTicketId] = useState<string>("TK-8812");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [replyText, setReplyText] = useState("");
@@ -28,14 +45,10 @@ export default function SupportPage() {
     return t.category === categoryFilter;
   });
 
-  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) || tickets[0];
-
-  const quickMacros = [
-    "Hệ thống đã kiểm tra và hoàn trả Xu vào ví của bạn. Vui lòng kiểm tra lại số dư.",
-    "Lệnh mute chat của bạn được áp dụng tự động do gửi tin nhắn quá nhanh. Mong bạn chú ý quy định trò chuyện.",
-    "Đội ngũ kỹ thuật đã xác nhận lỗi va chạm cổng chuyển cảnh và đưa bạn về điểm hồi sinh an toàn.",
-    "Cảm ơn bạn đã đóng góp ý kiến để hoàn thiện thế giới Avoria Life!",
-  ];
+  const selectedTicket =
+    tickets.find((t) => t.id === selectedTicketId) ||
+    filteredTickets[0] ||
+    tickets[0];
 
   const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,11 +65,10 @@ export default function SupportPage() {
 
   return (
     <AdminShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        {/* Header & Tabs */}
+      <div className="space-y-6">
         <PageHeader
           title="Hỗ trợ người chơi (CSKH)"
-          description="Tiếp nhận khiếu nại, đối soát dữ kiện hệ thống tự động và giải quyết bồi hoàn."
+          description="Tiếp nhận khiếu nại, đối soát dữ kiện hệ thống tự động và giải quyết bồi hoàn qua Ledger."
         >
           <Tabs
             items={[
@@ -71,196 +83,155 @@ export default function SupportPage() {
           />
         </PageHeader>
 
-        {/* 2-Column Support Layout */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-start" }}>
-          {/* Left: Ticket List */}
-          <section
-            style={{
-              flex: "1 1 340px",
-              minWidth: 0,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E3E6E1",
-              borderRadius: "12px",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: "14px 16px", borderBottom: "1px solid #E3E6E1", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h2 style={{ margin: 0, fontSize: "14px", fontWeight: 600 }}>Ticket mở ({filteredTickets.length})</h2>
-              <span style={{ fontSize: "12px", color: "#14502F", backgroundColor: "#E5F1EA", padding: "2px 8px", borderRadius: "4px", fontWeight: 600 }}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Cột trái: Danh sách ticket */}
+          <Card className="lg:col-span-4 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3.5 bg-muted/20">
+              <h2 className="text-sm font-semibold text-foreground">
+                Ticket mở ({filteredTickets.length})
+              </h2>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 SLA &lt; 2h
               </span>
             </div>
 
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            <ul className="divide-y divide-border/70 max-h-[620px] overflow-y-auto">
               {filteredTickets.map((t) => {
                 const isSelected = t.id === selectedTicket?.id;
                 return (
                   <li
                     key={t.id}
                     onClick={() => setSelectedTicketId(t.id)}
-                    style={{
-                      padding: "14px 16px",
-                      borderBottom: "1px solid #EEF1EC",
-                      backgroundColor: isSelected ? "#F0F6F2" : "#FFFFFF",
-                      borderLeft: isSelected ? "3px solid #1E6B47" : "3px solid transparent",
-                      cursor: "pointer",
-                    }}
+                    className={cn(
+                      "px-4 py-3.5 cursor-pointer transition-colors border-l-2 space-y-1.5",
+                      isSelected
+                        ? "bg-primary/10 border-l-primary"
+                        : "border-l-transparent hover:bg-muted/40",
+                    )}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: "12px", fontFamily: "'JetBrains Mono', monospace", fontWeight: 600, color: "#1E6B47" }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-primary truncate">
                         {t.id} · {t.playerName}
                       </span>
-                      <span style={{ fontSize: "11px", color: "#8A9A8F" }}>{t.createdAt}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {t.createdAt}
+                      </span>
                     </div>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#161A17", margin: "4px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div className="truncate text-sm font-semibold text-foreground">
                       {t.title}
                     </div>
-                    <div style={{ display: "flex", gap: "6px", alignItems: "center", marginTop: "6px" }}>
-                      <span style={{ fontSize: "11px", backgroundColor: "#F6F7F5", color: "#59615A", padding: "2px 6px", borderRadius: "4px" }}>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                         {t.categoryLabel}
                       </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          padding: "2px 6px",
-                          borderRadius: "4px",
-                          backgroundColor: t.status === "new" ? "#FDECEA" : t.status === "investigating" ? "#FDF1E2" : "#E5F1EA",
-                          color: t.status === "new" ? "#B42318" : t.status === "investigating" ? "#8A4200" : "#14502F",
-                        }}
-                      >
-                        {t.status === "new" ? "Mới gửi" : t.status === "investigating" ? "Đang điều tra" : "Đã xử lý"}
-                      </span>
+                      <StatusBadge variant={t.status} />
                     </div>
                   </li>
                 );
               })}
             </ul>
-          </section>
+          </Card>
 
-          {/* Right: Ticket Detail and Resolution */}
+          {/* Cột phải: Chi tiết ticket & phản hồi */}
           {selectedTicket && (
-            <section
-              style={{
-                flex: "2 1 560px",
-                minWidth: 0,
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E3E6E1",
-                borderRadius: "12px",
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
+            <Card className="lg:col-span-8 overflow-hidden flex flex-col">
               {/* Ticket Header */}
-              <div style={{ padding: "20px 24px", borderBottom: "1px solid #E3E6E1", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "14px", fontWeight: 700, color: "#1E6B47" }}>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:p-6">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-primary">
                       {selectedTicket.id}
                     </span>
-                    <span style={{ fontSize: "12px", color: "#59615A" }}>· Gửi lúc {selectedTicket.createdAt}</span>
+                    <span className="text-xs text-muted-foreground">
+                      · Gửi lúc {selectedTicket.createdAt}
+                    </span>
+                    <StatusBadge variant={selectedTicket.status} />
                   </div>
-                  <h2 style={{ margin: "6px 0 0", fontSize: "18px", fontWeight: 700 }}>
+                  <h2 className="text-lg font-bold tracking-tight text-foreground">
                     {selectedTicket.title}
                   </h2>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <Link
-                    href={`/players?q=${selectedTicket.playerId}`}
-                    style={{
-                      height: "36px",
-                      padding: "0 12px",
-                      border: "1px solid #D3D8D1",
-                      borderRadius: "6px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      color: "#161A17",
-                      textDecoration: "none",
-                      backgroundColor: "#FFFFFF",
-                    }}
-                  >
-                    <span>Hồ sơ {selectedTicket.playerName} ({selectedTicket.playerId})</span>
-                    <ExternalLink width={13} height={13} />
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/players?q=${selectedTicket.playerId}`}>
+                    <span>
+                      Hồ sơ {selectedTicket.playerName} ({selectedTicket.playerId})
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
-                </div>
+                </Button>
               </div>
 
-              {/* Player Complaint Content */}
-              <div style={{ padding: "20px 24px", borderBottom: "1px solid #E3E6E1", backgroundColor: "#FAFAF9" }}>
-                <div style={{ fontSize: "12px", fontWeight: 600, color: "#59615A", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "8px" }}>
-                  Nội dung phản ánh từ người chơi:
+              {/* Nội dung người chơi phản ánh */}
+              <div className="border-b border-border bg-muted/25 p-5 sm:px-6 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Nội dung phản ánh từ người chơi
                 </div>
-                <div style={{ fontSize: "14px", lineHeight: "1.6", color: "#161A17" }}>
+                <p className="text-sm leading-relaxed text-foreground">
                   {selectedTicket.content}
-                </div>
+                </p>
               </div>
 
-              {/* Automated System Facts (Audit & Telemetry) */}
-              <div style={{ padding: "20px 24px", borderBottom: "1px solid #E3E6E1" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 700, color: "#14502F", marginBottom: "12px" }}>
-                  <AlertCircle width={16} height={16} />
-                  Dữ kiện hệ thống tìm được (Telemetry &amp; Audit Logs):
+              {/* Dữ kiện hệ thống */}
+              <div className="border-b border-border p-5 sm:px-6 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <AlertCircle className="h-4 w-4" />
+                  Dữ kiện hệ thống (Telemetry &amp; Audit Logs)
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div className="space-y-2">
                   {selectedTicket.systemFacts.map((fact, idx) => (
                     <div
                       key={idx}
-                      style={{
-                        padding: "10px 14px",
-                        backgroundColor: "#F6F7F5",
-                        borderRadius: "6px",
-                        fontSize: "13px",
-                        display: "flex",
-                        gap: "12px",
-                        fontFamily: "'JetBrains Mono', monospace",
-                      }}
+                      className="flex gap-3 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-2.5 font-mono text-xs"
                     >
-                      <span style={{ color: "#8A9A8F", flexShrink: 0 }}>[{fact.time}]</span>
-                      <span style={{ color: "#161A17" }}>{fact.text}</span>
+                      <span className="shrink-0 text-muted-foreground tabular-nums">
+                        [{fact.time}]
+                      </span>
+                      <span className="text-foreground">{fact.text}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Reply / Resolution Area */}
-              <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+              {/* Khu vực phản hồi */}
+              <div className="p-5 sm:p-6">
                 {selectedTicket.reply ? (
-                  <div style={{ backgroundColor: "#E5F1EA", border: "1px solid #C4E2D2", borderRadius: "8px", padding: "16px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#14502F", fontWeight: 700, fontSize: "14px", marginBottom: "6px" }}>
-                      <Check width={16} height={16} />
-                      Đã giải quyết và đóng ticket:
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                      <Check className="h-4 w-4" />
+                      Đã giải quyết và đóng ticket
                     </div>
-                    <p style={{ margin: 0, fontSize: "13px", color: "#14502F", lineHeight: "1.5" }}>
+                    <p className="text-sm leading-relaxed text-foreground/90">
                       {selectedTicket.reply}
                     </p>
                   </div>
                 ) : (
-                  <form onSubmit={handleSendReply} className="flex flex-col gap-3.5">
-                    <div>
-                      <div className="text-[13px] font-semibold mb-2">Mẫu phản hồi nhanh (Macros):</div>
+                  <form onSubmit={handleSendReply} className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Mẫu phản hồi nhanh (Macros)
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {quickMacros.map((macro, idx) => (
+                        {QUICK_MACROS.map((macro, idx) => (
                           <Button
                             key={idx}
                             type="button"
                             variant="outline"
                             size="sm"
                             onClick={() => setReplyText(macro)}
-                            className="h-auto px-2.5 py-1.5 bg-[#F6F7F5] text-xs text-[#3F4741] font-normal text-left whitespace-normal"
+                            className="h-auto px-2.5 py-1.5 text-xs font-normal text-muted-foreground hover:text-foreground text-left whitespace-normal"
                           >
-                            {macro.slice(0, 45)}…
+                            {macro.slice(0, 48)}…
                           </Button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="reply-box">Nội dung trả lời người chơi:</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reply-box">
+                        Nội dung trả lời người chơi
+                      </Label>
                       <Textarea
                         id="reply-box"
                         rows={3}
@@ -268,26 +239,25 @@ export default function SupportPage() {
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Nhập nội dung giải đáp hoặc thông báo hoàn trả…"
-                        className="text-[13px]"
                       />
                     </div>
 
-                    <div className="flex justify-between items-center flex-wrap gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       {selectedTicket.category === "lost_item" && (
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => setShowCompModal(true)}
-                          className="border-[#8A4200] bg-[#FDF1E2] text-[#8A4200] hover:bg-[#fae5cc] hover:text-[#8A4200]"
+                          className="border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20"
                         >
-                          <Coins className="w-4 h-4" />
+                          <Coins className="h-4 w-4" />
                           Bù Xu qua Ví &amp; Ledger
                         </Button>
                       )}
 
-                      <div className="ml-auto flex gap-2.5">
+                      <div className="ml-auto">
                         <Button type="submit">
-                          <Send className="w-3.5 h-3.5" />
+                          <Send className="h-3.5 w-3.5" />
                           Gửi và đóng ticket
                         </Button>
                       </div>
@@ -295,7 +265,7 @@ export default function SupportPage() {
                   </form>
                 )}
               </div>
-            </section>
+            </Card>
           )}
         </div>
       </div>
@@ -307,23 +277,29 @@ export default function SupportPage() {
         title="Xác nhận hoàn Xu cho người chơi"
         maxWidth="440px"
       >
-        <div className="flex flex-col gap-4">
-          <p className="text-[13px] text-[#59615A]">
-            Thao tác này sẽ ghi trực tiếp một bản ghi <b>ADMIN_ADJUST</b> vào Sổ cái Ledger và tự động đóng ticket kèm mã giao dịch.
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Thao tác này sẽ ghi trực tiếp một bản ghi{" "}
+            <strong className="font-mono text-foreground">ADMIN_ADJUST</strong>{" "}
+            vào Sổ cái Ledger và tự động đóng ticket kèm mã giao dịch.
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <Label>Số Xu hoàn trả:</Label>
+          <div className="space-y-1.5">
+            <Label>Số Xu hoàn trả</Label>
             <Input
               type="number"
               value={compensationAmount}
               onChange={(e) => setCompensationAmount(Number(e.target.value))}
-              className="text-base font-bold"
+              className="font-mono text-base font-bold tabular-nums"
             />
           </div>
 
-          <div className="flex justify-end gap-2.5">
-            <Button type="button" variant="outline" onClick={() => setShowCompModal(false)}>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowCompModal(false)}
+            >
               Hủy
             </Button>
             <Button type="button" onClick={handleConfirmCompensation}>
