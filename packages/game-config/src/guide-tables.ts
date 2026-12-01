@@ -1,4 +1,30 @@
-import type { GameplayConfig } from "./config";
+import type { ConfigDomain, GameplayConfig } from "./config";
+
+/** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
+export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
+  crops: "wiki",
+  livestock: "wiki",
+  cooking: "wiki",
+  energy: "wiki",
+  food: "wiki",
+  trees: "wiki",
+  vehicles: "wiki",
+  home: "wiki",
+  care: "wiki",
+  inventory: "wiki",
+  shop: "wiki",
+  characters: "wiki",
+  minigame: "wiki",
+  orders: "internal",
+  quest: "internal",
+  mail: "internal",
+  social: "internal",
+  retention: "internal",
+  steal: "internal",
+  market: "internal",
+  chat: "internal",
+  events: "internal",
+};
 
 interface GuideTableData {
   label: string;

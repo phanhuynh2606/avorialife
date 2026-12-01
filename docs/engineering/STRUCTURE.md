@@ -124,7 +124,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 | Việc | Chỗ đặt |
 |---|---|
-| Thêm/chỉnh con số gameplay | `packages/game-config/src/<domain>.ts` (+ schema trong `config.ts` nếu Admin chỉnh được) |
+| Thêm/chỉnh con số gameplay | `packages/game-config/src/<domain>.ts` (+ schema trong `config.ts` nếu Admin chỉnh được; bắt buộc cập nhật `patch-notes.ts` & `guide-tables.ts` trong cùng PR) |
 | Thêm loại dịch vụ/trạng thái/kiểu | Object hằng `as const` trong file config của thực thể đó, dùng qua tên |
 | Hành vi khác nhau theo thực thể (POI, xe, item) | Khai báo trường dữ liệu trên thực thể (`services`, `soldAt`…), **không** `if (code === "…")` |
 | Luật tính toán (thu hoạch, thưởng, ván cờ) | `packages/domain/src/<module>` + test `packages/domain/test/` |

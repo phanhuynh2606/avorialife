@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONFIG_DOMAINS,
   DEFAULT_GAMEPLAY_CONFIG,
   formatPatchNotes,
   renderGuideMarkdown,
 } from "../src";
+import { GUIDE_DOMAIN_STATUS } from "../src/guide-tables";
 
 describe("Published config presentation", () => {
   it.each([
@@ -99,5 +101,16 @@ describe("Published config presentation", () => {
     expect(markdown).toContain("crops@12.vehicles@1");
     expect(markdown).toContain("Lúa \\| mới<br>Vụ 2");
     expect(markdown).toMatch(/Lúa .* \| 421 \|/);
+  });
+
+  it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {
+    expect(Object.keys(GUIDE_DOMAIN_STATUS).sort()).toEqual(
+      [...CONFIG_DOMAINS].sort(),
+    );
+    for (const domain of CONFIG_DOMAINS) {
+      expect(["wiki", "internal"]).toContain(GUIDE_DOMAIN_STATUS[domain]);
+      const notes = formatPatchNotes(domain, { _probe: 1 }, { _probe: 2 });
+      expect(notes).toContain("1 → 2");
+    }
   });
 });
