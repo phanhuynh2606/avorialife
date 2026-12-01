@@ -26,6 +26,14 @@ import { Check, RotateCcw, Upload, Shield } from "lucide-react";
 import { CharactersEditor } from "./CharactersEditor";
 import { VehiclesEditor } from "./VehiclesEditor";
 
+const JSON_DRAFT_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
+  "shipper",
+  "weather",
+  "marriage",
+  "guild",
+  "pets",
+]);
+
 const DOMAIN_OPTIONS: {
   id: ConfigDomain;
   label: string;
@@ -33,10 +41,34 @@ const DOMAIN_OPTIONS: {
   desc: string;
 }[] = [
   {
+    id: "shipper",
+    label: "Shipper",
+    icon: "🛵",
+    desc: "Tuyến giao hàng, cước Xu/m, tiền boa, mốc VIP và giới hạn ngày",
+  },
+  {
+    id: "weather",
+    label: "Thời tiết & Mùa",
+    icon: "🌦️",
+    desc: "Chu kỳ 4 mùa, khung đổi thời tiết, tỉ lệ mưa và nắng gắt",
+  },
+  {
     id: "marriage",
     label: "Kết hôn",
     icon: "💍",
     desc: "Điều kiện, nhẫn, chăm vườn, nhiệm vụ đôi và Rương Tân Hôn",
+  },
+  {
+    id: "guild",
+    label: "Hợp Tác Xã",
+    icon: "🏛️",
+    desc: "5 cấp HTX, quỹ, 3 giống thần thoại, chia thưởng và BXH Phú Nông",
+  },
+  {
+    id: "pets",
+    label: "Thú cưng",
+    icon: "🐾",
+    desc: "4 loài thú cưng, giá mua, thức ăn, vuốt ve và buff khi no",
   },
   {
     id: "vehicles",
@@ -150,7 +182,9 @@ export default function ConfigManagementPage() {
     { path: string; from: unknown; to: unknown }[] | null
   >(null);
   const [validationError, setValidationError] = useState("");
-  const [marriageText, setMarriageText] = useState<string | null>(null);
+  const [jsonDraftText, setJsonDraftText] = useState<string | null>(null);
+  const isJsonDraftDomain = JSON_DRAFT_DOMAINS.has(activeDomain);
+  const activeDomainMeta = DOMAIN_OPTIONS.find((d) => d.id === activeDomain);
   const validationSuccess = changes !== null && !validationError;
 
   const currentVersion = domainVersions[activeDomain] || 1;
@@ -170,20 +204,21 @@ export default function ConfigManagementPage() {
     homeConfig,
     rawConfig,
   ]);
-  React.useEffect(() => setMarriageText(null), [activeDomain, rawConfig.marriage]);
+  const activeRawValue = rawConfig[activeDomain];
+  React.useEffect(() => setJsonDraftText(null), [activeDomain, activeRawValue]);
 
   const handleValidate = async () => {
     setIsValidating(true);
     setValidationError("");
     try {
-      if (activeDomain === "marriage" && marriageText !== null) {
-        let marriage: unknown;
+      if (isJsonDraftDomain && jsonDraftText !== null) {
+        let parsed: unknown;
         try {
-          marriage = JSON.parse(marriageText);
+          parsed = JSON.parse(jsonDraftText);
         } catch {
-          throw new Error("JSON cấu hình kết hôn chưa hợp lệ.");
+          throw new Error(`JSON cấu hình ${activeDomainMeta?.label ?? activeDomain} chưa hợp lệ.`);
         }
-        useAdminStore.setState((s) => ({ rawConfig: { ...s.rawConfig, marriage } }));
+        useAdminStore.setState((s) => ({ rawConfig: { ...s.rawConfig, [activeDomain]: parsed } }));
       }
       setChanges((await validateDomainConfig(activeDomain)).changes);
     } catch (e) {
@@ -445,16 +480,18 @@ export default function ConfigManagementPage() {
             <OtherConfigEditors />
             {activeDomain === "characters" && <CharactersEditor />}
             {activeDomain === "vehicles" && <VehiclesEditor />}
-            {activeDomain === "marriage" && (
+            {isJsonDraftDomain && (
               <div className="space-y-2 rounded-xl border bg-white p-5">
-                <Label htmlFor="marriage-config">Bản nháp cấu hình kết hôn (JSON)</Label>
+                <Label htmlFor="json-draft-config">
+                  Bản nháp cấu hình {activeDomainMeta?.label ?? activeDomain} (JSON)
+                </Label>
                 <Textarea
-                  id="marriage-config"
+                  id="json-draft-config"
                   className="min-h-96 font-mono text-sm"
                   spellCheck={false}
                   disabled={isValidating}
-                  value={marriageText ?? JSON.stringify(rawConfig.marriage ?? {}, null, 2)}
-                  onChange={(e) => { setMarriageText(e.target.value); setChanges(null); setValidationError(""); }}
+                  value={jsonDraftText ?? JSON.stringify(activeRawValue ?? {}, null, 2)}
+                  onChange={(e) => { setJsonDraftText(e.target.value); setChanges(null); setValidationError(""); }}
                 />
               </div>
             )}
