@@ -7,6 +7,7 @@ import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
+import { ShipperSchema } from "./shipper";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
 import {
   QUEST_EVENTS,
@@ -664,6 +665,7 @@ export const CONFIG_SCHEMAS = {
   home: HomeSchema,
   cooking: CookingSchema,
   orders: OrdersSchema,
+  shipper: ShipperSchema,
   mail: MailSchema,
   social: SocialSchema,
   retention: RetentionSchema,

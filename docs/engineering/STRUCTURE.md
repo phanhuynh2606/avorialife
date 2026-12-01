@@ -38,6 +38,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `crops.ts`: cấu hình cây trồng dùng để seed bản mặc định, export qua `index.ts`.
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
+- `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
 
@@ -45,13 +46,16 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `admin.ts`: schema Admin, gồm phản hồi publish config và xuất Markdown wiki. `ids.ts`: schema định danh dùng chung.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
+- `shipper.ts` khai báo bảng đơn, snapshot đơn đang chạy, lệnh và biên nhận của `/v1/shipper`.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
+- `shipper.ts` tính chiều dài tuyến đường, hạn giao, thưởng Xu, tiền boa, hết hạn và bậc VIP.
 
 ### `packages/database` — lưu trữ
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
+- Migration `20261201100000_shipper_delivery` thêm bảng `shipper_profiles`, `shipper_orders`, unique index một đơn đang chạy và ledger reason `SHIPPER_REWARD`. Chạy migration trước khi bật API mới. Nếu cần lùi app, giữ bảng và ledger để bảo toàn biên nhận. Sửa schema bằng migration tiến nếu cần.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -70,6 +74,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 
 ### `apps/api` — NestJS REST (`/v1/...`, admin `/admin/...`)
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
+- `src/modules/shipper/` tạo và làm mới bảng đơn, kiểm tra xe đã sở hữu và đúng POI, chốt trừ hàng và cộng thưởng trong cùng transaction. Profile giữ uy tín nghề để mở VIP. Mỗi chuyến thành công cộng số điểm đó vào `Player.reputation` và giữ biên nhận trong PostgreSQL để replay cả khi cache hết hạn.
 - `src/modules/<module>/`: `<module>.module|controller|service.ts`, `repositories/`, `dto/`, `guards/` khi cần. Module hiện có: admin, analytics, auth, character, chat, city, events, farming, game-config, giftcode, home, inventory, kitchen, livestock, mail, market, notifications, orders, quest, retention, shop, social, trees.
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
@@ -99,6 +104,7 @@ src/components/              # chỉ component
 src/hooks/use-*.ts           # mọi hook có file riêng
 src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
 ```
+- `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng.
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.
@@ -156,7 +162,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `withIdempotency`, `requireIdempotencyKey` (`idempotency.ts`) | Mọi POST làm thay đổi tiền/đồ: chống gửi lặp |
 | `lockPlayer`, `lockPlayerRow`, `grantXp`, `changeEnergy`, `getEffectiveEnergy`, `needsOf`, `gainMood` (`player-state.ts`) | Đọc/sửa thể lực, XP, nhu cầu, tâm trạng trong transaction |
 | `addInventoryItem`, `removeInventoryItem`, `countInventoryItem`, `inventoryRoom` (`inventory.ts`) | Thêm/bớt/đếm đồ trong túi |
-| `assertNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI |
+| `assertNearPoi` (`poi-range.ts`) | Kiểm người chơi đứng trong vùng POI. Shipper dùng `exactPlacement` để kiểm đúng cơ sở đã tính quãng đường. |
 | `eatFood` (`food.ts`), `gainServiceAffinity` (`affinity.ts`), `settleBuildJobs` (`build-jobs.ts`) | Ăn uống, thân thiết NPC, chốt việc xây |
 | `ZodValidationPipe` (`pipes/`), `DomainExceptionFilter`, `LedgerExceptionFilter` (`filters/`) | Kiểm input, đổi lỗi domain/ledger thành HTTP |
 | `GameConfigService.get(domain)` (`modules/game-config`) | Đọc config đã publish (fallback mặc định) |
@@ -171,7 +177,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `CardTable` (`components/minigame/CardTable.tsx`) | Bố cục ghế và hiệu ứng chia, đánh bài dùng chung cho Tiến Lên, Tá Lả và Sâm Lốc |
 | `Sheet`, `GamePanel`, `AlertDialog`, `TabBar`, `ItemCard`… (`components/ui.tsx`) | Khung bảng/UI chuẩn |
 | `LoadingScreen` (`components/LoadingScreen.tsx`) | Màn chờ chuyển cảnh dùng chung (hỗ trợ `label`, `description`, `image`, `progress`, `tips`, `action`, `error`) |
-| `usePanelAction` | Nút gọi API có busy/lỗi/toast |
+| `usePanelAction` | Nút gọi API có busy/lỗi và callback kết quả tùy chọn để hiện thông báo từ biên nhận |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
 | `components/notifications/`, `public/sw.js` | Feed và cài đặt thông báo trong HUD. Service worker hiển thị Web Push và mở `/play`. |
 | `components/Hud.tsx` → Có gì mới | Đọc Announcement đang hiệu lực từ `GET /v1/ops/status` khi người chơi mở tab. |

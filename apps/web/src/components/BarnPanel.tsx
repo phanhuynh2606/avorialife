@@ -10,6 +10,23 @@ import { DetailBar, GamePanel, ItemCard } from "./ui";
 type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null; createdAt?: string };
 export type BarnView = { type: BarnType; tier: number; capacity: number; feedPortions: number; troughCapacity: number; animals: AnimalView[] };
 
+const BABY_ANIMAL_SCALE = 0.58;
+
+/** Vật nuôi mới mua lớn dần trong chu kỳ đầu, chỉ áp dụng khi hiển thị. */
+export function animalGrowthScale(a: AnimalView, now: number) {
+  const cfg = LIVESTOCK_CONFIG[a.species];
+  const cycleMs = cfg.cycleMinutes * 60_000;
+  if (cfg.kind === "MEAT") {
+    if (a.pendingCycles > 0) return 1;
+    if (!a.readyAt) return BABY_ANIMAL_SCALE;
+    const p = Math.min(1, Math.max(0, 1 - (Date.parse(a.readyAt) - now) / cycleMs));
+    return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
+  }
+  if (!a.createdAt) return 1;
+  const p = Math.min(1, Math.max(0, (now - Date.parse(a.createdAt)) / cycleMs));
+  return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
+}
+
 const TITLE: Record<BarnType, string> = { CHICKEN: "Chuồng gà", COW: "Chuồng bò", PIG: "Chuồng lợn", FISH: "Ao cá" };
 
 /** Bảng chuồng (v1/livestock): xây/nâng chuồng, mua con giống, mua cám, đổ máng, nhận sản phẩm. Giá chỉ để hiển thị, server quyết. */

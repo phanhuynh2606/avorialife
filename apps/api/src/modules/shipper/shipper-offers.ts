@@ -1,0 +1,91 @@
+import { randomInt, randomUUID } from "node:crypto";
+import type { ShipperOffer } from "@avoria/contracts";
+import {
+  shipperDeadlineSeconds,
+  shipperDistance,
+  shipperRewardXu,
+} from "@avoria/domain";
+import {
+  findCityRoute,
+  POIS,
+  SHIPPER_KIND,
+  SHIPPER_VEHICLE_TIER,
+  type OrderGood,
+  type ShipperConfig,
+  type VehicleDef,
+} from "@avoria/game-config";
+
+export function buildShipperOffers(
+  cfg: ShipperConfig,
+  vehicles: Record<string, VehicleDef>,
+  goods: { normal: OrderGood[]; vip: OrderGood[] },
+  vipUnlocked: boolean,
+): ShipperOffer[] {
+  const groups = Object.values(SHIPPER_KIND).map((kind) => {
+    const routes = cfg.routes.filter((route) => route.kind === kind);
+    const first = randomInt(routes.length);
+    return [routes[first]!, ...routes.filter((_, i) => i !== first)];
+  });
+  const normal = groups.map(([route]) => route!);
+  const extra = groups.flatMap(([, route]) => (route ? [route] : []));
+  normal.push(...extra.splice(randomInt(extra.length), 1));
+  const visible = [
+    ...normal.map((route) => ({ route, vip: false })),
+    ...(vipUnlocked ? extra.map((route) => ({ route, vip: true })) : []),
+  ];
+
+  return visible.flatMap(({ route, vip }) => {
+    const pickup = POIS.find((poi) => poi.code === route.pickupPoi);
+    const dropoff = POIS.find((poi) => poi.code === route.dropoffPoi);
+    if (!pickup || !dropoff) return [];
+    const rule = cfg.rules[route.kind];
+    const passenger = rule.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE;
+    const meters = shipperDistance(
+      findCityRoute(pickup.at, dropoff.at, passenger),
+    );
+    const speeds = Object.values(vehicles)
+      .filter((vehicle) => vehicle.kind === rule.minVehicleTier)
+      .map((vehicle) => vehicle.speed);
+    if (meters <= 0 || speeds.length === 0) return [];
+    const durationSeconds = shipperDeadlineSeconds(
+      meters,
+      Math.min(...speeds),
+      rule,
+      cfg.timeMultiplier,
+    );
+    const pool = route.kind === SHIPPER_KIND.AGRI ? goods.normal : goods.vip;
+    const good =
+      !passenger && pool.length ? pool[randomInt(pool.length)] : undefined;
+    if (!passenger && !good) return [];
+    const quote = {
+      baseXu: route.baseXu,
+      distanceM: meters,
+      xuPerMeter: rule.xuPerMeter,
+      goodsXu: good ? good.sellXu * cfg.goodsQuantity : 0,
+      multiplier: vip ? cfg.vip.multiplier : 1,
+      tipPct: cfg.tipPct,
+      tipBefore: cfg.tipBefore,
+    };
+    const reward = vip ? cfg.vip : cfg.normal;
+    return [
+      {
+        id: randomUUID(),
+        kind: route.kind,
+        pickupPoi: pickup.code,
+        dropoffPoi: dropoff.code,
+        minVehicleTier: rule.minVehicleTier,
+        distanceM: meters,
+        durationSeconds,
+        item: good
+          ? { code: good.code, name: good.name, quantity: cfg.goodsQuantity }
+          : null,
+        xp: reward.xp,
+        reputation: reward.reputation,
+        rewardXu: shipperRewardXu(quote),
+        fastRewardXu: shipperRewardXu(quote, 0, durationSeconds * 1000),
+        tipBefore: cfg.tipBefore,
+        vip,
+      },
+    ];
+  });
+}

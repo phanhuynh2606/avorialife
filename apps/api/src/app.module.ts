@@ -11,6 +11,7 @@ import { InventoryModule } from "./modules/inventory/inventory.module";
 import { HomeModule } from "./modules/home/home.module";
 import { KitchenModule } from "./modules/kitchen/kitchen.module";
 import { OrdersModule } from "./modules/orders/orders.module";
+import { ShipperModule } from "./modules/shipper/shipper.module";
 import { MailModule } from "./modules/mail/mail.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
@@ -36,6 +37,7 @@ import { EventsModule } from "./modules/events/events.module";
     HomeModule,
     KitchenModule,
     OrdersModule,
+    ShipperModule,
     MailModule,
     NotificationsModule,
     GiftcodeModule,

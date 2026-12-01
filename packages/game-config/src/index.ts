@@ -15,12 +15,14 @@ import { FOOD_CONFIG } from "./food";
 import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
+import { SHIPPER_CONFIG } from "./shipper";
 import { CHAT_CONFIG } from "./chat";
 import { MINIGAME_CONFIG } from "./minigame";
 import { SIDE_TITLES } from "./side-quests";
 import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
 export * from "./events";
+export * from "./shipper";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -455,6 +457,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   home: HOME_CONFIG,
   cooking: COOKING_CONFIG,
   orders: ORDERS_CONFIG,
+  shipper: SHIPPER_CONFIG,
   mail: { expireDays: 30, adminExpireDays: 90 },
   social: {
     unlockLevel: 4,

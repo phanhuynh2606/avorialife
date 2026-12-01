@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { isNearPoi } from "@avoria/game-config";
+import { isNearPoi, POIS } from "@avoria/game-config";
 import type { RedisTokenService } from "../modules/auth/services/redis-token.service";
 
 /** Kiểm tra người chơi đang đứng trong vùng POI ngoài phố qua Redis presence; thiếu Redis/presence hoặc đứng xa → NOT_IN_RANGE. */
@@ -7,6 +7,7 @@ export async function assertNearPoi(
   redis: RedisTokenService | undefined,
   playerId: string,
   poiCode: string,
+  options?: { exactPlacement: boolean },
 ): Promise<void> {
   if (!redis) {
     throw new BadRequestException({
@@ -33,7 +34,9 @@ export async function assertNearPoi(
       typeof p.y === "number" &&
       isNearPoi({ x: p.x, y: p.y }, poiCode)
     ) {
-      return;
+      if (!options?.exactPlacement) return;
+      const poi = POIS.find(({ code }) => code === poiCode);
+      if (poi && Math.abs(p.x - poi.at.x) <= poi.radius && Math.abs(p.y - poi.at.y) <= poi.radius) return;
     }
   } catch {
     /* JSON lỗi coi như không hợp lệ */

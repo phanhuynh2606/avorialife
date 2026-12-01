@@ -7,6 +7,7 @@ export * from "./minigame";
 export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
+export * from "./shipper";
 
 // =============================================================
 // 0. REST API Routes — dùng chung cho controller (server) và client để đường dẫn không lệch
@@ -169,6 +170,10 @@ export const ApiRoutes = {
     BASE: "v1/orders",
     DELIVER: "deliver",
     REROLL: "reroll",
+  },
+  SHIPPER: {
+    BASE: "v1/shipper",
+    ACTION: ":action",
   },
   CHAT: {
     BASE: "v1/chat",
