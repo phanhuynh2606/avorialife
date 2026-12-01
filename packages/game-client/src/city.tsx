@@ -454,7 +454,7 @@ export function City({
       </group>
       <CityNpcs bridge={bridge} />
       <AmbientStreetNpcs />
-      <RemotePlayers bridge={bridge} maxNear={maxNear} />
+      <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors />
       <PoiKey bridge={bridge} />
       <NavTrail bridge={bridge} />
       {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}

@@ -46,10 +46,10 @@ export function namePlate(title: string, sub: string, bg?: string) {
   g.shadowBlur = 6;
   g.fillStyle = "#fff";
   g.font = `600 ${bg ? 30 : 46}px 'Be Vietnam Pro', sans-serif`;
-  g.fillText(title, 256, sub ? 40 : 36);
+  g.fillText(title, 256, sub ? 40 : 36, 408);
   if (sub) {
     g.font = "400 32px 'Be Vietnam Pro', sans-serif";
-    g.fillText(sub, 256, 96);
+    g.fillText(sub, 256, 96, 408);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

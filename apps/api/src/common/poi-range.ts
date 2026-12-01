@@ -7,6 +7,7 @@ export async function assertNearPoi(
   redis: RedisTokenService | undefined,
   playerId: string,
   poiCode: string,
+  outdoorsOnly = false,
 ): Promise<void> {
   if (!redis) {
     throw new BadRequestException({
@@ -26,9 +27,11 @@ export async function assertNearPoi(
       zoneId?: string | null;
       x?: number | null;
       y?: number | null;
+      indoors?: boolean;
     };
     if (
       p.zoneId &&
+      (!outdoorsOnly || !p.indoors) &&
       typeof p.x === "number" &&
       typeof p.y === "number" &&
       isNearPoi({ x: p.x, y: p.y }, poiCode)

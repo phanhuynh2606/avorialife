@@ -197,6 +197,8 @@ model Wallet {
 
 // Sổ cái append-only (ADR-024): mọi thay đổi Xu/Gem đi qua applyLedger; wallets là số dư cache.
 enum LedgerReason {
+  MARRIAGE_FEE
+  MARRIAGE_REWARD
   OPENING_BALANCE
   SHOP_BUY
   MEAL_BUY
@@ -321,6 +323,7 @@ model ItemDefinition {
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   inventoryItems InventoryItem[]
+  marriageChestItems MarriageChestItem[]
   shopOffers ShopOffer[]
 
   @@map("item_definitions")
@@ -898,11 +901,82 @@ model Friendship {
   playerB     Player          @relation("FriendB", fields: [playerBId], references: [id], onDelete: Cascade)
   state       FriendshipState @default(PENDING)
   requestedBy String          @map("requested_by")
+  intimacy      Int       @default(0)
+  intimacyDay   DateTime? @map("intimacy_day")
+  intimacyToday Int       @default(0) @map("intimacy_today")
   createdAt   DateTime        @default(now()) @map("created_at")
 
   @@id([playerAId, playerBId])
   @@index([playerBId])
   @@map("friendships")
+}
+
+model MarriageProposal {
+  id         String   @id @default(uuid())
+  playerAId  String   @map("player_a")
+  playerBId  String   @map("player_b")
+  senderId   String   @map("sender_id")
+  ringCode   String   @map("ring_code")
+  feeXu      Int      @map("fee_xu")
+  expiresAt  DateTime @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  closedAt   DateTime? @map("closed_at")
+
+  @@index([playerAId, closedAt])
+  @@index([playerBId, closedAt])
+  @@index([closedAt, expiresAt])
+  @@map("marriage_proposals")
+}
+
+model Marriage {
+  id         String   @id @default(uuid())
+  playerAId  String   @map("player_a")
+  playerBId  String   @map("player_b")
+  ringCode   String   @map("ring_code")
+  marriedAt  DateTime @default(now()) @map("married_at")
+  divorcedAt DateTime? @map("divorced_at")
+  announcedAt DateTime? @map("announced_at")
+  intimacy   Int @default(0)
+  daily      MarriageDaily[]
+  chest      MarriageChestItem[]
+
+  @@index([playerAId, divorcedAt])
+  @@index([playerBId, divorcedAt])
+  @@map("marriages")
+}
+
+model MarriageDaily {
+  marriageId String   @map("marriage_id")
+  marriage   Marriage @relation(fields: [marriageId], references: [id], onDelete: Restrict)
+  day        DateTime
+  countA     Int      @default(0) @map("count_a")
+  countB     Int      @default(0) @map("count_b")
+  rewardedAt DateTime? @map("rewarded_at")
+
+  @@id([marriageId, day])
+  @@map("marriage_daily")
+}
+
+model MarriageChestItem {
+  id          String   @id @default(uuid())
+  marriageId  String   @map("marriage_id")
+  marriage    Marriage @relation(fields: [marriageId], references: [id], onDelete: Restrict)
+  itemCode    String   @map("item_code")
+  item        ItemDefinition @relation(fields: [itemCode], references: [code], onDelete: Restrict)
+  quantity    Int
+  depositedBy String   @map("deposited_by")
+
+  @@index([marriageId])
+  @@map("marriage_chest_items")
+}
+
+model MarriageCommand {
+  playerId String @map("player_id")
+  key      String
+  result   Json
+
+  @@id([playerId, key])
+  @@map("marriage_commands")
 }
 
 model PlayerBlock {

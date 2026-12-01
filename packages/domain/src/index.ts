@@ -1,5 +1,6 @@
 export * from "./onboarding";
 export * from "./farming";
+export * from "./marriage";
 export * from "./chat";
 export * from "./minigame";
 

@@ -22,6 +22,7 @@ import { MarketModule } from "./modules/market/market.module";
 import { CityModule } from "./modules/city/city.module";
 import { ChatModule } from "./modules/chat/chat.module";
 import { EventsModule } from "./modules/events/events.module";
+import { MarriageModule } from "./modules/marriage/marriage.module";
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { EventsModule } from "./modules/events/events.module";
     CityModule,
     ChatModule,
     EventsModule,
+    MarriageModule,
   ],
   controllers: [HealthController],
 })

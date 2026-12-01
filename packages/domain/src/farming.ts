@@ -243,6 +243,7 @@ export interface CarePlotInput {
   /** Giúp vườn bạn (PD-28): người giúp trả Thể lực và nhận XP, ô đất của playerId được chăm. */
   helperId?: string;
   helperXp?: number;
+  helperEnergyCost?: number;
 }
 
 export interface CarePlotOutput {
@@ -257,7 +258,7 @@ export interface CarePlotOutput {
 // Xử lý chăm sóc cây trồng (tưới nước, bắt sâu, nhổ cỏ)
 export class CarePlotUseCase {
   constructor(
-    private readonly repo: FarmingRepository,
+    private readonly repo: Pick<FarmingRepository, "getPlot" | "carePlot">,
     private readonly config: ConfigReader,
   ) {}
 
@@ -318,7 +319,7 @@ export class CarePlotUseCase {
       actorId: input.helperId,
       plotIndex: input.plotIndex,
       action: input.action,
-      energyCost: energy.CARE_PLOT_COST,
+      energyCost: input.helperEnergyCost ?? energy.CARE_PLOT_COST,
       xpGained,
       harvestDueAt,
       expectedDueAt: harvestDueAt

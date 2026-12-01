@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
+import { MarriageConfigSchema } from "./marriage";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
@@ -666,6 +667,7 @@ export const CONFIG_SCHEMAS = {
   orders: OrdersSchema,
   mail: MailSchema,
   social: SocialSchema,
+  marriage: MarriageConfigSchema,
   retention: RetentionSchema,
   steal: StealSchema,
   trees: TreesSchema,

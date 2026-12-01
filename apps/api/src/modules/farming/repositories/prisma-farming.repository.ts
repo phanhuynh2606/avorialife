@@ -16,6 +16,7 @@ import {
   changeEnergy,
   getEffectiveEnergy,
   grantXp,
+  lockPlayer,
 } from "../../../common/player-state";
 import { withAnalyticsTransaction } from "../../analytics/record-event";
 import { GameConfigService } from "../../game-config/game-config.service";
@@ -64,18 +65,18 @@ export class PrismaFarmingRepository implements FarmingRepository {
     };
   }
 
-  public async getPlot(playerId: string, plotIndex: number) {
-    const player = await this.prisma.player.findUnique({
+  public async getPlot(playerId: string, plotIndex: number, db: Prisma.TransactionClient = this.prisma) {
+    const player = await db.player.findUnique({
       where: { id: playerId },
     });
     if (!player) return null;
 
-    const home = await this.prisma.home.findUnique({
+    const home = await db.home.findUnique({
       where: { playerId },
     });
     if (!home) return null;
 
-    const plot = await this.prisma.farmPlot.findUnique({
+    const plot = await db.farmPlot.findUnique({
       where: {
         homeId_plotIndex: {
           homeId: home.id,
@@ -86,7 +87,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     if (!plot) return null;
 
     // Mã vật phẩm đang có trong túi (hạt giống, phân bón…) để use case kiểm trước khi ghi
-    const items = await this.prisma.inventoryItem.findMany({
+    const items = await db.inventoryItem.findMany({
       where: { playerId, storageType: "INVENTORY", quantity: { gt: 0 } },
       select: { itemDefinition: { select: { code: true } } },
     });
@@ -200,10 +201,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     xpGained: number;
     harvestDueAt?: Date;
     expectedDueAt?: Date;
-  }) {
-    return withAnalyticsTransaction(
-      this.prisma,
-      async (tx: Prisma.TransactionClient | any) => {
+  }, transaction?: Prisma.TransactionClient) {
+    const run = async (tx: Prisma.TransactionClient) => {
         const home = await tx.home.findUnique({
           where: { playerId: params.playerId },
         });
@@ -212,17 +211,15 @@ export class PrismaFarmingRepository implements FarmingRepository {
         }
 
         const actor = params.actorId ?? params.playerId;
-        await changeEnergy(
-          tx,
-          actor,
-          -params.energyCost,
-          await this.energyCfg(),
-        );
+        const energy = await this.energyCfg();
+        const remainingEnergy = params.energyCost > 0
+          ? await changeEnergy(tx, actor, -params.energyCost, energy)
+          : getEffectiveEnergy(await lockPlayer(tx, actor), energy).newEnergy;
         const { player: updatedPlayer } = await grantXp(
           tx,
           actor,
           params.xpGained,
-          (await this.energyCfg()).needs,
+          energy.needs,
         );
 
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
@@ -244,13 +241,13 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
         return {
           plot: this.mapPlot(updatedPlot),
-          remainingEnergy: updatedPlayer.energy,
+          remainingEnergy,
           level: updatedPlayer.level,
           currentXp: updatedPlayer.currentXp,
           reputation: updatedPlayer.reputation,
         };
-      },
-    );
+    };
+    return transaction ? run(transaction) : withAnalyticsTransaction(this.prisma, run);
   }
 
   public async harvestCrop(params: {

@@ -1,9 +1,11 @@
 import { z } from "zod";
+import type { RealtimeMarriage } from "./marriage";
 export * from "./ops";
 export * from "./minigame";
 export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
+export * from "./marriage";
 
 // =============================================================
 // Common ID Schemas
@@ -13,6 +15,7 @@ export const AccountIdSchema = z.string().uuid();
 // 0. REST API Routes — dùng chung cho controller (server) và client để đường dẫn không lệch
 // =============================================================
 export const ApiRoutes = {
+  MARRIAGE: { BASE: "v1/marriage" },
   HEALTH: {
     BASE: "health",
   },
@@ -698,6 +701,8 @@ export const RealtimeEvents = {
   ZONE_SNAPSHOT: "zone:snapshot",
   PLAYER_MOVE: "player:move",
   PLAYER_MOVED: "player:moved",
+  PLAYER_MARRIAGE: "player:marriage",
+  MARRIAGE_CELEBRATION: "marriage:celebration",
   PLAYER_SPAWN: "player:spawn",
   PLAYER_DESPAWN: "player:despawn",
   MOVEMENT_CORRECTION: "movement:correction",
@@ -790,7 +795,7 @@ export const PlayerMoveIntentSchema = z.object({
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
-export interface RealtimePlayerState {
+export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   playerId: string;
   username: string;
   x: number | null;
@@ -805,7 +810,7 @@ export type RealtimeLook = CharacterLook;
 export interface ZoneSnapshotEvent {
   zoneId: string;
   protocolVersion: number;
-  self: { x: number; y: number };
+  self: { x: number; y: number; marriage?: RealtimeMarriage };
   players: RealtimePlayerState[];
 }
 export interface PlayerMovedEvent extends RealtimePlayerState {

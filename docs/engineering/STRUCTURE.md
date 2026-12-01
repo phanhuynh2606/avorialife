@@ -37,21 +37,20 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - 1 file / domain: `quest.ts`, `needs.ts`, `cooking.ts`, `livestock.ts`, `minigame.ts`, `characters.ts`, `world.ts` (zone, POI, NPC, xe `VEHICLES` — Admin sửa qua domain `vehicles`), `interiors.ts` (phòng trong nhà như showroom, Cung Giải Trí: kích thước, chỗ xe, bàn chơi, vật cản, `interiorWalkable`, sức chứa mỗi tầng `roomCapacity`, số tầng `floors`, cầu thang `stairs`; mã vùng `interiorZone(code, room)` / `interiorOfZone`), `hanoi-*.ts` (bản đồ Hà Nội)…
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
+- `marriage.ts`: cấu hình mở khóa, nhẫn, tiến độ thân thiết, phúc lợi và thưởng đôi. Domain `marriage` dùng quy trình validate, publish và rollback trong Admin Config.
 
 ### `packages/contracts` — hợp đồng client ↔ server
 Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` (`zone:join`, `minigame:act`…). Không có logic server, không secret. `minigame.ts` riêng cho Khu Trò Chơi.
 - `analytics.ts` khai báo danh sách sự kiện, payload và contract KPI của Admin.
+- `marriage.ts` khai báo payload cầu hôn, Rương Tân Hôn, trạng thái trang Kết Hôn và sự kiện hôn nhân ngoài phố.
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
 
 ### `packages/database` — lưu trữ
-<<<<<<< HEAD
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/repositories/`.
-=======
-`prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
->>>>>>> p1-task-68-analytics
+- Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
@@ -73,9 +72,12 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `analytics/record-event.ts` xác thực sự kiện và gom event đến sau commit. `analytics/analytics.service.ts` tổng hợp KPI cho endpoint Admin.
 - `src/common/`: helper dùng chung giữa module (xem mục 4).
 - `src/modules/ops/`: trạng thái công khai `GET /v1/ops/status`, cache Redis 60 giây và kiểm tra bảo trì tại player Auth. `src/modules/admin/admin-ops.*` và `admin-event-schedules.service.ts` quản lý thay đổi có audit trong cùng transaction.
+- `src/modules/marriage/`: `/v1/marriage`, cầu hôn và đám cưới, tiến độ `couple_daily`, đổ máng cho bạn đời, Rương Tân Hôn và ly hôn. Các thao tác chung khóa hai Player theo thứ tự ID. Hoàn phí và trả vật phẩm ghi thư có dedupe key trong cùng transaction, giữ đính kèm đến khi nhận. API quét lời cầu hôn hết hạn và gửi sự kiện hôn nhân đang chờ theo lô.
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
 `server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
+
+Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage:celebration` phát tới zone Công viên. `RemotePlayers.tsx` hiển thị nhẫn và tên bạn đời, còn `MarriageHearts.tsx` vẽ tim trong phạm vi cấu hình.
 
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.
@@ -98,6 +100,8 @@ src/components/              # chỉ component
 src/hooks/use-*.ts           # mọi hook có file riêng
 src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
 ```
+
+`MarriagePanel.tsx` nằm trong tab Kết Hôn của `FriendsPanel`. Icon nhẫn và trái tim nằm tại `apps/web/public/icons/marriage/`.
 
 ### `apps/admin` — bảng quản trị nội bộ
 `src/app/<trang>/` (config, economy, players, moderation, world…), `src/components/` (`AdminShell`, `ui/`), `src/lib/` (`admin-api.ts`, store), `src/constants/`. Chỉ gọi API admin qua contracts; quyền kiểm ở server.

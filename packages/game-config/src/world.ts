@@ -212,6 +212,8 @@ export const POI_SERVICE = {
 } as const;
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
+export const PARK_POI_CODE = "cong_vien";
+
 export const POIS: PoiDef[] = [
   {
     code: "cong_xom_vuon",
@@ -426,7 +428,7 @@ export const POIS: PoiDef[] = [
     npc: "npc_di_ut",
   },
   {
-    code: "cong_vien",
+    code: PARK_POI_CODE,
     services: [POI_SERVICE.REST_BENCH, POI_SERVICE.MINIGAME],
     name: "Công Viên Bến Sen",
     zoneId: "z2_ben_sen",
@@ -871,7 +873,7 @@ export const MARKET_STALLS: Point[] = Array.from({ length: 9 }, (_, i) => ({
   y: mk.y - 13 + Math.floor(i / 3) * 5.5,
 }));
 
-const park = POIS.find((p) => p.code === "cong_vien")!.at;
+const park = POIS.find((p) => p.code === PARK_POI_CODE)!.at;
 /** 12 ghế đá vòng quanh Công Viên Bến Sen. */
 export const PARK_BENCHES: { x: number; y: number; angle: number }[] =
   Array.from({ length: 12 }, (_, i) => {

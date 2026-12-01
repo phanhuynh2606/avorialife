@@ -3,9 +3,12 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
-import { REALTIME_PROTOCOL_VERSION, RealtimeEvents } from "@avoria/contracts";
+import { REALTIME_PROTOCOL_VERSION, RealtimeEvents,
+  type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState,
+} from "@avoria/contracts";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  MARRIAGE_RING,
   isWalkable,
   HANOI_GATES,
   GATE_Z,
@@ -77,6 +80,7 @@ let url: string;
 let rtHandle: ReturnType<typeof createRealtimeServer>;
 const sockets: Socket[] = [];
 const onZoneJoin = vi.fn();
+const marriages = new Map<string, RealtimeMarriage>();
 
 beforeAll(async () => {
   server = http.createServer();
@@ -87,6 +91,7 @@ beforeAll(async () => {
     checkpoints,
     chat: fakeChat,
     onZoneJoin,
+    loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
     vehicles: {
       load: async (id) => {
@@ -175,6 +180,37 @@ describe("Zone Gateway (task 21)", () => {
     expect((await gone).playerId).toBe("pb");
     await sleep(50);
     expect(store.has(presenceKey("pb"))).toBe(false);
+  });
+
+  it("sends spouse metadata on spawn and change, and keeps it off movement ticks", async () => {
+    const spouseInfo = { spouseId: "viewer", spouseDisplayName: "Bạn đời", ringCode: MARRIAGE_RING.GOLD,
+      ringTitle: "Phu thê Vàng", heartRangeM: 5 };
+    marriages.set("spouse", spouseInfo);
+    const observer = client({ token: token("viewer") });
+    await join(observer);
+    const spouse = client({ token: token("spouse") });
+    const spawn = once<RealtimePlayerState>(observer, RealtimeEvents.PLAYER_SPAWN);
+    const snapshot = await join(spouse);
+    expect(snapshot.self.marriage).toEqual(spouseInfo);
+    expect(await spawn).toMatchObject({ playerId: "spouse", ...spouseInfo });
+
+    await sleep(100);
+    const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
+    const outcome = Promise.race([
+      moved,
+      once(spouse, RealtimeEvents.MOVEMENT_CORRECTION).then(() => {
+        throw new Error("The spouse test move was rejected");
+      }),
+    ]);
+    move(spouse, SPAWN_POINT.x, SPAWN_POINT.y - 0.12);
+    expect(await outcome).not.toHaveProperty("spouseId");
+
+    const changed = once<PlayerMarriageEvent>(observer, RealtimeEvents.PLAYER_MARRIAGE);
+    marriages.delete("spouse");
+    await rtHandle.reloadMarriage("spouse");
+    expect(await changed).toEqual({ playerId: "spouse", marriage: null });
+    spouse.close();
+    observer.close();
   });
 
   it("sai protocolVersion bị từ chối", async () => {

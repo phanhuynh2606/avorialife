@@ -3,7 +3,7 @@
 import { INTERIORS, JOBS_CONFIG, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
-import type { ChatMessageEvent, TableView } from "@avoria/contracts";
+import type { ChatMessageEvent, RealtimePlayerState, TableView } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
@@ -13,6 +13,12 @@ const JOB_NAMES = {
   paper: JOBS_CONFIG.paper.name,
   stall: JOBS_CONFIG.stall.name,
 } as const;
+
+function marriageOf(p: RealtimePlayerState) {
+  if (!p.spouseId || !p.spouseDisplayName || !p.ringCode || !p.ringTitle || !p.heartRangeM) return null;
+  return { spouseId: p.spouseId, spouseDisplayName: p.spouseDisplayName,
+    ringCode: p.ringCode, ringTitle: p.ringTitle, heartRangeM: p.heartRangeM };
+}
 
 type Bridge = ReturnType<typeof createGameBridge>;
 type VehicleFuel = { kind: string; fuelM: number; chargeUntil: string | null };
@@ -139,6 +145,7 @@ export function useCity(input: Input) {
   }, [profile, guest, serverInCityRef]);
 
   useEffect(() => {
+    const celebrations: string[] = [];
     const isSelf = (id: string, name?: string) => {
       const me = cb.current.profile;
       return (!!me?.id && id === me.id) || (name !== undefined && name === me?.username);
@@ -181,18 +188,29 @@ export function useCity(input: Input) {
         bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
         bridge.send({
           type: "remotes",
+          selfMarriage: snap.self.marriage,
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
-            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) })),
+            .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!,
+              riding: !!p.riding, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p) })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, ...(p.look ? { look: p.look } : {}) } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y,
+            riding: !!p.riding, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p) } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicle: p.vehicle } });
+      },
+      onMarriage: (event) => bridge.send({ type: "remoteMarriage",
+        playerId: isSelf(event.playerId) ? "self" : event.playerId, marriage: event.marriage }),
+      onMarriageCelebration: (event) => {
+        if (celebrations.includes(event.marriageId)) return;
+        celebrations.push(event.marriageId);
+        if (celebrations.length > 32) celebrations.shift();
+        cb.current.onToast(`Chúc mừng ${event.nameA} và ${event.nameB} vừa kết hôn tại Công viên!`);
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onCorrection: (c) => {

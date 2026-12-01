@@ -272,9 +272,19 @@ export class LivestockService {
     const { data: energy } = await this.config.get("energy");
     // Gửi lại cùng key trả kết quả cũ: không lấy thêm thức ăn, không trừ Thể lực lần 2
     return this.inTx(playerId, "barn-fill", idempotencyKey, async (tx) => {
-      const { home } = await this.getPlayerHome(tx, playerId);
+      await lockPlayer(tx, playerId);
       await this.quest?.track(playerId, QuestEvents.BARN_FILL, 1, type, tx);
-      return this.withBarn(tx, home.id, type, now, async (s) => {
+      return this.fillFor(tx, playerId, playerId, type, useCrops, energy, energy.FILL_TROUGH_COST, now);
+    });
+  }
+
+  /** Caller giữ khóa dòng của chủ chuồng và người cung cấp thức ăn. */
+  public async fillFor(
+    tx: Tx, actorId: string, ownerId: string, type: BarnType, useCrops: boolean,
+    energy: GameplayConfig["energy"], energyCost: number, now: Date,
+  ) {
+    const home = await this.getHome(tx, ownerId);
+    return this.withBarn(tx, home.id, type, now, async (s) => {
         const feed = s.cfg.feed;
         let need = getTroughCapacity(s.cfg, s.barn.tier) - s.barn.feedPortions;
         if (need <= 0) throw new BadRequestException("Máng ăn đã đầy");
@@ -282,10 +292,10 @@ export class LivestockService {
 
         const bagPortions = Math.min(
           need,
-          await countInventoryItem(tx, playerId, feed.code),
+          await countInventoryItem(tx, actorId, feed.code),
         );
         if (bagPortions > 0) {
-          await removeInventoryItem(tx, playerId, feed.code, bagPortions);
+          await removeInventoryItem(tx, actorId, feed.code, bagPortions);
           added += bagPortions;
           need -= bagPortions;
         }
@@ -294,12 +304,12 @@ export class LivestockService {
           for (const [code, qty] of Object.entries(feed.cropRecipe)) {
             portions = Math.min(
               portions,
-              Math.floor((await countInventoryItem(tx, playerId, code)) / qty),
+              Math.floor((await countInventoryItem(tx, actorId, code)) / qty),
             );
           }
           for (const [code, qty] of Object.entries(feed.cropRecipe)) {
             if (portions > 0)
-              await removeInventoryItem(tx, playerId, code, portions * qty);
+              await removeInventoryItem(tx, actorId, code, portions * qty);
           }
           added += portions;
         }
@@ -309,10 +319,9 @@ export class LivestockService {
           );
         }
 
-        await changeEnergy(tx, playerId, -energy.FILL_TROUGH_COST, energy, now);
+        if (energyCost) await changeEnergy(tx, actorId, -energyCost, energy, now);
         s.barn.feedPortions += added;
         return s;
-      });
     });
   }
 

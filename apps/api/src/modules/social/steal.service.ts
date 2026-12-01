@@ -66,6 +66,8 @@ export class StealService {
       // Khóa theo thứ tự id: kẻ trộm (Thể lực, Xu) và chủ vườn (ô đất, Xu phạt) không deadlock
       for (const id of [meId, owner.id].sort()) await lockPlayerRow(tx, id);
       const me = await lockPlayer(tx, meId);
+      if (me.spouseId === owner.id)
+        throw new BadRequestException("Không thể vặt trộm tài sản của bạn đời");
       // Bảo vệ tân thủ: cả hai cùng phải đủ cấp
       if (me.level < cfg.unlockLevel || owner.level < cfg.unlockLevel)
         throw new BadRequestException({

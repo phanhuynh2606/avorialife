@@ -24,6 +24,8 @@ const SIT = {
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 import { hallSeatOf } from "./interior/hall-seats";
+import type { RealtimeMarriage } from "@avoria/contracts";
+import { MarriageHearts } from "./MarriageHearts";
 
 const NEAR_R = 40,
   MID_R = 60,
@@ -59,17 +61,24 @@ const RemoteAvatar = memo(function RemoteAvatar({
   r,
   chat,
   emote,
+  marriage,
+  spousePosition,
 }: {
   r: Remote;
   chat?: string;
   emote?: EmoteCode;
+  marriage?: RealtimeMarriage | null;
+  spousePosition?: () => THREE.Vector3 | undefined;
 }) {
   const group = useRef<THREE.Group>(null);
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
   const [seated, setSeated] = useState(false);
-  const plate = useMemo(() => namePlate(r.username, ""), [r.username]);
+  const plate = useMemo(() => namePlate(
+    marriage ? `💍 ${r.username}` : r.username,
+    marriage ? `${marriage.ringTitle} · Phu thê cùng ${marriage.spouseDisplayName}` : "",
+  ), [r.username, marriage]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
@@ -113,6 +122,10 @@ const RemoteAvatar = memo(function RemoteAvatar({
       </group>
       {riding && <VehicleMesh kind={r.vehicle ?? "bicycle"} speed={moving ? 1 : 0} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
+      {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
+        const spouse = spousePosition();
+        return !!spouse && Math.hypot(r.pos.x - spouse.x, r.pos.z - spouse.z) <= marriage.heartRangeM;
+      }} />}
       <OverheadBubble chat={chat} emote={emote} />
     </group>
   );
@@ -121,13 +134,17 @@ const RemoteAvatar = memo(function RemoteAvatar({
 export function RemotePlayers({
   bridge,
   maxNear = 24,
+  outdoors = false,
 }: {
   bridge: GameBridge;
   maxNear?: number;
+  outdoors?: boolean;
 }) {
   // dữ liệu từng người giữ trong ref (cập nhật mỗi gói không vẽ lại React); `nearIds` chỉ đổi khi người vào/ra tầng gần
   const all = useRef(new Map<string, Remote>());
   const [nearIds, setNearIds] = useState<string[]>([]);
+  const [selfMarriage, setSelfMarriage] = useState<RealtimeMarriage | null>(null);
+  const [, redrawMarriage] = useState(0);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   const [emotes, setEmotes] = useState<Record<string, EmoteCode>>({});
   const bubbleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -201,6 +218,7 @@ export function RemotePlayers({
       bridge.onCommand((c) => {
         const m = all.current;
         if (c.type === "remotes") {
+          setSelfMarriage(c.selfMarriage ?? null);
           m.clear();
           clearAllVisuals();
           for (const p of c.players)
@@ -212,7 +230,9 @@ export function RemotePlayers({
             const now = performance.now();
             const dt = (now - cur.updatedAt) / 1000;
             const speed = dt > 0.03 && dt < 1 ? Math.hypot(c.player.x - cur.x, c.player.y - cur.y) / dt : 0;
+            const changed = c.player.marriage !== undefined && c.player.marriage !== cur.marriage;
             Object.assign(cur, c.player, { updatedAt: now, motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed });
+            if (changed) redrawMarriage((n) => n + 1);
           }
           else
             m.set(c.player.playerId, {
@@ -222,6 +242,13 @@ export function RemotePlayers({
               updatedAt: performance.now(),
             });
           refresh();
+        } else if (c.type === "remoteMarriage") {
+          const r = m.get(c.playerId);
+          if (c.playerId === "self") setSelfMarriage(c.marriage);
+          else if (r) {
+            r.marriage = c.marriage;
+            redrawMarriage((n) => n + 1);
+          }
         } else if (c.type === "remoteDespawn") {
           m.delete(c.playerId);
           clearPlayerVisuals(c.playerId);
@@ -299,7 +326,12 @@ export function RemotePlayers({
       {nearIds.map((id) => {
         const r = all.current.get(id);
         return r ? (
-          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} />
+          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} marriage={outdoors ? r.marriage : null}
+            spousePosition={outdoors && r.marriage ? () => {
+              if (selfMarriage?.spouseId === r.playerId) return playerPos;
+              const spouse = all.current.get(r.marriage?.spouseId ?? "");
+              return spouse?.marriage?.spouseId === r.playerId ? spouse.pos : undefined;
+            } : undefined} />
         ) : null;
       })}
       <instancedMesh
