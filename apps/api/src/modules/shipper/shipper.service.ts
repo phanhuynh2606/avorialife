@@ -194,12 +194,15 @@ export class ShipperService {
             const active = await tx.shipperOrder.findFirst({
               where: { playerId, status: ACTIVE },
             });
-            if (
-              active &&
-              !shipperExpired(now.getTime(), active.deadlineAt.getTime())
-            ) {
-              if (active.id === orderId) return { orderId };
-              throw new ConflictException("Bạn đang có đơn Shipper");
+            if (active) {
+              if (!shipperExpired(now.getTime(), active.deadlineAt.getTime())) {
+                if (active.id === orderId) return { orderId };
+                throw new ConflictException("Bạn đang có đơn Shipper");
+              }
+              await tx.shipperOrder.update({
+                where: { id: active.id },
+                data: { status: EXPIRED },
+              });
             }
             if (cooldownUntil && cooldownUntil > now)
               throw new ConflictException(
@@ -212,7 +215,13 @@ export class ShipperService {
               offerList
                 .parse(profile.board)
                 .find((item) => item.id === orderId);
-            if (!offer || active)
+            if (
+              !offer ||
+              (await tx.shipperOrder.findUnique({
+                where: { id: orderId },
+                select: { id: true },
+              }))
+            )
               throw new ConflictException(
                 "Bảng đơn đã đổi. Hãy tải lại bảng đơn",
               );
@@ -335,7 +344,6 @@ export class ShipperService {
           );
           const rewardXu =
             (fast ? offer.fastRewardXu : offer.rewardXu) + bonus.xu;
-          const xpGained = offer.xp + bonus.xp;
           const reputationGained = offer.reputation + bonus.reputation;
           const wallet = await applyLedger(
             tx,
@@ -345,7 +353,13 @@ export class ShipperService {
             { type: "shipper", id: orderId },
             `shipper:${orderId}`,
           );
-          const { player: leveled } = await grantXp(tx, playerId, xpGained);
+          const { data: energyCfg } = await this.config.get("energy");
+          const { player: leveled, xp: xpGained } = await grantXp(
+            tx,
+            playerId,
+            offer.xp + bonus.xp,
+            energyCfg.needs,
+          );
           await tx.player.update({
             where: { id: playerId },
             data: { reputation: { increment: reputationGained } },

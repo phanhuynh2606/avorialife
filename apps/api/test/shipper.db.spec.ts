@@ -136,7 +136,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
 
       expect(receipt).toMatchObject({
         firstTrip: true,
-        xpGained: 85,
+        xpGained: 94,
         reputationGained: 25,
       });
       expect(
@@ -147,16 +147,34 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(0);
       expect(
         await db.player.findUnique({ where: { id: playerId } }),
-      ).toMatchObject({ currentXp: 85n, reputation: 25 });
+      ).toMatchObject({ currentXp: 94n, reputation: 25 });
       expect(
         await db.shipperProfile.findUnique({ where: { playerId } }),
       ).toMatchObject({ reputation: 25, firstTripCompleted: true });
       expect(
         (await service.getBoard(player.id, beforeMidnight)).completedToday,
       ).toBe(1);
-      expect((await service.getBoard(player.id, midnight)).completedToday).toBe(
-        0,
+      const nextBoard = await service.getBoard(player.id, midnight);
+      expect(nextBoard.completedToday).toBe(0);
+      const [expiring, replacement] = nextBoard.offers.filter(
+        (offer) => offer.item,
       );
+      await cmd(SHIPPER_ACTION.ACCEPT, expiring!.id, randomUUID(), midnight);
+      const expiry = new Date(
+        midnight.getTime() + expiring!.durationSeconds * 1_000,
+      );
+      await expect(
+        cmd(SHIPPER_ACTION.ACCEPT, expiring!.id, randomUUID(), expiry),
+      ).rejects.toThrow("Bảng đơn đã đổi");
+      await expect(
+        cmd(SHIPPER_ACTION.ACCEPT, replacement!.id, randomUUID(), expiry),
+      ).resolves.toEqual({ orderId: replacement!.id });
+      expect(
+        await db.shipperOrder.findUnique({ where: { id: expiring!.id } }),
+      ).toMatchObject({ status: "EXPIRED" });
+      expect(
+        await db.shipperOrder.findUnique({ where: { id: replacement!.id } }),
+      ).toMatchObject({ status: "ACTIVE" });
     });
   },
 );

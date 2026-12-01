@@ -46,9 +46,10 @@ export function shipperRewardXu(
     elapsedMs !== undefined &&
     durationMs !== undefined &&
     shipperSpeedTip(elapsedMs, durationMs, quote.tipBefore);
-  const xu =
-    quote.baseXu +
-    Math.round(quote.distanceM * quote.xuPerMeter) +
-    quote.goodsXu;
-  return Math.round(xu * quote.multiplier * (fast ? 1 + quote.tipPct : 1));
+  const deliveryFee =
+    quote.baseXu + Math.round(quote.distanceM * quote.xuPerMeter);
+  return (
+    quote.goodsXu +
+    Math.round(deliveryFee * quote.multiplier * (fast ? 1 + quote.tipPct : 1))
+  );
 }
