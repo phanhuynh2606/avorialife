@@ -6,6 +6,7 @@ import { z } from "zod";
 import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
+import { MarriageConfigSchema } from "./marriage";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
 import { ShipperSchema } from "./shipper";
@@ -681,6 +682,7 @@ export const CONFIG_SCHEMAS = {
   shipper: ShipperSchema,
   mail: MailSchema,
   social: SocialSchema,
+  marriage: MarriageConfigSchema,
   retention: RetentionSchema,
   steal: StealSchema,
   trees: TreesSchema,

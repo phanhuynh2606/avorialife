@@ -114,6 +114,7 @@ export type ConfigDomain =
   | "home"
   | "cooking"
   | "characters"
+  | "marriage"
   | "vehicles";
 
 export interface CropConfigItem {
@@ -327,6 +328,7 @@ export const INITIAL_DOMAIN_VERSIONS: Record<ConfigDomain, number> = {
   home: 1,
   cooking: 1,
   characters: 1,
+  marriage: 1,
   vehicles: 1,
 };
 

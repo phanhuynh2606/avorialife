@@ -28,7 +28,7 @@ export function HangHanhDistrict({
         offset={HANG_HANH_ORIGIN}
         shadowSize={shadowSize}
       />
-      <RemotePlayers bridge={bridge} />
+      <RemotePlayers bridge={bridge} outdoors />
       <group position={[EXIT.x, hangHanhFloor(EXIT.x, EXIT.y) + 0.01, EXIT.y]}>
         <Html
           center

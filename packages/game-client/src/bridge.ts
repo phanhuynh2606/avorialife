@@ -1,7 +1,7 @@
 import type { BarnType, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook, TableSummary } from "@avoria/contracts";
+import type { CharacterLook, RealtimeMarriage, TableSummary } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -104,8 +104,9 @@ export type GameCommand =
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
   | { type: "citySync"; x: number; y: number; vehicleYaw?: number; riding?: boolean }
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
-  | { type: "remotes"; players: RemotePlayerView[] }
+  | { type: "remotes"; players: RemotePlayerView[]; selfMarriage?: RealtimeMarriage }
   | { type: "remoteMoved"; player: RemotePlayerView }
+  | { type: "remoteMarriage"; playerId: string; marriage: RealtimeMarriage | null }
   | { type: "remoteDespawn"; playerId: string }
   // Bong bóng chat & emote trên đầu nhân vật (Task 54 + Task 23)
   | { type: "chatBubble"; playerId: string; text: string; durationMs?: number }
@@ -132,6 +133,7 @@ export interface RemotePlayerView {
   vehicle?: VehicleCode | null;
   /** Ngoại hình thật (server gửi ở snapshot/spawn); thiếu thì vẽ mẫu theo mã người chơi. */
   look?: CharacterLook;
+  marriage?: RealtimeMarriage | null;
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */
@@ -213,6 +215,15 @@ export function createGameBridge() {
         cmd.type === "remotes"
       )
         state.set(cmd.type, cmd);
+      if (cmd.type === "remoteMarriage") {
+        const snapshot = state.get("remotes");
+        if (snapshot?.type === "remotes") {
+          state.set("remotes", cmd.playerId === "self"
+            ? { ...snapshot, selfMarriage: cmd.marriage ?? undefined }
+            : { ...snapshot, players: snapshot.players.map((p) =>
+              p.playerId === cmd.playerId ? { ...p, marriage: cmd.marriage } : p) });
+        }
+      }
       toGame.forEach((fn) => fn(cmd));
     },
     emit: (ev: GameEvent) => {

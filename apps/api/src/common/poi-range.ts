@@ -7,8 +7,10 @@ export async function assertNearPoi(
   redis: RedisTokenService | undefined,
   playerId: string,
   poiCode: string,
-  options?: { exactPlacement: boolean },
+  options?: boolean | { exactPlacement?: boolean; outdoorsOnly?: boolean },
 ): Promise<void> {
+  const outdoorsOnly = typeof options === "boolean" ? options : Boolean(options?.outdoorsOnly);
+  const exactPlacement = typeof options === "object" && Boolean(options?.exactPlacement);
   if (!redis) {
     throw new BadRequestException({
       code: "NOT_IN_RANGE",
@@ -27,14 +29,16 @@ export async function assertNearPoi(
       zoneId?: string | null;
       x?: number | null;
       y?: number | null;
+      indoors?: boolean;
     };
     if (
       p.zoneId &&
+      (!outdoorsOnly || !p.indoors) &&
       typeof p.x === "number" &&
       typeof p.y === "number" &&
       isNearPoi({ x: p.x, y: p.y }, poiCode)
     ) {
-      if (!options?.exactPlacement) return;
+      if (!exactPlacement) return;
       const poi = POIS.find(({ code }) => code === poiCode);
       if (poi && Math.abs(p.x - poi.at.x) <= poi.radius && Math.abs(p.y - poi.at.y) <= poi.radius) return;
     }

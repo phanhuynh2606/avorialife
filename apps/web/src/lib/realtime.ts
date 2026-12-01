@@ -10,6 +10,8 @@ import {
   type JobStartIntent,
   type JobStateEvent,
   type MovementCorrectionEvent,
+  type MarriageCelebration,
+  type PlayerMarriageEvent,
   type PlayerDespawnEvent,
   type PlayerEmoteEvent,
   type PlayerMovedEvent,
@@ -33,6 +35,8 @@ export interface RealtimeHandlers {
   onSpawn: (p: RealtimePlayerState) => void;
   onMoved: (p: PlayerMovedEvent) => void;
   onDespawn: (p: PlayerDespawnEvent) => void;
+  onMarriage?: (event: PlayerMarriageEvent) => void;
+  onMarriageCelebration?: (event: MarriageCelebration) => void;
   onCorrection: (c: MovementCorrectionEvent) => void;
   onChatMessage?: (m: ChatMessageEvent) => void;
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
@@ -107,6 +111,8 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.PLAYER_SPAWN, handlers.onSpawn);
   socket.on(RealtimeEvents.PLAYER_MOVED, handlers.onMoved);
   socket.on(RealtimeEvents.PLAYER_DESPAWN, handlers.onDespawn);
+  socket.on(RealtimeEvents.PLAYER_MARRIAGE, (event: PlayerMarriageEvent) => handlers.onMarriage?.(event));
+  socket.on(RealtimeEvents.MARRIAGE_CELEBRATION, (event: MarriageCelebration) => handlers.onMarriageCelebration?.(event));
   socket.on(RealtimeEvents.MOVEMENT_CORRECTION, handlers.onCorrection);
   socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
     handlers.onVehicleFuel?.(ev),

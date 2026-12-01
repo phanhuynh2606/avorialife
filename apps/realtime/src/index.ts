@@ -2,8 +2,8 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, recordEventQuest } from "@avoria/database";
-import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC } from "@avoria/game-config";
-import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, type RealtimeLook } from "@avoria/contracts";
+import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, parseConfigPayload } from "@avoria/game-config";
+import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createMinigameConfigSource } from "./minigame/config-source";
@@ -114,6 +114,27 @@ const rt = createRealtimeServer(server, {
   },
   rateLimiter,
   jobs: createPrismaJobStore(db, minigameConfig),
+  loadMarriage: async (playerId) => {
+    const player = await db.player.findUnique({ where: { id: playerId }, select: { spouseId: true } });
+    if (!player?.spouseId) return null;
+    const spouseId = player.spouseId;
+    const [marriage, spouse, config] = await Promise.all([
+      db.marriage.findFirst({
+        where: { divorcedAt: null, OR: [
+          { playerAId: playerId, playerBId: spouseId },
+          { playerAId: spouseId, playerBId: playerId },
+        ] }, select: { ringCode: true },
+      }),
+      db.player.findUnique({ where: { id: spouseId }, select: { displayName: true, spouseId: true } }),
+      db.configVersion.findFirst({ where: { domain: "marriage", status: "PUBLISHED" }, select: { payload: true } }),
+    ]);
+    if (!marriage || spouse?.spouseId !== playerId) return null;
+    const settings = config ? parseConfigPayload("marriage", config.payload) : MARRIAGE_CONFIG;
+    const ring = Object.entries(settings.rings).find(([code]) => code === marriage.ringCode)?.[1];
+    if (!ring) return null;
+    return { spouseId, spouseDisplayName: spouse.displayName, ringCode: marriage.ringCode,
+      ringTitle: ring.title, heartRangeM: settings.heartRangeM };
+  },
   looks: {
     load: async (playerId) => {
       const c = await db.character.findUnique({
@@ -145,11 +166,23 @@ const rt = createRealtimeServer(server, {
 
 // Lắng nghe sự kiện BAN để đá socket đang nối và đồng bộ thay đổi phương tiện.
 subscriber
-  .subscribe("moderation:events", "vehicle:changed")
+  .subscribe("moderation:events", "vehicle:changed", MARRIAGE_ZONE_CHANNEL)
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
 subscriber.on("message", (channel, message) => {
+  if (channel === MARRIAGE_ZONE_CHANNEL) {
+    try {
+      const signal = MarriageZoneSignalSchema.safeParse(JSON.parse(message));
+      if (!signal.success) return;
+      for (const id of signal.data.playerIds)
+        void rt.reloadMarriage(id).catch((error: unknown) => console.error("[Realtime] Marriage sync failed", error));
+      if (signal.data.celebration) rt.celebrateMarriage(signal.data.celebration);
+    } catch {
+      /* ignore malformed pubsub message */
+    }
+    return;
+  }
   if (channel === "vehicle:changed") {
     void rt.reloadVehicle(message).catch(() => undefined);
     return;

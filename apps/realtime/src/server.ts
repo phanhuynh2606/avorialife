@@ -12,6 +12,9 @@ import {
   type MovementCorrectionEvent,
   type PlayerDespawnEvent,
   type PlayerMovedEvent,
+  type PlayerMarriageEvent,
+  type RealtimeMarriage,
+  type MarriageCelebration,
   type RealtimePlayerState,
   type RealtimeLook,
   type VehicleFuelEvent,
@@ -30,6 +33,7 @@ import {
   WORLD_CONFIG,
   ZONES,
   POIS,
+  PARK_POI_CODE,
   isNearPoi,
   isPathWalkable,
   RIDE_HANDLING,
@@ -104,6 +108,7 @@ interface SocketData {
   riding?: boolean;
   vehicleYaw?: number;
   look?: RealtimeLook | null;
+  marriage?: RealtimeMarriage | null;
   lastMoveAt: number;
   presenceAt: number;
   checkpointAt: number;
@@ -168,6 +173,7 @@ export function createRealtimeServer(
     jobs?: JobStore;
     // Ngoại hình gửi kèm snapshot/spawn để người khác vẽ đúng nhân vật
     looks?: { load(playerId: string): Promise<RealtimeLook | null> };
+    loadMarriage?(playerId: string): Promise<RealtimeMarriage | null>;
     presenceRefreshMs?: number;
     banReconcileMs?: number;
   },
@@ -247,14 +253,15 @@ export function createRealtimeServer(
     socket.disconnect(true);
   };
 
-  const stateOf = (d: SocketData): RealtimePlayerState => ({
+  const stateOf = (d: SocketData, metadata = true): RealtimePlayerState => ({
     playerId: d.playerId,
     username: d.username,
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
     vehicle: d.riding ? (d.vehicle ?? null) : null,
-    ...(d.look ? { look: d.look } : {}),
+    ...(metadata && d.look ? { look: d.look } : {}),
+    ...(metadata && d.marriage ? d.marriage : {}),
   });
 
   const fuelEvent = (d: SocketData): VehicleFuelEvent => ({
@@ -308,7 +315,7 @@ export function createRealtimeServer(
         presenceKey(d.playerId),
         JSON.stringify(
           d.interior
-            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y }
+            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null },
         ),
         "EX",
@@ -388,7 +395,8 @@ export function createRealtimeServer(
     socket.emit(RealtimeEvents.ZONE_SNAPSHOT, {
       zoneId,
       protocolVersion: REALTIME_PROTOCOL_VERSION,
-      self: { x: socket.data.pos!.x, y: socket.data.pos!.y },
+      self: { x: socket.data.pos!.x, y: socket.data.pos!.y,
+        ...(socket.data.marriage ? { marriage: socket.data.marriage } : {}) },
       players: others.map((s) => stateOf(s.data)),
     } satisfies ZoneSnapshotEvent);
     socket.to(rooms).emit(RealtimeEvents.PLAYER_SPAWN, stateOf(socket.data));
@@ -498,8 +506,13 @@ export function createRealtimeServer(
           saved && isWalkable(saved) && zoneAt(saved) ? saved : SPAWN_POINT;
         await loadVehicle(socket);
         // Đọc lại mỗi lần ra phố: đổi đồ ở nhà xong ra phố là người khác thấy đồ mới
-        socket.data.look = await opts.looks?.load(playerId).catch(() => null);
+        const [look, marriage] = await Promise.all([
+          opts.looks?.load(playerId).catch(() => null),
+          opts.loadMarriage?.(playerId).catch(() => null),
+        ]);
         if (!isCurrent(socket, lifecycle)) return;
+        socket.data.look = look;
+        socket.data.marriage = marriage;
         socket.data.pos = { x: at.x, y: at.y };
         socket.data.riding = false;
         socket.data.vehicleYaw = undefined;
@@ -662,14 +675,15 @@ export function createRealtimeServer(
               socket.emit(RealtimeEvents.PLAYER_SPAWN, stateOf(s.data));
         }
       }
-      if (now - d.presenceAt > PRESENCE_REFRESH_MS) writePresence(d);
+      if (now - d.presenceAt > PRESENCE_REFRESH_MS ||
+          (!inside && isNearPoi(prevPos, PARK_POI_CODE) !== isNearPoi(target, PARK_POI_CODE)))
+        writePresence(d);
       if (now - d.checkpointAt > WORLD_CONFIG.checkpointIntervalSeconds * 1000)
         saveCheckpoint(d);
       socket
         .to(nearbyRooms(d.zoneId, target))
         .emit(RealtimeEvents.PLAYER_MOVED, {
-          ...stateOf(d),
-          look: undefined,
+          ...stateOf(d, false),
           timestamp: now,
         } satisfies PlayerMovedEvent);
     });
@@ -702,6 +716,21 @@ export function createRealtimeServer(
 
   return {
     io,
+    async reloadMarriage(playerId: string) {
+      const socket = online.get(playerId);
+      if (!socket || !opts.loadMarriage) return;
+      const marriage = await opts.loadMarriage(playerId);
+      if (online.get(playerId) !== socket || !socket.data.zoneId || !socket.data.pos) return;
+      socket.data.marriage = marriage;
+      const event = { playerId, marriage } satisfies PlayerMarriageEvent;
+      socket.emit(RealtimeEvents.PLAYER_MARRIAGE, event);
+      socket.to(nearbyRooms(socket.data.zoneId, socket.data.pos)).emit(RealtimeEvents.PLAYER_MARRIAGE, event);
+    },
+    celebrateMarriage(event: MarriageCelebration) {
+      const park = POIS.find((poi) => poi.code === PARK_POI_CODE);
+      const zoneId = park && zoneAt(park.at);
+      if (zoneId) io.to(zoneId).emit(RealtimeEvents.MARRIAGE_CELEBRATION, event);
+    },
     async flushCheckpoints() {
       // Graceful dev restart/shutdown must also save players who moved less than 60s ago.
       await Promise.all(

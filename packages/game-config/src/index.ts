@@ -1,6 +1,8 @@
 import { CROPS_CONFIG } from "./crops";
 import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
+import { MARRIAGE_CONFIG } from "./marriage";
+export { PARK_POI_CODE } from "./world";
 import { CHARACTERS_CONFIG } from "./characters";
 import type { EnergyConfig, GameplayConfig } from "./config";
 import { parseConfigPayload } from "./config";
@@ -432,7 +434,10 @@ export const HOME_CONFIG = {
   ],
 };
 
+export { MARRIAGE_CONFIG, MARRIAGE_DAILY_QUEST, MARRIAGE_RING } from "./marriage";
+
 export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
+  marriage: MARRIAGE_CONFIG,
   events: EVENT_DEFINITIONS,
   crops: CROPS_CONFIG,
   weather: WEATHER_CONFIG,

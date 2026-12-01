@@ -60,22 +60,26 @@ export async function sendMail(
     title: string;
     body?: string;
     attachments?: MailAttachments;
+    dedupeKey?: string;
+    keepUntilClaimed?: boolean;
   },
   cfg: GameplayConfig["mail"],
   now = new Date(),
 ) {
   assertValidAttachments(mail.attachments ?? {});
   const days = mail.kind === "ADMIN" ? cfg.adminExpireDays : cfg.expireDays;
-  return tx.mail.create({
-    data: {
+  const data = {
       playerId,
       kind: mail.kind,
       title: mail.title,
       body: mail.body ?? "",
       attachments: (mail.attachments ?? {}) as Prisma.InputJsonValue,
-      expiresAt: new Date(now.getTime() + days * 86_400_000),
-    },
-  });
+      expiresAt: mail.keepUntilClaimed ? NEVER_EXPIRES : new Date(now.getTime() + days * 86_400_000),
+      dedupeKey: mail.dedupeKey,
+  };
+  return mail.dedupeKey
+    ? tx.mail.upsert({ where: { dedupeKey: mail.dedupeKey }, create: data, update: {} })
+    : tx.mail.create({ data });
 }
 
 @Injectable()

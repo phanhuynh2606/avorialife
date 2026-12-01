@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
 import { FarmSocial } from "./FarmSocial";
+import { MarriagePanel } from "./MarriagePanel";
 
 export type FriendPlayer = {
   id: string;
@@ -41,6 +42,7 @@ interface FriendsPanelProps {
   level: number;
   onClose: () => void;
   onVisit: (data: VisitFarmData) => void;
+  onMarriageVisit?: (data: VisitFarmData) => void;
   onChanged: () => void;
   onToast?: (text: string) => void;
   mockData?: { friends: FriendsData; rawCrops?: RawCropItem[] };
@@ -49,8 +51,8 @@ interface FriendsPanelProps {
 const SOCIAL = DEFAULT_GAMEPLAY_CONFIG.social;
 
 /** Bảng Bạn bè theo khung GamePanel: danh sách bạn (Thăm vườn / Thả tim / Tặng quà), Lời mời & Tìm theo ID. */
-export function FriendsPanel({ level, onClose, onVisit, onChanged, onToast, mockData }: FriendsPanelProps) {
-  const [tab, setTab] = useState<"friends" | "incoming" | "search" | "farm">("friends");
+export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData }: FriendsPanelProps) {
+  const [tab, setTab] = useState("friends");
   const [data, setData] = useState<FriendsData | null>(mockData?.friends ?? null);
   const [crops, setCrops] = useState<RawCropItem[]>(mockData?.rawCrops ?? []);
   const [searchId, setSearchId] = useState("");
@@ -248,32 +250,37 @@ export function FriendsPanel({ level, onClose, onVisit, onChanged, onToast, mock
         { id: "incoming", label: "Lời mời", icon: <GiPerson />, badge: incomingCount || undefined },
         { id: "search", label: "Tìm", icon: <GiMagnifyingGlass /> },
         { id: "farm", label: "Vườn" },
+        ...(mockData ? [] : [{ id: "marriage", label: "Kết Hôn", icon: <GiHearts /> }]),
       ]}
       tab={tab}
       onTab={(id) => {
-        setTab(id as "friends" | "incoming" | "search" | "farm");
+        setTab(id);
         setError(null);
       }}
-      footer={
+      footer={tab !== "marriage" && (
         <div className="gpn-rules num">
           Giới hạn ngày: {SOCIAL.heartsPerDay} tim (1/vườn) · {SOCIAL.helpsPerDay} giúp ({SOCIAL.helpsPerFarmPerDay}/vườn) ·{" "}
           {SOCIAL.giftSendPerDay} quà gửi (tối đa {SOCIAL.giftMaxQuantity} nông sản thô/lần) · Tối đa {SOCIAL.maxFriends} bạn
         </div>
-      }
+      )}
     >
-      {error && (
+      {tab !== "marriage" && error && (
         <div className="gpn-err" role="alert">
           {error}
         </div>
       )}
-      {!unlocked && (
+      {tab !== "marriage" && !unlocked && (
         <div className="gpn-err">
           Tính năng Bạn bè mở khóa từ Cấp {SOCIAL.unlockLevel} (hiện tại: Cấp {level}).
         </div>
       )}
-      {loading && <div className="gpn-empty">Đang tải danh sách bạn bè…</div>}
-      {!loading && error && !data && <button className="gpn-btn sm" onClick={() => { setLoading(true); setError(null); void load().catch(() => setError("Không tải được danh sách bạn bè.")).finally(() => setLoading(false)); }}>Thử lại</button>}
+      {tab !== "marriage" && loading && <div className="gpn-empty">Đang tải danh sách bạn bè…</div>}
+      {tab !== "marriage" && !loading && error && !data && <button className="gpn-btn sm" onClick={() => { setLoading(true); setError(null); void load().catch(() => setError("Không tải được danh sách bạn bè.")).finally(() => setLoading(false)); }}>Thử lại</button>}
       {tab === "farm" && <FarmSocial onChanged={onChanged} />}
+      {tab === "marriage" && <MarriagePanel onChanged={onChanged} onVisit={(farm) => {
+        (onMarriageVisit ?? onVisit)(farm);
+        onClose();
+      }} />}
 
       {!loading && tab === "friends" && (
         <div className="gpn-qlist">

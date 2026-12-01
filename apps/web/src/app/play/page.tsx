@@ -610,6 +610,10 @@ export default function PlayPage() {
           level={profile.level}
           onClose={closeFriends}
           onVisit={enterVisit}
+          onMarriageVisit={(visit) => {
+            if (place !== "farm") leaveCity();
+            enterVisit(visit);
+          }}
           onChanged={() => void refreshAll().catch(() => undefined)}
           onToast={setToast}
         />,

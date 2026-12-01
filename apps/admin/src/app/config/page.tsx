@@ -33,6 +33,12 @@ const DOMAIN_OPTIONS: {
   desc: string;
 }[] = [
   {
+    id: "marriage",
+    label: "Kết hôn",
+    icon: "💍",
+    desc: "Điều kiện, nhẫn, chăm vườn, nhiệm vụ đôi và Rương Tân Hôn",
+  },
+  {
     id: "vehicles",
     label: "Xe",
     icon: "🚗",
@@ -111,6 +117,7 @@ export default function ConfigManagementPage() {
     energyConfig,
     careConfig,
     homeConfig,
+    rawConfig,
     setActiveDomain,
     publishDomainConfig,
     rollbackDomainConfig,
@@ -143,6 +150,7 @@ export default function ConfigManagementPage() {
     { path: string; from: unknown; to: unknown }[] | null
   >(null);
   const [validationError, setValidationError] = useState("");
+  const [marriageText, setMarriageText] = useState<string | null>(null);
   const validationSuccess = changes !== null && !validationError;
 
   const currentVersion = domainVersions[activeDomain] || 1;
@@ -160,12 +168,23 @@ export default function ConfigManagementPage() {
     energyConfig,
     careConfig,
     homeConfig,
+    rawConfig,
   ]);
+  React.useEffect(() => setMarriageText(null), [activeDomain, rawConfig.marriage]);
 
   const handleValidate = async () => {
     setIsValidating(true);
     setValidationError("");
     try {
+      if (activeDomain === "marriage" && marriageText !== null) {
+        let marriage: unknown;
+        try {
+          marriage = JSON.parse(marriageText);
+        } catch {
+          throw new Error("JSON cấu hình kết hôn chưa hợp lệ.");
+        }
+        useAdminStore.setState((s) => ({ rawConfig: { ...s.rawConfig, marriage } }));
+      }
       setChanges((await validateDomainConfig(activeDomain)).changes);
     } catch (e) {
       setChanges(null);
@@ -426,6 +445,19 @@ export default function ConfigManagementPage() {
             <OtherConfigEditors />
             {activeDomain === "characters" && <CharactersEditor />}
             {activeDomain === "vehicles" && <VehiclesEditor />}
+            {activeDomain === "marriage" && (
+              <div className="space-y-2 rounded-xl border bg-white p-5">
+                <Label htmlFor="marriage-config">Bản nháp cấu hình kết hôn (JSON)</Label>
+                <Textarea
+                  id="marriage-config"
+                  className="min-h-96 font-mono text-sm"
+                  spellCheck={false}
+                  disabled={isValidating}
+                  value={marriageText ?? JSON.stringify(rawConfig.marriage ?? {}, null, 2)}
+                  onChange={(e) => { setMarriageText(e.target.value); setChanges(null); setValidationError(""); }}
+                />
+              </div>
+            )}
 
             {/* CÁC DOMAIN CÒN LẠI: SHOP, QUEST, COOKING */}
             {["shop", "quest", "cooking"].includes(activeDomain) && (

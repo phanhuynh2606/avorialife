@@ -11,6 +11,8 @@ import {
   CarePlotUseCase,
   CropCareAction,
   GetHomePlotsUseCase,
+  coupleCareXp,
+  marriagePair as pair,
 } from "@avoria/domain";
 import { getGameDayStart } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
@@ -18,7 +20,7 @@ import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 import { PrismaFarmingRepository } from "../farming/repositories/prisma-farming.repository";
 import { sendMail } from "../mail/mail.service";
-import { lockPlayerRow } from "../../common/player-state";
+import { lockMarriagePair, trackCoupleCare, trackIntimacy } from "../marriage/marriage-progress";
 import {
   countInventoryItem,
   removeInventoryItem,
@@ -28,25 +30,21 @@ import {
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
 type Kind = "VISIT" | "HELP" | "HEART" | "GIFT";
+const COUPLE_HELP = "COUPLE_HELP";
 
 // Vườn NPC tĩnh cho cốt truyện (S04): chỉ giúp được khi đang làm nhiệm vụ đó
 const NPC_FARMS = ["npc_ba_tu"];
-// Cặp bạn bè lưu 1 dòng với id nhỏ trước để không trùng chiều
-const pair = (a: string, b: string) =>
-  a < b ? { playerAId: a, playerBId: b } : { playerAId: b, playerBId: a };
 
 @Injectable()
 export class SocialService {
-  private readonly care: CarePlotUseCase;
   private readonly plots: GetHomePlotsUseCase;
 
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
     private readonly quest: QuestService,
-    repo: PrismaFarmingRepository,
+    private readonly repo: PrismaFarmingRepository,
   ) {
-    this.care = new CarePlotUseCase(repo, config);
     this.plots = new GetHomePlotsUseCase(repo, config);
   }
 
@@ -152,8 +150,8 @@ export class SocialService {
         `Người này chưa đạt Cấp ${cfg.unlockLevel}`,
       );
     return withAnalyticsTransaction(this.prisma, async (tx) => {
+      const key = await lockMarriagePair(tx, meId, other.id);
       await this.assertNotBlocked(tx, meId, other.id);
-      const key = pair(meId, other.id);
       const existing = await tx.friendship.findUnique({
         where: { playerAId_playerBId: key },
       });
@@ -162,12 +160,9 @@ export class SocialService {
       if (existing && existing.requestedBy === meId)
         throw new ConflictException("Đã gửi lời mời");
       if (existing) return this.accept(tx, meId, other.id, cfg.maxFriends);
-      // Hai người mời nhau cùng lúc: bên chèn sau chờ bên kia commit rồi bỏ qua, coi như chấp nhận lời mời kia
-      const { count } = await tx.friendship.createMany({
-        data: [{ ...key, requestedBy: meId }],
-        skipDuplicates: true,
+      await tx.friendship.create({
+        data: { ...key, requestedBy: meId },
       });
-      if (count === 0) return this.accept(tx, meId, other.id, cfg.maxFriends);
       return { state: "PENDING" as const };
     });
   }
@@ -175,7 +170,8 @@ export class SocialService {
   public async respond(meId: string, otherId: string, acceptIt: boolean) {
     const cfg = await this.social();
     return withAnalyticsTransaction(this.prisma, async (tx) => {
-      const key = pair(meId, otherId);
+      const key = await lockMarriagePair(tx, meId, otherId);
+      await this.assertNotBlocked(tx, meId, otherId);
       const row = await tx.friendship.findUnique({
         where: { playerAId_playerBId: key },
       });
@@ -190,14 +186,6 @@ export class SocialService {
   }
 
   private async accept(tx: Tx, meId: string, otherId: string, max: number) {
-    // Khóa 2 người theo thứ tự id để 2 lời chấp nhận chéo không deadlock, rồi kiểm trần bạn bè
-    for (const id of [meId, otherId].sort()) await lockPlayerRow(tx, id);
-    // Đọc lại sau khóa: request song song có thể đã chấp nhận (hoặc từ chối) trước
-    const row = await tx.friendship.findUnique({
-      where: { playerAId_playerBId: pair(meId, otherId) },
-    });
-    if (!row) throw new NotFoundException("Không có lời mời kết bạn này");
-    if (row.state === "ACCEPTED") throw new ConflictException("Đã là bạn bè");
     for (const id of [meId, otherId]) {
       const n = await tx.friendship.count({
         where: {
@@ -220,7 +208,10 @@ export class SocialService {
   }
 
   public async unfriend(meId: string, otherId: string) {
-    await this.prisma.friendship.deleteMany({ where: pair(meId, otherId) });
+    await this.prisma.$transaction(async (tx) => {
+      const key = await lockMarriagePair(tx, meId, otherId);
+      await tx.friendship.deleteMany({ where: key });
+    });
     return { ok: true };
   }
 
@@ -228,16 +219,17 @@ export class SocialService {
     const other = await this.prisma.player.findUnique({ where: { username } });
     if (!other || other.id === meId)
       throw new NotFoundException("Không tìm thấy người chơi");
-    await this.prisma.$transaction([
-      this.prisma.friendship.deleteMany({ where: pair(meId, other.id) }),
-      this.prisma.playerBlock.upsert({
+    await this.prisma.$transaction(async (tx) => {
+      const key = await lockMarriagePair(tx, meId, other.id);
+      await tx.friendship.deleteMany({ where: key });
+      await tx.playerBlock.upsert({
         where: {
           blockerId_blockedId: { blockerId: meId, blockedId: other.id },
         },
         create: { blockerId: meId, blockedId: other.id },
         update: {},
-      }),
-    ]);
+      });
+    });
     return { ok: true };
   }
 
@@ -253,25 +245,29 @@ export class SocialService {
   // Ảnh chụp vườn qua REST: không lộ Xu, Thể lực của chủ vườn
   public async visit(meId: string, username: string) {
     const { other } = await this.resolve(meId, username);
+    const marriage = (await this.config.get("marriage")).data;
     await this.assertNotBlocked(this.prisma, meId, other.id);
     const farm = await this.plots.execute(other.id);
     // Chỉ ghi 1 lượt thăm / người / vườn / ngày game: reload liên tục không làm phình log hay cày nhiệm vụ
-    const visited = await this.prisma.farmInteraction.findFirst({
-      where: {
-        ownerId: other.id,
-        actorId: meId,
-        kind: "VISIT",
-        createdAt: { gte: getGameDayStart(new Date()) },
-      },
-      select: { id: true },
-    });
-    if (!visited)
-      await this.prisma.$transaction(async (tx: Tx) => {
+    await this.prisma.$transaction(async (tx: Tx) => {
+      await lockMarriagePair(tx, meId, other.id);
+      await this.assertNotBlocked(tx, meId, other.id);
+      const now = new Date();
+      const visited = await tx.farmInteraction.findFirst({
+        where: {
+          ownerId: other.id, actorId: meId, kind: "VISIT",
+          createdAt: { gte: getGameDayStart(now) },
+        },
+        select: { id: true },
+      });
+      if (!visited) {
         await tx.farmInteraction.create({
-          data: { ownerId: other.id, actorId: meId, kind: "VISIT" },
+          data: { ownerId: other.id, actorId: meId, kind: "VISIT", createdAt: now },
         });
         await this.quest.track(meId, "farm_visit", 1, undefined, tx);
-      });
+        await trackIntimacy(tx, meId, other.id, "VISIT", marriage, now);
+      }
+    });
     return {
       owner: {
         username: other.username,
@@ -301,50 +297,71 @@ export class SocialService {
   ) {
     if (NPC_FARMS.includes(username)) return this.helpNpc(meId, username);
     const { other, cfg } = await this.resolve(meId, username);
-    // Giữ lượt trước (đếm + ghi trong 1 transaction có khóa), chăm lỗi thì trả lại lượt
-    const slot = await this.prisma.$transaction(async (tx: Tx) => {
-      await lockPlayerRow(tx, meId);
+    const [{ data: marriage }, { data: energy }] = await Promise.all([
+      this.config.get("marriage"),
+      this.config.get("energy"),
+    ]);
+    return withAnalyticsTransaction(this.prisma, async (tx) => {
+      await lockMarriagePair(tx, meId, other.id);
+      const now = new Date();
       await this.assertNotBlocked(tx, meId, other.id);
-      await this.assertFriends(tx, meId, other.id);
-      await this.limits(tx, "HELP", [
-        [{ actorId: meId }, cfg.helpsPerDay, "giúp vườn"],
-        [
-          { actorId: meId, ownerId: other.id },
-          cfg.helpsPerFarmPerDay,
-          "giúp vườn này",
-        ],
-      ]);
-      return tx.farmInteraction.create({
+      const spouse = await tx.marriage.findFirst({
+        where: { ...pair(meId, other.id), divorcedAt: null },
+        select: { id: true },
+      });
+      if (!spouse) {
+        await this.assertFriends(tx, meId, other.id);
+        await this.limits(tx, "HELP", [
+          [{ actorId: meId }, cfg.helpsPerDay, "giúp vườn"],
+          [
+            { actorId: meId, ownerId: other.id },
+            cfg.helpsPerFarmPerDay,
+            "giúp vườn này",
+          ],
+        ]);
+      }
+      const care = new CarePlotUseCase(
+        {
+          getPlot: (ownerId, index) => this.repo.getPlot(ownerId, index, tx),
+          carePlot: (params) => this.repo.carePlot(params, tx),
+        },
+        this.config,
+      );
+      const count = spouse
+        ? await trackCoupleCare(tx, spouse.id, meId, other.id, marriage, now)
+        : 0;
+      const res = await care.execute(
+        {
+          playerId: other.id,
+          plotIndex,
+          action,
+          helperId: meId,
+          helperXp: spouse
+            ? coupleCareXp(energy.CARE_PLOT_XP, marriage.coupleXpBonusPct, count)
+            : cfg.helpXp,
+          helperEnergyCost: spouse ? marriage.coupleCareEnergy : undefined,
+        },
+        now,
+      );
+      await tx.farmInteraction.create({
         data: {
           ownerId: other.id,
           actorId: meId,
-          kind: "HELP",
+          kind: spouse ? COUPLE_HELP : "HELP",
           detail: { plotIndex, action },
+          createdAt: now,
         },
       });
-    });
-    let res;
-    try {
-      res = await this.care.execute({
-        playerId: other.id,
+      await trackIntimacy(tx, meId, other.id, "HELP", marriage, now);
+      recordEvent(tx, meId, { name: ANALYTICS_EVENT.FARM_HELP, payload: {} });
+      await this.quest.track(meId, "farm_help", 1, other.username, tx, now);
+      return {
         plotIndex,
         action,
-        helperId: meId,
-        helperXp: cfg.helpXp,
-      });
-    } catch (error) {
-      await this.prisma.farmInteraction.delete({ where: { id: slot.id } });
-      throw error;
-    }
-    // Ngoài try: chăm đã commit thì lượt phải giữ, kể cả khi tính nhiệm vụ lỗi
-    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.FARM_HELP, payload: {} });
-    await this.quest.track(meId, "farm_help", 1, other.username);
-    return {
-      plotIndex,
-      action,
-      xpGained: res.xpGained,
-      remainingEnergy: res.remainingEnergy,
-    };
+        xpGained: res.xpGained,
+        remainingEnergy: res.remainingEnergy,
+      };
+    });
   }
 
   // Vườn NPC: chỉ tính tiến độ nhiệm vụ, không tốn Thể lực, không XP (tránh thành chỗ cày XP)
@@ -358,8 +375,9 @@ export class SocialService {
 
   public async heart(meId: string, username: string) {
     const { other, cfg } = await this.resolve(meId, username);
+    const marriage = (await this.config.get("marriage")).data;
     return this.prisma.$transaction(async (tx: Tx) => {
-      await lockPlayerRow(tx, meId);
+      await lockMarriagePair(tx, meId, other.id);
       await this.assertNotBlocked(tx, meId, other.id);
       await this.limits(tx, "HEART", [
         [{ actorId: meId }, cfg.heartsPerDay, "thả tim"],
@@ -368,6 +386,7 @@ export class SocialService {
       await tx.farmInteraction.create({
         data: { ownerId: other.id, actorId: meId, kind: "HEART" },
       });
+      await trackIntimacy(tx, meId, other.id, "HEART", marriage, new Date());
       return { ok: true };
     });
   }
@@ -380,6 +399,7 @@ export class SocialService {
     quantity: number,
   ) {
     const { other, cfg } = await this.resolve(meId, username);
+    const marriage = (await this.config.get("marriage")).data;
     const [{ data: crops }, { data: mailCfg }] = await Promise.all([
       this.config.get("crops"),
       this.config.get("mail"),
@@ -394,7 +414,7 @@ export class SocialService {
 
     return this.prisma.$transaction(async (tx: Tx) => {
       // Khóa cả người gửi và người nhận (theo thứ tự) để đếm giới hạn gửi/nhận chính xác
-      for (const id of [meId, other.id].sort()) await lockPlayerRow(tx, id);
+      await lockMarriagePair(tx, meId, other.id);
       await this.assertNotBlocked(tx, meId, other.id);
       await this.assertFriends(tx, meId, other.id);
       await this.limits(tx, "GIFT", [
@@ -439,6 +459,7 @@ export class SocialService {
         },
       });
       await this.quest.track(meId, "gift_send", 1, undefined, tx);
+      await trackIntimacy(tx, meId, other.id, "GIFT", marriage, new Date());
       return { ok: true };
     });
   }
