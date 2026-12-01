@@ -32,6 +32,9 @@ import {
   POIS,
   isNearPoi,
   isPathWalkable,
+  RIDE_HANDLING,
+  sweepHanoiVehicle,
+  vehicleYawDelta,
   isWalkable,
   pushingInWalkingStreet,
   rideSpeedAt,
@@ -99,6 +102,7 @@ interface SocketData {
   // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
   fuelUsed: number;
   riding?: boolean;
+  vehicleYaw?: number;
   look?: RealtimeLook | null;
   lastMoveAt: number;
   presenceAt: number;
@@ -498,6 +502,7 @@ export function createRealtimeServer(
         if (!isCurrent(socket, lifecycle)) return;
         socket.data.pos = { x: at.x, y: at.y };
         socket.data.riding = false;
+        socket.data.vehicleYaw = undefined;
         socket.data.lastMoveAt = Date.now();
         await enterZone(socket, zoneAt(at)!, lifecycle);
         if (isCurrent(socket, lifecycle)) {
@@ -585,14 +590,23 @@ export function createRealtimeServer(
         distance === 0 ||
         (elapsed > 0 &&
           validatePlayerMovement(d.pos, target, elapsed, speed).valid);
-      const pathOk = inside
+      const vehicleYaw = riding
+        ? parse.data.vehicleYaw ?? (distance > 0 ? Math.atan2(target.x - d.pos.x, target.y - d.pos.y) : (d.vehicleYaw ?? 0))
+        : undefined;
+      const fromYaw = d.riding ? d.vehicleYaw ?? vehicleYaw : vehicleYaw;
+      const pathOk = speedOk && (inside
         ? interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
-        : isPathWalkable(d.pos, target);
-      if (!pathOk || !speedOk) {
+        : vehicleYaw !== undefined && fromYaw !== undefined
+          ? (parse.data.vehicleYaw === undefined ||
+              Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <= Math.max(0.1, elapsed * RIDE_HANDLING.turnRate.twoWheels)) &&
+            !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
+          : isPathWalkable(d.pos, target));
+      if (!pathOk) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
           x: d.pos.x,
           y: d.pos.y,
           sequence,
+          ...(parse.data.vehicleYaw !== undefined ? { riding: !!d.riding, vehicleYaw: d.vehicleYaw } : {}),
         } satisfies MovementCorrectionEvent);
         return;
       }
@@ -601,6 +615,7 @@ export function createRealtimeServer(
       checkEventVisit(d, now);
       d.lastMoveAt = now;
       d.riding = riding;
+      d.vehicleYaw = vehicleYaw;
       jobs?.onMove();
       // dắt xe qua phố đi bộ thì không tốn xăng/điện
       if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0 && !pushingInWalkingStreet(target)) {

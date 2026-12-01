@@ -130,3 +130,36 @@ Trạng thái: **Cơ bản hoàn tất (21/21 GLB Đợt A–C nén KTX2, tối 
 - Kiểm tra dữ liệu OSM trong phạm vi lab tìm thấy 52 footprint có chiều cao hoặc số tầng. Trong bốn dãy phố cần rà, bốn footprint khớp trên 80% với snapshot hiện tại, gồm hai GLB. Rạp Công Nhân có số tầng khác nhau giữa hai nguồn, nên cần thêm đối chiếu hiện trường. [OpenStreetMap](https://www.openstreetmap.org/way/1582903215) · [Hồ sơ HANDICO](https://www.handico.com.vn/vi/tin-handico/khanh-thanh-va-gan-bien-cong-trinh-ky-niem-1000-nam-thang-long-%E2%80%93-ha-noi-cho-cong-trinh-rap-cong-nhan-ns1033.html?AspxAutoDetectCookieSupport=1)
 - Bản production dựng hình trên hai backend sau khi tắt tính ánh sáng ở lượt dựng độ sâu và pháp tuyến cho AO. Lượt dựng chính vẫn áp dụng AO và ánh sáng. WebGPU đo 19 FPS, p95 66 ms. Ba lượt WebGL2 đo riêng đạt 20–24 FPS, p95 50–83 ms. Số tam giác giảm từ khoảng 2,34 xuống 2,30 triệu mỗi khung. Mức Cao vẫn chưa đạt tiêu chí chạy mượt trên máy thử.
 - `pnpm exec vitest run packages/game-config packages/game-client apps/web --maxWorkers 2 --testTimeout 30000` → 361 test pass. `pnpm --filter @avoria/web... build`, typecheck và lint của ba workspace đều pass.
+
+### Đối chiếu Đình Trấn Ba và Tháp Rùa 2026-12-01
+
+- Thứ tự QA là Local trước, rồi Production tại `https://xomvuon.online`. Dùng tài khoản test cho bước kiểm tra `/play` trên Production và chụp hai landmark trong `/lab/hanoi?gl=1` với cùng góc camera ở hai môi trường.
+- Cả hai môi trường đều tái hiện lỗi. Khối nhà `331` cao 5 m che thân Đình Trấn Ba ở góc đã chụp. Khối nhà `3` cao 4 m che phần dưới Tháp Rùa, phía trên bệ đảo. Diện tích giao với hình chữ nhật bao model theo mặt bằng lần lượt là 96,56% và 80,58% trên snapshot của cả hai môi trường.
+- Production đăng nhập được, `/play` hiển thị canvas và tải cả hai GLB thành công. `pnpm exec vitest run apps/web/test/hanoi-building-overlap.spec.ts packages/game-client/test/hanoi-geometry-build.spec.ts packages/game-client/test/hanoi-landmarks.spec.ts` → 37 test pass. Lỗi hiển thị còn mở và chưa có số đo frame time A/B.
+
+### Sửa hai khối nhà chồng landmark
+
+- Commit `c9ab4b7` đã xử lý khối `524` của Đền Ngọc Sơn. Bộ lập bản đồ nay cũng đánh dấu khối `331` và `3` là footprint có GLB để renderer bỏ khối nhà thô, giữ dữ liệu footprint cho hệ thống đi bộ.
+- Hai test hồi quy tái hiện lỗi trước khi sửa. Sau thay đổi, build `@avoria/web...` thành công và 93 test liên quan đến bản đồ, đường đi và hình học đều pass.
+- Ảnh chụp WebGL2 cùng góc camera xác nhận bản Local mới hiện rõ hàng cột đình và các ô vòm tầng dưới của tháp. Production hiện vẫn tái hiện cả hai lỗi. Bản sửa đang ở Local.
+
+### Tháp Rùa dựng lại và rà hình học chồng
+
+- `scripts/build-thap-rua.py` xuất asset Tháp Rùa bằng Blender. Mesh mới giữ kích thước game 5,7 × 6,5 × 6,7 m và dùng một primitive với vertex colors. Asset giảm từ 4.000 xuống 3.660 tam giác và từ 776.804 xuống 287.416 byte.
+- Rà 25 landmark theo khoảng bao GLB và 1.594 footprint còn qua bộ lọc nhà thô của renderer. Tháp Rùa, Đình Trấn Ba, Đền Ngọc Sơn và Đắc Nguyệt Lâu không giao footprint nhà thô trên Local.
+- Kiểm tra lại tam giác GLB trong thể tích các nhà có giao nhau: Kem Tràng Tiền × `496` khoảng 122,65 m² diện tích chiếu, Đền Bà Kiệu × `1048` khoảng 26,83 m², Apricot × `239` khoảng 10,14 m² và Bưu điện Hà Nội × `386` khoảng 1,69 m². Các số đo dùng chiều cao từ dữ liệu nhà. Cần đối chiếu ranh lô trước khi chỉnh các khối này vì phần còn lại có thể thuộc nhà lân cận.
+- Chrome WebGL2 chụp Local trước rồi đối chiếu Production. Local tải đúng GLB mới, Production còn tải GLB cũ và còn khối `3` che tháp. Hai góc Kem Tràng Tiền và Đền Bà Kiệu được chụp trên cả hai môi trường. Build `@avoria/web...` thành công, 93 test liên quan pass.
+
+### Cắt nhà lấn landmark và căn lại va chạm
+
+- Cắt phần lấn của lô `496` cạnh Kem Tràng Tiền và lô `1048` cạnh Đền Bà Kiệu. Giữ phần nhà bên cạnh và bổ sung vật cản theo phần đặc của GLB. Thay footprint kín `1047` ở Đền Bà Kiệu bằng va chạm theo chính điện, tường, trụ và song sắt để cổng giữa đi được.
+- Đình Trấn Ba dùng chân cột và mép bệ làm vật cản. Hai cầu thang ở giữa dẫn lên nền đình với độ cao lấy từ mặt cắt GLB. Đường đi trên mặt hồ vẫn theo luật hiện tại.
+- Renderer và bộ kiểm tra di chuyển dùng chung vị trí và kích thước chân cột điện, cột đèn. Bộ đặt cột chừa đường đi bộ, miệng ngõ và điểm vào dịch vụ.
+- So ảnh WebGL2 trên Local rồi Production cho Đền Bà Kiệu, Kem Tràng Tiền và Đình Trấn Ba. Production vẫn phục vụ bố cục cũ. `pnpm --filter @avoria/web... build` và typecheck realtime thành công. `pnpm exec vitest run packages/game-config packages/game-client apps/web apps/realtime --maxWorkers 4 --testTimeout 30000` cho 445 test pass, 8 skip.
+
+### Va chạm thân xe tại Hà Nội
+
+- Cả 13 mẫu xe dùng footprint đo từ GLB, xoay theo hướng thân xe. Client và realtime kiểm tra cùng đoạn di chuyển và góc xoay. Server lấy mẫu xe từ trạng thái đã xác thực.
+- Khi tông thẳng vào cột hoặc tường, xe dừng ở điểm chạm. Khi quẹt xéo, xe giảm tốc và có thể trượt dọc mép nếu còn chỗ. Xe dài cần khoảng trống lớn hơn khi quay đầu.
+- WebGL2 Local cho ô tô Hatchback và xe đạp chạy cùng hướng vào một chân cột. Tâm xe đạp dừng gần cột hơn 1,29 m. Test gateway xác nhận server chặn cản trước của ô tô dù đường đi của tâm xe vẫn thông.
+- [Notion 27](https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845) đang chờ quyền chỉnh sửa để cập nhật hướng dẫn người chơi.

@@ -1,7 +1,8 @@
 import { bridgeFootHeight } from "./hanoi-bridge";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
-import { DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, namHuongEntranceRise } from "./hanoi-planning";
+import { DEN_BA_KIEU_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
+import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
 import { indexHanoiStreets } from "./hanoi-street-layout";
 export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
@@ -147,7 +148,23 @@ export function namHuongEntranceHeight(point: Point) {
   return rise === undefined ? undefined : HANOI_SURFACE.ground + rise;
 }
 
+const BA_KIEU = HANOI_LANDMARK_POSE.denBaKieu;
+const BA_KIEU_COS = Math.cos(BA_KIEU.rotY);
+const BA_KIEU_SIN = Math.sin(BA_KIEU.rotY);
+
 export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
+  const temple = HANOI_LANDMARK_POSE.dinhTranBa;
+  const u = Math.abs(x - temple.x);
+  const v = Math.abs(y - temple.y);
+  if (u <= 3.55 && v <= 3.42) return temple.base + 0.63;
+  if (u <= 1.43 && v <= 3.86) {
+    return temple.base + (v <= 3.63 ? 0.51 : v <= 3.76 ? 0.33 : 0.16);
+  }
+  const dx = x - BA_KIEU.x, dy = y - BA_KIEU.y;
+  const bx = Math.abs(dx * BA_KIEU_COS - dy * BA_KIEU_SIN);
+  const bz = dx * BA_KIEU_SIN + dy * BA_KIEU_COS;
+  if (bx <= 5.55 && bz >= 2.15 && bz <= 6.4) return HANOI_SURFACE.ground + 0.3;
+  if (bx <= 1.2 && bz > 6.4 && bz <= 6.58) return HANOI_SURFACE.ground + 0.1;
   const templeHeight = namHuongEntranceHeight({ x, y });
   if (templeHeight !== undefined) return templeHeight;
   const bridgeHeight = bridgeFootHeight({ x, y });
@@ -390,6 +407,19 @@ export const serviceLots = {
   tram_sac_3: lotCenter("tram_sac_3"),
 } as const satisfies Partial<Record<string, readonly [number, number]>>;
 
+const STREET_ACCESS_SEGMENTS = [
+  ...Object.values(serviceLots).map(([x, y]) => [{ x, y }, { x, y }] as const),
+  ...[...Object.values(hanoiAccess.rearFronts), ...Object.values(hanoiAccess.fronts)]
+    .flatMap((entry) => entry?.approach.slice(1).map((point, index) =>
+      [entry.approach[index]!, point] as const) ?? []),
+];
+export function planStreetLife(sidewalkY: number, map = HANOI_MAP) {
+  return planStreetLifeForMap(sidewalkY, map, [
+    ...STREET_ACCESS_SEGMENTS,
+    ...(map.lots ?? []).map(({ entrance }) => [entrance, entrance] as const),
+  ]);
+}
+
 /**
  * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
  * mặt tiền (+Z mô hình) quay theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m sau điểm NPC; nhà rộng `w`, sâu `d`.
@@ -485,10 +515,61 @@ const PARK_LANDMARK_OBSTACLES = [
   parkLandmarkObstacle("cam_tu_quan", -429, [[-6, -3.5], [6, -3.5], [6, 3.5], [-6, 3.5]]),
 ];
 
+// Bounds of solid pieces sampled from the placed GLBs at pedestrian height.
+const LANDMARK_COLLISION: {
+  pose: { x: number; y: number; rotY: number };
+  rectangles: [number, number, number, number][];
+}[] = [
+  { pose: HANOI_LANDMARK_POSE.dinhTranBa, rectangles: [
+    [-3.61, -3.42, -3.44, 3.42], [3.44, -3.42, 3.61, 3.42],
+    [-3.52, -3.48, -1.43, -3.32], [1.43, -3.48, 3.52, -3.32],
+    [-3.52, 3.32, -1.43, 3.48], [1.43, 3.32, 3.52, 3.48],
+    ...[-1, 1].flatMap((s) => [-1, 1].flatMap((t): [number, number, number, number][] => ([
+      [s * 1.33 - 0.30, t * 3.05 - 0.30, s * 1.33 + 0.30, t * 3.05 + 0.30],
+      [s * 2.62 - 0.30, t * 2.53 - 0.30, s * 2.62 + 0.30, t * 2.53 + 0.30],
+      [s * 3.23 - 0.31, t * 1.27 - 0.30, s * 3.23 + 0.31, t * 1.27 + 0.30],
+    ]))),
+  ] },
+  { pose: HANOI_LANDMARK_POSE.kemTrangTien, rectangles: [[-6.06, -5.06, 6.06, 5.06]] },
+  { pose: HANOI_LANDMARK_POSE.denBaKieu, rectangles: [
+    [-5.12, -5.70, 5.12, 0.54], [-5.91, -6.45, -5.64, 5.75],
+    [5.64, -6.45, 5.91, 5.75], [-5.55, -6.91, 5.55, -6.66],
+    [-4.88, 5.36, -4.20, 6.07], [-1.88, 5.36, -1.20, 6.07],
+    [1.20, 5.36, 1.88, 6.07], [4.20, 5.36, 4.88, 6.07],
+    [-4.20, 5.65, -1.88, 5.85], [1.88, 5.65, 4.20, 5.85],
+    [-0.30, 2.62, 0.30, 3.22],
+  ] },
+];
+const ADJUSTED_LANDMARK_OBSTACLES = LANDMARK_COLLISION.flatMap(({ pose, rectangles }, group) => {
+  const cos = Math.cos(pose.rotY);
+  const sin = Math.sin(pose.rotY);
+  return rectangles.map(([left, back, right, front], index): Polygon => ({
+    id: -11200 - group * 100 - index,
+    outline: ([[left, back], [right, back], [right, front], [left, front], [left, back]] as const)
+      .map(([x, z]) => ({ x: pose.x + x * cos + z * sin, y: pose.y - x * sin + z * cos })),
+  }));
+});
+const REPLACED_COLLISION_IDS = new Set([DEN_BA_KIEU_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_TRAN_BA_BUILDING_ID]);
+
 export function createHanoiMapWalk(map: HanoiMap) {
+  const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
+  const posts = [
+    { placements: poles, ...HANOI_STREET_POST.utility },
+    { placements: lamps, ...HANOI_STREET_POST.lamp },
+  ].flatMap(({ placements, radius, sides }, group) =>
+    placements.map(({ x, z, yaw }, index): Polygon => {
+      const outline = Array.from({ length: sides }, (_, side) => {
+        const angle = yaw + side * Math.PI * 2 / sides;
+        return { x: x + radius * Math.sin(angle), y: z + radius * Math.cos(angle) };
+      });
+      return { id: -200000 - index * 2 - group, outline: [...outline, outline[0]!] };
+    }),
+  );
   return createHanoiWalk([
-    ...map.buildings.filter(({ id }) => id !== DINH_NAM_HUONG_BUILDING_ID),
+    ...map.buildings.filter(({ id }) => !REPLACED_COLLISION_IDS.has(id)),
     ...DINH_NAM_HUONG_OBSTACLES,
+    ...ADJUSTED_LANDMARK_OBSTACLES,
+    ...posts,
     ...COURT_OBSTACLES,
     ...STORE_WALL_OBSTACLES,
     ...TREE_OBSTACLES,

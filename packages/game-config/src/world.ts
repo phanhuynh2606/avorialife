@@ -76,6 +76,8 @@ export const RIDE_HANDLING = {
   raisedAbove: 0.12,
   // tốc độ quay đầu xe giảm theo 1 / (1 + (v / steerFalloffSpeed)²), v tính m/s
   steerFalloffSpeed: 9,
+  // Vận tốc xoay trần (rad/s) trước khi giảm theo tốc độ.
+  turnRate: { car: 1.85, twoWheels: 2.45 },
 } as const;
 
 // Giá/cấp/tốc độ chốt 2026-11-24 (Notion 27); Admin sửa qua config domain "vehicles". Xe đắt chạy nhanh hơn chút.

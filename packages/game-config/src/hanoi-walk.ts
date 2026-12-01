@@ -1,5 +1,6 @@
 import { onHanoiBridge } from "./hanoi-bridge";
 import type { HanoiPlot } from "./hanoi-map";
+import { sweepVehicle, vehicleBox, type VehicleContact, type VehicleFootprint, type VehiclePose } from "./hanoi-vehicle-collision";
 
 export type Point = { x: number; y: number };
 export type Polygon = {
@@ -170,6 +171,51 @@ export function createHanoiWalk(
     return true;
   }
 
+  function vehicleContact(pose: VehiclePose, footprint: VehicleFootprint): VehicleContact | null {
+    const box = vehicleBox(pose, footprint);
+    if (box.west < bounds.west || box.east > bounds.east || box.north < bounds.north || box.south > bounds.south)
+      return { tangent: null };
+    let tangent: Point | null = null;
+    let best = Infinity;
+    for (let x = Math.floor(box.west / bucketSize); x <= Math.floor(box.east / bucketSize); x++) {
+      for (let y = Math.floor(box.north / bucketSize); y <= Math.floor(box.south / bucketSize); y++) {
+        for (const obstacle of buckets.get(`${x}:${y}`) ?? []) {
+          const { west, east, north, south, outline, holes, water } = obstacle;
+          if (box.east < west || east < box.west || box.south < north || south < box.north) continue;
+          // Keep the existing water/bridge rule so the shore cannot close a bridge approach.
+          if (water && onHanoiBridge(pose)) continue;
+          if (insideRing(pose, outline) && !holes.some((ring) => insideRing(pose, ring))) return { tangent: null };
+          if (water) {
+            if (nearRing(pose, outline) || holes.some((ring) => nearRing(pose, ring))) return { tangent: null };
+            continue;
+          }
+          for (const ring of [outline, ...holes]) {
+            for (let i = 1; i < ring.length; i++) {
+              const a = ring[i - 1]!, b = ring[i]!;
+              const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+              if (!length) continue;
+              const ux = dx / length, uy = dy / length;
+              const along = Math.max(0, Math.min(length, (pose.x - a.x) * ux + (pose.y - a.y) * uy));
+              const nx = pose.x - a.x - along * ux, ny = pose.y - a.y - along * uy;
+              const distance = nx * nx + ny * ny;
+              // Keep enough clearance at the rider's position to dismount and walk away.
+              if (distance >= best) continue;
+              const edgeTangent = box.edgeTangent(a, b);
+              if (edgeTangent) {
+                tangent = edgeTangent;
+              } else if (distance < CLEARANCE ** 2) {
+                const lengthToEdge = Math.sqrt(distance);
+                tangent = lengthToEdge > 0 ? { x: -ny / lengthToEdge, y: nx / lengthToEdge } : { x: ux, y: uy };
+              } else continue;
+              best = distance;
+            }
+          }
+        }
+      }
+    }
+    return tangent ? { tangent } : null;
+  }
+
   function route(from: Point, to: Point, allowed?: (a: Point, b: Point) => boolean): Point[] {
     const canCross = (a: Point, b: Point) => (!allowed || allowed(a, b)) && clear(a, b);
     if (canCross(from, to)) return [from, to];
@@ -239,5 +285,11 @@ export function createHanoiWalk(
     return result;
   }
 
-  return { walkable, clear, route };
+  return {
+    walkable,
+    clear,
+    route,
+    sweepVehicle: (from: VehiclePose, to: VehiclePose, footprint: VehicleFootprint) =>
+      sweepVehicle(from, to, footprint, (pose) => vehicleContact(pose, footprint)),
+  };
 }

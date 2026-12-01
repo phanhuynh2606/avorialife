@@ -102,7 +102,7 @@ export type GameCommand =
       edit: { itemCode: string; rot: number; id?: string } | null;
     }
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
-  | { type: "citySync"; x: number; y: number }
+  | { type: "citySync"; x: number; y: number; vehicleYaw?: number; riding?: boolean }
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
   | { type: "remotes"; players: RemotePlayerView[] }
   | { type: "remoteMoved"; player: RemotePlayerView }
@@ -173,6 +173,7 @@ export type GameEvent =
       x: number;
       y: number;
       heading: number;
+      vehicleYaw?: number;
       riding?: boolean;
       /** m/s thật của xe đang lái (bảng đồng hồ HUD) */
       speed?: number;

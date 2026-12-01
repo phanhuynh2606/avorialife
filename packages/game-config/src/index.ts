@@ -838,14 +838,16 @@ export * from "./farm-npcs";
 export * from "./tutorial";
 
 export * from "./hanoi-map";
-export { hanoiAccess, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
+export { hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
 export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";
 export * from "./hanoi-bridge";
 export * from "./hanoi-roads";
+export { HANOI_STREET_POST, type HanoiStreetPlacement } from "./hanoi-street-life";
 export * from "./hanoi-districts";
 export * from "./hanoi-road-names";
 export { createHanoiWalk, HANOI_START, HANOI_LAKE } from "./hanoi-walk";
+export { HANOI_VEHICLE_FOOTPRINTS, vehicleYawDelta, type VehiclePose } from "./hanoi-vehicle-collision";
 export {
   WORLD_CONFIG,
   ZONES,
@@ -854,6 +856,7 @@ export {
   zoneAt,
   isWalkable,
   isPathWalkable,
+  sweepHanoiVehicle,
   isNearPoi,
   isOnRoad,
   findCityRoute,

@@ -5,13 +5,13 @@ import {
   hanoiSurfaceAt,
   indexHanoiStreets,
   isPedestrianPath,
+  planStreetLife,
   roadWidth,
 } from "@avoria/game-config";
 import { describe, expect, it } from "vitest";
 import { frontFrame, houseStyle } from "../src/hanoi/hanoi-houses";
 import { planDistrictSigns } from "../src/hanoi/district-signs";
 import { planSidewalkLife } from "../src/hanoi/sidewalk-life";
-import { planStreetLife } from "../src/hanoi/street-life";
 import { CITY_PROPS } from "../src/hanoi/city-prop-placements";
 
 it("reuses street placements for the same map and sidewalk height", () => {
@@ -20,6 +20,16 @@ it("reuses street placements for the same map and sidewalk height", () => {
   expect(planStreetLife(0.22, map)).toBe(layout);
   expect(planStreetLife(0.22, { ...map })).not.toBe(layout);
   expect(planStreetLife(0.15, map)).not.toBe(layout);
+});
+
+it("blocks the bases of rendered utility poles and lamps", () => {
+  const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk);
+  for (const placements of [poles, lamps]) {
+    expect(placements.length).toBeGreaterThan(0);
+    const passableBases = placements.filter(({ x, z }) => HANOI_WALK.walkable({ x, y: z }));
+    expect(passableBases).toHaveLength(0);
+    expect(placements.some(({ x, z }) => HANOI_WALK.walkable({ x, y: z + 0.9 }))).toBe(true);
+  }
 });
 
 it("keeps the Hàng Đào fruit stall and canopy off the carriageway", () => {
@@ -75,7 +85,7 @@ describe("planSidewalkLife", () => {
     const cabinets = placements.filter(({ kind }) => kind === "cabinet");
     for (const cabinet of cabinets) {
       expect(
-        poles.some((p) => Math.hypot(p.x - cabinet.x, p.z - cabinet.z) < 0.8),
+        poles.some((p) => Math.hypot(p.x - cabinet.x, p.z - cabinet.z) < 1.05),
       ).toBe(true);
     }
 

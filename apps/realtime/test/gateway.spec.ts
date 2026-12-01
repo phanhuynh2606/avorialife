@@ -7,6 +7,7 @@ import { REALTIME_PROTOCOL_VERSION, RealtimeEvents } from "@avoria/contracts";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   isWalkable,
+  isPathWalkable,
   HANOI_GATES,
   GATE_Z,
   courtPoint,
@@ -94,7 +95,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
-        return null;
+        return id === "car-at-post" ? { kind: "car", fuelM: 100 } : null;
       },
       burn: async () => undefined,
     },
@@ -137,16 +138,32 @@ const join = async (s: Socket) => {
   return snap;
 };
 let seq = 0;
-const move = (s: Socket, x: number, y: number, riding?: boolean) =>
+const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: number) =>
   s.emit(RealtimeEvents.PLAYER_MOVE, {
     targetX: x,
     targetY: y,
     clientTimestamp: Date.now(),
     sequence: ++seq,
     ...(riding !== undefined ? { riding } : {}),
+    ...(vehicleYaw !== undefined ? { vehicleYaw } : {}),
   });
 
 describe("Zone Gateway (task 21)", () => {
+  it("rejects a mounted car whose front reaches a post before its center", async () => {
+    const from = toHanoiWorld({ x: -57.9811, y: -101.8745 });
+    const target = { ...from, y: from.y - 1.5 };
+    expect(isPathWalkable(from, target)).toBe(true);
+    saved.set("car-at-post", { ...from, zoneId: zoneAt(from)! });
+    const driver = client({ token: token("car-at-post") });
+    await join(driver);
+    move(driver, from.x, from.y, true, Math.PI);
+    await sleep(250);
+    const correction = once(driver, RealtimeEvents.MOVEMENT_CORRECTION);
+    move(driver, target.x, target.y, true, Math.PI);
+    expect(await correction).toMatchObject({ ...from, riding: true, vehicleYaw: Math.PI });
+    driver.close();
+  });
+
   it("từ chối kết nối không có token hoặc token sai", async () => {
     expect((await once<Error>(client({}), "connect_error")).message).toBe(
       "Authentication token required",

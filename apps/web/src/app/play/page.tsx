@@ -291,7 +291,7 @@ export default function PlayPage() {
       setRiding(!!event.riding);
       setRidePushing(!!event.pushing);
       setRideSpeed((prev) => (Math.round(prev * 3.6) !== Math.round(sp * 3.6) || (sp === 0 && prev !== 0) ? sp : prev));
-      sendMove(event.x, event.y, event.riding);
+      sendMove(event.x, event.y, event.riding, event.vehicleYaw);
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }

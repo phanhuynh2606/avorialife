@@ -1,17 +1,15 @@
 // Đồ vật đường phố Hà Nội (quán cóc, cờ, đèn lồng, cột & dây điện) tính từ dãy nhà mặt phố.
 // Chỉ ra danh sách biến đổi; HanoiStreetLife vẽ bằng InstancedMesh (1 draw call mỗi loại).
-import {
-  HANOI_MAP,
-  hanoiSurfaceAt,
-  indexHanoiStreets,
-  isPedestrianPath,
-  roadWidth,
-  SIDEWALK_WIDTH,
-  type HanoiMap,
-  type HanoiPoint as Point,
-} from "@avoria/game-config";
+import type { HanoiMap, HanoiPoint as Point } from "./hanoi-map";
+import { isPedestrianPath, roadWidth } from "./hanoi-roads";
+import { indexHanoiStreets, SIDEWALK_WIDTH } from "./hanoi-street-layout";
 
-export interface Placement {
+export const HANOI_STREET_POST = {
+  utility: { radius: 0.16, sides: 6 },
+  lamp: { radius: 0.30, sides: 8 },
+} as const;
+
+export interface HanoiStreetPlacement {
   x: number;
   y: number;
   z: number;
@@ -27,20 +25,20 @@ const oldQuarter = (x: number, y: number) => y < -330 || (x < -60 && y < -120);
 
 const ALLEY_NUDGE_SHIFTS = [0, 2.2, -2.2, 3.2, -3.2, 4.2, -4.2] as const;
 
-export function planStreetLife(sidewalkY: number, map: HanoiMap = HANOI_MAP) {
+export function planStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly (readonly [Point, Point])[]) {
   const previous = streetPlans.get(map);
   if (previous?.height === sidewalkY) return previous.layout;
-  const layout = buildStreetLife(sidewalkY, map);
+  const layout = buildStreetLife(sidewalkY, map, reservedAccess);
   streetPlans.set(map, { height: sidewalkY, layout });
   return layout;
 }
 
 const streetPlans = new WeakMap<HanoiMap, { height: number; layout: ReturnType<typeof buildStreetLife> }>();
 
-function buildStreetLife(sidewalkY: number, map: HanoiMap) {
-  const surfaceAt = map === HANOI_MAP ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
-  const alleys = map.roads.flatMap((road) => {
-    if ((road.kind !== "ngo" && road.kind !== "ngach") || road.line.length < 2) return [];
+function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly (readonly [Point, Point])[]) {
+  const surfaceAt = indexHanoiStreets(map.roads);
+  const footpaths = map.roads.flatMap((road) => {
+    if (!isPedestrianPath(road.kind) || road.line.length < 2) return [];
     const half = roadWidth(road.kind) / 2;
     return road.line.slice(1).map((b, i) => {
       const a = road.line[i]!;
@@ -52,17 +50,27 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap) {
   /** Điểm đặt vật dụng phải nằm trên vỉa hè thật và chừa khoảng mở miệng ngõ (ngo/ngach). */
   const onClearSidewalk = (p: Point, alleyMargin = 0.45) => {
     if (surfaceAt(p) !== "sidewalk") return false;
-    for (const seg of alleys) {
+    for (const seg of footpaths) {
       const t = Math.max(0, Math.min(1, ((p.x - seg.a.x) * seg.dx + (p.y - seg.a.y) * seg.dy) / seg.lenSq));
       if (Math.hypot(p.x - seg.a.x - seg.dx * t, p.y - seg.a.y - seg.dy * t) < seg.half + alleyMargin) return false;
     }
     return true;
   };
+  const accessSegments = reservedAccess.map(([a, b]) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    return { a, dx, dy, lenSq: dx * dx + dy * dy || 1 };
+  });
+  const canPlacePost = (p: Point) =>
+    onClearSidewalk(p) &&
+    accessSegments.every(({ a, dx, dy, lenSq }) => {
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+      return (p.x - a.x - dx * t) ** 2 + (p.y - a.y - dy * t) ** 2 >= 0.85 ** 2;
+    });
 
-  const stools: Placement[] = [],
-    tables: Placement[] = [],
-    flags: Placement[] = [],
-    lanterns: Placement[] = [];
+  const stools: HanoiStreetPlacement[] = [],
+    tables: HanoiStreetPlacement[] = [],
+    flags: HanoiStreetPlacement[] = [],
+    lanterns: HanoiStreetPlacement[] = [];
   for (const h of map.buildings) {
     if (h.front === undefined || h.hidden3d) continue;
     const a = h.outline[h.front]!,
@@ -111,7 +119,7 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap) {
   }
 
   // Cột điện dọc phố có tên, mép vỉa hè sát lòng đường; gặp miệng ngõ thì dịch lên vỉa hè cạnh miệng ngõ
-  const poles: Placement[] = [];
+  const poles: HanoiStreetPlacement[] = [];
   const wires: { a: Point; b: Point; sag: number }[] = [];
   for (const road of map.roads) {
     if (!road.name || isPedestrianPath(road.kind) || road.kind === "service") continue;
@@ -133,7 +141,7 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap) {
           const ts = t + shift;
           if (ts < 0 || ts > len) continue;
           const p = { x: a.x + ux * ts - uy * off, y: a.y + uy * ts + ux * off };
-          if (onClearSidewalk(p, 0.45)) {
+          if (canPlacePost(p)) {
             placed = p;
             break;
           }
@@ -151,7 +159,7 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap) {
     }
   }
   // Đèn đường cột gang kiểu ven hồ: mỗi 22 m, phía đối diện cột điện; gặp miệng ngõ thì dịch lên vỉa hè liền kề
-  const lamps: Placement[] = [];
+  const lamps: HanoiStreetPlacement[] = [];
   for (const road of map.roads) {
     if (!road.name || isPedestrianPath(road.kind) || road.kind === "service") continue;
     const off = roadWidth(road.kind) / 2 + 0.5;
@@ -170,7 +178,7 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap) {
           const ts = t + shift;
           if (ts < 0 || ts > len) continue;
           const p = { x: a.x + ux * ts + uy * off, y: a.y + uy * ts - ux * off };
-          if (onClearSidewalk(p, 0.45) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12)) {
+          if (canPlacePost(p) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12)) {
             // yaw: tay đèn vươn ra phía lòng đường
             lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
             break;

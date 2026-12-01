@@ -1,7 +1,7 @@
 // Công trình biểu tượng khu Hoàn Kiếm bổ sung (đợt 1–3) + bảng EXTRA_LANDMARKS để HanoiDetails/HanoiSigns nối vào.
 // Quy ước như landmarks.ts: gốc tâm đáy, y = 0 mặt đất, +Z mặt tiền; toạ độ x,y là toạ độ game lấy từ OSM.
 import * as THREE from "three/webgpu";
-import { HANOI_PARK_LANDMARKS } from "@avoria/game-config";
+import { HANOI_LANDMARK_POSE, HANOI_PARK_LANDMARKS } from "@avoria/game-config";
 import { kit, spread, type Kit } from "./landmark-kit";
 
 const STONE = "#9c978c",
@@ -359,7 +359,7 @@ export type ExtraLandmark = {
 export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
   { id: "dong_kinh_nghia_thuc", name: "Quảng trường Đông Kinh Nghĩa Thục", x: 61.5, y: -426.1, rotY: 0, surface: "ground", build: buildDongKinhNghiaThuc },
   { id: "cam_tu_quan", name: "Tượng đài Cảm Tử Quân", ...HANOI_PARK_LANDMARKS.cam_tu_quan, surface: "greenery", build: buildCamTuQuan, sign: { dx: 0, dz: 4.2, yaw: 0 } },
-  { id: "den_ba_kieu", name: "Đền Bà Kiệu", x: 291.5, y: -330.1, rotY: -1.45, surface: "ground", build: buildDenBaKieu, sign: { dx: 0, dz: 7.4, yaw: 0 } },
+  { id: "den_ba_kieu", name: "Đền Bà Kiệu", ...HANOI_LANDMARK_POSE.denBaKieu, surface: "ground", build: buildDenBaKieu, sign: { dx: 0, dz: 7.4, yaw: 0 } },
   { id: "dai_vua_le", name: "Đài tưởng niệm Vua Lê Thái Tổ", ...HANOI_PARK_LANDMARKS.dai_vua_le, surface: "greenery", build: buildDaiVuaLe, sign: { dx: 0, dz: 7.7, yaw: 0 } },
   { id: "dinh_nam_huong", name: "Đình Nam Hương", ...DINH_NAM_HUONG_POSE, surface: "ground", build: buildDinhNamHuong, sign: { dx: 0, dz: 6.4, yaw: 0 } },
   { id: "bao_ha_noi_moi", name: "Báo Hà Nội Mới", x: 33.5, y: 175.7, rotY: 1.8, surface: "sidewalk", build: buildBaoHaNoiMoi, sign: { dx: 2, dz: 6.0, yaw: 0 } },
@@ -369,6 +369,6 @@ export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
   { id: "bac_bo_phu", name: "Bắc Bộ Phủ", x: 444.4, y: 180.9, rotY: -1.7, surface: "ground", build: buildBacBoPhu, sign: { dx: 0, dz: 14.2, yaw: 0 } },
   { id: "trien_lam_trang_tien", name: "Triển lãm 45 Tràng Tiền", x: 275.0, y: 288.5, rotY: -1.86, surface: "ground", build: buildTrienLamTrangTien, sign: { dx: 0, dz: 24.6, yaw: 0 } },
   { id: "apricot_hotel", name: "Khách sạn Apricot", x: -19.8, y: 14.1, rotY: 1.92, surface: "ground", build: buildApricotHotel, sign: { dx: 0, dz: 17.2, yaw: 0 } },
-  { id: "kem_trang_tien", name: "Kem Tràng Tiền", x: 386.21, y: 373.12, rotY: 2.846, surface: "sidewalk", build: buildKemTrangTien, sign: { dx: 0, dz: 7.4, yaw: 0 } },
+  { id: "kem_trang_tien", name: "Kem Tràng Tiền", ...HANOI_LANDMARK_POSE.kemTrangTien, surface: "sidewalk", build: buildKemTrangTien, sign: { dx: 0, dz: 7.4, yaw: 0 } },
   { id: "rap_cong_nhan", name: "Rạp Công Nhân", x: 392.5, y: 327.5, rotY: -0.31, surface: "ground", build: buildRapCongNhan, sign: { dx: 0, dz: 24.3, yaw: 0 } },
 ];

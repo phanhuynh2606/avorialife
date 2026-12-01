@@ -59,7 +59,7 @@ export function useCity(input: Input) {
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
   const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
-  const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean } | null>(null);
+  const lastCityPosRef = useRef<{ x: number; y: number; riding?: boolean; vehicleYaw?: number } | null>(null);
   const realtimeRef = useRef<ReturnType<typeof createRealtimeClient> | null>(null);
   // Giữ màn chờ tới khi biết vào vườn hay ra phố: không lộ cảnh vườn rồi mới nhảy ra phố
   const [placeKnown, setPlaceKnown] = useState(false);
@@ -196,8 +196,8 @@ export function useCity(input: Input) {
       },
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onCorrection: (c) => {
-        lastCityPosRef.current = { x: c.x, y: c.y };
-        bridge.send({ type: "citySync", x: c.x, y: c.y });
+        lastCityPosRef.current = { x: c.x, y: c.y, riding: c.riding, vehicleYaw: c.vehicleYaw };
+        bridge.send({ type: "citySync", x: c.x, y: c.y, riding: c.riding, vehicleYaw: c.vehicleYaw });
       },
       onChatMessage: (ev) => {
         setChatMessages((prev) => [...prev.slice(-49), ev]);
@@ -231,11 +231,11 @@ export function useCity(input: Input) {
   }, [bridge, resetCityView, backToFarm, leaveCity]);
 
   // Gửi vị trí mình lên server khi đổi chỗ hoặc lên/xuống xe
-  const sendMove = useCallback((x: number, y: number, riding?: boolean) => {
+  const sendMove = useCallback((x: number, y: number, riding?: boolean, vehicleYaw?: number) => {
     const prev = lastCityPosRef.current;
-    if (prev && x === prev.x && y === prev.y && !!riding === !!prev.riding) return;
-    lastCityPosRef.current = { x, y, riding };
-    realtimeRef.current?.move(x, y, riding);
+    if (prev && x === prev.x && y === prev.y && !!riding === !!prev.riding && vehicleYaw === prev.vehicleYaw) return;
+    lastCityPosRef.current = { x, y, riding, vehicleYaw };
+    realtimeRef.current?.move(x, y, riding, vehicleYaw);
   }, []);
 
   const sendChat = useCallback(async (text: string) => {

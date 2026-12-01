@@ -24,6 +24,7 @@ import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleCode } from "./world";
+import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 
 // Keep the original coordinate origin so checkpoints and zone IDs stay valid.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
@@ -80,6 +81,15 @@ export const isPathWalkable = (a: Point, b: Point) =>
   isWalkable(a) &&
   isWalkable(b) &&
   HANOI_WALK.clear(fromHanoiWorld(a), fromHanoiWorld(b));
+export function sweepHanoiVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode) {
+  const footprint = HANOI_VEHICLE_FOOTPRINTS[code] ?? HANOI_VEHICLE_FOOTPRINTS.bicycle!;
+  const result = HANOI_WALK.sweepVehicle(
+    { ...fromHanoiWorld(from), yaw: from.yaw },
+    { ...fromHanoiWorld(to), yaw: to.yaw },
+    footprint,
+  );
+  return { pose: { ...toHanoiWorld(result.pose), yaw: result.pose.yaw }, hit: result.hit };
+}
 export const HANOI_ROAD_GRAPH = buildRoadGraph(HANOI_MAP.roads, HANOI_WALK.clear);
 const alleyClear = hanoiAlleyClearance(HANOI_MAP.roads);
 

@@ -16,6 +16,8 @@ import {
   STALL_Z,
   HANOI_WALK,
   createHanoiWalk,
+  VEHICLES,
+  HANOI_VEHICLE_FOOTPRINTS,
   POIS,
   QUAN_AN_VAT_FRAME,
   SPAWN_POINT,
@@ -50,6 +52,26 @@ import {
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 
 describe("Hanoi main city", () => {
+  it("sweeps the front, sides and rotation of each vehicle footprint", () => {
+    expect(Object.keys(HANOI_VEHICLE_FOOTPRINTS).sort()).toEqual(Object.keys(VEHICLES).sort());
+    const post = { id: 1, outline: [
+      { x: -0.1, y: -0.1 }, { x: 0.1, y: -0.1 }, { x: 0.1, y: 0.1 },
+      { x: -0.1, y: 0.1 }, { x: -0.1, y: -0.1 },
+    ] };
+    const walk = createHanoiWalk([post]);
+    const car = HANOI_VEHICLE_FOOTPRINTS.car;
+    const start = { x: 0, y: -5, yaw: 0 };
+    expect(walk.clear(start, { x: 0, y: -1 })).toBe(true);
+    const impact = walk.sweepVehicle(start, { x: 0, y: 6, yaw: 0 }, car);
+    expect(impact.hit).not.toBeNull();
+    expect(impact.pose.y).toBeCloseTo(-2.11, 1);
+    const side = { x: 0.7, y: 0, yaw: 0 };
+    expect(walk.sweepVehicle(side, side, car).hit).not.toBeNull();
+    expect(walk.sweepVehicle(side, side, HANOI_VEHICLE_FOOTPRINTS.bicycle).hit).toBeNull();
+    const turn = { x: 0, y: -1.6, yaw: Math.PI / 2 };
+    expect(walk.sweepVehicle(turn, { ...turn, yaw: -Math.PI / 2 }, car).hit).not.toBeNull();
+  });
+
   it("blocks the park landmark bases and keeps the Vua Le approach walkable", () => {
     for (const [name, point] of Object.entries(HANOI_PARK_LANDMARKS)) {
       expect(isWalkable(toHanoiWorld(point)), name).toBe(false);
@@ -240,6 +262,46 @@ describe("Hanoi main city", () => {
     expect(temple).toMatchObject({ glb: true, outline: original?.outline });
     expect(HANOI_WALK.walkable({ x: 144, y: -275 })).toBe(false);
     expect(HANOI_WALK.clear(THE_HUC.island, { x: 156, y: -282.65 })).toBe(true);
+  });
+  it.each([
+    ["Đình Trấn Ba", 331],
+    ["Tháp Rùa", 3],
+  ])("uses the GLB for %s and keeps the original footprint", (_name, id) => {
+    const original = HANOI_BASE_MAP.buildings.find((house) => house.id === id);
+    expect(original).toBeDefined();
+    expect(HANOI_MAP.buildings.find((house) => house.id === id)).toEqual({
+      ...original,
+      glb: true,
+    });
+  });
+  it("opens the stairs and floor at Dinh Tran Ba while blocking its columns and plinth sides", () => {
+    expect(isPathWalkable(toHanoiWorld({ x: 148.3, y: -253.7 }), toHanoiWorld({ x: 148.3, y: -245.1 }))).toBe(true);
+    expect(isWalkable(toHanoiWorld({ x: 149.65, y: -252.45 }))).toBe(false);
+    expect(isPathWalkable(toHanoiWorld({ x: 143.8, y: -249.4 }), toHanoiWorld({ x: 145.3, y: -249.4 }))).toBe(false);
+    const { x, y } = toHanoiWorld({ x: 148.3, y: -249.4 });
+    expect(hanoiWorldHeight(x, y)).toBeCloseTo(0.685);
+    expect(hanoiWorldHeight(x, y + 3.8)).toBeCloseTo(0.215);
+  });
+  it.each([
+    [496, { x: 386.14, y: 373.35 }, { x: 375.23, y: 374.31 }],
+    [1048, { x: 294.41, y: -336.11 }, { x: 287.17, y: -336.11 }],
+  ])("cuts only the landmark overlap out of procedural building %i", (id, overlap, remainder) => {
+    const building = HANOI_MAP.buildings.find((house) => house.id === id)!;
+    const buildingWalk = createHanoiWalk([building]);
+    expect(buildingWalk.walkable(overlap)).toBe(true);
+    expect(buildingWalk.walkable(remainder)).toBe(false);
+    expect(HANOI_WALK.walkable(remainder)).toBe(false);
+  });
+  it("opens the middle gate of Den Ba Kieu and blocks its barred side gates", () => {
+    const yaw = -1.45;
+    const point = (x: number, z: number) => toHanoiWorld({
+      x: 291.5 + x * Math.cos(yaw) + z * Math.sin(yaw),
+      y: -330.1 - x * Math.sin(yaw) + z * Math.cos(yaw),
+    });
+    expect(isPathWalkable(point(0, 7.1), point(0, 4.2))).toBe(true);
+    expect(isPathWalkable(point(3, 6.9), point(3, 4.2))).toBe(false);
+    const courtyard = point(0, 4.2);
+    expect(hanoiWorldHeight(courtyard.x, courtyard.y)).toBeCloseTo(0.32);
   });
   it("places every service lot off carriageways and spaced at least 40 m apart", () => {
     const entries = [

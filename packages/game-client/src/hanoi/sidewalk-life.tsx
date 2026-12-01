@@ -15,6 +15,7 @@ import {
   hanoiSurfaceAt,
   indexHanoiStreets,
   isPedestrianPath,
+  planStreetLife,
   roadWidth,
   type HanoiMap,
   type HanoiPoint as Point,
@@ -39,7 +40,6 @@ import {
   type HanoiDistrict,
 } from "./hanoi-houses";
 import { HanoiFlagMapContext } from "./street-flags";
-import { planStreetLife } from "./street-life";
 import { buildStreetProp } from "./street-props";
 
 // Dồn vật dụng về một mép để giữ một dải đi bộ liên tục qua mỗi cụm.
@@ -486,8 +486,8 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     ) as Side;
     const district = hanoiDistrict({ id: 0, outline: [p], street: road.name });
     const along = project(p, road);
-    if (!place("cabinet", road, side, along + 0.66, district)) {
-      place("cabinet", road, side, along - 0.66, district);
+    if (!place("cabinet", road, side, along + 0.92, district)) {
+      place("cabinet", road, side, along - 0.92, district);
     }
   }
   return placements;

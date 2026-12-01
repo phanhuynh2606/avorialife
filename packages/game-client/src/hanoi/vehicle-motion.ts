@@ -1,0 +1,117 @@
+import {
+  RIDE_HANDLING,
+  sweepHanoiVehicle,
+  type VehicleCode,
+  type VehiclePose,
+} from "@avoria/game-config";
+import { citySurfaceHeight } from "../city-surface";
+
+export function driveInput(
+  held: ReadonlySet<string>,
+  speed: number,
+  steer: number,
+  yaw: number,
+  max: number,
+  car: boolean,
+  dt: number,
+) {
+  const throttle =
+    Number(held.has("KeyW") || held.has("ArrowUp")) -
+    Number(held.has("KeyS") || held.has("ArrowDown"));
+  const turn =
+    Number(held.has("KeyA") || held.has("ArrowLeft")) -
+    Number(held.has("KeyD") || held.has("ArrowRight"));
+  const accel = max / (car ? 2.4 : 1.6);
+  const want = throttle > 0 ? max : throttle < 0 ? -0.45 * max : 0;
+  const rate =
+    want === 0
+      ? accel * 0.7
+      : Math.sign(want) !== Math.sign(speed) && Math.abs(speed) > 0.05
+        ? accel * 2.5
+        : accel;
+  const t = Math.min(dt, 0.05);
+  const velocity =
+    speed + Math.max(-rate * t, Math.min(rate * t, want - speed));
+  const magnitude = Math.abs(velocity);
+  const steering =
+    steer + (turn - steer) * Math.min(1, t * (turn === 0 ? 6 : 3.5));
+  if (Math.abs(steering) > 0.01 && magnitude > 0.2)
+    yaw +=
+      (steering *
+        Math.sign(velocity) *
+        RIDE_HANDLING.turnRate[car ? "car" : "twoWheels"] *
+        Math.min(1, magnitude / 3) *
+        t) /
+      (1 + (magnitude / RIDE_HANDLING.steerFalloffSpeed) ** 2);
+  const lean = car
+    ? steering * 0.03 * (magnitude / max)
+    : -steering * 0.35 * Math.min(1, magnitude / max);
+  return {
+    velocity,
+    yaw,
+    steering,
+    lean,
+    distance: magnitude > 0.05 ? magnitude * t : 0,
+  };
+}
+
+export function moveCityVehicle(
+  from: VehiclePose,
+  to: VehiclePose,
+  code: VehicleCode,
+  curb: boolean,
+) {
+  // Curbs still act on the wheelbase. The body can overhang the sidewalk.
+  const allowed = (start: VehiclePose, x: number, y: number) => {
+    if (!curb) return true;
+    const dx = x - start.x,
+      dy = y - start.y;
+    const steps = Math.ceil(Math.hypot(dx, dy) / 0.25);
+    for (let i = 1; i <= steps; i++) {
+      if (
+        citySurfaceHeight(
+          start.x + (dx * i) / steps,
+          start.y + (dy * i) / steps,
+        ) > RIDE_HANDLING.raisedAbove
+      )
+        return false;
+    }
+    return true;
+  };
+  let curbSpeed = 1;
+  if (!allowed(from, to.x, to.y)) {
+    const x = allowed(from, to.x, from.y),
+      y = allowed(from, from.x, to.y);
+    const dx = to.x - from.x,
+      dy = to.y - from.y;
+    const useX = x && (!y || Math.abs(dx) >= Math.abs(dy));
+    const useY = y && !useX;
+    curbSpeed = Math.hypot(useX ? dx : 0, useY ? dy : 0) / Math.hypot(dx, dy);
+    to = { x: useX ? to.x : from.x, y: useY ? to.y : from.y, yaw: to.yaw };
+  }
+  const impact = sweepHanoiVehicle(from, to, code);
+  if (!impact.hit) return { pose: impact.pose, speedScale: curbSpeed };
+  const tangent = impact.hit.tangent;
+  if (!tangent) return { pose: impact.pose, speedScale: 0 };
+  const dx = to.x - impact.pose.x,
+    dy = to.y - impact.pose.y;
+  const remaining = Math.hypot(dx, dy);
+  if (remaining === 0) return { pose: impact.pose, speedScale: 0 };
+  const side = dx * tangent.x + dy * tangent.y;
+  const x = impact.pose.x + tangent.x * side,
+    y = impact.pose.y + tangent.y * side;
+  if (!allowed(impact.pose, x, y)) return { pose: impact.pose, speedScale: 0 };
+  const slide = sweepHanoiVehicle(
+    impact.pose,
+    { x, y, yaw: impact.pose.yaw },
+    code,
+  );
+  const slid = Math.hypot(
+    slide.pose.x - impact.pose.x,
+    slide.pose.y - impact.pose.y,
+  );
+  return {
+    pose: slide.pose,
+    speedScale: curbSpeed * Math.min(1, slid / remaining),
+  };
+}

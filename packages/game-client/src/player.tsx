@@ -20,6 +20,8 @@ import {
   vehicleSpeed,
   interiorWalkable,
   findCityRoute,
+  sweepHanoiVehicle,
+  vehicleYawDelta,
   CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
@@ -38,12 +40,12 @@ import { BARNS, COOP, cityWalkable, findPath, lineClear, solidFences, treeXZ, wa
 import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
+import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
+import { useCityPlayerSync } from "./hooks/use-city-player-sync";
+import { driveInput, moveCityVehicle } from "./hanoi/vehicle-motion";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
-const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9,
-  CITY_SEND_MS = 150,
-  // server lệch quá ngần này mới dịch về chỗ server (lệch nhỏ do trễ mạng tự khớp lại sau vài gói)
-  CITY_SNAP = 1.5;
+const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9;
 
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
@@ -69,16 +71,6 @@ const CAM = {
 // WASD theo hướng camera (kiểu góc nhìn thứ ba phổ biến): W = đi về phía trước màn hình, A/D = đi ngang; nhân vật
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
 // từ từ khi đi thẳng bằng W một lúc.
-const KEYS: Record<string, [number, number]> = {
-  KeyW: [0, -1],
-  ArrowUp: [0, -1],
-  KeyS: [0, 1],
-  ArrowDown: [0, 1],
-  KeyA: [-1, 0],
-  ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
-  ArrowRight: [1, 0],
-};
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
@@ -395,20 +387,6 @@ export function PlayerController({
     // Cổng đọc vị trí trước frame đầu, tránh tự mở lại cửa khi vừa quay về phố.
     playerPos.copy(pos);
   }, [playerPos, pos]);
-  // Phố: lần gửi vị trí/góc nhìn gần nhất để chỉ gửi khi đổi vị trí, xoay camera hoặc lên/xuống xe, ≤ 1 gói / CITY_SEND_MS
-  const sent = useRef({ at: 0, x: NaN, z: NaN, az: 0, riding: false, speed: 0 });
-  const syncCam = useRef(false);
-  useEffect(
-    () =>
-      bridge?.onCommand((c) => {
-        if (c.type !== "citySync" || !city) return;
-        if (Math.hypot(c.x - pos.x, c.y - pos.z) <= CITY_SNAP) return;
-        pos.set(c.x, 0, c.y);
-        target.current = null;
-        syncCam.current = true;
-      }),
-    [bridge, city, pos],
-  );
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
   const held = useRef(new Set<string>());
@@ -427,6 +405,8 @@ export function PlayerController({
   const lean = useRef(0);
   const wantLean = useRef(0);
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
+  const mountedCode = useRef<VehicleCode | null>(null);
+  const { sendPosition, syncCam } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
@@ -471,47 +451,7 @@ export function PlayerController({
   }, [controls, pos]);
   useCameraColliders(controls, houseLevel, riding);
 
-  useEffect(() => {
-    const typing = () => {
-      const el = document.activeElement as HTMLElement | null;
-      return (
-        !!el &&
-        (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable)
-      );
-    };
-    const down = (e: KeyboardEvent) => {
-      run.current = e.shiftKey;
-      if (!KEYS[e.code] || typing()) return;
-      held.current.add(e.code);
-      target.current = null; // phím thắng lệnh bấm-để-đi
-      walkRoute.current = [];
-    };
-    const up = (e: KeyboardEvent) => {
-      run.current = e.shiftKey;
-      held.current.delete(e.code);
-    };
-    const blur = () => {
-      run.current = false;
-      held.current.clear();
-      target.current = null; // quay lại tab không tự đi tiếp tới chỗ bấm cũ
-    };
-    // bấm vào ô chat lúc đang giữ phím: dừng hẳn, không đi tiếp
-    const focus = () => {
-      if (!typing()) return;
-      held.current.clear();
-      target.current = null;
-    };
-    window.addEventListener("focusin", focus);
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
-      window.removeEventListener("focusin", focus);
-    };
-  }, []);
+  usePlayerMovementKeys(held, run, target, walkRoute);
 
   useFrame(({ camera }, dt) => {
     const px = pos.x,
@@ -526,6 +466,15 @@ export function PlayerController({
     } else if (standAt.current) {
       pos.copy(standAt.current);
       standAt.current = null;
+    }
+    const oldYaw = yaw.current;
+    if (!ridingRef.current || !city || indoor) mountedCode.current = null;
+    else if (mountedCode.current !== activeCode) {
+      const pose = { x: pos.x, y: pos.z, yaw: oldYaw };
+      if (sweepHanoiVehicle(pose, pose, activeCode).hit) {
+        ridingRef.current = false;
+        setRiding(false);
+      } else mountedCode.current = activeCode;
     }
     // kiểm vùng phố đi bộ 4 lần/giây (quét đoạn phố + mép hồ), không phải mỗi frame
     if ((pushCheck.current += dt) > 0.25) {
@@ -555,42 +504,21 @@ export function PlayerController({
     const driving =
       city && ridingRef.current && (held.current.size > 0 || Math.abs(rideV.current) > 0.05);
     if (driving) {
-      // Lái xe có quán tính: W ga, thả ga trôi chậm dần, S phanh rồi lùi; A/D đánh lái theo tốc độ
-      const fwd =
-        (held.current.has("KeyW") || held.current.has("ArrowUp") ? 1 : 0) -
-        (held.current.has("KeyS") || held.current.has("ArrowDown") ? 1 : 0);
-      const turn =
-        (held.current.has("KeyA") || held.current.has("ArrowLeft") ? 1 : 0) -
-        (held.current.has("KeyD") || held.current.has("ArrowRight") ? 1 : 0);
-      const max = citySpeed;
-      const accel = max / (activeVehicle === "car" ? 2.4 : 1.6);
-      const want = fwd > 0 ? max : fwd < 0 ? -0.45 * max : 0;
-      const v = rideV.current;
-      const rate =
-        want === 0 ? accel * 0.7 : Math.sign(want) !== Math.sign(v) && Math.abs(v) > 0.05 ? accel * 2.5 : accel;
-      const t = Math.min(dt, 0.05);
-      rideV.current = v + Math.max(-rate * t, Math.min(rate * t, want - v));
-      const sp = Math.abs(rideV.current);
-      const turnRate = activeVehicle === "car" ? 1.85 : 2.45;
-      // đứng yên không xoay được đầu xe; chạy chậm thì quay hẹp hơn
-      // đánh lái mượt: ~0,3 giây mới bẻ hết lái, thả phím thì tay lái tự trả về
-      steer.current += (turn - steer.current) * Math.min(1, t * (turn === 0 ? 6 : 3.5));
-      if (Math.abs(steer.current) > 0.01 && sp > 0.2)
-        yaw.current +=
-          (steer.current * Math.sign(rideV.current) * turnRate * Math.min(1, sp / 3) * t) /
-          (1 + (sp / RIDE_HANDLING.steerFalloffSpeed) ** 2);
-      wantLean.current =
-        activeVehicle === "car" ? steer.current * 0.03 * (sp / max) : -steer.current * 0.35 * Math.min(1, sp / max);
-      if (sp > 0.05) {
-        dir.set(Math.sin(yaw.current) * Math.sign(rideV.current), 0, Math.cos(yaw.current) * Math.sign(rideV.current));
-        stepNow = sp * t;
+      const input = driveInput(held.current, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt);
+      rideV.current = input.velocity;
+      yaw.current = input.yaw;
+      steer.current = input.steering;
+      wantLean.current = input.lean;
+      if (input.distance > 0) {
+        dir.set(Math.sin(input.yaw) * Math.sign(input.velocity), 0, Math.cos(input.yaw) * Math.sign(input.velocity));
+        stepNow = input.distance;
       }
     } else {
       if (!ridingRef.current) rideV.current = 0;
       steer.current = 0;
       wantLean.current = 0;
       for (const k of held.current) {
-        const [x, z] = KEYS[k]!;
+        const [x, z] = MOVEMENT_KEYS[k]!;
         dir.x += x;
         dir.z += z;
       }
@@ -617,21 +545,25 @@ export function PlayerController({
       } else dir.normalize();
     }
     const go = dir.lengthSq() > 0;
-    if (go) {
-      // Chia bước nhỏ khi chạy xe nhanh để trượt êm qua mép nhà/vỉa hè thay vì khựng cứng
+    if (go && mountedCode.current) {
+      const from = { x: pos.x, y: pos.z, yaw: oldYaw };
+      const turn = vehicleYawDelta(oldYaw, Math.atan2(dir.x, dir.z));
+      const maxTurn = Math.min(dt, 0.05) * RIDE_HANDLING.turnRate[activeVehicle === "car" ? "car" : "twoWheels"];
+      const want = driving ? yaw.current : oldYaw + Math.max(-maxTurn, Math.min(maxTurn, turn));
+      const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
+      const motion = moveCityVehicle(from, { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want }, mountedCode.current, curb);
+      pos.set(motion.pose.x, 0, motion.pose.y);
+      yaw.current = motion.pose.yaw;
+      rideV.current *= motion.speedScale;
+      if (motion.speedScale === 0) target.current = null;
+    } else if (go) {
       const subSteps = stepNow > 0.3 ? Math.ceil(stepNow / 0.25) : 1;
       const sub = stepNow / subSteps;
-      // đang dưới lòng đường mà chạy nhanh quá thì bó vỉa chặn như tường (vẫn trượt dọc mép được)
-      const curb = driving && !onRaised && Math.abs(rideV.current) > RIDE_HANDLING.curbClimbSpeed;
-      const pass = (x: number, z: number) =>
-        ok(x, z) && !(curb && citySurfaceHeight(x, z) > RIDE_HANDLING.raisedAbove);
       for (let s = 0; s < subSteps; s++) {
-        const nx = pos.x + dir.x * sub,
-          nz = pos.z + dir.z * sub;
-        if (!ok(pos.x, pos.z)) pos.set(nx, 0, nz);
-        else if (pass(nx, nz)) pos.set(nx, 0, nz);
-        else if (pass(nx, pos.z)) pos.x = nx;
-        else if (pass(pos.x, nz)) pos.z = nz;
+        const nx = pos.x + dir.x * sub, nz = pos.z + dir.z * sub;
+        if (!ok(pos.x, pos.z) || ok(nx, nz)) pos.set(nx, 0, nz);
+        else if (ok(nx, pos.z)) pos.x = nx;
+        else if (ok(pos.x, nz)) pos.z = nz;
         else {
           target.current = null;
           // đâm vào tường: xe khựng lại
@@ -670,38 +602,8 @@ export function PlayerController({
         Math.min(1, dt * 10);
     }
     if (go && run.current !== running) setRunning(run.current);
-    const now = performance.now();
-    const az = controls?.azimuthAngle ?? 0;
-    if (
-      city &&
-      bridge &&
-      // ghế nằm trong vật cản bàn nên không gửi vị trí lúc ngồi, server giữ chỗ đứng trước bàn
-      !sitting &&
-      now - sent.current.at >= CITY_SEND_MS &&
-      (pos.x !== sent.current.x ||
-        pos.z !== sent.current.z ||
-        Math.abs(az - sent.current.az) > 0.05 ||
-        ridingRef.current !== sent.current.riding ||
-        Math.abs(Math.abs(rideV.current) - sent.current.speed) > 0.3)
-    ) {
-      sent.current = {
-        at: now,
-        x: pos.x,
-        z: pos.z,
-        az,
-        riding: ridingRef.current,
-        speed: Math.abs(rideV.current),
-      };
-      bridge.emit({
-        type: "cityMove",
-        x: pos.x,
-        y: pos.z,
-        heading: az,
-        riding: ridingRef.current,
-        speed: Math.abs(rideV.current),
-        pushing: ridingRef.current && pushing.current,
-      });
-    }
+    // Khi ngồi, server giữ vị trí đứng trước bàn.
+    if (!sitting) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
     body.current?.position.copy(pos);
     // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
     if (body.current && city)

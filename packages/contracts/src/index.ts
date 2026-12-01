@@ -786,6 +786,7 @@ export const PlayerMoveIntentSchema = z.object({
   // Số thứ tự tăng dần của client: movement:correction trả lại để client biết bỏ các bước đoán sau đó
   sequence: z.number().int().nonnegative(),
   riding: z.boolean().optional(),
+  vehicleYaw: z.number().finite().min(-Math.PI).max(Math.PI).optional(),
 });
 export type PlayerMoveIntent = z.infer<typeof PlayerMoveIntentSchema>;
 
@@ -818,6 +819,8 @@ export interface MovementCorrectionEvent {
   x: number;
   y: number;
   sequence: number;
+  vehicleYaw?: number;
+  riding?: boolean;
 }
 export interface CommandErrorEvent {
   code: string;

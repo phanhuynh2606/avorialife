@@ -24,10 +24,34 @@ interface HanoiAccess {
 }
 
 const CAM_TU_QUAN_BUILDING_ID = 383;
-const NGOC_SON_HALL_BUILDING_ID = 524;
+const KEM_TRANG_TIEN_NEIGHBOR_ID = 496;
+export const DINH_TRAN_BA_BUILDING_ID = 331;
+export const DEN_BA_KIEU_BUILDING_ID = 1047;
+export const HANOI_LANDMARK_POSE = {
+  dinhTranBa: { x: 148.3, y: -249.4, rotY: 0, base: 0.055 },
+  kemTrangTien: { x: 386.21, y: 373.12, rotY: 2.846 },
+  denBaKieu: { x: 291.5, y: -330.1, rotY: -1.45 },
+} as const;
+const LAKE_LANDMARK_GLB_BUILDING_IDS = new Set([
+  3, // Tháp Rùa
+  DINH_TRAN_BA_BUILDING_ID,
+  524, // Đền Ngọc Sơn
+]);
+// Remainders of the two surveyed building rings after cutting the placed GLB bounds.
+const LANDMARK_NEIGHBOR_OUTLINES: Partial<Record<number, readonly (readonly [number, number])[]>> = {
+  [KEM_TRANG_TIEN_NEIGHBOR_ID]: [[399.9, 372.32], [393.555, 370.387], [390.646, 379.938], [378.727, 376.308],
+    [381.635, 366.757], [374.26, 364.51], [369.8, 378.45], [395.99, 386.25]],
+  1048: [[298.27, -338.08], [298.2, -334], [298.103, -334.002], [297.748, -336.928],
+    [284.195, -335.283], [284.321, -334.243], [283.34, -334.26], [283.41, -338.33]],
+};
 const CAM_TU_QUAN_REAR_LANE_ID = -27045;
 // shortcut: reclassify the memorial's house approach until the access snapshot can be regenerated.
-const { [CAM_TU_QUAN_BUILDING_ID]: memorialApproach, ...rearFronts } = accessSnapshot.rearFronts;
+// The old shop approach ended on the part of lot 496 now occupied by the landmark.
+const {
+  [CAM_TU_QUAN_BUILDING_ID]: memorialApproach,
+  [KEM_TRANG_TIEN_NEIGHBOR_ID]: _replacedShopApproach,
+  ...rearFronts
+} = accessSnapshot.rearFronts;
 const memorialLaneId = memorialApproach ? CAM_TU_QUAN_REAR_LANE_ID : undefined;
 const residentialLanes = accessSnapshot.residentialLanes
   .map((line, index) => ({ id: -27000 - index, line }));
@@ -200,8 +224,13 @@ export function planHanoiMap(map: HanoiMap): HanoiMap {
     ...hanoiAccess.networkHouses,
   ].flatMap((house) => {
     if (mouths.has(house.id)) return [];
-    // The temple GLB draws this footprint. Keep the outline for walking checks.
-    if (house.id === NGOC_SON_HALL_BUILDING_ID) return [{ ...house, glb: true }];
+    // The landmark GLBs replace the generic meshes. Walking checks still use the outlines.
+    if (LAKE_LANDMARK_GLB_BUILDING_IDS.has(house.id)) return [{ ...house, glb: true }];
+    const perimeter = LANDMARK_NEIGHBOR_OUTLINES[house.id];
+    if (perimeter) {
+      const outline = perimeter.map(([x, y]) => ({ x, y }));
+      return [{ ...house, outline: [...outline, outline[0]!], front: 0 }];
+    }
     if (!house.fill) {
       const entrance = hanoiAccess.rearFronts[house.id];
       return entrance ? [{ ...house, front: entrance.front }] : [house];

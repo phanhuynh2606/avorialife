@@ -5,8 +5,7 @@ import { memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HANOI_SURFACE } from "@avoria/game-config";
-import { planStreetLife, type Placement } from "./street-life";
+import { HANOI_STREET_POST, HANOI_SURFACE, planStreetLife, type HanoiStreetPlacement } from "@avoria/game-config";
 import { HanoiFlagMapContext } from "./street-flags";
 import { CHUNK } from "./ChunkedMesh";
 
@@ -44,9 +43,9 @@ function flagTexture() {
 function instanced(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
-  list: Placement[],
-  place: (m: THREE.Matrix4, p: Placement, i: number) => void,
-  color?: (p: Placement) => string,
+  list: HanoiStreetPlacement[],
+  place: (m: THREE.Matrix4, p: HanoiStreetPlacement, i: number) => void,
+  color?: (p: HanoiStreetPlacement) => string,
 ) {
   const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length));
   mesh.count = list.length;
@@ -165,7 +164,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     const up = new THREE.Vector3(0, 1, 0);
     const pos = new THREE.Vector3();
     const one = new THREE.Vector3(1, 1, 1);
-    const at = (m: THREE.Matrix4, p: Placement, yaw = p.yaw, y = p.y, s = one) =>
+    const at = (m: THREE.Matrix4, p: HanoiStreetPlacement, yaw = p.yaw, y = p.y, s = one) =>
       m.compose(pos.set(p.x, y, p.z), q.setFromAxisAngle(up, yaw), s);
 
     const out: THREE.InstancedMesh[] = [];
@@ -212,7 +211,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     );
     // cột điện bê tông 7,5 m + xà ngang và cụm dây rối
     const poleGeo = mergeGeometries([
-      colored(new THREE.CylinderGeometry(0.11, 0.16, 7.5, 6).translate(0, 3.75, 0), "#9c9a92"),
+      colored(new THREE.CylinderGeometry(0.11, HANOI_STREET_POST.utility.radius, 7.5, HANOI_STREET_POST.utility.sides).translate(0, 3.75, 0), "#9c9a92"),
       colored(new THREE.BoxGeometry(1.4, 0.1, 0.1).translate(0, 7.0, 0), "#6a6862"),
       colored(new THREE.TorusGeometry(0.28, 0.06, 5, 10).rotateX(Math.PI / 2).translate(0, 6.6, 0), "#1f2023"),
       colored(new THREE.BoxGeometry(0.3, 0.4, 0.2).translate(0.18, 5.2, 0), "#5b5f58"),
@@ -251,7 +250,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     // cột đèn gang xanh rêu: đế, thân, vòng trang trí, tay vươn ra lòng đường
     const lampGeo = mergeGeometries([
       // đế gang 2 bậc, thân thon dần, 2 vòng đai đồng, cổ đỡ đèn
-      colored(new THREE.CylinderGeometry(0.2, 0.3, 0.55, 8).translate(0, 0.27, 0), LAMP.green),
+      colored(new THREE.CylinderGeometry(0.2, HANOI_STREET_POST.lamp.radius, 0.55, HANOI_STREET_POST.lamp.sides).translate(0, 0.27, 0), LAMP.green),
       colored(new THREE.CylinderGeometry(0.13, 0.2, 0.5, 8).translate(0, 0.8, 0), LAMP.green),
       colored(new THREE.CylinderGeometry(0.055, 0.09, LAMP.height - 1, 8).translate(0, 0.5 + LAMP.height / 2, 0), LAMP.green),
       colored(new THREE.TorusGeometry(0.1, 0.025, 5, 10).rotateX(Math.PI / 2).translate(0, 1.15, 0), LAMP.gold),

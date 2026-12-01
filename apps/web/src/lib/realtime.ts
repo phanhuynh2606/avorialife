@@ -169,7 +169,7 @@ export function createRealtimeClient(
     leaveInterior: () => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);
     },
-    move: (x: number, y: number, riding?: boolean) => {
+    move: (x: number, y: number, riding?: boolean, vehicleYaw?: number) => {
       if (!socket.connected) return;
       socket.emit(RealtimeEvents.PLAYER_MOVE, {
         targetX: x,
@@ -177,6 +177,7 @@ export function createRealtimeClient(
         clientTimestamp: Date.now(),
         sequence: ++seq,
         ...(riding !== undefined ? { riding } : {}),
+        ...(vehicleYaw !== undefined ? { vehicleYaw } : {}),
       });
     },
     /** Gửi chat kèm ack timeout 5 giây; không tự retry để tránh gửi trùng (PD-19, R7). */
