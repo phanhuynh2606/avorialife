@@ -114,6 +114,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     harvestDueAt: Date;
     energyCost: number;
     configVersion: number;
+    weatherVersion: number;
     hasBug: boolean;
     hasWeed: boolean;
   }) {
@@ -173,6 +174,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             plantedAt: params.plantedAt,
             harvestDueAt: params.harvestDueAt,
             configVersion: params.configVersion,
+            weatherVersion: params.weatherVersion,
             status: "GROWING",
             // Đất khô lúc gieo: tưới để bỏ phần chậm (PD-09)
             hasWater: false,
@@ -199,7 +201,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     energyCost: number;
     xpGained: number;
     harvestDueAt?: Date;
-    expectedDueAt?: Date;
+    expectedDueAt: Date | null;
+    expectedPlantedAt: Date | null;
   }) {
     return withAnalyticsTransaction(
       this.prisma,
@@ -228,7 +231,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
         // Điều kiện kèm trạng thái cần chăm: 2 request cùng tưới chỉ 1 request được tính
         const care = {
           WATER: {
-            where: { hasWater: false, harvestDueAt: params.expectedDueAt },
+            where: { hasWater: false },
             data: { hasWater: true, harvestDueAt: params.harvestDueAt },
           },
           CURE_BUG: { where: { hasBug: true }, data: { hasBug: false } },
@@ -238,7 +241,12 @@ export class PrismaFarmingRepository implements FarmingRepository {
           tx,
           home.id,
           params.plotIndex,
-          { status: "GROWING", ...care.where },
+          {
+            status: "GROWING",
+            harvestDueAt: params.expectedDueAt,
+            plantedAt: params.expectedPlantedAt,
+            ...care.where,
+          },
           care.data,
         );
 
@@ -261,6 +269,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     sellXuPerUnit: number;
     quantity: number;
     stolenCount: number;
+    expectedDueAt: Date;
+    expectedPlantedAt: Date | null;
     energyCost: number;
     xpGained: number;
     now: Date;
@@ -316,7 +326,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
           // stolenCount: bị vặt trộm sau lúc tính sản lượng thì thu lại, không nhận đủ phần đã mất
           {
             status: "GROWING",
-            harvestDueAt: { lte: params.now },
+            harvestDueAt: params.expectedDueAt,
+            plantedAt: params.expectedPlantedAt,
             stolenCount: params.stolenCount,
           },
           {
@@ -324,6 +335,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
             plantedAt: null,
             harvestDueAt: null,
             configVersion: null,
+            weatherVersion: null,
             fertilized: false,
             status: "EMPTY",
             hasWater: false,
@@ -352,7 +364,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     playerId: string;
     plotIndex: number;
     energyCost: number;
-    witheredIfDueBefore: Date;
+    expectedDueAt: Date | null;
+    expectedPlantedAt: Date | null;
   }) {
     return this.prisma.$transaction(
       async (tx: Prisma.TransactionClient | any) => {
@@ -377,19 +390,16 @@ export class PrismaFarmingRepository implements FarmingRepository {
           home.id,
           params.plotIndex,
           {
-            OR: [
-              { status: "WITHERED" },
-              {
-                status: "GROWING",
-                harvestDueAt: { lte: params.witheredIfDueBefore },
-              },
-            ],
+            status: { in: ["WITHERED", "GROWING"] },
+            harvestDueAt: params.expectedDueAt,
+            plantedAt: params.expectedPlantedAt,
           },
           {
             cropKey: null,
             plantedAt: null,
             harvestDueAt: null,
             configVersion: null,
+            weatherVersion: null,
             fertilized: false,
             status: "EMPTY",
             hasWater: false,
@@ -413,7 +423,9 @@ export class PrismaFarmingRepository implements FarmingRepository {
     fertilizerCode: string;
     energyCost: number;
     expectedDueAt: Date;
+    expectedPlantedAt: Date | null;
     harvestDueAt: Date;
+    hasWater: boolean;
   }) {
     return this.prisma.$transaction(async (tx) => {
       const home = await tx.home.findUnique({
@@ -437,8 +449,13 @@ export class PrismaFarmingRepository implements FarmingRepository {
           status: "GROWING",
           fertilized: false,
           harvestDueAt: params.expectedDueAt,
+          plantedAt: params.expectedPlantedAt,
         },
-        { fertilized: true, harvestDueAt: params.harvestDueAt },
+        {
+          fertilized: true,
+          harvestDueAt: params.harvestDueAt,
+          hasWater: params.hasWater,
+        },
       );
       return { plot: this.mapPlot(plot), remainingEnergy };
     });

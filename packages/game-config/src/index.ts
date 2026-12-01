@@ -1,3 +1,5 @@
+import { CROPS_CONFIG } from "./crops";
+import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
 import { CHARACTERS_CONFIG } from "./characters";
 import type { EnergyConfig, GameplayConfig } from "./config";
@@ -23,6 +25,8 @@ import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
 export * from "./events";
 export * from "./shipper";
+export * from "./crops";
+export * from "./weather";
 
 export const MAX_LEVEL_CAP = 50;
 
@@ -431,6 +435,7 @@ export const HOME_CONFIG = {
 export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   events: EVENT_DEFINITIONS,
   crops: CROPS_CONFIG,
+  weather: WEATHER_CONFIG,
   energy: ENERGY_CONFIG,
   inventory: INVENTORY_CONFIG,
   shop: {

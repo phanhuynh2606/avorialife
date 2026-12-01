@@ -1,3 +1,5 @@
+import { SEASONAL_CROPS, type SeasonCode } from "./weather";
+
 // =============================================================
 // Crop Balancing Definition (Kinh tế Nông sản)
 // =============================================================
@@ -11,6 +13,7 @@ export interface CropConfig {
   harvestQuantity: number;
   sellXuPerUnit: number;
   xpReward: number;
+  season?: SeasonCode;
 }
 
 export const CROPS_CONFIG: Record<string, CropConfig> = {
@@ -182,4 +185,5 @@ export const CROPS_CONFIG: Record<string, CropConfig> = {
     sellXuPerUnit: 60,
     xpReward: 260,
   },
+  ...Object.fromEntries(SEASONAL_CROPS.map((crop) => [crop.code, crop])),
 };

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { WorldWeatherController } from "./modules/world/world-weather.controller";
 import { HealthController } from "./health/health.controller";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CharacterModule } from "./modules/character/character.module";
@@ -50,6 +51,6 @@ import { EventsModule } from "./modules/events/events.module";
     ChatModule,
     EventsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, WorldWeatherController],
 })
 export class AppModule {}

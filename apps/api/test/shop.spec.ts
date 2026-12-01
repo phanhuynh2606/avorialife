@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   POIS,
+  SEASONAL_CROPS,
+  WEATHER_CONFIG,
   findShopIdClashes,
   parseConfigPayload,
   testConfigReader,
@@ -127,6 +129,26 @@ const serviceFor = (tx: any, redis?: any, config = cfg) =>
     config,
     redis,
   );
+
+describe("seasonal seeds", () => {
+  it("lists and sells the in-season seed, rejects direct off-season buys, and allows idempotent replay", async () => {
+    const tx = fakeTx({ level: 8 });
+    const redis = fakeRedis();
+    const service = serviceFor(tx, redis);
+    const spring = new Date(WEATHER_CONFIG.epoch);
+    const summer = new Date(spring.getTime() + 7 * 86_400_000);
+    const [peach, lotus] = SEASONAL_CROPS;
+    const request = { offerId: peach!.code, quantity: 1 };
+    const offers = await service.getAvailableItems("p_1", spring);
+    expect(offers.find(offer => offer.code === peach!.code)?.season).toBe(peach!.season);
+    expect(offers.some(offer => offer.code === lotus!.code)).toBe(false);
+    await expect(service.buyItem("p_1", request, "outside-season", summer)).rejects.toThrow("đúng mùa");
+    const bought = await service.buyItem("p_1", request, "inside-season", spring);
+    expect(bought.totalCost).toBe(peach!.seedCostXu);
+    expect(await service.buyItem("p_1", request, "inside-season", summer)).toEqual(bought);
+    expect(tx.inventoryItem.create).toHaveBeenCalledTimes(1);
+  });
+});
 
 // Đứng ngay tại Tiệm Tiện Lợi theo toạ độ thật của POI (bản đồ dời chỗ thì test không vỡ)
 const shopPoi = POIS.find((p) => p.code === "tiem_tien_loi")!;

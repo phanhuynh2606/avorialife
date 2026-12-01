@@ -2,6 +2,7 @@
 // plantedAt → harvestDueAt theo giờ server; khô (chưa tưới) / sâu / cỏ / héo hiện thẳng trên ô.
 // Cả ruộng gộp theo vật liệu thành vài lần vẽ, chỉ dựng lại khi chữ ký giai đoạn các ô đổi (vài giây/lần).
 // Bấm ô (hoặc đứng gần bấm E) → openPlot; bấm biển MUA → buyPlot.
+import { CROPS_CONFIG, SEASON, SEASONAL_CROPS } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -32,6 +33,8 @@ const COLORS = {
   melon: "#3f7f3a",
   pumpkin: "#e98a2a",
   pink: "#e86a8a",
+  blossom: "#ffacc4",
+  rice: "#b7ca59",
   aloe: "#7fae7a",
   cane: "#a8b85a",
   wet: "#3e2a1a",
@@ -372,7 +375,50 @@ function plot({ add, box, rod, rnd }: ReturnType<typeof makeKit<P>>, p: FarmPlot
   const g = [0.25, 0.45, 0.8, 1, 0.8][s]! * SCALE; // độ lớn theo giai đoạn
   const x = cx,
     z = cz;
-  if (s === 1) {
+  const season = CROPS_CONFIG[p.cropKey ?? ""]?.season;
+  if (s > 1 && season) {
+    const wilted = s === 4;
+    const base = v(x, SOIL_TOP, z);
+    const flower = (px: number, py: number, pz: number, shade: P, petals: number, radius: number) => {
+      for (let k = 0; k < petals; k++) {
+        const theta = k * 2 * Math.PI / petals;
+        ball(shade, radius * 0.46, px + Math.cos(theta) * radius, py, pz + Math.sin(theta) * radius, 0.45);
+      }
+      ball("gold", radius * 0.52, px, py, pz, 0.55);
+    };
+    if (season === SEASON.SPRING) {
+      const fork = v(x, SOIL_TOP + 0.25 * g, z);
+      rod(wilted ? "wither" : "brown", base, fork, 0.024 * g);
+      for (let k = 0; k < 5; k++) {
+        const theta = k * 2.4;
+        const tip = v(x + Math.cos(theta) * 0.3 * g, SOIL_TOP + (wilted ? 0.25 : 0.5 + k * 0.09) * g, z + Math.sin(theta) * 0.3 * g);
+        rod(wilted ? "wither" : "brown", fork, tip, 0.012 * g);
+        if (s === 3) flower(tip.x, tip.y, tip.z, "blossom", 5, 0.062 * g);
+        else leafPad(leaf, tip.x, tip.y, tip.z, 0.065 * g, theta);
+      }
+    } else if (season === SEASON.AUTUMN) {
+      for (let k = 0; k < 8; k++) {
+        const theta = k * 2.4;
+        const tip = v(x + Math.cos(theta) * 0.24 * g, SOIL_TOP + (wilted ? 0.27 : 0.48 + 0.18 * rnd()) * g, z + Math.sin(theta) * 0.24 * g);
+        rod(leaf, base, tip, 0.013 * g);
+        leafBlade(leaf, x, z, 0.52 * g, theta, wilted ? 1.2 : 0.55);
+        if (s === 3) ball("rice", 0.027 * g, tip.x, tip.y, tip.z, 2.7);
+      }
+    } else {
+      const lotus = season === SEASON.SUMMER;
+      const stems = lotus ? 3 : 6;
+      for (let k = 0; k < stems; k++) {
+        const theta = k * 2.4;
+        const tip = v(x + Math.cos(theta) * 0.22 * g, SOIL_TOP + (wilted ? 0.17 : lotus ? 0.55 + k * 0.1 : 0.35 + k * 0.05) * g, z + Math.sin(theta) * 0.22 * g);
+        rod(leaf, base, tip, 0.013 * g);
+        leafPad(leaf, tip.x, SOIL_TOP + 0.16 * g, tip.z, (lotus ? 0.17 : 0.055) * g, theta);
+        if (s === 3) {
+          flower(tip.x, tip.y, tip.z, lotus ? "pink" : "white", lotus ? 7 : 8, (lotus ? 0.1 : 0.054) * g);
+          if (lotus) flower(tip.x, tip.y + 0.03 * g, tip.z, "blossom", 6, 0.065 * g);
+        }
+      }
+    }
+  } else if (s === 1) {
     // mầm: cuống ngắn + 2 lá mầm xanh non xoè (giống nhau mọi loại, như mầm thật)
     rod("sprout", v(x, SOIL_TOP, z), v(x, SOIL_TOP + 0.12, z), 0.012);
     for (const yaw of [0, Math.PI]) leafPad("sprout", x, SOIL_TOP + 0.12, z, 0.07, yaw + rnd() * 0.3);
@@ -457,6 +503,7 @@ const NEED_IMG: Record<Exclude<Need, "ready">, string> = {
 };
 // khớp CROP_IMG trong apps/web/src/components/ItemIcon.tsx (ảnh nông sản theo loại cây)
 const CROP_IMG: Record<string, string> = {
+  ...Object.fromEntries(SEASONAL_CROPS.map(crop => [crop.code.slice(5), `/icons/crops/${crop.productCode}.webp`])),
   wheat: "item_lua_mi", carrot: "carrot_item", corn: "corn_item", tomato: "item_ca_chua", strawberry: "strawberry_item",
   potato: "potato_item", watermelon: "watermelon_item", peanut: "item_lac", sunflower: "sunflower_item", onion: "item_hanh_tim",
   pumpkin: "pumpkin_item", chili: "chili_item", sugarcane: "item_mia", rose: "item_hoa_hong",

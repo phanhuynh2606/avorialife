@@ -7,6 +7,7 @@ import {
 } from "@avoria/contracts";
 import { POIS, POI_SERVICE } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SEASON_NAMES, type SeasonCode } from "@avoria/game-config";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
 import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
@@ -21,6 +22,7 @@ export interface ShopOffer {
   price: number;
   currency: "GOLD" | "GEMS";
   unlockLevel: number;
+  season?: SeasonCode;
 }
 
 export interface FeedOffer {
@@ -51,6 +53,7 @@ export interface NpcShopMockData {
 
 interface NpcShopPanelProps {
   npc: "sau" | "tin";
+  season?: SeasonCode;
   level?: number;
   gold: string | null;
   gems?: number;
@@ -83,6 +86,7 @@ export function NpcShopPanel({
   onBalancePatch,
   onToast,
   mockData,
+  season,
 }: NpcShopPanelProps) {
   const [cat, setCat] = useState<Category>("seed");
   const [offers, setOffers] = useState<ShopOffer[]>(mockData?.items ?? []);
@@ -114,7 +118,7 @@ export function NpcShopPanel({
       const data = await api<{ bag: { items: CropItem[] } }>("v1/inventory");
       setCrops(data.bag.items.filter((item) => item.type === "CROP"));
     }
-  }, [npc, mockData]);
+  }, [npc, mockData, season]);
 
   useEffect(() => {
     if (mockData) return;
@@ -407,6 +411,7 @@ export function NpcShopPanel({
                       <>
                         {item.currency === "GEMS" ? <Icon.gem /> : <Icon.coin />}{" "}
                         {item.price.toLocaleString("vi-VN")}
+                        {item.season && <span className="season-badge">Mùa {SEASON_NAMES[item.season]}</span>}
                       </>
                     }
                     owned={bagCounts[code]}

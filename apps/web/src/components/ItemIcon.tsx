@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- icon tĩnh nhỏ trong public/icons */
 import React from "react";
+import { SEASONAL_CROPS } from "@avoria/game-config";
 
 // Ảnh đại diện cho từng loại cây / quả theo khóa (dùng chung cho gói hạt và nông sản thu hoạch)
 const CROP_IMG: Record<string, string> = {
@@ -28,6 +29,9 @@ const CROP_IMG: Record<string, string> = {
 
 // Ảnh vật tư nông nghiệp & thức ăn chăn nuôi theo đúng code
 const ITEM_IMG: Record<string, string> = {
+  ...Object.fromEntries(SEASONAL_CROPS.flatMap(({ code, productCode }) =>
+    [code, productCode].map(itemCode => [itemCode, `/icons/crops/${itemCode}.webp`]),
+  )),
   fert_basic: "/icons/farming/item_phan_chuong.webp",
   fert_premium: "/icons/farming/item_fertilizer.webp",
   feed_chicken: "/icons/farming/good_feed_chicken.webp",
@@ -76,7 +80,7 @@ export function ItemIcon({ code, type, size = 40 }: { code: string; type?: strin
   const cropSrc = CROP_IMG[key];
   const style = { "--sz": `${size}px`, "--tint": TINT[key] ?? "#8a6a48" } as React.CSSProperties;
 
-  if (code.startsWith("seed_") || type === "SEED") {
+  if ((code.startsWith("seed_") || type === "SEED") && !ITEM_IMG[code]) {
     return (
       <span className="ii-seed" style={style} aria-hidden>
         <span className="ii-art">

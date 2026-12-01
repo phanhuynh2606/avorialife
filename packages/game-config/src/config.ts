@@ -3,6 +3,7 @@
 // Server đọc bản PUBLISHED trong bảng config_versions; Admin sửa số mà không cần deploy.
 // =============================================================
 import { z } from "zod";
+import { SeasonCodeSchema, WeatherConfigSchema, SEASONAL_CROPS } from "./weather";
 import { EventsSchema } from "./events";
 import { MinigameSchema } from "./minigame";
 import { NEEDS_CONFIG } from "./needs";
@@ -29,6 +30,7 @@ const CropSchema = z.object({
   harvestQuantity: pos,
   sellXuPerUnit: int,
   xpReward: int,
+  season: SeasonCodeSchema.optional(),
 });
 
 // Nhu cầu No bụng + Tâm trạng (28.6 mục 9b) nằm cùng domain energy: mọi chỗ trừ Thể lực đã có sẵn config này
@@ -644,8 +646,19 @@ const VehiclesSchema = z.record(VehicleSchema).superRefine((all, ctx) => {
 });
 
 export const CONFIG_SCHEMAS = {
+  weather: WeatherConfigSchema,
   // Shop tra hạt theo key nhưng bỏ vào túi theo code: lệch nhau thì hạt mua về không gieo được
   crops: z.record(CropSchema).superRefine((all, ctx) => {
+    for (const crop of SEASONAL_CROPS) {
+      const defined = all[crop.code];
+      if (defined && (defined.season !== crop.season || defined.productCode !== crop.productCode)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [crop.code],
+          message: "Mùa và mã nông sản phải khớp với giống cây",
+        });
+      }
+    }
     for (const [key, crop] of Object.entries(all)) {
       if (crop.code !== key)
         ctx.addIssue({

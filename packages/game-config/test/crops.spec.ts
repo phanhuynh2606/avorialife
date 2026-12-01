@@ -11,17 +11,18 @@ import {
 } from "../src/index";
 
 const crops = Object.values(CROPS_CONFIG);
+const allSeasonCrops = crops.filter((crop) => !crop.season);
 
 describe("Config cây trồng v0.3 (task 48)", () => {
-  it("có đủ 15 cây và bản mặc định qua được schema", () => {
-    expect(crops).toHaveLength(15);
+  it("có đủ 15 cây trồng quanh năm và bản mặc định qua được schema", () => {
+    expect(allSeasonCrops).toHaveLength(15);
     expect(() =>
       parseConfigPayload("crops", DEFAULT_GAMEPLAY_CONFIG.crops),
     ).not.toThrow();
   });
 
-  it("mỗi cấp 1–20 mở tối đa 1 cây, cấp mở tăng dần theo thứ tự khai báo", () => {
-    const levels = crops.map((c) => c.unlockLevel);
+  it("mỗi cấp 1–20 mở tối đa 1 cây quanh năm, cấp mở tăng dần theo thứ tự khai báo", () => {
+    const levels = allSeasonCrops.map((c) => c.unlockLevel);
     expect([...levels].sort((a, b) => a - b)).toEqual(levels);
     expect(new Set(levels).size).toBe(levels.length);
     expect(Math.max(...levels)).toBeLessThanOrEqual(20);

@@ -1,5 +1,6 @@
 // Khung cảnh dùng chung cho game và bản thử (ADR-046): ánh sáng theo giờ, mức đồ họa, trời, sân vườn, nhà tạm, hậu kỳ TSL.
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
+import { WEATHER, type SeasonCode, type WeatherCode } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
@@ -29,6 +30,16 @@ export type Light = {
   fog: string;
 };
 
+const SEASON_TINT: Record<SeasonCode, string> = {
+  SPRING: "#fff0dc", SUMMER: "#ffda91", AUTUMN: "#efb97b", WINTER: "#c0d8f6",
+};
+const WEATHER_LOOK: Record<WeatherCode, { cloud: number; density: number; light: number; haze: string }> = {
+  SUNNY: { cloud: 0.24, density: 0.3, light: 1, haze: "#d8ecf7" },
+  CLOUDY: { cloud: 0.67, density: 0.59, light: 0.72, haze: "#bdcbd6" },
+  RAINY: { cloud: 0.85, density: 0.82, light: 0.52, haze: "#8fa9c1" },
+  HEATWAVE: { cloud: 0.08, density: 0.23, light: 1.08, haze: "#f5d8b2" },
+};
+
 const NIGHT_FOG = new THREE.Color("#141c2c");
 
 /**
@@ -36,7 +47,7 @@ const NIGHT_FOG = new THREE.Color("#141c2c");
  * Mặt trời xuống dưới chân trời thì chuyển dần sang đêm: đèn chính thành ánh trăng xanh lạnh từ phía đối diện, trời và
  * sương xanh than (trước đây kẹp độ cao mặt trời nên 20h vẫn sáng như hoàng hôn, dải phố xa trắng toát).
  */
-export function lightAt(hour: number): Light {
+export function lightAt(hour: number, season?: SeasonCode, weather?: WeatherCode): Light {
   const a = ((hour - 6) / 12) * Math.PI;
   const el = Math.sin(a); // độ cao mặt trời: < 0 là dưới chân trời
   const up = Math.max(el, 0.05);
@@ -46,12 +57,24 @@ export function lightAt(hour: number): Light {
   const fog = new THREE.Color("#f0c9a8").lerp(new THREE.Color("#d8ecf7"), Math.min(up * 1.8, 1)).lerp(NIGHT_FOG, night);
   // Màu nguồn sáng trời phải sáng hơn màu nền trời đêm; dùng màu nền tối làm light color sẽ nhân tối lần nữa.
   const sky = new THREE.Color("#bcd4f0").lerp(new THREE.Color("#a6b9dc"), night);
+  if (season) {
+    const tone = new THREE.Color(SEASON_TINT[season]);
+    warm.lerp(tone, 0.36 * (1 - night));
+    sky.lerp(tone, 0.24 * (1 - night));
+    fog.lerp(tone, 0.16 * (1 - night));
+  }
+  const profile = weather ? WEATHER_LOOK[weather] : undefined;
+  if (profile) {
+    const haze = new THREE.Color(profile.haze);
+    fog.lerp(haze, 0.44 * (1 - night));
+    sky.lerp(haze, 0.32 * (1 - night));
+  }
   const moon = night > 0.5;
   return {
     // trăng mọc phía đông lúc tối: đặt đèn ở phía đối diện vị trí mặt trời đã lặn
     sun: moon ? [-Math.cos(a) * 30, Math.max(-el, 0.3) * 30, -10] : [Math.cos(a) * 30, up * 30, 10],
     color: moon ? "#9fb4e0" : `#${warm.getHexString()}`,
-    intensity: moon ? 0.85 : (0.6 + up * 2.4) * (1 - night),
+    intensity: (moon ? 0.85 : (0.6 + up * 2.4) * (1 - night)) * (profile?.light ?? 1),
     hemi: (0.35 + up * 0.75) * (1 - night) + 0.8 * night,
     hemiSky: `#${sky.getHexString()}`,
     night,
@@ -118,7 +141,9 @@ export function StarfruitTree({ position, scale = 1 }: { position?: [number, num
   );
 }
 
-export function Sky({ sun, night = 0 }: { sun: [number, number, number]; night?: number }) {
+export function Sky({ sun, night = 0, weather }: {
+  sun: [number, number, number]; night?: number; weather?: WeatherCode;
+}) {
   const sky = useMemo(() => {
     const s = new SkyMesh();
     s.scale.setScalar(900);
@@ -126,10 +151,15 @@ export function Sky({ sun, night = 0 }: { sun: [number, number, number]; night?:
     s.rayleigh.value = 1.2;
     return s;
   }, []);
+  useDispose(sky, (mesh) => { mesh.geometry.dispose(); mesh.material.dispose(); });
   useEffect(() => {
     // ban đêm hạ "mặt trời" của bầu trời xuống dưới chân trời → SkyMesh tự chuyển xanh tối
     sky.sunPosition.value.set(sun[0], night > 0.5 ? -sun[1] : sun[1], sun[2]).normalize();
-  }, [sky, sun, night]);
+    const profile = weather ? WEATHER_LOOK[weather] : undefined;
+    sky.cloudCoverage.value = profile?.cloud ?? 0.4;
+    sky.cloudDensity.value = profile?.density ?? 0.4;
+    sky.turbidity.value = weather === WEATHER.HEATWAVE ? 6 : 4;
+  }, [sky, sun, night, weather]);
   // SkyMesh dưới chân trời gần đen kịt; dùng visible thay vì unmount để kéo giờ không phải compile lại shader
   return <primitive object={sky} visible={night <= 0.5} />;
 }
