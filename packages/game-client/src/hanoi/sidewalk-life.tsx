@@ -20,7 +20,7 @@ import {
   type HanoiMap,
   type HanoiPoint as Point,
 } from "@avoria/game-config";
-import { useContext, useMemo } from "react";
+import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { useNearbyInstances } from "../hooks/use-nearby-instances";
@@ -39,7 +39,6 @@ import {
   planHanoiFacade,
   type HanoiDistrict,
 } from "./hanoi-houses";
-import { HanoiFlagMapContext } from "./street-flags";
 import { buildStreetProp } from "./street-props";
 
 // Dồn vật dụng về một mép để giữ một dải đi bộ liên tục qua mỗi cụm.
@@ -100,6 +99,7 @@ interface SidewalkPlacement {
 }
 interface SidewalkLifeProps {
   detail?: "full" | "low";
+  placements: SidewalkPlacement[];
 }
 
 function project(p: Point, segment: Segment) {
@@ -614,9 +614,7 @@ function propGeometry(kind: PropKind, variant: number, low: boolean) {
   return merge(parts)!;
 }
 
-export function SidewalkLife({ detail = "full" }: SidewalkLifeProps) {
-  const map = useContext(HanoiFlagMapContext);
-  const placements = useMemo(() => planSidewalkLife(map), [map]);
+export function SidewalkLife({ detail = "full", placements }: SidewalkLifeProps) {
   const batches = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,

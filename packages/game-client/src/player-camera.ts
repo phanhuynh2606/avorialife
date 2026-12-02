@@ -2,7 +2,6 @@ import type { VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
 import type * as THREE from "three/webgpu";
-import { citySurfaceHeight } from "./city-surface";
 import { VEHICLE_RIDER } from "./vehicles";
 
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
@@ -54,6 +53,8 @@ interface PlayerCameraFrame {
   controls: CameraControlsImpl;
   camera: THREE.Camera;
   pos: THREE.Vector3;
+  surfaceHeight: number;
+  cameraSurfaceHeight: RefObject<number>;
   city: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
@@ -74,6 +75,8 @@ export function updatePlayerCamera({
   controls,
   camera,
   pos,
+  surfaceHeight,
+  cameraSurfaceHeight,
   city,
   riding,
   activeVehicle,
@@ -128,11 +131,18 @@ export function updatePlayerCamera({
     persp.updateProjectionMatrix();
   }
   // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
-  if (moved || ride || syncCam.current) {
+  // Làm êm nhịp lên xuống vỉa hè, vẫn bám ngay vị trí dịch chuyển từ server.
+  const previousHeight = cameraSurfaceHeight.current;
+  const heightDelta = surfaceHeight - previousHeight;
+  cameraSurfaceHeight.current =
+    ride || syncCam.current || Math.abs(heightDelta) < 0.001
+      ? surfaceHeight
+      : previousHeight + heightDelta * (1 - Math.exp(-12 * dt));
+  if (moved || ride || syncCam.current || cameraSurfaceHeight.current !== previousHeight) {
     syncCam.current = false;
     controls.moveTo(
       pos.x + Math.sin(yaw) * ahead,
-      targetY + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
+      targetY + cameraSurfaceHeight.current,
       pos.z + Math.cos(yaw) * ahead,
       false,
     );

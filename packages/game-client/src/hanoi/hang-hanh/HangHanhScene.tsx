@@ -35,7 +35,7 @@ import { StreetTrees } from "../../trees";
 import { createFoliageMaterial, FOLIAGE_ATLAS_URL } from "../nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, type StreetPropId } from "../street-props";
 import { buildHangHanhBuildings } from "./buildings";
-import { buildHangHanhEnvironment, type PropPlacement } from "./environment";
+import { buildHangHanhEnvironment, HANG_HANH_BINS, type PropPlacement } from "./environment";
 import { createAsphaltTexture, createLimewashTexture, createShopInteriorTexture, createSidewalkTexture, createSignAtlas } from "./textures";
 
 function lightForHour(hour: number) {
@@ -62,7 +62,7 @@ function lightForHour(hour: number) {
   };
 }
 
-/** Tải model GLB Polyfork dùng trực tiếp theo kích thước mét thật (Seafront Litter Bin, Promenade Bench). */
+/** Tải thùng rác Polyfork theo kích thước mét thật. */
 function PolyforkLabProp({ url, position, rotationY = 0 }: { url: string; position: [number, number, number]; rotationY?: number }) {
   const { scene } = useGLTF(url, false, true, attachKtx2);
   const model = useMemo(() => scene.clone(true), [scene]);
@@ -340,28 +340,8 @@ export function HangHanhScene({
             <InstancedStreetProp key={id} id={id} items={items} />
           ))}
           {/* Thùng rác Seafront Litter Bin dọc bờ Hồ Gươm & vỉa hè phố cổ */}
-          {(
-            [
-              [-36, 0, 26.2, 0],
-              [-22, 0, 26.2, 0],
-              [-8, 0, 26.2, 0],
-              [6, 0, 26.2, 0],
-              [20, 0, 26.2, 0],
-              [34, 0, 26.2, 0],
-              [-4.2, 0, 4.5, Math.PI / 2],
-              [4.2, 0, -14.5, -Math.PI / 2],
-            ] as const
-          ).map(([x, y, z, rot], i) => (
+          {HANG_HANH_BINS.map(([x, y, z, rot], i) => (
             <PolyforkLabProp key={`bin-${i}`} url={HANOI_MODELS.polyfork_litter_bin} position={[x, y, z]} rotationY={rot} />
-          ))}
-          {/* Ghế băng đôi Back-to-Back Promenade Bench ven bờ Hồ Gươm */}
-          {(
-            [
-              [-14.5, 0, 25.4, 0],
-              [13.5, 0, 25.4, 0],
-            ] as const
-          ).map(([x, y, z, rot], i) => (
-            <PolyforkLabProp key={`pbench-${i}`} url={HANOI_MODELS.polyfork_promenade_bench} position={[x, y, z]} rotationY={rot} />
           ))}
           <ThapRuaModel position={built.env.thapRuaPos} />
         </Suspense>

@@ -7,14 +7,16 @@ import { GameHall } from "./GameHall";
 import { StreetTrees, type StreetTreeInstance, type TreeKind } from "../trees";
 import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
-import { HanoiFlags } from "./street-flags";
-import { SidewalkLife } from "./sidewalk-life";
+import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
+import { planSidewalkLife, SidewalkLife } from "./sidewalk-life";
 import { useFrame } from "@react-three/fiber";
-import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
 import { HanoiPropsLayer } from "./HanoiPropsLayer";
+import { treeBenchObstacle } from "./hanoi-benches";
+import { perimeterTreeInstances } from "./HanoiPerimeter";
 import {
   HanoiLandmarks,
   LANDMARK_MOUNT_R,
@@ -43,6 +45,7 @@ import {
   planWalkingStreetBarriers,
   walkingStreetOpen,
   courtPoint,
+  perimeterWalls,
   roadWidth,
   serviceLots,
   type HanoiGate,
@@ -309,6 +312,18 @@ const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = merge
   },
 ]);
 
+const TREE_GROUPS = [{ kind: "sau" as const, instances: STREET_TREES }, ...DECOR_TREES];
+export const HANOI_BENCH_TREE_OBSTACLES = [
+  ...TREE_GROUPS.flatMap(({ kind, instances }) => instances.map((tree) => treeBenchObstacle(kind, tree))),
+  ...perimeterWalls(HANOI_MAP.bounds).flatMap(({ center, yaw, length }) => {
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    return perimeterTreeInstances(length).map((tree) => {
+      const { x, y, radius } = treeBenchObstacle("sau", tree);
+      return { x: center.x + cos * x + sin * y, y: center.y - sin * x + cos * y, radius };
+    });
+  }),
+];
+
 function buildDetails() {
   const parts: THREE.BufferGeometry[] = [];
   const matrix = new THREE.Matrix4();
@@ -545,7 +560,7 @@ function Sign({
 
 function NearbyStreetTrees() {
   const group = useRef<THREE.Group>(null);
-  const groups = useMemo(() => [{ kind: "sau" as const, instances: STREET_TREES }, ...DECOR_TREES], []);
+  const groups = TREE_GROUPS;
   const [visible, setVisible] = useState<typeof groups>([]);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
   const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
@@ -593,6 +608,8 @@ export const HanoiDetails = memo(function HanoiDetails({
   night?: number;
 }) {
   const geometry = useMemo(buildDetails, []);
+  const map = useContext(HanoiFlagMapContext);
+  const sidewalk = useMemo(() => planSidewalkLife(map), [map]);
   useDispose(geometry, (g) => g?.dispose());
   return (
     <>
@@ -620,7 +637,7 @@ export const HanoiDetails = memo(function HanoiDetails({
       <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
       </group>
-      <HanoiPropsLayer />
+      <HanoiPropsLayer trees={HANOI_BENCH_TREE_OBSTACLES} sidewalk={sidewalk} />
       <HanoiLandmarks
         night={night}
         mountRange={landmarkRange}
@@ -631,8 +648,8 @@ export const HanoiDetails = memo(function HanoiDetails({
       <ServiceBuildings />
       <GameHall />
       <HanoiSigns night={night} hideNamHuongPlaque />
-      <HanoiFlags night={night > 0.5} />
-      <SidewalkLife />
+      <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
+      <SidewalkLife placements={sidewalk} />
       <WalkingStreetBarriers />
       <Suspense fallback={null}>
         <NearbyStreetTrees />

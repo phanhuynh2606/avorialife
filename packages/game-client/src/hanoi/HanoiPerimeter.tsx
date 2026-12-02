@@ -50,24 +50,16 @@ interface PerimeterSideProps {
   wall: ReturnType<typeof perimeterWalls>[number];
 }
 
+export function perimeterTreeInstances(length: number): StreetTreeInstance[] {
+  return Array.from({ length: Math.floor(length / 14) }, (_, i) => ({
+    position: [7 + i * 14 - length / 2, HANOI_SURFACE.greenery, -3.6 - (i % 3) * 1.1],
+    scale: 0.66 + (i % 5) * 0.055,
+    rotationY: i * 2.4,
+  }));
+}
+
 function PerimeterSide({ wall }: PerimeterSideProps) {
-  const sections = useMemo(
-    () =>
-      Array.from(
-        { length: Math.floor(wall.length / 14) },
-        (_, i) => 7 + i * 14 - wall.length / 2,
-      ),
-    [wall.length],
-  );
-  const trees = useMemo(
-    () =>
-      sections.map((x, i): StreetTreeInstance => ({
-        position: [x, HANOI_SURFACE.greenery, -3.6 - (i % 3) * 1.1],
-        scale: 0.66 + (i % 5) * 0.055,
-        rotationY: i * 2.4,
-      })),
-    [sections],
-  );
+  const trees = useMemo(() => perimeterTreeInstances(wall.length), [wall.length]);
 
   return (
     <group position={[wall.center.x, 0, wall.center.y]} rotation-y={wall.yaw}>
@@ -79,10 +71,10 @@ function PerimeterSide({ wall }: PerimeterSideProps) {
         <boxGeometry args={[wall.length, 0.16, wall.width + 0.2]} />
         <meshStandardMaterial color="#6c6559" roughness={0.9} />
       </mesh>
-      <Instances limit={sections.length} frames={1}>
+      <Instances limit={trees.length} frames={1}>
         <boxGeometry args={[0.64, 2.32, 0.71]} />
         <meshStandardMaterial color="#95907e" roughness={0.93} />
-        {sections.map((x) => (
+        {trees.map(({ position: [x] }) => (
           <Instance key={x} position={[x, 1.15, 0]} />
         ))}
       </Instances>

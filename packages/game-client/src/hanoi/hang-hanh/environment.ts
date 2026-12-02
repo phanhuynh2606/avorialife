@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { h01, HANG_HANH_ORIGIN, HANG_HANH_SHORE } from "@avoria/game-config";
 import type { StreetTreeInstance, TreeKind } from "../../trees";
 import { foliageBuilder } from "../nha-ong";
-import type { StreetPropId } from "../street-props";
+import { STONE_BENCH, type StreetPropId } from "../street-props";
 import type { ShopOpening } from "./buildings";
 
 const ROAD_Y = -0.15;
@@ -14,6 +14,16 @@ const ROADS = [
   { w: 116, d: 5.8, x: 0, z: 20.4 },
   { w: 70, d: 8, x: 0, z: -60 },
 ];
+export const HANG_HANH_BINS = [
+  [-36, 0, 26.2, 0],
+  [-22, 0, 26.2, 0],
+  [-8, 0, 26.2, 0],
+  [6, 0, 26.2, 0],
+  [20, 0, 26.2, 0],
+  [34, 0, 26.2, 0],
+  [-4.2, 0, 4.5, Math.PI / 2],
+  [4.2, 0, -14.5, -Math.PI / 2],
+] as const;
 
 export function hangHanhFloor(x: number, z: number) {
   const localX = x - HANG_HANH_ORIGIN.x;
@@ -208,6 +218,7 @@ export function buildHangHanhEnvironment(openings: readonly ShopOpening[]): Buil
 
   // --- 4. CÂY THẬT DỰ ÁN + BỒN HOA CÚC/HỒNG THẺ ẢNH + GHẾ ĐÁ THẬT + CỘT ĐÈN VEN HỒ ---
   const lakeSpecies: TreeKind[] = ["willow", "locvung", "willow", "flamboyant", "willow", "banglang", "locvung"];
+  const benchZ = SHORE_Z - 3.2;
   let lakeIdx = 0;
   for (let x = -46; x <= 46; x += 14) {
     const kind = lakeSpecies[lakeIdx++ % lakeSpecies.length]!;
@@ -236,7 +247,7 @@ export function buildHangHanhEnvironment(openings: readonly ShopOpening[]): Buil
     }
 
     // Ghế đá mài thật của dự án (buildStreetProp "ghe-da") quay mặt ra hồ
-    propPlacements.push({ id: "ghe-da", position: [x + 10.6, 0, SHORE_Z - 2.3], rotationY: 0 });
+    propPlacements.push({ id: STONE_BENCH, position: [x + 10.6, 0, benchZ], rotationY: 0 });
 
     // Cột đèn gang cổ ven hồ + 8 dải lakeGlints hướng ra giữa hồ
     const lx = x + 3.2;
@@ -252,6 +263,9 @@ export function buildHangHanhEnvironment(openings: readonly ShopOpening[]): Buil
       const col = new THREE.Color(1.0 * intensity, 0.62 * intensity, 0.22 * intensity);
       glints.push(paint(g, `#${col.getHexString()}`));
     }
+  }
+  for (const x of [-14.5, 13.5]) {
+    propPlacements.push({ id: STONE_BENCH, position: [x, 0, benchZ], rotationY: 0 });
   }
 
   // Hàng cây cổ thụ ven bờ đối diện (z = 87..89): tán lớn xen kẽ đa/liễu/phượng/bàng che mềm chân dãy nhà xa

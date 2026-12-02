@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
 import { createNearbyInstanceCuller } from "../src/hooks/use-nearby-instances";
 import { createTreeBatchUpdate } from "../src/hooks/use-street-tree-instances";
+import { createPropBatchUpdate } from "../src/hanoi/HanoiPropsLayer";
 
 it("retains leaf buffers inside the LOD band and restores trees after leaving it", () => {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
@@ -72,6 +73,42 @@ it("updates GPU buffers only when the visible instances change", () => {
   expect(matrix.elements[12]).toBe(0);
 
   mesh.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
+it("keeps unchanged prop batches intact and updates every mesh part when a slot changes", () => {
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  const meshes = Array.from({ length: 2 }, () => new THREE.InstancedMesh(geometry, material, 3));
+  const poses = [0, 10, 20].map((x) => new THREE.Matrix4().makeTranslation(x, 0, 0));
+  const update = createPropBatchUpdate(meshes, poses, 6);
+  const camera = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  const bounds = meshes.map((mesh) => vi.spyOn(mesh, "computeBoundingSphere"));
+  const versions = () => meshes.map((mesh) => mesh.instanceMatrix.version);
+
+  update();
+  const initial = versions();
+  update(camera.setX(1));
+  update(camera.setX(2));
+  expect(versions()).toEqual(initial);
+  expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1]);
+  for (const compute of bounds) expect(compute).toHaveBeenCalledTimes(2);
+
+  update(camera.setX(10));
+  expect(versions()).toEqual(initial.map((version) => version + 1));
+  for (const mesh of meshes) {
+    mesh.getMatrixAt(0, matrix);
+    expect(matrix.elements[12]).toBe(10);
+  }
+  update(camera.setX(40));
+  expect(meshes.every((mesh) => !mesh.visible)).toBe(true);
+  update(camera.setX(10));
+  expect(meshes.every((mesh) => mesh.visible)).toBe(true);
+  expect(versions()).toEqual(initial.map((version) => version + 1));
+
+  for (const mesh of meshes) mesh.dispose();
   geometry.dispose();
   material.dispose();
 });

@@ -6,12 +6,13 @@ import { foliageBuilder, tinted } from "./nha-ong";
 
 /** Atlas 3×3: hàng 0 sen; hàng 1 cúc trắng | cúc vàng | hồng đỏ; hàng 2 quả | chuối | bánh mì. */
 export const PROPS_ATLAS_URL = "/textures/props-atlas.webp";
-export type StreetPropId = "ghe-da" | "ganh-hang" | "xe-dap-hoa" | "xe-banh-mi";
+export const STONE_BENCH = "ghe-da";
+export type StreetPropId = typeof STONE_BENCH | "ganh-hang" | "xe-dap-hoa" | "xe-banh-mi";
 
 const C = {
   stone: "#a7a8a4",
   stoneDark: "#8d8e8a",
-  iron: "#2f4a3a",
+  iron: "#171c19",
   bamboo: "#c29a5e",
   bambooDark: "#9a7444",
   rope: "#b8a27a",
@@ -75,8 +76,8 @@ function buildStreetPropRaw(id: StreetPropId) {
     }
   };
 
-  if (id === "ghe-da") {
-    // Ghế đá mài ven hồ: mặt + lưng đá mài, 2 khung gang xanh có cuộn tay và vòng hoa văn
+  if (id === STONE_BENCH) {
+    // Mặt và lưng đá mài, khung gang đen có tay cuộn và vòng hoa văn.
     const L = 1.6;
     box(-L / 2, L / 2, 0.42, 0.49, -0.2, 0.22, C.stone);
     box(-L / 2, L / 2, 0.4, 0.42, -0.18, 0.2, C.stoneDark);

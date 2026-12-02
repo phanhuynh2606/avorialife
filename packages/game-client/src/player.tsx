@@ -388,6 +388,7 @@ export function PlayerController({
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const mountedCode = useRef<VehicleCode | null>(null);
   const { sendPosition, syncCam } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding);
+  const cameraSurfaceHeight = useRef(0);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
@@ -421,9 +422,10 @@ export function PlayerController({
     controls.mouseButtons.right = CameraControlsImpl.ACTION.NONE;
     controls.touches.two = CameraControlsImpl.ACTION.TOUCH_DOLLY;
     controls.touches.three = CameraControlsImpl.ACTION.NONE;
+    cameraSurfaceHeight.current = city ? citySurfaceHeight(pos.x, pos.z) : 0;
     controls.moveTo(
       pos.x,
-      CAM.height + (city ? citySurfaceHeight(pos.x, pos.z) : 0),
+      CAM.height + cameraSurfaceHeight.current,
       pos.z,
       false,
     );
@@ -588,14 +590,14 @@ export function PlayerController({
     if (!sitting) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
     body.current?.position.copy(pos);
     // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
-    if (body.current && city)
-      body.current.position.y = citySurfaceHeight(pos.x, pos.z) + 0.008;
+    const surfaceHeight = city ? citySurfaceHeight(pos.x, pos.z) : 0;
+    if (body.current && city) body.current.position.y = surfaceHeight + 0.008;
     playerPos.copy(pos);
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
-    updatePlayerCamera({ controls, camera, pos, city, riding: ridingRef.current, activeVehicle,
+    updatePlayerCamera({ controls, camera, pos, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
       yaw: yaw.current, speed: rideV.current, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
   });

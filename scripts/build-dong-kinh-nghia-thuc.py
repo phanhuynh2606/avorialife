@@ -378,26 +378,11 @@ def jets(spray):
             ripples(*end, angle, ripple_spread)
 
 
-def benches(meshes):
-    stone, dark = meshes["stone"], meshes["inlay"]
+def planters(meshes):
+    dark = meshes["inlay"]
     rng = np.random.default_rng(642)
     for index in range(4):
         center = pi/4 + index*tau/4
-        stone.sweep(((10.98,.367),(11.016,.398),(11.016,.456),(10.989,.478),(10.948,.495),
-                     (10.224,.495),(10.184,.482),(10.165,.455),(10.167,.408),
-                     (10.217,.375),(10.235,.35),(10.94,.35)), 28, center-.30, .60)
-        for offset in (-.255, -.087, .087, .255):
-            stone.sweep(((10.91,.058),(10.96,.09),(10.95,.135),(10.87,.16),(10.86,.207),
-                         (10.903,.29),(10.943,.315),(10.943,.371),(10.21,.371),
-                         (10.21,.322),(10.30,.298),(10.337,.245),(10.337,.187),
-                         (10.284,.156),(10.247,.13),(10.247,.08),(10.281,.058)),
-                        2, center+offset-.022, .044, False)
-        for offset in (-.278, .278):
-            stone.sweep(((10.97,.481),(10.966,.62),(10.947,.698),(10.907,.726),
-                         (10.625,.726),(10.486,.694),(10.406,.651),(10.306,.636),
-                         (10.271,.598),(10.28,.552),(10.35,.541),(10.49,.567),
-                         (10.65,.611),(10.765,.613),(10.796,.596),(10.803,.481)),
-                        4, center+offset-.013, .026, False)
         dark.sweep(((11.94,.058),(11.94,.146),(11.90,.17),(11.90,.276),(11.945,.30),
                     (11.923,.35),(11.17,.35),(11.143,.33),(11.179,.27),(11.17,.058)),
                    20, center-.319, .638)
@@ -543,7 +528,7 @@ def main():
         lamp_poses = fountain(meshes)
         assert len(lamp_poses) == 8
         jets(meshes["spray"])
-        benches(meshes)
+        planters(meshes)
         collection = bpy.data.collections.new("Đông Kinh Nghĩa Thục")
         scene.collection.children.link(collection)
         scales = {"paving": 2, "inlay": 2, "stone": 1.5, "water": .49, "bronze": 2}

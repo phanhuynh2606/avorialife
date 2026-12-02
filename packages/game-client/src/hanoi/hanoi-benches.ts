@@ -1,0 +1,164 @@
+import {
+  bridgeCoordinates,
+  HANOI_MAP,
+  HANOI_SURFACE,
+  HANOI_WALK,
+  hanoiFootHeight,
+  hanoiSurfaceAt,
+  THE_HUC,
+  type HanoiPoint as Point,
+} from "@avoria/game-config";
+import type { StreetTreeInstance, TreeKind } from "../trees";
+import { CITY_BENCH_SPOTS, DONG_KINH_SQUARE } from "./city-prop-placements";
+import { STONE_BENCH } from "./street-props";
+
+const BENCH_STEP = 15;
+const BENCH_HALF_WIDTH = 0.8;
+const BENCH_HALF_DEPTH = 0.32;
+export const BENCH_RADIUS = Math.hypot(BENCH_HALF_WIDTH, BENCH_HALF_DEPTH);
+export const BENCH_CLEARANCE = 0.2;
+const BRIDGE_LENGTH = Math.hypot(
+  THE_HUC.shore.x - THE_HUC.island.x,
+  THE_HUC.shore.y - THE_HUC.island.y,
+);
+const SQUARE_RADIUS = 13;
+// Lòng bồn cây trong GLB bắt đầu ở 11,143 m tính từ tâm đài phun.
+const SQUARE_PLANTER_INNER = 11.143;
+const SQUARE_PLANTER_OUTER = 11.945;
+const SQUARE_PAVING_HEIGHT = 0.058;
+const BRIDGE_HALF_WIDTH = 3.4;
+
+type BenchSpot = readonly [x: number, z: number, yaw: number];
+export interface BenchObstacle extends Point {
+  radius: number;
+}
+
+export function treeBenchObstacle(
+  kind: TreeKind,
+  { position: [x, , y], scale }: StreetTreeInstance,
+): BenchObstacle {
+  // Rễ phụ của đa có thể chạm đất xa thân, dưới đầu cành.
+  const radius = kind === "banyan" ? 7.6 : kind === "willow" ? 1.05 : 0.75;
+  return { x, y, radius: radius * scale };
+}
+
+function lakesideSpots(): BenchSpot[] {
+  const lake = HANOI_MAP.water.reduce<
+    (typeof HANOI_MAP.water)[number] | undefined
+  >(
+    (largest, water) =>
+      !largest || water.outline.length > largest.outline.length
+        ? water
+        : largest,
+    undefined,
+  );
+  if (!lake) return [];
+  const ring = lake.outline;
+  const edges = ring.map((a, i) => [a, ring[(i + 1) % ring.length]!] as const);
+  const winding = Math.sign(
+    edges.reduce((area, [a, b]) => area + a.x * b.y - b.x * a.y, 0),
+  );
+  const spots: BenchSpot[] = [];
+  let walked = 0;
+  let next = BENCH_STEP / 2;
+  for (const [a, b] of edges) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) continue;
+    const nx = (winding * dy) / length;
+    const ny = (-winding * dx) / length;
+    while (next <= walked + length) {
+      const t = (next - walked) / length;
+      spots.push([
+        a.x + dx * t + nx * 3.2,
+        a.y + dy * t + ny * 3.2,
+        Math.atan2(-nx, -ny),
+      ]);
+      next += BENCH_STEP;
+    }
+    walked += length;
+  }
+  return spots;
+}
+
+export function planHanoiBenches(
+  streetSpots: readonly BenchSpot[],
+  obstacles: readonly BenchObstacle[],
+) {
+  const benches: {
+    id: typeof STONE_BENCH;
+    position: [number, number, number];
+    rotationY: number;
+  }[] = [];
+  const occupied = [...obstacles, { ...DONG_KINH_SQUARE, radius: 5.3 }];
+  const place = (x: number, y: number, yaw: number) => {
+    const { along, across } = bridgeCoordinates({ x, y });
+    if (
+      along >= -1.5 - BENCH_RADIUS &&
+      along <= BRIDGE_LENGTH + 1.5 + BENCH_RADIUS &&
+      Math.abs(across) <= BRIDGE_HALF_WIDTH + BENCH_RADIUS
+    )
+      return false;
+    if (
+      occupied.some(
+        (o) =>
+          Math.hypot(o.x - x, o.y - y) <
+          o.radius + BENCH_RADIUS + BENCH_CLEARANCE,
+      )
+    )
+      return false;
+
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const onSquare =
+      Math.hypot(x - DONG_KINH_SQUARE.x, y - DONG_KINH_SQUARE.y) <
+      SQUARE_RADIUS - BENCH_RADIUS;
+    for (let u = -4; u <= 4; u++) {
+      for (let v = -2; v <= 2; v++) {
+        const dx = (u * BENCH_HALF_WIDTH) / 4;
+        const dz = (v * BENCH_HALF_DEPTH) / 2;
+        const p = { x: x + cos * dx + sin * dz, y: y - sin * dx + cos * dz };
+        const squareDistance = Math.hypot(
+          p.x - DONG_KINH_SQUARE.x,
+          p.y - DONG_KINH_SQUARE.y,
+        );
+        // HANOI_WALK chừa 0,36 m quanh mọi bờ nước, nhà, trụ đèn và công trình.
+        if (
+          !HANOI_WALK.walkable(p) ||
+          (squareDistance >= SQUARE_PLANTER_INNER - BENCH_CLEARANCE &&
+            squareDistance <= SQUARE_PLANTER_OUTER + BENCH_CLEARANCE) ||
+          (!onSquare && hanoiSurfaceAt(p) === "road")
+        )
+          return false;
+      }
+    }
+    const height = hanoiFootHeight({ x, y });
+    benches.push({
+      id: STONE_BENCH,
+      position: [
+        x,
+        onSquare
+          ? Math.max(height, HANOI_SURFACE.ground + SQUARE_PAVING_HEIGHT)
+          : height,
+        y,
+      ],
+      rotationY: yaw,
+    });
+    occupied.push({ x, y, radius: BENCH_RADIUS });
+    return true;
+  };
+
+  for (const [x, y, yaw] of [
+    ...CITY_BENCH_SPOTS,
+    ...lakesideSpots(),
+    ...streetSpots,
+  ]) {
+    // Giữ ghế gần chỗ cũ khi một gốc cây hoặc vật cản chiếm vị trí ban đầu.
+    for (const shift of [0, -1.5, 1.5, -3, 3]) {
+      if (place(x + shift * Math.cos(yaw), y - shift * Math.sin(yaw), yaw))
+        break;
+    }
+  }
+  return benches;
+}
