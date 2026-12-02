@@ -100,10 +100,19 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
   }, [scene, animations]);
   const playback = useRef<{ active?: THREE.AnimationAction; blend: number }>({ blend: 0 });
 
+  useDispose(model, (copy) => {
+    copy.traverse((object) => {
+      const mesh = object as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+      if ((object as THREE.Mesh).isMesh) (object as THREE.Object3D & { dispose?: () => void }).dispose?.();
+    });
+  });
+
   useLayoutEffect(() => () => {
     mixer.stopAllAction();
+    mixer.uncacheRoot(model);
     playback.current = { blend: 0 };
-  }, [mixer]);
+  }, [mixer, model]);
 
   useLayoutEffect(() => {
     const idle = actions.get(NPC_ACTION.IDLE);

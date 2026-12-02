@@ -167,6 +167,8 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
   if (bx <= 1.2 && bz > 6.4 && bz <= 6.58) return HANOI_SURFACE.ground + 0.1;
   const templeHeight = namHuongEntranceHeight({ x, y });
   if (templeHeight !== undefined) return templeHeight;
+  const stairHeight = npcStairHeight({ x, y });
+  if (stairHeight !== undefined) return stairHeight;
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
   const onCourt = HANOI_GATES.some((gate) => {
@@ -352,11 +354,9 @@ const lotCenter = (id: string) => {
   return [x, y] as const;
 };
 
-/** Lô nhà ống phố cổ Tây dựng tầng trệt thành Tiệm Gội Đầu (client đổi mẫu nhà theo id này). */
+/** Lô dịch vụ gắn với footprint OSM. */
 export const SALON_LOT_ID = 726;
-/** Lô nhà ống mặt phố gần chỗ cũ (cách điểm dịch vụ khác ≥ 40 m): tầng trệt là Cửa Hàng Xe Chú Bảy (kiosk img2threejs), thay chòi đứng giữa vỉa hè. */
 export const BIKE_SHOP_LOT_ID = 588;
-/** Các lô phố thật được thay bằng nhà NPC / dịch vụ GLB PBR (giữ nguyên va chạm OSM của lô). */
 export const TIEM_MAY_LOT_ID = 3246;
 export const CHO_TROI_LOT_ID = 1950;
 export const NHA_VAN_HOA_LOT_ID = 915;
@@ -366,14 +366,27 @@ export const NPC_HOUSE_LOT_IDS = [
   CHO_TROI_LOT_ID,
   NHA_VAN_HOA_LOT_ID,
   VAN_PHONG_PHUONG_LOT_ID,
+  SALON_LOT_ID,
+  BIKE_SHOP_LOT_ID,
 ] as const;
-// Điểm đứng trên vỉa hè trước mặt tiền lô, lùi ra phố `out` m
-const lotFront = (id: number, out: number) => {
+const frontage = (id: number, along = 0, out = 0) => {
   const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
   const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return [(a.x + b.x) / 2 + ((b.y - a.y) / len) * out, (a.y + b.y) / 2 - ((b.x - a.x) / len) * out] as const;
+  const yaw = Math.atan2(b.y - a.y, a.x - b.x);
+  return { front: { x: (a.x + b.x) / 2 + along * Math.cos(yaw) + out * Math.sin(yaw),
+    y: (a.y + b.y) / 2 - along * Math.sin(yaw) + out * Math.cos(yaw) }, yaw };
 };
+const lotFront = (id: number, out: number) => {
+  const { front } = frontage(id, 0, out);
+  return [front.x, front.y] as const;
+};
+
+// Mốc đo lô đất độc lập với POI, để đổi bán kính cổng không kéo theo cả nhà.
+const VET_FRONTAGE = { front: { x: 443.806, y: -152.436 }, yaw: 290 * Math.PI / 180 };
+const VET_PORTAL_SETBACK = 1.2;
+// Lệch về dải 916/917 đã ẩn trên bản đồ, giữ ngoài đa giác ngõ đang đi được.
+const CULTURE_HALL_FRONTAGE = frontage(NHA_VAN_HOA_LOT_ID, 5, 0.35);
+const cultureHallForecourt = setback(CULTURE_HALL_FRONTAGE, 1.25).front;
 
 /** Tâm đáy GLB trên khoảng lùi mặt phố Tràng Thi. Trục +Z hướng ra phố. */
 export const QUAN_AN_VAT_FRAME = { x: 26.34, y: 252.84, deg: 163.15 } as const;
@@ -383,18 +396,18 @@ export const serviceLots = {
   // Dùng hằng ngày — phía Tây (Hàng Trống – Nhà Thờ – Tràng Thi), gần Cổng Hàng Trống
   tiem_tien_loi: [-102, 123],
   tra_da_ba_tu: [-141, 98],
-  nha_van_hoa: lotFront(NHA_VAN_HOA_LOT_ID, 1.4),
+  nha_van_hoa: [cultureHallForecourt.x, cultureHallForecourt.y],
   van_phong_phuong: lotFront(VAN_PHONG_PHUONG_LOT_ID, 1.4),
   // Phố cổ Bắc (Chợ Trời Hàng Đào, Tiệm may Hàng Gai) · Cửa hàng xe Hai Bà Trưng (cạnh Cổng Nam) · Thú y Lý Thái Tổ
-  cho_troi: lotFront(CHO_TROI_LOT_ID, 1.4),
+  cho_troi: lotFront(CHO_TROI_LOT_ID, -1.62),
   tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 1.2),
-  // chỗ chòi tiệm xe cũ: mặt bằng rộng trước khối nhà lớn, hợp showroom
-  // giữa khoảng trống ~52 m của dãy Hai Bà Trưng; điểm đứng cách tim phố 8,8 m (mặt tiền thẳng hàng nhà bên, 12 m)
   showroom_oto: [-41.6, 360.6],
-  tiem_may: lotFront(TIEM_MAY_LOT_ID, 1.4),
-  thu_y: [441.5, -150],
-  // Bờ Tây Hồ Gươm (tách hẳn 2 đầu Bắc – Nam ~102 m)
-  // điểm đứng NPC sát mép nước để cầu câu / bến tàu (SERVICE_BUILDINGS) chìa thẳng ra hồ
+  tiem_may: lotFront(TIEM_MAY_LOT_ID, -0.65),
+  thu_y: [
+    VET_FRONTAGE.front.x + Math.sin(VET_FRONTAGE.yaw) * VET_PORTAL_SETBACK,
+    VET_FRONTAGE.front.y + Math.cos(VET_FRONTAGE.yaw) * VET_PORTAL_SETBACK,
+  ],
+  // Điểm đứng sát mép nước, cầu câu và bến tàu chìa ra hồ.
   khu_cau_ca: [49.5, -33.7],
   ben_tau: [54.8, 61.9],
   // Cung Giải Trí ở lô phía Đông khu Cung Thiếu nhi, chừa trục tượng đài trong vườn hoa.
@@ -405,8 +418,7 @@ export const serviceLots = {
     QUAN_AN_VAT_FRAME.x + Math.sin(diUtYaw) * 2.65,
     QUAN_AN_VAT_FRAME.y + Math.cos(diUtYaw) * 2.65,
   ],
-  tiem_goi_dau: lotFront(SALON_LOT_ID, 1.6),
-  // Cây xăng & trạm sạc rải khắp phố, luôn ngoài vùng phố đi bộ cuối tuần
+  tiem_goi_dau: lotFront(SALON_LOT_ID, 0.9),
   cay_xang_1: lotCenter("cay_xang_1"),
   cay_xang_2: lotCenter("cay_xang_2"),
   cay_xang_3: lotCenter("cay_xang_3"),
@@ -428,26 +440,93 @@ export function planStreetLife(sidewalkY: number, map = HANOI_MAP) {
   ]);
 }
 
-/**
- * Công trình dịch vụ dựng bằng img2threejs đặt ngoài phố sau điểm đứng NPC (serviceLots):
- * mặt tiền (+Z mô hình) quay theo hướng `deg` (0 = +y, 90 = +x), lùi `gap` m sau điểm NPC; nhà rộng `w`, sâu `d`.
- * `gap` âm: mặt tiền vượt qua điểm NPC (bến tàu: đầu cầu chìa ra hồ, ki-ốt cuối cầu sát bờ).
- * `base`: đặt trên vỉa hè hay mặt nước. Vị trí do dò tự động: chân nhà trên nền đi được, tránh lòng đường.
- */
+/** Mặt tiền +Z. Mẫu cũ lấy `deg` và `gap` từ điểm NPC. `gap` âm cho phép bến tàu chìa ra hồ. */
 export const GAME_HALL_BUILDING = {
   code: "khu_tro_choi", w: 22, d: 11, base: "sidewalk",
   placement: { front: { x: 467.32, y: 3.37 }, yaw: Math.atan2(108.06, -32.52) },
 } as const;
 
+type BuildingFrontage = ReturnType<typeof frontage>;
+
+interface NpcExterior {
+  code: keyof typeof serviceLots;
+  lotId?: number;
+  w: number;
+  d: number;
+  h: number;
+  base: keyof typeof HANOI_SURFACE;
+  placement: BuildingFrontage;
+  /** Khoảng lùi từ mép mô hình đến thân nhà hoặc quầy. */
+  inset: number;
+  doorWidth?: number;
+  passageDepth?: number;
+  walkIn?: HanoiConvenienceStoreDef;
+  /** Mép trái/phải phía sau của lô Chợ Trời, thu lại theo ranh lô OSM. */
+  rear?: readonly [number, number];
+  /** Tọa độ theo mặt tiền: [trái, phải, lùi trước, lùi sau]. */
+  fixtures?: readonly (readonly [number, number, number, number])[];
+  /** [chiều rộng, lùi trước, cao mặt bậc]; tất cả kết thúc ở inset. */
+  steps?: readonly (readonly [number, number, number])[];
+}
+
+function setback({ front, yaw }: BuildingFrontage, depth: number): BuildingFrontage {
+  return { front: { x: front.x - Math.sin(yaw) * depth, y: front.y - Math.cos(yaw) * depth }, yaw };
+}
+
+const hangTrongStore = CONVENIENCE_STORES[0];
+const CULTURE_HALL_EXTERIOR: NpcExterior = {
+  code: "nha_van_hoa", lotId: NHA_VAN_HOA_LOT_ID, w: 15, d: 18, h: 9.2, base: "ground", inset: 3.45,
+  doorWidth: 3, passageDepth: 2.1,
+  placement: CULTURE_HALL_FRONTAGE, steps: [[5.3, 2.78, 0.55], [6.1, 2.50, 0.36], [6.9, 2.22, 0.18]],
+  fixtures: [[-3.19, -2.63, 2.54, 3.10], [2.63, 3.19, 2.54, 3.10], [-6.55, -5.15, .68, 1.68], [5.15, 6.55, .68, 1.68]],
+};
+
+function npcStairHeight({ x, y }: Point) {
+  const { placement: { front, yaw }, doorWidth, inset, passageDepth, base, steps } = CULTURE_HALL_EXTERIOR;
+  const dx = x - front.x, dy = y - front.y;
+  const reach = inset + (passageDepth ?? 0) + .4;
+  if (Math.abs(dx) > reach || Math.abs(dy) > reach) return;
+  const width = Math.abs(dx * Math.cos(yaw) - dy * Math.sin(yaw));
+  const depth = -dx * Math.sin(yaw) - dy * Math.cos(yaw);
+  const landing = steps?.[0];
+  if (landing && doorWidth && passageDepth && width <= doorWidth / 2 && depth > inset && depth <= inset + passageDepth) {
+    return HANOI_SURFACE[base] + landing[2];
+  }
+  const step = steps?.find(([w, f]) => width <= w / 2 && depth >= f && depth <= inset);
+  return step ? HANOI_SURFACE[base] + step[2] : undefined;
+}
+
+export const NPC_EXTERIORS: readonly NpcExterior[] = [
+  { code: "thu_y", w: 17, d: 12, h: 5.7, base: "ground", inset: 0.8, doorWidth: 2.35,
+    placement: VET_FRONTAGE, fixtures: [[-1.87, -1.49, 0.08, 0.46], [1.49, 1.87, 0.08, 0.46]] },
+  { code: "tiem_may", lotId: TIEM_MAY_LOT_ID, w: 7.06, d: 4.43, h: 8.2, base: "ground", inset: 0.78, doorWidth: 2.42,
+    placement: setback(frontage(TIEM_MAY_LOT_ID), 0.02) },
+  { code: "cho_troi", lotId: CHO_TROI_LOT_ID, w: 5.84, d: 6.1, h: 5.4, base: "ground", inset: 0.62, rear: [-1.27, 1.71],
+    placement: setback(frontage(CHO_TROI_LOT_ID), .03), doorWidth: 2.75, passageDepth: 2.3,
+    fixtures: [[-2.65, -2.17, .23, .65], [2.17, 2.63, .23, .65]] },
+  CULTURE_HALL_EXTERIOR,
+  { code: "quan_an_vat", w: 9.35, d: 4.28, h: 4.5, base: "ground", inset: 3.9,
+    placement: setback({ front: QUAN_AN_VAT_FRAME, yaw: diUtYaw }, -1.8),
+    fixtures: [[-4.55, -3.1, 0.48, 3.92], [3.1, 4.55, 0.48, 3.92]] },
+  { code: "tiem_tien_loi", w: 7.1, d: 5, h: 4.2, base: "footway", inset: 0.85,
+    placement: setback({ front: hangTrongStore, yaw: hangTrongStore.rotY }, -2.85), walkIn: hangTrongStore,
+    fixtures: [[-3.55, -3.12, 1.66, 5], [3.12, 3.55, 1.04, 5], [-3.55, 3.55, 4.89, 5]] },
+  { code: "tiem_goi_dau", lotId: SALON_LOT_ID, w: 4.63, d: 14.2, h: 7, base: "ground", inset: 0.55, doorWidth: 2.42,
+    placement: setback(frontage(SALON_LOT_ID), 0.02), fixtures: [[1.65, 2.1, 0.12, 0.56]] },
+  { code: "tiem_xe_dap", lotId: BIKE_SHOP_LOT_ID, w: 5.3, d: 12.45, h: 7.4, base: "ground", inset: 2.15,
+    placement: setback(frontage(BIKE_SHOP_LOT_ID), 0.02),
+    fixtures: [[-2.56, -0.82, 0.38, 2.15], [1.12, 2.56, 0.42, 2.15]] },
+];
+
 export const SERVICE_BUILDINGS = [
   { code: "tra_da_ba_tu", deg: 16, gap: 1.8, w: 5.8, d: 4.2, base: "sidewalk" },
-  { code: "thu_y", deg: 270, gap: 1.5, w: 3.9, d: 3.6, base: "sidewalk" },
   GAME_HALL_BUILDING,
   { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân
   // mẫu img2threejs 10,8 × 8 kéo rộng 3,2 × sâu 1,5 (client: SCALE trong ServiceBuildings); deg vuông góc phố Hai Bà Trưng
   { code: "showroom_oto", deg: 342.8, gap: 3.2, w: 24, d: 11, base: "sidewalk" },
+  ...NPC_EXTERIORS,
 ] as const;
 
 /** Gốc mặt tiền (giữa chân), góc quay quanh trục đứng (hệ client: +Z cục bộ = mặt tiền) và đa giác chân nhà. */
@@ -459,18 +538,48 @@ export function serviceBuildingFrame(b: (typeof SERVICE_BUILDINGS)[number]) {
     ? b.placement.front
     : { x: lx - fx * b.gap, y: ly - fy * b.gap };
   const at = (u: number, v: number) => ({ x: front.x - fx * v + fy * u, y: front.y - fy * v - fx * u });
+  const [rearLeft, rearRight] = ("rear" in b && b.rear) || [-b.w / 2, b.w / 2];
   return {
     front,
     yaw,
-    outline: [at(-b.w / 2, 0), at(b.w / 2, 0), at(b.w / 2, b.d), at(-b.w / 2, b.d), at(-b.w / 2, 0)],
+    at,
+    outline: [at(-b.w / 2, 0), at(b.w / 2, 0), at(rearRight, b.d), at(rearLeft, b.d), at(-b.w / 2, 0)],
   };
 }
 
-export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.map((b, i) => ({
-  id: -400 - i,
-  outline: serviceBuildingFrame(b).outline,
-  height: 3.7,
-}));
+export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.flatMap((b, i) => {
+  const { outline, at } = serviceBuildingFrame(b);
+  if (!("inset" in b)) return [{ id: -400 - i, outline, height: 3.7 }];
+  const hw = b.w / 2;
+  const [rearLeft, rearRight] = b.rear ?? [-hw, hw];
+  const leftAt = (v: number) => -hw + (rearLeft + hw) * v / b.d;
+  const rightAt = (v: number) => hw + (rearRight - hw) * v / b.d;
+  const fixtures = b.fixtures ?? [];
+  const blocks: Polygon[] = fixtures.map(([l, r, f, back], j) => ({
+    id: -700 - i * 10 - j,
+    outline: [at(l, f), at(r, f), at(r, back), at(l, back), at(l, f)],
+  }));
+  // Tiệm Cô Mai đã có tường và cửa động. Chỉ thêm va chạm cho phần ốp mở rộng.
+  if (b.walkIn) return blocks;
+  const door = (b.doorWidth ?? 0) / 2;
+  const backOfDoor = Math.min(b.d, b.inset + (b.passageDepth ?? 0.9));
+  if (door) {
+    const f = b.inset, d = backOfDoor;
+    for (const edge of [leftAt, rightAt]) {
+      const jamb = Math.sign(edge(f)) * door;
+      const first = at(edge(f), f);
+      blocks.push({ id: -700 - i * 10 - blocks.length,
+        outline: [first, at(jamb, f), at(jamb, d), at(edge(d), d), first] });
+    }
+  }
+  const f = door ? backOfDoor : b.inset;
+  blocks.push({
+    id: -700 - i * 10 - blocks.length,
+    outline: [at(leftAt(f), f), at(rightAt(f), f), at(rearRight, b.d), at(rearLeft, b.d), at(leftAt(f), f)],
+    height: b.h,
+  });
+  return blocks;
+});
 
 export const HANOI_PARK_LANDMARKS = {
   tuong_duc_me: { x: -171.5, y: -72.9, rotY: 1.9 },
@@ -613,6 +722,7 @@ const REPLACED_COLLISION_IDS = new Set([
   DEN_NGOC_SON_BUILDING_ID,
   DINH_NAM_HUONG_BUILDING_ID,
   DINH_TRAN_BA_BUILDING_ID,
+  ...NPC_EXTERIORS.flatMap(({ lotId }) => lotId === undefined ? [] : [lotId]),
 ]);
 
 export function createHanoiMapWalk(map: HanoiMap) {

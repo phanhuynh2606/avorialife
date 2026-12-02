@@ -1,17 +1,16 @@
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_MAP,
+  HANOI_OFFSET,
   HANOI_PARK_LANDMARKS,
   HANOI_WELCOME_ARCH,
   HANOI_WELCOME_ARCHES,
   NAM_HUONG_POSE,
   HANOI_SURFACE,
-  CHO_TROI_LOT_ID,
-  NHA_VAN_HOA_LOT_ID,
-  QUAN_AN_VAT_FRAME,
+  type HanoiConvenienceStoreDef,
+  NPC_EXTERIORS,
   SERVICE_BUILDINGS,
   THAP_BUT,
-  TIEM_MAY_LOT_ID,
   VAN_PHONG_PHUONG_LOT_ID,
   serviceBuildingFrame,
 } from "@avoria/game-config";
@@ -20,6 +19,7 @@ import { attachKtx2 } from "../gltf-ktx2";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   memo,
+  type ReactNode,
   startTransition,
   Suspense,
   useCallback,
@@ -31,11 +31,15 @@ import {
 } from "react";
 import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
+import { usePlayerPos } from "../hooks/use-player-pos";
 import type { GameBridge } from "../bridge";
 import { landmarkLookaheadScore } from "./landmark-lookahead";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { createWelcomeBanner, WELCOME_BANNER_MATERIAL } from "./hanoi-welcome-banner";
+
+type LandmarkName = keyof typeof HANOI_MODELS | `npc_${(typeof NPC_EXTERIORS)[number]["code"]}`;
+const LANDMARK_MODELS: Readonly<Partial<Record<LandmarkName, string>>> = HANOI_MODELS;
 
 /** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
 const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
@@ -45,28 +49,30 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   rotationY,
   scaleX = 1,
   subtitle,
+  walkIn,
   night = 0,
   castShadow,
   visible,
-  streamed,
   onReady,
 }: {
-  name: keyof typeof HANOI_MODELS;
+  name: LandmarkName;
   scene: THREE.Object3D;
   position: [number, number, number];
   rotationY: number;
   scaleX?: number;
   subtitle?: string;
+  walkIn?: HanoiConvenienceStoreDef;
   night?: number;
   castShadow: boolean;
   visible: boolean;
-  streamed: boolean;
   onReady: (compiled?: boolean) => void;
 }) {
   const get = useThree((state) => state.get);
   const resources = useMemo(() => {
     const banner = subtitle ? createWelcomeBanner(subtitle) : undefined;
     const clone = scene.clone(true);
+    // Resolve transforms once instead of walking up the hierarchy for each mesh.
+    clone.updateMatrixWorld(true);
     const meshList: THREE.Mesh[] = [];
     const shadowCasters = new Set<THREE.Mesh>();
     const size = new THREE.Vector3();
@@ -78,9 +84,10 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       o.receiveShadow = true;
       meshList.push(o);
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      o.getWorldScale(scale);
+      scale.setFromMatrixScale(o.matrixWorld);
       o.geometry.boundingBox!.getSize(size).multiply(scale);
-      if (Math.max(Math.abs(size.x * scaleX), Math.abs(size.y), Math.abs(size.z)) >= MIN_LANDMARK_SHADOW_SIZE)
+      if (!(o.material instanceof THREE.Material && o.material.transparent) &&
+          Math.max(Math.abs(size.x * scaleX), Math.abs(size.y), Math.abs(size.z)) >= MIN_LANDMARK_SHADOW_SIZE)
         shadowCasters.add(o);
       const src = o.material;
       if (src instanceof THREE.MeshStandardMaterial && src.emissiveIntensity > 0) {
@@ -109,15 +116,11 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   useLayoutEffect(() => {
     for (const mesh of meshes) {
       mesh.castShadow = castShadow && shadowCasters.has(mesh);
-      mesh.userData.camBlock = visible;
+      if (!walkIn) mesh.userData.camBlock = visible;
     }
-  }, [meshes, shadowCasters, castShadow, visible]);
+  }, [meshes, shadowCasters, castShadow, visible, walkIn]);
 
   useLayoutEffect(() => {
-    if (!streamed) {
-      onReady();
-      return;
-    }
     let active = true;
     const prepare = async () => {
       await Promise.resolve();
@@ -139,14 +142,14 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
     };
     void prepare();
     return () => { active = false; };
-  }, [get, meshes, model, onReady, streamed]);
+  }, [get, meshes, model, onReady]);
 
   useEffect(() => {
     const boost = 1 + night * 2.2;
     for (const { mat, base } of emissives) mat.emissiveIntensity = base * boost;
   }, [emissives, night]);
 
-  return (
+  const render = (
     <group visible={visible}>
       <primitive
         name={`hanoi:${name}`}
@@ -158,6 +161,9 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       />
     </group>
   );
+  return walkIn
+    ? <HideInsideStore store={walkIn} meshes={meshes} streamedVisible={visible}>{render}</HideInsideStore>
+    : render;
 });
 
 export const LANDMARK_MOUNT_R = 250;
@@ -165,18 +171,18 @@ const MIN_LANDMARK_SHADOW_SIZE = 0.35;
 const LANDMARK_HYSTERESIS = 35;
 export const LANDMARK_SHADOW_R = 120;
 const LANDMARK_OVERVIEW_Y = 160;
-const STARTUP_RANGE = 80;
 const FIRST_STREAM_DELAY_MS = 500;
 const STREAM_COOLDOWN_MS = 150;
 const SLOW_FRAME_SECONDS = 0.025;
 const MAX_STREAM_DEFERRAL_MS = 1000;
 
 interface MeterLandmarkEntry {
-  name: keyof typeof HANOI_MODELS;
+  name: LandmarkName;
   position: [number, number, number];
   rotationY: number;
   scaleX?: number;
   subtitle?: string;
+  walkIn?: HanoiConvenienceStoreDef;
 }
 
 const GLB_LANDMARK_IDS = new Set([
@@ -207,30 +213,55 @@ interface HanoiLandmarksProps {
   mountRange?: number;
   shadowRange?: number;
   streamEnabled?: boolean;
-  onModelsReady?: () => void;
 }
 
 type VisibleLandmark = {
   entry: MeterLandmarkEntry;
   shadow: boolean;
-  distanceSq: number;
 };
+
+function HideInsideStore({ store, meshes, streamedVisible, children }: {
+  store: HanoiConvenienceStoreDef;
+  meshes: readonly THREE.Mesh[];
+  streamedVisible: boolean;
+  children: ReactNode;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const blocksCamera = useRef(false);
+  const player = usePlayerPos();
+  const cos = Math.cos(store.rotY), sin = Math.sin(store.rotY);
+  useFrame(() => {
+    if (!group.current) return;
+    const x = player.x - HANOI_OFFSET.x - store.x;
+    const z = player.z - HANOI_OFFSET.y - store.y;
+    const width = x * cos - z * sin;
+    const depth = x * sin + z * cos;
+    const outside = !(Math.abs(width) < store.width / 2 + .25 &&
+      depth > -store.depth / 2 - .1 && depth < store.depth / 2 + .25);
+    group.current.visible = outside;
+    const block = outside && streamedVisible;
+    if (blocksCamera.current !== block) {
+      blocksCamera.current = block;
+      for (const mesh of meshes) mesh.userData.camBlock = block;
+    }
+  });
+  return <group ref={group}>{children}</group>;
+}
+
 function LandmarkModel({
   entry,
   shadow,
   visible,
-  streamed,
   night,
   onReady,
 }: {
   entry: MeterLandmarkEntry;
   shadow: boolean;
   visible: boolean;
-  streamed: boolean;
   night: number;
   onReady: (entry: MeterLandmarkEntry, compiled?: boolean) => void;
 }) {
-  const { scene } = useGLTF(HANOI_MODELS[entry.name], false, true, attachKtx2);
+  const { scene } = useGLTF(LANDMARK_MODELS[entry.name] ?? `/models/city/${entry.name}.glb`, false, true, attachKtx2);
   const ready = useCallback((compiled?: boolean) => onReady(entry, compiled), [entry, onReady]);
   return (
     <MeterLandmarkGlb
@@ -238,7 +269,6 @@ function LandmarkModel({
       scene={scene}
       night={night}
       visible={visible}
-      streamed={streamed}
       castShadow={shadow}
       onReady={ready}
     />
@@ -251,7 +281,6 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   mountRange = LANDMARK_MOUNT_R,
   shadowRange = LANDMARK_SHADOW_R,
   streamEnabled = true,
-  onModelsReady,
 }: HanoiLandmarksProps) {
   const groupRef = useRef<THREE.Group>(null);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
@@ -327,15 +356,9 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       const pose = id === "dinh_nam_huong" ? NAM_HUONG_POSE : l;
       out.push({ name: id, position: [pose.x, HANOI_SURFACE[l.surface], pose.y], rotationY: pose.rotY });
     }
-    // 4 nhà NPC / dịch vụ thay thế trực tiếp lô OSM mặt phố (tâm hộp bao theo trục mặt tiền)
-    for (const [lotId, name] of [
-      [TIEM_MAY_LOT_ID, "npc_tiem_may"],
-      [CHO_TROI_LOT_ID, "npc_cho_troi"],
-      [NHA_VAN_HOA_LOT_ID, "npc_nha_van_hoa"],
-      [VAN_PHONG_PHUONG_LOT_ID, "npc_van_phong_phuong"],
-    ] as const) {
-      const b = HANOI_MAP.buildings.find((h) => h.id === lotId);
-      if (!b || b.front === undefined) continue;
+    // Văn phòng phường dùng mô hình cũ đặt theo tâm hộp bao lô OSM.
+    const b = HANOI_MAP.buildings.find((h) => h.id === VAN_PHONG_PHUONG_LOT_ID);
+    if (b?.front !== undefined) {
       const pts = b.outline;
       const n = pts.length - (pts[0]!.x === pts[pts.length - 1]!.x && pts[0]!.y === pts[pts.length - 1]!.y ? 1 : 0);
       const a = pts[b.front]!, c = pts[b.front + 1]!;
@@ -352,15 +375,24 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       }
       const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
       out.push({
-        name,
+        name: "npc_van_phong_phuong",
         position: [fx + cu * ux + cv * nx, HANOI_SURFACE.ground, fy + cu * uy + cv * ny],
         rotationY: Math.atan2(nx, ny),
       });
     }
-    // 4 công trình dịch vụ dùng GLB PBR đồng bộ khung va chạm SERVICE_BUILDINGS
+    // Các mẫu GLB có cùng gốc tâm đáy và trục +Z như khung va chạm.
+    for (const exterior of NPC_EXTERIORS) {
+      const frame = serviceBuildingFrame(exterior);
+      const center = frame.at(0, exterior.d / 2);
+      out.push({
+        name: `npc_${exterior.code}`,
+        position: [center.x, HANOI_SURFACE[exterior.base], center.y],
+        rotationY: frame.yaw,
+        walkIn: exterior.walkIn,
+      });
+    }
     for (const [code, name] of [
       ["tra_da_ba_tu", "npc_tra_da_ba_tu"],
-      ["thu_y", "npc_thu_y"],
       ["khu_cau_ca", "npc_khu_cau_ca"],
       ["ben_tau", "npc_ben_tau"],
     ] as const) {
@@ -374,12 +406,6 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         rotationY: f.yaw,
       });
     }
-    const diUtRad = (QUAN_AN_VAT_FRAME.deg * Math.PI) / 180;
-    out.push({
-      name: "npc_quan_an_vat",
-      position: [QUAN_AN_VAT_FRAME.x, HANOI_SURFACE.ground, QUAN_AN_VAT_FRAME.y],
-      rotationY: diUtRad,
-    });
     return out;
   }, []);
 
@@ -387,14 +413,11 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   const [visibleGlbs, setVisibleGlbs] = useState<VisibleLandmark[]>([]);
   const nearby = useRef<VisibleLandmark[]>([]);
   const nearbyEntries = useRef(new Set<MeterLandmarkEntry>());
-  const startupPending = useRef<MeterLandmarkEntry[] | null>(null);
   const admitted = useRef(new Set<MeterLandmarkEntry>());
-  const [startupReady, setStartupReady] = useState(false);
   const [streaming, setStreaming] = useState<MeterLandmarkEntry>();
   const streamInFlight = useRef<MeterLandmarkEntry | undefined>(undefined);
   const streamAfter = useRef(0);
   const finishedStream = useRef<{ entry: MeterLandmarkEntry; compiled: boolean } | undefined>(undefined);
-  const streamed = useRef(new Set<MeterLandmarkEntry>());
   const lookahead = useRef<MeterLandmarkEntry | undefined>(undefined);
   const motion = useRef<{ x: number; z: number; dx: number; dz: number; speed: number; at: number } | null>(null);
   const playerLocal = useMemo(() => new THREE.Vector3(), []);
@@ -424,9 +447,6 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       lastCamera.x = Infinity;
     }
   }, [lastCamera]);
-  useLayoutEffect(() => {
-    if (startupReady) onModelsReady?.();
-  }, [startupReady, onModelsReady]);
 
   useFrame(({ camera }, delta) => {
     const group = groupRef.current;
@@ -451,7 +471,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           !overview &&
           shadowRange > 0 &&
           distanceSq <= shadowRange * shadowRange;
-        return [{ entry, shadow, distanceSq }];
+        return [{ entry, shadow }];
       });
       nearbyEntries.current = new Set(
         nearby.current.map(({ entry }) => entry),
@@ -480,29 +500,11 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       admitted.current.add(entry);
       finishedStream.current = undefined;
       streamInFlight.current = undefined;
-      if (startupReady)
-        streamAfter.current = performance.now() + STREAM_COOLDOWN_MS * (delta > SLOW_FRAME_SECONDS ? 2 : 1);
+      streamAfter.current = performance.now() + STREAM_COOLDOWN_MS * (delta > SLOW_FRAME_SECONDS ? 2 : 1);
       setStreaming(undefined);
     }
 
-    if (!startupPending.current) {
-      // Set the warm-up batch once so camera movement cannot extend it.
-      const initial = nearby.current.filter(
-        ({ distanceSq }) => distanceSq <= STARTUP_RANGE ** 2,
-      );
-      startupPending.current = initial.sort((a, b) => a.distanceSq - b.distanceSq).map(({ entry }) => entry);
-    }
-
-    if (streamInFlight.current) return;
-    if (!startupReady) {
-      const entry = startupPending.current.shift();
-      if (entry) {
-        streamInFlight.current = entry;
-        setStreaming(entry);
-      } else setStartupReady(true);
-      return;
-    }
-    if (!streamEnabled) return;
+    if (streamInFlight.current || !streamEnabled) return;
     const now = performance.now();
     streamAfter.current ||= now + FIRST_STREAM_DELAY_MS;
     if (
@@ -542,7 +544,6 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     if (next) {
       streamInFlight.current = next;
       if (!nearbyEntries.current.has(next)) lookahead.current = next;
-      streamed.current.add(next);
       startTransition(() => setStreaming(next));
     }
   });
@@ -581,8 +582,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
             <LandmarkModel
               entry={entry}
               shadow={shadow ?? false}
-              visible={shadow !== undefined && (admitted.current.has(entry) || !streamed.current.has(entry))}
-              streamed={streamed.current.has(entry)}
+              visible={shadow !== undefined && admitted.current.has(entry)}
               night={night}
               onReady={onModelReady}
             />

@@ -107,6 +107,8 @@ export function FarmAnimal({
     copy.traverse((object) => {
       const mesh = object as SkinnedMesh;
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+      // Báo renderer giải phóng render object & uniform buffer của bản clone mà không huỷ tài nguyên cache dùng chung.
+      if ((object as Mesh).isMesh) (object as Object3D & { dispose?: () => void }).dispose?.();
     });
   });
   const dozeRig = useMemo(() => {

@@ -7,6 +7,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
 import { CHARACTERS_CONFIG, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
+import { useDispose } from "../hooks/use-dispose";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = 1.6;
@@ -115,9 +116,10 @@ function Preset({
     [],
   );
 
-  useMemo(() => {
+  const recolorMaterials = useMemo(() => {
+    const created: THREE.MeshStandardNodeMaterial[] = [];
     model.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
-    if (!mask) return;
+    if (!mask) return created;
     // mask là dữ liệu, không phải màu: đọc tuyến tính, cùng UV (glTF không lật Y)
     mask.colorSpace = THREE.NoColorSpace;
     mask.flipY = false;
@@ -145,8 +147,22 @@ function Preset({
       c = mix(c, u.hair.mul(shade(u.avg.z)), k.b);
       mat.colorNode = c;
       m.material = mat;
+      created.push(mat);
     });
+    return created;
   }, [model, mask, u]);
+
+  useDispose(recolorMaterials, (materials) => {
+    for (const mat of materials) mat.dispose();
+  });
+
+  useDispose(model, (copy) => {
+    copy.traverse((object) => {
+      const mesh = object as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+      if ((object as THREE.Mesh).isMesh) (object as THREE.Object3D & { dispose?: () => void }).dispose?.();
+    });
+  });
 
   useMemo(() => {
     // phóng theo chiều cao bbox để khớp chuẩn HEIGHT bất kể đơn vị gốc từ Meshy

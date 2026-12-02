@@ -1,4 +1,5 @@
 import { useDispose } from "../hooks/use-dispose";
+import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
 import { HanoiModels } from "./HanoiModels";
@@ -33,6 +34,7 @@ import {
   HANOI_GATES,
   HANOI_MAP,
   HANOI_SERVICES,
+  NPC_EXTERIORS,
   SERVICE_BUILDINGS,
   HANOI_STALLS,
   HANOI_SURFACE,
@@ -46,7 +48,9 @@ import {
   courtPoint,
   perimeterWalls,
   roadWidth,
+  serviceBuildingFrame,
   serviceLots,
+  type HanoiGate,
 } from "@avoria/game-config";
 
 const LAKE_WILLOWS = [
@@ -313,7 +317,6 @@ const planDecorTrees = () => mergeTreeGroups([
       [
         [serviceLots.tra_da_ba_tu[0] - 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
         [serviceLots.tra_da_ba_tu[0] + 2.2, serviceLots.tra_da_ba_tu[1] - 0.5],
-        [serviceLots.nha_van_hoa[0] - 2.0, serviceLots.nha_van_hoa[1] - 0.6],
         [serviceLots.quang_truong[0] - 4.0, serviceLots.quang_truong[1] - 1.0],
         [serviceLots.quang_truong[0] + 4.0, serviceLots.quang_truong[1] - 1.0],
       ],
@@ -354,6 +357,10 @@ const planBenchTreeObstacles = () => [
 
 let benchTreeObstacles: ReturnType<typeof planBenchTreeObstacles> | undefined;
 export const hanoiBenchTreeObstacles = () => (benchTreeObstacles ??= planBenchTreeObstacles());
+const serviceApproachBenchObstacles = NPC_EXTERIORS.flatMap((building) =>
+  building.doorWidth
+    ? [{ ...serviceBuildingFrame(building).front, radius: building.doorWidth / 2 + .5 }]
+    : []);
 
 function buildDetails() {
   const parts: THREE.BufferGeometry[] = [];
@@ -461,7 +468,7 @@ function buildDetails() {
 
   matrix.identity();
   // lô có công trình img2threejs / GLB riêng không dựng quầy gỗ hộp chung
-  const NO_STALL = new Set<string>(["tra_da_ba_tu", "tiem_may", "cho_troi", "quan_an_vat", "tiem_xe_dap", "cong_vien", "quang_truong", "nha_van_hoa", "van_phong_phuong", "khu_cau_ca", "ben_tau", "tiem_tien_loi", "tiem_goi_dau", ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  const NO_STALL = new Set<string>(["cong_vien", "quang_truong", "van_phong_phuong", ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const { code, x, y } of HANOI_SERVICES) {
     if (NO_STALL.has(code) || code in FUEL_STATIONS) continue;
     box(x, 0.08, y, 4.6, 0.04, 3.8, "#cbb27e");
@@ -601,25 +608,26 @@ function NearbyStreetTrees() {
 
 export const HanoiDetails = memo(function HanoiDetails({
   bridge,
+  nearbyGate,
   night = 0,
   lampLights,
   landmarkRange = LANDMARK_MOUNT_R,
   landmarkShadow = LANDMARK_SHADOW_R,
   streamLandmarks,
-  onLandmarkModelsReady,
 }: {
   bridge?: GameBridge;
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
   streamLandmarks?: boolean;
-  onLandmarkModelsReady?: () => void;
+  nearbyGate?: HanoiGate["id"];
   /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
   night?: number;
 }) {
   const geometry = useMemo(buildDetails, []);
   const map = useContext(HanoiFlagMapContext);
   const sidewalk = useMemo(() => planSidewalkLife(map), [map]);
+  const benchObstacles = useMemo(() => [...hanoiBenchTreeObstacles(), ...serviceApproachBenchObstacles], []);
   useDispose(geometry, (g) => g?.dispose());
   return (
     <>
@@ -632,14 +640,14 @@ export const HanoiDetails = memo(function HanoiDetails({
           key={store.id}
           store={store}
           floorY={HANOI_SURFACE.footway}
-          sign={
+          sign={store.variant === "circle-2f" && (
             <Sign
               name={store.name}
               width={5.2}
-              y={store.variant === "old-quarter" ? 2.93 : 3.0}
+              y={3}
               z={store.depth / 2 + 0.27}
             />
-          }
+          )}
         />
       ))}
       </group>
@@ -647,14 +655,13 @@ export const HanoiDetails = memo(function HanoiDetails({
       <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
       </group>
-      <HanoiPropsLayer trees={hanoiBenchTreeObstacles()} sidewalk={sidewalk} />
+      <HanoiPropsLayer trees={benchObstacles} sidewalk={sidewalk} />
       <HanoiLandmarks
         bridge={bridge}
         night={night}
         mountRange={landmarkRange}
         shadowRange={landmarkShadow}
         streamEnabled={streamLandmarks}
-        onModelsReady={onLandmarkModelsReady}
       />
       <ServiceBuildings />
       <GameHall />
@@ -691,7 +698,7 @@ export const HanoiDetails = memo(function HanoiDetails({
             floorY={HANOI_SURFACE.court}
             stallZ={STALL_Z}
           />
-          {HANOI_STALLS.map((stall) => (
+          {HANOI_STALLS.map((stall, vendor) => (
             <group key={stall.name} position-x={stall.x}>
               <Sign
                 name={stall.name}
@@ -699,6 +706,11 @@ export const HanoiDetails = memo(function HanoiDetails({
                 y={HANOI_SURFACE.court + 2.45}
                 z={STALL_Z + 0.96}
               />
+              {nearbyGate === gate.id && (
+                <group position={[0, HANOI_SURFACE.court + 0.13, STALL_Z + 1.85]}>
+                  <Character {...SAMPLE_LOOKS[vendor + 1]!} action="idle" />
+                </group>
+              )}
             </group>
           ))}
         </group>

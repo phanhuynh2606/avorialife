@@ -478,24 +478,17 @@ export function City({
   landmarkRange,
   landmarkShadow,
   streamLandmarks,
-  onLandmarkModelsReady,
+  onGeometryReady,
 }: {
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
   streamLandmarks?: boolean;
-  onLandmarkModelsReady?: () => void;
+  onGeometryReady?: () => void;
   bridge: GameBridge;
   night: number;
   maxNear?: number;
 }) {
-  const [geometryReady, setGeometryReady] = useState(false);
-  const [landmarksReady, setLandmarksReady] = useState(false);
-  const onGeometryReady = useCallback(() => setGeometryReady(true), []);
-  const onInitialLandmarksReady = useCallback(() => setLandmarksReady(true), []);
-  useEffect(() => {
-    if (geometryReady && landmarksReady) onLandmarkModelsReady?.();
-  }, [geometryReady, landmarksReady, onLandmarkModelsReady]);
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
@@ -508,7 +501,6 @@ export function City({
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
           streamLandmarks={streamLandmarks}
-          onLandmarkModelsReady={onInitialLandmarksReady}
         />
       </group>
       <CityNpcs bridge={bridge} />

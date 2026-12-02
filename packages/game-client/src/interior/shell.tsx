@@ -1,10 +1,10 @@
-// Vỏ phòng trong nhà dùng chung (showroom, Cung Giải Trí): tường, mặt kính có cửa đôi, trần đèn, quầy lễ tân có NPC,
+// Vỏ phòng trong nhà dùng chung: tường, mặt kính có cửa đôi, trần đèn, quầy lễ tân có NPC,
 // cùng biển treo, chậu cây, sofa. Toạ độ phòng (x, y) vẽ ra 3D là (x, 0, y); cửa ở cạnh y = d.
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
-import { INTERIORS, nearInteriorDoor } from "@avoria/game-config";
+import { INTERIORS, POI_SERVICE, nearInteriorDoor } from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { setIndoorFloor } from "../city-surface";
 import { useDispose } from "../hooks/use-dispose";
@@ -13,6 +13,8 @@ import { NpcModel } from "../npcs";
 import { createFoliageMaterial, foliageBuilder } from "../hanoi/nha-ong";
 
 export const WALL_H = 7;
+export const SHOP_WALL_H = 4.2;
+export const MARKET_WALL_H = 5.5;
 // trần chỉ thấy từ dưới nhìn lên (mặt quay xuống)
 const CEIL = { side: THREE.FrontSide };
 // tường/trần chắn camera: lăn chuột lùi camera chạm tường thì tự kéo vào, không lọt ra ngoài thấy cả hộp phòng
@@ -153,24 +155,29 @@ export function RoomShell({
   sideWall = "#f1ece4",
 }: {
   code: string;
-  npc: string;
+  npc?: string;
   counterLabel: string;
   backWall: string;
   sideWall?: string;
 }) {
   const def = INTERIORS[code]!;
   const { w, d, counter, door } = def;
+  const shop = def.kind === "npc_shop" ? def : undefined;
+  const market = shop?.service === POI_SERVICE.MARKET;
+  const wallHeight = market ? MARKET_WALL_H : shop ? SHOP_WALL_H : WALL_H;
+  const doorHalfWidth = market ? 2.6 : 1.6;
+  const doorFrameWidth = 2 * doorHalfWidth + 0.16;
   return (
     <>
       {/* tường: cuối phòng theo màu riêng, hai bên ốp gỗ chân + sơn */}
-      <mesh position={[w / 2, WALL_H / 2, -0.1]} userData={BLOCK}>
-        <boxGeometry args={[w, WALL_H, 0.2]} />
+      <mesh position={[w / 2, wallHeight / 2, -0.1]} userData={BLOCK}>
+        <boxGeometry args={[w, wallHeight, 0.2]} />
         <meshStandardMaterial color={backWall} roughness={0.6} />
       </mesh>
       {[-0.1, w + 0.1].map((x) => (
         <group key={x}>
-          <mesh position={[x, WALL_H / 2, d / 2]} userData={BLOCK}>
-            <boxGeometry args={[0.2, WALL_H, d]} />
+          <mesh position={[x, wallHeight / 2, d / 2]} userData={BLOCK}>
+            <boxGeometry args={[0.2, wallHeight, d]} />
             <meshStandardMaterial color={sideWall} />
           </mesh>
           <mesh position={[x + (x < 0 ? 0.12 : -0.12), 0.7, d / 2]}>
@@ -181,20 +188,20 @@ export function RoomShell({
       ))}
       {/* mặt tiền kính, chừa cửa giữa */}
       {[
-        [(door.x - 1.6) / 2, door.x - 1.6],
-        [(w + door.x + 1.6) / 2, w - door.x - 1.6],
+        [(door.x - doorHalfWidth) / 2, door.x - doorHalfWidth],
+        [(w + door.x + doorHalfWidth) / 2, w - door.x - doorHalfWidth],
       ].map(([cx, len]) => (
-        <mesh key={cx} position={[cx!, WALL_H / 2, d + 0.05]} userData={BLOCK}>
-          <boxGeometry args={[len!, WALL_H, 0.08]} />
+        <mesh key={cx} position={[cx!, wallHeight / 2, d + 0.05]} userData={BLOCK}>
+          <boxGeometry args={[len!, wallHeight, 0.08]} />
           <meshStandardMaterial color="#a9cde0" transparent opacity={0.22} roughness={0.05} />
         </mesh>
       ))}
       {/* trần + dải đèn mỗi ~7 m (chỉ thấy từ dưới) */}
-      <mesh position={[w / 2, WALL_H + 0.1, d / 2]} userData={BLOCK}>
+      <mesh position={[w / 2, wallHeight + 0.1, d / 2]} userData={BLOCK}>
         <boxGeometry args={[w, 0.2, d]} />
         <meshStandardMaterial color="#4c4140" roughness={0.76} {...CEIL} />
       </mesh>
-      {[0.22, 0.78].flatMap((side) => [0.22, 0.68].map((depth) => (
+      {!shop && [0.22, 0.78].flatMap((side) => [0.22, 0.68].map((depth) => (
         <group key={`${side}:${depth}`} position={[w * side, WALL_H, d * depth]}>
           <mesh position-y={-0.06}>
             <boxGeometry args={[0.42, 0.12, 7]} />
@@ -208,8 +215,8 @@ export function RoomShell({
         </group>
       )))}
       {/* cảnh phố đêm sau mặt kính (thay nền trời đen) */}
-      <mesh position={[w / 2, WALL_H / 2, d + 3]}>
-        <planeGeometry args={[w + 10, WALL_H + 4]} />
+      <mesh position={[w / 2, wallHeight / 2, d + 3]}>
+        <planeGeometry args={[w + 10, wallHeight + 4]} />
         <meshBasicMaterial color="#2b3a4c" toneMapped={false} />
       </mesh>
       <mesh position={[w / 2, 0.5, d + 2.9]}>
@@ -217,29 +224,29 @@ export function RoomShell({
         <meshBasicMaterial color="#4b5563" toneMapped={false} />
       </mesh>
       {/* khung nhôm mặt kính mỗi 4 m */}
-      {Array.from({ length: Math.floor(w / 4) + 1 }, (_, i) => i * 4).filter((x) => Math.abs(x - door.x) > 2.2).map((x) => (
-        <mesh key={x} position={[x, WALL_H / 2, d + 0.05]}>
-          <boxGeometry args={[0.12, WALL_H, 0.14]} />
+      {Array.from({ length: Math.floor(w / 4) + 1 }, (_, i) => i * 4).filter((x) => Math.abs(x - door.x) > doorHalfWidth + 0.6).map((x) => (
+        <mesh key={x} position={[x, wallHeight / 2, d + 0.05]}>
+          <boxGeometry args={[0.12, wallHeight, 0.14]} />
           <meshStandardMaterial color="#2b2e33" metalness={0.6} roughness={0.4} />
         </mesh>
       ))}
       {/* cửa kính đôi: khung nhôm, 2 cánh kính, tay nắm, biển LỐI RA */}
       <group position={[door.x, 0, d + 0.05]}>
-        {[-1.6, 1.6].map((x) => (
+        {[-doorHalfWidth, doorHalfWidth].map((x) => (
           <mesh key={x} position={[x, 1.6, 0]}>
             <boxGeometry args={[0.16, 3.2, 0.2]} />
             <meshStandardMaterial color="#2b2e33" metalness={0.6} roughness={0.4} />
           </mesh>
         ))}
         <mesh position={[0, 3.25, 0]}>
-          <boxGeometry args={[3.36, 0.16, 0.2]} />
+          <boxGeometry args={[doorFrameWidth, 0.16, 0.2]} />
           <meshStandardMaterial color="#2b2e33" metalness={0.6} roughness={0.4} />
         </mesh>
-        <mesh position={[0, (3.33 + WALL_H) / 2, 0]} userData={BLOCK}>
-          <boxGeometry args={[3.36, WALL_H - 3.33, 0.08]} />
+        <mesh position={[0, (3.33 + wallHeight) / 2, 0]} userData={BLOCK}>
+          <boxGeometry args={[doorFrameWidth, wallHeight - 3.33, 0.08]} />
           <meshStandardMaterial color="#a9cde0" transparent opacity={0.22} roughness={0.05} />
         </mesh>
-        {[-0.78, 0.78].map((x) => (
+        {!market && [-0.78, 0.78].map((x) => (
           <group key={x} position={[x, 1.6, 0]}>
             <mesh userData={BLOCK}>
               <boxGeometry args={[1.5, 3.1, 0.05]} />
@@ -255,23 +262,23 @@ export function RoomShell({
       <ZoneSign name="Lối ra" x={door.x} y={d - 0.15} h={3.75} size={1.6} />
       {/* thảm đỏ cửa */}
       <mesh rotation-x={-Math.PI / 2} position={[door.x, 0.01, d - 0.8]}>
-        <planeGeometry args={[3, 1.6]} />
+        <planeGeometry args={[market ? 4.9 : 3, 1.6]} />
         <meshStandardMaterial color="#4e222b" roughness={0.95} />
       </mesh>
       {/* lễ tân: quầy gỗ + NPC đứng sau quầy */}
       <mesh position={[counter.x, 0.55, counter.y]} castShadow>
-        <boxGeometry args={[5, 1.1, 1.2]} />
+        <boxGeometry args={[shop?.desk.w ?? 5, 1.1, shop?.desk.h ?? 1.2]} />
         <meshStandardMaterial color="#683e30" roughness={0.55} />
       </mesh>
       <mesh position={[counter.x, 1.12, counter.y]}>
-        <boxGeometry args={[5.1, 0.05, 1.3]} />
+        <boxGeometry args={[shop?.desk.w ?? 5.1, 0.05, shop?.desk.h ?? 1.3]} />
         <meshStandardMaterial color="#e9e2d6" roughness={0.2} />
       </mesh>
-      <Suspense fallback={null}>
+      {npc && <Suspense fallback={null}>
         <group position={[counter.x, 0, counter.y - 1.3]}>
           <NpcModel code={npc} />
         </group>
-      </Suspense>
+      </Suspense>}
       <ZoneSign name={counterLabel} x={counter.x} y={counter.y - 1.6} h={2.6} size={2.6} />
     </>
   );

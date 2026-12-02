@@ -2,6 +2,7 @@
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
+import { NpcShopRoom } from "./interior/NpcShopRoom";
 import { DecorLayer } from "./decor";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel } from "./kennel";
@@ -57,6 +58,7 @@ import { ContactShadows } from "./ContactShadows";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
+const SCENE_COMPILE_WAIT_MS = 2500;
 
 function savedQuality(preferred: Quality): Quality {
   try {
@@ -154,9 +156,10 @@ function Report({
   useEffect(() => {
     if (!assetsReady) return;
     let cancelled = false;
-    let safety: ReturnType<typeof setTimeout> | undefined;
+    let warming = false;
     const finish = () => {
       if (cancelled) return;
+      warming = true;
       waitFrames.current = 0;
       finishWarmup.current = null;
       clearTimeout(safety);
@@ -166,19 +169,24 @@ function Report({
       }
       onWarmed(warmupKey);
     };
+    const warmFrames = () => {
+      if (cancelled || warming) return;
+      warming = true;
+      waitFrames.current = 4;
+      finishWarmup.current = finish;
+    };
+    // Driver shader compilation is best effort. Keep the frame gate even if it takes longer.
+    const safety = setTimeout(() => {
+      if (pausedRef.current) finish();
+      else warmFrames();
+    }, SCENE_COMPILE_WAIT_MS);
     const run = async () => {
       try {
         if (typeof gl.compileAsync === "function") await gl.compileAsync(scene, camera);
       } catch {
         // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
       }
-      if (cancelled) return;
-      waitFrames.current = 4;
-      finishWarmup.current = finish;
-      // Minigame có thể tạm dừng vòng render của cảnh nền.
-      safety = setTimeout(() => {
-        if (pausedRef.current) finish();
-      }, 2500);
+      warmFrames();
     };
     void run();
     return () => {
@@ -445,17 +453,18 @@ export const GameCanvas = memo(function GameCanvas({
   );
   const [rendered, setRendered] = useState(() => ({ scene: nextScene, key: 0 }));
   const { place, interior, room: interiorRoom, quality } = rendered.scene;
-  const gameHall = place === "interior" && !!interior && INTERIORS[interior]?.kind === "game_hall";
+  const interiorDef = place === "interior" && interior ? INTERIORS[interior] : undefined;
+  const gameHall = interiorDef?.kind === "game_hall";
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
-  const [readyLandmarkKey, setReadyLandmarkKey] = useState<number>();
+  const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
   const [readyHallKey, setReadyHallKey] = useState<number>();
   const [warmedKey, setWarmedKey] = useState<number>();
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
-  const onLandmarkModelsReady = useCallback(() => setReadyLandmarkKey(rendered.key), [rendered.key]);
+  const onCityGeometryReady = useCallback(() => setReadyGeometryKey(rendered.key), [rendered.key]);
   const onHallReady = useCallback(() => setReadyHallKey(rendered.key), [rendered.key]);
   const assetsReady = avatarKey === readyAvatarKey &&
-    (place !== "city" || readyLandmarkKey === rendered.key) &&
+    (place !== "city" || readyGeometryKey === rendered.key) &&
     (!gameHall || readyHallKey === rendered.key);
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
@@ -568,7 +577,7 @@ export const GameCanvas = memo(function GameCanvas({
       {place !== "interior" && (
         <>
           <color attach="background" args={[L.fog]} />
-          <fog attach="fog" args={[L.fog, place === "city" ? 110 : 65, place === "city" ? 380 : 280]} />
+          <fog attach="fog" args={[L.fog, place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65, place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280]} />
           <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
           {outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
           <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
@@ -581,6 +590,8 @@ export const GameCanvas = memo(function GameCanvas({
             <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} />
           ) : gameHall ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
+          ) : interiorDef?.kind === "npc_shop" ? (
+            <NpcShopRoom bridge={bridge} code={interior} def={interiorDef} lowQuality={quality === "Thấp"} />
           ) : (
             <Showroom bridge={bridge} code={interior} />
           )}
@@ -607,7 +618,7 @@ export const GameCanvas = memo(function GameCanvas({
             landmarkRange={Q.landmarkRange}
             landmarkShadow={Q.landmarkShadow}
             streamLandmarks={warmedKey === rendered.key}
-            onLandmarkModelsReady={onLandmarkModelsReady}
+            onGeometryReady={onCityGeometryReady}
           />
           <JobMarkers />
           <MPlayer

@@ -10,7 +10,6 @@ import {
   HANOI_MAP,
   HANOI_SERVICES,
   HANOI_SURFACE,
-  SALON_LOT_ID,
   SERVICE_BUILDINGS,
   SIDEWALK_WIDTH,
   THAP_BUT,
@@ -186,7 +185,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
   // Dịch vụ không có công trình riêng chiếm căn nhà mặt phố gần nhất: biển hiệu lớn trên mặt tiền tầng 1
   const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
   // công trình GLB / img2threejs riêng tự mang biển hiệu 3D nên không gắn thêm biển trùng lên mặt tiền
-  const SKIP = new Set<string>(["tiem_tien_loi", "cho_troi", "tra_da_ba_tu", "quan_an_vat", "tiem_may", "nha_van_hoa", "van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  const SKIP = new Set<string>(["van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
   for (const svc of HANOI_SERVICES) {
     if (SKIP.has(svc.code)) continue;
     const name = svc.name.toUpperCase();
@@ -196,9 +195,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     }
     let best: { d: number; h: (typeof HANOI_MAP.buildings)[number] } | null = null;
     for (const h of map.buildings) {
-      // nhà ống dựng riêng không mang biển, trừ căn tiệm gội của chính POI này
-      const ownSalon = svc.code === "tiem_goi_dau" && h.id === SALON_LOT_ID;
-      if (h.front === undefined || (isNhaOngLot(h) && !ownSalon) || (svc.code === "tiem_goi_dau" && !ownSalon)) continue;
+      if (h.front === undefined || isNhaOngLot(h)) continue;
       const a = h.outline[h.front]!,
         b = h.outline[h.front + 1]!;
       const d = Math.hypot((a.x + b.x) / 2 - svc.x, (a.y + b.y) / 2 - svc.y);
@@ -216,23 +213,18 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
     // pháp tuyến ngoài (ra phố), biển nổi 0,3 m trước mặt tiền ở tầng 1
     const nx = uy,
       ny = -ux;
-    // tiệm gội: chữ nằm trên tấm biển trống của kiosk img2threejs (tâm 3,12 m, mặt biển nhô 0,14 m, rộng 1,9 m × hệ số co lô)
     signed.add(best.h.id);
-    const kiosk = svc.code === "tiem_goi_dau" && best.h.id === SALON_LOT_ID;
-    const out_ = kiosk ? 0.17 : 0.3;
     out.push({
       text: name,
-      x: (a.x + b.x) / 2 + nx * out_,
-      z: (a.y + b.y) / 2 + ny * out_,
-      y: kiosk ? HANOI_SURFACE.sidewalk + 3.12 : 3.35,
+      x: (a.x + b.x) / 2 + nx * 0.3,
+      z: (a.y + b.y) / 2 + ny * 0.3,
+      y: 3.35,
       yaw: Math.atan2(nx, ny),
-      w: kiosk ? (1.86 * len) / 4 : Math.min(len - 0.3, 4.6),
-      h: kiosk ? 0.46 : 0.95,
+      w: Math.min(len - 0.3, 4.6),
+      h: 0.95,
       plaque: false,
       shop: true,
     });
-    if (svc.code === "van_phong_phuong")
-      out.push({ text: "", x: (a.x + b.x) / 2 + nx * 1.2 + ux * (len / 2 - 0.4), z: (a.y + b.y) / 2 + ny * 1.2 + uy * (len / 2 - 0.4), y: 0, yaw: Math.atan2(nx, ny), w: 0, h: 0, plaque: false });
   }
   // biển tiệm theo khu (district-signs.ts): tên đúng nghề từng phố, biển dọc/ngang chồng nhau ở phố cổ, gọn ở phố Pháp
   for (const d of planDistrictSigns(map))

@@ -2,7 +2,8 @@
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
-import type { Point, Rect } from "./world";
+import type { PetSpecies } from "./pets";
+import { NPCS, POIS, POI_SERVICE, type Point, type Rect } from "./world";
 
 export interface InteriorSlot {
   /** Mã mẫu xe (VEHICLES). */
@@ -97,7 +98,136 @@ interface StreetDistrictDef extends InteriorBase {
   kind: "street_district";
 }
 
-export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef;
+export const NPC_SHOP_FIXTURE = {
+  PET_PLAYGROUND: "pet_playground",
+  EXAM_TABLE: "exam_table",
+  PET_FOOD: "pet_food",
+  MANNEQUINS: "mannequins",
+  FABRIC: "fabric",
+  FITTING_MIRROR: "fitting_mirror",
+  STYLING_STATION: "styling_station",
+  WASH_STATION: "wash_station",
+  COSMETICS: "cosmetics",
+  SOFA: "sofa",
+  MARKET_STALL: "market_stall",
+} as const;
+
+export const MARKET_STOCK = {
+  PRODUCE: "produce",
+  FABRIC: "fabric",
+  POTTERY: "pottery",
+  BASKETS: "baskets",
+} as const;
+
+export interface NpcShopFixture extends Rect {
+  kind: (typeof NPC_SHOP_FIXTURE)[keyof typeof NPC_SHOP_FIXTURE];
+  stock?: (typeof MARKET_STOCK)[keyof typeof MARKET_STOCK];
+}
+
+interface NpcShopLayout {
+  w: number;
+  d: number;
+  desk: Rect;
+  fixtures: NpcShopFixture[];
+  loadingBg?: string;
+  pets?: readonly PetSpecies[];
+  counterLabel?: string;
+}
+
+type ShopService = typeof POI_SERVICE.VET | typeof POI_SERVICE.TAILOR | typeof POI_SERVICE.SALON | typeof POI_SERVICE.MARKET;
+
+export interface NpcShopDef extends InteriorBase, NpcShopLayout {
+  kind: "npc_shop";
+  service: ShopService;
+  npc?: string;
+  counterLabel: string;
+}
+
+export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef | NpcShopDef;
+
+function npcShop(service: ShopService, layout: NpcShopLayout): NpcShopDef {
+  const poi = POIS.find((p) => p.services?.includes(service));
+  if (!poi) throw new Error(`Missing POI for interior service: ${service}`);
+  const { w, d, desk, fixtures } = layout;
+  const market = service === POI_SERVICE.MARKET;
+  return {
+    ...layout,
+    kind: "npc_shop",
+    service,
+    poi: poi.code,
+    name: poi.name,
+    npc: poi.npc,
+    counterLabel: layout.counterLabel ?? NPCS.find((npc) => npc.code === poi.npc)?.name ?? "Lễ tân",
+    spawn: { x: w / 2, y: d - (market ? 2.9 : 1.8) },
+    door: { x: w / 2, y: d - 0.5, r: market ? 2.15 : 1.1 },
+    counter: { x: desk.x + desk.w / 2, y: desk.y + desk.h / 2 },
+    zones: [],
+    solids: [desk, ...fixtures],
+  };
+}
+
+const VET_ROOM = npcShop(POI_SERVICE.VET, {
+  loadingBg: "/images/vet-clinic-loading-bg.webp",
+  w: 20,
+  d: 16,
+  desk: { x: 1.6, y: 10.9, w: 4.2, h: 1.2 },
+  pets: ["shiba", "tabby_cat", "corgi", "white_rabbit"],
+  fixtures: [
+    { kind: NPC_SHOP_FIXTURE.PET_PLAYGROUND, x: 9, y: 2, w: 8.8, h: 4.8 },
+    { kind: NPC_SHOP_FIXTURE.EXAM_TABLE, x: 2.2, y: 4.1, w: 2.8, h: 1.5 },
+    { kind: NPC_SHOP_FIXTURE.PET_FOOD, x: 1.4, y: 0.4, w: 4.6, h: 0.9 },
+    { kind: NPC_SHOP_FIXTURE.SOFA, x: 15, y: 12, w: 3.6, h: 1.15 },
+  ],
+});
+
+const TAILOR_ROOM = npcShop(POI_SERVICE.TAILOR, {
+  loadingBg: "/images/tailor-shop-loading-bg.webp",
+  w: 18,
+  d: 14,
+  desk: { x: 1.5, y: 8.9, w: 4, h: 1.2 },
+  fixtures: [
+    { kind: NPC_SHOP_FIXTURE.MANNEQUINS, x: 7.4, y: 2.2, w: 5.6, h: 2.8 },
+    { kind: NPC_SHOP_FIXTURE.FABRIC, x: 1.4, y: 0.4, w: 4.5, h: 0.9 },
+    { kind: NPC_SHOP_FIXTURE.FITTING_MIRROR, x: 14.6, y: 1.7, w: 2.3, h: 0.65 },
+    { kind: NPC_SHOP_FIXTURE.SOFA, x: 13.4, y: 10.5, w: 3.5, h: 1.15 },
+  ],
+});
+
+const SALON_ROOM = npcShop(POI_SERVICE.SALON, {
+  loadingBg: "/images/hair-salon-loading-bg.webp",
+  w: 16,
+  d: 12,
+  desk: { x: 1.4, y: 7.2, w: 3.6, h: 1.2 },
+  counterLabel: "Chị Ngân",
+  fixtures: [
+    ...[1.4, 4, 6.6].map((x): NpcShopFixture => (
+      { kind: NPC_SHOP_FIXTURE.STYLING_STATION, x, y: 1.1, w: 1.95, h: 2.25 }
+    )),
+    ...[10.2, 12.8].map((x): NpcShopFixture => (
+      { kind: NPC_SHOP_FIXTURE.WASH_STATION, x, y: 2.7, w: 1.75, h: 2.55 }
+    )),
+    { kind: NPC_SHOP_FIXTURE.COSMETICS, x: 10, y: 0.4, w: 4.5, h: 0.9 },
+    { kind: NPC_SHOP_FIXTURE.SOFA, x: 11.3, y: 8.8, w: 3.5, h: 1.15 },
+  ],
+});
+
+const MARKET_ROOM = npcShop(POI_SERVICE.MARKET, {
+  loadingBg: "/images/flea-market-loading-bg.webp",
+  w: 24,
+  d: 21,
+  desk: { x: 3.9, y: 17.5, w: 4.8, h: 1.2 },
+  fixtures: [4.2, 15].flatMap((x) =>
+    [MARKET_STOCK.PRODUCE, MARKET_STOCK.FABRIC, MARKET_STOCK.POTTERY, MARKET_STOCK.BASKETS]
+      .map((stock, row) => ({
+        kind: NPC_SHOP_FIXTURE.MARKET_STALL,
+        stock,
+        x,
+        y: 2 + row * 3.75,
+        w: 4.8,
+        h: 2.6,
+      })),
+  ),
+});
 
 // Bục xe đặt chéo nên chắn hình vuông; bục tròn Huyền thoại có dây chắn rộng hơn
 const POD = 5;
@@ -232,6 +362,10 @@ export const INTERIORS: Record<string, InteriorDef> = {
       { x: 30, y: 26.5, w: 3.6, h: 1 },
     ],
   },
+  [VET_ROOM.poi]: VET_ROOM,
+  [TAILOR_ROOM.poi]: TAILOR_ROOM,
+  [SALON_ROOM.poi]: SALON_ROOM,
+  [MARKET_ROOM.poi]: MARKET_ROOM,
 };
 
 // Tầng 1 giữ mã "in:<mã>" như cũ; tầng n ≥ 2 là "in:<mã>#n"

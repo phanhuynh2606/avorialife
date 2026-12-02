@@ -6,7 +6,6 @@ import * as THREE from "three/webgpu";
 import { HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame } from "@avoria/game-config";
 import { buildI2tGeometry, partMatrix, type I2tPart } from "./i2t-parts";
 import { createFoliageMaterial, foliageBuilder } from "./nha-ong";
-import { TIEM_XE_DAP_PARTS } from "./tiem-xe-dap.generated";
 import { SHOWROOM_OTO_PARTS } from "./showroom-oto.generated";
 import { ShowroomFacade } from "./ShowroomFacade";
 
@@ -17,7 +16,6 @@ const SCALE: Partial<Record<string, readonly [number, number, number]>> = { show
 const SINK: Partial<Record<string, number>> = { showroom_oto: 0.2 };
 
 const PARTS: Partial<Record<string, readonly I2tPart[]>> = {
-  tiem_xe_dap: TIEM_XE_DAP_PARTS,
   showroom_oto: SHOWROOM_OTO_PARTS,
 };
 // lá/hoa thành thẻ lá; đĩa nước + lá súng chỉ dùng cho ảnh kiểm (trong game đứng trên hồ thật)
