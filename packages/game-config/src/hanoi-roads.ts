@@ -1,14 +1,27 @@
 import type { HanoiMap } from "./hanoi-map";
 
-export const HANOI_ONEWAY_KEEP: ReadonlySet<string> = new Set([
+export const HANOI_LAKESIDE_STREETS: ReadonlySet<string> = new Set([
   "Phố Đinh Tiên Hoàng",
   "Phố Lê Thái Tổ",
 ]);
 
-export function hanoiOneway({ kind, name, oneway }: HanoiMap["roads"][number]) {
-  return name && HANOI_ONEWAY_KEEP.has(name) && !isPedestrianPath(kind)
-    ? oneway ?? 0
-    : 0;
+// Each branch starts with its main parallel stretch, followed by its approaches.
+export const HANOI_DIVIDED_ROADS = [
+  { forward: [674, 707, 691], reverse: [677, 708, 709] }, // Lê Thái Tổ
+  { forward: [685, 688, 689], reverse: [676, 704, 683] }, // Đinh Tiên Hoàng
+] as const;
+const dividedDirections = new Map<number, 1 | -1>();
+for (const { forward, reverse } of HANOI_DIVIDED_ROADS) {
+  for (const id of forward) dividedDirections.set(id, 1);
+  for (const id of reverse) dividedDirections.set(id, -1);
+}
+
+export function hanoiOneway({ id, kind }: HanoiMap["roads"][number]) {
+  return isPedestrianPath(kind) ? 0 : dividedDirections.get(id) ?? 0;
+}
+
+export function hanoiCarriagewayWidth(road: HanoiMap["roads"][number]) {
+  return hanoiOneway(road) ? 8 : roadWidth(road.kind);
 }
 
 export function isHanoiAlley(kind: string) {

@@ -11,7 +11,7 @@ import { useGLTF } from "@react-three/drei";
 import { attachKtx2 } from "../gltf-ktx2";
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
-import { CITY_PROPS } from "./city-prop-placements";
+import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 
 interface LandmarkProps {
   name: keyof typeof HANOI_MODELS;
@@ -181,34 +181,6 @@ const WALKUP_HIDE = [
   "drop-ladder-iron",
 ] as const;
 
-// Vị trí đã kiểm chứng hình học trên HANOI_MAP: không đè nhà OSM, không lấn lòng đường/mặt hồ, chừa sạch NPC & lối đi.
-const POLYFORK_MOPEDS: readonly PolyforkPose[] = [
-  [-114, HANOI_SURFACE.sidewalk, 122.4, 1.4],
-  [-74, HANOI_SURFACE.sidewalk, 114.8, -1.6],
-  [268.5, HANOI_SURFACE.sidewalk, 244.5, -0.35],
-  [221, HANOI_SURFACE.sidewalk, 328.5, 1.36],
-  [348, HANOI_SURFACE.sidewalk, 145, -1.4],
-  [-27, HANOI_SURFACE.sidewalk, 349, -0.31],
-];
-
-const POLYFORK_BINS: readonly PolyforkPose[] = [
-  [-107, HANOI_SURFACE.sidewalk, 121.5, 0.2],
-  [-118, HANOI_SURFACE.sidewalk, 123.5, 0.1],
-  [-92, HANOI_SURFACE.sidewalk, 118, 0.2],
-  [48, HANOI_SURFACE.footway, -14, 1.5],
-  [51.5, HANOI_SURFACE.footway, 38, 1.4],
-  [116, HANOI_SURFACE.footway, 246, 0],
-  [192, HANOI_SURFACE.footway, 256, -0.3],
-  [238, HANOI_SURFACE.footway, 168, -1.6],
-];
-
-const POLYFORK_BENCHES: readonly PolyforkPose[] = [
-  [148, HANOI_SURFACE.footway, 252, 0.1],
-  [184, HANOI_SURFACE.footway, 266, -0.25],
-  [388.5, HANOI_SURFACE.greenery, 69.5, 0.25],
-  [388.5, HANOI_SURFACE.greenery, 106.5, -0.25],
-];
-
 // Vòng ngoài Khu 4 & Khu 5 (Tràng Tiền – Lý Thái Tổ – Ngô Quyền – Lê Thạch – Đinh Lễ – Hàng Bài):
 // vẽ bằng InstancedMesh để đường chân trời đầy đặn mà giữ draw calls gọn.
 const POLYFORK_FRENCH_VILLAS: readonly PolyforkPose[] = [
@@ -260,10 +232,6 @@ const PolyforkCityAccents = memo(function PolyforkCityAccents() {
       <InstancedPolyfork
         url={HANOI_MODELS.polyfork_litter_bin}
         instances={POLYFORK_BINS}
-      />
-      <InstancedPolyfork
-        url={HANOI_MODELS.polyfork_promenade_bench}
-        instances={POLYFORK_BENCHES}
       />
       <InstancedPolyfork
         url={HANOI_MODELS.polyfork_french_villa}

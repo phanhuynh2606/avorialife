@@ -3,12 +3,13 @@ import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
-import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, planStreetLife, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { ALLEY_TINT, createDistrictSurfaceTextures, surfaceKindAt } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS, OPEN_SHOP, frontFrame, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceTextures, surfaceUV } from "./hanoi-surfaces";
 import { CHUNK, ChunkedMesh } from "./ChunkedMesh";
-import { merge } from "./geo-utils";
+import { merge, paintGeometry } from "./geo-utils";
+import { buildMedianShrubs } from "./hanoi-median-shrubs";
 import { frontageGeometry } from "./frontage";
 import { WaitingPlots } from "./WaitingPlots";
 import { buildLakeShoreDetails, hanoiLakeGlintsMaterial, hanoiWaterMaterial } from "./lake";
@@ -188,6 +189,8 @@ function asphaltMaterial(maps: ReturnType<typeof surfaceTextures>) {
 }
 
 const GUTTER = { width: 0.8, alpha: 0.3, lift: 0.006 } as const;
+const MEDIAN_CURB_HEIGHT = 0.28;
+const MEDIAN_PLANTER_HEIGHT = 0.12;
 /** Vệt bẩn rãnh thoát nước sát bó vỉa: dải đen mờ dần vào lòng đường, chừa trống quanh giao lộ. */
 function gutterGeometry(roads: HanoiMap["roads"]) {
   const vehicle = roads.filter((r) => !isPedestrianPath(r.kind) && r.line.length > 1);
@@ -245,7 +248,12 @@ export function cityStreets(map: HanoiMap) {
   let s = streetCache.get(map);
   if (!s) {
     const ramps = HANOI_GATES.map((g) => streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2));
-    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps)));
+    const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
+    const maintenanceGaps = festiveLamps.map(({ x, z, yaw }) => {
+      const dx = Math.sin(yaw) * 0.65, dy = Math.cos(yaw) * 0.65;
+      return streetStrip({ x: x - dx, y: z - dy }, { x: x + dx, y: z + dy }, 3.2);
+    });
+    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps, maintenanceGaps)));
   }
   return s;
 }
@@ -383,19 +391,24 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     HANOI_GATES.map((g) => gateCourt(g).outline.slice(0, -1)),
     HANOI_SURFACE.court + 0.002,
   );
-  const curbMesh = merge(
-    streets.curbs.map((outline) =>
-      new THREE.ExtrudeGeometry(
-        polygon({ id: 0, outline: [...outline, outline[0]!] }),
-        {
-          depth: HANOI_SURFACE.sidewalk - HANOI_SURFACE.road,
-          bevelEnabled: false,
-        },
-      )
-        .rotateX(-Math.PI / 2)
-        .translate(0, HANOI_SURFACE.road, 0),
+  const raisedStrip = (outline: Point[], depth: number, base: number) =>
+    new THREE.ExtrudeGeometry(
+      polygon({ id: 0, outline: [...outline, outline[0]!] }),
+      { depth, bevelEnabled: false },
+    ).rotateX(-Math.PI / 2).translate(0, base, 0);
+  const curbMesh = merge(streets.curbs.map((ring) =>
+    raisedStrip(ring, HANOI_SURFACE.sidewalk - HANOI_SURFACE.road, HANOI_SURFACE.road),
+  ));
+  const medianMesh = merge(streets.medianCurbPaint.map(({ outline, red }) =>
+    paintGeometry(raisedStrip(outline, MEDIAN_CURB_HEIGHT, HANOI_SURFACE.road),
+      red ? "#b7302c" : "#eee8d9"),
+  ));
+  const medianHedges = merge([
+    ...streets.medianHedges.map((ring) =>
+      paintGeometry(raisedStrip(ring, MEDIAN_PLANTER_HEIGHT, HANOI_SURFACE.sidewalk), "#9d9681"),
     ),
-  );
+    ...buildMedianShrubs(streets.medianHedges, HANOI_SURFACE.sidewalk + MEDIAN_PLANTER_HEIGHT),
+  ]);
   const embankment: number[] = [];
   for (const water of map.water) {
     for (const ring of [water.outline, ...(water.holes ?? [])]) {
@@ -503,6 +516,8 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     footpaths: footpathMesh,
     alleys: alleyMesh,
     curbs: curbMesh,
+    medianCurbs: medianMesh,
+    medianHedges,
     courts: courtsMesh,
     pavedCourts: map.pavedCourts?.length
       ? new THREE.ShapeGeometry(map.pavedCourts.map((area, id) => polygon({ ...area, id })))
@@ -678,6 +693,16 @@ export const HanoiGeometry = memo(function HanoiGeometry({
         <CurbMesh name="curbs" geometry={meshes.curbs} receiveShadow>
           <meshStandardMaterial color="#a7a69b" roughness={0.95} />
         </CurbMesh>
+      )}
+      {meshes.medianCurbs && (
+        <CurbMesh name="median curbs" geometry={meshes.medianCurbs} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.95} />
+        </CurbMesh>
+      )}
+      {meshes.medianHedges && (
+        <mesh name="median hedges" geometry={meshes.medianHedges} receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.94} />
+        </mesh>
       )}
       {meshes.sidewalksBy.map(({ finish, geometry }) => (
         <mesh key={finish} geometry={geometry} receiveShadow>

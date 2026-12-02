@@ -3,6 +3,7 @@
 import * as THREE from "three/webgpu";
 import { HANOI_LANDMARK_POSE, HANOI_PARK_LANDMARKS } from "@avoria/game-config";
 import { kit, spread, type Kit } from "./landmark-kit";
+import { DONG_KINH_SQUARE } from "./city-prop-placements";
 
 const STONE = "#9c978c",
   GRANITE = "#77736b",
@@ -52,7 +53,7 @@ function blockFacade(k: Kit, w: number, d: number, floors: number, fh: number, w
   return 0.6 + h;
 }
 
-/** Quảng trường Đông Kinh Nghĩa Thục: đĩa đá hoa văn, đài phun nước 3 tầng, ghế đá vòng cung. */
+/** Quảng trường Đông Kinh Nghĩa Thục: đĩa đá hoa văn và đài phun nước 3 tầng. */
 export function buildDongKinhNghiaThuc() {
   const k = kit();
   k.add(new THREE.CylinderGeometry(13, 13, 0.04, 40).translate(0, 0.02, 0), "#b3aca0");
@@ -68,12 +69,6 @@ export function buildDongKinhNghiaThuc() {
   k.cyl(1.2, 0.8, 0.3, 16, 0, 3.8, 0, STONE);
   k.cyl(1.1, 1.1, 0.04, 16, 0, 4.08, 0, "#5fd0c8");
   k.cyl(0.04, 0.14, 1.6, 8, 0, 4.1, 0, "#bfe9ea");
-  // ghế đá vòng cung quanh viền
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    k.add(new THREE.CylinderGeometry(10.6, 10.6, 0.45, 12, 1, true, a - 0.35, 0.7).translate(0, 0.27, 0), STONE);
-    k.add(new THREE.RingGeometry(10.2, 11, 12, 1, a - 0.35, 0.7).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.5, 0), "#a39d91");
-  }
   return k.done();
 }
 
@@ -357,7 +352,7 @@ export type ExtraLandmark = {
 };
 
 export const EXTRA_LANDMARKS: readonly ExtraLandmark[] = [
-  { id: "dong_kinh_nghia_thuc", name: "Quảng trường Đông Kinh Nghĩa Thục", x: 61.5, y: -426.1, rotY: 0, surface: "ground", build: buildDongKinhNghiaThuc },
+  { id: "dong_kinh_nghia_thuc", name: "Quảng trường Đông Kinh Nghĩa Thục", ...DONG_KINH_SQUARE, rotY: 0, surface: "ground", build: buildDongKinhNghiaThuc },
   { id: "cam_tu_quan", name: "Tượng đài Cảm Tử Quân", ...HANOI_PARK_LANDMARKS.cam_tu_quan, surface: "greenery", build: buildCamTuQuan, sign: { dx: 0, dz: 4.2, yaw: 0 } },
   { id: "den_ba_kieu", name: "Đền Bà Kiệu", ...HANOI_LANDMARK_POSE.denBaKieu, surface: "ground", build: buildDenBaKieu, sign: { dx: 0, dz: 7.4, yaw: 0 } },
   { id: "dai_vua_le", name: "Đài tưởng niệm Vua Lê Thái Tổ", ...HANOI_PARK_LANDMARKS.dai_vua_le, surface: "greenery", build: buildDaiVuaLe, sign: { dx: 0, dz: 7.7, yaw: 0 } },

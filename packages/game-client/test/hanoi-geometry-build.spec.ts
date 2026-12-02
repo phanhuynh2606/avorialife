@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { HANOI_MAP } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE } from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
 import { facadeIsExposed, hasSimpleFacade, houseHash, indexFacadeNeighbors, planHouseStyles, proceduralBuildings } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
@@ -17,6 +17,11 @@ it("không dựng khối nhà thô đè lên Tượng đài Cảm Tử Quân", (
 it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
   const m = buildHanoiMeshes(HANOI_MAP);
   expect(m.buildings.getAttribute("position").count).toBeGreaterThan(0);
+  expect(m.medianCurbs).not.toBeNull();
+  m.medianCurbs!.computeBoundingBox();
+  expect(m.medianCurbs!.boundingBox!.min.y).toBeCloseTo(HANOI_SURFACE.road);
+  expect(m.medianCurbs!.boundingBox!.max.y - HANOI_SURFACE.road).toBeGreaterThanOrEqual(0.27);
+  expect(m.medianCurbs!.boundingBox!.max.y - HANOI_SURFACE.sidewalk).toBeGreaterThanOrEqual(0.09);
   if (process.env.HANOI_MESH_STATS) {
     const triangles = (geometry: NonNullable<typeof m.buildings>) =>
       (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;

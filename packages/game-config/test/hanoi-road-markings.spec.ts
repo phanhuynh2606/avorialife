@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   HANOI_MAP,
+  HANOI_DIVIDED_ROADS,
   ROAD_MARKING,
   planRoadMarkings,
   type HanoiPoint,
@@ -84,20 +85,27 @@ describe("Vạch kẻ đường Hà Nội", () => {
   });
 
   it.each([1, -1] as const)(
-    "mỗi làn một mũi tên trước/sau giao lộ và thêm một bộ giữa đoạn dài, chiều %s",
+    "repeats arrows in both lanes along a one-way street, direction %s",
     (way) => {
+      const { forward, reverse } = HANOI_DIVIDED_ROADS[1];
+      const ids = way === 1 ? forward : reverse;
       const main = [
-        street(1, -90, 0, way),
-        street(2, 0, 65, way),
-        street(3, 65, 145, way),
-        street(4, 145, 210, way),
+        street(ids[0], -90, 0),
+        street(ids[1], 0, 145),
+        street(ids[2], 145, 210),
       ];
       const marks = planRoadMarkings([...main, branch(5, 0), branch(6, 145)]);
-      expect(horizontalArrows(marks.dashes)).toEqual(
-        [-13.5, 13.5, 72.5, 131.5, 158.5].flatMap((x) =>
-          [-2.5, 2.5].map((y) => ({ x, y, direction: way })),
-        ),
+      const arrows = horizontalArrows(marks.dashes);
+      expect(arrows.length).toBeGreaterThan(16);
+      expect(arrows.every(({ direction }) => direction === way)).toBe(true);
+      expect(arrows.filter(({ y }) => y === -2).map(({ x }) => x)).toEqual(
+        arrows.filter(({ y }) => y === 2).map(({ x }) => x),
       );
+      expect(
+        arrows.every(
+          ({ x }) => Math.min(Math.abs(x), Math.abs(x - 145)) > 12.4,
+        ),
+      ).toBe(true);
       expect(marks.yellow.every((ring) => ring.every((p) => p.y > 0))).toBe(
         true,
       );
@@ -105,10 +113,9 @@ describe("Vạch kẻ đường Hà Nội", () => {
     },
   );
 
-  it("đặt đúng một cặp mũi tên ngược chiều trên mỗi nhánh phố đã chuyển hai chiều", () => {
+  it("repeats opposing arrows on the right-hand lanes of junction approaches and open streets", () => {
     const main = {
       ...street(1, -90, 90, 1),
-      name: "Phố Ngô Quyền",
       line: [
         { x: -90, y: 0 },
         { x: 0, y: 0 },
@@ -116,8 +123,12 @@ describe("Vạch kẻ đường Hà Nội", () => {
       ],
     };
     const marks = planRoadMarkings([main, branch(2, 0)]);
-    expect(horizontalArrows(marks.dashes)).toEqual(
-      [-13.5, 13.5].flatMap((x) => [
+    const arrows = horizontalArrows(marks.dashes);
+    const stations = arrows.filter(({ y }) => y === 2.5).map(({ x }) => x);
+    expect(stations.filter((x) => x < -12.4)).toHaveLength(3);
+    expect(stations.filter((x) => x > 12.4)).toHaveLength(3);
+    expect(arrows).toEqual(
+      stations.flatMap((x) => [
         { x, y: -2.5, direction: -1 },
         { x, y: 2.5, direction: 1 },
       ]),
@@ -128,6 +139,20 @@ describe("Vạch kẻ đường Hà Nội", () => {
       marks.yellow
         .filter((ring) => Math.abs(ring[0]!.y) < 0.2)
         .every((ring) => ring.every((p) => Math.abs(p.x) >= 10.6)),
+    ).toBe(true);
+    const openStreet = horizontalArrows(
+      planRoadMarkings([street(3, 0, 100)]).dashes,
+    );
+    expect(openStreet).toHaveLength(8);
+    expect(
+      openStreet
+        .filter(({ direction }) => direction === 1)
+        .every(({ y }) => y === 2.5),
+    ).toBe(true);
+    expect(
+      openStreet
+        .filter(({ direction }) => direction === -1)
+        .every(({ y }) => y === -2.5),
     ).toBe(true);
   });
 });

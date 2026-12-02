@@ -168,7 +168,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Endpoint mới | `apps/api/src/modules/<module>/` (controller → service → repository) — skill `avoria-api-endpoint` |
 | Đổi bảng DB | migration mới trong `packages/database/prisma/migrations/` — skill `avoria-database-migration` |
 | Sự kiện realtime mới | `apps/realtime/src/<tính năng>/` + tên sự kiện trong contracts — skill `avoria-realtime-zone` |
-| Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel` trong `ui.tsx`) |
+| Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel`/`AlertDialog` trong `ui.tsx`; tuân thủ skill `avoria-game-ui` và `apps/web/AGENTS.md`) |
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |
 | Phòng trong nhà mới (cửa hàng có nội thất) | Khai báo trong `INTERIORS` (`game-config/src/interiors.ts`, gắn `poi`); cảnh trong `game-client/src/interior/`; realtime dùng chung `interior/gateway.ts` |
@@ -177,6 +177,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Tên phố và ngõ Hoàn Kiếm | Tên vị trí và phân khu ở `game-config/src/hanoi-road-names.ts` và `hanoi-districts.ts`; lớp chữ dùng chung trong `HanoiStreetLabels.tsx`; biển 3D ghép atlas ở `game-client/src/hanoi/HanoiSigns.tsx` |
 | Model GLB của Phố | `game-client/src/hanoi/HanoiLandmarks.tsx` đưa landmark trong vòng 80 m quanh camera vào warm-up. Sau khi mở điều khiển, game nạp từng landmark trong bán kính hiển thị, ưu tiên các công trình gần và phía trước camera. Apricot dùng một GLB giữ hình học tầng trệt và giảm tam giác ở các tầng trên, dựng bởi `scripts/build-apricot-hotel.py`. `HanoiModels.tsx` gắn các model trang trí độc lập. |
 | Đắc Nguyệt Lâu và Đền Ngọc Sơn | `scripts/build-dac-nguyet-lau.py` dựng GLB của cổng phía đảo Ngọc. `hanoi-layout.ts` cấp vị trí và góc xoay cổng cho `HanoiModels.tsx` và va chạm của vách, trụ, tường cánh. Vòm giữa nối cầu Thê Húc với đảo. Va chạm của đền bám theo kích thước bệ và bậc đá của GLB. |
+| Cổng chào và trang trí đại lộ | `scripts/build-cong-chao.py` dựng `apps/web/public/models/city/cong_chao_ha_noi.glb` với hai primitive (Blender Meshopt, sau đó chạy `scripts/compress-glb-ktx2.py`). `hanoi-layout.ts` dùng chung vị trí cổng cho cảnh và va chạm chân trụ, đồng thời cung cấp phụ đề cho atlas trong `hanoi-welcome-banner.ts`. `street-flags.tsx` gắn cụm cờ lên đèn. `hanoi-roads.ts` giữ một chiều ở hai nhánh dải phân cách. `hanoi-street-layout.ts` bám mép lòng đường để sơn bó vỉa đỏ trắng đến mũi đảo, còn `hanoi-median-shrubs.ts` dựng bụi cây thấp trên bồn đá. |
+| Ghế đá Hà Nội | `street-props.ts` dựng mẫu ghế chung. `hanoi-benches.ts` chọn vị trí khô ráo và chừa khoảng cách tới cây, nhà, trụ đèn và đồ trên vỉa hè. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |

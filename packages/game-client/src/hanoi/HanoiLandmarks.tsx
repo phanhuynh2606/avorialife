@@ -2,6 +2,8 @@ import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
   HANOI_MAP,
   HANOI_PARK_LANDMARKS,
+  HANOI_WELCOME_ARCH,
+  HANOI_WELCOME_ARCHES,
   NAM_HUONG_POSE,
   HANOI_SURFACE,
   CHO_TROI_LOT_ID,
@@ -31,6 +33,7 @@ import * as THREE from "three/webgpu";
 import { useDispose } from "../hooks/use-dispose";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
+import { createWelcomeBanner, WELCOME_BANNER_MATERIAL } from "./hanoi-welcome-banner";
 
 /** Tải công trình GLB dựng đúng tỉ lệ 1:1 theo mét (gốc tâm đáy, +Z mặt tiền), tăng nhẹ phát sáng khi đêm. */
 const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
@@ -38,6 +41,8 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   scene,
   position,
   rotationY,
+  scaleX = 1,
+  subtitle,
   night = 0,
   castShadow = true,
 }: {
@@ -45,10 +50,13 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
   scene: THREE.Object3D;
   position: [number, number, number];
   rotationY: number;
+  scaleX?: number;
+  subtitle?: string;
   night?: number;
   castShadow?: boolean;
 }) {
-  const { model, meshes, emissives } = useMemo(() => {
+  const resources = useMemo(() => {
+    const banner = subtitle ? createWelcomeBanner(subtitle) : undefined;
     const clone = scene.clone(true);
     const meshList: THREE.Mesh[] = [];
     const list: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
@@ -64,16 +72,24 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
         let copy = clonedMats.get(src) as THREE.MeshStandardMaterial | undefined;
         if (!copy) {
           copy = src.clone();
+          if (banner && src.name === WELCOME_BANNER_MATERIAL) {
+            copy.map = banner;
+            copy.emissiveMap = banner;
+          }
           clonedMats.set(src, copy);
           list.push({ mat: copy, base: src.emissiveIntensity });
         }
         o.material = copy;
       }
     });
-    return { model: clone, meshes: meshList, emissives: list };
-  }, [scene]);
+    return { model: clone, meshes: meshList, emissives: list, banner };
+  }, [scene, subtitle]);
+  const { model, meshes, emissives } = resources;
 
-  useDispose(emissives, (list) => list.forEach(({ mat }) => mat.dispose()));
+  useDispose(resources, ({ banner, emissives }) => {
+    banner?.dispose();
+    emissives.forEach(({ mat }) => mat.dispose());
+  });
 
   useEffect(() => {
     for (const mesh of meshes) mesh.castShadow = castShadow;
@@ -90,6 +106,7 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       object={model}
       position={position}
       rotation-y={rotationY}
+      scale-x={scaleX}
       dispose={null}
     />
   );
@@ -109,6 +126,8 @@ interface MeterLandmarkEntry {
   name: keyof typeof HANOI_MODELS;
   position: [number, number, number];
   rotationY: number;
+  scaleX?: number;
+  subtitle?: string;
 }
 
 const GLB_LANDMARK_IDS = new Set([
@@ -193,6 +212,13 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     const byMap = (id: string) => mapLandmarks.find((l) => l.id === id);
     const byExtra = (id: string) => EXTRA_LANDMARKS.find((l) => l.id === id);
     const out: MeterLandmarkEntry[] = [
+      ...HANOI_WELCOME_ARCHES.map((arch): MeterLandmarkEntry => ({
+        name: "cong_chao_ha_noi",
+        position: [arch.x, HANOI_SURFACE.sidewalk, arch.y],
+        rotationY: arch.rotY,
+        scaleX: arch.span / (2 * HANOI_WELCOME_ARCH.pierOffset),
+        subtitle: arch.subtitle,
+      })),
       {
         name: "trang_tien_plaza",
         position: [TRANG_TIEN_PLAZA.x, HANOI_SURFACE.ground, TRANG_TIEN_PLAZA.y],
@@ -304,7 +330,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   // Giới hạn landmark hiển thị và đổ bóng theo khoảng cách tới camera.
   const [visibleGlbs, setVisibleGlbs] = useState<VisibleLandmark[]>([]);
   const nearby = useRef<VisibleLandmark[]>([]);
-  const nearbyNames = useRef(new Set<LandmarkName>());
+  const nearbyEntries = useRef(new Set<MeterLandmarkEntry>());
   const startupPending = useRef<Set<LandmarkName> | null>(null);
   const admitted = useRef(new Set<LandmarkName>());
   const [startupReady, setStartupReady] = useState(false);
@@ -347,7 +373,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         const distanceSq = dx * dx + dz * dz;
         const limit =
           mountRange +
-          (nearbyNames.current.has(entry.name) ? LANDMARK_HYSTERESIS : 0);
+          (nearbyEntries.current.has(entry) ? LANDMARK_HYSTERESIS : 0);
         if (!overview && distanceSq > limit * limit) return [];
         const shadow =
           !overview &&
@@ -355,8 +381,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           distanceSq <= shadowRange * shadowRange;
         return [{ entry, shadow, distanceSq }];
       });
-      nearbyNames.current = new Set(
-        nearby.current.map(({ entry }) => entry.name),
+      nearbyEntries.current = new Set(
+        nearby.current.map(({ entry }) => entry),
       );
       const current = nearby.current;
       setVisibleGlbs((previous) =>
@@ -439,12 +465,12 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
   );
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
   const visibleShadows = new Map(
-    visibleGlbs.map(({ entry, shadow }) => [entry.name, shadow]),
+    visibleGlbs.map(({ entry, shadow }) => [entry, shadow]),
   );
   return (
     <group ref={groupRef} name="hanoi-landmarks">
       {glbEntries.map((entry) => {
-        const shadow = visibleShadows.get(entry.name);
+        const shadow = visibleShadows.get(entry);
         if (
           entry !== streaming &&
           (!admitted.current.has(entry.name) ||
@@ -452,7 +478,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         )
           return null;
         return (
-          <Suspense key={entry.name} fallback={null}>
+          <Suspense key={`${entry.name}:${entry.position.join(",")}`} fallback={null}>
             <LandmarkModel
               entry={entry}
               shadow={shadow}

@@ -3,10 +3,38 @@ import {
   HANOI_SURFACE,
   hanoiSurfaceAt,
   isPedestrianPath,
+  planStreetLife,
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
 import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
 import { planFlags } from "../src/hanoi/street-flags";
+
+it("mounts four alternating flags on each eligible boulevard lamp", () => {
+  const { lamps, festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk);
+  const { lampFlags } = planFlags();
+  expect(lampFlags).toHaveLength(festiveLamps.length);
+  expect(lampFlags.length).toBeGreaterThan(10);
+  expect(lampFlags.length).toBeLessThan(lamps.length);
+  for (const [i, cluster] of lampFlags.entries()) {
+    const lamp = festiveLamps[i]!;
+    expect(lamps).toContain(lamp);
+    expect(cluster.map(({ kind }) => kind)).toEqual([
+      "national",
+      "party",
+      "national",
+      "party",
+    ]);
+    expect(hanoiSurfaceAt({ x: lamp.x, y: lamp.z })).toBe("sidewalk");
+    for (const [j, flag] of cluster.entries()) {
+      expect(flag.anchor).toEqual({ x: lamp.x, y: lamp.z });
+      expect(flag.height - lamp.y).toBeGreaterThan(2.5);
+      const adjacent = cluster[(j + 1) % 4]!.outward;
+      expect(
+        flag.outward.x * adjacent.x + flag.outward.y * adjacent.y,
+      ).toBeCloseTo(0);
+    }
+  }
+});
 
 it("replans facade flags from the displayed map when houses are removed or moved", () => {
   const [first, second] = planFlags().facades.filter(

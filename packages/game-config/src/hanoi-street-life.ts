@@ -1,7 +1,7 @@
 // Đồ vật đường phố Hà Nội (quán cóc, cờ, đèn lồng, cột & dây điện) tính từ dãy nhà mặt phố.
 // Chỉ ra danh sách biến đổi; HanoiStreetLife vẽ bằng InstancedMesh (1 draw call mỗi loại).
 import type { HanoiMap, HanoiPoint as Point } from "./hanoi-map";
-import { isPedestrianPath, roadWidth } from "./hanoi-roads";
+import { HANOI_LAKESIDE_STREETS, isPedestrianPath, roadWidth } from "./hanoi-roads";
 import { indexHanoiStreets, SIDEWALK_WIDTH } from "./hanoi-street-layout";
 
 export const HANOI_STREET_POST = {
@@ -160,9 +160,12 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
   }
   // Đèn đường cột gang kiểu ven hồ: mỗi 22 m, phía đối diện cột điện; gặp miệng ngõ thì dịch lên vỉa hè liền kề
   const lamps: HanoiStreetPlacement[] = [];
+  const festiveLamps: HanoiStreetPlacement[] = [];
   for (const road of map.roads) {
     if (!road.name || isPedestrianPath(road.kind) || road.kind === "service") continue;
-    const off = roadWidth(road.kind) / 2 + 0.5;
+    const width = roadWidth(road.kind);
+    const off = width / 2 + 0.5;
+    const festive = width >= 10 || HANOI_LAKESIDE_STREETS.has(road.name);
     let walked = 0;
     let next = 6;
     for (let i = 1; i < road.line.length; i++) {
@@ -180,7 +183,9 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
           const p = { x: a.x + ux * ts + uy * off, y: a.y + uy * ts - ux * off };
           if (canPlacePost(p) && !lamps.some((l) => Math.hypot(l.x - p.x, l.z - p.y) < 12)) {
             // yaw: tay đèn vươn ra phía lòng đường
-            lamps.push({ x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 });
+            const lamp = { x: p.x, y: sidewalkY, z: p.y, yaw: Math.atan2(-ux, -uy), k: 0 };
+            lamps.push(lamp);
+            if (festive) festiveLamps.push(lamp);
             break;
           }
         }
@@ -189,5 +194,5 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
       walked += len;
     }
   }
-  return { lamps, stools, tables, flags, lanterns, poles, wires };
+  return { lamps, festiveLamps, stools, tables, flags, lanterns, poles, wires };
 }

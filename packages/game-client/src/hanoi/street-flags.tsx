@@ -11,6 +11,7 @@ import {
   hanoiSurfaceAt,
   indexHanoiStreets,
   isPedestrianPath,
+  planStreetLife,
   ROAD_MARKING,
   roadWidth,
   type HanoiPoint as Point,
@@ -46,6 +47,13 @@ const WALL = {
   poleRise: 0.85,
   clothWidth: 1.02,
   clothHeight: 0.68,
+};
+const LAMP_FLAG = {
+  height: 3.05,
+  poleOut: 0.56,
+  poleRise: 1.02,
+  clothWidth: 0.84,
+  clothHeight: 0.58,
 };
 const SPAN = {
   height: 6.5,
@@ -318,7 +326,24 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
       walked += length;
     }
   }
-  return { facades, spans };
+  const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
+  const lampFlags = festiveLamps.map((lamp) =>
+    Array.from({ length: 4 }, (_, i) => {
+      const angle = lamp.yaw + Math.PI / 4 + i * Math.PI / 2;
+      const outward = { x: Math.sin(angle), y: Math.cos(angle) };
+      const direction = i === 0 || i === 3 ? 1 : -1;
+      const fly = { x: direction * Math.sin(lamp.yaw), y: direction * Math.cos(lamp.yaw) };
+      return {
+        anchor: { x: lamp.x, y: lamp.z },
+        height: lamp.y + LAMP_FLAG.height,
+        kind: i % 2 === 0 ? FLAG_KIND.NATIONAL : FLAG_KIND.PARTY,
+        outward,
+        fly,
+        scale: 1,
+      };
+    }),
+  );
+  return { facades, spans, lampFlags };
 }
 
 interface HanoiFlagsProps {
@@ -394,7 +419,7 @@ function makeFlagAtlas() {
 }
 
 function buildGeometry(
-  { facades, spans }: ReturnType<typeof planFlags>,
+  { facades, spans, lampFlags }: ReturnType<typeof planFlags>,
   lowDetail: boolean,
 ) {
   const parts: THREE.BufferGeometry[] = [];
@@ -432,18 +457,25 @@ function buildGeometry(
     whiteUv(geometry);
     add(geometry, color);
   };
-  for (const flag of facades) {
+  for (const cluster of lampFlags) {
+    const { anchor, height } = cluster[0]!;
+    rod(ground(anchor, height - 0.055), ground(anchor, height + 0.055), 0.09, "#aa8a4b");
+  }
+  for (const flag of [...facades, ...lampFlags.flat()]) {
     const { anchor, outward, height, scale } = flag;
-    const rise = WALL.poleRise * scale;
-    const reach = WALL.poleOut * scale;
+    const lamp = "fly" in flag;
+    const size = lamp ? LAMP_FLAG : WALL;
+    const fly = lamp ? flag.fly : { x: -outward.y, y: outward.x };
+    const rise = size.poleRise * scale;
+    const reach = size.poleOut * scale;
     rod(
       ground(anchor, height),
       ground(offset(anchor, outward, reach), height + rise),
       0.018 * scale,
       "#b2a48b",
     );
-    const width = WALL.clothWidth * scale;
-    const clothHeight = WALL.clothHeight * scale;
+    const width = size.clothWidth * scale;
+    const clothHeight = size.clothHeight * scale;
     const cloth = new THREE.PlaneGeometry(1, 1, lowDetail ? 1 : 6, 1);
     const position = cloth.getAttribute("position");
     const uv = cloth.getAttribute("uv");
@@ -454,14 +486,14 @@ function buildGeometry(
       const along = u * width;
       const wave = lowDetail ? 0 : Math.sin(u * 7.5) * u * 0.095;
       const away =
-        reach * (1 - (WALL.clothHeight / WALL.poleRise) * down) +
-        along * 0.23 +
+        reach * (1 - (size.clothHeight / size.poleRise) * down) +
+        (lamp ? 0 : along * 0.23) +
         wave;
       position.setXYZ(
         i,
-        anchor.x + outward.x * away - outward.y * along,
+        anchor.x + outward.x * away + fly.x * along,
         height + rise - down * clothHeight,
-        anchor.y + outward.y * away + outward.x * along,
+        anchor.y + outward.y * away + fly.y * along,
       );
       uv.setX(i, (weave + 2 + u * 188) / 512);
     }
