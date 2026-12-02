@@ -1,0 +1,33 @@
+{
+  "schema": "game-room.milestone-reviews.v1",
+  "roomId": "showroom-anh-khoa",
+  "function": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [
+      "plans/mat-bang.png",
+      "plans/tran-phan-chieu.png",
+      "masks/openings.png",
+      "renders/tu-cua-vao.png"
+    ],
+    "strangestElement": "Bảng giá và Coupe bạc từng chồng lên dáng xe cổ khi nhìn từ cửa.",
+    "notes": "Bảng hạ thấp, Coupe lệch trục. Bản duyệt dùng lối đỏ rượu, vách ba khoang và bệ than viền đồng. Chờ duyệt hướng bố trí."
+  },
+  "form": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [],
+    "strangestElement": "",
+    "notes": ""
+  },
+  "runtime": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [],
+    "strangestElement": "",
+    "notes": ""
+  }
+}

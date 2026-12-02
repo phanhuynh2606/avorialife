@@ -132,8 +132,9 @@ export function Sofa({ x, y }: { x: number; y: number }) {
         <boxGeometry args={[3.6, 0.5, 1]} />
         <meshStandardMaterial color="#6e4b3a" roughness={0.8} />
       </mesh>
-      <mesh position={[0, 0.65, 0.4]}>
-        <boxGeometry args={[3.6, 0.8, 0.2]} />
+      {/* Tựa cắm vào đệm, lùi mặt hông và mặt sau để hai khối không đồng phẳng. */}
+      <mesh position={[0, 0.73, 0.36]}>
+        <boxGeometry args={[3.52, 0.64, 0.22]} />
         <meshStandardMaterial color="#5b3c2e" roughness={0.8} />
       </mesh>
     </group>
@@ -174,7 +175,7 @@ export function RoomShell({
           </mesh>
           <mesh position={[x + (x < 0 ? 0.12 : -0.12), 0.7, d / 2]}>
             <boxGeometry args={[0.06, 1.4, d]} />
-            <meshStandardMaterial color="#7a5232" roughness={0.6} />
+            <meshStandardMaterial color="#604031" roughness={0.62} />
           </mesh>
         </group>
       ))}
@@ -189,16 +190,23 @@ export function RoomShell({
         </mesh>
       ))}
       {/* trần + dải đèn mỗi ~7 m (chỉ thấy từ dưới) */}
-      <mesh rotation-x={Math.PI / 2} position={[w / 2, WALL_H, d / 2]} userData={BLOCK}>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color="#f4f1ec" {...CEIL} />
+      <mesh position={[w / 2, WALL_H + 0.1, d / 2]} userData={BLOCK}>
+        <boxGeometry args={[w, 0.2, d]} />
+        <meshStandardMaterial color="#4c4140" roughness={0.76} {...CEIL} />
       </mesh>
-      {Array.from({ length: Math.floor(w / 7) }, (_, i) => (w / Math.floor(w / 7)) * (i + 0.5)).map((x) => (
-        <mesh key={x} rotation-x={Math.PI / 2} position={[x, WALL_H - 0.02, d / 2]}>
-          <planeGeometry args={[0.35, d - 4]} />
-          <meshBasicMaterial color="#fffaf0" toneMapped={false} {...CEIL} />
-        </mesh>
-      ))}
+      {[0.22, 0.78].flatMap((side) => [0.22, 0.68].map((depth) => (
+        <group key={`${side}:${depth}`} position={[w * side, WALL_H, d * depth]}>
+          <mesh position-y={-0.06}>
+            <boxGeometry args={[0.42, 0.12, 7]} />
+            <meshStandardMaterial color="#3a2d2b" roughness={0.54} />
+          </mesh>
+          <mesh rotation-x={Math.PI / 2} position-y={-0.122}>
+            <planeGeometry args={[0.29, 6.8]} />
+            <meshBasicMaterial color="#fff2d8" toneMapped={false} {...CEIL} />
+          </mesh>
+          <pointLight position-y={-0.17} color="#ffe9d5" intensity={205} distance={21} />
+        </group>
+      )))}
       {/* cảnh phố đêm sau mặt kính (thay nền trời đen) */}
       <mesh position={[w / 2, WALL_H / 2, d + 3]}>
         <planeGeometry args={[w + 10, WALL_H + 4]} />
@@ -248,12 +256,12 @@ export function RoomShell({
       {/* thảm đỏ cửa */}
       <mesh rotation-x={-Math.PI / 2} position={[door.x, 0.01, d - 0.8]}>
         <planeGeometry args={[3, 1.6]} />
-        <meshStandardMaterial color="#8a2f2f" />
+        <meshStandardMaterial color="#4e222b" roughness={0.95} />
       </mesh>
       {/* lễ tân: quầy gỗ + NPC đứng sau quầy */}
       <mesh position={[counter.x, 0.55, counter.y]} castShadow>
         <boxGeometry args={[5, 1.1, 1.2]} />
-        <meshStandardMaterial color="#6b4423" roughness={0.45} />
+        <meshStandardMaterial color="#683e30" roughness={0.55} />
       </mesh>
       <mesh position={[counter.x, 1.12, counter.y]}>
         <boxGeometry args={[5.1, 0.05, 1.3]} />

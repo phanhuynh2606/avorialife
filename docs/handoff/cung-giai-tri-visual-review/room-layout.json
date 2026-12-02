@@ -1,0 +1,17 @@
+{
+  "schema": "game-room.layout.v1",
+  "roomId": "cung-giai-tri",
+  "units": "meters",
+  "coordinateSystem": "Blender Z up; origin at the centre of the entrance. Game x maps to x - 20; game z maps to 30 - y.",
+  "source": "build-review.py",
+  "surfaces": [
+    {"id": "floor", "kind": "floor", "location": [0, 15, -0.11], "dimensionsMeters": [40.4, 30.4, 0.22]},
+    {"id": "ceiling", "kind": "ceiling", "location": [0, 15, 7.12], "dimensionsMeters": [40.4, 30.4, 0.24]},
+    {"id": "left", "kind": "wall", "location": [-20.1, 15, 3.5], "dimensionsMeters": [0.2, 30.4, 7]},
+    {"id": "right", "kind": "wall", "location": [20.1, 15, 3.5], "dimensionsMeters": [0.2, 30.4, 7]},
+    {"id": "back", "kind": "wall", "location": [0, 30.1, 3.5], "dimensionsMeters": [40.4, 0.2, 7]},
+    {"id": "front", "kind": "wall", "location": [0, -0.13, 3.5], "dimensionsMeters": [40.4, 0.3, 7], "openingIds": ["front-entry"]}
+  ],
+  "instances": [],
+  "productionCamera": {"location": [0, 0.95, 1.85], "target": [0, 24.5, 2.15], "verticalFovDegrees": 42.55}
+}

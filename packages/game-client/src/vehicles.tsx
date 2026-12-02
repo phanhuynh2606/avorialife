@@ -6,6 +6,7 @@ import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { VEHICLES, type VehicleCode, type VehicleKind } from "@avoria/game-config";
 import { E, makeKit, v } from "./kit";
+import { useDispose } from "./hooks/use-dispose";
 
 const COLORS = {
   tire: "#25272b",
@@ -323,24 +324,75 @@ export function vehicleGrip(code: VehicleCode, side: 1 | -1, steer: number, spee
 }
 
 const CRANK_DRIVE_RADIUS = 0.46;
+const DISPLAY_SHADOW_SIZE = [3, 5.4] as const;
+
+function displayShadow(wheels: THREE.Object3D[]) {
+  const canvas = document.createElement("canvas");
+  const size = (canvas.width = canvas.height = 128);
+  const ctx = canvas.getContext("2d")!;
+  const [width, length] = DISPLAY_SHADOW_SIZE;
+  const dab = (x: number, z: number, rx: number, rz: number, opacity: number) => {
+    ctx.save();
+    ctx.translate(size * (0.5 + x / width), size * (0.5 + z / length));
+    ctx.scale((size * rx) / width, (size * rz) / length);
+    const falloff = ctx.createRadialGradient(0, 0, 0.2, 0, 0, 1);
+    falloff.addColorStop(0, `rgba(13, 10, 9, ${opacity})`);
+    falloff.addColorStop(1, "rgba(13, 10, 9, 0)");
+    ctx.fillStyle = falloff;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  };
+  dab(0, 0, 1.15, 2.2, 0.5);
+  const position = new THREE.Vector3();
+  for (const wheel of wheels) {
+    wheel.getWorldPosition(position);
+    dab(position.x, position.z, 0.27, 0.33, 0.88);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
 
 function GlbVehicle({
   kind,
   speedRef,
   steerRef,
+  showroom,
 }: {
   kind: VehicleCode;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
+  showroom: boolean;
 }) {
   const def = MODELS[kind]!;
   const { scene } = useGLTF(def.url);
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontWheels, steer, crank, pedals } = useMemo(() => {
+  const { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontWheels: THREE.Object3D[] = [];
+    const finishes = new Map<THREE.Material, THREE.Material>();
+    const finish = (material: THREE.Material) => {
+      const stock = material as THREE.MeshStandardMaterial;
+      if (!stock.isMeshStandardMaterial) return material;
+      const existing = finishes.get(material);
+      if (existing) return existing;
+      const tuned = stock.clone();
+      if (tuned.name === "Glass") {
+        tuned.color.multiply(new THREE.Color("#65818a"));
+        tuned.roughness = 0.22;
+      }
+      // Atlas thiếu bản đồ độ nhám dùng chung hệ số cho sơn và lốp.
+      if (tuned.map && !tuned.roughnessMap && tuned.roughness > 0.82) {
+        tuned.roughness = Math.max(0.58, tuned.roughness * 0.65);
+        tuned.metalness = Math.min(tuned.metalness, 0.28);
+      }
+      tuned.emissiveIntensity *= 0.28;
+      finishes.set(material, tuned);
+      return tuned;
+    };
     const steer = root.getObjectByName("steer") ?? null;
     root.traverse((o) => {
       if (o.name.startsWith("wheel")) {
@@ -351,7 +403,14 @@ function GlbVehicle({
           frontWheels.push(o);
         }
       }
-      if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = mesh.receiveShadow = true;
+      if (showroom) {
+        mesh.material = Array.isArray(mesh.material)
+          ? mesh.material.map(finish)
+          : finish(mesh.material);
+      }
     });
     const crank = root.getObjectByName("crank") ?? null;
     const pedals = ["pedal_l", "pedal_r"]
@@ -359,8 +418,10 @@ function GlbVehicle({
       .filter((p): p is THREE.Object3D => !!p);
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     root.position.y -= new THREE.Box3().setFromObject(root).min.y;
-    return { root, wheels, frontWheels, steer, crank, pedals };
-  }, [scene]);
+    return { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null };
+  }, [scene, showroom]);
+  useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
+  useDispose(shadow, (texture) => texture?.dispose());
   const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
   useFrame((_, dt) => {
     const v = speedRef.current;
@@ -379,6 +440,12 @@ function GlbVehicle({
   return (
     <group>
       <primitive object={root} />
+      {shadow && (
+        <mesh position-y={0.004} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={DISPLAY_SHADOW_SIZE} />
+          <meshBasicMaterial map={shadow} transparent depthWrite={false} />
+        </mesh>
+      )}
       {def.logo && (
         <mesh position={def.logo.pos} rotation-x={def.logo.tilt}>
           <circleGeometry args={[def.logo.size, 24]} />
@@ -428,6 +495,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   speed = 0,
   speedRef: liveSpeed,
   steerRef,
+  showroom = false,
 }: {
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
@@ -436,6 +504,8 @@ export const VehicleMesh = memo(function VehicleMesh({
   steerRef?: React.MutableRefObject<number>;
   /** Tốc độ thật mỗi frame (xe của mình); bỏ trống thì dùng `speed`. */
   speedRef?: React.MutableRefObject<number>;
+  /** Ánh sáng đèn xe và bóng tiếp xúc khi trưng bày trong showroom. */
+  showroom?: boolean;
 }) {
   const own = useRef(speed);
   own.current = speed;
@@ -444,7 +514,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   // Đang tải GLB thì hiện xe dựng bằng code
   return MODELS[kind] ? (
     <Suspense fallback={fallback}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} />
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} showroom={showroom} />
     </Suspense>
   ) : (
     fallback

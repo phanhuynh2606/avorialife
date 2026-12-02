@@ -404,13 +404,18 @@ export const GameCanvas = memo(function GameCanvas({
   );
   const [rendered, setRendered] = useState(() => ({ scene: nextScene, key: 0 }));
   const { place, interior, room: interiorRoom, quality } = rendered.scene;
+  const gameHall = place === "interior" && !!interior && INTERIORS[interior]?.kind === "game_hall";
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyLandmarkKey, setReadyLandmarkKey] = useState<number>();
+  const [readyHallKey, setReadyHallKey] = useState<number>();
   const [warmedKey, setWarmedKey] = useState<number>();
   const onAvatarReady = useCallback(() => setReadyAvatarKey(avatarKey), [avatarKey]);
   const onLandmarkModelsReady = useCallback(() => setReadyLandmarkKey(rendered.key), [rendered.key]);
-  const assetsReady = avatarKey === readyAvatarKey && (place !== "city" || readyLandmarkKey === rendered.key);
+  const onHallReady = useCallback(() => setReadyHallKey(rendered.key), [rendered.key]);
+  const assetsReady = avatarKey === readyAvatarKey &&
+    (place !== "city" || readyLandmarkKey === rendered.key) &&
+    (!gameHall || readyHallKey === rendered.key);
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
@@ -499,7 +504,8 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
-      {!hangHanh && (
+      {place === "interior" && !hangHanh && <color attach="background" args={["#334252"]} />}
+      {place !== "interior" && (
         <>
           <color attach="background" args={[L.fog]} />
           <fog attach="fog" args={[L.fog, place === "city" ? 110 : 65, place === "city" ? 380 : 280]} />
@@ -513,8 +519,8 @@ export const GameCanvas = memo(function GameCanvas({
         <>
           {hangHanh ? (
             <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} />
-          ) : INTERIORS[interior]?.kind === "game_hall" ? (
-            <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} />
+          ) : gameHall ? (
+            <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
           ) : (
             <Showroom bridge={bridge} code={interior} />
           )}

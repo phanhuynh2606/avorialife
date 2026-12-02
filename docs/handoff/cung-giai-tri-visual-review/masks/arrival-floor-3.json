@@ -1,0 +1,39 @@
+{
+  "schema": "game-room.opening-cutter.v1",
+  "id": "arrival-floor-3",
+  "kind": "door",
+  "widthMeters": 1.54,
+  "heightMeters": 2.35,
+  "sillMeters": null,
+  "depthMeters": 0.2,
+  "source": "upper-landing.png",
+  "sourceSha256": "bbf1214b95aa793025dd67f3f1256292673fa3b2c4851a5f9c63bd21444e1f19",
+  "imageSize": [
+    300,
+    300
+  ],
+  "whitePixelRatio": 0.40211111,
+  "contours": [
+    {
+      "role": "outer",
+      "points": [
+        [
+          0.2441472,
+          0.7826087
+        ],
+        [
+          0.2441472,
+          0.0
+        ],
+        [
+          0.7558528,
+          0.0
+        ],
+        [
+          0.7558528,
+          0.7826087
+        ]
+      ]
+    }
+  ]
+}

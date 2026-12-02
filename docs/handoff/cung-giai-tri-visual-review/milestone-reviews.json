@@ -1,0 +1,7 @@
+{
+  "schema": "game-room.milestone-reviews.v1",
+  "roomId": "cung-giai-tri",
+  "function": {"status": "pending", "approvedBy": "", "approvedAt": "", "evidence": ["README.md", "images/concept.png"], "strangestElement": "Cánh kính hiện dựng kín tại lối ra phố.", "notes": "Người dùng đồng ý dựng bản thử theo bố cục. Hồ sơ Function đầy đủ vẫn đang chờ kiểm tra."},
+  "form": {"status": "pending", "approvedBy": "", "approvedAt": "", "evidence": ["cung-giai-tri-3-tang.blend", "renders/chieu-nghi-tang-2.png", "renders/kiem-tra-3-tang.json"], "strangestElement": "Điểm đổi cảnh cần khớp với chiếu tới có sàn qua ngưỡng và lối rẽ vào sảnh đệm.", "notes": "Bản dựng để duyệt nội thất ba tầng."},
+  "runtime": {"status": "pending", "approvedBy": "", "approvedAt": "", "evidence": [], "strangestElement": "", "notes": ""}
+}

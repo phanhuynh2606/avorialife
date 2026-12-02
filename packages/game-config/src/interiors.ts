@@ -103,9 +103,9 @@ export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef;
 const POD = 5;
 const LEGEND = 7;
 const SLOTS: InteriorSlot[] = [
-  // sân khấu Cao cấp cuối phòng, Coupe ở giữa
+  // Sân khấu Cao cấp cuối phòng. Coupe lệch trục cửa để không che dáng xe cổ.
   { car: "sport", x: 13, y: 5.5, yaw: 0, spin: true },
-  { car: "coupe", x: 22, y: 5.5, yaw: 0, spin: true },
+  { car: "coupe", x: 25.3, y: 5.5, yaw: 0, spin: true },
   { car: "supercar", x: 31, y: 5.5, yaw: 0, spin: true },
   // Huyền thoại giữa phòng dưới đèn rọi
   { car: "classic", x: 22, y: 16, yaw: 0, spin: true },
@@ -154,6 +154,8 @@ const HALL_STAIRS: Flight[] = [
 ];
 // chừa chân thang lên rộng chừng này để bước vào cả từ bên hông
 const STAIR_GAP = 0.4;
+const STAIR_LANDING_DEPTH = 2.7;
+const STAIR_LANDING_TRANSITION = 1.9;
 
 export const INTERIORS: Record<string, InteriorDef> = {
   [HANG_HANH]: {
@@ -251,9 +253,12 @@ export function flightPoint(f: Flight, t: number): Point {
   return f.axis === "x" ? { x: a, y: c } : { x: c, y: a };
 }
 
-/** Chỗ đứng khi đổi từ tầng `from` sang `to`: lên thì ở đầu đoạn thang vừa đi (sàn tầng trên), xuống thì ở chân thang. */
+/** Chỗ đứng khi lên là qua ngưỡng chiếu tới, cùng cao độ với sàn tầng trên. */
 export function floorArrival(def: GameHallDef, from: number, to: number): Point {
-  return to > from ? flightPoint(def.stairs[to - 2]!, 1) : flightPoint(def.stairs[to - 1]!, 0);
+  if (to < from) return flightPoint(def.stairs[to - 1]!, 0);
+  const f = def.stairs[to - 2]!;
+  const length = Math.abs(f.to - f.from);
+  return flightPoint(f, 1 + STAIR_LANDING_TRANSITION / length);
 }
 
 /** Vật cản cầu thang riêng từng tầng: lan can mép ngoài (chừa đầu ngang sàn) và tường chắn đầu cao / đáy lỗ thang. */
@@ -264,8 +269,9 @@ export function stairSolids(def: GameHallDef, room: number): Rect[] {
   const end = (f: Flight, at: number, dir: number) => out.push(flightRect(f, at, at + dir * 1.4, f.c0 - 0.2, f.c1));
   if (up) {
     const s = Math.sign(up.to - up.from);
-    rail(up, up.from + s * STAIR_GAP, up.to);
-    end(up, up.to, s);
+    const landingEnd = up.to + s * STAIR_LANDING_DEPTH;
+    rail(up, up.from + s * STAIR_GAP, landingEnd);
+    end(up, landingEnd, s);
   }
   if (down) {
     const s = Math.sign(down.to - down.from);
@@ -292,11 +298,26 @@ export function onFlight(f: Flight, p: Point): number | null {
   return t >= 0 && t <= 1 ? t : null;
 }
 
+function landingDistance(f: Flight, p: Point): number | null {
+  const [a, c] = f.axis === "x" ? [p.x, p.y] : [p.y, p.x];
+  const distance = (a - f.to) * Math.sign(f.to - f.from);
+  return c >= f.c0 && c <= f.c1 && distance >= 0 && distance <= STAIR_LANDING_DEPTH ? distance : null;
+}
+
+export function hallStairDirection(def: GameHallDef, room: number, p: Point): -1 | 0 | 1 {
+  const { up, down } = floorFlights(def, room);
+  const landing = up ? landingDistance(up, p) : null;
+  if (landing !== null && landing >= STAIR_LANDING_TRANSITION - 0.0001) return 1;
+  const descent = down ? onFlight(down, p) : null;
+  return descent !== null && descent < 0.08 ? -1 : 0;
+}
+
 /** Độ cao sàn ở tầng `room`: lên thang cao dần tới +rise, lỗ thang xuống sâu dần từ 0 (đầu) tới -rise (chân); còn lại 0. */
 export function hallFloorHeight(def: GameHallDef, room: number, p: Point): number {
   const { up, down } = floorFlights(def, room);
   const tu = up ? onFlight(up, p) : null;
   if (tu !== null) return tu * up!.rise;
+  if (up && landingDistance(up, p) !== null) return up.rise;
   const td = down ? onFlight(down, p) : null;
   return td !== null ? -(1 - td) * down!.rise : 0;
 }

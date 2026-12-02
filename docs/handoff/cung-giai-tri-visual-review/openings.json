@@ -1,0 +1,10 @@
+{
+  "schema": "game-room.opening-schedule.v1",
+  "roomId": "cung-giai-tri",
+  "primaryArrival": {"openingId": "front-entry", "exception": ""},
+  "openings": [
+    {"id": "front-entry", "kind": "door", "wallId": "front", "widthMeters": 3.04, "heightMeters": 3.17, "thresholdMeters": 0, "depthMeters": 0.3, "destination": "Sảnh tầng 1 trên trục x=20", "mask": "masks/front-entry.png", "cutter": "masks/front-entry.json", "approved": false},
+    {"id": "arrival-floor-2", "kind": "door", "wallId": "landing-1-to-2", "widthMeters": 1.54, "heightMeters": 2.35, "thresholdMeters": 0, "depthMeters": 0.2, "destination": "Hành lang và sảnh đệm tầng 2", "mask": "masks/upper-landing.png", "cutter": "masks/arrival-floor-2.json", "approved": false},
+    {"id": "arrival-floor-3", "kind": "door", "wallId": "landing-2-to-3", "widthMeters": 1.54, "heightMeters": 2.35, "thresholdMeters": 0, "depthMeters": 0.2, "destination": "Hành lang và sảnh đệm tầng 3", "mask": "masks/upper-landing.png", "cutter": "masks/arrival-floor-3.json", "approved": false}
+  ]
+}

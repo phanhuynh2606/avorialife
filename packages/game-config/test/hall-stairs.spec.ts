@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INTERIORS, floorArrival, floorFlights, hallFloorHeight, interiorWalkable, onFlight, type GameHallDef } from "../src";
+import { INTERIORS, flightPoint, floorArrival, floorFlights, hallFloorHeight, hallStairDirection, interiorWalkable, onFlight, type GameHallDef } from "../src";
 
 const hall = INTERIORS.khu_tro_choi as GameHallDef;
 const [A, B] = hall.stairs as [(typeof hall.stairs)[0], (typeof hall.stairs)[0]];
@@ -30,12 +30,27 @@ describe("cầu thang Cung Giải Trí nối tiếp các tầng", () => {
     expect(hallFloorHeight(hall, 3, mid(A))).toBe(0);
   });
 
-  it("tầng 1: từ cửa theo thảm tới chân thang, lên tới gần đầu thang (đủ đổi tầng); đầu thang và lan can chắn", () => {
+  it("tầng 1: từ cửa đi tới chân thang, có thể bước lên chiếu tới", () => {
     line(1, hall.door.x + 1, A.from + 0.9, X, A.from + 0.9);
-    line(1, X, A.from + 0.9, X, A.to + 0.35);
-    expect(onFlight(A, { x: X, y: A.to + 0.35 })!).toBeGreaterThan(0.92);
-    expect(walk(1, X, A.to - 0.1)).toBe(false);
+    line(1, X, A.from + 0.9, X, floorArrival(hall, 1, 2).y);
+    expect(walk(1, X, A.to - 2.15)).toBe(true);
+    expect(walk(1, X, A.to - 2.55)).toBe(false);
     expect(walk(1, A.rail - 0.1, (A.from + A.to) / 2)).toBe(false);
+    expect(walk(1, A.rail - 0.1, A.to - 1.1)).toBe(false);
+  });
+
+  it.each([1, 2])("tầng %i chỉ đổi cảnh khi đã đi qua cửa ở chiếu tới", (room) => {
+    const stairs = hall.stairs[room - 1]!;
+    const top = flightPoint(stairs, 1);
+    const arrival = floorArrival(hall, room, room + 1);
+    expect(hallStairDirection(hall, room, top)).toBe(0);
+    expect(hallStairDirection(hall, room, arrival)).toBe(1);
+    expect(hallFloorHeight(hall, room, arrival)).toBe(stairs.rise);
+    expect(hallFloorHeight(hall, room + 1, arrival)).toBe(0);
+    expect(walk(room, arrival.x, arrival.y)).toBe(true);
+    expect(walk(room + 1, arrival.x, arrival.y)).toBe(true);
+    expect(hallStairDirection(hall, room + 1, arrival)).toBe(0);
+    expect(hallStairDirection(hall, room + 1, flightPoint(stairs, 0.05))).toBe(-1);
   });
 
   it("tầng 2: lên tới nơi đứng trên chiếu nghỉ phẳng, đi tiếp đoạn 2 lên được hoặc quay xuống lỗ thang", () => {
@@ -44,7 +59,7 @@ describe("cầu thang Cung Giải Trí nối tiếp các tầng", () => {
     // chiếu nghỉ ngang sàn rộng ≥ 1,5 m giữa đầu đoạn 1 và chân đoạn 2
     expect(Math.abs(A.to - B.from)).toBeGreaterThanOrEqual(1.5);
     expect(hallFloorHeight(hall, 2, { x: X, y: (A.to + B.from) / 2 })).toBe(0);
-    line(2, at.x, at.y, X, B.to + 0.35); // lên tiếp tầng 3
+    line(2, at.x, at.y, X, floorArrival(hall, 2, 3).y); // lên tiếp tầng 3
     expect(onFlight(B, { x: X, y: B.to + 0.35 })!).toBeGreaterThan(0.92);
     line(2, at.x, at.y, X, A.from - 0.35); // quay xuống tầng 1
     expect(onFlight(A, { x: X, y: A.from - 0.35 })!).toBeLessThan(0.08);

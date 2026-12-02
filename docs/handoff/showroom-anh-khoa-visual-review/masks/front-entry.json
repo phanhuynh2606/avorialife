@@ -1,0 +1,39 @@
+{
+  "schema": "game-room.opening-cutter.v1",
+  "id": "front-entry",
+  "kind": "door",
+  "widthMeters": 3.2,
+  "heightMeters": 3.33,
+  "sillMeters": 0,
+  "depthMeters": 0.12,
+  "source": "front-entry.png",
+  "sourceSha256": "ab96e461c915c05c85e4ea3992ee92b7c7c69367c4cef73b147172bc9b57087f",
+  "imageSize": [
+    441,
+    71
+  ],
+  "whitePixelRatio": 0.03583405,
+  "contours": [
+    {
+      "role": "outer",
+      "points": [
+        [
+          0.4636363636363636,
+          0
+        ],
+        [
+          0.5363636363636364,
+          0
+        ],
+        [
+          0.5363636363636364,
+          0.4714285714285714
+        ],
+        [
+          0.4636363636363636,
+          0.4714285714285714
+        ]
+      ]
+    }
+  ]
+}

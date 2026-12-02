@@ -1,0 +1,77 @@
+[
+  {
+    "floor": 1,
+    "label": "Tầng 1 · Đỏ rượu vang",
+    "tableSlots": 16,
+    "stairs": [
+      {
+        "direction": "up",
+        "y": [
+          2.0,
+          7.5
+        ],
+        "width": 1.8,
+        "rise": 3.5,
+        "arrival": {
+          "landingDepth": 1.8,
+          "opening": [
+            1.54,
+            2.35
+          ],
+          "passageDepth": 3.2,
+          "sameLevelWalkThrough": true
+        }
+      }
+    ]
+  },
+  {
+    "floor": 2,
+    "label": "Tầng 2 · Xanh ngọc",
+    "tableSlots": 16,
+    "stairs": [
+      {
+        "direction": "down",
+        "y": [
+          2.0,
+          7.5
+        ],
+        "width": 1.8,
+        "rise": 3.5
+      },
+      {
+        "direction": "up",
+        "y": [
+          9.5,
+          17.0
+        ],
+        "width": 1.8,
+        "rise": 3.5,
+        "arrival": {
+          "landingDepth": 1.8,
+          "opening": [
+            1.54,
+            2.35
+          ],
+          "passageDepth": 3.2,
+          "sameLevelWalkThrough": true
+        }
+      }
+    ]
+  },
+  {
+    "floor": 3,
+    "label": "Tầng 3 · Xanh chàm",
+    "tableSlots": 16,
+    "stairs": [
+      {
+        "direction": "down",
+        "y": [
+          9.5,
+          17.0
+        ],
+        "width": 1.8,
+        "rise": 3.5
+      }
+    ]
+  }
+]

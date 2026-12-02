@@ -1,0 +1,80 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "showroom-anh-khoa",
+  "family": "display-gallery",
+  "purpose": "Nâng cấp không gian trưng bày Showroom Anh Khoa. Xe cổ 1936 là điểm nhìn khi bước vào.",
+  "runtimeSurface": "/lab/city?room=showroom_oto",
+  "boundsMeters": [
+    44,
+    30,
+    7
+  ],
+  "hero": {
+    "id": "classic",
+    "role": "Xe cổ 1936 trên bệ xoay trung tâm",
+    "reservedBoundsMeters": [
+      7,
+      7,
+      2.4
+    ]
+  },
+  "symmetry": {
+    "mode": "bilateral",
+    "order": 2,
+    "appliesTo": [
+      "architecture",
+      "barriers",
+      "circulation",
+      "repeatedProps"
+    ],
+    "exceptions": [
+      "Các nhóm xe hai bên có số lượng khác nhau. Quầy lễ tân, góc chờ và bảng xe cổ lệch trục theo chức năng. Coupe bạc lệch trục để tách dáng khỏi xe cổ khi nhìn từ cửa."
+    ]
+  },
+  "circulation": {
+    "description": "Từ cửa giữa đi trên dải sàn rộng 3,2 m đến bệ xe cổ rồi rẽ trái hoặc phải.",
+    "minimumClearanceMeters": 3.2
+  },
+  "productionCamera": {
+    "location": [
+      22,
+      -28.4,
+      1.85
+    ],
+    "target": [
+      22,
+      -14,
+      1.9
+    ],
+    "verticalFovDegrees": 50,
+    "viewport": [
+      900,
+      560
+    ]
+  },
+  "performanceBudget": {
+    "maxSceneTriangles": 140000,
+    "maxVLowBytes": 0,
+    "maxHighTextureBytes": 0
+  },
+  "creditBudget": {
+    "maximumCredits": 0,
+    "approvalRequired": true
+  },
+  "environment": {
+    "type": "none",
+    "identity": "",
+    "source": "",
+    "assignmentKey": ""
+  },
+  "artifacts": {
+    "floorPlan": "plans/mat-bang.png",
+    "reflectedCeilingPlan": "plans/tran-phan-chieu.png",
+    "planMetadata": "plan-metadata.json",
+    "wallElevations": [
+      "plans/front-elevation.png"
+    ],
+    "visualTarget": "renders/tu-cua-vao.png",
+    "openingContactSheet": "masks/openings.png"
+  }
+}

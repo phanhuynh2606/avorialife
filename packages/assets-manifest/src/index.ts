@@ -18,6 +18,16 @@ export type AssetKey =
   | (typeof AssetKeys.MAPS)[keyof typeof AssetKeys.MAPS]
   | (typeof AssetKeys.AUDIO)[keyof typeof AssetKeys.AUDIO];
 
+export const GAME_HALL_ASSETS = {
+  floors: [
+    "/models/game-hall/floor-1.glb",
+    "/models/game-hall/floor-2.glb",
+    "/models/game-hall/floor-3.glb",
+  ],
+  wood: "/models/game-hall/wood.webp",
+  felt: "/models/game-hall/felt.webp",
+} as const;
+
 export const HANOI_MODELS = {
   thap_rua: "/models/city/thap_rua.glb",
   cau_the_huc: "/models/city/cau_the_huc.glb",

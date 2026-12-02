@@ -1,0 +1,39 @@
+{
+  "schema": "game-room.layout.v1",
+  "roomId": "showroom-anh-khoa",
+  "units": "meters",
+  "surfaces": [
+    {
+      "id": "floor"
+    },
+    {
+      "id": "left"
+    },
+    {
+      "id": "right"
+    },
+    {
+      "id": "back"
+    },
+    {
+      "id": "front"
+    },
+    {
+      "id": "ceiling"
+    }
+  ],
+  "instances": [],
+  "productionCamera": {
+    "location": [
+      22,
+      -28.4,
+      1.85
+    ],
+    "target": [
+      22,
+      -14,
+      1.9
+    ],
+    "verticalFovDegrees": 50
+  }
+}

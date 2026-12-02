@@ -1,0 +1,23 @@
+{
+  "schema": "game-room.opening-schedule.v1",
+  "roomId": "showroom-anh-khoa",
+  "primaryArrival": {
+    "openingId": "front-entry",
+    "exception": ""
+  },
+  "openings": [
+    {
+      "id": "front-entry",
+      "kind": "door",
+      "wallId": "front",
+      "widthMeters": 3.2,
+      "heightMeters": 3.33,
+      "thresholdMeters": 0,
+      "depthMeters": 0.12,
+      "destination": "Lối giữa dẫn tới xe cổ 1936",
+      "mask": "masks/front-entry.png",
+      "cutter": "masks/front-entry.json",
+      "approved": false
+    }
+  ]
+}

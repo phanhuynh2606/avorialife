@@ -1,0 +1,20 @@
+[
+  {
+    "floor": 1,
+    "materials": 10,
+    "triangles": 16735,
+    "bytes": 249168
+  },
+  {
+    "floor": 2,
+    "materials": 10,
+    "triangles": 18594,
+    "bytes": 270140
+  },
+  {
+    "floor": 3,
+    "materials": 10,
+    "triangles": 15379,
+    "bytes": 235252
+  }
+]

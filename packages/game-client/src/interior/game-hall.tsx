@@ -1,20 +1,23 @@
 // Cung Giải Trí trong nhà 40 × 30 m: mỗi trò một bàn thật (mặt bàn vẽ đúng kiểu bàn cờ/bài), biển tên treo trên bàn.
 // Đứng gần bàn bấm E mở sảnh minigame chọn sẵn trò đó; gần quầy anh Phúc bấm E mở sảnh chung; ra cửa thì về phố.
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import { useFrame, type ThreeElements } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
-import { INTERIORS, MINIGAME_CONFIG, flightPoint, flightRect, floorFlights, hallFloorHeight, onFlight, type Flight, type GameHallDef, type GameTable } from "@avoria/game-config";
+import { GAME_HALL_ASSETS } from "@avoria/assets-manifest";
+import { INTERIORS, MINIGAME_CONFIG, flightPoint, floorFlights, hallFloorHeight, hallStairDirection, type GameHallDef, type GameTable } from "@avoria/game-config";
 import type { TableSummary } from "@avoria/contracts";
 import type { GameBridge } from "../bridge";
 import { useDispose } from "../hooks/use-dispose";
+import { NpcModel } from "../npcs";
 import { RemotePlayers } from "../RemotePlayers";
-import { KeyPrompt, RoomShell, Sofa, WALL_H, ZoneSign, useKeyE, useRoomDoor } from "./shell";
+import { BLOCK, KeyPrompt, WALL_H, ZoneSign, useKeyE, useRoomDoor } from "./shell";
 import { TABLE_SEATS, TOP, chairAt, setHallSeats } from "./hall-seats";
 
 // đứng trong bán kính này quanh tâm bàn (tính từ mép ghế) thì bàn sáng gợi ý
 const NEAR = { board: 2.6, round: 3, big: 4.4 } as const;
 const TABLE_H = 0.78;
+const TABLE_TEXTURES = [GAME_HALL_ASSETS.wood, GAME_HALL_ASSETS.felt];
 
 type Draw = (g: CanvasRenderingContext2D, n: number) => void;
 const grid = (bg: string, line: string, cols: number, rows: number): Draw => (g, n) => {
@@ -97,7 +100,7 @@ function faceTexture(t: GameTable) {
 }
 
 // Đồ nội thất từ Hotel Casino kit của Polyfork (low-poly, màu theo đỉnh, kích thước mét thật): public/models/polyfork/casino-*.glb
-type Prop = "chair" | "pendant-lamp" | "pit-sign" | "chandelier" | "urn-palm" | "velvet-rope";
+type Prop = "chair" | "urn-palm" | "velvet-rope";
 const url = (n: Prop) => `/models/polyfork/casino-${n}.glb`;
 
 function Model({ name, ...rest }: { name: Prop } & ThreeElements["group"]) {
@@ -106,49 +109,8 @@ function Model({ name, ...rest }: { name: Prop } & ThreeElements["group"]) {
   return <primitive object={obj} {...rest} />;
 }
 
-/** Dây treo từ trần xuống móc của đèn (mẫu đèn dựng cho trần 4 m, phòng mình cao 7 m). */
-const Cord = ({ from, x = 0 }: { from: number; x?: number }) => (
-  <mesh position={[x, (from + WALL_H) / 2, 0]}>
-    <cylinderGeometry args={[0.015, 0.015, WALL_H - from, 6]} />
-    <meshStandardMaterial color="#2a1a12" />
-  </mesh>
-);
-
 /** Ghế bàn chơi quay mặt vào tâm bàn (mẫu nhìn về +Z). */
 const Chair = ({ a, r }: { a: number; r: number }) => <Model name="chair" position={[Math.sin(a) * r, 0, Math.cos(a) * r]} rotation-y={a + Math.PI} />;
-
-/** Biển treo khu kiểu casino (nhãn trống), dán tên khu tiếng Việt lên cả hai mặt. */
-function PitSign({ name, x, y, h }: { name: string; x: number; y: number; h: number }) {
-  const tex = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 160;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#f6d48a";
-    g.font = "800 64px 'Be Vietnam Pro', serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(name.toUpperCase(), 256, 84, 480);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, [name]);
-  useDispose(tex, (t) => t.dispose());
-  // mẫu biển: mặt biển quanh 2.95 m, hai thanh treo lên tới 4 m; dời cả khối để tâm biển ở độ cao h
-  return (
-    <group position={[x, h - 2.95, y]}>
-      <Model name="pit-sign" />
-      <Cord from={4} x={-0.9} />
-      <Cord from={4} x={0.9} />
-      {[0.1, -0.1].map((z) => (
-        <mesh key={z} position={[0, 2.95, z]} rotation-y={z < 0 ? Math.PI : 0}>
-          <planeGeometry args={[1.7, 0.53]} />
-          <meshBasicMaterial map={tex} transparent toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 /** Bàn minigame thật đang gắn ở bàn 3D này (đã lọc theo phòng); undefined = trống. */
 type TableStat = TableSummary;
@@ -196,30 +158,40 @@ function Table({ t, near, stat }: { t: GameTable; near: boolean; stat?: TableSta
   useDispose(tex, (x) => x?.dispose());
   const top = TOP[t.kind];
   const round = t.kind === "round";
+  const featured = t.kind === "big";
   const felt = t.game === "baucua" ? "#8a1f24" : "#1f6a43";
+  const [wood, feltMap] = useTexture(TABLE_TEXTURES);
+  useEffect(() => {
+    for (const map of [wood, feltMap]) {
+      if (map && map.colorSpace !== THREE.SRGBColorSpace) {
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.needsUpdate = true;
+      }
+    }
+  }, [wood, feltMap]);
   return (
     <group position={[t.x, 0, t.y]}>
       {round ? (
         <mesh position-y={TABLE_H} castShadow receiveShadow>
           <cylinderGeometry args={[top / 2, top / 2, 0.08, 40]} />
-          <meshStandardMaterial color={felt} roughness={0.95} />
+          <meshStandardMaterial map={feltMap} color={felt} roughness={0.97} />
         </mesh>
       ) : (
         <>
           <mesh position-y={TABLE_H - 0.03} castShadow receiveShadow>
-            <boxGeometry args={[top + 0.16, 0.08, top + 0.16]} />
-            <meshStandardMaterial color="#5b3a22" roughness={0.5} />
+            <boxGeometry args={[top + 0.23, 0.10, top + 0.23]} />
+            <meshStandardMaterial map={wood} color="#90603d" roughness={0.63} />
           </mesh>
           <mesh position-y={TABLE_H + 0.03} rotation-x={-Math.PI / 2}>
             <planeGeometry args={[top, top]} />
-            <meshStandardMaterial map={tex} roughness={0.6} />
+            <meshStandardMaterial map={tex} roughness={0.87} />
           </mesh>
         </>
       )}
       {round && (
         <mesh position-y={TABLE_H + 0.04} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[top / 2, 0.06, 8, 40]} />
-          <meshStandardMaterial color="#5b3a22" roughness={0.5} />
+          <torusGeometry args={[top / 2, 0.063, 6, 40]} />
+          <meshStandardMaterial map={wood} color="#916342" roughness={0.63} />
         </mesh>
       )}
       {/* bài úp giữa bàn / 3 xúc xắc Bầu Cua */}
@@ -232,152 +204,54 @@ function Table({ t, near, stat }: { t: GameTable; near: boolean; stat?: TableSta
         ))}
       <mesh position-y={TABLE_H / 2}>
         <cylinderGeometry args={[0.1, round ? 0.4 : 0.3, TABLE_H, 12]} />
-        <meshStandardMaterial color="#3b2a1e" roughness={0.6} />
+        <meshStandardMaterial map={wood} color="#70492e" roughness={0.7} />
       </mesh>
       {Array.from({ length: TABLE_SEATS[t.kind] }, (_, i) => (
         <Chair key={i} {...chairAt(t, i)} />
       ))}
-      {/* đèn: bàn Tỷ Phú treo đèn chùm pha lê (đung đưa nhẹ), bàn khác đèn thả bàn chơi; bàn được nhắm/có người sáng hơn */}
-      {t.kind === "big" ? (
-        <group position-y={2.3}>
-          <Model name="chandelier" />
-          <Cord from={6.3} />
-        </group>
-      ) : (
-        <group position-y={-0.6} rotation-y={t.kind === "board" ? Math.PI / 2 : 0}>
-          <Model name="pendant-lamp" />
-          <Cord from={3.4} x={-0.72} />
-          <Cord from={3.4} x={0.72} />
-        </group>
+      {(!featured || near || stat) && (
+        <ZoneSign name={MINIGAME_CONFIG.games[t.game]?.name ?? t.game} x={0} y={0} h={4.05} size={featured ? 3.6 : 2.4} />
       )}
-      {/* bàn có người chờ sáng xanh mời vào, đang chơi sáng vàng, trống thì mờ */}
-      <pointLight
-        position={[0, 2.9, 0]}
-        intensity={near ? 26 : stat ? 20 : 9}
-        distance={t.kind === "big" ? 9 : 6}
-        color={waiting ? "#c8ffd2" : "#ffe6b8"}
-      />
-      <ZoneSign name={MINIGAME_CONFIG.games[t.game]?.name ?? t.game} x={0} y={0} h={4.05} size={t.kind === "big" ? 3.6 : 2.4} />
-      <StatusSign text={statText(stat)} color={live} h={3.68} size={t.kind === "big" ? 3.6 : 2.6} />
+      {(near || stat) && <StatusSign text={statText(stat)} color={live} h={3.68} size={featured ? 3.6 : 2.6} />}
       {near && <KeyPrompt y={2.1} text="Chơi" />}
     </group>
   );
 }
 
-/** Toạ độ 3D [x, y, z] từ (dọc thang, cao, ngang thang). */
-const at3 = (f: Flight, a: number, h: number, c: number): [number, number, number] => (f.axis === "x" ? [a, h, c] : [c, h, a]);
-/** Kích thước hộp [x, y, z] từ (dọc, cao, ngang). */
-const size3 = (f: Flight, a: number, h: number, c: number): [number, number, number] => (f.axis === "x" ? [a, h, c] : [c, h, a]);
-
-const GOLD = "#c9a45a";
-const BALUSTER = 0.3; // khoảng cách con tiện lan can
-const RAIL_H = 0.95;
-
-/** Lan can: tay vịn + thanh dưới + con tiện dày, chạy từ a0 tới a1 dọc mép `c`; h(a) = cao chân lan can ở chỗ a. */
-function Balustrade({ f, a0, a1, c, h }: { f: Flight; a0: number; a1: number; c: number; h: (a: number) => number }) {
-  const n = Math.max(2, Math.round(Math.abs(a1 - a0) / BALUSTER));
-  const len = Math.abs(a1 - a0);
-  const dh = h(a1) - h(a0);
-  const s = Math.sign(a1 - a0);
-  const tilt = Math.atan2(dh, len);
-  const rot: [number, number, number] = f.axis === "x" ? [0, 0, tilt * s] : [-tilt * s, 0, 0];
-  const am = (a0 + a1) / 2;
-  const hm = (h(a0) + h(a1)) / 2;
-  const bar = (y: number, t: number) => (
-    <mesh position={at3(f, am, hm + y, c)} rotation={rot}>
-      <boxGeometry args={size3(f, Math.hypot(len, dh), t, t)} />
-      <meshStandardMaterial color={GOLD} roughness={0.35} metalness={0.4} />
-    </mesh>
-  );
+function HallArchitecture({ room, def, onReady }: { room: number; def: GameHallDef; onReady: () => void }) {
+  const { scene } = useGLTF(GAME_HALL_ASSETS.floors[room - 1] ?? GAME_HALL_ASSETS.floors[0], false, true);
+  useTexture(TABLE_TEXTURES);
+  useEffect(onReady, [scene, onReady]);
+  const model = useMemo(() => {
+    const clone = scene.clone();
+    clone.traverse((object) => {
+      if (object instanceof THREE.Mesh) object.receiveShadow = true;
+    });
+    return clone;
+  }, [scene]);
+  const { w, d, door, counter } = def;
   return (
-    <group>
-      {bar(RAIL_H, 0.08)}
-      {bar(0.12, 0.05)}
-      {Array.from({ length: n + 1 }, (_, k) => {
-        const a = a0 + ((a1 - a0) * k) / n;
-        return (
-          <mesh key={k} position={at3(f, a, h(a) + RAIL_H / 2, c)}>
-            <boxGeometry args={[k === 0 || k === n ? 0.12 : 0.045, RAIL_H, k === 0 || k === n ? 0.12 : 0.045]} />
-            <meshStandardMaterial color={GOLD} roughness={0.35} metalness={0.4} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
-}
-
-/**
- * Một đoạn thang sát tường. `up`: bậc nổi từ sàn lên tới trần tầng (đầu thang chui vào khối tường cao tới trần);
- * còn lại là lỗ thang xuống nhìn từ tầng trên: giếng thang bao quanh, bậc chìm dần từ đầu (0) tới chân (-rise).
- */
-function FlightMesh({ f, up }: { f: Flight; up: boolean }) {
-  const len = Math.abs(f.to - f.from);
-  const n = Math.round(len / 0.35);
-  const step = (f.to - f.from) / n;
-  const s = Math.sign(f.to - f.from);
-  const w = f.c1 - f.c0;
-  const cm = (f.c0 + f.c1) / 2;
-  const railC = f.rail + (f.rail === f.c0 ? -0.1 : 0.1);
-  // độ cao mặt bậc ở chỗ a so với sàn tầng đang đứng
-  const at = (a: number) => {
-    const t = Math.min(1, Math.max(0, (a - f.from) / (f.to - f.from)));
-    return up ? t * f.rise : -(1 - t) * f.rise;
-  };
-  return (
-    <group>
-      {Array.from({ length: n }, (_, i) => {
-        const top = at(f.from + (i + 1) * step);
-        // thang lên kéo khối từ sàn; thang xuống kéo khối từ đáy giếng để không hở gầm
-        const base = up ? 0 : -f.rise - 0.2;
-        return (
-          <mesh key={i} position={at3(f, f.from + (i + 0.5) * step, (top + base) / 2, cm)} castShadow receiveShadow>
-            <boxGeometry args={size3(f, Math.abs(step), Math.max(0.05, top - base), w)} />
-            <meshStandardMaterial color={i % 2 ? "#7a4b2a" : "#8a5a34"} roughness={0.6} />
-          </mesh>
-        );
-      })}
-      {up ? (
-        <>
-          {/* lan can dốc theo thang, chừa chân thang để bước vào */}
-          <Balustrade f={f} a0={f.from + s * 0.4} a1={f.to} c={railC} h={at} />
-          {/* đầu thang chui vào khối tường cao tới trần (là sàn tầng trên) */}
-          <mesh position={at3(f, f.to + s * 0.7, WALL_H / 2, cm - 0.1)}>
-            <boxGeometry args={size3(f, 1.4, WALL_H, w + 0.2)} />
-            <meshStandardMaterial color="#5a1a20" roughness={0.9} />
-          </mesh>
-        </>
-      ) : (
-        <>
-          {/* giếng thang: tường + đáy (mặt trong) bao quanh lỗ, không lộ khoảng trống dưới sàn */}
-          <mesh position={at3(f, (f.from + f.to) / 2, -f.rise / 2 - 0.2, cm)}>
-            <boxGeometry args={size3(f, len, f.rise + 0.4, w)} />
-            <meshStandardMaterial color="#5a1a20" roughness={0.9} side={THREE.BackSide} />
-          </mesh>
-          {/* lan can ngang dọc miệng lỗ; đầu thang (ngang sàn) bước xuống từ chiếu nghỉ */}
-          <Balustrade f={f} a0={f.from} a1={f.to} c={railC} h={() => 0} />
-          <Balustrade f={{ ...f, axis: f.axis === "x" ? "y" : "x" }} a0={f.c0 - 0.1} a1={f.c1} c={f.from - s * 0.05} h={() => 0} />
-        </>
-      )}
-    </group>
-  );
-}
-
-/** Sàn gỗ cả phòng, khoét lỗ thang xuống (tầng 2 trở lên) từ mép thang tới tường. */
-function HallFloor({ w, d, hole }: { w: number; d: number; hole?: Flight }) {
-  const geo = useMemo(() => {
-    const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, -d), new THREE.Vector2(0, -d)]);
-    if (hole) {
-      const r = flightRect(hole, hole.from, hole.to, hole.c0, hole.c1);
-      // shape nằm trên mặt xy với y âm = vào trong phòng
-      s.holes.push(new THREE.Path([new THREE.Vector2(r.x, -r.y), new THREE.Vector2(r.x, -(r.y + r.h)), new THREE.Vector2(r.x + r.w, -(r.y + r.h)), new THREE.Vector2(r.x + r.w, -r.y)]));
-    }
-    return new THREE.ShapeGeometry(s);
-  }, [w, d, hole]);
-  useDispose(geo, (g) => g.dispose());
-  return (
-    <mesh geometry={geo} rotation-x={-Math.PI / 2} receiveShadow>
-      <meshStandardMaterial color="#b98a5a" roughness={0.35} />
-    </mesh>
+    <>
+      <primitive object={model} />
+      {/* Các mesh này dành riêng cho camera, giữ góc nhìn ở phía trong cửa và tường. */}
+      {[-0.1, w + 0.1].map((x) => (
+        <mesh key={x} position={[x, WALL_H / 2, d / 2]} visible={false} userData={BLOCK}>
+          <boxGeometry args={[0.2, WALL_H, d]} />
+        </mesh>
+      ))}
+      {[0, d].map((z) => (
+        <mesh key={z} position={[w / 2, WALL_H / 2, z]} visible={false} userData={BLOCK}>
+          <boxGeometry args={[w, WALL_H, 0.08]} />
+        </mesh>
+      ))}
+      <mesh position={[w / 2, WALL_H, d / 2]} visible={false} userData={BLOCK}>
+        <boxGeometry args={[w, 0.12, d]} />
+      </mesh>
+      <ZoneSign name="Lối ra" x={door.x} y={d - 0.18} h={3.75} size={2} />
+      <group position={[counter.x, 0, counter.y - 1.3]}>
+        <NpcModel code="npc_anh_phuc" />
+      </group>
+    </>
   );
 }
 
@@ -421,25 +295,22 @@ function StairsGuide({ from, to }: { from: { x: number; y: number }; to: { x: nu
 }
 
 /** `code`: mã phòng (kind game_hall) trong INTERIORS. */
-export function GameHallRoom({ bridge, code, room = 1 }: { bridge: GameBridge; code: string; room?: number }) {
+export function GameHallRoom({ bridge, code, room = 1, onReady }: {
+  bridge: GameBridge;
+  code: string;
+  room?: number;
+  onReady: () => void;
+}) {
   const def = INTERIORS[code] as GameHallDef;
-  const { w, d, counter } = def;
+  const { counter } = def;
   const floor = useMemo(() => (x: number, y: number) => hallFloorHeight(def, room, { x, y }), [def, room]);
   const playerPos = useRoomDoor(bridge, code, floor);
   // đi tới đầu kia của thang thì đổi tầng (một lần mỗi lần đi tới, quay lại sàn mới bắn lại được)
   const atEnd = useRef(false);
-  const { up, down } = floorFlights(def, room);
-  // biển treo phía trên lan can, lùi vào trong phòng để không lấp vào tường (biển luôn quay về camera)
-  const wallSign = (f: Flight) => {
-    const a = (f.from + f.to) / 2, c = f.rail === f.c0 ? f.rail - 1.2 : f.rail + 1.2;
-    return f.axis === "x" ? { x: a, y: c } : { x: c, y: a };
-  };
+  const { up } = floorFlights(def, room);
   useFrame(() => {
     const p = { x: playerPos.x, y: playerPos.z };
-    const tu = up ? onFlight(up, p) : null;
-    const td = down ? onFlight(down, p) : null;
-    // lên gần đầu thang thì lên tầng; xuống gần chân lỗ thang thì xuống tầng
-    const end = (tu ?? 0) > 0.92 ? 1 : td !== null && td < 0.08 ? -1 : 0;
+    const end = hallStairDirection(def, room, p);
     if (end && !atEnd.current) bridge.emit({ type: "changeFloor", dir: end });
     atEnd.current = !!end;
   });
@@ -476,30 +347,13 @@ export function GameHallRoom({ bridge, code, room = 1 }: { bridge: GameBridge; c
 
   return (
     <group>
-      <hemisphereLight args={["#fff3e0", "#8a6a4a", 1]} />
-      {/* sàn gỗ ấm + thảm từng khu + lối thảm đỏ từ cửa vào Sảnh Tỷ Phú */}
-      <HallFloor w={w} d={d} hole={down} />
-      <mesh rotation-x={-Math.PI / 2} position={[w / 2, 0.006, (10.5 + d) / 2]}>
-        <planeGeometry args={[3.6, d - 10.5]} />
-        <meshStandardMaterial color="#8a1f24" roughness={0.9} />
-      </mesh>
-      {def.zones.map((z) => (
-        <group key={z.name}>
-          <mesh rotation-x={-Math.PI / 2} position={[z.x + z.w / 2, 0.004, z.y + z.d / 2]} receiveShadow>
-            <planeGeometry args={[z.w, z.d]} />
-            <meshStandardMaterial color={z.color} roughness={0.85} />
-          </mesh>
-          <Suspense fallback={null}>
-            <PitSign name={z.name} x={z.x + z.w / 2} y={z.y + 0.4} h={z.name === "Sảnh Tỷ Phú" ? 5.6 : 5.2} />
-          </Suspense>
-        </group>
-      ))}
-      {/* màn LED bảng xếp hạng sau bàn Tỷ Phú */}
-      <mesh position={[w / 2, 3.4, 0.15]}>
-        <planeGeometry args={[11, 3.2]} />
-        <meshBasicMaterial color="#1a1030" toneMapped={false} />
-      </mesh>
-      <RoomShell code={code} npc="npc_anh_phuc" counterLabel="Quầy · Anh Phúc" backWall="#5a1a20" sideWall="#f3e6c8" />
+      <hemisphereLight args={["#fff6e8", "#a58872", 1.65]} />
+      <directionalLight position={[14, 6.5, 23]} color="#fff2df" intensity={0.85} />
+      <pointLight position={[def.w / 2, 4.5, 5.5]} color="#ffdeb2" intensity={65} distance={13} />
+      <pointLight position={[def.w - 1, 5.8, 10.8]} color="#ffe8c9" intensity={28} distance={10} />
+      <Suspense fallback={null}>
+        <HallArchitecture room={room} def={def} onReady={onReady} />
+      </Suspense>
       <Suspense fallback={null}>
         {def.tables.map((t, i) => (
           <Table key={i} t={t} near={near === i} stat={stats.get(i)} />
@@ -517,16 +371,7 @@ export function GameHallRoom({ bridge, code, room = 1 }: { bridge: GameBridge; c
           <Model key={`${x}:${y}`} name="urn-palm" position={[x!, 0, y!]} />
         ))}
       </Suspense>
-      {up && <FlightMesh f={up} up />}
-      {down && <FlightMesh f={down} up={false} />}
-      {/* biển to treo cao trên tường ngay trên thang */}
-      {up && <ZoneSign name={`Lên Tầng ${room + 1}`} {...wallSign(up)} h={5.8} size={4.2} />}
-      {down && <ZoneSign name={`Xuống Tầng ${room - 1}`} {...wallSign(down)} h={up ? 3 : 4} size={4.2} />}
-      {/* tầng trệt: thảm mũi tên từ cửa tới chân thang lên */}
       {up && room === 1 && <StairsGuide from={{ x: def.door.x + 1.8, y: flightPoint(up, 0).y + 0.9 }} to={{ x: up.c0 - 0.3, y: flightPoint(up, 0).y + 0.9 }} />}
-      {/* góc chờ cạnh cửa */}
-      <Sofa x={27.3} y={27} />
-      <Sofa x={31.8} y={27} />
       <RemotePlayers bridge={bridge} />
     </group>
   );

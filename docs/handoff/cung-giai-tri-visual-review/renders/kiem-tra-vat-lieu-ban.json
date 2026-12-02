@@ -1,0 +1,20 @@
+[
+  {
+    "scene": "Tầng 1 · Đỏ rượu vang",
+    "tables": 16,
+    "feltTops": 8,
+    "inlaidTops": 8
+  },
+  {
+    "scene": "Tầng 2 · Xanh ngọc",
+    "tables": 16,
+    "feltTops": 8,
+    "inlaidTops": 8
+  },
+  {
+    "scene": "Tầng 3 · Xanh chàm",
+    "tables": 16,
+    "feltTops": 8,
+    "inlaidTops": 8
+  }
+]

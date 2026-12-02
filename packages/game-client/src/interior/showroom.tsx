@@ -5,13 +5,34 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { useDispose } from "../hooks/use-dispose";
 import * as THREE from "three/webgpu";
-import { INTERIORS, VEHICLES, type InteriorSlot, type ShowroomDef } from "@avoria/game-config";
+import {
+  INTERIORS,
+  VEHICLES,
+  type InteriorSlot,
+  type ShowroomDef,
+} from "@avoria/game-config";
 import type { GameBridge } from "../bridge";
 import { RemotePlayers } from "../RemotePlayers";
 import { VehicleMesh } from "../vehicles";
-import { KeyPrompt, Plant, RoomShell, Sofa, ZoneSign, useKeyE, useRoomDoor } from "./shell";
+import {
+  KeyPrompt,
+  Plant,
+  RoomShell,
+  Sofa,
+  WALL_H,
+  ZoneSign,
+  useKeyE,
+  useRoomDoor,
+} from "./shell";
 
-const STAGE_H = 0.45;
+const STAGE_H = 0.26;
+const HERO_H = 0.48;
+const BRASS = "#c69c65";
+const STONE = "#8c8275";
+const PLINTH = "#292729";
+const WALNUT = "#744633";
+const CARPET = "#672632";
+const DIFFUSER = "#fff2d8";
 // đứng trong bán kính này quanh tâm bục thì bảng giá sáng lên, E mở bảng mua
 const NEAR = 4.2;
 const vnd = (n: number) => n.toLocaleString("vi-VN");
@@ -31,115 +52,266 @@ function makeSpecBoard(car: string) {
   c.width = 512;
   c.height = 320;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#1c1e23";
+  g.fillStyle = "#202a29";
   g.beginPath();
   g.roundRect(0, 0, 512, 320, 22);
   g.fill();
   g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(0, 0, 512, 64, [22, 22, 0, 0]);
-  g.fill();
-  g.textAlign = "center";
+  g.fillRect(28, 28, 6, 32);
+  g.textAlign = "left";
   g.textBaseline = "middle";
   g.fillStyle = "#fff";
-  g.font = "800 34px 'Be Vietnam Pro', sans-serif";
-  g.fillText(tier, 256, 34);
-  g.font = "800 46px 'Be Vietnam Pro', sans-serif";
-  g.fillText(v.name, 256, 112);
-  g.fillStyle = "#f6c948";
+  g.font = "700 28px 'Be Vietnam Pro', sans-serif";
+  g.fillText(tier, 48, 46, 436);
+  g.font = "800 43px 'Be Vietnam Pro', sans-serif";
+  g.fillText(v.name, 28, 103, 456);
+  g.fillStyle = "#f6d194";
   g.font = "800 50px 'Be Vietnam Pro', sans-serif";
-  g.fillText(`🪙 ${vnd(v.priceXu)}`, 256, 182);
+  g.fillText(`${vnd(v.priceXu)} Xu`, 28, 170, 456);
   g.fillStyle = "#c9b6ff";
   g.font = "700 36px 'Be Vietnam Pro', sans-serif";
-  g.fillText(v.priceGems != null ? `💎 ${vnd(v.priceGems)} KC` : "Không bán bằng KC", 256, 238);
-  g.fillStyle = "#c8c2b6";
+  g.fillText(
+    v.priceGems != null ? `${vnd(v.priceGems)} KC` : "Không bán bằng KC",
+    28,
+    228,
+    456,
+  );
+  g.fillStyle = "#dedbd2";
   g.font = "600 30px 'Be Vietnam Pro', sans-serif";
-  g.fillText(`Cấp ${v.unlockLevel} · ${Math.round(v.speed * 3.6)} km/h`, 256, 290);
+  g.fillText(
+    `Cấp ${v.unlockLevel} · ${Math.round(v.speed * 3.6)} km/h`,
+    28,
+    282,
+    456,
+  );
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
 
-function SpecStand({ car, near }: { car: string; near: boolean }) {
+function makeFloorTiles(w: number, d: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = "#bdb3a7";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 0, 128, 128);
+  const tiles = new THREE.CanvasTexture(canvas);
+  tiles.colorSpace = THREE.SRGBColorSpace;
+  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+  tiles.repeat.set(w / 4, d / 4);
+  tiles.anisotropy = 4;
+  return tiles;
+}
+
+function SpecStand({ car }: { car: string }) {
   const tex = useMemo(() => makeSpecBoard(car), [car]);
   useDispose(tex, (t) => t.dispose());
   return (
     <group>
-      <mesh position-y={0.5}>
-        <cylinderGeometry args={[0.04, 0.04, 1, 8]} />
-        <meshStandardMaterial color="#9a9a9a" metalness={0.9} roughness={0.3} />
+      <mesh position-y={0.33}>
+        <boxGeometry args={[0.16, 0.66, 0.16]} />
+        <meshStandardMaterial color={PLINTH} roughness={0.44} />
       </mesh>
-      <mesh position-y={0.02}>
-        <cylinderGeometry args={[0.25, 0.25, 0.04, 16]} />
-        <meshStandardMaterial color="#555" metalness={0.8} roughness={0.3} />
+      <mesh position-y={0.025}>
+        <boxGeometry args={[0.68, 0.05, 0.44]} />
+        <meshStandardMaterial color={PLINTH} roughness={0.44} />
       </mesh>
       {/* nghiêng ra sau cho người đứng trước đọc dễ */}
-      <mesh position-y={1.15} rotation-x={-0.25}>
-        <planeGeometry args={[1.25, 0.78]} />
-        <meshBasicMaterial map={tex} toneMapped={false} side={THREE.DoubleSide} />
-      </mesh>
-      {near && <KeyPrompt y={1.9} text="Xem & mua xe" />}
+      <group position-y={0.74} rotation-x={-0.38}>
+        <mesh>
+          <boxGeometry args={[1.35, 0.85, 0.055]} />
+          <meshStandardMaterial color={PLINTH} roughness={0.42} />
+        </mesh>
+        <mesh position-z={0.03}>
+          <planeGeometry args={[1.28, 0.8]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      </group>
     </group>
   );
 }
 
-function Car({ slot, near, onStage }: { slot: InteriorSlot; near: boolean; onStage: boolean }) {
+function Car({
+  slot,
+  near,
+  onStage,
+}: {
+  slot: InteriorSlot;
+  near: boolean;
+  onStage: boolean;
+}) {
   const g = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (slot.spin && g.current) g.current.rotation.y += dt * 0.3;
   });
   const base = onStage ? STAGE_H : 0;
-  const legend = slot.car === "classic";
+  const legend = VEHICLES[slot.car]?.tier === "legend";
+  const platformHeight = legend ? HERO_H : slot.spin ? 0.2 : 0.16;
   return (
     <group position={[slot.x, base, slot.y]}>
       {slot.spin ? (
-        <mesh position={[0, 0.1, 0]} receiveShadow>
-          <cylinderGeometry args={[legend ? 3 : 2.7, legend ? 3.1 : 2.8, 0.2, 56]} />
-          <meshStandardMaterial color={legend ? "#d9b76a" : "#1d2026"} metalness={0.8} roughness={0.2} />
+        <mesh position-y={platformHeight / 2} receiveShadow>
+          <cylinderGeometry
+            args={[legend ? 3 : 2.7, legend ? 3.13 : 2.8, platformHeight, 56]}
+          />
+          <meshStandardMaterial
+            color={PLINTH}
+            metalness={0.26}
+            roughness={0.34}
+          />
         </mesh>
       ) : (
         <mesh position={[0, 0.08, 0]} rotation-y={slot.yaw} receiveShadow>
           {/* dài theo thân xe (xe hướng +Z) */}
           <boxGeometry args={[3, 0.16, 5.4]} />
-          <meshStandardMaterial color="#f7f4ee" roughness={0.3} />
+          <meshStandardMaterial color={STONE} roughness={0.52} />
         </mesh>
       )}
-      <group ref={g} position-y={slot.spin ? 0.2 : 0.16} rotation-y={slot.yaw}>
-        <VehicleMesh kind={slot.car} />
+      <group
+        ref={g}
+        position-y={platformHeight}
+        rotation-y={slot.yaw + (legend ? 0.9 : 0)}
+      >
+        <VehicleMesh kind={slot.car} showroom />
       </group>
-      {/* đèn rọi riêng từng xe; Huyền thoại sáng hơn */}
-      <pointLight position={[0, 4.5, 0]} intensity={legend ? 60 : 30} distance={9} color="#fff1d6" />
-      {legend &&
-        [0, 1, 2, 3].map((i) => {
-          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-          return (
-            <mesh key={i} position={[Math.cos(a) * 3.4, 0.45, Math.sin(a) * 3.4]}>
-              <cylinderGeometry args={[0.06, 0.09, 0.9, 10]} />
-              <meshStandardMaterial color="#d9b76a" metalness={0.9} roughness={0.25} />
-            </mesh>
-          );
-        })}
       {legend && (
-        <mesh position-y={0.8} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[3.4, 0.035, 6, 64]} />
-          <meshStandardMaterial color="#8b1c24" />
-        </mesh>
+        <group>
+          <mesh position-y={0.12}>
+            <cylinderGeometry args={[3.108, 3.125, 0.052, 56, 1, true]} />
+            <meshStandardMaterial
+              color={BRASS}
+              roughness={0.38}
+              metalness={0.5}
+            />
+          </mesh>
+          <mesh position-y={HERO_H + 0.004} rotation-x={-Math.PI / 2}>
+            <ringGeometry args={[2.91, 2.965, 56]} />
+            <meshBasicMaterial color="#c89457" />
+          </mesh>
+          <HeroLight />
+        </group>
       )}
       {/* bảng đứng trước mũi xe: xe chéo thì bảng xoay theo (xe xoay tròn thì đứng thẳng) */}
       <group rotation-y={slot.spin ? 0 : slot.yaw}>
-        <group position={[0, 0, onStage ? 3.9 : 3.3]}>
-          <SpecStand car={slot.car} near={near} />
+        <group
+          position={[
+            legend ? 2.45 : onStage ? 1.55 : 0,
+            0,
+            onStage ? 3.65 : 3.3,
+          ]}
+        >
+          <SpecStand car={slot.car} />
         </group>
       </group>
+      {near && <KeyPrompt y={2.55} text="Xem & mua xe" />}
+    </group>
+  );
+}
+
+function HeroLight() {
+  const target = useMemo(() => new THREE.Object3D(), []);
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        position={[-1.6, WALL_H - 0.27, 1.5]}
+        target={target}
+        intensity={560}
+        distance={14}
+        angle={0.51}
+        penumbra={0.64}
+        color="#fff3e1"
+      />
+      <pointLight
+        position={[2.1, 3.8, -1.8]}
+        color="#cfe1ff"
+        intensity={95}
+        distance={9}
+      />
+      <mesh position-y={WALL_H - 0.12} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[2.2, 0.12, 8, 56]} />
+        <meshStandardMaterial color={PLINTH} roughness={0.5} />
+      </mesh>
+      <mesh position-y={WALL_H - 0.245} rotation-x={Math.PI / 2}>
+        <ringGeometry args={[2.14, 2.26, 56]} />
+        <meshBasicMaterial color={DIFFUSER} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+function StageBackdrop({ width, center }: { width: number; center: number }) {
+  const bayWidth = width / 3;
+  return (
+    <group position-x={center}>
+      <mesh position={[0, 3.5, 0.18]}>
+        <boxGeometry args={[width, 7, 0.36]} />
+        <meshStandardMaterial color="#292228" roughness={0.72} />
+      </mesh>
+      {[-1, 0, 1].map((bay) => (
+        <group key={bay} position-x={bay * bayWidth}>
+          <mesh position={[0, 3.12, 0.5]}>
+            <boxGeometry args={[bayWidth - 0.8, 5.75, 0.3]} />
+            <meshStandardMaterial
+              color={bay === 0 ? "#2d2b34" : "#663d35"}
+              roughness={0.76}
+            />
+          </mesh>
+          <mesh position={[0, 5.79, 0.67]}>
+            <boxGeometry args={[bayWidth - 1.5, 0.045, 0.035]} />
+            <meshBasicMaterial color="#e9b984" toneMapped={false} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <group key={side} position-x={side * (bayWidth / 2 - 0.64)}>
+              <mesh position={[0, 3.12, 0.68]}>
+                <boxGeometry args={[0.29, 5.75, 0.23]} />
+                <meshStandardMaterial color={WALNUT} roughness={0.62} />
+              </mesh>
+              <mesh position={[side * -0.06, 3.12, 0.804]}>
+                <boxGeometry args={[0.036, 5.4, 0.016]} />
+                <meshBasicMaterial color="#d7a36e" toneMapped={false} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
+      {[-1, 1].map((side) => (
+        <group key={side} position-x={side * (width / 2 - 0.38)}>
+          {Array.from({ length: 5 }, (_, i) => (
+            <mesh key={i} position={[side * i * 0.24, 3.12, 0.34]}>
+              <boxGeometry args={[0.12, 5.75, 0.3]} />
+              <meshStandardMaterial color={WALNUT} roughness={0.55} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <ZoneSign name="Cao cấp" x={0} y={0.84} h={3.9} size={3.7} />
     </group>
   );
 }
 
 /** `code`: mã phòng trong INTERIORS (game-config). */
-export function Showroom({ bridge, code }: { bridge: GameBridge; code: string }) {
+export function Showroom({
+  bridge,
+  code,
+}: {
+  bridge: GameBridge;
+  code: string;
+}) {
   const def = INTERIORS[code] as ShowroomDef;
-  const { w, d, stage, counter } = def;
+  const { w, d, door, stage, counter } = def;
+  const legend = def.slots.find(
+    (slot) => VEHICLES[slot.car]?.tier === "legend",
+  );
+  const arrivalEnd = legend ? legend.y + 3.5 : stage.y + stage.h;
+  const arrivalLength = d - arrivalEnd;
+  const arrivalCenter = (arrivalEnd + d) / 2;
+  const tiles = useMemo(() => makeFloorTiles(w, d), [w, d]);
+  useDispose(tiles, (texture) => texture.dispose());
   const playerPos = useRoomDoor(bridge, code);
   const [near, setNear] = useState<number | null>(null);
   const nearRef = useRef<number | null>(null);
@@ -157,7 +329,10 @@ export function Showroom({ bridge, code }: { bridge: GameBridge; code: string })
   });
   useKeyE(() => {
     const p = { x: playerPos.x, y: playerPos.z };
-    if (nearRef.current !== null || Math.hypot(counter.x - p.x, counter.y - p.y) < 3)
+    if (
+      nearRef.current !== null ||
+      Math.hypot(counter.x - p.x, counter.y - p.y) < 3
+    )
       bridge.emit({ type: "openCityPoi", code: def.poi });
   });
 
@@ -165,44 +340,102 @@ export function Showroom({ bridge, code }: { bridge: GameBridge; code: string })
     <group>
       {/* phản chiếu môi trường để sơn/kính xe bóng lên thay vì đen đặc */}
       <Suspense fallback={null}>
-        <Environment preset="lobby" environmentIntensity={0.55} />
+        <Environment preset="lobby" environmentIntensity={0.68} />
       </Suspense>
-      <hemisphereLight args={["#fff8ec", "#b9b2a6", 0.9]} />
-      {/* sàn đá bóng + lối đi thảm từ cửa vào sân khấu */}
-      <mesh rotation-x={-Math.PI / 2} position={[w / 2, 0, d / 2]} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color="#efeae2" roughness={0.12} metalness={0.15} />
+      <hemisphereLight args={["#f9e8d7", "#877386", 0.86]} />
+      <group position={[door.x, WALL_H, d - 2]}>
+        <mesh position-y={-0.09}>
+          <boxGeometry args={[3.1, 0.18, 0.28]} />
+          <meshStandardMaterial color={PLINTH} roughness={0.48} />
+        </mesh>
+        <mesh position-y={-0.181} rotation-x={Math.PI / 2}>
+          <planeGeometry args={[2.92, 0.16]} />
+          <meshBasicMaterial color={DIFFUSER} toneMapped={false} />
+        </mesh>
+        <pointLight
+          position-y={-0.23}
+          color="#ffe6cf"
+          intensity={225}
+          distance={13}
+        />
+      </group>
+      <mesh position={[w / 2, -0.1, d / 2]} receiveShadow>
+        <boxGeometry args={[w, 0.2, d]} />
+        <meshStandardMaterial color={STONE} map={tiles} roughness={0.46} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[w / 2, 0.006, (stage.y + stage.h + d) / 2]}>
-        <planeGeometry args={[4, d - stage.y - stage.h]} />
-        <meshStandardMaterial color="#3b3f47" roughness={0.9} />
+      <mesh rotation-x={-Math.PI / 2} position={[door.x, 0.006, arrivalCenter]}>
+        <planeGeometry args={[3.2, arrivalLength]} />
+        <meshStandardMaterial color={CARPET} roughness={0.92} />
       </mesh>
+      {[-1.58, 1.58].map((edge) => (
+        <mesh
+          key={edge}
+          rotation-x={-Math.PI / 2}
+          position={[door.x + edge, 0.009, arrivalCenter]}
+        >
+          <planeGeometry args={[0.048, arrivalLength]} />
+          <meshStandardMaterial
+            color={BRASS}
+            roughness={0.4}
+            metalness={0.24}
+          />
+        </mesh>
+      ))}
       {def.zones
         .filter((z) => z.name !== "Cao cấp")
         .map((z) => (
           <group key={z.name}>
-            <mesh rotation-x={-Math.PI / 2} position={[z.x + z.w / 2, 0.004, z.y + z.d / 2]}>
-              <planeGeometry args={[z.w, z.d]} />
-              <meshStandardMaterial color={z.color} roughness={0.6} />
+            <mesh
+              position={[
+                z.x + z.w / 2,
+                z.name === "Huyền thoại" ? 0.017 : -0.02,
+                z.y + z.d / 2,
+              ]}
+            >
+              <boxGeometry args={[z.w, 0.05, z.d]} />
+              <meshStandardMaterial
+                color={z.name === "Huyền thoại" ? "#584047" : "#aaa098"}
+                roughness={0.72}
+              />
             </mesh>
-            <ZoneSign name={z.name} x={z.x + z.w / 2} y={z.name === "Huyền thoại" ? z.y - 0.5 : z.y + 0.6} h={z.name === "Huyền thoại" ? 4.6 : 3.4} />
+            <ZoneSign
+              name={z.name}
+              x={z.x + z.w / 2}
+              y={z.name === "Huyền thoại" ? z.y - 0.5 : z.y + 0.6}
+              h={z.name === "Huyền thoại" ? 4.6 : 3.4}
+            />
           </group>
         ))}
-      {/* sân khấu Cao cấp + màn LED phía sau */}
-      <mesh position={[stage.x + stage.w / 2, STAGE_H / 2, stage.y + stage.h / 2]} receiveShadow>
+      {/* Sân khấu Cao cấp và vách sau. */}
+      <mesh
+        position={[stage.x + stage.w / 2, STAGE_H / 2, stage.y + stage.h / 2]}
+        receiveShadow
+      >
         <boxGeometry args={[stage.w, STAGE_H, stage.h]} />
-        <meshStandardMaterial color="#22252b" metalness={0.4} roughness={0.3} />
+        <meshStandardMaterial
+          color={PLINTH}
+          metalness={0.18}
+          roughness={0.53}
+        />
       </mesh>
-      <mesh position={[stage.x + stage.w / 2, STAGE_H + 0.02, stage.y + stage.h - 0.05]}>
+      <mesh
+        position={[
+          stage.x + stage.w / 2,
+          STAGE_H + 0.02,
+          stage.y + stage.h - 0.05,
+        ]}
+      >
         <boxGeometry args={[stage.w, 0.04, 0.1]} />
-        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+        <meshStandardMaterial color={BRASS} metalness={0.4} roughness={0.45} />
       </mesh>
-      <mesh position={[w / 2, 3.6, 0.15]}>
-        <planeGeometry args={[30, 4.4]} />
-        <meshBasicMaterial color="#132a45" toneMapped={false} />
-      </mesh>
-      <ZoneSign name="Cao cấp" x={w / 2} y={0.4} h={6.4} size={5} />
-      <RoomShell code={code} npc="npc_anh_khoa" counterLabel="Lễ tân · Anh Khoa" backWall="#2c2f35" />
+      <StageBackdrop width={stage.w} center={stage.x + stage.w / 2} />
+      <RoomShell
+        code={code}
+        npc="npc_anh_khoa"
+        counterLabel="Lễ tân · Anh Khoa"
+        backWall="#938174"
+        sideWall="#bbb0a1"
+      />
       {/* góc chờ: sofa, bàn trà, chậu cây */}
       <Sofa x={34.8} y={26} />
       <Sofa x={39.3} y={26} />
@@ -221,7 +454,12 @@ export function Showroom({ bridge, code }: { bridge: GameBridge; code: string })
         <Plant key={`${x}:${y}`} x={x!} y={y!} />
       ))}
       {def.slots.map((s, i) => (
-        <Car key={s.car} slot={s} near={near === i} onStage={s.y < stage.y + stage.h} />
+        <Car
+          key={s.car}
+          slot={s}
+          near={near === i}
+          onStage={s.y < stage.y + stage.h}
+        />
       ))}
       <RemotePlayers bridge={bridge} />
     </group>

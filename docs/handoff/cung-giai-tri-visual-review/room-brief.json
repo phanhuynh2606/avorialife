@@ -1,0 +1,16 @@
+{
+  "schema": "game-room.room-brief.v1",
+  "roomId": "cung-giai-tri",
+  "family": "social-hub",
+  "purpose": "Làm rõ lối vào, quầy anh Phúc, hướng cầu thang và bàn Tỷ Phú ở tầng 1.",
+  "runtimeSurface": "/lab/city?room=khu_tro_choi&floor=1",
+  "boundsMeters": [40, 30, 7],
+  "hero": {"id": "ty-phu", "role": "Điểm nhìn cuối trục từ cửa", "reservedBoundsMeters": [6.4, 6.4, 3.5]},
+  "symmetry": {"mode": "none", "order": 1, "appliesTo": [], "exceptions": ["Quầy bên trái và cầu thang bên phải theo bố cục hiện có."]},
+  "circulation": {"description": "Đi từ cửa trên trục x=20 tới bàn Tỷ Phú, rẽ trái tới quầy hoặc rẽ phải tới cầu thang.", "minimumClearanceMeters": 2},
+  "productionCamera": {"viewport": [1120, 630], "location": [0, 0.95, 1.85], "target": [0, 24.5, 2.15], "verticalFovDegrees": 42.55},
+  "performanceBudget": {"maxSceneTriangles": 0, "maxVLowBytes": 0, "maxHighTextureBytes": 0},
+  "creditBudget": {"maximumCredits": 0, "approvalRequired": true},
+  "environment": {"type": "none", "identity": "", "source": "", "assignmentKey": ""},
+  "artifacts": {"floorPlan": "plans/lower-room.svg", "reflectedCeilingPlan": "plans/reflected-ceiling.svg", "planMetadata": "plan-metadata.json", "wallElevations": ["plans/front-elevation.svg"], "visualTarget": "images/concept.png", "openingContactSheet": "masks/openings.png"}
+}
