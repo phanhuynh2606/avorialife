@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 export const PET_ROLE = { GUARD: "guard" } as const;
+export const SHIBA_PET_SPECIES = "shiba";
+
 export const PET_SPECIES = {
-  shiba: {
+  [SHIBA_PET_SPECIES]: {
     name: "Chó Cỏ / Shiba",
     defaultName: "Cậu Vàng",
     unlockLevel: 9,
@@ -77,7 +79,7 @@ export const PetsSchema = z.object({
   petsPerDay: positive,
   moodPerPet: positive,
   species: z.object({
-    shiba: species,
+    [SHIBA_PET_SPECIES]: species,
     tabby_cat: species,
     corgi: species,
     white_rabbit: species,

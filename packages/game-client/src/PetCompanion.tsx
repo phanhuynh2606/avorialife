@@ -1,21 +1,17 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef, type RefObject } from "react";
+import { Suspense, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three/webgpu";
-import { isPetSpecies, type PetSpecies } from "@avoria/game-config";
+import {
+  isPetSpecies,
+  SHIBA_PET_SPECIES,
+  type PetSpecies,
+} from "@avoria/game-config";
 import { citySurfaceHeight } from "./city-surface";
+import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
 
 const LOOKS = {
-  shiba: {
-    fur: "#cd733b",
-    light: "#fff1d3",
-    accent: "#9e4c29",
-    body: 1,
-    ears: "point",
-    tail: "curl",
-    collar: "#b44948",
-  },
   tabby_cat: {
     fur: "#947258",
     light: "#e9d4b0",
@@ -45,7 +41,7 @@ const LOOKS = {
   },
 } as const;
 
-function buildPet(species: PetSpecies) {
+function buildPet(species: keyof typeof LOOKS) {
   const look = LOOKS[species];
   const kit = makeKit(
     {
@@ -124,14 +120,7 @@ function buildPet(species: PetSpecies) {
       }
     }
   }
-  if (look.tail === "curl") {
-    kit.add(
-      "fur",
-      new THREE.TorusGeometry(0.078, 0.032, 6, 10, Math.PI * 1.65),
-      [0, lift + 0.1, -0.28],
-      E(0, Math.PI / 2, 0),
-    );
-  } else if (look.tail === "long") {
+  if (look.tail === "long") {
     ball("accent", [0, lift + 0.11, -0.31], [0.042, 0.17, 0.045], -0.37);
   } else {
     ball(
@@ -143,7 +132,28 @@ function buildPet(species: PetSpecies) {
   return kit.finish();
 }
 
-function PetMesh({ species }: { species: PetSpecies }) {
+function PetMesh({
+  species,
+  moving = false,
+}: {
+  species: PetSpecies;
+  moving?: boolean;
+}) {
+  if (species === SHIBA_PET_SPECIES) {
+    return (
+      <Suspense fallback={null}>
+        <FarmAnimal
+          species="DOG"
+          at={[0, 0, 0]}
+          action={moving ? "walk" : "idle"}
+        />
+      </Suspense>
+    );
+  }
+  return <ProceduralPetMesh species={species} />;
+}
+
+function ProceduralPetMesh({ species }: { species: keyof typeof LOOKS }) {
   const parts = useMemo(() => buildPet(species), [species]);
   useDispose(parts, (geometries) =>
     geometries.forEach(([, geometry]) => geometry.dispose()),
@@ -193,6 +203,7 @@ export function PetCompanion({ species, name, owner }: PetCompanionProps) {
   const root = useRef<THREE.Group>(null);
   const mesh = useRef<THREE.Group>(null);
   const initialized = useRef(false);
+  const [dogWalking, setDogWalking] = useState(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ clock }, dt) => {
     const avatar = owner.current;
@@ -203,6 +214,7 @@ export function PetCompanion({ species, name, owner }: PetCompanionProps) {
     target.set(x - Math.sin(yaw), 0, z - Math.cos(yaw));
     target.y = citySurfaceHeight(target.x, target.z);
     const distance = pet.position.distanceTo(target);
+    const moving = initialized.current && distance > 0.08 && distance <= 5;
     if (!initialized.current || distance > 5) {
       pet.position.copy(target);
       pet.rotation.y = yaw;
@@ -216,17 +228,19 @@ export function PetCompanion({ species, name, owner }: PetCompanionProps) {
       pet.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
       pet.position.lerp(target, blend);
     }
-    if (mesh.current)
-      mesh.current.position.y =
-        distance > 0.08 && distance <= 5
-          ? Math.abs(Math.sin(clock.elapsedTime * 14)) * 0.045
-          : 0;
+    if (species === SHIBA_PET_SPECIES) {
+      if (moving !== dogWalking) setDogWalking(moving);
+    } else if (mesh.current) {
+      mesh.current.position.y = moving
+        ? Math.abs(Math.sin(clock.elapsedTime * 14)) * 0.045
+        : 0;
+    }
   });
   if (!isPetSpecies(species)) return null;
   return (
     <group ref={root} name={name ?? species}>
-      <group ref={mesh}>
-        <PetMesh species={species} />
+      <group key={species} ref={mesh}>
+        <PetMesh species={species} moving={dogWalking} />
       </group>
     </group>
   );
