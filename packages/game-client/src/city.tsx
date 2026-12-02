@@ -7,7 +7,6 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
   NPCS,
-  HANOI_AMBIENT_NPCS,
   HANOI_MAP,
   HANOI_OFFSET,
   HANOI_PORTALS,
@@ -16,12 +15,9 @@ import {
   POIS,
   WORLD_CONFIG,
   isNearPoi,
-  toHanoiWorld,
-  type HanoiAmbientNpc,
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
-import { Character, SAMPLE_LOOKS } from "./character";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
@@ -36,7 +32,7 @@ import { citySurfaceHeight } from "./city-surface";
 const gate = POIS.find((p) => p.code === "cong_xom_vuon")!.at;
 // Luồng sáng đặt ngay trong lòng cổng, cách điểm xuất hiện (200, 140) 12 m: vừa ra phố không đứng trong vòng
 export const CITY_PORTAL: [number, number] = [gate.x, gate.y + 2];
-// NPC vẽ trong bán kính này quanh người chơi (sương mù đã che xa hơn), đỡ tốn lần vẽ nhân vật dựng bằng code
+// Giới hạn bán kính render NPC dịch vụ quanh người chơi.
 const NPC_DRAW = 60;
 const NPC_HIDE = 72;
 
@@ -366,82 +362,6 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
   );
 }
 
-const AMBIENT_WORLD_NPCS = HANOI_AMBIENT_NPCS.map((npc) => ({
-  ...npc,
-  world: toHanoiWorld({ x: npc.x, y: npc.y }),
-}));
-
-/** Người dân phố cổ đi dạo / đứng trò chuyện trên các đoạn phố vắng, chỉ render trong bán kính NPC_DRAW. */
-const AmbientNpc = memo(function AmbientNpc({
-  npc,
-}: {
-  npc: HanoiAmbientNpc & { world: { x: number; y: number } };
-}) {
-  const playerPos = usePlayerPos();
-  const { root, admitted } = usePooledNpc(npc.world.x, npc.world.y);
-  const isVisible = useCallback(() => root.current?.visible === true, [root]);
-  const body = useRef<THREE.Group>(null);
-  const look = SAMPLE_LOOKS[npc.look % SAMPLE_LOOKS.length]!;
-  const patrolLen = npc.patrol ? Math.hypot(npc.patrol[0], npc.patrol[1]) : 0;
-
-  useFrame(({ clock }, dt) => {
-    const g = root.current;
-    const b = body.current;
-    if (!g?.visible || !b) return;
-    if (npc.patrol && patrolLen > 0.2) {
-      // Đi qua lại êm dọc đoạn vỉa hè walkable đã kiểm thử
-      const speed = 0.95;
-      const cycle = (clock.elapsedTime * speed) / patrolLen;
-      const tri = 1 - Math.abs((cycle % 2) - 1);
-      const dir = cycle % 2 < 1 ? 1 : -1;
-      const wx = npc.world.x + npc.patrol[0] * tri;
-      const wz = npc.world.y + npc.patrol[1] * tri;
-      g.position.set(wx, citySurfaceHeight(wx, wz) + 0.008, wz);
-      const want = Math.atan2(npc.patrol[0] * dir, npc.patrol[1] * dir);
-      b.rotation.y +=
-        Math.atan2(Math.sin(want - b.rotation.y), Math.cos(want - b.rotation.y)) *
-        Math.min(1, dt * 6);
-    } else {
-      const d = Math.hypot(playerPos.x - npc.world.x, playerPos.z - npc.world.y);
-      const want =
-        d < 5.5
-          ? Math.atan2(playerPos.x - npc.world.x, playerPos.z - npc.world.y)
-          : npc.facing;
-      b.rotation.y +=
-        Math.atan2(Math.sin(want - b.rotation.y), Math.cos(want - b.rotation.y)) *
-        Math.min(1, dt * 4);
-    }
-  });
-
-  return (
-    <group
-      ref={root}
-      visible={false}
-      position={[
-        npc.world.x,
-        citySurfaceHeight(npc.world.x, npc.world.y) + 0.008,
-        npc.world.y,
-      ]}
-      userData={{ ambientNpc: npc.id }}
-    >
-      {admitted && (
-        <>
-          <group ref={body} rotation-y={npc.facing}>
-            <Suspense fallback={null}>
-              <Character {...look} action={npc.patrol ? "walk" : "idle"} isVisible={isVisible} />
-            </Suspense>
-          </group>
-          <CityNpcPlate name={npc.name} subtitle={npc.role} />
-        </>
-      )}
-    </group>
-  );
-});
-
-function AmbientStreetNpcs() {
-  return AMBIENT_WORLD_NPCS.map((npc) => <AmbientNpc key={npc.id} npc={npc} />);
-}
-
 export function City({
   bridge,
   night = 0,
@@ -484,7 +404,6 @@ export function City({
         />
       </group>
       <CityNpcs bridge={bridge} />
-      <AmbientStreetNpcs />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors />
       <PoiKey bridge={bridge} />
       <NavTrail bridge={bridge} />

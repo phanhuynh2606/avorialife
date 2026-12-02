@@ -9,7 +9,6 @@ import {
   planHanoiMap,
   planHanoiPerimeter,
   HANOI_GATES,
-  HANOI_AMBIENT_NPCS,
   HANOI_PORTALS,
   HANOI_SHOPS,
   HANOI_STALLS,
@@ -349,33 +348,6 @@ describe("Hanoi main city", () => {
     const hall = SERVICE_BUILDINGS.find(({ code }) => code === "khu_tro_choi")!;
     const { outline } = serviceBuildingFrame(hall);
     expect(outline.every((p) => p.x > 384 + 48)).toBe(true);
-  });
-  it("places every ambient street NPC and patrol route on walkable non-road ground", () => {
-    expect(HANOI_AMBIENT_NPCS.length).toBeGreaterThanOrEqual(15);
-    for (const npc of HANOI_AMBIENT_NPCS) {
-      const start = toHanoiWorld({ x: npc.x, y: npc.y });
-      expect(isWalkable(start), `${npc.id} start`).toBe(true);
-      expect(hanoiSurfaceAt({ x: npc.x, y: npc.y }), `${npc.id} surface`).not.toBe("road");
-      if (npc.patrol) {
-        const endLocal = {
-          x: npc.x + npc.patrol[0],
-          y: npc.y + npc.patrol[1],
-        };
-        const end = toHanoiWorld(endLocal);
-        expect(isPathWalkable(start, end), `${npc.id} patrol`).toBe(true);
-        expect(hanoiSurfaceAt(endLocal), `${npc.id} patrol surface`).not.toBe("road");
-      }
-    }
-  });
-  it("places at least two reachable ambient NPCs within view of each city gate", () => {
-    for (const gate of HANOI_GATES) {
-      const spawn = gateSpawn(gate);
-      const nearby = HANOI_AMBIENT_NPCS.filter((npc) =>
-        Math.hypot(npc.x - spawn.x, npc.y - spawn.y) < 60 &&
-        HANOI_WALK.route(spawn, npc).length > 1,
-      );
-      expect(nearby.length, gate.name).toBeGreaterThanOrEqual(2);
-    }
   });
   it("allows walking straight into both convenience store interiors while blocking walls", () => {
     for (const store of CONVENIENCE_STORES) {

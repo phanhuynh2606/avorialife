@@ -76,17 +76,18 @@ for f in files:
         else:
             x0,x1=-0.25,0.25
         c=Vector(((x0+x1)/2,cy,cz))
-        nm="wheel_"+("f" if sy>0 else "r")+("" if bike else ("_l" if sx>0 else "_r"))
+        # Blender -Y xuất thành glTF +Z, tức đầu xe trong game.
+        nm="wheel_"+("f" if sy<0 else "r")+("" if bike else ("_l" if sx>0 else "_r"))
         wheels.append((nm,c,R,x0,x1))
     # xe mặt lưới rời từng mặt (không có mảnh bánh riêng): thông số đo tay từ đĩa mâm
     MANUAL={"car_hatchback.glb":(( -1.24,0.31),(1.37,0.31),0.32,0.66,0.90),
             "jeep.glb":((-1.72,-0.50),(0.85,-0.50),0.46,0.74,1.14)}
     if name in MANUAL:
-        (ry,rz),(fy,fz),R,xa,xb=MANUAL[name]; wheels=[]
-        for sy,(cy,cz) in ((-1,(ry,rz)),(1,(fy,fz))):
+        (fy,fz),(ry,rz),R,xa,xb=MANUAL[name]; wheels=[]
+        for axle,(cy,cz) in (("f",(fy,fz)),("r",(ry,rz))):
             for sx in (1,-1):
                 x0,x1=(xa,xb) if sx>0 else (-xb,-xa)
-                wheels.append(("wheel_"+("f" if sy>0 else "r")+("_l" if sx>0 else "_r"),Vector(((x0+x1)/2,cy,cz)),R,x0,x1))
+                wheels.append(("wheel_"+axle+("_l" if sx>0 else "_r"),Vector(((x0+x1)/2,cy,cz)),R,x0,x1))
     for nm,c,R,x0,x1 in wheels:
         bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active=body
         bpy.ops.object.mode_set(mode='EDIT'); bm=bmesh.from_edit_mesh(body.data)

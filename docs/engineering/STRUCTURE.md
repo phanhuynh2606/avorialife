@@ -80,6 +80,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `PetCompanion.tsx` nội suy thú cách chủ khoảng 1 m ngoài phố, dùng cùng mesh cho người chơi chính, avatar ở gần và cảnh vườn. Coordinator chuẩn bị bốn GLB thay mesh sau tại `apps/web/public/models/pets/shiba.glb`, `tabby_cat.glb`, `corgi.glb` và `white_rabbit.glb`.
 - `player.tsx` điều khiển người chơi, `player-camera.ts` xử lý camera theo nhân vật và phương tiện; `player-walk.ts` va chạm + tìm đường A*; `rider-rig.tsx` tay bám tay lái.
 - `hanoi/vehicle-motion.ts` xử lý ga, lái và trượt dọc vật cản. `hooks/use-city-player-sync.ts` gửi vị trí và hướng thân xe qua bridge, `hooks/use-player-movement-keys.ts` quản lý phím di chuyển.
+- `vehicles.tsx` dùng GLB cho mọi mã xe. Xe tạm ẩn trong lúc tải model.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
 - `hooks/`: `use-dispose` (giải phóng geometry/material), `use-player-pos`, `use-clip-playback`, `use-camera-colliders` (đồng bộ vật cản camera), `use-nearby-instances` (giữ instance gần camera và chỉ cập nhật các ô thay đổi trong buffer).
 - `trees.tsx` hiển thị cây và các batch cây phố. `tree-geometry.ts` dựng thân, tán và các mẫu cây ăn quả dùng chung.
@@ -185,7 +186,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Cổng chào và trang trí đại lộ | `scripts/build-cong-chao.py` dựng `apps/web/public/models/city/cong_chao_ha_noi.glb` với hai primitive (Blender Meshopt, sau đó chạy `scripts/compress-glb-ktx2.py`). `hanoi-layout.ts` dùng chung vị trí cổng cho cảnh và va chạm chân trụ, đồng thời cung cấp phụ đề cho atlas trong `hanoi-welcome-banner.ts`. `street-flags.tsx` gắn cụm cờ lên đèn. `hanoi-roads.ts` giữ một chiều ở hai nhánh dải phân cách. `hanoi-street-layout.ts` bám mép lòng đường để sơn bó vỉa đỏ trắng đến mũi đảo, còn `hanoi-median-shrubs.ts` dựng bụi cây thấp trên bồn đá. |
 | Ghế đá Hà Nội | `street-props.ts` dựng mẫu ghế chung. `hanoi-benches.ts` chọn vị trí khô ráo và chừa khoảng cách tới cây, nhà, trụ đèn và đồ trên vỉa hè. |
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
-| NPC ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
+| NPC dịch vụ ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |
 

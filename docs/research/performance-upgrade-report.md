@@ -50,7 +50,7 @@
 - Preset Thấp/Trung/Cao áp trần 0,7/1,1/1,6 MP. Governor dùng cửa sổ trượt 240 frame, dừng khi ẩn tab và đổi DPR qua `setPixelRatio`. Hạ một preset khi P90 vượt 50 ms ở sàn scale trong ít nhất 20 giây và 200 frame. Preset nhẹ hơn được lưu cho lựa chọn đồ họa hiện tại.
 - Ở phố, mức Trung cập nhật directional shadow mỗi hai frame. Mức Thấp gom bóng tiếp đất của người chơi, NPC gần và xe vào một `InstancedMesh`. HUD `/lab/city` hiển thị P95, stutter, DPR, scale và preset đang render.
 
-## 3. Số đo thực tế Đợt 4
+## 3. Số đo thực tế Đợt 4 trên build cục bộ
 
 Production static export, Chrome headless trên Windows 11, GPU đang hoạt động theo Chrome CDP là NVIDIA GeForce RTX 3060 (WebGL2 xác nhận qua ANGLE D3D11). Viewport 2560 × 1440, DPR của trình duyệt bằng 1. Mỗi lượt đo frame time trong 60 giây sau warm-up khi lái Xe phượt theo tuyến ven Hồ Gươm, quãng đường lấy mẫu 579–623 m. Static host thử nghiệm ánh xạ favicon mặc định tới asset thương hiệu.
 
@@ -65,3 +65,27 @@ Production static export, Chrome headless trên Windows 11, GPU đang hoạt đ�
 - Cả bốn lượt đạt mục tiêu FPS ≥ 55 và P95 ≤ 22 ms trên máy đo, với `dynamicScale` giữ ở 1. Mục tiêu 0 stutter chưa đạt (4–20 frame trên 100 ms mỗi lượt). HUD báo stutter theo 240 frame gần nhất, còn bảng cộng trên toàn bộ 60 giây. Chưa đo riêng trên Intel UHD. Mốc headless cũ 21 FPS (WebGPU), 27 FPS (WebGL2) và P95 58–66 ms thuộc môi trường đo trước Đợt 4.
 - Kiểm tra governor ở 1080p trên cả hai backend bằng CPU throttle 20× rồi giãn nhịp render khoảng 55–63 ms. Scale đi qua `1.00 → 0.90 → 0.80 → 0.70 → 0.65`. Trong các bước đổi DPR, không ghi nhận lần gọi `compileAsync`, tạo shader module/render pipeline (WebGPU) hoặc tạo/compile shader và tạo program (WebGL2). Tải nặng kéo dài khiến preset chuyển Trung → Thấp, lưu `avoria.graphics-fallback` và khôi phục mức Thấp sau reload trên cả hai backend.
 - `pnpm run typecheck`, `pnpm exec vitest run packages/game-client/test --maxWorkers 2` (158/158) và `pnpm --filter @avoria/web build` (21/21 trang static) đều exit 0. Build vẫn in cảnh báo `metadataBase` và Node `localStorage`. Chrome ghi warning Three.js về `THREE.Clock` và vertex attribute `position`; WebGPU có thêm warning về adapter preference và draw với index count bằng 0.
+
+## 4. Đo lại Đợt 4 trên xomvuon.online
+
+Hai bộ số đo dùng cùng máy RTX 3060, Chrome headless, viewport 2560 × 1440 và cùng tuyến chạy Xe phượt ven Hồ Gươm trong 60 giây trên `/lab/city`. Đợt 4 đã lên live khi đo lần sau.
+
+| Backend | Preset | FPS TB trước → sau | P95 trước → sau | Frame > 100 ms trước → sau | Lỗi console / page / HTTP sau |
+| --- | --- | ---: | ---: | ---: | --- |
+| WebGPU | Thấp | 121,77 → 141,17 (+15,9%) | 8,2 → 7,1 ms | 6 → 1 | 0 / 0 / 0 |
+| WebGPU | Trung | 121,85 → 139,51 (+14,5%) | 8,2 → 7,1 ms | 6 → 5 | 0 / 0 / 0 |
+| WebGL2 (`forceWebGL`) | Thấp | 117,99 → 134,56 (+14,0%) | 8,2 → 7,0 ms | 17 → 16 | 0 / 0 / 0 |
+| WebGL2 (`forceWebGL`) | Trung | 113,99 → 126,79 (+11,2%) | 8,2 → 7,1 ms | 16 → 22 | 0 / 0 / 0 |
+
+- Trên cả hai backend, mức Trung giữ drawing buffer **1398 × 786** tại 2K và 4K. DPR giảm từ 0,546 xuống 0,364 khi resize lên 4K. Directional shadow pass luôn cách đúng hai frame (4186/8372 frame ở WebGPU và 3806/7611 frame ở WebGL2).
+- Mức Thấp render contact shadow đúng một draw call mỗi frame. Cả bốn lượt giữ `dynamicScale = 1`.
+- FPS và P95 cải thiện ở cả bốn lượt. Stutter vẫn còn và tăng ở WebGL2 Trung. Chưa đo riêng trên Intel UHD hoặc mobile.
+
+### /play với tài khoản test
+
+WebGPU ở 2K, đi bộ trong phố 30 giây mỗi preset. Lượt Thấp dùng đường tránh cổng về vườn để giữ cảnh phố trong cả cửa sổ đo. Đoạn đi bộ có thể khác nhau giữa hai lần đo.
+
+| Preset | FPS TB trước → sau | P95 trước → sau | Frame > 100 ms trước → sau | Lỗi console / page / HTTP sau |
+| --- | ---: | ---: | ---: | --- |
+| Trung | 128,77 → 134,00 | 8,1 → 13,7 ms | 0 → 1 | 0 / 0 / 0 |
+| Thấp | 125,53 → 143,73 | 8,1 → 7,0 ms | 0 → 0 | 0 / 0 / 0 |

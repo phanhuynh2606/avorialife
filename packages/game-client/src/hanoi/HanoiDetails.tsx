@@ -1,5 +1,4 @@
 import { useDispose } from "../hooks/use-dispose";
-import { Character, SAMPLE_LOOKS } from "../character";
 import { HanoiGateShops, WalkInConvenienceStore } from "./HanoiShops";
 import { ServiceBuildings } from "./ServiceBuildings";
 import { HanoiModels } from "./HanoiModels";
@@ -48,7 +47,6 @@ import {
   perimeterWalls,
   roadWidth,
   serviceLots,
-  type HanoiGate,
 } from "@avoria/game-config";
 
 const LAKE_WILLOWS = [
@@ -603,7 +601,6 @@ function NearbyStreetTrees() {
 
 export const HanoiDetails = memo(function HanoiDetails({
   bridge,
-  nearbyGate,
   night = 0,
   lampLights,
   landmarkRange = LANDMARK_MOUNT_R,
@@ -617,7 +614,6 @@ export const HanoiDetails = memo(function HanoiDetails({
   landmarkShadow?: number;
   streamLandmarks?: boolean;
   onLandmarkModelsReady?: () => void;
-  nearbyGate?: HanoiGate["id"];
   /** 0 = ngày, 1 = đêm: đèn đường, đèn lồng, biển sáng dần */
   night?: number;
 }) {
@@ -695,7 +691,7 @@ export const HanoiDetails = memo(function HanoiDetails({
             floorY={HANOI_SURFACE.court}
             stallZ={STALL_Z}
           />
-          {HANOI_STALLS.map((stall, vendor) => (
+          {HANOI_STALLS.map((stall) => (
             <group key={stall.name} position-x={stall.x}>
               <Sign
                 name={stall.name}
@@ -703,11 +699,6 @@ export const HanoiDetails = memo(function HanoiDetails({
                 y={HANOI_SURFACE.court + 2.45}
                 z={STALL_Z + 0.96}
               />
-              {nearbyGate === gate.id && (
-                <group position={[0, HANOI_SURFACE.court + 0.13, STALL_Z + 1.85]}>
-                  <Character {...SAMPLE_LOOKS[vendor + 1]!} action="idle" />
-                </group>
-              )}
             </group>
           ))}
         </group>

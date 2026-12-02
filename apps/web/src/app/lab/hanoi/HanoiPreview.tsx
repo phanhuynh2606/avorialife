@@ -390,11 +390,6 @@ export default function HanoiPreview() {
   const target =
     destinations.find(({ code }) => code === destination) ?? destinations[0]!;
   const walking = !!view;
-  const nearbyGate = walking
-    ? HANOI_GATES.find(
-        ({ x, y }) => Math.hypot(x - player.x, y - player.y) < 35,
-      )?.id
-    : undefined;
   const start = useMemo(
     () => view && ("start" in view ? view.start : gateSpawn(view)),
     [view],
@@ -511,7 +506,7 @@ export default function HanoiPreview() {
           <HanoiGeometry lighting map={scenery} labDetail={labDetail} />
         )}
         <HanoiFlagMapContext.Provider value={scenery}>
-          <HanoiDetails nearbyGate={nearbyGate} night={night ? 1 : 0} />
+          <HanoiDetails night={night ? 1 : 0} />
         </HanoiFlagMapContext.Provider>
         <HanoiPerimeter bounds={map.bounds} />
         <SatelliteOverlay
