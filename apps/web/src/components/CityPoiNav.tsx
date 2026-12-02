@@ -101,6 +101,7 @@ export function CityPoiNav({
   onReturnFarm,
   onNotice,
   marks = {},
+  shipperTarget,
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -114,6 +115,7 @@ export function CityPoiNav({
   onNotice?: (msg: string) => void;
   /** Dấu nhiệm vụ trên ghim theo mã POI: ❗ có việc nhờ · ✔ xong chờ báo · ★ cốt truyện đang theo */
   marks?: Record<string, string>;
+  shipperTarget?: string | null;
 }) {
   const [miniCollapsed, setMiniCollapsed] = useState(false);
   const [miniMode, setMiniMode] = useState<MapMode>("near");
@@ -233,8 +235,13 @@ export function CityPoiNav({
   const previewRoute = selected === target ? activeRoute : alternateRoute;
 
   useEffect(() => {
-    bridge.send({ type: "setNavRoute", points: activeRoute });
-  }, [bridge, activeRoute]);
+    bridge.send({
+      type: "setNavRoute",
+      points: activeRoute,
+      targetCode: target?.code ?? null,
+      shipperCode: inCity ? (shipperTarget ?? null) : null,
+    });
+  }, [bridge, activeRoute, target?.code, inCity, shipperTarget]);
 
   const routeDist =
     activeRoute.length >= 2

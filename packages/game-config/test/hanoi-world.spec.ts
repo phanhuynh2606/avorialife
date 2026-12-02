@@ -33,6 +33,8 @@ import {
   isWalkable,
   isPathWalkable,
   isNearPoi,
+  isAtExactPoi,
+  nearestCityPoi,
   zoneAt,
   toHanoiWorld,
   fromHanoiWorld,
@@ -381,5 +383,13 @@ describe("Hanoi main city", () => {
     expect(mid.length).toBeGreaterThan(0);
     const roadPoints = mid.filter((p) => hanoiSurfaceAt(fromHanoiWorld(p)) === "road").length;
     expect(roadPoints / mid.length).toBeGreaterThan(0.8);
+  });
+  it("finds nearest interactive city POI and exact Shipper bounds", () => {
+    const fuel = POIS.find((p) => p.code === "cay_xang_1")!;
+    expect(nearestCityPoi(fuel.at)?.code).toBe("cay_xang_1");
+    expect(isAtExactPoi(fuel.at, "cay_xang_1")).toBe(true);
+    expect(isAtExactPoi({ x: fuel.at.x + fuel.radius + 0.5, y: fuel.at.y }, "cay_xang_1")).toBe(false);
+    // Cổng Xóm Vườn dùng luồng sáng chuyển cảnh nên nearestCityPoi không lấy cho phím E
+    expect(nearestCityPoi(HANOI_PORTALS[0]!.at)?.code).not.toBe("cong_xom_vuon");
   });
 });

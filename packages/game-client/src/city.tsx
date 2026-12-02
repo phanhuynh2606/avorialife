@@ -6,6 +6,7 @@ import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
+  FUEL_STATIONS,
   NPCS,
   HANOI_MAP,
   HANOI_OFFSET,
@@ -14,7 +15,7 @@ import {
   HANOI_SHOPS,
   POIS,
   WORLD_CONFIG,
-  isNearPoi,
+  nearestCityPoi,
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
@@ -230,24 +231,7 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
           (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))
       )
         return;
-      const p = { x: playerPos.x, y: playerPos.z };
-      const [best] = POIS.filter(
-        (x) => x.code !== "cong_xom_vuon" && isNearPoi(p, x.code),
-      ).sort(
-        (a, b) =>
-          Math.min(
-            ...[
-              a.at,
-              ...HANOI_SHOPS.filter((s) => s.code === a.code).map((s) => s.at),
-            ].map((at) => Math.hypot(at.x - p.x, at.y - p.y)),
-          ) -
-          Math.min(
-            ...[
-              b.at,
-              ...HANOI_SHOPS.filter((s) => s.code === b.code).map((s) => s.at),
-            ].map((at) => Math.hypot(at.x - p.x, at.y - p.y)),
-          ),
-      );
+      const best = nearestCityPoi({ x: playerPos.x, y: playerPos.z });
       if (best) bridge.emit({ type: "openCityPoi", code: best.code });
     };
     window.addEventListener("keydown", key);
@@ -257,6 +241,130 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
     };
   }, [bridge, playerPos]);
   return null;
+}
+
+function makeSquareFrameGeometry(half: number, border = 0.24) {
+  const inner = Math.max(0.2, half - border);
+  // 4 dải chữ nhật tạo khung vuông nằm trong đúng phạm vi ±half (mặt XZ, Y = 0)
+  const rects: [number, number, number, number][] = [
+    [-half, half, -half, -inner],
+    [-half, half, inner, half],
+    [-half, -inner, -inner, inner],
+    [inner, half, -inner, inner],
+  ];
+  const pos = new Float32Array(rects.length * 6 * 3);
+  const norm = new Float32Array(rects.length * 6 * 3);
+  let k = 0;
+  for (const [x0, x1, z0, z1] of rects) {
+    const verts = [
+      x0, 0, z0, x0, 0, z1, x1, 0, z1,
+      x0, 0, z0, x1, 0, z1, x1, 0, z0,
+    ];
+    for (let i = 0; i < verts.length; i += 3) {
+      pos[k] = verts[i]!;
+      pos[k + 1] = verts[i + 1]!;
+      pos[k + 2] = verts[i + 2]!;
+      norm[k + 1] = 1;
+      k += 3;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+  return g;
+}
+
+/** Khung vùng tương tác ±poi.radius dưới đất cho trạm xăng/sạc, điểm Shipper và điểm đang dẫn đường. */
+function PoiZoneBox({
+  poi,
+  color,
+  beacon = false,
+}: {
+  poi: PoiDef;
+  color: string;
+  beacon?: boolean;
+}) {
+  const playerPos = usePlayerPos();
+  const frameMat = useRef<THREE.MeshBasicMaterial>(null);
+  const fillMat = useRef<THREE.MeshBasicMaterial>(null);
+  const frameGeo = useMemo(() => makeSquareFrameGeometry(poi.radius), [poi.radius]);
+  const fillGeo = useMemo(
+    () => new THREE.PlaneGeometry(poi.radius * 2, poi.radius * 2).rotateX(-Math.PI / 2),
+    [poi.radius],
+  );
+  useDispose(frameGeo, (g) => g.dispose());
+  useDispose(fillGeo, (g) => g.dispose());
+  const y = useMemo(() => citySurfaceHeight(poi.at.x, poi.at.y) + 0.04, [poi.at.x, poi.at.y]);
+
+  useFrame(({ clock }) => {
+    const inside =
+      Math.abs(playerPos.x - poi.at.x) <= poi.radius &&
+      Math.abs(playerPos.z - poi.at.y) <= poi.radius;
+    if (frameMat.current) {
+      frameMat.current.opacity = inside
+        ? 0.92
+        : 0.44 + 0.1 * Math.sin(clock.elapsedTime * 2.4);
+    }
+    if (fillMat.current) {
+      fillMat.current.opacity = inside ? 0.16 : 0.05;
+    }
+  });
+
+  return (
+    <group position={[poi.at.x, y, poi.at.y]}>
+      <mesh geometry={frameGeo}>
+        <meshBasicMaterial ref={frameMat} color={color} transparent opacity={0.5} depthWrite={false} />
+      </mesh>
+      <mesh geometry={fillGeo}>
+        <meshBasicMaterial ref={fillMat} color={color} transparent opacity={0.05} depthWrite={false} />
+      </mesh>
+      {beacon && (
+        <mesh position={[0, 2.2, 0]}>
+          <cylinderGeometry args={[0.75, 0.75, 4.4, 20, 1, true]} />
+          <meshBasicMaterial color={color} transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
+
+function PoiZones({ bridge }: { bridge: GameBridge }) {
+  const [nav, setNav] = useState<{ targetCode: string | null; shipperCode: string | null }>({
+    targetCode: null,
+    shipperCode: null,
+  });
+  useEffect(
+    () =>
+      bridge.onCommand((c) => {
+        if (c.type === "setNavRoute") {
+          setNav({ targetCode: c.targetCode ?? null, shipperCode: c.shipperCode ?? null });
+        }
+      }),
+    [bridge],
+  );
+  const shipperPoi = nav.shipperCode ? POIS.find((p) => p.code === nav.shipperCode) ?? null : null;
+  const targetPoi =
+    nav.targetCode &&
+    nav.targetCode !== nav.shipperCode &&
+    !(nav.targetCode in FUEL_STATIONS)
+      ? POIS.find((p) => p.code === nav.targetCode) ?? null
+      : null;
+
+  return (
+    <group>
+      {FUEL_POIS.filter((poi) => poi.code !== nav.shipperCode).map((poi) => (
+        <PoiZoneBox
+          key={poi.code}
+          poi={poi}
+          color={FUEL_STATIONS[poi.code] === "petrol" ? "#f59e0b" : "#34d399"}
+        />
+      ))}
+      {shipperPoi && <PoiZoneBox key={`shipper:${shipperPoi.code}`} poi={shipperPoi} color="#fbbf24" beacon />}
+      {targetPoi && <PoiZoneBox key={`target:${targetPoi.code}`} poi={targetPoi} color="#49e06c" />}
+    </group>
+  );
 }
 
 /** Sông Bến Sen: mặt nước ánh trời, sóng nhẹ bằng pháp tuyến nhiễu (không dời đỉnh). */
@@ -406,6 +514,7 @@ export function City({
       <CityNpcs bridge={bridge} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors />
       <PoiKey bridge={bridge} />
+      <PoiZones bridge={bridge} />
       <NavTrail bridge={bridge} />
       {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}
       {Object.values(INTERIORS).map((r) => {

@@ -39,6 +39,7 @@ import {
   PhonePanel, PlotPanel, TreePanel, HomeSheet,
   ExpandPlotSheet, ChatReportSheet,
 } from "../../components/play/PlayPanels";
+import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import { api, ApiError, logout } from "../../lib/api";
 import { loadSettings } from "../../lib/settings";
 
@@ -543,6 +544,28 @@ export default function PlayPage() {
           onReturnFarm={leaveCity}
           onNotice={setToast}
           marks={shipper.target ? { ...mapMarks, [shipper.target]: "📦" } : mapMarks}
+          shipperTarget={shipper.target}
+        />
+      )}
+      {place === "city" && !interior && (
+        <CityPoiPrompt
+          bridge={bridge}
+          initialPos={citySpawn}
+          hasVehicle={vehicleState.vehicles.length > 0}
+          hidden={
+            mapOpen ||
+            phoneOpen ||
+            !!cityPoi ||
+            !!vetOpen ||
+            !!npc ||
+            marketOpen ||
+            shipperOpen ||
+            !!mgVenue ||
+            paused3d
+          }
+          shipperTarget={shipper.target}
+          shipperPickedUp={!!shipper.board?.active?.pickedUp}
+          onOpenShipper={() => setShipperOpen(true)}
         />
       )}
       {/* Đưa bảng ra ngoài canvas để touch-action của cảnh không chặn cuộn trên mobile. */}

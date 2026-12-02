@@ -17,6 +17,7 @@ import {
   THE_HUC,
   hanoiFootHeight,
   hanoiSurfaceAt,
+  indexHanoiStreets,
   isPedestrianPath,
   roadWidth,
   type HanoiMap,
@@ -71,6 +72,7 @@ const SHOP_COLORS = [
 
 export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: AlleySignPositions, hideNamHuongPlaque = false): Sign[] {
   const out: Sign[] = planHanoiAlleySigns(map.roads, alleySignPositions);
+  const surfaceAt = map.roads === HANOI_MAP.roads ? hanoiSurfaceAt : indexHanoiStreets(map.roads);
   const signed = new Set<number>();
   const vehicleRoads = map.roads.filter((r) => !isPedestrianPath(r.kind) && r.kind !== "service" && r.line.length > 1);
   const roads = vehicleRoads.filter((r) => r.name);
@@ -92,12 +94,24 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
       // cột biển đứng ở mép bó vỉa sát lòng đường, không chạm mặt nhà
       const off = roadWidth(r.kind) / 2 + 0.45;
       const back = roadWidth(r.kind) / 2 + SIDEWALK_WIDTH + 2.5;
-      const x = end.x + ux * back - uy * off,
+      // mặt biển song song với trục phố để người đi dọc phố đọc được từ giao lộ
+      const yaw = Math.atan2(ux, uy) + Math.PI / 2;
+      const postOffset = -2.2 / 2 - 0.05;
+      const cx = Math.cos(yaw),
+        sz = Math.sin(yaw);
+      const clear = (px: number, py: number) =>
+        surfaceAt({ x: px, y: py }) !== "road" &&
+        surfaceAt({ x: px + postOffset * cx, y: py - postOffset * sz }) !== "road";
+      let x = end.x + ux * back - uy * off,
         y = end.y + uy * back + ux * off;
+      for (let d = 0.5; !clear(x, y) && d <= 12; d += 0.5) {
+        x = end.x + ux * (back + d) - uy * off;
+        y = end.y + uy * (back + d) + ux * off;
+      }
+      if (!clear(x, y)) continue;
       if (placed.some((p) => p.name === r.name && Math.hypot(p.x - x, p.y - y) < 60)) continue;
       placed.push({ name: r.name!, x, y });
-      // mặt biển song song với trục phố để người đi dọc phố đọc được từ giao lộ
-      out.push({ text: r.name!.toUpperCase(), x, z: y, y: HANOI_SURFACE.sidewalk + 2.6, yaw: Math.atan2(ux, uy) + Math.PI / 2, w: 2.2, h: 0.5, plaque: false });
+      out.push({ text: r.name!.toUpperCase(), x, z: y, y: HANOI_SURFACE.sidewalk + 2.6, yaw, w: 2.2, h: 0.5, plaque: false });
     }
   }
   const awayFromRoad = (p: Point) => {

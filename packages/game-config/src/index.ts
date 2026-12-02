@@ -709,6 +709,8 @@ export {
   isPathWalkable,
   sweepHanoiVehicle,
   isNearPoi,
+  isAtExactPoi,
+  nearestCityPoi,
   isOnRoad,
   findCityRoute,
   HANOI_ROAD_GRAPH,

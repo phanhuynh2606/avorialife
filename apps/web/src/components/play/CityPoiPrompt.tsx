@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  FUEL_STATIONS,
+  INTERIORS,
+  POI_SERVICE,
+  POIS,
+  SPAWN_POINT,
+  isAtExactPoi,
+  nearestCityPoi,
+  type PoiDef,
+  type PoiService,
+  type Point,
+} from "@avoria/game-config";
+import type { GameBridge } from "@avoria/game-client/bridge";
+import { jobAt } from "../JobPanel";
+
+const SERVICE_LABELS: Partial<Record<PoiService, string>> = {
+  [POI_SERVICE.VET]: "🐾 Khám & nhận nuôi",
+  [POI_SERVICE.VEHICLE_SHOP]: "🚲 Xem cửa hàng xe",
+  [POI_SERVICE.FISHING]: "🎣 Câu cá",
+  [POI_SERVICE.TAILOR]: "🧵 May đồ",
+  [POI_SERVICE.SALON]: "🧴 Gội đầu",
+  [POI_SERVICE.MARKET]: "🏪 Chợ Trời",
+  [POI_SERVICE.SEED_SHOP]: "🌱 Mua hạt giống",
+  [POI_SERVICE.BUY_PRODUCE]: "🧺 Bán nông sản",
+  [POI_SERVICE.MINIGAME]: "🎲 Sảnh trò chơi",
+  [POI_SERVICE.REST_TEA]: "🍵 Nghỉ trà đá",
+  [POI_SERVICE.REST_BENCH]: "🪑 Nghỉ ghế đá",
+  [POI_SERVICE.MEALS]: "🍜 Ăn uống",
+};
+
+function poiActionLabel(poi: PoiDef): string {
+  const fuel = FUEL_STATIONS[poi.code];
+  if (fuel === "petrol") return "⛽ Đổ xăng";
+  if (fuel === "electric") return "⚡ Sạc điện";
+  if (INTERIORS[poi.code]) return "🚪 Vào bên trong";
+  for (const service of poi.services ?? []) {
+    const label = SERVICE_LABELS[service];
+    if (label) return label;
+  }
+  if (jobAt(poi.code)) return "💼 Làm thêm";
+  return "💬 Tương tác";
+}
+
+interface CityPoiPromptProps {
+  bridge: GameBridge;
+  initialPos?: Point;
+  hasVehicle: boolean;
+  hidden?: boolean;
+  shipperTarget?: string | null;
+  shipperPickedUp?: boolean;
+  onOpenShipper: () => void;
+}
+
+/** Dải gợi ý [E] / chạm mở nhanh khi đứng trong vùng tương tác POI hoặc điểm Shipper ngoài phố. */
+export function CityPoiPrompt({
+  bridge,
+  initialPos = SPAWN_POINT,
+  hasVehicle,
+  hidden = false,
+  shipperTarget,
+  shipperPickedUp = false,
+  onOpenShipper,
+}: CityPoiPromptProps) {
+  const [pos, setPos] = useState<Point>(initialPos);
+
+  useEffect(() => {
+    setPos(initialPos);
+  }, [initialPos.x, initialPos.y]);
+
+  useEffect(
+    () =>
+      bridge.onEvent((ev) => {
+        if (ev.type === "cityMove") {
+          setPos({ x: ev.x, y: ev.y });
+        }
+      }),
+    [bridge],
+  );
+
+  if (hidden) return null;
+  const nearest = nearestCityPoi(pos);
+  const shipperPoi =
+    shipperTarget && isAtExactPoi(pos, shipperTarget)
+      ? (POIS.find((p) => p.code === shipperTarget) ?? null)
+      : null;
+
+  if (!nearest && !shipperPoi) return null;
+
+  return (
+    <div
+      className={`poi-prompt-wrap${hasVehicle ? " with-vehicle" : ""}`}
+      role="region"
+      aria-label="Gợi ý tương tác địa điểm"
+    >
+      {shipperPoi && (
+        <button
+          type="button"
+          className="poi-prompt shipper"
+          onClick={onOpenShipper}
+        >
+          <span>
+            📦 {shipperPickedUp ? "Đã tới điểm giao hàng" : "Đã tới điểm nhận hàng"} ·{" "}
+            <b>{shipperPoi.name}</b>
+          </span>
+        </button>
+      )}
+      {nearest && (
+        <button
+          type="button"
+          className="poi-prompt"
+          onClick={() => bridge.emit({ type: "openCityPoi", code: nearest.code })}
+        >
+          <kbd>E</kbd>
+          <span>
+            {poiActionLabel(nearest)} · <b>{nearest.name}</b>
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}

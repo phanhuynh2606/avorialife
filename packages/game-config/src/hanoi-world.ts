@@ -176,24 +176,49 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
 export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
   (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),
 );
+function poiLocations(poi: PoiDef): Point[] {
+  if (poi.code === "cong_xom_vuon") return HANOI_PORTALS.map((v) => v.at);
+  if (poi.code === "tiem_tien_loi") {
+    return [poi.at, ...CONVENIENCE_STORES.map((s) => toHanoiWorld({ x: s.x, y: s.y }))];
+  }
+  if (HANOI_SHOPS.some((v) => v.code === poi.code)) {
+    return HANOI_SHOPS.filter((v) => v.code === poi.code).map((v) => v.at);
+  }
+  return [poi.at];
+}
 export function isNearPoi(p: Point, code: string): boolean {
   const poi = POIS.find((v) => v.code === code);
   if (!poi || !isWalkable(p)) return false;
-  const points =
-    code === "cong_xom_vuon"
-      ? HANOI_PORTALS.map((v) => v.at)
-      : code === "tiem_tien_loi"
-        ? [
-            poi.at,
-            ...CONVENIENCE_STORES.map((s) => toHanoiWorld({ x: s.x, y: s.y })),
-          ]
-        : HANOI_SHOPS.some((v) => v.code === code)
-          ? HANOI_SHOPS.filter((v) => v.code === code).map((v) => v.at)
-          : [poi.at];
-  return points.some(
+  return poiLocations(poi).some(
     (at) =>
       Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius,
   );
+}
+export function isAtExactPoi(p: Point, code: string): boolean {
+  const poi = POIS.find((v) => v.code === code);
+  return (
+    !!poi &&
+    isWalkable(p) &&
+    Math.abs(p.x - poi.at.x) <= poi.radius &&
+    Math.abs(p.y - poi.at.y) <= poi.radius
+  );
+}
+/** Điểm phố gần nhất mà người chơi đang đứng trong vùng tương tác (khớp phím E ngoài phố). */
+export function nearestCityPoi(p: Point): PoiDef | null {
+  if (!isWalkable(p)) return null;
+  let best: PoiDef | null = null;
+  let bestDistance = Infinity;
+  for (const poi of POIS) {
+    if (poi.code === "cong_xom_vuon") continue;
+    const spots = poiLocations(poi);
+    if (!spots.some((at) => Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius)) continue;
+    const distance = Math.min(...spots.map((at) => Math.hypot(at.x - p.x, at.y - p.y)));
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = poi;
+    }
+  }
+  return best;
 }
 export function isOnRoad(p: Point): boolean {
   const q = fromHanoiWorld(p);

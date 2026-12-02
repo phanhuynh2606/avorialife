@@ -118,7 +118,7 @@ export type GameCommand =
     }
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
-  | { type: "setNavRoute"; points: { x: number; y: number }[] }
+  | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }
   | { type: "cycleRideView" };

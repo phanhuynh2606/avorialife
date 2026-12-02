@@ -1,5 +1,8 @@
 import {
+  HANOI_MAP,
   hanoiFootHeight,
+  hanoiSurfaceAt,
+  indexHanoiStreets,
   isHanoiAlley,
   isPedestrianPath,
   roadWidth,
@@ -18,6 +21,8 @@ export function planHanoiAlleySigns(
   roads: HanoiMap["roads"],
   positions?: AlleySignPositions,
 ) {
+  const surfaceAt =
+    roads === HANOI_MAP.roads ? hanoiSurfaceAt : indexHanoiStreets(roads);
   const access = roads.flatMap((r) => {
     if (!isHanoiAlley(r.kind) && isPedestrianPath(r.kind)) return [];
     const setback =
@@ -76,7 +81,9 @@ export function planHanoiAlleySigns(
       .sort((a, b) => a.distance - b.distance);
     for (const [index, end] of ends.entries()) {
       if (index > 0 && end.distance > end.setback + 1) continue;
+      const override = positions?.[road.id]?.[end.endpoint];
       let remaining = Math.max(1, end.setback + 0.9 - end.distance);
+      const side = roadWidth(road.kind) / 2 + 0.16;
       for (let i = 1; i < end.line.length; i++) {
         const a = end.line[i - 1]!;
         const b = end.line[i]!;
@@ -88,12 +95,30 @@ export function planHanoiAlleySigns(
         }
         const ux = (b.x - a.x) / length;
         const uy = (b.y - a.y) / length;
-        const along = Math.min(remaining, length * 0.95);
-        const side = roadWidth(road.kind) / 2 + 0.16;
-        const p = positions?.[road.id]?.[end.endpoint] ?? {
-          x: a.x + ux * along - uy * side,
-          y: a.y + uy * along + ux * side,
-        };
+        const maxAlong = i === end.line.length - 1 ? length * 0.95 : length;
+        let p: HanoiPoint | undefined = override;
+        if (!p) {
+          // Tránh cắm biển ngõ lên lòng đường khi ngõ giao cắt góc nhọn hoặc bị đường ven khu lấn vào.
+          for (
+            let along = Math.min(remaining, maxAlong);
+            ;
+            along = Math.min(along + 0.5, maxAlong)
+          ) {
+            const candidate = {
+              x: a.x + ux * along - uy * side,
+              y: a.y + uy * along + ux * side,
+            };
+            if (surfaceAt(candidate) !== "road") {
+              p = candidate;
+              break;
+            }
+            if (along >= maxAlong) break;
+          }
+        }
+        if (!p) {
+          remaining = 0;
+          continue;
+        }
         if (
           signs.some(
             (s) => s.text === name && Math.hypot(s.x - p.x, s.z - p.y) < 8,

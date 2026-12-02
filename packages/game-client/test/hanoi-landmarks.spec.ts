@@ -139,4 +139,21 @@ describe("hanoi landmarks", () => {
     const signs = planHanoiAlleySigns(roads, { 1: [{ x: 2, y: -2 }, { x: -2, y: -28 }] });
     expect(signs.map(({ x, z }) => [x, z])).toEqual([[-2, -28], [2, -2]]);
   });
+
+  it("không cắm biển phố hay biển ngõ xuống lòng đường và không dư biển Ngõ Nguyễn Hữu Huân", () => {
+    const signs = planHanoiSigns();
+    const streetAndAlley = signs.filter((s) => !s.shop && !s.plaque && s.text);
+    expect(streetAndAlley.length).toBeGreaterThan(50);
+    for (const s of streetAndAlley) {
+      expect(hanoiSurfaceAt({ x: s.x, y: s.z }), s.text).not.toBe("road");
+      if (!s.alley) {
+        const postOffset = -s.w / 2 - 0.05;
+        expect(
+          hanoiSurfaceAt({ x: s.x + postOffset * Math.cos(s.yaw), y: s.z - postOffset * Math.sin(s.yaw) }),
+          `${s.text} post`,
+        ).not.toBe("road");
+      }
+    }
+    expect(streetAndAlley.filter((s) => s.text === "Ngõ Nguyễn Hữu Huân")).toHaveLength(1);
+  });
 });
