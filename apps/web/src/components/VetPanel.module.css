@@ -10,11 +10,11 @@
 .nameInput {
   min-width: 0;
   max-width: 100%;
-  padding: 0.45rem 0.6rem;
-  color: #40301d;
-  background: #fff8e9;
-  border: 1px solid #d7bd8a;
-  border-radius: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  color: #f3e6cc;
+  background: #1c160c;
+  border: 1.5px solid #5a4528;
+  border-radius: 0.6rem;
 }
 
 .portrait {

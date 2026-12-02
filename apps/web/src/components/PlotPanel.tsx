@@ -79,12 +79,14 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
   const t0 = plot.plantedAt ? Date.parse(plot.plantedAt) : 0, t1 = plot.harvestDueAt ? Date.parse(plot.harvestDueAt) : 0;
   const pct = t1 > t0 ? Math.min(100, Math.max(0, ((now + offset - t0) / (t1 - t0)) * 100)) : 0;
   // đặt bên phải ô, lệch lên trên; sát mép phải thì lật sang trái; luôn nằm trong màn hình
-  const W = 248, left = at[0] + 28 + W > window.innerWidth - 8 ? at[0] - 28 - W : at[0] + 28;
-  const top = Math.min(Math.max(16, at[1] - 70), window.innerHeight - 300);
+  const W = Math.min(304, window.innerWidth - 16);
+  const rawLeft = at[0] + 28 + W > window.innerWidth - 8 ? at[0] - 28 - W : at[0] + 28;
+  const left = Math.min(Math.max(8, rawLeft), Math.max(8, window.innerWidth - W - 8));
+  const top = Math.min(Math.max(24, at[1] - 70), Math.max(24, window.innerHeight - 340));
   return <>
     {/* bấm ra ngoài bảng thì đóng (lớp trong suốt, không che cảnh) */}
     <div style={{ position: "fixed", inset: 0, zIndex: 19 }} onClick={onClose} />
-    <section className="gp" role="dialog" aria-label={`Ô đất ${plot.plotIndex + 1}`} style={{ left: Math.max(8, left), top }}>
+    <section className="gp" role="dialog" aria-label={`Ô đất ${plot.plotIndex + 1}`} style={{ left, top }}>
       <div className="gp-ribbon">Ô đất {plot.plotIndex + 1}</div>
       <button type="button" className="gp-x" onClick={onClose} aria-label="Đóng">✕</button>
       <div className="gp-head">

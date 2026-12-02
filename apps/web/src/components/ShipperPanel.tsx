@@ -126,38 +126,40 @@ export function ShipperPanel({
         </div>
       )}
       {board && (board.unlocked || active) && (
-        <>
-          <div className="gpn-obar">
-            <span>
-              Uy tín <b>{board.reputation}</b> ·{" "}
-              {board.rank === "VIP"
-                ? "Đã mở đơn VIP"
-                : `Mở VIP ở ${board.vipReputation}`}
-            </span>
+        <div className="gpn-qlist">
+          <div className="gpn-section">
+            <div className="gpn-obar">
+              <span>
+                Uy tín <b>{board.reputation}</b> ·{" "}
+                {board.rank === "VIP"
+                  ? "Đã mở đơn VIP"
+                  : `Mở VIP ở ${board.vipReputation}`}
+              </span>
+            </div>
             <progress
               aria-label="Tiến độ mở đơn Shipper VIP"
               value={Math.min(board.reputation, board.vipReputation)}
               max={board.vipReputation}
             />
+            {!board.firstTripCompleted && (
+              <p>
+                Chuyến đầu · Thưởng thêm {formatXu(board.firstTripReward.xu)} Xu,{" "}
+                {board.firstTripReward.xp} XP và{" "}
+                {board.firstTripReward.reputation} uy tín.
+              </p>
+            )}
+            {cooldown > 0 && (
+              <p>
+                Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b>
+              </p>
+            )}
+            {!active && board.offers.length > 0 && (
+              <p>
+                Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi
+                nhận.
+              </p>
+            )}
           </div>
-          {!board.firstTripCompleted && (
-            <p className="gpn-obar">
-              Chuyến đầu · Thưởng thêm {formatXu(board.firstTripReward.xu)} Xu,{" "}
-              {board.firstTripReward.xp} XP và{" "}
-              {board.firstTripReward.reputation} uy tín.
-            </p>
-          )}
-          {cooldown > 0 && (
-            <p className="gpn-obar">
-              Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b>
-            </p>
-          )}
-          {!active && board.offers.length > 0 && (
-            <p className="gpn-obar">
-              Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi
-              nhận.
-            </p>
-          )}
           {active && to ? (
             <article
               className={active.vip ? "gpn-ocard vip" : "gpn-ocard"}
@@ -253,7 +255,7 @@ export function ShipperPanel({
           {!active && board.offers.length === 0 && (
             <p className="gpn-empty">Hiện chưa có đơn khả dụng.</p>
           )}
-        </>
+        </div>
       )}
     </GamePanel>
   );

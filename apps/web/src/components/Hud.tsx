@@ -689,35 +689,37 @@ export function Hud({
             />
             {settingsTab === "Chơi" && (
               <>
-                <div style={{ display: "grid", gap: 8 }}>
+                <div className="gpn-section">
                   <b className="gpn-label">Đồ họa</b>
                   <Segmented label="Mức đồ họa" value={quality} options={QUALITIES} onChange={(q) => setPref({ quality: q })} />
-                  <label>
-                    Giới hạn FPS{" "}
-                    <select value={prefs.limitFps} onChange={(e) => {
-                      const limitFps = FPS_LIMITS.find((fps) => String(fps) === e.target.value);
-                      if (limitFps !== undefined) setPref({ limitFps });
-                    }}>
-                      {FPS_LIMITS.map((fps) => (
-                        <option key={fps} value={fps}>{fps === 0 ? "Theo màn hình" : `${fps} FPS`}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <Link href="/huong-dan/do-hoa" target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>Game giật? Xem hướng dẫn</Link>
+                  <div className="gpn-row-wrap">
+                    <label>
+                      Giới hạn FPS{" "}
+                      <select value={prefs.limitFps} onChange={(e) => {
+                        const limitFps = FPS_LIMITS.find((fps) => String(fps) === e.target.value);
+                        if (limitFps !== undefined) setPref({ limitFps });
+                      }}>
+                        {FPS_LIMITS.map((fps) => (
+                          <option key={fps} value={fps}>{fps === 0 ? "Theo màn hình" : `${fps} FPS`}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <Link href="/huong-dan/do-hoa" target="_blank" prefetch={false} style={{ color: "#ffe1a0", fontSize: 13 }}>Game giật? Xem hướng dẫn</Link>
                 </div>
-                <div style={{ display: "grid", gap: 8 }}>
+                <div className="gpn-section">
                   <b className="gpn-label">Camera · độ nhạy xoay {prefs.camSpeed.toFixed(1)}×</b>
                   <input type="range" min={0.3} max={2} step={0.1} value={prefs.camSpeed} aria-label="Độ nhạy xoay camera"
                     onChange={(e) => setPref({ camSpeed: Number(e.target.value) })} />
-                  <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                  <label className="gpn-check-row">
                     <input type="checkbox" checked={prefs.invertY} onChange={(e) => setPref({ invertY: e.target.checked })} />
-                    Đảo trục dọc khi kéo chuột xoay camera
+                    <span>Đảo trục dọc khi kéo chuột xoay camera</span>
                   </label>
                 </div>
-                <div className="num" style={{ fontSize: 12, opacity: 0.7, overflowWrap: "anywhere" }}>
+                <div className="num" style={{ fontSize: 12, opacity: 0.72, overflowWrap: "anywhere" }}>
                   {renderer} · {fps} FPS
                 </div>
-                <a className="gpn-btn" href="/create" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
+                <a className="gpn-btn" href="/create" style={{ textDecoration: "none" }}>
                   Tủ đồ
                 </a>
                 <button className="gpn-btn danger" onClick={() => setConfirmLogout(true)}>

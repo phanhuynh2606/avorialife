@@ -99,7 +99,7 @@ export function TailorPanel({
         Chị Lan: &quot;Thử trước gương đi em, bộ nào ưng thì mua rồi mặc luôn ra phố cho đẹp!&quot;
       </p>
       <Preview preset={{ id: look.preset, colors: look.colors, clip: "idle" }} orbit height={230} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <div className="gpn-row-wrap">
         {sorted.map(([code, p]) => {
           const isOwned = p.priceXu === 0 || owned.has(code);
           const tag = level < p.unlockLevel ? ` · Lv${p.unlockLevel}` : !isOwned ? ` · ${p.priceXu.toLocaleString("vi-VN")} Xu` : "";
@@ -108,7 +108,7 @@ export function TailorPanel({
               key={code}
               type="button"
               disabled={busy}
-              className={code === look.preset ? "btn btn-primary" : "btn"}
+              className={code === look.preset ? "gpn-btn sm" : "gpn-btn sm alt"}
               onClick={() => setLook({ preset: code, colors: p.defaultColors })}
             >
               {p.name}

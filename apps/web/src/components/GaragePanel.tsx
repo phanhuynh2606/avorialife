@@ -111,11 +111,11 @@ export function GaragePanel({
           </p>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="gpn-row-wrap">
               {!inCity && active && charging <= 0 && (
                 <button
                   type="button"
-                  className="gp-big"
+                  className="gpn-btn"
                   disabled={busy}
                   onClick={() => {
                     onClose();
@@ -126,7 +126,7 @@ export function GaragePanel({
                 </button>
               )}
               {active && (
-                <button type="button" className="gpn-btn" disabled={busy} onClick={() => void select(null)}>
+                <button type="button" className="gpn-btn alt" disabled={busy} onClick={() => void select(null)}>
                   Cất xe (đi bộ)
                 </button>
               )}

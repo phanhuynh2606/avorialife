@@ -144,7 +144,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
   const selection = items.find((it) => it.code === itemCode);
 
   return (
-    <div className="gpn-qlist space-y-4" aria-busy={busy}>
+    <div className="gpn-qlist" aria-busy={busy}>
       {error && (
         <p className="gpn-err" role="alert">
           {error}
@@ -152,8 +152,8 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
       )}
       {marriage ? (
         <>
-          <section className="space-y-2">
-            <h3 className="font-bold flex items-center gap-2">
+          <section className="gpn-section">
+            <h3>
               <Image
                 src={`/icons/marriage/${marriage.ringCode}.webp`}
                 alt=""
@@ -166,25 +166,27 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               {settings.rings[marriage.ringCode]?.title} ·{" "}
               {number.format(marriage.intimacy)} điểm tình cảm
             </p>
-            <button
-              type="button"
-              className="gpn-btn sm"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  onVisit(
-                    await api<VisitFarmData>(
-                      `${ApiRoutes.SOCIAL.FARMS}/${encodeURIComponent(marriage.partner.username)}`,
-                    ),
-                  );
-                })
-              }
-            >
-              Đến vườn bạn đời
-            </button>
+            <div className="gpn-row-wrap">
+              <button
+                type="button"
+                className="gpn-btn sm"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    onVisit(
+                      await api<VisitFarmData>(
+                        `${ApiRoutes.SOCIAL.FARMS}/${encodeURIComponent(marriage.partner.username)}`,
+                      ),
+                    );
+                  })
+                }
+              >
+                Đến vườn bạn đời
+              </button>
+            </div>
           </section>
-          <section className="space-y-2">
-            <h3 className="font-bold flex items-center gap-2">
+          <section className="gpn-section">
+            <h3>
               <Image
                 src="/icons/marriage/couple_heart.webp"
                 alt=""
@@ -224,17 +226,17 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
             </p>
           </section>
           {marriage.barnTypes.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="font-bold">Cho vật nuôi của bạn đời ăn</h3>
-              <label className="flex items-center gap-2">
+            <section className="gpn-section">
+              <h3>Cho vật nuôi của bạn đời ăn</h3>
+              <label className="gpn-check-row">
                 <input
                   type="checkbox"
                   checked={useCrops}
                   onChange={(e) => setUseCrops(e.target.checked)}
-                />{" "}
-                Dùng thêm nông sản từ túi của bạn
+                />
+                <span>Dùng thêm nông sản từ túi của bạn</span>
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="gpn-row-wrap">
                 {marriage.barnTypes.map((type) => (
                   <button
                     type="button"
@@ -251,13 +253,13 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               </div>
             </section>
           )}
-          <section className="space-y-2">
-            <h3 className="font-bold">
+          <section className="gpn-section">
+            <h3>
               Rương Tân Hôn · {marriage.chest.length}/
               {settings.sharedChestSlots} ô
             </h3>
             <form
-              className="flex flex-wrap items-end gap-2"
+              className="gpn-row-wrap"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (selection)
@@ -287,7 +289,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               <label>
                 Số lượng gửi{" "}
                 <input
-                  className="w-16"
+                  style={{ width: 76 }}
                   type="number"
                   min={1}
                   max={selection?.quantity ?? 1}
@@ -301,22 +303,23 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               </button>
             </form>
             {marriage.chest.length === 0 && <p>Rương đang trống.</p>}
-            <ul className="space-y-2">
+            <ul className="gpn-list-clean">
               {marriage.chest.map((slot) => (
-                <li
-                  key={slot.id}
-                  className="flex flex-wrap items-center justify-between gap-2"
-                >
-                  <span>
-                    {slot.name} ×{slot.quantity} ·{" "}
-                    {slot.depositedBy === marriage.partner.id
-                      ? marriage.partner.displayName
-                      : "Bạn"}{" "}
-                    gửi
-                  </span>
+                <li key={slot.id} className="gpn-fcard">
+                  <div className="gpn-finfo">
+                    <strong>
+                      {slot.name} ×{slot.quantity}
+                    </strong>
+                    <small>
+                      {slot.depositedBy === marriage.partner.id
+                        ? marriage.partner.displayName
+                        : "Bạn"}{" "}
+                      gửi
+                    </small>
+                  </div>
                   {withdraw?.id === slot.id ? (
                     <form
-                      className="flex gap-2"
+                      className="gpn-row-wrap"
                       onSubmit={(e) => {
                         e.preventDefault();
                         void submit("chest/withdraw", {
@@ -327,7 +330,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
                     >
                       <input
                         aria-label="Số lượng lấy"
-                        className="w-16"
+                        style={{ width: 72 }}
                         type="number"
                         min={1}
                         max={slot.quantity}
@@ -347,7 +350,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
                   ) : (
                     <button
                       type="button"
-                      className="gpn-btn sm"
+                      className="gpn-btn sm alt"
                       disabled={busy}
                       onClick={() => setWithdraw({ id: slot.id, quantity: 1 })}
                     >
@@ -358,14 +361,16 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               ))}
             </ul>
           </section>
-          <button
-            type="button"
-            className="gpn-btn sm"
-            disabled={busy}
-            onClick={() => setConfirmDivorce(true)}
-          >
-            Ly hôn
-          </button>
+          <div className="gpn-row-wrap">
+            <button
+              type="button"
+              className="gpn-btn sm danger"
+              disabled={busy}
+              onClick={() => setConfirmDivorce(true)}
+            >
+              Ly hôn
+            </button>
+          </div>
           {confirmDivorce && (
             <AlertDialog
               title="Xác nhận ly hôn"
@@ -383,8 +388,8 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
         </>
       ) : (
         <>
-          <section className="space-y-2">
-            <h3 className="font-bold">Điểm thân thiết</h3>
+          <section className="gpn-section">
+            <h3>Điểm thân thiết</h3>
             <p>
               Cả hai cần Cấp {settings.unlockLevel}, là bạn bè và có{" "}
               {settings.minIntimacy} điểm thân thiết.
@@ -392,76 +397,87 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
             {!data.pairs.length && (
               <p>Kết bạn để bắt đầu tích điểm thân thiết.</p>
             )}
-            <ul className="space-y-1">
+            <ul className="gpn-list-clean">
               {data.pairs.map((p) => (
-                <li key={p.id}>
-                  {p.displayName} · {p.intimacy}/{settings.minIntimacy} điểm
+                <li key={p.id} className="gpn-fcard">
+                  <div className="gpn-finfo">
+                    <strong>{p.displayName}</strong>
+                    <small className="num">
+                      {p.intimacy}/{settings.minIntimacy} điểm thân thiết
+                    </small>
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
           {canPropose && eligible.length > 0 && (
             <form
-              className="space-y-2"
+              className="gpn-section"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (partnerId && ringCode)
                   void submit("proposals", { partnerId, ringCode });
               }}
             >
-              <label>
-                Cầu hôn{" "}
-                <select
-                  value={partnerId}
-                  onChange={(e) => setPartnerId(e.target.value)}
-                  required
-                >
-                  <option value="">Chọn người cầu hôn</option>
-                  {eligible.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.displayName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <fieldset className="flex flex-wrap gap-2">
+              <div className="gpn-row-wrap">
+                <label>
+                  Cầu hôn{" "}
+                  <select
+                    value={partnerId}
+                    onChange={(e) => setPartnerId(e.target.value)}
+                    required
+                  >
+                    <option value="">Chọn người cầu hôn</option>
+                    {eligible.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.displayName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <fieldset>
                 <legend>Chọn nhẫn cưới</legend>
-                {Object.entries(settings.rings).map(([code, ring]) => (
-                  <label key={code} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="marriage-ring"
-                      checked={ringCode === code}
-                      onChange={() => setRingCode(code)}
-                      required
-                    />
-                    <Image
-                      src={`/icons/marriage/${code}.webp`}
-                      alt=""
-                      width={36}
-                      height={36}
-                    />
-                    <span>
-                      {ring.name} · {number.format(ring.priceXu)} Xu
-                    </span>
-                  </label>
-                ))}
+                <div className="gpn-ring-grid">
+                  {Object.entries(settings.rings).map(([code, ring]) => (
+                    <label key={code} className="gpn-ring-opt">
+                      <input
+                        type="radio"
+                        name="marriage-ring"
+                        checked={ringCode === code}
+                        onChange={() => setRingCode(code)}
+                        required
+                      />
+                      <Image
+                        src={`/icons/marriage/${code}.webp`}
+                        alt=""
+                        width={36}
+                        height={36}
+                      />
+                      <span>
+                        {ring.name} · {number.format(ring.priceXu)} Xu
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
-              <button
-                className="gpn-btn sm"
-                disabled={
-                  busy || !eligible.some((p) => p.id === partnerId) || !ringCode
-                }
-              >
-                Gửi lời cầu hôn
-              </button>
+              <div className="gpn-row-wrap">
+                <button
+                  className="gpn-btn sm"
+                  disabled={
+                    busy || !eligible.some((p) => p.id === partnerId) || !ringCode
+                  }
+                >
+                  Gửi lời cầu hôn
+                </button>
+              </div>
             </form>
           )}
         </>
       )}
       {data.proposals.map((p) => (
-        <section className="space-y-2" key={p.id}>
-          <h3 className="font-bold">
+        <section className="gpn-section" key={p.id}>
+          <h3>
             {p.incoming ? "Lời cầu hôn từ" : "Đã cầu hôn"}{" "}
             {p.partner.displayName} · {settings.rings[p.ringCode]?.name}
           </h3>
@@ -472,7 +488,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
             })}
           </p>
           {p.accepted && <p>Cả hai đến Công viên rồi bấm Tổ chức lễ cưới.</p>}
-          <div className="flex flex-wrap gap-2">
+          <div className="gpn-row-wrap">
             {!marriage && p.accepted && (
               <button
                 className="gpn-btn sm"
@@ -492,7 +508,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               </button>
             )}
             <button
-              className="gpn-btn sm"
+              className="gpn-btn sm alt"
               disabled={busy}
               onClick={() =>
                 void submit(

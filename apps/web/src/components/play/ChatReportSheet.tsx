@@ -31,9 +31,9 @@ export function ChatReportSheet({ msg, onClose, onToast }: { msg: ChatMessageEve
   return (
     <Sheet title={`Báo cáo ${msg.senderName}`} onClose={onClose}>
       <div style={{ display: "grid", gap: 10 }}>
-        <div className="gpn-fcard" style={{ padding: "8px 10px" }}>
-          <small>Nội dung tin nhắn:</small>
-          <div style={{ marginTop: 4, overflowWrap: "anywhere" }}>{msg.message}</div>
+        <div className="gpn-section" style={{ padding: "10px 12px" }}>
+          <small style={{ color: "#cbb894" }}>Nội dung tin nhắn:</small>
+          <div style={{ overflowWrap: "anywhere", color: "#fff4dc", fontSize: 14 }}>{msg.message}</div>
         </div>
         <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
           <span>Lý do báo cáo</span>

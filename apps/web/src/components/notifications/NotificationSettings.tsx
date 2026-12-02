@@ -161,23 +161,22 @@ export function NotificationSettings({
   }
 
   return (
-    <>
+    <div className="gpn-qlist">
       <fieldset disabled={busy || !settings}>
-        <legend className="gpn-label">Thông báo</legend>
+        <legend>Thông báo</legend>
+        {!settings && !error && <div className="gpn-hint">Đang tải cài đặt…</div>}
         {settings &&
           Object.entries(SETTINGS).map(([name, label]) => {
             const key = name as keyof NotificationPreferencesInput;
             return (
-              <div key={key}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={settings[key]}
-                    onChange={(event) => void change(key, event.target.checked)}
-                  />{" "}
-                  {label}
-                </label>
-              </div>
+              <label key={key} className="gpn-check-row">
+                <input
+                  type="checkbox"
+                  checked={settings[key]}
+                  onChange={(event) => void change(key, event.target.checked)}
+                />
+                <span>{label}</span>
+              </label>
             );
           })}
       </fieldset>
@@ -186,7 +185,7 @@ export function NotificationSettings({
         (settings?.vapidPublicKey || subscription) && (
           <button
             type="button"
-            className="gpn-btn"
+            className="gpn-btn sm"
             disabled={busy}
             onClick={() => void togglePush()}
           >
@@ -195,7 +194,11 @@ export function NotificationSettings({
               : "Bật Web Push trên trình duyệt này"}
           </button>
         )}
-      {error && <p role="alert">{error}</p>}
-    </>
+      {error && (
+        <div className="gpn-err" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
   );
 }

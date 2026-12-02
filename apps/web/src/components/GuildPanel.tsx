@@ -15,7 +15,7 @@ import {
 import { GUILD_BADGE, GUILD_BADGE_NAMES } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { usePanelAction } from "../hooks/use-panel-action";
-import { GamePanel } from "./ui";
+import { AlertDialog, GamePanel } from "./ui";
 import { Icon } from "./icons";
 import styles from "./GuildPanel.module.css";
 
@@ -95,6 +95,13 @@ export function GuildPanel({
   const [seed, setSeed] = useState("");
   const [loadError, setLoadError] = useState("");
   const [now, setNow] = useState(Date.now);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    actionLabel: string;
+    destructive?: boolean;
+    action: GuildAction;
+  } | null>(null);
   const loadSequence = useRef(0);
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -349,10 +356,15 @@ export function GuildPanel({
               <button
                 className="gpn-btn sm alt"
                 disabled={busy}
-                onClick={() => {
-                  if (window.confirm("Rời Hợp tác xã hiện tại?"))
-                    mutate({ kind: GUILD_ACTION.LEAVE });
-                }}
+                onClick={() =>
+                  setConfirmState({
+                    title: "Rời Hợp tác xã?",
+                    message: "Rời Hợp tác xã hiện tại?",
+                    actionLabel: "Rời HTX",
+                    destructive: true,
+                    action: { kind: GUILD_ACTION.LEAVE },
+                  })
+                }
               >
                 Rời HTX
               </button>
@@ -399,31 +411,36 @@ export function GuildPanel({
                       <button
                         className="gpn-btn sm alt"
                         disabled={busy}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Chuyển quyền Chủ nhiệm cho ${row.name}?`,
-                            )
-                          )
-                            mutate({
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Chuyển quyền Chủ nhiệm?",
+                            message: `Chuyển quyền Chủ nhiệm cho ${row.name}?`,
+                            actionLabel: "Chuyển quyền",
+                            action: {
                               kind: GUILD_ACTION.ROLE,
                               playerId: row.playerId,
                               role: GUILD_ROLE.LEADER,
-                            });
-                        }}
+                            },
+                          })
+                        }
                       >
                         Chuyển quyền
                       </button>
                       <button
                         className="gpn-btn sm alt"
                         disabled={busy}
-                        onClick={() => {
-                          if (window.confirm(`Mời ${row.name} rời HTX?`))
-                            mutate({
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Mời rời HTX?",
+                            message: `Mời ${row.name} rời HTX?`,
+                            actionLabel: "Mời ra",
+                            destructive: true,
+                            action: {
                               kind: GUILD_ACTION.KICK,
                               playerId: row.playerId,
-                            });
-                        }}
+                            },
+                          })
+                        }
                       >
                         Mời ra
                       </button>
@@ -704,6 +721,21 @@ export function GuildPanel({
           </div>
         )}
       </div>
+      {confirmState && (
+        <AlertDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          cancel="Hủy"
+          action={confirmState.actionLabel}
+          destructive={confirmState.destructive}
+          onCancel={() => setConfirmState(null)}
+          onAction={() => {
+            const next = confirmState.action;
+            setConfirmState(null);
+            mutate(next);
+          }}
+        />
+      )}
     </GamePanel>
   );
 }

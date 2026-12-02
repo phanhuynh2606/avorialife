@@ -32,14 +32,29 @@ export function FarmSocial({ onChanged }: FarmSocialProps) {
   return <div className="gpn-qlist">
     {loadError && <div className="gpn-err">Không tải được dữ liệu vườn. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
     {error && <div className="gpn-err">{error}</div>}
-    <label className="gpn-label">ID vườn <input value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-    <label className="gpn-label">Số ô (từ 0) <input type="number" min={0} value={plot} onChange={(e) => setPlot(Number(e.target.value))} /></label>
-    <select aria-label="Cách giúp" value={action} onChange={(e) => setAction(e.target.value)}><option value="WATER">Tưới</option><option value="CURE_BUG">Bắt sâu</option><option value="WEED">Nhổ cỏ</option></select>
-    <div className="gpn-factions"><button className="gpn-btn sm" disabled={busy || !username.trim()} onClick={() => void act(`${farm}/help`, { plotIndex: plot, action })}>Giúp vườn</button><button className="gpn-btn sm alt" disabled={busy || !username.trim()} onClick={() => void act(`${farm}/steal`, { plotIndex: plot })}>Vặt ở ô</button></div>
-    <label className="gpn-label">Mã cây ăn quả <input value={tree} onChange={(e) => setTree(e.target.value)} /></label><button className="gpn-btn sm alt" disabled={busy || !username.trim() || !tree.trim()} onClick={() => void act(`${farm}/steal`, { treeCode: tree.trim() })}>Vặt quả</button>
-    <button className="gpn-btn sm danger" disabled={busy || !username.trim()} onClick={() => void act(ApiRoutes.SOCIAL.BLOCKS, { username: username.trim() })}>Chặn ID vườn</button>
-    <label className="gpn-label">Player UUID để bỏ chặn <input value={playerId} onChange={(e) => setPlayerId(e.target.value)} /></label><button className="gpn-btn sm alt" disabled={busy || !playerId.trim()} onClick={() => void act(`${ApiRoutes.SOCIAL.BLOCKS}/${encodeURIComponent(playerId.trim())}`, undefined, "DELETE")}>Bỏ chặn</button>
-    {dog && <div className="gpn-fcard"><strong>{dog.name} · Chó canh bậc {dog.tier}</strong><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${ApiRoutes.PETS}/${dog.id}/feed`)}>Cho ăn ({foodPrice} Xu)</button></div>}
-    <strong>Nhật ký vườn</strong>{logs.length ? logs.map((entry, i) => <div className="gpn-fcard" key={`${entry.at}-${i}`}>{entry.actor.displayName} · {entry.kind} · {new Date(entry.at).toLocaleString("vi-VN")}</div>) : <div className="gpn-empty">Chưa có hoạt động.</div>}
+    <section className="gpn-section">
+      <h3>Tương tác vườn bạn</h3>
+      <div className="gpn-row-wrap">
+        <label className="gpn-label">ID vườn <input value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+        <label className="gpn-label">Số ô (từ 0) <input style={{ width: 76 }} type="number" min={0} value={plot} onChange={(e) => setPlot(Number(e.target.value))} /></label>
+        <select aria-label="Cách giúp" value={action} onChange={(e) => setAction(e.target.value)}><option value="WATER">Tưới</option><option value="CURE_BUG">Bắt sâu</option><option value="WEED">Nhổ cỏ</option></select>
+      </div>
+      <div className="gpn-row-wrap">
+        <button className="gpn-btn sm" disabled={busy || !username.trim()} onClick={() => void act(`${farm}/help`, { plotIndex: plot, action })}>Giúp vườn</button>
+        <button className="gpn-btn sm alt" disabled={busy || !username.trim()} onClick={() => void act(`${farm}/steal`, { plotIndex: plot })}>Vặt ở ô</button>
+        <button className="gpn-btn sm danger" disabled={busy || !username.trim()} onClick={() => void act(ApiRoutes.SOCIAL.BLOCKS, { username: username.trim() })}>Chặn ID vườn</button>
+      </div>
+      <div className="gpn-row-wrap">
+        <label className="gpn-label">Mã cây ăn quả <input value={tree} onChange={(e) => setTree(e.target.value)} /></label>
+        <button className="gpn-btn sm alt" disabled={busy || !username.trim() || !tree.trim()} onClick={() => void act(`${farm}/steal`, { treeCode: tree.trim() })}>Vặt quả</button>
+      </div>
+      <div className="gpn-row-wrap">
+        <label className="gpn-label">Player UUID để bỏ chặn <input value={playerId} onChange={(e) => setPlayerId(e.target.value)} /></label>
+        <button className="gpn-btn sm alt" disabled={busy || !playerId.trim()} onClick={() => void act(`${ApiRoutes.SOCIAL.BLOCKS}/${encodeURIComponent(playerId.trim())}`, undefined, "DELETE")}>Bỏ chặn</button>
+      </div>
+    </section>
+    {dog && <div className="gpn-fcard"><div className="gpn-finfo"><strong>{dog.name} · Chó canh bậc {dog.tier}</strong></div><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${ApiRoutes.PETS}/${dog.id}/feed`)}>Cho ăn ({foodPrice} Xu)</button></div>}
+    <strong className="gpn-label">Nhật ký vườn</strong>
+    {logs.length ? logs.map((entry, i) => <div className="gpn-fcard" key={`${entry.at}-${i}`}><div className="gpn-finfo"><strong>{entry.actor.displayName}</strong><small>{entry.kind} · {new Date(entry.at).toLocaleString("vi-VN")}</small></div></div>) : <div className="gpn-empty">Chưa có hoạt động.</div>}
   </div>;
 }

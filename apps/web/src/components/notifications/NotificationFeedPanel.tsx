@@ -66,50 +66,63 @@ export function NotificationFeedPanel({
   const latest = feed?.items[0];
   return (
     <GamePanel title="Thông báo" icon="🔔" onClose={onClose} size="sm">
-      {(!feed || announcements === undefined) && <p>Đang tải thông báo…</p>}
-      {feed?.items.length === 0 && announcements?.length === 0 && (
-        <p>Chưa có thông báo.</p>
-      )}
-      {announcements === null && (
-        <p role="alert">Không tải được thông báo chung.</p>
-      )}
-      {latest && !!feed?.unreadCount && (
-        <button
-          type="button"
-          className="gpn-btn"
-          disabled={busy}
-          onClick={() => void markRead({ through: latest.sentAt })}
-        >
-          Đánh dấu tất cả thông báo cá nhân đã đọc
-        </button>
-      )}
-      <ul>
-        {announcements?.map(({ id, title, body }) => (
-          <li key={`announcement-${id}`}>
-            <h3>{title}</h3>
-            <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {body}
-            </p>
-          </li>
-        ))}
-        {feed?.items.map((item) => (
-          <li key={item.id}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-            {!item.readAt && (
-              <button
-                type="button"
-                className="gpn-btn"
-                disabled={busy}
-                onClick={() => void markRead({ ids: [item.id] })}
-              >
-                Đánh dấu đã đọc
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {error && <p role="alert">{error}</p>}
+      <div className="gpn-qlist">
+        {(!feed || announcements === undefined) && (
+          <div className="gpn-empty">Đang tải thông báo…</div>
+        )}
+        {feed?.items.length === 0 && announcements?.length === 0 && (
+          <div className="gpn-empty">Chưa có thông báo.</div>
+        )}
+        {announcements === null && (
+          <div className="gpn-err" role="alert">
+            Không tải được thông báo chung.
+          </div>
+        )}
+        {latest && !!feed?.unreadCount && (
+          <button
+            type="button"
+            className="gpn-btn sm"
+            disabled={busy}
+            onClick={() => void markRead({ through: latest.sentAt })}
+          >
+            Đánh dấu tất cả thông báo cá nhân đã đọc
+          </button>
+        )}
+        <ul className="gpn-list-clean">
+          {announcements?.map(({ id, title, body }) => (
+            <li key={`announcement-${id}`} className="gpn-notif-card ann">
+              <h3>{title}</h3>
+              <p style={{ whiteSpace: "pre-wrap" }}>{body}</p>
+            </li>
+          ))}
+          {feed?.items.map((item) => (
+            <li
+              key={item.id}
+              className={`gpn-notif-card${item.readAt ? "" : " unread"}`}
+            >
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+              {!item.readAt && (
+                <div>
+                  <button
+                    type="button"
+                    className="gpn-btn sm alt"
+                    disabled={busy}
+                    onClick={() => void markRead({ ids: [item.id] })}
+                  >
+                    Đánh dấu đã đọc
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {error && (
+          <div className="gpn-err" role="alert">
+            {error}
+          </div>
+        )}
+      </div>
     </GamePanel>
   );
 }

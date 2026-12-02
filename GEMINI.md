@@ -14,6 +14,7 @@ For repeatable workflows, load the relevant Agent Skill from `.agents/skills/`:
 - `avoria-api-endpoint`
 - `avoria-realtime-zone`
 - `avoria-game-client`
+- `avoria-game-ui` (in-game HUD, panels, popups, sheets, Vietnamese text-fit & visual consistency in `apps/web`)
 - `avoria-feature-slice`
 - `avoria-avatar-pipeline` (player characters, recolor masks, shared animations)
 - `threejs-*` for 3D techniques — start with `threejs-skill-router` to pick the right one
