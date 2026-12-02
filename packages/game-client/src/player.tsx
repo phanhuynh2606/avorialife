@@ -44,7 +44,7 @@ import { useHallSeat } from "./interior/hall-seats";
 import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
-import { useCityPlayerSync } from "./hooks/use-city-player-sync";
+import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
 import { driveInput, moveCityVehicle } from "./hanoi/vehicle-motion";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
@@ -389,7 +389,8 @@ export function PlayerController({
   const wantLean = useRef(0);
   const yaw = useRef(spawnYaw); // mặc định quay mặt về phía nhà (-z) lúc vào
   const mountedCode = useRef<VehicleCode | null>(null);
-  const { sendPosition, syncCam } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding);
+  const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding);
+  const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
@@ -540,7 +541,14 @@ export function PlayerController({
       const motion = moveCityVehicle(from, { x: pos.x + dir.x * stepNow, y: pos.z + dir.z * stepNow, yaw: want }, mountedCode.current, curb);
       pos.set(motion.pose.x, 0, motion.pose.y);
       yaw.current = motion.pose.yaw;
+      const speedBefore = Math.abs(rideV.current);
       rideV.current *= motion.speedScale;
+      if (motion.blockedBy && speedBefore - Math.abs(rideV.current) >= 1) {
+        markVehicleMovement("client", {
+          reason: motion.blockedBy, x: from.x, z: from.y, vehicle: mountedCode.current,
+          beforeKmh: speedBefore * 3.6, afterKmh: Math.abs(rideV.current) * 3.6,
+        });
+      }
       if (motion.speedScale === 0) target.current = null;
     } else if (go) {
       const subSteps = stepNow > 0.3 ? Math.ceil(stepNow / 0.25) : 1;
@@ -590,16 +598,23 @@ export function PlayerController({
     if (go && run.current !== running) setRunning(run.current);
     // Khi ngồi, server giữ vị trí đứng trước bàn.
     if (!sitting) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
-    body.current?.position.copy(pos);
+    renderPosition.copy(pos);
+    if (!ridingRef.current) correctionOffset.set(0, 0, 0);
+    else if (correctionOffset.lengthSq() > 0) {
+      renderPosition.add(correctionOffset);
+      correctionOffset.multiplyScalar(Math.exp(-12 * dt));
+      if (correctionOffset.lengthSq() < 0.000001) correctionOffset.set(0, 0, 0);
+    }
+    body.current?.position.copy(renderPosition);
     // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
-    const surfaceHeight = city ? citySurfaceHeight(pos.x, pos.z) : 0;
+    const surfaceHeight = city ? citySurfaceHeight(renderPosition.x, renderPosition.z) : 0;
     if (body.current && city) body.current.position.y = surfaceHeight + 0.008;
     playerPos.copy(pos);
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
-    updatePlayerCamera({ controls, camera, pos, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
+    updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
       yaw: yaw.current, speed: rideV.current, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
   });

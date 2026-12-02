@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PlayLink } from "./PlayLink";
+import { PublicAccountLink } from "./PublicAccountLink";
 import styles from "./public-site.module.css";
 
 const NAV_LINKS = [
   { href: "/", label: "Trang chủ", exact: true },
   { href: "/huong-dan", label: "Cẩm nang", exact: false },
-  { href: "/login", label: "Đăng nhập", exact: true },
 ] as const;
 
 /** Thanh điều hướng công khai cố định, đánh dấu trang hiện tại bằng aria-current="page". */
@@ -40,6 +40,7 @@ export function PublicHeader() {
                 </li>
               );
             })}
+            <li><PublicAccountLink showName /></li>
           </ul>
           <PlayLink compact />
         </nav>

@@ -1,7 +1,7 @@
 import type { BarnType, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
-import type { CharacterLook, RealtimeMarriage, TableSummary } from "@avoria/contracts";
+import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, TableSummary } from "@avoria/contracts";
 
 /** Một ô đất như cảnh cần vẽ (lấy thẳng từ GET v1/farming/plots, FarmPlotDto). */
 export interface FarmPlotView {
@@ -103,6 +103,7 @@ export type GameCommand =
     }
   // Ngoài phố (toạ độ bản đồ world.ts, mét): server chỉnh lại vị trí (movement:correction / đổi zone)
   | { type: "citySync"; x: number; y: number; vehicleYaw?: number; riding?: boolean }
+  | ({ type: "cityCorrection" } & MovementCorrectionEvent)
   // Người chơi khác trong zone: snapshot thay cả danh sách, spawn/moved/despawn cập nhật từng người
   | { type: "remotes"; players: RemotePlayerView[]; selfMarriage?: RealtimeMarriage }
   | { type: "remoteMoved"; player: RemotePlayerView }

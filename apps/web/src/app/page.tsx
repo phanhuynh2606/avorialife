@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PlayLink } from "../components/public-site/PlayLink";
+import { PublicAccountLink } from "../components/public-site/PublicAccountLink";
 import { PublicHeader } from "../components/public-site/PublicHeader";
 import styles from "../components/public-site/public-site.module.css";
 
@@ -228,9 +229,7 @@ export default function HomePage() {
             <Link href="/huong-dan/do-hoa" prefetch={false}>
               Hỗ trợ đồ họa
             </Link>
-            <Link href="/login" prefetch={false}>
-              Đăng nhập
-            </Link>
+            <PublicAccountLink />
           </nav>
         </div>
       </footer>

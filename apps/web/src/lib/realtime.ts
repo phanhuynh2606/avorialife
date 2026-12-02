@@ -20,7 +20,7 @@ import {
   type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
-import { getAccessToken, refreshSession } from "./api";
+import { ApiError, getAccessToken, refreshSession } from "./api";
 
 // Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const REALTIME_URL =
@@ -95,8 +95,12 @@ export function createRealtimeClient(
             if (wantJoin) socket.connect();
             return;
           }
-        } catch {
-          /* rơi xuống báo lỗi bên dưới */
+        } catch (error) {
+          if (wantJoin) {
+            handlers.onReconnecting(false);
+            handlers.onError(error instanceof ApiError ? error.message : "Không khôi phục được phiên.");
+          }
+          return;
         }
       }
       wantJoin = false;

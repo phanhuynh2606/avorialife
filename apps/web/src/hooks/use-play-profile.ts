@@ -53,9 +53,17 @@ export function usePlayProfile() {
   const [look, setLook] = useState<CharacterLook | null>(null);
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);
+  const profileLoaded = useRef(false);
 
   const load = useCallback(async () => {
     try {
+      // F5 và nút Thử lại đều phải khôi phục phiên trước khi tải hồ sơ.
+      if (!hasSession() && !(await refreshSession())) {
+        if (profileLoaded.current) return router.replace("/login");
+        setGuest(true);
+        setError(null);
+        return;
+      }
       const me = await api<Me>("v1/characters/me");
       if (!me.character?.appearanceSetAt) return router.replace("/create");
       const next = { preset: me.character.preset, colors: me.character.colors };
@@ -72,6 +80,7 @@ export function usePlayProfile() {
       });
       void api<PetsView>(ApiRoutes.PETS).then(setPets).catch(() => undefined);
       serverInCityRef.current = !!me.player.inCity;
+      profileLoaded.current = true;
       setProfile({
         ...me.player,
         gold: me.wallet?.gold ?? "0",
@@ -105,28 +114,22 @@ export function usePlayProfile() {
   }, []);
 
   useEffect(() => {
-    // Sau khi F5 hoặc mở tab mới, lấy lại access token bằng cookie refresh.
     setReconnectListener(setReconnecting);
-    (hasSession() ? Promise.resolve(true) : refreshSession())
-      .then((ok) => (ok ? load() : setGuest(true)))
-      .catch((e) =>
-        setError(
-          e instanceof ApiError ? e.message : "Không kết nối được máy chủ.",
-        ),
-      );
+    void load();
     return () => setReconnectListener(null);
   }, [load]);
 
   // Thể lực hồi theo thời gian nên tải lại khi quay về tab và mỗi phút.
+  const hasProfile = profile !== null;
   useEffect(() => {
-    if (guest) return;
+    if (!hasProfile || guest) return;
     const id = setInterval(load, 60_000);
     window.addEventListener("focus", load);
     return () => {
       clearInterval(id);
       window.removeEventListener("focus", load);
     };
-  }, [load, guest]);
+  }, [load, guest, hasProfile]);
 
   const guardPet = pets?.pets.find((pet) => pet.role === PET_ROLE.GUARD);
   const guardUnlockLevel = Object.values(pets?.config.species ?? PETS_CONFIG.species).find((species) => species.canGuard)?.unlockLevel;

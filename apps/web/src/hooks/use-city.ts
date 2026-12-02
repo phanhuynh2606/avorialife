@@ -215,7 +215,7 @@ export function useCity(input: Input) {
       onDespawn: (ev) => bridge.send({ type: "remoteDespawn", playerId: ev.playerId }),
       onCorrection: (c) => {
         lastCityPosRef.current = { x: c.x, y: c.y, riding: c.riding, vehicleYaw: c.vehicleYaw };
-        bridge.send({ type: "citySync", x: c.x, y: c.y, riding: c.riding, vehicleYaw: c.vehicleYaw });
+        bridge.send({ ...c, type: "cityCorrection" });
       },
       onChatMessage: (ev) => {
         setChatMessages((prev) => [...prev.slice(-49), ev]);

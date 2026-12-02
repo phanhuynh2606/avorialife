@@ -123,6 +123,12 @@
   color: var(--ink);
 }
 
+.navList a.accountLink {
+  max-inline-size: clamp(4rem, 19vw, 12rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .navList a[aria-current="page"] {
   color: var(--forest);
   font-weight: 700;

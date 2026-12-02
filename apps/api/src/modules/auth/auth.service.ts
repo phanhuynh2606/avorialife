@@ -181,51 +181,46 @@ export class AuthService {
    * Làm mới Access Token thông qua Refresh Token.
    */
   public async refreshToken(refreshToken: string) {
+    const refreshSecret =
+      process.env.JWT_REFRESH_SECRET ||
+      "dev-insecure-refresh-secret-replace-in-production";
+    let decoded: JwtPayload;
     try {
-      const refreshSecret =
-        process.env.JWT_REFRESH_SECRET ||
-        "dev-insecure-refresh-secret-replace-in-production";
-
-      const decoded = this.jwtService.verify<JwtPayload>(refreshToken, {
+      decoded = this.jwtService.verify<JwtPayload>(refreshToken, {
         secret: refreshSecret,
       });
-
-      // 1. Kiểm tra session còn hiệu lực trên Redis
-      const isValid = await this.redisTokenService.validateRefreshToken(
-        decoded.sub,
-        refreshToken,
-      );
-
-      if (!isValid) {
-        throw new UnauthorizedException(
-          "Refresh token không hợp lệ hoặc đã bị thu hồi",
-        );
-      }
-
-      // 2. Kiểm tra trạng thái tài khoản thực tế trong DB
-      const account = await this.prisma.account.findUnique({
-        where: { id: decoded.sub },
-        select: { status: true },
-      });
-
-      if (!account || account.status !== "ACTIVE") {
-        await this.redisTokenService.revokeRefreshToken(decoded.sub);
-        throw new UnauthorizedException(
-          "Tài khoản của bạn đã bị khóa hoặc không hoạt động",
-        );
-      }
-
-      return await this.generateTokens(
-        decoded.sub,
-        decoded.playerId,
-        decoded.username,
-      );
-    } catch (err: any) {
-      if (err instanceof UnauthorizedException) throw err;
+    } catch {
       throw new UnauthorizedException(
         "Refresh token không hợp lệ hoặc đã hết hạn",
       );
     }
+
+    // 1. Kiểm tra session còn hiệu lực trên Redis
+    const isValid = await this.redisTokenService.validateRefreshToken(
+      decoded.sub,
+      refreshToken,
+    );
+
+    if (!isValid) {
+      throw new UnauthorizedException(
+        "Refresh token không hợp lệ hoặc đã bị thu hồi",
+      );
+    }
+
+    // 2. Kiểm tra trạng thái tài khoản thực tế trong DB
+    const account = await this.prisma.account.findUnique({
+      where: { id: decoded.sub },
+      select: { status: true },
+    });
+
+    if (!account || account.status !== "ACTIVE") {
+      await this.redisTokenService.revokeRefreshToken(decoded.sub);
+      throw new UnauthorizedException(
+        "Tài khoản của bạn đã bị khóa hoặc không hoạt động",
+      );
+    }
+
+    return this.generateTokens(decoded.sub, decoded.playerId, decoded.username);
   }
 
   /**

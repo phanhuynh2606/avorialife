@@ -6,6 +6,8 @@ import {
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
 
+const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
+
 export function driveInput(
   held: ReadonlySet<string>,
   speed: number,
@@ -79,7 +81,8 @@ export function moveCityVehicle(
     return true;
   };
   let curbSpeed = 1;
-  if (!allowed(from, to.x, to.y)) {
+  const curbBlocked = !allowed(from, to.x, to.y);
+  if (curbBlocked) {
     const x = allowed(from, to.x, from.y),
       y = allowed(from, from.x, to.y);
     const dx = to.x - from.x,
@@ -90,17 +93,27 @@ export function moveCityVehicle(
     to = { x: useX ? to.x : from.x, y: useY ? to.y : from.y, yaw: to.yaw };
   }
   const impact = sweepHanoiVehicle(from, to, code);
-  if (!impact.hit) return { pose: impact.pose, speedScale: curbSpeed };
+  if (!impact.hit)
+    return {
+      pose: impact.pose,
+      speedScale: curbSpeed,
+      blockedBy: curbBlocked ? VEHICLE_BLOCK.CURB : undefined,
+    };
+  const stopped = {
+    pose: impact.pose,
+    speedScale: 0,
+    blockedBy: VEHICLE_BLOCK.OBSTACLE,
+  };
   const tangent = impact.hit.tangent;
-  if (!tangent) return { pose: impact.pose, speedScale: 0 };
+  if (!tangent) return stopped;
   const dx = to.x - impact.pose.x,
     dy = to.y - impact.pose.y;
   const remaining = Math.hypot(dx, dy);
-  if (remaining === 0) return { pose: impact.pose, speedScale: 0 };
+  if (remaining === 0) return stopped;
   const side = dx * tangent.x + dy * tangent.y;
   const x = impact.pose.x + tangent.x * side,
     y = impact.pose.y + tangent.y * side;
-  if (!allowed(impact.pose, x, y)) return { pose: impact.pose, speedScale: 0 };
+  if (!allowed(impact.pose, x, y)) return stopped;
   const slide = sweepHanoiVehicle(
     impact.pose,
     { x, y, yaw: impact.pose.yaw },
@@ -113,5 +126,6 @@ export function moveCityVehicle(
   return {
     pose: slide.pose,
     speedScale: curbSpeed * Math.min(1, slid / remaining),
+    blockedBy: VEHICLE_BLOCK.OBSTACLE,
   };
 }

@@ -168,7 +168,10 @@ describe("Zone Gateway (task 21)", () => {
     await sleep(250);
     const correction = once(driver, RealtimeEvents.MOVEMENT_CORRECTION);
     move(driver, target.x, target.y, true, Math.PI);
-    expect(await correction).toMatchObject({ ...from, riding: true, vehicleYaw: Math.PI });
+    expect(await correction).toMatchObject({ ...from, riding: true, vehicleYaw: Math.PI, reason: "collision" });
+    const rejectedTurn = once(driver, RealtimeEvents.MOVEMENT_CORRECTION);
+    move(driver, from.x, from.y, true, 0);
+    expect(await rejectedTurn).toMatchObject({ reason: "turn" });
     driver.close();
   });
 
@@ -672,6 +675,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       x: SPAWN_POINT.x,
       y: SPAWN_POINT.y,
       sequence: seq,
+      reason: "speed",
     });
     fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
     move(s, SPAWN_POINT.x, 170);

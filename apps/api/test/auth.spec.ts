@@ -40,7 +40,11 @@ const prisma = {
   },
 } as any;
 const hasher = { compare: async (p: string) => p === "dung-mat-khau" } as any;
-const redis = { storeRefreshToken: async () => {} } as any;
+const validateRefreshToken = vi.fn();
+const redis = {
+  storeRefreshToken: async () => {},
+  validateRefreshToken,
+} as any;
 const assertLoginAllowed = vi
   .fn<() => Promise<void>>()
   .mockResolvedValue(undefined);
@@ -126,5 +130,18 @@ describe("Đăng nhập & tên nhân vật", () => {
     await expect(
       new AuthController({} as any).refresh({ cookies: {} } as any, {} as any),
     ).rejects.toThrow(/Phiên đăng nhập đã hết/);
+  });
+
+  it("lỗi Redis khi khôi phục phiên được giữ là lỗi hạ tầng", async () => {
+    const { refreshToken } = await auth.login({
+      email: "a@x.vn",
+      password: "dung-mat-khau",
+    });
+    const outage = new ServiceUnavailableException("Redis không phản hồi");
+    validateRefreshToken.mockRejectedValueOnce(outage);
+    await expect(auth.refreshToken(refreshToken)).rejects.toBe(outage);
+    await expect(auth.refreshToken("invalid")).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });

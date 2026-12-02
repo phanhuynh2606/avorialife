@@ -70,11 +70,11 @@ export function refreshSession(): Promise<boolean> {
         accessToken = (await send("v1/auth/refresh", { method: "POST" })).accessToken;
         return true;
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 0) || i >= REFRESH_RETRIES) {
-          if (e instanceof ApiError && e.status === 0) throw e;
+        if (e instanceof ApiError && e.status === 401) {
           accessToken = null;
           return false;
         }
+        if (!(e instanceof ApiError && e.status === 0) || i >= REFRESH_RETRIES) throw e;
         onReconnect?.(true);
         await new Promise((r) => setTimeout(r, REFRESH_RETRY_MS));
       }

@@ -10,6 +10,7 @@ import {
   ZoneJoinIntentSchema,
   type CommandErrorEvent,
   type MovementCorrectionEvent,
+  MOVEMENT_CORRECTION_REASON,
   type PlayerDespawnEvent,
   type PlayerMovedEvent,
   type PlayerMarriageEvent,
@@ -657,18 +658,20 @@ export function createRealtimeServer(
         ? parse.data.vehicleYaw ?? (distance > 0 ? Math.atan2(target.x - d.pos.x, target.y - d.pos.y) : (d.vehicleYaw ?? 0))
         : undefined;
       const fromYaw = d.riding ? d.vehicleYaw ?? vehicleYaw : vehicleYaw;
-      const pathOk = speedOk && (inside
+      const turnOk = fromYaw === undefined || vehicleYaw === undefined || parse.data.vehicleYaw === undefined ||
+        Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <= Math.max(0.1, elapsed * RIDE_HANDLING.turnRate.twoWheels);
+      const pathOk = speedOk && turnOk && (inside
         ? interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
         : vehicleYaw !== undefined && fromYaw !== undefined
-          ? (parse.data.vehicleYaw === undefined ||
-              Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <= Math.max(0.1, elapsed * RIDE_HANDLING.turnRate.twoWheels)) &&
-            !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
+          ? !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
           : isPathWalkable(d.pos, target));
       if (!pathOk) {
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
           x: d.pos.x,
           y: d.pos.y,
           sequence,
+          reason: !speedOk ? MOVEMENT_CORRECTION_REASON.SPEED
+            : !turnOk ? MOVEMENT_CORRECTION_REASON.TURN : MOVEMENT_CORRECTION_REASON.COLLISION,
           ...(parse.data.vehicleYaw !== undefined ? { riding: !!d.riding, vehicleYaw: d.vehicleYaw } : {}),
         } satisfies MovementCorrectionEvent);
         return;

@@ -643,10 +643,18 @@ export interface PlayerMovedEvent extends RealtimePlayerState {
 export interface PlayerDespawnEvent {
   playerId: string;
 }
+export const MOVEMENT_CORRECTION_REASON = {
+  SPEED: "speed",
+  TURN: "turn",
+  COLLISION: "collision",
+} as const;
+export type MovementCorrectionReason =
+  (typeof MOVEMENT_CORRECTION_REASON)[keyof typeof MOVEMENT_CORRECTION_REASON];
 export interface MovementCorrectionEvent {
   x: number;
   y: number;
   sequence: number;
+  reason?: MovementCorrectionReason;
   vehicleYaw?: number;
   riding?: boolean;
 }
