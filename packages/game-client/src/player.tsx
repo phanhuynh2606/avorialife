@@ -30,6 +30,7 @@ import {
   VEHICLES,
 } from "@avoria/game-config";
 import { BicycleMesh, VehicleMesh, vehicleRiderSeat } from "./vehicles";
+import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
 import {
   FARM,
@@ -356,6 +357,7 @@ export function PlayerController({
     };
   }, [controls, city, riding, freeCam]);
   const body = useRef<THREE.Group>(null);
+  useContactShadow(body, riding ? activeVehicle : undefined);
   const playerPos = usePlayerPos();
   const pos = useMemo(
     () =>

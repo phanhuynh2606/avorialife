@@ -1,6 +1,6 @@
 // Lán xe mái ngói đỏ đặt sát mép ngõ bên trái cổng "VƯỜN NHÀ": tự mở rộng khi người chơi sở hữu ô tô,
 // đậu chiếc xe đang chọn (VehicleMesh) bên dưới và bấm vào để mở bảng Tủ xe.
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
 import * as THREE from "three/webgpu";
 import type { VehicleCode } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
@@ -8,7 +8,8 @@ import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit, v } from "./kit";
 import { lampLevel } from "./lamps";
 import { curveTube } from "./trees";
-import { VehicleMesh } from "./vehicles";
+import { VehicleMesh, vehicleKindOf } from "./vehicles";
+import { useContactShadow } from "./ContactShadows";
 
 /** Tâm lán xe đặt ngoài hàng rào trái (gần ao, ngay trước cửa hông z = 12.5), mặt trước quay vào cửa (+X). */
 export const GARAGE_POS: [number, number, number] = [-26.2, 0, 12.5];
@@ -205,6 +206,8 @@ export const GarageShed = memo(function GarageShed({
 }) {
   const { geos, H, frontZ, eaveZ, eaveY } = useMemo(() => buildShed(hasCar), [hasCar]);
   useDispose(geos, (list) => list.forEach(([, g]) => g.dispose()));
+  const parked = useRef<THREE.Group>(null);
+  useContactShadow(parked, vehicle ? vehicleKindOf(vehicle) : undefined);
   const signTex = useMemo(garageSignTex, []);
   const k = lampLevel(night);
   const lampXs = [-1.45, 1.45];
@@ -244,7 +247,7 @@ export const GarageShed = memo(function GarageShed({
       ))}
       {/* Xe đang chọn đậu song song cửa hông, đầu hướng ra ngõ (+Z thế giới) */}
       {vehicle && (
-        <group position={[0, 0.065, 0.05]} rotation-y={-Math.PI / 2}>
+        <group ref={parked} position={[0, 0.065, 0.05]} rotation-y={-Math.PI / 2}>
           <VehicleMesh kind={vehicle} />
         </group>
       )}

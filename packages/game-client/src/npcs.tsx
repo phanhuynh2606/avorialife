@@ -2,6 +2,7 @@
 // (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
 import { useDispose } from "./hooks/use-dispose";
+import { useContactShadow } from "./ContactShadows";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -156,6 +157,7 @@ function Npc({ id, bridge, distances, night }: { id: NpcId; bridge: GameBridge; 
   const { code, role, seat } = FARM_NPC_CODES[id];
   const group = useRef<THREE.Group>(null);
   const anchor = useRef<THREE.Group>(null);
+  useContactShadow(anchor);
   const home = useMemo(() => new THREE.Vector3(...def.position), [def]);
   const nearRef = useRef(false);
   const approaching = useRef(false);

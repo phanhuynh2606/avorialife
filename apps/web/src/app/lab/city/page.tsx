@@ -75,6 +75,11 @@ export default function CityLab() {
     fps: 0,
     drawCalls: 0,
     triangles: 0,
+    frameP95Ms: 0,
+    stutterCount: 0,
+    effectiveDpr: 0,
+    dynamicScale: 1,
+    quality: "Trung" as Quality,
   });
   const [quality, setQuality] = useState<Quality>("Trung");
   const [vehicle, setVehicle] = useState<VehicleCode | null>(null);
@@ -156,6 +161,11 @@ export default function CityLab() {
             fps: event.fps,
             drawCalls: event.drawCalls ?? 0,
             triangles: event.triangles ?? 0,
+            frameP95Ms: event.frameP95Ms,
+            stutterCount: event.stutterCount,
+            effectiveDpr: event.effectiveDpr,
+            dynamicScale: event.dynamicScale,
+            quality: event.quality,
           }));
         // tắt góc nhìn từ trên xuống: đưa nhân vật tới chỗ camera đang nhìn (đổi ?at= dựng lại cảnh tại đó)
         if (event.type === "topDownLook") {
@@ -220,6 +230,7 @@ export default function CityLab() {
       <GameCanvas
         key={`${gate}:${at ?? ""}:${forceWebGL}`}
         forceWebGL={forceWebGL}
+        initialQuality={quality}
         topDown={topDown}
         bridge={bridge}
         place={place}
@@ -237,6 +248,8 @@ export default function CityLab() {
           <output>
             {stats.backend} · {stats.fps} FPS · {stats.drawCalls} draws ·{" "}
             {stats.triangles.toLocaleString()} triangles
+            <br />
+            {stats.quality} · P95 {stats.frameP95Ms.toFixed(1)} ms · {stats.stutterCount} stutter · DPR {stats.effectiveDpr.toFixed(3)} · Scale {stats.dynamicScale.toFixed(2)}
           </output>
         </p>
         <label>

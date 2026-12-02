@@ -145,7 +145,17 @@ export type GameEvent =
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen
   | { type: "sceneLoading"; active: boolean; label?: string; description?: string; progress?: number }
-  | { type: "fps"; fps: number; drawCalls?: number; triangles?: number }
+  | {
+      type: "fps";
+      fps: number;
+      drawCalls?: number;
+      triangles?: number;
+      frameP95Ms: number;
+      stutterCount: number;
+      effectiveDpr: number;
+      dynamicScale: number;
+      quality: Quality;
+    }
   // Người chơi bấm vào NPC vườn (hoặc đứng gần bấm E): HUD mở bảng mua bán của NPC đó; id = khoá trong FARM_NPCS
   // tu = Bà Tư: HUD mở thoại dẫn dắt/nhiệm vụ của bà thay vì bảng mua bán
   | { type: "openNpc"; npc: "sau" | "tin" | "tu" }

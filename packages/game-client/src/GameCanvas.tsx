@@ -52,6 +52,22 @@ import { HangHanhPost } from "./hanoi/hang-hanh/HangHanhScene";
 import { WeatherRain } from "./WeatherRain";
 import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
+import { useResolutionGovernor } from "./hooks/use-resolution-governor";
+import { ContactShadows } from "./ContactShadows";
+
+const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
+const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
+
+function savedQuality(preferred: Quality): Quality {
+  try {
+    const saved = localStorage.getItem(QUALITY_FALLBACK_KEY);
+    if (saved === `${preferred}:Thấp`) return "Thấp";
+    if (preferred === "Cao" && saved === "Cao:Trung") return "Trung";
+  } catch {
+    // Cảnh vẫn chạy nếu trình duyệt chặn lưu cài đặt.
+  }
+  return preferred;
+}
 
 extend(THREE as never);
 
@@ -86,6 +102,9 @@ function Report({
   warmupKey,
   assetsReady,
   onWarmed,
+  warmed,
+  quality,
+  onDowngrade,
 }: {
   bridge: GameBridge;
   paused: boolean;
@@ -93,11 +112,15 @@ function Report({
   warmupKey: number;
   assetsReady: boolean;
   onWarmed: (key: number) => void;
+  warmed: boolean;
+  quality: Quality;
+  onDowngrade: () => void;
 }) {
   const gl = useThree((s) => s.gl) as unknown as THREE.WebGPURenderer;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useGameFrameLoop(paused, limitFps);
+  const governor = useResolutionGovernor(QUALITY[quality], warmed && !paused, limitFps === 0 || limitFps > 30, onDowngrade);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const frames = useRef(0);
@@ -109,17 +132,23 @@ function Report({
     let reportedAt = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
+      const { p95Ms, stutterCount } = governor.metrics();
       bridge.emit({
         type: "fps",
         fps: Math.round(frames.current * 1000 / (now - reportedAt)),
         drawCalls: gl.info.render.drawCalls,
         triangles: gl.info.render.triangles,
+        frameP95Ms: p95Ms,
+        stutterCount,
+        effectiveDpr: gl.getPixelRatio(),
+        dynamicScale: governor.scale,
+        quality,
       });
       frames.current = 0;
       reportedAt = now;
     }, 1000);
     return () => clearInterval(id);
-  }, [gl, bridge]);
+  }, [gl, bridge, governor, quality]);
 
   // Biên dịch shader WebGPU/TSL + chạy ấm 4 frame phía sau LoadingScreen.
   useEffect(() => {
@@ -294,25 +323,35 @@ function Sun({
   color,
   intensity,
   shadow,
+  shadowRefresh,
 }: {
   follow: boolean;
   sun: [number, number, number];
   color: string;
   intensity: number;
   shadow: number;
+  shadowRefresh: 0 | 1 | 2;
 }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const playerPos = usePlayerPos();
   const scene = useThree((s) => s.scene);
+  const refreshNext = useRef(true);
   useEffect(() => {
     const l = light.current;
     if (!l) return;
     scene.add(l.target);
     return () => void scene.remove(l.target);
-  }, [scene]);
+  }, [scene, shadow]);
   useFrame(() => {
     const l = light.current;
     if (!l) return;
+    if (follow && shadowRefresh === 2) {
+      refreshNext.current = !refreshNext.current;
+      l.shadow.needsUpdate = !refreshNext.current;
+      if (!l.shadow.needsUpdate) return;
+    } else {
+      refreshNext.current = true;
+    }
     // bước khung bóng theo ô 2 m: dời từng chút mỗi frame làm viền bóng lăn tăn
     const cx = follow ? Math.round(playerPos.x / 2) * 2 : 0,
       cz = follow ? Math.round(playerPos.z / 2) * 2 : 0;
@@ -327,6 +366,7 @@ function Sun({
       color={color}
       intensity={intensity}
       castShadow={shadow > 0}
+      shadow-autoUpdate={!follow || shadowRefresh === 1}
       shadow-mapSize={[shadow || 512, shadow || 512]}
       shadow-camera-left={-20}
       shadow-camera-right={20}
@@ -396,7 +436,8 @@ export const GameCanvas = memo(function GameCanvas({
   dirty?: boolean;
   selfPlayerId?: string;
 }) {
-  const [nextQuality, setQuality] = useState<Quality>(initialQuality);
+  const preferredQuality = useRef(initialQuality);
+  const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
   const nextScene = useMemo(
     () => ({ place: nextPlace, interior: nextInterior, room: nextInteriorRoom, quality: nextQuality }),
@@ -463,8 +504,26 @@ export const GameCanvas = memo(function GameCanvas({
   }, [place]);
   const [cam, setCam] = useState({ speed: 1, invertY: false });
   const [hour, setHour] = useState(vnHour);
+  const onDowngrade = useCallback(() => {
+    const lighter = LIGHTER_QUALITY[quality];
+    if (!lighter || quality !== nextQuality) return;
+    try {
+      localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferredQuality.current}:${lighter}`);
+    } catch {
+      // Vẫn hạ preset cho phiên đang chơi.
+    }
+    setQuality(lighter);
+  }, [quality, nextQuality]);
   useEffect(() => bridge.onCommand((cmd) => {
-    if (cmd.type === "setQuality") setQuality(cmd.quality);
+    if (cmd.type === "setQuality" && cmd.quality !== preferredQuality.current) {
+      preferredQuality.current = cmd.quality;
+      try {
+        localStorage.removeItem(QUALITY_FALLBACK_KEY);
+      } catch {
+        // Vẫn áp dụng lựa chọn của người chơi cho phiên hiện tại.
+      }
+      setQuality(cmd.quality);
+    }
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
     if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
   }), [bridge]);
@@ -489,7 +548,7 @@ export const GameCanvas = memo(function GameCanvas({
     <Canvas
       frameloop="never"
       shadows="percentage"
-      dpr={Q.dpr}
+      dpr={1}
       camera={{ position: [10, 8, 14], fov: 40, near: 0.35, far: 750 }}
       style={{ background: L.fog }}
       gl={async (props) => {
@@ -504,6 +563,7 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
+      <ContactShadows enabled={Q.shadow === 0}>
       {place === "interior" && !hangHanh && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (
         <>
@@ -512,7 +572,7 @@ export const GameCanvas = memo(function GameCanvas({
           <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
           {outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
           <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
-          <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} />
+          <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
         </>
       )}
       {place === "interior" && interior ? (
@@ -607,7 +667,8 @@ export const GameCanvas = memo(function GameCanvas({
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
       {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />}
-      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} />
+      </ContactShadows>
+      <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} warmed={warmedKey === rendered.key} quality={quality} onDowngrade={onDowngrade} />
     </Canvas>
   );
 });

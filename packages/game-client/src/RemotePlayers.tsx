@@ -2,6 +2,7 @@
 // Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
 import { PetCompanion } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
+import { useContactShadow } from "./ContactShadows";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { useFrame } from "@react-three/fiber";
@@ -76,6 +77,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
+  useContactShadow(group, riding ? vehicleKindOf(r.vehicle ?? "bicycle") : undefined);
   const [seated, setSeated] = useState(false);
   const plate = useMemo(() => {
     const badge = r.guildBadge;

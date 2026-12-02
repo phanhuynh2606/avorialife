@@ -89,7 +89,10 @@ export type Quality = "Thấp" | "Trung" | "Cao";
 export const QUALITY: Record<
   Quality,
   {
-    dpr: number | [number, number];
+    dpr: number;
+    mpx: number;
+    minScale: number;
+    shadowRefresh: 0 | 1 | 2;
     shadow: number;
     ao: boolean;
     grade: boolean;
@@ -101,10 +104,10 @@ export const QUALITY: Record<
     landmarkShadow: number;
   }
 > = {
-  Thấp: { dpr: 1, shadow: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 160, landmarkShadow: 0 },
-  Trung: { dpr: [1, 1.5], shadow: 1024, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 250, landmarkShadow: 80 },
+  Thấp: { mpx: 0.7, dpr: 1, minScale: 0.55, shadow: 0, shadowRefresh: 0, ao: false, grade: false, groundSegs: 96, grassTufts: 800, farmSpotLights: 0, farmPortLights: false, landmarkRange: 160, landmarkShadow: 0 },
+  Trung: { mpx: 1.1, dpr: 1.25, minScale: 0.65, shadow: 1024, shadowRefresh: 2, ao: false, grade: true, groundSegs: 120, grassTufts: 2200, farmSpotLights: 2, farmPortLights: true, landmarkRange: 250, landmarkShadow: 80 },
   // shadow 1024 trên khung ±20 m đạt ~3,9 cm/texel; cùng shadow size với Trung để đổi preset không biên dịch lại toàn bộ shader bóng
-  Cao: { dpr: [1, 1.5], shadow: 1024, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80 },
+  Cao: { mpx: 1.6, dpr: 1.5, minScale: 0.75, shadow: 1024, shadowRefresh: 1, ao: true, grade: true, groundSegs: 140, grassTufts: 2800, farmSpotLights: 4, farmPortLights: true, landmarkRange: 260, landmarkShadow: 80 },
 };
 
 export function StarfruitTree({ position, scale = 1 }: { position?: [number, number, number]; scale?: number }) {

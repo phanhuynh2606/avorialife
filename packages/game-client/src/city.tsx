@@ -1,6 +1,7 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
 import { useDispose } from "./hooks/use-dispose";
+import { useContactShadow } from "./ContactShadows";
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
@@ -45,6 +46,7 @@ export function npcInRange(distanceSq: number, visible: boolean) {
 
 function usePooledNpc(x: number, z: number, active = true) {
   const root = useRef<THREE.Group>(null);
+  useContactShadow(root);
   const player = usePlayerPos();
   const [admitted, setAdmitted] = useState(false);
   const admittedRef = useRef(false);

@@ -1,7 +1,7 @@
-# Báo Cáo Tổng Kết Nâng Cấp Hiệu Năng Avoria Life (Đợt 1 → Đợt 3 Hoàn Thành · Đợt 4 Sẵn Sàng)
+# Báo Cáo Tổng Kết Nâng Cấp Hiệu Năng Avoria Life (Đợt 1–4)
 
 > **Ngày cập nhật:** 2026-12-02  
-> **Phạm vi:** Tối ưu khởi động (LCP/INP), tối ưu 40 City GLB & Service Worker Cache-First, và chuyển dựng lưới Hà Nội sang Web Worker + Lookahead Landmark + Pool NPC — giữ nguyên kiến trúc **ADR-046** (`WebGPURenderer`/TSL + WebGL2 fallback).  
+> **Phạm vi:** Hiệu năng khởi động (LCP/INP), 40 City GLB, Service Worker Cache-First, Web Worker dựng lưới Hà Nội, lookahead landmark, pool NPC và tối ưu render theo preset. Kiến trúc theo **ADR-046** (`WebGPURenderer`/TSL + WebGL2 fallback).
 > **Nguồn kỹ thuật đối chiếu:** [reverse-engineering-xeomvn-alokhachoi-vs-avoria.md](./reverse-engineering-xeomvn-alokhachoi-vs-avoria.md)
 
 ---
@@ -45,6 +45,23 @@
 - Bổ sung `landmark-lookahead.ts` vào `HanoiLandmarks.tsx`: dự đoán hướng mũi xe, pre-warm & `compileAsync` từng GLB trước ngưỡng 250m.
 - Giữ ổn định `CityNpc` & nameplate với hysteresis `60 m / 72 m` (`city.tsx`, `npcs.tsx`, `character.tsx`) + test mới `packages/game-client/test/hanoi-streaming.spec.ts`.
 
-### Đợt 4 (P3) — Còn Lại (Chạy Tiếp Ở Phiên Sau) ⏳
-- **Phạm vi:** Megapixel Cap (`mpx: 0.7 / 1.1 / 1.6`), `shadowRefresh: 2` ở mức Trung, Closed-Loop Adaptive Resolution Governor (`use-resolution-governor.ts`), Contact Shadow 1 Draw Call cho mức Thấp (`shadow === 0`), và Stutter Telemetry (`frameP95Ms`, `stutterCount`, `effectiveDpr`, `dynamicScale`) trên `/lab/city`.
-- **Lý do còn cần Đợt 4:** Đo headless Chrome trên `/lab/city` sau Đợt 3 đạt `21 FPS` (WebGPU) / `27 FPS` (WebGL2) với `P95 58–66 ms` do chưa giới hạn megapixel & vẫn cập nhật shadow map mọi frame.
+### Đợt 4 (P3) — Megapixel Cap, Adaptive Resolution, Shadow Refresh và Telemetry
+
+- Preset Thấp/Trung/Cao áp trần 0,7/1,1/1,6 MP. Governor dùng cửa sổ trượt 240 frame, dừng khi ẩn tab và đổi DPR qua `setPixelRatio`. Hạ một preset khi P90 vượt 50 ms ở sàn scale trong ít nhất 20 giây và 200 frame. Preset nhẹ hơn được lưu cho lựa chọn đồ họa hiện tại.
+- Ở phố, mức Trung cập nhật directional shadow mỗi hai frame. Mức Thấp gom bóng tiếp đất của người chơi, NPC gần và xe vào một `InstancedMesh`. HUD `/lab/city` hiển thị P95, stutter, DPR, scale và preset đang render.
+
+## 3. Số đo thực tế Đợt 4
+
+Production static export, Chrome headless trên Windows 11, GPU đang hoạt động theo Chrome CDP là NVIDIA GeForce RTX 3060 (WebGL2 xác nhận qua ANGLE D3D11). Viewport 2560 × 1440, DPR của trình duyệt bằng 1. Mỗi lượt đo frame time trong 60 giây sau warm-up khi lái Xe phượt theo tuyến ven Hồ Gươm, quãng đường lấy mẫu 579–623 m. Static host thử nghiệm ánh xạ favicon mặc định tới asset thương hiệu.
+
+| Backend | Preset | FPS TB | P95 toàn lượt | Frame > 100 ms | DPR | Drawing buffer | Directional shadow hoặc contact draw | Lỗi console / page / HTTP |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| WebGPU | Thấp | 139,86 | 7,0 ms | 4 | 0,436 | 1115 × 627 | 8393 contact draw / 8393 frame | 0 / 0 / 0 |
+| WebGPU | Trung | 138,43 | 7,0 ms | 6 | 0,546 | 1398 × 786 | 4154 shadow pass / 8308 frame | 0 / 0 / 0 |
+| WebGL2 (`forceWebGL`) | Thấp | 135,30 | 7,0 ms | 14 | 0,436 | 1115 × 627 | 8120 contact draw / 8120 frame | 0 / 0 / 0 |
+| WebGL2 (`forceWebGL`) | Trung | 128,68 | 7,0 ms | 20 | 0,546 | 1398 × 786 | 3862 shadow pass / 7723 frame | 0 / 0 / 0 |
+
+- Ở mức Trung, resize lên 3840 × 2160 hạ DPR từ 0,546 xuống 0,364. Drawing buffer vẫn là 1398 × 786 (1.098.828 pixel) trên cả hai backend. Mọi cặp shadow pass liên tiếp cách đúng hai frame. Mức Thấp có tối đa ba instance trong lượt đo và gọi batch một lần mỗi frame.
+- Cả bốn lượt đạt mục tiêu FPS ≥ 55 và P95 ≤ 22 ms trên máy đo, với `dynamicScale` giữ ở 1. Mục tiêu 0 stutter chưa đạt (4–20 frame trên 100 ms mỗi lượt). HUD báo stutter theo 240 frame gần nhất, còn bảng cộng trên toàn bộ 60 giây. Chưa đo riêng trên Intel UHD. Mốc headless cũ 21 FPS (WebGPU), 27 FPS (WebGL2) và P95 58–66 ms thuộc môi trường đo trước Đợt 4.
+- Kiểm tra governor ở 1080p trên cả hai backend bằng CPU throttle 20× rồi giãn nhịp render khoảng 55–63 ms. Scale đi qua `1.00 → 0.90 → 0.80 → 0.70 → 0.65`. Trong các bước đổi DPR, không ghi nhận lần gọi `compileAsync`, tạo shader module/render pipeline (WebGPU) hoặc tạo/compile shader và tạo program (WebGL2). Tải nặng kéo dài khiến preset chuyển Trung → Thấp, lưu `avoria.graphics-fallback` và khôi phục mức Thấp sau reload trên cả hai backend.
+- `pnpm run typecheck`, `pnpm exec vitest run packages/game-client/test --maxWorkers 2` (158/158) và `pnpm --filter @avoria/web build` (21/21 trang static) đều exit 0. Build vẫn in cảnh báo `metadataBase` và Node `localStorage`. Chrome ghi warning Three.js về `THREE.Clock` và vertex attribute `position`; WebGPU có thêm warning về adapter preference và draw với index count bằng 0.
