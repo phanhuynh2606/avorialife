@@ -236,54 +236,7 @@ def base_palette(seed_off=0):
     }
 
 
-def build_tra_da_ba_tu():
-    """1. Quán Trà Đá Bà Tư (5.8 x 4.2 x 4.6 m): nhà mái ngói nhỏ + dù xanh, bàn trà, phích đỏ, 4 ghế nhựa."""
-    mats = base_palette(100)
-    b = Builder(mats)
-    # Nền gạch sân vỉa hè
-    b.box("stone", 0, 0, 0.06, 5.8, 4.2, 0.12)
-    # Thân quán phía sau (y = -0.3 .. +2.1)
-    b.box("wall", 0, 0.85, 1.56, 5.4, 2.4, 2.88)
-    b.box("trim", 0, 0.85, 3.05, 5.6, 2.6, 0.14)
-    # Cột gỗ mặt tiền + cửa bức bàn mở
-    for sx in (-2.55, -0.95, 0.95, 2.55):
-        b.box("wood", sx, -0.35, 1.45, 0.16, 0.16, 2.75)
-    # Quầy pha trà gỗ + hộp kính bánh kẹo
-    b.box("wood", 0, -0.25, 0.54, 2.4, 0.62, 0.88)
-    b.box("glass", -0.65, -0.25, 1.15, 0.75, 0.42, 0.42)
-    b.box("trim", 0, -0.25, 0.99, 2.46, 0.68, 0.05)
-    # Cửa sổ xanh 2 bên
-    for sx in (-1.75, 1.75):
-        b.box("glass", sx, -0.37, 1.75, 1.0, 0.08, 1.1)
-        b.box("green", sx - 0.62, -0.40, 1.75, 0.24, 0.06, 1.1)
-        b.box("green", sx + 0.62, -0.40, 1.75, 0.24, 0.06, 1.1)
-    # Mái ngói đỏ
-    b.pitched_roof("roof", 0, 0.85, 3.12, 5.8, 2.8, 1.35, steps=7)
-    # Mái hiên sọc xanh - trắng che sân trước
-    b.awning("green", "trim", 0, -0.35, 2.78, 5.4, 1.25, stripes=9, drop=0.32)
-    # Biển hiệu TRÀ ĐÁ BÀ TƯ (đưa ra trước mép mái ngói để luôn rõ)
-    b.box("green", 0, -0.62, 3.24, 4.0, 0.10, 0.62)
-    b.box("trim", 0, -0.60, 3.24, 4.14, 0.08, 0.74)
-    b.add_text("gold", "TRÀ ĐÁ BÀ TƯ", 0, -0.69, 3.24, size=0.34, extrude=0.025)
-    # 2 đèn lồng ấm treo hiên
-    for sx in (-2.0, 2.0):
-        b.cyl("lamp", sx, -1.15, 2.38, 0.14, 0.14, 0.30, segs=10)
-        b.cyl("iron", sx, -1.15, 2.58, 0.02, 0.02, 0.14, segs=6)
-    # Dù xanh lá + bàn trà thấp + phích nước đỏ + 4 ghế nhựa
-    ux, uy = 1.45, -1.35
-    b.cyl("iron", ux, uy, 1.28, 0.035, 0.035, 2.32, segs=8)
-    b.cyl("green", ux, uy, 2.48, 1.28, 0.08, 0.42, segs=10)
-    b.box("wood", ux, uy, 0.30, 0.78, 0.56, 0.36)
-    b.cyl("red", ux - 0.18, uy, 0.62, 0.08, 0.09, 0.28, segs=10)
-    b.box("green", ux + 0.16, uy, 0.54, 0.22, 0.16, 0.12)
-    for dx, dy, k in ((-0.62, -0.2, "accent"), (-0.62, 0.28, "red"), (0.62, -0.2, "red"), (0.62, 0.28, "accent")):
-        b.cyl(k, ux + dx, uy + dy, 0.24, 0.16, 0.13, 0.26, segs=8)
-    # Bộ bàn ghế thứ 2 bên trái
-    ux2, uy2 = -1.35, -1.35
-    b.box("wood", ux2, uy2, 0.30, 0.72, 0.54, 0.36)
-    for dx, dy, k in ((-0.56, 0.0, "accent"), (0.56, 0.0, "red"), (0.0, -0.48, "accent")):
-        b.cyl(k, ux2 + dx, uy2 + dy, 0.24, 0.15, 0.12, 0.26, segs=8)
-    return b.finalize(), (6.8, -6.5, 4.2), (0, 0, 1.8)
+# npc_tra_da_ba_tu đã tách sang scripts/build-tra-da-ba-tu.py (PBR vẽ tay + Cycles AO bake).
 
 
 def build_tiem_may():
@@ -595,7 +548,6 @@ def build_ben_tau():
 
 
 SPECS = [
-    ("npc_tra_da_ba_tu", build_tra_da_ba_tu),
     ("npc_tiem_may", build_tiem_may),
     ("npc_cho_troi", build_cho_troi),
     ("npc_nha_van_hoa", build_nha_van_hoa),
@@ -649,6 +601,8 @@ def stitch_contact_sheet(paths, out_path):
         px = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)
         imgs.append(px)
         bpy.data.images.remove(im)
+    while len(imgs) % 3 != 0:
+        imgs.append(np.zeros_like(imgs[0]))
     rows = [np.concatenate(imgs[i:i + 3], axis=1) for i in range(0, len(imgs), 3)]
     grid = np.concatenate(list(reversed(rows)), axis=0)  # Blender image bottom-to-top
     gh, gw, _ = grid.shape
