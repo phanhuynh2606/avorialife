@@ -2,8 +2,8 @@ import type {
   HanoiPolygon as Polygon,
   HanoiPoint as Point,
 } from "@avoria/game-config";
-import { BIKE_SHOP_LOT_ID, HANOI_DISTRICT, NPC_HOUSE_LOT_IDS, SALON_LOT_ID, hanoiDistrict, type HanoiDistrict } from "@avoria/game-config";
-const NPC_HOUSE_LOT_SET = new Set<number>(NPC_HOUSE_LOT_IDS);
+import { HANOI_DISTRICT, hanoiDistrict, type HanoiDistrict, hasSimpleFacade, houseHash, isLandmarkReplacedBuilding, isOpenShop } from "@avoria/game-config";
+export { OPEN_SHOP, frontFrame, groundFloorOutline, hasSimpleFacade, houseHash, isLabLot, isLandmarkReplacedBuilding, isNhaOngLot, isOldQuarterSample, isOpenShop, proceduralBuildings, TRANG_TIEN_PLAZA_BUILDING_ID, NHA_ONG_SHARE } from "@avoria/game-config";
 export { HANOI_DISTRICT, hanoiDistrict, type HanoiDistrict } from "@avoria/game-config";
 
 export function planHanoiFacade(height: number, width: number, kind: string) {
@@ -110,48 +110,6 @@ export function facadeIsExposed(
   });
 }
 
-/** ID khối OSM của Tràng Tiền Plaza (góc Hàng Bài × Tràng Tiền): ẩn khối thô để dựng landmark riêng, giữ nguyên va chạm. */
-export const TRANG_TIEN_PLAZA_BUILDING_ID = 535;
-/** Các khối OSM phẳng đã được thay bằng công trình trọng điểm dựng riêng trong landmarks-extended.ts (ẩn khối thô, giữ va chạm). */
-const EXTRA_LANDMARK_BUILDING_IDS = new Set([232, 237, 383, 509, 510, 514, 532, 534, 541, 1047]);
-export const isLandmarkReplacedBuilding = (id: number) =>
-  id === TRANG_TIEN_PLAZA_BUILDING_ID || EXTRA_LANDMARK_BUILDING_IDS.has(id);
-
-export function proceduralBuildings(buildings: readonly Polygon[]) {
-  // These snapshot footprints are rendered by the landmark/NPC GLBs/builders instead; lô nhà đinh dựng bằng nha-ong.ts.
-  return buildings.filter(
-    (h) => !h.hidden3d && !h.glb && !isLandmarkReplacedBuilding(h.id) && !NPC_HOUSE_LOT_SET.has(h.id) && !isNhaOngLot(h) && !isLabLot(h),
-  );
-}
-
-/** Tắt: Phố cổ dựng bằng mặt tiền nhà ống facade-tube.ts (theo ảnh thật); bật: dùng lại bộ nhà lab Hàng Hành. */
-const OLD_QUARTER_LAB_HOUSES = false;
-
-/** Nhà mặt phố khu Phố cổ dựng bằng bộ nhà của lab Hàng Hành (old-quarter-lab.tsx) thay cho khối đùn + mặt tiền chung.
- * Giữ lô tiệm gội/tiệm xe vì có kiosk img2threejs riêng. */
-export function isLabLot(h: Polygon) {
-  return (
-    OLD_QUARTER_LAB_HOUSES &&
-    h.front !== undefined && !h.back && !h.minHeight && !h.glb && !h.hidden3d &&
-    h.id !== SALON_LOT_ID && h.id !== BIKE_SHOP_LOT_ID && h.id !== TRANG_TIEN_PLAZA_BUILDING_ID &&
-    hanoiDistrict(h) === HANOI_DISTRICT.OLD_QUARTER
-  );
-}
-
-/** Lô mặt phố buôn bán rộng 3,4–6 m được thay bằng căn nhà đinh "nhà ống phố cổ" (~20% số lô hợp lệ, cố định theo id).
- * Mỗi căn ~11,7k tam giác vẽ instanced: 20% ≈ 70 căn, trong tầm HOUSE_DISTANCE còn vài chục căn. */
-export const NHA_ONG_SHARE = 0.2;
-export function isNhaOngLot(h: Polygon) {
-  if (NPC_HOUSE_LOT_SET.has(h.id)) return false;
-  if (h.id === BIKE_SHOP_LOT_ID) return true;
-  if (h.fill || h.inner || isLabLot(h)) return false;
-  if (h.front === undefined || h.back || h.minHeight || h.glb || h.hidden3d || !isOldQuarterSample(h)) return false;
-  const a = h.outline[h.front]!,
-    b = h.outline[h.front + 1]!;
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return len >= 3.4 && len <= 6 && houseHash(h, 9) < NHA_ONG_SHARE;
-}
-
 const profiles = [
   {
     kind: "stucco",
@@ -209,9 +167,6 @@ export const HOUSE_PALETTE = {
   sign: ["#c0392b", "#f2b01e", "#1f6fb2", "#1e8e5a", "#e2572b", "#7d3c98"],
 } as const;
 
-/** Băm ổn định theo id nhà + muối: mọi lựa chọn ngẫu nhiên của 1 căn giữ nguyên giữa các lần tải. */
-export const houseHash = (h: Polygon, salt: number) => ((Math.imul(h.id + 1 + salt * 7919, 2654435761) >>> 0) % 10000) / 10000;
-
 const DISTRICT_PALETTE: Record<HanoiDistrict, readonly string[]> = {
   old_quarter: HOUSE_PALETTE.oldQuarter,
   lakeside: HOUSE_PALETTE.lakeside,
@@ -220,35 +175,9 @@ const DISTRICT_PALETTE: Record<HanoiDistrict, readonly string[]> = {
   french_east: HOUSE_PALETTE.frenchEast,
 };
 
-/** Nhà buôn mở tầng trệt (lùi vào 2,2 m, cửa cuốn kéo nửa, quầy kệ + đèn tuýp bên trong). */
-export function isOpenShop(h: Polygon) {
-  return isOldQuarterSample(h) && houseHash(h, 1) < 0.62 && (h.height ?? 0) >= 6;
-}
-export const OPEN_SHOP = { recess: 2.2, groundHeight: 3.3 } as const;
-
 /** Mái bằng có lan can + đồ sân thượng thay cho mái ngói 4 mặt. */
 export function hasFlatRoof(h: Polygon) {
   return h.front !== undefined && houseHash(h, 2) < 0.45;
-}
-
-/** Cạnh mặt tiền + pháp tuyến ra phố (vòng CCW theo toạ độ bản đồ). */
-export function frontFrame(h: Polygon) {
-  const e = h.front ?? 0;
-  const a = h.outline[e]!,
-    b = h.outline[e + 1]!;
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const ux = (b.x - a.x) / len,
-    uy = (b.y - a.y) / len;
-  return { a, b, len, ux, uy, nx: uy, ny: -ux };
-}
-
-/** Nhà ống mặt phố mang biển hiệu cửa hàng: kiểu shophouse/gạch (phố buôn bán). */
-export function isOldQuarterSample(house: Polygon) {
-  return !house.inner && house.front !== undefined && (house.style === 1 || house.style === 2 || house.style === 4);
-}
-
-export function hasSimpleFacade({ inner, fill, street, back, front }: Polygon, alleyNames?: ReadonlySet<string>) {
-  return Boolean(inner || (back && front !== undefined) || (fill && (!street || alleyNames?.has(street))));
 }
 
 /** Bộ mặt tiền riêng của từng khu (Tràng Tiền "french" xử lý riêng vì cần nâng chiều cao tối thiểu). */

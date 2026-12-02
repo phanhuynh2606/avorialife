@@ -27,6 +27,29 @@ it("keeps the rendered vehicle continuous for a small authoritative correction",
   expect(corrected.clone().add(offset).z).toBeCloseTo(20);
 });
 
+it("keeps the rendered pose and momentum for the reported 2.14 m speed correction at 36 km/h", () => {
+  const before = new Vector3(10, 0, 20);
+  const authoritative = new Vector3(7.86, 0, 20);
+  const offset = new Vector3();
+  const reason = MOVEMENT_CORRECTION_REASON.SPEED;
+  const smoothed = setCityCorrectionOffset(
+    offset, before, authoritative.x, authoritative.z, true, reason, 10,
+  );
+
+  expect(authoritative.add(offset).x).toBeCloseTo(before.x);
+  expect(correctedRideSpeed(10, true, reason, smoothed)).toBe(10);
+});
+
+it("still snaps a 2.14 m collision and bounds accumulated speed corrections", () => {
+  const before = new Vector3(10, 0, 20);
+  const offset = new Vector3();
+  const { COLLISION, SPEED } = MOVEMENT_CORRECTION_REASON;
+  expect(setCityCorrectionOffset(offset, before, 7.86, 20, true, COLLISION, 10)).toBe(false);
+  offset.set(1, 0, 0);
+  expect(setCityCorrectionOffset(offset, before, 7.86, 20, true, SPEED, 10)).toBe(false);
+  expect(offset.lengthSq()).toBe(0);
+});
+
 it("snaps large or cumulative offsets and clears offsets when dismounting", () => {
   const before = new Vector3(10, 0, 20);
   const offset = new Vector3(1, 0, 0);

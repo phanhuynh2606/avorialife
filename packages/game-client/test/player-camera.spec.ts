@@ -21,6 +21,7 @@ it("eases the camera over a curb while walking and settles after the player stop
     activeVehicle: "bicycle" as const,
     yaw: 0,
     speed: 0,
+    cameraRideSpeed: { current: 0 },
     moved: true,
     held: new Set<string>(),
     rideView: { current: 0 },
@@ -51,4 +52,27 @@ it("eases the camera over a curb while walking and settles after the player stop
   updatePlayerCamera(frame);
   expect(moveTo).toHaveBeenLastCalledWith(10, CAM.height + 0.04, 20, false);
   expect(frame.syncCam.current).toBe(false);
+});
+
+it("eases the camera look-ahead when a collision stops a car immediately", () => {
+  const moveTo = vi.fn<CameraControls["moveTo"]>();
+  const controls = {
+    moveTo, rotateTo: vi.fn(), dollyTo: vi.fn(), update: vi.fn(),
+    currentAction: CameraControls.ACTION.NONE, azimuthAngle: 0, polarAngle: 1, distance: 6,
+  } as unknown as CameraControls;
+  const frame: Parameters<typeof updatePlayerCamera>[0] = {
+    controls, camera: new THREE.PerspectiveCamera(), pos: new THREE.Vector3(),
+    surfaceHeight: 0.04, cameraSurfaceHeight: { current: 0.04 }, city: true, riding: true,
+    activeVehicle: "car", yaw: 0, speed: 10, cameraRideSpeed: { current: 10 }, moved: false,
+    held: new Set(), rideView: { current: 0 }, viewBlend: { current: 0 }, firstPersonRef: { current: false },
+    syncCam: { current: false }, sinceDrag: { current: 0 }, forwardFor: { current: 0 }, dt: 1 / 60,
+  };
+  updatePlayerCamera(frame);
+  const before = moveTo.mock.lastCall![2];
+  frame.speed = 0;
+  updatePlayerCamera(frame);
+  expect(before - moveTo.mock.lastCall![2]).toBeGreaterThan(0);
+  expect(before - moveTo.mock.lastCall![2]).toBeLessThan(1);
+  for (let i = 0; i < 60; i++) updatePlayerCamera(frame);
+  expect(before - moveTo.mock.lastCall![2]).toBeCloseTo(5);
 });

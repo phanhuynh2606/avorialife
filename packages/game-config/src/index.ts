@@ -692,6 +692,8 @@ export * from "./hanoi-map";
 export { hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
 export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";
+export * from "./hanoi-house-footprints";
+export { stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
 export * from "./hanoi-bridge";
 export * from "./hanoi-roads";
 export { HANOI_STREET_POST, type HanoiStreetPlacement } from "./hanoi-street-life";

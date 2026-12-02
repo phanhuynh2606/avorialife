@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { NotificationRoutes, type NotificationFeed } from "@avoria/contracts";
 import { api } from "../lib/api";
+import { loadPlayBag } from "../lib/play-inventory";
 import type { FarmItem } from "../components/PlotPanel";
 import type { RetentionData } from "../components/GiftPanel";
 import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../components/QuestPanel";
@@ -25,7 +26,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
   const refreshSequence = useRef(0);
   const appliedSequence = useRef(0);
 
-  const refreshBadges = useCallback(async () => {
+  const refreshBadges = useCallback(async (bag = loadPlayBag()) => {
     const sequence = ++refreshSequence.current;
     const [ret, dailyRes, weekly, friendsRes, ordersRes, mailRes, invRes, feed] = await Promise.all([
       api<RetentionData>("v1/retention").catch(() => null),
@@ -34,7 +35,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
       api<FriendsData>("v1/friends").catch(() => null),
       api<OrdersBoardData>("v1/orders").catch(() => null),
       api<MailView[]>("v1/mail").catch(() => null),
-      api<{ bag: { items: FarmItem[] } }>("v1/inventory").catch(() => null),
+      bag.catch(() => null),
       api<NotificationFeed>(`${NotificationRoutes.BASE}/${NotificationRoutes.FEED}`).catch(() => null),
     ]);
     if (sequence < appliedSequence.current) return;
@@ -60,7 +61,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
     let order: number | undefined;
     if (ordersRes) {
       const counts: Record<string, number> = {};
-      for (const it of invRes?.bag.items ?? fallbackItems() ?? []) counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
+      for (const it of invRes ?? fallbackItems() ?? []) counts[it.code] = (counts[it.code] ?? 0) + it.quantity;
       order = countDeliverableOrders(ordersRes, counts);
     }
     setBadges((b) => ({

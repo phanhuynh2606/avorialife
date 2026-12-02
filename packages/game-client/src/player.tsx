@@ -392,6 +392,7 @@ export function PlayerController({
   const { sendPosition, syncCam, correctionOffset } = useCityPlayerSync(bridge, city, pos, yaw, rideV, target, setRiding);
   const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
+  const cameraRideSpeed = useRef(0);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
@@ -615,7 +616,7 @@ export function PlayerController({
     if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
-      yaw: yaw.current, speed: rideV.current, moved: pos.x !== px || pos.z !== pz, held: held.current,
+      yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
   });
 

@@ -1,5 +1,7 @@
 import {
   RIDE_HANDLING,
+  fromHanoiWorld,
+  onStationDriveway,
   sweepHanoiVehicle,
   type VehicleCode,
   type VehiclePose,
@@ -70,12 +72,9 @@ export function moveCityVehicle(
       dy = y - start.y;
     const steps = Math.ceil(Math.hypot(dx, dy) / 0.25);
     for (let i = 1; i <= steps; i++) {
-      if (
-        citySurfaceHeight(
-          start.x + (dx * i) / steps,
-          start.y + (dy * i) / steps,
-        ) > RIDE_HANDLING.raisedAbove
-      )
+      const sample = { x: start.x + (dx * i) / steps, y: start.y + (dy * i) / steps };
+      if (citySurfaceHeight(sample.x, sample.y) > RIDE_HANDLING.raisedAbove &&
+          !onStationDriveway(fromHanoiWorld(sample)))
         return false;
     }
     return true;

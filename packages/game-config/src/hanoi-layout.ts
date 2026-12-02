@@ -1,9 +1,12 @@
+import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TIEM_MAY_LOT_ID, VAN_PHONG_PHUONG_LOT_ID, groundFloorOutline, hasSimpleFacade, isOpenShop, proceduralBuildings } from "./hanoi-house-footprints";
 import { bridgeFootHeight, THE_HUC } from "./hanoi-bridge";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
 import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
 import { indexHanoiStreets } from "./hanoi-street-layout";
+import { containsStationDriveway, stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
+import { FUEL_STATIONS } from "./world";
 export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
 
@@ -82,7 +85,7 @@ export const PARK_TREES = (
   ] as const
 ).map(([x, y]) => ({ x, y }));
 
-export function courtPoint(gate: HanoiGate, x: number, z: number): Point {
+export function courtPoint(gate: Pick<HanoiGate, "x" | "y" | "angle">, x: number, z: number): Point {
   const angle = (gate.angle * Math.PI) / 180;
   return {
     x: gate.x + x * Math.cos(angle) + z * Math.sin(angle),
@@ -91,7 +94,7 @@ export function courtPoint(gate: HanoiGate, x: number, z: number): Point {
 }
 
 function courtRect(
-  gate: HanoiGate,
+  gate: Pick<HanoiGate, "x" | "y" | "angle">,
   id: number,
   x: number,
   z: number,
@@ -137,11 +140,16 @@ export function onStationLot(p: Point) {
       dx = p.x - l.x,
       dz = p.y - l.y;
     return (
-      Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) <= l.w / 2 &&
-      Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) <= l.d / 2
+      Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) <= l.w / 2 + 1e-7 &&
+      Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) <= l.d / 2 + 1e-7
     );
   });
 }
+
+const stationLots = (HANOI_MAP.lots ?? []).filter(({ id }) => id in FUEL_STATIONS);
+const stationDriveways = stationLots.map(stationDriveway);
+let stationRamps: ReturnType<typeof stationRamp>[] | undefined;
+export const onStationDriveway = (p: Point) => stationDriveways.some((driveway) => containsStationDriveway(p, driveway));
 
 export function namHuongEntranceHeight(point: Point) {
   const rise = namHuongEntranceRise(point);
@@ -171,6 +179,14 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
   if (stairHeight !== undefined) return stairHeight;
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
+  const ramp = (stationRamps ??= stationLots.map((lot) => stationRamp(lot, hanoiSurfaceAt)))
+    .find((r) => containsStationDriveway({ x, y }, r));
+  if (ramp) {
+    const dx = ramp.to.x - ramp.from.x, dy = ramp.to.y - ramp.from.y;
+    const progress = Math.max(0, Math.min(1,
+      ((x - ramp.from.x) * dx + (y - ramp.from.y) * dy) / (dx * dx + dy * dy)));
+    return HANOI_SURFACE.court + progress * (HANOI_SURFACE.road - HANOI_SURFACE.court);
+  }
   const onCourt = HANOI_GATES.some((gate) => {
     const angle = (gate.angle * Math.PI) / 180;
     const dx = x - gate.x;
@@ -355,20 +371,6 @@ const lotCenter = (id: string) => {
 };
 
 /** Lô dịch vụ gắn với footprint OSM. */
-export const SALON_LOT_ID = 726;
-export const BIKE_SHOP_LOT_ID = 588;
-export const TIEM_MAY_LOT_ID = 3246;
-export const CHO_TROI_LOT_ID = 1950;
-export const NHA_VAN_HOA_LOT_ID = 915;
-export const VAN_PHONG_PHUONG_LOT_ID = 1400;
-export const NPC_HOUSE_LOT_IDS = [
-  TIEM_MAY_LOT_ID,
-  CHO_TROI_LOT_ID,
-  NHA_VAN_HOA_LOT_ID,
-  VAN_PHONG_PHUONG_LOT_ID,
-  SALON_LOT_ID,
-  BIKE_SHOP_LOT_ID,
-] as const;
 const frontage = (id: number, along = 0, out = 0) => {
   const h = HANOI_MAP.buildings.find((b) => b.id === id)!;
   const a = h.outline[h.front!]!, b = h.outline[h.front! + 1]!;
@@ -437,6 +439,10 @@ export function planStreetLife(sidewalkY: number, map = HANOI_MAP) {
   return planStreetLifeForMap(sidewalkY, map, [
     ...STREET_ACCESS_SEGMENTS,
     ...(map.lots ?? []).map(({ entrance }) => [entrance, entrance] as const),
+    ...(map.lots ?? []).filter(({ id }) => id in FUEL_STATIONS).map((lot) => {
+      const { from, to } = stationDriveway(lot);
+      return [from, to, STATION_DRIVEWAY_WIDTH / 2 + HANOI_STREET_POST.utility.radius] as const;
+    }),
   ]);
 }
 
@@ -739,8 +745,16 @@ export function createHanoiMapWalk(map: HanoiMap) {
       return { id: -200000 - index * 2 - group, outline: [...outline, outline[0]!] };
     }),
   );
+  const alleyNames = new Set(map.roads.flatMap(({ kind, name }) =>
+    name && (kind === "ngo" || kind === "ngach") ? [name] : []));
+  const recessed = new Set(proceduralBuildings(map.buildings)
+    .filter((house) => isOpenShop(house) && !hasSimpleFacade(house, alleyNames)));
+  const buildings = map.buildings.filter(({ id }) => !REPLACED_COLLISION_IDS.has(id))
+    .map((house) => recessed.has(house) ? { ...house, outline: groundFloorOutline(house) } : house);
   return createHanoiWalk([
-    ...map.buildings.filter(({ id }) => !REPLACED_COLLISION_IDS.has(id)),
+    ...buildings,
+    ...(map.lots ?? []).flatMap((lot, i) => stationSolidParts(lot).map(({ x, z, width, depth }, j) =>
+      courtRect(lot, -210000 - i * 100 - j, x, z, width, depth))),
     ...DINH_NAM_HUONG_OBSTACLES,
     ...ADJUSTED_LANDMARK_OBSTACLES,
     ...posts,

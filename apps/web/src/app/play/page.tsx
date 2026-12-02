@@ -16,18 +16,18 @@ import type { PhoneApp } from "../../components/PhonePanel";
 import { DecorBar } from "../../components/DecorBar";
 import { JobTracker, jobAt } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
-import { animalGrowthScale, useFarm } from "../../hooks/use-farm";
+import { useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
+import { usePlayPolling } from "../../hooks/use-play-polling";
 import type { LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper } from "../../hooks/use-shipper";
-import type { BarnView } from "../../components/BarnPanel";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
@@ -41,6 +41,7 @@ import {
 } from "../../components/play/PlayPanels";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import { api, ApiError, logout } from "../../lib/api";
+import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings } from "../../lib/settings";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
@@ -115,39 +116,11 @@ export default function PlayPage() {
     setVisit(null);
   }, [setVisit]);
 
-  // Chuồng trong cảnh theo dữ liệu thật: tải lại mỗi khi vườn đổi (mua/cho ăn/nâng chuồng đều gọi refreshAll → farm mới)
   const level = profile?.level;
-  useEffect(() => {
-    if (!level) return;
-    if (visiting) {
-      // chưa có API xem chuồng nhà bạn: vẽ đủ 3 chuồng bậc 1 trống như trước
-      bridge.send({ type: "setBarns", level, visit: true, barns: ["CHICKEN", "COW", "PIG"].map((type) => ({ type, tier: 1, animals: [] })) });
-      return;
-    }
-    let active = true;
-    api<BarnView[]>("v1/livestock/barns")
-      .then((all) => {
-        if (!active) return;
-        const now = Date.now() + (farm?.offset ?? 0);
-        bridge.send({
-          type: "setBarns",
-          level,
-          visit: false,
-          barns: all.map((b) => ({
-            type: b.type,
-            tier: b.tier,
-            animals: b.animals.map((a) => a.species),
-            scales: b.animals.map((a) => animalGrowthScale(a, now)),
-            feedRatio: b.troughCapacity > 0 ? Math.min(1, b.feedPortions / b.troughCapacity) : 0,
-          })),
-        });
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [bridge, level, visiting, farm]);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([refreshFarm(), load(), refreshBadges(), refreshVisit()]);
+    const bag = loadPlayBag();
+    await Promise.all([refreshFarm(bag), load(), refreshBadges(bag), refreshVisit()]);
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
 
   const {
@@ -167,18 +140,6 @@ export default function PlayPage() {
     walkRuns.current.set(id, run);
     bridge.send({ type: "walkTo", id, ...to });
   }, [bridge]);
-
-  useEffect(() => {
-    if (!profile || guest) return;
-    const refresh = () => {
-      refreshFarm().catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được nông trại."));
-      void refreshBadges();
-    };
-    refresh();
-    const id = setInterval(refresh, 30_000);
-    return () => clearInterval(id);
-  }, [Boolean(profile), guest, refreshFarm, refreshBadges]);
-
 
   const closeInventory = useCallback(() => setInventory(false), []);
   const closeNpc = useCallback(() => setNpc(null), []);
@@ -212,6 +173,12 @@ export default function PlayPage() {
     onJobFinished: () => void load(),
   });
   const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior, setNavTarget });
+
+  usePlayPolling({
+    bridge, playerId: guest ? undefined : profile?.id, placeKnown,
+    inFarm: placeKnown && place === "farm", level, farm, visiting,
+    refreshFarm, refreshBadges, setError,
+  });
 
   // Từ phố bước vào Cung Giải Trí thì bảng chọn bàn tự mở (đổi tầng không mở lại); khách đóng bảng để tự đi tới bàn
   const prevInterior = useRef<string | null>(null);

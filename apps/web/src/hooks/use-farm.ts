@@ -7,6 +7,7 @@ import type { BarnView } from "../components/BarnPanel";
 import { api } from "../lib/api";
 import type { FarmItem, TreeView } from "../components/PlotPanel";
 import type { VisitFarmData } from "../components/FriendsPanel";
+import { loadPlayBag } from "../lib/play-inventory";
 
 export type FarmState = { plots: FarmPlotView[]; trees: TreeView[]; items: FarmItem[]; offset: number };
 type Bridge = ReturnType<typeof createGameBridge>;
@@ -53,15 +54,15 @@ export function useFarm(bridge: Bridge) {
     if (cur) commitFarm({ ...cur, plots: cur.plots.map((p) => ({ ...p, ...patches.get(p.plotIndex) })) });
   }, [commitFarm]);
 
-  const refreshFarm = useCallback(async () => {
+  const refreshFarm = useCallback(async (bag = loadPlayBag()) => {
     let serverDate: string | null = null;
-    const [plots, trees, inventoryData] = await Promise.all([
+    const [plots, trees, items] = await Promise.all([
       api<{ plots: FarmPlotView[] }>("v1/farming/plots", undefined, (date) => { serverDate = date; }),
       api<{ trees: TreeView[] }>("v1/trees"),
-      api<{ bag: { items: FarmItem[] } }>("v1/inventory"),
+      bag,
     ]);
     const parsed = serverDate ? Date.parse(serverDate) : NaN;
-    const value = { plots: plots.plots, trees: trees.trees, items: inventoryData.bag.items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
+    const value = { plots: plots.plots, trees: trees.trees, items, offset: Number.isFinite(parsed) ? parsed - Date.now() : 0 };
     farmRef.current = value;
     setFarm(value);
     // đang thăm vườn bạn thì cảnh vẫn hiện vườn bạn, chỉ cập nhật dữ liệu nhà

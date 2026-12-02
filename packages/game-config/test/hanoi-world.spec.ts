@@ -15,6 +15,7 @@ import {
   STALL_Z,
   HANOI_WALK,
   createHanoiWalk,
+  createHanoiMapWalk,
   VEHICLES,
   HANOI_VEHICLE_FOOTPRINTS,
   POIS,
@@ -50,6 +51,20 @@ import {
   interiorWalkable,
   nearInteriorDoor,
 } from "../src";
+
+it("leaves a recessed ground-floor entrance open and blocks the actual back wall", () => {
+  const building = {
+    id: 30000, front: 0, style: 1, height: 8,
+    outline: [{ x: 90, y: 380 }, { x: 100, y: 380 }, { x: 100, y: 388 }, { x: 90, y: 388 }, { x: 90, y: 380 }],
+  };
+  const walk = createHanoiMapWalk({ ...HANOI_MAP, buildings: [building], roads: [], water: [], plots: [] });
+  expect(walk.walkable({ x: 95, y: 381 })).toBe(true);
+  expect(walk.walkable({ x: 95, y: 383 })).toBe(false);
+  const car = HANOI_VEHICLE_FOOTPRINTS.car!;
+  const yaw = Math.PI / 2;
+  expect(walk.sweepVehicle({ x: 92, y: 381, yaw }, { x: 98, y: 381, yaw }, car).hit).toBeNull();
+  expect(walk.sweepVehicle({ x: 95, y: 381, yaw }, { x: 95, y: 383, yaw }, car).hit).not.toBeNull();
+});
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 
 describe("Hanoi main city", () => {

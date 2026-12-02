@@ -43,6 +43,9 @@ import {
   STALL_Z,
   TURTLE_TOWER,
   FUEL_STATIONS,
+  stationRamp,
+  stationSolidParts,
+  STATION_DRIVEWAY_WIDTH,
   planWalkingStreetBarriers,
   walkingStreetOpen,
   courtPoint,
@@ -481,46 +484,52 @@ function buildDetails() {
   for (const lot of HANOI_MAP.lots ?? []) {
     const fuel = FUEL_STATIONS[lot.id];
     if (!fuel) continue;
+    matrix.identity();
+    const { from, to } = stationRamp(lot, hanoiSurfaceAt);
+    const dx = to.x - from.x, dz = to.y - from.y;
+    const length = Math.hypot(dx, dz);
+    const ramp = new THREE.BoxGeometry(STATION_DRIVEWAY_WIDTH, 1, length);
+    const corners = ramp.getAttribute("position");
+    for (let i = 0; i < corners.count; i++) {
+      const top = corners.getZ(i) < 0 ? HANOI_SURFACE.court : HANOI_SURFACE.road;
+      corners.setY(i, corners.getY(i) > 0 ? top + 0.002 : HANOI_SURFACE.ground);
+    }
+    ramp.computeVertexNormals();
+    add(ramp.rotateY(Math.atan2(dx, dz)).translate((from.x + to.x) / 2, 0, (from.y + to.y) / 2), "#b9b5aa");
     matrix.makeRotationY((lot.angle * Math.PI) / 180).setPosition(lot.x, 0, lot.y);
     const W = lot.w,
       D = lot.d,
       top = HANOI_SURFACE.court;
     box(0, top / 2, 0, W, top, D, "#b9b5aa");
+    for (const { x, z, width, depth, height, bottom = 0, color } of stationSolidParts(lot))
+      box(x, top + bottom + height / 2, z, width, height, depth, color);
     // vạch sơn sân + gờ lối vào
     for (const sx of [-W / 2 + 0.2, W / 2 - 0.2]) box(sx, top + 0.004, 0, 0.12, 0.01, D - 0.4, "#f2efe6");
     if (fuel === "petrol") {
-      for (const [cx, cz] of [[-4, -3.1], [4, -3.1], [-4, 2.1], [4, 2.1]] as const) box(cx, top + 2.6, cz, 0.3, 5.2, 0.3, "#e4e1d8");
       box(0, top + 5.3, -0.5, 10.4, 0.36, 7.4, "#f4f2ec");
       box(0, top + 5.05, -0.5, 10.5, 0.28, 7.5, "#c8342b");
       for (const ix of [-2.4, 2.4]) {
-        box(ix, top + 0.1, -0.5, 1.1, 0.2, 3.6, "#d3c34a");
         for (const pz of [-1.4, 0.4]) {
-          box(ix, top + 0.95, pz, 0.72, 1.5, 0.46, "#c8342b");
           box(ix, top + 1.45, pz + 0.24, 0.5, 0.32, 0.03, "#16212a");
           box(ix + 0.4, top + 0.9, pz, 0.06, 0.7, 0.06, "#1c1c1c");
         }
       }
       // ki-ốt thu ngân cuối sân + biển giá ở mép phố
-      box(-W / 2 + 2.3, top + 1.5, -D / 2 + 1.7, 3.6, 3, 2.8, "#ece3cf");
       box(-W / 2 + 2.3, top + 1.3, -D / 2 + 3.12, 2.6, 1.8, 0.05, "#7fb0c4");
       box(-W / 2 + 2.3, top + 3.1, -D / 2 + 1.7, 3.9, 0.2, 3.1, "#c8342b");
-      box(W / 2 - 1, top + 2.2, D / 2 - 0.9, 0.16, 4.4, 0.16, "#5d5d58");
       box(W / 2 - 1, top + 3.9, D / 2 - 0.9, 1.3, 1.7, 0.18, "#c8342b");
       box(W / 2 - 1, top + 3.75, D / 2 - 0.8, 1.0, 1.0, 0.02, "#f4f1ea");
     } else {
       for (let k = -1; k <= 1; k++) {
         const bx = k * 3.2;
         box(bx, top + 0.006, -0.6, 2.8, 0.012, 5.2, "#3b8f5a");
-        box(bx, top + 0.85, -D / 2 + 0.7, 0.55, 1.7, 0.4, "#2e9c63");
         box(bx, top + 1.3, -D / 2 + 0.92, 0.36, 0.34, 0.03, "#18242c");
         box(bx, top + 1.74, -D / 2 + 0.7, 0.55, 0.08, 0.4, "#9ff0c0");
         box(bx + 0.3, top + 0.7, -D / 2 + 0.85, 0.05, 0.7, 0.05, "#1c1c1c");
       }
-      for (const [cx, cz] of [[-5, -3.4], [5, -3.4], [-5, 1.8], [5, 1.8]] as const) box(cx, top + 1.8, cz, 0.22, 3.6, 0.22, "#d9d6cf");
       // mái pin mặt trời nghiêng nhẹ về phía sau
       box(0, top + 3.7, -0.8, 11, 0.14, 6.2, "#27466b");
       box(0, top + 3.6, -0.8, 11.2, 0.08, 6.4, "#cfd5db");
-      box(W / 2 - 0.9, top + 1.9, D / 2 - 0.8, 0.14, 3.8, 0.14, "#5d5d58");
       box(W / 2 - 0.9, top + 3.4, D / 2 - 0.8, 1.2, 1.2, 0.16, "#2e9c63");
       box(W / 2 - 0.9, top + 3.4, D / 2 - 0.7, 0.5, 0.8, 0.02, "#fff27a");
     }

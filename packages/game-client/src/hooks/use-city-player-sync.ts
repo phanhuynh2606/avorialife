@@ -16,13 +16,20 @@ export function setCityCorrectionOffset(
   x: number,
   z: number,
   riding: boolean,
+  reason?: MovementCorrectionReason,
+  speed = 0,
 ) {
   const dx = position.x - x;
   const dz = position.z - z;
-  if (riding && Math.hypot(dx, dz) <= CITY_SNAP) {
+  // A speed rejection can include one extra send interval of prediction.
+  // Cap that allowance so repeated corrections cannot leave the visual pose far behind.
+  const maxOffset = reason === MOVEMENT_CORRECTION_REASON.SPEED
+    ? CITY_SNAP + Math.min(CITY_SNAP, Math.abs(speed) * CITY_SEND_MS / 1000)
+    : CITY_SNAP;
+  if (riding && Math.hypot(dx, dz) <= maxOffset) {
     offset.x += dx;
     offset.z += dz;
-    if (offset.lengthSq() <= CITY_SNAP ** 2) return true;
+    if (offset.lengthSq() <= maxOffset ** 2) return true;
   }
   offset.set(0, 0, 0);
   return false;
@@ -90,12 +97,15 @@ export function useCityPlayerSync(
           return;
         const speedBefore = rideV.current;
         const correctionMeters = Math.hypot(c.x - pos.x, c.y - pos.z);
+        const reason = c.type === "cityCorrection" ? c.reason : undefined;
         const shortCorrection = setCityCorrectionOffset(
           correctionOffset,
           pos,
           c.x,
           c.y,
           c.riding === true,
+          reason,
+          speedBefore,
         );
         // Collision and outgoing positions use the authoritative pose immediately.
         pos.set(c.x, 0, c.y);
@@ -106,7 +116,7 @@ export function useCityPlayerSync(
           rideV.current = correctedRideSpeed(
             speedBefore,
             c.riding,
-            c.type === "cityCorrection" ? c.reason : undefined,
+            reason,
             shortCorrection,
           );
         if (

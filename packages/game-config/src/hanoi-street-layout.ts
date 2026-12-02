@@ -389,6 +389,7 @@ export function planHanoiStreets(
   roads: HanoiMap["roads"],
   ramps: Point[][] = [],
   medianPlantingCuts: Point[][] = [],
+  sidewalkCuts: Point[][] = [],
 ) {
   const areas = streetAreas(roads);
   const roadIndex = spatialIndex(areas.vehicle.map(area));
@@ -397,7 +398,7 @@ export function planHanoiStreets(
   const curbIndex = spatialIndex(curbCuts.map(area));
   const curbs = disjointSurfaces(areas.curbs).flatMap((ring) => cut(ring, curbIndex));
   const medians = planMedians(roads, areas.medianEdges, areas.vehicle, curbCuts, medianPlantingCuts);
-  const pavingCuts = spatialIndex([...areas.vehicle, ...areas.alleys, ...curbs, ...medians.curbs].map(area));
+  const pavingCuts = spatialIndex([...areas.vehicle, ...areas.alleys, ...curbs, ...medians.curbs, ...sidewalkCuts].map(area));
   return {
     roads: disjointSurfaces(areas.vehicle),
     // lối đi bộ OSM hay chạy cắt ngang/đâm vào lòng đường: cắt bỏ phần trên mặt nhựa như vỉa hè

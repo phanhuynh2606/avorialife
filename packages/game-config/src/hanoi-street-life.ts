@@ -25,7 +25,9 @@ const oldQuarter = (x: number, y: number) => y < -330 || (x < -60 && y < -120);
 
 const ALLEY_NUDGE_SHIFTS = [0, 2.2, -2.2, 3.2, -3.2, 4.2, -4.2] as const;
 
-export function planStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly (readonly [Point, Point])[]) {
+type ReservedAccess = readonly [from: Point, to: Point, clearance?: number];
+
+export function planStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly ReservedAccess[]) {
   const previous = streetPlans.get(map);
   if (previous?.height === sidewalkY) return previous.layout;
   const layout = buildStreetLife(sidewalkY, map, reservedAccess);
@@ -35,7 +37,7 @@ export function planStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess:
 
 const streetPlans = new WeakMap<HanoiMap, { height: number; layout: ReturnType<typeof buildStreetLife> }>();
 
-function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly (readonly [Point, Point])[]) {
+function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: readonly ReservedAccess[]) {
   const surfaceAt = indexHanoiStreets(map.roads);
   const footpaths = map.roads.flatMap((road) => {
     if (!isPedestrianPath(road.kind) || road.line.length < 2) return [];
@@ -56,15 +58,15 @@ function buildStreetLife(sidewalkY: number, map: HanoiMap, reservedAccess: reado
     }
     return true;
   };
-  const accessSegments = reservedAccess.map(([a, b]) => {
+  const accessSegments = reservedAccess.map(([a, b, clearance = 0.85]) => {
     const dx = b.x - a.x, dy = b.y - a.y;
-    return { a, dx, dy, lenSq: dx * dx + dy * dy || 1 };
+    return { a, dx, dy, lenSq: dx * dx + dy * dy || 1, clearanceSq: clearance ** 2 };
   });
   const canPlacePost = (p: Point) =>
     onClearSidewalk(p) &&
-    accessSegments.every(({ a, dx, dy, lenSq }) => {
+    accessSegments.every(({ a, dx, dy, lenSq, clearanceSq }) => {
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
-      return (p.x - a.x - dx * t) ** 2 + (p.y - a.y - dy * t) ** 2 >= 0.85 ** 2;
+      return (p.x - a.x - dx * t) ** 2 + (p.y - a.y - dy * t) ** 2 >= clearanceSq;
     });
 
   const stools: HanoiStreetPlacement[] = [],

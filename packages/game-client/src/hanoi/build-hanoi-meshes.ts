@@ -1,8 +1,8 @@
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, planStreetLife, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, planStreetLife, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, indexHanoiStreets, groundFloorOutline, stationDriveway, stationRamp, STATION_DRIVEWAY_WIDTH, FUEL_STATIONS, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { ALLEY_TINT, surfaceKindAt } from "./district-surfaces";
-import { OPEN_SHOP, frontFrame, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
+import { OPEN_SHOP, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceUV } from "./hanoi-surfaces";
 import { merge, paintGeometry } from "./geo-utils";
 import { buildMedianShrubs } from "./hanoi-median-shrubs";
@@ -168,12 +168,21 @@ export function cityStreets(map: HanoiMap) {
   let s = streetCache.get(map);
   if (!s) {
     const ramps = HANOI_GATES.map((g) => streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2));
+    const stationSidewalkCuts: Point[][] = [];
+    const surfaceAt = indexHanoiStreets(map.roads);
+    for (const lot of map.lots ?? []) {
+      if (!(lot.id in FUEL_STATIONS)) continue;
+      const { from, to } = stationDriveway(lot);
+      ramps.push(streetStrip(from, to, STATION_DRIVEWAY_WIDTH));
+      const ramp = stationRamp(lot, surfaceAt);
+      stationSidewalkCuts.push(streetStrip(ramp.from, ramp.to, STATION_DRIVEWAY_WIDTH));
+    }
     const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
     const maintenanceGaps = festiveLamps.map(({ x, z, yaw }) => {
       const dx = Math.sin(yaw) * 0.65, dy = Math.cos(yaw) * 0.65;
       return streetStrip({ x: x - dx, y: z - dy }, { x: x + dx, y: z + dy }, 3.2);
     });
-    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps, maintenanceGaps)));
+    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps, maintenanceGaps, stationSidewalkCuts)));
   }
   return s;
 }
@@ -235,14 +244,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     const top = pitched || (flat && !simple) ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
     if (!simple && !facades.flatFronts.has(house.id) && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
-      const f = frontFrame(house);
-      const k = house.front!;
-      const outline = house.outline.map((p, i) =>
-        i === k || i === k + 1 || (k === 0 && i === house.outline.length - 1)
-          ? { x: p.x - f.nx * OPEN_SHOP.recess, y: p.y - f.ny * OPEN_SHOP.recess }
-          : p,
-      );
-      block({ ...house, outline }, base, OPEN_SHOP.groundHeight, wall, top, height);
+      block({ ...house, outline: groundFloorOutline(house) }, base, OPEN_SHOP.groundHeight, wall, top, height);
       block(house, OPEN_SHOP.groundHeight, height, wall, top);
     } else block(house, base, height, wall, top);
     if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));

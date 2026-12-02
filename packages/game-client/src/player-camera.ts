@@ -60,6 +60,7 @@ interface PlayerCameraFrame {
   activeVehicle: VehicleKind;
   yaw: number;
   speed: number;
+  cameraRideSpeed: RefObject<number>;
   moved: boolean;
   held: ReadonlySet<string>;
   rideView: RefObject<number>;
@@ -82,6 +83,7 @@ export function updatePlayerCamera({
   activeVehicle,
   yaw,
   speed,
+  cameraRideSpeed,
   moved,
   held,
   rideView,
@@ -94,7 +96,12 @@ export function updatePlayerCamera({
 }: PlayerCameraFrame) {
   // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
   const ride = city && riding;
-  const sp = Math.abs(speed);
+  // The car stops at the obstacle immediately. Keep the look-ahead and zoom
+  // from jumping several metres in the same frame.
+  cameraRideSpeed.current = ride
+    ? cameraRideSpeed.current + (Math.abs(speed) - cameraRideSpeed.current) * (1 - Math.exp(-8 * dt))
+    : 0;
+  const sp = cameraRideSpeed.current;
   const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
   viewBlend.current = ride
     ? viewBlend.current +

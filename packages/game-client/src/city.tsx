@@ -274,7 +274,7 @@ function makeSquareFrameGeometry(half: number, border = 0.24) {
   return g;
 }
 
-/** Khung vùng tương tác ±poi.radius dưới đất cho trạm xăng/sạc, điểm Shipper và điểm đang dẫn đường. */
+/** Khung dưới đất cho trạm xăng/sạc, điểm Shipper và điểm đang dẫn đường. */
 function PoiZoneBox({
   poi,
   color,
@@ -287,10 +287,14 @@ function PoiZoneBox({
   const playerPos = usePlayerPos();
   const frameMat = useRef<THREE.MeshBasicMaterial>(null);
   const fillMat = useRef<THREE.MeshBasicMaterial>(null);
-  const frameGeo = useMemo(() => makeSquareFrameGeometry(poi.radius), [poi.radius]);
+  // Vạch chỉ dẫn của trạm nằm trong sân và cùng hướng với mô hình trạm.
+  const lot = poi.code in FUEL_STATIONS ? HANOI_MAP.lots?.find((item) => item.id === poi.code) : undefined;
+  const yaw = lot ? THREE.MathUtils.degToRad(lot.angle) : 0;
+  const half = lot ? Math.min(poi.radius, Math.min(lot.w, lot.d) / 2 - 0.2) : poi.radius;
+  const frameGeo = useMemo(() => makeSquareFrameGeometry(half), [half]);
   const fillGeo = useMemo(
-    () => new THREE.PlaneGeometry(poi.radius * 2, poi.radius * 2).rotateX(-Math.PI / 2),
-    [poi.radius],
+    () => new THREE.PlaneGeometry(half * 2, half * 2).rotateX(-Math.PI / 2),
+    [half],
   );
   useDispose(frameGeo, (g) => g.dispose());
   useDispose(fillGeo, (g) => g.dispose());
@@ -311,7 +315,7 @@ function PoiZoneBox({
   });
 
   return (
-    <group position={[poi.at.x, y, poi.at.y]}>
+    <group position={[poi.at.x, y, poi.at.y]} rotation={[0, yaw, 0]}>
       <mesh geometry={frameGeo}>
         <meshBasicMaterial ref={frameMat} color={color} transparent opacity={0.5} depthWrite={false} />
       </mesh>

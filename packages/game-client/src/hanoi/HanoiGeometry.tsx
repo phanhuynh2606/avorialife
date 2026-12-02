@@ -1,7 +1,7 @@
 import { useDispose } from "../hooks/use-dispose";
 import { memo, useMemo } from "react";
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, vec3, vertexColor } from "three/tsl";
+import { attribute, cameraPosition, float, floor, fract, max, mix, mx_noise_float, oneMinus, positionWorld, sin, smoothstep, step, texture, uniform, varying, vec3, vertexColor } from "three/tsl";
 import type { HanoiMap } from "@avoria/game-config";
 import { createDistrictSurfaceTextures } from "./district-surfaces";
 import { HANOI_SHOP_SIGNS } from "./hanoi-houses";
@@ -22,10 +22,14 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const flatFront = attribute<"vec3">("flatFront", "vec3");
   const flatFloors = floor(flatFront.x.add(0.5));
   const simple = step(1, flatFloors);
-  const L = f.y,
-    top = f.z;
+  // Chiều dài và chiều cao cố định trên cả cạnh tường. Nội suy khiến giá trị ở
+  // mốc nửa mét bị floor làm tròn theo hai hướng, đổi trạng thái đèn từng pixel.
+  const dimensions = varying(f.yz).setInterpolation("flat");
+  const L = dimensions.x,
+    top = dimensions.y;
   const n = max(floor(L.div(WINDOW.bay)), 1);
-  const cu = f.x.div(max(L, 0.01).div(n));
+  const bayWidth = max(L, 0.01).div(n);
+  const cu = f.x.div(bayWidth);
   const storey = mix(float(WINDOW.floor), top.div(max(flatFloors, 1)), simple).max(0.01);
   const yRow = positionWorld.y.sub(mix(float(0.3), float(0), simple)).div(storey);
   const row = floor(yRow),
@@ -50,8 +54,9 @@ function buildingMaterial(maps: ReturnType<typeof surfaceTextures>) {
   const glass = rect(float(0.5).sub(opening), float(0.5).add(opening), sillHeight, 0.68).mul(ok).mul(near);
   const frame = rect(0.27, 0.73, 0.2, 0.72).mul(ok).mul(near).mul(oneMinus(simple));
   const sill = rect(0.25, 0.75, 0.17, 0.2).mul(ok).mul(near).mul(oneMinus(simple));
-  // băm chỉ từ số nguyên (L, top là varying nội suy, lệch vài ulp mỗi pixel → ô sáng/tối lấm tấm và nháy khi camera chạy)
-  const seed = floor(cu).mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
+  // Cửa đi có thể nằm giữa hai nhịp; lấy một seed cho toàn bộ ô cửa.
+  const bay = mix(floor(cu), floor(n.mul(0.5)), entrance);
+  const seed = bay.mul(12.9898).add(row.mul(78.233)).add(floor(L.add(0.5)).mul(3.17)).add(floor(top.add(0.5)).mul(1.7));
   const hash = fract(sin(seed.mod(628.3)).mul(43758.5453));
   const lit = step(hash, 0.42).mul(glass);
   const wall = texture(maps.map).rgb.mul(vertexColor());
