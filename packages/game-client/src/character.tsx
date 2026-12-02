@@ -211,6 +211,7 @@ export function Character({
   speed = 1.5,
   position,
   rotationY = 0,
+  isVisible,
 }: {
   appearance: Appearance;
   outfit: Outfit;
@@ -218,6 +219,7 @@ export function Character({
   speed?: number;
   position?: [number, number, number];
   rotationY?: number;
+  isVisible?: () => boolean;
 }) {
   const rig = useMemo(() => {
     const { root, b } = makeSkeleton();
@@ -236,6 +238,7 @@ export function Character({
       }));
   const t = useRef(0);
   useFrame((_, dt) => {
+    if (isVisible && !isVisible()) return;
     const { b } = rig;
     t.current += dt;
     const run = action === "run";

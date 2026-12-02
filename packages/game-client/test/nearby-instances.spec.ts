@@ -15,7 +15,7 @@ it("retains leaf buffers inside the LOD band and restores trees after leaving it
   update(100, 0);
   expect(mesh.count).toBe(1);
   expect(mesh.instanceMatrix.version).toBe(version);
-  expect(bounds).toHaveBeenCalledTimes(1);
+  expect(bounds).not.toHaveBeenCalled();
   update(110, 0);
   expect(mesh.count).toBe(0);
   update(240, 0);
@@ -44,7 +44,7 @@ it("updates GPU buffers only when the visible instances change", () => {
   }
   const bounds = vi.spyOn(mesh, "computeBoundingSphere");
   const update = createNearbyInstanceCuller(mesh);
-  const cullAt = (x: number) => update(camera.setX(x), 36, matrix, color);
+  const cullAt = (x: number) => update(camera.setX(x), 36);
 
   cullAt(10);
   expect(mesh.count).toBe(1);
@@ -63,7 +63,7 @@ it("updates GPU buffers only when the visible instances change", () => {
   expect(matrix.elements[12]).toBe(20);
   expect(color.r).toBe(1);
   expect(mesh.instanceMatrix.version).toBe(matrixVersion + 1);
-  expect(bounds).toHaveBeenCalledTimes(2);
+  expect(bounds).toHaveBeenCalledTimes(1);
 
   cullAt(40);
   expect(mesh.visible).toBe(false);
@@ -94,7 +94,7 @@ it("keeps unchanged prop batches intact and updates every mesh part when a slot 
   update(camera.setX(2));
   expect(versions()).toEqual(initial);
   expect(meshes.map((mesh) => mesh.count)).toEqual([1, 1]);
-  for (const compute of bounds) expect(compute).toHaveBeenCalledTimes(2);
+  for (const compute of bounds) expect(compute).not.toHaveBeenCalled();
 
   update(camera.setX(10));
   expect(versions()).toEqual(initial.map((version) => version + 1));
@@ -109,6 +109,27 @@ it("keeps unchanged prop batches intact and updates every mesh part when a slot 
   expect(versions()).toEqual(initial.map((version) => version + 1));
 
   for (const mesh of meshes) mesh.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
+it("only rewrites one slot when the first of several nearby instances leaves", () => {
+  const geometry = new THREE.BoxGeometry();
+  const material = new THREE.MeshBasicMaterial();
+  const mesh = new THREE.InstancedMesh(geometry, material, 4);
+  const poses = [0, 5, 10, 15].map((x) => new THREE.Matrix4().makeTranslation(x, 0, 0));
+  const update = createPropBatchUpdate([mesh], poses, 12);
+  update();
+  mesh.instanceMatrix.clearUpdateRanges();
+  update(new THREE.Vector3(13, 0, 0));
+  expect(mesh.count).toBe(3);
+  expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 }]);
+  const matrix = new THREE.Matrix4();
+  expect([0, 1, 2].map((slot) => {
+    mesh.getMatrixAt(slot, matrix);
+    return matrix.elements[12];
+  })).toEqual([15, 5, 10]);
+  mesh.dispose();
   geometry.dispose();
   material.dispose();
 });

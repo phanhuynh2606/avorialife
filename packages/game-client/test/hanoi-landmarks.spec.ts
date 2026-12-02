@@ -4,6 +4,7 @@ import { HANOI_WALK, hanoiSurfaceAt, toHanoiWorld } from "@avoria/game-config";
 import { buildBuuDien, buildMuaRoi, buildNhaTho, buildThapHoaPhong, buildTrangTienPlaza, buildTuongDaiLyThaiTo, LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "../src/hanoi/landmarks";
 import { EXTRA_LANDMARKS } from "../src/hanoi/landmarks-extended";
 import { planHanoiSigns } from "../src/hanoi/HanoiSigns";
+import { makeShowroomFrontage } from "../src/hanoi/ShowroomFacade";
 import { planHanoiAlleySigns } from "../src/hanoi/alley-signs";
 import { OSM_PARK_TREES } from "../src/hanoi/osm-park-trees";
 import { cityWalkable } from "../src/player-walk";
@@ -20,6 +21,27 @@ const cases: [string, () => THREE.BufferGeometry, number, number][] = [
 ];
 
 describe("hanoi landmarks", () => {
+  it("keeps the showroom entry clear between its two glazed bays", () => {
+    const { stone, glass } = makeShowroomFrontage();
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const facade = [new THREE.Mesh(stone, material), new THREE.Mesh(glass, material)];
+    const ray = new THREE.Raycaster(undefined, new THREE.Vector3(0, 0, -1), 0, 4);
+    try {
+      for (const x of [-1.5, 0, 1.5]) {
+        ray.ray.origin.set(x, 1.8, 2.6);
+        expect(ray.intersectObjects(facade)).toHaveLength(0);
+      }
+      for (const x of [-6.7, 6.7]) {
+        ray.ray.origin.set(x, 1.8, 2.6);
+        expect(ray.intersectObjects(facade)[0]?.object).toBe(facade[1]);
+      }
+    } finally {
+      stone.dispose();
+      glass.dispose();
+      material.dispose();
+    }
+  });
+
   it("fits the full avatar through the Dac Nguyet Lau arch and blocks the wall", () => {
     const arch = toHanoiWorld({ x: 160.3, y: -282.65 });
     const wall = toHanoiWorld({ x: 160.46, y: -284.44 });

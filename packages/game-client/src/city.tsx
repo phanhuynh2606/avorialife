@@ -1,7 +1,7 @@
 // Cảnh ngoài phố (task 53 + 23): nền đất, sông Bến Sen, phố tĩnh (cityBuildings), NPC theo lịch giờ VN, người chơi khác,
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
 import { useDispose } from "./hooks/use-dispose";
-import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
@@ -37,6 +37,48 @@ const gate = POIS.find((p) => p.code === "cong_xom_vuon")!.at;
 export const CITY_PORTAL: [number, number] = [gate.x, gate.y + 2];
 // NPC vẽ trong bán kính này quanh người chơi (sương mù đã che xa hơn), đỡ tốn lần vẽ nhân vật dựng bằng code
 const NPC_DRAW = 60;
+const NPC_HIDE = 72;
+
+export function npcInRange(distanceSq: number, visible: boolean) {
+  return distanceSq < (visible ? NPC_HIDE : NPC_DRAW) ** 2;
+}
+
+function usePooledNpc(x: number, z: number, active = true) {
+  const root = useRef<THREE.Group>(null);
+  const player = usePlayerPos();
+  const [admitted, setAdmitted] = useState(false);
+  const admittedRef = useRef(false);
+  useFrame(() => {
+    const group = root.current;
+    if (!group) return;
+    const distanceSq = (player.x - x) ** 2 + (player.z - z) ** 2;
+    group.visible = active && npcInRange(distanceSq, group.visible);
+    if (group.visible && !admittedRef.current) {
+      admittedRef.current = true;
+      setAdmitted(true);
+    }
+  });
+  return { root, admitted };
+}
+
+type CityLabels = Map<string, THREE.Sprite>;
+function disposePlate(plate: THREE.Sprite) {
+  plate.material.map?.dispose();
+  plate.material.dispose();
+}
+
+function CityNpcPlate({ name, subtitle, labels }: { name: string; subtitle: string; labels?: CityLabels }) {
+  const plate = useMemo(() => {
+    if (!labels) return namePlate(name, subtitle);
+    const key = JSON.stringify([name, subtitle]);
+    let source = labels.get(key);
+    if (!source) labels.set(key, (source = namePlate(name, subtitle)));
+    return new THREE.Sprite(source.material).copy(source);
+  }, [name, subtitle, labels]);
+  useDispose(plate, (sprite) => { if (!labels) disposePlate(sprite); });
+  return <primitive object={plate} position={[0, 1.95, 0]} />;
+}
+
 
 /** NPC đang đứng ở POI nào theo giờ VN (null = giờ này không có mặt, vd. Ông Năm câu cá 5–21 giờ). */
 function npcPoi(code: string, hour: number): PoiDef | null {
@@ -51,23 +93,33 @@ const CityNpc = memo(function CityNpc({
   code,
   name,
   poi,
+  active = true,
   bridge,
+  labels,
 }: {
   code: string;
   name: string;
   poi: PoiDef;
+  active?: boolean;
   bridge: GameBridge;
+  labels: CityLabels;
 }) {
   const playerPos = usePlayerPos();
-  const plate = useMemo(() => namePlate(name, poi.name), [name, poi.name]);
-  useDispose(plate, () => {
-      plate.material.map?.dispose();
-      plate.material.dispose();
-    });
+  const { root, admitted } = usePooledNpc(poi.at.x, poi.at.y, active);
   const body = useRef<THREE.Group>(null);
   const [near, setNear] = useState(false);
+  const hovered = useRef(false);
+  const isVisible = useCallback(() => root.current?.visible === true, [root]);
   // quay mặt nhìn người chơi khi lại gần
   useFrame((_, dt) => {
+    if (!isVisible()) {
+      if (hovered.current) {
+        hovered.current = false;
+        document.body.style.cursor = "";
+      }
+      if (near) setNear(false);
+      return;
+    }
     const g = body.current;
     const distance = Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y);
     const inTalkRange = distance <= WORLD_CONFIG.npcTalkRange;
@@ -79,6 +131,7 @@ const CityNpc = memo(function CityNpc({
       Math.min(1, dt * 5);
   });
   const open = (e: ThreeEvent<MouseEvent>) => {
+    if (!isVisible()) return;
     e.stopPropagation();
     // server kiểm lại phạm vi khi giao dịch; ở đây chỉ đỡ mở bảng từ xa
     if (
@@ -89,6 +142,8 @@ const CityNpc = memo(function CityNpc({
   };
   return (
     <group
+      ref={root}
+      visible={false}
       position={[
         poi.at.x,
         citySurfaceHeight(poi.at.x, poi.at.y) + 0.008,
@@ -96,90 +151,70 @@ const CityNpc = memo(function CityNpc({
       ]}
       userData={{ npc: code }}
     >
-      <group
-        ref={body}
-        onClick={open}
-        onPointerOver={() => (document.body.style.cursor = "pointer")}
-        onPointerOut={() => (document.body.style.cursor = "")}
-      >
-        <Suspense fallback={null}>
-          <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} />
-        </Suspense>
-      </group>
-      <primitive object={plate} position={[0, 1.95, 0]} />
+      {admitted && (
+        <>
+          <group
+            ref={body}
+            onClick={open}
+            onPointerOver={() => {
+              if (!isVisible()) return;
+              hovered.current = true;
+              document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              if (!hovered.current) return;
+              hovered.current = false;
+              document.body.style.cursor = "";
+            }}
+          >
+            <Suspense fallback={null}>
+              <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
+            </Suspense>
+          </group>
+          <CityNpcPlate name={name} subtitle={poi.name} labels={labels} />
+        </>
+      )}
     </group>
   );
 });
 
+const shopNpcs = HANOI_SHOPS.map((shop) => {
+  const poi = POIS.find((p) => p.code === shop.code)!;
+  return { key: `${shop.gate}:${shop.code}`, poi: { ...poi, at: shop.at } };
+});
+
+function outdoors(poi: PoiDef) {
+  return !INTERIORS[poi.code] && !HANOI_SHOPS.some((shop) => shop.code === poi.code);
+}
+
+const scheduledNpcs = NPCS.flatMap((npc) => {
+  const at = npc.schedule.map((slot) => POIS.find((poi) => poi.code === slot.poi))
+    .find((poi) => poi && outdoors(poi));
+  return at ? [{ npc, at }] : [];
+});
+
 function CityNpcs({ bridge }: { bridge: GameBridge }) {
-  const playerPos = usePlayerPos();
   const [hour, setHour] = useState(vnHour);
-  const [shown, setShown] = useState<string[]>([]);
-  const [shopGates, setShopGates] = useState<string[]>([]);
+  const labels = useMemo<CityLabels>(() => new Map(), []);
+  useDispose(labels, (cache) => cache.forEach(disposePlate));
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
     return () => clearInterval(id);
   }, []);
-  const placed = useMemo(
-    () =>
-      NPCS.map((n, i) => ({
-        n,
-        i,
-        poi: npcPoi(n.code, Math.floor(hour)),
-      })).filter((x) => x.poi && !INTERIORS[x.poi.code]),
-    [hour],
-  );
-  const since = useRef(1);
-  useFrame((_, dt) => {
-    if ((since.current += dt) < 0.5) return;
-    since.current = 0;
-    const nearGates = HANOI_SHOPS.filter(
-      (s) => Math.hypot(s.at.x - playerPos.x, s.at.y - playerPos.z) < NPC_DRAW,
-    ).map((s) => `${s.gate}:${s.code}`);
-    setShopGates((prev) =>
-      prev.join() === nearGates.join() ? prev : nearGates,
-    );
-    const near = placed
-      .filter(
-        (x) =>
-          Math.hypot(x.poi!.at.x - playerPos.x, x.poi!.at.y - playerPos.z) <
-          NPC_DRAW,
-      )
-      .map((x) => x.n.code);
-    setShown((prev) => (prev.join() === near.join() ? prev : near));
-  });
-  const shops = HANOI_SHOPS.map((s) => ({
-    ...s,
-    poi: POIS.find((p) => p.code === s.code)!,
-  }));
   return (
     <>
-      {shops
-        .filter((s) => shopGates.includes(`${s.gate}:${s.code}`))
-        .map((s) => (
-          <CityNpc
-            key={`${s.gate}:${s.code}`}
-            code={s.poi.npc!}
-            name={NPCS.find((n) => n.code === s.poi.npc)!.name}
-            poi={{ ...s.poi, at: s.at }}
-            bridge={bridge}
-          />
-        ))}
-      {placed
-        .filter(
-          (x) =>
-            shown.includes(x.n.code) &&
-            !HANOI_SHOPS.some((s) => s.code === x.poi!.code),
-        )
-        .map(({ n, poi }) => (
-          <CityNpc
-            key={n.code}
-            code={n.code}
-            name={n.name}
-            poi={poi!}
-            bridge={bridge}
-          />
-        ))}
+      {shopNpcs.map(({ key, poi }) => (
+        <CityNpc key={key} code={poi.npc!} name={NPCS.find((npc) => npc.code === poi.npc)!.name}
+          poi={poi} bridge={bridge} labels={labels} />
+      ))}
+      {scheduledNpcs.map(({ npc, at }) => {
+        const scheduled = npcPoi(npc.code, Math.floor(hour));
+        const active = !!scheduled && outdoors(scheduled);
+        return (
+          <CityNpc key={npc.code} code={npc.code} name={npc.name}
+            poi={active ? scheduled : at} active={active} bridge={bridge} labels={labels} />
+        );
+      })}
     </>
   );
 }
@@ -341,20 +376,16 @@ const AmbientNpc = memo(function AmbientNpc({
   npc: HanoiAmbientNpc & { world: { x: number; y: number } };
 }) {
   const playerPos = usePlayerPos();
-  const root = useRef<THREE.Group>(null);
+  const { root, admitted } = usePooledNpc(npc.world.x, npc.world.y);
+  const isVisible = useCallback(() => root.current?.visible === true, [root]);
   const body = useRef<THREE.Group>(null);
-  const plate = useMemo(() => namePlate(npc.name, npc.role), [npc.name, npc.role]);
-  useDispose(plate, () => {
-      plate.material.map?.dispose();
-      plate.material.dispose();
-    });
   const look = SAMPLE_LOOKS[npc.look % SAMPLE_LOOKS.length]!;
   const patrolLen = npc.patrol ? Math.hypot(npc.patrol[0], npc.patrol[1]) : 0;
 
   useFrame(({ clock }, dt) => {
     const g = root.current;
     const b = body.current;
-    if (!g || !b) return;
+    if (!g?.visible || !b) return;
     if (npc.patrol && patrolLen > 0.2) {
       // Đi qua lại êm dọc đoạn vỉa hè walkable đã kiểm thử
       const speed = 0.95;
@@ -383,6 +414,7 @@ const AmbientNpc = memo(function AmbientNpc({
   return (
     <group
       ref={root}
+      visible={false}
       position={[
         npc.world.x,
         citySurfaceHeight(npc.world.x, npc.world.y) + 0.008,
@@ -390,33 +422,22 @@ const AmbientNpc = memo(function AmbientNpc({
       ]}
       userData={{ ambientNpc: npc.id }}
     >
-      <group ref={body} rotation-y={npc.facing}>
-        <Character {...look} action={npc.patrol ? "walk" : "idle"} />
-      </group>
-      <primitive object={plate} position={[0, 1.95, 0]} />
+      {admitted && (
+        <>
+          <group ref={body} rotation-y={npc.facing}>
+            <Suspense fallback={null}>
+              <Character {...look} action={npc.patrol ? "walk" : "idle"} isVisible={isVisible} />
+            </Suspense>
+          </group>
+          <CityNpcPlate name={npc.name} subtitle={npc.role} />
+        </>
+      )}
     </group>
   );
 });
 
 function AmbientStreetNpcs() {
-  const playerPos = usePlayerPos();
-  const [shown, setShown] = useState<string[]>([]);
-  const since = useRef(1);
-  useFrame((_, dt) => {
-    if ((since.current += dt) < 0.5) return;
-    since.current = 0;
-    const near = AMBIENT_WORLD_NPCS.filter(
-      (n) => Math.hypot(n.world.x - playerPos.x, n.world.y - playerPos.z) < NPC_DRAW,
-    ).map((n) => n.id);
-    setShown((prev) => (prev.join() === near.join() ? prev : near));
-  });
-  return (
-    <>
-      {AMBIENT_WORLD_NPCS.filter((n) => shown.includes(n.id)).map((npc) => (
-        <AmbientNpc key={npc.id} npc={npc} />
-      ))}
-    </>
-  );
+  return AMBIENT_WORLD_NPCS.map((npc) => <AmbientNpc key={npc.id} npc={npc} />);
 }
 
 export function City({
@@ -438,18 +459,26 @@ export function City({
   night: number;
   maxNear?: number;
 }) {
+  const [geometryReady, setGeometryReady] = useState(false);
+  const [landmarksReady, setLandmarksReady] = useState(false);
+  const onGeometryReady = useCallback(() => setGeometryReady(true), []);
+  const onInitialLandmarksReady = useCallback(() => setLandmarksReady(true), []);
+  useEffect(() => {
+    if (geometryReady && landmarksReady) onLandmarkModelsReady?.();
+  }, [geometryReady, landmarksReady, onLandmarkModelsReady]);
   return (
     <>
       <group position={[HANOI_OFFSET.x, 0, HANOI_OFFSET.y]}>
-        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" />
+        <HanoiGeometry map={HANOI_MAP} night={night} labDetail="street" onReady={onGeometryReady} />
         <HanoiPerimeter bounds={HANOI_MAP.bounds} />
         <HanoiDetails
+          bridge={bridge}
           night={night}
           lampLights={lampLights}
           landmarkRange={landmarkRange}
           landmarkShadow={landmarkShadow}
           streamLandmarks={streamLandmarks}
-          onLandmarkModelsReady={onLandmarkModelsReady}
+          onLandmarkModelsReady={onInitialLandmarksReady}
         />
       </group>
       <CityNpcs bridge={bridge} />

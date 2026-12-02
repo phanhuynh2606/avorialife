@@ -124,10 +124,10 @@ const authoredPaths = [
   [50.15, 34, 53.05, 52, 1.775],
 ] as const;
 
-const streetSurface = indexHanoiStreets(HANOI_MAP.roads);
+let streetSurface: ReturnType<typeof indexHanoiStreets> | undefined;
 
 /** Trả về loại mặt đất tại tọa độ bản đồ Hà Nội ("road" | "sidewalk" | "footway" | "ground"). */
-export const hanoiSurfaceAt = (p: Point) => streetSurface(p);
+export const hanoiSurfaceAt = (p: Point) => (streetSurface ??= indexHanoiStreets(HANOI_MAP.roads))(p);
 
 /** Sân lát của cây xăng / trạm sạc (lô xoay theo phố). */
 export function onStationLot(p: Point) {

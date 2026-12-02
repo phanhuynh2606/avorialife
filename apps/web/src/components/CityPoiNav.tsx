@@ -42,6 +42,48 @@ const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
 // Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
 const MINI_PIN_SCALE = 3;
 const EMPTY_ROUTE: Point[] = [];
+const REPATH_DISTANCE = 12;
+const REPATH_INTERVAL_MS = 2000;
+
+function closestRouteSegment(pos: Point, route: readonly Point[]) {
+  let distanceSquared = Infinity;
+  let next = 1;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]!;
+    const b = route[i]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const t = clamp(((pos.x - a.x) * dx + (pos.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const squared = (pos.x - a.x - t * dx) ** 2 + (pos.y - a.y - t * dy) ** 2;
+    if (squared <= distanceSquared) {
+      distanceSquared = squared;
+      next = i;
+    }
+  }
+  return { distanceSquared, next };
+}
+
+function useCityRoute(target: PoiDef | null, x: number, y: number, driving: boolean) {
+  const [route, setRoute] = useState(EMPTY_ROUTE);
+  const last = useRef<{ target: PoiDef; driving: boolean; time: number; route: Point[] } | null>(null);
+  useEffect(() => {
+    if (!target) {
+      last.current = null;
+      setRoute(EMPTY_ROUTE);
+      return;
+    }
+    const now = performance.now();
+    const pos = { x, y };
+    const previous = last.current;
+    if (previous?.target === target && previous.driving === driving &&
+        now - previous.time < REPATH_INTERVAL_MS &&
+        (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
+    const route = findCityRoute(pos, target.at, driving);
+    last.current = { target, driving, time: now, route };
+    setRoute(route.length ? route : EMPTY_ROUTE);
+  }, [target, x, y, driving]);
+  return target ? route : EMPTY_ROUTE;
+}
 
 /**
  * Minimap góc phải + Bản đồ Thành phố phong cách bảng gỗ/minh họa Avoria (khác hẳn bố cục xeomvn.online),
@@ -185,19 +227,10 @@ export function CityPoiNav({
     }
   }, [inCity, target, pos, onNotice, setTargetCode]);
 
-  const posKeyX = pos.x;
-  const posKeyY = pos.y;
-  const driving = pos.riding;
-
-  const activeRoute = useMemo(() => {
-    if (!inCity || !target) return EMPTY_ROUTE;
-    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at, driving);
-  }, [inCity, target, posKeyX, posKeyY, driving]);
-
-  const previewRoute = useMemo(() => {
-    if (!mapOpen) return EMPTY_ROUTE;
-    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
-  }, [mapOpen, selected, posKeyX, posKeyY, driving]);
+  const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
+  const previewTarget = mapOpen && selected !== target ? selected : null;
+  const alternateRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
+  const previewRoute = selected === target ? activeRoute : alternateRoute;
 
   useEffect(() => {
     bridge.send({ type: "setNavRoute", points: activeRoute });
@@ -214,7 +247,7 @@ export function CityPoiNav({
       ? Math.round(routeLength(previewRoute))
       : Math.round(distance(pos, selected.at));
 
-  const nextWaypoint = activeRoute[1] ?? target?.at ?? pos;
+  const nextWaypoint = activeRoute[closestRouteSegment(pos, activeRoute).next] ?? target?.at ?? pos;
   const arrowDeg = target
     ? ((Math.atan2(nextWaypoint.x - pos.x, -(nextWaypoint.y - pos.y)) +
         pos.heading) *

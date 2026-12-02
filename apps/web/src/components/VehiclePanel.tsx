@@ -12,6 +12,7 @@ import {
   type VehicleDef,
 } from "@avoria/game-config";
 import type { PlayerVehicleView } from "@avoria/contracts";
+import type { GameBridge } from "@avoria/game-client/bridge";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 
@@ -235,18 +236,11 @@ export function VehicleGauge({
   onSelect,
   onCharged,
   onToast,
-  speed = 0,
-  pushing = false,
-  riding = false,
+  bridge,
   onToggleRide,
   onCycleView,
 }: {
-  /** đang dắt xe qua phố đi bộ cuối tuần */
-  pushing?: boolean;
-  /** đang ngồi trên xe */
-  riding?: boolean;
-  /** m/s thật của xe đang lái, hiện thành km/h */
-  speed?: number;
+  bridge: GameBridge;
   state: VehicleState;
   onSelect: (kind: VehicleCode | null) => void;
   /** Sạc nhanh xong: bỏ chargeUntil của xe này. */
@@ -256,6 +250,16 @@ export function VehicleGauge({
   onCycleView?: () => void;
 }) {
   const [callerOpen, setCallerOpen] = useState(false);
+  const [{ kmh, pushing, riding }, setRide] = useState({ kmh: 0, pushing: false, riding: false });
+  useEffect(() => bridge.onEvent((event) => {
+    if (event.type !== "cityMove") return;
+    const riding = !!event.riding;
+    const pushing = !!event.pushing;
+    const kmh = riding ? Math.round((event.speed ?? 0) * 3.6) : 0;
+    setRide((prev) => prev.kmh === kmh && prev.pushing === pushing && prev.riding === riding
+      ? prev
+      : { kmh, pushing, riding });
+  }), [bridge]);
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
   useEffect(() => {
@@ -351,7 +355,7 @@ export function VehicleGauge({
             <span className="vhud-name">{def ? def.name : "Đang đi bộ"}</span>
             {def && (
               <span className="vhud-speed">
-                <b>{Math.round(speed * 3.6)}</b>
+                <b>{kmh}</b>
                 <small>km/h · max {Math.round(def.speed * 3.6)}</small>
               </span>
             )}

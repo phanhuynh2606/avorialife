@@ -17,6 +17,7 @@ import { HanoiFlagMapContext } from "./street-flags";
 import { useDispose } from "../hooks/use-dispose";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
 import { planHanoiBenches, type BenchObstacle } from "./hanoi-benches";
+import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
 import type { planSidewalkLife } from "./sidewalk-life";
 
 // bộ nhà ống img2threejs theo docs/references/landmark-houses/08–11 (rộng 4 m, sâu 9 m)
@@ -46,7 +47,7 @@ type BenchSurroundings = {
 };
 
 /** Vị trí mọi món: nhà đinh theo lô, ghế đá quanh bờ hồ, đồ rong trên vỉa hè trước dãy nhà mặt phố. */
-export function planHanoiProps(surroundings?: BenchSurroundings) {
+function planPropLots() {
   const nhaOng: Record<NhaOngVariant, THREE.Matrix4[]> = { "pho-co": [], "quan-pho": [], "tap-hoa": [], phap: [], "goi-dau": [] };
   const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
   let prev: NhaOngVariant | null = null;
@@ -107,20 +108,28 @@ export function planHanoiProps(surroundings?: BenchSurroundings) {
     props[id].push(pose(p.x, HANOI_SURFACE.sidewalk, p.y, yaw));
     vendors.push({ ...p, radius: 1.15 });
   }
-  if (surroundings) {
-    const benches = planHanoiBenches(streetSpots, [
-      ...surroundings.trees,
-      ...vendors,
-      ...surroundings.sidewalk.map(({ x, z, length, depth }) => ({ x, y: z, radius: Math.hypot(length, depth) / 2 })),
-      ...CITY_PROPS.map(({ position: [x, , y], size }) => ({ x, y, radius: size / Math.SQRT2 })),
-      ...POLYFORK_BINS.map(([x, , y]) => ({ x, y, radius: 0.4 })),
-      ...POLYFORK_MOPEDS.map(([x, , y]) => ({ x, y, radius: 1.1 })),
-    ]);
-    for (const { id, position, rotationY } of benches) {
-      props[id].push(pose(...position, rotationY));
-    }
+  return { nhaOng, props, salon, bikeShop, kit, kitLots, streetSpots, vendors };
+}
+
+let propLots: ReturnType<typeof planPropLots> | undefined;
+const getPropLots = () => (propLots ??= planPropLots());
+
+export function planHanoiProps(surroundings?: BenchSurroundings) {
+  const { streetSpots, vendors, ...lots } = getPropLots();
+  if (!surroundings) return lots;
+  const props = { ...lots.props, [STONE_BENCH]: [] as THREE.Matrix4[] };
+  const benches = planHanoiBenches(streetSpots, [
+    ...surroundings.trees,
+    ...vendors,
+    ...surroundings.sidewalk.map(({ x, z, length, depth }) => ({ x, y: z, radius: Math.hypot(length, depth) / 2 })),
+    ...CITY_PROPS.map(({ position: [x, , y], size }) => ({ x, y, radius: size / Math.SQRT2 })),
+    ...POLYFORK_BINS.map(([x, , y]) => ({ x, y, radius: 0.4 })),
+    ...POLYFORK_MOPEDS.map(([x, , y]) => ({ x, y, radius: 1.1 })),
+  ]);
+  for (const { id, position, rotationY } of benches) {
+    props[id].push(pose(...position, rotationY));
   }
-  return { nhaOng, props, salon, bikeShop, kit, kitLots };
+  return { ...lots, props };
 }
 
 interface Part {
@@ -134,34 +143,28 @@ export function createPropBatchUpdate(
   poses: readonly THREE.Matrix4[],
   maxDistance: number,
 ) {
-  const slots = new Int32Array(poses.length).fill(-1);
   const rangeSquared = maxDistance ** 2;
-  let count = -1;
-  return (camera?: THREE.Vector3) => {
-    let shown = 0;
-    let changed = false;
-    for (let i = 0; i < poses.length; i++) {
-      const pose = poses[i]!;
-      const matrix = pose.elements;
-      if (
-        camera &&
-        (matrix[12]! - camera.x) ** 2 +
-          (matrix[13]! - camera.y) ** 2 +
-          (matrix[14]! - camera.z) ** 2 > rangeSquared
-      ) continue;
-      const slot = shown++;
-      if (slots[slot] === i) continue;
-      slots[slot] = i;
-      for (const mesh of meshes) mesh.setMatrixAt(slot, pose);
-      changed = true;
+  let changed = false;
+  const update = createInstanceSlots(poses.length, (slot, source) => {
+    for (const mesh of meshes) {
+      mesh.setMatrixAt(slot, poses[source]!);
+      markInstanceSlot(mesh.instanceMatrix, slot);
     }
-    if (!changed && count === shown) return;
-    count = shown;
+    changed = true;
+  });
+  return (camera?: THREE.Vector3) => {
+    changed = false;
+    const shown = update((i) => {
+      if (!camera) return true;
+      const matrix = poses[i]!.elements;
+      return (matrix[12]! - camera.x) ** 2 +
+        (matrix[13]! - camera.y) ** 2 +
+        (matrix[14]! - camera.z) ** 2 <= rangeSquared;
+    });
     for (const mesh of meshes) {
       mesh.count = shown;
       mesh.visible = shown > 0;
       if (changed) mesh.instanceMatrix.needsUpdate = true;
-      if (shown > 0) mesh.computeBoundingSphere();
     }
   };
 }
@@ -176,6 +179,7 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
   useLayoutEffect(() => {
     update.current = createPropBatchUpdate(refs.current.filter((mesh) => mesh !== null), poses, maxDistance);
     update.current();
+    for (const mesh of refs.current) mesh?.computeBoundingSphere();
     last.current = -1;
   }, [parts, poses, maxDistance]);
   useFrame(({ camera, clock }) => {
@@ -206,7 +210,7 @@ const glowMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#f
 const propSolidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 
 /** Lô dựng bộ nhà ống img2threejs, để HanoiSigns gắn chữ biển đúng chỗ */
-export const hanoiKitLots = () => planHanoiProps().kitLots;
+export const hanoiKitLots = () => getPropLots().kitLots;
 
 export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }: BenchSurroundings) {
   const overview = useContext(HanoiFlagMapContext)?.compactOverview ?? false;

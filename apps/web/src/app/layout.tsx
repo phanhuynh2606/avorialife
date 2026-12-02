@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import React from "react";
+import { StaticAssetsWorker } from "../components/StaticAssetsWorker";
 import "./globals.css";
 
 // Font có đủ dấu tiếng Việt, tải sẵn khi build (không gọi Google lúc chạy)
@@ -34,7 +35,10 @@ export default function RootLayout({
   return (
     <html lang="vi">
       {/* tiện ích trình duyệt (dịch, chặn quảng cáo…) hay gắn thuộc tính lạ vào body trước khi React chạy: bỏ qua lệch thuộc tính ở đúng thẻ này */}
-      <body className={font.className} suppressHydrationWarning>{children}</body>
+      <body className={font.className} suppressHydrationWarning>
+        {children}
+        <StaticAssetsWorker />
+      </body>
     </html>
   );
 }

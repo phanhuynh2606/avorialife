@@ -17,7 +17,7 @@ import {
   planStreetLife,
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
-import { HANOI_BENCH_TREE_OBSTACLES } from "../src/hanoi/HanoiDetails";
+import { hanoiBenchTreeObstacles } from "../src/hanoi/HanoiDetails";
 import { cityStreets } from "../src/hanoi/HanoiGeometry";
 import { buildMedianShrubs } from "../src/hanoi/hanoi-median-shrubs";
 import { planDistrictTrees } from "../src/hanoi/street-trees-plan";
@@ -39,7 +39,7 @@ it("lands arch piers on clear sidewalks and leaves the boulevard lanes open", ()
   }
   const junctions = [...roadNodes.values()].filter(({ arms }) => arms >= 3);
   const trees = [
-    ...HANOI_BENCH_TREE_OBSTACLES,
+    ...hanoiBenchTreeObstacles(),
     ...planDistrictTrees().map(({ x, z }) => ({ x, y: z, radius: 0.8 })),
   ];
   const car = HANOI_VEHICLE_FOOTPRINTS.suv;

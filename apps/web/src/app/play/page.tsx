@@ -10,45 +10,35 @@ import { createPortal } from "react-dom";
 import { createGameBridge } from "@avoria/game-client/bridge";
 import { INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
-import { GaragePanel } from "../../components/GaragePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
-import { PhonePanel, type PhoneApp } from "../../components/PhonePanel";
-import { VetPanel } from "../../components/VetPanel";
+import type { PhoneApp } from "../../components/PhonePanel";
 import { DecorBar } from "../../components/DecorBar";
-import { MinigamePanel } from "../../components/minigame/MinigamePanel";
-import { CityPoiSheet } from "../../components/play/CityPoiSheet";
 import { JobTracker, jobAt } from "../../components/JobPanel";
-import { ExpandPlotSheet } from "../../components/play/ExpandPlotSheet";
-import { HomeSheet } from "../../components/play/HomeSheet";
-import { ChatReportSheet } from "../../components/play/ChatReportSheet";
 import { useWorldWeather } from "../../hooks/use-world-weather";
-import { useFarm } from "../../hooks/use-farm";
+import { animalGrowthScale, useFarm } from "../../hooks/use-farm";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
 import type { LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
-import { PlotPanel, TreePanel } from "../../components/PlotPanel";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
-import { InventoryPanel } from "../../components/InventoryPanel";
-import { NpcShopPanel } from "../../components/NpcShopPanel";
-import { GiftPanel } from "../../components/GiftPanel";
-import { QuestPanel } from "../../components/QuestPanel";
-import { FriendsPanel, type VisitFarmData } from "../../components/FriendsPanel";
-import { OrdersPanel } from "../../components/OrdersPanel";
-import { ShipperPanel } from "../../components/ShipperPanel";
+import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper } from "../../hooks/use-shipper";
-import { BarnPanel, animalGrowthScale, type BarnView } from "../../components/BarnPanel";
-import { KitchenPanel } from "../../components/KitchenPanel";
-import { MarketPanel } from "../../components/MarketPanel";
-import { GuildPanel } from "../../components/GuildPanel";
+import type { BarnView } from "../../components/BarnPanel";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
-import { MailPanel } from "../../components/MailPanel";
+import {
+  InventoryPanel, NpcShopPanel, GiftPanel, QuestPanel,
+  FriendsPanel, OrdersPanel, ShipperPanel, BarnPanel,
+  KitchenPanel, MarketPanel, GuildPanel, MailPanel,
+  MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
+  PhonePanel, PlotPanel, TreePanel, HomeSheet,
+  ExpandPlotSheet, ChatReportSheet,
+} from "../../components/play/PlayPanels";
 import { api, ApiError, logout } from "../../lib/api";
 import { loadSettings } from "../../lib/settings";
 
@@ -103,9 +93,6 @@ export default function PlayPage() {
   const [mgTable, setMgTable] = useState<TableView | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const [autoRideCity, setAutoRideCity] = useState(false);
-  const [rideSpeed, setRideSpeed] = useState(0);
-  const [ridePushing, setRidePushing] = useState(false);
-  const [riding, setRiding] = useState(false);
   const activeVehicle = vehicleState.vehicles.find((v) => v.kind === vehicleState.active);
   const activeCharging = useChargeLeft(activeVehicle?.chargeUntil);
   useEffect(() => {
@@ -279,10 +266,6 @@ export default function PlayPage() {
     }
     if (event.type === "ready") resendScene();
     if (event.type === "cityMove") {
-      const sp = event.riding ? (event.speed ?? 0) : 0;
-      setRiding(!!event.riding);
-      setRidePushing(!!event.pushing);
-      setRideSpeed((prev) => (Math.round(prev * 3.6) !== Math.round(sp * 3.6) || (sp === 0 && prev !== 0) ? sp : prev));
       sendMove(event.x, event.y, event.riding, event.vehicleYaw);
       return;
     }
@@ -392,7 +375,26 @@ export default function PlayPage() {
   // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
   // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.
   const canvasMountedRef = useRef(false);
-  if (guest || (placeKnown && place !== "toCity")) canvasMountedRef.current = true;
+  const [paintReady, setPaintReady] = useState(false);
+  useEffect(() => {
+    let secondFrame = 0;
+    const reveal = () => {
+      clearTimeout(fallback);
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+      setPaintReady(true);
+    };
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(reveal);
+    });
+    const fallback = setTimeout(reveal, 120);
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+      clearTimeout(fallback);
+    };
+  }, []);
+  if (paintReady && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
 
   return (
     <main
@@ -433,9 +435,7 @@ export default function PlayPage() {
       )}
       {place === "city" && (
         <VehicleGauge
-          speed={rideSpeed}
-          pushing={ridePushing}
-          riding={riding}
+          bridge={bridge}
           state={vehicleState}
           onToast={setToast}
           onToggleRide={() => bridge.send({ type: "toggleRide" })}

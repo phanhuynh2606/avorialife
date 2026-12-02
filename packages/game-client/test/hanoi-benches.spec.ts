@@ -14,7 +14,7 @@ import {
   CITY_PROPS,
   DONG_KINH_SQUARE,
 } from "../src/hanoi/city-prop-placements";
-import { HANOI_BENCH_TREE_OBSTACLES } from "../src/hanoi/HanoiDetails";
+import { hanoiBenchTreeObstacles } from "../src/hanoi/HanoiDetails";
 import { planHanoiProps } from "../src/hanoi/HanoiPropsLayer";
 import {
   BENCH_CLEARANCE,
@@ -31,7 +31,7 @@ import { buildStreetProp, STONE_BENCH } from "../src/hanoi/street-props";
 
 const sidewalk = planSidewalkLife();
 const props = planHanoiProps({
-  trees: HANOI_BENCH_TREE_OBSTACLES,
+  trees: hanoiBenchTreeObstacles(),
   sidewalk,
 }).props;
 const benches = props[STONE_BENCH];
@@ -118,7 +118,7 @@ describe("Hanoi stone benches", () => {
     }));
     for (const seat of seats) {
       expectClearance(seat.x, seat.y, [
-        ...HANOI_BENCH_TREE_OBSTACLES,
+        ...hanoiBenchTreeObstacles(),
         ...propsOnSidewalk,
         ...seats.filter((other) => other !== seat),
       ]);

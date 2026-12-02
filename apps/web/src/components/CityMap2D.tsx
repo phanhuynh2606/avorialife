@@ -1,42 +1,82 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { HanoiStreetLabels } from "./HanoiStreetLabels";
 import {
   HANOI_MAP, HANOI_OFFSET, HANOI_PORTALS, HANOI_SHOPS, THE_HUC,
   TURTLE_TOWER, NGOC_SON, SERVICE_BUILDING_OBSTACLES,
   isPedestrianPath, roadWidth, POIS, WORLD_CONFIG,
-  type HanoiPolygon, type PoiDef, type Point, type Rect,
+  type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
 import { clamp, computeViewBox, mapIcon, poiPinColor, POI_IMAGES } from "./city-map-view";
 
 const polyPoints = (pts: readonly Point[]) =>
   pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-const mapPath = (p: HanoiPolygon) =>
-  [p.outline, ...(p.holes ?? [])].map((r) => `M ${polyPoints(r)} Z`).join(" ");
+// Share one raster between the minimap, phone and main map. SVG still owns the pins and viewBox.
+const TERRAIN_PIXELS_PER_METER = 3;
+let terrainImage: Promise<string | undefined> | undefined;
 
-// Vị trí người chơi chỉ đổi viewBox và ghim, lớp đường/nhà giữ nguyên.
+function bakeTerrain() {
+  const { origin, width, height } = WORLD_CONFIG;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * TERRAIN_PIXELS_PER_METER);
+  canvas.height = Math.ceil(height * TERRAIN_PIXELS_PER_METER);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.resolve(undefined);
+  ctx.fillStyle = "#e4e2c6";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(canvas.width / width, canvas.height / height);
+  ctx.translate(HANOI_OFFSET.x - origin.x, HANOI_OFFSET.y - origin.y);
+  const trace = (points: readonly Point[]) => {
+    const first = points[0];
+    if (!first) return;
+    ctx.moveTo(first.x, first.y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i]!.x, points[i]!.y);
+  };
+  const polygons = (items: typeof HANOI_MAP.water, color: string) => {
+    ctx.fillStyle = color;
+    for (const { outline, holes } of items) {
+      ctx.beginPath();
+      trace(outline);
+      ctx.closePath();
+      for (const hole of holes ?? []) {
+        trace(hole);
+        ctx.closePath();
+      }
+      ctx.fill("evenodd");
+    }
+  };
+  polygons(HANOI_MAP.greenery, "#a8c486");
+  polygons(HANOI_MAP.water, "#79b3c4");
+  ctx.lineJoin = "round";
+  for (const road of HANOI_MAP.roads) {
+    ctx.beginPath();
+    trace(road.line);
+    ctx.strokeStyle = isPedestrianPath(road.kind) ? "#efe3c4" : "#fffaf0";
+    ctx.lineWidth = roadWidth(road.kind);
+    ctx.stroke();
+  }
+  polygons(HANOI_MAP.buildings.filter((p) => !p.hidden3d), "#cfa682");
+  ctx.beginPath();
+  trace([THE_HUC.shore, THE_HUC.island]);
+  ctx.strokeStyle = "#b83d2c";
+  ctx.lineWidth = 6.8;
+  ctx.stroke();
+  return new Promise<string | undefined>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : undefined));
+  });
+}
+
 const MapTerrain = memo(function MapTerrain() {
-  return (
-    <>
-      {HANOI_MAP.greenery.map((p) => (
-        <path key={`g${p.id}`} d={mapPath(p)} fill="#a8c486" fillRule="evenodd" />
-      ))}
-      {HANOI_MAP.water.map((p) => (
-        <path key={`w${p.id}`} d={mapPath(p)} fill="#79b3c4" fillRule="evenodd" />
-      ))}
-      {HANOI_MAP.roads.map((r) => (
-        <polyline key={r.id} points={polyPoints(r.line)} fill="none"
-          stroke={isPedestrianPath(r.kind) ? "#efe3c4" : "#fffaf0"}
-          strokeWidth={roadWidth(r.kind)} strokeLinejoin="round" />
-      ))}
-      {HANOI_MAP.buildings.filter((p) => !p.hidden3d).map((p) => (
-        <path key={`b${p.id}`} d={mapPath(p)} fill="#cfa682" fillRule="evenodd" />
-      ))}
-      <line x1={THE_HUC.shore.x} y1={THE_HUC.shore.y}
-        x2={THE_HUC.island.x} y2={THE_HUC.island.y} stroke="#b83d2c" strokeWidth={6.8} />
-    </>
-  );
+  const [image, setImage] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    (terrainImage ??= bakeTerrain()).then((url) => { if (active) setImage(url); });
+    return () => { active = false; };
+  }, []);
+  return image ? <image href={image} x={WORLD_CONFIG.origin.x} y={WORLD_CONFIG.origin.y}
+    width={WORLD_CONFIG.width} height={WORLD_CONFIG.height}
+    preserveAspectRatio="none" pointerEvents="none" data-map-terrain /> : null;
 });
 
 /**
@@ -259,8 +299,8 @@ export function CityMap2D({
         height={WORLD_CONFIG.height}
         fill="#e4e2c6"
       />
+      <MapTerrain />
       <g transform={`translate(${HANOI_OFFSET.x} ${HANOI_OFFSET.y})`}>
-        <MapTerrain />
         {streetScale > 0 && (
           <HanoiStreetLabels
             roads={HANOI_MAP.roads}

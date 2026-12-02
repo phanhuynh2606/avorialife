@@ -1,7 +1,9 @@
 "use client";
 
+import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { useCallback, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
+import type { BarnView } from "../components/BarnPanel";
 import { api } from "../lib/api";
 import type { FarmItem, TreeView } from "../components/PlotPanel";
 import type { VisitFarmData } from "../components/FriendsPanel";
@@ -81,4 +83,21 @@ export function useFarm(bridge: Bridge) {
   }, [sendFarm, sendVisitFarm]);
 
   return { farm, farmRef, visiting, visitingRef, setVisit: commitVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene };
+}
+
+const BABY_ANIMAL_SCALE = 0.58;
+
+/** Vật nuôi mới mua lớn dần trong chu kỳ đầu, chỉ áp dụng khi hiển thị. */
+export function animalGrowthScale(a: BarnView["animals"][number], now: number) {
+  const cfg = LIVESTOCK_CONFIG[a.species];
+  const cycleMs = cfg.cycleMinutes * 60_000;
+  if (cfg.kind === "MEAT") {
+    if (a.pendingCycles > 0) return 1;
+    if (!a.readyAt) return BABY_ANIMAL_SCALE;
+    const p = Math.min(1, Math.max(0, 1 - (Date.parse(a.readyAt) - now) / cycleMs));
+    return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
+  }
+  if (!a.createdAt) return 1;
+  const p = Math.min(1, Math.max(0, (now - Date.parse(a.createdAt)) / cycleMs));
+  return BABY_ANIMAL_SCALE + (1 - BABY_ANIMAL_SCALE) * p;
 }

@@ -81,7 +81,7 @@ export function LoadingScreen({
       )}
       <div className="ls-body">
         {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh trong public, không cần tối ưu của next/image */}
-        <img className={isCustomImg ? "ls-img" : "ls-logo"} src={image} alt={imageAlt} />
+        <img className={isCustomImg ? "ls-img" : "ls-logo"} src={image} alt={imageAlt} fetchPriority="high" decoding="async" />
         {description && <p className="ls-desc">{description}</p>}
         {error ? (
           <div className="ls-err">

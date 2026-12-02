@@ -1,0 +1,34 @@
+import { expect, it } from "vitest";
+import { HANOI_MAP } from "@avoria/game-config";
+import { npcInRange } from "../src/city";
+import { buildHanoiGeometryData, hanoiGeometryArrays, restoreHanoiGeometry } from "../src/hanoi/hanoi-geometry-data";
+import { landmarkLookaheadScore } from "../src/hanoi/landmark-lookahead";
+
+it("transfers typed arrays and restores city cells without copying them or recomputing bounds", () => {
+  const parts = buildHanoiGeometryData({
+    ...HANOI_MAP, roads: HANOI_MAP.roads.slice(0, 12), buildings: HANOI_MAP.buildings.slice(10, 35), greenery: [],
+  }, "street");
+  const source = parts.find((part) => part.layer === "buildings");
+  expect(source && "cell" in source && source.cell).toBeTruthy();
+  const transfer = hanoiGeometryArrays(source!).map(({ array }) => array.buffer as ArrayBuffer);
+  const received = structuredClone(source!, { transfer });
+  const mesh = restoreHanoiGeometry(received);
+  expect(source!.attributes.position!.array.byteLength).toBe(0);
+  expect(mesh.getAttribute("position").array).toBe(received.attributes.position!.array);
+  expect([...mesh.boundingSphere!.center.toArray(), mesh.boundingSphere!.radius]).toEqual(received.sphere);
+  mesh.dispose();
+});
+
+it("looks ahead outside mount range only in the moving vehicle's corridor", () => {
+  expect(landmarkLookaheadScore(290, 10, 1, 0, 15, 250)).toBeLessThan(Infinity);
+  expect(landmarkLookaheadScore(290, 10, -1, 0, 15, 250)).toBe(Infinity);
+  expect(landmarkLookaheadScore(290, 81, 1, 0, 15, 250)).toBe(Infinity);
+  expect(landmarkLookaheadScore(290, 10, 1, 0, 5, 250)).toBe(Infinity);
+});
+
+it("keeps pooled NPCs visible within the hysteresis band after admission", () => {
+  expect(npcInRange(59 ** 2, false)).toBe(true);
+  expect(npcInRange(65 ** 2, false)).toBe(false);
+  expect(npcInRange(65 ** 2, true)).toBe(true);
+  expect(npcInRange(72 ** 2, true)).toBe(false);
+});

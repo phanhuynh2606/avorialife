@@ -68,9 +68,10 @@ interface NpcModelProps {
   code: string;
   action?: NpcAction;
   actionNonce?: number;
+  isVisible?: () => boolean;
 }
 
-export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0 }: NpcModelProps) {
+export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible }: NpcModelProps) {
   const { scene, animations } = useGLTF(npcModelPath(code));
   const { model, mixer, actions } = useMemo(() => {
     const clone = cloneSkeleton(scene);
@@ -123,6 +124,7 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0 }: Np
   }, [action, actionNonce, actions, mixer]);
 
   useFrame((_, delta) => {
+    if (isVisible && !isVisible()) return;
     const { active, blend } = playback.current;
     if (!active || (blend <= 0 && active !== actions.get(NPC_ACTION.WALK) && active.loop !== THREE.LoopOnce)) return;
     playback.current.blend = Math.max(0, blend - delta);

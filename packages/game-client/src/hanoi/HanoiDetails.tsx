@@ -9,8 +9,7 @@ import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
 import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
 import { planSidewalkLife, SidewalkLife } from "./sidewalk-life";
-import { useFrame } from "@react-three/fiber";
-import { memo, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
@@ -23,6 +22,7 @@ import {
   LANDMARK_SHADOW_R,
 } from "./HanoiLandmarks";
 import { HanoiSigns } from "./HanoiSigns";
+import type { GameBridge } from "../bridge";
 import { ChunkedMesh } from "./ChunkedMesh";
 import * as THREE from "three/webgpu";
 import {
@@ -93,9 +93,36 @@ const ISLAND_TREES = [
 ] as const;
 
 // Gốc cây phải cách mọi nhà ≥ 2,5 m (tán không xuyên mái): toạ độ cây viết tay từ bản đồ cũ có thể rơi vào dãy nhà mới
-const houseRings = HANOI_MAP.buildings.filter((b) => !b.glb && !b.hidden3d).map((b) => b.outline);
-function nearHouse(x: number, z: number, r = 2.5) {
-  for (const ring of houseRings) {
+const HOUSE_CELL_SIZE = 16;
+const HOUSE_CLEARANCE = 2.5;
+function indexHouseRings() {
+  const cells = new Map<string, (typeof HANOI_MAP.buildings[number]["outline"])[]>();
+  for (const { glb, hidden3d, outline } of HANOI_MAP.buildings) {
+    if (glb || hidden3d) continue;
+    const xs = outline.map(({ x }) => x);
+    const zs = outline.map(({ y }) => y);
+    const minX = Math.floor((Math.min(...xs) - HOUSE_CLEARANCE) / HOUSE_CELL_SIZE);
+    const maxX = Math.floor((Math.max(...xs) + HOUSE_CLEARANCE) / HOUSE_CELL_SIZE);
+    const minZ = Math.floor((Math.min(...zs) - HOUSE_CLEARANCE) / HOUSE_CELL_SIZE);
+    const maxZ = Math.floor((Math.max(...zs) + HOUSE_CLEARANCE) / HOUSE_CELL_SIZE);
+    for (let x = minX; x <= maxX; x++) {
+      for (let z = minZ; z <= maxZ; z++) {
+        const key = `${x}:${z}`;
+        const rings = cells.get(key);
+        if (rings) rings.push(outline);
+        else cells.set(key, [outline]);
+      }
+    }
+  }
+  return cells;
+}
+let houseCells: ReturnType<typeof indexHouseRings> | undefined;
+
+function nearHouse(x: number, z: number) {
+  const key = `${Math.floor(x / HOUSE_CELL_SIZE)}:${Math.floor(z / HOUSE_CELL_SIZE)}`;
+  const rings = (houseCells ??= indexHouseRings()).get(key);
+  if (!rings) return false;
+  for (const ring of rings) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i]!,
@@ -104,7 +131,7 @@ function nearHouse(x: number, z: number, r = 2.5) {
       const dx = b.x - a.x,
         dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dy) / (dx * dx + dy * dy || 1)));
-      if (Math.hypot(x - a.x - t * dx, z - a.y - t * dy) < r) return true;
+      if (Math.hypot(x - a.x - t * dx, z - a.y - t * dy) < HOUSE_CLEARANCE) return true;
     }
     if (inside) return true;
   }
@@ -130,7 +157,7 @@ const clearTrees = (list: StreetTreeInstance[]) =>
   );
 
 // Cây Sấu Hà Nội trồng dọc vườn hoa, đảo Ngọc Sơn và 4 sân cổng.
-const STREET_TREES: StreetTreeInstance[] = clearTrees([
+const planStreetTrees = () => clearTrees([
   ...ISLAND_TREES.map<StreetTreeInstance>(([x, z], i) => ({
     position: [x, HANOI_SURFACE.greenery, z],
     scale: 0.9 + (i % 4) * 0.06,
@@ -223,7 +250,7 @@ function mergeTreeGroups(list: readonly { kind: TreeKind; instances: StreetTreeI
   return [...by].map(([kind, instances]) => ({ kind, instances }));
 }
 
-const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = mergeTreeGroups([
+const planDecorTrees = () => mergeTreeGroups([
   { kind: "locvung", instances: toTrees(lakeLocVung(), HANOI_SURFACE.greenery, 0.9, 0.08) },
   // 297 gốc cây thật lọc từ 742 node natural=tree trên OSM quanh Hồ Gươm & Vườn hoa Lý Thái Tổ
   ...OSM_PARK_TREES.map(({ kind, points }) => ({
@@ -312,9 +339,12 @@ const DECOR_TREES: { kind: TreeKind; instances: StreetTreeInstance[] }[] = merge
   },
 ]);
 
-const TREE_GROUPS = [{ kind: "sau" as const, instances: STREET_TREES }, ...DECOR_TREES];
-export const HANOI_BENCH_TREE_OBSTACLES = [
-  ...TREE_GROUPS.flatMap(({ kind, instances }) => instances.map((tree) => treeBenchObstacle(kind, tree))),
+const planTreeGroups = () => [{ kind: "sau" as const, instances: planStreetTrees() }, ...planDecorTrees()];
+let treeGroups: ReturnType<typeof planTreeGroups> | undefined;
+const getTreeGroups = () => (treeGroups ??= planTreeGroups());
+
+const planBenchTreeObstacles = () => [
+  ...getTreeGroups().flatMap(({ kind, instances }) => instances.map((tree) => treeBenchObstacle(kind, tree))),
   ...perimeterWalls(HANOI_MAP.bounds).flatMap(({ center, yaw, length }) => {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     return perimeterTreeInstances(length).map((tree) => {
@@ -323,6 +353,9 @@ export const HANOI_BENCH_TREE_OBSTACLES = [
     });
   }),
 ];
+
+let benchTreeObstacles: ReturnType<typeof planBenchTreeObstacles> | undefined;
+export const hanoiBenchTreeObstacles = () => (benchTreeObstacles ??= planBenchTreeObstacles());
 
 function buildDetails() {
   const parts: THREE.BufferGeometry[] = [];
@@ -559,37 +592,17 @@ function Sign({
 }
 
 function NearbyStreetTrees() {
-  const group = useRef<THREE.Group>(null);
-  const groups = TREE_GROUPS;
-  const [visible, setVisible] = useState<typeof groups>([]);
-  const cameraLocal = useMemo(() => new THREE.Vector3(), []);
-  const lastCamera = useMemo(() => new THREE.Vector3(Infinity, 0, 0), []);
-  useFrame(({ camera }) => {
-    if (!group.current) return;
-    group.current.worldToLocal(camera.getWorldPosition(cameraLocal));
-    if (lastCamera.distanceToSquared(cameraLocal) < 6 ** 2) return;
-    lastCamera.copy(cameraLocal);
-    const next = groups.map(({ kind, instances }, i) => {
-      const nearby = instances.filter(({ position: [x, y, z] }) =>
-        (x - cameraLocal.x) ** 2 + (y - cameraLocal.y) ** 2 + (z - cameraLocal.z) ** 2 < 250 ** 2);
-      const previous = visible[i];
-      // Giữ nguyên buffer của loài cây có cùng danh sách sau khi camera di chuyển.
-      if (previous && previous.instances.length === nearby.length &&
-          nearby.every((tree, index) => tree === previous.instances[index])) return previous;
-      return { kind, instances: nearby };
-    });
-    if (next.some((group, i) => group !== visible[i])) setVisible(next);
-  });
   return (
-    <group ref={group} name="trees" userData={{ hanoiLayer: "trees" }}>
-      {visible.map(({ kind, instances }, i) =>
-        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} capacity={groups[i]!.instances.length} />,
+    <group name="trees" userData={{ hanoiLayer: "trees" }}>
+      {getTreeGroups().map(({ kind, instances }, i) =>
+        instances.length > 0 && <StreetTrees key={i} kind={kind} instances={instances} maxDistance={250} />,
       )}
     </group>
   );
 }
 
 export const HanoiDetails = memo(function HanoiDetails({
+  bridge,
   nearbyGate,
   night = 0,
   lampLights,
@@ -598,6 +611,7 @@ export const HanoiDetails = memo(function HanoiDetails({
   streamLandmarks,
   onLandmarkModelsReady,
 }: {
+  bridge?: GameBridge;
   lampLights?: number;
   landmarkRange?: number;
   landmarkShadow?: number;
@@ -637,8 +651,9 @@ export const HanoiDetails = memo(function HanoiDetails({
       <group name="street life" userData={{ hanoiLayer: "street life" }}>
         <HanoiStreetLife night={night} lampLights={lampLights} />
       </group>
-      <HanoiPropsLayer trees={HANOI_BENCH_TREE_OBSTACLES} sidewalk={sidewalk} />
+      <HanoiPropsLayer trees={hanoiBenchTreeObstacles()} sidewalk={sidewalk} />
       <HanoiLandmarks
+        bridge={bridge}
         night={night}
         mountRange={landmarkRange}
         shadowRange={landmarkShadow}

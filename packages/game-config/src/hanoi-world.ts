@@ -52,7 +52,14 @@ export const SPAWN_POINT = {
   ...toHanoiWorld(gateSpawn(HANOI_GATES[0])),
   zoneId: "z1_xom_cho" as const,
 };
-export const HANOI_WALK = createHanoiMapWalk(HANOI_MAP);
+let walk: ReturnType<typeof createHanoiMapWalk> | undefined;
+const getWalk = () => (walk ??= createHanoiMapWalk(HANOI_MAP));
+export const HANOI_WALK: ReturnType<typeof createHanoiMapWalk> = {
+  walkable: (...args) => getWalk().walkable(...args),
+  clear: (...args) => getWalk().clear(...args),
+  route: (...args) => getWalk().route(...args),
+  sweepVehicle: (...args) => getWalk().sweepVehicle(...args),
+};
 export function zoneAt(p: Point): ZoneId | null {
   if (
     !Number.isFinite(p.x) ||
@@ -90,12 +97,20 @@ export function sweepHanoiVehicle(from: VehiclePose, to: VehiclePose, code: Vehi
   );
   return { pose: { ...toHanoiWorld(result.pose), yaw: result.pose.yaw }, hit: result.hit };
 }
-export const HANOI_ROAD_GRAPH = buildRoadGraph(HANOI_MAP.roads, HANOI_WALK.clear);
-const alleyClear = hanoiAlleyClearance(HANOI_MAP.roads);
+let roadGraph: ReturnType<typeof buildRoadGraph> | undefined;
+const getRoadGraph = () => (roadGraph ??= buildRoadGraph(HANOI_MAP.roads, getWalk().clear));
+export const HANOI_ROAD_GRAPH: ReturnType<typeof buildRoadGraph> = {
+  get nodes() { return getRoadGraph().nodes; },
+  get adj() { return getRoadGraph().adj; },
+  nearest: (...args) => getRoadGraph().nearest(...args),
+  route: (...args) => getRoadGraph().route(...args),
+};
+let alleyClearance: ReturnType<typeof hanoiAlleyClearance> | undefined;
 
 /** Chỉ đường bám tim phố: ra phố gần nhất, đi theo đồ thị đường, rồi vào đích; đoạn nào bị chắn thì đi vòng bằng lưới. */
 function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
   if (driving) {
+    const alleyClear = (alleyClearance ??= hanoiAlleyClearance(HANOI_MAP.roads));
     const clear = (a: Point, b: Point) => alleyClear(a, b) && HANOI_WALK.clear(a, b);
     if (!alleyClear(from, from) || !alleyClear(to, to)) return [];
     const route = HANOI_ROAD_GRAPH.route(from, to, clear, true);
