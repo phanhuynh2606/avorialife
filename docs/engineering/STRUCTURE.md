@@ -172,6 +172,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `.agents/skills/`: quy trình lặp lại (migration, endpoint, realtime, game client, nhân vật…). Đọc skill phù hợp trước khi làm.
 - `docs/`: `STATUS.md`, `engineering/` (tài liệu này), `runbooks/` (hướng dẫn deploy/vận hành), `superpowers/plans/` (kế hoạch), `handoff/`, `references/`.
 - `infra/`: `compose/` (`docker-compose.yml` cho local dev, `docker-compose.prod.yml` cho Dokploy/VPS), `docker/` (`backend.Dockerfile` dùng chung `api`, `realtime`, `worker`).
+- Theo dõi lỗi (Sentry, chỉ bật khi có DSN): `apps/{api,realtime,worker}/src/sentry.ts` import đầu tiên ở entry, đọc `SENTRY_DSN` (project `avoria-server`, nhãn `service`); `console.error` tự gửi lên. API thêm `common/filters/sentry-exception.filter.ts` cho lỗi 500. Web: `components/ErrorReporting.tsx` đọc `NEXT_PUBLIC_SENTRY_DSN` (project `avoria-web`). Không gửi body, cookie, header.
 - `.github/workflows/`: `ci.yml` kiểm chất lượng; `deploy-backend.yml` build & push Docker image backend lên GHCR.
 
 ## 3. Muốn làm X thì đặt ở đâu

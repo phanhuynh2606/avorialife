@@ -12,3 +12,7 @@ export const ADMIN_LOGIN_MAX_FAILS = 5;
 export const ADMIN_LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
 // Ngưỡng cao theo riêng email (cửa sổ 1 giờ): đổi IP liên tục cũng không đoán mật khẩu vô hạn
 export const ADMIN_LOGIN_EMAIL_MAX_FAILS = 50;
+// Người chơi: khóa theo email + IP (15 phút) và riêng email (1 giờ) để chặn dò mật khẩu
+export const PLAYER_LOGIN_MAX_FAILS = 10;
+export const PLAYER_LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
+export const PLAYER_LOGIN_EMAIL_MAX_FAILS = 50;

@@ -106,6 +106,7 @@ interface SocketData {
   accountId: string;
   playerId: string;
   username: string;
+  sid?: string;
   guildTag?: string | null;
   guildBadge?: string | null;
   // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
@@ -193,6 +194,8 @@ export function createRealtimeServer(
     guilds?: { load(playerIds: string[]): Promise<Map<string, { tag: string; badge: string | null }>> };
     presenceRefreshMs?: number;
     banReconcileMs?: number;
+    /** Mã phiên đăng nhập hiện hành (API ghi); token mang mã cũ = máy đã bị máy khác thay. */
+    sessionOf?(accountId: string): Promise<string | null>;
   },
 ) {
   const banReconcileMs = opts.banReconcileMs ?? BAN_RECONCILE_MS;
@@ -457,16 +460,15 @@ export function createRealtimeServer(
       socket.handshake.auth?.["token"] ||
       (header?.startsWith("Bearer ") ? header.slice(7) : null);
     if (!token) return next(new Error("Authentication token required"));
-    let payload: { sub: string; playerId: string; username: string };
+    let payload: { sub: string; playerId: string; username: string; sid?: string };
     try {
-      payload = jwt.verify(token, opts.jwtSecret) as {
-        sub: string;
-        playerId: string;
-        username: string;
-      };
+      payload = jwt.verify(token, opts.jwtSecret) as typeof payload;
     } catch {
       return next(new Error("Invalid or expired token"));
     }
+    // Máy cũ còn token chưa hết hạn không được nối lại để đá máy mới
+    const sid = payload.sid && (await opts.sessionOf?.(payload.sub).catch(() => null));
+    if (sid && sid !== payload.sid) return next(new Error("SESSION_REPLACED"));
 
     // Fail-closed: kiểm tra trạng thái tài khoản từ DB ngay lúc handshake (R2)
     try {
@@ -479,6 +481,7 @@ export function createRealtimeServer(
     }
 
     socket.data = {
+      sid: payload.sid,
       accountId: payload.sub,
       playerId: payload.playerId,
       username: payload.username,
@@ -499,7 +502,8 @@ export function createRealtimeServer(
     const { playerId } = socket.data;
     const old = online.get(playerId);
     if (old) {
-      fail(old, "SESSION_REPLACED", "Tài khoản vừa đăng nhập ở nơi khác");
+      // Cùng mã phiên = tab khác cùng trình duyệt (use-single-tab đã khóa tab cũ): chỉ ngắt, không đăng xuất
+      if (old.data.sid !== socket.data.sid) fail(old, "SESSION_REPLACED", "Tài khoản vừa đăng nhập ở nơi khác");
       old.disconnect(true);
     }
     online.set(playerId, socket);

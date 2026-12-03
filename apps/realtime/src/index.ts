@@ -1,3 +1,4 @@
+import "./sentry";
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
@@ -69,6 +70,7 @@ void minigameWallet
   .catch((e) => console.error("[Avoria Realtime] Hoàn cược thất bại", e));
 
 const rt = createRealtimeServer(server, {
+  sessionOf: (accountId) => redis.get(`auth:sid:${accountId}`),
   onZoneJoin: (playerId) => insertAnalyticsEvent(db, {
     playerId,
     eventName: ANALYTICS_EVENT.ZONE_JOIN,

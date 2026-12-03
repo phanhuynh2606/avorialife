@@ -3,6 +3,7 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { AuthController } from "../src/modules/auth/auth.controller";
+import { PLAYER_LOGIN_MAX_FAILS } from "../src/common/constants";
 
 // Giả lập 1 tài khoản: mật khẩu đúng là "dung-mat-khau"
 const accounts: Record<string, { status: string }> = {
@@ -41,9 +42,14 @@ const prisma = {
 } as any;
 const hasher = { compare: async (p: string) => p === "dung-mat-khau" } as any;
 const validateRefreshToken = vi.fn();
+const counters = new Map<string, number>();
 const redis = {
   storeRefreshToken: async () => {},
   validateRefreshToken,
+  incr: async (k: string) => counters.set(k, (counters.get(k) ?? 0) + 1).get(k)!,
+  del: async (k: string) => void counters.delete(k),
+  get: async () => null,
+  set: async () => true,
 } as any;
 const assertLoginAllowed = vi
   .fn<() => Promise<void>>()
@@ -86,6 +92,13 @@ describe("Đăng nhập & tên nhân vật", () => {
     await expect(
       auth.login({ email: "tam@x.vn", password: "dung-mat-khau" }),
     ).rejects.toThrow(/tạm khóa/);
+  });
+
+  it("sai mật khẩu quá ngưỡng thì 429, kể cả lần sau nhập đúng; IP khác vẫn đăng nhập được", async () => {
+    for (let i = 0; i < PLAYER_LOGIN_MAX_FAILS; i++)
+      await expect(auth.login({ email: "do@x.vn", password: "sai" }, "1.1.1.1")).rejects.toMatchObject({ status: 401 });
+    await expect(auth.login({ email: "do@x.vn", password: "dung-mat-khau" }, "1.1.1.1")).rejects.toMatchObject({ status: 429 });
+    await expect(auth.login({ email: "do@x.vn", password: "sai" }, "2.2.2.2")).rejects.toMatchObject({ status: 401 });
   });
 
   it("kiểm tra tên nhân vật: sai luật nêu lý do, trùng không phân biệt hoa thường, còn trống thì available", async () => {

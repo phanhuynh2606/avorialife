@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
 import { EmbeddedBrowserBanner } from "../../components/public-site/EmbeddedBrowserBanner";
 import { ApiError, login } from "../../lib/api";
@@ -35,6 +35,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReturnType<typeof explain> | null>(null);
+  // Bị máy khác đăng nhập đè (api.ts chuyển về đây kèm ?replaced=1)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("replaced"))
+      setError({
+        text: "Tài khoản vừa đăng nhập ở máy khác.",
+        fix: "Mỗi tài khoản chỉ chơi trên 1 máy. Đăng nhập lại ở đây thì máy kia sẽ thoát.",
+      });
+  }, []);
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();

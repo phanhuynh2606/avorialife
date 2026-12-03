@@ -102,6 +102,8 @@ JWT_SECRET=<secret-1>
 JWT_EXPIRES_IN=1h
 JWT_REFRESH_SECRET=<secret-2>
 ADMIN_JWT_SECRET=<secret-3>
+# Sentry (OPS-01): DSN project avoria-server, dùng chung cho api/realtime/worker
+SENTRY_DSN=<DSN avoria-server>
 
 # Tối ưu cho 2 vCPU (mặc định là 2, giảm xuống 1 để không giành CPU với Socket.IO)
 MINIGAME_BOT_THREADS=1
@@ -112,6 +114,7 @@ MINIGAME_BOT_THREADS=1
 **Project 1 — `apps/web`:**
 - `NEXT_PUBLIC_API_URL=https://api.tenmien.com`
 - `NEXT_PUBLIC_REALTIME_URL=https://ws.tenmien.com`
+- `NEXT_PUBLIC_SENTRY_DSN=<DSN project avoria-web>` (Sentry → Settings → Projects → avoria-web → Client Keys)
 
 **Project 2 — `apps/admin`:**
 - `NEXT_PUBLIC_ADMIN_API_URL=https://api.tenmien.com/admin`

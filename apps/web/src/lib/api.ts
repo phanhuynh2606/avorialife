@@ -17,6 +17,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Máy khác vừa đăng nhập tài khoản này: bỏ phiên, về trang đăng nhập kèm lời báo. */
+export function leaveReplacedSession() {
+  accessToken = null;
+  if (typeof window !== "undefined") window.location.replace("/login?replaced=1");
+}
+
 async function send(path: string, init: RequestInit = {}, onDate?: (date: string | null) => void) {
   let res: Response;
   try {
@@ -38,6 +44,7 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
   onDate?.(res.headers.get("X-Server-Time") ?? res.headers.get("Date"));
   const body = await res.json().catch(() => null);
   if (!res.ok) {
+    if (body?.code === "SESSION_REPLACED") leaveReplacedSession();
     const msg = body?.message;
     throw new ApiError(
       (Array.isArray(msg) ? msg[0] : msg) ||

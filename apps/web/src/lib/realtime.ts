@@ -81,6 +81,12 @@ export function createRealtimeClient(
 
   socket.on("connect_error", async (err) => {
     const msg = err?.message ?? "";
+    if (msg === "SESSION_REPLACED") {
+      wantJoin = false;
+      handlers.onReconnecting(false);
+      handlers.onReplaced("Tài khoản vừa đăng nhập ở máy khác");
+      return;
+    }
     if (/banned/i.test(msg)) {
       wantJoin = false;
       handlers.onReconnecting(false);

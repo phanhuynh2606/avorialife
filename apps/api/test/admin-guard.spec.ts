@@ -101,4 +101,19 @@ describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
     await redis.set("banned:acc1", "1", 900);
     await expect(s.validate(payload)).rejects.toThrow(/khóa/);
   });
+
+  it("máy khác đăng nhập (mã phiên mới) thì token máy cũ bị từ chối, token máy mới vẫn qua", async () => {
+    const { JwtStrategy, sessionKey } =
+      await import("../src/modules/auth/strategies/jwt.strategy");
+    const redis = fakeRedis();
+    const s = new JwtStrategy(redis as any);
+    const oldDevice = { sub: "acc2", playerId: "p2", username: "u", sid: "A" };
+    await redis.set(sessionKey("acc2"), "A", 900);
+    expect(await s.validate(oldDevice)).toEqual(oldDevice);
+    await redis.set(sessionKey("acc2"), "B", 900);
+    await expect(s.validate(oldDevice)).rejects.toMatchObject({
+      response: { code: "SESSION_REPLACED" },
+    });
+    expect(await s.validate({ ...oldDevice, sid: "B" })).toBeTruthy();
+  });
 });

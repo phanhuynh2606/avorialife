@@ -1,3 +1,4 @@
+import "./sentry";
 import { Worker, Job } from "bullmq";
 import { getDatabaseClient } from "@avoria/database";
 import { createEventCloseWorker, registerEventScheduler } from "./event-close.worker";

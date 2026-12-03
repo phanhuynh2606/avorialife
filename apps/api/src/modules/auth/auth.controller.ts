@@ -11,6 +11,7 @@ import {
   HttpStatus,
   UseGuards,
   UnauthorizedException,
+  Ip,
 } from "@nestjs/common";
 import type { CookieOptions, Request, Response } from "express";
 import {
@@ -67,8 +68,9 @@ export class AuthController {
   public async login(
     @Body() body: LoginRequest,
     @Res({ passthrough: true }) res: Response,
+    @Ip() ip: string,
   ) {
-    return withCookie(res, await this.authService.login(body));
+    return withCookie(res, await this.authService.login(body, ip));
   }
 
   @Post(ApiRoutes.AUTH.REFRESH)

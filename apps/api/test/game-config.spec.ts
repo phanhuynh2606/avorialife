@@ -317,4 +317,10 @@ describe("cache config Shipper từ API cũ", () => {
     expect(data.routeMeters).toEqual({ min: 300, max: 1500 });
     expect(data.rules.AGRI.pickupPois).toEqual([]);
   });
+  it("mọi domain: bản Redis thiếu trường mới (care.plotExpand) được điền mặc định", async () => {
+    const { service, redis } = await setup();
+    const { plotExpand: _p, ...old } = DEFAULT_GAMEPLAY_CONFIG.care;
+    await redis.set("config:published:care", JSON.stringify({ version: 1, data: old }), 300, true);
+    expect((await service.get("care")).data.plotExpand).toEqual(DEFAULT_GAMEPLAY_CONFIG.care.plotExpand);
+  });
 });

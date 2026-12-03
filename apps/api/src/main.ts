@@ -1,10 +1,12 @@
+import "./sentry";
 import "reflect-metadata";
 import cookieParser from "cookie-parser";
-import { json } from "express";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { LedgerExceptionFilter } from "./common/filters/ledger-exception.filter";
 import { DomainExceptionFilter } from "./common/filters/domain-exception.filter";
+import { SentryExceptionFilter } from "./common/filters/sentry-exception.filter";
+import { configureRequestBody } from "./common/request-body";
 import { ResponseInterceptor } from "./common/response.interceptor";
 
 // Thiếu secret thì code rơi về chuỗi "dev-insecure-..." công khai: chặn ngay khi chạy production
@@ -31,9 +33,10 @@ async function bootstrap() {
     credentials: true,
     exposedHeaders: ["X-Server-Time"],
   });
+  // API chạy sau Traefik (Dokploy): lấy IP thật từ X-Forwarded-For để khóa đăng nhập sai theo IP
+  app.getHttpAdapter().getInstance().set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
   app.use(cookieParser());
-  // Chỉ route Góp ý được gửi ảnh (base64) tới 5 MB; chạy trước parser mặc định 100 KB của Nest nên các route khác giữ nguyên
-  app.use("/v1/feedback", json({ limit: "5mb" }));
+  configureRequestBody(app);
   // Cả response lỗi cũng mang giờ server để client hiệu chỉnh đồng hồ đếm ngược
   app.use(
     (
@@ -45,7 +48,9 @@ async function bootstrap() {
       next();
     },
   );
+  // Filter bắt mọi lỗi phải khai báo trước để 2 filter riêng phía sau được ưu tiên
   app.useGlobalFilters(
+    new SentryExceptionFilter(app.getHttpAdapter()),
     new LedgerExceptionFilter(),
     new DomainExceptionFilter(),
   );

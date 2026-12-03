@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, RealtimePlayerState, TableView } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
+import { leaveReplacedSession } from "../lib/api";
 import { setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
 
@@ -227,11 +228,8 @@ export function useCity(input: Input) {
       onPlayerEmote: (ev) => {
         bridge.send({ type: "playEmote", playerId: isSelf(ev.playerId) ? "self" : ev.playerId, code: ev.code, durationMs: 3000 });
       },
-      // đăng nhập ở tab/máy khác: về vườn, không gọi leaveZone vì server đã đá
-      onReplaced: (msg) => {
-        backToFarm();
-        cb.current.onToast(msg);
-      },
+      // Đăng nhập ở máy khác: phiên này hết, về trang đăng nhập (tab khác cùng máy đã có use-single-tab chặn)
+      onReplaced: () => leaveReplacedSession(),
       onReconnecting: setCityReconnecting,
       onError: (msg, fatal) => {
         if (placeRef.current === "toCity") setCityErr(msg);

@@ -89,6 +89,7 @@ const marriages = new Map<string, RealtimeMarriage>();
 beforeAll(async () => {
   server = http.createServer();
   rtHandle = createRealtimeServer(server, {
+    sessionOf: async (accountId) => (accountId === "a-px" ? "NEW" : null),
     jwtSecret: SECRET,
     origins: ["*"],
     presence,
@@ -129,8 +130,8 @@ afterAll(() => {
 });
 
 const jobDays = new Map<string, { shifts: number; xu: number; tickets: number }>();
-const token = (playerId: string) =>
-  jwt.sign({ sub: `a-${playerId}`, playerId, username: playerId }, SECRET);
+const token = (playerId: string, sid?: string) =>
+  jwt.sign({ sub: `a-${playerId}`, playerId, username: playerId, sid }, SECRET);
 const client = (auth: object) => {
   const s = connect(url, { auth, transports: ["websocket"], forceNew: true });
   sockets.push(s);
@@ -310,16 +311,35 @@ describe("Zone Gateway (task 21)", () => {
   });
 
   it("đăng nhập trùng: kết nối cũ bị đá, presence vẫn còn cho kết nối mới", async () => {
-    const first = client({ token: token("pd") });
+    const first = client({ token: token("pd", "A") });
     await once(first, "connect");
     const kicked = once(first, RealtimeEvents.COMMAND_ERROR);
     const closed = once(first, "disconnect");
-    const second = client({ token: token("pd") });
+    const second = client({ token: token("pd", "B") });
     await once(second, "connect");
     expect((await kicked).code).toBe("SESSION_REPLACED");
     await closed;
     await sleep(50);
     expect(store.has(presenceKey("pd"))).toBe(true);
+  });
+
+  it("máy cũ mang mã phiên cũ không nối lại được (không đá được máy mới)", async () => {
+    const old = client({ token: token("px", "OLD") });
+    const err = await once(old, "connect_error");
+    expect(err.message).toBe("SESSION_REPLACED");
+    old.close();
+  });
+
+  it("tab mới cùng mã phiên: tab cũ chỉ bị ngắt, không nhận SESSION_REPLACED", async () => {
+    const first = client({ token: token("pt", "S") });
+    await once(first, "connect");
+    const errors: string[] = [];
+    first.on(RealtimeEvents.COMMAND_ERROR, (e: { code: string }) => errors.push(e.code));
+    const closed = once(first, "disconnect");
+    const second = client({ token: token("pt", "S") });
+    await once(second, "connect");
+    await closed;
+    expect(errors).not.toContain("SESSION_REPLACED");
   });
 });
 

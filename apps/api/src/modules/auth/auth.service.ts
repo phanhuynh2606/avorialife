@@ -1,4 +1,6 @@
 import {
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -17,9 +19,13 @@ import {
 import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-onboarding.repository";
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
 import { RedisTokenService } from "./services/redis-token.service";
-import { JwtPayload } from "./strategies/jwt.strategy";
+import { randomUUID } from "node:crypto";
+import { JwtPayload, sessionKey, sessionReplaced } from "./strategies/jwt.strategy";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  PLAYER_LOGIN_EMAIL_MAX_FAILS,
+  PLAYER_LOGIN_FAIL_WINDOW_SECONDS,
+  PLAYER_LOGIN_MAX_FAILS,
   REFRESH_TOKEN_TTL_SECONDS,
 } from "../../common/constants";
 import { recordEvent } from "../analytics/record-event";
@@ -91,10 +97,22 @@ export class AuthService {
   /**
    * Đăng nhập người chơi và cấp cặp Dual-Token.
    */
-  public async login(dto: LoginRequest) {
+  public async login(dto: LoginRequest, ip = "") {
     await this.opsStatus.assertLoginAllowed();
+    const mail = dto.email.toLowerCase().trim();
+    // Tăng đếm trước rồi so (gửi song song không lọt); đăng nhập đúng thì xóa đếm theo IP
+    const failKey = `auth:login:fail:${mail}:${ip}`;
+    const [byIp, byEmail] = await Promise.all([
+      this.redisTokenService.incr(failKey, PLAYER_LOGIN_FAIL_WINDOW_SECONDS),
+      this.redisTokenService.incr(`auth:login:email:${mail}`, PLAYER_LOGIN_FAIL_WINDOW_SECONDS * 4),
+    ]);
+    if (byIp > PLAYER_LOGIN_MAX_FAILS || byEmail > PLAYER_LOGIN_EMAIL_MAX_FAILS)
+      throw new HttpException(
+        "Đăng nhập sai quá nhiều lần, thử lại sau ít phút",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     const account = await this.prisma.account.findUnique({
-      where: { email: dto.email.toLowerCase().trim() },
+      where: { email: mail },
       include: {
         player: {
           include: {
@@ -116,6 +134,7 @@ export class AuthService {
     if (!isMatch) {
       throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
     }
+    await this.redisTokenService.del(failKey);
 
     // Chỉ báo bị khóa sau khi đúng mật khẩu: người lạ không dò được trạng thái tài khoản của người khác
     if (account.status !== "ACTIVE") {
@@ -202,6 +221,9 @@ export class AuthService {
     );
 
     if (!isValid) {
+      // Cookie cũ vì máy khác đã đăng nhập: báo rõ để web hiện màn "đăng nhập ở máy khác"
+      const sid = await this.redisTokenService.get(sessionKey(decoded.sub));
+      if (decoded.sid && sid && sid !== decoded.sid) throw sessionReplaced();
       throw new UnauthorizedException(
         "Refresh token không hợp lệ hoặc đã bị thu hồi",
       );
@@ -220,7 +242,8 @@ export class AuthService {
       );
     }
 
-    return this.generateTokens(decoded.sub, decoded.playerId, decoded.username);
+    // Giữ mã phiên: gia hạn token không đá các tab khác của cùng máy
+    return this.generateTokens(decoded.sub, decoded.playerId, decoded.username, decoded.sid);
   }
 
   /**
@@ -234,8 +257,9 @@ export class AuthService {
     accountId: string,
     playerId: string,
     username: string,
+    sid: string = randomUUID(),
   ): Promise<TokenPair> {
-    const payload: JwtPayload = { sub: accountId, playerId, username };
+    const payload: JwtPayload = { sub: accountId, playerId, username, sid };
 
     const accessSecret =
       process.env.JWT_ACCESS_SECRET ||
@@ -256,12 +280,11 @@ export class AuthService {
       expiresIn: REFRESH_TOKEN_TTL_SECONDS,
     });
 
-    // Lưu phiên vào Redis
-    await this.redisTokenService.storeRefreshToken(
-      accountId,
-      refreshToken,
-      REFRESH_TOKEN_TTL_SECONDS,
-    );
+    // Lưu phiên vào Redis; đăng nhập mới ghi đè mã phiên nên máy trước bị đăng xuất
+    await Promise.all([
+      this.redisTokenService.storeRefreshToken(accountId, refreshToken, REFRESH_TOKEN_TTL_SECONDS),
+      this.redisTokenService.set(sessionKey(accountId), sid, REFRESH_TOKEN_TTL_SECONDS),
+    ]);
 
     recordEvent(this.prisma, playerId, {
       name: ANALYTICS_EVENT.SESSION_START,

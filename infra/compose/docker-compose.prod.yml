@@ -59,6 +59,7 @@ services:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      SENTRY_DSN: ${SENTRY_DSN:-}
       NODE_OPTIONS: "--max-old-space-size=384"
       API_PORT: 4000
       DATABASE_URL: ${DATABASE_URL}
@@ -95,6 +96,7 @@ services:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      SENTRY_DSN: ${SENTRY_DSN:-}
       NODE_OPTIONS: "--max-old-space-size=384"
       REALTIME_PORT: 4001
       MINIGAME_BOT_THREADS: ${MINIGAME_BOT_THREADS:-1}
@@ -127,6 +129,7 @@ services:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      SENTRY_DSN: ${SENTRY_DSN:-}
       NODE_OPTIONS: "--max-old-space-size=192"
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

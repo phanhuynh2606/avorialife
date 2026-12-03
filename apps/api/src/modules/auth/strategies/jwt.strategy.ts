@@ -9,7 +9,13 @@ export interface JwtPayload {
   sub: string; // accountId
   playerId: string;
   username: string;
+  /** Mã phiên đăng nhập: máy đăng nhập sau thay mã, token của máy trước hết hiệu lực. */
+  sid?: string;
 }
+
+export const sessionKey = (accountId: string) => `auth:sid:${accountId}`;
+export const sessionReplaced = () =>
+  new UnauthorizedException({ code: "SESSION_REPLACED", message: "Tài khoản vừa đăng nhập ở máy khác" });
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
@@ -32,9 +38,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     if (!payload.sub || !payload.playerId) {
       throw new UnauthorizedException("Invalid token payload");
     }
-    // Admin vừa ban: access token cũ (còn tới 15 phút) bị chặn ngay
-    if (await this.redis?.get(`banned:${payload.sub}`))
-      throw new UnauthorizedException("Tài khoản đã bị khóa");
+    // Admin vừa ban hoặc máy khác vừa đăng nhập: access token cũ (còn tới 15 phút) bị chặn ngay
+    const [banned, sid] = await Promise.all([
+      this.redis?.get(`banned:${payload.sub}`),
+      payload.sid ? this.redis?.get(sessionKey(payload.sub)) : null,
+    ]);
+    if (banned) throw new UnauthorizedException("Tài khoản đã bị khóa");
+    if (sid && sid !== payload.sid) throw sessionReplaced();
     await this.touchActive(payload.playerId);
     return payload;
   }

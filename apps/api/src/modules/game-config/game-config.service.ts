@@ -16,6 +16,7 @@ import {
   findQuestProblems,
   findUnknownIngredients,
   parseConfigPayload,
+  parseStoredConfigPayload,
 } from "@avoria/game-config";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 
@@ -28,6 +29,7 @@ const publishedKey = (domain: ConfigDomain) => `config:published:${domain}`;
 export class GameConfigService implements ConfigReader, OnModuleInit {
   // Bản đã publish không bao giờ sửa nên cache theo version trong process là an toàn
   private readonly byVersion = new Map<string, VersionedConfig<ConfigDomain>>();
+  private readonly parsedCache = new Map<ConfigDomain, { raw: string; value: VersionedConfig<ConfigDomain> }>();
   // Version có hiệu lực tại một mốc đã qua không đổi được nữa (publish mới luôn có published_at > mốc)
   private readonly versionAt = new Map<string, number>();
 
@@ -277,7 +279,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
         tx,
         { version: created.version, data },
         previous
-          ? { version: previous.version, data: parseConfigPayload(domain, previous.payload) }
+          ? { version: previous.version, data: parseStoredConfigPayload(domain, previous.payload) }
           : null,
       );
       return created;
@@ -297,16 +299,14 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       ? await this.redis.get(publishedKey(domain))
       : null;
     if (cached) {
+      // Bản Redis có thể do API cũ ghi (thiếu trường mới thêm): luôn parse lại để điền mặc định,
+      // nhớ theo chuỗi gốc nên mỗi bản publish chỉ parse 1 lần mỗi process
+      const memo = this.parsedCache.get(domain);
+      if (memo?.raw === cached) return memo.value;
       const result = JSON.parse(cached) as VersionedConfig<ConfigDomain>;
-      // Bản Redis do API cũ ghi trước khi thêm Đuổi Chuột Đồng chưa có mặc định này.
-      if (domain === "minigame" && !("mole" in result.data)) {
-        return { ...result, data: parseConfigPayload("minigame", result.data) };
-      }
-      // Bản Redis do API cũ ghi trước khi Shipper sinh tuyến động: parse lại để điền mặc định routeMeters/pickupPois/baseXu
-      if (domain === "shipper" && !("routeMeters" in result.data)) {
-        return { ...result, data: parseConfigPayload("shipper", result.data) };
-      }
-      return result;
+      const value = { ...result, data: parseStoredConfigPayload(domain, result.data) };
+      this.parsedCache.set(domain, { raw: cached, value });
+      return value;
     }
 
     const row = await this.prisma.configVersion.findFirst({
@@ -317,7 +317,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
     }
     const result = {
       version: row.version,
-      data: parseConfigPayload(domain, row.payload),
+      data: parseStoredConfigPayload(domain, row.payload),
     };
     await this.redis?.set(
       publishedKey(domain),
@@ -336,7 +336,7 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       where: { domain_version: { domain, version } },
     });
     if (!row) throw new Error(`Không có config ${domain} version ${version}`);
-    const result = { version, data: parseConfigPayload(domain, row.payload) };
+    const result = { version, data: parseStoredConfigPayload(domain, row.payload) };
     this.byVersion.set(key, result);
     return result;
   }
