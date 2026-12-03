@@ -52,6 +52,10 @@ export type GameCommand =
   | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
   | { type: "setCamera"; speed: number; invertY: boolean }
+  // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
+  | { type: "drivePad"; throttle: number; turn: number }
+  // Nút còi trên cụm lái cảm ứng (giống phím H)
+  | { type: "honk" }
   // Tân thủ: mũi tên + vòng sáng chỉ ô đất hoặc NPC cần tới; không truyền gì = tắt
   | { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" }
   // HUD báo vừa thao tác (gieo/tưới/thu/hái…): nhân vật diễn động tác 1 lần rồi về đứng yên
@@ -142,7 +146,13 @@ export interface RemotePlayerView {
 }
 
 /** Sự kiện cảnh 3D báo lên HUD. */
+/** Vật thể vườn bấm được ngoài ô đất/chuồng: nhà chính, rương Nhà kho, bếp lò, bảng Nhật ký vườn. */
+export type FarmProp = "home" | "chest" | "kitchen" | "farmLog";
+
 export type GameEvent =
+  // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
+  | { type: "notice"; message: string }
+  | { type: "horn" }
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen
   | { type: "sceneLoading"; active: boolean; label?: string; description?: string; progress?: number }
@@ -175,6 +185,7 @@ export type GameEvent =
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
   | { type: "openBarn"; barn: BarnType }
   | { type: "openKennel" }
+  | { type: "openFarmProp"; prop: FarmProp }
   // Bấm vào Lán xe ngoài ngõ vườn: HUD mở bảng Tủ xe / đổi xe
   | { type: "openGarage" }
   // Bấm vào giếng góc sân / nhà tắm: HUD gọi tắm (POST v1/characters/me/wash); nhà tắm thêm Tâm trạng

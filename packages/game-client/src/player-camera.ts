@@ -37,6 +37,9 @@ const RIDE_VIEWS = [
     eyeZ: 0.11,
   },
 ] as const;
+/** Màn hình dọc (điện thoại cầm đứng): góc ngang hẹp nên mở FOV dọc và lùi camera xe để vẫn thấy hai bên đường. */
+const PORTRAIT = { fovAdd: 16, rideDist: 1.2 };
+
 export const CAM = {
   height: CAM_H,
   distance: 5.5,
@@ -124,7 +127,8 @@ export function updatePlayerCamera({
     ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
     : CAM.height;
   const persp = camera as THREE.PerspectiveCamera;
-  const wantFov = ride ? v3.fov + (v1.fov - v3.fov) * u : 40;
+  const portrait = persp.aspect < 1;
+  const wantFov = (ride ? v3.fov + (v1.fov - v3.fov) * u : 40) + (portrait ? PORTRAIT.fovAdd : 0);
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||
@@ -186,7 +190,7 @@ export function updatePlayerCamera({
     );
     // điểm nhìn đã dời ra trước đầu xe `ahead3` m: lùi camera thêm đúng bấy nhiêu khi ở góc nhìn thứ 3
     const dist3 = v3.dist + (activeVehicle === "car" ? v3.carDist : 0) + ahead3;
-    const wantDist = dist3 * (1 - u) + v1.dist * u;
+    const wantDist = dist3 * (portrait ? PORTRAIT.rideDist : 1) * (1 - u) + v1.dist * u;
     if (Math.abs(controls.distance - wantDist) > 0.02) {
       controls.dollyTo(
         controls.distance +

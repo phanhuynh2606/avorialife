@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
+import { playSfx } from "@avoria/game-client/audio";
 import {
   applyVehiclesConfig,
   PETS_CONFIG,
@@ -54,6 +55,7 @@ export function usePlayProfile() {
   const [houseLevel, setHouseLevel] = useState<1 | 2 | 3>(1);
   const serverInCityRef = useRef(false);
   const profileLoaded = useRef(false);
+  const previousGold = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +108,14 @@ export function usePlayProfile() {
       };
     });
   }, []);
+
+  const gold = profile?.gold ?? null;
+  useEffect(() => {
+    // Dùng số dư đã hiển thị làm mốc để lần tải đầu và polling trùng không kêu.
+    const previous = previousGold.current;
+    previousGold.current = gold;
+    if (gold !== null && previous !== null && BigInt(gold) > BigInt(previous)) playSfx("coin");
+  }, [gold]);
 
   useEffect(() => {
     api<{ config: { vehicles?: Record<string, VehicleDef> } }>("v1/config")

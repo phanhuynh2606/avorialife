@@ -130,6 +130,7 @@ export class ShipperService {
               vip: priced(goods.vip),
             },
             rank === SHIPPER_RANK.VIP,
+            player.level,
           );
           const boardExpiresAt = new Date(
             now.getTime() + cfg.boardRefreshSeconds * 1000,
@@ -283,12 +284,22 @@ export class ShipperService {
               where: { id: orderId },
               data: { status: CANCELLED },
             });
+            // Đơn dính lịch bảo trì (người chơi không chạy được) thì hủy không bị chờ phạt
+            const maintenance =
+              cfg.maintenanceNoPenalty &&
+              (await tx.maintenanceWindow.count({
+                where: {
+                  cancelledAt: null,
+                  startsAt: { lte: now },
+                  endsAt: { gte: order.acceptedAt },
+                },
+              })) > 0;
             await tx.shipperProfile.update({
               where: { playerId },
               data: {
-                cooldownUntil: new Date(
-                  now.getTime() + cfg.cancelCooldownSeconds * 1000,
-                ),
+                cooldownUntil: maintenance
+                  ? null
+                  : new Date(now.getTime() + cfg.cancelCooldownSeconds * 1000),
                 boardExpiresAt: null,
               },
             });

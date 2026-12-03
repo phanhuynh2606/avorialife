@@ -3,17 +3,17 @@
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
 import { NpcShopRoom } from "./interior/NpcShopRoom";
-import { DecorLayer } from "./decor";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel } from "./kennel";
+import { FarmChest, FarmClick, FarmLogBoard, FarmStove, HOUSE_UNLOCK, HouseScaffold } from "./farm-props";
 import { Highlight } from "./highlight";
 import { House } from "./house";
-import { FARM, Yard } from "./farm";
+import { FARM } from "./farm";
+import { FarmCountdown, FarmHoverLabels } from "./farm/FarmLabels";
+import { FarmLayer } from "./farm/FarmLayer";
 import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
-import { FarmCrops } from "./crops";
-import { Tree } from "./trees";
 import { HomePets } from "./PetCompanion";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
@@ -39,11 +39,10 @@ import {
   extend,
   useFrame,
   useThree,
-  type ThreeEvent,
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import CameraControlsImpl from "camera-controls";
-import type { FarmPlotView, FarmTreeView, FpsLimit, GameBridge } from "./bridge";
+import type { FpsLimit, GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { preloadPresetAvatar } from "./avatar/PresetAvatar";
 import { initKtx2Loader } from "./gltf-ktx2";
@@ -60,7 +59,33 @@ const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
 const SCENE_COMPILE_WAIT_MS = 2500;
 
+// Cờ bật khi đang chơi, xoá khi ẩn tab/đóng trang; còn cờ lúc mở lại = lần trước bị tắt đột ngột (thường là hết RAM/GPU)
+const SESSION_OPEN_KEY = "avoria.session-open";
+const crashedLastTime = (() => {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(SESSION_OPEN_KEY) !== null;
+  } catch {
+    return false;
+  }
+})();
+function markSessionOpen(open: boolean) {
+  try {
+    if (open) localStorage.setItem(SESSION_OPEN_KEY, "1");
+    else localStorage.removeItem(SESSION_OPEN_KEY);
+  } catch {
+    // Không lưu được thì chỉ mất tính năng tự hạ đồ họa.
+  }
+}
+
 function savedQuality(preferred: Quality): Quality {
+  if (crashedLastTime && preferred !== "Thấp") {
+    try {
+      localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferred}:Thấp`);
+    } catch {
+      // Vẫn hạ cho phiên này.
+    }
+    return "Thấp";
+  }
   try {
     const saved = localStorage.getItem(QUALITY_FALLBACK_KEY);
     if (saved === `${preferred}:Thấp`) return "Thấp";
@@ -207,101 +232,6 @@ function Report({
   return null;
 }
 
-/** Tiến độ lứa quả 0–1 (1 = chín) từ readyAt + cycleSeconds; chưa sở hữu thì không có quả. */
-function treeProgress(
-  trees: FarmTreeView[] | undefined,
-  code: string,
-  now: number,
-) {
-  const t = trees?.find((x) => x.code === code);
-  if (!t) return undefined;
-  if (!t.owned || !t.readyAt) return -1;
-  return Math.min(
-    1,
-    Math.max(0, 1 - (Date.parse(t.readyAt) - now) / (t.cycleSeconds * 1000)),
-  );
-}
-
-/**
- * Phần vườn đổi theo server (ruộng, số ô mở, quả khế): giữ trạng thái riêng ở đây để mỗi lần setFarm chỉ vẽ lại
- * nhánh này, không kéo cả cảnh (nhà, ngõ, NPC, đèn, ao) dựng lại → hết giật hình sau mỗi thao tác.
- */
-const FarmLayer = memo(function FarmLayer({
-  bridge,
-  houseLevel,
-  quality,
-  night,
-  castShadow,
-}: {
-  bridge: GameBridge;
-  houseLevel: 1 | 2 | 3;
-  quality: Quality;
-  night: number;
-  castShadow: boolean;
-}) {
-  const [farm, setFarm] = useState<{
-    plots: FarmPlotView[];
-    unlocked: number;
-    trees: FarmTreeView[];
-    skew: number;
-  } | null>(null);
-  useEffect(
-    () =>
-      bridge.onCommand((cmd) => {
-        if (cmd.type === "setFarm")
-          setFarm({ ...cmd, skew: Date.parse(cmd.serverNow) - Date.now() });
-      }),
-    [bridge],
-  );
-  const skew = farm?.skew ?? 0;
-  const unlocked = farm?.unlocked;
-  // Yard (cỏ, rào, ao, cây cảnh…) chỉ đổi khi khai hoang thêm ô hoặc đổi mức đồ họa
-  const yard = useMemo(
-    () => <Yard houseLevel={houseLevel} unlocked={unlocked} quality={quality} />,
-    [houseLevel, unlocked, quality],
-  );
-  const clock = useCallback(() => Date.now() + skew, [skew]);
-  const openTree = useCallback(
-    (e: ThreeEvent<MouseEvent>, code = "tree_starfruit") => {
-      e.stopPropagation();
-      bridge.emit({ type: "openTree", code });
-    },
-    [bridge],
-  );
-  return (
-    <>
-      {yard}
-      {farm && (
-        <FarmCrops
-          bridge={bridge}
-          plots={farm.plots}
-          unlocked={farm.unlocked}
-          clock={clock}
-        />
-      )}
-      <DecorLayer bridge={bridge} castShadow={castShadow} night={night} />
-      {/* bấm cây khế → bảng hái quả; quả lớn dần theo lứa từ server (chưa có dữ liệu thì vẽ quả chín) */}
-      <group onClick={openTree}>
-        <Tree
-          kind="starfruit"
-          position={FARM.tree}
-          scale={1.15}
-          fruit={treeProgress(farm?.trees, "tree_starfruit", clock())}
-        />
-      </group>
-      {/* táo/cam chỉ mọc khi đã mua cây giống; quả hiện khi tới lứa chín */}
-      {Object.entries(FARM.orchard).map(([code, pos]) => {
-        const p = treeProgress(farm?.trees, code, clock());
-        return p === undefined || p < 0 ? null : (
-          <group key={code} onClick={(e) => openTree(e, code)}>
-            <Tree kind={code === "tree_apple" ? "apple" : "orange"} position={pos} fruit={p} />
-          </group>
-        );
-      })}
-    </>
-  );
-});
-
 // Phần không đổi theo giờ/chất lượng: giữ nguyên khi kéo thanh giờ hoặc qua mỗi phút (trước đây cả cảnh vẽ lại → giật)
 const MSurroundings = memo(Surroundings);
 const MHouse = memo(House);
@@ -393,6 +323,9 @@ export const GameCanvas = memo(function GameCanvas({
   initialLimitFps = 0,
   character,
   houseLevel = 1,
+  houseBuildAt = null,
+  cooking,
+  visiting = false,
   place: nextPlace = "farm",
   interior: nextInterior,
   interiorRoom: nextInteriorRoom = 1,
@@ -423,6 +356,10 @@ export const GameCanvas = memo(function GameCanvas({
   character?: CharacterLook;
   /** Cấp nhà từ API: nhà, sân gạch, rào và va chạm dựng theo cấp này. */
   houseLevel?: 1 | 2 | 3;
+  /** Thời điểm hoàn tất theo đồng hồ máy khách, đã trừ độ lệch giờ server. */
+  houseBuildAt?: number | null;
+  cooking?: readonly { label: string; finishAt: number }[];
+  visiting?: boolean;
   /** Cảnh đang ở: vườn nhà hoặc ngoài phố. */
   place?: "farm" | "city" | "interior";
   /** Mã phòng trong nhà (INTERIORS) khi place = "interior". */
@@ -445,6 +382,10 @@ export const GameCanvas = memo(function GameCanvas({
   selfPlayerId?: string;
 }) {
   const preferredQuality = useRef(initialQuality);
+  const stoveCountdowns = useMemo(
+    () => cooking?.map((dish) => ({ ...dish, done: "Món đã chín" })),
+    [cooking],
+  );
   const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
   const nextScene = useMemo(
@@ -536,6 +477,34 @@ export const GameCanvas = memo(function GameCanvas({
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
     if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
   }), [bridge]);
+  useEffect(() => {
+    if (crashedLastTime && initialQuality !== "Thấp")
+      bridge.emit({ type: "notice", message: "Lần trước game bị tắt đột ngột nên đã tự chuyển đồ họa Thấp. Có thể đổi lại trong Cài đặt." });
+    const sync = () => markSessionOpen(!document.hidden);
+    sync();
+    // reload không phát visibilitychange nên cần thêm pagehide
+    const close = () => markSessionOpen(false);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pagehide", close);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pagehide", close);
+      markSessionOpen(false);
+    };
+  }, [bridge, initialQuality]);
+  // Mất GPU (driver reset, máy hết VRAM, WebGL context lost): dựng lại renderer, state game ở HUD giữ nguyên
+  const [canvasKey, setCanvasKey] = useState(0);
+  const onDeviceLost = useCallback(() => {
+    bridge.emit({ type: "notice", message: "Mất kết nối card đồ họa, đang khôi phục…" });
+    setTimeout(() => {
+      const key = ++latestWarmup.current;
+      bridge.emit({ type: "sceneLoading", active: true, label: "Đang khôi phục đồ họa…" });
+      setRendered((r) => ({ scene: r.scene, key }));
+      setCanvasKey((k) => k + 1);
+    }, 1000);
+  }, [bridge]);
+  const onDeviceLostRef = useRef(onDeviceLost);
+  onDeviceLostRef.current = onDeviceLost;
   // Ánh sáng đi theo giờ thật, cập nhật mỗi phút
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
@@ -555,6 +524,7 @@ export const GameCanvas = memo(function GameCanvas({
   );
   return (
     <Canvas
+      key={canvasKey}
       frameloop="never"
       shadows="percentage"
       dpr={1}
@@ -568,6 +538,7 @@ export const GameCanvas = memo(function GameCanvas({
           powerPreference: "high-performance",
         });
         await r.init();
+        r.onDeviceLost = () => onDeviceLostRef.current();
         initKtx2Loader(r);
         return r as never;
       }}
@@ -612,6 +583,7 @@ export const GameCanvas = memo(function GameCanvas({
         <>
           <MCity
             bridge={bridge}
+            rain={outdoorWeather?.weather.code === WEATHER.RAINY}
             night={night}
             maxNear={quality === "Thấp" ? 12 : quality === "Cao" ? 28 : 24}
             lampLights={quality === "Thấp" ? 0 : quality === "Cao" ? 6 : 2}
@@ -628,6 +600,8 @@ export const GameCanvas = memo(function GameCanvas({
             freeCam={topDown}
             vehicle={vehicle}
             fuelM={fuelM}
+            night={night}
+            rain={outdoorWeather?.weather.code === WEATHER.RAINY}
             autoRide={autoRide}
             spawn={spawn}
             character={character}
@@ -637,12 +611,37 @@ export const GameCanvas = memo(function GameCanvas({
           />
         </>
       ) : (
-        <>
-          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} />
+        <FarmHoverLabels>
+          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} />
           <MSurroundings night={night} />
           <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
           <MPond bridge={bridge} reflect={quality === "Cao"} night={night} />
-          <MHouse position={FARM.house} level={houseLevel} />
+          <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn">
+            <MHouse position={FARM.house} level={houseLevel} />
+          </FarmClick>
+          {/* giàn giáo luôn bao khung nhà cấp 2-3 (7,2 × 4,5 m) vì nâng cấp chỉ đi lên */}
+          {!visiting && houseBuildAt !== null && (
+            <>
+              <HouseScaffold position={FARM.house} width={7.2} depth={4.5} />
+              <FarmCountdown position={[FARM.house[0], FARM.house[1] + 4.65, FARM.house[2]]} entries={[{ label: "Đang xây", finishAt: houseBuildAt }]} />
+            </>
+          )}
+          {houseLevel >= HOUSE_UNLOCK.chest && (
+            <FarmClick bridge={bridge} prop="chest" label="Nhà kho">
+              <FarmChest position={FARM.chest} />
+            </FarmClick>
+          )}
+          {houseLevel >= HOUSE_UNLOCK.kitchen && (
+            <FarmClick bridge={bridge} prop="kitchen" label="Bếp nấu">
+              <FarmStove position={FARM.stove} />
+              {!visiting && !!stoveCountdowns?.length && (
+                <FarmCountdown position={[FARM.stove[0], FARM.stove[1] + 1.55, FARM.stove[2]]} entries={stoveCountdowns} />
+              )}
+            </FarmClick>
+          )}
+          <FarmClick bridge={bridge} prop="farmLog" label="Nhật ký vườn">
+            <FarmLogBoard position={FARM.logBoard} />
+          </FarmClick>
           <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
           <MNpcs bridge={bridge} night={night} />
           {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
@@ -663,7 +662,7 @@ export const GameCanvas = memo(function GameCanvas({
             houseLevel={houseLevel}
             bridge={bridge}
           />
-        </>
+        </FarmHoverLabels>
       )}
       {dirty && <Flies />}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}

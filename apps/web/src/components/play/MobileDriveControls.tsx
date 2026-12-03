@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { GameBridge } from "@avoria/game-client/bridge";
+import type { DriveMode } from "../../lib/settings";
+import styles from "./mobile-drive.module.css";
+
+const WHEEL_MAX_DEG = 120; // xoay vô lăng tới đây là đánh lái hết
+const STICK_RADIUS = 44; // px, bán kính hành trình núm joystick
+
+/** Cụm lái cảm ứng ngoài phố: chỉ hiện trên màn hình cảm ứng; gửi trục analog cho cảnh 3D qua lệnh drivePad. */
+export function MobileDriveControls({ bridge, mode, leftHand, sens }: {
+  bridge: GameBridge;
+  mode: DriveMode;
+  leftHand: boolean;
+  sens: number;
+}) {
+  const [touch, setTouch] = useState(false);
+  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  const axes = useRef({ throttle: 0, turn: 0 });
+  const send = (patch: Partial<typeof axes.current>) => {
+    axes.current = { ...axes.current, ...patch };
+    bridge.send({ type: "drivePad", ...axes.current });
+  };
+  // rời phố hoặc đổi kiểu lái giữa chừng thì nhả hết, tránh xe tự chạy
+  useEffect(() => () => bridge.send({ type: "drivePad", throttle: 0, turn: 0 }), [bridge, mode]);
+  if (!touch) return null;
+
+  const steer = mode === "wheel" ? <Wheel onTurn={(t) => send({ turn: t * sens })} />
+    : mode === "joystick" ? <Stick onMove={(t, x) => send({ throttle: t, turn: x * sens })} />
+      : <TurnButtons onTurn={(t) => send({ turn: t * sens })} />;
+  return (
+    <div className={`${styles.root} ${leftHand ? styles.left : ""}`}>
+      <div className={styles.steer}>{steer}</div>
+      <div className={styles.pedals}>
+        <button type="button" className={`${styles.btn} ${styles.horn}`} aria-label="Còi" onClick={() => bridge.send({ type: "honk" })}>📯</button>
+        {mode !== "joystick" && (
+          <>
+            <Hold className={styles.gas} label="Ga" onChange={(on) => send({ throttle: on ? 1 : 0 })} />
+            <Hold className={styles.brake} label="Phanh" onChange={(on) => send({ throttle: on ? -1 : 0 })} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Nút giữ: bấm là bật, nhả/kéo ra ngoài là tắt (setPointerCapture để không kẹt khi trượt tay). */
+function Hold({ label, className, onChange }: { label: string; className?: string; onChange(on: boolean): void }) {
+  const down = (e: PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    onChange(true);
+  };
+  return (
+    <button type="button" className={`${styles.btn} ${className ?? ""}`} aria-label={label}
+      onPointerDown={down} onPointerUp={() => onChange(false)} onPointerCancel={() => onChange(false)}
+      onContextMenu={(e) => e.preventDefault()}>
+      {label}
+    </button>
+  );
+}
+
+function TurnButtons({ onTurn }: { onTurn(turn: number): void }) {
+  return (
+    <div className={styles.turns}>
+      <Hold label="◀" onChange={(on) => onTurn(on ? 1 : 0)} />
+      <Hold label="▶" onChange={(on) => onTurn(on ? -1 : 0)} />
+    </div>
+  );
+}
+
+/** Vô lăng: góc giữa tâm và ngón tay so với lúc chạm → đánh lái; thả tay tự trả về giữa. */
+function Wheel({ onTurn }: { onTurn(turn: number): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const start = useRef<number | null>(null);
+  const angleAt = (e: PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (start.current === null) return;
+    let deg = angleAt(e) - start.current;
+    deg = ((deg + 540) % 360) - 180;
+    deg = Math.max(-WHEEL_MAX_DEG, Math.min(WHEEL_MAX_DEG, deg));
+    ref.current!.style.transform = `rotate(${deg}deg)`;
+    onTurn(-deg / WHEEL_MAX_DEG); // xoay theo chiều kim đồng hồ = rẽ phải
+  };
+  const end = () => {
+    start.current = null;
+    ref.current!.style.transform = "";
+    onTurn(0);
+  };
+  return (
+    <div ref={ref} className={styles.wheel} role="slider" aria-label="Vô lăng" aria-valuenow={0}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = angleAt(e); }}
+      onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
+  );
+}
+
+/** Joystick: kéo lên = ga, xuống = phanh/lùi, ngang = rẽ. */
+function Stick({ onMove }: { onMove(throttle: number, turn: number): void }) {
+  const base = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLDivElement>(null);
+  const active = useRef(false);
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (!active.current) return;
+    const r = base.current!.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > STICK_RADIUS) { dx *= STICK_RADIUS / len; dy *= STICK_RADIUS / len; }
+    knob.current!.style.transform = `translate(${dx}px, ${dy}px)`;
+    onMove(-dy / STICK_RADIUS, -dx / STICK_RADIUS);
+  };
+  const end = () => {
+    active.current = false;
+    knob.current!.style.transform = "";
+    onMove(0, 0);
+  };
+  return (
+    <div ref={base} className={styles.stick} role="slider" aria-label="Joystick" aria-valuenow={0}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); active.current = true; move(e); }}
+      onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+      <div ref={knob} className={styles.knob} />
+    </div>
+  );
+}

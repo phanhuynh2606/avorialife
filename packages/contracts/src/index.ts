@@ -4,6 +4,7 @@ import type { RealtimeMarriage } from "./marriage";
 export * from "./ids";
 export * from "./admin";
 export * from "./ops";
+export * from "./feedback";
 export * from "./weather";
 export * from "./minigame";
 export * from "./events";
@@ -83,6 +84,7 @@ export const ApiRoutes = {
     VEHICLE_ACTIVE: "vehicles/active",
     VEHICLE_REFUEL: "vehicles/refuel",
     VEHICLE_FAST_CHARGE: "vehicles/fast-charge",
+    VEHICLE_RESCUE: "vehicles/rescue",
     // Quầy Đổi Quà bằng Phiếu Giải Trí (Khu Trò Chơi Anh Phúc) và thưởng tuần Phố Sạch (28.7, task 62)
     TICKET_SHOP: "ticket-shop",
     TICKET_REDEEM: "ticket-shop/redeem",

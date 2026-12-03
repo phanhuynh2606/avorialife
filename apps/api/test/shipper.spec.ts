@@ -77,6 +77,7 @@ const tx = {
     count: vi.fn(),
     update: vi.fn(),
   },
+  maintenanceWindow: { count: vi.fn(async () => 0) },
 };
 const cache = new Map<string, string>();
 const redis = {
@@ -184,13 +185,8 @@ describe("ShipperService", () => {
     const board = await service.getBoard("p1", acceptedAt);
     const vip = board.offers.find((offer) => offer.vip && offer.item)!;
     const cfg = DEFAULT_GAMEPLAY_CONFIG.shipper;
-    const route = cfg.routes.find(
-      (route) =>
-        route.pickupPoi === vip.pickupPoi &&
-        route.dropoffPoi === vip.dropoffPoi,
-    )!;
     const fee =
-      route.baseXu + Math.round(vip.distanceM * cfg.rules[vip.kind].xuPerMeter);
+      cfg.rules[vip.kind].baseXu + Math.round(vip.distanceM * cfg.rules[vip.kind].xuPerMeter);
     const goodsXu = vip.item!.quantity * 1_000;
     expect(vip.rewardXu).toBe(goodsXu + Math.round(fee * cfg.vip.multiplier));
     expect(vip.fastRewardXu).toBe(
@@ -367,5 +363,15 @@ describe("ShipperService", () => {
     });
     expect(removeInventoryItem).not.toHaveBeenCalled();
     expect(applyLedger).not.toHaveBeenCalled();
+  });
+
+  it("FIX-02: đơn dính lịch bảo trì thì hủy không bị chờ phạt", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue(active);
+    tx.maintenanceWindow.count.mockResolvedValueOnce(1);
+    await service.command("p1", "cancel", orderId, "cancel-maint", acceptedAt);
+    expect(tx.shipperProfile.update).toHaveBeenLastCalledWith({
+      where: { playerId: "p1" },
+      data: { cooldownUntil: null, boardExpiresAt: null },
+    });
   });
 });

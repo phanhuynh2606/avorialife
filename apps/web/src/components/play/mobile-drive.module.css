@@ -1,0 +1,89 @@
+/* Cụm lái cảm ứng: lái bên trái, ga-phanh bên phải (đảo khi thuận tay trái); chừa safe-area tai thỏ */
+.root {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 30;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.left {
+  flex-direction: row-reverse;
+}
+.steer,
+.pedals {
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.turns {
+  display: flex;
+  gap: 12px;
+}
+.btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  border: 3px solid #7a4a22;
+  background: linear-gradient(#fff4da, #ecd3a2);
+  color: #4a2e14;
+  font: 800 18px/1 system-ui, sans-serif;
+  box-shadow: 0 3px 0 #5b3416, 0 6px 14px rgb(0 0 0 / 0.25);
+  touch-action: none;
+  opacity: 0.88;
+}
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #5b3416;
+}
+.gas {
+  height: 92px;
+  background: linear-gradient(#e7f7d6, #b8dd8f);
+}
+.brake {
+  background: linear-gradient(#ffe1d6, #f0a98f);
+  font-size: 15px;
+}
+.wheel {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  border: 14px solid #7a4a22;
+  background:
+    linear-gradient(#7a4a22, #7a4a22) center / 12px 100% no-repeat,
+    radial-gradient(circle, #ecd3a2 22%, rgb(255 244 218 / 0.35) 23%);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.25);
+  touch-action: none;
+  opacity: 0.9;
+}
+.stick {
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  border: 3px solid #7a4a22;
+  background: rgb(255 244 218 / 0.45);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.knob {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(#fff4da, #d9b77a);
+  border: 3px solid #7a4a22;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+.horn {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}

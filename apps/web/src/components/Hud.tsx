@@ -21,7 +21,9 @@ import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { NotificationSettings } from "./notifications/NotificationSettings";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
-import { loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { DRIVE_MODES, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { MobileDriveControls } from "./play/MobileDriveControls";
+import { AudioSettings } from "./settings/AudioSettings";
 import { LATEST_NEWS, WHATS_NEW } from "../lib/whats-new";
 import { FPS_LIMITS } from "@avoria/game-client/bridge";
 
@@ -300,6 +302,9 @@ export function Hud({
 
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      {outdoorPosition && !settings && (
+        <MobileDriveControls bridge={bridge} mode={prefs.driveMode} leftHand={prefs.leftHand} sens={prefs.steerSens} />
+      )}
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
       <section
         className="hd2-left"
@@ -680,6 +685,7 @@ export function Hud({
               value={settingsTab}
               options={[
 "Chơi",
+"Âm thanh",
 "Phím tắt",
 "Thông báo",
 "Có gì mới",
@@ -718,6 +724,18 @@ export function Hud({
                     <span>Đảo trục dọc khi kéo chuột xoay camera</span>
                   </label>
                 </div>
+                <div className="gpn-section">
+                  <b className="gpn-label">Điều khiển cảm ứng · độ nhạy lái {prefs.steerSens.toFixed(1)}×</b>
+                  <Segmented label="Kiểu lái" value={DRIVE_MODES.find((m) => m.id === prefs.driveMode)?.label ?? DRIVE_MODES[0]!.label}
+                    options={DRIVE_MODES.map((m) => m.label)}
+                    onChange={(label) => { const m = DRIVE_MODES.find((d) => d.label === label); if (m) setPref({ driveMode: m.id }); }} />
+                  <input type="range" min={0.5} max={1.5} step={0.1} value={prefs.steerSens} aria-label="Độ nhạy lái cảm ứng"
+                    onChange={(e) => setPref({ steerSens: Number(e.target.value) })} />
+                  <label className="gpn-check-row">
+                    <input type="checkbox" checked={prefs.leftHand} onChange={(e) => setPref({ leftHand: e.target.checked })} />
+                    <span>Lái tay trái (đổi bên vô lăng và ga/phanh)</span>
+                  </label>
+                </div>
                 <div className="num" style={{ fontSize: 12, opacity: 0.72, overflowWrap: "anywhere" }}>
                   {renderer} · {fps} FPS
                 </div>
@@ -729,6 +747,7 @@ export function Hud({
                 </button>
               </>
             )}
+            {settingsTab === "Âm thanh" && <AudioSettings />}
             {settingsTab === "Phím tắt" && (
               <dl className="set-keys">
                 {KEYBINDS.map(([k, v]) => (

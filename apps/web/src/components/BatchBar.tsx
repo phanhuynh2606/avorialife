@@ -5,13 +5,14 @@ import {
   CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode,
 } from "@avoria/game-config";
 import type { FarmPlotView } from "@avoria/game-client/bridge";
+import { playSfx } from "@avoria/game-client/audio";
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { ItemIcon } from "./ItemIcon";
 
 type Item = { code: string; name: string; quantity: number };
 type Result = {
-  results: { plotIndex: number; ok: boolean; guildXpBonus?: number }[];
+  results: { plotIndex: number; ok: boolean; action: string; guildXpBonus?: number }[];
   stopped?: string;
 };
 const EMPTY: Partial<FarmPlotView> = {
@@ -77,6 +78,10 @@ export function BatchBar({
         const done = new Set(
           r.results.filter((x) => x.ok).map((x) => x.plotIndex),
         ).size;
+        // Một tiếng cho cả lô, kể cả khi server dừng giữa chừng.
+        if (done > 0 && action === "PLANT") playSfx("plant");
+        if (done > 0 && action === "HARVEST") playSfx("harvest");
+        if (action === "CARE" && r.results.some((row) => row.ok && row.action === "WATER")) playSfx("water");
         const left = targets.length - done;
         const bonus = r.results.reduce((sum, row) => sum + (row.guildXpBonus ?? 0), 0);
         const guildXp = bonus > 0 ? ` · +${bonus} XP phúc lợi HTX` : "";

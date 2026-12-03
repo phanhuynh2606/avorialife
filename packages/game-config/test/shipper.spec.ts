@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   CONFIG_DOMAINS,
   DEFAULT_GAMEPLAY_CONFIG,
-  findCityRoute,
   parseConfigPayload,
   POIS,
   SHIPPER_CONFIG,
   SHIPPER_KIND,
+  ShipperSchema,
+  pickShipperRoutes,
   shipperVehicleAllowed,
   VEHICLES,
 } from "../src";
@@ -33,15 +34,36 @@ describe("config Shipper", () => {
     expect(shipperVehicleAllowed("motorbike", VEHICLES.car!)).toBe(true);
   });
 
-  it("dùng các POI Hà Nội có tuyến đi được", () => {
-    for (const route of SHIPPER_CONFIG.routes) {
-      const from = POIS.find((p) => p.code === route.pickupPoi)!;
-      const to = POIS.find((p) => p.code === route.dropoffPoi)!;
-      expect(
-        findCityRoute(from.at, to.at, route.kind === SHIPPER_KIND.PASSENGER)
-          .length,
-        route.code,
-      ).toBeGreaterThan(1);
+  it("sinh tuyến từ POI đã mở, đúng loại điểm đón và trong khoảng độ dài", () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const routes = pickShipperRoutes(SHIPPER_CONFIG, 18, 2, random);
+    const open = new Set(POIS.filter((p) => p.minLevel <= 18).map((p) => p.code));
+    for (const kind of Object.values(SHIPPER_KIND))
+      expect(routes.filter((r) => r.kind === kind).length, kind).toBeGreaterThan(0);
+    for (const r of routes) {
+      expect(open.has(r.pickupPoi) && open.has(r.dropoffPoi)).toBe(true);
+      expect(r.pickupPoi).not.toBe(r.dropoffPoi);
+      const pool = SHIPPER_CONFIG.rules[r.kind].pickupPois;
+      if (pool.length) expect(pool).toContain(r.pickupPoi);
+      expect(r.meters).toBeGreaterThanOrEqual(SHIPPER_CONFIG.routeMeters.min);
+      expect(r.meters).toBeLessThanOrEqual(SHIPPER_CONFIG.routeMeters.max);
     }
+    // showroom ô tô mở ở cấp 25 nên không được ra ở cấp 18
+    expect(routes.some((r) => r.dropoffPoi === "showroom_oto" || r.pickupPoi === "showroom_oto")).toBe(false);
+  });
+
+  it("đọc được config cũ đã publish (còn 6 tuyến cố định, thiếu trường mới)", () => {
+    const { routeMeters: _m, maintenanceNoPenalty: _n, ...old } = SHIPPER_CONFIG;
+    const legacy = {
+      ...old,
+      rules: Object.fromEntries(
+        Object.entries(old.rules).map(([k, { baseXu: _b, pickupPois: _p, ...r }]) => [k, r]),
+      ),
+      routes: [{ code: "x", kind: "AGRI", pickupPoi: "cho_troi", dropoffPoi: "quan_an_vat", baseXu: 80 }],
+    };
+    const parsed = ShipperSchema.parse(legacy);
+    expect(parsed.routeMeters).toEqual({ min: 300, max: 1500 });
+    expect(parsed.rules.AGRI.pickupPois).toEqual([]);
   });
 });

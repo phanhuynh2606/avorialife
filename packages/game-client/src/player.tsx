@@ -7,6 +7,7 @@ import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BICYCLE_CLIP, FOOT_CLIP, type AvatarClip } from "./avatar/constants";
 import { PresetAvatar } from "./avatar/PresetAvatar";
+import { Raincoat } from "./raincoat";
 import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useBicycleTransition } from "./hooks/use-bicycle-transition";
@@ -47,6 +48,8 @@ import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
 import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
+import { farmPropFeet } from "./farm-props";
+import { createEngine, playSfx } from "./audio/sfx";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
 import { driveInput, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
@@ -78,8 +81,12 @@ export function PlayerController({
   interior,
   interiorRoom = 1,
   freeCam = false,
+  rain = false,
   onAvatarReady,
+  night = 0,
 }: {
+  /** Trời đang mưa ngoài phố: người lái xe 2 bánh tự mặc áo mưa. */
+  rain?: boolean;
   /** Mã phòng (INTERIORS) khi mode = "interior": va chạm theo phòng đó. */
   interior?: string | null;
   /** Tầng đang đứng (cầu thang mỗi tầng chắn khác nhau). */
@@ -89,6 +96,7 @@ export function PlayerController({
   /** Nhân vật chọn sẵn + màu (GET /characters/me). */
   character?: CharacterLook;
   onAvatarReady?: () => void;
+  night?: number;
   houseLevel?: number;
   kennel?: boolean;
   hasCar?: boolean;
@@ -214,6 +222,30 @@ export function PlayerController({
   // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
   const activeCode: VehicleCode = vehicle ?? "bicycle";
   const activeVehicle: VehicleKind = VEHICLES[activeCode]?.kind ?? "bicycle";
+  useEffect(() => {
+    if (!city) return;
+    // còi xe máy/ô tô, chuông xe đạp; NPC phố nghe sự kiện horn để nói câu ngắn
+    const honk = () => {
+      if (!ridingRef.current) return;
+      playSfx(activeVehicle === "bicycle" ? "bell" : "horn");
+      bridge?.emit({ type: "horn" });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.code !== "KeyH" || e.repeat || (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))) return;
+      honk();
+    };
+    window.addEventListener("keydown", onKey);
+    const off = bridge?.onCommand((c) => { if (c.type === "honk") honk(); });
+    return () => { window.removeEventListener("keydown", onKey); off?.(); };
+  }, [activeVehicle, bridge, city]);
+  // tiếng máy theo tốc độ khi đang lái ngoài phố (xe đạp/xe điện createEngine tự im)
+  const engine = useRef<ReturnType<typeof createEngine> | null>(null);
+  useEffect(() => {
+    if (!city || !riding) return;
+    const e = (engine.current = createEngine(activeVehicle));
+    return () => { e.stop(); engine.current = null; };
+  }, [city, riding, activeVehicle]);
   const bicycleMode = mode === "city" && hasBicycle && activeVehicle === "bicycle";
   const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding);
   const { transition: rideTransition, parked: parkedBicycle } = bicycle;
@@ -386,6 +418,11 @@ export function PlayerController({
   const target = useRef<THREE.Vector3 | null>(null);
   const walkRoute = useRef<THREE.Vector3[]>([]); // các điểm rẽ còn lại khi bấm đất ngoài phố
   const held = useRef(new Set<string>());
+  // cần lái cảm ứng từ HUD (mobile); null = không chạm
+  const pad = useRef<{ throttle: number; turn: number } | null>(null);
+  useEffect(() => bridge?.onCommand((c) => {
+    if (c.type === "drivePad") pad.current = c.throttle || c.turn ? { throttle: c.throttle, turn: c.turn } : null;
+  }), [bridge]);
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
@@ -416,7 +453,7 @@ export function PlayerController({
   // vật cản theo cấp nhà hiện tại (nhà to thêm khi nâng cấp)
   const rects = useMemo(
     () => [
-      ...houseFootprint(houseLevel), COOP, ...BARNS, garageFoot(hasCar), ...(kennel ? [FARM_KENNEL_FOOT] : []),
+      ...houseFootprint(houseLevel), ...farmPropFeet(houseLevel), COOP, ...BARNS, garageFoot(hasCar), ...(kennel ? [FARM_KENNEL_FOOT] : []),
       ...(orchard ? orchard.split(",") : []).map((code) => {
         const [x, , z] = FARM.orchard[code]!;
         return [x - 0.4, z - 0.4, x + 0.4, z + 0.4] as [number, number, number, number];
@@ -519,7 +556,7 @@ export function PlayerController({
     const dir = new THREE.Vector3();
     let stepNow = step;
     const driving =
-      !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || Math.abs(rideV.current) > 0.05);
+      !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || !!pad.current || Math.abs(rideV.current) > 0.05);
     if (transition || inAir) {
       rideV.current = 0;
       steer.current = 0;
@@ -527,8 +564,9 @@ export function PlayerController({
       target.current = null;
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
-      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt);
+      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined));
       rideV.current = input.velocity;
+      engine.current?.setSpeed(input.velocity, citySpeed);
       yaw.current = input.yaw;
       steer.current = input.steering;
       wantLean.current = input.lean;
@@ -544,6 +582,12 @@ export function PlayerController({
         const [x, z] = MOVEMENT_KEYS[k]!;
         dir.x += x;
         dir.z += z;
+      }
+      // joystick đi bộ: cùng chiều phím (tiến = −z, trái = −x)
+      if (pad.current && !sitting) {
+        dir.x -= pad.current.turn;
+        dir.z -= pad.current.throttle;
+        target.current = null;
       }
       if (dir.lengthSq() > 0)
         dir.normalize().applyAxisAngle(UP_AXIS, controls?.azimuthAngle ?? 0);
@@ -738,7 +782,7 @@ export function PlayerController({
       <group ref={body} name="local-player">
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
-          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} />
+          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} night={night} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
@@ -758,6 +802,7 @@ export function PlayerController({
               onFinished={finishAvatarClip}
               onReady={onAvatarReady}
             />
+            <Raincoat visible={rain && riding && activeVehicle !== "car"} />
             {vaultSupport && <VaultHand support={vaultSupport} yaw={yaw.current} progress={foot.progress} />}
             <RiderRig
               hide={firstPersonRef}

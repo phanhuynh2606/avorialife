@@ -26,7 +26,9 @@ import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
+import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
 import { citySurfaceHeight } from "./city-surface";
 
@@ -95,6 +97,7 @@ const CityNpc = memo(function CityNpc({
   active = true,
   bridge,
   labels,
+  dialogue,
 }: {
   code: string;
   name: string;
@@ -102,6 +105,7 @@ const CityNpc = memo(function CityNpc({
   active?: boolean;
   bridge: GameBridge;
   labels: CityLabels;
+  dialogue?: string;
 }) {
   const playerPos = usePlayerPos();
   const { root, admitted } = usePooledNpc(poi.at.x, poi.at.y, active);
@@ -171,6 +175,7 @@ const CityNpc = memo(function CityNpc({
             </Suspense>
           </group>
           <CityNpcPlate name={name} subtitle={poi.name} labels={labels} />
+          {active && dialogue && <OverheadBubble chat={dialogue} baseY={2.65} />}
         </>
       )}
     </group>
@@ -192,9 +197,19 @@ const scheduledNpcs = NPCS.flatMap((npc) => {
   return at ? [{ npc, at }] : [];
 });
 
-function CityNpcs({ bridge }: { bridge: GameBridge }) {
+function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
   const [hour, setHour] = useState(vnHour);
   const labels = useMemo<CityLabels>(() => new Map(), []);
+  const scheduled = useMemo(() => scheduledNpcs.map(({ npc, at }) => {
+    const current = npcPoi(npc.code, Math.floor(hour));
+    const active = !!current && outdoors(current);
+    return { npc, poi: active ? current : at, active };
+  }), [hour]);
+  const speakers = useMemo(() => [
+    ...shopNpcs.map(({ key, poi }) => ({ id: key, x: poi.at.x, z: poi.at.y })),
+    ...scheduled.filter(({ active }) => active).map(({ npc, poi }) => ({ id: npc.code, x: poi.at.x, z: poi.at.y })),
+  ], [scheduled]);
+  const bubbles = useStreetNpcDialogue(bridge, rain, speakers);
   useDispose(labels, (cache) => cache.forEach(disposePlate));
   useEffect(() => {
     const id = setInterval(() => setHour(vnHour()), 60_000);
@@ -204,16 +219,12 @@ function CityNpcs({ bridge }: { bridge: GameBridge }) {
     <>
       {shopNpcs.map(({ key, poi }) => (
         <CityNpc key={key} code={poi.npc!} name={NPCS.find((npc) => npc.code === poi.npc)!.name}
-          poi={poi} bridge={bridge} labels={labels} />
+          poi={poi} bridge={bridge} labels={labels} dialogue={bubbles.find(({ id }) => id === key)?.text} />
       ))}
-      {scheduledNpcs.map(({ npc, at }) => {
-        const scheduled = npcPoi(npc.code, Math.floor(hour));
-        const active = !!scheduled && outdoors(scheduled);
-        return (
-          <CityNpc key={npc.code} code={npc.code} name={npc.name}
-            poi={active ? scheduled : at} active={active} bridge={bridge} labels={labels} />
-        );
-      })}
+      {scheduled.map(({ npc, poi, active }) => (
+        <CityNpc key={npc.code} code={npc.code} name={npc.name}
+          poi={poi} active={active} bridge={bridge} labels={labels} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
+      ))}
     </>
   );
 }
@@ -476,6 +487,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
 
 export function City({
   bridge,
+  rain = false,
   night = 0,
   maxNear = 24,
   lampLights = 2,
@@ -490,6 +502,7 @@ export function City({
   streamLandmarks?: boolean;
   onGeometryReady?: () => void;
   bridge: GameBridge;
+  rain?: boolean;
   night: number;
   maxNear?: number;
 }) {
@@ -507,7 +520,7 @@ export function City({
           streamLandmarks={streamLandmarks}
         />
       </group>
-      <CityNpcs bridge={bridge} />
+      <CityNpcs bridge={bridge} rain={rain} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />

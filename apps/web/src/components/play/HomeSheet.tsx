@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { playSfx, type SfxName } from "@avoria/game-client/audio";
 import { HOME_CONFIG } from "@avoria/game-config";
 import { api, ApiError } from "../../lib/api";
 import { DetailBar, GamePanel, ItemCard } from "../ui";
@@ -54,11 +55,12 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
   const built = !!doneAt && doneAt <= now + offset;
   useEffect(() => { if (built) void load().catch(() => undefined); }, [built]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function run(path: string, body?: object) {
+  async function run(path: string, body?: object, sound?: SfxName) {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(null);
     try {
       await api(path, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: body ? JSON.stringify(body) : undefined });
+      if (sound) playSfx(sound);
       await load();
       await onChanged();
     } catch (e) {
@@ -86,9 +88,9 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
     const icon = <Img src={TREE_IMG[t.code] ?? ""} size={44} />;
     if (!t.owned)
       return <DetailBar icon={icon} name={t.name} meta="Mua cây giống, trồng ở góc trái vườn" actionLabel={level < t.unlockLevel ? `Cần Cấp ${t.unlockLevel}` : `Trồng · ${fmt(t.saplingXu ?? 0)} Xu`}
-        actionDisabled={busy || level < t.unlockLevel} onAction={() => void run("v1/trees/plant", { treeCode: t.code })} />;
+        actionDisabled={busy || level < t.unlockLevel} onAction={() => void run("v1/trees/plant", { treeCode: t.code }, "plant")} />;
     return <DetailBar icon={icon} name={t.name} meta={t.ripe ? "Quả chín rồi!" : `Chín sau ${remaining(t.readyAt, offset, now)}`}
-      actionLabel="Hái quả" actionDisabled={busy || !t.ripe} onAction={() => void run("v1/trees/harvest", { treeCode: t.code })} />;
+      actionLabel="Hái quả" actionDisabled={busy || !t.ripe} onAction={() => void run("v1/trees/harvest", { treeCode: t.code }, "harvest")} />;
   }
 
   return (

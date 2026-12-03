@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { POIS } from "./hanoi-world";
-import type { VehicleDef } from "./world";
+import { POIS, findCityRoute } from "./hanoi-world";
+import { routeLength, type VehicleDef } from "./world";
 
 export const SHIPPER_KIND = {
   AGRI: "AGRI",
@@ -17,10 +17,15 @@ const positiveInt = z.number().int().positive().max(1_000_000);
 const reward = z
   .object({ xu: positiveInt, xp: positiveInt, reputation: positiveInt })
   .strict();
+const poiList = z.array(z.string().refine((code) => POIS.some((p) => p.code === code), "POI không tồn tại")).max(30);
+// Tuyến sinh động (FIX-02): điểm đón lấy trong pickupPois (rỗng = mọi POI đã mở), điểm giao là POI đã mở bất kỳ.
+// Default để bản config cũ đã publish (chưa có các trường này) vẫn đọc được.
 const rule = z
   .object({
     minSeconds: positiveInt,
     xuPerMeter: z.number().positive().max(100),
+    baseXu: positiveInt.default(100),
+    pickupPois: poiList.default([]),
   })
   .strict();
 const poi = z
@@ -63,20 +68,18 @@ export const ShipperSchema = z
         [PASSENGER]: rule.extend({ minVehicleTier: z.literal(MOTORBIKE) }),
       })
       .strict(),
-    routes: z.array(route).length(6),
+    /** Độ dài tuyến chấp nhận được trên đồ thị đường (m). */
+    routeMeters: z
+      .object({ min: positiveInt, max: positiveInt })
+      .strict()
+      .refine((r) => r.min < r.max, "min phải nhỏ hơn max")
+      .default({ min: 300, max: 1500 }),
+    /** Bảo trì đè lên đơn: hủy không bị chờ phạt. */
+    maintenanceNoPenalty: z.boolean().default(true),
+    /** @deprecated 6 tuyến cố định cũ; giữ để đọc được config đã publish, không còn dùng. */
+    routes: z.array(route).optional(),
   })
-  .strict()
-  .refine(
-    (cfg) =>
-      new Set(cfg.routes.map((r) => r.code)).size === cfg.routes.length &&
-      Object.values(SHIPPER_KIND).every(
-        (kind) => cfg.routes.filter((r) => r.kind === kind).length === 2,
-      ),
-    {
-      path: ["routes"],
-      message: "Cần hai tuyến mỗi loại và mã tuyến duy nhất",
-    },
-  );
+  .strict();
 
 export type ShipperConfig = z.infer<typeof ShipperSchema>;
 export type ShipperVehicleTier =
@@ -106,52 +109,53 @@ export const SHIPPER_CONFIG: ShipperConfig = {
   vip: { xp: 70, reputation: 15, multiplier: 1.8 },
   firstTrip: { xu: 200, xp: 50, reputation: 20 },
   rules: {
-    [AGRI]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE },
-    [FOOD]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE },
-    [PASSENGER]: { minSeconds: 75, xuPerMeter: 1, minVehicleTier: MOTORBIKE },
+    // nông sản đón ở chợ/trạm thu mua/tiệm hạt giống, đồ ăn ở quán; khách đón ở bất kỳ điểm nào đã mở
+    [AGRI]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE, baseXu: 100, pickupPois: ["cho_troi", "tram_thu_mua", "tiem_hat_giong"] },
+    [FOOD]: { minSeconds: 90, xuPerMeter: 0.6, minVehicleTier: BICYCLE, baseXu: 140, pickupPois: ["quan_an_vat", "tra_da_ba_tu", "tiem_tien_loi"] },
+    [PASSENGER]: { minSeconds: 75, xuPerMeter: 1, minVehicleTier: MOTORBIKE, baseXu: 180, pickupPois: [] },
   },
-  routes: [
-    {
-      code: "market-food",
-      kind: AGRI,
-      pickupPoi: "cho_troi",
-      dropoffPoi: "quan_an_vat",
-      baseXu: 80,
-    },
-    {
-      code: "market-tea",
-      kind: AGRI,
-      pickupPoi: "cho_troi",
-      dropoffPoi: "tra_da_ba_tu",
-      baseXu: 100,
-    },
-    {
-      code: "food-square",
-      kind: FOOD,
-      pickupPoi: "quan_an_vat",
-      dropoffPoi: "quang_truong",
-      baseXu: 120,
-    },
-    {
-      code: "tea-culture",
-      kind: FOOD,
-      pickupPoi: "tra_da_ba_tu",
-      dropoffPoi: "nha_van_hoa",
-      baseXu: 160,
-    },
-    {
-      code: "square-showroom",
-      kind: PASSENGER,
-      pickupPoi: "quang_truong",
-      dropoffPoi: "showroom_oto",
-      baseXu: 150,
-    },
-    {
-      code: "culture-station",
-      kind: PASSENGER,
-      pickupPoi: "nha_van_hoa",
-      dropoffPoi: "cay_xang_2",
-      baseXu: 220,
-    },
-  ],
+  routeMeters: { min: 300, max: 1500 },
+  maintenanceNoPenalty: true,
 };
+
+export interface ShipperRoute {
+  kind: ShipperKind;
+  pickupPoi: string;
+  dropoffPoi: string;
+  baseXu: number;
+  meters: number;
+}
+export type ShipperKind = (typeof SHIPPER_KIND)[keyof typeof SHIPPER_KIND];
+
+// Cổng về vườn là cửa dịch chuyển, không phải chỗ giao nhận
+const NOT_STOP = new Set(["cong_xom_vuon"]);
+const ROUTE_TRIES = 24;
+
+/**
+ * Sinh tối đa `perKind` tuyến mỗi loại từ POI người chơi đã mở, độ dài đường đi trong routeMeters.
+ * ponytail: thử ngẫu nhiên có giới hạn lần; bản đồ thưa quá thì có thể ra ít tuyến hơn, không lặp vô hạn.
+ */
+export function pickShipperRoutes(
+  cfg: ShipperConfig,
+  level: number,
+  perKind = 2,
+  random: () => number = Math.random,
+): ShipperRoute[] {
+  const open = POIS.filter((p) => p.minLevel <= level && !p.phase && !NOT_STOP.has(p.code));
+  const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
+  return Object.values(SHIPPER_KIND).flatMap((kind) => {
+    const rule = cfg.rules[kind];
+    const pickups = rule.pickupPois.length ? open.filter((p) => rule.pickupPois.includes(p.code)) : open;
+    const passenger = rule.minVehicleTier === MOTORBIKE;
+    const found: ShipperRoute[] = [];
+    for (let i = 0; i < ROUTE_TRIES && found.length < perKind && pickups.length; i++) {
+      const from = pick(pickups);
+      const to = pick(open);
+      if (to.code === from.code || found.some((r) => r.pickupPoi === from.code && r.dropoffPoi === to.code)) continue;
+      const meters = routeLength(findCityRoute(from.at, to.at, passenger));
+      if (meters < cfg.routeMeters.min || meters > cfg.routeMeters.max) continue;
+      found.push({ kind, pickupPoi: from.code, dropoffPoi: to.code, baseXu: rule.baseXu, meters });
+    }
+    return found;
+  });
+}

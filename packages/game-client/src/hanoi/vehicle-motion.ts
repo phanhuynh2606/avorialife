@@ -10,6 +10,8 @@ import { citySurfaceHeight } from "../city-surface";
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
+const clampUnit = (v: number) => Math.max(-1, Math.min(1, v));
+
 export function driveInput(
   held: ReadonlySet<string>,
   speed: number,
@@ -18,21 +20,28 @@ export function driveInput(
   max: number,
   car: boolean,
   dt: number,
+  /** Cần lái cảm ứng (−1…1, ga tiến +, rẽ trái +); có phím bấm thì phím thắng. */
+  pad?: { throttle: number; turn: number },
 ) {
-  const throttle =
+  const keyThrottle =
     Number(held.has("KeyW") || held.has("ArrowUp")) -
     Number(held.has("KeyS") || held.has("ArrowDown"));
-  const turn =
+  const keyTurn =
     Number(held.has("KeyA") || held.has("ArrowLeft")) -
     Number(held.has("KeyD") || held.has("ArrowRight"));
+  const throttle = keyThrottle || clampUnit(pad?.throttle ?? 0);
+  const turn = keyTurn || clampUnit(pad?.turn ?? 0);
   const accel = max / (car ? 2.4 : 1.6);
-  const want = throttle > 0 ? max : throttle < 0 ? -0.45 * max : 0;
+  const brakingToStop = throttle < 0 && speed > 0.05;
+  const want = brakingToStop ? 0 : throttle > 0 ? max * throttle : throttle < 0 ? 0.45 * max * throttle : 0;
   const rate =
-    want === 0
-      ? accel * 0.7
-      : Math.sign(want) !== Math.sign(speed) && Math.abs(speed) > 0.05
-        ? accel * 2.5
-        : accel;
+    brakingToStop
+      ? accel * 2.5
+      : want === 0
+        ? accel * 0.7
+        : Math.sign(want) !== Math.sign(speed) && Math.abs(speed) > 0.05
+          ? accel * 2.5
+          : accel;
   const t = Math.min(dt, 0.05);
   const velocity =
     speed + Math.max(-rate * t, Math.min(rate * t, want - speed));

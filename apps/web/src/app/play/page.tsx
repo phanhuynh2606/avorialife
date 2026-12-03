@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -17,6 +17,7 @@ import { DecorBar } from "../../components/DecorBar";
 import { JobTracker, jobAt } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useFarm } from "../../hooks/use-farm";
+import { useFarmKitchen } from "../../hooks/use-farm-kitchen";
 import { useBadges } from "../../hooks/use-badges";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
@@ -43,6 +44,8 @@ import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import { api, ApiError, logout } from "../../lib/api";
 import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings } from "../../lib/settings";
+import { useSingleTab } from "../../hooks/use-single-tab";
+import { AlertDialog } from "../../components/ui";
 
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
@@ -53,6 +56,7 @@ const GameCanvas = dynamic(
 export default function PlayPage() {
   const router = useRouter();
   const bridge = useMemo(createGameBridge, []);
+  const singleTab = useSingleTab();
   const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, setPets, homePets, walkingPet, guardPet, guardUnlockLevel, petFoodHours, look,
     houseLevel, setHouseLevel, serverInCityRef, load, patchBalance } = usePlayProfile();
   // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
@@ -70,6 +74,8 @@ export default function PlayPage() {
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
+  // Tab mở sẵn khi bấm rương/bảng nhật ký ngoài vườn; đóng panel thì về mặc định
+  const [propTab, setPropTab] = useState<string | undefined>();
   const [marketOpen, setMarketOpen] = useState(false);
   const [guildOpen, setGuildOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
@@ -123,6 +129,26 @@ export default function PlayPage() {
     await Promise.all([refreshFarm(bag), load(), refreshBadges(bag), refreshVisit()]);
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
 
+  // Giàn giáo quanh nhà khi đang nâng cấp: đọc job xây mỗi lần đóng bảng Nhà & Vườn
+  const [houseBuildAt, setHouseBuildAt] = useState<number | null>(null);
+  const hasProfile = !!profile;
+  useEffect(() => {
+    if (homeOpen || !hasProfile) return;
+    let alive = true;
+    api<{ building: { finishAt: string } | null }>("v1/home/house")
+      .then((h) => { if (alive) setHouseBuildAt(h.building ? Date.parse(h.building.finishAt) : null); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [homeOpen, hasProfile]);
+  const serverOffset = farm?.offset ?? 0;
+  useEffect(() => {
+    if (houseBuildAt === null) return;
+    // Xây xong thì gỡ giàn giáo; tải lại hồ sơ để server chốt job và trả cấp nhà mới
+    const t = setTimeout(() => { setHouseBuildAt(null); void refreshAll().catch(() => undefined); },
+      Math.min(2 ** 31 - 1, Math.max(0, houseBuildAt - Date.now() - serverOffset)));
+    return () => clearTimeout(t);
+  }, [houseBuildAt, serverOffset, refreshAll]);
+
   const {
     story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
     guide, mapMarks, lastHighlight,
@@ -141,11 +167,11 @@ export default function PlayPage() {
     bridge.send({ type: "walkTo", id, ...to });
   }, [bridge]);
 
-  const closeInventory = useCallback(() => setInventory(false), []);
+  const closeInventory = useCallback(() => { setInventory(false); setPropTab(undefined); }, []);
   const closeNpc = useCallback(() => setNpc(null), []);
   const closeGift = useCallback(() => setGiftOpen(false), []);
   const closeQuest = useCallback(() => setQuestOpen(false), []);
-  const closeFriends = useCallback(() => setFriendsOpen(false), []);
+  const closeFriends = useCallback(() => { setFriendsOpen(false); setPropTab(undefined); }, []);
   const closeOrders = useCallback(() => setOrdersOpen(false), []);
   const closeMail = useCallback(() => setMailOpen(false), []);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
@@ -172,6 +198,7 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior, setNavTarget });
 
   usePlayPolling({
@@ -222,6 +249,10 @@ export default function PlayPage() {
 
   useEffect(() => bridge.onEvent((event) => {
     if (event.type === "ready") { setSceneReady(true); bridge.send(lastHighlight.current); }
+    if (event.type === "notice") {
+      setToast(event.message);
+      return;
+    }
     if (event.type === "sceneLoading") {
       setSceneLoading(event.active ? { label: event.label, description: event.description, progress: event.progress } : null);
       return;
@@ -308,6 +339,15 @@ export default function PlayPage() {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals(); setBarnOpen(event.barn);
     }
+    if (event.type === "openFarmProp") {
+      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      closeModals();
+      if (event.prop === "home") setHomeOpen(true);
+      else if (event.prop === "kitchen") setKitchenOpen(true);
+      else if (event.prop === "chest") { setPropTab("chest"); setInventory(true); }
+      else { setPropTab("farm"); setFriendsOpen(true); }
+      return;
+    }
     if (event.type === "openKennel" && !visitingRef.current) {
       closeModals();
       setVetOpen("farm");
@@ -373,6 +413,16 @@ export default function PlayPage() {
         touchAction: "none",
       }}
     >
+      {singleTab.inactive && (
+        <AlertDialog
+          title="Tài khoản đang mở ở tab khác"
+          message="Bạn vừa mở game ở tab khác nên tab này tạm dừng để không lệch dữ liệu."
+          cancel="Về trang chủ"
+          action="Chơi tại đây"
+          onCancel={() => router.push("/")}
+          onAction={singleTab.takeOver}
+        />
+      )}
       <div className={`scene-fade${sceneFade ? " is-on" : ""}`} aria-hidden={!sceneFade}>
         <span>{sceneFade}</span>
       </div>
@@ -396,9 +446,12 @@ export default function PlayPage() {
           walkingPet={walkingPet}
           dirty={!!profile?.dirty}
           character={look ?? undefined}
+          houseBuildAt={houseBuildAt === null ? null : houseBuildAt - serverOffset}
+          cooking={cooking}
+          visiting={!!visiting}
           houseLevel={(visiting ? Math.min(3, Math.max(1, visiting.houseLevel)) : houseLevel) as 1 | 2 | 3}
           selfPlayerId={profile?.id}
-          paused={paused3d}
+          paused={paused3d || singleTab.inactive}
         />
       )}
       {place === "city" && (
@@ -408,6 +461,11 @@ export default function PlayPage() {
           onToast={setToast}
           onToggleRide={() => bridge.send({ type: "toggleRide" })}
           onCycleView={() => bridge.send({ type: "cycleRideView" })}
+          onNearestStation={(position, energy) => {
+            const nearest = POIS.filter((poi) => FUEL_STATIONS[poi.code] === energy)
+              .sort((a, b) => Math.hypot(a.at.x - position.x, a.at.y - position.y) - Math.hypot(b.at.x - position.x, b.at.y - position.y))[0];
+            if (nearest) setNavTarget(nearest.code);
+          }}
           onCharged={(kind) => {
             setVehicleState((prev) => ({
               ...prev,
@@ -544,6 +602,7 @@ export default function PlayPage() {
           onUseFertilizer={(item) => { setInventory(false); setToast(`Bấm vào ô đất đang lớn để bón ${item.name}`); }}
           onChanged={() => void refreshAll().catch(() => undefined)}
           onToast={setToast}
+          initialTab={propTab === "chest" ? "chest" : "bag"}
         />,
         document.body,
       )}
@@ -598,6 +657,7 @@ export default function PlayPage() {
       })()}
       {friendsOpen && profile && createPortal(
         <FriendsPanel
+          initialTab={propTab}
           level={profile.level}
           onClose={closeFriends}
           onVisit={enterVisit}

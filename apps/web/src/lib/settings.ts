@@ -11,10 +11,26 @@ export interface PlayerSettings {
   invertY: boolean;
   /** Phiên bản "Có gì mới" đã xem; khác bản mới nhất thì nút Cài đặt có chấm đỏ. */
   seenNews: string;
+  /** Điều khiển cảm ứng ngoài phố: nút bấm / vô lăng / joystick. */
+  driveMode: DriveMode;
+  /** Người thuận tay trái: đổi bên cụm lái và cụm ga-phanh. */
+  leftHand: boolean;
+  /** Độ nhạy tay lái cảm ứng (0,5–1,5). */
+  steerSens: number;
 }
 
+export type DriveMode = "buttons" | "wheel" | "joystick";
+export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
+  { id: "buttons", label: "Nút bấm" },
+  { id: "wheel", label: "Vô lăng" },
+  { id: "joystick", label: "Joystick" },
+];
+
 const KEY = "avoria.settings";
-export const DEFAULT_SETTINGS: PlayerSettings = { quality: "Trung", limitFps: 0, camSpeed: 1, invertY: false, seenNews: "" };
+export const DEFAULT_SETTINGS: PlayerSettings = {
+  quality: "Trung", limitFps: 0, camSpeed: 1, invertY: false, seenNews: "",
+  driveMode: "buttons", leftHand: false, steerSens: 1,
+};
 
 export function loadSettings(): PlayerSettings {
   try {

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { driveInput } from "./vehicle-motion";
+
+describe("driveInput reverse braking", () => {
+  it("stops forward motion at least as fast as the previous brake rate without reversing early", () => {
+    const max = 10;
+    const startSpeed = 4;
+    const dt = 0.05;
+    const brakeRate = (max / 2.4) * 2.5;
+    let speed = startSpeed;
+    let elapsed = 0;
+
+    while (speed > 0.05) {
+      const next = driveInput(new Set(["KeyS"]), speed, 0, 0, max, true, dt).velocity;
+      expect(next).toBeGreaterThanOrEqual(0);
+      speed = next;
+      elapsed += dt;
+    }
+
+    expect(elapsed).toBeLessThanOrEqual(Math.ceil((startSpeed / brakeRate) / dt) * dt);
+    expect(driveInput(new Set(["KeyS"]), 0.05, 0, 0, max, true, dt).velocity).toBeLessThan(0);
+  });
+});
+
+describe("driveInput cần lái cảm ứng", () => {
+  const max = 10, dt = 0.05;
+  it("ga nửa chừng chỉ đạt nửa tốc độ tối đa, phím bấm thắng cần lái", () => {
+    let v = 0;
+    for (let i = 0; i < 200; i++) v = driveInput(new Set(), v, 0, 0, max, false, dt, { throttle: 0.5, turn: 0 }).velocity;
+    expect(v).toBeCloseTo(5, 1);
+    expect(driveInput(new Set(["KeyS"]), 5, 0, 0, max, false, dt, { throttle: 1, turn: 0 }).velocity).toBeLessThan(5);
+  });
+  it("rẽ trái theo cần như phím A", () => {
+    const pad = driveInput(new Set(), 5, 0, 0, max, false, dt, { throttle: 1, turn: 1 });
+    const key = driveInput(new Set(["KeyW", "KeyA"]), 5, 0, 0, max, false, dt);
+    expect(pad.yaw).toBeCloseTo(key.yaw, 6);
+  });
+});

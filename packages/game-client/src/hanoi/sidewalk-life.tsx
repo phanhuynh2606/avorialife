@@ -52,6 +52,7 @@ const WALK_EDGE_INSET = 0.3;
 const PARKED_BIKE_STEP = 2.04;
 const ASSET = {
   motorbike: { length: 1.86, depth: 0.72 },
+  bicycle: { length: 1.92, depth: 0.62 },
   tea: { length: 1.66, depth: 0.58 },
   vendor: { length: 2.06, depth: 0.74 },
   cart: { length: 1.49, depth: 0.84 },
@@ -99,6 +100,7 @@ interface SidewalkPlacement {
 }
 interface SidewalkLifeProps {
   detail?: "full" | "low";
+  showVignettes?: boolean;
   placements: SidewalkPlacement[];
 }
 
@@ -305,6 +307,7 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
   ) {
     const { length, depth } = ASSET[kind];
     const atWall = kind === "cabinet";
+    if (depth + WALK_WIDTH + (atWall ? 0.07 : CURB_GAP) > SIDEWALK_WIDTH) return false;
     const offset = atWall
       ? SIDEWALK_WIDTH - depth / 2 - 0.07
       : CURB_GAP + depth / 2;
@@ -431,7 +434,13 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
     if (!kind) continue;
     const along = project(mid, road);
     for (const shift of [edge.len * 0.48, -edge.len * 0.48]) {
-      if (place(kind, road, side, along + shift, district)) break;
+      const slot = along + shift;
+      if (!place(kind, road, side, slot, district)) continue;
+      // Dùng cùng phép thử footprint để xe dựng cạnh hàng quán vẫn chừa lối đi.
+      if ((kind === "tea" || kind === "vendor") && houseHash(house, 57) < 0.45) {
+        place("bicycle", road, side, slot + Math.sign(shift) * 2.15, district);
+      }
+      break;
     }
   }
 
@@ -494,6 +503,9 @@ export function planSidewalkLife(map: HanoiMap = HANOI_MAP): SidewalkPlacement[]
 }
 
 function propGeometry(kind: PropKind, variant: number, low: boolean) {
+  if (kind === "bicycle") {
+    return buildStreetProp("xe-dap-hoa").solid.clone().translate(0, 0.025, 0);
+  }
   if (!low && (kind === "vendor" || kind === "cart")) {
     const geometry = buildStreetProp(
       kind === "vendor" ? "ganh-hang" : "xe-banh-mi",
@@ -614,7 +626,7 @@ function propGeometry(kind: PropKind, variant: number, low: boolean) {
   return merge(parts)!;
 }
 
-export function SidewalkLife({ detail = "full", placements }: SidewalkLifeProps) {
+export function SidewalkLife({ detail = "full", showVignettes = true, placements }: SidewalkLifeProps) {
   const batches = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -622,6 +634,7 @@ export function SidewalkLife({ detail = "full", placements }: SidewalkLifeProps)
     });
     const groups = new Map<string, SidewalkPlacement[]>();
     for (const p of placements) {
+      if (!showVignettes && (p.kind === "tea" || p.kind === "vendor" || p.kind === "bicycle")) continue;
       const key = `${p.kind}:${p.variant}`;
       const group = groups.get(key) ?? [];
       group.push(p);
@@ -649,7 +662,7 @@ export function SidewalkLife({ detail = "full", placements }: SidewalkLifeProps)
       return mesh;
     });
     return { material, meshes };
-  }, [detail, placements]);
+  }, [detail, placements, showVignettes]);
   useNearbyInstances(batches.meshes, CHUNK.streetDetailDistance);
 
   useDispose(batches, ({ material, meshes }) => {

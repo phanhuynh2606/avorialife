@@ -1,0 +1,83 @@
+import { afterEach, expect, it, vi } from "vitest";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+it("mở một context sau thao tác, lưu âm lượng và giới hạn một động cơ", async () => {
+  const makeGain = () => ({
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    gain: { value: 1, setTargetAtTime: vi.fn() },
+  });
+  const makeOscillator = () => ({
+    connect: vi.fn(() => makeGain()),
+    disconnect: vi.fn(),
+    frequency: { value: 0, setTargetAtTime: vi.fn() },
+    start: vi.fn(),
+    stop: vi.fn(),
+  });
+  const context = {
+    destination: {},
+    currentTime: 0,
+    state: "running",
+    createGain: vi.fn(makeGain),
+    createOscillator: vi.fn(makeOscillator),
+    resume: vi.fn(async () => {}),
+    suspend: vi.fn(async () => {}),
+  };
+  const Context = vi.fn(function () {
+    return context;
+  });
+  const visibility = Object.assign(new EventTarget(), { hidden: false });
+  const activation = { isActive: false };
+  const storage = { getItem: () => '{"sfx":0.4}', setItem: vi.fn() };
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { AudioContext: Context }),
+  );
+  vi.stubGlobal("AudioContext", Context);
+  vi.stubGlobal("document", visibility);
+  vi.stubGlobal("navigator", { userActivation: activation });
+  vi.stubGlobal("localStorage", storage);
+  const audio = await import("../src/audio/sfx");
+
+  expect(audio.getAudioOutput("sfx")).toBeUndefined();
+  expect(Context).not.toHaveBeenCalled();
+  activation.isActive = true;
+  const sfx = audio.getAudioOutput("sfx");
+  expect(sfx?.gain.gain.value).toBe(0.4);
+  expect(audio.getAudioOutput("voice")?.gain).not.toBe(sfx?.gain);
+  expect(Context).toHaveBeenCalledTimes(1);
+  const listener = vi.fn();
+  const unsubscribe = audio.subscribeAudioVolumes(listener);
+  audio.setAudioVolume("sfx", 2);
+  expect(audio.getAudioVolumes().sfx).toBe(1);
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(storage.setItem).toHaveBeenCalledWith(
+    "avoria.audio.volumes",
+    '{"music":1,"sfx":1,"voice":1}',
+  );
+  unsubscribe();
+
+  const bike = audio.createEngine("bicycle");
+  const motorbike = audio.createEngine("motorbike");
+  const car = audio.createEngine("car");
+  bike.setSpeed(5, 10);
+  motorbike.setSpeed(5, 10);
+  car.setSpeed(5, 10);
+  expect(context.createOscillator).toHaveBeenCalledTimes(1);
+  motorbike.stop();
+  car.setSpeed(5, 10);
+  expect(context.createOscillator).toHaveBeenCalledTimes(2);
+  car.stop();
+
+  visibility.hidden = true;
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  expect(context.suspend).toHaveBeenCalledTimes(1);
+  expect(audio.getAudioOutput("sfx")).toBeUndefined();
+  visibility.hidden = false;
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  expect(context.resume).toHaveBeenCalledTimes(1);
+});

@@ -1,7 +1,8 @@
 // Âm thanh minigame tổng hợp bằng WebAudio (0 file âm thanh): xúc xắc, bước ngựa, đá, xuất chuồng, lên đích, thắng.
 // Tắt/bật lưu localStorage; AudioContext chỉ tạo sau thao tác đầu của người chơi (trình duyệt chặn tự phát).
+import { getAudioOutput } from "@avoria/game-client/audio";
+
 const KEY = "avoria.mg.sfx";
-let ctx: AudioContext | null = null;
 let muted = (() => {
   try {
     return localStorage.getItem(KEY) === "off";
@@ -11,21 +12,13 @@ let muted = (() => {
 })();
 const subs = new Set<(m: boolean) => void>();
 
-function ac(): AudioContext | null {
-  if (muted || typeof window === "undefined") return null;
-  try {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-    return ctx;
-  } catch {
-    return null;
-  }
-}
+const output = () => muted ? undefined : getAudioOutput("sfx");
 
 /** Tiếng gõ ngắn: sine trượt tần + tắt nhanh. */
 function tone(freq: number, to: number, dur: number, type: OscillatorType = "sine", vol = 0.18, delay = 0) {
-  const a = ac();
-  if (!a) return;
+  const bus = output();
+  if (!bus) return;
+  const { context: a, gain } = bus;
   const t = a.currentTime + delay;
   const o = a.createOscillator();
   const g = a.createGain();
@@ -34,15 +27,16 @@ function tone(freq: number, to: number, dur: number, type: OscillatorType = "sin
   o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination);
+  o.connect(g).connect(gain);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
 
 /** Tiếng nhiễu lọc dải (lạch cạch, xào xạc). */
 function noise(freq: number, dur: number, vol = 0.25, delay = 0) {
-  const a = ac();
-  if (!a) return;
+  const bus = output();
+  if (!bus) return;
+  const { context: a, gain } = bus;
   const t = a.currentTime + delay;
   const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
   const d = buf.getChannelData(0);
@@ -55,7 +49,7 @@ function noise(freq: number, dur: number, vol = 0.25, delay = 0) {
   f.frequency.value = freq;
   f.Q.value = 1.2;
   g.gain.value = vol;
-  src.connect(f).connect(g).connect(a.destination);
+  src.connect(f).connect(g).connect(gain);
   src.start(t);
 }
 
@@ -63,14 +57,15 @@ function noise(freq: number, dur: number, vol = 0.25, delay = 0) {
 const clips = new Map<string, AudioBuffer | "loading" | "failed">();
 // maxSec: cắt file cho khớp hoạt ảnh (fade 0,12s cuối để không bị "bụp")
 function playClip(url: string, fallback: () => void, maxSec = Infinity) {
-  const a = ac();
-  if (!a) return;
+  const bus = output();
+  if (!bus) return;
+  const { context: a, gain } = bus;
   const c = clips.get(url);
   if (c && c !== "loading" && c !== "failed") {
     const src = a.createBufferSource();
     const g = a.createGain();
     src.buffer = c;
-    src.connect(g).connect(a.destination);
+    src.connect(g).connect(gain);
     const t = a.currentTime;
     const end = Math.min(maxSec, c.duration);
     g.gain.setValueAtTime(1, t + Math.max(0, end - 0.12));
@@ -82,9 +77,8 @@ function playClip(url: string, fallback: () => void, maxSec = Infinity) {
   fallback();
   loadClip(url);
 }
-// decodeAudioData chạy được cả khi AudioContext còn treo (chưa có thao tác người chơi)
 function loadClip(url: string) {
-  const a = ac();
+  const a = output()?.context;
   if (!a || clips.has(url)) return;
   clips.set(url, "loading");
   fetch(url)

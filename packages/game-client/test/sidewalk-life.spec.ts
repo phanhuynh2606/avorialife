@@ -53,8 +53,13 @@ describe("planSidewalkLife", () => {
 
   it("plans every prop and puts more parked motorbikes in the Old Quarter", () => {
     expect(new Set(placements.map(({ kind }) => kind))).toEqual(
-      new Set(["motorbike", "tea", "vendor", "cart", "bin", "cabinet"]),
+      new Set(["motorbike", "bicycle", "tea", "vendor", "cart", "bin", "cabinet"]),
     );
+    const shopfrontProps = placements.filter(({ kind }) => kind === "tea" || kind === "vendor");
+    for (const bike of placements.filter(({ kind }) => kind === "bicycle")) {
+      expect(shopfrontProps.some((prop) => prop.yaw === bike.yaw &&
+        Math.hypot(prop.x - bike.x, prop.z - bike.z) < 2.2)).toBe(true);
+    }
     const motorbikes = placements.filter(({ kind }) => kind === "motorbike");
     const oldQuarter = motorbikes.filter(
       ({ district }) => district === "old_quarter",

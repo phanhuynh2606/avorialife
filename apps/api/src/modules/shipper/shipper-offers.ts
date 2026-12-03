@@ -1,12 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { ShipperOffer } from "@avoria/contracts";
+import { shipperDeadlineSeconds, shipperRewardXu } from "@avoria/domain";
 import {
-  shipperDeadlineSeconds,
-  shipperDistance,
-  shipperRewardXu,
-} from "@avoria/domain";
-import {
-  findCityRoute,
+  pickShipperRoutes,
   POIS,
   SHIPPER_KIND,
   SHIPPER_VEHICLE_TIER,
@@ -20,15 +16,14 @@ export function buildShipperOffers(
   vehicles: Record<string, VehicleDef>,
   goods: { normal: OrderGood[]; vip: OrderGood[] },
   vipUnlocked: boolean,
+  level: number,
 ): ShipperOffer[] {
-  const groups = Object.values(SHIPPER_KIND).map((kind) => {
-    const routes = cfg.routes.filter((route) => route.kind === kind);
-    const first = randomInt(routes.length);
-    return [routes[first]!, ...routes.filter((_, i) => i !== first)];
-  });
-  const normal = groups.map(([route]) => route!);
+  // Tuyến sinh từ POI đã mở (2 tuyến/loại); mỗi loại 1 đơn thường, thêm 1 đơn thường ngẫu nhiên, phần còn lại là VIP
+  const routes = pickShipperRoutes(cfg, level);
+  const groups = Object.values(SHIPPER_KIND).map((kind) => routes.filter((route) => route.kind === kind));
+  const normal = groups.flatMap(([route]) => (route ? [route] : []));
   const extra = groups.flatMap(([, route]) => (route ? [route] : []));
-  normal.push(...extra.splice(randomInt(extra.length), 1));
+  if (extra.length) normal.push(...extra.splice(randomInt(extra.length), 1));
   const visible = [
     ...normal.map((route) => ({ route, vip: false })),
     ...(vipUnlocked ? extra.map((route) => ({ route, vip: true })) : []),
@@ -40,9 +35,7 @@ export function buildShipperOffers(
     if (!pickup || !dropoff) return [];
     const rule = cfg.rules[route.kind];
     const passenger = rule.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE;
-    const meters = shipperDistance(
-      findCityRoute(pickup.at, dropoff.at, passenger),
-    );
+    const meters = route.meters;
     const speeds = Object.values(vehicles)
       .filter((vehicle) => vehicle.kind === rule.minVehicleTier)
       .map((vehicle) => vehicle.speed);

@@ -37,6 +37,10 @@
     "./bridge": {
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
+    },
+    "./audio": {
+      "types": "./dist/audio/sfx.d.ts",
+      "default": "./dist/audio/sfx.js"
     }
   }
 }

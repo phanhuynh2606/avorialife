@@ -2,6 +2,7 @@
 
 import { CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
+import { playSfx } from "@avoria/game-client/audio";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { useEscape } from "../hooks/use-escape";
@@ -58,6 +59,8 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
     const url = visitUsername ? `v1/farms/${encodeURIComponent(visitUsername)}/help` : `v1/farming/${path}`;
     api<{ guildXpBonus?: number }>(url, { method: "POST", body: JSON.stringify({ plotIndex: plot.plotIndex, ...body }) })
       .then(result => {
+        if (path === "plant" || path === "harvest") playSfx(path);
+        if (path === "care" && "action" in body && body.action === "WATER") playSfx("water");
         if (result?.guildXpBonus) onGuildXp?.(`+${result.guildXpBonus} XP phúc lợi HTX`);
       })
       .catch((e) => onError(e instanceof ApiError ? e.message : "Không thực hiện được thao tác."))
@@ -209,6 +212,7 @@ export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, c
   }
   function send() {
     api("v1/trees/harvest", { method: "POST", body: JSON.stringify({ treeCode: tree.code }) })
+      .then(() => playSfx("harvest"))
       .catch((e) => onError(e instanceof ApiError ? e.message : "Không hái được quả."))
       .finally(() => void onChanged().catch(() => undefined));
   }
