@@ -3,6 +3,8 @@
 // Cửa Hàng Xe (nhận/mua/chọn xe), cây xăng/trạm sạc (nạp đầy) và đồng hồ + bảng gọi xe nhanh trên HUD.
 import { useEffect, useRef, useState } from "react";
 import {
+  CAR_SHOP_GROUPS,
+  vehicleCategoryLabel,
   FUEL_CONFIG,
   FUEL_STATIONS,
   VEHICLES,
@@ -22,7 +24,6 @@ export interface VehicleState {
 }
 
 const ENERGY_LABEL = { none: "Đạp chân", electric: "Điện", petrol: "Xăng" } as const;
-const TIER_LABEL: Record<VehicleDef["tier"], string> = { basic: "Cơ bản", mid: "Trung bình", luxury: "Sang trọng", premium: "Cao cấp", legend: "Huyền thoại" };
 const vnd = (n: number) => n.toLocaleString("vi-VN");
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 
@@ -58,69 +59,76 @@ export function VehicleShop({
   onToast: (m: string) => void;
 }) {
   const [busy, run] = useBusy(onToast);
+  const vehicles = Object.entries(VEHICLES).filter(([, v]) => v.soldAt === shop);
+  function renderCard([kind, v]: [VehicleCode, VehicleDef]) {
+    const owned = state.vehicles.some((x) => x.kind === kind);
+    const active = state.active === kind;
+    const locked = !owned && level < v.unlockLevel;
+    const buy = (currency: "GOLD" | "GEMS") =>
+      run(async () => {
+        const res = await api<VehicleState>("v1/city/vehicles/buy", {
+          method: "POST",
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({ kind, currency }),
+        });
+        onChanged(res);
+        onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
+      }, "Chưa mua được xe");
+    const choose = () =>
+      run(async () => {
+        onChanged(
+          await api<VehicleState>("v1/city/vehicles/active", {
+            method: "POST",
+            body: JSON.stringify({ kind }),
+          }),
+        );
+        onToast(`✓ Đã chọn ${v.name}`);
+      }, "Chưa đổi được xe");
+    return (
+      <div key={kind} className={`vh-card vh-c-${v.tier}${locked ? " is-locked" : ""}${active ? " is-active" : ""}`}>
+        <span className={`vh-tier vh-${v.tier}`}>{vehicleCategoryLabel(kind, v)}</span>
+        <div className="vh-pic">
+          <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
+          {locked && <span className="vh-lock">🔒 Cần cấp {v.unlockLevel}</span>}
+          {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
+        </div>
+        <b className="vh-name">{v.name}</b>
+        <div className="vh-stats">
+          <span>⚡ {Math.round(v.speed * 3.6)} km/h</span>
+          <span>{v.energy === "electric" ? "🔋" : v.energy === "petrol" ? "⛽" : "🦵"} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
+        </div>
+        {owned ? (
+          <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={choose}>
+            {active ? "Đang đi" : "Đi xe này"}
+          </button>
+        ) : (
+          <div className="vh-buy">
+            <button type="button" className="vh-btn vh-btn-xu" disabled={busy || locked} onClick={() => buy("GOLD")}>
+              {v.priceXu ? <>🪙 {vnd(v.priceXu)}</> : "Nhận miễn phí"}
+            </button>
+            {v.priceXu > 0 && v.priceGems != null && (
+              <button type="button" className="vh-btn vh-btn-gem" disabled={busy || locked} onClick={() => buy("GEMS")}>
+                💎 {vnd(v.priceGems)}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="gpn-qlist">
       <p>Đạt cấp là mở mua, có thể sở hữu nhiều xe và chọn xe muốn đi. Phím <b>B</b> để lên/xuống xe ngoài phố.</p>
-      <div className="vh-grid">
-      {Object.entries(VEHICLES)
-        .filter(([, v]) => v.soldAt === shop)
-        .map(([kind, v]) => {
-        const owned = state.vehicles.some((x) => x.kind === kind);
-        const active = state.active === kind;
-        const locked = !owned && level < v.unlockLevel;
-        const buy = (currency: "GOLD" | "GEMS") =>
-          run(async () => {
-            const res = await api<VehicleState>("v1/city/vehicles/buy", {
-              method: "POST",
-              headers: { "Idempotency-Key": crypto.randomUUID() },
-              body: JSON.stringify({ kind, currency }),
-            });
-            onChanged(res);
-            onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
-          }, "Chưa mua được xe");
-        const choose = () =>
-          run(async () => {
-            onChanged(
-              await api<VehicleState>("v1/city/vehicles/active", {
-                method: "POST",
-                body: JSON.stringify({ kind }),
-              }),
-            );
-            onToast(`✓ Đã chọn ${v.name}`);
-          }, "Chưa đổi được xe");
-        return (
-          <div key={kind} className={`vh-card vh-c-${v.tier}${locked ? " is-locked" : ""}${active ? " is-active" : ""}`}>
-            <span className={`vh-tier vh-${v.tier}`}>{TIER_LABEL[v.tier]}</span>
-            <div className="vh-pic">
-              <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
-              {locked && <span className="vh-lock">🔒 Cần cấp {v.unlockLevel}</span>}
-              {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
-            </div>
-            <b className="vh-name">{v.name}</b>
-            <div className="vh-stats">
-              <span>⚡ {Math.round(v.speed * 3.6)} km/h</span>
-              <span>{v.energy === "electric" ? "🔋" : v.energy === "petrol" ? "⛽" : "🦵"} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
-            </div>
-            {owned ? (
-              <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={choose}>
-                {active ? "Đang đi" : "Đi xe này"}
-              </button>
-            ) : (
-              <div className="vh-buy">
-                <button type="button" className="vh-btn vh-btn-xu" disabled={busy || locked} onClick={() => buy("GOLD")}>
-                  {v.priceXu ? <>🪙 {vnd(v.priceXu)}</> : "Nhận miễn phí"}
-                </button>
-                {v.priceXu > 0 && v.priceGems != null && (
-                  <button type="button" className="vh-btn vh-btn-gem" disabled={busy || locked} onClick={() => buy("GEMS")}>
-                    💎 {vnd(v.priceGems)}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+      {vehicles.some(([, v]) => v.kind === "car") ? CAR_SHOP_GROUPS.map(({ label, codes }) => {
+        const models = vehicles.filter(([code]) => codes.includes(code));
+        return models.length > 0 && (
+          <section className="gpn-section" key={label}>
+            <h3>{label}</h3>
+            <div className="vh-grid">{models.map(renderCard)}</div>
+          </section>
         );
-      })}
-      </div>
+      }) : <div className="vh-grid">{vehicles.map(renderCard)}</div>}
     </div>
   );
 }

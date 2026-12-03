@@ -44,11 +44,14 @@ const MODELS: Record<
   ebike: { url: "/models/vehicles/ebike.glb", wheelRadius: 0.271, steerAxis: [0, 0.976, -0.217] },
   // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
+  scooter_ev: { url: "/models/vehicles/scooter_ev.glb", wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403] },
+  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", wheelRadius: 0.35 },
   adventure: { url: "/models/vehicles/adventure.glb", wheelRadius: 0.32 },
   car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31 },
   jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46 },
   muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33 },
   sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35 },
+  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", wheelRadius: 0.376 },
   suv: { url: "/models/vehicles/suv.glb", wheelRadius: 0.41 },
   sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34 },
   supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31 },
@@ -158,10 +161,10 @@ function GlbVehicle({
   const { scene } = useGLTF(def.url);
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow, headlight } = useMemo(() => {
+  const { root, wheels, frontSteeringPivots, steer, crank, pedals, finishes, shadow, headlight } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
-    const frontWheels: THREE.Object3D[] = [];
+    const frontSteeringPivots: THREE.Object3D[] = [];
     const finishes = new Map<THREE.Material, THREE.Material>();
     const finish = (material: THREE.Material) => {
       const stock = material as THREE.MeshStandardMaterial;
@@ -190,8 +193,9 @@ function GlbVehicle({
         // Một số GLB cũ đặt nhãn trước/sau ngược với đầu xe +Z.
         if (!steer && root.worldToLocal(o.getWorldPosition(wheelPivot)).z > 0) {
           // Xe không có node `steer` riêng (ô tô, adventure): xoay Y trước X để bánh trước vừa rẽ vừa lăn
-          o.rotation.order = "YXZ";
-          frontWheels.push(o);
+          const pivot = o.parent?.name.startsWith("steer_f_") ? o.parent : o;
+          pivot.rotation.order = "YXZ";
+          frontSteeringPivots.push(pivot);
         }
       }
       const mesh = o as THREE.Mesh;
@@ -210,7 +214,7 @@ function GlbVehicle({
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     root.position.y -= new THREE.Box3().setFromObject(root).min.y;
     const bounds = new THREE.Box3().setFromObject(root);
-    return { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null, headlight: [0, bounds.max.y * 0.68, bounds.max.z + 0.04] as const };
+    return { root, wheels, frontSteeringPivots, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null, headlight: [0, bounds.max.y * 0.68, bounds.max.z + 0.04] as const };
   }, [scene, showroom]);
   useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
   useDispose(shadow, (texture) => texture?.dispose());
@@ -227,7 +231,7 @@ function GlbVehicle({
     }
     const ang = steerAngle(steerRef?.current ?? 0, v);
     if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, ang);
-    else for (const w of frontWheels) w.rotation.y = ang;
+    else for (const w of frontSteeringPivots) w.rotation.y = ang;
   });
   return (
     <group>

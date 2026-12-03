@@ -234,6 +234,7 @@ const POD = 5;
 const LEGEND = 7;
 const SLOTS: InteriorSlot[] = [
   // Sân khấu Cao cấp cuối phòng. Coupe lệch trục cửa để không che dáng xe cổ.
+  { car: "supercar_ev", x: 19.2, y: 5.5, yaw: 0, spin: true },
   { car: "sport", x: 13, y: 5.5, yaw: 0, spin: true },
   { car: "coupe", x: 25.3, y: 5.5, yaw: 0, spin: true },
   { car: "supercar", x: 31, y: 5.5, yaw: 0, spin: true },
@@ -241,9 +242,10 @@ const SLOTS: InteriorSlot[] = [
   { car: "classic", x: 22, y: 16, yaw: 0, spin: true },
   // Phổ thông bên trái, xe chéo nhìn ra lối đi
   { car: "car", x: 6.5, y: 14, yaw: 0.6 },
-  { car: "jeep", x: 6.5, y: 21, yaw: 0.6 },
-  { car: "muscle", x: 13.5, y: 17.5, yaw: 0.6 },
+  { car: "jeep", x: 4.8, y: 22.4, yaw: 0.6 },
+  { car: "muscle", x: 10.8, y: 22.4, yaw: 0.6 },
   // Sang trọng bên phải
+  { car: "fullsize_suv", x: 16.8, y: 22.4, yaw: -0.6 },
   { car: "suv", x: 37.5, y: 14, yaw: -0.6 },
   { car: "sedan_ev", x: 37.5, y: 21, yaw: -0.6 },
 ];
@@ -311,10 +313,11 @@ export const INTERIORS: Record<string, InteriorDef> = {
     loadingBg: "/images/showroom-loading-bg.webp",
     stage: STAGE,
     zones: [
-      { name: "Cao cấp", x: STAGE.x, y: STAGE.y, w: STAGE.w, d: STAGE.h, color: "#2a2d33" },
-      { name: "Phổ thông", x: 1.5, y: 11, w: 16, d: 13.5, color: "#d8cfc0" },
+      { name: "Thể thao", x: STAGE.x, y: STAGE.y, w: STAGE.w, d: STAGE.h, color: "#2a2d33" },
+      { name: "Phổ thông", x: 2, y: 11, w: 9, d: 6, color: "#d8cfc0" },
+      { name: "Tầm trung", x: 1.5, y: 19.65, w: 18.5, d: 5.5, color: "#d8cfc0" },
       { name: "Huyền thoại", x: 18.5, y: 12.5, w: LEGEND, d: LEGEND, color: "#7a1f24" },
-      { name: "Sang trọng", x: 32, y: 11, w: 10.5, d: 13.5, color: "#c9b48a" },
+      { name: "Hạng sang", x: 32, y: 11, w: 10.5, d: 13.5, color: "#c9b48a" },
     ],
     slots: SLOTS,
     solids: [

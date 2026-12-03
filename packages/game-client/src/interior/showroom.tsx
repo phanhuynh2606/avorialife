@@ -1,4 +1,4 @@
-// Showroom ô tô trong nhà 44 × 30 m: 4 khu (Phổ thông, Sang trọng, Huyền thoại giữa phòng, Cao cấp trên sân khấu cuối),
+// Showroom ô tô trong nhà 44 × 30 m: 5 khu (Phổ thông, Tầm trung, Hạng sang, Huyền thoại giữa phòng, Thể thao trên sân khấu cuối),
 // lễ tân có Anh Khoa, góc chờ sofa. Toạ độ phòng (x, y) vẽ ra 3D là (x, 0, y). Gần xe hiện bảng giá, E mở bảng mua; ra cửa thì về phố.
 import { Environment } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -6,6 +6,7 @@ import { Suspense, useMemo, useRef, useState } from "react";
 import { useDispose } from "../hooks/use-dispose";
 import * as THREE from "three/webgpu";
 import {
+  vehicleCategoryLabel,
   INTERIORS,
   VEHICLES,
   type InteriorSlot,
@@ -36,18 +37,13 @@ const DIFFUSER = "#fff2d8";
 // đứng trong bán kính này quanh tâm bục thì bảng giá sáng lên, E mở bảng mua
 const NEAR = 4.2;
 const vnd = (n: number) => n.toLocaleString("vi-VN");
-const TIER: Record<string, [string, string]> = {
-  basic: ["CƠ BẢN", "#7a8a6a"],
-  mid: ["TRUNG BÌNH", "#3f7fb8"],
-  luxury: ["SANG TRỌNG", "#8a5cc0"],
-  premium: ["CAO CẤP", "#d07a1e"],
-  legend: ["HUYỀN THOẠI", "#b8862b"],
-};
+const TIER_COLOR = { basic: "#7a8a6a", mid: "#3f7fb8", luxury: "#8a5cc0", premium: "#d07a1e", legend: "#b8862b" };
 
 /** Bảng thông số đứng trước xe như showroom thật: dải màu hạng, tên, giá Xu/KC, cấp mở. */
 function makeSpecBoard(car: string) {
   const v = VEHICLES[car]!;
-  const [tier, color] = TIER[v.tier] ?? ["", "#555"];
+  const tier = vehicleCategoryLabel(car, v).toLocaleUpperCase("vi-VN");
+  const color = TIER_COLOR[v.tier];
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 320;
@@ -289,7 +285,7 @@ function StageBackdrop({ width, center }: { width: number; center: number }) {
           ))}
         </group>
       ))}
-      <ZoneSign name="Cao cấp" x={0} y={0.84} h={3.9} size={3.7} />
+      <ZoneSign name="Thể thao" x={0} y={0.84} h={3.9} size={3.7} />
     </group>
   );
 }
@@ -382,7 +378,7 @@ export function Showroom({
         </mesh>
       ))}
       {def.zones
-        .filter((z) => z.name !== "Cao cấp")
+        .filter((z) => z.name !== "Thể thao")
         .map((z) => (
           <group key={z.name}>
             <mesh
@@ -406,7 +402,7 @@ export function Showroom({
             />
           </group>
         ))}
-      {/* Sân khấu Cao cấp và vách sau. */}
+      {/* Sân khấu Thể thao và vách sau. */}
       <mesh
         position={[stage.x + stage.w / 2, STAGE_H / 2, stage.y + stage.h / 2]}
         receiveShadow

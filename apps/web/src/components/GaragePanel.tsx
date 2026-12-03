@@ -2,19 +2,12 @@
 
 // Bảng Lán Xe tại Nông trại: xem toàn bộ xe đã sở hữu, chọn xe đậu dưới lán và lái ra phố (không sạc miễn phí ở vườn).
 import { useState } from "react";
-import { FUEL_CONFIG, VEHICLES, type VehicleCode, type VehicleDef } from "@avoria/game-config";
+import { FUEL_CONFIG, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GamePanel } from "./ui";
 import type { VehicleState } from "./VehiclePanel";
 
-const TIER_LABEL: Record<VehicleDef["tier"], string> = {
-  basic: "Cơ bản",
-  mid: "Trung bình",
-  luxury: "Sang trọng",
-  premium: "Cao cấp",
-  legend: "Huyền thoại",
-};
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -40,7 +33,7 @@ function GarageCard({
   const low = def.energy !== "none" && ratio < FUEL_CONFIG.lowRatio;
   return (
     <div className={`vh-card vh-c-${def.tier}${active ? " is-active" : ""}`}>
-      <span className={`vh-tier vh-${def.tier}`}>{TIER_LABEL[def.tier]}</span>
+      <span className={`vh-tier vh-${def.tier}`}>{vehicleCategoryLabel(kind, def)}</span>
       <div className="vh-pic">
         <img src={`/images/vehicles/${kind}.webp`} alt={def.name} loading="lazy" />
         <span className="vh-own">{active ? "★ Đang đậu ở lán" : "✓ Trong kho"}</span>
