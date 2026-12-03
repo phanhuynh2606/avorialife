@@ -301,3 +301,20 @@ describe("Admin editorial workflow", () => {
     expect(invalidate).toHaveBeenCalledOnce();
   });
 });
+
+describe("cache config Shipper từ API cũ", () => {
+  it("điền mặc định tuyến động khi Redis còn bản thiếu routeMeters", async () => {
+    const { service, redis } = await setup();
+    const { routeMeters: _m, maintenanceNoPenalty: _n, ...old } = DEFAULT_GAMEPLAY_CONFIG.shipper;
+    const legacy = {
+      ...old,
+      rules: Object.fromEntries(
+        Object.entries(old.rules).map(([k, { baseXu: _b, pickupPois: _p, ...r }]) => [k, r]),
+      ),
+    };
+    await redis.set("config:published:shipper", JSON.stringify({ version: 1, data: legacy }), 300, true);
+    const { data } = await service.get("shipper");
+    expect(data.routeMeters).toEqual({ min: 300, max: 1500 });
+    expect(data.rules.AGRI.pickupPois).toEqual([]);
+  });
+});

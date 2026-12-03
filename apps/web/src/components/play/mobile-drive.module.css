@@ -1,9 +1,10 @@
-/* Cụm lái cảm ứng: lái bên trái, ga-phanh bên phải (đảo khi thuận tay trái); chừa safe-area tai thỏ */
+/* Cụm lái cảm ứng: lái bên trái, ga-phanh bên phải (đảo khi thuận tay trái).
+   Nằm trên khung chat (--chat-h, như BatchBar) và chừa cột nút tính năng mép phải để không đè HUD. */
 .root {
   position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
+  left: calc(var(--safe-left, 0px) + 12px);
+  right: calc(var(--safe-right, 0px) + 88px);
+  bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 76px) + 10px);
   display: flex;
   justify-content: space-between;
   align-items: flex-end;

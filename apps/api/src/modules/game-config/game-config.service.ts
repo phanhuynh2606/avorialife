@@ -302,6 +302,10 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       if (domain === "minigame" && !("mole" in result.data)) {
         return { ...result, data: parseConfigPayload("minigame", result.data) };
       }
+      // Bản Redis do API cũ ghi trước khi Shipper sinh tuyến động: parse lại để điền mặc định routeMeters/pickupPois/baseXu
+      if (domain === "shipper" && !("routeMeters" in result.data)) {
+        return { ...result, data: parseConfigPayload("shipper", result.data) };
+      }
       return result;
     }
 
