@@ -6,7 +6,9 @@ import {
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
+  FUEL_CONFIG,
   FUEL_STATIONS,
+  getGameDayKey,
   chargeSeconds,
   fastChargeCost,
   refuelCost,
@@ -226,6 +228,42 @@ export class VehicleService {
           return { kind, cost, remainingGold: Number(wallet.gold) };
         }),
     );
+    await this.notify(playerId);
+    return result;
+  }
+
+  /** Cạn xăng/pin giữa phố: nạp đủ chạy về trạm; mỗi ngày miễn phí freePerDay lần, sau đó trả Xu. */
+  public async rescue(playerId: string, key: string, now = new Date()) {
+    const { fuelM, freePerDay, priceXu } = FUEL_CONFIG.rescue;
+    const usedKey = `vehicle-rescue:${playerId}:${getGameDayKey(now)}`;
+    const result = await withIdempotency(this.redis, "vehicle-rescue", playerId, key, async (ledgerKey) => {
+      const used = Number((await this.redis.get(usedKey)) ?? 0);
+      const cost = used < freePerDay ? 0 : priceXu;
+      const out = await this.prisma.$transaction(async (tx: Tx) => {
+        const player = await lockPlayer(tx, playerId);
+        const kind = player.activeVehicle;
+        const def = kind ? (await this.table())[kind] : undefined;
+        if (!kind || !def || def.energy === "none")
+          throw new BadRequestException("Xe này không cần cứu hộ");
+        const v = await tx.playerVehicle.findUniqueOrThrow({
+          where: { playerId_kind: { playerId, kind } },
+        });
+        // DB ghi chậm tối đa flushEveryM so với realtime nên coi dưới mức đó là đã cạn
+        if (v.fuelM >= FUEL_CONFIG.flushEveryM) throw new BadRequestException("Xe vẫn còn xăng/pin");
+        const wallet = cost
+          ? await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(cost) }], "SHOP_BUY", { type: "vehicle_rescue", id: kind }, ledgerKey)
+          : null;
+        const next = Math.min(def.rangeM, fuelM);
+        await tx.playerVehicle.update({
+          where: { playerId_kind: { playerId, kind } },
+          data: { fuelM: next, chargeUntil: null },
+        });
+        return { kind, fuelM: next, cost, remainingGold: wallet ? Number(wallet.gold) : null };
+      });
+      // ponytail: đếm lượt miễn phí bằng Redis theo ngày game; mất Redis thì cùng lắm cho thêm 1 lượt miễn phí
+      await this.redis.incr(usedKey, 2 * 24 * 3600);
+      return { ...out, freeLeft: Math.max(0, freePerDay - used - 1) };
+    });
     await this.notify(playerId);
     return result;
   }

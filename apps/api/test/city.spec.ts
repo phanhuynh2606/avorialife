@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  FUEL_CONFIG,
   POIS,
   testConfigReader,
 } from "@avoria/game-config";
@@ -27,6 +28,11 @@ function fakeRedis(presence?: { zoneId: string | null; x: number; y: number } | 
       return true;
     }),
     del: vi.fn(async (k: string) => void store.delete(k)),
+    incr: vi.fn(async (k: string) => {
+      const n = Number(store.get(k) ?? 0) + 1;
+      store.set(k, String(n));
+      return n;
+    }),
     publish: vi.fn(async () => 1),
   };
 }
@@ -223,6 +229,18 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(res.cost).toBe(200);
     expect(res.fuelM).toBe(27500);
     await expect(svc("cay_xang_1").refuel("p_1", "cay_xang_1", "k3")).rejects.toThrow(/đầy/);
+  });
+
+  it("FIX-01: cứu hộ khi cạn xăng — lượt đầu trong ngày miễn phí, sau đó trả Xu; còn xăng thì không cứu", async () => {
+    const tx = fakeTx({ level: 16, activeVehicle: "motorbike" });
+    tx.playerVehicle.create({ data: { playerId: "p_1", kind: "motorbike", fuelM: 0 } });
+    const svc = new VehicleService({ $transaction: vi.fn((cb) => cb(tx)) } as any, fakeRedis() as any, cfg);
+    const free = await svc.rescue("p_1", "r1", now);
+    expect(free).toMatchObject({ cost: 0, fuelM: FUEL_CONFIG.rescue.fuelM, freeLeft: 0 });
+    await expect(svc.rescue("p_1", "r2", now)).rejects.toThrow(/còn xăng/);
+    await tx.playerVehicle.update({ where: { playerId_kind: { playerId: "p_1", kind: "motorbike" } }, data: { fuelM: 0 } });
+    const paid = await svc.rescue("p_1", "r3", now);
+    expect(paid.cost).toBe(FUEL_CONFIG.rescue.priceXu);
   });
 
   it("Sạc điện phải chờ: đặt chargeUntil theo phần pin thiếu, đang sạc thì không sạc lại", async () => {

@@ -149,6 +149,14 @@ export class CityController {
     );
   }
 
+  @Post(ApiRoutes.CITY.VEHICLE_RESCUE)
+  public async rescue(
+    @CurrentUser() user: JwtPayload,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
+    return this.vehicles.rescue(user.playerId, requireIdempotencyKey(idempotencyKey));
+  }
+
   @Post(ApiRoutes.CITY.VEHICLE_REFUEL)
   public async refuel(
     @CurrentUser() user: JwtPayload,

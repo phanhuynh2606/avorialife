@@ -146,17 +146,19 @@ function GlbVehicle({
   speedRef,
   steerRef,
   showroom,
+  night,
 }: {
   kind: VehicleCode;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
   showroom: boolean;
+  night: number;
 }) {
   const def = MODELS[kind]!;
   const { scene } = useGLTF(def.url);
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow } = useMemo(() => {
+  const { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow, headlight } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontWheels: THREE.Object3D[] = [];
@@ -207,7 +209,8 @@ function GlbVehicle({
       .filter((p): p is THREE.Object3D => !!p);
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     root.position.y -= new THREE.Box3().setFromObject(root).min.y;
-    return { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null };
+    const bounds = new THREE.Box3().setFromObject(root);
+    return { root, wheels, frontWheels, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null, headlight: [0, bounds.max.y * 0.68, bounds.max.z + 0.04] as const };
   }, [scene, showroom]);
   useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
   useDispose(shadow, (texture) => texture?.dispose());
@@ -229,6 +232,18 @@ function GlbVehicle({
   return (
     <group>
       <primitive object={root} />
+      {night > 0.4 && (vehicleKindOf(kind) === "motorbike" || vehicleKindOf(kind) === "car") && (
+        <>
+          <mesh position={headlight}>
+            <sphereGeometry args={[0.12, 8, 6]} />
+            <meshStandardMaterial color="#fff3bf" emissive="#fff0a8" emissiveIntensity={3} />
+          </mesh>
+          <mesh position={[0, 0.025, headlight[2] + 2]} rotation-x={-Math.PI / 2} scale={[1.4, 3.2, 1]}>
+            <circleGeometry args={[1, 24]} />
+            <meshBasicMaterial color="#ffe7a1" transparent opacity={0.1} depthWrite={false} />
+          </mesh>
+        </>
+      )}
       {shadow && (
         <mesh position-y={0.004} rotation-x={-Math.PI / 2}>
           <planeGeometry args={DISPLAY_SHADOW_SIZE} />
@@ -251,6 +266,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   speedRef: liveSpeed,
   steerRef,
   showroom = false,
+  night = 0,
 }: {
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
@@ -261,13 +277,14 @@ export const VehicleMesh = memo(function VehicleMesh({
   speedRef?: React.MutableRefObject<number>;
   /** Ánh sáng đèn xe và bóng tiếp xúc khi trưng bày trong showroom. */
   showroom?: boolean;
+  night?: number;
 }) {
   const own = useRef(speed);
   own.current = speed;
   const speedRef = liveSpeed ?? own;
   return Object.hasOwn(MODELS, kind) ? (
     <Suspense fallback={null}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} showroom={showroom} />
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} showroom={showroom} night={night} />
     </Suspense>
   ) : null;
 });

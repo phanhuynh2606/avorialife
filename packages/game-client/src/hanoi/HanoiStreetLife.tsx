@@ -5,9 +5,30 @@ import { memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HANOI_STREET_POST, HANOI_SURFACE, planStreetLife, type HanoiStreetPlacement } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_STREET_POST, HANOI_SURFACE, planStreetLife, type HanoiPoint, type HanoiStreetPlacement } from "@avoria/game-config";
 import { HanoiFlagMapContext } from "./street-flags";
 import { CHUNK } from "./ChunkedMesh";
+
+const HO_GUOM_WIRE_CLEARANCE_METERS = 35;
+
+function containsPoint(point: HanoiPoint, ring: readonly HanoiPoint[]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function distanceToSegment(point: HanoiPoint, a: HanoiPoint, b: HanoiPoint) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(point.x - a.x - dx * t, point.y - a.y - dy * t);
+}
+
+// HANOI_MAP.water không có tên; neo vào POI Tháp Rùa để chọn polygon bao Hồ Gươm.
+const turtleTower = HANOI_MAP.pois?.find(({ name }) => name === "Tháp Rùa");
+const hoGuom = turtleTower && HANOI_MAP.water.find(({ outline }) => containsPoint(turtleTower, outline));
 
 
 function colored(g: THREE.BufferGeometry, color: string) {
@@ -220,7 +241,9 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
     // dây điện võng: mỗi dây 4 đoạn bám theo parabol giữa 2 cột
     const SEG = 4;
     const segs: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
-    for (const w of L.wires)
+    for (const w of L.wires) {
+      const midpoint = { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 };
+      if (hoGuom && hoGuom.outline.some((a, i, ring) => distanceToSegment(midpoint, a, ring[(i + 1) % ring.length]!) < HO_GUOM_WIRE_CLEARANCE_METERS)) continue;
       for (const lane of [-0.5, 0, 0.5])
         for (let i = 0; i < SEG; i++) {
           const pt = (t: number) =>
@@ -231,6 +254,7 @@ export const HanoiStreetLife = memo(function HanoiStreetLife({
             );
           segs.push({ a: pt(i / SEG), b: pt((i + 1) / SEG) });
         }
+    }
     const wire = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.018, 0.018, 1, 3).translate(0, 0.5, 0),
       plain("#15161a", { roughness: 0.6 }),

@@ -1,7 +1,7 @@
 "use client";
 
 // Cửa Hàng Xe (nhận/mua/chọn xe), cây xăng/trạm sạc (nạp đầy) và đồng hồ + bảng gọi xe nhanh trên HUD.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FUEL_CONFIG,
   FUEL_STATIONS,
@@ -125,6 +125,31 @@ export function VehicleShop({
   );
 }
 
+/** Cạn xăng/pin giữa phố: gọi cứu hộ nạp đủ chạy về trạm; realtime báo lại mức nhiên liệu mới. */
+function RescueButton({ onToast }: { onToast: (m: string) => void }) {
+  const [busy, run] = useBusy(onToast);
+  const { freePerDay, priceXu } = FUEL_CONFIG.rescue;
+  return (
+    <button
+      type="button"
+      className="btn btn-primary"
+      disabled={busy}
+      title={`Mỗi ngày miễn phí ${freePerDay} lần, sau đó ${priceXu} Xu/lần`}
+      onClick={() =>
+        run(async () => {
+          const res = await api<{ cost: number; freeLeft: number }>("v1/city/vehicles/rescue", {
+            method: "POST",
+            headers: { "Idempotency-Key": crypto.randomUUID() },
+          });
+          onToast(res.cost ? `🛟 Cứu hộ xong (-${res.cost} Xu)` : "🛟 Cứu hộ miễn phí xong, chạy về trạm gần nhất nhé");
+        }, "Chưa gọi được cứu hộ")
+      }
+    >
+      🛟 Gọi cứu hộ
+    </button>
+  );
+}
+
 /** Đang sạc: trả Xu theo thời gian còn lại để sạc xong ngay. */
 function FastChargeButton({
   secondsLeft,
@@ -239,6 +264,7 @@ export function VehicleGauge({
   bridge,
   onToggleRide,
   onCycleView,
+  onNearestStation,
 }: {
   bridge: GameBridge;
   state: VehicleState;
@@ -248,11 +274,14 @@ export function VehicleGauge({
   onToast: (m: string) => void;
   onToggleRide?: () => void;
   onCycleView?: () => void;
+  onNearestStation?: (position: { x: number; y: number }, energy: "petrol" | "electric") => void;
 }) {
   const [callerOpen, setCallerOpen] = useState(false);
   const [{ kmh, pushing, riding }, setRide] = useState({ kmh: 0, pushing: false, riding: false });
+  const position = useRef({ x: 0, y: 0 });
   useEffect(() => bridge.onEvent((event) => {
     if (event.type !== "cityMove") return;
+    position.current = { x: event.x, y: event.y };
     const riding = !!event.riding;
     const pushing = !!event.pushing;
     const kmh = riding ? Math.round((event.speed ?? 0) * 3.6) : 0;
@@ -379,6 +408,14 @@ export function VehicleGauge({
               {charging > 0 && (
                 <FastChargeButton secondsLeft={charging} onToast={onToast} onDone={() => onCharged(active!.kind)} />
               )}
+              {low && onNearestStation && (
+                <button type="button" className="vhud-station" onClick={() => {
+                  if (def.energy !== "none") onNearestStation(position.current, def.energy);
+                }}>
+                  {def.energy === "petrol" ? "⛽ Cây xăng gần nhất" : "⚡ Trạm sạc gần nhất"}
+                </button>
+              )}
+              {charging <= 0 && active!.fuelM < FUEL_CONFIG.flushEveryM && <RescueButton onToast={onToast} />}
             </div>
           )}
         </div>
