@@ -56,6 +56,7 @@ let walk: ReturnType<typeof createHanoiMapWalk> | undefined;
 const getWalk = () => (walk ??= createHanoiMapWalk(HANOI_MAP));
 export const HANOI_WALK: ReturnType<typeof createHanoiMapWalk> = {
   walkable: (...args) => getWalk().walkable(...args),
+  vault: (...args) => getWalk().vault(...args),
   clear: (...args) => getWalk().clear(...args),
   route: (...args) => getWalk().route(...args),
   sweepVehicle: (...args) => getWalk().sweepVehicle(...args),
@@ -88,6 +89,22 @@ export const isPathWalkable = (a: Point, b: Point) =>
   isWalkable(a) &&
   isWalkable(b) &&
   HANOI_WALK.clear(fromHanoiWorld(a), fromHanoiWorld(b));
+export function findCityVault(from: Point, forward: Point) {
+  const zone = zoneAt(from);
+  if (zone === null) return null;
+  const plan = HANOI_WALK.vault(fromHanoiWorld(from), forward);
+  if (!plan) return null;
+  const landing = toHanoiWorld(plan.landing);
+  if (zoneAt(landing) !== zone) return null;
+  const support = plan.support && { ...toHanoiWorld(plan.support), height: plan.support.height };
+  return { ...plan, landing, support };
+}
+
+export function isCityVaultLanding(from: Point, to: Point) {
+  const plan = findCityVault(from, { x: to.x - from.x, y: to.y - from.y });
+  // The same padded obstacle corridor must produce the requested safe landing.
+  return !!plan && Math.hypot(plan.landing.x - to.x, plan.landing.y - to.y) < 0.02;
+}
 export function sweepHanoiVehicle(from: VehiclePose, to: VehiclePose, code: VehicleCode) {
   const footprint = HANOI_VEHICLE_FOOTPRINTS[code] ?? HANOI_VEHICLE_FOOTPRINTS.bicycle!;
   const result = HANOI_WALK.sweepVehicle(

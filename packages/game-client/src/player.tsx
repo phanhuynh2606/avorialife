@@ -5,9 +5,12 @@
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type AvatarClip } from "./avatar/constants";
+import { BICYCLE_CLIP, FOOT_CLIP, type AvatarClip } from "./avatar/constants";
 import { PresetAvatar } from "./avatar/PresetAvatar";
+import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { useBicycleTransition } from "./hooks/use-bicycle-transition";
+import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
 import { PetCompanion } from "./PetCompanion";
@@ -21,6 +24,7 @@ import {
   vehicleSpeed,
   interiorWalkable,
   findCityRoute,
+  findCityVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
   CHARACTERS_CONFIG,
@@ -38,14 +42,15 @@ import {
 } from "./farm";
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
-import { BARNS, COOP, cityWalkable, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
+import { BARNS, COOP, cityWalkable, findFarmVault, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
 import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
-import { driveInput, moveCityVehicle } from "./hanoi/vehicle-motion";
+import { driveInput, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
+import { playVehicleImpact } from "./hanoi/vehicle-impact-audio";
 
 // Phố: đi chậm hơn trần server 10% để gói đến dồn (mạng giật) vẫn không vượt quãng cho phép → không bị kéo ngược
 const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9;
@@ -158,7 +163,7 @@ export function PlayerController({
             wantRideRef.current = true;
           } else {
             wantRideRef.current = false;
-            if (canRideRef.current) setRiding((r) => c.on ?? !r);
+            if (canRideRef.current) requestRide.current(c.on);
           }
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
@@ -172,6 +177,7 @@ export function PlayerController({
   seatRef.current = seat;
   const standAt = useRef<THREE.Vector3 | null>(null);
   const [riding, setRiding] = useState(false);
+  const requestRide = useRef<(on?: boolean) => void>(() => {});
   const ridingRef = useRef(false);
   ridingRef.current = riding;
   const cityRef = useRef(city);
@@ -197,7 +203,7 @@ export function PlayerController({
           (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))
       )
         return;
-      setRiding((r) => !r);
+      requestRide.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -208,6 +214,13 @@ export function PlayerController({
   // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
   const activeCode: VehicleCode = vehicle ?? "bicycle";
   const activeVehicle: VehicleKind = VEHICLES[activeCode]?.kind ?? "bicycle";
+  const bicycleMode = mode === "city" && hasBicycle && activeVehicle === "bicycle";
+  const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding);
+  const { transition: rideTransition, parked: parkedBicycle } = bicycle;
+  const foot = useFootAnimation(mode);
+  requestRide.current = (on) => {
+    if (!foot.action) bicycle.toggle(ridingRef.current, on);
+  };
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
   const [oneShot, setOneShot] = useState<{
@@ -438,7 +451,7 @@ export function PlayerController({
   }, [controls, pos]);
   useCameraColliders(controls, houseLevel, riding);
 
-  usePlayerMovementKeys(held, run, target, walkRoute);
+  usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
 
   useFrame(({ camera }, dt) => {
     const px = pos.x,
@@ -455,6 +468,22 @@ export function PlayerController({
       standAt.current = null;
     }
     const oldYaw = yaw.current;
+    const { transition, brakeKeys, started } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
+    if (started) setOneShot(null);
+    const canJump = !ridingRef.current && !transition && !sitting;
+    let inAir = !!foot.action && canJump;
+    if (foot.action && !canJump) foot.finish(pos, () => false);
+    if (foot.requested.current && canJump && !inAir && !oneShot) {
+      const from = { x: pos.x, y: pos.z };
+      const forward = { x: Math.sin(oldYaw), y: Math.cos(oldYaw) };
+      const vault = indoor ? null : city
+        ? findCityVault(from, forward)
+        : findFarmVault(from, forward, rects, fences);
+      foot.start(pos, vault);
+      if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, false, "start");
+      inAir = true;
+    }
+    foot.requested.current = false;
     if (!ridingRef.current || !city || indoor) mountedCode.current = null;
     else if (mountedCode.current !== activeCode) {
       const pose = { x: pos.x, y: pos.z, yaw: oldYaw };
@@ -490,9 +519,15 @@ export function PlayerController({
     const dir = new THREE.Vector3();
     let stepNow = step;
     const driving =
-      city && ridingRef.current && (held.current.size > 0 || Math.abs(rideV.current) > 0.05);
-    if (driving) {
-      const input = driveInput(held.current, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt);
+      !transition && !inAir && city && ridingRef.current && (held.current.size > 0 || Math.abs(rideV.current) > 0.05);
+    if (transition || inAir) {
+      rideV.current = 0;
+      steer.current = 0;
+      wantLean.current = 0;
+      target.current = null;
+    } else if (driving) {
+      const keys = brakeKeys ?? held.current;
+      const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt);
       rideV.current = input.velocity;
       yaw.current = input.yaw;
       steer.current = input.steering;
@@ -545,6 +580,7 @@ export function PlayerController({
       const speedBefore = Math.abs(rideV.current);
       rideV.current *= motion.speedScale;
       if (motion.blockedBy && speedBefore - Math.abs(rideV.current) >= 1) {
+        if (motion.blockedBy === VEHICLE_BLOCK.OBSTACLE) playVehicleImpact();
         markVehicleMovement("client", {
           reason: motion.blockedBy, x: from.x, z: from.y, vehicle: mountedCode.current,
           beforeKmh: speedBefore * 3.6, afterKmh: Math.abs(rideV.current) * 3.6,
@@ -597,9 +633,11 @@ export function PlayerController({
         Math.min(1, dt * 10);
     }
     if (go && run.current !== running) setRunning(run.current);
+    foot.updatePace(go && canJump, run.current);
     // Khi ngồi, server giữ vị trí đứng trước bàn.
-    if (!sitting) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
+    if (!sitting && !inAir) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
     renderPosition.copy(pos);
+    const vaultLift = inAir ? foot.pose(renderPosition) : 0;
     if (!ridingRef.current) correctionOffset.set(0, 0, 0);
     else if (correctionOffset.lengthSq() > 0) {
       renderPosition.add(correctionOffset);
@@ -607,13 +645,18 @@ export function PlayerController({
       if (correctionOffset.lengthSq() < 0.000001) correctionOffset.set(0, 0, 0);
     }
     body.current?.position.copy(renderPosition);
+    if (transition) body.current?.position.set(transition.bike.x, 0, transition.bike.z);
     // City slabs are raised above logical y=0. Only offset rendering, never the 2D network position.
     const surfaceHeight = city ? citySurfaceHeight(renderPosition.x, renderPosition.z) : 0;
-    if (body.current && city) body.current.position.y = surfaceHeight + 0.008;
+    if (body.current && city) {
+      const bodySurface = transition ? citySurfaceHeight(transition.bike.x, transition.bike.z) : surfaceHeight;
+      body.current.position.y = bodySurface + 0.008;
+    }
+    if (body.current) body.current.position.y += vaultLift;
     playerPos.copy(pos);
     // Xe hai bánh nghiêng vào cua
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
-    if (body.current) body.current.rotation.set(0, yaw.current, lean.current, "YXZ");
+    if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
@@ -622,7 +665,7 @@ export function PlayerController({
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
   const onGround = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6) return;
+    if (e.delta > 6 || foot.action) return;
     if (!ok(e.point.x, e.point.z)) return;
     const to = e.point.clone().setY(0);
     // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)
@@ -641,15 +684,29 @@ export function PlayerController({
     }
   };
 
-  // shortcut: giữ tư thế idle khi đạp xe, thay khi có clip đạp xe
-  const act: AvatarClip = riding || seat
+  const finishAvatarClip = () => {
+    if (rideTransition) bicycle.finish(pos);
+    else if (foot.clip) {
+      const { vault } = foot.action ?? {};
+      const clear = (x: number, z: number) => {
+        if (city || !vault) return ok(x, z);
+        const plan = findFarmVault({ x: pos.x, y: pos.z }, { x: x - pos.x, y: z - pos.z }, rects, fences);
+        return !!plan && Math.hypot(x - plan.landing.x, z - plan.landing.y) < 0.02;
+      };
+      if (foot.finish(pos, clear)) sendPosition(controls?.azimuthAngle ?? 0, false, false, "land");
+    } else setOneShot(null);
+  };
+  const act: AvatarClip = rideTransition
+    ? (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
+    : riding || seat
     ? "driving"
-    : moving
+    : foot.clip ?? (moving
       ? running
         ? "run"
         : "walk"
-      : (oneShot?.clip ?? "idle");
-  const seatPose = riding ? vehicleRiderSeat(activeCode) : null;
+      : (oneShot?.clip ?? "idle"));
+  const seatPose = riding && !rideTransition ? vehicleRiderSeat(activeCode) : null;
+  const vaultSupport = act === FOOT_CLIP.VAULT ? foot.action?.vault?.support : undefined;
   return (
     <>
       <mesh
@@ -669,9 +726,18 @@ export function PlayerController({
       {walkingPet && mode === "city" && (
         <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} />
       )}
+      {bicycleMode && parkedBicycle && !rideTransition && !riding && (
+        <group
+          name="parked-bicycle"
+          position={[parkedBicycle.x, citySurfaceHeight(parkedBicycle.x, parkedBicycle.z) + 0.008, parkedBicycle.z]}
+          rotation-y={parkedBicycle.yaw}
+        >
+          <VehicleMesh kind={activeCode} />
+        </group>
+      )}
       <group ref={body} name="local-player">
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
-        {riding && (
+        {(riding || rideTransition) && (
           <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
@@ -687,11 +753,19 @@ export function PlayerController({
               colors={character?.colors ?? CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors}
               clip={act}
               nonce={oneShot?.n}
-              timeScale={city && moving && !riding ? 0.9 : 1}
-              onFinished={() => setOneShot(null)}
+              timeScale={act === FOOT_CLIP.VAULT ? VAULT_PLAYBACK_RATE : city && moving && !riding && !rideTransition ? 0.9 : 1}
+              progress={foot.action ? foot.progress : undefined}
+              onFinished={finishAvatarClip}
               onReady={onAvatarReady}
             />
-            <RiderRig hide={firstPersonRef} steer={steer} speed={rideV} vehicle={riding ? activeCode : null} />
+            {vaultSupport && <VaultHand support={vaultSupport} yaw={yaw.current} progress={foot.progress} />}
+            <RiderRig
+              hide={firstPersonRef}
+              steer={steer}
+              speed={rideV}
+              vehicle={riding || rideTransition ? activeCode : null}
+              bicycleTransition={!!rideTransition}
+            />
           </Suspense>
         </group>
         {city && <OverheadBubble chat={chatBubble} emote={emote} baseY={2.2} />}

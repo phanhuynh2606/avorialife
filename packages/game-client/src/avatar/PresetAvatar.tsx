@@ -1,16 +1,18 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { dot, mix, texture, uniform, vec3 } from "three/tsl";
-import { CHARACTERS_CONFIG, presetModelUrl } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
+import { FOOT_CLIP, isBicycleClip } from "./constants";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
-const HEIGHT = 1.6;
+const HEIGHT = PLAYER_HEIGHT;
+const BICYCLE_AUTHOR_HEIGHT = 1.7;
 const SHOE_OFFSETS = /(?:Toe_End|ToeBase|Foot)\.(?:position|scale)$/;
 const TOE_ROTATION = /ToeBase\.quaternion$/;
 const RUN_SHOE_TOE_BLEND = 0.44;
@@ -21,7 +23,7 @@ const sourceMaterials = new WeakMap<THREE.SkinnedMesh, THREE.MeshStandardMateria
 const GROUNDED_CLIPS = new Set([
   "idle",
   "walk",
-  "run_to_walk",
+  FOOT_CLIP.SLOW,
   "digging",
   "watering",
   "planting",
@@ -61,13 +63,15 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
 const ANIMATIONS_URL = "/models/characters/anims.glb";
+const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
-type Play = { clip?: string; nonce?: number; timeScale?: number; onFinished?: () => void; onReady?: () => void };
+type Play = { clip?: string; nonce?: number; timeScale?: number; progress?: RefObject<number>; onFinished?: () => void; onReady?: () => void };
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
-  // Khởi động cả ba request trước khi từng Suspense phải chờ asset trước đó.
+  // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
   useGLTF.preload(presetModelUrl(preset));
   useGLTF.preload(ANIMATIONS_URL);
+  useGLTF.preload(BICYCLE_ANIMATIONS_URL);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
 }
 
@@ -98,6 +102,7 @@ function Preset({
   clip = "idle",
   nonce,
   timeScale,
+  progress,
   onFinished,
   onReady,
   mask,
@@ -105,6 +110,7 @@ function Preset({
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(ANIMATIONS_URL);
+  const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(
     () => ({
@@ -185,10 +191,12 @@ function Preset({
   const clips = useMemo(() => {
     const cache = groundedClips.get(scene) ?? new Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
     groundedClips.set(scene, cache);
-    return animations.map((a) => {
+    return [...animations, ...bicycleAnimations].map((a) => {
+      const bicycle = isBicycleClip(a.name);
       const running = a.name === "run";
       const grounded = running || GROUNDED_CLIPS.has(a.name);
-      const cached = grounded ? cache.get(a.name) : undefined;
+      const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
+      const cached = grounded || airborne ? cache.get(a.name) : undefined;
       if (cached?.source === a) return cached.clip;
       const c = a.clone();
       // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
@@ -199,12 +207,13 @@ function Preset({
         !(!running && TOE_ROTATION.test(t.name)),
       );
       for (const t of c.tracks) {
-        // khoá hông theo mặt phẳng ngang: clip có dời gốc, game tự di chuyển nhân vật
         if (!t.name.endsWith("Hips.position")) continue;
         const v = t.values;
+        // Giữ cùng khoảng bước cạnh xe trên mọi preset đã chuẩn hóa chiều cao.
+        const stepScale = HEIGHT / (BICYCLE_AUTHOR_HEIGHT * model.scale.x);
         for (let i = 0; i < v.length; i += 3) {
-          v[i] = v[0]!;
-          v[i + 2] = v[2]!;
+          v[i] = bicycle ? v[i]! * stepScale : v[0]!;
+          v[i + 2] = bicycle ? v[i + 2]! * stepScale : v[2]!;
         }
       }
       if (running) {
@@ -212,13 +221,15 @@ function Preset({
         plantRunningShoes(c, model);
       } else if (grounded) {
         groundClipShoes(c, model);
+      } else if (airborne) {
+        groundTakeoff(c, model);
       }
-      if (grounded) cache.set(a.name, { source: a, clip: c });
+      if (grounded || airborne) cache.set(a.name, { source: a, clip: c });
       return c;
     });
-  }, [animations, model, scene]);
+  }, [animations, bicycleAnimations, model, scene]);
   const { actions, mixer } = useAnimations(clips, model);
-  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale);
+  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   return <primitive object={model} />;
@@ -342,6 +353,19 @@ function groundClipShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
   mixer.stopAllAction();
   hipsTrack.times = times;
   hipsTrack.values = hipValues;
+}
+
+function groundTakeoff(clip: THREE.AnimationClip, model: THREE.Object3D) {
+  const setup = prepareGroundSetup(clip, model, 30, false);
+  if (!setup) return;
+  const { hipsTrack, hips, hipsParent, soles, mixer, setPose, height } = setup;
+  setPose(0);
+  const point = hips.getWorldPosition(new THREE.Vector3());
+  point.y -= Math.min(...soles.map(height));
+  const offset = hipsParent.worldToLocal(point).y - hips.position.y;
+  for (let i = 1; i < hipsTrack.values.length; i += 3)
+    hipsTrack.values[i] = hipsTrack.values[i]! + offset;
+  mixer.stopAllAction();
 }
 
 function plantRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {

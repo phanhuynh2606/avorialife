@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { HanoiPlot } from "@avoria/game-config";
+import { PLOT_FENCE_HEIGHT, PLOT_FENCE_SIGN, type HanoiPlot } from "@avoria/game-config";
 import { useDispose } from "../hooks/use-dispose";
 
 /** Nền, rào và biển của tất cả lô dùng chung một mesh và một atlas. */
@@ -54,13 +54,13 @@ export function WaitingPlots({ plots }: { plots: readonly HanoiPlot[] }) {
         for (const [start = 0, end = 0] of spans) {
           if (end <= start) continue;
           const x = a.x + ux * (start + end) / 2, z = a.y + uy * (start + end) / 2;
-          add(new THREE.BoxGeometry(end - start, 1, 0.16).rotateY(rotation).translate(x, 0.5, z), "#887257");
+          add(new THREE.BoxGeometry(end - start, PLOT_FENCE_HEIGHT, 0.16).rotateY(rotation).translate(x, PLOT_FENCE_HEIGHT / 2, z), "#887257");
         }
         if (i === plot.front) {
-          const x = a.x + ux * (length / 2 + 1.8), z = a.y + uy * (length / 2 + 1.8);
+          const x = a.x + ux * (length / 2 + PLOT_FENCE_SIGN.offset), z = a.y + uy * (length / 2 + PLOT_FENCE_SIGN.offset);
           const yaw = rotation + (area > 0 ? Math.PI : 0);
           add(new THREE.BoxGeometry(0.1, 1.6, 0.1).translate(x, 0.8, z), "#674a31");
-          add(new THREE.BoxGeometry(2.7, 0.7, 0.04).rotateY(yaw).translate(x, 1.4, z), "#ffffff", true);
+          add(new THREE.BoxGeometry(PLOT_FENCE_SIGN.width, PLOT_FENCE_SIGN.height, 0.04).rotateY(yaw).translate(x, PLOT_FENCE_SIGN.centerY, z), "#ffffff", true);
         }
       }
     }

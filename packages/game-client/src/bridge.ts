@@ -192,6 +192,7 @@ export type GameEvent =
       heading: number;
       vehicleYaw?: number;
       riding?: boolean;
+      vault?: true;
       /** m/s thật của xe đang lái (bảng đồng hồ HUD) */
       speed?: number;
       /** đang dắt xe qua phố đi bộ cuối tuần */

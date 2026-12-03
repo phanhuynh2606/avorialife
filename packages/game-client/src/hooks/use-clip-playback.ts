@@ -1,8 +1,9 @@
 // Phát động tác cho nhân vật xương Mixamo + gắn dụng cụ vào tay theo động tác (PresetAvatar dùng).
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { buildToolGroup, type ToolId } from "../tools";
+import { isBicycleClip } from "../avatar/constants";
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
 const HANDS: HandBone[] = ["mixamorigRightHand", "mixamorigLeftHand"];
@@ -25,9 +26,10 @@ const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [nu
 const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
 
 /** Phát động tác (lặp/1 lần rồi gọi onFinished) + gắn dụng cụ vào tay theo động tác. */
-export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1) {
+export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1, progress?: RefObject<number>) {
   const done = useRef(onFinished);
   done.current = onFinished;
+  const previousClip = useRef(clip);
   useEffect(() => {
     // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)
     const spec = CLIP_TOOLS[clip];
@@ -71,6 +73,10 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
   }, [scene, clip]);
 
   useFrame(() => {
+    if (progress) {
+      const action = actions[clip];
+      if (action) progress.current = THREE.MathUtils.clamp(action.time / action.getClip().duration, 0, 1);
+    }
     if (clip !== "digging") return;
     const shovel = scene.getObjectByName("twoHand_tool_shovel");
     const handR = scene.getObjectByName("mixamorigRightHandMiddle1") ?? scene.getObjectByName("mixamorigRightHand");
@@ -101,18 +107,26 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
 
   useEffect(() => {
     const a = actions[clip];
+    const bicycleBoundary = isBicycleClip(clip) || isBicycleClip(previousClip.current);
+    previousClip.current = clip;
     // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích
-    for (const x of Object.values(actions)) if (x && x !== a && x.getEffectiveWeight() === 0) x.stop();
+    for (const x of Object.values(actions)) {
+      if (x && x !== a && (bicycleBoundary || x.getEffectiveWeight() === 0)) x.stop();
+    }
     if (!a) return;
     const once = !LOOPS.has(clip);
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
     a.clampWhenFinished = once;
-    a.reset().fadeIn(0.2).play();
+    a.reset();
+    if (!bicycleBoundary) a.fadeIn(0.2);
+    a.play();
     const fin = (e: { action: THREE.AnimationAction }) => void (e.action === a && done.current?.());
     mixer.addEventListener("finished", fin);
     return () => {
       mixer.removeEventListener("finished", fin);
-      a.fadeOut(0.2);
+      // The controller changes the avatar's origin at a bicycle clip boundary.
+      if (isBicycleClip(clip)) a.stop();
+      else a.fadeOut(0.2);
     };
   }, [actions, mixer, clip, nonce]);
   useEffect(() => {

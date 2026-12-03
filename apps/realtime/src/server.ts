@@ -37,6 +37,7 @@ import {
   PARK_POI_CODE,
   isNearPoi,
   isPathWalkable,
+  isCityVaultLanding,
   RIDE_HANDLING,
   sweepHanoiVehicle,
   vehicleYawDelta,
@@ -660,7 +661,9 @@ export function createRealtimeServer(
       const fromYaw = d.riding ? d.vehicleYaw ?? vehicleYaw : vehicleYaw;
       const turnOk = fromYaw === undefined || vehicleYaw === undefined || parse.data.vehicleYaw === undefined ||
         Math.abs(vehicleYawDelta(fromYaw, vehicleYaw)) <= Math.max(0.1, elapsed * RIDE_HANDLING.turnRate.twoWheels);
-      const pathOk = speedOk && turnOk && (inside
+      const pathOk = speedOk && turnOk && (parse.data.vault
+        ? !inside && !riding && !d.riding && isCityVaultLanding(d.pos, target)
+        : inside
         ? interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
         : vehicleYaw !== undefined && fromYaw !== undefined
           ? !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit

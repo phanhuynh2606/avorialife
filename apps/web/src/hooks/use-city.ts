@@ -249,11 +249,11 @@ export function useCity(input: Input) {
   }, [bridge, resetCityView, backToFarm, leaveCity]);
 
   // Gửi vị trí mình lên server khi đổi chỗ hoặc lên/xuống xe
-  const sendMove = useCallback((x: number, y: number, riding?: boolean, vehicleYaw?: number) => {
+  const sendMove = useCallback((x: number, y: number, riding?: boolean, vehicleYaw?: number, vault?: true) => {
     const prev = lastCityPosRef.current;
-    if (prev && x === prev.x && y === prev.y && !!riding === !!prev.riding && vehicleYaw === prev.vehicleYaw) return;
+    if (!vault && prev && x === prev.x && y === prev.y && !!riding === !!prev.riding && vehicleYaw === prev.vehicleYaw) return;
     lastCityPosRef.current = { x, y, riding, vehicleYaw };
-    realtimeRef.current?.move(x, y, riding, vehicleYaw);
+    realtimeRef.current?.move(x, y, riding, vehicleYaw, vault);
   }, []);
 
   const sendChat = useCallback(async (text: string) => {

@@ -9,7 +9,15 @@ import { E, makeKit } from "./kit";
 import { Tree } from "./trees";
 
 /** Chân các món đã đặt cho va chạm người chơi (player.tsx đọc mỗi bước); DecorLayer ghi lại khi danh sách đổi. */
-export const DECOR_BLOCKS: DecorRect[] = [];
+export const DECOR_BLOCKS: { id: string; rect: DecorRect }[] = [];
+const decorMeshes = new Map<string, THREE.Object3D>();
+
+export function decorObstacleHeight(id: string) {
+  const object = decorMeshes.get(id);
+  if (!object) return Infinity;
+  const box = new THREE.Box3().setFromObject(object);
+  return box.isEmpty() ? Infinity : box.max.y;
+}
 
 type Edit = { itemCode: string; rot: number; id?: string } | null;
 
@@ -135,6 +143,7 @@ function DecorVisualMesh({ visual, castShadow, night }: { visual: DecorVisual; c
 }
 
 function Piece({
+  id,
   code,
   rect,
   rot = 0,
@@ -144,6 +153,7 @@ function Piece({
   night = 0,
   onClick,
 }: {
+  id?: string;
   code: string;
   rect: DecorRect;
   rot?: number;
@@ -157,9 +167,14 @@ function Piece({
   const [x0, z0, x1, z1] = rect;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
+  const trackCollisionMesh = (node: THREE.Object3D | null) => {
+    if (!id) return;
+    if (node) decorMeshes.set(id, node);
+    else decorMeshes.delete(id);
+  };
   if (ghost || !item?.visual) {
     return (
-      <mesh position={[cx, 0.3, cz]} castShadow={!ghost && castShadow} onClick={onClick}>
+      <mesh ref={trackCollisionMesh} position={[cx, 0.3, cz]} castShadow={!ghost && castShadow} onClick={onClick}>
         <boxGeometry args={[x1 - x0 - 0.15, 0.6, z1 - z0 - 0.15]} />
         <meshStandardMaterial
           color={ghost ? (bad ? "#d9534f" : "#6fcf73") : (item?.color ?? "#999")}
@@ -170,7 +185,7 @@ function Piece({
     );
   }
   return (
-    <group position={[cx, 0, cz]} rotation-y={-(rot * Math.PI) / 2} onClick={onClick}>
+    <group ref={trackCollisionMesh} position={[cx, 0, cz]} rotation-y={-(rot * Math.PI) / 2} onClick={onClick}>
       <DecorVisualMesh visual={item.visual} castShadow={castShadow} night={night} />
     </group>
   );
@@ -204,7 +219,9 @@ export function DecorLayer({
   );
   useEffect(() => {
     DECOR_BLOCKS.length = 0;
-    for (const { r } of rects) DECOR_BLOCKS.push([r[0] + 0.075, r[1] + 0.075, r[2] - 0.075, r[3] - 0.075]);
+    for (const { d, r } of rects)
+      DECOR_BLOCKS.push({ id: d.id, rect: [r[0] + 0.075, r[1] + 0.075, r[2] - 0.075, r[3] - 0.075] });
+    return () => { DECOR_BLOCKS.length = 0; };
   }, [rects]);
   // Ô đặt được: 1 tấm mờ mỗi vùng, viền lưới bằng gridHelper cỡ vùng
   const zones = useMemo(
@@ -235,6 +252,7 @@ export function DecorLayer({
       {rects.map(({ d, r }) => (
         <Piece
           key={d.id}
+          id={d.id}
           code={d.itemCode}
           rect={r}
           rot={d.rot}

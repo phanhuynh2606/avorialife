@@ -1,8 +1,8 @@
 // Va chạm và tìm đường của người chơi: vật cản vườn (rào, nhà, ao, chuồng, cây), mép phố và A* lưới 0,5 m.
-import { DECOR_BLOCKS } from "./decor";
+import { DECOR_BLOCKS, decorObstacleHeight } from "./decor";
 import { barnFoot } from "./barns";
-import { FARM_NPCS, isWalkable } from "@avoria/game-config";
-import { FARM, FARM_BOUNDS, innerFences, insidePond } from "./farm";
+import { FARM_NPCS, findVault, isWalkable, PLAYER_COLLISION_RADIUS } from "@avoria/game-config";
+import { FARM, FARM_BOUNDS, FARM_FENCE_MAX_HEIGHT, FARM_FENCE_RAIL_TOP, innerFences, insidePond } from "./farm";
 import { coopHalfSize } from "./coop";
 import { CITY_GATE, LANE } from "./surroundings";
 import { SHOP_POLES } from "./shops";
@@ -11,7 +11,7 @@ import * as THREE from "three/webgpu";
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
   LANE_X = 60, // ngõ dài 140 m (surroundings), cho đi trong đoạn giữa
-  BODY_R = 0.3; // bán kính thân khi va chạm
+  BODY_R = PLAYER_COLLISION_RADIUS;
 // Gốc cây cần đi tới: mã cây ăn quả trong FARM.orchard, còn lại là cây khế
 export const treeXZ = (t: boolean | string) => {
   const at = (typeof t === "string" && FARM.orchard[t]) || FARM.tree;
@@ -77,12 +77,15 @@ const segDist = (
   );
   return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
 };
+const touchesRect = (x: number, z: number, [x0, z0, x1, z1]: readonly [number, number, number, number]) =>
+  x > x0 - BODY_R && x < x1 + BODY_R && z > z0 - BODY_R && z < z1 + BODY_R;
 
 export function walkable(
   x: number,
   z: number,
   rects: [number, number, number, number][],
   fences: [number, number, number, number][],
+  skipDecor = false,
 ) {
   const r = BODY_R;
   const inFarm =
@@ -102,13 +105,44 @@ export function walkable(
     z <= CITY_GATE.z + 0.2;
   if (!inFarm && !inGate && !inSideGate && !inGarageYard && !inLane && !inCityGate) return false;
   for (const f of fences) if (segDist(x, z, f) < r) return false;
-  for (const list of [rects, DECOR_BLOCKS])
-    for (const [x0, z0, x1, z1] of list)
-      if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false;
+  if (rects.some((rect) => touchesRect(x, z, rect))) return false;
+  if (!skipDecor && DECOR_BLOCKS.some(({ rect }) => touchesRect(x, z, rect))) return false;
   if (insidePond(x, z, r)) return false;
   for (const [cx, cz, cr] of CIRCLES)
     if (Math.hypot(x - cx, z - cz) < cr + r) return false;
   return true;
+}
+
+export function findFarmVault(
+  from: { x: number; y: number },
+  forward: { x: number; y: number },
+  rects: Parameters<typeof walkable>[2],
+  fences: Parameters<typeof walkable>[3],
+) {
+  const obstacles = fences.map((segment) => {
+    const [ax, az, bx, bz] = segment;
+    const dx = bx - ax, dz = bz - az;
+    const length = Math.hypot(dx, dz) || 1;
+    const rail = (x: number, z: number, inset: number) =>
+      ({ x: x - dz / length * inset, y: z + dx / length * inset });
+    return {
+      segment, height: FARM_FENCE_MAX_HEIGHT, supportHeight: FARM_FENCE_RAIL_TOP,
+      outline: [rail(ax, az, 0.06), rail(bx, bz, 0.06), rail(bx, bz, 0.10), rail(ax, az, 0.10)],
+    };
+  });
+  const decor = DECOR_BLOCKS.map(({ id, rect }) => ({
+    rect,
+    get height() { return decorObstacleHeight(id); },
+  }));
+  return findVault(from, forward, ({ x, y }) => {
+    // Ranh vườn, ao và vật cản ngoài nhóm có chiều cao vẫn chặn.
+    if (!walkable(x, y, rects, [], true)) return false;
+    const hits = [
+      ...obstacles.filter(({ segment }) => segDist(x, y, segment) < BODY_R),
+      ...decor.filter(({ rect }) => touchesRect(x, y, rect)),
+    ];
+    return hits.length > 1 ? false : hits[0];
+  });
 }
 
 // Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ

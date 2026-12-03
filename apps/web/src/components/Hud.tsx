@@ -63,6 +63,7 @@ const fmt = (n: number) => n.toLocaleString("vi-VN");
 // Phím tắt thật đang có trong game (đổi phím ở đâu thì sửa danh sách này)
 const KEYBINDS: [string, string][] = [
   ["W A S D / ←↑↓→", "Đi lại theo hướng camera"],
+  ["Space", "Nhảy tại chỗ / chống tay vượt vật cản thấp"],
   ["Kéo chuột / chạm kéo", "Xoay camera · lăn chuột để gần/xa"],
   ["Bấm mặt đất", "Đi tới chỗ bấm"],
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],

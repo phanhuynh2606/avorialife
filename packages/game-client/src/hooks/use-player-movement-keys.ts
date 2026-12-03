@@ -17,6 +17,7 @@ export function usePlayerMovementKeys(
   run: RefObject<boolean>,
   target: RefObject<Vector3 | null>,
   walkRoute: RefObject<Vector3[]>,
+  jumpRequested: RefObject<boolean>,
 ) {
   useEffect(() => {
     const typing = () => {
@@ -28,6 +29,15 @@ export function usePlayerMovementKeys(
     };
     const down = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
+      if (e.code === "Space") {
+        const focused = document.activeElement;
+        if (!e.repeat && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey &&
+            !typing() && !focused?.closest("button, a[href], [role=button], [role=dialog]")) {
+          e.preventDefault();
+          jumpRequested.current = true;
+        }
+        return;
+      }
       if (!MOVEMENT_KEYS[e.code] || typing()) return;
       held.current.add(e.code);
       target.current = null; // phím thắng lệnh bấm-để-đi
@@ -38,6 +48,7 @@ export function usePlayerMovementKeys(
       held.current.delete(e.code);
     };
     const blur = () => {
+      jumpRequested.current = false;
       run.current = false;
       held.current.clear();
       target.current = null; // quay lại tab không tự đi tiếp tới chỗ bấm cũ
@@ -58,5 +69,5 @@ export function usePlayerMovementKeys(
       window.removeEventListener("blur", blur);
       window.removeEventListener("focusin", focus);
     };
-  }, [held, run, target, walkRoute]);
+  }, [held, run, target, walkRoute, jumpRequested]);
 }

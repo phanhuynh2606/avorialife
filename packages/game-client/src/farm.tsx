@@ -215,6 +215,8 @@ function signTex() {
 }
 
 type FenceSeg = [[number, number], [number, number], [number, number][]];
+export const FARM_FENCE_MAX_HEIGHT = 1.2;
+export const FARM_FENCE_RAIL_TOP = 0.76;
 /** Rào trong (đầu mút x,z + khe theo t 0–1); dùng chung cho dựng hình và va chạm người chơi (player.tsx). */
 export function innerFences(houseLevel: number): FenceSeg[] {
   const zl = HW - PATH,
@@ -375,7 +377,7 @@ function build(unlocked: number, houseLevel: number) {
       const t = i / n;
       if (open(t)) continue;
       const end = i === 0 || i === n || open((i - 1) / n) || open((i + 1) / n);
-      post(a.clone().lerp(b, t), end ? 1.2 : 1.0, end ? 0.16 : 0.12, yaw);
+      post(a.clone().lerp(b, t), end ? FARM_FENCE_MAX_HEIGHT : 1.0, end ? 0.16 : 0.12, yaw);
     }
     const cuts = [0, ...gaps.flat(), 1];
     for (let k = 0; k < cuts.length; k += 2) {
@@ -383,7 +385,7 @@ function build(unlocked: number, houseLevel: number) {
         t1 = cuts[k + 1]!;
       if (t1 - t0 < 0.01) continue;
       const mid = a.clone().lerp(b, (t0 + t1) / 2).addScaledVector(side, 0.08);
-      for (const y of [0.35, 0.7]) {
+    for (const y of [0.35, FARM_FENCE_RAIL_TOP - 0.06]) {
         add("woodLight", box((t1 - t0) * len, 0.12, 0.04), [mid.x, y, mid.z], E(0, yaw, 0), 0.08);
         // Đinh tại mỗi cọc
         for (let i = Math.ceil(t0 * n); i <= Math.floor(t1 * n); i++) {

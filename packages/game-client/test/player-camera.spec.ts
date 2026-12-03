@@ -54,19 +54,46 @@ it("eases the camera over a curb while walking and settles after the player stop
   expect(frame.syncCam.current).toBe(false);
 });
 
-it("eases the camera look-ahead when a collision stops a car immediately", () => {
+function drivingCamera() {
   const moveTo = vi.fn<CameraControls["moveTo"]>();
   const controls = {
-    moveTo, rotateTo: vi.fn(), dollyTo: vi.fn(), update: vi.fn(),
-    currentAction: CameraControls.ACTION.NONE, azimuthAngle: 0, polarAngle: 1, distance: 6,
+    moveTo,
+    rotateTo: vi.fn(),
+    dollyTo: vi.fn(),
+    update: vi.fn(),
+    currentAction: CameraControls.ACTION.NONE,
+    azimuthAngle: 0,
+    polarAngle: 1,
+    distance: 6,
   } as unknown as CameraControls;
+  const camera = new THREE.PerspectiveCamera(40);
   const frame: Parameters<typeof updatePlayerCamera>[0] = {
-    controls, camera: new THREE.PerspectiveCamera(), pos: new THREE.Vector3(),
-    surfaceHeight: 0.04, cameraSurfaceHeight: { current: 0.04 }, city: true, riding: true,
-    activeVehicle: "car", yaw: 0, speed: 10, cameraRideSpeed: { current: 10 }, moved: false,
-    held: new Set(), rideView: { current: 0 }, viewBlend: { current: 0 }, firstPersonRef: { current: false },
-    syncCam: { current: false }, sinceDrag: { current: 0 }, forwardFor: { current: 0 }, dt: 1 / 60,
+    controls,
+    camera,
+    pos: new THREE.Vector3(),
+    surfaceHeight: 0.04,
+    cameraSurfaceHeight: { current: 0.04 },
+    city: true,
+    riding: true,
+    activeVehicle: "car",
+    yaw: 0,
+    speed: 10,
+    cameraRideSpeed: { current: 10 },
+    moved: false,
+    held: new Set(),
+    rideView: { current: 0 },
+    viewBlend: { current: 0 },
+    firstPersonRef: { current: false },
+    syncCam: { current: false },
+    sinceDrag: { current: 0 },
+    forwardFor: { current: 0 },
+    dt: 1 / 60,
   };
+  return { frame, camera, moveTo };
+}
+
+it("eases the camera look-ahead when a collision stops a car immediately", () => {
+  const { frame, moveTo } = drivingCamera();
   updatePlayerCamera(frame);
   const before = moveTo.mock.lastCall![2];
   frame.speed = 0;
@@ -75,4 +102,40 @@ it("eases the camera look-ahead when a collision stops a car immediately", () =>
   expect(before - moveTo.mock.lastCall![2]).toBeLessThan(1);
   for (let i = 0; i < 60; i++) updatePlayerCamera(frame);
   expect(before - moveTo.mock.lastCall![2]).toBeCloseTo(5);
+});
+
+it("changes driving FOV with the view, independently of speed", () => {
+  const { frame, camera } = drivingCamera();
+  frame.speed = 13;
+  for (let i = 0; i < 60; i++) updatePlayerCamera(frame);
+  expect(camera.fov).toBe(40);
+
+  frame.rideView.current = 1;
+  updatePlayerCamera(frame);
+  expect(camera.fov).toBeGreaterThan(40);
+  expect(camera.fov).toBeLessThan(66);
+  for (let i = 0; i < 120; i++) updatePlayerCamera(frame);
+  expect(camera.fov).toBeCloseTo(66, 1);
+});
+
+it("eases curb height in chase view and tracks it immediately at the rider's eye", () => {
+  const { frame, moveTo } = drivingCamera();
+  updatePlayerCamera(frame);
+  const before = moveTo.mock.lastCall![1];
+  frame.surfaceHeight = 0.18;
+  updatePlayerCamera(frame);
+  expect(moveTo.mock.lastCall![1] - before).toBeGreaterThan(0);
+  expect(moveTo.mock.lastCall![1] - before).toBeLessThan(0.14);
+
+  frame.syncCam.current = true;
+  updatePlayerCamera(frame);
+  expect(moveTo.mock.lastCall![1] - before).toBeCloseTo(0.14);
+
+  frame.rideView.current = 1;
+  frame.viewBlend.current = 1;
+  updatePlayerCamera(frame);
+  const firstPersonHeight = moveTo.mock.lastCall![1];
+  frame.surfaceHeight = 0.04;
+  updatePlayerCamera(frame);
+  expect(firstPersonHeight - moveTo.mock.lastCall![1]).toBeCloseTo(0.14);
 });

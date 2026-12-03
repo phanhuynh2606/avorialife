@@ -96,10 +96,10 @@ export function updatePlayerCamera({
 }: PlayerCameraFrame) {
   // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
   const ride = city && riding;
-  // The car stops at the obstacle immediately. Keep the look-ahead and zoom
-  // from jumping several metres in the same frame.
+  // The car stops at the obstacle immediately. Ease the change in chase framing.
   cameraRideSpeed.current = ride
-    ? cameraRideSpeed.current + (Math.abs(speed) - cameraRideSpeed.current) * (1 - Math.exp(-8 * dt))
+    ? cameraRideSpeed.current +
+      (Math.abs(speed) - cameraRideSpeed.current) * (1 - Math.exp(-8 * dt))
     : 0;
   const sp = cameraRideSpeed.current;
   const targetFirst = !!ride && RIDE_VIEWS[rideView.current]!.first;
@@ -124,9 +124,7 @@ export function updatePlayerCamera({
     ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
     : CAM.height;
   const persp = camera as THREE.PerspectiveCamera;
-  const wantFov = ride
-    ? v3.fov + (v1.fov - v3.fov) * u + Math.min(1, sp / 13) * 12
-    : 40;
+  const wantFov = ride ? v3.fov + (v1.fov - v3.fov) * u : 40;
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||
@@ -142,14 +140,20 @@ export function updatePlayerCamera({
   const previousHeight = cameraSurfaceHeight.current;
   const heightDelta = surfaceHeight - previousHeight;
   cameraSurfaceHeight.current =
-    ride || syncCam.current || Math.abs(heightDelta) < 0.001
+    syncCam.current || Math.abs(heightDelta) < 0.001
       ? surfaceHeight
       : previousHeight + heightDelta * (1 - Math.exp(-12 * dt));
-  if (moved || ride || syncCam.current || cameraSurfaceHeight.current !== previousHeight) {
+  if (
+    moved ||
+    ride ||
+    syncCam.current ||
+    cameraSurfaceHeight.current !== previousHeight
+  ) {
     syncCam.current = false;
+    // In first person, keep the camera at the rider's eye as the vehicle changes height.
     controls.moveTo(
       pos.x + Math.sin(yaw) * ahead,
-      targetY + cameraSurfaceHeight.current,
+      targetY + cameraSurfaceHeight.current * (1 - u) + surfaceHeight * u,
       pos.z + Math.cos(yaw) * ahead,
       false,
     );

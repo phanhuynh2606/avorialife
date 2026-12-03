@@ -18,6 +18,8 @@ export type AssetKey =
   | (typeof AssetKeys.MAPS)[keyof typeof AssetKeys.MAPS]
   | (typeof AssetKeys.AUDIO)[keyof typeof AssetKeys.AUDIO];
 
+export const VEHICLE_IMPACT_AUDIO = "/mp3/vehicle-impact.mp3";
+
 export const GAME_HALL_ASSETS = {
   floors: [
     "/models/game-hall/floor-1.glb",
@@ -74,7 +76,8 @@ export const HANOI_MODELS = {
   polyfork_litter_bin: "/models/polyfork/seafront-litter-bin.glb",
   polyfork_promenade_bench: "/models/polyfork/promenade-bench.glb",
   polyfork_corner_shophouse: "/models/polyfork/corner-shophouse.glb",
-  polyfork_three_storey_shophouse: "/models/polyfork/three-storey-shophouse.glb",
+  polyfork_three_storey_shophouse:
+    "/models/polyfork/three-storey-shophouse.glb",
   polyfork_apartment_block: "/models/polyfork/apartment-block.glb",
   polyfork_restaurant_cafe: "/models/polyfork/modern-restaurant-cafe.glb",
 } as const;

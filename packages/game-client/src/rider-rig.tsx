@@ -10,6 +10,7 @@ const _a = new THREE.Vector3(),
   _c = new THREE.Vector3(),
   _t = new THREE.Vector3(),
   _grip = new THREE.Vector3(),
+  _wrist = new THREE.Vector3(),
   _x0 = new THREE.Vector3(),
   _x1 = new THREE.Vector3(),
   _up = new THREE.Vector3(0, 1, 0),
@@ -71,12 +72,14 @@ export function RiderRig({
   steer,
   speed,
   vehicle,
+  bicycleTransition = false,
 }: {
   hide: { current: boolean };
   steer: { current: number };
   speed: { current: number };
   /** null = không lái */
   vehicle: VehicleCode | null;
+  bicycleTransition?: boolean;
 }) {
   const anchor = useRef<THREE.Group>(null);
   const bones = useRef<Record<string, THREE.Object3D | undefined> | null>(null);
@@ -110,12 +113,14 @@ export function RiderRig({
       return;
     }
     // Ngả thân người về trước theo dáng lái ngoài đời (xe 2 bánh ngả nhiều hơn ô tô) để vai tiến gần ghi-đông đủ tầm tay
-    const isCar = vehicleKindOf(vehicle) === "car";
-    b.spine?.rotateX(isCar ? 0.1 : 0.25);
-    b.spine1?.rotateX(isCar ? 0.08 : 0.22);
-    b.spine2?.rotateX(isCar ? 0.08 : 0.18);
-    // Ngẩng đầu bù lại để vẫn nhìn thẳng mặt đường, rồi ngoái theo góc lái
-    b.head!.rotateX(isCar ? -0.14 : -0.34);
+    if (!bicycleTransition) {
+      const isCar = vehicleKindOf(vehicle) === "car";
+      b.spine?.rotateX(isCar ? 0.1 : 0.25);
+      b.spine1?.rotateX(isCar ? 0.08 : 0.22);
+      b.spine2?.rotateX(isCar ? 0.08 : 0.18);
+      // Ngẩng đầu bù lại để vẫn nhìn thẳng mặt đường.
+      b.head!.rotateX(isCar ? -0.14 : -0.34);
+    }
     if (Math.abs(look.current) > 0.001) b.head!.rotateY(look.current);
     b.head!.scale.setScalar(hide.current ? 0.001 : 1);
     frame.updateWorldMatrix(true, true);
@@ -125,8 +130,16 @@ export function RiderRig({
         h = b[name + "Hand"];
       if (u && f && h) {
         const target = frame.localToWorld(vehicleGrip(vehicle, side, steer.current, speed.current, _grip));
-        solveTwoBone(u, f, h, target);
+        if (bicycleTransition) {
+          // Bù khác biệt chiều dài tay giữa các preset khi clip đã đưa tay tới tay nắm.
+          h.getWorldPosition(_wrist);
+          const gripWeight = 1 - THREE.MathUtils.smoothstep(_wrist.distanceTo(target), 0.12, 0.24);
+          if (gripWeight > 0) solveTwoBone(u, f, h, target.lerp(_wrist, 1 - gripWeight));
+        } else {
+          solveTwoBone(u, f, h, target);
+        }
       }
+      if (bicycleTransition) continue;
       const pedal = frame.getObjectByName(side === 1 ? "pedal_l" : "pedal_r");
       const ul = b[name + "UpLeg"],
         lg = b[name + "Leg"],

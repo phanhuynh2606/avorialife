@@ -7,6 +7,7 @@ import { REALTIME_PROTOCOL_VERSION, RealtimeEvents,
   type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState, type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
+  findCityVault,
   DEFAULT_GAMEPLAY_CONFIG,
   MARRIAGE_RING,
   isWalkable,
@@ -157,6 +158,39 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
   });
 
 describe("Zone Gateway (task 21)", () => {
+  it("chỉ chấp nhận đích vượt rào do bản đồ tính, sau khi đủ thời gian di chuyển", async () => {
+    const from = { x: 144.7449187626522, y: 433.8359330389096 };
+    const forward = { x: 0.2927819967656114, y: 0.9561792208419619 };
+    const plan = findCityVault(from, forward);
+    expect(plan).not.toBeNull();
+    const landing = plan!.landing;
+    const zoneId = zoneAt(from)!;
+    saved.set("vault-rider", { ...from, zoneId });
+    saved.set("vault-observer", { ...from, zoneId });
+    const player = client({ token: token("vault-rider") });
+    const observer = client({ token: token("vault-observer") });
+    await join(player);
+    await join(observer);
+    await sleep(850);
+
+    let correction = once(player, RealtimeEvents.MOVEMENT_CORRECTION);
+    move(player, landing.x, landing.y);
+    expect(await correction).toMatchObject({ ...from, reason: "collision" });
+
+    const vault = (x: number, y: number) => player.emit(RealtimeEvents.PLAYER_MOVE, {
+      targetX: x, targetY: y, clientTimestamp: Date.now(), sequence: ++seq, vault: true,
+    });
+    correction = once(player, RealtimeEvents.MOVEMENT_CORRECTION);
+    vault(landing.x + forward.x * 0.3, landing.y + forward.y * 0.3);
+    expect(await correction).toMatchObject({ ...from, reason: "collision" });
+
+    const moved = once<PlayerMovedEvent>(observer, RealtimeEvents.PLAYER_MOVED);
+    vault(landing.x, landing.y);
+    expect(await moved).toMatchObject({ playerId: "vault-rider", ...landing });
+    player.close();
+    observer.close();
+  });
+
   it("rejects a mounted car whose front reaches a post before its center", async () => {
     const from = toHanoiWorld({ x: -57.9811, y: -101.8745 });
     const target = { ...from, y: from.y - 1.5 };

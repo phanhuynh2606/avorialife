@@ -8,7 +8,7 @@ import {
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
 
-const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
+export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
 export function driveInput(
   held: ReadonlySet<string>,

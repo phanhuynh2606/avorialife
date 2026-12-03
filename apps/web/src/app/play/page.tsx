@@ -234,7 +234,7 @@ export default function PlayPage() {
     }
     if (event.type === "ready") resendScene();
     if (event.type === "cityMove") {
-      sendMove(event.x, event.y, event.riding, event.vehicleYaw);
+      sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }

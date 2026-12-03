@@ -1,6 +1,7 @@
 import { onHanoiBridge } from "./hanoi-bridge";
 import type { HanoiPlot } from "./hanoi-map";
 import { sweepVehicle, vehicleBox, type VehicleContact, type VehicleFootprint, type VehiclePose } from "./hanoi-vehicle-collision";
+import { findVault, PLAYER_COLLISION_RADIUS, PLOT_FENCE_HEIGHT, PLOT_FENCE_SIGN } from "./player-vault";
 
 export type Point = { x: number; y: number };
 export type Polygon = {
@@ -73,9 +74,18 @@ export function createHanoiWalk(
       const ux = dx / length, uy = dy / length, nx = -uy * 0.08, ny = ux * 0.08;
       const spans = i === plot.front ? [[0, (length - 2.4) / 2], [(length + 2.4) / 2, length]] : [[0, length]];
       for (const [start = 0, end = 0] of spans) {
-        if (end <= start) continue;
+        const signStart = length / 2 + PLOT_FENCE_SIGN.offset - PLOT_FENCE_SIGN.width / 2;
+        const signEnd = signStart + PLOT_FENCE_SIGN.width;
+        const cuts = i === plot.front
+          ? [start, Math.min(end, Math.max(start, signStart)), Math.min(end, Math.max(start, signEnd)), end]
+          : [start, end];
         const p = (t: number, side: number) => ({ x: a.x + ux * t + nx * side, y: a.y + uy * t + ny * side });
-        fences.push({ id: -10000 - fences.length, outline: [p(start, -1), p(end, -1), p(end, 1), p(start, 1), p(start, -1)] });
+        for (let cut = 1; cut < cuts.length; cut++) {
+          const lo = cuts[cut - 1]!, hi = cuts[cut]!;
+          if (hi <= lo) continue;
+          const height = cut === 2 ? PLOT_FENCE_SIGN.centerY + PLOT_FENCE_SIGN.height / 2 : PLOT_FENCE_HEIGHT;
+          fences.push({ id: -10000 - fences.length, height, outline: [p(lo, -1), p(hi, -1), p(hi, 1), p(lo, 1), p(lo, -1)] });
+        }
       }
     }
   }
@@ -90,8 +100,9 @@ export function createHanoiWalk(
       .map((polygon) => ({ ...polygon, water: false })),
     ...water.map((polygon) => ({ ...polygon, water: true })),
   ]
-    .map(({ outline, holes = [], water }) => ({
+    .map(({ outline, holes = [], water, height }) => ({
       water,
+      height: water ? Infinity : height ?? Infinity,
       outline,
       holes,
       west: Math.min(...outline.map(({ x }) => x)) - CLEARANCE,
@@ -128,18 +139,15 @@ export function createHanoiWalk(
       }
   }
   const edgeCache = new Map<number, boolean>();
-  function walkable(point: Point) {
+  function blockingAt(point: Point, ignore?: (typeof obstacles)[number]) {
+    if (!(point.x >= bounds.west && point.x <= bounds.east && point.y >= bounds.north && point.y <= bounds.south))
+      return false;
     return (
-      point.x >= bounds.west &&
-      point.x <= bounds.east &&
-      point.y >= bounds.north &&
-      point.y <= bounds.south &&
-      !(
-        buckets.get(
-          `${Math.floor(point.x / bucketSize)}:${Math.floor(point.y / bucketSize)}`,
-        ) ?? []
-      ).some(
-        ({ outline, holes, west, east, north, south, water }) =>
+      buckets.get(`${Math.floor(point.x / bucketSize)}:${Math.floor(point.y / bucketSize)}`) ?? []
+    ).find(
+        (obstacle) => {
+          const { outline, holes, west, east, north, south, water } = obstacle;
+          return obstacle !== ignore &&
           !(water && onHanoiBridge(point)) &&
           point.x >= west &&
           point.x <= east &&
@@ -148,9 +156,29 @@ export function createHanoiWalk(
           (nearRing(point, outline) ||
             holes.some((ring) => nearRing(point, ring)) ||
             (insideRing(point, outline) &&
-              !holes.some((ring) => insideRing(point, ring)))),
-      )
+              !holes.some((ring) => insideRing(point, ring))));
+        },
     );
+  }
+
+  function walkable(point: Point) {
+    return blockingAt(point) === undefined;
+  }
+
+  function vault(from: Point, forward: Point) {
+    return findVault(from, forward, (point) => {
+      let hit: (typeof obstacles)[number] | undefined;
+      for (const x of [-PLAYER_COLLISION_RADIUS, PLAYER_COLLISION_RADIUS]) {
+        for (const y of [-PLAYER_COLLISION_RADIUS, PLAYER_COLLISION_RADIUS]) {
+          const probe = { x: point.x + x, y: point.y + y };
+          const found = blockingAt(probe);
+          if (found === false || (found && hit && hit !== found)) return false;
+          if (found && blockingAt(probe, found)) return false;
+          hit ??= found;
+        }
+      }
+      return hit;
+    });
   }
 
   function clear(from: Point, to: Point) {
@@ -287,6 +315,7 @@ export function createHanoiWalk(
 
   return {
     walkable,
+    vault,
     clear,
     route,
     sweepVehicle: (from: VehiclePose, to: VehiclePose, footprint: VehicleFootprint) =>
