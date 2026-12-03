@@ -4,11 +4,13 @@ import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
 import { buildI2tGeometry } from "./hanoi/i2t-parts";
 import { BATHHOUSE_PARTS } from "./bathhouse.generated";
+import { useFarmHover } from "./farm/FarmLabels";
 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
 export function Bathhouse({ bridge, position }: { bridge: GameBridge; position: [number, number, number] }) {
   const geometry = useMemo(() => buildI2tGeometry(BATHHOUSE_PARTS), []);
+  const hover = useFarmHover("Nhà tắm");
   return (
     <mesh
       geometry={geometry}
@@ -18,11 +20,11 @@ export function Bathhouse({ bridge, position }: { bridge: GameBridge; position: 
       receiveShadow
       onClick={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "";
+        hover.clear();
         bridge.emit({ type: "openWell", spot: "bath" });
       }}
-      onPointerOver={() => (document.body.style.cursor = "pointer")}
-      onPointerOut={() => (document.body.style.cursor = "")}
+      onPointerMove={hover.show}
+      onPointerOut={hover.clear}
     />
   );
 }

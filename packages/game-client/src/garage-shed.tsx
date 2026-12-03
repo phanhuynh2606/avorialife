@@ -10,6 +10,7 @@ import { lampLevel } from "./lamps";
 import { curveTube } from "./trees";
 import { VehicleMesh, vehicleKindOf } from "./vehicles";
 import { useContactShadow } from "./ContactShadows";
+import { useFarmHover } from "./farm/FarmLabels";
 
 /** Tâm lán xe đặt ngoài hàng rào trái (gần ao, ngay trước cửa hông z = 12.5), mặt trước quay vào cửa (+X). */
 export const GARAGE_POS: [number, number, number] = [-26.2, 0, 12.5];
@@ -211,6 +212,7 @@ export const GarageShed = memo(function GarageShed({
   const signTex = useMemo(garageSignTex, []);
   const k = lampLevel(night);
   const lampXs = [-1.45, 1.45];
+  const hover = useFarmHover("Lán xe");
 
   return (
     <group
@@ -218,11 +220,11 @@ export const GarageShed = memo(function GarageShed({
       rotation-y={GARAGE_ROT_Y}
       onClick={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "";
+        hover.clear();
         bridge.emit({ type: "openGarage" });
       }}
-      onPointerOver={() => (document.body.style.cursor = "pointer")}
-      onPointerOut={() => (document.body.style.cursor = "")}
+      onPointerMove={hover.show}
+      onPointerOut={hover.clear}
     >
       {geos.map(([part, geo]) => (
         <mesh key={part} geometry={geo} dispose={null} castShadow={castShadow} receiveShadow>

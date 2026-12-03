@@ -7,7 +7,8 @@
 import { useDispose } from "./hooks/use-dispose";
 import { LIVESTOCK_CONFIG } from "@avoria/game-config";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useFarmHover } from "./farm/FarmLabels";
 import * as THREE from "three/webgpu";
 import {
   attribute,
@@ -65,12 +66,8 @@ export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWater
   const geo = useMemo(geometry, []);
   const camera = useThree((state) => state.camera);
   const [pond, setPond] = useState({ count: 0, interactive: false });
-  const hovering = useRef(false);
-  const clearHover = () => {
-    if (!hovering.current) return;
-    hovering.current = false;
-    document.body.style.cursor = "";
-  };
+  const interact = bridge && pond.interactive;
+  const hover = useFarmHover("Ao cá", !!interact);
 
   useEffect(() => bridge?.onCommand((command) => {
     if (command.type !== "setBarns") return;
@@ -79,7 +76,6 @@ export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWater
     const interactive = !command.visit && (fish !== undefined || command.level >= LIVESTOCK_CONFIG.FISH.unlockLevel);
     setPond((before) => before.count === count && before.interactive === interactive ? before : { count, interactive });
   }), [bridge]);
-  useEffect(() => clearHover, [pond.interactive]);
 
   const sky = useMemo(() => uniform(new THREE.Color()), []);
   // màu trời ánh lên mặt nước khi không có gương: xanh nhạt ban ngày, gần đen lúc tối
@@ -133,7 +129,6 @@ export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWater
     mirror?.reflector.getVirtualCamera(camera).layers.disable(POND_FISH_LAYER);
     return () => { if (!enabled) camera.layers.disable(POND_FISH_LAYER); };
   }, [camera, hasFish, mirror]);
-  const interact = bridge && pond.interactive;
   return (
     <group position={[x, POND_LEVEL, z]}>
       {mirror && <primitive object={mirror.target} rotation-x={-Math.PI / 2} />}
@@ -142,15 +137,14 @@ export function PondWater({ reflect, night, bridge, previewFish = 0 }: PondWater
         material={mat}
         renderOrder={1}
         onPointerMove={interact ? (event) => {
-          if (pondFloor(event.point.x, event.point.z) >= POND_LEVEL) return clearHover();
-          hovering.current = true;
-          document.body.style.cursor = "pointer";
+          if (pondFloor(event.point.x, event.point.z) >= POND_LEVEL) return hover.clear();
+          hover.show(event);
         } : undefined}
-        onPointerOut={interact ? clearHover : undefined}
+        onPointerOut={interact ? hover.clear : undefined}
         onClick={interact ? (event) => {
           if (pondFloor(event.point.x, event.point.z) >= POND_LEVEL) return;
           event.stopPropagation();
-          clearHover();
+          hover.clear();
           bridge.emit({ type: "openBarn", barn: "FISH" });
         } : undefined}
       />

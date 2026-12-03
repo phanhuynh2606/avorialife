@@ -18,7 +18,7 @@ interface Recipe {
   xp: number;
   ingredients: { codes: string[]; quantity: number }[];
 }
-interface KitchenData {
+export interface KitchenData {
   unlocked: boolean;
   have: Record<string, number>;
   names: Record<string, string>;

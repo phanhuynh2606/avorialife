@@ -3,19 +3,21 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { useFarmHover } from "./farm/FarmLabels";
 
 /** Giếng đá góc sân: bấm vào để tắm (thanh Sạch sẽ, 28.6 mục 9b). Dựng bằng code như chó canh vườn. */
 export function Well({ bridge, position }: { bridge: GameBridge; position: [number, number, number] }) {
+  const hover = useFarmHover("Giếng nước");
   return (
     <group
       position={position}
       onClick={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "";
+        hover.clear();
         bridge.emit({ type: "openWell" });
       }}
-      onPointerOver={() => (document.body.style.cursor = "pointer")}
-      onPointerOut={() => (document.body.style.cursor = "")}
+      onPointerMove={hover.show}
+      onPointerOut={hover.clear}
     >
       {/* thành giếng đá ong, ống hở để thấy mặt nước bên trong */}
       <mesh position={[0, 0.36, 0]} castShadow receiveShadow>

@@ -10,6 +10,7 @@ import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
 import { Lot, Sign } from "./livestockLayer";
+import { useFarmHover } from "./farm/FarmLabels";
 
 const COLORS = {
   wood: "#b8783e",
@@ -287,17 +288,18 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
   });
 
   const dogAction = mode === "run" ? "run" : mode === "back" ? "walk" : eating ? "eat" : fed ? "idle" : "sleep";
+  const hover = useFarmHover("Chó canh vườn", !!bridge);
   return (
     <group
       ref={home}
       position={position}
       onClick={bridge && ((event) => {
         event.stopPropagation();
-        document.body.style.cursor = "";
+        hover.clear();
         bridge.emit({ type: "openKennel" });
       })}
-      onPointerOver={bridge && (() => { document.body.style.cursor = "pointer"; })}
-      onPointerOut={bridge && (() => { document.body.style.cursor = ""; })}
+      onPointerMove={bridge && hover.show}
+      onPointerOut={bridge && hover.clear}
     >
       {locked && !owned ? (
         <>

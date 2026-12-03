@@ -47,13 +47,15 @@ interface FriendsPanelProps {
   onChanged: () => void;
   onToast?: (text: string) => void;
   mockData?: { friends: FriendsData; rawCrops?: RawCropItem[] };
+  /** Bảng Nhật ký vườn ngoài vườn mở thẳng tab Vườn. */
+  initialTab?: string;
 }
 
 const SOCIAL = DEFAULT_GAMEPLAY_CONFIG.social;
 
 /** Bảng Bạn bè theo khung GamePanel: danh sách bạn (Thăm vườn / Thả tim / Tặng quà), Lời mời & Tìm theo ID. */
-export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData }: FriendsPanelProps) {
-  const [tab, setTab] = useState("friends");
+export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChanged, onToast, mockData, initialTab = "friends" }: FriendsPanelProps) {
+  const [tab, setTab] = useState(initialTab);
   const [data, setData] = useState<FriendsData | null>(mockData?.friends ?? null);
   const [crops, setCrops] = useState<RawCropItem[]>(mockData?.rawCrops ?? []);
   const [searchId, setSearchId] = useState("");

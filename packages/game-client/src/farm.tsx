@@ -293,6 +293,11 @@ export const FARM = {
   well: [-4.4, 0, -5.4] as [number, number, number],
   // nhà tắm 2×2 m ở sân gạch trước-trái nhà, cửa quay ra lối giữa (+z)
   bath: [-15, 0, -6.2] as [number, number, number],
+  // rương Nhà kho hông trái nhà; bếp lò trước chái bếp nhà cấp 3 (chái chiếm x −6,4…−4,2, z tới −9,25);
+  // bảng Nhật ký vườn mép phải sân gạch, giữa chái và giếng
+  chest: [-14.4, 0, -11] as [number, number, number],
+  stove: [-5.3, 0, -8.5] as [number, number, number],
+  logBoard: [-3.6, 0, -8.4] as [number, number, number],
   // xuất hiện giữa lối đất, cách cổng 7 m: camera sau lưng (5,5 m) vẫn nằm trong sân, không lọt vào mái cổng
   spawn: [0, 0, 11] as [number, number, number],
   /** Tâm 48 ô đất theo thứ tự mở khóa (ô 0 sát lối đi). */

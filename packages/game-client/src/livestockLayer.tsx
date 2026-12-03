@@ -7,6 +7,7 @@ import type { BarnStateView, GameBridge } from "./bridge";
 import { Barn, barnFoot } from "./barns";
 import { ChickenCoop, coopHalfSize } from "./coop";
 import { FARM } from "./farm";
+import { useFarmHover } from "./farm/FarmLabels";
 import { FarmAnimal, FarmAnimalBatch, isFarmAnimalSpecies, type AnimalSpecies, type FarmAnimalPlacement } from "./FarmAnimal";
 
 type BarnKey = "CHICKEN" | "COW" | "PIG";
@@ -247,15 +248,16 @@ export function FarmHerd({ species, scales, area, fullDetail = false, sleeping =
 }
 
 function Clickable({ bridge, barn, children }: { bridge: GameBridge; barn: BarnKey; children: ReactNode }) {
+  const hover = useFarmHover(NAME[barn]);
   return (
     <group
       onClick={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "";
+        hover.clear();
         bridge.emit({ type: "openBarn", barn });
       }}
-      onPointerOver={() => (document.body.style.cursor = "pointer")}
-      onPointerOut={() => (document.body.style.cursor = "")}
+      onPointerMove={hover.show}
+      onPointerOut={hover.clear}
     >
       {children}
     </group>

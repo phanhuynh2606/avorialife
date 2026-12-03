@@ -27,6 +27,8 @@ interface InventoryPanelProps {
   onChanged?: () => void;
   onToast?: (text: string) => void;
   mockData?: InventoryData;
+  /** Bấm rương Nhà kho ngoài vườn thì mở thẳng tab Nhà kho. */
+  initialTab?: "bag" | "chest";
 }
 
 type GroupKey = "seed" | "crop" | "fert" | "feed" | "other";
@@ -56,6 +58,7 @@ export function InventoryPanel({
   onChanged,
   onToast,
   mockData,
+  initialTab = "bag",
 }: InventoryPanelProps) {
   const [inv, setInv] = useState<InventoryData | null>(mockData ?? null);
   const [selected, setSelected] = useState<InvItem | null>(null);
@@ -63,7 +66,7 @@ export function InventoryPanel({
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
-  const [tab, setTab] = useState<"bag" | "chest">("bag");
+  const [tab, setTab] = useState<"bag" | "chest">(initialTab);
 
   const load = useCallback(async () => {
     if (mockData) return;
