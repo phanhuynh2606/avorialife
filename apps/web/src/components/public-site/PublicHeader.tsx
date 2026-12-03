@@ -7,8 +7,9 @@ import { PublicAccountLink } from "./PublicAccountLink";
 import styles from "./public-site.module.css";
 
 const NAV_LINKS = [
-  { href: "/", label: "Trang chủ", exact: true },
-  { href: "/huong-dan", label: "Cẩm nang", exact: false },
+  { href: "/#kham-pha", label: "Khám phá" },
+  { href: "/huong-dan", label: "Cẩm nang" },
+  { href: "/#cap-nhat", label: "Cập nhật" },
 ] as const;
 
 /** Thanh điều hướng công khai cố định, đánh dấu trang hiện tại bằng aria-current="page". */
@@ -18,16 +19,19 @@ export function PublicHeader() {
   return (
     <header className={styles.header}>
       <div className={styles.nav}>
-        <Link className={styles.brand} href="/" prefetch={false}>
+        <Link
+          className={styles.brand}
+          href="/"
+          aria-label="Avoria Life — Trang chủ"
+          prefetch={false}
+        >
           <img src="/brand/icon.webp" alt="" width={36} height={36} />
           <span>Avoria Life</span>
         </Link>
         <nav aria-label="Điều hướng chính">
           <ul className={styles.navList}>
-            {NAV_LINKS.map(({ href, label, exact }) => {
-              const active = exact
-                ? pathname === href
-                : pathname === href || pathname.startsWith(`${href}/`);
+            {NAV_LINKS.map(({ href, label }) => {
+              const active = pathname === href;
               return (
                 <li key={href}>
                   <Link
@@ -40,10 +44,12 @@ export function PublicHeader() {
                 </li>
               );
             })}
-            <li><PublicAccountLink showName /></li>
           </ul>
-          <PlayLink compact />
         </nav>
+        <div className={styles.headerActions}>
+          <PublicAccountLink showName />
+          <PlayLink compact />
+        </div>
       </div>
     </header>
   );

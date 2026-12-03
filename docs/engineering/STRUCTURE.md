@@ -128,7 +128,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component
-  public-site/               # giao diện trang chủ, Cẩm Nang và hỗ trợ đồ họa dùng chung
+  public-site/               # trang chủ, Cẩm nang, luật board game và hỗ trợ đồ họa
   ui.tsx                     # UI kit: Sheet, GamePanel, AlertDialog, TabBar, Switch, Segmented, Slider, ItemCard, DetailBar
   <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
   play/                      # giao diện chỉ thuộc màn chơi (PlayLoading, PlayPanels, CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
@@ -136,6 +136,9 @@ src/components/              # chỉ component
 src/hooks/use-*.ts           # mọi hook có file riêng
 src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
 ```
+- `lib/minigame-rules.ts` chứa nội dung luật nhanh dùng chung giữa bàn chơi và trang công khai `/luat-board-game`.
+- `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.
+- Ảnh bìa và minh họa trang chủ nằm tại `public/images/landing/avoria-*.webp`. Thư viện ảnh gameplay dùng các ảnh chụp trong cùng thư mục. `HeroWind.tsx` phát lặp `gio-qua-vuon.lottie.json`, có nút phát/dừng và dựa vào cài đặt giảm chuyển động để quyết định có tự phát hay không.
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng.
 
 `MarriagePanel.tsx` nằm trong tab Kết Hôn của `FriendsPanel`. Icon nhẫn và trái tim nằm tại `apps/web/public/icons/marriage/`.

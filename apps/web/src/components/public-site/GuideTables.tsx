@@ -8,7 +8,7 @@ import {
 } from "@avoria/game-config";
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import styles from "./public-site.module.css";
+import styles from "./guide-tables.module.css";
 
 /** Bảng số liệu sống tải từ /v1/config, trình bày dạng accordion <details> + bảng đáp ứng container query. */
 export function GuideTables() {

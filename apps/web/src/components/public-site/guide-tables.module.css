@@ -1,0 +1,287 @@
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Accordion (<details>) — follows modern-web-guidance accordion pattern */
+.accordionWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.accordionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.configVersion {
+  overflow-wrap: anywhere;
+}
+
+.accordionHint {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.toggleAllBtn,
+.retry {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #b8c2aa;
+  background: var(--paper-soft);
+  color: var(--forest);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.toggleAllBtn:hover,
+.retry:hover {
+  background: #e7edd9;
+}
+
+.accordionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.accordionGroup details {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--paper-soft);
+  overflow: hidden;
+}
+
+.accordionGroup summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 18px;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.accordionGroup summary::-webkit-details-marker {
+  display: none;
+}
+
+.accordionGroup summary:hover {
+  background: #f1ecdc;
+}
+
+/* Custom chevron right before label text, rotated smoothly on open */
+.accordionGroup summary::before {
+  content: "";
+  inline-size: 0.65em;
+  block-size: 0.65em;
+  flex-shrink: 0;
+  border-inline-end: 2.2px solid currentColor;
+  border-block-end: 2.2px solid currentColor;
+  rotate: -45deg;
+  translate: -1px 0;
+}
+
+.accordionGroup details[open] > summary::before {
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+.summaryMeta {
+  margin-inline-start: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.accordionGroup details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.accordionGroup details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .accordionGroup summary::before {
+    transition:
+      rotate 0.2s ease,
+      translate 0.2s ease;
+  }
+
+  .accordionGroup details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.detailsBody {
+  padding: 4px 18px 18px;
+}
+
+.detailsBody code {
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+  background: #ede7d5;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+/* Responsive Data Table — container query stacked cards + sticky headers */
+.tableScroll {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(480px, 72dvh);
+  border-block-start: 1px solid var(--border);
+  container-type: inline-size;
+}
+
+.tableScroll table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: start;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableScroll thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.tableScroll th,
+.tableScroll td {
+  padding: 10px 14px;
+  border-block-end: 1px solid #e7e1cf;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.tableScroll thead th {
+  background: #e8edd9;
+  color: var(--forest);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.tableScroll tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--paper-soft);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tableScroll tbody tr:hover td,
+.tableScroll tbody tr:hover th {
+  background: #f3efe0;
+}
+
+@container (width < 540px) {
+  .tableScroll {
+    max-block-size: none;
+    padding: 12px;
+  }
+
+  .tableScroll table,
+  .tableScroll thead,
+  .tableScroll tbody,
+  .tableScroll tr,
+  .tableScroll th,
+  .tableScroll td {
+    display: block;
+    white-space: normal;
+  }
+
+  .tableScroll thead {
+    display: none;
+  }
+
+  .tableScroll tr {
+    margin-block-end: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fffdf7;
+  }
+
+  .tableScroll tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #e8edd9;
+    color: var(--forest);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .tableScroll td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+  }
+
+  .tableScroll td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--muted);
+  }
+}
+
+/* Loading Skeleton & Status */
+.skeletonStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeletonRow {
+  block-size: 54px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ece6d4 25%, #f5f0e2 50%, #ece6d4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.statusBox {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--paper-soft);
+}
+
+.statusBox p {
+  margin: 0 0 12px;
+  color: var(--muted);
+}

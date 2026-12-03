@@ -21,7 +21,8 @@ import { AlertDialog, GamePanel, Segmented } from "./ui";
 import { NotificationSettings } from "./notifications/NotificationSettings";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
-import { LATEST_NEWS, WHATS_NEW, loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { LATEST_NEWS, WHATS_NEW } from "../lib/whats-new";
 import { FPS_LIMITS } from "@avoria/game-client/bridge";
 
 export type Profile = {

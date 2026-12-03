@@ -25,10 +25,15 @@ export const metadata: Metadata = {
 
 const TOC = [
   { href: "#bat-dau", label: "Bắt đầu & Điều khiển" },
+  { href: "#nhiem-vu", label: "Nhiệm vụ & Lên cấp" },
+  { href: "#nhan-vat", label: "Trang phục & Túi đồ" },
   { href: "#vuon-nha", label: "Vườn nhà & Vật nuôi" },
-  { href: "#the-luc", label: "Thể lực · No bụng · Tâm trạng" },
-  { href: "#ngoai-pho", label: "Phố Hồ Gươm & Bạn bè" },
+  { href: "#the-luc", label: "Thể lực & Sinh hoạt" },
+  { href: "#ngoai-pho", label: "Bản đồ & Phương tiện" },
+  { href: "#mua-ban", label: "Mua bán & Giao hàng" },
   { href: "#giai-tri", label: "Làm thêm & Giải trí" },
+  { href: "#doi-song", label: "Đời sống & cộng đồng" },
+  { href: "#su-kien", label: "Sự kiện, Thư & Mã quà" },
   { href: "#so-lieu", label: "Bảng số liệu trong game" },
 ] as const;
 
@@ -38,11 +43,11 @@ export default function GuidePage() {
       <PublicHeader />
       <div className={styles.guideHero}>
         <div className={styles.guideHeroInner}>
-          <p className={styles.eyebrow}>Cẩm nang Avoria Life</p>
-          <h1>Hướng dẫn người chơi</h1>
+          <h1>Cẩm nang người chơi</h1>
           <p className={styles.guideLead}>
-            Mọi điều cần biết để bắt đầu ở xóm vườn, chăm cây và vật nuôi, giữ
-            nhịp Thể lực và khám phá khu phố Hồ Gươm 3D.
+            Từ vụ thu hoạch đầu tiên đến việc đi lại, làm ăn và kết bạn ngoài
+            phố. Chọn mục bạn muốn tìm hoặc mở bảng số liệu để tra cấp mở khóa
+            và giá.
           </p>
         </div>
       </div>
@@ -56,7 +61,11 @@ export default function GuidePage() {
                 {item.label}
               </a>
             ))}
-            <Link className={styles.tocHighlight} href="/huong-dan/do-hoa" prefetch={false}>
+            <Link
+              className={styles.tocHighlight}
+              href="/huong-dan/do-hoa"
+              prefetch={false}
+            >
               Hỗ trợ đồ họa &amp; FPS →
             </Link>
           </nav>
@@ -66,10 +75,18 @@ export default function GuidePage() {
           <section id="bat-dau" className={styles.guideSection}>
             <h2>Bắt đầu ở xóm vườn</h2>
             <p>
-              Sau khi tạo nhân vật, mở bảng <strong>Nhiệm vụ</strong> để làm quen
-              từng bước đầu tiên. Toàn bộ thao tác cơ bản dùng được cả bàn phím lẫn
-              chuột hoặc cảm ứng:
+              Chọn <strong>Chơi ngay</strong>, tạo tài khoản và đặt tên nhân
+              vật. Khi vào vườn, mở bảng <strong>Nhiệm vụ</strong> để làm quen
+              từng bước đầu tiên. Toàn bộ thao tác cơ bản dùng được cả bàn phím
+              lẫn chuột hoặc cảm ứng:
             </p>
+            <ol className={styles.bulletList}>
+              <li>Chọn một ô đất trống và gieo hạt.</li>
+              <li>
+                Kiểm tra ô đất khi hiện biểu tượng thiếu nước, sâu hoặc cỏ.
+              </li>
+              <li>Thu hoạch khi cây chín rồi xem nhiệm vụ tiếp theo.</li>
+            </ol>
             <div className={styles.keyGrid}>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
@@ -79,14 +96,20 @@ export default function GuidePage() {
                   <kbd>D</kbd>
                 </div>
                 <h3>Di chuyển</h3>
-                <p>Đi bộ bằng phím mũi tên, WASD hoặc bấm thẳng vào điểm muốn đến.</p>
+                <p>
+                  Đi bộ bằng phím mũi tên, WASD hoặc bấm thẳng vào điểm muốn
+                  đến.
+                </p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
                   <kbd>E</kbd>
                 </div>
                 <h3>Tương tác</h3>
-                <p>Đứng gần ô đất, chuồng nuôi, bếp hoặc NPC rồi bấm E để mở thao tác.</p>
+                <p>
+                  Đứng gần ô đất, chuồng nuôi, bếp hoặc NPC rồi bấm E để mở thao
+                  tác.
+                </p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
@@ -94,7 +117,10 @@ export default function GuidePage() {
                   <kbd>B</kbd>
                 </div>
                 <h3>Điện thoại &amp; Túi đồ</h3>
-                <p>Mở bản đồ dẫn đường tới các hàng quán ngoài phố, xem túi đồ và nhiệm vụ.</p>
+                <p>
+                  Mở bản đồ dẫn đường tới các hàng quán ngoài phố, xem túi đồ và
+                  nhiệm vụ.
+                </p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
@@ -104,7 +130,8 @@ export default function GuidePage() {
                 </div>
                 <h3>Mức đồ họa</h3>
                 <p>
-                  Đổi trong <strong>Cài đặt → Chơi</strong> cho hợp cấu hình máy.{" "}
+                  Đổi trong <strong>Cài đặt → Chơi</strong> cho hợp cấu hình
+                  máy.{" "}
                   <Link href="/huong-dan/do-hoa" prefetch={false}>
                     Xem hướng dẫn tối ưu
                   </Link>
@@ -114,33 +141,115 @@ export default function GuidePage() {
             </div>
           </section>
 
+          <section id="nhiem-vu" className={styles.guideSection}>
+            <h2>Nhiệm vụ và lên cấp</h2>
+            <ul className={styles.bulletList}>
+              <li>
+                Trong bảng <strong>Nhiệm vụ</strong>, theo cốt truyện để làm
+                quen hàng xóm và các nơi mới. Khi đủ cấp, kiểm tra việc còn dang
+                dở để mở bước kế tiếp.
+              </li>
+              <li>
+                Xem nhiệm vụ ngày và tuần để biết việc cần làm rồi quay lại nhận
+                thưởng. Hoàn thành nhiệm vụ ngày để tích điểm Chuyên Cần.
+              </li>
+              <li>
+                Thu hoạch và hoàn thành nhiệm vụ giúp tích lũy kinh nghiệm. Khi
+                lên cấp, xem các mốc mở khóa để chọn hoạt động tiếp theo.
+              </li>
+              <li>
+                Mở Sổ sưu tập để xem những loài cây, vật nuôi và cá bạn đã ghi
+                nhận.
+              </li>
+            </ul>
+          </section>
+
+          <section id="nhan-vat" className={styles.guideSection}>
+            <h2>Trang phục và túi đồ</h2>
+            <ul className={styles.bulletList}>
+              <li>
+                Thay đồ trong tủ đồ ở nhà. Ghé Tiệm May Chị Lan để xem trang
+                phục và điều kiện mua.
+              </li>
+              <li>
+                Dùng túi để mang theo vật phẩm. Khi túi đầy, bán bớt hoặc cất
+                vật phẩm vào rương ở nhà trước khi thu hoạch và nhận quà.
+              </li>
+            </ul>
+          </section>
+
           <section id="vuon-nha" className={styles.guideSection}>
             <h2>Chăm vườn và vật nuôi</h2>
             <div className={styles.splitCards}>
               <div className={styles.infoCard}>
                 <h3>Trồng trọt theo vụ</h3>
                 <ul className={styles.bulletList}>
-                  <li>Gieo hạt vào ô đất trống — thời gian lớn tính theo thời gian thực ngay cả khi bạn thoát game.</li>
-                  <li>Khi ô hiện biểu tượng thiếu nước, sâu hoặc cỏ, mở ô để chăm kịp thời giúp giữ năng suất.</li>
-                  <li>Thu hoạch lúc cây chín. Nếu để quá lâu bị héo, dọn ô đất trước khi gieo vụ mới.</li>
+                  <li>
+                    Gieo hạt vào ô đất trống — thời gian lớn tính theo thời gian
+                    thực ngay cả khi bạn thoát game.
+                  </li>
+                  <li>
+                    Khi ô hiện biểu tượng thiếu nước, sâu hoặc cỏ, mở ô để chăm
+                    kịp thời giúp giữ năng suất.
+                  </li>
+                  <li>
+                    Thu hoạch lúc cây chín. Nếu để quá lâu bị héo, dọn ô đất
+                    trước khi gieo vụ mới.
+                  </li>
                 </ul>
               </div>
               <div className={styles.infoCard}>
                 <h3>Chăn nuôi &amp; Bếp nhà</h3>
                 <ul className={styles.bulletList}>
-                  <li>Kiểm tra máng ăn và thức ăn trong chuồng trước khi thu sản phẩm trứng, sữa hay nông sản.</li>
-                  <li>Nông sản thu hoạch có thể đem bán lấy Xu ở Trạm Thu Mua hoặc mang vào bếp nấu món ăn.</li>
-                  <li>Mở <strong>Bảng số liệu</strong> bên dưới để tra cấp mở khóa, giá hạt và thời gian từng loại.</li>
+                  <li>
+                    Kiểm tra máng ăn và thức ăn trong chuồng trước khi thu sản
+                    phẩm trứng, sữa hay nông sản.
+                  </li>
+                  <li>
+                    Nông sản thu hoạch có thể đem bán lấy Xu ở Trạm Thu Mua hoặc
+                    mang vào bếp nấu món ăn.
+                  </li>
+                  <li>
+                    Mở <strong>Bảng số liệu</strong> bên dưới để tra cấp mở
+                    khóa, giá hạt và thời gian từng loại.
+                  </li>
+                </ul>
+              </div>
+              <div className={styles.infoCard}>
+                <h3>Vườn cây và trang trí</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Trồng cây ăn quả ở ô riêng rồi quay lại hái khi có quả.
+                  </li>
+                  <li>
+                    Mở Trang trí trong vườn, chọn món trong túi rồi chọn ô trống
+                    để đặt. Bấm vào món đã đặt để dời hoặc cất lại.
+                  </li>
+                </ul>
+              </div>
+              <div
+                id="thoi-tiet"
+                className={`${styles.infoCard} ${styles.guideAnchor}`}
+              >
+                <h3>Thời tiết và mùa vụ</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Xem dự báo để lên lịch chăm vườn. Mưa có thể giúp tưới cây,
+                    còn nắng gắt làm đất khô nhanh hơn.
+                  </li>
+                  <li>
+                    Tra cột mùa trong bảng Cây trồng khi chọn giống theo mùa.
+                  </li>
                 </ul>
               </div>
             </div>
           </section>
 
           <section id="the-luc" className={styles.guideSection}>
-            <h2>Thể lực, No bụng và Tâm trạng</h2>
+            <h2>Thể lực và sinh hoạt</h2>
             <p>
-              Mọi hoạt động lao động trong vườn đều gắn với 3 chỉ số sống của nhân
-              vật — giữ cân bằng giúp bạn làm vườn hiệu quả mà không bị hụt sức:
+              Theo dõi các chỉ số của nhân vật để biết khi nào nên nghỉ, ăn hoặc
+              tắm.
             </p>
             <div className={styles.statGrid}>
               <div className={styles.statCard}>
@@ -153,26 +262,34 @@ export default function GuidePage() {
               <div className={styles.statCard}>
                 <span className={styles.statTag}>No bụng</span>
                 <p>
-                  Đói làm Thể lực hồi chậm hơn. Một số nông sản ăn được ngay trong
-                  túi. Sau khi ăn, đợi tiêu hóa xong rồi mới ăn tiếp.
+                  Đói làm Thể lực hồi chậm hơn. Một số nông sản ăn được ngay
+                  trong túi. Sau khi ăn, đợi tiêu hóa xong rồi mới ăn tiếp.
                 </p>
               </div>
               <div className={styles.statCard}>
                 <span className={styles.statTag}>Tâm trạng</span>
                 <p>
-                  Tăng khi ngồi nghỉ, ăn uống, giúp bạn bè chăm vườn hoặc chơi xong
-                  một ván với người thật. Tâm trạng cao giúp nhận thêm kinh nghiệm.
+                  Tăng khi ngồi nghỉ, ăn uống, giúp bạn bè chăm vườn hoặc chơi
+                  xong một ván với người thật. Tâm trạng cao giúp nhận thêm kinh
+                  nghiệm.
+                </p>
+              </div>
+              <div className={styles.statCard}>
+                <span className={styles.statTag}>Sạch sẽ</span>
+                <p>
+                  Ghé giếng hoặc nhà tắm trong vườn. Ngoài phố, bạn có thể dùng
+                  dịch vụ ở Tiệm Gội Đầu Chị Ngân khi mở khóa.
                 </p>
               </div>
             </div>
           </section>
 
           <section id="ngoai-pho" className={styles.guideSection}>
-            <h2>Ra phố Hồ Gươm và gặp bạn bè</h2>
+            <h2>Bản đồ và phương tiện</h2>
             <p>
-              Đi qua <strong>Cổng Xóm Vườn</strong> để bước ra khu phố 3D quanh Hồ
-              Hoàn Kiếm, hoặc mở bản đồ trong điện thoại để định vị thẳng tới từng
-              hàng quán:
+              Đi qua <strong>Cổng Xóm Vườn</strong> để bước ra khu phố 3D quanh
+              Hồ Hoàn Kiếm, hoặc mở bản đồ trong điện thoại để định vị thẳng tới
+              từng hàng quán:
             </p>
             <ul className={styles.bulletList}>
               <li>
@@ -182,13 +299,34 @@ export default function GuidePage() {
                 sĩ Tâm, Cửa hàng Xe đạp Chú Bảy và Showroom Ô tô Anh Khoa.
               </li>
               <li>
-                <strong>Cộng đồng &amp; Bạn bè:</strong> Mở mục{" "}
-                <strong>Bạn bè</strong> để kết bạn, ghé thăm vườn riêng của nhau
-                hoặc trò chuyện trực tiếp tại quảng trường ven hồ.
+                <strong>Đường đi:</strong> Chọn địa điểm trên bản đồ điện thoại
+                để bật chỉ đường. Kiểm tra tên và giờ mở cửa khi ghé một dịch
+                vụ.
               </li>
               <li>
-                <strong>Chợ Trời:</strong> Kiểm tra kỹ đơn giá và số lượng vật
-                phẩm trước khi xác nhận đặt mua.
+                <strong>Phương tiện:</strong> Ghé cửa hàng xe khi đủ điều kiện
+                mở khóa. Xe dùng xăng hoặc điện cần ghé điểm nạp phù hợp. Tra
+                giá, cấp mở và quãng đường trong bảng Xe cộ.
+              </li>
+            </ul>
+          </section>
+
+          <section id="mua-ban" className={styles.guideSection}>
+            <h2>Mua bán, đơn hàng và giao hàng</h2>
+            <ul className={styles.bulletList}>
+              <li>
+                <strong>Trạm Thu Mua.</strong> Bán nông sản lấy Xu. Kiểm tra yêu
+                cầu ở Bảng Đơn Hàng trước khi bán hết vật phẩm đang có.
+              </li>
+              <li>
+                <strong>Chợ Trời.</strong> Tìm hàng người chơi khác đăng bán
+                hoặc treo bán vật phẩm đủ điều kiện. Xem đơn giá và số lượng
+                trước khi xác nhận.
+              </li>
+              <li>
+                <strong>Giao hàng ngoài phố.</strong> Chọn chuyến phù hợp với xe
+                bạn sở hữu, đi theo điểm nhận và điểm giao để tích lũy uy tín
+                nghề.
               </li>
             </ul>
           </section>
@@ -197,25 +335,107 @@ export default function GuidePage() {
             <h2>Làm thêm, chơi cùng bạn và đổi quà</h2>
             <ul className={styles.bulletList}>
               <li>
-                <strong>Dọn rác:</strong> Nhận ca tại điểm dọn rồi đi qua từng túi rác.
-                Hoàn thành ca góp điểm vào mục tiêu tuần Phố Sạch.
+                <strong>Dọn rác:</strong> Nhận ca tại điểm dọn rồi đi qua từng
+                túi rác. Hoàn thành ca góp điểm vào mục tiêu tuần Phố Sạch.
               </li>
               <li>
-                <strong>Phát báo:</strong> Nhận báo ở Nhà Văn Hóa Phường rồi đi theo
-                thứ tự các cột sáng. Đến đúng giờ chuẩn để nhận mức thưởng cao nhất.
+                <strong>Phát báo:</strong> Nhận báo ở Nhà Văn Hóa Phường rồi đi
+                theo thứ tự các cột sáng. Đến đúng giờ chuẩn để nhận mức thưởng
+                cao nhất.
               </li>
               <li>
-                <strong>Phụ quán:</strong> Đến Quán Ăn Vặt Dì Út, nhìn hình món khách gọi
-                và bấm nguyên liệu theo thứ tự. Bấm sai thì làm lại món đang chuẩn bị.
+                <strong>Phụ quán:</strong> Đến Quán Ăn Vặt Dì Út, nhìn hình món
+                khách gọi và bấm nguyên liệu theo thứ tự. Bấm sai thì làm lại
+                món đang chuẩn bị.
               </li>
               <li>
-                <strong>Đuổi Chuột Đồng:</strong> Mở trò chơi trong sảnh Khu Trò Chơi,
-                bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà con.
+                <strong>Đuổi Chuột Đồng:</strong> Mở trò chơi trong sảnh Khu Trò
+                Chơi, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà
+                con.
               </li>
               <li>
-                <strong>Phiếu Giải Trí:</strong> Hoàn thành ca, chơi Đuổi Chuột Đồng
-                hoặc đối kháng với người thật để kiếm phiếu. Đổi phiếu tại quầy Anh Phúc để
-                lấy đồ trang trí, danh hiệu hoặc biểu cảm.
+                <strong>Câu cá:</strong> Ghé Khu Câu Cá Bến Sen gặp Ông Năm,
+                chuẩn bị mồi và kéo khi phao giật.
+              </li>
+              <li>
+                <strong>Board game:</strong> Hẹn bạn ở bàn đá Công Viên hoặc Khu
+                Trò Chơi Anh Phúc.{" "}
+                <Link href="/luat-board-game" prefetch={false}>
+                  Xem cách vào bàn và luật từng trò
+                </Link>
+                .
+              </li>
+              <li>
+                <strong>Phiếu Giải Trí:</strong> Hoàn thành ca, chơi Đuổi Chuột
+                Đồng hoặc đối kháng với người thật để kiếm phiếu. Đổi phiếu tại
+                quầy Anh Phúc để lấy đồ trang trí, danh hiệu hoặc biểu cảm.
+              </li>
+            </ul>
+          </section>
+
+          <section id="doi-song" className={styles.guideSection}>
+            <h2>Đời sống và cộng đồng</h2>
+            <div className={styles.splitCards}>
+              <div className={styles.infoCard}>
+                <h3>Bạn bè và hàng xóm</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Mở mục Bạn bè để gửi lời mời, ghé vườn hoặc giúp chăm cây.
+                  </li>
+                  <li>Gặp gỡ và trò chuyện với người chơi khác ngoài phố.</li>
+                </ul>
+              </div>
+              <div className={styles.infoCard}>
+                <h3>Độ thân với NPC</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Khi gặp NPC, xem Độ thân và các việc họ nhờ. Một số nhiệm vụ
+                    riêng mở theo mốc Độ thân.
+                  </li>
+                </ul>
+              </div>
+              <div className={styles.infoCard}>
+                <h3>Hợp tác xã và kết hôn</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Mở mục Hợp Tác Xã trên điện thoại để tìm nhóm, xem quỹ và
+                    chăm nông trại chung khi đã tham gia.
+                  </li>
+                  <li>
+                    Mở tab Kết Hôn trong mục Bạn bè để xem điều kiện và các hoạt
+                    động dành cho hai người.
+                  </li>
+                </ul>
+              </div>
+              <div
+                id="thu-cung"
+                className={`${styles.infoCard} ${styles.guideAnchor}`}
+              >
+                <h3>Thú cưng</h3>
+                <ul className={styles.bulletList}>
+                  <li>
+                    Chăm sóc thú cưng và dắt đi dạo. Tra bảng Thú cưng để xem
+                    các loài và điều kiện mở khóa.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section id="su-kien" className={styles.guideSection}>
+            <h2>Sự kiện, hộp thư và mã quà</h2>
+            <ul className={styles.bulletList}>
+              <li>
+                Khi có sự kiện, mở bảng sự kiện trong game để xem thời hạn,
+                nhiệm vụ, mục tiêu cộng đồng và quầy đổi quà đang mở.
+              </li>
+              <li>
+                Kiểm tra Hộp thư để nhận quà và vật phẩm đính kèm. Nếu nhận chưa
+                hết vì túi đầy, dọn túi rồi quay lại nhận phần còn lại.
+              </li>
+              <li>
+                Khi có mã từ đội vận hành, mở bảng Quà và chọn Giftcode. Quà hợp
+                lệ được gửi vào Hộp thư.
               </li>
             </ul>
           </section>
@@ -245,7 +465,9 @@ export default function GuidePage() {
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
             <strong>Avoria Life</strong>
-            <span>Cẩm nang người chơi — đồng bộ trực tiếp từ cấu hình game.</span>
+            <span>
+              Cẩm nang người chơi — đồng bộ trực tiếp từ cấu hình game.
+            </span>
           </div>
           <nav className={styles.footerLinks} aria-label="Liên kết cuối trang">
             <Link href="/" prefetch={false}>

@@ -1,0 +1,449 @@
+/* Hero */
+.heroWrap,
+.ctaWrap {
+  inline-size: min(1220px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.heroWrap {
+  margin-block-start: clamp(20px, 3.2vw, 44px);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: clamp(22px, 3vw, 50px);
+  color: var(--forest);
+}
+
+.heroCopy {
+  padding-block: clamp(24px, 4vw, 64px);
+}
+
+.kicker {
+  margin: 0 0 16px;
+  color: #72522d;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.hero h1 {
+  margin: 0;
+  font:
+    700 clamp(3rem, 7vw, 6.8rem) / 0.99 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.065em;
+}
+
+.hero h1 em {
+  color: #9d4d30;
+  font-style: italic;
+}
+
+.heroLead {
+  margin: 24px 0;
+  max-inline-size: 38ch;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ctaBox a:focus-visible {
+  outline-color: var(--brass);
+}
+
+.heroMedia {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 1.42;
+  border-radius: 90px 20px 90px 20px;
+  background: var(--paper-tint);
+  box-shadow: 0 18px 50px -28px rgb(33 47 23 / 55%);
+}
+
+.heroImage,
+.heroWind {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.heroImage {
+  object-fit: cover;
+  object-position: center;
+}
+
+.heroWind {
+  pointer-events: none;
+}
+
+.coverCaption {
+  position: absolute;
+  inset: auto auto 16px 16px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--forest);
+  color: #fff8e8;
+  font-size: 0.75rem;
+}
+
+.windControl {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 248 232 / 44%);
+  border-radius: 12px;
+  background: var(--forest);
+  color: #fff8e8;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.windControl:focus-visible {
+  outline-color: var(--brass);
+}
+
+.homeSection h2,
+.ctaBox h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.4vw, 2.55rem);
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.homeSection {
+  margin-block-start: clamp(32px, 5vw, 64px);
+  scroll-margin-top: 116px;
+}
+
+.guideLinks,
+.activityGrid {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 0;
+}
+
+.guideLinks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.activityGrid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.activityCard:first-child {
+  display: flex;
+  flex-direction: column;
+  grid-row: span 2;
+}
+
+.activityCard:first-child img {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.activityCard:not(:first-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.activityCard:not(:first-child) img {
+  block-size: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 15px 0 0 15px;
+}
+
+.gameplayGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-block-start: 18px;
+}
+
+.gameplayGrid figure {
+  margin: 0;
+}
+
+.gameplayGrid a {
+  display: block;
+  border-radius: 10px;
+}
+
+.gameplayGrid img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.gameplayGrid figcaption {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.firstDay {
+  padding: clamp(20px, 4vw, 38px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--paper-tint);
+}
+
+.firstDay ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 42px;
+  padding-inline-start: 22px;
+  margin-block: 20px 8px;
+  line-height: 1.6;
+}
+
+.firstDay li::marker {
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.guideTopic,
+.activityCard {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper-soft);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.guideTopic {
+  padding: 16px 14px 8px;
+}
+
+.guideTopic ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.guideTopic li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.guideTopic a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-block: 5px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.guideTopic a:hover,
+.guideUtilities a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.guideUtilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-block-start: 8px;
+}
+
+.guideUtilities a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.activityCard:hover {
+  border-color: var(--forest-mid);
+  box-shadow: var(--shadow-soft);
+}
+
+.homeSection h3 {
+  margin: 0 0 6px;
+  color: var(--forest);
+  font-size: 1.06rem;
+  line-height: 1.32;
+}
+
+.homeSection h3 span {
+  color: var(--forest-mid);
+}
+
+.homeSection p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.guideLinks img {
+  display: block;
+  object-fit: contain;
+  margin-block-end: 12px;
+}
+
+.activityCard img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 15px 15px 0 0;
+}
+
+.activityCard > div {
+  padding: 18px;
+}
+
+.updates {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 18px;
+}
+
+.updates details {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper-soft);
+}
+
+.updates summary {
+  min-block-size: 44px;
+  padding: 12px 16px;
+  color: var(--forest);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.updates ul {
+  padding: 0 20px 16px 36px;
+}
+
+/* Bottom CTA */
+.ctaWrap {
+  padding-block: clamp(48px, 6vw, 80px);
+}
+
+.ctaBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 36px;
+  padding: clamp(30px, 4.4vw, 52px);
+  border-radius: 22px;
+  background:
+    radial-gradient(
+      500px 300px at 90% 10%,
+      rgba(232, 190, 106, 0.16),
+      transparent 65%
+    ),
+    var(--forest);
+  color: #fff8e8;
+}
+
+.ctaBox h2 {
+  max-inline-size: 22ch;
+}
+
+@media (max-width: 960px) {
+  .guideLinks,
+  .gameplayGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .heroWrap,
+  .ctaWrap {
+    inline-size: calc(100% - 32px);
+  }
+
+  .activityGrid,
+  .activityCard:not(:first-child),
+  .firstDay ol {
+    grid-template-columns: 1fr;
+  }
+
+  .activityCard:first-child {
+    grid-row: auto;
+  }
+
+  .activityCard:not(:first-child) img {
+    block-size: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 15px 15px 0 0;
+  }
+
+  .guideLinks {
+    gap: 10px;
+  }
+
+  .guideTopic {
+    padding: 12px;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+  }
+
+  .heroCopy {
+    padding-block: 12px 0;
+  }
+
+  .kicker {
+    margin-block-end: 12px;
+  }
+
+  .heroLead {
+    margin-block: 16px 20px;
+    font-size: 0.95rem;
+  }
+
+  .actions {
+    gap: 4px 12px;
+  }
+
+  .heroMedia {
+    aspect-ratio: 4 / 3;
+    border-radius: 46px 12px 46px 12px;
+  }
+}
