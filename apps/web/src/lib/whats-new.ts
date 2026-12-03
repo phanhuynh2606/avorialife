@@ -19,7 +19,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Đặt đồ trang trí tự do trong vườn theo lưới 1 m",
       "Độ thân NPC và nhiệm vụ riêng của từng NPC",
       "Câu cá ở Khu Câu Cá (Lv 17)",
-      "Phố mới: Tiệm Xe Đạp, Khu Câu Cá, Bến Tàu, Khu Trò Chơi, Phòng khám Thú Y",
+      "Phố mới: Tiệm Xe Đạp, Khu Câu Cá, Bến Tàu, Khu Trò Chơi, Phòng khám Thú y",
     ],
   },
 ];

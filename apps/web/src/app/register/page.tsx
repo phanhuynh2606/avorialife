@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
+import { EmbeddedBrowserBanner } from "../../components/public-site/EmbeddedBrowserBanner";
 import { ApiError, displayNameAvailable, register } from "../../lib/api";
 
 // Luật hiện sẵn trước khi gõ và tick dần khi đạt (bài học Avatar); khớp RegisterRequestSchema ở API
@@ -121,6 +122,7 @@ export default function RegisterPage() {
         </>
       }
     >
+      <EmbeddedBrowserBanner />
       <form onSubmit={submit} style={{ display: "grid", gap: 14 }} noValidate>
         <div className="field">
           <label htmlFor="email">Email</label>

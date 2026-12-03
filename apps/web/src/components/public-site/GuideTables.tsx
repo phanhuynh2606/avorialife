@@ -1,147 +1,82 @@
 "use client";
 
-import { ApiRoutes } from "@avoria/contracts";
 import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  LEVEL_MILESTONES,
+  POIS,
   formatGuideCell,
   guideTables,
-  type GameplayConfigSnapshot,
 } from "@avoria/game-config";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
+import { GuideTableAccordion } from "./GuideTableAccordion";
 import styles from "./guide-tables.module.css";
 
-/** Bảng số liệu sống tải từ /v1/config, trình bày dạng accordion <details> + bảng đáp ứng container query. */
 export function GuideTables() {
-  const [snapshot, setSnapshot] = useState<GameplayConfigSnapshot | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [allExpanded, setAllExpanded] = useState(false);
-  const groupRef = useRef<HTMLDivElement>(null);
-
+  // Build tĩnh (output: export) in số mặc định cho SEO; mở trang thì thay bằng số Admin đã publish
+  const [config, setConfig] = useState(DEFAULT_GAMEPLAY_CONFIG);
   useEffect(() => {
-    const controller = new AbortController();
-    api<GameplayConfigSnapshot>(ApiRoutes.CONFIG.BASE, {
-      signal: controller.signal,
-    })
-      .then((result) => {
-        if (!controller.signal.aborted) setSnapshot(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [attempt]);
-
-  const syncAllExpanded = () => {
-    const items =
-      groupRef.current?.querySelectorAll<HTMLDetailsElement>(
-        ":scope > details",
-      );
-    if (!items || items.length === 0) return;
-    setAllExpanded(Array.from(items).every((d) => d.open));
-  };
-
-  const toggleAll = () => {
-    const next = !allExpanded;
-    const items =
-      groupRef.current?.querySelectorAll<HTMLDetailsElement>(
-        ":scope > details",
-      );
-    items?.forEach((d) => {
-      d.open = next;
-    });
-    setAllExpanded(next);
-  };
-
-  if (failed)
-    return (
-      <div className={styles.statusBox} role="status">
-        <p>
-          Chưa tải được số liệu trực tiếp từ máy chủ game. Bạn vẫn có thể đọc
-          toàn bộ hướng dẫn ở trên.
-        </p>
-        <button
-          className={styles.retry}
-          type="button"
-          onClick={() => {
-            setFailed(false);
-            setAttempt((previous) => previous + 1);
-          }}
-        >
-          Tải lại số liệu
-        </button>
-      </div>
-    );
-
-  if (!snapshot)
-    return (
-      <div
-        className={styles.skeletonStack}
-        role="status"
-        aria-label="Đang tải số liệu trong game"
-      >
-        <div className={styles.skeletonRow} />
-        <div className={styles.skeletonRow} />
-        <div className={styles.skeletonRow} />
-        <div className={styles.skeletonRow} />
-      </div>
-    );
+    api<{ config: Partial<typeof DEFAULT_GAMEPLAY_CONFIG> }>("v1/config")
+      .then((live) => setConfig({ ...DEFAULT_GAMEPLAY_CONFIG, ...live.config }))
+      .catch(() => undefined);
+  }, []);
+  const milestones: [number, string][] = [
+    ...LEVEL_MILESTONES.flatMap(
+      ({ level, unlockedPlotCount }, index, levels): [number, string][] =>
+        unlockedPlotCount === levels[index - 1]?.unlockedPlotCount
+          ? []
+          : [[level, `Sức chứa ${unlockedPlotCount} ô đất`]],
+    ),
+    ...POIS.filter(({ minLevel }) => minLevel > 1).map(
+      ({ minLevel, name }): [number, string] => [minLevel, name],
+    ),
+    [config.care.batchUnlockLevel, "Chăm vườn hàng loạt"],
+    [config.shipper.unlockLevel, "Giao hàng"],
+    [config.guild.unlockLevel, "Lập Hợp tác xã"],
+    [config.marriage.unlockLevel, "Kết hôn"],
+  ];
+  // Dùng cùng bảng trình bày với wiki để HTML lúc build có sẵn số liệu mặc định.
+  const tables = [
+    ...guideTables(config),
+    {
+      label: "Mốc cấp mở tính năng",
+      columns: ["Tính năng", "Cấp mở"],
+      rows: milestones
+        .sort(([a], [b]) => a - b)
+        .map(([level, label]) => [label, level]),
+    },
+  ];
 
   return (
-    <div className={styles.accordionWrap}>
-      <div className={styles.accordionBar}>
-        <span className={styles.accordionHint}>
-          Phiên bản cấu hình đang áp dụng:{" "}
-          <code className={styles.configVersion}>{snapshot.configVersion}</code>
-        </span>
-        <button
-          type="button"
-          className={styles.toggleAllBtn}
-          aria-expanded={allExpanded}
-          onClick={toggleAll}
-        >
-          {allExpanded ? "Thu gọn tất cả" : "Mở tất cả"}
-        </button>
-      </div>
-      <div className={styles.accordionGroup} ref={groupRef}>
-        {guideTables(snapshot.config).map((table, index) => (
-          <details
-            key={table.label}
-            open={index === 0 || undefined}
-            onToggle={syncAllExpanded}
-          >
-            <summary>
-              <span>{table.label}</span>
-            </summary>
-            <GuideTable {...table} />
-          </details>
-        ))}
-      </div>
-    </div>
+    <GuideTableAccordion>
+      {tables.map((table, index) => (
+        <details key={table.label} open={index === 0 || undefined}>
+          <summary>
+            <span>{table.label}</span>
+          </summary>
+          <GuideTable {...table} />
+        </details>
+      ))}
+    </GuideTableAccordion>
   );
 }
 
-function GuideTable({
-  label,
-  columns,
-  rows,
-}: {
+interface GuideTableProps {
   label: string;
   columns: string[];
   rows: (string | number)[][];
-}) {
-  const captionId = useId();
+}
+
+function GuideTable({ label, columns, rows }: GuideTableProps) {
   return (
     <div
       className={styles.tableScroll}
       role="region"
-      aria-labelledby={captionId}
+      aria-label={label}
       tabIndex={0}
     >
       <table>
-        <caption id={captionId} className={styles.srOnly}>
-          {label}
-        </caption>
+        <caption className={styles.srOnly}>{label}</caption>
         <thead>
           <tr>
             {columns.map((column) => (

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import cookieParser from "cookie-parser";
+import { json } from "express";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { LedgerExceptionFilter } from "./common/filters/ledger-exception.filter";
@@ -31,6 +32,8 @@ async function bootstrap() {
     exposedHeaders: ["X-Server-Time"],
   });
   app.use(cookieParser());
+  // Chỉ route Góp ý được gửi ảnh (base64) tới 5 MB; chạy trước parser mặc định 100 KB của Nest nên các route khác giữ nguyên
+  app.use("/v1/feedback", json({ limit: "5mb" }));
   // Cả response lỗi cũng mang giờ server để client hiệu chỉnh đồng hồ đếm ngược
   app.use(
     (

@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { WHATS_NEW } from "../../lib/whats-new";
+import { EmbeddedBrowserBanner } from "./EmbeddedBrowserBanner";
 import { HeroWind } from "./HeroWind";
 import { PlayLink } from "./PlayLink";
-import { PublicAccountLink } from "./PublicAccountLink";
+import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import home from "./home.module.css";
 import styles from "./public-site.module.css";
@@ -84,6 +85,7 @@ export function HomeContent() {
   return (
     <div className={styles.site}>
       <PublicHeader />
+      <EmbeddedBrowserBanner />
       <main>
         <section className={home.heroWrap} aria-labelledby="home-title">
           <div className={home.hero}>
@@ -105,7 +107,7 @@ export function HomeContent() {
                 </a>
               </div>
             </div>
-            <div className={home.heroMedia}>
+            <figure className={home.heroMedia}>
               <picture>
                 <source
                   media="(max-width: 640px)"
@@ -121,8 +123,8 @@ export function HomeContent() {
                 />
               </picture>
               <HeroWind />
-              <small className={home.coverCaption}>Ảnh minh họa</small>
-            </div>
+              <figcaption className={home.coverCaption}>Ảnh minh họa</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -276,26 +278,7 @@ export function HomeContent() {
           </div>
         </section>
       </main>
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div className={styles.footerBrand}>
-            <strong>Avoria Life</strong>
-          </div>
-          <nav className={styles.footerLinks} aria-label="Liên kết cuối trang">
-            <Link href="/huong-dan" prefetch={false}>
-              Cẩm nang
-            </Link>
-            <a href="#cap-nhat">Có gì mới</a>
-            <Link href="/huong-dan#so-lieu" prefetch={false}>
-              Bảng số liệu
-            </Link>
-            <Link href="/huong-dan/do-hoa" prefetch={false}>
-              Hỗ trợ đồ họa
-            </Link>
-            <PublicAccountLink />
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

@@ -100,6 +100,8 @@ model Player {
   npcAffinity        NpcAffinity[]
   decorPlacements    DecorPlacement[]
   mails              Mail[]
+  feedbacks          Feedback[]
+  feedbackVotes      FeedbackVote[]
   pushSubscriptions       PushSubscription[]
   notificationPreferences NotificationPreference?
   notificationLogs        NotificationLog[]
@@ -1545,4 +1547,40 @@ model GuildAwardRecipient {
   @@id([awardId, playerId])
   @@index([playerId])
   @@map("guild_award_recipients")
+}
+
+/// Góp ý/báo lỗi của người chơi (trang /gop-y); ảnh đã thu nhỏ lưu thẳng DB vì ít và nhỏ (≤3 × 400 KB)
+model Feedback {
+  id          String         @id @default(uuid())
+  playerId    String         @map("player_id")
+  player      Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  category    String
+  status      String         @default("NEW")
+  title       String
+  body        String
+  images      Bytes[]
+  imageTypes  String[]       @map("image_types")
+  votes       Int            @default(0)
+  adminReply  String?        @map("admin_reply")
+  rewardXu    Int            @default(0) @map("reward_xu")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  voters      FeedbackVote[]
+
+  @@index([status, votes(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([playerId, createdAt])
+  @@map("feedbacks")
+}
+
+model FeedbackVote {
+  feedbackId String   @map("feedback_id")
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  playerId   String   @map("player_id")
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([feedbackId, playerId])
+  @@index([playerId])
+  @@map("feedback_votes")
 }

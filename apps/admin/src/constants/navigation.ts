@@ -8,6 +8,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LifeBuoy,
+  MessageSquare,
   ShieldAlert,
   ShoppingBag,
   SlidersHorizontal,
@@ -60,6 +61,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
         badgeTone: "danger",
       },
       { label: "Hỗ trợ người chơi", href: "/support", icon: LifeBuoy },
+      { label: "Góp ý", href: "/feedback", icon: MessageSquare },
     ],
   },
   {

@@ -4112,10 +4112,19 @@ a {
   white-space: normal;
   overflow-wrap: break-word;
 }
+.ph-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ph-links > * {
+  flex: 1 0 auto;
+}
 .ph-pill-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   padding: 10px 14px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -4123,6 +4132,7 @@ a {
   color: #f5ebd4;
   font-size: 12px;
   font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
 }
 .ph-pill-nav:hover {
@@ -6577,6 +6587,7 @@ button.pc-card:disabled { cursor: default; }
 .vhud-fill.low { background: linear-gradient(90deg, #dc2626, #f87171); }
 .vhud-energy-txt { font-size: 11px; color: #cbd5e1; }
 .vhud-energy-txt.low { color: #fca5a5; font-weight: 700; }
+.vhud-station { justify-self: start; border: 1px solid rgba(251,191,36,.38); border-radius: 999px; padding: 3px 9px; color: #fde68a; background: rgba(120,53,15,.38); font: inherit; font-size: 11px; cursor: pointer; }
 .vhud-energy .btn { padding: 3px 8px; font-size: 11px; justify-self: start; }
 .vhud-acts { display: flex; align-items: center; gap: 5px; }
 .vhud-btn {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { AuthShell, PasswordInput } from "../../components/AuthShell";
+import { EmbeddedBrowserBanner } from "../../components/public-site/EmbeddedBrowserBanner";
 import { ApiError, login } from "../../lib/api";
 
 // Lỗi nói rõ nguyên nhân và cách xử lý (bài học Avatar, task 19)
@@ -41,7 +42,9 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email.trim(), password);
-      router.replace("/play");
+      // Chỉ nhận đích Góp ý để query đăng nhập không thể chuyển ra ngoài site.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next === "/gop-y" ? next : "/play");
     } catch (e) {
       setError(explain(e));
       setBusy(false);
@@ -58,6 +61,7 @@ export default function LoginPage() {
         </>
       }
     >
+      <EmbeddedBrowserBanner />
       <form onSubmit={submit} style={{ display: "grid", gap: 14 }} noValidate>
         <div className="field">
           <label htmlFor="email">Email</label>

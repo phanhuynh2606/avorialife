@@ -673,7 +673,9 @@
   }
 
   .navList {
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 8px;
   }
 
   .navList a {

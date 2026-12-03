@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { getDatabaseClient, PrismaClient } from "@avoria/database";
 import { AuthModule } from "../auth/auth.module";
 import { GiftcodeModule } from "../giftcode/giftcode.module";
+import { FeedbackModule } from "../feedback/feedback.module";
+import { AdminFeedbackController } from "./admin-feedback.controller";
 import { AnalyticsService } from "../analytics/analytics.service";
 import { AdminAnalyticsController } from "./admin-analytics.controller";
 import { AdminAuthController, AdminController } from "./admin.controller";
@@ -14,12 +16,13 @@ import { AdminOpsController } from "./admin-ops.controller";
 import { AdminOpsService } from "./admin-ops.service";
 
 @Module({
-  imports: [AuthModule, GiftcodeModule],
+  imports: [AuthModule, GiftcodeModule, FeedbackModule],
   controllers: [
     AdminAuthController,
     AdminController,
     AdminAnalyticsController,
     AdminOpsController,
+    AdminFeedbackController,
   ],
   providers: [
     AdminAuthService,

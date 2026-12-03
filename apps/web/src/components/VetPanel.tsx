@@ -197,7 +197,7 @@ export function VetPanel({
 
   return (
     <GamePanel
-      title={atClinic ? "Phòng khám Thú Y" : "Thú cưng ở nhà"}
+      title={atClinic ? "Phòng khám Thú y" : "Thú cưng ở nhà"}
       icon={<span aria-hidden>🐾</span>}
       onClose={onClose}
     >
@@ -224,7 +224,7 @@ export function VetPanel({
             </strong>
             {!atClinic && view.pets.length === 0 && (
               <div className="gpn-empty">
-                Bạn có thể nhận nuôi tại Phòng khám Thú Y ngoài phố.
+                Bạn có thể nhận nuôi tại Phòng khám Thú y ngoài phố.
               </div>
             )}
             {Object.entries(view.config.species).map(

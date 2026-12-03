@@ -98,7 +98,7 @@ describe("Published config presentation", () => {
       "Thời tiết và mùa vụ",
       "Nghề Shipper giao hàng",
       "Kết hôn và farm chung",
-      "Hợp Tác Xã (Guild)",
+      "Hợp tác xã",
       "Thú cưng",
     ]) {
       expect(markdown).toContain(`## ${title}`);

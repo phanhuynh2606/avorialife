@@ -375,11 +375,11 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ],
     },
     {
-      label: "Hợp Tác Xã (Guild)",
+      label: "Hợp tác xã",
       columns: ["Bậc / Giống", "Chi phí (Xu)", "Chi tiết"],
       rows: [
         [
-          `Lập Hợp Tác Xã (từ Cấp ${guild.unlockLevel})`,
+          `Lập Hợp tác xã (từ Cấp ${guild.unlockLevel})`,
           guild.createCostXu,
           `Góp tối đa ${number.format(guild.donationLimitXu)} Xu/ngày · Chăm vườn tối đa ${guild.careLimit} lượt/ngày · Cooldown rời ${guild.leaveCooldownHours} giờ`,
         ],

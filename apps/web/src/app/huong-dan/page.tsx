@@ -1,15 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  COOKING_CONFIG,
+  FISHING_CONFIG,
+  LEVEL_MILESTONES,
+  POIS,
+  POI_SERVICE,
+} from "@avoria/game-config";
 import { GuideTables } from "../../components/public-site/GuideTables";
 import { PlayLink } from "../../components/public-site/PlayLink";
-import { PublicAccountLink } from "../../components/public-site/PublicAccountLink";
+import { PublicFooter } from "../../components/public-site/PublicFooter";
 import { PublicHeader } from "../../components/public-site/PublicHeader";
 import styles from "../../components/public-site/public-site.module.css";
 
 const TITLE = "Cẩm nang người chơi — Avoria Life";
 const DESCRIPTION =
-  "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và bảng số liệu trực tiếp trong Avoria Life.";
-const WIKI_URL = "https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845";
+  "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Avoria Life.";
+const FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.poi);
+// Hiển thị cùng mốc lên cấp mà người chơi thấy trong game.
+const FISHING_UNLOCK_LEVEL =
+  LEVEL_MILESTONES.find(({ unlockedFeatures }) =>
+    unlockedFeatures.includes(POI_SERVICE.FISHING),
+  )?.level ?? FISHING_CONFIG.unlockLevel;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -66,8 +78,9 @@ export default function GuidePage() {
               href="/huong-dan/do-hoa"
               prefetch={false}
             >
-              Hỗ trợ đồ họa &amp; FPS →
+              Game giật / đồ họa →
             </Link>
+            <Link href="/gop-y" prefetch={false}>Góp ý →</Link>
           </nav>
         </aside>
 
@@ -112,15 +125,21 @@ export default function GuidePage() {
                 </p>
               </div>
               <div className={styles.keyCard}>
+                <div className={styles.keyRow}><kbd>H</kbd></div>
+                <h3>Bấm còi / chuông</h3>
+                <p>Khi đang lái xe, bấm H để phát còi hoặc chuông xe đạp.</p>
+              </div>
+              <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
                   <kbd>M</kbd>
-                  <kbd>B</kbd>
                 </div>
-                <h3>Điện thoại &amp; Túi đồ</h3>
-                <p>
-                  Mở bản đồ dẫn đường tới các hàng quán ngoài phố, xem túi đồ và
-                  nhiệm vụ.
-                </p>
+                <h3>Mở bản đồ</h3>
+                <p>Bấm phím M ngoài phố để mở hoặc đóng bản đồ dẫn đường.</p>
+              </div>
+              <div className={styles.keyCard}>
+                <div className={styles.keyRow}><kbd>B</kbd></div>
+                <h3>Lên hoặc xuống xe đạp</h3>
+                <p>Bấm phím B ngoài phố để lên hoặc xuống xe đạp.</p>
               </div>
               <div className={styles.keyCard}>
                 <div className={styles.keyRow}>
@@ -353,13 +372,33 @@ export default function GuidePage() {
                 Chơi, bấm vào chuột đồng khi chúng trồi lên và tránh bấm nhầm gà
                 con.
               </li>
-              <li>
-                <strong>Câu cá:</strong> Ghé Khu Câu Cá Bến Sen gặp Ông Năm,
-                chuẩn bị mồi và kéo khi phao giật.
-              </li>
+              {FISHING_AREA && (
+                <li>
+                  <strong>
+                    {FISHING_AREA.name} (Lv {FISHING_UNLOCK_LEVEL})
+                  </strong>
+                  <p>
+                    Gặp Ông Năm để mua gói {FISHING_CONFIG.bait.packSize}{" "}
+                    {FISHING_CONFIG.bait.name} giá{" "}
+                    {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
+                    <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}
+                    <strong>Kéo</strong>. Mỗi lần quăng tốn mồi và{" "}
+                    {FISHING_CONFIG.energyCost} Thể lực.
+                  </p>
+                  <p>
+                    Cá thường (
+                    {FISHING_CONFIG.common.map(({ name }) => name).join(", ")})
+                    có thể đăng bán lấy Xu ở Chợ Trời hoặc đem về bếp nấu{" "}
+                    <strong>
+                      {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
+                    </strong>{" "}
+                    để ăn hồi Thể lực. Cá hiếm dùng để sưu tầm.
+                  </p>
+                </li>
+              )}
               <li>
                 <strong>Board game:</strong> Hẹn bạn ở bàn đá Công Viên hoặc Khu
-                Trò Chơi Anh Phúc.{" "}
+                Trò Chơi Anh Phúc. Chọn Bàn Chơi vui nếu muốn tùy chỉnh luật.{" "}
                 <Link href="/luat-board-game" prefetch={false}>
                   Xem cách vào bàn và luật từng trò
                 </Link>
@@ -398,7 +437,7 @@ export default function GuidePage() {
                 <h3>Hợp tác xã và kết hôn</h3>
                 <ul className={styles.bulletList}>
                   <li>
-                    Mở mục Hợp Tác Xã trên điện thoại để tìm nhóm, xem quỹ và
+                    Mở mục Hợp tác xã trên điện thoại để tìm nhóm, xem quỹ và
                     chăm nông trại chung khi đã tham gia.
                   </li>
                   <li>
@@ -447,39 +486,15 @@ export default function GuidePage() {
 
           <div className={styles.guideEndBox}>
             <div>
-              <h3>Cẩm nang đầy đủ trên Notion</h3>
-              <p>
-                Hướng dẫn trên trang này tóm tắt từ{" "}
-                <a href={WIKI_URL} target="_blank" rel="noreferrer">
-                  Cẩm Nang Thế Giới &amp; Cơ Chế Gameplay
-                </a>
-                .
-              </p>
+              <h3>Vào Xóm Vườn</h3>
+              <p>Mở game để xem các mức giá và điều kiện đang áp dụng.</p>
             </div>
             <PlayLink />
           </div>
         </main>
       </div>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div className={styles.footerBrand}>
-            <strong>Avoria Life</strong>
-            <span>
-              Cẩm nang người chơi — đồng bộ trực tiếp từ cấu hình game.
-            </span>
-          </div>
-          <nav className={styles.footerLinks} aria-label="Liên kết cuối trang">
-            <Link href="/" prefetch={false}>
-              Trang chủ
-            </Link>
-            <Link href="/huong-dan/do-hoa" prefetch={false}>
-              Hỗ trợ đồ họa
-            </Link>
-            <PublicAccountLink />
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { PublicFooter } from "../../../components/public-site/PublicFooter";
 import { PublicHeader } from "../../../components/public-site/PublicHeader";
 import styles from "../../../components/public-site/public-site.module.css";
 
@@ -115,25 +116,7 @@ export default function GraphicsGuidePage() {
           </p>
         </section>
       </main>
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div className={styles.footerBrand}>
-            <strong>Avoria Life</strong>
-            <span>Hỗ trợ đồ họa &amp; tối ưu hiệu năng trình duyệt.</span>
-          </div>
-          <nav className={styles.footerLinks} aria-label="Liên kết cuối trang">
-            <Link href="/" prefetch={false}>
-              Trang chủ
-            </Link>
-            <Link href="/huong-dan" prefetch={false}>
-              Cẩm nang
-            </Link>
-            <Link href="/login" prefetch={false}>
-              Đăng nhập
-            </Link>
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

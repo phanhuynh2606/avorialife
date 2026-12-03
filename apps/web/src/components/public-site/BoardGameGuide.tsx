@@ -8,6 +8,7 @@ import Link from "next/link";
 import { QUICK_RULES } from "../../lib/minigame-rules";
 import { PlayLink } from "./PlayLink";
 import { PublicHeader } from "./PublicHeader";
+import { PublicFooter } from "./PublicFooter";
 import styles from "./public-site.module.css";
 
 const GAME_BASICS: Record<MinigameCode, string> = {
@@ -118,6 +119,7 @@ export function BoardGameGuide() {
           </div>
         </div>
       </main>
+      <PublicFooter />
     </div>
   );
 }

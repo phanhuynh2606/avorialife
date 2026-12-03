@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/#kham-pha", label: "Khám phá" },
   { href: "/huong-dan", label: "Cẩm nang" },
   { href: "/#cap-nhat", label: "Cập nhật" },
+  { href: "/gop-y", label: "Góp ý" },
 ] as const;
 
 /** Thanh điều hướng công khai cố định, đánh dấu trang hiện tại bằng aria-current="page". */

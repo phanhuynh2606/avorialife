@@ -64,6 +64,8 @@ export const FUEL_CONFIG = {
   flushEveryM: 50,
   // Bình còn dưới tỉ lệ này thì HUD nháy cảnh báo
   lowRatio: 0.15,
+  // Cứu hộ khi cạn xăng/pin giữa phố: đủ chạy về trạm gần nhất, mỗi ngày miễn phí vài lần rồi tính Xu
+  rescue: { fuelM: 1500, freePerDay: 1, priceXu: 30 },
 } as const;
 
 /** Cảm giác lái (phía client): leo vỉa hè phải chạy chậm, trên vỉa hè bị giới hạn tốc độ, chạy nhanh đánh lái ít đi. */
@@ -284,7 +286,7 @@ export const POIS: PoiDef[] = [
   {
     code: "thu_y",
     services: [POI_SERVICE.VET],
-    name: "Phòng khám Thú Y",
+    name: "Phòng khám Thú y",
     zoneId: "z1_xom_cho",
     at: { x: 40, y: 65 },
     radius: 6,

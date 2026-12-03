@@ -434,14 +434,28 @@ export function PhonePanel({
                       })}
                     </div>
 
-                    <button
-                      type="button"
-                      className="ph-pill-nav"
-                      onClick={() => goPage(1)}
-                    >
-                      <span>Sự kiện & Mẹo chơi</span>
-                      <span aria-hidden>›</span>
-                    </button>
+                    <div className="ph-links">
+                      <button
+                        type="button"
+                        className="ph-pill-nav"
+                        onClick={() => goPage(1)}
+                      >
+                        <span>Sự kiện & Mẹo chơi</span>
+                        <span aria-hidden>›</span>
+                      </button>
+                      <a
+                        className="ph-pill-nav"
+                        href="/gop-y"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => {
+                          if (dragRef.current?.moved) event.preventDefault();
+                        }}
+                      >
+                        <span>Góp ý</span>
+                        <span aria-hidden>↗</span>
+                      </a>
+                    </div>
                   </div>
 
                   {/* Trang 2: Sự kiện & Mẹo nhanh */}
@@ -463,6 +477,7 @@ export function PhonePanel({
                         <li>Phím E: Tương tác nhanh ô đất & NPC</li>
                         <li>Giữ Shift: Chạy nhanh khi đi bộ</li>
                         <li>Phím B: Lên / xuống xe đạp ngoài phố</li>
+                        <li>Phím H: Bấm còi hoặc chuông khi đang lái xe</li>
                       </ul>
                     </div>
                   </div>

@@ -24,17 +24,12 @@
   gap: 10px;
 }
 
-.configVersion {
-  overflow-wrap: anywhere;
-}
-
 .accordionHint {
   font-size: 0.88rem;
   color: var(--muted);
 }
 
-.toggleAllBtn,
-.retry {
+.toggleAllBtn {
   padding: 7px 14px;
   border-radius: 8px;
   border: 1px solid #b8c2aa;
@@ -46,8 +41,7 @@
   transition: background-color 0.16s ease;
 }
 
-.toggleAllBtn:hover,
-.retry:hover {
+.toggleAllBtn:hover {
   background: #e7edd9;
 }
 
@@ -248,40 +242,4 @@
     font-weight: 600;
     color: var(--muted);
   }
-}
-
-/* Loading Skeleton & Status */
-.skeletonStack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.skeletonRow {
-  block-size: 54px;
-  border-radius: 12px;
-  background: linear-gradient(90deg, #ece6d4 25%, #f5f0e2 50%, #ece6d4 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-.statusBox {
-  padding: 20px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--paper-soft);
-}
-
-.statusBox p {
-  margin: 0 0 12px;
-  color: var(--muted);
 }

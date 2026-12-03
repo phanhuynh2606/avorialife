@@ -41,20 +41,20 @@ export const QUICK_RULES: Partial<
       {
         title: "Đi & đá",
         items: [
-          "1 xúc xắc: ra 6 mới xuất quân (tuỳ bàn: 1 hoặc 6). 2 xúc xắc: đổ đôi hoặc 1+6.",
+          "1 xúc xắc: ra 6 mới xuất quân (tùy bàn: 1 hoặc 6). 2 xúc xắc: đổ đôi hoặc 1+6.",
           "Đứng trúng ngựa địch thì đá nó về chuồng. Không nhảy qua đầu ngựa khác.",
           "Đổ thưởng (6 / đôi) được đổ tiếp; 3 lần liền thì mất lượt.",
         ],
       },
       {
-        title: "Bàn Vui nhộn",
+        title: "Bàn Chơi vui",
         items: [
           "🛡️ Ô an toàn: đứng chung được, không bị đá, không chắn đường.",
           "🌀 Cổng: đáp đúng cổng được chọn vụt +14 ô (cổng ra có ngựa địch thì đá luôn).",
         ],
       },
       {
-        title: "Vào chuồng (tuỳ bàn)",
+        title: "Vào chuồng (tùy bàn)",
         items: [
           "Truyền thống: dừng đúng cửa; từ cửa ra n lên bậc n; ở bậc k phải ra đúng k+1.",
           "Đếm thẳng: bước dư đi thẳng vào chuồng; trong chuồng mỗi lần đổ thưởng lên 1 bậc.",
@@ -64,7 +64,7 @@ export const QUICK_RULES: Partial<
       },
       {
         title: "Thắng",
-        items: ["4 ngựa đứng bậc 3–6 (tuỳ bàn: cả 4 vào chuồng)."],
+        items: ["4 ngựa đứng bậc 3–6 (tùy bàn: cả 4 vào chuồng)."],
       },
     ],
   },
@@ -89,7 +89,7 @@ export const QUICK_RULES: Partial<
       {
         title: "Về nhất",
         items: [
-          "Mặc định cấm về bằng heo hoặc hàng: hết bài kiểu đó bị xếp chót (bàn Chơi vui chỉnh được).",
+          "Mặc định cấm về bằng heo hoặc hàng: hết bài kiểu đó bị xếp chót (có thể chỉnh ở Bàn Chơi vui).",
         ],
       },
     ],

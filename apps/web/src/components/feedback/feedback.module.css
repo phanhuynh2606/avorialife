@@ -1,0 +1,113 @@
+.board {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.toolbar,
+.filters,
+.labels,
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  justify-content: space-between;
+}
+.toolbar p,
+.reply p {
+  margin: 0;
+}
+
+.board button,
+.board select,
+.board input,
+.board textarea {
+  padding: 8px 12px;
+  min-block-size: 44px;
+  border: 1px solid #9a6434;
+  border-radius: 8px;
+  background: #fff6e0;
+  color: #412b17;
+  font: inherit;
+  max-inline-size: 100%;
+}
+
+.board button {
+  cursor: pointer;
+}
+.board button:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.board button[aria-pressed="true"],
+.toolbar > button,
+.board button[type="submit"] {
+  color: #fff6e0;
+  background: #5a4528;
+}
+
+.filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.form,
+.note {
+  padding: clamp(12px, 3vw, 20px);
+  border: 2px solid #9a6434;
+  border-radius: 12px;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+}
+
+.form,
+.form label {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.form h2,
+.note h2 {
+  margin: 0;
+}
+.note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.labels span {
+  background: #eed8aa;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 0.8rem;
+  color: #482e18;
+}
+
+.message {
+  white-space: pre-wrap;
+}
+.reply {
+  border-inline-start: 3px solid #9a6434;
+  padding-inline-start: 12px;
+  margin-block-start: 12px;
+}
+.images > div {
+  display: grid;
+  gap: 4px;
+}
+.images img {
+  display: block;
+  width: 100px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.error {
+  color: #8f291a;
+}

@@ -1,0 +1,32 @@
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #412b17;
+  background: #fff0cf;
+  border: 1px solid #b99357;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 12px auto;
+  inline-size: min(1080px, calc(100% - 24px));
+  font-size: 0.9rem;
+}
+
+.banner button {
+  min-block-size: 44px;
+  padding: 6px 12px;
+  color: #fff6e0;
+  background: #5a4528;
+  border: 1px solid #5a4528;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.banner label,
+.banner input {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
