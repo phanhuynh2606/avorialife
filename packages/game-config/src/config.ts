@@ -368,6 +368,8 @@ const CareSchema = z.object({
   penaltyPerIssue: int,
   // Bản care đã publish trước khi có trường này vẫn đọc được nhờ default
   batchUnlockLevel: pos.default(5),
+  /** Khai hoang ô thứ i tốn i × xuPerIndex Xu và energy Thể lực. */
+  plotExpand: z.object({ xuPerIndex: int, energy: int }).default({ xuPerIndex: 25, energy: 5 }),
   fertilizers: z
     .record(
       z.object({
@@ -704,6 +706,15 @@ export type ShopConfig = GameplayConfig["shop"];
 export type QuestConfig = GameplayConfig["quest"];
 export type ChatConfig = GameplayConfig["chat"];
 export type MinigameConfig = GameplayConfig["minigame"];
+
+/** Bổ sung các mẫu mới cho bản xe đã lưu. Admin vẫn phải gửi đầy đủ danh mục khi publish. */
+export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payload: unknown) {
+  if (domain === "vehicles" && payload && typeof payload === "object" && "suv" in payload) {
+    const catalog = { scooter_ev: VEHICLES.scooter_ev, supercar_ev: VEHICLES.supercar_ev, fullsize_suv: VEHICLES.fullsize_suv, ...payload };
+    return parseConfigPayload(domain, catalog);
+  }
+  return parseConfigPayload(domain, payload);
+}
 
 /** Kiểm payload theo schema của domain; sai thì ném lỗi kèm đường dẫn trường hỏng. */
 export function parseConfigPayload<D extends ConfigDomain>(

@@ -15,16 +15,37 @@ interface PlayPollingOptions {
   inFarm: boolean;
   level?: number;
   farm: FarmState | null;
+  farmRef: { current: FarmState | null };
   visiting: VisitFarmData | null;
+  /** Tăng sau mỗi thao tác chuồng để tải lại chuồng; tưới/gieo/thu không cần tải chuồng. */
+  barnVersion: number;
   refreshFarm(bag: ReturnType<typeof loadPlayBag>): Promise<void>;
   refreshBadges(bag: ReturnType<typeof loadPlayBag>): Promise<void>;
   setError(message: string): void;
 }
 
 export function usePlayPolling({
-  bridge, playerId, placeKnown, inFarm, level, farm, visiting,
+  bridge, playerId, placeKnown, inFarm, level, farm, farmRef, visiting, barnVersion,
   refreshFarm, refreshBadges, setError,
 }: PlayPollingOptions) {
+  // Server mới tính READY: hẹn tải lại vườn ngay lúc ô sớm nhất tới giờ chín, khỏi chờ vòng 30 giây
+  useEffect(() => {
+    if (!inFarm || !farm || visiting) return;
+    const now = Date.now() + farm.offset;
+    const next = Math.min(
+      ...farm.plots
+        .filter((p) => p.status === "GROWING" && p.harvestDueAt)
+        .map((p) => Date.parse(p.harvestDueAt!))
+        .filter((due) => due > now),
+    );
+    if (!Number.isFinite(next)) return;
+    // +500 ms bù lệch đồng hồ; quá 30 giây thì vòng polling lo
+    const delay = next - now + 500;
+    if (delay > 30_000) return;
+    const id = setTimeout(() => void refreshFarm(loadPlayBag()).catch(() => undefined), delay);
+    return () => clearTimeout(id);
+  }, [inFarm, farm, visiting, refreshFarm]);
+
   useEffect(() => {
     if (!playerId || !placeKnown) return;
     let active = true;
@@ -43,34 +64,39 @@ export function usePlayPolling({
     return () => { active = false; clearInterval(id); };
   }, [playerId, placeKnown, inFarm, refreshFarm, refreshBadges, setError]);
 
-  // Mua, cho ăn và nâng chuồng đều làm mới dữ liệu vườn; chỉ cập nhật mesh chuồng khi ở vườn.
+  // Mesh chuồng: tải khi vào vườn, sau thao tác chuồng (barnVersion) và mỗi 30 giây cho con vật lớn dần
+  const farmReady = !!farm;
   useEffect(() => {
-    if (!inFarm || !playerId || !level) return;
+    if (!inFarm || !playerId || !level || !farmReady) return;
+    let active = true;
+    const send = (all: BarnView[], visit: boolean) => {
+      const now = Date.now() + (farmRef.current?.offset ?? 0);
+      bridge.send({
+        type: "setBarns",
+        level,
+        visit,
+        barns: all.map((b) => ({
+          type: b.type,
+          tier: b.tier,
+          animals: b.animals.map((a) => a.species),
+          scales: b.animals.map((a) => animalGrowthScale(a, now)),
+          feedRatio: b.troughCapacity > 0 ? Math.min(1, b.feedPortions / b.troughCapacity) : 0,
+        })),
+      });
+    };
     if (visiting) {
-      // Chưa có API xem chuồng nhà bạn, dùng ba chuồng bậc 1 trống.
-      bridge.send({ type: "setBarns", level, visit: true, barns: ["CHICKEN", "COW", "PIG"].map((type) => ({ type, tier: 1, animals: [] })) });
+      // Chuồng thật của chủ vườn (API thăm vườn trả kèm)
+      send(visiting.barns ?? [], true);
       return;
     }
-    if (!farm) return;
-    let active = true;
-    api<BarnView[]>("v1/livestock/barns")
-      .then((all) => {
-        if (!active) return;
-        const now = Date.now() + farm.offset;
-        bridge.send({
-          type: "setBarns",
-          level,
-          visit: false,
-          barns: all.map((b) => ({
-            type: b.type,
-            tier: b.tier,
-            animals: b.animals.map((a) => a.species),
-            scales: b.animals.map((a) => animalGrowthScale(a, now)),
-            feedRatio: b.troughCapacity > 0 ? Math.min(1, b.feedPortions / b.troughCapacity) : 0,
-          })),
-        });
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [bridge, inFarm, playerId, level, visiting, farm]);
+    const load = () =>
+      api<BarnView[]>("v1/livestock/barns")
+        .then((all) => active && send(all, false))
+        .catch(() => undefined);
+    void load();
+    const id = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
+    return () => { active = false; clearInterval(id); };
+  }, [bridge, inFarm, playerId, level, visiting, farmReady, farmRef, barnVersion]);
 }

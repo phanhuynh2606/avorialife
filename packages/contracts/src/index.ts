@@ -183,6 +183,7 @@ export const ApiRoutes = {
   SHIPPER: {
     BASE: "v1/shipper",
     ACTION: ":action",
+    PROFILE: "profile/:op",
   },
   CHAT: {
     BASE: "v1/chat",
@@ -494,6 +495,8 @@ export type HarvestCropRequest = z.infer<typeof HarvestCropRequestSchema>;
 
 export const ClearPlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
+  /** Nhổ bỏ cây đang lớn (gieo nhầm): phải gửi rõ cờ này, không hoàn hạt. */
+  uproot: z.boolean().optional(),
 });
 export type ClearPlotRequest = z.infer<typeof ClearPlotRequestSchema>;
 
@@ -621,6 +624,9 @@ export * from "./pets";
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   petSpecies?: string | null;
   petName?: string | null;
+  /** Tỉ lệ model theo giai đoạn lớn và cờ "Bạn thân" (máy chủ tính từ bậc thân). */
+  petScale?: number | null;
+  petBestie?: boolean | null;
   playerId: string;
   username: string;
   guildTag?: string | null;

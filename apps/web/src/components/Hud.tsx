@@ -225,7 +225,8 @@ export function Hud({
     bridge.send({ type: "setQuality", quality: prefs.quality });
     bridge.send({ type: "setFpsLimit", limit: prefs.limitFps });
     bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
-  }, [bridge, renderer, prefs.quality, prefs.limitFps, prefs.camSpeed, prefs.invertY]);
+    bridge.send({ type: "setPetNames", show: prefs.petNames });
+  }, [bridge, renderer, prefs.quality, prefs.limitFps, prefs.camSpeed, prefs.invertY, prefs.petNames]);
   const [fps, setFps] = useState(0);
   const [streetName, setStreetName] = useState<string>();
   const outdoorX = outdoorPosition?.x;
@@ -722,6 +723,10 @@ export function Hud({
                   <label className="gpn-check-row">
                     <input type="checkbox" checked={prefs.invertY} onChange={(e) => setPref({ invertY: e.target.checked })} />
                     <span>Đảo trục dọc khi kéo chuột xoay camera</span>
+                  </label>
+                  <label className="gpn-check-row">
+                    <input type="checkbox" checked={prefs.petNames} onChange={(e) => setPref({ petNames: e.target.checked })} />
+                    <span>Hiện tên thú cưng trên đầu</span>
                   </label>
                 </div>
                 <div className="gpn-section">

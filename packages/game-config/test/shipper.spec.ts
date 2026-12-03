@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  shipperClassForVehicle,
+  shipperFarePct,
   CONFIG_DOMAINS,
   DEFAULT_GAMEPLAY_CONFIG,
   parseConfigPayload,
@@ -21,9 +23,22 @@ describe("config Shipper", () => {
     expect(SHIPPER_CONFIG).toMatchObject({
       unlockLevel: 18,
       vipReputation: 100,
-      dailyLimit: 15,
+      registrationFeeXu: 300,
       cancelCooldownSeconds: 300,
     });
+  });
+
+  it("cước giảm dần theo thứ tự đơn trong ngày và hạng xe theo loại xe", () => {
+    expect(shipperFarePct(SHIPPER_CONFIG, 1)).toBe(1);
+    expect(shipperFarePct(SHIPPER_CONFIG, 15)).toBe(1);
+    expect(shipperFarePct(SHIPPER_CONFIG, 16)).toBe(0.5);
+    expect(shipperFarePct(SHIPPER_CONFIG, 31)).toBe(0.2);
+    expect(shipperClassForVehicle(VEHICLES.bicycle!)).toBe("BIKE");
+    expect(shipperClassForVehicle(VEHICLES.ebike!)).toBe("MOTO");
+    expect(shipperClassForVehicle(VEHICLES.car!)).toBe("CAR");
+    // Config cũ đã publish còn dailyLimit, chưa có fareTiers vẫn đọc được
+    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, ...old } = SHIPPER_CONFIG;
+    expect(parseConfigPayload("shipper", { ...old, dailyLimit: 15 }).fareTiers).toEqual(SHIPPER_CONFIG.fareTiers);
   });
 
   it("phân loại phương tiện bằng thuộc tính xe", () => {

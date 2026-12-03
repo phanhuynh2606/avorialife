@@ -1,6 +1,7 @@
 import { ANALYTICS_EVENT } from "@avoria/contracts";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { readPetsConfig, type Prisma } from "@avoria/database";
+import { petBond } from "@avoria/domain";
 import {
   EnergyConfig,
   NeedsConfig,
@@ -126,12 +127,14 @@ export async function getEffectiveEnergy(
   const pets = player.energy < player.maxEnergy && player.energyUpdatedAt < now
     ? await db.pet.findMany({
       where: { ownerId: player.id, fedSince: { lt: now }, fedUntil: { gt: player.energyUpdatedAt } },
-      select: { species: true, fedSince: true, fedUntil: true },
+      select: { species: true, fedSince: true, fedUntil: true, affection: true },
     })
     : [];
   const config = pets.length ? await readPetsConfig(db) : null;
-  const bonuses = config ? pets.flatMap(({ species, fedSince, fedUntil }) =>
-    isPetSpecies(species) && fedSince && fedUntil && config.species[species].energyRegenBonus > 0
+  // ponytail: chỉ xét bậc thân hiện tại (điểm thân không giảm), không tách mốc lúc vừa lên bậc giữa kỳ no
+  const bonuses = config ? pets.flatMap(({ species, fedSince, fedUntil, affection }) =>
+    isPetSpecies(species) && fedSince && fedUntil && config.species[species].energyRegenBonus > 0 &&
+    petBond(affection, config) >= config.buffMinBond
       ? [{ from: fedSince, until: fedUntil, rate: config.species[species].energyRegenBonus }]
       : [],
   ) : [];

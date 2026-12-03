@@ -40,3 +40,33 @@ export function petIssueChances<
     weedChance: Math.max(0, care.weedChance - reduction),
   };
 }
+
+/** Bậc thân 1..5 theo mốc điểm thân trong config. */
+export function petBond(affection: number, config: Pick<PetsConfig, "bondLevels">) {
+  return config.bondLevels.filter((min) => affection >= min).length;
+}
+
+/** Buff loài chỉ có khi đang no và đủ bậc thân: con vật có ích vì được chăm, không phải vì mua. */
+export function petBuffActive(
+  pet: { fedUntil: Date | null; affection: number },
+  now: Date,
+  config: Pick<PetsConfig, "bondLevels" | "buffMinBond">,
+) {
+  return petIsFed(pet, now) && petBond(pet.affection, config) >= config.buffMinBond;
+}
+
+/** Giai đoạn lớn 0 Con non / 1 Nhỡ / 2 Trưởng thành theo bậc thân. */
+export function petStage(bond: number, config: Pick<PetsConfig, "growthStageBonds">) {
+  return config.growthStageBonds.filter((min) => bond >= min).length - 1;
+}
+
+/** Tỉ lệ model, cờ "bạn thân" và giai đoạn: dùng chung cho API (vườn) và realtime (đi dạo). */
+export function petLooks(
+  affection: number,
+  growthScale: readonly number[],
+  config: Pick<PetsConfig, "bondLevels" | "growthStageBonds" | "bestieBond">,
+) {
+  const bond = petBond(affection, config);
+  const stage = petStage(bond, config);
+  return { bond, stage, scale: growthScale[stage] ?? 1, bestie: bond >= config.bestieBond };
+}

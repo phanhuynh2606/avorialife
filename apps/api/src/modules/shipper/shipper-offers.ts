@@ -75,6 +75,7 @@ export function buildShipperOffers(
         xp: reward.xp,
         reputation: reward.reputation,
         rewardXu: shipperRewardXu(quote),
+        goodsXu: quote.goodsXu,
         fastRewardXu: shipperRewardXu(quote, 0, durationSeconds * 1000),
         tipBefore: cfg.tipBefore,
         vip,

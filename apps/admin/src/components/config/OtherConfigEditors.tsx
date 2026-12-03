@@ -258,6 +258,42 @@ export function OtherConfigEditors() {
                   className="font-mono font-bold tabular-nums"
                 />
               </div>
+              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  Khai hoang ô thứ N: N × Xu
+                </Label>
+                <Input
+                  type="number"
+                  value={careConfig.plotExpand.xuPerIndex}
+                  onChange={(e) =>
+                    updateCareConfig({
+                      plotExpand: {
+                        xuPerIndex: parseInt(e.target.value, 10) || 0,
+                        energy: careConfig.plotExpand.energy,
+                      },
+                    })
+                  }
+                  className="font-mono font-bold tabular-nums"
+                />
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  Thể lực khai hoang mỗi ô
+                </Label>
+                <Input
+                  type="number"
+                  value={careConfig.plotExpand.energy}
+                  onChange={(e) =>
+                    updateCareConfig({
+                      plotExpand: {
+                        xuPerIndex: careConfig.plotExpand.xuPerIndex,
+                        energy: parseInt(e.target.value, 10) || 0,
+                      },
+                    })
+                  }
+                  className="font-mono font-bold tabular-nums"
+                />
+              </div>
             </div>
 
             <div className="space-y-2.5">

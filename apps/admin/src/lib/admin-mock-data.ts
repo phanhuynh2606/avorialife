@@ -192,6 +192,7 @@ export interface CareDomainConfig {
   minGrowSecondsForPests: number;
   witherAfterSeconds: number;
   penaltyPerIssue: number;
+  plotExpand: { xuPerIndex: number; energy: number };
   fertilizers: Record<
     string,
     {
@@ -653,6 +654,7 @@ export const REAL_CARE_CONFIG: CareDomainConfig = {
   minGrowSecondsForPests: 300,
   witherAfterSeconds: 86400, // Héo sau 24 giờ
   penaltyPerIssue: 1,
+  plotExpand: { xuPerIndex: 25, energy: 5 },
   fertilizers: {
     fert_basic: {
       code: "fert_basic",

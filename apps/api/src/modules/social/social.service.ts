@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
 import {
@@ -13,11 +14,13 @@ import {
   GetHomePlotsUseCase,
   coupleCareXp,
   marriagePair as pair,
+  petLooks,
 } from "@avoria/domain";
-import { getGameDayStart, PET_ROLE } from "@avoria/game-config";
+import { getGameDayStart, isPetSpecies, PET_ROLE } from "@avoria/game-config";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
 import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
+import { LivestockService } from "../livestock/livestock.service";
 import { PrismaFarmingRepository } from "../farming/repositories/prisma-farming.repository";
 import { sendMail } from "../mail/mail.service";
 import { lockMarriagePair, trackCoupleCare, trackIntimacy } from "../marriage/marriage-progress";
@@ -44,6 +47,8 @@ export class SocialService {
     private readonly config: GameConfigService,
     private readonly quest: QuestService,
     private readonly repo: PrismaFarmingRepository,
+    // Tùy chọn để các test cũ dựng SocialService không cần chuồng
+    @Optional() private readonly livestock?: LivestockService,
   ) {
     this.plots = new GetHomePlotsUseCase(repo, config);
   }
@@ -271,8 +276,18 @@ export class SocialService {
     const pets = await this.prisma.pet.findMany({
       where: { ownerId: other.id },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true },
+      select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true, affection: true },
     });
+    const { data: petsConfig } = await this.config.get("pets");
+    const guard = pets.find(({ role }) => role === PET_ROLE.GUARD);
+    const looks = ({ affection, species }: { affection: number; species: string }) => {
+      const { scale, bestie } = petLooks(
+        affection,
+        isPetSpecies(species) ? petsConfig.species[species].growthScale : [1, 1, 1],
+        petsConfig,
+      );
+      return { scale, bestie };
+    };
     return {
       owner: {
         username: other.username,
@@ -281,14 +296,17 @@ export class SocialService {
       },
       houseLevel: farm.home.houseLevel,
       plots: farm.plots,
+      // khách thấy chuồng và con vật thật của chủ (chỉ đọc)
+      barns: (await this.livestock?.getBarns(other.id).catch(() => [])) ?? [],
       decor: await this.prisma.decorPlacement.findMany({
         where: { playerId: other.id },
         select: { id: true, itemCode: true, x: true, z: true, rot: true },
       }),
       // chó canh của chủ vườn: khách thấy cũi, chó còn no thì chạy ra sủa
-      guardDog: pets.find(({ role }) => role === PET_ROLE.GUARD) ?? null,
+      guardDog: guard ? { id: guard.id, name: guard.name, species: guard.species, tier: guard.tier, fedUntil: guard.fedUntil, role: guard.role, ...looks(guard) } : null,
+      // khách thấy đúng cỡ và nhãn "Bạn thân" như chủ thấy
       pets: pets.filter(({ role }) => role !== PET_ROLE.GUARD)
-        .map(({ id, name, species }) => ({ id, name, species })),
+        .map((pet) => ({ id: pet.id, name: pet.name, species: pet.species, ...looks(pet) })),
     };
   }
 

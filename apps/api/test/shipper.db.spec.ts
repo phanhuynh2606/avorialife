@@ -44,6 +44,8 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           level: 18,
           activeVehicle: "bicycle",
           vehicles: { create: { kind: "bicycle" } },
+          // Đã đăng ký nghề và nhận đồ nghề (S2-03) để nhận được đơn
+          shipperProfile: { create: { registeredAt: new Date(), gearIssuedAt: new Date() } },
         },
       });
       const playerId = player.id;

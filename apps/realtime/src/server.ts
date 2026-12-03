@@ -96,6 +96,8 @@ interface WalkingPet {
   name: string;
   fedUntil: Date | null;
   walkSpeedBonus: number;
+  scale?: number;
+  bestie?: boolean;
 }
 
 interface SocketData {
@@ -297,6 +299,8 @@ export function createRealtimeServer(
     ...(metadata && d.marriage ? d.marriage : {}),
     petSpecies: d.interior ? null : d.walkingPet?.species ?? null,
     petName: d.interior ? null : d.walkingPet?.name ?? null,
+    petScale: d.interior ? null : d.walkingPet?.scale ?? null,
+    petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
   });
 
   const loadWalkingPet = async (socket: GameSocket) => {

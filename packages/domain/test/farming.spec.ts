@@ -595,6 +595,22 @@ describe("Domain: ClearPlotUseCase", () => {
       useCase.execute({ playerId: "p_123", plotIndex: 0 }),
     ).rejects.toThrow(/héo úa/);
   });
+
+  it("nhổ bỏ cây đang lớn khi gửi uproot, không cho nhổ cây đã chín", async () => {
+    const now = new Date("2026-11-11T12:01:00Z");
+    const growing = createMockFarmingRepo({
+      plot: { status: "GROWING", cropKey: "seed_wheat", plantedAt: now, harvestDueAt: new Date("2026-11-11T12:30:00Z") },
+    });
+    const uprooted = await new ClearPlotUseCase(growing.repo, cfg).execute({ playerId: "p_123", plotIndex: 0, uproot: true }, now);
+    expect(uprooted.plot.status).toBe("EMPTY");
+
+    const ready = createMockFarmingRepo({
+      plot: { status: "GROWING", cropKey: "seed_wheat", plantedAt: now, harvestDueAt: new Date("2026-11-11T12:00:30Z") },
+    });
+    await expect(
+      new ClearPlotUseCase(ready.repo, cfg).execute({ playerId: "p_123", plotIndex: 0, uproot: true }, now),
+    ).rejects.toThrow(/thu hoạch/);
+  });
 });
 
 describe("Domain: ExpandPlotUseCase", () => {
@@ -602,7 +618,7 @@ describe("Domain: ExpandPlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       player: { level: 3, energy: 50, gold: 500n },
     });
-    const useCase = new ExpandPlotUseCase(repo);
+    const useCase = new ExpandPlotUseCase(repo, cfg);
 
     // plotIndex = 1 (vì mock repo ban đầu có 1 plot: index 0)
     const result = await useCase.execute({ playerId: "p_123", plotIndex: 1 });
@@ -643,7 +659,7 @@ describe("Domain: ExpandPlotUseCase", () => {
         updatedAt: new Date(),
       })),
     });
-    const useCase = new ExpandPlotUseCase(repo);
+    const useCase = new ExpandPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 6 }),
@@ -654,7 +670,7 @@ describe("Domain: ExpandPlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       player: { level: 3, gold: 10n }, // Cần 1 * 25 = 25 Xu, chỉ có 10 Xu
     });
-    const useCase = new ExpandPlotUseCase(repo);
+    const useCase = new ExpandPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 1 }),
@@ -665,7 +681,7 @@ describe("Domain: ExpandPlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       player: { level: 3, energy: 2, gold: 500n }, // Cần 5 thể lực, chỉ có 2
     });
-    const useCase = new ExpandPlotUseCase(repo);
+    const useCase = new ExpandPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 1 }),
@@ -676,7 +692,7 @@ describe("Domain: ExpandPlotUseCase", () => {
     const { repo } = createMockFarmingRepo({
       player: { level: 3, gold: 500n },
     });
-    const useCase = new ExpandPlotUseCase(repo);
+    const useCase = new ExpandPlotUseCase(repo, cfg);
 
     await expect(
       useCase.execute({ playerId: "p_123", plotIndex: 5 }), // Nhảy cóc lên ô 5 thay vì ô 1

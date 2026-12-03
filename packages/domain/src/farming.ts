@@ -526,6 +526,7 @@ export class GetHomePlotsUseCase {
 export interface ClearPlotInput {
   playerId: string;
   plotIndex: number;
+  uproot?: boolean;
 }
 
 export interface ClearPlotOutput {
@@ -533,7 +534,7 @@ export interface ClearPlotOutput {
   remainingEnergy: number;
 }
 
-// Xử lý cuốc dọn ô đất có cây bị héo úa (WITHERED) để đưa về ô đất trống EMPTY
+// Cuốc dọn cây héo (WITHERED), hoặc nhổ bỏ cây đang lớn khi gửi uproot; ô về EMPTY, không hoàn hạt
 export class ClearPlotUseCase {
   constructor(
     private readonly repo: FarmingRepository,
@@ -560,8 +561,12 @@ export class ClearPlotUseCase {
 
     const { data: care } = await this.config.get("care");
     const { plot: resolved } = await resolveStoredPlotWeather(this.config, plot, now, care);
-    // Chỉ dọn dẹp khi cây đã bị héo úa (WITHERED, kể cả héo lazy chưa ghi DB)
-    if (resolvePlotStatus(resolved, now, care) !== "WITHERED") {
+    // Héo (kể cả héo lazy chưa ghi DB) thì dọn được; đang lớn chỉ khi người chơi chủ động nhổ bỏ
+    const status = resolvePlotStatus(resolved, now, care);
+    if (status === "READY") {
+      throw new ValidationError("Cây đã chín, hãy thu hoạch thay vì nhổ bỏ");
+    }
+    if (status === "GROWING" && !input.uproot) {
       throw new ValidationError(
         "Chỉ có thể cuốc bỏ cây trồng khi cây đã bị héo úa",
       );
@@ -597,7 +602,10 @@ export interface ExpandPlotOutput {
 
 // Khai hoang ô đất mới: kiểm tra trần ô theo Level, chi phí theo calculatePlotUnlockCost
 export class ExpandPlotUseCase {
-  constructor(private readonly repo: FarmingRepository) {}
+  constructor(
+    private readonly repo: FarmingRepository,
+    private readonly config: ConfigReader,
+  ) {}
 
   async execute(input: ExpandPlotInput): Promise<ExpandPlotOutput> {
     const data = await this.repo.getPlayerWithHomeAndPlots(input.playerId);
@@ -620,7 +628,8 @@ export class ExpandPlotUseCase {
       );
     }
 
-    const { goldCost, energyCost } = calculatePlotUnlockCost(input.plotIndex);
+    const { data: care } = await this.config.get("care");
+    const { goldCost, energyCost } = calculatePlotUnlockCost(input.plotIndex, care.plotExpand);
 
     if (player.energy < energyCost) {
       throw new ValidationError(

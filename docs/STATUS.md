@@ -18,6 +18,10 @@
 - Đo lại FPS mức Cao sau khi giảm AO; xem ngõ đá cấp 3 đã hết đè sân gạch chưa.
 - Sau đó: va chạm, cửa "Vào nhà" → cảnh nội thất; gà, khói động.
 
+## Backlog sau PET-001
+
+- Thú cưng lớn dần: đã gộp vào thang bậc thân, làm trong task Notion **PET2-11** (3 giai đoạn ×0,7/×1,0/×1,4, nhãn tên 3D, vé đổi tên, quà ×2 bậc 4). Migration `20261203170000_pet_gift` (thêm `feed_bond_day`, `feed_bond_count`, ledger `PET_TICKET`) chưa chạy DB dev.
+
 ## Lưu ý máy mới
 
 - Asset Cozy Farm (Fab license) ở `apps/web/public/vendor` không commit — chép tay sang.

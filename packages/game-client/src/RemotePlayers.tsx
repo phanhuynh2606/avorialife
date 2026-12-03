@@ -73,7 +73,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   spousePosition?: () => THREE.Vector3 | undefined;
 }) {
   const group = useRef<THREE.Group>(null);
-  const [pet, setPet] = useState({ species: r.petSpecies, name: r.petName });
+  const [pet, setPet] = useState({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
@@ -96,8 +96,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
-    if (pet.species !== r.petSpecies || pet.name !== r.petName) {
-      setPet({ species: r.petSpecies, name: r.petName });
+    if (pet.species !== r.petSpecies || pet.name !== r.petName || pet.scale !== r.petScale || pet.bestie !== r.petBestie) {
+      setPet({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
     }
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
     const seat = hallSeatOf(r.playerId);
@@ -118,7 +118,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const remoteSeat = riding ? vehicleRiderSeat(remoteCode) : null;
   return (
     <>
-      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} />}
+      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} />}
     <group ref={group} position={r.pos}>
       <group
         position-x={remoteSeat?.x ?? 0}

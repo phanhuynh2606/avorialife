@@ -11,6 +11,10 @@ import {
   ApiRoutes,
   ShipperActionSchema,
   ShipperCommandSchema,
+  ShipperProfileOpSchema,
+  ShipperRankUpSchema,
+  type ShipperProfileOp,
+  type ShipperRankUp,
   type ShipperAction,
   type ShipperCommand,
 } from "@avoria/contracts";
@@ -29,6 +33,25 @@ export class ShipperController {
   @Get()
   getBoard(@CurrentUser() user: JwtPayload) {
     return this.shipper.getBoard(user.playerId);
+  }
+
+  // Khai báo trước route :action để "profile/..." không bị bắt nhầm
+  @Post(ApiRoutes.SHIPPER.PROFILE)
+  profile(
+    @CurrentUser() user: JwtPayload,
+    @Param("op", new ZodValidationPipe(ShipperProfileOpSchema))
+    op: ShipperProfileOp,
+    // Chỉ thao tác "rank" cần vehicleClass; các thao tác khác gửi body rỗng
+    @Body(new ZodValidationPipe(ShipperRankUpSchema.partial().default({})))
+    body: Partial<ShipperRankUp>,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.shipper.profileOp(
+      user.playerId,
+      op,
+      requireIdempotencyKey(key),
+      body.vehicleClass,
+    );
   }
 
   @Post(ApiRoutes.SHIPPER.ACTION)

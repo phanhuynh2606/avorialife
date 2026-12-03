@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
 import { EVENT_QUEST_METRIC, isPetSpecies } from "@avoria/game-config";
-import { guildFarmXp } from "@avoria/domain";
+import { guildFarmXp, petBond } from "@avoria/domain";
 import { guildBenefits } from "../../guild/guild-benefits";
 import {
   FarmingRepository,
@@ -103,11 +103,13 @@ export class PrismaFarmingRepository implements FarmingRepository {
     const itemCodes = new Set(items.map((i) => i.itemDefinition.code));
     const pets = plantingAt ? await this.prisma.pet.findMany({
       where: { ownerId: playerId, fedSince: { lte: plantingAt }, fedUntil: { gt: plantingAt } },
-      select: { species: true },
+      select: { species: true, affection: true },
     }) : [];
     const petConfig = pets.length ? (await this.config.get("pets")).data : null;
-    const petPestReduction = Math.max(0, ...pets.map(({ species }) =>
-      petConfig && isPetSpecies(species) ? petConfig.species[species].pestReduction : 0,
+    const petPestReduction = Math.max(0, ...pets.map(({ species, affection }) =>
+      petConfig && isPetSpecies(species) && petBond(affection, petConfig) >= petConfig.buffMinBond
+        ? petConfig.species[species].pestReduction
+        : 0,
     ));
 
     return {

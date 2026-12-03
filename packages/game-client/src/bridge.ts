@@ -52,6 +52,7 @@ export type GameCommand =
   | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
   | { type: "setCamera"; speed: number; invertY: boolean }
+  | { type: "setPetNames"; show: boolean }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
   | { type: "drivePad"; throttle: number; turn: number }
   // Nút còi trên cụm lái cảm ứng (giống phím H)
@@ -132,6 +133,8 @@ export type GameCommand =
 export interface RemotePlayerView {
   petSpecies?: string | null;
   petName?: string | null;
+  petScale?: number | null;
+  petBestie?: boolean | null;
   playerId: string;
   username: string;
   guildTag?: string | null;
@@ -147,7 +150,7 @@ export interface RemotePlayerView {
 
 /** Sự kiện cảnh 3D báo lên HUD. */
 /** Vật thể vườn bấm được ngoài ô đất/chuồng: nhà chính, rương Nhà kho, bếp lò, bảng Nhật ký vườn. */
-export type FarmProp = "home" | "chest" | "kitchen" | "farmLog";
+export type FarmProp = "home" | "chest" | "kitchen" | "farmLog" | "pets";
 
 export type GameEvent =
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)

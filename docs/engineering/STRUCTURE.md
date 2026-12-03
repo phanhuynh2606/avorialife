@@ -77,6 +77,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.
 
 ### `packages/game-client` — cảnh 3D (Three.js r186 + R3F, WebGPU/TSL)
+- `PetCompanion.tsx` dùng `PET_MODELS` trong assets manifest cho Mèo Mướp, Corgi và Thỏ Trắng. `scripts/optimize-pets.py` xuất các GLB tải trong game vào `apps/web/public/models/animals/` từ nguồn Meshy, với texture WebP 1024 px, mesh Draco và clip chuyển động riêng từng rig.
 - `GameCanvas.tsx`: điểm gắn cảnh; `bridge.ts` (`createGameBridge`): kênh lệnh/sự kiện giữa React UI và cảnh 3D (import riêng `@avoria/game-client/bridge` để three.js không vào bundle đầu); `gltf-ktx2.ts` (`initKtx2Loader`, `attachKtx2`): khởi tạo `KTX2Loader` với `/basis/` cho GLB nén Basis/KTX2.
 - Theo khu vực: `avatar/` (nhân vật chọn sẵn), `interior/` (cảnh trong nhà vẽ theo `INTERIORS`, vd. `showroom.tsx`, `game-hall.tsx`; `hall-seats.ts` ai ngồi ghế nào để người chơi và `RemotePlayers` cùng vẽ dáng ngồi), `hanoi/` (bản đồ Hà Nội, `*.generated.ts` do img2threejs sinh — không sửa tay), các file khu vườn/phố (`farm.tsx`, `crops.tsx`, `cityBuildings.tsx`, `npcs.tsx`, `vehicles.tsx`…).
 - `PetCompanion.tsx` nội suy thú cách chủ khoảng 1 m ngoài phố, dùng cùng mesh cho người chơi chính, avatar ở gần và cảnh vườn. Coordinator chuẩn bị bốn GLB thay mesh sau tại `apps/web/public/models/pets/shiba.glb`, `tabby_cat.glb`, `corgi.glb` và `white_rabbit.glb`.

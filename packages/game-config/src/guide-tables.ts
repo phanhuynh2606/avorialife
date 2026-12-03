@@ -270,6 +270,10 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Thời gian từ chín đến héo", duration(care.witherAfterSeconds)],
         ["Mất sản lượng mỗi vấn đề chưa xử lý", care.penaltyPerIssue],
         ["Cấp mở chăm sóc hàng loạt", care.batchUnlockLevel],
+        [
+          "Khai hoang ô thứ N",
+          `N × ${care.plotExpand.xuPerIndex} Xu + ${care.plotExpand.energy} Thể lực`,
+        ],
       ],
     },
     {
@@ -336,7 +340,15 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       label: "Nghề Shipper giao hàng",
       columns: ["Hạng mục", "Thông số"],
       rows: [
-        ["Cấp mở / Giới hạn hoàn thành mỗi ngày", `Cấp ${shipper.unlockLevel} · ${shipper.dailyLimit} đơn/ngày`],
+        ["Cấp mở / Phí đăng ký nghề", `Cấp ${shipper.unlockLevel} · ${number.format(shipper.registrationFeeXu)} Xu (Văn phòng Phường)`],
+        [
+          "Cước giảm dần theo số đơn trong ngày",
+          shipper.fareTiers.map((t) => `từ đơn ${t.fromOrder}: ${percent.format(t.pct)}`).join(" · "),
+        ],
+        [
+          "Phí nâng hạng hồ sơ",
+          `Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
+        ],
         ["Mốc Uy tín mở đơn VIP / Hệ số cước VIP", `${shipper.vipReputation} điểm · ×${shipper.vip.multiplier}`],
         [
           "Thưởng chuyến đầu (1 lần)",

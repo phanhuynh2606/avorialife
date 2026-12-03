@@ -8,7 +8,13 @@ import {
   type ShipperBoard,
   type ShipperOffer,
 } from "@avoria/contracts";
-import { POIS, SHIPPER_KIND, SHIPPER_VEHICLE_TIER } from "@avoria/game-config";
+import {
+  POIS,
+  SHIPPER_GEAR_POI,
+  SHIPPER_KIND,
+  SHIPPER_REGISTER_POI,
+  SHIPPER_VEHICLE_TIER,
+} from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { GiCar, GiCardboardBox, GiCrown } from "./icons";
@@ -76,6 +82,24 @@ export function ShipperPanel({
   function command(action: ShipperAction, id: string) {
     return act(`${ApiRoutes.SHIPPER.BASE}/${action}`, { orderId: id });
   }
+  const profileOp = (op: string) =>
+    act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, {});
+  const CLASS_NAME = { BIKE: "Hạng Đạp", MOTO: "Hạng Máy", CAR: "Hạng Ô tô" };
+  const CLASS_ORDER = ["BIKE", "MOTO", "CAR"];
+  // ponytail: bước hồ sơ tối thiểu trong panel; màn hồ sơ đóng dấu + thoại NPC làm ở S2-04
+  const profileStep =
+    board && board.unlocked && !active
+      ? !board.registered
+        ? "register"
+        : !board.gearIssued
+          ? "gear"
+          : board.paused
+            ? "resume"
+            : CLASS_ORDER.indexOf(board.requiredClass) >
+                CLASS_ORDER.indexOf(board.vehicleClass)
+              ? "class"
+              : null
+      : null;
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -92,11 +116,9 @@ export function ShipperPanel({
         board &&
         (board.unlocked || active) && (
           <div className="gpn-obar">
-            Hôm nay{" "}
-            <b>
-              {board.completedToday}/{board.dailyLimit} đơn
-            </b>{" "}
-            · Làm mới lượt lúc 00:00 giờ Việt Nam
+            Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận{" "}
+            <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ
+            Việt Nam
           </div>
         )
       }
@@ -125,7 +147,82 @@ export function ShipperPanel({
             : "Hãy nhận hoặc mua một xe để bắt đầu làm Shipper."}
         </div>
       )}
-      {board && (board.unlocked || active) && (
+      {board && profileStep && (
+        <div className="gpn-section" aria-label="Hồ sơ nghề Shipper">
+          {profileStep === "register" && (
+            <p>
+              Chưa đăng ký nghề. Đến <b>{poiName(SHIPPER_REGISTER_POI)}</b> nộp hồ
+              sơ, phí giấy phép <b>{formatXu(board.registrationFeeXu)} Xu</b>.
+            </p>
+          )}
+          {profileStep === "gear" && (
+            <p>
+              Đã có Thẻ Shipper Tập sự. Ghé <b>{poiName(SHIPPER_GEAR_POI)}</b>{" "}
+              nhận áo, mũ và thùng hàng.
+            </p>
+          )}
+          {profileStep === "resume" && <p>Bạn đang tạm nghỉ nghề Shipper.</p>}
+          {profileStep === "class" && (
+            <p>
+              Xe đang chọn cần hồ sơ <b>{CLASS_NAME[board.requiredClass]}</b>{" "}
+              (bạn đang ở {CLASS_NAME[board.vehicleClass]}). Đổi sang xe đạp
+              hoặc thi bằng lái rồi nâng hạng ở{" "}
+              {poiName(SHIPPER_REGISTER_POI)}.
+            </p>
+          )}
+          <div className="gpn-factions">
+            {profileStep === "register" && (
+              <>
+                <button
+                  className="gpn-btn sm"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void profileOp("register")}
+                >
+                  Nộp hồ sơ
+                </button>
+                <button
+                  className="gpn-btn sm alt"
+                  type="button"
+                  onClick={() => onNavigate(SHIPPER_REGISTER_POI)}
+                >
+                  Dẫn đường
+                </button>
+              </>
+            )}
+            {profileStep === "gear" && (
+              <>
+                <button
+                  className="gpn-btn sm"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void profileOp("gear")}
+                >
+                  Nhận đồ nghề
+                </button>
+                <button
+                  className="gpn-btn sm alt"
+                  type="button"
+                  onClick={() => onNavigate(SHIPPER_GEAR_POI)}
+                >
+                  Dẫn đường
+                </button>
+              </>
+            )}
+            {profileStep === "resume" && (
+              <button
+                className="gpn-btn sm"
+                type="button"
+                disabled={busy}
+                onClick={() => void profileOp("resume")}
+              >
+                Quay lại chạy đơn
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {board && (board.unlocked || active) && !profileStep && (
         <div className="gpn-qlist">
           <div className="gpn-section">
             <div className="gpn-obar">
@@ -147,6 +244,16 @@ export function ShipperPanel({
                 {board.firstTripReward.xp} XP và{" "}
                 {board.firstTripReward.reputation} uy tín.
               </p>
+            )}
+            {!active && (
+              <button
+                className="gpn-btn sm alt"
+                type="button"
+                disabled={busy}
+                onClick={() => void profileOp("pause")}
+              >
+                Tạm nghỉ nghề
+              </button>
             )}
             {cooldown > 0 && (
               <p>
@@ -239,8 +346,7 @@ export function ShipperPanel({
                         disabled={
                           busy ||
                           cooldown > 0 ||
-                          needsMotor ||
-                          board.completedToday >= board.dailyLimit
+                          needsMotor
                         }
                         onClick={() => void command(ACCEPT, offer.id)}
                       >

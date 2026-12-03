@@ -1,179 +1,160 @@
-import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState, type RefObject } from "react";
-import * as THREE from "three/webgpu";
+import { PET_MODELS } from "@avoria/assets-manifest";
 import {
   isPetSpecies,
   SHIBA_PET_SPECIES,
   type PetSpecies,
 } from "@avoria/game-config";
+import { useAnimations, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import * as THREE from "three/webgpu";
 import { citySurfaceHeight } from "./city-surface";
 import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
-import { E, makeKit } from "./kit";
+import { namePlate } from "./npcs";
 
-const LOOKS = {
-  tabby_cat: {
-    fur: "#947258",
-    light: "#e9d4b0",
-    accent: "#48382f",
-    body: 0.85,
-    ears: "point",
-    tail: "long",
-    collar: "#609c81",
-  },
-  corgi: {
-    fur: "#e49b55",
-    light: "#fff2dc",
-    accent: "#bd703a",
-    body: 1.2,
-    ears: "round",
-    tail: "short",
-    collar: "#527b9f",
-  },
+// Cài đặt "Hiện tên thú cưng" (Hud gửi qua bridge → GameCanvas gọi setPetNamesShown)
+let petNamesShown = true;
+const petNameSubs = new Set<() => void>();
+export function setPetNamesShown(show: boolean) {
+  if (show === petNamesShown) return;
+  petNamesShown = show;
+  petNameSubs.forEach((fn) => fn());
+}
+const usePetNamesShown = () =>
+  useSyncExternalStore(
+    (fn) => (petNameSubs.add(fn), () => petNameSubs.delete(fn)),
+    () => petNamesShown,
+  );
+
+/** Tỉ lệ model đổi dần (~1 giây) khi thú cưng lớn lên, không nhảy cóc. */
+export function Grow({ scale = 1, children }: { scale?: number; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g || Math.abs(g.scale.x - scale) < 0.001) return;
+    g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, scale, 4, dt));
+  });
+  return (
+    <group ref={ref} scale={scale}>
+      {children}
+    </group>
+  );
+}
+
+// Đỉnh model gốc cao ~0,55 m (Shiba 0,51); nhãn đặt trên đầu theo tỉ lệ hiện tại
+const LABEL_BASE_Y = 0.55;
+const LABEL_GAP = 0.28;
+
+export function PetLabel({ name, sub, scale = 1 }: { name: string; sub: string; scale?: number }) {
+  const shown = usePetNamesShown();
+  const plate = useMemo(() => {
+    const s = namePlate(name, sub);
+    s.scale.multiplyScalar(0.55);
+    return s;
+  }, [name, sub]);
+  useDispose(plate, () => {
+    plate.material.map?.dispose();
+    plate.material.dispose();
+  });
+  if (!shown) return null;
+  return <primitive object={plate} position={[0, LABEL_BASE_Y * scale + LABEL_GAP, 0]} />;
+}
+
+/** Dòng phụ dưới tên: bậc thân tối đa hiện "Bạn thân của {chủ}". */
+export const bestieLine = (bestie?: boolean | null, owner?: string | null) =>
+  bestie ? (owner ? `Bạn thân của ${owner}` : "Bạn thân") : "";
+
+const PET_CLIPS = {
+  tabby_cat: { idle: "cat_idle1", walk: "cat_walk", run: "cat_run" },
+  corgi: { idle: "dog_idle1", walk: "dog_walk", run: "dog_run" },
   white_rabbit: {
-    fur: "#eee9df",
-    light: "#fff7f0",
-    accent: "#ebabb8",
-    body: 0.8,
-    ears: "long",
-    tail: "short",
-    collar: "#a07baa",
+    idle: "rabbit_ANIM_Rabbit_IdleAlertLookAround",
+    walk: "rabbit_ANIM_Rabbit_Gallop",
+    run: "rabbit_ANIM_Rabbit_Gallop",
   },
 } as const;
 
-function buildPet(species: keyof typeof LOOKS) {
-  const look = LOOKS[species];
-  const kit = makeKit(
-    {
-      fur: look.fur,
-      light: look.light,
-      accent: look.accent,
-      nose: "#402e31",
-      collar: look.collar,
-    },
-    138,
-  );
-  const ball = (
-    color: "fur" | "light" | "accent" | "nose" | "collar",
-    at: [number, number, number],
-    scale: [number, number, number],
-    tilt = 0,
-  ) =>
-    kit.add(
-      color,
-      new THREE.SphereGeometry(1, 10, 7).scale(...scale),
-      at,
-      E(0, 0, tilt),
-      0.015,
-    );
-  const lift = look.ears === "round" ? 0.24 : 0.27;
-  ball("fur", [0, lift, -0.065], [0.145, 0.145, 0.255 * look.body]);
-  ball("light", [0, lift - 0.045, 0.085], [0.128, 0.12, 0.14]);
-  ball("collar", [0, lift + 0.065, 0.14], [0.125, 0.11, 0.06]);
-  ball("fur", [0, lift + 0.13, 0.23], [0.155, 0.15, 0.15]);
-  ball("light", [0, lift + 0.085, 0.335], [0.106, 0.067, 0.064]);
-  ball(
-    look.ears === "long" ? "accent" : "nose",
-    [0, lift + 0.11, 0.389],
-    [0.031, 0.02, 0.015],
-  );
-  for (const side of [-1, 1]) {
-    for (const z of [-0.205 * look.body, 0.105]) {
-      ball("fur", [side * 0.09, lift * 0.5, z], [0.047, lift * 0.5, 0.067]);
-      ball("light", [side * 0.09, 0.034, z + 0.018], [0.049, 0.035, 0.071]);
-    }
-    const x = side * 0.095;
-    const earHeight =
-      look.ears === "long" ? 0.15 : look.ears === "round" ? 0.1 : 0.08;
-    if (look.ears === "point") {
-      kit.add(
-        "fur",
-        new THREE.ConeGeometry(0.073, 0.154, 5),
-        [x, lift + 0.27, 0.22],
-        E(-0.15, 0, -side * 0.2),
-        0.02,
-      );
-    } else {
-      ball(
-        "fur",
-        [x, lift + 0.25 + earHeight / 2, 0.2],
-        [look.ears === "long" ? 0.053 : 0.078, earHeight, 0.038],
-        -side * 0.21,
-      );
-    }
-    ball(
-      "accent",
-      [x, lift + 0.25 + earHeight / 2, 0.229],
-      [0.032, earHeight * 0.62, 0.015],
-      -side * 0.21,
-    );
-    ball("nose", [side * 0.073, lift + 0.15, 0.355], [0.019, 0.025, 0.012]);
-    ball("light", [side * 0.068, lift + 0.159, 0.364], [0.006, 0.008, 0.004]);
-    if (look.tail === "long") {
-      for (const z of [-0.19, -0.1, -0.01]) {
-        ball(
-          "accent",
-          [side * 0.128, lift + 0.045, z],
-          [0.019, 0.067, 0.029],
-          side * 0.23,
-        );
-      }
-    }
-  }
-  if (look.tail === "long") {
-    ball("accent", [0, lift + 0.11, -0.31], [0.042, 0.17, 0.045], -0.37);
-  } else {
-    ball(
-      "light",
-      [0, lift + 0.018, -0.12 - 0.2 * look.body],
-      [0.069, 0.065, 0.071],
-    );
-  }
-  return kit.finish();
+type PetMotion = keyof (typeof PET_CLIPS)["corgi"];
+
+interface PetMeshProps {
+  species: PetSpecies;
+  motion?: PetMotion;
 }
 
-function PetMesh({
-  species,
-  moving = false,
-}: {
-  species: PetSpecies;
-  moving?: boolean;
-}) {
-  if (species === SHIBA_PET_SPECIES) {
-    return (
-      <Suspense fallback={null}>
+function PetMesh({ species, motion = "idle" }: PetMeshProps) {
+  return (
+    <Suspense fallback={null}>
+      {species === SHIBA_PET_SPECIES ? (
         <FarmAnimal
           species="DOG"
           at={[0, 0, 0]}
-          action={moving ? "walk" : "idle"}
+          action={motion === "idle" ? "idle" : "walk"}
         />
-      </Suspense>
-    );
-  }
-  return <ProceduralPetMesh species={species} />;
+      ) : (
+        <AnimatedPet species={species} motion={motion} />
+      )}
+    </Suspense>
+  );
 }
 
-function ProceduralPetMesh({ species }: { species: keyof typeof LOOKS }) {
-  const parts = useMemo(() => buildPet(species), [species]);
-  useDispose(parts, (geometries) =>
-    geometries.forEach(([, geometry]) => geometry.dispose()),
-  );
-  return (
-    <>
-      {parts.map(([color, geometry]) => (
-        <mesh key={color} geometry={geometry} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.85} />
-        </mesh>
-      ))}
-    </>
-  );
+interface AnimatedPetProps {
+  species: keyof typeof PET_MODELS;
+  motion: PetMotion;
+}
+
+function AnimatedPet({ species, motion }: AnimatedPetProps) {
+  const { scene, animations } = useGLTF(PET_MODELS[species]);
+  const model = useMemo(() => {
+    const copy = clone(scene);
+    copy.updateMatrixWorld(true);
+    copy.traverse((object) => {
+      if (object instanceof THREE.SkinnedMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.computeBoundingSphere();
+        if (object.boundingSphere) object.boundingSphere.radius *= 1.4;
+      }
+    });
+    return copy;
+  }, [scene]);
+  const { actions } = useAnimations(animations, model);
+  const clip = PET_CLIPS[species][motion];
+
+  useDispose(model, (copy) => {
+    copy.traverse((object) => {
+      if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
+    });
+  });
+
+  useEffect(() => {
+    const action = actions[clip];
+    if (!action) return;
+    action.reset().fadeIn(0.15).play();
+    return () => {
+      action.fadeOut(0.15);
+    };
+  }, [actions, clip]);
+
+  return <primitive object={model} dispose={null} />;
 }
 
 interface HomePetsProps {
-  pets: readonly { id: string; species: string; name: string }[];
+  pets: readonly { id: string; species: string; name: string; scale?: number; bestie?: boolean }[];
+  ownerName?: string | null;
 }
 
-export function HomePets({ pets }: HomePetsProps) {
+export function HomePets({ pets, ownerName }: HomePetsProps) {
   return (
     <group position={[-4.3, 0, 17.4]}>
       {pets.map(
@@ -185,7 +166,10 @@ export function HomePets({ pets }: HomePetsProps) {
               position={[-i * 0.72, 0, (i % 2) * 0.45]}
               rotation-y={0.7 - i * 0.5}
             >
-              <PetMesh species={pet.species} />
+              <Grow scale={pet.scale}>
+                <PetMesh species={pet.species} />
+              </Grow>
+              <PetLabel name={pet.name} sub={bestieLine(pet.bestie, ownerName)} scale={pet.scale} />
             </group>
           ),
       )}
@@ -197,15 +181,17 @@ interface PetCompanionProps {
   species: string;
   name?: string | null;
   owner: RefObject<THREE.Group | null>;
+  scale?: number | null;
+  bestie?: boolean | null;
+  ownerName?: string | null;
 }
 
-export function PetCompanion({ species, name, owner }: PetCompanionProps) {
+export function PetCompanion({ species, name, owner, scale, bestie, ownerName }: PetCompanionProps) {
   const root = useRef<THREE.Group>(null);
-  const mesh = useRef<THREE.Group>(null);
   const initialized = useRef(false);
-  const [dogWalking, setDogWalking] = useState(false);
+  const [motion, setMotion] = useState<PetMotion>("idle");
   const target = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     const avatar = owner.current;
     const pet = root.current;
     if (!avatar || !pet) return;
@@ -228,20 +214,16 @@ export function PetCompanion({ species, name, owner }: PetCompanionProps) {
       pet.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
       pet.position.lerp(target, blend);
     }
-    if (species === SHIBA_PET_SPECIES) {
-      if (moving !== dogWalking) setDogWalking(moving);
-    } else if (mesh.current) {
-      mesh.current.position.y = moving
-        ? Math.abs(Math.sin(clock.elapsedTime * 14)) * 0.045
-        : 0;
-    }
+    const nextMotion = moving ? (distance > 0.65 ? "run" : "walk") : "idle";
+    if (nextMotion !== motion) setMotion(nextMotion);
   });
   if (!isPetSpecies(species)) return null;
   return (
     <group ref={root} name={name ?? species}>
-      <group key={species} ref={mesh}>
-        <PetMesh species={species} moving={dogWalking} />
-      </group>
+      <Grow scale={scale ?? 1}>
+        <PetMesh key={species} species={species} motion={motion} />
+      </Grow>
+      {name && <PetLabel name={name} sub={bestieLine(bestie, ownerName)} scale={scale ?? 1} />}
     </group>
   );
 }

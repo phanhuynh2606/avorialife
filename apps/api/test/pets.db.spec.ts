@@ -151,4 +151,75 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       await db.account.delete({ where: { id: account.id } });
     }
   });
+  it("cho ăn bằng cá trong túi cộng thân, đủ bậc thì nhận quà 1 lần/ngày", async () => {
+    const identity = randomUUID();
+    const account = await db.account.create({
+      data: {
+        email: `${identity}@pets.test`,
+        passwordHash: "test",
+        player: {
+          create: {
+            username: identity,
+            displayName: identity,
+            level: 20,
+            pets: { create: { species: "tabby_cat", name: "Mướp", affection: 99 } },
+            inventoryItems: {
+              create: {
+                slotIndex: 0,
+                quantity: 2,
+                itemDefinition: {
+                  connectOrCreate: {
+                    where: { code: "fish_ro_dong" },
+                    create: { code: "fish_ro_dong", name: "Cá Rô Đồng", type: "MATERIAL" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      include: { player: { include: { pets: true } } },
+    });
+    try {
+      const owner = account.player!;
+      const pet = owner.pets[0]!;
+      const reader = testConfigReader(DEFAULT_GAMEPLAY_CONFIG);
+      const service = new PetsService(db, reader as GameConfigService);
+
+      await expect(service.feed(owner.id, pet.id, "feed-wrong", false, "crop_carrot")).rejects.toThrow();
+      await service.feed(owner.id, pet.id, "feed-fish", false, "fish_ro_dong");
+      const fed = await db.pet.findUniqueOrThrow({ where: { id: pet.id } });
+      expect(fed.affection).toBe(99 + DEFAULT_GAMEPLAY_CONFIG.pets.feedItemAffection);
+      expect(fed.fedUntil!.getTime()).toBeGreaterThan(Date.now());
+      // Bữa món nhà làm thứ hai trong ngày vẫn no nhưng không cộng thân nữa
+      await service.feed(owner.id, pet.id, "feed-fish-2", false, "fish_ro_dong");
+      expect((await db.pet.findUniqueOrThrow({ where: { id: pet.id } })).affection).toBe(fed.affection);
+
+      const { gifts } = await service.gift(owner.id, pet.id);
+      expect(gifts.length).toBeGreaterThan(0);
+      await expect(service.gift(owner.id, pet.id)).rejects.toThrow("đã tặng quà");
+
+      // Đổi tên cần vé; có vé thì trừ đúng 1
+      const ticket = DEFAULT_GAMEPLAY_CONFIG.pets.renameTicket;
+      await expect(service.rename(owner.id, pet.id, "Mướp Mập", "rn-1")).rejects.toThrow(ticket.name);
+      await db.inventoryItem.create({
+        data: {
+          playerId: owner.id,
+          slotIndex: 1,
+          quantity: 1,
+          itemDefinition: {
+            connectOrCreate: {
+              where: { code: ticket.code },
+              create: { code: ticket.code, name: ticket.name, type: "MATERIAL" },
+            },
+          },
+        },
+      });
+      await service.rename(owner.id, pet.id, "Mướp Mập", "rn-2");
+      expect((await db.pet.findUniqueOrThrow({ where: { id: pet.id } })).name).toBe("Mướp Mập");
+      expect((await service.list(owner.id)).renameTickets).toBe(0);
+    } finally {
+      await db.account.delete({ where: { id: account.id } });
+    }
+  });
 });

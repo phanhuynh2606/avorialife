@@ -73,7 +73,7 @@ export class FarmingController {
     this.care = new CarePlotUseCase(repo, config);
     this.harvest = new HarvestCropUseCase(repo, config);
     this.clear = new ClearPlotUseCase(repo, config);
-    this.expand = new ExpandPlotUseCase(repo);
+    this.expand = new ExpandPlotUseCase(repo, config);
     this.fertilize = new FertilizePlotUseCase(repo, config);
   }
 
@@ -145,6 +145,7 @@ export class FarmingController {
     return this.clear.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
+      uproot: body.uproot,
     });
   }
 

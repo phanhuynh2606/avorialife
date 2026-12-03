@@ -17,6 +17,8 @@ export interface PlayerSettings {
   leftHand: boolean;
   /** Độ nhạy tay lái cảm ứng (0,5–1,5). */
   steerSens: number;
+  /** Hiện nhãn tên trên đầu thú cưng (của mình và người khác). */
+  petNames: boolean;
 }
 
 export type DriveMode = "buttons" | "wheel" | "joystick";
@@ -29,7 +31,7 @@ export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
 const KEY = "avoria.settings";
 export const DEFAULT_SETTINGS: PlayerSettings = {
   quality: "Trung", limitFps: 0, camSpeed: 1, invertY: false, seenNews: "",
-  driveMode: "buttons", leftHand: false, steerSens: 1,
+  driveMode: "buttons", leftHand: false, steerSens: 1, petNames: true,
 };
 
 export function loadSettings(): PlayerSettings {

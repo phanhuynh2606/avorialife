@@ -90,6 +90,12 @@ export const FARM_ANIMAL_MODELS = {
   DOG: "/models/animals/dog.glb",
 } as const;
 
+export const PET_MODELS = {
+  tabby_cat: "/models/animals/tabby-cat.glb",
+  corgi: "/models/animals/corgi.glb",
+  white_rabbit: "/models/animals/white-rabbit.glb",
+} as const;
+
 export function npcModelPath(code: string) {
   return `/models/npcs/${code}.glb`;
 }

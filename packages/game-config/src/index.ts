@@ -1,4 +1,4 @@
-import { CROPS_CONFIG } from "./crops";
+import { CROPS_CONFIG, type CropConfig } from "./crops";
 import { WEATHER_CONFIG } from "./weather";
 import { VEHICLES } from "./world";
 import { MARRIAGE_CONFIG } from "./marriage";
@@ -13,8 +13,8 @@ import {
   STORY_QUESTS,
   TUTORIAL_QUESTS,
 } from "./quest";
-import { LIVESTOCK_CONFIG } from "./livestock";
-import { CARE_CONFIG } from "./care";
+import { LIVESTOCK_CONFIG, type LivestockConfig, type Species } from "./livestock";
+import { CARE_CONFIG, type CareConfig } from "./care";
 import { FOOD_CONFIG } from "./food";
 import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
@@ -28,6 +28,7 @@ import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
 export * from "./events";
 export * from "./shipper";
+export * from "./shipper-content";
 export * from "./crops";
 export * from "./weather";
 export * from "./guild";
@@ -150,15 +151,27 @@ export function getLevelMilestone(level: number): LevelMilestone {
 }
 
 /**
- * Chi phí khai hoang ô đất mới: Giá Xu = plotIndex * 25, tiêu hao 5 Thể lực.
+ * Client ghi bản config nông trại đã publish đè lên số mặc định (như applyVehiclesConfig),
+ * để bảng ô đất, chuồng, gieo hàng loạt hiện đúng số server tính.
  */
-export function calculatePlotUnlockCost(plotIndex: number): {
-  goldCost: number;
-  energyCost: number;
-} {
+export function applyFarmConfig(cfg: {
+  crops?: Record<string, CropConfig>;
+  care?: Partial<CareConfig>;
+  livestock?: Partial<Record<Species, LivestockConfig>>;
+}) {
+  if (cfg.crops) Object.assign(CROPS_CONFIG, cfg.crops);
+  if (cfg.care) Object.assign(CARE_CONFIG, cfg.care);
+  if (cfg.livestock) Object.assign(LIVESTOCK_CONFIG, cfg.livestock);
+}
+
+/** Chi phí khai hoang ô đất mới theo config care.plotExpand (Admin chỉnh được). */
+export function calculatePlotUnlockCost(
+  plotIndex: number,
+  cost: { xuPerIndex: number; energy: number } = CARE_CONFIG.plotExpand,
+): { goldCost: number; energyCost: number } {
   return {
-    goldCost: Math.max(0, plotIndex * 25),
-    energyCost: 5,
+    goldCost: Math.max(0, plotIndex * cost.xuPerIndex),
+    energyCost: cost.energy,
   };
 }
 

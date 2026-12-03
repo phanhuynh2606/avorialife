@@ -61,6 +61,8 @@ model Player {
   moodDropToday     Float     @default(0) @map("mood_drop_today")
   moodGains         Json      @default("{}") @map("mood_gains")
   reputation        Int       @default(0)
+  // Bằng lái đã đậu (A1, B): bắt buộc để chạy đơn Shipper bằng xe máy/ô tô
+  drivingLicenses   String[]  @default([]) @map("driving_licenses")
 
   // Giới hạn bữa mua ở Tiệm tiện lợi; reset_at = đầu ngày game (00:00 UTC+7) của lần đếm
   shopMealsToday   Int       @default(0) @map("shop_meals_today")
@@ -238,6 +240,7 @@ enum LedgerReason {
   DOG_FOOD
   PET_BUY
   PET_FOOD
+  PET_TICKET
   TREE_BUY
   MARKET_FEE
   REST_BUY
@@ -253,6 +256,7 @@ enum LedgerReason {
   CLEAN_STREET_REWARD
   EVENT_CONVERT
   SHIPPER_REWARD
+  SHIPPER_REGISTRATION
   GUILD_CREATE
   GUILD_DONATE
   GUILD_REWARD
@@ -1115,6 +1119,10 @@ model Pet {
   affection    Int       @default(0)
   lastPettedAt DateTime? @map("last_petted_at")
   pettedToday  Int       @default(0) @map("petted_today")
+  lastGiftDay  String?   @map("last_gift_day")
+  // Ngày game + số lần cho ăn món nhà làm đã được cộng điểm thân
+  feedBondDay   String?  @map("feed_bond_day")
+  feedBondCount Int      @default(0) @map("feed_bond_count")
   role         String?
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
@@ -1211,6 +1219,15 @@ model ShipperProfile {
   cooldownUntil      DateTime? @map("cooldown_until")
   board              Json      @default("[]")
   boardExpiresAt     DateTime? @map("board_expires_at")
+  registeredAt       DateTime? @map("registered_at")
+  gearIssuedAt       DateTime? @map("gear_issued_at")
+  tutorialStep       Int       @default(0) @map("tutorial_step")
+  // Hạng hồ sơ BIKE / MOTO (bằng A1) / CAR (bằng B), xem SHIPPER_CLASS
+  vehicleClass       String    @default("BIKE") @map("vehicle_class")
+  completedTotal     Int       @default(0) @map("completed_total")
+  ratingSum          Int       @default(0) @map("rating_sum")
+  ratingCount        Int       @default(0) @map("rating_count")
+  pausedAt           DateTime? @map("paused_at")
 
   @@map("shipper_profiles")
 }

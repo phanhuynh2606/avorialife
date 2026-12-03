@@ -2,6 +2,7 @@ import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
 import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest } from "@avoria/database";
+import { petLooks } from "@avoria/domain";
 import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
@@ -161,12 +162,20 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const player = await db.player.findUnique({
         where: { id: playerId },
-        select: { walkingPet: { select: { ownerId: true, species: true, name: true, fedUntil: true } } },
+        select: { walkingPet: { select: { ownerId: true, species: true, name: true, fedUntil: true, affection: true } } },
       });
       const pet = player?.walkingPet;
       if (!pet || pet.ownerId !== playerId || !isPetSpecies(pet.species)) return null;
       const config = await readPetsConfig(db);
-      return { ...pet, walkSpeedBonus: config.species[pet.species].walkSpeedBonus };
+      // Chưa đủ bậc thân thì vẫn đi theo nhưng không cộng tốc độ
+      const { affection, ...rest } = pet;
+      const { bond, scale, bestie } = petLooks(affection, config.species[pet.species].growthScale, config);
+      return {
+        ...rest,
+        scale,
+        bestie,
+        walkSpeedBonus: bond >= config.buffMinBond ? config.species[pet.species].walkSpeedBonus : 0,
+      };
     },
   },
   vehicles: {

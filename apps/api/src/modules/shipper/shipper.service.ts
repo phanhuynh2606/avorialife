@@ -11,6 +11,7 @@ import {
   ShipperOfferSchema,
   type ShipperAction,
   type ShipperBoard,
+  type ShipperProfileOp,
   type ShipperDelivery,
   type ShipperOffer,
 } from "@avoria/contracts";
@@ -30,8 +31,15 @@ import {
   DAY_MS,
   getGameDayStart,
   orderGoods,
+  SHIPPER_CLASS_LICENSE,
+  SHIPPER_GEAR_POI,
+  SHIPPER_REGISTER_POI,
   SHIPPER_VEHICLE_TIER,
+  shipperClassAtLeast,
+  shipperClassForVehicle,
+  shipperFarePct,
   shipperVehicleAllowed,
+  type ShipperClass,
   type ShipperConfig,
 } from "@avoria/game-config";
 import {
@@ -50,6 +58,10 @@ type Tx = Prisma.TransactionClient;
 const { ACTIVE, CANCELLED, COMPLETED, EXPIRED } = ShipperOrderStatus;
 const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
 const offerList = ShipperOfferSchema.array();
+const classMessage = (required: ShipperClass) =>
+  required === "CAR"
+    ? "Xe này cần hồ sơ Hạng Ô tô (bằng B)"
+    : "Xe này cần hồ sơ Hạng Máy (bằng A1)";
 
 @Injectable()
 export class ShipperService {
@@ -74,6 +86,7 @@ export class ShipperService {
           shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
       );
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
+      const requiredClass = this.requiredClass(owned, player.activeVehicle, vehicles);
       const active = await tx.shipperOrder.findFirst({
         where: { playerId, status: ACTIVE },
       });
@@ -87,8 +100,10 @@ export class ShipperService {
       let profile = await tx.shipperProfile.findUnique({ where: { playerId } });
       const reputation = profile?.reputation ?? 0;
       const rank = shipperRank(reputation, cfg.vipReputation);
+      // Chưa đăng ký/chưa nhận đồ nghề/tạm nghỉ/xe cao hơn hạng hồ sơ thì không phát đơn
+      const canWork = unlocked && !this.blocked(profile, requiredClass);
       let offers: ShipperOffer[] = [];
-      if (unlocked && (!active || expired)) {
+      if (canWork && (!active || expired)) {
         if (
           !expired &&
           profile?.boardExpiresAt &&
@@ -144,6 +159,8 @@ export class ShipperService {
       }
       return this.board(tx, playerId, now, cfg, {
         profile,
+        requiredClass,
+        licenses: player.drivingLicenses,
         reputation,
         rank,
         hasVehicle,
@@ -159,7 +176,7 @@ export class ShipperService {
               }
             : null,
         refreshAt:
-          unlocked && (!active || expired)
+          canWork && (!active || expired)
             ? (profile?.boardExpiresAt?.toISOString() ?? null)
             : null,
       });
@@ -240,7 +257,11 @@ export class ShipperService {
               throw new BadRequestException("Chưa đủ uy tín để nhận đơn VIP");
             }
             this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
-            await this.assertDailyLimit(tx, playerId, now, cfg.dailyLimit);
+            const blocked = this.blocked(
+              profile,
+              this.requiredClass(owned, player.activeVehicle, vehicles),
+            );
+            if (blocked) throw new BadRequestException(blocked);
             await tx.shipperOrder.create({
               data: {
                 id: orderId,
@@ -307,14 +328,13 @@ export class ShipperService {
           }
 
           const offer = ShipperOfferSchema.parse(order.offer);
-          if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE) {
-            this.assertVehicle(
-              offer,
-              await this.ownedVehicles(tx, playerId),
-              player.activeVehicle,
-              vehicles,
-            );
-          }
+          const owned = await this.ownedVehicles(tx, playerId);
+          if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE)
+            this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
+          // Nhận đơn bằng xe đạp rồi đổi sang xe cao hơn hạng hồ sơ để chạy nhanh thì không cho đón/giao
+          const required = this.requiredClass(owned, player.activeVehicle, vehicles);
+          if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
+            throw new BadRequestException(classMessage(required));
           if (action === DELIVER && !order.pickedUpAt)
             throw new ConflictException("Bạn chưa đón hàng hoặc khách");
           if (action === PICKUP && order.pickedUpAt) return { orderId };
@@ -335,7 +355,6 @@ export class ShipperService {
             });
             return { orderId };
           }
-          await this.assertDailyLimit(tx, playerId, arrivedAt, cfg.dailyLimit);
           if (offer.item) {
             const { code, name, quantity } = offer.item;
             if ((await countInventoryItem(tx, playerId, code)) < quantity)
@@ -353,8 +372,14 @@ export class ShipperService {
             order.deadlineAt.getTime() - order.acceptedAt.getTime(),
             offer.tipBefore,
           );
+          // Cước giảm dần theo số đơn đã giao trong ngày game (thay cho chặn cứng); thưởng chuyến đầu giữ nguyên
+          const farePct = shipperFarePct(
+            cfg,
+            (await this.completedToday(tx, playerId, arrivedAt)) + 1,
+          );
+          const fee = (fast ? offer.fastRewardXu : offer.rewardXu) - offer.goodsXu;
           const rewardXu =
-            (fast ? offer.fastRewardXu : offer.rewardXu) + bonus.xu;
+            offer.goodsXu + Math.round(fee * farePct) + bonus.xu;
           const reputationGained = offer.reputation + bonus.reputation;
           const wallet = await applyLedger(
             tx,
@@ -380,6 +405,7 @@ export class ShipperService {
             data: {
               reputation: { increment: reputationGained },
               firstTripCompleted: true,
+              completedTotal: { increment: 1 },
               boardExpiresAt: null,
             },
           });
@@ -450,14 +476,131 @@ export class ShipperService {
     });
   }
 
-  private async assertDailyLimit(
-    tx: Tx,
+  private requiredClass(
+    owned: { kind: string }[],
+    selected: string | null,
+    vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
+  ): ShipperClass {
+    return selected && owned.some(({ kind }) => kind === selected)
+      ? shipperClassForVehicle(vehicles[selected])
+      : "BIKE";
+  }
+
+  /** Lý do chưa chạy đơn được (null = được chạy). */
+  private blocked(
+    profile: {
+      registeredAt: Date | null;
+      gearIssuedAt: Date | null;
+      pausedAt: Date | null;
+      vehicleClass: string;
+    } | null,
+    required: ShipperClass,
+  ): string | null {
+    if (!profile?.registeredAt)
+      return "Bạn chưa đăng ký nghề Shipper ở Văn phòng Phường";
+    if (!profile.gearIssuedAt)
+      return "Ghé tiệm xe Chú Bảy nhận đồ nghề trước khi chạy đơn";
+    if (profile.pausedAt) return "Bạn đang tạm nghỉ nghề Shipper";
+    if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
+      return classMessage(required);
+    return null;
+  }
+
+  /** Hồ sơ nghề: đăng ký, nhận đồ nghề, nâng hạng, tạm nghỉ/quay lại. */
+  public profileOp(
     playerId: string,
-    now: Date,
-    limit: number,
+    op: ShipperProfileOp,
+    key: string,
+    vehicleClass?: Exclude<ShipperClass, "BIKE">,
   ) {
-    if ((await this.completedToday(tx, playerId, now)) >= limit)
-      throw new ConflictException("Bạn đã đạt giới hạn đơn hôm nay");
+    return withIdempotency(
+      this.redis,
+      `shipper-profile-${op}`,
+      playerId,
+      key,
+      async (ledgerKey) => {
+        if (op === "register")
+          await assertNearPoi(this.redis, playerId, SHIPPER_REGISTER_POI);
+        if (op === "gear")
+          await assertNearPoi(this.redis, playerId, SHIPPER_GEAR_POI);
+        if (op === "rank")
+          await assertNearPoi(this.redis, playerId, SHIPPER_REGISTER_POI);
+        const [{ data: cfg }, { data: vehicles }] = await this.settings();
+        await this.prisma.$transaction(async (tx) => {
+          const player = await lockPlayer(tx, playerId);
+          const profile = await tx.shipperProfile.findUnique({
+            where: { playerId },
+          });
+          const now = new Date();
+          if (op === "register") {
+            if (profile?.registeredAt)
+              throw new ConflictException("Bạn đã đăng ký nghề Shipper");
+            if (player.level < cfg.unlockLevel)
+              throw new BadRequestException(
+                `Shipper mở ở cấp ${cfg.unlockLevel}`,
+              );
+            const owned = await this.ownedVehicles(tx, playerId);
+            if (!owned.some(({ kind }) => Object.hasOwn(vehicles, kind)))
+              throw new BadRequestException(
+                "Bạn cần có xe (xe đạp trở lên) để đăng ký nghề",
+              );
+            if (cfg.registrationFeeXu > 0)
+              await applyLedger(
+                tx,
+                playerId,
+                [{ currency: "GOLD", delta: -BigInt(cfg.registrationFeeXu) }],
+                "SHIPPER_REGISTRATION",
+                { type: "shipper", id: "register" },
+                ledgerKey,
+              );
+            return tx.shipperProfile.upsert({
+              where: { playerId },
+              create: { playerId, registeredAt: now },
+              update: { registeredAt: now },
+            });
+          }
+          if (!profile?.registeredAt)
+            throw new BadRequestException(
+              "Bạn chưa đăng ký nghề Shipper ở Văn phòng Phường",
+            );
+          if (op === "gear") {
+            if (profile.gearIssuedAt) return;
+            return tx.shipperProfile.update({
+              where: { playerId },
+              data: { gearIssuedAt: now },
+            });
+          }
+          if (op === "pause" || op === "resume")
+            return tx.shipperProfile.update({
+              where: { playerId },
+              data: { pausedAt: op === "pause" ? (profile.pausedAt ?? now) : null },
+            });
+          // Nâng hạng: cần bằng lái tương ứng (thi ở Trung tâm sát hạch, S2-13)
+          if (!vehicleClass)
+            throw new BadRequestException("Thiếu hạng cần nâng");
+          if (shipperClassAtLeast(profile.vehicleClass as ShipperClass, vehicleClass))
+            throw new ConflictException("Hồ sơ đã ở hạng này");
+          const license = SHIPPER_CLASS_LICENSE[vehicleClass];
+          if (!player.drivingLicenses.includes(license))
+            throw new BadRequestException(`Cần bằng lái ${license} để nâng hạng`);
+          const fee = cfg.rankUpFeeXu[vehicleClass];
+          if (fee > 0)
+            await applyLedger(
+              tx,
+              playerId,
+              [{ currency: "GOLD", delta: -BigInt(fee) }],
+              "SHIPPER_REGISTRATION",
+              { type: "shipper", id: `rank:${vehicleClass}` },
+              ledgerKey,
+            );
+          return tx.shipperProfile.update({
+            where: { playerId },
+            data: { vehicleClass },
+          });
+        });
+        return { op };
+      },
+    );
   }
 
   private async board(
@@ -479,19 +622,33 @@ export class ShipperService {
       profile: {
         firstTripCompleted: boolean;
         cooldownUntil: Date | null;
+        registeredAt: Date | null;
+        gearIssuedAt: Date | null;
+        pausedAt: Date | null;
+        vehicleClass: string;
       } | null;
+      requiredClass: ShipperClass;
+      licenses: string[];
     },
   ): Promise<ShipperBoard> {
     const { profile, ...view } = state;
+    const completedToday = view.unlocked
+      ? await this.completedToday(tx, playerId, now)
+      : 0;
     return {
       ...view,
       serverNow: now.toISOString(),
       unlockLevel: cfg.unlockLevel,
       vipReputation: cfg.vipReputation,
-      dailyLimit: cfg.dailyLimit,
-      completedToday: view.unlocked
-        ? await this.completedToday(tx, playerId, now)
-        : 0,
+      completedToday,
+      farePct: shipperFarePct(cfg, completedToday + 1),
+      fareTiers: cfg.fareTiers,
+      registered: !!profile?.registeredAt,
+      gearIssued: !!profile?.gearIssuedAt,
+      paused: !!profile?.pausedAt,
+      vehicleClass: (profile?.vehicleClass ?? "BIKE") as ShipperClass,
+      registrationFeeXu: cfg.registrationFeeXu,
+      rankUpFeeXu: cfg.rankUpFeeXu,
       firstTripCompleted: profile?.firstTripCompleted ?? false,
       firstTripReward: cfg.firstTrip,
       cooldownUntil: profile?.cooldownUntil?.toISOString() ?? null,

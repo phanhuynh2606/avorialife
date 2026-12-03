@@ -12,9 +12,11 @@ import {
 import {
   ApiRoutes,
   PetAdoptSchema,
+  PetFeedSchema,
   PetRenameSchema,
   PetWalkSchema,
   type PetAdopt,
+  type PetFeed,
   type PetRename,
   type PetWalk,
 } from "@avoria/contracts";
@@ -57,8 +59,18 @@ export class PetsController {
     @CurrentUser() u: JwtPayload,
     @Param("id", ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(PetRenameSchema)) body: PetRename,
+    @Headers("idempotency-key") key?: string,
   ) {
-    return this.pets.rename(u.playerId, id, body.name);
+    return this.pets.rename(u.playerId, id, body.name, requireIdempotencyKey(key));
+  }
+
+  // Khai báo trước các route :id để "rename-ticket" không bị ParseUUIDPipe bắt
+  @Post(`${ApiRoutes.PETS}/rename-ticket`)
+  buyRenameTicket(
+    @CurrentUser() u: JwtPayload,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.pets.buyRenameTicket(u.playerId, requireIdempotencyKey(key));
   }
 
   @Post(`${ApiRoutes.PETS}/:id/pet`)
@@ -74,9 +86,19 @@ export class PetsController {
   feed(
     @CurrentUser() u: JwtPayload,
     @Param("id", ParseUUIDPipe) id: string,
+    // Client cũ gửi body rỗng = mua thức ăn bằng Xu
+    @Body(new ZodValidationPipe(PetFeedSchema.default({}))) body: PetFeed,
     @Headers("idempotency-key") key?: string,
   ) {
-    return this.pets.feed(u.playerId, id, requireIdempotencyKey(key));
+    return this.pets.feed(u.playerId, id, requireIdempotencyKey(key), false, body.item);
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/gift`)
+  gift(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.pets.gift(u.playerId, id);
   }
 
   @Post(`${ApiRoutes.PETS}/:id/upgrade`)

@@ -14,7 +14,7 @@ import { FarmLayer } from "./farm/FarmLayer";
 import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
-import { HomePets } from "./PetCompanion";
+import { HomePets, setPetNamesShown } from "./PetCompanion";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
@@ -336,6 +336,7 @@ export const GameCanvas = memo(function GameCanvas({
   autoRide,
   guardDog,
   homePets,
+  homePetsOwner,
   walkingPet,
   dirty = false,
   selfPlayerId,
@@ -375,6 +376,8 @@ export const GameCanvas = memo(function GameCanvas({
   fuelM?: number;
   autoRide?: boolean;
   homePets?: Parameters<typeof HomePets>[0]["pets"];
+  /** Chủ vườn đang xem (mình hoặc nhà bạn): dòng "Bạn thân của {chủ}" trên nhãn thú cưng. */
+  homePetsOwner?: string | null;
   walkingPet?: Parameters<typeof PlayerController>[0]["walkingPet"];
   guardDog?: { owned: boolean; locked?: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean; foodHours?: number; unlockLevel?: number };
   /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
@@ -476,6 +479,7 @@ export const GameCanvas = memo(function GameCanvas({
     }
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
     if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
+    if (cmd.type === "setPetNames") setPetNamesShown(cmd.show);
   }), [bridge]);
   useEffect(() => {
     if (crashedLastTime && initialQuality !== "Thấp")
@@ -645,7 +649,11 @@ export const GameCanvas = memo(function GameCanvas({
           <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
           <MNpcs bridge={bridge} night={night} />
           {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
-          {homePets?.length ? <HomePets pets={homePets} /> : null}
+          {homePets?.length ? (
+            <FarmClick bridge={bridge} prop="pets" label="Thú cưng">
+              <HomePets pets={homePets} ownerName={homePetsOwner} />
+            </FarmClick>
+          ) : null}
           <Well bridge={bridge} position={FARM.well} />
           <Bathhouse bridge={bridge} position={FARM.bath} />
           <GarageShed bridge={bridge} vehicle={vehicle} hasCar={hasCar} night={night} castShadow={Q.shadow > 0} />

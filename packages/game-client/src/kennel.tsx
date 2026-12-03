@@ -7,6 +7,7 @@ import * as THREE from "three/webgpu";
 import { PETS_CONFIG } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
+import { bestieLine, Grow, PetLabel } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
 import { Lot, Sign } from "./livestockLayer";
@@ -190,6 +191,8 @@ export const FARM_KENNEL_FOOT: [number, number, number, number] = [
 ];
 
 interface FarmKennelProps {
+  /** Tên, tỉ lệ giai đoạn lớn và cờ "Bạn thân" của chó canh (máy chủ tính). */
+  pet?: { name: string; scale?: number; bestie?: boolean; ownerName?: string | null };
   foodHours?: number;
   unlockLevel?: number;
   bridge?: GameBridge;
@@ -213,7 +216,7 @@ const playerAt = new THREE.Vector3();
 const step = new THREE.Vector3();
 type GuardMode = "post" | "run" | "bark" | "back";
 
-export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false, foodHours = PETS_CONFIG.foodHours, unlockLevel }: FarmKennelProps) {
+export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false, foodHours = PETS_CONFIG.foodHours, unlockLevel, pet }: FarmKennelProps) {
   const [, setNow] = useState(0);
   const [eatingUntil, setEatingUntil] = useState<string | null>(null);
   const previousFedUntil = useRef(fedUntil);
@@ -328,7 +331,10 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
       {owned && (
         <Suspense fallback={null}>
           <group ref={dog}>
-            <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} />
+            <Grow scale={pet?.scale}>
+              <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} />
+            </Grow>
+            {pet && <PetLabel name={pet.name} sub={bestieLine(pet.bestie, pet.ownerName)} scale={pet.scale} />}
             {mode === "bark" && (
               <Html center position={[0, 0.95, 0]} style={{ pointerEvents: "none" }}>
                 <div style={{ font: "900 15px system-ui, sans-serif", color: "#5e3a1c", background: "#fff6dc", border: "2px solid #5e3a1c", borderRadius: 12, padding: "2px 8px", whiteSpace: "nowrap" }}>

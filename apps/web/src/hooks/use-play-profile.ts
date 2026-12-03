@@ -3,7 +3,7 @@
 import { ApiRoutes, type CharacterLook, type PetsView } from "@avoria/contracts";
 import { playSfx } from "@avoria/game-client/audio";
 import {
-  applyVehiclesConfig,
+  applyFarmConfig, applyVehiclesConfig,
   PETS_CONFIG,
   PET_ROLE,
   type VehicleCode,
@@ -118,8 +118,12 @@ export function usePlayProfile() {
   }, [gold]);
 
   useEffect(() => {
-    api<{ config: { vehicles?: Record<string, VehicleDef> } }>("v1/config")
-      .then((r) => r.config.vehicles && applyVehiclesConfig(r.config.vehicles))
+    // Số Admin đã publish đè lên số mặc định trong code: bảng xe, ô đất, chuồng hiện đúng giá server tính
+    api<{ config: { vehicles?: Record<string, VehicleDef> } & Parameters<typeof applyFarmConfig>[0] }>("v1/config")
+      .then((r) => {
+        if (r.config.vehicles) applyVehiclesConfig(r.config.vehicles);
+        applyFarmConfig(r.config);
+      })
       .catch(() => {});
   }, []);
 
@@ -148,8 +152,8 @@ export function usePlayProfile() {
   const walkingPet = useMemo(() => {
     const pet = pets?.pets.find(({ id }) => id === pets.walkingPetId);
     if (!pet || !pets) return undefined;
-    return { ...pet, walkSpeedBonus: pets.walkingSpeedBonus, clockOffset: Date.parse(pets.serverTime) - Date.now() };
-  }, [pets]);
+    return { ...pet, walkSpeedBonus: pets.walkingSpeedBonus, clockOffset: Date.parse(pets.serverTime) - Date.now(), ownerName: profile?.displayName };
+  }, [pets, profile?.displayName]);
 
   return {
     profile,

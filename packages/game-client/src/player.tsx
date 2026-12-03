@@ -112,7 +112,7 @@ export function PlayerController({
   /** Trang thử: chọn xe là ngồi lên luôn, khỏi bấm B. */
   autoRide?: boolean;
   selfPlayerId?: string;
-  walkingPet?: { species: string; name: string; fedUntil: string | null; walkSpeedBonus: number; clockOffset: number };
+  walkingPet?: { species: string; name: string; fedUntil: string | null; walkSpeedBonus: number; clockOffset: number; scale?: number; bestie?: boolean; ownerName?: string | null };
 }) {
   const hasBicycle = !!vehicle;
   const city = mode !== "farm";
@@ -768,7 +768,7 @@ export function PlayerController({
         />
       </mesh>
       {walkingPet && mode === "city" && (
-        <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} />
+        <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
       )}
       {bicycleMode && parkedBicycle && !rideTransition && !riding && (
         <group

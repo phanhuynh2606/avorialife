@@ -31,6 +31,7 @@ export const CARE_CONFIG = {
   penaltyPerIssue: 1,
   // Thu/chăm/gieo cả vườn mở ở cấp này (PD-21)
   batchUnlockLevel: 5,
+  plotExpand: { xuPerIndex: 25, energy: 5 },
   fertilizers: {
     fert_basic: {
       code: "fert_basic",

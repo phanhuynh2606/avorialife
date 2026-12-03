@@ -21,3 +21,28 @@
   border-radius: 0.75rem;
   object-fit: cover;
 }
+
+.iconLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.iconLabel img {
+  flex: none;
+}
+
+.stage {
+  justify-self: start;
+  padding: 2px 7px;
+  border: 1px solid #5a4528;
+  border-radius: 8px;
+}
+
+.ticketHint {
+  display: grid;
+  flex-basis: 100%;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: break-word;
+}

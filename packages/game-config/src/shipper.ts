@@ -11,6 +11,31 @@ export const SHIPPER_VEHICLE_TIER = {
   BICYCLE: "bicycle",
   MOTORBIKE: "motorbike",
 } as const;
+/** Hạng hồ sơ tài xế: Đạp (mặc định) / Máy (bằng A1) / Ô tô (bằng B). */
+export const SHIPPER_CLASS = { BIKE: "BIKE", MOTO: "MOTO", CAR: "CAR" } as const;
+export type ShipperClass = (typeof SHIPPER_CLASS)[keyof typeof SHIPPER_CLASS];
+export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
+export type DrivingLicense = (typeof DRIVING_LICENSE)[keyof typeof DRIVING_LICENSE];
+const CLASS_ORDER: ShipperClass[] = ["BIKE", "MOTO", "CAR"];
+/** Bằng lái bắt buộc để nâng lên hạng này. */
+export const SHIPPER_CLASS_LICENSE: Record<Exclude<ShipperClass, "BIKE">, DrivingLicense> = { MOTO: "A1", CAR: "B" };
+/** Đăng ký nghề ở Văn phòng Phường, nhận đồ nghề ở tiệm xe Chú Bảy. */
+export const SHIPPER_REGISTER_POI = "van_phong_phuong";
+export const SHIPPER_GEAR_POI = "tiem_xe_dap";
+
+/** Hạng tối thiểu để chạy đơn bằng loại xe này (xe điện tính như xe máy). */
+export function shipperClassForVehicle(vehicle?: Pick<VehicleDef, "kind">): ShipperClass {
+  if (vehicle?.kind === "car") return "CAR";
+  return vehicle?.kind === "motorbike" || vehicle?.kind === "ebike" ? "MOTO" : "BIKE";
+}
+export const shipperClassAtLeast = (have: ShipperClass, need: ShipperClass) =>
+  CLASS_ORDER.indexOf(have) >= CLASS_ORDER.indexOf(need);
+
+/** Hệ số cước theo thứ tự đơn trong ngày game (đơn thứ `nth`, đếm từ 1). */
+export function shipperFarePct(cfg: Pick<ShipperConfig, "fareTiers">, nth: number): number {
+  return [...cfg.fareTiers].reverse().find((t) => nth >= t.fromOrder)?.pct ?? 1;
+}
+
 const { AGRI, FOOD, PASSENGER } = SHIPPER_KIND;
 const { BICYCLE, MOTORBIKE } = SHIPPER_VEHICLE_TIER;
 const positiveInt = z.number().int().positive().max(1_000_000);
@@ -49,7 +74,22 @@ export const ShipperSchema = z
   .object({
     unlockLevel: positiveInt.max(50),
     vipReputation: positiveInt,
-    dailyLimit: positiveInt,
+    /** @deprecated thay bằng fareTiers; giữ để đọc config đã publish. */
+    dailyLimit: positiveInt.optional(),
+    /** Cước giảm dần theo số đơn trong ngày game thay cho chặn cứng (đơn thứ fromOrder trở đi nhận pct cước). */
+    fareTiers: z
+      .array(z.object({ fromOrder: positiveInt, pct: z.number().gt(0).max(1) }).strict())
+      .min(1)
+      .max(10)
+      .refine((t) => t[0]!.fromOrder === 1 && t.every((x, i) => !i || x.fromOrder > t[i - 1]!.fromOrder), "fromOrder phải bắt đầu từ 1 và tăng dần")
+      .default([{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }]),
+    /** Phí giấy phép đăng ký nghề ở Văn phòng Phường. */
+    registrationFeeXu: z.number().int().min(0).max(1_000_000).default(300),
+    /** Phí nâng hạng hồ sơ sau khi có bằng lái. */
+    rankUpFeeXu: z
+      .object({ MOTO: z.number().int().min(0).max(1_000_000), CAR: z.number().int().min(0).max(1_000_000) })
+      .strict()
+      .default({ MOTO: 500, CAR: 1500 }),
     boardRefreshSeconds: positiveInt,
     cancelCooldownSeconds: positiveInt,
     timeMultiplier: z.number().min(1).max(10),
@@ -98,7 +138,9 @@ export function shipperVehicleAllowed(
 export const SHIPPER_CONFIG: ShipperConfig = {
   unlockLevel: 18,
   vipReputation: 100,
-  dailyLimit: 15,
+  fareTiers: [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }],
+  registrationFeeXu: 300,
+  rankUpFeeXu: { MOTO: 500, CAR: 1500 },
   boardRefreshSeconds: 600,
   cancelCooldownSeconds: 300,
   timeMultiplier: 1.8,

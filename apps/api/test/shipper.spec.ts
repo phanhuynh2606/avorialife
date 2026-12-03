@@ -43,6 +43,7 @@ const offer = {
   item: { code: "crop_wheat", name: "Lúa mì", quantity: 1 },
   rewardXu: 145,
   fastRewardXu: 173,
+  goodsXu: 0,
   tipBefore: 0.5,
   xp: 35,
   reputation: 5,
@@ -63,6 +64,10 @@ const profile = {
   cooldownUntil: null,
   board: [offer],
   boardExpiresAt: new Date(acceptedAt.getTime() + 600_000),
+  registeredAt: acceptedAt,
+  gearIssuedAt: acceptedAt,
+  pausedAt: null,
+  vehicleClass: "BIKE",
 };
 
 const tx = {
@@ -116,6 +121,7 @@ beforeEach(() => {
     id: "p1",
     level: 18,
     activeVehicle: "bicycle",
+    drivingLicenses: [],
   });
   tx.playerVehicle.findMany.mockResolvedValue([{ kind: "bicycle" }]);
   tx.itemDefinition.findMany.mockResolvedValue([]);
@@ -133,7 +139,7 @@ beforeEach(() => {
 });
 
 describe("ShipperService", () => {
-  it("nhận đơn đã chốt và chặn nhận chuyến thứ hai hoặc vượt trần ngày", async () => {
+  it("nhận đơn đã chốt, chặn chuyến thứ hai và chặn khi chưa đăng ký/tạm nghỉ", async () => {
     await expect(
       service.command("p1", "accept", orderId, "accept1", acceptedAt),
     ).resolves.toEqual({ orderId });
@@ -148,15 +154,23 @@ describe("ShipperService", () => {
     await expect(
       service.command("p1", "accept", orderId, "accept2", acceptedAt),
     ).rejects.toThrow("đang có đơn");
-    tx.shipperOrder.count.mockResolvedValueOnce(15);
+    tx.shipperProfile.findUnique.mockResolvedValueOnce({ ...profile, registeredAt: null });
     await expect(
       service.command("p1", "accept", orderId, "accept3", acceptedAt),
-    ).rejects.toThrow("giới hạn");
+    ).rejects.toThrow("chưa đăng ký");
+    tx.shipperProfile.findUnique.mockResolvedValueOnce({ ...profile, gearIssuedAt: null });
+    await expect(
+      service.command("p1", "accept", orderId, "accept4", acceptedAt),
+    ).rejects.toThrow("đồ nghề");
+    tx.shipperProfile.findUnique.mockResolvedValueOnce({ ...profile, pausedAt: acceptedAt });
+    await expect(
+      service.command("p1", "accept", orderId, "accept5", acceptedAt),
+    ).rejects.toThrow("tạm nghỉ");
   });
 
   it("tạo bốn đơn thường hoặc sáu đơn khi mở VIP", async () => {
     tx.shipperProfile.findUnique
-      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...profile, boardExpiresAt: null })
       .mockResolvedValueOnce({
         ...profile,
         boardExpiresAt: null,
@@ -243,6 +257,14 @@ describe("ShipperService", () => {
     tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
     await expect(
       service.command("p1", "accept", orderId, "passenger3", acceptedAt),
+    ).rejects.toThrow("Hạng Máy");
+    tx.shipperProfile.findUnique.mockResolvedValue({
+      ...profile,
+      vehicleClass: "MOTO",
+      board: [{ ...offer, item: null, kind: "PASSENGER", minVehicleTier: "motorbike" }],
+    });
+    await expect(
+      service.command("p1", "accept", orderId, "passenger4", acceptedAt),
     ).resolves.toEqual({ orderId });
   });
 
@@ -373,5 +395,58 @@ describe("ShipperService", () => {
       where: { playerId: "p1" },
       data: { cooldownUntil: null, boardExpiresAt: null },
     });
+  });
+
+  it("cước giảm dần: đơn thứ 16 nhận 50% cước, tiền hoàn hàng và thưởng chuyến đầu giữ nguyên", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active,
+      offer: { ...offer, goodsXu: 5 },
+      pickedUpAt: acceptedAt,
+    });
+    tx.shipperOrder.count.mockResolvedValue(15);
+    standAt(offer.dropoffPoi);
+    const result = await service.command(
+      "p1",
+      "deliver",
+      orderId,
+      "deliver16",
+      new Date(acceptedAt.getTime() + 44_999),
+    );
+    expect(result).toMatchObject({ rewardXu: 5 + Math.round((173 - 5) * 0.5) + 200 });
+  });
+
+  it("đăng ký nghề ở Văn phòng Phường thu phí qua ledger; nâng hạng cần bằng lái", async () => {
+    tx.shipperProfile.findUnique.mockResolvedValue(null);
+    await expect(service.profileOp("p1", "register", "reg0")).rejects.toThrow();
+    standAt("van_phong_phuong");
+    await expect(service.profileOp("p1", "register", "reg1")).resolves.toEqual({ op: "register" });
+    expect(applyLedger).toHaveBeenCalledWith(
+      tx,
+      "p1",
+      [{ currency: "GOLD", delta: -BigInt(DEFAULT_GAMEPLAY_CONFIG.shipper.registrationFeeXu) }],
+      "SHIPPER_REGISTRATION",
+      { type: "shipper", id: "register" },
+      expect.any(String),
+    );
+    tx.shipperProfile.findUnique.mockResolvedValue(profile);
+    await expect(service.profileOp("p1", "register", "reg2")).rejects.toThrow("đã đăng ký");
+    await expect(service.profileOp("p1", "rank", "rank1", "MOTO")).rejects.toThrow("bằng lái A1");
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "bicycle", drivingLicenses: ["A1"] });
+    await expect(service.profileOp("p1", "rank", "rank2", "MOTO")).resolves.toEqual({ op: "rank" });
+    expect(tx.shipperProfile.update).toHaveBeenLastCalledWith({
+      where: { playerId: "p1" },
+      data: { vehicleClass: "MOTO" },
+    });
+  });
+
+  it("nhận đơn bằng xe đạp rồi đổi sang xe máy khi hồ sơ Hạng Đạp thì không đón/giao được", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue(active);
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "bicycle" }, { kind: "motorbike" }]);
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: [] });
+    standAt(offer.pickupPoi);
+    await expect(
+      service.command("p1", "pickup", orderId, "swap1", acceptedAt),
+    ).rejects.toThrow("Hạng Máy");
+    expect(tx.shipperOrder.update).not.toHaveBeenCalled();
   });
 });

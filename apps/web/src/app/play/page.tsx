@@ -83,6 +83,7 @@ export default function PlayPage() {
   const [mailOpen, setMailOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [barnOpen, setBarnOpen] = useState<BarnType | null>(null);
+  const [barnVersion, setBarnVersion] = useState(0);
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [plotAt, setPlotAt] = useState<[number, number]>([0, 0]);
   const [sceneReady, setSceneReady] = useState(false);
@@ -203,7 +204,7 @@ export default function PlayPage() {
 
   usePlayPolling({
     bridge, playerId: guest ? undefined : profile?.id, placeKnown,
-    inFarm: placeKnown && place === "farm", level, farm, visiting,
+    inFarm: placeKnown && place === "farm", level, farm, farmRef, visiting, barnVersion,
     refreshFarm, refreshBadges, setError,
   });
 
@@ -345,6 +346,7 @@ export default function PlayPage() {
       if (event.prop === "home") setHomeOpen(true);
       else if (event.prop === "kitchen") setKitchenOpen(true);
       else if (event.prop === "chest") { setPropTab("chest"); setInventory(true); }
+      else if (event.prop === "pets") setVetOpen("farm");
       else { setPropTab("farm"); setFriendsOpen(true); }
       return;
     }
@@ -376,9 +378,10 @@ export default function PlayPage() {
   const visitDog = visiting?.guardDog;
   const guardDog = useMemo(() => visiting
     // vườn bạn: chỉ có cũi khi chủ đã nuôi chó; chó no thì chạy ra sủa khách
-    ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true } : undefined
-    : level !== undefined ? { owned: !!guardPet, locked: !guardPet && level < (guardUnlockLevel ?? Infinity), fedUntil: guardPet?.fedUntil ?? null, clockOffset, foodHours: petFoodHours, unlockLevel: guardUnlockLevel } : undefined,
-    [visiting, visitDog, level, guardPet, clockOffset, petFoodHours, guardUnlockLevel]);
+    ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true, pet: { ...visitDog, ownerName: visiting.owner.displayName } } : undefined
+    : level !== undefined ? { owned: !!guardPet, locked: !guardPet && level < (guardUnlockLevel ?? Infinity), fedUntil: guardPet?.fedUntil ?? null, clockOffset, foodHours: petFoodHours, unlockLevel: guardUnlockLevel,
+      pet: guardPet && { ...guardPet, ownerName: profile?.displayName } } : undefined,
+    [visiting, visitDog, level, guardPet, clockOffset, petFoodHours, guardUnlockLevel, profile?.displayName]);
 
   // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
   // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.
@@ -443,6 +446,7 @@ export default function PlayPage() {
           autoRide={autoRideCity}
           guardDog={guardDog}
           homePets={visiting ? visiting.pets : homePets}
+          homePetsOwner={visiting ? visiting.owner.displayName : profile?.displayName}
           walkingPet={walkingPet}
           dirty={!!profile?.dirty}
           character={look ?? undefined}
@@ -682,7 +686,7 @@ export default function PlayPage() {
       )}
       {barnOpen && createPortal(
         <BarnPanel key={barnOpen} type={barnOpen} level={profile?.level ?? 1} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
-          onChanged={() => void refreshAll().catch(() => undefined)} onError={setToast} />,
+          onChanged={() => { setBarnVersion((v) => v + 1); void refreshAll().catch(() => undefined); }} onError={setToast} />,
         document.body,
       )}
       {garageOpen && createPortal(
@@ -800,6 +804,7 @@ export default function PlayPage() {
           onPatch={(patch) => patchPlot(selectedPlot, patch)}
           onError={setToast}
           onGuildXp={setToast}
+          onBuySeeds={() => { setSelectedPlot(null); closeModals(); setNpc("sau"); }}
         />,
         document.body,
       )}

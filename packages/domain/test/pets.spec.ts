@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { calculateLazyEnergyRecovery, PETS_CONFIG } from "@avoria/game-config";
 import {
   nextPetFeeding,
+  petBond,
+  petBuffActive,
   petIsFed,
+  petLooks,
   petIssueChances,
   pettingStatus,
 } from "../src/pets";
@@ -61,5 +64,29 @@ describe("PET-001", () => {
       [bonus, bonus],
     );
     expect(outcome).toEqual({ newEnergy: 41, recovered: 31, anchor: end });
+  });
+});
+
+describe("Bậc thân thú cưng", () => {
+  const now = new Date("2026-12-01T01:00:00Z");
+  const fed = new Date(+now + 3_600_000);
+  it("tính bậc theo mốc điểm thân", () => {
+    expect(petBond(0, PETS_CONFIG)).toBe(1);
+    expect(petBond(29, PETS_CONFIG)).toBe(1);
+    expect(petBond(30, PETS_CONFIG)).toBe(2);
+    expect(petBond(9999, PETS_CONFIG)).toBe(5);
+  });
+  it("buff chỉ bật khi no và đủ bậc thân", () => {
+    expect(petBuffActive({ fedUntil: fed, affection: 0 }, now, PETS_CONFIG)).toBe(false);
+    expect(petBuffActive({ fedUntil: fed, affection: 30 }, now, PETS_CONFIG)).toBe(true);
+    expect(petBuffActive({ fedUntil: now, affection: 500 }, now, PETS_CONFIG)).toBe(false);
+  });
+  it("lớn dần theo bậc: con non → nhỡ → trưởng thành", () => {
+    const scale = PETS_CONFIG.species.shiba.growthScale;
+    expect(petLooks(0, scale, PETS_CONFIG)).toMatchObject({ stage: 0, scale: 0.7, bestie: false });
+    expect(petLooks(99, scale, PETS_CONFIG)).toMatchObject({ stage: 0 });
+    expect(petLooks(100, scale, PETS_CONFIG)).toMatchObject({ stage: 1, scale: 1 });
+    expect(petLooks(499, scale, PETS_CONFIG)).toMatchObject({ stage: 1, bestie: false });
+    expect(petLooks(500, scale, PETS_CONFIG)).toMatchObject({ stage: 2, scale: 1.4, bestie: true });
   });
 });

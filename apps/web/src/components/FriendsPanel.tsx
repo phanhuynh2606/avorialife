@@ -29,8 +29,9 @@ export type VisitFarmData = {
   houseLevel: number;
   plots: FarmPlotView[];
   decor?: { id: string; itemCode: string; x: number; z: number; rot: number }[];
-  pets?: { id: string; name: string; species: string }[];
-  guardDog?: { tier: number; fedUntil: string | null; name: string; species: string } | null;
+  barns?: import("./BarnPanel").BarnView[];
+  pets?: { id: string; name: string; species: string; scale?: number; bestie?: boolean }[];
+  guardDog?: { tier: number; fedUntil: string | null; name: string; species: string; scale?: number; bestie?: boolean } | null;
 };
 
 export type RawCropItem = { code: string; name: string; type?: string; quantity: number };
