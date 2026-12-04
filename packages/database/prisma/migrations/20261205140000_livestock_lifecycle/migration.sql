@@ -1,9 +1,8 @@
-BEGIN;
-
+-- Không BEGIN/COMMIT: Prisma đã gói cả file trong một transaction; BEGIN riêng làm lỗi thật bị che bởi "transaction is aborted".
 ALTER TABLE "animals"
-    ADD COLUMN "cycles_done" INTEGER NOT NULL DEFAULT 0 CHECK ("cycles_done" >= 0);
+    ADD COLUMN IF NOT EXISTS "cycles_done" INTEGER NOT NULL DEFAULT 0 CHECK ("cycles_done" >= 0);
 
-CREATE TABLE "livestock_butcher_receipts" (
+CREATE TABLE IF NOT EXISTS "livestock_butcher_receipts" (
     "player_id" TEXT NOT NULL REFERENCES "players"("id") ON DELETE CASCADE ON UPDATE CASCADE,
     "key" TEXT NOT NULL,
     "result" JSONB NOT NULL,
@@ -91,7 +90,7 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN RETURN; END IF;
-    next_cooking := jsonb_set(current_cooking.payload, '{recipes}', recipes || (current_cooking.payload->'recipes'));
+    next_cooking := jsonb_set(current_cooking.payload, '{recipes}', recipes || COALESCE(current_cooking.payload->'recipes', '{}'::jsonb));
     IF next_cooking IS DISTINCT FROM current_cooking.payload THEN
         UPDATE "config_versions" SET "status" = 'ARCHIVED' WHERE "id" = current_cooking.id;
         INSERT INTO "config_versions" ("id", "domain", "version", "status", "payload", "published_at")
@@ -99,5 +98,3 @@ BEGIN
         FROM "config_versions" WHERE "domain" = 'cooking';
     END IF;
 END $$;
-
-COMMIT;

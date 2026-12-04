@@ -1,6 +1,4 @@
 -- Publish config (ADR-026). Bếp và Shipper dùng snapshot đã publish; bản trống seed từ source.
-BEGIN;
-
 DO $$
 DECLARE
     current_config "config_versions"%ROWTYPE;
@@ -29,7 +27,7 @@ BEGIN
             "stovesByHouseTier": {"1": 1, "2": 1, "3": 2}
         }'::jsonb;
         -- Chỉ đổi cấp mở của hai món đã có; giá, nguyên liệu và các chỉnh sửa Admin khác được giữ.
-        next_payload := jsonb_set(next_payload, '{recipes}', recipes || (current_config.payload->'recipes'));
+        next_payload := jsonb_set(next_payload, '{recipes}', recipes || COALESCE(current_config.payload->'recipes', '{}'::jsonb));
         FOREACH recipe_key IN ARRAY ARRAY['dish_grilled_corn', 'dish_egg_carrot'] LOOP
             next_payload := jsonb_set(next_payload, ARRAY['recipes', recipe_key, 'unlockLevel'],
                 recipes->recipe_key->'unlockLevel');
@@ -91,5 +89,3 @@ BEGIN
         END IF;
     END IF;
 END $$;
-
-COMMIT;

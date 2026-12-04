@@ -1,6 +1,4 @@
 -- Publish config (ADR-026): phí đăng ký Shipper 100 Xu cho người mới cấp 5; cốt truyện S03 thêm 1 ca làm thêm, S06 thêm 1 đơn Shipper.
-BEGIN;
-
 DO $$
 DECLARE
     current_config "config_versions"%ROWTYPE;
@@ -49,5 +47,3 @@ BEGIN
         END IF;
     END IF;
 END $$;
-
-COMMIT;
