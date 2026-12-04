@@ -549,7 +549,7 @@ export const GameCanvas = memo(function GameCanvas({
         return r as never;
       }}
     >
-      <ContactShadows enabled={Q.shadow === 0}>
+      <ContactShadows enabled={place === "city" || Q.shadow === 0}>
       {place === "interior" && !hangHanh && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (
         <>

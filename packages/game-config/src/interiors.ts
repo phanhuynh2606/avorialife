@@ -14,6 +14,8 @@ export interface InteriorSlot {
   yaw: number;
   /** Bục xoay có đèn riêng (xe Cao cấp/Huyền thoại). */
   spin?: boolean;
+  /** Bảng chuyển sang cạnh bên để chừa lối giữa hai bục. */
+  sideStand?: boolean;
 }
 
 export interface InteriorZoneDef {
@@ -50,6 +52,25 @@ export interface ShowroomDef extends InteriorBase {
   /** Sân khấu xe Cao cấp ở cuối phòng (cao hơn sàn, không bước lên). */
   stage: Rect;
   slots: InteriorSlot[];
+  sofas: Point[];
+  table: Rect;
+  plants: Point[];
+}
+
+export const SHOWROOM_FOOTPRINT = {
+  platform: { w: 3, h: 5.4 },
+  stand: { w: 1.35, h: 0.44 },
+  rotatingRadius: 2.8,
+  heroRadius: 3.13,
+  plantRadius: 0.38,
+  sofa: { w: 3.6, h: 1 },
+};
+
+export function showroomStand(slot: InteriorSlot, onStage: boolean) {
+  const hero = slot.spin && !onStage;
+  return slot.sideStand
+    ? { x: 2.6, y: 1.65 }
+    : { x: hero ? 2.45 : onStage ? 1.55 : 0, y: onStage ? 3.65 : 3.3 };
 }
 
 /** Bàn chơi trong Cung Giải Trí: đứng gần bấm E mở sảnh với trò của bàn chọn sẵn. */
@@ -229,8 +250,6 @@ const MARKET_ROOM = npcShop(POI_SERVICE.MARKET, {
   ),
 });
 
-// Bục xe đặt chéo nên chắn hình vuông; bục tròn Huyền thoại có dây chắn rộng hơn
-const POD = 5;
 const LEGEND = 7;
 const SLOTS: InteriorSlot[] = [
   // Sân khấu Cao cấp cuối phòng. Coupe lệch trục cửa để không che dáng xe cổ.
@@ -241,18 +260,24 @@ const SLOTS: InteriorSlot[] = [
   // Huyền thoại giữa phòng dưới đèn rọi
   { car: "classic", x: 22, y: 16, yaw: 0, spin: true },
   // Phổ thông bên trái, xe chéo nhìn ra lối đi
-  { car: "car", x: 6.5, y: 14, yaw: 0.6 },
+  { car: "car", x: 6.5, y: 15.1, yaw: 0.6 },
   { car: "jeep", x: 4.8, y: 22.4, yaw: 0.6 },
   { car: "muscle", x: 10.8, y: 22.4, yaw: 0.6 },
   // Sang trọng bên phải
-  { car: "fullsize_suv", x: 16.8, y: 22.4, yaw: -0.6 },
-  { car: "suv", x: 37.5, y: 14, yaw: -0.6 },
-  { car: "sedan_ev", x: 37.5, y: 21, yaw: -0.6 },
+  { car: "fullsize_suv", x: 16.8, y: 22.4, yaw: 0.6 },
+  { car: "suv", x: 38.2, y: 14.6, yaw: 0, sideStand: true },
+  { car: "sedan_ev", x: 38.2, y: 21.9, yaw: 0, sideStand: true },
 ];
 const W = 44;
 const D = 30;
-const COUNTER = { x: 8, y: 26.5 };
+const COUNTER = { x: 8, y: 28.35 };
 const STAGE = { x: 7, y: 1, w: 30, h: 9 };
+const SOFAS = [{ x: 34.3, y: 26.9 }, { x: 39.8, y: 26.9 }];
+const TABLE = { x: 36.15, y: 28.1, w: 1.8, h: 1 };
+const PLANTS = [
+  { x: 2, y: 28.5 }, { x: 42, y: 28.5 }, { x: 17.5, y: 28.5 },
+  { x: 26.5, y: 28.5 }, { x: 2, y: 11 }, { x: 42, y: 11 },
+];
 
 // Cung Giải Trí 40 × 30 m: Phòng Cờ trái, Sòng Bài phải, Sảnh Tỷ Phú giữa cuối, 2 góc trò vui hai bên.
 // Trò bài đông (Tiến Lên, Tá Lả, Sâm) và Bầu Cua có 2 bàn mỗi phòng. Chỉ thêm bàn vào cuối mảng để slot cũ không đổi.
@@ -320,17 +345,17 @@ export const INTERIORS: Record<string, InteriorDef> = {
       { name: "Hạng sang", x: 32, y: 11, w: 10.5, d: 13.5, color: "#c9b48a" },
     ],
     slots: SLOTS,
+    sofas: SOFAS,
+    table: TABLE,
+    plants: PLANTS,
     solids: [
       STAGE,
-      ...SLOTS.filter((s) => s.y > STAGE.y + STAGE.h).map((s) => {
-        const r = (s.car === "classic" ? LEGEND : POD) / 2;
-        return { x: s.x - r, y: s.y - r, w: r * 2, h: r * 2 };
+      { x: COUNTER.x - 2.55, y: COUNTER.y - 0.65, w: 5.1, h: 1.3 },
+      ...SOFAS.map(({ x, y }) => {
+        const { w, h } = SHOWROOM_FOOTPRINT.sofa;
+        return { x: x - w / 2, y: y - h / 2, w, h };
       }),
-      { x: COUNTER.x - 2.5, y: COUNTER.y - 0.6, w: 5, h: 1.2 },
-      // góc chờ: 2 sofa + bàn trà
-      { x: 33, y: 25.5, w: 3.6, h: 1 },
-      { x: 37.5, y: 25.5, w: 3.6, h: 1 },
-      { x: 35.6, y: 27.2, w: 1.8, h: 1 },
+      TABLE,
     ],
   },
   khu_tro_choi: {
@@ -423,8 +448,37 @@ export function interiorWalkable(code: string, p: Point, r = 0.3, room = 1): boo
   const def = INTERIORS[code];
   if (!def) return false;
   if (p.x < r || p.y < r || p.x > def.w - r || p.y > def.d - r) return false;
+  if (def.kind === "showroom") return showroomWalkable(def, p, r);
   const solids = def.kind === "game_hall" ? [...def.solids, ...stairSolids(def, room)] : def.solids;
   return !solids.some((s) => p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r);
+}
+
+function showroomWalkable(def: ShowroomDef, p: Point, r: number): boolean {
+  const { platform, stand, plantRadius, rotatingRadius, heroRadius } = SHOWROOM_FOOTPRINT;
+  const touchesBox = (x: number, y: number, w: number, h: number) => {
+    const dx = Math.max(0, Math.abs(x) - w / 2);
+    const dy = Math.max(0, Math.abs(y) - h / 2);
+    return Math.hypot(dx, dy) < r || (Math.abs(x) < w / 2 && Math.abs(y) < h / 2);
+  };
+  if (def.solids.some(({ x, y, w, h }) => touchesBox(p.x - x - w / 2, p.y - y - h / 2, w, h)))
+    return false;
+  if (def.plants.some(({ x, y }) => Math.hypot(p.x - x, p.y - y) < plantRadius + r))
+    return false;
+  return !def.slots.some((slot) => {
+    const x = p.x - slot.x;
+    const y = p.y - slot.y;
+    const yaw = slot.spin ? 0 : slot.yaw;
+    const localX = x * Math.cos(yaw) - y * Math.sin(yaw);
+    const localY = x * Math.sin(yaw) + y * Math.cos(yaw);
+    const onStage = slot.y < def.stage.y + def.stage.h;
+    const board = showroomStand(slot, onStage);
+    if (touchesBox(localX - board.x, localY - board.y, stand.w, stand.h)) return true;
+    if (slot.spin) {
+      const radius = onStage ? rotatingRadius : heroRadius;
+      return Math.hypot(x, y) < radius + r;
+    }
+    return touchesBox(localX, localY, platform.w, platform.h);
+  });
 }
 
 /** Phần đã đi trên thang (0 ở chân → 1 ở đầu); null = không đứng trên thang. */

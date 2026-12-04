@@ -18,6 +18,7 @@ it("eases the camera over a curb while walking and settles after the player stop
     cameraSurfaceHeight: { current: 0.04 },
     city: true,
     riding: false,
+    windshield: null,
     activeVehicle: "bicycle" as const,
     yaw: 0,
     speed: 0,
@@ -75,6 +76,7 @@ function drivingCamera() {
     cameraSurfaceHeight: { current: 0.04 },
     city: true,
     riding: true,
+    windshield: null,
     activeVehicle: "car",
     yaw: 0,
     speed: 10,
@@ -138,4 +140,24 @@ it("eases curb height in chase view and tracks it immediately at the rider's eye
   frame.surfaceHeight = 0.04;
   updatePlayerCamera(frame);
   expect(firstPersonHeight - moveTo.mock.lastCall![1]).toBeCloseTo(0.14);
+});
+
+it("locks the driver's eye to the moving windshield when turning and reversing", () => {
+  const { frame } = drivingCamera();
+  const pose = new THREE.Group();
+  const mount = new THREE.Object3D();
+  pose.add(mount);
+  mount.position.set(0.39, 1.02, 0.715);
+  frame.windshield = mount;
+  frame.controls.setLookAt = vi.fn();
+  frame.rideView.current = frame.viewBlend.current = 1;
+  for (const heading of [0, Math.PI / 2, Math.PI]) {
+    pose.position.set(12, 0.18, -3);
+    pose.rotation.y = heading;
+    frame.speed = -4;
+    updatePlayerCamera(frame);
+    const eye = mount.getWorldPosition(new THREE.Vector3());
+    const target = mount.localToWorld(new THREE.Vector3(0, -2.3 * Math.sin(0.075), 2.3 * Math.cos(0.075)));
+    expect(frame.controls.setLookAt).toHaveBeenLastCalledWith(...eye.toArray(), ...target.toArray().map(v => expect.closeTo(v, 8)), false);
+  }
 });

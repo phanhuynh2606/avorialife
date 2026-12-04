@@ -25,7 +25,7 @@ const roadBeam = new THREE.MeshBasicNodeMaterial({
   polygonOffsetFactor: -2,
   side: THREE.BackSide,
 });
-roadBeam.opacityNode = float(0.40)
+roadBeam.opacityNode = float(0.17)
   .mul(smoothstep(0, 0.12, forward))
   .mul(smoothstep(0.18, 1, forward).oneMinus())
   .mul(smoothstep(0.38, 1, across.div(coneWidth)).oneMinus());
@@ -63,20 +63,18 @@ export function VehicleLights({ lamps, enabled, speedRef }: VehicleLightsProps) 
 
   return (
     <>
-      {enabled && (
-        <>
-          {fronts.map((x) => (
-            <mesh key={x} position={[x, front[1], front[2]]} scale={front[0] ? [0.12, 0.042, 1] : [0.063, 0.037, 1]}>
-              <circleGeometry args={[1, 16]} />
-              <meshBasicMaterial color="#fff3cb" toneMapped={false} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.032, front[2] + BEAM_LENGTH / 2]} rotation-x={Math.PI / 2} renderOrder={1}>
-            <planeGeometry args={[BEAM_WIDTH, BEAM_LENGTH]} />
-            <primitive attach="material" object={roadBeam} />
+      <group visible={enabled}>
+        {fronts.map((x) => (
+          <mesh key={x} position={[x, front[1], front[2]]} scale={front[0] ? [0.12, 0.042, 1] : [0.063, 0.037, 1]}>
+            <circleGeometry args={[1, 16]} />
+            <meshBasicMaterial color="#fff3cb" toneMapped={false} />
           </mesh>
-        </>
-      )}
+        ))}
+        <mesh position={[0, 0.032, front[2] + BEAM_LENGTH / 2]} rotation-x={Math.PI / 2} renderOrder={1}>
+          <planeGeometry args={[BEAM_WIDTH, BEAM_LENGTH]} />
+          <primitive attach="material" object={roadBeam} />
+        </mesh>
+      </group>
       <group ref={rear} visible={enabled}>
         {rears.map((x, i) => (
           <mesh key={x} position={[x, tailPosition[1], tailPosition[2]]} rotation-y={Math.PI} scale={tailPosition[0] ? [0.10, 0.035, 1] : [0.047, 0.024, 1]}>

@@ -2,7 +2,8 @@
 // shortcut: nhà/cây khế là khối tạm, thay bằng .glb khi có asset (task 18).
 import { WEATHER, type SeasonCode, type WeatherCode } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
-import { useEffect, useMemo } from "react";
+import { registerScenePass } from "./hooks/use-precompiled";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
 import {
   float,
@@ -171,7 +172,7 @@ export function Sky({ sun, night = 0, weather }: {
 /** Hậu kỳ bằng TSL: AO (mức Cao), tăng nhẹ bão hòa và viền tối (mức Trung trở lên). */
 export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
   const { gl, scene, camera } = useThree();
-  const pipeline = useMemo(() => {
+  const { pipeline, scenePass } = useMemo(() => {
     const p = new THREE.RenderPipeline(gl as unknown as THREE.WebGPURenderer);
     // Tắt MSAA trên scenePass khi bật AO để đọc depth 1 lượt vẽ rồi khử răng cưa bằng FXAA, tránh vẽ đôi toàn cảnh và khựng biên dịch shader MRT
     const scenePass = pass(scene, camera, aoOn ? { samples: 0 } : undefined);
@@ -192,8 +193,9 @@ export function Post({ aoOn, grade }: { aoOn: boolean; grade: boolean }) {
     } else {
       p.outputNode = vec4(rgb, color.a);
     }
-    return p;
+    return { pipeline: p, scenePass };
   }, [gl, scene, camera, aoOn, grade]);
+  useLayoutEffect(() => registerScenePass(pipeline.renderer, scenePass.renderTarget), [pipeline, scenePass]);
   useDispose(pipeline, (p) => p.dispose());
   useFrame(() => pipeline.render(), 1); // ưu tiên 1: tự vẽ thay Canvas
   return null;

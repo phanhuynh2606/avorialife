@@ -9,6 +9,9 @@ import { VehicleLights, type VehicleLampPositions } from "./VehicleLights";
 
 /** Chỗ đặt nhân vật (động tác ngồi "driving", hông cao ~0,92 m): y nâng/hạ, z dời ra sau lên yên. */
 // hạ 5 cm so với bản đầu để mông ngồi lún vào yên thay vì lơ lửng trên yên
+// Standing anchor in the baked car_enter/car_exit clips, authored on the Hatchback.
+export const CAR_CLIP_STAND = [1.32, -0.64] as const;
+
 export const VEHICLE_RIDER: Record<VehicleKind, { y: number; z: number }> = {
   bicycle: { y: -0.02, z: -0.14 },
   ebike: { y: -0.1, z: -0.16 },
@@ -35,9 +38,15 @@ const MODELS: Record<
     /** Vô-lăng ô tô mui trần [tâm x, bán kính r, y, z] để IK 2 tay nắm đúng vành vô-lăng. */
     wheelGrip?: readonly [number, number, number, number];
     /** Ô tô đã tách node `door_driver` và có clip car_enter/car_exit: chỗ đứng cạnh cửa lái [x, z] theo toạ độ xe. */
-    driverDoor?: { stand: readonly [number, number] };
-    /** Ô tô: đỉnh nóc (m, đo bbox GLB trong Blender) để đặt mắt người lái ở góc nhìn thứ nhất. */
-    roof?: number;
+    driverDoor?: {
+      stand: readonly [number, number];
+      seatShift?: readonly [number, number, number];
+      entryClose?: readonly [number, number];
+      openDegrees?: number;
+      keepWristClear?: boolean;
+    };
+    /** Neo camera phía lái, đo trên GLB ở tầm mắt, cách mặt kính 9 cm về trước (+Z). */
+    windshield?: [number, number, number];
   }
 > = {
   motorbike: {
@@ -54,26 +63,33 @@ const MODELS: Record<
   // Mẫu xe thêm 2026-11-24 (Assest/xe_co/chot, đúng mét, đầu xe +z); chưa đánh lái bánh trước
   // bánh tách thành node wheel_* bằng Blender (tâm trục, quay quanh X); wheelRadius đo từ file
   scooter_ev: { url: "/models/vehicles/scooter_ev.glb", wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403], lamps: { front: [0, 0.891, 0.582], rear: [0, 0.66, -0.826] } },
-  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", wheelRadius: 0.35, roof: 1.24, lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] } },
+  supercar_ev: { url: "/models/vehicles/supercar_ev.glb", wheelRadius: 0.35, driverDoor: { stand: [1.37, -0.71], seatShift: [0, -0.032, -0.2] }, windshield: [0.391, 1.020, 0.715], lamps: { front: [0.556, 0.753, 1.51], rear: [0.556, 0.802, -2.23] } },
   adventure: { url: "/models/vehicles/adventure.glb", wheelRadius: 0.32, lamps: { front: [0, 0.916, 0.733], rear: [0, 0.905, -0.922] } },
   // cửa lái tách bằng scripts/split-hatchback-driver-door.py, clip dựng theo xe này (scripts/build-car-transitions.py)
-  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31, driverDoor: { stand: [1.32, -0.64] }, roof: 1.62, lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] } },
-  jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46, roof: 1.95, lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] } },
-  muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33, roof: 1.36, lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] } },
-  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35, roof: 1.43, lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] } },
-  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", wheelRadius: 0.376, roof: 1.73, lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] } },
-  suv: { url: "/models/vehicles/suv.glb", wheelRadius: 0.41, roof: 1.96, lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] } },
-  sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34, roof: 1.15, lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] } },
-  supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31, roof: 1.1, lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] } },
-  coupe: { url: "/models/vehicles/coupe.glb", wheelRadius: 0.32, roof: 1.27, lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] } },
+  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31, driverDoor: { stand: CAR_CLIP_STAND }, windshield: [0.359, 1.330, 0.289], lamps: { front: [0.511, 0.57, 1.987], rear: [0.541, 0.54, -2.005] } },
+  jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46, driverDoor: { stand: [1.41, -0.61], seatShift: [0, 0.176, -0.024] }, windshield: [0.393, 1.598, 0.786], lamps: { front: [0.642, 1.007, 2.337], rear: [0.692, 1.007, -1.741] } },
+  muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33, driverDoor: { stand: [1.34, -0.6], seatShift: [0, 0.013, -0.163] }, windshield: [0.362, 1.115, 0.389], lamps: { front: [0.56, 0.513, 2.436], rear: [0.545, 0.559, -2.442] } },
+  sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35, driverDoor: { stand: [1.41, -0.28], seatShift: [0, 0.026, 0.185] }, windshield: [0.396, 1.174, 0.744], lamps: { front: [0.63, 0.699, 2.176], rear: [0.597, 0.898, -2.317] } },
+  fullsize_suv: { url: "/models/vehicles/fullsize-suv.glb", wheelRadius: 0.376, driverDoor: { stand: [1.39, -0.3], seatShift: [0, 0.085, 0.185] }, windshield: [0.372, 1.421, 0.838], lamps: { front: [0.654, 0.929, 2.082], rear: [0.654, 0.913, -2.207] } },
+  suv: { url: "/models/vehicles/suv.glb", wheelRadius: 0.41, driverDoor: { stand: [1.36, -0.32], seatShift: [0, 0.111, 0.212] }, windshield: [0.372, 1.609, 0.844], lamps: { front: [0.592, 0.965, 2.238], rear: [0.608, 0.716, -2.068] } },
+  sport: { url: "/models/vehicles/sport.glb", wheelRadius: 0.34, driverDoor: { stand: [1.37, -0.58], seatShift: [0, -0.007, -0.12] }, windshield: [0.358, 0.959, 0.954], lamps: { front: [0.602, 0.615, 2.028], rear: [0.602, 0.555, -1.94] } },
+  supercar: { url: "/models/vehicles/supercar.glb", wheelRadius: 0.31, driverDoor: { stand: [1.38, -0.66], seatShift: [0, -0.026, -0.155] }, windshield: [0.359, 0.903, 0.946], lamps: { front: [0.617, 0.596, 1.68], rear: [0.587, 0.731, -2.106] } },
+  coupe: { url: "/models/vehicles/coupe.glb", wheelRadius: 0.32, driverDoor: { stand: [1.32, -0.92], seatShift: [0, 0.013, -0.535] }, windshield: [0.343, 1.044, 0.231], lamps: { front: [0.733, 0.651, 1.891], rear: [0.704, 0.78, -2.103] } },
   classic: {
     lamps: { front: [0.318, 0.657, 1.839], rear: [0.285, 0.47, -1.884] },
     url: "/models/vehicles/classic.glb",
     wheelRadius: 0.35,
+    // The shared clip ends with hips at y=0.67 m. Match the classic driving pose at y=0.70 m.
+    driverDoor: {
+      stand: [1.1, -0.66], seatShift: [-0.05, 0.034, -0.21], entryClose: [1.62, 1.79],
+      // The front hinge sits farther back on this short door. Swing clear of the rider's knees.
+      openDegrees: -85,
+      keepWristClear: true,
+    },
     // Xe cổ 1936 mui trần (đo từ classic.glb trong Blender: vô-lăng bên trái +x = 0,28, y = 0,86, z = -0,12)
     openSeat: [0.28, -0.18, -0.52],
     wheelGrip: [0.28, 0.16, 0.86, -0.12],
-    roof: 1.29,
+    windshield: [0.280, 1.059, 0.195],
   },
 };
 
@@ -89,25 +105,34 @@ export function vehicleRiderSeat(code: VehicleCode) {
   return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
 }
 
-// Mắt người lái nằm dưới nóc ~18% chiều cao xe (khớp hatchback cũ 1,32 m / nóc 1,62 m)
-const EYE_OF_ROOF = 0.82;
-/** Độ cao mắt người lái ô tô ở góc nhìn thứ nhất; null = không phải ô tô đã đo nóc. */
-export const carEyeHeight = (code: VehicleCode) => {
-  const roof = MODELS[code]?.roof;
-  return roof ? roof * EYE_OF_ROOF : null;
-};
+export const vehicleWindshield = (code: VehicleCode) => MODELS[code]?.windshield;
 
 /** Chỗ đứng cạnh cửa lái khi lên/xuống ô tô; null = xe chưa tách cửa, lên xe ngay. */
-export const driverDoorStand = (code: VehicleCode) => MODELS[code]?.driverDoor?.stand ?? null;
+export const vehicleDriverDoor = (code: VehicleCode) => MODELS[code]?.driverDoor ?? null;
+
+const CAR_CLIP_DURATION = 1.8;
+
+/** Blend the placement offsets while the shared clip carries the rider across the sill. */
+export function driverSeatBlend(enter: boolean, seconds: number) {
+  return THREE.MathUtils.smoothstep(enter ? seconds : CAR_CLIP_DURATION - seconds, 0.63, 1.4);
+}
 
 // Nhịp cửa (giây) khớp đường DOOR trong build-car-transitions.py: [bắt đầu mở, mở hết, bắt đầu đóng, đóng hẳn]
-const DOOR_OPEN = THREE.MathUtils.degToRad(-57);
+const DOOR_OPEN_DEGREES = -57;
 const DOOR_TIMES = { enter: [0.233, 0.567, 1.367, 1.7], exit: [0.1, 0.433, 1.233, 1.567] } as const;
 /** Góc cửa lái (rad, quanh Y) ở giây thứ t của clip car_enter / car_exit. */
-export function driverDoorAngle(enter: boolean, t: number) {
+export function driverDoorAngle(
+  enter: boolean, t: number, door?: { entryClose?: readonly [number, number]; openDegrees?: number },
+) {
+  const { entryClose, openDegrees = DOOR_OPEN_DEGREES } = door ?? {};
   const [a, b, c, d] = DOOR_TIMES[enter ? "enter" : "exit"];
   const { smoothstep } = THREE.MathUtils;
-  return DOOR_OPEN * smoothstep(t, a, b) * (1 - smoothstep(t, c, d));
+  // Narrow cabins need the door held open until the trailing shoe is across the sill.
+  const open = !enter && entryClose
+    ? smoothstep(t, CAR_CLIP_DURATION - entryClose[1], CAR_CLIP_DURATION - entryClose[0])
+    : smoothstep(t, a, b);
+  const close = enter && entryClose ? smoothstep(t, ...entryClose) : smoothstep(t, c, d);
+  return THREE.MathUtils.degToRad(openDegrees) * open * (1 - close);
 }
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
@@ -260,7 +285,8 @@ function GlbVehicle({
   useDispose(shadow, (texture) => texture?.dispose());
   const axis = useMemo(() => new THREE.Vector3(...(def.steerAxis ?? [0, 1, 0])).normalize(), [def]);
   const bodyGroup = useRef<THREE.Group>(null);
-  const ready = usePrecompiled(root);
+  const vehicleGroup = useRef<THREE.Group>(null);
+  const ready = usePrecompiled(root, vehicleGroup);
   useFrame((_, dt) => {
     const v = speedRef.current;
     const step = Math.min(dt, 0.05);
@@ -278,7 +304,7 @@ function GlbVehicle({
     if (bodyGroup.current) bodyGroup.current.visible = ready && !hideBodyRef?.current;
   });
   return (
-    <group>
+    <group ref={vehicleGroup} visible={ready}>
       <group ref={bodyGroup}>
         <primitive object={root} />
         {def.logo && (

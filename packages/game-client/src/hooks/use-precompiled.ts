@@ -1,8 +1,35 @@
 import { useThree } from "@react-three/fiber";
-import { useLayoutEffect, useState } from "react";
-import type * as THREE from "three/webgpu";
+import { useLayoutEffect, useState, type RefObject } from "react";
+import * as THREE from "three/webgpu";
 
 type Compiler = { compileAsync?: (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene) => Promise<unknown> };
+
+const scenePassCompilers = new WeakMap<Compiler, NonNullable<Compiler["compileAsync"]>>();
+
+/** Warm the same GPU render context that Post uses to draw the city. */
+type PassCompiler = Pick<THREE.RenderPipeline["renderer"],
+  "getRenderTarget" | "setRenderTarget" | "toneMapping" | "outputColorSpace" | "compileAsync"
+>;
+export function registerScenePass(renderer: PassCompiler, target: THREE.RenderTarget) {
+  const compile = (object: THREE.Object3D, camera: THREE.Camera, scene?: THREE.Scene) => {
+    const previous = renderer.getRenderTarget();
+    const toneMapping = renderer.toneMapping;
+    const colorSpace = renderer.outputColorSpace;
+    try {
+      renderer.setRenderTarget(target);
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+      return renderer.compileAsync(object, camera, scene);
+    } finally {
+      // Three captures the render context before its first yield. Never hold the target across frames.
+      renderer.setRenderTarget(previous);
+      renderer.toneMapping = toneMapping;
+      renderer.outputColorSpace = colorSpace;
+    }
+  };
+  scenePassCompilers.set(renderer, compile);
+  return () => { if (scenePassCompilers.get(renderer) === compile) scenePassCompilers.delete(renderer); };
+}
 
 /**
  * Biên dịch trước shader/pipeline cho cả cây vật thể, kể cả phần đang ẩn hay ngoài khung nhìn.
@@ -19,7 +46,8 @@ export async function precompile(gl: Compiler, object: THREE.Object3D, camera: T
   let pending: Promise<unknown>;
   try {
     // compileAsync duyệt cảnh đồng bộ trước lần await đầu, nên trả lại trạng thái ngay để khung hình kế không vẽ vật ẩn
-    pending = gl.compileAsync(object, camera, scene);
+    const compilePass = scenePassCompilers.get(gl);
+    pending = compilePass ? compilePass(object, camera, scene) : gl.compileAsync(object, camera, scene);
   } finally {
     for (const [o, visible, culled] of saved) {
       o.visible = visible;
@@ -36,18 +64,18 @@ export async function precompile(gl: Compiler, object: THREE.Object3D, camera: T
 }
 
 /** Mô hình nạp muộn (NPC, người chơi khác, xe): giữ ẩn tới khi shader đã biên dịch xong rồi mới hiện. */
-export function usePrecompiled(object: THREE.Object3D) {
+export function usePrecompiled(object: THREE.Object3D, group?: RefObject<THREE.Group | null>) {
   const get = useThree((s) => s.get);
   const [ready, setReady] = useState<THREE.Object3D | null>(null);
   useLayoutEffect(() => {
     let active = true;
     const { gl, camera, scene } = get();
-    void precompile(gl as Compiler, object, camera, scene).then(() => {
+    void precompile(gl as Compiler, group?.current ?? object, camera, scene).then(() => {
       if (active) setReady(object);
     });
     return () => {
       active = false;
     };
-  }, [get, object]);
+  }, [get, object, group]);
   return ready === object;
 }

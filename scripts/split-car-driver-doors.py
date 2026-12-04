@@ -1,0 +1,171 @@
+"""Run in Blender with -- <source-dir> <output-dir> [model ...].
+
+Use the fused models from apps/web/public/models/vehicles at revision a4503832.
+"""
+import math
+from pathlib import Path
+import runpy
+import sys
+
+import bpy
+from mathutils import Vector
+
+pipeline = runpy.run_path(str(Path(__file__).with_name("split-hatchback-driver-door.py")))
+Surface, split_at, box, cockpit = (pipeline[name] for name in ("Surface", "split_at", "box", "cockpit"))
+
+# Points are (forward, height) in metres measured in the +X side view.
+# The first point is the lower front seam; the last is the front edge of the window.
+# Each row gives the source body nodes, contour, side limits at sill and roof, and hinge X.
+DOORS = {
+    "jeep": (("Body",), ((.86,.55),(-.35,.55),(-.43,1.24),(-.48,1.77),(.54,1.77),(.90,1.24)), (.78,.67,.94)),
+    "muscle": (("Body",), ((.89,.30),(-.73,.30),(-.61,.84),(-.42,1.30),(.94,.88)), (.72,.56,.91)),
+    "fullsize-suv": (("SUV Body_Body_0","SUV Body_Glass_0","SUV Body_Optics_0"),
+        ((.95,.42),(-.12,.42),(-.18,1.12),(-.16,1.66),(.52,1.66),(.97,1.17)), (.72,.64,.93)),
+    "sedan_ev": (("Object_2",), ((.97,.32),(-.08,.32),(-.21,1.02),(-.20,1.36),(.36,1.37),(1.02,1.01)), (.78,.58,.96)),
+    "suv": (("Object_2",), ((.96,.46),(-.08,.46),(-.08,1.24),(-.08,1.87),(.51,1.87),(.96,1.27)), (.69,.64,.89)),
+    "sport": (("Wheel_H_Car Color_0",), ((.83,.27),(-.62,.27),(-.72,.71),(-.26,1.09),(.43,1.08),(.92,.77)), (.72,.54,.91)),
+    "supercar": (("Cube_0",), ((.89,.24),(-.87,.24),(-.66,.79),(-.29,1.07),(.34,1.09),(1.00,.80)), (.70,.56,.90)),
+    "supercar_ev": (("Body",), ((.91,.23),(-.99,.23),(-.88,.69),(-.53,1.18),(.47,1.16),(1.03,.77)), (.70,.54,.94)),
+    "coupe": (("Object_2",), ((.24,.30),(-.99,.30),(-.92,.93),(-.83,1.27),(-.12,1.25),(.36,.98)), (.69,.53,.87)),
+    "classic": (("Object_2",), ((.09,.385),(-.43,.385),(-.49,.407),(-.53,.51),(-.55,.75),
+        (-.53,.82),(-.10,1.00),(.06,.81),(.16,.66),(.20,.555),(.205,.50),(.17,.44)), (.40,.41,.506)),
+}
+
+
+def partition(corners, planes):
+    if any(all(distance(p) < 0 for p, _, _ in corners) for distance in planes):
+        return [], [corners]
+    outside = []
+    for distance in planes:
+        corners, remainder = split_at(corners, distance)
+        if len(remainder) >= 3:
+            outside.append(remainder)
+        if len(corners) < 3:
+            return [], outside
+    return corners, outside
+
+
+def split_car(source, output):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(source))
+    scene = bpy.context.scene
+    names, outline, (sill_x, roof_x, hinge_x) = DOORS[source.stem]
+    if scene.objects.get("door_driver"):
+        raise ValueError("Supply the original fused GLB")
+    classic = source.stem == "classic"
+    body = [scene.objects[name] for name in names]
+    bottom, top = min(y for _, y in outline), max(y for _, y in outline)
+    front, rear = max(z for z, _ in outline), min(z for z, _ in outline)
+    pivot = Vector((hinge_x, -front, bottom + (top - bottom) * .43))
+    contour = [(-z, y) for z, y in outline]
+    edges = []
+    for (y, z), (end_y, end_z) in zip(contour, contour[1:] + contour[:1]):
+        dy, dz = end_y - y, end_z - z
+        length = math.hypot(dy, dz)
+        edges.append(lambda p, y=y, z=z, dy=dy/length, dz=dz/length:
+                     dy * (p.z - z) - dz * (p.y - y))
+    def side(p):
+        return p.x - sill_x - (roof_x - sill_x) * (p.z - bottom) / (top - bottom)
+
+    trim = bpy.data.materials.new("Cabin trim")
+    trim.diffuse_color = (.028, .025, .023, 1)
+    trim.use_nodes = True
+    shader = trim.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = trim.diffuse_color
+    shader.inputs["Roughness"].default_value = .83
+    materials = list(dict.fromkeys(m for obj in body for m in obj.data.materials)) + [trim]
+    trim_slot = len(materials) - 1
+    door = Surface()
+    planes = [side, *edges]
+    for obj in body:
+        obj_matrix = obj.matrix_world.copy()
+        normal_matrix = obj_matrix.to_3x3().inverted().transposed()
+        mesh = obj.data
+        uv = mesh.uv_layers.active
+        shell = Surface()
+        for face in mesh.polygons:
+            slot = materials.index(mesh.materials[face.material_index])
+            corners = [(obj_matrix @ mesh.vertices[mesh.loops[i].vertex_index].co,
+                        (normal_matrix @ mesh.corner_normals[i].vector).normalized(),
+                        tuple(uv.data[i].uv) if uv else (0, 0)) for i in face.loop_indices]
+            panel, remainder = partition(corners, planes)
+            outward = (normal_matrix @ face.normal).normalized()
+            for patch in remainder:
+                # Clear the solid beltline found inside some closed decorative cabin shells.
+                if source.stem in {"jeep", "muscle", "supercar_ev"} and abs(outward.z) > .85:
+                    _, patches = partition(patch, [
+                        lambda p: p.x + sill_x, lambda p: side(p) * -1 + .008,
+                        lambda p: p.y + front - .10, lambda p: -rear - .05 - p.y,
+                        lambda p: p.z - bottom - .015, lambda p: bottom + (top - bottom) * .55 - p.z,
+                    ])
+                else:
+                    patches = [patch]
+                for part in patches:
+                    shell.add(part, slot)
+            if panel:
+                if classic and outward.x > .25:
+                    # Face the cut edge inward to form the door jamb on the body side.
+                    inset = Vector((-.04, 0, 0))
+                    for i, (a, _, _) in enumerate(panel):
+                        b = panel[(i + 1) % len(panel)][0]
+                        if any(abs(edge(a)) < .0001 and abs(edge(b)) < .0001 for edge in edges):
+                            shell.flat((a, b, b + inset, a + inset), trim_slot)
+                for edge in edges:
+                    panel, _ = split_at(panel, lambda p: edge(p) - .003)
+                    if len(panel) < 3:
+                        break
+                if len(panel) >= 3:
+                    door.add(panel, slot)
+                    # Give the lower panel an inner face and cap the cut perimeter.
+                    belt = top if classic else bottom + (top - bottom) * .44
+                    inner, _ = partition(panel, [lambda p: belt - p.z])
+                    if inner and outward.x > .25:
+                        inset = Vector((-.052,0,0))
+                        door.flat(tuple(p + inset for p, _, _ in reversed(inner)), trim_slot)
+                        for i, (a, _, _) in enumerate(inner):
+                            b = inner[(i+1) % len(inner)][0]
+                            if any(abs(edge(a)-.003)<.0001 and abs(edge(b)-.003)<.0001 for edge in edges) or (abs(a.z-belt)<.0001 and abs(b.z-belt)<.0001):
+                                door.flat((b,a,a+inset,b+inset), trim_slot)
+        if classic:
+            # Fixed leaves reach forward into the jamb, moving leaves reach into the door.
+            for height, door_edge in ((.50, .201), (.63, .161)):
+                y = pivot.y
+                box(shell, (hinge_x-.021, y-.06, height-.018), (hinge_x-.004, y+.009, height+.018), trim_slot)
+                box(door, (hinge_x-.011, y-.009, height-.012), (hinge_x+.009, -door_edge+.032, height+.012), trim_slot)
+        obj.data = shell.mesh(mesh.name, materials, Vector())
+        obj.matrix_world.identity()
+    assert len(door.faces) > 12, source
+    door_obj = bpy.data.objects.new("door_driver", door.mesh("SM_driver_door", materials, pivot))
+    scene.collection.objects.link(door_obj)
+    door_obj.location = pivot
+    if not classic:
+        offset_z = (front + rear) / 2 - .23
+        floor = max(.19, bottom - .075)
+        seat_rise = (bottom - .28) * .65
+        floor_mesh = Surface()
+        box(floor_mesh, (-sill_x+.03,-front+.12,floor-.06),
+            (sill_x-.025,-rear+.15,floor), trim_slot)
+        interior = Surface()
+        cockpit(interior, trim_slot)
+        shift = Vector((0, -offset_z, seat_rise))
+        for corners, slot in interior.corners:
+            floor_mesh.add([(point + shift, normal, uv) for point, normal, uv in corners], slot)
+        cabin = bpy.data.objects.new("driver_cabin", floor_mesh.mesh(
+            "SM_driver_cabin", materials, Vector()))
+        scene.collection.objects.link(cabin)
+    bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB",
+        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+        export_draco_position_quantization=16, export_draco_normal_quantization=12,
+        export_draco_texcoord_quantization=14)
+    print(f"{source.stem}: {len(door.faces)} door faces", flush=True)
+
+
+if __name__ == "__main__":
+    source_dir, output_dir, *models = sys.argv[sys.argv.index("--") + 1:]
+    source, output = Path(source_dir), Path(output_dir)
+    if source.resolve() == output.resolve():
+        raise ValueError("Use a separate output directory to preserve the fused source files")
+    output.mkdir(parents=True, exist_ok=True)
+    for model in models or DOORS:
+        split_car(source / f"{model}.glb", output / f"{model}.glb")
+

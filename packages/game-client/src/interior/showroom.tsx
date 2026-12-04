@@ -8,6 +8,8 @@ import * as THREE from "three/webgpu";
 import {
   vehicleCategoryLabel,
   INTERIORS,
+  SHOWROOM_FOOTPRINT,
+  showroomStand,
   VEHICLES,
   type InteriorSlot,
   type ShowroomDef,
@@ -113,13 +115,13 @@ function SpecStand({ car }: { car: string }) {
         <meshStandardMaterial color={PLINTH} roughness={0.44} />
       </mesh>
       <mesh position-y={0.025}>
-        <boxGeometry args={[0.68, 0.05, 0.44]} />
+        <boxGeometry args={[0.68, 0.05, SHOWROOM_FOOTPRINT.stand.h]} />
         <meshStandardMaterial color={PLINTH} roughness={0.44} />
       </mesh>
       {/* nghiêng ra sau cho người đứng trước đọc dễ */}
       <group position-y={0.74} rotation-x={-0.38}>
         <mesh>
-          <boxGeometry args={[1.35, 0.85, 0.055]} />
+          <boxGeometry args={[SHOWROOM_FOOTPRINT.stand.w, 0.85, 0.055]} />
           <meshStandardMaterial color={PLINTH} roughness={0.42} />
         </mesh>
         <mesh position-z={0.03}>
@@ -147,12 +149,14 @@ function Car({
   const base = onStage ? STAGE_H : 0;
   const legend = VEHICLES[slot.car]?.tier === "legend";
   const platformHeight = legend ? HERO_H : slot.spin ? 0.2 : 0.16;
+  const stand = showroomStand(slot, onStage);
+  const { platform, heroRadius, rotatingRadius } = SHOWROOM_FOOTPRINT;
   return (
     <group position={[slot.x, base, slot.y]}>
       {slot.spin ? (
         <mesh position-y={platformHeight / 2} receiveShadow>
           <cylinderGeometry
-            args={[legend ? 3 : 2.7, legend ? 3.13 : 2.8, platformHeight, 56]}
+            args={[legend ? 3 : 2.7, legend ? heroRadius : rotatingRadius, platformHeight, 56]}
           />
           <meshStandardMaterial
             color={PLINTH}
@@ -163,7 +167,7 @@ function Car({
       ) : (
         <mesh position={[0, 0.08, 0]} rotation-y={slot.yaw} receiveShadow>
           {/* dài theo thân xe (xe hướng +Z) */}
-          <boxGeometry args={[3, 0.16, 5.4]} />
+          <boxGeometry args={[platform.w, 0.16, platform.h]} />
           <meshStandardMaterial color={STONE} roughness={0.52} />
         </mesh>
       )}
@@ -193,13 +197,7 @@ function Car({
       )}
       {/* bảng đứng trước mũi xe: xe chéo thì bảng xoay theo (xe xoay tròn thì đứng thẳng) */}
       <group rotation-y={slot.spin ? 0 : slot.yaw}>
-        <group
-          position={[
-            legend ? 2.45 : onStage ? 1.55 : 0,
-            0,
-            onStage ? 3.65 : 3.3,
-          ]}
-        >
+        <group position={[stand.x, 0, stand.y]}>
           <SpecStand car={slot.car} />
         </group>
       </group>
@@ -299,7 +297,7 @@ export function Showroom({
   code: string;
 }) {
   const def = INTERIORS[code] as ShowroomDef;
-  const { w, d, door, stage, counter } = def;
+  const { w, d, door, stage, counter, table } = def;
   const legend = def.slots.find(
     (slot) => VEHICLES[slot.car]?.tier === "legend",
   );
@@ -433,21 +431,13 @@ export function Showroom({
         sideWall="#bbb0a1"
       />
       {/* góc chờ: sofa, bàn trà, chậu cây */}
-      <Sofa x={34.8} y={26} />
-      <Sofa x={39.3} y={26} />
-      <mesh position={[36.5, 0.25, 27.7]}>
-        <boxGeometry args={[1.8, 0.5, 1]} />
+      {def.sofas.map(({ x, y }) => <Sofa key={x} x={x} y={y} />)}
+      <mesh position={[table.x + table.w / 2, 0.25, table.y + table.h / 2]}>
+        <boxGeometry args={[table.w, 0.5, table.h]} />
         <meshStandardMaterial color="#e9e2d6" roughness={0.25} />
       </mesh>
-      {[
-        [2, 28.5],
-        [42, 28.5],
-        [17.5, 28.5],
-        [26.5, 28.5],
-        [2, 11],
-        [42, 11],
-      ].map(([x, y]) => (
-        <Plant key={`${x}:${y}`} x={x!} y={y!} />
+      {def.plants.map(({ x, y }) => (
+        <Plant key={`${x}:${y}`} x={x} y={y} />
       ))}
       {def.slots.map((s, i) => (
         <Car

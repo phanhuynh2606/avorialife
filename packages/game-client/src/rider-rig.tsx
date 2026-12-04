@@ -24,6 +24,15 @@ const clampAcos = (x: number) => Math.acos(Math.min(1, Math.max(-1, x)));
 // Khớp cổ chân Mixamo nằm cao hơn đế giày ~7 cm so với mặt bàn đạp
 const ANKLE_PEDAL_OFFSET = 0.07;
 
+/** Move the wrist onto the cabin side while it passes the open door panel. */
+export function doorWristClearance(angle: number, x: number, y: number, z: number) {
+  const { smoothstep } = THREE.MathUtils;
+  return Math.max(0, x + 0.14) * (1 - smoothstep(x, 0.10, 0.28))
+    * smoothstep(Math.abs(angle), 0.45, 1.18)
+    * smoothstep(y, -0.40, -0.28) * (1 - smoothstep(y, 0.16, 0.30))
+    * smoothstep(z, -0.87, -0.70) * (1 - smoothstep(z, 0.04, 0.16));
+}
+
 /** IK 2 khớp (vai–khuỷu / hông–gối) giải tích: đưa đầu khớp tới `target`, luôn giữ độ gập tối thiểu tránh duỗi thẳng gây giật trục. */
 export function solveTwoBone(upper: THREE.Object3D, fore: THREE.Object3D, hand: THREE.Object3D, target: THREE.Vector3) {
   upper.getWorldPosition(_a);
@@ -73,6 +82,7 @@ export function RiderRig({
   speed,
   vehicle,
   bicycleTransition = false,
+  keepDoorWristClear = false,
 }: {
   hide: { current: boolean };
   steer: { current: number };
@@ -80,6 +90,7 @@ export function RiderRig({
   /** null = không lái */
   vehicle: VehicleCode | null;
   bicycleTransition?: boolean;
+  keepDoorWristClear?: boolean;
 }) {
   const anchor = useRef<THREE.Group>(null);
   const bones = useRef<Record<string, THREE.Object3D | undefined> | null>(null);
@@ -106,6 +117,20 @@ export function RiderRig({
     }
     const b = bones.current;
     const frame = rig.parent;
+    if (keepDoorWristClear) {
+      const door = frame?.getObjectByName("door_driver");
+      const { RightArm, RightForeArm, RightHand } = b;
+      if (door && RightArm && RightForeArm && RightHand) {
+        door.worldToLocal(RightHand.getWorldPosition(_wrist));
+        const clearance = doorWristClearance(door.rotation.y, _wrist.x, _wrist.y, _wrist.z);
+        if (clearance > 0) {
+          _wrist.x -= clearance;
+          solveTwoBone(RightArm, RightForeArm, RightHand, door.localToWorld(_wrist));
+        }
+      }
+      b.head!.scale.setScalar(hide.current ? 0.001 : 1);
+      return;
+    }
     look.current += ((vehicle ? steer.current * 0.45 : 0) - look.current) * Math.min(1, dt * 5);
     if (!vehicle || !frame) {
       if (Math.abs(look.current) > 0.001) b.head!.rotateY(look.current);

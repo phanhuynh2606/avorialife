@@ -1,7 +1,7 @@
 import type { VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
-import type * as THREE from "three/webgpu";
+import * as THREE from "three/webgpu";
 import { VEHICLE_RIDER } from "./vehicles";
 
 // Camera sau lưng: tâm ngang vai, cách 5,5 m, nhìn chếch xuống ~13° (gần ngang tầm mắt, thấy đường phía trước);
@@ -52,6 +52,11 @@ const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
 
 export const RIDE_VIEW_COUNT = RIDE_VIEWS.length;
 
+const glassEye = new THREE.Vector3();
+const glassTarget = new THREE.Vector3();
+const blendEye = new THREE.Vector3();
+const blendTarget = new THREE.Vector3();
+
 interface PlayerCameraFrame {
   controls: CameraControlsImpl;
   camera: THREE.Camera;
@@ -61,8 +66,7 @@ interface PlayerCameraFrame {
   city: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
-  /** Độ cao mắt người lái theo mẫu ô tô (carEyeHeight); null = dùng mức chung. */
-  carEye: number | null;
+  windshield: THREE.Object3D | null;
   yaw: number;
   speed: number;
   cameraRideSpeed: RefObject<number>;
@@ -86,7 +90,7 @@ export function updatePlayerCamera({
   city,
   riding,
   activeVehicle,
-  carEye,
+  windshield,
   yaw,
   speed,
   cameraRideSpeed,
@@ -117,15 +121,17 @@ export function updatePlayerCamera({
   const v3 = RIDE_VIEWS[0];
   const v1 = RIDE_VIEWS[1];
   firstPersonRef.current = !!ride && u > 0.55;
-  const fpDrop1 = v1.dist * Math.cos(v1.polar);
+  // Ô tô nhìn qua kính chắn gió; xe hai bánh chúc xuống để thấy tay lái.
+  const firstPolar = activeVehicle === "car" ? Math.PI / 2 - 0.075 : v1.polar;
+  const fpDrop1 = v1.dist * Math.cos(firstPolar);
   const riderOffset = VEHICLE_RIDER[activeVehicle];
   const ahead3 = v3.ahead + sp * 0.5;
-  const ahead1 = v1.dist * Math.sin(v1.polar);
+  const ahead1 = v1.dist * Math.sin(firstPolar);
   const ahead = ride
     ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u
     : 0;
   const h3 = activeVehicle === "car" ? v3.carHeight : v3.height;
-  const h1 = activeVehicle === "car" ? (carEye ?? v1.carHeight) - riderOffset.y : v1.height;
+  const h1 = activeVehicle === "car" ? (windshield?.position.y ?? v1.carHeight) - riderOffset.y : v1.height;
   const targetY = ride
     ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
     : CAM.height;
@@ -141,6 +147,15 @@ export function updatePlayerCamera({
       persp.fov += (wantFov - persp.fov) * Math.min(1, dt * 6);
     persp.near = wantNear;
     persp.updateProjectionMatrix();
+  }
+  if (ride && windshield && u > 0) {
+    windshield.getWorldPosition(glassEye);
+    windshield.localToWorld(glassTarget.set(0, -v1.dist * Math.cos(firstPolar), ahead1));
+    if (u >= 0.995) {
+      controls.setLookAt(glassEye.x, glassEye.y, glassEye.z, glassTarget.x, glassTarget.y, glassTarget.z, false);
+      controls.update(0);
+      return;
+    }
   }
   // tâm camera bám nhân vật (không xoay); nội suy sẵn qua u nên chuyển góc nhìn không nhảy khựng
   // Làm êm nhịp lên xuống vỉa hè, vẫn bám ngay vị trí dịch chuyển từ server.
@@ -183,8 +198,8 @@ export function updatePlayerCamera({
     // camera thấp sau đuôi xe (~15° chúc xuống) để thấy mặt đường phía trước
     const wantPolar =
       v3.polar +
-      (v1.polar - v3.polar) * u -
-      (activeVehicle === "car" ? 0.03 : 0);
+      (firstPolar - v3.polar) * u -
+      (activeVehicle === "car" ? 0.03 * (1 - u) : 0);
     controls.rotateTo(
       az + diff * Math.min(1, dt * 6),
       controls.polarAngle +
@@ -216,5 +231,12 @@ export function updatePlayerCamera({
     );
   }
   // CameraControls tự update ở priority -1 (trước PlayerController): đồng bộ lại ngay với delta=0 để camera không trễ 1 frame khi chạy xe
-  if (ride) controls.update(0);
+  if (ride) {
+    if (windshield && u > 0) {
+      controls.getPosition(blendEye).lerp(glassEye, u);
+      controls.getTarget(blendTarget).lerp(glassTarget, u);
+      controls.setLookAt(blendEye.x, blendEye.y, blendEye.z, blendTarget.x, blendTarget.y, blendTarget.z, false);
+    }
+    controls.update(0);
+  }
 }
