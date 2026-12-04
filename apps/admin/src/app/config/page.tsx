@@ -1,35 +1,29 @@
 "use client";
 
 import type { AdminPublishResponse } from "@avoria/contracts";
-import React, { useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  Backpack,
-  Beef,
-  Bike,
-  Building2,
-  Car,
   Check,
-  CloudSun,
-  Droplets,
-  Heart,
-  Home,
-  PawPrint,
   RotateCcw,
-  ScrollText,
+  Search,
   Shield,
-  ShoppingCart,
   Upload,
-  User,
-  UtensilsCrossed,
-  Wheat,
-  Zap,
 } from "lucide-react";
 import { ConfigEditorial } from "../../components/config/ConfigEditorial";
 import { CropsConfigEditor } from "../../components/config/CropsConfigEditor";
 import { LivestockConfigEditor } from "../../components/config/LivestockConfigEditor";
 import { OtherConfigEditors } from "../../components/config/OtherConfigEditors";
+import { StructuredConfig } from "../../components/config/StructuredConfig";
 import { AdminShell } from "../../components/AdminShell";
+import {
+  CONFIG_DOMAINS_META,
+  CONFIG_DOMAIN_MAP,
+  DOMAIN_GROUPS,
+  formatHumanValue,
+  formatPathLabel,
+  type DomainGroupId,
+} from "../../constants/config-meta";
 import { adminApi } from "../../lib/admin-api";
 import { useAdminStore } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
@@ -41,131 +35,28 @@ import {
   CardTitle,
   Input,
   Label,
+  Modal,
   PageHeader,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Textarea,
 } from "../../components/ui";
 import { CharactersEditor } from "./CharactersEditor";
 import { VehiclesEditor } from "./VehiclesEditor";
 import { cn } from "../../lib/utils";
 
-const JSON_DRAFT_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
-  "shipper",
-  "weather",
-  "marriage",
-  "guild",
-  "pets",
+// Các domain đã có màn chỉnh sửa thiết kế riêng
+const SPECIALIZED_DOMAINS: ReadonlySet<ConfigDomain> = new Set([
+  "livestock",
+  "crops",
+  "inventory",
+  "energy",
+  "care",
+  "home",
+  "characters",
+  "vehicles",
 ]);
 
-const DOMAIN_OPTIONS: {
-  id: ConfigDomain;
-  label: string;
-  icon: LucideIcon;
-  desc: string;
-}[] = [
-  {
-    id: "shipper",
-    label: "Shipper",
-    icon: Bike,
-    desc: "Tuyến giao hàng, cước Xu/m, tiền boa, mốc VIP và giới hạn ngày",
-  },
-  {
-    id: "weather",
-    label: "Thời tiết & Mùa",
-    icon: CloudSun,
-    desc: "Chu kỳ 4 mùa, khung đổi thời tiết, tỉ lệ mưa và nắng gắt",
-  },
-  {
-    id: "marriage",
-    label: "Kết hôn",
-    icon: Heart,
-    desc: "Điều kiện, nhẫn, chăm vườn, nhiệm vụ đôi và Rương Tân Hôn",
-  },
-  {
-    id: "guild",
-    label: "Hợp Tác Xã",
-    icon: Building2,
-    desc: "5 cấp HTX, quỹ, 3 giống thần thoại, chia thưởng và BXH Phú Nông",
-  },
-  {
-    id: "pets",
-    label: "Thú cưng",
-    icon: PawPrint,
-    desc: "4 loài thú cưng, giá mua, thức ăn, vuốt ve và buff khi no",
-  },
-  {
-    id: "vehicles",
-    label: "Xe",
-    icon: Car,
-    desc: "13 mẫu xe: giá Xu/Kim cương, cấp mở, tốc độ, quãng đường",
-  },
-  {
-    id: "characters",
-    label: "Nhân vật",
-    icon: User,
-    desc: "Nhân vật chọn sẵn: giá, cấp mở, bật/tắt, luật đổi",
-  },
-  {
-    id: "crops",
-    label: "Cây trồng",
-    icon: Wheat,
-    desc: "15 loại cây P1 (lúa mì, dâu tây, cà chua…)",
-  },
-  {
-    id: "livestock",
-    label: "Chăn nuôi",
-    icon: Beef,
-    desc: "Gà, Vịt, Bò Sữa, Heo, Cá Đồng & chuồng trại",
-  },
-  {
-    id: "inventory",
-    label: "Túi đồ",
-    icon: Backpack,
-    desc: "MAX_STACK: 99, 30 ô gốc & các mốc nâng túi",
-  },
-  {
-    id: "energy",
-    label: "Thể lực",
-    icon: Zap,
-    desc: "100 max, hồi 5p/điểm, gieo/chăm/thu hoạch",
-  },
-  {
-    id: "care",
-    label: "Chăm sóc & Phân bón",
-    icon: Droplets,
-    desc: "Sâu bệnh, cỏ dại, héo sau 24h & phân bón",
-  },
-  {
-    id: "home",
-    label: "Nâng cấp nhà",
-    icon: Home,
-    desc: "3 cấp nhà, mở rộng rương & bếp 2 lò",
-  },
-  {
-    id: "shop",
-    label: "Cửa hàng & Bữa ăn",
-    icon: ShoppingCart,
-    desc: "3 bữa ăn ngày & suất bán Xu/Lượng",
-  },
-  {
-    id: "quest",
-    label: "Nhiệm vụ",
-    icon: ScrollText,
-    desc: "Nhiệm vụ tân thủ & 3 nhiệm vụ hằng ngày",
-  },
-  {
-    id: "cooking",
-    label: "Bếp nấu",
-    icon: UtensilsCrossed,
-    desc: "Bếp 2 lò, công thức món & hồi thể lực",
-  },
-];
-
-export default function ConfigManagementPage() {
+function ConfigManagementContent() {
+  const searchParams = useSearchParams();
   const {
     activeDomain,
     user,
@@ -183,11 +74,37 @@ export default function ConfigManagementPage() {
     validateDomainConfig,
   } = useAdminStore();
 
+  const [groupFilter, setGroupFilter] = useState<"all" | DomainGroupId>("all");
+  const [domainSearch, setDomainSearch] = useState("");
   const [versions, setVersions] = useState<
     { version: number; status: string }[]
   >([]);
   const [versionsError, setVersionsError] = useState("");
-  React.useEffect(() => {
+  const [rollbackOpen, setRollbackOpen] = useState(false);
+
+  const [selectedAnimal, setSelectedAnimal] = useState<string>("COW");
+  const [publishReason, setPublishReason] = useState("");
+  const [publication, setPublication] = useState<AdminPublishResponse | null>(
+    null,
+  );
+  const [publishing, setPublishing] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
+  const [isValidating, setIsValidating] = useState(false);
+  // null = chưa kiểm bản nháp hiện tại; publish chỉ mở sau khi server validate xong
+  const [changes, setChanges] = useState<
+    { path: string; from: unknown; to: unknown }[] | null
+  >(null);
+  const [validationError, setValidationError] = useState("");
+
+  // Đồng bộ domain từ URL ?domain=... (khi mở từ trang Tra cứu Cấu hình)
+  useEffect(() => {
+    const param = searchParams.get("domain") as ConfigDomain | null;
+    if (param && param in CONFIG_DOMAIN_MAP) {
+      setActiveDomain(param);
+    }
+  }, [searchParams, setActiveDomain]);
+
+  useEffect(() => {
     let active = true;
     setVersions([]);
     setVersionsError("");
@@ -205,31 +122,26 @@ export default function ConfigManagementPage() {
     };
   }, [activeDomain, domainVersions]);
 
-  const [selectedAnimal, setSelectedAnimal] = useState<string>("COW");
-  const [publishScope, setPublishScope] = useState<
-    "Staging" | "Production (Canary 10%)" | "Production (Toàn bộ)"
-  >("Production (Toàn bộ)");
-  const [publishReason, setPublishReason] = useState("");
-  const [publication, setPublication] = useState<AdminPublishResponse | null>(
-    null,
-  );
-  const [publishing, setPublishing] = useState(false);
-  const [totpCode, setTotpCode] = useState("");
-  const [isValidating, setIsValidating] = useState(false);
-  // null = chưa kiểm bản nháp hiện tại; publish chỉ mở sau khi server validate xong
-  const [changes, setChanges] = useState<
-    { path: string; from: unknown; to: unknown }[] | null
-  >(null);
-  const [validationError, setValidationError] = useState("");
-  const [jsonDraftText, setJsonDraftText] = useState<string | null>(null);
-  const isJsonDraftDomain = JSON_DRAFT_DOMAINS.has(activeDomain);
-  const activeDomainMeta = DOMAIN_OPTIONS.find((d) => d.id === activeDomain);
+  const activeDomainMeta = CONFIG_DOMAIN_MAP[activeDomain];
   const validationSuccess = changes !== null && !validationError;
-
   const currentVersion = domainVersions[activeDomain] || 1;
   const draftVersion = `v${currentVersion + 1}-draft`;
+  const isSpecializedDomain = SPECIALIZED_DOMAINS.has(activeDomain);
 
-  React.useEffect(() => {
+  const filteredDomains = useMemo(() => {
+    const q = domainSearch.trim().toLowerCase();
+    return CONFIG_DOMAINS_META.filter((meta) => {
+      if (groupFilter !== "all" && meta.group !== groupFilter) return false;
+      if (!q) return true;
+      return (
+        meta.label.toLowerCase().includes(q) ||
+        meta.id.toLowerCase().includes(q) ||
+        meta.desc.toLowerCase().includes(q)
+      );
+    });
+  }, [groupFilter, domainSearch]);
+
+  useEffect(() => {
     setChanges(null);
     setValidationError("");
   }, [
@@ -242,26 +154,11 @@ export default function ConfigManagementPage() {
     homeConfig,
     rawConfig,
   ]);
-  const activeRawValue = rawConfig[activeDomain];
-  React.useEffect(() => setJsonDraftText(null), [activeDomain, activeRawValue]);
 
   const handleValidate = async () => {
     setIsValidating(true);
     setValidationError("");
     try {
-      if (isJsonDraftDomain && jsonDraftText !== null) {
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(jsonDraftText);
-        } catch {
-          throw new Error(
-            `JSON cấu hình ${activeDomainMeta?.label ?? activeDomain} chưa hợp lệ.`,
-          );
-        }
-        useAdminStore.setState((s) => ({
-          rawConfig: { ...s.rawConfig, [activeDomain]: parsed },
-        }));
-      }
       setChanges((await validateDomainConfig(activeDomain)).changes);
     } catch (e) {
       setChanges(null);
@@ -271,29 +168,12 @@ export default function ConfigManagementPage() {
     }
   };
 
-  const handleRollback = () => {
-    const v = Number(
-      window.prompt(
-        `Nạp phiên bản nào của ${activeDomain} vào bản nháp? ${versionsError || `Có: ${versions.map((item) => item.version).join(", ")}`}`,
-        String(currentVersion - 1),
-      ),
-    );
-    if (
-      Number.isInteger(v) &&
-      versions.some((item) => item.version === v) &&
-      v < currentVersion
-    ) {
-      rollbackDomainConfig(activeDomain, v);
-    }
-  };
-
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validationSuccess || publishing) return;
     setPublishing(true);
     const res = await publishDomainConfig(
       activeDomain,
-      publishScope,
       publishReason,
       totpCode,
     );
@@ -317,12 +197,14 @@ export default function ConfigManagementPage() {
   );
   const xpPerHour = Math.round((60 / animal.cycleMinutes) * animal.xpPerCycle);
 
+  const rollbackCandidates = versions.filter((v) => v.version < currentVersion);
+
   return (
     <AdminShell>
       <div className="space-y-6">
         <PageHeader
           title="Quản lý Cấu hình Game"
-          description="Các Domain độc lập theo ADR-026. Chỉnh tham số bản nháp → Kiểm tra Zod Schema → Publish Staging/Prod → Rollback."
+          description="27 phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish."
         />
 
         <ConfigEditorial
@@ -330,62 +212,113 @@ export default function ConfigManagementPage() {
           canPublish={user?.role === "Owner"}
         />
 
-        {/* Lưới chọn Domain */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-2 rounded-xl border border-border bg-muted/35 p-2.5">
-          {DOMAIN_OPTIONS.map((domain) => {
-            const Icon = domain.icon;
-            const isSelected = activeDomain === domain.id;
-            const v = domainVersions[domain.id] || 1;
-            return (
-              <button
-                key={domain.id}
-                type="button"
-                onClick={() => setActiveDomain(domain.id)}
-                className={cn(
-                  "flex flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer",
-                  isSelected
-                    ? "border-primary bg-card text-foreground shadow-sm"
-                    : "border-transparent bg-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
-                )}
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold">
-                    <Icon
-                      className={cn(
-                        "h-3.5 w-3.5 shrink-0",
-                        isSelected ? "text-primary" : "text-muted-foreground",
-                      )}
-                    />
-                    <span className="truncate">{domain.label}</span>
-                  </span>
-                  <span
+        {/* Bộ lọc nhóm & Lưới chọn 27 Domain */}
+        <Card>
+          <CardContent className="p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setGroupFilter("all")}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                    groupFilter === "all"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  Tất cả ({CONFIG_DOMAINS_META.length})
+                </button>
+                {DOMAIN_GROUPS.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setGroupFilter(g.id)}
                     className={cn(
-                      "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
-                      isSelected
-                        ? "bg-primary/15 text-primary"
-                        : "bg-muted text-muted-foreground",
+                      "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                      groupFilter === g.id
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    v{v}
-                  </span>
-                </div>
-                <span className="w-full truncate text-[11px] text-muted-foreground">
-                  {domain.desc}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={domainSearch}
+                  onChange={(e) => setDomainSearch(e.target.value)}
+                  placeholder="Tìm phân hệ…"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2">
+              {filteredDomains.map((domain) => {
+                const Icon = domain.icon;
+                const isSelected = activeDomain === domain.id;
+                const v = domainVersions[domain.id] || 1;
+                return (
+                  <button
+                    key={domain.id}
+                    type="button"
+                    onClick={() => setActiveDomain(domain.id)}
+                    className={cn(
+                      "flex flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition-all cursor-pointer",
+                      isSelected
+                        ? "border-primary bg-primary/10 text-foreground shadow-sm"
+                        : "border-border/60 bg-muted/25 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold">
+                        <Icon
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0",
+                            isSelected ? "text-primary" : "text-muted-foreground",
+                          )}
+                        />
+                        <span className="truncate">{domain.label}</span>
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
+                          isSelected
+                            ? "bg-primary/15 text-primary"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        v{v}
+                      </span>
+                    </div>
+                    <span className="w-full truncate text-[11px] text-muted-foreground">
+                      {domain.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Version Bar */}
         <Card>
           <CardContent className="flex flex-wrap items-center gap-6 px-5 py-4">
             <div className="space-y-0.5">
               <div className="text-[11px] text-muted-foreground">
-                Domain đang chọn
+                Phân hệ đang chọn
               </div>
-              <div className="font-mono text-sm font-bold text-primary">
-                {activeDomain.toUpperCase()}
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-foreground">
+                  {activeDomainMeta?.label ?? activeDomain}
+                </span>
+                <span className="font-mono text-xs text-primary">
+                  ({activeDomain})
+                </span>
               </div>
             </div>
 
@@ -412,10 +345,10 @@ export default function ConfigManagementPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleRollback}
+                onClick={() => setRollbackOpen(true)}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Rollback về v{currentVersion - 1}
+                Khôi phục phiên bản cũ
               </Button>
             )}
 
@@ -447,47 +380,16 @@ export default function ConfigManagementPage() {
             <OtherConfigEditors />
             {activeDomain === "characters" && <CharactersEditor />}
             {activeDomain === "vehicles" && <VehiclesEditor />}
-            {isJsonDraftDomain && (
-              <Card>
-                <CardHeader className="pb-3">
-                  <Label htmlFor="json-draft-config" className="text-sm font-semibold">
-                    Bản nháp cấu hình {activeDomainMeta?.label ?? activeDomain}{" "}
-                    (JSON)
-                  </Label>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    id="json-draft-config"
-                    className="min-h-96 font-mono text-xs leading-relaxed"
-                    spellCheck={false}
-                    disabled={isValidating}
-                    value={
-                      jsonDraftText ??
-                      JSON.stringify(activeRawValue ?? {}, null, 2)
-                    }
-                    onChange={(e) => {
-                      setJsonDraftText(e.target.value);
-                      setChanges(null);
-                      setValidationError("");
-                    }}
-                  />
-                </CardContent>
-              </Card>
-            )}
-
-            {["shop", "quest", "cooking"].includes(activeDomain) && (
-              <Card>
-                <CardContent className="p-6 space-y-2">
-                  <h3 className="text-base font-bold text-foreground">
-                    Cấu hình Domain {activeDomain.toUpperCase()}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    Đang đồng bộ từ packages/game-config theo schema ADR-026. Hỗ
-                    trợ validate và publish độc lập từng domain lên môi trường
-                    Staging/Production.
-                  </p>
-                </CardContent>
-              </Card>
+            {!isSpecializedDomain && (
+              <StructuredConfig
+                data={rawConfig[activeDomain]}
+                editable
+                onChange={(nextVal) =>
+                  useAdminStore.setState((s) => ({
+                    rawConfig: { ...s.rawConfig, [activeDomain]: nextVal },
+                  }))
+                }
+              />
             )}
           </div>
 
@@ -523,19 +425,30 @@ export default function ConfigManagementPage() {
                   </p>
                 ) : changes.length === 0 ? (
                   <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    Hợp lệ, không khác bản đang chạy.
+                    Hợp lệ, không có thay đổi so với bản đang chạy.
                   </p>
                 ) : (
-                  <ul className="space-y-1.5 text-xs max-h-60 overflow-y-auto">
+                  <ul className="space-y-2 text-xs max-h-64 overflow-y-auto">
                     {changes.map((c) => (
-                      <li key={c.path} className="flex items-start gap-2">
+                      <li
+                        key={c.path}
+                        className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5"
+                      >
                         <Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
-                        <span className="break-all text-muted-foreground">
-                          <strong className="font-mono text-foreground">
-                            {c.path}
-                          </strong>
-                          : {JSON.stringify(c.from)} → {JSON.stringify(c.to)}
-                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="font-semibold text-foreground break-words">
+                            {formatPathLabel(c.path)}
+                          </div>
+                          <div className="text-muted-foreground break-words">
+                            <span className="line-through opacity-75">
+                              {formatHumanValue(c.from)}
+                            </span>
+                            {" → "}
+                            <span className="font-semibold text-primary">
+                              {formatHumanValue(c.to)}
+                            </span>
+                          </div>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -585,36 +498,6 @@ export default function ConfigManagementPage() {
               <CardContent>
                 <form onSubmit={handlePublish} className="space-y-3.5">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Môi trường áp dụng</Label>
-                    <Select
-                      value={publishScope}
-                      onValueChange={(val) =>
-                        setPublishScope(
-                          val as
-                            | "Staging"
-                            | "Production (Canary 10%)"
-                            | "Production (Toàn bộ)",
-                        )
-                      }
-                    >
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Staging">
-                          Staging (Thử nghiệm)
-                        </SelectItem>
-                        <SelectItem value="Production (Canary 10%)">
-                          Production (Canary 10%)
-                        </SelectItem>
-                        <SelectItem value="Production (Toàn bộ)">
-                          Production (Toàn bộ Server)
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
                     <Label className="text-xs">
                       Lý do publish <span className="text-destructive">*</span>
                     </Label>
@@ -623,31 +506,29 @@ export default function ConfigManagementPage() {
                       required
                       value={publishReason}
                       onChange={(e) => setPublishReason(e.target.value)}
-                      placeholder={`Ví dụ: Cập nhật thông số ${activeDomain} v${currentVersion + 1} theo PD-08`}
+                      placeholder={`Ví dụ: Cập nhật thông số ${activeDomainMeta?.label ?? activeDomain} v${currentVersion + 1}`}
                       className="text-xs min-h-[64px]"
                     />
                   </div>
 
-                  {publishScope.includes("Production") && (
-                    <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
-                      <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
-                        <Shield className="h-3.5 w-3.5" />
-                        TOTP MFA (6 chữ số)
-                      </Label>
-                      <Input
-                        inputMode="numeric"
-                        maxLength={6}
-                        placeholder="123456"
-                        value={totpCode}
-                        onChange={(e) =>
-                          setTotpCode(
-                            e.target.value.replace(/\D/g, "").slice(0, 6),
-                          )
-                        }
-                        className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
-                      />
-                    </div>
-                  )}
+                  <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
+                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
+                      <Shield className="h-3.5 w-3.5" />
+                      TOTP MFA (6 chữ số)
+                    </Label>
+                    <Input
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={totpCode}
+                      onChange={(e) =>
+                        setTotpCode(
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
+                        )
+                      }
+                      className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
+                    />
+                  </div>
 
                   <Button
                     type="submit"
@@ -668,6 +549,64 @@ export default function ConfigManagementPage() {
           </aside>
         </div>
       </div>
+
+      {/* Modal chọn phiên bản Rollback (thay window.prompt) */}
+      <Modal
+        isOpen={rollbackOpen}
+        onClose={() => setRollbackOpen(false)}
+        title={`Khôi phục ${activeDomainMeta?.label ?? activeDomain}`}
+        description="Chọn phiên bản cũ để nạp vào bản nháp, sau đó kiểm tra lại và Publish để áp dụng."
+      >
+        <div className="space-y-3">
+          {versionsError ? (
+            <p role="alert" className="text-xs text-rose-500">
+              {versionsError}
+            </p>
+          ) : rollbackCandidates.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Chưa có phiên bản cũ hơn để khôi phục.
+            </p>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
+              {rollbackCandidates.map((item) => (
+                <div
+                  key={item.version}
+                  className="flex items-center justify-between gap-3 px-4 py-3 bg-card"
+                >
+                  <div>
+                    <div className="font-mono text-sm font-semibold text-foreground">
+                      {activeDomain}@v{item.version}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Trạng thái lưu trữ: {item.status}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      rollbackDomainConfig(activeDomain, item.version);
+                      setRollbackOpen(false);
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Nạp vào nháp
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
     </AdminShell>
+  );
+}
+
+export default function ConfigManagementPage() {
+  return (
+    <Suspense fallback={null}>
+      <ConfigManagementContent />
+    </Suspense>
   );
 }

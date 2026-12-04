@@ -5,6 +5,8 @@ import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
+import { SIT_CLIP } from "./avatar/constants";
+import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { CHARACTERS_CONFIG, GUILD_BADGE, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
@@ -79,6 +81,17 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [riding, setRiding] = useState(!!r.riding);
   useContactShadow(group, riding ? vehicleKindOf(r.vehicle ?? "bicycle") : undefined);
   const [seated, setSeated] = useState(false);
+  // "Ngồi" cạnh ghế đá: ngồi tới khi server báo người đó rời chỗ đứng (biểu cảm chỉ sống 3 giây)
+  const bench = useRef<{ seat: BenchSeat; x: number; y: number } | null>(null);
+  const [onBench, setOnBench] = useState(false);
+  useEffect(() => {
+    if (emote !== "sit" || r.riding) return;
+    const seat = nearestBenchSeat(r.x, r.y);
+    if (seat) {
+      bench.current = { seat, x: r.x, y: r.y };
+      setOnBench(true);
+    }
+  }, [emote, r]);
   const plate = useMemo(() => {
     const badge = r.guildBadge;
     const badgeLabel = badge === GUILD_BADGE.GOLD ? "Vàng" : badge === GUILD_BADGE.SILVER ? "Bạc" : badge === GUILD_BADGE.BRONZE ? "Đồng" : "";
@@ -100,7 +113,11 @@ const RemoteAvatar = memo(function RemoteAvatar({
       setPet({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
     }
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
-    const seat = hallSeatOf(r.playerId);
+    if (bench.current && Math.hypot(r.x - bench.current.x, r.y - bench.current.y) > 0.1) {
+      bench.current = null;
+      setOnBench(false);
+    }
+    const seat = hallSeatOf(r.playerId) ?? bench.current?.seat;
     const { dx, dz, d } = seat ? { dx: 0, dz: 0, d: 0 } : stepPos(g.position, r, dt);
     if (seat) g.position.set(seat.x, 0, seat.z);
     g.position.y = citySurfaceHeight(g.position.x, g.position.z) + 0.008;
@@ -131,7 +148,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
           <PresetAvatar
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
-            clip={riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            clip={onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
           />
         </Suspense>
       </group>

@@ -3,7 +3,7 @@
 import { memo, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { BIKE_SHOP_LOT_ID, HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, type HanoiPoint as Point } from "@avoria/game-config";
+import { BIKE_SHOP_LOT_ID, HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, STONE_BENCH, type StreetPropId } from "./street-props";
 import { buildSalonKiosk } from "./salon-kiosk";
@@ -16,7 +16,7 @@ import { NHA_TRANG_SAN_THUONG_PARTS } from "./nha-trang-san-thuong.generated";
 import { HanoiFlagMapContext } from "./street-flags";
 import { useDispose } from "../hooks/use-dispose";
 import { CITY_PROPS, POLYFORK_BINS, POLYFORK_MOPEDS } from "./city-prop-placements";
-import { planHanoiBenches, type BenchObstacle } from "./hanoi-benches";
+import { planHanoiBenches, setBenchSeats, type BenchObstacle } from "./hanoi-benches";
 import { createInstanceSlots, markInstanceSlot } from "../hooks/use-nearby-instances";
 import type { planSidewalkLife } from "./sidewalk-life";
 
@@ -129,6 +129,8 @@ export function planHanoiProps(surroundings?: BenchSurroundings) {
   for (const { id, position, rotationY } of benches) {
     props[id].push(pose(...position, rotationY));
   }
+  // Lớp phố nằm trong group dời HANOI_OFFSET (city.tsx) nên đổi sang toạ độ thế giới của người chơi
+  setBenchSeats(benches.map(({ position: [x, , z], rotationY }) => ({ x: x + HANOI_OFFSET.x, z: z + HANOI_OFFSET.y, yaw: rotationY })));
   return { ...lots, props };
 }
 

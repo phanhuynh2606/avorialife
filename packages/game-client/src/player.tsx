@@ -5,7 +5,8 @@
 import { garageFoot } from "./garage-shed";
 import { FARM_KENNEL_FOOT } from "./kennel";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BICYCLE_CLIP, FOOT_CLIP, type AvatarClip } from "./avatar/constants";
+import { BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
+import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { Raincoat } from "./raincoat";
 import { VaultHand } from "./avatar/VaultHand";
@@ -34,7 +35,7 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, VehicleMesh, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, VehicleMesh, driverDoorAngle, driverDoorStand, vehicleRiderSeat } from "./vehicles";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
 import {
@@ -48,7 +49,7 @@ import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
 import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
-import { farmPropFeet } from "./farm-props";
+import { FarmClick, farmPropFeet } from "./farm-props";
 import { createEngine, playSfx } from "./audio/sfx";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
@@ -62,6 +63,7 @@ const CITY_SPEED = WORLD_CONFIG.walkSpeed * 0.9;
 // tự quay mặt theo hướng đi. Camera KHÔNG xoay theo nhân vật quay (đó là thứ gây chóng mặt), chỉ tự về sau lưng
 // từ từ khi đi thẳng bằng W một lúc.
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const CAR_CLIP_Y = 0.03;
 
 /** `spawn` [x, z] + `spawnYaw`: chỗ đứng lúc vào cảnh (bỏ trống = giữa sân vườn); `mode` city = ngoài phố. */
 export function PlayerController({
@@ -151,6 +153,10 @@ export function PlayerController({
             setChatBubble(null);
           }, c.durationMs ?? 5000);
         } else if (c.type === "playEmote" && isSelf(c.playerId)) {
+          if (c.code === "sit" && cityRef.current && !ridingRef.current) {
+            const near = nearestBenchSeat(body.current?.position.x ?? NaN, body.current?.position.z ?? NaN);
+            if (near) setBench(near);
+          }
           if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
           setEmote(c.code);
           // Replay even when two consecutive events have the same emote code.
@@ -181,6 +187,13 @@ export function PlayerController({
   );
   // Ngồi bàn Cung Giải Trí: nhân vật vào ghế, khoá đi lại, rời bàn thì đứng lại chỗ cũ
   const seat = useHallSeat(indoor ? selfPlayerId : undefined);
+  // Ghế đá ngoài phố (biểu cảm "Ngồi" khi đứng gần ghế); bấm đi/nhảy/bấm chỗ khác là đứng dậy
+  const [bench, setBench] = useState<BenchSeat | null>(null);
+  const benchRef = useRef(bench);
+  benchRef.current = bench;
+  useEffect(() => {
+    if (!city) setBench(null);
+  }, [city]);
   const seatRef = useRef(seat);
   seatRef.current = seat;
   const standAt = useRef<THREE.Vector3 | null>(null);
@@ -246,8 +259,12 @@ export function PlayerController({
     const e = (engine.current = createEngine(activeVehicle));
     return () => { e.stop(); engine.current = null; };
   }, [city, riding, activeVehicle]);
-  const bicycleMode = mode === "city" && hasBicycle && activeVehicle === "bicycle";
-  const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding);
+  // Xe 2 bánh dùng chung động tác nhấc chân qua yên của xe đạp; ô tô đã tách cửa lái thì mở cửa bước vào, xe khác lên thẳng
+  const carDoor = activeVehicle === "car" ? driverDoorStand(activeCode) : null;
+  const bicycleMode = mode === "city" && hasBicycle && (activeVehicle !== "car" || !!carDoor);
+  const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding, carDoor ?? undefined);
+  const doorAngle = useRef(0);
+  const doorTime = useRef(0);
   const { transition: rideTransition, parked: parkedBicycle } = bicycle;
   const foot = useFootAnimation(mode);
   requestRide.current = (on) => {
@@ -493,7 +510,12 @@ export function PlayerController({
   useFrame(({ camera }, dt) => {
     const px = pos.x,
       pz = pos.z;
-    const sitting = seatRef.current;
+    if (benchRef.current && (held.current.size || target.current || foot.requested.current || pad.current || ridingRef.current)) {
+      benchRef.current = null;
+      setBench(null);
+      foot.requested.current = false;
+    }
+    const sitting = seatRef.current ?? benchRef.current;
     if (sitting) {
       standAt.current ??= pos.clone();
       pos.set(sitting.x, 0, sitting.z);
@@ -507,6 +529,8 @@ export function PlayerController({
     const oldYaw = yaw.current;
     const { transition, brakeKeys, started } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
     if (started) setOneShot(null);
+    doorTime.current = started ? 0 : doorTime.current + dt;
+    doorAngle.current = transition && carDoor ? driverDoorAngle(transition.mount, doorTime.current) : 0;
     const canJump = !ridingRef.current && !transition && !sitting;
     let inAir = !!foot.action && canJump;
     if (foot.action && !canJump) foot.finish(pos, () => false);
@@ -741,9 +765,13 @@ export function PlayerController({
     } else setOneShot(null);
   };
   const act: AvatarClip = rideTransition
-    ? (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
+    ? carDoor
+      ? (rideTransition.mount ? CAR_CLIP.ENTER : CAR_CLIP.EXIT)
+      : (rideTransition.mount ? BICYCLE_CLIP.MOUNT : BICYCLE_CLIP.DISMOUNT)
     : riding || seat
     ? "driving"
+    : bench
+    ? SIT_CLIP
     : foot.clip ?? (moving
       ? running
         ? "run"
@@ -768,7 +796,14 @@ export function PlayerController({
         />
       </mesh>
       {walkingPet && mode === "city" && (
-        <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
+        bridge ? (
+          // Bấm trúng thú cưng mở bảng thú cưng, chặn lan xuống mặt đất nên không bị đi tới chỗ đó
+          <FarmClick bridge={bridge} prop="pets" label={walkingPet.name || "Thú cưng"}>
+            <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
+          </FarmClick>
+        ) : (
+          <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
+        )
       )}
       {bicycleMode && parkedBicycle && !rideTransition && !riding && (
         <group
@@ -782,12 +817,13 @@ export function PlayerController({
       <group ref={body} name="local-player">
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
-          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} night={night} />
+          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} night={night} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
           position-x={seatPose?.x ?? 0}
-          position-y={seatPose?.y ?? 0}
+          // clip ô tô dựng với gốc nhân vật cao hơn gốc xe 3 cm (SEAT_Y trong build-car-transitions.py)
+          position-y={seatPose?.y ?? (rideTransition && carDoor ? CAR_CLIP_Y : 0)}
           position-z={seatPose?.z ?? 0}
           visible={seatPose ? seatPose.visible : true}
         >
@@ -808,7 +844,8 @@ export function PlayerController({
               hide={firstPersonRef}
               steer={steer}
               speed={rideV}
-              vehicle={riding || rideTransition ? activeCode : null}
+              // clip ô tô tự đặt tay lên vô lăng, không kéo IK về tay nắm cũ
+              vehicle={riding || (rideTransition && !carDoor) ? activeCode : null}
               bicycleTransition={!!rideTransition}
             />
           </Suspense>

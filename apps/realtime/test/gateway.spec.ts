@@ -572,6 +572,26 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     });
   });
 
+  it("gói đến dồn do mạng giật dùng quỹ thời gian dư, nhưng không tích dồn để dịch chuyển xa", async () => {
+    const s = client({ token: token("jitter-runner") });
+    const observer = client({ token: token("jitter-observer") });
+    await join(s);
+    await join(observer);
+    await sleep(400);
+    const seen: number[] = [];
+    observer.on(RealtimeEvents.PLAYER_MOVED, (e: PlayerMovedEvent) => seen.push(e.y));
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 0.5);
+    // gói thứ 2 tới gần như cùng lúc: trước đây bị coi là vượt tốc độ và kéo lùi
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 1);
+    await sleep(300);
+    expect(seen).toContain(SPAWN_POINT.y - 1);
+    const fix = once(s, RealtimeEvents.MOVEMENT_CORRECTION);
+    move(s, SPAWN_POINT.x, SPAWN_POINT.y - 3);
+    expect(await fix).toMatchObject({ reason: "speed", y: SPAWN_POINT.y - 1 });
+    s.close();
+    observer.close();
+  });
+
   it("cho chạy bộ ngoài phố nhưng vẫn chặn tốc độ vượt trần chạy và xe đạp giả", async () => {
     const runner = client({ token: token("runner") });
     const observer = client({ token: token("runner-observer") });

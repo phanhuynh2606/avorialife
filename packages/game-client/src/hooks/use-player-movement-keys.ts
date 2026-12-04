@@ -20,6 +20,11 @@ export function usePlayerMovementKeys(
   jumpRequested: RefObject<boolean>,
 ) {
   useEffect(() => {
+    const activationControls = "button, a[href], [role=button]";
+    let pointerControl: Element | null = null;
+    const pointerDown = (e: PointerEvent) => {
+      pointerControl = e.target instanceof Element ? e.target.closest(activationControls) : null;
+    };
     const typing = () => {
       const el = document.activeElement as HTMLElement | null;
       return (
@@ -29,10 +34,13 @@ export function usePlayerMovementKeys(
     };
     const down = (e: KeyboardEvent) => {
       run.current = e.shiftKey;
+      if (e.code === "Tab") pointerControl = null;
       if (e.code === "Space") {
         const focused = document.activeElement;
+        const control = focused?.closest(activationControls);
         if (!e.repeat && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey &&
-            !typing() && !focused?.closest("button, a[href], [role=button], [role=dialog]")) {
+            !typing() && !focused?.closest("[role=dialog]") &&
+            (!control || control === pointerControl)) {
           e.preventDefault();
           jumpRequested.current = true;
         }
@@ -48,6 +56,7 @@ export function usePlayerMovementKeys(
       held.current.delete(e.code);
     };
     const blur = () => {
+      pointerControl = null;
       jumpRequested.current = false;
       run.current = false;
       held.current.clear();
@@ -60,6 +69,7 @@ export function usePlayerMovementKeys(
       target.current = null;
     };
     window.addEventListener("focusin", focus);
+    window.addEventListener("pointerdown", pointerDown, true);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -68,6 +78,7 @@ export function usePlayerMovementKeys(
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       window.removeEventListener("focusin", focus);
+      window.removeEventListener("pointerdown", pointerDown, true);
     };
   }, [held, run, target, walkRoute, jumpRequested]);
 }

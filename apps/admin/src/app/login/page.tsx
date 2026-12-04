@@ -35,24 +35,21 @@ const SECURITY_PILLARS = [
   },
   {
     icon: Layers,
-    title: "Tách biệt tuyệt đối Staging & Production",
-    desc: "Khóa môi trường theo phiên làm việc, xác nhận hai bước cho thao tác ảnh hưởng kinh tế và người chơi.",
+    title: "Xác thực đa yếu tố",
+    desc: "Dùng mã TOTP khi đăng nhập và xác nhận phát hành cấu hình.",
     spanFull: true,
   },
 ] as const;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, environment } = useAdminStore();
+  const { login } = useAdminStore();
   const { theme, toggleTheme } = useAdminTheme();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
-  const [selectedEnv, setSelectedEnv] = useState<"Production" | "Staging">(
-    environment,
-  );
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -73,7 +70,7 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      const success = await login(email.trim(), password, otp, selectedEnv);
+      const success = await login(email.trim(), password, otp);
       if (success) {
         router.push("/dashboard");
       } else {
@@ -83,8 +80,6 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   };
-
-  const isProd = selectedEnv === "Production";
 
   return (
     <div className="min-h-dvh w-full bg-background text-foreground grid lg:grid-cols-12 overflow-x-hidden">
@@ -237,74 +232,6 @@ export default function LoginPage() {
               </Alert>
             )}
 
-            {/* Chọn môi trường trực quan dạng Segmented */}
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Môi trường làm việc
-              </Label>
-              <div
-                role="radiogroup"
-                aria-label="Chọn môi trường làm việc"
-                className="grid grid-cols-2 gap-2.5"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isProd}
-                  onClick={() => setSelectedEnv("Production")}
-                  className={cn(
-                    "flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isProd
-                      ? "border-rose-500/60 bg-rose-500/10 text-foreground shadow-sm"
-                      : "border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-                  )}
-                >
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <span
-                      className={cn(
-                        "h-2 w-2 rounded-full",
-                        isProd
-                          ? "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]"
-                          : "bg-muted-foreground/40",
-                      )}
-                    />
-                    Production
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Trực tiếp người chơi
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={!isProd}
-                  onClick={() => setSelectedEnv("Staging")}
-                  className={cn(
-                    "flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    !isProd
-                      ? "border-amber-500/60 bg-amber-500/10 text-foreground shadow-sm"
-                      : "border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-                  )}
-                >
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <span
-                      className={cn(
-                        "h-2 w-2 rounded-full",
-                        !isProd
-                          ? "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]"
-                          : "bg-muted-foreground/40",
-                      )}
-                    />
-                    Staging
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Môi trường kiểm thử
-                  </span>
-                </button>
-              </div>
-            </div>
-
             {/* Email quản trị */}
             <div className="space-y-1.5">
               <Label htmlFor="email-input" className="text-xs font-medium">
@@ -406,7 +333,7 @@ export default function LoginPage() {
                   Đang xác thực phiên…
                 </>
               ) : (
-                `Đăng nhập vào ${selectedEnv}`
+                "Đăng nhập"
               )}
             </Button>
 

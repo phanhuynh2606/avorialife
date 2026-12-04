@@ -62,6 +62,8 @@ export const PRESENCE_TTL_SECONDS = 60;
 // Gia hạn presence tối đa 1 lần / 20 giây thay vì mỗi gói di chuyển (đỡ tải Redis)
 const PRESENCE_REFRESH_MS = 20_000;
 const BAN_RECONCILE_MS = 5_000;
+// Trần quỹ thời gian di chuyển: đủ nuốt mạng giật ~3 gói, không đủ để tích dồn rồi dịch chuyển xa
+const MOVE_CREDIT_MAX_S = 0.5;
 
 /** Phần ioredis mà gateway cần; test truyền bản giả. */
 export interface PresenceStore {
@@ -126,6 +128,8 @@ interface SocketData {
   look?: RealtimeLook | null;
   marriage?: RealtimeMarriage | null;
   lastMoveAt: number;
+  // Giây chưa dùng của các gói trước (≤ MOVE_CREDIT_MAX_S): gói đến dồn do mạng giật vẫn hợp lệ
+  moveCredit?: number;
   presenceAt: number;
   checkpointAt: number;
   modCheckedAt: number;
@@ -646,7 +650,9 @@ export function createRealtimeServer(
       // Compute against the latest accepted state AFTER async lookups. Each packet only
       // spends actual server time since the last accepted move, never a free 50ms slice.
       const now = Date.now();
-      const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0), 1.5);
+      // Quỹ thời gian: 2 gói đến sát nhau (gửi 150ms/gói nhưng mạng dồn) được dùng phần dư của gói trước,
+      // tính trung bình vẫn không nhanh hơn tốc độ cho phép; trước đây gói dồn bị kéo lùi làm xe khựng
+      const elapsed = Math.min(Math.max((now - d.lastMoveAt) / 1000, 0) + (d.moveCredit ?? 0), 1.5);
       const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
       // Xe đang cắm sạc chưa đi được
       const inside = d.interior?.code;
@@ -691,6 +697,7 @@ export function createRealtimeServer(
       d.pos = target;
       checkEventVisit(d, now);
       d.lastMoveAt = now;
+      d.moveCredit = Math.min(Math.max(elapsed - distance / (speed * 1.1), 0), MOVE_CREDIT_MAX_S);
       d.riding = riding;
       d.vehicleYaw = vehicleYaw;
       jobs?.onMove();

@@ -16,6 +16,11 @@ import {
   HANOI_WALK,
   createHanoiWalk,
   createHanoiMapWalk,
+  frontFrame,
+  groundFloorOutline,
+  hasSimpleFacade,
+  isOpenShop,
+  proceduralBuildings,
   VEHICLES,
   HANOI_VEHICLE_FOOTPRINTS,
   POIS,
@@ -54,7 +59,7 @@ import {
 
 it("leaves a recessed ground-floor entrance open and blocks the actual back wall", () => {
   const building = {
-    id: 30000, front: 0, style: 1, height: 8,
+    id: 30000, front: 0, style: 1, height: 8, fill: true, street: "Phố thử",
     outline: [{ x: 90, y: 380 }, { x: 100, y: 380 }, { x: 100, y: 388 }, { x: 90, y: 388 }, { x: 90, y: 380 }],
   };
   const walk = createHanoiMapWalk({ ...HANOI_MAP, buildings: [building], roads: [], water: [], plots: [] });
@@ -64,6 +69,41 @@ it("leaves a recessed ground-floor entrance open and blocks the actual back wall
   const yaw = Math.PI / 2;
   expect(walk.sweepVehicle({ x: 92, y: 381, yaw }, { x: 98, y: 381, yaw }, car).hit).toBeNull();
   expect(walk.sweepVehicle({ x: 95, y: 381, yaw }, { x: 95, y: 383, yaw }, car).hit).not.toBeNull();
+});
+
+it("blocks the motorbike footprint at street-level walls of rendered Hanoi buildings", () => {
+  const alleyNames = new Set(HANOI_MAP.roads.flatMap(({ kind, name }) =>
+    name && (kind === "ngo" || kind === "ngach") ? [name] : [],
+  ));
+  const missedWalls = proceduralBuildings(HANOI_MAP.buildings).flatMap((house) => {
+    if ((house.minHeight ?? 0) >= 2.5) return [];
+    const wall = isOpenShop(house) && !hasSimpleFacade(house, alleyNames)
+      ? groundFloorOutline(house) : house.outline;
+    const missed = [wall, ...(house.holes ?? [])].some((ring) =>
+      ring.slice(1).some((b, index) => {
+        const a = ring[index]!;
+        const pose = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, yaw: 0 };
+        return !HANOI_WALK.sweepVehicle(pose, pose, HANOI_VEHICLE_FOOTPRINTS.motorbike).hit;
+      }),
+    );
+    return missed ? [house.id] : [];
+  });
+  expect(missedWalls).toEqual([]);
+});
+
+it("stops a motorbike at the original frontage of the flower shop", () => {
+  const flowerShop = HANOI_MAP.buildings.find(({ id }) => id === 1015)!;
+  const walk = createHanoiMapWalk({ ...HANOI_MAP, buildings: [flowerShop] });
+  const { a, b, nx, ny } = frontFrame(flowerShop);
+  const at = (out: number) => ({
+    x: (a.x + b.x) / 2 + nx * out,
+    y: (a.y + b.y) / 2 + ny * out,
+    yaw: Math.atan2(-nx, -ny),
+  });
+  const footprint = HANOI_VEHICLE_FOOTPRINTS.motorbike;
+  const stop = walk.sweepVehicle(at(1.5), at(-1.2), footprint);
+  expect(stop.hit).not.toBeNull();
+  expect(stop.pose.x * nx + stop.pose.y * ny).toBeGreaterThan(at(0).x * nx + at(0).y * ny);
 });
 import snapshot from "../../../apps/web/public/maps/hanoi-preview.json";
 

@@ -36,6 +36,8 @@ export function formatWalkBikeEta(meters: number, level: number) {
 }
 
 const MINI_ASPECT = 226 / 132;
+const MINI_COLLAPSED_KEY = "avoria.city.minimap.collapsed";
+const MINI_COMPACT_QUERY = "(width < 900px), (height < 700px)";
 /** Bản đồ thế giới dọc, khung ngang: zoom để "Toàn khu" lấp đủ bề ngang (rồi bám theo tâm) thay vì để trống 2 bên. */
 export const fitWidthZoom = (aspect: number) => Math.max(MAP_W, MAP_H * aspect) / MAP_W;
 const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
@@ -117,7 +119,33 @@ export function CityPoiNav({
   marks?: Record<string, string>;
   shipperTarget?: string | null;
 }) {
-  const [miniCollapsed, setMiniCollapsed] = useState(false);
+  const [miniPreference, setMiniPreference] = useState<boolean | null>(null);
+  const [miniCompact, setMiniCompact] = useState(true);
+  const miniCollapsed = miniPreference ?? miniCompact;
+
+  useEffect(() => {
+    const compact = window.matchMedia(MINI_COMPACT_QUERY);
+    const sync = () => setMiniCompact(compact.matches);
+    sync();
+    compact.addEventListener("change", sync);
+    try {
+      const saved = localStorage.getItem(MINI_COLLAPSED_KEY);
+      if (saved === "true" || saved === "false") setMiniPreference(saved === "true");
+    } catch {
+      // Vẫn dùng được minimap khi trình duyệt chặn lưu tùy chọn.
+    }
+    return () => compact.removeEventListener("change", sync);
+  }, []);
+
+  const toggleMinimap = () => {
+    const collapsed = !miniCollapsed;
+    setMiniPreference(collapsed);
+    try {
+      localStorage.setItem(MINI_COLLAPSED_KEY, String(collapsed));
+    } catch {
+      // Giữ lựa chọn trong phiên hiện tại.
+    }
+  };
   const [miniMode, setMiniMode] = useState<MapMode>("near");
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const [drawerOpen, setDrawerOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
@@ -358,7 +386,8 @@ export function CityPoiNav({
               <button
                 type="button"
                 className="cm-mini-ic"
-                onClick={() => setMiniCollapsed((c) => !c)}
+                onClick={toggleMinimap}
+                aria-expanded={!miniCollapsed}
                 title={miniCollapsed ? "Mở bản đồ nhỏ" : "Thu gọn bản đồ nhỏ"}
                 aria-label={
                   miniCollapsed ? "Mở bản đồ nhỏ" : "Thu gọn bản đồ nhỏ"

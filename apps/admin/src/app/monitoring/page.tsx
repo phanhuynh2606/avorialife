@@ -54,14 +54,14 @@ const SERVICES = [
 ];
 
 export default function MonitoringPage() {
-  const { environment, user } = useAdminStore();
+  const { user } = useAdminStore();
   const [timeRange, setTimeRange] = React.useState<"1h" | "24h" | "7d">("1h");
 
   return (
     <AdminShell>
       <div className="space-y-6">
         <PageHeader
-          title={`Giám sát hệ thống (${environment})`}
+          title="Giám sát hệ thống (Production)"
           description="Trạng thái hạ tầng, tiến trình nền và kết nối thời gian thực theo ADR-001."
         >
           <Tabs

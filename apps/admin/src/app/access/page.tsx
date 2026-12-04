@@ -3,10 +3,15 @@
 import React, { useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
+import {
+  formatHumanValue,
+  formatPathLabel,
+} from "../../constants/config-meta";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   INITIAL_ROLES_INFO,
   INITIAL_ROLE_MATRIX,
+  type AuditLogEntry,
 } from "../../lib/admin-mock-data";
 import {
   Button,
@@ -38,18 +43,15 @@ export default function AccessAndAuditPage() {
     auditLogs[0]?.id || "",
   );
   const [actionFilter, setActionFilter] = useState("all");
-  const [scopeFilter, setScopeFilter] = useState("all");
 
-  const filteredLogs = auditLogs.filter((log) => {
-    const matchAction =
+  const filteredLogs = auditLogs.filter(
+    (log) =>
       actionFilter === "all" ||
       (actionFilter === "CONFIG" && log.action.startsWith("CONFIG_")) ||
       (actionFilter === "ADMIN_ADJUST" && log.action === "ADMIN_ADJUST") ||
       (actionFilter === "PLAYER" && log.action.startsWith("PLAYER_")) ||
-      (actionFilter === "SESSION" && log.action.startsWith("SESSION_"));
-    const matchScope = scopeFilter === "all" || log.scope === scopeFilter;
-    return matchAction && matchScope;
-  });
+      (actionFilter === "SESSION" && log.action.startsWith("SESSION_")),
+  );
 
   const selectedLog =
     auditLogs.find((l) => l.id === selectedLogId) || auditLogs[0];
@@ -186,17 +188,6 @@ export default function AccessAndAuditPage() {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-
-                <Select value={scopeFilter} onValueChange={setScopeFilter}>
-                  <SelectTrigger className="h-9 w-[150px] text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Mọi môi trường</SelectItem>
-                    <SelectItem value="Production">Production</SelectItem>
-                    <SelectItem value="Staging">Staging</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
             </CardHeader>
 
@@ -321,13 +312,11 @@ export default function AccessAndAuditPage() {
                     </span>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Trước → Sau (Diff)
+                      Thay đổi (Trước → Sau)
                     </div>
-                    <pre className="rounded-xl border border-white/10 bg-[#090F0D] p-3.5 font-mono text-xs leading-relaxed text-emerald-100/90 whitespace-pre-wrap overflow-x-auto">
-                      {selectedLog.diff}
-                    </pre>
+                    <AuditDiffView log={selectedLog} />
                   </div>
                 </CardContent>
               </Card>
@@ -412,5 +401,103 @@ export default function AccessAndAuditPage() {
         </div>
       </div>
     </AdminShell>
+  );
+}
+
+interface DiffRow {
+  path: string;
+  before: unknown;
+  after: unknown;
+}
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function collectDiffRows(
+  before: unknown,
+  after: unknown,
+  prefix = "",
+  out: DiffRow[] = [],
+): DiffRow[] {
+  if (isObj(before) && isObj(after) && Array.isArray(before) === Array.isArray(after)) {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+    for (const k of keys) {
+      const nextPrefix = prefix ? `${prefix}.${k}` : k;
+      collectDiffRows(
+        (before as Record<string, unknown>)[k],
+        (after as Record<string, unknown>)[k],
+        nextPrefix,
+        out,
+      );
+    }
+    return out;
+  }
+  if (isObj(before) && after === undefined) {
+    for (const [k, v] of Object.entries(before)) {
+      collectDiffRows(v, undefined, prefix ? `${prefix}.${k}` : k, out);
+    }
+    return out;
+  }
+  if (before === undefined && isObj(after)) {
+    for (const [k, v] of Object.entries(after)) {
+      collectDiffRows(undefined, v, prefix ? `${prefix}.${k}` : k, out);
+    }
+    return out;
+  }
+  if (before !== after) {
+    out.push({ path: prefix || "(gốc)", before, after });
+  }
+  return out;
+}
+
+function AuditDiffView({ log }: { log: AuditLogEntry }) {
+  const hasStructured =
+    log.beforeData !== undefined || log.afterData !== undefined;
+
+  if (!hasStructured) {
+    return (
+      <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 text-xs leading-relaxed text-foreground">
+        {log.diff || "Không có chi tiết thay đổi."}
+      </div>
+    );
+  }
+
+  const rows = collectDiffRows(log.beforeData, log.afterData);
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 text-xs text-muted-foreground">
+        Không có trường thay đổi.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-border overflow-hidden">
+      <div className="max-h-72 overflow-y-auto divide-y divide-border/70">
+        {rows.map((row) => (
+          <div key={row.path} className="bg-muted/20 px-3.5 py-2.5 text-xs space-y-1">
+            <div className="font-semibold text-foreground">
+              {formatPathLabel(row.path)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              {row.before !== undefined && (
+                <span className="rounded bg-rose-500/10 px-1.5 py-0.5 text-rose-600 dark:text-rose-400 line-through">
+                  {formatHumanValue(row.before)}
+                </span>
+              )}
+              {row.before !== undefined && row.after !== undefined && (
+                <span>→</span>
+              )}
+              {row.after !== undefined && (
+                <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                  {formatHumanValue(row.after)}
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

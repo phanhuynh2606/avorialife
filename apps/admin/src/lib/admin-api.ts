@@ -3,6 +3,7 @@ import {
   ADMIN_ANALYTICS_OVERVIEW,
   type AdminAnalyticsOverview,
 } from "@avoria/contracts";
+import { formatHumanValue } from "../constants/config-meta";
 import type {
   AdminUser,
   AuditLogEntry,
@@ -181,12 +182,18 @@ export function toAudit(l: {
     scope: "Production",
     ip: "—",
     reason: l.reason ?? "",
+    beforeData: l.before,
+    afterData: l.after,
     diff: [
-      l.before && `trước: ${JSON.stringify(l.before)}`,
-      l.after && `sau: ${JSON.stringify(l.after)}`,
+      l.before !== undefined && l.before !== null
+        ? `Trước: ${formatHumanValue(l.before)}`
+        : "",
+      l.after !== undefined && l.after !== null
+        ? `Sau: ${formatHumanValue(l.after)}`
+        : "",
     ]
       .filter(Boolean)
-      .join("\n"),
+      .join(" · "),
   };
 }
 

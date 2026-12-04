@@ -30,6 +30,8 @@ const MODELS: Record<
     openSeat?: readonly [number, number, number];
     /** Vô-lăng ô tô mui trần [tâm x, bán kính r, y, z] để IK 2 tay nắm đúng vành vô-lăng. */
     wheelGrip?: readonly [number, number, number, number];
+    /** Ô tô đã tách node `door_driver` và có clip car_enter/car_exit: chỗ đứng cạnh cửa lái [x, z] theo toạ độ xe. */
+    driverDoor?: { stand: readonly [number, number] };
   }
 > = {
   motorbike: {
@@ -47,7 +49,8 @@ const MODELS: Record<
   scooter_ev: { url: "/models/vehicles/scooter_ev.glb", wheelRadius: 0.268, steerAxis: [0, 0.915, -0.403] },
   supercar_ev: { url: "/models/vehicles/supercar_ev.glb", wheelRadius: 0.35 },
   adventure: { url: "/models/vehicles/adventure.glb", wheelRadius: 0.32 },
-  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31 },
+  // cửa lái tách bằng scripts/split-hatchback-driver-door.py, clip dựng theo xe này (scripts/build-car-transitions.py)
+  car: { url: "/models/vehicles/car_hatchback.glb", wheelRadius: 0.31, driverDoor: { stand: [1.32, -0.64] } },
   jeep: { url: "/models/vehicles/jeep.glb", wheelRadius: 0.46 },
   muscle: { url: "/models/vehicles/muscle.glb", wheelRadius: 0.33 },
   sedan_ev: { url: "/models/vehicles/sedan_ev.glb", wheelRadius: 0.35 },
@@ -75,6 +78,19 @@ export function vehicleRiderSeat(code: VehicleCode) {
   const kind = vehicleKindOf(code);
   const r = VEHICLE_RIDER[kind];
   return { x: 0, y: r.y, z: r.z, visible: kind !== "car" };
+}
+
+/** Chỗ đứng cạnh cửa lái khi lên/xuống ô tô; null = xe chưa tách cửa, lên xe ngay. */
+export const driverDoorStand = (code: VehicleCode) => MODELS[code]?.driverDoor?.stand ?? null;
+
+// Nhịp cửa (giây) khớp đường DOOR trong build-car-transitions.py: [bắt đầu mở, mở hết, bắt đầu đóng, đóng hẳn]
+const DOOR_OPEN = THREE.MathUtils.degToRad(-57);
+const DOOR_TIMES = { enter: [0.233, 0.567, 1.367, 1.7], exit: [0.1, 0.433, 1.233, 1.567] } as const;
+/** Góc cửa lái (rad, quanh Y) ở giây thứ t của clip car_enter / car_exit. */
+export function driverDoorAngle(enter: boolean, t: number) {
+  const [a, b, c, d] = DOOR_TIMES[enter ? "enter" : "exit"];
+  const { smoothstep } = THREE.MathUtils;
+  return DOOR_OPEN * smoothstep(t, a, b) * (1 - smoothstep(t, c, d));
 }
 
 // Đánh lái tối đa ~29°, giảm dần khi chạy nhanh (xe chạy nhanh chỉ cần lái nhẹ)
@@ -148,12 +164,14 @@ function GlbVehicle({
   kind,
   speedRef,
   steerRef,
+  doorRef,
   showroom,
   night,
 }: {
   kind: VehicleCode;
   speedRef: React.MutableRefObject<number>;
   steerRef?: React.MutableRefObject<number>;
+  doorRef?: React.MutableRefObject<number>;
   showroom: boolean;
   night: number;
 }) {
@@ -161,7 +179,7 @@ function GlbVehicle({
   const { scene } = useGLTF(def.url);
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
-  const { root, wheels, frontSteeringPivots, steer, crank, pedals, finishes, shadow, headlight } = useMemo(() => {
+  const { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow, headlight } = useMemo(() => {
     const root = scene.clone(true);
     const wheels: THREE.Object3D[] = [];
     const frontSteeringPivots: THREE.Object3D[] = [];
@@ -208,13 +226,14 @@ function GlbVehicle({
       }
     });
     const crank = root.getObjectByName("crank") ?? null;
+    const door = root.getObjectByName("door_driver") ?? null;
     const pedals = ["pedal_l", "pedal_r"]
       .map((n) => root.getObjectByName(n))
       .filter((p): p is THREE.Object3D => !!p);
     // vài mẫu (Jeep) gốc toạ độ cao hơn đáy bánh: kéo đáy xe về y = 0 để bánh không lún xuống mặt đường/bục
     root.position.y -= new THREE.Box3().setFromObject(root).min.y;
     const bounds = new THREE.Box3().setFromObject(root);
-    return { root, wheels, frontSteeringPivots, steer, crank, pedals, finishes, shadow: showroom ? displayShadow(wheels) : null, headlight: [0, bounds.max.y * 0.68, bounds.max.z + 0.04] as const };
+    return { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow: showroom ? displayShadow(wheels) : null, headlight: [0, bounds.max.y * 0.68, bounds.max.z + 0.04] as const };
   }, [scene, showroom]);
   useDispose(finishes, (mats) => mats.forEach((material) => material.dispose()));
   useDispose(shadow, (texture) => texture?.dispose());
@@ -232,6 +251,7 @@ function GlbVehicle({
     const ang = steerAngle(steerRef?.current ?? 0, v);
     if (steer && def.steerAxis) steer.quaternion.setFromAxisAngle(axis, ang);
     else for (const w of frontSteeringPivots) w.rotation.y = ang;
+    if (door) door.rotation.y = doorRef?.current ?? 0;
   });
   return (
     <group>
@@ -269,9 +289,12 @@ export const VehicleMesh = memo(function VehicleMesh({
   speed = 0,
   speedRef: liveSpeed,
   steerRef,
+  doorRef,
   showroom = false,
   night = 0,
 }: {
+  /** Góc cửa lái (rad) mỗi frame, cho xe có node `door_driver`. */
+  doorRef?: React.MutableRefObject<number>;
   /** Mã mẫu xe (VEHICLES). */
   kind: VehicleCode;
   speed?: number;
@@ -288,7 +311,7 @@ export const VehicleMesh = memo(function VehicleMesh({
   const speedRef = liveSpeed ?? own;
   return Object.hasOwn(MODELS, kind) ? (
     <Suspense fallback={null}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} showroom={showroom} night={night} />
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} showroom={showroom} night={night} />
     </Suspense>
   ) : null;
 });

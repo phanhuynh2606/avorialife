@@ -1,8 +1,5 @@
 // Hằng số toàn cục và ánh xạ trạng thái cho Avoria Admin
 
-export const ADMIN_ENVIRONMENTS = ["Production", "Staging"] as const;
-export type AdminEnvironment = (typeof ADMIN_ENVIRONMENTS)[number];
-
 export const STATUS_COLORS = {
   active: { bg: "#E5F1EA", fg: "#14502F", label: "Hoạt động" },
   muted: { bg: "#FEF3C7", fg: "#B45309", label: "Đang cấm chat" },

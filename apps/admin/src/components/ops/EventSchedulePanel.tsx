@@ -7,7 +7,7 @@ import {
 } from "@avoria/contracts";
 import { useOpsList } from "../../hooks/use-ops-list";
 import { adminApi } from "../../lib/admin-api";
-import { Button, Input, Textarea } from "../ui";
+import { Button, Input, Switch } from "../ui";
 import {
   DateField,
   Field,
@@ -38,10 +38,127 @@ const STATUS_LABELS: Record<OpsEvent["status"], string> = {
   CLOSED: "Đã đóng",
 };
 
+interface OverrideFormState {
+  enabled: boolean;
+  name: string;
+  minimumLevel: string;
+  goalName: string;
+  goalMetricCode: string;
+  goalMaxPerDay: string;
+  goalMinContribution: string;
+  milestone3TitleCode: string;
+  milestone3TitleName: string;
+}
+
+function readOverrideState(raw: Record<string, unknown> | null): OverrideFormState {
+  if (!raw) {
+    return {
+      enabled: false,
+      name: "",
+      minimumLevel: "",
+      goalName: "",
+      goalMetricCode: "",
+      goalMaxPerDay: "",
+      goalMinContribution: "",
+      milestone3TitleCode: "",
+      milestone3TitleName: "",
+    };
+  }
+  const goal = (raw.communityGoal ?? {}) as Record<string, unknown>;
+  const milestones = Array.isArray(goal.milestones)
+    ? (goal.milestones as Record<string, unknown>[])
+    : [];
+  const lastReward = (milestones[2]?.reward ?? {}) as Record<string, unknown>;
+  return {
+    enabled: true,
+    name: typeof raw.name === "string" ? raw.name : "",
+    minimumLevel:
+      typeof raw.minimumLevel === "number" ? String(raw.minimumLevel) : "",
+    goalName: typeof goal.name === "string" ? goal.name : "",
+    goalMetricCode: typeof goal.metricCode === "string" ? goal.metricCode : "",
+    goalMaxPerDay:
+      typeof goal.maxPerDay === "number" ? String(goal.maxPerDay) : "",
+    goalMinContribution:
+      typeof goal.minContribution === "number"
+        ? String(goal.minContribution)
+        : "",
+    milestone3TitleCode:
+      lastReward.kind === "title" && typeof lastReward.code === "string"
+        ? lastReward.code
+        : "",
+    milestone3TitleName:
+      lastReward.kind === "title" && typeof lastReward.name === "string"
+        ? lastReward.name
+        : "",
+  };
+}
+
+function buildConfigOverride(
+  state: OverrideFormState,
+  existing: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!state.enabled) return null;
+  const next: Record<string, unknown> = existing ? { ...existing } : {};
+
+  if (state.name.trim()) next.name = state.name.trim();
+  else delete next.name;
+
+  const minLv = Number(state.minimumLevel);
+  if (state.minimumLevel.trim() && Number.isInteger(minLv) && minLv > 0) {
+    next.minimumLevel = minLv;
+  } else {
+    delete next.minimumLevel;
+  }
+
+  const prevGoal = (next.communityGoal ?? null) as Record<string, unknown> | null;
+  if (
+    prevGoal ||
+    state.goalName.trim() ||
+    state.goalMetricCode.trim() ||
+    state.goalMaxPerDay.trim() ||
+    state.milestone3TitleCode.trim()
+  ) {
+    const goal: Record<string, unknown> = prevGoal ? { ...prevGoal } : {};
+    if (state.goalName.trim()) goal.name = state.goalName.trim();
+    if (state.goalMetricCode.trim()) {
+      goal.metricCode = state.goalMetricCode.trim();
+    }
+    const maxDay = Number(state.goalMaxPerDay);
+    if (state.goalMaxPerDay.trim() && maxDay > 0) goal.maxPerDay = maxDay;
+    const minContrib = Number(state.goalMinContribution);
+    if (state.goalMinContribution.trim() && minContrib > 0) {
+      goal.minContribution = minContrib;
+    }
+    if (
+      Array.isArray(goal.milestones) &&
+      goal.milestones.length === 3 &&
+      state.milestone3TitleCode.trim() &&
+      state.milestone3TitleName.trim()
+    ) {
+      const m = [...(goal.milestones as Record<string, unknown>[])];
+      m[2] = {
+        ...m[2],
+        reward: {
+          kind: "title",
+          code: state.milestone3TitleCode.trim(),
+          name: state.milestone3TitleName.trim(),
+        },
+      };
+      goal.milestones = m;
+    }
+    if (Object.keys(goal).length > 0) next.communityGoal = goal;
+  }
+
+  return Object.keys(next).length > 0 ? next : null;
+}
+
 export function EventSchedulePanel() {
   const state = useOpsList<OpsEvent>(ADMIN_OPS.EVENTS);
   const [selected, setSelected] = useState<OpsEvent | null>(null);
   const [version, setVersion] = useState(0);
+  const [overrideState, setOverrideState] = useState<OverrideFormState>(() =>
+    readOverrideState(null),
+  );
   const locked =
     selected?.status === OPS_EVENT_STATUS.LIVE ||
     selected?.status === OPS_EVENT_STATUS.ENDED;
@@ -49,6 +166,7 @@ export function EventSchedulePanel() {
 
   function edit(row: OpsEvent | null) {
     setSelected(row);
+    setOverrideState(readOverrideState(row?.configOverride ?? null));
     setVersion((value) => value + 1);
   }
 
@@ -87,8 +205,9 @@ export function EventSchedulePanel() {
         communityGoalTargets: ["target1", "target2", "target3"].map((key) =>
           Number(field(form, key)),
         ),
-        configOverride: JSON.parse(
-          field(form, "configOverride").trim() || "null",
+        configOverride: buildConfigOverride(
+          overrideState,
+          selected?.configOverride ?? null,
         ),
       });
       return adminApi(path, { method: selected ? "PATCH" : "POST", body });
@@ -183,17 +302,107 @@ export function EventSchedulePanel() {
                 </Field>
               ))}
             </div>
-            <Field label="Config override (JSON, tùy chọn)">
-              <Textarea
-                className="font-mono"
-                name="configOverride"
-                defaultValue={
-                  selected?.configOverride
-                    ? JSON.stringify(selected.configOverride, null, 2)
-                    : ""
-                }
-              />
-            </Field>
+
+            <div className="rounded-xl border border-border bg-muted/25 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-foreground">
+                    Ghi đè thông số sự kiện (tùy chọn)
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Để tắt nếu dùng nguyên cấu hình mặc định của mã sự kiện.
+                  </p>
+                </div>
+                <Switch
+                  checked={overrideState.enabled}
+                  aria-label="Bật ghi đè cấu hình sự kiện"
+                  onCheckedChange={(checked) =>
+                    setOverrideState((prev) => ({ ...prev, enabled: checked }))
+                  }
+                />
+              </div>
+
+              {overrideState.enabled && (
+                <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-border/70">
+                  <Field label="Tên sự kiện hiển thị">
+                    <Input
+                      value={overrideState.name}
+                      placeholder="Để trống để giữ tên mặc định"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          name: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Cấp độ tối thiểu">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={overrideState.minimumLevel}
+                      placeholder="Ví dụ: 3"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          minimumLevel: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Tên mục tiêu cộng đồng">
+                    <Input
+                      value={overrideState.goalName}
+                      placeholder="Tùy chọn"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          goalName: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Giới hạn đóng góp / ngày">
+                    <Input
+                      type="number"
+                      min={1}
+                      value={overrideState.goalMaxPerDay}
+                      placeholder="Tùy chọn"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          goalMaxPerDay: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Mã danh hiệu mốc 3 (nếu ghi đè)">
+                    <Input
+                      value={overrideState.milestone3TitleCode}
+                      placeholder="Ví dụ: mua_he_ruc_ro"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          milestone3TitleCode: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Tên danh hiệu mốc 3 (nếu ghi đè)">
+                    <Input
+                      value={overrideState.milestone3TitleName}
+                      placeholder="Ví dụ: Cư Dân Mùa Hạ"
+                      onChange={(e) =>
+                        setOverrideState((prev) => ({
+                          ...prev,
+                          milestone3TitleName: e.target.value,
+                        }))
+                      }
+                    />
+                  </Field>
+                </div>
+              )}
+            </div>
           </>
         )}
         <ReasonField />

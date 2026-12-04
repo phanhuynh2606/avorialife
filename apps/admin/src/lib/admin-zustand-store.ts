@@ -40,7 +40,6 @@ import {
 export interface AdminState {
   user: AdminUser | null;
   isAuthenticated: boolean;
-  environment: "Production" | "Staging";
   players: PlayerData[];
   ledger: LedgerEntry[];
   auditLogs: AuditLogEntry[];
@@ -59,14 +58,8 @@ export interface AdminState {
   notification: { message: string; type: "success" | "error" | "info" } | null;
 
   // Actions
-  setEnvironment: (env: "Production" | "Staging") => void;
   setActiveDomain: (domain: ConfigDomain) => void;
-  login: (
-    email: string,
-    pw: string,
-    otp: string,
-    env: "Production" | "Staging",
-  ) => Promise<boolean>;
+  login: (email: string, pw: string, otp: string) => Promise<boolean>;
   /** Tải dữ liệu thật sau đăng nhập: người chơi, audit, giftcode, config. */
   loadAll: () => Promise<void>;
   loadLedger: (playerId: string) => Promise<void>;
@@ -99,11 +92,11 @@ export interface AdminState {
   updateInventoryConfig: (patch: Partial<InventoryDomainConfig>) => void;
   updateEnergyConfig: (patch: Partial<EnergyDomainConfig>) => void;
   updateCareConfig: (patch: Partial<CareDomainConfig>) => void;
+  updateHomeConfig: (patch: Partial<HomeDomainConfig>) => void;
   publishDomainConfig: (
     domain: ConfigDomain,
-    scope: string,
     reason: string,
-    totpCode?: string,
+    totpCode: string,
   ) => Promise<AdminPublishResponse | null>;
   rollbackDomainConfig: (
     domain: ConfigDomain,
@@ -153,7 +146,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   isAuthenticated: false,
   rawConfig: {},
   pendingAdjustToken: null,
-  environment: "Production",
   players: [],
   ledger: [],
   auditLogs: [],
@@ -182,9 +174,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   clearNotification: () => set({ notification: null }),
 
-  setEnvironment: (env) => set({ environment: env }),
-
-  login: async (email, pw, otp, env) => {
+  login: async (email, pw, otp) => {
     try {
       const res = await adminApi<{
         accessToken: string;
@@ -192,7 +182,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       }>("auth/login", { body: { email, password: pw, totp: otp } });
       adminToken.set(res.accessToken);
       set({
-        environment: env,
         isAuthenticated: true,
         user: toAdminUser(res.admin),
       });
@@ -402,13 +391,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }));
   },
 
-  updateCareConfig: (patch) => {
+  updateCareConfig: (patch: Partial<CareDomainConfig>) => {
     set((state) => ({
       careConfig: { ...state.careConfig, ...patch },
     }));
   },
 
-  // ponytail: "phạm vi" (Staging/Canary) chưa có ở server; publish luôn áp cho hành động mới trên môi trường đang chạy
+  updateHomeConfig: (patch) => {
+    set((state) => ({
+      homeConfig: { ...state.homeConfig, ...patch },
+    }));
+  },
+
   validateDomainConfig: async (domain) =>
     adminApi<{ changes: { path: string; from: unknown; to: unknown }[] }>(
       `config/${domain}/validate`,
@@ -417,13 +411,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       },
     ),
 
-  publishDomainConfig: async (domain, _scope, reason, totpCode) => {
+  publishDomainConfig: async (domain, reason, totpCode) => {
     const payload = draftPayload(get(), domain);
     try {
       const res = AdminPublishResponseSchema.parse(await adminApi(
         `config/${domain}/publish`,
         {
-          body: { payload, totp: totpCode ?? "", reason },
+          body: { payload, totp: totpCode, reason },
         },
       ));
       await get().loadAll();
@@ -505,7 +499,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   updateShopOfferPrice: (shopKey, offerId, newPrice) => {
-    const { shops, auditLogs, user, environment } = get();
+    const { shops, auditLogs, user } = get();
     const shop = shops[shopKey];
     if (!shop) return;
     const oldOffer = shop.offers.find((o) => o.id === offerId);
@@ -520,7 +514,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       module: "SHOP_CONFIG",
       action: "OFFER_PRICE_UPDATE",
       target: `${shop.name} → ${oldOffer?.name}`,
-      scope: environment,
+      scope: "Production",
       ip: "14.241.12.89",
       reason: "Cập nhật giá niêm yết vật phẩm trong shop",
       diff: `priceXu: ${oldOffer?.priceXu} → ${newPrice}`,
@@ -539,7 +533,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   broadcastAnnouncement: (target, message) => {
-    const { auditLogs, user, environment } = get();
+    const { auditLogs, user } = get();
     const log: AuditLogEntry = {
       id: `aud-${Date.now()}`,
       time: "Vừa xong",
@@ -548,7 +542,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       module: "WORLD_BROADCAST",
       action: "SERVER_ANNOUNCEMENT",
       target,
-      scope: environment,
+      scope: "Production",
       ip: "14.241.12.89",
       reason: "Phát thanh thông báo toàn server",
       diff: message,

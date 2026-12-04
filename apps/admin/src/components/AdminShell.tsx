@@ -252,16 +252,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useAdminTheme();
-  const {
-    user,
-    logout,
-    environment,
-    setEnvironment,
-    notification,
-    isAuthenticated,
-    loadAll,
-    auditLogs,
-  } = useAdminStore();
+  const { user, logout, notification, isAuthenticated, loadAll, auditLogs } =
+    useAdminStore();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -312,8 +304,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   // Chưa xác nhận đăng nhập: không vẽ trang (tránh lóe dashboard rồi mới chuyển sang /login)
   if (!isAuthenticated) return <Loading fullScreen />;
-
-  const isProd = environment === "Production";
 
   return (
     <div className="flex min-h-dvh w-full bg-background text-foreground">
@@ -414,52 +404,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </form>
           </div>
 
-          {/* Right: Environment Switcher + Theme Toggle + Audit Bell + User */}
+          {/* Theme Toggle + Audit Bell + User */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Segmented Environment Toggle */}
-            <div
-              role="group"
-              aria-label="Môi trường vận hành"
-              className="hidden sm:inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setEnvironment("Production")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
-                  isProd
-                    ? "bg-rose-500/15 text-rose-500 border border-rose-500/30 shadow-sm"
-                    : "text-muted-foreground hover:text-foreground border border-transparent",
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    isProd ? "bg-rose-500" : "bg-muted-foreground/40",
-                  )}
-                />
-                Production
-              </button>
-              <button
-                type="button"
-                onClick={() => setEnvironment("Staging")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer",
-                  !isProd
-                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm"
-                    : "text-muted-foreground hover:text-foreground border border-transparent",
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    !isProd ? "bg-amber-500" : "bg-muted-foreground/40",
-                  )}
-                />
-                Staging
-              </button>
-            </div>
-
             {/* Theme Toggle */}
             <Button
               type="button"
@@ -558,7 +504,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Content Body */}
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-7">
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 sm:px-6 lg:px-8 py-6 lg:py-7">
           {children}
         </main>
       </div>

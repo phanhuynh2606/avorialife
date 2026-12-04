@@ -149,16 +149,16 @@ export default function PlayersPage() {
 
   return (
     <AdminShell>
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col gap-6">
         <PageHeader
           title="Người chơi"
           description="Tra cứu hồ sơ tài khoản, tiến trình nông trại, ví tiền và lịch sử sổ cái. 1 Account : 1 Player : 1 Character (ADR-004 & ADR-005)."
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid flex-1 grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Cột trái: Bộ lọc & Danh sách người chơi */}
-          <Card className="lg:col-span-4 overflow-hidden">
-            <div className="p-4 border-b border-border space-y-2.5 bg-muted/20">
+          <Card className="lg:col-span-4 flex flex-col overflow-hidden lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100dvh-7.5rem)]">
+            <div className="p-4 shrink-0 border-b border-border space-y-2.5 bg-muted/20">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -184,7 +184,7 @@ export default function PlayersPage() {
               </Select>
             </div>
 
-            <ul className="divide-y divide-border/70 max-h-[600px] overflow-y-auto">
+            <ul className="flex-1 divide-y divide-border/70 overflow-y-auto">
               {filteredPlayers.length === 0 ? (
                 <li className="p-8 text-center text-sm text-muted-foreground">
                   Không tìm thấy người chơi phù hợp.
@@ -231,7 +231,7 @@ export default function PlayersPage() {
 
           {/* Cột phải: Chi tiết người chơi & Tabs */}
           {selectedPlayer && (
-            <Card className="lg:col-span-8 overflow-hidden">
+            <Card className="lg:col-span-8 flex flex-col overflow-hidden">
               {/* Header chi tiết */}
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:p-6">
                 <div className="flex items-center gap-4 min-w-0">

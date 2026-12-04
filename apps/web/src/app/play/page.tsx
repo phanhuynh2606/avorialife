@@ -124,6 +124,9 @@ export default function PlayPage() {
   }, [setVisit]);
 
   const level = profile?.level;
+  // bridge.onEvent đăng ký 1 lần: đọc hồ sơ qua ref, kẻo cấp/NPC nhắc theo bản lúc mới vào game
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   const refreshAll = useCallback(async () => {
     const bag = loadPlayBag();
@@ -291,7 +294,7 @@ export default function PlayPage() {
       closeModals();
       // POI có NPC đứng: báo server "đã nói chuyện" (nhiệm vụ S13/S20); server tự kiểm khoảng cách và giờ đứng
       const poiNpc = NPCS.find((n) => n.schedule.some((s) => s.poi === event.code));
-      const nudge = poiNpc && needLine(poiNpc.name, profile);
+      const nudge = poiNpc && needLine(poiNpc.name, profileRef.current ?? {});
       if (nudge) setToast(nudge);
       if (poiNpc)
         void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
@@ -316,7 +319,11 @@ export default function PlayPage() {
       }
       if (services.length || jobAt(event.code)) { setCityPoi(event.code); return; }
       const poi = POIS.find((p) => p.code === event.code);
-      if (poi) setToast(`${poi.name} — sắp mở (cần Lv ${poi.minLevel})`);
+      // Đủ cấp mà vẫn tới đây nghĩa là điểm chưa có dịch vụ: đừng nhắc "cần Lv" gây hiểu nhầm
+      if (poi)
+        setToast((profileRef.current?.level ?? 1) < poi.minLevel
+          ? `${poi.name} mở ở Lv ${poi.minLevel}`
+          : `${poi.name} đang chuẩn bị, sắp mở cửa`);
       return;
     }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
@@ -365,7 +372,7 @@ export default function PlayPage() {
       setInventory(false); setGiftOpen(false); setQuestOpen(false);
       setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setBarnOpen(null);
       setKitchenOpen(false); setMarketOpen(false); setGuildOpen(false);
-      const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profile);
+      const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profileRef.current ?? {});
       if (nudge) setToast(nudge);
       // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
       // Bà Tư: thoại dẫn dắt (chưa có bảng) — tạm mở Nhiệm vụ

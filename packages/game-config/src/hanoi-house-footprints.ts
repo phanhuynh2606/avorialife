@@ -85,10 +85,10 @@ export function isNhaOngLot(h: Polygon) {
 export const houseHash = (h: Polygon, salt: number) =>
   ((Math.imul(h.id + 1 + salt * 7919, 2654435761) >>> 0) % 10000) / 10000;
 
-/** Nhà buôn mở tầng trệt (lùi vào 2,2 m, cửa cuốn kéo nửa, quầy kệ + đèn tuýp bên trong). */
+/** Chỉ nhà lấp dùng mặt tiền chung có tầng trệt lùi vào. Nhà mặt phố theo khu có vách kín. */
 export function isOpenShop(h: Polygon) {
   return (
-    isOldQuarterSample(h) && houseHash(h, 1) < 0.62 && (h.height ?? 0) >= 6
+    h.fill === true && isOldQuarterSample(h) && houseHash(h, 1) < 0.62 && (h.height ?? 0) >= 6
   );
 }
 export const OPEN_SHOP = { recess: 2.2, groundHeight: 3.3 } as const;

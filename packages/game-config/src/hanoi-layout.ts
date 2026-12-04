@@ -730,6 +730,7 @@ const REPLACED_COLLISION_IDS = new Set([
   DINH_TRAN_BA_BUILDING_ID,
   ...NPC_EXTERIORS.flatMap(({ lotId }) => lotId === undefined ? [] : [lotId]),
 ]);
+const THE_HUC_DECK_BUILDING_ID = 0;
 
 export function createHanoiMapWalk(map: HanoiMap) {
   const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
@@ -749,7 +750,9 @@ export function createHanoiMapWalk(map: HanoiMap) {
     name && (kind === "ngo" || kind === "ngach") ? [name] : []));
   const recessed = new Set(proceduralBuildings(map.buildings)
     .filter((house) => isOpenShop(house) && !hasSimpleFacade(house, alleyNames)));
-  const buildings = map.buildings.filter(({ id }) => !REPLACED_COLLISION_IDS.has(id))
+  const buildings = map.buildings
+    // The bridge deck is a walkable surface. Its railings are separate polygons.
+    .filter(({ id, glb }) => !REPLACED_COLLISION_IDS.has(id) && !(glb && id === THE_HUC_DECK_BUILDING_ID))
     .map((house) => recessed.has(house) ? { ...house, outline: groundFloorOutline(house) } : house);
   return createHanoiWalk([
     ...buildings,

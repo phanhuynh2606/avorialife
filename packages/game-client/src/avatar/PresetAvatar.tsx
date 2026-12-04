@@ -8,7 +8,8 @@ import { dot, mix, texture, uniform, vec3 } from "three/tsl";
 import { CHARACTERS_CONFIG, PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
-import { FOOT_CLIP, isBicycleClip } from "./constants";
+import { FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
+import { createNpcPoseClips } from "../npc-animation";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
@@ -64,6 +65,7 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
 }
 const ANIMATIONS_URL = "/models/characters/anims.glb";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
+const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
 type Play = { clip?: string; nonce?: number; timeScale?: number; progress?: RefObject<number>; onFinished?: () => void; onReady?: () => void };
 
@@ -72,6 +74,7 @@ export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   useGLTF.preload(presetModelUrl(preset));
   useGLTF.preload(ANIMATIONS_URL);
   useGLTF.preload(BICYCLE_ANIMATIONS_URL);
+  useGLTF.preload(CAR_ANIMATIONS_URL);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
 }
 
@@ -111,6 +114,7 @@ function Preset({
   const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(ANIMATIONS_URL);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
+  const { animations: carAnimations } = useGLTF(CAR_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
   const u = useMemo(
     () => ({
@@ -186,13 +190,16 @@ function Preset({
     u.hair.value.set(colors.hair);
   }, [colors, u]);
 
+  // Dựng tư thế ngồi 1 lần lúc mô hình vừa clone (còn tư thế gốc); dựng lại khi mixer đã chạy sẽ lấy nhầm dáng đang diễn làm gốc
+  const sitClip = useMemo(() => createNpcPoseClips(model).filter((c) => c.name === SIT_CLIP), [model]);
+
   // Gắn động tác thẳng: nhân vật Meshy cùng mẫu xương Mixamo có trục xương gần nhau. Đã thử bù theo tư thế gốc từng xương
   // nhưng trục ngón/cổ tay lệch làm bàn tay vặn — gắn thẳng đẹp hơn (đã render kiểm Nam 2, Nữ 2)
   const clips = useMemo(() => {
     const cache = groundedClips.get(scene) ?? new Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
     groundedClips.set(scene, cache);
-    return [...animations, ...bicycleAnimations].map((a) => {
-      const bicycle = isBicycleClip(a.name);
+    return [...animations, ...bicycleAnimations, ...carAnimations].map((a) => {
+      const bicycle = isMountClip(a.name);
       const running = a.name === "run";
       const grounded = running || GROUNDED_CLIPS.has(a.name);
       const airborne = a.name === FOOT_CLIP.JUMP || a.name === FOOT_CLIP.VAULT;
@@ -226,8 +233,8 @@ function Preset({
       }
       if (grounded || airborne) cache.set(a.name, { source: a, clip: c });
       return c;
-    });
-  }, [animations, bicycleAnimations, model, scene]);
+    }).concat(sitClip);
+  }, [animations, bicycleAnimations, carAnimations, model, scene, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress);
   useLayoutEffect(() => onReady?.(), [model, onReady]);

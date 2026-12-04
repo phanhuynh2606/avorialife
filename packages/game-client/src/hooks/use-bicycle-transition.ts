@@ -3,8 +3,8 @@ import type { Vector3 } from "three/webgpu";
 import { sweepHanoiVehicle, type VehicleCode } from "@avoria/game-config";
 import { cityWalkable } from "../player-walk";
 
-// The Blender clips place the standing rider this far left of the bicycle.
-const STAND_OFFSET = 0.36;
+// The Blender clips place the standing rider this far left of the bicycle, as vehicle-local [x, z].
+const BICYCLE_STAND = [0.36, 0] as const;
 const BRAKE_FORWARD_KEYS = new Set(["KeyS"]);
 const BRAKE_REVERSE_KEYS = new Set(["KeyW"]);
 
@@ -19,6 +19,7 @@ export function useBicycleTransition(
   enabled: boolean,
   vehicle: VehicleCode,
   setRiding: Dispatch<SetStateAction<boolean>>,
+  standOffset: readonly [number, number] = BICYCLE_STAND,
 ) {
   const [active, setActive] = useState<BicycleTransition | null>(null);
   const [parked, setParked] = useState<BicyclePose | null>(null);
@@ -45,8 +46,9 @@ export function useBicycleTransition(
     if (!enabled || transition || braking || mount === null || mount === riding)
       return { transition, brakeKeys, started: false };
 
-    const dx = Math.cos(yaw) * STAND_OFFSET;
-    const dz = -Math.sin(yaw) * STAND_OFFSET;
+    const [sx, sz] = standOffset;
+    const dx = Math.cos(yaw) * sx + Math.sin(yaw) * sz;
+    const dz = -Math.sin(yaw) * sx + Math.cos(yaw) * sz;
     const bike = { x: pos.x - (mount ? dx : 0), z: pos.z - (mount ? dz : 0), yaw };
     const stand = { x: bike.x + dx, z: bike.z + dz };
     const footprint = { x: bike.x, y: bike.z, yaw };

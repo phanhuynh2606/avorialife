@@ -1647,7 +1647,7 @@ a {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 20;
+  z-index: 26;
   width: min(320px, calc(100vw - 24px));
   max-height: min(420px, 64dvh);
   overflow: auto;
@@ -4435,16 +4435,19 @@ a {
 
 /* ── Minimap góc phải ("Bản đồ nhỏ") & Bản đồ 2D Avoria (CityPoiNav) ── */
 .cm-hud {
+  --cm-right: calc(var(--safe-right) + 84px);
+  --cm-top: calc(var(--safe-top) + 96px);
   position: fixed;
-  top: calc(var(--safe-top) + 54px);
-  right: calc(var(--safe-right) + 84px);
+  top: var(--cm-top);
+  right: var(--cm-right);
+  width: min(230px, calc(100vw - var(--safe-left) - var(--cm-right)));
   z-index: 25;
   display: grid;
   gap: 6px;
   justify-items: end;
 }
 .cm-mini-card {
-  width: 230px;
+  width: 100%;
   border-radius: 14px;
   overflow: hidden;
   background: rgba(28, 20, 10, 0.94);
@@ -4543,6 +4546,8 @@ a {
 }
 .cm-hud-acts {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 .city-nav-btn {
@@ -4562,7 +4567,7 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 230px;
+  width: 100%;
   padding: 7px 9px;
   border-radius: 12px;
   background: rgba(28, 20, 10, 0.94);
@@ -5012,17 +5017,15 @@ a {
 }
 @media (max-width: 860px) {
   .cm-hud {
-    top: calc(var(--safe-top) + 48px);
-    right: calc(var(--safe-right) + 70px);
+    width: min(184px, calc(100vw - var(--safe-left) - var(--cm-right)));
   }
-  .cm-mini-card {
-    width: 184px;
+  .cm-hud-acts .city-nav-btn {
+    padding-inline: 6px;
+    font-size: 11px;
+    gap: 4px;
   }
   .cm-mini {
     height: 102px;
-  }
-  .cm-route-card {
-    width: 184px;
   }
   .cm-dialog {
     height: calc(100dvh - 16px);
@@ -5045,6 +5048,24 @@ a {
   .cm-ctrl-pill {
     right: 8px;
     bottom: 8px;
+  }
+}
+
+/* Dọc: chừa cụm tài nguyên và nhiệm vụ ghim bên trái, cùng cột nút bên phải. */
+@media (width <= 700px) and (orientation: portrait) {
+  .cm-hud {
+    --cm-top: calc(var(--safe-top) + 204px);
+    --cm-right: calc(var(--safe-right) + 70px);
+  }
+}
+
+/* Ngang thấp: lưới tính năng và nút lái chiếm hai mép, đặt bản đồ vào giữa. */
+@media (height <= 600px) and (orientation: landscape) {
+  .cm-hud {
+    --cm-right: max(calc(var(--safe-right) + 190px), calc(50vw - 92px));
+  }
+  .cm-mini {
+    height: clamp(48px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 150px), 102px);
   }
 }
 .guest-ic {

@@ -38,10 +38,12 @@ export interface AuditLogEntry {
   module: string;
   action: string;
   target: string;
-  scope: "Production" | "Staging";
+  scope: "Production";
   ip: string;
   reason: string;
   diff: string;
+  beforeData?: unknown;
+  afterData?: unknown;
 }
 
 export interface PlayerData {
@@ -101,7 +103,7 @@ export interface LivestockConfig {
   allowPurchase: boolean;
 }
 
-// 9 Domain độc lập theo tài liệu "Cấu trúc Game Config thật" (ADR-026)
+// 27 Domain cấu hình độc lập theo packages/game-config/src/config.ts (ADR-026)
 export type ConfigDomain =
   | "crops"
   | "livestock"
@@ -113,6 +115,16 @@ export type ConfigDomain =
   | "food"
   | "home"
   | "cooking"
+  | "orders"
+  | "retention"
+  | "social"
+  | "market"
+  | "trees"
+  | "steal"
+  | "mail"
+  | "chat"
+  | "minigame"
+  | "events"
   | "characters"
   | "shipper"
   | "weather"
@@ -239,7 +251,7 @@ export const INITIAL_ROLES_INFO = [
   },
   {
     name: "Dev / Ops",
-    desc: "Giám sát hệ thống, health check, bảo trì server và canary.",
+    desc: "Giám sát hệ thống, health check và bảo trì server.",
     members: "2 thành viên",
   },
 ];
@@ -296,7 +308,7 @@ export const INITIAL_ROLE_MATRIX: RoleMatrixRow[] = [
     ],
   },
   {
-    module: "Publish Config Staging / Production",
+    module: "Publish Config",
     cells: [
       { text: "Toàn quyền", type: "full" },
       { text: "Sửa / xử lý", type: "edit" },
@@ -332,6 +344,16 @@ export const INITIAL_DOMAIN_VERSIONS: Record<ConfigDomain, number> = {
   food: 1,
   home: 1,
   cooking: 1,
+  orders: 1,
+  retention: 1,
+  social: 1,
+  market: 1,
+  trees: 1,
+  steal: 1,
+  mail: 1,
+  chat: 1,
+  minigame: 1,
+  events: 1,
   characters: 1,
   shipper: 1,
   weather: 1,

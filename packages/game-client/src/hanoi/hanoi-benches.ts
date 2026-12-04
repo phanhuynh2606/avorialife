@@ -162,3 +162,20 @@ export function planHanoiBenches(
   }
   return benches;
 }
+
+export interface BenchSeat { x: number; z: number; yaw: number }
+let benchSeats: BenchSeat[] = [];
+/** Ghi vị trí ghế đá đã dựng (toạ độ thế giới phố) để người chơi bấm "Ngồi" vào được. */
+export function setBenchSeats(seats: BenchSeat[]) {
+  benchSeats = seats;
+}
+/** Ghế đá gần nhất trong bán kính; mặt ghế quay theo +Z cục bộ nên hướng ngồi = rotationY của ghế. */
+export function nearestBenchSeat(x: number, z: number, max = 1.8): BenchSeat | null {
+  let best: BenchSeat | null = null;
+  let bestD = max;
+  for (const s of benchSeats) {
+    const d = Math.hypot(s.x - x, s.z - z);
+    if (d < bestD) [best, bestD] = [s, d];
+  }
+  return best;
+}

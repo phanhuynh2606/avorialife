@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
-import { HANOI_MAP, HANOI_SURFACE } from "@avoria/game-config";
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three/webgpu";
+import { HANOI_MAP, HANOI_SURFACE, frontFrame } from "@avoria/game-config";
 import { buildHanoiMeshes } from "../src/hanoi/HanoiGeometry";
 import { facadeIsExposed, hasSimpleFacade, houseHash, indexFacadeNeighbors, planHouseStyles, proceduralBuildings } from "../src/hanoi/hanoi-houses";
 import { frontageGeometry } from "../src/hanoi/frontage";
@@ -33,6 +34,30 @@ it("dựng được toàn bộ hình học bản đồ Hà Nội", () => {
     ])));
   }
 }, 120000);
+
+it("keeps the flower shop's street-level wall in both geometry tiers", () => {
+  const house = HANOI_MAP.buildings.find(({ id }) => id === 1015)!;
+  const map = { ...HANOI_MAP, buildings: [house] };
+  const { a, b, nx, ny } = frontFrame(house);
+  const ray = new Raycaster(
+    new Vector3((a.x + b.x) / 2 + nx, 0.9, (a.y + b.y) / 2 + ny),
+    new Vector3(-nx, 0, -ny),
+    0,
+    1.1,
+  );
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  for (const compact of [false, true]) {
+    const meshes = buildHanoiMeshes(map, compact);
+    const surfaces = [meshes.buildings, meshes.frontages]
+      .flatMap((geometry) => geometry ? [new Mesh(geometry, material)] : []);
+    expect(ray.intersectObjects(surfaces).length).toBeGreaterThan(0);
+    for (const entry of Object.values(meshes)) {
+      if (Array.isArray(entry)) entry.forEach(({ geometry }) => geometry.dispose());
+      else entry?.dispose();
+    }
+  }
+  material.dispose();
+});
 
 it("đổi tầng, màu và cửa khi hai lô cùng dãy dễ bị lặp", () => {
   const houses = Array.from({ length: 8 }, (_, i) => ({

@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { buildToolGroup, type ToolId } from "../tools";
-import { isBicycleClip } from "../avatar/constants";
+import { isMountClip } from "../avatar/constants";
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
 const HANDS: HandBone[] = ["mixamorigRightHand", "mixamorigLeftHand"];
@@ -107,7 +107,7 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
 
   useEffect(() => {
     const a = actions[clip];
-    const bicycleBoundary = isBicycleClip(clip) || isBicycleClip(previousClip.current);
+    const bicycleBoundary = isMountClip(clip) || isMountClip(previousClip.current);
     previousClip.current = clip;
     // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích
     for (const x of Object.values(actions)) {
@@ -125,7 +125,7 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
     return () => {
       mixer.removeEventListener("finished", fin);
       // The controller changes the avatar's origin at a bicycle clip boundary.
-      if (isBicycleClip(clip)) a.stop();
+      if (isMountClip(clip)) a.stop();
       else a.fadeOut(0.2);
     };
   }, [actions, mixer, clip, nonce]);

@@ -92,10 +92,9 @@ export function createHanoiWalk(
   const obstacles = [
     ...[...polygons, ...fences]
       .filter(
-        ({ id, hidden3d, minHeight }) =>
+        ({ hidden3d, minHeight }) =>
           !hidden3d &&
-          !(minHeight && minHeight >= 2.5) &&
-          (!water.length || ![0, 9, 10, 573].includes(id)),
+          !(minHeight && minHeight >= 2.5),
       )
       .map((polygon) => ({ ...polygon, water: false })),
     ...water.map((polygon) => ({ ...polygon, water: true })),

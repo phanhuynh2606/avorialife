@@ -242,7 +242,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     const pitched = flat ? null : buildRoof(house, height, kind, roof, roofSideCovered);
     // khối không lợp được mái ngói: sân thượng bê tông xám (không còn mảng đỏ trơn rộng hàng trăm m²) + tum/bồn nước
     const top = pitched || (flat && !simple) ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
-    if (!simple && !facades.flatFronts.has(house.id) && isOpenShop(house)) {
+    if (!simple && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
       block({ ...house, outline: groundFloorOutline(house) }, base, OPEN_SHOP.groundHeight, wall, top, height);
       block(house, OPEN_SHOP.groundHeight, height, wall, top);

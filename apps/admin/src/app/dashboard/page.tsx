@@ -137,12 +137,11 @@ const SERVICES = [
 ];
 
 export default function DashboardPage() {
-  const { environment, auditLogs } = useAdminStore();
+  const { auditLogs } = useAdminStore();
   const [range, setRange] = useState<RangeKey>("today");
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
 
   const preset = RANGE_PRESETS[range];
-  const isProd = environment === "Production";
 
   return (
     <AdminShell>
@@ -151,21 +150,9 @@ export default function DashboardPage() {
           title="Tổng quan vận hành"
           description="Theo dõi tình trạng máy chủ, lưu lượng người chơi đồng thời và cân bằng kinh tế Avoria Life."
           badge={
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                isProd
-                  ? "border-rose-500/30 bg-rose-500/12 text-rose-500"
-                  : "border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-400",
-              )}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  isProd ? "bg-rose-500" : "bg-amber-500",
-                )}
-              />
-              {environment}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/12 px-2.5 py-0.5 text-xs font-semibold text-rose-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              Production
             </span>
           }
         >
