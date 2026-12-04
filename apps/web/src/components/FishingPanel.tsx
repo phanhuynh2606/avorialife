@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { FISHING_CONFIG as F } from "@avoria/game-config";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 
 type Phase = "idle" | "waiting" | "bite" | "busy";
 interface CastRes { castId: string; biteInMs: number; reelWindowMs: number; bait: number }
@@ -22,7 +22,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   const buyBait = async () => {
     setPhase("busy");
     try {
-      const r = await api<{ bait: number }>("v1/city/fishing/bait", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
+      const r = await idempotentApi<{ bait: number }>("v1/city/fishing/bait", { method: "POST", });
       setBait(r.bait);
       await onChanged();
     } catch (e) { err(e, "Chưa mua được mồi"); }
@@ -63,7 +63,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
 
   return (
     <div className="gpn-qlist">
-      <p>Ông Năm: &quot;Câu cá là phải kiên nhẫn. Thấy phao giật thì kéo liền tay!&quot;</p>
+      <p>Mua mồi ngay trong bảng này. Bạn có thể đứng câu trên sàn dù các ghế đã có người.</p>
       <p>Mỗi lần quăng tốn {F.energyCost} Thể lực + 1 mồi. Cá hiếm đổi theo giờ: sáng sớm, chiều tối, đêm khuya. Mở từ Cấp {F.unlockLevel}.{bait != null && ` Mồi còn: ${bait}.`}</p>
       {phase === "waiting" || phase === "bite" ? (
         <button type="button" className={`btn ${phase === "bite" ? "btn-primary" : ""}`} onClick={() => void reel()}>
@@ -71,9 +71,9 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
         </button>
       ) : (
         <>
-          <button type="button" className="btn btn-primary" disabled={phase === "busy"} onClick={() => void doCast()}>Quăng câu</button>
-          <button type="button" className="btn" disabled={phase === "busy"} onClick={() => void buyBait()}>
-            Mua {F.bait.packSize} {F.bait.name} — {F.bait.packPriceXu} Xu
+          <button type="button" className={bait === 0 ? "btn" : "btn btn-primary"} disabled={phase === "busy" || bait === 0} onClick={() => void doCast()}>Quăng câu</button>
+          <button type="button" className={bait === 0 ? "btn btn-primary" : "btn"} disabled={phase === "busy"} onClick={() => void buyBait()}>
+            Mua mồi ({F.bait.packSize} {F.bait.name}, {F.bait.packPriceXu} Xu)
           </button>
         </>
       )}

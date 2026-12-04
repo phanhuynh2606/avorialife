@@ -12,7 +12,8 @@ export interface FishDef {
 }
 
 export const FISHING_CONFIG = {
-  poi: "khu_cau_ca",
+  poi: "khu_cau_ca" as const,
+  eastPoi: "choi_cau_bo_dong" as const,
   unlockLevel: 17,
   energyCost: 2,
   bait: { code: "bait_worm", name: "Mồi Giun", packSize: 10, packPriceXu: 20 },

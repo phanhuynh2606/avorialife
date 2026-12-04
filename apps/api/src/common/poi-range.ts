@@ -4,13 +4,14 @@ import type { RedisTokenService } from "../modules/auth/services/redis-token.ser
 
 /** Kiểm tra người chơi đang đứng trong vùng POI ngoài phố qua Redis presence; thiếu Redis/presence hoặc đứng xa → NOT_IN_RANGE. */
 export async function assertNearPoi(
-  redis: RedisTokenService | undefined,
+  redis: Pick<RedisTokenService, "get"> | undefined,
   playerId: string,
-  poiCode: string,
+  poiCode: string | readonly string[],
   options?: boolean | { exactPlacement?: boolean; outdoorsOnly?: boolean },
 ): Promise<void> {
   const outdoorsOnly = typeof options === "boolean" ? options : Boolean(options?.outdoorsOnly);
   const exactPlacement = typeof options === "object" && Boolean(options?.exactPlacement);
+  const codes = typeof poiCode === "string" ? [poiCode] : poiCode;
   if (!redis) {
     throw new BadRequestException({
       code: "NOT_IN_RANGE",
@@ -35,12 +36,15 @@ export async function assertNearPoi(
       p.zoneId &&
       (!outdoorsOnly || !p.indoors) &&
       typeof p.x === "number" &&
-      typeof p.y === "number" &&
-      isNearPoi({ x: p.x, y: p.y }, poiCode)
+      typeof p.y === "number"
     ) {
-      if (!exactPlacement) return;
-      const poi = POIS.find(({ code }) => code === poiCode);
-      if (poi && Math.abs(p.x - poi.at.x) <= poi.radius && Math.abs(p.y - poi.at.y) <= poi.radius) return;
+      const position = { x: p.x, y: p.y };
+      for (const code of codes) {
+        if (!isNearPoi(position, code)) continue;
+        if (!exactPlacement) return;
+        const poi = POIS.find((entry) => entry.code === code);
+        if (poi && Math.abs(position.x - poi.at.x) <= poi.radius && Math.abs(position.y - poi.at.y) <= poi.radius) return;
+      }
     }
   } catch {
     /* JSON lỗi coi như không hợp lệ */

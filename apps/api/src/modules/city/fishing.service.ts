@@ -16,6 +16,7 @@ import { recordCollection } from "../retention/retention.service";
 type Tx = Prisma.TransactionClient;
 interface Cast { castId: string; biteAt: number; hour: number }
 const key = (playerId: string) => `fishing:${playerId}`;
+const FISHING_POIS = [F.poi, F.eastPoi] as const;
 const hourVN = (now: Date) => (now.getUTCHours() + 7) % 24;
 
 /**
@@ -33,7 +34,7 @@ export class FishingService {
 
   /** Mua 1 gói mồi (packSize mồi) tại khu câu. */
   public async buyBait(playerId: string, idempotencyKey: string) {
-    await assertNearPoi(this.redis, playerId, F.poi);
+    await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     const inv = (await this.config.get("inventory")).data;
     return withIdempotency(this.redis, "fishing-bait", playerId, idempotencyKey, (ledgerKey) =>
       this.prisma.$transaction(async (tx: Tx) => {
@@ -47,7 +48,7 @@ export class FishingService {
 
   /** Quăng câu: trừ Thể lực + 1 mồi, trả giờ cắn. Lượt cũ chưa kéo thì bị thay. */
   public async cast(playerId: string, now = new Date()) {
-    await assertNearPoi(this.redis, playerId, F.poi);
+    await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     const energy = (await this.config.get("energy")).data;
     const castId = randomUUID();
     const { biteMs } = rollCast(castId, hourVN(now), F);
@@ -68,7 +69,7 @@ export class FishingService {
   /** Kéo cần: trong [biteAt, biteAt + cửa sổ + bù trễ] thì nhận cá; sớm/muộn thì mất lượt. */
   public async reel(playerId: string, castId: string, now = new Date()) {
     // rời chỗ câu thì lượt này mất (cast hết hạn theo TTL)
-    await assertNearPoi(this.redis, playerId, F.poi);
+    await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     const raw = await this.redis.get(key(playerId));
     const cast = raw ? (JSON.parse(raw) as Cast) : null;
     if (!cast || cast.castId !== castId) throw new BadRequestException({ code: "NO_CAST", message: "Chưa quăng câu hoặc lượt đã hết" });

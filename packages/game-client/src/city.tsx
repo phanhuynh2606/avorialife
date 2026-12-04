@@ -2,7 +2,7 @@
 // luồng sáng "Về Vườn" ở Cổng Xóm Vườn. Bấm NPC hoặc đứng trong vùng POI bấm E → bridge "openCityPoi" cho HUD mở bảng.
 import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
-import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
@@ -14,8 +14,11 @@ import {
   INTERIORS,
   HANOI_SHOPS,
   POIS,
+  POI_SERVICE,
   WORLD_CONFIG,
+  isNearPoi,
   nearestCityPoi,
+  poiLocations,
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
@@ -32,7 +35,8 @@ import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
 import { citySurfaceHeight } from "./city-surface";
 
-const gate = POIS.find((p) => p.code === "cong_xom_vuon")!.at;
+const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
+const gate = gatePoi.at;
 // Luồng sáng đặt ngay trong lòng cổng, cách điểm xuất hiện (200, 140) 12 m: vừa ra phố không đứng trong vòng
 export const CITY_PORTAL: [number, number] = [gate.x, gate.y + 2];
 // Giới hạn bán kính render NPC dịch vụ quanh người chơi.
@@ -137,10 +141,10 @@ const CityNpc = memo(function CityNpc({
     if (!isVisible()) return;
     e.stopPropagation();
     // server kiểm lại phạm vi khi giao dịch; ở đây chỉ đỡ mở bảng từ xa
-    if (
-      Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) <=
-      Math.max(WORLD_CONFIG.npcTalkRange, poi.radius)
-    )
+    const canOpen = poi.services?.includes(POI_SERVICE.FISHING)
+      ? isNearPoi({ x: playerPos.x, y: playerPos.z }, poi.code)
+      : Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) <= Math.max(WORLD_CONFIG.npcTalkRange, poi.radius);
+    if (canOpen)
       bridge.emit({ type: "openCityPoi", code: poi.code });
   };
   return (
@@ -345,8 +349,15 @@ function PoiZoneBox({
 
 const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 
+const interactionSpots = POIS.filter((poi) =>
+  poi.code !== gatePoi.code && !(poi.code in FUEL_STATIONS) && !INTERIORS[poi.code] &&
+  !poi.services?.includes(POI_SERVICE.FISHING),
+).flatMap((poi) => poiLocations(poi).map((at) => ({ at, poi })));
+
 function PoiZones({ bridge }: { bridge: GameBridge }) {
-  // Điểm đến thường chỉ có vòng đích của NavTrail; ô vùng giao hàng vẫn giữ để shipper biết chỗ đứng
+  const markers = useRef<THREE.InstancedMesh>(null);
+  const outline = useMemo(() => makeSquareFrameGeometry(1, 0.035), []);
+  useDispose(outline, (g) => g.dispose());
   const [shipperCode, setShipperCode] = useState<string | null>(null);
   useEffect(
     () =>
@@ -357,8 +368,27 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
   );
   const shipperPoi = shipperCode ? POIS.find((p) => p.code === shipperCode) ?? null : null;
 
+  useLayoutEffect(() => {
+    const batch = markers.current;
+    if (!batch) return;
+    const matrix = new THREE.Matrix4();
+    let count = 0;
+    for (const { at, poi } of interactionSpots) {
+      if (poi.code === shipperCode) continue;
+      matrix.makeScale(poi.radius, 1, poi.radius);
+      matrix.setPosition(at.x, citySurfaceHeight(at.x, at.y) + 0.05, at.y);
+      batch.setMatrixAt(count++, matrix);
+    }
+    batch.count = count;
+    batch.instanceMatrix.needsUpdate = true;
+    batch.computeBoundingSphere();
+  }, [shipperCode]);
+
   return (
     <group>
+      <instancedMesh ref={markers} args={[outline, undefined, interactionSpots.length]}>
+        <meshBasicMaterial color="#63e48b" transparent opacity={0.72} depthWrite={false} />
+      </instancedMesh>
       {FUEL_POIS.filter((poi) => poi.code !== shipperCode).map((poi) => (
         <PoiZoneBox
           key={poi.code}

@@ -11,6 +11,8 @@ import {
   HANOI_GATES,
   createHanoiMapWalk,
   CONVENIENCE_STORES,
+  HANOI_FISHING_ACCESS,
+  HANOI_EAST_FISHING_ACCESS,
   serviceLots,
   gateSpawn,
   courtPoint,
@@ -18,6 +20,8 @@ import {
   STALL_Z,
   HANOI_STALLS,
   hanoiFootHeight,
+  isOnHanoiLakeDeck,
+  isOnFishingPlatform,
 } from "./hanoi-layout";
 import { HANOI_WALK_BOUNDS } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
@@ -25,6 +29,7 @@ import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleCode } from "./world";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
+import { FISHING_CONFIG } from "./fishing";
 
 // Keep the original coordinate origin so checkpoints and zone IDs stay valid.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
@@ -143,6 +148,10 @@ function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
     return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);
   }
   if (HANOI_WALK.clear(from, to)) return [from, to];
+  if (isOnHanoiLakeDeck(from) || isOnHanoiLakeDeck(to)) {
+    const route = HANOI_WALK.route(from, to);
+    if (route.length) return route;
+  }
   const road = HANOI_ROAD_GRAPH.route(from, to, HANOI_WALK.clear);
   if (road.length < 2) return HANOI_WALK.route(from, to);
   const out: Point[] = [from];
@@ -184,23 +193,33 @@ export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
 export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
   let at: Point;
   if (p.code === "cong_xom_vuon") at = HANOI_PORTALS[0]!.at;
+  else if (p.code === FISHING_CONFIG.poi) at = toHanoiWorld(HANOI_FISHING_ACCESS.keeper);
+  else if (p.code === FISHING_CONFIG.eastPoi) at = toHanoiWorld(HANOI_EAST_FISHING_ACCESS.entry);
   else {
     const shop = HANOI_SHOPS.find((s) => s.code === p.code);
     const lot = serviceLots[p.code as keyof typeof serviceLots];
     if (!shop && !lot) throw new Error(`Missing Hanoi placement: ${p.code}`);
     at = shop ? shop.at : toHanoiWorld({ x: lot![0], y: lot![1] });
   }
-  return { ...p, at, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
+  const radius = p.code === FISHING_CONFIG.poi ? HANOI_FISHING_ACCESS.range
+    : p.code === FISHING_CONFIG.eastPoi ? HANOI_EAST_FISHING_ACCESS.range
+    : p.radius;
+  return { ...p, at, radius, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
 });
 // Phố cổ dựng thẳng trên bản đồ (old-quarter-lab.tsx), không còn cổng vào khu Hàng Hành riêng
 export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
   (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),
 );
-function poiLocations(poi: PoiDef): Point[] {
+const fishingStations = [...HANOI_FISHING_ACCESS.stations, ...HANOI_FISHING_ACCESS.standingSpots].map(toHanoiWorld);
+const eastFishingStations = HANOI_EAST_FISHING_ACCESS.stations.map(toHanoiWorld);
+
+export function poiLocations(poi: PoiDef): Point[] {
   if (poi.code === "cong_xom_vuon") return HANOI_PORTALS.map((v) => v.at);
   if (poi.code === "tiem_tien_loi") {
     return [poi.at, ...CONVENIENCE_STORES.map((s) => toHanoiWorld({ x: s.x, y: s.y }))];
   }
+  if (poi.code === FISHING_CONFIG.poi) return [poi.at, ...fishingStations];
+  if (poi.code === FISHING_CONFIG.eastPoi) return [poi.at, ...eastFishingStations];
   if (HANOI_SHOPS.some((v) => v.code === poi.code)) {
     return HANOI_SHOPS.filter((v) => v.code === poi.code).map((v) => v.at);
   }
@@ -209,7 +228,12 @@ function poiLocations(poi: PoiDef): Point[] {
 export function isNearPoi(p: Point, code: string): boolean {
   const poi = POIS.find((v) => v.code === code);
   if (!poi || !isWalkable(p)) return false;
-  return poiLocations(poi).some(
+  return inPoiRange(p, poi, poiLocations(poi));
+}
+function inPoiRange(p: Point, poi: PoiDef, locations: readonly Point[]) {
+  if (poi.code === FISHING_CONFIG.poi || poi.code === FISHING_CONFIG.eastPoi)
+    return isOnFishingPlatform(fromHanoiWorld(p), poi.code);
+  return locations.some(
     (at) =>
       Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius,
   );
@@ -231,7 +255,7 @@ export function nearestCityPoi(p: Point): PoiDef | null {
   for (const poi of POIS) {
     if (poi.code === "cong_xom_vuon") continue;
     const spots = poiLocations(poi);
-    if (!spots.some((at) => Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius)) continue;
+    if (!inPoiRange(p, poi, spots)) continue;
     const distance = Math.min(...spots.map((at) => Math.hypot(at.x - p.x, at.y - p.y)));
     if (distance < bestDistance) {
       bestDistance = distance;

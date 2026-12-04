@@ -198,7 +198,6 @@ type EngineSound = {
   sub: number;
   gain: readonly [idle: number, max: number];
 };
-const ELECTRIC: EngineSound = { wave: "sine", hz: [180, 820], cutoff: [2400, 4200], detune: 6, sub: 0, gain: [0.004, 0.022] };
 const MOTORBIKE: EngineSound = { wave: "triangle", hz: [48, 150], cutoff: [700, 1500], detune: 14, sub: 0.3, gain: [0.016, 0.05] };
 const CAR: EngineSound = { wave: "sawtooth", hz: [34, 105], cutoff: [260, 900], detune: 9, sub: 0.6, gain: [0.016, 0.05] };
 const ENGINE_SOUNDS: Partial<Record<VehicleCode, EngineSound>> = {
@@ -216,7 +215,7 @@ const ENGINE_SOUNDS: Partial<Record<VehicleCode, EngineSound>> = {
 function engineSound(code: VehicleCode): EngineSound | null {
   const def = VEHICLES[code];
   if (!def || def.kind === "bicycle") return null;
-  if (def.energy === "electric") return ELECTRIC;
+  if (def.energy === "electric") return null;
   return ENGINE_SOUNDS[code] ?? (def.kind === "car" ? CAR : MOTORBIKE);
 }
 

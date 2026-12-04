@@ -7,8 +7,10 @@ import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./han
 import { indexHanoiStreets } from "./hanoi-street-layout";
 import { containsStationDriveway, stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
 import { FUEL_STATIONS } from "./world";
+import { FISHING_CONFIG } from "./fishing";
 export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
+import { lakeBoardwalkHeight, lakeDockFront, LAKE_BOARDWALK_DOCKS, LAKE_BOARDWALK_RAILS, LAKE_BOARDWALK_TOP, routeLakeBoardwalk } from "./hanoi-lake-boardwalk";
 
 /** Lô riêng sinh bởi scripts/hanoi-frontage.py (luôn sát vỉa hè, ngoài phố đi bộ, không đè nhà/đường). */
 export function hanoiLot(id: string) {
@@ -179,6 +181,8 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
   if (stairHeight !== undefined) return stairHeight;
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
+  const fishingHeight = fishingDeckHeight({ x, y }) ?? lakeBoardwalkHeight({ x, y });
+  if (fishingHeight !== undefined) return fishingHeight;
   const ramp = (stationRamps ??= stationLots.map((lot) => stationRamp(lot, hanoiSurfaceAt)))
     .find((r) => containsStationDriveway({ x, y }, r));
   if (ramp) {
@@ -411,6 +415,7 @@ export const serviceLots = {
   ],
   // Điểm đứng sát mép nước, cầu câu và bến tàu chìa ra hồ.
   khu_cau_ca: [49.5, -33.7],
+  [FISHING_CONFIG.eastPoi]: [265, -34.81],
   ben_tau: [54.8, 61.9],
   // Cung Giải Trí ở lô phía Đông khu Cung Thiếu nhi, chừa trục tượng đài trong vườn hoa.
   khu_tro_choi: [469, 6],
@@ -524,10 +529,17 @@ export const NPC_EXTERIORS: readonly NpcExterior[] = [
     fixtures: [[-2.56, -0.82, 0.38, 2.15], [1.12, 2.56, 0.42, 2.15]] },
 ];
 
+const FISHING_HUT = { code: FISHING_CONFIG.poi, w: 3.7, d: 3.5, base: "water", placement: {
+  front: lakeDockFront(LAKE_BOARDWALK_DOCKS.west), yaw: LAKE_BOARDWALK_DOCKS.west.yaw,
+} } as const;
+const EAST_FISHING_HUT = { code: FISHING_CONFIG.eastPoi, w: 5.2, d: 3.5, base: "water", placement: {
+  front: lakeDockFront(LAKE_BOARDWALK_DOCKS.east), yaw: LAKE_BOARDWALK_DOCKS.east.yaw,
+} } as const;
 export const SERVICE_BUILDINGS = [
   { code: "tra_da_ba_tu", deg: 16, gap: 1.8, w: 5.8, d: 4.2, base: "sidewalk" },
   GAME_HALL_BUILDING,
-  { code: "khu_cau_ca", deg: 260, gap: 1.5, w: 3.7, d: 3.5, base: "water" },
+  FISHING_HUT,
+  EAST_FISHING_HUT,
   { code: "ben_tau", deg: 105, gap: -7.7, w: 3.4, d: 6.2, base: "water" },
   // sân lát trước mặt kính sâu ~3 m: điểm đứng Anh Khoa ở mép sân
   // mẫu img2threejs 10,8 × 8 kéo rộng 3,2 × sâu 1,5 (client: SCALE trong ServiceBuildings); deg vuông góc phố Hai Bà Trưng
@@ -553,8 +565,84 @@ export function serviceBuildingFrame(b: (typeof SERVICE_BUILDINGS)[number]) {
   };
 }
 
+// Local footprint matches the deck and ramp in build-npc-houses.py.
+const FISHING_DECK = { halfWidth: 5.2, depth: 5.9, wingFront: 2.25, spineWidth: 1.15, top: LAKE_BOARDWALK_TOP, rampHalfWidth: 0.95, rampLength: 1.7 };
+const fishingFrame = serviceBuildingFrame(FISHING_HUT);
+const eastFishingFrame = serviceBuildingFrame(EAST_FISHING_HUT);
+const LAKE_FISHING_MIDPOINT_X = (fishingFrame.front.x + eastFishingFrame.front.x) / 2;
+const EAST_FISHING_DECK = { ...FISHING_DECK, halfWidth: 2.6, depth: 4.65, wingFront: 0 };
+const FISHING_SEATS = [-4.15, -2.95, -1.75, 1.75, 2.95, 4.15];
+const EAST_FISHING_SEATS = [-1.77, -0.59, 0.59, 1.77];
+export const HANOI_FISHING_ACCESS = {
+  keeper: fishingFrame.at(-2.64, 3.05),
+  stations: FISHING_SEATS.map((u) => fishingFrame.at(u, 4.34)),
+  standingSpots: [-1.4, 0, 2.25, 4.3].map((u) => fishingFrame.at(u, 3.05)),
+  range: 0.85,
+};
+export const HANOI_EAST_FISHING_ACCESS = {
+  entry: eastFishingFrame.at(0, 0.82),
+  arrival: eastFishingFrame.at(0, -2.1),
+  stations: EAST_FISHING_SEATS.map((u) => eastFishingFrame.at(u, 3.22)),
+  range: 0.85,
+};
+
+export function isOnHanoiLakeDeck(point: Point) {
+  return (fishingDeckHeight(point) ?? lakeBoardwalkHeight(point)) !== undefined;
+}
+
+function fishingBoardwalkLink(point: Point): Point[] {
+  if (fishingDeckHeight(point) === undefined) return [];
+  const frame = point.x < LAKE_FISHING_MIDPOINT_X ? fishingFrame : eastFishingFrame;
+  return [frame.at(0, 3.05), frame.at(0, -2.1)];
+}
+
+export function isOnFishingPlatform(point: Point, code: string) {
+  if (code !== FISHING_CONFIG.poi && code !== FISHING_CONFIG.eastPoi) return false;
+  const east = code === FISHING_CONFIG.eastPoi;
+  const frame = east ? eastFishingFrame : fishingFrame;
+  const deck = east ? EAST_FISHING_DECK : FISHING_DECK;
+  const dx = point.x - frame.front.x, dy = point.y - frame.front.y;
+  const u = dx * Math.cos(frame.yaw) - dy * Math.sin(frame.yaw);
+  const v = -dx * Math.sin(frame.yaw) - dy * Math.cos(frame.yaw);
+  return v >= (east ? 0.5 : deck.wingFront) && v <= deck.depth && Math.abs(u) <= deck.halfWidth;
+}
+
+function fishingDeckHeight(point: Point): number | undefined {
+  const frame = point.x < LAKE_FISHING_MIDPOINT_X ? fishingFrame : eastFishingFrame;
+  const deck = frame === fishingFrame ? FISHING_DECK : EAST_FISHING_DECK;
+  const dx = point.x - frame.front.x, dy = point.y - frame.front.y;
+  const u = dx * Math.cos(frame.yaw) - dy * Math.sin(frame.yaw);
+  const v = -dx * Math.sin(frame.yaw) - dy * Math.cos(frame.yaw);
+  const { halfWidth, depth, wingFront, spineWidth, top, rampHalfWidth, rampLength } = deck;
+  if (Math.abs(u) <= (v < wingFront ? spineWidth : halfWidth) && v >= 0 && v <= depth) return top;
+  if (Math.abs(u) <= rampHalfWidth && v >= -rampLength && v < 0) return top;
+  return undefined;
+}
+
+const FISHING_FIXTURES = [
+  [-5.04, -3.26, 2.56, 3.8],
+  [-1.15, -1.01, 0, 2.25], [1.01, 1.15, 0, 2.25],
+  [-5.2, -1.15, 2.25, 2.39], [1.15, 5.2, 2.25, 2.39],
+  [-5.2, -5.06, 2.25, 5.9], [5.06, 5.2, 2.25, 5.9], [-5.2, 5.2, 5.76, 5.9],
+  ...FISHING_SEATS.map((u) => [u - 0.23, u + 0.23, 4.93, 5.43] as const),
+  ...FISHING_SEATS.map((u) => [u + 0.32, u + 0.61, 5.02, 5.31] as const),
+] as const;
+const FISHING_CONNECTOR_RAILS = [[-0.95, -0.87, -1.48, 0], [0.87, 0.95, -1.48, 0]] as const;
+const EAST_FISHING_FIXTURES = [
+  [-2.6, -2.46, 0, 4.65], [2.46, 2.6, 0, 4.65], [-2.6, 2.6, 4.51, 4.65],
+  [-2.6, -0.95, 0, 0.14], [0.95, 2.6, 0, 0.14],
+  ...[-1.2, 1.2].flatMap((u) => [0.5, 2.21].map((v) => [u - 0.08, u + 0.08, v - 0.08, v + 0.08] as const)),
+  ...EAST_FISHING_SEATS.map((u) => [u - 0.23, u + 0.23, 3.78, 4.24] as const),
+  ...EAST_FISHING_SEATS.map((u) => [u + 0.3, u + 0.57, 3.91, 4.19] as const),
+] as const;
+
 export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.flatMap((b, i) => {
   const { outline, at } = serviceBuildingFrame(b);
+  if (b === FISHING_HUT || b === EAST_FISHING_HUT)
+    return [...(b === FISHING_HUT ? FISHING_FIXTURES : EAST_FISHING_FIXTURES), ...FISHING_CONNECTOR_RAILS].map(([left, right, front, back], n) => ({
+      id: -220000 - i * 40 - n,
+      outline: [at(left, front), at(right, front), at(right, back), at(left, back), at(left, front)],
+    }));
   if (!("inset" in b)) return [{ id: -400 - i, outline, height: 3.7 }];
   const hw = b.w / 2;
   const [rearLeft, rearRight] = b.rear ?? [-hw, hw];
@@ -754,7 +842,8 @@ export function createHanoiMapWalk(map: HanoiMap) {
     // The bridge deck is a walkable surface. Its railings are separate polygons.
     .filter(({ id, glb }) => !REPLACED_COLLISION_IDS.has(id) && !(glb && id === THE_HUC_DECK_BUILDING_ID))
     .map((house) => recessed.has(house) ? { ...house, outline: groundFloorOutline(house) } : house);
-  return createHanoiWalk([
+  const hasBoardwalk = map.cityId === HANOI_MAP.cityId;
+  const walk = createHanoiWalk([
     ...buildings,
     ...(map.lots ?? []).flatMap((lot, i) => stationSolidParts(lot).map(({ x, z, width, depth }, j) =>
       courtRect(lot, -210000 - i * 100 - j, x, z, width, depth))),
@@ -766,8 +855,19 @@ export function createHanoiMapWalk(map: HanoiMap) {
     ...TREE_OBSTACLES,
     ...THAP_BUT_OBSTACLES,
     ...SERVICE_BUILDING_OBSTACLES,
+    ...(hasBoardwalk ? LAKE_BOARDWALK_RAILS : []),
     ...PARK_LANDMARK_OBSTACLES,
     ...(map.cityId === HANOI_MAP.cityId ? HANOI_WELCOME_ARCH_PIERS.flat() : []),
     ...perimeterWalls(map.bounds).map(({ obstacle }) => obstacle),
-  ], map.water, map.plots, hanoiPerimeterBounds(map.bounds));
+  ], map.water, map.plots, hanoiPerimeterBounds(map.bounds),
+  hasBoardwalk ? isOnHanoiLakeDeck : undefined);
+  if (!hasBoardwalk) return walk;
+  const route: typeof walk.route = (from, to, allowed, margin) => {
+    if (!allowed && margin === undefined && !walk.clear(from, to)) {
+      const aroundLake = routeLakeBoardwalk(from, to, walk, isOnHanoiLakeDeck, fishingBoardwalkLink);
+      if (aroundLake.length) return aroundLake;
+    }
+    return walk.route(from, to, allowed, margin);
+  };
+  return { ...walk, route };
 }

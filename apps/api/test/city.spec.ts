@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   FUEL_CONFIG,
+  FISHING_CONFIG,
   POIS,
   testConfigReader,
 } from "@avoria/game-config";
@@ -16,7 +17,7 @@ import { PetsService } from "../src/modules/pets/pets.service";
 const cfg = testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any;
 const now = new Date("2026-11-12T03:00:00Z");
 
-function fakeRedis(presence?: { zoneId: string | null; x: number; y: number } | null) {
+function fakeRedis(presence?: { zoneId: string | null; x: number; y: number; indoors?: boolean } | null) {
   const store = new Map<string, string>();
   if (presence) store.set("presence:p_1", JSON.stringify(presence));
   return {
@@ -109,6 +110,17 @@ describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
     const atShop = poi("tiem_tien_loi").at;
     const near = fakeRedis({ zoneId: "z1_xom_cho", x: atShop.x, y: atShop.y });
     await expect(assertNearPoi(near as any, "p_1", "tiem_tien_loi")).resolves.toBeUndefined();
+  });
+
+  it("cho phép câu ở cả hai bờ, vẫn chặn presence trong nhà", async () => {
+    const fishingPois = [FISHING_CONFIG.poi, FISHING_CONFIG.eastPoi] as const;
+    for (const code of fishingPois) {
+      const { at, zoneId } = poi(code);
+      const check = (indoors: boolean) =>
+        assertNearPoi(fakeRedis({ zoneId, ...at, indoors }), "p_1", fishingPois, { outdoorsOnly: true });
+      await expect(check(false)).resolves.toBeUndefined();
+      await expect(check(true)).rejects.toMatchObject({ response: { code: "NOT_IN_RANGE" } });
+    }
   });
 
   it("mua hạt/phân & bán nông sản vẫn dùng được từ xa (không cần presence)", async () => {

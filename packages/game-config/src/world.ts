@@ -1,4 +1,5 @@
 import { buildRoadNetwork, type CityRoad } from "./road-network";
+import { FISHING_CONFIG } from "./fishing";
 // Bản đồ P1 theo Notion 28.6 (greybox, ADR-033). Đơn vị mét, gốc (0,0) góc trên-trái Z1, y hướng xuống.
 // Z1 [0,300] · Z2 [300,600]; Đường Hoa Sữa là đoạn đại lộ x 240..360 nằm vắt 2 zone, đổi zone ở x = 300 (± zoneSwitchMargin).
 
@@ -459,14 +460,23 @@ export const POIS: PoiDef[] = [
     minLevel: 1,
   },
   {
-    code: "khu_cau_ca",
+    code: FISHING_CONFIG.poi,
     services: [POI_SERVICE.FISHING],
     name: "Khu Câu Cá Bến Sen",
     zoneId: "z2_ben_sen",
     at: { x: 500, y: 150 },
     radius: 15,
-    minLevel: 17,
+    minLevel: FISHING_CONFIG.unlockLevel,
     npc: "npc_ong_nam",
+  },
+  {
+    code: FISHING_CONFIG.eastPoi,
+    services: [POI_SERVICE.FISHING],
+    name: "Chòi Câu Bờ Đông",
+    zoneId: "z2_ben_sen",
+    at: { x: 555, y: 150 },
+    radius: 10,
+    minLevel: FISHING_CONFIG.unlockLevel,
   },
   {
     code: "ben_tau",

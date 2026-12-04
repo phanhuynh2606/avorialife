@@ -14,6 +14,12 @@ import {
   HANOI_STALLS,
   STALL_Z,
   HANOI_WALK,
+  HANOI_FISHING_ACCESS,
+  HANOI_EAST_FISHING_ACCESS,
+  LAKE_BOARDWALK_GATE,
+  LAKE_BOARDWALK_APPROACH,
+  LAKE_BOARDWALK_PANELS,
+  FISHING_CONFIG,
   createHanoiWalk,
   createHanoiMapWalk,
   frontFrame,
@@ -56,6 +62,31 @@ import {
   interiorWalkable,
   nearInteriorDoor,
 } from "../src";
+
+it("leaves 1.2 m of walkable clearance between showroom displays and reception", () => {
+  const room = Object.values(INTERIORS).find((def) => def.kind === "showroom")!;
+  const walk = (x: number, y: number) => interiorWalkable(room.poi, { x, y });
+  expect(walk(room.spawn.x, room.spawn.y)).toBe(true);
+  expect(walk(room.counter.x, room.counter.y)).toBe(false);
+  for (const slot of room.slots) expect(walk(slot.x, slot.y)).toBe(false);
+
+  const firstRowBay = room.slots.find((slot) => slot.x === 4.8)!;
+  const angle = firstRowBay.yaw;
+  for (let across = 0; across <= 12; across++) {
+    for (let along = 0; along <= 90; along++) {
+      const z = -2.25 + along * 0.05;
+      const x = 1.95 + across * 0.1;
+      expect(walk(
+        firstRowBay.x + x * Math.cos(angle) + z * Math.sin(angle),
+        firstRowBay.y - x * Math.sin(angle) + z * Math.cos(angle),
+      )).toBe(true);
+    }
+    for (let step = 0; step <= 90; step++)
+      expect(walk(4 + step * 0.1, 26.03 + across * 0.1)).toBe(true);
+    for (let step = 0; step <= 70; step++)
+      expect(walk(34 + step * 0.1, 17.63 + across * 0.1)).toBe(true);
+  }
+});
 
 it("leaves a recessed ground-floor entrance open and blocks the actual back wall", () => {
   const building = {
@@ -296,6 +327,92 @@ describe("Hanoi main city", () => {
         expect(isNearPoi(shop.at, shop.code)).toBe(true);
     }
   });
+  it("connects the ring to the fishing seats and standing spots while keeping the lake blocked", () => {
+    const hut = SERVICE_BUILDINGS.find(({ code }) => code === FISHING_CONFIG.poi)!;
+    const { at } = serviceBuildingFrame(hut);
+    const shore = toHanoiWorld(at(0, -2.1));
+    const landing = toHanoiWorld(at(0, 0.05));
+    expect(isPathWalkable(shore, landing)).toBe(true);
+    expect(hanoiWorldHeight(landing.x, landing.y)).toBeCloseTo(0.67);
+    const junction = toHanoiWorld(at(0, 3.05));
+    expect(isPathWalkable(landing, junction)).toBe(true);
+    expect(isPathWalkable(junction, toHanoiWorld(HANOI_FISHING_ACCESS.keeper))).toBe(true);
+    expect(HANOI_FISHING_ACCESS.stations).toHaveLength(6);
+    for (const point of [...HANOI_FISHING_ACCESS.stations, ...HANOI_FISHING_ACCESS.standingSpots]) {
+      const station = toHanoiWorld(point);
+      const route = findCityRoute(junction, station);
+      expect(route.at(-1)).toEqual(station);
+      expect(route.every((p, i) => i === 0 || isPathWalkable(route[i - 1]!, p))).toBe(true);
+      expect(nearestCityPoi(station)?.code).toBe(FISHING_CONFIG.poi);
+      expect(isNearPoi(station, FISHING_CONFIG.poi)).toBe(true);
+    }
+    expect(isNearPoi(shore, FISHING_CONFIG.poi)).toBe(false);
+    expect(isWalkable(toHanoiWorld(at(0, 6.1)))).toBe(false);
+    expect(isWalkable(toHanoiWorld(at(5.13, 3.3)))).toBe(false);
+    expect(isWalkable(toHanoiWorld(at(3, 1.1)))).toBe(false);
+  });
+
+  it("walks from the ring through the eastern shelter to four separate fishing seats", () => {
+    const access = HANOI_EAST_FISHING_ACCESS;
+    const hut = SERVICE_BUILDINGS.find(({ code }) => code === FISHING_CONFIG.eastPoi)!;
+    const { at } = serviceBuildingFrame(hut);
+    const arrival = toHanoiWorld(access.arrival);
+    const entry = toHanoiWorld(access.entry);
+    const deck = toHanoiWorld(at(0, 3.22));
+    expect(isPathWalkable(arrival, entry)).toBe(true);
+    expect(hanoiWorldHeight(entry.x, entry.y)).toBeCloseTo(0.67);
+    expect(isPathWalkable(entry, deck)).toBe(true);
+    expect(access.stations).toHaveLength(4);
+    for (const local of access.stations) {
+      const seat = toHanoiWorld(local);
+      expect(isPathWalkable(deck, seat)).toBe(true);
+      expect(nearestCityPoi(seat)?.code).toBe(FISHING_CONFIG.eastPoi);
+      expect(isNearPoi(seat, FISHING_CONFIG.eastPoi)).toBe(true);
+    }
+    expect(isWalkable(toHanoiWorld(at(1.2, 2.21)))).toBe(false);
+    expect(isWalkable(toHanoiWorld(at(0, 4.9)))).toBe(false);
+    const west = toHanoiWorld(HANOI_FISHING_ACCESS.keeper);
+    expect(findCityRoute(west, entry).at(-1)).toEqual(entry);
+  });
+
+  it("closes the pedestrian ring, connects both chòi and blocks the old entrances from the shore", () => {
+    const panels = LAKE_BOARDWALK_PANELS;
+    for (let i = 0; i < panels.length; i++) {
+      const a = panels[i]!.center, b = panels[(i + 1) % panels.length]!.center;
+      expect(HANOI_WALK.clear(a, b), `boardwalk panel ${i}`).toBe(true);
+    }
+    const approach = toHanoiWorld(LAKE_BOARDWALK_APPROACH);
+    const gate = toHanoiWorld(LAKE_BOARDWALK_GATE);
+    expect(isPathWalkable(approach, gate)).toBe(true);
+    for (const code of [FISHING_CONFIG.poi, FISHING_CONFIG.eastPoi]) {
+      const hut = SERVICE_BUILDINGS.find((b) => b.code === code)!;
+      const { at } = serviceBuildingFrame(hut);
+      expect(HANOI_WALK.clear(at(3.6, -8.1), at(3.6, -2.1))).toBe(false);
+      const path = findCityRoute(approach, POIS.find((poi) => poi.code === code)!.at);
+      expect(path.length).toBeGreaterThan(2);
+      expect(path.every((p, i) => i === 0 || isPathWalkable(path[i - 1]!, p))).toBe(true);
+    }
+  });
+
+  it("allows purchasing bait and fishing from open floor away from the marked seats", () => {
+    for (const [code, v] of [[FISHING_CONFIG.poi, 4.05], [FISHING_CONFIG.eastPoi, 2.08]] as const) {
+      const hut = SERVICE_BUILDINGS.find((building) => building.code === code)!;
+      const { at } = serviceBuildingFrame(hut);
+      const openFloor = toHanoiWorld(at(0, v));
+      expect(nearestCityPoi(openFloor)?.code).toBe(code);
+      expect(isNearPoi(openFloor, code)).toBe(true);
+      expect(isNearPoi(toHanoiWorld(at(0, -2.1)), code)).toBe(false);
+    }
+  });
+
+  it("leaves the entrance to Cầu Thê Húc on the existing pedestrian surface", () => {
+    const from = { x: 221.1, y: -277.38 };
+    expect(HANOI_WALK.clear(from, THE_HUC.shore)).toBe(true);
+    const landing = toHanoiWorld(THE_HUC.viewpoint);
+    expect(hanoiWorldHeight(landing.x, landing.y)).toBeCloseTo(0.075);
+    expect(LAKE_BOARDWALK_PANELS.some((panel) => panel.stone)).toBe(true);
+  });
+
   it("exposes every existing service at a walkable point with the matching zone", () => {
     for (const poi of POIS) {
       expect(isWalkable(poi.at), poi.code).toBe(true);

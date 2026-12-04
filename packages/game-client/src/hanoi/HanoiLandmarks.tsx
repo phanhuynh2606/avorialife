@@ -1,5 +1,6 @@
 import { HANOI_MODELS } from "@avoria/assets-manifest";
 import {
+  FISHING_CONFIG,
   HANOI_MAP,
   HANOI_OFFSET,
   HANOI_PARK_LANDMARKS,
@@ -384,7 +385,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     }
     for (const [code, name] of [
       ["tra_da_ba_tu", "npc_tra_da_ba_tu"],
-      ["khu_cau_ca", "npc_khu_cau_ca"],
+      [FISHING_CONFIG.poi, "npc_khu_cau_ca"],
+      [FISHING_CONFIG.eastPoi, "npc_choi_cau_bo_dong"],
       ["ben_tau", "npc_ben_tau"],
     ] as const) {
       const sb = SERVICE_BUILDINGS.find((b) => b.code === code);

@@ -10,6 +10,7 @@ import {
   HANOI_MAP,
   HANOI_SERVICES,
   HANOI_SURFACE,
+  LAKE_BOARDWALK_APPROACH,
   SERVICE_BUILDINGS,
   SIDEWALK_WIDTH,
   THAP_BUT,
@@ -51,6 +52,7 @@ interface Sign {
   fg?: string;
   vertical?: boolean;
   alley?: boolean;
+  welcomeGate?: boolean;
 }
 
 const LANDMARK_NAMES: Record<string, string> = {
@@ -186,6 +188,7 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
   const OUTDOOR = new Set(["cong_vien", "quang_truong", "khu_cau_ca", "ben_tau"]);
   // công trình GLB / img2threejs riêng tự mang biển hiệu 3D nên không gắn thêm biển trùng lên mặt tiền
   const SKIP = new Set<string>(["van_phong_phuong", ...Object.keys(FUEL_STATIONS), ...SERVICE_BUILDINGS.map((b) => b.code)]);
+  plaque("LỐI VÀO SÀN CÂU HỒ GƯƠM", { x: LAKE_BOARDWALK_APPROACH.x - 0.4, y: LAKE_BOARDWALK_APPROACH.y - 2 }, -Math.PI / 2);
   for (const svc of HANOI_SERVICES) {
     if (SKIP.has(svc.code)) continue;
     const name = svc.name.toUpperCase();
@@ -241,7 +244,16 @@ export function planHanoiSigns(map: HanoiMap = HANOI_MAP, alleySignPositions?: A
   // showroom ô tô tự vẽ biển LED riêng (ServiceBuildings), quán Dì Út mang biển 3D trong npc_quan_an_vat.glb
   const tbDir = Math.atan2(0.991, 0.137);
   plaque("THÁP BÚT – ĐÀI NGHIÊN", { x: THAP_BUT.gate.x + 6, y: THAP_BUT.gate.y + 3.5 }, tbDir);
-  plaque("CẦU THÊ HÚC · ĐỀN NGỌC SƠN", { x: THE_HUC.viewpoint.x + 2, y: THE_HUC.viewpoint.y + 3.2 }, tbDir);
+  const bridgeYaw = Math.atan2(THE_HUC.shore.x - THE_HUC.island.x, THE_HUC.shore.y - THE_HUC.island.y);
+  const bridgeEntrance = {
+    x: THE_HUC.viewpoint.x + Math.sin(bridgeYaw) * 3.6,
+    y: THE_HUC.viewpoint.y + Math.cos(bridgeYaw) * 3.6,
+  };
+  out.push({
+    text: "CẦU THÊ HÚC · ĐỀN NGỌC SƠN", x: bridgeEntrance.x, z: bridgeEntrance.y,
+    y: hanoiFootHeight(bridgeEntrance) + 3.02, yaw: bridgeYaw, w: 4.25, h: 0.63,
+    plaque: true, welcomeGate: true, bg: "#751f1a", fg: "#ffe3a1",
+  });
   plaque("HỒ HOÀN KIẾM", { x: 36, y: -8 }, -Math.PI / 2);
   return out;
 }
@@ -270,7 +282,7 @@ function atlas(texts: string[]) {
     const text = own ? own.slice(2).join("|") : tone ? t.slice(2) : plaque || shop ? t.slice(1) : t;
     g.fillStyle = tone ? tone.bg : plaque ? "#5c4630" : shop ? "#b3261e" : "#1f5aa6";
     g.fillRect(x, y, CW, RH);
-    g.strokeStyle = plaque || shop ? "#e2c882" : "#ffffff";
+    g.strokeStyle = plaque || shop || tone?.bg === "#751f1a" ? "#e2c882" : "#ffffff";
     g.lineWidth = 4;
     g.strokeRect(x + 4, y + 4, CW - 8, RH - 8);
     g.fillStyle = tone ? tone.fg : plaque ? "#f3e2b4" : shop ? "#ffd75e" : "#ffffff";
@@ -354,6 +366,27 @@ export const HanoiSigns = memo(function HanoiSigns({
         continue;
       }
       faces.push(...panes);
+      if (s.welcomeGate) {
+        const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, pitch = 0) =>
+          frame.push(tint(new THREE.BoxGeometry(w, h, d).rotateX(pitch).translate(x, y, z).applyMatrix4(m), color));
+        const lacquer = "#9f3227", darkLacquer = "#5e241d", brass = "#caa260";
+        box(4.41, 0.79, 0.05, 0, 0, 0, brass);
+        box(5.45, 0.2, 0.43, 0, -0.43, 0, darkLacquer);
+        box(5.48, 0.22, 0.48, 0, 0.41, 0, darkLacquer);
+        for (const x of [-2.49, 2.49]) {
+          box(0.42, 3.18, 0.43, x, -1.22, 0, lacquer);
+          box(0.64, 0.23, 0.63, x, -2.9, 0, "#686766");
+          box(0.52, 0.13, 0.52, x, -2.73, 0, "#86827a");
+          box(0.46, 0.11, 0.47, x, 0.15, 0, brass);
+          box(0.55, 0.19, 0.53, x, 0.31, 0, darkLacquer);
+        }
+        for (const side of [-1, 1]) {
+          box(5.83, 0.12, 0.88, 0, 0.77, side * 0.4, side < 0 ? "#ab4631" : "#bf5238", side * 0.48);
+          box(5.88, 0.11, 0.13, 0, 0.56, side * 0.8, "#853722");
+        }
+        box(5.94, 0.13, 0.15, 0, 0.99, 0, "#873925");
+        continue;
+      }
       frame.push(tint(new THREE.BoxGeometry(s.w + 0.06, s.h + 0.06, 0.06).applyMatrix4(m), s.plaque ? "#3e2f22" : s.shop ? "#e2b84a" : "#e8eef5"));
       if (s.shop) continue; // biển hiệu treo trên mặt tiền, không cần cột
       const post = s.plaque ? PLAQUE.post : 2.75;

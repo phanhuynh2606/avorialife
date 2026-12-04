@@ -70,7 +70,13 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
 
   const bike = audio.createEngine("bicycle");
   const motorbike = audio.createEngine("motorbike");
-  const car = audio.createEngine("car");
+  const car = audio.createEngine("jeep");
+  for (const code of ["ebike", "car", "scooter_ev", "sedan_ev", "supercar_ev"] as const) {
+    const engine = audio.createEngine(code);
+    engine.setSpeed(10, 10);
+    engine.stop();
+  }
+  expect(context.createOscillator).not.toHaveBeenCalled();
   bike.setSpeed(5, 10);
   motorbike.setSpeed(5, 10);
   car.setSpeed(5, 10);

@@ -77,7 +77,7 @@ def height_to_normal(h_map, strength=1.6):
 
 
 def make_pbr_mat(name, base_rgb, roughness, metallic=0.0, seed=1, size=256,
-                 var=0.06, normal_str=1.2, emissive_rgb=None, emissive_strength=0.0):
+                 var=0.06, normal_str=1.2, emissive_rgb=None, emissive_strength=0.0, height_map=None):
     mat = bpy.data.materials.new(name=name)
     nt = mat.node_tree
     nt.nodes.clear()
@@ -90,7 +90,8 @@ def make_pbr_mat(name, base_rgb, roughness, metallic=0.0, seed=1, size=256,
         bsdf.inputs["Emission Strength"].default_value = emissive_strength
 
     if size > 0:
-        n1 = fbm(size, seed, (max(4, size // 8), max(2, size // 16), max(2, size // 32)))
+        n1 = height_map if height_map is not None else fbm(
+            size, seed, (max(4, size // 8), max(2, size // 16), max(2, size // 32)))
         albedo = np.zeros((size, size, 4), dtype=np.uint8)
         for c in range(3):
             v = np.clip(base_rgb[c] + (n1 - 0.5) * var * 2.0, 0.0, 1.0)
@@ -475,41 +476,139 @@ def build_thu_y():
     return b.finalize(), (6.0, -5.8, 3.8), (0, 0, 1.8)
 
 
-def build_khu_cau_ca():
-    """8. Chòi & Cầu Câu Cá Ông Năm (3.7 x 3.5 x 4.0 m) — Bờ Tây Hồ Gươm."""
+def fishing_builder(front):
     mats = base_palette(800)
+    fine_grain = np.repeat(_noise2d(256, 32, 4, 810), 8, axis=1)
+    mats["deck"] = make_pbr_mat("fishing_deck", (0.48, 0.35, 0.23), 0.79,
+                                var=0.048, normal_str=0.64, height_map=fine_grain)
     b = Builder(mats)
-    W, D = 3.7, 3.5
-    # 6 cọc gỗ đóng xuống nước + sàn ván gỗ cao 0.55 m trên mặt hồ
-    for sx in (-1.55, 0.0, 1.55):
-        for sy in (-1.45, 1.45):
-            b.cyl("wood", sx, sy, 0.0, 0.09, 0.10, 1.15, segs=8)
-    b.box("wood", 0, 0, 0.56, W, D, 0.12)
-    # Lan can gỗ 3 mặt (chừa mặt tiền -Y lên bờ)
-    for sy in (-1.55, 1.55):
-        if sy > 0:
-            b.box("wood", 0, sy, 1.28, W - 0.1, 0.08, 0.08)
-    for sx in (-1.75, 1.75):
-        b.box("wood", sx, 0.15, 1.28, 0.08, D - 0.4, 0.08)
-    # 4 cột chòi + mái ngói đỏ 4 mái cong nhẹ
-    for sx in (-1.55, 1.55):
-        for sy in (-1.35, 1.35):
-            b.cyl("wood", sx, sy, 1.72, 0.09, 0.09, 2.25, segs=8)
-    b.box("trim", 0, 0, 2.86, W - 0.1, D - 0.2, 0.14)
-    b.pitched_roof("roof", 0, 0, 2.94, W + 0.25, D + 0.25, 1.05, steps=6)
-    # Biển gỗ chữ vàng KHU CÂU CÁ ÔNG NĂM
-    b.box("wood", 0, -1.62, 2.82, 3.1, 0.10, 0.50)
-    b.box("gold", 0, -1.60, 2.82, 3.22, 0.08, 0.58)
-    b.add_text("gold", "KHU CÂU CÁ ÔNG NĂM", 0, -1.69, 2.82, size=0.22, extrude=0.02)
-    # Ghế câu gỗ, xô đựng cá xanh & 2 cần câu dựng trên sàn
-    b.box("wood", -0.85, 0.55, 0.84, 0.95, 0.42, 0.44)
-    b.cyl("accent", 0.55, 0.65, 0.82, 0.18, 0.15, 0.36, segs=10)
-    b.cyl("wood", 1.15, 1.25, 1.45, 0.025, 0.012, 1.9, segs=6, rot_x=-0.55)
-    b.cyl("wood", -1.15, 1.25, 1.45, 0.025, 0.012, 1.9, segs=6, rot_x=-0.48)
-    # 2 đèn lồng câu đêm
-    for sx in (-1.35, 1.35):
-        b.cyl("lamp", sx, -1.42, 2.48, 0.12, 0.12, 0.26, segs=8)
-    return b.finalize(), (6.0, -5.8, 3.8), (0, 0, 1.8)
+    # Flat connector branches off the shared ring at the same deck height.
+    b.box("wood", 0, front - 0.85, 0.531, 1.9, 1.7, 0.15)
+    for i in range(8):
+        b.box("deck", 0, front - (i + 0.5) * 1.7 / 8, 0.604, 1.9, 1.7 / 8 - 0.009, 0.032)
+    for x in (-0.91, 0.91):
+        b.box("wood", x, front - 0.74, 1.13, 0.08, 1.48, 0.09)
+        b.box("wood", x, front - 1.39, 0.89, 0.10, 0.10, 0.6)
+    return b
+
+
+def build_khu_cau_ca():
+    """Chòi bán mồi và sàn câu mở ra hồ, nối thẳng với lối dạo."""
+    # Keep the original GLB origin. Local map depth zero is Blender Y = -1.75.
+    front = -1.75
+    b = fishing_builder(front)
+    for v, width, columns in ((0, 2.3, (-0.95, 0.95)), (2.25, 10.4, (-4.85, -2.45, 0, 2.45, 4.85))):
+        end = 2.25 if v == 0 else 5.9
+        for x in columns:
+            for row in (v + 0.23, end - 0.23):
+                b.cyl("wood", x, front + row, 0.0, 0.09, 0.11, 1.18, segs=8)
+        b.box("wood", 0, front + (v + end) / 2, 0.531, width, end - v, 0.15)
+        count = round((end - v) / 0.24)
+        step = (end - v) / count
+        for i in range(count):
+            b.box("deck", 0, front + v + (i + 0.5) * step, 0.604, width, step - 0.014, 0.032)
+    for side in (-1, 1):
+        for x, v, length in ((1.08, 1.125, 2.25), (5.13, 4.075, 3.65)):
+            b.box("wood", x * side, front + v, 1.16, 0.1, length, 0.09)
+            for dv in (-length / 2 + 0.08, 0, length / 2 - 0.08):
+                b.box("wood", x * side, front + v + dv, 0.9, 0.14, 0.14, 0.62)
+        b.box("wood", side * 3.17, front + 2.32, 1.16, 4.05, 0.1, 0.09)
+        for x in (2.45, 4.0):
+            b.box("wood", x * side, front + 2.32, 0.9, 0.12, 0.12, 0.59)
+    b.box("wood", 0, front + 5.83, 1.0, 10.4, 0.11, 0.09)
+    for x in (-4.9, -3.55, -2.35, -1.15, 0, 1.15, 2.35, 3.55, 4.9):
+        b.box("wood", x, front + 5.83, 0.84, 0.12, 0.14, 0.48)
+
+    # Quầy mồi trên nhánh Bến Sen, chừa lối đi giữa sàn.
+    kx, ky = -4.15, front + 3.18
+    b.box("stone", kx, ky, 0.65, 1.78, 1.24, 0.08)
+    for sx in (-0.8, 0.8):
+        for sy in (-0.56, 0.56):
+            b.box("wood", kx + sx, ky + sy, 1.56, 0.11, 0.11, 1.81)
+    b.box("green", kx, ky - 0.23, 1.04, 1.66, 0.61, 0.76)
+    b.box("wood", kx, ky - 0.23, 1.46, 1.78, 0.69, 0.09)
+    b.box("green", kx, ky + 0.58, 1.55, 1.64, 0.08, 1.76)
+    for slope in (-1, 1):
+        for tile in range(4):
+            dy = (tile + 0.5) * 0.225
+            b.box("roof", kx, ky + slope * dy, 2.81 - dy * 0.32, 2.09, 0.26, 0.085,
+                  rot_x=-slope * math.atan(0.32))
+    b.box("wood", kx, ky - 0.60, 2.35, 1.76, 0.08, 0.27)
+    b.add_text("gold", "MỒI CÂU ÔNG NĂM", kx, ky - 0.65, 2.35, size=0.135, extrude=0.008)
+    for dx in (-0.53, -0.15, 0.24):
+        b.cyl("accent", kx + dx, ky - 0.23, 1.60, 0.10, 0.086, 0.20, segs=8)
+
+    b.box("wood", 0, front - 0.1, 2.25, 2.23, 0.12, 0.29)
+    for x in (-1.08, 1.08):
+        b.box("wood", x, front + 0.03, 1.43, 0.12, 0.27, 1.66)
+    b.add_text("gold", "KHU CÂU CÁ BẾN SEN", 0, front - 0.17, 2.25, size=0.142, extrude=0.008)
+
+    for x in (-4.15, -2.95, -1.75, 1.75, 2.95, 4.15):
+        for dx in (-0.16, 0.16):
+            for dv in (-0.14, 0.14):
+                b.box("wood", x + dx, front + 5.18 + dv, 0.76, 0.045, 0.045, 0.28)
+        b.box("green", x, front + 5.18, 0.92, 0.46, 0.5, 0.065)
+        b.cyl("accent", x + 0.465, front + 5.165, 0.78, 0.145, 0.12, 0.29, segs=10)
+        b.cyl("wood", x + 0.17, front + 5.71, 1.15, 0.017, 0.012, 1.12, segs=6, rot_x=-0.68)
+    for x in (-2.25, 2.25, 4.3):
+        b.box("wood", x, front + 2.32, 0.91, 0.12, 0.12, 0.67)
+        b.cyl("lamp", x, front + 2.32, 1.27, 0.075, 0.075, 0.15, segs=8)
+
+    # Cluster floating leaves off the sides, outside the area used for casting.
+    for x, v, radius in ((-5.48, 1.03, 0.25), (-4.97, 1.24, 0.31), (-5.60, 1.67, 0.21),
+                         (4.74, 0.96, 0.24), (5.26, 1.2, 0.31), (5.76, 1.64, 0.24)):
+        bm = b.bms["green"]
+        center = bm.verts.new((x, front + v, 0.021))
+        edge = []
+        for index in range(10):
+            angle = 0.25 + index * (math.tau - 0.50) / 9
+            edge.append(bm.verts.new((x + math.cos(angle) * radius,
+                                      front + v + math.sin(angle) * radius * 0.84, 0.017)))
+        bm.faces.new([center, *edge])
+        b.cyl("green", x - 0.03, front + v, 0.005, 0.06, 0.06, 0.02, segs=6)
+    return b.finalize(), (9.0, -12.5, 9.0), (0, 0.15, 0.7)
+
+
+def build_choi_cau_bo_dong():
+    """Chòi câu bờ Đông, mái che lối vào và bốn chỗ câu ngoài trời."""
+    front = -1.75
+    b = fishing_builder(front)
+    for x in (-2.35, 0, 2.35):
+        for v in (0.24, 2.25, 4.42):
+            b.cyl("wood", x, front + v, 0, 0.09, 0.11, 1.18, segs=8)
+    b.box("wood", 0, front + 2.325, 0.531, 5.2, 4.65, 0.15)
+    for i in range(20):
+        step = 4.65 / 20
+        b.box("deck", 0, front + (i + 0.5) * step, 0.604, 5.2, step - 0.014, 0.032)
+
+    for side in (-1, 1):
+        x = side * 2.53
+        b.box("wood", x, front + 2.325, 1.12, 0.11, 4.65, 0.10)
+        b.box("wood", side * 1.775, front + 0.07, 1.12, 1.65, 0.10, 0.10)
+        for v in (0.07, 1.65, 3.1, 4.58):
+            b.box("wood", x, front + v, 0.89, 0.14, 0.14, 0.59)
+        for v in (0.5, 2.21):
+            b.box("wood", side * 1.2, front + v, 1.53, 0.16, 0.16, 1.83)
+        b.cyl("lamp", side * 1.2, front + 0.5, 1.88, 0.095, 0.095, 0.18, segs=8)
+    b.box("wood", 0, front + 4.58, 1.0, 5.2, 0.10, 0.10)
+    for x in (-1.68, 0, 1.68):
+        b.box("wood", x, front + 4.58, 0.83, 0.12, 0.14, 0.48)
+    # Gable ridge along the walkway. The low eaves sit outside the central passage.
+    for side in (-1, 1):
+        for tile in range(6):
+            dx = (tile + 0.5) * 0.25
+            b.box("roof", side * dx, front + 1.35, 2.96 - dx * 0.36, 2.5, 0.29, 0.078,
+                  rot_x=math.atan(0.36), rot_z=side * math.pi * 0.5)
+    b.box("wood", 0, front + 0.42, 2.44, 2.36, 0.10, 0.29)
+    b.add_text("gold", "CHÒI CÂU BỜ ĐÔNG", 0, front + 0.36, 2.44, size=0.16, extrude=0.008)
+    for x in (-1.77, -0.59, 0.59, 1.77):
+        for dx in (-0.15, 0.15):
+            for dv in (-0.14, 0.14):
+                b.box("wood", x + dx, front + 4.01 + dv, 0.76, 0.045, 0.045, 0.28)
+        b.box("green", x, front + 4.01, 0.91, 0.46, 0.46, 0.065)
+        b.cyl("accent", x + 0.435, front + 4.05, 0.76, 0.135, 0.102, 0.27, segs=10)
+        b.cyl("wood", x + 0.14, front + 4.53, 1.12, 0.017, 0.011, 1.04, segs=6, rot_x=-0.65)
+    return b.finalize(), (7.0, -9.8, 6.6), (0, 0, 1.35)
 
 
 def build_ben_tau():
@@ -555,6 +654,7 @@ SPECS = [
     ("npc_quan_an_vat", build_quan_an_vat),
     ("npc_thu_y", build_thu_y),
     ("npc_khu_cau_ca", build_khu_cau_ca),
+    ("npc_choi_cau_bo_dong", build_choi_cau_bo_dong),
     ("npc_ben_tau", build_ben_tau),
 ]
 

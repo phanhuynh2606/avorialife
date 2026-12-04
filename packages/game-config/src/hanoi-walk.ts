@@ -64,6 +64,7 @@ export function createHanoiWalk(
   water: readonly Polygon[] = [],
   plots: readonly HanoiPlot[] = [],
   bounds = HANOI_WALK_BOUNDS,
+  pedestrianDeck?: (point: Point) => boolean,
 ) {
   const fences: Polygon[] = [];
   for (const plot of plots) {
@@ -147,7 +148,7 @@ export function createHanoiWalk(
         (obstacle) => {
           const { outline, holes, west, east, north, south, water } = obstacle;
           return obstacle !== ignore &&
-          !(water && onHanoiBridge(point)) &&
+          !(water && (onHanoiBridge(point) || pedestrianDeck?.(point))) &&
           point.x >= west &&
           point.x <= east &&
           point.y >= north &&

@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
-import { cameraPosition, dot, float, max, mix, mx_noise_float, normalWorld, normalize, oneMinus, positionWorld, pow, sin, time, uniform, vec3, vertexColor } from "three/tsl";
-import { HANOI_SURFACE, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { cameraPosition, cos, dot, float, length, max, mix, mx_noise_float, normalize, oneMinus, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vertexColor } from "three/tsl";
+import { HANOI_MAP, HANOI_SURFACE, lakeBoardwalkHeight, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_PANELS, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { merge, paintGeometry } from "./geo-utils";
 /** Mặt nước Hồ Gươm TSL: sóng 2 tầng + Fresnel phản chiếu trời ngày/đêm, roughness thấp. */
 export function hanoiWaterMaterial() {
@@ -10,8 +10,13 @@ export function hanoiWaterMaterial() {
   const w2 = mx_noise_float(positionWorld.xz.mul(1.25).sub(vec3(time.mul(0.4), time.mul(0.22), 0).xy));
   const ripple = w1.mul(0.6).add(w2.mul(0.4));
   const viewDir = normalize(cameraPosition.sub(positionWorld));
-  const fresnel = pow(oneMinus(max(dot(normalWorld, viewDir), 0)), 3.2);
-  const jade = vec3(0.17, 0.41, 0.36).mul(float(0.88).add(ripple.mul(0.24)));
+  // Normal-only waves keep the shoreline and dock at the authored water level.
+  const swell = cos(positionWorld.x.mul(1.6).add(positionWorld.z.mul(0.6)).sub(time.mul(1.05))).mul(0.045);
+  const cross = cos(positionWorld.z.mul(2.9).sub(positionWorld.x.mul(0.85)).add(time.mul(1.4))).mul(0.026);
+  const surfaceNormal = normalize(vec3(swell.sub(cross.mul(0.29)), 1, swell.mul(0.38).add(cross)));
+  const fresnel = pow(oneMinus(max(dot(surfaceNormal, viewDir), 0)), 3.2);
+  const jade = mix(vec3(0.12, 0.33, 0.28), vec3(0.07, 0.16, 0.18), nightU)
+    .mul(float(0.93).add(ripple.mul(0.22)).add(swell.mul(0.28)));
   const skyRef = mix(vec3(0.6, 0.74, 0.85), vec3(0.08, 0.13, 0.22), nightU);
   m.colorNode = mix(jade, skyRef, fresnel.mul(0.55));
   return { material: m, night: nightU };
@@ -19,15 +24,76 @@ export function hanoiWaterMaterial() {
 
 /** Dải đèn phản chiếu mặt hồ ban đêm (từ /lab/phocohen): ánh vàng ấm lấp lánh nhẹ theo sóng nước. */
 export function hanoiLakeGlintsMaterial() {
-  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, opacity: 0.66, depthWrite: false, roughness: 1 });
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const nightU = uniform(0);
   const shimmer = sin(time.mul(2.4).add(positionWorld.x.mul(1.1)).add(positionWorld.z.mul(0.9))).mul(0.22).add(0.78);
-  m.colorNode = vertexColor();
-  m.emissiveNode = vertexColor().mul(float(2.2).mul(nightU).mul(shimmer));
+  const edge = length(uv().sub(vec2(0.5)).mul(2));
+  const profile = oneMinus(smoothstep(0.14, 1, edge));
+  m.colorNode = vertexColor().mul(1.15);
+  m.opacityNode = profile.mul(shimmer).mul(nightU).mul(0.52);
   return { material: m, night: nightU };
 }
 
-/** Vạch rêu/ẩm dọc mép kè đá Hồ Gươm + dải đèn phản chiếu mặt hồ ban đêm (`lakeGlints`). */
+const BOARDWALK_PLANKS = ["#795831", "#886239", "#946c42"].map((color) => new THREE.Color(color));
+const BOARDWALK_FRAME = new THREE.Color("#54381e");
+
+function buildBoardwalk() {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  type Vertex = readonly [number, number, number];
+  const at = (a: Point, b: Point, ay: number, by: number, t: number): Vertex =>
+    [a.x + (b.x - a.x) * t, ay + (by - ay) * t, a.y + (b.y - a.y) * t];
+  const lift = ([x, y, z]: Vertex, height: number): Vertex => [x, y + height, z];
+  const quad = (a: Vertex, b: Vertex, c: Vertex, d: Vertex, color: THREE.Color) => {
+    for (const v of [a, b, c, a, c, d]) {
+      positions.push(...v);
+      colors.push(color.r, color.g, color.b);
+    }
+  };
+  function timber(a: Vertex, b: Vertex, c: Vertex, d: Vertex, depth: number) {
+    const e = lift(a, -depth), f = lift(b, -depth), g = lift(c, -depth), h = lift(d, -depth);
+    quad(a, b, c, d, BOARDWALK_FRAME);
+    quad(a, e, f, b, BOARDWALK_FRAME);
+    quad(b, f, g, c, BOARDWALK_FRAME);
+    quad(c, g, h, d, BOARDWALK_FRAME);
+    quad(d, h, e, a, BOARDWALK_FRAME);
+  }
+  function rail(a: Vertex, b: Vertex, cap: boolean) {
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const nx = (b[2] - a[2]) / length * 0.06;
+    const nz = (a[0] - b[0]) / length * 0.06;
+    const offset = ([x, y, z]: Vertex, sign: number, rise: number): Vertex => [x + sign * nx, y + rise, z + sign * nz];
+    for (const height of [0.48, 0.94]) {
+      timber(offset(a, -1, height), offset(b, -1, height), offset(b, 1, height), offset(a, 1, height), 0.09);
+    }
+    if (cap) {
+      const [x, y, z] = a;
+      timber([x - 0.075, y + 0.97, z - 0.075], [x - 0.075, y + 0.97, z + 0.075],
+        [x + 0.075, y + 0.97, z + 0.075], [x + 0.075, y + 0.97, z - 0.075], 1.82);
+    }
+  }
+  [...LAKE_BOARDWALK_PANELS, ...LAKE_BOARDWALK_ENTRY].forEach(({ edge: [a, b, c, d], heights, outerRail, innerRail, stone }, i) => {
+    if (stone) return;
+    const y = heights.map((h) => h + 0.014);
+    const outer = (t: number) => at(a, b, y[0]!, y[1]!, t);
+    const inner = (t: number) => at(d, c, y[3]!, y[2]!, t);
+    timber(lift(outer(0), -0.02), lift(outer(1), -0.02), lift(inner(1), -0.02), lift(inner(0), -0.02), 0.15);
+    const planks = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 0.32));
+    for (let j = 0; j < planks; j++) {
+      const start = (j + 0.018) / planks, end = (j + 0.982) / planks;
+      quad(outer(start), outer(end), inner(end), inner(start), BOARDWALK_PLANKS[(i * 5 + j) % 3]!);
+    }
+    if (outerRail) rail(outer(0), outer(1), i % 2 === 0);
+    if (innerRail) rail(inner(1), inner(0), i % 2 === 0);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Kè đá, ván lối dạo và phản chiếu đèn dọc hồ. */
 export function buildLakeShoreDetails(water: Polygon | undefined) {
   if (!water) return { lakeMoss: null, lakeGlints: null };
   const mossParts: THREE.BufferGeometry[] = [];
@@ -44,9 +110,9 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
   const inLake = (x: number, z: number) =>
     inRing(x, z, water.outline) && !(water.holes ?? []).some((h) => inRing(x, z, h));
   const h01 = (n: number) => ((Math.imul(n + 0x9e3779b9, 2654435761) >>> 0) % 10000) / 10000;
-  const pushPainted = (target: THREE.BufferGeometry[], g: THREE.BufferGeometry, color: string) => {
+  const pushPainted = (target: THREE.BufferGeometry[], g: THREE.BufferGeometry, color: string, keepUv = false) => {
     const geo = g.index ? g.toNonIndexed() : g;
-    geo.deleteAttribute("uv");
+    if (!keepUv) geo.deleteAttribute("uv");
     target.push(paintGeometry(geo, color));
   };
 
@@ -86,6 +152,10 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
         const s = (bi + 0.5) * bw;
         const bx = a.x + ux * s + ix * 0.14;
         const bz = a.y + uz * s + iz * 0.14;
+        // At a ramp, the deck replaces the coping rather than cutting through it.
+        if (ring === water.outline && water.id === HANOI_MAP.water[0]?.id &&
+            [-0.4, 0, 0.4].some((t) => lakeBoardwalkHeight({ x: bx + ux * bw * t, y: bz + uz * bw * t }) !== undefined))
+          continue;
         const shade = (bi + i) % 2 === 0 ? "#6d7879" : "#788382";
         pushPainted(
           mossParts,
@@ -112,6 +182,7 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
           h01(k * 31) > 0.45 ? "#455c39" : "#516b3f",
         );
       }
+
     }
   }
 
@@ -147,7 +218,7 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
         const gz = sz + iz * dist + uz * jitter;
         if (!inLake(gx, gz)) continue;
         const w = (1.15 - f * 0.75) * (0.8 + h01(id * 53 + g * 7) * 0.4);
-        const l = 0.24 + h01(id * 61 + g * 11) * 0.18;
+        const l = 0.38 + h01(id * 61 + g * 11) * 0.25;
         const intensity = 1 - f * 0.82;
         const col = new THREE.Color(1.0 * intensity, 0.56 * intensity, 0.16 * intensity);
         pushPainted(
@@ -157,6 +228,7 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
             .rotateY(rotY)
             .translate(gx, HANOI_SURFACE.water + 0.014, gz),
           `#${col.getHexString()}`,
+          true,
         );
       }
       next += 18;
@@ -164,5 +236,6 @@ export function buildLakeShoreDetails(water: Polygon | undefined) {
     walked += len;
   }
 
+  if (water.id === HANOI_MAP.water[0]?.id) mossParts.push(buildBoardwalk());
   return { lakeMoss: merge(mossParts), lakeGlints: merge(glintParts) };
 }
