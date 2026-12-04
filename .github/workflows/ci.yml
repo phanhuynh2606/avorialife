@@ -3,8 +3,10 @@ name: CI Quality Gate
 on:
   push:
     branches: [main, master, develop]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main, master, develop]
+    paths-ignore: ["**.md", "docs/**"]
 
 jobs:
   verify:
