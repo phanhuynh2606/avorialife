@@ -243,7 +243,8 @@ export function createHanoiWalk(
     return tangent ? { tangent } : null;
   }
 
-  function route(from: Point, to: Point, allowed?: (a: Point, b: Point) => boolean): Point[] {
+  /** `margin`: chỉ dò trong vòng tròn quanh đoạn from→to (bán kính nửa đoạn + margin), để điểm không tới được bỏ cuộc sớm thay vì quét cả bản đồ. */
+  function route(from: Point, to: Point, allowed?: (a: Point, b: Point) => boolean, margin = Infinity): Point[] {
     const canCross = (a: Point, b: Point) => (!allowed || allowed(a, b)) && clear(a, b);
     if (canCross(from, to)) return [from, to];
     const step = 2;
@@ -274,6 +275,8 @@ export function createHanoiWalk(
     const start = attach(from);
     const end = attach(to);
     if (start < 0 || end < 0) return [];
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const reach = Math.hypot(to.x - from.x, to.y - from.y) / 2 + margin;
     const parent = new Int32Array(cols * rows).fill(-1);
     const queue = [start];
     parent[start] = start;
@@ -287,6 +290,8 @@ export function createHanoiWalk(
         id % cols < cols - 1 ? id + 1 : -1,
       ]) {
         if (next < 0 || next >= parent.length || parent[next] !== -1) continue;
+        const np = point(next);
+        if (Math.hypot(np.x - mid.x, np.y - mid.y) > reach) continue;
         const edge =
           Math.min(id, next) * 2 + (Math.abs(next - id) === 1 ? 0 : 1);
         let open = edgeCache.get(edge);

@@ -7,7 +7,7 @@ afterEach(() => {
 
 it("mở một context sau thao tác, lưu âm lượng và giới hạn một động cơ", async () => {
   const makeGain = () => ({
-    connect: vi.fn(),
+    connect: vi.fn((node: unknown) => node),
     disconnect: vi.fn(),
     gain: { value: 1, setTargetAtTime: vi.fn() },
   });
@@ -15,6 +15,7 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
     connect: vi.fn(() => makeGain()),
     disconnect: vi.fn(),
     frequency: { value: 0, setTargetAtTime: vi.fn() },
+    detune: { value: 0 },
     start: vi.fn(),
     stop: vi.fn(),
   });
@@ -24,6 +25,12 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
     state: "running",
     createGain: vi.fn(makeGain),
     createOscillator: vi.fn(makeOscillator),
+    createBiquadFilter: vi.fn(() => ({
+      ...makeGain(),
+      type: "",
+      Q: { value: 0 },
+      frequency: { value: 0, setTargetAtTime: vi.fn() },
+    })),
     resume: vi.fn(async () => {}),
     suspend: vi.fn(async () => {}),
   };
@@ -67,11 +74,19 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   bike.setSpeed(5, 10);
   motorbike.setSpeed(5, 10);
   car.setSpeed(5, 10);
-  expect(context.createOscillator).toHaveBeenCalledTimes(1);
+  // mỗi động cơ đúng 1 bộ lọc: xe đạp im, xe thứ hai chờ xe đang kêu dừng
+  expect(context.createBiquadFilter).toHaveBeenCalledTimes(1);
   motorbike.stop();
   car.setSpeed(5, 10);
-  expect(context.createOscillator).toHaveBeenCalledTimes(2);
+  expect(context.createBiquadFilter).toHaveBeenCalledTimes(2);
+  const pitch = () =>
+    context.createOscillator.mock.results.at(-1)!.value.frequency.setTargetAtTime.mock.calls.at(-1)![0];
+  const carHz = pitch();
   car.stop();
+  const sport = audio.createEngine("sport");
+  sport.setSpeed(5, 10);
+  expect(pitch()).not.toBe(carHz);
+  sport.stop();
 
   visibility.hidden = true;
   visibility.dispatchEvent(new Event("visibilitychange"));

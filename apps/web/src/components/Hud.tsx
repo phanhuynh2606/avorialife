@@ -659,6 +659,7 @@ export function Hud({
         renderer={renderer}
         fps={fps}
         tutorialFinished={tutorialFinished}
+        player={{ username: profile.username, displayName: profile.displayName, level: profile.level, title: profile.activeTitleName }}
       />
     </div>
   );

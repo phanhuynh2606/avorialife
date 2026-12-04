@@ -254,9 +254,11 @@ const COLS = 4,
 function atlas(texts: string[]) {
   const rows = Math.max(1, Math.ceil(texts.length / COLS));
   const c = document.createElement("canvas");
-  c.width = COLS * CW;
-  c.height = rows * RH;
+  const scale = Math.min(Math.max(2, window.devicePixelRatio), 4, 4096 / (COLS * CW), 4096 / (rows * RH));
+  c.width = Math.floor(COLS * CW * scale);
+  c.height = Math.floor(rows * RH * scale);
   const g = c.getContext("2d")!;
+  g.scale(c.width / (COLS * CW), c.height / (rows * RH));
   texts.forEach((t, i) => {
     const x = (i % COLS) * CW,
       y = Math.floor(i / COLS) * RH;
@@ -281,7 +283,8 @@ function atlas(texts: string[]) {
   });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.generateMipmaps = true;
   return { tex, rows };
 }
 

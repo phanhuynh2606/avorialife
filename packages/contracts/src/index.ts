@@ -647,6 +647,7 @@ export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   x: number | null;
   y: number | null;
   riding?: boolean;
+  vehicleYaw?: number;
   vehicle?: PlayerVehicleView["kind"] | null;
   /** Ngoại hình để người khác vẽ đúng nhân vật; chỉ gửi ở snapshot/spawn (player:moved bỏ qua cho nhẹ gói). */
   look?: RealtimeLook;

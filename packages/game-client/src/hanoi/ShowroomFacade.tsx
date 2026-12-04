@@ -209,9 +209,10 @@ export function makeShowroomFrontage() {
 
 function makeSign() {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 160;
+  canvas.width = 4096;
+  canvas.height = 640;
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(4, 4);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#e0b884";
@@ -225,7 +226,8 @@ function makeSign() {
   ctx.fillRect(784, 86, 155, 3);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
   return texture;
 }
 

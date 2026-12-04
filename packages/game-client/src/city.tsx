@@ -346,30 +346,20 @@ function PoiZoneBox({
 const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 
 function PoiZones({ bridge }: { bridge: GameBridge }) {
-  const [nav, setNav] = useState<{ targetCode: string | null; shipperCode: string | null }>({
-    targetCode: null,
-    shipperCode: null,
-  });
+  // Điểm đến thường chỉ có vòng đích của NavTrail; ô vùng giao hàng vẫn giữ để shipper biết chỗ đứng
+  const [shipperCode, setShipperCode] = useState<string | null>(null);
   useEffect(
     () =>
       bridge.onCommand((c) => {
-        if (c.type === "setNavRoute") {
-          setNav({ targetCode: c.targetCode ?? null, shipperCode: c.shipperCode ?? null });
-        }
+        if (c.type === "setNavRoute") setShipperCode(c.shipperCode ?? null);
       }),
     [bridge],
   );
-  const shipperPoi = nav.shipperCode ? POIS.find((p) => p.code === nav.shipperCode) ?? null : null;
-  const targetPoi =
-    nav.targetCode &&
-    nav.targetCode !== nav.shipperCode &&
-    !(nav.targetCode in FUEL_STATIONS)
-      ? POIS.find((p) => p.code === nav.targetCode) ?? null
-      : null;
+  const shipperPoi = shipperCode ? POIS.find((p) => p.code === shipperCode) ?? null : null;
 
   return (
     <group>
-      {FUEL_POIS.filter((poi) => poi.code !== nav.shipperCode).map((poi) => (
+      {FUEL_POIS.filter((poi) => poi.code !== shipperCode).map((poi) => (
         <PoiZoneBox
           key={poi.code}
           poi={poi}
@@ -377,12 +367,13 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
         />
       ))}
       {shipperPoi && <PoiZoneBox key={`shipper:${shipperPoi.code}`} poi={shipperPoi} color="#fbbf24" beacon />}
-      {targetPoi && <PoiZoneBox key={`target:${targetPoi.code}`} poi={targetPoi} color="#49e06c" />}
     </group>
   );
 }
 
 /** Sông Bến Sen: mặt nước ánh trời, sóng nhẹ bằng pháp tuyến nhiễu (không dời đỉnh). */
+
+const NAV_ARROW_END_GAP = 6;
 
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
@@ -411,20 +402,22 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
 
   const markers = useMemo(() => {
     const out: { x: number; y: number; z: number; yaw: number }[] = [];
-    for (let i = 1; i < route.length && out.length < 180; i++) {
-      const a = route[i - 1]!;
-      const b = route[i]!;
-      const dx = b.x - a.x;
-      const dz = b.y - a.y;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.5) continue;
-      const yaw = Math.atan2(dx, dz);
-      for (let d = 1.6; d < len - 0.8 && out.length < 180; d += 3.5) {
-        const t = d / len;
-        const x = a.x + dx * t;
-        const z = a.y + dz * t;
-        out.push({ x, y: citySurfaceHeight(x, z) + 0.08, z, yaw });
-      }
+    // Lộ trình đi theo lưới 2 m nên gấp khúc: lấy hướng theo dây cung ±1,5 m cho mũi tên khỏi quay ngang dọc
+    const cum = [0];
+    for (let i = 1; i < route.length; i++)
+      cum.push(cum[i - 1]! + Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.y - route[i - 1]!.y));
+    const total = cum.at(-1) ?? 0;
+    const at = (d: number) => {
+      let i = 1;
+      while (i < route.length - 1 && cum[i]! < d) i++;
+      const a = route[i - 1]!, b = route[i]!;
+      const t = Math.min(1, Math.max(0, (d - cum[i - 1]!) / (cum[i]! - cum[i - 1]! || 1)));
+      return { x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t };
+    };
+    // Gần đích thì để vòng đích dẫn, không rải mũi tên sát cửa hàng
+    for (let d = 1.6; d < total - NAV_ARROW_END_GAP && out.length < 180; d += 3.5) {
+      const p = at(d), back = at(d - 1.5), ahead = at(d + 1.5);
+      out.push({ x: p.x, y: citySurfaceHeight(p.x, p.z) + 0.08, z: p.z, yaw: Math.atan2(ahead.x - back.x, ahead.z - back.z) });
     }
     return out;
   }, [route]);
@@ -521,7 +514,7 @@ export function City({
         />
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
-      <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors />
+      <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />
       <NavTrail bridge={bridge} />

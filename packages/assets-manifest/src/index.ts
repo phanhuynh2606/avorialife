@@ -19,6 +19,7 @@ export type AssetKey =
   | (typeof AssetKeys.AUDIO)[keyof typeof AssetKeys.AUDIO];
 
 export const VEHICLE_IMPACT_AUDIO = "/mp3/vehicle-impact.mp3";
+export const RAINCOATS_MODEL = "/models/outfits/raincoats.glb";
 
 export const GAME_HALL_ASSETS = {
   floors: [
@@ -59,6 +60,7 @@ export const HANOI_MODELS = {
   thap_but: "/models/city/thap_but.glb",
   dong_kinh_nghia_thuc: "/models/city/dong_kinh_nghia_thuc.glb",
   npc_tra_da_ba_tu: "/models/city/npc_tra_da_ba_tu.glb",
+  npc_tiem_xe_dap: "/models/city/npc_tiem_xe_dap.glb",
   npc_tiem_may: "/models/city/npc_tiem_may.glb",
   npc_cho_troi: "/models/city/npc_cho_troi.glb",
   npc_nha_van_hoa: "/models/city/npc_nha_van_hoa.glb",

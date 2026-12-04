@@ -23,7 +23,6 @@ STOREFRONTS = {
     "quan_an_vat": ("QUÁN ĂN VẶT DÌ ÚT", "BÁNH NÓNG · CHÈ NHÀ NẤU", "e7b178", "324f42", "a9503c"),
     "tiem_tien_loi": ("TIỆM TIỆN LỢI CÔ MAI", "HÀNG TRỐNG · 24H", "e9d3ac", "236956", "923d35"),
     "tiem_goi_dau": ("GỘI ĐẦU CHỊ NGÂN", "THẢO MỘC · THƯ GIÃN", "e8ceae", "427257", "b35768"),
-    "tiem_xe_dap": ("CỬA HÀNG XE CHÚ BẢY", "XE ĐẠP · SỬA XE", "d4bd91", "354b56", "a35838"),
 }
 
 
@@ -50,14 +49,14 @@ def make_sign(mat, title, subtitle, background, path):
 from PIL import Image, ImageDraw, ImageFont
 import sys
 path, font, title, subtitle, background = sys.argv[1:]
-im = Image.new("RGB", (512, 128), "#" + background)
+im = Image.new("RGB", (2048, 512), "#" + background)
 d = ImageDraw.Draw(im)
-d.rounded_rectangle((8, 8, 503, 119), radius=13, outline="#d4ad72", width=2)
-d.line((100, 79, 412, 79), fill="#d4ad72", width=1)
-for line, y, size, width, fill in [(title, 47, 36, 466, "#fff3d5"), (subtitle, 98, 19, 400, "#f0cb94")]:
+d.rounded_rectangle((32, 32, 2012, 476), radius=52, outline="#d4ad72", width=10)
+d.line((400, 316, 1648, 316), fill="#d4ad72", width=5)
+for line, y, size, width, fill in [(title, 188, 156, 1864, "#fff3d5"), (subtitle, 392, 84, 1600, "#f0cb94")]:
     while d.textlength(line, font=(f := ImageFont.truetype(font, size))) > width:
         size -= 1
-    d.text((256, y), line, font=f, fill=fill, anchor="mm")
+    d.text((1024, y), line, font=f, fill=fill, anchor="mm")
 im.save(path)
 """, str(path), str(SIGN_FONT), title, subtitle, background], check=True)
     tree = mat.node_tree
@@ -485,43 +484,6 @@ def convenience(b):
         b.box("trim", x, .40, 3.85, .16, .15, .08)
 
 
-def bike(b, x, y, color):
-    for offset in (-.45, .45):
-        center = (x + offset, y, .37)
-        rim = [(center[0] + .34 * math.cos(i * math.tau / 12), y,
-                center[2] + .34 * math.sin(i * math.tau / 12)) for i in range(12)]
-        for i, point in enumerate(rim):
-            b.beam("shade", point, rim[(i + 1) % len(rim)], .054)
-            if i % 3 == 0:
-                b.beam("metal", center, point, .018)
-    points = [(x - .45, y, .37), (x - .20, y, .73), (x + .08, y, .35),
-              (x + .28, y, .81), (x + .45, y, .37)]
-    for i, j in ((0, 1), (0, 2), (1, 2), (1, 3), (2, 3), (3, 4)):
-        b.beam(color, points[i], points[j], .04)
-    b.box("shade", x - .22, y, .81, .19, .075, .06)
-    b.box("metal", x + .29, y, .85, .06, .34, .045)
-
-
-def bike_shop(b):
-    w, f, h = b.w, b.front, b.h
-    b.floor()
-    b.shell(h - 1.02)
-    b.box("shade", 0, f + .05, 1.45, w - .63, .22, 2.84)
-    b.box("wall", 0, f + .10, 4.84, w - .23, .30, 2.84)
-    for side in (-1, 1):
-        b.pilaster(side * (w / 2 - .23), .62, 3.45, .18, "accent")
-        b.box("wood", side * (w / 2 - .52), f - .02, 1.46, .70, .15, 2.69)
-        for j in range(5):
-            b.box("accent", side * (w / 2 - .51), f - .12, .54 + j * .39, .55, .035, .07)
-    for x, y, color in ((-1.67, .83, "red"), (-1.6, 1.71, "accent"), (1.81, 1.19, "yellow")):
-        bike(b, x, y, color)
-    b.awning(f, 3.08, 11)
-    b.sign(w * .89, f - .17, 3.76, .66)
-    upper_windows(b, f - .06, 5.05, w * .91, 1.42, False)
-    b.ledge("trim", 6.19, .17)
-    b.roof(f - .2, h - 1.05, .84)
-
-
 def render_preview(output, house):
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
@@ -560,9 +522,11 @@ def main():
         "node", "-e", "console.log(JSON.stringify(require('./packages/game-config/dist/hanoi-layout').NPC_EXTERIORS))",
     ], cwd=ROOT, encoding="utf-8"))
     builders = {"thu_y": vet_clinic, "cho_troi": market, "nha_van_hoa": public_hall, "quan_an_vat": snack_shop,
-                "tiem_tien_loi": convenience, "tiem_xe_dap": bike_shop}
+                "tiem_tien_loi": convenience}
     for spec in specs:
         code = spec["code"]
+        if code == "tiem_xe_dap":
+            continue  # Dedicated Cycles bake in build-tiem-xe-chu-bay.py.
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.unit_settings.system = "METRIC"
         sign_path = output / f"sign_{code}.png"

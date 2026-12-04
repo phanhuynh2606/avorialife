@@ -263,6 +263,7 @@ export function createRealtimeServer(
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
+    ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
     vehicle: d.riding ? (d.vehicle ?? null) : null,
     ...(metadata ? { guildTag: d.guildTag, guildBadge: d.guildBadge } : {}),
     ...(metadata && d.look ? { look: d.look } : {}),

@@ -193,17 +193,17 @@ export function useCity(input: Input) {
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
             .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!,
-              riding: !!p.riding, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie })),
+              riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
           bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y,
-            riding: !!p.riding, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie } });
+            riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicle: p.vehicle, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, vehicle: p.vehicle, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie } });
       },
       onMarriage: (event) => bridge.send({ type: "remoteMarriage",
         playerId: isSelf(event.playerId) ? "self" : event.playerId, marriage: event.marriage }),

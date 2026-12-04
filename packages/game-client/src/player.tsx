@@ -8,7 +8,6 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { BICYCLE_CLIP, CAR_CLIP, FOOT_CLIP, SIT_CLIP, type AvatarClip } from "./avatar/constants";
 import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { PresetAvatar } from "./avatar/PresetAvatar";
-import { Raincoat } from "./raincoat";
 import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useBicycleTransition } from "./hooks/use-bicycle-transition";
@@ -29,13 +28,15 @@ import {
   findCityVault,
   sweepHanoiVehicle,
   vehicleYawDelta,
+  HANOI_VEHICLE_FOOTPRINTS,
+  PLAYER_COLLISION_RADIUS,
   CHARACTERS_CONFIG,
   type EmoteCode,
   type VehicleKind,
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, VehicleMesh, driverDoorAngle, driverDoorStand, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, VehicleMesh, carEyeHeight, driverDoorAngle, driverDoorStand, vehicleRiderSeat } from "./vehicles";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
 import {
@@ -252,13 +253,13 @@ export function PlayerController({
     const off = bridge?.onCommand((c) => { if (c.type === "honk") honk(); });
     return () => { window.removeEventListener("keydown", onKey); off?.(); };
   }, [activeVehicle, bridge, city]);
-  // tiếng máy theo tốc độ khi đang lái ngoài phố (xe đạp/xe điện createEngine tự im)
+  // tiếng máy theo tốc độ khi đang lái ngoài phố, mỗi dòng xe một màu tiếng (xe đạp im)
   const engine = useRef<ReturnType<typeof createEngine> | null>(null);
   useEffect(() => {
     if (!city || !riding) return;
-    const e = (engine.current = createEngine(activeVehicle));
+    const e = (engine.current = createEngine(activeCode));
     return () => { e.stop(); engine.current = null; };
-  }, [city, riding, activeVehicle]);
+  }, [city, riding, activeCode]);
   // Xe 2 bánh dùng chung động tác nhấc chân qua yên của xe đạp; ô tô đã tách cửa lái thì mở cửa bước vào, xe khác lên thẳng
   const carDoor = activeVehicle === "car" ? driverDoorStand(activeCode) : null;
   const bicycleMode = mode === "city" && hasBicycle && (activeVehicle !== "car" || !!carDoor);
@@ -450,6 +451,8 @@ export function PlayerController({
   const rideView = useRef(0);
   const viewBlend = useRef(0);
   const firstPersonRef = useRef(false);
+  const hideBody = useRef(false);
+  const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
   const lean = useRef(0);
@@ -479,11 +482,24 @@ export function PlayerController({
     [houseLevel, kennel, hasCar, orchard],
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
-  const ok = indoor
+  const terrainOk = indoor
     ? (x: number, z: number) => interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
     : city
     ? cityWalkable
     : (x: number, z: number) => walkable(x, z, rects, fences);
+  // Ô tô đỗ lại sau khi xuống xe là vật cản; xe 2 bánh nhỏ vẫn đi xuyên như cũ
+  const parkedCar = activeVehicle === "car" && !riding && !rideTransition ? parkedBicycle : null;
+  const ok = parkedCar
+    ? (x: number, z: number) => {
+        const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[activeCode]!;
+        const dx = x - parkedCar.x, dz = z - parkedCar.z;
+        const sin = Math.sin(parkedCar.yaw), cos = Math.cos(parkedCar.yaw);
+        const along = dx * sin + dz * cos, side = dx * cos - dz * sin;
+        const r = PLAYER_COLLISION_RADIUS;
+        const inside = Math.abs(side) < half + r && along > -rear - r && along < front + r;
+        return !inside && terrainOk(x, z);
+      }
+    : terrainOk;
   const okRef = useRef(ok);
   okRef.current = ok;
   // Camera góc nhìn thứ ba (chế độ mặc định): đứng sau lưng, cao hơn đầu, nhìn chếch xuống. Tắt kéo dời (pan) để
@@ -727,8 +743,11 @@ export function PlayerController({
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
+      carEye: carEyeHeight(activeCode),
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
+    // Ô tô kín mui chưa có nội thất: góc nhìn thứ nhất ẩn thân xe, chỉ thấy đường như camera buồng lái
+    hideBody.current = firstPersonRef.current && closedCar;
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
@@ -779,6 +798,7 @@ export function PlayerController({
       : (oneShot?.clip ?? "idle"));
   const seatPose = riding && !rideTransition ? vehicleRiderSeat(activeCode) : null;
   const vaultSupport = act === FOOT_CLIP.VAULT ? foot.action?.vault?.support : undefined;
+  const raincoat = rain && !indoor && !rideTransition && !seat ? (riding ? activeVehicle : "walk") : undefined;
   return (
     <>
       <mesh
@@ -817,7 +837,7 @@ export function PlayerController({
       <group ref={body} name="local-player">
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
-          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} night={night} />
+          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
@@ -837,8 +857,8 @@ export function PlayerController({
               progress={foot.action ? foot.progress : undefined}
               onFinished={finishAvatarClip}
               onReady={onAvatarReady}
+              raincoat={raincoat === "car" ? undefined : raincoat}
             />
-            <Raincoat visible={rain && riding && activeVehicle !== "car"} />
             {vaultSupport && <VaultHand support={vaultSupport} yaw={yaw.current} progress={foot.progress} />}
             <RiderRig
               hide={firstPersonRef}

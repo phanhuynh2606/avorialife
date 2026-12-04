@@ -291,7 +291,8 @@ def optimize(lib, original, destination, work):
         output.extend(b"\x00" * (-len(output) % 4))
         return index
 
-    for im, role in ((color, "color"), (orm, "orm"), (normal, "normal")):
+    color_role = "color_uastc" if any("Sign_Atlas" in m.get("name", "") for m in materials) else "color"
+    for im, role in ((color, color_role), (orm, "orm"), (normal, "normal")):
         if im is None:
             continue
         png = io.BytesIO()

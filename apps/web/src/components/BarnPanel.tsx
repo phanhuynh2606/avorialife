@@ -3,6 +3,7 @@
 import { CROPS_CONFIG, LIVESTOCK_CONFIG, barnOf, type BarnType, type Species } from "@avoria/game-config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
+import { loadPlayBag } from "../lib/play-inventory";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
@@ -13,16 +14,18 @@ export type BarnView = { type: BarnType; tier: number; capacity: number; feedPor
 const TITLE: Record<BarnType, string> = { CHICKEN: "Chuồng gà", COW: "Chuồng bò", PIG: "Chuồng lợn", FISH: "Ao cá" };
 
 /** Bảng chuồng (v1/livestock): xây/nâng chuồng, mua con giống, mua cám, đổ máng, nhận sản phẩm. Giá chỉ để hiển thị, server quyết. */
-export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: {
+export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: {
   type: BarnType;
   level: number;
   offset: number;
   onClose: () => void;
   onChanged: () => void;
-  onError: (msg: string) => void;
+  onToast: (msg: string) => void;
 }) {
   const [barn, setBarn] = useState<BarnView | null | undefined>(undefined);
   const [loadErr, setLoadErr] = useState(false);
+  // Số phần cám trong túi: nút mua chỉ bỏ vào túi, phải hiện số để người chơi biết bấm "Đổ" mới cho ăn
+  const [feedInBag, setFeedInBag] = useState<number | null>(null);
   // Giữ key của thao tác chưa rõ kết quả (lỗi mạng): bấm lại cùng thao tác thì server trả kết quả cũ, không trừ 2 lần
   const pending = useRef<{ sig: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,8 +38,10 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: 
 
   const load = useCallback(async () => {
     try {
-      const all = await api<BarnView[]>("v1/livestock/barns");
+      const [all, bag] = await Promise.all([api<BarnView[]>("v1/livestock/barns"), loadPlayBag()]);
       setBarn(all.find((b) => b.type === type) ?? null);
+      const feedCode = LIVESTOCK_CONFIG[type].feed?.code;
+      setFeedInBag(bag.reduce((n, it) => (it.code === feedCode ? n + it.quantity : n), 0));
       setLoadErr(false);
     } catch {
       setLoadErr(true);
@@ -47,10 +52,10 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: 
     void load();
     const id = setInterval(() => setNow(Date.now() + offset), 1000);
     return () => clearInterval(id);
-  }, [load, offset, onError]);
+  }, [load, offset]);
 
   // Thao tác có tiền/vật phẩm: lỗi mạng giữ key để thử lại an toàn; server đã trả lời (ApiError) thì bỏ key
-  async function act(path: string, body: object) {
+  async function act(path: string, body: object, done?: string) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -59,9 +64,10 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: 
     try {
       await api(`v1/livestock/${path}`, { method: "POST", headers: { "Idempotency-Key": pending.current.key }, body: JSON.stringify(body) });
       pending.current = null;
+      if (done) onToast(done);
     } catch (e) {
       if (e instanceof ApiError) pending.current = null;
-      onError(e instanceof ApiError ? e.message : "Mất kết nối, bấm lại để thử tiếp.");
+      onToast(e instanceof ApiError ? e.message : "Mất kết nối, bấm lại để thử tiếp.");
     } finally {
       // Thành công hay lỗi vẫn tải lại chuồng + HUD để thấy trạng thái thật
       await load();
@@ -109,6 +115,9 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: 
       actionLabel={`${pond ? "Thu cá" : "Nhận hàng"} (${ready})`} actionDisabled={busy || !ready} onAction={() => void act("collect", { type })} />;
   }
 
+  const boughtFeed = owner.feed &&
+    `Đã mua 1 bao ${owner.feed.name} (${owner.feed.portionsPerBag} phần) vào túi, bấm "${pond ? "Rải" : "Đổ"} ${owner.feed.name}" để cho ăn`;
+
   return (
     <GamePanel title={TITLE[type] ?? "Chuồng"} icon={<AnimalImg s={type} size={72} />} onClose={onClose} footer={footer()}>
       {barn === undefined && (loadErr
@@ -130,13 +139,14 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onError }: 
               <ItemIcon code={owner.feed.code} size={40} />
               <div className="brn-trough-bar">
                 <b>{pond ? "Thức ăn trong ao" : "Máng ăn"} <span className="num">{barn.feedPortions}/{barn.troughCapacity}</span></b>
+                {feedInBag !== null && <small className="brn-stock">Trong túi: <span className="num">{fmt(feedInBag)}</span> phần {owner.feed.name}</small>}
                 <span className="brn-bar"><i style={{ width: `${Math.min(100, (barn.feedPortions / Math.max(1, barn.troughCapacity)) * 100)}%` }} /></span>
               </div>
               <button type="button" className="gpn-btn" disabled={busy || troughFull} title={pond ? `Rải ${owner.feed.name} trong túi vào ao` : `Đổ ${owner.feed.name} trong túi vào máng`} onClick={() => void act("fill", { type, useCrops: false })}>{pond ? "Rải" : "Đổ"} {owner.feed.name}</button>
               <button type="button" className="gpn-btn alt brn-crop" disabled={busy || troughFull} title={`Hết ${owner.feed.name} thì lấy nông sản trong túi: mỗi phần = ${recipe}`} onClick={() => void act("fill", { type, useCrops: true })}>
                 {Object.keys(owner.feed.cropRecipe).map((c) => <ItemIcon key={c} code={c} size={22} />)} Đổ
               </button>
-              <button type="button" className="gpn-btn alt brn-crop" disabled={busy} onClick={() => void act("feed/buy", { type, bags: 1 })}title={`Mua 1 bao ${owner.feed.name} (${owner.feed.portionsPerBag} phần)`}><ItemIcon code={owner.feed.code} size={22} /> +1 · {fmt(owner.feed.bagPriceXu)}</button>
+              <button type="button" className="gpn-btn alt brn-crop" disabled={busy} onClick={() => void act("feed/buy", { type, bags: 1 }, boughtFeed)} title={`Mua 1 bao ${owner.feed.name} (${owner.feed.portionsPerBag} phần) bỏ vào túi`}><ItemIcon code={owner.feed.code} size={22} /> Mua 1 bao · {fmt(owner.feed.bagPriceXu)} Xu</button>
             </div>
           )}
           <div className="brn-h">{pond ? "Trong ao" : "Trong chuồng"} <span className="num">{barn.animals.length}/{barn.capacity}</span></div>

@@ -1,6 +1,6 @@
 // Nhân vật mẫu Meshy (xương Mixamo): 1 mesh + 1 material, đổi màu áo/quần/tóc bằng mask (R áo, G quần, B tóc) thay cho đồ rời.
 // Động tác dùng chung mọi nhân vật trong anims.glb (scripts/build-anim-library.py), nhân vật chỉ chứa mesh + xương.
-import { useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, type RefObject } from "react";
 import { useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -8,8 +8,10 @@ import { dot, mix, texture, uniform, vec3 } from "three/tsl";
 import { CHARACTERS_CONFIG, PLAYER_HEIGHT, presetModelUrl } from "@avoria/game-config";
 import { useClipPlayback } from "../hooks/use-clip-playback";
 import { useDispose } from "../hooks/use-dispose";
+import { usePrecompiled } from "../hooks/use-precompiled";
 import { FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
+import { Raincoat, type RaincoatFit } from "../raincoat";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
@@ -67,7 +69,15 @@ const ANIMATIONS_URL = "/models/characters/anims.glb";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
-type Play = { clip?: string; nonce?: number; timeScale?: number; progress?: RefObject<number>; onFinished?: () => void; onReady?: () => void };
+interface Play {
+  clip?: string;
+  nonce?: number;
+  timeScale?: number;
+  progress?: RefObject<number>;
+  onFinished?: () => void;
+  onReady?: () => void;
+  raincoat?: RaincoatFit;
+}
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
@@ -108,6 +118,7 @@ function Preset({
   progress,
   onFinished,
   onReady,
+  raincoat,
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
@@ -239,7 +250,15 @@ function Preset({
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
-  return <primitive object={model} />;
+  const ready = usePrecompiled(model);
+
+  return (
+    <group visible={ready}>
+      <primitive object={model}>
+        {raincoat && <Suspense fallback={null}><Raincoat avatar={model} fit={raincoat} /></Suspense>}
+      </primitive>
+    </group>
+  );
 }
 
 function adjustRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {

@@ -61,6 +61,8 @@ interface PlayerCameraFrame {
   city: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
+  /** Độ cao mắt người lái theo mẫu ô tô (carEyeHeight); null = dùng mức chung. */
+  carEye: number | null;
   yaw: number;
   speed: number;
   cameraRideSpeed: RefObject<number>;
@@ -84,6 +86,7 @@ export function updatePlayerCamera({
   city,
   riding,
   activeVehicle,
+  carEye,
   yaw,
   speed,
   cameraRideSpeed,
@@ -122,7 +125,7 @@ export function updatePlayerCamera({
     ? v1.eyeZ * u + riderOffset.z + ahead3 * (1 - u) + ahead1 * u
     : 0;
   const h3 = activeVehicle === "car" ? v3.carHeight : v3.height;
-  const h1 = activeVehicle === "car" ? v1.carHeight : v1.height;
+  const h1 = activeVehicle === "car" ? (carEye ?? v1.carHeight) - riderOffset.y : v1.height;
   const targetY = ride
     ? h3 * (1 - u) + (h1 - fpDrop1) * u + riderOffset.y
     : CAM.height;

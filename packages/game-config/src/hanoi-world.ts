@@ -124,6 +124,9 @@ export const HANOI_ROAD_GRAPH: ReturnType<typeof buildRoadGraph> = {
 };
 let alleyClearance: ReturnType<typeof hanoiAlleyClearance> | undefined;
 
+// Đoạn nối từ chỗ bấm ra tim đường khi lái xe chỉ dò trong ~150 m; xa hơn coi như xe không tới, khỏi quét cả bản đồ
+const DRIVE_CONNECTOR_MARGIN = 150;
+
 /** Chỉ đường bám tim phố: ra phố gần nhất, đi theo đồ thị đường, rồi vào đích; đoạn nào bị chắn thì đi vòng bằng lưới. */
 function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
   if (driving) {
@@ -133,8 +136,8 @@ function hanoiRoute(from: Point, to: Point, driving = false): Point[] {
     const route = HANOI_ROAD_GRAPH.route(from, to, clear, true);
     if (route.length < 2) return [];
     if (route.some((p, i) => i > 0 && !alleyClear(route[i - 1]!, p))) return [];
-    const start = HANOI_WALK.route(from, route[0]!, alleyClear);
-    const end = HANOI_WALK.route(route.at(-1)!, to, alleyClear);
+    const start = HANOI_WALK.route(from, route[0]!, alleyClear, DRIVE_CONNECTOR_MARGIN);
+    const end = HANOI_WALK.route(route.at(-1)!, to, alleyClear, DRIVE_CONNECTOR_MARGIN);
     if (start.length < 2 || end.length < 2) return [];
     const path = [...start.slice(0, -1), ...route, ...end.slice(1)];
     return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);

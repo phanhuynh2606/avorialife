@@ -38,9 +38,10 @@ import {
   KitchenPanel, MarketPanel, GuildPanel, MailPanel,
   MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
   PhonePanel, PlotPanel, TreePanel, HomeSheet,
-  ExpandPlotSheet, ChatReportSheet,
+  ExpandPlotSheet, ChatReportSheet, PlayerCardSheet,
 } from "../../components/play/PlayPanels";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
+import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { api, ApiError, logout } from "../../lib/api";
 import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings } from "../../lib/settings";
@@ -111,6 +112,7 @@ export default function PlayPage() {
   }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
+  const [playerCard, setPlayerCard] = useState<PlayerCardTarget | null>(null);
   const [homeOpen, setHomeOpen] = useState(false);
 
   const enterVisit = useCallback((visit: VisitFarmData) => {
@@ -290,6 +292,12 @@ export default function PlayPage() {
       return;
     }
     if (!profile) return;
+    if (event.type === "openPlayer") {
+      if (visitingRef.current) return;
+      const { type: _type, ...target } = event;
+      setPlayerCard(target);
+      return;
+    }
     if (event.type === "openCityPoi") {
       closeModals();
       // POI có NPC đứng: báo server "đã nói chuyện" (nhiệm vụ S13/S20); server tự kiểm khoảng cách và giờ đứng
@@ -696,7 +704,7 @@ export default function PlayPage() {
       )}
       {barnOpen && createPortal(
         <BarnPanel key={barnOpen} type={barnOpen} level={profile?.level ?? 1} offset={farm?.offset ?? 0} onClose={() => setBarnOpen(null)}
-          onChanged={() => { setBarnVersion((v) => v + 1); void refreshAll().catch(() => undefined); }} onError={setToast} />,
+          onChanged={() => { setBarnVersion((v) => v + 1); void refreshAll().catch(() => undefined); }} onToast={setToast} />,
         document.body,
       )}
       {garageOpen && createPortal(
@@ -828,6 +836,19 @@ export default function PlayPage() {
       )}
       {buyPlot !== null && createPortal(
         <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
+        document.body,
+      )}
+      {playerCard && createPortal(
+        <PlayerCardSheet
+          key={playerCard.playerId}
+          target={playerCard}
+          onClose={() => setPlayerCard(null)}
+          onToast={setToast}
+          onVisit={(visit) => {
+            if (place !== "farm") leaveCity();
+            enterVisit(visit);
+          }}
+        />,
         document.body,
       )}
       {reportMsg && createPortal(

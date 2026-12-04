@@ -1,4 +1,4 @@
-import type { VehicleKind } from "@avoria/game-config";
+import { VEHICLES, type VehicleCode } from "@avoria/game-config";
 
 const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1 };
 const STORAGE_KEY = "avoria.audio.volumes";
@@ -188,22 +188,46 @@ export function playSfx(name: SfxName) {
   }
 }
 
-export function createEngine(kind: VehicleKind) {
-  const motorbike = kind === "motorbike";
-  const audible = motorbike || kind === "car";
-  let engine: { oscillator: OscillatorNode; gain: GainNode } | undefined;
+// Màu tiếng máy từng dòng xe (tổng hợp WebAudio, chờ file thu thật): Hz không tải/vòng tua tối đa,
+// bộ lọc thông thấp mở theo ga cho khỏi rè, detune (cent) tạo tiếng gằn, sub = sóng trầm nửa tần số.
+type EngineSound = {
+  wave: OscillatorType;
+  hz: readonly [idle: number, max: number];
+  cutoff: readonly [idle: number, max: number];
+  detune: number;
+  sub: number;
+  gain: readonly [idle: number, max: number];
+};
+const ELECTRIC: EngineSound = { wave: "sine", hz: [180, 820], cutoff: [2400, 4200], detune: 6, sub: 0, gain: [0.004, 0.022] };
+const MOTORBIKE: EngineSound = { wave: "triangle", hz: [48, 150], cutoff: [700, 1500], detune: 14, sub: 0.3, gain: [0.016, 0.05] };
+const CAR: EngineSound = { wave: "sawtooth", hz: [34, 105], cutoff: [260, 900], detune: 9, sub: 0.6, gain: [0.016, 0.05] };
+const ENGINE_SOUNDS: Partial<Record<VehicleCode, EngineSound>> = {
+  adventure: { ...MOTORBIKE, wave: "sawtooth", hz: [42, 165], cutoff: [600, 1700] },
+  jeep: { ...CAR, hz: [28, 85], cutoff: [220, 700], sub: 0.8 },
+  fullsize_suv: { ...CAR, hz: [29, 88], cutoff: [230, 750], sub: 0.8 },
+  suv: { ...CAR, hz: [30, 92], cutoff: [240, 800], sub: 0.75 },
+  muscle: { ...CAR, hz: [30, 135], cutoff: [320, 1500], detune: 22, sub: 0.9, gain: [0.022, 0.065] },
+  sport: { ...CAR, hz: [44, 190], cutoff: [450, 2300], detune: 16, sub: 0.4, gain: [0.018, 0.06] },
+  supercar: { ...CAR, hz: [52, 230], cutoff: [550, 2800], detune: 18, sub: 0.35, gain: [0.02, 0.065] },
+  coupe: { ...CAR, hz: [42, 175], cutoff: [420, 2100], detune: 14, sub: 0.45, gain: [0.018, 0.058] },
+  classic: { ...CAR, wave: "square", hz: [26, 70], cutoff: [300, 650], detune: 5, sub: 0.5, gain: [0.012, 0.035] },
+};
+
+function engineSound(code: VehicleCode): EngineSound | null {
+  const def = VEHICLES[code];
+  if (!def || def.kind === "bicycle") return null;
+  if (def.energy === "electric") return ELECTRIC;
+  return ENGINE_SOUNDS[code] ?? (def.kind === "car" ? CAR : MOTORBIKE);
+}
+
+export function createEngine(code: VehicleCode) {
+  const sound = engineSound(code);
+  let engine: { voices: OscillatorNode[]; filter: BiquadFilterNode; gain: GainNode } | undefined;
   let stopped = false;
   let lastRatio = -1;
   return {
     setSpeed(mps: number, max: number) {
-      if (
-        !audible ||
-        stopped ||
-        !Number.isFinite(mps) ||
-        !Number.isFinite(max) ||
-        max <= 0
-      )
-        return;
+      if (!sound || stopped || !Number.isFinite(mps) || !Number.isFinite(max) || max <= 0) return;
       const output = getAudioOutput("sfx");
       if (!output) return;
       const { context: audio, gain: sfx } = output;
@@ -211,33 +235,49 @@ export function createEngine(kind: VehicleKind) {
       if (!engine) {
         // Một xe tại một thời điểm để vòng đời đổi xe không chồng tiếng máy.
         if (activeEngine || !volumes.sfx) return;
-        const oscillator = audio.createOscillator();
         const gain = audio.createGain();
-        oscillator.type = motorbike ? "triangle" : "sawtooth";
-        oscillator.frequency.value = motorbike ? 52 : 34;
         gain.gain.value = 0;
-        oscillator.connect(gain).connect(sfx);
-        oscillator.start();
+        const filter = audio.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.Q.value = 0.8;
+        filter.frequency.value = sound.cutoff[0];
+        filter.connect(gain).connect(sfx);
+        const voices = [-sound.detune, sound.detune].map((detune) => {
+          const osc = audio.createOscillator();
+          osc.type = sound.wave;
+          osc.detune.value = detune;
+          osc.connect(filter);
+          return osc;
+        });
+        if (sound.sub > 0) {
+          const sub = audio.createOscillator();
+          const level = audio.createGain();
+          sub.type = "sine";
+          level.gain.value = sound.sub;
+          sub.connect(level).connect(filter);
+          voices.push(sub);
+        }
+        voices.forEach((osc) => osc.start());
         activeEngine = gain;
-        engine = { oscillator, gain };
+        engine = { voices, filter, gain };
       }
-      if (Math.abs(ratio - lastRatio) < 0.01 && ratio !== 0 && ratio !== 1)
-        return;
+      if (Math.abs(ratio - lastRatio) < 0.01 && ratio !== 0 && ratio !== 1) return;
       if (ratio === lastRatio) return;
       lastRatio = ratio;
       const time = audio.currentTime;
-      engine.oscillator.frequency.setTargetAtTime(
-        (motorbike ? 52 : 34) + ratio * (motorbike ? 109 : 74),
-        time,
-        0.06,
+      const lerp = ([a, b]: readonly [number, number]) => a + (b - a) * ratio;
+      const hz = lerp(sound.hz);
+      engine.voices.forEach((osc, i) =>
+        osc.frequency.setTargetAtTime(i < 2 ? hz : hz / 2, time, 0.06),
       );
-      engine.gain.gain.setTargetAtTime(0.012 + ratio * 0.043, time, 0.06);
+      engine.filter.frequency.setTargetAtTime(lerp(sound.cutoff), time, 0.08);
+      engine.gain.gain.setTargetAtTime(lerp(sound.gain), time, 0.06);
     },
     stop() {
       stopped = true;
       if (!engine) return;
-      engine.oscillator.stop();
-      engine.oscillator.disconnect();
+      engine.voices.forEach((osc) => { osc.stop(); osc.disconnect(); });
+      engine.filter.disconnect();
       engine.gain.disconnect();
       activeEngine = undefined;
       engine = undefined;

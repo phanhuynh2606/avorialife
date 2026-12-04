@@ -4,7 +4,8 @@ import * as THREE from "three/webgpu";
 import { useDispose } from "./hooks/use-dispose";
 import type { Quality } from "./world";
 
-const RAIN_COUNT: Record<Quality, number> = { Thấp: 0, Trung: 280, Cao: 520 };
+// Đồ họa Thấp vẫn có mưa (ít hạt, 1 draw call): trước để 0 thì cùng chỗ máy này mưa, máy kia khô
+const RAIN_COUNT: Record<Quality, number> = { Thấp: 140, Trung: 280, Cao: 520 };
 const RADIUS = 17;
 const HEIGHT = 19;
 
@@ -44,7 +45,11 @@ function RainStreaks({ count }: { count: number }) {
     resource.geometry.dispose();
     resource.material.dispose();
   });
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, gl }, delta) => {
+    // Màn lớn/độ nét cao bị hạ độ phân giải vẽ theo ngân sách megapixel: vệt 2,4 cm thành dưới 1 điểm ảnh rồi biến mất.
+    // Nới bề ngang theo đúng tỉ lệ bị hạ để vệt mưa giữ độ dày trên màn hình như máy vẽ đủ độ phân giải.
+    const widen = Math.max(1, window.devicePixelRatio / gl.getPixelRatio());
+    dummy.scale.set(widen, 1, widen);
     mesh.position.set(
       camera.position.x,
       camera.position.y - 10,

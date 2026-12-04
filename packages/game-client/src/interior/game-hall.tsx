@@ -126,9 +126,10 @@ const statText = (s?: TableStat) => {
 function StatusSign({ text, color, h, size }: { text: string; color: string; h: number; size: number }) {
   const sprite = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 64;
+    c.width = 2048;
+    c.height = 256;
     const g = c.getContext("2d")!;
+    g.scale(4, 4);
     g.fillStyle = "rgba(20,20,26,0.85)";
     g.beginPath();
     g.roundRect(4, 4, 504, 56, 12);
@@ -140,6 +141,8 @@ function StatusSign({ text, color, h, size }: { text: string; color: string; h: 
     g.fillText(text, 256, 34, 490);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.generateMipmaps = true;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
     sp.scale.set(size, size / 8, 1);
     return sp;

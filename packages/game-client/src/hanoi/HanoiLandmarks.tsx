@@ -37,6 +37,7 @@ import { landmarkLookaheadScore } from "./landmark-lookahead";
 import { LANDMARK_BUILDERS, TRANG_TIEN_PLAZA } from "./landmarks";
 import { EXTRA_LANDMARKS } from "./landmarks-extended";
 import { createWelcomeBanner, WELCOME_BANNER_MATERIAL } from "./hanoi-welcome-banner";
+import { precompile } from "../hooks/use-precompiled";
 
 type LandmarkName = keyof typeof HANOI_MODELS | `npc_${(typeof NPC_EXTERIORS)[number]["code"]}`;
 const LANDMARK_MODELS: Readonly<Partial<Record<LandmarkName, string>>> = HANOI_MODELS;
@@ -126,23 +127,13 @@ const MeterLandmarkGlb = memo(function MeterLandmarkGlb({
       await Promise.resolve();
       if (!active) return;
       const { gl, camera, scene: targetScene } = get();
-      const originalCulling = meshes.map((mesh) => mesh.frustumCulled);
-      let compiled = false;
-      try {
-        for (const mesh of meshes) mesh.frustumCulled = false;
-        // The parent stays hidden while compileAsync traverses this model directly.
-        await gl.compileAsync(model, camera, targetScene);
-        compiled = true;
-      } catch {
-        // The WebGL2 fallback can compile on first use if precompilation fails.
-      } finally {
-        meshes.forEach((mesh, i) => { mesh.frustumCulled = originalCulling[i]!; });
-        if (active) onReady(compiled);
-      }
+      // The parent stays hidden while precompile traverses this model directly.
+      const compiled = await precompile(gl, model, camera, targetScene);
+      if (active) onReady(compiled);
     };
     void prepare();
     return () => { active = false; };
-  }, [get, meshes, model, onReady]);
+  }, [get, model, onReady]);
 
   useEffect(() => {
     const boost = 1 + night * 2.2;

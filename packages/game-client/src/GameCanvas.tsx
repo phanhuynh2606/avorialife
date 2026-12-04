@@ -54,6 +54,7 @@ import { Post, QUALITY, type Quality, Sky, lightAt, vnHour } from "./world";
 import { useGameFrameLoop } from "./hooks/use-game-frame-loop";
 import { useResolutionGovernor } from "./hooks/use-resolution-governor";
 import { ContactShadows } from "./ContactShadows";
+import { precompile } from "./hooks/use-precompiled";
 
 const QUALITY_FALLBACK_KEY = "avoria.graphics-fallback";
 const LIGHTER_QUALITY = { Cao: "Trung", Trung: "Thấp", Thấp: null } as const;
@@ -207,7 +208,8 @@ function Report({
     }, SCENE_COMPILE_WAIT_MS);
     const run = async () => {
       try {
-        if (typeof gl.compileAsync === "function") await gl.compileAsync(scene, camera);
+        // Biên dịch cả vật ngoài khung nhìn: đi tới chỗ mới không phải dựng shader giữa khung hình
+        await precompile(gl, scene, camera, scene);
       } catch {
         // WebGL2 fallback hoặc shader chưa sẵn sàng: vẫn cho qua sau vài frame warm-up
       }

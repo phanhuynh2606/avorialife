@@ -135,3 +135,8 @@ export const ChatReportSheet: ComponentType<
 > = dynamic(() => import("./ChatReportSheet").then((m) => m.ChatReportSheet), {
   ssr: false,
 });
+export const PlayerCardSheet: ComponentType<
+  ComponentProps<typeof import("./PlayerCardSheet").PlayerCardSheet>
+> = dynamic(() => import("./PlayerCardSheet").then((m) => m.PlayerCardSheet), {
+  ssr: false,
+});

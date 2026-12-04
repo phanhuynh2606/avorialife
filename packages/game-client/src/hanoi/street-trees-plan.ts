@@ -271,7 +271,11 @@ function clearPitAndWalk(
   );
 }
 
-export function planDistrictTrees(): DistrictTree[] {
+// Kế hoạch cây cố định theo bản đồ: tính 1 lần, dùng chung cho dựng cây và va chạm thân cây
+let planned: DistrictTree[] | undefined;
+export const planDistrictTrees = (): DistrictTree[] => (planned ??= planTrees());
+
+function planTrees(): DistrictTree[] {
   const segments = roadSegments();
   const junctions = roadJunctions(segments);
   const doors = frontDoors();

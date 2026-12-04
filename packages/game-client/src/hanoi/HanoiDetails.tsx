@@ -575,9 +575,10 @@ function Sign({
 }) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 80;
+    canvas.width = 2048;
+    canvas.height = 320;
     const context = canvas.getContext("2d")!;
+    context.scale(4, 4);
     context.fillStyle = back !== undefined && width > 3 ? "#722e28" : "#47372a";
     context.fillRect(0, 0, 512, 80);
     context.strokeStyle = "#e2c882";
@@ -590,6 +591,8 @@ function Sign({
     context.fillText(name, 256, 42, 478);
     const result = new THREE.CanvasTexture(canvas);
     result.colorSpace = THREE.SRGBColorSpace;
+    result.anisotropy = 8;
+    result.generateMipmaps = true;
     return result;
   }, [name, back, width]);
   useDispose(texture, (t) => t.dispose());

@@ -1,57 +1,50 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three/webgpu";
+import { RAINCOATS_MODEL } from "@avoria/assets-manifest";
+import type { VehicleKind } from "@avoria/game-config";
 import { useDispose } from "./hooks/use-dispose";
 
-const _pos = new THREE.Vector3();
-const _quat = new THREE.Quaternion();
-const _parentQuat = new THREE.Quaternion();
+export type RaincoatFit = "walk" | Exclude<VehicleKind, "car">;
 
-/**
- * Áo mưa hai tà khi lái xe 2 bánh dưới mưa: một vạt nón cụt bám theo xương Spine2 (đặt cùng cấp avatar).
- * ponytail: khối cứng không skin nên tà áo không bay theo gió; cần đẹp hơn thì làm GLB skin chung skeleton.
- */
-export function Raincoat({ visible }: { visible: boolean }) {
-  const anchor = useRef<THREE.Group>(null);
-  const bone = useRef<THREE.Object3D | null>(null);
+interface RaincoatProps {
+  avatar: THREE.Object3D;
+  fit: RaincoatFit;
+}
+
+const isSkinned = (o: THREE.Object3D | undefined): o is THREE.SkinnedMesh =>
+  o !== undefined && "isSkinnedMesh" in o && o.isSkinnedMesh === true;
+
+export function Raincoat({ avatar, fit }: RaincoatProps) {
+  const { scene } = useGLTF(RAINCOATS_MODEL);
+  const templateName = fit === "walk" ? "RaincoatWalk" : "RaincoatRide";
   const mesh = useMemo(() => {
-    // Áo phủ từ vai (bán kính nhỏ) xuống quá đùi, mở đáy để không thấy mặt cắt
-    const geometry = new THREE.CylinderGeometry(0.17, 0.5, 0.8, 18, 1, true);
-    geometry.translate(0, -0.22, 0.02);
-    const material = new THREE.MeshStandardNodeMaterial({
-      color: "#3b82c4",
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
-    });
-    return new THREE.Mesh(geometry, material);
-  }, []);
-  useDispose(mesh, (m) => {
-    m.geometry.dispose();
-    (m.material as THREE.Material).dispose();
-  });
-  useFrame(() => {
-    const g = anchor.current;
-    const rig = g?.parent;
-    if (!g || !rig) return;
-    g.visible = visible;
-    if (!visible) return;
-    if (!bone.current?.parent) bone.current = rig.getObjectByName("mixamorigSpine2") ?? null;
-    if (!bone.current) {
-      g.visible = false;
-      return;
+    const source = scene.getObjectByName(templateName);
+    const body = avatar.getObjectByProperty("isSkinnedMesh", true);
+    if (!isSkinned(source) || !isSkinned(body)) return null;
+
+    const bodyBones = new Map(body.skeleton.bones.map((bone, i) => [bone.name, i]));
+    const bones: THREE.Bone[] = [];
+    const inverses: THREE.Matrix4[] = [];
+    for (const joint of source.skeleton.bones) {
+      const index = bodyBones.get(joint.name);
+      if (index === undefined) return null;
+      bones.push(body.skeleton.bones[index]!);
+      inverses.push(body.skeleton.boneInverses[index]!);
     }
-    // Lấy vị trí/hướng thế giới của xương rồi đổi về hệ của nhóm cha để khỏi kế thừa scale của xương
-    bone.current.getWorldPosition(_pos);
-    bone.current.getWorldQuaternion(_quat);
-    rig.worldToLocal(g.position.copy(_pos));
-    rig.getWorldQuaternion(_parentQuat).invert();
-    g.quaternion.copy(_parentQuat.multiply(_quat));
-  });
-  return (
-    <group ref={anchor} visible={false}>
-      <primitive object={mesh} />
-    </group>
-  );
+    // Geometry is in the same metre-scale bind space as the preset. Map its
+    // joint indices to the preset's live bones so existing clips and IK drive it.
+    const coat = new THREE.SkinnedMesh(source.geometry, source.material);
+    coat.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+    coat.frustumCulled = false;
+    coat.renderOrder = 2;
+    return coat;
+  }, [avatar, scene, templateName]);
+  useDispose(mesh, (coat) => coat?.skeleton.dispose());
+
+  if (!mesh) return null;
+  if (mesh.morphTargetInfluences) {
+    mesh.morphTargetInfluences[0] = fit === "bicycle" ? 0 : 1;
+  }
+  return <primitive object={mesh} dispose={null} />;
 }

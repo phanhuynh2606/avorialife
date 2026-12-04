@@ -21,6 +21,7 @@ import * as THREE from "three/webgpu";
 import { citySurfaceHeight } from "./city-surface";
 import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
+import { usePrecompiled } from "./hooks/use-precompiled";
 import { namePlate } from "./npcs";
 
 // Cài đặt "Hiện tên thú cưng" (Hud gửi qua bridge → GameCanvas gọi setPetNamesShown)
@@ -146,7 +147,8 @@ function AnimatedPet({ species, motion }: AnimatedPetProps) {
     };
   }, [actions, clip]);
 
-  return <primitive object={model} dispose={null} />;
+  const ready = usePrecompiled(model);
+  return <group visible={ready}><primitive object={model} dispose={null} /></group>;
 }
 
 interface HomePetsProps {

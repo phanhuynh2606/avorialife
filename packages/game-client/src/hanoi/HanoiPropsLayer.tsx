@@ -3,12 +3,11 @@
 import { memo, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { BIKE_SHOP_LOT_ID, HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, type HanoiPoint as Point } from "@avoria/game-config";
+import { HANOI_MAP, HANOI_SURFACE, SALON_LOT_ID, SIDEWALK_WIDTH, HANOI_OFFSET, type HanoiPoint as Point } from "@avoria/game-config";
 import { buildNhaOngGeometry, createFoliageMaterial, createNhaOngMaterial, NHA_ONG_SIZE, type NhaOngVariant } from "./nha-ong";
 import { buildStreetProp, PROPS_ATLAS_URL, STONE_BENCH, type StreetPropId } from "./street-props";
 import { buildSalonKiosk } from "./salon-kiosk";
 import { buildI2tGeometry } from "./i2t-parts";
-import { TIEM_XE_DAP_PARTS } from "./tiem-xe-dap.generated";
 import { NHA_PHAP_VANG_PARTS } from "./nha-phap-vang.generated";
 import { NHA_GO_XANH_PARTS } from "./nha-go-xanh.generated";
 import { NHA_VANG_BAN_CONG_PARTS } from "./nha-vang-ban-cong.generated";
@@ -52,7 +51,6 @@ function planPropLots() {
   const SHOP: NhaOngVariant[] = ["pho-co", "quan-pho", "tap-hoa"];
   let prev: NhaOngVariant | null = null;
   const salon: THREE.Matrix4[] = [];
-  const bikeShop: THREE.Matrix4[] = [];
   const kit: THREE.Matrix4[][] = KIT_HOUSES.map(() => []);
   let narrowNo = 0;
   const kitLots: KitLot[] = [];
@@ -75,8 +73,7 @@ function planPropLots() {
       let v: NhaOngVariant = f.len >= 5.2 ? "phap" : SHOP[Math.floor(houseHash(h, 17) * 3)]!;
       if (v === prev && v !== "phap") v = SHOP[(SHOP.indexOf(v) + 1) % 3]!;
       // lô của Tiệm Gội Đầu (POI) luôn dựng mẫu tiệm gội; tầng trệt là kiosk img2threejs đặt cùng tư thế
-      // lô Cửa Hàng Xe Chú Bảy: cùng thân nhà mở tầng trệt, lắp kiosk tiệm xe img2threejs
-      if (h.id === SALON_LOT_ID || h.id === BIKE_SHOP_LOT_ID) v = "goi-dau";
+      if (h.id === SALON_LOT_ID) v = "goi-dau";
       // 2/3 lô hẹp dựng bộ nhà ống img2threejs, xoay vòng 4 mẫu
       // chia theo thứ tự lô (houseHash các muối tương quan nhau: lô đã qua houseHash(h, 9) gần như không có muối 23 < 0,3)
       else if (v !== "phap" && narrowNo++ % 3 !== 0) {
@@ -88,8 +85,7 @@ function planPropLots() {
       const size = NHA_ONG_SIZE[v];
       const at = pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / size.width, Math.min(1.6, depth / size.depth));
       nhaOng[v].push(at);
-      if (h.id === BIKE_SHOP_LOT_ID) bikeShop.push(pose(mx, HANOI_SURFACE.sidewalk, my, yaw, f.len / 5.2, 1)); // kiosk đo thật rộng 5,2 m
-      else if (v === "goi-dau") salon.push(at);
+      if (v === "goi-dau") salon.push(at);
       continue;
     }
     // ghế đá dọc vỉa hè trước ~12% nhà ở (không bán hàng), quay mặt ra phố
@@ -108,7 +104,7 @@ function planPropLots() {
     props[id].push(pose(p.x, HANOI_SURFACE.sidewalk, p.y, yaw));
     vendors.push({ ...p, radius: 1.15 });
   }
-  return { nhaOng, props, salon, bikeShop, kit, kitLots, streetSpots, vendors };
+  return { nhaOng, props, salon, kit, kitLots, streetSpots, vendors };
 }
 
 let propLots: ReturnType<typeof planPropLots> | undefined;
@@ -237,11 +233,6 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }
       { geometry: k.foliage, material: createFoliageMaterial() },
     ];
   }, []);
-  // bỏ mái/đầu hồi của chòi cũ: tầng trên nhà ống đã che, giữ mái bạt + biển + xưởng + xe bày trước
-  const bikeParts = useMemo<Part[]>(
-    () => [{ geometry: buildI2tGeometry(TIEM_XE_DAP_PARTS, /^(roof_main|wall_rake|cap_|leaf|flower)/), material: propSolidMat, shadow: true }],
-    [],
-  );
   const kitParts = useMemo<Part[][]>(
     () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p, undefined, overview), material: propSolidMat, shadow: true }]),
     [overview],
@@ -268,7 +259,6 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }
         <Instances key={v} parts={parts} poses={plan.nhaOng[v]} maxDistance={HOUSE_DISTANCE} />
       ))}
       <Instances parts={salonParts} poses={plan.salon} maxDistance={HOUSE_DISTANCE} />
-      <Instances parts={bikeParts} poses={plan.bikeShop} maxDistance={HOUSE_DISTANCE} />
       {kitParts.map((parts, i) => (
         <Instances key={i} parts={parts} poses={plan.kit[i]!} maxDistance={HOUSE_DISTANCE} />
       ))}

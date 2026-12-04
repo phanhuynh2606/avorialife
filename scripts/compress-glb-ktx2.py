@@ -128,7 +128,7 @@ def classify_images(gltf: dict) -> dict[int, str]:
 
     for mat in gltf.get("materials", []):
         pbr = mat.get("pbrMetallicRoughness", {})
-        mark(pbr.get("baseColorTexture"), "color")
+        mark(pbr.get("baseColorTexture"), "color_uastc" if "Sign_Atlas" in mat.get("name", "") else "color")
         mark(mat.get("emissiveTexture"), "color")
         mark(mat.get("normalTexture"), "normal")
         mark(pbr.get("metallicRoughnessTexture"), "orm")
@@ -136,7 +136,9 @@ def classify_images(gltf: dict) -> dict[int, str]:
     return roles
 
 
-def encode_ktx2(lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx: int) -> tuple[bytes, int, int]:
+def encode_ktx2(
+    lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx: int, deterministic: bool = False,
+) -> tuple[bytes, int, int]:
     """Mã hóa ảnh thành KTX2 đủ chuỗi mipmap (three-stdlib đặt LinearMipmapLinearFilter)."""
     im = Image.open(io.BytesIO(raw_img)).convert("RGBA")
     w = max(4, (im.width + 3) & ~3)
@@ -145,7 +147,7 @@ def encode_ktx2(lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx:
         im = im.resize((w, h), Image.Resampling.LANCZOS)
 
     levels = int(math.floor(math.log2(max(w, h)))) + 1
-    is_color = role == "color"
+    is_color = role in ("color", "color_uastc")
     vk_fmt = VK_FORMAT_R8G8B8A8_SRGB if is_color else VK_FORMAT_R8G8B8A8_UNORM
     info = KtxTextureCreateInfo(0, vk_fmt, None, w, h, 1, 2, levels, 1, 1, False, False)
 
@@ -168,8 +170,8 @@ def encode_ktx2(lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx:
 
         params = KtxBasisParams()
         params.structSize = ctypes.sizeof(KtxBasisParams)
-        params.threadCount = max(1, min(8, os.cpu_count() or 4))
-        if is_color:
+        params.threadCount = 1 if deterministic else max(1, min(8, os.cpu_count() or 4))
+        if role == "color":
             params.uastc = False
             params.compressionLevel = 2
             params.qualityLevel = 160
@@ -179,7 +181,8 @@ def encode_ktx2(lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx:
             params.normalMap = False
             params.separateRGToRGB_A = False
             params.uastcFlags = KTX_PACK_UASTC_LEVEL_DEFAULT
-            params.uastcRDO = True
+            # UASTC RDO can change the encoded bytes even with one worker.
+            params.uastcRDO = not (deterministic or is_color)
             params.uastcRDOQualityScalar = 1.0 if role == "normal" else 1.5
             params.uastcRDODictSize = 4096
             params.uastcRDOMaxSmoothBlockErrorScale = 10.0
@@ -189,7 +192,7 @@ def encode_ktx2(lib: ctypes.CDLL, raw_img: bytes, role: str, tmp_dir: Path, idx:
         if rc != 0:
             raise RuntimeError(f"CompressBasisEx lỗi {rc} ({role})")
 
-        if not is_color:
+        if role != "color":
             rc = lib.ktxTexture2_DeflateZstd(tex, 18)
             if rc != 0:
                 raise RuntimeError(f"DeflateZstd lỗi {rc}")
@@ -235,7 +238,7 @@ def pack_glb(gltf: dict, bin_bytes: bytes) -> bytes:
     ])
 
 
-def convert_glb(lib: ctypes.CDLL, path: Path, dry_run: bool) -> dict:
+def convert_glb(lib: ctypes.CDLL, path: Path, dry_run: bool, deterministic: bool = False) -> dict:
     gltf, old_bin = unpack_glb(path)
     images = gltf.get("images", [])
     bvs = gltf.get("bufferViews", [])
@@ -283,7 +286,7 @@ def convert_glb(lib: ctypes.CDLL, path: Path, dry_run: bool) -> dict:
                 continue
             bv = bvs[im["bufferView"]]
             raw = old_bin[bv.get("byteOffset", 0) : bv.get("byteOffset", 0) + bv["byteLength"]]
-            ktx_bytes, w, h = encode_ktx2(lib, raw, roles.get(i, "color"), tmp_dir, i)
+            ktx_bytes, w, h = encode_ktx2(lib, raw, roles.get(i, "color"), tmp_dir, i, deterministic)
             # RGBA 32-bit vs BC7/ETC2 GPU block compression (~4x nhỏ hơn trên VRAM)
             mip_factor = 1.333
             old_vram += int(w * h * 4 * mip_factor)
@@ -341,6 +344,7 @@ def main() -> int:
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max-bytes", type=int, default=2_500_000)
+    parser.add_argument("--deterministic", action="store_true", help="Dùng 1 luồng để tái tạo đầu ra ổn định")
     args = parser.parse_args()
 
     lib = load_libktx()
@@ -352,7 +356,7 @@ def main() -> int:
 
     for f in args.files:
         orig_kb = f.stat().st_size / 1024
-        res = convert_glb(lib, f, dry_run=args.dry_run)
+        res = convert_glb(lib, f, dry_run=args.dry_run, deterministic=args.deterministic)
         if res["skipped"]:
             print(f"SKIP {res['name']} (đã KTX2 hoặc không có ảnh)")
             continue

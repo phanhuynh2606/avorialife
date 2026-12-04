@@ -1,9 +1,10 @@
-// Người chơi khác ngoài phố: 3 tầng LOD (≤ 25 m Character đủ, 25–60 m 1 InstancedMesh tô màu áo, > 60 m ẩn).
-// Ngoại hình thật do server gửi (r.look); người chưa có thì chọn mẫu theo mã người chơi.
+// Người chơi khác ngoài phố: trong NEAR_R vẽ nhân vật đủ (tối đa maxNear người gần nhất), xa hơn ẩn hẳn.
+// Bỏ tầng khối viên nang tô màu áo: nhìn như cột đỏ giữa đường, lộ rõ trước khi tới vùng sương.
+// Ngoại hình thật do server gửi (r.look); người chưa có thì dùng màu mặc định.
 import { PetCompanion } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { useContactShadow } from "./ContactShadows";
-import { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PresetAvatar } from "./avatar/PresetAvatar";
 import { SIT_CLIP } from "./avatar/constants";
 import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
@@ -13,37 +14,23 @@ import { CHARACTERS_CONFIG, GUILD_BADGE, VEHICLES, WORLD_CONFIG, type EmoteCode 
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
-import { SAMPLE_LOOKS } from "./character";
 import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { VehicleMesh, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
+import { RiderRig } from "./rider-rig";
 
-// Dáng "sit" (hông cao 0,66 m): hạ hông xuống ngay trên mặt yên từng xe, lùi ra sau như người lái của mình
-const SIT = {
-  bicycle: { y: 0.14, z: -0.2 },
-  ebike: { y: 0.115, z: -0.22 },
-  motorbike: { y: 0.2, z: -0.2 },
-  car: { y: 0.25, z: -0.28 },
-} as const;
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 import { hallSeatOf } from "./interior/hall-seats";
 import type { RealtimeMarriage } from "@avoria/contracts";
 import { MarriageHearts } from "./MarriageHearts";
 
-const NEAR_R = 40,
-  MID_R = 60,
-  INST_CAP = 200;
+// gần bằng mốc sương bắt đầu (60–110 m theo mức đồ họa) để người chơi khác không biến mất giữa chỗ còn nhìn rõ
+const NEAR_R = 90;
 // xa quá ngần này (dịch chuyển, đổi zone, mất gói lâu) thì đặt thẳng tới chỗ mới thay vì trượt dài
 const TELEPORT = 6;
 
-type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; updatedAt: number };
-
-const lookOf = (id: string) =>
-  SAMPLE_LOOKS[
-    [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) %
-      SAMPLE_LOOKS.length
-  ]!;
+type Remote = RemotePlayerView & { pos: THREE.Vector3; motionSpeed: number; vehicleSpeed: number; updatedAt: number };
 
 function stepPos(pos: THREE.Vector3, r: Remote, dt: number) {
   const dx = r.x - pos.x,
@@ -67,14 +54,23 @@ const RemoteAvatar = memo(function RemoteAvatar({
   emote,
   marriage,
   spousePosition,
+  rain,
+  night,
+  onSelect,
 }: {
   r: Remote;
   chat?: string;
   emote?: EmoteCode;
   marriage?: RealtimeMarriage | null;
   spousePosition?: () => THREE.Vector3 | undefined;
+  rain: boolean;
+  night: number;
+  onSelect: (r: Remote) => void;
 }) {
   const group = useRef<THREE.Group>(null);
+  const speedRef = useRef(0);
+  const idleSteer = useRef(0);
+  const showRider = useRef(false);
   const [pet, setPet] = useState({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
@@ -123,23 +119,40 @@ const RemoteAvatar = memo(function RemoteAvatar({
     g.position.y = citySurfaceHeight(g.position.x, g.position.z) + 0.008;
     r.pos.copy(g.position);
     if (seat) g.rotation.y = seat.yaw;
+    else if (r.riding && r.vehicleYaw !== undefined) g.rotation.y = r.vehicleYaw;
     else if (d > 0.02) g.rotation.y = Math.atan2(dx, dz);
     if (!!seat !== seated) setSeated(!!seat);
     const go = d > 0.05;
+    const targetSpeed = r.riding && (go || performance.now() - r.updatedAt < 250) ? r.vehicleSpeed : 0;
+    speedRef.current = THREE.MathUtils.damp(speedRef.current, targetSpeed, 10, dt);
     if (go !== moving) setMoving(go);
     const run = !r.riding && r.motionSpeed > WORLD_CONFIG.walkSpeed;
     if (run !== running) setRunning(run);
     if (!!r.riding !== riding) setRiding(!!r.riding);
   });
   const remoteCode = r.vehicle ?? "bicycle";
+  const vehicleKind = vehicleKindOf(remoteCode);
   const remoteSeat = riding ? vehicleRiderSeat(remoteCode) : null;
+  const wetBike = rain && riding && vehicleKind !== "car";
+  const coat = wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
   return (
     <>
       {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} />}
-    <group ref={group} position={r.pos}>
+    <group
+      ref={group}
+      position={r.pos}
+      onClick={(e) => {
+        // kéo xoay camera thì không tính là bấm; chặn lan xuống mặt đất để mình không đi tới đó
+        if (e.delta > 6) return;
+        e.stopPropagation();
+        onSelect(r);
+      }}
+      onPointerOver={() => (document.body.style.cursor = "pointer")}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
       <group
         position-x={remoteSeat?.x ?? 0}
-        position-y={remoteSeat ? (remoteSeat.x !== 0 ? remoteSeat.y : SIT[vehicleKindOf(remoteCode)].y) : 0}
+        position-y={remoteSeat?.y ?? 0}
         position-z={remoteSeat?.z ?? 0}
         visible={remoteSeat ? remoteSeat.visible : true}
       >
@@ -149,10 +162,13 @@ const RemoteAvatar = memo(function RemoteAvatar({
             preset={r.look?.preset}
             colors={r.look?.colors ?? DEFAULT_COLORS}
             clip={onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
+            raincoat={coat}
           />
+          {/* cùng chỗ ngồi + IK tay lái như người lái của mình, để máy nào nhìn cũng một dáng */}
+          {riding && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={remoteCode} />}
         </Suspense>
       </group>
-      {riding && <VehicleMesh kind={r.vehicle ?? "bicycle"} speed={moving ? 1 : 0} />}
+      {riding && <VehicleMesh kind={remoteCode} speedRef={speedRef} rain={rain} night={night} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
         const spouse = spousePosition();
@@ -168,10 +184,14 @@ export function RemotePlayers({
   bridge,
   maxNear = 24,
   outdoors = false,
+  rain = false,
+  night = 0,
 }: {
   bridge: GameBridge;
   maxNear?: number;
   outdoors?: boolean;
+  rain?: boolean;
+  night?: number;
 }) {
   // dữ liệu từng người giữ trong ref (cập nhật mỗi gói không vẽ lại React); `nearIds` chỉ đổi khi người vào/ra tầng gần
   const all = useRef(new Map<string, Remote>());
@@ -182,14 +202,7 @@ export function RemotePlayers({
   const [emotes, setEmotes] = useState<Record<string, EmoteCode>>({});
   const bubbleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const emoteTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const nearSet = useMemo(() => new Set(nearIds), [nearIds]);
   const playerPos = usePlayerPos();
-  const inst = useRef<THREE.InstancedMesh>(null);
-  const midGeo = useMemo(
-    () => new THREE.CapsuleGeometry(0.24, 0.95, 4, 8).translate(0, 0.75, 0),
-    [],
-  );
-  useDispose(midGeo, (midGeo) => midGeo.dispose());
 
   useEffect(() => {
     const bt = bubbleTimers.current;
@@ -232,6 +245,14 @@ export function RemotePlayers({
     setEmotes({});
   };
 
+  const select = useCallback((r: Remote) => bridge.emit({
+    type: "openPlayer",
+    playerId: r.playerId,
+    username: r.username,
+    guildTag: r.guildTag,
+    spouse: r.marriage?.spouseDisplayName ?? null,
+  }), [bridge]);
+
   const refresh = () => {
     const near = [...all.current.values()]
       .map((r) => ({
@@ -255,20 +276,27 @@ export function RemotePlayers({
           m.clear();
           clearAllVisuals();
           for (const p of c.players)
-            m.set(p.playerId, { ...p, pos: new THREE.Vector3(p.x, 0, p.y), motionSpeed: WORLD_CONFIG.walkSpeed, updatedAt: performance.now() });
+            m.set(p.playerId, { ...p, pos: new THREE.Vector3(p.x, 0, p.y), motionSpeed: WORLD_CONFIG.walkSpeed, vehicleSpeed: 0, updatedAt: performance.now() });
           refresh();
         } else if (c.type === "remoteMoved") {
           const cur = m.get(c.player.playerId);
           if (cur) {
             const now = performance.now();
             const dt = (now - cur.updatedAt) / 1000;
-            const speed = dt > 0.03 && dt < 1 ? Math.hypot(c.player.x - cur.x, c.player.y - cur.y) / dt : 0;
+            const dx = c.player.x - cur.x, dz = c.player.y - cur.y;
+            const speed = dt > 0.03 && dt < 1 ? Math.hypot(dx, dz) / dt : 0;
+            const yaw = c.player.vehicleYaw;
+            const reverse = yaw !== undefined && dx * Math.sin(yaw) + dz * Math.cos(yaw) < 0;
             const marriageChanged = c.player.marriage !== undefined && c.player.marriage !== cur.marriage;
             const guildChanged =
               (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
               (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
             const next = guildChanged ? { ...cur } : cur;
-            Object.assign(next, c.player, { updatedAt: now, motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed });
+            Object.assign(next, c.player, {
+              updatedAt: now,
+              motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed,
+              vehicleSpeed: c.player.riding ? Math.min(speed, (VEHICLES[c.player.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed) * (reverse ? -1 : 1) : 0,
+            });
             if (guildChanged) {
               m.set(next.playerId, next);
               setNearIds(ids => ids.includes(next.playerId) ? [...ids] : ids);
@@ -280,6 +308,7 @@ export function RemotePlayers({
               ...c.player,
               pos: new THREE.Vector3(c.player.x, 0, c.player.y),
               motionSpeed: WORLD_CONFIG.walkSpeed,
+              vehicleSpeed: 0,
               updatedAt: performance.now(),
             });
           refresh();
@@ -334,32 +363,10 @@ export function RemotePlayers({
   ); // eslint-disable-line react-hooks/exhaustive-deps -- refresh chỉ đọc ref
 
   const since = useRef(0);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const color = useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
     if ((since.current += dt) >= 1) {
       since.current = 0;
       refresh();
-    }
-    const mesh = inst.current;
-    if (!mesh) return;
-    let count = 0;
-    for (const r of all.current.values()) {
-      if (nearSet.has(r.playerId)) continue;
-      const dist = Math.hypot(r.x - playerPos.x, r.y - playerPos.z);
-      if (dist > MID_R) continue;
-      stepPos(r.pos, r, dt);
-      r.pos.y = citySurfaceHeight(r.pos.x, r.pos.z) + 0.008;
-      dummy.position.copy(r.pos);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(count, dummy.matrix);
-      mesh.setColorAt(count, color.set(r.look?.colors.top ?? lookOf(r.playerId).outfit.top.color));
-      if (++count >= INST_CAP) break;
-    }
-    mesh.count = count;
-    if (count > 0) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   });
   return (
@@ -367,7 +374,7 @@ export function RemotePlayers({
       {nearIds.map((id) => {
         const r = all.current.get(id);
         return r ? (
-          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} marriage={outdoors ? r.marriage : null}
+          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} marriage={outdoors ? r.marriage : null} rain={outdoors && rain} night={night} onSelect={select}
             spousePosition={outdoors && r.marriage ? () => {
               if (selfMarriage?.spouseId === r.playerId) return playerPos;
               const spouse = all.current.get(r.marriage?.spouseId ?? "");
@@ -375,13 +382,6 @@ export function RemotePlayers({
             } : undefined} />
         ) : null;
       })}
-      <instancedMesh
-        ref={inst}
-        args={[midGeo, undefined, INST_CAP]}
-        frustumCulled={false}
-      >
-        <meshStandardMaterial roughness={0.85} />
-      </instancedMesh>
     </>
   );
 }

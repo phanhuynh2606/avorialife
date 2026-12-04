@@ -7,6 +7,7 @@ import {
   type VehiclePose,
 } from "@avoria/game-config";
 import { citySurfaceHeight } from "../city-surface";
+import { vehicleHitsStreetTree } from "./street-tree-trunks";
 
 export const VEHICLE_BLOCK = { CURB: "curb", OBSTACLE: "obstacle" } as const;
 
@@ -69,6 +70,19 @@ export function driveInput(
 }
 
 export function moveCityVehicle(
+  from: VehiclePose,
+  to: VehiclePose,
+  code: VehicleCode,
+  curb: boolean,
+) {
+  const motion = moveOnMap(from, to, code, curb);
+  // Đâm gốc cây ven phố thì dừng tại chỗ; đang kẹt sẵn trong gốc cây thì vẫn cho đi ra
+  if (vehicleHitsStreetTree(motion.pose, code) && !vehicleHitsStreetTree(from, code))
+    return { pose: from, speedScale: 0, blockedBy: VEHICLE_BLOCK.OBSTACLE };
+  return motion;
+}
+
+function moveOnMap(
   from: VehiclePose,
   to: VehiclePose,
   code: VehicleCode,

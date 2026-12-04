@@ -42,6 +42,8 @@ interface GameSettingsProps {
   renderer: string;
   fps: number;
   tutorialFinished: boolean;
+  /** Thông tin người chơi hiện ở tab Tài khoản (ID để bạn bè tìm). */
+  player: { username: string; displayName: string; level: number; title?: string | null };
 }
 
 export function GameSettings({
@@ -54,10 +56,12 @@ export function GameSettings({
   renderer,
   fps,
   tutorialFinished,
+  player,
 }: GameSettingsProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [settingsTab, setSettingsTab] = useState("Chơi");
   const [supportOpen, setSupportOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   if (!open) return null;
 
@@ -79,7 +83,7 @@ export function GameSettings({
                 "Âm thanh",
                 "Phím tắt",
                 "Thông báo",
-                ...(onPasswordChanged ? ["Tài khoản"] : []),
+                "Tài khoản",
                 "Có gì mới",
               ]}
               onChange={(t) => {
@@ -244,6 +248,25 @@ export function GameSettings({
               <NotificationSettings tutorialFinished={tutorialFinished} />
             )}
             {settingsTab === "Có gì mới" && <WhatsNew />}
+            {settingsTab === "Tài khoản" && (
+              <div className="gpn-section" style={{ overflowWrap: "anywhere" }}>
+                <b className="gpn-label">Người chơi</b>
+                <div style={{ color: "#fff4dc", fontSize: 16 }}>{player.displayName}</div>
+                {player.title && <div style={{ color: "#ffd45a" }}>{player.title}</div>}
+                <div>Cấp {player.level}</div>
+                <div className="gpn-row-wrap">
+                  <span>ID: <b style={{ color: "#ffd45a" }}>@{player.username}</b></span>
+                  <button
+                    type="button"
+                    className="gpn-btn sm alt"
+                    onClick={() => void navigator.clipboard?.writeText(player.username).then(() => setCopied(true), () => undefined)}
+                  >
+                    {copied ? "Đã chép" : "Chép ID"}
+                  </button>
+                </div>
+                <small className="gpn-hint">Gửi ID này cho bạn bè để họ tìm và kết bạn trong bảng Bạn bè.</small>
+              </div>
+            )}
             {settingsTab === "Tài khoản" && onPasswordChanged && (
               <ChangePasswordForm
                 onPasswordChanged={onPasswordChanged}

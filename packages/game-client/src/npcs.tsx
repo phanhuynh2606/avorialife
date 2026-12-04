@@ -2,6 +2,7 @@
 // (shops.tsx). Đứng ngoài ngõ trước cổng vườn theo FARM_NPCS (game-config). Người chơi lại gần thì NPC quay mặt nhìn theo + hiện gợi ý "E"; bấm vào NPC hoặc
 // đứng gần bấm E → bridge.emit("openNpc") để HUD mở bảng mua bán (bảng ở apps/web).
 import { useDispose } from "./hooks/use-dispose";
+import { usePrecompiled } from "./hooks/use-precompiled";
 import { useContactShadow } from "./ContactShadows";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGLTF } from "@react-three/drei";
@@ -141,7 +142,8 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     mixer.update(delta);
   });
 
-  return <primitive object={model} />;
+  const ready = usePrecompiled(model);
+  return <group visible={ready}><primitive object={model} /></group>;
 }
 
 interface FarmNpcModel {

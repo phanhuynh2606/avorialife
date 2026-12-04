@@ -985,24 +985,27 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(1000);
     let corrected = false;
     c.on(RealtimeEvents.MOVEMENT_CORRECTION, () => (corrected = true));
-    const movedByBiker = once<{ playerId: string; riding?: boolean }>(
+    const movedByBiker = once<PlayerMovedEvent>(
       obs,
       RealtimeEvents.PLAYER_MOVED,
     );
-    move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true);
+    move(c, SPAWN_POINT.x + 3.5, SPAWN_POINT.y, true, 1.4);
     const bikerMove = await movedByBiker;
     expect(bikerMove.riding).toBe(true);
+    expect(bikerMove.vehicleYaw).toBe(1.4);
     expect(bikerMove).not.toHaveProperty("guildTag");
     expect(bikerMove).not.toHaveProperty("guildBadge");
     expect((bikerMove as { vehicle?: string }).vehicle).toBe("motorbike");
     expect(corrected).toBe(false);
     // Người chưa có xe cố gửi riding: true vẫn bị ép về false
-    const movedByObs = once<{ playerId: string; riding?: boolean }>(
+    const movedByObs = once<PlayerMovedEvent>(
       c,
       RealtimeEvents.PLAYER_MOVED,
     );
-    move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true);
-    expect((await movedByObs).riding).toBe(false);
+    move(obs, SPAWN_POINT.x + 0.5, SPAWN_POINT.y, true, 1.4);
+    const walk = await movedByObs;
+    expect(walk.riding).toBe(false);
+    expect(walk).not.toHaveProperty("vehicleYaw");
     // Bình còn 4 m: chạy thêm 3.5 m thì cạn → ghi DB đúng 4 m và báo fuelM = 0
     const fuelEvt = once<{ fuelM: number }>(c, RealtimeEvents.VEHICLE_FUEL);
     await sleep(1000);

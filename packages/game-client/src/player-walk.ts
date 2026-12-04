@@ -7,6 +7,7 @@ import { coopHalfSize } from "./coop";
 import { CITY_GATE, LANE } from "./surroundings";
 import { SHOP_POLES } from "./shops";
 import * as THREE from "three/webgpu";
+import { bodyHitsStreetTree } from "./hanoi/street-tree-trunks";
 
 const { HW, HD } = FARM_BOUNDS,
   GATE = FARM_BOUNDS.gateW / 2 - 0.4, // nửa lòng cổng trừ bề dày cột
@@ -147,6 +148,7 @@ export function findFarmVault(
 
 // Ngoài phố: thân người (bán kính BODY_R) không chạm vật cản nào của bản đồ
 export const cityWalkable = (x: number, z: number) =>
+  !bodyHitsStreetTree(x, z, BODY_R) &&
   isWalkable({ x: x - BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x + BODY_R, y: z - BODY_R }) &&
   isWalkable({ x: x - BODY_R, y: z + BODY_R }) &&

@@ -43,7 +43,7 @@ export function proceduralBuildings(buildings: readonly Polygon[]) {
 const OLD_QUARTER_LAB_HOUSES = false;
 
 /** Nhà mặt phố khu Phố cổ dựng bằng bộ nhà của lab Hàng Hành (old-quarter-lab.tsx) thay cho khối đùn + mặt tiền chung.
- * Giữ lô tiệm gội/tiệm xe vì có kiosk img2threejs riêng. */
+ * Giữ lô tiệm gội/tiệm xe vì có mô hình riêng. */
 export function isLabLot(h: Polygon) {
   return (
     OLD_QUARTER_LAB_HOUSES &&
@@ -64,7 +64,6 @@ export function isLabLot(h: Polygon) {
 export const NHA_ONG_SHARE = 0.2;
 export function isNhaOngLot(h: Polygon) {
   if (NPC_HOUSE_LOT_SET.has(h.id)) return false;
-  if (h.id === BIKE_SHOP_LOT_ID) return true;
   if (h.fill || h.inner || isLabLot(h)) return false;
   if (
     h.front === undefined ||
