@@ -5,6 +5,7 @@ import { sfx } from "../../../lib/minigame-sfx";
 
 import type { BoardProps } from "./types";
 
+import { StatusIcon } from "../../icons";
 type Face = "nai" | "bau" | "ga" | "ca" | "cua" | "tom";
 interface BauCuaBoardView {
   round: number;
@@ -94,7 +95,7 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
             </button>
           ))}
           <button type="button" className="gpn-btn sm" onClick={() => act({ type: "clear" })}>Huỷ cược</button>
-          <button type="button" className="gpn-btn" onClick={() => act({ type: "ready" })}>✅ Chốt</button>
+          <button type="button" className="gpn-btn" onClick={() => act({ type: "ready" })}><StatusIcon.success /> Chốt</button>
         </div>
       )}
       <ul className="bc-players">
@@ -102,7 +103,7 @@ export default function BauCuaBoard({ view, mySeat, seats, canAct, act }: BoardP
           <li key={s}>
             {name(s)}: <strong>{c}</strong> chip
             {view.roll && view.delta[s] !== 0 && ` (${view.delta[s]! > 0 ? "+" : ""}${view.delta[s]})`}
-            {view.ready[s] && " ✅"}
+            {view.ready[s] && <> <StatusIcon.success /></>}
           </li>
         ))}
       </ul>

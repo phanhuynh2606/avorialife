@@ -100,6 +100,32 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("keeps the Bầu Cua deadline through bets, clears and partial ready", async () => {
+    const { tableId } = await hub.create(host, { ...createIntent, game: "baucua" });
+    await hub.join(guest, { tableId });
+    await hub.cmd(host.playerId, start);
+    const windowMs = config.games.baucua.turnSec * 1000;
+    const deadline = Date.now() + windowMs;
+    const view = () => views.get(host.playerId)!;
+    const act = (action: unknown) => hub.act(host.playerId, { turn: view().turn, action });
+    expect(view().deadline).toBe(deadline);
+    await vi.advanceTimersByTimeAsync(windowMs - 1000);
+    act({ type: "bet", face: "nai", chip: 5 });
+    expect(view().deadline).toBe(deadline);
+    act({ type: "clear" });
+    expect(view().deadline).toBe(deadline);
+    act({ type: "ready" });
+    expect(views.get(guest.playerId)?.deadline).toBe(deadline);
+    expect(view().view).toMatchObject({ round: 1, ready: [true, false] });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(view().view).toMatchObject({ round: 2, ready: [false, false] });
+    expect(view().deadline).toBe(deadline + windowMs);
+    await vi.advanceTimersByTimeAsync(windowMs);
+    expect(view().view).toMatchObject({ round: 3, ready: [false, false] });
+    expect(view().deadline).toBe(deadline + 2 * windowMs);
+  });
+
   it("chỉ hiện Đuổi Chuột Đồng ở Khu Trò Chơi và theo config đang publish", async () => {
     expect((await hub.lobby(host.playerId, MOLE_GAME_POI)).moleEnabled).toBe(true);
     expect((await hub.lobby(host.playerId, "cong_vien")).moleEnabled).toBe(false);
@@ -394,9 +420,25 @@ describe("MinigameHub", () => {
     );
     await handlers.get(RealtimeEvents.MINIGAME_LEAVE)!(ack);
     expect(ack).toHaveBeenLastCalledWith({ ok: true });
-    expect(views.get(guest.playerId)?.seatList[0]).toMatchObject({
-      connected: false,
-    });
+    // rời chủ động khi bàn đang chờ: nhả ghế ngay, khách lên làm chủ
+    expect(views.get(guest.playerId)?.seatList[0]).toMatchObject({ kind: "empty" });
+    expect(views.get(guest.playerId)?.hostId).toBe(guest.playerId);
+  });
+
+  it("rời bàn rồi đọc sảnh không bị kéo lại bàn cũ", async () => {
+    await withGuest();
+    hub.leave(guest.playerId);
+    const lobby = await hub.lobby(guest.playerId, "khu_tro_choi");
+    expect(lobby.myTableId).toBeNull();
+    expect(hub.tableOf(guest.playerId)).toBeNull();
+  });
+
+  it("rời giữa ván 2 người là bỏ cuộc, bàn kết thúc", async () => {
+    await withGuest();
+    await hub.cmd(host.playerId, start);
+    hub.leave(guest.playerId);
+    expect(views.get(host.playerId)?.status).toBe("ended");
+    expect(hub.tableOf(guest.playerId)).toBeNull();
   });
 
   it("ghế người hết deadline được xử lý bằng timeoutAction đã lọc view", async () => {

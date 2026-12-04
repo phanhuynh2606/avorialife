@@ -3,6 +3,7 @@ import { onSfxMuted, setSfxMuted, sfx, sfxMuted } from "../../../lib/minigame-sf
 import { fx, usePrev } from "../fx";
 import type { BoardProps } from "./types";
 
+import { StatusIcon } from "../../icons";
 type Cell = "unknown" | "ship" | "miss" | "hit" | "sunk";
 type Direction = "horizontal" | "vertical";
 
@@ -18,7 +19,7 @@ interface BantauView {
   turn: number | null;
   playersReady: number;
   boards: [FleetView, FleetView];
-  own: { board: FleetView; placed: number; locked: boolean } | null;
+  own: { board: FleetView; ships?: number[][]; placed: number; locked: boolean } | null;
   opponent: FleetView | null;
 }
 
@@ -33,45 +34,23 @@ const CELL_LABEL = {
 // Ô trúng/trượt/chìm dùng ảnh hiệu ứng; thân tàu vẽ đè theo từng dải ô liền nhau
 const CELL_FX: Partial<Record<Cell, string>> = { miss: "miss", hit: "hit", sunk: "sunk" };
 const SHIP_IMG: Record<number, string> = { 5: "ship5", 4: "ship4", 3: "ship3", 2: "ship2" };
-const isShip = (c: Cell | undefined) => c === "ship" || c === "hit" || c === "sunk";
 const coord = (i: number, size: number) => `${String.fromCharCode(65 + Math.floor(i / size))}${(i % size) + 1}`;
 
 type Placed = { len: number; vertical: boolean; img: string };
 
-/**
- * Tách ô tàu thành đúng các tàu thẳng theo danh sách fleet (view không gửi vị trí tàu).
- * Ô trên-trái nhất còn lại luôn là đầu một tàu → thử từng độ dài/hướng rồi quét tiếp; tàu chạm nhau vẫn tách đúng.
- */
-function decodeFleet(cells: Cell[], size: number, fleet: number[]): Map<number, Placed> {
-  const left = new Set<number>();
-  cells.forEach((c, i) => isShip(c) && left.add(i));
+function indexShips(segments: number[][] | undefined, size: number): Map<number, Placed> {
   const out = new Map<number, Placed>();
-  const solve = (pool: number[]): boolean => {
-    // Hết ô tàu là xong, kể cả khi đang xếp dở và còn tàu chưa đặt
-    if (!left.size) return true;
-    const i = Math.min(...left);
-    for (const len of [...new Set(pool)]) {
-      for (const vertical of [false, true]) {
-        const run = Array.from({ length: len }, (_, k) => (vertical ? i + k * size : i + k));
-        if (!vertical && (i % size) + len > size) continue;
-        if (!run.every((j) => left.has(j))) continue;
-        run.forEach((j) => left.delete(j));
-        out.set(i, { len, vertical, img: "" });
-        const rest = [...pool];
-        rest.splice(rest.indexOf(len), 1);
-        if (solve(rest)) return true;
-        out.delete(i);
-        run.forEach((j) => left.add(j));
-      }
-    }
-    return false;
-  };
-  if (!solve([...fleet])) return new Map();
   // Tàu 3 ô thứ hai dùng ảnh tàu ngầm để hai tàu cùng dài nhìn khác nhau
   let threes = 0;
-  for (const k of [...out.keys()].sort((x, y) => x - y)) {
-    const p = out.get(k)!;
-    p.img = p.len === 3 && threes++ > 0 ? "sub3" : (SHIP_IMG[p.len] ?? "");
+  for (const segment of segments ?? []) {
+    const [head, next] = segment;
+    if (head === undefined) continue;
+    const len = segment.length;
+    out.set(head, {
+      len,
+      vertical: next === head + size,
+      img: len === 3 && threes++ > 0 ? "sub3" : (SHIP_IMG[len] ?? ""),
+    });
   }
   return out;
 }
@@ -114,6 +93,7 @@ function FleetBar({ fleet, sunk, placed }: { fleet: number[]; sunk: number[]; pl
 
 interface FleetGridProps {
   board: FleetView;
+  segments?: number[][];
   size: number;
   title: string;
   className?: string;
@@ -123,7 +103,7 @@ interface FleetGridProps {
   place?: { len: number; dir: Direction };
 }
 
-function FleetGrid({ board, size, title, className = "", fleet, onCell, place }: FleetGridProps) {
+function FleetGrid({ board, segments, size, title, className = "", fleet, onCell, place }: FleetGridProps) {
   const prev = usePrev(board);
   const root = useRef<HTMLElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -150,10 +130,7 @@ function FleetGrid({ board, size, title, className = "", fleet, onCell, place }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board]);
   // Chỉ bàn của mình mới thấy ô "ship" (đủ thân tàu để tách); bàn đối thủ chỉ có trúng/chìm
-  const ships = useMemo(
-    () => (board.cells.includes("ship") ? decodeFleet(board.cells, size, fleet) : new Map<number, Placed>()),
-    [board.cells, size, fleet],
-  );
+  const ships = useMemo(() => indexShips(segments, size), [segments, size]);
   const pv = place && hover !== null ? previewCells(board.cells, size, hover, place.len, place.dir) : null;
 
   return (
@@ -306,7 +283,7 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
             <button className="btn btn-sm" type="button" disabled={own.placed === 0} onClick={() => act({ type: "reset" })}>Xếp lại</button>
             <button className={`btn btn-primary btn-sm${nextLength === undefined ? " bt-ready" : ""}`} type="button"
               disabled={nextLength !== undefined} onClick={() => act({ type: "lock" })}>
-              ✅ Chốt đội tàu
+              <StatusIcon.success /> Chốt đội tàu
             </button>
           </div>
         </>
@@ -315,7 +292,7 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
       {own && opponent ? (
         placing ? (
           <div className="bt-placing">
-            <FleetGrid board={own.board} size={size} fleet={fleet} title="🛟 Biển của bạn"
+            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="🛟 Biển của bạn"
               place={mayPlace && nextLength !== undefined ? { len: nextLength, dir: direction } : undefined}
               onCell={mayPlace && nextLength !== undefined ? (row, col) => act({ type: "place", row, col, direction }) : undefined} />
           </div>
@@ -324,7 +301,7 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
           <div className="bt-battle">
             <FleetGrid board={opponent} size={size} fleet={fleet} title="🎯 Biển đối thủ" className="bt-target"
               onCell={mayShoot ? (row, col) => act({ type: "shoot", row, col }) : undefined} />
-            <FleetGrid board={own.board} size={size} fleet={fleet} title="🛟 Biển của bạn" className="bt-mine" />
+            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="🛟 Biển của bạn" className="bt-mine" />
           </div>
         )
       ) : (

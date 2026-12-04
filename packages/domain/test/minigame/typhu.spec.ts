@@ -25,6 +25,22 @@ const own = (s: TyPhuState, seat: number, ...tiles: number[]) => {
   return s;
 };
 
+it.each(["payDebt", "autoPayDebt"] as const)("resumes the jail roll once after %s", (type) => {
+  let s = own(fresh(), 0, 39);
+  Object.assign(s.players[0]!, { jailed: true, jailTurns: opts.jailMaxTurns - 1, pos: 10, cash: 0 });
+  s = act(s, 0, { type: "roll" }, dice(1, 2));
+  expect(s.phase.t).toBe("debt");
+  expect(s.players[0]!.pos).toBe(10);
+  expect(g.apply(s, 0, { type: "payDebt" }, dice(6, 6)).ok).toBe(false);
+  if (type === "payDebt") s = act(s, 0, { type: "mortgage", tile: 39 });
+  s = act(s, 0, { type }, dice(6, 6));
+  expect(s.players[0]!.pos).toBe(13);
+  expect(s.moves).toEqual([{ seat: 0, path: [11, 12, 13] }]);
+  expect(s.lastRoll).toEqual([1, 2]);
+  expect(s.phase).toEqual({ t: "buy", tile: 13 });
+  expect(g.apply(s, 0, { type }, dice(6, 6)).ok).toBe(false);
+});
+
 describe("Cờ Tỷ Phú — bàn cờ & di chuyển", () => {
   it("config hợp lệ: 40 ô, 16+16 thẻ, 22 ô phố", () => {
     expect(opts.board).toHaveLength(40);

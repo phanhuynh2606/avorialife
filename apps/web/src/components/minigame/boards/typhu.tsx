@@ -9,6 +9,7 @@ import { TyPhuTradeForm } from "./TyPhuTradeForm";
 import { hasWebGL, store } from "./cangua";
 import type { CamMode, Quality, Theme } from "./typhu3d";
 
+import { StatusIcon } from "../../icons";
 // Khớp TyPhuView của domain (chỉ phần bàn 2D cần)
 export type Tile =
   | { kind: "go" | "jail" | "parking" | "goToJail" }
@@ -487,7 +488,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           Vòng {v.round}{v.rules.maxRounds > 0 ? `/${v.rules.maxRounds}` : ""}
         </span>
         <span className={`tp-turn-pill${myTurn ? " mine" : ""}`} role="status">
-          {ph.t === "over" ? (v.winner === null ? "🤝 Hoà" : `🏆 ${name(v.winner)} thắng!`) : myTurn ? "🎲 Tới lượt bạn!" : `⏳ Lượt ${name(v.turn)}`}
+          {ph.t === "over" ? (v.winner === null ? "🤝 Hoà" : `🏆 ${name(v.winner)} thắng!`) : myTurn ? "🎲 Tới lượt bạn!" : <><StatusIcon.stopwatch /> Lượt {name(v.turn)}</>}
         </span>
         <div className="tp-tools">
           <button

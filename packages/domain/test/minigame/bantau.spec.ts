@@ -38,6 +38,24 @@ function shoot(state: State, seat: number, row: number, col: number) {
 }
 
 describe("Bắn Tàu", () => {
+  it("only the owner sees separate segments for ships touching end to end", () => {
+    let state = setup();
+    for (const row of [2, 4, 6]) state = place(state, 0, row);
+    state = place(place(state, 0, 0), 0, 0, 3);
+    state = apply(state, 0, { type: "lock" });
+    state = lockFleet(state, 1);
+
+    const owner = game.view(state, 0);
+    expect(owner.own).toMatchObject({ ships: [
+      [20, 21, 22, 23, 24], [40, 41, 42, 43], [60, 61, 62], [0, 1, 2], [3, 4],
+    ] });
+    const rival = game.view(state, 1);
+    const publicView = game.view(state, null);
+    expect(publicView.own).toBeNull();
+    expect(rival.opponent).toEqual(publicView.boards[0]);
+    expect(publicView.boards[0]).toEqual({ cells: Array(100).fill("unknown"), sunk: [] });
+  });
+
   it("parse toàn bộ opts và từ chối trường thiếu hoặc sai kiểu", () => {
     expect(game.parseOpts(configOpts)).toEqual(configOpts);
     expect(() => game.parseOpts({})).toThrow();

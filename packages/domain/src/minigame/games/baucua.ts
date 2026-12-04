@@ -109,6 +109,7 @@ export const baucuaGame: MinigameDefinition<BauCuaState, BauCuaView, BauCuaOpts>
   },
   // Mọi người đặt cược cùng lúc, ai chốt rồi thì chờ
   actors: (s) => (s.over ? [] : active(s).filter((i) => !s.ready[i])),
+  deadlineKey: (s) => s.round,
   result,
   /**
    * May rủi thuần nên mức bot chỉ đổi "tính cách" cho giống người: Dễ đặt 1 chip nhỏ, Vừa 1–2 cửa,

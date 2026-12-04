@@ -54,7 +54,7 @@ interface View {
   turn: PlayerSeat | null;
   playersReady: number;
   boards: [BoardView, BoardView];
-  own: { board: BoardView; placed: number; locked: boolean } | null;
+  own: { board: BoardView; ships: Ship[]; placed: number; locked: boolean } | null;
   opponent: BoardView | null;
 }
 
@@ -394,6 +394,7 @@ export const bantauGame: MinigameDefinition<State, View, Opts> = {
       own: player
         ? {
             board: boardView(player, size, true),
+            ships: player.fleet.map((ship) => [...ship]),
             placed: player.fleet.length,
             locked: player.locked,
           }

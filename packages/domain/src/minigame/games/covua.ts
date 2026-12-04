@@ -207,7 +207,12 @@ export const legalMoves = (p: Pos, capturesOnly = false) =>
     return !attacked(n.b, kingSq(n.b, p.side), n.side);
   });
 
-const key = (p: Pos) => p.b.map((x) => x ?? ".").join("") + p.side + p.castle + p.ep;
+function key(p: Pos) {
+  const canCaptureEp = p.ep >= 0 && legalMoves(p).some(
+    (m) => m.to === p.ep && up(p.b[m.from]!) === "P",
+  );
+  return p.b.map((x) => x ?? ".").join("") + p.side + p.castle + (canCaptureEp ? p.ep : -1);
+}
 
 // Chỉ còn vua, hoặc vua + 1 tượng/mã: không bên nào chiếu bí được
 function insufficient(b: Board) {

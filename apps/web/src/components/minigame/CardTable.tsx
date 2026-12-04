@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { sfx } from "../../lib/minigame-sfx";
 
+import { StatusIcon } from "../icons";
 // Bàn bài chung (Tiến Lên, Tá Lả, Sâm Lốc): mình luôn ngồi dưới, đối thủ chia quanh bàn theo chiều đánh.
 export type Side = "bottom" | "right" | "top" | "left";
 export interface Spot { x: number; y: number; side: Side }
@@ -147,7 +148,7 @@ export function SeatTag({ s, name, sub, turn, dim, extra, secs }: {
         {sub && <small>{sub}</small>}
       </span>
       {extra}
-      {turn && secs !== null && secs !== undefined && <span className="ctb-secs">⏳ {secs}s</span>}
+      {turn && secs !== null && secs !== undefined && <span className="ctb-secs"><StatusIcon.stopwatch /> {secs}s</span>}
     </div>
   );
 }

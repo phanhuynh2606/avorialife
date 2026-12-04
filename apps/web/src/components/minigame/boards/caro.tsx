@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useConfirmMove } from "../../../hooks/use-confirm-move";
 import { ConfirmMoveToggle } from "../ConfirmMoveToggle";
 import type { BoardProps } from "./types";
@@ -42,6 +43,8 @@ export default function CaroBoard({
   const canPlace = canAct && mySeat !== null;
   const confirm = useConfirmMove();
   const win = winLine(board, size, lastMove);
+  // Bàn 15×15/19×19 trên điện thoại ô chỉ ~20 px: chế độ ô lớn (≥ 36 px) rồi kéo cuộn để đặt quân chính xác
+  const [big, setBig] = useState(false);
 
   return (
     <div className="minigame-caro-scroll">
@@ -49,7 +52,8 @@ export default function CaroBoard({
         className="minigame-caro-board"
         role="group"
         aria-label="Bàn cờ Caro"
-        style={{ gridTemplateColumns: `repeat(${size}, minmax(clamp(19px, 5.8vw, 24px), 1fr))` }}
+        data-big={big}
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(${big ? "36px" : "clamp(19px, 5.8vw, 24px)"}, 1fr))` }}
       >
         {board.map((cell, index) => {
           const row = Math.floor(index / size);
@@ -81,11 +85,18 @@ export default function CaroBoard({
         )}
       </div>
       <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
+      {size > 10 && (
+        <button type="button" className="gpn-btn sm alt" onClick={() => setBig((b) => !b)}>
+          {big ? "Thu nhỏ bàn cờ" : "Phóng to ô (kéo để xem)"}
+        </button>
+      )}
       <style>{`
         .minigame-caro-scroll {
           max-width: 100%;
-          overflow-x: auto;
+          max-height: 70vh;
+          overflow: auto;
         }
+        .minigame-caro-board[data-big="true"] { width: max-content; max-width: none; }
         /* Giấy kẻ ô trên khung gỗ; quân là nét bút lông */
         .minigame-caro-board {
           position: relative;

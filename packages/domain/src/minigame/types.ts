@@ -26,6 +26,8 @@ export interface MinigameDefinition<
   // Ghế null nhận view công khai để khán giả không thấy dữ liệu riêng của người chơi.
   view(state: TState, seat: Seat | null): TView;
   actors(state: TState): Seat[];
+  /** Các hành động có cùng khóa dùng chung một hạn chót. */
+  deadlineKey?(state: TState): number;
   result(state: TState): GameResult | null;
   bot(view: TView, seat: Seat, level: BotLevel, rng: Rng): unknown;
   // Bỏ cuộc kết thúc ván hai ghế, hoặc chỉ loại ghế đó ở ván nhiều người.

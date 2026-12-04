@@ -86,7 +86,7 @@ export type Phase =
   | { t: "auction"; tile: number; bid: number; leader: Seat | null; bidders: Seat[]; at: number }
   | { t: "manage" }
   | { t: "travel" }
-  | { t: "debt"; amount: number; to: Seat | null; then: "manage" | "roll" }
+  | { t: "debt"; amount: number; to: Seat | null; then: "manage" | "roll"; resumeRoll?: number }
   | { t: "trade"; offer: TradeOffer; back: "roll" | "manage" }
   | { t: "over" };
 
@@ -417,7 +417,10 @@ function roll(s: TyPhuState, seat: Seat, rng: Rng) {
       p.jailTurns = 0;
       say(s, `Ghế ${seat + 1} ở tù đủ ${s.rules.jailMaxTurns} lượt, nộp phạt ${s.rules.jailFine}`);
       charge(s, seat, s.rules.jailFine, null);
-      if (s.phase.t === "debt") return;
+      if (s.phase.t === "debt") {
+        s.phase.resumeRoll = total;
+        return;
+      }
     } else {
       s.phase = { t: "manage" };
       return;
@@ -762,7 +765,11 @@ function apply(state: TyPhuState, seat: Seat, raw: unknown, rng: Rng) {
         p.cash -= ph.amount;
         if (ph.to !== null) s.players[ph.to]!.cash += ph.amount;
         s.phase = { t: ph.then };
-        afterLanding(s);
+        if (ph.resumeRoll !== undefined) {
+          s.doubles = 0;
+          moveTo(s, seat, (p.pos + ph.resumeRoll) % 40);
+          land(s, seat, ph.resumeRoll);
+        } else afterLanding(s);
       } else if (a.type === "bankrupt") {
         if (liquidValue(s, seat) >= ph.amount) return fail("Vẫn còn đủ tài sản để trả nợ");
         goBankrupt(s, seat, ph.to);

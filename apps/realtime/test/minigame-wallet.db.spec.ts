@@ -71,6 +71,30 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     { playerId: b, seat: 1, ip: "2.2.2.2" },
   ];
 
+  it("counts rewards settled after 00:00 UTC+7 even when the match started yesterday", async () => {
+    const capped = { ...cfg, xu_reward: { ...cfg.xu_reward, dailyCap: cfg.xu_reward.win, lose: 0 } };
+    const midnight = "2026-12-04T00:00:00+07:00";
+    const before = await goldOf(a);
+    const settleMatch = async (startedAt: Date, endedAt: Date) => {
+      const { matchId } = await wallet.openMatch({
+        tableId: "midnight", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0, players: seats(),
+      });
+      await db.minigameMatch.update({
+        where: { id: matchId },
+        data: { startedAt, players: { updateMany: { where: {}, data: { startedAt } } } },
+      });
+      return wallet.settle(matchId, { winners: [0], draw: false }, 120, false, capped, endedAt);
+    };
+    const start = new Date("2026-12-03T23:59:00+07:00");
+    const yesterday = await settleMatch(start, new Date("2026-12-03T23:59:59+07:00"));
+    const crossing = await settleMatch(start, new Date(midnight));
+    const today = await settleMatch(new Date(midnight), new Date("2026-12-04T00:02:00+07:00"));
+    expect([yesterday.deltas[a], crossing.deltas[a], today.deltas[a]]).toEqual([
+      capped.xu_reward.win, capped.xu_reward.win, 0,
+    ]);
+    expect(await goldOf(a)).toBe(before + 2 * capped.xu_reward.win);
+  });
+
   it("settle gọi song song chỉ trả thưởng 1 lần", async () => {
     const before = [await goldOf(a), await goldOf(b)];
     const { matchId } = await wallet.openMatch({

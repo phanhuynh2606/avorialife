@@ -385,11 +385,11 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
             Bắt đầu
           </button>
         )}
-        {t.status === "ended" && t.mySeat !== null && (
+        {t.status === "ended" && t.mySeat !== null && (isHost ? (
           <button className="gpn-btn" type="button" onClick={() => void call("MINIGAME_CMD", { cmd: "rematch" })}>
             Chơi lại
           </button>
-        )}
+        ) : <span className="mg-empty">Chờ chủ bàn mở ván mới…</span>)}
         <button className="gpn-btn alt" type="button" onClick={() => void call("MINIGAME_LEAVE").then((ok) => ok && onLeft())}>
           {t.status === "playing" && t.mySeat !== null ? "Bỏ cuộc & rời bàn" : "Rời bàn"}
         </button>

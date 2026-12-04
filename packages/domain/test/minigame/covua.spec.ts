@@ -29,6 +29,23 @@ const mv = (s: CoVuaState, from: string, to: string, promo?: "Q" | "N") => {
   return r.state;
 };
 
+it.each(["absent", "pinned", "legal"] as const)("counts repetitions after e4 with %s en passant", (mode) => {
+  let s = g.create(2, opts, seededRng(1));
+  if (mode !== "absent") {
+    s = { ...s, b: empty({
+      e1: "K", d1: "R", e2: "P", g1: "N",
+      [mode === "pinned" ? "d8" : "e8"]: "k", d4: "p", g8: "n",
+    }), castle: "", seen: {} };
+  }
+  s = mv(s, "e2", "e4");
+  expect(legalMoves(s).some((m) => m.from === sq("d4") && m.to === sq("e3"))).toBe(mode === "legal");
+  const loop = [["g8", "f6"], ["g1", "f3"], ["f6", "g8"], ["f3", "g1"]] as const;
+  for (const [from, to] of loop) s = mv(s, from, to);
+  expect(s.over).toBeNull();
+  for (const [from, to] of loop) s = mv(s, from, to);
+  expect(s.over).toEqual(mode === "legal" ? null : { winners: [], draw: true });
+});
+
 describe("Cờ Vua — sinh nước", () => {
   it("perft khai cuộc: 20 / 400 / 8902", () => {
     expect(perft(start, 1)).toBe(20);

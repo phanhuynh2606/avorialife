@@ -82,6 +82,7 @@ export type ActorMode = "human" | "bot";
 export interface Match {
   id?: string;
   state: unknown;
+  deadlineKey?: number;
   startedAt: number;
   forfeited: boolean;
   result: GameResult | null;

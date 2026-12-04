@@ -7,7 +7,7 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
-import { getGameDayStart, type MinigameConfig } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, type MinigameConfig } from "@avoria/game-config";
 
 type EconomyCfg = MinigameConfig["economy"];
 export type XuEconomy = "xu_reward" | "xu_wager";
@@ -214,9 +214,14 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
           }
         } else {
           const day = getGameDayStart(now);
+          const nextDay = new Date(day.getTime() + DAY_MS);
           for (const p of match.players) {
             const earned = await tx.minigameMatchPlayer.aggregate({
-              where: { playerId: p.playerId, startedAt: { gte: day }, NOT: { matchId } },
+              where: {
+                playerId: p.playerId,
+                match: { endedAt: { gte: day, lt: nextDay } },
+                NOT: { matchId },
+              },
               _sum: { rewardXu: true },
             });
             const amount = rewardFor(cfg.xu_reward, result, p.seat, earned._sum.rewardXu ?? 0);

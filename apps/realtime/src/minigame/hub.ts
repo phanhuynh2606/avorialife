@@ -45,6 +45,8 @@ import {
   summary,
 } from "./table";
 export { HubError, type HubDeps, type HubPlayer } from "./table";
+
+const SETTLE_RETRY_MS = [1_000, 5_000, 30_000, 120_000];
 export type { MinigameWalletStore };
 
 export class MinigameHub {
@@ -240,13 +242,26 @@ export class MinigameHub {
     return this.members.get(playerId)?.id ?? null;
   }
 
+  /** Rời bàn chủ động (khác rớt mạng): nhả ghế ngay, giữa ván thì bỏ cuộc; đọc sảnh sau đó không kéo lại bàn. */
   leave(playerId: string): void {
     const table = this.members.get(playerId);
-    if (table?.status === "ended" && !table.spectators.has(playerId)) {
+    const index = table ? seatOf(table, playerId) : -1;
+    const seat = table?.seats[index];
+    if (!table || !isHuman(seat) || table.starting) {
+      this.disconnect(playerId);
+      return;
+    }
+    if (table.status !== "playing") {
       this.removeHuman(table, playerId);
       return;
     }
-    this.disconnect(playerId);
+    seat.cancelHold?.();
+    seat.cancelHold = undefined;
+    seat.connected = false;
+    seat.away = true;
+    this.members.delete(playerId);
+    this.actTimes.delete(playerId);
+    this.forfeit(table, index);
   }
 
   disconnect(playerId: string): void {
@@ -297,6 +312,9 @@ export class MinigameHub {
       if (intent.cmd === "rematch") {
         if (table.status !== "ended")
           throw new HubError("NOT_ENDED", "Ván chưa kết thúc");
+        // Chỗ bàn 3D đã có bàn khác mở trong lúc bàn này kết thúc: không cho 2 bàn chung 1 chỗ
+        if (table.spot && this.spotTable(table.venue, table.spot))
+          throw new HubError("SPOT_TAKEN", "Chỗ này đã có bàn mới, hãy mở bàn ở chỗ trống khác");
         table.cancelExpiry?.();
         table.match = undefined;
         table.status = "waiting";
@@ -618,8 +636,7 @@ export class MinigameHub {
     const seat = table.seats[index];
     if (isHuman(seat)) seat.cancelHold?.();
     table.seats[index] = null;
-    this.members.delete(playerId);
-    this.actTimes.delete(playerId);
+    this.forget(table, playerId);
     const nextHost = table.seats.find(isHuman);
     if (!nextHost) this.deleteTable(table);
     else {
@@ -642,13 +659,21 @@ export class MinigameHub {
 
   private updateMatch(table: Table): void {
     const match = table.match!;
-    this.cancelActors(table);
     match.result = table.def.result(match.state);
     const turnSec = table.config.games[table.game].turnSec;
-    table.deadline =
-      !match.result && turnSec > 0
-        ? this.deps.now() + turnSec * SECOND_MS
-        : null;
+    const deadlineKey = table.def.deadlineKey?.(match.state);
+    const sameWindow = deadlineKey !== undefined && deadlineKey === match.deadlineKey;
+    if (match.result || turnSec <= 0) table.deadline = null;
+    else if (!sameWindow) table.deadline = this.deps.now() + turnSec * SECOND_MS;
+    if (sameWindow && !match.result && table.deadline !== null) {
+      const pending = new Set(table.def.actors(match.state));
+      for (const [seat, timer] of table.actors) {
+        if (timer.mode === "human" && pending.has(seat)) continue;
+        timer.cancel();
+        table.actors.delete(seat);
+      }
+    } else this.cancelActors(table);
+    match.deadlineKey = deadlineKey;
     if (match.result) {
       table.status = "ended";
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
@@ -656,17 +681,11 @@ export class MinigameHub {
         table.seats.filter(isHuman).map((seat) => seat.playerId),
       );
       if (match.id && this.deps.wallet) {
-        void this.deps.wallet
-          .settle(
-            match.id,
-            match.result,
-            (this.deps.now() - match.startedAt) / SECOND_MS,
-            match.forfeited,
-            table.config.economy,
-          )
-          .catch((error: unknown) =>
-            console.error("[Minigame] Không thể tất toán ván", match.id, error),
-          );
+        const wallet = this.deps.wallet;
+        const { id, result, forfeited } = match;
+        const duration = (this.deps.now() - match.startedAt) / SECOND_MS;
+        this.retry(`tất toán ván ${id}`, () =>
+          wallet.settle(id, result, duration, forfeited, table.config.economy));
       }
       // Giữ mức thưởng lúc mở bàn, áp dụng trần chung đang có hiệu lực khi trả thưởng.
       const hasBot = table.seats.some((s) => s?.kind === "bot");
@@ -675,17 +694,14 @@ export class MinigameHub {
       const result = match.result;
       if (!hasBot && humans.length >= 2 && wallet?.awardTickets) {
         const matchKey = match.id ?? `${table.id}:${match.startedAt}`;
-        void this.deps.config.get()
+        this.retry(`thưởng phiếu ${matchKey}`, () => this.deps.config.get()
           .then((current) => wallet.awardTickets?.({
             matchKey,
             game: table.game,
             result,
             players: humans,
             cfg: { ...table.config.economy.ticket, dailyCap: current.economy.ticket.dailyCap },
-          }))
-          .catch((error: unknown) =>
-            console.error("[Minigame] Không thể thưởng phiếu", matchKey, error),
-          );
+          })));
       }
       table.cancelExpiry = this.deps.setTimer(
         () => this.deleteTable(table),
@@ -693,6 +709,20 @@ export class MinigameHub {
       );
     } else this.scheduleActors(table);
     this.broadcast(table);
+  }
+
+  // Tất toán/thưởng đều idempotent theo mã ván nên lỗi DB tạm thời thử lại được, không treo cọc hay mất phiếu
+  // ponytail: thử lại trong bộ nhớ; process chết giữa chừng thì recoverOpenMatches lúc khởi động hoàn cọc
+  private retry(label: string, run: () => Promise<unknown>, attempt = 0): void {
+    run().catch((error: unknown) => {
+      const wait = SETTLE_RETRY_MS[attempt];
+      if (wait === undefined) {
+        console.error(`[Minigame] Bỏ cuộc ${label} sau ${attempt + 1} lần`, error);
+        return;
+      }
+      console.warn(`[Minigame] Lỗi ${label}, thử lại sau ${wait} ms`, error);
+      this.deps.setTimer(() => this.retry(label, run, attempt + 1), wait);
+    });
   }
 
   private scheduleActors(table: Table): void {
@@ -758,7 +788,7 @@ export class MinigameHub {
           table.match !== match ||
           match.state !== state ||
           match.result ||
-          table.seats[index]?.kind !== "bot"
+          !botTurn(table.seats[index])
         )
           return;
         this.applyAuto(table, index, action);
@@ -783,15 +813,18 @@ export class MinigameHub {
     for (const seat of table.seats) {
       if (isHuman(seat)) {
         seat.cancelHold?.();
-        this.members.delete(seat.playerId);
-        this.actTimes.delete(seat.playerId);
+        this.forget(table, seat.playerId);
       }
     }
-    for (const playerId of table.spectators.keys()) {
-      this.members.delete(playerId);
-      this.actTimes.delete(playerId);
-    }
+    for (const playerId of table.spectators.keys()) this.forget(table, playerId);
     this.tables.delete(table.id);
+  }
+
+  // Người đã rời bàn này có thể đang ngồi bàn khác: chỉ xoá khi còn gắn với đúng bàn này
+  private forget(table: Table, playerId: string): void {
+    if (this.members.get(playerId) !== table) return;
+    this.members.delete(playerId);
+    this.actTimes.delete(playerId);
   }
 
   private broadcast(table: Table): void {
@@ -822,4 +855,9 @@ export class MinigameHub {
       notice: table.notice,
     });
   }
+}
+
+// Nước bot nghĩ xong chỉ được đi khi ghế vẫn do bot cầm: ghế Bot, hoặc người thật vắng quá hạn giữ ghế
+function botTurn(seat: TableSeat | undefined): boolean {
+  return seat?.kind === "bot" || (isHuman(seat) && seat.away && !seat.cancelHold);
 }
