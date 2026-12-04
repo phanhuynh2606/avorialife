@@ -17,6 +17,7 @@ import {
 } from "@avoria/contracts";
 import {
   applyLedger,
+  trackStoryQuest,
   Prisma,
   PrismaClient,
   ShipperOrderStatus,
@@ -43,6 +44,7 @@ import {
   shipperVehicleAllowed,
   type ShipperClass,
   type ShipperConfig,
+  SIDE_QUESTS,
 } from "@avoria/game-config";
 import {
   countInventoryItem,
@@ -435,6 +437,9 @@ export class ShipperService {
               deliveryReceipt: receipt,
             },
           });
+          // Cốt truyện/nhiệm vụ NPC đếm chuyến giao xong (cùng transaction, giao lại cùng key không đếm 2 lần)
+          const { data: quest } = await this.config.get("quest");
+          await trackStoryQuest(tx, playerId, [...quest.story, ...SIDE_QUESTS], "ship_done", 1, offer.kind);
           return receipt;
         });
       },

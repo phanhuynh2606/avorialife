@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger, trackStoryQuest } from "@avoria/database";
 import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
   DAILY_BONUS_CODE,
@@ -251,34 +251,7 @@ export class QuestService {
     detail?: string,
   ) {
     // Cốt truyện (1 việc đang nhận) + nhiệm vụ riêng NPC (mỗi NPC 1 việc, chạy song song)
-    const defs = [...quest.story, ...SIDE_QUESTS];
-    const active = await db.questProgress.findMany({
-      where: {
-        playerId,
-        periodKey: ONCE,
-        state: "ACTIVE",
-        questCode: { in: defs.map((s) => s.code) },
-      },
-    });
-    for (const row of active) {
-      const def = defs.find((s) => s.code === row.questCode);
-      if (!def) continue;
-      const hits = def.objectives
-        .map((o, i) => (matches(o, event, detail) ? i + 1 : 0))
-        .filter((i) => i > 0);
-      for (const i of hits) {
-        // mục tiêu "khác nhau": dòng đánh dấu `mã#mục#chi tiết` (khóa unique) — đã có thì không đếm lại
-        if (def.objectives[i - 1]!.distinct) {
-          if (!detail) continue;
-          const mark = await db.questProgress.createMany({
-            data: [{ playerId, questCode: `${row.questCode}#${i}#${detail}`, periodKey: ONCE, state: "CLAIMED" }],
-            skipDuplicates: true,
-          });
-          if (mark.count === 0) continue;
-        }
-        await db.$executeRaw`UPDATE quest_progress SET steps[${i}] = COALESCE(steps[${i}], 0) + ${def.objectives[i - 1]!.distinct ? 1 : amount}, updated_at = now() WHERE id = ${row.id}`;
-      }
-    }
+    await trackStoryQuest(db, playerId, [...quest.story, ...SIDE_QUESTS], event, amount, detail);
   }
 
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang

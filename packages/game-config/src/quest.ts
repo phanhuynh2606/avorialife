@@ -37,6 +37,8 @@ export const QUEST_EVENTS = [
   "emote_near",
   "minigame_play",
   "job_done",
+  // Giao xong một đơn Shipper (detail = loại đơn AGRI/FOOD/PASSENGER)
+  "ship_done",
   "fashion_buy",
   "dog_adopt",
   "dog_feed",
@@ -435,7 +437,11 @@ export const STORY_QUESTS: StoryInput[] = [
     name: "Đơn hàng đầu tiên",
     level: 3,
     npc: "anh_tin",
-    objectives: [{ event: "order_done", target: 1 }],
+    // Mục làm thêm thêm cuối mảng (đầu game 05/12/2026), tiến độ mục cũ không lệch chỉ số
+    objectives: [
+      { event: "order_done", target: 1 },
+      { event: "job_done", target: 1 },
+    ],
     rewardXu: 40,
     rewardXp: 40,
   },
@@ -467,7 +473,11 @@ export const STORY_QUESTS: StoryInput[] = [
     name: "Áo mới ra phố",
     level: 6,
     npc: "chi_lan",
-    objectives: [{ event: "fashion_buy", target: 1 }],
+    // Mục giao đơn Shipper thêm cuối mảng (đầu game 05/12/2026)
+    objectives: [
+      { event: "fashion_buy", target: 1 },
+      { event: "ship_done", target: 1 },
+    ],
     rewardXu: 80,
     rewardXp: 70,
   },
@@ -647,8 +657,9 @@ export const STORY_DIALOG: Record<
   S03: {
     open: [
       "Anh Tín: Mấy quán trong phố đặt hàng qua anh. Giao đúng đơn thì giá cao hơn bán lẻ một nửa lận.",
+      "Chờ cây lớn thì ra phố làm một ca dọn rác, phường trả công liền.",
     ],
-    remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần."],
+    remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần. Làm thêm thì bấm M mở Bản đồ tìm chỗ nhận việc."],
     done: [
       "Anh Tín: Nhanh gọn! Làm ăn với em được đó. Mai có đơn mới anh báo.",
     ],
@@ -675,12 +686,13 @@ export const STORY_DIALOG: Record<
   S06: {
     open: [
       "Chị Lan: Em là cháu ông Hai hả? Về quê rồi mà mặc đồ thành phố hoài vậy. Vô đây chị coi.",
+      "Mặc đẹp rồi thì đạp xe giao giùm phố một đơn. Đăng ký Shipper ở Văn phòng Phường đó em.",
     ],
     remind: [
       "Đồ chị may chỉ để đẹp thôi, không làm em cuốc đất giỏi hơn đâu. Mà đẹp là quan trọng rồi.",
     ],
     done: [
-      "Chị Lan: Đó, ra dáng người phố Hoa Sữa rồi. Tiệm chú Bảy kế bên có xe đạp, đi cho đỡ mỏi chân.",
+      "Chị Lan: Đó, ra dáng người phố Hoa Sữa rồi. Đạp xe giao hàng vừa đỡ mỏi chân vừa có thêm đồng ra đồng vô.",
     ],
   },
   S07: {

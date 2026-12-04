@@ -1,5 +1,8 @@
-import { applyLedger, earnedTicketsToday, type PrismaClient } from "@avoria/database";
-import { JOBS_CONFIG as J, getGameDayStart, getGameWeekKey, type JobCode } from "@avoria/game-config";
+import { applyLedger, earnedTicketsToday, trackStoryQuest, type PrismaClient } from "@avoria/database";
+import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode } from "@avoria/game-config";
+
+// ponytail: realtime chưa đọc config quest đã publish, dùng bản mặc định (giống bản publish sau migration); đọc config khi Admin bắt đầu sửa cốt truyện
+const STORY_DEFS = [...DEFAULT_GAMEPLAY_CONFIG.quest.story, ...SIDE_QUESTS];
 import type { MinigameConfigSource } from "../minigame/config-source";
 
 export interface JobToday {
@@ -22,7 +25,7 @@ export interface JobStore {
   pay(playerId: string, job: JobCode, xu: number, key: string, now: Date): Promise<JobPayResult>;
 }
 
-type Db = Pick<PrismaClient, "$transaction" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution">;
+type Db = Pick<PrismaClient, "$transaction" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 async function countToday(db: Tx | Db, playerId: string, now: Date): Promise<JobToday> {
@@ -78,6 +81,8 @@ export function createPrismaJobStore(db: Db, config: MinigameConfigSource): JobS
           return { paid: 0, tickets: 0, cleanStreetAdded: 0, today };
         }
         await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, idempotencyKey);
+        // Cùng transaction với tiền công: thử lại cùng key trả kết quả cũ ở trên, không đếm lần 2
+        await trackStoryQuest(tx, playerId, STORY_DEFS, "job_done", 1, job);
         let cleanStreetAdded = 0;
         if (job === "cleanup") {
           cleanStreetAdded = J.cleanStreet.pointsPerShift;

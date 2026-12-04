@@ -201,12 +201,16 @@ describe("Làm thêm ngoài phố", () => {
         create: vi.fn().mockResolvedValue({ id: "ledger" }),
       },
       ledgerEntry: { aggregate, create: vi.fn() },
+      questProgress: { findMany: vi.fn().mockResolvedValue([{ id: "q", questCode: "S03" }]) },
+      $executeRaw: vi.fn(),
     };
     const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
     const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], { get: async () => config });
     await expect(store.pay("player", "stall", J.stall.xuMin, "shift", new Date())).resolves.toMatchObject({
       paid: J.stall.xuMin, tickets: 2, today: { tickets: 19 },
     });
+    // Ca đã trả công cộng tiến độ mục "làm thêm" của cốt truyện S03 trong cùng transaction
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     expect(aggregate.mock.calls[0]?.[0].where.transaction.reason.in).toContain("TICKET_REWARD");
     expect(updateMany).toHaveBeenCalledWith({ where: { playerId: "player" }, data: { tickets: { increment: 2 } } });
   });

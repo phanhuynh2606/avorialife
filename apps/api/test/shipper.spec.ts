@@ -76,6 +76,7 @@ const tx = {
   playerVehicle: { findMany: vi.fn() },
   itemDefinition: { findMany: vi.fn() },
   shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+  questProgress: { findMany: vi.fn(async () => []) },
   shipperOrder: {
     findFirst: vi.fn(),
     findUnique: vi.fn(),

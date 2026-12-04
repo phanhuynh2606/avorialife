@@ -26,7 +26,7 @@ describe("config Shipper", () => {
       unlockLevel: 5,
       advancedUnlockLevel: 18,
       vipReputation: 100,
-      registrationFeeXu: 300,
+      registrationFeeXu: 100,
       cancelCooldownSeconds: 300,
     });
   });

@@ -297,12 +297,12 @@ export class Simulation {
         helps++;
         this.now += ACTION_MS;
       } else if (
-        jobs < this.profile.jobShiftsPerSession &&
+        (jobs < this.profile.jobShiftsPerSession || this.story.remaining("job_done").length > 0) &&
         this.workShift(end)
       ) {
         jobs++;
       } else if (
-        this.earlyGame && !shipped && this.deliverByBike(end, workReserve)
+        (this.earlyGame || this.story.remaining("ship_done").length > 0) && !shipped && this.deliverByBike(end, workReserve)
       ) {
         shipped = true;
       } else if (
@@ -430,6 +430,7 @@ export class Simulation {
     this.shifts++;
     this.day.jobsXu += xu;
     this.earn("Làm thêm", xu);
+    this.story.record("job_done", 1, early ? "cleanup" : "stall");
     return true;
   }
 
@@ -462,6 +463,7 @@ export class Simulation {
     this.shipperTrips++;
     this.now += duration;
     this.gainXp(cfg.normal.xp + (first ? cfg.firstTrip.xp : 0), "Shipper Đạp");
+    this.story.record("ship_done", 1, SHIPPER_KIND.AGRI);
     return true;
   }
 

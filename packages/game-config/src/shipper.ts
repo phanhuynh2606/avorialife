@@ -145,7 +145,7 @@ export const SHIPPER_CONFIG: ShipperConfig = {
   bikeOrders: BIKE_ORDERS,
   vipReputation: 100,
   fareTiers: [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }],
-  registrationFeeXu: 300,
+  registrationFeeXu: 100,
   rankUpFeeXu: { MOTO: 500, CAR: 1500 },
   boardRefreshSeconds: 600,
   cancelCooldownSeconds: 300,

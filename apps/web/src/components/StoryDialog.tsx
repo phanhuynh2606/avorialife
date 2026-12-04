@@ -33,7 +33,7 @@ const MASCOT_IMG = "/icons/hud/mascot_be_ma.webp";
 // Việc dở → nút HUD mở đúng bảng; việc ngoài phố chỉ vào Điện thoại (app Bản Đồ). Việc làm trong cảnh 3D chưa chỉ.
 const STORY_HUD: Partial<Record<string, IconName>> = {
   order_done: "orders", farm_help: "friends", cook: "kitchen", market_list: "market",
-  fashion_buy: "phone", seat_sit: "phone", npc_talk: "phone", fish_catch: "phone", dog_adopt: "phone",
+  fashion_buy: "phone", seat_sit: "phone", npc_talk: "phone", fish_catch: "phone", dog_adopt: "phone", job_done: "phone", ship_done: "phone",
 };
 const STORY_FARM_NPC = { ba_tu: "tu", chu_sau: "sau", anh_tin: "tin" } as const satisfies Record<string, "tu" | "sau" | "tin">;
 
