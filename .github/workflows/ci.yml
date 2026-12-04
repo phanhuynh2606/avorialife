@@ -2,11 +2,16 @@ name: CI Quality Gate
 
 on:
   push:
-    branches: [main, master, develop]
+    branches: [main]
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
-    branches: [main, master, develop]
+    branches: [main]
     paths-ignore: ["**.md", "docs/**"]
+
+concurrency:
+  # Push liên tiếp vào cùng PR/nhánh thì huỷ lượt cũ, đỡ tốn phút Actions
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
