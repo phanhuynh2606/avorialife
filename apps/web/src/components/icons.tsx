@@ -103,6 +103,28 @@ export const GiStarMedal = InlineImg("/icons/currency/ui_reward_exp.webp");
 export const GiTruck = InlineImg("/icons/hud/building_order_board.webp");
 export const GiTiedScroll = InlineImg("/icons/hud/ui_quests.webp");
 
+/** Icon trạng thái (GPT Image, `/icons/status/`): thông báo thành công/lỗi và đếm giờ. */
+export const StatusIcon = {
+  success: InlineImg("/icons/status/success.webp"),
+  warning: InlineImg("/icons/status/warning.webp"),
+  hourglass: InlineImg("/icons/status/hourglass.webp"),
+  stopwatch: InlineImg("/icons/status/stopwatch.webp"),
+} as const;
+
+/** Icon cửa hàng xe/showroom (GPT Image, `/icons/vehicle/`). */
+export const VehIcon = {
+  lock: InlineImg("/icons/vehicle/lock.webp"),
+  speed: InlineImg("/icons/vehicle/speed.webp"),
+  battery: InlineImg("/icons/vehicle/battery.webp"),
+  fuel: InlineImg("/icons/vehicle/fuel.webp"),
+  pedal: InlineImg("/icons/vehicle/pedal.webp"),
+  rescue: InlineImg("/icons/vehicle/rescue.webp"),
+  charge: InlineImg("/icons/vehicle/charge.webp"),
+  key: InlineImg("/icons/vehicle/key.webp"),
+  coin: InlineImg("/icons/currency/currency_gold_coin.webp"),
+  gem: InlineImg("/icons/currency/currency_diamond.webp"),
+} as const;
+
 export const Icon = {
   coin: HudImg("/icons/currency/currency_gold_coin.webp"),
   gem: HudImg("/icons/currency/currency_diamond.webp"),
