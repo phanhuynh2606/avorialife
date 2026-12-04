@@ -3,6 +3,7 @@ import {
   EventScheduleIdSchema,
   fitsBroadcastItemStacks,
   OPS_BROADCAST_STATUS,
+  OPS_WORKER_QUEUE,
   OpsBroadcastWriteSchema,
 } from "@avoria/contracts";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@avoria/game-config";
 import { type Prisma, type PrismaClient } from "@avoria/database";
 
-const QUEUE = "mail-broadcast";
+const QUEUE = OPS_WORKER_QUEUE.MAIL_BROADCAST;
 const SWEEP = "mail-broadcast-sweep";
 const BATCH_SIZE = 100;
 const BATCHES_PER_JOB = 20;

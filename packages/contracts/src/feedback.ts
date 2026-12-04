@@ -14,7 +14,8 @@ export const FEEDBACK_MAX_IMAGES = 3;
 // Ảnh đã được trình duyệt thu nhỏ (≤1280px, WebP/JPEG) trước khi gửi
 export const FEEDBACK_MAX_IMAGE_BYTES = 400_000;
 
-const imageDataUrl = z
+// Dùng chung cho phiếu hỗ trợ (support.ts)
+export const imageDataUrl = z
   .string()
   .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/)
   .refine((s) => (s.length - s.indexOf(",") - 1) * 0.75 <= FEEDBACK_MAX_IMAGE_BYTES, "Ảnh quá lớn");

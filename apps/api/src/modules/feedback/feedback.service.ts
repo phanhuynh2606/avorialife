@@ -26,6 +26,13 @@ const PAGE_SIZE = 20;
 // Ảnh (bytea) không kéo khi liệt kê; số ảnh đọc từ imageTypes
 type Row = Omit<Feedback, "images"> & { player: { displayName: string } };
 
+/** data URL (đã qua schema imageDataUrl) → bytes lưu bytea; dùng chung với phiếu hỗ trợ. */
+export const parseImageDataUrls = (urls: string[]) =>
+  urls.map((url) => ({
+    type: url.slice(5, url.indexOf(";")),
+    bytes: Buffer.from(url.slice(url.indexOf(",") + 1), "base64"),
+  }));
+
 @Injectable()
 export class FeedbackService {
   constructor(
@@ -101,10 +108,7 @@ export class FeedbackService {
         { message: `Mỗi ngày gửi tối đa ${DAILY_LIMIT} góp ý, mai bạn gửi tiếp nhé`, code: "FEEDBACK_LIMIT" },
         HttpStatus.TOO_MANY_REQUESTS,
       );
-    const images = input.images.map((url) => {
-      const comma = url.indexOf(",");
-      return { type: url.slice(5, url.indexOf(";")), bytes: Buffer.from(url.slice(comma + 1), "base64") };
-    });
+    const images = parseImageDataUrls(input.images);
     const f = await this.prisma.feedback.create({
       data: {
         playerId,

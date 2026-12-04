@@ -135,6 +135,9 @@ src/components/              # chỉ component
   ui.tsx                     # UI kit: Sheet, GamePanel, AlertDialog, TabBar, Switch, Segmented, Slider, ItemCard, DetailBar
   <Tên>Panel.tsx             # bảng tính năng (Kitchen, Market, Barn, Quest, Mail…)
   play/                      # giao diện chỉ thuộc màn chơi (PlayLoading, PlayPanels, CityPoiSheet, ExpandPlotSheet, ChatReportSheet)
+  settings/                  # Cài đặt trong game (GameSettings, AudioSettings)
+  support/                   # gửi và xem phiếu hỗ trợ riêng tư từ Cài đặt (SupportPanel)
+  TicketForm.tsx             # trường nhập và thu nhỏ ảnh dùng chung cho Góp ý và Hỗ trợ
   minigame/                  # MinigamePanel, MoleGame (solo), boards/<code>.tsx (đăng ký renderer trong boards/index.ts)
 src/hooks/use-*.ts           # mọi hook có file riêng
 src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), settings.ts
@@ -190,6 +193,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel`/`AlertDialog` trong `ui.tsx`; tuân thủ skill `avoria-game-ui` và `apps/web/AGENTS.md`) |
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
 | Web công khai & Góp ý | `apps/web/src/components/public-site/` giữ khung trang và bảng cẩm nang render lúc build. Luồng Góp ý dùng `apps/web/src/components/feedback/`; hàng đợi duyệt dùng `apps/admin/src/components/feedback/`. |
+| Phiếu hỗ trợ Admin | `apps/admin/src/components/support/` hiển thị danh sách, chi tiết và biểu mẫu xử lý qua Admin API. |
 | Polling của `/play` | `apps/web/src/hooks/use-play-polling.ts` giới hạn tải vườn và chuồng theo cảnh. `apps/web/src/lib/play-inventory.ts` đọc túi đồ để HUD và vườn dùng chung trong một lượt làm mới. |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |
 | Phòng trong nhà mới (cửa hàng, Chợ Trời) | Khai báo trong `INTERIORS` (`game-config/src/interiors.ts`, gắn `poi`); `game-client/src/interior/NpcShopRoom.tsx` vẽ quầy và các sạp theo footprint dùng chung với va chạm. Cửa phố, màn chờ và realtime dùng luồng `interior/gateway.ts` hiện có. |
@@ -204,6 +208,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Nhân vật/động tác | skill `avoria-avatar-pipeline` |
 | NPC dịch vụ ngoài phố | `game-client/src/city.tsx` giữ model và nameplate đã tải trong suốt vòng đời cảnh phố. NPC hiện khi vào trong 60 m và ẩn khi cách từ 72 m. |
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
+| Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |
 
 ## 4. Dùng lại trước khi viết mới

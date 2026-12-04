@@ -5,6 +5,7 @@ export * from "./ids";
 export * from "./admin";
 export * from "./ops";
 export * from "./feedback";
+export * from "./support";
 export * from "./weather";
 export * from "./minigame";
 export * from "./events";

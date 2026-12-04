@@ -1,5 +1,8 @@
 // Gọi Admin API thật (task 42) và đổi dữ liệu server sang kiểu giao diện đang dùng
-import { ADMIN_ANALYTICS_OVERVIEW, type AdminAnalyticsOverview } from "@avoria/contracts";
+import {
+  ADMIN_ANALYTICS_OVERVIEW,
+  type AdminAnalyticsOverview,
+} from "@avoria/contracts";
 import type {
   AdminUser,
   AuditLogEntry,
@@ -19,6 +22,15 @@ export const adminToken = {
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
 };
 
+export class AdminApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function adminApi<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -36,8 +48,9 @@ export async function adminApi<T>(
   if (res.status === 401 && token) adminToken.clear();
   if (!res.ok) {
     const msg = (data as { message?: unknown }).message;
-    throw new Error(
+    throw new AdminApiError(
       Array.isArray(msg) ? msg.join("; ") : String(msg ?? res.statusText),
+      res.status,
     );
   }
   // API bọc mọi response thành { success, serverTime, data }

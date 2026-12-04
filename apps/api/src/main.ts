@@ -8,6 +8,7 @@ import { DomainExceptionFilter } from "./common/filters/domain-exception.filter"
 import { SentryExceptionFilter } from "./common/filters/sentry-exception.filter";
 import { configureRequestBody } from "./common/request-body";
 import { ResponseInterceptor } from "./common/response.interceptor";
+import { requestContext } from "./common/request-context";
 
 // Thiếu secret thì code rơi về chuỗi "dev-insecure-..." công khai: chặn ngay khi chạy production
 function assertSecrets() {
@@ -24,6 +25,7 @@ function assertSecrets() {
 async function bootstrap() {
   assertSecrets();
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
   // Cookie refresh (ADR-043) cần credentials, mà credentials thì không dùng được origin "*": liệt kê web + admin
   app.enableCors({
     origin: (
@@ -31,10 +33,11 @@ async function bootstrap() {
       "http://localhost:3000,http://localhost:3001"
     ).split(","),
     credentials: true,
-    exposedHeaders: ["X-Server-Time"],
+    exposedHeaders: ["X-Server-Time", "X-Request-Id"],
   });
   // API chạy sau Traefik (Dokploy): lấy IP thật từ X-Forwarded-For để khóa đăng nhập sai theo IP
   app.getHttpAdapter().getInstance().set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
+  app.use(requestContext);
   app.use(cookieParser());
   configureRequestBody(app);
   // Cả response lỗi cũng mang giờ server để client hiệu chỉnh đồng hồ đếm ngược

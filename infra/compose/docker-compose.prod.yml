@@ -60,6 +60,8 @@ services:
     environment:
       NODE_ENV: production
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # Cloudflare (proxied) → Traefik → api: 2 lớp proxy, sai số này thì khoá đăng nhập theo nhầm IP
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
       NODE_OPTIONS: "--max-old-space-size=384"
       API_PORT: 4000
       DATABASE_URL: ${DATABASE_URL}

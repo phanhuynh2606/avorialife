@@ -1,11 +1,12 @@
 import { Job, Queue, Worker, type ConnectionOptions } from "bullmq";
+import { OPS_WORKER_QUEUE } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   parseConfigPayload,
 } from "@avoria/game-config";
 
-export const CHAT_RETENTION_QUEUE = "chat-retention-queue";
+export const CHAT_RETENTION_QUEUE = OPS_WORKER_QUEUE.CHAT_RETENTION;
 export const CHAT_RETENTION_SCHEDULER_ID = "chat-retention-daily";
 export const DEFAULT_BATCH_SIZE = 500;
 export const DEFAULT_MAX_BATCHES = 20;

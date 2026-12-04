@@ -17,9 +17,9 @@ import {
   parseConfigPayload,
   type EventDefinition,
 } from "@avoria/game-config";
-import { EventScheduleIdSchema } from "@avoria/contracts";
+import { EventScheduleIdSchema, OPS_WORKER_QUEUE } from "@avoria/contracts";
 
-const QUEUE = "event-close";
+const QUEUE = OPS_WORKER_QUEUE.EVENT_CLOSE;
 const SWEEP = "event-schedule-sweep";
 const BATCH_SIZE = 100;
 const milestoneFields = [

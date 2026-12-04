@@ -1,7 +1,8 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
+import { OPS_WORKER_QUEUE } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 
-const QUEUE = "analytics-retention-queue";
+const QUEUE = OPS_WORKER_QUEUE.ANALYTICS_RETENTION;
 
 export async function startAnalyticsRetention(
   connection: ConnectionOptions,
