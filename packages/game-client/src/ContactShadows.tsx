@@ -23,6 +23,7 @@ interface ShadowSource {
   root: RefObject<THREE.Object3D | null>;
   width: number;
   length: number;
+  ground?: RefObject<number>;
 }
 
 const Sources = createContext<Set<ShadowSource> | null>(null);
@@ -30,20 +31,22 @@ const Sources = createContext<Set<ShadowSource> | null>(null);
 export function useContactShadow(
   root: ShadowSource["root"],
   vehicle?: VehicleKind,
+  ground?: RefObject<number>,
 ) {
   const sources = useContext(Sources);
   useLayoutEffect(() => {
     if (!sources) return;
     const source = {
       root,
-      width: vehicle === "car" ? 2.7 : 1.1,
-      length: vehicle === "car" ? 5 : vehicle ? 2.5 : 1.1,
+      ground,
+      width: vehicle === "car" ? 2.7 : vehicle ? 1.1 : 0.65,
+      length: vehicle === "car" ? 5 : vehicle ? 2.5 : 0.55,
     };
     sources.add(source);
     return () => {
       sources.delete(source);
     };
-  }, [sources, root, vehicle]);
+  }, [sources, root, vehicle, ground]);
 }
 
 export function ContactShadows({
@@ -90,7 +93,7 @@ function ShadowMesh({ sources }: { sources: Set<ShadowSource> }) {
     const batch = mesh.current;
     if (!batch) return;
     let count = 0;
-    for (const { root, width, length } of sources) {
+    for (const { root, width, length, ground } of sources) {
       const source = root.current;
       if (!source?.visible) continue;
       source.getWorldPosition(quad.position);
@@ -100,7 +103,7 @@ function ShadowMesh({ sources }: { sources: Set<ShadowSource> }) {
       )
         continue;
       source.getWorldDirection(direction);
-      quad.position.y += 0.018;
+      quad.position.y = (ground?.current ?? quad.position.y) + 0.004;
       quad.rotation.set(
         -Math.PI / 2,
         Math.atan2(direction.x, direction.z),

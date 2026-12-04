@@ -36,7 +36,7 @@ import {
   type VehicleCode,
   VEHICLES,
 } from "@avoria/game-config";
-import { BicycleMesh, VehicleMesh, carEyeHeight, driverDoorAngle, driverDoorStand, vehicleRiderSeat } from "./vehicles";
+import { BicycleMesh, CAR_CLIP_STAND, VehicleMesh, vehicleWindshield, driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleRiderSeat } from "./vehicles";
 import { useContactShadow } from "./ContactShadows";
 export { BicycleMesh };
 import {
@@ -261,11 +261,13 @@ export function PlayerController({
     return () => { e.stop(); engine.current = null; };
   }, [city, riding, activeCode]);
   // Xe 2 bánh dùng chung động tác nhấc chân qua yên của xe đạp; ô tô đã tách cửa lái thì mở cửa bước vào, xe khác lên thẳng
-  const carDoor = activeVehicle === "car" ? driverDoorStand(activeCode) : null;
+  const riderSeat = vehicleRiderSeat(activeCode);
+  const carDoor = activeVehicle === "car" ? vehicleDriverDoor(activeCode) : null;
   const bicycleMode = mode === "city" && hasBicycle && (activeVehicle !== "car" || !!carDoor);
-  const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding, carDoor ?? undefined);
+  const bicycle = useBicycleTransition(bicycleMode, activeCode, setRiding, carDoor?.stand);
   const doorAngle = useRef(0);
   const doorTime = useRef(0);
+  const avatarGroup = useRef<THREE.Group>(null);
   const { transition: rideTransition, parked: parkedBicycle } = bicycle;
   const foot = useFootAnimation(mode);
   requestRide.current = (on) => {
@@ -420,7 +422,8 @@ export function PlayerController({
     };
   }, [controls, city, riding, freeCam]);
   const body = useRef<THREE.Group>(null);
-  useContactShadow(body, riding ? activeVehicle : undefined);
+  const shadowGround = useRef(0);
+  useContactShadow(body, riding ? activeVehicle : undefined, shadowGround);
   const playerPos = usePlayerPos();
   const pos = useMemo(
     () =>
@@ -452,6 +455,8 @@ export function PlayerController({
   const viewBlend = useRef(0);
   const firstPersonRef = useRef(false);
   const hideBody = useRef(false);
+  const windshield = useRef<THREE.Object3D>(null);
+  const windshieldPosition = vehicleWindshield(activeCode);
   const closedCar = activeVehicle === "car" && !vehicleRiderSeat(activeCode).visible;
   // tay lái: tiến dần tới hướng bấm A/D thay vì bẻ ngoặt ngay
   const steer = useRef(0);
@@ -546,7 +551,21 @@ export function PlayerController({
     const { transition, brakeKeys, started } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
-    doorAngle.current = transition && carDoor ? driverDoorAngle(transition.mount, doorTime.current) : 0;
+    doorAngle.current = transition && carDoor ? driverDoorAngle(transition.mount, doorTime.current, carDoor) : 0;
+    if (avatarGroup.current) {
+      if (transition && carDoor) {
+        const blend = driverSeatBlend(transition.mount, doorTime.current);
+        const [seatX, seatY, seatZ] = carDoor.seatShift ?? [0, 0, 0];
+        avatarGroup.current.position.set(
+          THREE.MathUtils.lerp(carDoor.stand[0] - CAR_CLIP_STAND[0], seatX, blend),
+          CAR_CLIP_Y + seatY * blend,
+          THREE.MathUtils.lerp(carDoor.stand[1] - CAR_CLIP_STAND[1], seatZ, blend),
+        );
+      } else {
+        const seat = ridingRef.current ? riderSeat : null;
+        avatarGroup.current.position.set(seat?.x ?? 0, seat?.y ?? 0, seat?.z ?? 0);
+      }
+    }
     const canJump = !ridingRef.current && !transition && !sitting;
     let inAir = !!foot.action && canJump;
     if (foot.action && !canJump) foot.finish(pos, () => false);
@@ -734,8 +753,9 @@ export function PlayerController({
     const surfaceHeight = city ? citySurfaceHeight(renderPosition.x, renderPosition.z) : 0;
     if (body.current && city) {
       const bodySurface = transition ? citySurfaceHeight(transition.bike.x, transition.bike.z) : surfaceHeight;
-      body.current.position.y = bodySurface + 0.008;
+      body.current.position.y = bodySurface + (ridingRef.current || transition ? 0.008 : 0);
     }
+    shadowGround.current = body.current?.position.y ?? surfaceHeight;
     if (body.current) body.current.position.y += vaultLift;
     playerPos.copy(pos);
     // Xe hai bánh nghiêng vào cua
@@ -743,11 +763,11 @@ export function PlayerController({
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
     updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
-      carEye: carEyeHeight(activeCode),
+      windshield: windshield.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
       rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
-    // Ô tô kín mui chưa có nội thất: góc nhìn thứ nhất ẩn thân xe, chỉ thấy đường như camera buồng lái
-    hideBody.current = firstPersonRef.current && closedCar;
+    // Chỉ ẩn vỏ xe trong lúc camera đi xuyên qua cabin tới neo kính.
+    hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < 0.995;
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
@@ -796,7 +816,7 @@ export function PlayerController({
         ? "run"
         : "walk"
       : (oneShot?.clip ?? "idle"));
-  const seatPose = riding && !rideTransition ? vehicleRiderSeat(activeCode) : null;
+  const seatPose = riding && !rideTransition ? riderSeat : null;
   const vaultSupport = act === FOOT_CLIP.VAULT ? foot.action?.vault?.support : undefined;
   const raincoat = rain && !indoor && !rideTransition && !seat ? (riding ? activeVehicle : "walk") : undefined;
   return (
@@ -835,16 +855,14 @@ export function PlayerController({
         </group>
       )}
       <group ref={body} name="local-player">
+        {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
           <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
-          position-x={seatPose?.x ?? 0}
-          // clip ô tô dựng với gốc nhân vật cao hơn gốc xe 3 cm (SEAT_Y trong build-car-transitions.py)
-          position-y={seatPose?.y ?? (rideTransition && carDoor ? CAR_CLIP_Y : 0)}
-          position-z={seatPose?.z ?? 0}
+          ref={avatarGroup}
           visible={seatPose ? seatPose.visible : true}
         >
           <Suspense fallback={null}>
@@ -867,6 +885,7 @@ export function PlayerController({
               // clip ô tô tự đặt tay lên vô lăng, không kéo IK về tay nắm cũ
               vehicle={riding || (rideTransition && !carDoor) ? activeCode : null}
               bicycleTransition={!!rideTransition}
+              keepDoorWristClear={!!rideTransition && carDoor?.keepWristClear}
             />
           </Suspense>
         </group>

@@ -116,7 +116,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const seat = hallSeatOf(r.playerId) ?? bench.current?.seat;
     const { dx, dz, d } = seat ? { dx: 0, dz: 0, d: 0 } : stepPos(g.position, r, dt);
     if (seat) g.position.set(seat.x, 0, seat.z);
-    g.position.y = citySurfaceHeight(g.position.x, g.position.z) + 0.008;
+    g.position.y = citySurfaceHeight(g.position.x, g.position.z) + (r.riding ? 0.008 : 0);
     r.pos.copy(g.position);
     if (seat) g.rotation.y = seat.yaw;
     else if (r.riding && r.vehicleYaw !== undefined) g.rotation.y = r.vehicleYaw;

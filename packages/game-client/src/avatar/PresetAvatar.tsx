@@ -66,6 +66,7 @@ function regionLuma(base: CanvasImageSource, mask: CanvasImageSource): [number, 
   return [0, 1, 2].map((k) => Math.max(sum[k]! / Math.max(w[k]!, 1), 0.02)) as [number, number, number];
 }
 const ANIMATIONS_URL = "/models/characters/anims.glb";
+const IDLE_FEET_URL = "/models/characters/idle-feet.glb";
 const BICYCLE_ANIMATIONS_URL = "/models/characters/bicycle-transitions.glb";
 const CAR_ANIMATIONS_URL = "/models/characters/vehicle-transitions.glb";
 const maskUrl = (preset: string) => presetModelUrl(preset).replace(/\.glb$/, "_mask.png");
@@ -83,6 +84,7 @@ export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
   // Khởi động các request trước khi từng Suspense phải chờ asset trước đó.
   useGLTF.preload(presetModelUrl(preset));
   useGLTF.preload(ANIMATIONS_URL);
+  useGLTF.preload(IDLE_FEET_URL);
   useGLTF.preload(BICYCLE_ANIMATIONS_URL);
   useGLTF.preload(CAR_ANIMATIONS_URL);
   if (CHARACTERS_CONFIG.presets[preset]?.recolor) useTexture.preload(maskUrl(preset));
@@ -124,6 +126,7 @@ function Preset({
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
   const { scene } = useGLTF(presetModelUrl(preset));
   const { animations } = useGLTF(ANIMATIONS_URL);
+  const idleFeet = useGLTF(IDLE_FEET_URL).animations.find((a) => a.name === preset);
   const { animations: bicycleAnimations } = useGLTF(BICYCLE_ANIMATIONS_URL);
   const { animations: carAnimations } = useGLTF(CAR_ANIMATIONS_URL);
   const model = useMemo(() => clone(scene), [scene]);
@@ -217,6 +220,12 @@ function Preset({
       const cached = grounded || airborne ? cache.get(a.name) : undefined;
       if (cached?.source === a) return cached.clip;
       const c = a.clone();
+      if (a.name === "idle" && idleFeet) {
+        for (const ankle of idleFeet.tracks) {
+          const index = c.tracks.findIndex((track) => track.name === ankle.name);
+          if (index >= 0) c.tracks[index] = ankle.clone();
+        }
+      }
       // bỏ kênh ngón tay: ngón mỗi nhân vật Meshy trục lệch tới ~17°, áp clip của người khác ra ngón rối → ngón giữ tư thế thả lỏng
       // Giày của mọi preset bị kéo méo khi clip dùng chung ghi đè offset xương bàn chân hoặc bẻ mũi giày.
       c.tracks = c.tracks.filter((t) =>
@@ -245,7 +254,7 @@ function Preset({
       if (grounded || airborne) cache.set(a.name, { source: a, clip: c });
       return c;
     }).concat(sitClip);
-  }, [animations, bicycleAnimations, carAnimations, model, scene, sitClip]);
+  }, [animations, idleFeet, bicycleAnimations, carAnimations, model, scene, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
