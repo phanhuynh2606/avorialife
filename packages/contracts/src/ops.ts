@@ -6,7 +6,39 @@ export const ADMIN_OPS = {
   MAINTENANCE: "ops/maintenance",
   BANNED_WORDS: "chat/banned-words",
   BROADCASTS: "ops/mail/broadcasts",
+  QUEUES: "ops/queues",
 } as const;
+
+export const OPS_WORKER_QUEUE = {
+  ANALYTICS_RETENTION: "analytics-retention-queue",
+  CHAT_RETENTION: "chat-retention-queue",
+  EVENT_CLOSE: "event-close",
+  NOTIFICATION: "notification-queue",
+  MAIL_BROADCAST: "mail-broadcast",
+} as const;
+
+export const OPS_QUEUE_JOB_STATES = [
+  "waiting",
+  "active",
+  "delayed",
+  "failed",
+  "completed",
+] as const;
+export const OpsQueueJobIdSchema = z.string().min(1).max(256);
+
+export interface OpsFailedJob {
+  id: string;
+  name: string;
+  failedReason: string;
+  attemptsMade: number;
+  timestamp: number;
+}
+
+export interface OpsWorkerQueue {
+  name: (typeof OPS_WORKER_QUEUE)[keyof typeof OPS_WORKER_QUEUE];
+  counts: Record<(typeof OPS_QUEUE_JOB_STATES)[number], number>;
+  failedJobs: OpsFailedJob[];
+}
 
 export const OPS_STATUS = "v1/ops/status";
 export const OPS_CACHE_TTL_SECONDS = 60;

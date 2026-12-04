@@ -1,5 +1,9 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
-import { NOTIFICATION_KIND, pushEndpoint } from "@avoria/contracts";
+import {
+  NOTIFICATION_KIND,
+  OPS_WORKER_QUEUE,
+  pushEndpoint,
+} from "@avoria/contracts";
 import { type PrismaClient, type PushSubscription } from "@avoria/database";
 import { DAY_MS, getGameDayStart, HOUR_MS } from "@avoria/game-config";
 import { sendNotification, setVapidDetails } from "web-push";
@@ -9,7 +13,7 @@ import {
   type NotificationCandidate,
 } from "./notification-candidates";
 
-const QUEUE = "notification-queue";
+const QUEUE = OPS_WORKER_QUEUE.NOTIFICATION;
 const CROP_PUSH_DAY_CAP = 3;
 const DELIVERY_BATCH_SIZE = 20;
 

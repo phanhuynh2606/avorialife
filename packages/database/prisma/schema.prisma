@@ -104,6 +104,7 @@ model Player {
   mails              Mail[]
   feedbacks          Feedback[]
   feedbackVotes      FeedbackVote[]
+  supportTickets     SupportTicket[]
   pushSubscriptions       PushSubscription[]
   notificationPreferences NotificationPreference?
   notificationLogs        NotificationLog[]
@@ -906,10 +907,13 @@ model AuditLog {
   reason     String?
   before     Json?
   after      Json?
+  // Mã request (X-Request-Id) để đối chiếu audit với log/Sentry; job nền không có thì null
+  correlationId String? @map("correlation_id")
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@index([createdAt(sort: Desc)])
   @@index([targetType, targetId])
+  @@index([correlationId])
   @@map("audit_logs")
 }
 
@@ -1600,4 +1604,25 @@ model FeedbackVote {
   @@id([feedbackId, playerId])
   @@index([playerId])
   @@map("feedback_votes")
+}
+
+// Phiếu hỗ trợ riêng tư (SUP-01): chỉ chủ phiếu và Admin đọc; đền bù gửi Hộp thư 1 lần/phiếu
+model SupportTicket {
+  id           String   @id @default(uuid())
+  playerId     String   @map("player_id")
+  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  category     String
+  status       String   @default("NEW")
+  title        String
+  body         String
+  images       Bytes[]
+  imageTypes   String[] @map("image_types")
+  adminReply   String?  @map("admin_reply")
+  compensation Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([playerId, createdAt])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("support_tickets")
 }

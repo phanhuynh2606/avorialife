@@ -1,0 +1,85 @@
+.form,
+.form label {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.form :is(input[type="file"], textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 6px 10px;
+  border: 1.5px solid #5a4528;
+  border-radius: 10px;
+  background: #1c160c;
+  color: #f3e6cc;
+  font: inherit;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.form input::file-selector-button {
+  margin-inline-end: 8px;
+  padding: 4px 8px;
+  border: 1px solid #c9a050;
+  border-radius: 6px;
+  background: #3a2e1c;
+  color: #fff4dc;
+  font: inherit;
+  cursor: pointer;
+}
+
+.form small,
+.ticket time {
+  color: #cbb894;
+  font-size: 0.8rem;
+}
+
+.previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.previews > div {
+  display: grid;
+  gap: 4px;
+}
+
+.previews img {
+  width: 90px;
+  height: 64px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.ticket,
+.details {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ticket:hover {
+  border-color: #c9a050;
+}
+
+.message {
+  white-space: pre-wrap;
+}
+
+.details img {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+  border-radius: 6px;
+}

@@ -709,22 +709,7 @@ export const REAL_HOME_CONFIG: HomeDomainConfig = {
   ],
 };
 
-// Dữ liệu mở rộng cho Hỗ trợ người chơi, Giftcode, Vật phẩm & Shop, Cấu hình game, Thế giới & Zone
-export interface SupportTicket {
-  id: string;
-  playerId: string;
-  playerName: string;
-  playerLevel: number;
-  category: "lost_item" | "bug" | "account" | "feedback";
-  categoryLabel: string;
-  title: string;
-  content: string;
-  createdAt: string;
-  status: "new" | "investigating" | "resolved";
-  systemFacts: { time: string; text: string }[];
-  reply?: string;
-}
-
+// Dữ liệu mở rộng cho Giftcode, Vật phẩm & Shop, Cấu hình game, Thế giới & Zone
 export interface GiftcodeItem {
   /** id trên server (có khi đọc từ API) để tắt/bật mã */
   id?: string;
@@ -774,84 +759,6 @@ export interface SystemGameConfig {
     unit?: string;
   }[];
 }
-
-export const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [
-  {
-    id: "TK-8812",
-    playerId: "P-10231",
-    playerName: "Minh Khang",
-    playerLevel: 14,
-    category: "lost_item",
-    categoryLabel: "Mất đồ / tiền",
-    title: "Bị trừ Xu khi mua Bò sữa nhưng không thấy bò trong chuồng",
-    content:
-      "Em mua 1 con bò sữa giống giá 200 Xu lúc 02:40 sáng, tiền đã trừ nhưng chuồng bò cấp 1 vẫn báo trống không có con nào. Nhờ admin kiểm tra và hoàn Xu giúp em!",
-    createdAt: "12/11/2026 02:45",
-    status: "new",
-    systemFacts: [
-      {
-        time: "02:40:12",
-        text: "POST /v1/shop/livestock/buy → 200 OK, trừ 200 Xu",
-      },
-      {
-        time: "02:40:13",
-        text: "BullMQ job add_animal_to_barn timeout (Redis connection glitch)",
-      },
-      {
-        time: "02:40:15",
-        text: "Transaction DB rollback chuồng bò nhưng ví chưa kịp revert",
-      },
-    ],
-  },
-  {
-    id: "TK-8794",
-    playerId: "P-10482",
-    playerName: "Hải Đăng",
-    playerLevel: 9,
-    category: "account",
-    categoryLabel: "Tài khoản",
-    title: "Kháng nghị lệnh mute chat 24 giờ",
-    content:
-      "Em chỉ rao bán lúa mì trên kênh thế giới 3 lần cách nhau 5 phút, không spam mà bị hệ thống tự động mute. Mong admin xem xét gỡ mute giúp em.",
-    createdAt: "12/11/2026 01:15",
-    status: "investigating",
-    systemFacts: [
-      {
-        time: "01:05:00",
-        text: "Gửi 5 tin cùng nội dung trong 12 giây tại Quảng trường Kênh 1",
-      },
-      {
-        time: "01:05:02",
-        text: "Hệ thống Auto-mod kích hoạt Mute 24h (Rate limit trigger)",
-      },
-    ],
-  },
-  {
-    id: "TK-8650",
-    playerId: "P-09311",
-    playerName: "Thu Trang",
-    playerLevel: 18,
-    category: "bug",
-    categoryLabel: "Lỗi kỹ thuật",
-    title: "Kẹt nhân vật không di chuyển được sau khi vào Khu mua sắm",
-    content:
-      "Mỗi lần đi qua cổng chuyển cảnh vào Khu mua sắm là nhân vật bị đứng yên, dù ping vẫn 35ms.",
-    createdAt: "11/11/2026 21:30",
-    status: "resolved",
-    reply:
-      "Hệ thống đã reset toạ độ về Đài phun nước trung tâm và vá lỗi va chạm tại cổng số 2.",
-    systemFacts: [
-      {
-        time: "21:30:00",
-        text: "Player position kẹt tại mesh boundary (X: 142.5, Y: 88.0)",
-      },
-      {
-        time: "21:40:00",
-        text: "Admin tele player về Spawn Point (Quảng trường)",
-      },
-    ],
-  },
-];
 
 export const INITIAL_SHOPS = {
   seed: {

@@ -1,6 +1,7 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@avoria/database";
 import type { AdminPayload } from "./admin-rbac";
+import { currentRequestId } from "../../common/request-context";
 
 export const CurrentAdmin = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): AdminPayload =>
@@ -38,6 +39,7 @@ export async function writeAudit(
       reason: entry.reason,
       before: json(entry.before),
       after: json(entry.after),
+      correlationId: currentRequestId(),
     },
   });
 }

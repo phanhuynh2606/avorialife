@@ -5,15 +5,20 @@ import {
   Activity,
   Cpu,
   Database,
-  HardDrive,
-  Layers,
   MemoryStick,
   Server,
   Timer,
 } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
+import { WorkerQueuesPanel } from "../../components/ops/WorkerQueuesPanel";
 import { useAdminStore } from "../../lib/admin-store";
-import { Card, CardContent, PageHeader, StatCard, Tabs } from "../../components/ui";
+import {
+  Card,
+  CardContent,
+  PageHeader,
+  StatCard,
+  Tabs,
+} from "../../components/ui";
 
 const SERVICES = [
   {
@@ -46,20 +51,10 @@ const SERVICES = [
     usagePct: 43,
     details: "Zone 1-4 · 342 active connections · Tick rate 10Hz",
   },
-  {
-    name: "BullMQ Worker Pool",
-    type: "Background Processing Jobs",
-    icon: HardDrive,
-    status: "Bình thường",
-    ping: "5 ms",
-    uptime: "100%",
-    usagePct: 12,
-    details: "Concurrency: 4 · Active jobs: 2 · Failed jobs: 0",
-  },
 ];
 
 export default function MonitoringPage() {
-  const { environment } = useAdminStore();
+  const { environment, user } = useAdminStore();
   const [timeRange, setTimeRange] = React.useState<"1h" | "24h" | "7d">("1h");
 
   return (
@@ -67,7 +62,7 @@ export default function MonitoringPage() {
       <div className="space-y-6">
         <PageHeader
           title={`Giám sát hệ thống (${environment})`}
-          description="Trạng thái hạ tầng, tiến trình nền và kết nối thời gian thực theo ADR-001. Tự làm mới mỗi 30 giây."
+          description="Trạng thái hạ tầng, tiến trình nền và kết nối thời gian thực theo ADR-001."
         >
           <Tabs
             items={[
@@ -80,8 +75,7 @@ export default function MonitoringPage() {
           />
         </PageHeader>
 
-        {/* 4 Infrastructure Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           <StatCard
             title="Tải CPU trung bình"
             value="18,4%"
@@ -102,14 +96,10 @@ export default function MonitoringPage() {
             trend={{ text: "-12 ms", positive: true }}
             icon={<Timer className="h-4 w-4" />}
           />
-          <StatCard
-            title="BullMQ Queue Backlog"
-            value="0 jobs"
-            subtext="Không có tác vụ tồn đọng"
-            trend={{ text: "Tốt", positive: true }}
-            icon={<Layers className="h-4 w-4" />}
-          />
         </div>
+
+        {/* ops.manage chỉ cho Owner/Operator: vai trò Support gọi API sẽ bị 403 */}
+        {user && user.role !== "Support" && <WorkerQueuesPanel />}
 
         {/* Services Health Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

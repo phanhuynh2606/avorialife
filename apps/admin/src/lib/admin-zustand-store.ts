@@ -5,7 +5,6 @@ import {
   AuditLogEntry,
   PlayerData,
   LedgerEntry,
-  SupportTicket,
   GiftcodeItem,
   ZoneData,
   SystemGameConfig,
@@ -23,7 +22,6 @@ import {
   REAL_ENERGY_CONFIG,
   REAL_CARE_CONFIG,
   REAL_HOME_CONFIG,
-  INITIAL_SUPPORT_TICKETS,
   INITIAL_SHOPS,
   INITIAL_ZONES,
   INITIAL_SYSTEM_CONFIGS,
@@ -54,7 +52,6 @@ export interface AdminState {
   energyConfig: EnergyDomainConfig;
   careConfig: CareDomainConfig;
   homeConfig: HomeDomainConfig;
-  tickets: SupportTicket[];
   giftcodes: GiftcodeItem[];
   shops: typeof INITIAL_SHOPS;
   zones: ZoneData[];
@@ -116,11 +113,6 @@ export interface AdminState {
   validateDomainConfig: (
     domain: ConfigDomain,
   ) => Promise<{ changes: { path: string; from: unknown; to: unknown }[] }>;
-  replyTicket: (id: string, reply: string) => void;
-  resolveTicketWithCompensation: (
-    ticketId: string,
-    xuAmount: number,
-  ) => Promise<void>;
   createGiftcode: (item: GiftcodeItem) => Promise<void>;
   /** Tắt mã, hoặc bật lại mã lỡ tắt nhầm (bắt buộc lý do, có audit). */
   setGiftcodeEnabled: (
@@ -173,7 +165,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   energyConfig: REAL_ENERGY_CONFIG,
   careConfig: REAL_CARE_CONFIG,
   homeConfig: REAL_HOME_CONFIG,
-  tickets: INITIAL_SUPPORT_TICKETS,
   giftcodes: [],
   shops: INITIAL_SHOPS,
   zones: INITIAL_ZONES,
@@ -466,54 +457,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       );
     } catch (e) {
       get().showNotification((e as Error).message, "error");
-    }
-  },
-
-  replyTicket: (id, reply) => {
-    const { tickets, auditLogs, user, environment } = get();
-    const updated = tickets.map((t) =>
-      t.id === id ? { ...t, reply, status: "resolved" as const } : t,
-    );
-    const log: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Support",
-      module: "SUPPORT",
-      action: "TICKET_REPLY",
-      target: id,
-      scope: environment,
-      ip: "14.241.12.89",
-      reason: "Phản hồi ticket người chơi",
-      diff: `Nội dung phản hồi: ${reply}`,
-    };
-    set({ tickets: updated, auditLogs: [log, ...auditLogs] });
-    get().showNotification(`Đã gửi phản hồi và đóng ticket ${id}`, "success");
-  },
-
-  resolveTicketWithCompensation: async (ticketId, xuAmount) => {
-    const { tickets } = get();
-    const t = tickets.find((x) => x.id === ticketId);
-    if (!t) return;
-    if (
-      !(await get().prepareAdminAdjust(
-        t.playerId,
-        xuAmount,
-        `Đền bù theo Ticket ${ticketId}: ${t.title}`,
-      ))
-    )
-      return;
-    const res = await get().addAdminAdjust(
-      t.playerId,
-      "Xu",
-      xuAmount,
-      `Đền bù / hoàn trả theo Ticket ${ticketId}: ${t.title}`,
-    );
-    if (res.success) {
-      get().replyTicket(
-        ticketId,
-        `Hệ thống đã hoàn trả thành công ${xuAmount.toLocaleString()} Xu vào ví của bạn (Mã giao dịch: ${res.txId}). Chúc bạn chơi game vui vẻ!`,
-      );
     }
   },
 

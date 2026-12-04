@@ -157,38 +157,10 @@ export class AdminService {
           items,
           reason: body.reason,
         },
-        confirmToken: await this.jwt.signAsync(
-          { sub: admin.sub, bodyHash, typ: "admin-confirm" },
-          { secret: adminJwtSecret(), expiresIn: CONFIRM_TTL_SECONDS },
-        ),
+        confirmToken: await this.issueConfirmToken(admin, bodyHash),
       };
     }
-    const claim = await this.jwt
-      .verifyAsync<{ sub: string; bodyHash: string; typ: string }>(
-        confirmToken,
-        { secret: adminJwtSecret() },
-      )
-      .catch(() => null);
-    if (
-      !claim ||
-      claim.typ !== "admin-confirm" ||
-      claim.sub !== admin.sub ||
-      claim.bodyHash !== bodyHash
-    )
-      throw new BadRequestException(
-        "Token xác nhận sai, hết hạn hoặc nội dung đã đổi; làm lại bước 1",
-      );
-    // Token dùng 1 lần: gửi lại cùng token không cộng lần 2. Production bắt buộc có Redis để chặn được
-    if (!this.redis && process.env["NODE_ENV"] === "production")
-      throw new BadRequestException(
-        "Thiếu Redis, không xác nhận được thao tác",
-      );
-    const usedKey = `admin:confirm:${bodyHash}:${confirmToken.slice(-16)}`;
-    if (
-      this.redis &&
-      !(await this.redis.set(usedKey, "1", CONFIRM_TTL_SECONDS, true))
-    )
-      throw new BadRequestException("Token xác nhận đã được dùng");
+    const release = await this.consumeConfirmToken(admin, bodyHash, confirmToken);
 
     const { data: mailCfg } = await this.config.get("mail");
     // Giao dịch lỗi (vd. thiếu Xu khi trừ) thì trả lại token để Admin sửa và thử lại
@@ -234,9 +206,54 @@ export class AdminService {
         return { mailId: mail?.id ?? null, xu: body.xu, items };
       });
     } catch (error) {
-      await this.redis?.del(usedKey);
+      await release();
       throw error;
     }
+  }
+
+  /** Bước 1 của thao tác cộng tài sản 2 bước (cộng/trừ tài sản, đền bù phiếu): token gắn Admin + hash nội dung. */
+  public issueConfirmToken(admin: AdminPayload, bodyHash: string) {
+    return this.jwt.signAsync(
+      { sub: admin.sub, bodyHash, typ: "admin-confirm" },
+      { secret: adminJwtSecret(), expiresIn: CONFIRM_TTL_SECONDS },
+    );
+  }
+
+  /** Bước 2: kiểm token rồi giữ chỗ dùng 1 lần trong Redis; trả hàm nhả chỗ để gọi khi giao dịch lỗi. */
+  public async consumeConfirmToken(
+    admin: AdminPayload,
+    bodyHash: string,
+    confirmToken: string,
+  ): Promise<() => Promise<void>> {
+    const claim = await this.jwt
+      .verifyAsync<{ sub: string; bodyHash: string; typ: string }>(
+        confirmToken,
+        { secret: adminJwtSecret() },
+      )
+      .catch(() => null);
+    if (
+      !claim ||
+      claim.typ !== "admin-confirm" ||
+      claim.sub !== admin.sub ||
+      claim.bodyHash !== bodyHash
+    )
+      throw new BadRequestException(
+        "Token xác nhận sai, hết hạn hoặc nội dung đã đổi; làm lại bước 1",
+      );
+    // Token dùng 1 lần: gửi lại cùng token không cộng lần 2. Production bắt buộc có Redis để chặn được
+    if (!this.redis && process.env["NODE_ENV"] === "production")
+      throw new BadRequestException(
+        "Thiếu Redis, không xác nhận được thao tác",
+      );
+    const usedKey = `admin:confirm:${bodyHash}:${confirmToken.slice(-16)}`;
+    if (
+      this.redis &&
+      !(await this.redis.set(usedKey, "1", CONFIRM_TTL_SECONDS, true))
+    )
+      throw new BadRequestException("Token xác nhận đã được dùng");
+    return async () => {
+      await this.redis?.del(usedKey);
+    };
   }
 
   // Mute chặn chat công cộng; ban khóa tài khoản và thu hồi phiên (dùng chung ModerationService với resolveReport)
@@ -671,7 +688,7 @@ export class AdminService {
   }
 
   // Chỉ cho chọn vật phẩm đã có trong item_definitions: Admin không tự đặt tên/giá đồ mới
-  private async resolveItems(
+  public async resolveItems(
     items: { code: string; quantity: number }[],
   ): Promise<MailItem[]> {
     const defs = await this.prisma.itemDefinition.findMany({

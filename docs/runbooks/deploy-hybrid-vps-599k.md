@@ -104,6 +104,8 @@ JWT_REFRESH_SECRET=<secret-2>
 ADMIN_JWT_SECRET=<secret-3>
 # Sentry (OPS-01): DSN project avoria-server, dùng chung cho api/realtime/worker
 SENTRY_DSN=<DSN avoria-server>
+# Cloudflare bật Proxied (đám mây cam) trước Traefik = 2 lớp proxy; tắt proxy Cloudflare thì đặt 1
+TRUST_PROXY_HOPS=2
 
 # Tối ưu cho 2 vCPU (mặc định là 2, giảm xuống 1 để không giành CPU với Socket.IO)
 MINIGAME_BOT_THREADS=1
