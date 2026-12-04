@@ -20,7 +20,7 @@ import {
   type VehicleFuelEvent,
   type ZoneSnapshotEvent,
 } from "@avoria/contracts";
-import { ApiError, getAccessToken, refreshSession } from "./api";
+import { ApiError, getAccessToken, pendingPasswordChange, refreshSession } from "./api";
 
 // Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const REALTIME_URL =
@@ -55,13 +55,31 @@ export function createRealtimeClient(
   let wantJoin = false;
   let retried = false;
   let seq = 0;
+  let handshakeToken: string | null = null;
 
   const socket: Socket = socketFactory(REALTIME_URL, {
     transports: ["websocket"],
     autoConnect: false,
-    auth: (cb: (auth: { token: string | null }) => void) =>
-      cb({ token: getAccessToken() }),
+    auth: (cb: (auth: { token: string | null }) => void) => {
+      handshakeToken = getAccessToken();
+      cb({ token: handshakeToken });
+    },
   });
+
+  async function handleReplacedSession(message: string) {
+    // Nếu tab này đang đổi mật khẩu, chờ token mới để nối lại chính phiên đó.
+    await pendingPasswordChange()?.catch(() => undefined);
+    if (!wantJoin) return;
+    const current = getAccessToken();
+    if (current && current !== handshakeToken) {
+      socket.disconnect().connect();
+      return;
+    }
+    wantJoin = false;
+    handlers.onReconnecting(false);
+    socket.disconnect();
+    handlers.onReplaced(message);
+  }
 
   const emitJoin = () => {
     socket.emit(RealtimeEvents.ZONE_JOIN, {
@@ -82,9 +100,7 @@ export function createRealtimeClient(
   socket.on("connect_error", async (err) => {
     const msg = err?.message ?? "";
     if (msg === "SESSION_REPLACED") {
-      wantJoin = false;
-      handlers.onReconnecting(false);
-      handlers.onReplaced("Tài khoản vừa đăng nhập ở máy khác");
+      await handleReplacedSession("Tài khoản vừa đăng nhập ở máy khác");
       return;
     }
     if (/banned/i.test(msg)) {
@@ -137,9 +153,7 @@ export function createRealtimeClient(
   });
   socket.on(RealtimeEvents.COMMAND_ERROR, (ev: CommandErrorEvent) => {
     if (ev.code === "SESSION_REPLACED") {
-      wantJoin = false;
-      socket.disconnect();
-      handlers.onReplaced(ev.error);
+      void handleReplacedSession(ev.error);
       return;
     }
     if (ev.code === "ACCOUNT_BANNED") {

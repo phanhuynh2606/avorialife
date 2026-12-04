@@ -51,6 +51,11 @@ export const AdminModerateRequestSchema = z.discriminatedUnion("action", [
 ]);
 export type AdminModerateRequest = z.infer<typeof AdminModerateRequestSchema>;
 
+export const AdminResetPasswordRequestSchema = z.object({
+  reason: z.string().trim().min(3, "Lý do tối thiểu 3 ký tự").max(500),
+});
+export type AdminResetPasswordRequest = z.infer<typeof AdminResetPasswordRequestSchema>;
+
 export const CreateChatReportSchema = z.object({
   targetId: PlayerIdSchema,
   chatLogId: z.string().uuid().optional(),

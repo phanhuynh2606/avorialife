@@ -3,6 +3,7 @@ import { AccountIdSchema, InventoryItemIdSchema, PlayerIdSchema } from "./ids";
 import type { RealtimeMarriage } from "./marriage";
 export * from "./ids";
 export * from "./admin";
+export * from "./account";
 export * from "./ops";
 export * from "./feedback";
 export * from "./support";
@@ -27,9 +28,14 @@ export const ApiRoutes = {
     BASE: "v1/auth",
     REGISTER: "register",
     LOGIN: "login",
+    CHANGE_PASSWORD: "change-password",
     REFRESH: "refresh",
     DISPLAY_NAME_AVAILABLE: "display-name-available",
     LOGOUT: "logout",
+  },
+  ACCOUNT: {
+    BASE: "v1/account",
+    OVERVIEW: "overview",
   },
   CHARACTERS: {
     BASE: "v1/characters",
@@ -209,6 +215,12 @@ export const RegisterRequestSchema = z.object({
   // ID công khai (username) do máy chủ tự sinh từ tên nhân vật, người chơi thấy sau khi đăng ký
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại"),
+  newPassword: RegisterRequestSchema.shape.password,
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
 
 export const LoginRequestSchema = z.object({
   email: z.string().email(),

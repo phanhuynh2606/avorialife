@@ -553,6 +553,9 @@ export default function PlayPage() {
             await logout();
             router.replace("/login");
           }}
+          onPasswordChanged={() => {
+            setToast("✓ Đã đổi mật khẩu, các thiết bị khác đã được đăng xuất");
+          }}
         />
       )}
       {/* Trong Cung Giải Trí: nút cố định mở lại bảng chọn bàn bất cứ lúc nào (khách cũng có thể tự đi tới bàn bấm E) */}

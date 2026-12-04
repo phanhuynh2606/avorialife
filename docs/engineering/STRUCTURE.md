@@ -112,6 +112,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/modules/marriage/`: `/v1/marriage`, cầu hôn và đám cưới, tiến độ `couple_daily`, đổ máng cho bạn đời, Rương Tân Hôn và ly hôn. Các thao tác chung khóa hai Player theo thứ tự ID. Hoàn phí và trả vật phẩm ghi thư có dedupe key trong cùng transaction, giữ đính kèm đến khi nhận. API quét lời cầu hôn hết hạn và gửi sự kiện hôn nhân đang chờ theo lô.
 
 ### `apps/realtime` — Socket.IO (phố, chat, Khu Trò Chơi)
+
+`socket-auth.ts` xác thực JWT và mã phiên từ Redis khi handshake. `server.ts` đối chiếu mã phiên định kỳ để thu hồi cả socket đang mở.
 `server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
 
 Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage:celebration` phát tới zone Công viên. `RemotePlayers.tsx` hiển thị nhẫn và tên bạn đời, còn `MarriageHearts.tsx` vẽ tim trong phạm vi cấu hình.
@@ -192,7 +194,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Sự kiện realtime mới | `apps/realtime/src/<tính năng>/` + tên sự kiện trong contracts — skill `avoria-realtime-zone` |
 | Bảng/nút UI mới | `apps/web/src/components/<Tên>Panel.tsx` (dùng `Sheet`/`GamePanel`/`AlertDialog` trong `ui.tsx`; tuân thủ skill `avoria-game-ui` và `apps/web/AGENTS.md`) |
 | Logic state của màn hình | `apps/web/src/hooks/use-<việc>.ts` |
-| Web công khai & Góp ý | `apps/web/src/components/public-site/` giữ khung trang và bảng cẩm nang render lúc build. Luồng Góp ý dùng `apps/web/src/components/feedback/`; hàng đợi duyệt dùng `apps/admin/src/components/feedback/`. |
+| Web công khai & Góp ý | `apps/web/src/components/public-site/` giữ khung trang, Tài khoản và bảng cẩm nang. Hồ sơ Tài khoản đọc `apps/api/src/modules/account/`, ảnh preset tĩnh ở `apps/web/public/images/characters/`. Luồng Góp ý dùng `apps/web/src/components/feedback/`; hàng đợi duyệt dùng `apps/admin/src/components/feedback/`. |
 | Phiếu hỗ trợ Admin | `apps/admin/src/components/support/` hiển thị danh sách, chi tiết và biểu mẫu xử lý qua Admin API. |
 | Polling của `/play` | `apps/web/src/hooks/use-play-polling.ts` giới hạn tải vườn và chuồng theo cảnh. `apps/web/src/lib/play-inventory.ts` đọc túi đồ để HUD và vườn dùng chung trong một lượt làm mới. |
 | Vật thể/cảnh 3D | `packages/game-client/src/<khu vực>/` — skill `avoria-game-client` |
@@ -210,6 +212,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Job định kỳ | `apps/worker/src/<tên>.worker.ts` |
 | Giám sát job worker | `apps/admin/src/app/monitoring/page.tsx` đọc Admin API `ops/queues`. Allowlist dùng chung với worker nằm trong `packages/contracts/src/ops.ts`. |
 | Chữ cho người chơi (luật mới) | Cập nhật Notion trang 27 — Cẩm Nang (bắt buộc) |
+| Thay đổi người chơi thấy được | Thêm 1 dòng vào `apps/web/src/lib/whats-new.ts` trong cùng commit (bắt buộc, xem AGENTS.md §9) |
 
 ## 4. Dùng lại trước khi viết mới
 

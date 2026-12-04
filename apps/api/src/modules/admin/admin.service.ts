@@ -4,10 +4,11 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   AdminAdjustRequest,
@@ -17,6 +18,7 @@ import {
   AdminPublishResponseSchema,
   AdminReportsQuery,
   AdminResolveReportRequest,
+  AdminResetPasswordRequest,
   AdminWikiMarkdownSchema,
 } from "@avoria/contracts";
 import {
@@ -28,7 +30,8 @@ import {
   renderGuideMarkdown,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
-import { RedisTokenService } from "../auth/services/redis-token.service";
+import { RedisTokenService, sessionKey } from "../auth/services/redis-token.service";
+import { BcryptPasswordHasher } from "../auth/services/bcrypt-password.hasher";
 import { GiftcodeService } from "../giftcode/giftcode.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayerRow } from "../../common/player-state";
@@ -43,6 +46,7 @@ import {
 
 type Tx = Prisma.TransactionClient;
 const PAGE = 50;
+const TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // Token xác nhận bước 2 của điều chỉnh: đủ để đọc lại bản xem trước, không đủ để bị lấy dùng lại lâu
 const CONFIRM_TTL_SECONDS = 5 * 60;
 
@@ -60,6 +64,7 @@ export class AdminService {
     private readonly jwt: JwtService,
     @Optional() private readonly redis?: RedisTokenService,
     @Optional() moderation?: ModerationService,
+    private readonly hasher: BcryptPasswordHasher = new BcryptPasswordHasher(),
   ) {
     this.moderation = moderation ?? new ModerationService(redis);
   }
@@ -120,6 +125,40 @@ export class AdminService {
     });
     if (!player) throw new NotFoundException("Không tìm thấy người chơi");
     return player;
+  }
+
+  public async resetPassword(admin: AdminPayload, playerId: string, dto: AdminResetPasswordRequest) {
+    if (!this.redis) throw new ServiceUnavailableException("Không thể thu hồi phiên đăng nhập");
+    // Bảng chữ có 32 ký tự, dùng 5 bit của mỗi byte để chọn đều.
+    const tempPassword = Array.from(randomBytes(12), (byte) => TEMP_PASSWORD_ALPHABET[byte & 31]).join("");
+    const passwordHash = await this.hasher.hash(tempPassword);
+    const accountId = await this.prisma.$transaction(async (tx) => {
+      const player = await tx.player.findUnique({
+        where: { id: playerId },
+        select: { accountId: true },
+      });
+      if (!player) throw new NotFoundException("Không tìm thấy người chơi");
+      await tx.account.update({
+        where: { id: player.accountId },
+        data: { passwordHash },
+        select: { id: true },
+      });
+      await writeAudit(tx, {
+        admin,
+        action: "players.reset_password",
+        targetType: "player",
+        targetId: playerId,
+        reason: dto.reason,
+      });
+      return player.accountId;
+    });
+
+    // Mật khẩu đã đổi trong DB: Redis lỗi vẫn phải trả mật khẩu tạm, chỉ báo phiên cũ chưa thu hồi được
+    const sessionsRevoked = await Promise.all([
+      this.redis.revokeRefreshToken(accountId),
+      this.redis.del(sessionKey(accountId)),
+    ]).then(() => true, () => false);
+    return { tempPassword, sessionsRevoked };
   }
 
   public async playerLedger(id: string, cursor?: string) {

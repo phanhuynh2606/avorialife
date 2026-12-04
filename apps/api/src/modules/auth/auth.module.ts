@@ -39,6 +39,7 @@ import { OpsStatusService } from "../ops/ops-status.service";
     PassportModule,
     JwtModule,
     RedisTokenService,
+    BcryptPasswordHasher,
     OpsStatusService,
   ],
 })

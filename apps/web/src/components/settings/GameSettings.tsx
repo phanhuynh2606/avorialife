@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Fragment, useState } from "react";
 import { DRIVE_MODES, type PlayerSettings } from "../../lib/settings";
 import { LATEST_NEWS, WHATS_NEW } from "../../lib/whats-new";
+import { ChangePasswordForm } from "../ChangePasswordForm";
 import { Icon } from "../icons";
 import { NotificationSettings } from "../notifications/NotificationSettings";
 import { SupportPanel } from "../support/SupportPanel";
@@ -35,6 +36,7 @@ interface GameSettingsProps {
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
+  onPasswordChanged?: () => void;
   prefs: PlayerSettings;
   setPref: (patch: Partial<PlayerSettings>) => void;
   renderer: string;
@@ -46,6 +48,7 @@ export function GameSettings({
   open,
   onClose,
   onLogout,
+  onPasswordChanged,
   prefs,
   setPref,
   renderer,
@@ -76,6 +79,7 @@ export function GameSettings({
                 "Âm thanh",
                 "Phím tắt",
                 "Thông báo",
+                ...(onPasswordChanged ? ["Tài khoản"] : []),
                 "Có gì mới",
               ]}
               onChange={(t) => {
@@ -240,6 +244,14 @@ export function GameSettings({
               <NotificationSettings tutorialFinished={tutorialFinished} />
             )}
             {settingsTab === "Có gì mới" && <WhatsNew />}
+            {settingsTab === "Tài khoản" && onPasswordChanged && (
+              <ChangePasswordForm
+                onPasswordChanged={onPasswordChanged}
+                className="gpn-section"
+                buttonClassName="gpn-btn"
+                errorClassName="gpn-err"
+              />
+            )}
           </div>
         </GamePanel>
       ) : (

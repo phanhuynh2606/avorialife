@@ -12,6 +12,8 @@ const accounts: Record<string, { status: string }> = {
   "tam@x.vn": { status: "SUSPENDED" },
 };
 const prisma = {
+  $transaction: async (run: (tx: unknown) => Promise<unknown>) =>
+    run({ $queryRaw: async () => [{ passwordHash: "h", status: "ACTIVE" }] }),
   account: {
     findUnique: async ({ where }: any) =>
       accounts[where.email]

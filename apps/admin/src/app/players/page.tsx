@@ -31,6 +31,7 @@ import {
 } from "./components/PlayerInventoryGrid";
 import { adminApi } from "../../lib/admin-api";
 import { PlayerPenaltyModal } from "./components/PlayerPenaltyModal";
+import { PlayerResetPasswordModal } from "./components/PlayerResetPasswordModal";
 import { cn } from "../../lib/utils";
 
 interface PlayerDetail {
@@ -44,7 +45,7 @@ interface PlayerDetail {
 }
 
 export default function PlayersPage() {
-  const { players, ledger, loadLedger, updatePlayerStatus } = useAdminStore();
+  const { user, players, ledger, loadLedger, updatePlayerStatus } = useAdminStore();
   const [detail, setDetail] = useState<PlayerDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
@@ -60,6 +61,8 @@ export default function PlayersPage() {
   );
   const [penaltyDuration, setPenaltyDuration] = useState("24 giờ");
   const [penaltyReason, setPenaltyReason] = useState("");
+  const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const canResetPassword = user?.role === "Owner" || user?.role === "Content Admin";
 
   // Đồng bộ tham số ?q= từ thanh tìm kiếm toàn cục
   useEffect(() => {
@@ -261,6 +264,11 @@ export default function PlayersPage() {
 
                 {/* Nút hành động */}
                 <div className="flex flex-wrap items-center gap-2">
+                  {canResetPassword && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setResetTarget(selectedPlayer)}>
+                      Đặt lại mật khẩu
+                    </Button>
+                  )}
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/economy?playerId=${selectedPlayer.id}`}>
                       <Wallet className="h-3.5 w-3.5" />
@@ -444,6 +452,12 @@ export default function PlayersPage() {
         onReasonChange={setPenaltyReason}
         onSubmit={handlePenaltySubmit}
       />
+      {canResetPassword && resetTarget && (
+        <PlayerResetPasswordModal
+          player={resetTarget}
+          onClose={() => setResetTarget(null)}
+        />
+      )}
     </AdminShell>
   );
 }

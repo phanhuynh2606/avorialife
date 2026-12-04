@@ -17,6 +17,8 @@ const reflector = {
 // Guard đọc lại role/disabled từ DB: giả lập bảng admin_users
 const admins: Record<string, { role: string; disabled: boolean }> = {
   x: { role: "SUPPORT", disabled: false },
+  owner: { role: "OWNER", disabled: false },
+  operator: { role: "OPERATOR", disabled: false },
   off: { role: "OWNER", disabled: true },
 };
 const prisma = {
@@ -25,6 +27,24 @@ const prisma = {
 const guard = new AdminGuard(jwt, reflector, prisma);
 
 describe("AdminGuard", () => {
+  it.each([["owner", true], ["operator", true], ["x", false]])(
+    "kiểm quyền đặt lại mật khẩu theo vai trò DB của %s",
+    async (adminId, allowed) => {
+      const { AdminController } = await import("../src/modules/admin/admin.controller");
+      const realGuard = new AdminGuard(jwt, new Reflector(), prisma);
+      const token = await jwt.signAsync(
+        { sub: adminId, email: "a@x.vn", role: "OWNER", typ: "admin" },
+        { secret: adminJwtSecret() },
+      );
+      const context = {
+        ...ctx(token),
+        getHandler: () => AdminController.prototype.resetPassword,
+      };
+      const result = realGuard.canActivate(context);
+      if (allowed) await expect(result).resolves.toBe(true);
+      else await expect(result).rejects.toMatchObject({ status: 403 });
+    },
+  );
   it("token người chơi (secret khác) không gọi được API Admin", async () => {
     const playerToken = await jwt.signAsync(
       { sub: "a", playerId: "p" },
@@ -96,10 +116,11 @@ describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
       await import("../src/modules/auth/strategies/jwt.strategy");
     const redis = fakeRedis();
     const s = new JwtStrategy(redis as any);
-    const payload = { sub: "acc1", playerId: "p1", username: "u" };
-    expect(await s.validate(payload)).toEqual(payload);
+    const payload = { sub: "acc1", playerId: "p1", username: "u", sid: "A" };
+    await redis.set("auth:sid:acc1", "A", 900);
+    expect(await s.validate(null, payload)).toEqual(payload);
     await redis.set("banned:acc1", "1", 900);
-    await expect(s.validate(payload)).rejects.toThrow(/khóa/);
+    await expect(s.validate(null, payload)).rejects.toThrow(/khóa/);
   });
 
   it("máy khác đăng nhập (mã phiên mới) thì token máy cũ bị từ chối, token máy mới vẫn qua", async () => {
@@ -109,11 +130,11 @@ describe("Chống dùng lại mã TOTP & chặn token sau khi ban", () => {
     const s = new JwtStrategy(redis as any);
     const oldDevice = { sub: "acc2", playerId: "p2", username: "u", sid: "A" };
     await redis.set(sessionKey("acc2"), "A", 900);
-    expect(await s.validate(oldDevice)).toEqual(oldDevice);
+    expect(await s.validate(null, oldDevice)).toEqual(oldDevice);
     await redis.set(sessionKey("acc2"), "B", 900);
-    await expect(s.validate(oldDevice)).rejects.toMatchObject({
+    await expect(s.validate(null, oldDevice)).rejects.toMatchObject({
       response: { code: "SESSION_REPLACED" },
     });
-    expect(await s.validate({ ...oldDevice, sid: "B" })).toBeTruthy();
+    expect(await s.validate(null, { ...oldDevice, sid: "B" })).toBeTruthy();
   });
 });

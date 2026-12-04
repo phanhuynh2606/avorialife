@@ -119,6 +119,7 @@ export function Hud({
   bridge,
   onInventory,
   onLogout,
+  onPasswordChanged,
   onShop,
   onSell,
   onQuests,
@@ -151,6 +152,7 @@ export function Hud({
   bridge: GameBridge;
   onInventory: () => void;
   onLogout: () => void;
+  onPasswordChanged?: () => void;
   /** Cửa hàng Chú Sáu */
   onShop: () => void;
   /** Nút + cạnh Xu: sạp Anh Tín bán nông sản lấy Xu */
@@ -651,6 +653,7 @@ export function Hud({
         open={settings}
         onClose={() => setSettings(false)}
         onLogout={onLogout}
+        onPasswordChanged={onPasswordChanged}
         prefs={prefs}
         setPref={setPref}
         renderer={renderer}

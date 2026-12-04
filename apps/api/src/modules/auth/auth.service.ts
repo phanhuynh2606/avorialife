@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   HttpException,
   HttpStatus,
   Inject,
@@ -12,15 +13,16 @@ import { PrismaClient } from "@avoria/database";
 import { RegisterPlayerUseCase, ConflictError } from "@avoria/domain";
 import {
   ANALYTICS_EVENT,
+  ChangePasswordRequest,
   RegisterRequest,
   RegisterRequestSchema,
   LoginRequest,
 } from "@avoria/contracts";
 import { PrismaPlayerOnboardingRepository } from "./repositories/prisma-player-onboarding.repository";
 import { BcryptPasswordHasher } from "./services/bcrypt-password.hasher";
-import { RedisTokenService } from "./services/redis-token.service";
+import { RedisTokenService, sessionKey } from "./services/redis-token.service";
 import { randomUUID } from "node:crypto";
-import { JwtPayload, sessionKey, sessionReplaced } from "./strategies/jwt.strategy";
+import { JwtPayload, sessionReplaced } from "./strategies/jwt.strategy";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   PLAYER_LOGIN_EMAIL_MAX_FAILS,
@@ -145,11 +147,18 @@ export class AuthService {
       );
     }
 
-    const tokens = await this.generateTokens(
-      account.id,
-      account.player.id,
-      account.player.username,
-    );
+    const { id: playerId, username } = account.player;
+    const tokens = await this.prisma.$transaction(async (tx) => {
+      // Giữ khóa tới khi Redis lưu sid để lần reset đồng thời luôn thu hồi được phiên này.
+      const [latest] = await tx.$queryRaw<{ passwordHash: string; status: string }[]>`
+        SELECT password_hash AS "passwordHash", status
+        FROM accounts WHERE id = ${account.id} FOR UPDATE
+      `;
+      if (latest?.passwordHash !== account.passwordHash || latest.status !== "ACTIVE") {
+        throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
+      }
+      return this.generateTokens(account.id, playerId, username);
+    });
 
     return {
       ...tokens,
@@ -180,6 +189,44 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  public async changePassword(user: JwtPayload, dto: ChangePasswordRequest, _ip: string) {
+    const failKey = `auth:pw:fail:${user.sub}`;
+    const attempts = await this.redisTokenService.incr(failKey, PLAYER_LOGIN_FAIL_WINDOW_SECONDS);
+    if (attempts > PLAYER_LOGIN_MAX_FAILS) {
+      throw new HttpException(
+        "Đổi mật khẩu sai quá nhiều lần, thử lại sau ít phút",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const account = await this.prisma.account.findUnique({
+      where: { id: user.sub },
+      select: { passwordHash: true, status: true },
+    });
+    if (!account || account.status !== "ACTIVE") {
+      throw new ForbiddenException("Tài khoản không hoạt động");
+    }
+    if (!(await this.hasher.compare(dto.currentPassword, account.passwordHash))) {
+      throw new BadRequestException("Mật khẩu hiện tại không đúng");
+    }
+    if (await this.hasher.compare(dto.newPassword, account.passwordHash)) {
+      await this.redisTokenService.del(failKey);
+      throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
+    }
+
+    const passwordHash = await this.hasher.hash(dto.newPassword);
+    // Không ghi đè nếu một yêu cầu khác vừa đổi hoặc đặt lại mật khẩu.
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.account.updateMany({
+        where: { id: user.sub, status: "ACTIVE", passwordHash: account.passwordHash },
+        data: { passwordHash },
+      });
+      if (!updated.count) throw new ConflictException("Tài khoản vừa thay đổi, hãy thử lại");
+      await this.redisTokenService.del(failKey);
+      return this.generateTokens(user.sub, user.playerId, user.username);
+    });
   }
 
   /** Tên nhân vật còn trống không (màn đăng ký kiểm tra ngay khi gõ); sai luật thì nêu lý do. */
@@ -243,7 +290,11 @@ export class AuthService {
     }
 
     // Giữ mã phiên: gia hạn token không đá các tab khác của cùng máy
-    return this.generateTokens(decoded.sub, decoded.playerId, decoded.username, decoded.sid);
+    if (!decoded.sid) throw sessionReplaced();
+    return this.generateTokens(decoded.sub, decoded.playerId, decoded.username, {
+      sid: decoded.sid,
+      previousToken: refreshToken,
+    });
   }
 
   /**
@@ -257,8 +308,9 @@ export class AuthService {
     accountId: string,
     playerId: string,
     username: string,
-    sid: string = randomUUID(),
+    rotation?: { sid: string; previousToken: string },
   ): Promise<TokenPair> {
+    const sid = rotation?.sid ?? randomUUID();
     const payload: JwtPayload = { sub: accountId, playerId, username, sid };
 
     const accessSecret =
@@ -281,10 +333,17 @@ export class AuthService {
     });
 
     // Lưu phiên vào Redis; đăng nhập mới ghi đè mã phiên nên máy trước bị đăng xuất
-    await Promise.all([
-      this.redisTokenService.storeRefreshToken(accountId, refreshToken, REFRESH_TOKEN_TTL_SECONDS),
-      this.redisTokenService.set(sessionKey(accountId), sid, REFRESH_TOKEN_TTL_SECONDS),
-    ]);
+    if (rotation) {
+      const rotated = await this.redisTokenService.rotateRefreshToken(
+        accountId, sid, rotation.previousToken, refreshToken,
+      );
+      if (!rotated) {
+        if ((await this.redisTokenService.get(sessionKey(accountId))) !== sid) throw sessionReplaced();
+        throw new UnauthorizedException("Refresh token đã bị thu hồi");
+      }
+    } else {
+      await this.redisTokenService.storeRefreshToken(accountId, refreshToken, sid);
+    }
 
     recordEvent(this.prisma, playerId, {
       name: ANALYTICS_EVENT.SESSION_START,

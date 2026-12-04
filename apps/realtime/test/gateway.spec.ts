@@ -85,11 +85,20 @@ let rtHandle: ReturnType<typeof createRealtimeServer>;
 const sockets: Socket[] = [];
 const onZoneJoin = vi.fn();
 const marriages = new Map<string, RealtimeMarriage>();
+const sessions = new Map<string, string | null>([
+  ["a-pd", "A"],
+  ["a-pt", "S"],
+  ["a-px", "NEW"],
+]);
 
 beforeAll(async () => {
   server = http.createServer();
   rtHandle = createRealtimeServer(server, {
-    sessionOf: async (accountId) => (accountId === "a-px" ? "NEW" : null),
+    sessionOf: async (accountId) => {
+      const sid = sessions.get(accountId);
+      return sid === undefined ? "TEST" : sid;
+    },
+    banReconcileMs: 100,
     jwtSecret: SECRET,
     origins: ["*"],
     presence,
@@ -130,7 +139,7 @@ afterAll(() => {
 });
 
 const jobDays = new Map<string, { shifts: number; xu: number; tickets: number }>();
-const token = (playerId: string, sid?: string) =>
+const token = (playerId: string, sid = "TEST") =>
   jwt.sign({ sub: `a-${playerId}`, playerId, username: playerId, sid }, SECRET);
 const client = (auth: object) => {
   const s = connect(url, { auth, transports: ["websocket"], forceNew: true });
@@ -315,6 +324,7 @@ describe("Zone Gateway (task 21)", () => {
     await once(first, "connect");
     const kicked = once(first, RealtimeEvents.COMMAND_ERROR);
     const closed = once(first, "disconnect");
+    sessions.set("a-pd", "B");
     const second = client({ token: token("pd", "B") });
     await once(second, "connect");
     expect((await kicked).code).toBe("SESSION_REPLACED");
@@ -328,6 +338,19 @@ describe("Zone Gateway (task 21)", () => {
     const err = await once(old, "connect_error");
     expect(err.message).toBe("SESSION_REPLACED");
     old.close();
+  });
+
+  it("xóa phiên thu hồi socket đang mở và từ chối khi kết nối lại", async () => {
+    const current = client({ token: token("revoked") });
+    await once(current, "connect");
+    const kicked = once(current, RealtimeEvents.COMMAND_ERROR);
+    const closed = once(current, "disconnect");
+    sessions.set("a-revoked", null);
+    expect((await kicked).code).toBe("SESSION_REPLACED");
+    await closed;
+    const stale = client({ token: token("revoked") });
+    expect((await once(stale, "connect_error")).message).toBe("SESSION_REPLACED");
+    stale.close();
   });
 
   it("tab mới cùng mã phiên: tab cũ chỉ bị ngắt, không nhận SESSION_REPLACED", async () => {

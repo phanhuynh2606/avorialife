@@ -2,12 +2,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { EventEmitter } from "node:events";
 import { RealtimeEvents } from "@avoria/contracts";
 import { CHAT_ACK_TIMEOUT_MS, createRealtimeClient } from "../src/lib/realtime";
+import { changePassword, login, logout } from "../src/lib/api";
 
 function makeFakeSocket() {
   const ee = new EventEmitter() as EventEmitter & {
     connected: boolean;
-    connect: () => void;
-    disconnect: () => void;
+    connect: () => typeof ee;
+    disconnect: () => typeof ee;
     removeAllListeners: () => void;
     emitted: { ev: string; payload: unknown; cb?: (ack: any) => void }[];
   };
@@ -15,9 +16,11 @@ function makeFakeSocket() {
   ee.emitted = [];
   ee.connect = vi.fn(() => {
     ee.connected = true;
+    return ee;
   });
   ee.disconnect = vi.fn(() => {
     ee.connected = false;
+    return ee;
   });
   const origEmit = ee.emit.bind(ee);
   (ee as any).emit = (
@@ -75,6 +78,57 @@ describe("Web realtime chat client (R7)", () => {
       sock.emitted.filter((e) => e.ev === RealtimeEvents.CHAT_SEND),
     ).toHaveLength(1);
     rt.dispose();
+  });
+
+  it("chờ access token mới khi máy hiện tại vừa đổi mật khẩu", async () => {
+    let respondToChange!: (response: Response) => void;
+    const changeResponse = new Promise<Response>((resolve) => {
+      respondToChange = resolve;
+    });
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ data: { accessToken: "old-access" } }))
+      .mockReturnValueOnce(changeResponse)
+      .mockResolvedValueOnce(Response.json({ data: {} }));
+    vi.stubGlobal("fetch", fetch);
+    const sock = makeFakeSocket();
+    const onReplaced = vi.fn();
+    const onAuth = vi.fn();
+    const rt = createRealtimeClient(
+      {
+        onSnapshot: vi.fn(),
+        onSpawn: vi.fn(),
+        onMoved: vi.fn(),
+        onDespawn: vi.fn(),
+        onCorrection: vi.fn(),
+        onReplaced,
+        onReconnecting: vi.fn(),
+        onError: vi.fn(),
+      },
+      (_url, opts) => {
+        const { auth } = opts as { auth: (cb: typeof onAuth) => void };
+        sock.connect = vi.fn(() => { auth(onAuth); return sock; });
+        return sock as unknown as ReturnType<NonNullable<Parameters<typeof createRealtimeClient>[1]>>;
+      },
+    );
+    try {
+      await login("test@example.com", "old-password");
+      sock.connected = false;
+      rt.joinZone();
+      expect(onAuth).toHaveBeenLastCalledWith({ token: "old-access" });
+      const changed = changePassword({
+        currentPassword: "old-password",
+        newPassword: "new-password",
+      });
+      sock.emit(RealtimeEvents.COMMAND_ERROR, { code: "SESSION_REPLACED", error: "Phiên đã thay đổi" });
+      respondToChange(Response.json({ data: { accessToken: "new-access" } }));
+      await changed;
+      await vi.waitFor(() => expect(onAuth).toHaveBeenLastCalledWith({ token: "new-access" }));
+      expect(onReplaced).not.toHaveBeenCalled();
+    } finally {
+      rt.dispose();
+      await logout();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("nhận ack thành công, không nhân đôi listener khi reconnect", async () => {

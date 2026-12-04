@@ -1,50 +1,68 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ApiRoutes, type AccountIdentity } from "@avoria/contracts";
 import { ApiError, api, hasSession, refreshSession } from "../../lib/api";
+import { characterPortrait } from "./character-portrait";
 import styles from "./public-site.module.css";
 
 interface PublicAccountLinkProps {
   showName?: boolean;
+  account?: AccountIdentity | null;
 }
 
 export function PublicAccountLink({
   showName = false,
+  account,
 }: PublicAccountLinkProps) {
-  const [label, setLabel] = useState<string | null>(null);
+  const pathname = usePathname();
+  const [signedIn, setSignedIn] = useState(false);
+  const [identity, setIdentity] = useState<AccountIdentity | null>(null);
 
   useEffect(() => {
+    if (account !== undefined) return;
     let active = true;
     async function load() {
       try {
         if (!hasSession() && !(await refreshSession())) return;
         if (!active) return;
-        setLabel("Vào game");
+        setSignedIn(true);
         if (showName) {
-          const { player } = await api<{ player: { displayName: string } }>(
-            "v1/characters/me",
+          const result = await api<AccountIdentity>(
+            `${ApiRoutes.ACCOUNT.BASE}/${ApiRoutes.ACCOUNT.OVERVIEW}?view=identity`,
           );
-          if (active) setLabel(player.displayName || "Vào game");
+          if (active) setIdentity(result);
         }
       } catch (error) {
-        if (active && error instanceof ApiError && error.status === 401)
-          setLabel(null);
+        if (active && error instanceof ApiError && error.status === 401) {
+          setSignedIn(false);
+          setIdentity(null);
+        }
       }
     }
     void load();
     return () => {
       active = false;
     };
-  }, [showName]);
+  }, [account, showName]);
 
+  const character = account === undefined ? identity : account;
+  const href = showName && (character || (account === undefined && signedIn))
+    ? "/tai-khoan"
+    : signedIn && !showName ? "/play" : "/login";
   return (
     <Link
       className={showName ? styles.accountLink : undefined}
-      href={label ? "/play" : "/login"}
+      href={href}
+      aria-current={href === "/tai-khoan" && pathname === href ? "page" : undefined}
       prefetch={false}
     >
-      {label ?? "Đăng nhập"}
+      {showName && character && (
+        <img src={characterPortrait(character.preset)} alt="" width={32} height={32} />
+      )}
+      <span>{href === "/tai-khoan" ? character?.displayName || "Tài khoản" : href === "/play" ? "Vào game" : "Đăng nhập"}</span>
     </Link>
   );
 }

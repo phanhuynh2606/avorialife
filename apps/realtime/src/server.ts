@@ -1,8 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
-import { Server, Socket } from "socket.io";
-import jwt from "jsonwebtoken";
+import { Server } from "socket.io";
 import {
   PlayerMoveIntentSchema,
   REALTIME_PROTOCOL_VERSION,
@@ -57,6 +56,7 @@ import { registerChatHandlers } from "./chat/gateway";
 import { registerJobHandlers } from "./jobs/gateway";
 import type { JobStore } from "./jobs/store";
 import { MinigameHub, type MinigameWalletStore } from "./minigame/hub";
+import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData, type WalkingPet } from "./socket-auth";
 
 export const PRESENCE_TTL_SECONDS = 60;
 // Gia hạn presence tối đa 1 lần / 20 giây thay vì mỗi gói di chuyển (đỡ tải Redis)
@@ -92,53 +92,6 @@ export interface CheckpointStore {
     inCity?: boolean,
   ): Promise<unknown>;
 }
-
-interface WalkingPet {
-  species: string;
-  name: string;
-  fedUntil: Date | null;
-  walkSpeedBonus: number;
-  scale?: number;
-  bestie?: boolean;
-}
-
-interface SocketData {
-  walkingPet?: WalkingPet | null;
-  petLoadVersion?: number;
-  accountId: string;
-  playerId: string;
-  username: string;
-  sid?: string;
-  guildTag?: string | null;
-  guildBadge?: string | null;
-  // vùng phố ZoneId hoặc phòng trong nhà "in:<mã>"
-  zoneId?: string;
-  pos?: Position;
-  /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
-  interior?: { code: string; room: number; door: Position; doorZone: ZoneId };
-  cell?: string;
-  vehicle?: VehicleCode | null;
-  fuelM: number;
-  // Epoch ms; tới giờ này xe mới sạc xong (0 = không sạc)
-  chargeUntil: number;
-  // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
-  fuelUsed: number;
-  riding?: boolean;
-  vehicleYaw?: number;
-  look?: RealtimeLook | null;
-  marriage?: RealtimeMarriage | null;
-  lastMoveAt: number;
-  // Giây chưa dùng của các gói trước (≤ MOVE_CREDIT_MAX_S): gói đến dồn do mạng giật vẫn hợp lệ
-  moveCredit?: number;
-  presenceAt: number;
-  checkpointAt: number;
-  modCheckedAt: number;
-  chatIngress?: number[];
-  lifecycle: number;
-  joining: boolean;
-  eventVisitChecks?: Map<string, number>;
-}
-type GameSocket = Socket<any, any, any, SocketData>;
 
 export const presenceKey = (playerId: string) => `presence:${playerId}`;
 
@@ -260,10 +213,20 @@ export function createRealtimeServer(
   }, opts.presenceRefreshMs ?? PRESENCE_REFRESH_MS);
   refreshTimer.unref?.();
 
-  // Đối chiếu DB định kỳ để thu hồi socket bị BAN ngay cả khi mất sự kiện Redis pub/sub (P1)
+  // Đối chiếu sid của socket đang mở và trạng thái BAN khi mất sự kiện pub/sub.
   const reconcileTimer = setInterval(() => {
     const now = Date.now();
     for (const s of online.values()) {
+      if (opts.sessionOf) {
+        void isCurrentSession(s.data.accountId, s.data.sid, opts.sessionOf)
+          .then((current) => {
+            if (s.connected && !current) {
+              fail(s, "SESSION_REPLACED", "Phiên đăng nhập đã thay đổi");
+              s.disconnect(true);
+            }
+          })
+          .catch(() => undefined);
+      }
       if (now - s.data.modCheckedAt < banReconcileMs) continue;
       s.data.modCheckedAt = now;
       void opts.chat
@@ -460,30 +423,14 @@ export function createRealtimeServer(
 
   io.use(async (socket, next) => {
     const header = socket.handshake.headers.authorization;
-    const token =
-      socket.handshake.auth?.["token"] ||
+    const token: unknown = socket.handshake.auth?.["token"] ??
       (header?.startsWith("Bearer ") ? header.slice(7) : null);
-    if (!token) return next(new Error("Authentication token required"));
-    let payload: { sub: string; playerId: string; username: string; sid?: string };
+    let payload: Awaited<ReturnType<typeof authenticateSocket>>;
     try {
-      payload = jwt.verify(token, opts.jwtSecret) as typeof payload;
-    } catch {
-      return next(new Error("Invalid or expired token"));
+      payload = await authenticateSocket(token, opts);
+    } catch (error) {
+      return next(error instanceof Error ? error : new Error("Authentication service unavailable"));
     }
-    // Máy cũ còn token chưa hết hạn không được nối lại để đá máy mới
-    const sid = payload.sid && (await opts.sessionOf?.(payload.sub).catch(() => null));
-    if (sid && sid !== payload.sid) return next(new Error("SESSION_REPLACED"));
-
-    // Fail-closed: kiểm tra trạng thái tài khoản từ DB ngay lúc handshake (R2)
-    try {
-      const mod = await opts.chat.getModerationState(payload.playerId);
-      if (!mod || mod.accountStatus !== "ACTIVE") {
-        return next(new Error("Account banned or unavailable"));
-      }
-    } catch {
-      return next(new Error("Moderation service unavailable"));
-    }
-
     socket.data = {
       sid: payload.sid,
       accountId: payload.sub,

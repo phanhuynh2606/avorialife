@@ -6,6 +6,7 @@ import {
   EnergyConfig,
   NeedsConfig,
   NeedsState,
+  type PetsConfig,
   applyMoodEvent,
   applyWork,
   calculateLazyEnergyRecovery,
@@ -107,23 +108,10 @@ export async function gainMood(tx: Tx, playerId: string, event: string, needs: N
 /** Thể lực thực tế tại `now` (đã cộng phần hồi tự nhiên, tính cả nghỉ ×2), không ghi DB. */
 export async function getEffectiveEnergy(
   db: Pick<Tx, "pet" | "configVersion">,
-  player: {
-    id: string;
-    energy: number;
-    maxEnergy: number;
-    energyUpdatedAt: Date;
-    restUntil?: Date | null;
-    hunger?: number;
-    level?: number;
-  },
+  player: PlayerEnergySnapshot & { id: string },
   energy: EnergyConfig,
   now = new Date(),
 ) {
-  // Đói thì Thể lực tự hồi chậm lại; No bụng chỉ đổi lúc đã chốt Thể lực (changeEnergy/eatFood) nên tốc độ giữa 2 mốc không đổi
-  const slow =
-    player.hunger != null && isHungry(player.hunger, player.level ?? 1, energy.needs)
-      ? energy.needs.hunger.slowRecoverFactor
-      : 1;
   const pets = player.energy < player.maxEnergy && player.energyUpdatedAt < now
     ? await db.pet.findMany({
       where: { ownerId: player.id, fedSince: { lt: now }, fedUntil: { gt: player.energyUpdatedAt } },
@@ -131,6 +119,37 @@ export async function getEffectiveEnergy(
     })
     : [];
   const config = pets.length ? await readPetsConfig(db) : null;
+  return effectiveEnergyFromSnapshot(player, energy, pets, config, now);
+}
+
+export interface PlayerEnergySnapshot {
+  energy: number;
+  maxEnergy: number;
+  energyUpdatedAt: Date;
+  restUntil?: Date | null;
+  hunger?: number;
+  level?: number;
+}
+
+export interface PetEnergySnapshot {
+  species: string;
+  fedSince: Date | null;
+  fedUntil: Date | null;
+  affection: number;
+}
+
+export function effectiveEnergyFromSnapshot(
+  player: PlayerEnergySnapshot,
+  energy: EnergyConfig,
+  pets: PetEnergySnapshot[],
+  config: PetsConfig | null,
+  now: Date,
+) {
+  // No bụng chỉ đổi lúc chốt Thể lực, nên tốc độ hồi giữa hai mốc không đổi.
+  const slow =
+    player.hunger != null && isHungry(player.hunger, player.level ?? 1, energy.needs)
+      ? energy.needs.hunger.slowRecoverFactor
+      : 1;
   // ponytail: chỉ xét bậc thân hiện tại (điểm thân không giảm), không tách mốc lúc vừa lên bậc giữa kỳ no
   const bonuses = config ? pets.flatMap(({ species, fedSince, fedUntil, affection }) =>
     isPetSpecies(species) && fedSince && fedUntil && config.species[species].energyRegenBonus > 0 &&

@@ -50,9 +50,9 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email.trim(), password);
-      // Chỉ nhận đích Góp ý để query đăng nhập không thể chuyển ra ngoài site.
+      // Chỉ nhận đích công khai đã biết để query đăng nhập không thể chuyển ra ngoài site.
       const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next === "/gop-y" ? next : "/play");
+      router.replace(next === "/gop-y" || next === "/tai-khoan" ? next : "/play");
     } catch (e) {
       setError(explain(e));
       setBusy(false);

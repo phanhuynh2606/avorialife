@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { WorldWeatherController } from "./modules/world/world-weather.controller";
 import { HealthController } from "./health/health.controller";
 import { AuthModule } from "./modules/auth/auth.module";
+import { AccountModule } from "./modules/account/account.module";
 import { CharacterModule } from "./modules/character/character.module";
 import { FarmingModule } from "./modules/farming/farming.module";
 import { ShopModule } from "./modules/shop/shop.module";
@@ -32,6 +33,7 @@ import { MarriageModule } from "./modules/marriage/marriage.module";
   imports: [
     GameConfigModule,
     AuthModule,
+    AccountModule,
     CharacterModule,
     FarmingModule,
     ShopModule,

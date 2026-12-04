@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Ip,
   Param,
   ParseIntPipe,
@@ -28,6 +29,8 @@ import {
   AdminReportsQuerySchema,
   AdminResolveReportRequest,
   AdminResolveReportSchema,
+  AdminResetPasswordRequest,
+  AdminResetPasswordRequestSchema,
 } from "@avoria/contracts";
 import { z } from "zod";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -102,6 +105,18 @@ export class AdminController {
     body: AdminModerateRequest,
   ) {
     return this.admin.moderate(admin, id, body);
+  }
+
+  @Post("players/:id/reset-password")
+  @AdminAction("players.reset_password")
+  @Header("Cache-Control", "no-store")
+  public async resetPassword(
+    @CurrentAdmin() admin: AdminPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(AdminResetPasswordRequestSchema))
+    body: AdminResetPasswordRequest,
+  ) {
+    return this.admin.resetPassword(admin, id, body);
   }
 
   @Get("config")

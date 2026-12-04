@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { AccountIdentity } from "@avoria/contracts";
 import { PlayLink } from "./PlayLink";
 import { PublicAccountLink } from "./PublicAccountLink";
 import styles from "./public-site.module.css";
@@ -13,8 +14,12 @@ const NAV_LINKS = [
   { href: "/gop-y", label: "Góp ý" },
 ] as const;
 
+interface PublicHeaderProps {
+  account?: AccountIdentity | null;
+}
+
 /** Thanh điều hướng công khai cố định, đánh dấu trang hiện tại bằng aria-current="page". */
-export function PublicHeader() {
+export function PublicHeader({ account }: PublicHeaderProps) {
   const pathname = usePathname() || "/";
 
   return (
@@ -48,8 +53,8 @@ export function PublicHeader() {
           </ul>
         </nav>
         <div className={styles.headerActions}>
-          <PublicAccountLink showName />
-          <PlayLink compact />
+          <PublicAccountLink showName account={account} />
+          {account === undefined && <PlayLink compact />}
         </div>
       </div>
     </header>

@@ -16,6 +16,7 @@ export const ADMIN_PERMISSIONS = {
   "players.read": ["OWNER", "OPERATOR", "SUPPORT"],
   "players.adjust": ["OWNER"],
   "players.moderate": ["OWNER", "OPERATOR"],
+  "players.reset_password": ["OWNER", "OPERATOR"],
   "reports.read": ["OWNER", "OPERATOR", "SUPPORT"],
   "reports.resolve": ["OWNER", "OPERATOR"],
   "chat.banned_words": ["OWNER", "OPERATOR"],

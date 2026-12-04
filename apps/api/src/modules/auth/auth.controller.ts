@@ -20,6 +20,8 @@ import {
   LoginRequest,
   LoginRequestSchema,
   ApiRoutes,
+  ChangePasswordRequest,
+  ChangePasswordRequestSchema,
 } from "@avoria/contracts";
 import { AuthService } from "./auth.service";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -71,6 +73,19 @@ export class AuthController {
     @Ip() ip: string,
   ) {
     return withCookie(res, await this.authService.login(body, ip));
+  }
+
+  @Post(ApiRoutes.AUTH.CHANGE_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  public async changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ChangePasswordRequestSchema))
+    body: ChangePasswordRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Ip() ip: string,
+  ) {
+    return withCookie(res, await this.authService.changePassword(user, body, ip));
   }
 
   @Post(ApiRoutes.AUTH.REFRESH)

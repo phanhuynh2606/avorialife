@@ -3,6 +3,8 @@ import Redis from "ioredis";
 import { REDIS_REPLACE_CACHE_VALUE } from "@avoria/shared";
 import { REFRESH_TOKEN_TTL_SECONDS } from "../../../common/constants";
 
+export const sessionKey = (accountId: string) => `auth:sid:${accountId}`;
+
 @Injectable()
 export class RedisTokenService implements OnModuleDestroy {
   private readonly redis: Redis;
@@ -37,20 +39,21 @@ export class RedisTokenService implements OnModuleDestroy {
   }
 
   /**
-   * Lưu Refresh Token vào Redis với thời hạn TTL (mặc định 7 ngày).
+   * Ghi refresh token và sid của phiên mới trong cùng một transaction Redis.
    */
   public async storeRefreshToken(
     accountId: string,
     refreshToken: string,
-    ttlSeconds = REFRESH_TOKEN_TTL_SECONDS,
+    sid: string,
   ): Promise<void> {
     await this.ensureConnection();
-    await this.redis.set(
-      `auth:refresh:${accountId}`,
-      refreshToken,
-      "EX",
-      ttlSeconds,
-    );
+    const results = await this.redis.multi()
+      .set(`auth:refresh:${accountId}`, refreshToken, "EX", REFRESH_TOKEN_TTL_SECONDS)
+      .set(sessionKey(accountId), sid, "EX", REFRESH_TOKEN_TTL_SECONDS)
+      .exec();
+    if (!results || results.some(([error]) => error)) {
+      throw new Error("Không lưu được phiên đăng nhập");
+    }
   }
 
   /**
@@ -63,6 +66,31 @@ export class RedisTokenService implements OnModuleDestroy {
     await this.ensureConnection();
     const storedToken = await this.redis.get(`auth:refresh:${accountId}`);
     return storedToken === refreshToken;
+  }
+
+  public async rotateRefreshToken(
+    accountId: string,
+    sid: string,
+    previousToken: string,
+    nextToken: string,
+  ): Promise<boolean> {
+    await this.ensureConnection();
+    // Refresh đang chạy không được khôi phục phiên vừa bị thu hồi.
+    const updated = await this.redis.eval(
+      `if redis.call("GET", KEYS[1]) ~= ARGV[1]
+          or redis.call("GET", KEYS[2]) ~= ARGV[2] then return 0 end
+        redis.call("SET", KEYS[2], ARGV[3], "EX", ARGV[4])
+        redis.call("EXPIRE", KEYS[1], ARGV[4])
+        return 1`,
+      2,
+      sessionKey(accountId),
+      `auth:refresh:${accountId}`,
+      sid,
+      previousToken,
+      nextToken,
+      REFRESH_TOKEN_TTL_SECONDS,
+    );
+    return updated === 1;
   }
 
   /**

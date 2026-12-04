@@ -2179,6 +2179,7 @@ a {
 /* Đồng bộ control biểu mẫu trong GamePanel với nền gỗ tối, tránh giao diện HTML mặc định */
 .gpn select,
 .gpn input[type="text"],
+.gpn input[type="password"],
 .gpn input[type="number"],
 .gpn input:not([type]) {
   min-height: 36px;

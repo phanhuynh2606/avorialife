@@ -1,10 +1,18 @@
 // Gọi API người chơi (ADR-043): access token chỉ giữ trong bộ nhớ, refresh token nằm trong cookie httpOnly do API đặt.
+import { ApiRoutes, type ChangePasswordRequest } from "@avoria/contracts";
+
+const CHANGE_PASSWORD_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.CHANGE_PASSWORD}`;
+const REFRESH_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.REFRESH}`;
+const LOGOUT_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.LOGOUT}`;
 // Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+let passwordChange: Promise<void> | null = null;
+
+export const pendingPasswordChange = () => passwordChange;
 
 /** Lỗi có lời nhắn tiếng Việt sẵn để hiện cho người chơi. */
 export class ApiError extends Error {
@@ -20,10 +28,15 @@ export class ApiError extends Error {
 /** Máy khác vừa đăng nhập tài khoản này: bỏ phiên, về trang đăng nhập kèm lời báo. */
 export function leaveReplacedSession() {
   accessToken = null;
-  if (typeof window !== "undefined") window.location.replace("/login?replaced=1");
+  if (typeof window !== "undefined") {
+    const query = new URLSearchParams({ replaced: "1" });
+    if (window.location.pathname === "/tai-khoan") query.set("next", "/tai-khoan");
+    window.location.replace(`/login?${query}`);
+  }
 }
 
 async function send(path: string, init: RequestInit = {}, onDate?: (date: string | null) => void) {
+  const sentToken = accessToken;
   let res: Response;
   try {
     res = await fetch(`${API_URL}/${path}`, {
@@ -31,7 +44,7 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}),
         ...init.headers,
       },
     });
@@ -44,7 +57,12 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
   onDate?.(res.headers.get("X-Server-Time") ?? res.headers.get("Date"));
   const body = await res.json().catch(() => null);
   if (!res.ok) {
-    if (body?.code === "SESSION_REPLACED") leaveReplacedSession();
+    if (body?.code === "SESSION_REPLACED") {
+      if (path !== CHANGE_PASSWORD_PATH && path !== REFRESH_PATH) {
+        await passwordChange?.catch(() => undefined);
+      }
+      if (sentToken === accessToken) leaveReplacedSession();
+    }
     const msg = body?.message;
     throw new ApiError(
       (Array.isArray(msg) ? msg[0] : msg) ||
@@ -74,7 +92,7 @@ export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     for (let i = 0; ; i++) {
       try {
-        accessToken = (await send("v1/auth/refresh", { method: "POST" })).accessToken;
+        accessToken = (await send(REFRESH_PATH, { method: "POST" })).accessToken;
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) {
@@ -106,7 +124,7 @@ export async function api<T = unknown>(
     if (
       e instanceof ApiError &&
       e.status === 401 &&
-      !path.startsWith("v1/auth/") &&
+      (!path.startsWith("v1/auth/") || path === CHANGE_PASSWORD_PATH || path === LOGOUT_PATH) &&
       (await refreshSession())
     )
       return send(path, init, onDate);
@@ -135,8 +153,23 @@ export async function register(body: {
 }
 
 export async function logout() {
-  await api("v1/auth/logout", { method: "POST" }).catch(() => undefined);
+  const confirmed = await api(LOGOUT_PATH, { method: "POST" }).then(() => true, () => false);
   accessToken = null;
+  return confirmed;
+}
+
+export function changePassword(body: ChangePasswordRequest) {
+  passwordChange ??= api<{ accessToken: string }>(CHANGE_PASSWORD_PATH, {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+    .then((result) => {
+      accessToken = result.accessToken;
+    })
+    .finally(() => {
+      passwordChange = null;
+    });
+  return passwordChange;
 }
 
 export function displayNameAvailable(name: string) {

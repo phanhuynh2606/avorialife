@@ -1,8 +1,10 @@
 import { Injectable, Optional, UnauthorizedException } from "@nestjs/common";
-import { RedisTokenService } from "../services/redis-token.service";
+import { RedisTokenService, sessionKey } from "../services/redis-token.service";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { PrismaClient } from "@avoria/database";
+import { ApiRoutes, SUPPORT_ROUTES } from "@avoria/contracts";
+import type { Request } from "express";
 import { GameConfigService } from "../../game-config/game-config.service";
 
 export interface JwtPayload {
@@ -13,7 +15,7 @@ export interface JwtPayload {
   sid?: string;
 }
 
-export const sessionKey = (accountId: string) => `auth:sid:${accountId}`;
+export { sessionKey } from "../services/redis-token.service";
 export const sessionReplaced = () =>
   new UnauthorizedException({ code: "SESSION_REPLACED", message: "Tài khoản vừa đăng nhập ở máy khác" });
 
@@ -27,6 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
+      passReqToCallback: true,
       secretOrKey:
         process.env.JWT_ACCESS_SECRET ||
         process.env.JWT_SECRET ||
@@ -34,18 +37,21 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     });
   }
 
-  public async validate(payload: JwtPayload): Promise<JwtPayload> {
+  public async validate(req: Pick<Request, "method" | "path"> | null, payload: JwtPayload): Promise<JwtPayload> {
     if (!payload.sub || !payload.playerId) {
       throw new UnauthorizedException("Invalid token payload");
     }
     // Admin vừa ban hoặc máy khác vừa đăng nhập: access token cũ (còn tới 15 phút) bị chặn ngay
     const [banned, sid] = await Promise.all([
       this.redis?.get(`banned:${payload.sub}`),
-      payload.sid ? this.redis?.get(sessionKey(payload.sub)) : null,
+      this.redis?.get(sessionKey(payload.sub)),
     ]);
     if (banned) throw new UnauthorizedException("Tài khoản đã bị khóa");
-    if (sid && sid !== payload.sid) throw sessionReplaced();
-    await this.touchActive(payload.playerId);
+    if (this.redis && (!sid || sid !== payload.sid)) throw sessionReplaced();
+    const path = req?.path.toLowerCase().replace(/\/$/, "");
+    const publicAccountRead = (req?.method === "GET" || req?.method === "HEAD") &&
+      (path === `/${ApiRoutes.ACCOUNT.BASE}/${ApiRoutes.ACCOUNT.OVERVIEW}` || path === `/${SUPPORT_ROUTES.BASE}`);
+    if (!publicAccountRead) await this.touchActive(payload.playerId);
     return payload;
   }
 
