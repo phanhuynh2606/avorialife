@@ -215,3 +215,20 @@ When code, Notion docs, tasks or agent instructions conflict:
 3. Prefer owner-confirmed decisions and accepted ADRs over drafts.
 4. Do not silently change product scope or persistent data.
 5. Propose the smallest resolution and wait for approval when required.
+
+## 13. Review guidelines
+
+For code review (Codex, agents, humans). Security review rules live in `SECURITY.md` and `docs/threat-model.md`.
+
+UI review for `apps/web` and `apps/admin` (source of truth: `.agents/skills/avoria-game-ui/SKILL.md`):
+
+- Flag Tailwind utility classes in `apps/web`; Tailwind is not installed there, so they render unstyled HTML.
+- Flag `window.confirm` / `alert` / `prompt`; use `<AlertDialog>` from `apps/web/src/components/ui.tsx`.
+- Flag hand-rolled windows, sheets, item tiles or toggles that duplicate shared primitives (`GamePanel`, `Sheet`, `ItemCard`, `DetailBar`, `Segmented`, `Switch`, `Slider`).
+- Flag surfaces outside the three themes (dark wood panels, slate-glass HUD, parchment farm popups), e.g. white/light-blue boxes inside wood panels or app-style bottom sheets.
+- Flag emoji or placeholder icons in player-facing UI; icons/images come from generated assets (e.g. `brand/`).
+- Flag `nowrap` + `ellipsis` on Vietnamese gameplay text (item, quest, mail, POI, vehicle names, titles); text must wrap with `min-width: 0` on flex/grid children.
+- Flag popups without viewport-safe sizing (`min(..., calc(100vw - 24px))`, `max-height` in `dvh`, scrollable body) that would overflow at 375px width.
+- Flag UI that computes or trusts gameplay values (price, reward, timer) instead of displaying server/config values, and Admin UI that hides actions as its only permission check.
+- Flag `dangerouslySetInnerHTML` with player content, tokens in `localStorage`, and secrets in `NEXT_PUBLIC_*` variables.
+- Player-facing text is Vietnamese; flag untranslated English strings.
