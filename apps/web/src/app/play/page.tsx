@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -16,6 +16,7 @@ import type { PhoneApp } from "../../components/PhonePanel";
 import { DecorBar } from "../../components/DecorBar";
 import { JobTracker, jobAt } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
+import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
 import { useFarmKitchen } from "../../hooks/use-farm-kitchen";
 import { useBadges } from "../../hooks/use-badges";
@@ -207,6 +208,13 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
+  useBackgroundAudio(
+    bridge,
+    sceneReady && !singleTab.inactive && (guest || placeKnown) ? audioPlace : null,
+    weather?.weather.code === WEATHER.RAINY,
+    citySpawn,
+  );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior, setNavTarget });
 

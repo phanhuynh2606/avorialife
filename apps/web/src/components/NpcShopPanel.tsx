@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SEASON_NAMES, type SeasonCode } from "@avoria/game-config";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
 import { api, idempotentApi, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
@@ -183,6 +184,7 @@ export function NpcShopPanel({
 
     if (mockData) {
       onBalancePatch?.(deltaGold, deltaGems);
+      playSound("ui_reward");
       onToast?.(isSell ? `✓ Đã bán ${qty} ${selection.item.name}` : `✓ Đã mua ${qty} ${selection.item.name}`);
       return;
     }
@@ -206,6 +208,7 @@ export function NpcShopPanel({
       });
       const itemName = selection.item.name;
       setSelection(null);
+      playSound("ui_reward");
       onToast?.(isSell ? `✓ Đã bán ${qty} ${itemName}` : `✓ Đã mua ${qty} ${itemName}`);
       onChanged();
       await load().catch(() => {

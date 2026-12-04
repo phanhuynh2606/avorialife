@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 
 export function usePanelAction(load: () => Promise<void>, onChanged: () => void, onResult?: (result: unknown) => void) {
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,7 @@ export function usePanelAction(load: () => Promise<void>, onChanged: () => void,
     } catch (e) {
       // Lỗi mạng được api bọc thành ApiError status 0; giữ key để thử lại.
       if (e instanceof ApiError && e.status !== 0) pending.current.delete(signature);
+      playSound("ui_error");
       setError(e instanceof Error ? e.message : "Không thực hiện được thao tác.");
       return false;
     } finally {

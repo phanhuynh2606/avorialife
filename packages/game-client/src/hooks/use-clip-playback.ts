@@ -2,6 +2,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
+import { crossedFootstepPhase } from "@avoria/game-config";
 import { buildToolGroup, type ToolId } from "../tools";
 import { isMountClip } from "../avatar/constants";
 
@@ -26,10 +27,11 @@ const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [nu
 const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
 
 /** Phát động tác (lặp/1 lần rồi gọi onFinished) + gắn dụng cụ vào tay theo động tác. */
-export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1, progress?: RefObject<number>) {
+export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1, progress?: RefObject<number>, onFootstep?: () => void) {
   const done = useRef(onFinished);
   done.current = onFinished;
   const previousClip = useRef(clip);
+  const previousPhase = useRef(0);
   useEffect(() => {
     // Gắn dụng cụ tương ứng vào xương tay phải/trái theo từng động tác (chỉ hiện khi đang làm động tác)
     const spec = CLIP_TOOLS[clip];
@@ -73,9 +75,14 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
   }, [scene, clip]);
 
   useFrame(() => {
-    if (progress) {
+    if (progress || (onFootstep && (clip === "walk" || clip === "run"))) {
       const action = actions[clip];
-      if (action) progress.current = THREE.MathUtils.clamp(action.time / action.getClip().duration, 0, 1);
+      if (action) {
+        const phase = THREE.MathUtils.clamp(action.time / action.getClip().duration, 0, 1);
+        if (progress) progress.current = phase;
+        if (onFootstep && crossedFootstepPhase(clip, previousPhase.current, phase)) onFootstep();
+        previousPhase.current = phase;
+      }
     }
     if (clip !== "digging") return;
     const shovel = scene.getObjectByName("twoHand_tool_shovel");
@@ -109,6 +116,7 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
     const a = actions[clip];
     const bicycleBoundary = isMountClip(clip) || isMountClip(previousClip.current);
     previousClip.current = clip;
+    previousPhase.current = 0;
     // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích
     for (const x of Object.values(actions)) {
       if (x && x !== a && (bicycleBoundary || x.getEffectiveWeight() === 0)) x.stop();

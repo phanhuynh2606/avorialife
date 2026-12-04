@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Nhạc nền đổi theo giờ và khi trời mưa. Bạn có thể nghe tiếng vườn, đường phố và mặt nước khi đi gần Hồ Gươm. Mở bảng, gieo hạt, thu hoạch, cho vật nuôi ăn, câu cá, giao đơn Shipper, lên cấp, bước chân (đất, đường, sàn gỗ), nổ máy xe xăng và phanh gấp đều có tiếng riêng.",
       "Màn chọn nhân vật chuyển sang khung gỗ kiểu game trên nền trời đồi cỏ, bỏ nút xem thử động tác, hiển thị nút chọn màu áo, quần, tóc tròn rõ và cho phép xoay 360°.",
       "Đứng trên sàn ở một trong hai chòi để mở bảng mua mồi và câu cá, kể cả khi các ghế đã có người.",
       "Lên sàn gỗ vòng quanh Hồ Gươm từ lối phía Bến Sen. Từ sàn vòng, rẽ vào cầu nhánh để tới Bến Sen hoặc Chòi Câu Bờ Đông.",

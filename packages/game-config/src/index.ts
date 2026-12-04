@@ -31,6 +31,7 @@ export * from "./shipper";
 export * from "./shipper-content";
 export * from "./crops";
 export * from "./weather";
+export * from "./audio";
 export * from "./guild";
 
 export const MAX_LEVEL_CAP = 50;

@@ -76,6 +76,7 @@ interface Play {
   timeScale?: number;
   progress?: RefObject<number>;
   onFinished?: () => void;
+  onFootstep?: () => void;
   onReady?: () => void;
   raincoat?: RaincoatFit;
 }
@@ -119,6 +120,7 @@ function Preset({
   timeScale,
   progress,
   onFinished,
+  onFootstep,
   onReady,
   raincoat,
   mask,
@@ -256,7 +258,7 @@ function Preset({
     }).concat(sitClip);
   }, [animations, idleFeet, bicycleAnimations, carAnimations, model, scene, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
-  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress);
+  useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress, onFootstep);
   useLayoutEffect(() => onReady?.(), [model, onReady]);
 
   const ready = usePrecompiled(model);

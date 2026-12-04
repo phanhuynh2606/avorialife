@@ -1,130 +1,19 @@
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
+import { getAudioOutput, getAudioVolumes, type AudioOutput } from "./output";
 
-const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1 };
-const STORAGE_KEY = "avoria.audio.volumes";
-export type AudioBus = keyof typeof DEFAULT_VOLUMES;
+export {
+  getAudioOutput,
+  getAudioVolumes,
+  getDefaultAudioVolumes,
+  setAudioVolume,
+  subscribeAudioVolumes,
+  type AudioBus,
+} from "./output";
+export { playSound, preloadSounds, type SoundName } from "./samples";
+export { setMusic, setAmbience, type MusicMood, type AmbienceKey } from "./background";
+
 export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell";
-const BUS_NAMES: AudioBus[] = ["music", "sfx", "voice"];
-type Volumes = Readonly<typeof DEFAULT_VOLUMES>;
-type AudioOutput = { context: AudioContext; gain: GainNode };
-
-let context: AudioContext | undefined;
-let buses: Record<AudioBus, GainNode> | undefined;
 let activeEngine: GainNode | undefined;
-let volumes: Volumes = DEFAULT_VOLUMES;
-const listeners = new Set<() => void>();
-
-export const getAudioVolumes = () => volumes;
-export const getDefaultAudioVolumes = () => DEFAULT_VOLUMES;
-export function subscribeAudioVolumes(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function validVolume(value: unknown, fallback: number) {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.min(1, Math.max(0, value))
-    : fallback;
-}
-
-export function setAudioVolume(bus: AudioBus, value: number) {
-  const next = validVolume(value, volumes[bus]);
-  if (next === volumes[bus]) return;
-  volumes = { ...volumes, [bus]: next };
-  if (context && buses)
-    buses[bus].gain.setTargetAtTime(next, context.currentTime, 0.02);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(volumes));
-  } catch {
-    // Chế độ riêng tư vẫn cho chỉnh âm lượng trong phiên hiện tại.
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function syncVisibility() {
-  if (!context) return;
-  void (document.hidden ? context.suspend() : context.resume()).catch(
-    () => undefined,
-  );
-}
-
-function unlock() {
-  if (document.hidden) return;
-  try {
-    if (!context) {
-      if (!window.AudioContext) return;
-      context = new AudioContext();
-      const master = context.createGain();
-      master.connect(context.destination);
-      buses = {
-        music: context.createGain(),
-        sfx: context.createGain(),
-        voice: context.createGain(),
-      };
-      for (const name of BUS_NAMES) {
-        buses[name].gain.value = volumes[name];
-        buses[name].connect(master);
-      }
-      document.addEventListener("visibilitychange", syncVisibility);
-    }
-    if (context.state === "running") return;
-    void context
-      .resume()
-      .then(() => {
-        if (document.hidden) syncVisibility();
-      })
-      .catch(() => undefined);
-  } catch {
-    // Trình duyệt không hỗ trợ WebAudio vẫn chạy game bình thường.
-  }
-}
-
-if (typeof window !== "undefined") {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
-    volumes = {
-      music: validVolume(saved.music, DEFAULT_VOLUMES.music),
-      sfx: validVolume(saved.sfx, DEFAULT_VOLUMES.sfx),
-      voice: validVolume(saved.voice, DEFAULT_VOLUMES.voice),
-    };
-  } catch {
-    // Dữ liệu hỏng hoặc storage bị chặn thì dùng âm lượng mặc định.
-  }
-  // Ghi nhận cả thao tác xảy ra trước khi callback API hoặc lượt chơi chạy xong.
-  window.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (event.isTrusted && event.pointerType === "mouse") unlock();
-    },
-    true,
-  );
-  window.addEventListener(
-    "pointerup",
-    (event) => {
-      if (event.isTrusted && event.pointerType !== "mouse") unlock();
-    },
-    true,
-  );
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.isTrusted) unlock();
-    },
-    true,
-  );
-}
-
-export function getAudioOutput(bus: AudioBus): AudioOutput | undefined {
-  if (typeof document === "undefined" || document.hidden) return undefined;
-  if (
-    (!context || context.state !== "running") &&
-    navigator.userActivation?.isActive
-  )
-    unlock();
-  return context && buses ? { context, gain: buses[bus] } : undefined;
-}
 
 function tone(
   output: AudioOutput,
@@ -155,7 +44,7 @@ function tone(
 }
 
 export function playSfx(name: SfxName) {
-  if (!volumes.sfx) return;
+  if (!getAudioVolumes().sfx) return;
   const output = getAudioOutput("sfx");
   if (!output) return;
   switch (name) {
@@ -233,7 +122,7 @@ export function createEngine(code: VehicleCode) {
       const ratio = Math.min(1, Math.max(0, Math.abs(mps) / max));
       if (!engine) {
         // Một xe tại một thời điểm để vòng đời đổi xe không chồng tiếng máy.
-        if (activeEngine || !volumes.sfx) return;
+        if (activeEngine || !getAudioVolumes().sfx) return;
         const gain = audio.createGain();
         gain.gain.value = 0;
         const filter = audio.createBiquadFilter();

@@ -5,6 +5,7 @@ import type { FarmPlotView } from "@avoria/game-client/bridge";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiFarmer, GiHearts, GiHouse, GiMagnifyingGlass, GiPerson, GiPresent } from "./icons";
 import { api, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
@@ -150,6 +151,7 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
     }
     await withLock(async () => {
       await api(`v1/farms/${encodeURIComponent(friend.username)}/heart`, { method: "POST" });
+      playSound("social_heart");
       setHearted((p) => ({ ...p, [friend.username]: true }));
       onToast?.(`✓ Đã thả tim vườn ${friend.displayName} · +${MARRIAGE_CONFIG.intimacy.HEART} thân mật`);
       await load();

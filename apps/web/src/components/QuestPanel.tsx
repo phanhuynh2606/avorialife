@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiChest, GiCycle, GiLaurelCrown, GiPadlock, GiStarMedal, GiTiedScroll } from "./icons";
 import { api, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
@@ -118,6 +119,7 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
         method: "POST",
         body: JSON.stringify({ questCode }),
       });
+      playSound("ui_quest_done");
       onToast?.(okMsg);
       await load();
       onChanged();

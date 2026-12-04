@@ -4,9 +4,19 @@ import { CROPS_CONFIG, LIVESTOCK_CONFIG, barnOf, type BarnType, type Species } f
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
+import { playSound, type SoundName } from "@avoria/game-client/audio";
 import { Icon, StatusIcon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
+
+const ANIMAL_SOUND: Record<Species, SoundName> = { CHICKEN: "animal_chicken", DUCK: "animal_duck", COW: "animal_cow", PIG: "animal_pig", FISH: "fish_catch" };
+const COLLECT_SOUND: Record<BarnType, SoundName> = { CHICKEN: "farm_egg", COW: "farm_milk", PIG: "animal_pig", FISH: "fish_catch" };
+// Tiếng theo thao tác chuồng sau khi server nhận; xây/nâng/mua cám không có tiếng riêng
+function barnSound(path: string, body: { species?: Species; type?: BarnType; mode?: string }) {
+  if (path === "fill") playSound("farm_feed");
+  else if (path === "animals/buy" && body.species) playSound(ANIMAL_SOUND[body.species]);
+  else if (path === "collect" && body.type) playSound(body.mode === "CUT" ? "farm_butcher" : COLLECT_SOUND[body.type]);
+}
 
 type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null; createdAt?: string };
 export type BarnView = { type: BarnType; tier: number; capacity: number; feedPortions: number; troughCapacity: number; animals: AnimalView[] };
@@ -64,6 +74,7 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
     try {
       await api(`v1/livestock/${path}`, { method: "POST", headers: { "Idempotency-Key": pending.current.key }, body: JSON.stringify(body) });
       pending.current = null;
+      barnSound(path, body);
       if (done) onToast(done);
     } catch (e) {
       if (e instanceof ApiError) pending.current = null;

@@ -19,6 +19,9 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
 import {
+  AUDIO_CONFIG,
+  selectFootstepSound,
+  shouldPlayVehicleBrake,
   WORLD_CONFIG,
   pushingInWalkingStreet,
   RIDE_HANDLING,
@@ -51,7 +54,7 @@ import { useHallSeat } from "./interior/hall-seats";
 import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { FarmClick, farmPropFeet } from "./farm-props";
-import { createEngine, playSfx } from "./audio/sfx";
+import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
 import { driveInput, moveCityVehicle, VEHICLE_BLOCK } from "./hanoi/vehicle-motion";
@@ -241,7 +244,8 @@ export function PlayerController({
     // còi xe máy/ô tô, chuông xe đạp; NPC phố nghe sự kiện horn để nói câu ngắn
     const honk = () => {
       if (!ridingRef.current) return;
-      playSfx(activeVehicle === "bicycle" ? "bell" : "horn");
+      if (activeVehicle === "bicycle") playSound("veh_bell");
+      else playSfx("horn");
       bridge?.emit({ type: "horn" });
     };
     const onKey = (e: KeyboardEvent) => {
@@ -255,6 +259,11 @@ export function PlayerController({
   }, [activeVehicle, bridge, city]);
   // tiếng máy theo tốc độ khi đang lái ngoài phố, mỗi dòng xe một màu tiếng (xe đạp im)
   const engine = useRef<ReturnType<typeof createEngine> | null>(null);
+  const lastBrakeSound = useRef(-Infinity);
+  const footstepMoving = useRef(false);
+  useEffect(() => {
+    preloadSounds(["step_dirt", "step_road", "step_wood", "veh_start", "veh_brake"]);
+  }, []);
   useEffect(() => {
     if (!city || !riding) return;
     const e = (engine.current = createEngine(activeCode));
@@ -586,7 +595,10 @@ export function PlayerController({
       if (sweepHanoiVehicle(pose, pose, activeCode).hit) {
         ridingRef.current = false;
         setRiding(false);
-      } else mountedCode.current = activeCode;
+      } else {
+        mountedCode.current = activeCode;
+        if (VEHICLES[activeCode]?.energy === "petrol") playSound("veh_start");
+      }
     }
     // kiểm vùng phố đi bộ 4 lần/giây (quét đoạn phố + mép hồ), không phải mỗi frame
     if ((pushCheck.current += dt) > 0.25) {
@@ -624,6 +636,13 @@ export function PlayerController({
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined));
+      if (input.brakeDeceleration > 0) {
+        const now = performance.now();
+        if (shouldPlayVehicleBrake(rideV.current, input.brakeDeceleration, now - lastBrakeSound.current)) {
+          lastBrakeSound.current = now;
+          playSound("veh_brake");
+        }
+      }
       rideV.current = input.velocity;
       engine.current?.setSpeed(input.velocity, citySpeed);
       yaw.current = input.yaw;
@@ -736,6 +755,7 @@ export function PlayerController({
         Math.min(1, dt * 10);
     }
     if (go && run.current !== running) setRunning(run.current);
+    footstepMoving.current = go && canJump && !inAir && (pos.x !== px || pos.z !== pz);
     foot.updatePace(go && canJump, run.current);
     // Khi ngồi, server giữ vị trí đứng trước bàn.
     if (!sitting && !inAir) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
@@ -802,6 +822,11 @@ export function PlayerController({
       };
       if (foot.finish(pos, clear)) sendPosition(controls?.azimuthAngle ?? 0, false, false, "land");
     } else setOneShot(null);
+  };
+  const playFootstep = () => {
+    if (footstepMoving.current) {
+      playSound(selectFootstepSound(mode, { x: pos.x, y: pos.z }), { volume: AUDIO_CONFIG.footstepGain });
+    }
   };
   const act: AvatarClip = rideTransition
     ? carDoor
@@ -874,6 +899,7 @@ export function PlayerController({
               timeScale={act === FOOT_CLIP.VAULT ? VAULT_PLAYBACK_RATE : city && moving && !riding && !rideTransition ? 0.9 : 1}
               progress={foot.action ? foot.progress : undefined}
               onFinished={finishAvatarClip}
+              onFootstep={playFootstep}
               onReady={onAvatarReady}
               raincoat={raincoat === "car" ? undefined : raincoat}
             />

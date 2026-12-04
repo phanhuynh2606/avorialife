@@ -16,6 +16,7 @@ import {
 import type { PlayerVehicleView } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { api, idempotentApi, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { VehIcon } from "./icons";
 
@@ -176,6 +177,7 @@ function FastChargeButton({
         run(async () => {
           const res = await idempotentApi<{ cost: number }>("v1/city/vehicles/fast-charge", {
             method: "POST", });
+          playSound("veh_charge");
           onDone();
           onToast(`✓ Sạc nhanh xong (-${res.cost} Xu)`);
         }, "Chưa sạc nhanh được")
@@ -230,6 +232,7 @@ export function FuelStation({
                     method: "POST", body: JSON.stringify({ stationCode: code }),
                   },
                 );
+                playSound(res.chargeUntil ? "veh_charge" : "veh_fuel");
                 onRefueled(res.kind, res.fuelM, res.chargeUntil);
                 onToast(
                   res.chargeUntil

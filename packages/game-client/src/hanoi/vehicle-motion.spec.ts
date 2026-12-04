@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { driveInput } from "./vehicle-motion";
 
 describe("driveInput reverse braking", () => {
+  it("reports active braking for keyboard and touch but not for coasting", () => {
+    const dt = 0.04;
+    const keys = new Set<string>();
+    expect(driveInput(keys, 10, 0, 0, 13, true, dt).brakeDeceleration).toBe(0);
+    const reverse = driveInput(new Set(["KeyS"]), 10, 0, 0, 13, true, dt);
+    const touch = driveInput(keys, 10, 0, 0, 13, true, dt, { throttle: -1, turn: 0 });
+    expect(reverse.brakeDeceleration).toBeCloseTo((10 - reverse.velocity) / dt);
+    expect(reverse.brakeDeceleration).toBeGreaterThan(0);
+    expect(touch.brakeDeceleration).toBe(reverse.brakeDeceleration);
+  });
+
   it("stops forward motion at least as fast as the previous brake rate without reversing early", () => {
     const max = 10;
     const startSpeed = 4;

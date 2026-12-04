@@ -1,0 +1,136 @@
+const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1 };
+const STORAGE_KEY = "avoria.audio.volumes";
+export type AudioBus = keyof typeof DEFAULT_VOLUMES;
+const BUS_NAMES: AudioBus[] = ["music", "sfx", "voice"];
+type Volumes = Readonly<typeof DEFAULT_VOLUMES>;
+export type AudioOutput = { context: AudioContext; gain: GainNode };
+
+let context: AudioContext | undefined;
+let buses: Record<AudioBus, GainNode> | undefined;
+let volumes: Volumes = DEFAULT_VOLUMES;
+const listeners = new Set<() => void>();
+const readyListeners = new Set<() => void>();
+
+export function onAudioReady(listener: () => void) {
+  readyListeners.add(listener);
+}
+
+function notifyAudioReady() {
+  if (context?.state === "running" && !document.hidden) {
+    readyListeners.forEach((listener) => listener());
+  }
+}
+
+export const getAudioVolumes = () => volumes;
+export const getDefaultAudioVolumes = () => DEFAULT_VOLUMES;
+export function subscribeAudioVolumes(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function validVolume(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : fallback;
+}
+
+export function setAudioVolume(bus: AudioBus, value: number) {
+  const next = validVolume(value, volumes[bus]);
+  if (next === volumes[bus]) return;
+  volumes = { ...volumes, [bus]: next };
+  if (context && buses)
+    buses[bus].gain.setTargetAtTime(next, context.currentTime, 0.02);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(volumes));
+  } catch {
+    // Chế độ riêng tư vẫn cho chỉnh âm lượng trong phiên hiện tại.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function syncVisibility() {
+  if (!context) return;
+  void (document.hidden ? context.suspend() : context.resume())
+    .then(notifyAudioReady)
+    .catch(() => undefined);
+}
+
+function unlock() {
+  if (document.hidden) return;
+  try {
+    if (!context) {
+      if (!window.AudioContext) return;
+      context = new AudioContext();
+      const master = context.createGain();
+      master.connect(context.destination);
+      buses = {
+        music: context.createGain(),
+        sfx: context.createGain(),
+        voice: context.createGain(),
+      };
+      for (const name of BUS_NAMES) {
+        buses[name].gain.value = volumes[name];
+        buses[name].connect(master);
+      }
+      document.addEventListener("visibilitychange", syncVisibility);
+      queueMicrotask(notifyAudioReady);
+    }
+    if (context.state === "running") return;
+    void context
+      .resume()
+      .then(() => {
+        if (document.hidden) syncVisibility();
+        else notifyAudioReady();
+      })
+      .catch(() => undefined);
+  } catch {
+    // Trình duyệt không hỗ trợ WebAudio vẫn chạy game bình thường.
+  }
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {};
+    volumes = {
+      music: validVolume(saved.music, DEFAULT_VOLUMES.music),
+      sfx: validVolume(saved.sfx, DEFAULT_VOLUMES.sfx),
+      voice: validVolume(saved.voice, DEFAULT_VOLUMES.voice),
+    };
+  } catch {
+    // Dữ liệu hỏng hoặc storage bị chặn thì dùng âm lượng mặc định.
+  }
+  // Ghi nhận cả thao tác xảy ra trước khi callback API hoặc lượt chơi chạy xong.
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.isTrusted && event.pointerType === "mouse") unlock();
+    },
+    true,
+  );
+  window.addEventListener(
+    "pointerup",
+    (event) => {
+      if (event.isTrusted && event.pointerType !== "mouse") unlock();
+    },
+    true,
+  );
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.isTrusted) unlock();
+    },
+    true,
+  );
+}
+
+export function getAudioOutput(bus: AudioBus): AudioOutput | undefined {
+  if (typeof document === "undefined" || document.hidden) return undefined;
+  if (
+    (!context || context.state !== "running") &&
+    navigator.userActivation?.isActive
+  )
+    unlock();
+  return context && buses ? { context, gain: buses[bus] } : undefined;
+}

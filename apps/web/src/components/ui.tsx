@@ -4,6 +4,7 @@
 import React, { useEffect, useRef } from "react";
 import { GiPadlock } from "./icons";
 import { useEscape } from "../hooks/use-escape";
+import { playSound } from "@avoria/game-client/audio";
 
 /** Công tắc bật/tắt (Toggle - Switch). */
 export function Switch({
@@ -186,6 +187,11 @@ export function GamePanel({
   children: React.ReactNode;
 }) {
   useEscape(onClose);
+  // Bảng mở là mount, đóng là unmount: một chỗ cho mọi bảng
+  useEffect(() => {
+    playSound("ui_open");
+    return () => playSound("ui_close");
+  }, []);
   return (
     <div className="gpn-overlay" onClick={onClose}>
       <section className={`gpn gpn-${size}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -197,7 +203,7 @@ export function GamePanel({
           {tabs && (
             <nav className="gpn-tabs" role="tablist">
               {tabs.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => onTab?.(t.id)}>
+                <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => { if (t.id !== tab) playSound("ui_tab"); onTab?.(t.id); }}>
                   {t.icon && <span aria-hidden>{t.icon}</span>}
                   {t.label}
                   {t.badge ? <b>{t.badge}</b> : null}

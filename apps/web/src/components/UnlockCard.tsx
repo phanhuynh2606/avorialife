@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import { playSound } from "@avoria/game-client/audio";
 import { NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
@@ -62,6 +63,7 @@ export function unlocksBetween(from: number, to: number) {
 
 /** Thẻ báo mở khoá sau khi lên cấp; dùng khung hộp thoại tân thủ cho đồng bộ. */
 export function UnlockCard({ level, items, onClose }: { level: number; items: { level: number; label: string }[]; onClose: () => void }) {
+  useEffect(() => playSound("ui_levelup"), [level]);
   return <div className="tut-wrap">
     <section className="tut-box claim" role="dialog" aria-label={`Lên cấp ${level}`}>
       <div className="tut-npc" aria-hidden>

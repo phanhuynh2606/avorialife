@@ -133,7 +133,7 @@ export const sfx = {
     [660, 880, 1100].forEach((f, i) => tone(f, f, 0.14, "sine", 0.14, i * 0.09));
   },
   win() {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, "triangle", 0.16, i * 0.12));
+    playClip("/mp3/sfx/game_win.mp3", () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, "triangle", 0.16, i * 0.12)));
   },
   click() {
     tone(880, 1320, 0.075, "sine", 0.08);
@@ -185,7 +185,8 @@ export const sfx = {
   },
   /** Tiếng lá bài quẹt xuống bàn (chia/đánh/bốc). */
   card(delay = 0) {
-    noise(2600, 0.05, 0.16, delay);
+    if (delay > 0) noise(2600, 0.05, 0.16, delay);
+    else playClip("/mp3/sfx/card_deal.mp3", () => noise(2600, 0.05, 0.16));
   },
   /** Báo Sâm: kèn 3 nốt tăng dần. */
   samCall() {

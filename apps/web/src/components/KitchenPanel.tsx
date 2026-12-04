@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { api } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
@@ -50,7 +51,10 @@ export function KitchenPanel({ onClose, onChanged }: KitchenPanelProps) {
     {loadError && <div className="gpn-err">Không tải được bếp. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
     {error && <div className="gpn-err">{error}</div>}
     {!data && !loadError && <div className="gpn-empty">Đang tải…</div>}
-    {data && <KitchenBody data={data} now={now} busy={busy} act={(path, body) => void act(path, body)} />}
+    {data && <KitchenBody data={data} now={now} busy={busy} act={(path, body) => void act(path, body).then((ok) => {
+      if (ok && path.endsWith(ApiRoutes.KITCHEN.COOK)) playSound("cook_fry");
+      else if (ok && path.endsWith(ApiRoutes.KITCHEN.COLLECT)) playSound("cook_done");
+    })} />}
   </GamePanel>;
 }
 

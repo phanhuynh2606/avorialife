@@ -9,6 +9,7 @@ import {
   type ShipperOffer,
 } from "@avoria/contracts";
 import {
+  AUDIO_CONFIG,
   POIS,
   SHIPPER_CLASS_LICENSE,
   SHIPPER_GEAR_POI,
@@ -18,6 +19,7 @@ import {
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
+import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown } from "./icons";
 import { GamePanel } from "./ui";
 
@@ -68,6 +70,7 @@ export function ShipperPanel({
       const receipt = ShipperDeliverySchema.safeParse(result);
       if (receipt.success) {
         const { rewardXu, xpGained, firstTrip } = receipt.data;
+        playSound("ship_done");
         onToast(
           `${firstTrip ? "Hoàn thành Chuyến đầu" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
         );
@@ -77,6 +80,8 @@ export function ShipperPanel({
   const active = board?.active;
   const serverNow = now + clockOffset;
   const timeLeft = remaining(active?.deadlineAt, serverNow);
+  useEffect(() => { if (active) playSound("ship_new_order"); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (timeLeft === AUDIO_CONFIG.shipperWarnSeconds) playSound("ship_timeout"); }, [timeLeft]);
   const cooldown = remaining(board?.cooldownUntil, serverNow);
   const to = active && (active.pickedUp ? active.dropoffPoi : active.pickupPoi);
 

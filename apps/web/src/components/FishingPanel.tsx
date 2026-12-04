@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FISHING_CONFIG as F } from "@avoria/game-config";
 import { api, idempotentApi, ApiError } from "../lib/api";
+import { playSound } from "@avoria/game-client/audio";
 
 type Phase = "idle" | "waiting" | "bite" | "busy";
 interface CastRes { castId: string; biteInMs: number; reelWindowMs: number; bait: number }
@@ -34,9 +35,10 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
     try {
       const r = await api<CastRes>("v1/city/fishing/cast", { method: "POST" });
       cast.current = r;
+      playSound("fish_cast");
       setBait(r.bait);
       setPhase("waiting");
-      timers.current.push(window.setTimeout(() => setPhase("bite"), r.biteInMs));
+      timers.current.push(window.setTimeout(() => { setPhase("bite"); playSound("fish_bite"); }, r.biteInMs));
       // hết cửa sổ mà chưa kéo thì cá sổng
       timers.current.push(window.setTimeout(() => { setPhase("idle"); onToast("Cá sổng mất rồi…"); }, r.biteInMs + r.reelWindowMs));
     } catch (e) { err(e, "Chưa quăng câu được"); setPhase("idle"); }
@@ -46,6 +48,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   const reel = async () => {
     if (!cast.current) return;
     clear();
+    playSound("fish_reel");
     setPhase("busy");
     try {
       const r = await api<ReelRes>("v1/city/fishing/reel", { method: "POST", body: JSON.stringify({ castId: cast.current.castId }) });
@@ -55,7 +58,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
         : r.result === "early" ? "Kéo sớm quá, cá chạy mất!"
         : "Chậm tay rồi, cá sổng mất…",
       );
-      if (r.result === "catch") await onChanged();
+      if (r.result === "catch") { playSound("fish_catch"); await onChanged(); }
     } catch (e) { err(e, "Chưa kéo được"); }
     cast.current = null;
     setPhase("idle");

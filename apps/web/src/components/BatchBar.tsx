@@ -5,7 +5,7 @@ import {
   CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode,
 } from "@avoria/game-config";
 import type { FarmPlotView } from "@avoria/game-client/bridge";
-import { playSfx } from "@avoria/game-client/audio";
+import { playSfx, playSound } from "@avoria/game-client/audio";
 import { useState } from "react";
 import { idempotentApi, ApiError } from "../lib/api";
 import { ItemIcon } from "./ItemIcon";
@@ -77,8 +77,8 @@ export function BatchBar({
           r.results.filter((x) => x.ok).map((x) => x.plotIndex),
         ).size;
         // Một tiếng cho cả lô, kể cả khi server dừng giữa chừng.
-        if (done > 0 && action === "PLANT") playSfx("plant");
-        if (done > 0 && action === "HARVEST") playSfx("harvest");
+        if (done > 0 && action === "PLANT") playSound("farm_dig");
+        if (done > 0 && action === "HARVEST") playSound("farm_pick");
         if (action === "CARE" && r.results.some((row) => row.ok && row.action === "WATER")) playSfx("water");
         const left = targets.length - done;
         const bonus = r.results.reduce((sum, row) => sum + (row.guildXpBonus ?? 0), 0);

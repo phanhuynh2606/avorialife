@@ -86,6 +86,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `world.tsx` đăng ký render target của scene pass với `hooks/use-precompiled.ts` để cảnh và mô hình tải dọc đường dùng cùng render context khi warm-up và khi vẽ.
 - `hanoi/vehicle-motion.ts` xử lý ga, lái và trượt dọc vật cản. `hooks/use-city-player-sync.ts` gửi vị trí và hướng thân xe qua bridge, `hooks/use-player-movement-keys.ts` quản lý phím di chuyển.
 - `hanoi/vehicle-impact-audio.ts` phát tiếng va vật cản của xe người chơi khi xe mất tốc rõ rệt. Mẫu `vehicle-impact.mp3` dài 0,16 giây, đã lọc bớt âm trầm và rút ngắn đuôi vang từ `impactMetal_heavy_001.ogg` trong bộ [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) (CC0 1.0).
+- `player.tsx` phát tiếng bước của nhân vật local theo pha tiếp đất từ `useClipPlayback`, tiếng đề khi lên xe xăng và tiếng phanh gấp từ `driveInput`. `game-config/src/audio.ts` chọn bề mặt và đặt ngưỡng phát.
 - Khi tái hiện xe tụt tốc ở `/play`, ghi DevTools Performance và tìm `avoria:vehicle:server` (lý do, sequence, độ lệch, tốc độ trước/sau) và `avoria:vehicle:client` (bó vỉa hoặc vật cản, vị trí va chạm, tốc độ trước/sau). Console có thể đọc bản ghi gần nhất mỗi nguồn bằng `performance.getEntriesByType("mark").filter(e => e.name.startsWith("avoria:vehicle:"))`.
 - `vehicles.tsx` dùng GLB cho mọi mã xe. Xe tạm ẩn trong lúc tải model. `VehicleLights.tsx` dùng vị trí đèn đo trên từng GLB và vệt sáng cộng màu dài 13 m. Presence gửi hướng xe đã xác thực để client suy ra chuyển động lùi.
 - `raincoat.tsx` gắn khớp áo mưa vào xương Mixamo đang chạy của preset. `scripts/build-raincoats.py` dựng hai dáng đi bộ và đi xe vào cùng một GLB trong `public/models/outfits/`.
@@ -254,6 +255,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 **Game client**: `useDispose` (bắt buộc cho geometry/material tự tạo), `usePlayerPos`, `useClipPlayback`, `buildToolGroup` (`tools.tsx`), `createGameBridge`.
 
 - `game-client/src/audio/sfx.ts` cấp WebAudio dùng chung cho cảnh 3D và web qua `@avoria/game-client/audio`. `apps/web/src/components/settings/AudioSettings.tsx` chỉnh âm lượng ba bus.
+- `game-client/src/audio/output.ts` quản lý AudioContext và các bus. `samples.ts` phát hiệu ứng MP3, `background.ts` chuyển nhạc và tiếng nền bằng fade. `apps/web/src/hooks/use-background-audio.ts` chọn âm thanh cho `/play` theo `game-config/src/audio.ts`.
 
 **Domain/minigame**: `MinigameDefinition`, `seededRng`, `playToEnd` (test), `resolveEconomy`, `wagerPayout`, `rewardFor`.
 
