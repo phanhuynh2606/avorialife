@@ -117,6 +117,7 @@ model Player {
   farmVisitsMade     FarmInteraction[]    @relation("FarmActor")
   loginReward        LoginReward?
   collection         CollectionEntry[]
+  livestockButcherReceipts LivestockButcherReceipt[]
   titles             PlayerTitle[]
   pets               Pet[] @relation("PetOwner")
   walkingPetId       String? @map("walking_pet_id")
@@ -518,12 +519,23 @@ model Animal {
   barn           Barn          @relation(fields: [barnId], references: [id], onDelete: Cascade)
   species        AnimalSpecies
   cycleStartedAt DateTime?     @map("cycle_started_at") // null = đang chờ thức ăn hoặc chờ nhận sản phẩm
-  pendingCycles  Int           @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận, tối đa 2 (heo: 1)
-  configVersion  Int?          @map("config_version") // version config livestock của chu kỳ đang chạy
+  pendingCycles  Int           @default(0) @map("pending_cycles") // chu kỳ xong chưa nhận
+  cyclesDone     Int           @default(0) @map("cycles_done") // số chu kỳ đã hoàn thành từ khi áp dụng vòng đời
+  configVersion  Int?          @map("config_version") // version của chu kỳ đang chạy hoặc chạy gần nhất
   createdAt      DateTime      @default(now()) @map("created_at")
 
   @@index([barnId])
   @@map("animals")
+}
+
+model LivestockButcherReceipt {
+  playerId String @map("player_id")
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  key      String
+  result   Json
+
+  @@id([playerId, key])
+  @@map("livestock_butcher_receipts")
 }
 
 // -------------------------------------------------------------

@@ -13,7 +13,9 @@ const rawPrice = new Map<string, number>([
     (c) => [c.productCode, c.sellXuPerUnit] as [string, number],
   ),
   ...Object.values(LIVESTOCK_CONFIG).flatMap((l) =>
-    l?.product ? [[l.product.code, l.product.sellXu] as [string, number]] : [],
+    [l.product, l.meat?.cut, l.oldMeat].flatMap((item) =>
+      item ? [[item.code, item.sellXu] as const] : [],
+    ),
   ),
   ...FISHING_CONFIG.common.map((f) => [f.code, f.sellXu] as [string, number]),
 ]);

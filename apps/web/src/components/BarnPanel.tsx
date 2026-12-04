@@ -14,11 +14,13 @@ const COLLECT_SOUND: Record<BarnType, SoundName> = { CHICKEN: "farm_egg", COW: "
 // Tiếng theo thao tác chuồng sau khi server nhận; xây/nâng/mua cám không có tiếng riêng
 function barnSound(path: string, body: { species?: Species; type?: BarnType; mode?: string }) {
   if (path === "fill") playSound("farm_feed");
+  else if (path === "butcher") playSound("farm_butcher");
   else if (path === "animals/buy" && body.species) playSound(ANIMAL_SOUND[body.species]);
   else if (path === "collect" && body.type) playSound(body.mode === "CUT" ? "farm_butcher" : COLLECT_SOUND[body.type]);
 }
 
-type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null; createdAt?: string };
+// cyclesDone/old: vòng đời (đủ lifespanCycles lứa thì già, chỉ còn Làm thịt)
+type AnimalView = { id: string; species: Species; pendingCycles: number; readyAt: string | null; createdAt?: string; cyclesDone?: number; old?: boolean };
 export type BarnView = { type: BarnType; tier: number; capacity: number; feedPortions: number; troughCapacity: number; animals: AnimalView[] };
 
 const TITLE: Record<BarnType, string> = { CHICKEN: "Chuồng gà", COW: "Chuồng bò", PIG: "Chuồng lợn", FISH: "Ao cá" };
@@ -93,8 +95,11 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
   const ready = barn?.animals.filter(isReady).length ?? 0;
   const nextTier = owner.tiers?.find((t) => t.tier === (barn?.tier ?? 0) + 1);
   const buildTier = owner.tiers?.[0];
+  const old = barn?.animals.filter((a) => a.old).length ?? 0;
+  const butcher = { label: `Làm thịt (${old})`, disabled: busy || !old, onClick: () => void act("butcher", { type }) };
   const left = (a: AnimalView) => {
     if (isReady(a)) return "Có hàng!";
+    if (a.old) return "Đã già";
     if (!a.readyAt) return "Đói";
     const s = Math.max(0, Math.ceil((Date.parse(a.readyAt) - now) / 1000));
     return <><StatusIcon.hourglass /> {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</>;
@@ -113,7 +118,9 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
     if (sp) {
       const locked = level < sp.unlockLevel;
       return <DetailBar icon={<AnimalImg s={sp.type} size={44} />} name={`Con giống ${sp.name}`}
-        meta={full ? (pond ? "Ao đã đầy, nâng bậc để thả thêm cá" : "Chuồng đã đầy, nâng bậc để nuôi thêm") : `Ra ${sp.product?.name ?? "sản phẩm"} sau ${sp.cycleMinutes} phút mỗi lứa`}
+        meta={full ? (pond ? "Ao đã đầy, nâng bậc để thả thêm cá" : "Chuồng đã đầy, nâng bậc để nuôi thêm")
+          : sp.kind === "MEAT" ? `Nuôi ${sp.cycleMinutes} phút rồi ${pond ? "thu cả mẻ" : "xuất chuồng"}`
+          : `Ra ${sp.product?.name ?? "sản phẩm"} mỗi ${sp.cycleMinutes} phút` + (sp.lifespanCycles && sp.oldMeat ? ` · ${sp.lifespanCycles} lứa rồi già, làm thịt được ${sp.oldMeat.quantity} ${sp.oldMeat.name}` : "")}
         actionLabel={locked ? `Cần Cấp ${sp.unlockLevel}` : `Mua · ${fmt(sp.animalCostXu)} Xu`} actionDisabled={busy || full || locked} onAction={() => void act("animals/buy", { species: sp.type })} />;
     }
     if (pick === "upgrade" && nextTier)
@@ -122,11 +129,17 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
         actionLabel={level < nextTier.unlockLevel ? `Cần Cấp ${nextTier.unlockLevel}` : `Nâng bậc · ${fmt(nextTier.costXu)} Xu`} actionDisabled={busy || level < nextTier.unlockLevel} onAction={() => void act("upgrade", { type })} />;
     const icon = product ? <ItemIcon code={product.code} size={44} /> : <AnimalImg s={type} size={44} />;
     if (owner.kind === "MEAT")
-      return <DetailBar icon={icon} name={ready ? `${ready} con đã lớn` : "Chưa có con nào lớn"} meta="Bán nguyên con hoặc xẻ thịt mang về"
-        actionLabel={`Bán nguyên con (${ready})`} actionDisabled={busy || !ready} onAction={() => void act("collect", { type, mode: "WHOLE" })}
-        extraAction={{ label: "Xẻ thịt", disabled: busy || !ready, onClick: () => void act("collect", { type, mode: "CUT" }) }} />;
+      return <DetailBar icon={icon} name={ready ? (pond ? `${ready} mẻ cá đã lớn` : `${ready} con đã lớn`) : (pond ? "Cá chưa lớn" : "Chưa có con nào lớn")}
+        meta={pond ? `Bán cả mẻ hoặc mang ${owner.meat?.cut.name ?? "cá"} về` : "Bán nguyên con hoặc xẻ thịt mang về"}
+        actionLabel={`${pond ? "Bán cả mẻ" : "Bán nguyên con"} (${ready})`} actionDisabled={busy || !ready} onAction={() => void act("collect", { type, mode: "WHOLE" })}
+        extraAction={{ label: pond ? "Mang cá về" : "Xẻ thịt", disabled: busy || !ready, onClick: () => void act("collect", { type, mode: "CUT" }) }} />;
+    // Có hàng thì nhận trước (con già vẫn còn lứa cuối chưa nhận); không thì Làm thịt là việc chính
+    if (!ready && old)
+      return <DetailBar icon={icon} name={`${old} con đã già`} meta="Hết lứa, không ăn cám nữa. Làm thịt để lấy thịt và chỗ trống nuôi con mới"
+        actionLabel={butcher.label} actionDisabled={butcher.disabled} onAction={butcher.onClick} />;
     return <DetailBar icon={icon} name={ready ? `${ready} con có hàng` : "Chưa có hàng"} meta={ready ? `Nhận ${product?.name ?? "sản phẩm"} vào túi` : "Cho ăn đủ máng để vật nuôi ra hàng"}
-      actionLabel={`${pond ? "Thu cá" : "Nhận hàng"} (${ready})`} actionDisabled={busy || !ready} onAction={() => void act("collect", { type })} />;
+      actionLabel={`${pond ? "Thu cá" : "Nhận hàng"} (${ready})`} actionDisabled={busy || !ready} onAction={() => void act("collect", { type })}
+      extraAction={old ? butcher : undefined} />;
   }
 
   const boughtFeed = owner.feed &&
@@ -168,7 +181,8 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
           <div className="brn-h">{pond ? "Trong ao" : "Trong chuồng"} <span className="num">{barn.animals.length}/{barn.capacity}</span></div>
           <div className="gpn-grid">
             {barn.animals.map((a) => (
-              <ItemCard key={a.id} icon={<AnimalImg s={a.species} />} name={LIVESTOCK_CONFIG[a.species].name} sub={left(a)}
+              <ItemCard key={a.id} icon={<AnimalImg s={a.species} />} name={LIVESTOCK_CONFIG[a.species].name}
+                sub={<>{left(a)}{LIVESTOCK_CONFIG[a.species].lifespanCycles && <> · Lứa {Math.min(a.cyclesDone ?? 0, LIVESTOCK_CONFIG[a.species].lifespanCycles!)}/{LIVESTOCK_CONFIG[a.species].lifespanCycles}</>}</>}
                 selected={pick === null && isReady(a)} onClick={() => setPick(null)} />
             ))}
             {Array.from({ length: barn.capacity - barn.animals.length }, (_, i) => (
@@ -196,7 +210,7 @@ const fmt = (n: number) => n.toLocaleString("vi-VN");
 const ANIMAL_IMG: Record<string, string> = { CHICKEN: "chicken", DUCK: "duck", COW: "cow", PIG: "pig" };
 // eslint-disable-next-line @next/next/no-img-element
 const AnimalImg = ({ s, size = 64 }: { s: string; size?: number }) => {
-  const fishProduct = LIVESTOCK_CONFIG.FISH.product;
+  const fishProduct = LIVESTOCK_CONFIG.FISH.meat?.cut ?? LIVESTOCK_CONFIG.FISH.product;
   if (s === "FISH" && fishProduct) return <ItemIcon code={fishProduct.code} size={size} />;
   return <img src={`/icons/animals/${ANIMAL_IMG[s] ?? "chicken"}.webp`} alt="" width={size} height={size} draggable={false} />;
 };

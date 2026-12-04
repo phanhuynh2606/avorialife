@@ -44,6 +44,8 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   cycleSeconds: "Chu kỳ (giây)",
   feedPerCycle: "Phần ăn mỗi chu kỳ",
   xpPerCycle: "XP mỗi chu kỳ",
+  lifespanCycles: "Số lứa trước khi già",
+  oldMeat: "Thịt từ con đã già",
   xpReward: "XP thưởng",
   xp: "XP",
   priceXu: "Giá (Xu)",

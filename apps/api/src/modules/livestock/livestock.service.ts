@@ -10,12 +10,15 @@ import {
   BarnConfig,
   BarnType,
   GameplayConfig,
+  LIVESTOCK_CONFIG,
+  LivestockConfig,
   LivestockConfigSet,
   QuestEvents,
   Species,
   barnConfig,
   barnOf,
   getTroughCapacity,
+  isOld,
   settleBarn,
 } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
@@ -200,14 +203,7 @@ export class LivestockService {
             { type: "animal", id: animal.id },
             ledgerKey,
           );
-          s.animals.push({
-            id: animal.id,
-            species,
-            cycleStartedAt: null,
-            pendingCycles: 0,
-            configVersion: null,
-            createdAt: animal.createdAt,
-          });
+          s.animals.push(animal);
           return s;
         });
       },
@@ -325,7 +321,7 @@ export class LivestockService {
     });
   }
 
-  // Nhận sản phẩm: trứng/sữa vào túi; heo xuất chuồng bán nguyên con (WHOLE) hoặc xẻ thịt (CUT)
+  // Nhận sản phẩm hoặc thu mẻ vật nuôi lấy thịt (WHOLE / CUT).
   public async collect(
     playerId: string,
     type: BarnType,
@@ -334,7 +330,6 @@ export class LivestockService {
     now = new Date(),
   ) {
     const inventory = await this.inventoryCfg();
-    const { data: all } = await this.config.get("livestock");
     return this.inTx(
       playerId,
       "barn-collect",
@@ -354,45 +349,43 @@ export class LivestockService {
             cycles = ready.reduce((sum, a) => sum + a.pendingCycles, 0);
             if (cycles === 0)
               throw new BadRequestException("Chưa có sản phẩm để nhận");
-            // Thưởng theo config hiện hành lúc nhận, tính riêng từng loài
-            for (const a of ready)
-              xpGained += a.pendingCycles * all[a.species]!.xpPerCycle;
-
-            const produce = ready.filter(
-              (a) => all[a.species]!.kind === "PRODUCE",
-            );
-            for (const species of new Set(produce.map((a) => a.species))) {
-              const p = all[species]!.product!;
-              const n = produce
-                .filter((a) => a.species === species)
-                .reduce((sum, a) => sum + a.pendingCycles, 0);
-              await addInventoryItem(
+            const grown: AnimalState[] = [];
+            const produce = new Map<LivestockConfig, number>();
+            for (const a of ready) {
+              const current = s.cfgs.current[a.species]!;
+              const previous =
+                a.configVersion == null
+                  ? undefined
+                  : s.cfgs.byVersion(a.configVersion)[a.species];
+              // Cá lấy sản phẩm trước migration vẫn trả đúng sản lượng/XP của lứa cũ.
+              const reward =
+                current.kind === "MEAT" && previous?.kind === "PRODUCE"
+                  ? previous
+                  : current;
+              if (reward.kind === "MEAT") {
+                grown.push(a);
+                xpGained += a.pendingCycles * reward.xpPerCycle;
+              } else {
+                produce.set(
+                  reward,
+                  (produce.get(reward) ?? 0) + a.pendingCycles,
+                );
+                a.pendingCycles = 0;
+              }
+            }
+            for (const [cfg, count] of produce) {
+              xpGained += await this.collectProduce(
                 tx,
                 playerId,
-                {
-                  code: p.code,
-                  name: p.name,
-                  type: "MATERIAL",
-                  sellPriceGold: p.sellXu,
-                },
-                n * p.quantity,
+                cfg,
+                count,
                 inventory,
               );
-              await this.quest?.track(
-                playerId,
-                QuestEvents.ANIMAL_COLLECT,
-                n * p.quantity,
-                p.code,
-                tx,
-              );
-              await recordCollection(tx, playerId, p.code, n * p.quantity);
             }
-            produce.forEach((a) => (a.pendingCycles = 0));
 
-            // Heo đã lớn rời chuồng
-            const grown = ready.filter((a) => all[a.species]!.kind === "MEAT");
+            // Chuồng vật nuôi lấy thịt chỉ có một loài (heo hoặc cá).
             if (!grown.length) return s;
-            const cfg = all[grown[0]!.species]!;
+            const cfg = s.cfgs.current[grown[0]!.species]!;
             await tx.animal.deleteMany({
               where: { id: { in: grown.map((a) => a.id) } },
             });
@@ -441,7 +434,12 @@ export class LivestockService {
           },
         );
 
-        const { player: leveled } = await grantXp(tx, playerId, xpGained, (await this.config.get("energy")).data.needs);
+        const { player: leveled } = await grantXp(
+          tx,
+          playerId,
+          xpGained,
+          (await this.config.get("energy")).data.needs,
+        );
         return {
           ...barnView,
           collectedCycles: cycles,
@@ -451,6 +449,150 @@ export class LivestockService {
         };
       },
     );
+  }
+
+  public async butcher(
+    playerId: string,
+    type: BarnType,
+    idempotencyKey: string,
+    now = new Date(),
+  ) {
+    const inventory = await this.inventoryCfg();
+    return this.inTx(
+      playerId,
+      "barn-butcher",
+      idempotencyKey,
+      async (tx, key) => {
+        const { home, player } = await this.getPlayerHome(tx, playerId);
+        const where = { playerId_key: { playerId, key } };
+        const receipt = await tx.livestockButcherReceipt.findUnique({ where });
+        // Biên nhận do transaction này tạo và vẫn tồn tại nếu cache Redis hết hạn.
+        if (receipt) return receipt.result as typeof result;
+        let collectedCycles = 0;
+        let xpGained = 0;
+        const barnView = await this.withBarn(
+          tx,
+          home.id,
+          type,
+          now,
+          async (s) => {
+            const old = s.animals.filter(
+              (animal) =>
+                !animal.cycleStartedAt &&
+                isOld(s.cfgs.current[animal.species]!, animal),
+            );
+            if (!old.length)
+              throw new BadRequestException("Chưa có con nào già");
+
+            for (const species of new Set(old.map((a) => a.species))) {
+              const animals = old.filter((a) => a.species === species);
+              const cfg = s.cfgs.current[species]!;
+              const meat = (cfg.oldMeat ?? LIVESTOCK_CONFIG[species].oldMeat)!;
+              const cycles = animals.reduce(
+                (sum, a) => sum + a.pendingCycles,
+                0,
+              );
+              collectedCycles += cycles;
+              xpGained += await this.collectProduce(
+                tx,
+                playerId,
+                cfg,
+                cycles,
+                inventory,
+              );
+
+              const quantity = animals.length * meat.quantity;
+              await addInventoryItem(
+                tx,
+                playerId,
+                {
+                  code: meat.code,
+                  name: meat.name,
+                  type: "MATERIAL",
+                  sellPriceGold: meat.sellXu,
+                },
+                quantity,
+                inventory,
+              );
+              await recordCollection(tx, playerId, meat.code, quantity);
+              await this.quest?.track(
+                playerId,
+                QuestEvents.ANIMAL_SELL,
+                animals.length,
+                species,
+                tx,
+              );
+            }
+
+            await tx.animal.deleteMany({
+              where: { id: { in: old.map((a) => a.id) } },
+            });
+            s.animals = s.animals.filter((a) => !old.includes(a));
+            return s;
+          },
+        );
+        const leveled =
+          xpGained > 0
+            ? (
+                await grantXp(
+                  tx,
+                  playerId,
+                  xpGained,
+                  (await this.config.get("energy")).data.needs,
+                )
+              ).player
+            : player;
+        const result = {
+          ...barnView,
+          animals: barnView.animals.map((a) => ({
+            ...a,
+            readyAt: a.readyAt?.toISOString() ?? null,
+            createdAt: a.createdAt?.toISOString(),
+          })),
+          collectedCycles,
+          xpGained,
+          goldEarned: 0,
+          newLevel: leveled.level,
+        } satisfies Prisma.InputJsonObject;
+        await tx.livestockButcherReceipt.create({
+          data: { playerId, key, result },
+        });
+        return result;
+      },
+    );
+  }
+
+  private async collectProduce(
+    tx: Tx,
+    playerId: string,
+    cfg: LivestockConfig,
+    cycles: number,
+    inventory: GameplayConfig["inventory"],
+  ): Promise<number> {
+    if (!cycles) return 0;
+    const product = cfg.product!;
+    const quantity = cycles * product.quantity;
+    await addInventoryItem(
+      tx,
+      playerId,
+      {
+        code: product.code,
+        name: product.name,
+        type: "MATERIAL",
+        sellPriceGold: product.sellXu,
+      },
+      quantity,
+      inventory,
+    );
+    await this.quest?.track(
+      playerId,
+      QuestEvents.ANIMAL_COLLECT,
+      quantity,
+      product.code,
+      tx,
+    );
+    await recordCollection(tx, playerId, product.code, quantity);
+    return cycles * cfg.xpPerCycle;
   }
 
   /**
@@ -474,11 +616,14 @@ export class LivestockService {
     });
 
     const cfgs = await this.configSet(animals);
+    const cfg = barnConfig(cfgs.current, type);
+    if (!cfg) throw new BadRequestException(`Chưa mở chuồng ${type}`);
     const before = settleBarn(cfgs, barn.feedPortions, animals, now);
     const s = await action({
       barn: { ...barn, feedPortions: before.feedPortions },
       animals: before.animals,
-      cfg: await this.barnCfg(type),
+      cfg,
+      cfgs,
     });
     const after = settleBarn(cfgs, s.barn.feedPortions, s.animals, now);
 
@@ -492,6 +637,7 @@ export class LivestockService {
         data: {
           cycleStartedAt: a.cycleStartedAt,
           pendingCycles: a.pendingCycles,
+          cyclesDone: a.cyclesDone,
           configVersion: a.configVersion,
         },
       });
@@ -527,6 +673,8 @@ export class LivestockService {
         id: a.id,
         species: a.species,
         pendingCycles: a.pendingCycles,
+        cyclesDone: a.cyclesDone,
+        old: !a.cycleStartedAt && isOld(cfgs.current[a.species]!, a),
         readyAt: a.cycleStartedAt
           ? new Date(a.cycleStartedAt.getTime() + durMs(a))
           : null,
@@ -577,4 +725,5 @@ interface BarnState {
   animals: AnimalState[];
   /** Config chủ chuồng đang PUBLISHED: máng, bậc, sức chứa. */
   cfg: BarnConfig;
+  cfgs: LivestockConfigSet;
 }

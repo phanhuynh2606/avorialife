@@ -32,6 +32,7 @@ export function LivestockConfigEditor({
   setSelectedAnimal,
 }: LivestockConfigEditorProps) {
   const { activeDomain, livestockMap, updateLivestockItem } = useAdminStore();
+  const { oldMeat } = animal;
   const [activeLivestockTab, setActiveLivestockTab] = useState<
     "animals" | "barns" | "feed"
   >("animals");
@@ -189,6 +190,59 @@ export function LivestockConfigEditor({
                     Kinh nghiệm khi chăm/thu
                   </span>
                 </div>
+                {animal.kind === "PRODUCE" && oldMeat && (
+                  <>
+                    <label className="space-y-1 text-xs">
+                      <span>Số lứa trước khi già</span>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={animal.lifespanCycles ?? ""}
+                        onChange={(e) =>
+                          updateLivestockItem(animal.type, {
+                            lifespanCycles: e.currentTarget.valueAsNumber || 0,
+                          })
+                        }
+                      />
+                    </label>
+                    {(
+                      [
+                        ["code", "Mã vật phẩm"],
+                        ["name", "Tên thịt"],
+                        ["quantity", "Số lượng thịt / con già"],
+                        ["sellXu", "Giá bán thịt / đơn vị (Xu)"],
+                      ] as const
+                    ).map(([field, label]) => {
+                      const numeric = typeof oldMeat[field] === "number";
+                      return (
+                        <label key={field} className="space-y-1 text-xs">
+                          <span>{label}</span>
+                          <Input
+                            type={numeric ? "number" : "text"}
+                            min={
+                              field === "quantity"
+                                ? 1
+                                : field === "sellXu"
+                                  ? 0
+                                  : undefined
+                            }
+                            value={oldMeat[field]}
+                            onChange={(e) =>
+                              updateLivestockItem(animal.type, {
+                                oldMeat: {
+                                  ...oldMeat,
+                                  [field]: numeric
+                                    ? e.currentTarget.valueAsNumber || 0
+                                    : e.currentTarget.value,
+                                },
+                              })
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </>
+                )}
               </div>
 
               <div className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-xs space-y-1.5">

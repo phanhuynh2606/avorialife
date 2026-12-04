@@ -72,6 +72,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.
 - Migration `20261201140000_marriage_coop_farm` thêm cột điểm trên `friendships`, hai lý do ledger và bảng hôn nhân. Apply migration trước khi khởi động API/realtime mới. Nếu cần rollback binary, giữ nguyên schema và các bản ghi để bản sửa tiếp theo có thể tiếp tục hoàn phí, phát thưởng và trả vật phẩm.
 - Migration `20261201160000_guild_coop_farming` thêm bảng HTX và một cột cooldown nullable trên `players`. Không cần backfill. Triển khai migration trước API/realtime. Khi quay lại binary cũ, giữ nguyên các bảng và giá trị enum để bảo toàn sổ cái, thư thưởng và dữ liệu HTX, rồi sửa bằng migration tiến nếu cần.
+- Migration `20261205140000_livestock_lifecycle` thêm số lứa đã hoàn thành và biên nhận làm thịt. Migration giữ version livestock của cá đang nuôi để nhận sản phẩm cũ và publish config mới cho lứa sau. Trình tự triển khai và phục hồi ghi trong [handoff vòng đời vật nuôi](../handoff/livestock-lifecycle-sim.md).
 
 ### `packages/shared` — lỗi dùng chung
 `DomainError`, `ValidationError`, `UnauthorizedError`, `NotFoundError`.

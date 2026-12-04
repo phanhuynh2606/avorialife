@@ -11,6 +11,7 @@ import { MinigameSchema } from "./minigame";
 import { MarriageConfigSchema } from "./marriage";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
+import { LIVESTOCK_CONFIG } from "./livestock";
 import { ShipperSchema } from "./shipper";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
 import {
@@ -287,6 +288,8 @@ const LivestockEntrySchema = z.object({
   feedPerCycle: pos,
   xpPerCycle: int,
   product: ItemSpecSchema.extend({ quantity: pos }).optional(),
+  lifespanCycles: pos.optional(),
+  oldMeat: ItemSpecSchema.extend({ quantity: pos }).optional(),
   meat: z
     .object({ wholeXu: int, cut: ItemSpecSchema.extend({ quantity: pos }) })
     .optional(),
@@ -310,6 +313,14 @@ const LivestockEntrySchema = z.object({
     )
     .min(1)
     .optional(),
+}).transform((cfg) => {
+  if (cfg.kind !== "PRODUCE") return cfg;
+  const defaults = LIVESTOCK_CONFIG[cfg.type];
+  return {
+    ...cfg,
+    lifespanCycles: cfg.lifespanCycles ?? defaults.lifespanCycles,
+    oldMeat: cfg.oldMeat ?? defaults.oldMeat,
+  };
 });
 
 // Mỗi loại chuồng phải đúng key và có sản phẩm tương ứng với kind
@@ -340,6 +351,12 @@ const LivestockSchema = z
           code: "custom",
           path: [key, "type"],
           message: "type phải trùng key",
+        });
+      if (cfg.kind === "PRODUCE" && !!cfg.lifespanCycles !== !!cfg.oldMeat)
+        ctx.addIssue({
+          code: "custom",
+          path: [key, "oldMeat"],
+          message: "Cần đủ số lứa và thịt nhận khi con vật già",
         });
       if (cfg.kind === "PRODUCE" && !cfg.product)
         ctx.addIssue({

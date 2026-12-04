@@ -119,4 +119,13 @@ export class LivestockController {
       requireIdempotencyKey(key),
     );
   }
+
+  @Post(ApiRoutes.LIVESTOCK.BUTCHER)
+  public async butcher(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(BarnRequestSchema)) body: BarnRequest,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.livestock.butcher(user.playerId, body.type, requireIdempotencyKey(key));
+  }
 }

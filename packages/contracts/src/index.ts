@@ -121,6 +121,7 @@ export const ApiRoutes = {
     FEED_BUY: "feed/buy",
     FILL: "fill",
     COLLECT: "collect",
+    BUTCHER: "butcher",
   },
   HOME: {
     BASE: "v1/home",

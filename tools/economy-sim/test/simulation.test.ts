@@ -13,12 +13,22 @@ import {
   SIM_DAYS,
 } from "../src/scenario";
 import { renderReport } from "../src/report";
+import { renderLivestockLifecycle } from "../src/livestock-lifecycle";
 import { simulate } from "../src/simulation";
 
 const sum = (values: Record<string, number>) =>
   Object.values(values).reduce((total, amount) => total + amount, 0);
 
 describe("Economy Simulation v3", () => {
+  it("tính lãi vòng đời và trần mẻ khi quay lại mỗi 8 giờ", () => {
+    const report = renderLivestockLifecycle();
+    expect(report).toContain(
+      "| Gà | 7 | 4 | Sản phẩm + thịt già | 27,5 | 660 | 2,29 | 55 |",
+    );
+    expect(report).toContain(
+      "| Cá Đồng (đề xuất) | 17 | 4 | Bán nguyên | 57,5 | 1.380 | 14,38 | 345 |",
+    );
+  });
   it("tái lập cùng seed và đổi kết quả khi đổi seed", () => {
     const normal = PROFILES[1]!;
     const first = simulate(normal, { seed: "p1-a" });

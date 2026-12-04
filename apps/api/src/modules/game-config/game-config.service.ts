@@ -11,6 +11,7 @@ import {
   ConfigReader,
   DEFAULT_GAMEPLAY_CONFIG,
   GameplayConfig,
+  LIVESTOCK_CONFIG,
   VersionedConfig,
   findShopIdClashes,
   findQuestProblems,
@@ -198,6 +199,11 @@ export class GameConfigService implements ConfigReader, OnModuleInit {
       throw new BadRequestException(
         `Không được gỡ loài đã mở: ${dropped.join(", ")}`,
       );
+    // Đổi kind cần migration cho lứa đang chạy/chờ nhận, như khi chuyển ao cá sang nuôi theo mẻ.
+    for (const animal of Object.values(next)) {
+      if (animal && animal.kind !== LIVESTOCK_CONFIG[animal.type].kind)
+        throw new BadRequestException(`Không được đổi hình thức nuôi của ${animal.name}`);
+    }
   }
 
   /** Kiểm tra bản nháp như lúc publish (schema + luật chéo domain) mà không ghi gì; lỗi → 400. */

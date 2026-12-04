@@ -1,11 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
+  DEFAULT_GAMEPLAY_CONFIG,
   LIVESTOCK_CONFIG,
   LivestockConfigSet,
   barnConfig,
   getTroughCapacity,
+  isOld,
   parseConfigPayload,
   settleBarn,
+  findUnknownIngredients,
 } from "../src/index";
 
 // Chỉ có 1 version: chu kỳ nào cũng dùng số mặc định
@@ -24,7 +28,9 @@ describe("settleBarn", () => {
       8,
     );
     expect(getTroughCapacity(barnConfig(LIVESTOCK_CONFIG, "PIG")!, 1)).toBe(16);
-    expect(getTroughCapacity(barnConfig(LIVESTOCK_CONFIG, "FISH")!, 1)).toBe(8);
+    expect(getTroughCapacity(barnConfig(LIVESTOCK_CONFIG, "FISH")!, 1)).toBe(
+      16,
+    );
   });
 
   it("starts idle animals when feed is available", () => {
@@ -37,6 +43,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: null,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -56,6 +63,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -76,6 +84,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -95,6 +104,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: at(5),
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
         {
@@ -102,6 +112,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -123,6 +134,7 @@ describe("settleBarn", () => {
           species: "PIG",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -149,6 +161,7 @@ describe("settleBarn", () => {
       species: "CHICKEN",
       cycleStartedAt: t0,
       pendingCycles: 0,
+      cyclesDone: 0,
       configVersion: 1,
     };
     // Phút 15: chu kỳ cũ (20 phút) chưa xong dù v2 chỉ cần 10 phút
@@ -171,6 +184,7 @@ describe("settleBarn", () => {
           species: "CHICKEN",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
         {
@@ -178,6 +192,7 @@ describe("settleBarn", () => {
           species: "DUCK",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
@@ -191,7 +206,7 @@ describe("settleBarn", () => {
     expect(r.feedPortions).toBe(0);
   });
 
-  it("ao cá offline: tích tối đa 2 mẻ 60 phút rồi dừng", () => {
+  it("ao cá offline chỉ xong một mẻ rồi dừng", () => {
     const r = settleBarn(
       v1(),
       8,
@@ -201,16 +216,66 @@ describe("settleBarn", () => {
           species: "FISH",
           cycleStartedAt: t0,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: 1,
         },
       ],
       at(600),
     );
     expect(r.animals[0]).toMatchObject({
-      pendingCycles: 2,
+      pendingCycles: 1,
+      cyclesDone: 1,
       cycleStartedAt: null,
     });
-    expect(r.feedPortions).toBe(7);
+    expect(r.feedPortions).toBe(8);
+  });
+
+  it("đếm lứa cuối và giữ nguyên cám sau khi nhận sản phẩm của con già", () => {
+    const cfg = LIVESTOCK_CONFIG.CHICKEN;
+    const barn = settleBarn(
+      v1(),
+      5,
+      [
+        {
+          id: "ga",
+          species: "CHICKEN",
+          cycleStartedAt: t0,
+          pendingCycles: 0,
+          cyclesDone: cfg.lifespanCycles! - 1,
+          configVersion: 1,
+        },
+      ],
+      at(600),
+    );
+    const [animal] = barn.animals;
+    expect(animal).toMatchObject({
+      cyclesDone: cfg.lifespanCycles,
+      pendingCycles: 1,
+      cycleStartedAt: null,
+    });
+    expect(isOld(cfg, animal!)).toBe(true);
+    expect(barn.feedPortions).toBe(5);
+    expect(
+      settleBarn(v1(), 5, [{ ...animal!, pendingCycles: 0 }], at(620)),
+    ).toMatchObject({
+      feedPortions: 5,
+      animals: [{ cyclesDone: cfg.lifespanCycles, cycleStartedAt: null }],
+    });
+  });
+
+  it("điền vòng đời cho config đã lưu và giữ giá trị Admin đã nhập", () => {
+    const { lifespanCycles, oldMeat, ...legacy } = LIVESTOCK_CONFIG.CHICKEN;
+    const all = { ...LIVESTOCK_CONFIG, CHICKEN: legacy };
+    expect(parseConfigPayload("livestock", all).CHICKEN).toMatchObject({
+      lifespanCycles,
+      oldMeat,
+    });
+    expect(
+      parseConfigPayload("livestock", {
+        ...all,
+        CHICKEN: { ...legacy, lifespanCycles: 2 },
+      }).CHICKEN.lifespanCycles,
+    ).toBe(2);
   });
 
   it("schema: bản cũ chưa có vịt/cá vẫn đọc được; vịt phải ở chuồng có chủ", () => {
@@ -223,10 +288,37 @@ describe("settleBarn", () => {
         FISH: undefined,
       }),
     ).toThrow(/chủ chuồng/);
-    // Ao cá 3 bậc, máng 8 · 12 · 16 phần (trang 27 mục 3.5)
+    // Ao cá ăn 2 phần/lứa, máng chứa đủ 2 lứa cho mọi slot.
     const pond = barnConfig(LIVESTOCK_CONFIG, "FISH")!;
     expect([1, 2, 3].map((t) => getTroughCapacity(pond, t))).toEqual([
-      8, 12, 16,
+      16, 24, 32,
     ]);
+  });
+
+  it("snapshot Published trong migration khớp config và nguyên liệu món mới", () => {
+    const migration = readFileSync(
+      new URL(
+        "../../database/prisma/migrations/20261205140000_livestock_lifecycle/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const lifespan = JSON.parse(migration.split("$lifespan$")[1]!);
+    const recipes = JSON.parse(migration.split("$recipes$")[1]!);
+    const livestock = parseConfigPayload("livestock", {
+      ...LIVESTOCK_CONFIG,
+      CHICKEN: { ...LIVESTOCK_CONFIG.CHICKEN, ...lifespan.CHICKEN },
+      DUCK: { ...LIVESTOCK_CONFIG.DUCK, ...lifespan.DUCK },
+      COW: { ...LIVESTOCK_CONFIG.COW, ...lifespan.COW },
+    });
+    expect(livestock).toEqual(LIVESTOCK_CONFIG);
+    const cooking = parseConfigPayload("cooking", {
+      ...DEFAULT_GAMEPLAY_CONFIG.cooking,
+      recipes: { ...DEFAULT_GAMEPLAY_CONFIG.cooking.recipes, ...recipes },
+    });
+    expect(cooking).toEqual(DEFAULT_GAMEPLAY_CONFIG.cooking);
+    expect(
+      findUnknownIngredients(cooking, DEFAULT_GAMEPLAY_CONFIG.crops, livestock),
+    ).toEqual([]);
   });
 });

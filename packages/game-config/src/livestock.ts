@@ -32,8 +32,12 @@ export interface LivestockConfig {
   feedPerCycle: number;
   xpPerCycle: number;
   product?: ItemSpec & { quantity: number };
-  /** Heo: bán nguyên con hoặc xẻ thịt. */
+  /** Heo, cá: bán nguyên con/cả mẻ hoặc xẻ thịt. */
   meat?: { wholeXu: number; cut: ItemSpec & { quantity: number } };
+  /** PRODUCE: đủ số lứa này thì già, ngừng cho sản phẩm, chỉ còn Làm thịt (PO chốt 05/12/2026: mọi loài có vòng đời). */
+  lifespanCycles?: number;
+  /** PRODUCE: thịt nhận khi Làm thịt con đã già (~90% giá giống). */
+  oldMeat?: ItemSpec & { quantity: number };
   feed?: FeedSpec;
   tiers?: BarnTier[];
 }
@@ -74,6 +78,8 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
     feedPerCycle: 1,
     xpPerCycle: 15,
     product: { code: "prod_egg", name: "Trứng Gà", sellXu: 15, quantity: 1 },
+    lifespanCycles: 6,
+    oldMeat: { code: "meat_chicken", name: "Thịt Gà", sellXu: 45, quantity: 1 },
     feed: {
       code: "feed_chicken",
       name: "Cám Gà",
@@ -103,6 +109,8 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
       sellXu: 18,
       quantity: 1,
     },
+    lifespanCycles: 6,
+    oldMeat: { code: "meat_duck", name: "Thịt Vịt", sellXu: 55, quantity: 1 },
   },
   COW: {
     type: "COW",
@@ -114,6 +122,8 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
     feedPerCycle: 1,
     xpPerCycle: 35,
     product: { code: "prod_milk", name: "Sữa Tươi", sellXu: 35, quantity: 1 },
+    lifespanCycles: 8,
+    oldMeat: { code: "meat_beef", name: "Thịt Bò", sellXu: 60, quantity: 3 },
     feed: {
       code: "feed_cow",
       name: "Cỏ Khô",
@@ -153,17 +163,20 @@ export const LIVESTOCK_CONFIG: Record<Species, LivestockConfig> = {
       { tier: 3, capacity: 8, unlockLevel: 20, costXu: 3500 },
     ],
   },
-  // Ao cá Lv 17 (trang 27 mục 3.1, H). Bậc 2–3: hoàn vốn ~40 giờ như chuồng bò
+  // Ao cá Lv 17 (trang 27 mục 3.1, H): nuôi theo mẻ như heo; số theo mô phỏng docs/handoff/livestock-lifecycle-sim.md (PO chốt 05/12/2026)
   FISH: {
     type: "FISH",
     name: "Cá Đồng",
     unlockLevel: 17,
     animalCostXu: 80,
-    kind: "PRODUCE",
-    cycleMinutes: 60,
-    feedPerCycle: 1,
-    xpPerCycle: 50,
-    product: { code: "prod_fish", name: "Cá Tươi", sellXu: 60, quantity: 1 },
+    kind: "MEAT",
+    cycleMinutes: 120,
+    feedPerCycle: 2,
+    xpPerCycle: 90,
+    meat: {
+      wholeXu: 215,
+      cut: { code: "prod_fish", name: "Cá Tươi", sellXu: 60, quantity: 4 },
+    },
     feed: {
       code: "feed_fish",
       name: "Thính Cá",
@@ -185,7 +198,7 @@ export function getTroughCapacity(cfg: BarnConfig, tier: number): number {
   return capacity * 2 * cfg.feedPerCycle;
 }
 
-/** Số chu kỳ chưa nhận tối đa: vật nuôi lấy sản phẩm tích 2 (offline), heo chỉ 1 lứa. */
+/** Số chu kỳ chưa nhận tối đa: loài lấy sản phẩm tích 2 (offline), loài lấy thịt chỉ 1 lứa. */
 export function getMaxPendingCycles(cfg: LivestockConfig): number {
   return cfg.kind === "PRODUCE" ? 2 : 1;
 }
@@ -195,9 +208,15 @@ export interface AnimalState {
   species: Species;
   cycleStartedAt: Date | null;
   pendingCycles: number;
-  /** Version config livestock của chu kỳ đang chạy; null = bản ghi cũ trước khi có version. */
+  cyclesDone: number;
+  /** Version của chu kỳ đang chạy hoặc chạy gần nhất nếu đang chờ nhận. */
   configVersion: number | null;
   createdAt?: Date;
+}
+
+export function isOld(cfg: LivestockConfig, animal: Pick<AnimalState, "cyclesDone">): boolean {
+  const lifespan = cfg.lifespanCycles ?? LIVESTOCK_CONFIG[cfg.type].lifespanCycles;
+  return cfg.kind === "PRODUCE" && lifespan !== undefined && animal.cyclesDone >= lifespan;
 }
 
 /** Config hiện hành (cho chu kỳ mới) và config theo version (cho chu kỳ đang chạy), mọi loài. */
@@ -231,6 +250,7 @@ export function settleBarn(
       1000;
   let portions = feedPortions;
   const canEat = (a: AnimalState) =>
+    !isOld(cur(a), a) &&
     a.pendingCycles < getMaxPendingCycles(cur(a)) &&
     portions >= cur(a).feedPerCycle;
 
@@ -243,6 +263,7 @@ export function settleBarn(
     if (!next) break;
     const end = new Date(endOf(next));
     next.pendingCycles += 1;
+    next.cyclesDone += 1;
     if (canEat(next)) {
       portions -= cur(next).feedPerCycle;
       next.cycleStartedAt = end;

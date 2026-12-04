@@ -245,7 +245,7 @@ export class RetentionService {
       livestock: [
         ...new Set(
           Object.values(livestock).flatMap((l) =>
-            [l.product?.code, l.meat?.cut.code].filter((x): x is string => !!x),
+            [l.product?.code, l.meat?.cut.code, l.oldMeat?.code].filter((x): x is string => !!x),
           ),
         ),
       ],

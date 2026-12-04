@@ -908,6 +908,7 @@ export function findQuestProblems(
         unlockLevel: number;
         product?: { code: string };
         meat?: { cut: { code: string } };
+        oldMeat?: { code: string };
       }
     | undefined
   >,
@@ -924,6 +925,7 @@ export function findQuestProblems(
     unlock.set(key, l.unlockLevel);
     if (l.product) unlock.set(l.product.code, l.unlockLevel);
     if (l.meat) unlock.set(l.meat.cut.code, l.unlockLevel);
+    if (l.oldMeat) unlock.set(l.oldMeat.code, l.unlockLevel);
   }
   for (const [key, r] of Object.entries(cooking.recipes))
     unlock.set(key, r.unlockLevel);

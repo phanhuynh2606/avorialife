@@ -101,6 +101,12 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
             duration(animal.cycleMinutes * 60),
             animal.feedPerCycle,
             animal.xpPerCycle,
+            animal.kind === "MEAT" ? 1 : (animal.lifespanCycles ?? "—"),
+            animal.meat
+              ? `${animal.meat.wholeXu} Xu hoặc ${animal.meat.cut.quantity} × ${animal.meat.cut.name}`
+              : animal.oldMeat
+                ? `${animal.oldMeat.quantity} × ${animal.oldMeat.name}`
+                : "—",
           ],
         ]
       : [],
@@ -135,6 +141,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         "Chu kỳ",
         "Phần ăn mỗi chu kỳ",
         "XP mỗi chu kỳ",
+        "Số lứa",
+        "Thu cuối vòng đời",
       ],
       rows: animalRows,
     },

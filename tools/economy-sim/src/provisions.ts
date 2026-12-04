@@ -42,12 +42,15 @@ for (const tree of CONFIG.trees.trees)
     tradeable: tree.tradeable,
   });
 for (const animal of Object.values(CONFIG.livestock)) {
-  if (animal?.product)
-    saleItems.set(animal.product.code, {
-      price: animal.product.sellXu,
+  if (!animal) continue;
+  for (const item of [animal.product, animal.oldMeat, animal.meat?.cut]) {
+    if (!item) continue;
+    saleItems.set(item.code, {
+      price: item.sellXu,
       source: animal.name,
       tradeable: true,
     });
+  }
 }
 for (const recipe of RECIPES)
   saleItems.set(recipe.code, {

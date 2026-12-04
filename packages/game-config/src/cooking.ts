@@ -90,6 +90,59 @@ export const COOKING_CONFIG = {
       sellXu: 160,
       xp: 110,
     },
+    // Món thịt (vòng đời vật nuôi 05/12/2026): thịt làm từ con già/xuất chuồng; giá món ≥ 1,25 lần nguyên liệu bán thô
+    dish_ga_luoc: {
+      code: "dish_ga_luoc",
+      name: "Gà Luộc Lá Chanh",
+      unlockLevel: 15,
+      ingredients: [
+        { codes: ["meat_chicken"], quantity: 1 },
+        { codes: ["crop_onion"], quantity: 1 },
+      ],
+      cookSeconds: 180,
+      energy: 20,
+      sellXu: 80,
+      xp: 45,
+    },
+    dish_vit_om: {
+      code: "dish_vit_om",
+      name: "Vịt Om Cà Rốt",
+      unlockLevel: 16,
+      ingredients: [
+        { codes: ["meat_duck"], quantity: 1 },
+        { codes: ["crop_carrot"], quantity: 2 },
+      ],
+      cookSeconds: 210,
+      energy: 22,
+      sellXu: 95,
+      xp: 55,
+    },
+    dish_bo_xao: {
+      code: "dish_bo_xao",
+      name: "Bò Xào Cà Chua",
+      unlockLevel: 17,
+      ingredients: [
+        { codes: ["meat_beef"], quantity: 1 },
+        { codes: ["crop_tomato"], quantity: 1 },
+      ],
+      cookSeconds: 180,
+      energy: 22,
+      sellXu: 100,
+      xp: 60,
+    },
+    dish_thit_kho: {
+      code: "dish_thit_kho",
+      name: "Thịt Kho Trứng",
+      unlockLevel: 18,
+      ingredients: [
+        { codes: ["meat_pork"], quantity: 1 },
+        { codes: EGG, quantity: 1 },
+      ],
+      cookSeconds: 240,
+      energy: 26,
+      sellXu: 125,
+      xp: 80,
+    },
   },
 };
 
@@ -101,14 +154,14 @@ export function findUnknownIngredients(
   crops: Record<string, { productCode: string }>,
   livestock: Record<
     string,
-    { product?: { code: string }; meat?: { cut: { code: string } } } | undefined
+    { product?: { code: string }; meat?: { cut: { code: string } }; oldMeat?: { code: string } } | undefined
   >,
 ): string[] {
   const known = new Set([
     ...COMMON_FISH_CODES,
     ...Object.values(crops).map((c) => c.productCode),
     ...Object.values(livestock).flatMap((l) =>
-      [l?.product?.code, l?.meat?.cut.code].filter((c): c is string => !!c),
+      [l?.product?.code, l?.meat?.cut.code, l?.oldMeat?.code].filter((c): c is string => !!c),
     ),
   ]);
   const used = Object.values(cooking.recipes).flatMap((r) =>

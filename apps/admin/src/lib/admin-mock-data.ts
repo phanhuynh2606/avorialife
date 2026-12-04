@@ -171,6 +171,8 @@ export interface LivestockConfigItem {
   feedPerCycle: number;
   xpPerCycle: number;
   product?: { code: string; name: string; sellXu: number; quantity: number };
+  lifespanCycles?: number;
+  oldMeat?: LivestockConfigItem["product"];
   meat?: {
     wholeXu: number;
     cut: { code: string; name: string; sellXu: number; quantity: number };

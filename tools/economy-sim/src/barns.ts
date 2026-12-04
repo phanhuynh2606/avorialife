@@ -2,6 +2,7 @@ import {
   QuestEvents,
   barnOf,
   getTroughCapacity,
+  isOld,
   settleBarn,
   type AnimalState,
   type BarnConfig,
@@ -43,15 +44,14 @@ export class Barns {
       barn.animals = settled.animals.filter((animal) => {
         const config = CONFIG.livestock[animal.species]!;
         const cycles = animal.pendingCycles;
-        if (!cycles) return true;
         animal.pendingCycles = 0;
-        sim.gainXp(cycles * config.xpPerCycle, config.name);
-        if (config.meat) {
+        if (cycles) sim.gainXp(cycles * config.xpPerCycle, config.name);
+        if (cycles && config.meat) {
           sim.earn(config.name, config.meat.wholeXu);
           sim.story.record(QuestEvents.ANIMAL_SELL, 1, config.type);
           return false;
         }
-        if (config.product) {
+        if (cycles && config.product) {
           const quantity = cycles * config.product.quantity;
           sim.provisions.stock(config.product.code, quantity);
           sim.story.record(
@@ -59,6 +59,11 @@ export class Barns {
             quantity,
             config.product.code,
           );
+        }
+        if (config.oldMeat && isOld(config, animal)) {
+          sim.provisions.stock(config.oldMeat.code, config.oldMeat.quantity);
+          sim.story.record(QuestEvents.ANIMAL_SELL, 1, config.type);
+          return false;
         }
         return true;
       });
@@ -138,6 +143,7 @@ export class Barns {
           species: animal.type,
           cycleStartedAt: null,
           pendingCycles: 0,
+          cyclesDone: 0,
           configVersion: null,
         });
         return true;
