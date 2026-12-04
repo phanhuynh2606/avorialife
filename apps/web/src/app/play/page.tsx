@@ -548,7 +548,7 @@ export default function PlayPage() {
                 onOpen={() => { closeModals(); reopenTutorial(); }}
               />
             ) : story && !activeTutorial && !visiting ? (
-              <StoryPin story={story} onOpen={() => { closeModals(); setStoryOpen(true); }} />
+              <StoryPin story={story} level={profile.level} onOpen={() => { closeModals(); setStoryOpen(true); }} />
             ) : null
           }
           chat={{

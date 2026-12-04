@@ -83,7 +83,7 @@ describe("Cốt truyện & kiểm tra publish", () => {
         {
           ...quest.story[1]!,
           objectives: [
-            { event: "cook", target: 1, filter: "dish_grilled_corn" },
+            { event: "cook", target: 1, filter: "dish_egg_milk_bread" },
           ],
         },
       ],
@@ -95,7 +95,7 @@ describe("Cốt truyện & kiểm tra publish", () => {
       COOKING_CONFIG,
     );
     expect(problems).toHaveLength(2);
-    expect(problems[1]).toMatch(/mở ở Lv 15/);
+    expect(problems[1]).toMatch(/mở ở Lv 18/);
   });
 
   it("bản config cũ (chưa có story, pool không có minLevel) vẫn parse được", () => {

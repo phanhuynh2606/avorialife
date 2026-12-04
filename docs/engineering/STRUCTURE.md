@@ -163,7 +163,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `src/app/analytics/` và `src/components/analytics/` hiển thị 5 KPI cho vận hành game.
 
 ### Khác
-- `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16.
+- `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/early-game/sim.md`.
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
 - `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.

@@ -162,8 +162,12 @@ export class Provisions {
       ) {
         const listed = Math.min(sold, CONFIG.market.maxQuantity);
         const total = Math.ceil(listed * item.price * CONFIG.market.floorRatio);
-        sim.earn("Chợ Trời (P2P)", total);
-        sim.pay("Phí Chợ Trời", Math.ceil(total * CONFIG.market.feeRatio));
+        const fee = Math.ceil(total * CONFIG.market.feeRatio);
+        if (sim.earlyGame) sim.earn(item.source, total - fee);
+        else {
+          sim.earn("Chợ Trời (P2P)", total);
+          sim.pay("Phí Chợ Trời", fee);
+        }
         this.stock(code, -listed);
         sim.story.record("market_list", 1, code);
         this.marketDay = true;
@@ -187,7 +191,7 @@ export class Provisions {
   startCooking(sim: Simulation) {
     if (
       !sim.houseReadyForKitchen() ||
-      this.kitchen.length >= CONFIG.cooking.stoves
+      this.kitchen.length >= sim.stoveCapacity
     )
       return false;
     const need = this.demand(sim);
@@ -204,7 +208,7 @@ export class Provisions {
       ).length;
       if (
         this.count(recipe.code) + pending >=
-        Math.max(1, need[recipe.code] ?? 0)
+        Math.max(sim.earlyGame ? 2 : 1, need[recipe.code] ?? 0)
       )
         continue;
       const ingredients: Record<string, number> = {};

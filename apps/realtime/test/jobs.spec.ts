@@ -86,7 +86,7 @@ describe("Làm thêm ngoài phố", () => {
         today: { shifts: 1, xu: J.stall.xuMin, tickets: J.ticketPerShift },
       });
     const handlers = registerJobHandlers(socket, {
-      store: { level: async () => J.unlockLevel, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay },
+      store: { level: async () => J.stall.unlockLevel, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay },
       fail,
     });
     const act = (ingredient: string) => raw.emit(RealtimeEvents.JOB_ACT, { ingredient });
@@ -121,6 +121,38 @@ describe("Làm thêm ngoài phố", () => {
       expect(pay).toHaveBeenCalledTimes(2);
       expect(pay.mock.calls[1]?.[3]).toBe(pay.mock.calls[0]?.[3]);
       expect(states.at(-1)).toMatchObject({ session: null, finished: { reason: "done", xu: J.stall.xuMin } });
+    } finally {
+      handlers.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("cấp 3 mở Dọn rác và giữ Phát báo, Phụ quán ở cấp 10", async () => {
+    vi.useFakeTimers();
+    const area = POIS.find((poi) => poi.code === J.cleanup.areas[0])!;
+    const raw = Object.assign(new EventEmitter(), { data: { playerId: "p", pos: area.at, zoneId: area.zoneId } });
+    const socket = raw as unknown as Parameters<typeof registerJobHandlers>[0];
+    const states: JobStateEvent[] = [];
+    raw.on(RealtimeEvents.JOB_STATE, (state) => states.push(state));
+    const fail = vi.fn();
+    let level = 2;
+    const handlers = registerJobHandlers(socket, {
+      store: { level: async () => level, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay: vi.fn() },
+      fail,
+    });
+    try {
+      raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: area.code });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fail).toHaveBeenLastCalledWith(socket, "LEVEL_LOCKED", "Dọn rác mở ở Cấp 3");
+      level = 3;
+      for (const job of ["paper", "stall"] as const) {
+        raw.emit(RealtimeEvents.JOB_START, { job });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fail).toHaveBeenLastCalledWith(socket, "LEVEL_LOCKED", `${J[job].name} mở ở Cấp 10`);
+      }
+      raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: area.code });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(states.at(-1)?.session?.job).toBe("cleanup");
     } finally {
       handlers.dispose();
       vi.useRealTimers();

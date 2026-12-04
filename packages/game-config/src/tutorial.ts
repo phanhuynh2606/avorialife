@@ -1,3 +1,9 @@
+import { COOKING_CONFIG } from "./cooking";
+import { FISHING_CONFIG } from "./fishing";
+import { JOBS_CONFIG } from "./jobs";
+import { ORDERS_CONFIG } from "./orders";
+import { SHIPPER_CONFIG, shipperUnlockLevel } from "./shipper";
+
 // Kịch bản FTUE theo Notion 28.2 §3; mỗi phần tử là một lượt thoại tối đa hai câu.
 export const TUTORIAL_DIALOG = {
   letter: ["Con à, ông nội để lại cho con căn nhà với mảnh vườn. Cây khế vẫn còn đó.", "Về đi con. — Bà Tư"],
@@ -32,3 +38,18 @@ export const CITY_INTRO_DIALOG = [
   "Bấm phím M (hoặc Bản đồ góc phải) để tìm đường tới Tiệm Cô Mai ăn hồi sức, Quán Trà Đá Bà Tư nghỉ chân hay Khu Trò Chơi.",
   "Khi nào muốn về lại nông trại, con đi qua Cổng Xóm hoặc bấm nút Về vườn trên bản đồ nhé!",
 ] as const;
+
+// Gợi ý việc làm khi chờ cây/cốt truyện chưa mở (đầu game 05/12/2026): mốc lấy từ config mặc định, chỉ để nhắc
+export const IDLE_TIPS: { level: number; text: string }[] = [
+  { level: COOKING_CONFIG.unlockLevel, text: "Nấu món ở bếp củi cạnh nhà: ăn hồi sức, bán được giá hơn đồ sống" },
+  { level: ORDERS_CONFIG.unlockLevel, text: "Mở Bảng đơn hàng giao nông sản lấy Xu và kinh nghiệm" },
+  { level: JOBS_CONFIG.unlockLevel, text: "Ra phố làm thêm một ca (bấm M mở Bản đồ)" },
+  { level: FISHING_CONFIG.unlockLevel, text: "Ra chòi câu câu vài con cá trong lúc chờ cây" },
+  { level: shipperUnlockLevel(SHIPPER_CONFIG, "BIKE"), text: "Đạp xe giao đơn Shipper ngoài phố" },
+];
+
+/** Gợi ý xoay vòng mỗi phút trong các việc đã mở ở cấp hiện tại. */
+export function idleTip(level: number, now = Date.now()): string | undefined {
+  const open = IDLE_TIPS.filter((t) => t.level <= level);
+  return open[Math.floor(now / 60_000) % open.length]?.text;
+}

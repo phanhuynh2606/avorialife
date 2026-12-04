@@ -14,7 +14,8 @@ export interface FishDef {
 export const FISHING_CONFIG = {
   poi: "khu_cau_ca" as const,
   eastPoi: "choi_cau_bo_dong" as const,
-  unlockLevel: 17,
+  unlockLevel: 4,
+  rareUnlockLevel: 17,
   energyCost: 2,
   bait: { code: "bait_worm", name: "Mồi Giun", packSize: 10, packPriceXu: 20 },
   biteMinMs: 4_000,
@@ -61,13 +62,17 @@ export interface CastResult {
 }
 
 /** Kết quả 1 lần quăng câu: giờ cắn + cá (theo giờ VN lúc quăng). */
-export function rollCast(castId: string, hourVN: number, cfg: Pick<FishingConfig, "biteMinMs" | "biteMaxMs" | "junkChance" | "common" | "rare" | "rareDefault" | "rareXp">): CastResult {
+export function rollCast(castId: string, hourVN: number, cfg: FishingConfig, level: number): CastResult {
   const r = rng(castId);
   const biteMs = Math.round(cfg.biteMinMs + r() * (cfg.biteMaxMs - cfg.biteMinMs));
   let roll = r();
   const weigh = (kg: readonly number[]) => Math.round((kg[0]! + r() * (kg[1]! - kg[0]!)) * 100) / 100;
   if (roll < cfg.junkChance) return { biteMs, fish: null };
   roll -= cfg.junkChance;
+  if (level < cfg.rareUnlockLevel) {
+    // Giữ xác suất rác và chia phần cá hiếm cho cá thường theo tỷ lệ cũ.
+    roll *= cfg.common.reduce((total, fish) => total + fish.chance, 0) / (1 - cfg.junkChance);
+  }
   for (const f of cfg.common) {
     if (roll < f.chance) return { biteMs, fish: { ...f, kg: f.kg as [number, number], rare: false, weightKg: weigh(f.kg) } };
     roll -= f.chance;

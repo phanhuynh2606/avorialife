@@ -7,10 +7,12 @@ import {
   parseConfigPayload,
   POIS,
   SHIPPER_CONFIG,
+  SHIPPER_CLASS,
   SHIPPER_KIND,
   ShipperSchema,
   pickShipperRoutes,
   shipperVehicleAllowed,
+  shipperUnlockLevel,
   VEHICLES,
 } from "../src";
 
@@ -21,11 +23,30 @@ describe("config Shipper", () => {
       parseConfigPayload("shipper", DEFAULT_GAMEPLAY_CONFIG.shipper),
     ).toEqual(SHIPPER_CONFIG);
     expect(SHIPPER_CONFIG).toMatchObject({
-      unlockLevel: 18,
+      unlockLevel: 5,
+      advancedUnlockLevel: 18,
       vipReputation: 100,
       registrationFeeXu: 300,
       cancelCooldownSeconds: 300,
     });
+  });
+
+  it("hạng Đạp mở cấp 5 và chỉ sinh tuyến giao hàng ngắn", () => {
+    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.BIKE)).toBe(5);
+    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.MOTO)).toBe(18);
+    expect(shipperUnlockLevel(SHIPPER_CONFIG, SHIPPER_CLASS.CAR)).toBe(18);
+    let seed = 17;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    expect(pickShipperRoutes(SHIPPER_CONFIG, 4, SHIPPER_CLASS.BIKE, 2, random)).toEqual([]);
+    expect(pickShipperRoutes(SHIPPER_CONFIG, 17, SHIPPER_CLASS.MOTO, 2, random)).toEqual([]);
+    const routes = pickShipperRoutes(SHIPPER_CONFIG, 5, SHIPPER_CLASS.BIKE, 2, random);
+    expect(routes.some(({ kind }) => kind === SHIPPER_KIND.AGRI)).toBe(true);
+    const { min, max } = SHIPPER_CONFIG.bikeOrders.routeMeters;
+    for (const { kind, meters } of routes) {
+      expect(kind).not.toBe(SHIPPER_KIND.PASSENGER);
+      expect(meters).toBeGreaterThanOrEqual(min);
+      expect(meters).toBeLessThanOrEqual(max);
+    }
   });
 
   it("cước giảm dần theo thứ tự đơn trong ngày và hạng xe theo loại xe", () => {
@@ -52,7 +73,7 @@ describe("config Shipper", () => {
   it("sinh tuyến từ POI đã mở, đúng loại điểm đón và trong khoảng độ dài", () => {
     let seed = 7;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const routes = pickShipperRoutes(SHIPPER_CONFIG, 18, 2, random);
+    const routes = pickShipperRoutes(SHIPPER_CONFIG, 18, SHIPPER_CLASS.MOTO, 2, random);
     const open = new Set(POIS.filter((p) => p.minLevel <= 18).map((p) => p.code));
     for (const kind of Object.values(SHIPPER_KIND))
       expect(routes.filter((r) => r.kind === kind).length, kind).toBeGreaterThan(0);

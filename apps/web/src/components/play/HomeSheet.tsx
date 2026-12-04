@@ -16,7 +16,7 @@ type House = {
 };
 type Tree = { code: string; name: string; source: string; unlockLevel: number; saplingXu?: number; owned: boolean; ripe: boolean; readyAt: string | null };
 
-const UNLOCK_LABEL: Record<string, string> = { chest: "Nhà kho", kitchen: "Bếp nấu" };
+const UNLOCK_LABEL: Record<string, string> = { chest: "Nhà kho", kitchen: "Lò nấu thứ hai" };
 const HOUSE_IMG = (lv: number) => `/icons/home/house_${lv}.webp`;
 const TREE_IMG: Record<string, string> = { tree_apple: "/icons/home/tree_apple.webp", tree_orange: "/icons/home/tree_orange.webp" };
 // Cấp 1 có sẵn lúc tạo nhân vật; các cấp sau lấy từ config nhà (server vẫn là nơi quyết định giá/điều kiện)

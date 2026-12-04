@@ -30,8 +30,11 @@ export const STALL_RECIPES: readonly StallRecipeDef[] = [
   { code: "cha_cham", name: "Chả nướng chấm", icon: "🍢", steps: ["cha", "rau", "nuoc_cham"] },
 ] as const;
 
+const FIRST_JOB_LEVEL = 3;
+const OTHER_JOBS_LEVEL = 10;
+
 export const JOBS_CONFIG = {
-  unlockLevel: 10,
+  unlockLevel: FIRST_JOB_LEVEL,
   shiftsPerDay: 3,
   dailyXuCap: 240,
   /** Phiếu Giải Trí thưởng thêm mỗi ca làm thêm (cắt theo trần phiếu/ngày chung). */
@@ -39,6 +42,7 @@ export const JOBS_CONFIG = {
   /** Dọn rác: túi rác rải quanh tâm khu, đi ngang qua là nhặt; cộng +1 điểm Phố Sạch tuần. */
   cleanup: {
     name: "Dọn rác",
+    unlockLevel: FIRST_JOB_LEVEL,
     bags: 15,
     xu: 40,
     timeLimitSec: 180,
@@ -51,6 +55,7 @@ export const JOBS_CONFIG = {
   /** Phát báo: nhận ở Nhà Văn Hóa, giao lần lượt 8 điểm do server chọn; nhanh thì được nhiều Xu hơn. */
   paper: {
     name: "Phát báo",
+    unlockLevel: OTHER_JOBS_LEVEL,
     poi: "nha_van_hoa",
     stops: 8,
     // chọn ngẫu nhiên trong ngần này POI gần Nhà Văn Hóa nhất để tuyến không quá xa
@@ -65,6 +70,7 @@ export const JOBS_CONFIG = {
   /** Phụ quán: Quán Ăn Vặt Dì Út — khách gọi món theo hình, bấm đúng thứ tự nguyên liệu trong 90 giây. */
   stall: {
     name: "Phụ quán",
+    unlockLevel: OTHER_JOBS_LEVEL,
     poi: "quan_an_vat",
     timeLimitSec: 90,
     xuMin: 40,

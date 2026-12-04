@@ -3,9 +3,7 @@ import Link from "next/link";
 import {
   COOKING_CONFIG,
   FISHING_CONFIG,
-  LEVEL_MILESTONES,
   POIS,
-  POI_SERVICE,
 } from "@avoria/game-config";
 import { GuideTables } from "../../components/public-site/GuideTables";
 import { PlayLink } from "../../components/public-site/PlayLink";
@@ -18,11 +16,6 @@ const DESCRIPTION =
   "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Avoria Life.";
 const FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.poi);
 const EAST_FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.eastPoi);
-// Hiển thị cùng mốc lên cấp mà người chơi thấy trong game.
-const FISHING_UNLOCK_LEVEL =
-  LEVEL_MILESTONES.find(({ unlockedFeatures }) =>
-    unlockedFeatures.includes(POI_SERVICE.FISHING),
-  )?.level ?? FISHING_CONFIG.unlockLevel;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -376,7 +369,7 @@ export default function GuidePage() {
               {FISHING_AREA && (
                 <li>
                   <strong>
-                    {FISHING_AREA.name}{EAST_FISHING_AREA && ` và ${EAST_FISHING_AREA.name}`} (Lv {FISHING_UNLOCK_LEVEL})
+                    {FISHING_AREA.name}{EAST_FISHING_AREA && ` và ${EAST_FISHING_AREA.name}`} (Lv {FISHING_CONFIG.unlockLevel})
                   </strong>
                   <p>Lên sàn gỗ vòng quanh hồ ở lối phía Bến Sen. Đi trên sàn vòng rồi rẽ vào cầu nhánh dẫn đến chòi câu.</p>
                   <p>
@@ -394,7 +387,7 @@ export default function GuidePage() {
                     <strong>
                       {COOKING_CONFIG.recipes.dish_sour_fish_soup.name}
                     </strong>{" "}
-                    để ăn hồi Thể lực. Cá hiếm dùng để sưu tầm.
+                    để ăn hồi Thể lực. Cá hiếm xuất hiện từ cấp {FISHING_CONFIG.rareUnlockLevel} và dùng để sưu tầm.
                   </p>
                 </li>
               )}

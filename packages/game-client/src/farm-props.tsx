@@ -34,7 +34,8 @@ export function FarmClick({ bridge, prop, label, children }: FarmClickProps) {
 
 // Cấp nhà mở Nhà kho / Bếp đọc từ config nhà, không gõ cứng
 const unlockAt = (feature: string) => HOME_CONFIG.houseLevels.find((l) => l.unlocks.includes(feature))?.level ?? Infinity;
-export const HOUSE_UNLOCK = { chest: unlockAt("chest"), kitchen: unlockAt("kitchen") };
+// Bếp củi đứng sẵn từ nhà cấp 1; mở theo cấp người chơi ở server, chưa mở thì bảng bếp báo cấp
+export const HOUSE_UNLOCK = { chest: unlockAt("chest"), kitchen: 1 };
 
 type Rect = [number, number, number, number];
 const foot = ([x, , z]: [number, number, number], hw: number, hd: number): Rect => [x - hw, z - hd, x + hw, z + hd];

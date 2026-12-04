@@ -31,6 +31,7 @@ import {
   DAY_MS,
   getGameDayStart,
   orderGoods,
+  SHIPPER_CLASS,
   SHIPPER_CLASS_LICENSE,
   SHIPPER_GEAR_POI,
   SHIPPER_REGISTER_POI,
@@ -38,6 +39,7 @@ import {
   shipperClassAtLeast,
   shipperClassForVehicle,
   shipperFarePct,
+  shipperUnlockLevel,
   shipperVehicleAllowed,
   type ShipperClass,
   type ShipperConfig,
@@ -80,11 +82,13 @@ export class ShipperService {
       const hasVehicle = owned.some(({ kind }) =>
         Object.hasOwn(vehicles, kind),
       );
-      const canCarryPassenger = owned.some(
-        ({ kind }) =>
-          kind === player.activeVehicle &&
-          shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
-      );
+      const canCarryPassenger =
+        player.level >= shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO) &&
+        owned.some(
+          ({ kind }) =>
+            kind === player.activeVehicle &&
+            shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
+        );
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
       const requiredClass = this.requiredClass(owned, player.activeVehicle, vehicles);
       const active = await tx.shipperOrder.findFirst({
@@ -101,15 +105,16 @@ export class ShipperService {
       const reputation = profile?.reputation ?? 0;
       const rank = shipperRank(reputation, cfg.vipReputation);
       // Chưa đăng ký/chưa nhận đồ nghề/tạm nghỉ/xe cao hơn hạng hồ sơ thì không phát đơn
-      const canWork = unlocked && !this.blocked(profile, requiredClass);
+      const canWork =
+        unlocked && player.level >= shipperUnlockLevel(cfg, requiredClass) &&
+        !this.blocked(profile, requiredClass);
       let offers: ShipperOffer[] = [];
       if (canWork && (!active || expired)) {
-        if (
-          !expired &&
-          profile?.boardExpiresAt &&
-          profile.boardExpiresAt > now
-        ) {
-          offers = offerList.parse(profile.board);
+        const cached = !expired && profile?.boardExpiresAt && profile.boardExpiresAt > now
+          ? offerList.parse(profile.board)
+          : null;
+        if (cached && cached.every((offer) => this.offerAllowed(offer, cfg, requiredClass))) {
+          offers = cached;
         } else {
           const [{ data: crops }, { data: livestock }, { data: cooking }] =
             await Promise.all([
@@ -146,6 +151,7 @@ export class ShipperService {
             },
             rank === SHIPPER_RANK.VIP,
             player.level,
+            requiredClass,
           );
           const boardExpiresAt = new Date(
             now.getTime() + cfg.boardRefreshSeconds * 1000,
@@ -257,10 +263,11 @@ export class ShipperService {
               throw new BadRequestException("Chưa đủ uy tín để nhận đơn VIP");
             }
             this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
-            const blocked = this.blocked(
-              profile,
-              this.requiredClass(owned, player.activeVehicle, vehicles),
-            );
+            const required = this.requiredClass(owned, player.activeVehicle, vehicles);
+            this.requireClassLevel(cfg, required, player.level);
+            if (!this.offerAllowed(offer, cfg, required))
+              throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
+            const blocked = this.blocked(profile, required);
             if (blocked) throw new BadRequestException(blocked);
             await tx.shipperOrder.create({
               data: {
@@ -333,6 +340,7 @@ export class ShipperService {
             this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
           // Nhận đơn bằng xe đạp rồi đổi sang xe cao hơn hạng hồ sơ để chạy nhanh thì không cho đón/giao
           const required = this.requiredClass(owned, player.activeVehicle, vehicles);
+          this.requireClassLevel(cfg, required, player.level);
           if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
             throw new BadRequestException(classMessage(required));
           if (action === DELIVER && !order.pickedUpAt)
@@ -483,7 +491,24 @@ export class ShipperService {
   ): ShipperClass {
     return selected && owned.some(({ kind }) => kind === selected)
       ? shipperClassForVehicle(vehicles[selected])
-      : "BIKE";
+      : SHIPPER_CLASS.BIKE;
+  }
+
+  private requireClassLevel(cfg: ShipperConfig, rank: ShipperClass, level: number) {
+    const unlock = shipperUnlockLevel(cfg, rank);
+    if (level < unlock)
+      throw new BadRequestException(`Hạng xe này mở ở Cấp ${unlock}`);
+  }
+
+  private offerAllowed(offer: ShipperOffer, cfg: ShipperConfig, rank: ShipperClass) {
+    if (rank !== SHIPPER_CLASS.BIKE) return true;
+    const { routeMeters, maxFeeXu } = cfg.bikeOrders;
+    return (
+      offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE &&
+      offer.distanceM >= routeMeters.min &&
+      offer.distanceM <= routeMeters.max &&
+      Math.max(offer.rewardXu, offer.fastRewardXu) - offer.goodsXu <= maxFeeXu
+    );
   }
 
   /** Lý do chưa chạy đơn được (null = được chạy). */
@@ -578,6 +603,7 @@ export class ShipperService {
           // Nâng hạng: cần bằng lái tương ứng (thi ở Trung tâm sát hạch, S2-13)
           if (!vehicleClass)
             throw new BadRequestException("Thiếu hạng cần nâng");
+          this.requireClassLevel(cfg, vehicleClass, player.level);
           if (shipperClassAtLeast(profile.vehicleClass as ShipperClass, vehicleClass))
             throw new ConflictException("Hồ sơ đã ở hạng này");
           const license = SHIPPER_CLASS_LICENSE[vehicleClass];
@@ -595,7 +621,7 @@ export class ShipperService {
             );
           return tx.shipperProfile.update({
             where: { playerId },
-            data: { vehicleClass },
+            data: { vehicleClass, boardExpiresAt: null },
           });
         });
         return { op };
@@ -639,6 +665,7 @@ export class ShipperService {
       ...view,
       serverNow: now.toISOString(),
       unlockLevel: cfg.unlockLevel,
+      advancedUnlockLevel: shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO),
       vipReputation: cfg.vipReputation,
       completedToday,
       farePct: shipperFarePct(cfg, completedToday + 1),

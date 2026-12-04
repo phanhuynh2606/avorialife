@@ -72,6 +72,7 @@ const firstTripSchema = z.object({
 export const ShipperBoardSchema = z.object({
   serverNow: z.string().datetime(),
   unlockLevel: z.number().int(),
+  advancedUnlockLevel: z.number().int().optional(),
   unlocked: z.boolean(),
   hasVehicle: z.boolean(),
   canCarryPassenger: z.boolean(),

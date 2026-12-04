@@ -100,7 +100,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
     try {
       const [level, today] = await Promise.all([deps.store.level(playerId), deps.store.today(playerId, new Date())]);
-      if (level < J.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `Làm thêm mở ở Cấp ${J.unlockLevel}`);
+      const job = J[parse.data.job];
+      if (level < job.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `${job.name} mở ở Cấp ${job.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
       if (session || settling || !d.pos || !d.zoneId || d.interior) return;
       const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random);

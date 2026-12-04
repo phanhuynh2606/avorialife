@@ -67,7 +67,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
   return (
     <div className="gpn-qlist">
       <p>Mua mồi ngay trong bảng này. Bạn có thể đứng câu trên sàn dù các ghế đã có người.</p>
-      <p>Mỗi lần quăng tốn {F.energyCost} Thể lực + 1 mồi. Cá hiếm đổi theo giờ: sáng sớm, chiều tối, đêm khuya. Mở từ Cấp {F.unlockLevel}.{bait != null && ` Mồi còn: ${bait}.`}</p>
+      <p>Mỗi lần quăng tốn {F.energyCost} Thể lực + 1 mồi. Cá thường mở từ cấp {F.unlockLevel}, cá hiếm xuất hiện theo giờ từ cấp {F.rareUnlockLevel}.{bait != null && ` Mồi còn: ${bait}.`}</p>
       {phase === "waiting" || phase === "bite" ? (
         <button type="button" className={`btn ${phase === "bite" ? "btn-primary" : ""}`} onClick={() => void reel()}>
           {phase === "bite" ? "❗ Phao giật! KÉO!" : "…chờ cá cắn (bấm để kéo)"}

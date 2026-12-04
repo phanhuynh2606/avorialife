@@ -39,6 +39,12 @@ export function shipperFarePct(cfg: Pick<ShipperConfig, "fareTiers">, nth: numbe
 const { AGRI, FOOD, PASSENGER } = SHIPPER_KIND;
 const { BICYCLE, MOTORBIKE } = SHIPPER_VEHICLE_TIER;
 const positiveInt = z.number().int().positive().max(1_000_000);
+const routeMeters = z
+  .object({ min: positiveInt, max: positiveInt })
+  .strict()
+  .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
+const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
+const ADVANCED_UNLOCK_LEVEL = 18;
 const reward = z
   .object({ xu: positiveInt, xp: positiveInt, reputation: positiveInt })
   .strict();
@@ -73,6 +79,8 @@ const route = z
 export const ShipperSchema = z
   .object({
     unlockLevel: positiveInt.max(50),
+    advancedUnlockLevel: positiveInt.max(50).default(ADVANCED_UNLOCK_LEVEL),
+    bikeOrders: z.object({ routeMeters, maxFeeXu: positiveInt }).strict().default(BIKE_ORDERS),
     vipReputation: positiveInt,
     /** @deprecated thay bằng fareTiers; giữ để đọc config đã publish. */
     dailyLimit: positiveInt.optional(),
@@ -109,11 +117,7 @@ export const ShipperSchema = z
       })
       .strict(),
     /** Độ dài tuyến chấp nhận được trên đồ thị đường (m). */
-    routeMeters: z
-      .object({ min: positiveInt, max: positiveInt })
-      .strict()
-      .refine((r) => r.min < r.max, "min phải nhỏ hơn max")
-      .default({ min: 300, max: 1500 }),
+    routeMeters: routeMeters.default({ min: 300, max: 1500 }),
     /** Bảo trì đè lên đơn: hủy không bị chờ phạt. */
     maintenanceNoPenalty: z.boolean().default(true),
     /** @deprecated 6 tuyến cố định cũ; giữ để đọc được config đã publish, không còn dùng. */
@@ -136,7 +140,9 @@ export function shipperVehicleAllowed(
 }
 
 export const SHIPPER_CONFIG: ShipperConfig = {
-  unlockLevel: 18,
+  unlockLevel: 5,
+  advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
+  bikeOrders: BIKE_ORDERS,
   vipReputation: 100,
   fareTiers: [{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }],
   registrationFeeXu: 300,
@@ -160,6 +166,9 @@ export const SHIPPER_CONFIG: ShipperConfig = {
   maintenanceNoPenalty: true,
 };
 
+export const shipperUnlockLevel = (cfg: ShipperConfig, rank: ShipperClass) =>
+  rank === SHIPPER_CLASS.BIKE ? cfg.unlockLevel : Math.max(cfg.unlockLevel, cfg.advancedUnlockLevel);
+
 export interface ShipperRoute {
   kind: ShipperKind;
   pickupPoi: string;
@@ -180,22 +189,27 @@ const ROUTE_TRIES = 24;
 export function pickShipperRoutes(
   cfg: ShipperConfig,
   level: number,
+  rank: ShipperClass,
   perKind = 2,
   random: () => number = Math.random,
 ): ShipperRoute[] {
+  if (level < shipperUnlockLevel(cfg, rank)) return [];
+  const bike = rank === SHIPPER_CLASS.BIKE;
+  const limits = bike ? cfg.bikeOrders.routeMeters : cfg.routeMeters;
   const open = POIS.filter((p) => p.minLevel <= level && !p.phase && !NOT_STOP.has(p.code));
   const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
   return Object.values(SHIPPER_KIND).flatMap((kind) => {
     const rule = cfg.rules[kind];
     const pickups = rule.pickupPois.length ? open.filter((p) => rule.pickupPois.includes(p.code)) : open;
     const passenger = rule.minVehicleTier === MOTORBIKE;
+    if (bike && passenger) return [];
     const found: ShipperRoute[] = [];
     for (let i = 0; i < ROUTE_TRIES && found.length < perKind && pickups.length; i++) {
       const from = pick(pickups);
       const to = pick(open);
       if (to.code === from.code || found.some((r) => r.pickupPoi === from.code && r.dropoffPoi === to.code)) continue;
       const meters = routeLength(findCityRoute(from.at, to.at, passenger));
-      if (meters < cfg.routeMeters.min || meters > cfg.routeMeters.max) continue;
+      if (meters < limits.min || meters > limits.max) continue;
       found.push({ kind, pickupPoi: from.code, dropoffPoi: to.code, baseXu: rule.baseXu, meters });
     }
     return found;

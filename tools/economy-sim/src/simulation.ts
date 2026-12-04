@@ -4,6 +4,8 @@ import {
   HOUR_MS,
   JOBS_CONFIG,
   QuestEvents,
+  SHIPPER_CLASS,
+  SHIPPER_KIND,
   STARTING_STATE,
   calculateLazyEnergyRecovery,
   calculateXpGain,
@@ -11,7 +13,9 @@ import {
   getGameDayStart,
   hashUnit,
   orderGoods,
+  pickShipperRoutes,
   rollCast,
+  shipperFarePct,
   type Order,
 } from "@avoria/game-config";
 
@@ -39,6 +43,7 @@ export interface Options {
   seed?: string;
   pd16Bicycle?: boolean;
   showroom?: boolean;
+  earlyGame?: boolean;
 }
 
 interface VehiclePurchase {
@@ -102,6 +107,20 @@ export class Simulation {
   private helpVisits = 0;
   private bait = 0;
   private castIndex = 0;
+  private shipperTrips = 0;
+  private shipperToday = 0;
+  private readonly bikeRouteMeters = new Map<number, number>();
+  private firstSessionAt = 0;
+  private sessionAt = 0;
+  private playedMs = 0;
+  private readonly milestones = new Map<number, {
+    elapsedMs: number;
+    playedMs: number;
+    balance: number;
+    earned: Ledger;
+    spent: Ledger;
+    xp: Ledger;
+  }>();
   private energyAnchor = new Date(EPOCH);
   day!: Day;
   private level20Day: number | null = null;
@@ -112,6 +131,7 @@ export class Simulation {
     private readonly seed: string,
     private readonly bicyclePrice: number,
     private readonly showroom = true,
+    readonly earlyGame = false,
   ) {
     this.farm = new Farm(seed);
   }
@@ -153,6 +173,18 @@ export class Simulation {
     add(this.xpSources, source, xp);
     this.totalXp += xp;
     const next = calculateXpGain(this.level, this.xp, xp);
+    if (this.earlyGame) {
+      for (let level = this.level + 1; level <= Math.min(next.newLevel, 10); level++) {
+        this.milestones.set(level, {
+          elapsedMs: this.now - this.firstSessionAt,
+          playedMs: this.playedMs + this.now - this.sessionAt,
+          balance: this.balance,
+          earned: { ...this.earned },
+          spent: { ...this.spent },
+          xp: { ...this.xpSources },
+        });
+      }
+    }
     this.level = next.newLevel;
     this.xp = next.newXp;
     if (this.level >= TARGET.level) this.level20Day ??= this.day.day;
@@ -177,7 +209,7 @@ export class Simulation {
         story: 0,
       };
       this.orders.length = 0;
-      this.boardLevel = this.shifts = this.helpVisits = 0;
+      this.boardLevel = this.shifts = this.helpVisits = this.shipperToday = 0;
       this.provisions.startDay();
       this.farm.startDay();
       const login =
@@ -203,6 +235,7 @@ export class Simulation {
         balance: this.balance,
         story: this.story.completed,
       });
+      if (this.earlyGame && this.level >= 10) break;
     }
     return {
       name: this.profile.name,
@@ -214,12 +247,15 @@ export class Simulation {
       xpSources: this.xpSources,
       level20Day: this.level20Day,
       level20Balance: this.level20Balance,
+      milestones: this.milestones,
     };
   }
 
   private session(session: Profile["sessions"][number], sessionIndex: number) {
     const dayStart = EPOCH + (this.day.day - 1) * DAY_MS;
     this.now = dayStart + session.hour * HOUR_MS;
+    this.sessionAt = this.now;
+    this.firstSessionAt ||= this.now;
     const end = this.now + session.minutes * MINUTE_MS;
     const farmEnd =
       this.now + session.minutes * MINUTE_MS * this.profile.farmTimeShare;
@@ -232,6 +268,7 @@ export class Simulation {
     let helps = 0;
     let jobs = 0;
     let casts = 0;
+    let shipped = false;
     this.recover();
     while (this.now + ACTION_MS <= end) {
       this.recover();
@@ -252,7 +289,8 @@ export class Simulation {
         this.farm.harvestPlots(this, farmEnd) ||
         this.provisions.startCooking(this) ||
         this.provisions.eat(this, workReserve) ||
-        this.invest(workReserve)
+        this.invest(workReserve) ||
+        (this.earlyGame && this.now < farmEnd && this.farm.plant(this, farmEnd, nextStart))
       ) {
         this.now += ACTION_MS;
       } else if (helps < this.profile.helpsPerSession && this.help()) {
@@ -264,6 +302,10 @@ export class Simulation {
       ) {
         jobs++;
       } else if (
+        this.earlyGame && !shipped && this.deliverByBike(end, workReserve)
+      ) {
+        shipped = true;
+      } else if (
         casts < this.profile.fishingCastsPerSession &&
         this.fish(end, session.hour)
       ) {
@@ -273,6 +315,7 @@ export class Simulation {
         this.now += ACTION_MS;
       }
     }
+    this.playedMs += session.minutes * MINUTE_MS;
   }
 
   private openBoard() {
@@ -363,27 +406,62 @@ export class Simulation {
   }
 
   private workShift(end: number) {
-    const job = JOBS_CONFIG.stall;
+    const { cleanup, stall } = JOBS_CONFIG;
+    const early = this.level < stall.unlockLevel;
+    const duration = (early ? cleanup.timeLimitSec : stall.timeLimitSec) * SECOND_MS;
     if (
       this.level < JOBS_CONFIG.unlockLevel ||
       this.shifts >= JOBS_CONFIG.shiftsPerDay ||
-      this.now + job.timeLimitSec * SECOND_MS > end
+      this.now + duration > end
     )
       return false;
     const payout =
+      early ? cleanup.xu :
       this.profile.jobShiftsPerSession >= JOBS_CONFIG.shiftsPerDay
-        ? job.xuMax
+        ? stall.xuMax
         : Math.round(
-            job.xuMin +
+            stall.xuMin +
               hashUnit(`${this.seed}:job:${this.day.day}:${this.shifts}`) *
-                (job.xuMax - job.xuMin),
+                (stall.xuMax - stall.xuMin),
           );
     const xu = Math.min(payout, JOBS_CONFIG.dailyXuCap - this.day.jobsXu);
     if (!xu) return false;
-    this.now += job.timeLimitSec * SECOND_MS;
+    this.now += duration;
     this.shifts++;
     this.day.jobsXu += xu;
     this.earn("Làm thêm", xu);
+    return true;
+  }
+
+  private deliverByBike(end: number, reserve: number) {
+    const cfg = CONFIG.shipper;
+    if (!this.hasBicycle || this.level < cfg.unlockLevel) return false;
+    const first = this.shipperTrips === 0;
+    if (first && this.balance < cfg.registrationFeeXu + reserve) return false;
+    const goods = orderGoods(this.level, CONFIG.crops, CONFIG.livestock, CONFIG.cooking).normal;
+    const good = goods.find(({ code }) => this.provisions.count(code) >= cfg.goodsQuantity);
+    if (!good) return false;
+    let meters = this.bikeRouteMeters.get(this.level);
+    if (meters === undefined) {
+      let draw = 0;
+      const random = () => hashUnit(`${this.seed}:bike:${this.level}:${draw++}`);
+      meters = pickShipperRoutes(cfg, this.level, SHIPPER_CLASS.BIKE, 1, random)
+        .find(({ kind }) => kind === SHIPPER_KIND.AGRI)?.meters ?? 0;
+      this.bikeRouteMeters.set(this.level, meters);
+    }
+    if (!meters) return false;
+    // Ước tính 1 phút tiếp cận + 30 giây cho thao tác lấy và giao hàng.
+    const duration = (90 + meters / BICYCLE.speed) * SECOND_MS;
+    if (this.now + duration > end) return false;
+    if (first && !this.pay("Đăng ký Shipper", cfg.registrationFeeXu, reserve)) return false;
+    const rule = cfg.rules[SHIPPER_KIND.AGRI];
+    const fee = Math.min(cfg.bikeOrders.maxFeeXu, rule.baseXu + Math.round(meters * rule.xuPerMeter));
+    this.provisions.stock(good.code, -cfg.goodsQuantity);
+    this.earn("Shipper Đạp", Math.round(fee * shipperFarePct(cfg, ++this.shipperToday)) + (first ? cfg.firstTrip.xu : 0));
+    this.earn("Hoàn giá hàng Shipper", good.sellXu * cfg.goodsQuantity);
+    this.shipperTrips++;
+    this.now += duration;
+    this.gainXp(cfg.normal.xp + (first ? cfg.firstTrip.xp : 0), "Shipper Đạp");
     return true;
   }
 
@@ -403,7 +481,7 @@ export class Simulation {
   private fish(end: number, hour: number) {
     if (this.level < FISHING.unlockLevel || this.energy < FISHING.energyCost)
       return false;
-    const cast = rollCast(`${this.seed}:cast:${this.castIndex}`, hour, FISHING);
+    const cast = rollCast(`${this.seed}:cast:${this.castIndex}`, hour, FISHING, this.level);
     const duration = cast.biteMs + ACTION_MS;
     if (this.now + duration > end) return false;
     if (!this.bait) {
@@ -424,9 +502,12 @@ export class Simulation {
   }
 
   houseReadyForKitchen() {
-    return CONFIG.home.houseLevels.some(
-      (tier) => tier.level <= this.house && tier.unlocks.includes("kitchen"),
-    );
+    return this.level >= CONFIG.cooking.unlockLevel;
+  }
+
+  get stoveCapacity() {
+    const tier = this.house >= 3 ? 3 : this.house === 2 ? 2 : 1;
+    return CONFIG.cooking.stovesByHouseTier[tier];
   }
 
   private invest(reserve: number) {
@@ -521,7 +602,7 @@ export class Simulation {
 
 export function simulate(
   profile: Profile,
-  { seed = SIM_SEED, pd16Bicycle = false, showroom = true }: Options = {},
+  { seed = SIM_SEED, pd16Bicycle = false, showroom = true, earlyGame = false }: Options = {},
 ) {
   const price = pd16Bicycle ? PD16_BICYCLE_PRICE_XU : BICYCLE.priceXu;
   return new Simulation(
@@ -529,5 +610,6 @@ export function simulate(
     `${seed}:${profile.name}`,
     price,
     showroom,
+    earlyGame,
   ).run();
 }

@@ -20,6 +20,8 @@ import { NEEDS_CONFIG } from "./needs";
 import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
+import { FISHING_CONFIG } from "./fishing";
+import { JOBS_CONFIG } from "./jobs";
 import { CHAT_CONFIG } from "./chat";
 import { GUILD_CONFIG } from "./guild";
 import { MINIGAME_CONFIG } from "./minigame";
@@ -76,9 +78,13 @@ function buildMilestones(): LevelMilestone[] {
     if (lvl === 1)
       features.push("house_tier1", "phone", "plot_care", "tea_stall");
     if (lvl === 2) features.push("fertilizer_basic");
+    if (lvl === COOKING_CONFIG.unlockLevel) features.push("kitchen_1_stove");
     if (lvl === 3) features.push("order_board");
+    if (lvl === JOBS_CONFIG.unlockLevel) features.push("part_time_cleanup");
     if (lvl === 4) features.push("visit_help_farm", "friends", "gifts");
+    if (lvl === FISHING_CONFIG.unlockLevel) features.push("fishing_basic");
     if (lvl === 5) features.push("starfruit_tree", "batch_actions", "bicycle");
+    if (lvl === SHIPPER_CONFIG.unlockLevel) features.push("shipper_bike");
     if (lvl === 6) features.push("tailor_shop");
     if (lvl === 7) features.push("chicken_duck_coop_tier1");
     if (lvl === 8) features.push("flea_market_4_stalls");
@@ -93,7 +99,7 @@ function buildMilestones(): LevelMilestone[] {
       );
     if (lvl === 11) features.push("steal_crops");
     if (lvl === 12) features.push("cow_barn_tier1");
-    if (lvl === 13) features.push("park_bench_rest", "ben_sen_zone");
+    if (lvl === 13) features.push("park_bench_rest");
     if (lvl === 14) features.push("pig_pen_tier1", "cow_barn_tier2");
     if (lvl === 15)
       features.push(
@@ -104,7 +110,8 @@ function buildMilestones(): LevelMilestone[] {
         "flea_market_6_stalls",
       );
     if (lvl === 16) features.push("chicken_coop_tier3", "pig_pen_tier2");
-    if (lvl === 17) features.push("fish_pond", "fishing");
+    if (lvl === 17) features.push("fish_pond");
+    if (lvl === FISHING_CONFIG.rareUnlockLevel) features.push("fishing_rare");
     if (lvl === 18)
       features.push("vip_orders", "orange_tree", "cow_barn_tier3");
     if (lvl === 19) features.push("guard_dog_tier2");

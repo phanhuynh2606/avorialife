@@ -11,7 +11,12 @@ import {
 describe("orders", () => {
   it("cùng seed ra cùng đơn; Lv 3 một loại hàng, số lượng 3 + floor(cấp/4), Xu ×1,5 làm tròn lên", () => {
     const goods = orderGoods(3, CROPS_CONFIG, LIVESTOCK_CONFIG, COOKING_CONFIG);
-    expect(goods.vip).toEqual([]);
+    expect(goods.vip.map(({ code }) => code)).toEqual([
+      "dish_banh_mi_nuong", "dish_ca_rot_luoc", "dish_grilled_corn",
+    ]);
+    expect(orderGoods(3, CROPS_CONFIG, LIVESTOCK_CONFIG, {
+      ...COOKING_CONFIG, unlockLevel: 4,
+    }).vip).toEqual([]);
     const a = generateOrder("p:d:0:0", 3, false, goods.normal, ORDERS_CONFIG)!;
     expect(generateOrder("p:d:0:0", 3, false, goods.normal, ORDERS_CONFIG)).toEqual(a);
     expect(a.items).toHaveLength(1);

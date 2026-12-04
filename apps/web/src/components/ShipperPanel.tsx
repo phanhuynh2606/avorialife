@@ -92,6 +92,9 @@ export function ShipperPanel({
     act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, body);
   const CLASS_NAME = { BIKE: "Hạng Đạp", MOTO: "Hạng Máy", CAR: "Hạng Ô tô" };
   const CLASS_ORDER = ["BIKE", "MOTO", "CAR"];
+  const advancedLevel = board?.advancedUnlockLevel ?? board?.unlockLevel;
+  const classLevelLocked = board && board.requiredClass !== "BIKE" &&
+    advancedLevel !== undefined && level < advancedLevel;
   // ponytail: bước hồ sơ tối thiểu trong panel; màn hồ sơ đóng dấu + thoại NPC làm ở S2-04
   const profileStep =
     board && board.unlocked && !active
@@ -101,7 +104,9 @@ export function ShipperPanel({
           ? "gear"
           : board.paused
             ? "resume"
-            : CLASS_ORDER.indexOf(board.requiredClass) >
+            : classLevelLocked
+              ? "classLevel"
+              : CLASS_ORDER.indexOf(board.requiredClass) >
                 CLASS_ORDER.indexOf(board.vehicleClass)
               ? "class"
               : null
@@ -150,7 +155,7 @@ export function ShipperPanel({
         <div className="gpn-empty">
           {level < board.unlockLevel
             ? `Shipper mở ở cấp ${board.unlockLevel} và cần sở hữu ít nhất một xe.`
-            : "Hãy nhận hoặc mua một xe để bắt đầu làm Shipper."}
+            : `Hãy ghé ${poiName(SHIPPER_GEAR_POI)} nhận xe đạp miễn phí hoặc chọn mua xe khác.`}
         </div>
       )}
       {board && profileStep && (
@@ -168,6 +173,9 @@ export function ShipperPanel({
             </p>
           )}
           {profileStep === "resume" && <p>Bạn đang tạm nghỉ nghề Shipper.</p>}
+          {profileStep === "classLevel" && (
+            <p>{CLASS_NAME[board.requiredClass]} mở ở cấp {advancedLevel}. Hãy chọn xe đạp để nhận đơn hạng Đạp.</p>
+          )}
           {profileStep === "class" && (
             <p>
               Xe đang chọn cần hồ sơ <b>{CLASS_NAME[board.requiredClass]}</b>{" "}

@@ -49,7 +49,7 @@ export function JobPanel({
   }, [job, rt]);
   if (!job) return null;
   const today = st?.today ?? { shifts: 0, xu: 0, tickets: 0 };
-  const locked = (level ?? 0) < J.unlockLevel;
+  const locked = (level ?? 0) < J[job].unlockLevel;
   const full = today.shifts >= J.shiftsPerDay;
   return (
     <div className="gpn-qlist">
@@ -65,7 +65,7 @@ export function JobPanel({
           onStarted?.();
         }}
       >
-        {locked ? `Mở ở Cấp ${J.unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${J[job].name}`}
+        {locked ? `Mở ở Cấp ${J[job].unlockLevel}` : full ? "Hôm nay đã đủ ca" : st?.session ? "Đang làm dở một ca" : `Nhận việc ${J[job].name}`}
       </button>
     </div>
   );

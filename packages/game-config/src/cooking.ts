@@ -1,5 +1,5 @@
 // =============================================================
-// Bếp (trang 27 mục 4.1, ADR-038): Nhà cấp 3 có lò; nguyên liệu theo nhóm (vd. "Trứng" = trứng gà hoặc vịt)
+// Bếp (trang 27 mục 4.1, ADR-038): nhà cấp 3 thêm lò thứ hai; nguyên liệu có thể thay thế trong cùng nhóm.
 // =============================================================
 
 import { COMMON_FISH_CODES } from "./fishing";
@@ -9,12 +9,98 @@ const EGG = ["prod_egg", "prod_duck_egg"];
 const FISH = ["prod_fish", ...COMMON_FISH_CODES];
 
 export const COOKING_CONFIG = {
-  stoves: 2,
+  unlockLevel: 2,
+  stovesByHouseTier: { 1: 1, 2: 1, 3: 2 } as const,
   recipes: {
+    // Bếp củi nhà cấp 1 (đầu game 05/12/2026): mỗi món mở đúng cấp mở hạt giống nguyên liệu
+    dish_banh_mi_nuong: {
+      code: "dish_banh_mi_nuong",
+      name: "Bánh Mì Nướng",
+      unlockLevel: 2,
+      ingredients: [
+        { codes: ["crop_wheat"], quantity: 3 },
+      ],
+      cookSeconds: 45,
+      energy: 8,
+      sellXu: 20,
+      xp: 6,
+    },
+    dish_ca_rot_luoc: {
+      code: "dish_ca_rot_luoc",
+      name: "Cà Rốt Luộc",
+      unlockLevel: 2,
+      ingredients: [
+        { codes: ["crop_carrot"], quantity: 2 },
+      ],
+      cookSeconds: 60,
+      energy: 10,
+      sellXu: 26,
+      xp: 8,
+    },
+    dish_canh_ca_chua: {
+      code: "dish_canh_ca_chua",
+      name: "Canh Cà Chua",
+      unlockLevel: 4,
+      ingredients: [
+        { codes: ["crop_tomato"], quantity: 2 },
+      ],
+      cookSeconds: 90,
+      energy: 14,
+      sellXu: 46,
+      xp: 12,
+    },
+    dish_sinh_to_dau: {
+      code: "dish_sinh_to_dau",
+      name: "Sinh Tố Dâu",
+      unlockLevel: 5,
+      ingredients: [
+        { codes: ["crop_strawberry"], quantity: 2 },
+      ],
+      cookSeconds: 60,
+      energy: 12,
+      sellXu: 65,
+      xp: 14,
+    },
+    dish_khoai_tay_chien: {
+      code: "dish_khoai_tay_chien",
+      name: "Khoai Tây Chiên",
+      unlockLevel: 6,
+      ingredients: [
+        { codes: ["crop_potato"], quantity: 2 },
+      ],
+      cookSeconds: 90,
+      energy: 15,
+      sellXu: 52,
+      xp: 16,
+    },
+    dish_nuoc_ep_dua_hau: {
+      code: "dish_nuoc_ep_dua_hau",
+      name: "Nước Ép Dưa Hấu",
+      unlockLevel: 8,
+      ingredients: [
+        { codes: ["crop_watermelon"], quantity: 1 },
+      ],
+      cookSeconds: 60,
+      energy: 16,
+      sellXu: 78,
+      xp: 18,
+    },
+    dish_keo_lac: {
+      code: "dish_keo_lac",
+      name: "Kẹo Lạc",
+      unlockLevel: 9,
+      ingredients: [
+        { codes: ["crop_peanut"], quantity: 2 },
+      ],
+      cookSeconds: 180,
+      energy: 20,
+      sellXu: 200,
+      xp: 24,
+    },
     dish_grilled_corn: {
       code: "dish_grilled_corn",
       name: "Bắp Ngô Nướng",
-      unlockLevel: 15,
+      unlockLevel: 3,
       ingredients: [{ codes: ["crop_corn"], quantity: 2 }],
       cookSeconds: 60,
       energy: 12,
@@ -24,7 +110,7 @@ export const COOKING_CONFIG = {
     dish_egg_carrot: {
       code: "dish_egg_carrot",
       name: "Trứng Chiên Cà Rốt",
-      unlockLevel: 15,
+      unlockLevel: 7,
       ingredients: [
         { codes: EGG, quantity: 1 },
         { codes: ["crop_carrot"], quantity: 1 },

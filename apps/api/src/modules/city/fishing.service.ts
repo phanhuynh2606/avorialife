@@ -51,7 +51,7 @@ export class FishingService {
     await assertNearPoi(this.redis, playerId, FISHING_POIS, { outdoorsOnly: true });
     const energy = (await this.config.get("energy")).data;
     const castId = randomUUID();
-    const { biteMs } = rollCast(castId, hourVN(now), F);
+    const { biteMs } = rollCast(castId, hourVN(now), F, F.unlockLevel);
     const left = await this.prisma.$transaction(async (tx: Tx) => {
       await this.requireLevel(tx, playerId);
       if ((await countInventoryItem(tx, playerId, F.bait.code)) < 1)
@@ -80,10 +80,11 @@ export class FishingService {
     if (t < cast.biteAt) return { result: "early" as const };
     if (t > cast.biteAt + F.reelWindowMs + F.latencyGraceMs) return { result: "late" as const };
 
-    const { fish } = rollCast(castId, cast.hour, F);
-    if (!fish) return { result: "junk" as const };
     const [inv, energy] = await Promise.all([this.config.get("inventory"), this.config.get("energy")]);
     return withAnalyticsTransaction(this.prisma, async (tx: Tx) => {
+      const { level } = await this.requireLevel(tx, playerId);
+      const { fish } = rollCast(castId, cast.hour, F, level);
+      if (!fish) return { result: "junk" as const };
       await addInventoryItem(tx, playerId, { code: fish.code, name: fish.name, type: "MATERIAL", sellPriceGold: fish.sellXu, isTradeable: !fish.rare }, 1, inv.data);
       const { player, xp } = await grantXp(tx, playerId, fish.xp, energy.data.needs);
       await this.quest.track(playerId, "fish_catch", 1, fish.code, tx, now);
@@ -96,5 +97,6 @@ export class FishingService {
   private async requireLevel(tx: Tx, playerId: string) {
     const p = await lockPlayer(tx, playerId);
     if (p.level < F.unlockLevel) throw new BadRequestException(`Câu cá mở ở Cấp ${F.unlockLevel}`);
+    return p;
   }
 }

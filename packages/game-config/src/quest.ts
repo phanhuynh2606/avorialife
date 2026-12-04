@@ -412,11 +412,12 @@ export const DAILY_FARM_GROUP = "farm";
 export const STORY_QUESTS: StoryInput[] = [
   {
     code: "S01",
-    name: "Nồi xôi của Bà Tư",
+    name: "Ổ bánh mì cho Bà Tư",
     level: 2,
     npc: "ba_tu",
     objectives: [],
-    deliver: [{ itemCode: "crop_wheat", quantity: 6 }],
+    // Dẫn người mới vào bếp củi mở ở Lv2 (đầu game 05/12/2026)
+    deliver: [{ itemCode: "dish_banh_mi_nuong", quantity: 1 }],
     rewardXu: 40,
     rewardXp: 30,
   },
@@ -443,7 +444,11 @@ export const STORY_QUESTS: StoryInput[] = [
     name: "Tối lửa tắt đèn",
     level: 4,
     npc: "chu_sau",
-    objectives: [{ event: "farm_help", target: 3, filter: "npc_ba_tu" }],
+    // Mục câu cá thêm cuối mảng để tiến độ mục cũ của người đang làm không lệch chỉ số
+    objectives: [
+      { event: "farm_help", target: 3, filter: "npc_ba_tu" },
+      { event: "fish_catch", target: 1 },
+    ],
     rewardXu: 50,
     rewardXp: 50,
   },
@@ -623,11 +628,11 @@ export const STORY_DIALOG: Record<
 > = {
   S01: {
     open: [
-      "Bà Tư: Mai bà nấu xôi bán sớm mà hết lúa rồi. Con có dư thì để bà 6 bó nghen.",
+      "Bà Tư: Bếp củi sau nhà ông con còn tốt đó. Con nhóm lửa nướng giùm bà ổ bánh mì, ba bó lúa mì là đủ.",
     ],
-    remind: ["Chưa đủ 6 bó hả con? Không gấp, mà cũng đừng để bà chờ tới Tết."],
+    remind: ["Bấm vào bếp củi cạnh nhà, chọn Bánh Mì Nướng. Lò cháy chừng một phút là chín."],
     done: [
-      "Bà Tư: Lúa mẩy quá! Y như lúa ông con trồng hồi đó. Cầm lấy, bà không lấy không của ai bao giờ.",
+      "Bà Tư: Thơm quá! Y như bánh ông con nướng hồi đó. Rảnh thì nấu thêm mấy món, vừa ăn lại sức vừa bán được giá hơn đồ sống.",
     ],
   },
   S02: {
@@ -651,8 +656,9 @@ export const STORY_DIALOG: Record<
   S04: {
     open: [
       "Chú Sáu: Bà Tư bữa nay đau lưng, vườn bà khô queo. Cháu qua tưới giùm bà mấy luống, chú bận ruộng quá.",
+      "Xong rồi ra hồ câu giùm bà một con cá nấu canh. Ông Năm ở chòi câu cho mượn cần tre đó.",
     ],
-    remind: ["Vườn Bà Tư ở ngay bên cạnh. Mở điện thoại, mục Bạn Bè là thấy."],
+    remind: ["Vườn Bà Tư ở ngay bên cạnh. Mở điện thoại, mục Bạn Bè là thấy. Câu cá thì bấm M mở Bản đồ, tìm chòi câu."],
     done: [
       "Chú Sáu: Bà Tư khen cháu quá trời. Hàng xóm là vậy đó, tối lửa tắt đèn có nhau. Mai mốt kết bạn với ai thì cũng qua lại vậy nghen.",
     ],

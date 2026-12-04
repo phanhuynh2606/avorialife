@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
-import { Icon } from "./icons";
+import { Icon, VehIcon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
 import { usePanelAction } from "../hooks/use-panel-action";
@@ -21,6 +21,7 @@ interface Recipe {
 }
 export interface KitchenData {
   unlocked: boolean;
+  unlockLevel: number;
   have: Record<string, number>;
   names: Record<string, string>;
   stoves: { stove: number; cooking: { recipeCode: string; finishAt: string; ready: boolean } | null }[];
@@ -28,6 +29,7 @@ export interface KitchenData {
 }
 interface KitchenPanelProps { onClose: () => void; onChanged: () => void }
 
+const STOVE_IMG = "/icons/food/stove_wood.webp";
 const fmtDur = (sec: number) => {
   const s = Math.max(0, Math.ceil(sec));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
@@ -71,7 +73,7 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
   const recipes = [...data.recipes].sort((a, b) => rank(a) - rank(b) || a.unlockLevel - b.unlockLevel);
 
   return <>
-    {!data.unlocked && <div className="gpn-soon"><span className="big" aria-hidden>🍳</span><b>Bếp chưa mở</b><p>Nâng nhà lên cấp 3 là có gian bếp 2 lò.</p></div>}
+    {!data.unlocked && <div className="gpn-soon"><img className="big" src={STOVE_IMG} alt="" width={64} height={64} /><b>Bếp chưa mở</b><p>Lên cấp {data.unlockLevel} là nhóm được bếp củi cạnh nhà.</p></div>}
     {data.unlocked && <>
       <div className="kc-stoves">
         {data.stoves.map(({ stove, cooking }) => {
@@ -80,7 +82,7 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
           const ready = !!cooking && left <= 0;
           const pct = r && cooking ? Math.min(100, 100 - (left / r.cookSeconds) * 100) : 0;
           return <div key={stove} className={`kc-stove${cooking ? " on" : ""}${ready ? " ready" : ""}`}>
-            <span className="kc-fire" aria-hidden>{cooking ? (ready ? "✨" : "🔥") : "🪵"}</span>
+            <img className="kc-fire" src={STOVE_IMG} alt="" width={40} height={40} />
             {cooking ? <>
               <ItemIcon code={cooking.recipeCode} size={44} />
               <div className="kc-sinfo">
@@ -94,6 +96,10 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
             </> : <div className="kc-sinfo"><b>Lò {stove + 1} trống</b><small>Chọn món bên dưới để nấu</small></div>}
           </div>;
         })}
+        {data.stoves.length === 1 && <div className="kc-stove locked">
+          <VehIcon.lock />
+          <div className="kc-sinfo"><b>Lò 2</b><small>Mở khi nâng nhà lên cấp 3</small></div>
+        </div>}
       </div>
       <div className="kc-grid">
         {recipes.map((r) => {
@@ -104,7 +110,7 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
               <ItemIcon code={r.code} size={48} />
               <div>
                 <b>{r.name}</b>
-                <small>⏱ {fmtDur(r.cookSeconds)} · 🪙 {r.sellXu} · ⭐ {r.xp} XP</small>
+                <small className="kc-meta"><Icon.clock /> {fmtDur(r.cookSeconds)} · <Icon.coin /> {r.sellXu} · <Icon.xp /> {r.xp} XP</small>
               </div>
             </div>
             <ul className="kc-ings">

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
+import { idleTip } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -53,11 +54,13 @@ export function storySteps(story: Story, onlyTodo = false) {
 }
 
 /** Dòng nhiệm vụ cốt truyện ghim trên HUD; bấm để NPC nói (nhận việc / nhắc / trả việc). */
-export function StoryPin({ story, onOpen }: { story: Story; onOpen: () => void }) {
+export function StoryPin({ story, level, onOpen }: { story: Story; level: number; onOpen: () => void }) {
   const who = NPC_NAME[story.npc] ?? story.npc;
   const todo = storySteps(story, true);
+  // Cốt truyện khoá: nhắc việc đã mở để người mới không đứng chờ
+  const tip = story.status === "LOCKED" ? idleTip(level) : undefined;
   const sub =
-    story.status === "LOCKED" ? `Mở ở Cấp ${story.level}`
+    story.status === "LOCKED" ? (tip ? `${tip} · Truyện mở ở Cấp ${story.level}` : `Mở ở Cấp ${story.level}`)
     : story.status === "AVAILABLE" ? `${who} có việc nhờ`
     : story.status === "CLAIMABLE" ? `Xong rồi! Về gặp ${who}`
     : todo || `Mang đồ cho ${who}`;

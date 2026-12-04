@@ -12,6 +12,7 @@ import { MarriageConfigSchema } from "./marriage";
 import { NEEDS_CONFIG } from "./needs";
 import { CharactersSchema } from "./characters";
 import { LIVESTOCK_CONFIG } from "./livestock";
+import { COOKING_CONFIG } from "./cooking";
 import { ShipperSchema } from "./shipper";
 import { VEHICLES, VEHICLE_KINDS } from "./world";
 import {
@@ -435,7 +436,8 @@ const HomeSchema = z.object({
 
 // Bếp (task 24): công thức theo mã món; mỗi nguyên liệu là 1 nhóm mã thay thế được cho nhau
 const CookingSchema = z.object({
-  stoves: pos,
+  unlockLevel: pos.max(50),
+  stovesByHouseTier: z.object({ 1: z.literal(1), 2: z.literal(1), 3: z.literal(2) }).strict(),
   recipes: z
     .record(
       z.object({
@@ -724,8 +726,12 @@ export type QuestConfig = GameplayConfig["quest"];
 export type ChatConfig = GameplayConfig["chat"];
 export type MinigameConfig = GameplayConfig["minigame"];
 
-/** Bổ sung các mẫu mới cho bản xe đã lưu. Admin vẫn phải gửi đầy đủ danh mục khi publish. */
+/** Đọc được cả snapshot cũ. Admin gửi đủ các trường hiện hành khi publish. */
 export function parseStoredConfigPayload<D extends ConfigDomain>(domain: D, payload: unknown) {
+  if (domain === "cooking" && payload && typeof payload === "object" && "stoves" in payload && !("stovesByHouseTier" in payload)) {
+    const { unlockLevel, stovesByHouseTier } = COOKING_CONFIG;
+    return parseConfigPayload(domain, { unlockLevel, stovesByHouseTier, ...payload });
+  }
   if (domain === "vehicles" && payload && typeof payload === "object" && "suv" in payload) {
     const catalog = { scooter_ev: VEHICLES.scooter_ev, supercar_ev: VEHICLES.supercar_ev, fullsize_suv: VEHICLES.fullsize_suv, ...payload };
     return parseConfigPayload(domain, catalog);

@@ -166,6 +166,13 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ]),
     },
     {
+      label: "Mở bếp củi",
+      columns: ["Bậc nhà", "Cấp người chơi tối thiểu", "Số lò"],
+      rows: Object.entries(cooking.stovesByHouseTier).map(([tier, stoves]) => [
+        tier, cooking.unlockLevel, stoves,
+      ]),
+    },
+    {
       label: "Thể lực và hồi phục",
       columns: ["Hoạt động", "Thể lực hoặc thời gian"],
       rows: [
@@ -350,12 +357,16 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       rows: [
         ["Cấp mở / Phí đăng ký nghề", `Cấp ${shipper.unlockLevel} · ${number.format(shipper.registrationFeeXu)} Xu (Văn phòng Phường)`],
         [
+          "Đơn hạng Đạp",
+          `${shipper.bikeOrders.routeMeters.min}–${shipper.bikeOrders.routeMeters.max} m · tối đa ${number.format(shipper.bikeOrders.maxFeeXu)} Xu cước, cộng giá trị hàng`,
+        ],
+        [
           "Cước giảm dần theo số đơn trong ngày",
           shipper.fareTiers.map((t) => `từ đơn ${t.fromOrder}: ${percent.format(t.pct)}`).join(" · "),
         ],
         [
           "Phí nâng hạng hồ sơ",
-          `Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
+          `Từ cấp ${Math.max(shipper.unlockLevel, shipper.advancedUnlockLevel)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
         ],
         ["Mốc Uy tín mở đơn VIP / Hệ số cước VIP", `${shipper.vipReputation} điểm · ×${shipper.vip.multiplier}`],
         [

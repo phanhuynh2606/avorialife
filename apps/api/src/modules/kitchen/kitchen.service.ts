@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma } from "@avoria/database";
-import { QuestEvents } from "@avoria/game-config";
+import { QuestEvents, type GameplayConfig } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
 import { recordCollection } from "../retention/retention.service";
 import { withAnalyticsTransaction } from "../analytics/record-event";
@@ -35,16 +35,18 @@ export class KitchenService {
 
   /** Các lò và món đang nấu, kèm công thức đã mở theo cấp người chơi. */
   public async getKitchen(playerId: string, now = new Date()) {
-    const [{ data: cooking }, { data: home }] = await Promise.all([
-      this.config.get("cooking"),
-      this.config.get("home"),
-    ]);
-    const unlocked = await this.prisma.$transaction((tx: Tx) =>
-      this.hasKitchen(tx, playerId, home.houseLevels, now),
-    );
-    const player = await this.prisma.player.findUniqueOrThrow({
-      where: { id: playerId },
+    const { data: cooking } = await this.config.get("cooking");
+    const { level, capacity } = await this.prisma.$transaction(async (tx: Tx) => {
+      const { level } = await tx.player.findUniqueOrThrow({
+        where: { id: playerId },
+        select: { level: true },
+      });
+      const capacity = level >= cooking.unlockLevel
+        ? await this.stoveCapacity(tx, playerId, cooking, now)
+        : 0;
+      return { level, capacity };
     });
+    const unlocked = capacity > 0;
     const jobs = await this.prisma.cookingJob.findMany({ where: { playerId } });
     // Số đang có + tên từng nguyên liệu để bảng Bếp hiện "có/cần" mà không phải gọi thêm API túi đồ
     const codes = [...new Set(Object.values(cooking.recipes).flatMap((r) => r.ingredients.flatMap((i) => i.codes)))];
@@ -59,9 +61,10 @@ export class KitchenService {
     for (const h of held) have[h.itemDefinition.code] = (have[h.itemDefinition.code] ?? 0) + h.quantity;
     return {
       unlocked,
+      unlockLevel: cooking.unlockLevel,
       have,
       names: Object.fromEntries(defs.map((d) => [d.code, d.name])),
-      stoves: Array.from({ length: cooking.stoves }, (_, stove) => {
+      stoves: Array.from({ length: capacity }, (_, stove) => {
         const job = jobs.find((j) => j.stove === stove);
         return {
           stove,
@@ -76,7 +79,7 @@ export class KitchenService {
       }),
       recipes: Object.values(cooking.recipes).map((r) => ({
         ...r,
-        unlocked: player.level >= r.unlockLevel,
+        unlocked: unlocked && level >= r.unlockLevel,
       })),
     };
   }
@@ -88,33 +91,34 @@ export class KitchenService {
     idempotencyKey: string,
     now = new Date(),
   ) {
-    const [{ data: cooking }, { data: home }] = await Promise.all([
-      this.config.get("cooking"),
-      this.config.get("home"),
-    ]);
+    const { data: cooking } = await this.config.get("cooking");
     const recipe = cooking.recipes[recipeCode];
     if (!recipe) throw new BadRequestException(`Không có món ${recipeCode}`);
 
     return this.inTx(playerId, "kitchen-cook", idempotencyKey, async (tx) => {
       const player = await lockPlayer(tx, playerId);
-      if (!(await this.hasKitchen(tx, playerId, home.houseLevels, now)))
-        throw new BadRequestException("Chưa có bếp: nâng nhà lên cấp 3 để mở");
+      if (player.level < cooking.unlockLevel)
+        throw new BadRequestException(`Bếp mở ở Cấp ${cooking.unlockLevel}`);
       if (player.level < recipe.unlockLevel)
         throw new BadRequestException(
           `Cần đạt Cấp ${recipe.unlockLevel} (hiện tại Cấp ${player.level})`,
         );
 
+      const capacity = await this.stoveCapacity(tx, playerId, cooking, now);
       const busy = new Set(
         (await tx.cookingJob.findMany({ where: { playerId } })).map(
           (j) => j.stove,
         ),
       );
-      const stove = Array.from({ length: cooking.stoves }, (_, i) => i).find(
+      const stove = Array.from({ length: capacity }, (_, i) => i).find(
         (i) => !busy.has(i),
       );
       if (stove === undefined)
         throw new BadRequestException({
-          message: "Các lò đều đang nấu",
+          message:
+            capacity === 1
+              ? "Lò đang bận. Nâng nhà lên cấp 3 để mở lò thứ hai."
+              : "Các lò đều đang nấu",
           code: "STOVES_BUSY",
         });
 
@@ -244,18 +248,16 @@ export class KitchenService {
     });
   }
 
-  // Nhà đã mở bếp chưa (chốt nâng nhà đã xong trước khi xét)
-  private async hasKitchen(
+  private async stoveCapacity(
     tx: Tx,
     playerId: string,
-    houseLevels: { level: number; unlocks: string[] }[],
+    cooking: GameplayConfig["cooking"],
     now: Date,
   ) {
     await settleBuildJobs(tx, playerId, now);
     const house = await tx.home.findUniqueOrThrow({ where: { playerId } });
-    return houseLevels
-      .filter((l) => l.level <= house.houseLevel)
-      .some((l) => l.unlocks.includes("kitchen"));
+    const tier = house.houseLevel >= 3 ? 3 : house.houseLevel === 2 ? 2 : 1;
+    return cooking.stovesByHouseTier[tier];
   }
 
   private async jobAt(tx: Tx, playerId: string, stove: number) {

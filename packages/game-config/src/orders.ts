@@ -52,6 +52,7 @@ export function orderGoods(
     { unlockLevel: number; product?: OrderGood } | undefined
   >,
   cooking: {
+    unlockLevel: number;
     recipes: Record<
       string,
       { unlockLevel: number; code: string; name: string; sellXu: number }
@@ -71,7 +72,7 @@ export function orderGoods(
         l?.product && l.unlockLevel <= level ? [l.product] : [],
       ),
     ],
-    vip: Object.values(cooking.recipes)
+    vip: level < cooking.unlockLevel ? [] : Object.values(cooking.recipes)
       .filter((r) => r.unlockLevel <= level)
       .map((r) => ({ code: r.code, name: r.name, sellXu: r.sellXu })),
   };
