@@ -88,12 +88,27 @@ const PET_CLIPS = {
 
 type PetMotion = keyof (typeof PET_CLIPS)["corgi"];
 
+// Tốc độ (m/s) mà bước chân trong clip khớp mặt đất; phát nhanh/chậm theo tốc độ thật để chân không trượt
+const CLIP_SPEED: Record<keyof typeof PET_CLIPS, { walk: number; run: number }> = {
+  tabby_cat: { walk: 0.8, run: 3 },
+  corgi: { walk: 0.9, run: 3.2 },
+  white_rabbit: { walk: 1.6, run: 1.6 },
+};
+// Ngưỡng tốc độ đổi dáng, có khoảng trễ để không nháy qua lại khi chủ đi đều
+const PET_GAIT = { idleBelow: 0.15, walkFrom: 0.3, runFrom: 2.2, walkBelow: 1.8 };
+const nextGait = (prev: PetMotion, v: number): PetMotion =>
+  v < PET_GAIT.idleBelow ? "idle"
+  : prev === "run" ? (v < PET_GAIT.walkBelow ? "walk" : "run")
+  : v >= PET_GAIT.runFrom ? "run"
+  : prev === "idle" && v < PET_GAIT.walkFrom ? "idle" : "walk";
+
 interface PetMeshProps {
   species: PetSpecies;
   motion?: PetMotion;
+  speed?: RefObject<number>;
 }
 
-function PetMesh({ species, motion = "idle" }: PetMeshProps) {
+function PetMesh({ species, motion = "idle", speed }: PetMeshProps) {
   return (
     <Suspense fallback={null}>
       {species === SHIBA_PET_SPECIES ? (
@@ -103,7 +118,7 @@ function PetMesh({ species, motion = "idle" }: PetMeshProps) {
           action={motion === "idle" ? "idle" : "walk"}
         />
       ) : (
-        <AnimatedPet species={species} motion={motion} />
+        <AnimatedPet species={species} motion={motion} speed={speed} />
       )}
     </Suspense>
   );
@@ -112,9 +127,10 @@ function PetMesh({ species, motion = "idle" }: PetMeshProps) {
 interface AnimatedPetProps {
   species: keyof typeof PET_MODELS;
   motion: PetMotion;
+  speed?: RefObject<number>;
 }
 
-function AnimatedPet({ species, motion }: AnimatedPetProps) {
+function AnimatedPet({ species, motion, speed }: AnimatedPetProps) {
   const { scene, animations } = useGLTF(PET_MODELS[species]);
   const model = useMemo(() => {
     const copy = clone(scene);
@@ -146,6 +162,12 @@ function AnimatedPet({ species, motion }: AnimatedPetProps) {
       action.fadeOut(0.15);
     };
   }, [actions, clip]);
+
+  useFrame(() => {
+    const action = actions[clip];
+    if (!action || !speed || motion === "idle") return;
+    action.timeScale = THREE.MathUtils.clamp(speed.current / CLIP_SPEED[species][motion], 0.5, 2);
+  });
 
   const ready = usePrecompiled(model);
   return <group visible={ready}><primitive object={model} dispose={null} /></group>;
@@ -193,6 +215,7 @@ export function PetCompanion({ species, name, owner, scale, bestie, ownerName }:
   const initialized = useRef(false);
   const [motion, setMotion] = useState<PetMotion>("idle");
   const target = useMemo(() => new THREE.Vector3(), []);
+  const speed = useRef(0);
   useFrame((_, dt) => {
     const avatar = owner.current;
     const pet = root.current;
@@ -202,7 +225,7 @@ export function PetCompanion({ species, name, owner, scale, bestie, ownerName }:
     target.set(x - Math.sin(yaw), 0, z - Math.cos(yaw));
     target.y = citySurfaceHeight(target.x, target.z);
     const distance = pet.position.distanceTo(target);
-    const moving = initialized.current && distance > 0.08 && distance <= 5;
+    let moved = 0;
     if (!initialized.current || distance > 5) {
       pet.position.copy(target);
       pet.rotation.y = yaw;
@@ -214,16 +237,19 @@ export function PetCompanion({ species, name, owner, scale, bestie, ownerName }:
       const facing = distance > 0.08 ? Math.atan2(dx, dz) : yaw;
       const turn = facing - pet.rotation.y;
       pet.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+      moved = distance * blend;
       pet.position.lerp(target, blend);
     }
-    const nextMotion = moving ? (distance > 0.65 ? "run" : "walk") : "idle";
+    // Chọn dáng theo tốc độ thật (trước đây theo khoảng cách: chủ chạy mà pet vẫn đi bộ, trượt chân)
+    if (dt > 0) speed.current = THREE.MathUtils.damp(speed.current, moved / dt, 8, dt);
+    const nextMotion = nextGait(motion, speed.current);
     if (nextMotion !== motion) setMotion(nextMotion);
   });
   if (!isPetSpecies(species)) return null;
   return (
     <group ref={root} name={name ?? species}>
       <Grow scale={scale ?? 1}>
-        <PetMesh key={species} species={species} motion={motion} />
+        <PetMesh key={species} species={species} motion={motion} speed={speed} />
       </Grow>
       {name && <PetLabel name={name} sub={bestieLine(bestie, ownerName)} scale={scale ?? 1} />}
     </group>

@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG } from "@avoria/game-config";
 import type { FarmPlotView } from "@avoria/game-client/bridge";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiFarmer, GiHearts, GiHouse, GiMagnifyingGlass, GiPerson, GiPresent } from "./icons";
@@ -16,6 +16,9 @@ export type FriendPlayer = {
   username: string;
   displayName: string;
   level: number;
+  /** Chỉ có ở danh sách bạn: độ thân mật (mốc cầu hôn MARRIAGE_CONFIG.minIntimacy) và đã thả tim hôm nay. */
+  intimacy?: number;
+  heartedToday?: boolean;
 };
 
 export type FriendsData = {
@@ -64,6 +67,8 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
   const [giftCode, setGiftCode] = useState("");
   const [giftQty, setGiftQty] = useState(1);
   const [hearted, setHearted] = useState<Record<string, boolean>>({});
+  // Huỷ kết bạn bấm 2 lần: lần đầu hỏi lại để khỏi mất bạn vì bấm nhầm
+  const [confirmUnfriend, setConfirmUnfriend] = useState<string | null>(null);
   const [loading, setLoading] = useState(!mockData);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +151,8 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
     await withLock(async () => {
       await api(`v1/farms/${encodeURIComponent(friend.username)}/heart`, { method: "POST" });
       setHearted((p) => ({ ...p, [friend.username]: true }));
-      onToast?.(`✓ Đã thả tim vườn ${friend.displayName}`);
+      onToast?.(`✓ Đã thả tim vườn ${friend.displayName} · +${MARRIAGE_CONFIG.intimacy.HEART} thân mật`);
+      await load();
       onChanged();
     });
   }
@@ -227,13 +233,18 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
   }
 
   async function unfriend(friend: FriendPlayer) {
+    if (confirmUnfriend !== friend.id) {
+      setConfirmUnfriend(friend.id);
+      return;
+    }
+    setConfirmUnfriend(null);
     if (mockData) {
       setData((prev) => (prev ? { ...prev, friends: prev.friends.filter((p) => p.id !== friend.id) } : prev));
       return;
     }
     await withLock(async () => {
       await api(`v1/friends/${encodeURIComponent(friend.id)}`, { method: "DELETE" });
-      onToast?.(`Đã xóa ${friend.displayName} khỏi danh sách bạn`);
+      onToast?.(data?.friends.some((f) => f.id === friend.id) ? `Đã xóa ${friend.displayName} khỏi danh sách bạn` : `Đã huỷ lời mời gửi ${friend.displayName}`);
       if (giftTarget?.id === friend.id) setGiftTarget(null);
       await load();
       onChanged();
@@ -301,7 +312,9 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
                       <span className="gpn-qbadge lock num">Lv {f.level}</span>
                     </div>
                     <small className="num">ID: {f.username}</small>
-                    <small className="num">Player UUID: {f.id}</small>
+                    <small className="num" title={`Thăm vườn +${MARRIAGE_CONFIG.intimacy.VISIT}, thả tim +${MARRIAGE_CONFIG.intimacy.HEART}, giúp vườn +${MARRIAGE_CONFIG.intimacy.HELP}, tặng quà +${MARRIAGE_CONFIG.intimacy.GIFT} · tối đa ${MARRIAGE_CONFIG.intimacyDailyCap}/ngày · đủ ${MARRIAGE_CONFIG.minIntimacy} mở cầu hôn`}>
+                      ❤ Thân mật {f.intimacy ?? 0}/{MARRIAGE_CONFIG.minIntimacy}
+                    </small>
                   </div>
                   <div className="gpn-factions">
                     <button
@@ -315,10 +328,10 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
                     <button
                       type="button"
                       className="gpn-btn sm alt"
-                      disabled={busy || !unlocked || hearted[f.username]}
+                      disabled={busy || !unlocked || hearted[f.username] || f.heartedToday}
                       onClick={() => sendHeart(f)}
                     >
-                      <GiHearts aria-hidden /> {hearted[f.username] ? "Đã tim" : "Thả tim"}
+                      <GiHearts aria-hidden /> {hearted[f.username] || f.heartedToday ? "Đã tim" : "Thả tim"}
                     </button>
                     <button
                       type="button"
@@ -336,7 +349,7 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
                       title="Hủy kết bạn"
                       aria-label={`Hủy kết bạn với ${f.displayName}`}
                     >
-                      ×
+                      {confirmUnfriend === f.id ? "Chắc chắn huỷ?" : "×"}
                     </button>
                   </div>
                 </div>
@@ -424,7 +437,10 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
               <div className="gpn-gc-items">
                 {data.outgoing.map((o) => (
                   <span key={o.id} className="gpn-rw num">
-                    {o.displayName} ({o.username})
+                    {o.displayName} ({o.username}){" "}
+                    <button type="button" className="gpn-btn sm alt" disabled={busy} onClick={() => unfriend(o)}>
+                      {confirmUnfriend === o.id ? "Chắc chắn huỷ?" : "Huỷ lời mời"}
+                    </button>
                   </span>
                 ))}
               </div>

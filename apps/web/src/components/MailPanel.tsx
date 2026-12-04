@@ -28,6 +28,13 @@ export type MailView = {
   createdAt: string;
 };
 
+interface MailClaimReceipt {
+  id: string;
+  xu: number;
+  complete: boolean;
+  remaining: MailItemAttachment[];
+}
+
 export function countUnclaimedMail(mails: MailView[] | null): number {
   return mails ? mails.filter((m) => !m.claimed).length : 0;
 }
@@ -100,6 +107,14 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
       .finally(() => setLoading(false));
   }, [load, mockData]);
 
+  function applyClaims(receipts: MailClaimReceipt[]) {
+    const byId = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+    setMails((mails) => mails.map((mail) => {
+      const receipt = byId.get(mail.id);
+      return receipt ? { ...mail, claimed: receipt.complete, attachments: { items: receipt.remaining } } : mail;
+    }));
+  }
+
   async function claimOne(mail: MailView) {
     if (mail.claimed || busyRef.current) return;
     if (mockData) {
@@ -112,17 +127,18 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ xu: number; complete: boolean }>(`v1/mail/${encodeURIComponent(mail.id)}/claim`, {
+      const res = await api<MailClaimReceipt>(`v1/mail/${encodeURIComponent(mail.id)}/claim`, {
         method: "POST",
       });
       if (res.xu > 0) onBalancePatch?.(res.xu);
+      applyClaims([res]);
+      onChanged();
       onToast?.(
         res.complete
           ? "✓ Đã nhận đính kèm từ thư"
           : "Túi đã đầy một phần — đồ dư vẫn giữ lại trong thư",
       );
-      await load();
-      onChanged();
+      await load().catch(() => setError("Đã nhận đính kèm nhưng chưa tải lại được hộp thư."));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không nhận được đính kèm.");
     } finally {
@@ -145,17 +161,18 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ mails: { xu: number; complete: boolean }[] }>("v1/mail/claim-all", { method: "POST" });
+      const res = await api<{ mails: MailClaimReceipt[] }>("v1/mail/claim-all", { method: "POST" });
       const totalXu = res.mails.reduce((s, r) => s + r.xu, 0);
       if (totalXu > 0) onBalancePatch?.(totalXu);
+      applyClaims(res.mails);
       const partial = res.mails.some((r) => !r.complete);
+      onChanged();
       onToast?.(
         partial
           ? "✓ Đã nhận thư — một số món còn nằm lại vì túi đầy"
           : `✓ Đã nhận xong ${res.mails.length} thư`,
       );
-      await load();
-      onChanged();
+      await load().catch(() => setError("Đã nhận thư nhưng chưa tải lại được hộp thư."));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không nhận được tất cả thư.");
     } finally {

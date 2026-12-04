@@ -86,6 +86,10 @@ export const MarriageStateSchema = z.object({
 });
 
 export type MarriageState = z.infer<typeof MarriageStateSchema>;
+export interface MarriageCommandResult {
+  ok: true;
+  proposalExpired?: true;
+}
 export type MarriageProposalInput = z.infer<typeof MarriageProposalSchema>;
 export type MarriageChestDeposit = z.infer<typeof MarriageChestDepositSchema>;
 export type MarriageChestWithdraw = z.infer<typeof MarriageChestWithdrawSchema>;

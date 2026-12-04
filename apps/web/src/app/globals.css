@@ -166,7 +166,7 @@ input {
   font-weight: 590;
   color: var(--text-dim);
 }
-.field input {
+.field input:not([type="color"]) {
   width: 100%;
   min-height: 52px;
   padding: 0 16px;
@@ -179,13 +179,13 @@ input {
   letter-spacing: -0.43px;
   caret-color: var(--tint);
 }
-.field input::placeholder {
+.field input:not([type="color"])::placeholder {
   color: var(--text-faint);
 }
-.field input:disabled {
+.field input:not([type="color"]):disabled {
   opacity: 0.5;
 }
-.field input[aria-invalid="true"] {
+.field input:not([type="color"])[aria-invalid="true"] {
   box-shadow: inset 0 0 0 1.5px var(--danger);
 }
 .rules {
@@ -226,6 +226,174 @@ input {
   border-radius: 20px;
   background: rgba(255, 59, 48, 0.12);
   font-size: 15px;
+}
+
+/* ── Màn chọn nhân vật (/create) theo phong cách GamePanel gỗ ấm + nền trời đồi ── */
+.cc-page {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 20px 12px 28px;
+  background: linear-gradient(#7cc4f2 0%, #bfe6fb 55%, #e8f6d2 100%);
+  overflow-x: hidden;
+}
+.cc-backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.cc-logo {
+  position: relative;
+  z-index: 1;
+  width: min(260px, 66vw);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(40, 60, 20, 0.3));
+}
+.cc-panel {
+  position: relative;
+  z-index: 1;
+  max-height: none;
+  margin-top: 12px;
+}
+.cc-panel-wide {
+  width: min(840px, 100%);
+}
+.cc-panel .gpn-head {
+  display: grid;
+  gap: 2px;
+  padding: 14px 20px 10px 64px;
+}
+.cc-panel.has-close .gpn-head {
+  padding-right: 52px;
+}
+.cc-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.cc-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 340px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #6a5332;
+  background: #e3efda;
+}
+.cc-stage > div {
+  flex: 1;
+  border-radius: 0 !important;
+}
+.cc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cc-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.cc-presets .gpn-btn {
+  width: 100%;
+  padding: 8px 14px;
+  white-space: normal;
+}
+.cc-colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cc-color {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 230, 180, 0.08);
+  border: 1.5px solid #6a5332;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff4dc;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.12s;
+}
+.cc-color:hover {
+  background: rgba(255, 230, 180, 0.15);
+  border-color: #c9a050;
+}
+.cc-color:active {
+  transform: scale(0.98);
+}
+.cc-color:has(input:focus-visible) {
+  outline: 2px solid #ffd45a;
+  outline-offset: 2px;
+}
+.cc-color span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+.cc-color input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cc-color input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.cc-color input[type="color"]::-webkit-color-swatch {
+  border: 2px solid #e8dcc0;
+  border-radius: 50%;
+}
+.cc-color input[type="color"]::-moz-color-swatch {
+  border: 2px solid #e8dcc0;
+  border-radius: 50%;
+}
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.cc-actions > .gpn-btn {
+  flex: 1 1 140px;
+}
+@media (max-width: 680px) {
+  .cc-layout {
+    grid-template-columns: 1fr;
+  }
+  .cc-stage {
+    min-height: 0;
+  }
+  .cc-stage > div {
+    height: 250px !important;
+  }
 }
 
 /* ── Toggle - Switch: 64×28 bo 100; tắt (60,60,67) 30%, bật #34c759; núm trắng 38×24, nhấn thì núm kính 58×38 */
@@ -1024,6 +1192,9 @@ a {
   width: 22px;
   height: 22px;
 }
+/* Icon trạng thái đã tự có khung tròn nên bỏ khung CSS */
+.gt-ic:has(.li-img) { background: none; border: 0; }
+.gt-ic .li-img { width: 30px; height: 30px; vertical-align: 0; }
 .gt-ic svg {
   width: 17px;
   height: 17px;
@@ -1854,7 +2025,8 @@ a {
 .hd2-chat {
   display: grid;
   gap: 6px;
-  width: min(300px, 55vw);
+  /* chữ to thì khung rộng theo để mỗi dòng vẫn đọc đủ ý */
+  width: min(calc(25 * var(--chat-fs, 12px)), 55vw);
   padding: 7px 9px;
   border-radius: 14px;
   background: rgba(15, 23, 42, 0.64);
@@ -1890,7 +2062,7 @@ a {
   background: rgba(255, 255, 255, 0.22);
 }
 .hd2-chat .line {
-  font-size: 12px;
+  font-size: var(--chat-fs, 12px);
   color: #f5e6c8;
   padding: 0 2px;
 }
@@ -1909,14 +2081,14 @@ a {
   background: rgba(0, 0, 0, 0.35);
   color: #fff;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: calc(var(--chat-fs, 12px) + 1px);
   min-width: 0;
   flex: 1;
 }
 .hd2-chat-list {
   display: grid;
   gap: 3px;
-  max-height: 132px;
+  max-height: calc(11 * var(--chat-fs, 12px));
   overflow-y: auto;
   padding: 2px 0;
 }
@@ -4539,11 +4711,35 @@ a {
   background: #4caf3a;
 }
 .cm-mini-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   padding: 4px 8px;
-  font-size: 10px;
+  font-size: 12px;
   color: #bfb090;
-  text-align: center;
   border-top: 1px solid rgba(255, 224, 160, 0.1);
+}
+/* tên đường đang đi: chữ to, sáng để liếc là đọc được khi lái */
+.cm-mini-foot b {
+  color: #fff4dc;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-compass {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.cm-compass i {
+  display: inline-block;
+  font-style: normal;
+  color: #ff6b5a;
+  font-weight: 900;
+  transition: transform 0.2s linear;
 }
 .cm-hud-acts {
   display: flex;
@@ -6800,4 +6996,41 @@ button.pc-card:disabled { cursor: default; }
     bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 78px) + 96px);
   }
   .poi-prompt kbd { display: none; }
+}
+.ph-event-body { display: grid; gap: 6px; width: 100%; text-align: left; }
+
+/* Cài đặt "Giảm chuyển động": tắt hoạt ảnh/chuyển cảnh giao diện, không đụng cảnh 3D */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Tên đường giữa trên màn hình: chữ to, nền tối để đọc lướt khi đang lái */
+.hd2-road {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(420px, calc(100vw - 280px));
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 230, 180, 0.22);
+  color: #fff4dc;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .hd2-road { top: auto; bottom: calc(var(--safe-bottom, 0px) + 150px); max-width: calc(100vw - 32px); font-size: 14px; }
 }

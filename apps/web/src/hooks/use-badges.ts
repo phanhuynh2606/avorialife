@@ -20,7 +20,7 @@ const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
 export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: (message: string) => void) {
   const [badges, setBadges] = useState(NO_BADGES);
   const [daily, setDaily] = useState<DailyQuestResponse | null>(null);
-  const [notifications, setNotifications] = useState<NotificationFeed | null>(null);
+  const [notifications, setNotifications] = useState<(NotificationFeed & { stale?: true }) | null>();
   const knownNotifications = useRef<Set<string> | null>(null);
   const knownMail = useRef<Set<string> | null>(null);
   const refreshSequence = useRef(0);
@@ -47,8 +47,9 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
         messages.push(...feed.items.filter((item) => !item.readAt && !previous.has(item.id)).map((item) => item.title));
       }
       knownNotifications.current = new Set(feed.items.map((item) => item.id));
-      setNotifications(feed);
     }
+    if (feed) setNotifications(feed);
+    else setNotifications((previous) => previous ? { ...previous, stale: true } : null);
     if (mailRes) {
       const previous = knownMail.current;
       if (previous && mailRes.some((mail) => !mail.claimed && !previous.has(mail.id))) {

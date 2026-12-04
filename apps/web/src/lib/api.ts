@@ -132,6 +132,23 @@ export async function api<T = unknown>(
   }
 }
 
+// Thao tác có tiền/vật phẩm: lỗi mạng hoặc 5xx thì chưa biết server đã làm chưa, nên bấm lại cùng thao tác
+// (cùng path + body) gửi lại key cũ để server trả kết quả cũ thay vì trừ lần hai. Server trả lời rõ thì bỏ key.
+const retryKeys = new Map<string, string>();
+export async function idempotentApi<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  const sig = `${path} ${typeof init.body === "string" ? init.body : ""}`;
+  const key = retryKeys.get(sig) ?? crypto.randomUUID();
+  retryKeys.set(sig, key);
+  try {
+    const result = await api<T>(path, { ...init, headers: { ...init.headers, "Idempotency-Key": key } });
+    retryKeys.delete(sig);
+    return result;
+  } catch (e) {
+    if (e instanceof ApiError && e.status > 0 && e.status < 500) retryKeys.delete(sig);
+    throw e;
+  }
+}
+
 export async function login(email: string, password: string) {
   const d = await send("v1/auth/login", {
     method: "POST",

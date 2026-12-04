@@ -15,8 +15,9 @@ import {
 } from "@avoria/game-config";
 import type { PlayerVehicleView } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
+import { VehIcon } from "./icons";
 
 export interface VehicleState {
   active: VehicleCode | null;
@@ -66,10 +67,8 @@ export function VehicleShop({
     const locked = !owned && level < v.unlockLevel;
     const buy = (currency: "GOLD" | "GEMS") =>
       run(async () => {
-        const res = await api<VehicleState>("v1/city/vehicles/buy", {
-          method: "POST",
-          headers: { "Idempotency-Key": crypto.randomUUID() },
-          body: JSON.stringify({ kind, currency }),
+        const res = await idempotentApi<VehicleState>("v1/city/vehicles/buy", {
+          method: "POST", body: JSON.stringify({ kind, currency }),
         });
         onChanged(res);
         onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
@@ -89,26 +88,26 @@ export function VehicleShop({
         <span className={`vh-tier vh-${v.tier}`}>{vehicleCategoryLabel(kind, v)}</span>
         <div className="vh-pic">
           <img src={`/images/vehicles/${kind}.webp`} alt={v.name} loading="lazy" />
-          {locked && <span className="vh-lock">🔒 Cần cấp {v.unlockLevel}</span>}
+          {locked && <span className="vh-lock"><VehIcon.lock /> Cần cấp {v.unlockLevel}</span>}
           {owned && <span className="vh-own">{active ? "★ Đang đi" : "✓ Đã có"}</span>}
         </div>
         <b className="vh-name">{v.name}</b>
         <div className="vh-stats">
-          <span>⚡ {Math.round(v.speed * 3.6)} km/h</span>
-          <span>{v.energy === "electric" ? "🔋" : v.energy === "petrol" ? "⛽" : "🦵"} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
+          <span><VehIcon.speed /> {Math.round(v.speed * 3.6)} km/h</span>
+          <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned ? (
           <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={choose}>
-            {active ? "Đang đi" : "Đi xe này"}
+            {active ? "Đang đi" : <><VehIcon.key /> Đi xe này</>}
           </button>
         ) : (
           <div className="vh-buy">
             <button type="button" className="vh-btn vh-btn-xu" disabled={busy || locked} onClick={() => buy("GOLD")}>
-              {v.priceXu ? <>🪙 {vnd(v.priceXu)}</> : "Nhận miễn phí"}
+              {v.priceXu ? <><VehIcon.coin /> {vnd(v.priceXu)}</> : "Nhận miễn phí"}
             </button>
             {v.priceXu > 0 && v.priceGems != null && (
               <button type="button" className="vh-btn vh-btn-gem" disabled={busy || locked} onClick={() => buy("GEMS")}>
-                💎 {vnd(v.priceGems)}
+                <VehIcon.gem /> {vnd(v.priceGems)}
               </button>
             )}
           </div>
@@ -145,15 +144,13 @@ function RescueButton({ onToast }: { onToast: (m: string) => void }) {
       title={`Mỗi ngày miễn phí ${freePerDay} lần, sau đó ${priceXu} Xu/lần`}
       onClick={() =>
         run(async () => {
-          const res = await api<{ cost: number; freeLeft: number }>("v1/city/vehicles/rescue", {
-            method: "POST",
-            headers: { "Idempotency-Key": crypto.randomUUID() },
-          });
-          onToast(res.cost ? `🛟 Cứu hộ xong (-${res.cost} Xu)` : "🛟 Cứu hộ miễn phí xong, chạy về trạm gần nhất nhé");
+          const res = await idempotentApi<{ cost: number; freeLeft: number }>("v1/city/vehicles/rescue", {
+            method: "POST", });
+          onToast(res.cost ? `✓ Cứu hộ xong (-${res.cost} Xu)` : "✓ Cứu hộ miễn phí xong, chạy về trạm gần nhất nhé");
         }, "Chưa gọi được cứu hộ")
       }
     >
-      🛟 Gọi cứu hộ
+      <VehIcon.rescue /> Gọi cứu hộ
     </button>
   );
 }
@@ -177,16 +174,14 @@ function FastChargeButton({
       disabled={busy}
       onClick={() =>
         run(async () => {
-          const res = await api<{ cost: number }>("v1/city/vehicles/fast-charge", {
-            method: "POST",
-            headers: { "Idempotency-Key": crypto.randomUUID() },
-          });
+          const res = await idempotentApi<{ cost: number }>("v1/city/vehicles/fast-charge", {
+            method: "POST", });
           onDone();
-          onToast(`⚡ Sạc nhanh xong (-${res.cost} Xu)`);
+          onToast(`✓ Sạc nhanh xong (-${res.cost} Xu)`);
         }, "Chưa sạc nhanh được")
       }
     >
-      ⚡ Sạc nhanh ngay — {fastChargeCost(secondsLeft)} Xu
+      <VehIcon.charge /> Sạc nhanh ngay — {fastChargeCost(secondsLeft)} Xu
     </button>
   );
 }
@@ -229,25 +224,23 @@ export function FuelStation({
             disabled={busy || cost <= 0 || charging > 0}
             onClick={() =>
               run(async () => {
-                const res = await api<{ kind: VehicleCode; fuelM: number; cost: number; chargeUntil: string | null }>(
+                const res = await idempotentApi<{ kind: VehicleCode; fuelM: number; cost: number; chargeUntil: string | null }>(
                   "v1/city/vehicles/refuel",
                   {
-                    method: "POST",
-                    headers: { "Idempotency-Key": crypto.randomUUID() },
-                    body: JSON.stringify({ stationCode: code }),
+                    method: "POST", body: JSON.stringify({ stationCode: code }),
                   },
                 );
                 onRefueled(res.kind, res.fuelM, res.chargeUntil);
                 onToast(
                   res.chargeUntil
-                    ? `⚡ Đang sạc (-${res.cost} Xu), chờ sạc xong mới đi được xe`
+                    ? `✓ Đang sạc (-${res.cost} Xu), chờ sạc xong mới đi được xe`
                     : `✓ Đã đổ đầy xăng (-${res.cost} Xu)`,
                 );
               }, "Chưa nạp được")
             }
           >
             {charging > 0
-              ? `⚡ Đang sạc… còn ${clock(charging)}`
+              ? <><VehIcon.charge /> Đang sạc… còn {clock(charging)}</>
               : cost <= 0
                 ? "Đã đầy"
                 : `${fuel === "petrol" ? "Đổ đầy" : "Sạc đầy"} — ${cost} Xu`}

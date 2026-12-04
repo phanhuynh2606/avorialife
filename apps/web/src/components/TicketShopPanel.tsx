@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 
 interface TicketShopData {
   tickets: number;
@@ -54,10 +54,8 @@ export function TicketShopPanel({
   const redeem = async (code: string) => {
     setBusy(code);
     try {
-      const res = await api<{ name: string; tickets: number }>("v1/city/ticket-shop/redeem", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ code }),
+      const res = await idempotentApi<{ name: string; tickets: number }>("v1/city/ticket-shop/redeem", {
+        method: "POST", body: JSON.stringify({ code }),
       });
       onToast(`✓ Đổi thành công: ${res.name} (còn ${res.tickets} 🎟️)`);
       await Promise.all([load(), onChanged()]);
@@ -71,10 +69,8 @@ export function TicketShopPanel({
   const claimCleanStreet = async () => {
     setBusy("clean_street");
     try {
-      const res = await api<{ rewardTickets: number }>("v1/city/clean-street/claim", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-      });
+      const res = await idempotentApi<{ rewardTickets: number }>("v1/city/clean-street/claim", {
+        method: "POST", });
       onToast(`✓ Nhận thưởng Phố Sạch tuần: +${res.rewardTickets} 🎟️`);
       await Promise.all([load(), onChanged()]);
     } catch (e) {

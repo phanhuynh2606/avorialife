@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { playSfx, type SfxName } from "@avoria/game-client/audio";
 import { HOME_CONFIG } from "@avoria/game-config";
-import { api, ApiError } from "../../lib/api";
+import { api, idempotentApi, ApiError } from "../../lib/api";
 import { DetailBar, GamePanel, ItemCard } from "../ui";
-import { Icon } from "../icons";
+import { Icon, StatusIcon } from "../icons";
 import { remaining } from "../PlotPanel";
 
 type House = {
@@ -59,7 +59,7 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError(null);
     try {
-      await api(path, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: body ? JSON.stringify(body) : undefined });
+      await idempotentApi(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
       if (sound) playSfx(sound);
       await load();
       await onChanged();
@@ -103,7 +103,7 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
           {tab === "house"
             ? LEVELS.map((l) => (
               <ItemCard key={l.level} icon={<Img src={HOUSE_IMG(l.level)} />} name={`Nhà cấp ${l.level}`}
-                sub={house.building?.toLevel === l.level ? `⏳ ${remaining(house.building.finishAt, offset, now)}`
+                sub={house.building?.toLevel === l.level ? <><StatusIcon.hourglass /> {remaining(house.building.finishAt, offset, now)}</>
                   : l.level <= house.level ? (l.level === house.level ? "Đang ở" : "Đã xây")
                   : <><Icon.coin /> {fmt(l.costXu)}</>}
                 lockedLevel={l.level > house.level && level < l.unlockLevel ? l.unlockLevel : undefined}
@@ -111,7 +111,7 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
             ))
             : trees.map((t) => (
               <ItemCard key={t.code} icon={<Img src={TREE_IMG[t.code] ?? ""} />} name={t.name}
-                sub={!t.owned ? <><Icon.coin /> {fmt(t.saplingXu ?? 0)}</> : t.ripe ? "Chín rồi!" : `⏳ ${remaining(t.readyAt, offset, now)}`}
+                sub={!t.owned ? <><Icon.coin /> {fmt(t.saplingXu ?? 0)}</> : t.ripe ? "Chín rồi!" : <><StatusIcon.hourglass /> {remaining(t.readyAt, offset, now)}</>}
                 lockedLevel={!t.owned && level < t.unlockLevel ? t.unlockLevel : undefined}
                 selected={pick === t.code} onClick={() => setPick(t.code)} />
             ))}

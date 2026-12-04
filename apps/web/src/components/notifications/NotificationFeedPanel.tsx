@@ -13,7 +13,7 @@ import { api, ApiError } from "../../lib/api";
 import { GamePanel } from "../ui";
 
 interface NotificationFeedPanelProps {
-  feed: NotificationFeed | null;
+  feed: (NotificationFeed & { stale?: true }) | null | undefined;
   onClose(): void;
   onRead(): Promise<void>;
 }
@@ -49,6 +49,17 @@ export function NotificationFeedPanel({
     }
   }
 
+  async function retryFeed() {
+    setBusy(true);
+    try {
+      await onRead();
+    } catch {
+      setError("Không tải được thông báo cá nhân.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     api(OPS_STATUS, { signal: controller.signal })
@@ -67,10 +78,18 @@ export function NotificationFeedPanel({
   return (
     <GamePanel title="Thông báo" icon="🔔" onClose={onClose} size="sm">
       <div className="gpn-qlist">
-        {(!feed || announcements === undefined) && (
+        {(feed === undefined || announcements === undefined) && (
           <div className="gpn-empty">Đang tải thông báo…</div>
         )}
-        {feed?.items.length === 0 && announcements?.length === 0 && (
+        {(feed === null || feed?.stale) && (
+          <div className="gpn-err" role="alert">
+            Không tải được thông báo cá nhân.{" "}
+            <button type="button" className="gpn-btn sm" disabled={busy} onClick={() => void retryFeed()}>
+              Thử lại
+            </button>
+          </div>
+        )}
+        {feed?.items.length === 0 && !feed.stale && announcements?.length === 0 && (
           <div className="gpn-empty">Chưa có thông báo.</div>
         )}
         {announcements === null && (

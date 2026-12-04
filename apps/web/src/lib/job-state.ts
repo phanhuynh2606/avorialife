@@ -13,6 +13,8 @@ export function setJobState(next: JobStateEvent | null) {
   subs.forEach((f) => f());
 }
 
+export const getJobState = () => state;
+
 export const useJobState = () =>
   useSyncExternalStore(
     (f) => (subs.add(f), () => void subs.delete(f)),

@@ -10,6 +10,7 @@ import {
 } from "@avoria/contracts";
 import {
   POIS,
+  SHIPPER_CLASS_LICENSE,
   SHIPPER_GEAR_POI,
   SHIPPER_KIND,
   SHIPPER_REGISTER_POI,
@@ -82,8 +83,8 @@ export function ShipperPanel({
   function command(action: ShipperAction, id: string) {
     return act(`${ApiRoutes.SHIPPER.BASE}/${action}`, { orderId: id });
   }
-  const profileOp = (op: string) =>
-    act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, {});
+  const profileOp = (op: string, body: object = {}) =>
+    act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, body);
   const CLASS_NAME = { BIKE: "Hạng Đạp", MOTO: "Hạng Máy", CAR: "Hạng Ô tô" };
   const CLASS_ORDER = ["BIKE", "MOTO", "CAR"];
   // ponytail: bước hồ sơ tối thiểu trong panel; màn hồ sơ đóng dấu + thoại NPC làm ở S2-04
@@ -209,6 +210,24 @@ export function ShipperPanel({
                 </button>
               </>
             )}
+            {profileStep === "class" && board.requiredClass !== "BIKE" && (() => {
+              const target = board.requiredClass;
+              const license = SHIPPER_CLASS_LICENSE[target];
+              const hasLicense = board.licenses.includes(license);
+              return (
+                <button
+                  className="gpn-btn sm"
+                  type="button"
+                  disabled={busy || !hasLicense}
+                  title={hasLicense ? undefined : `Cần bằng lái ${license} (Trung tâm sát hạch chưa mở)`}
+                  onClick={() => void profileOp("rank", { vehicleClass: target })}
+                >
+                  {hasLicense
+                    ? `Nâng lên ${CLASS_NAME[target]} · ${formatXu(board.rankUpFeeXu[target])} Xu`
+                    : `Cần bằng ${license} để nâng ${CLASS_NAME[target]}`}
+                </button>
+              );
+            })()}
             {profileStep === "resume" && (
               <button
                 className="gpn-btn sm"
@@ -272,7 +291,7 @@ export function ShipperPanel({
               className={active.vip ? "gpn-ocard vip" : "gpn-ocard"}
               aria-label="Đơn Shipper đang thực hiện"
             >
-              <OrderInfo offer={active} />
+              <OrderInfo farePct={board.farePct} offer={active} />
               <p className="gpn-obar">
                 {active.pickedUp
                   ? "Đang trên đường giao"
@@ -333,7 +352,7 @@ export function ShipperPanel({
                     className={offer.vip ? "gpn-ocard vip" : "gpn-ocard"}
                     key={offer.id}
                   >
-                    <OrderInfo offer={offer} />
+                    <OrderInfo farePct={board.farePct} offer={offer} />
                     <div className="gpn-ofoot">
                       <small>
                         {needsMotor
@@ -367,7 +386,11 @@ export function ShipperPanel({
   );
 }
 
-function OrderInfo({ offer }: { offer: ShipperOffer }) {
+// Số Xu dự kiến đúng như server trả: phần giá hàng giữ nguyên, phần cước nhân tỉ lệ cước giảm dần trong ngày
+const fareXu = (xu: number, offer: ShipperOffer, pct: number) =>
+  offer.goodsXu + Math.round((xu - offer.goodsXu) * pct);
+
+function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number }) {
   return (
     <>
       <div className="gpn-ohead">
@@ -402,13 +425,13 @@ function OrderInfo({ offer }: { offer: ShipperOffer }) {
           </div>
         )}
         <div>
-          {formatXu(offer.rewardXu)} Xu · {offer.xp} XP · {offer.reputation} uy
+          {formatXu(fareXu(offer.rewardXu, offer, farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
           tín
         </div>
         {offer.fastRewardXu > offer.rewardXu && (
           <small>
             Giao trước {Math.round(offer.tipBefore * 100)}% thời hạn nhận{" "}
-            {formatXu(offer.fastRewardXu)} Xu.
+            {formatXu(fareXu(offer.fastRewardXu, offer, farePct))} Xu.
           </small>
         )}
       </div>

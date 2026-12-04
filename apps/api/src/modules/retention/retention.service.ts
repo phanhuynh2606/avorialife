@@ -304,10 +304,16 @@ export class RetentionService {
       : [...cfg.titles, OPENING_TITLE];
     return {
       active: player?.activeTitle ?? null,
-      titles: definitions.map((t) => ({
-        ...t,
-        owned: owned.some((o) => o.titleCode === t.code),
-      })),
+      titles: [
+        ...definitions.map((t) => ({
+          ...t,
+          owned: owned.some((o) => o.titleCode === t.code),
+        })),
+        // Danh hiệu thư sự kiện/HTX có thể không nằm trong bảng retention: vẫn hiện để chọn được
+        ...owned
+          .filter((o) => !definitions.some((t) => t.code === o.titleCode))
+          .map((o) => ({ code: o.titleCode, name: o.titleCode.replace(/_/g, " "), owned: true })),
+      ],
     };
   }
 

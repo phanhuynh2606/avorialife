@@ -143,17 +143,17 @@ export function GuildPanel({
     void load().catch(() => undefined);
   }, [load]);
   useEffect(() => {
-    if (tab !== "farm") return;
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
-  }, [tab]);
+  }, []);
 
   const guild = status?.guild;
   const manager =
     guild?.role === GUILD_ROLE.LEADER || guild?.role === GUILD_ROLE.OFFICER;
   const leader = guild?.role === GUILD_ROLE.LEADER;
-  const unavailable =
-    !status || level < status.unlockLevel || !!status.leaveAvailableAt;
+  const leaveAvailableAt = status?.leaveAvailableAt;
+  const waiting = !!leaveAvailableAt && Date.parse(leaveAvailableAt) > now;
+  const unavailable = !status || level < status.unlockLevel || waiting;
   const currentSeed =
     guild?.crops.find((crop) => crop.code === seed) ?? guild?.crops[0];
   const slots = guild
@@ -201,17 +201,19 @@ export function GuildPanel({
                 Mở Hợp tác xã ở cấp {status.unlockLevel}.
               </p>
             )}
-            {status.leaveAvailableAt && (
+            {waiting && (
               <p className="gpn-hint">
                 Có thể vào hoặc lập HTX mới từ{" "}
-                {date.format(new Date(status.leaveAvailableAt))}.
+                {date.format(new Date(leaveAvailableAt))}.
               </p>
             )}
             <form
               className="gpn-gc-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                setQuery(search.trim());
+                const nextQuery = search.trim();
+                if (nextQuery === query) void load().catch(() => undefined);
+                else setQuery(nextQuery);
               }}
             >
               <input

@@ -120,6 +120,7 @@ export function Hud({
   onInventory,
   onLogout,
   onPasswordChanged,
+  onProfileChanged,
   onShop,
   onSell,
   onQuests,
@@ -153,6 +154,7 @@ export function Hud({
   onInventory: () => void;
   onLogout: () => void;
   onPasswordChanged?: () => void;
+  onProfileChanged?: () => void;
   /** Cửa hàng Chú Sáu */
   onShop: () => void;
   /** Nút + cạnh Xu: sạp Anh Tín bán nông sản lấy Xu */
@@ -203,6 +205,9 @@ export function Hud({
     bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
     bridge.send({ type: "setPetNames", show: prefs.petNames });
   }, [bridge, renderer, prefs.quality, prefs.limitFps, prefs.camSpeed, prefs.invertY, prefs.petNames]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", prefs.reduceMotion);
+  }, [prefs.reduceMotion]);
   const [fps, setFps] = useState(0);
   const [streetName, setStreetName] = useState<string>();
   const outdoorX = outdoorPosition?.x;
@@ -372,7 +377,7 @@ export function Hud({
                 <Icon.place />{" "}
                 {visiting
                   ? `Vườn của ${visiting.displayName}`
-                  : [profile.displayName, profile.activeTitleName, outdoorPosition ? streetName ?? "Hà Nội" : locationName].filter(Boolean).join(" · ")}
+                  : [profile.displayName, outdoorPosition ? undefined : locationName].filter(Boolean).join(" · ")}
               </span>
               {visiting && onGoHome && (
                 <button
@@ -508,12 +513,20 @@ export function Hud({
         </section>
       </div>
 
+      {/* Giữa trên: tên đường đang đi như app dẫn đường (danh hiệu đã hiện trên đầu nhân vật) */}
+      {outdoorPosition && !visiting && (
+        <div className="hd2-road" role="status" aria-label="Đường đang đi">
+          <Icon.place /> {streetName ?? "Hà Nội"}
+        </div>
+      )}
+
       {/* Trái dưới: chat có nút thu gọn, tự báo chiều cao --chat-h để BatchBar không bị đè */}
       <section
         ref={chatRef}
         className={`hd2-chat${chatOpen ? "" : " collapsed"}`}
         style={{
           ...corner,
+          ["--chat-fs" as string]: `${prefs.chatSize}px`,
           left: "var(--safe-left)",
           bottom: "var(--safe-bottom)",
         }}
@@ -654,6 +667,7 @@ export function Hud({
         onClose={() => setSettings(false)}
         onLogout={onLogout}
         onPasswordChanged={onPasswordChanged}
+        onProfileChanged={onProfileChanged}
         prefs={prefs}
         setPref={setPref}
         renderer={renderer}

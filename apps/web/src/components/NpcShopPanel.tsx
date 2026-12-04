@@ -9,7 +9,7 @@ import { POIS, POI_SERVICE } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SEASON_NAMES, type SeasonCode } from "@avoria/game-config";
 import { GiMeal, GiPlantSeed, GiSparkles } from "./icons";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
@@ -201,10 +201,8 @@ export function NpcShopPanel({
     onBalancePatch?.(deltaGold, deltaGems);
 
     try {
-      await api(`v1/farm-npcs/${path}`, {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
+      await idempotentApi(`v1/farm-npcs/${path}`, {
+        method: "POST", body: JSON.stringify(body),
       });
       const itemName = selection.item.name;
       setSelection(null);

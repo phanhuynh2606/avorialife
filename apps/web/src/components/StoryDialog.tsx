@@ -44,16 +44,23 @@ export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | 
   return { npc: STORY_FARM_NPC[story.npc as keyof typeof STORY_FARM_NPC] };
 }
 
+/** Tiến độ từng mục tiêu ("Thu trứng 2/3 · Nói chuyện Bà Tư 0/1"); cộng dồn các mục khác loại sẽ sai nghĩa. */
+export function storySteps(story: Story, onlyTodo = false) {
+  return story.objectives
+    .filter((o) => !onlyTodo || o.progress < o.target)
+    .map((o) => `${o.label ?? "Mục tiêu"} ${Math.min(o.progress, o.target)}/${o.target}`)
+    .join(" · ");
+}
+
 /** Dòng nhiệm vụ cốt truyện ghim trên HUD; bấm để NPC nói (nhận việc / nhắc / trả việc). */
 export function StoryPin({ story, onOpen }: { story: Story; onOpen: () => void }) {
   const who = NPC_NAME[story.npc] ?? story.npc;
-  const total = story.objectives.reduce((s, o) => s + o.target, 0);
-  const done = story.objectives.reduce((s, o) => s + Math.min(o.progress, o.target), 0);
+  const todo = storySteps(story, true);
   const sub =
     story.status === "LOCKED" ? `Mở ở Cấp ${story.level}`
     : story.status === "AVAILABLE" ? `${who} có việc nhờ`
     : story.status === "CLAIMABLE" ? `Xong rồi! Về gặp ${who}`
-    : total > 0 ? `${done}/${total}` : `Mang đồ cho ${who}`;
+    : todo || `Mang đồ cho ${who}`;
   return <button type="button" className={`story-pin ${story.status.toLowerCase()}`} onClick={onOpen} disabled={story.status === "LOCKED"}>
     <span aria-hidden>📜</span>
     <span className="story-pin-txt"><b>{story.name}</b><small>{sub}</small></span>
@@ -75,8 +82,7 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
   const lock = useRef(false);
   const last = line + 1 >= lines.length;
   const action = last && (story.status === "AVAILABLE" || story.status === "CLAIMABLE") ? story.status : null;
-  const total = story.objectives.reduce((s, o) => s + o.target, 0);
-  const done = story.objectives.reduce((s, o) => s + Math.min(o.progress, o.target), 0);
+  const steps = storySteps(story);
 
   async function act() {
     if (lock.current) return;
@@ -109,7 +115,7 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
       <div className="tut-body">
         <div className="tut-head">
           <span className="tut-name">{who}</span>
-          <span className="tut-goal">📜 {story.name}{total > 0 ? ` · ${done}/${total}` : ""}</span>
+          <span className="tut-goal">📜 {story.name}{steps ? ` · ${steps}` : ""}</span>
         </div>
         <p className="tut-text" key={line}>{lines[line]}</p>
         {error && <div className="gpn-err" role="alert">{error}</div>}

@@ -3,7 +3,7 @@
 import { DAY_MS, ORDERS_CONFIG, getGameDayStart } from "@avoria/game-config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiCrown, GiCycle, GiTruck } from "./icons";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
@@ -12,6 +12,8 @@ export type OrderItemReq = { code: string; name: string; quantity: number };
 
 export type OrderView = {
   slot: number;
+  /** Phiên bản đơn (server cấp); gửi kèm khi giao/đổi để không thao tác nhầm đơn đã đổi. */
+  version?: string;
   vip: boolean;
   items: OrderItemReq[];
   rewardXu: number;
@@ -100,21 +102,27 @@ export function OrdersPanel({ level, onClose, onChanged, onBalancePatch, onToast
     setError(null);
     onBalancePatch?.(order.rewardXu);
     try {
-      await api("v1/orders/deliver", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ slot: order.slot }),
+      await idempotentApi("v1/orders/deliver", {
+        method: "POST", body: JSON.stringify({ slot: order.slot, version: order.version }),
       });
-      onToast?.(`✓ Đã giao đơn +${order.rewardXu} Xu · +${order.xp} XP`);
-      await load();
-      onChanged();
     } catch (e) {
+      // chỉ hoàn số dư lạc quan khi chính lệnh giao thất bại
       onBalancePatch?.(-order.rewardXu);
       setError(e instanceof ApiError ? e.message : "Không giao được đơn này.");
+      await reloadAfter(e);
+      return;
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+    onToast?.(`✓ Đã giao đơn +${order.rewardXu} Xu · +${order.xp} XP`);
+    onChanged();
+    await load().catch(() => setError("Đã giao đơn nhưng chưa tải lại được bảng, mở lại bảng nhé."));
+  }
+
+  // Đơn vừa đổi ở tab khác / qua ngày: tải lại để thẻ hiện đúng đơn mới
+  async function reloadAfter(e: unknown) {
+    if (e instanceof ApiError && e.status === 409) await load().catch(() => undefined);
   }
 
   async function reroll(order: OrderView) {
@@ -127,16 +135,15 @@ export function OrdersPanel({ level, onClose, onChanged, onBalancePatch, onToast
     setBusy(true);
     setError(null);
     try {
-      await api("v1/orders/reroll", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ slot: order.slot }),
+      await idempotentApi("v1/orders/reroll", {
+        method: "POST", body: JSON.stringify({ slot: order.slot, version: order.version }),
       });
       onToast?.(`✓ Đã đổi đơn #${order.slot + 1}`);
-      await load();
       onChanged();
+      await load().catch(() => setError("Đã đổi đơn nhưng chưa tải lại được bảng, mở lại bảng nhé."));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không đổi được đơn này.");
+      await reloadAfter(e);
     } finally {
       busyRef.current = false;
       setBusy(false);

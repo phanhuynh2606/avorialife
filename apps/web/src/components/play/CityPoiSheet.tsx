@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { INTERIORS, NEEDS_CONFIG, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
-import { api, ApiError } from "../../lib/api";
+import { idempotentApi, ApiError } from "../../lib/api";
 import { Sheet } from "../ui";
 import { NpcAffinity } from "../NpcAffinity";
 import { SideQuestButton } from "../SideQuestButton";
@@ -78,10 +78,8 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const res = await api<{ recovered: number }>("v1/shop/eat", {
-                    method: "POST",
-                    headers: { "Idempotency-Key": crypto.randomUUID() },
-                    body: JSON.stringify({ mealCode: m.code }),
+                  const res = await idempotentApi<{ recovered: number }>("v1/shop/eat", {
+                    method: "POST", body: JSON.stringify({ mealCode: m.code }),
                   });
                   return `✓ Ăn ${m.name}: hồi +${res.recovered} Thể lực`;
                 }, "Không mua được đồ ăn")
@@ -104,10 +102,8 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
             disabled={busy}
             onClick={() =>
               run(async () => {
-                const res = await api<{ restMinutesToday: number }>("v1/city/rest/start", {
-                  method: "POST",
-                  headers: { "Idempotency-Key": crypto.randomUUID() },
-                  body: JSON.stringify({ poiCode: poi }),
+                const res = await idempotentApi<{ restMinutesToday: number }>("v1/city/rest/start", {
+                  method: "POST", body: JSON.stringify({ poiCode: poi }),
                 });
                 return `✓ Bắt đầu nghỉ 10 phút (đã nghỉ ${res.restMinutesToday}/${REST_CONFIG.maxMinutesPerDay} phút hôm nay)`;
               }, "Chưa thể ngồi nghỉ lúc này")
@@ -161,7 +157,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await api("v1/city/salon/wash", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
+                await idempotentApi("v1/city/salon/wash", { method: "POST", });
                 return "✓ Gội đầu xong, thơm tho mát rượi! 🧴";
               }, "Chưa gội được, thử lại nhé")
             }

@@ -34,6 +34,8 @@ export class OrdersController {
       user.playerId,
       body.slot,
       requireIdempotencyKey(key),
+      undefined,
+      body.version,
     );
   }
 
@@ -47,6 +49,8 @@ export class OrdersController {
       user.playerId,
       body.slot,
       requireIdempotencyKey(key),
+      undefined,
+      body.version,
     );
   }
 }

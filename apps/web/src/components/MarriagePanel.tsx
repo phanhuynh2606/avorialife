@@ -3,6 +3,7 @@
 import {
   ApiRoutes,
   MarriageStateSchema,
+  type MarriageCommandResult,
   type MarriageState,
 } from "@avoria/contracts";
 import { barnConfig, DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
@@ -31,6 +32,8 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
   const [data, setData] = useState<MarriageState | null>(null);
   const [items, setItems] = useState<TradeableItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [inventoryError, setInventoryError] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [partnerId, setPartnerId] = useState("");
   const [ringCode, setRingCode] = useState("");
@@ -44,11 +47,17 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
   const [useCrops, setUseCrops] = useState(false);
   const inFlight = useRef(false);
   const pending = useRef(new Map<string, string>());
+  const loadSequence = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     const state = MarriageStateSchema.parse(await api(BASE));
+    if (sequence !== loadSequence.current) return;
+    setData(state);
     const inventory = state.marriage
-      ? await api<{ bag: { items: TradeableItem[] } }>(ApiRoutes.INVENTORY.BASE)
+      ? await api<{ bag: { items: TradeableItem[] } }>(ApiRoutes.INVENTORY.BASE).catch(() => null)
       : null;
+    if (sequence !== loadSequence.current) return;
+    setInventoryError(!!state.marriage && !inventory);
     const grouped = new Map<string, TradeableItem>();
     for (const item of inventory?.bag.items ?? []) {
       if (!item.isTradeable || item.quantity <= 0) continue;
@@ -59,7 +68,6 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
       });
     }
     setItems([...grouped.values()]);
-    setData(state);
   }, []);
 
   useEffect(() => {
@@ -81,6 +89,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action();
     } catch (e) {
@@ -99,12 +108,14 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
       const request = `${path}:${body ?? ""}`;
       const key = pending.current.get(request) ?? crypto.randomUUID();
       pending.current.set(request, key);
-      await api(`${BASE}/${path}`, {
+      const result = await api<MarriageCommandResult | undefined>(`${BASE}/${path}`, {
         method: "POST",
         body,
         headers: { "Idempotency-Key": key },
       });
       pending.current.delete(request);
+      if (result?.proposalExpired)
+        setNotice("Lời cầu hôn đã hết hạn, phí nhẫn đã hoàn cho người gửi");
       setWithdraw(null);
       onChanged();
       await load();
@@ -145,6 +156,7 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
 
   return (
     <div className="gpn-qlist" aria-busy={busy}>
+      {notice && <p className="gpn-hint" role="status">{notice}</p>}
       {error && (
         <p className="gpn-err" role="alert">
           {error}
@@ -258,6 +270,14 @@ export function MarriagePanel({ onVisit, onChanged }: MarriagePanelProps) {
               Rương Tân Hôn · {marriage.chest.length}/
               {settings.sharedChestSlots} ô
             </h3>
+            {inventoryError && (
+              <p className="gpn-err" role="alert">
+                Không tải được túi đồ để gửi vật phẩm vào rương.{" "}
+                <button type="button" className="gpn-btn sm" disabled={busy} onClick={() => void run(load)}>
+                  Thử lại
+                </button>
+              </p>
+            )}
             <form
               className="gpn-row-wrap"
               onSubmit={(e) => {

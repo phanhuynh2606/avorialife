@@ -195,6 +195,7 @@ export function CityMap2D({
   marks = {},
   cluster = false,
   onZoomTo,
+  headingUp = false,
 }: {
   center: { x: number; y: number };
   zoom: number;
@@ -218,6 +219,8 @@ export function CityMap2D({
   /** Gộp ghim gần nhau thành vòng có số (bản đồ lớn lúc xem toàn khu) */
   cluster?: boolean;
   onZoomTo?: (at: Point) => void;
+  /** Xoay bản đồ quanh người chơi để hướng đi luôn ở phía trên. */
+  headingUp?: boolean;
 }) {
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
@@ -292,6 +295,7 @@ export function CityMap2D({
       className="cm-svg"
       aria-label="Bản đồ Hà Nội 2D"
     >
+      <g transform={headingUp ? `rotate(${-headingDeg} ${vb.x + vb.vw / 2} ${vb.y + vb.vh / 2})` : undefined}>
       <rect
         x={WORLD_CONFIG.origin.x}
         y={WORLD_CONFIG.origin.y}
@@ -584,6 +588,7 @@ export function CityMap2D({
           </text>
         </g>
       )}
+      </g>
       <a
         href="https://www.openstreetmap.org/copyright"
         target="_blank"

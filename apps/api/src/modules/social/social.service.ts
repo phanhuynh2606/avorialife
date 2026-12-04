@@ -133,13 +133,25 @@ export class SocialService {
         },
       },
     });
+    // Vườn đã thả tim hôm nay: nút "Đã tim" giữ đúng sau khi đóng mở bảng
+    const hearted = new Set(
+      (
+        await this.prisma.farmInteraction.findMany({
+          where: { actorId: meId, kind: "HEART", createdAt: { gte: getGameDayStart(new Date()) } },
+          select: { ownerId: true },
+        })
+      ).map((h) => h.ownerId),
+    );
     const view = rows.map((r) => ({
       player: r.playerAId === meId ? r.playerB : r.playerA,
       state: r.state,
+      intimacy: r.intimacy,
       incoming: r.state === "PENDING" && r.requestedBy !== meId,
     }));
     return {
-      friends: view.filter((v) => v.state === "ACCEPTED").map((v) => v.player),
+      friends: view
+        .filter((v) => v.state === "ACCEPTED")
+        .map((v) => ({ ...v.player, intimacy: v.intimacy, heartedToday: hearted.has(v.player.id) })),
       incoming: view.filter((v) => v.incoming).map((v) => v.player),
       outgoing: view
         .filter((v) => v.state === "PENDING" && !v.incoming)
@@ -236,6 +248,16 @@ export class SocialService {
       });
     });
     return { ok: true };
+  }
+
+  /** Danh sách mình đã chặn, để bỏ chặn không phải nhớ mã người chơi. */
+  public async blocks(meId: string) {
+    const rows = await this.prisma.playerBlock.findMany({
+      where: { blockerId: meId },
+      include: { blocked: { select: { id: true, username: true, displayName: true, level: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((r) => r.blocked);
   }
 
   public async unblock(meId: string, otherId: string) {

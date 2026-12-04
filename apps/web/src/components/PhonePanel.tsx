@@ -11,9 +11,10 @@ import {
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { CityMap2D, POI_IMAGES, fitWidthZoom, formatWalkBikeEta } from "./CityPoiNav";
+import { CityMap2D, POI_IMAGES, fitWidthZoom, formatKm, formatWalkBikeEta } from "./CityPoiNav";
 import { GiCar, GiCardboardBox, GiHouse, Icon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
+import { PhoneEventsCard } from "./PhoneEventsCard";
 
 export type PhoneApp =
   "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events" | "home" | "garage" | "shipper" | "guild";
@@ -315,7 +316,7 @@ export function PhonePanel({
                   <div className="ph-map-meta">
                     <strong>{selected.name}</strong>
                     <small className="num">
-                      {ZONES[selected.zoneId].name} · {selectedDist} m (
+                      {ZONES[selected.zoneId].name} · {formatKm(selectedDist)} (
                       {formatWalkBikeEta(selectedDist, level)})
                     </small>
                   </div>
@@ -345,7 +346,7 @@ export function PhonePanel({
                       >
                         {img && <img src={img} alt="" draggable={false} />}
                         <span>{p.name}</span>
-                        <small className="num">{d} m</small>
+                        <small className="num">{formatKm(d)}</small>
                       </button>
                     );
                   })}
@@ -460,16 +461,7 @@ export function PhonePanel({
 
                   {/* Trang 2: Sự kiện & Mẹo nhanh */}
                   <div className="ph-page">
-                    <div className="ph-event-card">
-                      <span className="ph-tile ph-t-purple">
-                        <Icon.appEvents />
-                      </span>
-                      <strong>Sự kiện Xóm Vườn</strong>
-                      <p>
-                        Hiện chưa có sự kiện nào đang diễn ra. Tính năng sẽ mở
-                        trong bản cập nhật sắp tới.
-                      </p>
-                    </div>
+                    <PhoneEventsCard />
 
                     <div className="ph-tips-card">
                       <strong>Mẹo điều khiển</strong>

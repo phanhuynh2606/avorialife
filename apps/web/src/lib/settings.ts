@@ -2,6 +2,7 @@
 
 import { FPS_LIMITS, type FpsLimit } from "@avoria/game-client/bridge";
 import type { Quality } from "@avoria/game-client";
+import { useSyncExternalStore } from "react";
 
 // Cài đặt riêng từng máy (localStorage); đọc/ghi bọc try vì trình duyệt ẩn danh có thể chặn
 export interface PlayerSettings {
@@ -19,7 +20,20 @@ export interface PlayerSettings {
   steerSens: number;
   /** Hiện nhãn tên trên đầu thú cưng (của mình và người khác). */
   petNames: boolean;
+  /** Bản đồ nhỏ/lớn xoay theo hướng đi (hướng đi luôn ở trên) thay vì Bắc ở trên. */
+  mapRotate: boolean;
+  /** Tắt hiệu ứng chuyển động giao diện (bảng trượt, nảy, nhấp nháy) cho người dễ chóng mặt. */
+  reduceMotion: boolean;
+  /** Cỡ chữ khung chat (px). */
+  chatSize: ChatSize;
 }
+
+export const CHAT_SIZES = [
+  { px: 12, label: "Nhỏ" },
+  { px: 14, label: "Vừa" },
+  { px: 16, label: "Lớn" },
+] as const;
+export type ChatSize = (typeof CHAT_SIZES)[number]["px"];
 
 export type DriveMode = "buttons" | "wheel" | "joystick";
 export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
@@ -31,7 +45,7 @@ export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
 const KEY = "avoria.settings";
 export const DEFAULT_SETTINGS: PlayerSettings = {
   quality: "Trung", limitFps: 0, camSpeed: 1, invertY: false, seenNews: "",
-  driveMode: "buttons", leftHand: false, steerSens: 1, petNames: true,
+  driveMode: "buttons", leftHand: false, steerSens: 1, petNames: true, mapRotate: true, reduceMotion: false, chatSize: 12,
 };
 
 export function loadSettings(): PlayerSettings {
@@ -47,7 +61,17 @@ export function loadSettings(): PlayerSettings {
 export function saveSettings(s: PlayerSettings) {
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
+    window.dispatchEvent(new Event(KEY));
   } catch {
     /* không lưu được thì chỉ có tác dụng tới khi tải lại trang */
   }
+}
+
+/** Đọc 1 cài đặt ở component không giữ prefs (bản đồ); đổi trong Cài đặt là cập nhật ngay. */
+export function useSetting<K extends keyof PlayerSettings>(key: K): PlayerSettings[K] {
+  return useSyncExternalStore(
+    (fn) => (window.addEventListener(KEY, fn), () => window.removeEventListener(KEY, fn)),
+    () => loadSettings()[key],
+    () => DEFAULT_SETTINGS[key],
+  );
 }

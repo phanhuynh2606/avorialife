@@ -7,7 +7,7 @@ import {
 import type { FarmPlotView } from "@avoria/game-client/bridge";
 import { playSfx } from "@avoria/game-client/audio";
 import { useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { idempotentApi, ApiError } from "../lib/api";
 import { ItemIcon } from "./ItemIcon";
 
 type Item = { code: string; name: string; quantity: number };
@@ -69,10 +69,8 @@ export function BatchBar({
     setSeedMenu(false);
     setOpen(false);
     onPatch(new Map(targets.map((p) => [p.plotIndex, patch])));
-    api<Result>("v1/farming/batch", {
-      method: "POST",
-      headers: { "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify({ action, seedCode }),
+    idempotentApi<Result>("v1/farming/batch", {
+      method: "POST", body: JSON.stringify({ action, seedCode }),
     })
       .then((r) => {
         const done = new Set(

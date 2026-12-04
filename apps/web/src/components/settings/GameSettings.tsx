@@ -4,7 +4,7 @@ import type { Quality } from "@avoria/game-client";
 import { FPS_LIMITS } from "@avoria/game-client/bridge";
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { DRIVE_MODES, type PlayerSettings } from "../../lib/settings";
+import { CHAT_SIZES, DRIVE_MODES, type PlayerSettings } from "../../lib/settings";
 import { LATEST_NEWS, WHATS_NEW } from "../../lib/whats-new";
 import { ChangePasswordForm } from "../ChangePasswordForm";
 import { Icon } from "../icons";
@@ -12,6 +12,7 @@ import { NotificationSettings } from "../notifications/NotificationSettings";
 import { SupportPanel } from "../support/SupportPanel";
 import { AlertDialog, GamePanel, Segmented } from "../ui";
 import { AudioSettings } from "./AudioSettings";
+import { TitlePicker } from "./TitlePicker";
 
 // Phím tắt thật đang có trong game (đổi phím ở đâu thì sửa danh sách này)
 const KEYBINDS: [string, string][] = [
@@ -44,6 +45,8 @@ interface GameSettingsProps {
   tutorialFinished: boolean;
   /** Thông tin người chơi hiện ở tab Tài khoản (ID để bạn bè tìm). */
   player: { username: string; displayName: string; level: number; title?: string | null };
+  /** Đổi danh hiệu xong: tải lại hồ sơ để tên trên đầu và HUD cập nhật. */
+  onProfileChanged?: () => void;
 }
 
 export function GameSettings({
@@ -57,6 +60,7 @@ export function GameSettings({
   fps,
   tutorialFinished,
   player,
+  onProfileChanged,
 }: GameSettingsProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [settingsTab, setSettingsTab] = useState("Chơi");
@@ -168,6 +172,31 @@ export function GameSettings({
                     />
                     <span>Hiện tên thú cưng trên đầu</span>
                   </label>
+                  <label className="gpn-check-row">
+                    <input
+                      type="checkbox"
+                      checked={prefs.mapRotate}
+                      onChange={(e) => setPref({ mapRotate: e.target.checked })}
+                    />
+                    <span>Bản đồ xoay theo hướng đi (tắt = Bắc luôn ở trên)</span>
+                  </label>
+                  <label className="gpn-check-row">
+                    <input
+                      type="checkbox"
+                      checked={prefs.reduceMotion}
+                      onChange={(e) => setPref({ reduceMotion: e.target.checked })}
+                    />
+                    <span>Giảm chuyển động giao diện</span>
+                  </label>
+                  <Segmented
+                    label="Cỡ chữ chat"
+                    value={CHAT_SIZES.find((c) => c.px === prefs.chatSize)?.label ?? CHAT_SIZES[0].label}
+                    options={CHAT_SIZES.map((c) => c.label)}
+                    onChange={(label) => {
+                      const c = CHAT_SIZES.find((s) => s.label === label);
+                      if (c) setPref({ chatSize: c.px });
+                    }}
+                  />
                 </div>
                 <div className="gpn-section">
                   <b className="gpn-label">
@@ -265,8 +294,15 @@ export function GameSettings({
                   </button>
                 </div>
                 <small className="gpn-hint">Gửi ID này cho bạn bè để họ tìm và kết bạn trong bảng Bạn bè.</small>
+                <small className="gpn-hint">Có giftcode? Mở bảng Quà → tab Giftcode.</small>
+                <div className="gpn-row-wrap" style={{ fontSize: 13 }}>
+                  {([["/dieu-khoan", "Điều khoản"], ["/chinh-sach-bao-mat", "Bảo mật"], ["/luat-board-game", "Luật trò chơi"], ["/faq", "Hỏi đáp"]] as const).map(([href, label]) => (
+                    <Link key={href} href={href} target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>{label}</Link>
+                  ))}
+                </div>
               </div>
             )}
+            {settingsTab === "Tài khoản" && <TitlePicker onChanged={onProfileChanged} />}
             {settingsTab === "Tài khoản" && onPasswordChanged && (
               <ChangePasswordForm
                 onPasswordChanged={onPasswordChanged}

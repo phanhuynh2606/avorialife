@@ -9,7 +9,7 @@ export function usePanelAction(load: () => Promise<void>, onChanged: () => void,
   const locked = useRef(false);
   const pending = useRef(new Map<string, string>());
   async function act(path: string, body?: object, method = "POST") {
-    if (locked.current) return;
+    if (locked.current) return false;
     locked.current = true;
     setBusy(true);
     setError("");
@@ -20,10 +20,12 @@ export function usePanelAction(load: () => Promise<void>, onChanged: () => void,
       const result = await api(path, { method, headers: { "Idempotency-Key": key }, ...(body ? { body: JSON.stringify(body) } : {}) });
       pending.current.delete(signature);
       onResult?.(result);
+      return true;
     } catch (e) {
       // Lỗi mạng được api bọc thành ApiError status 0; giữ key để thử lại.
       if (e instanceof ApiError && e.status !== 0) pending.current.delete(signature);
       setError(e instanceof Error ? e.message : "Không thực hiện được thao tác.");
+      return false;
     } finally {
       try { await load(); } catch { setError("Không tải lại được dữ liệu; hãy thử lại."); }
       onChanged();

@@ -26,6 +26,9 @@ import {
 type Tx = Prisma.TransactionClient;
 type Items = Order["items"];
 
+// Đơn mới mỗi ngày có id mới, đổi đơn tăng rerolls: 2 số này đủ nhận ra bảng client đã cũ
+const orderVersion = (r: { id: string; rerolls: number }) => `${r.id}:${r.rerolls}`;
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -46,6 +49,7 @@ export class OrdersService {
         rerollsLeft: Math.max(0, cfg.rerollsPerDay - used),
         orders: rows.map((r) => ({
           slot: r.slot,
+          version: orderVersion(r),
           vip: r.vip,
           items: r.items as unknown as Items,
           rewardXu: r.rewardXu,
@@ -62,10 +66,11 @@ export class OrdersService {
     slot: number,
     idempotencyKey: string,
     now = new Date(),
+    version?: string,
   ) {
     return this.inTx(playerId, "order-deliver", idempotencyKey, async (tx) => {
       await lockPlayer(tx, playerId);
-      const row = await this.openOrder(tx, playerId, slot, now);
+      const row = await this.openOrder(tx, playerId, slot, now, version);
       const items = row.items as unknown as Items;
       for (const it of items)
         if ((await countInventoryItem(tx, playerId, it.code)) < it.quantity)
@@ -112,11 +117,12 @@ export class OrdersService {
     slot: number,
     idempotencyKey: string,
     now = new Date(),
+    version?: string,
   ) {
     const { data: cfg } = await this.config.get("orders");
     return this.inTx(playerId, "order-reroll", idempotencyKey, async (tx) => {
       const player = await lockPlayer(tx, playerId);
-      const row = await this.openOrder(tx, playerId, slot, now);
+      const row = await this.openOrder(tx, playerId, slot, now, version);
       const used = await tx.dailyOrder.aggregate({
         where: { playerId, day: row.day },
         _sum: { rerolls: true },
@@ -207,7 +213,7 @@ export class OrdersService {
       generateOrder(seed, level, vip, vip ? goods.vip : goods.normal, cfg);
   }
 
-  private async openOrder(tx: Tx, playerId: string, slot: number, now: Date) {
+  private async openOrder(tx: Tx, playerId: string, slot: number, now: Date, version?: string) {
     await this.ensureBoard(tx, playerId, now);
     const row = await tx.dailyOrder.findUnique({
       where: {
@@ -216,6 +222,8 @@ export class OrdersService {
     });
     if (!row) throw new BadRequestException("Không có đơn ở ô này");
     if (row.deliveredAt) throw new ConflictException("Đơn này đã giao");
+    if (version && version !== orderVersion(row))
+      throw new ConflictException({ message: "Đơn ở ô này vừa đổi, bảng đã tải lại", code: "ORDER_CHANGED" });
     return row;
   }
 

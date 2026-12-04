@@ -196,6 +196,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.REDIS_URL)(
         where: { id: expired.id },
         data: { expiresAt: new Date(Date.now() - 1_000) },
       });
+      const acceptKey = "accept-expired";
+      await expect(marriage.reply(c.id, expired.id, "accept", acceptKey))
+        .resolves.toEqual({ ok: true, proposalExpired: true });
+      await redis.del(`idempotency:marriage-accept:${c.id}:${acceptKey}`);
+      await expect(marriage.reply(c.id, expired.id, "accept", acceptKey))
+        .resolves.toEqual({ ok: true, proposalExpired: true });
+      const expiredForSweep = await proposal(a.id, c.id, "expire-sweep");
+      await db.marriageProposal.update({
+        where: { id: expiredForSweep.id },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
       marriage.onModuleInit();
       try {
         await vi.waitFor(async () => {
@@ -205,7 +216,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.REDIS_URL)(
               dedupeKey: { startsWith: "marriage:proposal:" },
             },
           });
-          expect(mails).toHaveLength(3);
+          expect(mails).toHaveLength(4);
           for (const mail of mails) {
             expect(mail.attachments).toEqual({ xu: 15_000 });
             expect(mail.expiresAt.getUTCFullYear()).toBe(9999);
@@ -216,7 +227,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.REDIS_URL)(
       }
       expect(
         (await db.wallet.findUniqueOrThrow({ where: { playerId: a.id } })).gold,
-      ).toBe(155_000n);
+      ).toBe(140_000n);
       await new MailService(db, config).claimAll(a.id);
       expect(
         (await db.wallet.findUniqueOrThrow({ where: { playerId: a.id } })).gold,

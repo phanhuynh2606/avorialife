@@ -292,13 +292,15 @@ export function VetPanel({
               return;
             }
             setRenameConfirmation(null);
-            void act(`${ownPath}/rename`, { name: parsedName.data }).then(() =>
+            void act(`${ownPath}/rename`, { name: parsedName.data }).then((success) => {
+              if (!success) return;
               setNames((prev) => {
+                if ((prev[pet.id] ?? pet.name) !== name) return prev;
                 const next = { ...prev };
                 delete next[pet.id];
                 return next;
-              }),
-            );
+              });
+            });
           }}
         >
           <input

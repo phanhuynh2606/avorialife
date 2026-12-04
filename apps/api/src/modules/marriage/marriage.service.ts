@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import {
   type MarriageChestDeposit,
   type MarriageChestWithdraw,
+  type MarriageCommandResult,
   type MarriageProposalInput,
   type FillTroughRequest,
 } from "@avoria/contracts";
@@ -134,9 +135,13 @@ export class MarriageService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException();
     return this.command(id, other, action, key, async (tx, now) => {
       const current = await this.proposal(id, proposalId, tx);
+      const expired = action === "accept" && current.expiresAt <= now;
+      if (expired && current.closedAt && current.closedAt >= current.expiresAt)
+        return true;
       if (current.closedAt) throw new ConflictException("Lời cầu hôn đã đóng");
-      if (action !== "accept" || current.expiresAt <= now) {
+      if (action !== "accept" || expired) {
         await refundMarriageProposal(tx, current, mail, now);
+        if (expired) return true;
         return;
       }
       await this.eligible(tx, id, other, cfg);
@@ -145,6 +150,7 @@ export class MarriageService implements OnModuleInit, OnModuleDestroy {
           where: { id: proposalId },
           data: { acceptedAt: now },
         });
+      return;
     });
   }
 
@@ -431,8 +437,8 @@ export class MarriageService implements OnModuleInit, OnModuleDestroy {
     other: string,
     scope: string,
     key: string,
-    run: (tx: Tx, now: Date, ledgerKey: string) => Promise<void>,
-  ) {
+    run: (tx: Tx, now: Date, ledgerKey: string) => Promise<true | void>,
+  ): Promise<MarriageCommandResult> {
     return withIdempotency(
       this.redis,
       `marriage-${scope}`,
@@ -445,12 +451,20 @@ export class MarriageService implements OnModuleInit, OnModuleDestroy {
             await lockMarriagePair(tx, id, other);
             const where = { playerId_key: { playerId: id, key: ledgerKey } };
             const used = await tx.marriageCommand.findUnique({ where });
-            if (used) return ok;
-            await run(tx, new Date(), ledgerKey);
+            if (used) {
+              const saved = used.result;
+              return saved && typeof saved === "object" && "proposalExpired" in saved && saved.proposalExpired === true
+                ? { ...ok, proposalExpired: true as const }
+                : ok;
+            }
+            const proposalExpired = await run(tx, new Date(), ledgerKey);
+            const result: MarriageCommandResult = proposalExpired
+              ? { ...ok, proposalExpired }
+              : ok;
             await tx.marriageCommand.create({
-              data: { ...where.playerId_key, result: { other } },
+              data: { ...where.playerId_key, result: { other, ...result } },
             });
-            return ok;
+            return result;
           },
           { timeout: 15_000 },
         ),

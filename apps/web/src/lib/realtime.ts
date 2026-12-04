@@ -81,6 +81,7 @@ export function createRealtimeClient(
     handlers.onReplaced(message);
   }
 
+  let tableVenue: string | null = null;
   const emitJoin = () => {
     socket.emit(RealtimeEvents.ZONE_JOIN, {
       protocolVersion: REALTIME_PROTOCOL_VERSION,
@@ -91,6 +92,10 @@ export function createRealtimeClient(
     retried = false;
     handlers.onReconnecting(false);
     if (wantJoin) emitJoin();
+    // server bỏ ca khi socket cũ đóng: hỏi lại để thanh tiến độ không kẹt ca đã mất
+    socket.emit(RealtimeEvents.JOB_INFO);
+    // đang ngồi bàn mà rớt mạng: đọc sảnh để Hub trả lại ghế (còn hạn giữ) và gửi trạng thái bàn mới
+    if (tableVenue) socket.emit(RealtimeEvents.MINIGAME_LOBBY, { venue: tableVenue }, () => undefined);
   });
 
   socket.on("disconnect", () => {
@@ -143,7 +148,10 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.VEHICLE_FUEL, (ev: VehicleFuelEvent) =>
     handlers.onVehicleFuel?.(ev),
   );
-  socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => handlers.onMinigameState?.(t));
+  socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => {
+    tableVenue = t?.venue ?? null;
+    handlers.onMinigameState?.(t);
+  });
   socket.on(RealtimeEvents.JOB_STATE, (e: JobStateEvent) => handlers.onJobState?.(e));
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
     handlers.onChatMessage?.(ev);

@@ -109,3 +109,4 @@ export const ActiveEventsResponseSchema = z.object({
     }),
   ),
 });
+export type ActiveEventsResponse = z.infer<typeof ActiveEventsResponseSchema>;

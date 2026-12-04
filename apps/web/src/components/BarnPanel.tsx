@@ -4,7 +4,7 @@ import { CROPS_CONFIG, LIVESTOCK_CONFIG, barnOf, type BarnType, type Species } f
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
-import { Icon } from "./icons";
+import { Icon, StatusIcon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
 
@@ -81,11 +81,12 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
   const isReady = (a: AnimalView) => a.pendingCycles > 0 || (!!a.readyAt && Date.parse(a.readyAt) <= now);
   const ready = barn?.animals.filter(isReady).length ?? 0;
   const nextTier = owner.tiers?.find((t) => t.tier === (barn?.tier ?? 0) + 1);
+  const buildTier = owner.tiers?.[0];
   const left = (a: AnimalView) => {
     if (isReady(a)) return "Có hàng!";
     if (!a.readyAt) return "Đói";
     const s = Math.max(0, Math.ceil((Date.parse(a.readyAt) - now) / 1000));
-    return `⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    return <><StatusIcon.hourglass /> {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</>;
   };
   const full = !!barn && barn.animals.length >= barn.capacity;
   const troughFull = !!barn && barn.feedPortions >= barn.troughCapacity;
@@ -98,14 +99,16 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
   function footer() {
     if (!barn) return undefined;
     const sp = species.find((c) => c.type === pick);
-    if (sp)
+    if (sp) {
+      const locked = level < sp.unlockLevel;
       return <DetailBar icon={<AnimalImg s={sp.type} size={44} />} name={`Con giống ${sp.name}`}
         meta={full ? (pond ? "Ao đã đầy, nâng bậc để thả thêm cá" : "Chuồng đã đầy, nâng bậc để nuôi thêm") : `Ra ${sp.product?.name ?? "sản phẩm"} sau ${sp.cycleMinutes} phút mỗi lứa`}
-        actionLabel={`Mua · ${fmt(sp.animalCostXu)} Xu`} actionDisabled={busy || full} onAction={() => void act("animals/buy", { species: sp.type })} />;
+        actionLabel={locked ? `Cần Cấp ${sp.unlockLevel}` : `Mua · ${fmt(sp.animalCostXu)} Xu`} actionDisabled={busy || full || locked} onAction={() => void act("animals/buy", { species: sp.type })} />;
+    }
     if (pick === "upgrade" && nextTier)
       return <DetailBar icon={<AnimalImg s={type} size={44} />} name={`Nâng ${TITLE[type]?.toLowerCase()} bậc ${nextTier.tier}`}
         meta={`Nuôi tối đa ${nextTier.capacity} con · cần Cấp ${nextTier.unlockLevel}`}
-        actionLabel={`Nâng bậc · ${fmt(nextTier.costXu)} Xu`} actionDisabled={busy} onAction={() => void act("upgrade", { type })} />;
+        actionLabel={level < nextTier.unlockLevel ? `Cần Cấp ${nextTier.unlockLevel}` : `Nâng bậc · ${fmt(nextTier.costXu)} Xu`} actionDisabled={busy || level < nextTier.unlockLevel} onAction={() => void act("upgrade", { type })} />;
     const icon = product ? <ItemIcon code={product.code} size={44} /> : <AnimalImg s={type} size={44} />;
     if (owner.kind === "MEAT")
       return <DetailBar icon={icon} name={ready ? `${ready} con đã lớn` : "Chưa có con nào lớn"} meta="Bán nguyên con hoặc xẻ thịt mang về"
@@ -123,12 +126,14 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
       {barn === undefined && (loadErr
         ? <div className="gpn-empty">Không tải được chuồng. <button type="button" className="gpn-btn alt" onClick={() => void load()}>Thử lại</button></div>
         : <div className="gpn-empty">Đang tải…</div>)}
-      {barn === null && owner.tiers && (
+      {barn === null && buildTier && (
         <div className="gpn-soon">
           <AnimalImg s={type} size={96} />
           <b>Chưa có {TITLE[type]?.toLowerCase()}</b>
-          <p>{pond ? "Làm ao" : "Dựng chuồng"} để nuôi {species.map((c) => c.name).join(", ")} · cần Cấp {owner.tiers[0]!.unlockLevel}</p>
-          <button type="button" className="gpn-btn gpn-big" disabled={busy} onClick={() => void act("build", { type })}>{pond ? "Làm ao" : "Dựng chuồng"} · {fmt(owner.tiers[0]!.costXu)} Xu</button>
+          <p>{pond ? "Làm ao" : "Dựng chuồng"} để nuôi {species.map((c) => c.name).join(", ")}</p>
+          <button type="button" className="gpn-btn gpn-big" disabled={busy || level < buildTier.unlockLevel} onClick={() => void act("build", { type })}>
+            {level < buildTier.unlockLevel ? `Cần Cấp ${buildTier.unlockLevel}` : `${pond ? "Làm ao" : "Dựng chuồng"} · ${fmt(buildTier.costXu)} Xu`}
+          </button>
         </div>
       )}
       {barn && (

@@ -1,4 +1,4 @@
-import { FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG } from "@avoria/game-config";
+import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG } from "@avoria/game-config";
 
 export function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -35,7 +35,9 @@ export type MapFilter = "all" | "shop" | "rest" | "service";
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
-  POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [p.code, `/icons/poi/${p.code}.webp`]),
+  POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [
+    p.code, `/icons/poi/${p.code === FISHING_CONFIG.eastPoi ? FISHING_CONFIG.poi : p.code}.webp`,
+  ]),
 );
 
 const SHOP_POIS = new Set([
@@ -51,7 +53,8 @@ const REST_POIS = new Set([
   "tra_da_ba_tu",
   "cong_vien",
   "quan_an_vat",
-  "khu_cau_ca",
+  FISHING_CONFIG.poi,
+  FISHING_CONFIG.eastPoi,
 ]);
 
 export function poiCategory(code: string): Exclude<MapFilter, "all"> {
@@ -79,6 +82,7 @@ export function mapIcon(code: string) {
     : base === "produce" ? "tram_thu_mua"
     : base.startsWith("cay_xang") ? "cay_xang"
     : base.startsWith("tram_sac") ? "tram_sac"
+    : base === FISHING_CONFIG.eastPoi ? FISHING_CONFIG.poi
     : base;
   return `/icons/map/${key}.webp`;
 }

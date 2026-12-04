@@ -29,6 +29,7 @@ import {
   PET_ROLE,
   POIS,
   POI_SERVICE,
+  type PetsConfig,
 } from "@avoria/game-config";
 import { withIdempotency } from "../../common/idempotency";
 import {
@@ -48,6 +49,13 @@ import { GameConfigService } from "../game-config/game-config.service";
 import { QuestService } from "../quest/quest.service";
 
 type Tx = Prisma.TransactionClient;
+
+function opensEnergyBuff(pet: { species: string; affection: number }, gain: number, config: PetsConfig) {
+  return isPetSpecies(pet.species) &&
+    config.species[pet.species].energyRegenBonus > 0 &&
+    petBond(pet.affection, config) < config.buffMinBond &&
+    petBond(pet.affection + gain, config) >= config.buffMinBond;
+}
 
 @Injectable()
 export class PetsService {
@@ -278,7 +286,7 @@ export class PetsService {
   }
 
   async pet(ownerId: string, petId: string, key: string) {
-    return withIdempotency(
+    const result = await withIdempotency(
       this.redis,
       `pet-pet:${petId}`,
       ownerId,
@@ -289,7 +297,7 @@ export class PetsService {
           this.config.get("energy"),
         ]);
         return this.db.$transaction(async (tx) => {
-          await lockPlayer(tx, ownerId);
+          const player = await lockPlayer(tx, ownerId);
           const pet = await this.findOwned(tx, ownerId, petId);
           const now = new Date();
           const { today, nextPetAt } = pettingStatus(
@@ -304,6 +312,14 @@ export class PetsService {
               nextPetAt,
             });
           if (petIsFed(pet, now)) {
+            if (opensEnergyBuff(pet, config.affectionPerPet, config)) {
+              const { newEnergy } = await getEffectiveEnergy(tx, player, energy, now);
+              // Bắt đầu buff tại thời điểm lên bậc, tránh áp dụng cho phần hồi dở trước đó.
+              await tx.player.update({
+                where: { id: ownerId },
+                data: { energy: newEnergy, energyUpdatedAt: now },
+              });
+            }
             await gainMood(
               tx,
               ownerId,
@@ -336,6 +352,8 @@ export class PetsService {
         });
       },
     );
+    await this.notify(ownerId);
+    return result;
   }
 
   async feed(
@@ -387,12 +405,12 @@ export class PetsService {
           const today = getGameDayKey(now);
           const feedCount = pet.feedBondDay === today ? pet.feedBondCount : 0;
           const bondFeed = !!item && feedCount < config.feedAffectionPerDay;
+          const unlockBuff = alreadyFed && bondFeed && opensEnergyBuff(pet, config.feedItemAffection, config);
           if (
-            !alreadyFed &&
-            pet.fedSince &&
-            config.species[pet.species].energyRegenBonus > 0
+            unlockBuff ||
+            (!alreadyFed && pet.fedSince && config.species[pet.species].energyRegenBonus > 0)
           ) {
-            // Chốt kỳ no cũ trước khi thay mốc, giữ Thể lực đã hồi kể cả khi cho ăn lại sau nhiều giờ.
+            // Giữ Thể lực đã hồi trước khi thay mốc no hoặc bắt đầu buff.
             const energy = await getEffectiveEnergy(
               tx,
               player,
@@ -403,7 +421,7 @@ export class PetsService {
               where: { id: ownerId },
               data: {
                 energy: energy.newEnergy,
-                energyUpdatedAt: energy.anchor,
+                energyUpdatedAt: unlockBuff ? now : energy.anchor,
               },
             });
           }

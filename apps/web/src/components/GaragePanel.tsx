@@ -6,6 +6,7 @@ import { FUEL_CONFIG, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GamePanel } from "./ui";
+import { VehIcon } from "./icons";
 import type { VehicleState } from "./VehiclePanel";
 
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
@@ -40,13 +41,13 @@ function GarageCard({
       </div>
       <b className="vh-name">{def.name}</b>
       <div className="vh-stats">
-        <span>⚡ {Math.round(def.speed * 3.6)} km/h</span>
+        <span><VehIcon.speed /> {Math.round(def.speed * 3.6)} km/h</span>
         <span>
           {def.energy === "none"
-            ? "🦵 Đạp chân"
+            ? <><VehIcon.pedal /> Đạp chân</>
             : charging > 0
-              ? `⚡ Sạc ${clock(charging)}`
-              : `${def.energy === "electric" ? "🔋" : "⛽"} ${km(fuelM)}/${km(def.rangeM)} km`}
+              ? <><VehIcon.charge /> Sạc {clock(charging)}</>
+              : <>{def.energy === "electric" ? <VehIcon.battery /> : <VehIcon.fuel />} {km(fuelM)}/{km(def.rangeM)} km</>}
         </span>
       </div>
       {low && charging <= 0 && <small style={{ color: "#c8342b", fontWeight: 700 }}>Sắp cạn — nạp tại phố</small>}

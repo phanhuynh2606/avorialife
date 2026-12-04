@@ -10,6 +10,7 @@ import {
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { clamp, computeViewBox, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
+import { useSetting } from "../lib/settings";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 
 export { CityMap2D } from "./CityMap2D";
@@ -23,6 +24,10 @@ const LEGEND = [
   ["#a882eb", "Dịch vụ"],
   ["#58c44a", "Cổng về vườn"],
 ] as const;
+
+/** Khoảng cách theo km cho khớp đồng hồ xe (km/h). */
+export const formatKm = (meters: number) =>
+  `${(meters / 1000).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: meters < 10_000 ? 2 : 1 })} km`;
 
 export function formatWalkBikeEta(meters: number, level: number) {
   const walkSec = Math.max(1, Math.round(meters / WORLD_CONFIG.walkSpeed));
@@ -282,6 +287,10 @@ export function CityPoiNav({
       ? Math.round(routeLength(previewRoute))
       : Math.round(distance(pos, selected.at));
 
+  const mapRotate = useSetting("mapRotate");
+  // Bản đồ lớn chỉ xoay khi xem quanh mình; xem toàn khu giữ Bắc ở trên cho dễ định hướng
+  const bigRotate = mapRotate && fullMode === "near";
+  const headingDeg = (-pos.heading * 180) / Math.PI;
   const nextWaypoint = activeRoute[closestRouteSegment(pos, activeRoute).next] ?? target?.at ?? pos;
   const arrowDeg = target
     ? ((Math.atan2(nextWaypoint.x - pos.x, -(nextWaypoint.y - pos.y)) +
@@ -422,6 +431,7 @@ export function CityPoiNav({
                     showLabels={false}
                     pinScale={MINI_PIN_SCALE}
                     streetScale={miniMode === "near" ? 3.4 : 0}
+                    headingUp={mapRotate && miniMode === "near"}
                   />
                   <button
                     type="button"
@@ -436,7 +446,8 @@ export function CityPoiNav({
                   </button>
                 </div>
                 <div className="cm-mini-foot">
-                  Vị trí của bạn · Bắc ở phía trên
+                  <span>{mapRotate && miniMode === "near" ? "Hướng đi ở trên" : "Bắc ở trên"}</span>
+                  <Compass deg={mapRotate && miniMode === "near" ? -headingDeg : 0} />
                 </div>
               </>
             )}
@@ -478,7 +489,7 @@ export function CityPoiNav({
               <div className="cm-route-txt">
                 <b>{target.name}</b>
                 <small className="num">
-                  Còn {routeDist} m · {formatWalkBikeEta(routeDist, level)}
+                  Còn {formatKm(routeDist)} · {formatWalkBikeEta(routeDist, level)}
                 </small>
               </div>
               <button
@@ -608,8 +619,8 @@ export function CityPoiNav({
                     const d = dragRef.current;
                     const box = wrapRef.current?.getBoundingClientRect();
                     if (!d || !box || box.width <= 0) return;
-                    const dx = e.clientX - d.clientX;
-                    const dy = e.clientY - d.clientY;
+                    let dx = e.clientX - d.clientX;
+                    let dy = e.clientY - d.clientY;
                     // chỉ giữ con trỏ khi đã kéo thật: giữ từ lúc nhấn thì click rơi vào khung, ghim không nhận
                     if (!d.moved && Math.hypot(dx, dy) > 4) {
                       d.moved = true;
@@ -618,6 +629,11 @@ export function CityPoiNav({
                     if (!d.moved) return;
                     const vb = computeViewBox(d.panX, d.panY, zoom, boxAspect);
                     const scale = box.width / vb.vw;
+                    // bản đồ đang xoay: đổi hướng kéo trên màn hình sang hướng thế giới
+                    if (bigRotate) {
+                      const r = (headingDeg * Math.PI) / 180;
+                      [dx, dy] = [dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)];
+                    }
                     setPan({
                       // kéo được tới cả phần lề quanh bản đồ (MAP_PAD) để thấy ghim sát mép
                       x:
@@ -654,6 +670,7 @@ export function CityPoiNav({
                     streetScale={zoom >= 2 ? 1 : 0}
                     marks={marks}
                     cluster={fullMode === "all"}
+                    headingUp={bigRotate}
                     onZoomTo={(at) => {
                       setFullMode("near");
                       setZoom((z) => Math.max(z * 2.2, 4));
@@ -731,7 +748,7 @@ export function CityPoiNav({
                                 className={`cm-item-dist num${routingHere ? " routing" : ""}`}
                               >
                                 {locked && <GiPadlock aria-hidden />}
-                                {routingHere ? "Đang dẫn" : `${d} m`}
+                                {routingHere ? "Đang dẫn" : formatKm(d)}
                               </span>
                             </button>
                           );
@@ -759,7 +776,7 @@ export function CityPoiNav({
                       </span>
                     </div>
                     <small className="num">
-                      Theo đường phố {selectedDist} m (
+                      Theo đường phố {formatKm(selectedDist)} (
                       {formatWalkBikeEta(selectedDist, level)})
                       {selected.npc
                         ? ` · ${npcByCode.get(selected.npc) ?? ""}`
@@ -790,7 +807,7 @@ export function CityPoiNav({
 
                 {/* Thanh điều khiển góc dưới phải: chế độ, zoom, tỷ lệ */}
                 <div className="cm-ctrl-pill">
-                  <span className="cm-ctrl-north">↑ Bắc</span>
+                  <span className="cm-ctrl-north"><Compass deg={bigRotate ? -headingDeg : 0} /></span>
                   <button
                     type="button"
                     className={fullMode === "all" ? "on" : ""}
@@ -835,4 +852,9 @@ export function CityPoiNav({
         )}
     </>
   );
+}
+
+/** La bàn nhỏ: kim chỉ Bắc xoay theo bản đồ. */
+function Compass({ deg }: { deg: number }) {
+  return <span className="cm-compass" title="Hướng Bắc"><i style={{ transform: `rotate(${deg}deg)` }}>↑</i> Bắc</span>;
 }

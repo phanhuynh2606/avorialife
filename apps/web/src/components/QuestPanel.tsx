@@ -6,6 +6,7 @@ import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
+import { storySteps } from "./StoryDialog";
 
 export type RewardItem = { code: string; name: string; type: string; quantity: number };
 
@@ -209,10 +210,11 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
                 desc={
                   daily.story.status === "LOCKED"
                     ? `Cốt truyện · Mở khoá ở Cấp ${daily.story.level}`
-                    : `Cốt truyện · ${daily.story.objectives[0]?.label ?? "Hoàn thành mục tiêu"}`
+                    : `Cốt truyện · ${storySteps(daily.story) || "Hoàn thành mục tiêu"}`
                 }
-                progress={daily.story.objectives.reduce((s, o) => s + o.progress, 0)}
-                target={daily.story.objectives.reduce((s, o) => s + o.target, 0)}
+                // thanh tiến độ đếm số mục tiêu đã xong, không cộng dồn số lượng khác loại
+                progress={daily.story.objectives.filter((o) => o.progress >= o.target).length}
+                target={daily.story.objectives.length}
                 xu={daily.story.rewardXu}
                 xp={daily.story.rewardXp}
                 state={

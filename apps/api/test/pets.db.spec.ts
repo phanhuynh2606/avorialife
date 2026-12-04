@@ -6,6 +6,7 @@ import {
   testConfigReader,
   DEFAULT_GAMEPLAY_CONFIG,
 } from "@avoria/game-config";
+import { PET_CHANGED_CHANNEL } from "@avoria/contracts";
 import { describe, expect, it } from "vitest";
 import { PetsService } from "../src/modules/pets/pets.service";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
@@ -37,6 +38,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
     const values = new Map([
       [`presence:${ownerId}`, JSON.stringify({ zoneId: "city", ...clinic.at })],
     ]);
+    const published: [string, string][] = [];
     const cache: Pick<RedisTokenService, "get" | "set" | "del" | "publish"> = {
       get: async (key) => values.get(key) ?? null,
       set: async (key, value, _ttl, nx) => {
@@ -47,7 +49,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       del: async (key) => {
         values.delete(key);
       },
-      publish: async () => 1,
+      publish: async (channel, value) => published.push([channel, value]),
     };
     const reader = testConfigReader(DEFAULT_GAMEPLAY_CONFIG);
     const service = new PetsService(
@@ -103,6 +105,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
     expect(
       await db.player.findUniqueOrThrow({ where: { id: ownerId } }),
     ).toMatchObject({ mood: 42 });
+
+    const { pets, energy } = DEFAULT_GAMEPLAY_CONFIG;
+    const threshold = pets.bondLevels[pets.buffMinBond - 1]!;
+    const recoverInterval = energy.NATURAL_RECOVER_MINUTES * 60_000;
+    const previousRecovery = new Date(Date.now() - recoverInterval * 10.5);
+    await db.player.update({ where: { id: ownerId }, data: { energy: 0, energyUpdatedAt: previousRecovery } });
+    await db.pet.update({
+      where: { id: cat.id },
+      data: { affection: threshold - pets.affectionPerPet, fedSince: previousRecovery, lastPettedAt: null, pettedToday: 0 },
+    });
+    published.length = 0;
+    const petted = await service.pet(ownerId, cat.id, "open-buff");
+    expect(petted.affection).toBe(threshold);
+    expect(await db.player.findUniqueOrThrow({ where: { id: ownerId } })).toMatchObject({
+      energy: 10,
+      energyUpdatedAt: petted.lastPettedAt,
+    });
+    expect(published).toEqual([[PET_CHANGED_CHANNEL, ownerId]]);
   });
 
   it("vuốt ve thú đang đói tăng thân thiết và ghi lượt, không tăng Tâm trạng", async () => {
@@ -204,7 +224,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       await expect(service.rename(owner.id, pet.id, "Mướp Mập", "rn-1")).rejects.toThrow(ticket.name);
       await db.inventoryItem.create({
         data: {
-          playerId: owner.id,
+          player: { connect: { id: owner.id } },
           slotIndex: 1,
           quantity: 1,
           itemDefinition: {

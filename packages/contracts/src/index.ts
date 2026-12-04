@@ -431,7 +431,8 @@ export const CookRequestSchema = z.object({ recipeCode: z.string().min(1) });
 export type CookRequest = z.infer<typeof CookRequestSchema>;
 export const StoveRequestSchema = z.object({ stove: z.number().int().min(0) });
 export type StoveRequest = z.infer<typeof StoveRequestSchema>;
-export const SlotRequestSchema = z.object({ slot: z.number().int().min(0) });
+// version: phiên bản đơn bảng đang hiện (id:lần đổi); lệch thì server bắt tải lại thay vì giao/đổi nhầm đơn mới
+export const SlotRequestSchema = z.object({ slot: z.number().int().min(0), version: z.string().max(80).optional() });
 export type SlotRequest = z.infer<typeof SlotRequestSchema>;
 export const BarnRequestSchema = z.object({ type: BarnTypeSchema });
 export type BarnRequest = z.infer<typeof BarnRequestSchema>;

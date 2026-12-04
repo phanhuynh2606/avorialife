@@ -17,6 +17,7 @@ const TITLE = "Cẩm nang người chơi — Avoria Life";
 const DESCRIPTION =
   "Hướng dẫn bắt đầu ở xóm vườn, trồng trọt, chăn nuôi, quản lý Thể lực, dạo phố Hồ Gươm và tra bảng số liệu trong Avoria Life.";
 const FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.poi);
+const EAST_FISHING_AREA = POIS.find((poi) => poi.code === FISHING_CONFIG.eastPoi);
 // Hiển thị cùng mốc lên cấp mà người chơi thấy trong game.
 const FISHING_UNLOCK_LEVEL =
   LEVEL_MILESTONES.find(({ unlockedFeatures }) =>
@@ -375,10 +376,11 @@ export default function GuidePage() {
               {FISHING_AREA && (
                 <li>
                   <strong>
-                    {FISHING_AREA.name} (Lv {FISHING_UNLOCK_LEVEL})
+                    {FISHING_AREA.name}{EAST_FISHING_AREA && ` và ${EAST_FISHING_AREA.name}`} (Lv {FISHING_UNLOCK_LEVEL})
                   </strong>
+                  <p>Lên sàn gỗ vòng quanh hồ ở lối phía Bến Sen. Đi trên sàn vòng rồi rẽ vào cầu nhánh dẫn đến chòi câu.</p>
                   <p>
-                    Gặp Ông Năm để mua gói {FISHING_CONFIG.bait.packSize}{" "}
+                    Mở bảng câu tại một trong hai bờ để mua gói {FISHING_CONFIG.bait.packSize}{" "}
                     {FISHING_CONFIG.bait.name} giá{" "}
                     {FISHING_CONFIG.bait.packPriceXu} Xu. Bấm{" "}
                     <strong>Quăng câu</strong>, chờ phao giật rồi bấm ngay{" "}

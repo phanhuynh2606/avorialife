@@ -3,7 +3,7 @@
 import { FOOD_CONFIG, LETTERS } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GiCardboardBox, GiMeal, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
-import { api, ApiError } from "../lib/api";
+import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { DetailBar, GamePanel, ItemCard } from "./ui";
@@ -102,10 +102,8 @@ export function InventoryPanel({
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ recovered?: number }>("v1/inventory/eat", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ itemCode: item.code }),
+      const res = await idempotentApi<{ recovered?: number }>("v1/inventory/eat", {
+        method: "POST", body: JSON.stringify({ itemCode: item.code }),
       });
       onToast?.(res.recovered ? `✓ Hồi +${res.recovered} thể lực` : `✓ Đã dùng ${item.name}`);
       onChanged?.();
@@ -136,10 +134,8 @@ export function InventoryPanel({
     if (slot >= dest.capacity) return setError(to === "CHEST" ? "Nhà kho đã đầy." : "Túi đã đầy.");
     busyRef.current = true; setBusy(true); setError(null);
     try {
-      await api("v1/inventory/move", {
-        method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify({ sourceStorage: from, sourceSlot: item.slot, targetStorage: to, targetSlot: slot }),
+      await idempotentApi("v1/inventory/move", {
+        method: "POST", body: JSON.stringify({ sourceStorage: from, sourceSlot: item.slot, targetStorage: to, targetSlot: slot }),
       });
       setSelected(null);
       await load();

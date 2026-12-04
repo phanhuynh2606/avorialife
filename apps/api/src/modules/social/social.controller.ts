@@ -66,6 +66,11 @@ export class SocialController {
     return this.social.unfriend(u.playerId, id);
   }
 
+  @Get(ApiRoutes.SOCIAL.BLOCKS)
+  public async blocks(@CurrentUser() u: JwtPayload) {
+    return this.social.blocks(u.playerId);
+  }
+
   @Post(ApiRoutes.SOCIAL.BLOCKS)
   public async block(
     @CurrentUser() u: JwtPayload,

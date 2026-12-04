@@ -6,7 +6,7 @@ import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, RealtimePlayerState, TableView } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
-import { setJobState } from "../lib/job-state";
+import { getJobState, setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
 
 const JOB_NAMES = {
@@ -155,7 +155,10 @@ export function useCity(input: Input) {
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
       onJobState: (e) => {
+        const lost = getJobState()?.session;
         setJobState(e);
+        if (lost && !e.session && !e.finished)
+          cb.current.onToast(`Mất kết nối nên ca ${JOB_NAMES[lost.job]} đã dừng, nhận ca mới nhé`);
         if (e.finished) {
           const f = e.finished;
           if (f.reason === "done" && (f.xu > 0 || f.tickets > 0)) {

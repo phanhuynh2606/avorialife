@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge } from "@avoria/game-client/bridge";
-import { FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -43,11 +43,14 @@ import {
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { api, ApiError, logout } from "../../lib/api";
+import { stealFrom } from "../../components/PlotPanel";
+import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
 
+import { StatusIcon } from "../../components/icons";
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
@@ -306,7 +309,11 @@ export default function PlayPage() {
       if (nudge) setToast(nudge);
       if (poiNpc)
         void api("v1/city/npc/talk", { method: "POST", body: JSON.stringify({ poiCode: event.code }) })
-          .then(() => refreshBadges())
+          .then(() => {
+            // bảng độ thân NPC tải lại điểm ngay khi server ghi xong lượt nói chuyện
+            window.dispatchEvent(new CustomEvent(NPC_TALK_COMPLETED, { detail: event.code }));
+            return refreshBadges();
+          })
           .catch(() => undefined);
       // Showroom: ngoài phố bấm E là bước vào phòng; trong phòng bấm E mới mở bảng mua
       // POI có phòng trong nhà (INTERIORS): ngoài phố bước vào cửa là vào phòng; trong phòng bấm E mới mở bảng mua
@@ -336,7 +343,17 @@ export default function PlayPage() {
     }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
     if (event.type === "openTree") {
-      if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
+      // vườn bạn: bấm cây là vặt trộm quả (server kiểm cấp, quả chín, chó canh)
+      const visit = visitingRef.current;
+      if (visit) {
+        if ((profileRef.current?.level ?? 0) < DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel)
+          return setToast(`Vặt trộm mở từ Cấp ${DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel}`);
+        const code = event.code;
+        walkThen(() => void stealFrom(visit.owner.username, { treeCode: code })
+          .then(setToast, (e) => setToast(e instanceof ApiError ? e.message : "Không vặt được."))
+          .finally(() => void refreshAll().catch(() => undefined)), { clip: "hai_khe", tree: code });
+        return;
+      }
       closeModals(); setSelectedTree(event.code);
     }
     if (event.type === "buyPlot") {
@@ -387,7 +404,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
+  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
 
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
@@ -509,6 +526,7 @@ export default function PlayPage() {
         <Hud
           weather={weather}
           profile={profile}
+          onProfileChanged={() => void refreshAll().catch(() => undefined)}
           bridge={bridge}
           guide={unlockGuide ?? tutorialHudGuide ?? guide.hud}
           onGuided={() => setUnlockGuide(undefined)}
@@ -823,6 +841,7 @@ export default function PlayPage() {
           onError={setToast}
           onGuildXp={setToast}
           onBuySeeds={() => { setSelectedPlot(null); closeModals(); setNpc("sau"); }}
+          level={profile?.level}
         />,
         document.body,
       )}
@@ -857,7 +876,7 @@ export default function PlayPage() {
       )}
       {toast && (
         <div key={toast} className="gt" role="alert">
-          <span className="gt-ic">{toast.startsWith("✓") ? "✅" : "⚠️"}</span>
+          <span className="gt-ic">{toast.startsWith("✓") ? <StatusIcon.success /> : <StatusIcon.warning />}</span>
           {toast.replace(/^✓ /, "")}
         </div>
       )}
