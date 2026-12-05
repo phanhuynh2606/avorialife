@@ -23,6 +23,7 @@ import { QuestService } from "../quest/quest.service";
 import { LivestockService } from "../livestock/livestock.service";
 import { PrismaFarmingRepository } from "../farming/repositories/prisma-farming.repository";
 import { sendMail } from "../mail/mail.service";
+import { TreesService } from "../trees/trees.service";
 import { lockMarriagePair, trackCoupleCare, trackIntimacy } from "../marriage/marriage-progress";
 import {
   countInventoryItem,
@@ -49,6 +50,7 @@ export class SocialService {
     private readonly repo: PrismaFarmingRepository,
     // Tùy chọn để các test cũ dựng SocialService không cần chuồng
     @Optional() private readonly livestock?: LivestockService,
+    @Optional() private readonly trees?: TreesService,
   ) {
     this.plots = new GetHomePlotsUseCase(repo, config);
   }
@@ -105,8 +107,9 @@ export class SocialService {
     tx: Tx,
     kind: Kind,
     rules: [{ actorId?: string; ownerId?: string }, number, string][],
+    now: Date,
   ) {
-    const since = getGameDayStart(new Date());
+    const since = getGameDayStart(now);
     for (const [where, max, what] of rules)
       if (
         (await tx.farmInteraction.count({
@@ -318,6 +321,7 @@ export class SocialService {
       },
       houseLevel: farm.home.houseLevel,
       plots: farm.plots,
+      trees: (await this.trees?.list(other.id, new Date(), false))?.trees ?? [],
       // khách thấy chuồng và con vật thật của chủ (chỉ đọc)
       barns: (await this.livestock?.getBarns(other.id).catch(() => [])) ?? [],
       decor: await this.prisma.decorPlacement.findMany({
@@ -338,6 +342,7 @@ export class SocialService {
     username: string,
     plotIndex: number,
     action: CropCareAction,
+    plantedAt?: string,
   ) {
     if (NPC_FARMS.includes(username)) return this.helpNpc(meId, username);
     const { other, cfg } = await this.resolve(meId, username);
@@ -362,11 +367,16 @@ export class SocialService {
             cfg.helpsPerFarmPerDay,
             "giúp vườn này",
           ],
-        ]);
+        ], now);
       }
       const care = new CarePlotUseCase(
         {
-          getPlot: (ownerId, index) => this.repo.getPlot(ownerId, index, tx),
+          getPlot: async (ownerId, index) => {
+            const result = await this.repo.getPlot(ownerId, index, tx);
+            if (plantedAt && result?.plot.plantedAt?.getTime() !== Date.parse(plantedAt))
+              throw new ConflictException("Cây trong ô đã thay đổi, hãy tải lại vườn");
+            return result;
+          },
           carePlot: (params) => this.repo.carePlot(params, tx),
         },
         this.config,
@@ -422,15 +432,16 @@ export class SocialService {
     const marriage = (await this.config.get("marriage")).data;
     return this.prisma.$transaction(async (tx: Tx) => {
       await lockMarriagePair(tx, meId, other.id);
+      const now = new Date();
       await this.assertNotBlocked(tx, meId, other.id);
       await this.limits(tx, "HEART", [
         [{ actorId: meId }, cfg.heartsPerDay, "thả tim"],
         [{ actorId: meId, ownerId: other.id }, 1, "thả tim vườn này"],
-      ]);
+      ], now);
       await tx.farmInteraction.create({
-        data: { ownerId: other.id, actorId: meId, kind: "HEART" },
+        data: { ownerId: other.id, actorId: meId, kind: "HEART", createdAt: now },
       });
-      await trackIntimacy(tx, meId, other.id, "HEART", marriage, new Date());
+      await trackIntimacy(tx, meId, other.id, "HEART", marriage, now);
       return { ok: true };
     });
   }
@@ -441,6 +452,7 @@ export class SocialService {
     username: string,
     itemCode: string,
     quantity: number,
+    key?: string,
   ) {
     const { other, cfg } = await this.resolve(meId, username);
     const marriage = (await this.config.get("marriage")).data;
@@ -459,12 +471,16 @@ export class SocialService {
     return this.prisma.$transaction(async (tx: Tx) => {
       // Khóa cả người gửi và người nhận (theo thứ tự) để đếm giới hạn gửi/nhận chính xác
       await lockMarriagePair(tx, meId, other.id);
+      const dedupeKey = key ? `social-gift:${meId}:${key}` : undefined;
+      if (dedupeKey && await tx.mail.findUnique({ where: { dedupeKey }, select: { id: true } }))
+        return { ok: true };
+      const now = new Date();
       await this.assertNotBlocked(tx, meId, other.id);
       await this.assertFriends(tx, meId, other.id);
       await this.limits(tx, "GIFT", [
         [{ actorId: meId }, cfg.giftSendPerDay, "tặng quà"],
         [{ ownerId: other.id }, cfg.giftReceivePerDay, "người này nhận quà"],
-      ]);
+      ], now);
       if ((await countInventoryItem(tx, meId, itemCode)) < quantity)
         throw new BadRequestException("Không đủ đồ trong túi");
       const def = await tx.itemDefinition.findUniqueOrThrow({
@@ -477,6 +493,7 @@ export class SocialService {
         other.id,
         {
           kind: "GIFT",
+          dedupeKey,
           title: `Quà từ ${sender.displayName}`,
           attachments: {
             items: [
@@ -493,17 +510,19 @@ export class SocialService {
           },
         },
         mailCfg,
+        now,
       );
       await tx.farmInteraction.create({
         data: {
           ownerId: other.id,
           actorId: meId,
           kind: "GIFT",
+          createdAt: now,
           detail: { itemCode, quantity },
         },
       });
-      await this.quest.track(meId, "gift_send", 1, undefined, tx);
-      await trackIntimacy(tx, meId, other.id, "GIFT", marriage, new Date());
+      await this.quest.track(meId, "gift_send", 1, undefined, tx, now);
+      await trackIntimacy(tx, meId, other.id, "GIFT", marriage, now);
       return { ok: true };
     });
   }

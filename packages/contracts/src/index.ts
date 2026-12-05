@@ -381,12 +381,14 @@ export type FriendRespond = z.infer<typeof FriendRespondSchema>;
 export const FarmHelpSchema = z.object({
   plotIndex: z.number().int().min(0).default(0),
   action: z.enum(["WATER", "CURE_BUG", "WEED"]).default("WATER"),
+  plantedAt: z.string().datetime().optional(),
 });
 export type FarmHelp = z.infer<typeof FarmHelpSchema>;
 export const FarmStealSchema = z
   .object({
     plotIndex: z.number().int().min(0).max(47).optional(),
     treeCode: z.string().min(1).max(64).optional(),
+    cycle: z.string().datetime().optional(),
   })
   .refine((b) => (b.plotIndex === undefined) !== (b.treeCode === undefined), {
     message: "Chọn đúng 1: plotIndex hoặc treeCode",

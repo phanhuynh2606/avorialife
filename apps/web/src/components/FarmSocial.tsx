@@ -52,7 +52,7 @@ export function FarmSocial({ onChanged }: FarmSocialProps) {
   return <div className="gpn-qlist">
     {loadError && <div className="gpn-err">Không tải được dữ liệu vườn. <button className="gpn-btn sm" onClick={() => void load().catch(() => undefined)}>Thử lại</button></div>}
     {error && <div className="gpn-err">{error}</div>}
-    {dog && <div className="gpn-fcard"><div className="gpn-finfo"><strong>{dog.name} · Chó canh bậc {dog.tier}</strong></div><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${ApiRoutes.PETS}/${dog.id}/feed`)}>Cho ăn ({foodPrice} Xu)</button></div>}
+    {dog && <div className="gpn-fcard"><div className="gpn-finfo"><strong>{dog.name} · Chó canh bậc {dog.tier}</strong></div><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${ApiRoutes.PETS}/${dog.id}/feed`, {})}>Cho ăn ({foodPrice} Xu)</button></div>}
     <strong className="gpn-label">Nhật ký vườn</strong>
     {logs.length ? logs.map((entry, i) => {
       const line = logLine(entry);

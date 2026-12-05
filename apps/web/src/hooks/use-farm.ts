@@ -25,7 +25,7 @@ export function useFarm(bridge: Bridge) {
 
   const sendVisitFarm = useCallback((visit: VisitFarmData) => {
     const offset = farmRef.current?.offset ?? 0;
-    bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: [], serverNow: new Date(Date.now() + offset).toISOString() });
+    bridge.send({ type: "setFarm", plots: visit.plots, unlocked: visit.plots.length, trees: visit.trees ?? [], serverNow: new Date(Date.now() + offset).toISOString() });
     bridge.send({ type: "setDecor", items: visit.decor ?? [], edit: null });
   }, [bridge]);
 

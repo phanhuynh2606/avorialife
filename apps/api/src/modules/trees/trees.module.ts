@@ -12,5 +12,6 @@ import { TreesService } from "./trees.service";
     TreesService,
     { provide: PrismaClient, useFactory: () => getDatabaseClient() },
   ],
+  exports: [TreesService],
 })
 export class TreesModule {}

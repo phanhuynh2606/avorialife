@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Post,
@@ -25,6 +26,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtPayload } from "../auth/strategies/jwt.strategy";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { requireIdempotencyKey } from "../../common/idempotency";
 import { SocialService } from "./social.service";
 import { StealService } from "./steal.service";
 
@@ -101,7 +103,7 @@ export class SocialController {
     @Param("username") username: string,
     @Body(new ZodValidationPipe(FarmHelpSchema)) b: FarmHelp,
   ) {
-    return this.social.help(u.playerId, username, b.plotIndex, b.action);
+    return this.social.help(u.playerId, username, b.plotIndex, b.action, b.plantedAt);
   }
 
   @Post(`${ApiRoutes.SOCIAL.FARMS}/:username/heart`)
@@ -116,8 +118,12 @@ export class SocialController {
   public async gift(
     @CurrentUser() u: JwtPayload,
     @Body(new ZodValidationPipe(GiftSendSchema)) b: GiftSend,
+    @Headers("idempotency-key") key?: string,
   ) {
-    return this.social.gift(u.playerId, b.username, b.itemCode, b.quantity);
+    return this.social.gift(
+      u.playerId, b.username, b.itemCode, b.quantity,
+      key === undefined ? undefined : requireIdempotencyKey(key),
+    );
   }
 
   // Vặt trộm (Lv 11, PD-05): kết quả cố định theo hash nên retry không đổi; mỗi ô/vụ chỉ 1 lần
@@ -131,6 +137,7 @@ export class SocialController {
       u.playerId,
       username,
       b.treeCode ? { treeCode: b.treeCode } : { plotIndex: b.plotIndex! },
+      b.cycle,
     );
   }
 

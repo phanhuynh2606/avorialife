@@ -56,6 +56,7 @@ const checkpoints = {
 };
 
 const walkingPets = new Map<string, { species: string; name: string; fedUntil: Date; walkSpeedBonus: number }>();
+const walkingPetLoad = vi.fn(async (id: string) => walkingPets.get(id) ?? null);
 const modStates = new Map<string, ChatModerationState>();
 let testBannedWords: string[] = ["từ test"];
 let failNextSave = false;
@@ -107,7 +108,7 @@ beforeAll(async () => {
     onZoneJoin,
     loadMarriage: async (id) => marriages.get(id) ?? null,
     rateLimiter: createMemoryChatRateLimiter(),
-    pets: { load: async (id) => walkingPets.get(id) ?? null },
+    pets: { load: walkingPetLoad },
     vehicles: {
       load: async (id) => {
         if (delayedBikeLookup?.playerId === id) {
@@ -292,6 +293,7 @@ describe("Zone Gateway (task 21)", () => {
       expect(snapshot.players.find((player) => player.playerId === ownerId)).toMatchObject({
         petSpecies: "corgi", petName: "Bắp",
       });
+      walkingPetLoad.mockRejectedValueOnce(new Error("DB tạm lỗi"));
       const changed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
       walkingPets.set(ownerId, { ...pet, name: "Đậu" });
       await rtHandle.reloadWalkingPet(ownerId);
@@ -299,6 +301,19 @@ describe("Zone Gateway (task 21)", () => {
       expect(moved).toMatchObject({ playerId: ownerId, petSpecies: "corgi", petName: "Đậu" });
       expect(moved).not.toHaveProperty("petX");
       expect(moved).not.toHaveProperty("petY");
+
+      walkingPetLoad.mockRejectedValueOnce(new Error("DB tạm lỗi"))
+        .mockRejectedValueOnce(new Error("DB vẫn lỗi"));
+      await rtHandle.reloadWalkingPet(ownerId);
+      const newcomer = client({ token: token("pet-new-neighbor") });
+      try {
+        const afterError = await join(newcomer);
+        expect(afterError.players.find((player) => player.playerId === ownerId)).toMatchObject({
+          petSpecies: "corgi", petName: "Đậu",
+        });
+      } finally {
+        newcomer.close();
+      }
 
       const removed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
       walkingPets.delete(ownerId);

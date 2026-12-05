@@ -306,9 +306,14 @@ export function createRealtimeServer(
     const data = socket.data;
     const version = (data.petLoadVersion ?? 0) + 1;
     data.petLoadVersion = version;
-    const pet = await opts.pets?.load(data.playerId).catch(() => null);
-    if (data.petLoadVersion !== version) return false;
-    data.walkingPet = pet ?? null;
+    const pets = opts.pets;
+    if (!pets) return false;
+    let pet = await pets.load(data.playerId).catch(() => undefined);
+    // Read lỗi khác với người chơi chủ động bỏ dắt, nên giữ snapshot đã đọc được.
+    if (pet === undefined && data.petLoadVersion === version)
+      pet = await pets.load(data.playerId).catch(() => undefined);
+    if (data.petLoadVersion !== version || pet === undefined) return false;
+    data.walkingPet = pet;
     return true;
   };
 

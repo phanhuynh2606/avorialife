@@ -47,9 +47,9 @@ interface PlotPanelProps {
 const STEAL = DEFAULT_GAMEPLAY_CONFIG.steal;
 
 /** Vặt trộm 1 đơn vị ở vườn người khác (ô chín hoặc cây có quả); chó canh có thể bắt và phạt Xu. */
-export function stealFrom(username: string, target: { plotIndex: number } | { treeCode: string }) {
+export function stealFrom(username: string, target: { plotIndex: number } | { treeCode: string }, cycle?: string | null) {
   return api<{ caught: boolean; fine?: number; quantity?: number }>(`v1/farms/${encodeURIComponent(username)}/steal`, {
-    method: "POST", body: JSON.stringify(target),
+    method: "POST", body: JSON.stringify({ ...target, cycle: cycle ?? undefined }),
   }).then((r) => (r.caught
     ? `Chó canh sủa ầm lên! Bị bắt quả tang, nộp phạt ${r.fine ?? 0} Xu`
     : `✓ Vặt được ${r.quantity ?? 1} món, đã vào túi`));
@@ -76,7 +76,9 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
     onPatch(patch);
     const url = visitUsername ? `v1/farms/${encodeURIComponent(visitUsername)}/help` : `v1/farming/${path}`;
     api<{ guildXpBonus?: number }>(url, { method: "POST", body: JSON.stringify({
-      plotIndex: plot.plotIndex, ...(path === "clear" ? { plantedAt: plot.plantedAt } : {}), ...body,
+      plotIndex: plot.plotIndex,
+      ...(path === "clear" || visitUsername ? { plantedAt: plot.plantedAt ?? undefined } : {}),
+      ...body,
     }) })
       .then(result => {
         if (path === "plant" || path === "harvest") playSound(path === "plant" ? "farm_dig" : "farm_pick");
@@ -163,7 +165,7 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
       {visitUsername && plot.status === "READY" && (level >= STEAL.unlockLevel ? (
         <button type="button" className="gp-big" onClick={() => {
           onClose();
-          const run = () => void stealFrom(visitUsername, { plotIndex: plot.plotIndex })
+          const run = () => void stealFrom(visitUsername, { plotIndex: plot.plotIndex }, plot.plantedAt)
             .then(onError, (e) => onError(e instanceof ApiError ? e.message : "Không vặt được."))
             .finally(() => void onChanged().catch(() => undefined));
           if (onWalk) onWalk("pick_fruit", plot.plotIndex, run); else run();

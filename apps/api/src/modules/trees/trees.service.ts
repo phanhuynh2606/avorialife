@@ -57,11 +57,13 @@ export class TreesService {
   }
 
   /** Vườn cây ăn quả: mọi loại trong config kèm trạng thái của người chơi. */
-  public async list(playerId: string, now = new Date()) {
-    const player = await this.prisma.player.findUniqueOrThrow({
-      where: { id: playerId },
-    });
-    await this.ensureDefaults(this.prisma, playerId, player.level, now);
+  public async list(playerId: string, now = new Date(), initializeDefaults = true) {
+    if (initializeDefaults) {
+      const player = await this.prisma.player.findUniqueOrThrow({
+        where: { id: playerId },
+      });
+      await this.ensureDefaults(this.prisma, playerId, player.level, now);
+    }
     const [{ data }, slots] = await Promise.all([
       this.config.get("trees"),
       this.prisma.treeSlot.findMany({ where: { playerId } }),

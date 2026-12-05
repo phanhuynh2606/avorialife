@@ -1,10 +1,10 @@
 "use client";
 
 import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG } from "@avoria/game-config";
-import type { FarmPlotView } from "@avoria/game-client/bridge";
+import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiFarmer, GiHearts, GiHouse, GiMagnifyingGlass, GiPerson, GiPresent } from "./icons";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, idempotentApi } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
@@ -32,6 +32,7 @@ export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
   plots: FarmPlotView[];
+  trees?: FarmTreeView[];
   decor?: { id: string; itemCode: string; x: number; z: number; rot: number }[];
   barns?: import("./BarnPanel").BarnView[];
   pets?: { id: string; name: string; species: string; scale?: number; bestie?: boolean }[];
@@ -175,14 +176,14 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
       return;
     }
     await withLock(async () => {
-      await api("v1/gifts", {
+      await idempotentApi("v1/gifts", {
         method: "POST",
         body: JSON.stringify({ username: giftTarget.username, itemCode: giftCode, quantity: qty }),
       });
       onToast?.(`✓ Đã gửi ${qty} ${item.name} vào Hộp thư của ${giftTarget.displayName}`);
       setGiftTarget(null);
-      await load();
       onChanged();
+      await load().catch(() => setError("Đã gửi quà, nhưng chưa tải lại được danh sách."));
     });
   }
 

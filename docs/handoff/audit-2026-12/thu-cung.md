@@ -35,3 +35,44 @@ Kết quả soát code: **0 P0 · 2 P1 · 1 P2**. Bước tái hiện dưới đ
 - Cho ăn kiểm tra thức ăn được phép hoặc lấy giá theo config, khóa người chơi trước khi trừ vật phẩm/Xu và cập nhật kỳ no. Mặc định một bữa thêm 24 giờ, tối đa 7 ngày. Quà ngày kiểm tra mốc thân, trạng thái no và ngày nhận ngay trong transaction.
 - Chọn thú đi theo xác minh quyền sở hữu và phát sự kiện realtime. Client và server đều kiểm tra `fedUntil` khi áp tốc độ.
 - Vitest từ gốc repo đã chạy `pets.spec`, `city.spec`, `city-player-sync.spec` trong lượt kiểm chung. Các case PostgreSQL và trình duyệt nằm ngoài lượt kiểm.
+
+## Đợt 2 (05/12)
+
+**Kết quả mới: 0 P0 · 2 P1 · 2 P2.** Bằng chứng theo HEAD `main` trước sửa `5f51b65`. Hai lỗi P1 cũ và lỗi nháp đổi tên đã được xử lý trên main trước đợt này.
+
+### P1 — Thú đang đi dạo biến mất khi tải lại gặp lỗi tạm thời
+
+- **Bằng chứng** — `apps/realtime/src/index.ts:218–223`, `apps/realtime/src/server.ts:304–313,812–823`. Sau `PET_CHANGED`, một lần đọc lỗi bị đổi thành cùng giá trị với thao tác bỏ dắt.
+- **Tái hiện** — Dắt thú khi đứng gần người khác, rồi đổi tên hoặc cho ăn. Để lượt đọc DB từ handler cập nhật gặp lỗi tạm thời.
+- **Mong đợi** — Thử lại lần đọc và tiếp tục dùng snapshot cuối đã xác nhận nếu DB vẫn chưa trả lời.
+- **Thực tế** — Gateway ghi thú thành `null` và phát cho những người bên cạnh. Trạng thái có thể khác REST đến khi có lần tải tiếp theo.
+- **Đã sửa** — Thử đọc lại một lần. Chỉ xóa thú khi DB trả `null` hợp lệ, và giữ kiểm tra phiên bản để bản đọc cũ không ghi đè bản mới. Test Socket.IO kiểm lỗi một lần, lỗi liên tiếp và bỏ dắt thật.
+
+### P1 — Thử lại mua cơm chó giữa hai bảng có thể dùng key mới
+
+- **Bằng chứng** — `apps/web/src/components/FarmSocial.tsx:49–55`, `apps/web/src/components/VetPanel.tsx:334–342`, `apps/web/src/hooks/use-panel-action.ts:12–18`, `apps/web/src/lib/api.ts:140–153`.
+- **Tái hiện** — Mua một bữa cho chó từ tab Vườn, phản hồi bị mất sau khi đã trừ Xu. Mở bảng Thú y ngay trong cùng trang để thử lại bữa vừa mua.
+- **Mong đợi** — Cùng đường dẫn, cùng bữa mua và cùng thú cưng dùng lại key chưa rõ kết quả.
+- **Thực tế** — Một bảng gửi POST không body, bảng kia gửi `{}`. Helper coi đó là hai lần mua khác nhau.
+- **Đã sửa** — Hai bảng dùng cùng payload `{}` cho bữa mua bằng Xu, giữ phân biệt với bữa dùng vật phẩm.
+
+### P2 — Khôi phục phép hồi còn một phần điểm khi vừa mở buff mèo
+
+- **Bằng chứng** — `apps/api/src/modules/pets/pets.service.ts:314–322,408–427`, `packages/game-config/src/index.ts:408–429`.
+- **Tái hiện** — Lên bậc bật buff khi Thể lực đang thiếu và vừa hồi được một phần thời gian của điểm tiếp theo.
+- **Mong đợi** — Phần thời gian trước mốc được giữ theo tốc độ cũ, phần từ mốc tiếp tục theo tốc độ mới.
+- **Thực tế** — Việc chốt mốc hiện giữ Thể lực nguyên đã hồi và đặt lại timestamp để tránh áp buff hồi tố. Phần chưa thành một điểm bị bỏ ở đúng mốc chuyển bậc.
+
+### P2 — Một lần phát thông báo Redis thất bại có thể giữ hình cũ đến lần đồng bộ tiếp theo
+
+- **Bằng chứng** — `apps/api/src/modules/pets/pets.service.ts:94–98`, `apps/realtime/src/index.ts:203–223`.
+- **Tái hiện** — Mất Pub/Sub lúc một thay đổi thú cưng được lưu trong DB. Người chơi tiếp tục đứng trong cùng zone.
+- **Mong đợi** — Socket tự đồng bộ sau khi Redis nối lại.
+- **Thực tế** — Các thành phần xem thú vẫn giữ bản cuối cùng cho đến khi có sự kiện thành công hoặc join lại. Dữ liệu DB và hồ sơ REST đã đúng.
+
+### Đã kiểm, ổn
+
+- Kiểm lại bản sửa cũ trên main. Vuốt ve phát `PET_CHANGED` sau commit, chốt hồi trước khi vượt ngưỡng buff, đổi tên chỉ xóa bản nháp khi thành công.
+- API kiểm cấp, vị trí thú y, giới hạn nuôi và chó canh. Vé đổi tên, giá thức ăn, thời hạn no, bậc thân, chi phí nâng bậc và quà lấy từ config. Khóa chủ trước khi trừ vé, Xu hoặc thức ăn.
+- Cooldown vuốt ve, số bữa cộng điểm thân, điều kiện quà và ngày nhận được kiểm dưới khóa. Túi đầy làm rollback lượt nhận. Chó đói không bắt trộm, đời cũ `/v1/dog` vẫn dùng cùng service.
+- API REST, realtime và cảnh khách dùng cùng quy tắc stage/kích thước/nhãn. Không đổi công thức gameplay hoặc dữ liệu đã publish.

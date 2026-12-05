@@ -361,7 +361,9 @@ export default function PlayPage() {
         if ((profileRef.current?.level ?? 0) < DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel)
           return setToast(`Vặt trộm mở từ Cấp ${DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel}`);
         const code = event.code;
-        walkThen(() => void stealFrom(visit.owner.username, { treeCode: code })
+        const tree = visit.trees?.find((entry) => entry.code === code);
+        if (visit.trees && !tree?.readyAt) return setToast("Cây này chưa có quả.");
+        walkThen(() => void stealFrom(visit.owner.username, { treeCode: code }, tree?.readyAt)
           .then(setToast, (e) => setToast(e instanceof ApiError ? e.message : "Không vặt được."))
           .finally(() => void refreshAll().catch(() => undefined)), { clip: "hai_khe", tree: code });
         return;

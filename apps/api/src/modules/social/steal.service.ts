@@ -46,7 +46,7 @@ export class StealService {
    * Vặt trộm 1 đơn vị từ ô đã chín hoặc cây có quả của vườn khác (PD-05). Chó canh quyết định bằng hash nên thử lại
    * không đổi kết quả; bị bắt thì nộp phạt (nửa cho chủ vườn, nửa đốt), không lấy được đồ.
    */
-  public async stealFrom(meId: string, username: string, target: StealTarget) {
+  public async stealFrom(meId: string, username: string, target: StealTarget, cycle?: string) {
     const cfg = await this.steal();
     const [{ data: energyCfg }, { data: inv }] = await Promise.all([
       this.config.get("energy"),
@@ -55,13 +55,13 @@ export class StealService {
     const owner = await this.prisma.player.findUnique({ where: { username } });
     if (!owner || owner.id === meId)
       throw new NotFoundException("Không tìm thấy vườn");
-    const now = new Date();
-    const since = getGameDayStart(now);
-
     const result = await withAnalyticsTransaction(this.prisma, async (tx) => {
       // Khóa theo thứ tự id: kẻ trộm (Thể lực, Xu) và chủ vườn (ô đất, Xu phạt) không deadlock
       for (const id of [meId, owner.id].sort()) await lockPlayerRow(tx, id);
       const me = await lockPlayer(tx, meId);
+      // Chốt ngày sau khi lấy khóa, vì request có thể phải chờ qua nửa đêm.
+      const now = new Date();
+      const since = getGameDayStart(now);
       if (me.spouseId === owner.id)
         throw new BadRequestException("Không thể vặt trộm tài sản của bạn đời");
       // Bảo vệ tân thủ: cả hai cùng phải đủ cấp
@@ -111,6 +111,8 @@ export class StealService {
         throw this.limit("vườn này bị mất hôm nay");
 
       const t = await this.target(tx, owner.id, target, now);
+      if (cycle && Date.parse(cycle) !== Date.parse(t.cycle))
+        throw new ConflictException("Lứa thu hoạch đã thay đổi, hãy tải lại vườn");
       if (t.stolenCount >= stealCap(t.baseYield, cfg))
         throw new BadRequestException("Không còn gì để vặt");
       // Mỗi kẻ trộm chỉ 1 lần/ô (cây)/vụ, kể cả lần bị bắt
@@ -137,7 +139,7 @@ export class StealService {
       const chance = tier ? (cfg.dog.tiers[tier - 1]?.catchChance ?? 0) : 0;
       const caught =
         hashUnit(`${meId}:${owner.id}:${t.spot}:${t.cycle}`) < chance;
-      if (caught) return this.caught(tx, me, owner.id, t.spot, t.cycle, cfg);
+      if (caught) return this.caught(tx, me, owner.id, t.spot, t.cycle, cfg, now);
 
       // Ghi có điều kiện: 2 kẻ trộm song song không vượt trần bị trộm
       if (!(await t.take()))
@@ -148,6 +150,7 @@ export class StealService {
           ownerId: owner.id,
           actorId: meId,
           kind: "STEAL",
+          createdAt: now,
           detail: {
             spot: t.spot,
             cycle: t.cycle,
@@ -158,7 +161,7 @@ export class StealService {
       });
       return { caught: false, itemCode: t.product.code, quantity: 1 };
     });
-    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.STEAL, payload: {} }, now);
+    recordEvent(this.prisma, meId, { name: ANALYTICS_EVENT.STEAL, payload: {} });
     return result;
   }
 
@@ -268,6 +271,7 @@ export class StealService {
     spot: string,
     cycle: string,
     cfg: GameplayConfig["steal"],
+    now: Date,
   ) {
     const wallet = await tx.wallet.findUniqueOrThrow({
       where: { playerId: me.id },
@@ -276,14 +280,15 @@ export class StealService {
       Math.min(cfg.fineBase + cfg.finePerLevel * me.level, cfg.fineMax),
     );
     const total = fine < wallet.gold ? fine : wallet.gold;
-    const toOwner =
-      (total * BigInt(Math.round(cfg.fineToOwnerRatio * 100))) / 100n;
+    // Giữ tỉ lệ Published, chỉ làm tròn xuống khi đã tính phần Xu của chủ vườn.
+    const toOwner = BigInt(new Prisma.Decimal(cfg.fineToOwnerRatio)
+      .times(total.toString()).floor().toFixed(0));
     const burn = total - toOwner;
     const caughtToday = await tx.farmInteraction.count({
       where: {
         ownerId,
         kind: "STEAL_CAUGHT",
-        createdAt: { gte: getGameDayStart(new Date()) },
+        createdAt: { gte: getGameDayStart(now) },
       },
     });
     const row = await tx.farmInteraction.create({
@@ -291,6 +296,7 @@ export class StealService {
         ownerId,
         actorId: me.id,
         kind: "STEAL_CAUGHT",
+        createdAt: now,
         detail: { spot, cycle, fine: Number(total) },
       },
     });
