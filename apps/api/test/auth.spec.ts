@@ -80,14 +80,14 @@ describe("Đăng nhập & tên nhân vật", () => {
     },
   );
 
-  it("đăng nhập đúng đặt lại số lần sai của cả IP và email", async () => {
+  it("đăng nhập đúng đặt lại số lần sai theo IP, giữ đếm theo email (chặn dò từ nhiều IP)", async () => {
     const input = { email: "a@x.vn", password: "dung-mat-khau" };
     const ip = "3.3.3.3";
     try {
       await expect(auth.login({ ...input, password: "sai" }, ip)).rejects.toMatchObject({ status: 401 });
       await expect(auth.login(input, ip)).resolves.toHaveProperty("accessToken");
       expect(counters.get(`auth:login:fail:${input.email}:${ip}`)).toBeUndefined();
-      expect(counters.get(`auth:login:email:${input.email}`)).toBeUndefined();
+      expect(counters.get(`auth:login:email:${input.email}`)).toBeDefined();
     } finally {
       counters.clear();
     }

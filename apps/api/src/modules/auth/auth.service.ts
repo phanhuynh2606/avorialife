@@ -159,10 +159,8 @@ export class AuthService {
       }
       return this.generateTokens(account.id, playerId, username);
     });
-    await Promise.all([
-      this.redisTokenService.del(failKey),
-      this.redisTokenService.del(emailFailKey),
-    ]).catch(() => undefined);
+    // Chỉ xoá đếm theo IP: đếm theo email chặn dò từ nhiều IP, chủ tài khoản đăng nhập đúng không được làm mới hạn mức cho kẻ dò
+    await this.redisTokenService.del(failKey).catch(() => undefined);
 
     return {
       ...tokens,
