@@ -34,3 +34,46 @@ Kết quả soát code: **1 P0 · 1 P1 · 1 P2**. Bước tái hiện dưới đ
 - Việc làm thêm đi qua Socket.IO. Server kiểm khu vực, cấp và deadline, dùng cấu hình cấp 10, tối đa 3 ca/ngày, trần 240 Xu tại `packages/game-config/src/jobs.ts:33`–`38`. Payout có khóa theo người chơi, ghi ledger và retry cùng key trong lượt chốt.
 - Nói chuyện kiểm vị trí và lịch giờ Việt Nam. Shop dùng catalog phía server, kiểm cấp/mùa/túi trong luồng giao dịch và không nhận giá client gửi.
 - Vitest từ gốc repo đã chạy `jobs.spec`, `city.spec`, `shop.spec`, `farm-npc.spec`, `affinity.spec`, `npc-animation.spec`, `npc-seat-routine.spec` và `inventory-prices.spec`. Các case PostgreSQL và trình duyệt nằm ngoài lượt kiểm.
+
+## Đợt 2 (05/12)
+
+Mốc audit `80b3ab2`. Phát hiện mới **0 P0 · 3 P1 · 1 P2**. Ba điểm đợt trước được đối chiếu lại bên dưới.
+
+### P1 — Độ thân từ dịch vụ có thể vượt trần mỗi ngày
+
+- **Bằng chứng** `apps/api/src/common/affinity.ts:7–19` đọc `day` kiểu `DATE` trong `packages/database/prisma/schema.prisma:452–459` nhưng so với mốc 17:00 UTC. Đọc số lượt và cộng điểm là hai thao tác riêng.
+- **Tái hiện** Nói chuyện với cùng NPC hơn số lượt tối đa trong một ngày, hoặc để hai request đồng thời chạy khi còn đúng một lượt.
+- **Mong đợi** Sau trần, chỉ tiến độ mục tiêu nói chuyện còn tính theo quy tắc của nhiệm vụ. Độ thân từ ghé thăm hoặc dùng dịch vụ chỉ làm mới vào 00:00 Việt Nam.
+- **Thực tế** Prisma đọc `DATE` ở 00:00 UTC, nên so sánh lệch và bộ đếm bị đọc thành 0. Hai lượt đồng thời cũng có thể cùng thấy chỗ còn lại và cộng vượt.
+- **Đã sửa và kiểm tra** Dùng cùng ngày `DATE` như dữ liệu cũ và kiểm trần ngay trong câu ghi PostgreSQL. `quest-affinity.db.spec.ts` dùng dữ liệu cũ, chạy đồng thời, qua mốc 00:00 và gửi lại lượt của ngày cũ.
+
+### P1 — Nói chuyện có thể cộng Độ thân mà hụt tiến độ
+
+- **Bằng chứng** `apps/api/src/modules/city/city.service.ts:32–42` gọi `quest.track` ngoài transaction rồi mới cộng Độ thân. `apps/api/src/modules/quest/quest.service.ts:245–252` ghi log và bỏ qua lỗi ghi tiến độ của caller ngoài transaction.
+- **Tái hiện** Khi đang làm mục tiêu nói chuyện với NPC, để lần ghi tiến độ lỗi nhưng lần ghi Độ thân thành công.
+- **Mong đợi** Hai phần của lượt nói chuyện cùng commit hoặc cùng hủy để client biết cần thử lại.
+- **Thực tế** POST có thể báo thành công và Độ thân tăng dù mục tiêu không tiến triển.
+- **Đã sửa và kiểm tra** Dùng chung transaction cho tiến độ và Độ thân. `city.spec.ts` kiểm cả hai bước dùng cùng transaction của POST.
+
+### P1 — Ca kết thúc trước 00:00 có thể bị tính vào hạn mức ngày mới
+
+- **Bằng chứng** `apps/realtime/src/jobs/gateway.ts:51–70` tính lại `now` mỗi lần thanh toán. `apps/realtime/src/jobs/store.ts:31–42,59–90` đếm ca bằng `ledgerTransaction.createdAt` nhưng ghi ledger bằng thời điểm mặc định của PostgreSQL.
+- **Tái hiện** Kết thúc ca sát 00:00 Việt Nam. Cho lần thanh toán đầu bị lỗi tạm thời hoặc chờ mở transaction đến sau 00:00.
+- **Mong đợi** Cùng mã ca và cùng thời điểm kết thúc được dùng xuyên suốt khi kiểm trần, ghi ledger và tính Phố Sạch.
+- **Thực tế** Ca có thể tiêu lượt, Xu hoặc Phiếu của ngày mới, hoặc sang tuần Phố Sạch mới sau 00:00 thứ Hai.
+- **Đã sửa và kiểm tra** Giữ mốc hoàn tất qua retry. Dùng cùng thời điểm để ghi ledger và lọc trong khoảng ngày game. `jobs.spec.ts` giả lập retry qua 00:00, kiểm thời điểm lưu và giới hạn cả đầu lẫn cuối khoảng ngày.
+
+### P2 — Độ thân hiển thị cũ sau khi dùng dịch vụ trong cùng bảng
+
+- **Bằng chứng** `apps/web/src/components/NpcAffinity.tsx:19–38` tải lúc mở bảng và sau `NPC_TALK_COMPLETED`. `apps/web/src/components/FishingPanel.tsx:48–65` xử lý kết quả câu và làm mới hồ sơ mà vẫn giữ bảng mở. `apps/api/src/modules/city/fishing.service.ts:89–93` cộng Độ thân với Ông Năm khi câu được cá.
+- **Tái hiện** Ở chòi có bảng Ông Năm, mở bảng khi còn lượt Độ thân, đợi điểm tải xong rồi câu được cá. Đọc lại số điểm trên cùng bảng.
+- **Mong đợi** Điểm cập nhật sau POST kéo cần thành công nếu lượt câu còn trong trần Độ thân.
+- **Thực tế** Điểm có thể giữ giá trị cũ đến khi mở lại. Lượt trò chuyện vẫn làm mới đúng như bản sửa đợt trước.
+
+## Đã kiểm, ổn — Đợt 2
+
+- **Cửa hàng NPC đã sửa sẵn lỗi phát lại giao dịch.** `NpcShopPanel.tsx:204–215` dùng `idempotentApi`. `apps/web/src/lib/api.ts:138–149` giữ key qua lỗi mạng. Đã chạy lại `idempotent-api.spec.ts`, `shop.spec.ts` và `farm-npc.spec.ts`.
+- **Tracker khi nối lại đã sửa sẵn.** `apps/web/src/lib/realtime.ts:91–98` gọi `JOB_INFO`. `apps/web/src/hooks/use-city.ts:157–162` bỏ ca cũ và báo khi server không còn ca.
+- **Độ thân sau khi nói chuyện đã sửa sẵn.** `apps/web/src/app/play/page.tsx:321–327` phát tín hiệu sau POST. `NpcAffinity.tsx:19–38` đọc lại đúng POI và hủy GET cũ.
+- **Việc làm thêm và side quest** kiểm cấp riêng của từng việc, vị trí, trình tự, deadline, trần ca/Xu và trần Phiếu chung. Hai lần thanh toán cùng mã dùng cùng biên nhận và không đếm thêm tiến độ cốt truyện hay Phố Sạch. Mục tiêu NPC cần các đối tượng khác nhau có khóa theo chi tiết để mỗi đối tượng chỉ tính một lần.
+- Lệnh kiểm chứng của cả hai mảng được ghi trong [báo cáo Nhiệm vụ](nhiem-vu.md#đã-kiểm-ổn).

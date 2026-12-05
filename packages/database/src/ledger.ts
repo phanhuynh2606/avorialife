@@ -1,4 +1,5 @@
 import type { Prisma, LedgerReason, Currency } from "@prisma/client";
+import { DAY_MS } from "@avoria/game-config";
 
 export interface LedgerEntryInput {
   currency: Currency;
@@ -40,6 +41,7 @@ export async function applyLedger(
   reason: LedgerReason,
   reference: LedgerReference | null,
   idempotencyKey: string,
+  occurredAt?: Date,
 ): Promise<{ gold: bigint; gems: bigint; tickets: number }> {
   // Retry/song song cùng key: UNIQUE(player_id, idempotency_key) chặn lần sau (P2002)
   const ledgerTx = await tx.ledgerTransaction
@@ -50,6 +52,7 @@ export async function applyLedger(
         reason,
         referenceType: reference?.type,
         referenceId: reference?.id,
+        ...(occurredAt ? { createdAt: occurredAt } : {}),
       },
     })
     .catch((e: { code?: string }) => {
@@ -99,7 +102,7 @@ export async function earnedTicketsToday(
       direction: "CREDIT",
       transaction: {
         playerId,
-        createdAt: { gte: dayStart },
+        createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) },
         reason: { in: ["JOB_REWARD", "MINIGAME_REWARD", "TICKET_REWARD"] },
       },
     },

@@ -239,6 +239,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `REDIS_REPLACE_CACHE_VALUE` (`@avoria/shared`) | Thay token cache bằng dữ liệu vừa đọc nếu Admin chưa vô hiệu hóa token đó |
 | `applyLedger` (`packages/database/src/ledger.ts`) | **Mọi** thay đổi tiền tệ |
 | `trackStoryQuest` (`packages/database/src/story-quest.ts`) | Cộng tiến độ cốt truyện/nhiệm vụ NPC từ API hoặc realtime, trong transaction của hành động |
+| `ensureWeekly`, `weeklyView` (`apps/api/src/modules/quest/quest-weekly.ts`) | Chọn bộ tuần và dựng bảng Chuyên Cần dưới khóa người chơi |
 
 **Web**
 | Có sẵn | Dùng khi |

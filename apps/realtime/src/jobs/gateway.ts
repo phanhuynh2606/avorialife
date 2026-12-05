@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J, STALL_RECIPES, isNearPoi } from "@avoria/game-config";
+import { JOBS_CONFIG as J, STALL_RECIPES, getGameDayKey, isNearPoi } from "@avoria/game-config";
 import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
 
@@ -59,13 +59,15 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const effectiveReason = outcome === "timeout" && s.job === "stall" && (s.stall?.completed ?? 0) >= 1 ? "done" : outcome;
     if (effectiveReason !== "done") return emit({ job: s.job, xu: 0, tickets: 0, reason: effectiveReason });
     const key = randomUUID();
-    const xu = sessionXu(s, finishedAt);
+    // Ca hết giờ dùng deadline của server; thử lại qua nửa đêm vẫn ghi đúng ngày.
+    const completedAt = outcome === "timeout" ? s.endsAt : finishedAt;
+    const xu = sessionXu(s, completedAt);
     settling = true;
     try {
       for (let attempt = 0; ; attempt++) {
         let result: JobPayResult;
         try {
-          result = await deps.store.pay(playerId, s.job, xu, key, new Date());
+          result = await deps.store.pay(playerId, s.job, xu, key, new Date(completedAt));
         } catch (error) {
           const retryDelay = PAY_RETRY_DELAYS_MS[attempt];
           if (retryDelay === undefined) throw error;
@@ -73,9 +75,12 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
           continue;
         }
         const { paid, tickets, cleanStreetAdded, today } = result;
+        const visibleToday = getGameDayKey(new Date(completedAt)) === getGameDayKey()
+          ? today
+          : await deps.store.today(playerId, new Date()).catch(() => today);
         await emit(
           { job: s.job, xu: paid, tickets, ...(cleanStreetAdded ? { cleanStreetAdded } : {}), reason: effectiveReason },
-          today,
+          visibleToday,
         );
         return;
       }

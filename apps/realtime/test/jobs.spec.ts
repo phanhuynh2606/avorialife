@@ -69,6 +69,7 @@ describe("Làm thêm ngoài phố", () => {
 
   it("Phụ quán: giữ tiến độ khi rời quầy, chốt đúng hạn và thử lại thưởng với cùng mã", async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(Date.parse("2026-12-06T16:59:59.900Z") - J.stall.timeLimitSec * 1000);
     const counter = POIS.find((p) => p.code === J.stall.poi)!;
     const raw = Object.assign(new EventEmitter(), {
       data: { playerId: "player", pos: counter.at, zoneId: counter.zoneId },
@@ -111,6 +112,7 @@ describe("Làm thêm ngoài phố", () => {
       next.steps.slice(0, -1).forEach(act);
       await vi.advanceTimersByTimeAsync(0);
       const deadline = states.at(-1)!.session!.endsAt;
+      expect(deadline).toBe(Date.parse("2026-12-06T16:59:59.900Z"));
       vi.setSystemTime(deadline);
       act(next.steps.at(-1)!);
       await vi.advanceTimersByTimeAsync(0);
@@ -120,6 +122,9 @@ describe("Làm thêm ngoài phố", () => {
       await vi.advanceTimersByTimeAsync(250);
       expect(pay).toHaveBeenCalledTimes(2);
       expect(pay.mock.calls[1]?.[3]).toBe(pay.mock.calls[0]?.[3]);
+      expect(pay.mock.calls.map((call) => call[4].toISOString())).toEqual([
+        "2026-12-06T16:59:59.900Z", "2026-12-06T16:59:59.900Z",
+      ]);
       expect(states.at(-1)).toMatchObject({ session: null, finished: { reason: "done", xu: J.stall.xuMin } });
     } finally {
       handlers.dispose();
@@ -206,12 +211,17 @@ describe("Làm thêm ngoài phố", () => {
     };
     const db = { $transaction: (callback: (input: typeof tx) => unknown) => callback(tx) };
     const store = createPrismaJobStore(db as unknown as Parameters<typeof createPrismaJobStore>[0], { get: async () => config });
-    await expect(store.pay("player", "stall", J.stall.xuMin, "shift", new Date())).resolves.toMatchObject({
+    const completedAt = new Date("2026-12-06T16:59:59.900Z");
+    await expect(store.pay("player", "stall", J.stall.xuMin, "shift", completedAt)).resolves.toMatchObject({
       paid: J.stall.xuMin, tickets: 2, today: { tickets: 19 },
     });
     // Ca đã trả công cộng tiến độ mục "làm thêm" của cốt truyện S03 trong cùng transaction
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     expect(aggregate.mock.calls[0]?.[0].where.transaction.reason.in).toContain("TICKET_REWARD");
+    const dayBounds = { gte: new Date("2026-12-05T17:00:00Z"), lt: new Date("2026-12-06T17:00:00Z") };
+    expect(aggregate.mock.calls[0]?.[0].where.transaction.createdAt).toEqual(dayBounds);
+    expect(tx.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ createdAt: dayBounds }) }));
+    expect(tx.ledgerTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ createdAt: completedAt }) }));
     expect(updateMany).toHaveBeenCalledWith({ where: { playerId: "player" }, data: { tickets: { increment: 2 } } });
   });
 });

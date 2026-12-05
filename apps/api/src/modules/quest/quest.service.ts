@@ -7,8 +7,10 @@ import {
 import { PrismaClient, Prisma, applyLedger, trackStoryQuest } from "@avoria/database";
 import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
+  ATTENDANCE_FUN_TICKET_CODE,
   DAILY_BONUS_CODE,
   TUTORIAL_QUESTS,
+  type NeedsConfig,
   QuestConfig,
   QuestDefinition,
   QuestEvent,
@@ -21,12 +23,8 @@ import {
   getGameDayKey,
   getGameDayStart,
   getGameWeekKey,
-  getGameWeekStart,
   getPlotMilestones,
-  hashUnit,
   pickDailyQuests,
-  DAY_MS,
-  DAYS_PER_WEEK,
   CROPS_CONFIG,
   COOKING_CONFIG,
 } from "@avoria/game-config";
@@ -37,7 +35,7 @@ const itemName = (code: string): string =>
   (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
   code;
 import { GameConfigService } from "../game-config/game-config.service";
-import { gainMood, grantXp, lockPlayer } from "../../common/player-state";
+import { gainMood, grantXp, lockPlayer, lockPlayerRow } from "../../common/player-state";
 import {
   addInventoryItem,
   countInventoryItem,
@@ -46,13 +44,10 @@ import {
 } from "../../common/inventory";
 import { sendMail } from "../mail/mail.service";
 import { recordEvent, withAnalyticsTransaction } from "../analytics/record-event";
+import { ensureWeekly, weeklyView } from "./quest-weekly";
 
 const ONCE = "once";
 const REROLL_CODE = "daily_reroll";
-// Ngày được tính Chuyên Cần nhờ Phiếu Nghỉ (period = ngày); mốc Chuyên Cần nhận theo period = tuần
-const REST_CODE = "w_rest";
-const ATTEND_CODE = (points: number) => `w_attend_${points}`;
-
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaClient;
 
@@ -134,10 +129,10 @@ export class QuestService {
 
   /**
    * Bộ nhiệm vụ ngày được ghi xuống DB lần đầu trong ngày: lên cấp giữa ngày không làm đổi bộ.
-   * ponytail: 2 request đầu ngày chạy song song đúng lúc lên cấp có thể ra 2 bộ khác nhau; thêm khóa nếu gặp.
+   * Caller giữ khóa dòng người chơi để lượt tạo bộ và lượt đổi không xen vào nhau.
    */
   private async ensureDaily(
-    db: Db,
+    db: Tx,
     playerId: string,
     day: string,
     quest: QuestConfig,
@@ -186,12 +181,12 @@ export class QuestService {
     db: Db = this.prisma,
     now = new Date(),
   ) {
-    const run = async () => {
+    const run = async (tx: Tx, quest: QuestConfig, needs: NeedsConfig) => {
       const day = getGameDayKey(now);
-      const quest = await this.questConfig(now);
+      await lockPlayerRow(tx, playerId);
 
       for (const q of quest.tutorial.filter((t) => matches(t, event, detail)))
-        await db.questProgress.upsert({
+        await tx.questProgress.upsert({
           where: {
             playerId_questCode_periodKey: {
               playerId,
@@ -208,11 +203,11 @@ export class QuestService {
           update: { progress: { increment: amount } },
         });
 
-      const daily = (await this.ensureDaily(db, playerId, day, quest))
+      const daily = (await this.ensureDaily(tx, playerId, day, quest))
         .filter((q) => matches(q, event, detail))
         .map((q) => q.code);
       if (daily.length)
-        await db.questProgress.updateMany({
+        await tx.questProgress.updateMany({
           where: {
             playerId,
             periodKey: day,
@@ -223,11 +218,11 @@ export class QuestService {
         });
 
       const week = getGameWeekKey(now);
-      const weekly = (await this.ensureWeekly(db, playerId, week, quest))
+      const weekly = (await ensureWeekly(tx, playerId, week, quest))
         .filter((q) => matches(q, event, detail))
         .map((q) => q.code);
       if (weekly.length)
-        await db.questProgress.updateMany({
+        await tx.questProgress.updateMany({
           where: {
             playerId,
             periodKey: week,
@@ -237,16 +232,18 @@ export class QuestService {
           data: { progress: { increment: amount } },
         });
 
-      await this.trackStory(db, playerId, quest, event, amount, detail);
+      await this.trackStory(tx, playerId, quest, event, amount, detail);
       // Cùng cổng sự kiện: việc vui (trà đá, giúp vườn, nấu ăn…) cộng Tâm trạng theo nguồn trong config
-      await gainMood(db, playerId, event, (await this.config.get("energy")).data.needs, now);
+      await gainMood(tx, playerId, event, needs, now);
     };
 
-    // Trong transaction của hành động: lỗi ghi tiến độ hủy luôn hành động (đánh đổi để retry không đếm 2 lần)
-    if (db !== this.prisma) return run();
     try {
-      await run();
+      const [quest, { data: { needs } }] = await Promise.all([this.questConfig(now), this.config.get("energy")]);
+      if (db !== this.prisma) await run(db, quest, needs);
+      else await this.prisma.$transaction((tx) => run(tx, quest, needs));
     } catch (error) {
+      // Lỗi trong transaction của hành động phải hủy luôn hành động để retry không đếm hai lần.
+      if (db !== this.prisma) throw error;
       console.error(`[Quest] track ${event} failed for ${playerId}:`, error);
     }
   }
@@ -266,24 +263,26 @@ export class QuestService {
 
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
-    const day = getGameDayKey(now);
     const quest = await this.questConfig(now);
-    const daily = await this.ensureDaily(this.prisma, playerId, day, quest);
-    const [player, home, rows, plotCount] = await Promise.all([
-      this.prisma.player.findUnique({ where: { id: playerId } }),
-      this.prisma.home.findUnique({
+    return this.prisma.$transaction((tx) => this.dailyView(tx, playerId, now, quest));
+  }
+
+  private async dailyView(tx: Tx, playerId: string, now: Date, quest: QuestConfig) {
+    const day = getGameDayKey(now);
+    const player = await lockPlayer(tx, playerId);
+    const daily = await this.ensureDaily(tx, playerId, day, quest);
+    const [home, rows, plotCount, affinities] = await Promise.all([
+      tx.home.findUnique({
         where: { playerId },
         select: { houseLevel: true },
       }),
-      this.prisma.questProgress.findMany({
+      tx.questProgress.findMany({
         where: { playerId, periodKey: { in: [ONCE, day] } },
       }),
-      this.prisma.farmPlot.count({ where: { home: { playerId } } }),
+      tx.farmPlot.count({ where: { home: { playerId } } }),
+      tx.npcAffinity.findMany({ where: { playerId } }),
     ]);
-    if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    const affinity = new Map(
-      (await this.prisma.npcAffinity.findMany({ where: { playerId } })).map((a) => [a.npcCode, a.points]),
-    );
+    const affinity = new Map(affinities.map((a) => [a.npcCode, a.points]));
     type Row = (typeof rows)[number];
     const row = (code: string, period: string): Row | undefined =>
       rows.find((r: Row) => r.questCode === code && r.periodKey === period);
@@ -330,7 +329,7 @@ export class QuestService {
         ),
         code: DAILY_BONUS_CODE,
         rewardXu: getDailyBonusXu(player.level, quest),
-        claimable: dailyView.every((q) => q.done) && !bonusClaimed,
+        claimable: dailyView.length >= quest.dailyPerDay && dailyView.every((q) => q.done) && !bonusClaimed,
         claimed: bonusClaimed,
       },
       story: this.storyView(quest, player.level, home?.houseLevel ?? 1, (c) =>
@@ -513,31 +512,29 @@ export class QuestService {
 
   // Nhận thưởng: server tự kiểm điều kiện, đánh dấu đã nhận và cộng Xu/XP trong cùng transaction
   public async claim(playerId: string, questCode: string, now = new Date()) {
-    const view = await this.list(playerId, now);
-    const side = view.side.find((q) => q.code === questCode);
-    const story = view.story?.code === questCode ? view.story : side;
-    const entry =
-      view.tutorial.find((q) => q.code === questCode) ??
-      view.plotMilestones.find((q) => q.code === questCode) ??
-      view.daily.quests.find((q) => q.code === questCode) ??
-      (questCode === DAILY_BONUS_CODE ? view.daily : undefined);
-    if (!entry && !story)
-      throw new NotFoundException(`Nhiệm vụ không tồn tại: ${questCode}`);
-    if (entry?.claimed)
-      throw new ConflictException("Đã nhận thưởng nhiệm vụ này");
-    if (entry ? !entry.claimable : story!.status !== "CLAIMABLE")
-      throw new BadRequestException("Chưa hoàn thành nhiệm vụ");
+    const quest = await this.questConfig(now);
+    const { result, dailyCodes, period } = await withAnalyticsTransaction(this.prisma, async (tx) => {
+      // Đọc điều kiện dưới cùng khóa với đổi nhiệm vụ và ghi thưởng.
+      const view = await this.dailyView(tx, playerId, now, quest);
+      const side = view.side.find((q) => q.code === questCode);
+      const story = view.story?.code === questCode ? view.story : side;
+      const daily = view.daily.quests.find((q) => q.code === questCode);
+      const entry = view.tutorial.find((q) => q.code === questCode) ??
+        view.plotMilestones.find((q) => q.code === questCode) ?? daily ??
+        (questCode === DAILY_BONUS_CODE ? view.daily : undefined);
+      if (!entry && !story)
+        throw new NotFoundException(`Nhiệm vụ không tồn tại: ${questCode}`);
+      if (entry?.claimed)
+        throw new ConflictException("Đã nhận thưởng nhiệm vụ này");
+      if (entry ? !entry.claimable : story!.status !== "CLAIMABLE")
+        throw new BadRequestException("Chưa hoàn thành nhiệm vụ");
 
-    const isDaily =
-      questCode === DAILY_BONUS_CODE ||
-      view.daily.quests.some((q) => q.code === questCode);
-    const period = isDaily ? view.day : ONCE;
-    const rewardXu = (entry ?? story)!.rewardXu;
-    const rewardXp =
-      (entry && "rewardXp" in entry ? entry.rewardXp : story?.rewardXp) ?? 0;
+      const isDaily = questCode === DAILY_BONUS_CODE || !!daily;
+      const period = isDaily ? view.day : ONCE;
+      const rewardXu = (entry ?? story)!.rewardXu;
+      const rewardXp =
+        (entry && "rewardXp" in entry ? entry.rewardXp : story?.rewardXp) ?? 0;
 
-    const result = await withAnalyticsTransaction(this.prisma, async (tx) => {
-      await lockPlayer(tx, playerId);
       await tx.questProgress.upsert({
         where: {
           playerId_questCode_periodKey: {
@@ -612,12 +609,16 @@ export class QuestService {
           ? (await grantXp(tx, playerId, rewardXp, (await this.config.get("energy")).data.needs)).player.level
           : undefined;
       return {
-        questCode,
-        rewardXu,
-        rewardXp,
-        level,
-        remainingGold: Number(wallet.gold),
-        dialog: story?.dialog?.done ?? null,
+        dailyCodes: isDaily ? view.daily.quests.map((q) => q.code) : null,
+        period,
+        result: {
+          questCode,
+          rewardXu,
+          rewardXp,
+          level,
+          remainingGold: Number(wallet.gold),
+          dialog: story?.dialog?.done ?? null,
+        },
       };
     });
     const step = TUTORIAL_QUESTS.findIndex((quest) => quest.code === questCode) + 1;
@@ -628,17 +629,17 @@ export class QuestService {
         { name: ANALYTICS_EVENT.TUTORIAL_STEP, payload: { n: step } },
         now,
       );
-    if (isDaily) {
-      // Read the committed claim count without making telemetry part of gameplay.
+    if (dailyCodes) {
+      // Đọc số lượt đã nhận sau commit để lỗi thống kê không ảnh hưởng thưởng.
       void Promise.resolve()
         .then(async () => {
           const count = questCode === DAILY_BONUS_CODE
-            ? view.daily.quests.length
+            ? dailyCodes.length
             : await this.prisma.questProgress.count({
                 where: {
                   playerId,
                   periodKey: period,
-                  questCode: { in: view.daily.quests.map((quest) => quest.code) },
+                  questCode: { in: dailyCodes },
                   claimedAt: { not: null },
                 },
               });
@@ -656,197 +657,17 @@ export class QuestService {
 
   // ---------------- Nhiệm vụ tuần & Chuyên Cần (PD-24) ----------------
 
-  // Bộ tuần ghi xuống lần đầu trong tuần, chọn theo hash(người chơi, tuần) trong các nhiệm vụ đã mở;
-  // chưa đủ weeklyPerWeek (cấp thấp) thì lên cấp được bù thêm, như nhiệm vụ ngày
-  private async ensureWeekly(
-    db: Db,
-    playerId: string,
-    week: string,
-    quest: QuestConfig,
-  ) {
-    const byCode = new Map(quest.weeklyPool.map((q) => [q.code, q]));
-    const rows = await db.questProgress.findMany({
-      where: {
-        playerId,
-        periodKey: week,
-        questCode: { in: [...byCode.keys()] },
-      },
-      select: { questCode: true },
-    });
-    const keep = rows.map((r: { questCode: string }) =>
-      byCode.get(r.questCode)!,
-    );
-    if (keep.length >= quest.weeklyPerWeek) return keep;
-    const player = await db.player.findUnique({
-      where: { id: playerId },
-      select: { level: true },
-    });
-    if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    const added = quest.weeklyPool
-      .filter(
-        (q) =>
-          q.enabled &&
-          q.minLevel <= player.level &&
-          !keep.some((k) => k.code === q.code),
-      )
-      .sort(
-        (a, b) =>
-          hashUnit(`${playerId}:${week}:${a.code}`) -
-          hashUnit(`${playerId}:${week}:${b.code}`),
-      )
-      .slice(0, quest.weeklyPerWeek - keep.length);
-    if (!added.length) return keep;
-    await db.questProgress.createMany({
-      data: added.map((q) => ({
-        playerId,
-        questCode: q.code,
-        periodKey: week,
-      })),
-      skipDuplicates: true,
-    });
-    return [...keep, ...added];
-  }
-
-  /**
-   * Điểm Chuyên Cần tuần này: mỗi ngày xong đủ nhiệm vụ ngày = 1 điểm. Ngày đã qua mà chưa đủ thì
-   * tự dùng 1 Phiếu Nghỉ (nếu có) để vẫn được điểm; hôm nay chưa dùng vì còn kịp làm.
-   * Đọc tiến độ cả tuần bằng 1 query; config theo từng ngày lấy từ cache getAt.
-   */
-  private async attendance(tx: Tx, playerId: string, now: Date, created: Date) {
-    const quest = await this.questConfig(now);
-    const ticket = quest.weeklyRewards.restTicket.code;
-    const today = getGameDayStart(now).getTime();
-    const firstDay = getGameDayStart(created).getTime();
-    const starts: Date[] = [];
-    for (let t = getGameWeekStart(now).getTime(); t <= today; t += DAY_MS)
-      starts.push(new Date(t));
-    const [configs, rows] = await Promise.all([
-      Promise.all(starts.map((d) => this.questConfig(d))),
-      tx.questProgress.findMany({
-        where: {
-          playerId,
-          periodKey: { in: starts.map((d) => getGameDayKey(d)) },
-        },
-        select: { questCode: true, periodKey: true, progress: true },
-      }),
-    ]);
-    let tickets = await countInventoryItem(tx, playerId, ticket);
-    const days: { day: string; done: boolean; rested: boolean }[] = [];
-    for (const [i, dayStart] of starts.entries()) {
-      const day = getGameDayKey(dayStart);
-      const cfg = configs[i]!;
-      const target = new Map(cfg.dailyPool.map((q) => [q.code, q.target]));
-      const daily = rows.filter(
-        (r: { periodKey: string; questCode: string }) =>
-          r.periodKey === day && target.has(r.questCode),
-      );
-      const done =
-        daily.length >= cfg.dailyPerDay &&
-        daily.every(
-          (r: { questCode: string; progress: number }) =>
-            r.progress >= target.get(r.questCode)!,
-        );
-      let rested =
-        !done &&
-        rows.some(
-          (r: { periodKey: string; questCode: string }) =>
-            r.periodKey === day && r.questCode === REST_CODE,
-        );
-      const t = dayStart.getTime();
-      if (!done && !rested && t < today && t >= firstDay && tickets > 0) {
-        await removeInventoryItem(tx, playerId, ticket, 1);
-        await tx.questProgress.create({
-          data: {
-            playerId,
-            questCode: REST_CODE,
-            periodKey: day,
-            state: "CLAIMED",
-            claimedAt: now,
-          },
-        });
-        tickets--;
-        rested = true;
-      }
-      days.push({ day, done, rested });
-    }
-    return {
-      points: days.filter((d) => d.done || d.rested).length,
-      days,
-      tickets,
-    };
-  }
-
-  // Dựng bảng tuần trong transaction đã khóa người chơi (dùng chung cho xem và nhận thưởng)
-  private async weeklyView(
-    tx: Tx,
-    playerId: string,
-    now: Date,
-    quest: QuestConfig,
-    defs: QuestDefinition[],
-  ) {
-    const week = getGameWeekKey(now);
-    const player = await lockPlayer(tx, playerId);
-    const att = await this.attendance(tx, playerId, now, player.createdAt);
-    const rows = await tx.questProgress.findMany({
-      where: { playerId, periodKey: week },
-    });
-    const row = (code: string) =>
-      rows.find((r: { questCode: string }) => r.questCode === code);
-    return {
-      week,
-      quests: defs.map((q) => {
-        const r = row(q.code);
-        const progress = Math.min(r?.progress ?? 0, q.target);
-        return {
-          code: q.code,
-          name: q.name,
-          progress,
-          target: q.target,
-          items: quest.weeklyRewards.chest,
-          claimable: progress >= q.target && !r?.claimedAt,
-          claimed: !!r?.claimedAt,
-        };
-      }),
-      attendance: {
-        points: att.points,
-        max: DAYS_PER_WEEK,
-        days: att.days,
-        milestones: quest.weeklyRewards.attendance.map((m) => ({
-          code: ATTEND_CODE(m.points),
-          points: m.points,
-          items: m.items,
-          claimable:
-            att.points >= m.points && !row(ATTEND_CODE(m.points))?.claimedAt,
-          claimed: !!row(ATTEND_CODE(m.points))?.claimedAt,
-        })),
-      },
-      restTickets: att.tickets,
-    };
-  }
-
   /** Nhiệm vụ tuần + thanh Chuyên Cần (tối đa 7 điểm) + số Phiếu Nghỉ đang giữ. */
   public async weekly(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
-    const defs = await this.ensureWeekly(
-      this.prisma,
-      playerId,
-      getGameWeekKey(now),
-      quest,
-    );
     return this.prisma.$transaction((tx: Tx) =>
-      this.weeklyView(tx, playerId, now, quest, defs),
+      weeklyView(tx, playerId, now, quest, (day) => this.questConfig(day)),
     );
   }
 
-  /** Nhận Rương Tuần (w_*) hoặc mốc Chuyên Cần (w_attend_N): đồ vào túi, túi thiếu chỗ thì qua Hộp thư. */
+  /** Nhận thưởng tuần: Phiếu Giải Trí vào ví, vật phẩm vào túi hoặc Hộp thư. */
   public async claimWeekly(playerId: string, code: string, now = new Date()) {
     const quest = await this.questConfig(now);
-    const defs = await this.ensureWeekly(
-      this.prisma,
-      playerId,
-      getGameWeekKey(now),
-      quest,
-    );
     const [{ data: inv }, { data: mailCfg }, { data: care }] =
       await Promise.all([
         this.config.get("inventory"),
@@ -856,7 +677,7 @@ export class QuestService {
     // item_definitions dùng chung: phân bón giữ như bản shop (bán được), phiếu thưởng tuần thì không
     const isTradeable = (code: string) => !!care.fertilizers[code];
     return this.prisma.$transaction(async (tx: Tx) => {
-      const view = await this.weeklyView(tx, playerId, now, quest, defs);
+      const view = await weeklyView(tx, playerId, now, quest, (day) => this.questConfig(day));
       const entry =
         view.quests.find((q) => q.code === code) ??
         view.attendance.milestones.find((m) => m.code === code);
@@ -891,7 +712,13 @@ export class QuestService {
       const { restTicket } = quest.weeklyRewards;
       const given: typeof entry.items = [];
       const mailed: typeof entry.items = [];
+      let tickets = 0;
       for (const it of entry.items) {
+        if (it.code === ATTENDANCE_FUN_TICKET_CODE) {
+          tickets += it.quantity;
+          given.push(it);
+          continue;
+        }
         // Phiếu Nghỉ giữ tối đa restTicket.max
         const quantity =
           it.code === restTicket.code
@@ -917,6 +744,13 @@ export class QuestService {
           );
           given.push({ ...it, quantity });
         } else mailed.push({ ...it, quantity });
+      }
+      if (tickets > 0) {
+        // Phiếu Chuyên Cần vào cùng ví với Quầy Đổi Quà, ngoài trần của việc làm và mini-game.
+        await applyLedger(
+          tx, playerId, [{ currency: "TICKET", delta: BigInt(tickets) }],
+          "QUEST_REWARD", { type: "quest", id: `${code}:${view.week}` }, `quest:${code}:${view.week}`,
+        );
       }
       if (mailed.length)
         await sendMail(

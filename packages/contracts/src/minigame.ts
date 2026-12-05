@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-/** Hàng đợi Redis (list): realtime LPUSH playerId khi ván xong, api BRPOP để tính nhiệm vụ + Tâm trạng. */
+/** Hàng đợi cũ còn chứa playerId khi triển khai API và realtime lệch phiên bản. */
 export const MINIGAME_PLAYED_QUEUE = "minigame:played";
+export const MINIGAME_PLAYED_TIMED_QUEUE = "minigame:played:timed";
+export const MinigamePlayedEventSchema = z.object({
+  playerId: z.string().uuid(),
+  playedAt: z.string().datetime(),
+});
 
 const MoleInputSchema = z.object({
   cell: z.number().int().nonnegative(),

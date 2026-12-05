@@ -35,10 +35,13 @@ export class CityService {
     const here = NPCS.filter((n) =>
       n.schedule.some((s) => s.poi === poiCode && (s.from ?? 0) <= hour && hour < (s.to ?? 24)),
     );
-    for (const n of here) {
-      await this.quest.track(playerId, "npc_talk", 1, n.code.replace(/^npc_/, ""), undefined, now);
-      await gainServiceAffinity(this.prisma, playerId, n.code, now);
-    }
+    if (here.length) await this.prisma.$transaction(async (tx) => {
+      // Tiến độ và Độ thân của lượt nói chuyện cùng ghi hoặc cùng hủy.
+      for (const n of here) {
+        await this.quest.track(playerId, "npc_talk", 1, n.code.replace(/^npc_/, ""), tx, now);
+        await gainServiceAffinity(tx, playerId, n.code, now);
+      }
+    });
     return { npcs: here.map((n) => n.code) };
   }
 

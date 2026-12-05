@@ -364,6 +364,8 @@ export const WEEKLY_QUESTS: QuestDefInput[] = [
   },
 ];
 
+export const ATTENDANCE_FUN_TICKET_CODE = "fun_ticket";
+
 /**
  * Thưởng tuần: Rương Tuần cho mỗi nhiệm vụ, mốc Chuyên Cần 3/5/7 điểm (1 điểm/ngày xong đủ nhiệm vụ ngày).
  * shortcut: Rương Tuần chưa có món trang trí (chờ DECOR-001), mốc 7 chưa có thời trang của tuần (chờ EQUIP-001).
@@ -382,7 +384,7 @@ export const WEEKLY_REWARDS = {
       points: 3,
       items: [
         {
-          code: "fun_ticket",
+          code: ATTENDANCE_FUN_TICKET_CODE,
           name: "Phiếu Giải Trí",
           type: "MATERIAL" as const,
           quantity: 10,

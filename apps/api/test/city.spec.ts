@@ -60,6 +60,7 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
   const dog: Record<string, any> = { id: "d1", ownerId: "p_1", species: "shiba", role: "guard", tier: 1, fedUntil: null };
   return {
     $queryRaw: vi.fn(),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     player: {
       findUnique: vi.fn(async () => ({ ...p })),
       findUniqueOrThrow: vi.fn(async () => ({ ...p, vehicles: [...vehicles] })),
@@ -95,6 +96,25 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
 const poi = (code: string) => POIS.find((p) => p.code === code)!;
 
 describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
+  it("ghi tiến độ và Độ thân của cuộc nói chuyện trong cùng transaction", async () => {
+    const { at, zoneId } = poi("tra_da_ba_tu");
+    const tx = fakeTx();
+    const track = vi.fn();
+    const prisma = { ...tx, $transaction: vi.fn((run) => run(tx)) };
+    type CityDeps = ConstructorParameters<typeof CityService>;
+    const service = new CityService(
+      prisma as unknown as CityDeps[0],
+      cfg,
+      fakeRedis({ zoneId, ...at }) as unknown as CityDeps[2],
+      { track } as unknown as CityDeps[3],
+    );
+
+    await expect(service.talkNpc("p_1", "tra_da_ba_tu", now)).resolves.toEqual({ npcs: ["npc_ba_tu"] });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith("p_1", "npc_talk", 1, "ba_tu", tx, now);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
   it("từ chối khi thiếu Redis, ở vườn (zoneId null) hoặc ở phố nhưng đứng xa; cho qua khi đứng đúng POI", async () => {
     await expect(assertNearPoi(undefined, "p_1", "tiem_tien_loi")).rejects.toMatchObject({
       response: { code: "NOT_IN_RANGE" },

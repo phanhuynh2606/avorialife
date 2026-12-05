@@ -4,6 +4,7 @@ import {
   getGameDayKey,
   DEFAULT_GAMEPLAY_CONFIG,
   testConfigReader,
+  type QuestConfig,
 } from "@avoria/game-config";
 
 const now = new Date("2026-11-12T03:00:00Z");
@@ -27,6 +28,8 @@ function setup(
     plotCount?: number;
     houseLevel?: number;
     bag?: Record<string, number>;
+    quest?: QuestConfig;
+    createdAt?: Date;
   } = {},
 ) {
   const rows: Row[] = [];
@@ -120,7 +123,7 @@ function setup(
         id: "p_1",
         level: opts.level ?? 5,
         currentXp: 0n,
-        createdAt: now,
+        createdAt: opts.createdAt ?? now,
       }),
       update: async () => ({ id: "p_1", level: opts.level ?? 5 }),
     },
@@ -139,21 +142,62 @@ function setup(
       create: ledger,
     },
     wallet: {
-      findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 100n, gems: 0 }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 100n, gems: 0, tickets: 10 }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     ledgerEntry: { create: vi.fn() },
-    $queryRaw: async () => [],
+    $queryRaw: vi.fn(async () => []),
   };
   db.$transaction = (cb: any) => cb(db);
   const service = new QuestService(
     db,
-    testConfigReader(DEFAULT_GAMEPLAY_CONFIG) as any,
+    testConfigReader({ ...DEFAULT_GAMEPLAY_CONFIG, quest: opts.quest ?? DEFAULT_GAMEPLAY_CONFIG.quest }) as any,
   );
   return { rows, db, ledger, service };
 }
 
 describe("API: QuestService v2", () => {
+  it("kiểm tra lại điều kiện nhận sau khi lượt đổi nhiệm vụ nhả khóa", async () => {
+    const { service, rows, db, ledger } = setup({ level: 15 });
+    const { daily } = await service.list("p_1", now);
+    const target = rows.find((row) => row.questCode === daily.quests[0]!.code)!;
+    target.progress = 99;
+    const replacement = DEFAULT_GAMEPLAY_CONFIG.quest.dailyPool.find(
+      (quest) => quest.enabled && !daily.quests.some((item) => item.code === quest.code),
+    )!;
+    db.$queryRaw.mockImplementationOnce(async () => {
+      rows.splice(rows.indexOf(target), 1, { ...target, questCode: replacement.code, progress: 0 });
+      return [];
+    });
+
+    await expect(service.claim("p_1", target.questCode, now)).rejects.toThrow(/không tồn tại/);
+    expect(ledger).not.toHaveBeenCalled();
+    expect(rows.some((row) => row.questCode === target.questCode)).toBe(false);
+  });
+
+  it("không cho nhận thưởng tổng khi chưa có đủ bộ nhiệm vụ ngày", async () => {
+    const defaults = DEFAULT_GAMEPLAY_CONFIG.quest;
+    const { service } = setup({ quest: {
+      ...defaults,
+      dailyPool: defaults.dailyPool.map((quest) => ({ ...quest, enabled: false })),
+    } });
+    const { daily } = await service.list("p_1", now);
+    expect(daily.quests).toHaveLength(0);
+    expect(daily.claimable).toBe(false);
+    await expect(service.claim("p_1", daily.code, now)).rejects.toThrow(/Chưa hoàn thành/);
+  });
+
+  it("mốc Chuyên Cần ghi Phiếu Giải Trí qua ledger thưởng nhiệm vụ", async () => {
+    const { service, rows, ledger, db } = setup({ createdAt: new Date("2026-11-09T03:00:00Z") });
+    for (const date of [9, 10, 11]) {
+      const at = new Date(Date.UTC(2026, 10, date, 3));
+      const { day } = await service.list("p_1", at);
+      for (const row of rows.filter((r) => r.periodKey === day)) row.progress = 99;
+    }
+    await expect(service.claimWeekly("p_1", "w_attend_3", now)).resolves.toMatchObject({ mailed: [] });
+    expect(ledger).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ reason: "QUEST_REWARD" }) }));
+    expect(db.wallet.updateMany).toHaveBeenCalledWith({ where: { playerId: "p_1" }, data: { tickets: { increment: 10 } } });
+  });
   it("rejects claiming an unfinished tutorial quest", async () => {
     const { service } = setup();
     await expect(service.claim("p_1", "tut_plant", now)).rejects.toThrow(

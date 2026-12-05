@@ -6,7 +6,7 @@ import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
 import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
-import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
+import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createConfigSource, createMinigameConfigSource } from "./minigame/config-source";
@@ -114,8 +114,10 @@ const rt = createRealtimeServer(server, {
   // 2 luồng phụ: bot Khó tính tới 2 giây/nước mà không làm khựng socket của người khác
   minigameBot: createBotPool(Number(process.env["MINIGAME_BOT_THREADS"]) || 2),
   minigamePlayed: (ids) => {
-    if (ids.length)
-      redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
+    if (!ids.length) return;
+    const playedAt = new Date().toISOString();
+    const entries = ids.map((playerId) => JSON.stringify({ playerId, playedAt }));
+    redis.lpush(MINIGAME_PLAYED_TIMED_QUEUE, ...entries).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
   rateLimiter,
   jobs: createPrismaJobStore(db, minigameConfig, createConfigSource("quest", db, redis)),

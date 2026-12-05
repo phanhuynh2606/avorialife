@@ -110,7 +110,7 @@ export class RetentionService {
     return {
       login: {
         dayIndex: row?.dayIndex ?? 0,
-        claimable: row?.lastClaimDay !== day,
+        claimable: !row?.lastClaimDay || row.lastClaimDay < day,
         rewards: cfg.loginRewards,
       },
       comeback,
@@ -203,7 +203,7 @@ export class RetentionService {
         create: { playerId },
         update: {},
       });
-      if (row.lastClaimDay === day)
+      if (row.lastClaimDay && row.lastClaimDay >= day)
         throw new ConflictException("Hôm nay đã nhận quà đăng nhập");
       const reward = cfg.loginRewards[row.dayIndex]!;
       if (reward.xu > 0)

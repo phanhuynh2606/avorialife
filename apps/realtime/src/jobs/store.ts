@@ -1,5 +1,5 @@
 import { applyLedger, earnedTicketsToday, trackStoryQuest, type PrismaClient } from "@avoria/database";
-import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
+import { DAY_MS, DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
 import type { ConfigSource, MinigameConfigSource } from "../minigame/config-source";
 
 // Mặc định cho test; production truyền nguồn đọc bản Published để Admin sửa cốt truyện là ăn ngay
@@ -32,7 +32,7 @@ async function countToday(db: Tx | Db, playerId: string, now: Date): Promise<Job
   const dayStart = getGameDayStart(now);
   const [rows, tickets] = await Promise.all([
     db.ledgerTransaction.findMany({
-      where: { playerId, reason: "JOB_REWARD", createdAt: { gte: dayStart } },
+      where: { playerId, reason: "JOB_REWARD", createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) } },
       select: { entries: { where: { currency: "GOLD" }, select: { amount: true } } },
     }),
     earnedTicketsToday(db, playerId, dayStart),
@@ -84,7 +84,7 @@ export function createPrismaJobStore(
         if (entries.length === 0) {
           return { paid: 0, tickets: 0, cleanStreetAdded: 0, today };
         }
-        await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, idempotencyKey);
+        await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, idempotencyKey, now);
         // Cùng transaction với tiền công: thử lại cùng key trả kết quả cũ ở trên, không đếm lần 2
         const { story } = await questConfig.get();
         await trackStoryQuest(tx, playerId, [...story, ...SIDE_QUESTS], "job_done", 1, job);
