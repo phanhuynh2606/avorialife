@@ -9,6 +9,8 @@ export class GameConfigController {
 
   @Get()
   public async getConfig() {
-    return this.config.snapshot();
+    const snapshot = await this.config.snapshot();
+    const { questions: _questions, ...drivingExam } = snapshot.config.shipper.drivingExam;
+    return { ...snapshot, config: { ...snapshot.config, shipper: { ...snapshot.config.shipper, drivingExam } } };
   }
 }

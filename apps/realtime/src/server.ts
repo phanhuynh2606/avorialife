@@ -28,6 +28,7 @@ import {
 import {
   FUEL_CONFIG,
   FUEL_STATIONS,
+  LICENSE_CENTER_POI,
   applyVehiclesConfig,
   SPAWN_POINT,
   interiorOfZone,
@@ -69,7 +70,7 @@ const BAN_RECONCILE_MS = 5_000;
 // Trần quỹ thời gian di chuyển: đủ nuốt mạng giật ~3 gói, không đủ để tích dồn rồi dịch chuyển xa
 const MOVE_CREDIT_MAX_S = 0.5;
 const presencePoiCodes = (vehicles: Record<VehicleCode, VehicleDef>) => [...new Set([
-  PARK_POI_CODE, ...Object.keys(FUEL_STATIONS), ...Object.values(vehicles).map((vehicle) => vehicle.soldAt),
+  PARK_POI_CODE, LICENSE_CENTER_POI.code, ...Object.keys(FUEL_STATIONS), ...Object.values(vehicles).map((vehicle) => vehicle.soldAt),
 ])];
 
 /** Phần ioredis mà gateway cần; test truyền bản giả. */
@@ -171,6 +172,36 @@ export function createRealtimeServer(
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
   if (opts.shipper) {
+    const runtime = opts.shipper;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let cadence = DEFAULT_GAMEPLAY_CONFIG.shipper.arrivalSampleMs;
+    const tick = async () => {
+      const started = Date.now();
+      try {
+        // Vạch xuất phát hẹp hơn POI, nên dùng vị trí mới cả khi xe vừa dừng.
+        const { at, radius } = LICENSE_CENTER_POI;
+        for (const { data } of online.values()) {
+          const pos = data.pos;
+          if (!data.interior && pos && Math.abs(pos.x - at.x) <= radius && Math.abs(pos.y - at.y) <= radius)
+            writePresence(data);
+        }
+        cadence = await runtime.tick((playerId) => {
+          const d = online.get(playerId)?.data;
+          if (!d?.cityVisit || !d.pos || d.interior) return null;
+          return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
+        }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
+        (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END));
+      } catch (error) {
+        console.error("[Realtime] Không đồng bộ được ca Shipper:", error);
+      }
+      if (!closed) timer = setTimeout(tick, Math.max(0, cadence - (Date.now() - started))).unref();
+    };
+    timer = setTimeout(tick, cadence).unref();
+    server.once("close", () => {
+      closed = true;
+      clearTimeout(timer);
+    });
     server.once("close", startShipperRuntime(opts.shipper, (playerId) => {
       const d = online.get(playerId)?.data;
       if (!d?.cityVisit || !d.pos || d.interior) return null;
@@ -734,10 +765,10 @@ export function createRealtimeServer(
       d.moveCredit = Math.min(Math.max(elapsed - distance / (speed * 1.1), 0), MOVE_CREDIT_MAX_S);
       if (!inside) {
         d.shipperMeters = (d.shipperMeters ?? 0) + distance;
-        if (distance > 0 && d.cityVisit) {
+        if ((distance > 0 || d.riding !== riding) && d.cityVisit) {
           void opts.shipper?.moved(d.playerId, {
             ...target, at: now, meters: d.shipperMeters, cityVisit: d.cityVisit,
-          }).catch((error) => console.error("[Realtime] Không ghi được chuyển động Shipper:", error));
+          }, riding ? d.vehicle ?? null : null, distance > 0).catch((error) => console.error("[Realtime] Không ghi được chuyển động ngoài phố:", error));
         }
       }
       if (d.riding !== riding) {

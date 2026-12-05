@@ -1,4 +1,4 @@
-import type { BarnType, MinigameCode, VehicleCode } from "@avoria/game-config";
+import type { BarnType, DrivingCourse, MinigameCode, VehicleCode } from "@avoria/game-config";
 import type { EmoteCode } from "@avoria/game-config";
 import type { Quality } from "./world";
 import type { CharacterLook, MovementCorrectionEvent, RealtimeMarriage, TableSummary } from "@avoria/contracts";
@@ -125,6 +125,7 @@ export type GameCommand =
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
+  | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }
   | { type: "cycleRideView" };
@@ -244,6 +245,7 @@ export function createGameBridge() {
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute" ||
+        cmd.type === "drivingCourse" ||
         cmd.type === "hallTables" ||
         cmd.type === "remotes"
       )

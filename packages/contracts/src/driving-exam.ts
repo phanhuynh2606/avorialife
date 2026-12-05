@@ -1,0 +1,81 @@
+import { z } from "zod";
+
+export const DRIVING_EXAM_ACTION = {
+  START: "start",
+  THEORY: "theory",
+  SAFETY: "safety",
+  JUDGE: "judge",
+  ABANDON: "abandon",
+} as const;
+
+const attempt = { attemptId: z.string().uuid() };
+export const DrivingExamCommandSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal(DRIVING_EXAM_ACTION.START),
+      license: z.string().max(2),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal(DRIVING_EXAM_ACTION.THEORY),
+      ...attempt,
+      answers: z.array(z.number().int().min(0).max(5)).min(1).max(20),
+    })
+    .strict(),
+  z
+    .object({ action: z.literal(DRIVING_EXAM_ACTION.SAFETY), ...attempt })
+    .strict(),
+  z
+    .object({ action: z.literal(DRIVING_EXAM_ACTION.JUDGE), ...attempt })
+    .strict(),
+  z
+    .object({ action: z.literal(DRIVING_EXAM_ACTION.ABANDON), ...attempt })
+    .strict(),
+]);
+export type DrivingExamCommand = z.infer<typeof DrivingExamCommandSchema>;
+
+export const DRIVING_EXAM_PHASE = {
+  THEORY: "THEORY",
+  SAFETY: "SAFETY",
+  PRACTICE: "PRACTICE",
+  FAILED: "FAILED",
+  PASSED: "PASSED",
+} as const;
+
+const point = z.object({ x: z.number(), y: z.number() });
+export const DrivingExamViewSchema = z.object({
+  id: z.string().uuid(),
+  license: z.string(),
+  phase: z.nativeEnum(DRIVING_EXAM_PHASE),
+  deadlineAt: z.string().datetime().nullable(),
+  retryAt: z.string().datetime().nullable(),
+  result: z.string().nullable(),
+  next: z.number().int().nonnegative(),
+  course: z.object({
+    checkpoints: z.array(point),
+    checkpointRadiusM: z.number(),
+    laneRadiusM: z.number(),
+  }),
+  questions: z.array(
+    z.object({
+      text: z.string(),
+      options: z.array(z.string()),
+      critical: z.boolean(),
+    }),
+  ),
+});
+export const DrivingExamBoardSchema = z.object({
+  attempts: z.array(DrivingExamViewSchema),
+  licenses: z.array(z.string()),
+  offer: z.object({
+    feeXu: z.object({ A1: z.number(), B: z.number() }),
+    questionCount: z.number(),
+    passScore: z.number(),
+    practicalSeconds: z.number(),
+    retryCooldown: z.number(),
+  }),
+  serverNow: z.string().datetime(),
+});
+export type DrivingExamBoard = z.infer<typeof DrivingExamBoardSchema>;
+export type DrivingExamView = z.infer<typeof DrivingExamViewSchema>;

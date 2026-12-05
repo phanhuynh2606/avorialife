@@ -127,6 +127,7 @@ model Player {
   shipperProfile     ShipperProfile?
   shipperOrders      ShipperOrder[]
   shipperShifts      ShipperShift[]
+  drivingExamAttempts DrivingExamAttempt[]
   minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
@@ -261,6 +262,7 @@ enum LedgerReason {
   SHIPPER_REWARD
   SHIPPER_TIP
   SHIPPER_REGISTRATION
+  DRIVING_EXAM_FEE
   GUILD_CREATE
   GUILD_DONATE
   GUILD_REWARD
@@ -1220,6 +1222,35 @@ model PlayerVehicle {
 
   @@id([playerId, kind])
   @@map("player_vehicles")
+}
+
+enum DrivingExamPhase {
+  THEORY
+  SAFETY
+  PRACTICE
+  FAILED
+  PASSED
+}
+
+model DrivingExamAttempt {
+  id          String           @id @default(uuid())
+  playerId    String           @map("player_id")
+  player      Player           @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  license     String
+  requestKey  String           @map("request_key")
+  phase       DrivingExamPhase @default(THEORY)
+  snapshot    Json
+  createdAt   DateTime         @default(now()) @map("created_at")
+  startedAt   DateTime?        @map("started_at")
+  deadlineAt  DateTime?        @map("deadline_at")
+  cityVisit   String?          @map("city_visit")
+  retryAt     DateTime?        @map("retry_at")
+  result      String?
+
+  @@unique([playerId, requestKey])
+  @@index([playerId, license, createdAt(sort: Desc)])
+  @@index([phase, deadlineAt])
+  @@map("driving_exam_attempts")
 }
 
 enum ShipperOrderStatus {

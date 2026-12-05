@@ -13,6 +13,7 @@ export * from "./events";
 export * from "./analytics";
 export * from "./notifications";
 export * from "./shipper";
+export * from "./driving-exam";
 export * from "./marriage";
 export * from "./guild";
 
@@ -20,6 +21,7 @@ export * from "./guild";
 // 0. REST API Routes — dùng chung cho controller (server) và client để đường dẫn không lệch
 // =============================================================
 export const ApiRoutes = {
+  DRIVING_EXAM: { BASE: "v1/driving-exam" },
   MARRIAGE: { BASE: "v1/marriage" },
   HEALTH: {
     BASE: "health",
@@ -280,6 +282,7 @@ export const PlayerProfileSchema = z.object({
     energy: z.number().int(),
     maxEnergy: z.number().int(),
     reputation: z.number().int(),
+    drivingLicenses: z.array(z.string()).optional(),
   }),
   character: CharacterLookSchema.nullable().optional(),
   wallet: z

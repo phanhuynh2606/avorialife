@@ -232,6 +232,7 @@ export const POI_SERVICE = {
   SALON: "salon",
   TAILOR: "tailor",
   TICKET_SHOP: "ticket_shop",
+  LICENSE_EXAM: "license_exam",
 } as const;
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
@@ -324,6 +325,7 @@ export const POIS: PoiDef[] = [
   {
     code: "quang_truong",
     name: "Quảng Trường Bến Sen",
+    services: [POI_SERVICE.LICENSE_EXAM],
     zoneId: "z2_ben_sen",
     at: { x: 520, y: 80 },
     radius: 20,

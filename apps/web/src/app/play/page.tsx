@@ -25,12 +25,15 @@ import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
 import { usePlayPolling } from "../../hooks/use-play-polling";
-import type { LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
+import { DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper } from "../../hooks/use-shipper";
+import { useDrivingExam } from "../../hooks/use-driving-exam";
+import { DrivingExamHud, DrivingExamPanel, drivingExamOutcome } from "../../components/play/DrivingExam";
+import drivingExamStyles from "../../components/play/DrivingExam.module.css";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
 import { NPC_NAME, StoryDialog, StoryPin, needLine } from "../../components/StoryDialog";
 import { UnlockCard } from "../../components/UnlockCard";
@@ -103,6 +106,7 @@ export default function PlayPage() {
   const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState<"clinic" | "farm" | null>(null);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
+  const [drivingExamOpen, setDrivingExamOpen] = useState(false);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
   // bàn trong Cung Giải Trí: sảnh lọc theo trò của bàn
   const [mgGame, setMgGame] = useState<MinigameCode | undefined>();
@@ -193,7 +197,7 @@ export default function PlayPage() {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false); setGuildOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null);
+    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
@@ -222,6 +226,19 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior && !cityReconnecting, shiftVersion: shipperShiftVersion, setNavTarget });
+  const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
+    const outcome = drivingExamOutcome(attempt);
+    if (outcome) setToast(outcome);
+    if (attempt.phase === DRIVING_EXAM_PHASE.PASSED || attempt.phase === DRIVING_EXAM_PHASE.THEORY)
+      void refreshAll().catch(() => undefined);
+    if (attempt.phase === DRIVING_EXAM_PHASE.PASSED)
+      void shipper.refresh().catch(() => undefined);
+  }, [refreshAll, shipper.refresh]);
+  const drivingExam = useDrivingExam(!!profile && !guest && place === "city" && !interior && !cityReconnecting, drivingExamOpen, bridge, onDrivingExamChanged);
+  const roadExam = place === "city" && !interior && !cityPoi && !drivingExamOpen && drivingExam.active &&
+    (drivingExam.active.phase === DRIVING_EXAM_PHASE.SAFETY || drivingExam.active.phase === DRIVING_EXAM_PHASE.PRACTICE)
+    ? drivingExam.active : null;
   const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
 
   usePlayPolling({
@@ -637,14 +654,17 @@ export default function PlayPage() {
         />
       )}
       {place === "city" && !interior && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
-        <ShipperHud
-          board={shipper.board}
-          offer={shipperOffer}
-          onOfferAnswered={onShipperOfferAnswered}
-          clockOffset={shipper.clockOffset}
-          onRefresh={shipper.refresh}
-          onOpen={() => setShipperOpen(true)}
-        />
+        <div className={drivingExamStyles.cityStatus}>
+          {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} />}
+          <ShipperHud
+            board={shipper.board}
+            offer={shipperOffer}
+            onOfferAnswered={onShipperOfferAnswered}
+            clockOffset={shipper.clockOffset}
+            onRefresh={shipper.refresh}
+            onOpen={() => setShipperOpen(true)}
+          />
+        </div>
       )}
       {place === "city" && !interior && (
         <CityPoiPrompt
@@ -655,6 +675,7 @@ export default function PlayPage() {
             mapOpen ||
             phoneOpen ||
             !!cityPoi ||
+            drivingExamOpen ||
             !!vetOpen ||
             !!npc ||
             marketOpen ||
@@ -849,6 +870,7 @@ export default function PlayPage() {
           vehicleState={vehicleState}
           onVehicleState={setVehicleState}
           onClose={() => setCityPoi(null)}
+          onOpenDrivingExam={() => { setCityPoi(null); setDrivingExamOpen(true); }}
           onOpenMinigame={() => { if (isMinigameVenue(cityPoi)) { setMgGame(undefined); setMgVenue(cityPoi); } setCityPoi(null); }}
           onOpenSide={(code) => { setCityPoi(null); setSideOpen(code); }}
           onTalkBaTu={() => {
@@ -860,6 +882,10 @@ export default function PlayPage() {
           onToast={setToast}
           rt={realtimeRef.current}
         />,
+        document.body,
+      )}
+      {drivingExamOpen && createPortal(
+        <DrivingExamPanel exam={drivingExam} onClose={() => setDrivingExamOpen(false)} />,
         document.body,
       )}
       {place === "city" && <JobTracker rt={realtimeRef.current} />}

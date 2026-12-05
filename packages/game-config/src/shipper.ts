@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { POIS, findCityRoute } from "./hanoi-world";
 import { routeLength, type VehicleDef } from "./world";
+import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
 import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 
 export const SHIPPER_KIND = {
@@ -15,14 +16,13 @@ export const SHIPPER_VEHICLE_TIER = {
 /** Hạng hồ sơ tài xế: Đạp (mặc định) / Máy (bằng A1) / Ô tô (bằng B). */
 export const SHIPPER_CLASS = { BIKE: "BIKE", MOTO: "MOTO", CAR: "CAR" } as const;
 export type ShipperClass = (typeof SHIPPER_CLASS)[keyof typeof SHIPPER_CLASS];
-export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
-export type DrivingLicense = (typeof DRIVING_LICENSE)[keyof typeof DRIVING_LICENSE];
 const CLASS_ORDER: ShipperClass[] = ["BIKE", "MOTO", "CAR"];
 /** Bằng lái bắt buộc để nâng lên hạng này. */
-export const SHIPPER_CLASS_LICENSE: Record<Exclude<ShipperClass, "BIKE">, DrivingLicense> = { MOTO: "A1", CAR: "B" };
+export const SHIPPER_CLASS_LICENSE: Record<Exclude<ShipperClass, "BIKE">, DrivingLicense> = { MOTO: DRIVING_LICENSE.A1, CAR: DRIVING_LICENSE.B };
 /** Đăng ký nghề ở Văn phòng Phường, nhận đồ nghề ở tiệm xe Chú Bảy. */
 export const SHIPPER_REGISTER_POI = "van_phong_phuong";
 export const SHIPPER_GEAR_POI = "tiem_xe_dap";
+export const SHIPPER_ARRIVAL_SAMPLING = { minMs: 250, maxMs: 1000 } as const;
 
 /** Hạng tối thiểu để chạy đơn bằng loại xe này (xe điện tính như xe máy). */
 export function shipperClassForVehicle(vehicle?: Pick<VehicleDef, "kind">): ShipperClass {
@@ -145,6 +145,7 @@ export const ShipperSchema = z
       .object({ MOTO: z.number().int().min(0).max(1_000_000), CAR: z.number().int().min(0).max(1_000_000) })
       .strict()
       .default({ MOTO: 500, CAR: 1500 }),
+    drivingExam: DrivingExamConfigSchema,
     boardRefreshSeconds: positiveInt,
     cancelCooldownSeconds: positiveInt,
     offerLeaseSeconds: positiveInt.max(120).default(15),
@@ -152,7 +153,7 @@ export const ShipperSchema = z
     arrivalRadiusM: z.number().positive().max(100).default(25),
     arrivalMaxSpeed: z.number().nonnegative().max(5).default(0.5),
     arrivalHoldSeconds: z.number().positive().max(10).default(2),
-    arrivalSampleMs: positiveInt.min(250).max(1000).default(500),
+    arrivalSampleMs: positiveInt.min(SHIPPER_ARRIVAL_SAMPLING.minMs).max(SHIPPER_ARRIVAL_SAMPLING.maxMs).default(500),
     arrivalBufferSize: positiveInt.min(64).max(512).default(240),
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */

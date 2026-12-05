@@ -13,6 +13,7 @@ import {
 } from "@avoria/contracts";
 import {
   AUDIO_CONFIG,
+  LICENSE_CENTER_POI,
   POIS,
   SHIPPER_CLASS_LICENSE,
   SHIPPER_GEAR_POI,
@@ -275,17 +276,23 @@ export function ShipperPanel({
               const target = board.requiredClass;
               const license = SHIPPER_CLASS_LICENSE[target];
               const hasLicense = board.licenses.includes(license);
-              return (
+              return hasLicense ? (
+                <>
+                  <button className="gpn-btn sm" type="button" disabled={busy}
+                    onClick={() => void profileOp("rank", { vehicleClass: target })}>
+                    Nâng lên {CLASS_NAME[target]} · {formatXu(board.rankUpFeeXu[target])} Xu
+                  </button>
+                  <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_REGISTER_POI)}>
+                    Dẫn đường tới Văn phòng Phường
+                  </button>
+                </>
+              ) : (
                 <button
                   className="gpn-btn sm"
                   type="button"
-                  disabled={busy || !hasLicense}
-                  title={hasLicense ? undefined : `Cần bằng lái ${license} (Trung tâm sát hạch chưa mở)`}
-                  onClick={() => void profileOp("rank", { vehicleClass: target })}
+                  onClick={() => onNavigate(LICENSE_CENTER_POI.code)}
                 >
-                  {hasLicense
-                    ? `Nâng lên ${CLASS_NAME[target]} · ${formatXu(board.rankUpFeeXu[target])} Xu`
-                    : `Cần bằng ${license} để nâng ${CLASS_NAME[target]}`}
+                  Dẫn đường tới Trung tâm sát hạch · Thi bằng {license}
                 </button>
               );
             })()}

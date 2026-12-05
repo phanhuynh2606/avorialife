@@ -30,6 +30,7 @@ const SERVICE_LABELS: Partial<Record<PoiService, string>> = {
   [POI_SERVICE.REST_TEA]: "🍵 Nghỉ trà đá",
   [POI_SERVICE.REST_BENCH]: "🪑 Nghỉ ghế đá",
   [POI_SERVICE.MEALS]: "🍜 Ăn uống",
+  [POI_SERVICE.LICENSE_EXAM]: "Thi bằng lái",
 };
 
 function poiActionLabel(poi: PoiDef): string {

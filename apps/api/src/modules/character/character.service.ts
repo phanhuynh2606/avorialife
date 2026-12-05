@@ -107,6 +107,7 @@ export class CharacterService {
         hungry: player.level >= needs.hunger.unlockLevel && player.hunger < needs.hunger.hungryBelow,
         happy: player.level >= needs.mood.unlockLevel && player.mood >= needs.mood.happyFrom,
         reputation: player.reputation,
+        drivingLicenses: player.drivingLicenses,
         // Trạng thái ăn cho HUD: đồng hồ "No bụng" và phần trần ngày còn lại (sang ngày mới về 0)
         foodEnergyToday:
           player.foodEnergyResetAt?.getTime() === getGameDayStart().getTime()

@@ -21,6 +21,7 @@ type Props = {
   vehicleState: VehicleState;
   onVehicleState(update: (prev: VehicleState) => VehicleState): void;
   onClose(): void;
+  onOpenDrivingExam(): void;
   onOpenMinigame(): void;
   onOpenSide(code: string): void;
   onTalkBaTu(): void;
@@ -30,7 +31,7 @@ type Props = {
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, onClose, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
+export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
   const has = (s: PoiService) => !!def?.services?.includes(s);
@@ -59,6 +60,9 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       )}
     >
       <NpcAffinity poiCode={poi} />
+      {has(POI_SERVICE.LICENSE_EXAM) && (
+        <button type="button" className="gpn-btn" onClick={onOpenDrivingExam}>Trung tâm sát hạch</button>
+      )}
       {has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
           🎲 Sảnh trò chơi

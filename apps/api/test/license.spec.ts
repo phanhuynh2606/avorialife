@@ -1,0 +1,222 @@
+import { randomUUID } from "node:crypto";
+import {
+  DRIVING_EXAM_ACTION,
+  DRIVING_EXAM_PHASE,
+  DrivingExamViewSchema,
+} from "@avoria/contracts";
+import { type DrivingExamAttempt, type PrismaClient } from "@avoria/database";
+import { drivingPathKey } from "@avoria/domain";
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  DrivingExamSnapshotSchema,
+  LICENSE_CENTER_POI,
+} from "@avoria/game-config";
+import { afterEach, expect, it, vi } from "vitest";
+import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
+import type { GameConfigService } from "../src/modules/game-config/game-config.service";
+import { LicenseService } from "../src/modules/license/license.service";
+
+const { charge, lock } = vi.hoisted(() => ({ charge: vi.fn(), lock: vi.fn() }));
+vi.mock("@avoria/database", async (original) => ({
+  ...(await original<typeof import("@avoria/database")>()),
+  applyLedger: charge,
+}));
+vi.mock("../src/common/player-state", () => ({ lockPlayer: lock }));
+
+const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
+const { THEORY, SAFETY, JUDGE } = DRIVING_EXAM_ACTION;
+const { FAILED, PASSED, PRACTICE } = DRIVING_EXAM_PHASE;
+
+function fixture() {
+  charge.mockReset();
+  const player = { drivingLicenses: [] as string[] };
+  lock.mockResolvedValue(player);
+  const now = Date.now();
+  let attempt: DrivingExamAttempt | null = null;
+  let position = {
+    ...LICENSE_CENTER_POI.at,
+    zoneId: LICENSE_CENTER_POI.zoneId,
+    cityVisit: "visit",
+    vehicle: "motorbike",
+  };
+  const paths = new Map<string, string[]>();
+  const tx = {
+    player: {
+      update: vi.fn(async () => {
+        player.drivingLicenses.push("A1");
+      }),
+    },
+    drivingExamAttempt: {
+      findUnique: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { playerId_requestKey: { requestKey: string } };
+        }) =>
+          attempt?.requestKey === where.playerId_requestKey.requestKey
+            ? attempt
+            : null,
+      ),
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { id?: string; license?: string; phase?: unknown };
+        }) => {
+          if (where.id) return where.id === attempt?.id ? attempt : null;
+          if (where.phase)
+            return attempt?.phase === FAILED || attempt?.phase === PASSED
+              ? null
+              : attempt;
+          return where.license === attempt?.license ? attempt : null;
+        },
+      ),
+      create: vi.fn(async ({ data }: { data: Partial<DrivingExamAttempt> }) => {
+        attempt = {
+          id: randomUUID(),
+          phase: "THEORY",
+          createdAt: new Date(now),
+          startedAt: null,
+          deadlineAt: null,
+          retryAt: null,
+          cityVisit: null,
+          result: null,
+          playerId: "player",
+          license: "A1",
+          requestKey: "request",
+          snapshot: {},
+          ...data,
+        };
+        return attempt;
+      }),
+      update: vi.fn(async ({ data }: { data: Partial<DrivingExamAttempt> }) => {
+        attempt = { ...attempt!, ...data };
+        return attempt;
+      }),
+    },
+  };
+  const db = {
+    $transaction: async (callback: (client: typeof tx) => unknown) =>
+      callback(tx),
+  };
+  const redis = {
+    get: async () => JSON.stringify(position),
+    readList: async (key: string) => paths.get(key) ?? [],
+  };
+  const config = {
+    get: async (domain: string) => ({
+      data: domain === "vehicles" ? vehicles : shipper,
+    }),
+  };
+  const service = new LicenseService(
+    db as unknown as PrismaClient,
+    redis as unknown as RedisTokenService,
+    config as unknown as GameConfigService,
+  );
+  return {
+    service,
+    tx,
+    paths,
+    now,
+    player,
+    snapshot: () => DrivingExamSnapshotSchema.parse(attempt?.snapshot),
+    goToStart: () => {
+      position = {
+        ...position,
+        ...shipper.drivingExam.courses.A1.checkpoints[0]!,
+      };
+    },
+  };
+}
+
+afterEach(() => vi.useRealTimers());
+
+it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; request khác không trừ phí trong cooldown", async () => {
+  vi.useFakeTimers();
+  const { now, service, snapshot, tx } = fixture();
+  const initial = await service.start("player", "A1", "same");
+  expect(DrivingExamViewSchema.parse(initial).questions).toHaveLength(5);
+  expect(initial.questions.some((question) => "correct" in question)).toBe(
+    false,
+  );
+  const { questions } = snapshot();
+  const answers = questions.map((q) =>
+    q.critical ? (q.correct + 1) % q.options.length : q.correct,
+  );
+  const failed = await service.advance("player", {
+    action: THEORY,
+    attemptId: initial.id,
+    answers,
+  });
+  expect(failed).toMatchObject({
+    phase: FAILED,
+    retryAt: new Date(now + 60_000).toISOString(),
+  });
+  expect(await service.start("player", "A1", "same")).toMatchObject({
+    id: initial.id,
+    phase: FAILED,
+  });
+  await expect(service.start("player", "A1", "another")).rejects.toThrow(
+    "Chưa hết thời gian chờ",
+  );
+  await expect(service.start("player", "B", "same")).rejects.toThrow(
+    "Mã yêu cầu đã dùng",
+  );
+  expect(charge).toHaveBeenCalledExactlyOnceWith(
+    tx,
+    "player",
+    [{ currency: "GOLD", delta: -100n }],
+    "DRIVING_EXAM_FEE",
+    { type: "driving_exam", id: initial.id },
+    "driving-exam:same",
+  );
+  vi.setSystemTime(now + 60_000);
+  expect((await service.start("player", "A1", "another")).id).not.toBe(
+    initial.id,
+  );
+  expect(charge).toHaveBeenCalledTimes(2);
+});
+
+it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi hợp lệ", async () => {
+  vi.useFakeTimers();
+  const { service, now, snapshot, goToStart, paths, player, tx } = fixture();
+  const { id } = await service.start("player", "A1", "exam");
+  expect(
+    (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
+  ).toBe("THEORY");
+  expect(player.drivingLicenses).toEqual([]);
+  const { course, questions } = snapshot();
+  const sampleMs = shipper.arrivalSampleMs;
+  await service.advance("player", {
+    action: THEORY,
+    attemptId: id,
+    answers: questions.map((q) => q.correct),
+  });
+  await expect(
+    service.advance("player", { action: SAFETY, attemptId: id }),
+  ).rejects.toThrow("vạch xuất phát");
+  goToStart();
+  expect(
+    (await service.advance("player", { action: SAFETY, attemptId: id })).phase,
+  ).toBe(PRACTICE);
+  const samples = course.checkpoints.map((point, index) => ({
+    ...point,
+    at: now + (index + 1) * sampleMs,
+    cityVisit: "visit",
+    correctVehicle: true,
+    trail: [],
+  }));
+  paths.set(
+    drivingPathKey(id),
+    samples.map((sample) => JSON.stringify(sample)).reverse(),
+  );
+  vi.setSystemTime(samples.at(-1)!.at);
+  expect(
+    (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
+  ).toBe(PASSED);
+  expect(
+    (await service.advance("player", { action: JUDGE, attemptId: id })).phase,
+  ).toBe(PASSED);
+  expect(player.drivingLicenses).toEqual(["A1"]);
+  expect(tx.player.update).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,272 @@
+import { useEffect, useState } from "react";
+import {
+  DRIVING_EXAM_ACTION,
+  DRIVING_EXAM_PHASE,
+  type DrivingExamView,
+} from "@avoria/contracts";
+import { DRIVING_LICENSE, type DrivingLicense } from "@avoria/game-config";
+import type { DrivingExamState } from "../../hooks/use-driving-exam";
+import { GiCar } from "../icons";
+import { AlertDialog, Sheet } from "../ui";
+import styles from "./DrivingExam.module.css";
+
+const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
+const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
+const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
+const FAILURE_TEXT: Record<string, string> = {
+  theory:
+    "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
+  off_course: "Xe ra ngoài vạch hoặc bỏ qua cọc theo thứ tự.",
+  timeout: "Hết giờ thực hành.",
+  interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
+  abandoned: "Bạn đã bỏ lượt thi.",
+};
+
+interface DrivingExamPanelProps {
+  exam: DrivingExamState;
+  onClose(): void;
+}
+
+export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
+  const { board, error, active, busy, offset, refresh, run } = exam;
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [confirm, setConfirm] = useState<DrivingLicense | "abandon" | null>(
+    null,
+  );
+  const now = useClock(offset);
+  const theoryId = active?.phase === THEORY ? active.id : null;
+  useEffect(() => setAnswers({}), [theoryId]);
+
+  return (
+    <Sheet title="Trung tâm sát hạch" onClose={onClose}>
+      <div className="gpn-qlist">
+        {error && (
+          <p className="gpn-err" role="alert">
+            {error}
+          </p>
+        )}
+        {!board &&
+          (error ? (
+            <button
+              type="button"
+              className="gpn-btn sm alt"
+              onClick={() => void refresh()}
+            >
+              Tải lại
+            </button>
+          ) : (
+            <p className="gpn-empty">Đang tải lượt thi…</p>
+          ))}
+        {active?.phase === THEORY && (
+          <form
+            className="gpn-qlist"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run({
+                action: SUBMIT,
+                attemptId: active.id,
+                answers: active.questions.map((_, i) => answers[i]!),
+              }).then((result) => {
+                if (result?.phase === SAFETY) onClose();
+              });
+            }}
+          >
+            {active.questions.map((question, i) => (
+              <fieldset key={i} className="gpn-section">
+                <legend>
+                  {i + 1}. {question.text}
+                  {question.critical && " (câu điểm liệt)"}
+                </legend>
+                <div className="gpn-qlist">
+                  {question.options.map((option, j) => (
+                    <label key={j} className="gpn-check-row">
+                      <input
+                        type="radio"
+                        name={`exam-${i}`}
+                        checked={answers[i] === j}
+                        disabled={busy}
+                        onChange={() =>
+                          setAnswers((prior) => ({ ...prior, [i]: j }))
+                        }
+                      />
+                      {option}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <button
+              type="submit"
+              className="gpn-btn"
+              disabled={
+                busy || Object.keys(answers).length !== active.questions.length
+              }
+            >
+              Nộp bài lý thuyết
+            </button>
+          </form>
+        )}
+        {(active?.phase === SAFETY || active?.phase === PRACTICE) && (
+          <button type="button" className="gpn-btn" onClick={onClose}>
+            Về sa hình
+          </button>
+        )}
+        {(active?.phase === THEORY || active?.phase === SAFETY) && (
+          <button
+            type="button"
+            className="gpn-btn sm alt"
+            disabled={busy}
+            onClick={() => setConfirm("abandon")}
+          >
+            Bỏ lượt thi
+          </button>
+        )}
+        {!active && board && (
+          <>
+            <p>
+              {board.offer.questionCount} câu · cần đúng ít nhất{" "}
+              {board.offer.passScore} câu và đúng câu điểm liệt. Thực hành tối
+              đa {board.offer.practicalSeconds} giây.
+            </p>
+            {Object.values(DRIVING_LICENSE).map((license) => {
+              const previous = board.attempts.find(
+                (attempt) => attempt.license === license,
+              );
+              const licensed = board.licenses.includes(license);
+              const wait = previous?.retryAt
+                ? Math.ceil((Date.parse(previous.retryAt) - now) / 1000)
+                : 0;
+              return (
+                <section key={license} className="gpn-section">
+                  <h3>
+                    Bằng {license} · {COURSE_NAMES[license]}
+                  </h3>
+                  {licensed ? (
+                    <p>
+                      Đã có bằng. Đến Văn phòng Phường để nâng hạng hồ sơ
+                      Shipper.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        {license === DRIVING_LICENSE.A1
+                          ? "Dùng xe máy hoặc xe điện của bạn."
+                          : "Dùng ô tô của bạn."}
+                      </p>
+                      {previous?.phase === FAILED && (
+                        <p className="gpn-hint">
+                          {FAILURE_TEXT[previous.result ?? ""]}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="gpn-btn sm"
+                        disabled={busy || wait > 0}
+                        onClick={() => setConfirm(license)}
+                      >
+                        {wait > 0
+                          ? `Thi lại sau ${wait} giây`
+                          : `Đăng ký thi · ${board.offer.feeXu[license]} Xu`}
+                      </button>
+                    </>
+                  )}
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
+      {confirm && (
+        <AlertDialog
+          title={
+            confirm === "abandon"
+              ? "Bỏ lượt thi?"
+              : `Đăng ký thi bằng ${confirm}?`
+          }
+          message={
+            confirm === "abandon"
+              ? "Bạn sẽ mất lệ phí và phải chờ trước khi đăng ký lại."
+              : `Lệ phí ${board?.offer.feeXu[confirm]} Xu được thu khi mở bài lý thuyết.`
+          }
+          action={confirm === "abandon" ? "Bỏ lượt thi" : "Nộp lệ phí"}
+          cancel="Quay lại"
+          destructive={confirm === "abandon"}
+          onCancel={() => setConfirm(null)}
+          onAction={() => {
+            if (confirm === "abandon" && active)
+              void run({ action: ABANDON, attemptId: active.id });
+            if (confirm !== "abandon")
+              void run({ action: START, license: confirm });
+            setConfirm(null);
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+interface DrivingExamHudProps {
+  attempt: DrivingExamView;
+  exam: DrivingExamState;
+}
+
+export function DrivingExamHud({ attempt, exam }: DrivingExamHudProps) {
+  const now = useClock(exam.offset);
+  const seconds = attempt.deadlineAt
+    ? Math.max(0, Math.ceil((Date.parse(attempt.deadlineAt) - now) / 1000))
+    : 0;
+  return (
+    <aside className={styles.hud} aria-label="Thực hành lái xe">
+      <strong>
+        <GiCar aria-hidden /> Sa hình bằng {attempt.license}
+      </strong>
+      {attempt.phase === SAFETY ? (
+        <>
+          <p>Đưa xe vào vòng vàng, nhìn theo vạch tới cọc kế tiếp.</p>
+          <button
+            type="button"
+            className="gpn-btn sm"
+            disabled={exam.busy}
+            onClick={() =>
+              void exam.run({ action: CHECK, attemptId: attempt.id })
+            }
+          >
+            {attempt.license === DRIVING_LICENSE.A1
+              ? "Đội mũ và bắt đầu"
+              : "Thắt dây an toàn và bắt đầu"}
+          </button>
+        </>
+      ) : (
+        <p>
+          {seconds === 0
+            ? "Đang chấm kết quả…"
+            : attempt.next === 0
+              ? `Chờ tín hiệu xuất phát · ${seconds} giây`
+              : `Cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
+        </p>
+      )}
+      {exam.error && (
+        <p role="alert" className="gpn-err">
+          {exam.error}
+        </p>
+      )}
+    </aside>
+  );
+}
+
+function useClock(offset: number) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return now + offset;
+}
+
+export function drivingExamOutcome(attempt: DrivingExamView) {
+  if (attempt.phase === PASSED)
+    return `Đậu bằng ${attempt.license}! Đến Văn phòng Phường để nâng hạng Shipper.`;
+  if (attempt.phase === FAILED)
+    return FAILURE_TEXT[attempt.result ?? ""] ?? "Lượt thi chưa đạt.";
+  return null;
+}

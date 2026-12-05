@@ -14,6 +14,7 @@ import { HomeModule } from "./modules/home/home.module";
 import { KitchenModule } from "./modules/kitchen/kitchen.module";
 import { OrdersModule } from "./modules/orders/orders.module";
 import { ShipperModule } from "./modules/shipper/shipper.module";
+import { LicenseModule } from "./modules/license/license.module";
 import { MailModule } from "./modules/mail/mail.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { GiftcodeModule } from "./modules/giftcode/giftcode.module";
@@ -44,6 +45,7 @@ import { MarriageModule } from "./modules/marriage/marriage.module";
     KitchenModule,
     OrdersModule,
     ShipperModule,
+    LicenseModule,
     MailModule,
     NotificationsModule,
     GiftcodeModule,

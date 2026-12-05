@@ -44,7 +44,7 @@ interface GameSettingsProps {
   fps: number;
   tutorialFinished: boolean;
   /** Thông tin người chơi hiện ở tab Tài khoản (ID để bạn bè tìm). */
-  player: { username: string; displayName: string; level: number; title?: string | null };
+  player: { username: string; displayName: string; level: number; title?: string | null; drivingLicenses?: string[] };
   /** Đổi danh hiệu xong: tải lại hồ sơ để tên trên đầu và HUD cập nhật. */
   onProfileChanged?: () => void;
 }
@@ -283,6 +283,7 @@ export function GameSettings({
                 <div style={{ color: "#fff4dc", fontSize: 16 }}>{player.displayName}</div>
                 {player.title && <div style={{ color: "#ffd45a" }}>{player.title}</div>}
                 <div>Cấp {player.level}</div>
+                <div>Bằng lái · {player.drivingLicenses?.join(", ") || "Chưa có"}</div>
                 <div className="gpn-row-wrap">
                   <span>ID: <b style={{ color: "#ffd45a" }}>@{player.username}</b></span>
                   <button

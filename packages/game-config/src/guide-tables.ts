@@ -1,4 +1,5 @@
 import type { ConfigDomain, GameplayConfig } from "./config";
+import { SHIPPER_CONFIG } from "./shipper";
 import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
 
 /** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
@@ -81,6 +82,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
     weather,
   } = config;
   const ticket = minigame.economy.ticket;
+  const exam = shipper.drivingExam ?? SHIPPER_CONFIG.drivingExam;
   const cropRows = Object.values(config.crops).map((crop) => [
     crop.name,
     crop.season ? SEASON_NAMES[crop.season] : "Quanh năm",
@@ -387,6 +389,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           `Từ Xe máy / Ô tô trở lên · ${shipper.rules.PASSENGER.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.PASSENGER.minSeconds} giây`,
         ],
         ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
+        ["Thi bằng tại Quảng Trường Bến Sen", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
+        ["Điều kiện thi bằng", `Đúng ${exam.passScore}/${exam.questionCount} câu trở lên và đúng câu điểm liệt · Thực hành ${duration(exam.practicalSeconds)} · Thi lại sau ${duration(exam.retryCooldown)}`],
         ["Lời mời khi đang trong ca", `${duration(shipper.offerLeaseSeconds)} để nhận · chờ ${duration(shipper.skipBackoffSeconds)} sau khi bỏ qua`],
         ["Xác nhận dừng tại điểm lấy hoặc giao", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],
       ],

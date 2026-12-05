@@ -25,6 +25,7 @@ import type { GameBridge } from "./bridge";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
+import { DrivingCourseMarks } from "./hanoi/DrivingCourseMarks";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
@@ -544,6 +545,7 @@ export function City({
         />
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
+      <DrivingCourseMarks bridge={bridge} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />

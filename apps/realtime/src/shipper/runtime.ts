@@ -34,6 +34,7 @@ import {
 } from "@avoria/game-config";
 import type Redis from "ioredis";
 import type { ConfigSource } from "../minigame/config-source";
+import type { LicenseRuntime } from "./license-runtime";
 
 const { EXPIRED, OFFERED } = ShipperOrderStatus;
 const running = { in: [...SHIPPER_RUNNING] };
@@ -68,11 +69,14 @@ export function createShipperRuntime(
   redis: Redis,
   config: ConfigSource<ShipperConfig>,
   vehicles: ConfigSource<Record<string, VehicleDef>>,
+  license?: LicenseRuntime,
 ) {
   let sampled = new Map<string, ShipperDrivingSample[]>();
   let pushed = new Map<string, string>();
   let tracking = new Map<string, TrackedOrder>();
   return {
+    async moved(playerId: string, sample: ShipperPathSample, vehicle: string | null = null, changedPosition = true) {
+      license?.moved(playerId, sample, vehicle);
     async collided(playerId: string, now: number) {
       const active = tracking.get(playerId);
       if (!active || now - active.lastCollisionAt < active.collisionCooldownMs) return;
@@ -87,7 +91,7 @@ export function createShipperRuntime(
     },
     async moved(playerId: string, sample: ShipperPathSample) {
       const active = tracking.get(playerId);
-      if (active)
+      if (active && changedPosition)
         await redis.set(
           shipperMotionKey(active.orderId),
           JSON.stringify(sample),
@@ -102,6 +106,9 @@ export function createShipperRuntime(
       shiftEnded: (playerId: string) => void,
     ) {
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
+      await license?.sample(driver, fleet).catch((error) => {
+        console.error("[Realtime] Không ghi được đường thi bằng lái:", error);
+      });
       const [shifts, orders] = await Promise.all([
         db.shipperShift.findMany({ where: { endedAt: null } }),
         db.shipperOrder.findMany({

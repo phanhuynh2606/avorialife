@@ -32,6 +32,7 @@ export type Profile = {
   username: string;
   displayName: string;
   activeTitleName?: string | null;
+  drivingLicenses?: string[];
   level: number;
   currentXp: string;
   xpToNextLevel: number;
@@ -690,7 +691,7 @@ export function Hud({
         renderer={renderer}
         fps={fps}
         tutorialFinished={tutorialFinished}
-        player={{ username: profile.username, displayName: profile.displayName, level: profile.level, title: profile.activeTitleName }}
+        player={{ username: profile.username, displayName: profile.displayName, level: profile.level, title: profile.activeTitleName, drivingLicenses: profile.drivingLicenses }}
       />
     </div>
   );
