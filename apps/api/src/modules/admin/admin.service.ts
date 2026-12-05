@@ -727,7 +727,7 @@ export class AdminService {
   }
 
   /**
-   * Khi nào người chơi thấy bản vừa publish. quest ghim bản Published lúc 00:00 (QuestService.questConfig),
+   * Khi nào người chơi thấy bản vừa publish. Phần ngày/tuần của quest ghim bản lúc 00:00 (QuestService.questConfig),
    * guild ghim theo đầu kỳ xếp hạng (claimGuildAward) → nói rõ để Admin khỏi tưởng publish lỗi.
    */
   private publishEffect(d: ConfigDomain, now = new Date()) {
@@ -736,7 +736,7 @@ export class AdminService {
       const day = at.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
       return {
         effectiveAt: at.toISOString(),
-        effectiveNote: `Nhiệm vụ (ngày, tuần, tân thủ, cốt truyện) dùng số mới từ 00:00 ngày ${day} (giờ VN); hôm nay người chơi vẫn thấy số cũ. Tiến độ cốt truyện từ việc làm thêm vẫn theo danh sách cốt truyện trong code.`,
+        effectiveNote: `Nhiệm vụ tân thủ, cốt truyện và mốc khai hoang có hiệu lực ngay. Nhiệm vụ ngày/tuần (danh sách, thưởng, lượt đổi) dùng số mới từ 00:00 ngày ${day} (giờ VN); hôm nay người chơi vẫn thấy số cũ.`,
       };
     }
     if (d === "guild")

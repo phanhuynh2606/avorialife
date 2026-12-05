@@ -1,9 +1,9 @@
 import { applyLedger, earnedTicketsToday, trackStoryQuest, type PrismaClient } from "@avoria/database";
-import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
+import type { ConfigSource, MinigameConfigSource } from "../minigame/config-source";
 
-// ponytail: realtime chưa đọc config quest đã publish, dùng bản mặc định (giống bản publish sau migration); đọc config khi Admin bắt đầu sửa cốt truyện
-const STORY_DEFS = [...DEFAULT_GAMEPLAY_CONFIG.quest.story, ...SIDE_QUESTS];
-import type { MinigameConfigSource } from "../minigame/config-source";
+// Mặc định cho test; production truyền nguồn đọc bản Published để Admin sửa cốt truyện là ăn ngay
+const DEFAULT_QUEST: ConfigSource<QuestConfig> = { get: async () => DEFAULT_GAMEPLAY_CONFIG.quest };
 
 export interface JobToday {
   shifts: number;
@@ -44,7 +44,11 @@ async function countToday(db: Tx | Db, playerId: string, now: Date): Promise<Job
   };
 }
 
-export function createPrismaJobStore(db: Db, config: MinigameConfigSource): JobStore {
+export function createPrismaJobStore(
+  db: Db,
+  config: MinigameConfigSource,
+  questConfig: ConfigSource<QuestConfig> = DEFAULT_QUEST,
+): JobStore {
   return {
     async level(playerId) {
       return (await db.player.findUnique({ where: { id: playerId }, select: { level: true } }))?.level ?? 0;
@@ -82,7 +86,8 @@ export function createPrismaJobStore(db: Db, config: MinigameConfigSource): JobS
         }
         await applyLedger(tx, playerId, entries, "JOB_REWARD", { type: "job", id: key }, idempotencyKey);
         // Cùng transaction với tiền công: thử lại cùng key trả kết quả cũ ở trên, không đếm lần 2
-        await trackStoryQuest(tx, playerId, STORY_DEFS, "job_done", 1, job);
+        const { story } = await questConfig.get();
+        await trackStoryQuest(tx, playerId, [...story, ...SIDE_QUESTS], "job_done", 1, job);
         let cleanStreetAdded = 0;
         if (job === "cleanup") {
           cleanStreetAdded = J.cleanStreet.pointsPerShift;

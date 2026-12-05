@@ -117,9 +117,19 @@ export class QuestService {
     private readonly config: GameConfigService,
   ) {}
 
-  // Nhiệm vụ trong ngày cố định theo bản config có hiệu lực lúc 00:00: Admin publish giữa ngày thì áp dụng từ ngày mai
-  private async questConfig(now: Date) {
-    return (await this.config.getAt("quest", getGameDayStart(now))).data;
+  // Nhiệm vụ ngày/tuần cố định theo bản có hiệu lực lúc 00:00 (publish giữa ngày áp dụng từ mai);
+  // tân thủ, cốt truyện, mốc khai hoang làm 1 lần nên lấy bản Published mới nhất, publish là ăn ngay
+  private async questConfig(now: Date): Promise<QuestConfig> {
+    const [pinned, live] = await Promise.all([
+      this.config.getAt("quest", getGameDayStart(now)),
+      this.config.get("quest"),
+    ]);
+    return {
+      ...pinned.data,
+      tutorial: live.data.tutorial,
+      story: live.data.story,
+      plotMilestoneXuPerPlot: live.data.plotMilestoneXuPerPlot,
+    };
   }
 
   /**

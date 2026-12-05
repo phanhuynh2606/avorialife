@@ -370,3 +370,19 @@ describe("API: QuestService v2", () => {
     }));
   });
 });
+
+describe("questConfig: ngày/tuần ghim 00:00, tân thủ/cốt truyện ăn ngay", () => {
+  it("lấy daily từ bản đầu ngày, tutorial/story từ bản Published mới nhất", async () => {
+    const base = DEFAULT_GAMEPLAY_CONFIG.quest;
+    const live = { ...base, dailyQuestBaseXu: 999, tutorial: base.tutorial.slice(0, 1), story: base.story.slice(0, 2) };
+    const config = {
+      get: async () => ({ version: 2, data: live }),
+      getAt: async () => ({ version: 1, data: base }),
+    };
+    const svc = new QuestService({} as never, config as never);
+    const merged = await (svc as unknown as { questConfig(d: Date): Promise<typeof base> }).questConfig(now);
+    expect(merged.dailyQuestBaseXu).toBe(base.dailyQuestBaseXu);
+    expect(merged.tutorial).toHaveLength(1);
+    expect(merged.story).toHaveLength(2);
+  });
+});

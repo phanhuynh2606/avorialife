@@ -8,7 +8,7 @@ import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, p
 import { ANALYTICS_EVENT, MINIGAME_PLAYED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
-import { createMinigameConfigSource } from "./minigame/config-source";
+import { createConfigSource, createMinigameConfigSource } from "./minigame/config-source";
 import { createBotPool } from "./minigame/bot-worker";
 import { createPrismaMinigameWallet } from "./minigame/wallet-store";
 import { createRealtimeServer } from "./server";
@@ -116,7 +116,7 @@ const rt = createRealtimeServer(server, {
       redis.lpush(MINIGAME_PLAYED_QUEUE, ...ids).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
   rateLimiter,
-  jobs: createPrismaJobStore(db, minigameConfig),
+  jobs: createPrismaJobStore(db, minigameConfig, createConfigSource("quest", db, redis)),
   loadMarriage: async (playerId) => {
     const player = await db.player.findUnique({ where: { id: playerId }, select: { spouseId: true } });
     if (!player?.spouseId) return null;
