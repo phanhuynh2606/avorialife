@@ -184,21 +184,21 @@ describe("API: QuestService v2", () => {
     });
   });
 
-  it("ghi bộ 4 nhiệm vụ ngày vào DB, mỗi cái thưởng 10 + 2 × cấp, xong cả 4 nhận thêm thưởng tổng", async () => {
+  it("ghi bộ 4 nhiệm vụ ngày vào DB, mỗi cái thưởng 30 + 3 × cấp, xong cả 4 nhận thêm thưởng tổng", async () => {
     const { service, rows, db } = setup({ level: 5 });
     const view = await service.list("p_1", now);
     expect(view.daily.quests).toHaveLength(4);
     expect(rows.filter((r) => r.periodKey === day)).toHaveLength(4);
-    expect(view.daily.quests[0]!.rewardXu).toBe(20);
+    expect(view.daily.quests[0]!.rewardXu).toBe(45);
     await expect(service.claim("p_1", "daily_bonus", now)).rejects.toThrow(
       /Chưa hoàn thành/,
     );
 
     for (const r of rows.filter((r) => r.periodKey === day)) r.progress = 99;
     const first = await service.claim("p_1", view.daily.quests[0]!.code, now);
-    expect(first.rewardXu).toBe(20);
+    expect(first.rewardXu).toBe(45);
     const bonus = await service.claim("p_1", "daily_bonus", now);
-    expect(bonus.rewardXu).toBe(20);
+    expect(bonus.rewardXu).toBe(45);
     await vi.waitFor(() => {
       for (const count of [1, 4])
         expect(db.analyticsEvent.create).toHaveBeenCalledWith(

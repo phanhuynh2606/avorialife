@@ -43,9 +43,9 @@ describe("Nhiệm vụ ngày v2", () => {
     expect(next.map((q) => q.code)).not.toContain(old!.code);
   });
 
-  it("thưởng mỗi nhiệm vụ 10 + 2 × cấp; 4 nhiệm vụ + thưởng tổng = 50 + 10 × cấp", () => {
-    expect(getDailyQuestXu(5, quest)).toBe(20);
-    expect(4 * getDailyQuestXu(5, quest) + getDailyBonusXu(5, quest)).toBe(100);
+  it("thưởng mỗi nhiệm vụ 30 + 3 × cấp; 4 nhiệm vụ + thưởng tổng = 150 + 15 × cấp", () => {
+    expect(getDailyQuestXu(5, quest)).toBe(45);
+    expect(4 * getDailyQuestXu(5, quest) + getDailyBonusXu(5, quest)).toBe(225);
   });
 });
 
