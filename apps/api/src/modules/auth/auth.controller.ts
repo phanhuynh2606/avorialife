@@ -66,9 +66,9 @@ export class AuthController {
 
   @Post(ApiRoutes.AUTH.LOGIN)
   @HttpCode(HttpStatus.OK)
-  @UsePipes(new ZodValidationPipe(LoginRequestSchema))
+  // Pipe gắn vào Body: @UsePipes cấp method chạy cả trên @ClientIp() (decorator tự viết) và từ chối chuỗi IP
   public async login(
-    @Body() body: LoginRequest,
+    @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Res({ passthrough: true }) res: Response,
     @ClientIp() ip: string,
   ) {
