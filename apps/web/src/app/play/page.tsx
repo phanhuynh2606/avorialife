@@ -226,7 +226,7 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior && !cityReconnecting, shiftVersion: shipperShiftVersion, setNavTarget });
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
   const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
     const outcome = drivingExamOutcome(attempt);
     if (outcome) setToast(outcome);
@@ -235,11 +235,10 @@ export default function PlayPage() {
     if (attempt.phase === DRIVING_EXAM_PHASE.PASSED)
       void shipper.refresh().catch(() => undefined);
   }, [refreshAll, shipper.refresh]);
-  const drivingExam = useDrivingExam(!!profile && !guest && place === "city" && !interior && !cityReconnecting, drivingExamOpen, bridge, onDrivingExamChanged);
+  const drivingExam = useDrivingExam(!!profile && !guest && outdoors, drivingExamOpen, bridge, onDrivingExamChanged);
   const roadExam = place === "city" && !interior && !cityPoi && !drivingExamOpen && drivingExam.active &&
     (drivingExam.active.phase === DRIVING_EXAM_PHASE.SAFETY || drivingExam.active.phase === DRIVING_EXAM_PHASE.PRACTICE)
     ? drivingExam.active : null;
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
 
   usePlayPolling({
     bridge, playerId: guest ? undefined : profile?.id, placeKnown,

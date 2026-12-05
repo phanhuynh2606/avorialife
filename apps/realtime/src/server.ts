@@ -172,37 +172,20 @@ export function createRealtimeServer(
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
   if (opts.shipper) {
-    const runtime = opts.shipper;
-    let closed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let cadence = DEFAULT_GAMEPLAY_CONFIG.shipper.arrivalSampleMs;
-    const tick = async () => {
-      const started = Date.now();
-      try {
-        // Vạch xuất phát hẹp hơn POI, nên dùng vị trí mới cả khi xe vừa dừng.
+    const shipper = opts.shipper;
+    server.once("close", startShipperRuntime({
+      ...shipper,
+      tick: (...args) => {
+        // Vạch xuất phát bãi thi hẹp hơn POI: ghi presence mới cả khi xe vừa dừng để API chấm đúng chỗ
         const { at, radius } = LICENSE_CENTER_POI;
         for (const { data } of online.values()) {
           const pos = data.pos;
           if (!data.interior && pos && Math.abs(pos.x - at.x) <= radius && Math.abs(pos.y - at.y) <= radius)
             writePresence(data);
         }
-        cadence = await runtime.tick((playerId) => {
-          const d = online.get(playerId)?.data;
-          if (!d?.cityVisit || !d.pos || d.interior) return null;
-          return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
-        }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
-        (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END));
-      } catch (error) {
-        console.error("[Realtime] Không đồng bộ được ca Shipper:", error);
-      }
-      if (!closed) timer = setTimeout(tick, Math.max(0, cadence - (Date.now() - started))).unref();
-    };
-    timer = setTimeout(tick, cadence).unref();
-    server.once("close", () => {
-      closed = true;
-      clearTimeout(timer);
-    });
-    server.once("close", startShipperRuntime(opts.shipper, (playerId) => {
+        return shipper.tick(...args);
+      },
+    }, (playerId) => {
       const d = online.get(playerId)?.data;
       if (!d?.cityVisit || !d.pos || d.interior) return null;
       return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };

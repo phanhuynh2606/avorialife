@@ -75,8 +75,6 @@ export function createShipperRuntime(
   let pushed = new Map<string, string>();
   let tracking = new Map<string, TrackedOrder>();
   return {
-    async moved(playerId: string, sample: ShipperPathSample, vehicle: string | null = null, changedPosition = true) {
-      license?.moved(playerId, sample, vehicle);
     async collided(playerId: string, now: number) {
       const active = tracking.get(playerId);
       if (!active || now - active.lastCollisionAt < active.collisionCooldownMs) return;
@@ -89,7 +87,8 @@ export function createShipperRuntime(
       const error = results?.find(([err]) => err)?.[0];
       if (error) throw error;
     },
-    async moved(playerId: string, sample: ShipperPathSample) {
+    async moved(playerId: string, sample: ShipperPathSample, vehicle: string | null = null, changedPosition = true) {
+      license?.moved(playerId, sample, vehicle);
       const active = tracking.get(playerId);
       if (active && changedPosition)
         await redis.set(
