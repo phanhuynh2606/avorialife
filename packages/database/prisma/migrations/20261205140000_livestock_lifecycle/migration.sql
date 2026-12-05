@@ -40,7 +40,7 @@ BEGIN
         WHERE "species" = 'FISH' AND "config_version" IS NULL
             AND ("cycle_started_at" IS NOT NULL OR "pending_cycles" > 0);
 
-        fish := (current_livestock.payload->'FISH' - 'product') || jsonb_build_object(
+        fish := ((current_livestock.payload->'FISH') - 'product') || jsonb_build_object(
             'kind', 'MEAT', 'cycleMinutes', 120, 'feedPerCycle', 2, 'xpPerCycle', 90,
             'meat', jsonb_build_object('wholeXu', 215, 'cut',
                 (current_livestock.payload->'FISH'->'product') || '{"quantity": 4}'::jsonb)
