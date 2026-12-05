@@ -31,6 +31,11 @@ export function computeViewBox(
   return { x, y, vw, vh };
 }
 
+/** Bỏ dấu + chữ thường để gõ "ba tu" vẫn ra "Bà Tư". */
+export function foldVi(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+}
+
 export type MapFilter = "all" | "shop" | "rest" | "service";
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(

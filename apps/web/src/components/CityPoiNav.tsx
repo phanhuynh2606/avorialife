@@ -8,7 +8,7 @@ import {
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { clamp, computeViewBox, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
+import { clamp, computeViewBox, foldVi, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { useSetting } from "../lib/settings";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
@@ -327,15 +327,15 @@ export function CityPoiNav({
 
   const filteredPois = useMemo(() => {
     if (!mapOpen) return [];
-    const q = search.trim().toLowerCase();
+    const q = foldVi(search.trim());
     return POIS.filter((p) => {
       if (filter !== "all" && poiCategory(p.code) !== filter) return false;
       if (!q) return true;
       const npcName = p.npc ? (npcByCode.get(p.npc) ?? "") : "";
       return (
-        p.name.toLowerCase().includes(q) ||
-        npcName.toLowerCase().includes(q) ||
-        ZONES[p.zoneId].name.toLowerCase().includes(q)
+        foldVi(p.name).includes(q) ||
+        foldVi(npcName).includes(q) ||
+        foldVi(ZONES[p.zoneId].name).includes(q)
       );
     }).sort((a, b) => distance(pos, a.at) - distance(pos, b.at));
   }, [mapOpen, filter, search, npcByCode, pos]);
