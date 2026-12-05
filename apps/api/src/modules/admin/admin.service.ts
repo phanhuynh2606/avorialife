@@ -26,7 +26,10 @@ import {
   CONFIG_DOMAINS,
   ConfigDomain,
   diffPaths,
+  DAY_MS,
   formatPatchNotes,
+  getGameDayStart,
+  getRequiredXpForLevel,
   patchNotesTitle,
   renderGuideMarkdown,
   WORLD_CONFIG,
@@ -163,7 +166,8 @@ export class AdminService {
   // ---------------- Người chơi ----------------
 
   // Tìm theo email/username/tên hiển thị để xử lý khiếu nại nhanh (bài học Avatar)
-  public async searchPlayers(q: string) {
+  // skip để Admin "Tải thêm" quá 50 người đầu
+  public async searchPlayers(q: string, skip = 0) {
     const term = q.trim();
     return this.prisma.player.findMany({
       where: term
@@ -177,7 +181,8 @@ export class AdminService {
           }
         : {},
       take: PAGE,
-      orderBy: { createdAt: "desc" },
+      skip: Math.max(0, Math.floor(skip)),
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       select: {
         id: true,
         username: true,
@@ -204,7 +209,10 @@ export class AdminService {
         account: { select: { email: true, status: true, createdAt: true } },
         wallet: true,
         home: {
-          include: { plots: { orderBy: { plotIndex: "asc" } }, barns: true },
+          include: {
+            plots: { orderBy: { plotIndex: "asc" } },
+            barns: { include: { _count: { select: { animals: true } } } },
+          },
         },
         inventoryItems: {
           include: { itemDefinition: true },
@@ -212,10 +220,34 @@ export class AdminService {
         },
         questProgress: { orderBy: { updatedAt: "desc" }, take: PAGE },
         mails: { orderBy: { createdAt: "desc" }, take: PAGE },
+        moderationActions: {
+          orderBy: { createdAt: "desc" },
+          take: PAGE,
+          select: {
+            kind: true,
+            reason: true,
+            until: true,
+            createdAt: true,
+            admin: { select: { email: true } },
+          },
+        },
       },
     });
     if (!player) throw new NotFoundException("Không tìm thấy người chơi");
-    return player;
+    // Vị trí lấy từ presence realtime (chỉ có khi đang online ngoài phố/trong nhà)
+    const raw = await this.redis?.get(`presence:${id}`).catch(() => null);
+    let presence: { zoneId: string | null; indoors: boolean } | null = null;
+    try {
+      const p = raw ? (JSON.parse(raw) as { zoneId?: string | null; indoors?: boolean }) : null;
+      presence = p ? { zoneId: p.zoneId ?? null, indoors: !!p.indoors } : null;
+    } catch {
+      presence = null;
+    }
+    return {
+      ...player,
+      xpToNextLevel: getRequiredXpForLevel(player.level),
+      presence,
+    };
   }
 
   public async resetPassword(admin: AdminPayload, playerId: string, dto: AdminResetPasswordRequest) {
@@ -694,6 +726,30 @@ export class AdminService {
     };
   }
 
+  /**
+   * Khi nào người chơi thấy bản vừa publish. quest ghim bản Published lúc 00:00 (QuestService.questConfig),
+   * guild ghim theo đầu kỳ xếp hạng (claimGuildAward) → nói rõ để Admin khỏi tưởng publish lỗi.
+   */
+  private publishEffect(d: ConfigDomain, now = new Date()) {
+    if (d === "quest") {
+      const at = new Date(getGameDayStart(now).getTime() + DAY_MS);
+      const day = at.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
+      return {
+        effectiveAt: at.toISOString(),
+        effectiveNote: `Nhiệm vụ (ngày, tuần, tân thủ, cốt truyện) dùng số mới từ 00:00 ngày ${day} (giờ VN); hôm nay người chơi vẫn thấy số cũ. Tiến độ cốt truyện từ việc làm thêm vẫn theo danh sách cốt truyện trong code.`,
+      };
+    }
+    if (d === "guild")
+      return {
+        effectiveAt: now.toISOString(),
+        effectiveNote: "Phần thưởng xếp hạng bang chỉ áp dụng cho kỳ xếp hạng bắt đầu sau lúc publish; kỳ đang chạy giữ thưởng cũ.",
+      };
+    return {
+      effectiveAt: now.toISOString(),
+      effectiveNote: "Có hiệu lực ngay: người chơi nhận số mới ở thao tác kế tiếp (mở lại bảng để thấy số hiển thị mới).",
+    };
+  }
+
   /** Publish (rollback = publish lại payload của bản cũ). Cần nhập lại TOTP: MFA cho thao tác production. */
   public async publishConfig(
     admin: AdminPayload,
@@ -727,6 +783,7 @@ export class AdminService {
             title: patchNotesTitle(d, next.version),
             body: formatPatchNotes(d, before, next.data, changes),
           },
+          ...this.publishEffect(d),
         });
         await writeAudit(tx, {
           admin,
@@ -775,6 +832,13 @@ export class AdminService {
         },
       });
       return gift;
+    });
+  }
+
+  public async listItemDefinitions() {
+    return this.prisma.itemDefinition.findMany({
+      orderBy: [{ type: "asc" }, { name: "asc" }],
+      select: { code: true, name: true, type: true },
     });
   }
 

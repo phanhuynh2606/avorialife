@@ -34,54 +34,43 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+// Gom theo việc Admin hay làm; tên trang nói rõ "sửa" hay "tra cứu" để khỏi vào nhầm
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
-    title: "Tổng quan",
+    title: "Vận hành hằng ngày",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { label: "Phân tích trò chơi", href: "/analytics", icon: BarChart3 },
-      {
-        label: "Giám sát hệ thống",
-        href: "/monitoring",
-        icon: Activity,
-        dot: "#F59E0B",
-        dotLabel: "Có cảnh báo",
-      },
-    ],
-  },
-  {
-    title: "Người chơi",
-    items: [
-      { label: "Người chơi", href: "/players", icon: Users },
-      {
-        label: "Kiểm duyệt",
-        href: "/moderation",
-        icon: ShieldAlert,
-        badge: "12",
-        badgeTone: "danger",
-      },
+      { label: "Thông báo, thư & sự kiện", href: "/ops", icon: CalendarClock },
+      { label: "Giftcode", href: "/giftcode", icon: Gift },
       { label: "Hỗ trợ người chơi", href: "/support", icon: LifeBuoy },
+      { label: "Kiểm duyệt", href: "/moderation", icon: ShieldAlert },
       { label: "Góp ý", href: "/feedback", icon: MessageSquare },
     ],
   },
   {
-    title: "Kinh tế",
+    title: "Người chơi & ví",
     items: [
+      { label: "Người chơi", href: "/players", icon: Users },
       { label: "Ví & Ledger", href: "/economy", icon: Wallet },
-      { label: "Giftcode", href: "/giftcode", icon: Gift },
     ],
   },
   {
-    title: "Nội dung & cấu hình",
+    title: "Cấu hình game",
     items: [
-      { label: "Vật phẩm & Shop", href: "/items", icon: ShoppingBag },
-      { label: "Trồng trọt & Chăn nuôi", href: "/config", icon: Sprout },
+      { label: "Sửa cấu hình", href: "/config", icon: Sprout },
       {
-        label: "Cấu hình game",
+        label: "Tra cứu cấu hình",
         href: "/game-config",
         icon: SlidersHorizontal,
       },
-      { label: "Lịch & vận hành", href: "/ops", icon: CalendarClock },
+      { label: "Vật phẩm & Shop", href: "/items", icon: ShoppingBag },
+    ],
+  },
+  {
+    title: "Theo dõi",
+    items: [
+      { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Phân tích trò chơi", href: "/analytics", icon: BarChart3 },
+      { label: "Giám sát hệ thống", href: "/monitoring", icon: Activity },
       { label: "Thế giới & Zone", href: "/world", icon: Globe },
     ],
   },

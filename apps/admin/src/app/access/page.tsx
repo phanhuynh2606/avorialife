@@ -57,7 +57,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 export default function AccessAndAuditPage() {
-  const { auditLogs, user } = useAdminStore();
+  const { auditLogs } = useAdminStore();
   const [rbac, setRbac] = useState<{
     permissions: Record<string, string[]>;
     members: Record<string, number>;
@@ -349,44 +349,6 @@ export default function AccessAndAuditPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Phiên đăng nhập đang hoạt động
-                  </h3>
-                  <div className="space-y-2">
-                    {user?.sessions.map((sess) => (
-                      <div
-                        key={sess.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-foreground truncate">
-                            {sess.device}{" "}
-                            {sess.isCurrent && (
-                              <span className="text-primary">· phiên này</span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                            IP: {sess.ip} · {sess.expiresIn}
-                          </div>
-                        </div>
-
-                        {!sess.isCurrent && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled
-                            title="Chưa hỗ trợ thu hồi phiên"
-                            className="h-7 px-2.5 text-[11px] text-rose-500"
-                          >
-                            Thu hồi
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </aside>

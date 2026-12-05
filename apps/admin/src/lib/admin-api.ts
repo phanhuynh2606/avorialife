@@ -65,7 +65,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString("vi-VN");
 
 const ROLE_LABEL: Record<string, AdminUser["role"]> = {
   OWNER: "Owner",
-  OPERATOR: "Content Admin",
+  OPERATOR: "Operator",
   SUPPORT: "Support",
 };
 
@@ -79,9 +79,9 @@ export function toAdminUser(a: {
     name: a.email.split("@")[0] ?? a.email,
     email: a.email,
     role: ROLE_LABEL[a.role] ?? "Support",
+    apiRole: a.role,
     avatar: (a.email[0] ?? "A").toUpperCase(),
     totpEnabled: true,
-    sessions: [],
   };
 }
 

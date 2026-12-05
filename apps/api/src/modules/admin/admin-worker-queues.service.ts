@@ -29,12 +29,14 @@ export class AdminWorkerQueuesService implements OnModuleDestroy {
     return Promise.all(
       QUEUE_NAMES.map(async (name) => {
         const queue = this.getQueue(name);
-        const [counts, failed] = await Promise.all([
+        const [counts, failed, workers] = await Promise.all([
           queue.getJobCounts(...OPS_QUEUE_JOB_STATES),
           queue.getFailed(0, FAILED_JOB_LIMIT - 1),
+          queue.getWorkersCount(),
         ]);
         return {
           name,
+          workers,
           counts: {
             waiting: counts.waiting ?? 0,
             active: counts.active ?? 0,

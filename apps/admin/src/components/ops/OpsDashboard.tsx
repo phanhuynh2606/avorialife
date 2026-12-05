@@ -38,8 +38,8 @@ import {
 } from "./OpsForm";
 
 const TABS = [
-  { id: "events", label: "Lịch sự kiện", Panel: EventSchedulePanel },
   { id: "announcements", label: "Thông báo", Panel: AnnouncementsPanel },
+  { id: "events", label: "Lịch sự kiện", Panel: EventSchedulePanel },
   { id: "maintenance", label: "Bảo trì", Panel: MaintenancePanel },
   { id: "chat", label: "Từ cấm chat", Panel: BannedWordsPanel },
   { id: "broadcasts", label: "Thư hàng loạt", Panel: BroadcastPanel },
@@ -48,8 +48,8 @@ const TABS = [
 export function OpsDashboard() {
   return (
     <section className="grid gap-5">
-      <PageHeader title="Lịch & tham số vận hành" />
-      <Tabs defaultValue="events">
+      <PageHeader title="Thông báo, thư & sự kiện" />
+      <Tabs defaultValue="announcements">
         <TabsList
           aria-label="Phân hệ vận hành"
           className="max-w-full justify-start overflow-x-auto"
@@ -68,6 +68,14 @@ export function OpsDashboard() {
       </Tabs>
     </section>
   );
+}
+
+// Người chơi chỉ thấy thông báo đang bật và nằm trong khung giờ; nói rõ để Admin khỏi tưởng lỗi
+function announcementState(row: OpsAnnouncement, now = Date.now()) {
+  if (!row.enabled) return "Đang tắt";
+  if (now < new Date(row.startsAt).getTime()) return "Chưa tới giờ";
+  if (now >= new Date(row.endsAt).getTime()) return "Đã hết hạn";
+  return "Đang hiển thị trong game";
 }
 
 function AnnouncementsPanel() {
@@ -109,7 +117,7 @@ function AnnouncementsPanel() {
           <li key={row.id} className={listRow}>
             <div>
               <p className="font-medium">
-                {row.title} · {row.enabled ? "Đã bật" : "Đã tắt"}
+                {row.title} · {announcementState(row)}
               </p>
               <p className="text-sm text-muted-foreground">
                 {formatVn(row.startsAt)} → {formatVn(row.endsAt)} (UTC+7)
@@ -161,6 +169,10 @@ function AnnouncementsPanel() {
           />{" "}
           Bật thông báo
         </label>
+        <p className="text-xs text-muted-foreground">
+          Người chơi đang online thấy banner trên màn hình trong khoảng 1 phút
+          sau khi tới giờ bắt đầu; chuông 🔔 có chấm đỏ tới khi họ mở xem.
+        </p>
         <ReasonField />
         <div className="flex gap-2">
           <Button type="submit" disabled={state.saving}>

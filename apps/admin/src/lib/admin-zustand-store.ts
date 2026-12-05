@@ -13,13 +13,6 @@ import {
   EnergyDomainConfig,
   CareDomainConfig,
   HomeDomainConfig,
-  INITIAL_DOMAIN_VERSIONS,
-  REAL_CROPS_CONFIG,
-  REAL_LIVESTOCK_CONFIG,
-  REAL_INVENTORY_CONFIG,
-  REAL_ENERGY_CONFIG,
-  REAL_CARE_CONFIG,
-  REAL_HOME_CONFIG,
 } from "./admin-mock-data";
 import {
   ApiPlayer,
@@ -34,12 +27,22 @@ import {
 
 export interface AdminState {
   user: AdminUser | null;
+  /** Ma trận quyền thật của server (GET rbac): action → vai trò được phép */
+  permissions: Record<string, readonly string[]>;
   isAuthenticated: boolean;
   players: PlayerData[];
+  /** Từ khoá đang tìm: loadAll tải lại theo từ khoá này để danh sách không nhảy về 50 người mới nhất. */
+  playerQuery: string;
+  playersHasMore: boolean;
+  /** Tìm phía server (email/username/tên/id); append = trang tiếp theo. */
+  searchPlayers: (q: string, append?: boolean) => Promise<void>;
   ledger: LedgerEntry[];
   auditLogs: AuditLogEntry[];
   activeDomain: ConfigDomain;
   domainVersions: Record<ConfigDomain, number>;
+  /** Config đã tải từ API; chưa tải thì không cho Validate/Publish để không đẩy dữ liệu rỗng lên. */
+  configLoaded: boolean;
+  configError: string | null;
   cropsConfig: Record<string, CropConfigItem>;
   livestockMap: Record<string, LivestockConfigItem>;
   inventoryConfig: InventoryDomainConfig;
@@ -98,7 +101,10 @@ export interface AdminState {
   validateDomainConfig: (
     domain: ConfigDomain,
   ) => Promise<{ changes: { path: string; from: unknown; to: unknown }[] }>;
-  createGiftcode: (item: GiftcodeItem) => Promise<void>;
+  /** startsOn/endsOn dạng yyyy-mm-dd (ô chọn ngày), tính theo giờ Việt Nam; trả true khi tạo xong. */
+  createGiftcode: (
+    item: GiftcodeItem & { startsOn: string; endsOn: string },
+  ) => Promise<boolean>;
   /** Tắt mã, hoặc bật lại mã lỡ tắt nhầm (bắt buộc lý do, có audit). */
   setGiftcodeEnabled: (
     id: string,
@@ -125,24 +131,35 @@ const draftPayload = (s: AdminState, domain: string) =>
   DOMAIN_FIELD[domain] ? s[DOMAIN_FIELD[domain]!] : s.rawConfig[domain];
 
 let ledgerFor = "";
+let searchSeq = 0;
+// Khớp PAGE trong admin.service searchPlayers
+const PLAYER_PAGE = 50;
+const playersPath = (q: string, skip: number) =>
+  `players?q=${encodeURIComponent(q.trim())}&skip=${skip}`;
 
 export const useAdminStore = create<AdminState>((set, get) => ({
   user: null,
+  permissions: {},
   // false lúc khởi tạo để HTML server và client khớp nhau; AdminShell đọc token sau khi mount
   isAuthenticated: false,
   rawConfig: {},
   pendingAdjustToken: null,
   players: [],
+  playerQuery: "",
+  playersHasMore: false,
   ledger: [],
   auditLogs: [],
   activeDomain: "livestock",
-  domainVersions: INITIAL_DOMAIN_VERSIONS,
-  cropsConfig: REAL_CROPS_CONFIG,
-  livestockMap: REAL_LIVESTOCK_CONFIG,
-  inventoryConfig: REAL_INVENTORY_CONFIG,
-  energyConfig: REAL_ENERGY_CONFIG,
-  careConfig: REAL_CARE_CONFIG,
-  homeConfig: REAL_HOME_CONFIG,
+  // Rỗng tới khi loadAll đọc bản Published; trang Cấu hình chặn hiển thị khi configLoaded = false
+  domainVersions: {} as Record<ConfigDomain, number>,
+  configLoaded: false,
+  configError: null,
+  cropsConfig: {},
+  livestockMap: {},
+  inventoryConfig: {} as InventoryDomainConfig,
+  energyConfig: {} as EnergyDomainConfig,
+  careConfig: {} as CareDomainConfig,
+  homeConfig: {} as HomeDomainConfig,
   giftcodes: [],
   notification: null,
 
@@ -181,46 +198,52 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   loadAll: async () => {
-    try {
-      const [players, audit, giftcodes, cfg] = await Promise.all([
-        adminApi<ApiPlayer[]>("players"),
-        adminApi<Parameters<typeof toAudit>[0][]>("audit").catch(() => []),
-        adminApi<Parameters<typeof toGiftcode>[0][]>("giftcodes").catch(
-          () => [],
-        ),
-        adminApi<{
-          versions: Record<string, number>;
-          config: Record<string, unknown>;
-        }>("config"),
-      ]);
-      const c = cfg.config as Record<string, never>;
-      // Mở lại tab chỉ còn token: lấy thông tin Admin từ payload JWT (đã được server ký)
-      const claims = JSON.parse(
-        atob(
-          adminToken
-            .get()!
-            .split(".")[1]!
-            .replace(/-/g, "+")
-            .replace(/_/g, "/"),
-        ),
-      ) as {
-        sub: string;
-        email: string;
-        role: string;
-      };
+    // Mỗi nguồn tải riêng: players lỗi không được làm mất config (và ngược lại)
+    const [players, audit, giftcodes, cfg, rbac] = await Promise.allSettled([
+      adminApi<ApiPlayer[]>(playersPath(get().playerQuery, 0)),
+      adminApi<Parameters<typeof toAudit>[0][]>("audit"),
+      adminApi<Parameters<typeof toGiftcode>[0][]>("giftcodes"),
+      adminApi<{
+        versions: Record<string, number>;
+        config: Record<string, unknown>;
+      }>("config"),
+      adminApi<{ permissions: Record<string, readonly string[]> }>("rbac"),
+    ]);
+    const token = adminToken.get();
+    // Token hết hạn: adminApi đã xóa token, quay về màn đăng nhập
+    if (!token) {
+      set({ isAuthenticated: false, user: null, configLoaded: false });
+      return;
+    }
+    // Mở lại tab chỉ còn token: lấy thông tin Admin từ payload JWT (đã được server ký)
+    const claims = JSON.parse(
+      atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
+    ) as { sub: string; email: string; role: string };
+    set({
+      user:
+        get().user ??
+        toAdminUser({ id: claims.sub, email: claims.email, role: claims.role }),
+      ...(players.status === "fulfilled" && {
+        players: players.value.map(toPlayer),
+        playersHasMore: players.value.length === PLAYER_PAGE,
+      }),
+      ...(audit.status === "fulfilled" && {
+        auditLogs: audit.value.map(toAudit),
+      }),
+      ...(giftcodes.status === "fulfilled" && {
+        giftcodes: giftcodes.value.map(toGiftcode),
+      }),
+      ...(rbac.status === "fulfilled" && {
+        permissions: rbac.value.permissions,
+      }),
+    });
+    if (cfg.status === "fulfilled") {
+      const c = cfg.value.config as Record<string, never>;
       set({
-        user:
-          get().user ??
-          toAdminUser({
-            id: claims.sub,
-            email: claims.email,
-            role: claims.role,
-          }),
-        players: players.map(toPlayer),
-        auditLogs: audit.map(toAudit),
-        giftcodes: giftcodes.map(toGiftcode),
-        rawConfig: cfg.config,
-        domainVersions: cfg.versions as Record<ConfigDomain, number>,
+        configLoaded: true,
+        configError: null,
+        rawConfig: cfg.value.config,
+        domainVersions: cfg.value.versions as Record<ConfigDomain, number>,
         cropsConfig: c.crops,
         livestockMap: c.livestock,
         inventoryConfig: c.inventory,
@@ -228,13 +251,35 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         careConfig: c.care,
         homeConfig: c.home,
       });
-    } catch (e) {
-      // Token hết hạn: adminApi đã xóa token, quay về màn đăng nhập
-      if (!adminToken.get()) set({ isAuthenticated: false, user: null });
+    } else {
+      // Giữ bản đã tải trước đó (nếu có); lần đầu lỗi thì trang Cấu hình hiện lỗi + thử lại
+      set({ configError: (cfg.reason as Error).message });
+    }
+    const failed = [players, cfg].find(
+      (r): r is PromiseRejectedResult => r.status === "rejected",
+    );
+    if (failed)
       get().showNotification(
-        `Không tải được dữ liệu: ${(e as Error).message}`,
+        `Không tải được dữ liệu: ${(failed.reason as Error).message}`,
         "error",
       );
+  },
+
+  searchPlayers: async (q, append = false) => {
+    const seq = ++searchSeq;
+    const skip = append ? get().players.length : 0;
+    try {
+      const rows = await adminApi<ApiPlayer[]>(playersPath(q, skip));
+      // Gõ nhanh: bỏ kết quả của lần tìm cũ về muộn
+      if (seq !== searchSeq) return;
+      const next = rows.map(toPlayer);
+      set({
+        playerQuery: q,
+        players: append ? [...get().players, ...next] : next,
+        playersHasMore: rows.length === PLAYER_PAGE,
+      });
+    } catch (e) {
+      get().showNotification((e as Error).message, "error");
     }
   },
 
@@ -258,6 +303,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       auditLogs: [],
       ledger: [],
       giftcodes: [],
+      configLoaded: false,
     });
     get().showNotification("Đã đăng xuất khỏi phiên quản trị", "info");
   },
@@ -386,15 +432,21 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }));
   },
 
-  validateDomainConfig: async (domain) =>
-    adminApi<{ changes: { path: string; from: unknown; to: unknown }[] }>(
+  validateDomainConfig: async (domain) => {
+    if (!get().configLoaded) throw new Error("Chưa tải xong cấu hình từ máy chủ");
+    return adminApi<{ changes: { path: string; from: unknown; to: unknown }[] }>(
       `config/${domain}/validate`,
       {
         body: { payload: draftPayload(get(), domain) },
       },
-    ),
+    );
+  },
 
   publishDomainConfig: async (domain, reason, totpCode) => {
+    if (!get().configLoaded) {
+      get().showNotification("Chưa tải xong cấu hình từ máy chủ", "error");
+      return null;
+    }
     const payload = draftPayload(get(), domain);
     try {
       const res = AdminPublishResponseSchema.parse(await adminApi(
@@ -405,7 +457,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       ));
       await get().loadAll();
       get().showNotification(
-        `Đã xuất bản ${domain}@v${res.version}`,
+        `Đã xuất bản ${domain}@v${res.version}. ${res.effectiveNote}`,
         "success",
       );
       return res;
@@ -439,12 +491,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   // items[].name trên form là mã vật phẩm (vd. seed_carrot); server chỉ nhận đồ đã có trong item_definitions
   createGiftcode: async (item) => {
-    const [d, m, y] = item.expiresAt.split("/").map(Number);
-    // Hết hạn cuối ngày theo giờ Việt Nam (23:59:59 UTC+7)
-    const endsAt =
-      d && m && y
-        ? new Date(Date.UTC(y, m - 1, d, 16, 59, 59)).toISOString()
+    // Ngày theo giờ Việt Nam (UTC+7): bắt đầu 00:00, hết hạn 23:59:59
+    const vnDate = (ymd: string, h: number, m: number, sec: number) => {
+      const [y, mo, d] = ymd.split("-").map(Number);
+      return y && mo && d
+        ? new Date(Date.UTC(y, mo - 1, d, h - 7, m, sec)).toISOString()
         : null;
+    };
     try {
       await adminApi("giftcodes", {
         body: {
@@ -455,14 +508,20 @@ export const useAdminStore = create<AdminState>((set, get) => ({
             quantity: i.quantity,
           })),
           maxUses: item.maxUses > 0 ? item.maxUses : null,
-          endsAt,
+          startsAt: vnDate(item.startsOn, 0, 0, 0),
+          endsAt: vnDate(item.endsOn, 23, 59, 59),
           reason: `Tạo mã ${item.kindLabel}`,
         },
       });
       await get().loadAll();
-      get().showNotification(`Đã tạo mã quà tặng ${item.code}`, "success");
+      get().showNotification(
+        `Đã tạo mã ${item.code}. Người chơi nhập ở Quà tặng → Giftcode, quà vào Hộp thư`,
+        "success",
+      );
+      return true;
     } catch (e) {
       get().showNotification((e as Error).message, "error");
+      return false;
     }
   },
 
@@ -482,3 +541,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
 }));
+
+/** Ẩn nút theo quyền thật của server thay vì để Admin bấm rồi nhận 403. */
+export const useCan = (action: string) =>
+  useAdminStore(
+    (s) => !!s.user && !!s.permissions[action]?.includes(s.user.apiRole),
+  );

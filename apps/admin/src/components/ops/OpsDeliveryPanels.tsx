@@ -169,6 +169,14 @@ export function BroadcastPanel() {
                 {BROADCAST_LABELS[row.status]} · {row.sentCount}/
                 {row.totalRecipients} người nhận
               </p>
+              {/* Worker quét thư mỗi phút: chờ quá 2 phút gần như chắc worker đang dừng */}
+              {row.status === "PENDING" &&
+                Date.now() - new Date(row.createdAt).getTime() > 2 * 60_000 && (
+                  <p role="alert" className="text-sm text-rose-500">
+                    Đã chờ quá 2 phút — worker có thể đang dừng. Xem Giám sát →
+                    Hàng đợi worker.
+                  </p>
+                )}
             </div>
             <p className="text-sm">
               {row.rewardXu} Xu · {row.rewardItems.length} loại vật phẩm

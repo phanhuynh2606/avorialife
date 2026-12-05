@@ -110,7 +110,12 @@ export function ConfigEditorial({
 }
 
 function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
-  const { domain, version, patchNotes } = publication;
+  const { domain, version, patchNotes, effectiveAt, effectiveNote } =
+    publication;
+  // Thông báo mặc định chạy từ lúc số mới có hiệu lực, giữ 3 ngày
+  const endsAt = new Date(
+    new Date(effectiveAt).getTime() + 3 * 24 * 3600 * 1000,
+  ).toISOString();
   const [body, setBody] = useState(patchNotes.body);
   const [pending, setPending] = useState(false);
   const [posted, setPosted] = useState(false);
@@ -154,6 +159,12 @@ function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
           ? "Đây là lần publish đầu tiên."
           : `So sánh với bản Published v${patchNotes.previousVersion}.`}
       </p>
+      <p
+        role="status"
+        className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
+      >
+        {effectiveNote}
+      </p>
       {posted ? (
         <p role="status">Đã lưu thông báo trong game theo lịch đã chọn.</p>
       ) : (
@@ -176,9 +187,17 @@ function PatchNotesEditor({ publication, canPublish }: PatchNotesEditorProps) {
           </Field>
           {canPublish ? (
             <>
+              <p className="text-xs text-muted-foreground">
+                Đăng để người chơi thấy banner và chấm đỏ 🔔 khi tới giờ bắt
+                đầu. Bỏ qua nếu thay đổi không cần báo.
+              </p>
               <div className={fieldGrid}>
-                <DateField name="startsAt" label="Bắt đầu" />
-                <DateField name="endsAt" label="Kết thúc" />
+                <DateField
+                  name="startsAt"
+                  label="Bắt đầu"
+                  value={effectiveAt}
+                />
+                <DateField name="endsAt" label="Kết thúc" value={endsAt} />
               </div>
               <ReasonField />
               {body.trim().length > 4000 && (

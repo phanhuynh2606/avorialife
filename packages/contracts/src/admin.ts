@@ -177,6 +177,10 @@ export const AdminPublishResponseSchema = z.strictObject({
     title: z.string().min(1),
     body: z.string().min(1),
   }),
+  /** Lúc người chơi bắt đầu thấy số mới (domain ghim theo ngày thì là 00:00 hôm sau). */
+  effectiveAt: z.string(),
+  /** Giải thích cho Admin: áp dụng ngay hay chờ mốc, phần nào không theo bản này. */
+  effectiveNote: z.string(),
 });
 export type AdminPublishResponse = z.infer<typeof AdminPublishResponseSchema>;
 

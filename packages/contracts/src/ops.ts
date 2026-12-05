@@ -37,6 +37,8 @@ export interface OpsFailedJob {
 export interface OpsWorkerQueue {
   name: (typeof OPS_WORKER_QUEUE)[keyof typeof OPS_WORKER_QUEUE];
   counts: Record<(typeof OPS_QUEUE_JOB_STATES)[number], number>;
+  /** Số worker đang nghe hàng đợi; 0 = app worker không chạy, job sẽ nằm chờ mãi. */
+  workers: number;
   failedJobs: OpsFailedJob[];
 }
 

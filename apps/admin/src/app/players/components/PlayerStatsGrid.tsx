@@ -2,6 +2,7 @@
 
 import React from "react";
 import { PlayerData } from "../../../lib/admin-mock-data";
+import type { PlayerDetail } from "../page";
 import {
   Table,
   TableBody,
@@ -13,14 +14,25 @@ import {
 
 interface PlayerStatsGridProps {
   player: PlayerData;
+  /** Chi tiết từ players/:id; null khi đang tải */
+  detail: PlayerDetail | null;
 }
 
+const BARN_LABELS: Record<string, string> = {
+  CHICKEN: "Gà / Vịt",
+  COW: "Bò",
+  PIG: "Heo",
+  FISH: "Ao cá",
+};
+
 // Lưới hiển thị chỉ số nhân vật, cấp độ, ví và chuồng trại (ADR-004 & ADR-005)
-export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
+export function PlayerStatsGrid({ player, detail }: PlayerStatsGridProps) {
+  const xpMax = detail?.xpToNextLevel ?? 0;
   const xpPercent = Math.min(
     100,
-    Math.round((player.xp / Math.max(1, player.xpMax)) * 100),
+    Math.round((player.xp / Math.max(1, xpMax)) * 100),
   );
+  const barns = detail?.home?.barns ?? [];
 
   return (
     <div className="space-y-6">
@@ -38,7 +50,8 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
             />
           </div>
           <div className="mt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-            {player.xp.toLocaleString()} / {player.xpMax.toLocaleString()} XP
+            {player.xp.toLocaleString()} / {xpMax ? xpMax.toLocaleString() : "…"}{" "}
+            XP
           </div>
         </div>
 
@@ -67,9 +80,7 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
           <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-foreground">
             {player.energy} / {player.energyMax}
           </div>
-          <div className="mt-1.5 text-[11px] text-muted-foreground">
-            Hồi 1 điểm / 5 phút
-          </div>
+
         </div>
 
         <div className="rounded-xl border border-border/80 bg-muted/35 p-4">
@@ -77,9 +88,7 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
           <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-foreground">
             {player.plots}
           </div>
-          <div className="mt-1.5 text-[11px] text-muted-foreground">
-            Giới hạn theo cấp độ
-          </div>
+
         </div>
 
         <div className="rounded-xl border border-border/80 bg-muted/35 p-4">
@@ -87,9 +96,7 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             {player.house}
           </div>
-          <div className="mt-1.5 text-[11px] text-muted-foreground">
-            Rương chứa 40 ô
-          </div>
+
         </div>
       </div>
 
@@ -109,36 +116,34 @@ export function PlayerStatsGrid({ player }: PlayerStatsGridProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow>
-                <TableCell className="font-semibold text-foreground">
-                  Gà / Vịt
-                </TableCell>
-                <TableCell className="font-mono tabular-nums">2</TableCell>
-                <TableCell className="font-mono tabular-nums">6 / 6</TableCell>
-                <TableCell className="text-emerald-600 dark:text-emerald-400 font-medium">
-                  9 / 12 phần (Đầy đủ)
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="font-semibold text-foreground">
-                  Bò sữa
-                </TableCell>
-                <TableCell className="font-mono tabular-nums">1</TableCell>
-                <TableCell className="font-mono tabular-nums">4 / 4</TableCell>
-                <TableCell className="text-amber-600 dark:text-amber-400 font-semibold">
-                  3 / 8 phần (Sắp hết)
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="font-semibold text-foreground">
-                  Heo thịt
-                </TableCell>
-                <TableCell className="font-mono tabular-nums">1</TableCell>
-                <TableCell className="font-mono tabular-nums">2 / 4</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">
-                  8 / 16 phần
-                </TableCell>
-              </TableRow>
+              {!detail ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-muted-foreground">
+                    Đang tải…
+                  </TableCell>
+                </TableRow>
+              ) : barns.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-muted-foreground">
+                    Chưa có chuồng
+                  </TableCell>
+                </TableRow>
+              ) : (
+                barns.map((b) => (
+                  <TableRow key={b.type}>
+                    <TableCell className="font-semibold text-foreground">
+                      {BARN_LABELS[b.type] ?? b.type}
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums">{b.tier}</TableCell>
+                    <TableCell className="font-mono tabular-nums">
+                      {b._count.animals}
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums">
+                      {b.feedPortions} phần
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>

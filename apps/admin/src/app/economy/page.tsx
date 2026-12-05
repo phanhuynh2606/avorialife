@@ -38,8 +38,21 @@ import {
 import { cn } from "../../lib/utils";
 
 export default function EconomyPage() {
-  const { ledger, players, addAdminAdjust, prepareAdminAdjust, loadLedger } =
-    useAdminStore();
+  const {
+    ledger,
+    players,
+    playerQuery,
+    searchPlayers,
+    addAdminAdjust,
+    prepareAdminAdjust,
+    loadLedger,
+  } = useAdminStore();
+  const [playerSearch, setPlayerSearch] = useState(playerQuery);
+  useEffect(() => {
+    if (playerSearch === playerQuery) return;
+    const t = setTimeout(() => void searchPlayers(playerSearch), 300);
+    return () => clearTimeout(t);
+  }, [playerSearch, playerQuery, searchPlayers]);
 
   const [currencyFilter, setCurrencyFilter] = useState<"All" | "Xu" | "Ruby">(
     "All",
@@ -63,7 +76,11 @@ export default function EconomyPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const pid = new URLSearchParams(window.location.search).get("playerId");
-    if (pid) setSelectedPlayerId(pid);
+    // Người chơi có thể nằm ngoài danh sách đang tải: tìm theo id để chắc có trong lựa chọn
+    if (pid) {
+      setSelectedPlayerId(pid);
+      setPlayerSearch(pid);
+    }
   }, []);
 
   const targetPlayer =
@@ -386,6 +403,13 @@ export default function EconomyPage() {
 
                   <div className="space-y-1.5">
                     <Label>Người chơi thụ hưởng</Label>
+                    <Input
+                      type="search"
+                      value={playerSearch}
+                      onChange={(e) => setPlayerSearch(e.target.value)}
+                      placeholder="Tìm theo tên, email, Player ID…"
+                      className="h-9"
+                    />
                     <Select
                       value={selectedPlayerId}
                       onValueChange={setSelectedPlayerId}

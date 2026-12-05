@@ -66,11 +66,18 @@ export function WorkerQueuesPanel() {
       </CardHeader>
       <CardContent className="space-y-4">
         <ListFeedback state={state} />
+        {state.rows.some((queue) => queue.workers === 0) && (
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500">
+            App worker không chạy: thư toàn server, thông báo đẩy, đóng sự kiện sẽ
+            nằm chờ. Kiểm container worker trên Dokploy.
+          </p>
+        )}
         {state.rows.length > 0 && (
           <Table aria-label="Số job theo hàng đợi">
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Hàng đợi</TableHead>
+                <TableHead scope="col">Worker</TableHead>
                 {OPS_QUEUE_JOB_STATES.map((status) => (
                   <TableHead key={status} scope="col">
                     {STATE_LABELS[status]}
@@ -79,11 +86,16 @@ export function WorkerQueuesPanel() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.rows.map(({ name, counts }) => (
+              {state.rows.map(({ name, counts, workers }) => (
                 <TableRow key={name}>
                   <TableHead scope="row" className="normal-case">
                     {name}
                   </TableHead>
+                  <TableCell
+                    className={workers ? undefined : "font-semibold text-rose-500"}
+                  >
+                    {workers || "Không chạy"}
+                  </TableCell>
                   {OPS_QUEUE_JOB_STATES.map((status) => (
                     <TableCell key={status}>{counts[status]}</TableCell>
                   ))}

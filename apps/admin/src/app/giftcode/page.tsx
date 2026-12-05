@@ -67,7 +67,19 @@ export default function GiftcodePage() {
   );
   const [newXu, setNewXu] = useState(500);
   const [newLimit, setNewLimit] = useState(1000);
-  const [newExpiry, setNewExpiry] = useState("31/12/2026");
+  const [newStart, setNewStart] = useState("");
+  const [newExpiry, setNewExpiry] = useState("");
+  // Vật phẩm có thật trong item_definitions: gợi ý khi gõ + chặn mã sai trước khi gửi
+  const [itemDefs, setItemDefs] = useState<
+    { code: string; name: string; type: string }[]
+  >([]);
+  useEffect(() => {
+    adminApi<{ code: string; name: string; type: string }[]>("items")
+      .then(setItemDefs)
+      .catch(() => setItemDefs([]));
+  }, []);
+  const itemName = (code: string) =>
+    itemDefs.find((d) => d.code === code.trim())?.name;
   const [items, setItems] = useState<{ name: string; quantity: number }[]>([
     { name: "seed_wheat", quantity: 5 },
   ]);
@@ -104,9 +116,13 @@ export default function GiftcodePage() {
     setItems(items.filter((_, i) => i !== idx));
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const unknownItems = itemDefs.length
+    ? items.filter((i) => i.name.trim() && !itemName(i.name))
+    : [];
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCode.trim()) return;
+    if (!newCode.trim() || unknownItems.length) return;
 
     const kindMap: Record<string, string> = {
       newbie: "Tân thủ",
@@ -126,8 +142,10 @@ export default function GiftcodePage() {
       status: "active",
     };
 
-    createGiftcode(item);
-    setNewCode("");
+    if (
+      await createGiftcode({ ...item, startsOn: newStart, endsOn: newExpiry })
+    )
+      setNewCode("");
   };
 
   return (
@@ -221,7 +239,8 @@ export default function GiftcodePage() {
                       100,
                       Math.round((c.usedCount / Math.max(1, c.maxUses)) * 100),
                     );
-                    const full = c.usedCount >= c.maxUses;
+                    // maxUses 0 = không giới hạn lượt
+                    const full = c.maxUses > 0 && c.usedCount >= c.maxUses;
                     return (
                       <TableRow key={c.code}>
                         <TableCell>
@@ -266,7 +285,9 @@ export default function GiftcodePage() {
                         <TableCell>
                           <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
                             {c.usedCount.toLocaleString()} /{" "}
-                            {c.maxUses.toLocaleString()}
+                            {c.maxUses > 0
+                              ? `${c.maxUses.toLocaleString()} (còn ${Math.max(0, c.maxUses - c.usedCount).toLocaleString()})`
+                              : "không giới hạn"}
                           </div>
                           <div className="mt-1.5 h-1.5 w-24 overflow-hidden rounded-full bg-muted">
                             <div
@@ -418,15 +439,29 @@ export default function GiftcodePage() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label>Ngày hết hạn</Label>
-                  <Input
-                    type="text"
-                    placeholder="DD/MM/YYYY"
-                    value={newExpiry}
-                    onChange={(e) => setNewExpiry(e.target.value)}
-                  />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <Label>Bắt đầu (bỏ trống = ngay)</Label>
+                    <Input
+                      type="date"
+                      value={newStart}
+                      onChange={(e) => setNewStart(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Hết hạn (bỏ trống = không hạn)</Label>
+                    <Input
+                      type="date"
+                      min={newStart || undefined}
+                      value={newExpiry}
+                      onChange={(e) => setNewExpiry(e.target.value)}
+                    />
+                  </div>
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Tính theo giờ Việt Nam: bắt đầu 00:00, hết hạn 23:59 của ngày
+                  chọn.
+                </p>
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -447,8 +482,10 @@ export default function GiftcodePage() {
                       <Input
                         type="text"
                         value={it.name}
-                        placeholder="Mã vật phẩm, VD: seed_carrot"
+                        list="giftcode-item-defs"
+                        placeholder="Gõ tên hoặc mã vật phẩm…"
                         aria-label="Mã vật phẩm"
+                        title={itemName(it.name)}
                         onChange={(e) => {
                           const copy = [...items];
                           if (copy[idx]) {
@@ -456,7 +493,10 @@ export default function GiftcodePage() {
                             setItems(copy);
                           }
                         }}
-                        className="flex-[2] font-mono text-xs"
+                        className={cn(
+                          "flex-[2] font-mono text-xs",
+                          unknownItems.includes(it) && "border-rose-500",
+                        )}
                       />
                       <Input
                         type="number"
@@ -486,9 +526,28 @@ export default function GiftcodePage() {
                       </Button>
                     </div>
                   ))}
+                  <datalist id="giftcode-item-defs">
+                    {itemDefs.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </datalist>
+                  {unknownItems.length > 0 && (
+                    <p role="alert" className="text-xs text-rose-500">
+                      Không có vật phẩm:{" "}
+                      {unknownItems.map((i) => i.name).join(", ")}. Chọn từ
+                      danh sách gợi ý.
+                    </p>
+                  )}
                 </div>
 
-                <Button type="submit" size="lg" className="w-full font-semibold">
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={unknownItems.length > 0}
+                  className="w-full font-semibold"
+                >
                   <Plus className="h-4 w-4" />
                   Tạo mã Giftcode
                 </Button>

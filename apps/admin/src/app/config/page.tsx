@@ -25,7 +25,7 @@ import {
   type DomainGroupId,
 } from "../../constants/config-meta";
 import { adminApi } from "../../lib/admin-api";
-import { useAdminStore } from "../../lib/admin-store";
+import { useAdminStore, useCan } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
 import {
   Button,
@@ -59,7 +59,6 @@ function ConfigManagementContent() {
   const searchParams = useSearchParams();
   const {
     activeDomain,
-    user,
     domainVersions,
     cropsConfig,
     livestockMap,
@@ -68,12 +67,16 @@ function ConfigManagementContent() {
     careConfig,
     homeConfig,
     rawConfig,
+    configLoaded,
+    configError,
+    loadAll,
     setActiveDomain,
     publishDomainConfig,
     rollbackDomainConfig,
     validateDomainConfig,
   } = useAdminStore();
 
+  const canPublish = useCan("config.publish");
   const [groupFilter, setGroupFilter] = useState<"all" | DomainGroupId>("all");
   const [domainSearch, setDomainSearch] = useState("");
   const [versions, setVersions] = useState<
@@ -123,7 +126,9 @@ function ConfigManagementContent() {
   }, [activeDomain, domainVersions]);
 
   const activeDomainMeta = CONFIG_DOMAIN_MAP[activeDomain];
-  const validationSuccess = changes !== null && !validationError;
+  // 0 thay đổi thì publish chỉ tạo version trùng nội dung → khoá luôn
+  const validationSuccess =
+    changes !== null && changes.length > 0 && !validationError;
   const currentVersion = domainVersions[activeDomain] || 1;
   const draftVersion = `v${currentVersion + 1}-draft`;
   const isSpecializedDomain = SPECIALIZED_DOMAINS.has(activeDomain);
@@ -185,6 +190,31 @@ function ConfigManagementContent() {
     setTotpCode("");
   };
 
+  // Chưa có bản Published thật thì không hiện form: tránh sửa/publish trên dữ liệu rỗng
+  if (!configLoaded) {
+    return (
+      <AdminShell>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+            {configError ? (
+              <>
+                <p role="alert" className="text-sm text-rose-500">
+                  Không tải được cấu hình: {configError}
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => loadAll()}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Thử lại
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Đang tải cấu hình đang chạy…</p>
+            )}
+          </CardContent>
+        </Card>
+      </AdminShell>
+    );
+  }
+
   const defaultAnimal = Object.values(livestockMap)[0]!;
   const animal = (livestockMap[selectedAnimal] ||
     livestockMap.COW ||
@@ -203,13 +233,13 @@ function ConfigManagementContent() {
     <AdminShell>
       <div className="space-y-6">
         <PageHeader
-          title="Quản lý Cấu hình Game"
+          title="Sửa cấu hình game"
           description="27 phân hệ cấu hình độc lập theo ADR-026. Chỉnh trực quan trên biểu mẫu → Kiểm tra Zod Schema → Publish."
         />
 
         <ConfigEditorial
           publication={publication}
-          canPublish={user?.role === "Owner"}
+          canPublish={canPublish}
         />
 
         {/* Bộ lọc nhóm & Lưới chọn 27 Domain */}
@@ -488,7 +518,12 @@ function ConfigManagementContent() {
               </Card>
             )}
 
-            {/* Publish Form */}
+            {/* Publish Form: chỉ vai trò có config.publish mới thấy */}
+            {!canPublish ? (
+              <p className="text-xs text-muted-foreground">
+                Vai trò của bạn chỉ xem và Validate; Publish cần quyền Owner.
+              </p>
+            ) : (
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm">
@@ -536,7 +571,9 @@ function ConfigManagementContent() {
                     title={
                       validationSuccess
                         ? undefined
-                        : "Validate bản nháp trước khi publish"
+                        : changes?.length === 0
+                          ? "Không có thay đổi để publish"
+                          : "Validate bản nháp trước khi publish"
                     }
                     className="w-full font-semibold"
                   >
@@ -546,6 +583,7 @@ function ConfigManagementContent() {
                 </form>
               </CardContent>
             </Card>
+            )}
           </aside>
         </div>
       </div>

@@ -76,8 +76,8 @@ export class AdminController {
 
   @Get("players")
   @AdminAction("players.read")
-  public async players(@Query("q") q = "") {
-    return this.admin.searchPlayers(q);
+  public async players(@Query("q") q = "", @Query("skip") skip = "0") {
+    return this.admin.searchPlayers(q, Number(skip) || 0);
   }
 
   @Get("players/:id")
@@ -190,6 +190,13 @@ export class AdminController {
   @AdminAction("giftcodes.manage")
   public async giftcodeRedemptions() {
     return this.admin.recentRedemptions();
+  }
+
+  // Danh sách vật phẩm cho ô chọn quà khi tạo giftcode (server chỉ nhận mã có trong item_definitions)
+  @Get("items")
+  @AdminAction("giftcodes.manage")
+  public async items(): Promise<unknown> {
+    return this.admin.listItemDefinitions();
   }
 
   @Get("giftcodes")
