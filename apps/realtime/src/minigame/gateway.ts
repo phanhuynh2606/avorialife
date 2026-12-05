@@ -18,7 +18,7 @@ type Ack = (reply: Reply) => void;
 
 interface MinigameSocket {
   connected: boolean;
-  handshake: { address: string };
+  handshake: { address: string; headers?: Record<string, string | string[] | undefined> };
   data: {
     playerId: string;
     username: string;
@@ -46,7 +46,8 @@ export function registerMinigameHandlers(
   const player: HubPlayer = {
     playerId,
     name: username,
-    ip: socket.handshake.address,
+    // Sau Cloudflare → Traefik, handshake.address là IP Traefik (mọi người trùng nhau): lấy IP thật Cloudflare gửi kèm
+    ip: [socket.handshake.headers?.["cf-connecting-ip"]].flat()[0] || socket.handshake.address,
     // Config có thể cần đọc DB; kiểm tra vị trí hiện tại khi Hub xử lý xong bước đó.
     get pos() {
       return socket.connected && socket.data.zoneId

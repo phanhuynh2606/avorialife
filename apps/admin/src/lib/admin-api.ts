@@ -1,4 +1,5 @@
 // Gọi Admin API thật (task 42) và đổi dữ liệu server sang kiểu giao diện đang dùng
+import { useEffect, useState } from "react";
 import {
   ADMIN_ANALYTICS_OVERVIEW,
   type AdminAnalyticsOverview,
@@ -56,6 +57,18 @@ export async function adminApi<T>(
   }
   // API bọc mọi response thành { success, serverTime, data }
   return (data as { data: T }).data;
+}
+
+let totpRequired: Promise<boolean> | null = null;
+/** Server có bắt nhập TOTP không; lỗi mạng thì coi như có để không giấu ô nhập. */
+export function useTotpRequired(): boolean {
+  const [required, setRequired] = useState(true);
+  useEffect(() => {
+    void (totpRequired ??= adminApi<{ totpRequired: boolean }>("auth/config")
+      .then((r) => r.totpRequired)
+      .catch(() => true)).then(setRequired);
+  }, []);
+  return required;
 }
 
 export const getAdminAnalytics = (days: number) =>

@@ -24,7 +24,7 @@ import {
   formatPathLabel,
   type DomainGroupId,
 } from "../../constants/config-meta";
-import { adminApi } from "../../lib/admin-api";
+import { adminApi, useTotpRequired } from "../../lib/admin-api";
 import { useAdminStore, useCan } from "../../lib/admin-store";
 import { ConfigDomain } from "../../lib/admin-mock-data";
 import {
@@ -93,6 +93,7 @@ function ConfigManagementContent() {
   );
   const [publishing, setPublishing] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const totpRequired = useTotpRequired();
   const [isValidating, setIsValidating] = useState(false);
   // null = chưa kiểm bản nháp hiện tại; publish chỉ mở sau khi server validate xong
   const [changes, setChanges] = useState<
@@ -549,6 +550,7 @@ function ConfigManagementContent() {
                     />
                   </div>
 
+                  {totpRequired && (
                   <div className="space-y-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3">
                     <Label className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
                       <Shield className="h-3.5 w-3.5" />
@@ -567,6 +569,7 @@ function ConfigManagementContent() {
                       className="h-9 border-rose-500/40 text-center font-mono tracking-[0.25em] tabular-nums"
                     />
                   </div>
+                  )}
 
                   <Button
                     type="submit"

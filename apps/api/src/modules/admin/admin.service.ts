@@ -755,7 +755,7 @@ export class AdminService {
     admin: AdminPayload,
     domain: string,
     payload: unknown,
-    totp: string,
+    totp: string | undefined,
     reason: string,
   ) {
     const d = this.domain(domain);

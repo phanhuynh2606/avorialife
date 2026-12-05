@@ -18,6 +18,9 @@ import { hashPassword, totpStep, verifyPassword } from "./admin-crypto";
 import { AdminPayload, adminJwtSecret } from "./admin-rbac";
 import { writeAudit } from "./audit";
 
+/** Tắt tạm MFA bằng env trên Dokploy (không có nút trong Admin: chiếm được tài khoản cũng không tự tắt được). */
+export const adminTotpRequired = () => process.env.ADMIN_TOTP_REQUIRED !== "false";
+
 /**
  * Kiểm mã TOTP và đánh dấu bước 30 giây đã dùng: cùng 1 mã không dùng được 2 lần (chống nhìn trộm mã).
  * Không có Redis (test) thì chỉ kiểm đúng sai.
@@ -26,8 +29,10 @@ export async function consumeTotp(
   redis: RedisTokenService | undefined,
   adminId: string,
   secret: string,
-  code: string,
+  code: string | undefined,
 ): Promise<boolean> {
+  if (!adminTotpRequired()) return true;
+  if (!code) return false;
   const step = totpStep(secret, code);
   if (step === null) return false;
   return redis
@@ -48,7 +53,7 @@ export class AdminAuthService {
 
   // Đăng nhập = mật khẩu + TOTP bắt buộc; sai bất kỳ phần nào trả cùng 1 thông báo
   // Khóa theo cặp email + IP: người ngoài nhập sai cố ý không khóa được Admin thật ở máy khác
-  public async login(email: string, password: string, code: string, ip = "") {
+  public async login(email: string, password: string, code: string | undefined, ip = "") {
     const mail = email.toLowerCase();
     // Tăng đếm trước rồi so (không race khi gửi song song); thành công thì xóa đếm theo IP
     const failKey = `admin:login:fail:${mail}:${ip}`;

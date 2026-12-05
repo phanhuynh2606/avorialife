@@ -192,7 +192,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const res = await adminApi<{
         accessToken: string;
         admin: { id: string; email: string; role: string };
-      }>("auth/login", { body: { email, password: pw, totp: otp } });
+      }>("auth/login", { body: { email, password: pw, totp: otp || undefined } });
       adminToken.set(res.accessToken);
       set({
         isAuthenticated: true,
@@ -499,7 +499,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const res = AdminPublishResponseSchema.parse(await adminApi(
         `config/${domain}/publish`,
         {
-          body: { payload, totp: totpCode, reason },
+          body: { payload, totp: totpCode || undefined, reason },
         },
       ));
       await get().loadAll();

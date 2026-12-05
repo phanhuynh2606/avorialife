@@ -11,8 +11,8 @@ import {
   HttpStatus,
   UseGuards,
   UnauthorizedException,
-  Ip,
 } from "@nestjs/common";
+import { ClientIp } from "../../common/client-ip";
 import type { CookieOptions, Request, Response } from "express";
 import {
   RegisterRequest,
@@ -70,7 +70,7 @@ export class AuthController {
   public async login(
     @Body() body: LoginRequest,
     @Res({ passthrough: true }) res: Response,
-    @Ip() ip: string,
+    @ClientIp() ip: string,
   ) {
     return withCookie(res, await this.authService.login(body, ip));
   }
@@ -83,7 +83,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(ChangePasswordRequestSchema))
     body: ChangePasswordRequest,
     @Res({ passthrough: true }) res: Response,
-    @Ip() ip: string,
+    @ClientIp() ip: string,
   ) {
     return withCookie(res, await this.authService.changePassword(user, body, ip));
   }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   base32Encode,
+  generateTotpSecret,
   hashPassword,
   totp,
   verifyPassword,
@@ -26,5 +27,20 @@ describe("Admin crypto", () => {
     expect(h.startsWith("argon2id$")).toBe(true);
     expect(await verifyPassword("mat-khau-dai", h)).toBe(true);
     expect(await verifyPassword("sai", h)).toBe(false);
+  });
+});
+
+describe("ADMIN_TOTP_REQUIRED", () => {
+  it("mặc định bắt mã; đặt false thì bỏ qua kiểm mã", async () => {
+    const { consumeTotp } = await import("../src/modules/admin/admin-auth.service");
+    const secret = generateTotpSecret();
+    expect(await consumeTotp(undefined, "a", secret, undefined)).toBe(false);
+    expect(await consumeTotp(undefined, "a", secret, totp(secret))).toBe(true);
+    process.env.ADMIN_TOTP_REQUIRED = "false";
+    try {
+      expect(await consumeTotp(undefined, "a", secret, undefined)).toBe(true);
+    } finally {
+      delete process.env.ADMIN_TOTP_REQUIRED;
+    }
   });
 });

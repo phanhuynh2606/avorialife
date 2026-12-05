@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Header,
-  Ip,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
@@ -12,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { ClientIp } from "../../common/client-ip";
 import {
   AdminAdjustRequest,
   AdminAdjustRequestSchema,
@@ -34,7 +34,7 @@ import {
 } from "@avoria/contracts";
 import { z } from "zod";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
-import { AdminAuthService } from "./admin-auth.service";
+import { AdminAuthService, adminTotpRequired } from "./admin-auth.service";
 import { AdminService } from "./admin.service";
 import { AdminAction, AdminGuard, AdminPayload } from "./admin-rbac";
 import { CurrentAdmin } from "./audit";
@@ -50,9 +50,15 @@ export class AdminAuthController {
   public async login(
     @Body(new ZodValidationPipe(AdminLoginRequestSchema))
     body: AdminLoginRequest,
-    @Ip() ip: string,
+    @ClientIp() ip: string,
   ) {
     return this.auth.login(body.email, body.password, body.totp, ip);
+  }
+
+  // Công khai: trang đăng nhập cần biết có hiện ô mã TOTP không
+  @Get("config")
+  public config() {
+    return { totpRequired: adminTotpRequired() };
   }
 }
 

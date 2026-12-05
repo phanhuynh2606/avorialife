@@ -21,6 +21,7 @@ import { useAdminStore } from "../../lib/admin-store";
 import { useAdminTheme } from "../../hooks/use-theme";
 import { Alert, AlertDescription, Button, Input, Label } from "../../components/ui";
 import { cn } from "../../lib/utils";
+import { useTotpRequired } from "../../lib/admin-api";
 
 const SECURITY_PILLARS = [
   {
@@ -50,6 +51,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
+  const totpRequired = useTotpRequired();
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -63,7 +65,7 @@ export default function LoginPage() {
     if (submitting) return;
     setErrorMsg("");
 
-    if (!otp || otp.length !== 6) {
+    if (totpRequired && otp.length !== 6) {
       setErrorMsg("Vui lòng nhập đủ 6 chữ số mã xác thực MFA.");
       return;
     }
@@ -285,6 +287,7 @@ export default function LoginPage() {
             </div>
 
             {/* Mã xác thực 2 lớp */}
+            {totpRequired && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="otp-input" className="text-xs font-medium">
@@ -319,6 +322,7 @@ export default function LoginPage() {
                 Lấy mã 6 chữ số từ Google Authenticator hoặc 1Password.
               </p>
             </div>
+            )}
 
             {/* Submit button */}
             <Button

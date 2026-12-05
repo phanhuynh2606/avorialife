@@ -5,7 +5,8 @@ import { PlayerIdSchema } from "./ids";
 export const AdminLoginRequestSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
-  totp: z.string().regex(/^\d{6}$/),
+  // Bỏ trống được khi server tắt TOTP (ADMIN_TOTP_REQUIRED=false)
+  totp: z.string().regex(/^\d{6}$/).optional(),
 });
 export type AdminLoginRequest = z.infer<typeof AdminLoginRequestSchema>;
 
@@ -164,7 +165,7 @@ export type AdminBannedWordItem = z.infer<typeof AdminBannedWordItemSchema>;
 // Publish/rollback cần nhập lại TOTP (MFA cho thao tác production) + lý do
 export const AdminPublishRequestSchema = z.object({
   payload: z.unknown(),
-  totp: z.string().regex(/^\d{6}$/),
+  totp: z.string().regex(/^\d{6}$/).optional(),
   reason,
 });
 export type AdminPublishRequest = z.infer<typeof AdminPublishRequestSchema>;

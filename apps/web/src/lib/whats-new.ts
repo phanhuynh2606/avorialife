@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Cung Giải Trí: hai người chơi khác mạng ngồi chung bàn cược Xu không còn bị chặn nhầm là \"cùng mạng\".",
       "Bếp củi cạnh nhà mở từ cấp 2, nhà cấp 1 có 1 lò, nâng nhà cấp 3 có thêm lò thứ 2. Có 9 món cho người mới, mỗi món mở cùng cấp với hạt giống nguyên liệu: Bánh Mì Nướng, Cà Rốt Luộc, Bắp Ngô Nướng, Canh Cà Chua, Sinh Tố Dâu, Khoai Tây Chiên, Trứng Chiên Cà Rốt, Nước Ép Dưa Hấu, Kẹo Lạc.",
       "Mấy cấp đầu có thêm việc để làm: làm thêm ngoài phố từ cấp 3, câu cá thường từ cấp 4, Shipper đạp xe từ cấp 5. Khi chưa tới bước truyện tiếp theo, thẻ nhiệm vụ gợi ý việc nên làm.",
       "Phí đăng ký Shipper giảm còn 100 Xu. Cốt truyện cấp 3 có thêm một ca làm thêm, cốt truyện cấp 6 có thêm một chuyến giao Shipper.",
