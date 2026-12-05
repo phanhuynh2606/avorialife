@@ -3,6 +3,7 @@ import {
   WORLD_CONFIG as LEGACY_WORLD_CONFIG,
   type Point,
   type PoiDef,
+  type VehicleCode,
   type ZoneId,
 } from "./world";
 import { HANOI_MAP } from "./hanoi-map";
@@ -26,8 +27,6 @@ import {
 import { HANOI_WALK_BOUNDS } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
-import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
-import { vehicleSpeed, type VehicleCode } from "./world";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 import { FISHING_CONFIG } from "./fishing";
 import { HANOI_POI_DOORS, inConvenienceStore, inPoiDoorArea } from "./hanoi-poi-doors";
@@ -78,15 +77,6 @@ export function zoneAt(p: Point): ZoneId | null {
   )
     return null;
   return p.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen";
-}
-/** Đang trong phố đi bộ giờ mở (toạ độ thế giới): xe chỉ được dắt bộ. */
-export const pushingInWalkingStreet = (world: Point, now = new Date()) =>
-  walkingStreetOpen(now) && inWalkingStreetZone(fromHanoiWorld(world));
-
-/** Tốc độ trần khi ngồi xe tại vị trí này: hết xăng hoặc vào phố đi bộ cuối tuần thì dắt bộ. */
-export function rideSpeedAt(kind: VehicleCode, fuelM: number, world: Point, now = new Date()) {
-  const v = vehicleSpeed(kind, fuelM);
-  return pushingInWalkingStreet(world, now) ? Math.min(v, LEGACY_WORLD_CONFIG.walkSpeed) : v;
 }
 
 export const isWalkable = (p: Point) =>

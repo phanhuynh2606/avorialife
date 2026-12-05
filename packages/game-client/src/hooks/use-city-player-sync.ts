@@ -136,7 +136,7 @@ export function useCityPlayerSync(
     [bridge, city, pos, yaw, rideV, target, setRiding, correctionOffset],
   );
 
-  function sendPosition(heading: number, riding: boolean, pushing: boolean, vaultPhase?: "start" | "land") {
+  function sendPosition(heading: number, riding: boolean, vaultPhase?: "start" | "land") {
     if (!city || !bridge) return;
     const at = performance.now();
     const prev = sent.current;
@@ -168,7 +168,6 @@ export function useCityPlayerSync(
       heading,
       riding,
       speed,
-      pushing,
       vehicleYaw,
       ...(vaultPhase === "land" ? { vault: true } : {}),
     });

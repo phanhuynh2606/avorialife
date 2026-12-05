@@ -211,8 +211,6 @@ export type GameEvent =
       vault?: true;
       /** m/s thật của xe đang lái (bảng đồng hồ HUD) */
       speed?: number;
-      /** đang dắt xe qua phố đi bộ cuối tuần */
-      pushing?: boolean;
     }
   // Bấm NPC/POI ngoài phố (hoặc đứng trong vùng POI bấm E); game: bàn trong Cung Giải Trí chọn sẵn trò
   /** Bấm vào người chơi khác ngoài phố: HUD mở thẻ người chơi (kết bạn, thăm vườn, chặn). */

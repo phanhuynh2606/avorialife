@@ -39,7 +39,7 @@ from shapely.strtree import STRtree
 SIDEWALK = 2.5  # m mỗi bên, khớp SIDEWALK_WIDTH trong game-config
 ROAD_W = {"primary": 12, "secondary": 10, "tertiary": 8, "trunk": 12, "minor": 5, "service": 3, "ngo": 3, "ngach": 2}
 
-# Lô riêng (sân cổng về vườn, cây xăng, trạm sạc): neo gần vị trí mong muốn, mặt tiền quay ra phố, ngoài phố đi bộ.
+# Lô riêng (sân cổng về vườn, cây xăng, trạm sạc): neo gần vị trí mong muốn, mặt tiền quay ra phố.
 # w = bề ngang mặt tiền, d = chiều sâu vào trong (m)
 LOT_REQUESTS = [
     {"id": "gate:hang-trong", "anchor": (-77, 88), "w": 15.6, "d": 11.6},
@@ -133,13 +133,6 @@ def trim_post_office_neighbor(h, collision):
         result["holes"] = [outline(ring) for ring in remainder.interiors]
     return result
 
-# Khớp WALKING_STREET_NAMES / streetRadius / lakeRadius trong game-config
-WALKING_STREET_NAMES = {
-    "Phố Đinh Tiên Hoàng", "Phố Lê Thái Tổ", "Phố Hàng Khay", "Phố Tràng Tiền", "Phố Đinh Lễ", "Phố Lê Thạch",
-    "Phố Lê Lai", "Phố Trần Nguyên Hãn", "Phố Hàng Dầu", "Phố Lò Sũ", "Phố Hồ Hoàn Kiếm", "Phố Cầu Gỗ",
-    "Phố Báo Khánh", "Phố Hàng Bài",
-}
-
 # Kiểu mặt tiền (index vào profiles của game-client/hanoi-houses.ts)
 STUCCO_YELLOW, SHOPHOUSE, BRICK, STUCCO_GREEN, SHOPHOUSE_WARM, MODERN = range(6)
 
@@ -202,7 +195,6 @@ def main(src, reserved_path, out):
     b = d["bounds"]
     inside = Polygon([(b["west"] + 4, b["north"] + 4), (b["east"] - 4, b["north"] + 4), (b["east"] - 4, b["south"] - 4), (b["west"] + 4, b["south"] - 4)])
 
-    zone_lines = unary_union([line(r) for r in streets if r.get("name") in WALKING_STREET_NAMES])
     big_osm = [poly(h) for h in d["buildings"] if poly(h).area >= 450 or lake.buffer(-1).contains(poly(h).centroid)]
 
     lots = [dict(l, entrance={"x": l["x"], "y": l["y"]}, street="") for l in FIXED_LANDMARKS]
@@ -242,8 +234,6 @@ def main(src, reserved_path, out):
                         if not inside.contains(g) or blocked.intersects(g.buffer(-0.05)):
                             continue
                         if any(b.intersects(g) for b in big_osm) or any(o.intersects(g.buffer(1)) for o in lot_polys):
-                            continue
-                        if zone_lines.distance(Point(cx, cy)) < 9 + hd or lake.distance(Point(cx, cy)) < 32 + hd:
                             continue
                         # trạm là điểm dịch vụ: cách mọi điểm dịch vụ khác (và trạm khác) ≥ 40 m như luật serviceLots
                         if not req["id"].startswith("gate:") and any(

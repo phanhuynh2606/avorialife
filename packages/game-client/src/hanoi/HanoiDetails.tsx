@@ -9,7 +9,7 @@ import { planDistrictTrees } from "./street-trees-plan";
 import { OSM_PARK_TREES } from "./osm-park-trees";
 import { HanoiFlags, HanoiFlagMapContext } from "./street-flags";
 import { planSidewalkLife, SidewalkLife } from "./sidewalk-life";
-import { memo, Suspense, useContext, useEffect, useMemo, useState } from "react";
+import { memo, Suspense, useContext, useMemo } from "react";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HanoiStreetLife } from "./HanoiStreetLife";
 
@@ -46,11 +46,8 @@ import {
   stationRamp,
   stationSolidParts,
   STATION_DRIVEWAY_WIDTH,
-  planWalkingStreetBarriers,
-  walkingStreetOpen,
   courtPoint,
   perimeterWalls,
-  roadWidth,
   serviceBuildingFrame,
   serviceLots,
   type HanoiGate,
@@ -680,7 +677,6 @@ export const HanoiDetails = memo(function HanoiDetails({
       <HanoiSigns night={night} hideNamHuongPlaque />
       <HanoiFlags night={night > 0.5} lowDetail={lampLights === 0 || map.compactOverview} />
       <SidewalkLife placements={sidewalk} showVignettes={lampLights !== 0} />
-      <WalkingStreetBarriers />
       <Suspense fallback={null}>
         <NearbyStreetTrees />
       </Suspense>
@@ -728,51 +724,5 @@ export const HanoiDetails = memo(function HanoiDetails({
         </group>
       ))}
     </>
-  );
-});
-
-/** Rào vàng–đen chắn các đường xe dẫn vào phố đi bộ; chỉ dựng khi phố đi bộ đang mở (tối T6 → hết CN). */
-const WalkingStreetBarriers = memo(function WalkingStreetBarriers() {
-  const [open, setOpen] = useState(() => walkingStreetOpen());
-  useEffect(() => {
-    const id = setInterval(() => setOpen(walkingStreetOpen()), 30_000);
-    return () => clearInterval(id);
-  }, []);
-  const geometry = useMemo(() => {
-    if (!open) return null;
-    const parts: THREE.BufferGeometry[] = [];
-    const m = new THREE.Matrix4();
-    const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string) => {
-      const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).applyMatrix4(m).toNonIndexed();
-      const c = new THREE.Color(color);
-      const col = new Float32Array(g.getAttribute("position").count * 3);
-      for (let i = 0; i < col.length; i += 3) c.toArray(col, i);
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      g.deleteAttribute("uv");
-      parts.push(g);
-    };
-    for (const b of planWalkingStreetBarriers(roadWidth)) {
-      m.makeRotationY(b.yaw).setPosition(b.x, HANOI_SURFACE.road, b.y);
-      const span = b.w + 0.6;
-      const n = Math.max(4, Math.round(span / 0.6));
-      for (let i = 0; i < n; i++)
-        box(-span / 2 + (i + 0.5) * (span / n), 0.85, 0, span / n - 0.01, 0.26, 0.07, i % 2 ? "#252629" : "#e6b82e");
-      for (const px of [-span / 2 + 0.2, span / 2 - 0.2]) {
-        box(px, 0.5, 0, 0.09, 1.0, 0.09, "#4a4e54");
-        box(px, 0.05, 0, 0.5, 0.1, 0.5, "#3a3d42");
-      }
-      // biển tròn đỏ viền trắng giữa rào
-      box(0, 1.45, 0, 0.7, 0.7, 0.05, "#c8342b");
-      box(0, 1.45, 0.03, 0.5, 0.12, 0.02, "#f4f1ea");
-      box(0, 0.98, 0, 0.06, 0.5, 0.06, "#4a4e54");
-    }
-    return parts.length ? mergeGeometries(parts) : null;
-  }, [open]);
-  useDispose(geometry, (g) => g?.dispose());
-  if (!geometry) return null;
-  return (
-    <mesh geometry={geometry} castShadow>
-      <meshStandardMaterial vertexColors roughness={0.7} />
-    </mesh>
   );
 });

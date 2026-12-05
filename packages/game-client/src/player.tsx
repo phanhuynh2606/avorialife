@@ -23,7 +23,6 @@ import {
   selectFootstepSound,
   shouldPlayVehicleBrake,
   WORLD_CONFIG,
-  pushingInWalkingStreet,
   RIDE_HANDLING,
   vehicleSpeed,
   interiorWalkable,
@@ -461,8 +460,6 @@ export function PlayerController({
   const [running, setRunning] = useState(false);
   // Lái xe: vận tốc có dấu (m/s, âm = lùi) và độ nghiêng thân xe (rad)
   const rideV = useRef(0);
-  const pushing = useRef(false);
-  const pushCheck = useRef(1);
   const rideView = useRef(0);
   const viewBlend = useRef(0);
   const firstPersonRef = useRef(false);
@@ -590,7 +587,7 @@ export function PlayerController({
         ? findCityVault(from, forward)
         : findFarmVault(from, forward, rects, fences);
       foot.start(pos, vault);
-      if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, false, "start");
+      if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, "start");
       inAir = true;
     }
     foot.requested.current = false;
@@ -605,17 +602,10 @@ export function PlayerController({
         if (VEHICLES[activeCode]?.energy === "petrol") playSound("veh_start");
       }
     }
-    // kiểm vùng phố đi bộ 4 lần/giây (quét đoạn phố + mép hồ), không phải mỗi frame
-    if ((pushCheck.current += dt) > 0.25) {
-      pushCheck.current = 0;
-      pushing.current = city && !indoor && pushingInWalkingStreet({ x: pos.x, y: pos.z });
-    }
     const onRaised = city && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
     const citySpeed = ridingRef.current
       ? Math.min(
-          pushing.current
-            ? Math.min(WORLD_CONFIG.walkSpeed, vehicleSpeed(activeCode, fuelM))
-            : vehicleSpeed(activeCode, fuelM),
+          vehicleSpeed(activeCode, fuelM),
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
       : run.current
@@ -763,7 +753,7 @@ export function PlayerController({
     footstepMoving.current = go && canJump && !inAir && (pos.x !== px || pos.z !== pz);
     foot.updatePace(go && canJump, run.current);
     // Khi ngồi, server giữ vị trí đứng trước bàn.
-    if (!sitting && !inAir) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current, ridingRef.current && pushing.current);
+    if (!sitting && !inAir) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
     renderPosition.copy(pos);
     const vaultLift = inAir ? foot.pose(renderPosition) : 0;
     if (!ridingRef.current) correctionOffset.set(0, 0, 0);
@@ -825,7 +815,7 @@ export function PlayerController({
         const plan = findFarmVault({ x: pos.x, y: pos.z }, { x: x - pos.x, y: z - pos.z }, rects, fences);
         return !!plan && Math.hypot(x - plan.landing.x, z - plan.landing.y) < 0.02;
       };
-      if (foot.finish(pos, clear)) sendPosition(controls?.azimuthAngle ?? 0, false, false, "land");
+      if (foot.finish(pos, clear)) sendPosition(controls?.azimuthAngle ?? 0, false, "land");
     } else setOneShot(null);
   };
   const playFootstep = () => {

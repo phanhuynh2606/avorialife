@@ -12,7 +12,7 @@ export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
 import { lakeBoardwalkHeight, lakeDockFront, LAKE_BOARDWALK_DOCKS, LAKE_BOARDWALK_RAILS, LAKE_BOARDWALK_TOP, routeLakeBoardwalk } from "./hanoi-lake-boardwalk";
 
-/** Lô riêng sinh bởi scripts/hanoi-frontage.py (luôn sát vỉa hè, ngoài phố đi bộ, không đè nhà/đường). */
+/** Lô riêng sinh bởi scripts/hanoi-frontage.py (luôn sát vỉa hè, không đè nhà/đường). */
 export function hanoiLot(id: string) {
   const lot = HANOI_MAP.lots?.find((l) => l.id === id);
   if (!lot) throw new Error(`Missing Hanoi lot: ${id}`);
@@ -366,7 +366,7 @@ export const DAC_NGUYET_LAU = {
   ),
 } as const;
 
-// Lô dịch vụ theo chất từng khu của bản đồ v2: dùng hằng ngày ở phía Tây gần cổng (ngoài phố đi bộ),
+// Lô dịch vụ theo chất từng khu của bản đồ v2: dùng hằng ngày ở phía Tây gần cổng,
 // Chợ Trời ở Hàng Đào, Tiệm may ở Hàng Gai (phố tơ lụa), Cửa hàng xe + cây xăng/trạm sạc nằm ngoài vùng cấm xe cuối tuần.
 // Các điểm đứng ngoài lòng đường, cách nhau ≥ 40 m và đi bộ tới được từ Cổng Hàng Trống.
 const lotCenter = (id: string) => {

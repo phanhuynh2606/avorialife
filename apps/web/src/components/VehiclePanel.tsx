@@ -281,17 +281,16 @@ export function VehicleGauge({
   onNearestStation?: (position: { x: number; y: number }, energy: "petrol" | "electric") => void;
 }) {
   const [callerOpen, setCallerOpen] = useState(false);
-  const [{ kmh, pushing, riding }, setRide] = useState({ kmh: 0, pushing: false, riding: false });
+  const [{ kmh, riding }, setRide] = useState({ kmh: 0, riding: false });
   const position = useRef({ x: 0, y: 0 });
   useEffect(() => bridge.onEvent((event) => {
     if (event.type !== "cityMove") return;
     position.current = { x: event.x, y: event.y };
     const riding = !!event.riding;
-    const pushing = !!event.pushing;
     const kmh = riding ? Math.round((event.speed ?? 0) * 3.6) : 0;
-    setRide((prev) => prev.kmh === kmh && prev.pushing === pushing && prev.riding === riding
+    setRide((prev) => prev.kmh === kmh && prev.riding === riding
       ? prev
-      : { kmh, pushing, riding });
+      : { kmh, riding });
   }), [bridge]);
   const active = state.vehicles.find((v) => v.kind === state.active);
   const charging = useChargeLeft(active?.chargeUntil);
@@ -394,7 +393,6 @@ export function VehicleGauge({
             )}
           </div>
 
-          {pushing && <div className="vhud-warn">🚶 Phố đi bộ cuối tuần — dắt xe</div>}
 
           {def && def.energy !== "none" && (
             <div className="vhud-energy" title={`${km(active!.fuelM)} km`}>

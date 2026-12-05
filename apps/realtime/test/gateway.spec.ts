@@ -117,6 +117,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
+        if (id === "jeep-by-lake") return { kind: "jeep", fuelM: 8 };
         return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
       burn: async () => undefined,
@@ -220,6 +221,29 @@ describe("Zone Gateway (task 21)", () => {
     move(driver, from.x, from.y, true, 0);
     expect(await rejectedTurn).toMatchObject({ reason: "turn" });
     driver.close();
+  });
+
+  it("cho Jeep chạy và trừ xăng trên Đinh Tiên Hoàng vào Chủ nhật", async () => {
+    const from = toHanoiWorld({ x: 284.4, y: 2 });
+    const target = toHanoiWorld({ x: 285.4, y: -6 });
+    const id = "jeep-by-lake";
+    saved.set(id, { ...from, zoneId: zoneAt(from)! });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T08:00:00Z"));
+    const driver = client({ token: token(id) });
+    try {
+      await join(driver);
+      vi.setSystemTime(Date.now() + 1000);
+      const result = Promise.race([
+        once(driver, RealtimeEvents.VEHICLE_FUEL).then((fuel) => ({ fuel })),
+        once(driver, RealtimeEvents.MOVEMENT_CORRECTION).then((correction) => ({ correction })),
+      ]);
+      move(driver, target.x, target.y, true);
+      expect(await result).toMatchObject({ fuel: { kind: "jeep", fuelM: 0 } });
+    } finally {
+      driver.close();
+      vi.useRealTimers();
+    }
   });
 
   it("từ chối kết nối không có token hoặc token sai", async () => {

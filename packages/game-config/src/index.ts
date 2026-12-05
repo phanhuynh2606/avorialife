@@ -754,8 +754,6 @@ export {
   toHanoiWorld,
   fromHanoiWorld,
   hanoiWorldHeight,
-  pushingInWalkingStreet,
-  rideSpeedAt,
 } from "./hanoi-world";
 
 export { POIS as LEGACY_CITY_POIS } from "./world";
@@ -763,4 +761,3 @@ export { POI_SERVICE, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
 export { indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";
-export * from "./hanoi-walking-street";

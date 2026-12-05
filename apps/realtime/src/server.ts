@@ -47,8 +47,6 @@ import {
   sweepHanoiVehicle,
   vehicleYawDelta,
   isWalkable,
-  pushingInWalkingStreet,
-  rideSpeedAt,
   vehicleSpeed,
   zoneAt,
   type VehicleCode,
@@ -716,9 +714,7 @@ export function createRealtimeServer(
       const pet = inside ? null : d.walkingPet;
       const walkBonus = pet?.fedUntil && pet.fedUntil.getTime() > now ? pet.walkSpeedBonus : 0;
       const footSpeed = Math.max(WORLD_CONFIG.runSpeed, WORLD_CONFIG.walkSpeed * (1 + walkBonus));
-      const speed = riding
-        ? examId ? vehicleSpeed(d.vehicle!, d.fuelM) : rideSpeedAt(d.vehicle!, d.fuelM, d.pos)
-        : footSpeed;
+      const speed = riding ? vehicleSpeed(d.vehicle!, d.fuelM) : footSpeed;
       const speedOk =
         distance === 0 ||
         (elapsed > 0 &&
@@ -776,8 +772,7 @@ export function createRealtimeServer(
       }
       d.vehicleYaw = vehicleYaw;
       jobs?.onMove();
-      // dắt xe qua phố đi bộ thì không tốn xăng/điện
-      if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0 && (examId || !pushingInWalkingStreet(target))) {
+      if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0) {
         const used = Math.min(distance, d.fuelM);
         d.fuelM -= used;
         d.fuelUsed += used;
