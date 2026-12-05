@@ -13,6 +13,10 @@ import { countUnclaimedMail, type MailView } from "../components/MailPanel";
 
 const NO_BADGES = { gift: 0, quest: 0, friend: 0, order: 0, mail: 0 };
 
+export function phoneAppBadges({ quest, friend, order, mail }: typeof NO_BADGES) {
+  return { quest, friends: friend, orders: order, mail };
+}
+
 /**
  * Số chấm đỏ trên HUD + nhiệm vụ ngày (tân thủ/cốt truyện/việc phụ). API nào lỗi thì giữ số cũ của mục đó.
  * `fallbackItems`: túi đồ đã có khi API túi đồ lỗi, để vẫn đếm được đơn hàng giao được.

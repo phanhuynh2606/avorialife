@@ -8,16 +8,46 @@ import {
   distance,
   findCityRoute,
   routeLength,
-  type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { CityMap2D, POI_IMAGES, fitWidthZoom, formatKm, formatWalkBikeEta } from "./CityPoiNav";
-import { GiCar, GiCardboardBox, GiHouse, Icon } from "./icons";
+import {
+  CityMap2D,
+  POI_IMAGES,
+  fitWidthZoom,
+  formatKm,
+  formatWalkBikeEta,
+} from "./CityPoiNav";
+import { GiCar, GiCardboardBox, GiHouse, GiTiedScroll, Icon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { PhoneEventsCard } from "./PhoneEventsCard";
+import {
+  PhoneAppOverview,
+  type PhoneOverviewApp,
+} from "./play/PhoneAppOverview";
 
 export type PhoneApp =
-  "seeds" | "sell" | "orders" | "friends" | "mail" | "map" | "events" | "home" | "garage" | "shipper" | "guild";
+  | PhoneOverviewApp
+  | "seeds"
+  | "sell"
+  | "orders"
+  | "friends"
+  | "mail"
+  | "map"
+  | "events"
+  | "guild";
+
+const PHONE_SCREENS: Partial<Record<PhoneApp, PhoneOverviewApp | "map">> = {
+  map: "map",
+  shipper: "shipper",
+  market: "market",
+  home: "home",
+  quest: "quest",
+  garage: "garage",
+};
+
+export function phoneAppScreen(app: PhoneApp) {
+  return PHONE_SCREENS[app] ?? (app === "events" ? "events" : "panel");
+}
 
 type AppSpec = {
   id: PhoneApp;
@@ -61,7 +91,7 @@ const HOME_APPS: AppSpec[] = [
     id: "home",
     icon: () => <GiHouse />,
     tone: "ph-t-green",
-    label: "Nhà & Vườn",
+    label: "Vườn & Thú",
   },
   {
     id: "garage",
@@ -69,7 +99,24 @@ const HOME_APPS: AppSpec[] = [
     tone: "ph-t-blue",
     label: "Lán Xe",
   },
-  { id: "guild", icon: () => <Icon.guild />, tone: "ph-t-teal", label: "Hợp tác xã" },
+  {
+    id: "guild",
+    icon: () => <Icon.guild />,
+    tone: "ph-t-teal",
+    label: "Hợp tác xã",
+  },
+  {
+    id: "market",
+    icon: () => <Icon.market />,
+    tone: "ph-t-gold",
+    label: "Ví & Chợ",
+  },
+  {
+    id: "quest",
+    icon: () => <GiTiedScroll />,
+    tone: "ph-t-amber",
+    label: "Nhiệm vụ",
+  },
 ];
 
 const DOCK_APPS: AppSpec[] = [
@@ -101,45 +148,54 @@ function getVnClock() {
   };
 }
 
-/**
- * Điện thoại iPhone 18 Pro Max trong game:
- * - Khung thon tỉ lệ Pro Max, chặn bấm ra ngoài bị tắt (chỉ đóng bằng nút ✕, thanh Home bar hoặc Esc).
- * - Tích hợp trực tiếp App Bản Đồ ("Avoria Maps") ngay trong màn hình iPhone, có nút phóng to sang Bản đồ lớn.
- */
+interface PhonePosition {
+  x: number;
+  y: number;
+  heading?: number;
+  riding?: boolean;
+}
+
+interface PhonePanelProps {
+  onClose: () => void;
+  onOpenApp: (app: PhoneApp) => void;
+  badges: Partial<Record<PhoneApp, number>>;
+  bridge: GameBridge;
+  inCity: boolean;
+  level: number;
+  initialPos?: PhonePosition;
+  targetCode: string | null;
+  onTargetCodeChange: (code: string | null) => void;
+  onNotice: (msg: string) => void;
+  onEventsChanged?: () => void;
+  overview: Omit<
+    React.ComponentProps<typeof PhoneAppOverview>,
+    "app" | "nearestPois" | "onNavigate"
+  >;
+}
+
 export function PhonePanel({
   onClose,
   onOpenApp,
   badges,
   bridge,
-  inCity = false,
-  level = 1,
+  inCity,
+  level,
   initialPos = SPAWN_POINT,
-  targetCode = null,
+  targetCode,
   onTargetCodeChange,
   onNotice,
   onEventsChanged,
-}: {
-  onClose: () => void;
-  onOpenApp: (app: PhoneApp) => void;
-  badges?: Partial<Record<PhoneApp, number>>;
-  bridge?: GameBridge;
-  inCity?: boolean;
-  level?: number;
-  initialPos?: { x: number; y: number };
-  targetCode?: string | null;
-  onTargetCodeChange?: (code: string | null) => void;
-  onNotice?: (msg: string) => void;
-  onEventsChanged?: () => void;
-}) {
-  const [screen, setScreen] = useState<"home" | "map">("home");
+  overview,
+}: PhonePanelProps) {
+  const [screen, setScreen] = useState<PhoneOverviewApp | "map" | null>(null);
   const [page, setPage] = useState(0);
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
-  const [selectedCode, setSelectedCode] = useState("cong_xom_vuon");
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [pos, setPos] = useState({
     x: initialPos.x,
     y: initialPos.y,
-    heading: 0,
-    riding: false,
+    heading: initialPos.heading ?? 0,
+    riding: initialPos.riding ?? false,
   });
 
   const pagerRef = useRef<HTMLDivElement>(null);
@@ -152,11 +208,6 @@ export function PhonePanel({
   const clock = getVnClock();
 
   useEffect(() => {
-    setPos((p) => ({ ...p, x: initialPos.x, y: initialPos.y }));
-  }, [initialPos.x, initialPos.y]);
-
-  useEffect(() => {
-    if (!bridge) return;
     return bridge.onEvent((ev) => {
       if (ev.type === "cityMove") {
         setPos({ x: ev.x, y: ev.y, heading: ev.heading, riding: !!ev.riding });
@@ -173,22 +224,24 @@ export function PhonePanel({
 
   const openApp = (id: PhoneApp) => {
     if (dragRef.current?.moved) return;
-    if (id === "events") {
-      goPage(1);
-      return;
+    const destination = phoneAppScreen(id);
+    if (destination === "events") goPage(1);
+    else if (destination === "panel") onOpenApp(id);
+    else {
+      setPage(0);
+      setScreen(destination);
     }
-    if (id === "map") {
-      setScreen("map");
-      return;
-    }
-    onOpenApp(id);
   };
 
+  const nearbyList = useMemo(
+    () => [...POIS].sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
+    [pos],
+  );
   const target = targetCode
     ? (POIS.find((p) => p.code === targetCode) ?? null)
     : null;
   const selected =
-    POIS.find((p) => p.code === selectedCode) ?? target ?? POIS[0]!;
+    POIS.find((p) => p.code === selectedCode) ?? target ?? nearbyList[0]!;
 
   const posKeyX = Math.round(pos.x);
   const posKeyY = Math.round(pos.y);
@@ -204,24 +257,23 @@ export function PhonePanel({
     return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
   }, [screen, selected, posKeyX, posKeyY, driving]);
 
-  const nearbyList = useMemo(
-    () => [...POIS].sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
-    [pos],
-  );
-
   const selectedDist =
     previewRoute.length >= 2
       ? Math.round(routeLength(previewRoute))
       : Math.round(distance(pos, selected.at));
 
-  const routeFromPhone = (poi: PoiDef) => {
-    setSelectedCode(poi.code);
+  const navigate = (code: string | null) => {
     if (!inCity) {
-      onNotice?.("Bước qua cổng sắt ngoài ngõ để ra Phố và bật dẫn đường");
-      return;
+      onNotice("Ra ngoài phố để bật chỉ đường.");
+      return false;
     }
-    onTargetCodeChange?.(targetCode === poi.code ? null : poi.code);
+    onTargetCodeChange(code);
+    return true;
   };
+  const appTitle =
+    screen === "map"
+      ? "Avoria Maps"
+      : HOME_APPS.find((app) => app.id === screen)?.label;
 
   return (
     <div className="gpn-overlay">
@@ -229,7 +281,7 @@ export function PhonePanel({
         className="ph-frame"
         role="dialog"
         aria-modal="true"
-        aria-label="Điện thoại iPhone 18 Pro Max"
+        aria-label="Điện thoại"
       >
         <span className="ph-side-btn ph-vol-up" aria-hidden />
         <span className="ph-side-btn ph-vol-dn" aria-hidden />
@@ -245,7 +297,7 @@ export function PhonePanel({
         </button>
 
         <div className="ph-bezel">
-          <div className="ph-screen">
+          <div className={screen ? "ph-screen ph-screen-app" : "ph-screen"}>
             <div className="ph-top-bar num">
               <span className="ph-time">{clock.text}</span>
               <span className="ph-island" aria-hidden>
@@ -256,103 +308,128 @@ export function PhonePanel({
               </span>
             </div>
 
-            {screen === "map" ? (
-              <div className="ph-map-app">
+            {screen ? (
+              <div
+                className={screen === "map" ? "ph-map-app" : "ph-inline-app"}
+              >
                 <div className="ph-map-head">
                   <button
                     type="button"
                     className="ph-map-back"
-                    onClick={() => setScreen("home")}
+                    onClick={() => setScreen(null)}
                   >
                     ‹ Về
                   </button>
-                  <b>Avoria Maps</b>
+                  <b>{appTitle}</b>
                   <button
                     type="button"
                     className="ph-map-exp"
-                    onClick={() => onOpenApp("map")}
-                    title="Phóng to toàn màn hình"
-                    aria-label="Phóng to bản đồ"
+                    onClick={() => onOpenApp(screen)}
                   >
-                    ⤢
+                    ⤢ Phóng to
                   </button>
                 </div>
-
-                <div className="ph-map-view">
-                  <CityMap2D
-                    center={selected.at}
-                    zoom={mapMode === "near" ? 6 : fitWidthZoom(260 / 185)}
-                    aspect={260 / 185}
-                    pos={pos}
-                    target={target}
-                    selected={selected}
-                    route={route}
-                    previewRoute={previewRoute}
-                    level={level}
-                    interactive
-                    showPoiArt
-                    pinScale={2.6}
-                    streetScale={mapMode === "near" ? 3.2 : 0}
-                    onPickPoi={(p) => setSelectedCode(p.code)}
-                  />
-                  <button
-                    type="button"
-                    className="ph-map-mode"
-                    onClick={() =>
-                      setMapMode((m) => (m === "near" ? "all" : "near"))
-                    }
-                  >
-                    {mapMode === "near" ? "Quanh tôi" : "Toàn khu"}
-                  </button>
-                </div>
-
-                <div className="ph-map-card">
-                  {POI_IMAGES[selected.code] && (
-                    <img
-                      src={POI_IMAGES[selected.code]}
-                      alt=""
-                      className="ph-map-thumb"
-                      draggable={false}
-                    />
-                  )}
-                  <div className="ph-map-meta">
-                    <strong>{selected.name}</strong>
-                    <small className="num">
-                      {ZONES[selected.zoneId].name} · {formatKm(selectedDist)} (
-                      {formatWalkBikeEta(selectedDist, level)})
-                    </small>
-                  </div>
-                  <button
-                    type="button"
-                    className={`ph-map-go${target?.code === selected.code ? " stop" : ""}`}
-                    onClick={() => routeFromPhone(selected)}
-                  >
-                    {target?.code === selected.code ? "Dừng" : "Chỉ đường"}
-                  </button>
-                </div>
-
-                <div className="ph-map-list">
-                  {nearbyList.map((p) => {
-                    const img = POI_IMAGES[p.code];
-                    const d = Math.round(distance(pos, p.at));
-                    const active = selected.code === p.code;
-                    return (
+                {screen === "map" ? (
+                  <>
+                    <div className="ph-map-view">
+                      <CityMap2D
+                        center={
+                          mapMode === "near" && !selectedCode
+                            ? pos
+                            : selected.at
+                        }
+                        zoom={mapMode === "near" ? 6 : fitWidthZoom(260 / 185)}
+                        aspect={260 / 185}
+                        pos={pos}
+                        target={target}
+                        selected={selected}
+                        route={route}
+                        previewRoute={previewRoute}
+                        level={level}
+                        interactive
+                        showPoiArt
+                        pinScale={2.6}
+                        streetScale={mapMode === "near" ? 3.2 : 0}
+                        onPickPoi={(p) => setSelectedCode(p.code)}
+                      />
                       <button
-                        key={p.code}
                         type="button"
-                        className={`ph-map-row${active ? " active" : ""}`}
+                        className="ph-map-mode"
                         onClick={() => {
-                          setSelectedCode(p.code);
-                          setMapMode("near");
+                          if (mapMode === "all") setSelectedCode(null);
+                          setMapMode(mapMode === "near" ? "all" : "near");
                         }}
                       >
-                        {img && <img src={img} alt="" draggable={false} />}
-                        <span>{p.name}</span>
-                        <small className="num">{formatKm(d)}</small>
+                        {mapMode === "near" ? "Toàn khu" : "Quanh tôi"}
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+
+                    <div className="ph-map-card">
+                      {POI_IMAGES[selected.code] && (
+                        <img
+                          src={POI_IMAGES[selected.code]}
+                          alt=""
+                          className="ph-map-thumb"
+                          draggable={false}
+                        />
+                      )}
+                      <div className="ph-map-meta">
+                        <strong>{selected.name}</strong>
+                        <small className="num">
+                          {ZONES[selected.zoneId].name} ·{" "}
+                          {formatKm(selectedDist)} (
+                          {formatWalkBikeEta(selectedDist, level)})
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className={`ph-map-go${target?.code === selected.code ? " stop" : ""}`}
+                        onClick={() =>
+                          navigate(
+                            target?.code === selected.code
+                              ? null
+                              : selected.code,
+                          )
+                        }
+                      >
+                        {target?.code === selected.code ? "Dừng" : "Chỉ đường"}
+                      </button>
+                    </div>
+                    <div className="ph-map-list">
+                      {nearbyList.map((p) => {
+                        const img = POI_IMAGES[p.code];
+                        const d = Math.round(distance(pos, p.at));
+                        const active = selected.code === p.code;
+                        return (
+                          <button
+                            key={p.code}
+                            type="button"
+                            className={`ph-map-row${active ? " active" : ""}`}
+                            onClick={() => {
+                              setSelectedCode(p.code);
+                              setMapMode("near");
+                            }}
+                          >
+                            {img && <img src={img} alt="" draggable={false} />}
+                            <span>{p.name}</span>
+                            <small className="num">{formatKm(d)}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="ph-inline-body">
+                    <PhoneAppOverview
+                      {...overview}
+                      app={screen}
+                      nearestPois={nearbyList}
+                      onNavigate={(code) => {
+                        if (navigate(code)) onClose();
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -419,7 +496,7 @@ export function PhonePanel({
 
                     <div className="ph-grid">
                       {HOME_APPS.map((app) => {
-                        const badge = badges?.[app.id] ?? 0;
+                        const badge = badges[app.id] ?? 0;
                         return (
                           <button
                             key={app.id}
@@ -429,7 +506,14 @@ export function PhonePanel({
                           >
                             <span className={`ph-tile ${app.tone}`}>
                               {app.icon()}
-                              {badge > 0 && <b className="ph-badge">{badge}</b>}
+                              {badge > 0 && (
+                                <b
+                                  className="ph-badge"
+                                  aria-label={`${badge} mục cần xem`}
+                                >
+                                  {badge}
+                                </b>
+                              )}
                             </span>
                             <strong>{app.label}</strong>
                           </button>
@@ -497,7 +581,7 @@ export function PhonePanel({
 
                 <div className="ph-dock">
                   {DOCK_APPS.map((app) => {
-                    const badge = badges?.[app.id] ?? 0;
+                    const badge = badges[app.id] ?? 0;
                     return (
                       <button
                         key={app.id}
@@ -507,7 +591,14 @@ export function PhonePanel({
                       >
                         <span className={`ph-tile ${app.tone}`}>
                           {app.icon()}
-                          {badge > 0 && <b className="ph-badge">{badge}</b>}
+                          {badge > 0 && (
+                            <b
+                              className="ph-badge"
+                              aria-label={`${badge} mục cần xem`}
+                            >
+                              {badge}
+                            </b>
+                          )}
                         </span>
                         <strong>{app.label}</strong>
                       </button>
@@ -520,11 +611,9 @@ export function PhonePanel({
             <button
               type="button"
               className="ph-home-bar"
-              onClick={screen === "map" ? () => setScreen("home") : onClose}
-              aria-label={
-                screen === "map" ? "Quay về màn hình chính" : "Đóng điện thoại"
-              }
-              title={screen === "map" ? "Màn hình chính" : "Đóng điện thoại"}
+              onClick={screen ? () => setScreen(null) : onClose}
+              aria-label={screen ? "Quay về màn hình chính" : "Đóng điện thoại"}
+              title={screen ? "Màn hình chính" : "Đóng điện thoại"}
             />
           </div>
         </div>

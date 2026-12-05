@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
-import { createGameBridge } from "@avoria/game-client/bridge";
+import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { DEFAULT_GAMEPLAY_CONFIG, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
@@ -19,7 +19,7 @@ import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
 import { useFarmKitchen } from "../../hooks/use-farm-kitchen";
-import { useBadges } from "../../hooks/use-badges";
+import { phoneAppBadges, useBadges } from "../../hooks/use-badges";
 import { useOpsAnnouncements } from "../../hooks/use-ops-announcements";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
@@ -212,6 +212,8 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
+  const outdoors = place === "city" && !interior && !cityReconnecting;
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
   useBackgroundAudio(
     bridge,
@@ -220,7 +222,7 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior && !cityReconnecting, shiftVersion: shipperShiftVersion, setNavTarget });
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
 
   usePlayPolling({
     bridge, playerId: guest ? undefined : profile?.id, placeKnown,
@@ -286,6 +288,8 @@ export default function PlayPage() {
     }
     if (event.type === "ready") resendScene();
     if (event.type === "cityMove") {
+      // Điện thoại mở sau lần di chuyển cuối vẫn cần vị trí thật ngay khi hiển thị.
+      cityPosition.current = { spawn: citySpawn, event };
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
     }
@@ -418,7 +422,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior]);
+  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn]);
 
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
@@ -453,6 +457,8 @@ export default function PlayPage() {
   }, []);
   if (paintReady && (guest || (placeKnown && place !== "toCity"))) canvasMountedRef.current = true;
 
+  const latestCityMove = cityPosition.current?.spawn === citySpawn ? cityPosition.current?.event : undefined;
+  const phonePosition = place === "city" ? latestCityMove ?? citySpawn : undefined;
   return (
     <main
       style={{
@@ -777,6 +783,19 @@ export default function PlayPage() {
         <PhonePanel
           onClose={() => setPhoneOpen(false)}
           onEventsChanged={() => void refreshAll().catch(() => undefined)}
+          badges={phoneAppBadges(badges)}
+          bridge={bridge}
+          inCity={outdoors}
+          level={level ?? 1}
+          initialPos={phonePosition}
+          targetCode={navTarget}
+          onTargetCodeChange={setNavTarget}
+          onNotice={setToast}
+          overview={{
+            profile: guest ? null : profile,
+            daily, vehicleState, shipper, shipperOffer,
+            pets: guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? [],
+          }}
           onOpenApp={(app: PhoneApp) => {
             setPhoneOpen(false);
             if (app === "home") setHomeOpen(true);
@@ -785,13 +804,16 @@ export default function PlayPage() {
             else if (app === "seeds") setNpc("sau");
             else if (app === "sell") setNpc("tin");
             else if (app === "orders") setOrdersOpen(true);
+            else if (app === "market" && !guest) setMarketOpen(true);
+            else if (app === "quest" && !guest) setQuestOpen(true);
+            else if (app === "market" || app === "quest") setToast("Đăng nhập để mở ứng dụng này");
             else if (app === "shipper" && !guest) setShipperOpen(true);
             else if (app === "shipper") setToast("Đăng nhập để nhận đơn Shipper");
             else if (app === "friends") setFriendsOpen(true);
             else if (app === "mail") setMailOpen(true);
             else if (app === "map") {
               if (interior === HANG_HANH) setToast("Qua vòng Quay lại phố Hà Nội để mở bản đồ thành phố");
-              else if (place === "city") setToast("Bấm nút Chỉ đường phố ở góc phải để chọn điểm đến");
+              else if (place === "city") setMapOpen(true);
               else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
             }
           }}

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Điện thoại hiện chấm đỏ, dùng vị trí thật để chỉ đường và cho xem nhanh Shipper, Ví & Chợ, Vườn & Thú, Nhiệm vụ, Lán Xe.",
       "Crab chấm sao và gửi nhận xét sau mỗi chuyến giao. Tiền boa tính theo sao, còn đơn VIP cần đủ uy tín và sao trung bình.",
       "Có thể đóng góp nông sản cho mục tiêu chung ngay trong Điện thoại → Sự Kiện. Khi thử lại trang phục, bạn sẽ thấy màu đã lưu cho bộ đó.",
       "Các tab dùng chung phiên ổn định hơn khi làm mới đăng nhập. Đóng thông báo vận hành vẫn được khi trình duyệt chặn lưu trữ.",
