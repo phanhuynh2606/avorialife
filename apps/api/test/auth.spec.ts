@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { ServiceUnavailableException } from "@nestjs/common";
+import { PIPES_METADATA, ROUTE_ARGS_METADATA } from "@nestjs/common/constants";
+import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { JwtService } from "@nestjs/jwt";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { AuthController } from "../src/modules/auth/auth.controller";
 import { PLAYER_LOGIN_MAX_FAILS } from "../src/common/constants";
+import { ZodValidationPipe } from "../src/common/pipes/zod-validation.pipe";
 
 // Giả lập 1 tài khoản: mật khẩu đúng là "dung-mat-khau"
 const accounts: Record<string, { status: string }> = {
@@ -66,6 +69,30 @@ const auth = new AuthService(
 );
 
 describe("Đăng nhập & tên nhân vật", () => {
+  it.each(["register", "login", "changePassword"] as const)(
+    "%s chỉ gắn Zod pipe vào Body",
+    (route) => {
+      const args: Record<string, { pipes: unknown[] }> =
+        Reflect.getMetadata(ROUTE_ARGS_METADATA, AuthController, route);
+      expect(Reflect.getMetadata(PIPES_METADATA, AuthController.prototype[route])).toBeUndefined();
+      expect(Object.entries(args).filter(([, arg]) => arg.pipes.some((p) => p instanceof ZodValidationPipe))
+        .map(([key]) => key.split(":")[0])).toEqual([String(RouteParamtypes.BODY)]);
+    },
+  );
+
+  it("đăng nhập đúng đặt lại số lần sai của cả IP và email", async () => {
+    const input = { email: "a@x.vn", password: "dung-mat-khau" };
+    const ip = "3.3.3.3";
+    try {
+      await expect(auth.login({ ...input, password: "sai" }, ip)).rejects.toMatchObject({ status: 401 });
+      await expect(auth.login(input, ip)).resolves.toHaveProperty("accessToken");
+      expect(counters.get(`auth:login:fail:${input.email}:${ip}`)).toBeUndefined();
+      expect(counters.get(`auth:login:email:${input.email}`)).toBeUndefined();
+    } finally {
+      counters.clear();
+    }
+  });
+
   it("kiểm tra bảo trì trước khi xử lý đăng nhập hoặc đăng ký", async () => {
     assertLoginAllowed.mockRejectedValueOnce(
       new ServiceUnavailableException("Bảo trì"),
@@ -133,6 +160,7 @@ describe("Đăng nhập & tên nhân vật", () => {
     const body = await new AuthController(fake).login(
       { email: "a@x.vn", password: "x" },
       res,
+      "1.2.3.4",
     );
     expect(body).toEqual({ accessToken: "a", expiresIn: 900 });
     expect(cookies["avoria_rt"]).toMatchObject({

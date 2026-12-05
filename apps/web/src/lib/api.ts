@@ -4,6 +4,7 @@ import { ApiRoutes, type ChangePasswordRequest } from "@avoria/contracts";
 const CHANGE_PASSWORD_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.CHANGE_PASSWORD}`;
 const REFRESH_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.REFRESH}`;
 const LOGOUT_PATH = `${ApiRoutes.AUTH.BASE}/${ApiRoutes.AUTH.LOGOUT}`;
+const SESSION_REPLACED = "SESSION_REPLACED";
 // Dùng dot notation để Next.js/Turbopack inline giá trị lúc build tĩnh
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -83,6 +84,18 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
 export const hasSession = () => accessToken !== null;
 export const getAccessToken = () => accessToken;
 
+// Chỉ dùng subject để tránh gửi lại thao tác dưới tài khoản mới khi cookie đổi ở tab khác.
+function tokenAccount(token: string | null): string | undefined {
+  const payload = token?.split(".")[1];
+  if (!payload) return undefined;
+  try {
+    const { sub } = JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
+    return typeof sub === "string" ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Lỗi mạng (API tạm tắt khi dev khởi động lại, rớt mạng): thử lại vài lần trước khi bỏ, báo trang hiện "đang kết nối lại"
 const REFRESH_RETRIES = 3,
   REFRESH_RETRY_MS = 1500;
@@ -94,14 +107,24 @@ export const setReconnectListener = (cb: ((on: boolean) => void) | null) => void
  * false = phiên hết thật (server từ chối); vẫn mất kết nối sau mọi lần thử thì ném ApiError status 0.
  */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+  if (refreshing) return refreshing;
+  const startingToken = accessToken;
+  const expectedAccount = tokenAccount(startingToken);
+  const refresh = async () => {
     for (let i = 0; ; i++) {
       try {
-        accessToken = (await send(REFRESH_PATH, { method: "POST" })).accessToken;
+        const { accessToken: nextToken } = await send(REFRESH_PATH, { method: "POST" });
+        if (accessToken !== startingToken) return false;
+        if (expectedAccount && tokenAccount(nextToken) !== expectedAccount) {
+          leaveReplacedSession();
+          throw new ApiError("Phiên đăng nhập đã đổi tài khoản", 401, [], SESSION_REPLACED);
+        }
+        accessToken = nextToken;
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) {
-          accessToken = null;
+          if (accessToken === startingToken) accessToken = null;
+          if (e.code === SESSION_REPLACED) throw e;
           return false;
         }
         if (!(e instanceof ApiError && e.status === 0) || i >= REFRESH_RETRIES) throw e;
@@ -109,7 +132,10 @@ export function refreshSession(): Promise<boolean> {
         await new Promise((r) => setTimeout(r, REFRESH_RETRY_MS));
       }
     }
-  })()
+  };
+  // Các tab chia sẻ cookie, nên phải hoàn tất vòng quay trước khi tab khác đọc lại.
+  const locks = globalThis.navigator?.locks;
+  refreshing = Promise.resolve(locks ? locks.request("avoria:refresh-session", refresh) : refresh())
     .finally(() => {
       onReconnect?.(false);
       refreshing = null;
@@ -123,14 +149,18 @@ export async function api<T = unknown>(
   init?: RequestInit,
   onDate?: (date: string | null) => void,
 ): Promise<T> {
+  const requestAccount = tokenAccount(accessToken);
   try {
     return await send(path, init, onDate);
   } catch (e) {
     if (
       e instanceof ApiError &&
       e.status === 401 &&
+      e.code !== SESSION_REPLACED &&
       (!path.startsWith("v1/auth/") || path === CHANGE_PASSWORD_PATH || path === LOGOUT_PATH) &&
-      (await refreshSession())
+      (!requestAccount || requestAccount === tokenAccount(accessToken)) &&
+      (await refreshSession()) &&
+      (!requestAccount || requestAccount === tokenAccount(accessToken))
     )
       return send(path, init, onDate);
     throw e;

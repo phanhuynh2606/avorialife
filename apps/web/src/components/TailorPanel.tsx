@@ -13,7 +13,10 @@ const Preview = dynamic(() => import("../app/create/Preview"), {
 
 type Me = {
   player: { level: number };
-  character: (CharacterLook & { owned: string[] }) | null;
+  character: (CharacterLook & {
+    owned: string[];
+    savedColors?: Record<string, CharacterLook["colors"]>;
+  }) | null;
 };
 
 /** Tiệm May Chị Lan: thử 3D, mua bộ đồ mới (preset trả phí) và mặc/đổi màu ngay ngoài phố. */
@@ -109,7 +112,12 @@ export function TailorPanel({
               type="button"
               disabled={busy}
               className={code === look.preset ? "gpn-btn sm" : "gpn-btn sm alt"}
-              onClick={() => setLook({ preset: code, colors: p.defaultColors })}
+              onClick={() => {
+                if (code === look.preset) return;
+                const colors = me.character?.savedColors?.[code] ??
+                  (me.character?.preset === code ? me.character.colors : p.defaultColors);
+                setLook({ preset: code, colors });
+              }}
             >
               {p.name}
               {tag}

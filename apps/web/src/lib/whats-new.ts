@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Có thể đóng góp nông sản cho mục tiêu chung ngay trong Điện thoại → Sự Kiện. Khi thử lại trang phục, bạn sẽ thấy màu đã lưu cho bộ đó.",
+      "Các tab dùng chung phiên ổn định hơn khi làm mới đăng nhập. Đóng thông báo vận hành vẫn được khi trình duyệt chặn lưu trữ.",
       "Câu cá bắt đầu tính giờ sau khi quăng thành công. Thử lại lượt kéo cũ không làm mất lượt quăng mới.",
       "Khu Trò Chơi xét trần lãi Xu trước khi mở ván cược. Ván cược quá ngắn hoàn cọc, không phát Phiếu.",
       "Thưởng ván PvP và Phiếu từ Đuổi Chuột Đồng tính vào ngày game lúc ván kết thúc.",

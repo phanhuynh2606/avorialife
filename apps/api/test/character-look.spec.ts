@@ -26,9 +26,11 @@ function setup(cfg: CharactersConfig, character: object, level = 1) {
 
 describe("chọn nhân vật", () => {
   it("hồ sơ hiện tên danh hiệu đang dùng, kể cả khi cấu hình cũ chưa có danh hiệu của Quầy Đổi Quà", async () => {
+    const outfit = "male_01_aodai";
     const player = {
       id: "p", level: 10, currentXp: 0n, energy: 100, maxEnergy: 100,
       energyUpdatedAt: new Date(), activeTitle: "ky_thu_pho", pets: [],
+      character: { preset: "male_01", colors: { male_01: red, [outfit]: red, missing: red } },
     };
     const prisma = {
       $transaction: (callback: (tx: object) => unknown) => callback({ buildJob: { findMany: async () => [] } }),
@@ -36,10 +38,12 @@ describe("chọn nhân vật", () => {
       playerPreset: { findMany: async () => [] },
     };
     const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    config.characters.presets[outfit]!.recolor = true;
     config.retention.titles = config.retention.titles.filter((title) => title.code !== player.activeTitle);
     const svc = new CharacterService(prisma as never, testConfigReader(config) as never);
     await expect(svc.getMyProfile("p")).resolves.toMatchObject({
       player: { activeTitleName: "Kỳ Thủ Phố" },
+      character: { colors: red, savedColors: { male_01: red, [outfit]: red } },
     });
   });
 

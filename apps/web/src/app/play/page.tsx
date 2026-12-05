@@ -776,6 +776,7 @@ export default function PlayPage() {
       {phoneOpen && createPortal(
         <PhonePanel
           onClose={() => setPhoneOpen(false)}
+          onEventsChanged={() => void refreshAll().catch(() => undefined)}
           onOpenApp={(app: PhoneApp) => {
             setPhoneOpen(false);
             if (app === "home") setHomeOpen(true);

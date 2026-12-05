@@ -117,6 +117,7 @@ export function PhonePanel({
   targetCode = null,
   onTargetCodeChange,
   onNotice,
+  onEventsChanged,
 }: {
   onClose: () => void;
   onOpenApp: (app: PhoneApp) => void;
@@ -128,6 +129,7 @@ export function PhonePanel({
   targetCode?: string | null;
   onTargetCodeChange?: (code: string | null) => void;
   onNotice?: (msg: string) => void;
+  onEventsChanged?: () => void;
 }) {
   const [screen, setScreen] = useState<"home" | "map">("home");
   const [page, setPage] = useState(0);
@@ -461,7 +463,7 @@ export function PhonePanel({
 
                   {/* Trang 2: Sự kiện & Mẹo nhanh */}
                   <div className="ph-page">
-                    <PhoneEventsCard />
+                    <PhoneEventsCard onChanged={onEventsChanged} />
 
                     <div className="ph-tips-card">
                       <strong>Mẹo điều khiển</strong>

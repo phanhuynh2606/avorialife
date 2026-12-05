@@ -13,7 +13,11 @@ const Preview = dynamic(() => import("./Preview"), {
   loading: () => <p className="gpn-empty">Đang tải nhân vật…</p>,
 });
 
-type Me = { player: { level: number }; character: (CharacterLook & { appearanceSetAt: string | null; owned: string[] }) | null };
+type Me = { player: { level: number }; character: (CharacterLook & {
+  appearanceSetAt: string | null;
+  owned: string[];
+  savedColors?: Record<string, CharacterLook["colors"]>;
+}) | null };
 
 function CreateShell({
   title,
@@ -106,7 +110,10 @@ export default function CreatePage() {
   );
 
   function pick(code: string) {
-    setLook({ preset: code, colors: cfg.presets[code]!.defaultColors });
+    if (code === look.preset) return;
+    const colors = me?.character?.savedColors?.[code] ??
+      (me?.character?.preset === code ? me.character.colors : cfg.presets[code]!.defaultColors);
+    setLook({ preset: code, colors });
   }
 
   async function run(fn: () => Promise<unknown>) {

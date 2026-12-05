@@ -45,6 +45,8 @@ export const ActiveEventsResponseSchema = z.object({
       id: EventScheduleIdSchema,
       eventCode: code,
       name: z.string(),
+      minimumLevel: z.number().int().positive().optional(),
+      canParticipate: z.boolean().optional(),
       status: z.enum(["LIVE", "ENDED"]),
       startsAt: date,
       endsAt: date,

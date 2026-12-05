@@ -6,7 +6,6 @@ import {
   Query,
   Req,
   Res,
-  UsePipes,
   HttpCode,
   HttpStatus,
   UseGuards,
@@ -56,9 +55,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post(ApiRoutes.AUTH.REGISTER)
-  @UsePipes(new ZodValidationPipe(RegisterRequestSchema))
   public async register(
-    @Body() body: RegisterRequest,
+    @Body(new ZodValidationPipe(RegisterRequestSchema)) body: RegisterRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
     return withCookie(res, await this.authService.register(body));

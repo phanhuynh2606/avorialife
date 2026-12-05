@@ -228,6 +228,8 @@ export class EventsService {
       id: schedule.id,
       eventCode: schedule.eventCode,
       name: definition.name,
+      minimumLevel: definition.minimumLevel,
+      canParticipate: level >= definition.minimumLevel,
       status: live ? EventScheduleStatus.LIVE : EventScheduleStatus.ENDED,
       startsAt: schedule.startsAt.toISOString(),
       endsAt: schedule.endsAt.toISOString(),

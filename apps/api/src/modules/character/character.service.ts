@@ -6,7 +6,7 @@ import {
   Optional,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import type { CharacterLook } from "@avoria/contracts";
+import { CharacterLookSchema, type CharacterLook } from "@avoria/contracts";
 import { getEffectiveEnergy, lockPlayer } from "../../common/player-state";
 import { settleBuildJobs } from "../../common/build-jobs";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -24,10 +24,21 @@ import {
 
 type Colors = Record<string, CharacterColors>;
 
+function savedColors(colors: Prisma.JsonValue, cfg: CharactersConfig): Colors {
+  if (!colors || typeof colors !== "object" || Array.isArray(colors)) return {};
+  const valid: Colors = {};
+  for (const [preset, value] of Object.entries(colors)) {
+    if (!Object.hasOwn(cfg.presets, preset) || !cfg.presets[preset]?.recolor) continue;
+    const parsed = CharacterLookSchema.shape.colors.safeParse(value);
+    if (parsed.success) valid[preset] = parsed.data;
+  }
+  return valid;
+}
+
 /** Nhân vật + màu đang dùng; màu chưa chọn thì lấy màu mặc định của nhân vật trong config. */
 export function lookOf(c: { preset: string; colors: Prisma.JsonValue }, cfg: CharactersConfig): CharacterLook {
   const preset = cfg.presets[c.preset] ? c.preset : cfg.defaultPreset;
-  return { preset, colors: (c.colors as Colors | null)?.[preset] ?? cfg.presets[preset]!.defaultColors };
+  return { preset, colors: savedColors(c.colors, cfg)[preset] ?? cfg.presets[preset]!.defaultColors };
 }
 
 @Injectable()
@@ -116,6 +127,7 @@ export class CharacterService {
       character: player.character
         ? {
             ...lookOf(player.character, chars),
+            savedColors: savedColors(player.character.colors, chars),
             // null = chưa qua màn chọn nhân vật
             appearanceSetAt: player.character.appearanceSetAt,
             owned: owned.map((r) => r.preset),

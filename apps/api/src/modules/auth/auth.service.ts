@@ -102,11 +102,12 @@ export class AuthService {
   public async login(dto: LoginRequest, ip = "") {
     await this.opsStatus.assertLoginAllowed();
     const mail = dto.email.toLowerCase().trim();
-    // Tăng đếm trước rồi so (gửi song song không lọt); đăng nhập đúng thì xóa đếm theo IP
+    // Tăng trước khi xác thực để các request song song cùng chịu giới hạn.
     const failKey = `auth:login:fail:${mail}:${ip}`;
+    const emailFailKey = `auth:login:email:${mail}`;
     const [byIp, byEmail] = await Promise.all([
       this.redisTokenService.incr(failKey, PLAYER_LOGIN_FAIL_WINDOW_SECONDS),
-      this.redisTokenService.incr(`auth:login:email:${mail}`, PLAYER_LOGIN_FAIL_WINDOW_SECONDS * 4),
+      this.redisTokenService.incr(emailFailKey, PLAYER_LOGIN_FAIL_WINDOW_SECONDS * 4),
     ]);
     if (byIp > PLAYER_LOGIN_MAX_FAILS || byEmail > PLAYER_LOGIN_EMAIL_MAX_FAILS)
       throw new HttpException(
@@ -136,7 +137,6 @@ export class AuthService {
     if (!isMatch) {
       throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
     }
-    await this.redisTokenService.del(failKey);
 
     // Chỉ báo bị khóa sau khi đúng mật khẩu: người lạ không dò được trạng thái tài khoản của người khác
     if (account.status !== "ACTIVE") {
@@ -159,6 +159,10 @@ export class AuthService {
       }
       return this.generateTokens(account.id, playerId, username);
     });
+    await Promise.all([
+      this.redisTokenService.del(failKey),
+      this.redisTokenService.del(emailFailKey),
+    ]).catch(() => undefined);
 
     return {
       ...tokens,

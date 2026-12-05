@@ -15,6 +15,14 @@ function loadRead(): Set<string> {
   }
 }
 
+export function rememberOpsRead(ids: Iterable<string>) {
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Trình duyệt chặn lưu trữ thì vẫn giữ trạng thái đã xem trong phiên hiện tại.
+  }
+}
+
 /**
  * Thông báo vận hành (Admin tạo) đang hiệu lực. Poll theo TTL cache của API để người đang online
  * thấy trong ≤1 phút mà không cần kênh realtime riêng; "đã đọc" nhớ theo id trên máy.
@@ -46,7 +54,7 @@ export function useOpsAnnouncements(enabled: boolean) {
       ids.forEach((id) => next.add(id));
       // Chỉ giữ id còn hiệu lực để localStorage không phình mãi; chưa có danh sách (đang tải/lỗi) thì giữ nguyên
       const live = list ? new Set(list.map((a) => a.id)) : null;
-      localStorage.setItem(READ_KEY, JSON.stringify(live ? [...next].filter((id) => live.has(id)) : [...next]));
+      rememberOpsRead(live ? [...next].filter((id) => live.has(id)) : next);
       return next;
     });
   }, [list]);
