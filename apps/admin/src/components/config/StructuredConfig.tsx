@@ -300,6 +300,13 @@ function PrimitiveArrayControl({
   );
 }
 
+const PINNED = ["name", "code"];
+const PIN_WIDTH = 140;
+const stickyLeft = (pinned: string[], col: string) =>
+  pinned.includes(col)
+    ? { left: 40 + pinned.indexOf(col) * PIN_WIDTH, minWidth: PIN_WIDTH }
+    : undefined;
+
 function TableArraySection({
   sectionKey,
   rows,
@@ -322,7 +329,9 @@ function TableArraySection({
         (k) => fieldKind(childSchema(rowSchema, k)) !== "other",
       ),
     ]),
-  );
+  ).sort((a, b) => PINNED.indexOf(b) - PINNED.indexOf(a));
+  // Cột mã/tên lên đầu và ghim trái để cuộn ngang vẫn biết đang sửa dòng nào
+  const pinned = columns.filter((c) => PINNED.includes(c));
 
   return (
     <Card className="overflow-hidden">
@@ -340,7 +349,14 @@ function TableArraySection({
             <TableRow>
               <TableHead className="w-10 text-center">#</TableHead>
               {columns.map((col) => (
-                <TableHead key={col} className="whitespace-nowrap">
+                <TableHead
+                  key={col}
+                  className={cn(
+                    "whitespace-nowrap",
+                    pinned.includes(col) && "sticky z-10 bg-muted",
+                  )}
+                  style={stickyLeft(pinned, col)}
+                >
                   {formatFieldLabel(col)}
                 </TableHead>
               ))}
@@ -362,7 +378,14 @@ function TableArraySection({
                   };
                   const kind = fieldKind(childSchema(rowSchema, col));
                   return (
-                    <TableCell key={col} className="align-middle">
+                    <TableCell
+                      key={col}
+                      className={cn(
+                        "align-middle",
+                        pinned.includes(col) && "sticky z-10 bg-card",
+                      )}
+                      style={stickyLeft(pinned, col)}
+                    >
                       {Array.isArray(cellVal) ? (
                         <PrimitiveArrayControl
                           fieldKey={col}
