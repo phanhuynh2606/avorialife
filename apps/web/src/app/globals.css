@@ -7039,3 +7039,23 @@ button.pc-card:disabled { cursor: default; }
 @media (max-width: 600px) {
   .hd2-road { top: auto; bottom: calc(var(--safe-bottom, 0px) + 150px); max-width: calc(100vw - 32px); font-size: 14px; }
 }
+
+/* Banner thông báo vận hành: dùng khung .guest-bar, đặt dưới thanh HUD và cho nội dung xuống dòng */
+.guest-bar.ops-ann {
+  top: calc(var(--safe-top) + 96px);
+  width: min(520px, calc(100vw - 24px));
+}
+.guest-bar.ops-ann .guest-txt {
+  min-width: 0;
+  flex: 1;
+}
+.guest-bar.ops-ann .guest-txt small {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 6.5em;
+  overflow-y: auto;
+}
+.guest-bar.ops-ann .gpn-btn {
+  flex: none;
+}

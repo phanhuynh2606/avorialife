@@ -20,6 +20,7 @@ import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
 import { useFarmKitchen } from "../../hooks/use-farm-kitchen";
 import { useBadges } from "../../hooks/use-badges";
+import { useOpsAnnouncements } from "../../hooks/use-ops-announcements";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
@@ -51,7 +52,7 @@ import { loadSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
 
-import { StatusIcon } from "../../components/icons";
+import { GiEnvelope, StatusIcon } from "../../components/icons";
 // WebGL/WebGPU chỉ chạy trên trình duyệt
 const GameCanvas = dynamic(
   () => import("@avoria/game-client").then((m) => m.GameCanvas),
@@ -76,6 +77,7 @@ export default function PlayPage() {
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
   const [toast, setToast] = useState<string | null>(null);
   const { badges, daily, notifications, refreshBadges } = useBadges(bagItems, setToast);
+  const ops = useOpsAnnouncements(true);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
@@ -565,7 +567,7 @@ export default function PlayPage() {
           friendBadge={badges.friend}
           orderBadge={badges.order}
           mailBadge={badges.mail}
-          notificationBadge={notifications?.unreadCount}
+          notificationBadge={(notifications?.unreadCount ?? 0) + ops.unread.length}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
@@ -579,7 +581,11 @@ export default function PlayPage() {
           onFriends={() => { closeModals(); setFriendsOpen(true); }}
           onOrders={() => { closeModals(); setOrdersOpen(true); }}
           onMail={() => { closeModals(); setMailOpen(true); }}
-          onNotifications={() => { closeModals(); setNotificationsOpen(true); }}
+          onNotifications={() => {
+            closeModals();
+            setNotificationsOpen(true);
+            ops.markRead(ops.unread.map((a) => a.id));
+          }}
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
           onMarket={() => { closeModals(); setMarketOpen(true); }}
           onPhone={() => { closeModals(); setPhoneOpen(true); }}
@@ -821,7 +827,7 @@ export default function PlayPage() {
       )}
       {place === "city" && <JobTracker rt={realtimeRef.current} />}
       {notificationsOpen && createPortal(
-        <NotificationFeedPanel feed={notifications} onClose={closeNotifications} onRead={refreshBadges} />,
+        <NotificationFeedPanel feed={notifications} announcements={ops.announcements} onClose={closeNotifications} onRead={refreshBadges} />,
         document.body,
       )}
       {mailOpen && createPortal(
@@ -881,6 +887,17 @@ export default function PlayPage() {
       {reportMsg && createPortal(
         <ChatReportSheet key={reportMsg.id} msg={reportMsg} onClose={() => setReportMsg(null)} onToast={setToast} />,
         document.body,
+      )}
+      {/* Thông báo vận hành mới nhất chưa đọc: hiện tới khi người chơi đóng hoặc mở 🔔 */}
+      {ops.unread[0] && !guest && (
+        <div className="guest-bar ops-ann" role="status">
+          <span className="guest-ic" aria-hidden><GiEnvelope /></span>
+          <div className="guest-txt">
+            <b>{ops.unread[0].title}</b>
+            <small>{ops.unread[0].body}</small>
+          </div>
+          <button type="button" className="gpn-btn sm alt" onClick={() => ops.markRead([ops.unread[0]!.id])}>Đã xem</button>
+        </div>
       )}
       {toast && (
         <div key={toast} className="gt" role="alert">

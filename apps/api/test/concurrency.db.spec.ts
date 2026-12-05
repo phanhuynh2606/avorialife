@@ -605,7 +605,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
 
     await gift.create({ code: `${code}F`, rewards: { xu: 1 }, maxUses: 0 });
     await expect(gift.redeem(playerId, `${code}F`)).rejects.toThrow(
-      /không hợp lệ/,
+      /hết lượt/,
     );
     await gift.create({
       code: `${code}E`,
@@ -613,7 +613,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       endsAt: new Date(Date.now() - 1000),
     });
     await expect(gift.redeem(playerId, `${code}E`)).rejects.toThrow(
-      /không hợp lệ/,
+      /hết hạn/,
     );
     // Tạo mã: thưởng âm bị từ chối ngay, trùng mã → 409
     await expect(

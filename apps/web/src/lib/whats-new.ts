@@ -16,6 +16,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Lên sàn gỗ vòng quanh Hồ Gươm từ lối phía Bến Sen. Từ sàn vòng, rẽ vào cầu nhánh để tới Bến Sen hoặc Chòi Câu Bờ Đông.",
       "Bến Sen có quầy mồi Ông Năm, sáu ghế và bốn chỗ đứng câu trên sàn. Chòi Câu Bờ Đông có bốn ghế hướng ra hồ.",
       "Cửa hàng xe, Lán Xe, thông báo và đồng hồ đếm giờ dùng icon vẽ mới thay cho emoji.",
+      "Thông báo chung của game hiện thành banner trên màn hình trong khoảng 1 phút kể từ lúc đăng, chuông 🔔 có chấm đỏ tới khi bạn mở xem.",
+      "Nhập giftcode báo rõ lý do khi không đổi được: mã sai, mã đã hết hạn, chưa tới ngày, hết lượt hoặc đã ngừng. Mã hết hạn hoặc hết lượt không bị tính vào số lần nhập sai.",
     ],
   },
   {

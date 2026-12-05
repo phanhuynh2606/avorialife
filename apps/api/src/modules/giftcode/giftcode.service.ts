@@ -24,9 +24,13 @@ type Tx = Prisma.TransactionClient;
 
 const invalid = () =>
   new BadRequestException({
-    message: "Mã quà tặng không hợp lệ hoặc đã hết hạn",
+    message: "Mã quà tặng không hợp lệ, kiểm tra lại từng ký tự",
     code: "CODE_INVALID",
   });
+
+// Mã có thật nhưng không dùng được: nói rõ lý do, không tính là nhập sai (mã công khai, không lộ gì để dò)
+const unavailable = (message: string) =>
+  new BadRequestException({ message, code: "CODE_UNAVAILABLE" });
 
 // Mã không phân biệt hoa thường, bỏ khoảng trắng hai đầu
 const normalize = (code: string) => code.trim().toUpperCase();
@@ -101,13 +105,12 @@ export class GiftcodeService {
       const gift = await tx.giftCode.findUnique({
         where: { code: normalize(rawCode) },
       });
-      if (
-        !gift ||
-        gift.disabled ||
-        (gift.startsAt && gift.startsAt > now) ||
-        (gift.endsAt && gift.endsAt <= now)
-      )
-        throw invalid();
+      if (!gift) throw invalid();
+      if (gift.disabled) throw unavailable("Mã quà tặng này đã ngừng sử dụng");
+      if (gift.startsAt && gift.startsAt > now)
+        throw unavailable("Mã quà tặng chưa tới ngày sử dụng");
+      if (gift.endsAt && gift.endsAt <= now)
+        throw unavailable("Mã quà tặng đã hết hạn");
       if (
         await tx.giftCodeRedemption.findUnique({
           where: { codeId_playerId: { codeId: gift.id, playerId } },
@@ -126,7 +129,7 @@ export class GiftcodeService {
         },
         data: { used: { increment: 1 } },
       });
-      if (taken.count === 0) throw invalid();
+      if (taken.count === 0) throw unavailable("Mã quà tặng đã hết lượt nhận");
       await tx.giftCodeRedemption.create({
         data: { codeId: gift.id, playerId },
       });

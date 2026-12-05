@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   NotificationRoutes,
-  OPS_STATUS,
-  OpsStatusSchema,
   type NotificationFeed,
   type NotificationsReadInput,
   type OpsStatus,
@@ -14,20 +12,20 @@ import { GamePanel } from "../ui";
 
 interface NotificationFeedPanelProps {
   feed: (NotificationFeed & { stale?: true }) | null | undefined;
+  /** Thông báo vận hành do play page poll sẵn (undefined = đang tải, null = lỗi). */
+  announcements: OpsStatus["announcements"] | null | undefined;
   onClose(): void;
   onRead(): Promise<void>;
 }
 
 export function NotificationFeedPanel({
   feed,
+  announcements,
   onClose,
   onRead,
 }: NotificationFeedPanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [announcements, setAnnouncements] = useState<
-    OpsStatus["announcements"] | null
-  >();
 
   async function markRead(input: NotificationsReadInput) {
     setBusy(true);
@@ -59,20 +57,6 @@ export function NotificationFeedPanel({
       setBusy(false);
     }
   }
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api(OPS_STATUS, { signal: controller.signal })
-      .then((result) => {
-        if (!controller.signal.aborted) {
-          setAnnouncements(OpsStatusSchema.parse(result).announcements);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAnnouncements(null);
-      });
-    return () => controller.abort();
-  }, []);
 
   const latest = feed?.items[0];
   return (
