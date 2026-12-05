@@ -1,5 +1,57 @@
+import { DEFAULT_GAMEPLAY_CONFIG, idleTip } from "@avoria/game-config";
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { storyStepList, storySteps } from "../src/components/StoryDialog";
+import {
+  StoryPin,
+  storyStepList,
+  storySteps,
+} from "../src/components/StoryDialog";
+
+it("thẻ cốt truyện chỉ gợi ý bếp khi cấp mở đã publish cho phép", () => {
+  const story: ComponentProps<typeof StoryPin>["story"] = {
+    code: "first_story",
+    status: "LOCKED",
+    name: "Về quê",
+    npc: "ba_tu",
+    level: 3,
+    objectives: [],
+    deliver: [],
+    rewardXu: 0,
+    rewardXp: 0,
+    title: null,
+    tree: null,
+    dialog: null,
+  };
+  const render = (unlockLevel: number) =>
+    renderToStaticMarkup(
+      createElement(StoryPin, {
+        story,
+        level: 2,
+        onOpen: () => undefined,
+        tipConfig: {
+          ...DEFAULT_GAMEPLAY_CONFIG,
+          cooking: { ...DEFAULT_GAMEPLAY_CONFIG.cooking, unlockLevel },
+          orders: { ...DEFAULT_GAMEPLAY_CONFIG.orders, unlockLevel: 6 },
+          shipper: { ...DEFAULT_GAMEPLAY_CONFIG.shipper, unlockLevel: 6 },
+        },
+      }),
+    );
+  expect(render(2)).toContain("Nấu món ở bếp củi");
+  expect(render(6)).not.toContain("Nấu món ở bếp củi");
+  expect(render(6)).toContain("Mở ở Cấp 3");
+});
+
+it("gợi ý Bảng đơn và Shipper theo từng mốc đã publish", () => {
+  const { cooking, orders, shipper } = DEFAULT_GAMEPLAY_CONFIG;
+  const config = {
+    cooking: { ...cooking, unlockLevel: 10 },
+    orders: { ...orders, unlockLevel: 1 },
+    shipper: { ...shipper, unlockLevel: 2 },
+  };
+  expect(idleTip(1, config, 60_000)).toContain("Bảng đơn hàng");
+  expect(idleTip(2, config, 60_000)).toContain("Shipper");
+});
 
 it("cốt truyện: mỗi mục tiêu một dòng, mục giao đồ ghi tên món", () => {
   const story = {

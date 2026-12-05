@@ -25,6 +25,13 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
   const knownMail = useRef<Set<string> | null>(null);
   const refreshSequence = useRef(0);
   const appliedSequence = useRef(0);
+  const mailClaimSequence = useRef(0);
+
+  const patchMailBadge = useCallback((unclaimedCount: number) => {
+    // GET bắt đầu trước biên nhận có thể vẫn trả trạng thái thư cũ.
+    mailClaimSequence.current = refreshSequence.current;
+    setBadges((b) => ({ ...b, mail: unclaimedCount }));
+  }, []);
 
   const refreshBadges = useCallback(async (bag = loadPlayBag()) => {
     const sequence = ++refreshSequence.current;
@@ -50,12 +57,13 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
     }
     if (feed) setNotifications(feed);
     else setNotifications((previous) => previous ? { ...previous, stale: true } : null);
-    if (mailRes) {
+    const currentMail = sequence > mailClaimSequence.current ? mailRes : null;
+    if (currentMail) {
       const previous = knownMail.current;
-      if (previous && mailRes.some((mail) => !mail.claimed && !previous.has(mail.id))) {
+      if (previous && currentMail.some((mail) => !mail.claimed && !previous.has(mail.id))) {
         messages.push("Bạn có thư mới.");
       }
-      knownMail.current = new Set(mailRes.map((mail) => mail.id));
+      knownMail.current = new Set(currentMail.map((mail) => mail.id));
     }
     if (messages.length) onToast(`✓ ${[...new Set(messages)].join(" · ")}`);
     if (dailyRes) setDaily(dailyRes);
@@ -70,9 +78,9 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
       quest: dailyRes || weekly ? countDailyClaimable(dailyRes) + countWeeklyClaimable(weekly) : b.quest,
       friend: friendsRes ? countFriendInvites(friendsRes) : b.friend,
       order: order ?? b.order,
-      mail: mailRes ? countUnclaimedMail(mailRes) : b.mail,
+      mail: currentMail ? countUnclaimedMail(currentMail) : b.mail,
     }));
   }, [fallbackItems, onToast]);
 
-  return { badges, daily, notifications, refreshBadges };
+  return { badges, daily, notifications, refreshBadges, patchMailBadge };
 }

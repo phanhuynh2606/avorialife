@@ -39,6 +39,14 @@ export function countUnclaimedMail(mails: MailView[] | null): number {
   return mails ? mails.filter((m) => !m.claimed).length : 0;
 }
 
+export function applyMailClaims(mails: MailView[], receipts: MailClaimReceipt[]): MailView[] {
+  const byId = new Map(receipts.map((receipt) => [receipt.id, receipt]));
+  return mails.map((mail) => {
+    const receipt = byId.get(mail.id);
+    return receipt ? { ...mail, claimed: receipt.complete, attachments: { items: receipt.remaining } } : mail;
+  });
+}
+
 const KIND_LABELS: Record<string, string> = {
   SYSTEM: "Hệ thống",
   ADMIN: "Quản trị viên",
@@ -74,7 +82,7 @@ function formatDate(iso: string): string {
 
 interface MailPanelProps {
   onClose: () => void;
-  onChanged: () => void;
+  onChanged: (unclaimedCount: number) => void;
   onBalancePatch?: (deltaGold: number) => void;
   onToast?: (text: string) => void;
   mockData?: MailView[];
@@ -108,11 +116,9 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
   }, [load, mockData]);
 
   function applyClaims(receipts: MailClaimReceipt[]) {
-    const byId = new Map(receipts.map((receipt) => [receipt.id, receipt]));
-    setMails((mails) => mails.map((mail) => {
-      const receipt = byId.get(mail.id);
-      return receipt ? { ...mail, claimed: receipt.complete, attachments: { items: receipt.remaining } } : mail;
-    }));
+    const updated = applyMailClaims(mails, receipts);
+    setMails(updated);
+    onChanged(countUnclaimedMail(updated));
   }
 
   async function claimOne(mail: MailView) {
@@ -132,7 +138,6 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
       });
       if (res.xu > 0) onBalancePatch?.(res.xu);
       applyClaims([res]);
-      onChanged();
       onToast?.(
         res.complete
           ? "✓ Đã nhận đính kèm từ thư"
@@ -166,7 +171,6 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
       if (totalXu > 0) onBalancePatch?.(totalXu);
       applyClaims(res.mails);
       const partial = res.mails.some((r) => !r.complete);
-      onChanged();
       onToast?.(
         partial
           ? "✓ Đã nhận thư — một số món còn nằm lại vì túi đầy"

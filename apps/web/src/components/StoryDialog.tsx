@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { COOKING_CONFIG, CROPS_CONFIG, idleTip } from "@avoria/game-config";
+import { COOKING_CONFIG, CROPS_CONFIG, idleTip, type IdleTipConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -69,12 +69,19 @@ export function storySteps(story: Story, onlyTodo = false) {
     .join(" · ");
 }
 
+interface StoryPinProps {
+  story: Story;
+  level: number;
+  tipConfig: IdleTipConfig | undefined;
+  onOpen: () => void;
+}
+
 /** Dòng nhiệm vụ cốt truyện ghim trên HUD; bấm để NPC nói (nhận việc / nhắc / trả việc). */
-export function StoryPin({ story, level, onOpen }: { story: Story; level: number; onOpen: () => void }) {
+export function StoryPin({ story, level, tipConfig, onOpen }: StoryPinProps) {
   const who = NPC_NAME[story.npc] ?? story.npc;
   const todo = storySteps(story, true);
   // Cốt truyện khoá: nhắc việc đã mở để người mới không đứng chờ
-  const tip = story.status === "LOCKED" ? idleTip(level) : undefined;
+  const tip = story.status === "LOCKED" && tipConfig ? idleTip(level, tipConfig) : undefined;
   const sub =
     story.status === "LOCKED" ? (tip ? `${tip} · Truyện mở ở Cấp ${story.level}` : `Mở ở Cấp ${story.level}`)
     : story.status === "AVAILABLE" ? `${who} có việc nhờ`

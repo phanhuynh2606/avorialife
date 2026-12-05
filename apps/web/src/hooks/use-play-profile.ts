@@ -6,6 +6,7 @@ import {
   applyFarmConfig, applyVehiclesConfig,
   PETS_CONFIG,
   PET_ROLE,
+  type IdleTipConfig,
   type VehicleCode,
   type VehicleDef,
 } from "@avoria/game-config";
@@ -40,6 +41,7 @@ interface Me {
 export function usePlayProfile() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [tipConfig, setTipConfig] = useState<IdleTipConfig>();
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [guest, setGuest] = useState(false);
@@ -119,10 +121,12 @@ export function usePlayProfile() {
 
   useEffect(() => {
     // Số Admin đã publish đè lên số mặc định trong code: bảng xe, ô đất, chuồng hiện đúng giá server tính
-    api<{ config: { vehicles?: Record<string, VehicleDef> } & Parameters<typeof applyFarmConfig>[0] }>("v1/config")
+    api<{ config: IdleTipConfig & { vehicles?: Record<string, VehicleDef> } & Parameters<typeof applyFarmConfig>[0] }>(ApiRoutes.CONFIG.BASE)
       .then((r) => {
         if (r.config.vehicles) applyVehiclesConfig(r.config.vehicles);
         applyFarmConfig(r.config);
+        const { cooking, orders, shipper } = r.config;
+        setTipConfig({ cooking, orders, shipper });
       })
       .catch(() => {});
   }, []);
@@ -157,6 +161,7 @@ export function usePlayProfile() {
 
   return {
     profile,
+    tipConfig,
     homePets,
     walkingPet,
     guardPet,

@@ -64,7 +64,7 @@ export default function PlayPage() {
   const bridge = useMemo(createGameBridge, []);
   const singleTab = useSingleTab();
   const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, setPets, homePets, walkingPet, guardPet, guardUnlockLevel, petFoodHours, look,
-    houseLevel, setHouseLevel, serverInCityRef, load, patchBalance } = usePlayProfile();
+    houseLevel, setHouseLevel, serverInCityRef, load, patchBalance, tipConfig } = usePlayProfile();
   // Khách không có chuông/banner: không poll để chấm đỏ không hiện số không xoá được
   const ops = useOpsAnnouncements(!guest);
   // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
@@ -78,7 +78,7 @@ export default function PlayPage() {
   const { farm, farmRef, visiting, visitingRef, setVisit, patchPlot, patchPlots, refreshFarm, refreshVisit, resendScene } = useFarm(bridge);
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
   const [toast, setToast] = useState<string | null>(null);
-  const { badges, daily, notifications, refreshBadges } = useBadges(bagItems, setToast);
+  const { badges, daily, notifications, refreshBadges, patchMailBadge } = useBadges(bagItems, setToast);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
@@ -551,7 +551,7 @@ export default function PlayPage() {
                 onOpen={() => { closeModals(); reopenTutorial(); }}
               />
             ) : story && !activeTutorial && !visiting ? (
-              <StoryPin story={story} level={profile.level} onOpen={() => { closeModals(); setStoryOpen(true); }} />
+              <StoryPin story={story} level={profile.level} tipConfig={tipConfig} onOpen={() => { closeModals(); setStoryOpen(true); }} />
             ) : null
           }
           chat={{
@@ -834,7 +834,10 @@ export default function PlayPage() {
       {mailOpen && createPortal(
         <MailPanel
           onClose={closeMail}
-          onChanged={() => void refreshAll().catch(() => undefined)}
+          onChanged={(unclaimedCount) => {
+            patchMailBadge(unclaimedCount);
+            void refreshAll().catch(() => undefined);
+          }}
           onBalancePatch={(d) => patchBalance(d)}
           onToast={setToast}
         />,
