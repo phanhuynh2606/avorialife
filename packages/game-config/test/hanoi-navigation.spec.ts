@@ -4,14 +4,17 @@ import {
   LAKE_BOARDWALK_APPROACH,
   POIS,
   SERVICE_BUILDINGS,
+  SPAWN_POINT,
   distance,
   findCityNavigationRoute,
+  findCityRoute,
   fromHanoiWorld,
   hasReachedCityNavigationTarget,
   hanoiSurfaceAt,
   isNearPoi,
   isPathWalkable,
   isWalkable,
+  poiDoorAreas,
   routeLength,
   serviceBuildingFrame,
   toHanoiWorld,
@@ -78,12 +81,56 @@ it("terminates the walking route at the salon's interaction area", () => {
   )!;
   expect(isNearPoi(end, salon.code)).toBe(true);
   expect(hasReachedCityNavigationTarget(end, salon)).toBe(true);
-  const curb = findCityNavigationRoute(plaza.at, salon.at, true, salon.code).at(
-    -1,
-  )!;
+  const road = findCityNavigationRoute(plaza.at, salon.at, true, salon.code);
+  const curb = road.at(-1)!;
   expect(distance(curb, salon.at)).toBeLessThan(salon.radius);
   expect(hasReachedCityNavigationTarget(curb, salon)).toBe(false);
+  expect(hasReachedCityNavigationTarget(curb, salon, true, road)).toBe(true);
+  const previous = road.at(-2)!;
+  const step = Math.min(0.5, 1 / distance(previous, curb));
+  const near = {
+    x: curb.x + (previous.x - curb.x) * step,
+    y: curb.y + (previous.y - curb.y) * step,
+  };
+  expect(hasReachedCityNavigationTarget(near, salon, true, road)).toBe(true);
+  expect(hasReachedCityNavigationTarget(plaza.at, salon, true, road)).toBe(
+    false,
+  );
 });
+
+it.each([SPAWN_POINT, plaza.at])("connects every POI from %j", (from) => {
+  for (const poi of POIS) {
+    for (const driving of [false, true]) {
+      const route = findCityNavigationRoute(from, poi.at, driving, poi.code);
+      const context = `${poi.code}, driving=${driving}`;
+      expect(route.length, context).toBeGreaterThan(0);
+      expect(
+        route.every((p, i) =>
+          i ? isPathWalkable(route[i - 1]!, p) : isWalkable(p),
+        ),
+        context,
+      ).toBe(true);
+      if (!driving && poiDoorAreas(poi.code))
+        expect(isNearPoi(route.at(-1)!, poi.code), context).toBe(true);
+      // POI không có vùng cửa như quảng trường, cây xăng và bến câu dùng vị trí trên bản đồ.
+      if (!driving && !poiDoorAreas(poi.code))
+        expect(route.at(-1), context).toEqual(poi.at);
+    }
+  }
+});
+
+it.each([false, true])(
+  "uses the legacy route when the street graph cannot connect, driving=%s",
+  (driving) => {
+    const from = toHanoiWorld({ x: -180, y: -445 });
+    const fallback = findCityRoute(from, salon.at, driving);
+    expect(fallback.length).toBeGreaterThan(1);
+    expect(findCityNavigationRoute(from, salon.at, driving)).toEqual(fallback);
+    expect(
+      fallback.every((p, i) => i === 0 || isPathWalkable(fallback[i - 1]!, p)),
+    ).toBe(true);
+  },
+);
 
 it.each([market.at, salon.at, hangTrong])(
   "giữ toàn bộ tuyến xe trên lòng đường tới %j",

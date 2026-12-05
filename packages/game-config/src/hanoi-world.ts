@@ -170,6 +170,7 @@ export const findCityRoute = (a: Point, b: Point, driving = false): Point[] =>
 // Đủ nối các POI trong sân vào phố gần nhất, kể cả sân rộng gần Quán Trà Đá Bà Tư.
 const NAV_CONNECTOR_LIMIT = 60;
 const NAV_SURFACE_SAMPLE_STEP = 0.5;
+const NAV_DRIVING_ARRIVAL_RADIUS = 3;
 
 function nearestPoiDoor(to: Point, poiCode: string) {
   return poiDoorAreas(poiCode)?.reduce((nearest, candidate) =>
@@ -177,8 +178,18 @@ function nearestPoiDoor(to: Point, poiCode: string) {
     Math.hypot(nearest.at.x - to.x, nearest.at.y - to.y) ? candidate : nearest);
 }
 
-export function hasReachedCityNavigationTarget(pos: Point, target: PoiDef) {
+export function hasReachedCityNavigationTarget(
+  pos: Point,
+  target: PoiDef,
+  driving = false,
+  route: readonly Point[] = [],
+) {
   const door = nearestPoiDoor(target.at, target.code);
+  if (driving) {
+    const stop = route.at(-1) ?? door?.at ?? target.at;
+    return Math.hypot(pos.x - stop.x, pos.y - stop.y) <= NAV_DRIVING_ARRIVAL_RADIUS &&
+      isPathWalkable(pos, stop);
+  }
   if (door) return inPoiDoorArea(pos, door) && isWalkable(pos);
   if (isOnHanoiLakeDeck(fromHanoiWorld(target.at))) return isNearPoi(pos, target.code);
   return Math.hypot(pos.x - target.at.x, pos.y - target.at.y) <= Math.max(target.radius, 5);
@@ -188,13 +199,18 @@ export function hasReachedCityNavigationTarget(pos: Point, target: PoiDef) {
 export function findCityNavigationRoute(from: Point, to: Point, driving = false, poiCode?: string): Point[] {
   const destination = (poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode)?.at) ?? to;
   if (!isWalkable(from) || !isWalkable(destination)) return [];
-  const start = fromHanoiWorld(from), end = fromHanoiWorld(destination);
+  if (from.x === destination.x && from.y === destination.y) return [from];
+  const roadRoute = hanoiNavigationRoute(fromHanoiWorld(from), fromHanoiWorld(destination), driving);
+  // Giữ chỉ đường ở những vị trí chưa nối được vào mạng phố.
+  return roadRoute.length ? roadRoute.map(toHanoiWorld) : findCityRoute(from, destination, driving);
+}
 
+function hanoiNavigationRoute(start: Point, end: Point, driving: boolean): Point[] {
   const startOnDeck = isOnHanoiLakeDeck(start);
   const endOnDeck = isOnHanoiLakeDeck(end);
   if (!driving && startOnDeck && endOnDeck) {
-    if (isSurfaceConnection(start, end, isOnHanoiLakeDeck) && HANOI_WALK.clear(start, end)) return [from, destination];
-    return hanoiLakeDeckRoute(start, end, HANOI_WALK).map(toHanoiWorld);
+    if (isSurfaceConnection(start, end, isOnHanoiLakeDeck) && HANOI_WALK.clear(start, end)) return [start, end];
+    return hanoiLakeDeckRoute(start, end, HANOI_WALK);
   }
   const streetStart = startOnDeck ? LAKE_BOARDWALK_APPROACH : start;
   const streetEnd = endOnDeck ? LAKE_BOARDWALK_APPROACH : end;
@@ -216,8 +232,7 @@ export function findCityNavigationRoute(from: Point, to: Point, driving = false,
     : endOnDeck ? hanoiLakeDeckRoute(streetEnd, end, HANOI_WALK) : [end];
   if (!driving && (!first.length || !last.length)) return [];
   const path = [...first, ...road, ...last];
-  return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7)
-    .map(toHanoiWorld);
+  return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7);
 }
 
 function isSurfaceConnection(from: Point, to: Point, onSurface: (point: Point) => boolean) {

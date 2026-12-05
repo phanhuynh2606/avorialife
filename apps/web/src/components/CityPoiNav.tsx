@@ -65,12 +65,12 @@ function closestRouteSegment(pos: Point, route: readonly Point[]) {
 }
 
 function useCityRoute(target: PoiDef | null, x: number, y: number, driving: boolean) {
-  const [route, setRoute] = useState(EMPTY_ROUTE);
   const last = useRef<{ target: PoiDef; driving: boolean; time: number; route: Point[] } | null>(null);
+  const [result, setResult] = useState<typeof last.current>(null);
   useEffect(() => {
     if (!target) {
       last.current = null;
-      setRoute(EMPTY_ROUTE);
+      setResult(null);
       return;
     }
     const now = performance.now();
@@ -80,10 +80,11 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
     const route = findCityNavigationRoute(pos, target.at, driving, target.code);
-    last.current = { target, driving, time: now, route };
-    setRoute(route.length ? route : EMPTY_ROUTE);
+    const next = { target, driving, time: now, route: route.length ? route : EMPTY_ROUTE };
+    last.current = next;
+    setResult(next);
   }, [target, x, y, driving]);
-  return target ? route : EMPTY_ROUTE;
+  return result?.target === target && result.driving === driving ? result.route : EMPTY_ROUTE;
 }
 
 /**
@@ -240,18 +241,18 @@ export function CityPoiNav({
     if (routedPoi && routedPoi.code !== targetCode) setRoutedPoi(null);
   }, [routedPoi, targetCode]);
 
-  useEffect(() => {
-    if (!inCity || !target) return;
-    if (hasReachedCityNavigationTarget(pos, target)) {
-      setTargetCode(null);
-      onNotice?.(`Đã tới ${target.name}`);
-    }
-  }, [inCity, target, pos, onNotice, setTargetCode]);
-
   const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
   const previewTarget = mapOpen && !selectedIsTarget ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
   const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
+
+  useEffect(() => {
+    if (!inCity || !target) return;
+    if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
+      setTargetCode(null);
+      onNotice?.(`Đã tới ${target.name}`);
+    }
+  }, [inCity, target, pos, activeRoute, onNotice, setTargetCode]);
 
   useEffect(() => {
     bridge.send({
