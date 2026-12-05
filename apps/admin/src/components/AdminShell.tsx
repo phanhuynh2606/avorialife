@@ -248,6 +248,34 @@ function SidebarBody({
   );
 }
 
+// Dải trạng thái chung cho các trang đọc dữ liệu từ loadAll: không để trang im lặng hiện số 0 khi API lỗi
+function LoadStatus() {
+  const { loading, loadErrors, user, loadAll } = useAdminStore();
+  if (loading && !user)
+    return (
+      <p role="status" className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+        Đang tải dữ liệu từ máy chủ…
+      </p>
+    );
+  if (!loadErrors.length) return null;
+  return (
+    <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-500">
+      <span>
+        Không tải được: {loadErrors.join(", ")}. Số liệu các mục này có thể
+        đang trống hoặc cũ.
+      </span>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void loadAll()}
+        className="rounded-md border border-rose-500/40 px-2.5 py-1 text-xs font-semibold hover:bg-rose-500/15 disabled:opacity-50"
+      >
+        {loading ? "Đang thử lại…" : "Thử lại"}
+      </button>
+    </div>
+  );
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -505,6 +533,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         {/* Content Body */}
         <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 sm:px-6 lg:px-8 py-6 lg:py-7">
+          <LoadStatus />
           {children}
         </main>
       </div>

@@ -43,6 +43,9 @@ export interface AdminState {
   /** Config đã tải từ API; chưa tải thì không cho Validate/Publish để không đẩy dữ liệu rỗng lên. */
   configLoaded: boolean;
   configError: string | null;
+  /** loadAll đang chạy, và tên các nguồn lỗi ở lần tải gần nhất (AdminShell báo + nút thử lại). */
+  loading: boolean;
+  loadErrors: string[];
   cropsConfig: Record<string, CropConfigItem>;
   livestockMap: Record<string, LivestockConfigItem>;
   inventoryConfig: InventoryDomainConfig;
@@ -154,6 +157,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   domainVersions: {} as Record<ConfigDomain, number>,
   configLoaded: false,
   configError: null,
+  loading: false,
+  loadErrors: [],
   cropsConfig: {},
   livestockMap: {},
   inventoryConfig: {} as InventoryDomainConfig,
@@ -198,6 +203,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   },
 
   loadAll: async () => {
+    set({ loading: true });
     // Mỗi nguồn tải riêng: players lỗi không được làm mất config (và ngược lại)
     const [players, audit, giftcodes, cfg, rbac] = await Promise.allSettled([
       adminApi<ApiPlayer[]>(playersPath(get().playerQuery, 0)),
@@ -212,9 +218,20 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     const token = adminToken.get();
     // Token hết hạn: adminApi đã xóa token, quay về màn đăng nhập
     if (!token) {
-      set({ isAuthenticated: false, user: null, configLoaded: false });
+      set({ isAuthenticated: false, user: null, configLoaded: false, loading: false });
       return;
     }
+    const labels = ["Người chơi", "Nhật ký", "Giftcode", "Cấu hình", "Phân quyền"];
+    set({
+      loading: false,
+      // 403 = vai trò không có quyền mục đó (vd. Support xem Giftcode), không phải lỗi tải
+      loadErrors: [players, audit, giftcodes, cfg, rbac].flatMap((r, i) =>
+        r.status === "rejected" &&
+        (r.reason as { status?: number }).status !== 403
+          ? [labels[i]!]
+          : [],
+      ),
+    });
     // Mở lại tab chỉ còn token: lấy thông tin Admin từ payload JWT (đã được server ký)
     const claims = JSON.parse(
       atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
