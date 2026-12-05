@@ -261,21 +261,23 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     // 2 món khác loại để chắc chắn là đổi chỗ, không phải gộp chồng
     const a = bag[0]!;
     const b = bag.find((i) => i.code !== a.code)!;
-    const move = (slot: number, target: number, key: string) =>
+    const move = (item: typeof a, target: number, targetItemId: string | null, key: string) =>
       inventory.moveItem(
         playerId,
         {
           sourceStorage: "INVENTORY",
-          sourceSlot: slot,
+          sourceSlot: item.slot,
+          sourceItemId: item.id,
           targetStorage: "CHEST",
           targetSlot: target,
+          targetItemId,
         },
         key,
       );
 
-    await expect(move(a.slot, 40, "mv-0")).rejects.toThrow(/40 ô/);
-    await move(a.slot, 0, "mv-1");
-    expect(await move(b.slot, 0, "mv-2")).toMatchObject({ swapped: true });
+    await expect(move(a, 40, null, "mv-0")).rejects.toThrow(/40 ô/);
+    await move(a, 0, null, "mv-1");
+    expect(await move(b, 0, a.id, "mv-2")).toMatchObject({ swapped: true });
     const after = await inventory.list(playerId);
     expect(after.chest).toMatchObject({ capacity: 40 });
     expect(after.chest.items).toEqual([
@@ -389,7 +391,8 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     ).rejects.toThrow(/Bếp mở ở Cấp 2/);
     await p.player.update({ where: { id: playerId }, data: { level: 2 } });
     expect(await kitchen.getKitchen(playerId)).toMatchObject({ unlocked: true, stoves: [{ stove: 0, cooking: null }] });
-    await expect(kitchen.cook(playerId, "dish_banh_mi_nuong", "ck-first")).resolves.toMatchObject({ stove: 0 });
+    const first = await kitchen.cook(playerId, "dish_banh_mi_nuong", "ck-first");
+    expect(first.stove).toBe(0);
     await p.home.update({ where: { playerId }, data: { houseLevel: 2 } });
     expect((await kitchen.getKitchen(playerId)).stoves).toHaveLength(1);
     await expect(kitchen.cook(playerId, "dish_banh_mi_nuong", "ck-blocked")).rejects.toThrow(/lò thứ hai/);
@@ -407,24 +410,24 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       consumed: { prod_duck_egg: 1, crop_carrot: 1 },
     });
     expect(await count("prod_duck_egg")).toBe(egg0 - 1);
-    await kitchen.cancel(playerId, 1, "cc-1");
-    await kitchen.cancel(playerId, 0, "cc-first");
+    await kitchen.cancel(playerId, started, "cc-1");
+    await kitchen.cancel(playerId, first, "cc-first");
     expect(await count("prod_duck_egg")).toBe(egg0);
     expect(await count("crop_carrot")).toBe(carrot0);
   }, 30_000);
 
   it("bếp: túi đầy thì món nằm lại trong lò; nhận được món + XP; ăn món qua eatFood", async () => {
     const t0 = new Date();
-    await kitchen.cook(playerId, "dish_grilled_corn", "ck-2", t0);
+    const started = await kitchen.cook(playerId, "dish_grilled_corn", "ck-2", t0);
     const done = new Date(t0.getTime() + 61_000);
-    await expect(kitchen.collect(playerId, 0, "cl-0", t0)).rejects.toThrow(
+    await expect(kitchen.collect(playerId, started, "cl-0", t0)).rejects.toThrow(
       /chưa chín/,
     );
     await p.player.update({
       where: { id: playerId },
       data: { inventoryCapacity: 0 },
     });
-    await expect(kitchen.collect(playerId, 0, "cl-1", done)).rejects.toThrow(
+    await expect(kitchen.collect(playerId, started, "cl-1", done)).rejects.toThrow(
       /Túi đồ đã đầy/,
     );
     expect(await p.cookingJob.count({ where: { playerId } })).toBe(1);
@@ -436,7 +439,7 @@ describe.skipIf(!RUN)("DB concurrency", () => {
     const before = await p.player.findUniqueOrThrow({
       where: { id: playerId },
     });
-    expect(await kitchen.collect(playerId, 0, "cl-2", done)).toMatchObject({
+    expect(await kitchen.collect(playerId, started, "cl-2", done)).toMatchObject({
       dish: "dish_grilled_corn",
       xpGained: 15,
     });

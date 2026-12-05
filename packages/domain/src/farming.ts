@@ -118,6 +118,8 @@ export interface FarmingRepository {
     stolenCount: number;
     expectedDueAt: Date;
     expectedPlantedAt: Date | null;
+    expectedHasBug: boolean;
+    expectedHasWeed: boolean;
     energyCost: number;
     xpGained: number;
     now: Date;
@@ -462,6 +464,8 @@ export class HarvestCropUseCase {
       stolenCount: plot.stolenCount,
       expectedDueAt: data.plot.harvestDueAt ?? plot.harvestDueAt,
       expectedPlantedAt: data.plot.plantedAt,
+      expectedHasBug: data.plot.hasBug,
+      expectedHasWeed: data.plot.hasWeed,
       energyCost: energy.HARVEST_COST,
       xpGained: crop.xpReward,
       now,
@@ -527,6 +531,7 @@ export interface ClearPlotInput {
   playerId: string;
   plotIndex: number;
   uproot?: boolean;
+  plantedAt?: Date;
 }
 
 export interface ClearPlotOutput {
@@ -554,6 +559,10 @@ export class ClearPlotUseCase {
     }
 
     const { player, plot } = data;
+
+    if (input.plantedAt && plot.plantedAt?.getTime() !== input.plantedAt.getTime()) {
+      throw new ValidationError("Cây trong ô đã thay đổi, hãy tải lại nông trại");
+    }
 
     if (plot.status === "EMPTY") {
       throw new ValidationError("Ô đất đã trống sẵn, không cần dọn dẹp");

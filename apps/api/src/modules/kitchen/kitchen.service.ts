@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, Optional } from "@nestjs/common";
+import type { StoveRequest } from "@avoria/contracts";
 import { PrismaClient, Prisma } from "@avoria/database";
 import { QuestEvents, type GameplayConfig } from "@avoria/game-config";
 import { QuestService } from "../quest/quest.service";
@@ -70,6 +71,7 @@ export class KitchenService {
           stove,
           cooking: job
             ? {
+                jobId: job.id,
                 recipeCode: job.recipeCode,
                 finishAt: job.finishAt,
                 ready: job.finishAt <= now,
@@ -161,14 +163,14 @@ export class KitchenService {
         },
       });
       await this.quest?.track(playerId, QuestEvents.COOK, 1, recipeCode, tx);
-      return { stove, recipeCode, consumed, finishAt: job.finishAt };
+      return { stove, jobId: job.id, recipeCode, consumed, finishAt: job.finishAt };
     });
   }
 
   // Nhận món đã chín vào túi + XP; túi đầy thì từ chối và món vẫn nằm trong lò
   public async collect(
     playerId: string,
-    stove: number,
+    selection: StoveRequest,
     idempotencyKey: string,
     now = new Date(),
   ) {
@@ -182,7 +184,7 @@ export class KitchenService {
       idempotencyKey,
       async (tx) => {
         await lockPlayer(tx, playerId);
-        const job = await this.jobAt(tx, playerId, stove);
+        const job = await this.jobAt(tx, playerId, selection);
         if (job.finishAt > now) throw new BadRequestException("Món chưa chín");
         const dish = job.result as unknown as DishResult;
         await addInventoryItem(
@@ -202,7 +204,7 @@ export class KitchenService {
         await recordCollection(tx, playerId, dish.code, 1);
         const { player } = await grantXp(tx, playerId, dish.xp, (await this.config.get("energy")).data.needs);
         return {
-          stove,
+          stove: job.stove,
           dish: dish.code,
           xpGained: dish.xp,
           level: player.level,
@@ -214,14 +216,14 @@ export class KitchenService {
   // Hủy trước khi chín: trả đủ 100% đúng các nguyên liệu đã lấy
   public async cancel(
     playerId: string,
-    stove: number,
+    selection: StoveRequest,
     idempotencyKey: string,
     now = new Date(),
   ) {
     const { data: inv } = await this.config.get("inventory");
     return this.inTx(playerId, "kitchen-cancel", idempotencyKey, async (tx) => {
       await lockPlayer(tx, playerId);
-      const job = await this.jobAt(tx, playerId, stove);
+      const job = await this.jobAt(tx, playerId, selection);
       if (job.finishAt <= now)
         throw new BadRequestException("Món đã chín, hãy nhận món");
       const consumed = job.consumed as Record<string, number>;
@@ -244,7 +246,7 @@ export class KitchenService {
         );
       }
       await tx.cookingJob.delete({ where: { id: job.id } });
-      return { stove, refunded: consumed };
+      return { stove: job.stove, refunded: consumed };
     });
   }
 
@@ -260,11 +262,12 @@ export class KitchenService {
     return cooking.stovesByHouseTier[tier];
   }
 
-  private async jobAt(tx: Tx, playerId: string, stove: number) {
+  private async jobAt(tx: Tx, playerId: string, { stove, jobId }: StoveRequest) {
     const job = await tx.cookingJob.findUnique({
       where: { playerId_stove: { playerId, stove } },
     });
-    if (!job) throw new BadRequestException("Lò này đang trống");
+    if (job?.id !== jobId)
+      throw new ConflictException("Món trong lò đã thay đổi, hãy tải lại bếp");
     return job;
   }
 

@@ -430,7 +430,10 @@ export const BuyAnimalRequestSchema = z.object({
 export type BuyAnimalRequest = z.infer<typeof BuyAnimalRequestSchema>;
 export const CookRequestSchema = z.object({ recipeCode: z.string().min(1) });
 export type CookRequest = z.infer<typeof CookRequestSchema>;
-export const StoveRequestSchema = z.object({ stove: z.number().int().min(0) });
+export const StoveRequestSchema = z.object({
+  stove: z.number().int().min(0),
+  jobId: z.string().uuid(),
+});
 export type StoveRequest = z.infer<typeof StoveRequestSchema>;
 // version: phiên bản đơn bảng đang hiện (id:lần đổi); lệch thì server bắt tải lại thay vì giao/đổi nhầm đơn mới
 export const SlotRequestSchema = z.object({ slot: z.number().int().min(0), version: z.string().max(80).optional() });
@@ -456,8 +459,10 @@ export type CollectBarnRequest = z.infer<typeof CollectBarnRequestSchema>;
 export const MoveItemRequestSchema = z.object({
   sourceStorage: StorageTypeSchema,
   sourceSlot: z.number().int().min(0),
+  sourceItemId: z.string().uuid(),
   targetStorage: StorageTypeSchema,
   targetSlot: z.number().int().min(0),
+  targetItemId: z.string().uuid().nullable(),
 });
 export type MoveItemRequest = z.infer<typeof MoveItemRequestSchema>;
 
@@ -510,6 +515,7 @@ export type HarvestCropRequest = z.infer<typeof HarvestCropRequestSchema>;
 
 export const ClearPlotRequestSchema = z.object({
   plotIndex: z.number().int().min(0).max(47),
+  plantedAt: z.string().datetime(),
   /** Nhổ bỏ cây đang lớn (gieo nhầm): phải gửi rõ cờ này, không hoàn hạt. */
   uproot: z.boolean().optional(),
 });

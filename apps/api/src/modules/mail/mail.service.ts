@@ -189,7 +189,7 @@ export class MailService {
           ? Math.max(
               0,
               restTicket.max -
-                (await countInventoryItem(tx, playerId, item.code)),
+                (await countInventoryItem(tx, playerId, item.code, true)),
             )
           : item.quantity;
       const n = Math.min(

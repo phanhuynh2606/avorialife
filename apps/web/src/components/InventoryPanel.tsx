@@ -134,15 +134,23 @@ export function InventoryPanel({
     if (slot >= dest.capacity) return setError(to === "CHEST" ? "Nhà kho đã đầy." : "Túi đã đầy.");
     busyRef.current = true; setBusy(true); setError(null);
     try {
-      await idempotentApi("v1/inventory/move", {
-        method: "POST", body: JSON.stringify({ sourceStorage: from, sourceSlot: item.slot, targetStorage: to, targetSlot: slot }),
+      const result = await idempotentApi<{ moved: number }>("v1/inventory/move", {
+        method: "POST",
+        body: JSON.stringify({
+          sourceStorage: from, sourceSlot: item.slot, sourceItemId: item.id,
+          targetStorage: to, targetSlot: slot, targetItemId: same?.id ?? null,
+        }),
       });
+      if (result.moved === 0) setError("Chồng vật phẩm ở ô đích đã đầy.");
       setSelected(null);
-      await load();
       onChanged?.();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không chuyển được đồ.");
-    } finally { busyRef.current = false; setBusy(false); }
+    } finally {
+      await load().catch(() => undefined);
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
 
   function renderFooter() {

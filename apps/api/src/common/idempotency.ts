@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Logger } from "@nestjs/common";
 import type { RedisTokenService } from "../modules/auth/services/redis-token.service";
 import { IDEMPOTENCY_TTL_SECONDS } from "./constants";
 
@@ -15,6 +15,7 @@ export function requireIdempotencyKey(key: string | undefined): string {
 }
 
 const PENDING = "__pending__";
+const logger = new Logger("Idempotency");
 
 /**
  * Retry cùng key trả lại đúng kết quả lần đầu (Redis). Key được giữ chỗ trước khi chạy nên
@@ -34,15 +35,24 @@ export async function withIdempotency<T>(
   if (!(await redis.set(cacheKey, PENDING, IDEMPOTENCY_TTL_SECONDS, true))) {
     const cached = await redis.get(cacheKey);
     if (cached && cached !== PENDING) return JSON.parse(cached) as T;
-    throw new ConflictException("Thao tác này đang được xử lý");
+    throw new ConflictException({
+      message: "Thao tác này đang được xử lý",
+      code: "IDEMPOTENCY_PENDING",
+    });
   }
+  let result: T;
   try {
-    const result = await run(`${scope}:${key}`);
-    await redis.set(cacheKey, JSON.stringify(result), IDEMPOTENCY_TTL_SECONDS);
-    return result;
+    result = await run(`${scope}:${key}`);
   } catch (error) {
     // Lỗi thì nhả chỗ để người chơi thử lại được với cùng key
     await redis.del(cacheKey);
     throw error;
   }
+  try {
+    await redis.set(cacheKey, JSON.stringify(result), IDEMPOTENCY_TTL_SECONDS);
+  } catch {
+    // Giao dịch đã commit nên giữ chỗ và vẫn trả biên nhận, tránh chạy lại tác vụ.
+    logger.warn(`Không lưu được biên nhận Redis cho ${scope}`);
+  }
+  return result;
 }

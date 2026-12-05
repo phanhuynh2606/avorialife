@@ -75,7 +75,9 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
   function send(path: string, body: object, patch: Partial<FarmPlotView>) {
     onPatch(patch);
     const url = visitUsername ? `v1/farms/${encodeURIComponent(visitUsername)}/help` : `v1/farming/${path}`;
-    api<{ guildXpBonus?: number }>(url, { method: "POST", body: JSON.stringify({ plotIndex: plot.plotIndex, ...body }) })
+    api<{ guildXpBonus?: number }>(url, { method: "POST", body: JSON.stringify({
+      plotIndex: plot.plotIndex, ...(path === "clear" ? { plantedAt: plot.plantedAt } : {}), ...body,
+    }) })
       .then(result => {
         if (path === "plant" || path === "harvest") playSound(path === "plant" ? "farm_dig" : "farm_pick");
         if (path === "care" && "action" in body && body.action === "WATER") playSfx("water");

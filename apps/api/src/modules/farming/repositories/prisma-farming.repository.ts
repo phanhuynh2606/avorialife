@@ -1,6 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger, recordEventQuest } from "@avoria/database";
-import { EVENT_QUEST_METRIC, isPetSpecies } from "@avoria/game-config";
+import { EVENT_QUEST_METRIC, isPetSpecies, QuestEvents } from "@avoria/game-config";
 import { guildFarmXp, petBond } from "@avoria/domain";
 import { guildBenefits } from "../../guild/guild-benefits";
 import {
@@ -19,15 +19,18 @@ import {
   getEffectiveEnergy,
   grantXp,
   lockPlayer,
+  lockPlayerRow,
 } from "../../../common/player-state";
 import { withAnalyticsTransaction } from "../../analytics/record-event";
 import { GameConfigService } from "../../game-config/game-config.service";
+import { QuestService } from "../../quest/quest.service";
 
 @Injectable()
 export class PrismaFarmingRepository implements FarmingRepository {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: GameConfigService,
+    @Optional() private readonly quest?: QuestService,
   ) {}
 
   private async energyCfg() {
@@ -140,7 +143,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
     hasWeed: boolean;
   }) {
     return this.prisma.$transaction(
-      async (tx: Prisma.TransactionClient | any) => {
+      async (tx: Prisma.TransactionClient) => {
         const home = await tx.home.findUnique({
           where: { playerId: params.playerId },
         });
@@ -148,32 +151,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        // Trừ hạt giống trong túi đồ
-        const seedItem = await tx.inventoryItem.findFirst({
-          where: {
-            playerId: params.playerId,
-            storageType: "INVENTORY",
-            quantity: { gt: 0 },
-            itemDefinition: { code: params.cropKey },
-          },
-        });
-
-        if (!seedItem) {
-          throw new ValidationError(
-            `Không tìm thấy hạt giống ${params.cropKey} trong túi đồ`,
-          );
-        }
-
-        if (seedItem.quantity > 1) {
-          await tx.inventoryItem.update({
-            where: { id: seedItem.id },
-            data: { quantity: { decrement: 1 } },
-          });
-        } else {
-          await tx.inventoryItem.delete({
-            where: { id: seedItem.id },
-          });
-        }
+        await removeInventoryItem(tx, params.playerId, params.cropKey, 1);
 
         // Trừ thể lực người chơi (đã cộng phần hồi tự nhiên, khóa dòng người chơi)
         const updatedPlayer = {
@@ -205,6 +183,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
             stolenCount: 0,
           },
         );
+        // Ghi theo từng ô để lô dừng giữa chừng vẫn giữ tiến độ của ô đã làm.
+        await this.quest?.track(params.playerId, QuestEvents.PLANT, 1, undefined, tx);
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -266,6 +246,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
           },
           care.data,
         );
+        if (!params.actorId)
+          await this.quest?.track(actor, QuestEvents.CARE, 1, undefined, tx);
 
         return {
           plot: this.mapPlot(updatedPlot),
@@ -288,6 +270,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
     stolenCount: number;
     expectedDueAt: Date;
     expectedPlantedAt: Date | null;
+    expectedHasBug: boolean;
+    expectedHasWeed: boolean;
     energyCost: number;
     xpGained: number;
     now: Date;
@@ -302,43 +286,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
           throw new NotFoundError("Nông trại người chơi", params.playerId);
         }
 
-        await addInventoryItem(
-          tx,
-          params.playerId,
-          {
-            code: params.productCode,
-            name: params.productName,
-            type: "CROP",
-            sellPriceGold: params.sellXuPerUnit,
-          },
-          params.quantity,
-          (await this.config.get("inventory")).data,
-        );
-        await recordCollection(
-          tx,
-          params.playerId,
-          params.productCode,
-          params.quantity,
-        );
-
-        // Cập nhật người chơi
-        await changeEnergy(
-          tx,
-          params.playerId,
-          -params.energyCost,
-          await this.energyCfg(),
-        );
-        const benefits = await guildBenefits(tx, params.playerId, this.config);
-        const guildXpBonus = guildFarmXp(params.xpGained, benefits?.farmXpBonusBps ?? 0);
-        const { player: updatedPlayer, reputationGained } = await grantXp(
-          tx,
-          params.playerId,
-          params.xpGained,
-          (await this.energyCfg()).needs,
-          guildXpBonus,
-        );
-
-        // Chỉ ô đang chín mới thu được: request thu hoạch thứ 2 song song bị từ chối
+        // Giữ thứ tự khóa người chơi trước ô, rồi xác nhận đầu vào sản lượng trước khi phát đồ.
+        await lockPlayerRow(tx, params.playerId);
         const updatedPlot = await this.claimPlot(
           tx,
           home.id,
@@ -349,6 +298,8 @@ export class PrismaFarmingRepository implements FarmingRepository {
             harvestDueAt: params.expectedDueAt,
             plantedAt: params.expectedPlantedAt,
             stolenCount: params.stolenCount,
+            hasBug: params.expectedHasBug,
+            hasWeed: params.expectedHasWeed,
           },
           {
             cropKey: null,
@@ -364,6 +315,27 @@ export class PrismaFarmingRepository implements FarmingRepository {
           },
         );
 
+        await addInventoryItem(
+          tx,
+          params.playerId,
+          {
+            code: params.productCode,
+            name: params.productName,
+            type: "CROP",
+            sellPriceGold: params.sellXuPerUnit,
+          },
+          params.quantity,
+          (await this.config.get("inventory")).data,
+        );
+        await recordCollection(tx, params.playerId, params.productCode, params.quantity);
+        const energy = await this.energyCfg();
+        await changeEnergy(tx, params.playerId, -params.energyCost, energy);
+        const benefits = await guildBenefits(tx, params.playerId, this.config);
+        const guildXpBonus = guildFarmXp(params.xpGained, benefits?.farmXpBonusBps ?? 0);
+        const { player: updatedPlayer, reputationGained } = await grantXp(
+          tx, params.playerId, params.xpGained, energy.needs, guildXpBonus,
+        );
+        await this.quest?.track(params.playerId, QuestEvents.HARVEST, 1, params.productCode, tx);
         await recordEventQuest(
           tx, params.playerId, { metric: EVENT_QUEST_METRIC.HARVEST }, params.now,
         );
@@ -478,6 +450,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           hasWater: params.hasWater,
         },
       );
+      await this.quest?.track(params.playerId, QuestEvents.FERTILIZE, 1, undefined, tx);
       return { plot: this.mapPlot(plot), remainingEnergy };
     });
   }
@@ -524,6 +497,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
           status: "EMPTY",
         },
       });
+      await this.quest?.track(params.playerId, QuestEvents.EXPAND, 1, undefined, tx);
 
       return {
         plot: this.mapPlot(newPlot),

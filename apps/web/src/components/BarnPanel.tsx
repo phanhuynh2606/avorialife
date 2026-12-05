@@ -2,7 +2,7 @@
 
 import { CROPS_CONFIG, LIVESTOCK_CONFIG, barnOf, type BarnType, type Species } from "@avoria/game-config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, idempotentApi } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
 import { playSound, type SoundName } from "@avoria/game-client/audio";
 import { Icon, StatusIcon } from "./icons";
@@ -38,8 +38,6 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
   const [loadErr, setLoadErr] = useState(false);
   // Số phần cám trong túi: nút mua chỉ bỏ vào túi, phải hiện số để người chơi biết bấm "Đổ" mới cho ăn
   const [feedInBag, setFeedInBag] = useState<number | null>(null);
-  // Giữ key của thao tác chưa rõ kết quả (lỗi mạng): bấm lại cùng thao tác thì server trả kết quả cũ, không trừ 2 lần
-  const pending = useRef<{ sig: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [now, setNow] = useState(() => Date.now() + offset);
@@ -66,20 +64,15 @@ export function BarnPanel({ type, level, offset, onClose, onChanged, onToast }: 
     return () => clearInterval(id);
   }, [load, offset]);
 
-  // Thao tác có tiền/vật phẩm: lỗi mạng giữ key để thử lại an toàn; server đã trả lời (ApiError) thì bỏ key
   async function act(path: string, body: object, done?: string) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    const sig = path + JSON.stringify(body);
-    if (pending.current?.sig !== sig) pending.current = { sig, key: crypto.randomUUID() };
     try {
-      await api(`v1/livestock/${path}`, { method: "POST", headers: { "Idempotency-Key": pending.current.key }, body: JSON.stringify(body) });
-      pending.current = null;
+      await idempotentApi(`v1/livestock/${path}`, { method: "POST", body: JSON.stringify(body) });
       barnSound(path, body);
       if (done) onToast(done);
     } catch (e) {
-      if (e instanceof ApiError) pending.current = null;
       onToast(e instanceof ApiError ? e.message : "Mất kết nối, bấm lại để thử tiếp.");
     } finally {
       // Thành công hay lỗi vẫn tải lại chuồng + HUD để thấy trạng thái thật

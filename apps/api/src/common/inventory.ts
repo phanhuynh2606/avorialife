@@ -36,10 +36,12 @@ export async function addInventoryItem(
       sellPriceGold: BigInt(def.sellPriceGold ?? 0),
       isTradeable: def.isTradeable ?? true,
     },
-    // Giá bán/maxStack theo config đang Published: Admin đổi giá thì lần thêm đồ kế tiếp cập nhật luôn
+    // Chỉ nguồn có giá mới được cập nhật giá bán của định nghĩa dùng chung.
     update: {
       maxStack: inv.MAX_STACK,
-      sellPriceGold: BigInt(def.sellPriceGold ?? 0),
+      ...(def.sellPriceGold === undefined
+        ? {}
+        : { sellPriceGold: BigInt(def.sellPriceGold) }),
     },
   });
 
@@ -149,11 +151,12 @@ export async function countInventoryItem(
   tx: Tx,
   playerId: string,
   code: string,
+  includeChest = false,
 ): Promise<number> {
   const agg = await tx.inventoryItem.aggregate({
     where: {
       playerId,
-      storageType: "INVENTORY",
+      ...(includeChest ? {} : { storageType: "INVENTORY" }),
       itemDefinition: { code },
     },
     _sum: { quantity: true },

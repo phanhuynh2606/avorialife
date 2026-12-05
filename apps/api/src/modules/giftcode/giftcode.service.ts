@@ -125,11 +125,17 @@ export class GiftcodeService {
       const taken = await tx.giftCode.updateMany({
         where: {
           id: gift.id,
+          disabled: false,
           ...(gift.maxUses != null ? { used: { lt: gift.maxUses } } : {}),
         },
         data: { used: { increment: 1 } },
       });
-      if (taken.count === 0) throw unavailable("Mã quà tặng đã hết lượt nhận");
+      if (taken.count === 0) {
+        const latest = await tx.giftCode.findUnique({ where: { id: gift.id } });
+        throw unavailable(latest?.disabled
+          ? "Mã quà tặng này đã ngừng sử dụng"
+          : "Mã quà tặng đã hết lượt nhận");
+      }
       await tx.giftCodeRedemption.create({
         data: { codeId: gift.id, playerId },
       });

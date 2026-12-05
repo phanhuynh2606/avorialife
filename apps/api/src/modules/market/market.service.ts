@@ -66,6 +66,7 @@ export class MarketService {
 
   // Quầy hết hạn: đánh dấu EXPIRED và trả đồ còn lại qua Hộp thư (gọi lười khi người bán xem/treo)
   private async expire(tx: Tx, sellerId: string, now: Date) {
+    await lockPlayerRow(tx, sellerId);
     const due = await tx.marketListing.findMany({
       where: { sellerId, status: "ACTIVE", expiresAt: { lte: now } },
     });
@@ -232,6 +233,8 @@ export class MarketService {
   public async cancel(meId: string, listingId: string) {
     const { data: mailCfg } = await this.config.get("mail");
     return this.prisma.$transaction(async (tx: Tx) => {
+      // Đọc số còn lại dưới cùng khóa mà lượt mua dùng cho người bán.
+      await lockPlayerRow(tx, meId);
       const l = await tx.marketListing.findUnique({ where: { id: listingId } });
       if (!l || l.sellerId !== meId || l.status !== "ACTIVE")
         throw new NotFoundException("Không có quầy này");
@@ -346,7 +349,6 @@ export class MarketService {
             code: l.itemCode,
             name: l.itemName,
             type: l.itemType,
-            sellPriceGold: Number(l.npcPrice),
           },
           quantity,
           inv,

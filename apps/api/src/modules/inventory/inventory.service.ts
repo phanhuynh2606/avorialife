@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, Optional } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import { MoveItemRequest } from "@avoria/contracts";
 import {
@@ -188,8 +188,9 @@ export class InventoryService {
               include: { itemDefinition: true },
             });
           const src = await at(req.sourceStorage, req.sourceSlot);
-          if (!src) throw new BadRequestException("Ô nguồn không có đồ");
           const dst = await at(req.targetStorage, req.targetSlot);
+          if (src?.id !== req.sourceItemId || (dst?.id ?? null) !== req.targetItemId)
+            throw new ConflictException("Vật phẩm đã đổi vị trí, hãy tải lại túi đồ");
           if (dst?.id === src.id) return { moved: 0 };
 
           const place = {
@@ -206,8 +207,9 @@ export class InventoryService {
           if (dst.itemDefinitionId === src.itemDefinitionId) {
             const moved = Math.min(
               src.quantity,
-              dst.itemDefinition.maxStack - dst.quantity,
+              Math.max(0, dst.itemDefinition.maxStack - dst.quantity),
             );
+            if (moved === 0) return { moved };
             await tx.inventoryItem.update({
               where: { id: dst.id },
               data: { quantity: { increment: moved } },

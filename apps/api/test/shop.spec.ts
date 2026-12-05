@@ -92,6 +92,19 @@ function fakeRedis() {
 }
 
 describe("withIdempotency", () => {
+  it("vẫn trả biên nhận sau commit nếu Redis lỗi lúc ghi kết quả", async () => {
+    const redis = fakeRedis();
+    const storePending = redis.set.getMockImplementation()!;
+    redis.set.mockImplementationOnce(storePending).mockRejectedValueOnce(new Error("Redis offline"));
+    const run = vi.fn().mockResolvedValue({ ok: true });
+    await expect(withIdempotency(redis as any, "shop-buy", "player", "key", run))
+      .resolves.toEqual({ ok: true });
+    expect(redis.del).not.toHaveBeenCalled();
+    await expect(withIdempotency(redis as any, "shop-buy", "player", "key", run))
+      .rejects.toMatchObject({ response: { code: "IDEMPOTENCY_PENDING" } });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("2 request cùng key song song: chỉ 1 cái chạy, cái kia nhận 409", async () => {
     const redis = fakeRedis();
     let release!: () => void;

@@ -20,6 +20,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status: number,
     public readonly details: string[] = [],
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -69,7 +70,11 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
         "Có lỗi xảy ra, thử lại sau ít phút.",
       res.status,
       body?.errors ?? [],
+      body?.code,
     );
+  }
+  if (body === null && res.status !== 204) {
+    throw new ApiError("Chưa nhận được kết quả từ máy chủ, hãy thử lại.", 0);
   }
   return body?.data;
 }
@@ -136,7 +141,7 @@ export async function api<T = unknown>(
 // (cùng path + body) gửi lại key cũ để server trả kết quả cũ thay vì trừ lần hai. Server trả lời rõ thì bỏ key.
 const retryKeys = new Map<string, string>();
 export async function idempotentApi<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const sig = `${path} ${typeof init.body === "string" ? init.body : ""}`;
+  const sig = `${init.method ?? "POST"} ${path} ${typeof init.body === "string" ? init.body : ""}`;
   const key = retryKeys.get(sig) ?? crypto.randomUUID();
   retryKeys.set(sig, key);
   try {
@@ -144,7 +149,7 @@ export async function idempotentApi<T = unknown>(path: string, init: RequestInit
     retryKeys.delete(sig);
     return result;
   } catch (e) {
-    if (e instanceof ApiError && e.status > 0 && e.status < 500) retryKeys.delete(sig);
+    if (e instanceof ApiError && e.status > 0 && e.status < 500 && e.code !== "IDEMPOTENCY_PENDING") retryKeys.delete(sig);
     throw e;
   }
 }

@@ -557,6 +557,18 @@ describe("Domain: GetHomePlotsUseCase", () => {
 });
 
 describe("Domain: ClearPlotUseCase", () => {
+  it("không nhổ cây khác đã được gieo trong cùng ô", async () => {
+    const plantedAt = new Date("2026-11-11T12:00:00Z");
+    const { repo } = createMockFarmingRepo({
+      plot: { status: "GROWING", cropKey: "seed_wheat", plantedAt, harvestDueAt: new Date("2026-11-11T12:30:00Z") },
+    });
+    const clear = vi.spyOn(repo, "clearPlot");
+    await expect(new ClearPlotUseCase(repo, cfg).execute({
+      playerId: "p_123", plotIndex: 0, uproot: true, plantedAt: new Date(plantedAt.getTime() - 1000),
+    }, plantedAt)).rejects.toThrow(/đã thay đổi/);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
   it("should clear withered plot successfully and deduct 1 energy", async () => {
     const { repo, player } = createMockFarmingRepo({
       plot: {

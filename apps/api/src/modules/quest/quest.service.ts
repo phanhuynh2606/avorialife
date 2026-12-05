@@ -898,7 +898,7 @@ export class QuestService {
             ? Math.min(
                 it.quantity,
                 restTicket.max -
-                  (await countInventoryItem(tx, playerId, it.code)),
+                  (await countInventoryItem(tx, playerId, it.code, true)),
               )
             : it.quantity;
         if (quantity <= 0) continue;

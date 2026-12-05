@@ -51,7 +51,7 @@ export class KitchenController {
   ) {
     return this.kitchen.collect(
       user.playerId,
-      body.stove,
+      body,
       requireIdempotencyKey(key),
     );
   }
@@ -64,7 +64,7 @@ export class KitchenController {
   ) {
     return this.kitchen.cancel(
       user.playerId,
-      body.stove,
+      body,
       requireIdempotencyKey(key),
     );
   }

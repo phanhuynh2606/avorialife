@@ -34,9 +34,7 @@ import {
   FertilizePlotUseCase,
   BatchFarmUseCase,
 } from "@avoria/domain";
-import { QuestEvents } from "@avoria/game-config";
 import { PrismaFarmingRepository } from "./repositories/prisma-farming.repository";
-import { QuestService } from "../quest/quest.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -63,7 +61,6 @@ export class FarmingController {
 
   constructor(
     repo: PrismaFarmingRepository,
-    private readonly questService: QuestService,
     config: GameConfigService,
     @Optional() private readonly redis?: RedisTokenService,
   ) {
@@ -90,13 +87,11 @@ export class FarmingController {
     @Body(new ZodValidationPipe(PlantCropRequestSchema))
     body: PlantCropRequest,
   ) {
-    const result = await this.plant.execute({
+    return this.plant.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       cropKey: body.seedItemCode,
     });
-    await this.questService.track(user.playerId, QuestEvents.PLANT);
-    return result;
   }
 
   // Chăm sóc cây trồng (tưới nước, bắt sâu, làm cỏ)
@@ -106,13 +101,11 @@ export class FarmingController {
     @Body(new ZodValidationPipe(CarePlotRequestSchema))
     body: CarePlotRequest,
   ) {
-    const result = await this.care.execute({
+    return this.care.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       action: body.action,
     });
-    await this.questService.track(user.playerId, QuestEvents.CARE);
-    return result;
   }
 
   // Thu hoạch nông sản khi cây đã đến thời điểm chín
@@ -122,17 +115,10 @@ export class FarmingController {
     @Body(new ZodValidationPipe(HarvestCropRequestSchema))
     body: HarvestCropRequest,
   ) {
-    const result = await this.harvest.execute({
+    return this.harvest.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
     });
-    await this.questService.track(
-      user.playerId,
-      QuestEvents.HARVEST,
-      1,
-      result.harvestedCrop.code,
-    );
-    return result;
   }
 
   // Cuốc dọn cây bị héo úa (WITHERED) để đưa ô đất về trạng thái trống
@@ -146,6 +132,7 @@ export class FarmingController {
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       uproot: body.uproot,
+      plantedAt: new Date(body.plantedAt),
     });
   }
 
@@ -156,13 +143,11 @@ export class FarmingController {
     @Body(new ZodValidationPipe(FertilizePlotRequestSchema))
     body: FertilizePlotRequest,
   ) {
-    const result = await this.fertilize.execute({
+    return this.fertilize.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       fertilizerCode: body.fertilizerCode,
     });
-    await this.questService.track(user.playerId, QuestEvents.FERTILIZE);
-    return result;
   }
 
   // Khai hoang ô đất mới: kiểm tra trần ô theo Level, chi phí theo calculatePlotUnlockCost
@@ -172,12 +157,10 @@ export class FarmingController {
     @Body(new ZodValidationPipe(ExpandPlotRequestSchema))
     body: ExpandPlotRequest,
   ) {
-    const result = await this.expand.execute({
+    return this.expand.execute({
       playerId: user.playerId,
       plotIndex: body.plotIndex,
     });
-    await this.questService.track(user.playerId, QuestEvents.EXPAND);
-    return result;
   }
 
   // Thu/chăm/gieo cả vườn (Lv 5, PD-21); retry cùng Idempotency-Key trả lại kết quả lô cũ
@@ -192,28 +175,11 @@ export class FarmingController {
       "farm-batch",
       user.playerId,
       requireIdempotencyKey(key),
-      async () => {
-        const result = await this.batch.execute({
-          playerId: user.playerId,
-          action: body.action,
-          seedCode: body.seedCode,
-        });
-        for (const r of result.results.filter((x) => x.ok)) {
-          if (r.action === "HARVEST")
-            await this.questService.track(
-              user.playerId,
-              QuestEvents.HARVEST,
-              1,
-              r.itemCode,
-            );
-          else
-            await this.questService.track(
-              user.playerId,
-              r.action === "PLANT" ? QuestEvents.PLANT : QuestEvents.CARE,
-            );
-        }
-        return result;
-      },
+      () => this.batch.execute({
+        playerId: user.playerId,
+        action: body.action,
+        seedCode: body.seedCode,
+      }),
     );
   }
 }

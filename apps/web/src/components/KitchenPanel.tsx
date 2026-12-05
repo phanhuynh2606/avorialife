@@ -24,7 +24,7 @@ export interface KitchenData {
   unlockLevel: number;
   have: Record<string, number>;
   names: Record<string, string>;
-  stoves: { stove: number; cooking: { recipeCode: string; finishAt: string; ready: boolean } | null }[];
+  stoves: { stove: number; cooking: { jobId: string; recipeCode: string; finishAt: string; ready: boolean } | null }[];
   recipes: Recipe[];
 }
 interface KitchenPanelProps { onClose: () => void; onChanged: () => void }
@@ -91,8 +91,8 @@ export function KitchenBody({ data, now, busy, act }: { data: KitchenData; now: 
                 <div className="kc-bar"><i style={{ width: `${pct}%` }} /></div>
               </div>
               {ready
-                ? <button className="gpn-btn sm" disabled={busy} onClick={() => act(`${K.BASE}/${K.COLLECT}`, { stove })}>Nhận món</button>
-                : <button className="gpn-btn sm alt" disabled={busy} title="Huỷ nấu, nhận lại nguyên liệu" onClick={() => act(`${K.BASE}/${K.CANCEL}`, { stove })}>Huỷ</button>}
+                ? <button className="gpn-btn sm" disabled={busy} onClick={() => act(`${K.BASE}/${K.COLLECT}`, { stove, jobId: cooking.jobId })}>Nhận món</button>
+                : <button className="gpn-btn sm alt" disabled={busy} title="Huỷ nấu, nhận lại nguyên liệu" onClick={() => act(`${K.BASE}/${K.CANCEL}`, { stove, jobId: cooking.jobId })}>Huỷ</button>}
             </> : <div className="kc-sinfo"><b>Lò {stove + 1} trống</b><small>Chọn món bên dưới để nấu</small></div>}
           </div>;
         })}
