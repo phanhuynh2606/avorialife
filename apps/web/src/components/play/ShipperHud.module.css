@@ -1,0 +1,31 @@
+.hud {
+  position: fixed;
+  z-index: 22;
+  inset-block-start: max(84px, calc(env(safe-area-inset-top) + 72px));
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 6px;
+  width: min(290px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.hud > * {
+  min-width: 0;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid #657287;
+  border-radius: 8px;
+  color: #fff6e0;
+  background: rgba(15, 23, 42, 0.82);
+  text-align: start;
+  cursor: pointer;
+}

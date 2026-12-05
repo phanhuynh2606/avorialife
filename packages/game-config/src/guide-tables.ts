@@ -386,6 +386,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           `Từ Xe máy / Ô tô trở lên · ${shipper.rules.PASSENGER.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.PASSENGER.minSeconds} giây`,
         ],
         ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
+        ["Lời mời khi đang trong ca", `${duration(shipper.offerLeaseSeconds)} để nhận · chờ ${duration(shipper.skipBackoffSeconds)} sau khi bỏ qua`],
+        ["Xác nhận dừng tại điểm lấy hoặc giao", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],
       ],
     },
     {

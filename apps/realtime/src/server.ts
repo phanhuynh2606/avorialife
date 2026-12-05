@@ -1,4 +1,6 @@
-import { randomInt } from "node:crypto";
+import type { ShipperRuntime } from "./shipper/runtime";
+import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { randomInt, randomUUID } from "node:crypto";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
 import { Server } from "socket.io";
@@ -132,6 +134,7 @@ export function createRealtimeServer(
     jwtSecret: string;
     origins: string[];
     presence: PresenceStore;
+    shipper?: ShipperRuntime;
     recordEventVisit?(playerId: string, poiCode: string, now: Date): Promise<void>;
     checkpoints: CheckpointStore;
     chat: ChatStore;
@@ -161,6 +164,31 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
+  if (opts.shipper) {
+    const runtime = opts.shipper;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let cadence = DEFAULT_GAMEPLAY_CONFIG.shipper.arrivalSampleMs;
+    const tick = async () => {
+      const started = Date.now();
+      try {
+        cadence = await runtime.tick((playerId) => {
+          const d = online.get(playerId)?.data;
+          if (!d?.cityVisit || !d.pos || d.interior) return null;
+          return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
+        }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
+        (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END));
+      } catch (error) {
+        console.error("[Realtime] Không đồng bộ được ca Shipper:", error);
+      }
+      if (!closed) timer = setTimeout(tick, Math.max(0, cadence - (Date.now() - started))).unref();
+    };
+    timer = setTimeout(tick, cadence).unref();
+    server.once("close", () => {
+      closed = true;
+      clearTimeout(timer);
+    });
+  }
   const minigame =
     opts.minigameConfig &&
     new MinigameHub({
@@ -304,10 +332,12 @@ export function createRealtimeServer(
 
   const loadVehicle = async (socket: GameSocket) => {
     const v = await opts.vehicles?.load(socket.data.playerId).catch(() => null);
+    if (socket.data.vehicle !== v?.kind) socket.data.riding = false;
     socket.data.vehicle = v?.kind ?? null;
     socket.data.fuelM = v?.fuelM ?? 0;
     socket.data.chargeUntil = v?.chargeUntil?.getTime() ?? 0;
     socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(socket.data));
+    if (socket.data.zoneId) writePresence(socket.data);
   };
 
   const checkEventVisit = (d: SocketData, now: number) => {
@@ -336,7 +366,8 @@ export function createRealtimeServer(
         JSON.stringify(
           d.interior
             ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true }
-            : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null },
+            : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
+                cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null },
         ),
         "EX",
         PRESENCE_TTL_SECONDS,
@@ -410,6 +441,7 @@ export function createRealtimeServer(
     if (!isCurrent(socket, lifecycle) || !socket.data.pos) return;
     socket.join(zoneId);
     socket.data.zoneId = zoneId;
+    if (!socket.data.interior) socket.data.cityVisit ??= randomUUID();
     setCell(socket);
     writePresence(socket.data);
     socket.emit(RealtimeEvents.ZONE_SNAPSHOT, {
@@ -545,7 +577,11 @@ export function createRealtimeServer(
     });
 
     registerInteriorHandlers(socket, {
-      leaveZone,
+      leaveZone: (s) => {
+        leaveZone(s);
+        s.data.cityVisit = undefined;
+        writePresence(s.data);
+      },
       enterZone,
       fail,
       // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis
@@ -562,6 +598,7 @@ export function createRealtimeServer(
       void flushFuel(socket);
       leaveZone(socket);
       socket.data.pos = undefined;
+      socket.data.cityVisit = undefined;
       writePresence(socket.data);
     });
 
@@ -646,7 +683,11 @@ export function createRealtimeServer(
       checkEventVisit(d, now);
       d.lastMoveAt = now;
       d.moveCredit = Math.min(Math.max(elapsed - distance / (speed * 1.1), 0), MOVE_CREDIT_MAX_S);
-      d.riding = riding;
+      if (!inside) d.shipperMeters = (d.shipperMeters ?? 0) + distance;
+      if (d.riding !== riding) {
+        d.riding = riding;
+        writePresence(d);
+      }
       d.vehicleYaw = vehicleYaw;
       jobs?.onMove();
       // dắt xe qua phố đi bộ thì không tốn xăng/điện

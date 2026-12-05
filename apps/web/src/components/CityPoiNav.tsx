@@ -1,4 +1,5 @@
 "use client";
+import { GiCardboardBox } from "./icons";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -749,7 +750,7 @@ export function CityPoiNav({
                                 />
                               )}
                               <div className="cm-item-txt">
-                                <strong>{marks[p.code] && <b className="cm-mark">{marks[p.code]}</b>}{p.name}</strong>
+                                <strong>{p.code === shipperTarget && <GiCardboardBox aria-label="Điểm Shipper" />}{marks[p.code] && <b className="cm-mark">{marks[p.code]}</b>}{p.name}</strong>
                                 <small>
                                   {ZONES[p.zoneId].name}
                                   {p.npc

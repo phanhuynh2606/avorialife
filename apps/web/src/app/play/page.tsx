@@ -42,6 +42,7 @@ import {
   PhonePanel, PlotPanel, TreePanel, HomeSheet,
   ExpandPlotSheet, ChatReportSheet, PlayerCardSheet,
 } from "../../components/play/PlayPanels";
+import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { api, ApiError, logout } from "../../lib/api";
@@ -196,7 +197,7 @@ export default function PlayPage() {
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
-    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, serverInCityRef, closeModals,
@@ -219,7 +220,7 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior, setNavTarget });
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: place === "city" && !interior && !cityReconnecting, shiftVersion: shipperShiftVersion, setNavTarget });
 
   usePlayPolling({
     bridge, playerId: guest ? undefined : profile?.id, placeKnown,
@@ -623,8 +624,18 @@ export default function PlayPage() {
           onTargetCodeChange={setNavTarget}
           onReturnFarm={leaveCity}
           onNotice={setToast}
-          marks={shipper.target ? { ...mapMarks, [shipper.target]: "📦" } : mapMarks}
+          marks={mapMarks}
           shipperTarget={shipper.target}
+        />
+      )}
+      {place === "city" && !interior && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
+        <ShipperHud
+          board={shipper.board}
+          offer={shipperOffer}
+          onOfferAnswered={onShipperOfferAnswered}
+          clockOffset={shipper.clockOffset}
+          onRefresh={shipper.refresh}
+          onOpen={() => setShipperOpen(true)}
         />
       )}
       {place === "city" && !interior && (
@@ -644,7 +655,6 @@ export default function PlayPage() {
             paused3d
           }
           shipperTarget={shipper.target}
-          shipperPickedUp={!!shipper.board?.active?.pickedUp}
           onOpenShipper={() => setShipperOpen(true)}
         />
       )}
@@ -787,6 +797,7 @@ export default function PlayPage() {
       )}
       {shipperOpen && profile && createPortal(
         <ShipperPanel board={shipper.board} clockOffset={shipper.clockOffset} loadError={shipper.error}
+          offer={shipperOffer} onOfferAnswered={onShipperOfferAnswered}
           inCity={place === "city" && !interior} level={profile.level} onClose={() => setShipperOpen(false)}
           onRefresh={shipper.refresh} onChanged={() => void refreshAll().catch(() => undefined)} onToast={setToast}
           onNavigate={(code) => { setNavTarget(code); setShipperOpen(false); }} />, document.body)}

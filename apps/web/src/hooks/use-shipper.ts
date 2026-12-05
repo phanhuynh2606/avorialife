@@ -2,6 +2,7 @@
 
 import {
   ApiRoutes,
+  SHIPPER_STATUS,
   ShipperBoardSchema,
   type ShipperBoard,
 } from "@avoria/contracts";
@@ -20,6 +21,7 @@ interface ShipperOptions {
   enabled: boolean;
   open: boolean;
   inCity: boolean;
+  shiftVersion: number;
   setNavTarget: Dispatch<SetStateAction<string | null>>;
 }
 
@@ -27,6 +29,7 @@ export function useShipper({
   enabled,
   open,
   inCity,
+  shiftVersion,
   setNavTarget,
 }: ShipperOptions) {
   const [board, setBoard] = useState<ShipperBoard | null>(null);
@@ -63,14 +66,15 @@ export function useShipper({
   }, [enabled, refresh]);
 
   useEffect(() => {
-    if (enabled && open) void refresh().catch(() => undefined);
-  }, [enabled, open, refresh]);
+    if (enabled && (open || inCity || shiftVersion > 0)) void refresh().catch(() => undefined);
+  }, [enabled, open, inCity, shiftVersion, refresh]);
 
   useEffect(() => {
     if (!enabled || !board) return;
     const now = Date.now() + clockOffset;
+    const receiving = inCity && board.shift && !board.shift.endedAt;
     const deadline =
-      board.active?.deadlineAt ?? (open ? board.refreshAt : null);
+      board.active?.deadlineAt ?? (open || receiving ? board.refreshAt : null);
     const midnight =
       open && board.unlocked
         ? getGameDayStart(new Date(now)).getTime() + DAY_MS
@@ -82,11 +86,11 @@ export function useShipper({
       Math.max(100, next - now + 100),
     );
     return () => clearTimeout(timer);
-  }, [board, clockOffset, enabled, open, refresh]);
+  }, [board, clockOffset, enabled, open, inCity, refresh]);
 
   const order = board?.active;
   const target = order
-    ? order.pickedUp
+    ? order.pickedUp && order.status !== SHIPPER_STATUS.RETURNING
       ? order.dropoffPoi
       : order.pickupPoi
     : null;

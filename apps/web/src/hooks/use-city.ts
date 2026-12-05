@@ -3,7 +3,7 @@
 import { INTERIORS, JOBS_CONFIG, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
-import type { ChatMessageEvent, RealtimePlayerState, TableView } from "@avoria/contracts";
+import type { ChatMessageEvent, RealtimePlayerState, ShipperOfferEvent, TableView } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -63,6 +63,8 @@ export function useCity(input: Input) {
   const [cityErr, setCityErr] = useState<string | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
+  const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
+  const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
   const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
@@ -111,6 +113,7 @@ export function useCity(input: Input) {
   // Về vườn (tự bấm, bị đá, mất kết nối hẳn)
   const backToFarm = useCallback(() => {
     cb.current.closeModals();
+    setShipperOffer(null);
     lastCityPosRef.current = null;
     resetCityView();
     serverInCityRef.current = false;
@@ -154,6 +157,11 @@ export function useCity(input: Input) {
     const rt = createRealtimeClient({
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
+      onShipperOffer: setShipperOffer,
+      onShipperShiftEnd: () => {
+        setShipperOffer(null);
+        setShipperShiftVersion((version) => version + 1);
+      },
       onJobState: (e) => {
         const lost = getJobState()?.session;
         setJobState(e);
@@ -182,6 +190,7 @@ export function useCity(input: Input) {
       },
       onSnapshot: (snap) => {
         const inside = interiorOfZone(snap.zoneId);
+        if (inside) setShipperOffer(null);
         setInterior(inside?.code ?? null);
         setInteriorRoom(inside?.room ?? 1);
         setCitySpawn(snap.self);
@@ -268,6 +277,10 @@ export function useCity(input: Input) {
   }, []);
 
   return {
+    shipperOffer,
+    shipperShiftVersion,
+    onShipperOfferAnswered: (orderId: string) =>
+      setShipperOffer((offer) => offer?.offer.id === orderId ? null : offer),
     place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat: { messages: chatMessages, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,

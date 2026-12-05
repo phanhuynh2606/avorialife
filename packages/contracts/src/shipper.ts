@@ -5,12 +5,16 @@ export const SHIPPER_ACTION = {
   PICKUP: "pickup",
   DELIVER: "deliver",
   CANCEL: "cancel",
+  ARRIVE: "arrive",
+  SKIP: "skip",
 } as const;
 export const ShipperActionSchema = z.enum([
   SHIPPER_ACTION.ACCEPT,
   SHIPPER_ACTION.PICKUP,
   SHIPPER_ACTION.DELIVER,
   SHIPPER_ACTION.CANCEL,
+  SHIPPER_ACTION.ARRIVE,
+  SHIPPER_ACTION.SKIP,
 ]);
 export const ShipperCommandSchema = z
   .object({ orderId: z.string().uuid() })
@@ -58,9 +62,51 @@ export const ShipperOfferSchema = z.object({
 });
 export type ShipperOffer = z.infer<typeof ShipperOfferSchema>;
 
+export const SHIPPER_STATUS = {
+  OFFERED: "OFFERED",
+  ACTIVE: "ACTIVE",
+  AT_PICKUP: "AT_PICKUP",
+  CARRYING: "CARRYING",
+  AT_DROPOFF: "AT_DROPOFF",
+  RETURNING: "RETURNING",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+  EXPIRED: "EXPIRED",
+  FAILED: "FAILED",
+} as const;
+
+export const SHIPPER_RUNNING = [
+  SHIPPER_STATUS.ACTIVE,
+  SHIPPER_STATUS.AT_PICKUP,
+  SHIPPER_STATUS.CARRYING,
+  SHIPPER_STATUS.AT_DROPOFF,
+  SHIPPER_STATUS.RETURNING,
+] as const;
+const activeStatus = z.enum(SHIPPER_RUNNING);
+export type ShipperRunningStatus = z.infer<typeof activeStatus>;
+
+export const ShipperOfferEventSchema = z.object({
+  offer: ShipperOfferSchema,
+  expiresAt: z.string().datetime(),
+  serverNow: z.string().datetime(),
+});
+export type ShipperOfferEvent = z.infer<typeof ShipperOfferEventSchema>;
+
+export const ShipperShiftCommandSchema = z.object({ receiving: z.boolean() }).strict();
+export const ShipperShiftSchema = z.object({
+  id: z.string(),
+  startedAt: z.string().datetime(),
+  endedAt: z.string().datetime().nullable(),
+  completedOrders: z.number().int().nonnegative(),
+  fareXu: z.number().int().nonnegative(),
+  tipXu: z.number().int().nonnegative(),
+});
+export type ShipperShift = z.infer<typeof ShipperShiftSchema>;
+
 export const ShipperActiveSchema = ShipperOfferSchema.extend({
   deadlineAt: z.string().datetime(),
   pickedUp: z.boolean(),
+  status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
 });
 export type ShipperActive = z.infer<typeof ShipperActiveSchema>;
 
@@ -71,6 +117,7 @@ const firstTripSchema = z.object({
 });
 export const ShipperBoardSchema = z.object({
   serverNow: z.string().datetime(),
+  shift: ShipperShiftSchema.nullable().default(null),
   unlockLevel: z.number().int(),
   advancedUnlockLevel: z.number().int().optional(),
   unlocked: z.boolean(),

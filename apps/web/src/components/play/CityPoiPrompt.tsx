@@ -15,6 +15,7 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { jobAt } from "../JobPanel";
+import { GiCardboardBox } from "../icons";
 
 const SERVICE_LABELS: Partial<Record<PoiService, string>> = {
   [POI_SERVICE.VET]: "🐾 Khám & nhận nuôi",
@@ -50,7 +51,6 @@ interface CityPoiPromptProps {
   hasVehicle: boolean;
   hidden?: boolean;
   shipperTarget?: string | null;
-  shipperPickedUp?: boolean;
   onOpenShipper: () => void;
 }
 
@@ -61,7 +61,6 @@ export function CityPoiPrompt({
   hasVehicle,
   hidden = false,
   shipperTarget,
-  shipperPickedUp = false,
   onOpenShipper,
 }: CityPoiPromptProps) {
   const [pos, setPos] = useState<Point>(initialPos);
@@ -102,7 +101,7 @@ export function CityPoiPrompt({
           onClick={onOpenShipper}
         >
           <span>
-            📦 {shipperPickedUp ? "Đã tới điểm giao hàng" : "Đã tới điểm nhận hàng"} ·{" "}
+            <GiCardboardBox aria-hidden /> Mở đơn Shipper ·{" "}
             <b>{shipperPoi.name}</b>
           </span>
         </button>

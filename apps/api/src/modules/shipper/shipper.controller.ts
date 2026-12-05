@@ -13,6 +13,7 @@ import {
   ShipperCommandSchema,
   ShipperProfileOpSchema,
   ShipperRankUpSchema,
+  ShipperShiftCommandSchema,
   type ShipperProfileOp,
   type ShipperRankUp,
   type ShipperAction,
@@ -52,6 +53,14 @@ export class ShipperController {
       requireIdempotencyKey(key),
       body.vehicleClass,
     );
+  }
+
+  @Post(ApiRoutes.SHIPPER.SHIFT)
+  shift(
+    @CurrentUser() user: JwtPayload,
+    @Body(new ZodValidationPipe(ShipperShiftCommandSchema)) body: { receiving: boolean },
+  ) {
+    return this.shipper.setShift(user.playerId, body.receiving);
   }
 
   @Post(ApiRoutes.SHIPPER.ACTION)

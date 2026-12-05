@@ -1,0 +1,130 @@
+import type { PrismaClient } from "@avoria/database";
+import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import type Redis from "ioredis";
+import { afterEach, expect, it, vi } from "vitest";
+import { createShipperRuntime } from "../src/shipper/runtime";
+
+afterEach(() => vi.useRealTimers());
+
+it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi đơn kết thúc", async () => {
+  const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
+  const now = new Date("2026-12-05T10:00:00Z");
+  vi.useFakeTimers().setSystemTime(now);
+  const shift = {
+    id: "shift",
+    playerId: "player",
+    cityVisit: "visit",
+    endedAt: null,
+    completedOrders: 0,
+    fareXu: 0,
+    tipXu: 0,
+    nextOfferAt: null as Date | null,
+  };
+  const boardOffer = {
+    id: "87af98d6-2444-4cb4-8b67-82bb53b3b733",
+    kind: "AGRI",
+    minVehicleTier: "bicycle",
+    vip: false,
+    pickupPoi: "pickup",
+    dropoffPoi: "dropoff",
+    distanceM: 100,
+    durationSeconds: 90,
+    item: null,
+    rewardXu: 30,
+    goodsXu: 0,
+    fastRewardXu: 36,
+    tipBefore: 0.5,
+    xp: 10,
+    reputation: 5,
+  };
+  interface TestOrder {
+    id: string;
+    shiftId: string;
+    playerId: string;
+    deadlineAt: Date;
+    status: string;
+    endReason?: string;
+    offer: typeof boardOffer;
+  }
+  let order: TestOrder | null = null;
+  const db = {
+    $transaction: (run: (tx: unknown) => unknown) => run(db),
+    $queryRaw: vi.fn(),
+    shipperShift: {
+      findMany: async () => [shift],
+      findFirst: async () => shift,
+      update: async ({ data }: { data: Partial<typeof shift> }) =>
+        Object.assign(shift, data),
+    },
+    shipperProfile: {
+      findUnique: async () => ({
+        registeredAt: now,
+        gearIssuedAt: now,
+        vehicleClass: "BIKE",
+        board: [boardOffer],
+      }),
+    },
+    shipperOrder: {
+      findMany: async () =>
+        order && ["ACTIVE", "OFFERED"].includes(order.status) ? [order] : [],
+      findFirst: async () => (order?.status === "OFFERED" ? order : null),
+      create: vi.fn(async ({ data }: { data: TestOrder }) => (order = data)),
+      updateMany: async ({ data }: { data: Partial<TestOrder> }) => {
+        if (!order) return { count: 0 };
+        Object.assign(order, data);
+        return { count: 1 };
+      },
+    },
+  };
+  const pipe = {
+    length: 1,
+    lpush: vi.fn(),
+    ltrim: vi.fn(),
+    pexpire: vi.fn(),
+    del: vi.fn(),
+    exec: vi.fn(async () => []),
+  };
+  const redis = { pipeline: () => pipe };
+  const runtime = createShipperRuntime(
+    db as unknown as PrismaClient,
+    redis as unknown as Redis,
+    { get: async () => shipper },
+    { get: async () => vehicles },
+  );
+  const emit = vi.fn();
+  const tick = () =>
+    runtime.tick(
+      () => ({ cityVisit: "visit", x: 1, y: 2, meters: 1, vehicle: "bicycle" }),
+      emit,
+      vi.fn(),
+    );
+  await tick();
+  await tick();
+  expect(emit).toHaveBeenCalledTimes(1);
+  expect(emit.mock.calls[0]?.[1].offer.id).not.toBe(boardOffer.id);
+  vi.setSystemTime(now.getTime() + shipper.offerLeaseSeconds * 1000);
+  await tick();
+  expect(order).toMatchObject({
+    status: "EXPIRED",
+    endReason: "OFFER_TIMEOUT",
+  });
+  expect(db.shipperOrder.create).toHaveBeenCalledTimes(1);
+
+  vi.setSystemTime(
+    now.getTime() +
+      (shipper.offerLeaseSeconds + shipper.skipBackoffSeconds) * 1000,
+  );
+  await tick();
+  expect(db.shipperOrder.create).toHaveBeenCalledTimes(2);
+  const next = db.shipperOrder.create.mock.calls[1]![0].data;
+  next.status = "ACTIVE";
+  await tick();
+  expect(pipe.ltrim).toHaveBeenCalledWith(
+    "shipper:path:" + next.id,
+    0,
+    shipper.arrivalBufferSize - 1,
+  );
+  next.status = "COMPLETED";
+  await tick();
+  expect(pipe.del).toHaveBeenCalledWith("shipper:path:" + next.id);
+});

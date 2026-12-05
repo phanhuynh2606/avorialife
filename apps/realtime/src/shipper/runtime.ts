@@ -1,0 +1,233 @@
+import { randomInt, randomUUID } from "node:crypto";
+import {
+  SHIPPER_RUNNING,
+  ShipperOfferSchema,
+  type ShipperOfferEvent,
+} from "@avoria/contracts";
+import {
+  closeShipperShift,
+  expireShipperOffer,
+  lockShipperPlayer,
+  ShipperEndReason,
+  ShipperOrderStatus,
+  type PrismaClient,
+} from "@avoria/database";
+import { shipperPathKey, type ShipperPathSample } from "@avoria/domain";
+import {
+  SHIPPER_VEHICLE_TIER,
+  shipperClassForVehicle,
+  shipperVehicleAllowed,
+  type ShipperConfig,
+  type VehicleDef,
+} from "@avoria/game-config";
+import type Redis from "ioredis";
+import type { ConfigSource } from "../minigame/config-source";
+
+const { EXPIRED, OFFERED } = ShipperOrderStatus;
+const running = { in: [...SHIPPER_RUNNING] };
+
+interface CityDriver {
+  cityVisit: string;
+  x: number;
+  y: number;
+  meters: number;
+  vehicle: string | null;
+}
+
+export function createShipperRuntime(
+  db: PrismaClient,
+  redis: Redis,
+  config: ConfigSource<ShipperConfig>,
+  vehicles: ConfigSource<Record<string, VehicleDef>>,
+) {
+  let sampled = new Map<string, string>();
+  let pushed = new Map<string, string>();
+  return {
+    async tick(
+      driver: (playerId: string) => CityDriver | null,
+      emit: (playerId: string, offer: ShipperOfferEvent) => void,
+      shiftEnded: (playerId: string) => void,
+    ) {
+      const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
+      const [shifts, orders] = await Promise.all([
+        db.shipperShift.findMany({ where: { endedAt: null } }),
+        db.shipperOrder.findMany({
+          where: { OR: [{ status: OFFERED }, { status: running }] },
+          select: {
+            id: true,
+            playerId: true,
+            status: true,
+            shiftId: true,
+            deadlineAt: true,
+            offer: true,
+          },
+        }),
+      ]);
+      const now = new Date();
+      const runningByPlayer = new Map(
+        orders.filter((o) => o.status !== OFFERED).map((o) => [o.playerId, o]),
+      );
+      const offeredByPlayer = new Map(
+        orders.filter((o) => o.status === OFFERED).map((o) => [o.playerId, o]),
+      );
+      const nextSamples = new Map<string, string>();
+      const nextPushed = new Map<string, string>();
+      const pipe = redis.pipeline();
+
+      for (const order of orders) {
+        if (order.deadlineAt <= now) {
+          await db.$transaction(async (tx) => {
+            await lockShipperPlayer(tx, order.playerId);
+            if (order.status === OFFERED)
+              await expireShipperOffer(tx, order, cfg.skipBackoffSeconds);
+            else
+              await tx.shipperOrder.updateMany({
+                where: {
+                  id: order.id,
+                  deadlineAt: { lte: now },
+                  status: running,
+                },
+                data: {
+                  status: EXPIRED,
+                  endReason: ShipperEndReason.DEADLINE_PASSED,
+                },
+              });
+          });
+          continue;
+        }
+        const current = driver(order.playerId);
+        if (order.status === OFFERED || !current) continue;
+        const key = shipperPathKey(order.id);
+        if (sampled.get(key) && sampled.get(key) !== current.cityVisit)
+          pipe.del(key);
+        const sample: ShipperPathSample = {
+          at: now.getTime(),
+          x: current.x,
+          y: current.y,
+          meters: current.meters,
+          cityVisit: current.cityVisit,
+        };
+        pipe.lpush(key, JSON.stringify(sample));
+        pipe.ltrim(key, 0, cfg.arrivalBufferSize - 1);
+        pipe.pexpire(key, cfg.arrivalBufferSize * cfg.arrivalSampleMs);
+        nextSamples.set(key, current.cityVisit);
+      }
+      for (const key of sampled.keys())
+        if (!nextSamples.has(key)) pipe.del(key);
+      if (pipe.length) {
+        const results = await pipe.exec();
+        const error = results?.find(([err]) => err)?.[0];
+        if (error) throw error;
+      }
+      sampled = nextSamples;
+
+      for (const shift of shifts) {
+        const current = driver(shift.playerId);
+        if (current?.cityVisit !== shift.cityVisit) {
+          const closed = await db.$transaction(async (tx) => {
+            await lockShipperPlayer(tx, shift.playerId);
+            const open = await tx.shipperShift.findFirst({
+              where: { id: shift.id, endedAt: null },
+            });
+            if (!open) return null;
+            // Presence giúp giữ ca nếu socket đang ở process khác trong lúc chuyển phiên.
+            const presence = await redis.get("presence:" + shift.playerId);
+            if (presence && JSON.parse(presence).cityVisit === shift.cityVisit)
+              return null;
+            return closeShipperShift(tx, open, now, true);
+          });
+          if (closed) shiftEnded(shift.playerId);
+          continue;
+        }
+        if (!current.vehicle || runningByPlayer.has(shift.playerId)) continue;
+        const offered = offeredByPlayer.get(shift.playerId);
+        if (offered && offered.deadlineAt > now) {
+          const key = offered.id + ":" + current.cityVisit;
+          if (pushed.get(shift.id) !== key) {
+            emit(shift.playerId, {
+              offer: ShipperOfferSchema.parse(offered.offer),
+              expiresAt: offered.deadlineAt.toISOString(),
+              serverNow: now.toISOString(),
+            });
+          }
+          nextPushed.set(shift.id, key);
+          continue;
+        }
+        if (shift.nextOfferAt && shift.nextOfferAt > now) continue;
+
+        const lease = await db.$transaction(async (tx) => {
+          await lockShipperPlayer(tx, shift.playerId);
+          const open = await tx.shipperShift.findFirst({
+            where: { id: shift.id, endedAt: null },
+          });
+          if (!open || (open.nextOfferAt && open.nextOfferAt > now)) return;
+          const present = driver(shift.playerId);
+          if (present?.cityVisit !== open.cityVisit || !present.vehicle) return;
+          const profile = await tx.shipperProfile.findUnique({
+            where: { playerId: shift.playerId },
+          });
+          const vehicle = fleet[present.vehicle];
+          if (
+            !profile?.registeredAt ||
+            !profile.gearIssuedAt ||
+            profile.pausedAt ||
+            (profile.cooldownUntil && profile.cooldownUntil > now) ||
+            !vehicle ||
+            profile.vehicleClass !== shipperClassForVehicle(vehicle)
+          )
+            return;
+          const pending = await tx.shipperOrder.findFirst({
+            where: {
+              playerId: shift.playerId,
+              OR: [{ status: OFFERED }, { status: running }],
+            },
+            select: { id: true },
+          });
+          if (pending) return;
+          // Dùng báo giá từ bảng đơn cùng ca, cấp ID riêng để hết hạn không ảnh hưởng bảng.
+          const parsed = ShipperOfferSchema.array().safeParse(profile.board);
+          if (!parsed.success) return;
+          const candidates = parsed.data.filter(
+            (offer) =>
+              offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE ||
+              shipperVehicleAllowed(offer.minVehicleTier, vehicle),
+          );
+          if (!candidates.length) return;
+          const offer = {
+            ...candidates[randomInt(candidates.length)]!,
+            id: randomUUID(),
+          };
+          const issued = new Date();
+          const deadlineAt = new Date(
+            issued.getTime() + cfg.offerLeaseSeconds * 1000,
+          );
+          await tx.shipperOrder.create({
+            data: {
+              id: offer.id,
+              playerId: shift.playerId,
+              shiftId: shift.id,
+              status: OFFERED,
+              acceptedAt: issued,
+              deadlineAt,
+              offer,
+              firstTripReward: cfg.firstTrip,
+            },
+          });
+          return {
+            offer,
+            expiresAt: deadlineAt.toISOString(),
+            serverNow: issued.toISOString(),
+          };
+        });
+        if (lease && driver(shift.playerId)?.cityVisit === shift.cityVisit) {
+          emit(shift.playerId, lease);
+          nextPushed.set(shift.id, lease.offer.id + ":" + shift.cityVisit);
+        }
+      }
+      pushed = nextPushed;
+      return cfg.arrivalSampleMs;
+    },
+  };
+}
+
+export type ShipperRuntime = ReturnType<typeof createShipperRuntime>;

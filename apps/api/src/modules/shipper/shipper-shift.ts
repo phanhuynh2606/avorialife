@@ -1,0 +1,66 @@
+import { BadRequestException } from "@nestjs/common";
+import type { ShipperShift } from "@avoria/contracts";
+import {
+  shipperShiftReport,
+  type ShipperShift as StoredShift,
+} from "@avoria/database";
+import {
+  shipperPathKey,
+  shipperStoppedAt,
+  type ShipperPathSample,
+} from "@avoria/domain";
+import { POIS, type ShipperConfig } from "@avoria/game-config";
+import type { RedisTokenService } from "../auth/services/redis-token.service";
+
+export const shiftView = (shift: StoredShift | null): ShipperShift | null =>
+  shift && {
+    id: shift.id,
+    startedAt: shift.startedAt.toISOString(),
+    endedAt: shift.endedAt?.toISOString() ?? null,
+    ...shipperShiftReport(shift),
+  };
+export async function getCityVisit(redis: RedisTokenService, playerId: string) {
+  const raw = await redis.get("presence:" + playerId);
+  if (!raw) return null;
+  const p: {
+    cityVisit?: string;
+    indoors?: boolean;
+    zoneId?: string;
+    vehicle?: string;
+    x?: number;
+    y?: number;
+  } = JSON.parse(raw);
+  return p.zoneId && !p.indoors && p.cityVisit
+    ? { ...p, cityVisit: p.cityVisit }
+    : null;
+}
+
+export async function assertStopped(
+  redis: RedisTokenService,
+  playerId: string,
+  orderId: string,
+  code: string,
+  since: Date,
+  now: Date | undefined,
+  cfg: ShipperConfig,
+) {
+  const point = POIS.find((poi) => poi.code === code)?.at;
+  const visit = await getCityVisit(redis, playerId);
+  if (point && visit) {
+    const samples = await redis.readList(shipperPathKey(orderId));
+    if (
+      shipperStoppedAt(
+        samples.map((sample): ShipperPathSample => JSON.parse(sample)),
+        point,
+        visit.cityVisit,
+        since.getTime(),
+        (now ?? new Date()).getTime(),
+        cfg,
+      )
+    )
+      return;
+  }
+  throw new BadRequestException(
+    "Hãy dừng xe đủ thời gian trong vùng điểm lấy hoặc giao hàng",
+  );
+}

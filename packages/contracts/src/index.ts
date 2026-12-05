@@ -192,6 +192,7 @@ export const ApiRoutes = {
     BASE: "v1/shipper",
     ACTION: ":action",
     PROFILE: "profile/:op",
+    SHIFT: "shift",
   },
   CHAT: {
     BASE: "v1/chat",
@@ -540,6 +541,8 @@ export type ExpandPlotRequest = z.infer<typeof ExpandPlotRequestSchema>;
 export const REALTIME_PROTOCOL_VERSION = 1;
 
 export const RealtimeEvents = {
+  SHIPPER_OFFER: "shipper:offer",
+  SHIPPER_SHIFT_END: "shipper:shift:end",
   ZONE_JOIN: "zone:join",
   ZONE_LEAVE: "zone:leave",
   ZONE_SNAPSHOT: "zone:snapshot",

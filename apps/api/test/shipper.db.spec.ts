@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { SHIPPER_ACTION, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason } from "@avoria/database";
+import { shipperPathKey } from "@avoria/domain";
 import { POIS, SHIPPER_KIND } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
@@ -13,6 +14,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
     const db = getDatabaseClient();
     const config = new GameConfigService(db);
     const data = new Map<string, string>();
+    const paths = new Map<string, string[]>();
     const redis = {
       async get(key: string) {
         return data.get(key) ?? null;
@@ -22,10 +24,13 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         data.set(key, value);
         return true;
       },
+      async readList(key: string) {
+        return paths.get(key) ?? [];
+      },
       async del(key: string) {
         data.delete(key);
       },
-    } satisfies Pick<RedisTokenService, "get" | "set" | "del">;
+    } satisfies Pick<RedisTokenService, "get" | "set" | "del" | "readList">;
     const service = new ShipperService(db, config, redis as RedisTokenService);
     // Dùng DB kiểm thử bỏ đi vì ledger là append-only.
     beforeAll(() => config.seedDefaults());
@@ -66,12 +71,14 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         idem: string = randomUUID(),
         time = at,
       ) => service.command(player.id, action, id, idem, time);
-      const standAt = (code: string) => {
+      const pickupAt = new Date(at.getTime() + 2_000);
+      const standAt = (code: string, time: Date) => {
         const poi = POIS.find((p) => p.code === code)!;
-        data.set(
-          `presence:${player.id}`,
-          JSON.stringify({ ...poi.at, zoneId: poi.zoneId }),
-        );
+        const cityVisit = "test-visit";
+        data.set("presence:" + player.id, JSON.stringify({ ...poi.at, zoneId: poi.zoneId, cityVisit }));
+        paths.set(shipperPathKey(order.id), Array.from({ length: 5 }, (_, i) => JSON.stringify({
+          ...poi.at, cityVisit, at: time.getTime() - i * 500, meters: 0,
+        })));
       };
 
       await cmd(SHIPPER_ACTION.ACCEPT, order.id);
@@ -81,16 +88,16 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       await expect(cmd(SHIPPER_ACTION.DELIVER, order.id)).rejects.toThrow(
         "chưa đón",
       );
-      standAt(order.pickupPoi);
-      await cmd(SHIPPER_ACTION.PICKUP, order.id);
-      standAt(order.dropoffPoi);
-      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id)).rejects.toThrow(
+      standAt(order.pickupPoi, pickupAt);
+      await cmd(SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
+      standAt(order.dropoffPoi, beforeMidnight);
+      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toThrow(
         "Chưa đủ",
       );
       expect(await db.ledgerTransaction.count({ where: { playerId } })).toBe(0);
       expect(
         await db.shipperOrder.findUnique({ where: { id: order.id } }),
-      ).toMatchObject({ status: "ACTIVE" });
+      ).toMatchObject({ status: "CARRYING" });
 
       let definition = await db.itemDefinition.findUnique({
         where: { code: item.code },
@@ -108,7 +115,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           slotIndex: 0,
         },
       });
-      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id)).rejects.toMatchObject(
+      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toMatchObject(
         { code: "P2025" },
       );
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(1);

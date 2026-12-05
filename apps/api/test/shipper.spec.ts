@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { PrismaClient } from "@avoria/database";
+import { shipperPathKey } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, POIS } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
@@ -77,16 +78,20 @@ const tx = {
   itemDefinition: { findMany: vi.fn() },
   shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
+  shipperShift: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   shipperOrder: {
     findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
     count: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   maintenanceWindow: { count: vi.fn(async () => 0) },
 };
 const cache = new Map<string, string>();
+const paths = new Map<string, string[]>();
+const stoppedAt = new Date(acceptedAt.getTime() + 2_000);
 const redis = {
   set: vi.fn(async (key: string, value: string, _ttl: number, nx?: boolean) => {
     if (nx && cache.has(key)) return false;
@@ -94,6 +99,7 @@ const redis = {
     return true;
   }),
   get: vi.fn(async (key: string) => cache.get(key)),
+  readList: vi.fn(async (key: string) => paths.get(key) ?? []),
   del: vi.fn(async (key: string) => cache.delete(key)),
 };
 const prisma = {
@@ -111,14 +117,19 @@ const service = new ShipperService(
   redis as unknown as RedisTokenService,
 );
 
-function standAt(code: string) {
+function standAt(code: string, now = stoppedAt, moving = false) {
   const poi = POIS.find((p) => p.code === code)!;
-  cache.set("presence:p1", JSON.stringify({ ...poi.at, zoneId: poi.zoneId }));
+  const cityVisit = "visit-1";
+  cache.set("presence:p1", JSON.stringify({ ...poi.at, zoneId: poi.zoneId, cityVisit }));
+  paths.set(shipperPathKey(orderId), Array.from({ length: 5 }, (_, i) => JSON.stringify({
+    ...poi.at, cityVisit, at: now.getTime() - i * 500, meters: moving ? 4 - i : 0,
+  })));
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   cache.clear();
+  paths.clear();
   lockPlayer.mockResolvedValue({
     id: "p1",
     level: 18,
@@ -132,15 +143,36 @@ beforeEach(() => {
     ...profile,
     ...create,
   }));
+  tx.shipperShift.findFirst.mockResolvedValue(null);
   tx.shipperOrder.findFirst.mockResolvedValue(null);
   tx.shipperOrder.findUnique.mockResolvedValue(null);
   tx.shipperOrder.count.mockResolvedValue(0);
+  tx.shipperOrder.updateMany.mockResolvedValue({ count: 1 });
   applyLedger.mockResolvedValue({ gold: 900n });
   grantXp.mockResolvedValue({ player: { level: 18 }, xp: 94 });
   countInventoryItem.mockResolvedValue(1);
 });
 
 describe("ShipperService", () => {
+  it("bật ca cần đang ngồi đúng xe; kết ca giữ đơn đang chạy", async () => {
+    const shift = {
+      id: "shift-1", cityVisit: "visit-1", startedAt: acceptedAt, endedAt: null,
+      completedOrders: 0, fareXu: 0, tipXu: 0,
+    };
+    standAt(offer.pickupPoi);
+    await expect(service.setShift("p1", true)).rejects.toThrow("lên xe");
+    const key = "presence:p1";
+    const presence = JSON.parse(cache.get(key)!);
+    cache.set(key, JSON.stringify({ ...presence, vehicle: "bicycle" }));
+    tx.shipperShift.create.mockResolvedValue(shift);
+    await expect(service.setShift("p1", true)).resolves.toMatchObject({ id: shift.id, endedAt: null });
+    tx.shipperShift.findFirst.mockResolvedValue(shift);
+    tx.shipperShift.update.mockImplementation(async ({ data }) => ({ ...shift, ...data }));
+    await expect(service.setShift("p1", false)).resolves.toMatchObject({ endedAt: expect.any(String) });
+    expect(tx.shipperOrder.update).not.toHaveBeenCalled();
+    expect(tx.shipperOrder.updateMany.mock.calls.every(([query]) => query.where.status === "OFFERED")).toBe(true);
+  });
+
   it("nhận đơn đã chốt, chặn chuyến thứ hai và chặn khi chưa đăng ký/tạm nghỉ", async () => {
     await expect(
       service.command("p1", "accept", orderId, "accept1", acceptedAt),
@@ -152,7 +184,9 @@ describe("ShipperService", () => {
         offer: bikeOffer,
       }),
     });
-    tx.shipperOrder.findFirst.mockResolvedValueOnce({ ...active, id: "other" });
+    tx.shipperOrder.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...active, id: "other" });
     await expect(
       service.command("p1", "accept", orderId, "accept2", acceptedAt),
     ).rejects.toThrow("đang có đơn");
@@ -237,7 +271,7 @@ describe("ShipperService", () => {
 
   it("đổi đơn hết hạn ngay khi ACCEPT và từ chối mã đơn đã dùng", async () => {
     const replacementId = "e76935b5-04c8-43d9-9330-2a180ec6d197";
-    tx.shipperOrder.findFirst.mockResolvedValue(active);
+    tx.shipperOrder.findFirst.mockImplementation(async ({ where }) => where.status === "OFFERED" ? null : active);
     tx.shipperOrder.findUnique.mockResolvedValueOnce({ id: orderId });
     tx.shipperProfile.findUnique.mockResolvedValue({
       ...profile,
@@ -251,11 +285,53 @@ describe("ShipperService", () => {
     ).resolves.toEqual({ orderId: replacementId });
     expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
       where: { id: orderId },
-      data: { status: "EXPIRED" },
+      data: { status: "EXPIRED", endReason: "DEADLINE_PASSED" },
     });
     expect(tx.shipperOrder.update).toHaveBeenCalledBefore(
       tx.shipperOrder.create,
     );
+  });
+
+  it("nhận song song hai đơn chỉ tạo một đơn khi giữ khóa Player", async () => {
+    const anotherId = "e76935b5-04c8-43d9-9330-2a180ec6d197";
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, board: [bikeOffer, { ...bikeOffer, id: anotherId }] });
+    let stored: typeof active | null = null;
+    tx.shipperOrder.findFirst.mockImplementation(async ({ where }) => where.status === "OFFERED" ? null : stored);
+    tx.shipperOrder.create.mockImplementation(async ({ data }) => {
+      stored = { ...active, ...data };
+      return stored;
+    });
+    // Mô phỏng ranh giới transaction giữ khóa PostgreSQL đến lúc commit.
+    let tail: Promise<unknown> = Promise.resolve();
+    const serializedPrisma = {
+      $transaction: <T>(run: (client: typeof tx) => Promise<T>) => {
+        const result = tail.then(() => run(tx));
+        tail = result.catch(() => undefined);
+        return result;
+      },
+    };
+    const lockedService = new ShipperService(
+      serializedPrisma as unknown as PrismaClient,
+      config as unknown as GameConfigService,
+      redis as unknown as RedisTokenService,
+    );
+    const results = await Promise.allSettled([
+      lockedService.command("p1", "accept", orderId, "race1", acceptedAt),
+      lockedService.command("p1", "accept", anotherId, "race2", acceptedAt),
+    ]);
+    expect(lockPlayer).toHaveBeenCalledTimes(2);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(tx.shipperOrder.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("lời mời hết hạn đúng mốc lease và ghi EXPIRED/OFFER_TIMEOUT", async () => {
+    const deadlineAt = new Date(acceptedAt.getTime() + DEFAULT_GAMEPLAY_CONFIG.shipper.offerLeaseSeconds * 1000);
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "OFFERED", deadlineAt });
+    await expect(service.command("p1", "accept", orderId, "late", deadlineAt)).rejects.toThrow("hết hạn");
+    expect(tx.shipperOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: orderId, status: "OFFERED" }, data: { status: "EXPIRED", endReason: "OFFER_TIMEOUT" },
+    });
+    expect(tx.shipperOrder.create).not.toHaveBeenCalled();
   });
 
   it("từ chối nhận khách bằng xe đạp và nhận bằng xe máy đã chọn và sở hữu", async () => {
@@ -299,16 +375,26 @@ describe("ShipperService", () => {
     tx.shipperOrder.findFirst.mockResolvedValue(active);
     standAt(offer.dropoffPoi);
     await expect(
-      service.command("p1", "pickup", orderId, "pickup1", acceptedAt),
+      service.command("p1", "pickup", orderId, "pickup1", stoppedAt),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(tx.shipperOrder.update).not.toHaveBeenCalled();
+    standAt(offer.pickupPoi, stoppedAt, true);
+    await expect(service.command("p1", "arrive", orderId, "moving", stoppedAt))
+      .rejects.toThrow("dừng xe");
     standAt(offer.pickupPoi);
+    await expect(service.command("p1", "arrive", orderId, "stopped", stoppedAt))
+      .resolves.toEqual({ orderId });
+    expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
+      where: { id: orderId },
+      data: { status: "AT_PICKUP" },
+    });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "AT_PICKUP" });
     await expect(
-      service.command("p1", "pickup", orderId, "pickup2", acceptedAt),
+      service.command("p1", "pickup", orderId, "pickup2", stoppedAt),
     ).resolves.toEqual({ orderId });
     expect(tx.shipperOrder.update).toHaveBeenCalledWith({
       where: { id: orderId },
-      data: { pickedUpAt: acceptedAt },
+      data: { pickedUpAt: stoppedAt, status: "CARRYING" },
     });
     expect(removeInventoryItem).not.toHaveBeenCalled();
   });
@@ -323,8 +409,8 @@ describe("ShipperService", () => {
       service.command("p1", "deliver", orderId, "far", acceptedAt),
     ).rejects.toThrow();
     expect(removeInventoryItem).not.toHaveBeenCalled();
-    standAt(offer.dropoffPoi);
     const doneAt = new Date(acceptedAt.getTime() + 44_999);
+    standAt(offer.dropoffPoi, doneAt);
     const first = await service.command(
       "p1",
       "deliver",
@@ -418,6 +504,10 @@ describe("ShipperService", () => {
     tx.shipperOrder.findFirst.mockResolvedValue(active);
     tx.maintenanceWindow.count.mockResolvedValueOnce(1);
     await service.command("p1", "cancel", orderId, "cancel-maint", acceptedAt);
+    expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
+      where: { id: orderId },
+      data: { status: "CANCELLED", endReason: "MAINTENANCE" },
+    });
     expect(tx.shipperProfile.update).toHaveBeenLastCalledWith({
       where: { playerId: "p1" },
       data: { cooldownUntil: null, boardExpiresAt: null },
@@ -431,7 +521,7 @@ describe("ShipperService", () => {
       pickedUpAt: acceptedAt,
     });
     tx.shipperOrder.count.mockResolvedValue(15);
-    standAt(offer.dropoffPoi);
+    standAt(offer.dropoffPoi, new Date(acceptedAt.getTime() + 44_999));
     const result = await service.command(
       "p1",
       "deliver",

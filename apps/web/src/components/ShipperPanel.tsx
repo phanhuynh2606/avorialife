@@ -3,10 +3,12 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_STATUS,
   ShipperDeliverySchema,
   type ShipperAction,
   type ShipperBoard,
   type ShipperOffer,
+  type ShipperOfferEvent,
 } from "@avoria/contracts";
 import {
   AUDIO_CONFIG,
@@ -21,11 +23,14 @@ import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown } from "./icons";
-import { GamePanel } from "./ui";
+import { AlertDialog, GamePanel, Switch } from "./ui";
+import { ShipperOfferCard, shipperStageLabel } from "./play/ShipperHud";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
   clockOffset: number;
+  offer: ShipperOfferEvent | null;
+  onOfferAnswered: (orderId: string) => void;
   loadError: string;
   inCity: boolean;
   level: number;
@@ -41,7 +46,7 @@ const TITLE = {
   [SHIPPER_KIND.FOOD]: "Giao đồ ăn",
   [SHIPPER_KIND.PASSENGER]: "Chở khách",
 };
-const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
+const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE } = SHIPPER_ACTION;
 const poiName = (code: string) =>
   POIS.find((poi) => poi.code === code)?.name ?? code;
 const formatXu = (xu: number) => xu.toLocaleString("vi-VN");
@@ -53,6 +58,8 @@ const clock = (s: number) =>
 export function ShipperPanel({
   board,
   clockOffset,
+  offer,
+  onOfferAnswered,
   loadError,
   inCity,
   level,
@@ -63,6 +70,7 @@ export function ShipperPanel({
   onToast,
 }: ShipperPanelProps) {
   const [now, setNow] = useState(Date.now);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const { busy, error, act } = usePanelAction(
     onRefresh,
     onChanged,
@@ -83,7 +91,15 @@ export function ShipperPanel({
   useEffect(() => { if (active) playSound("ship_new_order"); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (timeLeft === AUDIO_CONFIG.shipperWarnSeconds) playSound("ship_timeout"); }, [timeLeft]);
   const cooldown = remaining(board?.cooldownUntil, serverNow);
-  const to = active && (active.pickedUp ? active.dropoffPoi : active.pickupPoi);
+  const returning = active?.status === SHIPPER_STATUS.RETURNING;
+  const arrived = active?.status === SHIPPER_STATUS.AT_PICKUP || active?.status === SHIPPER_STATUS.AT_DROPOFF;
+  const to = active && (active.pickedUp && !returning ? active.dropoffPoi : active.pickupPoi);
+  const receiving = !!board?.shift && !board.shift.endedAt;
+  const setReceiving = (next: boolean) => {
+    if (busy) return;
+    if (!next && active) setConfirmEnd(true);
+    else void act(ApiRoutes.SHIPPER.BASE + "/" + ApiRoutes.SHIPPER.SHIFT, { receiving: next });
+  };
 
   function command(action: ShipperAction, id: string) {
     return act(`${ApiRoutes.SHIPPER.BASE}/${action}`, { orderId: id });
@@ -118,6 +134,7 @@ export function ShipperPanel({
   }, []);
 
   return (
+    <>
     <GamePanel
       title="Shipper"
       icon={<GiCardboardBox />}
@@ -277,6 +294,16 @@ export function ShipperPanel({
                 {board.firstTripReward.reputation} uy tín.
               </p>
             )}
+            <div className="gpn-row-wrap">
+              <span>Đang nhận đơn</span>
+              <Switch checked={receiving} label="Đang nhận đơn" onChange={setReceiving} />
+            </div>
+            {board.shift && (
+              <p>
+                {board.shift.endedAt ? "Báo cáo kết ca" : "Ca đang chạy"} · {board.shift.completedOrders} đơn ·{" "}
+                {formatXu(board.shift.fareXu)} Xu cước · {formatXu(board.shift.tipXu)} Xu boa
+              </p>
+            )}
             {!active && (
               <button
                 className="gpn-btn sm alt"
@@ -299,6 +326,10 @@ export function ShipperPanel({
               </p>
             )}
           </div>
+          {receiving && inCity && !active && offer && (
+            <ShipperOfferCard key={offer.offer.id} offer={offer} clockOffset={clockOffset}
+              onRefresh={onRefresh} onOfferAnswered={onOfferAnswered} />
+          )}
           {active && to ? (
             <article
               className={active.vip ? "gpn-ocard vip" : "gpn-ocard"}
@@ -306,9 +337,7 @@ export function ShipperPanel({
             >
               <OrderInfo farePct={board.farePct} offer={active} />
               <p className="gpn-obar">
-                {active.pickedUp
-                  ? "Đang trên đường giao"
-                  : "Chưa đón hàng hoặc khách"}{" "}
+                {shipperStageLabel(active)}{" "}
                 ·{" "}
                 <b className="num">
                   {timeLeft > 0 ? clock(timeLeft) : "Đã hết hạn"}
@@ -339,12 +368,13 @@ export function ShipperPanel({
                     disabled={busy || !inCity || timeLeft === 0}
                     onClick={() =>
                       void command(
-                        active.pickedUp ? DELIVER : PICKUP,
+                        !arrived && !returning ? ARRIVE : active.pickedUp ? DELIVER : PICKUP,
                         active.id,
                       )
                     }
                   >
-                    {active.pickedUp ? "Hoàn thành giao" : "Xác nhận đón"}
+                    {returning ? "Xác nhận trả hàng" : !arrived ? "Xác nhận đã dừng" :
+                      active.pickedUp ? "Hoàn thành giao" : "Xác nhận đón"}
                   </button>
                 </div>
               </div>
@@ -396,6 +426,20 @@ export function ShipperPanel({
         </div>
       )}
     </GamePanel>
+    {confirmEnd && (
+      <AlertDialog
+        title="Kết ca Shipper?"
+        message="Bạn vẫn cần hoàn thành hoặc hủy đơn đang chạy."
+        cancel="Tiếp tục ca"
+        action="Kết ca"
+        onCancel={() => setConfirmEnd(false)}
+        onAction={() => {
+          setConfirmEnd(false);
+          void act(ApiRoutes.SHIPPER.BASE + "/" + ApiRoutes.SHIPPER.SHIFT, { receiving: false });
+        }}
+      />
+    )}
+    </>
   );
 }
 

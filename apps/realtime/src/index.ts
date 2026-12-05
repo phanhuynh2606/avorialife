@@ -1,3 +1,4 @@
+import { createShipperRuntime } from "./shipper/runtime";
 import "./sentry";
 import http from "node:http";
 import { checkpointZone, currentMapCheckpoint } from "./checkpoint-map";
@@ -80,6 +81,7 @@ const rt = createRealtimeServer(server, {
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
+  shipper: createShipperRuntime(db, redis, createConfigSource("shipper", db, redis), createConfigSource("vehicles", db, redis)),
   recordEventVisit: (playerId, poiCode, now) =>
     db.$transaction((tx) => recordEventQuest(
       tx, playerId, { metric: EVENT_QUEST_METRIC.VISIT, detail: poiCode }, now,

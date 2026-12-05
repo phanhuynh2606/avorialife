@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Shipper có ca nhận đơn và lời mời hiện khi đang ở phố. Hãy dừng xe ở điểm lấy và điểm giao để xác nhận từng chặng.",
       "Chợ Trời hoàn đúng số hàng còn lại khi hủy quầy. Bếp, túi đồ và vườn kiểm tra lại món, vật phẩm hoặc cây đã chọn khi bạn chơi ở hai tab. Thử lại ở chuồng sau khi mất mạng giữ nguyên giao dịch đang xử lý. Tiến độ nhiệm vụ được ghi ngay khi làm xong từng ô trong lượt Làm nhanh.",
       "Hộp thư cập nhật chấm đỏ ngay khi nhận quà.",
       "Gợi ý trên thẻ cốt truyện theo cấp mở hiện hành của Bếp, Bảng đơn hàng và Shipper.",

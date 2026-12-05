@@ -300,8 +300,9 @@ export class AuthService {
   /**
    * Đăng xuất và thu hồi Refresh Token trên Redis.
    */
-  public async logout(accountId: string): Promise<void> {
-    await this.redisTokenService.revokeRefreshToken(accountId);
+  public async logout(accountId: string, sid?: string): Promise<void> {
+    if (sid) await this.redisTokenService.revokeSession(accountId, sid);
+    else await this.redisTokenService.revokeRefreshToken(accountId);
   }
 
   private async generateTokens(

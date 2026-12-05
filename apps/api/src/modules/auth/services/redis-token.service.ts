@@ -101,6 +101,22 @@ export class RedisTokenService implements OnModuleDestroy {
     await this.redis.del(`auth:refresh:${accountId}`);
   }
 
+  public async revokeSession(accountId: string, sid: string): Promise<void> {
+    await this.ensureConnection();
+    await this.redis.eval(
+      `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1], KEYS[2]) end`,
+      2,
+      sessionKey(accountId),
+      "auth:refresh:" + accountId,
+      sid,
+    );
+  }
+
+  public async readList(key: string): Promise<string[]> {
+    await this.ensureConnection();
+    return this.redis.lrange(key, 0, -1);
+  }
+
   public async get(key: string): Promise<string | null> {
     await this.ensureConnection();
     return this.redis.get(key);

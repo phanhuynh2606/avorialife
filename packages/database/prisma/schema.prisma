@@ -126,6 +126,7 @@ model Player {
   vehicles           PlayerVehicle[]
   shipperProfile     ShipperProfile?
   shipperOrders      ShipperOrder[]
+  shipperShifts      ShipperShift[]
   minigameMatches    MinigameMatchPlayer[]
   trees              TreeSlot[]
   marketListings     MarketListing[]
@@ -1222,6 +1223,12 @@ model PlayerVehicle {
 
 enum ShipperOrderStatus {
   ACTIVE
+  OFFERED
+  AT_PICKUP
+  CARRYING
+  AT_DROPOFF
+  RETURNING
+  FAILED
   COMPLETED
   CANCELLED
   EXPIRED
@@ -1248,11 +1255,44 @@ model ShipperProfile {
   @@map("shipper_profiles")
 }
 
+enum ShipperEndReason {
+  DELIVERED
+  DRIVER_CANCELLED
+  CUSTOMER_NO_SHOW
+  CUSTOMER_REFUSED
+  MERCHANT_CANCELLED
+  OFFER_TIMEOUT
+  DEADLINE_PASSED
+  MAINTENANCE
+  DISCONNECTED
+}
+
+model ShipperShift {
+  id              String         @id @default(uuid())
+  playerId        String         @map("player_id")
+  player          Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cityVisit       String         @map("city_visit")
+  startedAt       DateTime       @default(now()) @map("started_at")
+  endedAt         DateTime?      @map("ended_at")
+  completedOrders Int            @default(0) @map("completed_orders")
+  fareXu          Int            @default(0) @map("fare_xu")
+  tipXu           Int            @default(0) @map("tip_xu")
+  nextOfferAt     DateTime?      @map("next_offer_at")
+  report          Json?
+  orders          ShipperOrder[]
+
+  @@index([playerId, startedAt])
+  @@map("shipper_shifts")
+}
+
 model ShipperOrder {
   id                 String             @id
   playerId           String             @map("player_id")
   player             Player             @relation(fields: [playerId], references: [id], onDelete: Cascade)
   status             ShipperOrderStatus @default(ACTIVE)
+  endReason          ShipperEndReason?  @map("end_reason")
+  shiftId            String?            @map("shift_id")
+  shift              ShipperShift?      @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   offer              Json
   firstTripReward    Json               @map("first_trip_reward")
   acceptedAt         DateTime           @map("accepted_at")
@@ -1263,6 +1303,7 @@ model ShipperOrder {
   deliveryReceipt    Json?              @map("delivery_receipt")
 
   @@index([playerId, status, completedAt])
+  @@index([shiftId])
   @@map("shipper_orders")
 }
 

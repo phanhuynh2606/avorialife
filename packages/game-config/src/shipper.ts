@@ -100,6 +100,13 @@ export const ShipperSchema = z
       .default({ MOTO: 500, CAR: 1500 }),
     boardRefreshSeconds: positiveInt,
     cancelCooldownSeconds: positiveInt,
+    offerLeaseSeconds: positiveInt.max(120).default(15),
+    skipBackoffSeconds: positiveInt.max(120).default(5),
+    arrivalRadiusM: z.number().positive().max(100).default(25),
+    arrivalMaxSpeed: z.number().nonnegative().max(5).default(0.5),
+    arrivalHoldSeconds: z.number().positive().max(10).default(2),
+    arrivalSampleMs: positiveInt.min(250).max(1000).default(500),
+    arrivalBufferSize: positiveInt.min(64).max(512).default(240),
     timeMultiplier: z.number().min(1).max(10),
     tipPct: z.number().min(0).max(1),
     tipBefore: z.number().gt(0).lt(1),
@@ -139,7 +146,7 @@ export function shipperVehicleAllowed(
   );
 }
 
-export const SHIPPER_CONFIG: ShipperConfig = {
+export const SHIPPER_CONFIG = ShipperSchema.parse({
   unlockLevel: 5,
   advancedUnlockLevel: ADVANCED_UNLOCK_LEVEL,
   bikeOrders: BIKE_ORDERS,
@@ -164,7 +171,7 @@ export const SHIPPER_CONFIG: ShipperConfig = {
   },
   routeMeters: { min: 300, max: 1500 },
   maintenanceNoPenalty: true,
-};
+});
 
 export const shipperUnlockLevel = (cfg: ShipperConfig, rank: ShipperClass) =>
   rank === SHIPPER_CLASS.BIKE ? cfg.unlockLevel : Math.max(cfg.unlockLevel, cfg.advancedUnlockLevel);

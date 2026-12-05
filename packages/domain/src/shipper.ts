@@ -1,4 +1,4 @@
-import { routeLength, type Point } from "@avoria/game-config";
+import { routeLength, type Point, type ShipperConfig } from "@avoria/game-config";
 
 export const shipperDistance = (route: readonly Point[]): number =>
   routeLength(route);
@@ -52,4 +52,44 @@ export function shipperRewardXu(
     quote.goodsXu +
     Math.round(deliveryFee * quote.multiplier * (fast ? 1 + quote.tipPct : 1))
   );
+}
+
+export interface ShipperPathSample {
+  at: number;
+  x: number;
+  y: number;
+  meters: number;
+  cityVisit: string;
+}
+
+export const shipperPathKey = (orderId: string) => "shipper:path:" + orderId;
+
+export function shipperStoppedAt(
+  samples: readonly ShipperPathSample[],
+  point: { x: number; y: number },
+  cityVisit: string,
+  since: number,
+  now: number,
+  cfg: Pick<ShipperConfig, "arrivalRadiusM" | "arrivalMaxSpeed" | "arrivalHoldSeconds" | "arrivalSampleMs">,
+): boolean {
+  const maxGap = cfg.arrivalSampleMs * 2;
+  const inside = (p: ShipperPathSample) =>
+    p.at >= since &&
+    p.cityVisit === cityVisit &&
+    Math.hypot(p.x - point.x, p.y - point.y) <= cfg.arrivalRadiusM;
+  const [latest] = samples;
+  if (!latest || latest.at > now || now - latest.at > maxGap || !inside(latest)) return false;
+
+  for (let i = 1; i < samples.length; i++) {
+    const previous = samples[i]!;
+    const next = samples[i - 1]!;
+    const elapsed = next.at - previous.at;
+    const distance = next.meters - previous.meters;
+    if (!inside(previous) || elapsed <= 0 || elapsed > maxGap ||
+        !Number.isFinite(distance) || distance < 0 || distance * 1000 > cfg.arrivalMaxSpeed * elapsed)
+      return false;
+    if (latest.at - previous.at >= cfg.arrivalHoldSeconds * 1000) return true;
+  }
+
+  return false;
 }

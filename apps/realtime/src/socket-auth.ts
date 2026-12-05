@@ -36,6 +36,8 @@ export interface SocketData {
   // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
   fuelUsed: number;
   riding?: boolean;
+  cityVisit?: string;
+  shipperMeters?: number;
   vehicleYaw?: number;
   look?: RealtimeLook | null;
   marriage?: RealtimeMarriage | null;

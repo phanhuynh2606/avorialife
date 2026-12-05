@@ -6,6 +6,8 @@ import {
 } from "@nestjs/common";
 import {
   SHIPPER_ACTION,
+  SHIPPER_RUNNING,
+  ShipperActiveSchema,
   ShipperBoardSchema,
   ShipperDeliverySchema,
   ShipperOfferSchema,
@@ -14,9 +16,15 @@ import {
   type ShipperProfileOp,
   type ShipperDelivery,
   type ShipperOffer,
+  type ShipperShift,
 } from "@avoria/contracts";
 import {
   applyLedger,
+  closeShipperShift,
+  expireShipperOffer,
+  addShipperShiftDelivery,
+  withdrawShipperOffers,
+  ShipperEndReason,
   trackStoryQuest,
   Prisma,
   PrismaClient,
@@ -57,10 +65,18 @@ import { withAnalyticsTransaction } from "../analytics/record-event";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperOffers } from "./shipper-offers";
+import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 
 type Tx = Prisma.TransactionClient;
-const { ACTIVE, CANCELLED, COMPLETED, EXPIRED } = ShipperOrderStatus;
-const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
+const { ACTIVE, AT_PICKUP, CARRYING, AT_DROPOFF, RETURNING, OFFERED, CANCELLED, COMPLETED, EXPIRED, FAILED } = ShipperOrderStatus;
+const {
+  DELIVERED, DRIVER_CANCELLED, DEADLINE_PASSED, MAINTENANCE,
+  CUSTOMER_NO_SHOW, CUSTOMER_REFUSED, MERCHANT_CANCELLED,
+} = ShipperEndReason;
+const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP } = SHIPPER_ACTION;
+const running = { in: [...SHIPPER_RUNNING] };
+const ORDER_EXPIRED = Symbol("order-expired");
+
 const offerList = ShipperOfferSchema.array();
 const classMessage = (required: ShipperClass) =>
   required === "CAR"
@@ -74,6 +90,34 @@ export class ShipperService {
     private readonly config: GameConfigService,
     private readonly redis: RedisTokenService,
   ) {}
+
+  async setShift(playerId: string, receiving: boolean) {
+    if (receiving) await this.getBoard(playerId);
+    const [{ data: cfg }, { data: vehicles }] = await this.settings();
+    return this.prisma.$transaction(async (tx) => {
+      const player = await lockPlayer(tx, playerId);
+      const open = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
+      const now = new Date();
+      if (!receiving) return shiftView(open && await closeShipperShift(tx, open, now));
+
+      const visit = await getCityVisit(this.redis, playerId);
+      const owned = await this.ownedVehicles(tx, playerId);
+      const selected = player.activeVehicle;
+      if (!visit || !selected || visit.vehicle !== selected ||
+          !owned.some((entry) => entry.kind === selected) || !vehicles[selected]) {
+        throw new BadRequestException("Hãy ra phố và lên xe đúng hạng đã đăng ký để bật ca");
+      }
+      const rank = shipperClassForVehicle(vehicles[selected]);
+      const profile = await tx.shipperProfile.findUnique({ where: { playerId } });
+      const blocked = this.blocked(profile, rank);
+      if (blocked) throw new BadRequestException(blocked);
+      if (profile?.vehicleClass !== rank) throw new BadRequestException("Xe phải đúng hạng đã đăng ký");
+      this.requireClassLevel(cfg, rank, player.level);
+      if (open?.cityVisit === visit.cityVisit) return shiftView(open);
+      if (open) await closeShipperShift(tx, open, now, true);
+      return shiftView(await tx.shipperShift.create({ data: { playerId, cityVisit: visit.cityVisit } }));
+    });
+  }
 
   async getBoard(playerId: string, at?: Date): Promise<ShipperBoard> {
     const [{ data: cfg }, { data: vehicles }] = await this.settings();
@@ -94,14 +138,14 @@ export class ShipperService {
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
       const requiredClass = this.requiredClass(owned, player.activeVehicle, vehicles);
       const active = await tx.shipperOrder.findFirst({
-        where: { playerId, status: ACTIVE },
+        where: { playerId, status: running },
       });
       const expired =
         active && shipperExpired(now.getTime(), active.deadlineAt.getTime());
       if (expired)
         await tx.shipperOrder.update({
           where: { id: active.id },
-          data: { status: EXPIRED },
+          data: { status: EXPIRED, endReason: DEADLINE_PASSED },
         });
       let profile = await tx.shipperProfile.findUnique({ where: { playerId } });
       const reputation = profile?.reputation ?? 0;
@@ -167,6 +211,10 @@ export class ShipperService {
       }
       return this.board(tx, playerId, now, cfg, {
         profile,
+        shift: shiftView(await tx.shipperShift.findFirst({
+          where: { playerId },
+          orderBy: { startedAt: "desc" },
+        })),
         requiredClass,
         licenses: player.drivingLicenses,
         reputation,
@@ -180,6 +228,7 @@ export class ShipperService {
             ? {
                 ...ShipperOfferSchema.parse(active.offer),
                 pickedUp: active.pickedUpAt !== null,
+                status: ShipperActiveSchema.shape.status.parse(active.status),
                 deadlineAt: active.deadlineAt.toISOString(),
               }
             : null,
@@ -205,7 +254,7 @@ export class ShipperService {
       key,
       async () => {
         const [{ data: cfg }, { data: vehicles }] = await this.settings();
-        return withAnalyticsTransaction(this.prisma, async (tx) => {
+        const result = await withAnalyticsTransaction(this.prisma, async (tx) => {
           const player = await lockPlayer(tx, playerId);
           const now = at ?? new Date();
           const profile = await tx.shipperProfile.findUnique({
@@ -216,9 +265,25 @@ export class ShipperService {
             boardExpiresAt,
             cooldownUntil,
           } = profile ?? {};
+          const lease = action === ACCEPT || action === SKIP
+            ? await tx.shipperOrder.findFirst({ where: { id: orderId, playerId, status: OFFERED } })
+            : null;
+          if (lease && shipperExpired(now.getTime(), lease.deadlineAt.getTime())) {
+            await expireShipperOffer(tx, lease, cfg.skipBackoffSeconds);
+            return ORDER_EXPIRED;
+          }
+          if (action === SKIP) {
+            if (!lease?.shiftId) return { orderId };
+            await tx.shipperOrder.update({ where: { id: orderId }, data: { status: EXPIRED } });
+            await tx.shipperShift.update({
+              where: { id: lease.shiftId },
+              data: { nextOfferAt: new Date(now.getTime() + cfg.skipBackoffSeconds * 1000) },
+            });
+            return { orderId };
+          }
           if (action === ACCEPT) {
             const active = await tx.shipperOrder.findFirst({
-              where: { playerId, status: ACTIVE },
+              where: { playerId, status: running },
             });
             if (active) {
               if (!shipperExpired(now.getTime(), active.deadlineAt.getTime())) {
@@ -227,23 +292,23 @@ export class ShipperService {
               }
               await tx.shipperOrder.update({
                 where: { id: active.id },
-                data: { status: EXPIRED },
+                data: { status: EXPIRED, endReason: DEADLINE_PASSED },
               });
             }
             if (cooldownUntil && cooldownUntil > now)
               throw new ConflictException(
                 "Bạn đang trong thời gian chờ sau khi hủy đơn",
               );
-            const offer =
+            const offer = lease ? ShipperOfferSchema.parse(lease.offer) : (
               profile &&
               boardExpiresAt &&
               boardExpiresAt > now &&
               offerList
                 .parse(profile.board)
-                .find((item) => item.id === orderId);
+                .find((item) => item.id === orderId));
             if (
               !offer ||
-              (await tx.shipperOrder.findUnique({
+              (!lease && await tx.shipperOrder.findUnique({
                 where: { id: orderId },
                 select: { id: true },
               }))
@@ -271,18 +336,22 @@ export class ShipperService {
               throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
             const blocked = this.blocked(profile, required);
             if (blocked) throw new BadRequestException(blocked);
-            await tx.shipperOrder.create({
-              data: {
-                id: orderId,
-                playerId,
-                offer,
-                firstTripReward: cfg.firstTrip,
-                acceptedAt: now,
-                deadlineAt: new Date(
-                  now.getTime() + offer.durationSeconds * 1000,
-                ),
-              },
-            });
+            const shift = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
+            const visit = shift && await getCityVisit(this.redis, playerId);
+            const currentShift = visit?.cityVisit === shift?.cityVisit ? shift : null;
+            if (lease && (!currentShift || lease.shiftId !== currentShift.id ||
+                visit?.vehicle !== player.activeVehicle || profile?.vehicleClass !== required)) {
+              throw new ConflictException("Lời mời này cần một ca làm đang hoạt động trên xe đúng hạng");
+            }
+            const dates = { acceptedAt: now, deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000) };
+            if (lease) {
+              await tx.shipperOrder.update({ where: { id: orderId }, data: { ...dates, status: ACTIVE } });
+            } else {
+              await tx.shipperOrder.create({
+                data: { ...dates, id: orderId, playerId, offer, firstTripReward: cfg.firstTrip, shiftId: currentShift?.id },
+              });
+              if (currentShift) await withdrawShipperOffers(tx, currentShift.id, now);
+            }
             return { orderId };
           }
 
@@ -300,20 +369,20 @@ export class ShipperService {
           }
           if (action === CANCEL && order.status === CANCELLED)
             return { orderId };
-          if (
-            order.status === EXPIRED ||
-            (order.status === ACTIVE &&
-              shipperExpired(now.getTime(), order.deadlineAt.getTime()))
-          ) {
-            throw new ConflictException("Đơn Shipper đã hết hạn");
-          }
-          if (order.status !== ACTIVE)
+          if (order.status === EXPIRED) return ORDER_EXPIRED;
+          if (!SHIPPER_RUNNING.some((status) => status === order.status))
             throw new ConflictException("Đơn Shipper đã kết thúc");
-          if (action === CANCEL) {
+          if (shipperExpired(now.getTime(), order.deadlineAt.getTime())) {
             await tx.shipperOrder.update({
-              where: { id: orderId },
-              data: { status: CANCELLED },
+              where: { id: orderId }, data: { status: EXPIRED, endReason: DEADLINE_PASSED },
             });
+            return ORDER_EXPIRED;
+          }
+          if (action === CANCEL) {
+            if (order.status === RETURNING) {
+              await tx.shipperOrder.update({ where: { id: orderId }, data: { status: FAILED } });
+              return { orderId };
+            }
             // Đơn dính lịch bảo trì (người chơi không chạy được) thì hủy không bị chờ phạt
             const maintenance =
               cfg.maintenanceNoPenalty &&
@@ -324,6 +393,10 @@ export class ShipperService {
                   endsAt: { gte: order.acceptedAt },
                 },
               })) > 0;
+            await tx.shipperOrder.update({
+              where: { id: orderId },
+              data: { status: CANCELLED, endReason: maintenance ? MAINTENANCE : DRIVER_CANCELLED },
+            });
             await tx.shipperProfile.update({
               where: { playerId },
               data: {
@@ -348,20 +421,34 @@ export class ShipperService {
           if (action === DELIVER && !order.pickedUpAt)
             throw new ConflictException("Bạn chưa đón hàng hoặc khách");
           if (action === PICKUP && order.pickedUpAt) return { orderId };
-          // Đơn tính theo một tọa độ cụ thể dù POI có nhiều cơ sở cùng mã.
-          await assertNearPoi(
-            this.redis,
-            playerId,
-            action === PICKUP ? offer.pickupPoi : offer.dropoffPoi,
-            { exactPlacement: true },
+          const returning = order.status === RETURNING;
+          const atDropoff = !!order.pickedUpAt && !returning;
+          await assertStopped(
+            this.redis, playerId, orderId, atDropoff ? offer.dropoffPoi : offer.pickupPoi,
+            order.pickedUpAt ?? order.acceptedAt, at, cfg,
           );
           const arrivedAt = at ?? new Date();
-          if (shipperExpired(arrivedAt.getTime(), order.deadlineAt.getTime()))
-            throw new ConflictException("Đơn Shipper đã hết hạn");
+          if (shipperExpired(arrivedAt.getTime(), order.deadlineAt.getTime())) {
+            await tx.shipperOrder.update({
+              where: { id: orderId }, data: { status: EXPIRED, endReason: DEADLINE_PASSED },
+            });
+            return ORDER_EXPIRED;
+          }
+          if (!returning) {
+            const arrivalStatus = atDropoff ? AT_DROPOFF : AT_PICKUP;
+            if (order.status !== arrivalStatus) {
+              await tx.shipperOrder.update({ where: { id: orderId }, data: { status: arrivalStatus } });
+            }
+            if (action === ARRIVE) return { orderId };
+          }
+          if (returning) {
+            await tx.shipperOrder.update({ where: { id: orderId }, data: { status: FAILED } });
+            return { orderId };
+          }
           if (action === PICKUP) {
             await tx.shipperOrder.update({
               where: { id: orderId },
-              data: { pickedUpAt: arrivedAt },
+              data: { status: CARRYING, pickedUpAt: arrivedAt },
             });
             return { orderId };
           }
@@ -387,6 +474,7 @@ export class ShipperService {
             cfg,
             (await this.completedToday(tx, playerId, arrivedAt)) + 1,
           );
+          const baseFare = Math.round((offer.rewardXu - offer.goodsXu) * farePct);
           const fee = (fast ? offer.fastRewardXu : offer.rewardXu) - offer.goodsXu;
           const rewardXu =
             offer.goodsXu + Math.round(fee * farePct) + bonus.xu;
@@ -432,18 +520,36 @@ export class ShipperService {
             where: { id: orderId },
             data: {
               status: COMPLETED,
+              endReason: DELIVERED,
               completedAt: arrivedAt,
               deliveryKey: key,
               deliveryReceipt: receipt,
             },
           });
+          if (order.shiftId) await addShipperShiftDelivery(
+            tx, order.shiftId, baseFare, Math.max(0, Math.round(fee * farePct) - baseFare),
+          );
           // Cốt truyện/nhiệm vụ NPC đếm chuyến giao xong (cùng transaction, giao lại cùng key không đếm 2 lần)
           const { data: quest } = await this.config.get("quest");
           await trackStoryQuest(tx, playerId, [...quest.story, ...SIDE_QUESTS], "ship_done", 1, offer.kind);
           return receipt;
         });
+        if (result === ORDER_EXPIRED) throw new ConflictException("Đơn Shipper hoặc lời mời đã hết hạn");
+        return result;
       },
     );
+  }
+
+  public async endFromIncident(playerId: string, orderId: string, reason: typeof CUSTOMER_NO_SHOW | typeof CUSTOMER_REFUSED | typeof MERCHANT_CANCELLED) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlayer(tx, playerId);
+      const order = await tx.shipperOrder.findFirst({ where: { id: orderId, playerId, status: running } });
+      if (!order || order.status === RETURNING || order.deadlineAt <= new Date()) return;
+      await tx.shipperOrder.update({
+        where: { id: orderId },
+        data: { status: order.pickedUpAt && reason !== MERCHANT_CANCELLED ? RETURNING : FAILED, endReason: reason },
+      });
+    });
   }
 
   private settings() {
@@ -600,11 +706,16 @@ export class ShipperService {
               data: { gearIssuedAt: now },
             });
           }
-          if (op === "pause" || op === "resume")
+          if (op === "pause" || op === "resume") {
+            if (op === "pause") {
+              const shift = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
+              if (shift) await closeShipperShift(tx, shift, now);
+            }
             return tx.shipperProfile.update({
               where: { playerId },
               data: { pausedAt: op === "pause" ? (profile.pausedAt ?? now) : null },
             });
+          }
           // Nâng hạng: cần bằng lái tương ứng (thi ở Trung tâm sát hạch, S2-13)
           if (!vehicleClass)
             throw new BadRequestException("Thiếu hạng cần nâng");
@@ -650,6 +761,7 @@ export class ShipperService {
       | "active"
       | "refreshAt"
     > & {
+      shift: ShipperShift | null;
       profile: {
         firstTripCompleted: boolean;
         cooldownUntil: Date | null;

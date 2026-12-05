@@ -1,3 +1,4 @@
+import { ShipperOfferEventSchema, type ShipperOfferEvent } from "@avoria/contracts";
 // Kết nối Socket.IO tới apps/realtime: tự gửi zone:join khi nối/nối lại, refresh token khi hết hạn, xử lý SESSION_REPLACED / BAN / chat ack.
 import { io, type Socket } from "socket.io-client";
 import {
@@ -42,6 +43,8 @@ export interface RealtimeHandlers {
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onMinigameState?: (t: TableView) => void;
+  onShipperShiftEnd?: () => void;
+  onShipperOffer?: (offer: ShipperOfferEvent) => void;
   onJobState?: (e: JobStateEvent) => void;
   onReplaced: (msg: string) => void;
   onReconnecting: (on: boolean) => void;
@@ -151,6 +154,11 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => {
     tableVenue = t?.venue ?? null;
     handlers.onMinigameState?.(t);
+  });
+  socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
+  socket.on(RealtimeEvents.SHIPPER_OFFER, (raw: unknown) => {
+    const offer = ShipperOfferEventSchema.safeParse(raw);
+    if (offer.success) handlers.onShipperOffer?.(offer.data);
   });
   socket.on(RealtimeEvents.JOB_STATE, (e: JobStateEvent) => handlers.onJobState?.(e));
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {

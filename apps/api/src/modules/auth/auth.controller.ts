@@ -111,7 +111,7 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logout(user.sub);
+    await this.authService.logout(user.sub, user.sid);
     res.clearCookie(REFRESH_COOKIE, cookieOptions());
     return { message: "Đăng xuất thành công" };
   }
