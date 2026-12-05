@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { PrismaClient } from "@avoria/database";
-import { shipperPathKey } from "@avoria/domain";
+import { shipperMotionKey, shipperPathKey } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, POIS } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
@@ -160,15 +160,18 @@ describe("ShipperService", () => {
       completedOrders: 0, fareXu: 0, tipXu: 0,
     };
     standAt(offer.pickupPoi);
-    await expect(service.setShift("p1", true)).rejects.toThrow("lên xe");
+    await expect(service.setShift("p1", true, "start")).rejects.toThrow("lên xe");
     const key = "presence:p1";
     const presence = JSON.parse(cache.get(key)!);
     cache.set(key, JSON.stringify({ ...presence, vehicle: "bicycle" }));
     tx.shipperShift.create.mockResolvedValue(shift);
-    await expect(service.setShift("p1", true)).resolves.toMatchObject({ id: shift.id, endedAt: null });
+    await expect(service.setShift("p1", true, "start")).resolves.toMatchObject({ id: shift.id, endedAt: null });
     tx.shipperShift.findFirst.mockResolvedValue(shift);
     tx.shipperShift.update.mockImplementation(async ({ data }) => ({ ...shift, ...data }));
-    await expect(service.setShift("p1", false)).resolves.toMatchObject({ endedAt: expect.any(String) });
+    await expect(service.setShift("p1", false, "end")).resolves.toMatchObject({ endedAt: expect.any(String) });
+    tx.shipperShift.findFirst.mockResolvedValue({ ...shift, id: "shift-2" });
+    await expect(service.setShift("p1", false, "end")).resolves.toMatchObject({ id: shift.id });
+    expect(tx.shipperShift.update).toHaveBeenCalledTimes(1);
     expect(tx.shipperOrder.update).not.toHaveBeenCalled();
     expect(tx.shipperOrder.updateMany.mock.calls.every(([query]) => query.where.status === "OFFERED")).toBe(true);
   });
@@ -382,6 +385,14 @@ describe("ShipperService", () => {
     await expect(service.command("p1", "arrive", orderId, "moving", stoppedAt))
       .rejects.toThrow("dừng xe");
     standAt(offer.pickupPoi);
+    const movedAt = new Date(stoppedAt.getTime() + 100);
+    const point = POIS.find((entry) => entry.code === offer.pickupPoi)!.at;
+    cache.set(shipperMotionKey(orderId), JSON.stringify({
+      ...point, at: movedAt.getTime(), cityVisit: "visit-1", meters: 1,
+    }));
+    await expect(service.command("p1", "arrive", orderId, "resumed-moving", movedAt))
+      .rejects.toThrow("dừng xe");
+    cache.delete(shipperMotionKey(orderId));
     await expect(service.command("p1", "arrive", orderId, "stopped", stoppedAt))
       .resolves.toEqual({ orderId });
     expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({

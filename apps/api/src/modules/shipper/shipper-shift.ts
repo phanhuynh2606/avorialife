@@ -5,6 +5,7 @@ import {
   type ShipperShift as StoredShift,
 } from "@avoria/database";
 import {
+  shipperMotionKey,
   shipperPathKey,
   shipperStoppedAt,
   type ShipperPathSample,
@@ -47,10 +48,27 @@ export async function assertStopped(
   const point = POIS.find((poi) => poi.code === code)?.at;
   const visit = await getCityVisit(redis, playerId);
   if (point && visit) {
-    const samples = await redis.readList(shipperPathKey(orderId));
+    const samples = (await redis.readList(shipperPathKey(orderId))).map(
+      (sample): ShipperPathSample => JSON.parse(sample),
+    );
+    const rawMotion = await redis.get(shipperMotionKey(orderId));
+    const motion: ShipperPathSample | null = rawMotion
+      ? JSON.parse(rawMotion)
+      : null;
+    const latest = samples[0];
+    // Ghép chuyển động mới hơn để không xác nhận bằng mẫu dừng trước khi xe chạy lại.
+    if (
+      motion &&
+      latest &&
+      motion.cityVisit === visit.cityVisit &&
+      (motion.at > latest.at ||
+        (motion.at === latest.at && motion.meters > latest.meters))
+    ) {
+      samples.unshift(motion);
+    }
     if (
       shipperStoppedAt(
-        samples.map((sample): ShipperPathSample => JSON.parse(sample)),
+        samples,
         point,
         visit.cityVisit,
         since.getTime(),

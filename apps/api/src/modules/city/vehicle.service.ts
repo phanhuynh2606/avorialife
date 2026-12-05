@@ -237,9 +237,7 @@ export class VehicleService {
     const { fuelM, freePerDay, priceXu } = FUEL_CONFIG.rescue;
     const usedKey = `vehicle-rescue:${playerId}:${getGameDayKey(now)}`;
     const result = await withIdempotency(this.redis, "vehicle-rescue", playerId, key, async (ledgerKey) => {
-      const used = Number((await this.redis.get(usedKey)) ?? 0);
-      const cost = used < freePerDay ? 0 : priceXu;
-      const out = await this.prisma.$transaction(async (tx: Tx) => {
+      return this.prisma.$transaction(async (tx: Tx) => {
         const player = await lockPlayer(tx, playerId);
         const kind = player.activeVehicle;
         const def = kind ? (await this.table())[kind] : undefined;
@@ -250,6 +248,8 @@ export class VehicleService {
         });
         // DB ghi chậm tối đa flushEveryM so với realtime nên coi dưới mức đó là đã cạn
         if (v.fuelM >= FUEL_CONFIG.flushEveryM) throw new BadRequestException("Xe vẫn còn xăng/pin");
+        const used = Number((await this.redis.get(usedKey)) ?? 0);
+        const cost = used < freePerDay ? 0 : priceXu;
         const wallet = cost
           ? await applyLedger(tx, playerId, [{ currency: "GOLD", delta: -BigInt(cost) }], "SHOP_BUY", { type: "vehicle_rescue", id: kind }, ledgerKey)
           : null;
@@ -258,11 +258,12 @@ export class VehicleService {
           where: { playerId_kind: { playerId, kind } },
           data: { fuelM: next, chargeUntil: null },
         });
-        return { kind, fuelM: next, cost, remainingGold: wallet ? Number(wallet.gold) : null };
+        // Giữ khóa Player đến lúc ghi lượt miễn phí để lần cứu hộ song song đọc đúng quota.
+        // shortcut: Redis giữ quota ngày, chuyển sang PostgreSQL nếu cần đồng bộ tuyệt đối với commit DB.
+        if (!cost) await this.redis.incr(usedKey, 2 * 24 * 3600);
+        return { kind, fuelM: next, cost, remainingGold: wallet ? Number(wallet.gold) : null,
+          freeLeft: Math.max(0, freePerDay - used - 1) };
       });
-      // ponytail: đếm lượt miễn phí bằng Redis theo ngày game; mất Redis thì cùng lắm cho thêm 1 lượt miễn phí
-      await this.redis.incr(usedKey, 2 * 24 * 3600);
-      return { ...out, freeLeft: Math.max(0, freePerDay - used - 1) };
     });
     await this.notify(playerId);
     return result;

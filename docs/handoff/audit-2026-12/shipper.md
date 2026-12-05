@@ -52,3 +52,69 @@ Kết quả soát code: **1 P0 · 3 P1 · 1 P2**. Bước tái hiện dưới đ
 - Shipper kiểm xe, hạng và hạn trên server. Xác nhận đón/giao kiểm đúng cơ sở POI, khóa người chơi và chặn giao trước khi đón. Đơn hết hạn được cập nhật khi tải board, hook đặt lịch tải lại theo deadline.
 - Giao Shipper trừ hàng, cộng Xu/XP/uy tín và lưu biên nhận theo key trong một transaction. Giao đơn ngày dùng ledger theo ID bản ghi và chặn bản ghi đã giao.
 - Vitest từ gốc repo đã chạy `shipper.spec`, `shipper-content.spec`, `orders.spec`. Các case PostgreSQL và trình duyệt nằm ngoài lượt kiểm.
+
+
+## Đợt 2 (05/12, sau S2-05)
+
+**Kết quả đợt 2: 1 P0 · 4 P1 · 1 P2.** Mốc kiểm là main `5f51b65`. Dòng dưới đây trỏ tới bản có sửa.
+
+### P0
+
+#### 1. Giao hoặc đổi nhầm đơn khi request thiếu phiên bản thẻ
+
+- **Bằng chứng** — `packages/contracts/src/index.ts:441`, `apps/api/src/modules/orders/orders.controller.ts:27–55`, `apps/api/src/modules/orders/orders.service.ts:215–227`.
+- **Tái hiện** — Gửi yêu cầu từ client cũ chỉ mang slot sau khi cùng ô đã đổi ở tab khác hoặc sang ngày mới. Bản kiểm tra hợp đồng cũ cho body thiếu phiên bản đi qua.
+- **Mong đợi** — Server yêu cầu phiên bản thẻ đã xem trước khi giao hoặc đổi đơn.
+- **Thực tế** — Client hiện hành gửi phiên bản, nhưng API cũ coi trường này là tùy chọn. Nếu thiếu, server xử lý bản ghi hiện tại ở slot, có thể trừ vật phẩm của đơn khác.
+- **Đã sửa** — Bắt buộc phiên bản có nội dung ở hợp đồng chung của hai route. Client cũ phải tải lại trước khi thao tác. Test `orders-version.spec.ts`.
+
+### P1
+
+#### 2. Vừa chạy lại vẫn có thể xác nhận đã dừng
+
+- **Bằng chứng** — `apps/api/src/modules/shipper/shipper-shift.ts:39–80`, `apps/realtime/src/server.ts:740–749`, `apps/realtime/src/shipper/runtime.ts:61–68`.
+- **Tái hiện** — Dừng đủ 2 giây, chạy lại ngay sau mẫu định kỳ rồi xác nhận trước mẫu kế tiếp. Test dùng buffer đứng yên và sự kiện chuyển động cách mẫu cuối 100 ms.
+- **Mong đợi** — Tốc độ đã tăng trở lại làm server từ chối chặng.
+- **Thực tế** — API chỉ thấy buffer cũ và chấp nhận quãng đường đứng yên của cửa sổ trước.
+- **Đã sửa** — Dùng mẫu chuyển động đã được gateway chấp nhận sau mẫu định kỳ. Redis giữ một mẫu bổ sung cho đơn đang chạy, dọn cùng buffer. Test `shipper.spec.ts` và `shipper-runtime.spec.ts`.
+
+#### 3. Retry lệnh kết ca có thể kết ca mới
+
+- **Bằng chứng** — `apps/api/src/modules/shipper/shipper.controller.ts:57–65`, `apps/api/src/modules/shipper/shipper.service.ts:94–106`, `apps/web/src/hooks/use-panel-action.ts:17–45`.
+- **Tái hiện** — Kết ca A, mất phản hồi, mở ca B ở phiên khác rồi gửi lại lệnh kết ca A với cùng key.
+- **Mong đợi** — Nhận lại biên nhận ca A và ca B tiếp tục.
+- **Thực tế** — Endpoint bỏ qua key do panel gửi, nên retry tác động lên ca đang mở tại thời điểm nhận lần hai.
+- **Đã sửa** — Dùng idempotency chung, tách thao tác bật và tắt. Test xác nhận retry ca A chỉ gọi cập nhật một lần.
+
+#### 4. Đơn đã hết hạn vẫn có thể hiện dưới dạng đơn nhận được
+
+- **Bằng chứng** — `apps/realtime/src/shipper/runtime.ts:100–128`, `apps/api/src/modules/shipper/shipper.service.ts:138–171,377–388,435–445`.
+- **Tái hiện** — Nhận đơn từ bảng, đợi realtime chuyển đơn sang `EXPIRED`, mở bảng khi cache còn hạn.
+- **Mong đợi** — Board sinh mã đơn mới vì mã cũ đã kết thúc.
+- **Thực tế** — Realtime kết thúc đơn trước khi API đọc board, nên API không đi qua nhánh thấy đơn đang chạy đã hết hạn. Cache còn thẻ với mã đã dùng, bấm nhận bị từ chối.
+- **Đã sửa** — Hủy hạn cache board trong cùng transaction kết thúc đơn ở realtime và khi API kết thúc theo deadline. Test `shipper-runtime.spec.ts` kiểm cả mã lý do và trường cache.
+
+#### 5. Một bản ghi cũ không hợp lệ có thể cản phát lời mời cho các ca sau
+
+- **Bằng chứng** — `apps/realtime/src/shipper/runtime.ts:33–41,164–194`.
+- **Tái hiện** — Sau restart, bộ quét đọc presence không phải JSON của ca cũ đứng trước ca đang hoạt động. Tình trạng tương tự xảy ra nếu JSON của lời mời còn hạn không đúng schema.
+- **Mong đợi** — Ca cũ được thu hồi nếu không có presence hợp lệ, các ca sau tiếp tục nhận lời mời.
+- **Thực tế** — Lỗi parse thoát khỏi vòng lặp. Timer chạy lại nhưng đụng cùng bản ghi cho đến lần hết hạn hoặc hết TTL kế tiếp.
+- **Đã sửa** — Coi presence hỏng là mất presence, bỏ phát payload hỏng và để bộ hết hạn xử lý theo deadline. Test restart bằng presence hợp lệ rồi chuyển sang dữ liệu hỏng.
+
+### P2
+
+#### 6. Restart đột ngột giữ báo cáo ca mở tới khi presence cũ hết TTL
+
+- **Bằng chứng** — `apps/realtime/src/server.ts:66–68,410–425`, `apps/realtime/src/shipper/runtime.ts:164–180`.
+- **Tái hiện** — Dừng tiến trình realtime đột ngột khi đang bật ca, khởi động lại khi người chơi chưa reconnect và Redis còn khóa presence.
+- **Mong đợi** — Ca mồ côi được thu hồi ngay khi biết socket cũ đã mất.
+- **Thực tế** — Presence cũ còn hợp lệ tới 60 giây. Tiến trình mới giữ ca trong khoảng này để tránh đóng nhầm ca do tiến trình khác quản lý. Ca không phát lời mời khi thiếu driver cục bộ. Sau TTL, quét thu hồi ca.
+- **Hướng sửa** — Nếu cần kết ca ngay khi process chết, gắn heartbeat của tiến trình vào lượt vào phố. Test hiện tại xác nhận không kẹt vô hạn sau khi mất presence.
+
+## Đã kiểm, ổn
+
+- Đối chiếu cả board và lời mời khi hai yêu cầu nhận chạy song song. Hai đường cùng khóa Player, kiểm đơn đang chạy, và partial unique index là lớp bảo vệ cuối trong PostgreSQL. Test không DB mô phỏng ranh giới transaction. Đường timeout đổi đúng `EXPIRED/OFFER_TIMEOUT`, dùng cùng backoff với bỏ qua.
+- Tắt ca và rời phố thu hồi lời mời, giữ đơn đã nhận. `RETURNING` kiểm điểm lấy và kết thúc `FAILED`; hủy ở nhánh này giữ nguyên lý do khách và không đặt cooldown. Server có đường chuyển cho khách/quán, còn nguồn tình huống NPC nằm ngoài lượt soát. Hủy khi bảo trì vẫn theo cấu hình đã publish.
+- Fare tiers giữ tiền hoàn hàng và thưởng chuyến đầu, giảm phần cước và boa. Giao lại cùng `deliveryKey` đọc biên nhận đã lưu. Với đơn ngày, version đổi ở lần reroll và ngày mới, số lượt được kiểm trong lock của Player, GET tải lại lỗi không hoàn tiền HUD của POST đã thành công.
+- Giới hạn kiểm tra: PostgreSQL thật và thao tác trình duyệt chưa chạy trong lượt này.

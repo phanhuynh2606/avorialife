@@ -275,6 +275,35 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(paid.cost).toBe(FUEL_CONFIG.rescue.priceXu);
   });
 
+  it("hai lượt cứu hộ qua hai xe chỉ được miễn phí một lượt", async () => {
+    const tx = fakeTx({ activeVehicle: "motorbike" });
+    await tx.playerVehicle.create({ data: { playerId: "p_1", kind: "motorbike", fuelM: 0 } });
+    await tx.playerVehicle.create({ data: { playerId: "p_1", kind: "scooter_ev", fuelM: 0 } });
+    let playerLock: Promise<unknown> = Promise.resolve();
+    const redis = fakeRedis();
+    const prisma = {
+      $transaction: <TResult>(run: (client: typeof tx) => Promise<TResult>) => {
+        const queued = playerLock.then(run.bind(null, tx));
+        playerLock = queued.catch(() => undefined);
+        return queued;
+      },
+    };
+    const svc = new VehicleService(
+      prisma as unknown as ConstructorParameters<typeof VehicleService>[0],
+      redis as unknown as ConstructorParameters<typeof VehicleService>[1],
+      cfg,
+    );
+    const first = svc.rescue("p_1", "first", now);
+    // Đổi xe đi qua khóa Player trước khi lượt cứu hộ kế tiếp lấy trạng thái.
+    const changed = Promise.resolve().then(() =>
+      prisma.$transaction(async () => tx.player.update({ data: { activeVehicle: "scooter_ev" } })),
+    );
+    const second = svc.rescue("p_1", "second", now);
+    const [free, paid] = await Promise.all([first, second, changed]);
+    expect(free).toMatchObject({ kind: "motorbike", cost: 0 });
+    expect(paid).toMatchObject({ kind: "scooter_ev", cost: FUEL_CONFIG.rescue.priceXu });
+  });
+
   it("Sạc điện phải chờ: đặt chargeUntil theo phần pin thiếu, đang sạc thì không sạc lại", async () => {
     const tx = fakeTx({ level: 10, activeVehicle: "ebike" });
     tx.playerVehicle.create({ data: { playerId: "p_1", kind: "ebike", fuelM: 4500 } });

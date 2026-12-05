@@ -63,6 +63,7 @@ export interface ShipperPathSample {
 }
 
 export const shipperPathKey = (orderId: string) => "shipper:path:" + orderId;
+export const shipperMotionKey = (orderId: string) => "shipper:motion:" + orderId;
 
 export function shipperStoppedAt(
   samples: readonly ShipperPathSample[],

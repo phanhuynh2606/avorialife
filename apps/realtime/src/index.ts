@@ -62,6 +62,7 @@ const db = getDatabaseClient();
 const chatStore = createPrismaChatStore(db, redis);
 const rateLimiter = createRedisChatRateLimiter(redis);
 const minigameConfig = createMinigameConfigSource(db, redis);
+const vehicleConfig = createConfigSource("vehicles", db, redis);
 
 const minigameWallet = createPrismaMinigameWallet(db);
 // Ván Xu còn PLAYING là ván của process cũ đã mất bàn trong bộ nhớ: hoàn cược trước khi nhận kết nối
@@ -81,7 +82,8 @@ const rt = createRealtimeServer(server, {
   jwtSecret: JWT_SECRET,
   origins: (process.env["WEB_ORIGINS"] || "http://localhost:3000").split(","),
   presence: redis,
-  shipper: createShipperRuntime(db, redis, createConfigSource("shipper", db, redis), createConfigSource("vehicles", db, redis)),
+  vehicleConfig,
+  shipper: createShipperRuntime(db, redis, createConfigSource("shipper", db, redis), vehicleConfig),
   recordEventVisit: (playerId, poiCode, now) =>
     db.$transaction((tx) => recordEventQuest(
       tx, playerId, { metric: EVENT_QUEST_METRIC.VISIT, detail: poiCode }, now,

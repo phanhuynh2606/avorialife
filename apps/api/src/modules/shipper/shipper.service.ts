@@ -91,7 +91,12 @@ export class ShipperService {
     private readonly redis: RedisTokenService,
   ) {}
 
-  async setShift(playerId: string, receiving: boolean) {
+  public setShift(playerId: string, receiving: boolean, key: string) {
+    return withIdempotency(this.redis, receiving ? "shipper-shift-start" : "shipper-shift-end", playerId, key,
+      () => this.changeShift(playerId, receiving));
+  }
+
+  private async changeShift(playerId: string, receiving: boolean) {
     if (receiving) await this.getBoard(playerId);
     const [{ data: cfg }, { data: vehicles }] = await this.settings();
     return this.prisma.$transaction(async (tx) => {
@@ -376,6 +381,7 @@ export class ShipperService {
             await tx.shipperOrder.update({
               where: { id: orderId }, data: { status: EXPIRED, endReason: DEADLINE_PASSED },
             });
+            await tx.shipperProfile.update({ where: { playerId }, data: { boardExpiresAt: null } });
             return ORDER_EXPIRED;
           }
           if (action === CANCEL) {
@@ -432,6 +438,7 @@ export class ShipperService {
             await tx.shipperOrder.update({
               where: { id: orderId }, data: { status: EXPIRED, endReason: DEADLINE_PASSED },
             });
+            await tx.shipperProfile.update({ where: { playerId }, data: { boardExpiresAt: null } });
             return ORDER_EXPIRED;
           }
           if (!returning) {

@@ -12,7 +12,11 @@ import {
   ShipperOrderStatus,
   type PrismaClient,
 } from "@avoria/database";
-import { shipperPathKey, type ShipperPathSample } from "@avoria/domain";
+import {
+  shipperMotionKey,
+  shipperPathKey,
+  type ShipperPathSample,
+} from "@avoria/domain";
 import {
   SHIPPER_VEHICLE_TIER,
   shipperClassForVehicle,
@@ -25,6 +29,15 @@ import type { ConfigSource } from "../minigame/config-source";
 
 const { EXPIRED, OFFERED } = ShipperOrderStatus;
 const running = { in: [...SHIPPER_RUNNING] };
+
+function hasCityVisit(raw: string | null, visit: string) {
+  if (!raw) return false;
+  try {
+    return JSON.parse(raw)?.cityVisit === visit;
+  } catch {
+    return false;
+  }
+}
 
 interface CityDriver {
   cityVisit: string;
@@ -42,7 +55,19 @@ export function createShipperRuntime(
 ) {
   let sampled = new Map<string, string>();
   let pushed = new Map<string, string>();
+  let tracking = new Map<string, { orderId: string; ttl: number }>();
   return {
+    async moved(playerId: string, sample: ShipperPathSample) {
+      const active = tracking.get(playerId);
+      if (active)
+        await redis.set(
+          shipperMotionKey(active.orderId),
+          JSON.stringify(sample),
+          "PX",
+          active.ttl,
+        );
+    },
+
     async tick(
       driver: (playerId: string) => CityDriver | null,
       emit: (playerId: string, offer: ShipperOfferEvent) => void,
@@ -71,6 +96,8 @@ export function createShipperRuntime(
         orders.filter((o) => o.status === OFFERED).map((o) => [o.playerId, o]),
       );
       const nextSamples = new Map<string, string>();
+      const nextTracking = new Map<string, { orderId: string; ttl: number }>();
+      const bufferTtl = cfg.arrivalBufferSize * cfg.arrivalSampleMs;
       const nextPushed = new Map<string, string>();
       const pipe = redis.pipeline();
 
@@ -80,8 +107,8 @@ export function createShipperRuntime(
             await lockShipperPlayer(tx, order.playerId);
             if (order.status === OFFERED)
               await expireShipperOffer(tx, order, cfg.skipBackoffSeconds);
-            else
-              await tx.shipperOrder.updateMany({
+            else {
+              const expired = await tx.shipperOrder.updateMany({
                 where: {
                   id: order.id,
                   deadlineAt: { lte: now },
@@ -92,6 +119,13 @@ export function createShipperRuntime(
                   endReason: ShipperEndReason.DEADLINE_PASSED,
                 },
               });
+              // Đơn bảng cũ đã dùng ID, nên lần mở tiếp theo cần báo giá mới.
+              if (expired.count)
+                await tx.shipperProfile.updateMany({
+                  where: { playerId: order.playerId },
+                  data: { boardExpiresAt: null },
+                });
+            }
           });
           continue;
         }
@@ -109,11 +143,17 @@ export function createShipperRuntime(
         };
         pipe.lpush(key, JSON.stringify(sample));
         pipe.ltrim(key, 0, cfg.arrivalBufferSize - 1);
-        pipe.pexpire(key, cfg.arrivalBufferSize * cfg.arrivalSampleMs);
+        pipe.pexpire(key, bufferTtl);
         nextSamples.set(key, current.cityVisit);
+        nextTracking.set(order.playerId, { orderId: order.id, ttl: bufferTtl });
       }
       for (const key of sampled.keys())
         if (!nextSamples.has(key)) pipe.del(key);
+      for (const [playerId, active] of tracking) {
+        if (nextTracking.get(playerId)?.orderId !== active.orderId)
+          pipe.del(shipperMotionKey(active.orderId));
+      }
+      tracking = nextTracking;
       if (pipe.length) {
         const results = await pipe.exec();
         const error = results?.find(([err]) => err)?.[0];
@@ -132,8 +172,7 @@ export function createShipperRuntime(
             if (!open) return null;
             // Presence giúp giữ ca nếu socket đang ở process khác trong lúc chuyển phiên.
             const presence = await redis.get("presence:" + shift.playerId);
-            if (presence && JSON.parse(presence).cityVisit === shift.cityVisit)
-              return null;
+            if (hasCityVisit(presence, shift.cityVisit)) return null;
             return closeShipperShift(tx, open, now, true);
           });
           if (closed) shiftEnded(shift.playerId);
@@ -144,8 +183,10 @@ export function createShipperRuntime(
         if (offered && offered.deadlineAt > now) {
           const key = offered.id + ":" + current.cityVisit;
           if (pushed.get(shift.id) !== key) {
+            const payload = ShipperOfferSchema.safeParse(offered.offer);
+            if (!payload.success) continue;
             emit(shift.playerId, {
-              offer: ShipperOfferSchema.parse(offered.offer),
+              offer: payload.data,
               expiresAt: offered.deadlineAt.toISOString(),
               serverNow: now.toISOString(),
             });

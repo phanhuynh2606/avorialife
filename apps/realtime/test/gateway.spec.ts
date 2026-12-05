@@ -12,6 +12,8 @@ import {
   MARRIAGE_RING,
   isWalkable,
   isPathWalkable,
+  isNearPoi,
+  FUEL_STATIONS,
   HANOI_GATES,
   GATE_Z,
   courtPoint,
@@ -941,10 +943,43 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect((await despawn0).playerId).toBe("a2b");
   });
 
+  it("ghi lại presence ngay khi đi qua ranh giới trạm nạp", async () => {
+    const points = POIS.filter((point) => Object.hasOwn(FUEL_STATIONS, point.code));
+    const border = points.flatMap(({ code, at, radius }) => {
+      const candidates = [];
+      for (let offset = -radius; offset <= radius; offset++) {
+        for (const sign of [-1, 1]) {
+          for (const axis of ["x", "y"] as const) {
+            const side = axis === "x" ? "y" : "x";
+            const from = { ...at, [axis]: at[axis] + sign * radius, [side]: at[side] + offset };
+            const to = { ...from, [axis]: from[axis] + sign * 0.5 };
+            if (isNearPoi(from, code) && !isNearPoi(to, code) && isPathWalkable(from, to))
+              candidates.push({ from, to });
+          }
+        }
+      }
+      return candidates;
+    })[0]!;
+    const id = "left-fuel-station";
+    saved.set(id, { ...border.from, zoneId: zoneAt(border.from)! });
+    const player = client({ token: token(id) });
+    await join(player);
+    expect(JSON.parse(store.get(presenceKey(id))!)).toMatchObject(border.from);
+    await sleep(250);
+    move(player, border.to.x, border.to.y);
+    await vi.waitFor(() => expect(JSON.parse(store.get(presenceKey(id))!)).toMatchObject(border.to));
+    player.disconnect();
+  });
+
   it("đứng yên vẫn được gia hạn presence; có xe đạp đi được tốc độ bicycleSpeed", async () => {
     const s2 = (await import("node:http")).createServer();
     const store2 = new Map<string, string>();
     let boughtBike = false;
+    let fuelM = 4;
+    let holdBurn = () => {};
+    const burnGate = new Promise<void>((resolve) => { holdBurn = resolve; });
+    let startedBurn = () => {};
+    const inBurn = new Promise<void>((resolve) => { startedBurn = resolve; });
     let affiliation = { tag: "RUA", badge: GUILD_BADGE.GOLD } as { tag: string; badge: string } | null;
     const burned: number[] = [];
     const rt2 = createRealtimeServer(s2, {
@@ -962,8 +997,13 @@ describe("Di chuyển server-authoritative (task 22)", () => {
       },
       vehicles: {
         load: async (id) =>
-          id === "biker" && boughtBike ? { kind: "motorbike", fuelM: 4 } : null,
-        burn: async (_id, _kind, m) => burned.push(m),
+          id === "biker" && boughtBike ? { kind: "motorbike", fuelM } : null,
+        burn: async (_id, _kind, m) => {
+          startedBurn();
+          await burnGate;
+          burned.push(m);
+          fuelM = Math.max(0, fuelM - m);
+        },
       },
       presenceRefreshMs: 50,
     });
@@ -1026,13 +1066,28 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     await sleep(1000);
     move(c, SPAWN_POINT.x + 7, SPAWN_POINT.y, true);
     expect((await fuelEvt).fuelM).toBe(0);
+    await inBurn;
+    let reloaded = false;
+    const reload = rt2.reloadVehicle("biker").then(() => { reloaded = true; });
+    await sleep(25);
+    expect(reloaded).toBe(false);
+    holdBurn();
+    const afterReload = once<{ fuelM: number }>(c, RealtimeEvents.VEHICLE_FUEL);
+    expect((await afterReload).fuelM).toBe(0);
+    await reload;
     expect(burned.reduce((a, b) => a + b, 0)).toBeCloseTo(4);
-    // Hết xăng chỉ được dắt bộ: 8 m trong 1 giây vượt tốc độ chạy bộ → bị kéo lại
+    // 3,3 m trong quỹ tối đa 1,5 giây nằm giữa tốc độ dắt và chạy bộ.
     const corr = once(c, RealtimeEvents.MOVEMENT_CORRECTION);
     await sleep(1000);
-    move(c, SPAWN_POINT.x + 15, SPAWN_POINT.y, true);
-    await corr;
-    s2.close();
+    move(c, SPAWN_POINT.x + 10.3, SPAWN_POINT.y, true);
+    expect(await corr).toMatchObject({ reason: "speed" });
+    const putAway = once<PlayerMovedEvent>(obs, RealtimeEvents.PLAYER_MOVED);
+    boughtBike = false;
+    await rt2.reloadVehicle("biker");
+    expect(await putAway).toMatchObject({ playerId: "biker", vehicle: null, riding: false });
+    c.disconnect();
+    obs.disconnect();
+    await new Promise<void>((resolve) => rt2.io.close(() => resolve()));
   });
 });
 

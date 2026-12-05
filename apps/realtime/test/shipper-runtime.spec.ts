@@ -57,6 +57,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
         Object.assign(shift, data),
     },
     shipperProfile: {
+      updateMany: vi.fn(),
       findUnique: async () => ({
         registeredAt: now,
         gearIssuedAt: now,
@@ -84,7 +85,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     del: vi.fn(),
     exec: vi.fn(async () => []),
   };
-  const redis = { pipeline: () => pipe };
+  const redis = { pipeline: () => pipe, set: vi.fn(), get: vi.fn() };
   const runtime = createShipperRuntime(
     db as unknown as PrismaClient,
     redis as unknown as Redis,
@@ -124,7 +125,40 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     0,
     shipper.arrivalBufferSize - 1,
   );
-  next.status = "COMPLETED";
+  const motion = { cityVisit: "visit", at: Date.now(), x: 2, y: 2, meters: 2 };
+  await runtime.moved("player", motion);
+  expect(redis.set).toHaveBeenCalledWith(
+    "shipper:motion:" + next.id,
+    JSON.stringify(motion),
+    "PX",
+    expect.any(Number),
+  );
+  vi.setSystemTime(next.deadlineAt);
   await tick();
+  expect(next).toMatchObject({
+    status: "EXPIRED",
+    endReason: "DEADLINE_PASSED",
+  });
+  expect(db.shipperProfile.updateMany).toHaveBeenCalledWith({
+    where: { playerId: "player" },
+    data: { boardExpiresAt: null },
+  });
   expect(pipe.del).toHaveBeenCalledWith("shipper:path:" + next.id);
+  expect(pipe.del).toHaveBeenCalledWith("shipper:motion:" + next.id);
+
+  // Mô phỏng process mới vẫn đọc thấy Redis presence của process cũ.
+  order = null;
+  const restarted = createShipperRuntime(
+    db as unknown as PrismaClient,
+    redis as unknown as Redis,
+    { get: async () => shipper },
+    { get: async () => vehicles },
+  );
+  const shiftEnded = vi.fn();
+  redis.get.mockResolvedValue(JSON.stringify({ cityVisit: "visit" }));
+  await restarted.tick(() => null, emit, shiftEnded);
+  expect(shiftEnded).not.toHaveBeenCalled();
+  redis.get.mockResolvedValue("{incomplete");
+  await restarted.tick(() => null, emit, shiftEnded);
+  expect(shiftEnded).toHaveBeenCalledExactlyOnceWith("player");
 });

@@ -59,8 +59,9 @@ export class ShipperController {
   shift(
     @CurrentUser() user: JwtPayload,
     @Body(new ZodValidationPipe(ShipperShiftCommandSchema)) body: { receiving: boolean },
+    @Headers("idempotency-key") key?: string,
   ) {
-    return this.shipper.setShift(user.playerId, body.receiving);
+    return this.shipper.setShift(user.playerId, body.receiving, requireIdempotencyKey(key));
   }
 
   @Post(ApiRoutes.SHIPPER.ACTION)
