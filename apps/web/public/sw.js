@@ -1,6 +1,6 @@
 const CACHE_PREFIX = "avoria-static-";
 // Bump when deploying changed public assets with stable URLs.
-const STATIC_CACHE = `${CACHE_PREFIX}v1`;
+const STATIC_CACHE = `${CACHE_PREFIX}v2`;
 const STATIC_PATHS = ["/_next/static/", "/basis/", "/models/", "/icons/", "/images/", "/brand/"];
 let cachePromise;
 

@@ -486,7 +486,7 @@ function setback({ front, yaw }: BuildingFrontage, depth: number): BuildingFront
 
 const hangTrongStore = CONVENIENCE_STORES[0];
 const CULTURE_HALL_EXTERIOR: NpcExterior = {
-  code: "nha_van_hoa", lotId: NHA_VAN_HOA_LOT_ID, w: 15, d: 18, h: 9.2, base: "ground", inset: 3.45,
+  code: "nha_van_hoa", lotId: NHA_VAN_HOA_LOT_ID, w: 15, d: 18, h: 12.8, base: "ground", inset: 3.45,
   doorWidth: 3, passageDepth: 2.1,
   placement: CULTURE_HALL_FRONTAGE, steps: [[5.3, 2.78, 0.55], [6.1, 2.50, 0.36], [6.9, 2.22, 0.18]],
   fixtures: [[-3.19, -2.63, 2.54, 3.10], [2.63, 3.19, 2.54, 3.10], [-6.55, -5.15, .68, 1.68], [5.15, 6.55, .68, 1.68]],

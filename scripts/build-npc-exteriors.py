@@ -362,18 +362,19 @@ def public_hall(b):
     floor = b.spec["steps"][0][2]
     head = floor + 3.1
     wing = (w - .15 - opening) / 2
+    eave, roof_rise = b.h - 2.9, 2.8
     b.floor()
     for width, first, top in b.spec["steps"]:
         b.box("stone", 0, (first + f) / 2, top / 2, width, f - first, top)
-    b.shell(6.0)
-    b.box("wall", 0, f + .20, (6.1 + head) / 2, opening, .4, 6.1 - head)
+    b.shell(eave)
+    b.box("wall", 0, f + .20, (eave + head) / 2, opening, .4, eave - head)
     b.box("trim", 0, f - .15, head + .09, opening + .36, .26, .18)
     b.box("stone", 0, f + passage / 2, floor / 2, opening, passage, floor)
     b.box("wall", 0, f + passage + .1, (floor + head) / 2, opening + .2, .2, head - floor)
     for side in (-1, 1):
         wing_x = side * (opening + wing) / 2
         jamb_x = side * (opening / 2 + .08)
-        b.box("wall", wing_x, f + .20, 3.05, wing, .4, 6.1)
+        b.box("wall", wing_x, f + .20, eave / 2, wing, .4, eave)
         b.box("stone", wing_x, f + .005, .44, wing, .15, .30)
         b.box("trim", jamb_x, f - .15, (floor + head) / 2, .16, .28, head - floor)
         b.box("accent", side * (door / 2 + .038), f + .67, floor + 1.52, .065, 1.28, 3.02)
@@ -387,6 +388,13 @@ def public_hall(b):
             b.box("trim", side * x, f - .191, 1.48, 1.66, .24, .095)
         b.pilaster(side * 7.22, f + .01, 5.12, .20)
         b.pilaster(side * 3.23, f + .063, 4.83, .35)
+    # Nhịp cửa tầng hai và gờ ngang làm rõ quy mô mà vẫn giữ mép lô cũ.
+    for x in (-5.85, -3.0, 0, 3.0, 5.85):
+        b.box("trim", x, f - .055, 7.82, 1.94, .18, 2.45)
+        b.box("green", x, f - .162, 7.82, 1.67, .035, 2.18)
+        for offset in (-.53, 0, .53):
+            b.box("wood", x + offset, f - .185, 7.82, .05, .033, 2.17)
+        b.box("trim", x, f - .155, 6.61, 2.08, .26, .15)
     for l, r, first, end in fixtures[:2]:
         x, y = (l + r) / 2, (first + end) / 2
         b.cylinder("stone", x, y, .59, .275, .16, count=12)
@@ -404,11 +412,14 @@ def public_hall(b):
     b.box("trim", 0, 2.16, 5.34, 7.01, .22, .62)
     b.box("tile", 0, 3.07, 5.76, 7.31, 2.52, .12, .12)
     b.sign(6.37, 2.02, 5.34, .55)
-    b.roof(f - .22, 6.18, 2.47)
+    b.ledge("trim", eave - .19, .25)
+    b.roof(f - .22, eave, roof_rise)
     for y in (5.0, 7.6, 10.2, 12.8, 15.4):
         for x in (-w / 2 + .046, w / 2 - .046):
             b.box("accent", x, y, 2.86, .055, 1.18, 1.78)
             b.box("trim", x, y, 1.88, .076, 1.26, .12)
+            b.box("accent", x, y, 7.78, .055, 1.29, 1.98)
+            b.box("trim", x, y, 6.73, .076, 1.42, .12)
     for x in (-6.7, -4.1, -2.1, 2.1, 4.1, 6.7):
         b.box("trim", x, 1.16, .077, .018, 2.28, .012)
 
@@ -511,6 +522,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--preview-dir", type=Path)
+    parser.add_argument("--only", choices=STOREFRONTS)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     output = args.output_dir.resolve()
     if output == ROOT / "apps/web/public/models/city":
@@ -525,6 +537,8 @@ def main():
                 "tiem_tien_loi": convenience}
     for spec in specs:
         code = spec["code"]
+        if args.only and code != args.only:
+            continue
         if code == "tiem_xe_dap":
             continue  # Dedicated Cycles bake in build-tiem-xe-chu-bay.py.
         bpy.ops.wm.read_factory_settings(use_empty=True)

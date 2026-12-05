@@ -30,6 +30,7 @@ import { inWalkingStreetZone, walkingStreetOpen } from "./hanoi-walking-street";
 import { vehicleSpeed, type VehicleCode } from "./world";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 import { FISHING_CONFIG } from "./fishing";
+import { HANOI_POI_DOORS, inConvenienceStore, inPoiDoorArea } from "./hanoi-poi-doors";
 
 // Keep the original coordinate origin so checkpoints and zone IDs stay valid.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
@@ -190,6 +191,11 @@ export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
     at: toHanoiWorld(courtPoint(g, HANOI_STALLS[1].x, STALL_Z + 1.85)),
   },
 ]);
+const poiDoors = new Map([...HANOI_POI_DOORS].map(([code, areas]) =>
+  [code, areas.map((area) => ({ ...area, at: toHanoiWorld(area.at) }))],
+));
+export const poiDoorAreas = (code: string) => poiDoors.get(code);
+
 export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
   let at: Point;
   if (p.code === "cong_xom_vuon") at = HANOI_PORTALS[0]!.at;
@@ -201,6 +207,8 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
     if (!shop && !lot) throw new Error(`Missing Hanoi placement: ${p.code}`);
     at = shop ? shop.at : toHanoiWorld({ x: lot![0], y: lot![1] });
   }
+  const doors = poiDoorAreas(p.code);
+  if (doors && !doors.some((door) => inPoiDoorArea(at, door))) at = doors[0]!.at;
   const radius = p.code === FISHING_CONFIG.poi ? HANOI_FISHING_ACCESS.range
     : p.code === FISHING_CONFIG.eastPoi ? HANOI_EAST_FISHING_ACCESS.range
     : p.radius;
@@ -233,6 +241,11 @@ export function isNearPoi(p: Point, code: string): boolean {
 function inPoiRange(p: Point, poi: PoiDef, locations: readonly Point[]) {
   if (poi.code === FISHING_CONFIG.poi || poi.code === FISHING_CONFIG.eastPoi)
     return isOnFishingPlatform(fromHanoiWorld(p), poi.code);
+  const doors = poiDoorAreas(poi.code);
+  if (doors) {
+    return doors.some((door) => inPoiDoorArea(p, door)) ||
+      (poi.code === "tiem_tien_loi" && inConvenienceStore(fromHanoiWorld(p)));
+  }
   return locations.some(
     (at) =>
       Math.abs(p.x - at.x) <= poi.radius && Math.abs(p.y - at.y) <= poi.radius,

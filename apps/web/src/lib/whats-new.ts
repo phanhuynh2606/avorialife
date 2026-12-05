@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Vạch xanh nay nằm sát lối vào các nhà NPC. Nhà Văn Hóa Phường ở phố Tràng Thi có thêm tầng và mái ngói cao hơn.",
       "Bản đồ nhỏ xoay mượt hơn và mở đúng địa điểm khi chạm ghim. Bản đồ lớn luôn giữ Bắc ở trên, còn tên phố thu gọn cạnh ảnh đại diện.",
       "Thi sa hình A1 và B trong Bãi sát hạch riêng. Xong lượt, bạn trở lại Quảng Trường Bến Sen cùng xe.",
       "Thi bằng A1 hoặc B tại Quảng Trường Bến Sen để mở đường nâng hạng Shipper Máy và Ô tô.",

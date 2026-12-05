@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import type { GameBridge, GameEvent } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
+import { isNearPoi, poiDoorAreas } from "@avoria/game-config";
 
 const R = 1.15, // bán kính vòng kích hoạt (m): lọt gọn giữa 2 đế trụ cổng (±1,25 m)
   ARM_R = 3.5, // ra ngoài bán kính này mới bật lại
@@ -112,6 +113,7 @@ export function GatePortal({
   onEnter?: GameEvent;
 }) {
   const playerPos = usePlayerPos();
+  const doorCode = onEnter?.type === "openCityPoi" && poiDoorAreas(onEnter.code) ? onEnter.code : undefined;
   const text = label ?? (to === "city" ? "Ra Phố →" : "← Về Vườn");
   const plate = useMemo(() => makeGateSign(text), [text]);
   const beamTex = useMemo(makeBeamTex, []);
@@ -133,49 +135,53 @@ export function GatePortal({
     }
     const d = Math.hypot(playerPos.x - at[0], playerPos.z - at[1]);
     if (d > ARM_R) armed.current = true;
-    else if (armed.current && d < R) {
+    else if (armed.current && (doorCode ? isNearPoi({ x: playerPos.x, y: playerPos.z }, doorCode) : d < R)) {
       armed.current = false;
       bridge.emit(onEnter ?? { type: to === "city" ? "enterCity" : "returnFarm" });
     }
   });
   return (
     <group position={[at[0], y, at[1]]}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.03} renderOrder={5}>
-        <circleGeometry args={[R, 40]} />
-        <meshBasicMaterial
-          map={discTex}
-          transparent
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh position-y={H / 2} renderOrder={6}>
-        <cylinderGeometry args={[R * 0.9, R, H, 32, 1, true]} />
-        <meshBasicMaterial
-          map={beamTex}
-          transparent
-          depthWrite={false}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh
-        ref={ring}
-        rotation-x={-Math.PI / 2}
-        position-y={0.05}
-        renderOrder={7}
-      >
-        <ringGeometry args={[R - 0.14, R, 48]} />
-        <meshBasicMaterial
-          color="#d8f7ff"
-          transparent
-          opacity={0.92}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
+      {!doorCode && (
+        <>
+          <mesh rotation-x={-Math.PI / 2} position-y={0.03} renderOrder={5}>
+            <circleGeometry args={[R, 40]} />
+            <meshBasicMaterial
+              map={discTex}
+              transparent
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position-y={H / 2} renderOrder={6}>
+            <cylinderGeometry args={[R * 0.9, R, H, 32, 1, true]} />
+            <meshBasicMaterial
+              map={beamTex}
+              transparent
+              depthWrite={false}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh
+            ref={ring}
+            rotation-x={-Math.PI / 2}
+            position-y={0.05}
+            renderOrder={7}
+          >
+            <ringGeometry args={[R - 0.14, R, 48]} />
+            <meshBasicMaterial
+              color="#d8f7ff"
+              transparent
+              opacity={0.92}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+        </>
+      )}
       <primitive object={plate} position={[0, 3.25, 0]} />
     </group>
   );

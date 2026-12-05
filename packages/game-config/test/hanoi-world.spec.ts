@@ -45,6 +45,8 @@ import {
   isWalkable,
   isPathWalkable,
   isNearPoi,
+  poiDoorAreas,
+  indexHanoiStreets,
   isAtExactPoi,
   nearestCityPoi,
   zoneAt,
@@ -419,6 +421,38 @@ describe("Hanoi main city", () => {
       expect(zoneAt(poi.at), poi.code).toBe(poi.zoneId);
       expect(isNearPoi(poi.at, poi.code), poi.code).toBe(true);
     }
+  });
+  it("keeps the NPC door outlines on walkable ground and shares their bounds with interaction", () => {
+    const streets = indexHanoiStreets(HANOI_MAP.roads);
+    const doors = POIS.flatMap(({ code }) => (poiDoorAreas(code) ?? []).map((area) => ({ code, ...area })));
+    expect(doors).toHaveLength(21);
+    for (const door of doors) {
+      const { code, at, yaw, halfWidth, halfDepth } = door;
+      const local = (x: number, y: number) => ({
+        x: at.x + Math.cos(yaw) * x + Math.sin(yaw) * y,
+        y: at.y - Math.sin(yaw) * x + Math.cos(yaw) * y,
+      });
+      for (const x of [-halfWidth, 0, halfWidth]) {
+        for (const y of [-halfDepth, 0, halfDepth]) {
+          const point = local(x * 0.999, y * 0.999);
+          expect.soft(streets(fromHanoiWorld(point)), code).not.toBe("road");
+          expect.soft(isNearPoi(point, code), `${code} (${x}, ${y})`).toBe(true);
+        }
+      }
+      expect.soft(isNearPoi(local(0, halfDepth + 0.05), code), code).toBe(false);
+    }
+  });
+  it("keeps the culture hall forecourt and steps open while blocking the walls", () => {
+    const hall = SERVICE_BUILDINGS.find(({ code }) => code === "nha_van_hoa")!;
+    const { at } = serviceBuildingFrame(hall);
+    const forecourt = toHanoiWorld(at(0, 1.25));
+    const landing = toHanoiWorld(at(0, 3.2));
+    const vestibule = toHanoiWorld(at(0, 4.4));
+    expect(isPathWalkable(forecourt, landing)).toBe(true);
+    expect(isPathWalkable(landing, vestibule)).toBe(true);
+    expect(hanoiWorldHeight(landing.x, landing.y)).toBeCloseTo(0.57);
+    expect(isWalkable(toHanoiWorld(at(3, 4.4)))).toBe(false);
+    expect(isWalkable(toHanoiWorld(at(0, 6.2)))).toBe(false);
   });
   it("uses the same bridge collision and foot height for server and local/remote avatars", () => {
     const a = toHanoiWorld(THE_HUC.shore),

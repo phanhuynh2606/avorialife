@@ -12,7 +12,7 @@ import {
   NPC_EXTERIORS,
   SERVICE_BUILDINGS,
   THAP_BUT,
-  VAN_PHONG_PHUONG_LOT_ID,
+  WARD_OFFICE_FRAME,
   serviceBuildingFrame,
 } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
@@ -348,30 +348,12 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       const pose = id === "dinh_nam_huong" ? NAM_HUONG_POSE : l;
       out.push({ name: id, position: [pose.x, HANOI_SURFACE[l.surface], pose.y], rotationY: pose.rotY });
     }
-    // Văn phòng phường dùng mô hình cũ đặt theo tâm hộp bao lô OSM.
-    const b = HANOI_MAP.buildings.find((h) => h.id === VAN_PHONG_PHUONG_LOT_ID);
-    if (b?.front !== undefined) {
-      const pts = b.outline;
-      const n = pts.length - (pts[0]!.x === pts[pts.length - 1]!.x && pts[0]!.y === pts[pts.length - 1]!.y ? 1 : 0);
-      const a = pts[b.front]!, c = pts[b.front + 1]!;
-      const flen = Math.hypot(c.x - a.x, c.y - a.y) || 1;
-      const ux = (c.x - a.x) / flen, uy = (c.y - a.y) / flen;
-      const nx = (c.y - a.y) / flen, ny = -(c.x - a.x) / flen;
-      const fx = (a.x + c.x) / 2, fy = (a.y + c.y) / 2;
-      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const u = (pts[i]!.x - fx) * ux + (pts[i]!.y - fy) * uy;
-        const v = (pts[i]!.x - fx) * nx + (pts[i]!.y - fy) * ny;
-        if (u < minU) minU = u; if (u > maxU) maxU = u;
-        if (v < minV) minV = v; if (v > maxV) maxV = v;
-      }
-      const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
-      out.push({
-        name: "npc_van_phong_phuong",
-        position: [fx + cu * ux + cv * nx, HANOI_SURFACE.ground, fy + cu * uy + cv * ny],
-        rotationY: Math.atan2(nx, ny),
-      });
-    }
+    const ward = WARD_OFFICE_FRAME;
+    out.push({
+      name: "npc_van_phong_phuong",
+      position: [ward.center.x, HANOI_SURFACE.ground, ward.center.y],
+      rotationY: ward.yaw,
+    });
     // Các mẫu GLB có cùng gốc tâm đáy và trục +Z như khung va chạm.
     for (const exterior of NPC_EXTERIORS) {
       const frame = serviceBuildingFrame(exterior);

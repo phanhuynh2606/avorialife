@@ -20,6 +20,7 @@ import {
   isNearPoi,
   nearestCityPoi,
   poiLocations,
+  poiDoorAreas,
   type PoiDef,
 } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
@@ -142,7 +143,7 @@ const CityNpc = memo(function CityNpc({
     if (!isVisible()) return;
     e.stopPropagation();
     // server kiểm lại phạm vi khi giao dịch; ở đây chỉ đỡ mở bảng từ xa
-    const canOpen = poi.services?.includes(POI_SERVICE.FISHING)
+    const canOpen = poiDoorAreas(poi.code) || poi.services?.includes(POI_SERVICE.FISHING)
       ? isNearPoi({ x: playerPos.x, y: playerPos.z }, poi.code)
       : Math.hypot(playerPos.x - poi.at.x, playerPos.z - poi.at.y) <= Math.max(WORLD_CONFIG.npcTalkRange, poi.radius);
     if (canOpen)
@@ -350,14 +351,26 @@ function PoiZoneBox({
 
 const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 
-const interactionSpots = POIS.filter((poi) =>
-  poi.code !== gatePoi.code && !(poi.code in FUEL_STATIONS) && !INTERIORS[poi.code] &&
-  !poi.services?.includes(POI_SERVICE.FISHING),
-).flatMap((poi) => poiLocations(poi).map((at) => ({ at, poi })));
+const interactionSpots = POIS.flatMap((poi) => {
+  if (poi.code === gatePoi.code || poi.code in FUEL_STATIONS || poi.services?.includes(POI_SERVICE.FISHING)) return [];
+  const doors = poiDoorAreas(poi.code);
+  // Chừa khe trên nền lát để model và vạch không che lẫn nhau.
+  if (doors) return doors.map((area) => ({
+    ...area, code: poi.code, y: Math.max(
+      citySurfaceHeight(area.at.x, area.at.y) + 0.085,
+      (area.floorY ?? 0) + 0.02,
+    ),
+  }));
+  if (INTERIORS[poi.code]) return [];
+  return poiLocations(poi).map((at) => ({
+    at, code: poi.code, yaw: 0, halfWidth: poi.radius, halfDepth: poi.radius,
+    y: citySurfaceHeight(at.x, at.y) + 0.05,
+  }));
+});
 
 function PoiZones({ bridge }: { bridge: GameBridge }) {
   const markers = useRef<THREE.InstancedMesh>(null);
-  const outline = useMemo(() => makeSquareFrameGeometry(1, 0.035), []);
+  const outline = useMemo(() => makeSquareFrameGeometry(1, 0.055), []);
   useDispose(outline, (g) => g.dispose());
   const [shipperCode, setShipperCode] = useState<string | null>(null);
   useEffect(
@@ -373,11 +386,12 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
     const batch = markers.current;
     if (!batch) return;
     const matrix = new THREE.Matrix4();
+    const scale = new THREE.Vector3();
     let count = 0;
-    for (const { at, poi } of interactionSpots) {
-      if (poi.code === shipperCode) continue;
-      matrix.makeScale(poi.radius, 1, poi.radius);
-      matrix.setPosition(at.x, citySurfaceHeight(at.x, at.y) + 0.05, at.y);
+    for (const { at, code, yaw, halfWidth, halfDepth, y } of interactionSpots) {
+      if (code === shipperCode) continue;
+      matrix.makeRotationY(yaw).scale(scale.set(halfWidth, 1, halfDepth));
+      matrix.setPosition(at.x, y, at.y);
       batch.setMatrixAt(count++, matrix);
     }
     batch.count = count;
@@ -549,18 +563,19 @@ export function City({
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />
       <NavTrail bridge={bridge} />
-      {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}
+      {/* Cửa phòng: giữ bảng tên trên lối vào và mở phòng khi bước vào vạch xanh. */}
       {Object.values(INTERIORS).map((r) => {
         if (r.kind === DRIVING_GROUND.kind) return null;
         // phòng không còn cửa ngoài phố (Hàng Hành giờ dựng thẳng trên bản đồ) thì không vẽ cổng
         const poi = POIS.find((p) => p.code === r.poi);
         if (!poi) return null;
+        const at = poiDoorAreas(poi.code)?.[0]?.at ?? poi.at;
         return (
           <GatePortal
             key={r.poi}
             bridge={bridge}
-            at={[poi.at.x, poi.at.y]}
-            y={citySurfaceHeight(poi.at.x, poi.at.y)}
+            at={[at.x, at.y]}
+            y={citySurfaceHeight(at.x, at.y)}
             label={`Vào ${r.name}`}
             onEnter={{ type: "openCityPoi", code: r.poi }}
           />
