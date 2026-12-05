@@ -4992,6 +4992,17 @@ a {
   user-select: none;
   touch-action: none;
 }
+.cm-legend .cm-scalebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.cm-legend .cm-scalebar b {
+  height: 5px;
+  border: 2px solid #f5e6c8;
+  border-top: 0;
+}
 .cm-legend {
   position: absolute;
   left: 10px;

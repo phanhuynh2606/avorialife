@@ -36,6 +36,13 @@ export function foldVi(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 }
 
+const SCALE_STEPS_M = [20, 50, 100, 200, 500, 1000, 2000, 5000];
+/** Thước tỉ lệ: mốc mét tròn lớn nhất mà vẽ ra không dài quá `maxPx`. */
+export function scaleBar(metersPerPx: number, maxPx: number) {
+  const meters = [...SCALE_STEPS_M].reverse().find((m) => m / metersPerPx <= maxPx) ?? SCALE_STEPS_M[0]!;
+  return { meters, px: meters / metersPerPx };
+}
+
 export type MapFilter = "all" | "shop" | "rest" | "service";
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(

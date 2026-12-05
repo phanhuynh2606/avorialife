@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Bản đồ lớn có thước tỉ lệ (vd. 200 m) ở góc dưới trái, đổi theo mức phóng to.",
       "Bảng biểu cảm trong chat có 4 câu chào gửi 1 chạm: Xin chào, Cảm ơn, Xin lỗi, Haha. Tìm địa điểm trên bản đồ gõ không dấu cũng ra (\"ba tu\" ra Bà Tư).",
       "Bảng Nhiệm vụ: cốt truyện ghi từng mục tiêu một dòng, mục xong được gạch đi, việc mang đồ cho NPC ghi rõ tên món. Thẻ bạn bè có thanh Thân mật tới mốc cầu hôn.",
       "Cung Giải Trí: hai người chơi khác mạng ngồi chung bàn cược Xu không còn bị chặn nhầm là \"cùng mạng\".",

@@ -8,7 +8,7 @@ import {
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { clamp, computeViewBox, foldVi, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
+import { clamp, computeViewBox, foldVi, scaleBar, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { useSetting } from "../lib/settings";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
@@ -24,6 +24,8 @@ const LEGEND = [
   ["#a882eb", "Dịch vụ"],
   ["#58c44a", "Cổng về vườn"],
 ] as const;
+
+const SCALE_BAR_MAX_PX = 90;
 
 /** Khoảng cách theo km cho khớp đồng hồ xe (km/h). */
 export const formatKm = (meters: number) =>
@@ -157,6 +159,7 @@ export function CityPoiNav({
   // thẻ công trình chỉ hiện sau khi người chơi chọn 1 địa điểm (không che bản đồ lúc mới mở)
   const [cardOpen, setCardOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [boxWidth, setBoxWidth] = useState(0);
   const [pan, setPan] = useState({
     x: WORLD_CONFIG.origin.x + WORLD_CONFIG.width / 2,
     y: WORLD_CONFIG.origin.y + WORLD_CONFIG.height / 2,
@@ -230,6 +233,7 @@ export function CityPoiNav({
       if (r.width <= 0 || r.height <= 0) return;
       const aspect = r.width / r.height;
       setBoxAspect(aspect);
+      setBoxWidth(r.width);
       // không cho nhỏ hơn mức lấp ngang khung (tránh 2 dải đất trống hai bên)
       setZoom((z) => Math.max(z, fitWidthZoom(aspect)));
     };
@@ -687,6 +691,16 @@ export function CityPoiNav({
                   {LEGEND.map(([color, label]) => (
                     <li key={label}><i style={{ background: color }} />{label}</li>
                   ))}
+                  {boxWidth > 0 && (() => {
+                    // 1 đơn vị thế giới = 1 m; xoay bản đồ không đổi tỉ lệ nên thước vẫn đúng
+                    const bar = scaleBar(computeViewBox(pan.x, pan.y, zoom, boxAspect).vw / boxWidth, SCALE_BAR_MAX_PX);
+                    return (
+                      <li className="cm-scalebar" aria-label={`Tỉ lệ ${formatKm(bar.meters)}`}>
+                        <b style={{ width: bar.px }} />
+                        {formatKm(bar.meters)}
+                      </li>
+                    );
+                  })()}
                 </ul>
 
                 {/* Ngăn kéo danh sách nổi bên trái khi bật */}
