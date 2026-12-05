@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { HANOI_MAP, type HanoiMap } from "@avoria/game-config";
 import { useEffect, useMemo, useState } from "react";
 import type * as THREE from "three/webgpu";
+import type { CameraFootprint } from "../hanoi/camera-footprints";
 import type { Chunk } from "../hanoi/geometry-cells";
 import {
   buildHanoiGeometryData,
@@ -19,6 +20,7 @@ type Snapshot = {
   cells: Partial<Record<HanoiMeshLayer, Chunk[]>>;
   surfaces: Record<"roadsBy" | "sidewalksBy", { finish: string; geometry: THREE.BufferGeometry }[]>;
   ready: boolean;
+  cameraFootprints: CameraFootprint[];
 };
 
 function addPart(snapshot: Snapshot, part: HanoiGeometryPart) {
@@ -34,8 +36,8 @@ function addPart(snapshot: Snapshot, part: HanoiGeometryPart) {
 }
 
 function synchronousSnapshot(map: HanoiMap, detail: HanoiDetail): Snapshot {
-  const snapshot: Snapshot = { geometry: {}, cells: {}, surfaces: { roadsBy: [], sidewalksBy: [] }, ready: true };
-  for (const part of buildHanoiGeometryData(map, detail)) addPart(snapshot, part);
+  const snapshot: Snapshot = { geometry: {}, cells: {}, surfaces: { roadsBy: [], sidewalksBy: [] }, ready: true, cameraFootprints: [] };
+  for (const part of buildHanoiGeometryData(map, detail, snapshot.cameraFootprints)) addPart(snapshot, part);
   return snapshot;
 }
 
@@ -43,7 +45,8 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
   const request = useMemo(() => ({
     snapshot: typeof Worker === "undefined"
       ? synchronousSnapshot(map, detail)
-      : { geometry: {}, cells: {}, surfaces: { roadsBy: [], sidewalksBy: [] }, ready: false } satisfies Snapshot,
+      : { geometry: {}, cells: {}, surfaces: { roadsBy: [], sidewalksBy: [] }, ready: false, cameraFootprints: [] } satisfies Snapshot,
+    cameraFootprints: [] as CameraFootprint[],
     queue: [] as HanoiGeometryPart[],
     next: 0,
     slices: 0,
@@ -75,6 +78,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
       worker.onmessage = (event: MessageEvent<HanoiGeometryResponse>) => {
         if (!active) return;
         request.queue = event.data.parts;
+        request.cameraFootprints = event.data.cameraFootprints;
         worker?.terminate();
         performance.measure("hanoi-geometry-worker", { start, end: performance.now(), detail: { buildMs: event.data.buildMs, parts: request.queue.length } });
       };
@@ -101,7 +105,7 @@ export function useHanoiGeometry(map: HanoiMap, detail: HanoiDetail, onReady?: (
     const budget = slow ? 1 : 2;
     // Keep the next render's upload bounded as well as main-thread construction.
     const bytesPerFrame = (slow ? 256 : 768) * 1024;
-    const nextSnapshot = { geometry: { ...current.geometry }, cells: { ...current.cells }, surfaces: { ...current.surfaces }, ready: false };
+    const nextSnapshot = { geometry: { ...current.geometry }, cells: { ...current.cells }, surfaces: { ...current.surfaces }, ready: false, cameraFootprints: request.cameraFootprints };
     let bytes = 0;
     do {
       const part = queue[request.next]!;

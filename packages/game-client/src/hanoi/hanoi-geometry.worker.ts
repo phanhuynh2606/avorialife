@@ -1,4 +1,5 @@
 import { HANOI_MAP } from "@avoria/game-config";
+import type { CameraFootprint } from "./camera-footprints";
 import {
   buildHanoiGeometryData,
   hanoiGeometryArrays,
@@ -13,10 +14,11 @@ const worker = self as unknown as {
 
 worker.onmessage = ({ data: { map, detail } }) => {
   const start = performance.now();
-  const parts = buildHanoiGeometryData(map ?? HANOI_MAP, detail);
+  const cameraFootprints: CameraFootprint[] = [];
+  const parts = buildHanoiGeometryData(map ?? HANOI_MAP, detail, cameraFootprints);
   const buffers = new Set<Transferable>();
   for (const part of parts) {
     for (const { array } of hanoiGeometryArrays(part)) buffers.add(array.buffer as ArrayBuffer);
   }
-  worker.postMessage({ parts, buildMs: performance.now() - start }, [...buffers]);
+  worker.postMessage({ parts, cameraFootprints, buildMs: performance.now() - start }, [...buffers]);
 };

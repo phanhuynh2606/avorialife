@@ -1,6 +1,7 @@
 import type { HanoiMap } from "@avoria/game-config";
 import * as THREE from "three/webgpu";
 import { buildHanoiMeshes } from "./build-hanoi-meshes";
+import type { CameraFootprint } from "./camera-footprints";
 import { splitByCell } from "./geometry-cells";
 import { surfaceUV } from "./hanoi-surfaces";
 
@@ -19,7 +20,7 @@ export type HanoiGeometryPart = GeometryData & (
   | { layer: SurfaceLayer; finish: string }
 );
 export type HanoiGeometryRequest = { map?: HanoiMap; detail: HanoiDetail };
-export type HanoiGeometryResponse = { parts: HanoiGeometryPart[]; buildMs: number };
+export type HanoiGeometryResponse = { parts: HanoiGeometryPart[]; cameraFootprints: CameraFootprint[]; buildMs: number };
 
 const DETAIL_CELLS = new Set<HanoiMeshLayer>(["buildings", "contact", "windows", "litWindows", "frontages", "signs"]);
 const STREET_CELLS = new Set<HanoiMeshLayer>(["curbs", "medianCurbs", "medianHedges"]);
@@ -43,8 +44,8 @@ function pack(geometry: THREE.BufferGeometry): GeometryData {
   return data;
 }
 
-export function buildHanoiGeometryData(map: HanoiMap, detail: HanoiDetail): HanoiGeometryPart[] {
-  const meshes = buildHanoiMeshes(map, detail === "overview");
+export function buildHanoiGeometryData(map: HanoiMap, detail: HanoiDetail, cameraFootprints?: CameraFootprint[]): HanoiGeometryPart[] {
+  const meshes = buildHanoiMeshes(map, detail === "overview", cameraFootprints);
   if (meshes.grass) surfaceUV(meshes.grass);
   const { roadsBy, sidewalksBy, ...geometry } = meshes;
   const parts: HanoiGeometryPart[] = [];

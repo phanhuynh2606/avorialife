@@ -240,3 +240,34 @@ it("keeps the camera outside the opening of a tube house even before its render 
   collision.clip(camera, origin, origin, 1 / 60);
   expect(camera.position.z).toBeCloseTo(7.55);
 });
+
+it("clips a Hanoi building footprint without filling in its recessed corner", () => {
+  const scene = new THREE.Scene();
+  const buildings = new THREE.Group();
+  buildings.position.set(10, 0, 20);
+  buildings.userData.cameraFootprints = [{
+    outline: [
+      { x: -3, y: -4 }, { x: 3, y: -4 }, { x: 3, y: -3 },
+      { x: -1, y: -3 }, { x: -1, y: -1 }, { x: -3, y: -1 }, { x: -3, y: -4 },
+    ],
+    bottom: 0,
+    top: 4,
+  }];
+  scene.add(buildings);
+  const collision = createCameraCollision();
+  collision.refresh(scene);
+  const camera = new THREE.PerspectiveCamera(40);
+  const origin = new THREE.Vector3(10, 1.6, 20);
+  const cast = (eye: THREE.Vector3) => {
+    collision.reset();
+    camera.position.copy(eye);
+    camera.lookAt(origin);
+    collision.clip(camera, origin, origin, 1 / 60);
+  };
+  cast(new THREE.Vector3(10, 1.6, 18));
+  expect(camera.position.z).toBe(18);
+  cast(new THREE.Vector3(10, 1.6, 15));
+  expect(camera.position.z).toBeCloseTo(17.05);
+  cast(new THREE.Vector3(10, 6, 20));
+  expect(camera.position.y).toBe(6);
+});

@@ -17,7 +17,6 @@ export function ChunkedMesh({
   material,
   castShadow = false,
   receiveShadow = false,
-  camBlock = false,
   maxDistance,
   cell = CHUNK.cell,
 }: {
@@ -30,7 +29,6 @@ export function ChunkedMesh({
   material?: THREE.Material;
   castShadow?: boolean;
   receiveShadow?: boolean;
-  camBlock?: boolean;
   /** bỏ trống = luôn hiện (vẫn được cắt theo khung nhìn) */
   maxDistance?: number;
   cell?: number;
@@ -67,7 +65,6 @@ export function ChunkedMesh({
             refs.current[i] = m;
           }}
           geometry={c.geometry}
-          userData={camBlock ? { camBlock } : undefined}
           material={material}
           castShadow={castShadow}
           receiveShadow={receiveShadow}

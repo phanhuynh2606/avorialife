@@ -2,12 +2,20 @@ import { useThree } from "@react-three/fiber";
 import type CameraControls from "camera-controls";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three/webgpu";
+import { cameraFootprintDistance, createCameraFootprintIndex, type FootprintVolume } from "../hanoi/camera-footprints";
 
-interface Collider {
-  mesh: THREE.Mesh;
+interface ColliderBounds {
   bounds: THREE.Box3;
   source: THREE.Mesh;
 }
+
+interface BoxCollider extends ColliderBounds {
+  localBox: THREE.Box3;
+  toLocal: THREE.Matrix4;
+  toWorld: THREE.Matrix4;
+}
+
+type Collider = BoxCollider | (ColliderBounds & { mesh: THREE.Mesh });
 
 interface CachedColliders {
   geometry: THREE.BufferGeometry;
@@ -18,8 +26,6 @@ interface CachedColliders {
 const CLEARANCE = 0.05;
 const RELEASE_DAMPING = 8;
 const CORNERS = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
-const HOUSE_BOX = new THREE.BoxGeometry();
-const HOUSE_BOX_MATERIAL = new THREE.MeshBasicMaterial();
 
 function collectColliders(source: THREE.Mesh, poses: unknown): Collider[] {
   source.updateWorldMatrix(true, false);
@@ -37,21 +43,20 @@ function collectColliders(source: THREE.Mesh, poses: unknown): Collider[] {
     // Gốc nhà nằm ở mặt tiền; mái hắt và biển hiệu chìa ra không thuộc footprint.
     houseBox.max.z = Math.min(houseBox.max.z, 0);
   }
-  const houseTransform = houseBox && new THREE.Matrix4()
-    .makeScale(...houseBox.getSize(new THREE.Vector3()).toArray())
-    .setPosition(houseBox.getCenter(new THREE.Vector3()));
   // Giữ riêng transform từng căn để dò mesh gần camera mà không quét cả batch.
   for (let i = 0; i < (staticPoses?.length ?? source.count); i++) {
     const pose: unknown = staticPoses?.[i];
     if (pose instanceof THREE.Matrix4) matrix.copy(pose);
     else source.getMatrixAt(i, matrix);
-    const mesh = houseTransform
-      ? new THREE.Mesh(HOUSE_BOX, HOUSE_BOX_MATERIAL)
-      : new THREE.Mesh(source.geometry, source.material);
-    mesh.matrixWorld.multiplyMatrices(source.matrixWorld, matrix);
-    const bounds = (houseBox ?? box).clone().applyMatrix4(mesh.matrixWorld);
-    if (houseTransform) mesh.matrixWorld.multiply(houseTransform);
-    colliders.push({ source, mesh, bounds });
+    const toWorld = new THREE.Matrix4().multiplyMatrices(source.matrixWorld, matrix);
+    const bounds = (houseBox ?? box).clone().applyMatrix4(toWorld);
+    if (houseBox) {
+      colliders.push({ source, bounds, localBox: houseBox, toWorld, toLocal: toWorld.clone().invert() });
+    } else {
+      const mesh = new THREE.Mesh(source.geometry, source.material);
+      mesh.matrixWorld.copy(toWorld);
+      colliders.push({ source, mesh, bounds });
+    }
   }
   return colliders;
 }
@@ -59,10 +64,16 @@ function collectColliders(source: THREE.Mesh, poses: unknown): Collider[] {
 export function createCameraCollision() {
   const colliders: Collider[] = [];
   const cachedByMesh = new WeakMap<THREE.Mesh, CachedColliders>();
+  const cachedFootprints = new WeakMap<object, ReturnType<typeof createCameraFootprintIndex>>();
+  const footprintIndexes: ReturnType<typeof createCameraFootprintIndex>[] = [];
+  const nearbyFootprints = new Set<FootprintVolume>();
   const segmentBounds = new THREE.Box3();
   const candidates: THREE.Mesh[] = [];
+  const boxes: BoxCollider[] = [];
   const hits: THREE.Intersection[] = [];
   const ray = new THREE.Raycaster();
+  const localRay = new THREE.Ray();
+  const point = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const corner = new THREE.Vector3();
   const direction = new THREE.Vector3();
@@ -78,7 +89,17 @@ export function createCameraCollision() {
     refresh(scene: THREE.Scene) {
       lastNearHeight = NaN;
       colliders.length = 0;
+      footprintIndexes.length = 0;
       scene.traverseVisible((object) => {
+        const footprints: unknown = object.userData.cameraFootprints;
+        if (Array.isArray(footprints) && footprints.length) {
+          let index = cachedFootprints.get(footprints);
+          if (!index) {
+            index = createCameraFootprintIndex(footprints, object.getWorldPosition(point));
+            cachedFootprints.set(footprints, index);
+          }
+          footprintIndexes.push(index);
+        }
         if (!object.userData.camBlock || !(object instanceof THREE.Mesh)) return;
         const poses: unknown = object.userData.camBlockPoses ??
           (object instanceof THREE.InstancedMesh ? object.instanceMatrix.version : undefined);
@@ -111,22 +132,40 @@ export function createCameraCollision() {
         segmentBounds.set(origin, origin).expandByPoint(eye)
           .expandByScalar(Math.hypot(halfWidth, halfHeight) + CLEARANCE);
         candidates.length = 0;
-        for (const { source, mesh, bounds } of colliders) {
-          if (source.userData.camBlock && segmentBounds.intersectsBox(bounds)) candidates.push(mesh);
+        boxes.length = 0;
+        nearbyFootprints.clear();
+        for (const index of footprintIndexes) index(segmentBounds, nearbyFootprints);
+        for (const collider of colliders) {
+          if (!collider.source.userData.camBlock || !segmentBounds.intersectsBox(collider.bounds)) continue;
+          if ("mesh" in collider) candidates.push(collider.mesh);
+          else boxes.push(collider);
         }
         // Dò từ nhân vật đến tâm và bốn góc để mép khung hình cũng tránh tường.
         hitFraction = 1;
-        if (candidates.length) {
+        if (candidates.length || boxes.length || nearbyFootprints.size) {
           for (const [x, y] of CORNERS) {
             corner.set(x * halfWidth, y * halfHeight, 0).applyQuaternion(camera.quaternion).add(eye);
             direction.subVectors(corner, origin);
             const length = direction.length();
             if (length === 0) continue;
             ray.set(origin, direction.divideScalar(length));
-            ray.far = length * hitFraction + CLEARANCE;
-            hits.length = 0;
-            ray.intersectObjects(candidates, false, hits);
-            if (hits[0]) hitFraction = Math.min(hitFraction, Math.max(0, (hits[0].distance - CLEARANCE) / length));
+            let nearest = length * hitFraction + CLEARANCE;
+            for (const footprint of nearbyFootprints) {
+              nearest = cameraFootprintDistance(ray.ray, footprint, nearest, point);
+            }
+            for (const { localBox, toLocal, toWorld } of boxes) {
+              localRay.copy(ray.ray).applyMatrix4(toLocal);
+              if (localRay.intersectBox(localBox, point)) {
+                nearest = Math.min(nearest, origin.distanceTo(point.applyMatrix4(toWorld)));
+              }
+            }
+            if (candidates.length) {
+              ray.far = nearest;
+              hits.length = 0;
+              ray.intersectObjects(candidates, false, hits);
+              if (hits[0]) nearest = hits[0].distance;
+            }
+            hitFraction = Math.min(hitFraction, Math.max(0, (nearest - CLEARANCE) / length));
           }
         }
       }
@@ -137,7 +176,10 @@ export function createCameraCollision() {
     },
     clear() {
       colliders.length = 0;
+      footprintIndexes.length = 0;
+      nearbyFootprints.clear();
       candidates.length = 0;
+      boxes.length = 0;
       hits.length = 0;
       lastNearHeight = NaN;
       shortening = 0;

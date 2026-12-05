@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Camera phản hồi mượt hơn khi bạn lùi xe sát nhà hoặc đi dọc dãy nhà ống.",
       "Camera tự kéo lại gần khi bạn đi bộ hoặc lái xe sát tường. Bấm R hoặc nút Đặt lại camera để đưa góc nhìn về sau lưng.",
       "Bạn có thể lái xe quanh Hồ Gươm cả tuần. Các barie cuối tuần đã được dỡ.",
       "Bản đồ báo đã tới khi xe đến điểm dừng gần nơi cần đến. Bản đồ thử tuyến dự phòng nếu chưa nối được vào mạng phố.",

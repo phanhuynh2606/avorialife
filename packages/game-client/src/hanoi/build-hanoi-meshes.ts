@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, planStreetLife, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, indexHanoiStreets, groundFloorOutline, stationDriveway, stationRamp, STATION_DRIVEWAY_WIDTH, FUEL_STATIONS, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { ALLEY_TINT, surfaceKindAt } from "./district-surfaces";
+import type { CameraFootprint } from "./camera-footprints";
 import { OPEN_SHOP, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
 import { surfaceUV } from "./hanoi-surfaces";
 import { merge, paintGeometry } from "./geo-utils";
@@ -187,7 +188,7 @@ export function cityStreets(map: HanoiMap) {
   return s;
 }
 
-export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
+export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFootprints?: CameraFootprint[]) {
   const buildings: THREE.BufferGeometry[] = [];
   const visibleBuildings = proceduralBuildings(map.buildings);
   const facades = frontageGeometry({ ...map, buildings: visibleBuildings }, compactFacades);
@@ -210,7 +211,8 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     }
     return v;
   };
-  const block = (poly: Polygon, from: number, to: number, wall: string, roof: string, wallTop = to) => {
+  const block = (poly: Polygon, from: number, to: number, wall: string, roof: string, wallTop = to, cameraTop = to) => {
+    cameraFootprints?.push({ outline: poly.outline, holes: poly.holes, bottom: from, top: cameraTop });
     const shape = new THREE.ExtrudeGeometry(polygon(poly), { depth: Math.max(0.2, to - from), bevelEnabled: false })
       .rotateX(-Math.PI / 2)
       .translate(0, from, 0);
@@ -240,13 +242,15 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false) {
     const flat = hasFlatRoof(house);
     const roofSideCovered = (edge: number, top: number) => covered(house, edge, height, top);
     const pitched = flat ? null : buildRoof(house, height, kind, roof, roofSideCovered);
+    if (cameraFootprints) pitched?.computeBoundingBox();
+    const cameraTop = Math.max(height, pitched?.boundingBox?.max.y ?? height);
     // khối không lợp được mái ngói: sân thượng bê tông xám (không còn mảng đỏ trơn rộng hàng trăm m²) + tum/bồn nước
     const top = pitched || (flat && !simple) ? roof : ["#9d9a92", "#a9a59b", "#8f8d87"][Math.floor(houseHash(house, 8) * 3)]!;
     if (!simple && isOpenShop(house)) {
       // tầng trệt lùi vào OPEN_SHOP.recess m, phần trên nguyên khối đè lên làm trần hiên
       block({ ...house, outline: groundFloorOutline(house) }, base, OPEN_SHOP.groundHeight, wall, top, height);
-      block(house, OPEN_SHOP.groundHeight, height, wall, top);
-    } else block(house, base, height, wall, top);
+      block(house, OPEN_SHOP.groundHeight, height, wall, top, height, cameraTop);
+    } else block(house, base, height, wall, top, height, cameraTop);
     if (flat && !simple) buildings.push(...rooftop(house, height, wall, roofSideCovered));
     else if (flat && simple) buildings.push(...alleyParapet(house, height, styles.get(house.id)!.trim));
     else if (pitched) buildings.push(pitched);
