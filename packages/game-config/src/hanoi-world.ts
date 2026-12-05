@@ -192,7 +192,9 @@ export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
   },
 ]);
 const poiDoors = new Map([...HANOI_POI_DOORS].map(([code, areas]) =>
-  [code, areas.map((area) => ({ ...area, at: toHanoiWorld(area.at) }))],
+  [code, areas.map((area) => ({
+    ...area, at: toHanoiWorld(area.at), entrance: toHanoiWorld(area.entrance),
+  }))],
 ));
 export const poiDoorAreas = (code: string) => poiDoors.get(code);
 

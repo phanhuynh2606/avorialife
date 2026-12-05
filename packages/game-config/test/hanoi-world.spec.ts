@@ -432,8 +432,9 @@ describe("Hanoi main city", () => {
         x: at.x + Math.cos(yaw) * x + Math.sin(yaw) * y,
         y: at.y - Math.sin(yaw) * x + Math.cos(yaw) * y,
       });
-      for (const x of [-halfWidth, 0, halfWidth]) {
-        for (const y of [-halfDepth, 0, halfDepth]) {
+      expect(halfWidth * 2, code).toBeGreaterThanOrEqual(3);
+      for (const x of [-halfWidth, -halfWidth / 2, 0, halfWidth / 2, halfWidth]) {
+        for (const y of [-halfDepth, -halfDepth / 2, 0, halfDepth / 2, halfDepth]) {
           const point = local(x * 0.999, y * 0.999);
           expect.soft(streets(fromHanoiWorld(point)), code).not.toBe("road");
           expect.soft(isNearPoi(point, code), `${code} (${x}, ${y})`).toBe(true);
@@ -441,6 +442,22 @@ describe("Hanoi main city", () => {
       }
       expect.soft(isNearPoi(local(0, halfDepth + 0.05), code), code).toBe(false);
     }
+  });
+  it("allows interacting one metre to the side and two metres back from the entrance", () => {
+    for (const code of ["van_phong_phuong", "tiem_hat_giong", "cho_troi", "nha_van_hoa", "tiem_tien_loi"]) {
+      for (const { entrance, yaw } of poiDoorAreas(code)!) {
+        for (const side of [-1, 1]) {
+          expect(isNearPoi({
+            x: entrance.x + Math.cos(yaw) * side + Math.sin(yaw) * 2,
+            y: entrance.y - Math.sin(yaw) * side + Math.cos(yaw) * 2,
+          }, code), code).toBe(true);
+        }
+      }
+    }
+    const { entrance, yaw } = poiDoorAreas("van_phong_phuong")![0]!;
+    const road = { x: entrance.x + Math.sin(yaw) * 5, y: entrance.y + Math.cos(yaw) * 5 };
+    expect(indexHanoiStreets(HANOI_MAP.roads)(fromHanoiWorld(road))).toBe("road");
+    expect(isNearPoi(road, "van_phong_phuong")).toBe(false);
   });
   it("keeps the culture hall forecourt and steps open while blocking the walls", () => {
     const hall = SERVICE_BUILDINGS.find(({ code }) => code === "nha_van_hoa")!;

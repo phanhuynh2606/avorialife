@@ -354,13 +354,20 @@ const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 const interactionSpots = POIS.flatMap((poi) => {
   if (poi.code === gatePoi.code || poi.code in FUEL_STATIONS || poi.services?.includes(POI_SERVICE.FISHING)) return [];
   const doors = poiDoorAreas(poi.code);
-  // Chừa khe trên nền lát để model và vạch không che lẫn nhau.
-  if (doors) return doors.map((area) => ({
-    ...area, code: poi.code, y: Math.max(
-      citySurfaceHeight(area.at.x, area.at.y) + 0.085,
+  // Kiểm cả mép vạch để bó vỉa không che cạnh ngoài khi vùng đứng đi qua hai mặt nền.
+  if (doors) return doors.map((area) => {
+    const { at, yaw, halfWidth, halfDepth } = area;
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const corners = [-halfWidth, halfWidth].flatMap((x) => [-halfDepth, halfDepth].map((z) =>
+      citySurfaceHeight(at.x + x * cos + z * sin, at.y - x * sin + z * cos),
+    ));
+    const y = Math.max(
+      citySurfaceHeight(at.x, at.y) + 0.085,
       (area.floorY ?? 0) + 0.02,
-    ),
-  }));
+      ...corners.map((height) => height + 0.02),
+    );
+    return { ...area, code: poi.code, y };
+  });
   if (INTERIORS[poi.code]) return [];
   return poiLocations(poi).map((at) => ({
     at, code: poi.code, yaw: 0, halfWidth: poi.radius, halfDepth: poi.radius,
@@ -569,7 +576,7 @@ export function City({
         // phòng không còn cửa ngoài phố (Hàng Hành giờ dựng thẳng trên bản đồ) thì không vẽ cổng
         const poi = POIS.find((p) => p.code === r.poi);
         if (!poi) return null;
-        const at = poiDoorAreas(poi.code)?.[0]?.at ?? poi.at;
+        const at = poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at;
         return (
           <GatePortal
             key={r.poi}
