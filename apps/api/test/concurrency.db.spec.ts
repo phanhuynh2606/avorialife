@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
 import { LivestockService } from "../src/modules/livestock/livestock.service";
 import { HomeService } from "../src/modules/home/home.service";
@@ -33,12 +33,14 @@ import {
 import { QuestService } from "../src/modules/quest/quest.service";
 import { OrdersService } from "../src/modules/orders/orders.service";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
-import { HarvestCropUseCase, RegisterPlayerUseCase } from "@avoria/domain";
+import { HarvestCropUseCase, RegisterPlayerUseCase, resolveWeatherAt } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   STARTING_STATE,
   getGameDayStart,
   orderGoods,
+  POIS,
+  WEATHER,
 } from "@avoria/game-config";
 import { PrismaPlayerOnboardingRepository } from "../src/modules/auth/repositories/prisma-player-onboarding.repository";
 
@@ -802,6 +804,12 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   }, 60_000);
 
   it("xã hội: kết bạn, chặn, thăm, giúp vườn (chăm ô của bạn, người giúp trả TL + nhận XP), giới hạn ngày, tặng quà qua Hộp thư", async () => {
+    // Mưa làm đất ướt nên WATER bị từ chối: chạy ở giờ không mưa để test không đỏ theo thời tiết lúc CI chạy
+    let dryNow = Date.now();
+    const rainy = (t: number) => resolveWeatherAt(new Date(t)).code === WEATHER.RAINY;
+    while (rainy(dryNow) || rainy(dryNow - 3600_000)) dryNow += 3600_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: dryNow });
+    try {
     const social = new SocialService(
       p,
       config,
@@ -907,6 +915,9 @@ describe.skipIf(!RUN)("DB concurrency", () => {
       social.help(playerId, "npc_ba_tu", 0, "WATER"),
     ).rejects.toThrow(/Chưa có việc/);
     await p.account.delete({ where: { id: acc2.id } });
+    } finally {
+      vi.useRealTimers();
+    }
   }, 60_000);
 
   it("vặt trộm: chỉ ô đã chín, trần theo sản lượng, 1 lần/ô/vụ, thu hoạch bị trừ; chó canh bắt thì phạt chia đôi", async () => {
@@ -1067,7 +1078,22 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   }, 60_000);
 
   it("chợ trời: giá trong khung sàn/trần, mua một phần trừ phí 5% người bán, không mua của mình, hủy trả đồ qua Hộp thư; Quầy Bác Ba giới hạn/người", async () => {
-    const market = new MarketService(p, config, new QuestService(p, config));
+    // Mua/bán Chợ Trời phải đứng ở POI cho_troi (presence Redis); Redis giả trong bộ nhớ cho test
+    const choTroi = POIS.find((poi) => poi.code === "cho_troi")!;
+    const kv = new Map<string, string>();
+    const fakeRedis = {
+      get: async (k: string) =>
+        k.startsWith("presence:")
+          ? JSON.stringify({ zoneId: choTroi.zoneId, x: choTroi.at.x, y: choTroi.at.y })
+          : (kv.get(k) ?? null),
+      set: async (k: string, v: string, _ttl?: number, nx?: boolean) => {
+        if (nx && kv.has(k)) return false;
+        kv.set(k, v);
+        return true;
+      },
+      del: async (k: string) => void kv.delete(k),
+    };
+    const market = new MarketService(p, config, new QuestService(p, config), fakeRedis as never);
     const { data: inv } = await config.get("inventory");
     const wheat = {
       code: "crop_wheat",
@@ -1155,6 +1181,8 @@ describe.skipIf(!RUN)("DB concurrency", () => {
   it("nhiệm vụ tuần: 3 nhiệm vụ/tuần, Rương Tuần không Xu; ngày đã qua chưa đủ nhiệm vụ ngày tự dùng Phiếu Nghỉ", async () => {
     const quest = new QuestService(p, config);
     const wed = new Date("2026-12-02T03:00:00Z"); // thứ Tư, tuần 2026-W49
+    // Phiếu Nghỉ chỉ áp cho ngày từ lúc tạo tài khoản: đặt tài khoản test có từ trước tuần này
+    await p.player.update({ where: { id: playerId }, data: { createdAt: new Date("2026-11-20T00:00:00Z") } });
     const { data: inv } = await config.get("inventory");
     const ticket = {
       code: "rest_ticket",
