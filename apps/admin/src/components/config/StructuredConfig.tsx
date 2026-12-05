@@ -44,6 +44,8 @@ interface StructuredConfigProps {
   data: unknown;
   /** Domain config: dựng thêm ô cho trường có trong schema mà bản Published chưa có */
   domain?: string;
+  /** Bản Published tương ứng `data`: ô khác bản này được tô màu + có nút hoàn tác */
+  base?: unknown;
   editable?: boolean;
   onChange?: (next: unknown) => void;
   title?: string;
@@ -300,6 +302,44 @@ function PrimitiveArrayControl({
   );
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// Khung ô đã sửa so với bản Published: viền vàng + nút trả về giá trị đang chạy
+function Changed({
+  base,
+  value,
+  onUndo,
+  children,
+}: {
+  base: unknown;
+  value: unknown;
+  onUndo: () => void;
+  children: React.ReactNode;
+}) {
+  if (base === NO_BASE || same(base, value)) return <>{children}</>;
+  return (
+    <div className="flex items-center gap-1 rounded-md ring-2 ring-amber-500/70">
+      <div className="min-w-0 flex-1">{children}</div>
+      <button
+        type="button"
+        title={`Hoàn tác về ${formatHumanValue(base)}`}
+        aria-label="Hoàn tác ô này"
+        onClick={onUndo}
+        className="shrink-0 px-1 text-xs text-amber-600 hover:text-amber-500"
+      >
+        ↺
+      </button>
+    </div>
+  );
+}
+// Không có bản gốc (dòng mới, trang chỉ xem): không tô
+const NO_BASE = Symbol("no-base");
+function baseAt(base: unknown, key: string | number): unknown {
+  if (base === NO_BASE || base === null || typeof base !== "object") return NO_BASE;
+  if (Array.isArray(base)) return Number(key) < base.length ? base[Number(key)] : NO_BASE;
+  return (base as Record<string, unknown>)[key];
+}
+
 const PINNED = ["name", "code"];
 const PIN_WIDTH = 140;
 const stickyLeft = (pinned: string[], col: string) =>
@@ -313,12 +353,14 @@ function TableArraySection({
   editable,
   onChange,
   schema,
+  base = NO_BASE,
 }: {
   sectionKey: string;
   rows: Record<string, unknown>[];
   editable: boolean;
   onChange: (next: Record<string, unknown>[]) => void;
   schema?: Schema;
+  base?: unknown;
 }) {
   // Cột = trường trong dữ liệu + trường schema (vd. rewardXp tuỳ chọn) để dòng nào cũng sửa được
   const rowSchema = childSchema(schema, "0");
@@ -377,6 +419,7 @@ function TableArraySection({
                     onChange(nextRows);
                   };
                   const kind = fieldKind(childSchema(rowSchema, col));
+                  const cellBase = baseAt(baseAt(base, rowIndex), col);
                   return (
                     <TableCell
                       key={col}
@@ -386,6 +429,7 @@ function TableArraySection({
                       )}
                       style={stickyLeft(pinned, col)}
                     >
+                      <Changed base={cellBase} value={cellVal} onUndo={() => updateCell(cellBase)}>
                       {Array.isArray(cellVal) ? (
                         <PrimitiveArrayControl
                           fieldKey={col}
@@ -410,6 +454,7 @@ function TableArraySection({
                           onChange={updateCell}
                         />
                       )}
+                      </Changed>
                     </TableCell>
                   );
                 })}
@@ -541,12 +586,14 @@ function ObjectNode({
   onChange,
   depth = 0,
   schema,
+  base = NO_BASE,
 }: {
   data: Record<string, unknown>;
   editable: boolean;
   onChange: (next: Record<string, unknown>) => void;
   depth?: number;
   schema?: Schema;
+  base?: unknown;
 }) {
   // Trường lá có trong schema nhưng chưa có trong dữ liệu vẫn hiện ô nhập (trống = mặc định)
   const missing = editable
@@ -579,6 +626,11 @@ function ObjectNode({
               <Label className="block text-xs text-muted-foreground leading-snug">
                 {formatFieldLabel(key)}
               </Label>
+              <Changed
+                base={baseAt(base, key)}
+                value={val}
+                onUndo={() => onChange({ ...data, [key]: baseAt(base, key) })}
+              >
               {Array.isArray(val) ? (
                 <PrimitiveArrayControl
                   fieldKey={key}
@@ -595,6 +647,7 @@ function ObjectNode({
                   onChange={(nextVal) => onChange({ ...data, [key]: nextVal })}
                 />
               )}
+              </Changed>
             </div>
           ))}
         </div>
@@ -610,6 +663,7 @@ function ObjectNode({
                 rows={val}
                 editable={editable}
                 schema={childSchema(schema, key)}
+                base={baseAt(base, key)}
                 onChange={(nextRows) => onChange({ ...data, [key]: nextRows })}
               />
             );
@@ -645,6 +699,7 @@ function ObjectNode({
                           editable={editable}
                           depth={depth + 1}
                           schema={childSchema(childSchema(schema, key), "0")}
+                          base={baseAt(baseAt(base, key), idx)}
                           onChange={(nextItem) => {
                             const copy = [...val];
                             copy[idx] = nextItem;
@@ -695,6 +750,7 @@ function ObjectNode({
                   editable={editable}
                   depth={depth + 1}
                   schema={childSchema(schema, key)}
+                  base={baseAt(base, key)}
                   onChange={(nextObj) => onChange({ ...data, [key]: nextObj })}
                 />
               </CardContent>
@@ -711,6 +767,7 @@ function ObjectNode({
 export function StructuredConfig({
   data,
   domain,
+  base = NO_BASE,
   editable = false,
   onChange,
   title,
@@ -740,6 +797,7 @@ export function StructuredConfig({
       data={data}
       editable={editable}
       schema={domain ? schemaOf(domain) : undefined}
+      base={editable ? base : NO_BASE}
       onChange={(next) => onChange?.(next)}
     />
   );

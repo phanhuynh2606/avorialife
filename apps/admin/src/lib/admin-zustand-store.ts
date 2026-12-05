@@ -69,6 +69,8 @@ export interface AdminState {
     reason: string,
   ) => Promise<boolean>;
   rawConfig: Record<string, unknown>;
+  /** Bản Published lúc tải (không sửa) để tô ô đã đổi và hoàn tác từng ô. */
+  publishedConfig: Record<string, unknown>;
   pendingAdjustToken: string | null;
   logout: () => void;
   updatePlayerStatus: (
@@ -151,6 +153,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   // false lúc khởi tạo để HTML server và client khớp nhau; AdminShell đọc token sau khi mount
   isAuthenticated: false,
   rawConfig: {},
+  publishedConfig: {},
   pendingAdjustToken: null,
   players: [],
   playerQuery: "",
@@ -276,6 +279,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         configLoaded: true,
         configError: null,
         rawConfig: cfg.value.config,
+        publishedConfig: cfg.value.config,
         domainVersions: cfg.value.versions as Record<ConfigDomain, number>,
         cropsConfig: c.crops,
         livestockMap: c.livestock,

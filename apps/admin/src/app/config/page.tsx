@@ -67,6 +67,7 @@ function ConfigManagementContent() {
     careConfig,
     homeConfig,
     rawConfig,
+    publishedConfig,
     configLoaded,
     configError,
     loadAll,
@@ -414,6 +415,7 @@ function ConfigManagementContent() {
               <StructuredConfig
                 data={rawConfig[activeDomain]}
                 domain={activeDomain}
+                base={publishedConfig[activeDomain]}
                 editable
                 onChange={(nextVal) =>
                   useAdminStore.setState((s) => ({
