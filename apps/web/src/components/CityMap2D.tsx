@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState, type SVGProps } from "react";
 import { HanoiStreetLabels } from "./HanoiStreetLabels";
 import {
   HANOI_MAP, HANOI_OFFSET, HANOI_PORTALS, HANOI_SHOPS, THE_HUC,
@@ -9,6 +9,7 @@ import {
   type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
 import { clamp, computeViewBox, mapIcon, poiPinColor, POI_IMAGES } from "./city-map-view";
+import styles from "./city-map-hud.module.css";
 
 const polyPoints = (pts: readonly Point[]) =>
   pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -154,6 +155,8 @@ const LANDMARK_LABELS: Record<string, string> = {
 
 // Mũi tên trong ảnh nghiêng 45° sang phải so với hướng lên của bản đồ.
 const PLAYER_ICON_ANGLE_OFFSET = 45;
+const FARM_GATE_CODE = "cong_xom_vuon";
+const farmGate = POIS.find((poi) => poi.code === FARM_GATE_CODE);
 
 function routeArrows(points: readonly Point[], spacing: number) {
   const arrows: { x: number; y: number; deg: number }[] = [];
@@ -195,7 +198,7 @@ export function CityMap2D({
   marks = {},
   cluster = false,
   onZoomTo,
-  headingUp = false,
+  rotation,
 }: {
   center: { x: number; y: number };
   zoom: number;
@@ -219,12 +222,14 @@ export function CityMap2D({
   /** Gộp ghim gần nhau thành vòng có số (bản đồ lớn lúc xem toàn khu) */
   cluster?: boolean;
   onZoomTo?: (at: Point) => void;
-  /** Xoay bản đồ quanh người chơi để hướng đi luôn ở phía trên. */
-  headingUp?: boolean;
+  /** Góc xoay liên tục của minimap, tính bằng độ. */
+  rotation?: number;
 }) {
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
   const activePoi = selected ?? target;
+  const previewIsTarget = selected && target && selected.code === target.code &&
+    selected.at.x === target.at.x && selected.at.y === target.at.y;
   const s = (vb.vw / WORLD_CONFIG.width) * pinScale;
   const activeArrows = useMemo(
     () => (route.length >= 2 ? routeArrows(route, Math.max(10, 22 * s)) : []),
@@ -235,7 +240,7 @@ export function CityMap2D({
       (p) =>
         zoom >= 4 ||
         (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
-          p.code !== "cong_xom_vuon" &&
+          p.code !== FARM_GATE_CODE &&
           !p.code.endsWith(":tiem_hat_giong") &&
           !p.code.endsWith(":tram_thu_mua")),
     );
@@ -288,6 +293,34 @@ export function CityMap2D({
     return { shownShops, clusters, pinPois, spot, labelY };
   }, [pois, zoom, cluster, s, showPoiArt]);
 
+  function pinActions(poi: PoiDef): SVGProps<SVGGElement> {
+    if (!onPickPoi) return {};
+    return {
+      role: "button",
+      "aria-label": poi.name,
+      tabIndex: interactive ? 0 : undefined,
+      style: { cursor: "pointer" },
+      onPointerDown: interactive ? undefined : (event) => {
+        // Giữ đúng ghim đã chạm nếu bản đồ dịch chuyển trước khi nhả tay.
+        if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
+      },
+      onPointerUp: interactive ? undefined : (event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) onPickPoi(poi);
+      },
+      onClick: (event) => {
+        event.stopPropagation();
+        // Trên màn hình cảm ứng, click tổng hợp có thể rơi vào ghim đã xoay vào chỗ ngón tay.
+        if (interactive || event.detail === 0) onPickPoi(poi);
+      },
+      onKeyDown: (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onPickPoi(poi);
+        }
+      },
+    };
+  }
+
   return (
     <svg
       viewBox={`${vb.x} ${vb.y} ${vb.vw} ${vb.vh}`}
@@ -295,7 +328,14 @@ export function CityMap2D({
       className="cm-svg"
       aria-label="Bản đồ Hà Nội 2D"
     >
-      <g transform={headingUp ? `rotate(${-headingDeg} ${vb.x + vb.vw / 2} ${vb.y + vb.vh / 2})` : undefined}>
+      <g
+        key={rotation === undefined ? "north-up" : "heading-up"}
+        className={rotation === undefined ? undefined : styles.rotating}
+        style={rotation === undefined ? undefined : {
+          transform: `rotate(${rotation}deg)`,
+          transformOrigin: `${vb.x + vb.vw / 2}px ${vb.y + vb.vh / 2}px`,
+        }}
+      >
       <rect
         x={WORLD_CONFIG.origin.x}
         y={WORLD_CONFIG.origin.y}
@@ -348,36 +388,32 @@ export function CityMap2D({
         ))}
       </g>
       {HANOI_PORTALS.map((p) => (
-        <g key={p.id}>
+        <g key={p.id} {...(farmGate ? pinActions({ ...farmGate, at: p.at }) : {})}>
           <Leader from={p.at} to={spot.get(p.id)!} w={0.6 * s} />
           <IconPin at={spot.get(p.id)!} r={5 * s} ring="#58c44a" href={mapIcon("cong_xom_vuon")} />
         </g>
       ))}
       {shownShops.map((p) => {
         const at = spot.get(`${p.gate}:${p.code}`)!;
+        const poi = POIS.find((v) => v.code === p.code);
         return (
           <g
             key={`${p.gate}:${p.code}`}
-            onClick={() => {
-              const poi = POIS.find((v) => v.code === p.code);
-              if (poi) onPickPoi?.({ ...poi, at: p.at });
-            }}
+            {...(poi ? pinActions({ ...poi, at: p.at }) : {})}
           >
-            <title>{POIS.find((v) => v.code === p.code)?.name ?? p.code}</title>
+            <title>{poi?.name ?? p.code}</title>
             <Leader from={p.at} to={at} w={0.6 * s} />
             <IconPin at={at} r={4.2 * s} ring="#f2a93b" href={mapIcon(p.code)} />
             {interactive && zoom >= 6 && (
               <text x={at.x} y={at.y + 8 * s} textAnchor="middle" fontSize={5 * s} fontWeight="700" fill="#241608"
                 stroke="#f5ecd2" strokeWidth={1.5 * s} paintOrder="stroke" pointerEvents="none">
-                {POIS.find((v) => v.code === p.code)?.name ?? p.code}
+                {poi?.name ?? p.code}
               </text>
             )}
           </g>
         );
       })}
-      {previewRoute &&
-        previewRoute.length >= 2 &&
-        selected?.code !== target?.code && (
+      {previewRoute && previewRoute.length >= 2 && !previewIsTarget && (
           <polyline
             points={polyPoints(previewRoute)}
             fill="none"
@@ -387,6 +423,7 @@ export function CityMap2D({
             strokeLinecap="round"
             strokeLinejoin="round"
             opacity={0.92}
+            pointerEvents="none"
           />
         )}
 
@@ -458,31 +495,7 @@ export function CityMap2D({
         const useIcon = !(showPoiArt && imgUrl);
         const artSize = (isSel ? 26 : 19) * s;
         return (
-          <g
-            key={p.code}
-            role={interactive ? "button" : undefined}
-            aria-label={interactive ? p.name : undefined}
-            tabIndex={interactive ? 0 : undefined}
-            style={interactive ? { cursor: "pointer" } : undefined}
-            onKeyDown={
-              interactive
-                ? (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onPickPoi?.(p);
-                    }
-                  }
-                : undefined
-            }
-            onClick={
-              interactive
-                ? (e) => {
-                    e.stopPropagation();
-                    onPickPoi?.(p);
-                  }
-                : undefined
-            }
-          >
+          <g key={p.code} {...pinActions(p)}>
             <title>{p.name}</title>
             <Leader from={p.at} to={at} w={0.6 * s} />
             {isSel && (
@@ -550,15 +563,17 @@ export function CityMap2D({
       )}
 
       {/* Vị trí & hướng nhìn người chơi */}
-      <image
-        href={mapIcon("player")}
-        x={-10 * s}
-        y={-10 * s}
-        width={20 * s}
-        height={20 * s}
-        transform={`translate(${pos.x} ${pos.y}) rotate(${headingDeg - PLAYER_ICON_ANGLE_OFFSET})`}
-        pointerEvents="none"
-      />
+      <g transform={`translate(${pos.x} ${pos.y})`} pointerEvents="none">
+        <image
+          href={mapIcon("player")}
+          x={-10 * s}
+          y={-10 * s}
+          width={20 * s}
+          height={20 * s}
+          className={rotation === undefined ? undefined : styles.rotating}
+          style={{ transform: `rotate(${(rotation === undefined ? headingDeg : -rotation) - PLAYER_ICON_ANGLE_OFFSET}deg)` }}
+        />
+      </g>
 
       {/* Biển tên POI đang chọn */}
       {interactive && activePoi && (

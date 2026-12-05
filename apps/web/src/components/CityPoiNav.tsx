@@ -9,14 +9,13 @@ import {
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { clamp, computeViewBox, foldVi, scaleBar, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
+import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, scaleBar, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
-import { useSetting } from "../lib/settings";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
+import { CityMinimap, Compass } from "./CityMinimap";
 
 export { CityMap2D } from "./CityMap2D";
-export { mapIcon, poiCategory, POI_IMAGES, type MapFilter } from "./city-map-view";
-export type MapMode = "all" | "near";
+export { fitWidthZoom, mapIcon, poiCategory, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 
 // Khớp màu trong poiPinColor
 const LEGEND = [
@@ -43,14 +42,6 @@ export function formatWalkBikeEta(meters: number, level: number) {
   return `${walkText} · ${bikeSec}s xe đạp`;
 }
 
-const MINI_ASPECT = 226 / 132;
-const MINI_COLLAPSED_KEY = "avoria.city.minimap.collapsed";
-const MINI_COMPACT_QUERY = "(width < 900px), (height < 700px)";
-/** Bản đồ thế giới dọc, khung ngang: zoom để "Toàn khu" lấp đủ bề ngang (rồi bám theo tâm) thay vì để trống 2 bên. */
-export const fitWidthZoom = (aspect: number) => Math.max(MAP_W, MAP_H * aspect) / MAP_W;
-const MINI_FIT_ZOOM = fitWidthZoom(MINI_ASPECT);
-// Ghim/mũi tên tính theo cỡ bản đồ lớn; khung nhỏ chỉ ~230px nên phóng lên cho khỏi còn 1px
-const MINI_PIN_SCALE = 3;
 const EMPTY_ROUTE: Point[] = [];
 const REPATH_DISTANCE = 12;
 const REPATH_INTERVAL_MS = 2000;
@@ -127,34 +118,6 @@ export function CityPoiNav({
   marks?: Record<string, string>;
   shipperTarget?: string | null;
 }) {
-  const [miniPreference, setMiniPreference] = useState<boolean | null>(null);
-  const [miniCompact, setMiniCompact] = useState(true);
-  const miniCollapsed = miniPreference ?? miniCompact;
-
-  useEffect(() => {
-    const compact = window.matchMedia(MINI_COMPACT_QUERY);
-    const sync = () => setMiniCompact(compact.matches);
-    sync();
-    compact.addEventListener("change", sync);
-    try {
-      const saved = localStorage.getItem(MINI_COLLAPSED_KEY);
-      if (saved === "true" || saved === "false") setMiniPreference(saved === "true");
-    } catch {
-      // Vẫn dùng được minimap khi trình duyệt chặn lưu tùy chọn.
-    }
-    return () => compact.removeEventListener("change", sync);
-  }, []);
-
-  const toggleMinimap = () => {
-    const collapsed = !miniCollapsed;
-    setMiniPreference(collapsed);
-    try {
-      localStorage.setItem(MINI_COLLAPSED_KEY, String(collapsed));
-    } catch {
-      // Giữ lựa chọn trong phiên hiện tại.
-    }
-  };
-  const [miniMode, setMiniMode] = useState<MapMode>("near");
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const [drawerOpen, setDrawerOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
   // thẻ công trình chỉ hiện sau khi người chơi chọn 1 địa điểm (không che bản đồ lúc mới mở)
@@ -169,12 +132,14 @@ export function CityPoiNav({
   const [filter, setFilter] = useState<MapFilter>("all");
   const [search, setSearch] = useState("");
   const [localTarget, setLocalTarget] = useState<string | null>(null);
-  const [selectedCode, setSelectedCode] = useState<string>("cong_xom_vuon");
+  const [selectedPoi, setSelectedPoi] = useState<PoiDef | null>(null);
+  const [routedPoi, setRoutedPoi] = useState<PoiDef | null>(null);
   const [pos, setPos] = useState({
     x: initialPos.x,
     y: initialPos.y,
     heading: 0,
     riding: false,
+    rotation: { at: initialPos, degrees: 0 },
   });
 
   const targetCode =
@@ -197,14 +162,25 @@ export function CityPoiNav({
   } | null>(null);
 
   useEffect(() => {
-    setPos((p) => ({ ...p, x: initialPos.x, y: initialPos.y }));
+    setPos((p) => ({
+      ...p,
+      x: initialPos.x,
+      y: initialPos.y,
+      rotation: { ...p.rotation, at: { x: initialPos.x, y: initialPos.y } },
+    }));
   }, [initialPos.x, initialPos.y]);
 
   useEffect(
     () =>
       bridge.onEvent((ev) => {
         if (ev.type === "cityMove") {
-          setPos({ x: ev.x, y: ev.y, heading: ev.heading, riding: !!ev.riding });
+          const at = { x: ev.x, y: ev.y };
+          setPos((previous) => ({
+            ...at,
+            heading: ev.heading,
+            riding: !!ev.riding,
+            rotation: advanceMapRotation(previous.rotation, at, ev.heading),
+          }));
         }
       }),
     [bridge],
@@ -253,11 +229,16 @@ export function CityPoiNav({
     [],
   );
 
-  const target = targetCode
-    ? (POIS.find((p) => p.code === targetCode) ?? null)
-    : null;
-  const selected =
-    POIS.find((p) => p.code === selectedCode) ?? target ?? POIS[0]!;
+  const target = routedPoi?.code === targetCode
+    ? routedPoi
+    : (POIS.find((p) => p.code === targetCode) ?? null);
+  const selected = selectedPoi ?? target ?? POIS[0]!;
+  const selectedIsTarget = target?.code === selected.code &&
+    target.at.x === selected.at.x && target.at.y === selected.at.y;
+
+  useEffect(() => {
+    if (routedPoi && routedPoi.code !== targetCode) setRoutedPoi(null);
+  }, [routedPoi, targetCode]);
 
   useEffect(() => {
     if (!inCity || !target) return;
@@ -268,9 +249,9 @@ export function CityPoiNav({
   }, [inCity, target, pos, onNotice, setTargetCode]);
 
   const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
-  const previewTarget = mapOpen && selected !== target ? selected : null;
-  const alternateRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
-  const previewRoute = selected === target ? activeRoute : alternateRoute;
+  const previewTarget = mapOpen && !selectedIsTarget ? selected : null;
+  const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
+  const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
   useEffect(() => {
     bridge.send({
@@ -288,14 +269,10 @@ export function CityPoiNav({
         ? Math.round(distance(pos, target.at))
         : 0;
   const selectedDist =
-    previewRoute.length >= 2
-      ? Math.round(routeLength(previewRoute))
+    selectedRoute.length >= 2
+      ? Math.round(routeLength(selectedRoute))
       : Math.round(distance(pos, selected.at));
 
-  const mapRotate = useSetting("mapRotate");
-  // Bản đồ lớn chỉ xoay khi xem quanh mình; xem toàn khu giữ Bắc ở trên cho dễ định hướng
-  const bigRotate = mapRotate && fullMode === "near";
-  const headingDeg = (-pos.heading * 180) / Math.PI;
   const nextWaypoint = activeRoute[closestRouteSegment(pos, activeRoute).next] ?? target?.at ?? pos;
   const arrowDeg = target
     ? ((Math.atan2(nextWaypoint.x - pos.x, -(nextWaypoint.y - pos.y)) +
@@ -328,6 +305,12 @@ export function CityPoiNav({
     });
   };
 
+  const pickPoi = (poi: PoiDef) => {
+    if (dragRef.current?.moved) return;
+    setSelectedPoi(poi);
+    setCardOpen(true);
+  };
+
   const zoneId: ZoneId = pos.x >= 300 ? "z2_ben_sen" : "z1_xom_cho";
 
   const filteredPois = useMemo(() => {
@@ -346,17 +329,18 @@ export function CityPoiNav({
   }, [mapOpen, filter, search, npcByCode, pos]);
 
   const startRoute = (poi: PoiDef) => {
-    setSelectedCode(poi.code);
+    setSelectedPoi(poi);
     if (!inCity) {
       onNotice?.("Bước qua cổng sắt ngoài ngõ để ra Phố và bật dẫn đường");
       return;
     }
+    setRoutedPoi(poi);
     setTargetCode(poi.code);
     onMapOpenChange(false);
   };
 
   const focusPoi = (poi: PoiDef) => {
-    setSelectedCode(poi.code);
+    setSelectedPoi(poi);
     setFullMode("near");
     setZoom((z) => Math.max(z, 5.5));
     setPan({ x: poi.at.x, y: poi.at.y });
@@ -381,82 +365,20 @@ export function CityPoiNav({
     <>
       {inCity && (
         <div className="cm-hud">
-          <div className="cm-mini-card">
-            <div className="cm-mini-head">
-              <span className="cm-mini-dot" aria-hidden />
-              <div className="cm-mini-title">
-                <b>Bản đồ nhỏ</b>
-                <small>{nearbyPoi ? nearbyPoi.name : ZONES[zoneId].name}</small>
-              </div>
-              <button
-                type="button"
-                className="cm-mini-ic"
-                onClick={() => onMapOpenChange(true)}
-                title="Mở bản đồ lớn (M)"
-                aria-label="Mở bản đồ lớn"
-              >
-                ⤢
-              </button>
-              <button
-                type="button"
-                className="cm-mini-ic"
-                onClick={toggleMinimap}
-                aria-expanded={!miniCollapsed}
-                title={miniCollapsed ? "Mở bản đồ nhỏ" : "Thu gọn bản đồ nhỏ"}
-                aria-label={
-                  miniCollapsed ? "Mở bản đồ nhỏ" : "Thu gọn bản đồ nhỏ"
-                }
-              >
-                {miniCollapsed ? "⌄" : "⌃"}
-              </button>
-            </div>
-
-            {!miniCollapsed && (
-              <>
-                <div
-                  className="cm-mini"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Mở bản đồ thành phố"
-                  onClick={() => onMapOpenChange(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ")
-                      onMapOpenChange(true);
-                  }}
-                >
-                  <CityMap2D
-                    center={pos}
-                    marks={marks}
-                    zoom={miniMode === "near" ? 5.5 : MINI_FIT_ZOOM}
-                    aspect={MINI_ASPECT}
-                    pos={pos}
-                    target={target}
-                    route={activeRoute}
-                    level={level}
-                    showLabels={false}
-                    pinScale={MINI_PIN_SCALE}
-                    streetScale={miniMode === "near" ? 3.4 : 0}
-                    headingUp={mapRotate && miniMode === "near"}
-                  />
-                  <button
-                    type="button"
-                    className="cm-mini-mode"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMiniMode((m) => (m === "near" ? "all" : "near"));
-                    }}
-                    title="Đổi chế độ Quanh tôi / Toàn khu"
-                  >
-                    {miniMode === "near" ? "Quanh tôi" : "Toàn khu"}
-                  </button>
-                </div>
-                <div className="cm-mini-foot">
-                  <span>{mapRotate && miniMode === "near" ? "Hướng đi ở trên" : "Bắc ở trên"}</span>
-                  <Compass deg={mapRotate && miniMode === "near" ? -headingDeg : 0} />
-                </div>
-              </>
-            )}
-          </div>
+          <CityMinimap
+            subtitle={nearbyPoi?.name ?? ZONES[zoneId].name}
+            pos={pos}
+            rotation={pos.rotation.degrees}
+            target={target}
+            route={activeRoute}
+            level={level}
+            marks={marks}
+            onOpenMap={() => onMapOpenChange(true)}
+            onPickPoi={(poi) => {
+              focusPoi(poi);
+              onMapOpenChange(true);
+            }}
+          />
 
           <div className="cm-hud-acts">
             <button
@@ -624,8 +546,8 @@ export function CityPoiNav({
                     const d = dragRef.current;
                     const box = wrapRef.current?.getBoundingClientRect();
                     if (!d || !box || box.width <= 0) return;
-                    let dx = e.clientX - d.clientX;
-                    let dy = e.clientY - d.clientY;
+                    const dx = e.clientX - d.clientX;
+                    const dy = e.clientY - d.clientY;
                     // chỉ giữ con trỏ khi đã kéo thật: giữ từ lúc nhấn thì click rơi vào khung, ghim không nhận
                     if (!d.moved && Math.hypot(dx, dy) > 4) {
                       d.moved = true;
@@ -634,11 +556,6 @@ export function CityPoiNav({
                     if (!d.moved) return;
                     const vb = computeViewBox(d.panX, d.panY, zoom, boxAspect);
                     const scale = box.width / vb.vw;
-                    // bản đồ đang xoay: đổi hướng kéo trên màn hình sang hướng thế giới
-                    if (bigRotate) {
-                      const r = (headingDeg * Math.PI) / 180;
-                      [dx, dy] = [dx * Math.cos(r) - dy * Math.sin(r), dx * Math.sin(r) + dy * Math.cos(r)];
-                    }
                     setPan({
                       // kéo được tới cả phần lề quanh bản đồ (MAP_PAD) để thấy ghim sát mép
                       x:
@@ -675,17 +592,12 @@ export function CityPoiNav({
                     streetScale={zoom >= 2 ? 1 : 0}
                     marks={marks}
                     cluster={fullMode === "all"}
-                    headingUp={bigRotate}
                     onZoomTo={(at) => {
                       setFullMode("near");
                       setZoom((z) => Math.max(z * 2.2, 4));
                       setPan(at);
                     }}
-                    onPickPoi={(p) => {
-                      if (dragRef.current?.moved) return;
-                      setSelectedCode(p.code);
-                      setCardOpen(true);
-                    }}
+                    onPickPoi={pickPoi}
                   />
                 </div>
                 <ul className="cm-legend" aria-label="Chú thích màu địa điểm">
@@ -693,7 +605,7 @@ export function CityPoiNav({
                     <li key={label}><i style={{ background: color }} />{label}</li>
                   ))}
                   {boxWidth > 0 && (() => {
-                    // 1 đơn vị thế giới = 1 m; xoay bản đồ không đổi tỉ lệ nên thước vẫn đúng
+                    // Một đơn vị thế giới tương ứng một mét trên thước.
                     const bar = scaleBar(computeViewBox(pan.x, pan.y, zoom, boxAspect).vw / boxWidth, SCALE_BAR_MAX_PX);
                     return (
                       <li className="cm-scalebar" aria-label={`Tỉ lệ ${formatKm(bar.meters)}`}>
@@ -799,7 +711,7 @@ export function CityPoiNav({
                     </small>
                   </div>
                   <div className="cm-poi-act">
-                    {target?.code === selected.code ? (
+                    {selectedIsTarget ? (
                       <button
                         type="button"
                         className="gpn-btn sm danger"
@@ -822,7 +734,7 @@ export function CityPoiNav({
 
                 {/* Thanh điều khiển góc dưới phải: chế độ, zoom, tỷ lệ */}
                 <div className="cm-ctrl-pill">
-                  <span className="cm-ctrl-north"><Compass deg={bigRotate ? -headingDeg : 0} /></span>
+                  <span className="cm-ctrl-north"><Compass /></span>
                   <button
                     type="button"
                     className={fullMode === "all" ? "on" : ""}
@@ -867,9 +779,4 @@ export function CityPoiNav({
         )}
     </>
   );
-}
-
-/** La bàn nhỏ: kim chỉ Bắc xoay theo bản đồ. */
-function Compass({ deg }: { deg: number }) {
-  return <span className="cm-compass" title="Hướng Bắc"><i style={{ transform: `rotate(${deg}deg)` }}>↑</i> Bắc</span>;
 }

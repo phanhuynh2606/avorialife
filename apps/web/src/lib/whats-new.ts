@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Bản đồ nhỏ xoay mượt hơn và mở đúng địa điểm khi chạm ghim. Bản đồ lớn luôn giữ Bắc ở trên, còn tên phố thu gọn cạnh ảnh đại diện.",
       "Thi sa hình A1 và B trong Bãi sát hạch riêng. Xong lượt, bạn trở lại Quảng Trường Bến Sen cùng xe.",
       "Thi bằng A1 hoặc B tại Quảng Trường Bến Sen để mở đường nâng hạng Shipper Máy và Ô tô.",
       "Điện thoại hiện chấm đỏ, dùng vị trí thật để chỉ đường và cho xem nhanh Shipper, Ví & Chợ, Vườn & Thú, Nhiệm vụ, Lán Xe.",

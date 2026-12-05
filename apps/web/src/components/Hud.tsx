@@ -22,6 +22,7 @@ import { loadSettings, saveSettings, type PlayerSettings } from "../lib/settings
 import { MobileDriveControls } from "./play/MobileDriveControls";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { GameSettings } from "./settings/GameSettings";
+import mapHud from "./city-map-hud.module.css";
 
 // Câu chào gửi 1 chạm vào chat khu vực (người chơi mobile ngại gõ)
 const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
@@ -394,6 +395,14 @@ export function Hud({
                 </button>
               )}
             </div>
+            {outdoorPosition && !visiting && (
+              <span className={mapHud.street} role="status" aria-label="Đường đang đi">
+                <span className={mapHud.streetLabel} key={streetName}>
+                  <Icon.place />
+                  <span>{streetName ?? "Hà Nội"}</span>
+                </span>
+              </span>
+            )}
           </div>
         </div>
         {pinned}
@@ -516,13 +525,6 @@ export function Hud({
           )}
         </section>
       </div>
-
-      {/* Giữa trên: tên đường đang đi như app dẫn đường (danh hiệu đã hiện trên đầu nhân vật) */}
-      {outdoorPosition && !visiting && (
-        <div className="hd2-road" role="status" aria-label="Đường đang đi">
-          <Icon.place /> {streetName ?? "Hà Nội"}
-        </div>
-      )}
 
       {/* Trái dưới: chat có nút thu gọn, tự báo chiều cao --chat-h để BatchBar không bị đè */}
       <section

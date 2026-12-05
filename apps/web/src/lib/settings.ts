@@ -20,7 +20,7 @@ export interface PlayerSettings {
   steerSens: number;
   /** Hiện nhãn tên trên đầu thú cưng (của mình và người khác). */
   petNames: boolean;
-  /** Bản đồ nhỏ/lớn xoay theo hướng đi (hướng đi luôn ở trên) thay vì Bắc ở trên. */
+  /** Bản đồ nhỏ xoay theo hướng đi khi xem Quanh tôi. */
   mapRotate: boolean;
   /** Tắt hiệu ứng chuyển động giao diện (bảng trượt, nảy, nhấp nháy) cho người dễ chóng mặt. */
   reduceMotion: boolean;

@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { WORLD_CONFIG } from "@avoria/game-config";
-import { computeViewBox } from "../src/components/city-map-view";
+import { advanceMapRotation, computeViewBox } from "../src/components/city-map-view";
 import { planHanoiStreetLabels, prepareHanoiStreetLabels } from "../src/lib/hanoi-map-labels";
 
 describe("city map view", () => {
+  it("takes the short turn across ±180° in either direction", () => {
+    const at = { x: 0, y: 0 };
+    const next = { x: 1, y: 0 };
+    expect(advanceMapRotation({ at, degrees: 178 }, next, -178 * Math.PI / 180).degrees).toBeCloseTo(182);
+    expect(advanceMapRotation({ at, degrees: -178 }, next, 178 * Math.PI / 180).degrees).toBeCloseTo(-182);
+  });
+
+  it("filters heading noise and keeps accumulating small movements", () => {
+    const initial = { at: { x: 0, y: 0 }, degrees: 0 };
+    expect(advanceMapRotation(initial, initial.at, Math.PI)).toBe(initial);
+    const jitter = advanceMapRotation(initial, { x: 0.05, y: 0 }, Math.PI);
+    expect(jitter).toBe(initial);
+    const moved = advanceMapRotation(jitter, { x: 0.3, y: 0 }, Math.PI / 180);
+    expect(moved.degrees).toBe(0);
+    expect(advanceMapRotation(moved, { x: 1, y: 0 }, Math.PI / 2).degrees).toBe(90);
+  });
+
   it.each([226 / 132, 260 / 185, 0.6, 2.4])(
     "fits the entire world at overview zoom for aspect %s",
     (aspect) => {

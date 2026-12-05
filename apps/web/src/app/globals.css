@@ -4819,7 +4819,6 @@ a {
   font-style: normal;
   color: #ff6b5a;
   font-weight: 900;
-  transition: transform 0.2s linear;
 }
 .cm-hud-acts {
   display: flex;
@@ -5466,6 +5465,7 @@ a {
 /* Bản đồ lớn trên màn rộng: danh sách nơi chốn thành cột cố định bên phải thay vì ngăn kéo đè lên bản đồ */
 @media (min-width: 900px) {
   .cm-stage {
+    --cm-drawer-width: 300px;
     display: flex;
   }
   .cm-stage > .cm-canvas-wrap {
@@ -5475,14 +5475,17 @@ a {
   .cm-stage > .cm-drawer {
     position: relative;
     inset: auto;
-    flex: 0 0 300px;
-    width: 300px;
+    flex: 0 0 var(--cm-drawer-width);
+    width: var(--cm-drawer-width);
     border-radius: 0;
     border-width: 0 0 0 1.5px;
     box-shadow: none;
   }
-  .cm-stage .cm-poi-card {
-    left: calc(50% - 150px);
+  .cm-stage:has(> .cm-drawer) .cm-poi-card {
+    left: calc((100% - var(--cm-drawer-width)) / 2);
+  }
+  .cm-stage:has(> .cm-drawer) .cm-ctrl-pill {
+    right: calc(var(--cm-drawer-width) + 12px);
   }
 }
 .cm-mark {
@@ -7102,33 +7105,6 @@ button.pc-card:disabled { cursor: default; }
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
-}
-
-/* Tên đường giữa trên màn hình: chữ to, nền tối để đọc lướt khi đang lái */
-.hd2-road {
-  position: absolute;
-  top: calc(var(--safe-top, 0px) + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 12;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: min(420px, calc(100vw - 280px));
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 230, 180, 0.22);
-  color: #fff4dc;
-  font-size: 16px;
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-@media (max-width: 600px) {
-  .hd2-road { top: auto; bottom: calc(var(--safe-bottom, 0px) + 150px); max-width: calc(100vw - 32px); font-size: 14px; }
 }
 
 /* Banner thông báo vận hành: dùng khung .guest-bar, đặt dưới thanh HUD và cho nội dung xuống dòng */

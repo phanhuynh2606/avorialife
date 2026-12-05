@@ -178,7 +178,7 @@ export function GameSettings({
                       checked={prefs.mapRotate}
                       onChange={(e) => setPref({ mapRotate: e.target.checked })}
                     />
-                    <span>Bản đồ xoay theo hướng đi (tắt = Bắc luôn ở trên)</span>
+                    <span>Bản đồ nhỏ xoay theo hướng đi (tắt để giữ Bắc ở trên)</span>
                   </label>
                   <label className="gpn-check-row">
                     <input

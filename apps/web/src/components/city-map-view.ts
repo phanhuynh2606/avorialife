@@ -1,4 +1,23 @@
-import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG } from "@avoria/game-config";
+import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG, type Point } from "@avoria/game-config";
+
+const MAP_MOVE_DEAD_ZONE = 0.12;
+const MAP_ANGLE_DEAD_ZONE = 2;
+
+interface MapRotation {
+  at: Point;
+  degrees: number;
+}
+
+export function advanceMapRotation(previous: MapRotation, at: Point, heading: number): MapRotation {
+  if (Math.hypot(at.x - previous.at.x, at.y - previous.at.y) < MAP_MOVE_DEAD_ZONE) return previous;
+  // Giữ góc liên tục qua ±180° để CSS nội suy theo đường ngắn.
+  const rawDelta = heading * 180 / Math.PI - previous.degrees;
+  const delta = rawDelta - 360 * Math.round(rawDelta / 360);
+  return {
+    at,
+    degrees: Math.abs(delta) < MAP_ANGLE_DEAD_ZONE ? previous.degrees : previous.degrees + delta,
+  };
+}
 
 export function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -9,6 +28,11 @@ export const MAP_PAD = 20;
 /** Cỡ vùng bản đồ tính cả lề. */
 export const MAP_W = WORLD_CONFIG.width + MAP_PAD * 2;
 export const MAP_H = WORLD_CONFIG.height + MAP_PAD * 2;
+
+/** Bản đồ thế giới dọc, khung ngang: zoom để "Toàn khu" lấp đủ bề ngang (rồi bám theo tâm) thay vì để trống 2 bên. */
+export const fitWidthZoom = (aspect: number) => Math.max(MAP_W, MAP_H * aspect) / MAP_W;
+
+export type MapMode = "all" | "near";
 
 export function computeViewBox(
   centerX: number,
