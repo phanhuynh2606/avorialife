@@ -33,3 +33,16 @@ it("biên nhận POST cập nhật thẻ và số thư chưa nhận kể cả kh
   expect(updated[1]?.attachments.xu).toBeUndefined();
   expect(countUnclaimedMail(updated)).toBe(1);
 });
+
+it("lọc hộp thư: có quà chưa nhận và thư hệ thống", async () => {
+  const { filterMail } = await import("../src/components/MailPanel");
+  const base = { title: "t", body: "", expiresAt: "2026-12-31T00:00:00.000Z", createdAt: "2026-12-01T00:00:00.000Z" };
+  const mails = [
+    { ...base, id: "a", kind: "GIFT", claimed: false, attachments: { xu: 10 } },
+    { ...base, id: "b", kind: "SYSTEM", claimed: true, attachments: {} },
+    { ...base, id: "c", kind: "ADMIN", claimed: false, attachments: {} },
+  ];
+  expect(filterMail(mails, "gift").map((m) => m.id)).toEqual(["a"]);
+  expect(filterMail(mails, "system").map((m) => m.id)).toEqual(["b", "c"]);
+  expect(filterMail(mails, "all")).toHaveLength(3);
+});

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Hộp thư có 3 tab lọc: Tất cả, Có quà (chưa nhận), Hệ thống (thông báo từ hệ thống và quản trị viên).",
       "Shipper kiểm tra cả lúc xe vừa chạy lại khi bạn bấm xác nhận. Bảng Đơn hàng yêu cầu tải lại thẻ cũ, và xe đồng bộ đúng trạng thái khi đổi, sạc hoặc kết nối lại.",
       "Thăm vườn bạn sẽ thấy đúng cây ăn quả và lứa đang có. Thử gửi lại quà sau khi mất mạng không gửi thêm một phần, và thú đang đi dạo vẫn hiện khi máy chủ tạm lỗi tải thông tin.",
       "Thưởng Phiếu Giải Trí từ mốc Chuyên Cần vào thẳng ví và dùng được ở Quầy Đổi Quà.",

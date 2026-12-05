@@ -35,6 +35,19 @@ interface MailClaimReceipt {
   remaining: MailItemAttachment[];
 }
 
+// Thư chưa có trạng thái "đã đọc" trên server: lọc theo quà chưa nhận và thư hệ thống/quản trị (cảnh báo, bảo trì)
+const MAIL_FILTERS = {
+  all: { label: "Tất cả", match: () => true },
+  gift: { label: "Có quà", match: (m: MailView) => !m.claimed && hasGift(m) },
+  system: { label: "Hệ thống", match: (m: MailView) => m.kind === "SYSTEM" || m.kind === "ADMIN" },
+} as const;
+type MailFilter = keyof typeof MAIL_FILTERS;
+
+/** Thư hiện theo tab lọc. */
+export function filterMail(mails: MailView[], filter: MailFilter): MailView[] {
+  return mails.filter(MAIL_FILTERS[filter].match);
+}
+
 export function countUnclaimedMail(mails: MailView[] | null): number {
   return mails ? mails.filter((m) => !m.claimed).length : 0;
 }
@@ -94,6 +107,7 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
     mockData ? [...mockData].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)) : [],
   );
   const [selectedId, setSelectedId] = useState<string | null>(mockData?.[0]?.id ?? null);
+  const [filter, setFilter] = useState<MailFilter>("all");
   const [loading, setLoading] = useState(!mockData);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -186,13 +200,21 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
   }
 
   const unclaimedCount = countUnclaimedMail(mails);
-  const selected = mails.find((m) => m.id === selectedId) ?? mails[0] ?? null;
+  const shown = filterMail(mails, filter);
+  const selected = shown.find((m) => m.id === selectedId) ?? shown[0] ?? null;
 
   return (
     <GamePanel
       title={unclaimedCount ? `Hộp thư (${unclaimedCount})` : "Hộp thư"}
       icon={<Icon.mail />}
       onClose={onClose}
+      tabs={(Object.keys(MAIL_FILTERS) as MailFilter[]).map((id) => ({
+        id,
+        label: MAIL_FILTERS[id].label,
+        badge: id === "all" ? undefined : filterMail(mails, id).length || undefined,
+      }))}
+      tab={filter}
+      onTab={(id) => setFilter(id as MailFilter)}
       footer={
         mails.length > 0 ? (
           <div className="gpn-obar num">
@@ -223,7 +245,8 @@ export function MailPanel({ onClose, onChanged, onBalancePatch, onToast, mockDat
       {!loading && mails.length > 0 && (
         <div className="gpn-mwrap">
           <div className="gpn-mlist" role="listbox" aria-label="Danh sách thư">
-            {mails.map((m) => {
+            {shown.length === 0 && <div className="gpn-empty">Không có thư nào trong mục này.</div>}
+            {shown.map((m) => {
               const active = selected?.id === m.id;
               const gift = hasGift(m);
               return (
