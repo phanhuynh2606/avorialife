@@ -23,6 +23,9 @@ import { MobileDriveControls } from "./play/MobileDriveControls";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { GameSettings } from "./settings/GameSettings";
 
+// Câu chào gửi 1 chạm vào chat khu vực (người chơi mobile ngại gõ)
+const QUICK_PHRASES = ["Xin chào", "Cảm ơn", "Xin lỗi", "Haha"];
+
 export type Profile = {
   id?: string;
   /** ID công khai tự sinh lúc đăng ký, bạn bè dùng để tìm và thăm vườn */
@@ -565,6 +568,20 @@ export function Hud({
         </div>
         {chat?.active && emoteOpen && (
           <div className="hd2-emote-bar" role="menu" aria-label="Bảng biểu cảm">
+            {QUICK_PHRASES.map((text) => (
+              <button
+                key={text}
+                type="button"
+                className="hd2-emote-btn hd2-quick"
+                disabled={chat.pending}
+                onClick={() => {
+                  chat.onSend(text);
+                  setEmoteOpen(false);
+                }}
+              >
+                {text}
+              </button>
+            ))}
             {EMOTES.filter(
               (e) =>
                 !(UNLOCKABLE_EMOTES as readonly string[]).includes(e.code) ||

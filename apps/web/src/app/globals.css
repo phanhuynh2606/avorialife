@@ -2172,6 +2172,11 @@ a {
 .hd2-emote-btn:hover {
   background: rgba(255, 255, 255, 0.18);
 }
+.hd2-emote-btn.hd2-quick {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 2px;
+}
 .hd2-emote-btn small {
   font-size: 10px;
   white-space: nowrap;

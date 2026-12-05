@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.05",
     date: "05/12/2026",
     items: [
+      "Bảng biểu cảm trong chat có 4 câu chào gửi 1 chạm: Xin chào, Cảm ơn, Xin lỗi, Haha. Tìm địa điểm trên bản đồ gõ không dấu cũng ra (\"ba tu\" ra Bà Tư).",
       "Bảng Nhiệm vụ: cốt truyện ghi từng mục tiêu một dòng, mục xong được gạch đi, việc mang đồ cho NPC ghi rõ tên món. Thẻ bạn bè có thanh Thân mật tới mốc cầu hôn.",
       "Cung Giải Trí: hai người chơi khác mạng ngồi chung bàn cược Xu không còn bị chặn nhầm là \"cùng mạng\".",
       "Bếp củi cạnh nhà mở từ cấp 2, nhà cấp 1 có 1 lò, nâng nhà cấp 3 có thêm lò thứ 2. Có 9 món cho người mới, mỗi món mở cùng cấp với hạt giống nguyên liệu: Bánh Mì Nướng, Cà Rốt Luộc, Bắp Ngô Nướng, Canh Cà Chua, Sinh Tố Dâu, Khoai Tây Chiên, Trứng Chiên Cà Rốt, Nước Ép Dưa Hấu, Kẹo Lạc.",
