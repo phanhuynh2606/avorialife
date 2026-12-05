@@ -132,7 +132,7 @@ export class FarmingController {
       playerId: user.playerId,
       plotIndex: body.plotIndex,
       uproot: body.uproot,
-      plantedAt: new Date(body.plantedAt),
+      plantedAt: body.plantedAt ? new Date(body.plantedAt) : undefined,
     });
   }
 

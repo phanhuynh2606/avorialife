@@ -266,7 +266,9 @@ export class KitchenService {
     const job = await tx.cookingJob.findUnique({
       where: { playerId_stove: { playerId, stove } },
     });
-    if (job?.id !== jobId)
+    if (!job) throw new BadRequestException("Lò này đang trống");
+    // jobId tuỳ chọn: tab bản cũ chưa gửi vẫn chạy trong lúc deploy, client mới luôn gửi để chặn nhầm món
+    if (jobId && job.id !== jobId)
       throw new ConflictException("Món trong lò đã thay đổi, hãy tải lại bếp");
     return job;
   }

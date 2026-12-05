@@ -189,7 +189,12 @@ export class InventoryService {
             });
           const src = await at(req.sourceStorage, req.sourceSlot);
           const dst = await at(req.targetStorage, req.targetSlot);
-          if (src?.id !== req.sourceItemId || (dst?.id ?? null) !== req.targetItemId)
+          if (!src) throw new BadRequestException("Ô nguồn không có đồ");
+          // id tuỳ chọn cho tab bản cũ; client mới gửi để không cất/lấy nhầm chồng đã đổi chỗ
+          if (
+            (req.sourceItemId && src.id !== req.sourceItemId) ||
+            (req.targetItemId !== undefined && (dst?.id ?? null) !== req.targetItemId)
+          )
             throw new ConflictException("Vật phẩm đã đổi vị trí, hãy tải lại túi đồ");
           if (dst?.id === src.id) return { moved: 0 };
 
