@@ -134,19 +134,35 @@ describe("MinigameHub", () => {
   });
 
   it("ván đang chơi dùng trần phiếu mới nhất và giữ mức thưởng lúc mở bàn", async () => {
+    const finishedAt = new Date("2026-12-06T16:59:59.999Z");
+    vi.setSystemTime(new Date(+finishedAt - 30_000));
     await withGuest();
     await hub.cmd(host.playerId, start);
     const win = config.economy.ticket.win;
     config = structuredClone(config);
     config.economy.ticket.dailyCap = 12;
     config.economy.ticket.win = win + 1;
+    vi.setSystemTime(finishedAt);
+    for (const who of [host, guest, host]) {
+      hub.act(who.playerId, { turn: views.get(who.playerId)!.turn, action: "count" });
+    }
+    vi.setSystemTime(new Date(+finishedAt + 2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(awardTickets).toHaveBeenCalledWith(expect.objectContaining({
+      cfg: expect.objectContaining({ dailyCap: 12, win }),
+      now: finishedAt,
+    }));
+  });
+
+  it("ván cược kết thúc quá sớm không phát Phiếu Giải Trí", async () => {
+    const { tableId } = await hub.create(host, { ...createIntent, economy: "xu_wager", stake: config.economy.xu_wager.stakes[0] });
+    await hub.join(guest, { tableId });
+    await hub.cmd(host.playerId, start);
     for (const who of [host, guest, host]) {
       hub.act(who.playerId, { turn: views.get(who.playerId)!.turn, action: "count" });
     }
     await vi.advanceTimersByTimeAsync(0);
-    expect(awardTickets).toHaveBeenCalledWith(expect.objectContaining({
-      cfg: expect.objectContaining({ dailyCap: 12, win }),
-    }));
+    expect(awardTickets).not.toHaveBeenCalled();
   });
 
   it("vào nhanh chỉ vào bàn đang chờ còn ghế đúng trò + loại bàn; không có thì báo NO_OPEN_TABLE", async () => {

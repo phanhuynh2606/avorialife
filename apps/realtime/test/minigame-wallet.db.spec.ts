@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDatabaseClient } from "@avoria/database";
 import { JOBS_CONFIG, MINIGAME_CONFIG } from "@avoria/game-config";
 import { createPrismaJobStore } from "../src/jobs/store";
@@ -70,13 +70,15 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     { playerId: a, seat: 0, ip: "1.1.1.1" },
     { playerId: b, seat: 1, ip: "2.2.2.2" },
   ];
+  const openMatch = (input: Parameters<typeof wallet.openMatch>[0]) =>
+    wallet.openMatch({ wagerRules: cfg.xu_wager, ...input });
 
   it("counts rewards settled after 00:00 UTC+7 even when the match started yesterday", async () => {
     const capped = { ...cfg, xu_reward: { ...cfg.xu_reward, dailyCap: cfg.xu_reward.win, lose: 0 } };
     const midnight = "2026-12-04T00:00:00+07:00";
     const before = await goldOf(a);
     const settleMatch = async (startedAt: Date, endedAt: Date) => {
-      const { matchId } = await wallet.openMatch({
+      const { matchId } = await openMatch({
         tableId: "midnight", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0, players: seats(),
       });
       await db.minigameMatch.update({
@@ -97,7 +99,7 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
 
   it("settle gọi song song chỉ trả thưởng 1 lần", async () => {
     const before = [await goldOf(a), await goldOf(b)];
-    const { matchId } = await wallet.openMatch({
+    const { matchId } = await openMatch({
       tableId: "T1", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 100, players: seats(),
     });
     expect([await goldOf(a), await goldOf(b)]).toEqual([before[0]! - 100, before[1]! - 100]);
@@ -111,9 +113,23 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     expect([await goldOf(a), await goldOf(b)]).toEqual([before[0]! + 90, before[1]! - 100]);
   });
 
+  it("hai ván thưởng Xu chốt đồng thời không cùng dùng phần trần còn lại", async () => {
+    const now = new Date("2026-12-05T12:00:00Z");
+    const capped = { ...cfg, xu_reward: { ...cfg.xu_reward, dailyCap: cfg.xu_reward.win, lose: 0 } };
+    const before = await goldOf(a);
+    const matches = await Promise.all(Array.from({ length: 5 }, () => openMatch({
+      tableId: "parallel-reward", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0, players: seats(),
+    })));
+    const results = await Promise.all(matches.map(({ matchId }) => wallet.settle(
+      matchId, { winners: [0], draw: false }, 120, false, capped, now,
+    )));
+    expect(results.reduce((sum, result) => sum + result.deltas[a]!, 0)).toBe(capped.xu_reward.win);
+    expect(await goldOf(a)).toBe(before + capped.xu_reward.win);
+  });
+
   it("recoverOpenMatches hoàn cược", async () => {
     const before = await goldOf(a);
-    await wallet.openMatch({
+    await openMatch({
       tableId: "T2", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
     });
     expect(await goldOf(a)).toBe(before - 50);
@@ -123,7 +139,7 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
 
   it("đầu hàng quá sớm thì hoàn hết và gắn cờ", async () => {
     const before = await goldOf(b);
-    const { matchId } = await wallet.openMatch({
+    const { matchId } = await openMatch({
       tableId: "T3", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
     });
     await wallet.settle(matchId, { winners: [0], draw: false }, 3, true, cfg);
@@ -131,17 +147,47 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
     expect((await db.minigameMatch.findUniqueOrThrow({ where: { id: matchId } })).status).toBe("FLAGGED");
   });
 
+  it("chặn bắt đầu nếu tiền thắng có thể vượt trần lãi ròng", async () => {
+    const players = await Promise.all([makePlayer(9), makePlayer(10)]);
+    const seats = players.map((playerId, seat) => ({ playerId, seat, ip: `7.7.7.${seat + 1}` }));
+    const limited = { ...cfg.xu_wager, dailyNetWinCap: 89 };
+    await expect(wallet.checkWager(seats, 100, limited)).resolves.toMatchObject({ ok: false, reason: "DAILY_CAP" });
+    await expect(openMatch({ tableId: "cap", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 100, players: seats, wagerRules: limited })).rejects.toMatchObject({ reason: "DAILY_CAP" });
+  });
+
+  it("hai ván cược cùng người mở đồng thời chỉ trừ một lượt và hoàn cọc ván quá ngắn dù kết thúc bình thường", async () => {
+    const players = await Promise.all([makePlayer(11), makePlayer(12)]);
+    const seats = players.map((playerId, seat) => ({ playerId, seat, ip: `8.8.8.${seat + 1}` }));
+    const open = (tableId: string) => openMatch({ tableId, game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 100, players: seats });
+    const [a, b] = await Promise.allSettled([open("first"), open("second")]);
+    const success = a.status === "fulfilled" ? a : b;
+    const rejected = a.status === "rejected" ? a : b;
+    expect(success.status).toBe("fulfilled");
+    expect(rejected).toMatchObject({ status: "rejected", reason: { reason: "ACTIVE_WAGER" } });
+    if (success.status !== "fulfilled") throw success.reason;
+    expect(await Promise.all(players.map(goldOf))).toEqual([900, 900]);
+    await wallet.settle(success.value.matchId, { winners: [0], draw: false }, cfg.xu_wager.minMatchSec - 1, false, cfg);
+    expect(await Promise.all(players.map(goldOf))).toEqual([1000, 1000]);
+  });
+
   it("cặp đã đủ số ván trong ngày thì PAIR_LIMIT", async () => {
-    // Ván 1 (đã settle) + ván 3 (FLAGGED) đã có; thêm cho đủ trần rồi kiểm
-    const need = cfg.xu_wager.maxPairMatchesPerDay - 2;
-    for (let i = 0; i < need; i++) {
-      const { matchId } = await wallet.openMatch({
-        tableId: `P${i}`, game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: seats(),
-      });
-      await wallet.settle(matchId, { winners: [], draw: true }, 60, false, cfg);
+    const players = await Promise.all([makePlayer(13), makePlayer(14)]);
+    const pair = players.map((playerId, seat) => ({ playerId, seat, ip: `9.9.8.${seat + 1}` }));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-07T16:59:59.000Z"));
+      for (let i = 0; i < cfg.xu_wager.maxPairMatchesPerDay; i++) {
+        const { matchId } = await openMatch({
+          tableId: `P${i}`, game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50, players: pair,
+        });
+        await wallet.settle(matchId, { winners: [], draw: true }, 60, false, cfg);
+      }
+      await expect(wallet.checkWager(pair, 50, cfg.xu_wager)).resolves.toMatchObject({ ok: false, reason: "PAIR_LIMIT" });
+      vi.setSystemTime(new Date("2026-12-07T17:00:00.000Z"));
+      await expect(wallet.checkWager(pair, 50, cfg.xu_wager)).resolves.toEqual({ ok: true });
+    } finally {
+      vi.useRealTimers();
     }
-    const check = await wallet.checkWager(seats(), 50, cfg.xu_wager);
-    expect(check).toMatchObject({ ok: false, reason: "PAIR_LIMIT" });
   });
 
   it("cùng IP thì SAME_IP, cấp thấp thì LEVEL, thiếu Xu thì BALANCE", async () => {
@@ -158,7 +204,7 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
       await wallet.checkWager([{ playerId: c, ip: "3.3.3.3" }, { playerId: poor, ip: "4.4.4.4" }], 50, cfg.xu_wager),
     ).toMatchObject({ ok: false, playerId: poor, reason: "BALANCE" });
     await expect(
-      wallet.openMatch({
+      openMatch({
         tableId: "T9", game: "caro", venue: "cong_vien", economy: "xu_wager", stake: 50,
         players: [{ playerId: c, seat: 0, ip: "3.3.3.3" }, { playerId: poor, seat: 1, ip: "4.4.4.4" }],
       }),
@@ -170,7 +216,7 @@ describe.skipIf(!RUN)("Ví Khu Trò Chơi (DB)", () => {
   it("xu_reward thưởng theo kết quả, không trừ gì lúc mở", async () => {
     const c = await makePlayer(6);
     const d = await makePlayer(7);
-    const { matchId } = await wallet.openMatch({
+    const { matchId } = await openMatch({
       tableId: "R1", game: "caro", venue: "cong_vien", economy: "xu_reward", stake: 0,
       players: [{ playerId: c, seat: 0, ip: "5.5.5.5" }, { playerId: d, seat: 1, ip: "6.6.6.6" }],
     });

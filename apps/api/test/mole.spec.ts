@@ -36,7 +36,10 @@ describe("Đuổi Chuột Đồng qua API", () => {
     };
     const tx = {
       $queryRaw: vi.fn(),
-      ledgerTransaction: { findUnique: vi.fn().mockResolvedValue(null) },
+      ledgerTransaction: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: "tx" }),
+      },
       ledgerEntry: {
         aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 29n } }),
       },
@@ -53,10 +56,6 @@ describe("Đuổi Chuột Đồng qua API", () => {
       $transaction: vi.fn((fn) =>
         fn({
           ...tx,
-          ledgerTransaction: {
-            ...tx.ledgerTransaction,
-            create: vi.fn().mockResolvedValue({ id: "tx" }),
-          },
           ledgerEntry: { ...tx.ledgerEntry, create: vi.fn() },
           wallet: {
             ...tx.wallet,
@@ -74,7 +73,8 @@ describe("Đuổi Chuột Đồng qua API", () => {
       { get: async () => ({ data: config }) } as never,
       redis as never,
     );
-    const now = Date.now();
+    const endBeforeMidnight = Date.parse("2026-12-06T16:59:59.900Z");
+    const now = endBeforeMidnight - config.mole.durationMs;
     const round = await service.start("p", now);
     const { cell, atMs } = moleSchedule(round.seed, round.rules)[0]!;
     const input = { roundId: round.roundId, inputs: [{ cell, atMs }] };
@@ -86,7 +86,7 @@ describe("Đuổi Chuột Đồng qua API", () => {
     await expect(service.finish("p", input, endsAt - 1)).rejects.toThrow(
       "chưa kết thúc",
     );
-    await expect(service.finish("p", input, endsAt)).resolves.toEqual({
+    await expect(service.finish("p", input, endsAt + 200)).resolves.toEqual({
       score: 10,
       tickets: 1,
     });
@@ -95,5 +95,11 @@ describe("Đuổi Chuột Đồng qua API", () => {
       tickets: 1,
     });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.ledgerTransaction.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ createdAt: new Date(endBeforeMidnight) }),
+    }));
+    expect(tx.ledgerEntry.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      transaction: expect.objectContaining({ createdAt: { gte: new Date("2026-12-05T17:00:00Z"), lt: new Date("2026-12-06T17:00:00Z") } }),
+    }) }));
   });
 });

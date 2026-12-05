@@ -34,3 +34,34 @@ Kết quả soát code: **0 P0 · 1 P1 · 2 P2**. Bước tái hiện dưới đ
 - Lập HTX trừ phí cùng transaction tạo bang. API khóa bang khi duyệt và kiểm sức chứa, cấp, thời gian chờ. Chủ nhiệm có thành viên khác phải chuyển quyền trước khi rời.
 - Cầu hôn đọc phí nhẫn từ config và khóa theo cặp. Đám cưới yêu cầu lời còn hạn đã nhận và cả hai có mặt ở công viên, rồi cập nhật hai người cùng transaction. Ly hôn trả vật phẩm rương theo người đã nạp qua thư và xóa liên kết của cả hai.
 - Vitest từ gốc repo đã chạy `guild.test`, `marriage.spec`. Các case PostgreSQL, Redis và trình duyệt nằm ngoài lượt kiểm.
+
+## Đợt 2 (05/12)
+
+Mốc audit `234a103`. Phát hiện mới **0 P0 · 0 P1 · 3 P2**. Đã chạy lại các luồng giao dịch HTX và hôn nhân trên PostgreSQL, Redis local.
+
+### P2 — HTX đã ngừng hoạt động vẫn có thể đứng trong Top 3
+
+- **Bằng chứng** `apps/api/src/modules/guild/guild.service.ts:380–393,476–483` cho Chủ nhiệm cuối rời, giữ hàng HTX và điểm kỳ. `apps/api/src/modules/guild/guild-leaderboard.ts:28–36,90–99` xếp hạng theo điểm, không xét hội còn thành viên. `guild.service.ts:307–314` yêu cầu có membership mới nhận thưởng.
+- **Tái hiện** Đưa một HTX vào Top 3, để thành viên cuối rời trước lúc nhận thưởng, rồi mở BXH và dùng HTX hạng kế tiếp thử nhận thưởng.
+- **Mong đợi** Có quy tắc rõ ràng cho vị trí và thưởng của HTX đã ngừng hoạt động, kèm trạng thái tương ứng trên BXH.
+- **Thực tế** Hội cũ vẫn chiếm vị trí. Hạng kế tiếp không thể nhận thay và hội cũ không có ai đủ quyền nhận. Chưa chốt việc có chuyển hạng hay giữ nguyên lịch sử kỳ.
+
+### P2 — Người mới vào sau kỳ có thể nhận vinh danh của kỳ đã qua
+
+- **Bằng chứng** `apps/api/src/modules/guild/guild-leaderboard.ts:100–115` lấy người nhận từ danh sách thành viên khi Chủ nhiệm bấm nhận. `apps/api/src/modules/guild/guild.service.ts:100–127` hiển thị bản ghi vinh danh theo danh sách đó.
+- **Tái hiện** Kết thúc kỳ khi A là thành viên. A rời, B vào sau khi kết thúc kỳ, rồi Chủ nhiệm mới bấm nhận.
+- **Mong đợi** Danh sách vinh danh dùng cùng một mốc rõ ràng, dù Chủ nhiệm nhận sớm hay muộn.
+- **Thực tế** B được vinh danh và A không có bản ghi. Thời điểm bấm nhận thay đổi người được ghi nhận. Cần chốt tiêu chí theo thành viên tại lúc kết kỳ hay lúc nhận trước khi lưu lịch sử đủ điều kiện.
+
+### P2 — Lời cầu hôn còn hạn vẫn hiện nút cưới sau khi đối phương đã cưới người khác
+
+- **Bằng chứng** `apps/api/src/modules/marriage/marriage-state.ts:40–42,84–97` hiển thị đề nghị mở và còn hạn. `apps/web/src/components/MarriagePanel.tsx:498–522` dùng trạng thái đã nhận để hiện nút cưới. `apps/api/src/modules/marriage/marriage.service.ts:398–419` kiểm lại tình trạng của cả hai khi thực hiện.
+- **Tái hiện** B nhận lời cầu hôn của A và C, rồi cưới A trước. C mở lại bảng Hôn nhân khi lời cầu hôn còn hạn.
+- **Mong đợi** C thấy lễ cưới không thực hiện được, kèm trạng thái hoặc thao tác phù hợp với quy tắc hoàn nhẫn.
+- **Thực tế** C vẫn thấy hướng dẫn ra công viên và nút tổ chức. API từ chối nên không phát sinh hôn nhân thứ hai. Lời còn lại có thể hủy hoặc chờ hết hạn để hoàn phí.
+
+### Đã kiểm, ổn — Đợt 2
+
+- Ba điểm đợt trước đã sửa. Nhận lời hết hạn trả trạng thái đã hoàn phí. Tìm cùng từ khóa tải lại HTX và hết hạn chờ tự mở nút. Lỗi túi chỉ ảnh hưởng phần gửi đồ vào Rương Tân Hôn.
+- HTX khóa hội và kiểm membership lại khi duyệt, chuyển quyền, góp quỹ, chăm và thu hoạch. Thử nhận lặp được chặn theo kỳ. Phiên bản config lúc gieo giữ nguyên giá trị vụ, các phần chia được ghi Hộp thư cùng transaction.
+- Cầu hôn và đám cưới khóa hai người theo thứ tự. Các luồng tranh nhau cưới chỉ tạo được một hôn nhân. Ngày game và lượt thưởng đôi đi qua transaction và ledger. Khi ly hôn, mỗi ô còn lại về đúng người gửi, giữ thư đến khi nhận. `guild.db.spec.ts`, `marriage.db.spec.ts`, `guild.test.ts` và `marriage.spec.ts` đã chạy qua. Chi tiết lệnh nằm trong [báo cáo Giải trí](cung-giai-tri.md#đợt-2-0512).

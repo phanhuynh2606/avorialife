@@ -18,11 +18,8 @@ import {
   resolveTableRules,
   TableRulesError,
 } from "@avoria/game-config";
-import {
-  WAGER_BLOCK_MESSAGE,
-  WagerBlockedError,
-  type MinigameWalletStore,
-} from "./wallet-store";
+import { openXuMatch } from "./open-xu-match";
+import { isShortWager, type MinigameWalletStore } from "./wallet-store";
 
 import {
   type ActorMode,
@@ -488,7 +485,7 @@ export class MinigameHub {
     }
     const hasBot = seats.some((seat) => seat.kind === "bot");
     const economy = hasBot ? "free_chips" : table.economy;
-    if (!hasBot && !gameConfig.economy.includes(economy)) {
+    if (economy === "ticket" || (!hasBot && !gameConfig.economy.includes(economy))) {
       throw new HubError(
         "ECONOMY_UNAVAILABLE",
         "Chế độ này chưa mở cho trò chơi",
@@ -496,73 +493,9 @@ export class MinigameHub {
     }
     const stake = economy === "xu_wager" ? table.stake : 0;
     const state = table.def.create(seats.length, table.opts, this.deps.rng);
-    let matchId: string | undefined;
-    if (economy !== "free_chips") {
-      const wallet = this.deps.wallet;
-      if (!wallet)
-        throw new HubError("WALLET_UNAVAILABLE", "Chế độ Xu chưa sẵn sàng");
-      const players = seats.flatMap((seat, index) =>
-        isHuman(seat)
-          ? [{ playerId: seat.playerId, ip: seat.ip, seat: index }]
-          : [],
-      );
-      table.starting = true;
-      try {
-        if (economy === "xu_wager") {
-          if (!config.economy.xu_wager.stakes.includes(stake)) {
-            throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
-          }
-          const check = await wallet.checkWager(
-            players,
-            stake,
-            config.economy.xu_wager,
-          );
-          if (!check.ok) {
-            const who = seats.find(
-              (x) => isHuman(x) && x.playerId === check.playerId,
-            );
-            throw new HubError(
-              check.reason,
-              `${who && isHuman(who) ? who.name + ": " : ""}${WAGER_BLOCK_MESSAGE[check.reason]}`,
-            );
-          }
-        }
-        if (
-          economy === "xu_reward" &&
-          players.length < config.economy.xu_reward.minPlayers
-        ) {
-          throw new HubError(
-            "NOT_ENOUGH_PLAYERS",
-            "Bàn chưa đủ người để nhận thưởng Xu",
-          );
-        }
-        if (
-          players.some(({ seat }) => {
-            const player = seats[seat];
-            return isHuman(player) && !player.connected;
-          })
-        ) {
-          throw new HubError("PLAYER_AWAY", "Có người vừa mất kết nối");
-        }
-        // Xu có thể vừa bị tiêu ở nơi khác giữa lúc kiểm và lúc trừ cược: ví từ chối thì báo đúng lý do
-        ({ matchId } = await wallet
-          .openMatch({
-            tableId: table.id,
-            game: table.game,
-            venue: table.venue,
-            economy: economy as "xu_reward" | "xu_wager",
-            stake,
-            players,
-          })
-          .catch((e: unknown) => {
-            if (e instanceof WagerBlockedError)
-              throw new HubError(e.reason, e.message);
-            throw e;
-          }));
-      } finally {
-        table.starting = false;
-      }
-    }
+    const matchId = economy === "free_chips"
+      ? undefined
+      : await openXuMatch(table, seats, config, economy, stake, this.deps.wallet);
     if (this.tables.get(table.id) !== table) return;
     table.economy = economy;
     table.stake = stake;
@@ -675,6 +608,8 @@ export class MinigameHub {
     } else this.cancelActors(table);
     match.deadlineKey = deadlineKey;
     if (match.result) {
+      const finishedAt = new Date(this.deps.now());
+      const duration = (+finishedAt - match.startedAt) / SECOND_MS;
       table.status = "ended";
       for (const seat of table.seats) if (isHuman(seat)) seat.cancelHold?.();
       this.deps.played?.(
@@ -683,16 +618,16 @@ export class MinigameHub {
       if (match.id && this.deps.wallet) {
         const wallet = this.deps.wallet;
         const { id, result, forfeited } = match;
-        const duration = (this.deps.now() - match.startedAt) / SECOND_MS;
         this.retry(`tất toán ván ${id}`, () =>
-          wallet.settle(id, result, duration, forfeited, table.config.economy));
+          wallet.settle(id, result, duration, forfeited, table.config.economy, finishedAt));
       }
       // Giữ mức thưởng lúc mở bàn, áp dụng trần chung đang có hiệu lực khi trả thưởng.
       const hasBot = table.seats.some((s) => s?.kind === "bot");
       const humans = table.seats.flatMap((s, seat) => (isHuman(s) ? [{ playerId: s.playerId, seat }] : []));
       const wallet = this.deps.wallet;
       const result = match.result;
-      if (!hasBot && humans.length >= 2 && wallet?.awardTickets) {
+      if (!hasBot && humans.length >= 2 && wallet?.awardTickets &&
+          !isShortWager(table.economy, duration, table.config.economy.xu_wager)) {
         const matchKey = match.id ?? `${table.id}:${match.startedAt}`;
         this.retry(`thưởng phiếu ${matchKey}`, () => this.deps.config.get()
           .then((current) => wallet.awardTickets?.({
@@ -701,6 +636,7 @@ export class MinigameHub {
             result,
             players: humans,
             cfg: { ...table.config.economy.ticket, dailyCap: current.economy.ticket.dailyCap },
+            now: finishedAt,
           })));
       }
       table.cancelExpiry = this.deps.setTimer(

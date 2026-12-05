@@ -1,6 +1,15 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.06",
+    date: "06/12/2026",
+    items: [
+      "Câu cá bắt đầu tính giờ sau khi quăng thành công. Thử lại lượt kéo cũ không làm mất lượt quăng mới.",
+      "Khu Trò Chơi xét trần lãi Xu trước khi mở ván cược. Ván cược quá ngắn hoàn cọc, không phát Phiếu.",
+      "Thưởng ván PvP và Phiếu từ Đuổi Chuột Đồng tính vào ngày game lúc ván kết thúc.",
+    ],
+  },
+  {
     version: "2026.12.05",
     date: "05/12/2026",
     items: [

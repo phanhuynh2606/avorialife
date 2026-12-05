@@ -109,3 +109,83 @@
 - Đã đọc `apps/api/src/modules/city/mole.service.ts` và `ticket.service.ts`. Các nhánh Mole yêu cầu round thuộc về người chơi, chấm lại từ input và khóa player row trước khi cấp Phiếu. Đổi quà trừ Phiếu cùng transaction với cấp vật phẩm/danh hiệu/biểu cảm.
 
 **Giới hạn** — Tái hiện bổ sung chạy trên code Hub/domain thật bằng fixture và trên PostgreSQL tạm khi có ghi ví. Kiểm mobile ở mức CSS, chưa chạy browser/WebGPU ở 375 px, Socket.IO E2E hoặc Production. Suite ví dùng PostgreSQL trực tiếp và suite Mole mock Redis.
+## Đợt 2 (05/12)
+
+Mốc audit `234a103`. Phần còn lại có **0 P0 · 6 P1 · 2 P2**. Dòng bằng chứng lấy từ mốc audit. Kết quả sửa #1–#12 của đợt trước được giữ nguyên.
+
+### P1 — Lượt kéo cũ xóa lượt quăng mới
+
+- **Bằng chứng** `apps/api/src/modules/city/fishing.service.ts:69–93` đọc lượt đang giữ, tăng bộ đếm theo `castId`, rồi xóa key chung theo người chơi trước khi ghi cá và XP.
+- **Tái hiện** Cho một lượt kéo đọc lượt A, quăng lượt B trong lúc lượt A đang xử lý, rồi tiếp tục lượt A. Test đã mô phỏng lần đọc trả A nhưng key đã mang giá trị B.
+- **Mong đợi** Lượt A giữ biên nhận riêng, lượt B còn nguyên. Sau lỗi ghi cá, lượt A có thể thử lại trong thời hạn nếu vẫn là lượt hiện hành.
+- **Thực tế** Xóa key chung làm mất B. Khi ghi cá lỗi, lượt A cũng đã mất dù transaction rollback.
+- **Đã sửa và kiểm tra** Giữ chỗ theo `castId`, ghi kết quả trước rồi kết thúc có điều kiện đúng phiên đọc. `fishing.spec.ts` xác nhận B không bị xóa và thử lại A vẫn trả cùng kết quả.
+
+### P1 — Giờ chờ câu cá bị chạy trước khi trừ mồi xong
+
+- **Bằng chứng** `apps/api/src/modules/city/fishing.service.ts:50–66` lấy mốc lúc nhận request, còn `apps/web/src/components/FishingPanel.tsx:35–42` bắt đầu đếm toàn bộ thời gian chờ khi nhận response.
+- **Tái hiện** Để transaction quăng câu chậm 10 giây rồi bấm kéo theo tiếng phao trong UI.
+- **Mong đợi** Thời điểm cá cắn bắt đầu tính từ khi quăng thành công và response cho biết thời gian thực còn lại.
+- **Thực tế** Client đợi thêm một khoảng đã trôi qua trên server, nên có thể bị xử kéo trễ dù bấm đúng tín hiệu.
+- **Đã sửa và kiểm tra** Tạo mốc sau khi trừ mồi và Thể lực. `fishing.spec.ts` mô phỏng transaction chậm và kiểm thời điểm lưu khớp với thời gian trả về.
+
+### P1 — Hai ván thưởng Xu khác nhau chốt cùng lúc vượt trần
+
+- **Bằng chứng** `apps/realtime/src/minigame/wallet-store.ts:174–244` chốt theo khóa ván. Hai transaction khác `matchId` vẫn có thể đọc cùng tổng `rewardXu` của một người trước khi ghi.
+- **Tái hiện** Chốt đồng thời nhiều ván thưởng có cùng người thắng khi chỉ còn chỗ cho một khoản thưởng. PostgreSQL local tái hiện 150 Xu với trần test 30 Xu.
+- **Mong đợi** Tổng thưởng của người đó thuộc cùng ngày không vượt config.
+- **Thực tế** Mỗi ván thấy phần trần còn lại giống nhau và có thể cộng đủ khoản thắng.
+- **Đã sửa và kiểm tra** Khóa theo người chơi theo thứ tự ID trước khi đọc và ghi khoản thưởng. `minigame-wallet.db.spec.ts` kiểm tổng của năm ván quyết toán song song.
+
+### P1 — Bàn cược chỉ chặn khi đã chạm trần lãi
+
+- **Bằng chứng** `apps/realtime/src/minigame/wallet-store.ts:108–145` lọc lãi theo ngày mở ván và chỉ từ chối khi lãi đã đạt trần. Bước mở ván không kiểm lại trần hoặc số ván của cặp trong transaction trừ cọc.
+- **Tái hiện** Còn ít hơn mức lãi có thể thắng của bàn sắp mở. Ví dụ test dùng cược 100 Xu, lãi tối đa 90 Xu, trần còn 89 Xu. Hai mở ván đồng thời cũng có thể vượt qua cùng lần kiểm ban đầu.
+- **Mong đợi** Mức cược chỉ được chấp nhận nếu kết quả có lãi cao nhất vẫn dưới hoặc bằng trần. Chia pot giữ đúng luật. Ván mở trước và kết thúc sau nửa đêm tính lãi vào ngày kết thúc.
+- **Thực tế** Server có thể nhận cọc rồi trả lãi vượt trần. Một khoản lãi qua ngày có thể bị bỏ sót khi vào bàn tiếp theo.
+- **Đã sửa và kiểm tra** Đọc lãi theo ngày chốt, dùng công thức chia pot hiện có để kiểm mức thắng trước khi mở. Kiểm lại trần, giới hạn cặp và ván đang chơi dưới khóa người chơi khi trừ cọc. `minigame-wallet.db.spec.ts` kiểm gác mức cược và hai lượt mở đồng thời. Đã cập nhật mô tả cược tại [Notion 27](https://app.notion.com/p/415c49753825815fba9cd72f8c7b6845).
+
+### P1 — Ván cược quá ngắn vẫn có thể trả lãi hoặc Phiếu
+
+- **Bằng chứng** `apps/realtime/src/minigame/wallet-store.ts:179–192` chỉ gắn cờ ván ngắn nếu `forfeited`. `apps/realtime/src/minigame/hub.ts:695–706` phát Phiếu PvP theo kết quả mà không xét thời lượng ván cược.
+- **Tái hiện** Hoàn tất một ván cược hợp lệ theo plugin nhưng ngắn hơn `minMatchSec`. Kiểm ví và kết quả phát Phiếu.
+- **Mong đợi** Ván cược ngắn được hoàn cọc. Luật chia pot và thưởng Phiếu chỉ chạy cho ván cược đủ thời lượng.
+- **Thực tế** Ván kết thúc bằng nước đi thường có thể chuyển Xu dù quá ngắn. Cả ván bị gắn cờ cũng có thể phát Phiếu.
+- **Đã sửa và kiểm tra** Dùng cùng điều kiện thời lượng cho quyết toán Xu và phát Phiếu. `minigame-wallet.db.spec.ts` kiểm hoàn cọc, `minigame-hub.spec.ts` kiểm ván ngắn không phát Phiếu.
+
+### P1 — Phiếu có thể tính sang ngày sau khi gửi hoặc thử lại sát 00:00
+
+- **Bằng chứng** `apps/api/src/modules/city/mole.service.ts:134–154` dùng đồng hồ lúc quyết toán cho trần Phiếu. `apps/realtime/src/minigame/hub.ts:683–706` thử lại PvP mà không truyền mốc kết thúc và `wallet-store.ts:276–301` ghi ledger bằng thời điểm mặc định.
+- **Tái hiện** Hoàn thành trước 00:00 giờ Việt Nam, nộp Đuổi Chuột Đồng trong thời gian bù hoặc để settlement của PvP chạy sau 00:00.
+- **Mong đợi** Xét trần và ghi Phiếu vào cùng ngày ván kết thúc. Thử lại cùng ván không phát thêm Phiếu.
+- **Thực tế** Phiếu có thể ăn vào trần của ngày mới. Thời điểm đọc trần và ghi sổ cũng có thể lệch ngày.
+- **Đã sửa và kiểm tra** Dùng mốc kết thúc một lần cho trần và timestamp ledger. `mole.spec.ts` kiểm ngày và timestamp ledger. `minigame-hub.spec.ts` kiểm thời điểm truyền sang PvP dù bất đồng bộ qua ngày mới.
+
+### P2 — Mất lượt quăng khi Redis gặp sự cố sau commit
+
+- **Bằng chứng** `apps/api/src/modules/city/fishing.service.ts:55–65` ghi chi phí vào PostgreSQL trước khi ghi lượt vào Redis.
+- **Tái hiện** Cho transaction quăng câu commit rồi làm lỗi đúng lần Redis ghi lượt.
+- **Mong đợi** Cùng request có thể khôi phục lượt đã trả chi phí, hoặc chi phí được khôi phục một lần có biên nhận.
+- **Thực tế** Ca lỗi hạ tầng này làm mất mồi và Thể lực của một lượt. Khi Redis phục hồi, các lượt quăng sau vẫn hoạt động. Xử lý đầy đủ cần chỗ giữ biên nhận bền qua hai hệ lưu trữ.
+
+### P2 — Quầy Đổi Quà có thể báo lỗi khi nhắc lại lượt đã hoàn tất
+
+- **Bằng chứng** `apps/api/src/modules/city/ticket.service.ts:90–145` đọc cache idempotency và ghi ledger. `apps/api/src/common/idempotency.ts:21–52` không giữ biên nhận sau khi TTL hết.
+- **Tái hiện** Đổi đồ trang trí thành công nhưng mất response. Gửi lại với cùng key sau khi biên nhận Redis hết hạn.
+- **Mong đợi** Trả biên nhận cũ và số Phiếu hiện hành.
+- **Thực tế** Unique ledger vẫn giữ số dư và vật phẩm đúng một lần, nhưng API không trả lại biên nhận của lượt đổi. Người chơi phải mở lại quầy hoặc túi để đối chiếu.
+
+### Đã kiểm, ổn — Đợt 2
+
+- Bait và quầy đổi quà kiểm vị trí, mức tiêu do server tính, và ghi tiền cùng vật phẩm trong transaction. Quà Phố Sạch yêu cầu có đóng góp và mốc điểm đã đạt. `claimedAt` chặn nhận lặp trong cùng tuần.
+- Đuổi Chuột Đồng kiểm chủ lượt, hạn nộp và tự tính điểm từ thao tác. Ca làm, PvP và đập chuột dùng cùng khóa người chơi cho trần Phiếu. Chuyên Cần và Phố Sạch đi qua các luồng thưởng riêng theo quy tắc hiện hành.
+
+Lượt mục tiêu đạt **77 test trong 10 file**, gồm kiểm chứng HTX, hôn nhân và ví minigame trên PostgreSQL 17 và Redis local. Cơ sở dữ liệu test đã áp dụng 63 migration có sẵn. Các lệnh chạy từ gốc repo với `RUN_DB_TESTS=1` và kết nối local.
+
+```sh
+npx vitest run --maxWorkers=1 apps/api/test/fishing.spec.ts apps/api/test/mole.spec.ts apps/api/test/city.spec.ts apps/api/test/guild.db.spec.ts apps/api/test/marriage.db.spec.ts apps/realtime/test/minigame-wallet.db.spec.ts apps/realtime/test/minigame-hub.spec.ts packages/game-config/test/fishing.spec.ts packages/domain/test/guild.test.ts packages/domain/test/marriage.spec.ts
+```
+
+Lượt rộng `npx vitest run --maxWorkers=2 apps/realtime/test packages/game-config/test apps/web/test` đạt **408 test trong 57 file**, bật thêm `RUN_OPS_DB_TESTS=1` để dùng Redis local trong test vận hành.
+
+Typecheck, lint và build đạt ở API, realtime và web. Lint hiện trả mã 0. Build web có cảnh báo `metadataBase` và `localStorage` của Node. Hai báo cáo dựa trên code và kiểm tra local, chưa có lượt E2E trình duyệt hoặc Production.

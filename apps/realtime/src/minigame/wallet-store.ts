@@ -3,7 +3,6 @@ import {
   applyLedger,
   earnedTicketsToday,
   InsufficientBalanceError,
-  LedgerReplayError,
   type PrismaClient,
 } from "@avoria/database";
 import { rewardFor, ticketRewardFor, wagerPayout, type GameResult } from "@avoria/domain";
@@ -11,15 +10,16 @@ import { DAY_MS, getGameDayStart, type MinigameConfig } from "@avoria/game-confi
 
 type EconomyCfg = MinigameConfig["economy"];
 export type XuEconomy = "xu_reward" | "xu_wager";
-export type WagerBlock = "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP";
+export type WagerBlock = "LEVEL" | "BALANCE" | "DAILY_CAP" | "PAIR_LIMIT" | "SAME_IP" | "ACTIVE_WAGER";
 export type WagerCheck = { ok: true } | { ok: false; playerId: string; reason: WagerBlock };
 
 export const WAGER_BLOCK_MESSAGE: Record<WagerBlock, string> = {
   LEVEL: "Chưa đủ cấp để vào bàn cược Xu",
   BALANCE: "Không đủ Xu để đặt mức cược này",
-  DAILY_CAP: "Hôm nay đã thắng đủ trần Xu, hãy chơi bàn vui nhé",
+  DAILY_CAP: "Mức cược có thể vượt trần lãi Xu hôm nay. Hãy chọn mức cược thấp hơn hoặc chơi bàn vui.",
   PAIR_LIMIT: "Hai người đã đấu đủ số ván Xu hôm nay",
   SAME_IP: "Hai tài khoản cùng mạng không được ngồi chung bàn Xu",
+  ACTIVE_WAGER: "Cần chốt ván cược Xu trước khi mở ván tiếp theo",
 };
 
 export class WagerBlockedError extends Error {
@@ -49,6 +49,7 @@ export interface MinigameWalletStore {
     economy: XuEconomy;
     stake: number;
     players: MatchSeat[];
+    wagerRules?: EconomyCfg["xu_wager"];
   }): Promise<{ matchId: string }>;
   /** Quyết toán đúng 1 lần dù gọi lại/gọi song song; trả Xu thay đổi ròng theo playerId. */
   settle(
@@ -80,55 +81,84 @@ const ledgerKey = (matchId: string, playerId: string, kind: string) =>
 const gold = (n: number) => [{ currency: "GOLD" as const, delta: BigInt(n) }];
 const ref = (matchId: string) => ({ type: "minigame_match", id: matchId });
 
+export function isShortWager(economy: string, durationSec: number, rules: EconomyCfg["xu_wager"]) {
+  return economy === "xu_wager" && durationSec < rules.minMatchSec;
+}
+
+async function checkWager(
+  db: Pick<PrismaClient, "player" | "minigameMatchPlayer" | "$queryRaw">,
+  players: Parameters<MinigameWalletStore["checkWager"]>[0],
+  stake: number,
+  cfg: EconomyCfg["xu_wager"],
+  now: Date,
+): Promise<WagerCheck> {
+  // Máy dev chỉ có 1 IP nên cho tắt để test 2 tài khoản; production luôn chặn
+  const devSameIp = process.env.NODE_ENV !== "production" && process.env.MINIGAME_DEV_ALLOW_SAME_IP === "1";
+  if (cfg.blockSameIp && !devSameIp) {
+    const seen = new Set<string>();
+    for (const p of players) {
+      if (seen.has(p.ip)) return { ok: false, playerId: p.playerId, reason: "SAME_IP" };
+      seen.add(p.ip);
+    }
+  }
+  const ids = players.map((p) => p.playerId);
+  const rows = await db.player.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, level: true, wallet: { select: { gold: true } } },
+  });
+  for (const id of ids) {
+    const row = rows.find((r) => r.id === id);
+    if (!row || row.level < cfg.minLevel) return { ok: false, playerId: id, reason: "LEVEL" };
+    if ((row.wallet?.gold ?? 0n) < BigInt(stake))
+      return { ok: false, playerId: id, reason: "BALANCE" };
+  }
+  const day = getGameDayStart(now);
+  const nextDay = new Date(day.getTime() + DAY_MS);
+  const won = await db.minigameMatchPlayer.groupBy({
+    by: ["playerId"],
+    where: { playerId: { in: ids }, match: { economy: "xu_wager", endedAt: { gte: day, lt: nextDay } } },
+    _sum: { netXu: true },
+  });
+  // Giữ nguyên chia pot: chỉ mở mức cược có thể trả đủ cho người thắng.
+  const maxWin = wagerPayout(stake, ids.length, { winners: [0], draw: false }, cfg.rakePercent).net[0] ?? 0;
+  const capped = ids.find((id) => maxWin + Math.max(0, won.find((w) => w.playerId === id)?._sum.netXu ?? 0) > cfg.dailyNetWinCap);
+  if (capped) return { ok: false, playerId: capped, reason: "DAILY_CAP" };
+  // Đếm số ván Xu hôm nay của từng cặp: chặn nick phụ ngồi lì 1 bàn thua cho nick chính
+  const pairs = await db.$queryRaw<{ pb: string; n: bigint }[]>`
+    SELECT b.player_id AS pb, COUNT(*) AS n
+    FROM minigame_match_players a
+    JOIN minigame_match_players b ON a.match_id = b.match_id AND a.player_id < b.player_id
+    JOIN minigame_matches m ON m.id = a.match_id
+    WHERE a.player_id = ANY(${ids}::text[]) AND b.player_id = ANY(${ids}::text[])
+        AND a.started_at >= ${day} AND a.started_at < ${nextDay}
+        AND m.economy = 'xu_wager' AND m.status <> 'REFUNDED'
+    GROUP BY a.player_id, b.player_id`;
+  const full = pairs.find((p) => Number(p.n) >= cfg.maxPairMatchesPerDay);
+  if (full) return { ok: false, playerId: full.pb, reason: "PAIR_LIMIT" };
+  return { ok: true };
+}
+
 export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStore {
   return {
-    async checkWager(players, stake, cfg, now = new Date()) {
-      // Máy dev chỉ có 1 IP nên cho tắt để test 2 tài khoản; production luôn chặn
-      const devSameIp = process.env.NODE_ENV !== "production" && process.env.MINIGAME_DEV_ALLOW_SAME_IP === "1";
-      if (cfg.blockSameIp && !devSameIp) {
-        const seen = new Set<string>();
-        for (const p of players) {
-          if (seen.has(p.ip)) return { ok: false, playerId: p.playerId, reason: "SAME_IP" };
-          seen.add(p.ip);
-        }
-      }
-      const ids = players.map((p) => p.playerId);
-      const rows = await db.player.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, level: true, wallet: { select: { gold: true } } },
-      });
-      for (const id of ids) {
-        const row = rows.find((r) => r.id === id);
-        if (!row || row.level < cfg.minLevel) return { ok: false, playerId: id, reason: "LEVEL" };
-        if ((row.wallet?.gold ?? 0n) < BigInt(stake))
-          return { ok: false, playerId: id, reason: "BALANCE" };
-      }
-      const day = getGameDayStart(now);
-      const won = await db.minigameMatchPlayer.groupBy({
-        by: ["playerId"],
-        where: { playerId: { in: ids }, startedAt: { gte: day }, match: { economy: "xu_wager" } },
-        _sum: { netXu: true },
-      });
-      const capped = won.find((w) => (w._sum.netXu ?? 0) >= cfg.dailyNetWinCap);
-      if (capped) return { ok: false, playerId: capped.playerId, reason: "DAILY_CAP" };
-      // Đếm số ván Xu hôm nay của từng cặp: chặn nick phụ ngồi lì 1 bàn thua cho nick chính
-      const pairs = await db.$queryRaw<{ pb: string; n: bigint }[]>`
-        SELECT b.player_id AS pb, COUNT(*) AS n
-        FROM minigame_match_players a
-        JOIN minigame_match_players b ON a.match_id = b.match_id AND a.player_id < b.player_id
-        JOIN minigame_matches m ON m.id = a.match_id
-        WHERE a.player_id = ANY(${ids}::text[]) AND b.player_id = ANY(${ids}::text[])
-          AND a.started_at >= ${day} AND m.economy = 'xu_wager' AND m.status <> 'REFUNDED'
-        GROUP BY a.player_id, b.player_id`;
-      const full = pairs.find((p) => Number(p.n) >= cfg.maxPairMatchesPerDay);
-      if (full) return { ok: false, playerId: full.pb, reason: "PAIR_LIMIT" };
-      return { ok: true };
-    },
+    checkWager: (players, stake, cfg, now = new Date()) => checkWager(db, players, stake, cfg, now),
 
-    async openMatch({ tableId, game, venue, economy, stake, players }) {
-      const startedAt = new Date();
+    async openMatch({ tableId, game, venue, economy, stake, players, wagerRules }) {
       try {
         return await db.$transaction(async (tx) => {
+          if (economy === "xu_wager") {
+            if (!wagerRules) throw new Error("Thiếu cấu hình bàn cược Xu");
+            const ids = players.map((p) => p.playerId).sort();
+            for (const id of ids)
+              await tx.$queryRaw`SELECT id FROM players WHERE id = ${id} FOR UPDATE`;
+            const active = await tx.minigameMatchPlayer.findFirst({
+              where: { playerId: { in: ids }, match: { economy, status: "PLAYING" } },
+              select: { playerId: true },
+            });
+            if (active) throw new WagerBlockedError(active.playerId, "ACTIVE_WAGER");
+            const check = await checkWager(tx, players, stake, wagerRules, new Date());
+            if (!check.ok) throw new WagerBlockedError(check.playerId, check.reason);
+          }
+          const startedAt = new Date();
           const match = await tx.minigameMatch.create({
             data: {
               tableId,
@@ -171,14 +201,13 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
       }
     },
 
-    async settle(matchId, result, durationSec, forfeited, cfg, now = new Date()) {
+    async settle(matchId, result, durationSec, _forfeited, cfg, now = new Date()) {
       return db.$transaction(async (tx) => {
         const match = await tx.minigameMatch.findUniqueOrThrow({
           where: { id: matchId },
           include: { players: true },
         });
-        const flagged =
-          match.economy === "xu_wager" && forfeited && durationSec < cfg.xu_wager.minMatchSec;
+        const flagged = isShortWager(match.economy, durationSec, cfg.xu_wager);
         // Chốt trạng thái có điều kiện: lần gọi thứ 2 (retry/song song) không qua được và chỉ đọc lại kết quả
         const claimed = await tx.minigameMatch.updateMany({
           where: { id: matchId, status: "PLAYING" },
@@ -213,6 +242,9 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
             deltas[p.playerId] = delta;
           }
         } else {
+          // Hai ván của cùng người phải đọc trần Xu nối tiếp nhau, kể cả khi retry đồng thời.
+          for (const id of match.players.map((p) => p.playerId).sort())
+            await tx.$queryRaw`SELECT id FROM players WHERE id = ${id} FOR UPDATE`;
           const day = getGameDayStart(now);
           const nextDay = new Date(day.getTime() + DAY_MS);
           for (const p of match.players) {
@@ -233,6 +265,7 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
                 "MINIGAME_REWARD",
                 ref(matchId),
                 ledgerKey(matchId, p.playerId, "reward"),
+                now,
               );
             await tx.minigameMatchPlayer.update({
               where: { matchId_playerId: { matchId, playerId: p.playerId } },
@@ -279,23 +312,25 @@ export function createPrismaMinigameWallet(db: PrismaClient): MinigameWalletStor
       for (const p of players) {
         const awarded = await db.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM players WHERE id = ${p.playerId} FOR UPDATE`;
+          const idempotencyKey = `minigame-ticket:${matchKey}:${p.playerId}`;
+          const paid = await tx.ledgerTransaction.findUnique({
+            where: { playerId_idempotencyKey: { playerId: p.playerId, idempotencyKey } },
+            select: { id: true },
+          });
+          if (paid) return 0;
           const earned = await earnedTicketsToday(tx, p.playerId, dayStart);
           const amount = ticketRewardFor(cfg, game, result, p.seat, earned);
           if (amount <= 0) return 0;
-          try {
-            await applyLedger(
-              tx,
-              p.playerId,
-              [{ currency: "TICKET", delta: BigInt(amount) }],
-              "TICKET_REWARD",
-              { type: "minigame_ticket", id: matchKey },
-              `minigame-ticket:${matchKey}:${p.playerId}`,
-            );
-            return amount;
-          } catch (e) {
-            if (e instanceof LedgerReplayError) return 0;
-            throw e;
-          }
+          await applyLedger(
+            tx,
+            p.playerId,
+            [{ currency: "TICKET", delta: BigInt(amount) }],
+            "TICKET_REWARD",
+            { type: "minigame_ticket", id: matchKey },
+            idempotencyKey,
+            now,
+          );
+          return amount;
         });
         out[p.playerId] = awarded;
       }

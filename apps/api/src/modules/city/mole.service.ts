@@ -131,10 +131,11 @@ export class MoleService {
               score: result.score,
               tickets: Number(previous.entries[0]?.amount ?? 0n),
             };
+          const completedAt = new Date(round.endsAt);
           const earned = await earnedTicketsToday(
             tx,
             playerId,
-            getGameDayStart(new Date()),
+            getGameDayStart(completedAt),
           );
           const tickets = Math.max(
             0,
@@ -148,6 +149,7 @@ export class MoleService {
               "TICKET_REWARD",
               { type: "minigame_mole", id: roundId },
               ledgerKey,
+              completedAt,
             );
           }
           return { score: result.score, tickets };
