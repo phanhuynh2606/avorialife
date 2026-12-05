@@ -634,6 +634,56 @@ export const FIELD_LABELS: Record<string, string> = {
   convertCapXu: "Giới hạn Xu quy đổi tối đa",
 };
 
+export interface FieldSection {
+  label: string;
+  desc?: string;
+  keys: string[];
+}
+
+// Chia trường cấp gốc thành khối theo việc Admin hay sửa; key không thuộc khối nào rơi vào "Khác"
+export const FIELD_SECTIONS: Partial<Record<ConfigDomain, FieldSection[]>> = {
+  quest: [
+    {
+      label: "① Thưởng nhiệm vụ ngày",
+      desc: "Áp dụng từ 00:00 hôm sau. Xu mỗi nhiệm vụ = gốc + mỗi cấp × cấp người chơi.",
+      keys: ["dailyPerDay", "dailyQuestBaseXu", "dailyQuestPerLevelXu", "dailyBonusBaseXu", "dailyBonusPerLevelXu", "dailyRerollsPerDay"],
+    },
+    { label: "② Kho nhiệm vụ ngày", desc: "Áp dụng từ 00:00 hôm sau.", keys: ["dailyPool"] },
+    { label: "③ Nhiệm vụ tân thủ & mở đất", desc: "Áp dụng ngay khi Publish.", keys: ["tutorial", "plotMilestoneXuPerPlot"] },
+    { label: "④ Cốt truyện", desc: "Áp dụng ngay khi Publish. Cấp yêu cầu không được giảm theo chuỗi.", keys: ["story"] },
+    { label: "⑤ Nhiệm vụ tuần & Chuyên Cần", desc: "Áp dụng từ 00:00 hôm sau.", keys: ["weeklyPerWeek", "weeklyPool", "weeklyRewards"] },
+  ],
+  shipper: [
+    { label: "① Mở nghề, phí đăng ký & hạng bằng", keys: ["unlockLevel", "advancedUnlockLevel", "registrationFeeXu", "rankUpFeeXu", "vipReputation"] },
+    { label: "② Tiền công, cước & thưởng", keys: ["fareTiers", "tipPct", "tipBefore", "bikeOrders", "normal", "vip", "firstTrip", "rules"] },
+    { label: "③ Giới hạn đơn & thời gian", keys: ["boardRefreshSeconds", "cancelCooldownSeconds", "timeMultiplier", "goodsQuantity", "routeMeters", "maintenanceNoPenalty"] },
+  ],
+  cooking: [
+    { label: "① Mở khoá & số lò", keys: ["unlockLevel", "stovesByHouseTier"] },
+    { label: "② Danh sách món", keys: ["recipes"] },
+  ],
+};
+
+// Chú thích đơn vị/cách tính hiện dưới nhãn ô nhập
+export const FIELD_HINTS: Record<string, string> = {
+  dailyPerDay: "Số nhiệm vụ, không vượt số nhiệm vụ trong kho",
+  dailyQuestBaseXu: "Xu",
+  dailyQuestPerLevelXu: "Xu × cấp người chơi",
+  dailyBonusBaseXu: "Xu, nhận khi xong đủ nhiệm vụ trong ngày",
+  dailyBonusPerLevelXu: "Xu × cấp người chơi",
+  dailyRerollsPerDay: "Lượt / ngày",
+  plotMilestoneXuPerPlot: "Xu × số ô đất đã mở",
+  weeklyPerWeek: "Số nhiệm vụ / tuần",
+  registrationFeeXu: "Xu, trả một lần ở Văn phòng Phường",
+  vipReputation: "Điểm uy tín",
+  tipPct: "0–1, ví dụ 0.2 = boa 20% cước",
+  tipBefore: "0–1, ví dụ 0.5 = giao xong trước nửa thời hạn mới được boa",
+  boardRefreshSeconds: "Giây",
+  cancelCooldownSeconds: "Giây",
+  timeMultiplier: "Hạn giao = thời gian chạy bằng xe chậm nhất của hạng × hệ số",
+  goodsQuantity: "Số món hàng mỗi đơn, tính vào giá trị hàng",
+};
+
 export interface EnumOption {
   value: string;
   label: string;

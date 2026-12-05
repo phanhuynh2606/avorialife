@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   ENUM_OPTIONS,
+  FIELD_HINTS,
+  FIELD_SECTIONS,
   formatFieldLabel,
   formatHumanValue,
 } from "../../constants/config-meta";
@@ -587,6 +589,7 @@ function ObjectNode({
   depth = 0,
   schema,
   base = NO_BASE,
+  only,
 }: {
   data: Record<string, unknown>;
   editable: boolean;
@@ -594,6 +597,8 @@ function ObjectNode({
   depth?: number;
   schema?: Schema;
   base?: unknown;
+  /** Chỉ hiện các key này (một khối của trang); onChange vẫn trả đủ object */
+  only?: (key: string) => boolean;
 }) {
   // Trường lá có trong schema nhưng chưa có trong dữ liệu vẫn hiện ô nhập (trống = mặc định)
   const missing = editable
@@ -604,7 +609,7 @@ function ObjectNode({
   const entries = [
     ...Object.entries(data),
     ...missing.map((k) => [k, undefined] as [string, unknown]),
-  ];
+  ].filter(([k]) => !only || only(k));
   const primitiveEntries = entries.filter(
     ([, val]) =>
       isPrimitive(val) ||
@@ -626,6 +631,11 @@ function ObjectNode({
               <Label className="block text-xs text-muted-foreground leading-snug">
                 {formatFieldLabel(key)}
               </Label>
+              {FIELD_HINTS[key] && (
+                <p className="text-[11px] text-muted-foreground/80 leading-snug">
+                  {FIELD_HINTS[key]}
+                </p>
+              )}
               <Changed
                 base={baseAt(base, key)}
                 value={val}
@@ -792,14 +802,41 @@ export function StructuredConfig({
     );
   }
 
-  const content = (
+  const node = (only?: (key: string) => boolean) => (
     <ObjectNode
       data={data}
       editable={editable}
       schema={domain ? schemaOf(domain) : undefined}
       base={editable ? base : NO_BASE}
+      only={only}
       onChange={(next) => onChange?.(next)}
     />
+  );
+  const sections = domain
+    ? FIELD_SECTIONS[domain as keyof typeof FIELD_SECTIONS]
+    : undefined;
+  const grouped = new Set(sections?.flatMap((s) => s.keys));
+  const allKeys = new Set([...Object.keys(data), ...objectKeys(domain ? schemaOf(domain) : undefined)]);
+  const rest = [...allKeys].filter((k) => !grouped.has(k));
+  const content = !sections ? (
+    node()
+  ) : (
+    <div className="space-y-6">
+      {[
+        ...sections,
+        ...(rest.length ? [{ label: "Khác", desc: undefined, keys: rest }] : []),
+      ].map((s) => (
+        <section key={s.label} className="space-y-3">
+          <div className="border-b border-border pb-1.5">
+            <h3 className="text-sm font-semibold text-foreground">{s.label}</h3>
+            {s.desc && (
+              <p className="text-xs text-muted-foreground">{s.desc}</p>
+            )}
+          </div>
+          {node((k) => s.keys.includes(k))}
+        </section>
+      ))}
+    </div>
   );
 
   if (!title) return content;
