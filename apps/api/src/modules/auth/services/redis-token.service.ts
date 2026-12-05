@@ -128,6 +128,25 @@ export class RedisTokenService implements OnModuleDestroy {
     return n;
   }
 
+  /** Thời gian phản hồi PING (ms) cho trang giám sát Admin. */
+  public async ping(): Promise<number> {
+    await this.ensureConnection();
+    const start = performance.now();
+    await this.redis.ping();
+    return Math.round(performance.now() - start);
+  }
+
+  /** Đọc mọi giá trị khớp mẫu bằng SCAN (không chặn Redis như KEYS). */
+  public async scanValues(pattern: string): Promise<string[]> {
+    await this.ensureConnection();
+    const keys: string[] = [];
+    for await (const batch of this.redis.scanStream({ match: pattern, count: 500 }))
+      keys.push(...(batch as string[]));
+    if (!keys.length) return [];
+    const values = await this.redis.mget(keys);
+    return values.filter((v): v is string => v !== null);
+  }
+
   public async del(key: string): Promise<void> {
     await this.ensureConnection();
     await this.redis.del(key);

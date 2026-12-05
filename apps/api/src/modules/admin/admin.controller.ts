@@ -62,6 +62,18 @@ export class AdminAuthController {
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
+  @Get("rbac")
+  @AdminAction("config.read")
+  public async rbac() {
+    return this.admin.rbac();
+  }
+
+  @Get("live")
+  @AdminAction("config.read")
+  public async live() {
+    return this.admin.live();
+  }
+
   @Get("players")
   @AdminAction("players.read")
   public async players(@Query("q") q = "") {
@@ -172,6 +184,12 @@ export class AdminController {
       body.totp,
       body.reason,
     );
+  }
+
+  @Get("giftcodes/redemptions")
+  @AdminAction("giftcodes.manage")
+  public async giftcodeRedemptions() {
+    return this.admin.recentRedemptions();
   }
 
   @Get("giftcodes")

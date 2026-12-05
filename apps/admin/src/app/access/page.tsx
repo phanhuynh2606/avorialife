@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import {
@@ -8,11 +8,8 @@ import {
   formatPathLabel,
 } from "../../constants/config-meta";
 import { useAdminStore } from "../../lib/admin-store";
-import {
-  INITIAL_ROLES_INFO,
-  INITIAL_ROLE_MATRIX,
-  type AuditLogEntry,
-} from "../../lib/admin-mock-data";
+import type { AuditLogEntry } from "../../lib/admin-mock-data";
+import { adminApi } from "../../lib/admin-api";
 import {
   Button,
   Card,
@@ -37,8 +34,37 @@ import {
 import { cn } from "../../lib/utils";
 
 // Danh sách vai trò và ma trận quyền chưa có API; giữ dữ liệu mẫu.
+const ROLES = [
+  { id: "OWNER", name: "Owner", desc: "Toàn quyền, điều chỉnh ví và publish cấu hình." },
+  { id: "OPERATOR", name: "Operator", desc: "Vận hành: kiểm duyệt, giftcode, sự kiện, thông báo." },
+  { id: "SUPPORT", name: "Support", desc: "Tra cứu người chơi, báo cáo và cấu hình (chỉ xem)." },
+];
+const ACTION_LABEL: Record<string, string> = {
+  "players.read": "Xem người chơi",
+  "players.adjust": "Điều chỉnh ví",
+  "players.moderate": "Mute / ban người chơi",
+  "players.reset_password": "Đặt lại mật khẩu",
+  "reports.read": "Xem báo cáo chat",
+  "reports.resolve": "Xử lý báo cáo",
+  "chat.banned_words": "Quản lý từ cấm",
+  "config.read": "Xem cấu hình",
+  "config.publish": "Publish cấu hình",
+  "giftcodes.manage": "Quản lý giftcode",
+  "audit.read": "Xem audit log",
+  "analytics.read": "Xem phân tích",
+  "ops.manage": "Sự kiện, bảo trì, thông báo",
+  "ops.broadcast": "Gửi thư kèm quà",
+};
+
 export default function AccessAndAuditPage() {
   const { auditLogs, user } = useAdminStore();
+  const [rbac, setRbac] = useState<{
+    permissions: Record<string, string[]>;
+    members: Record<string, number>;
+  } | null>(null);
+  useEffect(() => {
+    adminApi<NonNullable<typeof rbac>>("rbac").then(setRbac).catch(() => setRbac(null));
+  }, []);
   const [selectedLogId, setSelectedLogId] = useState<string>(
     auditLogs[0]?.id || "",
   );
@@ -73,89 +99,55 @@ export default function AccessAndAuditPage() {
           description="Phân quyền theo vai trò và hành động (ADR-027). Lưu vết kiểm toán bất biến (ai, lúc nào, cũ/mới, lý do)."
         />
 
-        {/* Role Cards Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          {INITIAL_ROLES_INFO.map((r) => (
-            <Card
-              key={r.name}
-              className="transition-colors hover:border-primary/35"
-            >
+        {/* Vai trò + ma trận đọc từ ADMIN_PERMISSIONS của server, không gõ cứng ở client */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {ROLES.map((r) => (
+            <Card key={r.id}>
               <CardContent className="p-4 flex flex-col justify-between h-full gap-3">
                 <div>
-                  <div className="text-sm font-bold text-foreground">
-                    {r.name}
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {r.desc}
-                  </p>
+                  <div className="text-sm font-bold text-foreground">{r.name}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{r.desc}</p>
                 </div>
                 <div className="text-xs font-semibold text-primary">
-                  {r.members}
+                  {rbac ? `${rbac.members[r.id] ?? 0} tài khoản đang bật` : "…"}
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {/* Role Permissions Matrix */}
         <Card className="overflow-hidden">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border py-4">
+          <CardHeader className="border-b border-border py-4">
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-primary" />
-              Ma trận phân quyền (RBAC Matrix)
+              Ma trận phân quyền theo hành động
             </CardTitle>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
-                Toàn quyền
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-sky-500" />
-                Sửa / xử lý
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-muted-foreground/50" />
-                Chỉ xem
-              </span>
-            </div>
           </CardHeader>
-
-          <Table className="min-w-[820px] text-[13px]">
+          <Table className="text-[13px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Phân hệ / Module</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead>Content Admin</TableHead>
-                <TableHead>Support</TableHead>
-                <TableHead>Moderator</TableHead>
-                <TableHead>Dev / Ops</TableHead>
+                <TableHead>Hành động</TableHead>
+                {ROLES.map((r) => (
+                  <TableHead key={r.id}>{r.name}</TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {INITIAL_ROLE_MATRIX.map((m) => (
-                <TableRow key={m.module}>
-                  <TableCell className="font-semibold text-foreground">
-                    {m.module}
+              {Object.entries(rbac?.permissions ?? {}).map(([action, roles]) => (
+                <TableRow key={action}>
+                  <TableCell>
+                    <div className="font-semibold text-foreground">{ACTION_LABEL[action] ?? action}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{action}</div>
                   </TableCell>
-                  {m.cells.map((c, idx) => (
-                    <TableCell key={idx}>
-                      <span
-                        className={cn(
-                          "inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold",
-                          c.type === "full" &&
-                            "border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-                          c.type === "edit" &&
-                            "border-sky-500/25 bg-sky-500/12 text-sky-700 dark:text-sky-400",
-                          c.type === "view" &&
-                            "border-border bg-muted/60 text-muted-foreground",
-                          c.type !== "full" &&
-                            c.type !== "edit" &&
-                            c.type !== "view" &&
-                            "border-transparent bg-transparent text-muted-foreground/40",
-                        )}
-                      >
-                        {c.text}
-                      </span>
+                  {ROLES.map((r) => (
+                    <TableCell key={r.id}>
+                      {roles.includes(r.id) ? (
+                        <span className="inline-flex rounded-md border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          Được phép
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground/40">—</span>
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>

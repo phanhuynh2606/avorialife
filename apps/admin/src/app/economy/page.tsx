@@ -47,7 +47,7 @@ export default function EconomyPage() {
   const [typeFilter, setTypeFilter] = useState("All");
 
   // Form state for ADMIN_ADJUST
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string>("P-10231");
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string>("");
   const [adjustCurrency, setAdjustCurrency] = useState<"Xu" | "Ruby">("Xu");
   const [adjustDirection, setAdjustDirection] = useState<"+" | "-">("+");
   const [adjustAmount, setAdjustAmount] = useState<number>(500);

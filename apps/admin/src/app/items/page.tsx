@@ -1,298 +1,205 @@
 "use client";
 
-import React, { useState } from "react";
-import { Edit3, Save, ShoppingBag } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+import { Edit3, ShoppingBag } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Button,
   Card,
-  CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  Input,
   PageHeader,
   SortableTableHead,
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
   Tabs,
   useTableSort,
 } from "../../components/ui";
-import { cn } from "../../lib/utils";
+
+interface Row {
+  code: string;
+  name: string;
+  level: number | null;
+  price: string;
+  sort: number;
+  note?: string;
+}
+type Cfg = Record<string, Record<string, unknown> | undefined>;
+type Obj = Record<string, unknown>;
+
+const xu = (n: unknown) => `${Number(n).toLocaleString("vi-VN")} Xu`;
+const values = (v: unknown) => Object.values((v ?? {}) as Record<string, Obj>);
+
+// Mỗi tab đọc giá từ đúng domain config Published; sửa giá đi qua trang Cấu hình để có validate + audit
+const SHOPS: { id: string; label: string; domain: string; rows: (c: Cfg) => Row[] }[] = [
+  {
+    id: "seed",
+    label: "Hạt giống",
+    domain: "crops",
+    rows: (c) =>
+      values(c.crops).map((x) => ({
+        code: String(x.code ?? x.key ?? x.name),
+        name: String(x.name),
+        level: Number(x.unlockLevel),
+        price: xu(x.seedCostXu),
+        sort: Number(x.seedCostXu),
+        note: x.season ? `Mùa ${String(x.season)}` : undefined,
+      })),
+  },
+  {
+    id: "fertilizer",
+    label: "Phân bón",
+    domain: "care",
+    rows: (c) =>
+      values(c.care?.fertilizers).map((x) => ({
+        code: String(x.code),
+        name: String(x.name),
+        level: Number(x.unlockLevel),
+        price: xu(x.priceXu),
+        sort: Number(x.priceXu),
+        note: `Rút ${Math.round(Number(x.reduction) * 100)}% thời gian`,
+      })),
+  },
+  {
+    id: "livestock",
+    label: "Vật nuôi & cám",
+    domain: "livestock",
+    rows: (c) =>
+      Object.entries((c.livestock ?? {}) as Record<string, Obj>).flatMap(([key, x]) => {
+        const feed = x.feed as Obj | undefined;
+        return [
+          { code: key, name: String(x.name), level: Number(x.unlockLevel), price: xu(x.animalCostXu), sort: Number(x.animalCostXu) },
+          ...(feed
+            ? [{
+                code: String(feed.code),
+                name: String(feed.name),
+                level: Number(x.unlockLevel),
+                price: xu(feed.bagPriceXu),
+                sort: Number(feed.bagPriceXu),
+                note: `${String(feed.portionsPerBag)} phần/bao`,
+              }]
+            : []),
+        ];
+      }),
+  },
+  {
+    id: "meals",
+    label: "Tiệm ăn",
+    domain: "shop",
+    rows: (c) =>
+      values(c.shop?.meals).map((x) => ({
+        code: String(x.code),
+        name: String(x.name),
+        level: null,
+        price: xu(x.priceXu),
+        sort: Number(x.priceXu),
+        note: `+${String(x.energy)} thể lực`,
+      })),
+  },
+  {
+    id: "offers",
+    label: "Suất bán thêm",
+    domain: "shop",
+    rows: (c) =>
+      values(c.shop?.offers).map((x) => ({
+        code: String(x.id),
+        name: String(x.name),
+        level: Number(x.unlockLevel ?? 1),
+        price: x.currency === "GEMS" ? `${String(x.price)} KC` : xu(x.price),
+        sort: Number(x.price),
+        note: x.isActive === false ? "Đang tắt" : x.perPlayerLimit ? `Tối đa ${String(x.perPlayerLimit)}/người` : undefined,
+      })),
+  },
+  {
+    id: "vehicles",
+    label: "Xe",
+    domain: "vehicles",
+    rows: (c) =>
+      Object.entries((c.vehicles ?? {}) as Record<string, Obj>).map(([key, x]) => ({
+        code: key,
+        name: String(x.name),
+        level: Number(x.unlockLevel),
+        price: x.priceGems ? `${xu(x.priceXu)} · ${String(x.priceGems)} KC` : xu(x.priceXu),
+        sort: Number(x.priceXu),
+      })),
+  },
+];
 
 export default function ItemsShopPage() {
-  const { shops, updateShopOfferPrice } = useAdminStore();
-  const [activeShopKey, setActiveShopKey] =
-    useState<keyof typeof shops>("seed");
-  const [selectedOfferId, setSelectedOfferId] = useState<string>("seed_tomato");
-  const [editingPrice, setEditingPrice] = useState<number | null>(null);
-
-  const currentShop = shops[activeShopKey];
-  const selectedOffer =
-    currentShop.offers.find((o) => o.id === selectedOfferId) ||
-    currentShop.offers[0];
-
-  const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<
-    "name" | "category" | "level" | "price"
-  >();
-  const sortedOffers = sortRows(currentShop.offers, {
-    name: (o) => o.name,
-    category: (o) => o.category,
-    level: (o) => o.requiredLevel,
-    price: (o) => o.priceXu,
+  const { rawConfig } = useAdminStore();
+  const [tab, setTab] = useState(SHOPS[0]!.id);
+  const shop = SHOPS.find((s) => s.id === tab)!;
+  const { sortKey, sortDir, toggleSort, sortRows } = useTableSort<"name" | "level" | "price">();
+  const rows = sortRows(shop.rows(rawConfig as Cfg), {
+    name: (r) => r.name,
+    level: (r) => r.level ?? 0,
+    price: (r) => r.sort,
   });
-
-  const handleSavePrice = (offerId: string) => {
-    if (editingPrice === null || editingPrice < 0) return;
-    updateShopOfferPrice(activeShopKey, offerId, editingPrice);
-    setEditingPrice(null);
-  };
 
   return (
     <AdminShell>
       <div className="space-y-6">
         <PageHeader
           title="Vật phẩm & Cửa hàng"
-          description="Cấu hình niêm yết giá bán Xu/Lượng (gems), cấp độ mở khóa và điều kiện mua bán tại các NPC Shop."
+          description="Bảng giá đang áp dụng, đọc từ cấu hình Published. Muốn đổi giá thì sửa ở trang Cấu hình để qua kiểm tra và ghi audit."
         >
-          <Tabs
-            items={[
-              { id: "seed", label: "Hạt giống" },
-              { id: "feed", label: "Vật tư & Thức ăn" },
-              { id: "general", label: "Tiệm tạp hóa" },
-              { id: "fashion", label: "Thời trang" },
-            ]}
-            activeId={activeShopKey}
-            onChange={(id) => {
-              setActiveShopKey(id as keyof typeof shops);
-              setEditingPrice(null);
-            }}
-          />
+          <Tabs items={SHOPS.map(({ id, label }) => ({ id, label }))} activeId={tab} onChange={setTab} />
         </PageHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Bảng vật phẩm */}
-          <Card className="lg:col-span-8 overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-4">
-              <div>
-                <CardTitle>{currentShop.name}</CardTitle>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Bản nháp SHOP_CONFIG đang chỉnh sửa
-                </p>
-              </div>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                {currentShop.offers.length} mặt hàng
-              </span>
-            </CardHeader>
-
-            <Table className="text-[13px]">
-              <TableHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border py-4">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4 text-primary" />
+                {shop.label} ({rows.length})
+              </CardTitle>
+              <CardDescription>Domain cấu hình: {shop.domain}</CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/config?domain=${shop.domain}`}>
+                <Edit3 className="h-3.5 w-3.5" />
+                Sửa giá ở Cấu hình
+              </Link>
+            </Button>
+          </CardHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <SortableTableHead sortKey="name" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("name")}>Tên</SortableTableHead>
+                <SortableTableHead sortKey="level" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("level")}>Cấp mở</SortableTableHead>
+                <SortableTableHead sortKey="price" activeKey={sortKey} direction={sortDir} onSort={() => toggleSort("price")} align="right">Giá</SortableTableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 && (
                 <TableRow>
-                  <SortableTableHead
-                    sortKey="name"
-                    activeKey={sortKey}
-                    direction={sortDir}
-                    onSort={() => toggleSort("name")}
-                  >
-                    Vật phẩm
-                  </SortableTableHead>
-                  <SortableTableHead
-                    sortKey="category"
-                    activeKey={sortKey}
-                    direction={sortDir}
-                    onSort={() => toggleSort("category")}
-                  >
-                    Phân loại
-                  </SortableTableHead>
-                  <SortableTableHead
-                    sortKey="level"
-                    activeKey={sortKey}
-                    direction={sortDir}
-                    onSort={() => toggleSort("level")}
-                  >
-                    Cấp mở
-                  </SortableTableHead>
-                  <SortableTableHead
-                    sortKey="price"
-                    activeKey={sortKey}
-                    direction={sortDir}
-                    onSort={() => toggleSort("price")}
-                  >
-                    Giá bán (Xu)
-                  </SortableTableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
+                  <TableCell colSpan={3} className="text-center text-sm text-muted-foreground">
+                    Chưa có dữ liệu trong cấu hình Published.
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedOffers.map((o) => {
-                  const isSelected = o.id === selectedOffer?.id;
-                  const isEditing = editingPrice !== null && isSelected;
-
-                  return (
-                    <TableRow
-                      key={o.id}
-                      onClick={() => setSelectedOfferId(o.id)}
-                      className={cn(
-                        "cursor-pointer",
-                        isSelected && "bg-primary/10 hover:bg-primary/15",
-                      )}
-                    >
-                      <TableCell>
-                        <div className="font-semibold text-foreground">
-                          {o.name}
-                        </div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
-                          {o.id}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {o.category}
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-mono text-xs font-semibold text-primary tabular-nums">
-                          Lv {o.requiredLevel}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {isEditing ? (
-                          <div
-                            className="flex items-center gap-1.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Input
-                              type="number"
-                              value={editingPrice}
-                              onChange={(e) =>
-                                setEditingPrice(Number(e.target.value))
-                              }
-                              className="w-24 h-8 font-mono text-xs font-bold tabular-nums"
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => handleSavePrice(o.id)}
-                              className="h-8 px-2.5 text-xs"
-                            >
-                              Lưu
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="font-mono font-semibold tabular-nums text-foreground">
-                            {o.priceXu.toLocaleString()} Xu
-                            {o.priceRuby && (
-                              <span className="ml-1.5 text-sky-600 dark:text-sky-400">
-                                / {o.priceRuby} Lượng
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Đang bán
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedOfferId(o.id);
-                            setEditingPrice(o.priceXu);
-                          }}
-                        >
-                          <Edit3 className="h-3 w-3" />
-                          Đổi giá
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </Card>
-
-          {/* Chi tiết mặt hàng */}
-          {selectedOffer && (
-            <Card className="lg:col-span-4">
-              <CardContent className="p-5 space-y-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
-                    <ShoppingBag className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-foreground truncate">
-                      {selectedOffer.name}
-                    </h3>
-                    <div className="font-mono text-xs text-muted-foreground truncate">
-                      {selectedOffer.id}
+              )}
+              {rows.map((r) => (
+                <TableRow key={r.code}>
+                  <TableCell>
+                    <div className="font-semibold text-foreground">{r.name}</div>
+                    <div className="font-mono text-xs text-muted-foreground">
+                      {r.code}
+                      {r.note && ` · ${r.note}`}
                     </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-border/80 bg-muted/35 p-4 space-y-2.5 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">
-                      Cửa hàng niêm yết
-                    </span>
-                    <span className="font-semibold text-foreground text-right">
-                      {currentShop.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">
-                      Giá niêm yết hiện tại
-                    </span>
-                    <span className="font-mono font-bold text-primary tabular-nums">
-                      {selectedOffer.priceXu.toLocaleString()} Xu
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">
-                      Yêu cầu cấp độ
-                    </span>
-                    <span className="font-semibold text-foreground">
-                      Cấp {selectedOffer.requiredLevel}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">Tồn kho</span>
-                    <span className="font-semibold text-foreground">
-                      Vô hạn (NPC Shop)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Ghi chú cân bằng kinh tế
-                  </div>
-                  <div className="rounded-lg border border-border/70 bg-muted/25 p-3 text-xs leading-relaxed text-foreground/90">
-                    {selectedOffer.note}
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  onClick={() => setEditingPrice(selectedOffer.priceXu)}
-                  className="w-full"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  Sửa giá trong bản nháp SHOP_CONFIG
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">{r.level ?? "—"}</TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">{r.price}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       </div>
     </AdminShell>
   );

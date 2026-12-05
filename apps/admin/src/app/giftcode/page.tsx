@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy, Gift, Plus, Users, X } from "lucide-react";
 import { AdminShell } from "../../components/AdminShell";
 import { useAdminStore } from "../../lib/admin-store";
+import { adminApi } from "../../lib/admin-api";
 import { GiftcodeItem } from "../../lib/admin-mock-data";
 import {
   Button,
@@ -31,36 +32,18 @@ import {
 } from "../../components/ui";
 import { cn } from "../../lib/utils";
 
-const RECENT_CLAIMS = [
-  {
-    time: "11:42",
-    player: "Minh Khang (P-10231)",
-    status: "Thành công",
-    reward: "+500 Xu, 10 Lúa Mì",
-  },
-  {
-    time: "11:35",
-    player: "Hải Đăng (P-10482)",
-    status: "Thành công",
-    reward: "+500 Xu, 10 Lúa Mì",
-  },
-  {
-    time: "11:10",
-    player: "Bảo Ngọc (P-10877)",
-    status: "Thành công",
-    reward: "+500 Xu, 10 Lúa Mì",
-  },
-  {
-    time: "10:50",
-    player: "Thu Trang (P-09311)",
-    status: "Đã nhận trước đó",
-    reward: "Lỗi: CodeSingleUse",
-  },
-];
+
 
 export default function GiftcodePage() {
   const { giftcodes, createGiftcode, setGiftcodeEnabled, showNotification } =
     useAdminStore();
+  const [claims, setClaims] = useState<
+    { code: string; playerId: string; player: string; redeemedAt: string }[]
+  >([]);
+  // Tải lại khi danh sách mã đổi (vừa tạo/bật/tắt) để số lượt nhập khớp
+  useEffect(() => {
+    adminApi<typeof claims>("giftcodes/redemptions").then(setClaims).catch(() => setClaims([]));
+  }, [giftcodes]);
 
   const handleToggle = (id: string, enable: boolean) => {
     const reason = window
@@ -340,36 +323,25 @@ export default function GiftcodePage() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-primary" />
-                  Lượt nhập gần đây · TANTHU2026
+                  Lượt nhập gần đây
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                {RECENT_CLAIMS.map((r, i) => (
+                {claims.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Chưa có ai nhập mã.</p>
+                )}
+                {claims.map((r) => (
                   <div
-                    key={i}
+                    key={`${r.code}-${r.playerId}`}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground">
-                        {r.player}
-                      </span>
-                      <span className="text-muted-foreground">{r.reward}</span>
+                      <span className="font-semibold text-foreground">{r.player}</span>
+                      <span className="font-mono text-muted-foreground">{r.code}</span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          r.status === "Thành công"
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-rose-500",
-                        )}
-                      >
-                        {r.status}
-                      </span>
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        {r.time}
-                      </span>
-                    </div>
+                    <span className="font-mono text-muted-foreground tabular-nums">
+                      {new Date(r.redeemedAt).toLocaleString("vi-VN")}
+                    </span>
                   </div>
                 ))}
               </CardContent>

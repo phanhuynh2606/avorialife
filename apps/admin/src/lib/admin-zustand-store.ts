@@ -6,8 +6,6 @@ import {
   PlayerData,
   LedgerEntry,
   GiftcodeItem,
-  ZoneData,
-  SystemGameConfig,
   ConfigDomain,
   CropConfigItem,
   LivestockConfigItem,
@@ -22,9 +20,6 @@ import {
   REAL_ENERGY_CONFIG,
   REAL_CARE_CONFIG,
   REAL_HOME_CONFIG,
-  INITIAL_SHOPS,
-  INITIAL_ZONES,
-  INITIAL_SYSTEM_CONFIGS,
 } from "./admin-mock-data";
 import {
   ApiPlayer,
@@ -52,9 +47,6 @@ export interface AdminState {
   careConfig: CareDomainConfig;
   homeConfig: HomeDomainConfig;
   giftcodes: GiftcodeItem[];
-  shops: typeof INITIAL_SHOPS;
-  zones: ZoneData[];
-  systemConfigs: SystemGameConfig[];
   notification: { message: string; type: "success" | "error" | "info" } | null;
 
   // Actions
@@ -113,12 +105,6 @@ export interface AdminState {
     enabled: boolean,
     reason: string,
   ) => Promise<void>;
-  updateShopOfferPrice: (
-    shopKey: keyof typeof INITIAL_SHOPS,
-    offerId: string,
-    newPrice: number,
-  ) => void;
-  broadcastAnnouncement: (target: string, message: string) => void;
   showNotification: (
     message: string,
     type?: "success" | "error" | "info",
@@ -158,9 +144,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   careConfig: REAL_CARE_CONFIG,
   homeConfig: REAL_HOME_CONFIG,
   giftcodes: [],
-  shops: INITIAL_SHOPS,
-  zones: INITIAL_ZONES,
-  systemConfigs: INITIAL_SYSTEM_CONFIGS,
   notification: null,
 
   showNotification: (message, type = "success") => {
@@ -498,56 +481,4 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
   },
 
-  updateShopOfferPrice: (shopKey, offerId, newPrice) => {
-    const { shops, auditLogs, user } = get();
-    const shop = shops[shopKey];
-    if (!shop) return;
-    const oldOffer = shop.offers.find((o) => o.id === offerId);
-    const updatedOffers = shop.offers.map((o) =>
-      o.id === offerId ? { ...o, priceXu: newPrice } : o,
-    );
-    const log: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Content Admin",
-      module: "SHOP_CONFIG",
-      action: "OFFER_PRICE_UPDATE",
-      target: `${shop.name} → ${oldOffer?.name}`,
-      scope: "Production",
-      ip: "14.241.12.89",
-      reason: "Cập nhật giá niêm yết vật phẩm trong shop",
-      diff: `priceXu: ${oldOffer?.priceXu} → ${newPrice}`,
-    };
-    set({
-      shops: {
-        ...shops,
-        [shopKey]: { ...shop, offers: updatedOffers },
-      },
-      auditLogs: [log, ...auditLogs],
-    });
-    get().showNotification(
-      `Đã cập nhật giá bán ${oldOffer?.name} thành ${newPrice} Xu`,
-      "success",
-    );
-  },
-
-  broadcastAnnouncement: (target, message) => {
-    const { auditLogs, user } = get();
-    const log: AuditLogEntry = {
-      id: `aud-${Date.now()}`,
-      time: "Vừa xong",
-      actor: user?.name || "Admin",
-      role: user?.role || "Owner",
-      module: "WORLD_BROADCAST",
-      action: "SERVER_ANNOUNCEMENT",
-      target,
-      scope: "Production",
-      ip: "14.241.12.89",
-      reason: "Phát thanh thông báo toàn server",
-      diff: message,
-    };
-    set({ auditLogs: [log, ...auditLogs] });
-    get().showNotification(`Đã phát thanh thông báo tới: ${target}`, "success");
-  },
 }));

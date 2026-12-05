@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes } from "node:crypto";
+import { cpus, freemem, loadavg, totalmem } from "node:os";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   AdminAdjustRequest,
@@ -28,6 +29,8 @@ import {
   formatPatchNotes,
   patchNotesTitle,
   renderGuideMarkdown,
+  WORLD_CONFIG,
+  ZONES,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { RedisTokenService, sessionKey } from "../auth/services/redis-token.service";
@@ -35,7 +38,7 @@ import { BcryptPasswordHasher } from "../auth/services/bcrypt-password.hasher";
 import { GiftcodeService } from "../giftcode/giftcode.service";
 import { MailItem, sendMail } from "../mail/mail.service";
 import { lockPlayerRow } from "../../common/player-state";
-import { AdminPayload, adminJwtSecret } from "./admin-rbac";
+import { ADMIN_PERMISSIONS, AdminPayload, adminJwtSecret } from "./admin-rbac";
 import { consumeTotp } from "./admin-auth.service";
 import { writeAudit } from "./audit";
 import {
@@ -67,6 +70,94 @@ export class AdminService {
     private readonly hasher: BcryptPasswordHasher = new BcryptPasswordHasher(),
   ) {
     this.moderation = moderation ?? new ModerationService(redis);
+  }
+
+  // ---------------- Sức khỏe hệ thống ----------------
+
+  /** Số liệu sống cho Tổng quan/Giám sát/Thế giới: ping DB, Redis và người online theo zone (presence do realtime ghi). */
+  public async live() {
+    const timed = async (fn: () => Promise<unknown>) => {
+      const start = performance.now();
+      try {
+        await fn();
+        return { ok: true, ms: Math.round(performance.now() - start) };
+      } catch {
+        return { ok: false, ms: null };
+      }
+    };
+    const db = await timed(() => this.prisma.$queryRaw`SELECT 1`);
+    const redis = this.redis
+      ? await timed(() => this.redis!.ping())
+      : { ok: false, ms: null };
+    const byZone: Record<string, number> = {};
+    let indoors = 0;
+    const values = redis.ok ? await this.redis!.scanValues("presence:*") : [];
+    for (const raw of values) {
+      try {
+        const p = JSON.parse(raw) as { zoneId?: string | null; indoors?: boolean };
+        const zone = p.zoneId ?? "unknown";
+        byZone[zone] = (byZone[zone] ?? 0) + 1;
+        if (p.indoors) indoors++;
+      } catch {
+        byZone.unknown = (byZone.unknown ?? 0) + 1;
+      }
+    }
+    return {
+      at: new Date().toISOString(),
+      db,
+      redis,
+      online: { total: values.length, indoors },
+      // Tiến trình API đang trả lời request này (máy chủ chứa container), không phải cả cụm
+      api: {
+        uptimeSec: Math.round(process.uptime()),
+        rssMb: Math.round(process.memoryUsage().rss / 2 ** 20),
+        heapMb: Math.round(process.memoryUsage().heapUsed / 2 ** 20),
+        load1: Math.round(loadavg()[0]! * 100) / 100,
+        cpus: cpus().length,
+        memTotalMb: Math.round(totalmem() / 2 ** 20),
+        memFreeMb: Math.round(freemem() / 2 ** 20),
+      },
+      zones: Object.entries(ZONES).map(([id, z]) => ({ id, name: z.name, online: byZone[id] ?? 0 })),
+      // Tham số realtime lấy từ game-config để Admin không gõ cứng
+      world: {
+        walkSpeed: WORLD_CONFIG.walkSpeed,
+        runSpeed: WORLD_CONFIG.runSpeed,
+        aoiCellSize: WORLD_CONFIG.aoiCellSize,
+        zoneSwitchMargin: WORLD_CONFIG.zoneSwitchMargin,
+      },
+    };
+  }
+
+  /** Ma trận quyền thật của server + số tài khoản đang bật mỗi vai trò (trang Phân quyền). */
+  public async rbac() {
+    const counts = await this.prisma.adminUser.groupBy({
+      by: ["role"],
+      where: { disabled: false },
+      _count: true,
+    });
+    return {
+      permissions: ADMIN_PERMISSIONS,
+      members: Object.fromEntries(counts.map((c) => [c.role, c._count])),
+    };
+  }
+
+  /** 20 lượt nhập giftcode gần nhất cho trang Giftcode. */
+  public async recentRedemptions() {
+    const rows = await this.prisma.giftCodeRedemption.findMany({
+      orderBy: { redeemedAt: "desc" },
+      take: 20,
+      select: {
+        redeemedAt: true,
+        code: { select: { code: true } },
+        player: { select: { id: true, displayName: true } },
+      },
+    });
+    return rows.map((r) => ({
+      code: r.code.code,
+      playerId: r.player.id,
+      player: r.player.displayName,
+      redeemedAt: r.redeemedAt.toISOString(),
+    }));
   }
 
   // ---------------- Người chơi ----------------
