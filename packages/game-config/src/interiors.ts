@@ -1,9 +1,11 @@
 // Cảnh trong nhà (showroom…): toạ độ riêng của phòng, gốc góc trong-trái, x sang phải, y hướng ra cửa (= +z trong 3D).
 // Realtime coi mỗi phòng là 1 vùng "in:<mã>"; presence vẫn ghi chỗ cửa ngoài phố để API kiểm "đứng gần" như cũ.
 import type { MinigameCode } from "./minigame";
+import { DRIVING_GROUND, LICENSE_CENTER_POI } from "./driving-exam";
+import { HANOI_VEHICLE_FOOTPRINTS } from "./hanoi-vehicle-collision";
 import { HANG_HANH, HANG_HANH_NAME, HANG_HANH_SIZE, hangHanhPoint, hangHanhSolids } from "./hang-hanh";
 import type { PetSpecies } from "./pets";
-import { NPCS, POIS, POI_SERVICE, type Point, type Rect } from "./world";
+import { NPCS, POIS, POI_SERVICE, type Point, type Rect, type VehicleCode } from "./world";
 
 export interface InteriorSlot {
   /** Mã mẫu xe (VEHICLES). */
@@ -164,7 +166,8 @@ export interface NpcShopDef extends InteriorBase, NpcShopLayout {
   counterLabel: string;
 }
 
-export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef | NpcShopDef;
+export type InteriorDef = ShowroomDef | GameHallDef | StreetDistrictDef | NpcShopDef
+  | (InteriorBase & { kind: typeof DRIVING_GROUND.kind });
 
 function npcShop(service: ShopService, layout: NpcShopLayout): NpcShopDef {
   const poi = POIS.find((p) => p.services?.includes(service));
@@ -315,6 +318,14 @@ const STAIR_LANDING_DEPTH = 2.7;
 const STAIR_LANDING_TRANSITION = 1.9;
 
 export const INTERIORS: Record<string, InteriorDef> = {
+  [DRIVING_GROUND.code]: {
+    ...DRIVING_GROUND,
+    poi: LICENSE_CENTER_POI.code,
+    spawn: DRIVING_GROUND.door,
+    counter: DRIVING_GROUND.door,
+    zones: [],
+    solids: [],
+  },
   [HANG_HANH]: {
     kind: "street_district",
     poi: HANG_HANH,
@@ -398,7 +409,10 @@ export const INTERIORS: Record<string, InteriorDef> = {
 
 // Tầng 1 giữ mã "in:<mã>" như cũ; tầng n ≥ 2 là "in:<mã>#n"
 export const interiorZone = (code: string, room = 1) => (room > 1 ? `in:${code}#${room}` : `in:${code}`);
+export const drivingGroundZone = (playerId: string) => `${interiorZone(DRIVING_GROUND.code)}@${playerId}`;
 export function interiorOfZone(zoneId: string | null | undefined): { code: string; room: number } | null {
+  if (zoneId?.startsWith(`in:${DRIVING_GROUND.code}@`) && !zoneId.includes(":", 3))
+    return { code: DRIVING_GROUND.code, room: 1 };
   // khớp nguyên mã vùng, không nhận phòng con AOI "in:<mã>:cx:cy"
   const m = zoneId?.match(/^in:([a-z0-9_]+)(?:#(\d+))?$/);
   return m ? { code: m[1]!, room: m[2] ? Number(m[2]) : 1 } : null;
@@ -451,6 +465,11 @@ export function interiorWalkable(code: string, p: Point, r = 0.3, room = 1): boo
   if (def.kind === "showroom") return showroomWalkable(def, p, r);
   const solids = def.kind === "game_hall" ? [...def.solids, ...stairSolids(def, room)] : def.solids;
   return !solids.some((s) => p.x > s.x - r && p.x < s.x + s.w + r && p.y > s.y - r && p.y < s.y + s.h + r);
+}
+
+export function drivingGroundWalkable(p: Point, vehicle: VehicleCode): boolean {
+  const [half, rear, front] = HANOI_VEHICLE_FOOTPRINTS[vehicle]!;
+  return interiorWalkable(DRIVING_GROUND.code, p, Math.hypot(half, Math.max(rear, front)));
 }
 
 function showroomWalkable(def: ShowroomDef, p: Point, r: number): boolean {

@@ -5,7 +5,7 @@ import {
   DrivingExamViewSchema,
 } from "@avoria/contracts";
 import { type DrivingExamAttempt, type PrismaClient } from "@avoria/database";
-import { drivingPathKey } from "@avoria/domain";
+import { DRIVING_PATH_GRACE_MS, drivingPathKey } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DrivingExamSnapshotSchema,
@@ -33,12 +33,13 @@ function fixture() {
   lock.mockResolvedValue(player);
   const now = Date.now();
   let attempt: DrivingExamAttempt | null = null;
-  let position = {
+  const position = {
     ...LICENSE_CENTER_POI.at,
     zoneId: LICENSE_CENTER_POI.zoneId,
     cityVisit: "visit",
     vehicle: "motorbike",
   };
+  let examPresence: object | undefined;
   const paths = new Map<string, string[]>();
   const tx = {
     player: {
@@ -96,11 +97,13 @@ function fixture() {
     },
   };
   const db = {
+    player: { findUniqueOrThrow: async () => player },
+    drivingExamAttempt: tx.drivingExamAttempt,
     $transaction: async (callback: (client: typeof tx) => unknown) =>
       callback(tx),
   };
   const redis = {
-    get: async () => JSON.stringify(position),
+    get: async () => JSON.stringify({ ...position, exam: examPresence }),
     readList: async (key: string) => paths.get(key) ?? [],
   };
   const config = {
@@ -120,9 +123,11 @@ function fixture() {
     now,
     player,
     snapshot: () => DrivingExamSnapshotSchema.parse(attempt?.snapshot),
-    goToStart: () => {
-      position = {
-        ...position,
+    goToStart: (attemptId: string, vehicle = "motorbike") => {
+      examPresence = {
+        attemptId,
+        cityVisit: position.cityVisit,
+        vehicle,
         ...shipper.drivingExam.courses.A1.checkpoints[0]!,
       };
     },
@@ -177,6 +182,23 @@ it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; req
   expect(charge).toHaveBeenCalledTimes(2);
 });
 
+it("kết thúc lượt hết giờ khi quay lại sau lúc mất kết nối", async () => {
+  vi.useFakeTimers();
+  const { service, now, snapshot, goToStart } = fixture();
+  const { id } = await service.start("player", "A1", "offline");
+  await service.advance("player", {
+    action: THEORY,
+    attemptId: id,
+    answers: snapshot().questions.map((q) => q.correct),
+  });
+  goToStart(id);
+  await service.advance("player", { action: SAFETY, attemptId: id });
+  vi.setSystemTime(now + 120_000 + DRIVING_PATH_GRACE_MS);
+  expect((await service.board("player")).attempts).toEqual([
+    expect.objectContaining({ id, phase: FAILED, result: "timeout" }),
+  ]);
+});
+
 it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi hợp lệ", async () => {
   vi.useFakeTimers();
   const { service, now, snapshot, goToStart, paths, player, tx } = fixture();
@@ -194,8 +216,12 @@ it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi h
   });
   await expect(
     service.advance("player", { action: SAFETY, attemptId: id }),
-  ).rejects.toThrow("vạch xuất phát");
-  goToStart();
+  ).rejects.toThrow("Bãi sát hạch");
+  goToStart(id, "car");
+  await expect(
+    service.advance("player", { action: SAFETY, attemptId: id }),
+  ).rejects.toThrow("Hãy lên xe máy hoặc xe điện");
+  goToStart(id);
   expect(
     (await service.advance("player", { action: SAFETY, attemptId: id })).phase,
   ).toBe(PRACTICE);

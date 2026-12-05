@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -25,7 +25,7 @@ import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
 import { usePlayPolling } from "../../hooks/use-play-polling";
-import { DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
+import { DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
@@ -227,18 +227,48 @@ export default function PlayPage() {
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
   const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
+  const inDrivingGround = interior === DRIVING_GROUND.code;
+  const pendingExamOutcome = useRef<string | null>(null);
   const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
     const outcome = drivingExamOutcome(attempt);
-    if (outcome) setToast(outcome);
+    if (outcome) {
+      const notice = attempt.phase === DRIVING_EXAM_PHASE.PASSED ? `✓ ${outcome}` : outcome;
+      if (inDrivingGround) pendingExamOutcome.current = notice;
+      else setToast(notice);
+    }
     if (attempt.phase === DRIVING_EXAM_PHASE.PASSED || attempt.phase === DRIVING_EXAM_PHASE.THEORY)
       void refreshAll().catch(() => undefined);
     if (attempt.phase === DRIVING_EXAM_PHASE.PASSED)
       void shipper.refresh().catch(() => undefined);
-  }, [refreshAll, shipper.refresh]);
-  const drivingExam = useDrivingExam(!!profile && !guest && outdoors, drivingExamOpen, bridge, onDrivingExamChanged);
-  const roadExam = place === "city" && !interior && !cityPoi && !drivingExamOpen && drivingExam.active &&
+  }, [inDrivingGround, refreshAll, shipper.refresh]);
+  const drivingExam = useDrivingExam(
+    !!profile && !guest && place === "city",
+    inDrivingGround,
+    inDrivingGround && sceneReady && !sceneFade && !sceneLoading,
+    drivingExamOpen,
+    bridge,
+    onDrivingExamChanged,
+  );
+  const roadExam = place === "city" && (!interior || inDrivingGround) && !cityPoi && !drivingExamOpen && drivingExam.active &&
     (drivingExam.active.phase === DRIVING_EXAM_PHASE.SAFETY || drivingExam.active.phase === DRIVING_EXAM_PHASE.PRACTICE)
     ? drivingExam.active : null;
+  const examId = drivingExam.active?.id;
+  const runExam = drivingExam.run;
+  const abandonDrivingExam = useCallback(() => {
+    if (examId) void runExam({ action: DRIVING_EXAM_ACTION.ABANDON, attemptId: examId });
+    else leaveInterior();
+  }, [examId, leaveInterior, runExam]);
+  const examLoaded = !!drivingExam.board;
+  const examActive = !!drivingExam.active;
+  useEffect(() => {
+    if (inDrivingGround && examLoaded && !examActive) leaveInterior();
+  }, [examActive, examLoaded, inDrivingGround, leaveInterior]);
+  useEffect(() => {
+    if (!inDrivingGround && !sceneFade && !sceneLoading && pendingExamOutcome.current) {
+      setToast(pendingExamOutcome.current);
+      pendingExamOutcome.current = null;
+    }
+  }, [inDrivingGround, sceneFade, sceneLoading]);
 
   usePlayPolling({
     bridge, playerId: guest ? undefined : profile?.id, placeKnown,
@@ -310,7 +340,7 @@ export default function PlayPage() {
       return;
     }
     if (event.type === "returnFarm") { leaveCity(); return; }
-    if (event.type === "leaveInterior") { closeModals(); leaveInterior(); return; }
+    if (event.type === "leaveInterior") { closeModals(); if (inDrivingGround) abandonDrivingExam(); else leaveInterior(); return; }
     if (event.type === "changeFloor" && interior) {
       const hall = INTERIORS[interior];
       const next = interiorRoom + event.dir;
@@ -350,7 +380,7 @@ export default function PlayPage() {
       // Showroom: ngoài phố bấm E là bước vào phòng; trong phòng bấm E mới mở bảng mua
       // POI có phòng trong nhà (INTERIORS): ngoài phố bước vào cửa là vào phòng; trong phòng bấm E mới mở bảng mua
       const room = !interior && Object.entries(INTERIORS).find(([, r]) => r.poi === event.code);
-      if (room) { enterInterior(room[0]); return; }
+      if (room && room[1].kind !== DRIVING_GROUND.kind) { enterInterior(room[0]); return; }
       const services = POIS.find((p) => p.code === event.code)?.services ?? [];
       // điểm chỉ có 1 dịch vụ dạng bảng riêng thì mở thẳng bảng đó; còn lại hiện bảng điểm phố
       const only = services.length === 1 ? services[0] : undefined;
@@ -438,7 +468,7 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn]);
+  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn, inDrivingGround, abandonDrivingExam]);
 
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
@@ -567,7 +597,7 @@ export default function PlayPage() {
           guide={unlockGuide ?? tutorialHudGuide ?? guide.hud}
           onGuided={() => setUnlockGuide(undefined)}
           pinned={
-            !visiting && activeTutorial ? (
+            roadExam ? null : !visiting && activeTutorial ? (
               <TutorialPin
                 quest={activeTutorial}
                 step={tutorialStep}
@@ -580,7 +610,7 @@ export default function PlayPage() {
             ) : null
           }
           chat={{
-            active: place === "city",
+            active: place === "city" && !inDrivingGround,
             ...chat,
             onSend: sendChat,
             onEmote: (code) => {
@@ -595,7 +625,7 @@ export default function PlayPage() {
           mailBadge={badges.mail}
           notificationBadge={(notifications?.unreadCount ?? 0) + (guest ? 0 : ops.unread.length)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
-          locationName={interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
+          locationName={inDrivingGround ? DRIVING_GROUND.name : interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}
           visiting={visiting?.owner ?? null}
           onGoHome={goHome}
@@ -636,7 +666,7 @@ export default function PlayPage() {
       {place === "farm" && !visiting && farm && profile && (
         <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
-      {place === "city" && interior !== HANG_HANH && (
+      {place === "city" && interior !== HANG_HANH && !inDrivingGround && (
         <CityPoiNav
           bridge={bridge}
           inCity={place === "city"}
@@ -652,18 +682,27 @@ export default function PlayPage() {
           shipperTarget={shipper.target}
         />
       )}
-      {place === "city" && !interior && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
-        <div className={drivingExamStyles.cityStatus}>
-          {roadExam && <DrivingExamHud attempt={roadExam} exam={drivingExam} />}
-          <ShipperHud
-            board={shipper.board}
-            offer={shipperOffer}
-            onOfferAnswered={onShipperOfferAnswered}
-            clockOffset={shipper.clockOffset}
-            onRefresh={shipper.refresh}
-            onOpen={() => setShipperOpen(true)}
-          />
-        </div>
+      {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
+        <>
+          {roadExam && (
+            <div className={`${drivingExamStyles.cityStatus} ${drivingExamStyles.examStatus}`}>
+              <DrivingExamHud attempt={roadExam} exam={drivingExam} inGround={inDrivingGround}
+                onEnter={() => enterInterior(DRIVING_GROUND.code)} onAbandon={abandonDrivingExam} />
+            </div>
+          )}
+          {!interior && (
+            <div className={drivingExamStyles.cityStatus}>
+              <ShipperHud
+                board={shipper.board}
+                offer={shipperOffer}
+                onOfferAnswered={onShipperOfferAnswered}
+                clockOffset={shipper.clockOffset}
+                onRefresh={shipper.refresh}
+                onOpen={() => setShipperOpen(true)}
+              />
+            </div>
+          )}
+        </>
       )}
       {place === "city" && !interior && (
         <CityPoiPrompt
@@ -731,7 +770,7 @@ export default function PlayPage() {
         />,
         document.body,
       )}
-      {tutorialOpen && activeTutorial && profile && createPortal(
+      {tutorialOpen && !roadExam && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
       )}

@@ -27,6 +27,8 @@ import {
   RIDE_HANDLING,
   vehicleSpeed,
   interiorWalkable,
+  DRIVING_GROUND,
+  drivingGroundWalkable,
   findCityRoute,
   findCityVault,
   sweepHanoiVehicle,
@@ -123,6 +125,7 @@ export function PlayerController({
   const hasBicycle = !!vehicle;
   const city = mode !== "farm";
   const indoor = mode === "interior";
+  const drivingGround = indoor && interior === DRIVING_GROUND.code;
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [emote, setEmote] = useState<EmoteCode | null>(null);
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -201,7 +204,7 @@ export function PlayerController({
   const seatRef = useRef(seat);
   seatRef.current = seat;
   const standAt = useRef<THREE.Vector3 | null>(null);
-  const [riding, setRiding] = useState(false);
+  const [riding, setRiding] = useState(!!(autoRide && vehicle));
   const requestRide = useRef<(on?: boolean) => void>(() => {});
   const ridingRef = useRef(false);
   ridingRef.current = riding;
@@ -497,7 +500,9 @@ export function PlayerController({
   );
   const fences = useMemo(() => solidFences(houseLevel), [houseLevel]);
   const terrainOk = indoor
-    ? (x: number, z: number) => interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
+    ? (x: number, z: number) => drivingGround && ridingRef.current
+      ? drivingGroundWalkable({ x, y: z }, activeCode)
+      : interiorWalkable(interior ?? "", { x, y: z }, 0.3, interiorRoom)
     : city
     ? cityWalkable
     : (x: number, z: number) => walkable(x, z, rects, fences);
@@ -603,7 +608,7 @@ export function PlayerController({
     // kiểm vùng phố đi bộ 4 lần/giây (quét đoạn phố + mép hồ), không phải mỗi frame
     if ((pushCheck.current += dt) > 0.25) {
       pushCheck.current = 0;
-      pushing.current = city && pushingInWalkingStreet({ x: pos.x, y: pos.z });
+      pushing.current = city && !indoor && pushingInWalkingStreet({ x: pos.x, y: pos.z });
     }
     const onRaised = city && ridingRef.current && citySurfaceHeight(pos.x, pos.z) > RIDE_HANDLING.raisedAbove;
     const citySpeed = ridingRef.current
@@ -792,7 +797,7 @@ export function PlayerController({
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm
   const onGround = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || foot.action) return;
+    if (e.delta > 6 || foot.action || drivingGround) return;
     if (!ok(e.point.x, e.point.z)) return;
     const to = e.point.clone().setY(0);
     // phố có khối nhà chắn giữa: tìm đường vòng (vườn rộng thoáng nên đi thẳng như cũ)

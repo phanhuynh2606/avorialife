@@ -27,6 +27,24 @@
   position: static;
 }
 
+.examStatus {
+  inset-inline: 0;
+  justify-content: center;
+  inset-block-start: max(152px, calc(env(safe-area-inset-top) + 144px));
+}
+
+@media (max-width: 520px) {
+  .examStatus {
+    inset-inline-start: max(12px, env(safe-area-inset-left));
+    inset-inline-end: 70px;
+    justify-content: start;
+  }
+
+  .hud {
+    width: min(260px, calc(100vw - 82px));
+  }
+}
+
 .hud strong {
   display: flex;
   align-items: center;

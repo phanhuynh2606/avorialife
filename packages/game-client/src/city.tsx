@@ -6,6 +6,7 @@ import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import {
+  DRIVING_GROUND,
   FUEL_STATIONS,
   NPCS,
   HANOI_MAP,
@@ -25,7 +26,6 @@ import type { GameBridge } from "./bridge";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
-import { DrivingCourseMarks } from "./hanoi/DrivingCourseMarks";
 import { GatePortal } from "./gatePortal";
 import { NpcModel, namePlate } from "./npcs";
 import { NPC_ACTION } from "./npc-animation";
@@ -545,13 +545,13 @@ export function City({
         />
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
-      <DrivingCourseMarks bridge={bridge} />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />
       <NavTrail bridge={bridge} />
       {/* cửa phòng trong nhà (showroom…): luồng sáng trước cửa, bước vào là vào phòng; NPC đứng trong phòng */}
       {Object.values(INTERIORS).map((r) => {
+        if (r.kind === DRIVING_GROUND.kind) return null;
         // phòng không còn cửa ngoài phố (Hàng Hành giờ dựng thẳng trên bản đồ) thì không vẽ cổng
         const poi = POIS.find((p) => p.code === r.poi);
         if (!poi) return null;

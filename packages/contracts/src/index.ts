@@ -674,7 +674,7 @@ export type RealtimeLook = CharacterLook;
 export interface ZoneSnapshotEvent {
   zoneId: string;
   protocolVersion: number;
-  self: { x: number; y: number; marriage?: RealtimeMarriage };
+  self: { x: number; y: number; marriage?: RealtimeMarriage; riding?: boolean; vehicleYaw?: number };
   players: RealtimePlayerState[];
 }
 export interface PlayerMovedEvent extends RealtimePlayerState {

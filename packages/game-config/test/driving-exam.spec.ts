@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   ShipperSchema,
-  sweepHanoiVehicle,
+  LICENSE_CENTER_POI,
+  drivingGroundWalkable,
   type VehicleCode,
 } from "../src";
 
@@ -23,6 +24,23 @@ describe("config trung tâm sát hạch", () => {
     );
   });
 
+  it("đọc lại khóa courses đã publish với tọa độ phố", () => {
+    const { shipper } = DEFAULT_GAMEPLAY_CONFIG;
+    const course = shipper.drivingExam.courses.A1;
+    const legacy = {
+      ...course,
+      checkpoints: course.checkpoints.map(({ x, y }) => ({
+        x: x + LICENSE_CENTER_POI.at.x - 8,
+        y: y + LICENSE_CENTER_POI.at.y - 32,
+      })),
+    };
+    const parsed = ShipperSchema.parse({
+      ...shipper,
+      drivingExam: { ...shipper.drivingExam, courses: { A1: legacy } },
+    });
+    expect(parsed.drivingExam.courses).toEqual(shipper.drivingExam.courses);
+  });
+
   it.each([
     ["A1", "motorbike"],
     ["B", "car"],
@@ -31,25 +49,9 @@ describe("config trung tâm sát hạch", () => {
     (license, vehicle: VehicleCode) => {
       const course =
         DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses[license];
-      let previousYaw: number | undefined;
-      for (let i = 1; i < course.checkpoints.length; i++) {
-        const from = course.checkpoints[i - 1]!;
-        const to = course.checkpoints[i]!;
-        const yaw = Math.atan2(to.x - from.x, to.y - from.y);
-        const turn = sweepHanoiVehicle(
-          { ...from, yaw: previousYaw ?? yaw },
-          { ...from, yaw },
-          vehicle,
-        );
-        const move = sweepHanoiVehicle(
-          { ...from, yaw },
-          { ...to, yaw },
-          vehicle,
-        );
-        expect(turn.hit, `vướng khi đổi hướng tại cọc ${i}`).toBeNull();
-        expect(move.hit, `vướng đoạn ${i} đến ${i + 1}`).toBeNull();
-        previousYaw = yaw;
-      }
+      for (const point of course.checkpoints)
+        expect(drivingGroundWalkable(point, vehicle)).toBe(true);
+      expect(drivingGroundWalkable({ x: 0.5, y: 0.5 }, vehicle)).toBe(false);
     },
   );
 });

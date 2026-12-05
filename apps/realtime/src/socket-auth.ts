@@ -2,8 +2,9 @@ import jwt, { type JwtPayload } from "jsonwebtoken";
 import type { Socket } from "socket.io";
 import type { RealtimeLook, RealtimeMarriage } from "@avoria/contracts";
 import type { Position } from "@avoria/domain";
-import type { VehicleCode, ZoneId } from "@avoria/game-config";
+import type { VehicleCode } from "@avoria/game-config";
 import type { ChatStore } from "./chat-store";
+import type { InteriorSocketData } from "./interior/gateway";
 
 export interface WalkingPet {
   species: string;
@@ -27,7 +28,7 @@ export interface SocketData {
   zoneId?: string;
   pos?: Position;
   /** Đang trong phòng nào; door = chỗ cửa ngoài phố (presence/checkpoint dùng chỗ này). */
-  interior?: { code: string; room: number; door: Position; doorZone: ZoneId };
+  interior?: InteriorSocketData["interior"];
   cell?: string;
   vehicle?: VehicleCode | null;
   fuelM: number;

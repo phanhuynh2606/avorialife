@@ -50,10 +50,13 @@ it("ghi đường thi dù không có đơn và bắt việc rời vạch giữa 
   const first = course.checkpoints[0]!;
   const driver = () => ({
     ...first,
+    attemptId: "attempt",
     meters: 0,
     cityVisit: "visit",
     vehicle: "motorbike",
   });
+  await runtime.sample(() => ({ ...driver(), attemptId: "other" }), vehicles);
+  expect(samples).toHaveLength(0);
   await runtime.sample(driver, vehicles);
   runtime.moved(
     "player",

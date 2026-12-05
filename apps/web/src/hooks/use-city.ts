@@ -3,7 +3,7 @@
 import { INTERIORS, JOBS_CONFIG, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
-import type { ChatMessageEvent, RealtimePlayerState, ShipperOfferEvent, TableView } from "@avoria/contracts";
+import type { ChatMessageEvent, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -59,7 +59,7 @@ export function useCity(input: Input) {
   const [place, setPlace] = useState<Place>("farm");
   const placeRef = useRef(place);
   placeRef.current = place;
-  const [citySpawn, setCitySpawn] = useState<{ x: number; y: number } | undefined>(undefined);
+  const [citySpawn, setCitySpawn] = useState<ZoneSnapshotEvent["self"]>();
   const [cityErr, setCityErr] = useState<string | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
@@ -194,7 +194,7 @@ export function useCity(input: Input) {
         setInterior(inside?.code ?? null);
         setInteriorRoom(inside?.room ?? 1);
         setCitySpawn(snap.self);
-        lastCityPosRef.current = { x: snap.self.x, y: snap.self.y };
+        lastCityPosRef.current = { x: snap.self.x, y: snap.self.y, riding: snap.self.riding, vehicleYaw: snap.self.vehicleYaw };
         resetCityView();
         rememberCity(true);
         setPlace("city");

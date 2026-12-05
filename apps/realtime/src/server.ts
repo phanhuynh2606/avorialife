@@ -29,6 +29,8 @@ import {
   FUEL_CONFIG,
   FUEL_STATIONS,
   LICENSE_CENTER_POI,
+  drivingGroundZone,
+  drivingGroundWalkable,
   applyVehiclesConfig,
   SPAWN_POINT,
   interiorOfZone,
@@ -47,6 +49,7 @@ import {
   isWalkable,
   pushingInWalkingStreet,
   rideSpeedAt,
+  vehicleSpeed,
   zoneAt,
   type VehicleCode,
   type VehicleDef,
@@ -173,24 +176,18 @@ export function createRealtimeServer(
   const online = new Map<string, GameSocket>();
   if (opts.shipper) {
     const shipper = opts.shipper;
-    server.once("close", startShipperRuntime({
-      ...shipper,
-      tick: (...args) => {
-        // Vạch xuất phát bãi thi hẹp hơn POI: ghi presence mới cả khi xe vừa dừng để API chấm đúng chỗ
-        const { at, radius } = LICENSE_CENTER_POI;
-        for (const { data } of online.values()) {
-          const pos = data.pos;
-          if (!data.interior && pos && Math.abs(pos.x - at.x) <= radius && Math.abs(pos.y - at.y) <= radius)
-            writePresence(data);
-        }
-        return shipper.tick(...args);
-      },
-    }, (playerId) => {
+    server.once("close", startShipperRuntime(shipper, (playerId) => {
       const d = online.get(playerId)?.data;
       if (!d?.cityVisit || !d.pos || d.interior) return null;
       return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
     }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
-    (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END)));
+    (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END),
+    (playerId) => {
+      const d = online.get(playerId)?.data;
+      const attemptId = d?.interior?.exam?.id;
+      if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId)) return null;
+      return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.vehicle ?? null : null };
+    }));
   }
   const minigame =
     opts.minigameConfig &&
@@ -418,7 +415,10 @@ export function createRealtimeServer(
         presenceKey(d.playerId),
         JSON.stringify(
           d.interior
-            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true }
+            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true,
+                ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId)
+                  ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null } }
+                  : {}) }
             : { zoneId: d.zoneId ?? null, x: d.pos?.x ?? null, y: d.pos?.y ?? null,
                 cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null },
         ),
@@ -501,6 +501,7 @@ export function createRealtimeServer(
       zoneId,
       protocolVersion: REALTIME_PROTOCOL_VERSION,
       self: { x: socket.data.pos!.x, y: socket.data.pos!.y,
+        ...(socket.data.riding ? { riding: true, vehicleYaw: socket.data.vehicleYaw } : {}),
         ...(socket.data.marriage ? { marriage: socket.data.marriage } : {}) },
       players: others.map((s) => stateOf(s.data)),
     } satisfies ZoneSnapshotEvent);
@@ -634,13 +635,23 @@ export function createRealtimeServer(
     });
 
     registerInteriorHandlers(socket, {
-      leaveZone: (s) => {
+      leaveZone: (s, keepVisit) => {
         leaveZone(s);
-        s.data.cityVisit = undefined;
+        if (!keepVisit) s.data.cityVisit = undefined;
         writePresence(s.data);
       },
       enterZone,
       fail,
+      examEntry: async (s) => {
+        const d = s.data;
+        const vehicle = d.vehicle;
+        const license = opts.shipper?.license;
+        if (!license || !vehicle || !d.riding || !d.cityVisit || Date.now() < d.chargeUntil) return null;
+        const entry = await license.entry(d.playerId, vehicle, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES);
+        if (!entry || d.vehicle !== vehicle || !d.riding || Date.now() < d.chargeUntil ||
+          !drivingGroundWalkable(entry.spawn, vehicle)) return null;
+        return { ...entry, vehicle, zoneId: drivingGroundZone(d.playerId) };
+      },
       // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis
       zoneSize: (zoneId) => io.of("/").adapter.rooms.get(zoneId)?.size ?? 0,
     });
@@ -698,14 +709,15 @@ export function createRealtimeServer(
       const distance = Math.hypot(target.x - d.pos.x, target.y - d.pos.y);
       // Xe đang cắm sạc chưa đi được
       const inside = d.interior?.code;
+      const examId = d.interior?.exam?.id;
       const riding =
-        !inside && !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
+        (!inside || !!examId) && !!parse.data.riding && !!d.vehicle && Date.now() >= d.chargeUntil;
       // Xe hết xăng chỉ được dắt bộ, nhưng vẫn cho chạy bộ như người đi bộ
       const pet = inside ? null : d.walkingPet;
       const walkBonus = pet?.fedUntil && pet.fedUntil.getTime() > now ? pet.walkSpeedBonus : 0;
       const footSpeed = Math.max(WORLD_CONFIG.runSpeed, WORLD_CONFIG.walkSpeed * (1 + walkBonus));
       const speed = riding
-        ? rideSpeedAt(d.vehicle!, d.fuelM, d.pos)
+        ? examId ? vehicleSpeed(d.vehicle!, d.fuelM) : rideSpeedAt(d.vehicle!, d.fuelM, d.pos)
         : footSpeed;
       const speedOk =
         distance === 0 ||
@@ -722,12 +734,14 @@ export function createRealtimeServer(
       const pathOk = speedOk && turnOk && (parse.data.vault
         ? !inside && !riding && !d.riding && isCityVaultLanding(d.pos, target)
         : inside
-        ? interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
+        ? examId && riding
+          ? drivingGroundWalkable(d.pos, d.vehicle!) && drivingGroundWalkable(target, d.vehicle!)
+          : interiorWalkable(inside, d.pos, 0.3, d.interior!.room) && interiorWalkable(inside, target, 0.3, d.interior!.room)
         : vehicleYaw !== undefined && fromYaw !== undefined
           ? !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
           : isPathWalkable(d.pos, target));
       if (!pathOk) {
-        if (speedOk && turnOk && riding && !parse.data.vault && d.cityVisit) {
+        if (!inside && speedOk && turnOk && riding && !parse.data.vault && d.cityVisit) {
           void opts.shipper?.collided(d.playerId, now)
             .catch((error) => console.error("[Realtime] Không ghi được va chạm Shipper:", error));
         }
@@ -748,11 +762,13 @@ export function createRealtimeServer(
       d.moveCredit = Math.min(Math.max(elapsed - distance / (speed * 1.1), 0), MOVE_CREDIT_MAX_S);
       if (!inside) {
         d.shipperMeters = (d.shipperMeters ?? 0) + distance;
-        if ((distance > 0 || d.riding !== riding) && d.cityVisit) {
+        if (distance > 0 && d.cityVisit) {
           void opts.shipper?.moved(d.playerId, {
             ...target, at: now, meters: d.shipperMeters, cityVisit: d.cityVisit,
-          }, riding ? d.vehicle ?? null : null, distance > 0).catch((error) => console.error("[Realtime] Không ghi được chuyển động ngoài phố:", error));
+          }).catch((error) => console.error("[Realtime] Không ghi được chuyển động ngoài phố:", error));
         }
+      } else if (examId && d.cityVisit && (distance > 0 || d.riding !== riding)) {
+        opts.shipper?.license?.moved(d.playerId, { ...target, at: now, meters: 0, cityVisit: d.cityVisit, attemptId: examId }, riding ? d.vehicle ?? null : null);
       }
       if (d.riding !== riding) {
         d.riding = riding;
@@ -761,7 +777,7 @@ export function createRealtimeServer(
       d.vehicleYaw = vehicleYaw;
       jobs?.onMove();
       // dắt xe qua phố đi bộ thì không tốn xăng/điện
-      if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0 && !pushingInWalkingStreet(target)) {
+      if (riding && (VEHICLES[d.vehicle!]?.energy ?? "none") !== "none" && d.fuelM > 0 && (examId || !pushingInWalkingStreet(target))) {
         const used = Math.min(distance, d.fuelM);
         d.fuelM -= used;
         d.fuelUsed += used;

@@ -117,7 +117,7 @@ beforeAll(async () => {
           delayedBikeLookup.entered();
           await delayedBikeLookup.gate;
         }
-        return id === "car-at-post" ? { kind: "car", fuelM: 100 } : null;
+        return id === "car-at-post" || id === "si1" ? { kind: "car", fuelM: 100 } : null;
       },
       burn: async () => undefined,
     },
@@ -683,11 +683,16 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect((await insideB).players.map((p: any) => p.playerId)).toContain("si1");
     expect((await spawn).playerId).toBe("si2");
 
+    const walked = once<PlayerMovedEvent>(b, RealtimeEvents.PLAYER_MOVED);
+    await sleep(150);
+    move(a, snapA.self.x, snapA.self.y + 0.1, true);
+    expect(await walked).toMatchObject({ playerId: "si1", riding: false });
+
     // đi xuyên bục xe bị kéo lại
     const fix = once(a, RealtimeEvents.MOVEMENT_CORRECTION);
     await sleep(400);
     move(a, 14, 9.5);
-    expect(await fix).toMatchObject(INTERIORS.showroom_oto!.spawn);
+    expect(await fix).toMatchObject({ x: snapA.self.x, y: snapA.self.y + 0.1 });
 
     const out = once(a, RealtimeEvents.ZONE_SNAPSHOT);
     a.emit(RealtimeEvents.INTERIOR_LEAVE);

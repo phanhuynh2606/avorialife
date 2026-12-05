@@ -2,6 +2,7 @@
 // Một Canvas cho cả vườn và phố (`place`): đổi cảnh bên trong để không phải khởi tạo lại WebGPU khi ra/vào phố.
 import { Showroom } from "./interior/showroom";
 import { GameHallRoom } from "./interior/game-hall";
+import { DrivingGround } from "./interior/DrivingGround";
 import { NpcShopRoom } from "./interior/NpcShopRoom";
 import { LivestockLayer } from "./livestockLayer";
 import { FarmKennel } from "./kennel";
@@ -22,7 +23,7 @@ import { GatePortal } from "./gatePortal";
 import { Flies, Well } from "./well";
 import { Bathhouse } from "./bathhouse";
 import { GarageShed } from "./garage-shed";
-import { INTERIORS, HANG_HANH, WEATHER, type VehicleCode } from "@avoria/game-config";
+import { DRIVING_GROUND, INTERIORS, HANG_HANH, WEATHER, type VehicleCode } from "@avoria/game-config";
 import type { CharacterLook, WorldWeather } from "@avoria/contracts";
 import {
   memo,
@@ -370,7 +371,7 @@ export const GameCanvas = memo(function GameCanvas({
   /** Tầng đang đứng trong Cung Giải Trí (1 = tầng trệt). */
   interiorRoom?: number;
   /** Chỗ đứng ngoài phố server trả trong zone:snapshot (toạ độ bản đồ). */
-  citySpawn?: { x: number; y: number };
+  citySpawn?: { x: number; y: number; riding?: boolean; vehicleYaw?: number };
   /** Xe đang chọn (null = chưa có xe) và số mét còn chạy được. */
   vehicle?: VehicleCode | null;
   /** Người chơi đã sở hữu ít nhất 1 ô tô → lán xe ở vườn tự mở rộng. */
@@ -401,6 +402,7 @@ export const GameCanvas = memo(function GameCanvas({
   const { place, interior, room: interiorRoom, quality } = rendered.scene;
   const interiorDef = place === "interior" && interior ? INTERIORS[interior] : undefined;
   const gameHall = interiorDef?.kind === "game_hall";
+  const drivingGround = interiorDef?.kind === DRIVING_GROUND.kind;
   const avatarKey = `${rendered.key}:${character?.preset ?? ""}`;
   const [readyAvatarKey, setReadyAvatarKey] = useState<string>();
   const [readyGeometryKey, setReadyGeometryKey] = useState<number>();
@@ -550,7 +552,7 @@ export const GameCanvas = memo(function GameCanvas({
       }}
     >
       <ContactShadows enabled={place === "city" || Q.shadow === 0}>
-      {place === "interior" && !hangHanh && <color attach="background" args={["#334252"]} />}
+      {place === "interior" && !hangHanh && !drivingGround && <color attach="background" args={["#334252"]} />}
       {place !== "interior" && (
         <>
           <color attach="background" args={[L.fog]} />
@@ -567,6 +569,8 @@ export const GameCanvas = memo(function GameCanvas({
             <HangHanhDistrict bridge={bridge} hour={hour} shadowSize={Q.shadow} />
           ) : gameHall ? (
             <GameHallRoom bridge={bridge} code={interior} room={interiorRoom} onReady={onHallReady} />
+          ) : drivingGround ? (
+            <DrivingGround bridge={bridge} />
           ) : interiorDef?.kind === "npc_shop" ? (
             <NpcShopRoom bridge={bridge} code={interior} def={interiorDef} lowQuality={quality === "Thấp"} />
           ) : (
@@ -578,7 +582,10 @@ export const GameCanvas = memo(function GameCanvas({
             interior={interior}
             interiorRoom={interiorRoom}
             spawn={spawn}
-            spawnYaw={hangHanh ? 0 : Math.PI}
+            spawnYaw={drivingGround ? citySpawn?.vehicleYaw : hangHanh ? 0 : Math.PI}
+            autoRide={drivingGround && citySpawn?.riding}
+            vehicle={drivingGround ? vehicle : undefined}
+            fuelM={drivingGround ? fuelM : undefined}
             character={character}
             onAvatarReady={onAvatarReady}
             bridge={bridge}
@@ -608,8 +615,9 @@ export const GameCanvas = memo(function GameCanvas({
             fuelM={fuelM}
             night={night}
             rain={outdoorWeather?.weather.code === WEATHER.RAINY}
-            autoRide={autoRide}
+            autoRide={autoRide || citySpawn?.riding}
             spawn={spawn}
+            spawnYaw={citySpawn?.vehicleYaw}
             character={character}
             onAvatarReady={onAvatarReady}
             bridge={bridge}

@@ -8,6 +8,7 @@ import {
 } from "@avoria/domain";
 import {
   DRIVING_LICENSE,
+  DrivingExamSnapshotSchema,
   SHIPPER_ARRIVAL_SAMPLING,
   SHIPPER_CLASS,
   shipperClassForVehicle,
@@ -19,7 +20,10 @@ import type Redis from "ioredis";
 const MAX_TRAIL_POINTS = 64;
 const BUFFER_RECOVERY_MS = 5 * 60 * 1000;
 
-type Driver = Omit<ShipperPathSample, "at"> & { vehicle: string | null };
+export type ExamDriver = Omit<ShipperPathSample, "at"> & {
+  vehicle: string | null;
+  attemptId: string;
+};
 interface Track {
   id: string;
   license: string;
@@ -49,14 +53,46 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
     };
   };
   return {
-    moved(playerId: string, sample: ShipperPathSample, vehicle: string | null) {
+    async entry(
+      playerId: string,
+      vehicle: string,
+      vehicles: Record<string, VehicleDef>,
+    ) {
+      const attempt = await db.drivingExamAttempt.findFirst({
+        where: { playerId, phase: DrivingExamPhase.SAFETY },
+        select: { id: true, license: true, snapshot: true },
+      });
+      if (!attempt) return null;
+      const expected =
+        attempt.license === DRIVING_LICENSE.A1
+          ? SHIPPER_CLASS.MOTO
+          : SHIPPER_CLASS.CAR;
+      if (
+        !Object.hasOwn(vehicles, vehicle) ||
+        shipperClassForVehicle(vehicles[vehicle]) !== expected
+      )
+        return null;
+      const snapshot = DrivingExamSnapshotSchema.safeParse(attempt.snapshot);
+      if (!snapshot.success) return null;
+      const [spawn, next] = snapshot.data.course.checkpoints;
+      return {
+        attemptId: attempt.id,
+        spawn: spawn!,
+        yaw: Math.atan2(next!.x - spawn!.x, next!.y - spawn!.y),
+      };
+    },
+    moved(
+      playerId: string,
+      sample: ShipperPathSample & { attemptId: string },
+      vehicle: string | null,
+    ) {
       const track = active.get(playerId);
-      if (!track) return;
+      if (track?.id !== sample.attemptId) return;
       if (track.trail.length >= MAX_TRAIL_POINTS) track.overflow = true;
       else track.trail.push(point(sample, vehicle, track.license));
     },
     async sample(
-      driver: (playerId: string) => Driver | null,
+      driver: (playerId: string) => ExamDriver | null,
       vehicles: Record<string, VehicleDef>,
     ) {
       const rows = await db.drivingExamAttempt.findMany({
@@ -78,7 +114,12 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
       fleet = vehicles;
       for (const attempt of rows) {
         const current = driver(attempt.playerId);
-        if (!current || !attempt.deadlineAt || !attempt.startedAt) continue;
+        if (
+          current?.attemptId !== attempt.id ||
+          !attempt.deadlineAt ||
+          !attempt.startedAt
+        )
+          continue;
         const prior = active.get(attempt.playerId);
         const trace = prior?.id === attempt.id ? prior : undefined;
         const sample: DrivingTraceSample = {

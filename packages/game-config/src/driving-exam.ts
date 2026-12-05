@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPathWalkable, isWalkable, POIS } from "./hanoi-world";
+import { POIS } from "./hanoi-world";
 import { POI_SERVICE } from "./world";
 
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
@@ -10,6 +10,15 @@ export const LICENSE_CENTER_POI = POIS.find((p) =>
   p.services?.includes(POI_SERVICE.LICENSE_EXAM),
 )!;
 const at = LICENSE_CENTER_POI.at;
+export const DRIVING_GROUND = {
+  code: "bai_sat_hach",
+  kind: "driving_ground",
+  name: "Bãi sát hạch",
+  w: 56,
+  d: 70,
+  door: { x: 28, y: 67, r: 2 },
+} as const;
+const courseOrigin = { x: 8, y: 32 };
 
 const point = z
   .object({ x: z.number().finite(), y: z.number().finite() })
@@ -21,21 +30,35 @@ const courseShape = z
     laneRadiusM: z.number().positive().max(6),
   })
   .strict();
-const course = courseShape.refine(
+const course = courseShape.transform((value) => {
+  const first = value.checkpoints[0]!;
+  // Bản publish cũ và lượt đã trả phí lưu cọc theo tọa độ Quảng Trường Bến Sen.
+  if (
+    Math.max(Math.abs(first.x - at.x), Math.abs(first.y - at.y)) >
+    LICENSE_CENTER_POI.radius
+  )
+    return value;
+  return {
+    ...value,
+    checkpoints: value.checkpoints.map(({ x, y }) => ({
+      x: x - at.x + courseOrigin.x,
+      y: y - at.y + courseOrigin.y,
+    })),
+  };
+});
+const groundCourse = course.refine(
   ({ checkpoints, checkpointRadiusM, laneRadiusM }) =>
     checkpointRadiusM <= laneRadiusM &&
     checkpoints.every((p, i) => {
       const previous = checkpoints[i - 1];
-      if (!previous)
-        return (
-          isWalkable(p) &&
-          Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) +
-            checkpointRadiusM <=
-            LICENSE_CENTER_POI.radius
-        );
       return (
-        isPathWalkable(previous, p) &&
-        Math.hypot(p.x - previous.x, p.y - previous.y) > 2 * checkpointRadiusM
+        p.x >= laneRadiusM &&
+        p.x <= DRIVING_GROUND.w - laneRadiusM &&
+        p.y >= laneRadiusM &&
+        p.y <= DRIVING_GROUND.d - laneRadiusM &&
+        (!previous ||
+          Math.hypot(p.x - previous.x, p.y - previous.y) >
+            2 * checkpointRadiusM)
       );
     }),
   "Cọc phải ở vùng đi được, cách nhau hơn đường kính và nằm trong vạch",
@@ -108,7 +131,7 @@ const question = z
   );
 
 const checkpoints = (offsets: readonly (readonly [number, number])[]) =>
-  offsets.map(([x, y]) => ({ x: at.x + x, y: at.y + y }));
+  offsets.map(([x, y]) => ({ x: courseOrigin.x + x, y: courseOrigin.y + y }));
 
 const courseA1 = {
   checkpoints: checkpoints([
@@ -160,7 +183,10 @@ export const DrivingExamConfigSchema = z
     retryCooldown: z.number().int().positive().max(86_400).default(60),
     practicalSeconds: z.number().int().min(15).max(180).default(120),
     courses: z
-      .object({ A1: course.default(courseA1), B: course.default(courseB) })
+      .object({
+        A1: groundCourse.default(courseA1),
+        B: groundCourse.default(courseB),
+      })
       .strict()
       .default({}),
   })
@@ -180,5 +206,5 @@ export const DrivingExamSnapshotSchema = z.object({
   passScore: z.number().int().positive(),
   retryCooldown: z.number().int().positive(),
   practicalSeconds: z.number().int().positive(),
-  course: courseShape,
+  course: groundCourse,
 });

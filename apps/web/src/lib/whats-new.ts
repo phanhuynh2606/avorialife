@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Thi sa hình A1 và B trong Bãi sát hạch riêng. Xong lượt, bạn trở lại Quảng Trường Bến Sen cùng xe.",
       "Thi bằng A1 hoặc B tại Quảng Trường Bến Sen để mở đường nâng hạng Shipper Máy và Ô tô.",
       "Điện thoại hiện chấm đỏ, dùng vị trí thật để chỉ đường và cho xem nhanh Shipper, Ví & Chợ, Vườn & Thú, Nhiệm vụ, Lán Xe.",
       "Crab chấm sao và gửi nhận xét sau mỗi chuyến giao. Tiền boa tính theo sao, còn đơn VIP cần đủ uy tín và sao trung bình.",

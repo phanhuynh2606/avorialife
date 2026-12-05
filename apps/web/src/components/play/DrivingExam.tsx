@@ -134,7 +134,7 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
               );
               const licensed = board.licenses.includes(license);
               const wait = previous?.retryAt
-                ? Math.ceil((Date.parse(previous.retryAt) - now) / 1000)
+                ? Date.parse(previous.retryAt) - now
                 : 0;
               return (
                 <section key={license} className="gpn-section">
@@ -165,7 +165,7 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                         onClick={() => setConfirm(license)}
                       >
                         {wait > 0
-                          ? `Thi lại sau ${wait} giây`
+                          ? `Thi lại sau ${Math.max(1, Math.floor(wait / 1000))} giây`
                           : `Đăng ký thi · ${board.offer.feeXu[license]} Xu`}
                       </button>
                     </>
@@ -208,13 +208,23 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
 interface DrivingExamHudProps {
   attempt: DrivingExamView;
   exam: DrivingExamState;
+  inGround: boolean;
+  onEnter: () => void;
+  onAbandon: () => void;
 }
 
-export function DrivingExamHud({ attempt, exam }: DrivingExamHudProps) {
+export function DrivingExamHud({
+  attempt,
+  exam,
+  inGround,
+  onEnter,
+  onAbandon,
+}: DrivingExamHudProps) {
   const now = useClock(exam.offset);
-  const seconds = attempt.deadlineAt
-    ? Math.max(0, Math.ceil((Date.parse(attempt.deadlineAt) - now) / 1000))
+  const remaining = attempt.deadlineAt
+    ? Math.max(0, Date.parse(attempt.deadlineAt) - now)
     : 0;
+  const seconds = Math.max(1, Math.floor(remaining / 1000));
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <strong>
@@ -222,23 +232,29 @@ export function DrivingExamHud({ attempt, exam }: DrivingExamHudProps) {
       </strong>
       {attempt.phase === SAFETY ? (
         <>
-          <p>Đưa xe vào vòng vàng, nhìn theo vạch tới cọc kế tiếp.</p>
+          <p>
+            {inGround
+              ? "Dừng trong vòng vàng để bắt đầu."
+              : "Hãy lên đúng hạng xe tại cửa trung tâm sát hạch."}
+          </p>
           <button
             type="button"
             className="gpn-btn sm"
             disabled={exam.busy}
-            onClick={() =>
-              void exam.run({ action: CHECK, attemptId: attempt.id })
+            onClick={
+              inGround
+                ? () => void exam.run({ action: CHECK, attemptId: attempt.id })
+                : onEnter
             }
           >
             {attempt.license === DRIVING_LICENSE.A1
-              ? "Đội mũ và bắt đầu"
-              : "Thắt dây an toàn và bắt đầu"}
+              ? "Đội mũ và vào thi"
+              : "Thắt dây an toàn và vào thi"}
           </button>
         </>
       ) : (
         <p>
-          {seconds === 0
+          {remaining === 0
             ? "Đang chấm kết quả…"
             : attempt.next === 0
               ? `Chờ tín hiệu xuất phát · ${seconds} giây`
@@ -250,17 +266,27 @@ export function DrivingExamHud({ attempt, exam }: DrivingExamHudProps) {
           {exam.error}
         </p>
       )}
+      {inGround && (
+        <button
+          type="button"
+          className="gpn-btn sm alt"
+          disabled={exam.busy}
+          onClick={onAbandon}
+        >
+          Bỏ thi và ra phố
+        </button>
+      )}
     </aside>
   );
 }
 
 function useClock(offset: number) {
-  const [now, setNow] = useState(Date.now);
+  const [, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return now + offset;
+  return Date.now() + offset;
 }
 
 export function drivingExamOutcome(attempt: DrivingExamView) {

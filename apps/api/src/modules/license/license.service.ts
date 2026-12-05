@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { z } from "zod";
 import {
   BadRequestException,
   ConflictException,
@@ -38,13 +39,21 @@ import { lockPlayer } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
-import { getCityVisit } from "../shipper/shipper-shift";
 
 const { THEORY, SAFETY, PRACTICE, FAILED, PASSED } = DrivingExamPhase;
 const activePhases = [THEORY, SAFETY, PRACTICE];
 const isActive = (attempt: DrivingExamAttempt) =>
   attempt.phase !== FAILED && attempt.phase !== PASSED;
 type Snapshot = ReturnType<typeof DrivingExamSnapshotSchema.parse>;
+const examPresence = z.object({
+  exam: z.object({
+    attemptId: z.string(),
+    cityVisit: z.string().min(1),
+    vehicle: z.string().nullish(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+  }),
+});
 
 function view(attempt: DrivingExamAttempt, next = 0): DrivingExamView {
   const snapshot = DrivingExamSnapshotSchema.parse(attempt.snapshot);
@@ -94,9 +103,31 @@ export class LicenseService {
     ]);
     const { feeXu, questionCount, passScore, practicalSeconds, retryCooldown } =
       data.drivingExam;
+    const now = Date.now();
+    const views = await Promise.all(
+      attempts
+        .filter((attempt) => attempt !== null)
+        .map((attempt) =>
+          attempt.phase === PRACTICE &&
+          attempt.deadlineAt &&
+          now >= attempt.deadlineAt.getTime() + DRIVING_PATH_GRACE_MS
+            ? this.advance(playerId, {
+                action: DRIVING_EXAM_ACTION.JUDGE,
+                attemptId: attempt.id,
+              })
+            : view(attempt),
+        ),
+    );
     return {
-      attempts: attempts.flatMap((attempt) => (attempt ? [view(attempt)] : [])),
-      licenses: player.drivingLicenses,
+      attempts: views,
+      licenses: [
+        ...new Set([
+          ...player.drivingLicenses,
+          ...views
+            .filter((attempt) => attempt.phase === PASSED)
+            .map((attempt) => attempt.license),
+        ]),
+      ],
       offer: {
         feeXu,
         questionCount,
@@ -292,10 +323,14 @@ export class LicenseService {
   }
 
   private async startPractice(attempt: DrivingExamAttempt, snapshot: Snapshot) {
-    const [presence, { data: fleet }] = await Promise.all([
-      getCityVisit(this.redis, attempt.playerId),
+    const [raw, { data: fleet }] = await Promise.all([
+      this.redis.get("presence:" + attempt.playerId),
       this.config.get("vehicles"),
     ]);
+    const parsed = examPresence.safeParse(raw ? JSON.parse(raw) : null);
+    const presence = parsed.success ? parsed.data.exam : null;
+    if (presence?.attemptId !== attempt.id)
+      throw new BadRequestException("Hãy vào Bãi sát hạch để bắt đầu");
     const code = presence?.vehicle;
     const kind =
       code && Object.hasOwn(fleet, code)
@@ -306,17 +341,15 @@ export class LicenseService {
         ? SHIPPER_CLASS.MOTO
         : SHIPPER_CLASS.CAR;
     const start = snapshot.course.checkpoints[0]!;
-    if (!presence || kind !== expected)
+    if (kind !== expected)
       throw new BadRequestException(
         expected === SHIPPER_CLASS.MOTO
           ? "Hãy lên xe máy hoặc xe điện để thi A1"
           : "Hãy lên ô tô để thi bằng B",
       );
     if (
-      typeof presence.x !== "number" ||
-      typeof presence.y !== "number" ||
       Math.hypot(presence.x - start.x, presence.y - start.y) >
-        snapshot.course.checkpointRadiusM
+      snapshot.course.checkpointRadiusM
     )
       throw new BadRequestException("Hãy dừng xe trong vòng vạch xuất phát");
     const startedAt = new Date();

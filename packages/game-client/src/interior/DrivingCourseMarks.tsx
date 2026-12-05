@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Object3D, Color, type InstancedMesh } from "three/webgpu";
 import type { GameBridge, GameCommand } from "../bridge";
-import { citySurfaceHeight } from "../city-surface";
 
 interface DrivingCourseMarksProps {
   bridge: GameBridge;
@@ -35,7 +34,7 @@ export function DrivingCourseMarks({ bridge }: DrivingCourseMarksProps) {
       length: number,
       shade: string,
     ) => {
-      transform.position.set(x, citySurfaceHeight(x, z) + 0.035, z);
+      transform.position.set(x, 0.035, z);
       transform.rotation.y = yaw;
       transform.scale.set(1, 1, length);
       transform.updateMatrix();
@@ -68,7 +67,7 @@ export function DrivingCourseMarks({ bridge }: DrivingCourseMarksProps) {
         const cx = target.x + nx;
         const cz = target.y + nz;
         line(index * 3 + 1 + side, x + nx, z + nz, yaw, length, "#eaad71");
-        transform.position.set(cx, citySurfaceHeight(cx, cz) + 0.27, cz);
+        transform.position.set(cx, 0.27, cz);
         transform.rotation.y = 0;
         transform.scale.setScalar(1);
         transform.updateMatrix();
@@ -103,11 +102,7 @@ export function DrivingCourseMarks({ bridge }: DrivingCourseMarksProps) {
       {current && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[
-            current.x,
-            citySurfaceHeight(current.x, current.y) + 0.062,
-            current.y,
-          ]}
+          position={[current.x, 0.062, current.y]}
         >
           <ringGeometry
             args={[

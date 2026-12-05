@@ -22,6 +22,8 @@ const message = (error: unknown) =>
 
 export function useDrivingExam(
   inCity: boolean,
+  inGround: boolean,
+  groundReady: boolean,
   panelOpen: boolean,
   bridge: GameBridge,
   onChanged: (attempt: DrivingExamView) => void,
@@ -104,10 +106,12 @@ export function useDrivingExam(
     bridge.send({
       type: "drivingCourse",
       course:
-        inCity && (phase === SAFETY || phase === PRACTICE) ? course : undefined,
+        inGround && (phase === SAFETY || phase === PRACTICE)
+          ? course
+          : undefined,
       checkpoint,
     });
-  }, [bridge, checkpoint, course, inCity, phase]);
+  }, [bridge, checkpoint, course, inGround, phase]);
   useEffect(
     () => () => bridge.send({ type: "drivingCourse", checkpoint: 0 }),
     [bridge],
@@ -148,30 +152,43 @@ export function useDrivingExam(
     };
   }, [apply, attemptId, inCity, onChanged, phase]);
 
-  const run = async (
-    command: Exclude<DrivingExamCommand, { action: "judge" }>,
-  ) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const request =
-        command.action === DRIVING_EXAM_ACTION.START ? idempotentApi : api;
-      const attempt = DrivingExamViewSchema.parse(
-        await request(path, { method: "POST", body: JSON.stringify(command) }),
-      );
-      apply(attempt);
-      if (command.action === DRIVING_EXAM_ACTION.START) onChanged(attempt);
-      return attempt;
-    } catch (e) {
-      setError(message(e));
-      return undefined;
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
+  const run = useCallback(
+    async (command: Exclude<DrivingExamCommand, { action: "judge" }>) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        const request =
+          command.action === DRIVING_EXAM_ACTION.START ? idempotentApi : api;
+        const attempt = DrivingExamViewSchema.parse(
+          await request(path, {
+            method: "POST",
+            body: JSON.stringify(command),
+          }),
+        );
+        apply(attempt);
+        if (
+          command.action === DRIVING_EXAM_ACTION.START ||
+          attempt.phase === FAILED
+        )
+          onChanged(attempt);
+        return attempt;
+      } catch (e) {
+        setError(message(e));
+        return undefined;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [apply, onChanged],
+  );
+
+  useEffect(() => {
+    if (groundReady && phase === SAFETY && attemptId)
+      void run({ action: DRIVING_EXAM_ACTION.SAFETY, attemptId });
+  }, [attemptId, groundReady, phase, run]);
 
   return { active, board, error, busy, offset, refresh, run };
 }

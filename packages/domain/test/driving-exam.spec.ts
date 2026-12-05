@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
 import {
   drivingExamStart,
   gradeDrivingPractice,
@@ -52,6 +53,19 @@ describe("sát hạch bằng lái", () => {
   const start = sample(200, 0, 0);
   const turn = sample(700, 8, 0);
   const finish = sample(1200, 8, 8);
+
+  it.each(Object.entries(DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses))(
+    "chấm đậu sa hình %s theo tọa độ bãi",
+    (_license, course) => {
+      const samples = course.checkpoints.map((p, index) =>
+        sample(100 + 500 * index, p.x, p.y),
+      );
+      const deadline = samples.at(-1)!.at;
+      expect(
+        gradeDrivingPractice(samples, { ...exam, course, deadline }, deadline),
+      ).toMatchObject({ result: "passed", next: course.checkpoints.length });
+    },
+  );
 
   it("đậu khi đi qua các cọc theo thứ tự, kể cả khi qua cọc giữa hai lần ghi", () => {
     expect(
