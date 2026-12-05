@@ -36,6 +36,7 @@ export interface AdminState {
   playersHasMore: boolean;
   /** Tìm phía server (email/username/tên/id); append = trang tiếp theo. */
   searchPlayers: (q: string, append?: boolean) => Promise<void>;
+  refreshPlayer: (playerId: string) => Promise<void>;
   ledger: LedgerEntry[];
   auditLogs: AuditLogEntry[];
   activeDomain: ConfigDomain;
@@ -137,6 +138,10 @@ let ledgerFor = "";
 let searchSeq = 0;
 // Khớp PAGE trong admin.service searchPlayers
 const PLAYER_PAGE = 50;
+const mergePlayers = (fresh: PlayerData[], old: PlayerData[]) => {
+  const ids = new Set(fresh.map((p) => p.id));
+  return [...fresh, ...old.filter((p) => !ids.has(p.id))];
+};
 const playersPath = (q: string, skip: number) =>
   `players?q=${encodeURIComponent(q.trim())}&skip=${skip}`;
 
@@ -233,16 +238,27 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       ),
     });
     // Mở lại tab chỉ còn token: lấy thông tin Admin từ payload JWT (đã được server ký)
-    const claims = JSON.parse(
-      atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
-    ) as { sub: string; email: string; role: string };
+    let claims: { sub: string; email: string; role: string };
+    try {
+      claims = JSON.parse(
+        atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")),
+      );
+    } catch {
+      // Token hỏng: xoá và quay về đăng nhập thay vì kẹt ở màn đang tải
+      adminToken.clear();
+      set({ isAuthenticated: false, user: null, configLoaded: false, loading: false });
+      get().showNotification("Phiên đăng nhập hỏng, đăng nhập lại", "error");
+      return;
+    }
     set({
       user:
         get().user ??
         toAdminUser({ id: claims.sub, email: claims.email, role: claims.role }),
+      // Ghép theo id: trang 1 cập nhật số mới, các dòng đã "Tải thêm" vẫn giữ để Admin không bị đổi người đang chọn
       ...(players.status === "fulfilled" && {
-        players: players.value.map(toPlayer),
-        playersHasMore: players.value.length === PLAYER_PAGE,
+        players: mergePlayers(players.value.map(toPlayer), get().players),
+        playersHasMore:
+          players.value.length === PLAYER_PAGE || get().playersHasMore,
       }),
       ...(audit.status === "fulfilled" && {
         auditLogs: audit.value.map(toAudit),
@@ -272,7 +288,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       // Giữ bản đã tải trước đó (nếu có); lần đầu lỗi thì trang Cấu hình hiện lỗi + thử lại
       set({ configError: (cfg.reason as Error).message });
     }
-    const failed = [players, cfg].find(
+    const failed = [players, cfg, rbac].find(
       (r): r is PromiseRejectedResult => r.status === "rejected",
     );
     if (failed)
@@ -280,6 +296,15 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         `Không tải được dữ liệu: ${(failed.reason as Error).message}`,
         "error",
       );
+  },
+
+  // Đọc lại đúng 1 người (tìm theo id) để dòng ngoài trang 1 cũng có trạng thái mới
+  refreshPlayer: async (playerId) => {
+    const rows = await adminApi<ApiPlayer[]>(playersPath(playerId, 0)).catch(
+      () => [],
+    );
+    const fresh = rows.filter((r) => r.id === playerId).map(toPlayer);
+    if (fresh.length) set({ players: get().players.map((p) => (p.id === playerId ? fresh[0]! : p)) });
   },
 
   searchPlayers: async (q, append = false) => {
@@ -342,6 +367,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         body: { action, reason, ...(action === "MUTE" ? { minutes } : {}) },
       });
       await get().loadAll();
+      await get().refreshPlayer(playerId);
       get().showNotification(
         `Đã cập nhật trạng thái ${target?.name ?? playerId}: ${action}`,
         "success",

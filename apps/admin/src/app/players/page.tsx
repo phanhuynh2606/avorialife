@@ -301,7 +301,9 @@ export default function PlayersPage() {
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                         <MapPin className="h-3 w-3" />
                         {detail?.id !== selectedPlayer.id
-                          ? "…"
+                          ? detailError
+                            ? "Không tải được vị trí"
+                            : "…"
                           : detail.presence
                             ? `Online · ${detail.presence.indoors ? "trong nhà" : (detail.presence.zoneId ?? "ngoài phố")}`
                             : "Không ở ngoài phố / offline"}
@@ -400,6 +402,7 @@ export default function PlayersPage() {
                   <PlayerStatsGrid
                     player={selectedPlayer}
                     detail={detail?.id === selectedPlayer.id ? detail : null}
+                    error={detailError}
                   />
                 )}
 
@@ -494,8 +497,16 @@ export default function PlayersPage() {
 
                 {activeTab === "activity" &&
                   (detail?.id !== selectedPlayer.id ? (
-                    <p className="p-8 text-center text-sm text-muted-foreground">
-                      Đang tải lịch sử xử phạt…
+                    <p
+                      role={detailError ? "alert" : "status"}
+                      className={cn(
+                        "p-8 text-center text-sm",
+                        detailError ? "text-rose-500" : "text-muted-foreground",
+                      )}
+                    >
+                      {detailError
+                        ? `Không tải được lịch sử xử phạt: ${detailError}`
+                        : "Đang tải lịch sử xử phạt…"}
                     </p>
                   ) : detail.moderationActions.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">

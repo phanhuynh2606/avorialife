@@ -65,6 +65,8 @@ export default function PlayPage() {
   const singleTab = useSingleTab();
   const { profile, error, setError, reconnecting, guest, vehicleState, setVehicleState, setPets, homePets, walkingPet, guardPet, guardUnlockLevel, petFoodHours, look,
     houseLevel, setHouseLevel, serverInCityRef, load, patchBalance } = usePlayProfile();
+  // Khách không có chuông/banner: không poll để chấm đỏ không hiện số không xoá được
+  const ops = useOpsAnnouncements(!guest);
   // Bàn minigame 3D đang mở thì dừng vòng render cảnh phố (sự kiện từ lib/pause-3d)
   const [paused3d, setPaused3d] = useState(false);
   useEffect(() => onPause3d(setPaused3d), []);
@@ -77,7 +79,6 @@ export default function PlayPage() {
   const bagItems = useCallback(() => farmRef.current?.items, [farmRef]);
   const [toast, setToast] = useState<string | null>(null);
   const { badges, daily, notifications, refreshBadges } = useBadges(bagItems, setToast);
-  const ops = useOpsAnnouncements(true);
   const [sideOpen, setSideOpen] = useState<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
@@ -567,7 +568,7 @@ export default function PlayPage() {
           friendBadge={badges.friend}
           orderBadge={badges.order}
           mailBadge={badges.mail}
-          notificationBadge={(notifications?.unreadCount ?? 0) + ops.unread.length}
+          notificationBadge={(notifications?.unreadCount ?? 0) + (guest ? 0 : ops.unread.length)}
           tutorialFinished={!guest && !!daily?.tutorial.length && !activeTutorial}
           locationName={interior === HANG_HANH ? INTERIORS[interior]?.name : undefined}
           outdoorPosition={place === "city" && !interior ? citySpawn : undefined}

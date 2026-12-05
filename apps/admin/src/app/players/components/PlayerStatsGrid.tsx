@@ -16,6 +16,8 @@ interface PlayerStatsGridProps {
   player: PlayerData;
   /** Chi tiết từ players/:id; null khi đang tải */
   detail: PlayerDetail | null;
+  /** Lỗi tải chi tiết: hiện thay cho "đang tải" để không giống tải mãi */
+  error?: string;
 }
 
 const BARN_LABELS: Record<string, string> = {
@@ -26,7 +28,11 @@ const BARN_LABELS: Record<string, string> = {
 };
 
 // Lưới hiển thị chỉ số nhân vật, cấp độ, ví và chuồng trại (ADR-004 & ADR-005)
-export function PlayerStatsGrid({ player, detail }: PlayerStatsGridProps) {
+export function PlayerStatsGrid({
+  player,
+  detail,
+  error,
+}: PlayerStatsGridProps) {
   const xpMax = detail?.xpToNextLevel ?? 0;
   const xpPercent = Math.min(
     100,
@@ -50,7 +56,8 @@ export function PlayerStatsGrid({ player, detail }: PlayerStatsGridProps) {
             />
           </div>
           <div className="mt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-            {player.xp.toLocaleString()} / {xpMax ? xpMax.toLocaleString() : "…"}{" "}
+            {player.xp.toLocaleString()} /{" "}
+            {xpMax ? xpMax.toLocaleString() : error ? "?" : "…"}{" "}
             XP
           </div>
         </div>
@@ -118,8 +125,11 @@ export function PlayerStatsGrid({ player, detail }: PlayerStatsGridProps) {
             <TableBody>
               {!detail ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
-                    Đang tải…
+                  <TableCell
+                    colSpan={4}
+                    className={error ? "text-rose-500" : "text-muted-foreground"}
+                  >
+                    {error ? `Không tải được: ${error}` : "Đang tải…"}
                   </TableCell>
                 </TableRow>
               ) : barns.length === 0 ? (

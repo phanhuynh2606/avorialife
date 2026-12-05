@@ -111,7 +111,6 @@ export function toPlayer(p: ApiPlayer): PlayerData {
     avatar: (p.displayName || p.username)[0]?.toUpperCase() ?? "?",
     level: p.level,
     xp: Number(p.currentXp),
-    xpMax: 0,
     xu: Number(p.wallet?.gold ?? 0),
     gems: p.wallet?.gems ?? 0,
     energy: p.energy,
@@ -125,9 +124,7 @@ export function toPlayer(p: ApiPlayer): PlayerData {
         : status === "muted"
           ? `Cấm chat tới ${fmt(p.chatMutedUntil!)}`
           : "Hoạt động",
-    location: "—",
     registeredAt: fmt(p.createdAt),
-    penalties: [],
   };
 }
 
@@ -206,10 +203,12 @@ export function toGiftcode(g: {
   };
   maxUses: number | null;
   used: number;
+  startsAt: string | null;
   endsAt: string | null;
   disabled: boolean;
 }): GiftcodeItem {
   const expired = !!g.endsAt && new Date(g.endsAt) <= new Date();
+  const scheduled = !!g.startsAt && new Date(g.startsAt) > new Date();
   return {
     id: g.id,
     code: g.code,
@@ -225,6 +224,12 @@ export function toGiftcode(g: {
     expiresAt: g.endsAt
       ? new Date(g.endsAt).toLocaleDateString("vi-VN")
       : "Không hạn",
-    status: g.disabled ? "disabled" : expired ? "expired" : "active",
+    status: g.disabled
+      ? "disabled"
+      : expired
+        ? "expired"
+        : scheduled
+          ? "scheduled"
+          : "active",
   };
 }

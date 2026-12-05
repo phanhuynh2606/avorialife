@@ -83,8 +83,17 @@ export default function EconomyPage() {
     }
   }, []);
 
+  // Giữ bản chụp người đã chọn: gõ tìm làm đổi danh sách không được đổi người nhận điều chỉnh
+  const [picked, setPicked] = useState<(typeof players)[number] | null>(null);
+  useEffect(() => {
+    const hit = players.find((p) => p.id === selectedPlayerId);
+    if (hit) setPicked(hit);
+    else if (!selectedPlayerId && players[0]) setSelectedPlayerId(players[0].id);
+  }, [players, selectedPlayerId]);
   const targetPlayer =
-    players.find((p) => p.id === selectedPlayerId) || players[0];
+    picked?.id === selectedPlayerId
+      ? (players.find((p) => p.id === selectedPlayerId) ?? picked)
+      : undefined;
   const currentBalance = targetPlayer
     ? adjustCurrency === "Xu"
       ? targetPlayer.xu
@@ -126,7 +135,10 @@ export default function EconomyPage() {
       setValidationError("Số lượng điều chỉnh phải lớn hơn 0.");
       return;
     }
-    if (!targetPlayer) return;
+    if (!targetPlayer) {
+      setValidationError("Chọn người chơi nhận điều chỉnh trong danh sách.");
+      return;
+    }
     if (
       await prepareAdminAdjust(
         targetPlayer.id,
@@ -418,7 +430,12 @@ export default function EconomyPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {players.map((p) => (
+                        {[
+                          ...(picked && !players.some((p) => p.id === picked.id)
+                            ? [picked]
+                            : []),
+                          ...players,
+                        ].map((p) => (
                           <SelectItem key={p.id} value={p.id}>
                             {p.name} ({p.id}) — {p.xu.toLocaleString()} Xu /{" "}
                             {p.gems ?? p.ruby} Lượng

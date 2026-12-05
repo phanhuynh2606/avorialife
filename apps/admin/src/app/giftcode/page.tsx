@@ -314,9 +314,11 @@ export default function GiftcodePage() {
                             >
                               {c.status === "active"
                                 ? "Đang chạy"
-                                : c.status === "disabled"
-                                  ? "Đã tắt"
-                                  : "Hết hạn"}
+                                : c.status === "scheduled"
+                                  ? "Chưa tới ngày"
+                                  : c.status === "disabled"
+                                    ? "Đã tắt"
+                                    : "Hết hạn"}
                             </span>
                             {c.id && c.status !== "expired" && (
                               <Button

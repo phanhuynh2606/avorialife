@@ -209,5 +209,8 @@ export const AdminGiftcodeCreateSchema = z.object({
   startsAt: z.coerce.date().nullable().default(null),
   endsAt: z.coerce.date().nullable().default(null),
   reason,
+}).refine((g) => !g.startsAt || !g.endsAt || g.endsAt > g.startsAt, {
+  message: "Ngày hết hạn phải sau ngày bắt đầu",
+  path: ["endsAt"],
 });
 export type AdminGiftcodeCreate = z.infer<typeof AdminGiftcodeCreateSchema>;

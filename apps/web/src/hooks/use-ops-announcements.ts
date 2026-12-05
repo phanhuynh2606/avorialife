@@ -44,9 +44,9 @@ export function useOpsAnnouncements(enabled: boolean) {
     setRead((prev) => {
       const next = new Set(prev);
       ids.forEach((id) => next.add(id));
-      // Chỉ giữ id còn hiệu lực để localStorage không phình mãi
-      const live = new Set(list?.map((a) => a.id) ?? []);
-      localStorage.setItem(READ_KEY, JSON.stringify([...next].filter((id) => live.has(id))));
+      // Chỉ giữ id còn hiệu lực để localStorage không phình mãi; chưa có danh sách (đang tải/lỗi) thì giữ nguyên
+      const live = list ? new Set(list.map((a) => a.id)) : null;
+      localStorage.setItem(READ_KEY, JSON.stringify(live ? [...next].filter((id) => live.has(id)) : [...next]));
       return next;
     });
   }, [list]);

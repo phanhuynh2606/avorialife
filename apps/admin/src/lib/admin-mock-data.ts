@@ -42,7 +42,6 @@ export interface PlayerData {
   avatar: string;
   level: number;
   xp: number;
-  xpMax: number;
   xu: number;
   gems: number; // Tiền tệ cao cấp: Lượng (gems) theo chuẩn thiết kế v0.3
   ruby?: number; // fallback alias
@@ -52,15 +51,7 @@ export interface PlayerData {
   house: string;
   status: "active" | "muted" | "banned";
   statusLabel: string;
-  location: string;
   registeredAt: string;
-  penalties: {
-    type: string;
-    reason: string;
-    actor: string;
-    time: string;
-    duration: string;
-  }[];
 }
 
 export interface LedgerEntry {
@@ -231,7 +222,7 @@ export interface GiftcodeItem {
   usedCount: number;
   maxUses: number;
   expiresAt: string;
-  status: "active" | "expired" | "disabled";
+  status: "active" | "scheduled" | "expired" | "disabled";
 }
 
 export interface ShopOffer {
