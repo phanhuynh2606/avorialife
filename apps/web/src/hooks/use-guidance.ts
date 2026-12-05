@@ -21,6 +21,7 @@ type Input = {
   farm: FarmState | null;
   visiting: boolean;
   sceneReady: boolean;
+  dialogSceneReady: boolean;
   refreshFarm(): Promise<void>;
 };
 
@@ -31,7 +32,7 @@ const safeSet = (key: string, value: string) => { try { localStorage.setItem(key
  * Dẫn dắt người chơi: thư/bước tân thủ + mũi tên chỉ ô/NPC, cốt truyện tự mở, thẻ mở khoá khi lên cấp, dấu nhiệm vụ trên bản đồ.
  * Thứ tự ưu tiên: tân thủ > thẻ lên cấp > cốt truyện.
  */
-export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sceneReady, refreshFarm }: Input) {
+export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sceneReady, dialogSceneReady, refreshFarm }: Input) {
   const tutorial = daily?.tutorial ?? null;
   const story = daily?.story ?? null;
   const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
@@ -122,29 +123,29 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   }, [bridge, farm, tutCode, eatStage, sceneReady, tutTick, refreshFarm, guide.npc]);
 
   useEffect(() => {
-    if (!profile || !tutorial || !activeTutorial) return;
+    if (!dialogSceneReady || !profile || !tutorial || !activeTutorial) return;
     const signature = `${profile.username}:${activeTutorial.code}:${activeTutorial.claimable}`;
     if (tutorialSeen.current === signature) return;
     const first = !tutorial.some((q) => q.claimed || q.progress > 0);
     setTutorialIntro(first && safeGet(`avoria.tutorial.letter.${profile.username}`) !== "1");
     tutorialSeen.current = signature;
     setTutorialOpen(true);
-  }, [profile, tutorial, activeTutorial]);
+  }, [dialogSceneReady, profile, tutorial, activeTutorial]);
 
   // Cốt truyện: NPC tự lên tiếng khi có việc mới hoặc việc đã xong, mỗi trạng thái một lần/phiên; nhường tân thủ nói trước
   useEffect(() => {
-    if (!profile || !tutorial || activeTutorial || !story || visiting) return;
+    if (!dialogSceneReady || !profile || !tutorial || activeTutorial || !story || visiting) return;
     if (story.status !== "AVAILABLE" && story.status !== "CLAIMABLE") return;
     const signature = `${profile.username}:${story.code}:${story.status}`;
     if (storySeen.current === signature) return;
     storySeen.current = signature;
     setStoryOpen(true);
-  }, [profile, tutorial, activeTutorial, story, visiting]);
+  }, [dialogSceneReady, profile, tutorial, activeTutorial, story, visiting]);
 
   // Lên cấp: so với cấp đã báo lần trước (lưu trên máy); lần đầu chỉ ghi lại, không báo dồn lịch sử. Đợi tân thủ xong.
   const levelKey = profile ? `avoria.levelSeen.${profile.username}` : "";
   useEffect(() => {
-    if (!profile || guest || activeTutorial || unlock) return;
+    if (!dialogSceneReady || !profile || guest || activeTutorial || unlock) return;
     let seen = NaN;
     try { seen = Number(localStorage.getItem(levelKey) ?? NaN); } catch { /* storage bị chặn thì bỏ qua báo cấp */ return; }
     if (Number.isNaN(seen)) return safeSet(levelKey, String(profile.level));
@@ -152,7 +153,7 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
     const { items, hud } = unlocksBetween(seen, profile.level);
     if (items.length) setUnlock({ level: profile.level, items, hud });
     else safeSet(levelKey, String(profile.level));
-  }, [profile, guest, activeTutorial, unlock, levelKey]);
+  }, [dialogSceneReady, profile, guest, activeTutorial, unlock, levelKey]);
 
   const closeUnlock = useCallback(() => {
     if (!unlock) return;
@@ -174,10 +175,10 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   }, []);
 
   const triggerCityIntro = useCallback(() => {
-    if (!profile || guest) return;
+    if (!dialogSceneReady || !profile || guest) return;
     if (safeGet(`avoria.cityIntro.${profile.username}`) === "1") return;
     setCityIntroOpen(true);
-  }, [profile, guest]);
+  }, [dialogSceneReady, profile, guest]);
 
   const closeCityIntro = useCallback(() => {
     if (profile) safeSet(`avoria.cityIntro.${profile.username}`, "1");

@@ -1,16 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { loadingTips } from "@avoria/game-config";
 import { GiAlert, GiLightBulb } from "./icons";
 
-// Mẹo xoay vòng trong lúc chờ: vừa đỡ sốt ruột vừa dạy luật chơi
-const TIPS = [
-  "Giữ phím Shift khi đi bộ để chạy nhanh hơn.",
-  "Nhớ tưới nước, bắt sâu, làm cỏ để cây khỏe nhé!",
-  "Mua hạt giống ở Chú Sáu ngoài ngõ, bán nông sản cho Anh Tín.",
-  "Bước vào cổng sắt ngoài ngõ để ra Phố gặp mọi người.",
-  "Bấm E khi đứng gần ô đất hoặc NPC để thao tác nhanh.",
-];
+const TIPS = loadingTips({});
 
 export interface LoadingAction {
   label: string;
@@ -55,11 +49,13 @@ export function LoadingScreen({
   action,
 }: LoadingScreenProps) {
   const [tip, setTip] = useState(0);
+  const firstTip = tips[0];
   useEffect(() => {
+    setTip(0);
     if (tips.length <= 1) return;
     const id = setInterval(() => setTip((t) => (t + 1) % tips.length), 3500);
     return () => clearInterval(id);
-  }, [tips.length]);
+  }, [firstTip, tips.length]);
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   const isCustomImg = image !== "/brand/official.webp";
   return (

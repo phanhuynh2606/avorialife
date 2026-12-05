@@ -29,6 +29,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -417,7 +418,7 @@ export const GameCanvas = memo(function GameCanvas({
   useEffect(() => preloadPresetAvatar(character?.preset), [character?.preset]);
   const switchingArea = place !== nextPlace || interior !== nextInterior || interiorRoom !== nextInteriorRoom;
   const latestWarmup = useRef(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (rendered.scene === nextScene) return;
     const key = ++latestWarmup.current;
     let label = "Đang đổi đồ họa…";
@@ -436,6 +437,7 @@ export const GameCanvas = memo(function GameCanvas({
           : AREA_LOADING_LABELS[nextScene.place];
       description = "Đang dựng cảnh và chuẩn bị đồ họa 3D…";
     }
+    // Báo màn chờ trước khi trình duyệt vẽ để hộp thoại không lóe giữa hai cảnh.
     bridge.emit({ type: "sceneLoading", active: true, label, description });
 
     // Chừa một lần paint cho màn chờ trước khi dựng scene hoặc đổi pipeline.

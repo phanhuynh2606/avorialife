@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -29,6 +29,7 @@ import { DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE, type DrivingExamView, type Lob
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
+import { getPlayLoadingState } from "../../lib/play-loading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper } from "../../hooks/use-shipper";
 import { useDrivingExam } from "../../hooks/use-driving-exam";
@@ -167,13 +168,6 @@ export default function PlayPage() {
     return () => clearTimeout(t);
   }, [houseBuildAt, serverOffset, refreshAll]);
 
-  const {
-    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
-    guide, mapMarks, lastHighlight,
-    tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
-    cityIntroOpen, triggerCityIntro, closeCityIntro,
-    storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
-  } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, refreshFarm });
   // Đi-tới-rồi-làm: giữ thao tác chờ theo id, cảnh báo walkDone thì chạy (tới nơi) hoặc bỏ (người chơi tự đi chỗ khác)
   const walkSeq = useRef(0);
   const walkRuns = useRef(new Map<number, () => void>());
@@ -201,7 +195,7 @@ export default function PlayPage() {
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
-    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
+    place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, serverInCityRef, closeModals,
@@ -216,6 +210,20 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const destinationKnown = guest || placeKnown;
+  const profilePending = !profile && !guest;
+  const farmPending = !!profile && !guest && placeKnown && place === "farm" && !farm;
+  const { showLoading, dialogSceneReady } = getPlayLoadingState({
+    place, destinationKnown, profilePending, farmPending, sceneReady,
+    sceneLoading: !!sceneLoading, sceneFade: sceneFadePending,
+  });
+  const {
+    story, sideQuests, activeTutorial, tutorialStep, tutorialTotal, tutorialHint, tutorialHudGuide,
+    guide, mapMarks, lastHighlight,
+    tutorialOpen, setTutorialOpen, tutorialIntro, markIntroSeen, reopenTutorial,
+    cityIntroOpen, triggerCityIntro, closeCityIntro,
+    storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
+  } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
   const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
   const outdoors = place === "city" && !interior && !cityReconnecting;
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
@@ -770,20 +778,20 @@ export default function PlayPage() {
         />,
         document.body,
       )}
-      {tutorialOpen && !roadExam && activeTutorial && profile && createPortal(
+      {dialogSceneReady && tutorialOpen && !roadExam && activeTutorial && profile && createPortal(
         <TutorialOverlay key={`${activeTutorial.code}:${activeTutorial.claimable}:${tutorialIntro}`} quest={activeTutorial} intro={tutorialIntro} level={profile.level} harvestReady={farm?.plots.some((p) => p.status === "READY") ?? false} onClose={() => setTutorialOpen(false)} onIntroDone={markIntroSeen} onChanged={refreshAll} />,
         document.body,
       )}
-      {place === "city" && cityIntroOpen && !tutorialOpen && createPortal(
+      {dialogSceneReady && place === "city" && cityIntroOpen && !tutorialOpen && createPortal(
         <CityIntroOverlay onClose={closeCityIntro} onOpenMap={() => { closeCityIntro(); setMapOpen(true); }} />,
         document.body,
       )}
-      {unlock && !tutorialOpen && createPortal(<UnlockCard level={unlock.level} items={unlock.items} onClose={closeUnlock} />, document.body)}
-      {storyOpen && story && !activeTutorial && !unlock && createPortal(
+      {dialogSceneReady && unlock && !tutorialOpen && createPortal(<UnlockCard level={unlock.level} items={unlock.items} onClose={closeUnlock} />, document.body)}
+      {dialogSceneReady && storyOpen && story && !activeTutorial && !unlock && createPortal(
         <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
         document.body,
       )}
-      {(() => {
+      {dialogSceneReady && (() => {
         const q = sideOpen && sideQuests.find((x) => x.code === sideOpen);
         return q && createPortal(<StoryDialog key={`${q.code}:${q.status}`} story={q} onClose={() => setSideOpen(null)} onChanged={refreshAll} />, document.body);
       })()}
@@ -1023,13 +1031,20 @@ export default function PlayPage() {
       )}
       <PlayLoading
         place={place}
-        destinationKnown={guest || placeKnown}
+        destinationKnown={destinationKnown}
         interiorName={interior ? INTERIORS[interior]?.name : undefined}
         interiorBg={interior ? INTERIORS[interior]?.loadingBg : undefined}
-        profilePending={!profile && !guest}
-        farmPending={!!profile && !guest && placeKnown && place === "farm" && !farm}
-        scenePending={!sceneReady || (!!profile && !guest && !placeKnown)}
+        profilePending={profilePending}
+        farmPending={farmPending}
+        showLoading={showLoading}
         sceneLoading={sceneLoading}
+        level={level}
+        tipConfig={tipConfig}
+        task={profile && activeTutorial
+          ? { name: activeTutorial.name, npc: tutorialSpeaker(activeTutorial.code) }
+          : profile && story && story.status !== "LOCKED"
+            ? { name: story.name, npc: NPC_NAME[story.npc] }
+            : undefined}
         error={error}
         cityError={cityErr}
         onRetry={load}

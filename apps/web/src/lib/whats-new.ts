@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Màn tải kể chuyện phố Hoa Sữa, nhắc việc đang làm và gợi ý theo nơi đến. Hàng xóm đợi bạn vào cảnh rồi mới bắt chuyện.",
       "Camera phản hồi mượt hơn khi bạn lùi xe sát nhà hoặc đi dọc dãy nhà ống.",
       "Camera tự kéo lại gần khi bạn đi bộ hoặc lái xe sát tường. Bấm R hoặc nút Đặt lại camera để đưa góc nhìn về sau lưng.",
       "Bạn có thể lái xe quanh Hồ Gươm cả tuần. Các barie cuối tuần đã được dỡ.",

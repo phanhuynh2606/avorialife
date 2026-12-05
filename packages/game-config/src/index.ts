@@ -710,6 +710,7 @@ export * from "./decor";
 export * from "./characters";
 export * from "./farm-npcs";
 export * from "./tutorial";
+export * from "./loading-tips";
 
 export * from "./hanoi-map";
 export { hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";

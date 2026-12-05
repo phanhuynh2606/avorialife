@@ -1,4 +1,5 @@
 import React from "react";
+import { loadingTips, type IdleTipConfig } from "@avoria/game-config";
 import type { Place } from "../../hooks/use-city";
 import { LoadingScreen, type LoadingScreenProps } from "../LoadingScreen";
 
@@ -11,11 +12,14 @@ interface PlayLoadingProps {
   interiorBg?: string;
   profilePending: boolean;
   farmPending: boolean;
-  scenePending: boolean;
+  showLoading: boolean;
   sceneLoading: Pick<
     LoadingScreenProps,
     "label" | "description" | "progress"
   > | null;
+  level?: number;
+  tipConfig?: IdleTipConfig;
+  task?: { name: string; npc?: string };
   error: string | null;
   cityError: string | null;
   onRetry: () => void;
@@ -30,14 +34,31 @@ export function PlayLoading({
   interiorBg,
   profilePending,
   farmPending,
-  scenePending,
+  showLoading,
   sceneLoading,
+  level,
+  tipConfig,
+  task,
   error,
   cityError,
   onRetry,
   onJoinCity,
   onLeaveCity,
 }: PlayLoadingProps) {
+  if (!showLoading) return null;
+
+  const tips = loadingTips({
+    place: !destinationKnown
+      ? undefined
+      : interiorName
+        ? "interior"
+        : place === "toCity"
+          ? "city"
+          : place,
+    level,
+    config: tipConfig,
+    task,
+  });
   const bg =
     interiorBg ??
     (place === "city" || place === "toCity" ? CITY_LOADING_BG : undefined);
@@ -46,6 +67,7 @@ export function PlayLoading({
       <LoadingScreen
         label="Đang ra phố…"
         description="Đang kết nối khu phố chung"
+        tips={tips}
         backgroundImage={CITY_LOADING_BG}
         error={cityError}
         onRetry={onJoinCity}
@@ -58,12 +80,11 @@ export function PlayLoading({
       <LoadingScreen
         {...sceneLoading}
         label={sceneLoading.label ?? "Đang tải cảnh…"}
+        tips={tips}
         backgroundImage={bg}
       />
     );
   }
-  if (!profilePending && !farmPending && !scenePending) return null;
-
   let label = "Đang mở Avoria Life…";
   if (destinationKnown) {
     if (interiorName) label = `Đang vào ${interiorName}…`;
@@ -77,6 +98,7 @@ export function PlayLoading({
     <LoadingScreen
       label={label}
       description={description}
+      tips={tips}
       backgroundImage={bg}
       error={error}
       onRetry={onRetry}

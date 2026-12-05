@@ -27,6 +27,7 @@ export type Place = "farm" | "toCity" | "city";
 
 // Nhớ "đang ở phố" theo tab để F5 vào lại phố thay vì về vườn
 const PLACE_KEY = "avoria.play.place";
+const SCENE_FADE_DURATION_MS = 350;
 const rememberCity = (inCity: boolean) => {
   try {
     if (inCity) sessionStorage.setItem(PLACE_KEY, "city");
@@ -83,9 +84,11 @@ export function useCity(input: Input) {
   roomRef.current = interiorRoom;
   // Màn tối chuyển cảnh vào/ra phòng: che lúc đổi cảnh để không tưởng bị giật
   const [sceneFade, setSceneFade] = useState<string | null>(null);
+  const [sceneFadePending, setSceneFadePending] = useState(false);
   const fadeTo = useCallback((text: string, go: () => void) => {
+    setSceneFadePending(true);
     setSceneFade(text);
-    setTimeout(go, 350);
+    setTimeout(go, SCENE_FADE_DURATION_MS);
     // server không trả (mất mạng, bị từ chối) thì vẫn mở lại màn sau 4 giây
     setTimeout(() => setSceneFade(null), 4000);
   }, []);
@@ -100,6 +103,12 @@ export function useCity(input: Input) {
     const t = setTimeout(() => setSceneFade(null), 450);
     return () => clearTimeout(t);
   }, [interior, interiorRoom]);
+  useEffect(() => {
+    if (sceneFade || !sceneFadePending) return;
+    // Chờ lớp tối mờ hết theo transition CSS trước khi NPC nói tiếp.
+    const t = setTimeout(() => setSceneFadePending(false), SCENE_FADE_DURATION_MS);
+    return () => clearTimeout(t);
+  }, [sceneFade, sceneFadePending]);
 
   const resetCityView = useCallback(() => {
     setCityErr(null);
@@ -281,7 +290,7 @@ export function useCity(input: Input) {
     shipperShiftVersion,
     onShipperOfferAnswered: (orderId: string) =>
       setShipperOffer((offer) => offer?.offer.id === orderId ? null : offer),
-    place, placeKnown, interior, interiorRoom, sceneFade, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
+    place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat: { messages: chatMessages, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,
     joinCity, leaveCity, sendMove, sendChat,

@@ -40,15 +40,23 @@ export const CITY_INTRO_DIALOG = [
 
 export type IdleTipConfig = Pick<GameplayConfig, "cooking" | "orders" | "shipper">;
 
-/** Gợi ý xoay vòng mỗi phút trong các việc đã mở ở cấp hiện tại. */
-export function idleTip(level: number, config: IdleTipConfig, now = Date.now()): string | undefined {
+export function idleTipEntries(config: IdleTipConfig) {
   // Việc làm thêm và câu cá dùng cùng config theo source với server.
-  const open = [
+  return [
     { level: config.cooking.unlockLevel, text: "Nấu món ở bếp củi cạnh nhà: ăn hồi sức, bán được giá hơn đồ sống" },
     { level: config.orders.unlockLevel, text: "Mở Bảng đơn hàng giao nông sản lấy Xu và kinh nghiệm" },
     { level: JOBS_CONFIG.unlockLevel, text: "Ra phố làm thêm một ca (bấm M mở Bản đồ)" },
     { level: FISHING_CONFIG.unlockLevel, text: "Ra chòi câu câu vài con cá trong lúc chờ cây" },
     { level: shipperUnlockLevel(config.shipper, SHIPPER_CLASS.BIKE), text: "Đạp xe giao đơn Shipper ngoài phố" },
-  ].filter((tip) => tip.level <= level);
+  ];
+}
+
+/** Gợi ý xoay vòng mỗi phút trong các việc đã mở ở cấp hiện tại. */
+export function idleTip(level: number, config: IdleTipConfig, now = Date.now()): string | undefined {
+  const open = idleTipEntries(config).filter((tip) => tip.level <= level);
   return open.length ? open[Math.floor(now / 60_000) % open.length]?.text : undefined;
+}
+
+export function tutorialSpeaker(code: string) {
+  return code === "tut_sell" ? "Anh Tín" : "Bà Tư";
 }

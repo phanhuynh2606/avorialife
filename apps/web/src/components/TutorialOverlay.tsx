@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS } from "@avoria/game-config";
+import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS, tutorialSpeaker } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -34,7 +34,7 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
   const key = steps[Math.min(step, steps.length - 1)]!;
   const finishIntro = () => { if (intro) onIntroDone(); };
   const close = () => { finishIntro(); onClose(); };
-  const who = key === "letter" ? "Thư của Bà Tư" : key === "tut_sell" ? "Anh Tín" : "Bà Tư";
+  const who = key === "letter" ? "Thư của Bà Tư" : tutorialSpeaker(key);
   const doneLine = code === "tut_sell" ? "Hàng đẹp quá! Nhận thưởng rồi tiếp tục làm giàu nha." : "Giỏi lắm con! Nhận thưởng rồi mình làm bước tiếp theo.";
   const next3 = unlocksBetween(level, level + 1).items.map((i) => i.label).join(", ");
   const lines: readonly string[] =
