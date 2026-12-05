@@ -413,6 +413,7 @@ function ConfigManagementContent() {
             {!isSpecializedDomain && (
               <StructuredConfig
                 data={rawConfig[activeDomain]}
+                domain={activeDomain}
                 editable
                 onChange={(nextVal) =>
                   useAdminStore.setState((s) => ({

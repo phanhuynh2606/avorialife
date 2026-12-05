@@ -362,6 +362,7 @@ export const FIELD_LABELS: Record<string, string> = {
   dailyQuest: "Nhiệm vụ đôi hằng ngày",
   target: "Mục tiêu",
   rewardXu: "Thưởng Xu",
+  rewardXp: "Thưởng XP",
   rewardTickets: "Thưởng Phiếu",
   baseXp: "XP cơ bản",
 
@@ -567,8 +568,8 @@ export const FIELD_LABELS: Record<string, string> = {
   tutorial: "Nhiệm vụ tân thủ",
   dailyPool: "Kho nhiệm vụ hằng ngày",
   dailyPerDay: "Số nhiệm vụ giao mỗi ngày",
-  dailyQuestBaseXu: "Xu thưởng nhiệm vụ ngày (gốc)",
-  dailyQuestPerLevelXu: "Xu thưởng cộng thêm mỗi cấp",
+  dailyQuestBaseXu: "Xu mỗi nhiệm vụ ngày (gốc) — thưởng = gốc + mỗi cấp × cấp",
+  dailyQuestPerLevelXu: "Xu mỗi nhiệm vụ ngày cộng thêm mỗi cấp",
   dailyBonusBaseXu: "Xu thưởng hoàn thành đủ ngày (gốc)",
   dailyBonusPerLevelXu: "Xu thưởng đủ ngày cộng thêm mỗi cấp",
   dailyRerollsPerDay: "Lượt đổi nhiệm vụ ngày",

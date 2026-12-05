@@ -1,0 +1,52 @@
+import { CONFIG_SCHEMAS } from "@avoria/game-config";
+
+// Đọc cấu trúc Zod (v3) để form biết đủ trường kể cả trường tuỳ chọn chưa có trong bản Published
+type Z = { _def: Record<string, unknown>; shape?: Record<string, Z>; element?: Z } | undefined;
+
+export type FieldKind = "number" | "string" | "boolean" | "other";
+
+const WRAPPERS = ["innerType", "schema", "in"];
+
+function unwrap(s: Z): Z {
+  let cur = s;
+  for (let i = 0; cur && i < 10; i++) {
+    const key = WRAPPERS.find((k) => cur!._def[k]);
+    if (!key) break;
+    cur = cur._def[key] as Z;
+  }
+  return cur;
+}
+
+export function schemaOf(domain: string): Z {
+  return (CONFIG_SCHEMAS as unknown as Record<string, Z>)[domain];
+}
+
+/** Schema con theo key (object) hoặc phần tử (array). */
+export function childSchema(s: Z, key: string): Z {
+  const u = unwrap(s);
+  if (!u) return undefined;
+  if (u.shape) return u.shape[key];
+  if (u._def.typeName === "ZodArray") return u._def.type as Z;
+  if (u._def.typeName === "ZodRecord") return u._def.valueType as Z;
+  return undefined;
+}
+
+/** Danh sách key nếu schema là object, [] nếu không. */
+export function objectKeys(s: Z): string[] {
+  const u = unwrap(s);
+  return u?.shape ? Object.keys(u.shape) : [];
+}
+
+export function fieldKind(s: Z): FieldKind {
+  switch (unwrap(s)?._def.typeName) {
+    case "ZodNumber":
+      return "number";
+    case "ZodString":
+    case "ZodEnum":
+      return "string";
+    case "ZodBoolean":
+      return "boolean";
+    default:
+      return "other";
+  }
+}

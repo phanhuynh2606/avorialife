@@ -30,9 +30,20 @@ import {
   TableRow,
 } from "../ui";
 import { cn } from "../../lib/utils";
+import {
+  childSchema,
+  fieldKind,
+  objectKeys,
+  schemaOf,
+  type FieldKind,
+} from "../../lib/config-schema";
+
+type Schema = ReturnType<typeof schemaOf>;
 
 interface StructuredConfigProps {
   data: unknown;
+  /** Domain config: dựng thêm ô cho trường có trong schema mà bản Published chưa có */
+  domain?: string;
   editable?: boolean;
   onChange?: (next: unknown) => void;
   title?: string;
@@ -75,6 +86,8 @@ interface PrimitiveControlProps {
   editable: boolean;
   onChange: (next: unknown) => void;
   compact?: boolean;
+  /** Kiểu theo schema khi ô đang trống (trường tuỳ chọn chưa đặt) */
+  kind?: FieldKind;
 }
 
 function PrimitiveControl({
@@ -83,7 +96,34 @@ function PrimitiveControl({
   editable,
   onChange,
   compact = false,
+  kind,
 }: PrimitiveControlProps) {
+  // Trường tuỳ chọn chưa đặt: hiện ô trống đúng kiểu, để trống = dùng mặc định của game
+  if (editable && value === undefined && (kind === "number" || kind === "string")) {
+    return (
+      <Input
+        type={kind === "number" ? "number" : "text"}
+        value=""
+        placeholder="Mặc định"
+        onChange={(e) =>
+          onChange(kind === "number" ? Number(e.target.value) : e.target.value)
+        }
+        className={cn(
+          "font-mono tabular-nums",
+          compact ? "h-8 text-xs min-w-[84px]" : "h-9 text-sm",
+        )}
+      />
+    );
+  }
+  if (editable && value === undefined && kind === "boolean") {
+    return (
+      <Switch
+        checked={false}
+        aria-label={formatFieldLabel(fieldKey)}
+        onCheckedChange={(checked) => onChange(checked)}
+      />
+    );
+  }
   if (!editable) {
     if (typeof value === "boolean") {
       return (
@@ -265,14 +305,23 @@ function TableArraySection({
   rows,
   editable,
   onChange,
+  schema,
 }: {
   sectionKey: string;
   rows: Record<string, unknown>[];
   editable: boolean;
   onChange: (next: Record<string, unknown>[]) => void;
+  schema?: Schema;
 }) {
+  // Cột = trường trong dữ liệu + trường schema (vd. rewardXp tuỳ chọn) để dòng nào cũng sửa được
+  const rowSchema = childSchema(schema, "0");
   const columns = Array.from(
-    new Set(rows.flatMap((row) => Object.keys(row))),
+    new Set([
+      ...rows.flatMap((row) => Object.keys(row)),
+      ...(editable ? objectKeys(rowSchema) : []).filter(
+        (k) => fieldKind(childSchema(rowSchema, k)) !== "other",
+      ),
+    ]),
   );
 
   return (
@@ -311,6 +360,7 @@ function TableArraySection({
                     );
                     onChange(nextRows);
                   };
+                  const kind = fieldKind(childSchema(rowSchema, col));
                   return (
                     <TableCell key={col} className="align-middle">
                       {Array.isArray(cellVal) ? (
@@ -333,6 +383,7 @@ function TableArraySection({
                           }
                           editable={editable}
                           compact
+                          kind={kind}
                           onChange={updateCell}
                         />
                       )}
@@ -466,13 +517,24 @@ function ObjectNode({
   editable,
   onChange,
   depth = 0,
+  schema,
 }: {
   data: Record<string, unknown>;
   editable: boolean;
   onChange: (next: Record<string, unknown>) => void;
   depth?: number;
+  schema?: Schema;
 }) {
-  const entries = Object.entries(data);
+  // Trường lá có trong schema nhưng chưa có trong dữ liệu vẫn hiện ô nhập (trống = mặc định)
+  const missing = editable
+    ? objectKeys(schema).filter(
+        (k) => !(k in data) && fieldKind(childSchema(schema, k)) !== "other",
+      )
+    : [];
+  const entries = [
+    ...Object.entries(data),
+    ...missing.map((k) => [k, undefined] as [string, unknown]),
+  ];
   const primitiveEntries = entries.filter(
     ([, val]) =>
       isPrimitive(val) ||
@@ -506,6 +568,7 @@ function ObjectNode({
                   fieldKey={key}
                   value={val as string | number | boolean | null | undefined}
                   editable={editable}
+                  kind={fieldKind(childSchema(schema, key))}
                   onChange={(nextVal) => onChange({ ...data, [key]: nextVal })}
                 />
               )}
@@ -523,6 +586,7 @@ function ObjectNode({
                 sectionKey={key}
                 rows={val}
                 editable={editable}
+                schema={childSchema(schema, key)}
                 onChange={(nextRows) => onChange({ ...data, [key]: nextRows })}
               />
             );
@@ -557,6 +621,7 @@ function ObjectNode({
                           data={item}
                           editable={editable}
                           depth={depth + 1}
+                          schema={childSchema(childSchema(schema, key), "0")}
                           onChange={(nextItem) => {
                             const copy = [...val];
                             copy[idx] = nextItem;
@@ -606,6 +671,7 @@ function ObjectNode({
                   data={val}
                   editable={editable}
                   depth={depth + 1}
+                  schema={childSchema(schema, key)}
                   onChange={(nextObj) => onChange({ ...data, [key]: nextObj })}
                 />
               </CardContent>
@@ -621,6 +687,7 @@ function ObjectNode({
 
 export function StructuredConfig({
   data,
+  domain,
   editable = false,
   onChange,
   title,
@@ -649,6 +716,7 @@ export function StructuredConfig({
     <ObjectNode
       data={data}
       editable={editable}
+      schema={domain ? schemaOf(domain) : undefined}
       onChange={(next) => onChange?.(next)}
     />
   );
