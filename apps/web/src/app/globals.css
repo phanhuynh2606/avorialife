@@ -1776,6 +1776,14 @@ a {
 .hd2-main {
   pointer-events: auto;
 }
+.hd2-shortcuts {
+  position: relative;
+}
+.hd2-camera-action {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+}
 .hd2-sys {
   display: flex;
   gap: 6px;

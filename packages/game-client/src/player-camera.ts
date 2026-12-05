@@ -49,6 +49,7 @@ export const CAM = {
 };
 
 const FORWARD_KEYS = new Set(["KeyW", "ArrowUp"]);
+export const DRIVER_VIEW_READY = 0.995;
 
 export const RIDE_VIEW_COUNT = RIDE_VIEWS.length;
 
@@ -64,6 +65,7 @@ interface PlayerCameraFrame {
   surfaceHeight: number;
   cameraSurfaceHeight: RefObject<number>;
   city: boolean;
+  outdoor?: boolean;
   riding: boolean;
   activeVehicle: VehicleKind;
   windshield: THREE.Object3D | null;
@@ -78,6 +80,7 @@ interface PlayerCameraFrame {
   syncCam: RefObject<boolean>;
   sinceDrag: RefObject<number>;
   forwardFor: RefObject<number>;
+  reset?: boolean;
   dt: number;
 }
 
@@ -88,6 +91,7 @@ export function updatePlayerCamera({
   surfaceHeight,
   cameraSurfaceHeight,
   city,
+  outdoor = city,
   riding,
   activeVehicle,
   windshield,
@@ -102,10 +106,17 @@ export function updatePlayerCamera({
   syncCam,
   sinceDrag,
   forwardFor,
+  reset = false,
   dt,
 }: PlayerCameraFrame) {
   // Lái xe: nội suy đồng bộ tâm nhìn, góc ngẩng, khoảng cách, FOV và near-plane khi chuyển V để mượt và không cắt cụt cánh tay
   const ride = city && riding;
+  if (reset) {
+    rideView.current = 0;
+    viewBlend.current = 0;
+    sinceDrag.current = Infinity;
+    forwardFor.current = 0;
+  }
   // The car stops at the obstacle immediately. Ease the change in chase framing.
   cameraRideSpeed.current = ride
     ? cameraRideSpeed.current +
@@ -151,7 +162,7 @@ export function updatePlayerCamera({
   if (ride && windshield && u > 0) {
     windshield.getWorldPosition(glassEye);
     windshield.localToWorld(glassTarget.set(0, -v1.dist * Math.cos(firstPolar), ahead1));
-    if (u >= 0.995) {
+    if (u >= DRIVER_VIEW_READY) {
       controls.setLookAt(glassEye.x, glassEye.y, glassEye.z, glassTarget.x, glassTarget.y, glassTarget.z, false);
       controls.update(0);
       return;
@@ -165,12 +176,8 @@ export function updatePlayerCamera({
     syncCam.current || Math.abs(heightDelta) < 0.001
       ? surfaceHeight
       : previousHeight + heightDelta * (1 - Math.exp(-12 * dt));
-  if (
-    moved ||
-    ride ||
-    syncCam.current ||
-    cameraSurfaceHeight.current !== previousHeight
-  ) {
+  const moveTarget = moved || ride || syncCam.current || reset || cameraSurfaceHeight.current !== previousHeight;
+  if (moveTarget) {
     syncCam.current = false;
     // In first person, keep the camera at the rider's eye as the vehicle changes height.
     controls.moveTo(
@@ -191,6 +198,7 @@ export function updatePlayerCamera({
   // không làm camera xoay theo yaw còn đang quay dở (rẽ lệch ngoài ý muốn)
   forwardFor.current = onlyForward ? forwardFor.current + dt : 0;
   // Khi lái xe: chase-cam luôn bám mượt sau đuôi xe & giữ góc nhìn cố định thoáng mặt đường
+  const recenter = forwardFor.current > CAM.idle && moved && sinceDrag.current > CAM.idle;
   if (ride) {
     const behind = yaw + Math.PI;
     const az = controls.azimuthAngle;
@@ -201,26 +209,25 @@ export function updatePlayerCamera({
       (firstPolar - v3.polar) * u -
       (activeVehicle === "car" ? 0.03 * (1 - u) : 0);
     controls.rotateTo(
-      az + diff * Math.min(1, dt * 6),
+      reset ? behind : az + diff * Math.min(1, dt * 6),
       controls.polarAngle +
-        (wantPolar - controls.polarAngle) * Math.min(1, dt * 6),
+        (wantPolar - controls.polarAngle) * (reset ? 1 : Math.min(1, dt * 6)),
       false,
     );
     // điểm nhìn đã dời ra trước đầu xe `ahead3` m: lùi camera thêm đúng bấy nhiêu khi ở góc nhìn thứ 3
     const dist3 = v3.dist + (activeVehicle === "car" ? v3.carDist : 0) + ahead3;
     const wantDist = dist3 * (portrait ? PORTRAIT.rideDist : 1) * (1 - u) + v1.dist * u;
-    if (Math.abs(controls.distance - wantDist) > 0.02) {
+    if (reset || Math.abs(controls.distance - wantDist) > 0.02) {
       controls.dollyTo(
-        controls.distance +
+        reset ? wantDist : controls.distance +
           (wantDist - controls.distance) * Math.min(1, dt * 8),
         false,
       );
     }
-  } else if (
-    forwardFor.current > CAM.idle &&
-    moved &&
-    sinceDrag.current > CAM.idle
-  ) {
+  } else if (reset) {
+    controls.rotateTo(yaw + Math.PI, CAM.polar, false);
+    controls.dollyTo(CAM.distance, false);
+  } else if (recenter) {
     const behind = yaw + Math.PI;
     const az = controls.azimuthAngle;
     const diff = Math.atan2(Math.sin(behind - az), Math.cos(behind - az));
@@ -230,8 +237,8 @@ export function updatePlayerCamera({
       false,
     );
   }
-  // CameraControls tự update ở priority -1 (trước PlayerController): đồng bộ lại ngay với delta=0 để camera không trễ 1 frame khi chạy xe
-  if (ride) {
+  // CameraControls chạy trước PlayerController. Áp dụng pose mới ngay trước khi dò tường.
+  if (ride || (outdoor && (moveTarget || recenter))) {
     if (windshield && u > 0) {
       controls.getPosition(blendEye).lerp(glassEye, u);
       controls.getTarget(blendTarget).lerp(glassTarget, u);

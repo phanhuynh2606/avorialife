@@ -52,7 +52,7 @@ import { citySurfaceHeight } from "./city-surface";
 import { BARNS, COOP, cityWalkable, findFarmVault, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
 import { useHallSeat } from "./interior/hall-seats";
-import { CAM, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
+import { CAM, DRIVER_VIEW_READY, RIDE_VIEW_COUNT, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
 import { FarmClick, farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
@@ -124,6 +124,7 @@ export function PlayerController({
   const hasBicycle = !!vehicle;
   const city = mode !== "farm";
   const indoor = mode === "interior";
+  const outdoor = city && !indoor;
   const drivingGround = indoor && interior === DRIVING_GROUND.code;
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [emote, setEmote] = useState<EmoteCode | null>(null);
@@ -477,6 +478,9 @@ export function PlayerController({
   const renderPosition = useMemo(() => new THREE.Vector3(), []);
   const cameraSurfaceHeight = useRef(0);
   const cameraRideSpeed = useRef(0);
+  const cameraReset = useRef(false);
+  const cameraOrigin = useMemo(() => new THREE.Vector3(), []);
+  const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const sinceDrag = useRef(Infinity); // giây kể từ lần người chơi kéo xoay camera
   const forwardFor = useRef(0); // giây đã giữ riêng W
   // cây táo/cam chỉ chặn đường khi đã trồng (chưa mua thì chỗ đó là cỏ trống)
@@ -535,7 +539,25 @@ export function PlayerController({
     controls.rotateTo(yaw.current + Math.PI, CAM.polar, false);
     controls.dollyTo(CAM.distance, false);
   }, [controls, pos]);
-  useCameraColliders(controls, houseLevel, riding);
+  const cameraCollision = useCameraColliders(controls, houseLevel, outdoor, freeCam || (!outdoor && riding));
+  useEffect(() => {
+    if (!outdoor || freeCam) return;
+    const off = bridge?.onCommand((command) => {
+      if (command.type === "resetCamera") cameraReset.current = true;
+    });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyR" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const focus = document.activeElement;
+      if (focus instanceof HTMLElement && (focus.isContentEditable || focus.matches("input, textarea, select"))) return;
+      cameraReset.current = true;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      off?.();
+      window.removeEventListener("keydown", onKey);
+      cameraReset.current = false;
+    };
+  }, [bridge, outdoor, freeCam]);
 
   usePlayerMovementKeys(held, run, target, walkRoute, foot.requested);
 
@@ -777,12 +799,22 @@ export function PlayerController({
     lean.current += (wantLean.current - lean.current) * Math.min(1, dt * 6);
     if (body.current) body.current.rotation.set(0, transition?.bike.yaw ?? yaw.current, transition ? 0 : lean.current, "YXZ");
     if (!controls || freeCamRef.current) return;
-    updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, riding: ridingRef.current, activeVehicle,
+    const reset = cameraReset.current;
+    cameraReset.current = false;
+    updatePlayerCamera({ controls, camera, pos: renderPosition, surfaceHeight, cameraSurfaceHeight, city, outdoor, riding: ridingRef.current, activeVehicle,
       windshield: windshield.current,
       yaw: yaw.current, speed: rideV.current, cameraRideSpeed, moved: pos.x !== px || pos.z !== pz, held: held.current,
-      rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, dt });
+      rideView, viewBlend, firstPersonRef, syncCam, sinceDrag, forwardFor, reset, dt });
+    if (outdoor && camera instanceof THREE.PerspectiveCamera) {
+      if (reset || viewBlend.current >= DRIVER_VIEW_READY) cameraCollision.reset();
+      if (viewBlend.current < DRIVER_VIEW_READY) {
+        cameraOrigin.set(renderPosition.x, surfaceHeight + vaultLift + CAM.height, renderPosition.z);
+        controls.getTarget(cameraTarget, false);
+        cameraCollision.clip(camera, cameraOrigin, cameraTarget, dt);
+      }
+    }
     // Chỉ ẩn vỏ xe trong lúc camera đi xuyên qua cabin tới neo kính.
-    hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < 0.995;
+    hideBody.current = firstPersonRef.current && closedCar && viewBlend.current < DRIVER_VIEW_READY;
   });
 
   // Bấm xuống đất (không kéo xoay camera) thì đi tới chỗ bấm

@@ -3,7 +3,7 @@
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
 import React, { useEffect, useRef, useState } from "react";
-import { GiHouse } from "./icons";
+import { GiCycle, GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
 import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
 import {
@@ -483,7 +483,20 @@ export function Hud({
               {prefs.seenNews !== LATEST_NEWS ? <b className="hb-badge">!</b> : null}
             </button>
           </div>
-          <div className="hd2-col">
+          <div className="hd2-col hd2-shortcuts">
+            {outdoorPosition && (
+              <div className="hd2-sys hd2-camera-action">
+                <button
+                  type="button"
+                  className="sq"
+                  aria-label="Đặt lại camera"
+                  title="Đặt lại camera (R)"
+                  onClick={() => bridge.send({ type: "resetCamera" })}
+                >
+                  <GiCycle />
+                </button>
+              </div>
+            )}
             <RoundBtn guide={guide} onGuided={onGuided}
               icon="quests"
               label="Nhiệm vụ"

@@ -77,7 +77,7 @@ export const ServiceBuildings = memo(function ServiceBuildings() {
       {items.map((it) => (
         <group key={it.code} position={it.pos as unknown as [number, number, number]} rotation-y={it.yaw}>
           <group scale={it.scale as unknown as [number, number, number]}>
-            <mesh geometry={it.solid} material={solidMat} dispose={null} castShadow receiveShadow />
+            <mesh geometry={it.solid} material={solidMat} dispose={null} castShadow receiveShadow userData={{ camBlock: true }} />
             {it.foliage && <mesh geometry={it.foliage} material={foliageMat} dispose={null} castShadow />}
           </group>
           {it.code === "showroom_oto" && <ShowroomFacade />}

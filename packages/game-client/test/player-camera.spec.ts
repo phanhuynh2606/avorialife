@@ -1,6 +1,8 @@
 import CameraControls from "camera-controls";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
 import { expect, it, vi } from "vitest";
+import { createCameraCollision } from "../src/hooks/use-camera-colliders";
 import { CAM, updatePlayerCamera } from "../src/player-camera";
 
 it("eases the camera over a curb while walking and settles after the player stops", () => {
@@ -8,6 +10,7 @@ it("eases the camera over a curb while walking and settles after the player stop
   const moveTo = vi.fn<CameraControls["moveTo"]>();
   const controls = {
     moveTo,
+    update: vi.fn(),
     currentAction: CameraControls.ACTION.NONE,
   } as CameraControls;
   const frame = {
@@ -160,4 +163,80 @@ it("locks the driver's eye to the moving windshield when turning and reversing",
     const target = mount.localToWorld(new THREE.Vector3(0, -2.3 * Math.sin(0.075), 2.3 * Math.cos(0.075)));
     expect(frame.controls.setLookAt).toHaveBeenLastCalledWith(...eye.toArray(), ...target.toArray().map(v => expect.closeTo(v, 8)), false);
   }
+});
+
+it("resets the cabin camera directly behind the vehicle", () => {
+  const { frame } = drivingCamera();
+  frame.rideView.current = frame.viewBlend.current = 1;
+  frame.yaw = Math.PI / 2;
+  updatePlayerCamera({ ...frame, reset: true });
+  expect(frame.controls.rotateTo).toHaveBeenLastCalledWith(3 * Math.PI / 2, expect.closeTo(1.3), false);
+  expect(frame.controls.dollyTo).toHaveBeenCalled();
+  expect(frame.firstPersonRef.current).toBe(false);
+});
+
+it("shortens the camera at the nearest wall and eases back after the path clears", () => {
+  const scene = new THREE.Scene();
+  const blocker = (x: number, z: number, width = 8) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 4, 1), new THREE.MeshBasicMaterial());
+    mesh.position.set(x, 1.6, z);
+    mesh.userData.camBlock = true;
+    scene.add(mesh);
+    return mesh;
+  };
+  const wall = blocker(0, -3);
+  const far = blocker(30, -3);
+  const farRaycast = vi.spyOn(far, "raycast");
+  const collision = createCameraCollision();
+  collision.refresh(scene);
+  const origin = new THREE.Vector3(0, 1.6, 0);
+  const target = new THREE.Vector3(0, 1.6, 2);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.35);
+  const update = () => {
+    camera.position.set(0, 1.6, -6);
+    camera.lookAt(target);
+    collision.clip(camera, origin, target, 1 / 60);
+  };
+
+  update();
+  const blockedZ = camera.position.z;
+  expect(blockedZ).toBeCloseTo(-2.45);
+  expect(farRaycast).not.toHaveBeenCalled();
+  scene.remove(wall);
+  collision.refresh(scene);
+  update();
+  expect(camera.position.z).toBeLessThan(blockedZ);
+  expect(camera.position.z).toBeGreaterThan(-6);
+  for (let i = 0; i < 90; i++) update();
+  expect(camera.position.z).toBe(-6);
+
+  blocker(0.11, -5.8, 0.1);
+  collision.refresh(scene);
+  update();
+  expect(camera.position.z).toBeGreaterThan(-5.3);
+});
+
+it("keeps the camera outside the opening of a tube house even before its render slot activates", () => {
+  const scene = new THREE.Scene();
+  const geometry = mergeGeometries([
+    new THREE.BoxGeometry(1, 4, 1).translate(-1.5, 0, -0.5),
+    new THREE.BoxGeometry(1, 4, 1).translate(1.5, 0, -0.5),
+  ]);
+  const batch = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(), 2);
+  batch.position.set(10, 0, 10);
+  const far = new THREE.Matrix4().makeTranslation(60, 2, -3);
+  const near = new THREE.Matrix4().makeTranslation(0, 2, -2.5);
+  batch.setMatrixAt(0, far);
+  batch.count = 1;
+  batch.userData = { camBlock: true, camBlockPoses: [far, near] };
+  scene.add(batch);
+
+  const origin = new THREE.Vector3(10, 1.6, 10);
+  const camera = new THREE.PerspectiveCamera(40);
+  camera.position.set(10, 1.6, 4);
+  camera.lookAt(origin);
+  const collision = createCameraCollision();
+  collision.refresh(scene);
+  collision.clip(camera, origin, origin, 1 / 60);
+  expect(camera.position.z).toBeCloseTo(7.55);
 });

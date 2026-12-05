@@ -52,6 +52,7 @@ export type GameCommand =
   | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
   | { type: "setCamera"; speed: number; invertY: boolean }
+  | { type: "resetCamera" }
   | { type: "setPetNames"; show: boolean }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
   | { type: "drivePad"; throttle: number; turn: number }

@@ -134,6 +134,7 @@ interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   shadow?: boolean;
+  camBlock?: boolean;
 }
 
 export function createPropBatchUpdate(
@@ -170,6 +171,7 @@ export function createPropBatchUpdate(
 /** Vẽ nhiều bản sao của 1 món, chỉ giữ các bản trong tầm camera. */
 const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts: Part[]; poses: THREE.Matrix4[]; maxDistance: number }) {
   const group = useRef<THREE.Group>(null);
+  const cameraBlock = useMemo(() => ({ camBlock: true, camBlockPoses: poses }), [poses]);
   const cameraLocal = useMemo(() => new THREE.Vector3(), []);
   const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const update = useRef<ReturnType<typeof createPropBatchUpdate>>(undefined);
@@ -193,6 +195,7 @@ const Instances = memo(function Instances({ parts, poses, maxDistance }: { parts
           key={i}
           ref={(m) => void (refs.current[i] = m)}
           args={[p.geometry, p.material, poses.length]}
+          userData={p.camBlock ? cameraBlock : undefined}
           // hình + vật liệu nhà ống lưu đệm dùng chung giữa các lần vào phố: không để R3F huỷ khi rời phố
           dispose={null}
           castShadow={p.shadow}
@@ -218,7 +221,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }
     return (Object.keys(plan.nhaOng) as NhaOngVariant[]).map((v) => {
       const g = buildNhaOngGeometry(v, overview && v !== "goi-dau");
       const parts: Part[] = [
-        { geometry: g.solid, material: solidMat, shadow: true },
+        { geometry: g.solid, material: solidMat, shadow: true, camBlock: true },
         { geometry: g.glass, material: glassMat },
         { geometry: g.glow, material: glowMat },
       ];
@@ -234,7 +237,7 @@ export const HanoiPropsLayer = memo(function HanoiPropsLayer({ trees, sidewalk }
     ];
   }, []);
   const kitParts = useMemo<Part[][]>(
-    () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p, undefined, overview), material: propSolidMat, shadow: true }]),
+    () => KIT_HOUSES.map((p) => [{ geometry: buildI2tGeometry(p, undefined, overview), material: propSolidMat, shadow: true, camBlock: true }]),
     [overview],
   );
   useDispose(kitParts, (kits) => kits.flat().forEach(({ geometry }) => geometry.dispose()));

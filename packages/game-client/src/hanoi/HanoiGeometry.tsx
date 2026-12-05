@@ -319,7 +319,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
       )}
       {/* nhà/mặt tiền/kính cắt theo ô 80 m: chỉ ô trong khung nhìn được vẽ, chi tiết ở xa ẩn, bóng chỉ ô gần */}
       <WaitingPlots plots={map.plots ?? []} />
-      <ChunkedMesh name="buildings" chunks={meshes.cells.buildings} castShadow receiveShadow material={wallMaterial.material} />
+      <ChunkedMesh name="buildings" chunks={meshes.cells.buildings} camBlock castShadow receiveShadow material={wallMaterial.material} />
       <ChunkedMesh name="contact" chunks={meshes.cells.contact} maxDistance={CHUNK.detailDistance}>
         <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
       </ChunkedMesh>
@@ -334,7 +334,7 @@ export const HanoiGeometry = memo(function HanoiGeometry({
           emissiveIntensity={glow * 1.5}
         />
       </ChunkedMesh>
-      <ChunkedMesh name="frontages" chunks={meshes.cells.frontages} receiveShadow maxDistance={CHUNK.detailDistance}>
+      <ChunkedMesh name="frontages" chunks={meshes.cells.frontages} camBlock receiveShadow maxDistance={CHUNK.detailDistance}>
         <meshStandardMaterial vertexColors roughness={0.85} />
       </ChunkedMesh>
       {meshes.cells.signs?.length ? <StreetSignboards chunks={meshes.cells.signs} /> : null}

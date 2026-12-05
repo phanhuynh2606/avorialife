@@ -241,10 +241,10 @@ export function ShowroomFacade() {
   useDispose(sign, (texture) => texture.dispose());
   return (
     <>
-      <mesh geometry={frontage.stone} castShadow receiveShadow>
+      <mesh geometry={frontage.stone} castShadow receiveShadow userData={{ camBlock: true }}>
         <meshStandardMaterial vertexColors roughness={0.66} />
       </mesh>
-      <mesh geometry={frontage.glass}>
+      <mesh geometry={frontage.glass} userData={{ camBlock: true }}>
         <meshStandardMaterial
           color="#b7c9cc"
           metalness={0.12}
