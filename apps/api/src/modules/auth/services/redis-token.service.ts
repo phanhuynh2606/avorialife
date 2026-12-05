@@ -117,6 +117,11 @@ export class RedisTokenService implements OnModuleDestroy {
     return this.redis.lrange(key, 0, -1);
   }
 
+  public async readHash(key: string): Promise<Record<string, string>> {
+    await this.ensureConnection();
+    return this.redis.hgetall(key);
+  }
+
   public async get(key: string): Promise<string | null> {
     await this.ensureConnection();
     return this.redis.get(key);

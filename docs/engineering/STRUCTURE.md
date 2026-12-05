@@ -60,7 +60,7 @@ Zod schema + type cho payload REST/WebSocket, tên sự kiện `RealtimeEvents` 
 
 ### `packages/domain` — luật game thuần
 Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts`, `onboarding.ts`, `minigame/` (game theo bàn dùng plugin `games/<code>.ts`, Đuổi Chuột Đồng sinh lịch và replay thao tác trong `mole.ts`, thưởng theo bàn trong `economy.ts`). Module có >1 file thì thành thư mục.
-- `shipper.ts` tính chiều dài tuyến đường, hạn giao, thưởng Xu, tiền boa, hết hạn và bậc VIP.
+- `shipper.ts` tính chiều dài tuyến đường, hạn giao, cước, hết hạn và bậc VIP. `shipper-rating.ts` phát hiện lỗi từ mẫu lái, tính sao, chọn nhận xét và tính boa theo config.
 - `weather.ts` tính mùa, khung thời tiết và dự báo từ timestamp. `farming/plot-weather.ts` áp dụng cùng phép tính tưới tay ở lần mưa đầu tiên chạm đất khô. `farming/batch.ts` dùng lại các use case trong `farming.ts`.
 - `pets.ts` chứa luật no/đói, cooldown, giới hạn vuốt ve và hiệu chỉnh xác suất sâu/cỏ.
 
@@ -69,6 +69,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
 - `src/pets.ts` đọc bản publish của domain `pets` cho lazy recovery của API và bộ tải thú đi dạo của realtime.
 - S2-05 triển khai hai migration theo thứ tự `20261205200000_shipper_order_states` → `20261205200100_shipper_shifts`, trước khi khởi động đồng bộ API và realtime mới. Migration đầu commit enum trước khi migration sau dùng các giá trị mới trong partial index. Không backfill: đơn cũ giữ nguyên trạng thái và có `shiftId`/`endReason` null. Bước hai khóa ghi bảng đơn trong khi thay index; sao lưu trước khi vận hành và chọn lúc ít đơn. Nếu bước hai lỗi, enum đã thêm có thể giữ nguyên và chạy lại bước hai sau khi xử lý lỗi.
+- S2-08 chạy migration `20261206090000_shipper_rating` trước khi khởi động API và realtime mới, rồi cập nhật web. Hai cột nullable không cần backfill. Lệnh thêm cột khóa ghi ngắn, bước xác thực constraint đọc bảng đơn. Ưu tiên sửa tiến khi có lỗi triển khai vì bản cũ cần trường báo giá giao nhanh trong lời mời. Giữ cột và ledger reason để bảo toàn đánh giá và tiền boa đã ghi.
 - Khôi phục theo hướng tiến nếu đã ghi trạng thái S2-05: giữ schema, ca và ledger, tránh quay API về bản chỉ đọc `ACTIVE` khi còn đơn đang chạy với trạng thái mới. Có thể quay app cũ ngay nếu chưa có dữ liệu trạng thái mới.
 - Migration `20261201100000_shipper_delivery` thêm bảng `shipper_profiles`, `shipper_orders`, unique index một đơn đang chạy và ledger reason `SHIPPER_REWARD`. Chạy migration trước khi bật API mới. Nếu cần lùi app, giữ bảng và ledger để bảo toàn biên nhận. Sửa schema bằng migration tiến nếu cần.
 - Migration `20261201120000_weather_seasons` thêm `farm_plots.weather_version` nullable và seed danh mục hạt/nông sản. Với DB đang chạy, migration sao chép cấu hình `crops` sang bản Published mới, giữ giá trị đã tùy chỉnh và giữ bản cũ cho cây đã gieo. Áp dụng migration trước API mới. Khi rollback API, giữ cột/dữ liệu và cấu hình lịch sử để triển khai lại bằng bản đã sửa. Khóa cache Redis `config:published:crops` của bản trước hết hạn sau tối đa 5 phút.

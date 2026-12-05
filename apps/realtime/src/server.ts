@@ -1,5 +1,4 @@
-import type { ShipperRuntime } from "./shipper/runtime";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { startShipperRuntime, type ShipperRuntime } from "./shipper/runtime";
 import { randomInt, randomUUID } from "node:crypto";
 import type { BotRunner } from "./minigame/bot-worker";
 import type http from "node:http";
@@ -172,29 +171,12 @@ export function createRealtimeServer(
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
   if (opts.shipper) {
-    const runtime = opts.shipper;
-    let closed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let cadence = DEFAULT_GAMEPLAY_CONFIG.shipper.arrivalSampleMs;
-    const tick = async () => {
-      const started = Date.now();
-      try {
-        cadence = await runtime.tick((playerId) => {
-          const d = online.get(playerId)?.data;
-          if (!d?.cityVisit || !d.pos || d.interior) return null;
-          return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
-        }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
-        (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END));
-      } catch (error) {
-        console.error("[Realtime] Không đồng bộ được ca Shipper:", error);
-      }
-      if (!closed) timer = setTimeout(tick, Math.max(0, cadence - (Date.now() - started))).unref();
-    };
-    timer = setTimeout(tick, cadence).unref();
-    server.once("close", () => {
-      closed = true;
-      clearTimeout(timer);
-    });
+    server.once("close", startShipperRuntime(opts.shipper, (playerId) => {
+      const d = online.get(playerId)?.data;
+      if (!d?.cityVisit || !d.pos || d.interior) return null;
+      return { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.riding ? d.vehicle ?? null : null };
+    }, (playerId, offer) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_OFFER, offer),
+    (playerId) => online.get(playerId)?.emit(RealtimeEvents.SHIPPER_SHIFT_END)));
   }
   const minigame =
     opts.minigameConfig &&
@@ -731,6 +713,10 @@ export function createRealtimeServer(
           ? !sweepHanoiVehicle({ ...d.pos, yaw: fromYaw }, { ...target, yaw: vehicleYaw }, d.vehicle!).hit
           : isPathWalkable(d.pos, target));
       if (!pathOk) {
+        if (speedOk && turnOk && riding && !parse.data.vault && d.cityVisit) {
+          void opts.shipper?.collided(d.playerId, now)
+            .catch((error) => console.error("[Realtime] Không ghi được va chạm Shipper:", error));
+        }
         socket.emit(RealtimeEvents.MOVEMENT_CORRECTION, {
           x: d.pos.x,
           y: d.pos.y,

@@ -1,6 +1,21 @@
 import type { Prisma, ShipperShift } from "@prisma/client";
 import { ShipperEndReason, ShipperOrderStatus } from "@prisma/client";
 
+export async function averageShipperRating(
+  db: Pick<Prisma.TransactionClient, "shipperOrder">,
+  playerId: string,
+  take: number,
+) {
+  const orders = await db.shipperOrder.findMany({
+    where: { playerId, status: ShipperOrderStatus.COMPLETED, stars: { not: null } },
+    orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+    select: { stars: true },
+    take,
+  });
+  if (!orders.length) return null;
+  return orders.reduce((total, order) => total + (order.stars ?? 0), 0) / orders.length;
+}
+
 export function lockShipperPlayer(
   tx: Prisma.TransactionClient,
   playerId: string,

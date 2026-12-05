@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Crab chấm sao và gửi nhận xét sau mỗi chuyến giao. Tiền boa tính theo sao, còn đơn VIP cần đủ uy tín và sao trung bình.",
       "Có thể đóng góp nông sản cho mục tiêu chung ngay trong Điện thoại → Sự Kiện. Khi thử lại trang phục, bạn sẽ thấy màu đã lưu cho bộ đó.",
       "Các tab dùng chung phiên ổn định hơn khi làm mới đăng nhập. Đóng thông báo vận hành vẫn được khi trình duyệt chặn lưu trữ.",
       "Câu cá bắt đầu tính giờ sau khi quăng thành công. Thử lại lượt kéo cũ không làm mất lượt quăng mới.",

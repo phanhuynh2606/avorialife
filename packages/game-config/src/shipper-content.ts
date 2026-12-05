@@ -55,7 +55,7 @@ export const SHIPPER_GEAR_DIALOGUE: ShipperDialogueLine[] = [
   },
   {
     speaker: "Chú Bảy",
-    text: "Giao xong trước hạn thì khách hay boa. Cứ đi đều tay là được, cháu ạ.",
+    text: "Giao đúng giờ, chạy êm và an toàn thì khách chấm sao cao, dễ có tiền boa hơn, cháu ạ.",
   },
 ];
 
@@ -252,6 +252,7 @@ export type ShipperReviewKey =
   | "crash"
   | "sidewalk"
   | "rough"
+  | "speeding"
   | "forgot_helmet"
   | "wrong_code"
   | "rain_wet";
@@ -279,7 +280,7 @@ export const SHIPPER_REVIEW_LINES: Record<ShipperReviewKey, string[]> = {
   ],
   crash: [
     "Cú va ở đoạn {street} làm chị giật mình.",
-    "Vừa nãy va phải xe khác, bác hơi lo đấy cháu ạ.",
+    "Vừa nãy va phải vật cản, bác hơi lo đấy cháu ạ.",
     "Cú va lúc nãy làm anh thót tim.",
   ],
   sidewalk: [
@@ -291,6 +292,11 @@ export const SHIPPER_REVIEW_LINES: Record<ShipperReviewKey, string[]> = {
     "Đoạn {street} hơi xóc em ơi.",
     "Em phanh gấp một cái, chị giật cả mình.",
     "Cháu lên ga rồi giảm đột ngột, bác ngồi sau hơi mệt.",
+  ],
+  speeding: [
+    "Qua khu phố đông, em chạy chậm lại giúp chị nhé.",
+    "Vừa rồi cháu chạy nhanh quá, bác hơi lo.",
+    "Lần sau qua khu phố, em giảm tốc một chút nhé.",
   ],
   forgot_helmet: [
     "Lúc đón chị, em quên đưa mũ bảo hiểm rồi.",

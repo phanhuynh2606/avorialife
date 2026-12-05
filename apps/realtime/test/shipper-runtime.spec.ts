@@ -32,8 +32,6 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     item: null,
     rewardXu: 30,
     goodsXu: 0,
-    fastRewardXu: 36,
-    tipBefore: 0.5,
     xp: 10,
     reputation: 5,
   };
@@ -82,10 +80,12 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     lpush: vi.fn(),
     ltrim: vi.fn(),
     pexpire: vi.fn(),
+    pexpireat: vi.fn().mockReturnThis(),
+    hincrby: vi.fn().mockReturnThis(),
     del: vi.fn(),
     exec: vi.fn(async () => []),
   };
-  const redis = { pipeline: () => pipe, set: vi.fn(), get: vi.fn() };
+  const redis = { pipeline: () => pipe, multi: () => pipe, set: vi.fn(), get: vi.fn() };
   const runtime = createShipperRuntime(
     db as unknown as PrismaClient,
     redis as unknown as Redis,
@@ -93,9 +93,10 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     { get: async () => vehicles },
   );
   const emit = vi.fn();
+  let meters = 1;
   const tick = () =>
     runtime.tick(
-      () => ({ cityVisit: "visit", x: 1, y: 2, meters: 1, vehicle: "bicycle" }),
+      () => ({ cityVisit: "visit", x: 1, y: 2, meters, vehicle: "bicycle" }),
       emit,
       vi.fn(),
     );
@@ -133,6 +134,15 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     "PX",
     expect.any(Number),
   );
+  const ratingKey = "shipper:rating:" + next.id;
+  await runtime.collided("player", Date.now());
+  await runtime.collided("player", Date.now());
+  expect(pipe.hincrby).toHaveBeenCalledExactlyOnceWith(ratingKey, "crash", 1);
+  expect(pipe.pexpireat).toHaveBeenCalledWith(ratingKey, expect.any(Number));
+  vi.advanceTimersByTime(shipper.arrivalSampleMs);
+  meters += shipper.ratingRules.speedLimitMps + 1;
+  await tick();
+  expect(pipe.hincrby).toHaveBeenCalledWith(ratingKey, "speeding", 1);
   vi.setSystemTime(next.deadlineAt);
   await tick();
   expect(next).toMatchObject({

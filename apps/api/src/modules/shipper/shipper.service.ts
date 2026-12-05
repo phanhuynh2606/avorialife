@@ -16,10 +16,10 @@ import {
   type ShipperProfileOp,
   type ShipperDelivery,
   type ShipperOffer,
-  type ShipperShift,
 } from "@avoria/contracts";
 import {
   applyLedger,
+  averageShipperRating,
   closeShipperShift,
   expireShipperOffer,
   addShipperShiftDelivery,
@@ -33,8 +33,8 @@ import {
 import {
   SHIPPER_RANK,
   shipperExpired,
+  shipperPromisedAt,
   shipperRank,
-  shipperSpeedTip,
 } from "@avoria/domain";
 import {
   DAY_MS,
@@ -64,7 +64,8 @@ import { assertNearPoi } from "../../common/poi-range";
 import { withAnalyticsTransaction } from "../analytics/record-event";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
-import { buildShipperOffers } from "./shipper-offers";
+import { buildShipperOffers, shipperBoardView } from "./shipper-offers";
+import { shipperDeliveryRating } from "./shipper-rating";
 import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 
 type Tx = Prisma.TransactionClient;
@@ -154,7 +155,8 @@ export class ShipperService {
         });
       let profile = await tx.shipperProfile.findUnique({ where: { playerId } });
       const reputation = profile?.reputation ?? 0;
-      const rank = shipperRank(reputation, cfg.vipReputation);
+      const averageRating = profile ? await averageShipperRating(tx, playerId, cfg.ratingWindow) : null;
+      const rank = shipperRank(reputation, averageRating, cfg);
       // Chưa đăng ký/chưa nhận đồ nghề/tạm nghỉ/xe cao hơn hạng hồ sơ thì không phát đơn
       const canWork =
         unlocked && player.level >= shipperUnlockLevel(cfg, requiredClass) &&
@@ -164,7 +166,8 @@ export class ShipperService {
         const cached = !expired && profile?.boardExpiresAt && profile.boardExpiresAt > now
           ? offerList.parse(profile.board)
           : null;
-        if (cached && cached.every((offer) => this.offerAllowed(offer, cfg, requiredClass))) {
+        if (cached && cached.every((offer) =>
+          (!offer.vip || rank === SHIPPER_RANK.VIP) && this.offerAllowed(offer, cfg, requiredClass))) {
           offers = cached;
         } else {
           const [{ data: crops }, { data: livestock }, { data: cooking }] =
@@ -214,7 +217,8 @@ export class ShipperService {
           });
         }
       }
-      return this.board(tx, playerId, now, cfg, {
+      const completedToday = unlocked ? await this.completedToday(tx, playerId, now) : 0;
+      return shipperBoardView(now, cfg, completedToday, {
         profile,
         shift: shiftView(await tx.shipperShift.findFirst({
           where: { playerId },
@@ -223,6 +227,7 @@ export class ShipperService {
         requiredClass,
         licenses: player.drivingLicenses,
         reputation,
+        averageRating,
         rank,
         hasVehicle,
         canCarryPassenger,
@@ -235,6 +240,7 @@ export class ShipperService {
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
                 deadlineAt: active.deadlineAt.toISOString(),
+                promisedAt: new Date(shipperPromisedAt(+active.acceptedAt, +active.deadlineAt, cfg)).toISOString(),
               }
             : null,
         refreshAt:
@@ -330,9 +336,10 @@ export class ShipperService {
               throw new BadRequestException("Bạn cần sở hữu xe để nhận đơn");
             if (
               offer.vip &&
-              shipperRank(reputation, cfg.vipReputation) !== SHIPPER_RANK.VIP
+              (reputation < cfg.vipReputation ||
+                shipperRank(reputation, await averageShipperRating(tx, playerId, cfg.ratingWindow), cfg) !== SHIPPER_RANK.VIP)
             ) {
-              throw new BadRequestException("Chưa đủ uy tín để nhận đơn VIP");
+              throw new BadRequestException("Cần đủ uy tín và sao trung bình để nhận đơn VIP");
             }
             this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
             const required = this.requiredClass(owned, player.activeVehicle, vehicles);
@@ -471,29 +478,34 @@ export class ShipperService {
                 order.firstTripReward,
               )
             : { xu: 0, xp: 0, reputation: 0 };
-          const fast = shipperSpeedTip(
-            arrivedAt.getTime() - order.acceptedAt.getTime(),
-            order.deadlineAt.getTime() - order.acceptedAt.getTime(),
-            offer.tipBefore,
-          );
           // Cước giảm dần theo số đơn đã giao trong ngày game (thay cho chặn cứng); thưởng chuyến đầu giữ nguyên
           const farePct = shipperFarePct(
             cfg,
             (await this.completedToday(tx, playerId, arrivedAt)) + 1,
           );
-          const baseFare = Math.round((offer.rewardXu - offer.goodsXu) * farePct);
-          const fee = (fast ? offer.fastRewardXu : offer.rewardXu) - offer.goodsXu;
-          const rewardXu =
-            offer.goodsXu + Math.round(fee * farePct) + bonus.xu;
+          const fare = offer.rewardXu - offer.goodsXu;
+          const baseFare = Math.round(fare * farePct);
+          const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg);
+          const rewardBeforeTip = offer.goodsXu + baseFare + bonus.xu;
           const reputationGained = offer.reputation + bonus.reputation;
-          const wallet = await applyLedger(
+          let wallet = await applyLedger(
             tx,
             playerId,
-            [{ currency: "GOLD", delta: BigInt(rewardXu) }],
+            [{ currency: "GOLD", delta: BigInt(rewardBeforeTip) }],
             "SHIPPER_REWARD",
             { type: "shipper", id: orderId },
             `shipper:${orderId}`,
           );
+          if (rating.tipXu > 0) {
+            wallet = await applyLedger(
+              tx,
+              playerId,
+              [{ currency: "GOLD", delta: BigInt(rating.tipXu) }],
+              "SHIPPER_TIP",
+              { type: "shipper", id: orderId },
+              `shipper:tip:${orderId}`,
+            );
+          }
           const { data: energyCfg } = await this.config.get("energy");
           const { player: leveled, xp: xpGained } = await grantXp(
             tx,
@@ -516,7 +528,8 @@ export class ShipperService {
           });
           const receipt: ShipperDelivery = {
             orderId,
-            rewardXu,
+            ...rating,
+            rewardXu: rewardBeforeTip + rating.tipXu,
             xpGained,
             reputationGained,
             firstTrip,
@@ -529,13 +542,13 @@ export class ShipperService {
               status: COMPLETED,
               endReason: DELIVERED,
               completedAt: arrivedAt,
+              stars: rating.stars,
+              review: rating.review,
               deliveryKey: key,
               deliveryReceipt: receipt,
             },
           });
-          if (order.shiftId) await addShipperShiftDelivery(
-            tx, order.shiftId, baseFare, Math.max(0, Math.round(fee * farePct) - baseFare),
-          );
+          if (order.shiftId) await addShipperShiftDelivery(tx, order.shiftId, baseFare, rating.tipXu);
           // Cốt truyện/nhiệm vụ NPC đếm chuyến giao xong (cùng transaction, giao lại cùng key không đếm 2 lần)
           const { data: quest } = await this.config.get("quest");
           await trackStoryQuest(tx, playerId, [...quest.story, ...SIDE_QUESTS], "ship_done", 1, offer.kind);
@@ -625,7 +638,7 @@ export class ShipperService {
       offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE &&
       offer.distanceM >= routeMeters.min &&
       offer.distanceM <= routeMeters.max &&
-      Math.max(offer.rewardXu, offer.fastRewardXu) - offer.goodsXu <= maxFeeXu
+      offer.rewardXu - offer.goodsXu <= maxFeeXu
     );
   }
 
@@ -752,57 +765,4 @@ export class ShipperService {
     );
   }
 
-  private async board(
-    tx: Tx,
-    playerId: string,
-    now: Date,
-    cfg: ShipperConfig,
-    state: Pick<
-      ShipperBoard,
-      | "reputation"
-      | "rank"
-      | "hasVehicle"
-      | "canCarryPassenger"
-      | "unlocked"
-      | "offers"
-      | "active"
-      | "refreshAt"
-    > & {
-      shift: ShipperShift | null;
-      profile: {
-        firstTripCompleted: boolean;
-        cooldownUntil: Date | null;
-        registeredAt: Date | null;
-        gearIssuedAt: Date | null;
-        pausedAt: Date | null;
-        vehicleClass: string;
-      } | null;
-      requiredClass: ShipperClass;
-      licenses: string[];
-    },
-  ): Promise<ShipperBoard> {
-    const { profile, ...view } = state;
-    const completedToday = view.unlocked
-      ? await this.completedToday(tx, playerId, now)
-      : 0;
-    return {
-      ...view,
-      serverNow: now.toISOString(),
-      unlockLevel: cfg.unlockLevel,
-      advancedUnlockLevel: shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO),
-      vipReputation: cfg.vipReputation,
-      completedToday,
-      farePct: shipperFarePct(cfg, completedToday + 1),
-      fareTiers: cfg.fareTiers,
-      registered: !!profile?.registeredAt,
-      gearIssued: !!profile?.gearIssuedAt,
-      paused: !!profile?.pausedAt,
-      vehicleClass: (profile?.vehicleClass ?? "BIKE") as ShipperClass,
-      registrationFeeXu: cfg.registrationFeeXu,
-      rankUpFeeXu: cfg.rankUpFeeXu,
-      firstTripCompleted: profile?.firstTripCompleted ?? false,
-      firstTripReward: cfg.firstTrip,
-      cooldownUntil: profile?.cooldownUntil?.toISOString() ?? null,
-    };
-  }
 }

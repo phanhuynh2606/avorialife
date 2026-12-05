@@ -16,16 +16,16 @@ export function shipperDeadlineSeconds(
 }
 
 export const SHIPPER_RANK = { NORMAL: "NORMAL", VIP: "VIP" } as const;
-export const shipperRank = (reputation: number, threshold: number) =>
-  reputation >= threshold ? SHIPPER_RANK.VIP : SHIPPER_RANK.NORMAL;
+export const shipperRank = (
+  reputation: number,
+  averageRating: number | null,
+  cfg: Pick<ShipperConfig, "vipReputation" | "vipMinRating">,
+) => reputation >= cfg.vipReputation && averageRating !== null && averageRating >= cfg.vipMinRating
+  ? SHIPPER_RANK.VIP
+  : SHIPPER_RANK.NORMAL;
 
 export const shipperExpired = (nowMs: number, deadlineMs: number): boolean =>
   nowMs >= deadlineMs;
-export const shipperSpeedTip = (
-  elapsedMs: number,
-  durationMs: number,
-  tipBefore: number,
-): boolean => elapsedMs < durationMs * tipBefore;
 
 export interface ShipperQuote {
   baseXu: number;
@@ -33,24 +33,14 @@ export interface ShipperQuote {
   xuPerMeter: number;
   goodsXu: number;
   multiplier: number;
-  tipPct: number;
-  tipBefore: number;
 }
 
-export function shipperRewardXu(
-  quote: ShipperQuote,
-  elapsedMs?: number,
-  durationMs?: number,
-): number {
-  const fast =
-    elapsedMs !== undefined &&
-    durationMs !== undefined &&
-    shipperSpeedTip(elapsedMs, durationMs, quote.tipBefore);
+export function shipperRewardXu(quote: ShipperQuote): number {
   const deliveryFee =
     quote.baseXu + Math.round(quote.distanceM * quote.xuPerMeter);
   return (
     quote.goodsXu +
-    Math.round(deliveryFee * quote.multiplier * (fast ? 1 + quote.tipPct : 1))
+    Math.round(deliveryFee * quote.multiplier)
   );
 }
 

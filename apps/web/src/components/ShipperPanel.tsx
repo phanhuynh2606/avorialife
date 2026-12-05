@@ -7,6 +7,7 @@ import {
   ShipperDeliverySchema,
   type ShipperAction,
   type ShipperBoard,
+  type ShipperDelivery,
   type ShipperOffer,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
@@ -71,6 +72,7 @@ export function ShipperPanel({
 }: ShipperPanelProps) {
   const [now, setNow] = useState(Date.now);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [delivery, setDelivery] = useState<ShipperDelivery | null>(null);
   const { busy, error, act } = usePanelAction(
     onRefresh,
     onChanged,
@@ -79,7 +81,8 @@ export function ShipperPanel({
       if (receipt.success) {
         const { rewardXu, xpGained, firstTrip } = receipt.data;
         playSound("ship_done");
-        onToast(
+        if (receipt.data.stars !== undefined) setDelivery(receipt.data);
+        else onToast(
           `${firstTrip ? "Hoàn thành Chuyến đầu" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
         );
       }
@@ -88,6 +91,7 @@ export function ShipperPanel({
   const active = board?.active;
   const serverNow = now + clockOffset;
   const timeLeft = remaining(active?.deadlineAt, serverNow);
+  const promisedTimeLeft = remaining(active?.promisedAt, serverNow);
   useEffect(() => { if (active) playSound("ship_new_order"); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (timeLeft === AUDIO_CONFIG.shipperWarnSeconds) playSound("ship_timeout"); }, [timeLeft]);
   const cooldown = remaining(board?.cooldownUntil, serverNow);
@@ -133,6 +137,26 @@ export function ShipperPanel({
     return () => clearInterval(timer);
   }, []);
 
+  if (delivery) {
+    const close = () => setDelivery(null);
+    return (
+      <GamePanel
+        title={delivery.firstTrip ? "Hoàn thành chuyến đầu" : "Đã giao đơn"}
+        icon={<GiCardboardBox />}
+        onClose={close}
+        size="sm"
+        footer={<button type="button" className="gpn-btn" onClick={close}>Về bảng đơn</button>}
+      >
+        <div className="gpn-section" role="status">
+          <h3>{delivery.stars}/5 sao</h3>
+          <p>“{delivery.review}”</p>
+          <p>Tiền boa <b>{formatXu(delivery.tipXu ?? 0)} Xu</b></p>
+          <p>Tổng nhận <b>{formatXu(delivery.rewardXu)} Xu</b> · +{delivery.xpGained} XP</p>
+        </div>
+      </GamePanel>
+    );
+  }
+
   return (
     <>
     <GamePanel
@@ -163,6 +187,13 @@ export function ShipperPanel({
               Tải lại
             </button>
           )}
+        </div>
+      )}
+      {board?.registered && (
+        <div className="gpn-section" aria-label="Đánh giá hồ sơ Shipper">
+          <p>
+            Sao trung bình <b>{board.averageRating === null ? "Chưa có đánh giá" : `${formatXu(board.averageRating)}/5`}</b>
+          </p>
         </div>
       )}
       {!board && !loadError && (
@@ -279,11 +310,11 @@ export function ShipperPanel({
                 Uy tín <b>{board.reputation}</b> ·{" "}
                 {board.rank === "VIP"
                   ? "Đã mở đơn VIP"
-                  : `Mở VIP ở ${board.vipReputation}`}
+                  : `Mở VIP khi đạt ${board.vipReputation} uy tín và ${formatXu(board.vipMinRating)} sao trung bình`}
               </span>
             </div>
             <progress
-              aria-label="Tiến độ mở đơn Shipper VIP"
+              aria-label="Uy tín cần để mở đơn Shipper VIP"
               value={Math.min(board.reputation, board.vipReputation)}
               max={board.vipReputation}
             />
@@ -343,6 +374,11 @@ export function ShipperPanel({
                   {timeLeft > 0 ? clock(timeLeft) : "Đã hết hạn"}
                 </b>
               </p>
+              {active.promisedAt && !returning && (
+                <p className="gpn-obar">
+                  {promisedTimeLeft ? `Còn ${clock(promisedTimeLeft)} đến giờ hẹn` : "Đã qua giờ hẹn"}
+                </p>
+              )}
               <div className="gpn-ofoot">
                 <button
                   className="gpn-btn sm alt"
@@ -485,12 +521,6 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
           {formatXu(fareXu(offer.rewardXu, offer, farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
           tín
         </div>
-        {offer.fastRewardXu > offer.rewardXu && (
-          <small>
-            Giao trước {Math.round(offer.tipBefore * 100)}% thời hạn nhận{" "}
-            {formatXu(fareXu(offer.fastRewardXu, offer, farePct))} Xu.
-          </small>
-        )}
       </div>
     </>
   );

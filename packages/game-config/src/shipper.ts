@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { POIS, findCityRoute } from "./hanoi-world";
 import { routeLength, type VehicleDef } from "./world";
+import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 
 export const SHIPPER_KIND = {
   AGRI: "AGRI",
@@ -45,6 +46,17 @@ const routeMeters = z
   .refine((r) => r.min < r.max, "min phải nhỏ hơn max");
 const BIKE_ORDERS = { routeMeters: { min: 80, max: 450 }, maxFeeXu: 60 };
 const ADVANCED_UNLOCK_LEVEL = 18;
+const ratio = z.number().min(0).max(1);
+const reviewLines = z.array(z.string().trim().min(1).max(240)).min(1).max(12);
+const ratingWeights = z.object({
+  safety: ratio,
+  punctuality: ratio,
+  comfort: ratio,
+  courtesy: ratio,
+}).strict().refine(
+  (weights) => Math.abs(Object.values(weights).reduce((sum, weight) => sum + weight, 0) - 1) < 1e-9,
+  "Tổng trọng số phải bằng 1",
+);
 const reward = z
   .object({ xu: positiveInt, xp: positiveInt, reputation: positiveInt })
   .strict();
@@ -82,6 +94,41 @@ export const ShipperSchema = z
     advancedUnlockLevel: positiveInt.max(50).default(ADVANCED_UNLOCK_LEVEL),
     bikeOrders: z.object({ routeMeters, maxFeeXu: positiveInt }).strict().default(BIKE_ORDERS),
     vipReputation: positiveInt,
+    vipMinRating: z.number().min(1).max(5).default(4.5),
+    ratingWindow: positiveInt.max(50).default(50),
+    ratingWeights: ratingWeights.default({ safety: 0.4, punctuality: 0.3, comfort: 0.2, courtesy: 0.1 }),
+    // Mặc định cân bằng chờ PO chốt, có thể điều chỉnh qua bản Published.
+    ratingRules: z.object({
+      onTimePct: z.number().gt(0).lt(1),
+      speedLimitMps: z.number().positive().max(50),
+      sidewalkSpeedMps: z.number().nonnegative().max(10),
+      brakeMps2: z.number().positive().max(30),
+      roughMps2: z.number().positive().max(30),
+      collisionCooldownMs: positiveInt.max(10_000),
+      starThresholds: z.tuple([ratio, ratio, ratio, ratio]).refine(
+        (values) => values.every((value, i) => value > (values[i - 1] ?? 0)),
+        "Ngưỡng từ 2 đến 5 sao phải tăng dần",
+      ),
+    }).strict().default({
+      onTimePct: 0.8,
+      speedLimitMps: 30 / 3.6,
+      sidewalkSpeedMps: 1.5,
+      brakeMps2: 6,
+      roughMps2: 5,
+      collisionCooldownMs: 1000,
+      starThresholds: [0.45, 0.6, 0.75, 0.9],
+    }),
+    ratingPenalties: z.object({
+      crash: ratio, sidewalk: ratio, brake: ratio, rough: ratio, speeding: ratio,
+    }).strict().default({ crash: 0.75, sidewalk: 0.15, brake: 0.15, rough: 0.15, speeding: 0.1 }),
+    tipByStars: z.tuple([ratio, ratio, ratio, ratio, ratio]).refine(
+      (values) => values.every((value, i) => value >= (values[i - 1] ?? 0)),
+      "Tỉ lệ boa phải tăng hoặc giữ nguyên theo số sao",
+    ).default([0, 0, 0, 0.1, 0.2]),
+    reviewLines: z.record(z.string().refine(
+      (key): key is ShipperReviewKey => Object.hasOwn(SHIPPER_REVIEW_LINES, key),
+      "Loại nhận xét không hợp lệ",
+    ), reviewLines).default(SHIPPER_REVIEW_LINES),
     /** @deprecated thay bằng fareTiers; giữ để đọc config đã publish. */
     dailyLimit: positiveInt.optional(),
     /** Cước giảm dần theo số đơn trong ngày game thay cho chặn cứng (đơn thứ fromOrder trở đi nhận pct cước). */
@@ -108,8 +155,9 @@ export const ShipperSchema = z
     arrivalSampleMs: positiveInt.min(250).max(1000).default(500),
     arrivalBufferSize: positiveInt.min(64).max(512).default(240),
     timeMultiplier: z.number().min(1).max(10),
-    tipPct: z.number().min(0).max(1),
-    tipBefore: z.number().gt(0).lt(1),
+    /** @deprecated Chỉ giữ để đọc config đã publish. */
+    tipPct: ratio.optional(),
+    tipBefore: z.number().gt(0).lt(1).optional(),
     goodsQuantity: positiveInt.max(99),
     normal: reward.omit({ xu: true }),
     vip: reward
@@ -157,8 +205,6 @@ export const SHIPPER_CONFIG = ShipperSchema.parse({
   boardRefreshSeconds: 600,
   cancelCooldownSeconds: 300,
   timeMultiplier: 1.8,
-  tipPct: 0.2,
-  tipBefore: 0.5,
   goodsQuantity: 1,
   normal: { xp: 35, reputation: 5 },
   vip: { xp: 70, reputation: 15, multiplier: 1.8 },

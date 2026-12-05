@@ -8,6 +8,7 @@ export * from "./chat";
 export * from "./pets";
 export * from "./minigame";
 export * from "./shipper";
+export * from "./shipper-rating";
 
 import { PLAYER_BASE_SPEED } from "@avoria/game-config";
 import { ValidationError } from "@avoria/shared";

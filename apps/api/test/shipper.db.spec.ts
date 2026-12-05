@@ -27,10 +27,13 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       async readList(key: string) {
         return paths.get(key) ?? [];
       },
+      async readHash() {
+        return {};
+      },
       async del(key: string) {
         data.delete(key);
       },
-    } satisfies Pick<RedisTokenService, "get" | "set" | "del" | "readList">;
+    } satisfies Pick<RedisTokenService, "get" | "set" | "del" | "readList" | "readHash">;
     const service = new ShipperService(db, config, redis as RedisTokenService);
     // Dùng DB kiểm thử bỏ đi vì ledger là append-only.
     beforeAll(() => config.seedDefaults());
@@ -147,12 +150,18 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         firstTrip: true,
         xpGained: 94,
         reputationGained: 25,
+        stars: 5,
+        tipXu: expect.any(Number),
       });
+      expect(saved).toMatchObject({ stars: receipt.stars, review: receipt.review });
       expect(
         await db.ledgerTransaction.count({
           where: { playerId, reason: LedgerReason.SHIPPER_REWARD },
         }),
       ).toBe(1);
+      expect(await db.ledgerTransaction.count({
+        where: { playerId, reason: LedgerReason.SHIPPER_TIP },
+      })).toBe(1);
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(0);
       expect(
         await db.player.findUnique({ where: { id: playerId } }),
@@ -165,6 +174,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       ).toBe(1);
       const nextBoard = await service.getBoard(player.id, midnight);
       expect(nextBoard.completedToday).toBe(0);
+      expect(nextBoard.averageRating).toBe(5);
       const [expiring, replacement] = nextBoard.offers.filter(
         (offer) => offer.item,
       );

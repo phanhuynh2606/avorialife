@@ -51,42 +51,33 @@ describe("Shipper", () => {
     ).toBe(90);
   });
 
-  it("mở VIP đúng ngưỡng, hoàn giá hàng và tính thưởng VIP/boa", () => {
-    expect(shipperRank(99, 100)).toBe("NORMAL");
-    expect(shipperRank(100, 100)).toBe("VIP");
+  it("mở VIP khi đạt cả ngưỡng uy tín và sao trung bình", () => {
+    expect(shipperRank(99, 5, SHIPPER_CONFIG)).toBe("NORMAL");
+    expect(shipperRank(100, null, SHIPPER_CONFIG)).toBe("NORMAL");
+    expect(shipperRank(100, 4.49, SHIPPER_CONFIG)).toBe("NORMAL");
+    expect(shipperRank(100, 4.5, SHIPPER_CONFIG)).toBe("VIP");
+  });
+
+  it("hoàn giá hàng và áp hệ số VIP lên cước", () => {
     const quote = {
       baseXu: 80,
       distanceM: 101,
       xuPerMeter: 0.6,
       goodsXu: 20,
       multiplier: 1.8,
-      tipPct: 0.2,
-      tipBefore: 0.5,
     };
     expect(shipperRewardXu(quote)).toBe(274);
-    expect(shipperRewardXu(quote, 44_999, 90_000)).toBe(325);
-    expect(shipperRewardXu(quote, 45_000, 90_000)).toBe(274);
   });
 
-  it("hoàn đúng giá hàng dù áp dụng cả VIP và tiền boa", () => {
+  it("hoàn đúng giá hàng dù áp dụng hệ số VIP", () => {
     const fee = {
       baseXu: 80,
       distanceM: 100,
       xuPerMeter: 0.6,
       multiplier: 1.8,
-      tipPct: 0.2,
-      tipBefore: 0.5,
     };
-    const withGoods = shipperRewardXu(
-      { ...fee, goodsXu: 1_000 },
-      10_000,
-      90_000,
-    );
-    const withoutGoods = shipperRewardXu(
-      { ...fee, goodsXu: 0 },
-      10_000,
-      90_000,
-    );
+    const withGoods = shipperRewardXu({ ...fee, goodsXu: 1_000 });
+    const withoutGoods = shipperRewardXu({ ...fee, goodsXu: 0 });
     expect(withGoods - withoutGoods).toBe(1_000);
   });
 

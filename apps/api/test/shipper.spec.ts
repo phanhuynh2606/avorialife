@@ -43,9 +43,7 @@ const offer = {
   durationSeconds: 90,
   item: { code: "crop_wheat", name: "Lúa mì", quantity: 1 },
   rewardXu: 145,
-  fastRewardXu: 173,
   goodsXu: 0,
-  tipBefore: 0.5,
   xp: 35,
   reputation: 5,
 };
@@ -59,7 +57,7 @@ const active = {
   pickedUpAt: null,
   firstTripReward: { xu: 200, xp: 50, reputation: 20 },
 };
-const bikeOffer = { ...offer, rewardXu: 60, fastRewardXu: 60 };
+const bikeOffer = { ...offer, rewardXu: 60 };
 const profile = {
   reputation: 0,
   firstTripCompleted: false,
@@ -80,6 +78,7 @@ const tx = {
   questProgress: { findMany: vi.fn(async () => []) },
   shipperShift: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   shipperOrder: {
+    findMany: vi.fn(),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
@@ -100,6 +99,7 @@ const redis = {
   }),
   get: vi.fn(async (key: string) => cache.get(key)),
   readList: vi.fn(async (key: string) => paths.get(key) ?? []),
+  readHash: vi.fn<() => Promise<Record<string, string>>>(),
   del: vi.fn(async (key: string) => cache.delete(key)),
 };
 const prisma = {
@@ -145,10 +145,12 @@ beforeEach(() => {
   }));
   tx.shipperShift.findFirst.mockResolvedValue(null);
   tx.shipperOrder.findFirst.mockResolvedValue(null);
+  tx.shipperOrder.findMany.mockResolvedValue([]);
   tx.shipperOrder.findUnique.mockResolvedValue(null);
   tx.shipperOrder.count.mockResolvedValue(0);
   tx.shipperOrder.updateMany.mockResolvedValue({ count: 1 });
   applyLedger.mockResolvedValue({ gold: 900n });
+  redis.readHash.mockResolvedValue({});
   grantXp.mockResolvedValue({ player: { level: 18 }, xp: 94 });
   countInventoryItem.mockResolvedValue(1);
 });
@@ -219,7 +221,7 @@ describe("ShipperService", () => {
     for (const item of board.offers) {
       expect(item.minVehicleTier).toBe("bicycle");
       expect(item.distanceM).toBeLessThanOrEqual(450);
-      expect(item.fastRewardXu - item.goodsXu).toBeLessThanOrEqual(60);
+      expect(item.rewardXu - item.goodsXu).toBeLessThanOrEqual(60);
     }
     lockPlayer.mockResolvedValue({ id: "p1", level: 17, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
     tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
@@ -237,6 +239,7 @@ describe("ShipperService", () => {
         boardExpiresAt: null,
         reputation: 100,
       });
+    tx.shipperOrder.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ stars: 5 }, { stars: 4 }]);
     const normal = await service.getBoard("p1", acceptedAt);
     const vip = await service.getBoard("p1", acceptedAt);
     expect(normal.offers).toHaveLength(4);
@@ -244,10 +247,14 @@ describe("ShipperService", () => {
       new Set(["AGRI", "FOOD", "PASSENGER"]),
     );
     expect(vip.offers).toHaveLength(6);
+    expect(vip.averageRating).toBe(4.5);
+    expect(tx.shipperOrder.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      take: 50, where: { playerId: "p1", status: "COMPLETED", stars: { not: null } },
+    }));
     expect(vip.offers.filter((o) => o.vip)).toHaveLength(2);
   });
 
-  it("chốt đơn VIP với tiền hoàn giá hàng nằm ngoài hệ số VIP và boa", async () => {
+  it("chốt đơn VIP với tiền hoàn giá hàng nằm ngoài hệ số cước VIP", async () => {
     lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
     tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
     tx.shipperProfile.findUnique.mockResolvedValue({
@@ -256,6 +263,7 @@ describe("ShipperService", () => {
       boardExpiresAt: null,
       reputation: 100,
     });
+    tx.shipperOrder.findMany.mockResolvedValue([{ stars: 5 }]);
     tx.itemDefinition.findMany.mockImplementation(
       async ({ where }: { where: { code: { in: string[] } } }) =>
         where.code.in.map((code) => ({ code, sellPriceGold: 1_000n })),
@@ -267,9 +275,16 @@ describe("ShipperService", () => {
       cfg.rules[vip.kind].baseXu + Math.round(vip.distanceM * cfg.rules[vip.kind].xuPerMeter);
     const goodsXu = vip.item!.quantity * 1_000;
     expect(vip.rewardXu).toBe(goodsXu + Math.round(fee * cfg.vip.multiplier));
-    expect(vip.fastRewardXu).toBe(
-      goodsXu + Math.round(fee * cfg.vip.multiplier * (1 + cfg.tipPct)),
-    );
+  });
+
+  it("từ chối nhận đơn VIP từ bảng cũ nếu sao trung bình đã xuống dưới ngưỡng", async () => {
+    tx.shipperProfile.findUnique.mockResolvedValue({
+      ...profile, reputation: 100, board: [{ ...bikeOffer, vip: true }],
+    });
+    tx.shipperOrder.findMany.mockResolvedValue([{ stars: 4 }]);
+    await expect(service.command("p1", "accept", orderId, "vip", acceptedAt))
+      .rejects.toThrow("Cần đủ uy tín và sao trung bình");
+    expect(tx.shipperOrder.create).not.toHaveBeenCalled();
   });
 
   it("đổi đơn hết hạn ngay khi ACCEPT và từ chối mã đơn đã dùng", async () => {
@@ -438,7 +453,10 @@ describe("ShipperService", () => {
     );
     expect(first).toEqual({
       orderId,
-      rewardXu: 373,
+      rewardXu: 374,
+      tipXu: 29,
+      stars: 5,
+      review: expect.any(String),
       xpGained: 94,
       reputationGained: 25,
       firstTrip: true,
@@ -452,14 +470,22 @@ describe("ShipperService", () => {
       "crop_wheat",
       1,
     );
-    expect(applyLedger).toHaveBeenCalledExactlyOnceWith(
+    expect(applyLedger).toHaveBeenNthCalledWith(1,
       tx,
       "p1",
-      [{ currency: "GOLD", delta: 373n }],
+      [{ currency: "GOLD", delta: 345n }],
       "SHIPPER_REWARD",
       { type: "shipper", id: orderId },
       `shipper:${orderId}`,
     );
+    expect(applyLedger).toHaveBeenNthCalledWith(2,
+      tx, "p1", [{ currency: "GOLD", delta: 29n }], "SHIPPER_TIP",
+      { type: "shipper", id: orderId }, `shipper:tip:${orderId}`,
+    );
+    expect(tx.shipperOrder.update).toHaveBeenLastCalledWith({
+      where: { id: orderId },
+      data: expect.objectContaining({ stars: 5, review: expect.any(String) }),
+    });
     expect(grantXp).toHaveBeenCalledExactlyOnceWith(
       tx,
       "p1",
@@ -487,7 +513,7 @@ describe("ShipperService", () => {
     await expect(
       service.command("p1", "deliver", orderId, "deliver", doneAt),
     ).resolves.toEqual(first);
-    expect(applyLedger).toHaveBeenCalledTimes(1);
+    expect(applyLedger).toHaveBeenCalledTimes(2);
   });
 
   it("chặn đơn hết hạn tại đúng deadline và hủy không mất hàng, đặt cooldown 5 phút", async () => {
@@ -540,7 +566,16 @@ describe("ShipperService", () => {
       "deliver16",
       new Date(acceptedAt.getTime() + 44_999),
     );
-    expect(result).toMatchObject({ rewardXu: 5 + Math.round((173 - 5) * 0.5) + 200 });
+    expect(result).toMatchObject({ rewardXu: 289, tipXu: 14 });
+  });
+
+  it("giao sau giờ hẹn nhưng còn hạn: sao thấp giữ nguyên cước và không ghi boa", async () => {
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, pickedUpAt: acceptedAt });
+    const doneAt = new Date(acceptedAt.getTime() + 85_000);
+    standAt(offer.dropoffPoi, doneAt);
+    await expect(service.command("p1", "deliver", orderId, "late", doneAt))
+      .resolves.toMatchObject({ stars: 3, rewardXu: 345, tipXu: 0 });
+    expect(applyLedger).toHaveBeenCalledTimes(1);
   });
 
   it("đăng ký nghề ở Văn phòng Phường thu phí qua ledger; nâng hạng cần bằng lái", async () => {

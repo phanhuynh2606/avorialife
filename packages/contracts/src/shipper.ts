@@ -55,8 +55,6 @@ export const ShipperOfferSchema = z.object({
   rewardXu: z.number().int().positive(),
   /** Phần tiền hoàn giá hàng trong rewardXu: không giảm theo cước giảm dần. Default cho đơn đã lưu trước đó. */
   goodsXu: z.number().int().min(0).default(0),
-  fastRewardXu: z.number().int().positive(),
-  tipBefore: z.number().gt(0).lt(1),
   xp: z.number().int().positive(),
   reputation: z.number().int().positive(),
 });
@@ -105,6 +103,7 @@ export type ShipperShift = z.infer<typeof ShipperShiftSchema>;
 
 export const ShipperActiveSchema = ShipperOfferSchema.extend({
   deadlineAt: z.string().datetime(),
+  promisedAt: z.string().datetime().optional(),
   pickedUp: z.boolean(),
   status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
 });
@@ -125,6 +124,8 @@ export const ShipperBoardSchema = z.object({
   canCarryPassenger: z.boolean(),
   reputation: z.number().int(),
   vipReputation: z.number().int(),
+  averageRating: z.number().min(1).max(5).nullable(),
+  vipMinRating: z.number().min(1).max(5),
   rank: z.enum(["NORMAL", "VIP"]),
   completedToday: z.number().int(),
   /** Hệ số cước của đơn kế tiếp (cước giảm dần theo số đơn trong ngày). */
@@ -157,5 +158,9 @@ export const ShipperDeliverySchema = z.object({
   firstTrip: z.boolean(),
   remainingGold: z.number().int(),
   level: z.number().int(),
+  // Biên nhận đã lưu trước khi triển khai chưa có đánh giá.
+  stars: z.number().int().min(1).max(5).optional(),
+  tipXu: z.number().int().nonnegative().optional(),
+  review: z.string().min(1).optional(),
 });
 export type ShipperDelivery = z.infer<typeof ShipperDeliverySchema>;

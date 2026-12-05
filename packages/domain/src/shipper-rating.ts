@@ -1,0 +1,133 @@
+import {
+  hanoiSurfaceAt,
+  SHIPPER_REVIEW_LINES,
+  type ShipperConfig,
+  type ShipperReviewKey,
+} from "@avoria/game-config";
+import type { ShipperPathSample } from "./shipper";
+
+export const SHIPPER_DRIVING_FAULT = {
+  CRASH: "crash",
+  SIDEWALK: "sidewalk",
+  BRAKE: "brake",
+  ROUGH: "rough",
+  SPEEDING: "speeding",
+} as const;
+const { CRASH, SIDEWALK, BRAKE, ROUGH, SPEEDING } = SHIPPER_DRIVING_FAULT;
+export type ShipperDrivingFault =
+  (typeof SHIPPER_DRIVING_FAULT)[keyof typeof SHIPPER_DRIVING_FAULT];
+
+export interface ShipperDrivingSample extends ShipperPathSample {
+  vehicle: string | null;
+}
+
+export const shipperRatingKey = (orderId: string) =>
+  "shipper:rating:" + orderId;
+
+export function shipperDrivingFaults(
+  samples: readonly ShipperDrivingSample[],
+  cfg: Pick<ShipperConfig, "arrivalSampleMs" | "ratingRules">,
+): ShipperDrivingFault[] {
+  const [current, previous, earlier] = samples;
+  if (!current || !previous) return [];
+  const speed = speedBetween(previous, current, cfg.arrivalSampleMs);
+  if (speed === null) return [];
+  const previousSpeed = earlier
+    ? speedBetween(earlier, previous, cfg.arrivalSampleMs)
+    : null;
+  const acceleration =
+    earlier && previousSpeed !== null
+      ? ((speed - previousSpeed) * 2000) / (current.at - earlier.at)
+      : 0;
+  const rules = cfg.ratingRules;
+  const faults: ShipperDrivingFault[] = [];
+  if (speed > rules.sidewalkSpeedMps && hanoiSurfaceAt(current) === "sidewalk")
+    faults.push(SIDEWALK);
+  if (speed > rules.speedLimitMps) faults.push(SPEEDING);
+  if (Math.abs(acceleration) > rules.roughMps2) faults.push(ROUGH);
+  if (acceleration < -rules.brakeMps2) faults.push(BRAKE);
+  return faults;
+}
+
+function speedBetween(
+  from: ShipperDrivingSample,
+  to: ShipperDrivingSample,
+  sampleMs: number,
+) {
+  const elapsed = to.at - from.at;
+  const distance = to.meters - from.meters;
+  if (
+    !from.vehicle ||
+    from.vehicle !== to.vehicle ||
+    from.cityVisit !== to.cityVisit ||
+    elapsed <= 0 ||
+    elapsed > sampleMs * 2 ||
+    !Number.isFinite(distance) ||
+    distance < 0
+  )
+    return null;
+  return (distance * 1000) / elapsed;
+}
+
+export function shipperPromisedAt(
+  acceptedAt: number,
+  deadlineAt: number,
+  cfg: Pick<ShipperConfig, "ratingRules">,
+) {
+  return acceptedAt + (deadlineAt - acceptedAt) * cfg.ratingRules.onTimePct;
+}
+
+export function rateShipperDelivery(
+  faults: Partial<Record<ShipperDrivingFault, number>>,
+  onTime: boolean,
+  cfg: Pick<
+    ShipperConfig,
+    "ratingWeights" | "ratingRules" | "ratingPenalties" | "reviewLines"
+  >,
+  random = Math.random,
+) {
+  const loss = (fault: ShipperDrivingFault) =>
+    Math.min(1, (faults[fault] ?? 0) * cfg.ratingPenalties[fault]);
+  const safetyLoss = Math.min(1, loss(CRASH) + loss(SIDEWALK) + loss(BRAKE));
+  const comfortLoss = Math.min(1, loss(ROUGH) + loss(SPEEDING));
+  const { safety, punctuality, comfort, courtesy } = cfg.ratingWeights;
+  // Lịch sự tối đa sau khi giao hợp lệ, cho tới khi có tín hiệu thao tác và tình huống.
+  const score =
+    (1 - safetyLoss) * safety +
+    Number(onTime) * punctuality +
+    (1 - comfortLoss) * comfort +
+    courtesy;
+  const stars =
+    1 +
+    cfg.ratingRules.starThresholds.filter(
+      (threshold) => score + Number.EPSILON >= threshold,
+    ).length;
+  const reasons: { key: ShipperReviewKey; loss: number }[] = [
+    { key: "crash", loss: loss(CRASH) * safety },
+    { key: "sidewalk", loss: loss(SIDEWALK) * safety },
+    { key: "rough", loss: loss(BRAKE) * safety + loss(ROUGH) * comfort },
+    { key: "speeding", loss: loss(SPEEDING) * comfort },
+    { key: "late", loss: onTime ? 0 : punctuality },
+  ];
+  const worst = reasons.reduce((a, b) => (b.loss > a.loss ? b : a));
+  const key = worst.loss > 0 ? worst.key : "perfect";
+  const lines = cfg.reviewLines[key] ?? SHIPPER_REVIEW_LINES[key];
+  const genericLines = lines.filter((line) => !line.includes("{street}"));
+  const choices = genericLines.length ? genericLines : lines;
+  return {
+    stars,
+    review: choices[Math.floor(random() * choices.length)]!.replaceAll(
+      "{street}",
+      "vừa qua",
+    ),
+  };
+}
+
+export function shipperRatingTip(
+  fareXu: number,
+  farePct: number,
+  stars: number,
+  cfg: Pick<ShipperConfig, "tipByStars">,
+) {
+  return Math.round(fareXu * farePct * (cfg.tipByStars[stars - 1] ?? 0));
+}

@@ -259,6 +259,7 @@ enum LedgerReason {
   CLEAN_STREET_REWARD
   EVENT_CONVERT
   SHIPPER_REWARD
+  SHIPPER_TIP
   SHIPPER_REGISTRATION
   GUILD_CREATE
   GUILD_DONATE
@@ -1301,6 +1302,8 @@ model ShipperOrder {
   completedAt        DateTime?          @map("completed_at")
   deliveryKey        String?            @map("delivery_key")
   deliveryReceipt    Json?              @map("delivery_receipt")
+  stars              Int?
+  review             String?
 
   @@index([playerId, status, completedAt])
   @@index([shiftId])

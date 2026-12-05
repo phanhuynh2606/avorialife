@@ -368,15 +368,16 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           "Phí nâng hạng hồ sơ",
           `Từ cấp ${Math.max(shipper.unlockLevel, shipper.advancedUnlockLevel)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
         ],
-        ["Mốc Uy tín mở đơn VIP / Hệ số cước VIP", `${shipper.vipReputation} điểm · ×${shipper.vip.multiplier}`],
+        ["Điều kiện mở đơn VIP", `${shipper.vipReputation} Uy tín và ${number.format(shipper.vipMinRating)} sao trung bình · ×${shipper.vip.multiplier} cước`],
         [
           "Thưởng chuyến đầu (1 lần)",
           `+${number.format(shipper.firstTrip.xu)} Xu · +${shipper.firstTrip.xp} XP · +${shipper.firstTrip.reputation} Uy tín`,
         ],
         [
-          "Tiền boa giao nhanh",
-          `+${percent.format(shipper.tipPct)} khi giao trước ${percent.format(shipper.tipBefore)} hạn`,
+          "Tiền boa theo đánh giá",
+          shipper.tipByStars.map((pct, i) => `${i + 1} sao: ${percent.format(pct)} cước`).join(" · "),
         ],
+        ["Giờ hẹn / Số đơn tính sao trung bình", `${percent.format(shipper.ratingRules.onTimePct)} thời hạn · ${shipper.ratingWindow} đơn đã chấm gần nhất`],
         [
           "Đơn Nông sản / Đồ ăn",
           `Từ Xe đạp trở lên · ${shipper.rules.AGRI.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.AGRI.minSeconds} giây`,

@@ -5,6 +5,7 @@ import {
   type ShipperOfferEvent,
 } from "@avoria/contracts";
 import {
+  averageShipperRating,
   closeShipperShift,
   expireShipperOffer,
   lockShipperPlayer,
@@ -13,11 +14,18 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import {
+  SHIPPER_DRIVING_FAULT,
+  SHIPPER_RANK,
+  shipperDrivingFaults,
   shipperMotionKey,
   shipperPathKey,
+  shipperRank,
+  shipperRatingKey,
+  type ShipperDrivingSample,
   type ShipperPathSample,
 } from "@avoria/domain";
 import {
+  DEFAULT_GAMEPLAY_CONFIG,
   SHIPPER_VEHICLE_TIER,
   shipperClassForVehicle,
   shipperVehicleAllowed,
@@ -47,16 +55,36 @@ interface CityDriver {
   vehicle: string | null;
 }
 
+interface TrackedOrder {
+  orderId: string;
+  ttl: number;
+  expiresAt: number;
+  collisionCooldownMs: number;
+  lastCollisionAt: number;
+}
+
 export function createShipperRuntime(
   db: PrismaClient,
   redis: Redis,
   config: ConfigSource<ShipperConfig>,
   vehicles: ConfigSource<Record<string, VehicleDef>>,
 ) {
-  let sampled = new Map<string, string>();
+  let sampled = new Map<string, ShipperDrivingSample[]>();
   let pushed = new Map<string, string>();
-  let tracking = new Map<string, { orderId: string; ttl: number }>();
+  let tracking = new Map<string, TrackedOrder>();
   return {
+    async collided(playerId: string, now: number) {
+      const active = tracking.get(playerId);
+      if (!active || now - active.lastCollisionAt < active.collisionCooldownMs) return;
+      active.lastCollisionAt = now;
+      const key = shipperRatingKey(active.orderId);
+      const results = await redis.multi()
+        .hincrby(key, SHIPPER_DRIVING_FAULT.CRASH, 1)
+        .pexpireat(key, active.expiresAt)
+        .exec();
+      const error = results?.find(([err]) => err)?.[0];
+      if (error) throw error;
+    },
     async moved(playerId: string, sample: ShipperPathSample) {
       const active = tracking.get(playerId);
       if (active)
@@ -95,8 +123,8 @@ export function createShipperRuntime(
       const offeredByPlayer = new Map(
         orders.filter((o) => o.status === OFFERED).map((o) => [o.playerId, o]),
       );
-      const nextSamples = new Map<string, string>();
-      const nextTracking = new Map<string, { orderId: string; ttl: number }>();
+      const nextSamples = new Map<string, ShipperDrivingSample[]>();
+      const nextTracking = new Map<string, TrackedOrder>();
       const bufferTtl = cfg.arrivalBufferSize * cfg.arrivalSampleMs;
       const nextPushed = new Map<string, string>();
       const pipe = redis.pipeline();
@@ -132,20 +160,30 @@ export function createShipperRuntime(
         const current = driver(order.playerId);
         if (order.status === OFFERED || !current) continue;
         const key = shipperPathKey(order.id);
-        if (sampled.get(key) && sampled.get(key) !== current.cityVisit)
-          pipe.del(key);
-        const sample: ShipperPathSample = {
-          at: now.getTime(),
-          x: current.x,
-          y: current.y,
-          meters: current.meters,
-          cityVisit: current.cityVisit,
-        };
+        const previous = sampled.get(key);
+        const sameVisit = previous?.[0]?.cityVisit === current.cityVisit;
+        if (previous && !sameVisit) pipe.del(key);
+        const sample = { ...current, at: now.getTime() };
+        const recent = [sample, ...(sameVisit ? previous.slice(0, 2) : [])];
+        const faults = shipperDrivingFaults(recent, cfg);
+        const expiresAt = order.deadlineAt.getTime() + bufferTtl;
+        if (faults.length) {
+          const ratingKey = shipperRatingKey(order.id);
+          for (const fault of faults) pipe.hincrby(ratingKey, fault, 1);
+          // Giữ lỗi cả chuyến khi mẫu cũ bị cắt khỏi buffer hoặc tài xế kết nối lại.
+          pipe.pexpireat(ratingKey, expiresAt);
+        }
         pipe.lpush(key, JSON.stringify(sample));
         pipe.ltrim(key, 0, cfg.arrivalBufferSize - 1);
         pipe.pexpire(key, bufferTtl);
-        nextSamples.set(key, current.cityVisit);
-        nextTracking.set(order.playerId, { orderId: order.id, ttl: bufferTtl });
+        nextSamples.set(key, recent);
+        const active = tracking.get(order.playerId);
+        const tracked = active?.orderId === order.id ? active : { orderId: order.id, lastCollisionAt: -Infinity };
+        nextTracking.set(order.playerId, Object.assign(tracked, {
+          ttl: bufferTtl,
+          expiresAt,
+          collisionCooldownMs: cfg.ratingRules.collisionCooldownMs,
+        }));
       }
       for (const key of sampled.keys())
         if (!nextSamples.has(key)) pipe.del(key);
@@ -228,10 +266,14 @@ export function createShipperRuntime(
           // Dùng báo giá từ bảng đơn cùng ca, cấp ID riêng để hết hạn không ảnh hưởng bảng.
           const parsed = ShipperOfferSchema.array().safeParse(profile.board);
           if (!parsed.success) return;
+          const vip = parsed.data.some((offer) => offer.vip) && profile.reputation >= cfg.vipReputation &&
+            shipperRank(profile.reputation, await averageShipperRating(tx, shift.playerId, cfg.ratingWindow), cfg) === SHIPPER_RANK.VIP;
           const candidates = parsed.data.filter(
             (offer) =>
-              offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE ||
-              shipperVehicleAllowed(offer.minVehicleTier, vehicle),
+              (!offer.vip || vip) && (
+                offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE ||
+                shipperVehicleAllowed(offer.minVehicleTier, vehicle)
+              ),
           );
           if (!candidates.length) return;
           const offer = {
@@ -272,3 +314,26 @@ export function createShipperRuntime(
 }
 
 export type ShipperRuntime = ReturnType<typeof createShipperRuntime>;
+
+export function startShipperRuntime(
+  runtime: ShipperRuntime,
+  ...handlers: Parameters<ShipperRuntime["tick"]>
+) {
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout>;
+  let cadence = DEFAULT_GAMEPLAY_CONFIG.shipper.arrivalSampleMs;
+  const tick = async () => {
+    const started = Date.now();
+    try {
+      cadence = await runtime.tick(...handlers);
+    } catch (error) {
+      console.error("[Realtime] Không đồng bộ được ca Shipper:", error);
+    }
+    if (!closed) timer = setTimeout(tick, Math.max(0, cadence - (Date.now() - started))).unref();
+  };
+  timer = setTimeout(tick, cadence).unref();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+  };
+}

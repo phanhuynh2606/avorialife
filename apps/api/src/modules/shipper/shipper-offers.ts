@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { ShipperOffer } from "@avoria/contracts";
+import type { ShipperBoard, ShipperOffer } from "@avoria/contracts";
+import type { ShipperProfile } from "@avoria/database";
 import { shipperDeadlineSeconds, shipperRewardXu } from "@avoria/domain";
 import {
   pickShipperRoutes,
@@ -7,11 +8,49 @@ import {
   SHIPPER_CLASS,
   SHIPPER_KIND,
   SHIPPER_VEHICLE_TIER,
+  shipperFarePct,
+  shipperUnlockLevel,
   type OrderGood,
   type ShipperConfig,
   type ShipperClass,
   type VehicleDef,
 } from "@avoria/game-config";
+
+type ShipperBoardState = Pick<ShipperBoard,
+  "reputation" | "averageRating" | "rank" | "hasVehicle" | "canCarryPassenger" |
+  "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "requiredClass" | "licenses"
+> & {
+  profile: Pick<ShipperProfile, "firstTripCompleted" | "cooldownUntil" |
+    "registeredAt" | "gearIssuedAt" | "pausedAt" | "vehicleClass"> | null;
+};
+
+export function shipperBoardView(
+  now: Date,
+  cfg: ShipperConfig,
+  completedToday: number,
+  { profile, ...view }: ShipperBoardState,
+): ShipperBoard {
+  return {
+    ...view,
+    serverNow: now.toISOString(),
+    unlockLevel: cfg.unlockLevel,
+    advancedUnlockLevel: shipperUnlockLevel(cfg, SHIPPER_CLASS.MOTO),
+    vipReputation: cfg.vipReputation,
+    vipMinRating: cfg.vipMinRating,
+    completedToday,
+    farePct: shipperFarePct(cfg, completedToday + 1),
+    fareTiers: cfg.fareTiers,
+    registered: !!profile?.registeredAt,
+    gearIssued: !!profile?.gearIssuedAt,
+    paused: !!profile?.pausedAt,
+    vehicleClass: (profile?.vehicleClass ?? SHIPPER_CLASS.BIKE) as ShipperClass,
+    registrationFeeXu: cfg.registrationFeeXu,
+    rankUpFeeXu: cfg.rankUpFeeXu,
+    firstTripCompleted: profile?.firstTripCompleted ?? false,
+    firstTripReward: cfg.firstTrip,
+    cooldownUntil: profile?.cooldownUntil?.toISOString() ?? null,
+  };
+}
 
 export function buildShipperOffers(
   cfg: ShipperConfig,
@@ -59,8 +98,6 @@ export function buildShipperOffers(
       xuPerMeter: rule.xuPerMeter,
       goodsXu: good ? good.sellXu * cfg.goodsQuantity : 0,
       multiplier: vip ? cfg.vip.multiplier : 1,
-      tipPct: cfg.tipPct,
-      tipBefore: cfg.tipBefore,
     };
     const reward = vip ? cfg.vip : cfg.normal;
     const maxReward = rank === SHIPPER_CLASS.BIKE ? quote.goodsXu + cfg.bikeOrders.maxFeeXu : Infinity;
@@ -80,8 +117,6 @@ export function buildShipperOffers(
         reputation: reward.reputation,
         rewardXu: Math.min(maxReward, shipperRewardXu(quote)),
         goodsXu: quote.goodsXu,
-        fastRewardXu: Math.min(maxReward, shipperRewardXu(quote, 0, durationSeconds * 1000)),
-        tipBefore: cfg.tipBefore,
         vip,
       },
     ];
