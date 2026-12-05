@@ -716,6 +716,15 @@ export * from "./hanoi-map";
 export { hanoiAccess, HANOI_LANDMARK_POSE, NAM_HUONG_POSE, NAM_HUONG_VISITOR_ENTRY, VUA_LE_VISIT, planHanoiMap } from "./hanoi-planning";
 export { perimeterWalls, planHanoiPerimeter } from "./hanoi-perimeter";
 export * from "./hanoi-layout";
+export {
+  DAC_NGUYET_LAU,
+  HANOI_PARK_LANDMARKS,
+  HANOI_PAVILION,
+  HANOI_WELCOME_ARCH,
+  HANOI_WELCOME_ARCHES,
+  HANOI_WELCOME_ARCH_PIERS,
+  NGOC_SON,
+} from "./hanoi-landmark-layout";
 export { WARD_OFFICE_FRAME } from "./hanoi-poi-doors";
 export { lakeBoardwalkHeight, LAKE_BOARDWALK_APPROACH, LAKE_BOARDWALK_ENTRY, LAKE_BOARDWALK_GATE, LAKE_BOARDWALK_PANELS, LAKE_BOARDWALK_TOP } from "./hanoi-lake-boardwalk";
 export * from "./hanoi-house-footprints";
@@ -741,6 +750,7 @@ export {
   isNearPoi,
   isAtExactPoi,
   nearestCityPoi,
+  inParkArea,
   poiLocations,
   poiDoorAreas,
   isOnRoad,

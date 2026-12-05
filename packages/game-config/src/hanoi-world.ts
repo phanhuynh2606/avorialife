@@ -26,7 +26,7 @@ import {
   isOnHanoiLakeDeck,
   isOnFishingPlatform,
 } from "./hanoi-layout";
-import { HANOI_WALK_BOUNDS } from "./hanoi-walk";
+import { HANOI_WALK_BOUNDS, insideRing } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
@@ -309,6 +309,17 @@ export function isNearPoi(p: Point, code: string): boolean {
   const poi = POIS.find((v) => v.code === code);
   if (!poi || !isWalkable(p)) return false;
   return inPoiRange(p, poi, poiLocations(poi));
+}
+
+// Hai ranh park của OSM: công viên bờ nam Hồ Gươm và Vườn hoa Lý Thái Tổ.
+const parkAreas = HANOI_MAP.greenery.filter(({ id, kind }) => kind === "park" && (id === 91 || id === 0));
+
+/** Vùng mini-game công viên theo tọa độ người chơi ngoài phố. */
+export function inParkArea(pos: Point): boolean {
+  const point = fromHanoiWorld(pos);
+  return parkAreas.some(({ outline, holes }) =>
+    insideRing(point, outline) && !holes?.some((hole) => insideRing(point, hole)),
+  ) && hanoiSurfaceAt(point) !== "road";
 }
 function inPoiRange(p: Point, poi: PoiDef, locations: readonly Point[]) {
   if (poi.code === FISHING_CONFIG.poi || poi.code === FISHING_CONFIG.eastPoi)

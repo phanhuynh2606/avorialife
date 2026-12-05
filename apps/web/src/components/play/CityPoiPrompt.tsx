@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import {
   FUEL_STATIONS,
   INTERIORS,
+  PARK_POI_CODE,
   POI_SERVICE,
   POIS,
   SPAWN_POINT,
+  inParkArea,
   isAtExactPoi,
   nearestCityPoi,
   type PoiDef,
@@ -65,6 +67,8 @@ export function CityPoiPrompt({
   onOpenShipper,
 }: CityPoiPromptProps) {
   const [pos, setPos] = useState<Point>(initialPos);
+  const [showParkNotice, setShowParkNotice] = useState(false);
+  const inPark = inParkArea(pos);
 
   useEffect(() => {
     setPos(initialPos);
@@ -80,6 +84,14 @@ export function CityPoiPrompt({
     [bridge],
   );
 
+  // Chỉ hiển thị khi bước qua ranh, không chạy lại theo từng bản tin di chuyển.
+  useEffect(() => {
+    setShowParkNotice(inPark);
+    if (!inPark) return;
+    const timer = setTimeout(() => setShowParkNotice(false), 3500);
+    return () => clearTimeout(timer);
+  }, [inPark]);
+
   if (hidden) return null;
   const nearest = nearestCityPoi(pos);
   const shipperPoi =
@@ -87,7 +99,7 @@ export function CityPoiPrompt({
       ? (POIS.find((p) => p.code === shipperTarget) ?? null)
       : null;
 
-  if (!nearest && !shipperPoi) return null;
+  if (!nearest && !shipperPoi && !inPark) return null;
 
   return (
     <div
@@ -95,6 +107,21 @@ export function CityPoiPrompt({
       role="region"
       aria-label="Gợi ý tương tác địa điểm"
     >
+      {inPark && (
+        <div className="poi-prompt-park">
+          {showParkNotice && (
+            <span className="poi-prompt-park-notice" role="status">Đang ở công viên — chơi được trò chơi</span>
+          )}
+          <button
+            type="button"
+            className="poi-prompt"
+            onClick={() => bridge.emit({ type: "openCityPoi", code: PARK_POI_CODE, minigame: true })}
+          >
+            <kbd>E</kbd>
+            <span>Mở sảnh trò chơi</span>
+          </button>
+        </div>
+      )}
       {shipperPoi && (
         <button
           type="button"
@@ -113,7 +140,7 @@ export function CityPoiPrompt({
           className="poi-prompt"
           onClick={() => bridge.emit({ type: "openCityPoi", code: nearest.code })}
         >
-          <kbd>E</kbd>
+          {!inPark && <kbd>E</kbd>}
           <span>
             {poiActionLabel(nearest)} · <b>{nearest.name}</b>
           </span>

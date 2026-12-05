@@ -1,5 +1,6 @@
 import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TIEM_MAY_LOT_ID, VAN_PHONG_PHUONG_LOT_ID, groundFloorOutline, hasSimpleFacade, isOpenShop, proceduralBuildings } from "./hanoi-house-footprints";
-import { bridgeFootHeight, THE_HUC } from "./hanoi-bridge";
+import { bridgeFootHeight } from "./hanoi-bridge";
+import { ADJUSTED_LANDMARK_OBSTACLES, HANOI_WELCOME_ARCH_PIERS, PARK_LANDMARK_OBSTACLES, pavilionFootHeight } from "./hanoi-landmark-layout";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
 import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
@@ -179,6 +180,8 @@ export function hanoiFootHeight({ x, y }: Point, surfaceAt = hanoiSurfaceAt) {
   if (templeHeight !== undefined) return templeHeight;
   const stairHeight = npcStairHeight({ x, y });
   if (stairHeight !== undefined) return stairHeight;
+  const pavilionHeight = pavilionFootHeight({ x, y }, HANOI_SURFACE.greenery);
+  if (pavilionHeight !== undefined) return pavilionHeight;
   const bridgeHeight = bridgeFootHeight({ x, y });
   if (bridgeHeight !== undefined) return bridgeHeight;
   const fishingHeight = fishingDeckHeight({ x, y }) ?? lakeBoardwalkHeight({ x, y });
@@ -356,16 +359,6 @@ export const THAP_BUT_OBSTACLES: Polygon[] = [
 }));
 
 export const TURTLE_TOWER = { x: 134.3, y: 42.1, name: "Tháp Rùa" };
-export const NGOC_SON = { x: 144, y: -275, name: "Đền Ngọc Sơn" };
-export const DAC_NGUYET_LAU = {
-  x: 160.3,
-  y: -282.65,
-  rotY: Math.atan2(
-    THE_HUC.shore.x - THE_HUC.island.x,
-    THE_HUC.shore.y - THE_HUC.island.y,
-  ),
-} as const;
-
 // Lô dịch vụ theo chất từng khu của bản đồ v2: dùng hằng ngày ở phía Tây gần cổng,
 // Chợ Trời ở Hàng Đào, Tiệm may ở Hàng Gai (phố tơ lụa), Cửa hàng xe + cây xăng/trạm sạc nằm ngoài vùng cấm xe cuối tuần.
 // Các điểm đứng ngoài lòng đường, cách nhau ≥ 40 m và đi bộ tới được từ Cổng Hàng Trống.
@@ -679,142 +672,6 @@ export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.flatMap((
   return blocks;
 });
 
-export const HANOI_PARK_LANDMARKS = {
-  tuong_duc_me: { x: -171.5, y: -72.9, rotY: 1.9 },
-  tuong_dai_ly_thai_to: { x: 364, y: 85, rotY: -Math.PI / 2 },
-  nha_bat_giac: { x: 388, y: 85, rotY: 0 },
-  thap_hoa_phong: { x: 240, y: 213, rotY: 0.15 },
-  dai_vua_le: { x: -4.3, y: -89.6, rotY: Math.PI / 2 },
-  cam_tu_quan: { x: 285, y: -313.4, rotY: -Math.PI / 2 },
-} as const;
-
-// Meters in build-cong-chao.py. Only X scales to fit each boulevard.
-export const HANOI_WELCOME_ARCH = {
-  pierOffset: 8,
-  pierHalfWidth: 0.4,
-  pierHalfDepth: 0.63,
-  beamBottom: 5.55,
-} as const;
-
-export const HANOI_WELCOME_ARCHES = [
-  { street: "Phố Đinh Tiên Hoàng", x: 133.59, y: -393.88, rotY: -1.6999, span: 20.35,
-    subtitle: "PHỐ ĐINH TIÊN HOÀNG · CỬA NGÕ HỒ HOÀN KIẾM" },
-  { street: "Phố Lê Thái Tổ", x: 46.42, y: 151.04, rotY: 0.24381, span: 22.6,
-    subtitle: "PHỐ LÊ THÁI TỔ · BỜ TÂY HỒ HOÀN KIẾM" },
-  { street: "Phố Tràng Tiền", x: 171.58, y: 288.23, rotY: 1.26558, span: 11.7,
-    subtitle: "PHỐ TRÀNG TIỀN · PHỐ VĂN HÓA & THƯƠNG MẠI" },
-  { street: "Phố Đinh Tiên Hoàng", x: 258.16, y: 158.76, rotY: 2.98619, span: 11.56,
-    subtitle: "PHỐ ĐINH TIÊN HOÀNG · KHÔNG GIAN VĂN HÓA HỒ GƯƠM" },
-  { street: "Phố Lý Thái Tổ", x: 417.12, y: -209.35, rotY: 0.3254, span: 10.24,
-    subtitle: "PHỐ LÝ THÁI TỔ · VƯỜN HOA & QUẢNG TRƯỜNG" },
-  { street: "Phố Hàng Bài", x: 218.41, y: 371.51, rotY: 2.92743, span: 11.56,
-    subtitle: "PHỐ HÀNG BÀI · QUẬN HOÀN KIẾM" },
-] as const;
-
-export const HANOI_WELCOME_ARCH_PIERS = HANOI_WELCOME_ARCHES.map((arch, index) => {
-  const { pierHalfWidth, pierHalfDepth, pierOffset } = HANOI_WELCOME_ARCH;
-  const scale = arch.span / (2 * pierOffset);
-  return [-pierOffset, pierOffset].map((x, side): Polygon =>
-    landmarkRectangle(arch, -430 - index * 2 - side, [
-      (x - pierHalfWidth) * scale, -pierHalfDepth,
-      (x + pierHalfWidth) * scale, pierHalfDepth,
-    ]),
-  );
-});
-
-function parkLandmarkObstacle(
-  name: keyof typeof HANOI_PARK_LANDMARKS,
-  id: number,
-  points: readonly (readonly [number, number])[],
-): Polygon {
-  const { x, y, rotY } = HANOI_PARK_LANDMARKS[name];
-  const cos = Math.cos(rotY);
-  const sin = Math.sin(rotY);
-  const outline = points.map(([u, v]) => ({
-    x: x + u * cos + v * sin,
-    y: y - u * sin + v * cos,
-  }));
-  return { id, outline: [...outline, outline[0]!] };
-}
-
-function parkLandmarkBase(
-  name: keyof typeof HANOI_PARK_LANDMARKS,
-  id: number,
-  radius: number,
-  sides: number,
-  phase: number,
-): Polygon {
-  return parkLandmarkObstacle(name, id, Array.from({ length: sides }, (_, i) => {
-    const angle = phase + (i * 2 * Math.PI) / sides;
-    return [radius * Math.cos(angle), radius * Math.sin(angle)];
-  }));
-}
-
-// Các đế GLB trong công viên nằm ngoài footprint nhà trong snapshot OSM.
-const PARK_LANDMARK_OBSTACLES = [
-  parkLandmarkBase("tuong_duc_me", -420, 2.66, 32, 0),
-  parkLandmarkBase("tuong_dai_ly_thai_to", -421, 7.6, 8, Math.PI / 8),
-  parkLandmarkBase("nha_bat_giac", -422, 6.75, 8, Math.PI / 8),
-  parkLandmarkBase("thap_hoa_phong", -423, Math.hypot(3.3, 3.3), 4, Math.PI / 4),
-  parkLandmarkBase("dai_vua_le", -424, 7, 8, Math.PI / 8),
-  parkLandmarkObstacle("nha_bat_giac", -425, [[-2.02, 5.8], [2.02, 5.8], [2.02, 8.7], [-2.02, 8.7]]),
-  parkLandmarkObstacle("tuong_dai_ly_thai_to", -426, [[-7.8, -1.65], [7.8, -1.65], [7.8, 1.65], [-7.8, 1.65]]),
-  parkLandmarkObstacle("tuong_dai_ly_thai_to", -427, [[-1.65, -7.8], [1.65, -7.8], [1.65, 7.8], [-1.65, 7.8]]),
-  parkLandmarkObstacle("dai_vua_le", -428, [[-1.5, -7.2], [1.5, -7.2], [1.5, 7.2], [-1.5, 7.2]]),
-  parkLandmarkObstacle("cam_tu_quan", -429, [[-6, -3.5], [6, -3.5], [6, 3.5], [-6, 3.5]]),
-];
-
-// Bounds of solid pieces sampled from the placed GLBs at pedestrian height.
-const LANDMARK_COLLISION: {
-  pose: { x: number; y: number; rotY: number };
-  rectangles: [number, number, number, number][];
-}[] = [
-  { pose: HANOI_LANDMARK_POSE.dinhTranBa, rectangles: [
-    [-3.61, -3.42, -3.44, 3.42], [3.44, -3.42, 3.61, 3.42],
-    [-3.52, -3.48, -1.43, -3.32], [1.43, -3.48, 3.52, -3.32],
-    [-3.52, 3.32, -1.43, 3.48], [1.43, 3.32, 3.52, 3.48],
-    ...[-1, 1].flatMap((s) => [-1, 1].flatMap((t): [number, number, number, number][] => ([
-      [s * 1.33 - 0.30, t * 3.05 - 0.30, s * 1.33 + 0.30, t * 3.05 + 0.30],
-      [s * 2.62 - 0.30, t * 2.53 - 0.30, s * 2.62 + 0.30, t * 2.53 + 0.30],
-      [s * 3.23 - 0.31, t * 1.27 - 0.30, s * 3.23 + 0.31, t * 1.27 + 0.30],
-    ]))),
-  ] },
-  { pose: HANOI_LANDMARK_POSE.kemTrangTien, rectangles: [[-6.06, -5.06, 6.06, 5.06]] },
-  { pose: HANOI_LANDMARK_POSE.denBaKieu, rectangles: [
-    [-5.12, -5.70, 5.12, 0.54], [-5.91, -6.45, -5.64, 5.75],
-    [5.64, -6.45, 5.91, 5.75], [-5.55, -6.91, 5.55, -6.66],
-    [-4.88, 5.36, -4.20, 6.07], [-1.88, 5.36, -1.20, 6.07],
-    [1.20, 5.36, 1.88, 6.07], [4.20, 5.36, 4.88, 6.07],
-    [-4.20, 5.65, -1.88, 5.85], [1.88, 5.65, 4.20, 5.85],
-    [-0.30, 2.62, 0.30, 3.22],
-  ] },
-  { pose: { ...NGOC_SON, rotY: 0 }, rectangles: [
-    [-8.60, -8.73, 8.47, 8.72],
-    [-4.56, 8.72, 4.27, 9.56],
-  ] },
-  { pose: DAC_NGUYET_LAU, rectangles: [
-    // Vách vòm, chân trụ và tường cánh theo build-dac-nguyet-lau.py sau khi scale GLB.
-    [-2.56, -1.04, -1.17, 1.04], [1.17, -1.04, 2.56, 1.04],
-    [-2.93, 0.70, -2.03, 1.47], [2.03, 0.70, 2.93, 1.47],
-    [-4.20, -0.79, -2.48, 1.04], [2.48, -0.79, 4.20, 1.04],
-  ] },
-];
-function landmarkRectangle(
-  pose: { x: number; y: number; rotY: number },
-  id: number,
-  [left, back, right, front]: readonly [number, number, number, number],
-): Polygon {
-  const cos = Math.cos(pose.rotY);
-  const sin = Math.sin(pose.rotY);
-  return {
-    id,
-    outline: ([[left, back], [right, back], [right, front], [left, front], [left, back]] as const)
-      .map(([x, z]) => ({ x: pose.x + x * cos + z * sin, y: pose.y - x * sin + z * cos })),
-  };
-}
-const ADJUSTED_LANDMARK_OBSTACLES = LANDMARK_COLLISION.flatMap(({ pose, rectangles }, group) =>
-  rectangles.map((bounds, index) => landmarkRectangle(pose, -11200 - group * 100 - index, bounds)),
-);
 const REPLACED_COLLISION_IDS = new Set([
   DEN_BA_KIEU_BUILDING_ID,
   DEN_NGOC_SON_BUILDING_ID,

@@ -5,7 +5,7 @@ import {
   type TableView,
 } from "@avoria/contracts";
 import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
-import { MINIGAME_CONFIG, MOLE_GAME_POI, POIS, isNearPoi } from "@avoria/game-config";
+import { HANOI_PARK_LANDMARKS, MINIGAME_CONFIG, MOLE_GAME_POI, PARK_POI_CODE, toHanoiWorld } from "@avoria/game-config";
 import { registerMinigameHandlers } from "../src/minigame/gateway";
 import { MinigameHub, type HubPlayer } from "../src/minigame/hub";
 import type { MinigameWalletStore } from "../src/minigame/wallet-store";
@@ -29,12 +29,9 @@ const game: MinigameDefinition<number, { seat: number | null; count: number }> =
     forfeit: (_count, seat) => -1 - seat,
   };
 
-const venue = "cong_vien";
-const poi = POIS.find((point) => point.code === venue)!;
-const near = Array.from({ length: 25 }, (_, i) => ({
-  x: poi.at.x + (i % 5) - 2,
-  y: poi.at.y + Math.floor(i / 5) - 2,
-})).find((pos) => isNearPoi(pos, venue))!;
+const venue = PARK_POI_CODE;
+const near = toHanoiWorld({ x: 170, y: 269 });
+const pavilion = toHanoiWorld(HANOI_PARK_LANDMARKS.nha_bat_giac);
 
 const player = (name: string): HubPlayer => ({
   playerId: name,
@@ -100,6 +97,21 @@ async function withGuest() {
 }
 
 describe("MinigameHub", () => {
+  it("shares park tables across both gardens and rejects create/join from the road", async () => {
+    const road = { ...watcher, pos: toHanoiWorld({ x: 171, y: 285 }) };
+    await expect(hub.create(road, createIntent)).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
+    const eastGuest = { ...guest, pos: pavilion };
+    const { tableId } = await hub.create(eastGuest, createIntent);
+    expect((await hub.lobby(host.playerId, venue)).tables).toEqual([
+      expect.objectContaining({ id: tableId, filled: 1, status: "waiting" }),
+    ]);
+    await expect(hub.join(road, { tableId })).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
+    const eastRoad = { ...watcher, pos: toHanoiWorld({ x: 388, y: 58 }) };
+    await expect(hub.join(eastRoad, { tableId })).rejects.toMatchObject({ code: "NOT_IN_RANGE" });
+    await hub.join(host, { tableId });
+    expect(hub.tableOf(host.playerId)).toBe(tableId);
+  });
+
   it("keeps the Bầu Cua deadline through bets, clears and partial ready", async () => {
     const { tableId } = await hub.create(host, { ...createIntent, game: "baucua" });
     await hub.join(guest, { tableId });

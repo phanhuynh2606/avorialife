@@ -13,6 +13,9 @@ import type {
 import { MINIGAMES, type MinigameDefinition } from "@avoria/domain";
 import {
   isNearPoi,
+  inParkArea,
+  isWalkable,
+  PARK_POI_CODE,
   minigameAvailable,
   type MinigameConfig,
 } from "@avoria/game-config";
@@ -184,13 +187,15 @@ export function requireRange(
   room?: number,
 ) {
   const { pos, interior } = player;
-  const ok = interior
-    ? interior.code === venue && (room === undefined || interior.room === room)
-    : !!pos && isNearPoi(pos, venue);
+  const ok = venue === PARK_POI_CODE
+    ? !interior && !!pos && inParkArea(pos) && isWalkable(pos)
+    : interior
+      ? interior.code === venue && (room === undefined || interior.room === room)
+      : !!pos && isNearPoi(pos, venue);
   if (!ok) {
     throw new HubError(
       "NOT_IN_RANGE",
-      "Bạn cần đứng gần địa điểm này ngoài phố",
+      venue === PARK_POI_CODE ? "Bạn cần đứng trong khu công viên" : "Bạn cần đứng gần địa điểm này ngoài phố",
     );
   }
 }

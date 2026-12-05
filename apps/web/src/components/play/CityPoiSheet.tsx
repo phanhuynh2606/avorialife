@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { INTERIORS, NEEDS_CONFIG, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { INTERIORS, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
 import { Sheet } from "../ui";
 import { NpcAffinity } from "../NpcAffinity";
@@ -63,7 +63,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       {has(POI_SERVICE.LICENSE_EXAM) && (
         <button type="button" className="gpn-btn" onClick={onOpenDrivingExam}>Trung tâm sát hạch</button>
       )}
-      {has(POI_SERVICE.MINIGAME) && (
+      {poi !== PARK_POI_CODE && has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
           🎲 Sảnh trò chơi
         </button>

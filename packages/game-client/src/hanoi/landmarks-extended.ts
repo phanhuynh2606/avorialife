@@ -1,7 +1,7 @@
 // Công trình biểu tượng khu Hoàn Kiếm bổ sung (đợt 1–3) + bảng EXTRA_LANDMARKS để HanoiDetails/HanoiSigns nối vào.
 // Quy ước như landmarks.ts: gốc tâm đáy, y = 0 mặt đất, +Z mặt tiền; toạ độ x,y là toạ độ game lấy từ OSM.
 import * as THREE from "three/webgpu";
-import { HANOI_LANDMARK_POSE, HANOI_PARK_LANDMARKS } from "@avoria/game-config";
+import { HANOI_LANDMARK_POSE, HANOI_PARK_LANDMARKS, HANOI_PAVILION } from "@avoria/game-config";
 import { kit, spread, type Kit } from "./landmark-kit";
 import { DONG_KINH_SQUARE } from "./city-prop-placements";
 
@@ -198,18 +198,18 @@ export function buildCotMocKm0() {
 /** Nhà Bát Giác (Nhà Kèn, Vườn hoa Lý Thái Tổ): chòi bát giác Pháp r 6,5 m, 8 cột xanh nhạt, lan can sắt, mái đá đen 2 tầng. */
 export function buildNhaBatGiac() {
   const k = kit();
-  const R = 6.5,
-    pl = 1.2,
-    oct = (r: number, h: number, y: number, c: string) => k.add(new THREE.CylinderGeometry(r, r, h, 8).rotateY(Math.PI / 8).translate(0, y + h / 2, 0), c);
+  const { radius: R, deckRadius, plinth: pl, cap, angle, stairs, rails } = HANOI_PAVILION;
+  const oct = (r: number, h: number, y: number, c: string) => k.add(new THREE.CylinderGeometry(r, r, h, 8).rotateY(angle).translate(0, y + h / 2, 0), c);
   oct(R, pl, 0, "#a39d90");
-  oct(R + 0.2, 0.15, pl, "#c9c3b5");
-  for (let s = 0; s < 4; s++) k.box(2.4, (s + 1) * 0.3, 0.5, 0, 0, R + 1.9 - s * 0.5, "#a39d90");
+  oct(deckRadius, cap, pl, "#c9c3b5");
+  for (const { width, depth, z, rise } of stairs) k.box(width, rise, depth, 0, 0, z, "#a39d90");
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
+    const a = (2 * i + 1) * angle;
     const [x, z] = [Math.sin(a) * (R - 0.4), Math.cos(a) * (R - 0.4)];
     k.column(0.18, 4.2, x, pl, z, "#9fb7a0", "#f1efe6");
-    if (i !== 0) k.at(a + Math.PI / 8, 0, 0, () => k.rail(4.6, 0.9, 0, pl + 0.15, (R - 0.4) * Math.cos(Math.PI / 8), DARK, 0.2));
   }
+  for (const { yaw, z, from, to } of rails)
+    k.at(yaw, 0, 0, () => k.rail(to - from, 0.9, (to + from) / 2, pl + cap, z, DARK, 0.2));
   oct(R + 0.1, 0.45, pl + 4.2, "#f1efe6");
   k.add(new THREE.ConeGeometry(R + 1.0, 2.4, 8).rotateY(Math.PI / 8).translate(0, pl + 4.65 + 1.2, 0), "#3e4449");
   oct(1.6, 0.9, pl + 6.3, "#f1efe6");

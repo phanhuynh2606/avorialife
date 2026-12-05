@@ -24,7 +24,7 @@ export const HANOI_WALK_BOUNDS = {
 };
 const CLEARANCE = 0.36;
 
-function insideRing(point: Point, ring: Point[]) {
+export function insideRing(point: Point, ring: Point[]) {
   let inside = false;
   for (let i = 1; i < ring.length; i++) {
     const a = ring[i - 1]!;

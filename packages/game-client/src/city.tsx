@@ -14,10 +14,12 @@ import {
   HANOI_PORTALS,
   INTERIORS,
   HANOI_SHOPS,
+  PARK_POI_CODE,
   POIS,
   POI_SERVICE,
   WORLD_CONFIG,
   isNearPoi,
+  inParkArea,
   nearestCityPoi,
   poiLocations,
   poiDoorAreas,
@@ -248,7 +250,12 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
           (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))
       )
         return;
-      const best = nearestCityPoi({ x: playerPos.x, y: playerPos.z });
+      const pos = { x: playerPos.x, y: playerPos.z };
+      if (inParkArea(pos)) {
+        bridge.emit({ type: "openCityPoi", code: PARK_POI_CODE, minigame: true });
+        return;
+      }
+      const best = nearestCityPoi(pos);
       if (best) bridge.emit({ type: "openCityPoi", code: best.code });
     };
     window.addEventListener("keydown", key);
@@ -352,6 +359,7 @@ function PoiZoneBox({
 const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 
 const interactionSpots = POIS.flatMap((poi) => {
+  if (poi.code === PARK_POI_CODE) return [];
   if (poi.code === gatePoi.code || poi.code in FUEL_STATIONS || poi.services?.includes(POI_SERVICE.FISHING)) return [];
   const doors = poiDoorAreas(poi.code);
   // Kiểm cả mép vạch để bó vỉa không che cạnh ngoài khi vùng đứng đi qua hai mặt nền.

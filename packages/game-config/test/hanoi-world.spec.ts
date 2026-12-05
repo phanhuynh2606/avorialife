@@ -45,6 +45,8 @@ import {
   isWalkable,
   isPathWalkable,
   isNearPoi,
+  inParkArea,
+  PARK_POI_CODE,
   poiDoorAreas,
   indexHanoiStreets,
   isAtExactPoi,
@@ -163,15 +165,41 @@ describe("Hanoi main city", () => {
 
   it("blocks the park landmark bases and keeps the Vua Le approach walkable", () => {
     for (const [name, point] of Object.entries(HANOI_PARK_LANDMARKS)) {
+      if (name === "nha_bat_giac") continue;
       expect(isWalkable(toHanoiWorld(point)), name).toBe(false);
     }
-    const pavilion = HANOI_PARK_LANDMARKS.nha_bat_giac;
-    expect(isWalkable(toHanoiWorld({ x: pavilion.x, y: pavilion.y + 8 }))).toBe(false);
     const memorial = HANOI_PARK_LANDMARKS.cam_tu_quan;
     expect(isWalkable(toHanoiWorld({ x: memorial.x, y: memorial.y - 5 }))).toBe(false);
     expect(hanoiAccess.rearFronts[383]).toBeUndefined();
     expect(HANOI_MAP.roads.find(({ id }) => id === -27045)?.kind).toBe("footway");
     expect(isWalkable(toHanoiWorld(VUA_LE_VISIT))).toBe(true);
+  });
+
+  it("keeps the pavilion stairs and deck walkable and blocks its side railing", () => {
+    const { x, y } = HANOI_PARK_LANDMARKS.nha_bat_giac;
+    const deck = toHanoiWorld({ x, y });
+    const stairs = toHanoiWorld({ x, y: y + 9 });
+    expect(isPathWalkable(stairs, deck)).toBe(true);
+    expect(isPathWalkable(toHanoiWorld({ x: x + 8, y }), deck)).toBe(false);
+    const tread = toHanoiWorld({ x, y: y + 8 });
+    expect(hanoiWorldHeight(tread.x, tread.y)).toBeGreaterThan(hanoiWorldHeight(stairs.x, stairs.y));
+    expect(hanoiWorldHeight(deck.x, deck.y)).toBeGreaterThan(hanoiWorldHeight(tread.x, tread.y));
+  });
+
+  it.each([
+    [170, 269, true], [388, 85, true],
+    [171, 277.6, true], [171, 278.1, false],
+    [388, 60, false], [388, 61.5, true],
+    [171, 285, false], [388, 58, false],
+    [300, 285, false], [430, 150, false],
+  ])("checks the park polygons at map point (%s, %s)", (x, y, expected) => {
+    expect(inParkArea(toHanoiWorld({ x, y }))).toBe(expected);
+  });
+
+  it("keeps the old park interaction available at the bench POI", () => {
+    const bench = toHanoiWorld({ x: 171.7, y: 283 });
+    expect(isNearPoi(bench, PARK_POI_CODE)).toBe(true);
+    expect(inParkArea(bench)).toBe(false);
   });
 
   it("opens all four sides of the ring road and stops movement at the perimeter wall", () => {

@@ -396,7 +396,7 @@ export default function PlayPage() {
       if (only === POI_SERVICE.BUY_PRODUCE) { setNpc("tin"); return; }
       if (only === POI_SERVICE.MARKET) { setMarketOpen(true); return; }
       if (only === POI_SERVICE.VET) { setVetOpen("clinic"); return; }
-      if ((only === POI_SERVICE.MINIGAME || event.slot !== undefined || event.game) && isMinigameVenue(event.code)) {
+      if ((only === POI_SERVICE.MINIGAME || event.minigame || event.slot !== undefined || event.game) && isMinigameVenue(event.code)) {
         setMgGame(event.game);
         setMgSpot(event.slot !== undefined ? { room: interiorRoom, slot: event.slot } : undefined);
         setMgVenue(event.code);
