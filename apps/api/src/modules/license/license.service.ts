@@ -246,10 +246,7 @@ export class LicenseService {
           result,
           retryAt: new Date(failedAt.getTime() + snapshot.retryCooldown * 1000),
         });
-      if (
-        command.action === DRIVING_EXAM_ACTION.ABANDON &&
-        attempt.phase !== PRACTICE
-      )
+      if (command.action === DRIVING_EXAM_ACTION.ABANDON)
         return fail("abandoned");
       if (
         command.action === DRIVING_EXAM_ACTION.THEORY &&

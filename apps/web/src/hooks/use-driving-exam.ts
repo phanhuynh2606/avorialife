@@ -122,6 +122,7 @@ export function useDrivingExam(
     let current = true;
     let timer: ReturnType<typeof setTimeout>;
     const judge = async () => {
+      const version = applied.current;
       try {
         const attempt = DrivingExamViewSchema.parse(
           await api(path, {
@@ -132,7 +133,7 @@ export function useDrivingExam(
             }),
           }),
         );
-        if (!current) return;
+        if (!current || version !== applied.current) return;
         apply(attempt);
         setError(null);
         if (attempt.phase !== PRACTICE) {

@@ -24,7 +24,7 @@ vi.mock("@avoria/database", async (original) => ({
 vi.mock("../src/common/player-state", () => ({ lockPlayer: lock }));
 
 const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
-const { THEORY, SAFETY, JUDGE } = DRIVING_EXAM_ACTION;
+const { THEORY, SAFETY, JUDGE, ABANDON } = DRIVING_EXAM_ACTION;
 const { FAILED, PASSED, PRACTICE } = DRIVING_EXAM_PHASE;
 
 function fixture() {
@@ -197,6 +197,28 @@ it("kết thúc lượt hết giờ khi quay lại sau lúc mất kết nối", 
   expect((await service.board("player")).attempts).toEqual([
     expect.objectContaining({ id, phase: FAILED, result: "timeout" }),
   ]);
+});
+
+it("bỏ lượt đang chạy sa hình và áp dụng thời gian chờ", async () => {
+  vi.useFakeTimers();
+  const { service, now, snapshot, goToStart } = fixture();
+  const { id } = await service.start("player", "A1", "abandon");
+  await service.advance("player", {
+    action: THEORY,
+    attemptId: id,
+    answers: snapshot().questions.map((q) => q.correct),
+  });
+  goToStart(id);
+  await service.advance("player", { action: SAFETY, attemptId: id });
+  expect(
+    await service.advance("player", { action: ABANDON, attemptId: id }),
+  ).toMatchObject({
+    phase: FAILED,
+    result: "abandoned",
+    retryAt: new Date(
+      now + shipper.drivingExam.retryCooldown * 1000,
+    ).toISOString(),
+  });
 });
 
 it("chỉ cấp bằng sau khi đúng quy trình và đường do realtime ghi hợp lệ", async () => {
