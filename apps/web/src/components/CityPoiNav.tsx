@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   NPCS, POIS, SPAWN_POINT, WORLD_CONFIG, ZONES,
-  distance, findCityRoute, routeLength,
+  distance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
@@ -79,7 +79,7 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
     if (previous?.target === target && previous.driving === driving &&
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    const route = findCityRoute(pos, target.at, driving);
+    const route = findCityNavigationRoute(pos, target.at, driving, target.code);
     last.current = { target, driving, time: now, route };
     setRoute(route.length ? route : EMPTY_ROUTE);
   }, [target, x, y, driving]);
@@ -242,7 +242,7 @@ export function CityPoiNav({
 
   useEffect(() => {
     if (!inCity || !target) return;
-    if (distance(pos, target.at) <= Math.max(target.radius, 5)) {
+    if (hasReachedCityNavigationTarget(pos, target)) {
       setTargetCode(null);
       onNotice?.(`Đã tới ${target.name}`);
     }

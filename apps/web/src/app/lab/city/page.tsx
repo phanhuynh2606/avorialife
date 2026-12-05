@@ -16,7 +16,7 @@ import { floorArrival,
   gateSpawn,
   toHanoiWorld,
   fromHanoiWorld,
-  findCityRoute,
+  findCityNavigationRoute,
   routeLength,
   WORLD_CONFIG,
   type PoiDef,
@@ -212,7 +212,7 @@ export default function CityLab() {
   }, [bridge, quality, forceWebGL, gate, stats.backend]);
 
   function showRoute(poi: PoiDef | null, driving = vehicle !== null) {
-    const points = poi ? findCityRoute(lastPosition.current, poi.at, driving) : [];
+    const points = poi ? findCityNavigationRoute(lastPosition.current, poi.at, driving, poi.code) : [];
     setTarget(poi);
     setRoute(points);
     bridge.send({ type: "setNavRoute", points });
@@ -220,7 +220,7 @@ export default function CityLab() {
 
   useEffect(() => {
     if (!target) return;
-    const points = findCityRoute(lastPosition.current, target.at, vehicle !== null);
+    const points = findCityNavigationRoute(lastPosition.current, target.at, vehicle !== null, target.code);
     setRoute(points);
     bridge.send({ type: "setNavRoute", points });
   }, [bridge, target, vehicle]);

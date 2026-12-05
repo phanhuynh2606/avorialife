@@ -744,6 +744,8 @@ export {
   poiDoorAreas,
   isOnRoad,
   findCityRoute,
+  findCityNavigationRoute,
+  hasReachedCityNavigationTarget,
   HANOI_ROAD_GRAPH,
   HANOI_OFFSET,
   HANOI_PORTALS,

@@ -6,7 +6,7 @@ import {
   SPAWN_POINT,
   ZONES,
   distance,
-  findCityRoute,
+  findCityNavigationRoute,
   routeLength,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
@@ -249,12 +249,12 @@ export function PhonePanel({
 
   const route = useMemo(() => {
     if (!target || screen !== "map") return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, target.at, driving);
+    return findCityNavigationRoute({ x: posKeyX, y: posKeyY }, target.at, driving, target.code);
   }, [target, screen, posKeyX, posKeyY, driving]);
 
   const previewRoute = useMemo(() => {
     if (screen !== "map") return [];
-    return findCityRoute({ x: posKeyX, y: posKeyY }, selected.at, driving);
+    return findCityNavigationRoute({ x: posKeyX, y: posKeyY }, selected.at, driving, selected.code);
   }, [screen, selected, posKeyX, posKeyY, driving]);
 
   const selectedDist =

@@ -5,6 +5,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "06/12/2026",
     items: [
       "Bạn có thể lái xe quanh Hồ Gươm cả tuần. Các barie cuối tuần đã được dỡ.",
+      "Đường chỉ dẫn quanh Hồ Gươm bám theo phố. Khi đi bộ, tuyến dẫn tới cửa tiệm. Khi lái xe, tuyến dừng ở lòng đường gần điểm đến.",
       "Vùng đứng trước cửa các nhà NPC rộng hơn để bạn dễ bấm E và mở cửa hàng.",
       "Vạch xanh nay nằm sát lối vào các nhà NPC. Nhà Văn Hóa Phường ở phố Tràng Thi có thêm tầng và mái ngói cao hơn.",
       "Bản đồ nhỏ xoay mượt hơn và mở đúng địa điểm khi chạm ghim. Bản đồ lớn luôn giữ Bắc ở trên, còn tên phố thu gọn cạnh ảnh đại diện.",

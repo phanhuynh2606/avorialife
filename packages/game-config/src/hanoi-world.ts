@@ -21,6 +21,8 @@ import {
   STALL_Z,
   HANOI_STALLS,
   hanoiFootHeight,
+  hanoiLakeDeckRoute,
+  hanoiSurfaceAt,
   isOnHanoiLakeDeck,
   isOnFishingPlatform,
 } from "./hanoi-layout";
@@ -30,6 +32,7 @@ import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 import { FISHING_CONFIG } from "./fishing";
 import { HANOI_POI_DOORS, inConvenienceStore, inPoiDoorArea } from "./hanoi-poi-doors";
+import { LAKE_BOARDWALK_APPROACH } from "./hanoi-lake-boardwalk";
 
 // Keep the original coordinate origin so checkpoints and zone IDs stay valid.
 export const HANOI_OFFSET = { x: -HANOI_WALK_BOUNDS.west, y: -HANOI_WALK_BOUNDS.north };
@@ -163,6 +166,68 @@ export const findCityRoute = (a: Point, b: Point, driving = false): Point[] =>
   isWalkable(a) && isWalkable(b)
     ? hanoiRoute(fromHanoiWorld(a), fromHanoiWorld(b), driving).map(toHanoiWorld)
     : [];
+
+// Đủ nối các POI trong sân vào phố gần nhất, kể cả sân rộng gần Quán Trà Đá Bà Tư.
+const NAV_CONNECTOR_LIMIT = 60;
+const NAV_SURFACE_SAMPLE_STEP = 0.5;
+
+function nearestPoiDoor(to: Point, poiCode: string) {
+  return poiDoorAreas(poiCode)?.reduce((nearest, candidate) =>
+    Math.hypot(candidate.at.x - to.x, candidate.at.y - to.y) <
+    Math.hypot(nearest.at.x - to.x, nearest.at.y - to.y) ? candidate : nearest);
+}
+
+export function hasReachedCityNavigationTarget(pos: Point, target: PoiDef) {
+  const door = nearestPoiDoor(target.at, target.code);
+  if (door) return inPoiDoorArea(pos, door) && isWalkable(pos);
+  if (isOnHanoiLakeDeck(fromHanoiWorld(target.at))) return isNearPoi(pos, target.code);
+  return Math.hypot(pos.x - target.at.x, pos.y - target.at.y) <= Math.max(target.radius, 5);
+}
+
+/** Tuyến hiển thị trên bản đồ và mũi tên 3D, theo mạng đường Hà Nội. */
+export function findCityNavigationRoute(from: Point, to: Point, driving = false, poiCode?: string): Point[] {
+  const destination = (poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode)?.at) ?? to;
+  if (!isWalkable(from) || !isWalkable(destination)) return [];
+  const start = fromHanoiWorld(from), end = fromHanoiWorld(destination);
+
+  const startOnDeck = isOnHanoiLakeDeck(start);
+  const endOnDeck = isOnHanoiLakeDeck(end);
+  if (!driving && startOnDeck && endOnDeck) {
+    if (isSurfaceConnection(start, end, isOnHanoiLakeDeck) && HANOI_WALK.clear(start, end)) return [from, destination];
+    return hanoiLakeDeckRoute(start, end, HANOI_WALK).map(toHanoiWorld);
+  }
+  const streetStart = startOnDeck ? LAKE_BOARDWALK_APPROACH : start;
+  const streetEnd = endOnDeck ? LAKE_BOARDWALK_APPROACH : end;
+  const onSurface = driving
+    ? (p: Point) => hanoiSurfaceAt(p) === "road"
+    : (p: Point) => hanoiSurfaceAt(p) !== "ground";
+
+  function connect(a: Point, b: Point) {
+    return (!onSurface(a) || isSurfaceConnection(a, b, onSurface)) && HANOI_WALK.clear(a, b);
+  }
+
+  const road = HANOI_ROAD_GRAPH.route(streetStart, streetEnd, connect, driving, NAV_CONNECTOR_LIMIT);
+  if (road.length < 2) return [];
+
+  // Xe dừng ở lòng đường. Chuyển sang đi bộ để dẫn tiếp trên cầu gỗ hoặc tới cửa.
+  const first = driving ? (onSurface(start) && !startOnDeck ? [start] : [])
+    : startOnDeck ? hanoiLakeDeckRoute(start, streetStart, HANOI_WALK) : [start];
+  const last = driving ? (onSurface(end) && !endOnDeck ? [end] : [])
+    : endOnDeck ? hanoiLakeDeckRoute(streetEnd, end, HANOI_WALK) : [end];
+  if (!driving && (!first.length || !last.length)) return [];
+  const path = [...first, ...road, ...last];
+  return path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-7)
+    .map(toHanoiWorld);
+}
+
+function isSurfaceConnection(from: Point, to: Point, onSurface: (point: Point) => boolean) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / NAV_SURFACE_SAMPLE_STEP));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (!onSurface({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })) return false;
+  }
+  return true;
+}
 export const hanoiWorldHeight = (x: number, y: number) =>
   hanoiFootHeight(fromHanoiWorld({ x, y }));
 export const HANOI_PORTALS = HANOI_GATES.map((g) => ({

@@ -88,14 +88,21 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     link(prev, s.b, s.w, s.pedestrian, s.noVehicles, s.way);
   });
 
-  /** Điểm gần nhất trên đồ thị mà `reach` cho đi thẳng tới (không có thì lấy điểm gần nhất); kèm 2 đầu cạnh để A* xuất phát giữa cạnh. */
-  function nearest(p: Point, reach?: (a: Point, b: Point) => boolean, preferVehicle = false) {
+  /** Điểm chiếu gần nhất, kèm hai đầu cạnh để A* có thể bắt đầu giữa phố. */
+  function nearest(p: Point, reach?: (a: Point, b: Point) => boolean, preferVehicle = false, maxConnectorDistance?: number) {
+    const strict = maxConnectorDistance !== undefined;
     const found: { d: number; t: number; at: Point; a: number; b: number; pedestrian: boolean; forward: boolean; backward: boolean }[] = [];
     adj.forEach((edges, a) => {
       for (const { to: b, pedestrian, noVehicles, against } of edges) {
         if (b <= a) continue;
-        if (preferVehicle && noVehicles) continue;
-        const pr = project(p, nodes[a]!, nodes[b]!);
+        if (preferVehicle && (noVehicles || (strict && pedestrian))) continue;
+        const from = nodes[a]!, to = nodes[b]!;
+        if (strict && (
+          p.x < Math.min(from.x, to.x) - maxConnectorDistance || p.x > Math.max(from.x, to.x) + maxConnectorDistance ||
+          p.y < Math.min(from.y, to.y) - maxConnectorDistance || p.y > Math.max(from.y, to.y) + maxConnectorDistance
+        )) continue;
+        const pr = project(p, from, to);
+        if (strict && pr.d > maxConnectorDistance) continue;
         found.push({
           ...pr, a, b, pedestrian: !!pedestrian, forward: !against,
           backward: !preferVehicle || adj[b]!.some((e) => e.to === a && !e.noVehicles && !e.against),
@@ -103,6 +110,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       }
     });
     found.sort((x, y) => x.d - y.d);
+    if (strict) return found.find((f) => !reach || reach(p, f.at));
     if (preferVehicle) {
       const road = found.find((f) => !f.pedestrian && (!reach || reach(p, f.at))) ??
         found.find((f) => !f.pedestrian);
@@ -112,17 +120,19 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       { d: Infinity, t: 0, at: p, a: -1, b: -1, pedestrian: false, forward: false, backward: false };
   }
 
-  /** Tuyến theo tim đường từ điểm chiếu của `from` tới điểm chiếu của `to` (A*). `driving`: bám đường xe chạy, né lối bộ công viên. */
-  function route(from: Point, to: Point, reach?: (a: Point, b: Point) => boolean, driving = false): Point[] {
-    const s = nearest(from, reach, driving),
-      e = nearest(to, reach, driving);
-    if (s.a < 0 || e.a < 0) return [];
+  /** Chỉ dẫn trên bản đồ giới hạn đoạn nối và loại hẳn lối đi bộ khi lái xe. */
+  function route(from: Point, to: Point, reach?: (a: Point, b: Point) => boolean, driving = false, maxConnectorDistance?: number): Point[] {
+    const strict = maxConnectorDistance !== undefined;
+    const s = nearest(from, reach, driving, maxConnectorDistance),
+      e = nearest(to, reach, driving, maxConnectorDistance);
+    if (!s || !e || s.a < 0 || e.a < 0) return [];
     if (
       s.a === e.a && s.b === e.b &&
       (!driving || s.t === e.t || (s.t < e.t ? s.forward : s.backward))
     ) return [s.at, e.at];
     const n = nodes.length;
     const g = new Float64Array(n).fill(Infinity);
+    const score = new Float64Array(n);
     const parent = new Int32Array(n).fill(-1);
     const h = (i: number) => Math.hypot(nodes[i]!.x - e.at.x, nodes[i]!.y - e.at.y);
     const open: number[] = [];
@@ -131,6 +141,7 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
       const cost = distance(s.at, i);
       if (driving && !allowed && cost > 1e-7) continue;
       g[i] = cost;
+      score[i] = cost + h(i);
       open.push(i);
     }
     const goal = new Map<number, number>();
@@ -143,17 +154,18 @@ export function buildRoadGraph(roads: HanoiMap["roads"], open: (a: Point, b: Poi
     while (open.length) {
       // shortcut: hàng đợi quét tuyến tính, ~1k nút đủ nhanh; map lớn hơn thì đổi sang binary heap
       let k = 0;
-      for (let i = 1; i < open.length; i++) if (g[open[i]!]! + h(open[i]!) < g[open[k]!]! + h(open[k]!)) k = i;
+      for (let i = 1; i < open.length; i++) if (score[open[i]!]! < score[open[k]!]!) k = i;
       const cur = open.splice(k, 1)[0]!;
-      if (g[cur]! + h(cur) >= endCost) break;
+      if (score[cur]! >= endCost) break;
       const tail = goal.get(cur);
       if (tail !== undefined && g[cur]! + tail < endCost) [end, endCost] = [cur, g[cur]! + tail];
       for (const { to: nb, cost, pedestrian, noVehicles, against } of adj[cur]!) {
         // lái xe không đi ngược chiều phố một chiều (đi bộ thì được)
-        if (driving && (against || noVehicles)) continue;
+        if (driving && (against || noVehicles || (strict && pedestrian))) continue;
         const stepCost = driving && pedestrian ? cost * VEHICLE_FOOTPATH_PENALTY : cost;
         if (g[cur]! + stepCost >= g[nb]!) continue;
         g[nb] = g[cur]! + stepCost;
+        score[nb] = g[nb]! + h(nb);
         parent[nb] = cur;
         if (!open.includes(nb)) open.push(nb);
       }

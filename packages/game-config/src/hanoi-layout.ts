@@ -596,6 +596,10 @@ function fishingBoardwalkLink(point: Point): Point[] {
   return [frame.at(0, 3.05), frame.at(0, -2.1)];
 }
 
+export function hanoiLakeDeckRoute(from: Point, to: Point, walk: Parameters<typeof routeLakeBoardwalk>[2]) {
+  return routeLakeBoardwalk(from, to, walk, isOnHanoiLakeDeck, fishingBoardwalkLink);
+}
+
 export function isOnFishingPlatform(point: Point, code: string) {
   if (code !== FISHING_CONFIG.poi && code !== FISHING_CONFIG.eastPoi) return false;
   const east = code === FISHING_CONFIG.eastPoi;
@@ -864,7 +868,7 @@ export function createHanoiMapWalk(map: HanoiMap) {
   if (!hasBoardwalk) return walk;
   const route: typeof walk.route = (from, to, allowed, margin) => {
     if (!allowed && margin === undefined && !walk.clear(from, to)) {
-      const aroundLake = routeLakeBoardwalk(from, to, walk, isOnHanoiLakeDeck, fishingBoardwalkLink);
+      const aroundLake = hanoiLakeDeckRoute(from, to, walk);
       if (aroundLake.length) return aroundLake;
     }
     return walk.route(from, to, allowed, margin);
