@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { idleTip } from "@avoria/game-config";
+import { COOKING_CONFIG, CROPS_CONFIG, idleTip } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -46,10 +46,26 @@ export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | 
 }
 
 /** Tiến độ từng mục tiêu ("Thu trứng 2/3 · Nói chuyện Bà Tư 0/1"); cộng dồn các mục khác loại sẽ sai nghĩa. */
+const itemName = (code: string) =>
+  Object.values(CROPS_CONFIG).find((c) => c.productCode === code)?.name ??
+  (COOKING_CONFIG.recipes as Record<string, { name: string }>)[code]?.name ??
+  code;
+
+/** Từng mục tiêu một dòng (nhãn + tiến độ riêng); đồ cần giao chỉ trừ lúc trả việc nên luôn còn phải làm. */
+export function storyStepList(story: Story) {
+  return [
+    ...story.objectives.map((o) => ({
+      text: `${o.label ?? "Mục tiêu"} ${Math.min(o.progress, o.target)}/${o.target}`,
+      done: o.progress >= o.target,
+    })),
+    ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${itemName(d.itemCode)}`, done: false })),
+  ];
+}
+
 export function storySteps(story: Story, onlyTodo = false) {
-  return story.objectives
-    .filter((o) => !onlyTodo || o.progress < o.target)
-    .map((o) => `${o.label ?? "Mục tiêu"} ${Math.min(o.progress, o.target)}/${o.target}`)
+  return storyStepList(story)
+    .filter((s) => !onlyTodo || !s.done)
+    .map((s) => s.text)
     .join(" · ");
 }
 

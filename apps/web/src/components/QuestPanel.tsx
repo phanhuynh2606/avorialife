@@ -7,7 +7,7 @@ import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
-import { storySteps } from "./StoryDialog";
+import { storyStepList } from "./StoryDialog";
 
 export type RewardItem = { code: string; name: string; type: string; quantity: number };
 
@@ -210,9 +210,20 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
                 icon={<GiStarMedal />}
                 name={daily.story.name}
                 desc={
-                  daily.story.status === "LOCKED"
-                    ? `Cốt truyện · Mở khoá ở Cấp ${daily.story.level}`
-                    : `Cốt truyện · ${storySteps(daily.story) || "Hoàn thành mục tiêu"}`
+                  daily.story.status === "LOCKED" ? (
+                    `Cốt truyện · Mở khoá ở Cấp ${daily.story.level}`
+                  ) : (
+                    <>
+                      Cốt truyện
+                      <span className="gpn-qsteps">
+                        {storyStepList(daily.story).map((s) => (
+                          <span key={s.text} className={s.done ? "done" : undefined}>
+                            {s.text}
+                          </span>
+                        ))}
+                      </span>
+                    </>
+                  )
                 }
                 // thanh tiến độ đếm số mục tiêu đã xong, không cộng dồn số lượng khác loại
                 progress={daily.story.objectives.filter((o) => o.progress >= o.target).length}
@@ -378,7 +389,7 @@ function QuestCard({
 }: {
   icon: React.ReactNode;
   name: string;
-  desc: string;
+  desc: React.ReactNode;
   progress: number;
   target: number;
   xu?: number;
@@ -406,12 +417,13 @@ function QuestCard({
           <small>{desc}</small>
         </div>
 
-        <div className="gpn-qbar">
+        {/* Cốt truyện chỉ giao đồ không có mục tiêu đếm: bỏ thanh 0/0 */}
+        {target > 0 && <div className="gpn-qbar">
           <i style={{ width: `${pct}%` }} />
           <span className="num">
             {progress}/{target}
           </span>
-        </div>
+        </div>}
 
         <div className="gpn-qrewards">
           {xu ? (
