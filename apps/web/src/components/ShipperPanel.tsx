@@ -26,7 +26,7 @@ import { usePanelAction } from "../hooks/use-panel-action";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import { AlertDialog, GamePanel, Switch } from "./ui";
-import { ShipperOfferCard, shipperStageLabel } from "./play/ShipperHud";
+import { ShipperGoods, ShipperOfferCard, shipperStageLabel } from "./play/ShipperHud";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -196,9 +196,9 @@ export function ShipperPanel({
         )
       }
     >
-      {(error || loadError) && (
+      {((!active && error) || loadError) && (
         <div className="gpn-err" role="alert">
-          {error || loadError}{" "}
+          {(!active && error) || loadError}{" "}
           {loadError && (
             <button
               className="gpn-btn sm alt"
@@ -406,6 +406,7 @@ export function ShipperPanel({
                   {promisedTimeLeft ? `Còn ${clock(promisedTimeLeft)} đến giờ hẹn` : "Đã qua giờ hẹn"}
                 </p>
               )}
+              {error && <p className="gpn-err" role="alert">{error}</p>}
               <div className="gpn-ofoot">
                 <button
                   className="gpn-btn sm alt"
@@ -437,7 +438,7 @@ export function ShipperPanel({
                     }
                   >
                     {returning ? "Xác nhận trả hàng" : !arrived ? "Xác nhận đã dừng" :
-                      active.pickedUp ? "Hoàn thành giao" : "Xác nhận đón"}
+                      active.pickedUp ? "Hoàn thành giao" : active.item ? "Xác nhận điểm lấy" : "Xác nhận đón"}
                   </button>
                 </div>
               </div>
@@ -524,14 +525,7 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
           Giao tại <b>{poiName(offer.dropoffPoi)}</b> ·{" "}
           {Math.round(offer.distanceM)} m
         </div>
-        {offer.item && (
-          <div>
-            Từ túi đồ{" "}
-            <b>
-              {offer.item.quantity} × {offer.item.name}
-            </b>
-          </div>
-        )}
+        <ShipperGoods item={offer.item} />
         <div>
           {formatXu(fareXu(offer.rewardXu, offer, farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
           tín

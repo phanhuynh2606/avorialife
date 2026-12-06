@@ -9,6 +9,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Khi hết hạt giống, Gieo hết báo đúng số ô còn trống và tên hạt đã hết.",
       "Cẩm nang ghi rõ chi phí khai hoang ô thứ 7 và mức tăng giá cho mỗi ô tiếp theo.",
       "Trung tâm sát hạch báo xe cần có trước khi thu lệ phí và dẫn đường đến Cửa Hàng Xe Chú Bảy cho hạng A1 hoặc Showroom Ô Tô Anh Khoa cho hạng B.",
+      "Crab nhắc món cần tự chuẩn bị trước khi nhận đơn và báo rõ lý do ngay cạnh nút giao nếu chưa thể hoàn tất.",
       "Chạm vào người chơi cùng khu công viên hoặc cùng tầng Cung Giải Trí để rủ chơi trò hai người.",
       "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",

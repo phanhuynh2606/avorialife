@@ -425,6 +425,35 @@ describe("ShipperService", () => {
     expect(removeInventoryItem).not.toHaveBeenCalled();
   });
 
+  it("cho xác nhận điểm lấy, báo thiếu Cốm Làng Vòng khi giao và trả biên nhận khi đủ hàng", async () => {
+    const item = { code: "crop_green_rice", name: "Cốm Làng Vòng", quantity: 1 };
+    const order = { ...active, offer: { ...offer, item }, shiftId: "shift-1" };
+    tx.shipperOrder.findFirst.mockResolvedValue(order);
+    countInventoryItem.mockResolvedValue(0);
+    standAt(offer.pickupPoi);
+    await service.command("p1", "arrive", orderId, "pickup-arrival", stoppedAt);
+    await service.command("p1", "pickup", orderId, "pickup", stoppedAt);
+    expect(countInventoryItem).not.toHaveBeenCalled();
+
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...order, status: "CARRYING", pickedUpAt: stoppedAt });
+    const doneAt = new Date(acceptedAt.getTime() + 30_000);
+    standAt(offer.dropoffPoi, doneAt);
+    await service.command("p1", "arrive", orderId, "dropoff-arrival", doneAt);
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...order, status: "AT_DROPOFF", pickedUpAt: stoppedAt });
+    await expect(service.command("p1", "deliver", orderId, "complete", doneAt))
+      .rejects.toThrow("Túi đồ chưa có đủ 1 × Cốm Làng Vòng. Hãy chuẩn bị hàng rồi thử giao lại.");
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+    expect(applyLedger).not.toHaveBeenCalled();
+    expect(tx.shipperShift.update).not.toHaveBeenCalled();
+
+    countInventoryItem.mockResolvedValue(1);
+    tx.shipperShift.update.mockResolvedValue({ endedAt: null });
+    await expect(service.command("p1", "deliver", orderId, "complete", doneAt))
+      .resolves.toMatchObject({ orderId, stars: 5, tipXu: expect.any(Number), review: expect.any(String) });
+    expect(removeInventoryItem).toHaveBeenCalledExactlyOnceWith(tx, "p1", item.code, item.quantity);
+    expect(tx.shipperShift.update).toHaveBeenCalledOnce();
+  });
+
   it("giao đúng POI, trừ hàng, thưởng qua ledger và replay chính xác cả khi Redis đã mất cache", async () => {
     tx.shipperOrder.findFirst.mockResolvedValue({
       ...active,

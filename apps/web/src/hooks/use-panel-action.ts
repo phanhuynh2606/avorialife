@@ -22,7 +22,10 @@ export function usePanelAction(load: () => Promise<void>, onChanged: () => void,
       setError(e instanceof Error ? e.message : "Không thực hiện được thao tác.");
       return false;
     } finally {
-      try { await load(); } catch { setError("Không tải lại được dữ liệu; hãy thử lại."); }
+      try { await load(); } catch {
+        // Giữ lý do thao tác thất bại nếu lần tải lại cũng lỗi.
+        setError((current) => current || "Không tải lại được dữ liệu; hãy thử lại.");
+      }
       onChanged();
       locked.current = false;
       setBusy(false);

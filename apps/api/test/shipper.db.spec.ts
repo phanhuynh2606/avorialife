@@ -95,7 +95,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       await cmd(SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
       standAt(order.dropoffPoi, beforeMidnight);
       await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toThrow(
-        "Chưa đủ",
+        `Túi đồ chưa có đủ ${item.quantity} × ${item.name}`,
       );
       expect(await db.ledgerTransaction.count({ where: { playerId } })).toBe(0);
       expect(

@@ -65,10 +65,11 @@ async function send(path: string, init: RequestInit = {}, onDate?: (date: string
       }
       if (sentToken === accessToken) leaveReplacedSession();
     }
-    const msg = body?.message;
+    const msg = Array.isArray(body?.message) ? body.message[0] : body?.message;
     throw new ApiError(
-      (Array.isArray(msg) ? msg[0] : msg) ||
-        "Có lỗi xảy ra, thử lại sau ít phút.",
+      msg && msg !== "Internal server error"
+        ? msg
+        : "Có lỗi xảy ra, thử lại sau ít phút.",
       res.status,
       body?.errors ?? [],
       body?.code,

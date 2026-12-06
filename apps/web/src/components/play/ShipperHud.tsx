@@ -7,6 +7,7 @@ import {
   type ShipperAction,
   type ShipperActive,
   type ShipperBoard,
+  type ShipperOffer,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
 import { POIS } from "@avoria/game-config";
@@ -33,6 +34,19 @@ interface ShipperOfferCardProps {
   clockOffset: number;
   onRefresh: () => Promise<void>;
   onOfferAnswered: (orderId: string) => void;
+}
+
+interface ShipperGoodsProps {
+  item: ShipperOffer["item"];
+}
+
+export function ShipperGoods({ item }: ShipperGoodsProps) {
+  if (!item) return null;
+  return (
+    <div>
+      Tự chuẩn bị từ túi đồ: <b>{item.quantity} × {item.name}</b>. Hàng được trừ khi giao thành công.
+    </div>
+  );
 }
 
 export function ShipperOfferCard({
@@ -70,6 +84,7 @@ export function ShipperOfferCard({
       <div className="gpn-oitems">
         {POIS.find((p) => p.code === offer.offer.pickupPoi)?.name} →{" "}
         {POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name}
+        <ShipperGoods item={offer.offer.item} />
       </div>
       <div className="gpn-factions">
         <button

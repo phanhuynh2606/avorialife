@@ -469,7 +469,9 @@ export class ShipperService {
           if (offer.item) {
             const { code, name, quantity } = offer.item;
             if ((await countInventoryItem(tx, playerId, code)) < quantity)
-              throw new BadRequestException(`Chưa đủ ${quantity} ${name}`);
+              throw new BadRequestException(
+                `Túi đồ chưa có đủ ${quantity} × ${name}. Hãy chuẩn bị hàng rồi thử giao lại.`,
+              );
             await removeInventoryItem(tx, playerId, code, quantity);
           }
           const firstTrip = !profile.firstTripCompleted;
