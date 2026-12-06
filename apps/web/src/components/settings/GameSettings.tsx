@@ -1,17 +1,26 @@
 "use client";
 
 import type { Quality } from "@avoria/game-client";
+import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
 import { FPS_LIMITS } from "@avoria/game-client/bridge";
 import Link from "next/link";
-import { Fragment, useState } from "react";
-import { CHAT_SIZES, DRIVE_MODES, type PlayerSettings } from "../../lib/settings";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import {
+  CHAT_SIZES,
+  DEFAULT_SETTINGS,
+  DRIVE_MODES,
+  FONT_SCALES,
+  TOUCH_MODES,
+  type PlayerSettings,
+} from "../../lib/settings";
 import { LATEST_NEWS, WHATS_NEW } from "../../lib/whats-new";
 import { ChangePasswordForm } from "../ChangePasswordForm";
 import { Icon } from "../icons";
 import { NotificationSettings } from "../notifications/NotificationSettings";
 import { SupportPanel } from "../support/SupportPanel";
-import { AlertDialog, GamePanel, Segmented } from "../ui";
+import { AlertDialog, GamePanel, Segmented, Slider, Switch } from "../ui";
 import { AudioSettings } from "./AudioSettings";
+import styles from "./game-settings.module.css";
 import { TitlePicker } from "./TitlePicker";
 
 // Phím tắt thật đang có trong game (đổi phím ở đâu thì sửa danh sách này)
@@ -33,6 +42,9 @@ const QUALITIES = [
   "Trung",
   "Cao",
 ] as const satisfies readonly Quality[];
+
+type SettingsTabId = "play" | "controls" | "audio" | "keys" | "notify" | "account" | "news";
+
 interface GameSettingsProps {
   open: boolean;
   onClose: () => void;
@@ -63,11 +75,88 @@ export function GameSettings({
   onProfileChanged,
 }: GameSettingsProps) {
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [settingsTab, setSettingsTab] = useState("Chơi");
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>("play");
   const [supportOpen, setSupportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [inAppBrowser, setInAppBrowser] = useState(false);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    setInAppBrowser(/Zalo|FBAN|FBAV|Instagram|Line|TikTok/i.test(navigator.userAgent));
+  }, []);
 
   if (!open) return null;
+
+  const hasUnreadNews = prefs.seenNews !== LATEST_NEWS;
+  const tabs: { id: SettingsTabId; label: string; badge?: number }[] = [
+    { id: "play", label: "Đồ họa & Chơi" },
+    { id: "controls", label: "Điều khiển" },
+    { id: "audio", label: "Âm thanh" },
+    { id: "keys", label: "Phím tắt" },
+    { id: "notify", label: "Thông báo" },
+    { id: "account", label: "Tài khoản" },
+    { id: "news", label: "Có gì mới", badge: hasUnreadNews ? 1 : undefined },
+  ];
+
+  const canResetGroup = settingsTab === "play" || settingsTab === "controls" || settingsTab === "audio";
+  const resetCurrentGroup = () => {
+    if (settingsTab === "play") {
+      setPref({
+        quality: DEFAULT_SETTINGS.quality,
+        limitFps: DEFAULT_SETTINGS.limitFps,
+        batterySaver: DEFAULT_SETTINGS.batterySaver,
+        showFps: DEFAULT_SETTINGS.showFps,
+        camSpeed: DEFAULT_SETTINGS.camSpeed,
+        invertY: DEFAULT_SETTINGS.invertY,
+        petNames: DEFAULT_SETTINGS.petNames,
+        mapRotate: DEFAULT_SETTINGS.mapRotate,
+        reduceMotion: DEFAULT_SETTINGS.reduceMotion,
+        chatSize: DEFAULT_SETTINGS.chatSize,
+        fontScale: DEFAULT_SETTINGS.fontScale,
+        highContrast: DEFAULT_SETTINGS.highContrast,
+        confirmBigSpend: DEFAULT_SETTINGS.confirmBigSpend,
+      });
+    } else if (settingsTab === "controls") {
+      setPref({
+        touchControls: DEFAULT_SETTINGS.touchControls,
+        driveMode: DEFAULT_SETTINGS.driveMode,
+        steerSens: DEFAULT_SETTINGS.steerSens,
+        leftHand: DEFAULT_SETTINGS.leftHand,
+        btnSize: DEFAULT_SETTINGS.btnSize,
+        btnOpacity: DEFAULT_SETTINGS.btnOpacity,
+        btnHeight: DEFAULT_SETTINGS.btnHeight,
+        haptic: DEFAULT_SETTINGS.haptic,
+      });
+    } else if (settingsTab === "audio") {
+      const defaults = getDefaultAudioVolumes();
+      (Object.keys(defaults) as AudioBus[]).forEach((bus) => setAudioVolume(bus, defaults[bus]));
+      setPref({ gpsSound: DEFAULT_SETTINGS.gpsSound, chatSound: DEFAULT_SETTINGS.chatSound });
+    }
+  };
+
+  const footer = (
+    <div className={styles.footBar}>
+      <div className={styles.footLeft}>
+        <button type="button" className="gpn-btn sm alt" onClick={() => setSupportOpen(true)}>
+          Hỗ trợ
+        </button>
+        <a className="gpn-btn sm alt" href="/create" style={{ textDecoration: "none" }}>
+          Tủ đồ
+        </a>
+      </div>
+      <div className={styles.footRight}>
+        {canResetGroup && (
+          <button type="button" className={styles.resetBtn} onClick={resetCurrentGroup}>
+            Đặt lại nhóm này
+          </button>
+        )}
+        <button type="button" className="gpn-btn sm" onClick={onClose}>
+          Xong
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -76,208 +165,335 @@ export function GameSettings({
           title="Cài đặt"
           icon={<Icon.settings />}
           onClose={onClose}
-          size="sm"
+          size="lg"
+          tabs={tabs}
+          tab={settingsTab}
+          onTab={(id) => {
+            const next = id as SettingsTabId;
+            setSettingsTab(next);
+            if (next === "news") setPref({ seenNews: LATEST_NEWS });
+          }}
+          footer={footer}
         >
-          <div style={{ display: "grid", gap: 16 }}>
-            <Segmented
-              label="Mục cài đặt"
-              value={settingsTab}
-              options={[
-                "Chơi",
-                "Âm thanh",
-                "Phím tắt",
-                "Thông báo",
-                "Tài khoản",
-                "Có gì mới",
-              ]}
-              onChange={(t) => {
-                setSettingsTab(t);
-                if (t === "Có gì mới") setPref({ seenNews: LATEST_NEWS });
-              }}
-            />
-            <button
-              type="button"
-              className="gpn-btn alt"
-              onClick={() => setSupportOpen(true)}
-            >
-              Hỗ trợ
-            </button>
-            {settingsTab === "Chơi" && (
-              <>
-                <div className="gpn-section">
-                  <b className="gpn-label">Đồ họa</b>
-                  <Segmented
-                    label="Mức đồ họa"
-                    value={prefs.quality}
-                    options={QUALITIES}
-                    onChange={(q) => setPref({ quality: q })}
-                  />
-                  <div className="gpn-row-wrap">
-                    <label>
-                      Giới hạn FPS{" "}
-                      <select
-                        value={prefs.limitFps}
-                        onChange={(e) => {
-                          const limitFps = FPS_LIMITS.find(
-                            (fps) => String(fps) === e.target.value,
-                          );
-                          if (limitFps !== undefined) setPref({ limitFps });
-                        }}
-                      >
-                        {FPS_LIMITS.map((fps) => (
-                          <option key={fps} value={fps}>
-                            {fps === 0 ? "Theo màn hình" : `${fps} FPS`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <Link
-                    href="/huong-dan/do-hoa"
-                    target="_blank"
-                    prefetch={false}
-                    style={{ color: "#ffe1a0", fontSize: 13 }}
-                  >
-                    Game giật? Xem hướng dẫn
-                  </Link>
-                </div>
-                <div className="gpn-section">
-                  <b className="gpn-label">
-                    Camera · độ nhạy xoay {prefs.camSpeed.toFixed(1)}×
-                  </b>
-                  <input
-                    type="range"
+          {settingsTab === "play" && (
+            <div className={styles.list}>
+              <div className={styles.groupTitle}>Đồ họa & Hiệu năng</div>
+              <SettingRow
+                label="Chất lượng đồ họa"
+                desc="Không ảnh hưởng Xu, đơn hàng hay luật chơi."
+              >
+                <Segmented
+                  label="Mức đồ họa"
+                  value={prefs.quality}
+                  options={QUALITIES}
+                  onChange={(q) => setPref({ quality: q })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Giới hạn khung hình (FPS)"
+                desc="Theo màn hình hoặc khóa 30 FPS cho máy yếu, mát máy hơn."
+              >
+                <select
+                  aria-label="Giới hạn FPS"
+                  value={prefs.limitFps}
+                  onChange={(e) => {
+                    const limitFps = FPS_LIMITS.find((f) => String(f) === e.target.value);
+                    if (limitFps !== undefined) setPref({ limitFps, batterySaver: limitFps === 30 ? prefs.batterySaver : false });
+                  }}
+                >
+                  {FPS_LIMITS.map((f) => (
+                    <option key={f} value={f}>
+                      {f === 0 ? "Theo màn hình" : `${f} FPS`}
+                    </option>
+                  ))}
+                </select>
+              </SettingRow>
+              <SettingRow
+                label="Tiết kiệm pin"
+                desc="Tự khóa 30 FPS và giảm chuyển động để điện thoại đỡ nóng."
+              >
+                <Switch
+                  label="Tiết kiệm pin"
+                  checked={prefs.batterySaver}
+                  onChange={(on) =>
+                    setPref({
+                      batterySaver: on,
+                      limitFps: on ? 30 : 0,
+                      reduceMotion: on ? true : prefs.reduceMotion,
+                    })
+                  }
+                />
+              </SettingRow>
+              <SettingRow
+                label="Hiện FPS"
+                desc="Hiển thị bộ đếm khung hình nhỏ ở góc màn hình."
+              >
+                <Switch
+                  label="Hiện FPS"
+                  checked={prefs.showFps}
+                  onChange={(showFps) => setPref({ showFps })}
+                />
+              </SettingRow>
+
+              <div className={styles.groupTitle}>Camera & Hiển thị</div>
+              <SettingRow
+                label="Độ nhạy xoay camera"
+                desc="Tốc độ xoay khi kéo chuột hoặc vuốt màn hình."
+              >
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Độ nhạy xoay camera"
                     min={0.3}
                     max={2}
                     step={0.1}
                     value={prefs.camSpeed}
-                    aria-label="Độ nhạy xoay camera"
-                    onChange={(e) =>
-                      setPref({ camSpeed: Number(e.target.value) })
-                    }
+                    onChange={(camSpeed) => setPref({ camSpeed })}
                   />
-                  <label className="gpn-check-row">
-                    <input
-                      type="checkbox"
-                      checked={prefs.invertY}
-                      onChange={(e) => setPref({ invertY: e.target.checked })}
-                    />
-                    <span>Đảo trục dọc khi kéo chuột xoay camera</span>
-                  </label>
-                  <label className="gpn-check-row">
-                    <input
-                      type="checkbox"
-                      checked={prefs.petNames}
-                      onChange={(e) => setPref({ petNames: e.target.checked })}
-                    />
-                    <span>Hiện tên thú cưng trên đầu</span>
-                  </label>
-                  <label className="gpn-check-row">
-                    <input
-                      type="checkbox"
-                      checked={prefs.mapRotate}
-                      onChange={(e) => setPref({ mapRotate: e.target.checked })}
-                    />
-                    <span>Bản đồ nhỏ xoay theo hướng đi (tắt để giữ Bắc ở trên)</span>
-                  </label>
-                  <label className="gpn-check-row">
-                    <input
-                      type="checkbox"
-                      checked={prefs.reduceMotion}
-                      onChange={(e) => setPref({ reduceMotion: e.target.checked })}
-                    />
-                    <span>Giảm chuyển động giao diện</span>
-                  </label>
-                  <Segmented
-                    label="Cỡ chữ chat"
-                    value={CHAT_SIZES.find((c) => c.px === prefs.chatSize)?.label ?? CHAT_SIZES[0].label}
-                    options={CHAT_SIZES.map((c) => c.label)}
-                    onChange={(label) => {
-                      const c = CHAT_SIZES.find((s) => s.label === label);
-                      if (c) setPref({ chatSize: c.px });
-                    }}
-                  />
+                  <span className={`${styles.numBox} num`}>{prefs.camSpeed.toFixed(1)}×</span>
                 </div>
-                <div className="gpn-section">
-                  <b className="gpn-label">
-                    Điều khiển cảm ứng · độ nhạy lái{" "}
-                    {prefs.steerSens.toFixed(1)}×
-                  </b>
-                  <Segmented
-                    label="Kiểu lái"
-                    value={
-                      DRIVE_MODES.find((m) => m.id === prefs.driveMode)
-                        ?.label ?? DRIVE_MODES[0]!.label
-                    }
-                    options={DRIVE_MODES.map((m) => m.label)}
-                    onChange={(label) => {
-                      const m = DRIVE_MODES.find((d) => d.label === label);
-                      if (m) setPref({ driveMode: m.id });
-                    }}
-                  />
-                  <input
-                    type="range"
+              </SettingRow>
+              <SettingRow
+                label="Đảo trục dọc camera"
+                desc="Đảo chiều lên/xuống khi kéo xoay góc nhìn."
+              >
+                <Switch
+                  label="Đảo trục dọc camera"
+                  checked={prefs.invertY}
+                  onChange={(invertY) => setPref({ invertY })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Bản đồ nhỏ xoay theo hướng đi"
+                desc="Tắt để giữ cố định hướng Bắc ở phía trên."
+              >
+                <Switch
+                  label="Bản đồ nhỏ xoay theo hướng đi"
+                  checked={prefs.mapRotate}
+                  onChange={(mapRotate) => setPref({ mapRotate })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Hiện tên thú cưng"
+                desc="Hiển thị nhãn tên trên đầu thú cưng của mình và người khác."
+              >
+                <Switch
+                  label="Hiện tên thú cưng"
+                  checked={prefs.petNames}
+                  onChange={(petNames) => setPref({ petNames })}
+                />
+              </SettingRow>
+
+              <div className={styles.groupTitle}>Trợ năng & An toàn</div>
+              <SettingRow
+                label="Cỡ chữ giao diện"
+                desc="Phóng to chữ dễ đọc hơn trên màn hình nhỏ."
+              >
+                <Segmented
+                  label="Cỡ chữ giao diện"
+                  value={FONT_SCALES.find((f) => f.value === prefs.fontScale)?.label ?? "100%"}
+                  options={FONT_SCALES.map((f) => f.label)}
+                  onChange={(label) => {
+                    const hit = FONT_SCALES.find((f) => f.label === label);
+                    if (hit) setPref({ fontScale: hit.value });
+                  }}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Cỡ chữ khung chat"
+                desc="Điều chỉnh riêng cỡ chữ trong khung trò chuyện."
+              >
+                <Segmented
+                  label="Cỡ chữ chat"
+                  value={CHAT_SIZES.find((c) => c.px === prefs.chatSize)?.label ?? CHAT_SIZES[0].label}
+                  options={CHAT_SIZES.map((c) => c.label)}
+                  onChange={(label) => {
+                    const c = CHAT_SIZES.find((s) => s.label === label);
+                    if (c) setPref({ chatSize: c.px });
+                  }}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Giảm chuyển động giao diện"
+                desc="Tắt hiệu ứng trượt, nảy cho người dễ chóng mặt."
+              >
+                <Switch
+                  label="Giảm chuyển động giao diện"
+                  checked={prefs.reduceMotion}
+                  onChange={(reduceMotion) => setPref({ reduceMotion })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Tương phản cao"
+                desc="Tăng độ nét viền khung và độ rõ chữ trên nền tối."
+              >
+                <Switch
+                  label="Tương phản cao"
+                  checked={prefs.highContrast}
+                  onChange={(highContrast) => setPref({ highContrast })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Xác nhận trước khi tiêu lớn"
+                desc="Hỏi xác nhận lại trước khi mua đồ/xe tốn nhiều Xu hoặc Gem."
+              >
+                <Switch
+                  label="Xác nhận trước khi tiêu lớn"
+                  checked={prefs.confirmBigSpend}
+                  onChange={(confirmBigSpend) => setPref({ confirmBigSpend })}
+                />
+              </SettingRow>
+
+              <div className={styles.meta}>
+                <span className="num">{renderer} · {fps} FPS</span>
+                {" · "}
+                <Link href="/huong-dan/do-hoa" target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>
+                  Game giật? Xem hướng dẫn
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {settingsTab === "controls" && (
+            <div className={styles.list}>
+              <div className={styles.groupTitle}>Cụm lái cảm ứng ngoài phố</div>
+              <SettingRow
+                label="Hiển thị điều khiển cảm ứng"
+                desc="Tự động hiện trên máy chạm; có thể bật/tắt thủ công cho tablet gắn phím."
+              >
+                <Segmented
+                  label="Hiển thị điều khiển cảm ứng"
+                  value={TOUCH_MODES.find((t) => t.id === prefs.touchControls)?.label ?? "Tự động"}
+                  options={TOUCH_MODES.map((t) => t.label)}
+                  onChange={(label) => {
+                    const hit = TOUCH_MODES.find((t) => t.label === label);
+                    if (hit) setPref({ touchControls: hit.id });
+                  }}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Kiểu lái cảm ứng"
+                desc="Chế độ Joystick vẫn giữ riêng nút Phanh bên tay còn lại để phanh gấp."
+              >
+                <Segmented
+                  label="Kiểu lái"
+                  value={DRIVE_MODES.find((m) => m.id === prefs.driveMode)?.label ?? DRIVE_MODES[0]!.label}
+                  options={DRIVE_MODES.map((m) => m.label)}
+                  onChange={(label) => {
+                    const m = DRIVE_MODES.find((d) => d.label === label);
+                    if (m) setPref({ driveMode: m.id });
+                  }}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Độ nhạy tay lái"
+                desc="Tăng để rẽ gắt hơn hoặc giảm để giữ lái êm."
+              >
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Độ nhạy lái cảm ứng"
                     min={0.5}
                     max={1.5}
                     step={0.1}
                     value={prefs.steerSens}
-                    aria-label="Độ nhạy lái cảm ứng"
-                    onChange={(e) =>
-                      setPref({ steerSens: Number(e.target.value) })
-                    }
+                    onChange={(steerSens) => setPref({ steerSens })}
                   />
-                  <label className="gpn-check-row">
-                    <input
-                      type="checkbox"
-                      checked={prefs.leftHand}
-                      onChange={(e) => setPref({ leftHand: e.target.checked })}
-                    />
-                    <span>Lái tay trái (đổi bên vô lăng và ga/phanh)</span>
-                  </label>
+                  <span className={`${styles.numBox} num`}>{prefs.steerSens.toFixed(1)}×</span>
                 </div>
-                <div
-                  className="num"
-                  style={{
-                    fontSize: 12,
-                    opacity: 0.72,
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {renderer} · {fps} FPS
+              </SettingRow>
+              <SettingRow
+                label="Lái tay trái"
+                desc="Đổi vị trí cụm đánh lái và cụm ga/phanh giữa hai bên."
+              >
+                <Switch
+                  label="Lái tay trái"
+                  checked={prefs.leftHand}
+                  onChange={(leftHand) => setPref({ leftHand })}
+                />
+              </SettingRow>
+
+              <div className={styles.groupTitle}>Tùy biến nút bấm</div>
+              <SettingRow
+                label="Cỡ nút lái"
+                desc="Thu nhỏ hoặc phóng to nút bấm/vô lăng/joystick."
+              >
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Cỡ nút lái"
+                    min={0.8}
+                    max={1.25}
+                    step={0.05}
+                    value={prefs.btnSize}
+                    onChange={(btnSize) => setPref({ btnSize })}
+                  />
+                  <span className={`${styles.numBox} num`}>{Math.round(prefs.btnSize * 100)}%</span>
                 </div>
-                <a
-                  className="gpn-btn"
-                  href="/create"
-                  style={{ textDecoration: "none" }}
-                >
-                  Tủ đồ
-                </a>
-                <button
-                  className="gpn-btn danger"
-                  onClick={() => setConfirmLogout(true)}
-                >
-                  Đăng xuất
-                </button>
-              </>
-            )}
-            {settingsTab === "Âm thanh" && <AudioSettings />}
-            {settingsTab === "Phím tắt" && (
-              <dl className="set-keys">
-                {KEYBINDS.map(([k, v]) => (
-                  <Fragment key={k}>
-                    <dt>
-                      <kbd>{k}</kbd>
-                    </dt>
-                    <dd>{v}</dd>
-                  </Fragment>
-                ))}
-              </dl>
-            )}
-            {settingsTab === "Thông báo" && (
-              <NotificationSettings tutorialFinished={tutorialFinished} />
-            )}
-            {settingsTab === "Có gì mới" && <WhatsNew />}
-            {settingsTab === "Tài khoản" && (
+              </SettingRow>
+              <SettingRow
+                label="Độ rõ nút lái"
+                desc="Giảm độ rõ để nhìn đường phố thoáng hơn."
+              >
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Độ rõ nút lái"
+                    min={0.5}
+                    max={1}
+                    step={0.05}
+                    value={prefs.btnOpacity}
+                    onChange={(btnOpacity) => setPref({ btnOpacity })}
+                  />
+                  <span className={`${styles.numBox} num`}>{Math.round(prefs.btnOpacity * 100)}%</span>
+                </div>
+              </SettingRow>
+              <SettingRow
+                label="Nâng độ cao cụm nút"
+                desc="Đẩy cụm lái cao hơn mép dưới (hữu ích cho tablet hoặc máy đeo ốp dày)."
+              >
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Nâng độ cao cụm nút"
+                    min={0}
+                    max={48}
+                    step={4}
+                    value={prefs.btnHeight}
+                    onChange={(btnHeight) => setPref({ btnHeight })}
+                  />
+                  <span className={`${styles.numBox} num`}>+{prefs.btnHeight}px</span>
+                </div>
+              </SettingRow>
+              <SettingRow
+                label="Rung nhẹ khi bấm"
+                desc="Phản hồi rung xúc giác trên điện thoại có hỗ trợ."
+              >
+                <Switch
+                  label="Rung nhẹ khi bấm"
+                  checked={prefs.haptic}
+                  onChange={(haptic) => setPref({ haptic })}
+                />
+              </SettingRow>
+            </div>
+          )}
+
+          {settingsTab === "audio" && <AudioSettings prefs={prefs} setPref={setPref} />}
+
+          {settingsTab === "keys" && (
+            <dl className="set-keys">
+              {KEYBINDS.map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt>
+                    <kbd>{k}</kbd>
+                  </dt>
+                  <dd>{v}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          )}
+
+          {settingsTab === "notify" && <NotificationSettings tutorialFinished={tutorialFinished} />}
+
+          {settingsTab === "news" && <WhatsNew />}
+
+          {settingsTab === "account" && (
+            <div className="gpn-qlist">
               <div className="gpn-section" style={{ overflowWrap: "anywhere" }}>
                 <b className="gpn-label">Người chơi</b>
                 <div style={{ color: "#fff4dc", fontSize: 16 }}>{player.displayName}</div>
@@ -285,11 +501,15 @@ export function GameSettings({
                 <div>Cấp {player.level}</div>
                 <div>Bằng lái · {player.drivingLicenses?.join(", ") || "Chưa có"}</div>
                 <div className="gpn-row-wrap">
-                  <span>ID: <b style={{ color: "#ffd45a" }}>@{player.username}</b></span>
+                  <span>
+                    ID: <b style={{ color: "#ffd45a" }}>@{player.username}</b>
+                  </span>
                   <button
                     type="button"
                     className="gpn-btn sm alt"
-                    onClick={() => void navigator.clipboard?.writeText(player.username).then(() => setCopied(true), () => undefined)}
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(player.username).then(() => setCopied(true), () => undefined)
+                    }
                   >
                     {copied ? "Đã chép" : "Chép ID"}
                   </button>
@@ -297,22 +517,63 @@ export function GameSettings({
                 <small className="gpn-hint">Gửi ID này cho bạn bè để họ tìm và kết bạn trong bảng Bạn bè.</small>
                 <small className="gpn-hint">Có giftcode? Mở bảng Quà → tab Giftcode.</small>
                 <div className="gpn-row-wrap" style={{ fontSize: 13 }}>
-                  {([["/dieu-khoan", "Điều khoản"], ["/chinh-sach-bao-mat", "Bảo mật"], ["/luat-board-game", "Luật trò chơi"], ["/faq", "Hỏi đáp"]] as const).map(([href, label]) => (
-                    <Link key={href} href={href} target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>{label}</Link>
+                  {(
+                    [
+                      ["/dieu-khoan", "Điều khoản"],
+                      ["/chinh-sach-bao-mat", "Bảo mật"],
+                      ["/luat-board-game", "Luật trò chơi"],
+                      ["/faq", "Hỏi đáp"],
+                    ] as const
+                  ).map(([href, label]) => (
+                    <Link key={href} href={href} target="_blank" prefetch={false} style={{ color: "#ffe1a0" }}>
+                      {label}
+                    </Link>
                   ))}
                 </div>
               </div>
-            )}
-            {settingsTab === "Tài khoản" && <TitlePicker onChanged={onProfileChanged} />}
-            {settingsTab === "Tài khoản" && onPasswordChanged && (
-              <ChangePasswordForm
-                onPasswordChanged={onPasswordChanged}
-                className="gpn-section"
-                buttonClassName="gpn-btn"
-                errorClassName="gpn-err"
-              />
-            )}
-          </div>
+
+              <div className={`${styles.pwaBox} ${inAppBrowser ? styles.pwaWarn : ""}`}>
+                <b className="gpn-label">
+                  {inAppBrowser ? "Đang mở trong trình duyệt Zalo / Facebook" : "Cài ra Màn hình chính (PWA)"}
+                </b>
+                <small className="gpn-hint">
+                  {inAppBrowser
+                    ? "Trình duyệt trong ứng dụng thường bị giật và không lưu toàn màn hình. Sao chép đường dẫn rồi mở bằng Safari hoặc Chrome để chơi mượt hơn."
+                    : "Trên iPhone (Safari): bấm Chia sẻ → Thêm vào MH chính. Trên Android (Chrome): bấm Menu ⋮ → Cài đặt ứng dụng."}
+                </small>
+                <div className="gpn-row-wrap">
+                  <button
+                    type="button"
+                    className="gpn-btn sm alt"
+                    onClick={() =>
+                      void navigator.clipboard
+                        ?.writeText(window.location.href)
+                        .then(() => setCopiedLink(true), () => undefined)
+                    }
+                  >
+                    {copiedLink ? "Đã chép đường dẫn" : "Sao chép link game"}
+                  </button>
+                  <button
+                    type="button"
+                    className="gpn-btn sm danger"
+                    onClick={() => setConfirmLogout(true)}
+                  >
+                    Đăng xuất
+                  </button>
+                </div>
+              </div>
+
+              <TitlePicker onChanged={onProfileChanged} />
+              {onPasswordChanged && (
+                <ChangePasswordForm
+                  onPasswordChanged={onPasswordChanged}
+                  className="gpn-section"
+                  buttonClassName="gpn-btn"
+                  errorClassName="gpn-err"
+                />
+              )}
+            </div>
+          )}
         </GamePanel>
       ) : (
         <SupportPanel onClose={() => setSupportOpen(false)} />
@@ -333,6 +594,18 @@ export function GameSettings({
         />
       )}
     </>
+  );
+}
+
+function SettingRow({ label, desc, children }: { label: string; desc?: string; children: ReactNode }) {
+  return (
+    <div className={styles.row}>
+      <div className={styles.info}>
+        <span className={styles.label}>{label}</span>
+        {desc && <span className={styles.desc}>{desc}</span>}
+      </div>
+      <div className={styles.ctl}>{children}</div>
+    </div>
   );
 }
 

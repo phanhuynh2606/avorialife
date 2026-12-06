@@ -708,7 +708,50 @@ export function GuildPanel({
             {board?.standings.length === 0 && (
               <p className="gpn-empty">Chưa có điểm Phú Nông.</p>
             )}
-            {board?.standings.map((row) => (
+            {board && board.standings.length >= 2 && (
+              <div className="gpn-podium" aria-label="Top 3 Hợp tác xã">
+                {[1, 0, 2].map((idx) => {
+                  const row = board.standings[idx];
+                  if (!row) return <div key={idx} className="gpn-podium-empty" aria-hidden />;
+                  const canClaim =
+                    manager &&
+                    row.guild.id === guild?.id &&
+                    row.rank <= 3 &&
+                    !row.claimed &&
+                    board.periodKey < board.currentKey;
+                  return (
+                    <article key={row.guild.id} className={`gpn-podium-card r${row.rank}`}>
+                      <span className="gpn-podium-rank num">#{row.rank}</span>
+                      <Badge badge={row.guild.badge} />
+                      <strong className="gpn-podium-name">
+                        [{row.guild.tag}] {row.guild.name}
+                      </strong>
+                      <small className="num">{fmt(row.points)} điểm</small>
+                      {row.claimed && <span className="gpn-qbadge claimed">Đã nhận</span>}
+                      {canClaim && (
+                        <button
+                          className="gpn-btn sm"
+                          disabled={busy}
+                          onClick={() =>
+                            mutate({
+                              kind: GUILD_ACTION.CLAIM,
+                              period,
+                              periodKey: board.periodKey,
+                            })
+                          }
+                        >
+                          Nhận thưởng
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+            {(board && board.standings.length >= 2
+              ? board.standings.slice(3)
+              : board?.standings ?? []
+            ).map((row) => (
               <div className="gpn-fcard" key={row.guild.id}>
                 <Badge badge={row.guild.badge} />
                 <div className="gpn-finfo">
@@ -722,6 +765,7 @@ export function GuildPanel({
                   row.guild.id === guild?.id &&
                   row.rank <= 3 &&
                   !row.claimed &&
+                  board &&
                   board.periodKey < board.currentKey && (
                     <button
                       className="gpn-btn sm"

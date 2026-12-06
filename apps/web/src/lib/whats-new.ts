@@ -4,6 +4,9 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Bảng Nhiệm vụ có thêm dải tiến độ ngày và ô phần thưởng nổi bật; Túi đồ có thanh sức chứa trực quan và BXH HTX có bục Top 3.",
+      "Bảng Cài đặt nay chia hai cột rõ ràng kèm nút đặt lại từng nhóm, thêm Tiết kiệm pin, Hiện FPS và tùy chỉnh cỡ/độ rõ/độ cao nút lái điện thoại.",
+      "Chế độ lái Joystick trên điện thoại có thêm nút Phanh riêng; khung bảng tính năng có biển gỗ nổi, tab 3D và bàn phím nhập số lượng kèm nút MAX.",
       "Trên điện thoại, đồng hồ và thanh tài nguyên có chỗ riêng. Bản đồ nhỏ nằm sát góc trên, các nút lái không che lối vào Chợ trời.",
       "Điện thoại gọn còn 7 app, mở ngay trong máy. Dùng Crab để nhận đơn giao hàng và mở Ví để xem số dư, lịch sử Xu, Ngọc và Phiếu.",
       "Khi hết hạt giống, Gieo hết báo đúng số ô còn trống và tên hạt đã hết.",

@@ -1,7 +1,7 @@
 "use client";
 
 // Thành phần Liquid Glass theo bộ Figma iOS 27; kiểu nằm ở globals.css (.lg-*), ở đây chỉ hành vi và trợ năng.
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { GiPadlock } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { playSound } from "@avoria/game-client/audio";
@@ -231,6 +231,7 @@ export function GamePanel({
         </header>
         <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
           ✕
+          <kbd className="gpn-keycap" aria-hidden>Esc</kbd>
         </button>
         {content}
       </section>
@@ -365,6 +366,7 @@ export function DetailBar({
   onAction: () => void;
   extraAction?: { label: string; disabled?: boolean; onClick: () => void };
 }) {
+  const [padOpen, setPadOpen] = useState(false);
   const clamp = (n: number) => {
     const clean = Math.max(1, Math.floor(Number.isFinite(n) ? n : 1));
     return maxQty ? Math.min(maxQty, clean) : clean;
@@ -380,27 +382,48 @@ export function DetailBar({
       </div>
       <div className="gpn-detail-act">
         {qty !== undefined && onQty && (
-          <div className="gpn-qty" aria-label="Số lượng">
-            <button type="button" onClick={() => onQty(clamp(qty - 1))} disabled={qty <= 1} aria-label="Giảm">
-              −
-            </button>
-            <input
-              type="number"
-              className="num"
-              min={1}
-              max={maxQty ?? undefined}
-              value={qty}
-              onChange={(e) => onQty(clamp(Number(e.target.value)))}
-              aria-label="Nhập số lượng"
-            />
-            <button
-              type="button"
-              onClick={() => onQty(clamp(qty + 1))}
-              disabled={maxQty !== null && maxQty !== undefined && qty >= maxQty}
-              aria-label="Tăng"
-            >
-              +
-            </button>
+          <div className="gpn-qty-wrap">
+            <div className="gpn-qty" aria-label="Số lượng">
+              <button type="button" onClick={() => onQty(clamp(qty - 1))} disabled={qty <= 1} aria-label="Giảm">
+                −
+              </button>
+              <button
+                type="button"
+                className="gpn-qty-val num"
+                onClick={() => setPadOpen((o) => !o)}
+                aria-label={`Nhập số lượng (hiện tại ${qty})`}
+                aria-expanded={padOpen}
+              >
+                {qty}
+              </button>
+              <button
+                type="button"
+                onClick={() => onQty(clamp(qty + 1))}
+                disabled={maxQty !== null && maxQty !== undefined && qty >= maxQty}
+                aria-label="Tăng"
+              >
+                +
+              </button>
+            </div>
+            {maxQty !== null && maxQty !== undefined && maxQty > 1 && (
+              <button
+                type="button"
+                className="gpn-qty-max"
+                disabled={qty >= maxQty}
+                onClick={() => onQty(maxQty)}
+                aria-label={`Chọn tối đa ${maxQty}`}
+              >
+                MAX
+              </button>
+            )}
+            {padOpen && (
+              <NumpadPopover
+                value={qty}
+                max={maxQty ?? undefined}
+                onChange={(next) => onQty(clamp(next))}
+                onClose={() => setPadOpen(false)}
+              />
+            )}
           </div>
         )}
         {total && <span className="gpn-detail-total num">{total}</span>}
@@ -411,6 +434,81 @@ export function DetailBar({
         )}
         <button type="button" className="gpn-btn" disabled={actionDisabled} onClick={onAction}>
           {actionLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Bàn phím số inline (Popover) tránh bàn phím ảo mobile đẩy vỡ layout khi nhập số lượng mua/bán. */
+export function NumpadPopover({
+  value,
+  max,
+  onChange,
+  onClose,
+}: {
+  value: number;
+  max?: number;
+  onChange: (next: number) => void;
+  onClose: () => void;
+}) {
+  const [buf, setBuf] = useState(String(value));
+  const [fresh, setFresh] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [onClose]);
+
+  const apply = (raw: string) => {
+    const clean = raw.replace(/\D/g, "").slice(0, 5);
+    setBuf(clean);
+    const num = Number(clean);
+    if (Number.isFinite(num) && num >= 1) onChange(max ? Math.min(max, num) : num);
+  };
+
+  const push = (d: string) => {
+    const next = fresh ? d : `${buf}${d}`;
+    setFresh(false);
+    apply(next);
+  };
+
+  const back = () => {
+    setFresh(false);
+    apply(buf.slice(0, -1));
+  };
+
+  return (
+    <div ref={rootRef} className="gpn-numpad" role="dialog" aria-label="Bàn phím nhập số lượng">
+      <div className="gpn-numpad-head">
+        <span className="num">{buf || "0"}</span>
+        {max ? <small className="num">Tối đa {max}</small> : null}
+      </div>
+      <div className="gpn-numpad-grid">
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+          <button key={d} type="button" onClick={() => push(d)}>
+            {d}
+          </button>
+        ))}
+        <button type="button" className="alt" onClick={back} aria-label="Xóa một số">
+          ⌫
+        </button>
+        <button type="button" onClick={() => push("0")}>
+          0
+        </button>
+        <button
+          type="button"
+          className="ok"
+          onClick={() => {
+            if (!buf || Number(buf) < 1) onChange(1);
+            onClose();
+          }}
+        >
+          Xong
         </button>
       </div>
     </div>

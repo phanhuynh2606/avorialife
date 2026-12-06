@@ -274,6 +274,12 @@ export function Hud({
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--ui-scale", String(prefs.fontScale));
+    if (prefs.highContrast) root.setAttribute("data-hc", "true");
+    else root.removeAttribute("data-hc");
+  }, [prefs.fontScale, prefs.highContrast]);
+  useEffect(() => {
     if (!tipOn) return;
     const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 9000);
     return () => clearInterval(id);
@@ -298,7 +304,22 @@ export function Hud({
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       {outdoorPosition && !settings && (
-        <MobileDriveControls bridge={bridge} mode={prefs.driveMode} leftHand={prefs.leftHand} sens={prefs.steerSens} />
+        <MobileDriveControls
+          bridge={bridge}
+          mode={prefs.driveMode}
+          leftHand={prefs.leftHand}
+          sens={prefs.steerSens}
+          touchMode={prefs.touchControls}
+          btnSize={prefs.btnSize}
+          btnOpacity={prefs.btnOpacity}
+          btnHeight={prefs.btnHeight}
+          haptic={prefs.haptic}
+        />
+      )}
+      {prefs.showFps && (
+        <div className="hd2-fps num" aria-live="off">
+          {fps} FPS
+        </div>
       )}
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
       <section

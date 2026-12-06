@@ -2,7 +2,7 @@
 
 import { FOOD_CONFIG, LETTERS } from "@avoria/game-config";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GiCardboardBox, GiMeal, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
+import { GiCardboardBox, GiMeal, GiPadlock, GiPlantSeed, GiSparkles, GiWheat } from "./icons";
 import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
@@ -248,6 +248,11 @@ export function InventoryPanel({
       </GamePanel>
     );
 
+  const activeStorage = tab === "chest" ? inv?.chest : inv?.bag;
+  const usedSlots = activeStorage?.items.length ?? 0;
+  const capSlots = activeStorage?.capacity ?? 0;
+  const capPct = capSlots > 0 ? Math.min(100, (usedSlots / capSlots) * 100) : 0;
+
   return (
     <GamePanel
       title="Túi đồ"
@@ -257,7 +262,11 @@ export function InventoryPanel({
         inv
           ? [
               { id: "bag", label: `Túi ${inv.bag.items.length}/${inv.bag.capacity}` },
-              { id: "chest", label: chestCap ? `Nhà kho ${inv.chest!.items.length}/${chestCap}` : "Nhà kho 🔒" },
+              {
+                id: "chest",
+                label: chestCap ? `Nhà kho ${inv.chest!.items.length}/${chestCap}` : "Nhà kho",
+                icon: !chestCap ? <GiPadlock /> : undefined,
+              },
             ]
           : undefined
       }
@@ -268,6 +277,19 @@ export function InventoryPanel({
       {error && (
         <div className="gpn-alert" role="alert">
           {error}
+        </div>
+      )}
+      {inv && capSlots > 0 && (
+        <div className={`gpn-cap${capPct >= 100 ? " full" : capPct >= 85 ? " warn" : ""}`}>
+          <div className="gpn-cap-head">
+            <span>{tab === "chest" ? "Sức chứa Nhà kho" : "Sức chứa Túi đồ"}</span>
+            <b className="num">
+              {usedSlots}/{capSlots} ô
+            </b>
+          </div>
+          <div className="gpn-cap-track">
+            <i style={{ width: `${capPct}%` }} />
+          </div>
         </div>
       )}
       {!inv && !error && <div className="gpn-empty">Đang mở túi…</div>}

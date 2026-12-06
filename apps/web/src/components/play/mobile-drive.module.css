@@ -1,10 +1,13 @@
 /* Cụm lái cảm ứng: lái bên trái, ga-phanh bên phải (đảo khi thuận tay trái).
    Nằm trên khung chat (--chat-h, như BatchBar) và chừa cột nút tính năng mép phải để không đè HUD. */
 .root {
+  --mdc-scale: 1;
+  --mdc-opacity: 0.9;
+  --mdc-lift: 0px;
   position: fixed;
   left: calc(var(--safe-left, 0px) + 12px);
   right: calc(var(--safe-right, 0px) + 88px);
-  bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 76px) + 10px);
+  bottom: calc(var(--safe-bottom, 0px) + var(--chat-h, 76px) + 10px + var(--mdc-lift));
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -23,14 +26,20 @@
   display: flex;
   gap: 12px;
   align-items: flex-end;
+  opacity: var(--mdc-opacity);
 }
 .turns {
   display: flex;
   gap: 12px;
 }
 .btn {
-  width: 64px;
-  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(64px * var(--mdc-scale));
+  height: calc(64px * var(--mdc-scale));
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 14px;
   border: 3px solid #7a4a22;
   background: linear-gradient(#fff4da, #ecd3a2);
@@ -38,14 +47,13 @@
   font: 800 18px/1 system-ui, sans-serif;
   box-shadow: 0 3px 0 #5b3416, 0 6px 14px rgb(0 0 0 / 0.25);
   touch-action: none;
-  opacity: 0.88;
 }
 .btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #5b3416;
 }
 .gas {
-  height: 92px;
+  height: calc(92px * var(--mdc-scale));
   background: linear-gradient(#e7f7d6, #b8dd8f);
 }
 .brake {
@@ -53,8 +61,8 @@
   font-size: 15px;
 }
 .wheel {
-  width: 128px;
-  height: 128px;
+  width: clamp(86px, calc(128px * var(--mdc-scale)), 156px);
+  height: clamp(86px, calc(128px * var(--mdc-scale)), 156px);
   border-radius: 50%;
   border: 14px solid #7a4a22;
   background:
@@ -62,11 +70,10 @@
     radial-gradient(circle, #ecd3a2 22%, rgb(255 244 218 / 0.35) 23%);
   box-shadow: 0 6px 14px rgb(0 0 0 / 0.25);
   touch-action: none;
-  opacity: 0.9;
 }
 .stick {
-  width: 124px;
-  height: 124px;
+  width: clamp(86px, calc(124px * var(--mdc-scale)), 152px);
+  height: clamp(86px, calc(124px * var(--mdc-scale)), 152px);
   border-radius: 50%;
   border: 3px solid #7a4a22;
   background: rgb(255 244 218 / 0.45);
@@ -84,8 +91,8 @@
   pointer-events: none;
 }
 .horn {
-  width: 52px;
-  height: 52px;
+  width: calc(52px * var(--mdc-scale));
+  height: calc(52px * var(--mdc-scale));
   font-size: 22px;
 }
 
@@ -98,24 +105,23 @@
   /* Còi nằm trên hai bàn đạp để cụm lái luôn vừa phần chừa bên cạnh cột nút. */
   .pedals {
     display: grid;
-    grid-template-columns: repeat(2, 44px);
+    grid-template-columns: repeat(2, calc(44px * var(--mdc-scale)));
     justify-items: end;
     gap: 4px;
   }
-  .pedals:not(:has(.gas)) { grid-template-columns: 44px; }
+  .pedals:not(:has(.gas)) { grid-template-columns: calc(44px * var(--mdc-scale)); }
   .horn { grid-column: 1 / -1; }
   .left .pedals { justify-items: start; }
   .turns { gap: 4px; }
-  .btn { width: 44px; height: 44px; font-size: 14px; }
-  .gas { height: 56px; }
+  .btn { width: calc(44px * var(--mdc-scale)); height: calc(44px * var(--mdc-scale)); font-size: 14px; }
+  .gas { height: calc(56px * var(--mdc-scale)); }
   .brake { padding: 0; font-size: 12px; }
-  .wheel { width: 92px; height: 92px; }
-  .wheel { border-width: 10px; }
+  .wheel { width: clamp(78px, calc(92px * var(--mdc-scale)), 118px); height: clamp(78px, calc(92px * var(--mdc-scale)), 118px); border-width: 10px; }
 }
 
 @media (width <= 700px) and (orientation: landscape) {
   .root {
     left: calc(var(--safe-left) + var(--hud-chat-lane) + 8px);
-    bottom: var(--safe-bottom);
+    bottom: calc(var(--safe-bottom) + var(--mdc-lift));
   }
 }

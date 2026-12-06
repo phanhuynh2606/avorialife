@@ -14,10 +14,34 @@ export interface PlayerSettings {
   seenNews: string;
   /** Điều khiển cảm ứng ngoài phố: nút bấm / vô lăng / joystick. */
   driveMode: DriveMode;
+  /** Hiển thị cụm lái cảm ứng: tự động theo màn hình chạm / luôn bật / tắt. */
+  touchControls: TouchControlMode;
   /** Người thuận tay trái: đổi bên cụm lái và cụm ga-phanh. */
   leftHand: boolean;
   /** Độ nhạy tay lái cảm ứng (0,5–1,5). */
   steerSens: number;
+  /** Tỉ lệ cỡ nút lái cảm ứng (0,8–1,25). */
+  btnSize: number;
+  /** Độ rõ nút lái cảm ứng (0,5–1). */
+  btnOpacity: number;
+  /** Nâng độ cao cụm lái cảm ứng (0–48px, hữu ích cho tablet hoặc máy đeo ốp dày). */
+  btnHeight: number;
+  /** Rung nhẹ khi bấm nút lái cảm ứng (nếu máy hỗ trợ). */
+  haptic: boolean;
+  /** Hiện bộ đếm FPS nhỏ ở góc màn hình. */
+  showFps: boolean;
+  /** Tiết kiệm pin: ưu tiên 30 FPS và giảm hiệu ứng giao diện nặng. */
+  batterySaver: boolean;
+  /** Hỏi xác nhận trước khi tiêu số Xu/Gem lớn. */
+  confirmBigSpend: boolean;
+  /** Cỡ chữ toàn giao diện (1 / 1.15 / 1.3). */
+  fontScale: FontScale;
+  /** Chế độ tương phản cao cho chữ và viền khung. */
+  highContrast: boolean;
+  /** Âm báo "ting" nhắc rẽ dẫn đường. */
+  gpsSound: boolean;
+  /** Âm thanh thông báo tin nhắn chat khu vực. */
+  chatSound: boolean;
   /** Hiện nhãn tên trên đầu thú cưng (của mình và người khác). */
   petNames: boolean;
   /** Bản đồ nhỏ xoay theo hướng đi khi xem Quanh tôi. */
@@ -27,6 +51,20 @@ export interface PlayerSettings {
   /** Cỡ chữ khung chat (px). */
   chatSize: ChatSize;
 }
+
+export const TOUCH_MODES = [
+  { id: "auto", label: "Tự động" },
+  { id: "on", label: "Bật" },
+  { id: "off", label: "Tắt" },
+] as const;
+export type TouchControlMode = (typeof TOUCH_MODES)[number]["id"];
+
+export const FONT_SCALES = [
+  { value: 1, label: "100%" },
+  { value: 1.15, label: "115%" },
+  { value: 1.3, label: "130%" },
+] as const;
+export type FontScale = (typeof FONT_SCALES)[number]["value"];
 
 export const CHAT_SIZES = [
   { px: 12, label: "Nhỏ" },
@@ -44,8 +82,30 @@ export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
 
 const KEY = "avoria.settings";
 export const DEFAULT_SETTINGS: PlayerSettings = {
-  quality: "Trung", limitFps: 0, camSpeed: 1, invertY: false, seenNews: "",
-  driveMode: "buttons", leftHand: false, steerSens: 1, petNames: true, mapRotate: true, reduceMotion: false, chatSize: 12,
+  quality: "Trung",
+  limitFps: 0,
+  camSpeed: 1,
+  invertY: false,
+  seenNews: "",
+  driveMode: "buttons",
+  touchControls: "auto",
+  leftHand: false,
+  steerSens: 1,
+  btnSize: 1,
+  btnOpacity: 0.9,
+  btnHeight: 0,
+  haptic: true,
+  showFps: false,
+  batterySaver: false,
+  confirmBigSpend: true,
+  fontScale: 1,
+  highContrast: false,
+  gpsSound: true,
+  chatSound: true,
+  petNames: true,
+  mapRotate: true,
+  reduceMotion: false,
+  chatSize: 12,
 };
 
 export function loadSettings(): PlayerSettings {

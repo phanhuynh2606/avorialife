@@ -209,6 +209,49 @@ export function QuestPanel({ onClose, onChanged, onToast, onPinned, mockData }: 
           <div className="gpn-empty">Chưa có nhiệm vụ hôm nay.</div>
         ) : (
           <div className="gpn-qlist">
+            {/* Dải tiến độ tổng quan nhiệm vụ trong ngày (Milestone Track) */}
+            <section className="gpn-mtrack" aria-label="Tiến độ nhiệm vụ hôm nay">
+              <span className="gpn-mtrack-pill num">
+                {daily.daily.quests.filter((q) => q.done).length}/{daily.daily.quests.length}
+              </span>
+              <div className="gpn-mtrack-nodes">
+                {daily.daily.quests.map((q, idx) => (
+                  <React.Fragment key={q.code}>
+                    {idx > 0 && <span className={`gpn-mtrack-line${q.done ? " on" : ""}`} aria-hidden />}
+                    <span
+                      className={`gpn-mtrack-node${q.done ? " done" : q.progress > 0 ? " cur" : ""}`}
+                      title={`${q.name} (${q.progress}/${q.target})`}
+                    >
+                      <GiTiedScroll />
+                      {q.done && (
+                        <i className="gpn-mtrack-ok" aria-hidden>
+                          <GiCheckMark />
+                        </i>
+                      )}
+                    </span>
+                  </React.Fragment>
+                ))}
+                <span className={`gpn-mtrack-line${daily.daily.claimable || daily.daily.claimed ? " on" : ""}`} aria-hidden />
+                <span
+                  className={`gpn-mtrack-node${daily.daily.claimed ? " done" : daily.daily.claimable ? " cur" : ""}`}
+                  title="Thưởng hoàn thành ngày"
+                >
+                  <GiLaurelCrown />
+                  {daily.daily.claimed && (
+                    <i className="gpn-mtrack-ok" aria-hidden>
+                      <GiCheckMark />
+                    </i>
+                  )}
+                </span>
+              </div>
+            </section>
+            <div className="gpn-qhead">
+              <strong>Nhiệm vụ hôm nay</strong>
+              <span className="num">
+                Đã xong {daily.daily.quests.filter((q) => q.done).length}/{daily.daily.quests.length}
+              </span>
+            </div>
+
             {/* Thưởng hoàn thành tất cả nhiệm vụ ngày */}
             <QuestCard
               icon={<GiLaurelCrown />}
@@ -468,62 +511,79 @@ function QuestCard({
   const showBtn = canAct ?? state === "done";
   return (
     <article className={`gpn-qcard ${state}`}>
-      <div className="gpn-qic" aria-hidden>
-        {state === "locked" ? <GiPadlock /> : icon}
-      </div>
-
-      <div className="gpn-qmid">
-        <div className="gpn-qtitle">
-          <strong>{name}</strong>
-          <small>{desc}</small>
+      <div className="gpn-qtop">
+        <div className="gpn-qic" aria-hidden>
+          {icon}
         </div>
-
-        {/* Cốt truyện chỉ giao đồ không có mục tiêu đếm: bỏ thanh 0/0 */}
-        {target > 0 && <div className="gpn-qbar">
-          <i style={{ width: `${pct}%` }} />
-          <span className="num">
-            {progress}/{target}
-          </span>
-        </div>}
-
-        <div className="gpn-qrewards">
-          {xu ? (
-            <span className="gpn-rw num">
-              <Icon.coin /> +{xu.toLocaleString("vi-VN")}
+        <strong className="gpn-qname">{name}</strong>
+        <div className="gpn-qstat">
+          {state === "locked" ? (
+            <span className="gpn-qlock-ic" aria-label="Đang khóa">
+              <GiPadlock />
+            </span>
+          ) : target > 0 ? (
+            <span className={`gpn-qprog num${state === "done" || state === "claimed" ? " ok" : ""}`}>
+              {progress}/{target}
             </span>
           ) : null}
-          {xp ? (
-            <span className="gpn-rw num">
-              <Icon.xp /> +{xp.toLocaleString("vi-VN")} XP
-            </span>
-          ) : null}
-          {items?.map((it) => (
-            <span key={it.code} className="gpn-rw num" title={it.name}>
-              <ItemIcon code={it.code} type={it.type} size={22} /> ×{it.quantity}
-            </span>
-          ))}
         </div>
       </div>
 
-      <div className="gpn-qact">
-        {state === "claimed" ? (
-          <span className="gpn-qbadge claimed">Đã nhận</span>
-        ) : state === "locked" ? (
-          <span className="gpn-qbadge lock">{lockedText}</span>
-        ) : (
-          <>
-            {showBtn && (
-              <button type="button" className="gpn-btn sm" disabled={disabled} onClick={onAction}>
-                {actionLabel}
-              </button>
-            )}
-            {extraAction && (
-              <button type="button" className="gpn-btn alt sm" disabled={disabled} onClick={extraAction.onClick}>
-                {extraAction.icon} {extraAction.label}
-              </button>
-            )}
-          </>
-        )}
+      <div className="gpn-qbody">
+        <div className="gpn-qmid">
+          <small className="gpn-qdesc">{desc}</small>
+          {/* Thanh tiến độ gọn khi đang làm dở */}
+          {target > 0 && state === "active" && (
+            <div className="gpn-qbar">
+              <i style={{ width: `${pct}%` }} />
+              <span className="num">
+                {progress}/{target}
+              </span>
+            </div>
+          )}
+
+          <div className="gpn-qrewards">
+            {xu ? (
+              <span className="gpn-rw-chip coin" title={`${xu.toLocaleString("vi-VN")} Xu`}>
+                <Icon.coin />
+                <b className="num">{xu.toLocaleString("vi-VN")}</b>
+              </span>
+            ) : null}
+            {xp ? (
+              <span className="gpn-rw-chip xp" title={`${xp.toLocaleString("vi-VN")} EXP`}>
+                <Icon.xp />
+                <b className="num">{xp.toLocaleString("vi-VN")}</b>
+              </span>
+            ) : null}
+            {items?.map((it) => (
+              <span key={it.code} className="gpn-rw-chip item" title={`${it.name} ×${it.quantity}`}>
+                <ItemIcon code={it.code} type={it.type} size={26} />
+                <b className="num">×{it.quantity}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="gpn-qact">
+          {state === "claimed" ? (
+            <span className="gpn-qbadge claimed">Đã nhận</span>
+          ) : state === "locked" ? (
+            <span className="gpn-qbadge lock">{lockedText}</span>
+          ) : (
+            <>
+              {showBtn && (
+                <button type="button" className="gpn-btn sm" disabled={disabled} onClick={onAction}>
+                  {actionLabel}
+                </button>
+              )}
+              {extraAction && (
+                <button type="button" className="gpn-btn alt sm" disabled={disabled} onClick={extraAction.onClick}>
+                  {extraAction.icon} {extraAction.label}
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </article>
   );

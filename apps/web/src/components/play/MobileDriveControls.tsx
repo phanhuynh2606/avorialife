@@ -1,54 +1,100 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import type { DriveMode } from "../../lib/settings";
+import type { DriveMode, TouchControlMode } from "../../lib/settings";
+import { GiHorn } from "../icons";
 import styles from "./mobile-drive.module.css";
 
 const WHEEL_MAX_DEG = 120; // xoay vô lăng tới đây là đánh lái hết
 const STICK_RADIUS = 44; // px, bán kính hành trình núm joystick
 
-/** Cụm lái cảm ứng ngoài phố: chỉ hiện trên màn hình cảm ứng; gửi trục analog cho cảnh 3D qua lệnh drivePad. */
-export function MobileDriveControls({ bridge, mode, leftHand, sens }: {
+function tapVibrate(enabled: boolean) {
+  if (enabled && typeof navigator !== "undefined") navigator.vibrate?.(12);
+}
+
+/** Cụm lái cảm ứng ngoài phố: tự ẩn/hiện theo touchMode; gửi trục analog cho cảnh 3D qua lệnh drivePad. */
+export function MobileDriveControls({
+  bridge,
+  mode,
+  leftHand,
+  sens,
+  touchMode = "auto",
+  btnSize = 1,
+  btnOpacity = 0.9,
+  btnHeight = 0,
+  haptic = true,
+}: {
   bridge: GameBridge;
   mode: DriveMode;
   leftHand: boolean;
   sens: number;
+  touchMode?: TouchControlMode;
+  btnSize?: number;
+  btnOpacity?: number;
+  btnHeight?: number;
+  haptic?: boolean;
 }) {
-  const [touch, setTouch] = useState(false);
-  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  const visible = touchMode === "on" || (touchMode === "auto" && coarse);
   const axes = useRef({ throttle: 0, turn: 0 });
   const send = (patch: Partial<typeof axes.current>) => {
     axes.current = { ...axes.current, ...patch };
     bridge.send({ type: "drivePad", ...axes.current });
   };
   // rời phố hoặc đổi kiểu lái giữa chừng thì nhả hết, tránh xe tự chạy
-  useEffect(() => () => bridge.send({ type: "drivePad", throttle: 0, turn: 0 }), [bridge, mode]);
-  if (!touch) return null;
+  useEffect(() => () => bridge.send({ type: "drivePad", throttle: 0, turn: 0 }), [bridge, mode, visible]);
+  if (!visible) return null;
 
   const steer = mode === "wheel" ? <Wheel onTurn={(t) => send({ turn: t * sens })} />
     : mode === "joystick" ? <Stick onMove={(t, x) => send({ throttle: t, turn: x * sens })} />
-      : <TurnButtons onTurn={(t) => send({ turn: t * sens })} />;
+      : <TurnButtons haptic={haptic} onTurn={(t) => send({ turn: t * sens })} />;
+  const vars = {
+    "--mdc-scale": String(btnSize),
+    "--mdc-opacity": String(btnOpacity),
+    "--mdc-lift": `${btnHeight}px`,
+  } as CSSProperties;
   return (
-    <div className={`${styles.root} ${leftHand ? styles.left : ""}`}>
+    <div className={`${styles.root} ${leftHand ? styles.left : ""}`} style={vars}>
       <div className={styles.steer}>{steer}</div>
       <div className={styles.pedals}>
-        <button type="button" className={`${styles.btn} ${styles.horn}`} aria-label="Còi" onClick={() => bridge.send({ type: "honk" })}>📯</button>
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.horn}`}
+          aria-label="Còi xe"
+          onClick={() => {
+            tapVibrate(haptic);
+            bridge.send({ type: "honk" });
+          }}
+        >
+          <GiHorn />
+        </button>
         {mode !== "joystick" && (
-          <>
-            <Hold className={styles.gas} label="Ga" onChange={(on) => send({ throttle: on ? 1 : 0 })} />
-            <Hold className={styles.brake} label="Phanh" onChange={(on) => send({ throttle: on ? -1 : 0 })} />
-          </>
+          <Hold className={styles.gas} label="Ga" haptic={haptic} onChange={(on) => send({ throttle: on ? 1 : 0 })} />
         )}
+        {/* Luôn giữ nút Phanh riêng cả khi dùng Joystick để phanh gấp hoặc giữ lùi dễ hơn */}
+        <Hold className={styles.brake} label="Phanh" haptic={haptic} onChange={(on) => send({ throttle: on ? -1 : 0 })} />
       </div>
     </div>
   );
 }
 
 /** Nút giữ: bấm là bật, nhả/kéo ra ngoài là tắt (setPointerCapture để không kẹt khi trượt tay). */
-function Hold({ label, className, onChange }: { label: string; className?: string; onChange(on: boolean): void }) {
+function Hold({
+  label,
+  className,
+  haptic = false,
+  onChange,
+}: {
+  label: string;
+  className?: string;
+  haptic?: boolean;
+  onChange(on: boolean): void;
+}) {
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
+    tapVibrate(haptic);
     onChange(true);
   };
   return (
@@ -60,11 +106,11 @@ function Hold({ label, className, onChange }: { label: string; className?: strin
   );
 }
 
-function TurnButtons({ onTurn }: { onTurn(turn: number): void }) {
+function TurnButtons({ haptic, onTurn }: { haptic: boolean; onTurn(turn: number): void }) {
   return (
     <div className={styles.turns}>
-      <Hold label="◀" onChange={(on) => onTurn(on ? 1 : 0)} />
-      <Hold label="▶" onChange={(on) => onTurn(on ? -1 : 0)} />
+      <Hold label="◀" haptic={haptic} onChange={(on) => onTurn(on ? 1 : 0)} />
+      <Hold label="▶" haptic={haptic} onChange={(on) => onTurn(on ? -1 : 0)} />
     </div>
   );
 }
