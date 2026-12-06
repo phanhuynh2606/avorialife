@@ -173,17 +173,6 @@ export function applyFarmConfig(cfg: {
   if (cfg.livestock) Object.assign(LIVESTOCK_CONFIG, cfg.livestock);
 }
 
-/** Chi phí khai hoang ô đất mới theo config care.plotExpand (Admin chỉnh được). */
-export function calculatePlotUnlockCost(
-  plotIndex: number,
-  cost: { xuPerIndex: number; energy: number } = CARE_CONFIG.plotExpand,
-): { goldCost: number; energyCost: number } {
-  return {
-    goldCost: Math.max(0, plotIndex * cost.xuPerIndex),
-    energyCost: cost.energy,
-  };
-}
-
 /**
  * Tính toán cộng kinh nghiệm: EXP thừa khi chạm Lv 50 chuyển 1:1 sang Reputation.
  */

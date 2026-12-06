@@ -1,3 +1,4 @@
+import { calculatePlotUnlockCost } from "./care";
 import type { ConfigDomain, GameplayConfig } from "./config";
 import { SHIPPER_CONFIG } from "./shipper";
 import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
@@ -81,6 +82,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
     trees,
     weather,
   } = config;
+  const seventhPlotCost = calculatePlotUnlockCost(6, care.plotExpand);
   const ticket = minigame.economy.ticket;
   const exam = shipper.drivingExam ?? SHIPPER_CONFIG.drivingExam;
   const cropRows = Object.values(config.crops).map((crop) => [
@@ -288,8 +290,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Mất sản lượng mỗi vấn đề chưa xử lý", care.penaltyPerIssue],
         ["Cấp mở chăm sóc hàng loạt", care.batchUnlockLevel],
         [
-          "Khai hoang ô thứ N",
-          `N × ${care.plotExpand.xuPerIndex} Xu + ${care.plotExpand.energy} Thể lực`,
+          "Khai hoang ô đất",
+          `Mỗi ô mới đắt hơn ô trước ${number.format(care.plotExpand.xuPerIndex)} Xu (ô thứ 7: ${number.format(seventhPlotCost.goldCost)} Xu) + ${number.format(seventhPlotCost.energyCost)} thể lực`,
         ],
       ],
     },

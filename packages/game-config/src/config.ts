@@ -386,7 +386,7 @@ const CareSchema = z.object({
   penaltyPerIssue: int,
   // Bản care đã publish trước khi có trường này vẫn đọc được nhờ default
   batchUnlockLevel: pos.default(5),
-  /** Khai hoang ô thứ i tốn i × xuPerIndex Xu và energy Thể lực. */
+  /** Khai hoang tốn plotIndex × xuPerIndex Xu và energy thể lực. plotIndex đếm từ 0. */
   plotExpand: z.object({ xuPerIndex: int, energy: int }).default({ xuPerIndex: 25, energy: 5 }),
   fertilizers: z
     .record(

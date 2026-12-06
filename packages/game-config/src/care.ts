@@ -46,6 +46,17 @@ export const CARE_CONFIG = {
 
 export type CareConfig = typeof CARE_CONFIG;
 
+/** Chi phí khai hoang theo plotIndex đếm từ 0 và cấu hình care.plotExpand. */
+export function calculatePlotUnlockCost(
+  plotIndex: number,
+  cost: CareConfig["plotExpand"] = CARE_CONFIG.plotExpand,
+): { goldCost: number; energyCost: number } {
+  return {
+    goldCost: Math.max(0, plotIndex * cost.xuPerIndex),
+    energyCost: cost.energy,
+  };
+}
+
 // FNV-1a 32 bit → [0, 1): cùng ô + cùng lúc gieo luôn ra cùng kết quả, server tính lại được
 export function hashUnit(text: string): number {
   let h = 0x811c9dc5;

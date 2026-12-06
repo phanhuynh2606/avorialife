@@ -110,6 +110,15 @@ describe("Published config presentation", () => {
     expect(markdown).toMatch(/Lúa .* \| Quanh năm \| .* \| 421 \|/);
   });
 
+  it("shows the seventh plot cost using the supplied expansion settings", () => {
+    const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    config.care.plotExpand = { xuPerIndex: 32, energy: 7 };
+
+    expect(renderGuideMarkdown({ config, configVersion: "care@2" })).toContain(
+      "| Khai hoang ô đất | Mỗi ô mới đắt hơn ô trước 32 Xu (ô thứ 7: 192 Xu) + 7 thể lực |",
+    );
+  });
+
   it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {
     expect(Object.keys(GUIDE_DOMAIN_STATUS).sort()).toEqual(
       [...CONFIG_DOMAINS].sort(),

@@ -374,7 +374,7 @@ export function OtherConfigEditors() {
               </div>
               <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
                 <Label className="text-xs text-muted-foreground">
-                  Khai hoang ô thứ N: N × Xu
+                  Mức tăng giá khai hoang mỗi ô (Xu)
                 </Label>
                 <Input
                   type="number"
