@@ -238,6 +238,7 @@ export const POI_SERVICE = {
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
 export const PARK_POI_CODE = "cong_vien";
+export const WARD_CONTACT_NPC = "npc_co_hoa";
 
 export const POIS: PoiDef[] = [
   {
@@ -420,7 +421,6 @@ export const POIS: PoiDef[] = [
   {
     code: "van_phong_phuong",
     services: [POI_SERVICE.WARD_OFFICE],
-    npc: "npc_co_hoa",
     name: "Văn phòng Phường",
     zoneId: "z2_ben_sen",
     at: { x: 570, y: 30 },
@@ -430,6 +430,7 @@ export const POIS: PoiDef[] = [
   {
     code: "tiem_goi_dau",
     services: [POI_SERVICE.SALON],
+    // Chị Ngân chưa có model đứng phố, dùng địa chỉ tiệm để ghim Chuyện riêng.
     npc: "npc_chi_ngan",
     name: "Tiệm Gội Đầu Chị Ngân",
     zoneId: "z1_xom_cho",
@@ -449,7 +450,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: "quan_an_vat",
-    name: "Quán Ăn Vặt Dì Út",
+    name: "Quán Ăn Vặt",
     zoneId: "z2_ben_sen",
     at: { x: 575, y: 85 },
     radius: 6,
@@ -517,7 +518,7 @@ export const NPCS: NpcDef[] = [
   { code: "npc_bac_ba", name: "Bác Ba", schedule: [{ poi: "cho_troi" }] },
   { code: "npc_bs_tam", name: "Bác sĩ Tâm", schedule: [{ poi: "thu_y" }] },
   {
-    code: "npc_co_hoa",
+    code: WARD_CONTACT_NPC,
     name: "Cô Hòa",
     schedule: [
       { poi: "nha_van_hoa", from: 6, to: 17 },

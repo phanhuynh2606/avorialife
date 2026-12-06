@@ -4,6 +4,11 @@ import {
   JOBS_CONFIG,
   PARK_POI_CODE,
   POI_SERVICE,
+  HANOI_PORTALS,
+  NPCS,
+  WARD_CONTACT_NPC,
+  npcShiftAt,
+  cityPoiShortcut,
   isCityPoiInteractive,
 } from "@avoria/game-config";
 import {
@@ -52,20 +57,44 @@ describe("Khám phá việc ngoài phố", () => {
     ).toEqual([quests[0]]);
   });
 
-  it("chỉ mở POI có chức năng và Văn phòng Phường có dịch vụ riêng", () => {
+  it("mọi POI trên bản đồ đều mở bảng dịch vụ hoặc có cổng về vườn", () => {
     const ward = POIS.find((p) =>
       p.services?.includes(POI_SERVICE.WARD_OFFICE),
     );
-    expect(ward?.npc).toBe("npc_co_hoa");
-    const inactive = POIS.filter((p) => !isCityPoiInteractive(p));
-    expect(inactive.map((p) => p.code)).toEqual(["cong_xom_vuon"]);
+    expect(ward).toBeDefined();
+    for (const poi of POIS) {
+      if (poi.code === "cong_xom_vuon") {
+        expect(
+          HANOI_PORTALS.some(
+            ({ at }) => at.x === poi.at.x && at.y === poi.at.y,
+          ),
+        ).toBe(true);
+      } else {
+        expect(isCityPoiInteractive(poi), poi.name).toBe(true);
+        expect(cityPoiShortcut(poi, false)?.code).toBe(poi.code);
+      }
+    }
     expect(
       isCityPoiInteractive({
         ...ward!,
         code: "canh-quan",
         services: [],
-        npc: undefined,
+        npc: WARD_CONTACT_NPC,
       }),
     ).toBe(false);
+  });
+
+  it("bảng phường không đánh dấu Cô Hòa đang đứng tại văn phòng", () => {
+    const ward = POIS.find((poi) =>
+      poi.services?.includes(POI_SERVICE.WARD_OFFICE),
+    );
+    const contact = NPCS.find((npc) => npc.code === WARD_CONTACT_NPC)!;
+    expect(ward?.npc).toBeUndefined();
+    expect(npcShiftAt(contact, 5)).toBeUndefined();
+    expect(npcShiftAt(contact, 6)?.poi).toBe("nha_van_hoa");
+    expect(npcShiftAt(contact, 17)?.poi).toBe("quang_truong");
+    expect(contact.schedule.some((shift) => shift.poi === ward?.code)).toBe(
+      false,
+    );
   });
 });

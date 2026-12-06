@@ -31,6 +31,7 @@ type Input = {
 
 const safeGet = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const safeSet = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* storage bị chặn: bỏ qua */ } };
+const NPC_SCHEDULE_CHECK_MS = 30_000;
 
 /**
  * Dẫn dắt người chơi: thư/bước tân thủ + mũi tên chỉ ô/NPC, cốt truyện tự mở, thẻ mở khoá khi lên cấp, dấu nhiệm vụ trên bản đồ.
@@ -69,13 +70,13 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   }, [sidePins, story]);
 
   useEffect(() => {
-    const timer = setInterval(() => setHour(cityHour()), 30_000);
+    const timer = setInterval(() => setHour(cityHour()), NPC_SCHEDULE_CHECK_MS);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    setCityDiscovery(profile && daily ? { daily, marks: mapMarks, openStory: setStoryOpen } : null);
-  }, [profile, daily, mapMarks]);
+    setCityDiscovery(profile && daily ? { daily, marks: mapMarks, hour } : null);
+  }, [profile, daily, hour, mapMarks]);
 
   useEffect(() => {
     if (!profile) return;

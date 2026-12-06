@@ -71,6 +71,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `pets.ts` chứa luật no/đói, cooldown, giới hạn vuốt ve và hiệu chỉnh xác suất sâu/cỏ.
 
 ### `packages/database` — lưu trữ
+- `job-today.ts` đọc số ca, Xu và Phiếu trong ngày game từ sổ thưởng cho cả REST và realtime.
 `prisma/schema.prisma`, `prisma/migrations/` (chỉ thêm, không sửa migration đã chạy), `src/ledger.ts` (`applyLedger` — **mọi** thay đổi Xu/Kim cương đi qua đây trong transaction), `src/events.ts` (đọc config theo lịch và ghi tín hiệu quest từ API/realtime), `src/story-quest.ts` (tiến độ cốt truyện dùng chung), `src/repositories/`.
 - `insertAnalyticsEvent` trong `src/index.ts` ghi analytics từ API và realtime qua Prisma client gốc. [Runbook M23](../runbooks/analytics-m23.md) mô tả partition và retention.
 - `src/pets.ts` đọc bản publish của domain `pets` cho lazy recovery của API và bộ tải thú đi dạo của realtime.

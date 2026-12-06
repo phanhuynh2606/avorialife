@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { QuestService } from "../src/modules/quest/quest.service";
 import {
   getGameDayKey,
+  getGameDayStart,
+  DAY_MS,
   DEFAULT_GAMEPLAY_CONFIG,
   testConfigReader,
   type QuestConfig,
@@ -9,6 +11,19 @@ import {
 
 const now = new Date("2026-11-12T03:00:00Z");
 const day = getGameDayKey(now);
+
+it("đếm ca API theo sổ thưởng cùng ngày game, kể cả ca chỉ nhận Phiếu", async () => {
+  const { service, db } = setup();
+  db.ledgerTransaction.findMany.mockResolvedValue([
+    { entries: [{ amount: 40n }] },
+    { entries: [] },
+  ]);
+  const start = getGameDayStart(now);
+  await expect(service.list("p_1", now)).resolves.toMatchObject({ shiftsToday: 2 });
+  expect(db.ledgerTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: { playerId: "p_1", reason: "JOB_REWARD", createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
+  }));
+});
 
 type Row = {
   id: string;
@@ -139,13 +154,14 @@ function setup(
     // Ledger & XP
     ledgerTransaction: {
       findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       create: ledger,
     },
     wallet: {
       findUniqueOrThrow: vi.fn().mockResolvedValue({ gold: 100n, gems: 0, tickets: 10 }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    ledgerEntry: { create: vi.fn() },
+    ledgerEntry: { create: vi.fn(), aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }) },
     $queryRaw: vi.fn(async () => []),
   };
   db.$transaction = (cb: any) => cb(db);

@@ -351,7 +351,7 @@ export function isAtExactPoi(p: Point, code: string): boolean {
   );
 }
 export function isCityPoiInteractive(poi: PoiDef): boolean {
-  return poi.code !== "cong_xom_vuon" && Boolean(poi.services?.length || poi.npc || jobAt(poi.code));
+  return poi.code !== "cong_xom_vuon" && Boolean(poi.services?.length || jobAt(poi.code));
 }
 
 /** Điểm phố gần nhất mà người chơi đang đứng trong vùng tương tác (khớp phím E ngoài phố). */

@@ -4,6 +4,7 @@ import {
   FUEL_CONFIG,
   FISHING_CONFIG,
   POIS,
+  POI_SERVICE,
   testConfigReader,
 } from "@avoria/game-config";
 import { assertNearPoi } from "../src/common/poi-range";
@@ -96,6 +97,22 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
 const poi = (code: string) => POIS.find((p) => p.code === code)!;
 
 describe("Task 55: Kiểm khoảng cách NOT_IN_RANGE", () => {
+  it("mở bảng phường không tính là gặp Cô Hòa trong hoặc ngoài giờ đứng phố", async () => {
+    const ward = POIS.find((poi) => poi.services?.includes(POI_SERVICE.WARD_OFFICE))!;
+    const transaction = vi.fn();
+    const track = vi.fn();
+    type CityDeps = ConstructorParameters<typeof CityService>;
+    const service = new CityService(
+      { $transaction: transaction } as unknown as CityDeps[0],
+      cfg,
+      fakeRedis({ zoneId: ward.zoneId, ...ward.at }) as unknown as CityDeps[2],
+      { track } as unknown as CityDeps[3],
+    );
+    await expect(service.talkNpc("p_1", ward.code, now)).resolves.toEqual({ npcs: [] });
+    await expect(service.talkNpc("p_1", ward.code, new Date("2026-11-12T19:00:00Z"))).resolves.toEqual({ npcs: [] });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+  });
   it("ghi tiến độ và Độ thân của cuộc nói chuyện trong cùng transaction", async () => {
     const { at, zoneId } = poi("tra_da_ba_tu");
     const tx = fakeTx();

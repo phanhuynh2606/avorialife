@@ -9,6 +9,8 @@ import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
 import type { Profile } from "../components/Hud";
 
+const JOB_DAY_CHECK_MS = 30_000;
+
 const JOB_NAMES = {
   cleanup: JOBS_CONFIG.cleanup.name,
   paper: JOBS_CONFIG.paper.name,
@@ -276,7 +278,7 @@ export function useCity(input: Input) {
       if (next === day) return;
       day = next;
       realtimeRef.current?.jobInfo();
-    }, 30_000);
+    }, JOB_DAY_CHECK_MS);
     return () => clearInterval(timer);
   }, [place]);
 

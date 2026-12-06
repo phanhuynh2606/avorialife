@@ -11,7 +11,7 @@ let shownPin: CityPin | null = null;
 let discovery: {
   daily: DailyQuestResponse;
   marks: Record<string, string>;
-  openStory(open: boolean): void;
+  hour: number;
 } | null = null;
 const listeners = new Set<() => void>();
 

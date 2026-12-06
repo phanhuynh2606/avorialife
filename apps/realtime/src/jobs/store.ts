@@ -1,15 +1,11 @@
-import { applyLedger, earnedTicketsToday, trackStoryQuest, type PrismaClient } from "@avoria/database";
-import { DAY_MS, DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameDayStart, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
+import { applyLedger, countToday, trackStoryQuest, type JobToday, type PrismaClient } from "@avoria/database";
+import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
 import type { ConfigSource, MinigameConfigSource } from "../minigame/config-source";
 
 // Mặc định cho test; production truyền nguồn đọc bản Published để Admin sửa cốt truyện là ăn ngay
 const DEFAULT_QUEST: ConfigSource<QuestConfig> = { get: async () => DEFAULT_GAMEPLAY_CONFIG.quest };
 
-export interface JobToday {
-  shifts: number;
-  xu: number;
-  tickets: number;
-}
+export type { JobToday } from "@avoria/database";
 
 export interface JobPayResult {
   paid: number;
@@ -27,22 +23,6 @@ export interface JobStore {
 
 type Db = Pick<PrismaClient, "$transaction" | "player" | "ledgerTransaction" | "ledgerEntry" | "cleanStreetContribution" | "questProgress">;
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
-
-async function countToday(db: Tx | Db, playerId: string, now: Date): Promise<JobToday> {
-  const dayStart = getGameDayStart(now);
-  const [rows, tickets] = await Promise.all([
-    db.ledgerTransaction.findMany({
-      where: { playerId, reason: "JOB_REWARD", createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) } },
-      select: { entries: { where: { currency: "GOLD" }, select: { amount: true } } },
-    }),
-    earnedTicketsToday(db, playerId, dayStart),
-  ]);
-  return {
-    shifts: rows.length,
-    xu: rows.reduce((t, r) => t + r.entries.reduce((u, e) => u + Number(e.amount), 0), 0),
-    tickets,
-  };
-}
 
 export function createPrismaJobStore(
   db: Db,

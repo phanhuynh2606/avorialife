@@ -12,7 +12,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Bạn có thể lái xe quanh Hồ Gươm cả tuần. Các barie cuối tuần đã được dỡ.",
       "Bản đồ báo đã tới khi xe đến điểm dừng gần nơi cần đến. Bản đồ thử tuyến dự phòng nếu chưa nối được vào mạng phố.",
       "Đường chỉ dẫn quanh Hồ Gươm bám theo phố. Khi đi bộ, tuyến dẫn tới cửa tiệm. Khi lái xe, tuyến theo phố dừng ở lòng đường gần điểm đến.",
-      "Xem nơi nhận ca và Chuyện riêng NPC trên bản đồ hoặc trong Nhiệm vụ. Ghé Văn phòng Phường gặp Cô Hòa, xem việc hôm nay và tiến độ Phố Sạch.",
+      "Xem nơi nhận ca và Chuyện riêng NPC trên bản đồ hoặc trong Nhiệm vụ. Ghé Văn phòng Phường xem lịch của Cô Hòa, việc hôm nay và tiến độ Phố Sạch.",
       "Vùng đứng trước cửa các nhà NPC rộng hơn để bạn dễ bấm E và mở cửa hàng.",
       "Vạch xanh nay nằm sát lối vào các nhà NPC. Nhà Văn Hóa Phường ở phố Tràng Thi có thêm tầng và mái ngói cao hơn.",
       "Bản đồ nhỏ xoay mượt hơn và mở đúng địa điểm khi chạm ghim. Bản đồ lớn luôn giữ Bắc ở trên, còn tên phố thu gọn cạnh ảnh đại diện.",

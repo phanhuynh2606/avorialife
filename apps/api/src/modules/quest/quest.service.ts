@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PrismaClient, Prisma, applyLedger, trackStoryQuest } from "@avoria/database";
+import { PrismaClient, Prisma, applyLedger, countToday, trackStoryQuest } from "@avoria/database";
 import { ANALYTICS_EVENT } from "@avoria/contracts";
 import {
   ATTENDANCE_FUN_TICKET_CODE,
@@ -22,7 +22,6 @@ import {
   getDailyQuestXu,
   getGameDayKey,
   getGameDayStart,
-  DAY_MS,
   getGameWeekKey,
   getPlotMilestones,
   pickDailyQuests,
@@ -265,14 +264,11 @@ export class QuestService {
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
-    const start = getGameDayStart(now);
-    const [view, shiftsToday] = await Promise.all([
-      this.prisma.$transaction((tx) => this.dailyView(tx, playerId, now, quest)),
-      this.prisma.ledgerTransaction.count({
-        where: { playerId, reason: "JOB_REWARD", createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
-      }),
-    ]);
-    return { ...view, shiftsToday };
+    return this.prisma.$transaction(async (tx) => {
+      const view = await this.dailyView(tx, playerId, now, quest);
+      const { shifts } = await countToday(tx, playerId, now);
+      return { ...view, shiftsToday: shifts };
+    });
   }
 
   private async dailyView(tx: Tx, playerId: string, now: Date, quest: QuestConfig) {

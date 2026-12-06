@@ -8,13 +8,13 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import type { PhoneApp } from "../../components/PhonePanel";
 import { DecorBar } from "../../components/DecorBar";
-import { JobTracker, jobAt } from "../../components/JobPanel";
+import { JobTracker } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
@@ -403,7 +403,7 @@ export default function PlayPage() {
         setMgVenue(event.code);
         return;
       }
-      if (services.length || jobAt(event.code) || poi?.npc) setCityPoi(event.code);
+      if (poi && isCityPoiInteractive(poi)) setCityPoi(event.code);
       return;
     }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }

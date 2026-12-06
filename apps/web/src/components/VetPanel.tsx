@@ -6,11 +6,10 @@ import {
   type PetsView,
   type PetView,
 } from "@avoria/contracts";
-import { CROPS_CONFIG, FISHING_CONFIG, PET_ROLE } from "@avoria/game-config";
+import { CROPS_CONFIG, FISHING_CONFIG, PET_ROLE, POIS, POI_SERVICE } from "@avoria/game-config";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
-import { POIS, POI_SERVICE } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { useCityDiscovery } from "../lib/city-pin";
 import { loadPlayBag } from "../lib/play-inventory";
