@@ -3380,6 +3380,20 @@ a {
   font-size: 12px;
   color: #c9b896;
 }
+.gpn-qplace {
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffd98a;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 .gpn-qbar {
   position: relative;
   height: 18px;

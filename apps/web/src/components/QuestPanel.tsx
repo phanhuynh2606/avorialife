@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { PoiDef } from "@avoria/game-config";
+import { DAILY_QUEST_POOL, POIS, type PoiDef } from "@avoria/game-config";
 import { GiCheckMark, GiChest, GiCycle, GiLaurelCrown, GiPadlock, GiStarMedal, GiTiedScroll } from "./icons";
 import { api, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
@@ -80,6 +80,7 @@ interface QuestPanelProps {
   onClose: () => void;
   onChanged: () => void;
   onToast?: (text: string) => void;
+  onPinned?: () => void;
   mockData?: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse };
 }
 
@@ -94,7 +95,7 @@ function sideQuestStatus(quest: DailyQuestResponse["side"][number], who: string)
 }
 
 /** Bảng Nhiệm vụ theo khung GamePanel: Hằng ngày (gồm Cốt truyện/Tân thủ/Mốc đất) & Hằng tuần (Chuyên cần + Rương tuần). */
-export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanelProps) {
+export function QuestPanel({ onClose, onChanged, onToast, onPinned, mockData }: QuestPanelProps) {
   const [tab, setTab] = useState<QuestTab>("daily");
   const [daily, setDaily] = useState<DailyQuestResponse | null>(mockData?.daily ?? null);
   const [weekly, setWeekly] = useState<WeeklyQuestResponse | null>(mockData?.weekly ?? null);
@@ -155,6 +156,7 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
   const pinPoi = (poi: PoiDef) => {
     pinCityPoi(poi);
     onClose();
+    onPinned?.();
     onToast?.(`Đã ghim ${poi.name} trên bản đồ.`);
   };
 
@@ -227,7 +229,7 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
                 key={q.code}
                 icon={<GiTiedScroll />}
                 name={q.name}
-                desc="Nhiệm vụ hằng ngày"
+                desc={<DailyQuestLocation code={q.code} onPin={pinPoi} />}
                 progress={q.progress}
                 target={q.target}
                 xu={q.rewardXu}
@@ -409,6 +411,24 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
       )}
     </GamePanel>
   );
+}
+
+function DailyQuestLocation({ code, onPin }: { code: string; onPin: (poi: PoiDef) => void }) {
+  const locations = DAILY_QUEST_POOL.find((quest) => quest.code === code)?.locations;
+  if (!locations) return "Nhiệm vụ hằng ngày";
+
+  return <>{locations.map(({ label, poi }, index) => {
+    const destination = POIS.find((point) => point.code === poi);
+    const text = index === 0 ? `Ở ${label}` : label;
+    return <React.Fragment key={label}>
+      {index > 0 && (index === locations.length - 1 ? " hoặc " : ", ")}
+      {destination ? (
+        <button type="button" className="gpn-qplace" onClick={() => onPin(destination)} aria-label={`Ghim ${label} trên bản đồ`}>
+          {text}
+        </button>
+      ) : text}
+    </React.Fragment>;
+  })}</>;
 }
 
 function QuestCard({

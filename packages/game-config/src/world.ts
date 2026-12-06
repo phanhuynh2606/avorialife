@@ -441,7 +441,7 @@ export const POIS: PoiDef[] = [
   {
     code: "khu_tro_choi",
     services: [POI_SERVICE.MINIGAME, POI_SERVICE.TICKET_SHOP],
-    name: "Khu Trò Chơi",
+    name: "Cung Giải Trí",
     zoneId: "z2_ben_sen",
     at: { x: 420, y: 85 },
     radius: 10,

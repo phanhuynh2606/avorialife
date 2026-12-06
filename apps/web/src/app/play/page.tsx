@@ -508,6 +508,13 @@ export default function PlayPage() {
 
   const latestCityMove = cityPosition.current?.spawn === citySpawn ? cityPosition.current?.event : undefined;
   const phonePosition = place === "city" ? latestCityMove ?? citySpawn : undefined;
+  const cityIntroVisible = place === "city" && cityIntroOpen;
+  const guidancePaused = singleTab.inactive || visiting || roadExam || paused3d || cityPoi || cityIntroVisible ||
+    inventory || npc || giftOpen || questOpen || friendsOpen || kitchenOpen || marketOpen ||
+    guildOpen || ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
+    phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
+    sideOpen || homeOpen || reportMsg || playerCard;
+
   return (
     <main
       style={{
@@ -669,7 +676,7 @@ export default function PlayPage() {
       {place === "farm" && !visiting && farm && profile && (
         <DecorBar bridge={bridge} items={farm.items} onChanged={refreshAll} onToast={setToast} />
       )}
-      {place === "city" && interior !== HANG_HANH && !inDrivingGround && (
+      {((place === "city" && interior !== HANG_HANH && !inDrivingGround) || (place === "farm" && mapOpen)) && (
         <CityPoiNav
           bridge={bridge}
           inCity={place === "city"}
@@ -768,6 +775,7 @@ export default function PlayPage() {
       {questOpen && createPortal(
         <QuestPanel
           onClose={closeQuest}
+          onPinned={() => setMapOpen(true)}
           onChanged={() => void refreshAll().catch(() => undefined)}
           onToast={setToast}
         />,
@@ -781,8 +789,11 @@ export default function PlayPage() {
         <CityIntroOverlay onClose={closeCityIntro} onOpenMap={() => { closeCityIntro(); setMapOpen(true); }} />,
         document.body,
       )}
-      {dialogSceneReady && unlock && !tutorialOpen && createPortal(<UnlockCard level={unlock.level} items={unlock.items} onClose={closeUnlock} />, document.body)}
-      {dialogSceneReady && storyOpen && story && !activeTutorial && !unlock && createPortal(
+      {dialogSceneReady && unlock && !activeTutorial && !guidancePaused && createPortal(
+        <UnlockCard level={unlock.level} items={unlock.items} showMinigameIntro={unlock.showMinigameIntro} onClose={closeUnlock} />,
+        document.body,
+      )}
+      {dialogSceneReady && storyOpen && story && !activeTutorial && !unlock && !guidancePaused && createPortal(
         <StoryDialog key={`${story.code}:${story.status}`} story={story} onClose={() => setStoryOpen(false)} onChanged={refreshAll} />,
         document.body,
       )}

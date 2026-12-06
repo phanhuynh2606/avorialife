@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",
       "Bấm E hoặc chạm Mở sảnh trò chơi ở Công Viên Bến Sen và Vườn hoa Lý Thái Tổ, kể cả dưới mái Nhà Bát Giác. Hai khu dùng chung sảnh bàn.",
       "Màn tải kể chuyện phố Hoa Sữa, nhắc việc đang làm và gợi ý theo nơi đến. Hàng xóm đợi bạn vào cảnh rồi mới bắt chuyện.",

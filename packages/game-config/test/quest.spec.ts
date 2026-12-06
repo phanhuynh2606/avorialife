@@ -2,8 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   CROPS_CONFIG,
   COOKING_CONFIG,
+  DAILY_QUEST_POOL,
   DEFAULT_GAMEPLAY_CONFIG,
   LIVESTOCK_CONFIG,
+  MINIGAME_QUEST_GUIDE,
+  POIS,
   findQuestProblems,
   getDailyBonusXu,
   getDailyQuestXu,
@@ -16,6 +19,30 @@ const groupOf = (code: string) =>
   quest.dailyPool.find((q) => q.code === code)!.group;
 
 describe("Nhiệm vụ ngày v2", () => {
+  it("ghi nơi làm cho mọi nhiệm vụ và ghim được các việc cần ra phố", () => {
+    const cityEvents = new Set(["eat", "poi_visit", "market_buy", "minigame_play", "fish_catch"]);
+    for (const q of DAILY_QUEST_POOL) {
+      expect(q.locations.length, q.code).toBeGreaterThan(0);
+      for (const location of q.locations) {
+        expect(location.label.trim(), q.code).not.toBe("");
+        if (q.group === "street" || cityEvents.has(q.event)) {
+          expect(location.poi, q.code).toBeDefined();
+        }
+        if (location.poi) expect(POIS.some((poi) => poi.code === location.poi), q.code).toBe(true);
+        if (q.group === "farm" || q.group === "livestock" || q.group === "kitchen") {
+          expect(location).toEqual({ label: "vườn nhà" });
+        }
+      }
+    }
+  });
+
+  it("giới thiệu mini-game ở đúng cấp mở nhiệm vụ và ghim hai nơi có sảnh chơi", () => {
+    const daily = DAILY_QUEST_POOL.find((q) => q.event === "minigame_play");
+    expect(daily?.minLevel).toBe(10);
+    expect(daily?.minLevel).toBe(MINIGAME_QUEST_GUIDE.level);
+    expect(daily?.locations.map((place) => place.poi)).toEqual(["cong_vien", "khu_tro_choi"]);
+  });
+
   it("chọn 4 nhiệm vụ cố định theo người chơi + ngày, có Trồng trọt, chỉ loại đã mở và đang bật", () => {
     for (const level of [1, 3, 8, 15, 30]) {
       const a = pickDailyQuests("p_1", "2026-11-12", quest, level);

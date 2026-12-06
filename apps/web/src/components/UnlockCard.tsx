@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { playSound } from "@avoria/game-client/audio";
-import { NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
+import { MINIGAME_QUEST_GUIDE, NEEDS_CONFIG, getLevelMilestone } from "@avoria/game-config";
 import type { IconName } from "./icons";
 
 // Chưa làm (Ao cá, Làm thêm, ô lưu bộ đồ) thì không khai ở đây để thẻ không hứa suông.
@@ -58,26 +58,45 @@ export function unlocksBetween(from: number, to: number) {
     if (lv === NEEDS_CONFIG.hunger.unlockLevel) items.push({ level: lv, label: "Thanh 🍚 No bụng: làm việc sẽ đói, ăn để no, đói thì Thể lực hồi chậm" });
     if (lv === NEEDS_CONFIG.mood.unlockLevel) items.push({ level: lv, label: "Thanh 😊 Tâm trạng: trà đá, giúp vườn bạn… để vui, vui thì thêm XP" });
     if (lv === NEEDS_CONFIG.clean.unlockLevel) items.push({ level: lv, label: "Thanh 🧼 Sạch sẽ: làm việc sẽ lấm lem, ra giếng góc sân tắm miễn phí; bẩn thì vui chậm" });
+    if (lv === MINIGAME_QUEST_GUIDE.level) items.push({
+      level: lv,
+      label: `Nhiệm vụ ngày mini-game: chơi ở ${MINIGAME_QUEST_GUIDE.locations.map(({ label }) => label).join(" hoặc ")}`,
+    });
     for (const code of getLevelMilestone(lv).unlockedFeatures)
       if (FEATURE[code]) items.push({ level: lv, ...FEATURE[code] });
   }
-  return { items, hud: items.find((i) => i.hud)?.hud };
+  return {
+    items,
+    hud: items.find((i) => i.hud)?.hud,
+    minigameIntro: from < MINIGAME_QUEST_GUIDE.level && to >= MINIGAME_QUEST_GUIDE.level,
+  };
 }
 
 /** Thẻ báo mở khoá sau khi lên cấp; dùng khung hộp thoại tân thủ cho đồng bộ. */
-export function UnlockCard({ level, items, onClose }: { level: number; items: { level: number; label: string }[]; onClose: () => void }) {
+export function UnlockCard({ level, items, showMinigameIntro, onClose }: {
+  level: number;
+  items: { level: number; label: string }[];
+  showMinigameIntro: boolean;
+  onClose: () => void;
+}) {
   useEffect(() => playSound("ui_levelup"), [level]);
+  const intro = showMinigameIntro ? MINIGAME_QUEST_GUIDE : null;
   return <div className="tut-wrap">
-    <section className="tut-box claim" role="dialog" aria-label={`Lên cấp ${level}`}>
+    <section className="tut-box claim" role="dialog" aria-label={intro ? `${intro.speaker} · ${intro.title}` : `Lên cấp ${level}`}>
       <div className="tut-npc" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/hud/mascot_be_ma.webp" alt="" draggable={false} />
+        <img src={intro ? `/icons/npc/${intro.npc}.webp` : "/icons/hud/mascot_be_ma.webp"} alt="" draggable={false} />
       </div>
       <div className="tut-body">
-        <div className="tut-head"><span className="tut-name">🎉 Lên cấp {level}!</span><span className="tut-goal">Mở khoá mới</span></div>
-        <ul className="unlock-list">
-          {items.map((i) => <li key={`${i.level}:${i.label}`}>{i.label}{i.level !== level ? <small> · Cấp {i.level}</small> : null}</li>)}
-        </ul>
+        <div className="tut-head">
+          <span className="tut-name">{intro?.speaker ?? `Lên cấp ${level}!`}</span>
+          <span className="tut-goal">{intro?.title ?? "Mở khoá mới"}</span>
+        </div>
+        {intro ? <p className="tut-text">{intro.text}</p> : (
+          <ul className="unlock-list">
+            {items.map((i) => <li key={`${i.level}:${i.label}`}>{i.label}{i.level !== level ? <small> · Cấp {i.level}</small> : null}</li>)}
+          </ul>
+        )}
         <div className="tut-foot">
           <button type="button" className="gpn-btn sm" onClick={onClose}>Đã hiểu</button>
         </div>

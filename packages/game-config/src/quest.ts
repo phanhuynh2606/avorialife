@@ -2,6 +2,8 @@
 // Nhiệm vụ v2 (28.3 PD-22/23, 28.2 cốt truyện, ADR-045): tân thủ, ngày, cốt truyện
 // =============================================================
 import type { QuestConfig } from "./config";
+import { FISHING_CONFIG } from "./fishing";
+import { PARK_POI_CODE, WARD_CONTACT_NPC } from "./world";
 
 /** Sự kiện domain phát sau khi hành động thành công (28.5 mục 8). Giữ tên cũ "eat" (= eat_shop), "expand". */
 export const QUEST_EVENTS = [
@@ -145,9 +147,30 @@ export const TUTORIAL_QUESTS: QuestDefInput[] = [
 ];
 
 // enabled: false = tính năng phát sự kiện chưa có, không được chọn (tránh nhiệm vụ không làm được)
-export const DAILY_QUEST_POOL: QuestDefInput[] = [
+interface QuestLocation {
+  label: string;
+  poi?: string;
+}
+
+export const MINIGAME_QUEST_GUIDE = {
+  level: 10,
+  npc: WARD_CONTACT_NPC,
+  speaker: "Cô Hòa",
+  title: "Chơi cờ, chơi bài",
+  text: "Rảnh thì cháu ra Công viên bờ Hồ, Vườn hoa Lý Thái Tổ cạnh Nhà Bát Giác, hoặc Cung Giải Trí để chơi cờ, chơi bài nhé. Nếu cháu mở bàn ở công viên, người khác có thể xin vào chơi cùng.",
+  locations: [
+    { label: "Công viên", poi: PARK_POI_CODE },
+    { label: "Cung Giải Trí", poi: "khu_tro_choi" },
+  ],
+};
+
+const HOME_GARDEN = [{ label: "vườn nhà" }];
+
+// Hướng dẫn hiển thị tra theo mã để nhiệm vụ từ config đã publish cũng có nơi làm.
+export const DAILY_QUEST_POOL: (QuestDefInput & { locations: QuestLocation[] })[] = [
   {
     code: "d_harvest",
+    locations: HOME_GARDEN,
     name: "Thu hoạch 10 lần",
     event: "harvest",
     target: 10,
@@ -156,6 +179,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_plant",
+    locations: HOME_GARDEN,
     name: "Gieo 10 hạt",
     event: "plant",
     target: 10,
@@ -164,6 +188,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_care",
+    locations: HOME_GARDEN,
     name: "Chăm sóc đất 5 lần",
     event: "care",
     target: 5,
@@ -172,6 +197,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_sell",
+    locations: [{ label: "vườn nhà, tại Sạp Anh Tín" }],
     name: "Bán 10 nông sản",
     event: "sell",
     target: 10,
@@ -180,6 +206,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_eat_shop",
+    locations: [{ label: "Tiệm Tiện Lợi Cô Mai", poi: "tiem_tien_loi" }],
     name: "Ăn 1 bữa ở Tiệm Tiện Lợi",
     event: "eat",
     target: 1,
@@ -188,6 +215,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_fertilize",
+    locations: HOME_GARDEN,
     name: "Bón phân 3 lần",
     event: "fertilize",
     target: 3,
@@ -196,6 +224,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_order",
+    locations: [{ label: "Bảng Đơn hàng trên điện thoại hoặc nút Đơn hàng ở vườn nhà" }],
     name: "Hoàn thành 2 đơn hàng",
     event: "order_done",
     target: 2,
@@ -204,6 +233,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_help",
+    locations: [{ label: "vườn bạn bè" }],
     name: "Giúp vườn bạn 5 lần",
     event: "farm_help",
     target: 5,
@@ -212,6 +242,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_tree",
+    locations: HOME_GARDEN,
     name: "Hái cây ăn quả 1 lần",
     event: "tree_harvest",
     target: 1,
@@ -221,6 +252,11 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_city_walk",
+    locations: [
+      { label: "Tiệm Tiện Lợi Cô Mai", poi: "tiem_tien_loi" },
+      { label: "Quán Trà Đá Bà Tư", poi: "tra_da_ba_tu" },
+      { label: "Trạm Thu Mua", poi: "tram_thu_mua" },
+    ],
     name: "Ghé 3 địa điểm ngoài phố",
     event: "poi_visit",
     target: 3,
@@ -230,6 +266,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_emote",
+    locations: [{ label: "chỗ có người chơi khác" }],
     name: "Dùng 3 động tác cảm xúc gần người khác",
     event: "emote_near",
     target: 3,
@@ -239,6 +276,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_collect_animal",
+    locations: HOME_GARDEN,
     name: "Thu 8 sản phẩm vật nuôi",
     event: "animal_collect",
     target: 8,
@@ -247,6 +285,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_feed",
+    locations: HOME_GARDEN,
     name: "Đổ máng 2 lần",
     event: "barn_fill",
     target: 2,
@@ -255,6 +294,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_market",
+    locations: [{ label: "Chợ Trời Hoa Sữa", poi: "cho_troi" }],
     name: "Mua hoặc bán 1 lần ở Chợ Trời",
     event: "market_buy",
     alsoEvents: ["market_sold"],
@@ -265,15 +305,17 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_minigame",
+    locations: MINIGAME_QUEST_GUIDE.locations,
     name: "Chơi 1 ván mini-game",
     event: "minigame_play",
     target: 1,
     group: "street",
-    minLevel: 10,
+    minLevel: MINIGAME_QUEST_GUIDE.level,
     enabled: true,
   },
   {
     code: "d_cook",
+    locations: HOME_GARDEN,
     name: "Nấu 2 món",
     event: "cook",
     target: 2,
@@ -282,6 +324,7 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_eat_home",
+    locations: HOME_GARDEN,
     name: "Ăn 1 món tự nấu",
     event: "eat_home",
     target: 1,
@@ -290,6 +333,10 @@ export const DAILY_QUEST_POOL: QuestDefInput[] = [
   },
   {
     code: "d_fish",
+    locations: [
+      { label: "Khu Câu Cá Bến Sen", poi: FISHING_CONFIG.poi },
+      { label: "Chòi Câu Bờ Đông", poi: FISHING_CONFIG.eastPoi },
+    ],
     name: "Câu 3 con cá",
     event: "fish_catch",
     target: 3,

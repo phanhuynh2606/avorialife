@@ -52,7 +52,7 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   const [cityIntroOpen, setCityIntroOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const storySeen = useRef("");
-  const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
+  const [unlock, setUnlock] = useState<(ReturnType<typeof unlocksBetween> & { level: number; showMinigameIntro: boolean }) | null>(null);
   const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
 
   // Dấu chuyện riêng ưu tiên theo lịch đứng của NPC, cùng dữ liệu với cảnh phố.
@@ -182,18 +182,23 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   // Lên cấp: so với cấp đã báo lần trước (lưu trên máy); lần đầu chỉ ghi lại, không báo dồn lịch sử. Đợi tân thủ xong.
   const levelKey = profile ? `avoria.levelSeen.${profile.username}` : "";
   useEffect(() => {
-    if (!dialogSceneReady || !profile || guest || activeTutorial || unlock) return;
+    if (!dialogSceneReady || !profile || guest || unlock) return;
     let seen = NaN;
     try { seen = Number(localStorage.getItem(levelKey) ?? NaN); } catch { /* storage bị chặn thì bỏ qua báo cấp */ return; }
     if (Number.isNaN(seen)) return safeSet(levelKey, String(profile.level));
-    if (seen >= profile.level) return;
-    const { items, hud } = unlocksBetween(seen, profile.level);
-    if (items.length) setUnlock({ level: profile.level, items, hud });
+    if (!tutorial || activeTutorial || seen >= profile.level) return;
+    const next = unlocksBetween(seen, profile.level);
+    if (next.items.length) setUnlock({ ...next, level: profile.level, showMinigameIntro: false });
     else safeSet(levelKey, String(profile.level));
-  }, [dialogSceneReady, profile, guest, activeTutorial, unlock, levelKey]);
+  }, [dialogSceneReady, profile, guest, tutorial, activeTutorial, unlock, levelKey]);
 
   const closeUnlock = useCallback(() => {
     if (!unlock) return;
+    // Ghi nhận mốc sau khi Cô Hòa nói xong để tải lại giữa hai thẻ vẫn thấy hướng dẫn.
+    if (unlock.minigameIntro && !unlock.showMinigameIntro) {
+      setUnlock({ ...unlock, showMinigameIntro: true });
+      return;
+    }
     safeSet(levelKey, String(unlock.level));
     setUnlockGuide(unlock.hud);
     setUnlock(null);
