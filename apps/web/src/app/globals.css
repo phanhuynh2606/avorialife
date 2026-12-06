@@ -1517,6 +1517,8 @@ a {
   user-select: none;
 }
 .hd2-left {
+  position: absolute;
+  pointer-events: auto;
   display: grid;
   gap: 10px;
 }
@@ -2043,6 +2045,7 @@ a {
 }
 .hd2-chat {
   display: grid;
+  bottom: var(--safe-bottom);
   gap: 6px;
   /* chữ to thì khung rộng theo để mỗi dòng vẫn đọc đủ ý */
   width: min(calc(25 * var(--chat-fs, 12px)), 55vw);

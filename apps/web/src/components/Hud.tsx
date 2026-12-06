@@ -293,14 +293,17 @@ export function Hud({
   };
 
   return (
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+    <div
+      className={outdoorPosition ? "hd2-outdoors" : undefined}
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+    >
       {outdoorPosition && !settings && (
         <MobileDriveControls bridge={bridge} mode={prefs.driveMode} leftHand={prefs.leftHand} sens={prefs.steerSens} />
       )}
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
       <section
         className="hd2-left"
-        style={{ ...corner, top: "var(--safe-top)", left: "var(--safe-left)" }}
+        style={{ top: "var(--safe-top)", left: "var(--safe-left)" }}
       >
         <div className="hd2-res">
           <span className="pill" data-tip="Xu: tiền mua hạt, đồ. Bấm + để bán nông sản lấy Xu">
@@ -553,7 +556,6 @@ export function Hud({
           ...corner,
           ["--chat-fs" as string]: `${prefs.chatSize}px`,
           left: "var(--safe-left)",
-          bottom: "var(--safe-bottom)",
         }}
       >
         <div className="hd2-chat-head">

@@ -4,6 +4,7 @@ import React from "react";
 import { StaticAssetsWorker } from "../components/StaticAssetsWorker";
 import { ErrorReporting } from "../components/ErrorReporting";
 import "./globals.css";
+import "./hud-responsive.css";
 
 // Font có đủ dấu tiếng Việt, tải sẵn khi build (không gọi Google lúc chạy)
 const font = Be_Vietnam_Pro({

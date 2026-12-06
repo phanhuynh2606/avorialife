@@ -88,3 +88,34 @@
   height: 52px;
   font-size: 22px;
 }
+
+@media (width <= 700px) {
+  .root {
+    left: var(--safe-left);
+    right: calc(var(--safe-right) + var(--hud-dock-space));
+    gap: 6px;
+  }
+  /* Còi nằm trên hai bàn đạp để cụm lái luôn vừa phần chừa bên cạnh cột nút. */
+  .pedals {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+    justify-items: end;
+    gap: 4px;
+  }
+  .pedals:not(:has(.gas)) { grid-template-columns: 44px; }
+  .horn { grid-column: 1 / -1; }
+  .left .pedals { justify-items: start; }
+  .turns { gap: 4px; }
+  .btn { width: 44px; height: 44px; font-size: 14px; }
+  .gas { height: 56px; }
+  .brake { padding: 0; font-size: 12px; }
+  .wheel { width: 92px; height: 92px; }
+  .wheel { border-width: 10px; }
+}
+
+@media (width <= 700px) and (orientation: landscape) {
+  .root {
+    left: calc(var(--safe-left) + var(--hud-chat-lane) + 8px);
+    bottom: var(--safe-bottom);
+  }
+}
