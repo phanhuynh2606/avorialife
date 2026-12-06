@@ -28,6 +28,7 @@ import {
   LICENSE_CENTER_POI,
   SHIPPER_CLASS,
   shipperClassForVehicle,
+  type VehicleDef,
 } from "@avoria/game-config";
 import {
   DRIVING_EXAM_ACTION,
@@ -42,8 +43,31 @@ import { GameConfigService } from "../game-config/game-config.service";
 
 const { THEORY, SAFETY, PRACTICE, FAILED, PASSED } = DrivingExamPhase;
 const activePhases = [THEORY, SAFETY, PRACTICE];
+const VEHICLE_REQUIREMENTS = {
+  [DRIVING_LICENSE.A1]: {
+    kind: SHIPPER_CLASS.MOTO,
+    message: "Cần có xe máy hoặc xe điện để thi bằng A1",
+  },
+  [DRIVING_LICENSE.B]: {
+    kind: SHIPPER_CLASS.CAR,
+    message: "Cần có ô tô để thi bằng B",
+  },
+};
 const isActive = (attempt: DrivingExamAttempt) =>
   attempt.phase !== FAILED && attempt.phase !== PASSED;
+
+async function ownedVehicleClasses(
+  db: Prisma.TransactionClient,
+  playerId: string,
+  fleet: Record<string, VehicleDef>,
+) {
+  const owned = await db.playerVehicle.findMany({
+    where: { playerId },
+    select: { kind: true },
+  });
+  return new Set(owned.map(({ kind }) => shipperClassForVehicle(fleet[kind])));
+}
+
 type Snapshot = ReturnType<typeof DrivingExamSnapshotSchema.parse>;
 const examPresence = z.object({
   exam: z.object({
@@ -86,8 +110,13 @@ export class LicenseService {
   ) {}
 
   async board(playerId: string): Promise<DrivingExamBoard> {
-    const [{ data }, player, attempts] = await Promise.all([
+    const [{ data }, ownedClasses, player, attempts] = await Promise.all([
       this.config.get("shipper"),
+      this.config
+        .get("vehicles")
+        .then(({ data: fleet }) =>
+          ownedVehicleClasses(this.db, playerId, fleet),
+        ),
       this.db.player.findUniqueOrThrow({
         where: { id: playerId },
         select: { drivingLicenses: true },
@@ -120,6 +149,11 @@ export class LicenseService {
     );
     return {
       attempts: views,
+      missingVehicleReasons: Object.fromEntries(
+        Object.entries(VEHICLE_REQUIREMENTS)
+          .filter(([, requirement]) => !ownedClasses.has(requirement.kind))
+          .map(([license, requirement]) => [license, requirement.message]),
+      ),
       licenses: [
         ...new Set([
           ...player.drivingLicenses,
@@ -143,7 +177,10 @@ export class LicenseService {
     const license = DrivingLicenseSchema.safeParse(code);
     if (!license.success)
       throw new BadRequestException("Hạng bằng lái không hợp lệ");
-    const { data } = await this.config.get("shipper");
+    const [{ data }, { data: fleet }] = await Promise.all([
+      this.config.get("shipper"),
+      this.config.get("vehicles"),
+    ]);
     const cfg = data.drivingExam;
     return this.db.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
@@ -179,6 +216,10 @@ export class LicenseService {
         throw new ConflictException("Bạn đã có bằng lái hạng này");
       if (eligibility === "cooldown")
         throw new BadRequestException("Chưa hết thời gian chờ để thi lại");
+      const requirement = VEHICLE_REQUIREMENTS[license.data];
+      const ownedClasses = await ownedVehicleClasses(tx, playerId, fleet);
+      if (!ownedClasses.has(requirement.kind))
+        throw new BadRequestException(requirement.message);
       await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
         outdoorsOnly: true,
       });
@@ -334,9 +375,7 @@ export class LicenseService {
         ? shipperClassForVehicle(fleet[code])
         : null;
     const expected =
-      attempt.license === DRIVING_LICENSE.A1
-        ? SHIPPER_CLASS.MOTO
-        : SHIPPER_CLASS.CAR;
+      VEHICLE_REQUIREMENTS[DrivingLicenseSchema.parse(attempt.license)].kind;
     const start = snapshot.course.checkpoints[0]!;
     if (kind !== expected)
       throw new BadRequestException(

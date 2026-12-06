@@ -4,8 +4,14 @@ import {
   DRIVING_EXAM_PHASE,
   type DrivingExamView,
 } from "@avoria/contracts";
-import { DRIVING_LICENSE, type DrivingLicense } from "@avoria/game-config";
+import {
+  DRIVING_LICENSE,
+  POIS,
+  SHIPPER_GEAR_POI,
+  type DrivingLicense,
+} from "@avoria/game-config";
 import type { DrivingExamState } from "../../hooks/use-driving-exam";
+import { pinCityPoi } from "../../lib/city-pin";
 import { GiCar } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
 import styles from "./DrivingExam.module.css";
@@ -13,6 +19,7 @@ import styles from "./DrivingExam.module.css";
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
+const VEHICLE_SHOP = POIS.find((poi) => poi.code === SHIPPER_GEAR_POI);
 const FAILURE_TEXT: Record<string, string> = {
   theory:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
@@ -35,6 +42,8 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
   );
   const now = useClock(offset);
   const theoryId = active?.phase === THEORY ? active.id : null;
+  const activeVehicleReason =
+    active && board?.missingVehicleReasons?.[active.license];
   useEffect(() => setAnswers({}), [theoryId]);
 
   return (
@@ -57,7 +66,10 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
           ) : (
             <p className="gpn-empty">Đang tải lượt thi…</p>
           ))}
-        {active?.phase === THEORY && (
+        {activeVehicleReason && (
+          <p className="gpn-hint">{activeVehicleReason}</p>
+        )}
+        {active?.phase === THEORY && !activeVehicleReason && (
           <form
             className="gpn-qlist"
             onSubmit={(event) => {
@@ -106,12 +118,15 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
             </button>
           </form>
         )}
-        {(active?.phase === SAFETY || active?.phase === PRACTICE) && (
-          <button type="button" className="gpn-btn" onClick={onClose}>
-            Về sa hình
-          </button>
-        )}
-        {(active?.phase === THEORY || active?.phase === SAFETY) && (
+        {(active?.phase === SAFETY || active?.phase === PRACTICE) &&
+          !activeVehicleReason && (
+            <button type="button" className="gpn-btn" onClick={onClose}>
+              Về sa hình
+            </button>
+          )}
+        {(active?.phase === THEORY ||
+          active?.phase === SAFETY ||
+          activeVehicleReason) && (
           <button
             type="button"
             className="gpn-btn sm alt"
@@ -133,6 +148,7 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                 (attempt) => attempt.license === license,
               );
               const licensed = board.licenses.includes(license);
+              const vehicleReason = board.missingVehicleReasons?.[license];
               const wait = previous?.retryAt
                 ? Date.parse(previous.retryAt) - now
                 : 0;
@@ -149,9 +165,10 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                   ) : (
                     <>
                       <p>
-                        {license === DRIVING_LICENSE.A1
-                          ? "Dùng xe máy hoặc xe điện của bạn."
-                          : "Dùng ô tô của bạn."}
+                        {vehicleReason ??
+                          (license === DRIVING_LICENSE.A1
+                            ? "Dùng xe máy hoặc xe điện của bạn."
+                            : "Dùng ô tô của bạn.")}
                       </p>
                       {previous?.phase === FAILED && (
                         <p className="gpn-hint">
@@ -161,13 +178,25 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                       <button
                         type="button"
                         className="gpn-btn sm"
-                        disabled={busy || wait > 0}
+                        disabled={busy || wait > 0 || !!vehicleReason}
                         onClick={() => setConfirm(license)}
                       >
                         {wait > 0
                           ? `Thi lại sau ${Math.max(1, Math.floor(wait / 1000))} giây`
                           : `Đăng ký thi · ${board.offer.feeXu[license]} Xu`}
                       </button>
+                      {vehicleReason && VEHICLE_SHOP && (
+                        <button
+                          type="button"
+                          className="gpn-btn sm alt"
+                          onClick={() => {
+                            pinCityPoi(VEHICLE_SHOP);
+                            onClose();
+                          }}
+                        >
+                          Dẫn đường đến {VEHICLE_SHOP.name}
+                        </button>
+                      )}
                     </>
                   )}
                 </section>
@@ -225,17 +254,23 @@ export function DrivingExamHud({
     ? Math.max(0, Date.parse(attempt.deadlineAt) - now)
     : 0;
   const seconds = Math.max(1, Math.floor(remaining / 1000));
+  const vehicleReason = exam.board?.missingVehicleReasons?.[attempt.license];
+  const isA1 = attempt.license === DRIVING_LICENSE.A1;
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <strong>
         <GiCar aria-hidden /> Sa hình bằng {attempt.license}
       </strong>
-      {attempt.phase === SAFETY ? (
+      {vehicleReason ? (
+        <p>{vehicleReason}</p>
+      ) : attempt.phase === SAFETY ? (
         <>
           <p>
             {inGround
               ? "Dừng trong vòng vàng để bắt đầu."
-              : "Hãy lên đúng hạng xe tại cửa trung tâm sát hạch."}
+              : isA1
+                ? "Lên xe máy/xe điện của bạn tại cửa trung tâm sát hạch."
+                : "Lên ô tô của bạn tại cửa trung tâm sát hạch."}
           </p>
           <button
             type="button"
@@ -247,9 +282,7 @@ export function DrivingExamHud({
                 : onEnter
             }
           >
-            {attempt.license === DRIVING_LICENSE.A1
-              ? "Đội mũ và vào thi"
-              : "Thắt dây an toàn và vào thi"}
+            {isA1 ? "Đội mũ và vào thi" : "Thắt dây an toàn và vào thi"}
           </button>
         </>
       ) : (
@@ -266,14 +299,14 @@ export function DrivingExamHud({
           {exam.error}
         </p>
       )}
-      {inGround && (
+      {(inGround || vehicleReason) && (
         <button
           type="button"
           className="gpn-btn sm alt"
           disabled={exam.busy}
           onClick={onAbandon}
         >
-          Bỏ thi và ra phố
+          {inGround ? "Bỏ thi và ra phố" : "Bỏ thi"}
         </button>
       )}
     </aside>

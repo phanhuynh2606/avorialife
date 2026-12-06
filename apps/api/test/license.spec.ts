@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_EXAM_PHASE,
+  DrivingExamBoardSchema,
   DrivingExamViewSchema,
 } from "@avoria/contracts";
 import { type DrivingExamAttempt, type PrismaClient } from "@avoria/database";
@@ -27,7 +28,7 @@ const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
 const { THEORY, SAFETY, JUDGE, ABANDON } = DRIVING_EXAM_ACTION;
 const { FAILED, PASSED, PRACTICE } = DRIVING_EXAM_PHASE;
 
-function fixture() {
+function fixture(ownedKinds = ["motorbike"]) {
   charge.mockReset();
   const player = { drivingLicenses: [] as string[] };
   lock.mockResolvedValue(player);
@@ -37,11 +38,14 @@ function fixture() {
     ...LICENSE_CENTER_POI.at,
     zoneId: LICENSE_CENTER_POI.zoneId,
     cityVisit: "visit",
-    vehicle: "motorbike",
+    vehicle: null,
   };
   let examPresence: object | undefined;
   const paths = new Map<string, string[]>();
   const tx = {
+    playerVehicle: {
+      findMany: vi.fn(async () => ownedKinds.map((kind) => ({ kind }))),
+    },
     player: {
       update: vi.fn(async () => {
         player.drivingLicenses.push("A1");
@@ -97,6 +101,7 @@ function fixture() {
     },
   };
   const db = {
+    playerVehicle: tx.playerVehicle,
     player: { findUniqueOrThrow: async () => player },
     drivingExamAttempt: tx.drivingExamAttempt,
     $transaction: async (callback: (client: typeof tx) => unknown) =>
@@ -135,6 +140,51 @@ function fixture() {
 }
 
 afterEach(() => vi.useRealTimers());
+
+it.each([
+  ["A1", ["bicycle"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
+  ["A1", ["bicycle", "car"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
+  ["B", ["bicycle", "motorbike"], "Cần có ô tô để thi bằng B"],
+] as const)(
+  "từ chối đăng ký %s khi chỉ có xe sai hạng",
+  async (license, kinds, message) => {
+    const { service, tx } = fixture([...kinds]);
+    await expect(
+      service.start("player", license, "missing"),
+    ).rejects.toMatchObject({
+      status: 400,
+      message,
+    });
+    expect(tx.playerVehicle.findMany).toHaveBeenCalledWith({
+      where: { playerId: "player" },
+      select: { kind: true },
+    });
+    expect(tx.drivingExamAttempt.create).not.toHaveBeenCalled();
+    expect(charge).not.toHaveBeenCalled();
+    expect(
+      DrivingExamBoardSchema.parse(await service.board("player"))
+        .missingVehicleReasons,
+    ).toMatchObject({ [license]: message });
+  },
+);
+
+it.each([
+  ["A1", "motorbike"],
+  ["A1", "ebike"],
+  ["B", "car"],
+])(
+  "cho đăng ký %s bằng xe sở hữu %s khi chưa lên xe",
+  async (license, kind) => {
+    const { service, tx } = fixture([kind]);
+    const started = await service.start("player", license, "eligible");
+    expect(started).toMatchObject({
+      license,
+      phase: DRIVING_EXAM_PHASE.THEORY,
+    });
+    expect(tx.drivingExamAttempt.create).toHaveBeenCalledTimes(1);
+    expect(charge).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; request khác không trừ phí trong cooldown", async () => {
   vi.useFakeTimers();
@@ -180,6 +230,27 @@ it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; req
     initial.id,
   );
   expect(charge).toHaveBeenCalledTimes(2);
+});
+
+it("báo thiếu xe và vẫn cho bỏ lượt sau khi đã qua lý thuyết", async () => {
+  const ownedKinds = ["motorbike"];
+  const { service, snapshot } = fixture(ownedKinds);
+  const { id } = await service.start("player", "A1", "lost-vehicle");
+  await service.advance("player", {
+    action: THEORY,
+    attemptId: id,
+    answers: snapshot().questions.map((question) => question.correct),
+  });
+  ownedKinds.pop();
+  const board = await service.board("player");
+  expect(board.attempts).toMatchObject([
+    { id, phase: DRIVING_EXAM_PHASE.SAFETY },
+  ]);
+  expect(board.missingVehicleReasons).toHaveProperty("A1");
+  expect(
+    await service.advance("player", { action: ABANDON, attemptId: id }),
+  ).toMatchObject({ phase: FAILED, result: "abandoned" });
+  expect(charge).toHaveBeenCalledTimes(1);
 });
 
 it("kết thúc lượt hết giờ khi quay lại sau lúc mất kết nối", async () => {

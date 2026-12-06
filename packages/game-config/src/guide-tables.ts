@@ -401,6 +401,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ],
         ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
         ["Thi bằng tại Quảng Trường Bến Sen", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
+        ["Xe cần sở hữu trước khi đăng ký thi", "A1: xe máy hoặc xe điện · B: ô tô"],
         ["Điều kiện thi bằng", `Đúng ${exam.passScore}/${exam.questionCount} câu trở lên và đúng câu điểm liệt · Thực hành ${duration(exam.practicalSeconds)} · Thi lại sau ${duration(exam.retryCooldown)}`],
         ["Lời mời khi đang trong ca", `${duration(shipper.offerLeaseSeconds)} để nhận · chờ ${duration(shipper.skipBackoffSeconds)} sau khi bỏ qua`],
         ["Xác nhận dừng tại điểm lấy hoặc giao", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],

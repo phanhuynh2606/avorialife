@@ -8,6 +8,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Điện thoại gọn còn 7 app, mở ngay trong máy. Dùng Crab để nhận đơn giao hàng và mở Ví để xem số dư, lịch sử Xu, Ngọc và Phiếu.",
       "Khi hết hạt giống, Gieo hết báo đúng số ô còn trống và tên hạt đã hết.",
       "Cẩm nang ghi rõ chi phí khai hoang ô thứ 7 và mức tăng giá cho mỗi ô tiếp theo.",
+      "Trung tâm sát hạch báo xe cần có cho từng hạng bằng trước khi thu lệ phí và có nút dẫn đường đến Cửa Hàng Xe Chú Bảy.",
       "Chạm vào người chơi cùng khu công viên hoặc cùng tầng Cung Giải Trí để rủ chơi trò hai người.",
       "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",

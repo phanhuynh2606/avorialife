@@ -100,6 +100,9 @@ export function useDrivingExam(
 
   const attemptId = active?.id;
   const phase = active?.phase;
+  const missingVehicle = !!(
+    active && board?.missingVehicleReasons?.[active.license]
+  );
   const course = active?.course;
   const checkpoint = active?.next ?? 0;
   useEffect(() => {
@@ -187,9 +190,9 @@ export function useDrivingExam(
   );
 
   useEffect(() => {
-    if (groundReady && phase === SAFETY && attemptId)
+    if (groundReady && phase === SAFETY && attemptId && !missingVehicle)
       void run({ action: DRIVING_EXAM_ACTION.SAFETY, attemptId });
-  }, [attemptId, groundReady, phase, run]);
+  }, [attemptId, groundReady, missingVehicle, phase, run]);
 
   return { active, board, error, busy, offset, refresh, run };
 }

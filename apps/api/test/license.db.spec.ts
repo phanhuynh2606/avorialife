@@ -38,6 +38,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           username: key,
           displayName: key,
           wallet: { create: { gold: 1000 } },
+          vehicles: { create: { kind: "motorbike" } },
         },
       });
       const [first, retry] = await Promise.all([

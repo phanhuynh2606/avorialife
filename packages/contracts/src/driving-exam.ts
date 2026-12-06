@@ -68,6 +68,7 @@ export const DrivingExamViewSchema = z.object({
 export const DrivingExamBoardSchema = z.object({
   attempts: z.array(DrivingExamViewSchema),
   licenses: z.array(z.string()),
+  missingVehicleReasons: z.record(z.string()).optional(),
   offer: z.object({
     feeXu: z.object({ A1: z.number(), B: z.number() }),
     questionCount: z.number(),
