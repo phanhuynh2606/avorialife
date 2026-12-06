@@ -174,6 +174,7 @@ export function GamePanel({
   onTab,
   footer,
   size = "lg",
+  embedded = false,
   children,
 }: {
   title: string;
@@ -184,14 +185,40 @@ export function GamePanel({
   onTab?: (id: string) => void;
   footer?: React.ReactNode;
   size?: "sm" | "lg" | "wide";
+  embedded?: boolean;
   children: React.ReactNode;
 }) {
-  useEscape(onClose);
+  useEscape(onClose, !embedded);
   // Bảng mở là mount, đóng là unmount: một chỗ cho mọi bảng
   useEffect(() => {
     playSound("ui_open");
     return () => playSound("ui_close");
   }, []);
+  const tabBar = tabs && (
+    <nav className="gpn-tabs" role="tablist">
+      {tabs.map((t) => (
+        <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => { if (t.id !== tab) playSound("ui_tab"); onTab?.(t.id); }}>
+          {t.icon && <span aria-hidden>{t.icon}</span>}
+          {t.label}
+          {t.badge ? <b>{t.badge}</b> : null}
+        </button>
+      ))}
+    </nav>
+  );
+  const content = (
+    <>
+      <div className="gpn-body">{children}</div>
+      {footer && <footer className="gpn-foot">{footer}</footer>}
+    </>
+  );
+  if (embedded) {
+    return (
+      <section className="gpn gpn-embedded" aria-label={title}>
+        {tabBar}
+        {content}
+      </section>
+    );
+  }
   return (
     <div className="gpn-overlay" onClick={onClose}>
       <section className={`gpn gpn-${size}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -200,23 +227,12 @@ export function GamePanel({
         </span>
         <header className="gpn-head">
           <h2>{title}</h2>
-          {tabs && (
-            <nav className="gpn-tabs" role="tablist">
-              {tabs.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => { if (t.id !== tab) playSound("ui_tab"); onTab?.(t.id); }}>
-                  {t.icon && <span aria-hidden>{t.icon}</span>}
-                  {t.label}
-                  {t.badge ? <b>{t.badge}</b> : null}
-                </button>
-              ))}
-            </nav>
-          )}
+          {tabBar}
         </header>
         <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
           ✕
         </button>
-        <div className="gpn-body">{children}</div>
-        {footer && <footer className="gpn-foot">{footer}</footer>}
+        {content}
       </section>
     </div>
   );
@@ -229,6 +245,7 @@ export function AlertDialog({
   cancel,
   action,
   destructive,
+  embedded = false,
   onCancel,
   onAction,
 }: {
@@ -237,18 +254,18 @@ export function AlertDialog({
   cancel: string;
   action: string;
   destructive?: boolean;
+  embedded?: boolean;
   onCancel: () => void;
   onAction: () => void;
 }) {
-  useEscape(onCancel);
+  useEscape(onCancel, !embedded);
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => cancelRef.current?.focus(), []);
-  return (
-    <div className="lg-alert-overlay">
+  const content = (
       <section
         className="lg-alert lg-surface"
-        role="alertdialog"
-        aria-modal="true"
+        role={embedded ? "group" : "alertdialog"}
+        aria-modal={embedded ? undefined : true}
         aria-labelledby="lg-alert-title"
       >
         <h2 id="lg-alert-title">{title}</h2>
@@ -266,8 +283,8 @@ export function AlertDialog({
           </button>
         </div>
       </section>
-    </div>
   );
+  return embedded ? content : <div className="lg-alert-overlay">{content}</div>;
 }
 
 /** Ô vật phẩm vuông bo góc dùng chung trong Cửa hàng và Túi đồ: icon to, tên, giá/nhãn phụ, số lượng góc, ổ khoá nếu chưa đủ cấp. */

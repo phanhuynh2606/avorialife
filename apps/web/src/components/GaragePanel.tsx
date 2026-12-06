@@ -6,7 +6,7 @@ import { FUEL_CONFIG, VEHICLES, type VehicleCode, vehicleCategoryLabel } from "@
 import { api, ApiError } from "../lib/api";
 import { useChargeLeft } from "../hooks/use-charge-left";
 import { GamePanel } from "./ui";
-import { VehIcon } from "./icons";
+import { GiCar, VehIcon } from "./icons";
 import type { VehicleState } from "./VehiclePanel";
 
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
@@ -61,6 +61,7 @@ function GarageCard({
 export function GaragePanel({
   state,
   inCity = false,
+  embedded = false,
   onChanged,
   onDriveToCity,
   onClose,
@@ -68,6 +69,7 @@ export function GaragePanel({
 }: {
   state: VehicleState;
   inCity?: boolean;
+  embedded?: boolean;
   onChanged: (next: VehicleState) => void;
   onDriveToCity: () => void;
   onClose: () => void;
@@ -94,7 +96,7 @@ export function GaragePanel({
   };
 
   return (
-    <GamePanel title="Lán Xe Nông Trại" icon="🛵" onClose={onClose}>
+    <GamePanel title="Lán Xe Nông Trại" icon={<GiCar />} onClose={onClose} embedded={embedded}>
       <div className="gpn-qlist">
         <p style={{ margin: 0 }}>
           Chọn 1 chiếc đậu dưới lán để chuẩn bị ra phố. Đổ xăng & sạc điện thực hiện tại Cây xăng / Trạm sạc ngoài phố.

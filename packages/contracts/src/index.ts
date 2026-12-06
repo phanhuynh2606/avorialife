@@ -1,4 +1,5 @@
 import { z } from "zod";
+export * from "./wallet";
 import { AccountIdSchema, InventoryItemIdSchema, PlayerIdSchema } from "./ids";
 import type { RealtimeMarriage } from "./marriage";
 export * from "./ids";

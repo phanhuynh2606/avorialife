@@ -1995,6 +1995,11 @@ a {
   font-size: 11px;
   line-height: 16px;
 }
+.hb-badge-dot {
+  min-width: 11px;
+  height: 11px;
+  padding: 0;
+}
 .hb.big .hb-ic {
   width: 68px;
   height: 68px;
@@ -4134,8 +4139,7 @@ a {
   width: min(336px, calc(100vw - 24px));
   padding: 5px;
   border-radius: 46px;
-  /* Khung Titan Sa Mạc ánh đồng thon gọn */
-  background: linear-gradient(145deg, #e5d2ba 0%, #a58f78 48%, #635345 100%);
+  background: linear-gradient(145deg, #bd955e 0%, #73502d 48%, #392518 100%);
   box-shadow:
     0 0 0 1px rgba(42, 30, 18, 0.9),
     0 28px 64px rgba(0, 0, 0, 0.75),
@@ -4187,29 +4191,14 @@ a {
 }
 .ph-screen {
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: 14px;
   height: min(588px, calc(100dvh - 62px));
   padding: 10px 12px 9px;
   border-radius: 35px;
-  /* Hình nền iOS sáng đẹp kiểu hoàng hôn Xóm Vườn */
   background:
-    radial-gradient(
-      circle at 85% 14%,
-      rgba(255, 190, 96, 0.5),
-      transparent 48%
-    ),
-    radial-gradient(
-      circle at 14% 46%,
-      rgba(86, 178, 224, 0.38),
-      transparent 52%
-    ),
-    radial-gradient(
-      circle at 58% 86%,
-      rgba(108, 198, 96, 0.32),
-      transparent 55%
-    ),
-    linear-gradient(180deg, #1e334d 0%, #223e36 52%, #16241b 100%);
+    radial-gradient(circle at 80% 12%, #815732 0%, transparent 57%),
+    linear-gradient(155deg, #553a24, #2c2416 78%);
   color: #f8f3e8;
   overflow: hidden;
 }
@@ -4256,27 +4245,11 @@ a {
   padding: 1px;
   background: linear-gradient(90deg, #63d86b 85%, transparent 85%) content-box;
 }
-.ph-pager {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  cursor: grab;
-  user-select: none;
-}
-.ph-pager::-webkit-scrollbar {
-  display: none;
-}
-.ph-pager:active {
-  cursor: grabbing;
-}
 .ph-page {
-  flex: 0 0 100%;
-  width: 100%;
-  scroll-snap-align: start;
   display: grid;
-  gap: 18px;
-  align-content: start;
+  grid-template-rows: auto minmax(min-content, 1fr);
+  min-width: 0;
+  gap: 20px;
   overflow-y: auto;
 }
 .ph-widgets {
@@ -4328,7 +4301,8 @@ a {
 }
 .ph-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
   gap: 14px 6px;
 }
 .ph-app {
@@ -4352,20 +4326,12 @@ a {
   transform: scale(0.95);
 }
 .ph-app strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.2;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: break-word;
-}
-.ph-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ph-links > * {
-  flex: 1 0 auto;
 }
 .ph-pill-nav {
   display: flex;
@@ -4385,31 +4351,10 @@ a {
 .ph-pill-nav:hover {
   background: rgba(255, 255, 255, 0.16);
 }
-.ph-dots {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-}
-.ph-dots button {
-  width: 7px;
-  height: 7px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.28);
-  cursor: pointer;
-  transition:
-    width 0.15s,
-    background 0.15s;
-}
-.ph-dots button.active {
-  width: 18px;
-  border-radius: 999px;
-  background: #fff7df;
-}
 .ph-dock {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
   gap: 8px;
   padding: 10px 8px 8px;
   border-radius: 22px;
@@ -4449,9 +4394,6 @@ a {
 .ph-t-gold {
   background: linear-gradient(160deg, #f0bc4d, #b87616);
 }
-.ph-t-amber {
-  background: linear-gradient(160deg, #c28448, #78481d);
-}
 .ph-t-blue {
   background: linear-gradient(160deg, #529ce4, #285d99);
 }
@@ -4466,18 +4408,13 @@ a {
 }
 .ph-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   background: #e13b2f;
-  border: 2px solid #0a0a0d;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 900;
-  line-height: 14px;
+  border: 2px solid #fff4dc;
 }
 .ph-event-card {
   display: grid;
@@ -4492,29 +4429,8 @@ a {
 .ph-event-card p {
   margin: 0;
   font-size: 12.5px;
-  color: rgba(248, 240, 220, 0.85);
+  color: inherit;
   line-height: 1.5;
-}
-.ph-tips-card {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-.ph-tips-card strong {
-  font-size: 13px;
-  color: #fff7df;
-}
-.ph-tips-card ul {
-  margin: 0;
-  padding-left: 16px;
-  display: grid;
-  gap: 5px;
-  font-size: 12px;
-  color: rgba(248, 240, 220, 0.84);
-  line-height: 1.4;
 }
 .ph-home-bar {
   display: block;
@@ -4537,6 +4453,8 @@ a {
 }
 .ph-inline-app {
   display: grid;
+  min-width: 0;
+  min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
 }
@@ -4546,6 +4464,8 @@ a {
   align-content: start;
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
   padding: 9px;
   border: 2px solid #9a6434;
   border-radius: 14px;
@@ -4555,7 +4475,7 @@ a {
   line-height: 1.4;
   overflow-wrap: break-word;
 }
-.ph-inline-body article {
+.ph-inline-body > article {
   min-width: 0;
   padding: 8px;
   border: 1px solid #c9a574;
@@ -4565,7 +4485,7 @@ a {
 .ph-inline-body p {
   margin: 0;
 }
-.ph-inline-body article p {
+.ph-inline-body > article p {
   margin-top: 3px;
 }
 .ph-inline-body .gpn-btn {
@@ -4575,6 +4495,35 @@ a {
 }
 .ph-inline-body article .gpn-btn {
   margin-top: 6px;
+}
+.ph-inline-body h3 {
+  margin: 0;
+  font-size: 1em;
+}
+.ph-inline-body .gpn-embedded,
+.ph-inline-body .lg-alert {
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  box-shadow: none;
+}
+.gpn-embedded {
+  display: block;
+  border-radius: 10px;
+}
+.gpn-embedded .gpn-body {
+  overflow: visible;
+  padding: 8px;
+}
+.gpn-embedded .gpn-foot {
+  padding: 8px;
+}
+.gpn-embedded .gpn-tabs button {
+  white-space: normal;
+  text-align: start;
+}
+.gpn-embedded .vh-grid {
+  grid-template-columns: minmax(0, 1fr);
 }
 .ph-map-app {
   min-height: 0;

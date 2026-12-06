@@ -90,6 +90,7 @@ function RoundBtn({
   icon,
   label,
   badge,
+  badgeDot,
   big,
   guide,
   onGuided,
@@ -98,6 +99,7 @@ function RoundBtn({
   icon: IconName;
   label: string;
   badge?: number | string;
+  badgeDot?: boolean;
   big?: boolean;
   /** Nút đang được chỉ dẫn (trùng icon thì nhấp nháy) */
   guide?: IconName;
@@ -109,10 +111,11 @@ function RoundBtn({
       type="button"
       className={`hb${big ? " big" : ""}${guide === icon ? " guide" : ""}`}
       onClick={() => { if (guide === icon) onGuided?.(); onClick(); }}
-      aria-label={label}
+      aria-label={badgeDot ? `${label}, có thông báo mới` : label}
     >
       <span className="hb-ic">{React.createElement(Icon[icon])}</span>
       {badge ? <b className="hb-badge">{badge}</b> : null}
+      {badgeDot && <b className="hb-badge hb-badge-dot" aria-hidden />}
       <small>{label}</small>
     </button>
   );
@@ -137,6 +140,7 @@ export function Hud({
   onKitchen,
   onMarket,
   onPhone,
+  phoneBadge,
   questBadge,
   giftBadge,
   friendBadge,
@@ -171,6 +175,7 @@ export function Hud({
   onMail?: () => void;
   onNotifications?: () => void;
   onKitchen?: () => void;
+  phoneBadge?: boolean;
   /** Dòng nhiệm vụ ghim dưới avatar (cốt truyện đang theo) */
   pinned?: React.ReactNode;
   /** Nút HUD cần bấm cho nhiệm vụ đang theo */
@@ -534,7 +539,8 @@ export function Hud({
           />
           <RoundBtn guide={guide} onGuided={onGuided} icon="shop" label="Cửa hàng" big onClick={onShop} />
           {onPhone && (
-            <RoundBtn guide={guide} onGuided={onGuided} icon="phone" label="Điện thoại" onClick={onPhone} />
+            <RoundBtn guide={guide} onGuided={onGuided} icon="phone" label="Điện thoại"
+              badgeDot={phoneBadge} onClick={onPhone} />
           )}
         </section>
       </div>

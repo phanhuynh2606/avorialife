@@ -224,7 +224,7 @@ export const DAILY_QUEST_POOL: (QuestDefInput & { locations: QuestLocation[] })[
   },
   {
     code: "d_order",
-    locations: [{ label: "Bảng Đơn hàng trên điện thoại hoặc nút Đơn hàng ở vườn nhà" }],
+    locations: [{ label: "Nút Đơn hàng ở vườn nhà" }],
     name: "Hoàn thành 2 đơn hàng",
     event: "order_done",
     target: 2,
@@ -720,7 +720,7 @@ export const STORY_DIALOG: Record<
       "Chú Sáu: Bà Tư bữa nay đau lưng, vườn bà khô queo. Cháu qua tưới giùm bà mấy luống, chú bận ruộng quá.",
       "Xong rồi ra hồ câu giùm bà một con cá nấu canh. Ông Năm ở chòi câu cho mượn cần tre đó.",
     ],
-    remind: ["Vườn Bà Tư ở ngay bên cạnh. Mở điện thoại, mục Bạn Bè là thấy. Câu cá thì bấm M mở Bản đồ, tìm chòi câu."],
+    remind: ["Vườn Bà Tư ở ngay bên cạnh. Bấm nút Bạn bè trên HUD để tìm vườn. Câu cá thì bấm M mở Bản đồ, tìm chòi câu."],
     done: [
       "Chú Sáu: Bà Tư khen cháu quá trời. Hàng xóm là vậy đó, tối lửa tắt đèn có nhau. Mai mốt kết bạn với ai thì cũng qua lại vậy nghen.",
     ],

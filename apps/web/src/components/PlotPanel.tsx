@@ -290,7 +290,7 @@ export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, c
       {tree.owned && !ripe && (
         <div className="gp-bar"><i style={{ width: `${pct}%` }} /><span><StatusIcon.hourglass /> {remaining(tree.readyAt, offset, now)}</span></div>
       )}
-      {!tree.owned && <div className="gp-empty">Mua cây giống ở Điện thoại → Nhà & Vườn.</div>}
+      {!tree.owned && <div className="gp-empty">Bấm vào nhà rồi chọn Vườn cây để mua cây giống.</div>}
       {ripe && (
         <button type="button" className="gp-big" onClick={harvest}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

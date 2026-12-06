@@ -63,12 +63,6 @@ export const MarketPanel: ComponentType<
   ssr: false,
 });
 
-export const GuildPanel: ComponentType<
-  ComponentProps<typeof import("../GuildPanel").GuildPanel>
-> = dynamic(() => import("../GuildPanel").then((m) => m.GuildPanel), {
-  ssr: false,
-});
-
 export const MailPanel: ComponentType<
   ComponentProps<typeof import("../MailPanel").MailPanel>
 > = dynamic(() => import("../MailPanel").then((m) => m.MailPanel), {
@@ -100,9 +94,9 @@ export const VetPanel: ComponentType<
   ssr: false,
 });
 
-export const PhonePanel: ComponentType<
-  ComponentProps<typeof import("../PhonePanel").PhonePanel>
-> = dynamic(() => import("../PhonePanel").then((m) => m.PhonePanel), {
+export const PlayPhone: ComponentType<
+  ComponentProps<typeof import("./PlayPhone").PlayPhone>
+> = dynamic(() => import("./PlayPhone").then((m) => m.PlayPhone), {
   ssr: false,
 });
 

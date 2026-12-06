@@ -151,7 +151,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.
 - `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
-- Điện thoại trong `/play` mở `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
+- Điện thoại trong `/play` nhúng nội dung `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
 ```
 src/app/<route>/page.tsx     # route chỉ ghép component + hook (play, create, login, register, lab/*)
 src/components/              # chỉ component
@@ -172,7 +172,8 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
 - `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi sa hình tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge. `DrivingGround.tsx` chỉ dựng nền, cổng và sa hình; realtime giới hạn mẫu thi trong vùng riêng của người chơi.
-- `PhonePanel` dùng `play/PhoneAppOverview.tsx` để tra cứu trong điện thoại và mở `ShipperPanel.tsx` qua nút Phóng to. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
+- `play/PlayPhone.tsx` ghép nội dung các app vào `PhonePanel`. Crab, Lán Xe và Hợp tác xã dùng thân `GamePanel` ở chế độ nhúng. Bản Đồ có nút Phóng to. Ví dùng `play/PhoneWallet.tsx` và lịch sử của người chơi từ `apps/api/src/modules/wallet/`.
+- `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với Crab và hiển thị chặng ngoài phố.
 
 `MarriagePanel.tsx` nằm trong tab Kết Hôn của `FriendsPanel`. Icon nhẫn và trái tim nằm tại `apps/web/public/icons/marriage/`.
 

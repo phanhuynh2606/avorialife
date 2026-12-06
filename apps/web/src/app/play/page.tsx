@@ -12,14 +12,13 @@ import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
-import type { PhoneApp } from "../../components/PhonePanel";
 import { DecorBar } from "../../components/DecorBar";
 import { JobTracker } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
 import { useFarmKitchen } from "../../hooks/use-farm-kitchen";
-import { phoneAppBadges, useBadges } from "../../hooks/use-badges";
+import { useBadges } from "../../hooks/use-badges";
 import { useOpsAnnouncements } from "../../hooks/use-ops-announcements";
 import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
@@ -31,7 +30,7 @@ import { NotificationFeedPanel } from "../../components/notifications/Notificati
 import { PlayLoading } from "../../components/play/PlayLoading";
 import { getPlayLoadingState } from "../../lib/play-loading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
-import { useShipper } from "../../hooks/use-shipper";
+import { useShipper, useShipperOfferBadge } from "../../hooks/use-shipper";
 import { useDrivingExam } from "../../hooks/use-driving-exam";
 import { DrivingExamHud, DrivingExamPanel, drivingExamOutcome } from "../../components/play/DrivingExam";
 import drivingExamStyles from "../../components/play/DrivingExam.module.css";
@@ -41,9 +40,9 @@ import { UnlockCard } from "../../components/UnlockCard";
 import {
   InventoryPanel, NpcShopPanel, GiftPanel, QuestPanel,
   FriendsPanel, OrdersPanel, ShipperPanel, BarnPanel,
-  KitchenPanel, MarketPanel, GuildPanel, MailPanel,
+  KitchenPanel, MarketPanel, MailPanel,
   MinigamePanel, CityPoiSheet, GaragePanel, VetPanel,
-  PhonePanel, PlotPanel, TreePanel, HomeSheet,
+  PlayPhone, PlotPanel, TreePanel, HomeSheet,
   ExpandPlotSheet, ChatReportSheet, PlayerCardSheet,
 } from "../../components/play/PlayPanels";
 import { ShipperHud } from "../../components/play/ShipperHud";
@@ -91,7 +90,6 @@ export default function PlayPage() {
   // Tab mở sẵn khi bấm rương/bảng nhật ký ngoài vườn; đóng panel thì về mặc định
   const [propTab, setPropTab] = useState<string | undefined>();
   const [marketOpen, setMarketOpen] = useState(false);
-  const [guildOpen, setGuildOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [shipperOpen, setShipperOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -191,7 +189,7 @@ export default function PlayPage() {
   const closeModals = useCallback(() => {
     setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
-    setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false); setGuildOpen(false);
+    setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
@@ -236,7 +234,8 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
+  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
+  const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
   const inDrivingGround = interior === DRIVING_GROUND.code;
   const pendingExamOutcome = useRef<string | null>(null);
   const onDrivingExamChanged = useCallback((attempt: DrivingExamView) => {
@@ -465,7 +464,7 @@ export default function PlayPage() {
       setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
       setInventory(false); setGiftOpen(false); setQuestOpen(false);
       setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setBarnOpen(null);
-      setKitchenOpen(false); setMarketOpen(false); setGuildOpen(false);
+      setKitchenOpen(false); setMarketOpen(false);
       const nudge = needLine(NPC_NAME[{ sau: "chu_sau", tin: "anh_tin", tu: "ba_tu" }[event.npc]]!, profileRef.current ?? {});
       if (nudge) setToast(nudge);
       // đang giao dịch với 1 NPC thì bỏ qua lệnh mở NPC khác (tránh mất form đang nhập)
@@ -513,9 +512,33 @@ export default function PlayPage() {
   const cityIntroVisible = place === "city" && cityIntroOpen;
   const guidancePaused = singleTab.inactive || visiting || roadExam || paused3d || cityPoi || cityIntroVisible ||
     inventory || npc || giftOpen || questOpen || friendsOpen || kitchenOpen || marketOpen ||
-    guildOpen || ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
+    ordersOpen || shipperOpen || mailOpen || notificationsOpen || barnOpen || selectedPlot !== null ||
     phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
     sideOpen || homeOpen || reportMsg || playerCard;
+  const onPhoneChanged = () => void refreshAll().catch(() => undefined);
+  const garage = {
+    state: vehicleState,
+    inCity: place === "city",
+    onChanged: setVehicleState,
+    onDriveToCity: () => {
+      if (!profile) return setToast("Đăng nhập để ra phố gặp mọi người");
+      setAutoRideCity(true);
+      joinCity();
+    },
+    onToast: setToast,
+  };
+  const crab = {
+    board: shipper.board,
+    clockOffset: shipper.clockOffset,
+    loadError: shipper.error,
+    offer: shipperOffer,
+    onOfferAnswered: onShipperOfferAnswered,
+    inCity: place === "city" && !interior,
+    level: level ?? 1,
+    onRefresh: shipper.refresh,
+    onChanged: onPhoneChanged,
+    onToast: setToast,
+  };
 
   return (
     <main
@@ -657,6 +680,7 @@ export default function PlayPage() {
           onKitchen={() => { closeModals(); setKitchenOpen(true); }}
           onMarket={() => { closeModals(); setMarketOpen(true); }}
           onPhone={() => { closeModals(); setPhoneOpen(true); }}
+          phoneBadge={phoneBadge}
           onLogout={async () => {
             await logout();
             router.replace("/login");
@@ -834,18 +858,7 @@ export default function PlayPage() {
         document.body,
       )}
       {garageOpen && createPortal(
-        <GaragePanel
-          state={vehicleState}
-          inCity={place === "city"}
-          onChanged={setVehicleState}
-          onDriveToCity={() => {
-            if (!profile) return setToast("Đăng nhập để ra phố gặp mọi người");
-            setAutoRideCity(true);
-            joinCity();
-          }}
-          onClose={() => setGarageOpen(false)}
-          onToast={setToast}
-        />,
+        <GaragePanel {...garage} onClose={() => setGarageOpen(false)} />,
         document.body,
       )}
       {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
@@ -853,12 +866,12 @@ export default function PlayPage() {
       {vetOpen && createPortal(
         <VetPanel atClinic={vetOpen === "clinic"} onClose={() => setVetOpen(null)}
           level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
-      {guildOpen && profile && !guest && createPortal(<GuildPanel playerId={profile.id} level={profile.level} onClose={() => setGuildOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
-        <PhonePanel
+        <PlayPhone
           onClose={() => setPhoneOpen(false)}
-          onEventsChanged={() => void refreshAll().catch(() => undefined)}
-          badges={phoneAppBadges(badges)}
+          onEventsChanged={onPhoneChanged}
+          onGuildChanged={onPhoneChanged}
+          crabBadge={phoneBadge}
           bridge={bridge}
           inCity={outdoors}
           level={level ?? 1}
@@ -866,40 +879,30 @@ export default function PlayPage() {
           targetCode={navTarget}
           onTargetCodeChange={setNavTarget}
           onNotice={setToast}
-          overview={{
-            profile: guest ? null : profile,
-            daily, vehicleState, shipper, shipperOffer,
-            pets: guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? [],
+          daily={daily}
+          profile={guest ? null : profile}
+          pets={guardPet ? [guardPet, ...(homePets ?? [])] : homePets ?? []}
+          garage={garage}
+          crab={{
+            ...crab,
+            inCity: outdoors,
+            onNavigate: (code) => {
+              if (!outdoors) return setToast("Ra ngoài phố để bật chỉ đường.");
+              setNavTarget(code);
+              setPhoneOpen(false);
+            },
           }}
-          onOpenApp={(app: PhoneApp) => {
+          onExpandMap={() => {
             setPhoneOpen(false);
-            if (app === "home") setHomeOpen(true);
-            else if (app === "garage") setGarageOpen(true);
-            else if (app === "guild" && !guest) setGuildOpen(true);
-            else if (app === "seeds") setNpc("sau");
-            else if (app === "sell") setNpc("tin");
-            else if (app === "orders") setOrdersOpen(true);
-            else if (app === "market" && !guest) setMarketOpen(true);
-            else if (app === "quest" && !guest) setQuestOpen(true);
-            else if (app === "market" || app === "quest") setToast("Đăng nhập để mở ứng dụng này");
-            else if (app === "shipper" && !guest) setShipperOpen(true);
-            else if (app === "shipper") setToast("Đăng nhập để nhận đơn Shipper");
-            else if (app === "friends") setFriendsOpen(true);
-            else if (app === "mail") setMailOpen(true);
-            else if (app === "map") {
-              if (interior === HANG_HANH) setToast("Qua vòng Quay lại phố Hà Nội để mở bản đồ thành phố");
-              else if (place === "city") setMapOpen(true);
-              else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
-            }
+            if (interior === HANG_HANH) setToast("Qua vòng Quay lại phố Hà Nội để mở bản đồ thành phố");
+            else if (place === "city") setMapOpen(true);
+            else setToast("Hãy đi vào luồng sáng ngoài cổng để ra phố");
           }}
         />,
         document.body,
       )}
       {shipperOpen && profile && createPortal(
-        <ShipperPanel board={shipper.board} clockOffset={shipper.clockOffset} loadError={shipper.error}
-          offer={shipperOffer} onOfferAnswered={onShipperOfferAnswered}
-          inCity={place === "city" && !interior} level={profile.level} onClose={() => setShipperOpen(false)}
-          onRefresh={shipper.refresh} onChanged={() => void refreshAll().catch(() => undefined)} onToast={setToast}
+        <ShipperPanel {...crab} onClose={() => setShipperOpen(false)}
           onNavigate={(code) => { setNavTarget(code); setShipperOpen(false); }} />, document.body)}
       {mgVenue && realtimeRef.current && createPortal(
         <MinigamePanel

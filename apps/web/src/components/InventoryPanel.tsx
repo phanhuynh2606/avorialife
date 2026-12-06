@@ -271,7 +271,7 @@ export function InventoryPanel({
         </div>
       )}
       {!inv && !error && <div className="gpn-empty">Đang mở túi…</div>}
-      {inv && grouped.length === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho: nâng nhà lên cấp 2 ở Điện thoại → Nhà & Vườn.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
+      {inv && grouped.length === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho. Bấm vào nhà trong vườn để nâng nhà lên cấp 2.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
       {inv && grouped.length > 0 && (
         <div className="gpn-groups">
           {grouped.map((g) => (

@@ -1,63 +1,93 @@
-import { createElement } from "react";
+import { createElement, useState, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createGameBridge } from "@avoria/game-client/bridge";
+import { DAILY_QUEST_POOL } from "@avoria/game-config";
 import { describe, expect, it, vi } from "vitest";
-import { PhonePanel, phoneAppScreen } from "../src/components/PhonePanel";
-import { phoneAppBadges } from "../src/hooks/use-badges";
+import {
+  PHONE_APP,
+  PhonePanel,
+  type PhoneApp,
+} from "../src/components/PhonePanel";
+
+vi.mock("react", async (importOriginal) => {
+  const react = await importOriginal<typeof import("react")>();
+  return { ...react, useState: vi.fn(react.useState) };
+});
+
+const props: ComponentProps<typeof PhonePanel> = {
+  bridge: createGameBridge(),
+  inCity: false,
+  level: 1,
+  targetCode: null,
+  onTargetCodeChange: vi.fn(),
+  onNotice: vi.fn(),
+  onClose: vi.fn(),
+  onExpandMap: vi.fn(),
+  daily: null,
+  apps: {
+    [PHONE_APP.CRAB]: "Bảng giao hàng",
+    [PHONE_APP.FARM]: "Các cây đã chín",
+    [PHONE_APP.GARAGE]: "Xe của bạn",
+    [PHONE_APP.GUILD]: "Danh bạ hợp tác xã",
+    [PHONE_APP.WALLET]: "Lịch sử giao dịch",
+  },
+};
+
+function renderPhone(screen: PhoneApp | null = null, crabBadge = false) {
+  if (screen) vi.mocked(useState).mockReturnValueOnce([screen, vi.fn()]);
+  return renderToStaticMarkup(
+    createElement(PhonePanel, { ...props, crabBadge }),
+  );
+}
 
 describe("Điện thoại", () => {
-  it("hiện chấm đỏ đúng app từ số đếm của HUD và ẩn mục có số 0", () => {
-    const badges = phoneAppBadges({
-      order: 2,
-      friend: 1,
-      mail: 0,
-      quest: 3,
-      gift: 4,
-    });
-    const html = renderToStaticMarkup(
-      createElement(PhonePanel, {
-        badges,
-        bridge: createGameBridge(),
-        inCity: false,
-        level: 1,
-        targetCode: null,
-        onTargetCodeChange: vi.fn(),
-        onNotice: vi.fn(),
-        onClose: vi.fn(),
-        onOpenApp: vi.fn(),
-        overview: {
-          profile: null,
-          daily: null,
-          pets: [],
-          vehicleState: { active: null, vehicles: [] },
-          shipper: {
-            board: null,
-            error: "",
-            target: null,
-            clockOffset: 0,
-            refresh: vi.fn(),
-          },
-        },
-      }),
+  it("chỉ có 7 app trên một màn hình, với badge dành cho Crab", () => {
+    const html = renderPhone(null, true);
+    const labels = [
+      ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
+    ].map((match) => match[1]?.replaceAll("&amp;", "&"));
+    expect(labels).toEqual([
+      "Crab, có đơn mới",
+      "Sự Kiện",
+      "Vườn & Thú",
+      "Lán Xe",
+      "Hợp tác xã",
+      "Ví",
+      "Bản Đồ",
+    ]);
+    expect(html.match(/class="ph-badge"/g)).toHaveLength(1);
+    expect(renderPhone()).not.toContain("ph-badge");
+    expect(html).not.toMatch(
+      /ph-pager|ph-dots|Hạt Giống|Thu Mua|Đơn Hàng|Nhiệm vụ|Bạn Bè|Hộp Thư|Chợ/,
     );
-    expect(html).toMatch(
-      /class="ph-badge"[^>]*>2<\/b><\/span><strong>Đơn Hàng/,
-    );
-    expect(html).toMatch(/class="ph-badge"[^>]*>1<\/b><\/span><strong>Bạn Bè/);
-    expect(html).toMatch(
-      /class="ph-badge"[^>]*>3<\/b><\/span><strong>Nhiệm vụ/,
-    );
-    expect(html.match(/class="ph-badge"/g)).toHaveLength(3);
   });
 
-  it.each(["map", "shipper", "market", "home", "quest", "garage"] as const)(
-    "mở %s trong điện thoại",
-    (app) => expect(phoneAppScreen(app)).toBe(app),
-  );
+  it.each([
+    [PHONE_APP.CRAB, "Bảng giao hàng"],
+    [PHONE_APP.EVENTS, "Sự kiện Xóm Vườn"],
+    [PHONE_APP.FARM, "Các cây đã chín"],
+    [PHONE_APP.GARAGE, "Xe của bạn"],
+    [PHONE_APP.GUILD, "Danh bạ hợp tác xã"],
+    [PHONE_APP.WALLET, "Lịch sử giao dịch"],
+  ] as const)("render %s trong khung điện thoại", (app, content) => {
+    const html = renderPhone(app);
+    expect(html).toContain('class="ph-inline-body"');
+    expect(html).toContain(content);
+    expect(html).toContain("‹ Về");
+    expect(html).not.toContain("Phóng to");
+    expect(props.onExpandMap).not.toHaveBeenCalled();
+  });
 
-  it("giữ lối mở bảng đầy đủ và trang sự kiện", () => {
-    expect(phoneAppScreen("guild")).toBe("panel");
-    expect(phoneAppScreen("orders")).toBe("panel");
-    expect(phoneAppScreen("events")).toBe("events");
+  it("chỉ Bản Đồ có nút Phóng to và vẫn có bộ lọc Việc làm", () => {
+    const html = renderPhone(PHONE_APP.MAP);
+    expect(html).toContain("Phóng to");
+    expect(html).toContain("‹ Về");
+    expect(html).toContain("Việc làm");
+  });
+
+  it("hướng dẫn nhiệm vụ ngày giao đơn ở nút Đơn hàng", () => {
+    expect(
+      DAILY_QUEST_POOL.find((quest) => quest.code === "d_order")?.locations,
+    ).toEqual([{ label: "Nút Đơn hàng ở vườn nhà" }]);
   });
 });

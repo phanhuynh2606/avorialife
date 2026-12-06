@@ -24,7 +24,7 @@ import {
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { playSound } from "@avoria/game-client/audio";
-import { GiCar, GiCardboardBox, GiCrown } from "./icons";
+import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import { AlertDialog, GamePanel, Switch } from "./ui";
 import { ShipperOfferCard, shipperStageLabel } from "./play/ShipperHud";
 
@@ -36,6 +36,7 @@ interface ShipperPanelProps {
   loadError: string;
   inCity: boolean;
   level: number;
+  embedded?: boolean;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onChanged: () => void;
@@ -65,6 +66,7 @@ export function ShipperPanel({
   loadError,
   inCity,
   level,
+  embedded = false,
   onClose,
   onRefresh,
   onChanged,
@@ -142,6 +144,7 @@ export function ShipperPanel({
     const close = () => setDelivery(null);
     return (
       <GamePanel
+        embedded={embedded}
         title={delivery.firstTrip ? "Hoàn thành chuyến đầu" : "Đã giao đơn"}
         icon={<GiCardboardBox />}
         onClose={close}
@@ -158,11 +161,28 @@ export function ShipperPanel({
     );
   }
 
+  const confirmation = confirmEnd && (
+    <AlertDialog
+      embedded={embedded}
+      title="Kết ca Crab?"
+      message="Bạn vẫn cần hoàn thành hoặc hủy đơn đang chạy."
+      cancel="Tiếp tục ca"
+      action="Kết ca"
+      onCancel={() => setConfirmEnd(false)}
+      onAction={() => {
+        setConfirmEnd(false);
+        void act(ApiRoutes.SHIPPER.BASE + "/" + ApiRoutes.SHIPPER.SHIFT, { receiving: false });
+      }}
+    />
+  );
+  if (embedded && confirmation) return confirmation;
+
   return (
     <>
     <GamePanel
-      title="Shipper"
-      icon={<GiCardboardBox />}
+      title="Crab"
+      embedded={embedded}
+      icon={<Icon.crab />}
       onClose={onClose}
       size="lg"
       footer={
@@ -469,19 +489,7 @@ export function ShipperPanel({
         </div>
       )}
     </GamePanel>
-    {confirmEnd && (
-      <AlertDialog
-        title="Kết ca Shipper?"
-        message="Bạn vẫn cần hoàn thành hoặc hủy đơn đang chạy."
-        cancel="Tiếp tục ca"
-        action="Kết ca"
-        onCancel={() => setConfirmEnd(false)}
-        onAction={() => {
-          setConfirmEnd(false);
-          void act(ApiRoutes.SHIPPER.BASE + "/" + ApiRoutes.SHIPPER.SHIFT, { receiving: false });
-        }}
-      />
-    )}
+    {!embedded && confirmation}
     </>
   );
 }

@@ -5,6 +5,7 @@ import {
   SHIPPER_STATUS,
   ShipperBoardSchema,
   type ShipperBoard,
+  type ShipperOfferEvent,
 } from "@avoria/contracts";
 import { DAY_MS, getGameDayStart } from "@avoria/game-config";
 import {
@@ -16,6 +17,17 @@ import {
   type SetStateAction,
 } from "react";
 import { api } from "../lib/api";
+
+export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffset: number) {
+  const [expired, setExpired] = useState<ShipperOfferEvent | null>(null);
+  const expiresAt = offer ? Date.parse(offer.expiresAt) - clockOffset : 0;
+  useEffect(() => {
+    if (!offer || expiresAt <= Date.now()) return;
+    const timer = setTimeout(() => setExpired(offer), expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [offer, expiresAt]);
+  return !!offer && offer !== expired && expiresAt > Date.now();
+}
 
 interface ShipperOptions {
   enabled: boolean;

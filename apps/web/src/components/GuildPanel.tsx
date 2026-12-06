@@ -22,6 +22,7 @@ import styles from "./GuildPanel.module.css";
 interface GuildPanelProps {
   playerId?: string;
   level: number;
+  embedded?: boolean;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -75,6 +76,7 @@ function Badge({ badge }: { badge: string | null }) {
 export function GuildPanel({
   playerId,
   level,
+  embedded = false,
   onClose,
   onChanged,
 }: GuildPanelProps) {
@@ -159,12 +161,29 @@ export function GuildPanel({
   const slots = guild
     ? Math.max(guild.plotCount, ...guild.plots.map((plot) => plot.slot + 1))
     : 0;
+  const confirmation = confirmState && (
+    <AlertDialog
+      title={confirmState.title}
+      message={confirmState.message}
+      cancel="Hủy"
+      action={confirmState.actionLabel}
+      destructive={confirmState.destructive}
+      embedded={embedded}
+      onCancel={() => setConfirmState(null)}
+      onAction={() => {
+        setConfirmState(null);
+        mutate(confirmState.action);
+      }}
+    />
+  );
+  if (embedded && confirmation) return confirmation;
 
   return (
     <GamePanel
       title="Hợp tác xã"
       icon={<Icon.guild />}
       onClose={onClose}
+      embedded={embedded}
       tab={tab}
       onTab={(id) => {
         if (id === tab) return;
@@ -723,21 +742,7 @@ export function GuildPanel({
           </div>
         )}
       </div>
-      {confirmState && (
-        <AlertDialog
-          title={confirmState.title}
-          message={confirmState.message}
-          cancel="Hủy"
-          action={confirmState.actionLabel}
-          destructive={confirmState.destructive}
-          onCancel={() => setConfirmState(null)}
-          onAction={() => {
-            const next = confirmState.action;
-            setConfirmState(null);
-            mutate(next);
-          }}
-        />
-      )}
+      {!embedded && confirmation}
     </GamePanel>
   );
 }

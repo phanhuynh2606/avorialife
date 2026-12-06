@@ -440,6 +440,7 @@ export * from "./needs";
 export * from "./cooking";
 export * from "./orders";
 export * from "./config";
+export * from "./wallet";
 export * from "./guide-tables";
 export * from "./patch-notes";
 export * from "./quest";

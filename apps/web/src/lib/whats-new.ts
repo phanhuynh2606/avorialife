@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Điện thoại gọn còn 7 app, mở ngay trong máy. Dùng Crab để nhận đơn giao hàng và mở Ví để xem số dư, lịch sử Xu, Ngọc và Phiếu.",
       "Chạm vào người chơi cùng khu công viên hoặc cùng tầng Cung Giải Trí để rủ chơi trò hai người.",
       "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",
@@ -20,7 +21,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Bản đồ nhỏ xoay mượt hơn và mở đúng địa điểm khi chạm ghim. Bản đồ lớn luôn giữ Bắc ở trên, còn tên phố thu gọn cạnh ảnh đại diện.",
       "Thi sa hình A1 và B trong Bãi sát hạch riêng. Xong lượt, bạn trở lại Quảng Trường Bến Sen cùng xe.",
       "Thi bằng A1 hoặc B tại Quảng Trường Bến Sen để mở đường nâng hạng Shipper Máy và Ô tô.",
-      "Điện thoại hiện chấm đỏ, dùng vị trí thật để chỉ đường và cho xem nhanh Shipper, Ví & Chợ, Vườn & Thú, Nhiệm vụ, Lán Xe.",
+      "Bản Đồ trong Điện thoại dùng vị trí hiện tại của bạn để chỉ đường.",
       "Crab chấm sao và gửi nhận xét sau mỗi chuyến giao. Tiền boa tính theo sao, còn đơn VIP cần đủ uy tín và sao trung bình.",
       "Có thể đóng góp nông sản cho mục tiêu chung ngay trong Điện thoại → Sự Kiện. Khi thử lại trang phục, bạn sẽ thấy màu đã lưu cho bộ đó.",
       "Các tab dùng chung phiên ổn định hơn khi làm mới đăng nhập. Đóng thông báo vận hành vẫn được khi trình duyệt chặn lưu trữ.",

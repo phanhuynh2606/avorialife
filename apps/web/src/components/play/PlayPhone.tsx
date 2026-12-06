@@ -1,0 +1,66 @@
+"use client";
+
+import type { ComponentProps } from "react";
+import { GaragePanel } from "../GaragePanel";
+import { GuildPanel } from "../GuildPanel";
+import type { Profile } from "../Hud";
+import { PHONE_APP, PhonePanel } from "../PhonePanel";
+import { ShipperPanel } from "../ShipperPanel";
+import { PhoneFarmSummary } from "./PhoneFarmSummary";
+import { PhoneWallet } from "./PhoneWallet";
+
+interface PlayPhoneProps extends Omit<
+  ComponentProps<typeof PhonePanel>,
+  "apps"
+> {
+  profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
+  pets: ComponentProps<typeof PhoneFarmSummary>["pets"];
+  crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded">;
+  garage: Omit<ComponentProps<typeof GaragePanel>, "onClose" | "embedded">;
+  onGuildChanged: () => void;
+}
+
+export function PlayPhone({
+  profile,
+  pets,
+  crab,
+  garage,
+  onGuildChanged,
+  ...phone
+}: PlayPhoneProps) {
+  const signIn = <p>Đăng nhập để sử dụng ứng dụng này.</p>;
+  return (
+    <PhonePanel
+      {...phone}
+      apps={{
+        [PHONE_APP.CRAB]: profile ? (
+          <ShipperPanel {...crab} onClose={phone.onClose} embedded />
+        ) : (
+          signIn
+        ),
+        [PHONE_APP.FARM]: profile ? <PhoneFarmSummary pets={pets} /> : signIn,
+        [PHONE_APP.GARAGE]: profile ? (
+          <GaragePanel {...garage} onClose={phone.onClose} embedded />
+        ) : (
+          signIn
+        ),
+        [PHONE_APP.GUILD]: profile ? (
+          <GuildPanel
+            playerId={profile.id}
+            level={profile.level}
+            onClose={phone.onClose}
+            onChanged={onGuildChanged}
+            embedded
+          />
+        ) : (
+          signIn
+        ),
+        [PHONE_APP.WALLET]: profile ? (
+          <PhoneWallet profile={profile} />
+        ) : (
+          signIn
+        ),
+      }}
+    />
+  );
+}
