@@ -27,6 +27,11 @@ export const shipperRank = (
 export const shipperExpired = (nowMs: number, deadlineMs: number): boolean =>
   nowMs >= deadlineMs;
 
+export const isShipperGardenOrder = (
+  draw: number,
+  cfg: Pick<ShipperConfig, "gardenOrderShare">,
+): boolean => draw < cfg.gardenOrderShare;
+
 export interface ShipperQuote {
   baseXu: number;
   distanceM: number;

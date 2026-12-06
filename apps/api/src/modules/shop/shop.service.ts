@@ -263,6 +263,7 @@ export class ShopService {
                 id: req.inventoryItemId,
                 playerId,
                 storageType: "INVENTORY",
+                shipperOrderId: null,
               },
               include: { itemDefinition: true },
             });

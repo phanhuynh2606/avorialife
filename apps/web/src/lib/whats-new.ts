@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Đơn giao hàng Shipper có hàng do quán đưa lúc lấy. Đơn từ vườn ghi rõ món cần có trong túi trước khi nhận.",
       "Bảng Nhiệm vụ có thêm dải tiến độ ngày và ô phần thưởng nổi bật; Túi đồ có thanh sức chứa trực quan và BXH HTX có bục Top 3.",
       "Bảng Cài đặt nay chia hai cột rõ ràng kèm nút đặt lại từng nhóm, thêm Tiết kiệm pin, Hiện FPS và tùy chỉnh cỡ/độ rõ/độ cao nút lái điện thoại.",
       "Chế độ lái Joystick trên điện thoại có thêm nút Phanh riêng; khung bảng tính năng có biển gỗ nổi, tab 3D và bàn phím nhập số lượng kèm nút MAX.",
@@ -12,7 +13,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Khi hết hạt giống, Gieo hết báo đúng số ô còn trống và tên hạt đã hết.",
       "Cẩm nang ghi rõ chi phí khai hoang ô thứ 7 và mức tăng giá cho mỗi ô tiếp theo.",
       "Trung tâm sát hạch báo xe cần có trước khi thu lệ phí và dẫn đường đến Cửa Hàng Xe Chú Bảy cho hạng A1 hoặc Showroom Ô Tô Anh Khoa cho hạng B.",
-      "Crab nhắc món cần tự chuẩn bị trước khi nhận đơn và báo rõ lý do ngay cạnh nút giao nếu chưa thể hoàn tất.",
+      "Crab báo rõ lý do ngay cạnh nút giao nếu chưa thể hoàn tất.",
       "Chạm vào người chơi cùng khu công viên hoặc cùng tầng Cung Giải Trí để rủ chơi trò hai người.",
       "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",

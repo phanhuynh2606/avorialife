@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { ShipperBoard, ShipperOffer } from "@avoria/contracts";
+import { SHIPPER_GOODS_SOURCE, type ShipperBoard, type ShipperOffer } from "@avoria/contracts";
 import type { ShipperProfile } from "@avoria/database";
-import { shipperDeadlineSeconds, shipperRewardXu } from "@avoria/domain";
+import { isShipperGardenOrder, shipperDeadlineSeconds, shipperRewardXu } from "@avoria/domain";
 import {
   pickShipperRoutes,
   POIS,
@@ -92,11 +92,12 @@ export function buildShipperOffers(
     const good =
       !passenger && pool.length ? pool[randomInt(pool.length)] : undefined;
     if (!passenger && !good) return [];
+    const garden = !!good && isShipperGardenOrder(Math.random(), cfg);
     const quote = {
       baseXu: route.baseXu,
       distanceM: meters,
       xuPerMeter: rule.xuPerMeter,
-      goodsXu: good ? good.sellXu * cfg.goodsQuantity : 0,
+      goodsXu: garden ? good.sellXu * cfg.goodsQuantity : 0,
       multiplier: vip ? cfg.vip.multiplier : 1,
     };
     const reward = vip ? cfg.vip : cfg.normal;
@@ -110,6 +111,7 @@ export function buildShipperOffers(
         minVehicleTier: rule.minVehicleTier,
         distanceM: meters,
         durationSeconds,
+        goodsSource: garden ? SHIPPER_GOODS_SOURCE.GARDEN : SHIPPER_GOODS_SOURCE.MERCHANT,
         item: good
           ? { code: good.code, name: good.name, quantity: cfg.goodsQuantity }
           : null,

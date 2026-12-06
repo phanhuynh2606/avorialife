@@ -3,6 +3,7 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_GOODS_SOURCE,
   SHIPPER_STATUS,
   type ShipperAction,
   type ShipperActive,
@@ -14,6 +15,7 @@ import { POIS } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
+import type { FarmItem } from "../PlotPanel";
 import styles from "./ShipperHud.module.css";
 
 export function shipperStageLabel(active: ShipperActive) {
@@ -29,28 +31,39 @@ export function shipperStageLabel(active: ShipperActive) {
   }
 }
 
+export function shipperOrderLabel({ item, goodsSource }: ShipperOffer) {
+  if (!item) return "Chở khách";
+  const amount = `${item.quantity} × ${item.name}`;
+  return goodsSource === SHIPPER_GOODS_SOURCE.GARDEN
+    ? `Đơn từ vườn · Cần ${amount} từ túi bạn`
+    : "Quán đưa hàng khi bạn tới điểm lấy";
+}
+
+export function shipperGoodsShortage(
+  { item, goodsSource }: ShipperOffer,
+  bag: readonly FarmItem[],
+) {
+  if (!item || goodsSource !== SHIPPER_GOODS_SOURCE.GARDEN) return null;
+  const count = bag.reduce(
+    (sum, stack) => (stack.code === item.code ? sum + stack.quantity : sum),
+    0,
+  );
+  return count < item.quantity
+    ? `Chưa đủ ${item.quantity} ${item.name} trong túi`
+    : null;
+}
+
 interface ShipperOfferCardProps {
   offer: ShipperOfferEvent | null;
+  bag: readonly FarmItem[];
   clockOffset: number;
   onRefresh: () => Promise<void>;
   onOfferAnswered: (orderId: string) => void;
 }
 
-interface ShipperGoodsProps {
-  item: ShipperOffer["item"];
-}
-
-export function ShipperGoods({ item }: ShipperGoodsProps) {
-  if (!item) return null;
-  return (
-    <div>
-      Tự chuẩn bị từ túi đồ: <b>{item.quantity} × {item.name}</b>. Hàng được trừ khi giao thành công.
-    </div>
-  );
-}
-
 export function ShipperOfferCard({
   offer,
+  bag,
   clockOffset,
   onRefresh,
   onOfferAnswered,
@@ -77,14 +90,15 @@ export function ShipperOfferCard({
       )
     : 0;
   if (!offer || seconds <= 0) return null;
+  const shortage = shipperGoodsShortage(offer.offer, bag);
 
   return (
     <article className="gpn-ocard" aria-label="Lời mời giao hàng">
       <strong>Lời mời giao hàng · {seconds} giây</strong>
+      <div>{shipperOrderLabel(offer.offer)}</div>
       <div className="gpn-oitems">
         {POIS.find((p) => p.code === offer.offer.pickupPoi)?.name} →{" "}
         {POIS.find((p) => p.code === offer.offer.dropoffPoi)?.name}
-        <ShipperGoods item={offer.offer.item} />
       </div>
       <div className="gpn-factions">
         <button
@@ -97,13 +111,14 @@ export function ShipperOfferCard({
         </button>
         <button
           className="gpn-btn sm"
-          disabled={busy}
+          disabled={busy || !!shortage}
           type="button"
           onClick={() => void respond(SHIPPER_ACTION.ACCEPT, offer.offer.id)}
         >
           Nhận
         </button>
       </div>
+      {shortage && <p className="gpn-obar">{shortage}</p>}
       {error && (
         <p className="gpn-err" role="alert">
           {error}
@@ -127,7 +142,17 @@ export function ShipperHud({ board, onOpen, ...card }: ShipperHudProps) {
     <aside className={styles.hud} aria-label="Trạng thái Shipper">
       <button className={styles.status} type="button" onClick={onOpen}>
         <GiCardboardBox aria-hidden />
-        <span>{active ? shipperStageLabel(active) : "Đang nhận đơn"}</span>
+        <span>
+          {active ? (
+            <>
+              {shipperStageLabel(active)}
+              <br />
+              {shipperOrderLabel(active)}
+            </>
+          ) : (
+            "Đang nhận đơn"
+          )}
+        </span>
       </button>
       {receiving && !active && (
         <ShipperOfferCard {...card} key={card.offer?.offer.id} />

@@ -23,6 +23,7 @@ export async function addInventoryItem(
   def: ItemDefInput,
   quantity: number,
   inv: InventoryConfig,
+  shipperOrderId: string | null = null,
 ) {
   // Khóa người chơi để 2 request song song không chọn trùng 1 ô trống
   await lockPlayerRow(tx, playerId);
@@ -39,21 +40,25 @@ export async function addInventoryItem(
     // Chỉ nguồn có giá mới được cập nhật giá bán của định nghĩa dùng chung.
     update: {
       maxStack: inv.MAX_STACK,
-      ...(def.sellPriceGold === undefined
+      ...(def.sellPriceGold === undefined || shipperOrderId
         ? {}
         : { sellPriceGold: BigInt(def.sellPriceGold) }),
     },
   });
 
   let remaining = quantity;
-  const stacks = await tx.inventoryItem.findMany({
-    where: {
-      playerId,
-      storageType: "INVENTORY",
-      itemDefinitionId: itemDef.id,
-      quantity: { lt: itemDef.maxStack },
-    },
-  });
+  // Hàng đang chở cần stack riêng để giao hoặc thu hồi đúng hàng quán cấp.
+  const stacks = shipperOrderId
+    ? []
+    : await tx.inventoryItem.findMany({
+        where: {
+          playerId,
+          storageType: "INVENTORY",
+          shipperOrderId: null,
+          itemDefinitionId: itemDef.id,
+          quantity: { lt: itemDef.maxStack },
+        },
+      });
   for (const stack of stacks) {
     if (remaining <= 0) break;
     const add = Math.min(remaining, itemDef.maxStack - stack.quantity);
@@ -88,6 +93,7 @@ export async function addInventoryItem(
           storageType: "INVENTORY",
           slotIndex: slot,
           quantity: chunk,
+          shipperOrderId,
         },
       });
       remaining -= chunk;
@@ -129,14 +135,15 @@ export async function inventoryRoom(
     }),
     tx.inventoryItem.findMany({
       where: { playerId, storageType: "INVENTORY" },
-      select: { quantity: true, itemDefinition: { select: { code: true } } },
+      select: {
+        quantity: true,
+        shipperOrderId: true,
+        itemDefinition: { select: { code: true } },
+      },
     }),
   ]);
   const sameStacks = items
-    .filter(
-      (i: { itemDefinition: { code: string } }) =>
-        i.itemDefinition.code === code,
-    )
+    .filter((i) => !i.shipperOrderId && i.itemDefinition.code === code)
     .reduce(
       (sum: number, i: { quantity: number }) =>
         sum + Math.max(0, inv.MAX_STACK - i.quantity),
@@ -156,6 +163,7 @@ export async function countInventoryItem(
   const agg = await tx.inventoryItem.aggregate({
     where: {
       playerId,
+      shipperOrderId: null,
       ...(includeChest ? {} : { storageType: "INVENTORY" }),
       itemDefinition: { code },
     },
@@ -174,7 +182,12 @@ export async function removeInventoryItem(
   await lockPlayerRow(tx, playerId);
   let remaining = quantity;
   const stacks = await tx.inventoryItem.findMany({
-    where: { playerId, storageType: "INVENTORY", itemDefinition: { code } },
+    where: {
+      playerId,
+      storageType: "INVENTORY",
+      shipperOrderId: null,
+      itemDefinition: { code },
+    },
     orderBy: { quantity: "asc" },
   });
   for (const stack of stacks) {

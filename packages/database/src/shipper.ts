@@ -23,6 +23,15 @@ export function lockShipperPlayer(
   return tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
 }
 
+export function removeShipperCargo(
+  tx: Prisma.TransactionClient,
+  order: { id: string; playerId: string },
+) {
+  return tx.inventoryItem.deleteMany({
+    where: { playerId: order.playerId, shipperOrderId: order.id },
+  });
+}
+
 export function shipperShiftReport(shift: ShipperShift) {
   const { completedOrders, fareXu, tipXu } = shift;
   return { completedOrders, fareXu, tipXu };

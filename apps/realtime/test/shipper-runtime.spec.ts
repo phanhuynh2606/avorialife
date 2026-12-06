@@ -46,6 +46,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   }
   let order: TestOrder | null = null;
   const db = {
+    inventoryItem: { deleteMany: vi.fn() },
     $transaction: (run: (tx: unknown) => unknown) => run(db),
     $queryRaw: vi.fn(),
     shipperShift: {
@@ -152,6 +153,9 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   expect(db.shipperProfile.updateMany).toHaveBeenCalledWith({
     where: { playerId: "player" },
     data: { boardExpiresAt: null },
+  });
+  expect(db.inventoryItem.deleteMany).toHaveBeenCalledExactlyOnceWith({
+    where: { playerId: "player", shipperOrderId: next.id },
   });
   expect(pipe.del).toHaveBeenCalledWith("shipper:path:" + next.id);
   expect(pipe.del).toHaveBeenCalledWith("shipper:motion:" + next.id);

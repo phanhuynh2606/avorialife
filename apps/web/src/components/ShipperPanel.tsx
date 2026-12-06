@@ -25,13 +25,15 @@ import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
+import type { FarmItem } from "./PlotPanel";
 import { AlertDialog, GamePanel, Switch } from "./ui";
-import { ShipperGoods, ShipperOfferCard, shipperStageLabel } from "./play/ShipperHud";
+import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStageLabel } from "./play/ShipperHud";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
   clockOffset: number;
   offer: ShipperOfferEvent | null;
+  bag: readonly FarmItem[];
   onOfferAnswered: (orderId: string) => void;
   loadError: string;
   inCity: boolean;
@@ -62,6 +64,7 @@ export function ShipperPanel({
   board,
   clockOffset,
   offer,
+  bag,
   onOfferAnswered,
   loadError,
   inCity,
@@ -385,7 +388,7 @@ export function ShipperPanel({
             )}
           </div>
           {receiving && inCity && !active && offer && (
-            <ShipperOfferCard key={offer.offer.id} offer={offer} clockOffset={clockOffset}
+            <ShipperOfferCard key={offer.offer.id} offer={offer} bag={bag} clockOffset={clockOffset}
               onRefresh={onRefresh} onOfferAnswered={onOfferAnswered} />
           )}
           {active && to ? (
@@ -451,6 +454,7 @@ export function ShipperPanel({
           ) : (
             <div className="gpn-ogrid">
               {board.offers.map((offer) => {
+                const shortage = shipperGoodsShortage(offer, bag);
                 const needsMotor =
                   offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
                   !board.canCarryPassenger;
@@ -462,9 +466,9 @@ export function ShipperPanel({
                     <OrderInfo farePct={board.farePct} offer={offer} />
                     <div className="gpn-ofoot">
                       <small>
-                        {needsMotor
+                        {shortage ?? (needsMotor
                           ? "Cần chọn xe máy hoặc ô tô"
-                          : `Thời hạn ${clock(offer.durationSeconds)}`}
+                          : `Thời hạn ${clock(offer.durationSeconds)}`)}
                       </small>
                       <button
                         className="gpn-btn sm"
@@ -472,7 +476,8 @@ export function ShipperPanel({
                         disabled={
                           busy ||
                           cooldown > 0 ||
-                          needsMotor
+                          needsMotor ||
+                          !!shortage
                         }
                         onClick={() => void command(ACCEPT, offer.id)}
                       >
@@ -525,7 +530,7 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
           Giao tại <b>{poiName(offer.dropoffPoi)}</b> ·{" "}
           {Math.round(offer.distanceM)} m
         </div>
-        <ShipperGoods item={offer.item} />
+        {offer.item && <div>{shipperOrderLabel(offer)}</div>}
         <div>
           {formatXu(fareXu(offer.rewardXu, offer, farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
           tín

@@ -36,6 +36,11 @@ export type ShipperProfileOp = z.infer<typeof ShipperProfileOpSchema>;
 export const ShipperRankUpSchema = z.object({ vehicleClass: z.enum(["MOTO", "CAR"]) }).strict();
 export type ShipperRankUp = z.infer<typeof ShipperRankUpSchema>;
 
+export const SHIPPER_GOODS_SOURCE = {
+  MERCHANT: "MERCHANT",
+  GARDEN: "GARDEN",
+} as const;
+
 export const ShipperOfferSchema = z.object({
   id: z.string().uuid(),
   kind: z.enum(["AGRI", "FOOD", "PASSENGER"]),
@@ -45,6 +50,8 @@ export const ShipperOfferSchema = z.object({
   dropoffPoi: z.string(),
   distanceM: z.number().finite().positive(),
   durationSeconds: z.number().int().positive(),
+  // Đơn đã lưu trước đây dùng hàng của người chơi.
+  goodsSource: z.nativeEnum(SHIPPER_GOODS_SOURCE).default(SHIPPER_GOODS_SOURCE.GARDEN),
   item: z
     .object({
       code: z.string(),

@@ -8,6 +8,7 @@ import {
   averageShipperRating,
   closeShipperShift,
   expireShipperOffer,
+  removeShipperCargo,
   lockShipperPlayer,
   ShipperEndReason,
   ShipperOrderStatus,
@@ -155,11 +156,13 @@ export function createShipperRuntime(
                 },
               });
               // Đơn bảng cũ đã dùng ID, nên lần mở tiếp theo cần báo giá mới.
-              if (expired.count)
+              if (expired.count) {
+                await removeShipperCargo(tx, order);
                 await tx.shipperProfile.updateMany({
                   where: { playerId: order.playerId },
                   data: { boardExpiresAt: null },
                 });
+              }
             }
           });
           continue;

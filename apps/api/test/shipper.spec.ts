@@ -1,4 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
+import { SHIPPER_GOODS_SOURCE } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import { shipperMotionKey, shipperPathKey } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, POIS } from "@avoria/game-config";
@@ -11,12 +12,14 @@ const {
   applyLedger,
   grantXp,
   lockPlayer,
+  addInventoryItem,
   countInventoryItem,
   removeInventoryItem,
 } = vi.hoisted(() => ({
   applyLedger: vi.fn(),
   grantXp: vi.fn(),
   lockPlayer: vi.fn(),
+  addInventoryItem: vi.fn(),
   countInventoryItem: vi.fn(),
   removeInventoryItem: vi.fn(),
 }));
@@ -26,6 +29,7 @@ vi.mock("@avoria/database", async (original) => ({
 }));
 vi.mock("../src/common/player-state", () => ({ grantXp, lockPlayer }));
 vi.mock("../src/common/inventory", () => ({
+  addInventoryItem,
   countInventoryItem,
   removeInventoryItem,
 }));
@@ -41,6 +45,7 @@ const offer = {
   dropoffPoi: "quan_an_vat",
   distanceM: 100,
   durationSeconds: 90,
+  goodsSource: SHIPPER_GOODS_SOURCE.GARDEN,
   item: { code: "crop_wheat", name: "Lúa mì", quantity: 1 },
   rewardXu: 145,
   goodsXu: 0,
@@ -71,6 +76,7 @@ const profile = {
 };
 
 const tx = {
+  inventoryItem: { deleteMany: vi.fn() },
   player: { update: vi.fn() },
   playerVehicle: { findMany: vi.fn() },
   itemDefinition: { findMany: vi.fn() },
@@ -153,6 +159,7 @@ beforeEach(() => {
   redis.readHash.mockResolvedValue({});
   grantXp.mockResolvedValue({ player: { level: 18 }, xp: 94 });
   countInventoryItem.mockResolvedValue(1);
+  tx.inventoryItem.deleteMany.mockResolvedValue({ count: 1 });
 });
 
 describe("ShipperService", () => {
@@ -268,7 +275,11 @@ describe("ShipperService", () => {
       async ({ where }: { where: { code: { in: string[] } } }) =>
         where.code.in.map((code) => ({ code, sellPriceGold: 1_000n })),
     );
-    const board = await service.getBoard("p1", acceptedAt);
+    const getConfig = config.get;
+    const override = vi.spyOn(config, "get").mockImplementation((domain) => domain === "shipper"
+      ? Promise.resolve({ version: 1, data: { ...DEFAULT_GAMEPLAY_CONFIG.shipper, gardenOrderShare: 1 } })
+      : getConfig(domain));
+    const board = await service.getBoard("p1", acceptedAt).finally(() => override.mockRestore());
     const vip = board.offers.find((offer) => offer.vip && offer.item)!;
     const cfg = DEFAULT_GAMEPLAY_CONFIG.shipper;
     const fee =
@@ -452,6 +463,69 @@ describe("ShipperService", () => {
       .resolves.toMatchObject({ orderId, stars: 5, tipXu: expect.any(Number), review: expect.any(String) });
     expect(removeInventoryItem).toHaveBeenCalledExactlyOnceWith(tx, "p1", item.code, item.quantity);
     expect(tx.shipperShift.update).toHaveBeenCalledOnce();
+  });
+
+  it("đơn giao hàng cấp stack khóa khi lấy, giao đúng stack và chỉ trả cước", async () => {
+    const merchant = { ...bikeOffer, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT };
+    countInventoryItem.mockResolvedValue(0);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, board: [merchant], firstTripCompleted: true });
+    await service.command("p1", "accept", orderId, "merchant-accept", acceptedAt);
+    const order = { ...active, offer: merchant, status: "AT_PICKUP" };
+    tx.shipperOrder.findFirst.mockResolvedValue(order);
+    standAt(offer.pickupPoi);
+    await service.command("p1", "pickup", orderId, "merchant-pickup", stoppedAt);
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...order, status: "CARRYING", pickedUpAt: stoppedAt });
+    await service.command("p1", "pickup", orderId, "merchant-pickup-retry", stoppedAt);
+    expect(addInventoryItem).toHaveBeenCalledExactlyOnceWith(
+      tx, "p1", expect.objectContaining({ code: offer.item.code }), offer.item.quantity,
+      DEFAULT_GAMEPLAY_CONFIG.inventory, orderId,
+    );
+    const doneAt = new Date(acceptedAt.getTime() + 85_000);
+    standAt(offer.dropoffPoi, doneAt);
+    await expect(service.command("p1", "deliver", orderId, "merchant-deliver", doneAt))
+      .resolves.toMatchObject({ rewardXu: merchant.rewardXu, tipXu: 0 });
+    expect(tx.inventoryItem.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { playerId: "p1", shipperOrderId: orderId },
+    });
+    expect(countInventoryItem).not.toHaveBeenCalled();
+    expect(removeInventoryItem).not.toHaveBeenCalled();
+  });
+
+  it("chặn nhận đơn vườn khi túi thiếu hàng và kiểm lại nếu hàng đã bán giữa đường", async () => {
+    countInventoryItem.mockResolvedValue(0);
+    await expect(service.command("p1", "accept", orderId, "garden-accept", acceptedAt))
+      .rejects.toThrow("Túi đồ chưa có đủ 1 × Lúa mì. Hãy chuẩn bị hàng rồi thử nhận lại.");
+    expect(tx.shipperOrder.create).not.toHaveBeenCalled();
+    countInventoryItem.mockResolvedValueOnce(1);
+    await service.command("p1", "accept", orderId, "garden-accept-ready", acceptedAt);
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, pickedUpAt: acceptedAt });
+    standAt(offer.dropoffPoi);
+    await expect(service.command("p1", "deliver", orderId, "garden-deliver", stoppedAt))
+      .rejects.toThrow("Túi đồ chưa có đủ 1 × Lúa mì. Hãy chuẩn bị hàng rồi thử giao lại.");
+    expect(applyLedger).not.toHaveBeenCalled();
+    expect(addInventoryItem).not.toHaveBeenCalled();
+  });
+
+  it.each(["cancel", "return", "expired"] as const)("thu hồi hàng quán sau khi lấy: %s", async (ending) => {
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active,
+      offer: { ...offer, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT },
+      pickedUpAt: acceptedAt,
+      status: ending === "return" ? "RETURNING" : "CARRYING",
+    });
+    if (ending === "return") {
+      standAt(offer.pickupPoi);
+      await service.command("p1", "deliver", orderId, "merchant-return", stoppedAt);
+    } else if (ending === "expired") {
+      await expect(service.command("p1", "cancel", orderId, "merchant-expired", active.deadlineAt))
+        .rejects.toThrow("hết hạn");
+    } else {
+      await service.command("p1", "cancel", orderId, "merchant-cancel", stoppedAt);
+    }
+    expect(tx.inventoryItem.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { playerId: "p1", shipperOrderId: orderId },
+    });
+    expect(applyLedger).not.toHaveBeenCalled();
   });
 
   it("giao đúng POI, trừ hàng, thưởng qua ledger và replay chính xác cả khi Redis đã mất cache", async () => {

@@ -371,12 +371,15 @@ model InventoryItem {
   isEquipped       Boolean        @default(false) @map("is_equipped")
   expiresAt        DateTime?      @map("expires_at") // Đồ thời trang/vật phẩm có hạn sử dụng
   metadata         Json?
+  shipperOrderId   String?        @map("shipper_order_id")
+  shipperOrder     ShipperOrder?  @relation(fields: [shipperOrderId], references: [id], onDelete: Cascade)
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
   // Invariant: Trong cùng 1 kho đồ của 1 Player, không thể có 2 vật phẩm trùng ô slot
   @@unique([playerId, storageType, slotIndex])
   @@index([playerId, storageType])
+  @@index([shipperOrderId])
   @@map("inventory_items")
 }
 
@@ -1335,6 +1338,7 @@ model ShipperOrder {
   deliveryReceipt    Json?              @map("delivery_receipt")
   stars              Int?
   review             String?
+  cargo              InventoryItem[]
 
   @@index([playerId, status, completedAt])
   @@index([shiftId])

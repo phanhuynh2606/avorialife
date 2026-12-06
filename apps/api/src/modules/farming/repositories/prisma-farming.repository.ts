@@ -100,7 +100,7 @@ export class PrismaFarmingRepository implements FarmingRepository {
 
     // Mã vật phẩm đang có trong túi (hạt giống, phân bón…) để use case kiểm trước khi ghi
     const items = await db.inventoryItem.findMany({
-      where: { playerId, storageType: "INVENTORY", quantity: { gt: 0 } },
+      where: { playerId, storageType: "INVENTORY", shipperOrderId: null, quantity: { gt: 0 } },
       select: { itemDefinition: { select: { code: true } } },
     });
     const itemCodes = new Set(items.map((i) => i.itemDefinition.code));

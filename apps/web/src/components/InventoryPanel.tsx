@@ -15,9 +15,10 @@ export type InvItem = {
   name: string;
   type: string;
   quantity: number;
+  lockedForDelivery?: boolean;
 };
 type Storage = { capacity: number; items: InvItem[] };
-export type InventoryData = { bag: Storage; chest?: Storage };
+export type InventoryData = { bag: Storage & { deliveryItems?: InvItem[] }; chest?: Storage };
 
 interface InventoryPanelProps {
   onClose: () => void;
@@ -31,9 +32,10 @@ interface InventoryPanelProps {
   initialTab?: "bag" | "chest";
 }
 
-type GroupKey = "seed" | "crop" | "fert" | "feed" | "other";
+type GroupKey = "delivery" | "seed" | "crop" | "fert" | "feed" | "other";
 
 const GROUPS: { key: GroupKey; label: string; icon: React.ReactNode }[] = [
+  { key: "delivery", label: "Hàng đang giao", icon: <GiCardboardBox /> },
   { key: "seed", label: "Hạt giống", icon: <GiPlantSeed /> },
   { key: "crop", label: "Nông sản", icon: <GiWheat /> },
   { key: "fert", label: "Phân bón", icon: <GiSparkles /> },
@@ -42,6 +44,7 @@ const GROUPS: { key: GroupKey; label: string; icon: React.ReactNode }[] = [
 ];
 
 function groupOf(item: InvItem): GroupKey {
+  if (item.lockedForDelivery) return "delivery";
   if (item.type === "SEED" || item.code.startsWith("seed_")) return "seed";
   if (item.type === "CROP" || item.code.startsWith("crop_")) return "crop";
   if (item.code.startsWith("fert_")) return "fert";
@@ -82,7 +85,11 @@ export function InventoryPanel({
   const grouped = useMemo(() => {
     if (!inv) return [];
     const map = new Map<GroupKey, InvItem[]>();
-    for (const it of (tab === "chest" ? inv.chest?.items : inv.bag.items) ?? []) {
+    const items = tab === "chest" ? inv.chest?.items ?? [] : [
+      ...inv.bag.items,
+      ...(inv.bag.deliveryItems ?? []).map((item) => ({ ...item, lockedForDelivery: true })),
+    ];
+    for (const it of items) {
       if (it.quantity <= 0) continue;
       const g = groupOf(it);
       const list = map.get(g) ?? [];
@@ -130,7 +137,10 @@ export function InventoryPanel({
     const dest = to === "CHEST" ? inv.chest! : inv.bag;
     const same = dest.items.find((i) => i.code === item.code);
     let slot = same?.slot ?? 0;
-    if (!same) while (dest.items.some((i) => i.slot === slot)) slot++;
+    if (!same) while (
+      dest.items.some((i) => i.slot === slot) ||
+      (to === "INVENTORY" && inv.bag.deliveryItems?.some((i) => i.slot === slot))
+    ) slot++;
     if (slot >= dest.capacity) return setError(to === "CHEST" ? "Nhà kho đã đầy." : "Túi đã đầy.");
     busyRef.current = true; setBusy(true); setError(null);
     try {
@@ -154,6 +164,8 @@ export function InventoryPanel({
   }
 
   function renderFooter() {
+    if (selected?.lockedForDelivery)
+      return <div className="gpn-foot-hint">Hàng đang giao · {selected.quantity} × {selected.name}</div>;
     if (tab === "chest") {
       if (!selected) return chestCap ? <div className="gpn-foot-hint">Chọn món trong Nhà kho để lấy ra túi.</div> : null;
       return <DetailBar icon={<ItemIcon code={selected.code} type={selected.type} size={44} />} name={selected.name} meta={`Trong kho: ${selected.quantity}`}
@@ -249,7 +261,8 @@ export function InventoryPanel({
     );
 
   const activeStorage = tab === "chest" ? inv?.chest : inv?.bag;
-  const usedSlots = activeStorage?.items.length ?? 0;
+  const bagUsed = (inv?.bag.items.length ?? 0) + (inv?.bag.deliveryItems?.length ?? 0);
+  const usedSlots = tab === "chest" ? inv?.chest?.items.length ?? 0 : bagUsed;
   const capSlots = activeStorage?.capacity ?? 0;
   const capPct = capSlots > 0 ? Math.min(100, (usedSlots / capSlots) * 100) : 0;
 
@@ -261,7 +274,7 @@ export function InventoryPanel({
       tabs={
         inv
           ? [
-              { id: "bag", label: `Túi ${inv.bag.items.length}/${inv.bag.capacity}` },
+              { id: "bag", label: `Túi ${bagUsed}/${inv.bag.capacity}` },
               {
                 id: "chest",
                 label: chestCap ? `Nhà kho ${inv.chest!.items.length}/${chestCap}` : "Nhà kho",

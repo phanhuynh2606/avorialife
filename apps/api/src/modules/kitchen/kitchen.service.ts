@@ -53,7 +53,7 @@ export class KitchenService {
     const codes = [...new Set(Object.values(cooking.recipes).flatMap((r) => r.ingredients.flatMap((i) => i.codes)))];
     const [held, defs] = await Promise.all([
       this.prisma.inventoryItem.findMany({
-        where: { playerId, storageType: "INVENTORY", itemDefinition: { code: { in: codes } } },
+        where: { playerId, storageType: "INVENTORY", shipperOrderId: null, itemDefinition: { code: { in: codes } } },
         select: { quantity: true, itemDefinition: { select: { code: true } } },
       }),
       this.prisma.itemDefinition.findMany({ where: { code: { in: codes } }, select: { code: true, name: true } }),

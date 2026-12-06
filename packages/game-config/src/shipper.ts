@@ -160,6 +160,7 @@ export const ShipperSchema = z
     tipPct: ratio.optional(),
     tipBefore: z.number().gt(0).lt(1).optional(),
     goodsQuantity: positiveInt.max(99),
+    gardenOrderShare: z.number().min(0).max(1).default(0.25),
     normal: reward.omit({ xu: true }),
     vip: reward
       .omit({ xu: true })

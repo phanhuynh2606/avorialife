@@ -90,9 +90,9 @@ export class InventoryService {
         include: { itemDefinition: true },
         orderBy: { slotIndex: "asc" },
       });
-      const view = (storage: Storage) =>
+      const view = (storage: Storage, delivery = false) =>
         items
-          .filter((i) => i.storageType === storage)
+          .filter((i) => i.storageType === storage && Boolean(i.shipperOrderId) === delivery)
           .map((i) => ({
             id: i.id,
             slot: i.slotIndex,
@@ -102,10 +102,10 @@ export class InventoryService {
             quantity: i.quantity,
             // Giá được đọc từ cùng định nghĩa mà giao dịch bán sử dụng.
             sellPriceGold: i.itemDefinition.sellPriceGold.toString(),
-            isTradeable: i.itemDefinition.isTradeable,
+            isTradeable: !delivery && i.itemDefinition.isTradeable,
           }));
       return {
-        bag: { capacity: cap.INVENTORY, items: view("INVENTORY") },
+        bag: { capacity: cap.INVENTORY, items: view("INVENTORY"), deliveryItems: view("INVENTORY", true) },
         chest: { capacity: cap.CHEST, items: view("CHEST") },
       };
     });
@@ -190,6 +190,8 @@ export class InventoryService {
           const src = await at(req.sourceStorage, req.sourceSlot);
           const dst = await at(req.targetStorage, req.targetSlot);
           if (!src) throw new BadRequestException("Ô nguồn không có đồ");
+          if (src.shipperOrderId || dst?.shipperOrderId)
+            throw new BadRequestException("Hàng đang giao không thể chuyển trong túi hoặc cất vào Nhà kho");
           // id tuỳ chọn cho tab bản cũ; client mới gửi để không cất/lấy nhầm chồng đã đổi chỗ
           if (
             (req.sourceItemId && src.id !== req.sourceItemId) ||

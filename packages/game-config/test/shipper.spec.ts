@@ -28,6 +28,7 @@ describe("config Shipper", () => {
       vipReputation: 100,
       registrationFeeXu: 100,
       cancelCooldownSeconds: 300,
+      gardenOrderShare: 0.25,
     });
   });
 
@@ -58,8 +59,11 @@ describe("config Shipper", () => {
     expect(shipperClassForVehicle(VEHICLES.ebike!)).toBe("MOTO");
     expect(shipperClassForVehicle(VEHICLES.car!)).toBe("CAR");
     // Config cũ đã publish còn dailyLimit, chưa có fareTiers vẫn đọc được
-    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, ...old } = SHIPPER_CONFIG;
-    expect(parseConfigPayload("shipper", { ...old, dailyLimit: 15 }).fareTiers).toEqual(SHIPPER_CONFIG.fareTiers);
+    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, gardenOrderShare: _g, ...old } = SHIPPER_CONFIG;
+    expect(parseConfigPayload("shipper", { ...old, dailyLimit: 15 })).toMatchObject({
+      fareTiers: SHIPPER_CONFIG.fareTiers,
+      gardenOrderShare: SHIPPER_CONFIG.gardenOrderShare,
+    });
   });
 
   it("phân loại phương tiện bằng thuộc tính xe", () => {

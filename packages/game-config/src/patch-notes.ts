@@ -65,6 +65,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   bikeOrders: "Đơn Shipper hạng Đạp",
   routeMeters: "Quãng đường đơn (m)",
   maxFeeXu: "Cước tối đa (Xu)",
+  gardenOrderShare: "Tỉ lệ đơn từ vườn",
   currency: "Đơn vị tiền",
   isActive: "Đang bán",
   enabled: "Đang bật",

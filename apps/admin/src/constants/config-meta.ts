@@ -355,6 +355,7 @@ export const FIELD_LABELS: Record<string, string> = {
   tipPct: "Tỉ lệ boa giao nhanh cũ (đã ngừng áp dụng)",
   tipBefore: "Ngưỡng giao nhanh cũ (đã ngừng áp dụng)",
   goodsQuantity: "Số lượng hàng mỗi đơn",
+  gardenOrderShare: "Tỉ lệ đơn từ vườn",
   normal: "Thưởng đơn thường",
   vip: "Thưởng & hệ số đơn VIP",
   multiplier: "Hệ số nhân cước",
@@ -689,7 +690,7 @@ export const FIELD_SECTIONS: Partial<Record<ConfigDomain, FieldSection[]>> = {
   shipper: [
     { label: "① Mở nghề, phí đăng ký & hạng bằng", keys: ["unlockLevel", "advancedUnlockLevel", "registrationFeeXu", "rankUpFeeXu", "vipReputation"] },
     { label: "② Tiền công, cước & thưởng", keys: ["fareTiers", "bikeOrders", "normal", "vip", "firstTrip", "rules"] },
-    { label: "③ Giới hạn đơn & thời gian", keys: ["boardRefreshSeconds", "cancelCooldownSeconds", "timeMultiplier", "goodsQuantity", "routeMeters", "maintenanceNoPenalty"] },
+    { label: "③ Giới hạn đơn & thời gian", keys: ["boardRefreshSeconds", "cancelCooldownSeconds", "timeMultiplier", "goodsQuantity", "gardenOrderShare", "routeMeters", "maintenanceNoPenalty"] },
     { label: "④ Ca làm & xác nhận dừng xe", keys: ["offerLeaseSeconds", "skipBackoffSeconds", "arrivalRadiusM", "arrivalMaxSpeed", "arrivalHoldSeconds", "arrivalSampleMs", "arrivalBufferSize"] },
     { label: "⑤ Chấm sao, đơn VIP & tiền boa", keys: ["ratingWeights", "ratingRules", "ratingPenalties", "tipByStars", "vipMinRating", "ratingWindow", "reviewLines"] },
   ],
@@ -716,7 +717,8 @@ export const FIELD_HINTS: Record<string, string> = {
   boardRefreshSeconds: "Giây",
   cancelCooldownSeconds: "Giây",
   timeMultiplier: "Hạn giao = thời gian chạy bằng xe chậm nhất của hạng × hệ số",
-  goodsQuantity: "Số món hàng mỗi đơn, tính vào giá trị hàng",
+  goodsQuantity: "Số món hàng cần lấy và giao mỗi đơn",
+  gardenOrderShare: "Xác suất một đơn hàng dùng đồ của người chơi, từ 0 đến 1 (0,25 là 25%)",
 };
 
 export interface EnumOption {

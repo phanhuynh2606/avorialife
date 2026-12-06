@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SHIPPER_CONFIG, SHIPPER_KIND } from "@avoria/game-config";
 import {
+  isShipperGardenOrder,
   shipperDeadlineSeconds,
   shipperDistance,
   shipperExpired,
@@ -9,6 +10,13 @@ import {
 } from "../src/shipper";
 
 describe("Shipper", () => {
+  it("chọn nguồn hàng theo tỉ lệ, kể cả khi tắt hoặc bật cho mọi đơn", () => {
+    expect(isShipperGardenOrder(0.249, SHIPPER_CONFIG)).toBe(true);
+    expect(isShipperGardenOrder(0.25, SHIPPER_CONFIG)).toBe(false);
+    expect(isShipperGardenOrder(0, { gardenOrderShare: 0 })).toBe(false);
+    expect(isShipperGardenOrder(0.999, { gardenOrderShare: 1 })).toBe(true);
+  });
+
   it("đo chiều dài tuyến đường và tính thời hạn theo tốc độ từng loại xe", () => {
     expect(
       shipperDistance([

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { SHIPPER_ACTION, ShipperDeliverySchema } from "@avoria/contracts";
+import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
 import { POIS, SHIPPER_KIND } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
+import { countInventoryItem } from "../src/common/inventory";
 import { GameConfigService } from "../src/modules/game-config/game-config.service";
+import { InventoryService } from "../src/modules/inventory/inventory.service";
 import { ShipperService } from "../src/modules/shipper/shipper.service";
 
 describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
@@ -39,6 +41,59 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
     beforeAll(() => config.seedDefaults());
     afterAll(() => db.$disconnect());
 
+    it("khóa riêng hàng quán trong túi và trả đúng stack khi hủy", async () => {
+      const key = randomUUID();
+      const account = await db.account.create({
+        data: { email: `${key}@t.dev`, passwordHash: "x" },
+      });
+      const at = new Date();
+      const { id: playerId } = await db.player.create({
+        data: {
+          accountId: account.id,
+          username: key,
+          displayName: key,
+          level: 18,
+          activeVehicle: "bicycle",
+          inventoryCapacity: 2,
+          vehicles: { create: { kind: "bicycle" } },
+          shipperProfile: { create: { registeredAt: at, gearIssuedAt: at } },
+        },
+      });
+      const board = await service.getBoard(playerId, at);
+      const quoted = board.offers.find((offer) => offer.kind === SHIPPER_KIND.AGRI && offer.item)!;
+      const item = quoted.item!;
+      const order = {
+        ...quoted, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+        rewardXu: quoted.rewardXu - quoted.goodsXu, goodsXu: 0,
+      };
+      await db.shipperProfile.update({ where: { playerId }, data: { board: [order] } });
+      const definition = await db.itemDefinition.upsert({
+        where: { code: item.code }, create: { code: item.code, name: item.name, type: "CROP" }, update: {},
+      });
+      await db.inventoryItem.create({
+        data: { playerId, itemDefinitionId: definition.id, slotIndex: 0, quantity: item.quantity },
+      });
+      await service.command(playerId, SHIPPER_ACTION.ACCEPT, order.id, randomUUID(), at);
+      const pickupAt = new Date(+at + 2_000);
+      const point = POIS.find((poi) => poi.code === order.pickupPoi)!;
+      const cityVisit = "cargo-visit";
+      data.set("presence:" + playerId, JSON.stringify({ ...point.at, zoneId: point.zoneId, cityVisit }));
+      paths.set(shipperPathKey(order.id), Array.from({ length: 5 }, (_, i) => JSON.stringify({
+        ...point.at, cityVisit, at: +pickupAt - i * 500, meters: 0,
+      })));
+      await service.command(playerId, SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
+      const inventory = new InventoryService(db, config, redis as RedisTokenService);
+      const { bag } = await inventory.list(playerId);
+      expect(bag.items).toMatchObject([{ slot: 0, code: item.code, quantity: item.quantity }]);
+      expect(bag.deliveryItems).toMatchObject([{ slot: 1, code: item.code, quantity: item.quantity, isTradeable: false }]);
+      await expect(inventory.moveItem(playerId, {
+        sourceStorage: "INVENTORY", sourceSlot: 1, targetStorage: "INVENTORY", targetSlot: 0,
+      }, randomUUID())).rejects.toThrow("Hàng đang giao");
+      await expect(db.$transaction((tx) => countInventoryItem(tx, playerId, item.code, true))).resolves.toBe(item.quantity);
+      await service.command(playerId, SHIPPER_ACTION.CANCEL, order.id, randomUUID(), pickupAt);
+      expect((await inventory.list(playerId)).bag).toEqual({ ...bag, deliveryItems: [] });
+    });
+
     it("khóa riêng người chơi và rollback khi thiếu hàng; chỉ một giao dịch nhận thưởng", async () => {
       const key = randomUUID();
       const account = await db.account.create({
@@ -61,9 +116,14 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       const beforeMidnight = new Date("2026-12-01T16:59:59Z");
       const midnight = new Date("2026-12-01T17:00:00Z");
       const board = await service.getBoard(player.id, at);
-      const order = board.offers.find(
+      const quoted = board.offers.find(
         (offer) => offer.kind === SHIPPER_KIND.AGRI,
       )!;
+      const order = { ...quoted, goodsSource: SHIPPER_GOODS_SOURCE.GARDEN };
+      await db.shipperProfile.update({
+        where: { playerId },
+        data: { board: board.offers.map((offer) => offer.id === order.id ? order : offer) },
+      });
       const item = order.item!;
       const another = board.offers.find(
         (offer) => offer.kind === SHIPPER_KIND.FOOD,
@@ -84,6 +144,14 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         })));
       };
 
+      const definition = await db.itemDefinition.upsert({
+        where: { code: item.code },
+        create: { code: item.code, name: item.name, type: "CROP" },
+        update: {},
+      });
+      const slot = { playerId, itemDefinitionId: definition.id, quantity: item.quantity, slotIndex: 0 };
+      await expect(cmd(SHIPPER_ACTION.ACCEPT, order.id)).rejects.toThrow("Chưa đủ");
+      const stocked = await db.inventoryItem.create({ data: slot });
       await cmd(SHIPPER_ACTION.ACCEPT, order.id);
       await expect(cmd(SHIPPER_ACTION.ACCEPT, another.id)).rejects.toThrow(
         "đang có đơn",
@@ -93,6 +161,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       );
       standAt(order.pickupPoi, pickupAt);
       await cmd(SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
+      await db.inventoryItem.delete({ where: { id: stocked.id } });
       standAt(order.dropoffPoi, beforeMidnight);
       await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toThrow(
         `Túi đồ chưa có đủ ${item.quantity} × ${item.name}`,
@@ -102,22 +171,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         await db.shipperOrder.findUnique({ where: { id: order.id } }),
       ).toMatchObject({ status: "CARRYING" });
 
-      let definition = await db.itemDefinition.findUnique({
-        where: { code: item.code },
-      });
-      if (!definition) {
-        definition = await db.itemDefinition.create({
-          data: { code: item.code, name: item.name, type: "CROP" },
-        });
-      }
-      await db.inventoryItem.create({
-        data: {
-          playerId,
-          itemDefinitionId: definition.id,
-          quantity: item.quantity,
-          slotIndex: 0,
-        },
-      });
+      await db.inventoryItem.create({ data: slot });
       await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toMatchObject(
         { code: "P2025" },
       );
@@ -175,21 +229,31 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       const nextBoard = await service.getBoard(player.id, midnight);
       expect(nextBoard.completedToday).toBe(0);
       expect(nextBoard.averageRating).toBe(5);
-      const [expiring, replacement] = nextBoard.offers.filter(
+      const [first, replacement] = nextBoard.offers.filter(
         (offer) => offer.item,
       );
-      await cmd(SHIPPER_ACTION.ACCEPT, expiring!.id, randomUUID(), midnight);
+      // Giữ bảng còn hiệu lực khi đơn hết hạn để kiểm tra nhận đơn thay thế.
+      const expiring = { ...first!, durationSeconds: 30 };
+      await db.shipperProfile.update({
+        where: { playerId },
+        data: { board: nextBoard.offers.map((offer) => ({
+          ...(offer.id === expiring.id ? expiring : offer),
+          goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+          rewardXu: offer.rewardXu - offer.goodsXu, goodsXu: 0,
+        })) },
+      });
+      await cmd(SHIPPER_ACTION.ACCEPT, expiring.id, randomUUID(), midnight);
       const expiry = new Date(
-        midnight.getTime() + expiring!.durationSeconds * 1_000,
+        midnight.getTime() + expiring.durationSeconds * 1_000,
       );
       await expect(
-        cmd(SHIPPER_ACTION.ACCEPT, expiring!.id, randomUUID(), expiry),
+        cmd(SHIPPER_ACTION.ACCEPT, expiring.id, randomUUID(), expiry),
       ).rejects.toThrow("Bảng đơn đã đổi");
       await expect(
         cmd(SHIPPER_ACTION.ACCEPT, replacement!.id, randomUUID(), expiry),
       ).resolves.toEqual({ orderId: replacement!.id });
       expect(
-        await db.shipperOrder.findUnique({ where: { id: expiring!.id } }),
+        await db.shipperOrder.findUnique({ where: { id: expiring.id } }),
       ).toMatchObject({ status: "EXPIRED" });
       expect(
         await db.shipperOrder.findUnique({ where: { id: replacement!.id } }),

@@ -371,7 +371,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Cấp mở / Phí đăng ký nghề", `Cấp ${shipper.unlockLevel} · ${number.format(shipper.registrationFeeXu)} Xu (Văn phòng Phường)`],
         [
           "Đơn hạng Đạp",
-          `${shipper.bikeOrders.routeMeters.min}–${shipper.bikeOrders.routeMeters.max} m · tối đa ${number.format(shipper.bikeOrders.maxFeeXu)} Xu cước, cộng giá trị hàng`,
+          `${shipper.bikeOrders.routeMeters.min}–${shipper.bikeOrders.routeMeters.max} m · tối đa ${number.format(shipper.bikeOrders.maxFeeXu)} Xu cước`,
         ],
         [
           "Cước giảm dần theo số đơn trong ngày",
@@ -399,6 +399,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           "Đơn Chở khách",
           `Từ Xe máy / Ô tô trở lên · ${shipper.rules.PASSENGER.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.PASSENGER.minSeconds} giây`,
         ],
+        ["Đơn giao hàng", "Quán đưa hàng vào túi khi xác nhận lấy. Hàng đang chở được khóa và sẽ rời túi khi giao, trả, hủy hoặc hết hạn. Tiền đơn tính theo cước."],
+        ["Đơn từ vườn", `${percent.format(shipper.gardenOrderShare)} số đơn hàng. Cần có đủ món trong túi lúc nhận và lúc giao. Tiền đơn gồm giá trị hàng và cước.`],
         ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
         ["Thi bằng tại Quảng Trường Bến Sen", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
         ["Xe cần sở hữu trước khi đăng ký thi", "A1: xe máy hoặc xe điện · B: ô tô"],

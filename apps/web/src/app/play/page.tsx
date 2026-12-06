@@ -529,6 +529,7 @@ export default function PlayPage() {
   };
   const crab = {
     board: shipper.board,
+    bag: farm?.items ?? [],
     clockOffset: shipper.clockOffset,
     loadError: shipper.error,
     offer: shipperOffer,
@@ -730,6 +731,7 @@ export default function PlayPage() {
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
                 board={shipper.board}
+                bag={crab.bag}
                 offer={shipperOffer}
                 onOfferAnswered={onShipperOfferAnswered}
                 clockOffset={shipper.clockOffset}
