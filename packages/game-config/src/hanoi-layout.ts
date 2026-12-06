@@ -1,4 +1,4 @@
-import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TIEM_MAY_LOT_ID, VAN_PHONG_PHUONG_LOT_ID, groundFloorOutline, hasSimpleFacade, isOpenShop, proceduralBuildings } from "./hanoi-house-footprints";
+import { BIKE_SHOP_LOT_ID, CHO_TROI_LOT_ID, NHA_VAN_HOA_LOT_ID, SALON_LOT_ID, TIEM_MAY_LOT_ID, TRUNG_TAM_SAT_HACH_LOT_ID, VAN_PHONG_PHUONG_LOT_ID, groundFloorOutline, hasSimpleFacade, isOpenShop, proceduralBuildings } from "./hanoi-house-footprints";
 import { bridgeFootHeight } from "./hanoi-bridge";
 import { ADJUSTED_LANDMARK_OBSTACLES, HANOI_WELCOME_ARCH_PIERS, PARK_LANDMARK_OBSTACLES, pavilionFootHeight } from "./hanoi-landmark-layout";
 import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
@@ -7,7 +7,7 @@ import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILD
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
 import { indexHanoiStreets, planHanoiStreets, streetStrip } from "./hanoi-street-layout";
 import { containsStationDriveway, stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
-import { FUEL_STATIONS } from "./world";
+import { FUEL_STATIONS, LICENSE_CENTER_CODE } from "./world";
 import { FISHING_CONFIG } from "./fishing";
 export { THE_HUC } from "./hanoi-bridge";
 import { createHanoiWalk, type Point, type Polygon } from "./hanoi-walk";
@@ -386,6 +386,11 @@ const VET_PORTAL_SETBACK = 1.2;
 // Lệch về dải 916/917 đã ẩn trên bản đồ, giữ ngoài đa giác ngõ đang đi được.
 const CULTURE_HALL_FRONTAGE = frontage(NHA_VAN_HOA_LOT_ID, 5, 0.35);
 const cultureHallForecourt = setback(CULTURE_HALL_FRONTAGE, 1.25).front;
+// Mốc vòm đón xe theo model Blender, tính từ giữa mặt tiền.
+const LICENSE_CENTER_ARCH = 4;
+const licenseCenterFrontage = setback(frontage(TRUNG_TAM_SAT_HACH_LOT_ID, .035), .02);
+const { front: licenseCenterLanding } = setback(licenseCenterFrontage, .36);
+const licenseCenterYaw = licenseCenterFrontage.yaw;
 
 /** Tâm đáy GLB trên khoảng lùi mặt phố Tràng Thi. Trục +Z hướng ra phố. */
 export const QUAN_AN_VAT_FRAME = { x: 26.34, y: 252.84, deg: 163.15 } as const;
@@ -401,6 +406,10 @@ export const serviceLots = {
   cho_troi: lotFront(CHO_TROI_LOT_ID, -1.62),
   tiem_xe_dap: lotFront(BIKE_SHOP_LOT_ID, 1.2),
   showroom_oto: [-41.6, 360.6],
+  [LICENSE_CENTER_CODE]: [
+    licenseCenterLanding.x + Math.cos(licenseCenterYaw) * LICENSE_CENTER_ARCH,
+    licenseCenterLanding.y - Math.sin(licenseCenterYaw) * LICENSE_CENTER_ARCH,
+  ],
   tiem_may: lotFront(TIEM_MAY_LOT_ID, -0.65),
   thu_y: [
     VET_FRONTAGE.front.x + Math.sin(VET_FRONTAGE.yaw) * VET_PORTAL_SETBACK,
@@ -463,6 +472,7 @@ interface NpcExterior {
   /** Khoảng lùi từ mép mô hình đến thân nhà hoặc quầy. */
   inset: number;
   doorWidth?: number;
+  doorAlong?: number;
   passageDepth?: number;
   walkIn?: HanoiConvenienceStoreDef;
   /** Mép trái/phải phía sau của lô Chợ Trời, thu lại theo ranh lô OSM. */
@@ -520,6 +530,9 @@ export const NPC_EXTERIORS: readonly NpcExterior[] = [
   { code: "tiem_xe_dap", lotId: BIKE_SHOP_LOT_ID, w: 5.3, d: 12.45, h: 7.4, base: "ground", inset: 2.15,
     placement: setback(frontage(BIKE_SHOP_LOT_ID), 0.02),
     fixtures: [[-2.56, -0.82, 0.38, 2.15], [1.12, 2.56, 0.42, 2.15]] },
+  { code: LICENSE_CENTER_CODE, lotId: TRUNG_TAM_SAT_HACH_LOT_ID, w: 17.4, d: 8.9, h: 8.58,
+    base: "ground", inset: .88, doorWidth: 4.5, doorAlong: LICENSE_CENTER_ARCH, passageDepth: 7.76,
+    placement: licenseCenterFrontage },
 ];
 
 const FISHING_HUT = { code: FISHING_CONFIG.poi, w: 3.7, d: 3.5, base: "water", placement: {
@@ -657,7 +670,7 @@ export const SERVICE_BUILDING_OBSTACLES: Polygon[] = SERVICE_BUILDINGS.flatMap((
   if (door) {
     const f = b.inset, d = backOfDoor;
     for (const edge of [leftAt, rightAt]) {
-      const jamb = Math.sign(edge(f)) * door;
+      const jamb = (b.doorAlong ?? 0) + Math.sign(edge(f)) * door;
       const first = at(edge(f), f);
       blocks.push({ id: -700 - i * 10 - blocks.length,
         outline: [first, at(jamb, f), at(jamb, d), at(edge(d), d), first] });

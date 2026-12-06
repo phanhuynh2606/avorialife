@@ -90,6 +90,7 @@ export const VEHICLE_SHOP_POI = {
   ANH_KHOA: "showroom_oto",
 } as const;
 const { CHU_BAY, ANH_KHOA } = VEHICLE_SHOP_POI;
+export const LICENSE_CENTER_CODE = "trung_tam_sat_hach";
 export const VEHICLES: Record<VehicleCode, VehicleDef> = {
   bicycle: { kind: "bicycle", tier: "basic", name: "Xe đạp", unlockLevel: 5, priceXu: 0, priceGems: null, speed: 5.5, energy: "none", rangeM: 0, soldAt: CHU_BAY },
   // quãng đường = ngoài đời ÷ 10 (90 km thật)
@@ -331,10 +332,18 @@ export const POIS: PoiDef[] = [
   {
     code: "quang_truong",
     name: "Quảng Trường Bến Sen",
-    services: [POI_SERVICE.LICENSE_EXAM],
     zoneId: "z2_ben_sen",
     at: { x: 520, y: 80 },
     radius: 20,
+    minLevel: 1,
+  },
+  {
+    code: LICENSE_CENTER_CODE,
+    name: "Trung Tâm Sát Hạch Lái Xe",
+    services: [POI_SERVICE.LICENSE_EXAM],
+    zoneId: "z1_xom_cho",
+    at: { x: 110, y: 145 },
+    radius: 2,
     minLevel: 1,
   },
   {

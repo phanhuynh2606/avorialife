@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { POIS } from "./hanoi-world";
+import { POIS, toHanoiWorld } from "./hanoi-world";
 import { POI_SERVICE, VEHICLE_SHOP_POI } from "./world";
 
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
@@ -13,7 +13,9 @@ export const DRIVING_EXAM_SHOP_POI = {
 export const LICENSE_CENTER_POI = POIS.find((p) =>
   p.services?.includes(POI_SERVICE.LICENSE_EXAM),
 )!;
-const at = LICENSE_CENTER_POI.at;
+// Mốc phố trong bản publish cũ, độc lập với vị trí POI hiện hành.
+const legacyPlaza = toHanoiWorld({ x: 60, y: -410 });
+const LEGACY_PLAZA_RADIUS = 20;
 export const DRIVING_GROUND = {
   code: "bai_sat_hach",
   kind: "driving_ground",
@@ -38,15 +40,15 @@ const course = courseShape.transform((value) => {
   const first = value.checkpoints[0]!;
   // Bản publish cũ và lượt đã trả phí lưu cọc theo tọa độ Quảng Trường Bến Sen.
   if (
-    Math.max(Math.abs(first.x - at.x), Math.abs(first.y - at.y)) >
-    LICENSE_CENTER_POI.radius
+    Math.max(Math.abs(first.x - legacyPlaza.x), Math.abs(first.y - legacyPlaza.y)) >
+    LEGACY_PLAZA_RADIUS
   )
     return value;
   return {
     ...value,
     checkpoints: value.checkpoints.map(({ x, y }) => ({
-      x: x - at.x + courseOrigin.x,
-      y: y - at.y + courseOrigin.y,
+      x: x - legacyPlaza.x + courseOrigin.x,
+      y: y - legacyPlaza.y + courseOrigin.y,
     })),
   };
 });

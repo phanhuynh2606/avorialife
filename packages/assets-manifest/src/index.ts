@@ -61,6 +61,7 @@ export const HANOI_MODELS = {
   dong_kinh_nghia_thuc: "/models/city/dong_kinh_nghia_thuc.glb",
   npc_tra_da_ba_tu: "/models/city/npc_tra_da_ba_tu.glb",
   npc_tiem_xe_dap: "/models/city/npc_tiem_xe_dap.glb",
+  npc_trung_tam_sat_hach: "/models/city/npc_trung_tam_sat_hach.glb",
   npc_tiem_may: "/models/city/npc_tiem_may.glb",
   npc_cho_troi: "/models/city/npc_cho_troi.glb",
   npc_nha_van_hoa: "/models/city/npc_nha_van_hoa.glb",

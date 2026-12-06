@@ -2,27 +2,84 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
   DRIVING_EXAM_SHOP_POI,
+  DrivingExamSnapshotSchema,
+  HANOI_MAP,
+  HANOI_VEHICLE_FOOTPRINTS,
+  HANOI_WALK,
+  POI_SERVICE,
   POIS,
+  SERVICE_BUILDINGS,
   ShipperSchema,
   LICENSE_CENTER_POI,
+  TRUNG_TAM_SAT_HACH_LOT_ID,
   drivingGroundWalkable,
   hanoiSurfaceAt,
   isNearPoi,
   nearestCityPoi,
+  isWalkable,
+  fromHanoiWorld,
+  poiDoorAreas,
+  proceduralBuildings,
+  serviceBuildingFrame,
   toHanoiWorld,
   type VehicleCode,
 } from "../src";
 
 describe("config trung tâm sát hạch", () => {
-  it("giữ vạch và phím E trong quảng trường, ngoài phần đường xe chạy", () => {
-    const { at, code } = LICENSE_CENTER_POI;
-    expect(nearestCityPoi(at)?.code).toBe(code);
-    expect(isNearPoi(at, code)).toBe(true);
+  it("giữ vùng tương tác của quảng trường ngoài phần đường xe chạy", () => {
+    const plaza = POIS.find((poi) => poi.code === "quang_truong")!;
+    const [door] = poiDoorAreas(plaza.code)!;
+    expect(door).toMatchObject({ halfWidth: 7, halfDepth: 4.5 });
+    expect(nearestCityPoi(plaza.at)?.code).toBe(plaza.code);
+    expect(isNearPoi(plaza.at, plaza.code)).toBe(true);
 
     const road = { x: 60, y: -400 };
     expect(hanoiSurfaceAt(road)).toBe("road");
-    expect(isNearPoi(toHanoiWorld(road), code)).toBe(false);
-    expect(nearestCityPoi(toHanoiWorld(road))?.code).not.toBe(code);
+    expect(isNearPoi(toHanoiWorld(road), plaza.code)).toBe(false);
+    expect(nearestCityPoi(toHanoiWorld(road))?.code).not.toBe(plaza.code);
+  });
+
+  it("mở cổng sát hạch ở vòm xe lô 3254 và giữ vạch xanh ngoài lòng đường", () => {
+    const center = LICENSE_CENTER_POI;
+    expect(center.code).toBe("trung_tam_sat_hach");
+    expect(
+      POIS.filter((poi) => poi.services?.includes(POI_SERVICE.LICENSE_EXAM)),
+    ).toEqual([center]);
+    expect(isNearPoi({ x: 265, y: 116 }, center.code)).toBe(false);
+    expect(
+      proceduralBuildings(HANOI_MAP.buildings).some(
+        ({ id }) => id === TRUNG_TAM_SAT_HACH_LOT_ID,
+      ),
+    ).toBe(false);
+
+    const building = SERVICE_BUILDINGS.find(
+      (item) => item.code === center.code,
+    )!;
+    expect(building).toMatchObject({ lotId: 3254, w: 17.4, d: 8.9 });
+    const { at, yaw } = serviceBuildingFrame(building);
+    const [door] = poiDoorAreas(center.code)!;
+    expect(door!.entrance).toEqual(toHanoiWorld(at(4, 0.64)));
+    expect(isNearPoi(center.at, center.code)).toBe(true);
+    expect(nearestCityPoi(center.at)?.code).toBe(center.code);
+    for (const x of [-door!.halfWidth, door!.halfWidth]) {
+      for (const y of [-door!.halfDepth, door!.halfDepth]) {
+        const corner = {
+          x: door!.at.x + x * Math.cos(yaw) + y * Math.sin(yaw),
+          y: door!.at.y - x * Math.sin(yaw) + y * Math.cos(yaw),
+        };
+        expect(hanoiSurfaceAt(fromHanoiWorld(corner))).not.toBe("road");
+        expect(isWalkable(corner)).toBe(true);
+      }
+    }
+    const car = HANOI_VEHICLE_FOOTPRINTS.car!;
+    expect(
+      HANOI_WALK.sweepVehicle(
+        { ...at(4, -2.5), yaw },
+        { ...at(4, 4), yaw },
+        car,
+      ).hit,
+    ).toBeNull();
+    expect(isWalkable(toHanoiWorld(at(-4, 1.5)))).toBe(false);
   });
 
   it.each([
@@ -60,8 +117,8 @@ describe("config trung tâm sát hạch", () => {
     const legacy = {
       ...course,
       checkpoints: course.checkpoints.map(({ x, y }) => ({
-        x: x + LICENSE_CENTER_POI.at.x - 8,
-        y: y + LICENSE_CENTER_POI.at.y - 32,
+        x: x + 265 - 8,
+        y: y + 116 - 32,
       })),
     };
     const parsed = ShipperSchema.parse({
@@ -69,6 +126,15 @@ describe("config trung tâm sát hạch", () => {
       drivingExam: { ...shipper.drivingExam, courses: { A1: legacy } },
     });
     expect(parsed.drivingExam.courses).toEqual(shipper.drivingExam.courses);
+    const { questions, passScore, retryCooldown, practicalSeconds } =
+      shipper.drivingExam;
+    const snapshot = { questions, passScore, retryCooldown, practicalSeconds };
+    expect(
+      DrivingExamSnapshotSchema.parse({ ...snapshot, course: legacy }).course,
+    ).toEqual(course);
+    expect(
+      DrivingExamSnapshotSchema.parse({ ...snapshot, course }).course,
+    ).toEqual(course);
   });
 
   it.each([

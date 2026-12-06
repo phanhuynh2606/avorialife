@@ -539,8 +539,8 @@ def main():
         code = spec["code"]
         if args.only and code != args.only:
             continue
-        if code == "tiem_xe_dap":
-            continue  # Dedicated Cycles bake in build-tiem-xe-chu-bay.py.
+        if code in ("tiem_xe_dap", "trung_tam_sat_hach"):
+            continue  # These models have dedicated build scripts.
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.unit_settings.system = "METRIC"
         sign_path = output / f"sign_{code}.png"

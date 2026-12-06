@@ -402,7 +402,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Đơn giao hàng", "Quán đưa hàng vào túi khi xác nhận lấy. Hàng đang chở được khóa và sẽ rời túi khi giao, trả, hủy hoặc hết hạn. Tiền đơn tính theo cước."],
         ["Đơn từ vườn", `${percent.format(shipper.gardenOrderShare)} số đơn hàng. Cần có đủ món trong túi lúc nhận và lúc giao. Tiền đơn gồm giá trị hàng và cước.`],
         ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
-        ["Thi bằng tại Quảng Trường Bến Sen", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
+        ["Thi bằng tại Trung Tâm Sát Hạch Lái Xe, phố Hai Bà Trưng", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
         ["Xe cần sở hữu trước khi đăng ký thi", "A1: xe máy hoặc xe điện · B: ô tô"],
         ["Điều kiện thi bằng", `Đúng ${exam.passScore}/${exam.questionCount} câu trở lên và đúng câu điểm liệt · Thực hành ${duration(exam.practicalSeconds)} · Thi lại sau ${duration(exam.retryCooldown)}`],
         ["Lời mời khi đang trong ca", `${duration(shipper.offerLeaseSeconds)} để nhận · chờ ${duration(shipper.skipBackoffSeconds)} sau khi bỏ qua`],

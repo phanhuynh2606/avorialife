@@ -7,6 +7,7 @@ export const TIEM_MAY_LOT_ID = 3246;
 export const CHO_TROI_LOT_ID = 1950;
 export const NHA_VAN_HOA_LOT_ID = 915;
 export const VAN_PHONG_PHUONG_LOT_ID = 1400;
+export const TRUNG_TAM_SAT_HACH_LOT_ID = 3254;
 export const NPC_HOUSE_LOT_IDS = [
   TIEM_MAY_LOT_ID,
   CHO_TROI_LOT_ID,
@@ -14,6 +15,7 @@ export const NPC_HOUSE_LOT_IDS = [
   VAN_PHONG_PHUONG_LOT_ID,
   SALON_LOT_ID,
   BIKE_SHOP_LOT_ID,
+  TRUNG_TAM_SAT_HACH_LOT_ID,
 ] as const;
 const NPC_HOUSE_LOT_SET = new Set<number>(NPC_HOUSE_LOT_IDS);
 

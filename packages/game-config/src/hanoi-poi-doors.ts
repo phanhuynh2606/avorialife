@@ -1,7 +1,7 @@
 import { frontFrame, VAN_PHONG_PHUONG_LOT_ID } from "./hanoi-house-footprints";
 import { CONVENIENCE_STORES, courtPoint, HANOI_GATES, HANOI_STALLS, HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame, serviceLots, STALL_Z } from "./hanoi-layout";
 import { HANOI_MAP } from "./hanoi-map";
-import type { Point } from "./world";
+import { LICENSE_CENTER_CODE, type Point } from "./world";
 
 interface PoiDoorArea {
   entrance: Point;
@@ -77,6 +77,7 @@ const LANDINGS = {
   quan_an_vat: [-0.85, { back: -0.65 }],
   tiem_goi_dau: [-0.92, { back: -0.6, front: 1.65, along: 0.2 }],
   tiem_xe_dap: [-1.22, { back: -0.8, front: 1.35, along: -0.2 }],
+  [LICENSE_CENTER_CODE]: [0.64, { back: -0.18, front: 0.74, width: 3.2 }],
 } as const satisfies Partial<Record<(typeof SERVICE_BUILDINGS)[number]["code"], readonly [number, DoorSpace?]>>;
 
 export const HANOI_POI_DOORS: ReadonlyMap<string, readonly PoiDoorArea[]> = new Map([
@@ -92,8 +93,9 @@ export const HANOI_POI_DOORS: ReadonlyMap<string, readonly PoiDoorArea[]> = new 
   ["tram_thu_mua", stallAreas(1)],
   ["tiem_tien_loi", shops],
   ...Object.entries(LANDINGS).map(([code, [depth, space]]): [string, PoiDoorArea[]] => {
-    const { at, yaw } = serviceBuildingFrame(SERVICE_BUILDINGS.find((building) => building.code === code)!);
-    return [code, [doorArea(at(0, depth), yaw, space)]];
+    const building = SERVICE_BUILDINGS.find((building) => building.code === code)!;
+    const { at, yaw } = serviceBuildingFrame(building);
+    return [code, [doorArea(at("doorAlong" in building ? building.doorAlong ?? 0 : 0, depth), yaw, space)]];
   }),
 ]);
 

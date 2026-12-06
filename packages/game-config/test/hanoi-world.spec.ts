@@ -505,7 +505,7 @@ describe("Hanoi main city", () => {
   it("keeps the POI door outlines on walkable ground and shares their bounds with interaction", () => {
     const streets = indexHanoiStreets(HANOI_MAP.roads);
     const doors = POIS.flatMap(({ code }) => (poiDoorAreas(code) ?? []).map((area) => ({ code, ...area })));
-    expect(doors).toHaveLength(22);
+    expect(doors).toHaveLength(23);
     for (const door of doors) {
       const { code, at, yaw, halfWidth, halfDepth } = door;
       const local = (x: number, y: number) => ({

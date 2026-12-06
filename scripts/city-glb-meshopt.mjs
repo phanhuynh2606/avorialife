@@ -87,7 +87,7 @@ if (mode === "decode") {
     view.byteOffset = fallback;
     fallback += (view.byteLength + 3) & ~3;
   });
-  for (const key of ["extensionsUsed", "extensionsRequired"]) doc[key].push(extension);
+  for (const key of ["extensionsUsed", "extensionsRequired"]) (doc[key] ??= []).push(extension);
   doc.buffers = [{ byteLength: length }, { byteLength: fallback, extensions: { [extension]: { fallback: true } } }];
 } else {
   throw Error(`Unknown meshopt operation: ${mode}`);
