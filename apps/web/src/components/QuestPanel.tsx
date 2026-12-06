@@ -1,18 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { PoiDef } from "@avoria/game-config";
 import { GiCheckMark, GiChest, GiCycle, GiLaurelCrown, GiPadlock, GiStarMedal, GiTiedScroll } from "./icons";
 import { api, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
-import { storyStepList } from "./StoryDialog";
+import { NPC_NAME, storyStepList } from "./StoryDialog";
+import { JobBoard } from "./play/JobBoard";
+import { cityHour, sideQuestPins } from "../lib/city-discovery";
+import { pinCityPoi } from "../lib/city-pin";
 
 export type RewardItem = { code: string; name: string; type: string; quantity: number };
 
 export type DailyQuestResponse = {
   day: string;
+  level?: number;
+  shiftsToday?: number;
   tutorial: { code: string; name: string; progress: number; target: number; rewardXu: number; rewardXp?: number; claimable: boolean; claimed: boolean }[];
   daily: {
     quests: { code: string; name: string; progress: number; target: number; done: boolean; rewardXu: number; claimable: boolean; claimed: boolean }[];
@@ -77,9 +83,19 @@ interface QuestPanelProps {
   mockData?: { daily: DailyQuestResponse; weekly: WeeklyQuestResponse };
 }
 
+type QuestTab = "daily" | "weekly" | "street";
+
+function sideQuestStatus(quest: DailyQuestResponse["side"][number], who: string) {
+  if (quest.status === "LOCKED") return `Khoá · Cần Độ thân ${quest.affinity}/${quest.minAffinity}`;
+  if (quest.status === "AVAILABLE") return "Có việc nhờ";
+  if (quest.status === "CLAIMABLE") return `Xong · Báo ${who}`;
+  const progress = storyStepList(quest).map((step) => step.text).join(" · ");
+  return progress ? `Đang làm · ${progress}` : "Đang làm";
+}
+
 /** Bảng Nhiệm vụ theo khung GamePanel: Hằng ngày (gồm Cốt truyện/Tân thủ/Mốc đất) & Hằng tuần (Chuyên cần + Rương tuần). */
 export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanelProps) {
-  const [tab, setTab] = useState<"daily" | "weekly">("daily");
+  const [tab, setTab] = useState<QuestTab>("daily");
   const [daily, setDaily] = useState<DailyQuestResponse | null>(mockData?.daily ?? null);
   const [weekly, setWeekly] = useState<WeeklyQuestResponse | null>(mockData?.weekly ?? null);
   const [loading, setLoading] = useState(!mockData);
@@ -135,6 +151,12 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
   const weeklyBadge = countWeeklyClaimable(weekly);
   const activeTutorial = daily?.tutorial.filter((t) => !t.claimed) ?? [];
   const nextMilestones = daily?.plotMilestones.filter((m) => !m.claimed).slice(0, 2) ?? [];
+  const sidePins = sideQuestPins(daily?.side ?? [], cityHour());
+  const pinPoi = (poi: PoiDef) => {
+    pinCityPoi(poi);
+    onClose();
+    onToast?.(`Đã ghim ${poi.name} trên bản đồ.`);
+  };
 
   return (
     <GamePanel
@@ -144,10 +166,11 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
       tabs={[
         { id: "daily", label: "Hằng ngày", icon: <GiTiedScroll />, badge: dailyBadge || undefined },
         { id: "weekly", label: "Hằng tuần", icon: <GiChest />, badge: weeklyBadge || undefined },
+        { id: "street", label: "Ngoài phố" },
       ]}
       tab={tab}
       onTab={(t) => {
-        setTab(t as "daily" | "weekly");
+        if (t === "daily" || t === "weekly" || t === "street") setTab(t);
         setError(null);
       }}
     >
@@ -159,6 +182,26 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
 
       {loading ? (
         <div className="gpn-empty">Đang mở sổ nhiệm vụ…</div>
+      ) : tab === "street" ? (
+        <div className="gpn-qlist">
+          <JobBoard title="Làm thêm hôm nay" level={daily?.level ?? 1} daily={daily} onPin={pinPoi} />
+          <section className="gpn-section">
+            <h3>Chuyện riêng NPC</h3>
+            {sidePins.length === 0 && <p>Chưa có chuyện riêng nào trong sổ.</p>}
+            <div className="gpn-qlist">
+              {sidePins.map(({ quest, poi, mark, present }) => {
+                const who = NPC_NAME[quest.npc] ?? quest.npc;
+                return (
+                  <button type="button" key={quest.code} className="gpn-btn alt discovery-row" onClick={() => pinPoi(poi)}>
+                    <strong>{mark && `${mark} `}{who} · {quest.name}</strong>
+                    <small>{poi.name}{!present && " · Hiện vắng mặt"}</small>
+                    <small>{sideQuestStatus(quest, who)}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       ) : tab === "daily" ? (
         !daily ? (
           <div className="gpn-empty">Chưa có nhiệm vụ hôm nay.</div>
@@ -216,11 +259,9 @@ export function QuestPanel({ onClose, onChanged, onToast, mockData }: QuestPanel
                     <>
                       Cốt truyện
                       <span className="gpn-qsteps">
-                        {storyStepList(daily.story).map((s) => (
-                          <span key={s.text} className={s.done ? "done" : undefined}>
-                            {s.text}
-                          </span>
-                        ))}
+                        {storyStepList(daily.story).map(({ poi, text, done }) => poi ? (
+                          <button key={text} type="button" className={`gpn-btn sm alt discovery-row${done ? " done" : ""}`} onClick={() => pinPoi(poi)}>{text}</button>
+                        ) : <span key={text} className={done ? "done" : undefined}>{text}</span>)}
                       </span>
                     </>
                   )

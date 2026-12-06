@@ -2,18 +2,22 @@
 import { useSyncExternalStore } from "react";
 import type { JobStateEvent } from "@avoria/contracts";
 import { setJobMarkers } from "@avoria/game-client";
+import { getGameDayKey } from "@avoria/game-config";
 
 let state: JobStateEvent | null = null;
+let stateDay: string | null = null;
 const subs = new Set<() => void>();
 
 export function setJobState(next: JobStateEvent | null) {
   state = next;
+  stateDay = next ? getGameDayKey() : null;
   const s = next?.session;
   setJobMarkers(s && s.job !== "stall" ? { job: s.job, points: s.points, done: s.done } : null);
   subs.forEach((f) => f());
 }
 
 export const getJobState = () => state;
+export const getJobStateDay = () => stateDay;
 
 export const useJobState = () =>
   useSyncExternalStore(

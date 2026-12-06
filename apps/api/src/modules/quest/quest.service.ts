@@ -22,6 +22,7 @@ import {
   getDailyQuestXu,
   getGameDayKey,
   getGameDayStart,
+  DAY_MS,
   getGameWeekKey,
   getPlotMilestones,
   pickDailyQuests,
@@ -264,7 +265,14 @@ export class QuestService {
   // Danh sách: tân thủ, 4 nhiệm vụ ngày + thưởng tổng, cốt truyện đang theo, mốc khai hoang
   public async list(playerId: string, now = new Date()) {
     const quest = await this.questConfig(now);
-    return this.prisma.$transaction((tx) => this.dailyView(tx, playerId, now, quest));
+    const start = getGameDayStart(now);
+    const [view, shiftsToday] = await Promise.all([
+      this.prisma.$transaction((tx) => this.dailyView(tx, playerId, now, quest)),
+      this.prisma.ledgerTransaction.count({
+        where: { playerId, reason: "JOB_REWARD", createdAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) } },
+      }),
+    ]);
+    return { ...view, shiftsToday };
   }
 
   private async dailyView(tx: Tx, playerId: string, now: Date, quest: QuestConfig) {
@@ -307,6 +315,7 @@ export class QuestService {
 
     return {
       day,
+      level: player.level,
       tutorial: quest.tutorial.map((q) => {
         const r = row(q.code, ONCE);
         const progress = Math.min(r?.progress ?? 0, q.target);

@@ -12,6 +12,7 @@ import { TailorPanel } from "../TailorPanel";
 import { TicketShopPanel } from "../TicketShopPanel";
 import { FuelStation, VehicleShop, type VehicleState } from "../VehiclePanel";
 import { mapIcon } from "../city-map-view";
+import { WardPanel } from "./WardPanel";
 import type { DailyQuestResponse } from "../QuestPanel";
 
 type Props = {
@@ -50,6 +51,10 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       setBusy(false);
     }
   };
+
+  if (def && has(POI_SERVICE.WARD_OFFICE)) {
+    return <WardPanel poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
+  }
 
   return (
     <Sheet

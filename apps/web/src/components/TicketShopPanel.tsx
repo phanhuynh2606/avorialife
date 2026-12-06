@@ -32,18 +32,22 @@ interface TicketShopData {
 export function TicketShopPanel({
   onChanged,
   onToast,
+  cleanStreetOnly = false,
 }: {
   onChanged(): Promise<void>;
   onToast(msg: string): void;
+  cleanStreetOnly?: boolean;
 }) {
   const [data, setData] = useState<TicketShopData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setData(await api<TicketShopData>("v1/city/ticket-shop"));
+      setLoadError(false);
     } catch {
-      /* giữ trạng thái cũ nếu mất mạng tạm */
+      setLoadError(true);
     }
   }, []);
 
@@ -92,6 +96,18 @@ export function TicketShopPanel({
       setBusy(null);
     }
   };
+
+  if (cleanStreetOnly) {
+    const cs = data?.cleanStreet;
+    return (
+      <section className="gpn-section">
+        <h3>Mục tiêu tuần Phố Sạch</h3>
+        {cs ? <p>{cs.serverPoints}/{cs.goal} điểm toàn phố · Bạn góp {cs.myPoints} điểm</p>
+          : loadError ? <button type="button" className="gpn-btn sm alt" onClick={() => void load()}>Thử tải lại tiến độ Phố Sạch</button>
+          : <p>Đang tải tiến độ Phố Sạch…</p>}
+      </section>
+    );
+  }
 
   if (!data) return <p>Đang mở Quầy Đổi Quà…</p>;
   const cs = data.cleanStreet;

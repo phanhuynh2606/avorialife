@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   JOBS_CONFIG as J,
+  jobAt,
   STALL_INGREDIENTS,
   STALL_RECIPES,
   type JobCode,
@@ -12,15 +13,7 @@ import { useJobState } from "../lib/job-state";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
-/** Việc làm thêm có ở điểm này: Phát báo ở Nhà Văn Hóa, Phụ quán ở Quán Ăn Vặt Dì Út, Dọn rác ở các khu công cộng. */
-export const jobAt = (poi: string): JobCode | null =>
-  poi === J.paper.poi
-    ? "paper"
-    : poi === J.stall.poi
-      ? "stall"
-      : (J.cleanup.areas as readonly string[]).includes(poi)
-        ? "cleanup"
-        : null;
+export { jobAt } from "@avoria/game-config";
 
 const HOW: Record<JobCode, string> = {
   cleanup: `Nhặt hết ${J.cleanup.bags} túi rác quanh khu trong ${J.cleanup.timeLimitSec / 60} phút (đi ngang qua là nhặt) · ${J.cleanup.xu} Xu + ${J.ticketPerShift} 🎟️ + ${J.cleanStreet.pointsPerShift} điểm Phố Sạch`,

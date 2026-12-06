@@ -1,4 +1,4 @@
-import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG, type Point } from "@avoria/game-config";
+import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG, jobAt, type Point } from "@avoria/game-config";
 
 const MAP_MOVE_DEAD_ZONE = 0.12;
 const MAP_ANGLE_DEAD_ZONE = 2;
@@ -67,7 +67,7 @@ export function scaleBar(metersPerPx: number, maxPx: number) {
   return { meters, px: meters / metersPerPx };
 }
 
-export type MapFilter = "all" | "shop" | "rest" | "service";
+export type MapFilter = "all" | "shop" | "rest" | "service" | "jobs";
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
@@ -93,10 +93,14 @@ const REST_POIS = new Set([
   FISHING_CONFIG.eastPoi,
 ]);
 
-export function poiCategory(code: string): Exclude<MapFilter, "all"> {
+export function poiCategory(code: string): Exclude<MapFilter, "all" | "jobs"> {
   if (SHOP_POIS.has(code)) return "shop";
   if (REST_POIS.has(code)) return "rest";
   return "service";
+}
+
+export function matchesMapFilter(code: string, filter: MapFilter) {
+  return filter === "all" || (filter === "jobs" ? jobAt(code) !== null : poiCategory(code) === filter);
 }
 
 export function poiPinColor(code: string) {

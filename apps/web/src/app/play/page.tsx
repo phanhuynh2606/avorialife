@@ -372,6 +372,7 @@ export default function PlayPage() {
       return;
     }
     if (event.type === "openCityPoi") {
+      const poi = POIS.find((p) => p.code === event.code);
       closeModals();
       // POI có NPC đứng: báo server "đã nói chuyện" (nhiệm vụ S13/S20); server tự kiểm khoảng cách và giờ đứng
       const poiNpc = NPCS.find((n) => n.schedule.some((s) => s.poi === event.code));
@@ -389,7 +390,7 @@ export default function PlayPage() {
       // POI có phòng trong nhà (INTERIORS): ngoài phố bước vào cửa là vào phòng; trong phòng bấm E mới mở bảng mua
       const room = !interior && Object.entries(INTERIORS).find(([, r]) => r.poi === event.code);
       if (room && room[1].kind !== DRIVING_GROUND.kind) { enterInterior(room[0]); return; }
-      const services = POIS.find((p) => p.code === event.code)?.services ?? [];
+      const services = poi?.services ?? [];
       // điểm chỉ có 1 dịch vụ dạng bảng riêng thì mở thẳng bảng đó; còn lại hiện bảng điểm phố
       const only = services.length === 1 ? services[0] : undefined;
       if (only === POI_SERVICE.SEED_SHOP) { setNpc("sau"); return; }
@@ -402,13 +403,7 @@ export default function PlayPage() {
         setMgVenue(event.code);
         return;
       }
-      if (services.length || jobAt(event.code)) { setCityPoi(event.code); return; }
-      const poi = POIS.find((p) => p.code === event.code);
-      // Đủ cấp mà vẫn tới đây nghĩa là điểm chưa có dịch vụ: đừng nhắc "cần Lv" gây hiểu nhầm
-      if (poi)
-        setToast((profileRef.current?.level ?? 1) < poi.minLevel
-          ? `${poi.name} mở ở Lv ${poi.minLevel}`
-          : `${poi.name} đang chuẩn bị, sắp mở cửa`);
+      if (services.length || jobAt(event.code) || poi?.npc) setCityPoi(event.code);
       return;
     }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }

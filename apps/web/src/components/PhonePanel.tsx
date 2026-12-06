@@ -19,6 +19,10 @@ import {
 } from "./CityPoiNav";
 import { GiCar, GiCardboardBox, GiHouse, GiTiedScroll, Icon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
+import { useJobPins } from "../hooks/use-job-pins";
+import { useCityPin } from "../lib/city-pin";
+import { jobPinStatus } from "../lib/city-discovery";
+import { matchesMapFilter } from "./city-map-view";
 import { PhoneEventsCard } from "./PhoneEventsCard";
 import {
   PhoneAppOverview,
@@ -190,7 +194,10 @@ export function PhonePanel({
   const [screen, setScreen] = useState<PhoneOverviewApp | "map" | null>(null);
   const [page, setPage] = useState(0);
   const [mapMode, setMapMode] = useState<"near" | "all">("near");
+  const [jobsOnly, setJobsOnly] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const pinned = useCityPin();
+  const jobs = useJobPins(level, overview.daily);
   const [pos, setPos] = useState({
     x: initialPos.x,
     y: initialPos.y,
@@ -234,14 +241,14 @@ export function PhonePanel({
   };
 
   const nearbyList = useMemo(
-    () => [...POIS].sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
-    [pos],
+    () => POIS.filter((poi) => matchesMapFilter(poi.code, screen === "map" && jobsOnly ? "jobs" : "all"))
+      .sort((a, b) => distance(pos, a.at) - distance(pos, b.at)),
+    [pos, jobsOnly, screen],
   );
   const target = targetCode
     ? (POIS.find((p) => p.code === targetCode) ?? null)
     : null;
-  const selected =
-    POIS.find((p) => p.code === selectedCode) ?? target ?? nearbyList[0]!;
+  const selected = nearbyList.find((p) => p.code === (selectedCode ?? target?.code ?? pinned?.poi.code)) ?? nearbyList[0]!;
 
   const posKeyX = Math.round(pos.x);
   const posKeyY = Math.round(pos.y);
@@ -253,9 +260,9 @@ export function PhonePanel({
   }, [target, screen, posKeyX, posKeyY, driving]);
 
   const previewRoute = useMemo(() => {
-    if (screen !== "map") return [];
+    if (screen !== "map" || (!selectedCode && pinned && !target)) return [];
     return findCityNavigationRoute({ x: posKeyX, y: posKeyY }, selected.at, driving, selected.code);
-  }, [screen, selected, posKeyX, posKeyY, driving]);
+  }, [screen, selected, posKeyX, posKeyY, driving, selectedCode, pinned, target]);
 
   const selectedDist =
     previewRoute.length >= 2
@@ -331,10 +338,14 @@ export function PhonePanel({
                 </div>
                 {screen === "map" ? (
                   <>
+                    <div className="cm-filters ph-map-filters">
+                      <button type="button" aria-pressed={!jobsOnly} className={!jobsOnly ? "active" : ""} onClick={() => setJobsOnly(false)}>Tất cả</button>
+                      <button type="button" aria-pressed={jobsOnly} className={jobsOnly ? "active" : ""} onClick={() => setJobsOnly(true)}>Việc làm</button>
+                    </div>
                     <div className="ph-map-view">
                       <CityMap2D
                         center={
-                          mapMode === "near" && !selectedCode
+                          mapMode === "near" && !selectedCode && !pinned && !jobsOnly
                             ? pos
                             : selected.at
                         }
@@ -346,6 +357,7 @@ export function PhonePanel({
                         route={route}
                         previewRoute={previewRoute}
                         level={level}
+                        filter={jobsOnly ? "jobs" : "all"}
                         interactive
                         showPoiArt
                         pinScale={2.6}
@@ -400,6 +412,7 @@ export function PhonePanel({
                         const img = POI_IMAGES[p.code];
                         const d = Math.round(distance(pos, p.at));
                         const active = selected.code === p.code;
+                        const job = jobs.find((entry) => entry.poi.code === p.code);
                         return (
                           <button
                             key={p.code}
@@ -411,7 +424,7 @@ export function PhonePanel({
                             }}
                           >
                             {img && <img src={img} alt="" draggable={false} />}
-                            <span>{p.name}</span>
+                            <span>{p.name}{job && <small>{job.name} · {jobPinStatus(job)}</small>}</span>
                             <small className="num">{formatKm(d)}</small>
                           </button>
                         );

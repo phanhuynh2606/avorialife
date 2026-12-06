@@ -753,6 +753,7 @@ export {
   cityPoiShortcut,
   inParkArea,
   HANOI_PARK_AREAS,
+  isCityPoiInteractive,
   poiLocations,
   poiDoorAreas,
   isOnRoad,
@@ -772,7 +773,7 @@ export {
 } from "./hanoi-world";
 
 export { POIS as LEGACY_CITY_POIS } from "./world";
-export { POI_SERVICE, type PoiService } from "./world";
+export { POI_SERVICE, npcShiftAt, type PoiService } from "./world";
 
 export * as LEGACY_CITY from "./world";
 export { indexHanoiStreets, planHanoiStreets, planRoadMarkings, streetStrip, SIDEWALK_WIDTH, ROAD_MARKING } from "./hanoi-street-layout";

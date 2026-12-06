@@ -8,7 +8,10 @@ import {
   isPedestrianPath, roadWidth, POIS, WORLD_CONFIG,
   type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
-import { clamp, computeViewBox, mapIcon, poiPinColor, POI_IMAGES } from "./city-map-view";
+import { clamp, computeViewBox, mapIcon, matchesMapFilter, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
+import { useJobPins } from "../hooks/use-job-pins";
+import { useCityDiscovery } from "../lib/city-pin";
+import { jobPinStatus } from "../lib/city-discovery";
 import styles from "./city-map-hud.module.css";
 
 const polyPoints = (pts: readonly Point[]) =>
@@ -119,7 +122,7 @@ function Leader({ from, to, w }: { from: Point; to: Point; w: number }) {
 
 /** Dấu nhiệm vụ nhỏ trên ghim: ❗ có việc nhờ, ✔ xong chờ báo, ★ cốt truyện đang theo. */
 function MarkBadge({ at, s, mark }: { at: Point; s: number; mark: string }) {
-  const bg = mark === "✔" ? "#3fae4f" : mark === "★" ? "#f2b632" : "#e0452f";
+  const bg = mark === "✔" || mark === "?" ? "#3fae4f" : mark === "★" ? "#f2b632" : "#a23d20";
   return (
     <g pointerEvents="none">
       {mark === "❗" ? (
@@ -195,7 +198,8 @@ export function CityMap2D({
   pois = POIS,
   extraCourts = [],
   onPickPoi,
-  marks = {},
+  marks: suppliedMarks,
+  filter = "all",
   cluster = false,
   onZoomTo,
   rotation,
@@ -219,15 +223,21 @@ export function CityMap2D({
   extraCourts?: readonly Rect[];
   onPickPoi?: (poi: PoiDef) => void;
   marks?: Record<string, string>;
+  filter?: MapFilter;
   /** Gộp ghim gần nhau thành vòng có số (bản đồ lớn lúc xem toàn khu) */
   cluster?: boolean;
   onZoomTo?: (at: Point) => void;
   /** Góc xoay liên tục của minimap, tính bằng độ. */
   rotation?: number;
 }) {
+  const discovery = useCityDiscovery();
+  const marks = suppliedMarks ?? discovery?.marks ?? {};
+  const jobs = useJobPins(level, discovery?.daily);
+  const jobsByPoi = useMemo(() => new Map(jobs.map((job) => [job.poi.code, job])), [jobs]);
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
-  const activePoi = selected ?? target;
+  const chosen = selected ?? target;
+  const activePoi = chosen && matchesMapFilter(chosen.code, filter) ? chosen : null;
   const previewIsTarget = selected && target && selected.code === target.code &&
     selected.at.x === target.at.x && selected.at.y === target.at.y;
   const s = (vb.vw / WORLD_CONFIG.width) * pinScale;
@@ -237,18 +247,18 @@ export function CityMap2D({
   );
   const { shownShops, clusters, pinPois, spot, labelY } = useMemo(() => {
     const shownPois = pois.filter(
-      (p) =>
+      (p) => matchesMapFilter(p.code, filter) && (
         zoom >= 4 ||
         (!HANOI_SHOPS.some((sh) => sh.code === p.code) &&
           p.code !== FARM_GATE_CODE &&
           !p.code.endsWith(":tiem_hat_giong") &&
-          !p.code.endsWith(":tram_thu_mua")),
+          !p.code.endsWith(":tram_thu_mua"))),
     );
-    const shownShops = zoom >= 4 ? HANOI_SHOPS : [];
+    const shownShops = zoom >= 4 ? HANOI_SHOPS.filter((shop) => matchesMapFilter(shop.code, filter)) : [];
     // Gộp tham lam: ghim cách tâm cụm < 30 đơn vị ghim thì vào cụm; cụm ≥ 2 vẽ thành vòng có số, bấm để phóng tới
     const groups: { at: Point; members: PoiDef[] }[] = [];
     if (cluster)
-      for (const p of shownPois) {
+      for (const p of shownPois.filter((poi) => !jobsByPoi.has(poi.code))) {
         const g = groups.find((c) => Math.hypot(c.at.x - p.at.x, c.at.y - p.at.y) < 30 * s);
         if (g) {
           g.members.push(p);
@@ -291,13 +301,17 @@ export function CityMap2D({
       }
     }
     return { shownShops, clusters, pinPois, spot, labelY };
-  }, [pois, zoom, cluster, s, showPoiArt]);
+  }, [pois, zoom, cluster, s, showPoiArt, jobsByPoi, filter]);
 
   function pinActions(poi: PoiDef): SVGProps<SVGGElement> {
     if (!onPickPoi) return {};
+    const job = jobsByPoi.get(poi.code);
+    const mark = marks[poi.code];
+    const sideStatus = mark === "!" ? " · NPC có việc nhờ" : mark === "?" ? " · Việc xong, báo NPC" : "";
+    const jobStatus = job ? ` · ${job.name} · ${jobPinStatus(job)}` : "";
     return {
       role: "button",
-      "aria-label": poi.name,
+      "aria-label": `${poi.name}${jobStatus}${sideStatus}`,
       tabIndex: interactive ? 0 : undefined,
       style: { cursor: "pointer" },
       onPointerDown: interactive ? undefined : (event) => {
@@ -487,6 +501,7 @@ export function CityMap2D({
       })}
       {pinPois.map((p) => {
         const at = spot.get(p.code)!;
+        const job = jobsByPoi.get(p.code);
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
@@ -530,7 +545,15 @@ export function CityMap2D({
                 opacity={locked ? 0.65 : 1}
               />
             )}
-            {(showLabels ?? (interactive && zoom >= 1.5)) && !isSel && labelY.has(p.code) && (
+            {job ? (
+              <text x={at.x} y={at.y + 12 * s} textAnchor="middle" fill="#fff2cf" stroke="#47311d"
+                strokeWidth={4 * s} strokeLinejoin="round" paintOrder="stroke" fontSize={7.8 * s} fontWeight="800" pointerEvents="none">
+                {job.name}
+                <tspan x={at.x} dy={9 * s} fontSize={7 * s}>
+                  {job.locked ? `Lv ${job.unlockLevel} · ` : ""}{job.remaining === null ? "Chờ số ca" : `Còn ${job.remaining} ca`}
+                </tspan>
+              </text>
+            ) : (showLabels ?? (interactive && zoom >= 1.5)) && !isSel && labelY.has(p.code) && (
               <text
                 x={at.x}
                 y={labelY.get(p.code)}

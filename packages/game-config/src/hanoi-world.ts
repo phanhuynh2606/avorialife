@@ -33,6 +33,7 @@ import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
 import { HANOI_VEHICLE_FOOTPRINTS, type VehiclePose } from "./hanoi-vehicle-collision";
 import { FISHING_CONFIG } from "./fishing";
+import { jobAt } from "./jobs";
 import { HANOI_POI_DOORS, inConvenienceStore, inPoiDoorArea } from "./hanoi-poi-doors";
 import { LAKE_BOARDWALK_APPROACH } from "./hanoi-lake-boardwalk";
 
@@ -349,13 +350,17 @@ export function isAtExactPoi(p: Point, code: string): boolean {
     Math.abs(p.y - poi.at.y) <= poi.radius
   );
 }
+export function isCityPoiInteractive(poi: PoiDef): boolean {
+  return poi.code !== "cong_xom_vuon" && Boolean(poi.services?.length || poi.npc || jobAt(poi.code));
+}
+
 /** Điểm phố gần nhất mà người chơi đang đứng trong vùng tương tác (khớp phím E ngoài phố). */
 export function nearestCityPoi(p: Point): PoiDef | null {
   if (!isWalkable(p)) return null;
   let best: PoiDef | null = null;
   let bestDistance = Infinity;
   for (const poi of POIS) {
-    if (poi.code === "cong_xom_vuon") continue;
+    if (!isCityPoiInteractive(poi)) continue;
     const spots = poiLocations(poi);
     if (!inPoiRange(p, poi, spots)) continue;
     const distance = Math.min(...spots.map((at) => Math.hypot(at.x - p.x, at.y - p.y)));

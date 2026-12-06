@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { createGameBridge, FarmPlotView } from "@avoria/game-client/bridge";
-import { affinityKey, FOOD_CONFIG, POIS } from "@avoria/game-config";
+import { setCityDiscoveryMarkers } from "@avoria/game-client";
+import { affinityKey, FOOD_CONFIG, NPCS, POIS, poiDoorAreas } from "@avoria/game-config";
 import type { Profile } from "../components/Hud";
 import type { DailyQuestResponse } from "../components/QuestPanel";
 import type { IconName } from "../components/icons";
 import { storyGuide } from "../components/StoryDialog";
 import { unlocksBetween } from "../components/UnlockCard";
 import type { FarmState } from "./use-farm";
+import { useJobPins } from "./use-job-pins";
+import { cityHour, sideQuestPins } from "../lib/city-discovery";
+import { clearCityPin, setCityDiscovery } from "../lib/city-pin";
 
 type Bridge = ReturnType<typeof createGameBridge>;
 type Highlight = { type: "highlight"; plotIndex?: number; npc?: "sau" | "tin" | "tu" };
@@ -36,6 +40,9 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   const tutorial = daily?.tutorial ?? null;
   const story = daily?.story ?? null;
   const sideQuests = useMemo(() => daily?.side ?? [], [daily]);
+  const [hour, setHour] = useState(cityHour);
+  const sidePins = useMemo(() => sideQuestPins(sideQuests, hour), [sideQuests, hour]);
+  const jobs = useJobPins(profile?.level ?? 1, daily);
   const activeTutorial = tutorial?.find((q) => !q.claimed);
 
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -47,20 +54,49 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
   const [unlock, setUnlock] = useState<{ level: number; items: ReturnType<typeof unlocksBetween>["items"]; hud?: IconName } | null>(null);
   const [unlockGuide, setUnlockGuide] = useState<IconName | undefined>();
 
-  // Dấu nhiệm vụ trên bản đồ theo POI có NPC: ✔ xong chờ báo, ★ cốt truyện đang theo, ❗ có việc nhờ
+  // Dấu chuyện riêng ưu tiên theo lịch đứng của NPC, cùng dữ liệu với cảnh phố.
   const mapMarks = useMemo(() => {
     const m: Record<string, string> = {};
     for (const p of POIS) {
       if (!p.npc) continue;
       const k = affinityKey(p.npc);
-      const side = sideQuests.find((q) => q.npc === k);
       const st = story?.npc === k ? story.status : null;
-      if (side?.status === "CLAIMABLE" || st === "CLAIMABLE") m[p.code] = "✔";
+      if (st === "CLAIMABLE") m[p.code] = "✔";
       else if (st === "AVAILABLE" || st === "ACTIVE") m[p.code] = "★";
-      else if (side?.status === "AVAILABLE") m[p.code] = "❗";
     }
+    for (const { poi, mark } of sidePins) if (mark) m[poi.code] = mark;
     return m;
-  }, [sideQuests, story]);
+  }, [sidePins, story]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setHour(cityHour()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    setCityDiscovery(profile && daily ? { daily, marks: mapMarks, openStory: setStoryOpen } : null);
+  }, [profile, daily, mapMarks]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const npcs: Record<string, "!" | "?"> = {};
+    const venues: { at: { x: number; y: number }; mark: "!" | "?" }[] = [];
+    for (const { quest, poi, mark } of sidePins) {
+      if (!mark) continue;
+      const npc = NPCS.find((n) => affinityKey(n.code) === quest.npc);
+      if (npc) npcs[npc.code] = mark;
+      else venues.push({ at: poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at, mark });
+    }
+    setCityDiscoveryMarkers({
+      jobs: jobs.filter((job) => !job.locked && (job.remaining ?? 0) > 0)
+        .map(({ poi }) => poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at),
+      npcs,
+      venues,
+    });
+    return () => setCityDiscoveryMarkers(null);
+  }, [profile, jobs, sidePins]);
+
+  useEffect(() => () => { clearCityPin(); setCityDiscovery(null); }, []);
 
   // Tân thủ: chỉ mũi tên vào chỗ cần làm theo bước hiện tại; nhận thưởng xong/không còn bước thì tắt
   const tutCode = activeTutorial && !activeTutorial.claimable && !visiting ? activeTutorial.code : null;

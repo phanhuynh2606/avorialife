@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
-import { COOKING_CONFIG, CROPS_CONFIG, idleTip, type IdleTipConfig } from "@avoria/game-config";
+import { COOKING_CONFIG, CROPS_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
 import { Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
@@ -36,6 +36,7 @@ const STORY_HUD: Partial<Record<string, IconName>> = {
   fashion_buy: "phone", seat_sit: "phone", npc_talk: "phone", fish_catch: "phone", dog_adopt: "phone", job_done: "phone", ship_done: "phone",
 };
 const STORY_FARM_NPC = { ba_tu: "tu", chu_sau: "sau", anh_tin: "tin" } as const satisfies Record<string, "tu" | "sau" | "tin">;
+const FIRST_JOB_POI = POIS.find((p) => p.code === PARK_POI_CODE);
 
 /** Chỉ dẫn cho cốt truyện: mục tiêu dở đầu tiên → nút HUD; nhận/trả việc hoặc nộp đồ → mũi tên trên NPC trong vườn. */
 export function storyGuide(story: Story | null): { hud?: IconName; npc?: "tu" | "sau" | "tin" } {
@@ -54,11 +55,13 @@ const itemName = (code: string) =>
 /** Từng mục tiêu một dòng (nhãn + tiến độ riêng); đồ cần giao chỉ trừ lúc trả việc nên luôn còn phải làm. */
 export function storyStepList(story: Story) {
   return [
-    ...story.objectives.map((o) => ({
-      text: `${o.label ?? "Mục tiêu"} ${Math.min(o.progress, o.target)}/${o.target}`,
-      done: o.progress >= o.target,
-    })),
-    ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${itemName(d.itemCode)}`, done: false })),
+    ...story.objectives.map((o) => {
+      const poi = story.code === FIRST_JOB_STORY && o.event === "job_done" ? FIRST_JOB_POI : undefined;
+      const label = poi ? `Làm ${o.target} ca Dọn rác ở Công viên Bến Sen` : o.label ?? "Mục tiêu";
+      const progress = `${Math.min(o.progress, o.target)}/${o.target}`;
+      return { text: poi ? `${label} (${progress})` : `${label} ${progress}`, done: o.progress >= o.target, poi };
+    }),
+    ...story.deliver.map((d) => ({ text: `Mang ${d.quantity} ${itemName(d.itemCode)}`, done: false, poi: undefined })),
   ];
 }
 

@@ -4,6 +4,8 @@ import { useCallback, useRef, useState } from "react";
 import { NotificationRoutes, type NotificationFeed } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
+import { newlyAvailableSideQuests } from "../lib/city-discovery";
+import { NPC_NAME } from "../components/StoryDialog";
 import type { FarmItem } from "../components/PlotPanel";
 import type { RetentionData } from "../components/GiftPanel";
 import { countDailyClaimable, countWeeklyClaimable, type DailyQuestResponse, type WeeklyQuestResponse } from "../components/QuestPanel";
@@ -27,6 +29,7 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
   const [notifications, setNotifications] = useState<(NotificationFeed & { stale?: true }) | null>();
   const knownNotifications = useRef<Set<string> | null>(null);
   const knownMail = useRef<Set<string> | null>(null);
+  const previousSide = useRef<DailyQuestResponse["side"]>([]);
   const refreshSequence = useRef(0);
   const appliedSequence = useRef(0);
   const mailClaimSequence = useRef(0);
@@ -69,8 +72,14 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
       }
       knownMail.current = new Set(currentMail.map((mail) => mail.id));
     }
+    if (dailyRes) {
+      for (const q of newlyAvailableSideQuests(previousSide.current, dailyRes.side)) {
+        messages.push(`${NPC_NAME[q.npc] ?? q.npc} có việc nhờ: ${q.name}`);
+      }
+      previousSide.current = dailyRes.side;
+      setDaily(dailyRes);
+    }
     if (messages.length) onToast(`✓ ${[...new Set(messages)].join(" · ")}`);
-    if (dailyRes) setDaily(dailyRes);
     let order: number | undefined;
     if (ordersRes) {
       const counts: Record<string, number> = {};

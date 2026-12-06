@@ -413,6 +413,8 @@ export const DAILY_FARM_GROUP = "farm";
  * Cốt truyện 20 bước theo thứ tự chuỗi (28.2 mục 4). Mục tiêu có filter chỉ đếm sự kiện cùng mã.
  * house_upgrade đọc cấp nhà hiện tại (nhà xây xong theo thời gian, không phát sự kiện).
  */
+export const FIRST_JOB_STORY = "S03";
+
 export const STORY_QUESTS: StoryInput[] = [
   {
     code: "S01",
@@ -435,7 +437,7 @@ export const STORY_QUESTS: StoryInput[] = [
     rewardXp: 40,
   },
   {
-    code: "S03",
+    code: FIRST_JOB_STORY,
     name: "Đơn hàng đầu tiên",
     level: 3,
     npc: "anh_tin",
@@ -656,10 +658,10 @@ export const STORY_DIALOG: Record<
       "Chú Sáu: Được đó! Đất mới thì trồng bắp là hợp nhất. Chú có hạt giống, ghé tiệm nghen.",
     ],
   },
-  S03: {
+  [FIRST_JOB_STORY]: {
     open: [
       "Anh Tín: Mấy quán trong phố đặt hàng qua anh. Giao đúng đơn thì giá cao hơn bán lẻ một nửa lận.",
-      "Chờ cây lớn thì ra phố làm một ca dọn rác, phường trả công liền.",
+      "Chờ cây lớn thì ra Công viên Bến Sen làm một ca Dọn rác, phường trả công liền.",
     ],
     remind: ["Mỗi ngày có 6 đơn. Không ưng đơn nào thì đổi, được đổi 2 lần. Làm thêm thì bấm M mở Bản đồ tìm chỗ nhận việc."],
     done: [

@@ -86,6 +86,15 @@ export const JOBS_CONFIG = {
   },
 } as const;
 
+export const JOB_LOCATIONS: Readonly<Record<JobCode, readonly string[]>> = {
+  cleanup: JOBS_CONFIG.cleanup.areas,
+  paper: [JOBS_CONFIG.paper.poi],
+  stall: [JOBS_CONFIG.stall.poi],
+};
+
+export const jobAt = (poi: string): JobCode | null =>
+  JOB_CODES.find((job) => JOB_LOCATIONS[job].includes(poi)) ?? null;
+
 export type TicketShopItemDef =
   | { readonly code: string; readonly name: string; readonly priceTickets: number; readonly kind: "decor"; readonly decorCode: string }
   | { readonly code: string; readonly name: string; readonly priceTickets: number; readonly kind: "title"; readonly titleCode: string }

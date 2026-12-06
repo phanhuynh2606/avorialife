@@ -109,11 +109,12 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     });
   });
 
+  // StrictMode gắn lại cùng mixer và các action sau khi dọn effect.
+  useDispose(mixer, (value) => value.uncacheRoot(model));
   useLayoutEffect(() => () => {
     mixer.stopAllAction();
-    mixer.uncacheRoot(model);
     playback.current = { blend: 0 };
-  }, [mixer, model]);
+  }, [mixer]);
 
   useLayoutEffect(() => {
     const idle = actions.get(NPC_ACTION.IDLE);

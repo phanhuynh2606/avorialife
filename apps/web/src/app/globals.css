@@ -2451,6 +2451,22 @@ a {
   font-weight: 900;
   color: #fff4dc;
 }
+
+.gpn-btn.discovery-row {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.discovery-row small {
+  color: #e0caa5;
+}
+
 .gpn-section p {
   margin: 0;
   font-size: 13.5px;
@@ -4549,7 +4565,7 @@ a {
 .ph-map-app {
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(96px, 1fr) auto minmax(64px, 128px);
+  grid-template-rows: auto auto minmax(96px, 1fr) auto minmax(64px, 128px);
   gap: 7px;
   overflow-y: auto;
 }
@@ -4700,6 +4716,15 @@ a {
   white-space: nowrap;
 }
 
+.ph-map-filters {
+  padding: 4px 8px;
+}
+
+.ph-map-row > span small {
+  display: block;
+  white-space: normal;
+}
+
 /* ── Minimap góc phải ("Bản đồ nhỏ") & Bản đồ 2D Avoria (CityPoiNav) ── */
 .cm-hud {
   --cm-right: calc(var(--safe-right) + 84px);
@@ -4813,6 +4838,14 @@ a {
   font-size: 12px;
   color: #bfb090;
   border-top: 1px solid rgba(255, 224, 160, 0.1);
+}
+.cm-mini-foot button[aria-pressed="true"] {
+  background: #64451d;
+  color: #fff4dc;
+}
+.cm-mini-foot .gpn-btn {
+  min-width: 0;
+  padding: 4px 8px;
 }
 /* tên đường đang đi: chữ to, sáng để liếc là đọc được khi lái */
 .cm-mini-foot b {

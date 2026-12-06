@@ -64,3 +64,4 @@ export {
   frontagePaint,
 } from "./hanoi/hanoi-houses";
 export { setJobMarkers, type JobMarkerState } from "./job-markers";
+export { setCityDiscoveryMarkers } from "./CityWorkMarkers";

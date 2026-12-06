@@ -9,10 +9,13 @@ import {
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, scaleBar, MAP_H, MAP_PAD, MAP_W, poiCategory, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
+import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap, Compass } from "./CityMinimap";
+import { showCityPinOnce, useCityDiscovery, useCityPin } from "../lib/city-pin";
+import { jobPinStatus } from "../lib/city-discovery";
+import { useJobPins } from "../hooks/use-job-pins";
 
 export { CityMap2D } from "./CityMap2D";
 export { fitWidthZoom, mapIcon, poiCategory, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
@@ -120,6 +123,9 @@ export function CityPoiNav({
   shipperTarget?: string | null;
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
+  const pinned = useCityPin();
+  const discovery = useCityDiscovery();
+  const jobs = useJobPins(level, discovery?.daily);
   const [drawerOpen, setDrawerOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
   // thẻ công trình chỉ hiện sau khi người chơi chọn 1 địa điểm (không che bản đồ lúc mới mở)
   const [cardOpen, setCardOpen] = useState(false);
@@ -134,6 +140,7 @@ export function CityPoiNav({
   const [search, setSearch] = useState("");
   const [localTarget, setLocalTarget] = useState<string | null>(null);
   const [selectedPoi, setSelectedPoi] = useState<PoiDef | null>(null);
+  const [pinnedSelection, setPinnedSelection] = useState(false);
   const [routedPoi, setRoutedPoi] = useState<PoiDef | null>(null);
   const [pos, setPos] = useState({
     x: initialPos.x,
@@ -152,6 +159,20 @@ export function CityPoiNav({
     },
     [onTargetCodeChange],
   );
+
+  useEffect(() => {
+    if (!pinned || !showCityPinOnce(pinned)) return;
+    setFilter("all");
+    setSearch("");
+    setSelectedPoi(pinned.poi);
+    setPinnedSelection(true);
+    setPan(pinned.poi.at);
+    setFullMode("near");
+    setZoom((value) => Math.max(value, 5.5));
+    setCardOpen(true);
+    if (window.innerWidth < 900) setDrawerOpen(false);
+    onMapOpenChange(true);
+  }, [pinned, onMapOpenChange]);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -242,7 +263,7 @@ export function CityPoiNav({
   }, [routedPoi, targetCode]);
 
   const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
-  const previewTarget = mapOpen && !selectedIsTarget ? selected : null;
+  const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
   const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
@@ -308,6 +329,7 @@ export function CityPoiNav({
 
   const pickPoi = (poi: PoiDef) => {
     if (dragRef.current?.moved) return;
+    setPinnedSelection(false);
     setSelectedPoi(poi);
     setCardOpen(true);
   };
@@ -318,16 +340,17 @@ export function CityPoiNav({
     if (!mapOpen) return [];
     const q = foldVi(search.trim());
     return POIS.filter((p) => {
-      if (filter !== "all" && poiCategory(p.code) !== filter) return false;
+      if (!matchesMapFilter(p.code, filter)) return false;
       if (!q) return true;
       const npcName = p.npc ? (npcByCode.get(p.npc) ?? "") : "";
       return (
         foldVi(p.name).includes(q) ||
+        foldVi(jobs.find((job) => job.poi.code === p.code)?.name ?? "").includes(q) ||
         foldVi(npcName).includes(q) ||
         foldVi(ZONES[p.zoneId].name).includes(q)
       );
     }).sort((a, b) => distance(pos, a.at) - distance(pos, b.at));
-  }, [mapOpen, filter, search, npcByCode, pos]);
+  }, [mapOpen, filter, search, npcByCode, pos, jobs]);
 
   const startRoute = (poi: PoiDef) => {
     setSelectedPoi(poi);
@@ -341,6 +364,7 @@ export function CityPoiNav({
   };
 
   const focusPoi = (poi: PoiDef) => {
+    setPinnedSelection(false);
     setSelectedPoi(poi);
     setFullMode("near");
     setZoom((z) => Math.max(z, 5.5));
@@ -490,15 +514,18 @@ export function CityPoiNav({
                       ["shop", "Cửa hàng"],
                       ["rest", "Ăn & Nghỉ"],
                       ["service", "Dịch vụ"],
+                      ["jobs", "Việc làm"],
                     ] as const
                   ).map(([id, label]) => (
                     <button
                       key={id}
                       type="button"
                       className={filter === id ? "active" : ""}
+                      aria-pressed={filter === id}
                       onClick={() => {
                         setFilter(id);
-                        setDrawerOpen(true);
+                        setCardOpen(false);
+                        if (window.innerWidth >= 900) setDrawerOpen(true);
                       }}
                     >
                       {label}
@@ -592,6 +619,7 @@ export function CityPoiNav({
                     showPoiArt
                     streetScale={zoom >= 2 ? 1 : 0}
                     marks={marks}
+                    filter={filter}
                     cluster={fullMode === "all"}
                     onZoomTo={(at) => {
                       setFullMode("near");
@@ -671,6 +699,9 @@ export function CityPoiNav({
                                     : ""}
                                   {locked ? ` · Mở Lv ${p.minLevel}` : ""}
                                 </small>
+                                {jobs.filter((job) => job.poi.code === p.code).map((job) => (
+                                  <small key={job.job}>{job.name} · {jobPinStatus(job)}</small>
+                                ))}
                               </div>
                               <span
                                 className={`cm-item-dist num${routingHere ? " routing" : ""}`}

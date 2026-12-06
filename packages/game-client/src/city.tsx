@@ -22,6 +22,8 @@ import {
   inParkArea,
   cityPoiShortcut,
   nearestCityPoi,
+  isCityPoiInteractive,
+  npcShiftAt,
   poiLocations,
   poiDoorAreas,
   type PoiDef,
@@ -38,6 +40,7 @@ import { useStreetNpcDialogue } from "./hooks/use-street-npc-dialogue";
 import { RemotePlayers } from "./RemotePlayers";
 import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
+import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
 import { citySurfaceHeight } from "./city-surface";
 
 const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
@@ -93,9 +96,7 @@ function CityNpcPlate({ name, subtitle, labels }: { name: string; subtitle: stri
 /** NPC đang đứng ở POI nào theo giờ VN (null = giờ này không có mặt, vd. Ông Năm câu cá 5–21 giờ). */
 function npcPoi(code: string, hour: number): PoiDef | null {
   const n = NPCS.find((x) => x.code === code)!;
-  const s = n.schedule.find(
-    (x) => x.from === undefined || (hour >= x.from && hour < (x.to ?? 24)),
-  );
+  const s = npcShiftAt(n, hour);
   return s ? (POIS.find((p) => p.code === s.poi) ?? null) : null;
 }
 
@@ -107,6 +108,7 @@ const CityNpc = memo(function CityNpc({
   bridge,
   labels,
   dialogue,
+  mark,
 }: {
   code: string;
   name: string;
@@ -115,6 +117,7 @@ const CityNpc = memo(function CityNpc({
   bridge: GameBridge;
   labels: CityLabels;
   dialogue?: string;
+  mark?: string;
 }) {
   const playerPos = usePlayerPos();
   const { root, admitted } = usePooledNpc(poi.at.x, poi.at.y, active);
@@ -183,7 +186,7 @@ const CityNpc = memo(function CityNpc({
               <NpcModel code={code} action={near ? NPC_ACTION.GREET : NPC_ACTION.IDLE} isVisible={isVisible} />
             </Suspense>
           </group>
-          <CityNpcPlate name={name} subtitle={poi.name} labels={labels} />
+          <CityNpcPlate name={mark ? `${mark}  ${name}` : name} subtitle={poi.name} labels={labels} />
           {active && dialogue && <OverheadBubble chat={dialogue} baseY={2.65} />}
         </>
       )}
@@ -208,6 +211,7 @@ const scheduledNpcs = NPCS.flatMap((npc) => {
 
 function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
   const [hour, setHour] = useState(vnHour);
+  const { npcs: marks } = useCityDiscoveryMarkers();
   const labels = useMemo<CityLabels>(() => new Map(), []);
   const scheduled = useMemo(() => scheduledNpcs.map(({ npc, at }) => {
     const current = npcPoi(npc.code, Math.floor(hour));
@@ -228,11 +232,11 @@ function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
     <>
       {shopNpcs.map(({ key, poi }) => (
         <CityNpc key={key} code={poi.npc!} name={NPCS.find((npc) => npc.code === poi.npc)!.name}
-          poi={poi} bridge={bridge} labels={labels} dialogue={bubbles.find(({ id }) => id === key)?.text} />
+          poi={poi} bridge={bridge} labels={labels} mark={marks[poi.npc!]} dialogue={bubbles.find(({ id }) => id === key)?.text} />
       ))}
       {scheduled.map(({ npc, poi, active }) => (
         <CityNpc key={npc.code} code={npc.code} name={npc.name}
-          poi={poi} active={active} bridge={bridge} labels={labels} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
+          poi={poi} active={active} bridge={bridge} labels={labels} mark={marks[npc.code]} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
       ))}
     </>
   );
@@ -357,7 +361,7 @@ const FUEL_POIS = POIS.filter((p) => p.code in FUEL_STATIONS);
 
 const interactionSpots = POIS.flatMap((poi) => {
   if (poi.code === PARK_POI_CODE) return [];
-  if (poi.code === gatePoi.code || poi.code in FUEL_STATIONS || poi.services?.includes(POI_SERVICE.FISHING)) return [];
+  if (!isCityPoiInteractive(poi) || poi.code in FUEL_STATIONS || poi.services?.includes(POI_SERVICE.FISHING)) return [];
   const doors = poiDoorAreas(poi.code);
   // Kiểm cả mép vạch để bó vỉa không che cạnh ngoài khi vùng đứng đi qua hai mặt nền.
   if (doors) return doors.map((area) => {
@@ -571,6 +575,7 @@ export function City({
         />
       </group>
       <CityNpcs bridge={bridge} rain={rain} />
+      <CityWorkMarkers />
       <RemotePlayers bridge={bridge} maxNear={maxNear} outdoors night={night} rain={rain} />
       <PoiKey bridge={bridge} />
       <PoiZones bridge={bridge} />
@@ -601,6 +606,11 @@ export function City({
           to="farm"
         />
       ))}
+      {POIS.filter((poi) => poi.services?.includes(POI_SERVICE.WARD_OFFICE)).map((poi) => {
+        const at = poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at;
+        return <GatePortal key={poi.code} bridge={bridge} at={[at.x, at.y]} y={citySurfaceHeight(at.x, at.y)}
+          label={poi.name} onEnter={{ type: "openCityPoi", code: poi.code }} />;
+      })}
     </>
   );
 }

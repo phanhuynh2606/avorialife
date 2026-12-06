@@ -1,6 +1,6 @@
 "use client";
 
-import { INTERIORS, JOBS_CONFIG, interiorOfZone } from "@avoria/game-config";
+import { INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
 import type { ChatMessageEvent, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
@@ -264,8 +264,21 @@ export function useCity(input: Input) {
     return () => {
       rt.dispose();
       realtimeRef.current = null;
+      setJobState(null);
     };
   }, [bridge, resetCityView, backToFarm, leaveCity]);
+
+  useEffect(() => {
+    if (place !== "city") return;
+    let day = getGameDayKey();
+    const timer = setInterval(() => {
+      const next = getGameDayKey();
+      if (next === day) return;
+      day = next;
+      realtimeRef.current?.jobInfo();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [place]);
 
   // Gửi vị trí mình lên server khi đổi chỗ hoặc lên/xuống xe
   const sendMove = useCallback((x: number, y: number, riding?: boolean, vehicleYaw?: number, vault?: true) => {

@@ -5,6 +5,9 @@ import {
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
 import {
   NPCS,
+  POIS,
+  POI_SERVICE,
+  npcShiftAt,
   REST_CONFIG,
   affinityTier,
   getGameDayStart,
@@ -32,8 +35,9 @@ export class CityService {
   public async talkNpc(playerId: string, poiCode: string, now = new Date()) {
     await assertNearPoi(this.redis, playerId, poiCode);
     const hour = (now.getUTCHours() + 7) % 24;
+    const wardHost = POIS.find((poi) => poi.code === poiCode && poi.services?.includes(POI_SERVICE.WARD_OFFICE))?.npc;
     const here = NPCS.filter((n) =>
-      n.schedule.some((s) => s.poi === poiCode && (s.from ?? 0) <= hour && hour < (s.to ?? 24)),
+      n.code === wardHost || npcShiftAt(n, hour)?.poi === poiCode,
     );
     if (here.length) await this.prisma.$transaction(async (tx) => {
       // Tiến độ và Độ thân của lượt nói chuyện cùng ghi hoặc cùng hủy.

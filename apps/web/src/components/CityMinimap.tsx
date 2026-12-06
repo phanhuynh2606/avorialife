@@ -40,6 +40,7 @@ export function CityMinimap({
   const [miniPreference, setMiniPreference] = useState<boolean | null>(null);
   const [miniCompact, setMiniCompact] = useState(true);
   const [miniMode, setMiniMode] = useState<MapMode>("near");
+  const [jobsOnly, setJobsOnly] = useState(false);
   const mapRotate = useSetting("mapRotate");
   const miniCollapsed = miniPreference ?? miniCompact;
   const miniRotation = mapRotate && miniMode === "near" ? rotation : undefined;
@@ -104,6 +105,7 @@ export function CityMinimap({
             <CityMap2D
               center={pos}
               marks={marks}
+              filter={jobsOnly ? "jobs" : "all"}
               zoom={miniMode === "near" ? 5.5 : MINI_FIT_ZOOM}
               aspect={MINI_ASPECT}
               pos={pos}
@@ -129,6 +131,7 @@ export function CityMinimap({
             </button>
           </div>
           <div className="cm-mini-foot">
+            <button type="button" className="gpn-btn sm alt" aria-pressed={jobsOnly} onClick={() => setJobsOnly(!jobsOnly)}>Việc làm</button>
             <span>
               {miniRotation === undefined ? "Bắc ở trên" : "Hướng đi ở trên"}
             </span>

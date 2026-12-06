@@ -10,9 +10,13 @@ import { CROPS_CONFIG, FISHING_CONFIG, PET_ROLE } from "@avoria/game-config";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
+import { POIS, POI_SERVICE } from "@avoria/game-config";
 import { api } from "../lib/api";
+import { useCityDiscovery } from "../lib/city-pin";
 import { loadPlayBag } from "../lib/play-inventory";
 import { GamePanel } from "./ui";
+import { SideQuestButton } from "./SideQuestButton";
+import { StoryDialog } from "./StoryDialog";
 import styles from "./VetPanel.module.css";
 
 interface VetPanelProps {
@@ -32,6 +36,7 @@ const FOOD_NAMES = new Map([
 ]);
 const STAGE_NAMES = ["Con non", "Nhỡ", "Trưởng thành"] as const;
 const TICKET_ICON = "/icons/pets/rename-ticket.webp";
+const CLINIC = POIS.find((poi) => poi.services?.includes(POI_SERVICE.VET));
 
 function formatGifts(gifts: readonly { name: string; qty: number }[]) {
   return gifts.map(({ name, qty }) => `${qty} ${name}`).join(", ");
@@ -69,6 +74,9 @@ export function VetPanel({
     ReturnType<typeof loadPlayBag>
   > | null>([]);
   const [notice, setNotice] = useState("");
+  const [sideCode, setSideCode] = useState<string>();
+  const side = useCityDiscovery()?.daily.side;
+  const sideStory = side?.find((quest) => quest.code === sideCode);
   const beforeCare = useRef<PetView | undefined>(undefined);
   const load = useCallback(async () => {
     const before = beforeCare.current;
@@ -401,6 +409,11 @@ export function VetPanel({
     );
   };
 
+  if (sideStory) {
+    return <StoryDialog key={`${sideStory.code}:${sideStory.status}`} story={sideStory}
+      onClose={() => setSideCode(undefined)} onChanged={async () => { onChanged(); }} />;
+  }
+
   return (
     <GamePanel
       title={atClinic ? "Phòng khám Thú y" : "Thú cưng ở nhà"}
@@ -408,6 +421,7 @@ export function VetPanel({
       onClose={onClose}
     >
       <div className="gpn-qlist">
+        {atClinic && CLINIC && side && <SideQuestButton poiCode={CLINIC.code} side={side} onOpen={setSideCode} />}
         {loadError && (
           <div className="gpn-err" role="alert">
             Không tải được danh sách thú cưng.{" "}
