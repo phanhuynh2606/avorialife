@@ -6,6 +6,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     items: [
       "Trên điện thoại, đồng hồ và thanh tài nguyên có chỗ riêng. Bản đồ nhỏ nằm sát góc trên, các nút lái không che lối vào Chợ trời.",
       "Điện thoại gọn còn 7 app, mở ngay trong máy. Dùng Crab để nhận đơn giao hàng và mở Ví để xem số dư, lịch sử Xu, Ngọc và Phiếu.",
+      "Khi hết hạt giống, Gieo hết báo đúng số ô còn trống và tên hạt đã hết.",
       "Chạm vào người chơi cùng khu công viên hoặc cùng tầng Cung Giải Trí để rủ chơi trò hai người.",
       "Cấp 10, Cô Hòa chỉ chỗ chơi cờ, chơi bài ở Công viên và Cung Giải Trí. Nhiệm vụ ngày nay ghi nơi làm và cho ghim điểm ngoài phố trên bản đồ.",
       "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",

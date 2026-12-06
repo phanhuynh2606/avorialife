@@ -8,13 +8,10 @@ import type { FarmPlotView } from "@avoria/game-client/bridge";
 import { playSfx, playSound } from "@avoria/game-client/audio";
 import { useState } from "react";
 import { idempotentApi, ApiError } from "../lib/api";
+import { summarizeFarmBatch, type FarmBatchResult } from "../lib/farm-batch-summary";
 import { ItemIcon } from "./ItemIcon";
 
 type Item = { code: string; name: string; quantity: number };
-type Result = {
-  results: { plotIndex: number; ok: boolean; action: string; guildXpBonus?: number }[];
-  stopped?: string;
-};
 const EMPTY: Partial<FarmPlotView> = {
   status: "EMPTY",
   cropKey: null,
@@ -63,31 +60,23 @@ export function BatchBar({
     action: "HARVEST" | "CARE" | "PLANT",
     targets: FarmPlotView[],
     patch: Partial<FarmPlotView>,
-    verb: string,
-    seedCode?: string,
+    seed?: Item,
   ) {
     setSeedMenu(false);
     setOpen(false);
-    onPatch(new Map(targets.map((p) => [p.plotIndex, patch])));
-    idempotentApi<Result>("v1/farming/batch", {
-      method: "POST", body: JSON.stringify({ action, seedCode }),
+    const targetPlotIndices = targets.map((p) => p.plotIndex);
+    const patchedTargets = seed ? targets.slice(0, seed.quantity) : targets;
+    onPatch(new Map(patchedTargets.map((p) => [p.plotIndex, patch])));
+    idempotentApi<FarmBatchResult>("v1/farming/batch", {
+      method: "POST", body: JSON.stringify({ action, seedCode: seed?.code }),
     })
       .then((r) => {
-        const done = new Set(
-          r.results.filter((x) => x.ok).map((x) => x.plotIndex),
-        ).size;
+        const { done, message } = summarizeFarmBatch(action, targetPlotIndices, r);
         // Một tiếng cho cả lô, kể cả khi server dừng giữa chừng.
         if (done > 0 && action === "PLANT") playSound("farm_dig");
         if (done > 0 && action === "HARVEST") playSound("farm_pick");
         if (action === "CARE" && r.results.some((row) => row.ok && row.action === "WATER")) playSfx("water");
-        const left = targets.length - done;
-        const bonus = r.results.reduce((sum, row) => sum + (row.guildXpBonus ?? 0), 0);
-        const guildXp = bonus > 0 ? ` · +${bonus} XP phúc lợi HTX` : "";
-        onToast(
-          r.stopped || left > 0
-            ? `${verb} ${done} ô${guildXp} · còn ${left} ô chưa làm${r.stopped ? `: ${r.stopped}` : ""}`
-            : `✓ ${verb} ${done} ô${guildXp}`,
-        );
+        onToast(message);
       })
       .catch((e) =>
         onToast(
@@ -127,7 +116,7 @@ export function BatchBar({
               type="button"
               className="bb-btn hot"
               disabled={locked}
-              onClick={() => run("HARVEST", ready, EMPTY, "Đã thu")}
+              onClick={() => run("HARVEST", ready, EMPTY)}
             >
               <span className="ic">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -148,7 +137,6 @@ export function BatchBar({
                   "CARE",
                   needCare,
                   { hasWater: true, hasBug: false, hasWeed: false },
-                  "Đã chăm",
                 )
               }
             >
@@ -204,13 +192,7 @@ export function BatchBar({
                                 CARE_CONFIG,
                               ).toISOString(),
                             };
-                            run(
-                              "PLANT",
-                              empty.slice(0, s.quantity),
-                              patch,
-                              "Đã gieo",
-                              s.code,
-                            );
+                            run("PLANT", empty, patch, s);
                           }}
                         >
                           <span className="ic">
