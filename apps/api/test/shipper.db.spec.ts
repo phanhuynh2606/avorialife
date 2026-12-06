@@ -150,7 +150,9 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         update: {},
       });
       const slot = { playerId, itemDefinitionId: definition.id, quantity: item.quantity, slotIndex: 0 };
-      await expect(cmd(SHIPPER_ACTION.ACCEPT, order.id)).rejects.toThrow("Chưa đủ");
+      await expect(cmd(SHIPPER_ACTION.ACCEPT, order.id)).rejects.toThrow(
+        `Túi đồ chưa có đủ ${item.quantity} × ${item.name}`,
+      );
       const stocked = await db.inventoryItem.create({ data: slot });
       await cmd(SHIPPER_ACTION.ACCEPT, order.id);
       await expect(cmd(SHIPPER_ACTION.ACCEPT, another.id)).rejects.toThrow(
