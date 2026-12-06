@@ -6,7 +6,8 @@ import { POIS, POI_SERVICE } from "@avoria/game-config";
 import { api } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
-import { GamePanel } from "./ui";
+import { AlertDialog, GamePanel } from "./ui";
+import { usePurchaseConfirmation } from "../hooks/use-purchase-confirmation";
 import { usePanelAction } from "../hooks/use-panel-action";
 
 interface Listing { id: string; itemCode: string; itemName: string; quantity: number; unitPrice: number; seller?: { displayName: string } }
@@ -36,7 +37,9 @@ export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
   }, [base]);
   useEffect(() => { void load().catch(() => undefined); }, [load]);
   const { busy, error, act } = usePanelAction(load, onChanged);
-  return <GamePanel title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
+  const purchase = usePurchaseConfirmation();
+  return <>
+  <GamePanel suspended={!!purchase.dialog} title="Chợ trời" icon={<Icon.market />} onClose={onClose} tabs={[{ id: "browse", label: "Chợ" }, { id: "mine", label: "Quầy của tôi" }, { id: "npc", label: "Bác Ba" }]} tab={tab} onTab={setTab}>
     {tab === "npc" && MARKET_NPC && (
       <div className="gpn-fcard gpn-market-npc">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -49,9 +52,11 @@ export function MarketPanel({ onClose, onChanged }: MarketPanelProps) {
     {error && <div className="gpn-err">{error}</div>}
     {!listings && !loadError && <div className="gpn-empty">Đang tải…</div>}
     {listings && <div className="gpn-qlist">
-      {tab === "browse" && (listings.length ? listings.map((item) => <div className="gpn-fcard" key={item.id}><ItemIcon code={item.itemCode} size={32} /><div className="gpn-finfo"><strong>{item.itemName}</strong><small>{item.seller?.displayName} · {item.quantity} món · {item.unitPrice} Xu/món</small></div><button className="gpn-btn sm" disabled={busy} onClick={() => void act(`${base}/listings/${item.id}/buy`, { quantity: 1 })}>Mua 1</button></div>) : <div className="gpn-empty">Chợ chưa có hàng.</div>)}
+      {tab === "browse" && (listings.length ? listings.map((item) => <div className="gpn-fcard" key={item.id}><ItemIcon code={item.itemCode} size={32} /><div className="gpn-finfo"><strong>{item.itemName}</strong><small>{item.seller?.displayName} · {item.quantity} món · {item.unitPrice} Xu/món</small></div><button className="gpn-btn sm" disabled={busy} onClick={() => purchase.request(item.itemName, item.unitPrice, false, () => void act(`${base}/listings/${item.id}/buy`, { quantity: 1 }))}>Mua 1</button></div>) : <div className="gpn-empty">Chợ chưa có hàng.</div>)}
       {tab === "mine" && <><div className="gpn-hint">Quầy: {mine?.listings.length ?? 0}/{mine?.stalls ?? 0}</div><form className="gpn-gc-form" onSubmit={(e) => { e.preventDefault(); void act(`${base}/listings`, { itemCode: code.trim(), quantity, unitPrice: price }); }}><select aria-label="Vật phẩm" value={code} onChange={(e) => setCode(e.target.value)} required><option value="">Chọn vật phẩm trong túi…</option>{bag.map((it) => <option key={it.code} value={it.code}>{it.name} (có {it.quantity})</option>)}</select><input aria-label="Số lượng" type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} /><input aria-label="Giá mỗi món" type="number" min={1} value={price} onChange={(e) => setPrice(Number(e.target.value))} /><button className="gpn-btn sm" disabled={busy}>Treo bán</button></form>{mine?.listings.map((item) => <div className="gpn-fcard" key={item.id}><ItemIcon code={item.itemCode} size={32} /><div className="gpn-finfo"><strong>{item.itemName}</strong><small>{item.quantity} món · {item.unitPrice} Xu/món</small></div><button className="gpn-btn sm alt" disabled={busy} onClick={() => void act(`${base}/listings/${item.id}/cancel`)}>Hủy quầy</button></div>)}</>}
-      {tab === "npc" && npc.map((item) => <div className="gpn-fcard" key={item.code}><ItemIcon code={item.code} size={32} /><div className="gpn-finfo"><strong>{item.name}</strong><small>{item.price} Xu · Đã mua {item.bought}/{item.perPlayer}</small></div><button className="gpn-btn sm" disabled={busy || item.bought >= item.perPlayer} onClick={() => void act(`${base}/npc/buy`, { itemCode: item.code, quantity: 1 })}>Mua 1</button></div>)}
+      {tab === "npc" && npc.map((item) => <div className="gpn-fcard" key={item.code}><ItemIcon code={item.code} size={32} /><div className="gpn-finfo"><strong>{item.name}</strong><small>{item.price} Xu · Đã mua {item.bought}/{item.perPlayer}</small></div><button className="gpn-btn sm" disabled={busy || item.bought >= item.perPlayer} onClick={() => purchase.request(item.name, item.price, false, () => void act(`${base}/npc/buy`, { itemCode: item.code, quantity: 1 }))}>Mua 1</button></div>)}
     </div>}
-  </GamePanel>;
+  </GamePanel>
+  {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+  </>;
 }

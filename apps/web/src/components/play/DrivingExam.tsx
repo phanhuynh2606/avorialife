@@ -12,7 +12,7 @@ import {
 } from "@avoria/game-config";
 import type { DrivingExamState } from "../../hooks/use-driving-exam";
 import { pinCityPoi } from "../../lib/city-pin";
-import { GiCar } from "../icons";
+import { GiCar, Icon } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
 import styles from "./DrivingExam.module.css";
 
@@ -46,7 +46,7 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
   useEffect(() => setAnswers({}), [theoryId]);
 
   return (
-    <Sheet title="Trung tâm sát hạch" onClose={onClose}>
+    <Sheet title="Trung tâm sát hạch" icon={<Icon.orders />} onClose={onClose}>
       <div className="gpn-qlist">
         {error && (
           <p className="gpn-err" role="alert">

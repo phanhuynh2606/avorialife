@@ -150,7 +150,7 @@ Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage
 
 ### `apps/web` — giao diện người chơi (Next.js App Router)
 - `lib/play-loading.ts` dùng chung điều kiện che cảnh cho `PlayLoading` và hộp thoại hướng dẫn.
-- `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
+- `lib/city-discovery.ts` chọn điểm nhận ca và vị trí NPC theo lịch, dùng chung điều kiện hiện dấu ca còn trống giữa cảnh 3D và bản đồ. `lib/city-pin.ts` giữ điểm đã ghim để bản đồ chọn địa điểm mà không bật lộ trình.
 - `hooks/use-world-weather.ts` đưa phản hồi API vào HUD `components/play/WeatherWidget.tsx` và GameCanvas. Icon WebP của hạt và nông sản theo mùa nằm tại `public/icons/crops/`.
 - Điện thoại trong `/play` nhúng nội dung `components/GuildPanel.tsx` cho danh bạ, quỹ, thành viên, nông trại và BXH HTX. Icon WebP của giống thần thoại và huy hiệu nằm trong `public/icons/guild/`.
 ```
@@ -232,7 +232,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | Chuyển cảnh / đổi màn 3D / đổi đồ họa | **Bắt buộc** dùng chung `LoadingScreen` (`apps/web/src/components/LoadingScreen.tsx`, tuỳ biến `label`, `description`, `image`, `progress`, `tips`, `action`) kết hợp sự kiện `sceneLoading` trên `bridge` để biên dịch shader & warm-up trước khi mở cảnh — không tự viết màn chờ riêng |
 | Phố cổ Hàng Hành | Layout và va chạm ở `game-config/src/hang-hanh.ts`; cảnh dùng chung giữa `/play` và `/lab/hang-hanh` ở `game-client/src/hanoi/hang-hanh/`; vào từ POI ngoài phố qua `interior/gateway.ts` |
 | Tên phố và ngõ Hoàn Kiếm | Tên vị trí và phân khu ở `game-config/src/hanoi-road-names.ts` và `hanoi-districts.ts`; lớp chữ dùng chung trong `HanoiStreetLabels.tsx`; biển 3D ghép atlas ở `game-client/src/hanoi/HanoiSigns.tsx` |
-| Bản đồ 2D ngoài phố | `CityMinimap.tsx` giữ chế độ của bản đồ nhỏ; `CityPoiNav.tsx` quản lý bản đồ lớn và dẫn đường; `CityMap2D.tsx` vẽ bản đồ dùng chung, với phép tính góc và khung nhìn trong `city-map-view.ts` |
+| Bản đồ 2D ngoài phố | `CityMinimap.tsx` giữ chế độ của bản đồ nhỏ, `CityPoiNav.tsx` quản lý bản đồ lớn và dẫn đường, `CityMap2D.tsx` vẽ bản đồ dùng chung. Phép tính góc, khung nhìn và tìm kiếm nằm trong `city-map-view.ts`. `CITY_MAP_POIS` trong `game-config/src/hanoi-world.ts` bổ sung điểm chỉ đường như Vườn hoa Lý Thái Tổ. |
 | Tuyến chỉ đường Hà Nội | `findCityNavigationRoute` trong `game-config/src/hanoi-world.ts` nối cửa POI và cầu gỗ với `HANOI_ROAD_GRAPH`. `CityPoiNav.tsx` gửi cùng tuyến cho minimap, bản đồ lớn và mũi tên 3D qua `setNavRoute`. |
 | Hình học Phố | `build-hanoi-meshes.ts` dựng nền phố và `geometry-cells.ts` chia các lớp chi tiết thành ô 80 m. `hanoi-geometry-data.ts` đóng gói typed array và bounding sphere cho `hanoi-geometry.worker.ts` chuyển sang `use-hanoi-geometry`. Hook gắn mesh dần trong khi màn tải còn mở. Cùng đường dựng chạy đồng bộ khi Worker không khả dụng. |
 | Model GLB của Phố | `GameCanvas.tsx` chờ avatar và geometry phố trước khi mở điều khiển. Sau đó `game-client/src/hanoi/HanoiLandmarks.tsx` nạp và biên dịch một GLB mỗi lần. `landmark-lookahead.ts` ưu tiên hành lang theo hướng xe khi tốc độ trên 5 m/s. Apricot dùng một GLB giữ hình học tầng trệt và giảm tam giác ở các tầng trên, dựng bởi `scripts/build-apricot-hotel.py`. `HanoiModels.tsx` gắn các model trang trí độc lập. |
@@ -271,8 +271,9 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 | `api()`, `ApiError` (`lib/api.ts`) | Gọi REST (tự làm mới phiên, thử lại) |
 | `createRealtimeClient` (`lib/realtime.ts`) | Socket.IO: phố, chat, minigame |
 | `CardTable` (`components/minigame/CardTable.tsx`) | Bố cục ghế và hiệu ứng chia, đánh bài dùng chung cho Tiến Lên, Tá Lả và Sâm Lốc |
-| `Sheet`, `GamePanel`, `AlertDialog`, `TabBar`, `ItemCard`… (`components/ui.tsx`) | Khung bảng/UI chuẩn |
+| `Sheet`, `GamePanel`, `AlertDialog`, `TabBar`, `ItemCard`… (`components/ui.tsx`) | Khung bảng/UI chuẩn. CSS của Sheet và vùng né HUD nằm trong `app/game-dialogs.css`. |
 | `LoadingScreen` (`components/LoadingScreen.tsx`) | Màn chờ chuyển cảnh dùng chung (hỗ trợ `label`, `description`, `image`, `progress`, `tips`, `action`, `error`) |
+| `usePurchaseConfirmation` | Hiện xác nhận trước giao dịch mua lớn từ bảng cửa hàng. |
 | `usePanelAction` | Nút gọi API có busy/lỗi và callback kết quả tùy chọn để hiện thông báo từ biên nhận |
 | `useEscape`, `useChargeLeft`, `useFarm`, `useBadges`, `useGuidance`, `useCity` (`hooks/`) | Esc đóng bảng; đếm giờ sạc xe; state vườn; chấm đỏ HUD; tân thủ/cốt truyện; kết nối phố |
 | `useFarmKitchen` (`hooks/`) | Lấy trạng thái lò cho nhãn 3D khi về vườn nhà hoặc đóng bảng Bếp |

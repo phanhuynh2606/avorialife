@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { NotificationRoutes, type NotificationFeed } from "@avoria/contracts";
+import { NOTIFICATION_KIND, NotificationRoutes, type NotificationFeed } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { loadPlayBag } from "../lib/play-inventory";
 import { newlyAvailableSideQuests } from "../lib/city-discovery";
@@ -91,5 +91,13 @@ export function useBadges(fallbackItems: () => FarmItem[] | undefined, onToast: 
     }));
   }, [fallbackItems, onToast]);
 
-  return { badges, daily, notifications, refreshBadges, patchMailBadge };
+  const unread = notifications?.items.filter((item) => !item.readAt) ?? [];
+  return {
+    badges: {
+      ...badges,
+      events: unread.filter((item) => item.kind === NOTIFICATION_KIND.EVENT_START).length,
+      farm: unread.filter((item) => item.kind === NOTIFICATION_KIND.CROP_READY || item.kind === NOTIFICATION_KIND.DOG_HUNGRY).length,
+    },
+    daily, notifications, refreshBadges, patchMailBadge,
+  };
 }

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  POIS,
+  CITY_MAP_POIS,
   SPAWN_POINT,
   ZONES,
   distance,
@@ -93,6 +93,7 @@ interface PhonePanelProps {
   onClose: () => void;
   onExpandMap: () => void;
   crabBadge?: boolean;
+  badges?: Partial<Record<PhoneApp, number>>;
   bridge: GameBridge;
   inCity: boolean;
   level: number;
@@ -112,6 +113,7 @@ export function PhonePanel({
   onClose,
   onExpandMap,
   crabBadge,
+  badges,
   bridge,
   inCity,
   level,
@@ -149,7 +151,7 @@ export function PhonePanel({
 
   const nearbyList = useMemo(
     () =>
-      POIS.filter((poi) =>
+      CITY_MAP_POIS.filter((poi) =>
         matchesMapFilter(
           poi.code,
           screen === PHONE_APP.MAP && jobsOnly ? "jobs" : "all",
@@ -158,7 +160,7 @@ export function PhonePanel({
     [pos, jobsOnly, screen],
   );
   const target = targetCode
-    ? (POIS.find((p) => p.code === targetCode) ?? null)
+    ? (CITY_MAP_POIS.find((p) => p.code === targetCode) ?? null)
     : null;
   const selected =
     nearbyList.find(
@@ -427,13 +429,13 @@ export function PhonePanel({
                         key={app.id}
                         app={app}
                         onOpen={setScreen}
-                        badge={app.id === PHONE_APP.CRAB && crabBadge}
+                        badge={app.id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[app.id])}
                       />
                     ))}
                   </div>
                 </div>
                 <div className="ph-dock">
-                  <PhoneAppButton app={MAP_APP} onOpen={setScreen} dock />
+                  <PhoneAppButton app={MAP_APP} onOpen={setScreen} badge={badgeLabel(badges?.[MAP_APP.id])} dock />
                   <a
                     className="ph-pill-nav"
                     href="/gop-y"
@@ -463,8 +465,12 @@ export function PhonePanel({
 interface PhoneAppButtonProps {
   app: AppSpec;
   onOpen: (id: PhoneApp) => void;
-  badge?: boolean;
+  badge?: string;
   dock?: boolean;
+}
+
+function badgeLabel(count = 0) {
+  return count > 0 ? "có thông báo mới" : undefined;
 }
 
 function PhoneAppButton({ app, onOpen, badge, dock }: PhoneAppButtonProps) {
@@ -472,7 +478,7 @@ function PhoneAppButton({ app, onOpen, badge, dock }: PhoneAppButtonProps) {
     <button
       type="button"
       className={dock ? "ph-app dock" : "ph-app"}
-      aria-label={badge ? `${app.label}, có đơn mới` : app.label}
+      aria-label={badge ? `${app.label}, ${badge}` : app.label}
       onClick={() => onOpen(app.id)}
     >
       <span className={`ph-tile ${app.tone}`}>

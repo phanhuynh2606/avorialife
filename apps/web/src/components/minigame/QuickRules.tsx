@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { MinigameCode } from "@avoria/contracts";
 import { QUICK_RULES } from "../../lib/minigame-rules";
+import { Icon } from "../icons";
 import { Sheet } from "../ui";
 
 /** Nút "📖 Luật nhanh" + bảng tóm tắt theo tab; game chưa có bản tóm tắt thì không hiện nút. */
@@ -18,7 +19,7 @@ export function QuickRules({ game }: { game: MinigameCode }) {
         📖 Luật nhanh
       </button>
       {open && (
-        <Sheet title={`Luật nhanh · ${rules.name}`} onClose={() => setOpen(false)}>
+        <Sheet title={`Luật nhanh · ${rules.name}`} icon={<Icon.quests />} onClose={() => setOpen(false)}>
           <div className="mg-actions mg-rules-tabs" role="tablist">
             {rules.sections.map((s, i) => (
               <button

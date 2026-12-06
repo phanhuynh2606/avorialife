@@ -1,5 +1,6 @@
 "use client";
 
+import { FIELD_HINTS, FIELD_SECTIONS } from "../../constants/config-meta";
 import { Edit3 } from "lucide-react";
 import { useState } from "react";
 import { useAdminStore } from "../../lib/admin-store";
@@ -69,9 +70,15 @@ export function CropsConfigEditor() {
           </span>
         </CardHeader>
 
-        <CardContent className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        <p className="px-5 pb-3 text-xs text-muted-foreground">
+          {FIELD_SECTIONS.crops[0]?.desc}
+        </p>
+        <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
           <div className="space-y-1">
             <Label className="text-xs">Giá hạt mua (Xu)</Label>
+            <p className="text-[11px] text-muted-foreground">
+              {FIELD_HINTS.seedCostXu}
+            </p>
             <Input
               type="number"
               value={selectedCrop.seedCostXu}
@@ -85,6 +92,9 @@ export function CropsConfigEditor() {
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Thời gian chín (giây)</Label>
+            <p className="text-[11px] text-muted-foreground">
+              {FIELD_HINTS.growSeconds}
+            </p>
             <Input
               type="number"
               value={selectedCrop.growSeconds}
@@ -98,6 +108,9 @@ export function CropsConfigEditor() {
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Sản lượng thu</Label>
+            <p className="text-[11px] text-muted-foreground">
+              {FIELD_HINTS.harvestQuantity}
+            </p>
             <Input
               type="number"
               value={selectedCrop.harvestQuantity}
@@ -111,6 +124,9 @@ export function CropsConfigEditor() {
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Giá bán / đơn vị (Xu)</Label>
+            <p className="text-[11px] text-muted-foreground">
+              {FIELD_HINTS.sellXuPerUnit}
+            </p>
             <Input
               type="number"
               value={selectedCrop.sellXuPerUnit}
@@ -124,6 +140,9 @@ export function CropsConfigEditor() {
           </div>
           <div className="space-y-1">
             <Label className="text-xs">XP thu hoạch</Label>
+            <p className="text-[11px] text-muted-foreground">
+              {FIELD_HINTS.xpReward}
+            </p>
             <Input
               type="number"
               value={selectedCrop.xpReward}
@@ -140,12 +159,12 @@ export function CropsConfigEditor() {
 
       <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border py-4">
-          <CardTitle>Danh mục 15 loại cây trồng</CardTitle>
+          <CardTitle>Danh mục cây trồng</CardTitle>
           <span className="text-xs text-muted-foreground">
             Click dòng để chỉnh sửa ở trên
           </span>
         </CardHeader>
-        <Table className="text-[13px]">
+        <Table className="table-fixed text-[13px] [overflow-wrap:anywhere] [&_td]:px-2 [&_th]:px-2 [&_th_svg]:shrink-0">
           <TableHeader>
             <TableRow>
               <SortableTableHead

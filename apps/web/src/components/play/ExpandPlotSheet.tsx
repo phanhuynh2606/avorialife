@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { calculatePlotUnlockCost } from "@avoria/game-config";
 import { api, ApiError } from "../../lib/api";
 import { Sheet } from "../ui";
+import { Icon } from "../icons";
 
 /** Xác nhận khai hoang 1 ô đất; xong thì tải lại vườn rồi đóng. */
 export function ExpandPlotSheet({ plotIndex, onClose, onDone }: { plotIndex: number; onClose(): void; onDone(): Promise<void> }) {
@@ -35,7 +36,7 @@ export function ExpandPlotSheet({ plotIndex, onClose, onDone }: { plotIndex: num
   }
 
   return (
-    <Sheet title="Khai hoang ô đất" onClose={onClose}>
+    <Sheet title="Khai hoang ô đất" icon={<Icon.map />} onClose={onClose}>
       <p>Chi phí: {cost.goldCost.toLocaleString("vi-VN")} Xu và {cost.energyCost} thể lực.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <button className="btn btn-primary" disabled={busy} onClick={expand}>Xác nhận khai hoang</button>

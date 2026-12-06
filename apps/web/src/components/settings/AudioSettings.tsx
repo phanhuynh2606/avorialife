@@ -14,7 +14,8 @@ import styles from "./game-settings.module.css";
 
 const CONTROLS: readonly { bus: AudioBus; label: string; desc: string }[] = [
   { bus: "music", label: "Nhạc nền", desc: "Nhạc theo 4 buổi trong ngày tại vườn và phố." },
-  { bus: "sfx", label: "Hiệu ứng & Động cơ", desc: "Tiếng bước chân, còi, động cơ xe và thao tác giao diện." },
+  { bus: "sfx", label: "Hiệu ứng", desc: "Tiếng bước chân, còi và thao tác giao diện." },
+  { bus: "engine", label: "Động cơ xe", desc: "Tiếng máy khi lái xe." },
   { bus: "voice", label: "Giọng nói", desc: "Âm báo tương tác và thoại nhân vật." },
 ];
 
@@ -22,7 +23,7 @@ export function AudioSettings({
   prefs,
   setPref,
 }: {
-  prefs?: Pick<PlayerSettings, "gpsSound" | "chatSound">;
+  prefs?: Pick<PlayerSettings, "gpsSound" | "chatSound" | "chatDot">;
   setPref?: (patch: Partial<PlayerSettings>) => void;
 }) {
   const volumes = useSyncExternalStore(
@@ -76,7 +77,7 @@ export function AudioSettings({
           <div className={styles.row}>
             <div className={styles.info}>
               <span className={styles.label}>Âm thanh chat khu vực</span>
-              <span className={styles.desc}>Tắt nếu muốn yên tĩnh làm vườn hoặc khi khu phố đông người.</span>
+              <span className={styles.desc}>Phát tiếng khi người khác gửi tin nhắn trong khu vực.</span>
             </div>
             <div className={styles.ctl}>
               <Switch
@@ -84,6 +85,15 @@ export function AudioSettings({
                 checked={prefs.chatSound}
                 onChange={(chatSound) => setPref({ chatSound })}
               />
+            </div>
+          </div>
+          <div className={styles.row}>
+            <div className={styles.info}>
+              <span className={styles.label}>Chấm đỏ chat</span>
+              <span className={styles.desc}>Báo có tin nhắn mới khi đang thu gọn khung chat.</span>
+            </div>
+            <div className={styles.ctl}>
+              <Switch label="Chấm đỏ chat" checked={prefs.chatDot} onChange={(chatDot) => setPref({ chatDot })} />
             </div>
           </div>
         </>

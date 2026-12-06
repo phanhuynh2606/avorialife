@@ -4,6 +4,10 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Chọn số lượng bán ngay trong túi, xác nhận trước khi mua món đắt và chỉnh riêng tiếng động cơ, âm báo, trường nhìn cùng hiệu ứng tiết kiệm pin.",
+      "App Điện thoại hiện chấm báo mới ở Sự kiện và Vườn nhà; App Ví lọc được giao dịch Vào/Ra; bấm cây ở vườn bạn mở bảng có nút Vặt quả; thú cưng chạy khớp bước hơn khi đi bộ và lái xe.",
+      "Vào phố ổn định hơn trên WebGL2, bản đồ đánh dấu ca làm còn trống và tìm được Vườn hoa Lý Thái Tổ, tóc nhân vật không còn che camera khi né mái thấp.",
+      "Gộp thời tiết vào chung ô giờ góc trên phải cho gọn màn hình; nút Làm nhanh trong vườn luôn hiển thị cạnh nút Trang trí.",
       "Đơn giao hàng Shipper có hàng do quán đưa lúc lấy. Đơn từ vườn ghi rõ món cần có trong túi trước khi nhận.",
       "Bảng Nhiệm vụ có thêm dải tiến độ ngày và ô phần thưởng nổi bật; Túi đồ có thanh sức chứa trực quan và BXH HTX có bục Top 3.",
       "Bảng Cài đặt nay chia hai cột rõ ràng kèm nút đặt lại từng nhóm, thêm Tiết kiệm pin, Hiện FPS và tùy chỉnh cỡ/độ rõ/độ cao nút lái điện thoại.",

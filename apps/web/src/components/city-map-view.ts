@@ -1,4 +1,4 @@
-import { FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, POIS, WORLD_CONFIG, jobAt, type Point } from "@avoria/game-config";
+import { CITY_MAP_POIS, FISHING_CONFIG, FUEL_STATIONS, HANG_HANH, LY_THAI_TO_PARK, PARK_POI_CODE, WORLD_CONFIG, ZONES, jobAt, type PoiDef, type Point } from "@avoria/game-config";
 
 const MAP_MOVE_DEAD_ZONE = 0.12;
 const MAP_ANGLE_DEAD_ZONE = 2;
@@ -60,6 +60,12 @@ export function foldVi(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 }
 
+export function matchesMapSearch(poi: PoiDef, foldedQuery: string, npcName = "", jobName = "") {
+  return [poi.name, jobName, npcName, ZONES[poi.zoneId].name].some((name) =>
+    foldVi(name).includes(foldedQuery),
+  );
+}
+
 const SCALE_STEPS_M = [20, 50, 100, 200, 500, 1000, 2000, 5000];
 /** Thước tỉ lệ: mốc mét tròn lớn nhất mà vẽ ra không dài quá `maxPx`. */
 export function scaleBar(metersPerPx: number, maxPx: number) {
@@ -68,11 +74,18 @@ export function scaleBar(metersPerPx: number, maxPx: number) {
 }
 
 export type MapFilter = "all" | "shop" | "rest" | "service" | "jobs";
+
+function poiIconCode(code: string) {
+  if (code === FISHING_CONFIG.eastPoi) return FISHING_CONFIG.poi;
+  if (code === LY_THAI_TO_PARK.code) return PARK_POI_CODE;
+  return code;
+}
+
 /** Ảnh 2D isometric dùng chung trên Bản đồ, iPhone và Thẻ công trình (khớp 1:1 với `/icons/poi/<code>.webp`). */
 export const POI_IMAGES: Record<string, string> = Object.fromEntries(
   // Cây xăng / trạm sạc chưa có ảnh riêng: dùng chấm màu
-  POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [
-    p.code, `/icons/poi/${p.code === FISHING_CONFIG.eastPoi ? FISHING_CONFIG.poi : p.code}.webp`,
+  CITY_MAP_POIS.filter((p) => !(p.code in FUEL_STATIONS) && p.code !== HANG_HANH).map((p) => [
+    p.code, `/icons/poi/${poiIconCode(p.code)}.webp`,
   ]),
 );
 
@@ -87,7 +100,8 @@ const SHOP_POIS = new Set([
 ]);
 const REST_POIS = new Set([
   "tra_da_ba_tu",
-  "cong_vien",
+  PARK_POI_CODE,
+  LY_THAI_TO_PARK.code,
   "quan_an_vat",
   FISHING_CONFIG.poi,
   FISHING_CONFIG.eastPoi,
@@ -122,7 +136,6 @@ export function mapIcon(code: string) {
     : base === "produce" ? "tram_thu_mua"
     : base.startsWith("cay_xang") ? "cay_xang"
     : base.startsWith("tram_sac") ? "tram_sac"
-    : base === FISHING_CONFIG.eastPoi ? FISHING_CONFIG.poi
-    : base;
+    : poiIconCode(base);
   return `/icons/map/${key}.webp`;
 }

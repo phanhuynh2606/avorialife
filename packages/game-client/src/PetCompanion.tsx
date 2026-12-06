@@ -1,7 +1,10 @@
 import { PET_MODELS } from "@avoria/assets-manifest";
 import {
+  getPetGait,
   isPetSpecies,
+  PET_LOCOMOTION,
   SHIBA_PET_SPECIES,
+  type PetGait,
   type PetSpecies,
 } from "@avoria/game-config";
 import { useAnimations, useGLTF } from "@react-three/drei";
@@ -86,51 +89,35 @@ const PET_CLIPS = {
   },
 } as const;
 
-type PetMotion = keyof (typeof PET_CLIPS)["corgi"];
-
-// Tốc độ (m/s) mà bước chân trong clip khớp mặt đất; phát nhanh/chậm theo tốc độ thật để chân không trượt
-const CLIP_SPEED: Record<keyof typeof PET_CLIPS, { walk: number; run: number }> = {
-  tabby_cat: { walk: 0.8, run: 3 },
-  corgi: { walk: 0.9, run: 3.2 },
-  white_rabbit: { walk: 1.6, run: 1.6 },
-};
-// Ngưỡng tốc độ đổi dáng, có khoảng trễ để không nháy qua lại khi chủ đi đều
-const PET_GAIT = { idleBelow: 0.15, walkFrom: 0.3, runFrom: 2.2, walkBelow: 1.8 };
-const nextGait = (prev: PetMotion, v: number): PetMotion =>
-  v < PET_GAIT.idleBelow ? "idle"
-  : prev === "run" ? (v < PET_GAIT.walkBelow ? "walk" : "run")
-  : v >= PET_GAIT.runFrom ? "run"
-  : prev === "idle" && v < PET_GAIT.walkFrom ? "idle" : "walk";
-
 interface PetMeshProps {
   species: PetSpecies;
-  motion?: PetMotion;
-  speed?: RefObject<number>;
+  motion?: PetGait;
+  playbackRate?: RefObject<number>;
 }
 
-function PetMesh({ species, motion = "idle", speed }: PetMeshProps) {
+function PetMesh({ species, motion = "idle", playbackRate }: PetMeshProps) {
   return (
     <Suspense fallback={null}>
       {species === SHIBA_PET_SPECIES ? (
         <FarmAnimal
           species="DOG"
           at={[0, 0, 0]}
-          action={motion === "idle" ? "idle" : "walk"}
+          action={motion}
+          playbackRate={playbackRate}
         />
       ) : (
-        <AnimatedPet species={species} motion={motion} speed={speed} />
+        <AnimatedPet species={species} motion={motion} playbackRate={playbackRate} />
       )}
     </Suspense>
   );
 }
 
-interface AnimatedPetProps {
+interface AnimatedPetProps extends Omit<PetMeshProps, "species" | "motion"> {
   species: keyof typeof PET_MODELS;
-  motion: PetMotion;
-  speed?: RefObject<number>;
+  motion: PetGait;
 }
 
-function AnimatedPet({ species, motion, speed }: AnimatedPetProps) {
+function AnimatedPet({ species, motion, playbackRate }: AnimatedPetProps) {
   const { scene, animations } = useGLTF(PET_MODELS[species]);
   const model = useMemo(() => {
     const copy = clone(scene);
@@ -165,8 +152,7 @@ function AnimatedPet({ species, motion, speed }: AnimatedPetProps) {
 
   useFrame(() => {
     const action = actions[clip];
-    if (!action || !speed || motion === "idle") return;
-    action.timeScale = THREE.MathUtils.clamp(speed.current / CLIP_SPEED[species][motion], 0.5, 2);
+    if (action) action.timeScale = motion === "idle" ? 1 : playbackRate?.current ?? 1;
   });
 
   const ready = usePrecompiled(model);
@@ -210,47 +196,90 @@ interface PetCompanionProps {
   ownerName?: string | null;
 }
 
+const PET_HIDE_DISTANCE = 5;
+const PET_HIDDEN_SCALE = 0.015;
+
 export function PetCompanion({ species, name, owner, scale, bestie, ownerName }: PetCompanionProps) {
   const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
   const initialized = useRef(false);
-  const [motion, setMotion] = useState<PetMotion>("idle");
+  const [motion, setMotion] = useState<PetGait>("idle");
   const target = useMemo(() => new THREE.Vector3(), []);
-  const speed = useRef(0);
+  const ownerSpeed = useRef(0);
+  const petSpeed = useRef(0);
+  const playbackRate = useRef(1);
+  const hidden = useRef(false);
+  const growthScale = scale ?? 1;
+
   useFrame((_, dt) => {
     const avatar = owner.current;
     const pet = root.current;
-    if (!avatar || !pet) return;
+    const mesh = body.current;
+    if (!avatar || !pet || !mesh || !isPetSpecies(species) || dt <= 0) return;
     const yaw = avatar.rotation.y;
     const { x, z } = avatar.position;
+    const oldX = target.x;
+    const oldZ = target.z;
     target.set(x - Math.sin(yaw), 0, z - Math.cos(yaw));
     target.y = citySurfaceHeight(target.x, target.z);
-    const distance = pet.position.distanceTo(target);
-    let moved = 0;
-    if (!initialized.current || distance > 5) {
+    if (!initialized.current) {
       pet.position.copy(target);
       pet.rotation.y = yaw;
+      mesh.scale.setScalar(growthScale);
       initialized.current = true;
-    } else {
-      const blend = 1 - Math.exp(-11 * dt);
-      const dx = target.x - pet.position.x;
-      const dz = target.z - pet.position.z;
-      const facing = distance > 0.08 ? Math.atan2(dx, dz) : yaw;
-      const turn = facing - pet.rotation.y;
-      pet.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
-      moved = distance * blend;
-      pet.position.lerp(target, blend);
+      return;
     }
-    // Chọn dáng theo tốc độ thật (trước đây theo khoảng cách: chủ chạy mà pet vẫn đi bộ, trượt chân)
-    if (dt > 0) speed.current = THREE.MathUtils.damp(speed.current, moved / dt, 8, dt);
-    const nextMotion = nextGait(motion, speed.current);
-    if (nextMotion !== motion) setMotion(nextMotion);
+    const step = Math.min(dt, 0.05);
+    mesh.scale.setScalar(THREE.MathUtils.damp(mesh.scale.x, growthScale, 4, step));
+    const config = PET_LOCOMOTION[species];
+    const maxSpeed = config.runSpeed * mesh.scale.x * config.maxRate;
+    ownerSpeed.current = THREE.MathUtils.damp(ownerSpeed.current, Math.hypot(target.x - oldX, target.z - oldZ) / dt, 8, step);
+
+    if (hidden.current) {
+      pet.position.copy(target);
+      pet.rotation.y = yaw;
+      if (ownerSpeed.current > maxSpeed * 0.98) return;
+      hidden.current = false;
+      pet.visible = true;
+    }
+
+    const dx = target.x - pet.position.x;
+    const dz = target.z - pet.position.z;
+    const distance = Math.hypot(dx, dz);
+    const blend = 1 - Math.exp(-11 * step);
+    // Theo xe bằng nhịp chạy tối đa, chỉ đưa thú về gần chủ sau khi đã khuất.
+    const visibility = distance > PET_HIDE_DISTANCE ? 0 : 1;
+    pet.scale.setScalar(THREE.MathUtils.damp(pet.scale.x, visibility, 12, step));
+    if (visibility === 0 && pet.scale.x <= PET_HIDDEN_SCALE) {
+      pet.visible = false;
+      hidden.current = true;
+      petSpeed.current = 0;
+      playbackRate.current = 1;
+      if (motion !== "idle") setMotion("idle");
+      return;
+    }
+
+    const facing = distance > 0.08 ? Math.atan2(dx, dz) : yaw;
+    const turn = facing - pet.rotation.y;
+    pet.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+    const moved = Math.min(distance * blend, maxSpeed * step);
+    if (distance > 0) {
+      pet.position.x += (dx / distance) * moved;
+      pet.position.z += (dz / distance) * moved;
+      pet.position.y = citySurfaceHeight(pet.position.x, pet.position.z);
+    }
+    const speed = moved / dt;
+    petSpeed.current = THREE.MathUtils.damp(petSpeed.current, speed, 8, step);
+    const next = getPetGait(species, speed, mesh.scale.x, motion, petSpeed.current);
+    playbackRate.current = next.timeScale;
+    if (next.gait !== motion) setMotion(next.gait);
   });
   if (!isPetSpecies(species)) return null;
   return (
     <group ref={root} name={name ?? species}>
-      <Grow scale={scale ?? 1}>
-        <PetMesh key={species} species={species} motion={motion} speed={speed} />
-      </Grow>
+      <group ref={body}>
+        <PetMesh key={species} species={species} motion={motion} playbackRate={playbackRate} />
+      </group>
       {name && <PetLabel name={name} sub={bestieLine(bestie, ownerName)} scale={scale ?? 1} />}
     </group>
   );

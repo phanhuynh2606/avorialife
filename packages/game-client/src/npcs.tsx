@@ -14,7 +14,7 @@ import { FARM_NPCS } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { Shop, SHOP_BACK, TIN_SHOP_STOOL } from "./shops";
-import { createNpcPoseClips, findNpcWalkClip, NPC_ACTION, NPC_ONE_SHOT_ACTIONS, type NpcAction } from "./npc-animation";
+import { bindNpcActions, createNpcPoseClips, findNpcWalkClip, NPC_ACTION, type NpcAction } from "./npc-animation";
 import { advanceNpcSeat, NPC_SEAT_TRANSITION_SECONDS, SEATED_NPC } from "./npc-seat-routine";
 
 type NpcId = keyof typeof FARM_NPCS;
@@ -75,7 +75,7 @@ interface NpcModelProps {
 
 export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible }: NpcModelProps) {
   const { scene, animations } = useGLTF(npcModelPath(code));
-  const { model, mixer, actions } = useMemo(() => {
+  const { model, mixer, clips, walk } = useMemo(() => {
     const clone = cloneSkeleton(scene);
     clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
@@ -88,17 +88,9 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     clone.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
-    const mixer = new THREE.AnimationMixer(clone);
-    const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
-    if (walk) actions.set(NPC_ACTION.WALK, mixer.clipAction(walk));
-    for (const name of NPC_ONE_SHOT_ACTIONS) {
-      const gesture = actions.get(name);
-      if (!gesture) continue;
-      gesture.setLoop(THREE.LoopOnce, 1);
-      gesture.clampWhenFinished = true;
-    }
-    return { model: clone, mixer, actions };
+    return { model: clone, mixer: new THREE.AnimationMixer(clone), clips, walk };
   }, [scene, animations]);
+  const actions = useRef<ReturnType<typeof bindNpcActions>>(null);
   const playback = useRef<{ active?: THREE.AnimationAction; blend: number }>({ blend: 0 });
 
   useDispose(model, (copy) => {
@@ -109,16 +101,20 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     });
   });
 
-  // StrictMode gắn lại cùng mixer và các action sau khi dọn effect.
-  useDispose(mixer, (value) => value.uncacheRoot(model));
-  useLayoutEffect(() => () => {
-    mixer.stopAllAction();
-    playback.current = { blend: 0 };
-  }, [mixer]);
+  useLayoutEffect(() => {
+    // StrictMode và Suspense có thể gắn lại cùng model. Action đã uncache không được phát lại.
+    actions.current = bindNpcActions(mixer, clips, walk);
+    return () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model);
+      actions.current = null;
+      playback.current = { blend: 0 };
+    };
+  }, [clips, mixer, model, walk]);
 
   useLayoutEffect(() => {
-    const idle = actions.get(NPC_ACTION.IDLE);
-    const next = actions.get(action) ?? idle;
+    const idle = actions.current?.get(NPC_ACTION.IDLE);
+    const next = actions.current?.get(action) ?? idle;
     const play = (target: THREE.AnimationAction | undefined, duration: number) => {
       if (!target) return;
       const previous = playback.current.active;
@@ -133,12 +129,12 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     };
     mixer.addEventListener("finished", onFinished);
     return () => mixer.removeEventListener("finished", onFinished);
-  }, [action, actionNonce, actions, mixer]);
+  }, [action, actionNonce, mixer]);
 
   useFrame((_, delta) => {
     if (isVisible && !isVisible()) return;
     const { active, blend } = playback.current;
-    if (!active || (blend <= 0 && active !== actions.get(NPC_ACTION.WALK) && active.loop !== THREE.LoopOnce)) return;
+    if (!active || (blend <= 0 && active !== actions.current?.get(NPC_ACTION.WALK) && active.loop !== THREE.LoopOnce)) return;
     playback.current.blend = Math.max(0, blend - delta);
     mixer.update(delta);
   });

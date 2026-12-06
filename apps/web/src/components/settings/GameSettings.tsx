@@ -1,8 +1,7 @@
 "use client";
 
-import type { Quality } from "@avoria/game-client";
 import { getDefaultAudioVolumes, setAudioVolume, type AudioBus } from "@avoria/game-client/audio";
-import { FPS_LIMITS } from "@avoria/game-client/bridge";
+import { CAMERA_FOV, FPS_LIMITS, type QualityPreference } from "@avoria/game-client/bridge";
 import Link from "next/link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
@@ -32,16 +31,17 @@ const KEYBINDS: [string, string][] = [
   ["E", "Mở ô đất gần nhất trong vườn / nói chuyện"],
   ["B", "Lên / xuống xe ngoài phố"],
   ["G", "Mở bảng gọi / đổi xe nhanh ngoài phố"],
-  ["V", "Đổi góc nhìn khi đang lái xe"],
+  ["V", "Đổi góc nhìn khi đi bộ hoặc lái xe"],
   ["M", "Mở / đóng bản đồ"],
   ["Esc", "Đóng bảng đang mở"],
 ];
 
 const QUALITIES = [
+  "auto",
   "Thấp",
   "Trung",
   "Cao",
-] as const satisfies readonly Quality[];
+] as const satisfies readonly QualityPreference[];
 
 type SettingsTabId = "play" | "controls" | "audio" | "keys" | "notify" | "account" | "news";
 
@@ -108,6 +108,10 @@ export function GameSettings({
         batterySaver: DEFAULT_SETTINGS.batterySaver,
         showFps: DEFAULT_SETTINGS.showFps,
         camSpeed: DEFAULT_SETTINGS.camSpeed,
+        fovDeg: DEFAULT_SETTINGS.fovDeg,
+        walkView: DEFAULT_SETTINGS.walkView,
+        envEffects: DEFAULT_SETTINGS.envEffects,
+        cropLabels: DEFAULT_SETTINGS.cropLabels,
         invertY: DEFAULT_SETTINGS.invertY,
         petNames: DEFAULT_SETTINGS.petNames,
         mapRotate: DEFAULT_SETTINGS.mapRotate,
@@ -131,7 +135,7 @@ export function GameSettings({
     } else if (settingsTab === "audio") {
       const defaults = getDefaultAudioVolumes();
       (Object.keys(defaults) as AudioBus[]).forEach((bus) => setAudioVolume(bus, defaults[bus]));
-      setPref({ gpsSound: DEFAULT_SETTINGS.gpsSound, chatSound: DEFAULT_SETTINGS.chatSound });
+      setPref({ gpsSound: DEFAULT_SETTINGS.gpsSound, chatSound: DEFAULT_SETTINGS.chatSound, chatDot: DEFAULT_SETTINGS.chatDot });
     }
   };
 
@@ -180,12 +184,13 @@ export function GameSettings({
               <div className={styles.groupTitle}>Đồ họa & Hiệu năng</div>
               <SettingRow
                 label="Chất lượng đồ họa"
-                desc="Không ảnh hưởng Xu, đơn hàng hay luật chơi."
+                desc="Tự động hạ đồ họa khi tốc độ khung hình thấp kéo dài."
               >
                 <Segmented
                   label="Mức đồ họa"
                   value={prefs.quality}
                   options={QUALITIES}
+                  labels={{ auto: "Tự động", Thấp: "Thấp", Trung: "Trung", Cao: "Cao" }}
                   onChange={(q) => setPref({ quality: q })}
                 />
               </SettingRow>
@@ -195,10 +200,11 @@ export function GameSettings({
               >
                 <select
                   aria-label="Giới hạn FPS"
-                  value={prefs.limitFps}
+                  value={prefs.batterySaver ? 30 : prefs.limitFps}
+                  disabled={prefs.batterySaver}
                   onChange={(e) => {
                     const limitFps = FPS_LIMITS.find((f) => String(f) === e.target.value);
-                    if (limitFps !== undefined) setPref({ limitFps, batterySaver: limitFps === 30 ? prefs.batterySaver : false });
+                    if (limitFps !== undefined) setPref({ limitFps });
                   }}
                 >
                   {FPS_LIMITS.map((f) => (
@@ -210,18 +216,23 @@ export function GameSettings({
               </SettingRow>
               <SettingRow
                 label="Tiết kiệm pin"
-                desc="Tự khóa 30 FPS và giảm chuyển động để điện thoại đỡ nóng."
+                desc="Khóa 30 FPS, giảm chuyển động và tắt hiệu ứng môi trường."
               >
                 <Switch
                   label="Tiết kiệm pin"
                   checked={prefs.batterySaver}
-                  onChange={(on) =>
-                    setPref({
-                      batterySaver: on,
-                      limitFps: on ? 30 : 0,
-                      reduceMotion: on ? true : prefs.reduceMotion,
-                    })
-                  }
+                  onChange={(batterySaver) => setPref({ batterySaver })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Hiệu ứng môi trường"
+                desc="Hiện mưa, hiệu ứng ánh sáng và phản chiếu."
+              >
+                <Switch
+                  label="Hiệu ứng môi trường"
+                  checked={prefs.envEffects && !prefs.batterySaver}
+                  disabled={prefs.batterySaver}
+                  onChange={(envEffects) => setPref({ envEffects })}
                 />
               </SettingRow>
               <SettingRow
@@ -236,6 +247,27 @@ export function GameSettings({
               </SettingRow>
 
               <div className={styles.groupTitle}>Camera & Hiển thị</div>
+              <SettingRow label="Trường nhìn (FOV)" desc="Tăng góc để nhìn rộng hơn khi đi bộ.">
+                <div className={styles.sliderWrap}>
+                  <Slider
+                    label="Trường nhìn camera"
+                    min={CAMERA_FOV.min}
+                    max={CAMERA_FOV.max}
+                    value={prefs.fovDeg}
+                    onChange={(fovDeg) => setPref({ fovDeg })}
+                  />
+                  <span className={`${styles.numBox} num`}>{prefs.fovDeg}°</span>
+                </div>
+              </SettingRow>
+              <SettingRow label="Góc nhìn đi bộ" desc="Chuyển giữa toàn thân và cận qua vai bằng phím V.">
+                <Segmented
+                  label="Góc nhìn đi bộ"
+                  value={prefs.walkView}
+                  options={["standard", "close"]}
+                  labels={{ standard: "Toàn thân", close: "Cận qua vai" }}
+                  onChange={(walkView) => setPref({ walkView })}
+                />
+              </SettingRow>
               <SettingRow
                 label="Độ nhạy xoay camera"
                 desc="Tốc độ xoay khi kéo chuột hoặc vuốt màn hình."
@@ -282,6 +314,9 @@ export function GameSettings({
                   onChange={(petNames) => setPref({ petNames })}
                 />
               </SettingRow>
+              <SettingRow label="Nhãn cây trồng" desc="Hiện tên và thời gian cây chín trong vườn nhà.">
+                <Switch label="Nhãn cây trồng" checked={prefs.cropLabels} onChange={(cropLabels) => setPref({ cropLabels })} />
+              </SettingRow>
 
               <div className={styles.groupTitle}>Trợ năng & An toàn</div>
               <SettingRow
@@ -318,7 +353,8 @@ export function GameSettings({
               >
                 <Switch
                   label="Giảm chuyển động giao diện"
-                  checked={prefs.reduceMotion}
+                  checked={prefs.reduceMotion || prefs.batterySaver}
+                  disabled={prefs.batterySaver}
                   onChange={(reduceMotion) => setPref({ reduceMotion })}
                 />
               </SettingRow>

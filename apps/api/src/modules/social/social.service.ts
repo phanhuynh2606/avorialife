@@ -303,7 +303,10 @@ export class SocialService {
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true, affection: true },
     });
-    const { data: petsConfig } = await this.config.get("pets");
+    const [{ data: petsConfig }, { data: steal }] = await Promise.all([
+      this.config.get("pets"),
+      this.config.get("steal"),
+    ]);
     const guard = pets.find(({ role }) => role === PET_ROLE.GUARD);
     const looks = ({ affection, species }: { affection: number; species: string }) => {
       const { scale, bestie } = petLooks(
@@ -320,6 +323,7 @@ export class SocialService {
         level: other.level,
       },
       houseLevel: farm.home.houseLevel,
+      steal: { unlockLevel: steal.unlockLevel, energyCost: steal.energyCost },
       plots: farm.plots,
       trees: (await this.trees?.list(other.id, new Date(), false))?.trees ?? [],
       // khách thấy chuồng và con vật thật của chủ (chỉ đọc)

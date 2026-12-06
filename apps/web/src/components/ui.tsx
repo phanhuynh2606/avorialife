@@ -1,7 +1,7 @@
 "use client";
 
 // Thành phần Liquid Glass theo bộ Figma iOS 27; kiểu nằm ở globals.css (.lg-*), ở đây chỉ hành vi và trợ năng.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GiPadlock } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { playSound } from "@avoria/game-client/audio";
@@ -11,8 +11,10 @@ export function Switch({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
   label: string;
 }) {
@@ -20,6 +22,7 @@ export function Switch({
     <button
       type="button"
       role="switch"
+      disabled={disabled}
       aria-checked={checked}
       aria-label={label}
       className="lg-switch"
@@ -36,11 +39,13 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  labels,
 }: {
   value: T;
   options: readonly T[];
   onChange: (v: T) => void;
   label: string;
+  labels?: Record<T, string>;
 }) {
   return (
     <div className="lg-seg" role="group" aria-label={label}>
@@ -51,7 +56,7 @@ export function Segmented<T extends string>({
           aria-pressed={o === value}
           onClick={() => onChange(o)}
         >
-          {o}
+          {labels?.[o] ?? o}
         </button>
       ))}
     </div>
@@ -120,41 +125,59 @@ export function TabBar({
   );
 }
 
-/** Tấm trượt từ đáy (Sheet, detent Medium): bấm nền mờ hoặc nút ✕ để đóng. */
+const SHEET_VIEWPORT = "(pointer: coarse) and (orientation: portrait) and (max-width: 599px)";
+
+function useDialogMode() {
+  return useSyncExternalStore(
+    (notify) => {
+      const media = window.matchMedia(SHEET_VIEWPORT);
+      media.addEventListener("change", notify);
+      return () => media.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(SHEET_VIEWPORT).matches ? "sheet" : "modal",
+    () => "modal",
+  );
+}
+
+/** Tấm trượt từ đáy trên điện thoại, căn giữa trên màn hình lớn. */
 export function Sheet({
   title,
   onClose,
   trailing,
+  icon,
+  suspended = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   trailing?: React.ReactNode;
+  icon?: React.ReactNode;
+  suspended?: boolean;
   children: React.ReactNode;
 }) {
-  useEscape(onClose);
+  const mode = useDialogMode();
+  useEscape(onClose, !suspended);
+  usePanelSound();
   return (
-    <div className="lg-overlay" onClick={onClose}>
+    <div className="lg-overlay" onClick={onClose} inert={suspended}>
       <section
         className="lg-sheet lg-surface"
+        data-mode={mode}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="grabber" aria-hidden />
-        <header>
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={onClose}
-            aria-label="Đóng"
-          >
-            ✕
-          </button>
+        {icon && <span className="gpn-icon" aria-hidden>{icon}</span>}
+        <header className="gpn-head">
           <h2>{title}</h2>
-          <div>{trailing}</div>
+          <span className="gpn-grabber" aria-hidden />
         </header>
+        <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
+          ✕
+          <kbd className="gpn-keycap" aria-hidden>Esc</kbd>
+        </button>
+        {trailing && <div className="lg-sheet-tools">{trailing}</div>}
         <div className="body">{children}</div>
       </section>
     </div>
@@ -175,6 +198,7 @@ export function GamePanel({
   footer,
   size = "lg",
   embedded = false,
+  suspended = false,
   children,
 }: {
   title: string;
@@ -186,14 +210,12 @@ export function GamePanel({
   footer?: React.ReactNode;
   size?: "sm" | "lg" | "wide";
   embedded?: boolean;
+  suspended?: boolean;
   children: React.ReactNode;
 }) {
-  useEscape(onClose, !embedded);
-  // Bảng mở là mount, đóng là unmount: một chỗ cho mọi bảng
-  useEffect(() => {
-    playSound("ui_open");
-    return () => playSound("ui_close");
-  }, []);
+  const mode = useDialogMode();
+  useEscape(onClose, !embedded && !suspended);
+  usePanelSound();
   const tabBar = tabs && (
     <nav className="gpn-tabs" role="tablist">
       {tabs.map((t) => (
@@ -220,13 +242,14 @@ export function GamePanel({
     );
   }
   return (
-    <div className="gpn-overlay" onClick={onClose}>
-      <section className={`gpn gpn-${size}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <div className="gpn-overlay" onClick={onClose} inert={suspended}>
+      <section className={`gpn gpn-${size}`} data-mode={size === "wide" ? "modal" : mode} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <span className="gpn-icon" aria-hidden>
           {icon}
         </span>
         <header className="gpn-head">
           <h2>{title}</h2>
+          {size !== "wide" && <span className="gpn-grabber" aria-hidden />}
           {tabBar}
         </header>
         <button type="button" className="gpn-x" onClick={onClose} aria-label="Đóng">
@@ -235,6 +258,24 @@ export function GamePanel({
         </button>
         {content}
       </section>
+    </div>
+  );
+}
+
+function usePanelSound() {
+  useEffect(() => {
+    playSound("ui_open");
+    return () => playSound("ui_close");
+  }, []);
+}
+
+export function PanelLoading({ label }: { label: string }) {
+  return (
+    <div role="status" className="gpn-empty">
+      {label}
+      <div className="gpn-skeleton" aria-hidden>
+        {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
+      </div>
     </div>
   );
 }
@@ -382,7 +423,12 @@ export function DetailBar({
       </div>
       <div className="gpn-detail-act">
         {qty !== undefined && onQty && (
-          <div className="gpn-qty-wrap">
+          <div className="gpn-qty-wrap" onKeyDown={(event) => {
+            if (padOpen && event.key === "Escape") {
+              event.stopPropagation();
+              setPadOpen(false);
+            }
+          }}>
             <div className="gpn-qty" aria-label="Số lượng">
               <button type="button" onClick={() => onQty(clamp(qty - 1))} disabled={qty <= 1} aria-label="Giảm">
                 −
@@ -458,7 +504,8 @@ export function NumpadPopover({
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) onClose();
+      const controls = rootRef.current?.parentElement;
+      if (controls && e.target instanceof Node && !controls.contains(e.target)) onClose();
     };
     window.addEventListener("pointerdown", onDown);
     return () => window.removeEventListener("pointerdown", onDown);
@@ -483,7 +530,12 @@ export function NumpadPopover({
   };
 
   return (
-    <div ref={rootRef} className="gpn-numpad" role="dialog" aria-label="Bàn phím nhập số lượng">
+    <div
+      ref={rootRef}
+      className="gpn-numpad"
+      role="dialog"
+      aria-label="Bàn phím nhập số lượng"
+    >
       <div className="gpn-numpad-head">
         <span className="num">{buf || "0"}</span>
         {max ? <small className="num">Tối đa {max}</small> : null}

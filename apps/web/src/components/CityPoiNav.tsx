@@ -4,12 +4,14 @@ import { GiCardboardBox } from "./icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  NPCS, POIS, SPAWN_POINT, WORLD_CONFIG, ZONES,
+  CITY_MAP_POIS, NPCS, SPAWN_POINT, WORLD_CONFIG, ZONES,
   distance, findCityNavigationRoute, hasReachedCityNavigationTarget, routeLength,
   type PoiDef, type Point, type ZoneId,
 } from "@avoria/game-config";
+import { playSfx } from "@avoria/game-client/audio";
+import { useSetting } from "../lib/settings";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
+import { advanceMapRotation, clamp, computeViewBox, fitWidthZoom, foldVi, matchesMapFilter, matchesMapSearch, scaleBar, MAP_H, MAP_PAD, MAP_W, poiPinColor, POI_IMAGES, type MapFilter, type MapMode } from "./city-map-view";
 import { CityMap2D } from "./CityMap2D";
 import { GiHouse, GiMagnifyingGlass, GiPadlock, Icon } from "./icons";
 import { CityMinimap, Compass } from "./CityMinimap";
@@ -253,8 +255,8 @@ export function CityPoiNav({
 
   const target = routedPoi?.code === targetCode
     ? routedPoi
-    : (POIS.find((p) => p.code === targetCode) ?? null);
-  const selected = selectedPoi ?? target ?? POIS[0]!;
+    : (CITY_MAP_POIS.find((p) => p.code === targetCode) ?? null);
+  const selected = selectedPoi ?? target ?? CITY_MAP_POIS[0]!;
   const selectedIsTarget = target?.code === selected.code &&
     target.at.x === selected.at.x && target.at.y === selected.at.y;
 
@@ -262,6 +264,8 @@ export function CityPoiNav({
     if (routedPoi && routedPoi.code !== targetCode) setRoutedPoi(null);
   }, [routedPoi, targetCode]);
 
+  const gpsSound = useSetting("gpsSound");
+  const lastGuidanceCue = useRef<string | undefined>(undefined);
   const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
@@ -271,9 +275,35 @@ export function CityPoiNav({
     if (!inCity || !target) return;
     if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
       setTargetCode(null);
+      const cue = `delivery:${target.code}`;
+      if (gpsSound && (target.code !== shipperTarget || lastGuidanceCue.current !== cue)) playSfx("bell");
+      if (target.code === shipperTarget) lastGuidanceCue.current = cue;
       onNotice?.(`Đã tới ${target.name}`);
     }
-  }, [inCity, target, pos, activeRoute, onNotice, setTargetCode]);
+  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode]);
+
+  const nextSegment = closestRouteSegment(pos, activeRoute).next;
+  useEffect(() => {
+    if (!inCity || (!target && !shipperTarget)) {
+      lastGuidanceCue.current = undefined;
+      return;
+    }
+    const delivery = shipperTarget ? CITY_MAP_POIS.find((poi) => poi.code === shipperTarget) : undefined;
+    const turn = activeRoute[nextSegment];
+    const before = activeRoute[nextSegment - 1];
+    const after = activeRoute[nextSegment + 1];
+    let cue: string | undefined;
+    if (delivery && hasReachedCityNavigationTarget(pos, delivery, pos.riding, [])) {
+      cue = `delivery:${delivery.code}`;
+    } else if (target && before && turn && after && distance(pos, turn) <= 18) {
+      const a = Math.atan2(turn.y - before.y, turn.x - before.x);
+      const b = Math.atan2(after.y - turn.y, after.x - turn.x);
+      if (Math.cos(b - a) < Math.SQRT1_2) cue = `${target.code}:${turn.x},${turn.y}`;
+    }
+    if (!cue || cue === lastGuidanceCue.current) return;
+    lastGuidanceCue.current = cue;
+    if (gpsSound) playSfx("bell");
+  }, [inCity, target, shipperTarget, pos, activeRoute, nextSegment, gpsSound]);
 
   useEffect(() => {
     bridge.send({
@@ -295,7 +325,7 @@ export function CityPoiNav({
       ? Math.round(routeLength(selectedRoute))
       : Math.round(distance(pos, selected.at));
 
-  const nextWaypoint = activeRoute[closestRouteSegment(pos, activeRoute).next] ?? target?.at ?? pos;
+  const nextWaypoint = activeRoute[nextSegment] ?? target?.at ?? pos;
   const arrowDeg = target
     ? ((Math.atan2(nextWaypoint.x - pos.x, -(nextWaypoint.y - pos.y)) +
         pos.heading) *
@@ -339,16 +369,12 @@ export function CityPoiNav({
   const filteredPois = useMemo(() => {
     if (!mapOpen) return [];
     const q = foldVi(search.trim());
-    return POIS.filter((p) => {
+    return CITY_MAP_POIS.filter((p) => {
       if (!matchesMapFilter(p.code, filter)) return false;
       if (!q) return true;
-      const npcName = p.npc ? (npcByCode.get(p.npc) ?? "") : "";
-      return (
-        foldVi(p.name).includes(q) ||
-        foldVi(jobs.find((job) => job.poi.code === p.code)?.name ?? "").includes(q) ||
-        foldVi(npcName).includes(q) ||
-        foldVi(ZONES[p.zoneId].name).includes(q)
-      );
+      const npcName = p.npc ? npcByCode.get(p.npc) : undefined;
+      const jobName = jobs.find((job) => job.poi.code === p.code)?.name;
+      return matchesMapSearch(p, q, npcName, jobName);
     }).sort((a, b) => distance(pos, a.at) - distance(pos, b.at));
   }, [mapOpen, filter, search, npcByCode, pos, jobs]);
 
@@ -376,7 +402,7 @@ export function CityPoiNav({
   const nearbyPoi = useMemo(() => {
     let best: PoiDef | null = null;
     let bestD = 32;
-    for (const p of POIS) {
+    for (const p of CITY_MAP_POIS) {
       const d = distance(pos, p.at);
       if (d < bestD) {
         bestD = d;

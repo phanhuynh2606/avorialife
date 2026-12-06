@@ -5,6 +5,7 @@ import { ApiRoutes } from "@avoria/contracts";
 import { api, ApiError } from "../../lib/api";
 import type { createRealtimeClient } from "../../lib/realtime";
 import { MinigameInvitePicker } from "../minigame/MinigameInvite";
+import { Icon } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
 import type { FriendsData, VisitFarmData } from "../FriendsPanel";
 
@@ -74,7 +75,7 @@ export function PlayerCardSheet({ target, rt, onClose, onToast, onVisit }: Playe
   });
 
   return (
-    <Sheet title={`@${target.username}`} onClose={onClose}>
+    <Sheet title={`@${target.username}`} icon={<Icon.friends />} onClose={onClose}>
       <div style={{ display: "grid", gap: 10 }}>
         {(target.guildTag || target.spouse) && (
           <div className="gpn-section" style={{ padding: "10px 12px", overflowWrap: "anywhere" }}>

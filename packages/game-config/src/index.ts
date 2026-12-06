@@ -733,6 +733,8 @@ export {
   ZONES,
   SPAWN_POINT,
   POIS,
+  CITY_MAP_POIS,
+  LY_THAI_TO_PARK,
   zoneAt,
   isWalkable,
   isPathWalkable,

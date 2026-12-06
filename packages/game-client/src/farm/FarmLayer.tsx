@@ -32,6 +32,7 @@ export const FarmLayer = memo(function FarmLayer({
   night,
   castShadow,
   visiting,
+  cropLabels,
 }: {
   bridge: GameBridge;
   houseLevel: 1 | 2 | 3;
@@ -39,6 +40,7 @@ export const FarmLayer = memo(function FarmLayer({
   night: number;
   castShadow: boolean;
   visiting: boolean;
+  cropLabels: boolean;
 }) {
   const [farm, setFarm] = useState<{
     plots: FarmPlotView[];
@@ -71,7 +73,7 @@ export const FarmLayer = memo(function FarmLayer({
   );
   const starfruit = farm?.trees.find((tree) => tree.code === "tree_starfruit");
   const fruitCountdown = (tree: FarmTreeView | undefined, [x, y, z]: [number, number, number], height: number) => {
-    if (visiting || !tree?.owned || !tree.readyAt) return null;
+    if (!cropLabels || visiting || !tree?.owned || !tree.readyAt) return null;
     const finishAt = Date.parse(tree.readyAt) - skew;
     return finishAt > Date.now() && (
       <FarmCountdown position={[x, y + height, z]} entries={[{ label: "Quả chín sau", finishAt }]} />
@@ -86,6 +88,7 @@ export const FarmLayer = memo(function FarmLayer({
           plots={farm.plots}
           unlocked={farm.unlocked}
           clock={clock}
+          showLabels={cropLabels && !visiting}
         />
       )}
       <DecorLayer bridge={bridge} castShadow={castShadow} night={night} />

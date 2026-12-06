@@ -1,7 +1,7 @@
 import { FARM_ANIMAL_MODELS } from "@avoria/assets-manifest";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import {
   AnimationMixer,
   Box3,
@@ -11,6 +11,7 @@ import {
   Quaternion,
   Vector3,
   type Group,
+  type AnimationAction,
   type Mesh,
   type Object3D,
   type SkinnedMesh,
@@ -81,6 +82,7 @@ interface FarmAnimalProps extends Omit<FarmAnimalPlacement, "turn"> {
   action?: FarmAnimalAction;
   phase?: number;
   pace?: number;
+  playbackRate?: RefObject<number>;
 }
 
 export function FarmAnimal({
@@ -91,10 +93,12 @@ export function FarmAnimal({
   action = "idle",
   phase = 0,
   pace = 0,
+  playbackRate,
 }: FarmAnimalProps) {
   const { scene, animations } = useGLTF(FARM_ANIMAL_MODELS[species]);
   const root = useRef<Group>(null);
   const age = useRef(0);
+  const activeClip = useRef<AnimationAction | null>(null);
   const [model, scale, offset] = useMemo(() => {
     const { scale, offset } = fitAnimal(scene, species);
     return [clone(scene), scale, offset] as const;
@@ -141,6 +145,7 @@ export function FarmAnimal({
     const clip = animations.find((candidate) => candidate.name === name);
     if (!clip) return;
     const playback = mixer.clipAction(clip).reset().play();
+    activeClip.current = playback;
     if (mode === "sleep" || mode === "eat") {
       playback.setLoop(LoopOnce, 1);
       playback.clampWhenFinished = true;
@@ -150,6 +155,7 @@ export function FarmAnimal({
     if (mode === "sleep") playback.time = clip.duration * 0.9;
     mixer.update(0);
     return () => {
+      activeClip.current = null;
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
     };
@@ -178,7 +184,10 @@ export function FarmAnimal({
       );
       root.current.rotation.y = angle + Math.PI / 2;
     }
-    if (!dozing) mixer?.update(Math.min(dt, 0.05));
+    if (activeClip.current && playbackRate && (action === "walk" || action === "run")) {
+      activeClip.current.timeScale = playbackRate.current;
+    }
+    if (!dozing) mixer?.update(playbackRate ? dt : Math.min(dt, 0.05));
     if (dozing && dozeRig) {
       dozeRig.neck?.(0.45);
       dozeRig.head?.(0.3 + 0.03 * Math.sin(t * 1.7));

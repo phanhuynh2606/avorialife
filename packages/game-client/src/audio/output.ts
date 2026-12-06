@@ -1,7 +1,7 @@
-const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1 };
+const DEFAULT_VOLUMES = { music: 1, sfx: 1, voice: 1, engine: 1 };
 const STORAGE_KEY = "avoria.audio.volumes";
 export type AudioBus = keyof typeof DEFAULT_VOLUMES;
-const BUS_NAMES: AudioBus[] = ["music", "sfx", "voice"];
+const BUS_NAMES: AudioBus[] = ["music", "sfx", "voice", "engine"];
 type Volumes = Readonly<typeof DEFAULT_VOLUMES>;
 export type AudioOutput = { context: AudioContext; gain: GainNode };
 
@@ -69,6 +69,7 @@ function unlock() {
         music: context.createGain(),
         sfx: context.createGain(),
         voice: context.createGain(),
+        engine: context.createGain(),
       };
       for (const name of BUS_NAMES) {
         buses[name].gain.value = volumes[name];
@@ -97,6 +98,7 @@ if (typeof window !== "undefined") {
       music: validVolume(saved.music, DEFAULT_VOLUMES.music),
       sfx: validVolume(saved.sfx, DEFAULT_VOLUMES.sfx),
       voice: validVolume(saved.voice, DEFAULT_VOLUMES.voice),
+      engine: validVolume(saved.engine, validVolume(saved.sfx, DEFAULT_VOLUMES.engine)),
     };
   } catch {
     // Dữ liệu hỏng hoặc storage bị chặn thì dùng âm lượng mặc định.

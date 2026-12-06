@@ -414,6 +414,7 @@ function ConfigManagementContent() {
             {activeDomain === "vehicles" && <VehiclesEditor />}
             {!isSpecializedDomain && (
               <StructuredConfig
+                key={activeDomain}
                 data={rawConfig[activeDomain]}
                 domain={activeDomain}
                 base={publishedConfig[activeDomain]}

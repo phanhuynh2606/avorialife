@@ -1,10 +1,32 @@
-import { AnimationClip, AnimationMixer, Bone, Group, Vector3 } from "three";
+import { AnimationClip, AnimationMixer, Bone, Group, NumberKeyframeTrack, Vector3 } from "three";
 import { expect, test } from "vitest";
 import {
   createNpcPoseClips,
+  bindNpcActions,
   findNpcWalkClip,
   NPC_ACTION,
 } from "../src/npc-animation";
+
+test("rebinding NPC actions after scene cleanup animates the same model again", () => {
+  const model = new Group();
+  const clip = new AnimationClip(NPC_ACTION.IDLE, 1, [
+    new NumberKeyframeTrack(".position[x]", [0, 1], [0, 1]),
+  ]);
+  const mixer = new AnimationMixer(model);
+  const first = bindNpcActions(mixer, [clip], undefined).get(NPC_ACTION.IDLE)!;
+  first.play();
+  mixer.update(0.25);
+  expect(model.position.x).toBeCloseTo(0.25);
+
+  mixer.stopAllAction();
+  mixer.uncacheRoot(model);
+  expect(mixer.existingAction(clip)).toBeNull();
+  const next = bindNpcActions(mixer, [clip], undefined).get(NPC_ACTION.IDLE)!;
+  expect(next).not.toBe(first);
+  next.play();
+  mixer.update(0.5);
+  expect(model.position.x).toBeCloseTo(0.5);
+});
 
 test("accepts both canonical and exported Walking clip names", () => {
   const walking = new AnimationClip("Walking", 1, []);

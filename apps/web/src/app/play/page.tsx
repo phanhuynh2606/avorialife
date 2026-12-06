@@ -8,7 +8,7 @@ import { onPause3d } from "../../lib/pause-3d";
 import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
-import { DEFAULT_GAMEPLAY_CONFIG, DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
+import { DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
 import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
@@ -50,10 +50,9 @@ import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
 import { api, ApiError, logout } from "../../lib/api";
-import { stealFrom } from "../../components/PlotPanel";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
-import { loadSettings } from "../../lib/settings";
+import { loadSettings, playbackSettings } from "../../lib/settings";
 import { useSingleTab } from "../../hooks/use-single-tab";
 import { AlertDialog } from "../../components/ui";
 
@@ -77,6 +76,7 @@ export default function PlayPage() {
   useEffect(() => onPause3d(setPaused3d), []);
   const [inventory, setInventory] = useState(false);
   const [npc, setNpc] = useState<"sau" | "tin" | null>(null);
+  const [initialSale, setInitialSale] = useState<{ id: string; quantity: number }>();
   const [giftOpen, setGiftOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
   const weather = useWorldWeather();
@@ -123,6 +123,7 @@ export default function PlayPage() {
     return () => clearTimeout(id);
   }, [toast]);
   const [selectedTree, setSelectedTree] = useState<string | null>(null);
+  const tree = (visiting ? visiting.trees : farm?.trees)?.find((entry) => entry.code === selectedTree);
   const [buyPlot, setBuyPlot] = useState<number | null>(null);
   const [playerCard, setPlayerCard] = useState<PlayerCardTarget | null>(null);
   const [homeOpen, setHomeOpen] = useState(false);
@@ -179,7 +180,7 @@ export default function PlayPage() {
   }, [bridge]);
 
   const closeInventory = useCallback(() => { setInventory(false); setPropTab(undefined); }, []);
-  const closeNpc = useCallback(() => setNpc(null), []);
+  const closeNpc = useCallback(() => { setNpc(null); setInitialSale(undefined); }, []);
   const closeGift = useCallback(() => setGiftOpen(false), []);
   const closeQuest = useCallback(() => setQuestOpen(false), []);
   const closeFriends = useCallback(() => { setFriendsOpen(false); setPropTab(undefined); }, []);
@@ -187,7 +188,7 @@ export default function PlayPage() {
   const closeMail = useCallback(() => setMailOpen(false), []);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   const closeModals = useCallback(() => {
-    setInventory(false); setNpc(null); setGiftOpen(false); setQuestOpen(false);
+    setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
     setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null); setDrivingExamOpen(false);
@@ -408,22 +409,7 @@ export default function PlayPage() {
       return;
     }
     if (event.type === "openPlot") { closeModals(); setPlotAt(event.at); setSelectedPlot(event.plotIndex); }
-    if (event.type === "openTree") {
-      // vườn bạn: bấm cây là vặt trộm quả (server kiểm cấp, quả chín, chó canh)
-      const visit = visitingRef.current;
-      if (visit) {
-        if ((profileRef.current?.level ?? 0) < DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel)
-          return setToast(`Vặt trộm mở từ Cấp ${DEFAULT_GAMEPLAY_CONFIG.steal.unlockLevel}`);
-        const code = event.code;
-        const tree = visit.trees?.find((entry) => entry.code === code);
-        if (visit.trees && !tree?.readyAt) return setToast("Cây này chưa có quả.");
-        walkThen(() => void stealFrom(visit.owner.username, { treeCode: code }, tree?.readyAt)
-          .then(setToast, (e) => setToast(e instanceof ApiError ? e.message : "Không vặt được."))
-          .finally(() => void refreshAll().catch(() => undefined)), { clip: "hai_khe", tree: code });
-        return;
-      }
-      closeModals(); setSelectedTree(event.code);
-    }
+    if (event.type === "openTree") { closeModals(); setSelectedTree(event.code); }
     if (event.type === "buyPlot") {
       if (visitingRef.current) return setToast("Đang thăm vườn bạn bè");
       closeModals(); setBuyPlot(event.plotIndex);
@@ -568,7 +554,11 @@ export default function PlayPage() {
           bridge={bridge}
           weather={weather}
           initialQuality={initialSettings.quality}
-          initialLimitFps={initialSettings.limitFps}
+          initialLimitFps={playbackSettings(initialSettings).limitFps}
+          initialEnvEffects={playbackSettings(initialSettings).envEffects}
+          initialFovDeg={initialSettings.fovDeg}
+          initialWalkView={initialSettings.walkView}
+          initialCropLabels={initialSettings.cropLabels}
           place={place === "city" ? (interior ? "interior" : "city") : "farm"}
           interior={interior}
           interiorRoom={interiorRoom}
@@ -767,7 +757,7 @@ export default function PlayPage() {
       {inventory && createPortal(
         <InventoryPanel
           onClose={closeInventory}
-          onSell={() => { setInventory(false); setNpc("tin"); }}
+          onSell={(item, quantity) => { setInventory(false); setInitialSale({ id: item.id, quantity }); setNpc("tin"); }}
           onPlantSeed={(item) => { setInventory(false); setToast(`Bấm vào ô đất trống để gieo ${item.name}`); }}
           onUseFertilizer={(item) => { setInventory(false); setToast(`Bấm vào ô đất đang lớn để bón ${item.name}`); }}
           onChanged={() => void refreshAll().catch(() => undefined)}
@@ -781,6 +771,7 @@ export default function PlayPage() {
           season={weather?.season}
           key={npc}
           npc={npc}
+          initialSale={npc === "tin" ? initialSale : undefined}
           level={profile?.level ?? 1}
           gold={profile?.gold ?? null}
           gems={profile?.gems ?? 0}
@@ -874,6 +865,7 @@ export default function PlayPage() {
           onEventsChanged={onPhoneChanged}
           onGuildChanged={onPhoneChanged}
           crabBadge={phoneBadge}
+          badges={badges}
           bridge={bridge}
           inCity={outdoors}
           level={level ?? 1}
@@ -973,7 +965,7 @@ export default function PlayPage() {
           plot={(visiting?.plots ?? farm?.plots)!.find((p) => p.plotIndex === selectedPlot)!}
           items={farm?.items ?? []}
           offset={farm?.offset ?? 0}
-          visitUsername={visiting?.owner.username}
+          visit={visiting}
           onClose={() => setSelectedPlot(null)}
           onChanged={refreshAll}
           onPatch={(patch) => patchPlot(selectedPlot, patch)}
@@ -984,9 +976,10 @@ export default function PlayPage() {
         />,
         document.body,
       )}
-      {farm && selectedTree && farm.trees.find((t) => t.code === selectedTree) && createPortal(
-        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: selectedTree ?? true })} key={selectedTree} tree={farm.trees.find((t) => t.code === selectedTree)!} offset={farm.offset} onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
-          canDig={selectedTree === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
+      {tree && createPortal(
+        <TreePanel onWalk={(run) => walkThen(run, { clip: "hai_khe", tree: tree.code })} key={`${visiting?.owner.username ?? "home"}-${tree.code}`} tree={tree} offset={serverOffset} visit={visiting} level={profile?.level}
+          onClose={() => setSelectedTree(null)} onChanged={refreshAll} onError={setToast}
+          canDig={!visiting && !!farm && tree.code === "tree_starfruit" && DIG_CONFIG.pages.every((c) => farm.items.some((i) => i.code === c && i.quantity > 0))} />, document.body,
       )}
       {homeOpen && profile && createPortal(
         <HomeSheet level={profile.level} offset={farm?.offset ?? 0} onClose={() => setHomeOpen(false)} onChanged={refreshAll}

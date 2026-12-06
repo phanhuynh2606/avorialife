@@ -1,9 +1,54 @@
-import { expect, it } from "vitest";
-import { foldVi, scaleBar } from "../src/components/city-map-view";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { CITY_MAP_POIS, SPAWN_POINT, findCityNavigationRoute, inParkArea, isCityPoiInteractive, isWalkable } from "@avoria/game-config";
+import { CityMap2D } from "../src/components/CityMap2D";
+import { foldVi, matchesMapFilter, matchesMapSearch, scaleBar } from "../src/components/city-map-view";
+import { useJobPins } from "../src/hooks/use-job-pins";
+import { jobPins } from "../src/lib/city-discovery";
+
+vi.mock("../src/hooks/use-job-pins", () => ({ useJobPins: vi.fn() }));
 
 it("tìm địa điểm gõ không dấu", () => {
   expect(foldVi("Trà Đá Bà Tư")).toContain(foldVi("ba tu"));
   expect(foldVi("Đường Hàng Đào")).toBe("duong hang dao");
+});
+
+it.each(["Vườn hoa Lý Thái Tổ", "vuon hoa ly thai to"])(
+  "tìm được điểm chỉ đường tới Vườn hoa Lý Thái Tổ với %s",
+  (query) => {
+    const matches = CITY_MAP_POIS.filter((poi) => matchesMapSearch(poi, foldVi(query)));
+    expect(matches.map((poi) => poi.name)).toEqual(["Vườn hoa Lý Thái Tổ"]);
+    const [park] = matches;
+    expect(isWalkable(park!.at)).toBe(true);
+    expect(inParkArea(park!.at)).toBe(true);
+    expect(isCityPoiInteractive(park!)).toBe(false);
+    expect(matchesMapFilter(park!.code, "rest")).toBe(true);
+    expect(findCityNavigationRoute(SPAWN_POINT, park!.at, false, park!.code).at(-1)).toEqual(park!.at);
+  },
+);
+
+it.each([
+  { locked: false, remaining: 3, showsJob: true },
+  { locked: true, remaining: 3, showsJob: false },
+  { locked: false, remaining: 0, showsJob: false },
+  { locked: false, remaining: null, showsJob: false },
+])("dấu ! phản ánh trạng thái ca làm trên ghim bản đồ %o", ({ locked, remaining, showsJob }) => {
+  const job = jobPins(99, 0).find((pin) => pin.name === "Phát báo")!;
+  vi.mocked(useJobPins).mockReturnValue([{ ...job, locked, remaining }]);
+  const html = renderToStaticMarkup(createElement(CityMap2D, {
+    center: job.poi.at,
+    pos: { ...job.poi.at, heading: 0 },
+    pois: [job.poi],
+    zoom: 6,
+    target: null,
+    route: [],
+    level: 99,
+    filter: "jobs",
+    marks: { [job.poi.code]: "?" },
+  }));
+  expect(html.includes(">!</text>")).toBe(showsJob);
+  expect(html).toContain(">?</text>");
 });
 
 it("thước tỉ lệ chọn mốc tròn không dài quá khung", () => {

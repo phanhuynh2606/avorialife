@@ -1,4 +1,5 @@
-import type { VehicleKind } from "@avoria/game-config";
+import type { WalkView } from "./bridge";
+import { PLAYER_HEIGHT, type VehicleKind } from "@avoria/game-config";
 import type { RefObject } from "react";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
@@ -8,6 +9,13 @@ import { VEHICLE_RIDER } from "./vehicles";
 // mái nhà/cổng (userData.camBlock) chắn giữa thì camera tự kéo lại gần thay vì chui vào trong mái.
 // recenter: tốc độ tự xoay về sau lưng (1/giây, chậm cho êm); idle: chờ bao lâu sau khi người chơi kéo xoay (giây)
 const CAM_H = 1.6;
+const AVATAR_CAMERA_MARGIN = 0.45;
+
+export function isCameraTooCloseToAvatar(camera: THREE.PerspectiveCamera, feet: THREE.Vector3) {
+  const { x, y, z } = camera.position;
+  const height = THREE.MathUtils.clamp(y - feet.y, 0, PLAYER_HEIGHT);
+  return Math.hypot(x - feet.x, y - feet.y - height, z - feet.z) < AVATAR_CAMERA_MARGIN + camera.near;
+}
 /**
  * Góc nhìn khi lái (phím V): 0 = thứ ba (sau lưng), 1 = thứ nhất (mắt người lái).
  * Thứ nhất: nhìn vào điểm cách mắt `dist` m phía trước nên camera nằm đúng ở mắt (đầu đã ẩn nên đặt mắt ngay chỗ đầu);
@@ -41,6 +49,7 @@ const RIDE_VIEWS = [
 const PORTRAIT = { fovAdd: 16, rideDist: 1.2 };
 
 export const CAM = {
+  closeDistance: 3,
   height: CAM_H,
   distance: 5.5,
   polar: 1.35,
@@ -80,6 +89,8 @@ interface PlayerCameraFrame {
   syncCam: RefObject<boolean>;
   sinceDrag: RefObject<number>;
   forwardFor: RefObject<number>;
+  fovDeg?: number;
+  walkView?: WalkView;
   reset?: boolean;
   dt: number;
 }
@@ -106,6 +117,8 @@ export function updatePlayerCamera({
   syncCam,
   sinceDrag,
   forwardFor,
+  fovDeg,
+  walkView,
   reset = false,
   dt,
 }: PlayerCameraFrame) {
@@ -148,7 +161,11 @@ export function updatePlayerCamera({
     : CAM.height;
   const persp = camera as THREE.PerspectiveCamera;
   const portrait = persp.aspect < 1;
-  const wantFov = (ride ? v3.fov + (v1.fov - v3.fov) * u : 40) + (portrait ? PORTRAIT.fovAdd : 0);
+  // Cài đặt dùng góc ngang chuẩn 16:9; giữ khung hình dọc và góc riêng khi lái xe.
+  const walkFov = fovDeg === undefined ? 40 : THREE.MathUtils.radToDeg(
+    2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) / (16 / 9)),
+  );
+  const wantFov = (ride ? v3.fov + (v1.fov - v3.fov) * u : walkFov) + (portrait ? PORTRAIT.fovAdd : 0);
   const wantNear = ride && u > 0.12 ? 0.05 : 0.35;
   if (
     Math.abs(persp.fov - wantFov) > 0.05 ||
@@ -226,7 +243,7 @@ export function updatePlayerCamera({
     }
   } else if (reset) {
     controls.rotateTo(yaw + Math.PI, CAM.polar, false);
-    controls.dollyTo(CAM.distance, false);
+    controls.dollyTo(walkView === "close" ? CAM.closeDistance : CAM.distance, false);
   } else if (recenter) {
     const behind = yaw + Math.PI;
     const az = controls.azimuthAngle;

@@ -1,6 +1,8 @@
 import {
   AnimationClip,
+  type AnimationMixer,
   Bone,
+  LoopOnce,
   Object3D,
   Quaternion,
   QuaternionKeyframeTrack,
@@ -27,11 +29,23 @@ const SIDES = [
 const GROUND_UP = new Vector3(0, 1, 0);
 const SIDE_AXIS = new Vector3(1, 0, 0);
 
-export const NPC_ONE_SHOT_ACTIONS = [
+const NPC_ONE_SHOT_ACTIONS = [
   NPC_ACTION.GREET,
   NPC_ACTION.NOD,
   NPC_ACTION.LOOK_AROUND,
 ] as const;
+
+export function bindNpcActions(mixer: AnimationMixer, clips: readonly AnimationClip[], walk: AnimationClip | undefined) {
+  const actions = new Map(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
+  if (walk) actions.set(NPC_ACTION.WALK, mixer.clipAction(walk));
+  for (const name of NPC_ONE_SHOT_ACTIONS) {
+    const gesture = actions.get(name);
+    if (!gesture) continue;
+    gesture.setLoop(LoopOnce, 1);
+    gesture.clampWhenFinished = true;
+  }
+  return actions;
+}
 
 export function findNpcWalkClip(clips: readonly AnimationClip[]) {
   return (

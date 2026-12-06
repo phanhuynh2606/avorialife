@@ -1,17 +1,68 @@
 import { expect, it } from "vitest";
-import { childSchema, fieldKind, objectKeys, schemaOf } from "../src/lib/config-schema";
+import {
+  childSchema,
+  fieldKind,
+  objectKeys,
+  schemaOf,
+} from "../src/lib/config-schema";
 
 it("bảng nhiệm vụ lấy cột từ schema: có rewardXp/rewardXu dù dữ liệu chưa có", () => {
   const row = childSchema(childSchema(schemaOf("quest"), "tutorial"), "0");
-  expect(objectKeys(row)).toEqual(expect.arrayContaining(["code", "rewardXp", "rewardXu"]));
+  expect(objectKeys(row)).toEqual(
+    expect.arrayContaining(["code", "rewardXp", "rewardXu"]),
+  );
   expect(fieldKind(childSchema(row, "rewardXp"))).toBe("number");
-  expect(fieldKind(childSchema(schemaOf("quest"), "dailyQuestBaseXu"))).toBe("number");
+  expect(fieldKind(childSchema(schemaOf("quest"), "dailyQuestBaseXu"))).toBe(
+    "number",
+  );
 });
 
-it("khối trang Sửa cấu hình chỉ chứa key có thật trong schema", async () => {
-  const { FIELD_SECTIONS } = await import("../src/constants/config-meta");
-  for (const [domain, sections] of Object.entries(FIELD_SECTIONS)) {
-    const keys = objectKeys(schemaOf(domain));
-    for (const s of sections!) expect(keys).toEqual(expect.arrayContaining(s.keys));
+it("mỗi domain có nhóm cho tất cả các trường gốc trong Zod", async () => {
+  const { CONFIG_DOMAINS } = await import("@avoria/game-config");
+  const { FIELD_LABELS, FIELD_SECTIONS } =
+    await import("../src/constants/config-meta");
+  expect(Object.keys(FIELD_SECTIONS).sort()).toEqual(
+    [...CONFIG_DOMAINS].sort(),
+  );
+
+  for (const domain of CONFIG_DOMAINS) {
+    const schema = schemaOf(domain);
+    const keys = objectKeys(schema);
+    const sections = FIELD_SECTIONS[domain];
+    for (const { label, desc } of sections) {
+      expect(label).not.toBe("");
+      expect(desc).not.toBe("");
+    }
+
+    if (keys.length > 0) {
+      const covered = sections.flatMap(({ keys }) => keys ?? []);
+      expect(covered.sort(), domain).toEqual(keys.sort());
+      for (const key of covered)
+        expect(FIELD_LABELS[key], `${domain}.${key}`).toBeTruthy();
+    } else {
+      expect(sections.map((section) => section.keys)).toEqual([null]);
+      expect(objectKeys(childSchema(schema, "_entry")).length).toBeGreaterThan(
+        0,
+      );
+    }
   }
+});
+
+it("nhóm Chăn nuôi bao phủ trường con giống, sản phẩm, chuồng và thức ăn", async () => {
+  const { LIVESTOCK_ENTRY_SECTIONS } =
+    await import("../src/constants/config-field-sections");
+  const schema = childSchema(schemaOf("livestock"), "CHICKEN");
+  expect(
+    LIVESTOCK_ENTRY_SECTIONS.flatMap<string>(({ keys }) => keys).sort(),
+  ).toEqual(
+    objectKeys(schema)
+      .filter((key) => !["type", "barn", "kind"].includes(key))
+      .sort(),
+  );
+  expect(fieldKind(childSchema(schema, "lifespanCycles"))).toBe("number");
+  expect(
+    fieldKind(
+      childSchema(childSchema(childSchema(schema, "tiers"), "0"), "capacity"),
+    ),
+  ).toBe("number");
 });

@@ -44,14 +44,25 @@ export interface BarnStateView {
 
 export const FPS_LIMITS = [0, 30, 60, 90, 120, 144, 165, 240] as const;
 export type FpsLimit = (typeof FPS_LIMITS)[number];
+export type QualityPreference = "auto" | Quality;
+export type WalkView = "standard" | "close";
+export const CAMERA_FOV = { min: 70, max: 95, default: 75 } as const;
+
+export function clampCameraFov(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(CAMERA_FOV.max, Math.max(CAMERA_FOV.min, value))
+    : CAMERA_FOV.default;
+}
 
 export type GameCommand =
-  | { type: "setQuality"; quality: Quality }
+  | { type: "setQuality"; quality: QualityPreference }
   | { type: "setFpsLimit"; limit: FpsLimit }
+  | { type: "setEnvironmentEffects"; enabled: boolean }
+  | { type: "setCropLabels"; show: boolean }
   // Cung Giải Trí: bàn đang mở ở sảnh (HUD tải lại 5 giây/lần khi đứng trong phòng) để biển trên bàn 3D hiện số người/mức cược
   | { type: "hallTables"; tables: TableSummary[] }
   // Cài đặt camera: tốc độ xoay (1 = mặc định), đảo trục dọc khi kéo chuột
-  | { type: "setCamera"; speed: number; invertY: boolean }
+  | { type: "setCamera"; speed: number; invertY: boolean; fovDeg?: number; walkView?: WalkView }
   | { type: "resetCamera" }
   | { type: "setPetNames"; show: boolean }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
@@ -158,6 +169,7 @@ export type FarmProp = "home" | "chest" | "kitchen" | "farmLog" | "pets";
 export type GameEvent =
   // Thông báo ngắn cho người chơi (vd. tự hạ đồ họa sau khi game bị tắt đột ngột)
   | { type: "notice"; message: string }
+  | { type: "walkViewChanged"; walkView: WalkView }
   | { type: "horn" }
   | { type: "ready"; backend: "WebGPU" | "WebGL2"; gpu: string }
   // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen

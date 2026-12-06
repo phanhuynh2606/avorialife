@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminStore } from "../../lib/admin-store";
+import type { CareDomainConfig } from "../../lib/admin-mock-data";
 import { StructuredConfig } from "./StructuredConfig";
 import {
   Card,
@@ -26,6 +27,7 @@ export function OtherConfigEditors() {
     inventoryConfig,
     energyConfig,
     careConfig,
+    publishedConfig,
     homeConfig,
     updateInventoryConfig,
     updateEnergyConfig,
@@ -38,7 +40,9 @@ export function OtherConfigEditors() {
       {activeDomain === "inventory" && (
         <Card>
           <CardHeader className="border-b border-border py-4">
-            <CardTitle>Thông số Túi đồ &amp; Mở rộng (INVENTORY_CONFIG)</CardTitle>
+            <CardTitle>
+              Thông số Túi đồ &amp; Mở rộng (INVENTORY_CONFIG)
+            </CardTitle>
           </CardHeader>
           <CardContent className="p-5 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -103,7 +107,10 @@ export function OtherConfigEditors() {
                               const next = inventoryConfig.bagUpgrades.map(
                                 (item, idx) =>
                                   idx === i
-                                    ? { ...item, slots: numInt(e.target.value, 1) }
+                                    ? {
+                                        ...item,
+                                        slots: numInt(e.target.value, 1),
+                                      }
                                     : item,
                               );
                               updateInventoryConfig({ bagUpgrades: next });
@@ -140,7 +147,10 @@ export function OtherConfigEditors() {
                               const next = inventoryConfig.bagUpgrades.map(
                                 (item, idx) =>
                                   idx === i
-                                    ? { ...item, costXu: numInt(e.target.value) }
+                                    ? {
+                                        ...item,
+                                        costXu: numInt(e.target.value),
+                                      }
                                     : item,
                               );
                               updateInventoryConfig({ bagUpgrades: next });
@@ -161,7 +171,9 @@ export function OtherConfigEditors() {
       {activeDomain === "energy" && (
         <Card>
           <CardHeader className="border-b border-border py-4">
-            <CardTitle>Quy tắc Thể lực &amp; Hồi phục (ENERGY_CONFIG)</CardTitle>
+            <CardTitle>
+              Quy tắc Thể lực &amp; Hồi phục (ENERGY_CONFIG)
+            </CardTitle>
           </CardHeader>
           <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
@@ -264,262 +276,13 @@ export function OtherConfigEditors() {
         )}
 
       {activeDomain === "care" && (
-        <Card>
-          <CardHeader className="border-b border-border py-4">
-            <CardTitle>
-              Chăm sóc ô đất &amp; 3 Loại phân bón (CARE_CONFIG)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-5 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Tỷ lệ sâu bệnh (0.0 – 1.0)
-                </Label>
-                <Input
-                  type="number"
-                  step={0.05}
-                  min={0}
-                  max={1}
-                  value={careConfig.pestChance}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      pestChance: parseFloat(e.target.value) || 0,
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Tỷ lệ cỏ dại (0.0 – 1.0)
-                </Label>
-                <Input
-                  type="number"
-                  step={0.05}
-                  min={0}
-                  max={1}
-                  value={careConfig.weedChance}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      weedChance: parseFloat(e.target.value) || 0,
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Héo sau (giây, 86400 = 24h)
-                </Label>
-                <Input
-                  type="number"
-                  value={careConfig.witherAfterSeconds}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      witherAfterSeconds: parseInt(e.target.value, 10) || 0,
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Hệ số chậm khi khô (≥ 1)
-                </Label>
-                <Input
-                  type="number"
-                  step={0.1}
-                  min={1}
-                  value={careConfig.dryMultiplier}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      dryMultiplier: Math.max(1, parseFloat(e.target.value) || 1),
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Trừ sản lượng / vấn đề
-                </Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={careConfig.penaltyPerIssue}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      penaltyPerIssue: numInt(e.target.value),
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Thời gian tối thiểu bị sâu/cỏ (giây)
-                </Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={careConfig.minGrowSecondsForPests}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      minGrowSecondsForPests: numInt(e.target.value),
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Mức tăng giá khai hoang mỗi ô (Xu)
-                </Label>
-                <Input
-                  type="number"
-                  value={careConfig.plotExpand.xuPerIndex}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      plotExpand: {
-                        xuPerIndex: parseInt(e.target.value, 10) || 0,
-                        energy: careConfig.plotExpand.energy,
-                      },
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-              <div className="rounded-xl border border-border/80 bg-muted/35 p-3.5 space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Thể lực khai hoang mỗi ô
-                </Label>
-                <Input
-                  type="number"
-                  value={careConfig.plotExpand.energy}
-                  onChange={(e) =>
-                    updateCareConfig({
-                      plotExpand: {
-                        xuPerIndex: careConfig.plotExpand.xuPerIndex,
-                        energy: parseInt(e.target.value, 10) || 0,
-                      },
-                    })
-                  }
-                  className="font-mono font-bold tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <h4 className="text-sm font-semibold text-foreground">
-                Danh mục phân bón
-              </h4>
-              <div className="rounded-xl border border-border overflow-hidden">
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Phân bón</TableHead>
-                      <TableHead>Mã Code</TableHead>
-                      <TableHead>Cấp mở</TableHead>
-                      <TableHead>Giá mua (Xu)</TableHead>
-                      <TableHead className="text-right">
-                        Giảm thời gian (0 – 1)
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {Object.entries(careConfig.fertilizers).map(([key, f]) => (
-                      <TableRow key={key}>
-                        <TableCell>
-                          <Input
-                            value={f.name}
-                            onChange={(e) =>
-                              updateCareConfig({
-                                fertilizers: {
-                                  ...careConfig.fertilizers,
-                                  [key]: { ...f, name: e.target.value },
-                                },
-                              })
-                            }
-                            className="h-8 min-w-[140px]"
-                          />
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {f.code}
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min={1}
-                            value={f.unlockLevel}
-                            onChange={(e) =>
-                              updateCareConfig({
-                                fertilizers: {
-                                  ...careConfig.fertilizers,
-                                  [key]: {
-                                    ...f,
-                                    unlockLevel: numInt(e.target.value, 1),
-                                  },
-                                },
-                              })
-                            }
-                            className="h-8 w-20 font-mono tabular-nums"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min={0}
-                            value={f.priceXu}
-                            onChange={(e) =>
-                              updateCareConfig({
-                                fertilizers: {
-                                  ...careConfig.fertilizers,
-                                  [key]: {
-                                    ...f,
-                                    priceXu: numInt(e.target.value),
-                                  },
-                                },
-                              })
-                            }
-                            className="h-8 w-24 font-mono tabular-nums"
-                          />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Input
-                            type="number"
-                            step={0.05}
-                            min={0.01}
-                            max={0.99}
-                            value={f.reduction}
-                            onChange={(e) =>
-                              updateCareConfig({
-                                fertilizers: {
-                                  ...careConfig.fertilizers,
-                                  [key]: {
-                                    ...f,
-                                    reduction: Math.min(
-                                      0.99,
-                                      Math.max(
-                                        0.01,
-                                        parseFloat(e.target.value) || 0.01,
-                                      ),
-                                    ),
-                                  },
-                                },
-                              })
-                            }
-                            className="ml-auto h-8 w-24 font-mono font-bold text-primary tabular-nums text-right"
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <StructuredConfig
+          domain="care"
+          data={careConfig}
+          base={publishedConfig.care}
+          editable
+          onChange={(next) => updateCareConfig(next as CareDomainConfig)}
+        />
       )}
 
       {activeDomain === "home" && (

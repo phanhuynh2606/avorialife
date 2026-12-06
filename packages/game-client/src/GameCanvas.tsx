@@ -44,7 +44,7 @@ import {
 } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import CameraControlsImpl from "camera-controls";
-import type { FpsLimit, GameBridge } from "./bridge";
+import { type FpsLimit, type GameBridge, type QualityPreference, type WalkView } from "./bridge";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { preloadPresetAvatar } from "./avatar/PresetAvatar";
 import { initKtx2Loader } from "./gltf-ktx2";
@@ -80,7 +80,7 @@ function markSessionOpen(open: boolean) {
   }
 }
 
-function savedQuality(preferred: Quality): Quality {
+function savedQuality(preferred: QualityPreference): Quality {
   if (crashedLastTime && preferred !== "Thấp") {
     try {
       localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferred}:Thấp`);
@@ -92,11 +92,12 @@ function savedQuality(preferred: Quality): Quality {
   try {
     const saved = localStorage.getItem(QUALITY_FALLBACK_KEY);
     if (saved === `${preferred}:Thấp`) return "Thấp";
+    if (preferred === "auto" && saved === "auto:Trung") return "Trung";
     if (preferred === "Cao" && saved === "Cao:Trung") return "Trung";
   } catch {
     // Cảnh vẫn chạy nếu trình duyệt chặn lưu cài đặt.
   }
-  return preferred;
+  return preferred === "auto" ? "Trung" : preferred;
 }
 
 extend(THREE as never);
@@ -325,6 +326,10 @@ export const GameCanvas = memo(function GameCanvas({
   forceWebGL = false,
   initialQuality = "Trung",
   initialLimitFps = 0,
+  initialEnvEffects = true,
+  initialFovDeg,
+  initialWalkView,
+  initialCropLabels = true,
   character,
   houseLevel = 1,
   houseBuildAt = null,
@@ -350,7 +355,11 @@ export const GameCanvas = memo(function GameCanvas({
 }: {
   bridge: GameBridge;
   /** Mức đồ họa lưu sẵn từ localStorage để khởi tạo đúng ngay lần đầu, không phải compile lại 2 lần. */
-  initialQuality?: Quality;
+  initialQuality?: QualityPreference;
+  initialEnvEffects?: boolean;
+  initialFovDeg?: number;
+  initialWalkView?: WalkView;
+  initialCropLabels?: boolean;
   initialLimitFps?: FpsLimit;
   /** Dừng vòng render (vd đang mở bàn minigame 3D) để không chạy song song 2 cảnh 3D trên máy yếu. */
   paused?: boolean;
@@ -395,6 +404,8 @@ export const GameCanvas = memo(function GameCanvas({
   );
   const [nextQuality, setQuality] = useState(() => savedQuality(initialQuality));
   const [limitFps, setLimitFps] = useState(initialLimitFps);
+  const [envEffects, setEnvEffects] = useState(initialEnvEffects);
+  const [cropLabels, setCropLabels] = useState(initialCropLabels);
   const nextScene = useMemo(
     () => ({ place: nextPlace, interior: nextInterior, room: nextInteriorRoom, quality: nextQuality }),
     [nextPlace, nextInterior, nextInteriorRoom, nextQuality],
@@ -461,18 +472,19 @@ export const GameCanvas = memo(function GameCanvas({
   useEffect(() => {
     if (place === "city") setWasCity(true);
   }, [place]);
-  const [cam, setCam] = useState({ speed: 1, invertY: false });
+  const [cam, setCam] = useState({ speed: 1, invertY: false, fovDeg: initialFovDeg, walkView: initialWalkView });
   const [hour, setHour] = useState(vnHour);
   const onDowngrade = useCallback(() => {
     const lighter = LIGHTER_QUALITY[quality];
-    if (!lighter || quality !== nextQuality) return;
+    if (preferredQuality.current !== "auto" || !lighter || quality !== nextQuality) return;
     try {
       localStorage.setItem(QUALITY_FALLBACK_KEY, `${preferredQuality.current}:${lighter}`);
     } catch {
       // Vẫn hạ preset cho phiên đang chơi.
     }
     setQuality(lighter);
-  }, [quality, nextQuality]);
+    bridge.emit({ type: "notice", message: `Đã tự giảm đồ họa xuống mức ${lighter} để game chạy mượt hơn.` });
+  }, [bridge, quality, nextQuality]);
   useEffect(() => bridge.onCommand((cmd) => {
     if (cmd.type === "setQuality" && cmd.quality !== preferredQuality.current) {
       preferredQuality.current = cmd.quality;
@@ -481,10 +493,12 @@ export const GameCanvas = memo(function GameCanvas({
       } catch {
         // Vẫn áp dụng lựa chọn của người chơi cho phiên hiện tại.
       }
-      setQuality(cmd.quality);
+      setQuality(cmd.quality === "auto" ? "Trung" : cmd.quality);
     }
     if (cmd.type === "setFpsLimit") setLimitFps(cmd.limit);
-    if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY });
+    if (cmd.type === "setCamera") setCam({ speed: cmd.speed, invertY: cmd.invertY, fovDeg: cmd.fovDeg, walkView: cmd.walkView });
+    if (cmd.type === "setEnvironmentEffects") setEnvEffects(cmd.enabled);
+    if (cmd.type === "setCropLabels") setCropLabels(cmd.show);
     if (cmd.type === "setPetNames") setPetNamesShown(cmd.show);
   }), [bridge]);
   useEffect(() => {
@@ -560,7 +574,7 @@ export const GameCanvas = memo(function GameCanvas({
           <color attach="background" args={[L.fog]} />
           <fog attach="fog" args={[L.fog, place === "city" ? (topDown ? 110 : Q.cityFog[0]) : 65, place === "city" ? (topDown ? 380 : Q.cityFog[1]) : 280]} />
           <Sky sun={L.sun} night={L.night} weather={outdoorWeather?.weather.code} />
-          {outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
+          {envEffects && outdoorWeather?.weather.code === WEATHER.RAINY && <WeatherRain quality={quality} />}
           <hemisphereLight args={[L.hemiSky, "#6f7f52", L.hemi]} />
           <Sun follow={place === "city"} sun={L.sun} color={L.color} intensity={L.intensity} shadow={Q.shadow} shadowRefresh={Q.shadowRefresh} />
         </>
@@ -579,6 +593,8 @@ export const GameCanvas = memo(function GameCanvas({
             <Showroom bridge={bridge} code={interior} />
           )}
           <MPlayer
+            fovDeg={cam.fovDeg}
+            walkView={cam.walkView}
             key={interior}
             mode="interior"
             interior={interior}
@@ -609,6 +625,8 @@ export const GameCanvas = memo(function GameCanvas({
           />
           <JobMarkers />
           <MPlayer
+            fovDeg={cam.fovDeg}
+            walkView={cam.walkView}
             key="city"
             mode="city"
             walkingPet={walkingPet}
@@ -628,10 +646,10 @@ export const GameCanvas = memo(function GameCanvas({
         </>
       ) : (
         <FarmHoverLabels>
-          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} />
+          <FarmLayer bridge={bridge} houseLevel={houseLevel} quality={quality} night={night} castShadow={Q.shadow > 0} visiting={visiting} cropLabels={cropLabels} />
           <MSurroundings night={night} />
           <MLamps night={night} spotLights={Q.farmSpotLights} portLights={Q.farmPortLights} />
-          <MPond bridge={bridge} reflect={quality === "Cao"} night={night} />
+          <MPond bridge={bridge} reflect={envEffects && quality === "Cao"} night={night} />
           <FarmClick bridge={bridge} prop="home" label="Nhà & Vườn">
             <MHouse position={FARM.house} level={houseLevel} />
           </FarmClick>
@@ -672,6 +690,8 @@ export const GameCanvas = memo(function GameCanvas({
           <Highlight bridge={bridge} />
           <GatePortal bridge={bridge} at={FARM_PORTAL} to="city" />
           <MPlayer
+            fovDeg={cam.fovDeg}
+            walkView={cam.walkView}
             key="farm"
             kennel={!!guardDog}
             hasCar={hasCar}
@@ -684,7 +704,7 @@ export const GameCanvas = memo(function GameCanvas({
           />
         </FarmHoverLabels>
       )}
-      {dirty && <Flies />}
+      {envEffects && dirty && <Flies />}
       {/* makeDefault: PlayerController lấy controls để bám theo nhân vật */}
       <CameraControls
         makeDefault
@@ -696,7 +716,7 @@ export const GameCanvas = memo(function GameCanvas({
         maxPolarAngle={Math.PI / 2.15}
       />
       <TopDownCamera active={topDown} bridge={bridge} spawn={place === "city" ? citySpawn : undefined} />
-      {hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />}
+      {envEffects && (hangHanh && Q.grade ? <HangHanhPost hour={hour} bloomOn={quality === "Cao"} /> : (Q.ao || Q.grade) && <Post aoOn={Q.ao} grade={Q.grade} />)}
       </ContactShadows>
       <Report bridge={bridge} paused={paused || switchingArea} limitFps={limitFps} warmupKey={rendered.key} assetsReady={assetsReady} onWarmed={onWarmed} warmed={warmedKey === rendered.key} quality={quality} onDowngrade={onDowngrade} />
     </Canvas>

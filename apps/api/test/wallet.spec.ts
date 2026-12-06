@@ -7,6 +7,7 @@ import {
   ROUTE_ARGS_METADATA,
 } from "@nestjs/common/constants";
 import {
+  WALLET_LEDGER_DIRECTION,
   WalletLedgerPageSchema,
   WalletLedgerQuerySchema,
   WalletRoutes,
@@ -139,6 +140,47 @@ describe("GET /v1/wallet/ledger", () => {
     );
   });
 
+  it.each([
+    [WALLET_LEDGER_DIRECTION.IN, "CREDIT"],
+    [WALLET_LEDGER_DIRECTION.OUT, "DEBIT"],
+  ] as const)("lọc bút toán %s trước khi phân trang, giữ đủ loại tiền", async (direction, entryDirection) => {
+    const { service, findFirst, findMany } = fixture();
+    const row = {
+      id: ID,
+      createdAt: CREATED_AT,
+      reason: "ADMIN_ADJUST",
+      entries: [
+        { currency: "GOLD", amount: 5n, direction: "DEBIT" },
+        { currency: "GEMS", amount: 2n, direction: "CREDIT" },
+      ],
+    };
+    const older = { ...row, id: OLDER_ID };
+    findMany.mockResolvedValueOnce([row, older]).mockResolvedValueOnce([older]);
+    findFirst.mockResolvedValueOnce({ id: ID, createdAt: CREATED_AT });
+
+    const first = await service.ledger("signed-player", { direction, limit: 1 });
+    expect(first.items[0]?.changes).toEqual({ gold: "-5", gems: "2", tickets: "0" });
+    expect(first.nextCursor).toBe(ID);
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { playerId: "signed-player", entries: { some: { direction: entryDirection } } },
+      take: 2,
+    });
+    const next = await service.ledger("signed-player", { direction, limit: 1, cursor: ID });
+    expect(next.items.map((item) => item.id)).toEqual([OLDER_ID]);
+    expect(next.nextCursor).toBeNull();
+    expect(findMany.mock.calls[1]?.[0]).toMatchObject({
+      where: {
+        playerId: "signed-player",
+        entries: { some: { direction: entryDirection } },
+        OR: [
+          { createdAt: { lt: CREATED_AT } },
+          { createdAt: CREATED_AT, id: { lt: ID } },
+        ],
+      },
+      take: 2,
+    });
+  });
+
   it("kiểm tra contract query và từ chối metadata ngoài contract trả về", () => {
     expect(WalletLedgerQuerySchema.parse({ cursor: ID, limit: "20" })).toEqual({
       cursor: ID,
@@ -150,6 +192,7 @@ describe("GET /v1/wallet/ledger", () => {
       { limit: "1.5" },
       { limit: "9007199254740992" },
       { playerId: "other" },
+      { direction: "CREDIT" },
     ]) {
       expect(WalletLedgerQuerySchema.safeParse(input).success).toBe(false);
     }

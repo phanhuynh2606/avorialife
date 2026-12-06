@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import type { WalletLedgerPage, WalletLedgerQuery } from "@avoria/contracts";
+import { WALLET_LEDGER_DIRECTION, type WalletLedgerPage, type WalletLedgerQuery } from "@avoria/contracts";
 import {
   Currency,
   LedgerDirection,
@@ -81,9 +81,13 @@ export class WalletService {
     if (query.cursor && !cursor)
       throw new BadRequestException("Trang giao dịch không còn hợp lệ.");
 
+    const direction = query.direction === WALLET_LEDGER_DIRECTION.IN
+      ? LedgerDirection.CREDIT
+      : query.direction === WALLET_LEDGER_DIRECTION.OUT ? LedgerDirection.DEBIT : undefined;
     const rows = await this.prisma.ledgerTransaction.findMany({
       where: {
         playerId,
+        ...(direction && { entries: { some: { direction } } }),
         ...(cursor && {
           createdAt: { lte: cursor.createdAt },
           OR: [

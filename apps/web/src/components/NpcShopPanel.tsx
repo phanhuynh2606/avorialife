@@ -13,7 +13,8 @@ import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
-import { DetailBar, GamePanel, ItemCard } from "./ui";
+import { AlertDialog, DetailBar, GamePanel, ItemCard, PanelLoading } from "./ui";
+import { usePurchaseConfirmation } from "../hooks/use-purchase-confirmation";
 
 export interface ShopOffer {
   id: string;
@@ -64,6 +65,7 @@ interface NpcShopPanelProps {
   onBalancePatch?: (deltaGold: number, deltaGems?: number) => void;
   onToast?: (text: string) => void;
   mockData?: NpcShopMockData;
+  initialSale?: { id: string; quantity: number };
 }
 
 type Category = "seed" | "fert" | "feed";
@@ -87,6 +89,7 @@ export function NpcShopPanel({
   onBalancePatch,
   onToast,
   mockData,
+  initialSale,
   season,
 }: NpcShopPanelProps) {
   const [cat, setCat] = useState<Category>("seed");
@@ -98,6 +101,8 @@ export function NpcShopPanel({
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(!mockData);
   const [busy, setBusy] = useState(false);
+  const purchase = usePurchaseConfirmation();
+  const pendingSale = useRef(initialSale);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
 
@@ -117,7 +122,19 @@ export function NpcShopPanel({
       }
     } else {
       const data = await api<{ bag: { items: CropItem[] } }>("v1/inventory");
-      setCrops(data.bag.items.filter((item) => item.type === "CROP"));
+      const saleItems = data.bag.items.filter((item) => item.type === "CROP");
+      setCrops(saleItems);
+      const request = pendingSale.current;
+      if (request) {
+        pendingSale.current = undefined;
+        const item = saleItems.find((crop) => crop.id === request.id && crop.quantity > 0 && crop.isTradeable);
+        if (item) {
+          setSelection({ kind: "crop", item });
+          setQty(Math.min(request.quantity, item.quantity));
+        } else {
+          setError("Nông sản đã chọn không còn trong túi hoặc không bán được.");
+        }
+      }
     }
   }, [npc, mockData, season]);
 
@@ -158,7 +175,7 @@ export function NpcShopPanel({
     setError(null);
   }
 
-  async function transact() {
+  async function transact(confirmed = false) {
     if (!selection || busyRef.current) return;
     const maximum =
       selection.kind === "crop"
@@ -179,6 +196,10 @@ export function NpcShopPanel({
         : selection.kind === "feed"
           ? selection.item.bagPriceXu
           : selection.item.price;
+    if (!isSell && !confirmed) {
+      purchase.request(`${qty} × ${selection.item.name}`, unitNum * qty, isGems, () => void transact(true));
+      return;
+    }
     const deltaGold = isGems ? 0 : isSell ? unitNum * qty : -(unitNum * qty);
     const deltaGems = isGems ? -(unitNum * qty) : 0;
 
@@ -253,6 +274,7 @@ export function NpcShopPanel({
 
   const footer = selection ? (
     <DetailBar
+      key={selection.kind === "feed" ? feedCode(selection.item) : selection.item.id}
       icon={
         <ItemIcon
           code={
@@ -295,7 +317,9 @@ export function NpcShopPanel({
   );
 
   return (
+    <>
     <GamePanel
+      suspended={!!purchase.dialog}
       title={title}
       icon={npcCode ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -351,7 +375,7 @@ export function NpcShopPanel({
           )}
 
           {loading ? (
-            <div className="gpn-empty">Đang bày hàng lên sạp…</div>
+            <PanelLoading label="Đang bày hàng lên sạp…" />
           ) : npc === "tin" ? (
             crops.length === 0 ? (
               <div className="gpn-empty">Trong túi chưa có nông sản nào để bán.</div>
@@ -427,5 +451,7 @@ export function NpcShopPanel({
         </div>
       </div>
     </GamePanel>
+    {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+    </>
   );
 }

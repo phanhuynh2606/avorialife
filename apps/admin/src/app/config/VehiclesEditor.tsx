@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import { FIELD_SECTIONS } from "../../constants/config-meta";
 import { useAdminStore } from "../../lib/admin-store";
 import {
   Card,
@@ -63,148 +63,179 @@ export function VehiclesEditor() {
       },
     }));
   const int = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
-  const head = [
-    "Mã",
-    "Tên",
-    "Hạng",
-    "Năng lượng",
-    "Giá Xu",
-    "Giá Kim cương",
-    "Cấp mở",
-    "Tốc độ (km/h)",
-    "Quãng đường (km)",
-    "Sạc đầy (giây)",
-  ];
-
   return (
     <Card className="overflow-hidden">
       <CardHeader className="border-b border-border pb-4">
-        <CardTitle>Mẫu xe</CardTitle>
+        <CardTitle>{FIELD_SECTIONS.vehicles[0]?.label}</CardTitle>
         <CardDescription>
           Giá Xu 0 = tặng miễn phí. Để trống Kim cương = không bán bằng Kim
-          cương. 10.000đ = 10 Kim cương.
+          cương. Tốc độ và quãng đường hiển thị theo km/h và km.
         </CardDescription>
       </CardHeader>
 
-      <Table className="text-[13px]">
+      <Table className="table-fixed text-[13px] [overflow-wrap:anywhere]">
         <TableHeader>
           <TableRow>
-            {head.map((h) => (
-              <TableHead key={h} className="whitespace-nowrap">
-                {h}
-              </TableHead>
-            ))}
+            <TableHead scope="col" className="px-2">
+              Mẫu xe
+            </TableHead>
+            <TableHead scope="col" className="px-2">
+              Giá (Xu)
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {Object.entries(cfg).map(([code, v]) => (
             <TableRow key={code}>
-              <TableCell className="font-mono text-xs">{code}</TableCell>
-              <TableCell className="min-w-[140px]">
-                <Input
-                  value={v.name}
-                  onChange={(e) => set(code, { name: e.target.value })}
-                />
-              </TableCell>
-              <TableCell>
-                <select
-                  value={v.tier}
-                  onChange={(e) =>
-                    set(code, { tier: e.target.value as Vehicle["tier"] })
-                  }
-                  className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
-                >
-                  {Object.entries(TIER).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </TableCell>
-              <TableCell>{ENERGY[v.energy]}</TableCell>
-              <TableCell className="min-w-[110px]">
-                <Input
-                  type="number"
-                  min={0}
-                  value={v.priceXu}
-                  onChange={(e) => set(code, { priceXu: int(e.target.value) })}
-                  className="font-mono tabular-nums"
-                />
-              </TableCell>
-              <TableCell className="min-w-[100px]">
-                <Input
-                  type="number"
-                  min={0}
-                  value={v.priceGems ?? ""}
-                  placeholder="Không bán"
-                  onChange={(e) =>
-                    set(code, {
-                      priceGems:
-                        e.target.value === "" ? null : int(e.target.value),
-                    })
-                  }
-                  className="font-mono tabular-nums"
-                />
-              </TableCell>
-              <TableCell className="min-w-[80px]">
-                <Input
-                  type="number"
-                  min={1}
-                  value={v.unlockLevel}
-                  onChange={(e) =>
-                    set(code, {
-                      unlockLevel: Math.max(1, int(e.target.value)),
-                    })
-                  }
-                  className="font-mono tabular-nums"
-                />
-              </TableCell>
-              <TableCell className="min-w-[90px]">
-                <Input
-                  type="number"
-                  min={1}
-                  value={Math.round(v.speed * 3.6 * 10) / 10}
-                  onChange={(e) =>
-                    set(code, {
-                      speed: Math.max(0.1, (Number(e.target.value) || 0) / 3.6),
-                    })
-                  }
-                  className="font-mono tabular-nums"
-                />
-              </TableCell>
-              <TableCell className="min-w-[90px]">
-                {v.energy === "none" ? (
-                  "—"
-                ) : (
-                  <Input
-                    type="number"
-                    min={0}
-                    value={v.rangeM / 1000}
-                    onChange={(e) =>
-                      set(code, {
-                        rangeM: int(String(Number(e.target.value) * 1000)),
-                      })
-                    }
-                    className="font-mono tabular-nums"
-                  />
-                )}
-              </TableCell>
-              <TableCell className="min-w-[90px]">
-                {v.energy === "electric" ? (
-                  <Input
-                    type="number"
-                    min={1}
-                    value={v.chargeSeconds ?? 0}
-                    onChange={(e) =>
-                      set(code, {
-                        chargeSeconds: Math.max(1, int(e.target.value)),
-                      })
-                    }
-                    className="font-mono tabular-nums"
-                  />
-                ) : (
-                  "—"
-                )}
+              <TableCell colSpan={2} className="px-2">
+                <div className="grid grid-cols-2 items-start gap-2">
+                  <label className="min-w-0 space-y-1">
+                    <span className="block font-mono text-xs">{code}</span>
+                    <Input
+                      value={v.name}
+                      onChange={(e) => set(code, { name: e.target.value })}
+                    />
+                  </label>
+                  <div className="min-w-0 space-y-1">
+                    <span className="block text-xs">Giá (Xu)</span>
+                    <Input
+                      aria-label="Giá (Xu)"
+                      type="number"
+                      min={0}
+                      value={v.priceXu}
+                      onChange={(e) =>
+                        set(code, { priceXu: int(e.target.value) })
+                      }
+                      className="font-mono tabular-nums"
+                    />
+                  </div>
+                </div>
+                <details className="mt-2 text-xs">
+                  <summary className="cursor-pointer font-medium text-primary">
+                    Chi tiết xe
+                  </summary>
+                  <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 rounded-lg bg-muted/30 p-3">
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">Hạng</span>
+                      <select
+                        value={v.tier}
+                        onChange={(e) =>
+                          set(code, { tier: e.target.value as Vehicle["tier"] })
+                        }
+                        className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                      >
+                        {Object.entries(TIER).map(([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Năng lượng
+                      </span>
+                      {ENERGY[v.energy]}
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Giá (Kim cương)
+                      </span>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={v.priceGems ?? ""}
+                        placeholder="Không bán"
+                        onChange={(e) =>
+                          set(code, {
+                            priceGems:
+                              e.target.value === ""
+                                ? null
+                                : int(e.target.value),
+                          })
+                        }
+                        className="font-mono tabular-nums"
+                      />
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Cấp mở khóa
+                      </span>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={v.unlockLevel}
+                        onChange={(e) =>
+                          set(code, {
+                            unlockLevel: Math.max(1, int(e.target.value)),
+                          })
+                        }
+                        className="font-mono tabular-nums"
+                      />
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Tốc độ (km/h)
+                      </span>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={Math.round(v.speed * 3.6 * 10) / 10}
+                        onChange={(e) =>
+                          set(code, {
+                            speed: Math.max(
+                              0.1,
+                              (Number(e.target.value) || 0) / 3.6,
+                            ),
+                          })
+                        }
+                        className="font-mono tabular-nums"
+                      />
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Quãng đường (km)
+                      </span>
+                      {v.energy === "none" ? (
+                        "—"
+                      ) : (
+                        <Input
+                          type="number"
+                          min={0}
+                          value={v.rangeM / 1000}
+                          onChange={(e) =>
+                            set(code, {
+                              rangeM: int(
+                                String(Number(e.target.value) * 1000),
+                              ),
+                            })
+                          }
+                          className="font-mono tabular-nums"
+                        />
+                      )}
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                      <span className="block text-muted-foreground">
+                        Sạc đầy (giây)
+                      </span>
+                      {v.energy === "electric" ? (
+                        <Input
+                          type="number"
+                          min={1}
+                          value={v.chargeSeconds ?? 0}
+                          onChange={(e) =>
+                            set(code, {
+                              chargeSeconds: Math.max(1, int(e.target.value)),
+                            })
+                          }
+                          className="font-mono tabular-nums"
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </label>
+                  </div>
+                </details>
               </TableCell>
             </TableRow>
           ))}

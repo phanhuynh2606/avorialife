@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ChatMessageEvent } from "@avoria/contracts";
 import { api, ApiError } from "../../lib/api";
+import { Icon } from "../icons";
 import { Sheet } from "../ui";
 
 const DEFAULT_REASON = "Quấy rối / ngôn từ không phù hợp";
@@ -29,7 +30,7 @@ export function ChatReportSheet({ msg, onClose, onToast }: { msg: ChatMessageEve
   }
 
   return (
-    <Sheet title={`Báo cáo ${msg.senderName}`} onClose={onClose}>
+    <Sheet title={`Báo cáo ${msg.senderName}`} icon={<Icon.chat />} onClose={onClose}>
       <div style={{ display: "grid", gap: 10 }}>
         <div className="gpn-section" style={{ padding: "10px 12px" }}>
           <small style={{ color: "#cbb894" }}>Nội dung tin nhắn:</small>

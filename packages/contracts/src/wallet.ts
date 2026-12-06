@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 export const WalletRoutes = { BASE: "v1/wallet", LEDGER: "ledger" } as const;
+export const WALLET_LEDGER_DIRECTION = { ALL: "all", IN: "in", OUT: "out" } as const;
+export type WalletLedgerDirection = (typeof WALLET_LEDGER_DIRECTION)[keyof typeof WALLET_LEDGER_DIRECTION];
 
 export const WalletLedgerQuerySchema = z
   .object({
     cursor: z.string().uuid().optional(),
+    direction: z.nativeEnum(WALLET_LEDGER_DIRECTION).optional(),
     limit: z
       .string()
       .regex(/^[1-9]\d*$/)

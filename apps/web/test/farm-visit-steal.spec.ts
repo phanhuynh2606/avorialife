@@ -1,0 +1,47 @@
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { PlotPanel, TreePanel } from "../src/components/PlotPanel";
+
+const visit = {
+  owner: { username: "ban", displayName: "Bạn", level: 17 },
+  steal: { unlockLevel: 17, energyCost: 4 },
+};
+const tree = {
+  code: "tree_starfruit",
+  name: "Cây khế",
+  owned: true,
+  ripe: true,
+  readyAt: "2026-01-01T00:00:00.000Z",
+  cycleSeconds: 3600,
+};
+const common = { offset: 0, onClose: vi.fn(), onChanged: vi.fn(), onError: vi.fn() };
+
+function renderTree(props: Partial<ComponentProps<typeof TreePanel>> = {}) {
+  return renderToStaticMarkup(createElement(TreePanel, { ...common, tree, visit, level: 17, ...props }));
+}
+
+describe("Vặt trộm ở vườn bạn", () => {
+  it("chỉ hiện Vặt quả với cây chín và hai người đủ cấp đã publish", () => {
+    expect(renderTree()).toContain("Vặt quả (−4 Thể lực)");
+    expect(renderTree()).not.toContain("Hái quả");
+    expect(renderTree({ level: 11 })).toContain("Vặt trộm mở từ Cấp 17");
+    expect(renderTree({ visit: { ...visit, owner: { ...visit.owner, level: 16 } } })).toContain("Chủ vườn chưa đạt Cấp 17");
+    expect(renderTree({ tree: { ...tree, readyAt: "9999-01-01T00:00:00.000Z" } })).not.toContain("Vặt quả");
+    expect(renderTree({ visit: { owner: visit.owner } })).not.toContain("Vặt quả");
+    expect(renderTree({ visit: null })).toContain("Hái quả");
+  });
+
+  it("ô chín dùng cùng ngưỡng và giá thể lực từ API thăm vườn", () => {
+    vi.stubGlobal("window", { innerWidth: 375, innerHeight: 640 });
+    try {
+      const html = renderToStaticMarkup(createElement(PlotPanel, {
+        ...common, visit, level: 17, at: [160, 140], items: [], onPatch: vi.fn(),
+        plot: { plotIndex: 0, status: "READY", cropKey: null, plantedAt: tree.readyAt, harvestDueAt: tree.readyAt, hasWater: true, hasWeed: false, hasBug: false, fertilized: false },
+      }));
+      expect(html).toContain("Vặt trộm (−4 Thể lực)");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -289,6 +289,18 @@ export const POIS: PoiDef[] = LEGACY_POIS.map((p) => {
     : p.radius;
   return { ...p, at, radius, zoneId: at.x < SPLIT ? "z1_xom_cho" : "z2_ben_sen" };
 });
+
+const pavilion = HANOI_PARK_LANDMARKS.nha_bat_giac;
+export const LY_THAI_TO_PARK: PoiDef = {
+  code: "vuon_hoa_ly_thai_to",
+  name: "Vườn hoa Lý Thái Tổ",
+  zoneId: "z2_ben_sen",
+  // Đích đi bộ ở sân trước chân bậc Nhà Bát Giác.
+  at: toHanoiWorld({ x: pavilion.x, y: pavilion.y + 10 }),
+  radius: 5,
+  minLevel: 1,
+};
+export const CITY_MAP_POIS = [...POIS, LY_THAI_TO_PARK];
 // Phố cổ dựng thẳng trên bản đồ (old-quarter-lab.tsx), không còn cổng vào khu Hàng Hành riêng
 export const HANOI_SERVICES = POIS.filter((p) => p.code in serviceLots).map(
   (p) => ({ code: p.code, name: p.name, ...fromHanoiWorld(p.at) }),

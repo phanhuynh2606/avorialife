@@ -1,7 +1,7 @@
 "use client";
 
-import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG } from "@avoria/game-config";
-import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
+import { DEFAULT_GAMEPLAY_CONFIG, MARRIAGE_CONFIG, type GameplayConfig } from "@avoria/game-config";
+import type { FarmPlotView } from "@avoria/game-client/bridge";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCheckMark, GiFarmer, GiHearts, GiHouse, GiMagnifyingGlass, GiPerson, GiPresent } from "./icons";
 import { api, ApiError, idempotentApi } from "../lib/api";
@@ -11,6 +11,7 @@ import { ItemIcon } from "./ItemIcon";
 import { GamePanel } from "./ui";
 import { FarmSocial } from "./FarmSocial";
 import { MarriagePanel } from "./MarriagePanel";
+import type { TreeView } from "./PlotPanel";
 
 export type FriendPlayer = {
   id: string;
@@ -32,7 +33,8 @@ export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
   plots: FarmPlotView[];
-  trees?: FarmTreeView[];
+  trees?: TreeView[];
+  steal?: Pick<GameplayConfig["steal"], "unlockLevel" | "energyCost">;
   decor?: { id: string; itemCode: string; x: number; z: number; rot: number }[];
   barns?: import("./BarnPanel").BarnView[];
   pets?: { id: string; name: string; species: string; scale?: number; bestie?: boolean }[];

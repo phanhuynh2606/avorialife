@@ -242,7 +242,7 @@ export default function GameConfigPage() {
                 </CardHeader>
               </Card>
 
-              <StructuredConfig data={activeValue} editable={false} />
+              <StructuredConfig key={activeDomain} data={activeValue} domain={activeDomain} />
             </div>
           </div>
         )}

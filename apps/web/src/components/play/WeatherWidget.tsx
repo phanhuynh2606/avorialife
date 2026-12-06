@@ -16,9 +16,11 @@ const forecastTime = new Intl.DateTimeFormat("vi-VN", {
 
 interface WeatherWidgetProps {
   weather: WorldWeather;
+  clock?: React.ReactNode;
+  night?: boolean;
 }
 
-export function WeatherWidget({ weather }: WeatherWidgetProps) {
+export function WeatherWidget({ weather, clock, night }: WeatherWidgetProps) {
   const code = weather.weather.code;
   return (
     <details
@@ -26,10 +28,26 @@ export function WeatherWidget({ weather }: WeatherWidgetProps) {
         code === WEATHER.HEATWAVE ? "hd-weather is-heatwave" : "hd-weather"
       }
     >
-      <summary className="hd2-clock" title="Xem dự báo và cây theo mùa">
-        <span aria-hidden>{ICONS[code]}</span>
-        {WEATHER_NAMES[code]} · {SEASON_NAMES[weather.season]} ·{" "}
-        {weather.seasonDaysRemaining} ngày
+      <summary
+        className={`hd2-clock${night ? " night" : ""}`}
+        title={
+          clock
+            ? "Giờ Việt Nam · bấm xem dự báo và cây theo mùa"
+            : "Xem dự báo và cây theo mùa"
+        }
+      >
+        {clock && (
+          <>
+            <span className="hd-weather-clock">{clock}</span>
+            <span className="hd-weather-sep" aria-hidden>
+              ·
+            </span>
+          </>
+        )}
+        <span className="hd-weather-info">
+          <span aria-hidden>{ICONS[code]}</span> {WEATHER_NAMES[code]} ·{" "}
+          {SEASON_NAMES[weather.season]} · {weather.seasonDaysRemaining} ngày
+        </span>
       </summary>
       <div className="hd-weather-popup">
         {code === WEATHER.HEATWAVE && (

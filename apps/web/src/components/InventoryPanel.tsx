@@ -6,7 +6,7 @@ import { GiCardboardBox, GiMeal, GiPadlock, GiPlantSeed, GiSparkles, GiWheat } f
 import { api, idempotentApi, ApiError } from "../lib/api";
 import { Icon } from "./icons";
 import { ItemIcon } from "./ItemIcon";
-import { DetailBar, GamePanel, ItemCard } from "./ui";
+import { DetailBar, GamePanel, ItemCard, PanelLoading } from "./ui";
 
 export type InvItem = {
   id: string;
@@ -22,7 +22,7 @@ export type InventoryData = { bag: Storage & { deliveryItems?: InvItem[] }; ches
 
 interface InventoryPanelProps {
   onClose: () => void;
-  onSell?: () => void;
+  onSell?: (item: InvItem, quantity: number) => void;
   onPlantSeed?: (item: InvItem) => void;
   onUseFertilizer?: (item: InvItem) => void;
   onChanged?: () => void;
@@ -65,6 +65,7 @@ export function InventoryPanel({
 }: InventoryPanelProps) {
   const [inv, setInv] = useState<InventoryData | null>(mockData ?? null);
   const [selected, setSelected] = useState<InvItem | null>(null);
+  const [saleQty, setSaleQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,8 +204,13 @@ export function InventoryPanel({
           icon={icon}
           name={selected.name}
           meta={meta}
+          key={selected.id}
+          qty={onSell ? Math.min(saleQty, selected.quantity) : undefined}
+          onQty={setSaleQty}
+          maxQty={selected.quantity}
           actionLabel="Bán"
-          onAction={() => onSell?.()}
+          actionDisabled={busy || !onSell}
+          onAction={() => onSell?.(selected, Math.min(saleQty, selected.quantity))}
           extraAction={
             rawGain
               ? { label: `Dùng (+${rawGain} Thể lực)`, disabled: busy, onClick: () => void eat(selected) }
@@ -305,7 +311,7 @@ export function InventoryPanel({
           </div>
         </div>
       )}
-      {!inv && !error && <div className="gpn-empty">Đang mở túi…</div>}
+      {!inv && !error && <PanelLoading label="Đang mở túi…" />}
       {inv && grouped.length === 0 && <div className="gpn-empty">{tab === "chest" ? (chestCap ? "Nhà kho đang trống. Chọn món trong Túi → Cất vào Nhà kho." : "Chưa có Nhà kho. Bấm vào nhà trong vườn để nâng nhà lên cấp 2.") : "Túi đồ đang trống, ghé Chú Sáu mua hạt giống nhé!"}</div>}
       {inv && grouped.length > 0 && (
         <div className="gpn-groups">
@@ -324,7 +330,7 @@ export function InventoryPanel({
                     name={it.name}
                     count={it.quantity}
                     selected={selected?.id === it.id}
-                    onClick={() => setSelected(it)}
+                    onClick={() => { setSelected(it); setSaleQty(1); }}
                   />
                 ))}
               </div>

@@ -53,7 +53,7 @@ export function BatchBar({
   const seeds = items.filter(
     (i) => i.code.startsWith("seed_") && i.quantity > 0,
   ).sort((a, b) => (CROPS_CONFIG[a.code]?.unlockLevel ?? Infinity) - (CROPS_CONFIG[b.code]?.unlockLevel ?? Infinity));
-  if (!ready.length && !needCare.length && !empty.length) return null;
+  const hasAction = ready.length > 0 || needCare.length > 0 || empty.length > 0;
 
   // vẽ trước lên các ô rồi gửi lô chạy nền; server dừng giữa chừng (hết Thể lực…) thì lần tải lại hoàn về dữ liệu thật
   function run(
@@ -94,7 +94,7 @@ export function BatchBar({
     <div className="bb">
       <button
         type="button"
-        className={`bb-main${open ? " on" : ""}`}
+        className={`bb-main${open ? " on" : ""}${!hasAction ? " idle" : ""}`}
         aria-expanded={open}
         aria-label="Làm nhanh cả vườn"
         onClick={() => {
@@ -111,6 +111,11 @@ export function BatchBar({
       </button>
       {open && (
         <div className="bb-list">
+          {!hasAction && (
+            <span className="bb-btn">
+              Vườn đang xanh tốt, chưa có ô cần thu, chăm hay gieo.{lock}
+            </span>
+          )}
           {ready.length > 0 && (
             <button
               type="button"

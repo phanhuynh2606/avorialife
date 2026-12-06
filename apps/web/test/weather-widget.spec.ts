@@ -32,9 +32,15 @@ describe("weather HUD", () => {
       ],
     });
     const html = renderToStaticMarkup(
-      React.createElement(WeatherWidget, { weather }),
+      React.createElement(WeatherWidget, {
+        weather,
+        clock: React.createElement("span", { className: "num" }, "19:03"),
+        night: true,
+      }),
     );
+    expect(html).toContain("19:03");
     expect(html).toContain("Nắng gắt · Xuân · 7 ngày");
+    expect(html).toContain("hd2-clock night");
     expect(html).toContain("Nắng gắt làm đất khô sớm");
     expect(html).toContain("Dự báo 24 giờ");
     expect(html).toContain("12:00");

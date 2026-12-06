@@ -64,6 +64,27 @@ export const PET_SPECIES = {
 
 export type PetSpecies = keyof typeof PET_SPECIES;
 
+export type PetGait = "idle" | "walk" | "run";
+
+// Tốc độ khớp bước chân của clip ở scale 1 (m/s), ngưỡng chuyển dáng và nhịp chạy tối đa.
+export const PET_LOCOMOTION = {
+  [SHIBA_PET_SPECIES]: { walkSpeed: 0.9, runSpeed: 3.2, runFrom: 2.2, maxRate: 2 },
+  tabby_cat: { walkSpeed: 0.8, runSpeed: 3, runFrom: 2.1, maxRate: 2 },
+  corgi: { walkSpeed: 0.9, runSpeed: 3.2, runFrom: 2.2, maxRate: 2 },
+  white_rabbit: { walkSpeed: 1.6, runSpeed: 1.6, runFrom: 2.1, maxRate: 3 },
+} satisfies Record<PetSpecies, { walkSpeed: number; runSpeed: number; runFrom: number; maxRate: number }>;
+
+export function getPetGait(species: PetSpecies, speed: number, scale: number, previous: PetGait, gaitSpeed = speed) {
+  const { walkSpeed, runSpeed, runFrom, maxRate } = PET_LOCOMOTION[species];
+  const idle = gaitSpeed < (previous === "idle" ? 0.25 : 0.12);
+  const run = gaitSpeed >= runFrom - (previous === "run" ? 0.35 : 0);
+  const gait: PetGait = idle ? "idle" : run ? "run" : "walk";
+  return {
+    gait,
+    timeScale: idle ? 1 : run ? Math.min(maxRate, speed / (runSpeed * scale)) : speed / (walkSpeed * scale),
+  };
+}
+
 export function isPetSpecies(value: string): value is PetSpecies {
   return Object.hasOwn(PET_SPECIES, value);
 }

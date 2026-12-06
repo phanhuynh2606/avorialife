@@ -52,3 +52,11 @@
     animation: none;
   }
 }
+
+.chatDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #ff6558;
+}

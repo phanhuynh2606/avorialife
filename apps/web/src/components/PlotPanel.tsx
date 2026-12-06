@@ -1,12 +1,13 @@
 "use client";
 
-import { CARE_CONFIG, CROPS_CONFIG, DEFAULT_GAMEPLAY_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
+import { CARE_CONFIG, CROPS_CONFIG, SEASON_NAMES, dryHarvestDue, type SeasonCode } from "@avoria/game-config";
 import type { FarmPlotView, FarmTreeView } from "@avoria/game-client/bridge";
 import { playSfx, playSound } from "@avoria/game-client/audio";
 import React, { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { useEscape } from "../hooks/use-escape";
 import { ItemIcon } from "./ItemIcon";
+import type { VisitFarmData } from "./FriendsPanel";
 
 import { StatusIcon } from "./icons";
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
@@ -27,8 +28,7 @@ interface PlotPanelProps {
   at: [number, number];
   items: FarmItem[];
   offset: number;
-  /** Khi đang thăm vườn bạn bè: chỉ cho phép giúp tưới/bắt sâu/làm cỏ qua social/help. */
-  visitUsername?: string;
+  visit?: Pick<VisitFarmData, "owner" | "steal"> | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
   /** Vẽ trước kết quả lên ô (lạc quan) trước khi server trả lời. */
@@ -44,10 +44,10 @@ interface PlotPanelProps {
   level?: number;
 }
 
-const STEAL = DEFAULT_GAMEPLAY_CONFIG.steal;
+type StealTarget = { plotIndex: number } | { treeCode: string };
 
 /** Vặt trộm 1 đơn vị ở vườn người khác (ô chín hoặc cây có quả); chó canh có thể bắt và phạt Xu. */
-export function stealFrom(username: string, target: { plotIndex: number } | { treeCode: string }, cycle?: string | null) {
+function stealFrom(username: string, target: StealTarget, cycle?: string | null) {
   return api<{ caught: boolean; fine?: number; quantity?: number }>(`v1/farms/${encodeURIComponent(username)}/steal`, {
     method: "POST", body: JSON.stringify({ ...target, cycle: cycle ?? undefined }),
   }).then((r) => (r.caught
@@ -55,7 +55,38 @@ export function stealFrom(username: string, target: { plotIndex: number } | { tr
     : `✓ Vặt được ${r.quantity ?? 1} món, đã vào túi`));
 }
 
-export function PlotPanel({ plot, season, at, items, offset, visitUsername, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySeeds, level = 0 }: PlotPanelProps) {
+interface StealActionProps extends Pick<PlotPanelProps, "onClose" | "onChanged" | "onError"> {
+  visit: Pick<VisitFarmData, "owner" | "steal">;
+  level: number;
+  label: string;
+  target: StealTarget;
+  cycle: string | null;
+  onWalk?: (run: () => void) => void;
+}
+
+function StealAction({ visit, level, label, target, cycle, onWalk, onClose, onChanged, onError }: StealActionProps) {
+  const { owner, steal } = visit;
+  if (!steal) return <div className="gp-empty">Chưa tải được điều kiện vặt trộm.</div>;
+  if (level < steal.unlockLevel) return <div className="gp-empty">Vặt trộm mở từ Cấp {steal.unlockLevel}.</div>;
+  if (owner.level < steal.unlockLevel) return <div className="gp-empty">Chủ vườn chưa đạt Cấp {steal.unlockLevel}.</div>;
+
+  function pick() {
+    onClose();
+    const run = () => void stealFrom(owner.username, target, cycle)
+      .then(onError, (e) => onError(e instanceof ApiError ? e.message : "Không vặt được."))
+      .finally(() => void onChanged().catch(() => undefined));
+    if (onWalk) onWalk(run);
+    else run();
+  }
+
+  return <button type="button" className="gp-big" onClick={pick}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/icons/care/harvest.webp" alt="" width={26} height={26} /> {label} (−{steal.energyCost} Thể lực)
+  </button>;
+}
+
+export function PlotPanel({ plot, season, at, items, offset, visit, onClose, onChanged, onPatch, onWalk, onError, onGuildXp, onBuySeeds, level = 0 }: PlotPanelProps) {
+  const visitUsername = visit?.owner.username;
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   // Nhổ bỏ cây đang lớn: bấm lần 1 hỏi lại, lần 2 mới nhổ (không hoàn hạt)
@@ -162,18 +193,10 @@ export function PlotPanel({ plot, season, at, items, offset, visitUsername, onCl
           )}
         </div>
       )}
-      {visitUsername && plot.status === "READY" && (level >= STEAL.unlockLevel ? (
-        <button type="button" className="gp-big" onClick={() => {
-          onClose();
-          const run = () => void stealFrom(visitUsername, { plotIndex: plot.plotIndex }, plot.plantedAt)
-            .then(onError, (e) => onError(e instanceof ApiError ? e.message : "Không vặt được."))
-            .finally(() => void onChanged().catch(() => undefined));
-          if (onWalk) onWalk("pick_fruit", plot.plotIndex, run); else run();
-        }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/care/harvest.webp" alt="" width={26} height={26} /> Vặt trộm (−{STEAL.energyCost} Thể lực)
-        </button>
-      ) : <div className="gp-empty">Vặt trộm mở từ Cấp {STEAL.unlockLevel}.</div>)}
+      {visit && plot.status === "READY" && (
+        <StealAction visit={visit} level={level} label="Vặt trộm" target={{ plotIndex: plot.plotIndex }} cycle={plot.plantedAt}
+          onWalk={onWalk && ((run) => onWalk("pick_fruit", plot.plotIndex, run))} onClose={onClose} onChanged={onChanged} onError={onError} />
+      )}
       {visitUsername && plot.status !== "GROWING" && plot.status !== "READY" && (
         <div className="gp-empty">Đang thăm vườn — chỉ giúp tưới, bắt sâu, làm cỏ ô đang trồng.</div>
       )}
@@ -246,8 +269,12 @@ function GpAct({ icon, label, onClick, warn }: { icon: string; label: string; on
 }
 
 
-interface TreePanelProps { tree: TreeView; offset: number; onClose: () => void; onChanged: () => Promise<void>; onError: (message: string) => void; onWalk?: (run: () => void) => void; canDig?: boolean }
-export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, canDig }: TreePanelProps) {
+interface TreePanelProps extends Pick<PlotPanelProps, "visit" | "level" | "offset" | "onClose" | "onChanged" | "onError"> {
+  tree: TreeView;
+  onWalk?: (run: () => void) => void;
+  canDig?: boolean;
+}
+export function TreePanel({ tree, offset, visit, level = 0, onClose, onChanged, onError, onWalk, canDig }: TreePanelProps) {
   useEscape(onClose);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
@@ -290,14 +317,18 @@ export function TreePanel({ tree, offset, onClose, onChanged, onError, onWalk, c
       {tree.owned && !ripe && (
         <div className="gp-bar"><i style={{ width: `${pct}%` }} /><span><StatusIcon.hourglass /> {remaining(tree.readyAt, offset, now)}</span></div>
       )}
-      {!tree.owned && <div className="gp-empty">Bấm vào nhà rồi chọn Vườn cây để mua cây giống.</div>}
-      {ripe && (
+      {!tree.owned && !visit && <div className="gp-empty">Bấm vào nhà rồi chọn Vườn cây để mua cây giống.</div>}
+      {ripe && visit && (
+        <StealAction visit={visit} level={level} label="Vặt quả" target={{ treeCode: tree.code }} cycle={tree.readyAt}
+          onWalk={onWalk} onClose={onClose} onChanged={onChanged} onError={onError} />
+      )}
+      {ripe && !visit && (
         <button type="button" className="gp-big" onClick={harvest}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/care/harvest.webp" alt="" width={26} height={26} /> Hái quả
         </button>
       )}
-      {canDig && (
+      {canDig && !visit && (
         <button type="button" className="gp-big dull" onClick={dig}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/care/shovel.webp" alt="" width={26} height={26} /> Đào gốc khế

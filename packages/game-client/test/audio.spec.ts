@@ -56,6 +56,9 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   const sfx = audio.getAudioOutput("sfx");
   expect(sfx?.gain.gain.value).toBe(0.4);
   expect(audio.getAudioOutput("voice")?.gain).not.toBe(sfx?.gain);
+  const engine = audio.getAudioOutput("engine");
+  expect(engine?.gain).not.toBe(sfx?.gain);
+  expect(engine?.gain.gain.value).toBe(0.4);
   expect(Context).toHaveBeenCalledTimes(1);
   const listener = vi.fn();
   const unsubscribe = audio.subscribeAudioVolumes(listener);
@@ -64,9 +67,11 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   expect(listener).toHaveBeenCalledTimes(1);
   expect(storage.setItem).toHaveBeenCalledWith(
     "avoria.audio.volumes",
-    '{"music":1,"sfx":1,"voice":1}',
+    '{"music":1,"sfx":1,"voice":1,"engine":0.4}',
   );
   unsubscribe();
+  audio.setAudioVolume("sfx", 0);
+  expect(audio.getAudioVolumes().engine).toBe(0.4);
 
   const bike = audio.createEngine("bicycle");
   const motorbike = audio.createEngine("motorbike");
@@ -83,6 +88,11 @@ it("mở một context sau thao tác, lưu âm lượng và giới hạn một �
   // mỗi động cơ đúng 1 bộ lọc: xe đạp im, xe thứ hai chờ xe đang kêu dừng
   expect(context.createBiquadFilter).toHaveBeenCalledTimes(1);
   motorbike.stop();
+  audio.setAudioVolume("engine", 0);
+  expect(engine?.gain.gain.setTargetAtTime).toHaveBeenCalledWith(0, 0, 0.02);
+  car.setSpeed(5, 10);
+  expect(context.createBiquadFilter).toHaveBeenCalledTimes(1);
+  audio.setAudioVolume("engine", 0.7);
   car.setSpeed(5, 10);
   expect(context.createBiquadFilter).toHaveBeenCalledTimes(2);
   const pitch = () =>

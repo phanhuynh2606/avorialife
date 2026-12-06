@@ -38,6 +38,9 @@ export function jobPins(level: number, shifts: number | undefined) {
 }
 
 export type JobPin = ReturnType<typeof jobPins>[number];
+export const isJobPinAvailable = (job: JobPin | undefined) =>
+  !!job && !job.locked && (job.remaining ?? 0) > 0;
+
 export const jobPinStatus = ({ locked, unlockLevel, remaining }: JobPin) =>
   `${locked ? `Khóa · Lv ${unlockLevel} · ` : ""}${remaining === null ? "Đang kiểm tra số ca" : `Còn ${remaining} ca hôm nay`}`;
 

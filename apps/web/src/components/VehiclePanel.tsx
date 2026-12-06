@@ -52,7 +52,9 @@ export function VehicleShop({
   onChanged,
   onToast,
   shop = "tiem_xe_dap",
+  confirmPurchase,
 }: {
+  confirmPurchase: (item: string, total: number, gems: boolean, buy: () => void) => void;
   /** Mã POI bán xe; xe hiện theo VEHICLES[kind].soldAt. */
   shop?: string;
   level: number;
@@ -66,14 +68,18 @@ export function VehicleShop({
     const owned = state.vehicles.some((x) => x.kind === kind);
     const active = state.active === kind;
     const locked = !owned && level < v.unlockLevel;
-    const buy = (currency: "GOLD" | "GEMS") =>
-      run(async () => {
+    const buy = (currency: "GOLD" | "GEMS") => {
+      const gems = currency === "GEMS";
+      const price = gems ? v.priceGems : v.priceXu;
+      if (price == null) return;
+      confirmPurchase(v.name, price, gems, () => void run(async () => {
         const res = await idempotentApi<VehicleState>("v1/city/vehicles/buy", {
           method: "POST", body: JSON.stringify({ kind, currency }),
         });
         onChanged(res);
         onToast(v.priceXu ? `✓ Đã mua ${v.name}!` : `✓ Đã nhận ${v.name}! Bấm B để đạp xe`);
-      }, "Chưa mua được xe");
+      }, "Chưa mua được xe"));
+    };
     const choose = () =>
       run(async () => {
         onChanged(

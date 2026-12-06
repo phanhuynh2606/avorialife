@@ -2,7 +2,7 @@
 
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GiCycle, GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
 import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
@@ -18,7 +18,7 @@ import {
 import type { GameBridge } from "@avoria/game-client";
 import { Icon, type IconName } from "./icons";
 import { PlusIcon } from "./svgIcons";
-import { loadSettings, saveSettings, type PlayerSettings } from "../lib/settings";
+import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 import { MobileDriveControls } from "./play/MobileDriveControls";
 import { LATEST_NEWS } from "../lib/whats-new";
 import { GameSettings } from "./settings/GameSettings";
@@ -56,6 +56,7 @@ export type Profile = {
 export interface HudChatProps {
   active: boolean;
   messages: ChatMessageEvent[];
+  incomingId?: string;
   pending?: boolean;
   error?: string | null;
   onSend: (text: string) => void;
@@ -199,25 +200,25 @@ export function Hud({
 }) {
   const [settings, setSettings] = useState(false);
   const [prefs, setPrefs] = useState<PlayerSettings>(loadSettings);
-  const setPref = (patch: Partial<PlayerSettings>) =>
-    setPrefs((p) => {
-      const next = { ...p, ...patch };
-      saveSettings(next);
-      return next;
-    });
+  const setPref = useCallback((patch: Partial<PlayerSettings>) =>
+    setPrefs((p) => ({ ...p, ...patch })), []);
+  useEffect(() => saveSettings(prefs), [prefs]);
+  const { limitFps, envEffects, reduceMotion } = playbackSettings(prefs);
   const [clock, setClock] = useState(vnHour);
   const [renderer, setRenderer] = useState("…");
   // Cảnh 3D báo renderer = đã nghe lệnh: gửi lại cài đặt đã lưu (gửi sớm hơn sẽ bị rơi)
   useEffect(() => {
     if (renderer === "…") return;
     bridge.send({ type: "setQuality", quality: prefs.quality });
-    bridge.send({ type: "setFpsLimit", limit: prefs.limitFps });
-    bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY });
+    bridge.send({ type: "setFpsLimit", limit: limitFps });
+    bridge.send({ type: "setEnvironmentEffects", enabled: envEffects });
+    bridge.send({ type: "setCamera", speed: prefs.camSpeed, invertY: prefs.invertY, fovDeg: prefs.fovDeg, walkView: prefs.walkView });
     bridge.send({ type: "setPetNames", show: prefs.petNames });
-  }, [bridge, renderer, prefs.quality, prefs.limitFps, prefs.camSpeed, prefs.invertY, prefs.petNames]);
+    bridge.send({ type: "setCropLabels", show: prefs.cropLabels });
+  }, [bridge, renderer, prefs.quality, limitFps, envEffects, prefs.camSpeed, prefs.invertY, prefs.fovDeg, prefs.walkView, prefs.petNames, prefs.cropLabels]);
   useEffect(() => {
-    document.documentElement.classList.toggle("reduce-motion", prefs.reduceMotion);
-  }, [prefs.reduceMotion]);
+    document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+  }, [reduceMotion]);
   const [fps, setFps] = useState(0);
   const [streetName, setStreetName] = useState<string>();
   const outdoorX = outdoorPosition?.x;
@@ -233,6 +234,12 @@ export function Hud({
   const [tip, setTip] = useState(0);
   const [tipOn, setTipOn] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
+  const [seenChatId, setSeenChatId] = useState<string>();
+  const incomingChatId = chat?.active ? chat.incomingId : undefined;
+  const showChatDot = prefs.chatDot && !chatOpen && !!incomingChatId && incomingChatId !== seenChatId;
+  useEffect(() => {
+    if (chatOpen || !incomingChatId) setSeenChatId(incomingChatId);
+  }, [chatOpen, incomingChatId]);
   const [chatInput, setChatInput] = useState("");
   const [emoteOpen, setEmoteOpen] = useState(false);
   const chatRef = useRef<HTMLElement | null>(null);
@@ -266,8 +273,9 @@ export function Hud({
         if (ev.type === "ready")
           setRenderer(ev.gpu ? `${ev.backend} · ${ev.gpu}` : ev.backend);
         if (ev.type === "fps") setFps(ev.fps);
+        if (ev.type === "walkViewChanged") setPref({ walkView: ev.walkView });
       }),
-    [bridge],
+    [bridge, setPref],
   );
   useEffect(() => {
     const id = setInterval(() => setClock(vnHour()), 20_000);
@@ -474,14 +482,25 @@ export function Hud({
         }}
       >
         <section className="hd2-right">
-          {weather && <WeatherWidget weather={weather} />}
           <div className="hd2-sys">
-            <span
-              className={`hd2-clock num${isNight(clock) ? " night" : ""}`}
-              title="Giờ Việt Nam: trời sáng tối theo giờ thật"
-            >
-              <Icon.clock className="hd2-clock-ic" /> {hhmm(clock)}
-            </span>
+            {weather ? (
+              <WeatherWidget
+                weather={weather}
+                night={isNight(clock)}
+                clock={
+                  <span className="num">
+                    <Icon.clock className="hd2-clock-ic" /> {hhmm(clock)}
+                  </span>
+                }
+              />
+            ) : (
+              <span
+                className={`hd2-clock num${isNight(clock) ? " night" : ""}`}
+                title="Giờ Việt Nam: trời sáng tối theo giờ thật"
+              >
+                <Icon.clock className="hd2-clock-ic" /> {hhmm(clock)}
+              </span>
+            )}
             <button
               type="button"
               className="sq"
@@ -582,6 +601,7 @@ export function Hud({
         <div className="hd2-chat-head">
           <span className="line dim">
             <Icon.chat />{" "}
+            {showChatDot && <span className={mapHud.chatDot} role="status" aria-label="Có tin nhắn mới" />}
             {chat?.active
               ? "Chat khu vực"
               : chatOpen

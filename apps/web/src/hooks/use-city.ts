@@ -1,5 +1,7 @@
 "use client";
 
+import { playSound } from "@avoria/game-client/audio";
+import { loadSettings } from "../lib/settings";
 import { INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
@@ -65,6 +67,7 @@ export function useCity(input: Input) {
   const [citySpawn, setCitySpawn] = useState<ZoneSnapshotEvent["self"]>();
   const [cityErr, setCityErr] = useState<string | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
+  const [incomingChatId, setIncomingChatId] = useState<string>();
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
@@ -117,6 +120,7 @@ export function useCity(input: Input) {
     setCityErr(null);
     setCityReconnecting(false);
     setChatMessages([]);
+    setIncomingChatId(undefined);
     setChatErr(null);
     setReportMsg(null);
     bridge.send({ type: "clearChatVisuals" });
@@ -245,8 +249,13 @@ export function useCity(input: Input) {
         bridge.send({ ...c, type: "cityCorrection" });
       },
       onChatMessage: (ev) => {
+        const ownMessage = isSelf(ev.senderId, ev.senderName);
         setChatMessages((prev) => [...prev.slice(-49), ev]);
-        bridge.send({ type: "chatBubble", playerId: isSelf(ev.senderId, ev.senderName) ? "self" : ev.senderId, text: ev.message, durationMs: 5000 });
+        if (!ownMessage) {
+          setIncomingChatId(ev.id);
+          if (loadSettings().chatSound) playSound("ui_notify");
+        }
+        bridge.send({ type: "chatBubble", playerId: ownMessage ? "self" : ev.senderId, text: ev.message, durationMs: 5000 });
       },
       onVehicleFuel: (ev) => {
         if (ev.kind) cb.current.onVehicleFuel({ kind: ev.kind, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil ?? null });
@@ -310,7 +319,7 @@ export function useCity(input: Input) {
     onShipperOfferAnswered: (orderId: string) =>
       setShipperOffer((offer) => offer?.offer.id === orderId ? null : offer),
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
-    chat: { messages: chatMessages, pending: chatPending, error: chatErr },
+    chat: { messages: chatMessages, incomingId: incomingChatId, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,
     joinCity, leaveCity, sendMove, sendChat,
   };

@@ -11,7 +11,7 @@ import { storyGuide } from "../components/StoryDialog";
 import { unlocksBetween } from "../components/UnlockCard";
 import type { FarmState } from "./use-farm";
 import { useJobPins } from "./use-job-pins";
-import { cityHour, sideQuestPins } from "../lib/city-discovery";
+import { cityHour, isJobPinAvailable, sideQuestPins } from "../lib/city-discovery";
 import { clearCityPin, setCityDiscovery } from "../lib/city-pin";
 
 type Bridge = ReturnType<typeof createGameBridge>;
@@ -89,7 +89,7 @@ export function useGuidance({ bridge, profile, guest, daily, farm, visiting, sce
       else venues.push({ at: poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at, mark });
     }
     setCityDiscoveryMarkers({
-      jobs: jobs.filter((job) => !job.locked && (job.remaining ?? 0) > 0)
+      jobs: jobs.filter(isJobPinAvailable)
         .map(({ poi }) => poiDoorAreas(poi.code)?.[0]?.entrance ?? poi.at),
       npcs,
       venues,

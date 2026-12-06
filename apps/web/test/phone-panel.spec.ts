@@ -8,6 +8,7 @@ import {
   PhonePanel,
   type PhoneApp,
 } from "../src/components/PhonePanel";
+import { PhoneWallet } from "../src/components/play/PhoneWallet";
 
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
@@ -33,29 +34,29 @@ const props: ComponentProps<typeof PhonePanel> = {
   },
 };
 
-function renderPhone(screen: PhoneApp | null = null, crabBadge = false) {
+function renderPhone(screen: PhoneApp | null = null, crabBadge = false, badges?: typeof props.badges) {
   if (screen) vi.mocked(useState).mockReturnValueOnce([screen, vi.fn()]);
   return renderToStaticMarkup(
-    createElement(PhonePanel, { ...props, crabBadge }),
+    createElement(PhonePanel, { ...props, crabBadge, badges }),
   );
 }
 
 describe("Điện thoại", () => {
-  it("chỉ có 7 app trên một màn hình, với badge dành cho Crab", () => {
-    const html = renderPhone(null, true);
+  it("chỉ có 7 app và hiện badge theo từng app cùng với offer Crab", () => {
+    const html = renderPhone(null, true, { [PHONE_APP.EVENTS]: 2, [PHONE_APP.FARM]: 1, [PHONE_APP.GARAGE]: 0 });
     const labels = [
       ...html.matchAll(/class="ph-app(?: dock)?" aria-label="([^"]+)"/g),
     ].map((match) => match[1]?.replaceAll("&amp;", "&"));
     expect(labels).toEqual([
       "Crab, có đơn mới",
-      "Sự Kiện",
-      "Vườn & Thú",
+      "Sự Kiện, có thông báo mới",
+      "Vườn & Thú, có thông báo mới",
       "Lán Xe",
       "Hợp tác xã",
       "Ví",
       "Bản Đồ",
     ]);
-    expect(html.match(/class="ph-badge"/g)).toHaveLength(1);
+    expect(html.match(/class="ph-badge"/g)).toHaveLength(3);
     expect(renderPhone()).not.toContain("ph-badge");
     expect(html).not.toMatch(
       /ph-pager|ph-dots|Hạt Giống|Thu Mua|Đơn Hàng|Nhiệm vụ|Bạn Bè|Hộp Thư|Chợ/,
@@ -83,6 +84,13 @@ describe("Điện thoại", () => {
     expect(html).toContain("Phóng to");
     expect(html).toContain("‹ Về");
     expect(html).toContain("Việc làm");
+  });
+
+  it("Ví có bộ lọc tiếng Việt với Tất cả được chọn ban đầu", () => {
+    const html = renderToStaticMarkup(createElement(PhoneWallet, { profile: { gold: "0", gems: 0, tickets: 0 } }));
+    expect(html).toContain('aria-pressed="true">Tất cả</button>');
+    expect(html).toContain('aria-pressed="false">Vào</button>');
+    expect(html).toContain('aria-pressed="false">Ra</button>');
   });
 
   it("hướng dẫn nhiệm vụ ngày giao đơn ở nút Đơn hàng", () => {

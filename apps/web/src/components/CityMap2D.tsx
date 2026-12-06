@@ -5,13 +5,13 @@ import { HanoiStreetLabels } from "./HanoiStreetLabels";
 import {
   HANOI_MAP, HANOI_OFFSET, HANOI_PORTALS, HANOI_SHOPS, THE_HUC,
   TURTLE_TOWER, NGOC_SON, SERVICE_BUILDING_OBSTACLES,
-  isPedestrianPath, roadWidth, POIS, WORLD_CONFIG,
+  isPedestrianPath, roadWidth, CITY_MAP_POIS, POIS, WORLD_CONFIG,
   type PoiDef, type Point, type Rect,
 } from "@avoria/game-config";
 import { clamp, computeViewBox, mapIcon, matchesMapFilter, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { useJobPins } from "../hooks/use-job-pins";
 import { useCityDiscovery } from "../lib/city-pin";
-import { jobPinStatus } from "../lib/city-discovery";
+import { isJobPinAvailable, jobPinStatus } from "../lib/city-discovery";
 import styles from "./city-map-hud.module.css";
 
 const polyPoints = (pts: readonly Point[]) =>
@@ -195,7 +195,7 @@ export function CityMap2D({
   showLabels,
   pinScale = 1,
   streetScale = 0,
-  pois = POIS,
+  pois = CITY_MAP_POIS,
   extraCourts = [],
   onPickPoi,
   marks: suppliedMarks,
@@ -502,6 +502,8 @@ export function CityMap2D({
       {pinPois.map((p) => {
         const at = spot.get(p.code)!;
         const job = jobsByPoi.get(p.code);
+        const mark = marks[p.code];
+        const badgeY = at.y - (showPoiArt ? 20 : 9) * s;
         const locked = p.minLevel > level;
         const isSel = activePoi?.code === p.code;
         const fill = locked ? "#7b7467" : poiPinColor(p.code);
@@ -569,7 +571,10 @@ export function CityMap2D({
                 {p.name}
               </text>
             )}
-            {marks[p.code] && <MarkBadge at={{ x: at.x + 6 * s, y: at.y - (showPoiArt ? 20 : 9) * s }} s={s} mark={marks[p.code]!} />}
+            {mark && <MarkBadge at={{ x: at.x + 6 * s, y: badgeY }} s={s} mark={mark} />}
+            {mark !== "!" && isJobPinAvailable(job) && (
+              <MarkBadge at={{ x: at.x + 10 * s, y: at.y - 4 * s }} s={s} mark="!" />
+            )}
           </g>
         );
       })}

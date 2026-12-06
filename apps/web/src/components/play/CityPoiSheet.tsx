@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { INTERIORS, NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
+import { NEEDS_CONFIG, PARK_POI_CODE, POI_SERVICE, POIS, REST_CONFIG, SHOP_MEALS, type PoiService } from "@avoria/game-config";
 import { idempotentApi, ApiError } from "../../lib/api";
-import { Sheet } from "../ui";
+import { AlertDialog, Sheet } from "../ui";
+import { usePurchaseConfirmation } from "../../hooks/use-purchase-confirmation";
 import { NpcAffinity } from "../NpcAffinity";
 import { SideQuestButton } from "../SideQuestButton";
 import { FishingPanel } from "../FishingPanel";
@@ -52,17 +53,18 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
     }
   };
 
+  const purchase = usePurchaseConfirmation();
   if (def && has(POI_SERVICE.WARD_OFFICE)) {
     return <WardPanel poi={def} level={level ?? 1} onClose={onClose} onChanged={onChanged} onToast={onToast} />;
   }
 
   return (
+    <>
     <Sheet
+      suspended={!!purchase.dialog}
       title={def?.name ?? "Ngoài phố"}
       onClose={onClose}
-      trailing={INTERIORS[poi]?.kind === "showroom" && (
-        <img src={mapIcon(poi)} alt="" width={32} height={32} />
-      )}
+      icon={<img className="hud-img" src={mapIcon(poi)} alt="" />}
     >
       <NpcAffinity poiCode={poi} />
       {has(POI_SERVICE.LICENSE_EXAM) && (
@@ -131,6 +133,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       )}
       {has(POI_SERVICE.VEHICLE_SHOP) && level !== undefined && (
         <VehicleShop
+          confirmPurchase={purchase.request}
           shop={poi}
           level={level}
           state={vehicleState}
@@ -177,5 +180,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       )}
       {has(POI_SERVICE.TAILOR) && <TailorPanel onChanged={onChanged} onToast={onToast} />}
     </Sheet>
+    {purchase.dialog && <AlertDialog {...purchase.dialog} />}
+    </>
   );
 }

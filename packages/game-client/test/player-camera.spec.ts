@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three/webgpu";
 import { expect, it, vi } from "vitest";
 import { createCameraCollision } from "../src/hooks/use-camera-colliders";
-import { CAM, updatePlayerCamera } from "../src/player-camera";
+import { CAM, isCameraTooCloseToAvatar, updatePlayerCamera } from "../src/player-camera";
 
 it("eases the camera over a curb while walking and settles after the player stops", () => {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.35, 100);
@@ -216,6 +216,32 @@ it("shortens the camera at the nearest wall and eases back after the path clears
   expect(camera.position.z).toBeGreaterThan(-5.3);
 });
 
+it("hides the walking avatar under a low roof until the camera pulls back", () => {
+  const scene = new THREE.Scene();
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 4), new THREE.MeshBasicMaterial());
+  roof.position.y = 2.1;
+  roof.userData.camBlock = true;
+  scene.add(roof);
+  const collision = createCameraCollision();
+  collision.refresh(scene);
+  const feet = new THREE.Vector3();
+  const origin = new THREE.Vector3(0, CAM.height, 0);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.35);
+  const update = () => {
+    camera.position.set(0, 5, -2);
+    camera.lookAt(origin);
+    collision.clip(camera, origin, origin, 1 / 60);
+  };
+  update();
+  expect(camera.position.y).toBeLessThan(2);
+  expect(isCameraTooCloseToAvatar(camera, feet)).toBe(true);
+
+  scene.remove(roof);
+  collision.refresh(scene);
+  for (let i = 0; i < 90; i++) update();
+  expect(isCameraTooCloseToAvatar(camera, feet)).toBe(false);
+});
+
 it("keeps the camera outside the opening of a tube house even before its render slot activates", () => {
   const scene = new THREE.Scene();
   const geometry = mergeGeometries([
@@ -270,4 +296,19 @@ it("clips a Hanoi building footprint without filling in its recessed corner", ()
   expect(camera.position.z).toBeCloseTo(17.05);
   cast(new THREE.Vector3(10, 6, 20));
   expect(camera.position.y).toBe(6);
+});
+
+it("applies the selected walking FOV and keeps the driving composition", () => {
+  const { frame, camera } = drivingCamera();
+  frame.riding = false;
+  frame.fovDeg = 70;
+  for (let i = 0; i < 90; i++) updatePlayerCamera(frame);
+  const narrow = camera.fov;
+  frame.fovDeg = 95;
+  for (let i = 0; i < 90; i++) updatePlayerCamera(frame);
+  expect(camera.fov).toBeGreaterThan(narrow + 15);
+
+  frame.riding = true;
+  for (let i = 0; i < 90; i++) updatePlayerCamera(frame);
+  expect(camera.fov).toBeCloseTo(40, 1);
 });

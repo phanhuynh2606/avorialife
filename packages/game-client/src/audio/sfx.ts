@@ -116,20 +116,20 @@ export function createEngine(code: VehicleCode) {
   return {
     setSpeed(mps: number, max: number) {
       if (!sound || stopped || !Number.isFinite(mps) || !Number.isFinite(max) || max <= 0) return;
-      const output = getAudioOutput("sfx");
+      const output = getAudioOutput("engine");
       if (!output) return;
-      const { context: audio, gain: sfx } = output;
+      const { context: audio, gain: engineBus } = output;
       const ratio = Math.min(1, Math.max(0, Math.abs(mps) / max));
       if (!engine) {
         // Một xe tại một thời điểm để vòng đời đổi xe không chồng tiếng máy.
-        if (activeEngine || !getAudioVolumes().sfx) return;
+        if (activeEngine || !getAudioVolumes().engine) return;
         const gain = audio.createGain();
         gain.gain.value = 0;
         const filter = audio.createBiquadFilter();
         filter.type = "lowpass";
         filter.Q.value = 0.8;
         filter.frequency.value = sound.cutoff[0];
-        filter.connect(gain).connect(sfx);
+        filter.connect(gain).connect(engineBus);
         const voices = [-sound.detune, sound.detune].map((detune) => {
           const osc = audio.createOscillator();
           osc.type = sound.wave;

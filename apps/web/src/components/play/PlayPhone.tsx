@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
+import type { useBadges } from "../../hooks/use-badges";
 import { GaragePanel } from "../GaragePanel";
 import { GuildPanel } from "../GuildPanel";
 import type { Profile } from "../Hud";
@@ -11,8 +12,9 @@ import { PhoneWallet } from "./PhoneWallet";
 
 interface PlayPhoneProps extends Omit<
   ComponentProps<typeof PhonePanel>,
-  "apps"
+  "apps" | "badges"
 > {
+  badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
   profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
   pets: ComponentProps<typeof PhoneFarmSummary>["pets"];
   crab: Omit<ComponentProps<typeof ShipperPanel>, "onClose" | "embedded">;
@@ -21,6 +23,7 @@ interface PlayPhoneProps extends Omit<
 }
 
 export function PlayPhone({
+  badges,
   profile,
   pets,
   crab,
@@ -32,6 +35,7 @@ export function PlayPhone({
   return (
     <PhonePanel
       {...phone}
+      badges={profile ? { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm } : undefined}
       apps={{
         [PHONE_APP.CRAB]: profile ? (
           <ShipperPanel {...crab} onClose={phone.onClose} embedded />

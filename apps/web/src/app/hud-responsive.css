@@ -96,7 +96,7 @@
     position: fixed;
     top: var(--safe-top);
     left: var(--safe-left);
-    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 242px);
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 156px);
   }
   .hd2-outdoors .hd-weather > summary {
     min-height: 44px;
@@ -204,7 +204,7 @@
   .hd2-outdoors .hd-weather {
     max-width: calc(
       100vw - var(--safe-left) - var(--safe-right) - var(--hud-map-width) -
-        250px
+        164px
     );
   }
   .hd2-outdoors .hd2-left {

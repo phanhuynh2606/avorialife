@@ -1,14 +1,15 @@
 "use client";
 
-import { FPS_LIMITS, type FpsLimit } from "@avoria/game-client/bridge";
-import type { Quality } from "@avoria/game-client";
+import { CAMERA_FOV, FPS_LIMITS, clampCameraFov, type FpsLimit, type QualityPreference, type WalkView } from "@avoria/game-client/bridge";
 import { useSyncExternalStore } from "react";
 
 // Cài đặt riêng từng máy (localStorage); đọc/ghi bọc try vì trình duyệt ẩn danh có thể chặn
 export interface PlayerSettings {
-  quality: Quality;
+  quality: QualityPreference;
   limitFps: FpsLimit;
   camSpeed: number;
+  fovDeg: number;
+  walkView: WalkView;
   invertY: boolean;
   /** Phiên bản "Có gì mới" đã xem; khác bản mới nhất thì nút Cài đặt có chấm đỏ. */
   seenNews: string;
@@ -32,6 +33,7 @@ export interface PlayerSettings {
   showFps: boolean;
   /** Tiết kiệm pin: ưu tiên 30 FPS và giảm hiệu ứng giao diện nặng. */
   batterySaver: boolean;
+  envEffects: boolean;
   /** Hỏi xác nhận trước khi tiêu số Xu/Gem lớn. */
   confirmBigSpend: boolean;
   /** Cỡ chữ toàn giao diện (1 / 1.15 / 1.3). */
@@ -42,8 +44,10 @@ export interface PlayerSettings {
   gpsSound: boolean;
   /** Âm thanh thông báo tin nhắn chat khu vực. */
   chatSound: boolean;
+  chatDot: boolean;
   /** Hiện nhãn tên trên đầu thú cưng (của mình và người khác). */
   petNames: boolean;
+  cropLabels: boolean;
   /** Bản đồ nhỏ xoay theo hướng đi khi xem Quanh tôi. */
   mapRotate: boolean;
   /** Tắt hiệu ứng chuyển động giao diện (bảng trượt, nảy, nhấp nháy) cho người dễ chóng mặt. */
@@ -81,10 +85,13 @@ export const DRIVE_MODES: { id: DriveMode; label: string }[] = [
 ];
 
 const KEY = "avoria.settings";
+let sessionSettings: PlayerSettings | undefined;
 export const DEFAULT_SETTINGS: PlayerSettings = {
-  quality: "Trung",
+  quality: "auto",
   limitFps: 0,
   camSpeed: 1,
+  fovDeg: CAMERA_FOV.default,
+  walkView: "standard",
   invertY: false,
   seenNews: "",
   driveMode: "buttons",
@@ -97,34 +104,57 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   haptic: true,
   showFps: false,
   batterySaver: false,
+  envEffects: true,
   confirmBigSpend: true,
   fontScale: 1,
   highContrast: false,
   gpsSound: true,
   chatSound: true,
+  chatDot: true,
   petNames: true,
+  cropLabels: true,
   mapRotate: true,
   reduceMotion: false,
   chatSize: 12,
 };
 
 export function loadSettings(): PlayerSettings {
+  if (sessionSettings) return sessionSettings;
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const limitFps = stored?.limitFps === true ? 60 : FPS_LIMITS.find((fps) => fps === stored?.limitFps) ?? 0;
-    return { ...DEFAULT_SETTINGS, ...stored, limitFps };
+    const quality = (["Thấp", "Trung", "Cao", "auto"] as const).find((preset) => preset === stored?.quality) ?? DEFAULT_SETTINGS.quality;
+    return {
+      ...DEFAULT_SETTINGS, ...stored, quality, limitFps,
+      fovDeg: clampCameraFov(stored?.fovDeg),
+      walkView: stored?.walkView === "close" ? "close" : "standard",
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
+// Đây là ngưỡng nhắc thao tác trên UI, không tham gia tính giá hay kiểm tra số dư.
+export function shouldConfirmBigSpend(total: number, gems: boolean) {
+  return total >= (gems ? 100 : 10_000);
+}
+
+export function playbackSettings({ batterySaver, limitFps, envEffects, reduceMotion }: PlayerSettings) {
+  return {
+    limitFps: batterySaver ? 30 as const : limitFps,
+    envEffects: envEffects && !batterySaver,
+    reduceMotion: reduceMotion || batterySaver,
+  };
+}
+
 export function saveSettings(s: PlayerSettings) {
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
-    window.dispatchEvent(new Event(KEY));
+    sessionSettings = undefined;
   } catch {
-    /* không lưu được thì chỉ có tác dụng tới khi tải lại trang */
+    sessionSettings = s;
   }
+  window.dispatchEvent(new Event(KEY));
 }
 
 /** Đọc 1 cài đặt ở component không giữ prefs (bản đồ); đổi trong Cài đặt là cập nhật ngay. */

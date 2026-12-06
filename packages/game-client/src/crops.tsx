@@ -16,6 +16,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { E, makeKit, v } from "./kit";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { cropVisualStage } from "./crop-visual-stage";
+import { FarmCountdown } from "./farm/FarmLabels";
 
 const COLORS = {
   leaf: "#5fa83a",
@@ -591,7 +592,7 @@ function Bubbles({ plots, stages }: { plots: FarmPlotView[]; stages: number[] })
   );
 }
 
-export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBridge; plots: FarmPlotView[]; unlocked: number; clock: () => number }) {
+export function FarmCrops({ bridge, plots, unlocked, clock, showLabels = false }: { bridge: GameBridge; plots: FarmPlotView[]; unlocked: number; clock: () => number; showLabels?: boolean }) {
   // tính lại giai đoạn mỗi 5 giây; chỉ dựng hình khi chữ ký đổi
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -689,6 +690,16 @@ export function FarmCrops({ bridge, plots, unlocked, clock }: { bridge: GameBrid
         )}
       </Suspense>
       <Bubbles plots={plots} stages={stages} />
+      {showLabels && plots.map((plot) => {
+        const crop = plot.cropKey ? CROPS_CONFIG[plot.cropKey] : undefined;
+        const at = FARM.plots[plot.plotIndex];
+        if (!crop || !at || !plot.harvestDueAt || plot.status === "WITHERED") return null;
+        return <FarmCountdown key={plot.plotIndex} position={[at[0], 1.8, at[1]]} entries={[{
+          label: crop.name,
+          finishAt: Date.parse(plot.harvestDueAt) - (now - Date.now()),
+          done: crop.name,
+        }]} />;
+      })}
       {/* vùng bấm vô hình phủ mỗi ô đã mở + ô kế tiếp (biển MUA) */}
       {FARM.plots.slice(0, Math.min(unlocked + 1, FARM.plots.length)).map(([x, z], i) => (
         <mesh key={i} position={[x, 0.3, z]} onClick={hit(i)} onPointerOver={over} onPointerOut={out}>
