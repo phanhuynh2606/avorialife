@@ -32,6 +32,7 @@ export type Place = "farm" | "toCity" | "city";
 // Nhớ "đang ở phố" theo tab để F5 vào lại phố thay vì về vườn
 const PLACE_KEY = "avoria.play.place";
 const SCENE_FADE_DURATION_MS = 350;
+const INTERIOR_REQUEST_TIMEOUT_MS = 4_000;
 const rememberCity = (inCity: boolean) => {
   try {
     if (inCity) sessionStorage.setItem(PLACE_KEY, "city");
@@ -91,24 +92,30 @@ export function useCity(input: Input) {
   // Màn tối chuyển cảnh vào/ra phòng: che lúc đổi cảnh để không tưởng bị giật
   const [sceneFade, setSceneFade] = useState<string | null>(null);
   const [sceneFadePending, setSceneFadePending] = useState(false);
+  const sceneFadeTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearSceneFadeTimers = useCallback(() => {
+    sceneFadeTimers.current.forEach(clearTimeout);
+    sceneFadeTimers.current = [];
+  }, []);
+  useEffect(() => clearSceneFadeTimers, [clearSceneFadeTimers]);
   const fadeTo = useCallback((text: string, go: () => void) => {
+    if (sceneFadeTimers.current.length) return;
     setSceneFadePending(true);
     setSceneFade(text);
-    setTimeout(go, SCENE_FADE_DURATION_MS);
-    // server không trả (mất mạng, bị từ chối) thì vẫn mở lại màn sau 4 giây
-    setTimeout(() => setSceneFade(null), 4000);
-  }, []);
+    sceneFadeTimers.current = [
+      setTimeout(go, SCENE_FADE_DURATION_MS),
+      setTimeout(() => {
+        clearSceneFadeTimers();
+        setSceneFade(null);
+      }, INTERIOR_REQUEST_TIMEOUT_MS),
+    ];
+  }, [clearSceneFadeTimers]);
   const enterInterior = useCallback(
     (code: string, room?: number) =>
       fadeTo(room && interiorRef.current === code ? `Đang ${room > roomRef.current ? "lên" : "xuống"} Tầng ${room}…` : `Đang vào ${INTERIORS[code]?.name ?? "trong nhà"}${room ? ` · Tầng ${room}` : ""}…`, () => realtimeRef.current?.enterInterior(code, room)),
     [fadeTo],
   );
   const leaveInterior = useCallback(() => fadeTo("Đang ra phố…", () => realtimeRef.current?.leaveInterior()), [fadeTo]);
-  // cảnh mới đã dựng (server trả snapshot vào/ra phòng): chờ một nhịp cho cảnh vẽ xong rồi mở màn
-  useEffect(() => {
-    const t = setTimeout(() => setSceneFade(null), 450);
-    return () => clearTimeout(t);
-  }, [interior, interiorRoom]);
   useEffect(() => {
     if (sceneFade || !sceneFadePending) return;
     // Chờ lớp tối mờ hết theo transition CSS trước khi NPC nói tiếp.
@@ -129,6 +136,8 @@ export function useCity(input: Input) {
   // Về vườn (tự bấm, bị đá, mất kết nối hẳn)
   const backToFarm = useCallback(() => {
     cb.current.closeModals();
+    clearSceneFadeTimers();
+    setSceneFade(null);
     setShipperOffer(null);
     setMinigameInvite(null);
     lastCityPosRef.current = null;
@@ -137,7 +146,7 @@ export function useCity(input: Input) {
     rememberCity(false);
     setPlace("farm");
     setInterior(null);
-  }, [resetCityView, serverInCityRef]);
+  }, [clearSceneFadeTimers, resetCityView, serverInCityRef]);
 
   const leaveCity = useCallback(() => {
     realtimeRef.current?.leaveZone();
@@ -208,15 +217,24 @@ export function useCity(input: Input) {
       },
       onSnapshot: (snap) => {
         const inside = interiorOfZone(snap.zoneId);
+        const nextInterior = inside?.code ?? null;
+        const nextRoom = inside?.room ?? 1;
+        const sameScene = placeRef.current === "city" && interiorRef.current === nextInterior;
+        if (!sameScene || roomRef.current !== nextRoom) {
+          // Snapshot kết thúc bước chờ realtime. GameCanvas tự che màn trong lúc dựng cảnh.
+          clearSceneFadeTimers();
+          setSceneFade(null);
+        }
         if (inside) setShipperOffer(null);
-        setInterior(inside?.code ?? null);
-        setInteriorRoom(inside?.room ?? 1);
+        setInterior(nextInterior);
+        setInteriorRoom(nextRoom);
         setCitySpawn(snap.self);
         lastCityPosRef.current = { x: snap.self.x, y: snap.self.y, riding: snap.self.riding, vehicleYaw: snap.self.vehicleYaw };
         resetCityView();
         rememberCity(true);
         setPlace("city");
-        bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
+        // Đổi khu sẽ dựng PlayerController mới từ citySpawn. Chỉ dịch chuyển controller đang ở cùng hệ tọa độ.
+        if (sameScene) bridge.send({ type: "citySync", x: snap.self.x, y: snap.self.y });
         bridge.send({
           type: "remotes",
           selfMarriage: snap.self.marriage,
@@ -267,6 +285,8 @@ export function useCity(input: Input) {
       onReplaced: () => leaveReplacedSession(),
       onReconnecting: setCityReconnecting,
       onError: (msg, fatal) => {
+        clearSceneFadeTimers();
+        setSceneFade(null);
         if (placeRef.current === "toCity") setCityErr(msg);
         else if (placeRef.current === "city") {
           if (fatal) leaveCity();
@@ -280,7 +300,7 @@ export function useCity(input: Input) {
       realtimeRef.current = null;
       setJobState(null);
     };
-  }, [bridge, resetCityView, backToFarm, leaveCity]);
+  }, [bridge, clearSceneFadeTimers, resetCityView, backToFarm, leaveCity]);
 
   useEffect(() => {
     if (place !== "city") return;

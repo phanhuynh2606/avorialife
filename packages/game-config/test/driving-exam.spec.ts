@@ -6,10 +6,25 @@ import {
   ShipperSchema,
   LICENSE_CENTER_POI,
   drivingGroundWalkable,
+  hanoiSurfaceAt,
+  isNearPoi,
+  nearestCityPoi,
+  toHanoiWorld,
   type VehicleCode,
 } from "../src";
 
 describe("config trung tâm sát hạch", () => {
+  it("giữ vạch và phím E trong quảng trường, ngoài phần đường xe chạy", () => {
+    const { at, code } = LICENSE_CENTER_POI;
+    expect(nearestCityPoi(at)?.code).toBe(code);
+    expect(isNearPoi(at, code)).toBe(true);
+
+    const road = { x: 60, y: -400 };
+    expect(hanoiSurfaceAt(road)).toBe("road");
+    expect(isNearPoi(toHanoiWorld(road), code)).toBe(false);
+    expect(nearestCityPoi(toHanoiWorld(road))?.code).not.toBe(code);
+  });
+
   it.each([
     ["A1", ["motorbike", "ebike"], "Cửa Hàng Xe Chú Bảy"],
     ["B", ["car"], "Showroom Ô Tô Anh Khoa"],

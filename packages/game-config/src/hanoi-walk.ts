@@ -11,6 +11,7 @@ export type Polygon = {
   height?: number;
   minHeight?: number;
   hidden3d?: boolean;
+  vehicleOnly?: boolean;
 };
 
 export const HANOI_START: Point = { x: -125, y: 0 };
@@ -98,10 +99,11 @@ export function createHanoiWalk(
           !(minHeight && minHeight >= 2.5),
       )
       .map((polygon) => ({ ...polygon, water: false })),
-    ...water.map((polygon) => ({ ...polygon, water: true })),
+    ...water.map((polygon) => ({ ...polygon, water: true, vehicleOnly: false })),
   ]
-    .map(({ outline, holes = [], water, height }) => ({
+    .map(({ outline, holes = [], water, height, vehicleOnly }) => ({
       water,
+      vehicleOnly,
       height: water ? Infinity : height ?? Infinity,
       outline,
       holes,
@@ -147,7 +149,7 @@ export function createHanoiWalk(
     ).find(
         (obstacle) => {
           const { outline, holes, west, east, north, south, water } = obstacle;
-          return obstacle !== ignore &&
+          return !obstacle.vehicleOnly && obstacle !== ignore &&
           !(water && (onHanoiBridge(point) || pedestrianDeck?.(point))) &&
           point.x >= west &&
           point.x <= east &&
