@@ -8,6 +8,7 @@ import {
   POI_SERVICE,
   POIS,
   SPAWN_POINT,
+  cityPoiShortcut,
   inParkArea,
   isAtExactPoi,
   nearestCityPoi,
@@ -94,6 +95,7 @@ export function CityPoiPrompt({
 
   if (hidden) return null;
   const nearest = nearestCityPoi(pos);
+  const shortcut = cityPoiShortcut(nearest, inPark);
   const shipperPoi =
     shipperTarget && isAtExactPoi(pos, shipperTarget)
       ? (POIS.find((p) => p.code === shipperTarget) ?? null)
@@ -117,7 +119,7 @@ export function CityPoiPrompt({
             className="poi-prompt"
             onClick={() => bridge.emit({ type: "openCityPoi", code: PARK_POI_CODE, minigame: true })}
           >
-            <kbd>E</kbd>
+            {shortcut?.minigame && <kbd>E</kbd>}
             <span>Mở sảnh trò chơi</span>
           </button>
         </div>
@@ -140,7 +142,7 @@ export function CityPoiPrompt({
           className="poi-prompt"
           onClick={() => bridge.emit({ type: "openCityPoi", code: nearest.code })}
         >
-          {!inPark && <kbd>E</kbd>}
+          {shortcut && !shortcut.minigame && <kbd>E</kbd>}
           <span>
             {poiActionLabel(nearest)} · <b>{nearest.name}</b>
           </span>

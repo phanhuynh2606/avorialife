@@ -1,5 +1,6 @@
 import {
   POIS as LEGACY_POIS,
+  PARK_POI_CODE,
   WORLD_CONFIG as LEGACY_WORLD_CONFIG,
   type Point,
   type PoiDef,
@@ -26,6 +27,7 @@ import {
   isOnHanoiLakeDeck,
   isOnFishingPlatform,
 } from "./hanoi-layout";
+import { HANOI_PARK_LANDMARKS } from "./hanoi-landmark-layout";
 import { HANOI_WALK_BOUNDS, insideRing } from "./hanoi-walk";
 import { buildRoadGraph } from "./hanoi-road-graph";
 import { hanoiAlleyClearance } from "./hanoi-street-layout";
@@ -311,15 +313,19 @@ export function isNearPoi(p: Point, code: string): boolean {
   return inPoiRange(p, poi, poiLocations(poi));
 }
 
-// Hai ranh park của OSM: công viên bờ nam Hồ Gươm và Vườn hoa Lý Thái Tổ.
-const parkAreas = HANOI_MAP.greenery.filter(({ id, kind }) => kind === "park" && (id === 91 || id === 0));
+// POI ghế đá ở vỉa hè, dùng điểm trong công viên Bến Sen để nhận diện ranh OSM.
+const PARK_ANCHORS = [{ x: 170, y: 269 }, HANOI_PARK_LANDMARKS.nha_bat_giac];
+function inParkPolygon(point: Point, { outline, holes }: (typeof HANOI_MAP.greenery)[number]) {
+  return insideRing(point, outline) && !holes?.some((hole) => insideRing(point, hole));
+}
+export const HANOI_PARK_AREAS = HANOI_MAP.greenery.filter(
+  (area) => area.kind === "park" && PARK_ANCHORS.some((point) => inParkPolygon(point, area)),
+);
 
 /** Vùng mini-game công viên theo tọa độ người chơi ngoài phố. */
 export function inParkArea(pos: Point): boolean {
   const point = fromHanoiWorld(pos);
-  return parkAreas.some(({ outline, holes }) =>
-    insideRing(point, outline) && !holes?.some((hole) => insideRing(point, hole)),
-  ) && hanoiSurfaceAt(point) !== "road";
+  return HANOI_PARK_AREAS.some((area) => inParkPolygon(point, area)) && hanoiSurfaceAt(point) !== "road";
 }
 function inPoiRange(p: Point, poi: PoiDef, locations: readonly Point[]) {
   if (poi.code === FISHING_CONFIG.poi || poi.code === FISHING_CONFIG.eastPoi)
@@ -359,6 +365,14 @@ export function nearestCityPoi(p: Point): PoiDef | null {
     }
   }
   return best;
+}
+
+/** Phím E ưu tiên dịch vụ tại chỗ, kể cả khi cửa nằm trong công viên. */
+export function cityPoiShortcut(nearest: PoiDef | null, inPark: boolean) {
+  if (inPark && (!nearest || nearest.code === PARK_POI_CODE)) {
+    return { code: PARK_POI_CODE, minigame: true as const };
+  }
+  return nearest ? { code: nearest.code } : null;
 }
 export function isOnRoad(p: Point): boolean {
   const q = fromHanoiWorld(p);

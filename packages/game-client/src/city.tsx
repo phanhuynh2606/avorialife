@@ -20,6 +20,7 @@ import {
   WORLD_CONFIG,
   isNearPoi,
   inParkArea,
+  cityPoiShortcut,
   nearestCityPoi,
   poiLocations,
   poiDoorAreas,
@@ -251,12 +252,8 @@ function PoiKey({ bridge }: { bridge: GameBridge }) {
       )
         return;
       const pos = { x: playerPos.x, y: playerPos.z };
-      if (inParkArea(pos)) {
-        bridge.emit({ type: "openCityPoi", code: PARK_POI_CODE, minigame: true });
-        return;
-      }
-      const best = nearestCityPoi(pos);
-      if (best) bridge.emit({ type: "openCityPoi", code: best.code });
+      const action = cityPoiShortcut(nearestCityPoi(pos), inParkArea(pos));
+      if (action) bridge.emit({ type: "openCityPoi", ...action });
     };
     window.addEventListener("keydown", key);
     return () => {

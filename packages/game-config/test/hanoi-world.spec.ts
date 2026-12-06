@@ -3,6 +3,7 @@ import {
   HANOI_BASE_MAP,
   HANOI_MAP,
   HANOI_PARK_LANDMARKS,
+  HANOI_PARK_AREAS,
   hanoiAccess,
   NAM_HUONG_VISITOR_ENTRY,
   VUA_LE_VISIT,
@@ -48,6 +49,8 @@ import {
   inParkArea,
   PARK_POI_CODE,
   poiDoorAreas,
+  poiLocations,
+  cityPoiShortcut,
   indexHanoiStreets,
   isAtExactPoi,
   nearestCityPoi,
@@ -66,6 +69,7 @@ import {
   interiorWalkable,
   nearInteriorDoor,
 } from "../src";
+import { insideRing } from "../src/hanoi-walk";
 
 it("leaves 1.2 m of walkable clearance between showroom displays and reception", () => {
   const room = Object.values(INTERIORS).find((def) => def.kind === "showroom")!;
@@ -200,6 +204,32 @@ describe("Hanoi main city", () => {
     const bench = toHanoiWorld({ x: 171.7, y: 283 });
     expect(isNearPoi(bench, PARK_POI_CODE)).toBe(true);
     expect(inParkArea(bench)).toBe(false);
+    expect(cityPoiShortcut(nearestCityPoi(bench), false)).toEqual({ code: PARK_POI_CODE });
+  });
+
+  it("selects exactly one park polygon for each landmark", () => {
+    const anchors = [{ x: 170, y: 269 }, HANOI_PARK_LANDMARKS.nha_bat_giac];
+    expect(HANOI_PARK_AREAS).toHaveLength(2);
+    const matches = HANOI_PARK_AREAS.map(({ outline, holes }) =>
+      anchors.map((p) => insideRing(p, outline) && !holes?.some((hole) => insideRing(p, hole))),
+    );
+    expect(matches).toEqual(expect.arrayContaining([[true, false], [false, true]]));
+  });
+
+  it("uses E for the nearby service at every POI with an interaction point in the park", () => {
+    const checked = new Set<string>();
+    for (const poi of POIS) {
+      if (poi.code === PARK_POI_CODE) continue;
+      const points = [...poiLocations(poi), ...(poiDoorAreas(poi.code) ?? []).map(({ at }) => at)];
+      for (const point of points) {
+        if (!inParkArea(point) || !isNearPoi(point, poi.code)) continue;
+        expect(cityPoiShortcut(nearestCityPoi(point), true)).toEqual({ code: poi.code });
+        checked.add(poi.code);
+      }
+    }
+    expect([...checked]).toEqual(expect.arrayContaining(["tiem_tien_loi", "ben_tau"]));
+    expect(cityPoiShortcut(nearestCityPoi(toHanoiWorld(HANOI_PARK_LANDMARKS.nha_bat_giac)), true))
+      .toEqual({ code: PARK_POI_CODE, minigame: true });
   });
 
   it("opens all four sides of the ring road and stops movement at the perimeter wall", () => {
@@ -466,6 +496,9 @@ describe("Hanoi main city", () => {
           const point = local(x * 0.999, y * 0.999);
           expect.soft(streets(fromHanoiWorld(point)), code).not.toBe("road");
           expect.soft(isNearPoi(point, code), `${code} (${x}, ${y})`).toBe(true);
+          if (code !== PARK_POI_CODE && inParkArea(point)) {
+            expect.soft(cityPoiShortcut(nearestCityPoi(point), true), code).toEqual({ code });
+          }
         }
       }
       expect.soft(isNearPoi(local(0, halfDepth + 0.05), code), code).toBe(false);

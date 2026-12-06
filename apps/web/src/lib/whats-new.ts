@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.06",
     date: "06/12/2026",
     items: [
+      "Ở cửa hàng tiện lợi hoặc điểm Dọn rác trong công viên, phím E mở tương tác tại chỗ. Nút Mở sảnh trò chơi vẫn hiện riêng.",
       "Bấm E hoặc chạm Mở sảnh trò chơi ở Công Viên Bến Sen và Vườn hoa Lý Thái Tổ, kể cả dưới mái Nhà Bát Giác. Hai khu dùng chung sảnh bàn.",
       "Màn tải kể chuyện phố Hoa Sữa, nhắc việc đang làm và gợi ý theo nơi đến. Hàng xóm đợi bạn vào cảnh rồi mới bắt chuyện.",
       "Camera phản hồi mượt hơn khi bạn lùi xe sát nhà hoặc đi dọc dãy nhà ống.",
