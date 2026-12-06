@@ -5,7 +5,7 @@ import { HANOI_MAP, type HanoiMap } from "./hanoi-map";
 import { hanoiPerimeterBounds, perimeterWalls } from "./hanoi-perimeter";
 import { DEN_BA_KIEU_BUILDING_ID, DEN_NGOC_SON_BUILDING_ID, DINH_NAM_HUONG_BUILDING_ID, DINH_NAM_HUONG_OBSTACLES, DINH_TRAN_BA_BUILDING_ID, HANOI_LANDMARK_POSE, hanoiAccess, namHuongEntranceRise } from "./hanoi-planning";
 import { HANOI_STREET_POST, planStreetLife as planStreetLifeForMap } from "./hanoi-street-life";
-import { indexHanoiStreets } from "./hanoi-street-layout";
+import { indexHanoiStreets, planHanoiStreets, streetStrip } from "./hanoi-street-layout";
 import { containsStationDriveway, stationDriveway, stationRamp, stationSolidParts, STATION_DRIVEWAY_WIDTH } from "./hanoi-station-layout";
 import { FUEL_STATIONS } from "./world";
 import { FISHING_CONFIG } from "./fishing";
@@ -681,6 +681,33 @@ const REPLACED_COLLISION_IDS = new Set([
 ]);
 const THE_HUC_DECK_BUILDING_ID = 0;
 
+const streetCache = new WeakMap<HanoiMap, ReturnType<typeof planHanoiStreets>>();
+
+/** Dùng cùng hình học dải phân cách cho renderer và collider xe. */
+export function planHanoiMapStreets(map: HanoiMap) {
+  let streets = streetCache.get(map);
+  if (!streets) {
+    const ramps = HANOI_GATES.map((gate) => streetStrip(courtPoint(gate, 0, COURT_DEPTH / 2), gate.entrance, 4.2));
+    const stationSidewalkCuts: Point[][] = [];
+    const surfaceAt = indexHanoiStreets(map.roads);
+    for (const lot of map.lots ?? []) {
+      if (!(lot.id in FUEL_STATIONS)) continue;
+      const { from, to } = stationDriveway(lot);
+      ramps.push(streetStrip(from, to, STATION_DRIVEWAY_WIDTH));
+      const ramp = stationRamp(lot, surfaceAt);
+      stationSidewalkCuts.push(streetStrip(ramp.from, ramp.to, STATION_DRIVEWAY_WIDTH));
+    }
+    const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
+    const maintenanceGaps = festiveLamps.map(({ x, z, yaw }) => {
+      const dx = Math.sin(yaw) * 0.65, dy = Math.cos(yaw) * 0.65;
+      return streetStrip({ x: x - dx, y: z - dy }, { x: x + dx, y: z + dy }, 3.2);
+    });
+    streets = planHanoiStreets(map.roads, ramps, maintenanceGaps, stationSidewalkCuts);
+    streetCache.set(map, streets);
+  }
+  return streets;
+}
+
 export function createHanoiMapWalk(map: HanoiMap) {
   const { poles, lamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
   const posts = [
@@ -704,8 +731,12 @@ export function createHanoiMapWalk(map: HanoiMap) {
     .filter(({ id, glb }) => !REPLACED_COLLISION_IDS.has(id) && !(glb && id === THE_HUC_DECK_BUILDING_ID))
     .map((house) => recessed.has(house) ? { ...house, outline: groundFloorOutline(house) } : house);
   const hasBoardwalk = map.cityId === HANOI_MAP.cityId;
+  const { medianCurbs, medianHedges } = planHanoiMapStreets(map);
   const walk = createHanoiWalk([
     ...buildings,
+    ...[...medianCurbs, ...medianHedges].map((ring, index) => ({
+      id: -220000 - index, outline: [...ring, ring[0]!], vehicleOnly: true,
+    })),
     ...(map.lots ?? []).flatMap((lot, i) => stationSolidParts(lot).map(({ x, z, width, depth }, j) =>
       courtRect(lot, -210000 - i * 100 - j, x, z, width, depth))),
     ...DINH_NAM_HUONG_OBSTACLES,

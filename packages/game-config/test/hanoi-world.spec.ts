@@ -110,6 +110,28 @@ it("leaves a recessed ground-floor entrance open and blocks the actual back wall
   expect(walk.sweepVehicle({ x: 95, y: 381, yaw }, { x: 95, y: 383, yaw }, car).hit).not.toBeNull();
 });
 
+it("blocks car and motorbike sweeps through a solid median but leaves the junction open", () => {
+  const walk = createHanoiMapWalk({
+    ...HANOI_MAP,
+    buildings: [], water: [], plots: [],
+    roads: [
+      { id: 674, kind: "secondary", line: [{ x: 0, y: 106 }, { x: 60, y: 106 }] },
+      { id: 677, kind: "secondary", line: [{ x: 0, y: 94 }, { x: 60, y: 94 }] },
+      { id: 1, kind: "residential", line: [{ x: 45, y: 84 }, { x: 45, y: 116 }] },
+    ],
+  });
+  for (const vehicle of ["car", "motorbike"]) {
+    const cross = (x: number) => walk.sweepVehicle(
+      { x, y: 94, yaw: 0 },
+      { x, y: 106, yaw: 0 },
+      HANOI_VEHICLE_FOOTPRINTS[vehicle]!,
+    );
+    expect(cross(20).hit).not.toBeNull();
+    expect(cross(45).hit).toBeNull();
+  }
+  expect(walk.clear({ x: 45, y: 94 }, { x: 45, y: 106 })).toBe(true);
+});
+
 it("blocks the motorbike footprint at street-level walls of rendered Hanoi buildings", () => {
   const alleyNames = new Set(HANOI_MAP.roads.flatMap(({ kind, name }) =>
     name && (kind === "ngo" || kind === "ngach") ? [name] : [],
@@ -480,10 +502,10 @@ describe("Hanoi main city", () => {
       expect(isNearPoi(poi.at, poi.code), poi.code).toBe(true);
     }
   });
-  it("keeps the NPC door outlines on walkable ground and shares their bounds with interaction", () => {
+  it("keeps the POI door outlines on walkable ground and shares their bounds with interaction", () => {
     const streets = indexHanoiStreets(HANOI_MAP.roads);
     const doors = POIS.flatMap(({ code }) => (poiDoorAreas(code) ?? []).map((area) => ({ code, ...area })));
-    expect(doors).toHaveLength(21);
+    expect(doors).toHaveLength(22);
     for (const door of doors) {
       const { code, at, yaw, halfWidth, halfDepth } = door;
       const local = (x: number, y: number) => ({

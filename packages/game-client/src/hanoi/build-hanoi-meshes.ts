@@ -1,6 +1,6 @@
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HANOI_GATES, HANOI_SURFACE, planHanoiStreets, planRoadMarkings, planStreetLife, streetStrip, gateCourt, courtPoint, COURT_DEPTH, hanoiFootHeight, indexHanoiStreets, groundFloorOutline, stationDriveway, stationRamp, STATION_DRIVEWAY_WIDTH, FUEL_STATIONS, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
+import { HANOI_GATES, HANOI_SURFACE, planHanoiMapStreets, planRoadMarkings, gateCourt, hanoiFootHeight, groundFloorOutline, isPedestrianPath, roadWidth, type HanoiMap, type HanoiPoint as Point, type HanoiPolygon as Polygon } from "@avoria/game-config";
 import { ALLEY_TINT, surfaceKindAt } from "./district-surfaces";
 import type { CameraFootprint } from "./camera-footprints";
 import { OPEN_SHOP, hasFlatRoof, hasSimpleFacade, houseHash, houseWallColor, isOpenShop, proceduralBuildings, facadeIsExposed, indexFacadeNeighbors } from "./hanoi-houses";
@@ -163,30 +163,7 @@ function gutterGeometry(roads: HanoiMap["roads"]) {
   return g;
 }
 
-/** Lòng đường/vỉa hè/lối đi tính một lần, dùng chung cho HanoiGeometry và phố cổ kiểu lab. */
-const streetCache = new WeakMap<HanoiMap, ReturnType<typeof planHanoiStreets>>();
-export function cityStreets(map: HanoiMap) {
-  let s = streetCache.get(map);
-  if (!s) {
-    const ramps = HANOI_GATES.map((g) => streetStrip(courtPoint(g, 0, COURT_DEPTH / 2), g.entrance, 4.2));
-    const stationSidewalkCuts: Point[][] = [];
-    const surfaceAt = indexHanoiStreets(map.roads);
-    for (const lot of map.lots ?? []) {
-      if (!(lot.id in FUEL_STATIONS)) continue;
-      const { from, to } = stationDriveway(lot);
-      ramps.push(streetStrip(from, to, STATION_DRIVEWAY_WIDTH));
-      const ramp = stationRamp(lot, surfaceAt);
-      stationSidewalkCuts.push(streetStrip(ramp.from, ramp.to, STATION_DRIVEWAY_WIDTH));
-    }
-    const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
-    const maintenanceGaps = festiveLamps.map(({ x, z, yaw }) => {
-      const dx = Math.sin(yaw) * 0.65, dy = Math.cos(yaw) * 0.65;
-      return streetStrip({ x: x - dx, y: z - dy }, { x: x + dx, y: z + dy }, 3.2);
-    });
-    streetCache.set(map, (s = planHanoiStreets(map.roads, ramps, maintenanceGaps, stationSidewalkCuts)));
-  }
-  return s;
-}
+export { planHanoiMapStreets as cityStreets } from "@avoria/game-config";
 
 export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFootprints?: CameraFootprint[]) {
   const buildings: THREE.BufferGeometry[] = [];
@@ -256,7 +233,7 @@ export function buildHanoiMeshes(map: HanoiMap, compactFacades = false, cameraFo
     else if (pitched) buildings.push(pitched);
     else if (!minHeight && !simple) buildings.push(...roofClutter(house, height, wall));
   }
-  const streets = cityStreets(map);
+  const streets = planHanoiMapStreets(map);
   const flatMesh = (rings: Point[][], height: number) => {
     const vertices: number[] = [];
     for (const ring of rings)

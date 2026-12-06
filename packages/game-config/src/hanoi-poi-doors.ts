@@ -1,5 +1,5 @@
 import { frontFrame, VAN_PHONG_PHUONG_LOT_ID } from "./hanoi-house-footprints";
-import { CONVENIENCE_STORES, courtPoint, HANOI_GATES, HANOI_STALLS, HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame, STALL_Z } from "./hanoi-layout";
+import { CONVENIENCE_STORES, courtPoint, HANOI_GATES, HANOI_STALLS, HANOI_SURFACE, SERVICE_BUILDINGS, serviceBuildingFrame, serviceLots, STALL_Z } from "./hanoi-layout";
 import { HANOI_MAP } from "./hanoi-map";
 import type { Point } from "./world";
 
@@ -80,6 +80,10 @@ const LANDINGS = {
 } as const satisfies Partial<Record<(typeof SERVICE_BUILDINGS)[number]["code"], readonly [number, DoorSpace?]>>;
 
 export const HANOI_POI_DOORS: ReadonlyMap<string, readonly PoiDoorArea[]> = new Map([
+  // Vùng đón xe nằm phía trong quảng trường, trước mép vỉa hè.
+  ["quang_truong", [doorArea({ x: serviceLots.quang_truong[0], y: serviceLots.quang_truong[1] }, 0, {
+    back: -8, front: 1, width: 14,
+  })]],
   ["van_phong_phuong", [doorArea({
       x: WARD_OFFICE_FRAME.center.x + nx * WARD_DOOR_OFFSET,
       y: WARD_OFFICE_FRAME.center.y + ny * WARD_DOOR_OFFSET,
