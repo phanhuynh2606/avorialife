@@ -6,8 +6,8 @@ import {
 } from "@avoria/contracts";
 import {
   DRIVING_LICENSE,
+  DRIVING_EXAM_SHOP_POI,
   POIS,
-  SHIPPER_GEAR_POI,
   type DrivingLicense,
 } from "@avoria/game-config";
 import type { DrivingExamState } from "../../hooks/use-driving-exam";
@@ -19,7 +19,6 @@ import styles from "./DrivingExam.module.css";
 const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
-const VEHICLE_SHOP = POIS.find((poi) => poi.code === SHIPPER_GEAR_POI);
 const FAILURE_TEXT: Record<string, string> = {
   theory:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
@@ -149,6 +148,9 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
               );
               const licensed = board.licenses.includes(license);
               const vehicleReason = board.missingVehicleReasons?.[license];
+              const vehicleShop = POIS.find(
+                (poi) => poi.code === DRIVING_EXAM_SHOP_POI[license],
+              );
               const wait = previous?.retryAt
                 ? Date.parse(previous.retryAt) - now
                 : 0;
@@ -185,16 +187,16 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                           ? `Thi lại sau ${Math.max(1, Math.floor(wait / 1000))} giây`
                           : `Đăng ký thi · ${board.offer.feeXu[license]} Xu`}
                       </button>
-                      {vehicleReason && VEHICLE_SHOP && (
+                      {vehicleReason && vehicleShop && (
                         <button
                           type="button"
                           className="gpn-btn sm alt"
                           onClick={() => {
-                            pinCityPoi(VEHICLE_SHOP);
+                            pinCityPoi(vehicleShop);
                             onClose();
                           }}
                         >
-                          Dẫn đường đến {VEHICLE_SHOP.name}
+                          Dẫn đường đến {vehicleShop.name}
                         </button>
                       )}
                     </>

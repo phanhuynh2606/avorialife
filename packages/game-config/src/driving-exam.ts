@@ -1,11 +1,15 @@
 import { z } from "zod";
 import { POIS } from "./hanoi-world";
-import { POI_SERVICE } from "./world";
+import { POI_SERVICE, VEHICLE_SHOP_POI } from "./world";
 
 export const DRIVING_LICENSE = { A1: "A1", B: "B" } as const;
 export type DrivingLicense =
   (typeof DRIVING_LICENSE)[keyof typeof DRIVING_LICENSE];
 export const DrivingLicenseSchema = z.nativeEnum(DRIVING_LICENSE);
+export const DRIVING_EXAM_SHOP_POI = {
+  [DRIVING_LICENSE.A1]: VEHICLE_SHOP_POI.CHU_BAY,
+  [DRIVING_LICENSE.B]: VEHICLE_SHOP_POI.ANH_KHOA,
+} as const;
 export const LICENSE_CENTER_POI = POIS.find((p) =>
   p.services?.includes(POI_SERVICE.LICENSE_EXAM),
 )!;

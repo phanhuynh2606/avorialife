@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  DRIVING_EXAM_SHOP_POI,
+  POIS,
   ShipperSchema,
   LICENSE_CENTER_POI,
   drivingGroundWalkable,
@@ -8,6 +10,19 @@ import {
 } from "../src";
 
 describe("config trung tâm sát hạch", () => {
+  it.each([
+    ["A1", ["motorbike", "ebike"], "Cửa Hàng Xe Chú Bảy"],
+    ["B", ["car"], "Showroom Ô Tô Anh Khoa"],
+  ] as const)(
+    "dẫn người thi hạng %s đến cửa hàng bán đúng xe",
+    (license, vehicles, name) => {
+      const poiCode = DRIVING_EXAM_SHOP_POI[license];
+      expect(POIS.find((poi) => poi.code === poiCode)?.name).toBe(name);
+      for (const code of vehicles)
+        expect(DEFAULT_GAMEPLAY_CONFIG.vehicles[code]?.soldAt).toBe(poiCode);
+    },
+  );
+
   it("bản shipper đã publish trước S2-13 dùng mặc định PO đã chốt", () => {
     const { drivingExam: _drivingExam, ...previous } =
       DEFAULT_GAMEPLAY_CONFIG.shipper;
