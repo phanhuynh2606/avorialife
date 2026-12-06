@@ -5,13 +5,19 @@ import {
   JoinIntentSchema,
   LeaveIntentSchema,
   LobbyIntentSchema,
+  MinigameInviteOptionsIntentSchema,
+  MinigameInviteReplyIntentSchema,
+  MinigameInviteSendIntentSchema,
   RealtimeEvents,
   type LobbyAck,
+  type MinigameInviteOptions,
 } from "@avoria/contracts";
 import { HubError, type HubPlayer, type MinigameHub } from "./hub";
+import type { MinigameInvites } from "./invites";
 
 type Reply =
   | LobbyAck
+  | MinigameInviteOptions
   | { ok: true; tableId?: string }
   | { ok: false; code: string; error: string };
 type Ack = (reply: Reply) => void;
@@ -38,12 +44,9 @@ interface IntentSchema<TIntent> {
   ): { success: true; data: TIntent } | { success: false };
 }
 
-export function registerMinigameHandlers(
-  socket: MinigameSocket,
-  hub: MinigameHub,
-): void {
+export function minigamePlayer(socket: MinigameSocket): HubPlayer {
   const { playerId, username } = socket.data;
-  const player: HubPlayer = {
+  return {
     playerId,
     name: username,
     // Sau Cloudflare → Traefik, handshake.address là IP Traefik (mọi người trùng nhau): lấy IP thật Cloudflare gửi kèm
@@ -56,9 +59,18 @@ export function registerMinigameHandlers(
     },
     get interior() {
       const i = socket.data.interior;
-      return i ? { code: i.code, room: i.room } : null;
+      return socket.connected && socket.data.zoneId && i ? { code: i.code, room: i.room } : null;
     },
   };
+}
+
+export function registerMinigameHandlers(
+  socket: MinigameSocket,
+  hub: MinigameHub,
+  invites?: MinigameInvites,
+): void {
+  const player = minigamePlayer(socket);
+  const { playerId } = player;
 
   function on<TIntent>(
     event: string,
@@ -122,4 +134,17 @@ export function registerMinigameHandlers(
     hub.act(playerId, intent);
     return { ok: true };
   });
+  if (invites) {
+    on(RealtimeEvents.MINIGAME_INVITE_OPTIONS, MinigameInviteOptionsIntentSchema, ({ targetId }) =>
+      invites.options(player, targetId),
+    );
+    on(RealtimeEvents.MINIGAME_INVITE_SEND, MinigameInviteSendIntentSchema, async ({ targetId, game }) => {
+      await invites.send(player, targetId, game);
+      return { ok: true };
+    });
+    on(RealtimeEvents.MINIGAME_INVITE_REPLY, MinigameInviteReplyIntentSchema, async ({ id, accept }) => ({
+      ok: true,
+      ...(await invites.reply(player, id, accept)),
+    }));
+  }
 }

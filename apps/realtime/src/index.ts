@@ -113,6 +113,10 @@ const rt = createRealtimeServer(server, {
   },
   chat: chatStore,
   minigameConfig,
+  minigameInviteBlocked: async (a, b) => !!(await db.playerBlock.findFirst({
+    where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] },
+    select: { blockerId: true },
+  })),
   minigameWallet,
   // 2 luồng phụ: bot Khó tính tới 2 giây/nước mà không làm khựng socket của người khác
   minigameBot: createBotPool(Number(process.env["MINIGAME_BOT_THREADS"]) || 2),

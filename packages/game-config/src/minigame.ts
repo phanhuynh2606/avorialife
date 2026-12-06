@@ -159,6 +159,9 @@ export const MinigameSchema = z.object({
     maxTablesPerGame: pos.default(10),
     endedTableTtlMs: pos,
     actRatePerSec: pos,
+    inviteTtlSeconds: pos.max(3600).default(30),
+    inviteMaxPending: pos.max(100).default(3),
+    invitePairCooldownSeconds: pos.max(3600).default(60),
   }),
   economy: z.object({
     free_chips: z.object({ startChips: pos }),
@@ -391,7 +394,7 @@ export const MINIGAME_CONFIG: MinigameConfig = MinigameSchema.parse({
     tala: TALA_GAME,
     sam: SAM_GAME,
   },
-} satisfies MinigameConfig);
+} satisfies z.input<typeof MinigameSchema>);
 
 export function minigameAvailable(
   config: MinigameConfig,

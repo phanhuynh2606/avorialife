@@ -325,8 +325,14 @@ export const HANOI_PARK_AREAS = HANOI_MAP.greenery.filter(
 
 /** Vùng mini-game công viên theo tọa độ người chơi ngoài phố. */
 export function inParkArea(pos: Point): boolean {
+  return parkAreaIndex(pos) !== -1;
+}
+
+/** Hai công viên dùng chung sảnh nhưng lời mời cần gặp nhau trong cùng một khu. */
+export function parkAreaIndex(pos: Point): number {
   const point = fromHanoiWorld(pos);
-  return HANOI_PARK_AREAS.some((area) => inParkPolygon(point, area)) && hanoiSurfaceAt(point) !== "road";
+  const index = HANOI_PARK_AREAS.findIndex((area) => inParkPolygon(point, area));
+  return index !== -1 && hanoiSurfaceAt(point) !== "road" ? index : -1;
 }
 function inPoiRange(p: Point, poi: PoiDef, locations: readonly Point[]) {
   if (poi.code === FISHING_CONFIG.poi || poi.code === FISHING_CONFIG.eastPoi)

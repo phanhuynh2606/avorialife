@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { api, ApiError } from "../../lib/api";
+import type { createRealtimeClient } from "../../lib/realtime";
+import { MinigameInvitePicker } from "../minigame/MinigameInvite";
 import { AlertDialog, Sheet } from "../ui";
 import type { FriendsData, VisitFarmData } from "../FriendsPanel";
 
@@ -10,13 +12,16 @@ export type PlayerCardTarget = { playerId: string; username: string; guildTag?: 
 
 type Relation = "friend" | "incoming" | "outgoing" | "none";
 
-/** Bấm vào người chơi khác ngoài phố: xem tên/bang, kết bạn, thăm vườn, chặn — khỏi phải đi tìm ID. */
-export function PlayerCardSheet({ target, onClose, onToast, onVisit }: {
+interface PlayerCardSheetProps {
   target: PlayerCardTarget;
+  rt: ReturnType<typeof createRealtimeClient> | null;
   onClose(): void;
   onToast(msg: string): void;
   onVisit(farm: VisitFarmData): void;
-}) {
+}
+
+/** Bấm người chơi ngoài phố để xem thẻ và mở các tương tác trực tiếp. */
+export function PlayerCardSheet({ target, rt, onClose, onToast, onVisit }: PlayerCardSheetProps) {
   const [relation, setRelation] = useState<Relation | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -87,6 +92,7 @@ export function PlayerCardSheet({ target, onClose, onToast, onVisit }: {
           <button type="button" className="gpn-btn" disabled={busy} onClick={accept}>Đồng ý kết bạn</button>
         )}
         <button type="button" className="gpn-btn alt" disabled={busy} onClick={visit}>Thăm vườn</button>
+        <MinigameInvitePicker rt={rt} targetId={target.playerId} onToast={onToast} onSent={onClose} />
         <button type="button" className="gpn-btn danger sm" disabled={busy} onClick={() => setConfirmBlock(true)}>Chặn</button>
       </div>
       {confirmBlock && (

@@ -338,6 +338,15 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ],
     },
     {
+      label: "Lời mời chơi hai người",
+      columns: ["Hạng mục", "Giới hạn"],
+      rows: [
+        ["Thời hạn lời mời", `${minigame.runtime.inviteTtlSeconds} giây`],
+        ["Lời mời gửi đang chờ mỗi người", minigame.runtime.inviteMaxPending],
+        ["Thời gian chờ để rủ lại cùng một người", `${minigame.runtime.invitePairCooldownSeconds} giây`],
+      ],
+    },
+    {
       label: "Thời tiết và mùa vụ",
       columns: ["Chỉ số", "Giá trị"],
       rows: [

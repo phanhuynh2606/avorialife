@@ -4,12 +4,14 @@ import { io, type Socket } from "socket.io-client";
 import {
   REALTIME_PROTOCOL_VERSION,
   RealtimeEvents,
+  MinigameInviteEventSchema,
   type ChatMessageEvent,
   type ChatSendAck,
   type CommandErrorEvent,
   type EmoteCodeContract,
   type JobStartIntent,
   type JobStateEvent,
+  type MinigameInvite,
   type MovementCorrectionEvent,
   type MarriageCelebration,
   type PlayerMarriageEvent,
@@ -28,7 +30,8 @@ export const REALTIME_URL =
   process.env.NEXT_PUBLIC_REALTIME_URL || "http://localhost:4001";
 export const CHAT_ACK_TIMEOUT_MS = 5_000;
 
-export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT";
+export type MinigameEvent = "MINIGAME_LOBBY" | "MINIGAME_CREATE" | "MINIGAME_JOIN" | "MINIGAME_LEAVE" | "MINIGAME_CMD" | "MINIGAME_ACT"
+  | "MINIGAME_INVITE_OPTIONS" | "MINIGAME_INVITE_SEND" | "MINIGAME_INVITE_REPLY";
 export type MinigameReply = { ok: true; tableId?: string } | { ok: false; code: string; error: string };
 
 export interface RealtimeHandlers {
@@ -43,6 +46,7 @@ export interface RealtimeHandlers {
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onMinigameState?: (t: TableView) => void;
+  onMinigameInvite?: (invite: MinigameInvite | null) => void;
   onShipperShiftEnd?: () => void;
   onShipperOffer?: (offer: ShipperOfferEvent) => void;
   onJobState?: (e: JobStateEvent) => void;
@@ -102,6 +106,7 @@ export function createRealtimeClient(
   });
 
   socket.on("disconnect", () => {
+    handlers.onMinigameInvite?.(null);
     if (wantJoin) handlers.onReconnecting(true);
   });
 
@@ -154,6 +159,10 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.MINIGAME_STATE, (t: TableView) => {
     tableVenue = t?.venue ?? null;
     handlers.onMinigameState?.(t);
+  });
+  socket.on(RealtimeEvents.MINIGAME_INVITE_STATE, (payload: unknown) => {
+    const invite = MinigameInviteEventSchema.safeParse(payload);
+    if (invite.success) handlers.onMinigameInvite?.(invite.data);
   });
   socket.on(RealtimeEvents.SHIPPER_SHIFT_END, () => handlers.onShipperShiftEnd?.());
   socket.on(RealtimeEvents.SHIPPER_OFFER, (raw: unknown) => {

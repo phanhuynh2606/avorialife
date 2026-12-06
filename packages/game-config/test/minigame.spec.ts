@@ -37,6 +37,15 @@ describe("Config Khu Trò Chơi", () => {
     })).toThrow(/sức chứa lưới/);
   });
 
+  it("dùng mặc định lời mời cho config đã publish trước khi có tính năng", () => {
+    const legacy: Record<string, unknown> = { ...MINIGAME_CONFIG.runtime };
+    delete legacy.inviteTtlSeconds;
+    delete legacy.inviteMaxPending;
+    delete legacy.invitePairCooldownSeconds;
+    expect(parseConfigPayload("minigame", { ...MINIGAME_CONFIG, runtime: legacy }).runtime)
+      .toMatchObject({ inviteTtlSeconds: 30, inviteMaxPending: 3, invitePairCooldownSeconds: 60 });
+  });
+
   it("chỉ mở game khi game và tier bật, đúng venue", () => {
     const config = structuredClone(MINIGAME_CONFIG);
     config.games.bantau.enabled = false;

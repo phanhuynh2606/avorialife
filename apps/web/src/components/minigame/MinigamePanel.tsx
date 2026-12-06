@@ -11,7 +11,7 @@ import { BOARDS } from "./boards";
 import { QuickRules } from "./QuickRules";
 import { LobbyBoard, economyName } from "./LobbyBoard";
 import { MoleGame } from "./MoleGame";
-import { INTERIORS } from "@avoria/game-config";
+import { INTERIORS, MINIGAME_CONFIG } from "@avoria/game-config";
 
 type Rt = ReturnType<typeof createRealtimeClient>;
 type Call = (event: MinigameEvent, payload?: unknown) => Promise<boolean>;
@@ -97,7 +97,7 @@ export function MinigamePanel({
     };
   }, [rt, venue, table, onToast]);
 
-  const gameName = (c: MinigameCode) => lobby?.games.find((g) => g.code === c)?.name ?? c;
+  const gameName = (c: MinigameCode) => lobby?.games.find((g) => g.code === c)?.name ?? MINIGAME_CONFIG.games[c].name;
   const quickJoin = async (quickGame: MinigameCode, economy: EconomyMode, stake: number) => {
     const r = await rt.minigame<MinigameReply>("MINIGAME_JOIN", { quick: { venue, game: quickGame, economy, stake } });
     if (r.ok) return;

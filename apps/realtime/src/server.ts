@@ -56,7 +56,8 @@ import {
 import type { ChatRateLimiter } from "./chat-rate-limiter";
 import type { ChatStore } from "./chat-store";
 import type { ConfigSource, MinigameConfigSource } from "./minigame/config-source";
-import { registerMinigameHandlers } from "./minigame/gateway";
+import { minigamePlayer, registerMinigameHandlers } from "./minigame/gateway";
+import { MinigameInvites } from "./minigame/invites";
 import { registerInteriorHandlers } from "./interior/gateway";
 import { registerChatHandlers } from "./chat/gateway";
 import { registerJobHandlers } from "./jobs/gateway";
@@ -147,6 +148,7 @@ export function createRealtimeServer(
     chat: ChatStore;
     rateLimiter: ChatRateLimiter;
     minigameConfig?: MinigameConfigSource;
+    minigameInviteBlocked?(a: string, b: string): Promise<boolean>;
     minigameWallet?: MinigameWalletStore;
     minigamePlayed?(playerIds: string[]): void;
     onZoneJoin?(playerId: string): void;
@@ -187,6 +189,10 @@ export function createRealtimeServer(
       return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.vehicle ?? null : null };
     }));
   }
+  const setMinigameTimer = (fn: () => void, ms: number) => {
+    const timer = setTimeout(fn, ms).unref();
+    return () => clearTimeout(timer);
+  };
   const minigame =
     opts.minigameConfig &&
     new MinigameHub({
@@ -205,12 +211,22 @@ export function createRealtimeServer(
         online.get(playerId)?.emit(RealtimeEvents.MINIGAME_STATE, view),
       now: Date.now,
       rng: () => randomInt(0x100000000) / 0x100000000,
-      setTimer: (fn, ms) => {
-        const timer = setTimeout(fn, ms).unref();
-        return () => clearTimeout(timer);
-      },
+      setTimer: setMinigameTimer,
     });
+  const invites = minigame && opts.minigameConfig && opts.minigameInviteBlocked &&
+    new MinigameInvites({
+      config: opts.minigameConfig,
+      isBlocked: opts.minigameInviteBlocked,
+      player: (id) => {
+        const socket = online.get(id);
+        return socket?.connected ? minigamePlayer(socket) : undefined;
+      },
+      emit: (id, invite) => online.get(id)?.emit(RealtimeEvents.MINIGAME_INVITE_STATE, invite),
+      now: Date.now,
+      setTimer: setMinigameTimer,
+    }, minigame);
   if (minigame) server.once("close", () => minigame.close());
+  if (invites) server.once("close", () => invites.close());
   const checkpointWrites = new Map<string, Promise<void>>();
   const fuelWrites = new Map<string, Promise<void>>();
   const isCurrent = (socket: GameSocket, lifecycle: number) =>
@@ -544,7 +560,7 @@ export function createRealtimeServer(
     }
     online.set(playerId, socket);
     writePresence(socket.data);
-    if (minigame) registerMinigameHandlers(socket, minigame);
+    if (minigame) registerMinigameHandlers(socket, minigame, invites);
     const jobs = opts.jobs && registerJobHandlers(socket, { store: opts.jobs, fail });
 
     // Ra phố: đứng lại chỗ cũ nếu checkpoint còn hợp lệ, không thì đứng trước Cổng Xóm Vườn
@@ -663,6 +679,7 @@ export function createRealtimeServer(
       socket.data.interior = undefined;
       void flushFuel(socket);
       leaveZone(socket);
+      invites?.dismissIncoming(playerId);
       socket.data.pos = undefined;
       socket.data.cityVisit = undefined;
       writePresence(socket.data);
@@ -851,6 +868,7 @@ export function createRealtimeServer(
       if (online.get(playerId) !== socket) return;
       online.delete(playerId);
       minigame?.disconnect(playerId);
+      invites?.dismissIncoming(playerId);
       opts.presence
         .del(presenceKey(playerId))
         .catch((e) => console.error("[Realtime] presence del failed", e));

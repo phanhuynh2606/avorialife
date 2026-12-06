@@ -752,6 +752,7 @@ export {
   nearestCityPoi,
   cityPoiShortcut,
   inParkArea,
+  parkAreaIndex,
   HANOI_PARK_AREAS,
   isCityPoiInteractive,
   poiLocations,

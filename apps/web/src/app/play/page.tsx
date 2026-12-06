@@ -49,6 +49,7 @@ import {
 import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
+import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
 import { api, ApiError, logout } from "../../lib/api";
 import { stealFrom } from "../../components/PlotPanel";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
@@ -195,6 +196,7 @@ export default function PlayPage() {
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
+    minigameInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
     chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
   } = useCity({
@@ -206,7 +208,7 @@ export default function PlayPage() {
     })),
     onMinigameState: (t) => {
       setMgTable(t);
-      if (t) { setMgGame(undefined); setMgVenue(t.venue); }
+      if (t) { setPlayerCard(null); setMgGame(undefined); setMgVenue(t.venue); }
     },
     onJobFinished: () => void load(),
   });
@@ -989,10 +991,13 @@ export default function PlayPage() {
         <ExpandPlotSheet key={buyPlot} plotIndex={buyPlot} onClose={() => setBuyPlot(null)} onDone={refreshAll} />,
         document.body,
       )}
+      {place === "city" && minigameInvite && realtimeRef.current && createPortal(
+        <MinigameInviteHud key={minigameInvite.id} invite={minigameInvite} rt={realtimeRef.current} onToast={setToast} />, document.body)}
       {playerCard && createPortal(
         <PlayerCardSheet
           key={playerCard.playerId}
           target={playerCard}
+          rt={realtimeRef.current}
           onClose={() => setPlayerCard(null)}
           onToast={setToast}
           onVisit={(visit) => {

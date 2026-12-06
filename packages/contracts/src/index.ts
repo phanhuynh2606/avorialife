@@ -573,6 +573,10 @@ export const RealtimeEvents = {
   MINIGAME_CMD: "minigame:cmd",
   MINIGAME_ACT: "minigame:act",
   MINIGAME_STATE: "minigame:state",
+  MINIGAME_INVITE_OPTIONS: "minigame:invite:options",
+  MINIGAME_INVITE_SEND: "minigame:invite:send",
+  MINIGAME_INVITE_REPLY: "minigame:invite:reply",
+  MINIGAME_INVITE_STATE: "minigame:invite:state",
   // Làm thêm ngoài phố: nhận ca, thao tác (Phụ quán), bỏ ca, xem trạng thái
   JOB_START: "job:start",
   JOB_ACT: "job:act",

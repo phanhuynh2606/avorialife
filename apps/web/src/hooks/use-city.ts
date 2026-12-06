@@ -3,7 +3,7 @@
 import { INTERIORS, JOBS_CONFIG, getGameDayKey, interiorOfZone } from "@avoria/game-config";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import type { createGameBridge } from "@avoria/game-client/bridge";
-import type { ChatMessageEvent, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
+import type { ChatMessageEvent, MinigameInvite, RealtimePlayerState, ShipperOfferEvent, TableView, ZoneSnapshotEvent } from "@avoria/contracts";
 import { createRealtimeClient } from "../lib/realtime";
 import { leaveReplacedSession } from "../lib/api";
 import { getJobState, setJobState } from "../lib/job-state";
@@ -68,6 +68,7 @@ export function useCity(input: Input) {
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
   const [shipperShiftVersion, setShipperShiftVersion] = useState(0);
   const [shipperOffer, setShipperOffer] = useState<ShipperOfferEvent | null>(null);
+  const [minigameInvite, setMinigameInvite] = useState<MinigameInvite | null>(null);
   const [chatPending, setChatPending] = useState(false);
   const [chatErr, setChatErr] = useState<string | null>(null);
   const [reportMsg, setReportMsg] = useState<ChatMessageEvent | null>(null);
@@ -125,6 +126,7 @@ export function useCity(input: Input) {
   const backToFarm = useCallback(() => {
     cb.current.closeModals();
     setShipperOffer(null);
+    setMinigameInvite(null);
     lastCityPosRef.current = null;
     resetCityView();
     serverInCityRef.current = false;
@@ -168,6 +170,7 @@ export function useCity(input: Input) {
     const rt = createRealtimeClient({
       // Đang ngồi bàn mà tải lại trang/nối lại: hub gửi lại bàn, mở panel đúng chỗ
       onMinigameState: (t) => cb.current.onMinigameState(t),
+      onMinigameInvite: setMinigameInvite,
       onShipperOffer: setShipperOffer,
       onShipperShiftEnd: () => {
         setShipperOffer(null);
@@ -302,6 +305,7 @@ export function useCity(input: Input) {
 
   return {
     shipperOffer,
+    minigameInvite,
     shipperShiftVersion,
     onShipperOfferAnswered: (orderId: string) =>
       setShipperOffer((offer) => offer?.offer.id === orderId ? null : offer),

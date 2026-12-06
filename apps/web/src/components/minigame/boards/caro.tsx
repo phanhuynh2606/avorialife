@@ -53,7 +53,7 @@ export default function CaroBoard({
         role="group"
         aria-label="Bàn cờ Caro"
         data-big={big}
-        style={{ gridTemplateColumns: `repeat(${size}, minmax(${big ? "36px" : "clamp(19px, 5.8vw, 24px)"}, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(${big ? "36px" : "0"}, 1fr))` }}
       >
         {board.map((cell, index) => {
           const row = Math.floor(index / size);
@@ -84,12 +84,14 @@ export default function CaroBoard({
           </svg>
         )}
       </div>
-      <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
-      {size > 10 && (
-        <button type="button" className="gpn-btn sm alt" onClick={() => setBig((b) => !b)}>
-          {big ? "Thu nhỏ bàn cờ" : "Phóng to ô (kéo để xem)"}
-        </button>
-      )}
+      <div className="gpn-row-wrap">
+        <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
+        {size > 10 && (
+          <button type="button" className="gpn-btn sm alt" onClick={() => setBig((b) => !b)}>
+            {big ? "Thu nhỏ bàn cờ" : "Phóng to ô (kéo để xem)"}
+          </button>
+        )}
+      </div>
       <style>{`
         .minigame-caro-scroll {
           max-width: 100%;
@@ -126,6 +128,7 @@ export default function CaroBoard({
           display: grid;
           place-items: center;
           aspect-ratio: 1;
+          min-width: 0;
           padding: 0;
           border: 0;
           border-right: 1px solid rgba(80, 120, 170, 0.28);

@@ -1,4 +1,3 @@
-import { randomInt, randomUUID } from "node:crypto";
 import type {
   ActIntent,
   CmdIntent,
@@ -15,17 +14,15 @@ import {
   MINIGAME_CODES,
   MOLE_GAME_POI,
   minigameAvailable,
-  resolveTableRules,
-  TableRulesError,
+  type MinigameConfig,
 } from "@avoria/game-config";
+import { createTable } from "./create-table";
 import { openXuMatch } from "./open-xu-match";
 import { isShortWager, type MinigameWalletStore } from "./wallet-store";
 
 import {
   type ActorMode,
   BOT_NAMES,
-  CODE_ALPHABET,
-  DEFAULT_BOT_LEVEL,
   type HubDeps,
   HubError,
   type HubPlayer,
@@ -40,6 +37,7 @@ import {
   seatOf,
   seatView,
   summary,
+  tableAtSpot,
 } from "./table";
 export { HubError, type HubDeps, type HubPlayer } from "./table";
 
@@ -87,113 +85,46 @@ export class MinigameHub {
     };
   }
 
-  async create(
+  async create(player: HubPlayer, intent: CreateIntent): Promise<{ tableId: string }> {
+    requireRange(player, intent.venue, intent.spot?.room);
+    const config = await this.deps.config.get();
+    requireRange(player, intent.venue, intent.spot?.room);
+    return this.openTable(player, intent, config);
+  }
+
+  createInvitedTable(
+    inviter: HubPlayer,
+    guest: HubPlayer,
+    game: MinigameCode,
+    venue: MinigameVenue,
+    config: MinigameConfig,
+  ): { tableId: string } {
+    requireRange(inviter, venue);
+    requireRange(guest, venue);
+    if (this.members.has(inviter.playerId)) {
+      throw new HubError("INVITER_AT_TABLE", "Người mời đang ở một bàn khác");
+    }
+    if (this.members.has(guest.playerId)) {
+      throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
+    }
+    return this.openTable(inviter, { game, venue, economy: "free_chips" }, config, guest);
+  }
+
+  private openTable(
     player: HubPlayer,
     intent: CreateIntent,
-  ): Promise<{ tableId: string }> {
-    const { game, venue, economy } = intent;
-    // Mở bàn từ sảnh trong Cung Giải Trí: tự gắn vào bàn 3D còn trống đúng trò để ai cũng thấy người ngồi
-    const spot = intent.spot ?? this.freeSpot(player, venue, game);
-    requireRange(player, venue, intent.spot?.room);
-    const config = await this.deps.config.get();
-    requireRange(player, venue, intent.spot?.room);
+    config: MinigameConfig,
+    partner?: HubPlayer,
+  ): { tableId: string } {
     if (this.members.has(player.playerId)) {
       throw new HubError("ALREADY_AT_TABLE", "Bạn đang ở một bàn khác");
     }
-    requireAvailable(config, game, venue);
-    const def = MINIGAMES[game]!;
-    const gameConfig = config.games[game];
-    if (economy === "ticket" || !gameConfig.economy.includes(economy)) {
-      throw new HubError(
-        "ECONOMY_UNAVAILABLE",
-        "Chế độ này chưa mở cho trò chơi",
-      );
-    }
-    const stake = economy === "xu_wager" ? (intent.stake ?? 0) : 0;
-    if (
-      economy === "xu_wager" &&
-      !config.economy.xu_wager.stakes.includes(stake)
-    ) {
-      throw new HubError("BAD_STAKE", "Mức cược không hợp lệ");
-    }
-    if (spot) {
-      // Bàn 3D giới hạn tự nhiên theo số bàn × số phòng nên không áp trần số bàn
-      const hall = INTERIORS[venue];
-      if (hall?.kind !== "game_hall" || hall.tables[spot.slot]?.game !== game)
-        throw new HubError("BAD_SPOT", "Bàn này không chơi trò đó");
-      if (this.spotTable(venue, spot))
-        throw new HubError(
-          "SPOT_TAKEN",
-          "Bàn này vừa có người mở, hãy ngồi vào",
-        );
-    } else {
-      const here = [...this.tables.values()].filter(
-        (table) => table.venue === venue && !table.spot,
-      );
-      if (here.length >= config.runtime.maxTablesPerVenue) {
-        throw new HubError("VENUE_FULL", "Địa điểm đã hết chỗ mở bàn");
-      }
-      if (
-        here.filter((table) => table.game === game).length >=
-        config.runtime.maxTablesPerGame
-      ) {
-        throw new HubError(
-          "VENUE_FULL",
-          "Trò này đã đủ bàn, hãy vào một bàn đang chờ",
-        );
-      }
-    }
-    let rules: ReturnType<typeof resolveTableRules>;
-    let opts: unknown;
-    try {
-      rules = resolveTableRules(
-        gameConfig,
-        economy,
-        intent.preset,
-        intent.tweaks,
-      );
-      // Luật chốt lúc mở bàn: Admin publish config mới chỉ áp dụng cho bàn mở sau
-      opts = def.parseOpts(rules.opts);
-    } catch (e) {
-      if (e instanceof TableRulesError)
-        throw new HubError("BAD_RULES", e.message);
-      throw e;
-    }
-    let code: string;
-    do {
-      code = Array.from(
-        { length: 5 },
-        () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
-      ).join("");
-    } while ([...this.tables.values()].some((table) => table.code === code));
-
-    const seats = Array<TableSeat>(gameConfig.players[1]).fill(null);
-    seats[0] = humanSeat(player);
-    const table: Table = {
-      id: randomUUID(),
-      code,
-      game,
-      venue,
-      economy,
-      stake,
-      status: "waiting",
-      hostId: player.playerId,
-      seats,
-      spectators: new Map(),
-      // Luật bàn lấy từ config publish để client không tự đặt tham số gameplay.
-      def,
-      config,
-      opts,
-      rules: rules.label,
-      ...(spot ? { spot } : {}),
-      botLevel: intent.botLevel ?? DEFAULT_BOT_LEVEL,
-      turn: 0,
-      deadline: null,
-      starting: false,
-      actors: new Map(),
-    };
+    const spot = intent.spot ?? this.freeSpot(player, intent.venue, intent.game);
+    const table = createTable(player, intent, config, [...this.tables.values()], spot, partner);
+    // Giữ cả hai ghế trước khi phát trạng thái bàn để người khác không thể chen vào.
     this.tables.set(table.id, table);
     this.members.set(player.playerId, table);
+    if (partner) this.members.set(partner.playerId, table);
     this.broadcast(table);
     return { tableId: table.id };
   }
@@ -445,13 +376,7 @@ export class MinigameHub {
 
   /** Bàn chưa kết thúc đang gắn ở bàn 3D này (mỗi chỗ tối đa 1). */
   private spotTable(venue: MinigameVenue, spot: TableSpot): Table | undefined {
-    return [...this.tables.values()].find(
-      (t) =>
-        t.venue === venue &&
-        t.spot?.room === spot.room &&
-        t.spot.slot === spot.slot &&
-        t.status !== "ended",
-    );
+    return tableAtSpot(this.tables.values(), venue, spot);
   }
 
   private requireWaiting(table: Table): void {

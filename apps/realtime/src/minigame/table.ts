@@ -132,6 +132,18 @@ export const BOT_NAMES = [
 export const DEFAULT_BOT_LEVEL: BotLevel = 2;
 export const SECOND_MS = 1000;
 
+export function tableAtSpot(
+  tables: Iterable<Table>,
+  venue: MinigameVenue,
+  spot: TableSpot,
+): Table | undefined {
+  for (const table of tables) {
+    if (table.venue === venue && table.spot?.room === spot.room &&
+      table.spot.slot === spot.slot && table.status !== "ended") return table;
+  }
+  return undefined;
+}
+
 export function humanSeat(player: HubPlayer): HumanSeat {
   return {
     kind: "human",
@@ -181,18 +193,21 @@ export function seatView(seat: TableSeat): SeatView {
 }
 
 // Trong nhà thì pos là toạ độ phòng: chỉ cần đang ở đúng nơi (room bỏ trống = phòng nào cũng được)
-export function requireRange(
+export function inRange(
   player: HubPlayer,
   venue: MinigameVenue,
   room?: number,
 ) {
   const { pos, interior } = player;
-  const ok = venue === PARK_POI_CODE
+  return venue === PARK_POI_CODE
     ? !interior && !!pos && inParkArea(pos) && isWalkable(pos)
     : interior
       ? interior.code === venue && (room === undefined || interior.room === room)
       : !!pos && isNearPoi(pos, venue);
-  if (!ok) {
+}
+
+export function requireRange(player: HubPlayer, venue: MinigameVenue, room?: number): void {
+  if (!inRange(player, venue, room)) {
     throw new HubError(
       "NOT_IN_RANGE",
       venue === PARK_POI_CODE ? "Bạn cần đứng trong khu công viên" : "Bạn cần đứng gần địa điểm này ngoài phố",

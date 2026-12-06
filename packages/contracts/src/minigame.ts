@@ -72,6 +72,31 @@ export const LobbyIntentSchema = z
   .strict();
 export type LobbyIntent = z.infer<typeof LobbyIntentSchema>;
 
+const InviteTargetSchema = z.object({ targetId: z.string().uuid() }).strict();
+export const MinigameInviteOptionsIntentSchema = InviteTargetSchema;
+export const MinigameInviteSendIntentSchema = InviteTargetSchema.extend({
+  game: MinigameCodeSchema,
+});
+export const MinigameInviteReplyIntentSchema = z.object({
+  id: z.string().uuid(),
+  accept: z.boolean(),
+}).strict();
+
+export const MinigameInviteOptionsAckSchema = z.object({
+  ok: z.literal(true),
+  venue: MinigameVenueSchema.nullable(),
+  games: z.array(z.object({ code: MinigameCodeSchema, name: z.string().min(1) })),
+});
+export type MinigameInviteOptions = z.infer<typeof MinigameInviteOptionsAckSchema>;
+
+export const MinigameInviteEventSchema = z.object({
+  id: z.string().uuid(),
+  inviterName: z.string().min(1),
+  gameName: z.string().min(1),
+  expiresAt: z.number().int().positive(),
+}).strict().nullable();
+export type MinigameInvite = NonNullable<z.infer<typeof MinigameInviteEventSchema>>;
+
 export const CreateIntentSchema = z
   .object({
     venue: MinigameVenueSchema,
