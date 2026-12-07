@@ -138,6 +138,7 @@ describe("Giao dịch bạn bè", () => {
       },
       pet: { findMany: vi.fn().mockResolvedValue([]) },
       decorPlacement: { findMany: vi.fn().mockResolvedValue([]) },
+      marriage: { findFirst: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;
     const social = new SocialService(
       prisma,
