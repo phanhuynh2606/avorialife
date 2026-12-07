@@ -7,7 +7,7 @@ import * as THREE from "three/webgpu";
 import { PETS_CONFIG, SHIBA_PET_SPECIES } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
-import { bestieLine, Grow, PetAccessoryMesh, PetHold, PetLabel, PetResponse, type PetReaction } from "./PetCompanion";
+import { bestieLine, Grow, PetHold, PetLabel, PetResponse, type PetReaction } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
 import { Lot, Sign } from "./livestockLayer";
@@ -351,8 +351,7 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
             <PetHold bridge={pet?.id ? bridge : undefined} petId={pet?.id ?? ""}>
               <PetResponse species={SHIBA_PET_SPECIES} scale={pet?.scale} reaction={reaction && reaction.petId === pet?.id ? reaction : undefined}>
                 <Grow scale={pet?.scale}>
-                  <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} />
-                  <PetAccessoryMesh code={pet?.accessory} />
+                  <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} accessory={pet?.accessory} />
                 </Grow>
               </PetResponse>
             </PetHold>

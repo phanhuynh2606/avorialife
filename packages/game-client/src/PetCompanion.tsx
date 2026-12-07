@@ -2,7 +2,6 @@ import { PET_MODELS } from "@avoria/assets-manifest";
 import {
   getPetGait,
   isPetSpecies,
-  PET_ACCESSORY,
   PET_TRICK,
   PET_LOCOMOTION,
   SHIBA_PET_SPECIES,
@@ -31,6 +30,7 @@ import { FarmAnimal } from "./FarmAnimal";
 import { useDispose } from "./hooks/use-dispose";
 import { usePrecompiled } from "./hooks/use-precompiled";
 import { namePlate } from "./npcs";
+import { PetAccessoryMesh } from "./PetAccessoryMesh";
 
 // Cài đặt "Hiện tên thú cưng" (Hud gửi qua bridge → GameCanvas gọi setPetNamesShown)
 let petNamesShown = true;
@@ -90,7 +90,7 @@ const TRICK_CLIPS = {
     new THREE.NumberKeyframeTrack(".position[y]", [0, 0.2, 0.58, 0.98, 1.15], [0, 0.16, 0.41, 0.18, 0]),
   ]),
 };
-const FRONT_PAW_BONES = ["frontUpr.L", "frontLeg.L_02", "frontLeg.L_03", "frontLwr.L"];
+const FRONT_PAW_BONES = ["frontUprL", "frontLegL_02", "clavicleL"];
 
 function shakeClip(body: THREE.Group) {
   const clip = TRICK_CLIPS[PET_TRICK.SHAKE];
@@ -257,9 +257,10 @@ interface PetMeshProps {
   motion?: PetGait;
   playbackRate?: RefObject<number>;
   hungry?: boolean;
+  accessory?: string | null;
 }
 
-function PetMesh({ species, motion = "idle", playbackRate, hungry }: PetMeshProps) {
+function PetMesh({ species, motion = "idle", playbackRate, hungry, accessory }: PetMeshProps) {
   return (
     <Suspense fallback={null}>
       {species === SHIBA_PET_SPECIES ? (
@@ -268,40 +269,13 @@ function PetMesh({ species, motion = "idle", playbackRate, hungry }: PetMeshProp
           at={[0, 0, 0]}
           action={hungry ? "sleep" : motion}
           playbackRate={playbackRate}
+          accessory={accessory}
         />
       ) : (
-        <AnimatedPet species={species} motion={motion} playbackRate={playbackRate} hungry={hungry} />
+        <AnimatedPet species={species} motion={motion} playbackRate={playbackRate} hungry={hungry} accessory={accessory} />
       )}
     </Suspense>
   );
-}
-
-export function PetAccessoryMesh({ code }: { code?: string | null }) {
-  switch (code) {
-    case PET_ACCESSORY.COLLAR:
-      return <mesh position={[0, 0.33, 0.13]} rotation-x={0.45}>
-        <torusGeometry args={[0.126, 0.018, 6, 16]} />
-        <meshStandardMaterial color="#db5651" />
-      </mesh>;
-    case PET_ACCESSORY.BOW:
-      return <group position={[0, 0.37, 0.24]}>
-        {[-1, 1].map((side) => <mesh key={side} position-x={side * 0.06} rotation-z={side * 0.32}>
-          <sphereGeometry args={[0.075, 8, 6]} />
-          <meshStandardMaterial color="#ec86a6" />
-        </mesh>)}
-        <mesh scale={0.64}>
-          <sphereGeometry args={[0.075, 8, 6]} />
-          <meshStandardMaterial color="#a53d5c" />
-        </mesh>
-      </group>;
-    case PET_ACCESSORY.COAT:
-      return <mesh position={[0, 0.33, -0.1]} scale={[0.15, 0.095, 0.23]}>
-        <sphereGeometry args={[1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
-        <meshStandardMaterial color="#5d9daf" side={THREE.DoubleSide} />
-      </mesh>;
-    default:
-      return null;
-  }
 }
 
 interface AnimatedPetProps extends Omit<PetMeshProps, "species" | "motion"> {
@@ -309,7 +283,7 @@ interface AnimatedPetProps extends Omit<PetMeshProps, "species" | "motion"> {
   motion: PetGait;
 }
 
-function AnimatedPet({ species, motion, playbackRate, hungry }: AnimatedPetProps) {
+function AnimatedPet({ species, motion, playbackRate, hungry, accessory }: AnimatedPetProps) {
   const { scene, animations } = useGLTF(PET_MODELS[species]);
   const model = useMemo(() => {
     const copy = clone(scene);
@@ -348,7 +322,12 @@ function AnimatedPet({ species, motion, playbackRate, hungry }: AnimatedPetProps
   });
 
   const ready = usePrecompiled(model);
-  return <group visible={ready}><primitive object={model} dispose={null} /></group>;
+  return (
+    <group visible={ready}>
+      <primitive object={model} dispose={null} />
+      {accessory && <PetAccessoryMesh code={accessory} species={species} source={scene} model={model} />}
+    </group>
+  );
 }
 
 interface HomePetsProps {
@@ -383,8 +362,7 @@ export function HomePets({ pets, ownerName, bridge, reaction, clockOffset = 0, r
               <PetHold bridge={bridge} petId={pet.id}>
                 <PetResponse species={pet.species} scale={pet.scale} reaction={reaction?.petId === pet.id ? reaction : undefined}>
                   <Grow scale={pet.scale}>
-                    <PetMesh species={pet.species} hungry={pet.fedUntil !== undefined && !fed} />
-                    <PetAccessoryMesh code={pet.accessory} />
+                    <PetMesh species={pet.species} hungry={pet.fedUntil !== undefined && !fed} accessory={pet.accessory} />
                   </Grow>
                 </PetResponse>
               </PetHold>
@@ -551,8 +529,7 @@ export function PetCompanion({ species, name, owner, scale, bestie, ownerName, r
       <group ref={body}>
         <PetResponse species={species} reaction={activeReaction}>
           <PetMesh key={species} species={species} motion={motion} playbackRate={playbackRate}
-            hungry={activeReaction?.fed === false && motion === "idle"} />
-          <PetAccessoryMesh code={accessory} />
+            hungry={activeReaction?.fed === false && motion === "idle"} accessory={accessory} />
         </PetResponse>
       </group>
       {name && <PetLabel name={name} sub={bestieLine(bestie, ownerName)} scale={scale ?? 1} />}

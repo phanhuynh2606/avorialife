@@ -32,6 +32,12 @@
   flex: none;
 }
 
+.iconLabel span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 .stage {
   justify-self: start;
   padding: 2px 7px;

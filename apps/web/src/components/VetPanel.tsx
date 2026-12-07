@@ -11,6 +11,7 @@ import {
 import {
   CROPS_CONFIG,
   FISHING_CONFIG,
+  PET_ACCESSORY,
   PET_ROLE,
   POIS,
   POI_SERVICE,
@@ -35,7 +36,7 @@ interface VetPanelProps {
   onPetsLoaded?: (pets: PetsView) => void;
   feedPetId?: string;
   spousePet?: Pick<PetView, "id" | "name" | "species" | "fedUntil"> | null;
-  onPetted?: (petId: string, fedUntil: string | null) => void;
+  onCare?: (petId: string, fedUntil: string | null) => void;
   onTrick?: (event: PetReactionEvent) => void;
 }
 
@@ -48,6 +49,11 @@ const FOOD_NAMES = new Map([
 const STAGE_NAMES = ["Con non", "Nhỡ", "Trưởng thành"] as const;
 const TICKET_ICON = "/icons/pets/rename-ticket.webp";
 const PET_PANEL_ICON = "/icons/pets/shiba.webp";
+const ACCESSORY_ICONS = new Map<string, string>([
+  [PET_ACCESSORY.COLLAR, "/icons/pets/accessory-collar.webp"],
+  [PET_ACCESSORY.BOW, "/icons/pets/accessory-bow.webp"],
+  [PET_ACCESSORY.COAT, "/icons/pets/accessory-coat.webp"],
+]);
 const CLINIC = POIS.find((poi) => poi.services?.includes(POI_SERVICE.VET));
 
 function formatGifts(gifts: readonly { name: string; qty: number }[]) {
@@ -74,7 +80,7 @@ export function VetPanel({
   onPetsLoaded,
   feedPetId,
   spousePet,
-  onPetted,
+  onCare,
   onTrick,
 }: VetPanelProps) {
   const [view, setView] = useState<PetsView | null>(null);
@@ -117,7 +123,7 @@ export function VetPanel({
       throw error;
     }
   }, [onPetsLoaded]);
-  const { busy, error, act } = usePanelAction(load, onChanged, (result) => {
+  const { busy, error, act } = usePanelAction(load, onChanged, (result, path) => {
     setNotice("");
     const reaction = PetReactionSchema.safeParse(result);
     if (reaction.success && reaction.data.trick) onTrick?.(reaction.data);
@@ -128,6 +134,14 @@ export function VetPanel({
       "affection" in result &&
       typeof result.affection === "number"
     ) {
+      if (
+        (path.endsWith("/feed") || path.endsWith("/pet")) &&
+        typeof result.id === "string" &&
+        "fedUntil" in result &&
+        (typeof result.fedUntil === "string" || result.fedUntil === null)
+      ) {
+        onCare?.(result.id, result.fedUntil);
+      }
       const before = view?.pets.find(({ id }) => id === result.id);
       // Vuốt ve và cho ăn trả điểm thân mới; bậc và giai đoạn lấy từ bản tải lại.
       if (before && result.affection > before.affection)
@@ -414,11 +428,7 @@ export function VetPanel({
           <button
             className="gpn-btn sm"
             disabled={busy || petCooling}
-            onClick={() =>
-              void act(`${ownPath}/pet`).then((ok) => {
-                if (ok) onPetted?.(pet.id, pet.fedUntil);
-              })
-            }
+            onClick={() => void act(`${ownPath}/pet`)}
           >
             Vuốt ve
           </button>
@@ -472,10 +482,11 @@ export function VetPanel({
                 const equipped = pet.accessory === code;
                 const owned = pet.accessories?.includes(code);
                 if (!owned && !atClinic) return null;
+                const icon = ACCESSORY_ICONS.get(code);
                 return (
                   <button
                     key={code}
-                    className="gpn-btn sm alt"
+                    className={`gpn-btn sm alt ${styles.iconLabel}`}
                     disabled={busy || (!owned && pet.bond < item.minBond)}
                     onClick={() =>
                       void act(
@@ -484,11 +495,14 @@ export function VetPanel({
                       )
                     }
                   >
-                    {equipped
-                      ? `Tháo ${item.name}`
-                      : owned
-                        ? `Đeo ${item.name}`
-                        : `${item.name} · ${xu(item.priceXu)} Xu · Bậc thân ${item.minBond}`}
+                    {icon && <Image src={icon} alt="" width={28} height={28} />}
+                    <span>
+                      {equipped
+                        ? `Tháo ${item.name}`
+                        : owned
+                          ? `Đeo ${item.name}`
+                          : `${item.name} · ${xu(item.priceXu)} Xu · Bậc thân ${item.minBond}`}
+                    </span>
                   </button>
                 );
               },
@@ -589,9 +603,7 @@ export function VetPanel({
                     onClick={() =>
                       void act(
                         `${ApiRoutes.PETS}/${feeding.id}/spouse/pet`,
-                      ).then((ok) => {
-                        if (ok) onPetted?.(feeding.id, feeding.fedUntil);
-                      })
+                        )
                     }
                   >
                     Vuốt ve

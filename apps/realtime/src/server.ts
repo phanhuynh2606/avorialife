@@ -479,7 +479,7 @@ export function createRealtimeServer(
         presenceKey(d.playerId),
         JSON.stringify(
           d.interior
-            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true,
+            ? { zoneId: d.interior.doorZone, x: d.interior.door.x, y: d.interior.door.y, indoors: true, interiorCode: d.interior.code,
                 ...(d.interior.exam && d.pos && d.zoneId === drivingGroundZone(d.playerId)
                   ? { exam: { ...d.pos, attemptId: d.interior.exam.id, cityVisit: d.cityVisit, vehicle: d.riding ? d.vehicle : null } }
                   : {}) }

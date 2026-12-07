@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { idempotentApi } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 
-export function usePanelAction(load: () => Promise<void>, onChanged: () => void, onResult?: (result: unknown) => void) {
+export function usePanelAction(load: () => Promise<void>, onChanged: () => void, onResult?: (result: unknown, path: string) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const locked = useRef(false);
@@ -15,7 +15,7 @@ export function usePanelAction(load: () => Promise<void>, onChanged: () => void,
     setError("");
     try {
       const result = await idempotentApi(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
-      onResult?.(result);
+      onResult?.(result, path);
       return true;
     } catch (e) {
       playSound("ui_error");

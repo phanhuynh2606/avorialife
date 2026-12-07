@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Vòng cổ da đỏ, nơ hồng và áo len xanh ngọc có icon mới và lên dáng riêng cho từng loài thú cưng. Phụ kiện mua trong phòng khám Thú y.",
       "Cẩm nang Crab hướng dẫn đăng ký nghề, chạy thử, làm nhiệm vụ nhập môn, xử lý tình huống và nâng hạng. Trên điện thoại, trạng thái đơn nằm dưới bản đồ nhỏ để bạn vẫn thấy Thể lực và số Xu.",
       "Thanh thông tin dùng biểu tượng đồng bộ cho Phiếu Giải Trí, No bụng, Tâm trạng, Sạch sẽ và các nút thông báo, trò chuyện.",
       "Giao nhiều đơn cho cùng một người để có khách quen và nhận quà qua Hộp thư. Mở Hồ sơ Crab để xem bậc nghề và tab BXH để đua Vua Shipper mỗi tuần.",

@@ -81,10 +81,10 @@ export class PetsService {
     @Optional() private readonly quest?: QuestService,
   ) {}
 
-  private async assertAtClinic(ownerId: string) {
+  private async assertAtClinic(ownerId: string, indoorsOnly = false) {
     const clinic = POIS.find((poi) => poi.services?.includes(POI_SERVICE.VET));
     if (!clinic) throw new NotFoundException("Không tìm thấy Phòng khám Thú Y");
-    await assertNearPoi(this.redis, ownerId, clinic.code);
+    await assertNearPoi(this.redis, ownerId, clinic.code, { indoorsOnly });
   }
 
   private async verifyName(input: string) {
@@ -304,7 +304,7 @@ export class PetsService {
 
   async buyAccessory(ownerId: string, petId: string, code: string, key: string) {
     const result = await withIdempotency(this.redis, `pet-accessory:${petId}`, ownerId, key, async (ledgerKey) => {
-      await this.assertAtClinic(ownerId);
+      await this.assertAtClinic(ownerId, true);
       const { data: config } = await this.config.get("pets");
       if (!Object.hasOwn(config.accessories, code)) throw new NotFoundException("Không tìm thấy phụ kiện");
       const item = config.accessories[code as keyof PetsConfig["accessories"]];

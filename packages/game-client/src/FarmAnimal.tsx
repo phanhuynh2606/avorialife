@@ -1,4 +1,5 @@
 import { FARM_ANIMAL_MODELS } from "@avoria/assets-manifest";
+import { SHIBA_PET_SPECIES } from "@avoria/game-config";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
@@ -18,6 +19,7 @@ import {
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { useDispose } from "./hooks/use-dispose";
+import { PetAccessoryMesh } from "./PetAccessoryMesh";
 
 export type AnimalSpecies = keyof typeof FARM_ANIMAL_MODELS;
 export type FarmAnimalAction = "idle" | "walk" | "run" | "eat" | "sleep";
@@ -83,6 +85,7 @@ interface FarmAnimalProps extends Omit<FarmAnimalPlacement, "turn"> {
   phase?: number;
   pace?: number;
   playbackRate?: RefObject<number>;
+  accessory?: string | null;
 }
 
 export function FarmAnimal({
@@ -94,6 +97,7 @@ export function FarmAnimal({
   phase = 0,
   pace = 0,
   playbackRate,
+  accessory,
 }: FarmAnimalProps) {
   const { scene, animations } = useGLTF(FARM_ANIMAL_MODELS[species]);
   const root = useRef<Group>(null);
@@ -245,6 +249,10 @@ export function FarmAnimal({
         ]}
         scale={scale * growth}
       />
+      {species === "DOG" && accessory && (
+        <PetAccessoryMesh code={accessory} species={SHIBA_PET_SPECIES} source={scene}
+          model={model} modelScale={scale} modelOffset={offset} />
+      )}
     </group>
   );
 }

@@ -895,7 +895,7 @@ export default function PlayPage() {
       {vetOpen && createPortal(
         <VetPanel key={feedPetId ?? vetOpen} atClinic={vetOpen === "clinic"} feedPetId={feedPetId} spousePet={spousePet && {
           id: feedPetId!, name: spousePet.name, species: spousePet.species, fedUntil: spousePet.fedUntil ?? null,
-        }} onPetted={reactToPet}
+        }} onCare={reactToPet}
           onTrick={(event) => bridge.send({ ...event, type: "petReaction" })}
           onClose={() => { setVetOpen(null); setFeedPetId(undefined); }}
           level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}

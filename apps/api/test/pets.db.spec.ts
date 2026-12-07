@@ -102,22 +102,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("PET-001 trên PostgreSQL", () => {
       service.equipAccessory(ownerId, cat.id, collar),
     ).rejects.toThrow("chưa sở hữu");
     await expect(
+      service.buyAccessory(ownerId, cat.id, collar, "outside-collar"),
+    ).rejects.toThrow("bên trong");
+    values.set(`presence:${ownerId}`, JSON.stringify({ zoneId: "city", ...clinic.at, indoors: true, interiorCode: clinic.code }));
+    await expect(
       service.buyAccessory(ownerId, cat.id, PET_ACCESSORY.BOW, "locked-bow"),
     ).rejects.toThrow("bậc thân");
+    const keys = ["buy-collar", "duplicate-collar"] as const;
+    const buys = await Promise.allSettled(keys.map((key) =>
+      service.buyAccessory(ownerId, cat.id, collar, key),
+    ));
+    expect(buys).toEqual(expect.arrayContaining([
+      expect.objectContaining({ status: "fulfilled", value: { id: cat.id, accessories: [collar] } }),
+      expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ message: "Bé đã có phụ kiện này" }) }),
+    ]));
+    const winner = buys[0]?.status === "fulfilled" ? keys[0] : keys[1];
     await expect(
-      service.buyAccessory(ownerId, cat.id, collar, "buy-collar"),
+      service.buyAccessory(ownerId, cat.id, collar, winner),
     ).resolves.toMatchObject({ accessories: [collar] });
-    await expect(
-      service.buyAccessory(ownerId, cat.id, collar, "buy-collar"),
-    ).resolves.toMatchObject({ accessories: [collar] });
-    await expect(
-      service.buyAccessory(ownerId, cat.id, collar, "duplicate-collar"),
-    ).rejects.toThrow("đã có phụ kiện");
     expect(
       await db.ledgerTransaction.count({
         where: { playerId: ownerId, referenceType: "pet_accessory" },
       }),
     ).toBe(1);
+    values.delete(`presence:${ownerId}`);
     await expect(
       service.equipAccessory(ownerId, cat.id, collar),
     ).resolves.toMatchObject({ accessory: collar });

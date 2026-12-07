@@ -703,7 +703,9 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     expect(snapA.zoneId).toBe("in:showroom_oto");
     expect(snapA.self).toEqual(INTERIORS.showroom_oto!.spawn);
     // API mua xe đọc presence: vẫn là chỗ cửa ngoài phố
-    expect(JSON.parse(store.get(presenceKey("si1"))!)).toMatchObject({ x: sr.at.x, y: sr.at.y });
+    expect(JSON.parse(store.get(presenceKey("si1"))!)).toMatchObject({
+      x: sr.at.x, y: sr.at.y, indoors: true, interiorCode: sr.code,
+    });
 
     const b = client({ token: token("si2") });
     await join(b);
@@ -727,6 +729,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const out = once(a, RealtimeEvents.ZONE_SNAPSHOT);
     a.emit(RealtimeEvents.INTERIOR_LEAVE);
     expect((await out).self).toEqual({ x: sr.at.x, y: sr.at.y });
+    expect(JSON.parse(store.get(presenceKey("si1"))!).interiorCode).toBeUndefined();
   });
 
   it("Cung Giải Trí chia tầng: đông thì lên tầng khác, khác tầng không thấy nhau, đổi tầng, kín chỗ, ra đúng cửa", async () => {
