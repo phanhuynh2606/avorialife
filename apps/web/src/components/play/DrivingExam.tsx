@@ -284,7 +284,7 @@ export function DrivingExamHud({
     <aside className={styles.hud} aria-label="Thực hành lái xe">
       <header className={styles.head}>
         <span className={styles.badge} aria-hidden>
-          <Icon.appGarage />
+          <Icon.drivingExam />
         </span>
         <span className={styles.title}>
           <strong>Sa hình bằng {attempt.license}</strong>

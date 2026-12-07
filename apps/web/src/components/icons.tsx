@@ -161,6 +161,7 @@ export const Icon = {
   appEvents: HudImg("/icons/apps/app_events.webp"),
   appHome: HudImg("/icons/home/house_1.webp"),
   appGarage: HudImg("/icons/vehicle/key.webp"),
+  drivingExam: HudImg("/icons/poi/trung_tam_sat_hach.webp"),
   avatar: HudImg("/icons/hud/mascot_be_ma.webp"),
   avatarFrame: HudImg("/icons/hud/ui_avatar_frame.webp"),
   sun: GiSun,
