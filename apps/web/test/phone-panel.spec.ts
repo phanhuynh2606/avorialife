@@ -74,7 +74,7 @@ describe("Điện thoại", () => {
     const html = renderPhone(app);
     expect(html).toContain('class="ph-inline-body"');
     expect(html).toContain(content);
-    expect(html).toContain("‹ Về");
+    expect(html).toContain('aria-label="Về màn hình chính"');
     expect(html).not.toContain("Phóng to");
     expect(props.onExpandMap).not.toHaveBeenCalled();
   });
@@ -82,7 +82,7 @@ describe("Điện thoại", () => {
   it("chỉ Bản Đồ có nút Phóng to và vẫn có bộ lọc Việc làm", () => {
     const html = renderPhone(PHONE_APP.MAP);
     expect(html).toContain("Phóng to");
-    expect(html).toContain("‹ Về");
+    expect(html).toContain('aria-label="Về màn hình chính"');
     expect(html).toContain("Việc làm");
   });
 

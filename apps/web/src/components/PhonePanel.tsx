@@ -17,7 +17,7 @@ import {
   formatKm,
   formatWalkBikeEta,
 } from "./CityPoiNav";
-import { GiCar, GiHouse, Icon, VehIcon } from "./icons";
+import { Icon, VehIcon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { useJobPins } from "../hooks/use-job-pins";
 import { useCityPin } from "../lib/city-pin";
@@ -42,36 +42,47 @@ interface AppSpec {
   icon: React.ComponentType<{ className?: string }>;
   tone: string;
   label: string;
+  /** Tên hiển thị trên thanh tiêu đề và màn chào, như tên app thật. */
+  brand: string;
+  tagline: string;
 }
 
 const HOME_APPS: AppSpec[] = [
-  { id: PHONE_APP.CRAB, icon: Icon.crab, tone: "ph-t-rose", label: "Crab" },
+  { id: PHONE_APP.CRAB, icon: Icon.crab, tone: "ph-t-rose", label: "Crab", brand: "Crab Tài xế", tagline: "Giao nhanh, chạy an toàn" },
   {
     id: PHONE_APP.EVENTS,
     icon: Icon.appEvents,
     tone: "ph-t-purple",
     label: "Sự Kiện",
+    brand: "Sự Kiện Xóm",
+    tagline: "Lễ hội và quà theo mùa",
   },
   {
     id: PHONE_APP.FARM,
-    icon: GiHouse,
+    icon: Icon.appHome,
     tone: "ph-t-green",
     label: "Vườn & Thú",
+    brand: "Nhà Vườn",
+    tagline: "Cây trồng, chuồng trại, thú cưng",
   },
-  { id: PHONE_APP.GARAGE, icon: GiCar, tone: "ph-t-blue", label: "Lán Xe" },
+  { id: PHONE_APP.GARAGE, icon: Icon.appGarage, tone: "ph-t-blue", label: "Lán Xe", brand: "Lán Xe", tagline: "Xe của bạn, xăng và pin" },
   {
     id: PHONE_APP.GUILD,
     icon: Icon.guild,
     tone: "ph-t-teal",
     label: "Hợp tác xã",
+    brand: "Hợp tác xã",
+    tagline: "Cùng xóm làm giàu",
   },
-  { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví" },
+  { id: PHONE_APP.WALLET, icon: Icon.coin, tone: "ph-t-gold", label: "Ví", brand: "Ví Xóm Vườn", tagline: "Số dư và sao kê" },
 ];
 const MAP_APP: AppSpec = {
   id: PHONE_APP.MAP,
   icon: Icon.map,
   tone: "ph-t-teal",
   label: "Bản Đồ",
+  brand: "Avoria Maps",
+  tagline: "Tìm đường quanh phố",
 };
 
 function getVnClock() {
@@ -212,10 +223,7 @@ export function PhonePanel({
     if (!inCity) return onNotice("Ra ngoài phố để bật chỉ đường.");
     onTargetCodeChange(code);
   };
-  const appTitle =
-    screen === PHONE_APP.MAP
-      ? "Avoria Maps"
-      : HOME_APPS.find((app) => app.id === screen)?.label;
+  const app = screen === PHONE_APP.MAP ? MAP_APP : HOME_APPS.find((spec) => spec.id === screen);
 
   return (
     <div className="gpn-overlay">
@@ -239,7 +247,14 @@ export function PhonePanel({
         </button>
 
         <div className="ph-bezel">
-          <div className={screen ? "ph-screen ph-screen-app" : "ph-screen"}>
+          <div className={screen ? "ph-screen ph-screen-app" : "ph-screen"} data-app={screen ?? undefined}>
+            {app && (
+              // Màn chào ngắn như app thật; lớp phủ CSS tự mờ đi, không chặn thao tác.
+              <div className="ph-splash" key={app.id} aria-hidden>
+                <span className={`ph-tile ${app.tone}`}><app.icon /></span>
+                <strong>{app.brand}</strong>
+              </div>
+            )}
             <div className="ph-top-bar num">
               <span className="ph-time">{clock.text}</span>
               <span className="ph-island" aria-hidden>
@@ -261,17 +276,24 @@ export function PhonePanel({
                     type="button"
                     className="ph-map-back"
                     onClick={() => setScreen(null)}
+                    aria-label="Về màn hình chính"
                   >
-                    ‹ Về
+                    ‹
                   </button>
-                  <h2>{appTitle}</h2>
+                  <h2>
+                    {app && <span className={`ph-head-ic ${app.tone}`} aria-hidden><app.icon /></span>}
+                    <span>
+                      {app?.brand}
+                      <small>{app?.tagline}</small>
+                    </span>
+                  </h2>
                   {screen === PHONE_APP.MAP && (
                     <button
                       type="button"
                       className="ph-map-exp"
                       onClick={onExpandMap}
                     >
-                      ⤢ Phóng to
+                      Phóng to
                     </button>
                   )}
                 </header>

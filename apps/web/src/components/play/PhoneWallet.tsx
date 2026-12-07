@@ -94,17 +94,28 @@ export function PhoneWallet({ profile }: PhoneWalletProps) {
 
   return (
     <>
-      <dl className="ph-wallet-balances" aria-label="Số dư">
-        {CURRENCIES.map(({ key, label, icon }) => (
-          <div key={key}>
-            <dt>
-              <img src={icon} alt="" width={22} height={22} />
-              {label}
-            </dt>
-            <dd>{NUMBER_FORMAT.format(BigInt(profile[key] ?? 0))}</dd>
-          </div>
-        ))}
-      </dl>
+      <section className="ph-bankcard" aria-label="Số dư">
+        <header>
+          Ví Xóm Vườn
+          <i aria-hidden />
+        </header>
+        <span>Số dư Xu</span>
+        <strong>
+          <img src={CURRENCIES[0].icon} alt="" width={26} height={26} />
+          {NUMBER_FORMAT.format(BigInt(profile.gold ?? 0))}
+        </strong>
+        <dl>
+          {CURRENCIES.slice(1).map(({ key, label, icon }) => (
+            <div key={key}>
+              <dt>
+                <img src={icon} alt="" width={16} height={16} />
+                {label}
+              </dt>
+              <dd>{NUMBER_FORMAT.format(BigInt(profile[key] ?? 0))}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <h3>Lịch sử giao dịch</h3>
       <Segmented label="Lọc giao dịch theo chiều" value={direction} options={Object.values(WALLET_LEDGER_DIRECTION)} labels={DIRECTION_LABELS} onChange={changeDirection} />
       {[...groups].map(([day, items]) => (

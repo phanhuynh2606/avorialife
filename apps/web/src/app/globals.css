@@ -5099,20 +5099,6 @@ html[data-hc="true"] .gpn-detail-txt div {
   background: #fff0ef;
   border: 0;
 }
-.ph-inline-body .gpn-tabs {
-  background: transparent;
-  padding: 0 0 8px;
-}
-.ph-inline-body .gpn-tabs button {
-  background: var(--phone-paper);
-  border-color: var(--phone-line);
-  box-shadow: none;
-  color: var(--phone-ink);
-}
-.ph-inline-body .gpn-tabs button[aria-selected="true"] {
-  color: var(--phone-blue);
-  border-color: currentColor;
-}
 .ph-inline-body .lg-seg,
 .ph-map-app .ph-map-filters {
   display: grid;
@@ -5190,31 +5176,317 @@ html[data-hc="true"] .gpn-detail-txt div {
   border-inline-start: 3px solid #ce8c16;
 }
 
-.ph-wallet-balances {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0 0 6px;
+/* ── Nhận diện riêng từng app: hệ thống iOS dùng chung, phần app mang màu thương hiệu ── */
+.ph-screen { position: relative; }
+.ph-screen[data-app="crab"] { --app-1: #ff6a3d; --app-2: #e0391d; --phone-bg: #fff4ef; --phone-action: #e0441f; }
+.ph-screen[data-app="events"] { --app-1: #8b5cf6; --app-2: #d6458f; --phone-bg: #f7f1ff; --phone-action: #7c3aed; }
+.ph-screen[data-app="home"] { --app-1: #4cb357; --app-2: #1f7a3a; --phone-bg: #eef7ec; --phone-action: #2b8a3e; }
+.ph-screen[data-app="garage"] { --app-1: #3a3f48; --app-2: #14161a; --phone-bg: #eceef2; --phone-action: #d93b2b; }
+.ph-screen[data-app="guild"] { --app-1: #14a39a; --app-2: #0e5f74; --phone-bg: #eaf6f5; --phone-action: #0f7b74; }
+.ph-screen[data-app="wallet"] { --app-1: #2747b8; --app-2: #5b2bc9; --phone-bg: #f2f3fa; --phone-action: #3b3fc4; }
+.ph-screen[data-app]:not([data-app="map"]) {
+  /* Dải màu thương hiệu sau thanh trạng thái và thanh tiêu đề, như app thật. */
+  background:
+    linear-gradient(135deg, var(--app-1), var(--app-2)) top / 100% 96px no-repeat,
+    var(--phone-bg);
 }
-.ph-wallet-balances > div {
-  padding: 9px 6px;
-  border-radius: 12px;
-  background: var(--phone-paper);
+.ph-screen[data-app]:not([data-app="map"]) :is(.ph-top-bar, .ph-map-head, .ph-map-back) {
+  color: #fff;
 }
-.ph-wallet-balances dt {
+.ph-screen[data-app]:not([data-app="map"]) .ph-bat {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.ph-screen[data-app]:not([data-app="map"]) .ph-map-head {
+  min-height: 46px;
+}
+.ph-map-head h2 {
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: start;
+}
+.ph-map-head h2 > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.ph-map-head h2 small {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.8;
+  line-height: 1.2;
+}
+.ph-screen[data-app="map"] :is(.ph-map-head h2 small, .ph-head-ic) { display: none; }
+/* Chừa lề để bóng thẻ không bị cắt bởi vùng cuộn. */
+.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body {
+  margin: 0 -6px;
+  padding: 2px 6px 16px;
+}
+.ph-head-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.ph-head-ic :is(.hud-img, svg) { width: 17px; height: 17px; }
+.ph-screen[data-app]:not([data-app="map"]) .ph-map-head {
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+}
+.ph-map-head .ph-map-back {
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1;
+}
+.ph-screen[data-app="map"] .ph-map-head .ph-map-back { font-size: 26px; }
+
+/* Tab trong app là segmented control như iOS, không phải nút gỗ xếp chồng. */
+.ph-inline-body .gpn-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
+  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #e2e2ea;
+}
+.ph-inline-body .gpn-tabs button {
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--phone-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  white-space: normal;
+}
+.ph-inline-body .gpn-tabs button[aria-selected="true"] {
+  background: var(--phone-paper);
+  color: var(--phone-action);
+  font-weight: 800;
+  box-shadow: 0 1px 3px #18181d22;
+}
+.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body .gpn-empty {
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: var(--phone-paper);
+  font-size: 13px;
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06);
+}
+.ph-screen[data-app="garage"] .ph-inline-body .gpn-qlist > p:first-child {
   color: var(--phone-muted);
   font-size: 12px;
-  font-weight: 600;
 }
-.ph-wallet-balances dd {
-  margin: 4px 0 0;
-  font-size: 16px;
-  font-weight: 750;
-  line-height: 1.2;
+.ph-screen[data-app]:not([data-app="map"]) .ph-map-back:hover { text-decoration: none; opacity: 0.8; }
+
+.ph-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: linear-gradient(160deg, var(--app-1, #2a7de1), var(--app-2, #1b4f99));
+  color: #fff;
+  pointer-events: none;
+  animation: ph-splash 0.6s ease forwards;
+}
+.ph-splash .ph-tile {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+}
+.ph-splash .ph-tile :is(.hud-img, svg) { width: 44px; height: 44px; }
+.ph-splash strong { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
+@keyframes ph-splash {
+  0%, 55% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-splash { display: none; }
+}
+
+/* Thẻ trắng nổi trên nền màu nhạt của từng app. */
+.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body :is(> article, .gpn-section, .gpn-ocard, .gpn-fcard, .gpn-notif-card, .vh-card, .ph-wallet-day ul) {
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.06), 0 4px 14px rgba(20, 20, 40, 0.06);
+}
+.ph-screen[data-app]:not([data-app="map"]) .ph-inline-body .lg-switch[aria-checked="true"] {
+  background: var(--phone-action);
+}
+
+/* Crab: app tài xế, nút chính cam đỏ, số tiền to. */
+.ph-screen[data-app="crab"] .ph-inline-body .gpn-ocard :is(.gpn-ohead strong) {
+  font-size: 14px;
+}
+.ph-screen[data-app="crab"] .ph-inline-body .gpn-btn:not(.alt):not(.danger):not(:disabled) {
+  background: linear-gradient(180deg, #ff6a3d, #e0391d);
+  font-weight: 800;
+}
+.ph-screen[data-app="crab"] .ph-inline-body .lg-seg button[aria-pressed="true"],
+.ph-screen[data-app="crab"] .ph-inline-body .gpn-tabs button[aria-selected="true"] {
+  color: #d2361b;
+  font-weight: 800;
+}
+
+/* Sự Kiện: băng rôn lễ hội. */
+.ph-screen[data-app="events"] .ph-event-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: 0;
+  box-shadow: 0 4px 14px rgba(60, 20, 90, 0.1);
+}
+.ph-screen[data-app="events"] .ph-event-card::before {
+  content: "";
+  display: block;
+  width: calc(100% + 28px);
+  height: 74px;
+  margin: 0 -14px -40px;
+  background:
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.35) 0 6px, transparent 7px),
+    radial-gradient(circle at 78% 22%, rgba(255, 230, 120, 0.7) 0 4px, transparent 5px),
+    radial-gradient(circle at 60% 70%, rgba(255, 255, 255, 0.3) 0 3px, transparent 4px),
+    linear-gradient(120deg, #8b5cf6, #d6458f 60%, #f59e0b);
+}
+.ph-screen[data-app="events"] .ph-event-card > .ph-tile {
+  border: 3px solid #fff;
+  box-shadow: 0 6px 16px rgba(80, 30, 120, 0.35);
+}
+.ph-screen[data-app="events"] .ph-event-card > strong { font-size: 15px; }
+
+/* Nhà Vườn: ô trạng thái như app nhà thông minh. */
+.ph-farm-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ph-farm-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--phone-paper);
+  box-shadow: 0 1px 2px rgba(20, 60, 20, 0.08);
+}
+.ph-farm-stats b {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #1f7a3a;
   font-variant-numeric: tabular-nums;
+}
+.ph-farm-stats .warn b { color: #c2410c; }
+.ph-farm-stats small {
+  color: var(--phone-muted);
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.ph-screen[data-app="home"] .ph-inline-body > article > strong {
+  display: block;
+  margin-bottom: 2px;
+  color: #1f6b33;
+}
+
+/* Lán Xe: dải tối kiểu app xe, thẻ xe trắng viền đỏ khi đang dùng. */
+.ph-screen[data-app="garage"] .ph-inline-body .vh-card.is-active {
+  border-color: #d93b2b;
+  box-shadow: 0 0 0 1px #d93b2b inset, 0 4px 14px rgba(20, 20, 40, 0.08);
+}
+.ph-screen[data-app="garage"] .ph-inline-body .vh-btn-go:not(:disabled) {
+  background: #d93b2b;
+}
+.ph-screen[data-app="garage"] .ph-inline-body .vh-card .vh-pic {
+  background: radial-gradient(circle at 50% 70%, #ffffff, #dfe3ea);
+}
+
+/* Hợp tác xã: tông xanh cộng đồng. */
+.ph-screen[data-app="guild"] .ph-inline-body .gpn-podium-card .gpn-podium-rank {
+  background: #d8f3ef;
+  color: #0f7b74;
+}
+
+/* Ví: thẻ ngân hàng + sao kê. */
+.ph-bankcard {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+    linear-gradient(135deg, #1d3aa8, #5b2bc9 70%, #8b3fd6);
+  box-shadow: 0 6px 14px rgba(45, 40, 150, 0.28);
+}
+.ph-bankcard header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.ph-bankcard header i {
+  width: 30px;
+  height: 22px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #f8e39a, #c99a3a);
+  box-shadow: inset 0 0 0 1px rgba(120, 80, 20, 0.35);
+}
+.ph-bankcard > span {
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.ph-bankcard > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ph-bankcard dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+.ph-bankcard dl div { min-width: 0; }
+.ph-bankcard dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.ph-bankcard dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.ph-screen[data-app="wallet"] .ph-inline-body > h3 {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.ph-wallet-day li > span {
+  border-radius: 50%;
 }
 .ph-wallet-day h4 {
   margin: 3px 3px 5px;

@@ -159,6 +159,8 @@ export const Icon = {
   phone: HudImg("/icons/hud/btn_menu_phone.webp"),
   crab: HudImg("/minigames/baucua/cua.webp"),
   appEvents: HudImg("/icons/apps/app_events.webp"),
+  appHome: HudImg("/icons/home/house_1.webp"),
+  appGarage: HudImg("/icons/vehicle/key.webp"),
   avatar: HudImg("/icons/hud/mascot_be_ma.webp"),
   avatarFrame: HudImg("/icons/hud/ui_avatar_frame.webp"),
   sun: GiSun,

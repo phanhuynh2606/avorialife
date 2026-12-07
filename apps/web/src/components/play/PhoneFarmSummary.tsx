@@ -10,6 +10,9 @@ interface PhoneFarmSummaryProps {
   pets: readonly { id: string; name: string }[];
 }
 
+// Giữ cùng ưu tiên với bảng chuồng: lượt có sản phẩm được thu trước.
+const isHungry = (animal: BarnView["animals"][number]) => !animal.old && !animal.readyAt && !animal.pendingCycles;
+
 interface FarmSummary {
   plots: FarmPlotView[];
   barns: BarnView[];
@@ -42,9 +45,16 @@ export function PhoneFarmSummary({ pets }: PhoneFarmSummaryProps) {
   const ripePlots = summary.plots.filter((plot) => plot.status === "READY");
   const ripeTrees = summary.trees.filter((tree) => tree.owned && tree.ripe);
   const barns = summary.barns.filter((barn) => barn.tier > 0);
+  const hungryCount = barns.reduce((sum, barn) => sum + barn.animals.filter(isHungry).length, 0);
 
   return (
     <>
+      <div className="ph-farm-stats" aria-label="Tóm tắt vườn">
+        <div><b>{ripePlots.length}</b><small>Ô đất chín</small></div>
+        <div><b>{ripeTrees.length}</b><small>Cây ăn quả chín</small></div>
+        <div className={hungryCount ? "warn" : undefined}><b>{hungryCount}</b><small>Con vật đang đói</small></div>
+        <div><b>{pets.length}</b><small>Thú cưng</small></div>
+      </div>
       <article>
         <strong>Sẵn sàng thu hoạch</strong>
         {ripePlots.length + ripeTrees.length === 0 && (
@@ -60,12 +70,9 @@ export function PhoneFarmSummary({ pets }: PhoneFarmSummaryProps) {
           <p key={tree.code}>{tree.name}</p>
         ))}
       </article>
-      {barns.length === 0 && <p>Bạn chưa có chuồng nuôi.</p>}
+      {barns.length === 0 && <article><p>Bạn chưa có chuồng nuôi.</p></article>}
       {barns.map((barn) => {
-        // Giữ cùng ưu tiên với bảng chuồng: lượt có sản phẩm được thu trước.
-        const hungry = barn.animals.filter(
-          (animal) => !animal.old && !animal.readyAt && !animal.pendingCycles,
-        );
+        const hungry = barn.animals.filter(isHungry);
         return (
           <article key={barn.type}>
             <strong>{LIVESTOCK_CONFIG[barn.type].name}</strong>
