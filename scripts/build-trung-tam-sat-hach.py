@@ -181,8 +181,10 @@ def ground_floor(model):
             box(("Red", "White")[i % 2], (x, -2.64 + i * .9, .086), (.24, .9, .12))
     for cy in (-2.25, -.58, 1.09, 2.76):
         box("White", (ARCH_X, cy, .036), (.07, .76, .003))
-    box("Cream", (ARCH_X, 4.15, 2.6), (4.25, .05, .6))
-    model.lettering("LỐI VÀO SA HÌNH A1 · B", (ARCH_X, 4.118, 2.6), 4.0, .34, "Teal")
+    # Tầm mắt ở vạch xanh nhìn vào trong vòm, thấp hơn biển chính ngoài phố.
+    box("Teal", (ARCH_X, 4.15, 2.6), (4.25, .05, .84))
+    model.lettering("TRUNG TÂM SÁT HẠCH", (ARCH_X, 4.118, 2.74), 3.95, .32, "Sign")
+    model.lettering("LỐI VÀO SA HÌNH A1 · B", (ARCH_X, 4.118, 2.42), 3.95, .19, "Sign")
 
 
 def upper_floor(model):

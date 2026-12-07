@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Trung tâm sát hạch có biển tên đọc được ngay trong vòm, và trình duyệt tải đúng bản mới thay vì bản cũ trong bộ nhớ đệm.",
       "Dọn rác tăng dần 6, 10 rồi 15 túi theo ca trong ngày, bản đồ chỉ 3 túi gần nhất. Phát báo tính giờ theo quãng đường thật. Phụ quán món sau khó hơn, bấm sai bị trừ giờ. Rời phố giữa ca sẽ được hỏi lại.",
       "Việc làm thêm: bảng nhận ca chờ server xác nhận, HUD giữ hướng dẫn nhặt/giao suốt ca, Phụ quán báo khi bấm sai món và có icon món ăn mới.",
       "Lần đầu lấy xe ra, nhân vật chờ xe hiện đủ rồi mới lên xe thay vì ngồi lơ lửng.",
