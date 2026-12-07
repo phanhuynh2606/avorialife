@@ -166,7 +166,7 @@ export const ShipperSchema = z
       .refine((t) => t[0]!.fromOrder === 1 && t.every((x, i) => !i || x.fromOrder > t[i - 1]!.fromOrder), "fromOrder phải bắt đầu từ 1 và tăng dần")
       .default([{ fromOrder: 1, pct: 1 }, { fromOrder: 16, pct: 0.5 }, { fromOrder: 31, pct: 0.2 }]),
     /** Phí giấy phép đăng ký nghề ở Văn phòng Phường. */
-    registrationFeeXu: z.number().int().min(0).max(1_000_000).default(300),
+    registrationFeeXu: z.number().int().min(0).max(1_000_000).default(100),
     /** Phí nâng hạng hồ sơ sau khi có bằng lái. */
     rankUpFeeXu: z
       .object({ MOTO: z.number().int().min(0).max(1_000_000), CAR: z.number().int().min(0).max(1_000_000) })
@@ -202,10 +202,10 @@ export const ShipperSchema = z
       .extend({ multiplier: z.number().min(1).max(10) }),
     firstTrip: reward,
     missionRewards: z.object({
-      m2: missionReward.default({ xu: 8, xp: 10 }),
-      m3: z.object({ xu: positiveInt }).strict().default({ xu: 12 }),
-      training: missionReward.default({ xu: 8, xp: 12 }),
-      m5: missionReward.default({ xu: 40, xp: 15 }),
+      m2: missionReward.default({ xu: 80, xp: 30 }),
+      m3: z.object({ xu: positiveInt }).strict().default({ xu: 150 }),
+      training: missionReward.default({ xu: 30, xp: 20 }),
+      m5: missionReward.default({ xu: 300, xp: 60 }),
     }).strict().default({}),
     rules: z
       .object({
