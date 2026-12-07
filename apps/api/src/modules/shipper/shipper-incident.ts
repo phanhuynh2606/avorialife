@@ -7,6 +7,7 @@ import {
 } from "@avoria/contracts";
 import {
   applyLedger,
+  addShipperShiftDelivery,
   removeShipperCargo,
   resetShipperMissionStreak,
   ShipperEndReason as E,
@@ -44,6 +45,7 @@ import type { RedisTokenService } from "../auth/services/redis-token.service";
 import type { GameConfigService } from "../game-config/game-config.service";
 import { assertShipperHandoffPosition } from "./shipper-handoff";
 import { getCityVisit, readShipperPath } from "./shipper-shift";
+import { nextShipperFarePct, nextShipperOfferAt, shipperTripCost } from "./shipper-economy";
 
 type Tx = Prisma.TransactionClient;
 type IncidentOrder = Pick<
@@ -56,6 +58,8 @@ type IncidentOrder = Pick<
   | "handoff"
   | "incident"
   | "offer"
+  | "shiftId"
+  | "fuelMetersPerXu"
 >;
 const ms = (seconds: number) => seconds * 1000;
 const findPoi = (code: string) => POIS.find((point) => point.code === code);
@@ -217,6 +221,7 @@ export async function settleShipperNoShow(
   state: ShipperIncidentState,
   key: string,
   now: Date,
+  cfg: ShipperConfig,
 ) {
   let retainedMeal: string | null = null;
   if (offer.kind === SHIPPER_KIND.FOOD && offer.item) {
@@ -242,17 +247,27 @@ export async function settleShipperNoShow(
   } else {
     await removeShipperCargo(tx, order);
   }
-  const compensationXu = shipperIncidentQuote(state, offer) + state.bonusXu;
+  const compensationXu = shipperIncidentQuote(state, offer);
+  const farePct = !offer.mission && state.bonusXu ? await nextShipperFarePct(tx, order.playerId, now, cfg) : 1;
+  const bonusXu = Math.round(state.bonusXu * farePct);
   if (compensationXu)
     await applyLedger(
       tx,
       order.playerId,
       [{ currency: "GOLD", delta: BigInt(compensationXu) }],
-      "SHIPPER_REWARD",
+      "SHIPPER_COMPENSATION",
       { type: "shipper", id: order.id },
       `shipper:no-show:${order.id}`,
     );
-  const receipt = { orderId: order.id, compensationXu, retainedMeal };
+  if (bonusXu)
+    await applyLedger(tx, order.playerId, [{ currency: "GOLD", delta: BigInt(bonusXu) }],
+      "SHIPPER_BONUS", { type: "shipper", id: order.id }, `shipper:no-show:bonus:${order.id}`);
+  if (order.shiftId)
+    await addShipperShiftDelivery(tx, order.shiftId, {
+      fareXu: 0, tipXu: 0, bonusXu, compensationXu, platformFeeXu: 0,
+      ...shipperTripCost(offer.distanceM, order.fuelMetersPerXu),
+    }, nextShipperOfferAt(cfg, now));
+  const receipt = { orderId: order.id, compensationXu, ...(bonusXu > 0 && { bonusXu }), retainedMeal };
   await tx.shipperOrder.update({
     where: { id: order.id },
     data: {
@@ -364,7 +379,7 @@ export async function respondToShipperIncident(
           readyAt: +now + ms(state.noShowWaitSeconds / SHIPPER_NO_SHOW_CALLS),
         });
       } else if (offer.kind === SHIPPER_KIND.FOOD) {
-        return settleShipperNoShow(tx, config, order, offer, state, key, now);
+        return settleShipperNoShow(tx, config, order, offer, state, key, now, cfg);
       } else {
         await save(
           { ...state, calls, phase: P.RETURN, readyAt: null },

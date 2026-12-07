@@ -140,10 +140,21 @@ export const ShipperShiftSchema = z.object({
   completedOrders: z.number().int().nonnegative(),
   fareXu: z.number().int().nonnegative(),
   tipXu: z.number().int().nonnegative(),
+  bonusXu: z.number().int().nonnegative().optional(),
+  compensationXu: z.number().int().nonnegative().optional(),
+  platformFeeXu: z.number().int().nonnegative().optional(),
+  fuelXu: z.number().int().nonnegative().optional(),
+  distanceM: z.number().int().nonnegative().optional(),
+  netXu: z.number().int().optional(),
+  averageStars: z.number().min(1).max(5).nullable().optional(),
+  recordedDeliveries: z.number().int().nonnegative().optional(),
 });
 export type ShipperShift = z.infer<typeof ShipperShiftSchema>;
 
 export const ShipperActiveSchema = ShipperOfferSchema.extend({
+  fareMultiplier: z.number().min(1).optional(),
+  fareQuoteXu: z.number().int().nonnegative().optional(),
+  platformFeePct: z.number().min(0).max(1).optional(),
   deadlineAt: z.string().datetime(),
   promisedAt: z.string().datetime().optional(),
   pickedUp: z.boolean(),
@@ -176,6 +187,7 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
 export const ShipperIncidentReceiptSchema = z.object({
   orderId: z.string().uuid(),
   compensationXu: z.number().int().nonnegative(),
+  bonusXu: z.number().int().nonnegative().optional(),
   retainedMeal: z.string().nullable(),
 });
 export type ShipperActive = z.infer<typeof ShipperActiveSchema>;
@@ -188,6 +200,19 @@ const firstTripSchema = z.object({
 export const ShipperBoardSchema = z.object({
   serverNow: z.string().datetime(),
   shift: ShipperShiftSchema.nullable().default(null),
+  shiftHistory: ShipperShiftSchema.array().optional(),
+  demand: z.object({
+    multiplier: z.number().min(1),
+    peak: z.boolean(),
+    rain: z.boolean(),
+    night: z.boolean(),
+    nextChangeAt: z.number(),
+    platformFeePct: z.number().min(0).max(1),
+    peakMinutes: z.array(z.object({ startMinute: z.number(), endMinute: z.number() })),
+    nightMinutes: z.object({ startMinute: z.number(), endMinute: z.number() }),
+    rainStartsAt: z.number().nullable(),
+    rainEndsAt: z.number().nullable(),
+  }).optional(),
   unlockLevel: z.number().int(),
   advancedUnlockLevel: z.number().int().optional(),
   unlocked: z.boolean(),
@@ -243,6 +268,9 @@ export const ShipperDeliverySchema = z.object({
   // Biên nhận đã lưu trước khi triển khai chưa có đánh giá.
   stars: z.number().int().min(1).max(5).optional(),
   tipXu: z.number().int().nonnegative().optional(),
+  fareXu: z.number().int().nonnegative().optional(),
+  bonusXu: z.number().int().nonnegative().optional(),
+  platformFeeXu: z.number().int().nonnegative().optional(),
   review: z.string().min(1).optional(),
 });
 export type ShipperDelivery = z.infer<typeof ShipperDeliverySchema>;

@@ -41,6 +41,7 @@ import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStage
 import { ShipperRegistration } from "./play/ShipperRegistration";
 import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
+import { ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -104,8 +105,8 @@ export function ShipperPanel({
     (result) => {
       const compensation = ShipperIncidentReceiptSchema.safeParse(result);
       if (compensation.success) {
-        const { compensationXu, retainedMeal } = compensation.data;
-        onToast(`Khách vắng · +${formatXu(compensationXu)} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
+        const { compensationXu, bonusXu, retainedMeal } = compensation.data;
+        onToast(`Khách vắng · +${formatXu(compensationXu + (bonusXu ?? 0))} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
       }
       const receipt = ShipperDeliverySchema.safeParse(result);
       if (receipt.success) {
@@ -189,6 +190,8 @@ export function ShipperPanel({
           <h3>{delivery.stars}/5 sao</h3>
           <p>“{delivery.review}”</p>
           <p>Tiền boa <b>{formatXu(delivery.tipXu ?? 0)} Xu</b></p>
+          {!!delivery.bonusXu && <p>Thưởng <b>{formatXu(delivery.bonusXu)} Xu</b></p>}
+          {!!delivery.platformFeeXu && <p>Phí Crab <b>{formatXu(delivery.platformFeeXu)} Xu</b></p>}
           <p>Tổng nhận <b>{formatXu(delivery.rewardXu)} Xu</b> · +{delivery.xpGained} XP</p>
         </div>
       </GamePanel>
@@ -223,7 +226,7 @@ export function ShipperPanel({
         board &&
         (board.unlocked || active) && (
           <div className="gpn-obar">
-            Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận{" "}
+            Hôm nay <b>{board.completedToday} đơn</b> · Cước đang nhận:{" "}
             <b>{Math.round(board.farePct * 100)}%</b> · Làm mới lúc 00:00 giờ
             Việt Nam
           </div>
@@ -422,12 +425,7 @@ export function ShipperPanel({
               </div>
             )}
             {onboarding?.cargoBoxSkin && <p>Đồ nghề đã mở · <b>{SHIPPER_ORANGE_BOX.name}</b></p>}
-            {board.shift && (
-              <p>
-                {board.shift.endedAt ? "Báo cáo kết ca" : "Ca đang chạy"} · {board.shift.completedOrders} đơn ·{" "}
-                {formatXu(board.shift.fareXu)} Xu cước · {formatXu(board.shift.tipXu)} Xu boa
-              </p>
-            )}
+            {board.demand && <ShipperDemand demand={board.demand} now={serverNow} />}
             {practice && (
               <div className="gpn-section shipper-practice">
                 <h3>Chạy thử với Chú Bảy</h3>
@@ -490,7 +488,7 @@ export function ShipperPanel({
               className={active.vip ? "gpn-ocard vip" : "gpn-ocard"}
               aria-label="Đơn Shipper đang thực hiện"
             >
-              <OrderInfo farePct={board.farePct} offer={active} />
+              <OrderInfo farePct={board.farePct} offer={active} fareQuoteXu={active.fareQuoteXu} multiplier={active.fareMultiplier} />
               <p className="gpn-obar">
                 {shipperStageLabel(active)}{" "}
                 ·{" "}
@@ -598,17 +596,19 @@ export function ShipperPanel({
           )}
         </div>
       )}
+      {board && (board.shift || !!board.shiftHistory?.length) && (
+        <ShipperShiftSummary shift={board.shift} history={board.shiftHistory ?? []} onToast={onToast} />
+      )}
     </GamePanel>
     {!embedded && confirmation}
     </>
   );
 }
 
-// Số Xu dự kiến đúng như server trả: phần giá hàng giữ nguyên, phần cước nhân tỉ lệ cước giảm dần trong ngày
-const fareXu = (xu: number, offer: ShipperOffer, pct: number) =>
-  offer.goodsXu + Math.round((xu - offer.goodsXu) * pct);
-
-function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number }) {
+function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
+  offer: ShipperOffer; farePct: number; multiplier?: number; fareQuoteXu?: number;
+}) {
+  const gross = fareQuoteXu ?? offer.goodsXu + Math.round((offer.rewardXu - offer.goodsXu) * (offer.mission ? 1 : farePct));
   return (
     <>
       <div className="gpn-ohead">
@@ -636,9 +636,10 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
         </div>
         {offer.item && <div>{shipperOrderLabel(offer)}</div>}
         <div>
-          {formatXu(fareXu(offer.rewardXu, offer, offer.mission ? 1 : farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
+          {formatXu(gross)} Xu trước phí · {offer.xp} XP · {offer.reputation} uy
           tín
         </div>
+        {multiplier !== undefined && multiplier > 1 && <div>Hệ số lúc nhận ×{multiplier.toLocaleString("vi-VN")}</div>}
         {offer.missionBonus && (
           <div>Thưởng khi xong nhiệm vụ · {formatXu(offer.missionBonus.xu)} Xu
             {offer.missionBonus.xp > 0 && ` · ${offer.missionBonus.xp} XP`}</div>

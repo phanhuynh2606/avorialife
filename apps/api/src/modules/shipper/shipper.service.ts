@@ -22,7 +22,6 @@ import {
   type ShipperOffer,
 } from "@avoria/contracts";
 import {
-  applyLedger,
   averageShipperRating,
   closeShipperShift,
   expireShipperOffer,
@@ -41,6 +40,7 @@ import {
   advanceShipperHandoff,
   blocksShipperIncident,
   drawShipperIncident,
+  resolveWeatherAt,
   SHIPPER_INCIDENT_PHASE,
   ShipperHandoffStateSchema,
   shipperExpired,
@@ -51,8 +51,7 @@ import {
   shipperRatingTip,
 } from "@avoria/domain";
 import {
-  DAY_MS,
-  getGameDayStart,
+  FUEL_CONFIG,
   orderGoods,
   SHIPPER_CLASS,
   SHIPPER_CLASS_LICENSE,
@@ -64,6 +63,9 @@ import {
   shipperClassAtLeast,
   shipperClassForVehicle,
   shipperFarePct,
+  shipperFareAndFee,
+  shipperDemandAt,
+  WEATHER,
   shipperUnlockLevel,
   shipperVehicleAllowed,
   type ShipperClass,
@@ -86,6 +88,10 @@ import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 import { assertGardenGoods, pickUpMerchantGoods } from "./shipper-cargo";
 import { randomInt } from "node:crypto";
 import { incidentOrderView, respondToShipperIncident, settleShipperNoShow, syncShipperIncident } from "./shipper-incident";
+import {
+  completedShipperOrdersToday, nextShipperFarePct, nextShipperOfferAt, settleShipperDeliveryLedger,
+  shipperCalendar, shipperLockedFare, shipperTripCost,
+} from "./shipper-economy";
 
 type Tx = Prisma.TransactionClient;
 const { ACTIVE, AT_PICKUP, CARRYING, AT_DROPOFF, RETURNING, OFFERED, CANCELLED, COMPLETED, EXPIRED, FAILED } = ShipperOrderStatus;
@@ -155,7 +161,9 @@ export class ShipperService {
   }
 
   async getBoard(playerId: string, at?: Date): Promise<ShipperBoard> {
-    const [{ data: cfg }, { data: vehicles }] = await this.settings();
+    const [[{ data: cfg }, { data: vehicles }], { data: weather }] = await Promise.all([
+      this.settings(), this.config.get("weather"),
+    ]);
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
       const now = at ?? new Date();
@@ -256,17 +264,21 @@ export class ShipperService {
           });
         }
       }
-      const completedToday = unlocked ? await this.completedToday(tx, playerId, now) : 0;
+      const completedToday = unlocked ? await completedShipperOrdersToday(tx, playerId, now) : 0;
       const activeOffer = active && !expired ? ShipperOfferSchema.parse(active.offer) : null;
       const incident = active && activeOffer
         ? await syncShipperIncident(tx, this.config, active, activeOffer, now, cfg, player.level, requiredClass, vehicles[player.activeVehicle ?? ""])
         : null;
+      const shifts = unlocked || profile?.registeredAt ? await tx.shipperShift.findMany({
+        where: { playerId },
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        take: 21,
+      }) : [];
       return shipperBoardView(now, cfg, completedToday, {
         profile,
-        shift: shiftView(await tx.shipperShift.findFirst({
-          where: { playerId },
-          orderBy: { startedAt: "desc" },
-        })),
+        shift: shiftView(shifts[0] ?? null),
+        shiftHistory: shifts.filter((shift) => shift.endedAt).slice(0, 20).map((shift) => shiftView(shift)),
+        demand: unlocked ? shipperCalendar(now, cfg, weather) : undefined,
         requiredClass,
         licenses: player.drivingLicenses,
         reputation,
@@ -281,6 +293,12 @@ export class ShipperService {
           active && activeOffer
             ? {
                 ...activeOffer,
+                fareMultiplier: active.fareMultiplier ?? undefined,
+                fareQuoteXu: shipperFareAndFee(
+                  shipperLockedFare(activeOffer.rewardXu - activeOffer.goodsXu, active.fareMultiplier, active.fareCapXu ?? Infinity),
+                  activeOffer.mission ? 1 : shipperFarePct(cfg, completedToday + 1), 0,
+                ).fareXu + activeOffer.goodsXu,
+                platformFeePct: active.platformFeePct ?? undefined,
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
                 handoffEnabled: active.handoff != null,
@@ -414,10 +432,16 @@ export class ShipperService {
             }
             await assertGardenGoods(tx, playerId, offer);
             const rolled = drawShipperIncident(cfg, offer, () => randomInt(1_000_000) / 1_000_000);
+            const weather = offer.mission ? WEATHER.SUNNY : resolveWeatherAt(now, (await this.config.get("weather")).data).code;
+            const energy = vehicles[player.activeVehicle ?? ""]?.energy;
             const dates = {
               acceptedAt: now,
               deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000),
               handoff: newShipperHandoff(cfg, offer),
+              fareMultiplier: offer.mission ? 1 : shipperDemandAt(cfg, now, weather).multiplier,
+              fareCapXu: required === SHIPPER_CLASS.BIKE ? cfg.bikeOrders.maxFeeXu : null,
+              platformFeePct: cfg.platformFeePct,
+              fuelMetersPerXu: energy && energy !== "none" ? FUEL_CONFIG.metersPerXu[energy] : null,
               ...(rolled && { incident: rolled }),
             };
             if (lease) {
@@ -557,7 +581,7 @@ export class ShipperService {
           }
           if (returning) {
             if (incident?.phase === IP.RETURN && order.endReason === CUSTOMER_NO_SHOW)
-              return settleShipperNoShow(tx, this.config, order, offer, incident, key, arrivedAt);
+              return settleShipperNoShow(tx, this.config, order, offer, incident, key, arrivedAt, cfg);
             await this.endOrder(tx, order, FAILED);
             return { orderId };
           }
@@ -585,16 +609,16 @@ export class ShipperService {
               )
             : { xu: 0, xp: 0, reputation: 0 };
           // Cước giảm dần theo số đơn đã giao trong ngày game (thay cho chặn cứng); thưởng chuyến đầu giữ nguyên
-          const farePct = offer.mission ? 1 : shipperFarePct(
-            cfg,
-            (await this.completedToday(tx, playerId, arrivedAt)) + 1,
-          );
+          const farePct = offer.mission ? 1 : await nextShipperFarePct(tx, playerId, arrivedAt, cfg);
           const fare = offer.rewardXu - offer.goodsXu;
-          const baseFare = Math.round(fare * farePct);
+          const { fareXu, platformFeeXu } = shipperFareAndFee(
+            shipperLockedFare(fare, order.fareMultiplier, order.fareCapXu ?? Infinity),
+            farePct, order.platformFeePct ?? 0,
+          );
           const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg);
           if (incident) {
             rating.stars = Math.max(1, Math.min(5, rating.stars + incident.starDelta));
-            rating.tipXu = Math.max(0, shipperRatingTip(fare, farePct, rating.stars, cfg) + incident.tipDelta);
+            rating.tipXu = Math.max(0, shipperRatingTip(fare, farePct, rating.stars, cfg) + Math.round(incident.tipDelta * farePct));
           }
           if (handoff && handoff.wrongPins >= handoff.pinLimit) {
             rating.stars = Math.max(1, rating.stars - handoff.pinPenalty);
@@ -604,26 +628,10 @@ export class ShipperService {
           const missionCompleted = progress.step > profile.missionStep ? offer.mission : undefined;
           const missionBonus = (missionCompleted ? offer.missionBonus : undefined) ?? { xu: 0, xp: 0 };
           const goodsXu = offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN ? offer.goodsXu : 0;
-          const rewardBeforeTip = goodsXu + baseFare + bonus.xu + missionBonus.xu + (incident?.bonusXu ?? 0);
+          const bonusXu = bonus.xu + missionBonus.xu + Math.round((incident?.bonusXu ?? 0) * farePct);
           const reputationGained = offer.reputation + bonus.reputation;
-          let wallet = await applyLedger(
-            tx,
-            playerId,
-            [{ currency: "GOLD", delta: BigInt(rewardBeforeTip) }],
-            "SHIPPER_REWARD",
-            { type: "shipper", id: orderId },
-            `shipper:${orderId}`,
-          );
-          if (rating.tipXu > 0) {
-            wallet = await applyLedger(
-              tx,
-              playerId,
-              [{ currency: "GOLD", delta: BigInt(rating.tipXu) }],
-              "SHIPPER_TIP",
-              { type: "shipper", id: orderId },
-              `shipper:tip:${orderId}`,
-            );
-          }
+          const payout = { fareXu, goodsXu, tipXu: rating.tipXu, bonusXu, platformFeeXu };
+          const wallet = await settleShipperDeliveryLedger(tx, playerId, orderId, payout);
           const { data: energyCfg } = await this.config.get("energy");
           const { player: leveled, xp: xpGained } = await grantXp(
             tx,
@@ -650,7 +658,8 @@ export class ShipperService {
           const receipt: ShipperDelivery = {
             orderId,
             ...rating,
-            rewardXu: rewardBeforeTip + rating.tipXu,
+            fareXu, bonusXu, platformFeeXu,
+            rewardXu: goodsXu + fareXu + bonusXu + rating.tipXu - platformFeeXu,
             xpGained,
             reputationGained,
             firstTrip,
@@ -669,7 +678,11 @@ export class ShipperService {
               deliveryReceipt: receipt,
             },
           });
-          if (order.shiftId) await addShipperShiftDelivery(tx, order.shiftId, baseFare, rating.tipXu);
+          if (order.shiftId) {
+            await addShipperShiftDelivery(tx, order.shiftId, {
+              ...payout, ...shipperTripCost(offer.distanceM, order.fuelMetersPerXu), stars: rating.stars,
+            }, offer.mission ? undefined : nextShipperOfferAt(cfg, arrivedAt));
+          }
           // Cốt truyện/nhiệm vụ NPC đếm chuyến giao xong (cùng transaction, giao lại cùng key không đếm 2 lần)
           const { data: quest } = await this.config.get("quest");
           await trackStoryQuest(tx, playerId, [...quest.story, ...SIDE_QUESTS], "ship_done", 1, offer.kind);
@@ -715,18 +728,6 @@ export class ShipperService {
         "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
       );
     }
-  }
-
-  private completedToday(tx: Tx, playerId: string, now: Date) {
-    const day = getGameDayStart(now);
-    return tx.shipperOrder.count({
-      where: {
-        playerId,
-        status: COMPLETED,
-        onboardingMission: null,
-        completedAt: { gte: day, lt: new Date(day.getTime() + DAY_MS) },
-      },
-    });
   }
 
   private requiredClass(

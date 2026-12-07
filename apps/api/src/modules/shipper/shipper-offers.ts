@@ -22,7 +22,7 @@ import {
 
 type ShipperBoardState = Pick<ShipperBoard,
   "reputation" | "averageRating" | "rank" | "hasVehicle" | "canCarryPassenger" |
-  "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "requiredClass" | "licenses"
+  "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "shiftHistory" | "demand" | "requiredClass" | "licenses"
 > & {
   canDrivePassengerMission: boolean;
   profile: Pick<ShipperProfile, "firstTripCompleted" | "cooldownUntil" |

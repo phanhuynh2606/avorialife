@@ -5,6 +5,7 @@ import { FISHING_CONFIG } from "./fishing";
 import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
 import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 import { ShipperIncidentsSchema } from "./shipper-incidents";
+import { shipperEconomyFields } from "./shipper-economy";
 
 export const SHIPPER_KIND = {
   AGRI: "AGRI",
@@ -185,6 +186,7 @@ export const ShipperSchema = z
     pinStarPenalty: positiveInt.max(4).default(1),
     incidentChance: ratio.default(0.25),
     incidents: ShipperIncidentsSchema,
+    ...shipperEconomyFields,
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */
     tipPct: ratio.optional(),
@@ -216,7 +218,11 @@ export const ShipperSchema = z
     /** @deprecated 6 tuyến cố định cũ; giữ để đọc được config đã publish, không còn dùng. */
     routes: z.array(route).optional(),
   })
-  .strict();
+  .strict()
+  .refine((cfg) => cfg.peakOfferWaitSeconds <= cfg.offerWaitSeconds, {
+    path: ["peakOfferWaitSeconds"],
+    message: "Giờ cao điểm phải có thời gian chờ ngắn hơn hoặc bằng giờ thường",
+  });
 
 export type ShipperConfig = z.infer<typeof ShipperSchema>;
 export type ShipperVehicleTier =

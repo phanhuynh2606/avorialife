@@ -23,6 +23,8 @@ import {
   pickShipperRoutes,
   rollCast,
   shipperFarePct,
+  shipperFareAndFee,
+  shipperRatingTip,
   shipperMissionRoute,
   type Order,
 } from "@avoria/game-config";
@@ -480,9 +482,10 @@ export class Simulation {
       : this.shipperTrips === lastTrainingTrip ? cfg.missionRewards.m3.xu : 0;
     const bonusXp = first ? cfg.firstTrip.xp : mission === SHIPPER_MISSION.M2 ? cfg.missionRewards.m2.xp : 0;
     if (!mission) this.shipperToday++;
-    const baseFare = Math.round(fee * (mission ? 1 : shipperFarePct(cfg, this.shipperToday)));
-    const trainingTip = mission ? Math.round(baseFare * cfg.tipByStars[SHIPPER_MISSION_STREAK.stars - 1]!) : 0;
-    this.earn("Shipper Đạp", baseFare + trainingTip + bonusXu);
+    const farePct = mission ? 1 : shipperFarePct(cfg, this.shipperToday);
+    const { fareXu, platformFeeXu } = shipperFareAndFee(fee, farePct, cfg.platformFeePct);
+    const trainingTip = mission ? shipperRatingTip(fee, farePct, SHIPPER_MISSION_STREAK.stars, cfg) : 0;
+    this.earn("Shipper Đạp", fareXu - platformFeeXu + trainingTip + bonusXu);
     if (good) {
       this.provisions.stock(good.code, -cfg.goodsQuantity);
       this.earn("Hoàn giá hàng Shipper", good.sellXu * cfg.goodsQuantity);

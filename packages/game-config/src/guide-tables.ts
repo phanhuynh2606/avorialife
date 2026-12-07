@@ -66,6 +66,12 @@ function duration(seconds: number) {
   );
 }
 
+const shipperTime = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+const shipperWindow = ({ startMinute, endMinute, fareBonusPct }: {
+  startMinute: number; endMinute: number; fareBonusPct: number;
+}) => `${shipperTime(startMinute)}–${shipperTime(endMinute)} +${percent.format(fareBonusPct)}`;
+
 export function guideTables(config: GameplayConfig): GuideTableData[] {
   const {
     care,
@@ -377,6 +383,10 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           "Cước giảm dần theo số đơn trong ngày",
           shipper.fareTiers.map((t) => `từ đơn ${t.fromOrder}: ${percent.format(t.pct)}`).join(" · "),
         ],
+        ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
+        ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],
+        ["Phí dịch vụ Crab", `${percent.format(shipper.platformFeePct)} cước giao sau điều chỉnh`],
+        ["Chờ lời mời sau chuyến", `Thường ${shipper.offerWaitSeconds} giây · Cao điểm ${shipper.peakOfferWaitSeconds} giây`],
         [
           "Phí nâng hạng hồ sơ",
           `Từ cấp ${Math.max(shipper.unlockLevel, shipper.advancedUnlockLevel)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,

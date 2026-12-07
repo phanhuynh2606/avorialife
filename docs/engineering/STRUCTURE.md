@@ -42,6 +42,7 @@ Mọi con số gameplay (giá, thời gian, XP, tỉ lệ, cấp mở) và danh 
 - `cityPoiShortcut` trong `hanoi-world.ts` quyết định POI nhận phím E và nhãn phím trên HUD.
 - Hằng kiểu enum khai báo 1 lần: ví dụ `POI_SERVICE` + `PoiDef.services` trong `world.ts`.
 - `shipper.ts` khai báo tuyến giao theo POI Hà Nội, tốc độ tham chiếu theo loại xe, giới hạn và mức thưởng. Admin có thể validate/publish domain `shipper` qua API config ADR-026.
+- `shipper-economy.ts` dùng lịch UTC+7, thời tiết và config Published để tính hệ số cước, phí giao và boa. API lưu hệ số trên đơn lúc nhận. Economy sim dùng lại các công thức này.
 - `driving-exam.ts` khai báo bộ đề và sa hình A1/B tại Quảng Trường Bến Sen. Admin chỉnh qua mục `shipper.drivingExam` trong domain Shipper. Public config chỉ trả thông số hiển thị, đề thi dùng API của lượt.
 - `index.ts`: export công khai + `DEFAULT_GAMEPLAY_CONFIG`.
 - `hanoi-vehicle-collision.ts` lưu footprint theo GLB và quét vị trí, góc xoay của xe. `hanoi-walk.ts` truy vấn vật cản, `hanoi-world.ts` cung cấp cùng một hàm kiểm tra cho client và realtime.
@@ -126,6 +127,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - `src/modules/guild/`: quản lý thành viên, quỹ và nông trại. Dùng `packages/domain/src/guild.ts` cho mốc kỳ UTC+7 và chia Xu; khóa ô và gửi `sendMail` trong cùng transaction. `guild-benefits.ts` phục vụ thu hoạch cá nhân và phí người bán Chợ Trời. `GET /v1/guild/leaderboard` đọc BXH tuần/tháng, lệnh nhận thưởng khóa kỳ đã kết thúc.
 - `src/modules/city/mole.service.ts` giữ lượt Đuổi Chuột Đồng trong Redis đến hạn nộp, đối chiếu thao tác bằng `@avoria/domain` và trả Phiếu qua ledger cùng khóa người chơi với làm thêm và PvP.
 - `src/modules/shipper/` tạo bảng đơn, bật/tắt ca và đọc buffer hành trình Redis để xác nhận dừng đúng POI. `apps/realtime/src/shipper/` phát lời mời, xử lý hết hạn và theo dõi ca theo lượt vào phố. Hai tiến trình dùng cùng khóa dòng Player cùng các helper giao dịch trong `packages/database/src/shipper.ts` để ngăn hai đơn chạy song song.
+- Migration `20261207170000_shipper_economy` thêm cột thống kê ca, điều kiện cước lúc nhận và loại giao dịch sổ cái. Áp migration trước API và realtime. Đơn đang chạy trước migration có thể giao theo điều kiện cũ. Khi cần khôi phục bản ứng dụng, giữ cột và các mục sổ cái đã ghi, rồi triển khai tiếp sau khi sửa.
 - `shipper-profile.ts` xử lý đăng ký, nhận đồ nghề, nâng hạng và tiến độ chạy thử. `shipper-practice.ts` dùng chung hàm đọc mẫu ở `shipper-shift.ts` để chấm cọc và ô đỗ. Realtime ghi mẫu gần ô đỗ theo lượt ra phố, API lưu bước hoàn tất vào `ShipperProfile.tutorialStep`.
 - `shipper-handoff.ts` ở domain định nghĩa các bước giao nhận, API sinh mã và kiểm mẫu realtime tại điểm giao. Migration `20261207150000_shipper_handoff` thêm JSON nullable vào đơn, giữ luồng giao cũ cho đơn đang chạy trước migration. Áp dụng migration rồi cập nhật API, realtime và web cùng đợt để giao diện gọi được lệnh giao nhận mới. Nếu lùi phiên bản, giữ cột, hoàn tất hoặc hủy các đơn giao nhận mới trước khi mở lại giao đơn theo bản cũ.
 - S2-07 dùng `shipper-incidents.ts` cho cấu hình, `shipper-incident.ts` cho bốc thăm và cách xử lý trên máy chủ. Migration `20261207160000_shipper_incidents` thêm JSON nullable vào đơn và không đổi các đơn đã nhận. Áp migration trước khi cập nhật API, realtime và web cùng đợt. Nếu lùi phiên bản, giữ cột, hoàn tất các đơn đang xử lý tình huống và giữ biên nhận bồi hoàn đã ghi.
@@ -177,6 +179,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 - `lib/whats-new.ts` chứa nhật ký cập nhật dùng chung cho trang chủ và mục Có gì mới trong Cài đặt.
 - Ảnh bìa và minh họa trang chủ nằm tại `public/images/landing/avoria-*.webp`. Thư viện ảnh gameplay dùng các ảnh chụp trong cùng thư mục. `HeroWind.tsx` phát lặp `gio-qua-vuon.lottie.json`, có nút phát/dừng và dựa vào cài đặt giảm chuyển động để quyết định có tự phát hay không.
 - `ShipperPanel.tsx` mở từ `PhonePanel`. `use-shipper.ts` đồng bộ đồng hồ và waypoint với `CityPoiNav`; điểm đón/giao vẫn có marker khi đóng bảng. `ShipperHud.tsx` dùng chung thẻ lời mời với bảng Shipper và hiển thị chặng ngoài phố.
+- `play/ShipperEconomy.tsx` hiện lịch cước, báo cáo ca, lịch sử gần đây và tải ảnh báo cáo trong app Crab.
 - `components/minigame/MinigameInvite.tsx` hiển thị danh sách trò trên thẻ người chơi và lời mời đến trên HUD. `apps/realtime/src/minigame/invites.ts` kiểm tra vị trí, chặn và giới hạn lời mời; `create-table.ts` dùng chung luật tạo bàn cho sảnh và lời mời.
 - `use-driving-exam.ts` đồng bộ lượt thi với `DrivingExam.tsx` và gửi sa hình tới `game-client/src/interior/DrivingCourseMarks.tsx` qua bridge. `DrivingGround.tsx` chỉ dựng nền, cổng và sa hình; realtime giới hạn mẫu thi trong vùng riêng của người chơi.
 - `play/PlayPhone.tsx` ghép nội dung các app vào `PhonePanel`. Crab, Lán Xe và Hợp tác xã dùng thân `GamePanel` ở chế độ nhúng. Bản Đồ có nút Phóng to. Ví dùng `play/PhoneWallet.tsx` và lịch sử của người chơi từ `apps/api/src/modules/wallet/`.
@@ -192,6 +195,7 @@ src/lib/                     # api.ts (REST + phiên), realtime.ts (Socket.IO), 
 
 ### Khác
 - `tools/economy-sim/`: simulator kinh tế P1 (SIM-003/ADR-041), đọc số liệu từ `@avoria/game-config`. Chạy `pnpm economy:sim` để tái tạo `REPORT-v3.md` cho ba archetype và kịch bản xe đạp PD-16. Sau khi build game-config, chạy `pnpm --filter @avoria/economy-sim sim --early-game` để tái tạo `docs/handoff/early-game/sim.md`.
+- `pnpm economy:sim --shipper` tái tạo `docs/handoff/shipper-economy-sim.md`, đối chiếu ca Crab 4/8 giờ với thu nhập trồng trọt cùng cấp.
 - `scripts/`: script Blender/Python dựng & nén asset (`build-anim-library.py`, `compress-character.py`, `compress-glb-ktx2.py` nén texture GLB sang KTX2/Basis có mipmap, `vehicle-from-parts.py`, `vehicle-split-car-wheels.py` tách bánh ô tô thành node `wheel_*` + `vehicle-render-check.py` render kiểm…).
 - `scripts/hanoi-frontage.py` sinh nhà và lô Hà Nội. Chế độ nắn ngõ gọi `scripts/hanoi_alleys.py` để giữ lối vào, rút gọn đường và đặt tên ngõ.
 - `packages/game-config/src/hanoi-map.ts` ghép snapshot gốc và bố cục trong `hanoi-planning.ts` thành `HANOI_MAP`. `/play`, `/lab/hanoi`, minimap và realtime dùng cùng nguồn. `hanoi-perimeter.ts` tính đường ven khu, `game-client/src/hanoi/HanoiPerimeter.tsx` dựng tường, cây và nền bốn cạnh.

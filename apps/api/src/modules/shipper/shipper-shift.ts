@@ -13,13 +13,17 @@ import {
 import { POIS, type Point, type ShipperConfig } from "@avoria/game-config";
 import type { RedisTokenService } from "../auth/services/redis-token.service";
 
-export const shiftView = (shift: StoredShift | null): ShipperShift | null =>
+export function shiftView(shift: StoredShift): ShipperShift;
+export function shiftView(shift: StoredShift | null): ShipperShift | null;
+export function shiftView(shift: StoredShift | null): ShipperShift | null {
+  return (
   shift && {
     id: shift.id,
     startedAt: shift.startedAt.toISOString(),
     endedAt: shift.endedAt?.toISOString() ?? null,
     ...shipperShiftReport(shift),
-  };
+  });
+}
 export async function getCityVisit(redis: RedisTokenService, playerId: string) {
   const raw = await redis.get("presence:" + playerId);
   if (!raw) return null;

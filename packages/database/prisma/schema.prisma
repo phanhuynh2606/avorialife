@@ -261,6 +261,9 @@ enum LedgerReason {
   EVENT_CONVERT
   SHIPPER_REWARD
   SHIPPER_TIP
+  SHIPPER_BONUS
+  SHIPPER_COMPENSATION
+  SHIPPER_PLATFORM_FEE
   SHIPPER_REGISTRATION
   DRIVING_EXAM_FEE
   GUILD_CREATE
@@ -1329,6 +1332,13 @@ model ShipperShift {
   completedOrders Int            @default(0) @map("completed_orders")
   fareXu          Int            @default(0) @map("fare_xu")
   tipXu           Int            @default(0) @map("tip_xu")
+  bonusXu         Int            @default(0) @map("bonus_xu")
+  compensationXu  Int            @default(0) @map("compensation_xu")
+  platformFeeXu   Int            @default(0) @map("platform_fee_xu")
+  fuelXu          Int            @default(0) @map("fuel_xu")
+  distanceM       Int            @default(0) @map("distance_m")
+  starsSum        Int            @default(0) @map("stars_sum")
+  ratedOrders     Int            @default(0) @map("rated_orders")
   nextOfferAt     DateTime?      @map("next_offer_at")
   report          Json?
   orders          ShipperOrder[]
@@ -1348,6 +1358,10 @@ model ShipperOrder {
   offer              Json
   handoff            Json?
   incident           Json?
+  fareMultiplier     Float?             @map("fare_multiplier")
+  fareCapXu          Int?               @map("fare_cap_xu")
+  platformFeePct     Float?             @map("platform_fee_pct")
+  fuelMetersPerXu   Int?               @map("fuel_meters_per_xu")
   onboardingMission  Int?               @map("onboarding_mission")
   firstTripReward    Json               @map("first_trip_reward")
   acceptedAt         DateTime           @map("accepted_at")

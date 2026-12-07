@@ -87,7 +87,7 @@ const tx = {
   shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   playerTitle: { createMany: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
-  shipperShift: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  shipperShift: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   shipperOrder: {
     findMany: vi.fn(),
     findFirst: vi.fn(),
@@ -98,6 +98,10 @@ const tx = {
     updateMany: vi.fn(),
   },
   maintenanceWindow: { count: vi.fn(async () => 0) },
+};
+const emptyShiftEconomy = {
+  bonusXu: 0, compensationXu: 0, platformFeeXu: 0,
+  fuelXu: 0, distanceM: 0, starsSum: 0, ratedOrders: 0,
 };
 const cache = new Map<string, string>();
 const paths = new Map<string, string[]>();
@@ -155,6 +159,7 @@ beforeEach(() => {
     ...create,
   }));
   tx.shipperShift.findFirst.mockResolvedValue(null);
+  tx.shipperShift.findMany.mockResolvedValue([]);
   tx.shipperOrder.findFirst.mockResolvedValue(null);
   tx.shipperOrder.findMany.mockResolvedValue([]);
   tx.shipperOrder.findUnique.mockResolvedValue(null);
@@ -209,7 +214,7 @@ describe("ShipperService", () => {
     expect(addInventoryItem).toHaveBeenCalledExactlyOnceWith(tx, "p1",
       { code: meal.item.code, name: meal.item.name, type: "FOOD" }, 1, DEFAULT_GAMEPLAY_CONFIG.inventory);
     expect(applyLedger).toHaveBeenCalledExactlyOnceWith(tx, "p1", [{ currency: "GOLD", delta: 73n }],
-      "SHIPPER_REWARD", { type: "shipper", id: orderId }, `shipper:no-show:${orderId}`);
+      "SHIPPER_COMPENSATION", { type: "shipper", id: orderId }, `shipper:no-show:${orderId}`);
     cache.clear();
     tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "FAILED", endReason: "CUSTOMER_NO_SHOW",
       deliveryKey: "meal-last-call", deliveryReceipt: result });
@@ -429,7 +434,7 @@ describe("ShipperService", () => {
   });
 
   it("kết ca có thu nhập từ đơn tập sự mở M5 và màu cam trong cùng giao dịch", async () => {
-    const shift = { id: "shift-m4", playerId: "p1", cityVisit: "visit-1", startedAt: acceptedAt, endedAt: null, completedOrders: 1, fareXu: 24, tipXu: 0 };
+    const shift = { ...emptyShiftEconomy, id: "shift-m4", playerId: "p1", cityVisit: "visit-1", startedAt: acceptedAt, endedAt: null, completedOrders: 1, fareXu: 24, tipXu: 0 };
     tx.shipperShift.findFirst.mockResolvedValue(shift);
     tx.shipperShift.update.mockImplementation(async ({ data }) => ({ ...shift, ...data }));
     tx.shipperOrder.findFirst.mockResolvedValue({ id: orderId });
@@ -459,8 +464,10 @@ describe("ShipperService", () => {
       data: [{ playerId: "p1", titleCode: SHIPPER_APPRENTICE_TITLE.code }],
       skipDuplicates: true,
     });
-    expect(applyLedger).toHaveBeenNthCalledWith(1, tx, "p1", [{ currency: "GOLD", delta: 44n }],
+    expect(applyLedger).toHaveBeenNthCalledWith(1, tx, "p1", [{ currency: "GOLD", delta: 24n }],
       "SHIPPER_REWARD", { type: "shipper", id: orderId }, `shipper:${orderId}`);
+    expect(applyLedger).toHaveBeenNthCalledWith(3, tx, "p1", [{ currency: "GOLD", delta: 20n }],
+      "SHIPPER_BONUS", { type: "shipper", id: orderId }, `shipper:bonus:${orderId}`);
     await expect(service.command("p1", "deliver", orderId, "m3-last", stoppedAt)).resolves.toEqual(receipt);
     expect(tx.playerTitle.createMany).toHaveBeenCalledTimes(1);
   });
@@ -858,6 +865,9 @@ describe("ShipperService", () => {
     expect(first).toEqual({
       orderId,
       rewardXu: 374,
+      fareXu: 145,
+      bonusXu: 200,
+      platformFeeXu: 0,
       tipXu: 29,
       stars: 5,
       review: expect.any(String),
@@ -877,7 +887,7 @@ describe("ShipperService", () => {
     expect(applyLedger).toHaveBeenNthCalledWith(1,
       tx,
       "p1",
-      [{ currency: "GOLD", delta: 345n }],
+      [{ currency: "GOLD", delta: 145n }],
       "SHIPPER_REWARD",
       { type: "shipper", id: orderId },
       `shipper:${orderId}`,
@@ -917,7 +927,38 @@ describe("ShipperService", () => {
     await expect(
       service.command("p1", "deliver", orderId, "deliver", doneAt),
     ).resolves.toEqual(first);
-    expect(applyLedger).toHaveBeenCalledTimes(2);
+    expect(applyLedger).toHaveBeenCalledTimes(3);
+  });
+
+  it("giữ hệ số lúc nhận qua mốc hết cao điểm, thu phí trên cước đơn 31 và tách hoàn giá hàng", async () => {
+    const dryConfig = {
+      get: async (domain: keyof typeof DEFAULT_GAMEPLAY_CONFIG) => domain === "weather"
+        ? { data: { ...DEFAULT_GAMEPLAY_CONFIG.weather, weights: { SUNNY: 100, CLOUDY: 0, RAINY: 0, HEATWAVE: 0 } } }
+        : config.get(domain),
+    };
+    const crab = new ShipperService(prisma as unknown as PrismaClient,
+      dryConfig as unknown as GameConfigService, redis as unknown as RedisTokenService);
+    const start = new Date("2026-12-07T06:29:58Z");
+    const done = new Date("2026-12-07T06:30:03Z");
+    const garden = { ...offer, rewardXu: 182, goodsXu: 37 };
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike" });
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
+    tx.shipperProfile.findUnique.mockResolvedValue({
+      ...profile, firstTripCompleted: true, vehicleClass: SHIPPER_CLASS.MOTO,
+      board: [garden], boardExpiresAt: new Date(+start + 600_000),
+    });
+    await crab.command("p1", "accept", orderId, "peak-accept", start);
+    const stored = tx.shipperOrder.create.mock.calls[0]![0].data;
+    expect(stored).toMatchObject({ fareMultiplier: 1.1, platformFeePct: 0.1, fareCapXu: null });
+    tx.shipperOrder.count.mockResolvedValue(30);
+    tx.shipperOrder.findFirst.mockResolvedValue({
+      ...active, ...stored, handoff: null, pickedUpAt: start,
+    });
+    standAt(garden.dropoffPoi, done);
+    const receipt = await crab.command("p1", "deliver", orderId, "peak-deliver", done);
+    expect(receipt).toMatchObject({ fareXu: 32, platformFeeXu: 3, tipXu: 6, stars: 5, rewardXu: 72 });
+    expect(applyLedger).toHaveBeenCalledWith(tx, "p1", [{ currency: "GOLD", delta: -3n }],
+      "SHIPPER_PLATFORM_FEE", { type: "shipper", id: orderId }, `shipper:fee:${orderId}`);
   });
 
   it("chặn đơn hết hạn tại đúng deadline và hủy không mất hàng, đặt cooldown 5 phút", async () => {
@@ -979,7 +1020,9 @@ describe("ShipperService", () => {
     standAt(offer.dropoffPoi, doneAt);
     await expect(service.command("p1", "deliver", orderId, "late", doneAt))
       .resolves.toMatchObject({ stars: 3, rewardXu: 345, tipXu: 0 });
-    expect(applyLedger).toHaveBeenCalledTimes(1);
+    expect(applyLedger).not.toHaveBeenCalledWith(
+      tx, "p1", expect.any(Array), "SHIPPER_TIP", expect.any(Object), expect.any(String),
+    );
   });
 
   it("đăng ký nghề ở Văn phòng Phường thu phí qua ledger; nâng hạng cần bằng lái", async () => {

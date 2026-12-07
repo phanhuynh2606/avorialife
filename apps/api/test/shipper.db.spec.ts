@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, ShipperDeliverySchema } from "@avoria/contracts";
-import { getDatabaseClient, LedgerReason } from "@avoria/database";
+import { getDatabaseClient, LedgerReason, Prisma } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
-import { POIS, SHIPPER_KIND } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, HOUR_MS, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import { countInventoryItem } from "../src/common/inventory";
@@ -56,7 +56,10 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           activeVehicle: "bicycle",
           inventoryCapacity: 2,
           vehicles: { create: { kind: "bicycle" } },
-          shipperProfile: { create: { registeredAt: at, gearIssuedAt: at } },
+          shipperProfile: { create: {
+            registeredAt: at, gearIssuedAt: at,
+            missionStep: SHIPPER_MISSION.COMPLETE, tutorialStep: SHIPPER_PRACTICE_STEP.COMPLETE,
+          } },
         },
       });
       const board = await service.getBoard(playerId, at);
@@ -74,6 +77,8 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         data: { playerId, itemDefinitionId: definition.id, slotIndex: 0, quantity: item.quantity },
       });
       await service.command(playerId, SHIPPER_ACTION.ACCEPT, order.id, randomUUID(), at);
+      // Dùng thao tác của đơn cũ để kiểm tra riêng giao dịch túi đồ.
+      await db.shipperOrder.update({ where: { id: order.id }, data: { handoff: Prisma.DbNull, incident: Prisma.DbNull } });
       const pickupAt = new Date(+at + 2_000);
       const point = POIS.find((poi) => poi.code === order.pickupPoi)!;
       const cityVisit = "cargo-visit";
@@ -94,7 +99,15 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       expect((await inventory.list(playerId)).bag).toEqual({ ...bag, deliveryItems: [] });
     });
 
-    it("khóa riêng người chơi và rollback khi thiếu hàng; chỉ một giao dịch nhận thưởng", async () => {
+    it.each([
+      { label: "08:00 cao điểm", hour: 8, peak: true },
+      { label: "15:00 giờ thường", hour: 15, peak: false },
+    ])("khóa người chơi, rollback thiếu hàng và chỉ trả thưởng một lần ($label)", async ({ hour, peak }) => {
+      // Realtime trên DB dùng chung quét hạn đơn theo giờ thật, ngoài đồng hồ của test.
+      const day = +getGameDayStart() + DAY_MS;
+      const at = new Date(day + hour * HOUR_MS);
+      const deliveryAt = new Date(+at + 29_000);
+      const midnight = new Date(day + DAY_MS);
       const key = randomUUID();
       const account = await db.account.create({
         data: { email: `${key}@t.dev`, passwordHash: "x" },
@@ -108,26 +121,27 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           activeVehicle: "bicycle",
           vehicles: { create: { kind: "bicycle" } },
           // Đã đăng ký nghề và nhận đồ nghề (S2-03) để nhận được đơn
-          shipperProfile: { create: { registeredAt: new Date(), gearIssuedAt: new Date() } },
+          shipperProfile: { create: {
+            registeredAt: at, gearIssuedAt: at,
+            missionStep: SHIPPER_MISSION.COMPLETE, tutorialStep: SHIPPER_PRACTICE_STEP.COMPLETE,
+          } },
         },
       });
       const playerId = player.id;
-      const at = new Date("2026-12-01T16:59:30Z");
-      const beforeMidnight = new Date("2026-12-01T16:59:59Z");
-      const midnight = new Date("2026-12-01T17:00:00Z");
       const board = await service.getBoard(player.id, at);
+      expect(board.demand?.peak).toBe(peak);
       const quoted = board.offers.find(
         (offer) => offer.kind === SHIPPER_KIND.AGRI,
       )!;
-      const order = { ...quoted, goodsSource: SHIPPER_GOODS_SOURCE.GARDEN };
+      const order = {
+        ...quoted, goodsSource: SHIPPER_GOODS_SOURCE.GARDEN,
+        rewardXu: quoted.rewardXu - quoted.goodsXu + 37, goodsXu: 37,
+      };
       await db.shipperProfile.update({
         where: { playerId },
         data: { board: board.offers.map((offer) => offer.id === order.id ? order : offer) },
       });
       const item = order.item!;
-      const another = board.offers.find(
-        (offer) => offer.kind === SHIPPER_KIND.FOOD,
-      )!;
       const cmd = (
         action: (typeof SHIPPER_ACTION)[keyof typeof SHIPPER_ACTION],
         id: string,
@@ -155,7 +169,15 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       );
       const stocked = await db.inventoryItem.create({ data: slot });
       await cmd(SHIPPER_ACTION.ACCEPT, order.id);
-      await expect(cmd(SHIPPER_ACTION.ACCEPT, another.id)).rejects.toThrow(
+      // Giả lập ca đã kết thúc khi đơn còn đang chạy, không phụ thuộc presence Redis thật.
+      const shift = await db.shipperShift.create({
+        data: { playerId, cityVisit: "test-visit", startedAt: at, endedAt: pickupAt },
+      });
+      await db.shipperOrder.update({
+        where: { id: order.id },
+        data: { handoff: Prisma.DbNull, incident: Prisma.DbNull, shiftId: shift.id },
+      });
+      await expect(cmd(SHIPPER_ACTION.ACCEPT, randomUUID())).rejects.toThrow(
         "đang có đơn",
       );
       await expect(cmd(SHIPPER_ACTION.DELIVER, order.id)).rejects.toThrow(
@@ -164,8 +186,8 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       standAt(order.pickupPoi, pickupAt);
       await cmd(SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
       await db.inventoryItem.delete({ where: { id: stocked.id } });
-      standAt(order.dropoffPoi, beforeMidnight);
-      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toThrow(
+      standAt(order.dropoffPoi, deliveryAt);
+      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), deliveryAt)).rejects.toThrow(
         `Túi đồ chưa có đủ ${item.quantity} × ${item.name}`,
       );
       expect(await db.ledgerTransaction.count({ where: { playerId } })).toBe(0);
@@ -174,7 +196,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       ).toMatchObject({ status: "CARRYING" });
 
       await db.inventoryItem.create({ data: slot });
-      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), beforeMidnight)).rejects.toMatchObject(
+      await expect(cmd(SHIPPER_ACTION.DELIVER, order.id, randomUUID(), deliveryAt)).rejects.toMatchObject(
         { code: "P2025" },
       );
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(1);
@@ -184,8 +206,8 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       const idempotency = randomUUID();
       const competingKey = randomUUID();
       const result = await Promise.allSettled([
-        cmd(SHIPPER_ACTION.DELIVER, order.id, idempotency, beforeMidnight),
-        cmd(SHIPPER_ACTION.DELIVER, order.id, competingKey, beforeMidnight),
+        cmd(SHIPPER_ACTION.DELIVER, order.id, idempotency, deliveryAt),
+        cmd(SHIPPER_ACTION.DELIVER, order.id, competingKey, deliveryAt),
       ]);
       expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const replayKey =
@@ -199,7 +221,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         `idempotency:shipper-deliver:${order.id}:${player.id}:${replayKey}`,
       );
       await expect(
-        cmd(SHIPPER_ACTION.DELIVER, order.id, replayKey, beforeMidnight),
+        cmd(SHIPPER_ACTION.DELIVER, order.id, replayKey, deliveryAt),
       ).resolves.toEqual(receipt);
 
       expect(receipt).toMatchObject({
@@ -208,8 +230,13 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         reputationGained: 25,
         stars: 5,
         tipXu: expect.any(Number),
+        fareXu: 60,
+        bonusXu: 200,
+        platformFeeXu: 6,
+        rewardXu: 303,
       });
       expect(saved).toMatchObject({ stars: receipt.stars, review: receipt.review });
+      expect(saved.fareMultiplier).toBe(board.demand?.multiplier);
       expect(
         await db.ledgerTransaction.count({
           where: { playerId, reason: LedgerReason.SHIPPER_REWARD },
@@ -218,6 +245,13 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       expect(await db.ledgerTransaction.count({
         where: { playerId, reason: LedgerReason.SHIPPER_TIP },
       })).toBe(1);
+      expect(await db.ledgerTransaction.count({
+        where: { playerId, reason: { in: [LedgerReason.SHIPPER_BONUS, LedgerReason.SHIPPER_PLATFORM_FEE] } },
+      })).toBe(2);
+      expect((await db.shipperShift.findUniqueOrThrow({ where: { id: shift.id } })).report).toMatchObject({
+        completedOrders: 1, fareXu: 60, tipXu: 12, bonusXu: 200,
+        platformFeeXu: 6, distanceM: Math.round(order.distanceM), averageStars: 5, netXu: 266,
+      });
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(0);
       expect(
         await db.player.findUnique({ where: { id: playerId } }),
@@ -226,23 +260,21 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         await db.shipperProfile.findUnique({ where: { playerId } }),
       ).toMatchObject({ reputation: 25, firstTripCompleted: true });
       expect(
-        (await service.getBoard(player.id, beforeMidnight)).completedToday,
+        (await service.getBoard(player.id, deliveryAt)).completedToday,
       ).toBe(1);
       const nextBoard = await service.getBoard(player.id, midnight);
       expect(nextBoard.completedToday).toBe(0);
       expect(nextBoard.averageRating).toBe(5);
-      const [first, replacement] = nextBoard.offers.filter(
-        (offer) => offer.item,
-      );
+      const merchant = {
+        ...order, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+        rewardXu: order.rewardXu - order.goodsXu, goodsXu: 0,
+      };
       // Giữ bảng còn hiệu lực khi đơn hết hạn để kiểm tra nhận đơn thay thế.
-      const expiring = { ...first!, durationSeconds: 30 };
+      const expiring = { ...merchant, id: randomUUID(), durationSeconds: 30 };
+      const replacement = { ...merchant, id: randomUUID() };
       await db.shipperProfile.update({
         where: { playerId },
-        data: { board: nextBoard.offers.map((offer) => ({
-          ...(offer.id === expiring.id ? expiring : offer),
-          goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
-          rewardXu: offer.rewardXu - offer.goodsXu, goodsXu: 0,
-        })) },
+        data: { board: [expiring, replacement] },
       });
       await cmd(SHIPPER_ACTION.ACCEPT, expiring.id, randomUUID(), midnight);
       const expiry = new Date(
@@ -252,14 +284,15 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         cmd(SHIPPER_ACTION.ACCEPT, expiring.id, randomUUID(), expiry),
       ).rejects.toThrow("Bảng đơn đã đổi");
       await expect(
-        cmd(SHIPPER_ACTION.ACCEPT, replacement!.id, randomUUID(), expiry),
-      ).resolves.toEqual({ orderId: replacement!.id });
+        cmd(SHIPPER_ACTION.ACCEPT, replacement.id, randomUUID(), expiry),
+      ).resolves.toEqual({ orderId: replacement.id });
       expect(
         await db.shipperOrder.findUnique({ where: { id: expiring.id } }),
       ).toMatchObject({ status: "EXPIRED" });
       expect(
-        await db.shipperOrder.findUnique({ where: { id: replacement!.id } }),
+        await db.shipperOrder.findUnique({ where: { id: replacement.id } }),
       ).toMatchObject({ status: "ACTIVE" });
+      await cmd(SHIPPER_ACTION.CANCEL, replacement.id, randomUUID(), expiry);
     });
   },
 );

@@ -58,7 +58,12 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Tiền công, cước & thưởng",
       desc: "Giá tính bằng Xu, hệ số cước áp dụng theo số đơn hoàn thành trong ngày.",
-      keys: ["fareTiers", "bikeOrders", "normal", "vip", "firstTrip", "missionRewards", "rules"],
+      keys: ["fareTiers", "platformFeePct", "bikeOrders", "normal", "vip", "firstTrip", "missionRewards", "rules"],
+    },
+    {
+      label: "Lịch cước Crab",
+      desc: "Giờ Việt Nam, từ 0 đến 1439 phút sau nửa đêm. Thời gian chờ lời mời đo bằng giây.",
+      keys: ["demandByHour", "weatherBonus", "nightBonus", "maxBonusPct", "offerWaitSeconds", "peakOfferWaitSeconds"],
     },
     {
       label: "Điều phối & thời hạn giao",

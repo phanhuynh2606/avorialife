@@ -98,7 +98,8 @@ export function useShipper({
       open && board.unlocked
         ? getGameDayStart(new Date(now)).getTime() + DAY_MS
         : Infinity;
-    const next = Math.min(deadline ? Date.parse(deadline) : Infinity, midnight);
+    const next = Math.min(deadline ? Date.parse(deadline) : Infinity, midnight,
+      (open || receiving) ? board.demand?.nextChangeAt ?? Infinity : Infinity);
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(
       () => void refresh().catch(() => undefined),

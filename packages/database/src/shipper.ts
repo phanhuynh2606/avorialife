@@ -34,8 +34,13 @@ export function removeShipperCargo(
 }
 
 export function shipperShiftReport(shift: ShipperShift) {
-  const { completedOrders, fareXu, tipXu } = shift;
-  return { completedOrders, fareXu, tipXu };
+  const { completedOrders, fareXu, tipXu, bonusXu, compensationXu, platformFeeXu, fuelXu, distanceM, starsSum, ratedOrders } = shift;
+  return {
+    completedOrders, fareXu, tipXu, bonusXu, compensationXu, platformFeeXu, fuelXu, distanceM,
+    netXu: fareXu + tipXu + bonusXu + compensationXu - platformFeeXu - fuelXu,
+    averageStars: ratedOrders ? starsSum / ratedOrders : null,
+    recordedDeliveries: ratedOrders,
+  };
 }
 
 export async function closeShipperShift(
@@ -54,7 +59,7 @@ export async function closeShipperShift(
 }
 
 async function completeShipperMissionShift(tx: Prisma.TransactionClient, shift: ShipperShift) {
-  if (!shift.completedOrders || shift.fareXu + shift.tipXu <= 0) return;
+  if (!shift.completedOrders || shipperShiftReport(shift).netXu <= 0) return;
   const trainingDelivery = await tx.shipperOrder.findFirst({
     where: {
       shiftId: shift.id, playerId: shift.playerId, status: ShipperOrderStatus.COMPLETED,
@@ -103,15 +108,26 @@ export async function withdrawShipperOffers(
 export async function addShipperShiftDelivery(
   tx: Prisma.TransactionClient,
   shiftId: string,
-  fareXu: number,
-  tipXu: number,
+  payout: {
+    fareXu: number; tipXu: number; bonusXu: number; compensationXu?: number;
+    platformFeeXu: number; fuelXu: number; distanceM: number; stars?: number;
+  },
+  nextOfferAt?: Date,
 ) {
   const shift = await tx.shipperShift.update({
     where: { id: shiftId },
     data: {
-      completedOrders: { increment: 1 },
-      fareXu: { increment: fareXu },
-      tipXu: { increment: tipXu },
+      completedOrders: { increment: payout.stars === undefined ? 0 : 1 },
+      fareXu: { increment: payout.fareXu },
+      tipXu: { increment: payout.tipXu },
+      bonusXu: { increment: payout.bonusXu },
+      compensationXu: { increment: payout.compensationXu ?? 0 },
+      platformFeeXu: { increment: payout.platformFeeXu },
+      fuelXu: { increment: payout.fuelXu },
+      distanceM: { increment: payout.distanceM },
+      starsSum: { increment: payout.stars ?? 0 },
+      ratedOrders: { increment: payout.stars === undefined ? 0 : 1 },
+      nextOfferAt,
     },
   });
   // Đơn đã nhận vẫn cộng vào báo cáo ca cũ nếu hoàn thành sau khi kết ca.
@@ -120,6 +136,7 @@ export async function addShipperShiftDelivery(
       where: { id: shiftId },
       data: { report: shipperShiftReport(shift) },
     });
+    await completeShipperMissionShift(tx, shift);
   }
 }
 

@@ -123,11 +123,4 @@ export function rateShipperDelivery(
   };
 }
 
-export function shipperRatingTip(
-  fareXu: number,
-  farePct: number,
-  stars: number,
-  cfg: Pick<ShipperConfig, "tipByStars">,
-) {
-  return Math.round(fareXu * farePct * (cfg.tipByStars[stars - 1] ?? 0));
-}
+export { shipperRatingTip } from "@avoria/game-config";

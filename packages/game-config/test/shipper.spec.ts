@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   shipperClassForVehicle,
   shipperFarePct,
+  shipperDemandAt,
+  shipperFareAfterBonus,
+  shipperFareAndFee,
+  WEATHER,
   CONFIG_DOMAINS,
   DEFAULT_GAMEPLAY_CONFIG,
   parseConfigPayload,
@@ -17,6 +21,27 @@ import {
 } from "../src";
 
 describe("config Shipper", () => {
+  it("đổi cao điểm và cước đêm theo UTC+7, cộng mưa có trần", () => {
+    const demand = (at: string, weather: typeof WEATHER.SUNNY | typeof WEATHER.RAINY = WEATHER.SUNNY) =>
+      shipperDemandAt(SHIPPER_CONFIG, new Date(at), weather);
+    expect(demand("2026-12-06T22:59:59Z").peak).toBe(false);
+    expect(demand("2026-12-06T23:00:00Z").multiplier).toBe(1.1);
+    expect(demand("2026-12-07T04:00:00Z", WEATHER.RAINY).multiplier).toBe(1.3);
+    expect(demand("2026-12-07T06:29:59Z").peak).toBe(true);
+    expect(demand("2026-12-07T06:30:00Z").peak).toBe(false);
+    expect(demand("2026-12-07T14:00:00Z", WEATHER.RAINY)).toMatchObject({ night: true, multiplier: 1.3 });
+    expect(demand("2026-12-07T16:59:59Z").night).toBe(true);
+    expect(demand("2026-12-07T17:00:00Z").night).toBe(true);
+    expect(demand("2026-12-07T22:00:00Z").night).toBe(false);
+  });
+
+  it("tính phí trên cước đã áp hệ số, bậc và giới hạn hạng Đạp", () => {
+    expect([15, 16, 30, 31].map((n) => shipperFarePct(SHIPPER_CONFIG, n))).toEqual([1, 0.5, 0.5, 0.2]);
+    const capped = shipperFareAfterBonus(55, 1.3, 60);
+    expect(shipperFareAndFee(capped, 0.5, 0.1)).toEqual({ fareXu: 30, platformFeeXu: 3 });
+    expect(shipperFareAndFee(shipperFareAfterBonus(100, 1.3, Infinity), 0.2, 0.1))
+      .toEqual({ fareXu: 26, platformFeeXu: 3 });
+  });
   it("đăng ký config và giữ các mốc đã duyệt", () => {
     expect(CONFIG_DOMAINS).toContain("shipper");
     expect(
