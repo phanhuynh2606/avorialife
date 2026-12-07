@@ -13,7 +13,7 @@ import {
 } from "@avoria/game-config";
 import type { DrivingExamState } from "../../hooks/use-driving-exam";
 import { pinCityPoi } from "../../lib/city-pin";
-import { GiCar, Icon } from "../icons";
+import { Icon } from "../icons";
 import { AlertDialog, Sheet } from "../ui";
 import styles from "./DrivingExam.module.css";
 
@@ -262,63 +262,91 @@ export function DrivingExamHud({
   const seconds = Math.max(1, Math.floor(remaining / 1000));
   const vehicleReason = exam.board?.missingVehicleReasons?.[attempt.license];
   const isA1 = attempt.license === DRIVING_LICENSE.A1;
+  const practicing = attempt.phase !== SAFETY && !vehicleReason;
+  const total = attempt.course.checkpoints.length;
+  const done = Math.min(Math.max(attempt.next, 0), total);
+  // Ba bước người chơi thấy được; bước hiện tại suy ra từ pha thi và việc đã ở trong bãi.
+  const step = practicing ? 2 : inGround ? 1 : 0;
+  const tip = vehicleReason
+    ? vehicleReason
+    : attempt.phase === SAFETY
+      ? inGround
+        ? "Giữ xe trong vòng vàng để xuất phát, rồi lái theo vạch và cọc tiêu."
+        : isA1
+          ? "Lên xe máy hoặc xe điện, dừng ở vòng xanh trước vòm bên phải."
+          : "Lên ô tô, dừng ở vòng xanh trước vòm bên phải."
+      : remaining === 0
+        ? "Đang chấm kết quả…"
+        : attempt.next === 0
+          ? "Xuất phát trong vòng vàng."
+          : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${total}.`;
   return (
     <aside className={styles.hud} aria-label="Thực hành lái xe">
-      <strong>
-        <GiCar aria-hidden /> Sa hình bằng {attempt.license}
-      </strong>
-      {vehicleReason ? (
-        <p>{vehicleReason}</p>
-      ) : attempt.phase === SAFETY ? (
-        <>
-          <p>
-            {inGround
-              ? "Giữ xe trong vòng vàng để xuất phát, rồi lái theo vạch và cọc tiêu."
-              : isA1
-                ? "Lên xe máy/xe điện của bạn và dừng ở vòng xanh trước vòm bên phải."
-                : "Lên ô tô của bạn và dừng ở vòng xanh trước vòm bên phải."}
-          </p>
-          <button
-            type="button"
-            className="gpn-btn sm"
-            disabled={exam.busy}
-            onClick={
-              inGround
-                ? () => void exam.run({ action: CHECK, attemptId: attempt.id })
-                : onEnter
-            }
-          >
-            {inGround
-              ? "Bắt đầu chạy sa hình"
-              : isA1
-                ? "Đội mũ và vào bãi"
-                : "Thắt dây an toàn và vào bãi"}
-          </button>
-        </>
-      ) : (
-        <p>
-          {remaining === 0
-            ? "Đang chấm kết quả…"
-            : attempt.next === 0
-              ? `Xuất phát trong vòng vàng · ${seconds} giây`
-              : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
-        </p>
+      <header className={styles.head}>
+        <span className={styles.badge} aria-hidden>
+          <Icon.appGarage />
+        </span>
+        <span className={styles.title}>
+          <strong>Sa hình bằng {attempt.license}</strong>
+          <small>{COURSE_NAMES[attempt.license as keyof typeof COURSE_NAMES] ?? "Sa hình"} · Trung tâm sát hạch</small>
+        </span>
+        {practicing && remaining > 0 && (
+          <span className={`${styles.timer} ${seconds <= 15 ? styles.urgent : ""}`}>
+            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+          </span>
+        )}
+      </header>
+      <ol className={styles.steps} aria-label="Các bước thi">
+        {["Tới vòng xanh", "Vào bãi", "Chạy sa hình"].map((label, i) => (
+          <li key={label} className={i < step ? styles.done : i === step ? styles.current : undefined}>
+            <span aria-hidden>{i + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
+      <p className={vehicleReason ? styles.warn : styles.tip}>{tip}</p>
+      {practicing && (
+        <div className={styles.track} role="progressbar" aria-label="Cọc đã qua" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <i style={{ width: `${(done / Math.max(total, 1)) * 100}%` }} />
+        </div>
       )}
       {exam.error && (
-        <p role="alert" className="gpn-err">
+        <p role="alert" className={styles.warn}>
           {exam.error}
         </p>
       )}
-      {(inGround || vehicleReason) && (
-        <button
-          type="button"
-          className="gpn-btn sm alt"
-          disabled={exam.busy}
-          onClick={onAbandon}
-        >
-          {inGround ? "Bỏ thi và ra phố" : "Bỏ thi"}
-        </button>
-      )}
+      {(attempt.phase === SAFETY && !vehicleReason) || inGround || vehicleReason ? (
+        <div className={styles.actions}>
+          {attempt.phase === SAFETY && !vehicleReason && (
+            <button
+              type="button"
+              className="gpn-btn sm"
+              disabled={exam.busy}
+              onClick={
+                inGround
+                  ? () => void exam.run({ action: CHECK, attemptId: attempt.id })
+                  : onEnter
+              }
+            >
+              {inGround
+                ? "Bắt đầu chạy sa hình"
+                : isA1
+                  ? "Đội mũ và vào bãi"
+                  : "Thắt dây an toàn và vào bãi"}
+            </button>
+          )}
+          {(inGround || vehicleReason) && (
+            <button
+              type="button"
+              className="gpn-btn sm alt"
+              disabled={exam.busy}
+              onClick={onAbandon}
+            >
+              {inGround ? "Bỏ thi và ra phố" : "Bỏ thi"}
+            </button>
+          )}
+        </div>
+      ) : null}
     </aside>
   );
 }
