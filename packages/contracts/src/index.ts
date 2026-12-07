@@ -193,6 +193,7 @@ export const ApiRoutes = {
   },
   SHIPPER: {
     BASE: "v1/shipper",
+    LEADERBOARD: "leaderboard",
     ACTION: ":action",
     PROFILE: "profile/:op",
     SHIFT: "shift",
@@ -658,6 +659,8 @@ export * from "./pets";
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
   shipperOnDuty?: boolean;
+  shipperCareerTier?: number;
+  shipperWeeklyRank?: number | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;

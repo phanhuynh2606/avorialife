@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@avoria/database";
+import type { ShipperOffer } from "@avoria/contracts";
 import { SHIPPER_INCIDENT_PHASE as IP, ShipperIncidentStateSchema } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_ORANGE_BOX } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_ORANGE_BOX, SHIPPER_REGULAR_GREETING } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createShipperRuntime } from "../src/shipper/runtime";
@@ -43,7 +44,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     deadlineAt: Date;
     status: string;
     endReason?: string;
-    offer: typeof boardOffer;
+    offer: ShipperOffer;
     incident?: unknown;
   }
   let order: TestOrder | null = null;
@@ -66,9 +67,10 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
         gearIssuedAt: now,
         vehicleClass: "BIKE",
         missionStep,
-        board: [boardOffer],
+        board: [boardOffer, { ...boardOffer, customer: { code: "regular-npc", name: "Khách quen" } }],
       }),
     },
+    shipperRegular: { findMany: vi.fn(async () => [{ npcCode: "regular-npc" }]) },
     shipperOrder: {
       findMany: async () =>
         order && ["ACTIVE", "CARRYING", "OFFERED"].includes(order.status) ? [order] : [],
@@ -110,15 +112,16 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
       syncDuty,
     );
   await tick();
-  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: null }]]));
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: null, tier: 0 }]]));
   expect(emit).not.toHaveBeenCalled();
   expect(db.shipperOrder.create).not.toHaveBeenCalled();
   missionStep = SHIPPER_MISSION.M5;
   await tick();
-  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: SHIPPER_ORANGE_BOX.code }]]));
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: SHIPPER_ORANGE_BOX.code, tier: 0 }]]));
   await tick();
   expect(emit).toHaveBeenCalledTimes(1);
   expect(emit.mock.calls[0]?.[1].offer.id).not.toBe(boardOffer.id);
+  expect(emit.mock.calls[0]?.[1].offer.customer).toMatchObject({ code: "regular-npc", greeting: SHIPPER_REGULAR_GREETING });
   vi.setSystemTime(now.getTime() + shipper.offerLeaseSeconds * 1000);
   await tick();
   expect(order).toMatchObject({

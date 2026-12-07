@@ -140,7 +140,7 @@ export type GameCommand =
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
   | { type: "shipperPassenger"; carrying: boolean }
-  | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null }
+  | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
   | { type: "shipperSpeed"; limit: number | null }
   | { type: "shipperPractice"; active: boolean; holdSeconds: number; maxSpeed: number }
   | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean } }
@@ -152,6 +152,8 @@ export type GameCommand =
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
   shipperOnDuty?: boolean;
+  shipperCareerTier?: number;
+  shipperWeeklyRank?: number | null;
   shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;

@@ -45,6 +45,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
   ],
   shipper: [
     {
+      label: "Khách quen, bậc nghề & BXH tuần",
+      desc: "Các mốc đơn lần lượt là Tập sự, Quen tay, Lành nghề, Bậc thầy và Huyền thoại. Bậc nghề chỉ mở ngoại hình và danh hiệu. BXH tính theo tuần Việt Nam.",
+      keys: ["affinityPerDelivery", "regularAfter", "regularGift", "tiers", "minTrips"],
+    },
+    {
       label: "Mở nghề, đăng ký & thi bằng",
       desc: "Cấp người chơi, phí Xu và quy tắc thi theo hạng bằng.",
       keys: [

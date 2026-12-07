@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
-import { SHIPPER_PROFILE_OP, type ShipperProfileOp } from "@avoria/contracts";
+import { SHIPPER_PROFILE_OP, type ShipperOffer, type ShipperProfileOp } from "@avoria/contracts";
 import {
   applyLedger,
   closeShipperShift,
@@ -7,11 +7,15 @@ import {
   type PrismaClient,
 } from "@avoria/database";
 import {
+  SHIPPER_CLASS,
   SHIPPER_CLASS_LICENSE,
+  SHIPPER_VEHICLE_TIER,
   SHIPPER_GEAR_POI,
   SHIPPER_MISSION,
   SHIPPER_REGISTER_POI,
   shipperClassAtLeast,
+  shipperClassForVehicle,
+  shipperVehicleAllowed,
   shipperUnlockLevel,
   type ShipperClass,
   type ShipperConfig,
@@ -187,4 +191,68 @@ export function updateShipperProfile(
       return { op };
     },
   );
+}
+
+export const shipperClassMessage = (required: ShipperClass) =>
+  required === SHIPPER_CLASS.CAR
+    ? "Xe này cần hồ sơ Hạng Ô tô (bằng B)"
+    : "Xe này cần hồ sơ Hạng Máy (bằng A1)";
+
+export function assertShipperVehicle(
+  offer: ShipperOffer,
+  owned: { kind: string }[],
+  selected: string | null,
+  vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
+) {
+  if (
+    offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
+    (!selected ||
+      !owned.some(({ kind }) => kind === selected) ||
+      !shipperVehicleAllowed(offer.minVehicleTier, vehicles[selected]))
+  ) {
+    throw new BadRequestException(
+      "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
+    );
+  }
+}
+
+export function requiredShipperClass(
+  owned: { kind: string }[],
+  selected: string | null,
+  vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
+): ShipperClass {
+  return selected && owned.some(({ kind }) => kind === selected)
+    ? shipperClassForVehicle(vehicles[selected])
+    : SHIPPER_CLASS.BIKE;
+}
+
+export function shipperOfferAllowed(offer: ShipperOffer, cfg: ShipperConfig, rank: ShipperClass) {
+  if (rank !== SHIPPER_CLASS.BIKE) return true;
+  const { routeMeters, maxFeeXu } = cfg.bikeOrders;
+  return (
+    offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE &&
+    offer.distanceM >= routeMeters.min &&
+    offer.distanceM <= routeMeters.max &&
+    offer.rewardXu - offer.goodsXu <= maxFeeXu
+  );
+}
+
+/** Lý do chưa chạy đơn được (null = được chạy). */
+export function shipperProfileBlocked(
+  profile: {
+    registeredAt: Date | null;
+    gearIssuedAt: Date | null;
+    pausedAt: Date | null;
+    vehicleClass: string;
+  } | null,
+  required: ShipperClass,
+): string | null {
+  if (!profile?.registeredAt)
+    return "Bạn chưa đăng ký nghề Shipper ở Văn phòng Phường";
+  if (!profile.gearIssuedAt)
+    return "Ghé tiệm xe Chú Bảy nhận đồ nghề trước khi chạy đơn";
+  if (profile.pausedAt) return "Bạn đang tạm nghỉ nghề Shipper";
+  if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
+    return shipperClassMessage(required);
+  return null;
 }

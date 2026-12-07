@@ -126,6 +126,7 @@ model Player {
   vehicles           PlayerVehicle[]
   shipperProfile     ShipperProfile?
   shipperOrders      ShipperOrder[]
+  shipperRegulars    ShipperRegular[]
   shipperShifts      ShipperShift[]
   drivingExamAttempts DrivingExamAttempt[]
   minigameMatches    MinigameMatchPlayer[]
@@ -1285,6 +1286,23 @@ enum ShipperOrderStatus {
   COMPLETED
   CANCELLED
   EXPIRED
+}
+
+model ShipperRegular {
+  playerId   String @map("player_id")
+  player     Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  npcCode    String @map("npc_code")
+  deliveries Int    @default(0)
+
+  @@id([playerId, npcCode])
+  @@map("shipper_regulars")
+}
+
+model ShipperWeeklyRanking {
+  weekStart DateTime @id @map("week_start")
+  winners   Json
+
+  @@map("shipper_weekly_rankings")
 }
 
 model ShipperProfile {

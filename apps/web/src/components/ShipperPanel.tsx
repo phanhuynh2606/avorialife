@@ -37,12 +37,13 @@ import { usePanelAction } from "../hooks/use-panel-action";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import type { FarmItem } from "./PlotPanel";
-import { AlertDialog, GamePanel, Switch } from "./ui";
+import { AlertDialog, GamePanel, Segmented, Switch } from "./ui";
 import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStageLabel } from "./play/ShipperHud";
 import { ShipperRegistration } from "./play/ShipperRegistration";
 import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
 import { ShipperDemand, ShipperShiftSummary } from "./play/ShipperEconomy";
+import { ShipperCareer, ShipperLeaderboard } from "./play/ShipperCareer";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -80,6 +81,7 @@ const CLASS_NAME = {
   [SHIPPER_CLASS.CAR]: "Hạng Ô tô",
 };
 const CLASS_ORDER = Object.values(SHIPPER_CLASS);
+const CRAB_TABS = ["Đơn và ca", "Hồ sơ", "BXH"] as const;
 
 export function ShipperPanel({
   board,
@@ -100,6 +102,7 @@ export function ShipperPanel({
   const [now, setNow] = useState(Date.now);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [delivery, setDelivery] = useState<ShipperDelivery | null>(null);
+  const [tab, setTab] = useState<(typeof CRAB_TABS)[number]>(CRAB_TABS[0]);
   const { busy, error, act } = usePanelAction(
     onRefresh,
     onChanged,
@@ -234,6 +237,7 @@ export function ShipperPanel({
         )
       }
     >
+      <Segmented label="Ứng dụng Crab" value={tab} options={CRAB_TABS} onChange={setTab} />
       {((!active && error) || loadError) && (
         <div className="gpn-err" role="alert">
           {(!active && error) || loadError}{" "}
@@ -248,6 +252,9 @@ export function ShipperPanel({
           )}
         </div>
       )}
+      {tab === "Hồ sơ" && <ShipperCareer board={board} />}
+      {tab === "BXH" && <ShipperLeaderboard />}
+      {tab === "Đơn và ca" && <>
       {board?.registered && (
         <div className="gpn-section" aria-label="Đánh giá hồ sơ Shipper">
           <span className="shipper-profile-stamp">Đã đăng ký</span>
@@ -602,6 +609,7 @@ export function ShipperPanel({
       {board && (board.shift || !!board.shiftHistory?.length) && (
         <ShipperShiftSummary shift={board.shift} history={board.shiftHistory ?? []} onToast={onToast} />
       )}
+      </>}
     </GamePanel>
     {!embedded && confirmation}
     </>
@@ -638,6 +646,7 @@ function OrderInfo({ offer, farePct, multiplier, fareQuoteXu }: {
           {Math.round(offer.distanceM)} m
         </div>
         {offer.item && <div>{shipperOrderLabel(offer)}</div>}
+        {offer.customer?.greeting && <div><b>{offer.customer.name} · Khách quen</b><br />{offer.customer.greeting}</div>}
         <div>
           {formatXu(gross)} Xu trước phí · {offer.xp} XP · {offer.reputation} uy
           tín

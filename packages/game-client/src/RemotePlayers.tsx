@@ -10,7 +10,7 @@ import { SIT_CLIP } from "./avatar/constants";
 import { nearestBenchSeat, type BenchSeat } from "./hanoi/hanoi-benches";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
-import { CHARACTERS_CONFIG, GUILD_BADGE, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
+import { CHARACTERS_CONFIG, GUILD_BADGE, SHIPPER_TIER_STYLES, VEHICLES, WORLD_CONFIG, type EmoteCode } from "@avoria/game-config";
 
 const DEFAULT_COLORS = CHARACTERS_CONFIG.presets[CHARACTERS_CONFIG.defaultPreset]!.defaultColors;
 import type { GameBridge, RemotePlayerView } from "./bridge";
@@ -80,6 +80,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const [riding, setRiding] = useState(!!r.riding);
   const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
   const [shipperCargoBoxSkin, setShipperCargoBoxSkin] = useState(r.shipperCargoBoxSkin);
+  const shipperStyle = SHIPPER_TIER_STYLES[(r.shipperCareerTier ?? 0) - 1];
   useContactShadow(group, riding ? vehicleKindOf(r.vehicle ?? "bicycle") : undefined);
   const [seated, setSeated] = useState(false);
   // "Ngồi" cạnh ghế đá: ngồi tới khi server báo người đó rời chỗ đứng (biểu cảm chỉ sống 3 giây)
@@ -98,11 +99,14 @@ const RemoteAvatar = memo(function RemoteAvatar({
     const badgeLabel = badge === GUILD_BADGE.GOLD ? "Vàng" : badge === GUILD_BADGE.SILVER ? "Bạc" : badge === GUILD_BADGE.BRONZE ? "Đồng" : "";
     const guild = r.guildTag ? [`[${r.guildTag}]`, badgeLabel].filter(Boolean).join(" · ") : "";
     const marriageSub = marriage ? `${marriage.ringTitle} · Phu thê cùng ${marriage.spouseDisplayName}` : "";
+    const shipperBadge = r.shipperWeeklyRank ? `Vua Shipper #${r.shipperWeeklyRank}` : "";
     return namePlate(
       marriage ? `💍 ${r.username}` : r.username,
-      [guild, marriageSub].filter(Boolean).join(" · "),
+      [shipperBadge, guild, marriageSub].filter(Boolean).join(" · "),
+      undefined,
+      shipperBadge ? "#ffd45a" : shipperStyle?.color,
     );
-  }, [r.username, r.guildTag, r.guildBadge, marriage]);
+  }, [r.username, r.guildTag, r.guildBadge, r.shipperWeeklyRank, shipperStyle, marriage]);
   useDispose(plate, () => {
       plate.material.map?.dispose();
       plate.material.dispose();
@@ -172,13 +176,14 @@ const RemoteAvatar = memo(function RemoteAvatar({
             clip={onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
             raincoat={coat}
             shipperOnDuty={shipperOnDuty}
+            shipperCareerTier={r.shipperCareerTier}
           />
           {/* cùng chỗ ngồi + IK tay lái như người lái của mình, để máy nào nhìn cũng một dáng */}
           {riding && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={remoteCode} />}
         </Suspense>
       </group>
       {riding && <VehicleMesh kind={remoteCode} speedRef={speedRef} rain={rain} night={night} />}
-      {riding && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} />}
+      {riding && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} careerTier={r.shipperCareerTier} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
         const spouse = spousePosition();
@@ -301,13 +306,14 @@ export function RemotePlayers({
             const guildChanged =
               (c.player.guildTag !== undefined && c.player.guildTag !== cur.guildTag) ||
               (c.player.guildBadge !== undefined && c.player.guildBadge !== cur.guildBadge);
-            const next = guildChanged ? { ...cur } : cur;
+            const shipperChanged = c.player.shipperWeeklyRank !== cur.shipperWeeklyRank || c.player.shipperCareerTier !== cur.shipperCareerTier;
+            const next = guildChanged || shipperChanged ? { ...cur } : cur;
             Object.assign(next, c.player, {
               updatedAt: now,
               motionSpeed: speed > WORLD_CONFIG.walkSpeed * 1.3 ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed,
               vehicleSpeed: c.player.riding ? Math.min(speed, (VEHICLES[c.player.vehicle ?? "bicycle"] ?? VEHICLES.bicycle!).speed) * (reverse ? -1 : 1) : 0,
             });
-            if (guildChanged) {
+            if (guildChanged || shipperChanged) {
               m.set(next.playerId, next);
               setNearIds(ids => ids.includes(next.playerId) ? [...ids] : ids);
             }

@@ -75,6 +75,7 @@ export const SHIPPER_GOODS_SOURCE = {
 } as const;
 
 export const ShipperOfferSchema = z.object({
+  customer: z.object({ code: z.string(), name: z.string(), greeting: z.string().optional() }).optional(),
   id: z.string().uuid(),
   kind: z.enum(["AGRI", "FOOD", "PASSENGER"]),
   minVehicleTier: z.enum(["bicycle", "motorbike"]),
@@ -197,7 +198,25 @@ const firstTripSchema = z.object({
   xp: z.number().int(),
   reputation: z.number().int(),
 });
+export const ShipperWeeklyLeaderboardSchema = z.object({
+  weekStart: z.string().datetime(),
+  weekEnd: z.string().datetime(),
+  minTrips: z.number().int().positive(),
+  qualifyingStars: z.number().int().positive(),
+  entries: z.array(z.object({
+    rank: z.number().int().positive(), name: z.string(), trips: z.number().int().positive(),
+  })),
+});
+export type ShipperWeeklyLeaderboard = z.infer<typeof ShipperWeeklyLeaderboardSchema>;
+
 export const ShipperBoardSchema = z.object({
+  career: z.object({
+    completed: z.number().int().nonnegative(),
+    tier: z.number().int().min(0).max(5),
+    tiers: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]),
+    regularAfter: z.number().int().positive(),
+    customers: z.array(z.object({ code: z.string(), name: z.string(), deliveries: z.number().int().positive() })),
+  }).optional(),
   serverNow: z.string().datetime(),
   shift: ShipperShiftSchema.nullable().default(null),
   tired: z.boolean().optional(),

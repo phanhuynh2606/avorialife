@@ -89,7 +89,9 @@ const tx = {
   playerVehicle: { findMany: vi.fn() },
   itemDefinition: { findMany: vi.fn() },
   shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-  playerTitle: { createMany: vi.fn() },
+  shipperRegular: { findMany: vi.fn(), upsert: vi.fn() },
+  npcAffinity: { upsert: vi.fn() },
+  playerTitle: { count: vi.fn(), createMany: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
   shipperShift: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
   shipperOrder: {
@@ -158,6 +160,9 @@ beforeEach(() => {
   tx.playerVehicle.findMany.mockResolvedValue([{ kind: "bicycle" }]);
   tx.itemDefinition.findMany.mockResolvedValue([]);
   tx.shipperProfile.findUnique.mockResolvedValue(profile);
+  tx.shipperRegular.findMany.mockResolvedValue([]);
+  tx.shipperRegular.upsert.mockResolvedValue({ deliveries: 1 });
+  tx.playerTitle.count.mockResolvedValue(0);
   tx.shipperProfile.upsert.mockImplementation(async ({ create }) => ({
     ...profile,
     ...create,

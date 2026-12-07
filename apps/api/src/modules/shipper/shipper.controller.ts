@@ -36,6 +36,11 @@ export class ShipperController {
     return this.shipper.getBoard(user.playerId);
   }
 
+  @Get(ApiRoutes.SHIPPER.LEADERBOARD)
+  leaderboard() {
+    return this.shipper.leaderboard();
+  }
+
   // Khai báo trước route :action để "profile/..." không bị bắt nhầm
   @Post(ApiRoutes.SHIPPER.PROFILE)
   profile(

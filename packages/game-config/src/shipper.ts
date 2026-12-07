@@ -6,6 +6,7 @@ import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from ".
 import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 import { ShipperIncidentsSchema } from "./shipper-incidents";
 import { shipperEconomyFields } from "./shipper-economy";
+import { shipperProgressionFields } from "./shipper-progression";
 
 export const SHIPPER_TIRED_MESSAGE = "Bạn mệt rồi, ăn gì đó rồi chạy tiếp";
 
@@ -190,6 +191,7 @@ export const ShipperSchema = z
     incidents: ShipperIncidentsSchema,
     energyPerOrder: positiveInt.max(100).default(4),
     ...shipperEconomyFields,
+    ...shipperProgressionFields,
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */
     tipPct: ratio.optional(),

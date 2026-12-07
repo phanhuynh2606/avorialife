@@ -242,17 +242,17 @@ export function useCity(input: Input) {
           players: snap.players
             .filter((p) => p.x !== null && p.y !== null)
             .map((p) => ({ playerId: p.playerId, username: p.username, x: p.x!, y: p.y!,
-              riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
+              riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId })),
         });
       },
       onSpawn: (p) => {
         if (p.x !== null && p.y !== null)
           bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y,
-            riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+            riding: !!p.riding, vehicleYaw: p.vehicleYaw, look: p.look, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, marriage: marriageOf(p), guildTag: p.guildTag, guildBadge: p.guildBadge, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMoved: (p) => {
         if (p.x !== null && p.y !== null)
-          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
+          bridge.send({ type: "remoteMoved", player: { playerId: p.playerId, username: p.username, x: p.x, y: p.y, riding: !!p.riding, vehicleYaw: p.vehicleYaw, vehicle: p.vehicle, shipperOnDuty: p.shipperOnDuty, shipperCareerTier: p.shipperCareerTier, shipperWeeklyRank: p.shipperWeeklyRank, shipperCargoBoxSkin: p.shipperCargoBoxSkin, petSpecies: p.petSpecies, petName: p.petName, petScale: p.petScale, petBestie: p.petBestie, petAccessory: p.petAccessory, petId: p.petId } });
       },
       onMarriage: (event) => bridge.send({ type: "remoteMarriage",
         playerId: isSelf(event.playerId) ? "self" : event.playerId, marriage: event.marriage }),

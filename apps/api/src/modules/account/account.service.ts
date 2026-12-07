@@ -8,6 +8,7 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   getRequiredXpForLevel,
   parseStoredConfigPayload,
+  SHIPPER_TIER_STYLES,
 } from "@avoria/game-config";
 import {
   effectiveEnergyFromSnapshot,
@@ -144,6 +145,7 @@ export class AccountService {
         DEFAULT_GAMEPLAY_CONFIG.retention.titles.find(
           (title) => title.code === row.titleCode,
         )?.name ??
+        SHIPPER_TIER_STYLES.find(({ title }) => title.code === row.titleCode)?.title.name ??
         null,
     });
   }

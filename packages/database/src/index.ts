@@ -51,3 +51,4 @@ export * from "./story-quest";
 export { readPetsConfig } from "./pets";
 
 export * from "./shipper";
+export * from "./shipper-leaderboard";

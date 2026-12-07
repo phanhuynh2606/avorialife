@@ -178,7 +178,8 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
-  let shipperDuty = new Map<string, { cityVisit: string; cargoBoxSkin: string | null }>();
+  let shipperDuty = new Map<string, { cityVisit: string; cargoBoxSkin: string | null; tier: number }>();
+  let shipperBadges = new Map<string, number>();
   if (opts.shipper) {
     const shipper = opts.shipper;
     server.once("close", startShipperRuntime(shipper, (playerId) => {
@@ -199,7 +200,7 @@ export function createRealtimeServer(
         const socket = online.get(playerId);
         const before = previous.get(playerId);
         const after = nextDuty.get(playerId);
-        if (!socket || (before?.cityVisit === after?.cityVisit && before?.cargoBoxSkin === after?.cargoBoxSkin)) continue;
+        if (!socket || (before?.cityVisit === after?.cityVisit && before?.cargoBoxSkin === after?.cargoBoxSkin && before?.tier === after?.tier)) continue;
         const d = socket.data;
         if (!d.interior && d.zoneId && d.pos) {
           socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
@@ -214,6 +215,19 @@ export function createRealtimeServer(
         if (d.cityVisit && d.pos && !d.interior && d.riding && d.vehicle &&
             Math.hypot(d.pos.x - park.x, d.pos.y - park.y) <= park.radius * 2)
           yield [playerId, { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.vehicle }] as const;
+      }
+    }, (badges) => {
+      const previous = shipperBadges;
+      shipperBadges = badges;
+      for (const playerId of new Set([...previous.keys(), ...badges.keys()])) {
+        if (previous.get(playerId) === badges.get(playerId)) continue;
+        const socket = online.get(playerId);
+        const d = socket?.data;
+        if (socket && d?.zoneId && d.pos) {
+          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
+            ...stateOf(d, false), timestamp: Date.now(),
+          } satisfies PlayerMovedEvent);
+        }
       }
     }));
   }
@@ -346,6 +360,9 @@ export function createRealtimeServer(
     y: d.pos?.y ?? null,
     riding: !!d.riding,
     shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
+    shipperCareerTier: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+      ? shipperDuty.get(d.playerId)?.tier ?? 0 : 0,
+    shipperWeeklyRank: shipperBadges.get(d.playerId) ?? null,
     shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
       ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
     ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),

@@ -10,7 +10,7 @@ import {
   GameplayConfig,
   getGameDayKey,
   OPENING_TITLE,
-  SHIPPER_APPRENTICE_TITLE,
+  SHIPPER_TIER_STYLES,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
@@ -298,7 +298,7 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = [...cfg.titles, ...[OPENING_TITLE, SHIPPER_APPRENTICE_TITLE]
+    const definitions = [...cfg.titles, ...[OPENING_TITLE, ...SHIPPER_TIER_STYLES.map(({ title }) => title)]
       .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
     return {
       active: player?.activeTitle ?? null,

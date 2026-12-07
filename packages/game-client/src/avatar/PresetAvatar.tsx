@@ -81,6 +81,7 @@ interface Play {
   onReady?: () => void;
   raincoat?: RaincoatFit;
   shipperOnDuty?: boolean;
+  shipperCareerTier?: number;
 }
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
@@ -126,6 +127,7 @@ function Preset({
   onReady,
   raincoat,
   shipperOnDuty,
+  shipperCareerTier,
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
@@ -271,7 +273,7 @@ function Preset({
       <primitive object={model}>
         {raincoat && <Suspense fallback={null}><Raincoat avatar={model} fit={raincoat} /></Suspense>}
       </primitive>
-      {shipperOnDuty && <ShipperUniform avatar={model} />}
+      {shipperOnDuty && <ShipperUniform avatar={model} careerTier={shipperCareerTier} />}
     </group>
   );
 }

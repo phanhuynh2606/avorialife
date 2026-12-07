@@ -161,6 +161,10 @@ export const FIELD_LABELS: Record<string, string> = {
   dryMultiplier: "Hệ số làm chậm khi khô",
 
   // Shipper
+  affinityPerDelivery: "Độ thân mỗi lần giao cho NPC",
+  regularAfter: "Số đơn để thành khách quen",
+  regularGift: "Quà hạt giống từ khách quen",
+  minTrips: "Số đơn từ 4 sao tối thiểu trên BXH tuần",
   vipReputation: "Uy tín mở đơn VIP",
   vipMinRating: "Sao trung bình mở đơn VIP",
   ratingWindow: "Số đơn tính sao trung bình",

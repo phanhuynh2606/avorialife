@@ -31,7 +31,7 @@ const HINT_POS: [number, number, number] = [0, LABEL_Y - 0.32, 0];
  * Bảng tên vẽ canvas → sprite. Không dùng Html của drei: nó tạo root React riêng, bị gỡ giữa lúc render mỗi khi một
  * nhánh trong cảnh đang Suspense (tải ảnh) → lỗi "unmount a root while rendering".
  */
-export function namePlate(title: string, sub: string, bg?: string) {
+export function namePlate(title: string, sub: string, bg?: string, border?: string) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = sub ? 128 : 72;
@@ -45,6 +45,11 @@ export function namePlate(title: string, sub: string, bg?: string) {
   g.roundRect(40, 4, 432, c.height - 8, 28);
   g.fill();
   g.globalAlpha = 1;
+  if (border) {
+    g.strokeStyle = border;
+    g.lineWidth = 4;
+    g.stroke();
+  }
   g.shadowColor = "rgba(0,0,0,.6)";
   g.shadowBlur = 6;
   g.fillStyle = "#fff";

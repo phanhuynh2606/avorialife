@@ -15,12 +15,14 @@ export function LocalRide({
   showPassenger,
   shipperOnDuty,
   cargoBoxSkin,
+  careerTier,
   ...vehicle
 }: ComponentProps<typeof VehicleMesh> & {
   bridge?: GameBridge;
   showPassenger: boolean;
   shipperOnDuty: boolean;
   cargoBoxSkin: string | null;
+  careerTier: number;
 }) {
   const [carrying, setCarrying] = useState(false);
   useEffect(
@@ -36,7 +38,7 @@ export function LocalRide({
   return (
     <>
       <VehicleMesh {...vehicle} />
-      {shipperOnDuty && !carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} />}
+      {shipperOnDuty && !carrying && <ShipperCargoBox vehicle={vehicle.kind} skin={cargoBoxSkin} careerTier={careerTier} />}
       {carrying &&
         showPassenger &&
         PASSENGER_NPC &&

@@ -105,6 +105,7 @@ export function ShipperOfferCard({
   return (
     <article className="gpn-ocard" aria-label="Lời mời giao hàng">
       <strong>Lời mời giao hàng · {seconds} giây</strong>
+      {offer.offer.customer?.greeting && <p><b>{offer.offer.customer.name} · Khách quen</b><br />{offer.offer.customer.greeting}</p>}
       <div>{shipperOrderLabel(offer.offer)}</div>
       <div className="gpn-oitems">
         {POIS.find((p) => p.code === offer.offer.pickupPoi)?.name} →{" "}

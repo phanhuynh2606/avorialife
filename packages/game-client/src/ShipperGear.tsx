@@ -2,12 +2,13 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Object3D, Vector3 } from "three/webgpu";
 import { vehicleKindOf, vehicleRiderSeat } from "./vehicles";
-import { SHIPPER_ORANGE_BOX, type VehicleCode } from "@avoria/game-config";
+import { SHIPPER_ORANGE_BOX, SHIPPER_TIER_STYLES, type VehicleCode } from "@avoria/game-config";
 
 const CRAB_RED = "#d64c32";
 const CRAB_ORANGE = "#f7824e";
 
-export function ShipperUniform({ avatar, helmetOnly = false }: { avatar: Object3D; helmetOnly?: boolean }) {
+export function ShipperUniform({ avatar, helmetOnly = false, careerTier = 0 }: { avatar: Object3D; helmetOnly?: boolean; careerTier?: number }) {
+  const color = SHIPPER_TIER_STYLES[careerTier - 1]?.color;
   const helmet = useRef<Group>(null);
   const bib = useRef<Group>(null);
   const marker = useMemo(() => new Vector3(), []);
@@ -44,7 +45,7 @@ export function ShipperUniform({ avatar, helmetOnly = false }: { avatar: Object3
             <sphereGeometry
               args={[0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]}
             />
-            <meshStandardMaterial color={CRAB_RED} roughness={0.65} />
+            <meshStandardMaterial color={color ?? CRAB_RED} roughness={0.65} />
           </mesh>
         </group>
       )}
@@ -52,7 +53,7 @@ export function ShipperUniform({ avatar, helmetOnly = false }: { avatar: Object3
         <group ref={bib}>
           <mesh position={[0, 0, 0.12]} castShadow>
             <boxGeometry args={[0.26, 0.24, 0.037]} />
-            <meshStandardMaterial color={CRAB_ORANGE} roughness={0.85} />
+            <meshStandardMaterial color={color ?? CRAB_ORANGE} roughness={0.85} />
           </mesh>
           <mesh position={[0, 0.04, 0.142]}>
             <boxGeometry args={[0.16, 0.035, 0.007]} />
@@ -64,15 +65,16 @@ export function ShipperUniform({ avatar, helmetOnly = false }: { avatar: Object3
   );
 }
 
-export function ShipperCargoBox({ vehicle, skin }: { vehicle: VehicleCode; skin?: string | null }) {
+export function ShipperCargoBox({ vehicle, skin, careerTier = 0 }: { vehicle: VehicleCode; skin?: string | null; careerTier?: number }) {
   if (vehicleKindOf(vehicle) === "car") return null;
   const seat = vehicleRiderSeat(vehicle);
+  const color = SHIPPER_TIER_STYLES[careerTier - 1]?.color;
   // shortcut: thùng hộp chung cho xe hai bánh; chỉnh ngàm theo từng mẫu khi có asset.
   return (
     <group position={[0, 1.04 + seat.y, seat.z - 0.55]}>
       <mesh castShadow>
         <boxGeometry args={[0.46, 0.36, 0.38]} />
-        <meshStandardMaterial color={skin === SHIPPER_ORANGE_BOX.code ? CRAB_ORANGE : CRAB_RED} roughness={0.8} />
+        <meshStandardMaterial color={color ?? (skin === SHIPPER_ORANGE_BOX.code ? CRAB_ORANGE : CRAB_RED)} roughness={0.8} />
       </mesh>
       <mesh position-y={0.185}>
         <boxGeometry args={[0.47, 0.055, 0.39]} />

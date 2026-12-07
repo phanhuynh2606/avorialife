@@ -136,7 +136,7 @@ export function useShipper({
       passenger,
       line: handoff.pin
         ? `${handoff.callback ? "Tôi gọi lại nhé. " : ""}Mã nhận hàng là ${handoff.pin}.`
-        : passenger ? "Cảm ơn, tôi tới nơi rồi!" : "Tôi ra nhận hàng đây!",
+        : order.customer?.greeting ?? (passenger ? "Cảm ơn, tôi tới nơi rồi!" : "Tôi ra nhận hàng đây!"),
     } : undefined;
     bridge.send({ type: "shipperHandoff", active: !!handoff || !!(inCity && order?.incident?.actions.length), host });
     if (order && handoff?.callback && lastCallback.current !== order.id) {
@@ -146,9 +146,10 @@ export function useShipper({
   }, [bridge, enabled, inCity, order]);
   const onDuty = enabled && inCity && !!board?.shift && !board.shift.endedAt;
   const cargoBoxSkin = board?.onboarding?.cargoBoxSkin ?? null;
+  const careerTier = board?.career?.tier ?? 0;
   useEffect(() => {
-    bridge.send({ type: "shipperDuty", active: onDuty, cargoBoxSkin });
-  }, [bridge, onDuty, cargoBoxSkin]);
+    bridge.send({ type: "shipperDuty", active: onDuty, cargoBoxSkin, careerTier });
+  }, [bridge, onDuty, cargoBoxSkin, careerTier]);
   const practice = board?.practice;
   const practiceActive = enabled && inCity && !order && !!practice &&
     (practice.step === SHIPPER_PRACTICE_STEP.DRIVE || practice.step === SHIPPER_PRACTICE_STEP.PARK);

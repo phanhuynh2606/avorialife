@@ -18,11 +18,13 @@ import {
   type ShipperIncidentAction,
   type ShipperBoard,
   type ShipperProfileOp,
+  type ShipperWeeklyLeaderboard,
   type ShipperDelivery,
   type ShipperOffer,
 } from "@avoria/contracts";
 import {
   averageShipperRating,
+  listShipperWeeklyLeaders,
   closeShipperShift,
   expireShipperOffer,
   addShipperShiftDelivery,
@@ -63,6 +65,9 @@ import {
   SHIPPER_VEHICLE_TIER,
   shipperClassAtLeast,
   shipperClassForVehicle,
+  shipperCareerTier,
+  shipperWeekWindow,
+  SHIPPER_QUALIFYING_STARS,
   shipperFarePct,
   shipperFareAndFee,
   shipperDemandAt,
@@ -70,7 +75,6 @@ import {
   shipperUnlockLevel,
   shipperVehicleAllowed,
   type ShipperClass,
-  type ShipperConfig,
   SIDE_QUESTS,
 } from "@avoria/game-config";
 import {
@@ -84,7 +88,10 @@ import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperMissionOffer, buildShipperOffers, shipperBoardView } from "./shipper-offers";
 import { shipperDeliveryRating } from "./shipper-rating";
 import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperDeliveryParking } from "./shipper-handoff";
-import { ownedShipperVehicles, requireShipperClassLevel, updateShipperProfile } from "./shipper-profile";
+import {
+  assertShipperVehicle, ownedShipperVehicles, requiredShipperClass, requireShipperClassLevel,
+  shipperClassMessage, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
+} from "./shipper-profile";
 import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 import { assertGardenGoods, pickUpMerchantGoods } from "./shipper-cargo";
 import { randomInt } from "node:crypto";
@@ -93,6 +100,7 @@ import {
   completedShipperOrdersToday, nextShipperFarePct, nextShipperOfferAt, settleShipperDeliveryLedger,
   shipperCalendar, shipperLockedFare, shipperTripCost,
 } from "./shipper-economy";
+import { grantShipperCareerTitles, personalizeShipperOffer, recordShipperRegularDelivery, shipperCareerView } from "./shipper-regular";
 
 type Tx = Prisma.TransactionClient;
 const { ACTIVE, AT_PICKUP, CARRYING, AT_DROPOFF, RETURNING, OFFERED, CANCELLED, COMPLETED, EXPIRED, FAILED } = ShipperOrderStatus;
@@ -106,11 +114,6 @@ const running = { in: [...SHIPPER_RUNNING] };
 const ORDER_EXPIRED = Symbol("order-expired");
 
 const offerList = ShipperOfferSchema.array();
-const classMessage = (required: ShipperClass) =>
-  required === "CAR"
-    ? "Xe này cần hồ sơ Hạng Ô tô (bằng B)"
-    : "Xe này cần hồ sơ Hạng Máy (bằng A1)";
-
 @Injectable()
 export class ShipperService {
   constructor(
@@ -142,7 +145,7 @@ export class ShipperService {
       }
       const rank = shipperClassForVehicle(vehicles[selected]);
       const profile = await tx.shipperProfile.findUnique({ where: { playerId } });
-      const blocked = this.blocked(profile, rank);
+      const blocked = shipperProfileBlocked(profile, rank);
       if (blocked) throw new BadRequestException(blocked);
       const apprentice = (profile?.missionStep ?? SHIPPER_MISSION.M1) < SHIPPER_MISSION.M5;
       if (apprentice ? rank !== SHIPPER_CLASS.BIKE : profile?.vehicleClass !== rank)
@@ -159,6 +162,17 @@ export class ShipperService {
       if (open) await closeShipperShift(tx, open, now, true);
       return shiftView(await tx.shipperShift.create({ data: { playerId, cityVisit: visit.cityVisit } }));
     });
+  }
+
+  async leaderboard(now = new Date()): Promise<ShipperWeeklyLeaderboard> {
+    const { data: { minTrips } } = await this.config.get("shipper");
+    const { start, end } = shipperWeekWindow(now);
+    const leaders = await listShipperWeeklyLeaders(this.prisma, start, end, minTrips);
+    return {
+      weekStart: start.toISOString(), weekEnd: end.toISOString(), minTrips,
+      qualifyingStars: SHIPPER_QUALIFYING_STARS,
+      entries: leaders.map(({ name, trips }, index) => ({ rank: index + 1, name, trips })),
+    };
   }
 
   async getBoard(playerId: string, at?: Date): Promise<ShipperBoard> {
@@ -180,7 +194,7 @@ export class ShipperService {
             shipperVehicleAllowed(SHIPPER_VEHICLE_TIER.MOTORBIKE, vehicles[kind]),
         );
       const unlocked = player.level >= cfg.unlockLevel && hasVehicle;
-      const requiredClass = this.requiredClass(owned, player.activeVehicle, vehicles);
+      const requiredClass = requiredShipperClass(owned, player.activeVehicle, vehicles);
       const active = await tx.shipperOrder.findFirst({
         where: { playerId, status: running },
       });
@@ -188,6 +202,10 @@ export class ShipperService {
         active && shipperExpired(now.getTime(), active.deadlineAt.getTime());
       if (expired) await this.endOrder(tx, active, EXPIRED, DEADLINE_PASSED);
       let profile = await tx.shipperProfile.findUnique({ where: { playerId } });
+      const career = profile?.registeredAt
+        ? await shipperCareerView(tx, playerId, profile.completedTotal, cfg) : undefined;
+      if (career?.tier) await grantShipperCareerTitles(tx, playerId, career.tier);
+      const regulars = new Set(career?.customers.filter(({ deliveries }) => deliveries >= cfg.regularAfter).map(({ code }) => code));
       const mission = profile?.missionStep ?? SHIPPER_MISSION.M1;
       const apprentice = mission < SHIPPER_MISSION.M5;
       const canDrivePassengerMission = requiredClass === SHIPPER_CLASS.MOTO &&
@@ -201,7 +219,7 @@ export class ShipperService {
       // Chưa đăng ký/chưa nhận đồ nghề/tạm nghỉ/xe cao hơn hạng hồ sơ thì không phát đơn
       const canWork =
         unlocked && player.level >= shipperUnlockLevel(cfg, requiredClass) &&
-        !this.blocked(profile, requiredClass) && (!apprentice || missionAvailable);
+        !shipperProfileBlocked(profile, requiredClass) && (!apprentice || missionAvailable);
       let offers: ShipperOffer[] = [];
       if (canWork && (!active || expired)) {
         const cached = !expired && profile?.boardExpiresAt && profile.boardExpiresAt > now
@@ -209,9 +227,9 @@ export class ShipperService {
           : null;
         if (cached && cached.some((offer) => offer.mission === mission) === missionAvailable && cached.every((offer) =>
           shipperMissionAllowed(mission, offer.mission, requiredClass) &&
-          (offer.mission ? missionAvailable : this.offerAllowed(offer, cfg, requiredClass)) &&
+          (offer.mission ? missionAvailable : shipperOfferAllowed(offer, cfg, requiredClass)) &&
           (!offer.vip || rank === SHIPPER_RANK.VIP))) {
-          offers = cached;
+          offers = cached.map((offer) => personalizeShipperOffer(offer, now, regulars));
         } else {
           const [{ data: crops }, { data: livestock }, { data: cooking }] =
             await Promise.all([
@@ -255,6 +273,7 @@ export class ShipperService {
             const missionOffer = buildShipperMissionOffer(cfg, vehicles, missionGoods, mission);
             if (missionOffer) offers.unshift(missionOffer);
           }
+          offers = offers.map((offer) => personalizeShipperOffer(offer, now, regulars));
           const boardExpiresAt = new Date(
             now.getTime() + cfg.boardRefreshSeconds * 1000,
           );
@@ -277,6 +296,7 @@ export class ShipperService {
       }) : [];
       return shipperBoardView(now, cfg, completedToday, {
         profile,
+        career,
         tired: unlocked && (await getEffectiveEnergy(tx, player, energy, now)).newEnergy < cfg.energyPerOrder,
         shift: shiftView(shifts[0] ?? null),
         shiftHistory: shifts.filter((shift) => shift.endedAt).slice(0, 20).map((shift) => shiftView(shift)),
@@ -409,8 +429,8 @@ export class ShipperService {
             ) {
               throw new BadRequestException("Cần đủ uy tín và sao trung bình để nhận đơn VIP");
             }
-            this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
-            const required = this.requiredClass(owned, player.activeVehicle, vehicles);
+            assertShipperVehicle(offer, owned, player.activeVehicle, vehicles);
+            const required = requiredShipperClass(owned, player.activeVehicle, vehicles);
             requireShipperClassLevel(cfg, required, player.level);
             const mission = profile?.missionStep ?? SHIPPER_MISSION.M1;
             if (!shipperMissionAllowed(mission, offer.mission, required) ||
@@ -418,9 +438,9 @@ export class ShipperService {
               throw new BadRequestException("Hãy hoàn thành bước nhập môn hiện tại trước khi nhận đơn này");
             if (offer.mission === SHIPPER_MISSION.M5 && !player.drivingLicenses.includes(SHIPPER_CLASS_LICENSE.MOTO))
               throw new BadRequestException("Chuyến của Ông Năm cần Hạng Máy và bằng A1");
-            if (!offer.mission && !this.offerAllowed(offer, cfg, required))
+            if (!offer.mission && !shipperOfferAllowed(offer, cfg, required))
               throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
-            const blocked = this.blocked(profile, required);
+            const blocked = shipperProfileBlocked(profile, required);
             if (blocked) throw new BadRequestException(blocked);
             const { data: energyCfg } = await this.config.get("energy");
             if ((await getEffectiveEnergy(tx, player, energyCfg, now)).newEnergy < cfg.energyPerOrder)
@@ -516,9 +536,9 @@ export class ShipperService {
           const offer = ShipperOfferSchema.parse(order.offer);
           const owned = await ownedShipperVehicles(tx, playerId);
           if (offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE)
-            this.assertVehicle(offer, owned, player.activeVehicle, vehicles);
+            assertShipperVehicle(offer, owned, player.activeVehicle, vehicles);
           // Nhận đơn bằng xe đạp rồi đổi sang xe cao hơn hạng hồ sơ để chạy nhanh thì không cho đón/giao
-          const required = this.requiredClass(owned, player.activeVehicle, vehicles);
+          const required = requiredShipperClass(owned, player.activeVehicle, vehicles);
           requireShipperClassLevel(cfg, required, player.level);
           if (offer.mission === SHIPPER_MISSION.M5 &&
               (required !== SHIPPER_CLASS.MOTO || !player.drivingLicenses.includes(SHIPPER_CLASS_LICENSE.MOTO)))
@@ -526,7 +546,7 @@ export class ShipperService {
           if (offer.mission && offer.mission < SHIPPER_MISSION.M5 && required !== SHIPPER_CLASS.BIKE)
             throw new BadRequestException("Đơn nhập môn này phải chạy bằng xe đạp");
           if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
-            throw new BadRequestException(classMessage(required));
+            throw new BadRequestException(shipperClassMessage(required));
           const incident = await syncShipperIncident(tx, this.config, order, offer, now, cfg, player.level, required, vehicles[player.activeVehicle ?? ""]);
           if (action === INCIDENT && incidentAction)
             return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg);
@@ -661,6 +681,10 @@ export class ShipperService {
           });
           if (missionCompleted === SHIPPER_MISSION.M3)
             await tx.playerTitle.createMany({ data: [{ playerId, titleCode: SHIPPER_APPRENTICE_TITLE.code }], skipDuplicates: true });
+          const careerTier = shipperCareerTier(profile.completedTotal + 1, cfg.tiers);
+          if (careerTier > shipperCareerTier(profile.completedTotal, cfg.tiers))
+            await grantShipperCareerTitles(tx, playerId, careerTier);
+          await recordShipperRegularDelivery(tx, this.config, playerId, offer, order.acceptedAt, arrivedAt, cfg);
           const receipt: ShipperDelivery = {
             orderId,
             ...rating,
@@ -716,65 +740,6 @@ export class ShipperService {
       this.config.get("shipper"),
       this.config.get("vehicles"),
     ]);
-  }
-
-  private assertVehicle(
-    offer: ShipperOffer,
-    owned: { kind: string }[],
-    selected: string | null,
-    vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
-  ) {
-    if (
-      offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
-      (!selected ||
-        !owned.some(({ kind }) => kind === selected) ||
-        !shipperVehicleAllowed(offer.minVehicleTier, vehicles[selected]))
-    ) {
-      throw new BadRequestException(
-        "Bạn cần sở hữu và chọn xe máy hoặc ô tô để chở khách",
-      );
-    }
-  }
-
-  private requiredClass(
-    owned: { kind: string }[],
-    selected: string | null,
-    vehicles: Record<string, Parameters<typeof shipperVehicleAllowed>[1]>,
-  ): ShipperClass {
-    return selected && owned.some(({ kind }) => kind === selected)
-      ? shipperClassForVehicle(vehicles[selected])
-      : SHIPPER_CLASS.BIKE;
-  }
-
-  private offerAllowed(offer: ShipperOffer, cfg: ShipperConfig, rank: ShipperClass) {
-    if (rank !== SHIPPER_CLASS.BIKE) return true;
-    const { routeMeters, maxFeeXu } = cfg.bikeOrders;
-    return (
-      offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE &&
-      offer.distanceM >= routeMeters.min &&
-      offer.distanceM <= routeMeters.max &&
-      offer.rewardXu - offer.goodsXu <= maxFeeXu
-    );
-  }
-
-  /** Lý do chưa chạy đơn được (null = được chạy). */
-  private blocked(
-    profile: {
-      registeredAt: Date | null;
-      gearIssuedAt: Date | null;
-      pausedAt: Date | null;
-      vehicleClass: string;
-    } | null,
-    required: ShipperClass,
-  ): string | null {
-    if (!profile?.registeredAt)
-      return "Bạn chưa đăng ký nghề Shipper ở Văn phòng Phường";
-    if (!profile.gearIssuedAt)
-      return "Ghé tiệm xe Chú Bảy nhận đồ nghề trước khi chạy đơn";
-    if (profile.pausedAt) return "Bạn đang tạm nghỉ nghề Shipper";
-    if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
-      return classMessage(required);
-    return null;
   }
 
   public profileOp(playerId: string, op: ShipperProfileOp, key: string, vehicleClass?: Exclude<ShipperClass, "BIKE">) {

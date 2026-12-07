@@ -9,6 +9,7 @@ import {
   closeShipperShift,
   expireShipperOffer,
   removeShipperCargo,
+  readShipperWeeklyBadges,
   resetShipperMissionStreak,
   lockShipperPlayer,
   ShipperEndReason,
@@ -32,8 +33,11 @@ import {
   DEFAULT_GAMEPLAY_CONFIG,
   SHIPPER_MISSION,
   SHIPPER_ORANGE_BOX,
+  SHIPPER_REGULAR_GREETING,
   SHIPPER_VEHICLE_TIER,
   shipperClassForVehicle,
+  shipperCareerTier,
+  shipperWeekWindow,
   shipperVehicleAllowed,
   type ShipperConfig,
   type VehicleDef,
@@ -61,7 +65,8 @@ interface CityDriver {
   meters: number;
   vehicle: string | null;
 }
-type ShipperDuty = { cityVisit: string; cargoBoxSkin: string | null };
+type ShipperDuty = { cityVisit: string; cargoBoxSkin: string | null; tier: number };
+const BADGE_REFRESH_MS = 15_000;
 
 interface TrackedOrder {
   orderId: string;
@@ -84,6 +89,8 @@ export function createShipperRuntime(
   let tracking = new Map<string, TrackedOrder>();
   let practiceTtl = 0;
   let practiceDrivers = new Set<string>();
+  let badgeWeek = Number.NaN;
+  let nextBadgeRefreshAt = 0;
   return {
     license,
     speedLimit: (playerId: string) => tracking.get(playerId)?.speedLimit ?? null,
@@ -119,7 +126,20 @@ export function createShipperRuntime(
       examDriver?: (playerId: string) => ExamDriver | null,
       syncDuty?: (visits: Map<string, ShipperDuty>) => void,
       practicing?: () => Iterable<readonly [string, CityDriver]>,
+      syncBadges?: (badges: Map<string, number>) => void,
     ) {
+      const now = new Date();
+      if (syncBadges && +now >= nextBadgeRefreshAt) {
+        nextBadgeRefreshAt = +now + BADGE_REFRESH_MS;
+        const { start } = shipperWeekWindow(now);
+        if (badgeWeek !== +start) {
+          badgeWeek = +start;
+          syncBadges(new Map());
+        }
+        void readShipperWeeklyBadges(db, start).then((badges) => {
+          if (+shipperWeekWindow(new Date()).start === +start) syncBadges(badges);
+        }).catch((error) => console.error("[Realtime] Không đọc được BXH Shipper:", error));
+      }
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
       if (examDriver) await license?.sample(examDriver, fleet).catch((error) => {
         console.error("[Realtime] Không ghi được đường thi bằng lái:", error);
@@ -127,7 +147,7 @@ export function createShipperRuntime(
       const [shifts, orders] = await Promise.all([
         db.shipperShift.findMany({
           where: { endedAt: null },
-          include: { player: { select: { shipperProfile: { select: { missionStep: true } } } } },
+          include: { player: { select: { shipperProfile: { select: { missionStep: true, completedTotal: true } } } } },
         }),
         db.shipperOrder.findMany({
           where: { OR: [{ status: OFFERED }, { status: running }] },
@@ -144,10 +164,10 @@ export function createShipperRuntime(
       ]);
       syncDuty?.(new Map(shifts.map(({ playerId, cityVisit, player }) => [playerId, {
         cityVisit,
+        tier: shipperCareerTier(player?.shipperProfile?.completedTotal ?? 0, cfg.tiers),
         cargoBoxSkin: (player?.shipperProfile?.missionStep ?? SHIPPER_MISSION.M1) >= SHIPPER_MISSION.M5
           ? SHIPPER_ORANGE_BOX.code : null,
       }])));
-      const now = new Date();
       const runningByPlayer = new Map(
         orders.filter((o) => o.status !== OFFERED).map((o) => [o.playerId, o]),
       );
@@ -326,10 +346,20 @@ export function createShipperRuntime(
               ),
           );
           if (!candidates.length) return;
-          const offer = {
-            ...candidates[randomInt(candidates.length)]!,
-            id: randomUUID(),
+          const customerCodes = candidates.flatMap(({ customer }) => customer ? [customer.code] : []);
+          const regulars = new Set(customerCodes.length ? (await tx.shipperRegular.findMany({
+            where: { playerId: shift.playerId, npcCode: { in: customerCodes }, deliveries: { gte: cfg.regularAfter } },
+            select: { npcCode: true },
+          })).map(({ npcCode }) => npcCode) : []);
+          const preferred = candidates.filter(({ customer }) => customer && regulars.has(customer.code));
+          const choices = preferred.length ? preferred : candidates;
+          const selected = choices[randomInt(choices.length)]!;
+          const customer = selected.customer && {
+            code: selected.customer.code,
+            name: selected.customer.name,
+            ...(regulars.has(selected.customer.code) && { greeting: SHIPPER_REGULAR_GREETING }),
           };
+          const offer = { ...selected, id: randomUUID(), ...(customer && { customer }) };
           const issued = new Date();
           const deadlineAt = new Date(
             issued.getTime() + cfg.offerLeaseSeconds * 1000,

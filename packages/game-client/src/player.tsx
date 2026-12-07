@@ -135,7 +135,7 @@ export function PlayerController({
   const outdoor = city && !indoor;
   const drivingGround = indoor && interior === DRIVING_GROUND.code;
   const [chatBubble, setChatBubble] = useState<string | null>(null);
-  const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null }>({ active: false, cargoBoxSkin: null });
+  const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null; careerTier: number }>({ active: false, cargoBoxSkin: null, careerTier: 0 });
   const shipperSpeed = useRef(Infinity);
   const [emote, setEmote] = useState<EmoteCode | null>(null);
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -941,7 +941,7 @@ export function PlayerController({
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
-          <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active} cargoBoxSkin={shipperDuty.cargoBoxSkin} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
+          <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
@@ -960,7 +960,7 @@ export function PlayerController({
               onFootstep={playFootstep}
               onReady={onAvatarReady}
               raincoat={raincoat === "car" ? undefined : raincoat}
-              shipperOnDuty={outdoor && shipperDuty.active}
+              shipperOnDuty={outdoor && shipperDuty.active} shipperCareerTier={shipperDuty.careerTier}
             />
             {vaultSupport && <VaultHand support={vaultSupport} yaw={yaw.current} progress={foot.progress} />}
             <RiderRig
