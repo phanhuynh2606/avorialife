@@ -19,14 +19,20 @@ export function DrivingGround({ bridge }: { bridge: GameBridge }) {
         <planeGeometry args={[w, d]} />
         <meshStandardMaterial color="#464d4b" />
       </mesh>
-      <mesh position={[door.x, 2.9, door.y]}>
-        <boxGeometry args={[5.6, 0.66, 0.45]} />
-        <meshStandardMaterial color="#e4a33f" />
+      {[0.3, w - 0.3].map((x) => (
+        <mesh key={x} rotation-x={-Math.PI / 2} position={[x, 0.018, d / 2]}>
+          <planeGeometry args={[0.16, d - 0.6]} />
+          <meshBasicMaterial color="#dad3ac" />
+        </mesh>
+      ))}
+      <mesh rotation-x={-Math.PI / 2} position={[door.x, 0.025, door.y]}>
+        <ringGeometry args={[door.r - 0.12, door.r, 32]} />
+        <meshBasicMaterial color="#a7e8ba" />
       </mesh>
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[door.x + side * 2.55, 1.45, door.y]}>
-          <boxGeometry args={[0.38, 2.9, 0.45]} />
-          <meshStandardMaterial color="#fff0c8" />
+        <mesh key={side} position={[door.x + side * 3, 0.25, door.y]}>
+          <boxGeometry args={[0.35, 0.5, 0.4]} />
+          <meshBasicMaterial color="#e4a33f" />
         </mesh>
       ))}
       <DrivingCourseMarks bridge={bridge} />

@@ -269,10 +269,10 @@ export function DrivingExamHud({
         <>
           <p>
             {inGround
-              ? "Dừng trong vòng vàng để bắt đầu."
+              ? "Giữ xe trong vòng vàng để xuất phát, rồi lái theo vạch và cọc tiêu."
               : isA1
-                ? "Lên xe máy/xe điện của bạn tại cửa trung tâm sát hạch."
-                : "Lên ô tô của bạn tại cửa trung tâm sát hạch."}
+                ? "Lên xe máy/xe điện của bạn và dừng ở vòng xanh trước vòm bên phải."
+                : "Lên ô tô của bạn và dừng ở vòng xanh trước vòm bên phải."}
           </p>
           <button
             type="button"
@@ -284,7 +284,11 @@ export function DrivingExamHud({
                 : onEnter
             }
           >
-            {isA1 ? "Đội mũ và vào thi" : "Thắt dây an toàn và vào thi"}
+            {inGround
+              ? "Bắt đầu chạy sa hình"
+              : isA1
+                ? "Đội mũ và vào bãi"
+                : "Thắt dây an toàn và vào bãi"}
           </button>
         </>
       ) : (
@@ -292,8 +296,8 @@ export function DrivingExamHud({
           {remaining === 0
             ? "Đang chấm kết quả…"
             : attempt.next === 0
-              ? `Chờ tín hiệu xuất phát · ${seconds} giây`
-              : `Cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
+              ? `Xuất phát trong vòng vàng · ${seconds} giây`
+              : `Lái theo vạch tới cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
         </p>
       )}
       {exam.error && (

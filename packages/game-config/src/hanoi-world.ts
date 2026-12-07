@@ -192,6 +192,7 @@ export function hasReachedCityNavigationTarget(
 ) {
   const door = nearestPoiDoor(target.at, target.code);
   if (driving) {
+    if (door?.driveApproach) return inPoiDoorArea(pos, door) && isWalkable(pos);
     const stop = route.at(-1) ?? door?.at ?? target.at;
     return Math.hypot(pos.x - stop.x, pos.y - stop.y) <= NAV_DRIVING_ARRIVAL_RADIUS &&
       isPathWalkable(pos, stop);
@@ -203,11 +204,24 @@ export function hasReachedCityNavigationTarget(
 
 /** Tuyến hiển thị trên bản đồ và mũi tên 3D, theo mạng đường Hà Nội. */
 export function findCityNavigationRoute(from: Point, to: Point, driving = false, poiCode?: string): Point[] {
-  const destination = (poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode)?.at) ?? to;
+  const door = poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode);
+  const destination = door?.at ?? to;
   if (!isWalkable(from) || !isWalkable(destination)) return [];
   if (from.x === destination.x && from.y === destination.y) return [from];
   const start = fromHanoiWorld(from);
   const end = fromHanoiWorld(destination);
+  if (driving && door?.driveApproach) {
+    const approach = door.driveApproach;
+    if (distance(from, approach) < 1e-7) return [from, destination];
+    const yaw = Math.atan2(destination.x - from.x, destination.y - from.y);
+    if (distance(from, destination) <= distance(approach, destination) &&
+        hanoiSurfaceAt(start) !== "road" &&
+        !sweepHanoiVehicle({ ...from, yaw }, { ...destination, yaw }, "car").hit) {
+      return [from, destination];
+    }
+    const road = hanoiNavigationRoute(start, fromHanoiWorld(approach), true);
+    return road.length ? [...road.map(toHanoiWorld), destination] : [];
+  }
   const roadRoute = hanoiNavigationRoute(start, end, driving);
   // Giữ chỉ đường ở những vị trí chưa nối được vào mạng phố.
   const route = roadRoute.length ? roadRoute.map(toHanoiWorld) : findCityRoute(from, destination, driving);
@@ -281,6 +295,7 @@ export const HANOI_SHOPS = HANOI_GATES.flatMap((g) => [
 const poiDoors = new Map([...HANOI_POI_DOORS].map(([code, areas]) =>
   [code, areas.map((area) => ({
     ...area, at: toHanoiWorld(area.at), entrance: toHanoiWorld(area.entrance),
+    ...(area.driveApproach && { driveApproach: toHanoiWorld(area.driveApproach) }),
   }))],
 ));
 export const poiDoorAreas = (code: string) => poiDoors.get(code);

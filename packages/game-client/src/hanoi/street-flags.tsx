@@ -11,9 +11,12 @@ import {
   hanoiSurfaceAt,
   indexHanoiStreets,
   isPedestrianPath,
+  LICENSE_CENTER_POI,
+  NPC_EXTERIORS,
   planStreetLife,
   ROAD_MARKING,
   roadWidth,
+  serviceBuildingFrame,
   type HanoiPoint as Point,
   type HanoiMap,
   type HanoiPolygon,
@@ -55,6 +58,10 @@ const LAMP_FLAG = {
   clothWidth: 0.84,
   clothHeight: 0.58,
 };
+const LICENSE_CENTER_SIGN_CLEARANCE = 9;
+const licenseCenterFront = serviceBuildingFrame(
+  NPC_EXTERIORS.find(({ code }) => code === LICENSE_CENTER_POI.code)!,
+).front;
 const SPAN = {
   height: 6.5,
   sag: 0.6,
@@ -327,7 +334,10 @@ export function planFlags(map: HanoiMap = HANOI_MAP) {
     }
   }
   const { festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk, map);
-  const lampFlags = festiveLamps.map((lamp) =>
+  // Giữ đèn chiếu vỉa hè, chừa biển trung tâm khỏi cụm cờ ngay phía trước.
+  const lampFlags = festiveLamps.filter((lamp) =>
+    distance({ x: lamp.x, y: lamp.z }, licenseCenterFront) > LICENSE_CENTER_SIGN_CLEARANCE,
+  ).map((lamp) =>
     Array.from({ length: 4 }, (_, i) => {
       const angle = lamp.yaw + Math.PI / 4 + i * Math.PI / 2;
       const outward = { x: Math.sin(angle), y: Math.cos(angle) };

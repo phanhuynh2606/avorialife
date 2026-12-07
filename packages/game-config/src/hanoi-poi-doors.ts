@@ -10,6 +10,7 @@ interface PoiDoorArea {
   halfWidth: number;
   halfDepth: number;
   floorY?: number;
+  driveApproach?: Point;
 }
 
 const DOOR_AREA_WIDTH = 3;
@@ -22,6 +23,7 @@ interface DoorSpace {
   along?: number;
   width?: number;
   floorY?: number;
+  driveApproachM?: number;
 }
 
 function doorArea(entrance: Point, yaw: number, {
@@ -30,6 +32,7 @@ function doorArea(entrance: Point, yaw: number, {
   along = 0,
   width = DOOR_AREA_WIDTH,
   floorY,
+  driveApproachM,
 }: DoorSpace = {}): PoiDoorArea {
   const out = (back + front) / 2;
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -37,6 +40,9 @@ function doorArea(entrance: Point, yaw: number, {
     entrance,
     at: { x: entrance.x + sin * out + cos * along, y: entrance.y + cos * out - sin * along },
     yaw, halfWidth: width / 2, halfDepth: (front - back) / 2, floorY,
+    ...(driveApproachM !== undefined && {
+      driveApproach: { x: entrance.x + sin * driveApproachM, y: entrance.y + cos * driveApproachM },
+    }),
   };
 }
 
@@ -77,7 +83,7 @@ const LANDINGS = {
   quan_an_vat: [-0.85, { back: -0.65 }],
   tiem_goi_dau: [-0.92, { back: -0.6, front: 1.65, along: 0.2 }],
   tiem_xe_dap: [-1.22, { back: -0.8, front: 1.35, along: -0.2 }],
-  [LICENSE_CENTER_CODE]: [0.64, { back: -0.18, front: 0.74, width: 3.2 }],
+  [LICENSE_CENTER_CODE]: [0.64, { back: -0.18, front: 0.74, width: 3.2, driveApproachM: 10.64 }],
 } as const satisfies Partial<Record<(typeof SERVICE_BUILDINGS)[number]["code"], readonly [number, DoorSpace?]>>;
 
 export const HANOI_POI_DOORS: ReadonlyMap<string, readonly PoiDoorArea[]> = new Map([

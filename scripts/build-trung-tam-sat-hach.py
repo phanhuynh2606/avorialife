@@ -29,7 +29,7 @@ PALETTE = {
     "Ochre": "dca568", "Cream": "f0d7a5", "Teal": "244c48", "Tile": "a66147",
     "Terracotta": "894735", "Stone": "a38a6e", "Iron": "343d3a", "Brass": "d7a961",
     "Glass": "729394", "GlassLight": "a5b9aa", "Yard": "535955", "Red": "b44332",
-    "White": "f4e6cb", "Cone": "e66c36", "Paper": "e8cd9c",
+    "White": "f4e6cb", "Paper": "e8cd9c", "Sign": "f0d7a5",
 }
 
 
@@ -40,7 +40,7 @@ def linear_rgb(hex_color):
     return tuple(linear(int(hex_color[i:i + 2], 16) / 255) for i in (0, 2, 4))
 
 
-def surface(name, roughness, warm_emission=False):
+def surface(name, roughness, warm_emission=0):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     material.use_backface_culling = True
@@ -52,7 +52,7 @@ def surface(name, roughness, warm_emission=False):
     shader.inputs["Roughness"].default_value = roughness
     if warm_emission:
         shader.inputs["Emission Color"].default_value = (*linear_rgb("ffd299"), 1)
-        shader.inputs["Emission Strength"].default_value = .08
+        shader.inputs["Emission Strength"].default_value = warm_emission
     return material
 
 
@@ -64,11 +64,6 @@ class Model:
     def box(self, key, at, size, tilt=0):
         matrix = Matrix.Translation(at) @ Matrix.Rotation(tilt, 4, "X") @ Matrix.Diagonal((*size, 1))
         bmesh.ops.create_cube(self.parts[key], size=1, matrix=matrix)
-
-    def cone(self, key, x, y, z, bottom, top, height):
-        bmesh.ops.create_cone(self.parts[key], cap_ends=True, cap_tris=False, segments=12,
-                              radius1=bottom, radius2=top, depth=height,
-                              matrix=Matrix.Translation((x, y, z + height / 2)))
 
     def prism(self, key, profile, front, rear):
         mesh = self.parts[key]
@@ -109,13 +104,14 @@ class Model:
         obj = bpy.data.objects.new("SM_TrungTamSatHach", bpy.data.meshes.new("TrungTamSatHach"))
         bpy.context.collection.objects.link(obj)
         obj.data.materials.append(surface("SatHach_Paint", .78))
-        obj.data.materials.append(surface("SatHach_Glass", .24, warm_emission=True))
+        obj.data.materials.append(surface("SatHach_Glass", .24, warm_emission=.08))
+        obj.data.materials.append(surface("SatHach_Sign", .78, warm_emission=.25))
         combined = bmesh.new()
         color_layer = combined.loops.layers.float_color.new("COLOR_0")
         for source in self.parts.values():
             bmesh.ops.recalc_face_normals(source, faces=list(source.faces))
         for name, source in [*self.parts.items(), *self.letters]:
-            index = 1 if name in ("Glass", "GlassLight") else 0
+            index = 2 if name == "Sign" else 1 if name in ("Glass", "GlassLight") else 0
             rgba = (*linear_rgb(PALETTE[name]), 1)
             vertices = {v: combined.verts.new(v.co) for v in source.verts}
             for face in source.faces:
@@ -183,15 +179,10 @@ def ground_floor(model):
         x = ARCH_X + side * 2.39
         for i in range(8):
             box(("Red", "White")[i % 2], (x, -2.64 + i * .9, .086), (.24, .9, .12))
-    for x, cy in ((2.12, -1.85), (5.84, -.52), (2.43, 1.0), (5.1, 2.69)):
-        box("Iron", (x, cy, .058), (.39, .39, .036))
-        model.cone("Cone", x, cy, .076, .16, .11, .19)
-        model.cone("White", x, cy, .266, .11, .079, .12)
-        model.cone("Cone", x, cy, .386, .079, .028, .19)
     for cy in (-2.25, -.58, 1.09, 2.76):
         box("White", (ARCH_X, cy, .036), (.07, .76, .003))
     box("Cream", (ARCH_X, 4.15, 2.6), (4.25, .05, .6))
-    model.lettering("BÃI SÁT HẠCH", (ARCH_X, 4.118, 2.6), 3.4, .34, "Teal")
+    model.lettering("LỐI VÀO SA HÌNH A1 · B", (ARCH_X, 4.118, 2.6), 4.0, .34, "Teal")
 
 
 def upper_floor(model):
@@ -203,9 +194,7 @@ def upper_floor(model):
     box("Teal", (0, y-.39, 4.79), (16.0, .18, .82))
     for z in (4.42, 5.16):
         box("Brass", (0, y-.489, z), (15.8, .021, .026))
-    model.lettering("TRUNG TÂM SÁT HẠCH LÁI XE", (-1.44, y-.503, 4.79), 11.8, .49)
-    box("Brass", (4.82, y-.491, 4.79), (.024, .019, .48))
-    model.lettering("HẠNG A1 · B", (6.3, y-.503, 4.79), 2.56, .33)
+    model.lettering("TRUNG TÂM SÁT HẠCH", (0, y-.503, 4.79), 11.8, .54, "Sign")
     for x in (-6.19, -3.1, 0, 3.1, 6.19):
         box("Cream", (x, y-.04, 6.26), (1.67, .22, 1.66))
         box("Teal", (x, y-.166, 6.26), (1.38, .09, 1.43))

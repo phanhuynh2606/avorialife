@@ -3,7 +3,10 @@ import {
   HANOI_SURFACE,
   hanoiSurfaceAt,
   isPedestrianPath,
+  LICENSE_CENTER_POI,
+  NPC_EXTERIORS,
   planStreetLife,
+  serviceBuildingFrame,
 } from "@avoria/game-config";
 import { expect, it } from "vitest";
 import { HANOI_DISTRICT, hanoiDistrict } from "../src/hanoi/hanoi-houses";
@@ -12,11 +15,20 @@ import { planFlags } from "../src/hanoi/street-flags";
 it("mounts four alternating flags on each eligible boulevard lamp", () => {
   const { lamps, festiveLamps } = planStreetLife(HANOI_SURFACE.sidewalk);
   const { lampFlags } = planFlags();
-  expect(lampFlags).toHaveLength(festiveLamps.length);
+  const center = serviceBuildingFrame(
+    NPC_EXTERIORS.find(({ code }) => code === LICENSE_CENTER_POI.code)!,
+  ).front;
+  const nearest = festiveLamps.reduce((a, b) =>
+    Math.hypot(a.x - center.x, a.z - center.y) <
+    Math.hypot(b.x - center.x, b.z - center.y) ? a : b,
+  );
+  expect(lamps).toContain(nearest);
+  const flaggedLamps = festiveLamps.filter((lamp) => lamp !== nearest);
+  expect(lampFlags).toHaveLength(flaggedLamps.length);
   expect(lampFlags.length).toBeGreaterThan(10);
   expect(lampFlags.length).toBeLessThan(lamps.length);
   for (const [i, cluster] of lampFlags.entries()) {
-    const lamp = festiveLamps[i]!;
+    const lamp = flaggedLamps[i]!;
     expect(lamps).toContain(lamp);
     expect(cluster.map(({ kind }) => kind)).toEqual([
       "national",

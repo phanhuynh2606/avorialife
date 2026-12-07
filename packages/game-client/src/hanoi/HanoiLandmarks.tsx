@@ -6,6 +6,7 @@ import {
   HANOI_PARK_LANDMARKS,
   HANOI_WELCOME_ARCH,
   HANOI_WELCOME_ARCHES,
+  LICENSE_CENTER_POI,
   NAM_HUONG_POSE,
   HANOI_SURFACE,
   type HanoiConvenienceStoreDef,
@@ -167,6 +168,7 @@ const FIRST_STREAM_DELAY_MS = 500;
 const STREAM_COOLDOWN_MS = 150;
 const SLOW_FRAME_SECONDS = 0.025;
 const MAX_STREAM_DEFERRAL_MS = 1000;
+const STREET_ENTRANCE_LOAD_R = 40;
 
 interface MeterLandmarkEntry {
   name: LandmarkName;
@@ -175,6 +177,7 @@ interface MeterLandmarkEntry {
   scaleX?: number;
   subtitle?: string;
   walkIn?: HanoiConvenienceStoreDef;
+  streetEntrance?: boolean;
 }
 
 const GLB_LANDMARK_IDS = new Set([
@@ -210,6 +213,7 @@ interface HanoiLandmarksProps {
 type VisibleLandmark = {
   entry: MeterLandmarkEntry;
   shadow: boolean;
+  atStreetEntrance: boolean;
 };
 
 function HideInsideStore({ store, meshes, streamedVisible, children }: {
@@ -363,6 +367,7 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
         position: [center.x, HANOI_SURFACE[exterior.base], center.y],
         rotationY: frame.yaw,
         walkIn: exterior.walkIn,
+        streetEntrance: exterior.code === LICENSE_CENTER_POI.code,
       });
     }
     for (const [code, name] of [
@@ -420,6 +425,8 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       // Refresh range using the current camera before admitting the compiled model.
       finishedStream.current = { entry, compiled };
       lastCamera.x = Infinity;
+    } else {
+      admitted.current.add(entry);
     }
   }, [lastCamera]);
 
@@ -446,7 +453,9 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
           !overview &&
           shadowRange > 0 &&
           distanceSq <= shadowRange * shadowRange;
-        return [{ entry, shadow }];
+        const atStreetEntrance =
+          !!entry.streetEntrance && distanceSq <= STREET_ENTRANCE_LOAD_R ** 2;
+        return [{ entry, shadow, atStreetEntrance }];
       });
       nearbyEntries.current = new Set(
         nearby.current.map(({ entry }) => entry),
@@ -455,8 +464,9 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
       setVisibleGlbs((previous) =>
         previous.length === current.length &&
         previous.every(
-          ({ entry, shadow }, i) =>
-            entry === current[i]!.entry && shadow === current[i]!.shadow,
+          ({ entry, shadow, atStreetEntrance }, i) =>
+            entry === current[i]!.entry && shadow === current[i]!.shadow &&
+            atStreetEntrance === current[i]!.atStreetEntrance,
         )
           ? previous
           : current,
@@ -544,20 +554,22 @@ export const HanoiLandmarks = memo(function HanoiLandmarks({
     [],
   );
   useDispose(items, (items) => items.forEach((i) => i.geometry.dispose()));
-  const visibleShadows = new Map(
-    visibleGlbs.map(({ entry, shadow }) => [entry, shadow]),
+  const visibleByEntry = new Map(
+    visibleGlbs.map((item) => [item.entry, item]),
   );
   return (
     <group ref={groupRef} name="hanoi-landmarks">
       {glbEntries.map((entry) => {
-        const shadow = visibleShadows.get(entry);
-        if (entry !== streaming && !admitted.current.has(entry)) return null;
+        const range = visibleByEntry.get(entry);
+        const visible = !!range && (range.atStreetEntrance || admitted.current.has(entry));
+        // Cổng tương tác phải hiện khi tới gần, kể cả khi một landmark khác đang tải.
+        if (!visible && entry !== streaming && !admitted.current.has(entry)) return null;
         return (
           <Suspense key={`${entry.name}:${entry.position.join(",")}`} fallback={null}>
             <LandmarkModel
               entry={entry}
-              shadow={shadow ?? false}
-              visible={shadow !== undefined && admitted.current.has(entry)}
+              shadow={range?.shadow ?? false}
+              visible={visible}
               night={night}
               onReady={onModelReady}
             />

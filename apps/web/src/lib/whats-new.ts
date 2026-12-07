@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Bản đồ dẫn xe tới đúng vòm Trung tâm sát hạch trên phố Hai Bà Trưng. Trong bãi, vạch và cọc chỉ đường chạy A1, B, còn vòng xanh đánh dấu lối ra.",
       "Bản đồ dẫn bạn theo lối đi bộ ngắn hơn khi tuyến bám phố vòng quá xa, ví dụ khi đến tiệm Chú Bảy.",
       "Vòng cổ da đỏ, nơ hồng và áo len xanh ngọc có icon mới và lên dáng riêng cho từng loài thú cưng. Phụ kiện mua trong phòng khám Thú y.",
       "Cẩm nang Crab hướng dẫn đăng ký nghề, chạy thử, làm nhiệm vụ nhập môn, xử lý tình huống và nâng hạng. Trên điện thoại, trạng thái đơn nằm dưới bản đồ nhỏ để bạn vẫn thấy Thể lực và số Xu.",

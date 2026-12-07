@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  CITY_MAP_POIS,
   DRIVING_EXAM_SHOP_POI,
   DrivingExamSnapshotSchema,
   HANOI_MAP,
@@ -13,6 +14,8 @@ import {
   LICENSE_CENTER_POI,
   TRUNG_TAM_SAT_HACH_LOT_ID,
   drivingGroundWalkable,
+  findCityNavigationRoute,
+  hasReachedCityNavigationTarget,
   hanoiSurfaceAt,
   isNearPoi,
   nearestCityPoi,
@@ -21,6 +24,7 @@ import {
   poiDoorAreas,
   proceduralBuildings,
   serviceBuildingFrame,
+  sweepHanoiVehicle,
   toHanoiWorld,
   type VehicleCode,
 } from "../src";
@@ -80,6 +84,25 @@ describe("config trung tâm sát hạch", () => {
       ).hit,
     ).toBeNull();
     expect(isWalkable(toHanoiWorld(at(-4, 1.5)))).toBe(false);
+  });
+
+  it.each([
+    "motorbike",
+    "car",
+  ] as const)("dẫn %s từ phố tới đúng cổng sát hạch", (vehicle) => {
+    const center = LICENSE_CENTER_POI;
+    const door = poiDoorAreas(center.code)![0]!;
+    const approach = door.driveApproach!;
+    const fromStreet = { x: approach.x + 3, y: approach.y - 3 };
+    const route = findCityNavigationRoute(fromStreet, center.at, true, center.code);
+    const yaw = door.yaw + Math.PI;
+    expect(CITY_MAP_POIS).toContain(center);
+    expect(hanoiSurfaceAt(fromHanoiWorld(approach))).toBe("road");
+    expect(route.slice(-2)).toEqual([approach, door.at]);
+    expect(findCityNavigationRoute(approach, center.at, true, center.code)).toEqual([approach, door.at]);
+    expect(sweepHanoiVehicle({ ...approach, yaw }, { ...door.at, yaw }, vehicle).hit).toBeNull();
+    expect(hasReachedCityNavigationTarget(approach, center, true, route)).toBe(false);
+    expect(hasReachedCityNavigationTarget(door.at, center, true, route)).toBe(true);
   });
 
   it.each([
