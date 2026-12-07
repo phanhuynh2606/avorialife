@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Nhân vật giữ đà khi nhảy lúc đang chạy và tiếp đất mượt hơn.",
       "Hãy xuống xe trước khi đổi hoặc cất xe. Bạn cần kết thúc đơn Crab hoặc lượt sát hạch trước khi đổi xe, và chọn xe đúng hạng trước khi đăng ký thi.",
       "Sửa lỗi cửa lái không mở khi lên xuống ô tô và chỉnh cửa Jeep, Coupe bạc để mở không cạ thân xe.",
       "Vào bãi sát hạch ngay sau khi đổi sang đúng hạng xe, chạy tiếp từ vòng xuất phát và nhận thông báo rõ nếu sai câu điểm liệt.",

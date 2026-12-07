@@ -490,6 +490,7 @@ export function PlayerController({
   const [moving, setMoving] = useState(false);
   const run = useRef(false); // đang giữ Shift
   const [running, setRunning] = useState(false);
+  const lastRunDirection = useMemo(() => new THREE.Vector3(), []);
   // Lái xe: vận tốc có dấu (m/s, âm = lùi) và độ nghiêng thân xe (rad)
   const rideV = useRef(0);
   const rideView = useRef(0);
@@ -631,18 +632,20 @@ export function PlayerController({
       }
     }
     const canJump = !ridingRef.current && !transition && !sitting;
-    let inAir = !!foot.action && canJump;
+    let airAction = canJump ? foot.action : null;
     if (foot.action && !canJump) foot.finish(pos, () => false);
-    if (foot.requested.current && canJump && !inAir && !oneShot) {
+    if (foot.requested.current && canJump && !airAction && !oneShot) {
       const from = { x: pos.x, y: pos.z };
       const forward = { x: Math.sin(oldYaw), y: Math.cos(oldYaw) };
       const vault = indoor ? null : city
         ? findCityVault(from, forward)
         : findFarmVault(from, forward, rects, fences);
-      foot.start(pos, vault);
+      airAction = foot.start(pos, vault, lastRunDirection);
       if (vault) sendPosition(controls?.azimuthAngle ?? 0, false, "start");
-      inAir = true;
     }
+    const inAir = !!airAction;
+    const jumpingFromRun = airAction?.runDirection;
+    const wantsRun = !!jumpingFromRun || run.current;
     foot.requested.current = false;
     if (!ridingRef.current || !city || indoor) mountedCode.current = null;
     else if (mountedCode.current !== activeCode) {
@@ -662,7 +665,7 @@ export function PlayerController({
           outdoor ? shipperSpeed.current : Infinity,
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
-      : run.current
+      : wantsRun
         ? WORLD_CONFIG.runSpeed * 0.9
         : CITY_SPEED * (1 + (!indoor && walkingPet?.fedUntil && Date.parse(walkingPet.fedUntil) > Date.now() + walkingPet.clockOffset
           ? walkingPet.walkSpeedBonus : 0));
@@ -670,7 +673,7 @@ export function PlayerController({
       Math.min(dt, 0.05) *
       (city
         ? citySpeed
-        : run.current
+        : wantsRun
           ? WORLD_CONFIG.runSpeed
           : WORLD_CONFIG.walkSpeed);
     const dir = new THREE.Vector3();
@@ -682,6 +685,7 @@ export function PlayerController({
       steer.current = 0;
       wantLean.current = 0;
       target.current = null;
+      if (jumpingFromRun) dir.copy(jumpingFromRun);
     } else if (driving) {
       const keys = brakeKeys ?? held.current;
       const input = driveInput(keys, rideV.current, steer.current, oldYaw, citySpeed, activeVehicle === "car", dt, brakeKeys ? undefined : (pad.current ?? undefined));
@@ -803,11 +807,15 @@ export function PlayerController({
         Math.atan2(Math.sin(want - yaw.current), Math.cos(want - yaw.current)) *
         Math.min(1, dt * 10);
     }
-    if (go && run.current !== running) setRunning(run.current);
+    if (!inAir) {
+      if (canJump && wantsRun) lastRunDirection.set(pos.x - px, 0, pos.z - pz);
+      else lastRunDirection.set(0, 0, 0);
+    }
+    if (go && wantsRun !== running) setRunning(wantsRun);
     footstepMoving.current = go && canJump && !inAir && (pos.x !== px || pos.z !== pz);
-    foot.updatePace(go && canJump, run.current);
-    // Khi ngồi, server giữ vị trí đứng trước bàn.
-    if (!sitting && !inAir) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
+    foot.updatePace(go && canJump, wantsRun);
+    // Vượt rào gửi điểm đáp riêng; nhảy khi chạy vẫn đi qua kiểm tra đường đi thông thường.
+    if (!sitting && (!inAir || jumpingFromRun)) sendPosition(controls?.azimuthAngle ?? 0, ridingRef.current);
     renderPosition.copy(pos);
     const vaultLift = inAir ? foot.pose(renderPosition) : 0;
     if (!ridingRef.current) correctionOffset.set(0, 0, 0);

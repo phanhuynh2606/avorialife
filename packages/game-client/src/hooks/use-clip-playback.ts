@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { crossedFootstepPhase } from "@avoria/game-config";
 import { buildToolGroup, type ToolId } from "../tools";
-import { isMountClip } from "../avatar/constants";
+import { FOOT_CLIP, isMountClip } from "../avatar/constants";
 
 type HandBone = "mixamorigRightHand" | "mixamorigLeftHand";
 const HANDS: HandBone[] = ["mixamorigRightHand", "mixamorigLeftHand"];
@@ -25,6 +25,8 @@ const CLIP_TOOLS: Partial<Record<string, { id: ToolId; hand?: HandBone; pos: [nu
 };
 
 const LOOPS = new Set<string>(["idle", "walk", "run", "driving"]);
+// Chân trái vừa chạm đất ở cuối clip nhảy, trùng với đầu pha chống của vòng chạy.
+const RUN_LANDING_PHASE = 0.15;
 
 /** Phát động tác (lặp/1 lần rồi gọi onFinished) + gắn dụng cụ vào tay theo động tác. */
 export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, THREE.AnimationAction | null>, mixer: THREE.AnimationMixer, clip: string, nonce: number | undefined, onFinished: (() => void) | undefined, timeScale = 1, progress?: RefObject<number>, onFootstep?: () => void) {
@@ -114,9 +116,11 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
 
   useEffect(() => {
     const a = actions[clip];
-    const bicycleBoundary = isMountClip(clip) || isMountClip(previousClip.current);
+    const from = previousClip.current;
+    const bicycleBoundary = isMountClip(clip) || isMountClip(from);
+    const phase = from === FOOT_CLIP.RUN_JUMP && clip === "run" ? RUN_LANDING_PHASE : 0;
     previousClip.current = clip;
-    previousPhase.current = 0;
+    previousPhase.current = phase;
     // Dừng hẳn các clip đã mờ hết để mixer không cập nhật vô ích
     for (const x of Object.values(actions)) {
       if (x && x !== a && (bicycleBoundary || x.getEffectiveWeight() === 0)) x.stop();
@@ -126,6 +130,7 @@ export function useClipPlayback(scene: THREE.Object3D, actions: Record<string, T
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
     a.clampWhenFinished = once;
     a.reset();
+    a.time = a.getClip().duration * phase;
     if (!bicycleBoundary) a.fadeIn(0.2);
     a.play();
     const fin = (e: { action: THREE.AnimationAction }) => void (e.action === a && done.current?.());

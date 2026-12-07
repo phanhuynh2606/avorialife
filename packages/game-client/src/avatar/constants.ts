@@ -15,6 +15,7 @@ export const SIT_CLIP = "sit";
 
 export const FOOT_CLIP = {
   JUMP: "jumping",
+  RUN_JUMP: "running_jump",
   VAULT: "vault",
   SLOW: "run_to_walk",
 } as const;

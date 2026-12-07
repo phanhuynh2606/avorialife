@@ -35,7 +35,7 @@ export function sampleVaultMotion(phase: number, crossing: number, height: numbe
   return { travel, lift };
 }
 
-type AirAction = { vault: VaultPlan | null; x: number; z: number };
+type AirAction = { vault: VaultPlan | null; runDirection: Vector3 | null; x: number; z: number };
 
 export function useFootAnimation(scene: string) {
   const requested = useRef(false);
@@ -51,10 +51,12 @@ export function useFootAnimation(scene: string) {
     setSlowing(false);
   }, [scene]);
 
-  function start(pos: Vector3, vault: VaultPlan | null) {
+  function start(pos: Vector3, vault: VaultPlan | null, runDirection: Vector3) {
+    const next = { vault, runDirection: !vault && runDirection.lengthSq() > 0 ? runDirection.clone().normalize() : null, x: pos.x, z: pos.z };
     progress.current = 0;
     setSlowing(false);
-    setAction({ vault, x: pos.x, z: pos.z });
+    setAction(next);
+    return next;
   }
 
   function updatePace(moving: boolean, running: boolean) {
@@ -85,6 +87,8 @@ export function useFootAnimation(scene: string) {
     return true;
   }
 
-  const clip = action ? (action.vault ? FOOT_CLIP.VAULT : FOOT_CLIP.JUMP) : slowing ? FOOT_CLIP.SLOW : null;
+  const clip = action
+    ? action.vault ? FOOT_CLIP.VAULT : action.runDirection ? FOOT_CLIP.RUN_JUMP : FOOT_CLIP.JUMP
+    : slowing ? FOOT_CLIP.SLOW : null;
   return { requested, progress, action, clip, start, updatePace, pose, finish };
 }

@@ -219,7 +219,7 @@ function Preset({
   const clips = useMemo(() => {
     const cache = groundedClips.get(scene) ?? new Map<string, { source: THREE.AnimationClip; clip: THREE.AnimationClip }>();
     groundedClips.set(scene, cache);
-    return [...animations, ...bicycleAnimations, ...carAnimations].map((a) => {
+    const result = [...animations, ...bicycleAnimations, ...carAnimations].map((a) => {
       const bicycle = isMountClip(a.name);
       const running = a.name === "run";
       const grounded = running || GROUNDED_CLIPS.has(a.name);
@@ -260,7 +260,11 @@ function Preset({
       }
       if (grounded || airborne) cache.set(a.name, { source: a, clip: c });
       return c;
-    }).concat(sitClip);
+    });
+    const jump = result.find((clip) => clip.name === FOOT_CLIP.JUMP);
+    // Giữ đoạn đạp chân đến chạm đất trong clip gốc, bỏ nhún và đứng dậy tại chỗ.
+    if (jump) result.push(THREE.AnimationUtils.subclip(jump, FOOT_CLIP.RUN_JUMP, 9, 25));
+    return result.concat(sitClip);
   }, [animations, idleFeet, bicycleAnimations, carAnimations, model, scene, sitClip]);
   const { actions, mixer } = useAnimations(clips, model);
   useClipPlayback(model, actions, mixer, clip, nonce, onFinished, timeScale, progress, onFootstep);
@@ -314,7 +318,7 @@ function adjustRunningShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
 
 type GroundSetup = ReturnType<typeof prepareGroundSetup>;
 
-function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fps: number, requireTrack: boolean) {
+function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fps: number, requireTrack: boolean, loop = true) {
   // Dựng trước track tiếp đất từ chính đế giày của preset, không chạy phép đo trong mỗi khung hình.
   const pose = clone(model);
   pose.updateMatrixWorld(true);
@@ -366,9 +370,13 @@ function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fp
   const steps = Math.ceil(clip.duration * fps);
   const times = Float32Array.from({ length: steps + 1 }, (_, i) => clip.duration * i / steps);
   const mixer = new THREE.AnimationMixer(pose);
-  mixer.clipAction(clip).play();
+  const action = mixer.clipAction(clip).play();
+  if (!loop) {
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+  }
   const setPose = (index: number) => {
-    mixer.setTime(index === steps ? 0 : times[index]!);
+    mixer.setTime(index === steps ? loop ? 0 : clip.duration : times[index]!);
     pose.updateMatrixWorld(true);
   };
   const height = (sole: { points: { index: number }[] }) => {
@@ -381,7 +389,7 @@ function prepareGroundSetup(clip: THREE.AnimationClip, model: THREE.Object3D, fp
 
 /** Cân lại Hips.y theo chân thấp nhất mỗi khung hình để đứng/đi không lún hoặc lơ lửng đế giày. */
 function groundClipShoes(clip: THREE.AnimationClip, model: THREE.Object3D) {
-  const setup = prepareGroundSetup(clip, model, 30, false);
+  const setup = prepareGroundSetup(clip, model, 30, false, clip.name !== FOOT_CLIP.SLOW);
   if (!setup) return;
   const { hipsTrack, hips, hipsParent, soles, times, mixer, setPose, height } = setup;
   const hipPosition = new THREE.Vector3();
