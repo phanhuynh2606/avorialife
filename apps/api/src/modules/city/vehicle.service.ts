@@ -12,6 +12,9 @@ import {
   chargeSeconds,
   fastChargeCost,
   refuelCost,
+  SHIPPER_CLASS,
+  SHIPPER_CLASS_LICENSE,
+  shipperClassForVehicle,
   type VehicleCode,
 } from "@avoria/game-config";
 import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView } from "@avoria/contracts";
@@ -112,7 +115,7 @@ export class VehicleService {
     return result;
   }
 
-  private async selectionBlock(tx: Tx, playerId: string) {
+  private async selectionBlock(tx: Tx, playerId: string, nextVehicle?: VehicleCode | null) {
     const raw = await this.redis.get(`presence:${playerId}`);
     const presence: { riding?: boolean; vehicle?: string | null; exam?: { vehicle?: string | null } } | null =
       raw === null ? null : JSON.parse(raw);
@@ -125,11 +128,27 @@ export class VehicleService {
       }),
       tx.drivingExamAttempt.findFirst({
         where: { playerId, phase: { in: [DRIVING_EXAM_PHASE.THEORY, DRIVING_EXAM_PHASE.SAFETY, DRIVING_EXAM_PHASE.PRACTICE] } },
-        select: { id: true },
+        select: { phase: true, license: true },
       }),
     ]);
     if (order) return "Hoàn thành hoặc hủy đơn Crab trước khi đổi xe";
-    if (exam) return "Kết thúc lượt thi sát hạch trước khi đổi xe";
+    if (!exam) return null;
+    if (presence?.exam || !nextVehicle ||
+        (exam.phase !== DRIVING_EXAM_PHASE.THEORY && exam.phase !== DRIVING_EXAM_PHASE.SAFETY))
+      return "Kết thúc lượt thi sát hạch trước khi đổi xe";
+
+    // Lượt cũ có thể còn mở với xe sai hạng sau khi luật khóa đổi xe được cập nhật.
+    const [{ activeVehicle }, fleet] = await Promise.all([
+      tx.player.findUniqueOrThrow({ where: { id: playerId }, select: { activeVehicle: true } }),
+      this.table(),
+    ]);
+    const currentClass = shipperClassForVehicle(activeVehicle ? fleet[activeVehicle] : undefined);
+    if (currentClass !== SHIPPER_CLASS.BIKE && SHIPPER_CLASS_LICENSE[currentClass] === exam.license)
+      return "Kết thúc lượt thi sát hạch trước khi đổi xe";
+
+    const nextClass = shipperClassForVehicle(fleet[nextVehicle]);
+    if (nextClass === SHIPPER_CLASS.BIKE || SHIPPER_CLASS_LICENSE[nextClass] !== exam.license)
+      return `Hãy chọn xe đúng hạng để tiếp tục thi bằng ${exam.license}`;
     return null;
   }
 
@@ -138,7 +157,7 @@ export class VehicleService {
     const result = await this.prisma.$transaction(async (tx) => {
       // Cùng khóa với thao tác nhận đơn Crab và đăng ký sát hạch.
       await lockPlayerRow(tx, playerId);
-      const blocked = await this.selectionBlock(tx, playerId);
+        const blocked = await this.selectionBlock(tx, playerId, kind);
       if (blocked) throw new ConflictException(blocked);
       if (kind) {
         const owned = await tx.playerVehicle.findUnique({

@@ -61,7 +61,8 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         where: { playerId, phase: DrivingExamPhase.SAFETY },
         select: { id: true, license: true, snapshot: true },
       });
-      if (!attempt) return null;
+      if (!attempt)
+        return "Mở Trung tâm sát hạch để đăng ký hoặc tiếp tục bài thi";
       const expected =
         attempt.license === DRIVING_LICENSE.A1
           ? SHIPPER_CLASS.MOTO
@@ -70,9 +71,12 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         !Object.hasOwn(vehicles, vehicle) ||
         shipperClassForVehicle(vehicles[vehicle]) !== expected
       )
-        return null;
+        return expected === SHIPPER_CLASS.MOTO
+          ? "Xuống xe, chọn và lên xe máy hoặc xe điện để thi A1"
+          : "Xuống xe, chọn và lên ô tô để thi bằng B";
       const snapshot = DrivingExamSnapshotSchema.safeParse(attempt.snapshot);
-      if (!snapshot.success) return null;
+      if (!snapshot.success)
+        return "Sa hình chưa sẵn sàng. Mở Trung tâm sát hạch để bỏ thi nếu không thể tiếp tục";
       const [spawn, next] = snapshot.data.course.checkpoints;
       return {
         attemptId: attempt.id,

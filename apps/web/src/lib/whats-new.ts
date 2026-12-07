@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Sửa lỗi không vào được bãi sát hạch: đổi được sang xe đúng hạng khi đang chờ thi, bài thi không còn bị hủy ngay lúc vào bãi, và thông báo nói rõ cần làm gì.",
       "Thẻ sa hình trên HUD gọn và rõ hơn: hiện 3 bước thi, đồng hồ đếm ngược và thanh tiến độ cọc.",
       "Trung tâm sát hạch có biển tên đọc được ngay trong vòm, và trình duyệt tải đúng bản mới thay vì bản cũ trong bộ nhớ đệm.",
       "Dọn rác tăng dần 6, 10 rồi 15 túi theo ca trong ngày, bản đồ chỉ 3 túi gần nhất. Phát báo tính giờ theo quãng đường thật. Phụ quán món sau khó hơn, bấm sai bị trừ giờ. Rời phố giữa ca sẽ được hỏi lại.",

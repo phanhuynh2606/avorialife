@@ -31,7 +31,7 @@ import { PlayLoading } from "../../components/play/PlayLoading";
 import { getPlayLoadingState } from "../../lib/play-loading";
 import type { VisitFarmData } from "../../components/FriendsPanel";
 import { useShipper, useShipperOfferBadge } from "../../hooks/use-shipper";
-import { useDrivingExam } from "../../hooks/use-driving-exam";
+import { drivingExamVehicleBlock, useDrivingExam } from "../../hooks/use-driving-exam";
 import { DrivingExamHud, DrivingExamPanel, drivingExamOutcome } from "../../components/play/DrivingExam";
 import drivingExamStyles from "../../components/play/DrivingExam.module.css";
 import { CityIntroOverlay, TutorialOverlay, TutorialPin } from "../../components/TutorialOverlay";
@@ -544,9 +544,7 @@ export default function PlayPage() {
     ? "Xuống xe trước khi đổi xe"
     : shipper.board?.active
       ? "Hoàn thành hoặc hủy đơn Crab trước khi đổi xe"
-      : drivingExam.active
-        ? "Kết thúc lượt thi sát hạch trước khi đổi xe"
-        : null;
+      : drivingExamVehicleBlock(drivingExam.active, vehicleState.active, inDrivingGround);
   const garage = {
     state: vehicleState,
     inCity: place === "city",

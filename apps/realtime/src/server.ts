@@ -654,10 +654,15 @@ export function createRealtimeServer(
         const d = s.data;
         const vehicle = d.vehicle;
         const license = opts.shipper?.license;
-        if (!license || !vehicle || !d.riding || !d.cityVisit || Date.now() < d.chargeUntil) return null;
+        if (!license || !d.cityVisit) return null;
+        if (Date.now() < d.chargeUntil) return "Chờ xe sạc xong rồi lên xe vào bãi";
+        if (!vehicle || !d.riding) return "Hãy lên xe đúng hạng bằng trước khi vào bãi";
         const entry = await license.entry(d.playerId, vehicle, opts.vehicleConfig ? await opts.vehicleConfig.get() : VEHICLES);
-        if (!entry || d.vehicle !== vehicle || !d.riding || Date.now() < d.chargeUntil ||
-          !drivingGroundWalkable(entry.spawn, vehicle)) return null;
+        if (typeof entry === "string") return entry;
+        if (d.vehicle !== vehicle || !d.riding || Date.now() < d.chargeUntil)
+          return "Hãy lên lại xe đúng hạng bằng rồi thử vào bãi";
+        if (!drivingGroundWalkable(entry.spawn, vehicle))
+          return "Chưa đặt được xe ở vạch xuất phát. Mở Trung tâm sát hạch để bỏ thi nếu không thể tiếp tục";
         return { ...entry, vehicle, zoneId: drivingGroundZone(d.playerId) };
       },
       // shortcut: đếm socket trên process này; nhiều process realtime thì cần đếm qua Redis

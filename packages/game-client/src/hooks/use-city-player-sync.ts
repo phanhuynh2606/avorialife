@@ -66,7 +66,9 @@ export function useCityPlayerSync(
   rideV: RefObject<number>,
   target: RefObject<Vector3 | null>,
   setRiding: (riding: boolean) => void,
+  restoreMounted = false,
 ) {
+  const restoringMount = useRef(restoreMounted);
   const sent = useRef<{
     at: number;
     x: number;
@@ -138,6 +140,9 @@ export function useCityPlayerSync(
 
   function sendPosition(heading: number, riding: boolean, vaultPhase?: "start" | "land") {
     if (!city || !bridge) return;
+    // Khi đổi cảnh bãi thi, server đã giữ xe trong lúc client tải lại model.
+    if (restoringMount.current && !riding) return;
+    restoringMount.current = false;
     const at = performance.now();
     const prev = sent.current;
     // Lên/xuống xe cần tới server trước thao tác đổi xe hoặc vào bãi kế tiếp.

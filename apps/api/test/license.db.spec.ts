@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason } from "@avoria/database";
-import { LICENSE_CENTER_POI } from "@avoria/game-config";
+import {
+  DrivingExamSnapshotSchema,
+  LICENSE_CENTER_POI,
+} from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import { VehicleService } from "../src/modules/city/vehicle.service";
@@ -62,6 +66,77 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
           .gold,
       ).toBe(1000n - BigInt(data.drivingExam.feeXu.A1));
     });
+
+    it.each([
+      ["A1", "motorbike", "car"],
+      ["B", "car", "motorbike"],
+    ] as const)(
+      "khôi phục lượt %s đã qua lý thuyết nhưng đang chọn sai xe",
+      async (license, correct, wrong) => {
+        const key = randomUUID();
+        const player = await db.player.create({
+          data: {
+            account: { create: { email: `${key}@t.dev`, passwordHash: "x" } },
+            username: key,
+            displayName: key,
+            activeVehicle: correct,
+            wallet: { create: { gold: 100_000 } },
+            vehicles: {
+              create: [{ kind: correct }, { kind: wrong }, { kind: "bicycle" }],
+            },
+          },
+        });
+        const attempt = await service.start(player.id, license, key);
+        const row = await db.drivingExamAttempt.findUniqueOrThrow({
+          where: { id: attempt.id },
+        });
+        const { questions } = DrivingExamSnapshotSchema.parse(row.snapshot);
+        expect(
+          await service.advance(player.id, {
+            action: DRIVING_EXAM_ACTION.THEORY,
+            attemptId: attempt.id,
+            answers: questions.map((question) => question.correct),
+          }),
+        ).toMatchObject({ phase: DRIVING_EXAM_PHASE.SAFETY });
+        // Mô phỏng lượt đã kẹt trước bản sửa bằng đúng trạng thái đã lưu.
+        await db.player.update({
+          where: { id: player.id },
+          data: { activeVehicle: "bicycle" },
+        });
+        const garage = new VehicleService(
+          db,
+          { ...redis, publish: async () => 0 } as unknown as RedisTokenService,
+          config,
+        );
+        await expect(garage.setActive(player.id, wrong)).rejects.toThrow(
+          "Hãy chọn xe đúng hạng",
+        );
+        await expect(garage.setActive(player.id, null)).rejects.toMatchObject({
+          status: 409,
+        });
+        expect(await garage.setActive(player.id, correct)).toMatchObject({
+          active: correct,
+        });
+        expect((await service.board(player.id)).attempts).toContainEqual(
+          expect.objectContaining({
+            id: attempt.id,
+            phase: DRIVING_EXAM_PHASE.SAFETY,
+          }),
+        );
+        await expect(garage.setActive(player.id, wrong)).rejects.toMatchObject({
+          status: 409,
+        });
+        expect(
+          await service.advance(player.id, {
+            action: DRIVING_EXAM_ACTION.ABANDON,
+            attemptId: attempt.id,
+          }),
+        ).toMatchObject({
+          phase: DRIVING_EXAM_PHASE.FAILED,
+          result: "abandoned",
+        });
+      },
+    );
 
     it("yêu cầu đổi xe thứ hai đọc presence sau khi yêu cầu thứ nhất nhả khóa", async () => {
       const key = randomUUID();

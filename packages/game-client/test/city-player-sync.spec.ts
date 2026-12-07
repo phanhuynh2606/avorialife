@@ -1,10 +1,43 @@
 import { Vector3 } from "three/webgpu";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   correctedRideSpeed,
   setCityCorrectionOffset,
+  useCityPlayerSync,
 } from "../src/hooks/use-city-player-sync";
 import { MOVEMENT_CORRECTION_REASON } from "@avoria/contracts";
+import { createGameBridge } from "../src/bridge";
+
+vi.mock("react", () => ({
+  useEffect: () => undefined,
+  useMemo: <T>(create: () => T) => create(),
+  useRef: <T>(current: T) => ({ current }),
+}));
+
+it("giữ trạng thái xe khi dựng lại bãi thi và vẫn gửi thao tác xuống xe thật", () => {
+  const bridge = createGameBridge();
+  const listener = vi.fn();
+  bridge.onEvent(listener);
+  const { sendPosition } = useCityPlayerSync(
+    bridge,
+    true,
+    new Vector3(22, 0, 16),
+    { current: 0 },
+    { current: 0 },
+    { current: null },
+    vi.fn(),
+    true,
+  );
+
+  sendPosition(0, false);
+  expect(listener).not.toHaveBeenCalled();
+  sendPosition(0, true);
+  sendPosition(0, false);
+  expect(listener.mock.calls.map(([event]) => event)).toEqual([
+    expect.objectContaining({ type: "cityMove", riding: true }),
+    expect.objectContaining({ type: "cityMove", riding: false }),
+  ]);
+});
 
 it("keeps momentum after a short timing correction and brakes for physical corrections", () => {
   const { SPEED, TURN, COLLISION } = MOVEMENT_CORRECTION_REASON;
@@ -33,7 +66,13 @@ it("keeps the rendered pose and momentum for the reported 2.14 m speed correctio
   const offset = new Vector3();
   const reason = MOVEMENT_CORRECTION_REASON.SPEED;
   const smoothed = setCityCorrectionOffset(
-    offset, before, authoritative.x, authoritative.z, true, reason, 10,
+    offset,
+    before,
+    authoritative.x,
+    authoritative.z,
+    true,
+    reason,
+    10,
   );
 
   expect(authoritative.add(offset).x).toBeCloseTo(before.x);
@@ -44,9 +83,13 @@ it("still snaps a 2.14 m collision and bounds accumulated speed corrections", ()
   const before = new Vector3(10, 0, 20);
   const offset = new Vector3();
   const { COLLISION, SPEED } = MOVEMENT_CORRECTION_REASON;
-  expect(setCityCorrectionOffset(offset, before, 7.86, 20, true, COLLISION, 10)).toBe(false);
+  expect(
+    setCityCorrectionOffset(offset, before, 7.86, 20, true, COLLISION, 10),
+  ).toBe(false);
   offset.set(1, 0, 0);
-  expect(setCityCorrectionOffset(offset, before, 7.86, 20, true, SPEED, 10)).toBe(false);
+  expect(
+    setCityCorrectionOffset(offset, before, 7.86, 20, true, SPEED, 10),
+  ).toBe(false);
   expect(offset.lengthSq()).toBe(0);
 });
 

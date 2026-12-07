@@ -215,11 +215,15 @@ export class LicenseService {
         now,
       );
       if (eligibility === "active")
-        throw new ConflictException("Bạn đang có lượt thi chưa kết thúc");
+        throw new ConflictException(
+          "Hãy tiếp tục hoặc chọn Bỏ lượt thi trong bảng Trung tâm sát hạch trước khi đăng ký lại",
+        );
       if (eligibility === "licensed")
         throw new ConflictException("Bạn đã có bằng lái hạng này");
       if (eligibility === "cooldown")
-        throw new BadRequestException("Chưa hết thời gian chờ để thi lại");
+        throw new BadRequestException(
+          "Chưa hết thời gian chờ. Xem thời gian còn lại trong bảng Trung tâm sát hạch",
+        );
       const requirement = VEHICLE_REQUIREMENTS[license.data];
       const ownedClasses = await ownedVehicleClasses(tx, playerId, fleet);
       if (!ownedClasses.has(requirement.kind))
@@ -228,7 +232,9 @@ export class LicenseService {
         !player.activeVehicle ||
         shipperClassForVehicle(fleet[player.activeVehicle]) !== requirement.kind
       )
-        throw new BadRequestException("Chọn xe đúng hạng bằng trước khi đăng ký sát hạch");
+        throw new BadRequestException(
+          "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
+        );
       await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
         outdoorsOnly: true,
       });

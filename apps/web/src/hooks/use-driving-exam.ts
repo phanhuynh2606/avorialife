@@ -9,6 +9,12 @@ import {
   type DrivingExamCommand,
   type DrivingExamView,
 } from "@avoria/contracts";
+import {
+  SHIPPER_CLASS,
+  SHIPPER_CLASS_LICENSE,
+  shipperClassForVehicle,
+  VEHICLES,
+} from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { api, ApiError, idempotentApi } from "../lib/api";
 
@@ -19,6 +25,25 @@ const message = (error: unknown) =>
   error instanceof ApiError
     ? error.message
     : "Không kết nối được với trung tâm sát hạch";
+
+export function drivingExamVehicleBlock(
+  attempt: DrivingExamView | undefined,
+  vehicle: string | null,
+  inGround: boolean,
+) {
+  if (!attempt) return null;
+  const currentClass = shipperClassForVehicle(
+    vehicle ? VEHICLES[vehicle] : undefined,
+  );
+  if (
+    !inGround &&
+    (attempt.phase === THEORY || attempt.phase === SAFETY) &&
+    (currentClass === SHIPPER_CLASS.BIKE ||
+      SHIPPER_CLASS_LICENSE[currentClass] !== attempt.license)
+  )
+    return null;
+  return "Kết thúc lượt thi sát hạch trước khi đổi xe";
+}
 
 export function useDrivingExam(
   enabled: boolean,

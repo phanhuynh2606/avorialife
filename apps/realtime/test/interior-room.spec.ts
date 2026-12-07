@@ -6,12 +6,14 @@ import {
   POIS,
   drivingGroundZone,
   interiorOfZone,
+  isNearPoi,
 } from "@avoria/game-config";
 import { describe, expect, it, vi } from "vitest";
 import {
   pickRoom,
   registerInteriorHandlers,
   type InteriorSocketData,
+  type InteriorDeps,
 } from "../src/interior/gateway";
 
 const sizes = (m: Record<number, number>) => (room: number) => m[room] ?? 0;
@@ -27,7 +29,13 @@ describe("pickRoom", () => {
     expect(pickRoom(40, 3, sizes({ 1: 40, 2: 40, 3: 40 }))).toBe(0));
 });
 
-function driver(data: InteriorSocketData) {
+function driver(
+  data: InteriorSocketData,
+  examEntry?: InteriorDeps<{
+    data: InteriorSocketData;
+    on(): void;
+  }>["examEntry"],
+) {
   const handlers = new Map<string, (raw?: unknown) => unknown>();
   const enterZone = vi.fn(async (_socket: unknown, zone: string) => {
     data.zoneId = zone;
@@ -42,17 +50,52 @@ function driver(data: InteriorSocketData) {
         data.zoneId = undefined;
       },
       zoneSize: () => 0,
-      examEntry: async () => ({
-        attemptId: "exam",
-        vehicle: "motorbike",
-        spawn: { x: 22, y: 16 },
-        yaw: 1,
-        zoneId: drivingGroundZone("player"),
-      }),
+      examEntry:
+        examEntry ??
+        (async () => ({
+          attemptId: "exam",
+          vehicle: "motorbike",
+          spawn: { x: 22, y: 16 },
+          yaw: 1,
+          zoneId: drivingGroundZone("player"),
+        })),
     },
   );
   return { handlers, fail };
 }
+
+it("kiểm tra vòng xanh sau khi realtime nhận vị trí đang chờ xử lý", async () => {
+  const outside = {
+    x: LICENSE_CENTER_POI.at.x - 20,
+    y: LICENSE_CENTER_POI.at.y,
+  };
+  expect(isNearPoi(outside, LICENSE_CENTER_POI.code)).toBe(false);
+  const data: InteriorSocketData = {
+    pos: outside,
+    zoneId: LICENSE_CENTER_POI.zoneId,
+    riding: true,
+    vehicle: "motorbike",
+    lifecycle: 0,
+    lastMoveAt: 0,
+  };
+  const entry = vi.fn(async () => {
+    data.pos = LICENSE_CENTER_POI.at;
+    return {
+      attemptId: "exam",
+      vehicle: "motorbike",
+      spawn: { x: 22, y: 16 },
+      yaw: 1,
+      zoneId: drivingGroundZone("player"),
+    };
+  });
+  const { handlers, fail } = driver(data, entry);
+  await handlers.get(RealtimeEvents.INTERIOR_ENTER)!({
+    code: DRIVING_GROUND.code,
+  });
+  expect(entry).toHaveBeenCalledOnce();
+  expect(fail).not.toHaveBeenCalled();
+  expect(data.zoneId).toBe(drivingGroundZone("player"));
+});
 
 it("giữ xe và hướng ở cửa khi vào/ra bãi thi riêng", async () => {
   const data = {

@@ -42,15 +42,17 @@ export interface InteriorDeps<S extends InteriorSocket> {
   fail(socket: S, code: string, error: string): void;
   /** Số người đang ở một vùng. */
   zoneSize(zoneId: string): number;
-  examEntry?(
-    socket: S,
-  ): Promise<{
-    zoneId: string;
-    attemptId: string;
-    vehicle: string;
-    spawn: Point;
-    yaw: number;
-  } | null>;
+  examEntry?(socket: S): Promise<
+    | {
+        zoneId: string;
+        attemptId: string;
+        vehicle: string;
+        spawn: Point;
+        yaw: number;
+      }
+    | string
+    | null
+  >;
 }
 
 /** Tầng đông nhất còn chỗ để người vào gặp nhau; không thì tầng trống số nhỏ nhất; 0 = mọi tầng đã đầy. */
@@ -93,7 +95,11 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
       wanted !== d.interior.room;
     if (!def || !d.pos || !d.zoneId || (d.interior && !moving))
       return deps.fail(socket, "BAD_INTERIOR", "Không vào được chỗ này");
-    if (!moving && !isNearPoi(d.pos, def.poi))
+    if (
+      !moving &&
+      def.kind !== DRIVING_GROUND.kind &&
+      !isNearPoi(d.pos, def.poi)
+    )
       return deps.fail(socket, "NOT_IN_RANGE", "Hãy tới gần cửa rồi vào");
     // Chỉ Cung Giải Trí chia tầng; showroom luôn tầng 1
     const hall = def.kind === "game_hall" ? def : null;
@@ -116,23 +122,21 @@ export function registerInteriorHandlers<S extends InteriorSocket>(
     let exam;
     const lifecycle = d.lifecycle;
     if (def.kind === DRIVING_GROUND.kind) {
-      const zone = d.zoneId;
       exam = await deps.examEntry?.(socket).catch(() => null);
-      if (
-        d.lifecycle !== lifecycle ||
-        d.interior ||
-        d.zoneId !== zone ||
-        !d.pos
-      )
+      if (d.lifecycle !== lifecycle || d.interior || !d.zoneId || !d.pos)
         return;
-      if (!exam)
+      if (!isNearPoi(d.pos, def.poi))
+        return deps.fail(
+          socket,
+          "NOT_IN_RANGE",
+          "Hãy dừng xe trong vòng xanh trước vòm bên phải",
+        );
+      if (!exam || typeof exam === "string")
         return deps.fail(
           socket,
           "BAD_INTERIOR",
-          "Cần có lượt thi và đang ngồi đúng hạng xe",
+          exam ?? "Chưa kết nối được với bãi sát hạch. Hãy thử lại",
         );
-      if (!isNearPoi(d.pos, def.poi))
-        return deps.fail(socket, "NOT_IN_RANGE", "Hãy tới gần cửa rồi vào");
     }
     const door = d.interior?.door ?? { ...d.pos };
     const doorZone = d.interior?.doorZone ?? (d.zoneId as ZoneId);
