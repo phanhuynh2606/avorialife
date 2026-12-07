@@ -384,9 +384,11 @@ export default function GuidePage() {
             <p>
               Ngồi trên xe phù hợp với hạng nghề ở ngoài phố rồi bật ca. Crab
               gửi lời mời có thời hạn. Bạn có thể nhận, bỏ qua và chờ lời mời
-              tiếp, hoặc chọn trên bảng đơn. Hãy dừng đủ thời gian ở điểm lấy
-              và điểm giao. Với đơn giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ
-              tới cửa.
+              tiếp, hoặc chọn trên bảng đơn. Làm theo chỉ dẫn trên HUD và dừng
+              đến khi vòng xanh đầy. Crab tự mở bảng giao nhận cạnh nhân vật.
+              M1 và M2 có các thao tác tập nghề. Từ M3 và với đơn thường, nhận
+              hàng và giao hàng mỗi điểm một chạm. Đơn chở khách vẫn có bước đưa
+              và thu mũ. Khi giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ tới cửa.
             </p>
             <p>
               Khi Crab báo tình huống, đọc phần thay đổi trước khi chọn nhận

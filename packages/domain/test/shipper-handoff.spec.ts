@@ -44,6 +44,18 @@ const apply = (
   return result.state;
 };
 
+it("giao nhận một chạm, giữ thứ tự và vẫn đợi nếu quán có tình huống", () => {
+  const food = offer(SHIPPER_KIND.FOOD);
+  const state = { ...fresh(), full: false };
+  expect(shipperHandoffView(state, food, false, false).actions).toEqual([H.TAKE]);
+  expect(shipperHandoffView(state, food, true, true)).toMatchObject({ actions: [H.GIVE], door: true });
+  expect(advanceShipperHandoff(state, food, false, { step: H.GIVE }, 0)).toHaveProperty("error");
+  expect(advanceShipperHandoff(state, food, true, { step: H.TAKE }, 0)).toHaveProperty("error");
+  expect(advanceShipperHandoff(state, food, false, { step: H.TAKE }, 0)).toMatchObject({ finish: true });
+  expect(advanceShipperHandoff(state, food, true, { step: H.GIVE }, 0)).toMatchObject({ finish: true });
+  expect(advanceShipperHandoff({ ...state, readyAt: 1000 }, food, false, { step: H.TAKE }, 999)).toHaveProperty("error");
+});
+
 it("kiểm đúng từng bao, đổi bao lỗi và chằng thùng trước khi nhận nông sản", () => {
   const agri = offer(SHIPPER_KIND.AGRI);
   const take = (

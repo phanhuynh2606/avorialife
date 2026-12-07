@@ -34,6 +34,7 @@ import {
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
+import { shipperClockNow } from "../hooks/use-shipper";
 import { playSound } from "@avoria/game-client/audio";
 import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import type { FarmItem } from "./PlotPanel";
@@ -67,7 +68,7 @@ const TITLE = {
   [SHIPPER_KIND.FOOD]: "Giao đồ ăn",
   [SHIPPER_KIND.PASSENGER]: "Chở khách",
 };
-const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE } = SHIPPER_ACTION;
+const { ACCEPT, PICKUP, DELIVER, CANCEL } = SHIPPER_ACTION;
 const poiName = (code: string) =>
   POIS.find((poi) => poi.code === code)?.name ?? code;
 const formatXu = (xu: number) => xu.toLocaleString("vi-VN");
@@ -99,7 +100,7 @@ export function ShipperPanel({
   onNavigate,
   onToast,
 }: ShipperPanelProps) {
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(shipperClockNow);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [delivery, setDelivery] = useState<ShipperDelivery | null>(null);
   const [tab, setTab] = useState<(typeof CRAB_TABS)[number]>(CRAB_TABS[0]);
@@ -175,7 +176,7 @@ export function ShipperPanel({
       : null;
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(shipperClockNow()), 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -502,12 +503,12 @@ export function ShipperPanel({
                 {shipperStageLabel(active)}{" "}
                 ·{" "}
                 <b className="num">
-                  {timeLeft > 0 ? clock(timeLeft) : "Đã hết hạn"}
+                  {timeLeft > 0 ? `Hạn giao còn ${clock(timeLeft)}` : "Đã hết hạn"}
                 </b>
               </p>
-              {active.promisedAt && !returning && (
+              {active.promisedAt && !returning && timeLeft > 0 && (
                 <p className="gpn-obar">
-                  {promisedTimeLeft ? `Còn ${clock(promisedTimeLeft)} đến giờ hẹn` : "Đã qua giờ hẹn"}
+                  {promisedTimeLeft ? `Giờ hẹn còn ${clock(promisedTimeLeft)}` : "Qua giờ hẹn, vẫn còn thời gian giao"}
                 </p>
               )}
               {error && <p className="gpn-err" role="alert">{error}</p>}
@@ -530,19 +531,18 @@ export function ShipperPanel({
                   >
                     Chỉ đường
                   </button>
-                  {!active.handoff && !needsIncident && <button
+                  {arrived && !active.handoffEnabled && !needsIncident && <button
                     className="gpn-btn sm"
                     type="button"
                     disabled={busy || !inCity || timeLeft === 0}
                     onClick={() =>
                       void command(
-                        !arrived && !returning ? ARRIVE : active.pickedUp ? DELIVER : PICKUP,
+                        active.pickedUp ? DELIVER : PICKUP,
                         active.id,
                       )
                     }
                   >
-                    {returning ? "Xác nhận trả hàng" : !arrived ? "Xác nhận đã dừng" :
-                      active.pickedUp ? "Hoàn thành giao" : active.item ? "Xác nhận điểm lấy" : "Xác nhận đón"}
+                    {active.pickedUp ? "Hoàn thành giao" : active.item ? "Nhận hàng" : "Đón khách"}
                   </button>}
                 </div>
               </div>

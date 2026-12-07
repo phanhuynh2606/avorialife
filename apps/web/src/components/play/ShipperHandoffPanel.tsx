@@ -7,6 +7,7 @@ import {
 } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { shipperClockNow } from "../../hooks/use-shipper";
 import styles from "./ShipperHandoffPanel.module.css";
 
 type Props = {
@@ -27,14 +28,14 @@ export function ShipperHandoffPanel({
   onStep,
 }: Props) {
   const panel = useRef<HTMLElement>(null);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(shipperClockNow);
   const [pin, setPin] = useState("");
   const [remindHelmet, setRemindHelmet] = useState(false);
   const remaining = Math.max(0, (handoff.readyAt ?? 0) - (now + clockOffset));
   useEffect(() => {
-    if (!handoff.readyAt || handoff.readyAt <= Date.now() + clockOffset) return;
+    if (!handoff.readyAt || handoff.readyAt <= shipperClockNow() + clockOffset) return;
     const timer = setInterval(() => {
-      const current = Date.now();
+      const current = shipperClockNow();
       setNow(current);
       if (current + clockOffset >= (handoff.readyAt ?? 0)) clearInterval(timer);
     }, 200);
@@ -96,11 +97,13 @@ export function ShipperHandoffPanel({
             ? { label: "Gọi khách ra nhận", input: { step } }
             : step === H.GIVE
               ? { label: "Giao hàng cho khách", input: { step } }
-              : step === H.LOAN_HELMET
-                ? { label: "Đưa mũ và đón khách", input: { step } }
-                : step === H.RETURN_HELMET
-                  ? { label: "Thu mũ và trả khách", input: { step } }
-                  : null;
+              : step === H.TAKE
+                ? { label: "Nhận hàng", input: { step } }
+                : step === H.LOAN_HELMET
+                  ? { label: "Đưa mũ và đón khách", input: { step } }
+                  : step === H.RETURN_HELMET
+                    ? { label: "Thu mũ và trả khách", input: { step } }
+                    : null;
   const pack = step === H.PACK_CUP || step === H.PACK_FOOD ? step : null;
   return (
     <section
@@ -116,11 +119,12 @@ export function ShipperHandoffPanel({
         </p>
       )}
       {step === H.REPLACE && <p>Bao vừa kiểm bị lỗi.</p>}
+      {step === H.TAKE && remaining > 0 && <p>Quán đang chuẩn bị món · {Math.ceil(remaining / 1000)} giây</p>}
       {primary && (
         <button
           type="button"
           data-key="1"
-          disabled={busy}
+          disabled={busy || (step === H.TAKE && remaining > 0)}
           onClick={() => onStep(primary.input)}
         >
           <kbd>1</kbd> {primary.label}

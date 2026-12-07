@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@avoria/database";
 import type { ShipperOffer } from "@avoria/contracts";
-import { SHIPPER_INCIDENT_PHASE as IP, ShipperIncidentStateSchema } from "@avoria/domain";
+import { SHIPPER_INCIDENT_PHASE as IP, ShipperIncidentStateSchema, shipperStoppedAt } from "@avoria/domain";
 import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_ORANGE_BOX, SHIPPER_REGULAR_GREETING } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
@@ -140,6 +140,17 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   next.status = "ACTIVE";
   await tick();
   expect(runtime.speedLimit("player")).toBeNull();
+  const stopStarted = Date.now();
+  for (let elapsed = 0; elapsed < shipper.arrivalHoldSeconds * 1000; elapsed += shipper.arrivalSampleMs) {
+    vi.advanceTimersByTime(shipper.arrivalSampleMs);
+    await tick();
+  }
+  const path = pipe.lpush.mock.calls.filter(([key]) => key === "shipper:path:" + next.id)
+    .map(([, sample]) => JSON.parse(sample)).reverse();
+  expect(shipperStoppedAt(path, { x: 1, y: 2 }, "visit", stopStarted, Date.now(), shipper)).toBe(true);
+  const moving = { ...path[0], meters: meters + 10, at: Date.now() + 100 };
+  await runtime.moved("player", moving);
+  expect(shipperStoppedAt([moving, ...path], { x: 1, y: 2 }, "visit", stopStarted, moving.at, shipper)).toBe(false);
   next.status = "CARRYING";
   next.incident = ShipperIncidentStateSchema.parse({
     code: I.BULKY, phase: IP.DONE, lineIndex: 0, compensationPct: 0.5, noShowWaitSeconds: 20, accepted: true, speedMps: 4,

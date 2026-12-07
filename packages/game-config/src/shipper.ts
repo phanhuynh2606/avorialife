@@ -181,6 +181,8 @@ export const ShipperSchema = z
     arrivalRadiusM: z.number().positive().max(100).default(25),
     arrivalMaxSpeed: z.number().nonnegative().max(5).default(0.5),
     arrivalHoldSeconds: z.number().positive().max(10).default(2),
+    fullHandoffMissions: z.array(z.number().int().min(SHIPPER_MISSION.M1).max(SHIPPER_MISSION.M5))
+      .default([SHIPPER_MISSION.M1, SHIPPER_MISSION.M2]),
     arrivalSampleMs: positiveInt.min(SHIPPER_ARRIVAL_SAMPLING.minMs).max(SHIPPER_ARRIVAL_SAMPLING.maxMs).default(500),
     arrivalBufferSize: positiveInt.min(64).max(512).default(240),
     prepSeconds: positiveInt.min(10).max(60).default(10),

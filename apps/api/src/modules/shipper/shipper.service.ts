@@ -14,6 +14,7 @@ import {
   ShipperIncidentReceiptSchema,
   ShipperOfferSchema,
   type ShipperAction,
+  type ShipperCommand,
   type ShipperHandoffInput,
   type ShipperIncidentAction,
   type ShipperBoard,
@@ -87,7 +88,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperMissionOffer, buildShipperOffers, shipperBoardView } from "./shipper-offers";
 import { shipperDeliveryRating } from "./shipper-rating";
-import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperDeliveryParking } from "./shipper-handoff";
+import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperArrivalView, shipperDeliveryParking } from "./shipper-handoff";
 import {
   assertShipperVehicle, ownedShipperVehicles, requiredShipperClass, requireShipperClassLevel,
   shipperClassMessage, shipperOfferAllowed, shipperProfileBlocked, updateShipperProfile,
@@ -324,7 +325,11 @@ export class ShipperService {
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
                 handoffEnabled: active.handoff != null,
-                handoff: blocksShipperIncident(incident) ? null : activeShipperHandoff(active.handoff, activeOffer, active.status),
+                arrival: blocksShipperIncident(incident) ? undefined : shipperArrivalView(
+                  activeOffer, ShipperActiveSchema.shape.status.parse(active.status), active.pickedUpAt !== null, active.handoff != null,
+                  incidentOrderView(incident, activeOffer)?.waypoint ?? null, cfg,
+                ),
+                handoff: blocksShipperIncident(incident) ? null : activeShipperHandoff(active.handoff, activeOffer, active.status, cfg),
                 incident: incidentOrderView(incident, activeOffer),
                 deadlineAt: active.deadlineAt.toISOString(),
                 promisedAt: new Date(shipperPromisedAt(+active.acceptedAt, +active.deadlineAt, cfg)).toISOString(),
@@ -346,9 +351,11 @@ export class ShipperService {
     at?: Date,
     gesture?: ShipperHandoffInput,
     incidentAction?: ShipperIncidentAction,
+    expectedArrival?: ShipperCommand["arrival"],
   ) {
     if ((action === HANDOFF) !== !!gesture) throw new BadRequestException("Thao tác giao nhận không hợp lệ.");
     if ((action === INCIDENT) !== !!incidentAction) throw new BadRequestException("Thao tác tình huống không hợp lệ.");
+    if (expectedArrival && action !== ARRIVE) throw new BadRequestException("Điểm dừng không hợp lệ.");
     return withIdempotency(
       this.redis,
       `shipper-${action}:${orderId}`,
@@ -552,6 +559,11 @@ export class ShipperService {
             return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg);
           if (blocksShipperIncident(incident))
             throw new ConflictException("Hãy xử lý tình huống trong Crab trước.");
+          const waypoint = incident?.phase === IP.DETOUR ? incident.route?.poi ?? null : null;
+          if (action === ARRIVE && (
+            (expectedArrival && (order.status !== expectedArrival.status || waypoint !== expectedArrival.waypoint)) ||
+            (!waypoint && (order.status === AT_PICKUP || order.status === AT_DROPOFF))
+          )) return { orderId };
           if (incident?.phase === IP.DETOUR && incident.route) {
             if (action !== ARRIVE) throw new ConflictException("Hãy xác nhận dừng ở điểm ghé thêm trước.");
             await assertStopped(this.redis, playerId, orderId, incident.route.poi, order.pickedUpAt ?? order.acceptedAt, at, cfg);
@@ -598,7 +610,7 @@ export class ShipperService {
           if (!returning) {
             const arrivalStatus = atDropoff ? AT_DROPOFF : AT_PICKUP;
             if (order.status !== arrivalStatus) {
-              const prep = handoff && !atDropoff && offer.kind === SHIPPER_KIND.FOOD && handoff.readyAt === null
+              const prep = handoff?.full && !atDropoff && offer.kind === SHIPPER_KIND.FOOD && handoff.readyAt === null
                 ? { ...handoff, readyAt: +arrivedAt + handoff.prepSeconds * 1000 } : undefined;
               await tx.shipperOrder.update({ where: { id: orderId }, data: { status: arrivalStatus, ...(prep && { handoff: prep }) } });
             }

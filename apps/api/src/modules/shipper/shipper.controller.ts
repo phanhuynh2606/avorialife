@@ -85,6 +85,7 @@ export class ShipperController {
       undefined,
       body.handoff,
       body.incident,
+      body.arrival,
     );
   }
 }

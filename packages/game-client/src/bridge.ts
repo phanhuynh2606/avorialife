@@ -143,6 +143,7 @@ export type GameCommand =
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
   | { type: "shipperSpeed"; limit: number | null }
   | { type: "shipperPractice"; active: boolean; holdSeconds: number; maxSpeed: number }
+  | { type: "shipperArrival"; target: { key: string; x: number; y: number; radius: number; holdSeconds: number; maxSpeed: number } | null }
   | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean } }
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
@@ -188,6 +189,7 @@ export type GameEvent =
   // Cảnh 3D đang nạp/biên dịch shader (lúc mới vào, đổi mức đồ họa, chuyển cảnh…): HUD hiện LoadingScreen
   | { type: "sceneLoading"; active: boolean; label?: string; description?: string; progress?: number }
   | { type: "shipperHandoffAnchor"; x: number; y: number }
+  | { type: "shipperArrivalProgress"; key: string; distance: number; progress: number }
   | {
       type: "fps";
       fps: number;
@@ -275,6 +277,7 @@ export function createGameBridge() {
         cmd.type === "shipperDuty" ||
         cmd.type === "shipperSpeed" ||
         cmd.type === "shipperPractice" ||
+        cmd.type === "shipperArrival" ||
         cmd.type === "shipperHandoff" ||
         cmd.type === "drivingCourse" ||
         cmd.type === "hallTables" ||

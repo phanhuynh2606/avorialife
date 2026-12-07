@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, ShipperDeliverySchema } from "@avoria/contracts";
+import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_STATUS, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason, Prisma } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
 import { DAY_MS, getGameDayStart, HOUR_MS, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
@@ -77,16 +77,25 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         data: { playerId, itemDefinitionId: definition.id, slotIndex: 0, quantity: item.quantity },
       });
       await service.command(playerId, SHIPPER_ACTION.ACCEPT, order.id, randomUUID(), at);
-      // Dùng thao tác của đơn cũ để kiểm tra riêng giao dịch túi đồ.
-      await db.shipperOrder.update({ where: { id: order.id }, data: { handoff: Prisma.DbNull, incident: Prisma.DbNull } });
+      await db.shipperOrder.update({ where: { id: order.id }, data: { incident: Prisma.DbNull } });
       const pickupAt = new Date(+at + 2_000);
       const point = POIS.find((poi) => poi.code === order.pickupPoi)!;
       const cityVisit = "cargo-visit";
       data.set("presence:" + playerId, JSON.stringify({ ...point.at, zoneId: point.zoneId, cityVisit }));
+      const arrival = { status: SHIPPER_STATUS.ACTIVE, waypoint: null };
+      const arrive = () => service.command(playerId, SHIPPER_ACTION.ARRIVE, order.id, randomUUID(), pickupAt, undefined, undefined, arrival);
+      const take = () => service.command(playerId, SHIPPER_ACTION.HANDOFF, order.id, randomUUID(), pickupAt, { step: SHIPPER_HANDOFF.TAKE });
+      await expect(arrive()).rejects.toThrow("Hãy dừng xe đủ thời gian");
+      await expect(take()).rejects.toThrow("đã dừng");
       paths.set(shipperPathKey(order.id), Array.from({ length: 5 }, (_, i) => JSON.stringify({
         ...point.at, cityVisit, at: +pickupAt - i * 500, meters: 0,
       })));
-      await service.command(playerId, SHIPPER_ACTION.PICKUP, order.id, randomUUID(), pickupAt);
+      await Promise.all([arrive(), arrive()]);
+      expect((await service.getBoard(playerId, pickupAt)).active?.handoff?.actions).toEqual([SHIPPER_HANDOFF.TAKE]);
+      const takes = await Promise.allSettled([take(), take()]);
+      expect(takes.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+      await arrive();
+      expect((await db.shipperOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(SHIPPER_STATUS.CARRYING);
       const inventory = new InventoryService(db, config, redis as RedisTokenService);
       const { bag } = await inventory.list(playerId);
       expect(bag.items).toMatchObject([{ slot: 0, code: item.code, quantity: item.quantity }]);

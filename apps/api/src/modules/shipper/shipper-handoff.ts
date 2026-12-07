@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { randomInt } from "node:crypto";
-import { SHIPPER_STATUS, type ShipperOffer } from "@avoria/contracts";
+import { SHIPPER_STATUS, type ShipperActive, type ShipperOffer } from "@avoria/contracts";
 import {
   createShipperHandoff,
   shipperHandoffView,
@@ -20,12 +20,13 @@ export function newShipperHandoff(cfg: ShipperConfig, offer: ShipperOffer) {
         .padStart(4, "0"),
     );
   const bags = [...labels];
-  return createShipperHandoff(cfg, {
+  const state = createShipperHandoff(cfg, {
     bags,
     ticket: bags[randomInt(bags.length)]!,
     defect: randomInt(offer.item?.quantity ?? 1),
     pin: String(randomInt(10_000)).padStart(4, "0"),
   });
+  return { ...state, full: offer.mission !== undefined && cfg.fullHandoffMissions.includes(offer.mission) };
 }
 
 export function shipperDeliveryParking(offer: ShipperOffer, dropoff: boolean) {
@@ -34,10 +35,34 @@ export function shipperDeliveryParking(offer: ShipperOffer, dropoff: boolean) {
     : undefined;
 }
 
+export function shipperArrivalView(
+  offer: ShipperOffer,
+  status: ShipperActive["status"],
+  pickedUp: boolean,
+  handoffEnabled: boolean,
+  waypoint: string | null,
+  cfg: ShipperConfig,
+): ShipperActive["arrival"] {
+  if (!waypoint && (status === SHIPPER_STATUS.AT_PICKUP || status === SHIPPER_STATUS.AT_DROPOFF)) return;
+  const dropoff = pickedUp && status !== SHIPPER_STATUS.RETURNING;
+  const poi = waypoint ?? (dropoff ? offer.dropoffPoi : offer.pickupPoi);
+  const parking = !waypoint && handoffEnabled ? shipperDeliveryParking(offer, dropoff) : undefined;
+  const point = parking || POIS.find((entry) => entry.code === poi)?.at;
+  if (!point) return;
+  return {
+    ...point, poi,
+    radius: parking ? cfg.handoffRadiusM : cfg.arrivalRadiusM,
+    holdSeconds: cfg.arrivalHoldSeconds,
+    maxSpeed: cfg.arrivalMaxSpeed,
+    requiresVehicle: !waypoint && handoffEnabled && (!!parking || offer.kind === SHIPPER_KIND.PASSENGER),
+  };
+}
+
 export function activeShipperHandoff(
   raw: unknown,
   offer: ShipperOffer,
   status: string,
+  cfg: ShipperConfig,
 ) {
   if (
     raw == null ||
@@ -46,12 +71,13 @@ export function activeShipperHandoff(
   )
     return null;
   const dropoff = status === SHIPPER_STATUS.AT_DROPOFF;
-  return shipperHandoffView(
+  const view = shipperHandoffView(
     ShipperHandoffStateSchema.parse(raw),
     offer,
     dropoff,
     !!shipperDeliveryParking(offer, dropoff),
   );
+  return view.door ? { ...view, doorRadius: cfg.handoffRadiusM } : view;
 }
 
 export async function assertShipperHandoffPosition(

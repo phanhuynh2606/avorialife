@@ -99,7 +99,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Thao tác giao nhận",
       desc: "Thời gian chuẩn bị món, phạm vi giao tay và số sao trừ khi khách phải nhắc mã.",
-      keys: ["prepSeconds", "handoffRadiusM", "pinWrongAttempts", "pinStarPenalty"],
+      keys: ["fullHandoffMissions", "prepSeconds", "handoffRadiusM", "pinWrongAttempts", "pinStarPenalty"],
     },
     {
       label: "Tình huống phát sinh",

@@ -45,7 +45,7 @@ import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
 import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
 import { citySurfaceHeight } from "./city-surface";
-import { ShipperPracticeMarker } from "./ShipperPracticeMarker";
+import { ShipperPracticeMarker, ShipperStopRing } from "./ShipperPracticeMarker";
 import { ShipperStreetHandoff } from "./ShipperStreetHandoff";
 
 const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
@@ -400,10 +400,14 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
   const outline = useMemo(() => makeSquareFrameGeometry(1, 0.055), []);
   useDispose(outline, (g) => g.dispose());
   const [shipperCode, setShipperCode] = useState<string | null>(null);
+  const [arrival, setArrival] = useState<Extract<GameCommand, { type: "shipperArrival" }>["target"]>(null);
+  const [handoff, setHandoff] = useState(false);
   useEffect(
     () =>
       bridge.onCommand((c) => {
         if (c.type === "setNavRoute") setShipperCode(c.shipperCode ?? null);
+        if (c.type === "shipperArrival") setArrival(c.target);
+        if (c.type === "shipperHandoff") setHandoff(c.active);
       }),
     [bridge],
   );
@@ -438,7 +442,10 @@ function PoiZones({ bridge }: { bridge: GameBridge }) {
           color={FUEL_STATIONS[poi.code] === "petrol" ? "#f59e0b" : "#34d399"}
         />
       ))}
-      {shipperPoi && <PoiZoneBox key={`shipper:${shipperPoi.code}`} poi={shipperPoi} color="#fbbf24" beacon />}
+      {arrival ? <ShipperStopRing key={arrival.key} point={arrival} holdSeconds={arrival.holdSeconds}
+        maxSpeed={arrival.maxSpeed} onProgress={(distance, progress) => bridge.emit({
+          type: "shipperArrivalProgress", key: arrival.key, distance, progress,
+        })} /> : shipperPoi && !handoff && <PoiZoneBox key={`shipper:${shipperPoi.code}`} poi={shipperPoi} color="#fbbf24" beacon />}
     </group>
   );
 }

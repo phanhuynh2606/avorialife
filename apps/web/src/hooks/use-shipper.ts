@@ -2,8 +2,10 @@
 
 import {
   ApiRoutes,
+  SHIPPER_ACTION,
   SHIPPER_STATUS,
   ShipperBoardSchema,
+  ShipperIncidentReceiptSchema,
   type ShipperBoard,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
@@ -18,20 +20,23 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { api } from "../lib/api";
+import { api, idempotentApi } from "../lib/api";
 
 const INCIDENT_REFRESH_MS = 4_000;
 const TIRED_REFRESH_MS = 5_000;
+const ARRIVAL_RETRY_MS = 750;
+
+export const shipperClockNow = () => performance.timeOrigin + performance.now();
 
 export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffset: number) {
   const [expired, setExpired] = useState<ShipperOfferEvent | null>(null);
   const expiresAt = offer ? Date.parse(offer.expiresAt) - clockOffset : 0;
   useEffect(() => {
-    if (!offer || expiresAt <= Date.now()) return;
-    const timer = setTimeout(() => setExpired(offer), expiresAt - Date.now());
+    if (!offer || expiresAt <= shipperClockNow()) return;
+    const timer = setTimeout(() => setExpired(offer), expiresAt - shipperClockNow());
     return () => clearTimeout(timer);
   }, [offer, expiresAt]);
-  return !!offer && offer !== expired && expiresAt > Date.now();
+  return !!offer && offer !== expired && expiresAt > shipperClockNow();
 }
 
 interface ShipperOptions {
@@ -41,6 +46,8 @@ interface ShipperOptions {
   inCity: boolean;
   shiftVersion: number;
   setNavTarget: Dispatch<SetStateAction<string | null>>;
+  onToast: (message: string) => void;
+  onChanged: () => Promise<void>;
 }
 
 export function useShipper({
@@ -50,6 +57,8 @@ export function useShipper({
   inCity,
   shiftVersion,
   setNavTarget,
+  onToast,
+  onChanged,
 }: ShipperOptions) {
   const [board, setBoard] = useState<ShipperBoard | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
@@ -57,13 +66,20 @@ export function useShipper({
   const request = useRef(0);
   const previousTarget = useRef<string | null>(null);
   const lastCallback = useRef<string | null>(null);
+  const pendingArrival = useRef(false);
+  const lastArrivalAttempt = useRef(-Infinity);
+  const riding = useRef(false);
+
+  useEffect(() => bridge.onEvent((event) => {
+    if (event.type === "cityMove") riding.current = !!event.riding;
+  }), [bridge]);
 
   const refresh = useCallback(async () => {
     const version = ++request.current;
     try {
       const next = ShipperBoardSchema.parse(await api(ApiRoutes.SHIPPER.BASE));
       if (version !== request.current) return;
-      setClockOffset(Date.parse(next.serverNow) - Date.now());
+      setClockOffset(Date.parse(next.serverNow) - shipperClockNow());
       setBoard(next);
       setError("");
     } catch (error) {
@@ -91,7 +107,7 @@ export function useShipper({
 
   useEffect(() => {
     if (!enabled || !board) return;
-    const now = Date.now() + clockOffset;
+    const now = shipperClockNow() + clockOffset;
     const receiving = inCity && board.shift && !board.shift.endedAt;
     const deadline =
       board.active?.deadlineAt ?? (open || receiving ? board.refreshAt : null);
@@ -112,6 +128,39 @@ export function useShipper({
 
   const order = board?.active;
   const activeId = order?.id;
+  const status = order?.status;
+  const waypoint = order?.incident?.waypoint ?? null;
+  const arrival = enabled && inCity ? order?.arrival : undefined;
+  const arrivalKey = arrival ? `${activeId}:${status}:${waypoint ?? ""}` : null;
+  useEffect(() => {
+    if (!arrival || !arrivalKey || !activeId || !status) {
+      bridge.send({ type: "shipperArrival", target: null });
+      return;
+    }
+    let confirmed = false;
+    bridge.send({ type: "shipperArrival", target: { ...arrival, key: arrivalKey } });
+    return bridge.onEvent((event) => {
+      if (event.type !== "shipperArrivalProgress" || event.key !== arrivalKey || event.progress < 1 ||
+          (arrival.requiresVehicle && !riding.current) || confirmed || pendingArrival.current ||
+          performance.now() - lastArrivalAttempt.current < ARRIVAL_RETRY_MS) return;
+      pendingArrival.current = true;
+      lastArrivalAttempt.current = performance.now();
+      void idempotentApi(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.ARRIVE}`, {
+        method: "POST", body: JSON.stringify({ orderId: activeId, arrival: { status, waypoint } }),
+      }).then(async (result) => {
+        const receipt = ShipperIncidentReceiptSchema.safeParse(result);
+        if (receipt.success) {
+          const { compensationXu, retainedMeal } = receipt.data;
+          onToast(`Khách vắng · +${compensationXu.toLocaleString("vi-VN")} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
+          void onChanged().catch(() => undefined);
+        }
+        await refresh();
+        confirmed = true;
+      }).catch(() => {
+        // Mẫu realtime có thể chưa đủ ngay khi vòng trên máy người chơi đầy.
+      }).finally(() => { pendingArrival.current = false; });
+    });
+  }, [activeId, arrival, arrivalKey, bridge, onChanged, onToast, refresh, status, waypoint]);
   useEffect(() => {
     if (!enabled || !inCity || !activeId) return;
     const timer = setInterval(() => void refresh().catch(() => undefined), INCIDENT_REFRESH_MS);
@@ -171,5 +220,5 @@ export function useShipper({
 
   const doorDropoff = !!order?.handoffEnabled && order.pickedUp && !order.incident?.waypoint &&
     order.kind !== SHIPPER_KIND.PASSENGER && order.status !== SHIPPER_STATUS.RETURNING;
-  return { board, clockOffset, error, refresh, target, doorDropoff };
+  return { board, clockOffset, error, refresh, target, doorDropoff, arrivalKey };
 }

@@ -4,6 +4,7 @@ import {
   ApiRoutes,
   SHIPPER_ACTION,
   SHIPPER_GOODS_SOURCE,
+  SHIPPER_HANDOFF,
   SHIPPER_STATUS,
   ShipperDeliverySchema,
   ShipperIncidentReceiptSchema,
@@ -14,11 +15,12 @@ import {
   type ShipperOfferEvent,
   type ShipperHandoffInput,
 } from "@avoria/contracts";
-import type { GameBridge } from "@avoria/game-client/bridge";
-import { POIS, SHIPPER_MISSION, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
+import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
+import { POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
+import { shipperClockNow } from "../../hooks/use-shipper";
 import { GiCardboardBox } from "../icons";
 import type { FarmItem } from "../PlotPanel";
 import { ShipperHandoffPanel } from "./ShipperHandoffPanel";
@@ -78,12 +80,12 @@ export function ShipperOfferCard({
   onRefresh,
   onOfferAnswered,
 }: ShipperOfferCardProps) {
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(shipperClockNow);
   const { act, busy, error } = usePanelAction(onRefresh, () => undefined);
   useEffect(() => {
     if (!offer) return;
     void onRefresh().catch(() => undefined);
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    const timer = setInterval(() => setNow(shipperClockNow()), 250);
     return () => clearInterval(timer);
   }, [offer, onRefresh]);
 
@@ -143,13 +145,24 @@ export function ShipperOfferCard({
 interface ShipperHudProps extends ShipperOfferCardProps {
   board: ShipperBoard | null;
   bridge: GameBridge;
+  arrivalKey: string | null;
   onChanged: () => void;
   onToast: (message: string) => void;
   onOpen: () => void;
 }
 
-export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card }: ShipperHudProps) {
+const M1_COACH = {
+  [SHIPPER_HANDOFF.INSPECT]: "Kiểm từng bao rau trước khi nhận.",
+  [SHIPPER_HANDOFF.REPLACE]: "Nhờ chủ quán đổi bao bị lỗi.",
+  [SHIPPER_HANDOFF.STRAP]: "Chằng thùng vào xe trước khi đi giao.",
+  [SHIPPER_HANDOFF.CALL]: "Gọi để khách ra gặp bạn.",
+  [SHIPPER_HANDOFF.GIVE]: "Đưa hàng cho khách để hoàn tất chuyến đầu.",
+};
+
+export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToast, ...card }: ShipperHudProps) {
   const [minimap, setMinimap] = useState<HTMLDivElement | null>(null);
+  const [progress, setProgress] = useState<Extract<GameEvent, { type: "shipperArrivalProgress" }> | null>(null);
+  const [position, setPosition] = useState<Extract<GameEvent, { type: "cityMove" }> | null>(null);
   const receiving = !!board?.shift && !board.shift.endedAt;
   const active = board?.active;
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
@@ -162,11 +175,36 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
     }
   });
   const needsIncident = !!active?.incident?.actions.length;
-  const going = active?.status === SHIPPER_STATUS.ACTIVE || active?.status === SHIPPER_STATUS.CARRYING;
+  const arrival = active?.arrival;
+  const atPickup = active?.status === SHIPPER_STATUS.AT_PICKUP;
+  const atDropoff = active?.status === SHIPPER_STATUS.AT_DROPOFF;
+  const passenger = active?.kind === SHIPPER_KIND.PASSENGER;
+  const door = active?.handoff?.door;
+  const doorPoint = door ? POIS.find((poi) => poi.code === active.dropoffPoi)?.at : undefined;
+  const doorReady = !!(doorPoint && position && !position.riding &&
+    Math.hypot(position.x - doorPoint.x, position.y - doorPoint.y) <= (active?.handoff?.doorRadius ?? 0));
+  const distance = progress?.key === arrivalKey ? progress?.distance : undefined;
+  const atRing = arrival && distance !== undefined && distance <= arrival.radius;
+  const step = active?.handoff?.actions[0];
+  const coach = active?.mission === SHIPPER_MISSION.M1
+    ? Object.entries(M1_COACH).find(([action]) => action === step)?.[1]
+    : undefined;
+  const instruction = needsIncident ? "Xử lý tình huống của chuyến" : arrival
+    ? atRing ? (arrival.requiresVehicle && position && !position.riding
+      ? "Lên xe để xác nhận điểm dừng"
+      : `Dừng hẳn xe trong vòng xanh ${arrival.holdSeconds} giây`)
+      : `Chạy tới vòng xanh ở ${POIS.find((poi) => poi.code === arrival.poi)?.name ?? arrival.poi}${distance === undefined ? "" : ` · ${Math.ceil(distance)} m`}`
+    : door && !doorReady ? "Xuống xe, mang hàng tới cửa"
+      : coach ?? (atPickup ? (passenger ? "Đưa mũ cho khách" : "Nhận hàng từ quán")
+        : atDropoff ? (passenger ? "Thu mũ của khách" : "Đưa hàng cho khách") : "Đang nhận đơn");
 
   useEffect(() => {
     setMinimap(document.querySelector<HTMLDivElement>(".cm-hud"));
   }, []);
+  useEffect(() => bridge.onEvent((event) => {
+    if (event.type === "shipperArrivalProgress") setProgress(event);
+    if (event.type === "cityMove" && active?.id) setPosition(event);
+  }), [bridge, active?.id]);
 
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
@@ -177,30 +215,19 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
     <aside className={styles.hud} aria-label="Trạng thái Shipper" data-shipper-hud>
       <button className={styles.status} type="button" onClick={onOpen}>
         <GiCardboardBox aria-hidden />
-        <span>
-          {active ? (
-            <>
-              {shipperStageLabel(active)}
-              <br />
-              {shipperOrderLabel(active)}
-            </>
-          ) : (
-            "Đang nhận đơn"
-          )}
-        </span>
+        <span>{instruction}</span>
       </button>
       {receiving && !active && (
         <ShipperOfferCard {...card} tired={board?.tired} key={card.offer?.offer.id} />
       )}
-      {active && !needsIncident && (going || (active.status === SHIPPER_STATUS.RETURNING && active.incident)) && (
+      {active && !active.handoffEnabled && !needsIncident && (atPickup || atDropoff) && (
         <button className={styles.status} type="button" disabled={busy}
-          onClick={() => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.ARRIVE}`, { orderId: active.id })}>
-          {active.incident?.waypoint ? "Xác nhận đã dừng ở điểm ghé" :
-            active.status === SHIPPER_STATUS.RETURNING ? "Xác nhận hoàn hàng" : "Xác nhận đã dừng"}
+          onClick={() => void act(`${ApiRoutes.SHIPPER.BASE}/${atDropoff ? SHIPPER_ACTION.DELIVER : SHIPPER_ACTION.PICKUP}`, { orderId: active.id })}>
+          {atDropoff ? "Hoàn thành giao" : "Nhận hàng"}
         </button>
       )}
       {active?.handoff ? <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={card.clockOffset}
-        busy={busy} bridge={bridge} error={error} onStep={submit} />
+        busy={busy || (!!door && !doorReady)} bridge={bridge} error={error} onStep={submit} />
         : error && <p className="gpn-err" role="alert">{error}</p>}
       {active?.incident && needsIncident && <ShipperIncidentBubble incident={active.incident} clockOffset={card.clockOffset}
         busy={busy} bridge={bridge}

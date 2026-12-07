@@ -8,6 +8,7 @@ import { SHIPPER_KIND, type ShipperConfig } from "@avoria/game-config";
 import { z } from "zod";
 
 export const ShipperHandoffStateSchema = z.object({
+  full: z.boolean().default(true),
   prepSeconds: z.number().int().positive(),
   readyAt: z.number().int().nonnegative().nullable(),
   defect: z.number().int().nonnegative(),
@@ -36,6 +37,7 @@ export function createShipperHandoff(
 ): ShipperHandoffState {
   return {
     ...choices,
+    full: true,
     prepSeconds: cfg.prepSeconds,
     readyAt: null,
     inspected: 0,
@@ -59,6 +61,7 @@ export function shipperHandoffView(
   if (dropoff) {
     if (offer.kind === SHIPPER_KIND.PASSENGER)
       return { door, actions: [H.RETURN_HELMET, H.LEAVE_HELMET] };
+    if (!state.full) return { door, actions: [H.GIVE], called: true };
     return {
       door,
       actions: [
@@ -79,6 +82,7 @@ export function shipperHandoffView(
   }
   if (offer.kind === SHIPPER_KIND.PASSENGER)
     return { door, actions: [H.LOAN_HELMET] };
+  if (!state.full) return { door, actions: [H.TAKE], readyAt: state.readyAt ?? undefined };
   if (offer.kind === SHIPPER_KIND.AGRI) {
     const quantity = offer.item?.quantity ?? 1;
     const needsReplacement = !state.replaced && state.inspected > state.defect;
@@ -118,6 +122,10 @@ export function advanceShipperHandoff(
   if (!shipperHandoffView(state, offer, dropoff, false).actions.includes(step))
     return { error: "Thao tác này chưa đến lượt." };
   switch (step) {
+    case H.TAKE:
+      return state.readyAt !== null && now < state.readyAt
+        ? { error: "Quán vẫn đang chuẩn bị món." }
+        : { state, finish: true };
     case H.INSPECT:
       return input.index === state.inspected
         ? { state: { ...state, inspected: state.inspected + 1 }, finish: false }

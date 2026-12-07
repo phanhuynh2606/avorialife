@@ -226,6 +226,7 @@ export const FIELD_LABELS: Record<string, string> = {
   arrivalRadiusM: "Bán kính xác nhận dừng (m)",
   arrivalMaxSpeed: "Tốc độ tối đa khi xác nhận dừng (m/s)",
   arrivalHoldSeconds: "Thời gian giữ tốc độ dừng (giây)",
+  fullHandoffMissions: "Nhiệm vụ nhập môn có đủ thao tác giao nhận",
   arrivalSampleMs: "Khoảng lấy mẫu vị trí (ms)",
   arrivalBufferSize: "Số mẫu hành trình giữ tối đa",
   prepSeconds: "Thời gian quán chuẩn bị món (giây)",

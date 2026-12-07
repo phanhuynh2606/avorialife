@@ -14,36 +14,50 @@ export function ShipperPracticeMarker({
   holdSeconds: number;
   maxSpeed: number;
 }) {
+  return <ShipperStopRing point={SHIPPER_PRACTICE_PARK} holdSeconds={holdSeconds} maxSpeed={maxSpeed} />;
+}
+
+export function ShipperStopRing({ point, holdSeconds, maxSpeed, onProgress }: {
+  point: { x: number; y: number; radius: number };
+  holdSeconds: number;
+  maxSpeed: number;
+  onProgress?: (distance: number, progress: number) => void;
+}) {
   const fill = useRef<RingGeometry>(null);
   const pos = usePlayerPos();
   const previous = useRef({ x: pos.x, y: pos.z });
   const held = useRef(0);
-  const park = SHIPPER_PRACTICE_PARK;
-  // Vòng phản hồi chuyển động tại máy người chơi; nút xác nhận đọc mẫu realtime.
+  const reportIn = useRef(0);
+  // Vòng hiển thị theo chuyển động tại máy người chơi; API xác nhận bằng mẫu realtime.
   useFrame((_, dt) => {
     const last = previous.current;
     const distance = Math.hypot(pos.x - last.x, pos.z - last.y);
     last.x = pos.x;
     last.y = pos.z;
-    const inside = Math.hypot(pos.x - park.x, pos.z - park.y) <= park.radius;
+    const toCenter = Math.hypot(pos.x - point.x, pos.z - point.y);
     held.current =
-      inside && distance <= maxSpeed * dt
-        ? held.current + Math.min(dt, 0.08)
+      toCenter <= point.radius && distance <= maxSpeed * dt
+        ? Math.min(holdSeconds, held.current + Math.min(dt, 0.08))
         : 0;
     const segments = Math.min(
       SEGMENTS,
       Math.floor((SEGMENTS * held.current) / holdSeconds),
     );
     fill.current?.setDrawRange(0, segments * 6);
+    reportIn.current -= dt;
+    if (onProgress && reportIn.current <= 0) {
+      reportIn.current = 0.2;
+      onProgress(toCenter, held.current / holdSeconds);
+    }
   });
   return (
     <group
-      position={[park.x, citySurfaceHeight(park.x, park.y) + 0.024, park.y]}
+      position={[point.x, citySurfaceHeight(point.x, point.y) + 0.024, point.y]}
     >
       <mesh rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[park.radius - 0.13, park.radius, SEGMENTS]} />
+        <ringGeometry args={[Math.max(0, point.radius - 0.13), point.radius, SEGMENTS]} />
         <meshBasicMaterial
-          color="#f0b857"
+          color={onProgress ? "#65e39a" : "#f0b857"}
           transparent
           opacity={0.65}
           depthWrite={false}
@@ -53,14 +67,14 @@ export function ShipperPracticeMarker({
         <ringGeometry
           ref={fill}
           drawRange={{ start: 0, count: 0 }}
-          args={[park.radius - 0.25, park.radius, SEGMENTS]}
+          args={[Math.max(0, point.radius - 0.25), point.radius, SEGMENTS]}
         />
         <meshBasicMaterial color="#65e39a" />
       </mesh>
-      <mesh position={[park.radius, 0.35, 0]}>
+      {!onProgress && <mesh position={[point.radius, 0.35, 0]}>
         <coneGeometry args={[0.18, 0.7, 12]} />
         <meshStandardMaterial color="#f68037" />
-      </mesh>
+      </mesh>}
     </group>
   );
 }

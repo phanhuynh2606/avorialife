@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Crab tự mở bảng giao nhận khi bạn dừng đủ lâu trong vòng xanh. Sau hai chuyến tập đầu, nhận và giao hàng chỉ cần một chạm mỗi điểm.",
       "Bảng Cài đặt vừa màn hình điện thoại và nút Xong luôn nằm trong tầm bấm.",
       "Điện thoại có giao diện sáng mới, Crab vừa khung hơn và Ví nhóm giao dịch theo ngày để bạn dễ theo dõi tiền vào, tiền ra.",
       "Bản đồ dẫn xe tới đúng vòm Trung tâm sát hạch trên phố Hai Bà Trưng. Trong bãi, vạch và cọc chỉ đường chạy A1, B, còn vòng xanh đánh dấu lối ra.",

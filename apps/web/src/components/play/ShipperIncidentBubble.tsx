@@ -4,6 +4,7 @@ import type { ShipperActive, ShipperIncidentAction } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { useEffect, useRef, useState } from "react";
 import styles from "./ShipperHandoffPanel.module.css";
+import { shipperClockNow } from "../../hooks/use-shipper";
 
 export function ShipperIncidentBubble({
   incident,
@@ -19,7 +20,7 @@ export function ShipperIncidentBubble({
   onAction: (action: ShipperIncidentAction) => void;
 }) {
   const panel = useRef<HTMLElement>(null);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(shipperClockNow);
   const remaining = Math.max(
     0,
     Math.ceil(((incident.readyAt ?? 0) - (now + clockOffset)) / 1000),
@@ -27,11 +28,11 @@ export function ShipperIncidentBubble({
   useEffect(() => {
     if (
       incident.readyAt == null ||
-      incident.readyAt <= Date.now() + clockOffset
+      incident.readyAt <= shipperClockNow() + clockOffset
     )
       return;
     const timer = setInterval(() => {
-      const current = Date.now();
+      const current = shipperClockNow();
       setNow(current);
       if (current + clockOffset >= (incident.readyAt ?? 0))
         clearInterval(timer);

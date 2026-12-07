@@ -242,7 +242,7 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
+  const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget, onToast: setToast, onChanged: refreshAll });
   const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
   const inDrivingGround = interior === DRIVING_GROUND.code;
   const pendingExamOutcome = useRef<string | null>(null);
@@ -754,6 +754,7 @@ export default function PlayPage() {
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
                 bridge={bridge}
+                arrivalKey={shipper.arrivalKey}
                 board={shipper.board}
                 bag={crab.bag}
                 offer={shipperOffer}

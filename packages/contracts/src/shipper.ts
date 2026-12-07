@@ -32,6 +32,7 @@ export const SHIPPER_HANDOFF = {
   PACK_FOOD: "pack_food",
   CALL: "call",
   GIVE: "give",
+  TAKE: "take",
   PIN: "pin",
   LOAN_HELMET: "loan_helmet",
   RETURN_HELMET: "return_helmet",
@@ -44,15 +45,11 @@ export const ShipperHandoffInputSchema = z.discriminatedUnion("step", [
   z.object({ step: z.literal(H.INSPECT), index: z.number().int().min(0).max(98) }).strict(),
   z.object({ step: z.literal(H.MATCH), index: z.number().int().min(0).max(2) }).strict(),
   z.object({ step: z.literal(H.PIN), pin: pinCode }).strict(),
-  z.object({ step: z.enum([H.REPLACE, H.STRAP, H.PACK_CUP, H.PACK_FOOD, H.CALL, H.GIVE,
+  z.object({ step: z.enum([H.REPLACE, H.STRAP, H.PACK_CUP, H.PACK_FOOD, H.CALL, H.GIVE, H.TAKE,
     H.LOAN_HELMET, H.RETURN_HELMET, H.LEAVE_HELMET]) }).strict(),
 ]);
 export type ShipperHandoffInput = z.infer<typeof ShipperHandoffInputSchema>;
-export const ShipperCommandSchema = z
-  .object({ orderId: z.string().uuid(), handoff: ShipperHandoffInputSchema.optional(), incident: ShipperIncidentActionSchema.optional() })
-  .strict();
 export type ShipperAction = z.infer<typeof ShipperActionSchema>;
-export type ShipperCommand = z.infer<typeof ShipperCommandSchema>;
 
 export const ShipperClassSchema = z.enum(["BIKE", "MOTO", "CAR"]);
 /** Thao tác hồ sơ nghề: đăng ký (Văn phòng Phường), nhận đồ nghề (tiệm xe), nâng hạng, tạm nghỉ/quay lại. */
@@ -126,6 +123,14 @@ export const SHIPPER_RUNNING = [
 const activeStatus = z.enum(SHIPPER_RUNNING);
 export type ShipperRunningStatus = z.infer<typeof activeStatus>;
 
+export const ShipperCommandSchema = z.object({
+  orderId: z.string().uuid(),
+  handoff: ShipperHandoffInputSchema.optional(),
+  incident: ShipperIncidentActionSchema.optional(),
+  arrival: z.object({ status: activeStatus, waypoint: z.string().max(80).nullable() }).strict().optional(),
+}).strict();
+export type ShipperCommand = z.infer<typeof ShipperCommandSchema>;
+
 export const ShipperOfferEventSchema = z.object({
   offer: ShipperOfferSchema,
   expiresAt: z.string().datetime(),
@@ -161,6 +166,10 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
   pickedUp: z.boolean(),
   status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
   handoffEnabled: z.boolean().optional(),
+  arrival: z.object({
+    x: z.number(), y: z.number(), poi: z.string(), radius: z.number().positive(),
+    holdSeconds: z.number().positive(), maxSpeed: z.number().nonnegative(), requiresVehicle: z.boolean(),
+  }).optional(),
   incident: z.object({
     title: z.string(),
     line: z.string(),
@@ -172,6 +181,7 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
   handoff: z.object({
     actions: z.array(handoffStep),
     door: z.boolean(),
+    doorRadius: z.number().positive().optional(),
     readyAt: z.number().optional(),
     prepSeconds: z.number().optional(),
     inspected: z.number().int().optional(),
