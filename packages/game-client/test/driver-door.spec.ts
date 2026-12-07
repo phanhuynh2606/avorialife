@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VEHICLES, type VehicleCode } from "@avoria/game-config";
-import { driverDoorAngle, driverSeatBlend, vehicleDriverDoor } from "../src/vehicles";
+import { driverDoorAngle, driverSeatBlend, vehicleDriverDoor, vehicleModelUrl } from "../src/vehicles";
 import { doorWristClearance } from "../src/rider-rig";
 
 describe("cửa lái ô tô theo clip", () => {
@@ -18,6 +19,25 @@ describe("cửa lái ô tô theo clip", () => {
       expect(vehicleDriverDoor(code) !== null, code).toBe(VEHICLES[code].kind === "car");
     }
   });
+
+  it.each((Object.keys(VEHICLES) as VehicleCode[]).filter((code) => VEHICLES[code].kind === "car"))(
+    "%s loads a versioned GLB with a driver-side hinge and four wheels",
+    (code) => {
+      const url = new URL(vehicleModelUrl(code), "http://localhost");
+      expect(url.searchParams.get("v")).toBeTruthy();
+      const glb = readFileSync(new URL(`../../../apps/web/public${url.pathname}`, import.meta.url));
+      expect(glb.toString("ascii", 0, 4)).toBe("glTF");
+      const { nodes } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as {
+        nodes: { name?: string; mesh?: number; translation?: [number, number, number] }[];
+      };
+      const doors = nodes.filter(({ name }) => name === "door_driver");
+      expect(doors).toHaveLength(1);
+      expect(doors[0]?.mesh).toBeTypeOf("number");
+      expect(doors[0]?.translation?.[0]).toBeGreaterThan(0);
+      const wheels = nodes.map(({ name }) => name).filter((name) => name?.startsWith("wheel_")).sort();
+      expect(wheels).toEqual(["wheel_f_l", "wheel_f_r", "wheel_r_l", "wheel_r_r"]);
+    },
+  );
 
   it("places the shared clip at the correct standing and seated endpoints", () => {
     expect(driverSeatBlend(true, 0)).toBe(0);

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Sửa lỗi cửa lái không mở khi lên xuống ô tô và chỉnh cửa Jeep, Coupe bạc để mở không cạ thân xe.",
       "Vào bãi sát hạch ngay sau khi đổi sang đúng hạng xe, chạy tiếp từ vòng xuất phát và nhận thông báo rõ nếu sai câu điểm liệt.",
       "Crab hướng dẫn chạy thử ngay trên HUD và tự xác nhận khi bạn lên xe, tới cọc và dừng đủ lâu. Ô thời tiết và hướng dẫn tân thủ có biểu tượng mới.",
       "Crab tự mở bảng giao nhận khi bạn dừng đủ lâu trong vòng xanh. Sau hai chuyến tập đầu, nhận và giao hàng chỉ cần một chạm mỗi điểm.",

@@ -9,6 +9,7 @@ test("cache admission, API bypass, and version cleanup", async () => {
   const saved = new Map();
   const deleted = [];
   let opened = 0;
+  let currentCache;
   let network = 0;
   let status = 200;
   let type = "basic";
@@ -16,10 +17,11 @@ test("cache admission, API bypass, and version cleanup", async () => {
     URL,
     self: { location: { origin }, addEventListener: (key, fn) => handlers.set(key, fn) },
     caches: {
-      keys: async () => ["avoria-static-v0", "avoria-static-v1", "user-prefs"],
+      keys: async () => ["avoria-static-legacy", currentCache, "user-prefs"],
       delete: async (key) => deleted.push(key),
-      open: async () => {
+      open: async (name) => {
         opened++;
+        currentCache = name;
         return {
           match: async (req) => saved.get(req.url),
           put: async (req, res) => saved.set(req.url, res),
@@ -69,5 +71,17 @@ test("cache admission, API bypass, and version cleanup", async () => {
   let cleanup;
   handlers.get("activate")({ waitUntil: (promise) => { cleanup = promise; } });
   await cleanup;
-  assert.deepEqual(deleted, ["avoria-static-v0"]);
+  assert.deepEqual(deleted, ["avoria-static-legacy"]);
+
+  const carModel = "/models/vehicles/sedan_ev.glb";
+  const fusedBody = { status: 200, model: "fused" };
+  saved.set(new URL(carModel, origin).href, fusedBody);
+  status = 200;
+  type = "basic";
+  const beforeModelLoad = network;
+  assert.equal(await request(carModel), fusedBody);
+  await request(`${carModel}?v=driver-door`);
+  assert.equal(network, beforeModelLoad + 1);
+  assert.equal((await request(`${carModel}?v=driver-door`)).status, 200);
+  assert.equal(network, beforeModelLoad + 1);
 });

@@ -110,6 +110,12 @@ export const vehicleWindshield = (code: VehicleCode) => MODELS[code]?.windshield
 /** Chỗ đứng cạnh cửa lái khi lên/xuống ô tô; null = xe chưa tách cửa, lên xe ngay. */
 export const vehicleDriverDoor = (code: VehicleCode) => MODELS[code]?.driverDoor ?? null;
 
+export function vehicleModelUrl(code: VehicleCode) {
+  const { url, driverDoor } = MODELS[code]!;
+  // The cache-first worker can still hold the fused body under the original URL.
+  return driverDoor ? `${url}?v=driver-door` : url;
+}
+
 const CAR_CLIP_DURATION = 1.8;
 
 /** Blend the placement offsets while the shared clip carries the rider across the sill. */
@@ -223,7 +229,7 @@ function GlbVehicle({
   rain: boolean;
 }) {
   const def = MODELS[kind]!;
-  const { scene } = useGLTF(def.url);
+  const { scene } = useGLTF(vehicleModelUrl(kind));
   const logo = useTexture("/brand/logo.webp");
   logo.colorSpace = THREE.SRGBColorSpace;
   const { root, wheels, frontSteeringPivots, steer, crank, pedals, door, finishes, shadow } = useMemo(() => {
