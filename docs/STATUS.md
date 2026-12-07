@@ -33,3 +33,17 @@
 - Trang phục khởi đầu: mọi kiểu trong `OUTFIT_CATALOG` đều miễn phí, mọi người chơi có thể dùng; màu hợp lệ lấy từ danh mục. Giá và cấp mở cho các món tương lai chờ PO.
 - Migration `20261114020000_character_outfit` chỉ thêm cột nullable và bảng mới, không backfill; chạy migration trước API. Nếu rollback API, giữ nguyên bảng và cột để bảo toàn dữ liệu; khôi phục tiến bằng migration tương thích.
 - NPC vườn: Chú Sáu bán hạt, phân và thức ăn theo config cửa hàng/chăn nuôi; Anh Tín thu mua loại CROP theo giá cửa hàng hiện có. Mồi câu chưa có giá cửa hàng: chờ PO.
+
+       Email       │ Tên nhân vật │ Cấp │     Xu      │    KC     │
+
+├───────────────────┼──────────────┼─────┼─────────────┼───────────┤
+
+│ [tester1@avoria.vn](mailto:tester1@avoria.vn) │ Tester Một   │ 50  │ 100.000.000 │ 1.000.000 │
+
+├───────────────────┼──────────────┼─────┼─────────────┼───────────┤
+
+│ [tester2@avoria.vn](mailto:tester2@avoria.vn) │ Tester Hai   │ 50  │ 100.000.000 │ 1.000.000 │
+
+└───────────────────┴──────────────┴─────┴─────────────┴───────────┘
+
+Mật khẩu chung cho cả hai: RLHfjfb4kRKq.

@@ -1,5 +1,6 @@
 {
   "enabledPlugins": {
-    "polyfork@polyfork": true
+    "polyfork@polyfork": true,
+    "blender-agent-skills@blender-agent-skills": true
   }
 }
