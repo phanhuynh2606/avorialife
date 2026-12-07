@@ -119,6 +119,25 @@ describe("Published config presentation", () => {
     );
   });
 
+  it("uses the supplied Shipper settings for onboarding and separate food fares", () => {
+    const config = structuredClone(DEFAULT_GAMEPLAY_CONFIG);
+    config.shipper.registrationFeeXu = 123;
+    config.shipper.bikeOrders.maxFeeXu = 25;
+    config.shipper.normal.xp = 36;
+    config.shipper.missionRewards.training = { xu: 40, xp: 21 };
+    config.shipper.rules.FOOD = {
+      ...config.shipper.rules.FOOD,
+      xuPerMeter: 1.25,
+      minSeconds: 101,
+    };
+
+    const markdown = renderGuideMarkdown({ config, configVersion: "shipper@2" });
+    expect(markdown).toContain("123 Xu (Văn phòng Phường)");
+    expect(markdown).toContain("Tối đa 25 Xu cước mỗi đơn");
+    expect(markdown).toContain("XP nền mỗi đơn: M1–M2 36, M3–M4 21");
+    expect(markdown).toContain("| Đơn Đồ ăn | Từ Xe đạp trở lên · 1.25 Xu/m · tối thiểu 101 giây |");
+  });
+
   it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {
     expect(Object.keys(GUIDE_DOMAIN_STATUS).sort()).toEqual(
       [...CONFIG_DOMAINS].sort(),

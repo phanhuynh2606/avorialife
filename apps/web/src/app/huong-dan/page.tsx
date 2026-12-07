@@ -36,7 +36,8 @@ const TOC = [
   { href: "#vuon-nha", label: "Vườn nhà & Vật nuôi" },
   { href: "#the-luc", label: "Thể lực & Sinh hoạt" },
   { href: "#ngoai-pho", label: "Bản đồ & Phương tiện" },
-  { href: "#mua-ban", label: "Mua bán & Giao hàng" },
+  { href: "#mua-ban", label: "Mua bán & Đơn hàng" },
+  { href: "#shipper", label: "Nghề Shipper Crab" },
   { href: "#giai-tri", label: "Làm thêm & Giải trí" },
   { href: "#doi-song", label: "Đời sống & cộng đồng" },
   { href: "#su-kien", label: "Sự kiện, Thư & Mã quà" },
@@ -325,7 +326,7 @@ export default function GuidePage() {
           </section>
 
           <section id="mua-ban" className={styles.guideSection}>
-            <h2>Mua bán, đơn hàng và giao hàng</h2>
+            <h2>Mua bán và đơn hàng</h2>
             <ul className={styles.bulletList}>
               <li>
                 <strong>Trạm Thu Mua.</strong> Bán nông sản lấy Xu. Kiểm tra yêu
@@ -336,12 +337,79 @@ export default function GuidePage() {
                 hoặc treo bán vật phẩm đủ điều kiện. Xem đơn giá và số lượng
                 trước khi xác nhận.
               </li>
+            </ul>
+          </section>
+
+          <section id="shipper" className={styles.guideSection}>
+            <h2>Nghề Shipper Crab</h2>
+            <h3>Đăng ký và chạy thử</h3>
+            <p>
+              Ra phố, mở Crab trên điện thoại trong game và bấm dẫn đường tới
+              Văn phòng Phường. Khi đủ cấp và có xe, đọc các cam kết rồi nộp
+              phí đăng ký để vào Hạng Đạp. Chưa có xe thì ghé Cửa hàng Xe đạp
+              Chú Bảy. Đăng ký xong, quay lại gặp Chú Bảy để nhận đồng phục, mũ
+              và thùng hàng.
+            </p>
+            <p>
+              Lên xe đạp, chạy theo vạch tới cọc tiêu, dừng hẳn trong ô đỗ cho
+              đến khi Crab xác nhận, rồi mở app và bật <strong>Đang nhận đơn</strong>.
+            </p>
+
+            <h3>Nhiệm vụ nhập môn</h3>
+            <ul className={styles.bulletList}>
               <li>
-                <strong>Giao hàng ngoài phố.</strong> Chọn chuyến phù hợp với xe
-                bạn sở hữu, đi theo điểm nhận và điểm giao để tích lũy uy tín
-                nghề.
+                <strong>M1 · Chuyến rau đầu tiên.</strong> Lấy và kiểm bao rau
+                ở Tiệm Hạt Giống Chú Sáu rồi giao cho Bà Tư.
+              </li>
+              <li>
+                <strong>M2 · Món của Dì Út.</strong> Chờ quán làm món, chọn
+                đúng túi và nhập mã của khách khi giao.
+              </li>
+              <li>
+                <strong>M3 · Chuỗi sao.</strong> Giao liên tiếp các đơn đạt
+                ngưỡng sao trong bảng. Đơn dưới ngưỡng làm chuỗi về lại từ đầu.
+              </li>
+              <li>
+                <strong>M4 · Ca đầu có lãi.</strong> Kết một ca có lãi và có
+                đơn tập sự đã giao để nhận thùng hàng cam và mở đơn thường.
+              </li>
+              <li>
+                <strong>M5 · Chở Ông Năm đi câu.</strong> Khi lên Hạng Máy, đón
+                Ông Năm ở Văn phòng Phường, đưa mũ cho khách và chở ông ra Khu
+                Câu Cá.
               </li>
             </ul>
+
+            <h3>Chạy ca, xử lý tình huống và kết ca</h3>
+            <p>
+              Ngồi trên xe phù hợp với hạng nghề ở ngoài phố rồi bật ca. Crab
+              gửi lời mời có thời hạn. Bạn có thể nhận, bỏ qua và chờ lời mời
+              tiếp, hoặc chọn trên bảng đơn. Hãy dừng đủ thời gian ở điểm lấy
+              và điểm giao. Với đơn giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ
+              tới cửa.
+            </p>
+            <p>
+              Khi Crab báo tình huống, đọc phần thay đổi trước khi chọn nhận
+              hoặc từ chối. Nếu khách vắng, chờ và gọi theo hướng dẫn. Bạn có thể
+              giữ suất ăn đã lấy, còn đơn hàng cần hoàn về điểm lấy để được
+              bồi hoàn. Tắt nhận đơn để xem lãi ròng, phí Crab, chi phí đi xe
+              và tải ảnh báo cáo trong mục kết ca.
+            </p>
+            <p>
+              Giao thành công tiêu Thể lực và làm giảm No bụng. Khi thiếu Thể
+              lực, bạn vẫn có thể giao xong đơn đang chở và chỉ tiêu phần Thể
+              lực còn lại. Hãy ăn để hồi sức trước khi nhận đơn mới.
+            </p>
+
+            <h3>Nâng hạng và tra số liệu</h3>
+            <p>
+              Hạng Đạp nhận đơn nông sản và đồ ăn. Cô Hòa gửi thư khi bạn sắp
+              đủ cấp lên Hạng Máy. Để dùng xe máy hoặc xe điện chạy đơn chở
+              khách, thi bằng A1 ở Trung Tâm Sát Hạch Lái Xe rồi nộp phí nâng
+              Hạng Máy ở Văn phòng Phường. Hạng Ô tô cần bằng B.
+              Xem cấp mở, phí, thưởng, số sao và thời gian chờ trong bảng{" "}
+              <a href="#nghe-shipper">Nghề Shipper giao hàng</a>.
+            </p>
           </section>
 
           <section id="giai-tri" className={styles.guideSection}>

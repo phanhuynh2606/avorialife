@@ -17,7 +17,14 @@ export function GuideTables() {
   const [config, setConfig] = useState(DEFAULT_GAMEPLAY_CONFIG);
   useEffect(() => {
     api<{ config: Partial<typeof DEFAULT_GAMEPLAY_CONFIG> }>("v1/config")
-      .then((live) => setConfig({ ...DEFAULT_GAMEPLAY_CONFIG, ...live.config }))
+      .then(({ config: published }) =>
+        setConfig({
+          ...DEFAULT_GAMEPLAY_CONFIG,
+          ...published,
+          // Web tĩnh có thể lên trước API, nên giữ giá trị mặc định của trường Shipper mới.
+          shipper: { ...DEFAULT_GAMEPLAY_CONFIG.shipper, ...published.shipper },
+        }),
+      )
       .catch(() => undefined);
   }, []);
   const milestones: [number, string][] = [
@@ -36,7 +43,7 @@ export function GuideTables() {
     [config.marriage.unlockLevel, "Kết hôn"],
   ];
   // Dùng cùng bảng trình bày với wiki để HTML lúc build có sẵn số liệu mặc định.
-  const tables = [
+  const tables: ReturnType<typeof guideTables> = [
     ...guideTables(config),
     {
       label: "Mốc cấp mở tính năng",
@@ -49,8 +56,8 @@ export function GuideTables() {
 
   return (
     <GuideTableAccordion>
-      {tables.map((table, index) => (
-        <details key={table.label} open={index === 0 || undefined}>
+      {tables.map(({ id, ...table }, index) => (
+        <details key={table.label} id={id} open={index === 0 || undefined}>
           <summary>
             <span>{table.label}</span>
           </summary>

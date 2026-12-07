@@ -17,6 +17,7 @@ import {
 import type { GameBridge } from "@avoria/game-client/bridge";
 import { POIS, SHIPPER_MISSION, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
 import type { FarmItem } from "../PlotPanel";
@@ -148,6 +149,7 @@ interface ShipperHudProps extends ShipperOfferCardProps {
 }
 
 export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card }: ShipperHudProps) {
+  const [minimap, setMinimap] = useState<HTMLDivElement | null>(null);
   const receiving = !!board?.shift && !board.shift.endedAt;
   const active = board?.active;
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
@@ -161,13 +163,18 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
   });
   const needsIncident = !!active?.incident?.actions.length;
   const going = active?.status === SHIPPER_STATUS.ACTIVE || active?.status === SHIPPER_STATUS.CARRYING;
+
+  useEffect(() => {
+    setMinimap(document.querySelector<HTMLDivElement>(".cm-hud"));
+  }, []);
+
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
   }
   if (!receiving && !active) return null;
 
-  return (
-    <aside className={styles.hud} aria-label="Trạng thái Shipper">
+  const hud = (
+    <aside className={styles.hud} aria-label="Trạng thái Shipper" data-shipper-hud>
       <button className={styles.status} type="button" onClick={onOpen}>
         <GiCardboardBox aria-hidden />
         <span>
@@ -201,4 +208,5 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
       {active?.incident && !needsIncident && <p className={styles.status}>{active.incident.line}</p>}
     </aside>
   );
+  return minimap ? createPortal(hud, minimap) : hud;
 }

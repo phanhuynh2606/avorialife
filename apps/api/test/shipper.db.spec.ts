@@ -175,7 +175,11 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       await expect(cmd(SHIPPER_ACTION.ACCEPT, order.id)).rejects.toThrow(SHIPPER_TIRED_MESSAGE);
       expect(await db.shipperOrder.count({ where: { playerId } })).toBe(0);
       await db.player.update({ where: { id: playerId }, data: { energy: 100, energyUpdatedAt: at } });
-      await cmd(SHIPPER_ACTION.ACCEPT, order.id);
+      const accepts = await Promise.all(
+        Array.from({ length: 6 }, () => cmd(SHIPPER_ACTION.ACCEPT, order.id)),
+      );
+      expect(accepts).toEqual(Array.from({ length: 6 }, () => ({ orderId: order.id })));
+      expect(await db.shipperOrder.count({ where: { playerId } })).toBe(1);
       // Giả lập ca đã kết thúc khi đơn còn đang chạy, không phụ thuộc presence Redis thật.
       const shift = await db.shipperShift.create({
         data: { playerId, cityVisit: "test-visit", startedAt: at, endedAt: pickupAt },
@@ -214,15 +218,12 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         data: { energy: availableAtDelivery, energyUpdatedAt: deliveryAt },
       });
 
-      const idempotency = randomUUID();
-      const competingKey = randomUUID();
-      const result = await Promise.allSettled([
-        cmd(SHIPPER_ACTION.DELIVER, order.id, idempotency, deliveryAt),
-        cmd(SHIPPER_ACTION.DELIVER, order.id, competingKey, deliveryAt),
-      ]);
+      const deliveryKeys = Array.from({ length: 6 }, () => randomUUID());
+      const result = await Promise.allSettled(
+        deliveryKeys.map((key) => cmd(SHIPPER_ACTION.DELIVER, order.id, key, deliveryAt)),
+      );
       expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-      const replayKey =
-        result[0]?.status === "fulfilled" ? idempotency : competingKey;
+      const replayKey = deliveryKeys[result.findIndex((r) => r.status === "fulfilled")]!;
       const saved = await db.shipperOrder.findUniqueOrThrow({
         where: { id: order.id },
       });

@@ -187,6 +187,18 @@
   }
 }
 
+@media (width <= 700px) and (orientation: portrait) {
+  /* Chừa vùng nút tính năng bên dưới bản đồ khi Crab hiện thẻ dài. */
+  .hd2-outdoors ~ .cm-hud:has(> [data-shipper-hud]) {
+    max-height: max(144px, calc(100dvh - var(--cm-top) - var(--safe-bottom) - 332px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .hd2-outdoors ~ .cm-hud:has(> [data-shipper-hud]) > .cm-route-card {
+    order: 1;
+  }
+}
+
 @media (width <= 700px) and (orientation: landscape) {
   :root {
     --hud-dock-space: 296px;

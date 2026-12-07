@@ -1,6 +1,8 @@
 import { calculatePlotUnlockCost } from "./care";
 import type { ConfigDomain, GameplayConfig } from "./config";
-import { SHIPPER_CONFIG } from "./shipper";
+import { SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION_STREAK, shipperUnlockLevel } from "./shipper";
+import { SHIPPER_INCIDENT, SHIPPER_NO_SHOW_CALLS } from "./shipper-incidents";
+import { SHIPPER_QUALIFYING_STARS, SHIPPER_TIER_STYLES, SHIPPER_WEEKLY_PLACES } from "./shipper-progression";
 import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
 
 /** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
@@ -35,6 +37,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
 };
 
 interface GuideTableData {
+  id?: string;
   label: string;
   columns: string[];
   rows: (string | number)[][];
@@ -371,6 +374,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ],
     },
     {
+      id: "nghe-shipper",
       label: "Nghề Shipper giao hàng",
       columns: ["Hạng mục", "Thông số"],
       rows: [
@@ -386,11 +390,11 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Cao điểm theo giờ Việt Nam", shipper.demandByHour.map(shipperWindow).join(" · ") || "Không có"],
         ["Cước đêm / mưa / trần cộng dồn", `${shipperWindow(shipper.nightBonus)} · Mưa +${percent.format(shipper.weatherBonus)} · Tối đa +${percent.format(shipper.maxBonusPct)}`],
         ["Phí dịch vụ Crab", `${percent.format(shipper.platformFeePct)} cước giao sau điều chỉnh`],
-        ["Thể lực mỗi đơn", `${shipper.energyPerOrder} điểm khi giao thành công, gồm cả đơn nhập môn. Tiêu Thể lực làm giảm No bụng theo quy tắc chung.`],
+        ["Thể lực mỗi đơn", `${shipper.energyPerOrder} điểm khi giao thành công, gồm cả đơn nhập môn. Thiếu Thể lực vẫn giao được đơn đang chở. Tiêu Thể lực làm giảm No bụng.`],
         ["Chờ lời mời sau chuyến", `Thường ${shipper.offerWaitSeconds} giây · Cao điểm ${shipper.peakOfferWaitSeconds} giây`],
         [
           "Phí nâng hạng hồ sơ",
-          `Từ cấp ${Math.max(shipper.unlockLevel, shipper.advancedUnlockLevel)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
+          `Từ cấp ${shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO)} · Hạng Máy (bằng A1) ${number.format(shipper.rankUpFeeXu.MOTO)} Xu · Hạng Ô tô (bằng B) ${number.format(shipper.rankUpFeeXu.CAR)} Xu`,
         ],
         ["Điều kiện mở đơn VIP", `${shipper.vipReputation} Uy tín và ${number.format(shipper.vipMinRating)} sao trung bình · ×${shipper.vip.multiplier} cước`],
         [
@@ -398,22 +402,26 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           `+${number.format(shipper.firstTrip.xu)} Xu · +${shipper.firstTrip.xp} XP · +${shipper.firstTrip.reputation} Uy tín`,
         ],
         ["M2 · Thưởng giao món Dì Út", `+${number.format(shipper.missionRewards.m2.xu)} Xu · +${shipper.missionRewards.m2.xp} XP`],
-        ["M1–M4 · Đơn nhập môn", `Tối đa ${number.format(Math.min(shipper.bikeOrders.maxFeeXu, shipper.missionRewards.training.xu))} Xu cước mỗi đơn · M3–M4 thêm ${shipper.missionRewards.training.xp} XP mỗi đơn`],
-        ["M3 · Thưởng đủ chuỗi sao", `+${number.format(shipper.missionRewards.m3.xu)} Xu · Danh hiệu Shipper Tập sự`],
-        ["M4 · Thưởng kết ca có lãi", "Thùng hàng cam Crab"],
-        ["M5 · Chở Ông Năm", `${number.format(shipper.missionRewards.m5.xu)} Xu cước · ${shipper.missionRewards.m5.xp} XP`],
+        ["M1–M4 · Đơn nhập môn", `Tối đa ${number.format(Math.min(shipper.bikeOrders.maxFeeXu, shipper.missionRewards.training.xu))} Xu cước mỗi đơn trước phí · XP nền mỗi đơn: M1–M2 ${shipper.normal.xp}, M3–M4 ${shipper.missionRewards.training.xp}`],
+        ["M3 · Chuỗi sao", `${SHIPPER_MISSION_STREAK.count} đơn liên tiếp đạt từ ${SHIPPER_MISSION_STREAK.stars} sao · Thưởng ${number.format(shipper.missionRewards.m3.xu)} Xu và danh hiệu Shipper Tập sự`],
+        ["M4 · Thưởng kết ca có lãi", "Thùng hàng cam Crab và mở đơn thường khi đã giao đơn tập sự trong ca"],
+        ["M5 · Chở Ông Năm", `${number.format(shipper.missionRewards.m5.xu)} Xu cước trước phí · ${shipper.missionRewards.m5.xp} XP nền`],
         [
           "Tiền boa theo đánh giá",
           shipper.tipByStars.map((pct, i) => `${i + 1} sao: ${percent.format(pct)} cước`).join(" · "),
         ],
         ["Giờ hẹn / Số đơn tính sao trung bình", `${percent.format(shipper.ratingRules.onTimePct)} thời hạn · ${shipper.ratingWindow} đơn đã chấm gần nhất`],
+        ["Khách quen NPC", `+${shipper.affinityPerDelivery} Độ thân mỗi đơn · Quen sau ${shipper.regularAfter} đơn cho cùng NPC · Quà ${shipper.regularGift.quantity} hạt giống khi đạt mốc và sau mỗi ${shipper.regularGift.every} đơn nữa`],
+        ["Bậc nghề Crab", SHIPPER_TIER_STYLES.map(({ label }, index) => `${label}: ${number.format(shipper.tiers[index]!)} đơn`).join(" · ")],
+        ["Vua Shipper", `Từ ${shipper.minTrips} đơn đạt ${SHIPPER_QUALIFYING_STARS} sao trở lên trong tuần Việt Nam · Top ${SHIPPER_WEEKLY_PLACES} gắn huy hiệu bảng tên 3D tuần sau`],
         [
-          "Đơn Nông sản / Đồ ăn",
-          `Từ Xe đạp trở lên · ${shipper.rules.AGRI.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.AGRI.minSeconds} giây`,
+          "Đơn Nông sản",
+          `Từ Xe đạp trở lên · ${shipper.rules[SHIPPER_KIND.AGRI].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.AGRI].minSeconds} giây`,
         ],
+        ["Đơn Đồ ăn", `Từ Xe đạp trở lên · ${shipper.rules[SHIPPER_KIND.FOOD].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.FOOD].minSeconds} giây`],
         [
           "Đơn Chở khách",
-          `Từ Xe máy / Ô tô trở lên · ${shipper.rules.PASSENGER.xuPerMeter} Xu/m · tối thiểu ${shipper.rules.PASSENGER.minSeconds} giây`,
+          `Từ Xe máy / Ô tô trở lên · ${shipper.rules[SHIPPER_KIND.PASSENGER].xuPerMeter} Xu/m · tối thiểu ${shipper.rules[SHIPPER_KIND.PASSENGER].minSeconds} giây`,
         ],
         ["Đơn giao hàng", "Quán đưa hàng vào túi khi xác nhận lấy. Hàng đang chở được khóa và sẽ rời túi khi giao, trả, hủy hoặc hết hạn. Tiền đơn tính theo cước."],
         ["Đơn từ vườn", `${percent.format(shipper.gardenOrderShare)} số đơn hàng. Cần có đủ món trong túi lúc nhận và lúc giao. Tiền đơn gồm giá trị hàng và cước.`],
@@ -426,7 +434,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Giao tận cửa", `Dừng tại chỗ đỗ, xuống xe và giao trong ${number.format(shipper.handoffRadiusM)} m tính từ cửa`],
         ["Chuẩn bị món và mã nhận hàng", `Quán chuẩn bị ${duration(shipper.prepSeconds)} · Sai mã ${shipper.pinWrongAttempts} lần trừ ${shipper.pinStarPenalty} sao một lần. Cước và tiền boa giữ nguyên.`],
         ["Tình huống trong đơn thường", `Xác suất ${percent.format(shipper.incidentChance)} mỗi đơn · Crab báo thay đổi trước khi bạn chọn`],
-        ["Khách vắng", `Chờ và gọi hai lần trong ít nhất ${duration(shipper.incidents.NO_SHOW.accept.noShowWaitSeconds)} · bồi hoàn ${percent.format(shipper.incidents.NO_SHOW.accept.compensationPct)} cước. Đơn ăn được giữ suất, đơn hàng cần hoàn về điểm lấy.`],
+        ["Khách vắng", `Chờ và gọi ${SHIPPER_NO_SHOW_CALLS} lần trong ít nhất ${duration(shipper.incidents[SHIPPER_INCIDENT.NO_SHOW].accept.noShowWaitSeconds)} · bồi hoàn ${percent.format(shipper.incidents[SHIPPER_INCIDENT.NO_SHOW].accept.compensationPct)} cước. Đơn ăn được giữ suất, đơn hàng cần hoàn về điểm lấy.`],
         ["Kiện cồng kềnh / khách say xe", `Kiện hàng giới hạn ${number.format(shipper.incidents.BULKY.accept.speedMps)} m/s · nghỉ cho khách ${duration(shipper.incidents.CARSICK.accept.restSeconds)}`],
       ],
     },

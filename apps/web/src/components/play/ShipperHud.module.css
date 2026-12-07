@@ -15,6 +15,12 @@
   overflow-wrap: anywhere;
 }
 
+.hud > :global(.gpn-ocard) {
+  color: #fff6e0;
+  background: rgba(15, 23, 42, 0.82);
+  border-color: #657287;
+}
+
 .status {
   display: flex;
   width: fit-content;
@@ -28,4 +34,25 @@
   background: rgba(15, 23, 42, 0.82);
   text-align: start;
   cursor: pointer;
+}
+
+@media (width <= 700px) and (orientation: portrait) {
+  :global(.cm-hud) > .hud {
+    position: static;
+    width: 100%;
+  }
+
+  .status {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Lời mời có thời hạn nên đưa nút nhận và bỏ qua lên trước chi tiết tuyến. */
+  .hud > :global(.gpn-ocard) > :global(.gpn-factions) {
+    grid-row: 2;
+  }
+
+  .hud > :global(.gpn-ocard) > :global(.gpn-factions) > button {
+    min-height: 44px;
+  }
 }
