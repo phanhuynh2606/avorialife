@@ -16,7 +16,7 @@ import {
   type ShipperHandoffInput,
 } from "@avoria/contracts";
 import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
-import { POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
+import { POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAction } from "../../hooks/use-panel-action";
@@ -159,12 +159,22 @@ const M1_COACH = {
   [SHIPPER_HANDOFF.GIVE]: "Đưa hàng cho khách để hoàn tất chuyến đầu.",
 };
 
+const PRACTICE_INSTRUCTION: Record<number, string | undefined> = {
+  [SHIPPER_PRACTICE_STEP.MOUNT]: "Lên xe trước tiệm Chú Bảy",
+  [SHIPPER_PRACTICE_STEP.DRIVE]: "Lái theo vạch xanh tới cọc tiêu",
+  [SHIPPER_PRACTICE_STEP.PARK]: "Dừng hẳn trong vòng xanh {seconds} giây",
+  [SHIPPER_PRACTICE_STEP.APP]: "Mở Crab và bật Đang nhận đơn",
+  [SHIPPER_PRACTICE_STEP.COMPLETE]: undefined,
+};
+
 export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToast, ...card }: ShipperHudProps) {
   const [minimap, setMinimap] = useState<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState<Extract<GameEvent, { type: "shipperArrivalProgress" }> | null>(null);
   const [position, setPosition] = useState<Extract<GameEvent, { type: "cityMove" }> | null>(null);
   const receiving = !!board?.shift && !board.shift.endedAt;
   const active = board?.active;
+  const practice = !active && !receiving && board?.gearIssued ? board.practice : undefined;
+  const practiceInstruction = practice && PRACTICE_INSTRUCTION[practice.step]?.replace("{seconds}", String(practice.holdSeconds));
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
     const receipt = ShipperDeliverySchema.safeParse(result);
     if (receipt.success) onToast(`Đã giao đơn · +${receipt.data.rewardXu.toLocaleString("vi-VN")} Xu · ${receipt.data.stars ?? 0} sao`);
@@ -209,13 +219,13 @@ export function ShipperHud({ board, onOpen, bridge, arrivalKey, onChanged, onToa
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
   }
-  if (!receiving && !active) return null;
+  if (!receiving && !active && !practiceInstruction) return null;
 
   const hud = (
     <aside className={styles.hud} aria-label="Trạng thái Shipper" data-shipper-hud>
       <button className={styles.status} type="button" onClick={onOpen}>
         <GiCardboardBox aria-hidden />
-        <span>{instruction}</span>
+        <span>{practiceInstruction ?? instruction}</span>
       </button>
       {receiving && !active && (
         <ShipperOfferCard {...card} tired={board?.tired} key={card.offer?.offer.id} />

@@ -11,11 +11,11 @@ export function SideQuestButton({ poiCode, side, onOpen }: { poiCode: string; si
   if (!q) return null;
   const who = NPC_NAME[q.npc] ?? q.npc;
   if (q.status === "LOCKED")
-    return <p className="side-quest locked">🔒 {who} còn chuyện muốn kể khi hai bên thân hơn (Độ thân {q.affinity}/{q.minAffinity}).</p>;
+    return <p className="side-quest locked">{who} còn chuyện muốn kể khi hai bên thân hơn (Độ thân {q.affinity}/{q.minAffinity}).</p>;
   const label = q.status === "AVAILABLE" ? `${who} có việc nhờ` : q.status === "CLAIMABLE" ? "Xong rồi! Báo cho " + who : "Đang làm";
   return (
     <button type="button" className="btn btn-primary side-quest" onClick={() => onOpen(q.code)}>
-      📜 {q.name} — {label}
+      {q.name} — {label}
     </button>
   );
 }

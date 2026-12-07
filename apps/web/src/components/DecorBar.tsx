@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DECOR_CONFIG } from "@avoria/game-config";
 import type { DecorView, GameBridge } from "@avoria/game-client";
 import { api, ApiError } from "../lib/api";
+import { GiPlantSeed } from "./icons";
 import type { FarmItem } from "./PlotPanel";
 
 type Edit = { itemCode: string; rot: number; id?: string } | null;
@@ -70,7 +71,7 @@ export function DecorBar({ bridge, items, onChanged, onToast }: {
   return (
     <div className="bb" style={{ left: "calc(var(--safe-left) + 72px)" }}>
       <button type="button" className={`bb-main${open ? " on" : ""}`} onClick={() => (open ? close() : setOpen(true))}>
-        <span className="bb-ic">🪴</span>
+        <span className="bb-ic"><GiPlantSeed /></span>
         <small>{open ? "Xong" : "Trang trí"}</small>
       </button>
       {open && (

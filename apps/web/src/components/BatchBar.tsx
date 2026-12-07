@@ -87,7 +87,7 @@ export function BatchBar({
   }
 
   const lock = locked ? (
-    <span className="bb-lock">🔒 Cấp {CARE_CONFIG.batchUnlockLevel}</span>
+    <span className="bb-lock">Cấp {CARE_CONFIG.batchUnlockLevel}</span>
   ) : null;
   return (
     // gom vào 1 nút tròn "Làm nhanh" góc phải dưới; bấm mới bung các nút, chấm đỏ báo có ô chín

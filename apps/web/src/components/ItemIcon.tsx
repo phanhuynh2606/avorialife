@@ -6,6 +6,8 @@ import { SEASONAL_CROPS } from "@avoria/game-config";
 
 // Ảnh đại diện cho từng loại cây / quả theo khóa (dùng chung cho gói hạt và nông sản thu hoạch)
 const CROP_IMG: Record<string, string> = {
+  aloe: "/icons/care/stage_sprout.webp",
+  immortal: "/icons/guild/myth_immortal_peach.webp",
   wheat: "/icons/crops/item_lua_mi.webp",
   carrot: "/icons/crops/carrot_item.webp",
   corn: "/icons/crops/corn_item.webp",
@@ -53,12 +55,7 @@ const TYPE_IMG: Record<string, string> = {
   MATERIAL: "/icons/items/mat_plank.webp",
 };
 
-// Fallback emoji cho cây chưa có file ảnh riêng (vd. aloe, starfruit)
-const CROP_EMOJI: Record<string, string> = {
-  aloe: "🪴",
-  starfruit: "⭐",
-  immortal: "🍑",
-};
+const DEFAULT_CROP_ICON = "/icons/care/stage_sprout.webp";
 
 // Màu viền gói hạt theo loại để nhìn lướt cũng phân biệt
 const TINT: Record<string, string> = {
@@ -68,7 +65,6 @@ const TINT: Record<string, string> = {
 };
 
 const cropOf = (code: string) => code.replace(/^(seed|crop|tree)_/, "");
-export const cropEmoji = (code: string) => CROP_EMOJI[cropOf(code)] ?? "🌱";
 
 /**
  * Icon vật phẩm dùng chung (túi đồ, bảng ô đất, NPC):
@@ -84,25 +80,17 @@ export function ItemIcon({ code, type, size = 40 }: { code: string; type?: strin
     return (
       <span className="ii-seed" style={style} aria-hidden>
         <span className="ii-art">
-          {cropSrc ? <img src={cropSrc} alt="" draggable={false} /> : cropEmoji(code)}
+          <img src={cropSrc ?? DEFAULT_CROP_ICON} alt="" draggable={false} />
         </span>
         <span className="ii-tag">Hạt</span>
       </span>
     );
   }
 
-  const directSrc = ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""];
-  if (directSrc) {
-    return (
-      <span className="ii-img" style={style} aria-hidden>
-        <img src={directSrc} alt="" width={size} height={size} draggable={false} />
-      </span>
-    );
-  }
-
+  const directSrc = ITEM_IMG[code] ?? cropSrc ?? TYPE_IMG[type ?? ""] ?? DEFAULT_CROP_ICON;
   return (
-    <span className="ii-crop plain" style={style} aria-hidden>
-      {cropEmoji(code)}
+    <span className="ii-img" style={style} aria-hidden>
+      <img src={directSrc} alt="" width={size} height={size} draggable={false} />
     </span>
   );
 }

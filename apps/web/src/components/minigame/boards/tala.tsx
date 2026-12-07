@@ -75,18 +75,18 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
       sfx.card();
     } else if ("laid" in l) {
       sfx.card();
-      if (l.laid > 0) fx.banner(`📥 ${name(l.by)} hạ ${l.laid} phỏm`, "gold");
+      if (l.laid > 0) fx.banner(`${name(l.by)} hạ ${l.laid} phỏm`, "gold");
     } else if ("sent" in l) {
       l.sent.forEach((x, idx) => fly(root.current, backCard(back), spotOf(n, mySeat, l.by), spotOf(n, mySeat, x.to), idx * 90, 380));
       sfx.eat();
-      fx.banner(`📤 ${name(l.by)} gửi ${l.sent.map((x) => txt(x.c)).join(", ")}`, "gold");
+      fx.banner(`${name(l.by)} gửi ${l.sent.map((x) => txt(x.c)).join(", ")}`, "gold");
     } else {
       fly(root.current, cloneOf(ateRef.current?.firstElementChild ?? null), CENTER, spotOf(n, mySeat, l.eatenBy), 0, 420);
       sfx.eat();
       // Luật phụ: báo luôn tiền ăn cây / ăn chốt vừa trả
       const fine = (v.fines[l.eatenBy] ?? 0) - (prevFines?.[l.eatenBy] ?? 0);
       const chot = v.opts.chotPay > 0 && fine === v.opts.chotPay && v.turns[l.by]! >= v.opts.turns;
-      fx.banner(`🍽️ ${name(l.eatenBy)} ${chot ? "ĂN CHỐT" : "ăn"} ${txt(l.ate)}${fine > 0 ? ` · ${name(l.by)} trả ${fine}` : ""}`, chot ? "red" : "gold");
+      fx.banner(`${name(l.eatenBy)} ${chot ? "ĂN CHỐT" : "ăn"} ${txt(l.ate)}${fine > 0 ? ` · ${name(l.by)} trả ${fine}` : ""}`, chot ? "red" : "gold");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(v.last)]);
@@ -106,7 +106,7 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
   useEffect(() => {
     if (v.phase !== "ended" || prevPhase === "ended" || v.uBy === null) return;
     const den = v.denBy !== null ? ` · ${name(v.denBy)} đền làng` : "";
-    fx.banner(`🎉 ${name(v.uBy)} ${v.khan ? "Ù khan" : "Ù"}!${den}`, "gold");
+    fx.banner(`${name(v.uBy)} ${v.khan ? "Ù khan" : "Ù"}!${den}`, "gold");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase]);
 
@@ -140,8 +140,8 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
   const seatInfo = (s: number) => {
     const d = v.done[s];
     if (v.forfeited.includes(s)) return "bỏ cuộc";
-    if (d) return d.mom ? "😵 móm" : `${d.pts} điểm`;
-    return `🂠 ${v.counts[s]} · lượt ${Math.min(v.opts.turns, v.turns[s]! + 1)}/${v.opts.turns}`;
+    if (d) return d.mom ? "móm" : `${d.pts} điểm`;
+    return `${v.counts[s]} lá · lượt ${Math.min(v.opts.turns, v.turns[s]! + 1)}/${v.opts.turns}`;
   };
   const mini = (cs: number[], hot?: number | null) => cs.map((c, i) => <Card key={`${c}-${i}`} c={c} four={four} cls={`mini${c === hot && i === cs.length - 1 ? " hot" : ""}`} />);
 
@@ -197,7 +197,7 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
         center={
           v.phase === "ended" ? (
             <div className="ctb-result">
-              <b>🏁 Hết ván</b>
+              <b>Hết ván</b>
               <ol>
                 {(v.order ?? []).map((s) => {
                   const d = v.done[s];
@@ -251,25 +251,25 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
                   {note ??
                     (myTurn && v.stage === "lay"
                       ? arr.melds.length > 0
-                        ? `📥 Lượt cuối: bấm Hạ ${arr.melds.length} phỏm xuống bàn`
-                        : "😵 Lượt cuối: chưa có phỏm (móm) – bấm xác nhận để đánh lá cuối"
+                        ? `Lượt cuối: bấm Hạ ${arr.melds.length} phỏm xuống bàn`
+                        : "Lượt cuối: chưa có phỏm (móm) – bấm xác nhận để đánh lá cuối"
                       : myTurn && v.stage === "send"
-                        ? "🟦 Nhấc các lá sáng viền xanh để Gửi vào phỏm trên bàn"
+                        ? "Nhấc các lá sáng viền xanh để Gửi vào phỏm trên bàn"
                         : hints
-                          ? `🟩 trong phỏm · 🟧 lá đã ăn · Điểm lá lẻ: ${arr.left}${myLaid || arr.melds.length ? "" : " · chưa có phỏm (móm)"}`
-                          : "🟧 lá đã ăn phải giữ")}
+                          ? `Viền xanh lá: trong phỏm · Viền cam: lá đã ăn · Điểm lá lẻ: ${arr.left}${myLaid || arr.melds.length ? "" : " · chưa có phỏm (móm)"}`
+                          : "Lá đã ăn (viền cam) phải giữ")}
                 </span>
                 {myTurn && v.stage === "draw" && (
                   <>
-                    {eatOk && <button type="button" className="gpn-btn" onClick={() => act({ type: "eat" })}>🍽️ Ăn lá này</button>}
-                    <button type="button" className="gpn-btn alt" disabled={v.deckN === 0} onClick={() => act({ type: "draw" })}>🂠 Bốc nọc</button>
+                    {eatOk && <button type="button" className="gpn-btn" onClick={() => act({ type: "eat" })}>Ăn lá này</button>}
+                    <button type="button" className="gpn-btn alt" disabled={v.deckN === 0} onClick={() => act({ type: "draw" })}>Bốc nọc</button>
                   </>
                 )}
                 {myTurn && v.stage === "lay" && (
                   <>
-                    {uOk && <button type="button" className="gpn-btn ctb-u" onClick={() => act({ type: "u" })}>🎉 Ù!</button>}
+                    {uOk && <button type="button" className="gpn-btn ctb-u" onClick={() => act({ type: "u" })}>Ù!</button>}
                     <button type="button" className="gpn-btn" onClick={() => act({ type: "lay" })}>
-                      {arr.melds.length > 0 ? `📥 Hạ phỏm (${arr.melds.length})` : "😵 Báo móm"}
+                      {arr.melds.length > 0 ? `Hạ phỏm (${arr.melds.length})` : "Báo móm"}
                     </button>
                   </>
                 )}
@@ -280,18 +280,18 @@ export default function TaLaBoard({ view: v, tableId, mySeat, seats, canAct, act
                       className="gpn-btn"
                       onClick={() => act({ type: "send", cards: sendPick.length > 0 ? sendPick : sendable })}
                     >
-                      📤 {sendPick.length > 0 ? `Gửi ${sendPick.length} lá` : `Gửi tất cả (${sendable.length})`}
+                      {sendPick.length > 0 ? `Gửi ${sendPick.length} lá` : `Gửi tất cả (${sendable.length})`}
                     </button>
                     <button type="button" className="gpn-btn alt" onClick={() => act({ type: "skipSend" })}>
-                      ⏭️ Đánh rác
+                      Đánh rác
                     </button>
                   </>
                 )}
                 {myTurn && v.stage === "discard" && (
                   <>
-                    {uOk && <button type="button" className="gpn-btn ctb-u" onClick={() => act({ type: "u" })}>🎉 Ù!</button>}
+                    {uOk && <button type="button" className="gpn-btn ctb-u" onClick={() => act({ type: "u" })}>Ù!</button>}
                     <button type="button" className="gpn-btn" disabled={sel === null} onClick={() => sel !== null && discard(sel)}>
-                      🃏 Đánh {sel !== null ? txt(sel) : ""}
+                      Đánh {sel !== null ? txt(sel) : ""}
                     </button>
                   </>
                 )}

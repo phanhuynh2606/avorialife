@@ -55,7 +55,7 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
     sfx.card();
     if (!prevTable || prevTable.seat === v.table.seat) return;
     if ((hasHeo(prevTable.combo.cards) || isHang(prevTable.combo.cards)) && isHang(v.table.combo.cards)) {
-      fx.banner("CHẶT! 🔪", "red");
+      fx.banner("CHẶT!", "red");
       fx.shake();
       setChop((k) => k + 1);
     }
@@ -99,7 +99,7 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
         )}
         center={
           <>
-            {v.toiTrang && <p className="ctb-note">🎉 {name(v.toiTrang.seat)} tới trắng: {v.toiTrang.kind}!</p>}
+            {v.toiTrang && <p className="ctb-note">{name(v.toiTrang.seat)} tới trắng: {v.toiTrang.kind}!</p>}
             {v.table ? (
               <div className={`mg-pile${isHang(v.table.combo.cards) ? " hang" : ""}`}>
                 {under.current && (
@@ -137,9 +137,9 @@ export default function TienLenBoard({ view: v, tableId, mySeat, seats, canAct, 
                 <span className="ctb-hint">
                   {v.mustInclude >= 0 && v.hand.includes(v.mustInclude)
                     ? `Nước đầu phải có lá ${cardLabel(v.mustInclude)}`
-                    : canAct ? (v.table ? "👆 Chặn bài trên bàn hoặc Bỏ lượt" : "👆 Đánh tự do") : ""}
+                    : canAct ? (v.table ? "Chặn bài trên bàn hoặc Bỏ lượt" : "Đánh tự do") : ""}
                 </span>
-                <button type="button" className="gpn-btn alt" disabled={!canAct || !v.table} onClick={() => act({ type: "pass" })}>✋ Bỏ lượt</button>
+                <button type="button" className="gpn-btn alt" disabled={!canAct || !v.table} onClick={() => act({ type: "pass" })}>Bỏ lượt</button>
                 <button type="button" className="gpn-btn sm alt" aria-pressed={fourColor} title="Bật 4 màu: ♠ đen, ♣ xanh lá, ♦ xanh dương, ♥ đỏ" onClick={() => setFourColor(!fourColor)}>
                   {fourColor ? "4 màu" : "2 màu"}
                 </button>

@@ -31,7 +31,7 @@ const COLOR = [
 ];
 const HOME_RULE: Record<string, string> = { vn: "dừng đúng cửa", thru: "đếm thẳng vào", count: "đếm cả trong chuồng" };
 
-// Bàn 3D tải sau (three.js nặng), chỉ khi người chơi bật 🐎 3D
+// Bàn 3D tải sau (three.js nặng), chỉ khi người chơi bật 3D
 const CaNgua3D = dynamic(() => import("./cangua3d"), {
   ssr: false,
   loading: () => <div className="cn3d-canvas cn3d-loading">Đang dựng bàn 3D…</div>,
@@ -40,9 +40,9 @@ type Mode = "2d" | "3d";
 type Quality = "low" | "med" | "high";
 type CamMode = "tilt" | "top" | "follow";
 const CAMS: { v: CamMode; label: string; title: string }[] = [
-  { v: "tilt", label: "📐", title: "Nghiêng" },
-  { v: "top", label: "⬇️", title: "Từ trên" },
-  { v: "follow", label: "🎯", title: "Theo dõi" },
+  { v: "tilt", label: "Nghiêng", title: "Nghiêng" },
+  { v: "top", label: "Trên cao", title: "Từ trên" },
+  { v: "follow", label: "Theo dõi", title: "Theo dõi" },
 ];
 export const store = {
   get<T extends string>(k: string, d: T): T {
@@ -188,13 +188,13 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
     view.horses.forEach((hs, seat) =>
       hs.forEach((p, h) => {
         if (p < 0 && (prev.horses[seat]?.[h] ?? -1) >= 0) {
-          fx.banner(seat === mySeat ? "Bị đá về chuồng! 😵" : "Đá bay về chuồng! 🦶", seat === mySeat ? "red" : "gold");
+          fx.banner(seat === mySeat ? "Bị đá về chuồng!" : "Đá bay về chuồng!", seat === mySeat ? "red" : "gold");
           fx.shake();
         }
-        if (p > 55 && (prev.horses[seat]?.[h] ?? -1) <= 55 && seat === mySeat) fx.banner("Lên chuồng! 🏁");
+        if (p > 55 && (prev.horses[seat]?.[h] ?? -1) <= 55 && seat === mySeat) fx.banner("Lên chuồng!");
       }),
     );
-    if (view.result && !prev.result) fx.banner(`${name(view.result.winners[0]!)} về đích! 🏆`);
+    if (view.result && !prev.result) fx.banner(`${name(view.result.winners[0]!)} về đích!`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
   const status = view.result
@@ -218,7 +218,7 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
               <b>
                 {name(seat)}
                 {seat === mySeat && " (bạn)"}
-                {view.finished.includes(seat) && " 🏁"}
+                {view.finished.includes(seat) && " · Về đích"}
               </b>
               {/* 4 chấm tiến độ: rỗng = chuồng, nửa = đang chạy, đầy = lên đích */}
               <span className="cn-dots" aria-label={`${hs.filter((p) => p < 0).length} trong chuồng, ${hs.filter((p) => p > 55).length} lên đích`}>
@@ -244,7 +244,7 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
               store.set("avoria.cn.mode", m);
             }}
           >
-            {mode === "3d" ? "🗺️ 2D" : "🐎 3D"}
+            {mode === "3d" ? "2D" : "3D"}
           </button>
           {mode === "3d" &&
             CAMS.map((c) => (
@@ -270,13 +270,13 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
             </select>
           )}
           <button type="button" className="cn-tool" aria-label={muted ? "Bật âm" : "Tắt âm"} onClick={() => setSfxMuted(!muted)}>
-            {muted ? "🔇" : "🔊"}
+            {muted ? "Bật tiếng" : "Tắt tiếng"}
           </button>
         </span>
       </div>
       <p className="cn-rules">
         {view.rules.dice} xúc xắc · vào chuồng {HOME_RULE[view.rules.homeRule]}
-        {view.rules.fun && " · 🛡️ ô an toàn (đứng chung, không bị đá) · 🌀 cổng vụt +14"}
+        {view.rules.fun && " · ô an toàn (đứng chung, không bị đá) · cổng vụt +14"}
       </p>
       <div className="cn-stage">
       {mode === "3d" ? (
@@ -323,7 +323,7 @@ export default function CaNguaBoard({ view, mySeat, seats, canAct, act }: BoardP
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                 >
-                  Ngựa {m.horse + 1}: {from < 0 ? "xuất quân" : m.portal ? `${place(from)} → 🌀 vụt cổng tới ${place(m.to)}` : `${place(from)} → ${place(m.to)}`}
+                  Ngựa {m.horse + 1}: {from < 0 ? "xuất quân" : m.portal ? `${place(from)} → vụt cổng tới ${place(m.to)}` : `${place(from)} → ${place(m.to)}`}
                   {m.kick && ` · đá ${name(m.kick.seat)}`}
                 </button>
               );

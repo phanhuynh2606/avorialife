@@ -69,6 +69,7 @@ export const GiHearts = Glyph(
   "M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z",
   true,
 );
+export const GiWalk = Glyph("M13 3h.01M12 7l-3 5-4 2m4-2 4 3 2 6m-4-7-2 4-4 3m7-14 3 5 4 1");
 export const GiHouse = Glyph("M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10");
 export const GiCar = Glyph("M5 11l2-5h10l2 5M3 11h18v5h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3z");
 // Tạm dùng SVG nét đơn thay emoji còi; có thể đổi sang InlineImg("/icons/vehicle/horn.webp") khi có ảnh ChatGPT Image.
@@ -104,6 +105,7 @@ export const GiLaurelCrown = InlineImg("/icons/hud/ui_map_pin_medal.webp");
 export const GiStarMedal = InlineImg("/icons/currency/ui_reward_exp.webp");
 export const GiTruck = InlineImg("/icons/hud/building_order_board.webp");
 export const GiTiedScroll = InlineImg("/icons/hud/ui_quests.webp");
+export const GiGame = InlineImg("/minigames/icons/all.webp");
 
 /** Icon trạng thái (GPT Image, `/icons/status/`): thông báo thành công/lỗi và đếm giờ. */
 export const StatusIcon = {
@@ -111,6 +113,13 @@ export const StatusIcon = {
   warning: InlineImg("/icons/status/warning.webp"),
   hourglass: InlineImg("/icons/status/hourglass.webp"),
   stopwatch: InlineImg("/icons/status/stopwatch.webp"),
+} as const;
+
+export const WeatherIcon = {
+  SUNNY: GiSun,
+  CLOUDY: InlineImg("/icons/hud/weather_cloudy.webp"),
+  RAINY: InlineImg("/icons/hud/weather_rainy.webp"),
+  HEATWAVE: InlineImg("/icons/hud/weather_heatwave.webp"),
 } as const;
 
 /** Icon cửa hàng xe/showroom (GPT Image, `/icons/vehicle/`). */

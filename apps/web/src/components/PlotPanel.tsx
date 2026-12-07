@@ -9,7 +9,7 @@ import { useEscape } from "../hooks/use-escape";
 import { ItemIcon } from "./ItemIcon";
 import type { VisitFarmData } from "./FriendsPanel";
 
-import { StatusIcon } from "./icons";
+import { GiPlantSeed, StatusIcon } from "./icons";
 export interface FarmItem { code: string; name: string; type: string; quantity: number }
 export interface TreeView extends FarmTreeView { name: string; ripe: boolean }
 
@@ -308,7 +308,7 @@ export function TreePanel({ tree, offset, visit, level = 0, onClose, onChanged, 
       <div className="gp-ribbon">{tree.name}</div>
       <button type="button" className="gp-x" onClick={onClose} aria-label="Đóng">✕</button>
       <div className="gp-head">
-        <span className="gp-crop">{product ? <ItemIcon code={product} size={42} /> : "🌳"}</span>
+        <span className="gp-crop">{product ? <ItemIcon code={product} size={42} /> : <GiPlantSeed />}</span>
         <div>
           <div className="gp-name">{tree.name}</div>
           <div className={`gp-status s-${ripe ? "READY" : "GROWING"}`}>{!tree.owned ? "Chưa trồng" : ripe ? "Chín rồi!" : "Đang ra quả"}</div>

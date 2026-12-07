@@ -150,7 +150,7 @@ export default function CothuBoard({ view, mySeat, seats, canAct, act }: CothuBo
             {s === mySeat && " (bạn)"}
           </b>
           <small>
-            {s === 0 ? "🔵 Xanh" : "🔴 Đỏ"} · {view.turn === s ? "đang đi" : "chờ"}
+            {s === 0 ? "Xanh" : "Đỏ"} · {view.turn === s ? "đang đi" : "chờ"}
           </small>
         </div>
         <div className="ct-zoo" aria-label="Thú còn trên bàn">
@@ -244,9 +244,9 @@ export default function CothuBoard({ view, mySeat, seats, canAct, act }: CothuBo
             setMode(next);
           }}
         >
-          {mode === "3d" ? "🗺️" : "🧊"}
+          {mode === "3d" ? "2D" : "3D"}
         </button>
-        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>🔄</button>
+        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>Xoay</button>
       </div>
     </div>
   );

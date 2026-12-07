@@ -8,6 +8,7 @@ import {
   type OpsStatus,
 } from "@avoria/contracts";
 import { api, ApiError } from "../../lib/api";
+import { BellIcon } from "../svgIcons";
 import { GamePanel } from "../ui";
 
 interface NotificationFeedPanelProps {
@@ -60,7 +61,7 @@ export function NotificationFeedPanel({
 
   const latest = feed?.items[0];
   return (
-    <GamePanel title="Thông báo" icon="🔔" onClose={onClose} size="sm">
+    <GamePanel title="Thông báo" icon={<BellIcon />} onClose={onClose} size="sm">
       <div className="gpn-qlist">
         {(feed === undefined || announcements === undefined) && (
           <div className="gpn-empty">Đang tải thông báo…</div>

@@ -18,7 +18,7 @@ import type { GameBridge } from "@avoria/game-client/bridge";
 import { api, idempotentApi, ApiError } from "../lib/api";
 import { playSound } from "@avoria/game-client/audio";
 import { useChargeLeft } from "../hooks/use-charge-left";
-import { VehIcon } from "./icons";
+import { GiWalk, VehIcon } from "./icons";
 
 export interface VehicleState {
   active: VehicleCode | null;
@@ -339,7 +339,7 @@ export function VehicleGauge({
                 setCallerOpen(false);
               }}
             >
-              <span className="vhud-item-ic">🚶</span>
+              <span className="vhud-item-ic"><GiWalk /></span>
               <span className="vhud-item-meta">
                 <b>Đi bộ</b>
                 <small>Cất xe, chạy bộ</small>
@@ -367,7 +367,7 @@ export function VehicleGauge({
                       {vDef ? `${Math.round(vDef.speed * 3.6)} km/h` : ""}
                       {vDef && vDef.energy !== "none"
                         ? isCharging
-                          ? " · ⚡ Đang sạc"
+                          ? " · Đang sạc"
                           : ` · ${vPct}% ${vDef.energy === "petrol" ? "xăng" : "pin"}`
                         : " · Đạp chân"}
                     </small>
@@ -384,7 +384,7 @@ export function VehicleGauge({
           {active ? (
             <img src={`/images/vehicles/${active.kind}.webp`} alt={def?.name ?? active.kind} />
           ) : (
-            <span aria-hidden="true">🚶</span>
+            <GiWalk />
           )}
         </div>
 
@@ -410,7 +410,7 @@ export function VehicleGauge({
               </div>
               <span className={`vhud-energy-txt ${low ? "low" : ""}`}>
                 {charging > 0
-                  ? `⚡ Sạc ${clock(charging)}`
+                  ? `Sạc ${clock(charging)}`
                   : `${def.energy === "petrol" ? "Xăng" : "Pin"} ${km(active!.fuelM)} km${low ? " · sắp cạn!" : ""}`}
               </span>
               {charging > 0 && (
@@ -420,7 +420,7 @@ export function VehicleGauge({
                 <button type="button" className="vhud-station" onClick={() => {
                   if (def.energy !== "none") onNearestStation(position.current, def.energy);
                 }}>
-                  {def.energy === "petrol" ? "⛽ Cây xăng gần nhất" : "⚡ Trạm sạc gần nhất"}
+                  {def.energy === "petrol" ? "Cây xăng gần nhất" : "Trạm sạc gần nhất"}
                 </button>
               )}
               {charging <= 0 && active!.fuelM < FUEL_CONFIG.flushEveryM && <RescueButton onToast={onToast} />}

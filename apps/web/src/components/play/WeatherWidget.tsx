@@ -3,8 +3,8 @@
 import React from "react";
 import type { WorldWeather } from "@avoria/contracts";
 import { SEASON_NAMES, WEATHER, WEATHER_NAMES } from "@avoria/game-config";
+import { WeatherIcon } from "../icons";
 
-const ICONS = { SUNNY: "☀️", CLOUDY: "☁️", RAINY: "🌧️", HEATWAVE: "🌡️" };
 const forecastTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
   day: "2-digit",
@@ -22,6 +22,7 @@ interface WeatherWidgetProps {
 
 export function WeatherWidget({ weather, clock, night }: WeatherWidgetProps) {
   const code = weather.weather.code;
+  const CurrentIcon = WeatherIcon[code];
   return (
     <details
       className={
@@ -45,7 +46,7 @@ export function WeatherWidget({ weather, clock, night }: WeatherWidgetProps) {
           </>
         )}
         <span className="hd-weather-info">
-          <span aria-hidden>{ICONS[code]}</span> {WEATHER_NAMES[code]} ·{" "}
+          <CurrentIcon /> {WEATHER_NAMES[code]} ·{" "}
           {SEASON_NAMES[weather.season]} · {weather.seasonDaysRemaining} ngày
         </span>
       </summary>
@@ -58,16 +59,15 @@ export function WeatherWidget({ weather, clock, night }: WeatherWidgetProps) {
         {code === WEATHER.RAINY && <p>Trời mưa tự tưới các ô đất đang khô.</p>}
         <strong>Dự báo 24 giờ (giờ Việt Nam)</strong>
         <ul>
-          {weather.forecast.map((window) => (
-            <li key={window.startsAt}>
-              <time dateTime={window.startsAt}>
-                {forecastTime.format(new Date(window.startsAt))}
-              </time>
-              <span>
-                {ICONS[window.code]} {WEATHER_NAMES[window.code]}
-              </span>
-            </li>
-          ))}
+          {weather.forecast.map(({ startsAt, code }) => {
+            const ForecastIcon = WeatherIcon[code];
+            return (
+              <li key={startsAt}>
+                <time dateTime={startsAt}>{forecastTime.format(new Date(startsAt))}</time>
+                <span><ForecastIcon /> {WEATHER_NAMES[code]}</span>
+              </li>
+            );
+          })}
         </ul>
         <strong>Cây mùa {SEASON_NAMES[weather.season]}</strong>
         <p>

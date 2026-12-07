@@ -163,7 +163,16 @@ export function MoleGame({ onBack }: MoleGameProps) {
                   }}
                 >
                   <span aria-hidden="true">
-                    {target?.kind === "mole" ? "🐭" : target ? "🐥" : "·"}
+                    {target ? (
+                      /* eslint-disable-next-line @next/next/no-img-element -- icon tĩnh của ô chơi */
+                      <img
+                        src={target.kind === "mole" ? "/icons/hud/minigame_field_mouse.webp" : "/minigames/baucua/ga.webp"}
+                        className="hud-img"
+                        alt=""
+                        width={32}
+                        height={32}
+                      />
+                    ) : "·"}
                   </span>
                 </button>
               );

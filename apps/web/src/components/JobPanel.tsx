@@ -16,9 +16,9 @@ type Rt = ReturnType<typeof createRealtimeClient> | null;
 export { jobAt } from "@avoria/game-config";
 
 const HOW: Record<JobCode, string> = {
-  cleanup: `Nhặt hết ${J.cleanup.bags} túi rác quanh khu trong ${J.cleanup.timeLimitSec / 60} phút (đi ngang qua là nhặt) · ${J.cleanup.xu} Xu + ${J.ticketPerShift} 🎟️ + ${J.cleanStreet.pointsPerShift} điểm Phố Sạch`,
-  paper: `Giao báo lần lượt ${J.paper.stops} điểm theo cột sáng vàng, đi xe đạp cho nhanh · ${J.paper.xuMin}–${J.paper.xuMax} Xu + ${J.ticketPerShift} 🎟️`,
-  stall: `Khách gọi món theo hình, bấm đúng thứ tự nguyên liệu trong ${J.stall.timeLimitSec} giây · ${J.stall.xuMin}–${J.stall.xuMax} Xu + ${J.ticketPerShift} 🎟️`,
+  cleanup: `Nhặt hết ${J.cleanup.bags} túi rác quanh khu trong ${J.cleanup.timeLimitSec / 60} phút (đi ngang qua là nhặt) · ${J.cleanup.xu} Xu + ${J.ticketPerShift} Phiếu + ${J.cleanStreet.pointsPerShift} điểm Phố Sạch`,
+  paper: `Giao báo lần lượt ${J.paper.stops} điểm theo cột sáng vàng, đi xe đạp cho nhanh · ${J.paper.xuMin}–${J.paper.xuMax} Xu + ${J.ticketPerShift} Phiếu`,
+  stall: `Khách gọi món theo hình, bấm đúng thứ tự nguyên liệu trong ${J.stall.timeLimitSec} giây · ${J.stall.xuMin}–${J.stall.xuMax} Xu + ${J.ticketPerShift} Phiếu`,
 };
 
 const ING_MAP = new Map(STALL_INGREDIENTS.map((i) => [i.code, i]));
@@ -83,7 +83,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
     return (
       <div className="stall-panel" role="region" aria-label="Phụ quán Dì Út">
         <div className="stall-head">
-          <span>🍢 Phụ quán · Đã xong: <b>{s.stall.completed}</b> món · ⏱ {timerText}</span>
+          <span>Phụ quán · Đã xong: <b>{s.stall.completed}</b> món · {timerText}</span>
           <button type="button" onClick={() => rt?.quitJob()}>
             Bỏ ca
           </button>
@@ -126,7 +126,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
   return (
     <div className="job-tracker" role="status">
       <span>
-        {s.job === "cleanup" ? "🗑️" : "📰"} {J[s.job].name}: {n}/{s.points.length} · {timerText}
+        {J[s.job].name}: {n}/{s.points.length} · {timerText}
       </span>
       <button type="button" onClick={() => rt?.quitJob()}>
         Bỏ ca

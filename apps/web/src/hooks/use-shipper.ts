@@ -3,15 +3,16 @@
 import {
   ApiRoutes,
   SHIPPER_ACTION,
+  SHIPPER_PROFILE_OP,
   SHIPPER_STATUS,
   ShipperBoardSchema,
   ShipperIncidentReceiptSchema,
   type ShipperBoard,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
-import type { GameBridge } from "@avoria/game-client/bridge";
+import type { GameBridge, GameEvent } from "@avoria/game-client/bridge";
 import { playSfx } from "@avoria/game-client/audio";
-import { DAY_MS, getGameDayStart, SHIPPER_KIND, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, isNearPoi, SHIPPER_GEAR_POI, SHIPPER_KIND, SHIPPER_PRACTICE_PARK, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
 import {
   useCallback,
   useEffect,
@@ -68,13 +69,17 @@ export function useShipper({
   const lastCallback = useRef<string | null>(null);
   const pendingArrival = useRef(false);
   const lastArrivalAttempt = useRef(-Infinity);
-  const riding = useRef(false);
+  const cityPosition = useRef<Extract<GameEvent, { type: "cityMove" }> | null>(null);
+  const pendingPractice = useRef(false);
 
-  useEffect(() => bridge.onEvent((event) => {
-    if (event.type === "cityMove") riding.current = !!event.riding;
-  }), [bridge]);
+  useEffect(() => {
+    cityPosition.current = null;
+    return bridge.onEvent((event) => {
+      if (event.type === "cityMove") cityPosition.current = event;
+    });
+  }, [bridge]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ silent = false } = {}) => {
     const version = ++request.current;
     try {
       const next = ShipperBoardSchema.parse(await api(ApiRoutes.SHIPPER.BASE));
@@ -83,7 +88,7 @@ export function useShipper({
       setBoard(next);
       setError("");
     } catch (error) {
-      if (version === request.current)
+      if (!silent && version === request.current)
         setError(
           error instanceof Error
             ? error.message
@@ -141,7 +146,7 @@ export function useShipper({
     bridge.send({ type: "shipperArrival", target: { ...arrival, key: arrivalKey } });
     return bridge.onEvent((event) => {
       if (event.type !== "shipperArrivalProgress" || event.key !== arrivalKey || event.progress < 1 ||
-          (arrival.requiresVehicle && !riding.current) || confirmed || pendingArrival.current ||
+          (arrival.requiresVehicle && !cityPosition.current?.riding) || confirmed || pendingArrival.current ||
           performance.now() - lastArrivalAttempt.current < ARRIVAL_RETRY_MS) return;
       pendingArrival.current = true;
       lastArrivalAttempt.current = performance.now();
@@ -200,11 +205,52 @@ export function useShipper({
     bridge.send({ type: "shipperDuty", active: onDuty, cargoBoxSkin, careerTier });
   }, [bridge, onDuty, cargoBoxSkin, careerTier]);
   const practice = board?.practice;
-  const practiceActive = enabled && inCity && !order && !!practice &&
-    (practice.step === SHIPPER_PRACTICE_STEP.DRIVE || practice.step === SHIPPER_PRACTICE_STEP.PARK);
+  const practiceStep = enabled && inCity && !order && board?.gearIssued ? practice?.step : undefined;
+  const practiceKey = practiceStep === SHIPPER_PRACTICE_STEP.DRIVE || practiceStep === SHIPPER_PRACTICE_STEP.PARK
+    ? `practice:${practiceStep}` : null;
   useEffect(() => {
-    bridge.send({ type: "shipperPractice", active: practiceActive, holdSeconds: practice?.holdSeconds ?? 1, maxSpeed: practice?.maxSpeed ?? 0 });
-  }, [bridge, practiceActive, practice?.holdSeconds, practice?.maxSpeed]);
+    bridge.send({ type: "shipperPractice", key: practiceKey, holdSeconds: practice?.holdSeconds ?? 1, maxSpeed: practice?.maxSpeed ?? 0 });
+  }, [bridge, practiceKey, practice?.holdSeconds, practice?.maxSpeed]);
+  useEffect(() => {
+    const mounting = practiceStep === SHIPPER_PRACTICE_STEP.MOUNT;
+    if (!mounting && !practiceKey) return;
+    let lastAttempt = -Infinity;
+    let accepted = false;
+
+    function advance(ready: boolean) {
+      const now = performance.now();
+      if ((!ready && !accepted) || pendingPractice.current || now - lastAttempt < ARRIVAL_RETRY_MS) return;
+      pendingPractice.current = true;
+      lastAttempt = now;
+      void (async () => {
+        if (!accepted) {
+          await idempotentApi(`${ApiRoutes.SHIPPER.BASE}/profile/${SHIPPER_PROFILE_OP.PRACTICE}`, { method: "POST", body: "{}" });
+          accepted = true;
+        }
+        await refresh({ silent: true });
+      })().catch(() => {
+        // Mẫu realtime có thể đến sau tín hiệu đã lên xe hoặc đã dừng trên client.
+      }).finally(() => { pendingPractice.current = false; });
+    }
+
+    function advanceMount() {
+      const position = cityPosition.current;
+      advance(!!position?.riding && isNearPoi(position, SHIPPER_GEAR_POI));
+    }
+
+    const unsubscribe = bridge.onEvent((event) => {
+      if (mounting && event.type === "cityMove") advanceMount();
+      if (!mounting && event.type === "shipperArrivalProgress" && event.key === practiceKey) {
+        const reached = practiceStep === SHIPPER_PRACTICE_STEP.DRIVE
+          ? event.distance <= SHIPPER_PRACTICE_PARK.radius
+          : event.progress >= 1;
+        advance(!!cityPosition.current?.riding && reached);
+      }
+    });
+    // cityMove không phát liên tục khi xe đứng yên trước tiệm.
+    const timer = setInterval(() => mounting ? advanceMount() : advance(false), ARRIVAL_RETRY_MS);
+    return () => { unsubscribe(); clearInterval(timer); };
+  }, [bridge, practiceKey, practiceStep, refresh]);
 
   const target = order
     ? order.pickedUp && order.status !== SHIPPER_STATUS.RETURNING

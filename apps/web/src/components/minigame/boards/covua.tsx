@@ -198,11 +198,11 @@ export default function CoVuaBoard({ view: v, mySeat, seats, canAct, act, hints 
       <div className="xq-tools">
         {hints && (
           <button type="button" className="xq-tool" title={autoHint ? "Tắt gợi ý" : "Bật gợi ý mỗi lượt"} aria-pressed={autoHint} onClick={toggleHint}>
-            {thinking ? "🤔" : "💡"}
+            {thinking ? "Đang tính…" : "Gợi ý"}
           </button>
         )}
         {hints && (
-          <button type="button" className="xq-tool" title="Thanh thế cờ" aria-pressed={showEval} onClick={() => setShowEval(!showEval)}>📊</button>
+          <button type="button" className="xq-tool" title="Thanh thế cờ" aria-pressed={showEval} onClick={() => setShowEval(!showEval)}>Thế cờ</button>
         )}
         <button type="button" className="xq-tool" title={mode === "3d" ? "Bàn 2D" : "Bàn 3D"} aria-pressed={mode === "3d"}
           onClick={() => {
@@ -211,11 +211,11 @@ export default function CoVuaBoard({ view: v, mySeat, seats, canAct, act, hints 
             store.set("avoria.cv.mode", m);
             setMode(m);
           }}>
-          {mode === "3d" ? "🗺️" : "🧊"}
+          {mode === "3d" ? "2D" : "3D"}
         </button>
-        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>🔄</button>
+        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>Xoay</button>
       </div>
-      {hint && <small className="cv-hinttext">💡 {sqName(hint.from)} → {sqName(hint.to)}</small>}
+      {hint && <small className="cv-hinttext">{sqName(hint.from)} → {sqName(hint.to)}</small>}
       {v.over && <p className="mg-alert">{v.reason}</p>}
       <label className="mg-promo">
         Tốt phong thành{" "}

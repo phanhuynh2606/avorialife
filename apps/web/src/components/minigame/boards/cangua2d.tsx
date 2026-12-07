@@ -93,8 +93,8 @@ export default function CaNgua2D({ view, mySeat, myTurn, hover, selHorse, onPick
         return (
           <div key={sq} className={`c2-cell${start >= 0 ? " start" : ""}`} style={{ ...at(rc), ["--c" as string]: HEX[Math.max(0, start)] }}>
             {start >= 0 && <i className="c2-arrow" style={{ rotate: `${Math.atan2(r1 - rc[0], c1 - rc[1])}rad` }}>➜</i>}
-            {view.rules.fun && SAFE.includes(sq) && <i className="c2-mark">🛡️</i>}
-            {view.rules.fun && PORTALS.includes(sq) && <i className="c2-mark portal">🌀</i>}
+            {view.rules.fun && SAFE.includes(sq) && <i className="c2-mark" aria-label="Ô an toàn">AT</i>}
+            {view.rules.fun && PORTALS.includes(sq) && <i className="c2-mark portal" aria-label="Cổng">↻</i>}
             {cellBody(rc)}
           </div>
         );
@@ -111,7 +111,10 @@ export default function CaNgua2D({ view, mySeat, myTurn, hover, selHorse, onPick
         }),
       )}
       {/* Tâm chỉ 1 ô (7,7): 4 ô quanh nó là bậc đích số 6 */}
-      <div className="c2-center" style={at([7, 7])}>🏆</div>
+      <div className="c2-center" style={at([7, 7])}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- icon tĩnh của bàn cờ */}
+        <img src="/minigames/cangua/center.webp" alt="" />
+      </div>
     </div>
   );
 }

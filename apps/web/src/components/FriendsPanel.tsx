@@ -323,7 +323,7 @@ export function FriendsPanel({ level, onClose, onVisit, onMarriageVisit, onChang
                       title={`Thăm vườn +${MARRIAGE_CONFIG.intimacy.VISIT}, thả tim +${MARRIAGE_CONFIG.intimacy.HEART}, giúp vườn +${MARRIAGE_CONFIG.intimacy.HELP}, tặng quà +${MARRIAGE_CONFIG.intimacy.GIFT} · tối đa ${MARRIAGE_CONFIG.intimacyDailyCap}/ngày · đủ ${MARRIAGE_CONFIG.minIntimacy} mở cầu hôn`}
                     >
                       <i style={{ width: `${Math.min(100, ((f.intimacy ?? 0) / MARRIAGE_CONFIG.minIntimacy) * 100)}%` }} />
-                      <span className="num">❤ Thân mật {f.intimacy ?? 0}/{MARRIAGE_CONFIG.minIntimacy}</span>
+                      <span className="num">Thân mật {f.intimacy ?? 0}/{MARRIAGE_CONFIG.minIntimacy}</span>
                     </div>
                   </div>
                   <div className="gpn-factions">

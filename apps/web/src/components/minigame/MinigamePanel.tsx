@@ -5,6 +5,7 @@ import { WinBurst } from "./WinBurst";
 import { MinigameFxLayer, useTurnTitle } from "./fx";
 import type { EconomyMode, LobbyAck, MinigameCode, MinigameVenue, TableSpot, TableView } from "@avoria/contracts";
 import type { createRealtimeClient, MinigameEvent, MinigameReply } from "../../lib/realtime";
+import { GiGame } from "../icons";
 import { GamePanel } from "../ui";
 import { hintsAllowed } from "../../lib/minigame";
 import { BOARDS } from "./boards";
@@ -107,7 +108,7 @@ export function MinigamePanel({
   };
 
   return (
-    <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon="🎲" size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
+    <GamePanel title={room ? `${VENUE_NAME[venue]} · Tầng ${room}` : VENUE_NAME[venue]} icon={<GiGame />} size={!table || (table.game === "typhu" && table.status === "playing") ? "wide" : "lg"} onClose={onClose}>
       {table ? (
         <TableScreen table={table} name={gameName(table.game)} call={call} onLeft={onLeft} />
       ) : moleOpen ? (
@@ -130,7 +131,7 @@ export function MinigamePanel({
               const full = people >= capacity;
               return (
                 <button key={n} type="button" className={n === room ? "is-on" : ""} disabled={n === room || full} onClick={() => onRoom(n)}>
-                  Tầng {n} · 👥 {people}/{capacity}
+                  Tầng {n} · {people}/{capacity}
                 </button>
               );
             })}
@@ -308,13 +309,13 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
         {t.rules && <span className="mg-badge">{t.rules}</span>}
         <span className={`mg-badge eco-${t.economy}`}>{economyName(t.economy, t.stake)}</span>
         <small>Mã bàn #{t.code}</small>
-        {left !== null && t.status === "playing" && <span className={`mg-clock${left <= 5 ? " low" : ""}`}>⏱ {left}s</span>}
+        {left !== null && t.status === "playing" && <span className={`mg-clock${left <= 5 ? " low" : ""}`}>{left}s</span>}
         <QuickRules game={t.game} />
       </header>
       {t.notice && <p className="mg-alert">{t.notice}</p>}
       {t.mySeat === null && (
         <p className="mg-watching" role="status">
-          👀 Đang xem{canSit ? " · bấm 🪑 Ngồi vào ghế để vào chơi" : ""}
+          Đang xem{canSit ? " · bấm Ngồi vào ghế để vào chơi" : ""}
         </p>
       )}
 
@@ -322,8 +323,8 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
         {t.seatList.map((s, i) => (
           <li key={i} className={`${t.actors.includes(i) ? "turn" : ""}${i === t.mySeat ? " me" : ""}`}>
             <span>
-              {s.kind === "empty" ? "Ghế trống" : s.kind === "bot" ? `🤖 ${s.name}` : `${s.name}${s.away ? " (vắng)" : ""}`}
-              {s.kind === "human" && s.playerId === t.hostId && " 👑"}
+              {s.kind === "empty" ? "Ghế trống" : s.kind === "bot" ? `${s.name}` : `${s.name}${s.away ? " (vắng)" : ""}`}
+              {s.kind === "human" && s.playerId === t.hostId && " · Chủ bàn"}
             </span>
             {isHost && t.status === "waiting" && s.kind === "empty" && (
               <button className="gpn-btn sm alt" type="button" onClick={() => void call("MINIGAME_CMD", { cmd: "addBot", seat: i })}>
@@ -337,7 +338,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
             )}
             {sitTarget(i) && (
               <button className="gpn-btn sm" type="button" onClick={() => void call("MINIGAME_CMD", { cmd: "sit", seat: i })}>
-                {s.kind === "bot" ? "🪑 Ngồi thế Bot" : "🪑 Ngồi vào ghế"}
+                {s.kind === "bot" ? "Ngồi thế Bot" : "Ngồi vào ghế"}
               </button>
             )}
           </li>
@@ -374,7 +375,7 @@ function TableScreen({ table: t, name, call, onLeft }: { table: TableView; name:
           {r.draw
             ? "Hoà!"
             : t.mySeat !== null && r.winners.includes(t.mySeat)
-              ? "🎉 Bạn thắng!"
+              ? "Bạn thắng!"
               : `Thắng: ${r.winners.map(seatName).join(", ")}`}
         </p>
       )}

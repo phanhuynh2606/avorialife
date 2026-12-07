@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Crab hướng dẫn chạy thử ngay trên HUD và tự xác nhận khi bạn lên xe, tới cọc và dừng đủ lâu. Ô thời tiết và hướng dẫn tân thủ có biểu tượng mới.",
       "Crab tự mở bảng giao nhận khi bạn dừng đủ lâu trong vòng xanh. Sau hai chuyến tập đầu, nhận và giao hàng chỉ cần một chạm mỗi điểm.",
       "Bảng Cài đặt vừa màn hình điện thoại và nút Xong luôn nằm trong tầm bấm.",
       "Điện thoại có giao diện sáng mới, Crab vừa khung hơn và Ví nhóm giao dịch theo ngày để bạn dễ theo dõi tiền vào, tiền ra.",
@@ -100,7 +101,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
       "Lên sàn gỗ vòng quanh Hồ Gươm từ lối phía Bến Sen. Từ sàn vòng, rẽ vào cầu nhánh để tới Bến Sen hoặc Chòi Câu Bờ Đông.",
       "Bến Sen có quầy mồi Ông Năm, sáu ghế và bốn chỗ đứng câu trên sàn. Chòi Câu Bờ Đông có bốn ghế hướng ra hồ.",
       "Cửa hàng xe, Lán Xe, thông báo và đồng hồ đếm giờ dùng icon vẽ mới thay cho emoji.",
-      "Thông báo chung của game hiện thành banner trên màn hình trong khoảng 1 phút kể từ lúc đăng, chuông 🔔 có chấm đỏ tới khi bạn mở xem.",
+      "Thông báo chung của game hiện thành banner trên màn hình trong khoảng 1 phút kể từ lúc đăng, chuông có chấm đỏ tới khi bạn mở xem.",
       "Nhập giftcode báo rõ lý do khi không đổi được: mã sai, mã đã hết hạn, chưa tới ngày, hết lượt hoặc đã ngừng. Mã hết hạn hoặc hết lượt không bị tính vào số lần nhập sai.",
     ],
   },
@@ -257,7 +258,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     date: "22/11/2026",
     items: [
       "Bản đồ: bấm ghim mở thẻ có nút Chỉ đường; danh sách địa điểm bên phải, ghim gom nhóm khi thu nhỏ",
-      "Bản đồ: dấu ❗ có việc, ★ cốt truyện, ✔ xong việc chờ nhận thưởng trên từng địa điểm",
+      "Bản đồ đánh dấu nơi có việc, có cốt truyện hoặc có phần thưởng chờ nhận",
       "Hướng dẫn đầu game: bước 2 đổi thành gieo kín 3 ô (lúa mì chín nhanh, không cần tưới)",
       "Thẻ mở khóa chuồng gà/bò/heo chỉ rõ: bấm vào chuồng trong vườn để mua con giống",
       "Cài đặt: độ nhạy camera, đảo trục dọc, bảng phím tắt, mục Có gì mới",

@@ -95,7 +95,7 @@ export function HomeSheet({ level, offset, onClose, onChanged, onHouseLevel }: {
 
   return (
     <GamePanel title="Nhà & Vườn" icon={<Img src={HOUSE_IMG(house?.level ?? 1)} size={72} />} onClose={onClose}
-      tabs={[{ id: "house", label: "🏠 Nhà" }, { id: "trees", label: "🌳 Vườn cây", badge: trees.filter((t) => t.ripe).length || undefined }]}
+      tabs={[{ id: "house", label: "Nhà" }, { id: "trees", label: "Vườn cây", badge: trees.filter((t) => t.ripe).length || undefined }]}
       tab={tab} onTab={(id) => { setTab(id as "house" | "trees"); setPick(null); }} footer={footer()}>
       {error && <div className="gpn-alert" role="alert">{error}</div>}
       {!house ? <div className="gpn-empty">Đang tải…</div> : (

@@ -118,14 +118,14 @@ function FleetGrid({ board, segments, size, title, className = "", fleet, onCell
     const el = root.current?.querySelector(`[data-idx="${shot}"]`);
     if (sankNow) {
       sfx.sink();
-      fx.banner("Chìm tàu! ☠️", "red");
+      fx.banner("Chìm tàu!", "red");
       fx.shake();
     } else if (board.cells[shot] === "hit") {
       sfx.boom();
-      fx.float("Trúng! 💥", el, true);
+      fx.float("Trúng!", el, true);
     } else if (board.cells[shot] === "miss") {
       sfx.splash();
-      fx.float("Tõm 💦", el, false);
+      fx.float("Trượt", el, false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board]);
@@ -203,7 +203,7 @@ function FleetGrid({ board, segments, size, title, className = "", fleet, onCell
       {!place && <FleetBar fleet={fleet} sunk={board.sunk} />}
       {lastShot.current >= 0 && !place && (
         <p className="bt-lastmsg" aria-live="polite">
-          {coord(lastShot.current, size)} · {lastCell === "sunk" ? "☠️ Chìm tàu!" : lastCell === "hit" ? "💥 Trúng!" : "💦 Trượt"}
+          {coord(lastShot.current, size)} · {lastCell === "sunk" ? "Chìm tàu!" : lastCell === "hit" ? "Trúng!" : "Trượt"}
         </p>
       )}
     </section>
@@ -249,22 +249,22 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
         {boards.map((b, s) => (
           <div key={s} className={`bt-player${phase === "battle" && turn === s ? " turn" : ""}${winner === s ? " win" : ""}`}>
             <b>{name(s)}{s === mySeat && " (bạn)"}</b>
-            <small>🚢 {fleet.length - b.sunk.length}/{fleet.length}</small>
+            <small>{fleet.length - b.sunk.length}/{fleet.length} tàu</small>
           </div>
         ))}
         <button type="button" className="bt-mute" aria-label={muted ? "Bật âm" : "Tắt âm"} onClick={() => setSfxMuted(!muted)}>
-          {muted ? "🔇" : "🔊"}
+          {muted ? "Bật tiếng" : "Tắt tiếng"}
         </button>
       </div>
 
       {phase === "ended" ? (
         <p className={`bt-result${winner === mySeat ? " me" : ""}`} role="status">
-          {winner < 0 ? "Ván đã kết thúc" : winner === mySeat ? "🏆 Bạn thắng! Đã đánh chìm cả hạm đội" : `${name(winner)} thắng`}
+          {winner < 0 ? "Ván đã kết thúc" : winner === mySeat ? "Bạn thắng! Đã đánh chìm cả hạm đội" : `${name(winner)} thắng`}
         </p>
       ) : (
         <p className="hint" role="status">
           {placing && (own?.locked ? "Đã chốt. Đang chờ đối thủ." : `Đang xếp tàu · ${playersReady}/${boards.length} ghế đã chốt`)}
-          {phase === "battle" && turn !== null && (turn === mySeat ? "🎯 Đến lượt bạn bắn!" : `Đến lượt ${name(turn)}.`)}
+          {phase === "battle" && turn !== null && (turn === mySeat ? "Đến lượt bạn bắn!" : `Đến lượt ${name(turn)}.`)}
         </p>
       )}
 
@@ -279,7 +279,7 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
               onClick={() => setDirection(direction === "horizontal" ? "vertical" : "horizontal")}>
               ↻ Xoay · {direction === "horizontal" ? "Ngang" : "Dọc"} <kbd>R</kbd>
             </button>
-            <button className="btn btn-sm" type="button" onClick={() => act({ type: "randomize" })}>🎲 Xếp ngẫu nhiên</button>
+            <button className="btn btn-sm" type="button" onClick={() => act({ type: "randomize" })}>Xếp ngẫu nhiên</button>
             <button className="btn btn-sm" type="button" disabled={own.placed === 0} onClick={() => act({ type: "reset" })}>Xếp lại</button>
             <button className={`btn btn-primary btn-sm${nextLength === undefined ? " bt-ready" : ""}`} type="button"
               disabled={nextLength !== undefined} onClick={() => act({ type: "lock" })}>
@@ -292,16 +292,16 @@ export default function BantauBoard({ view, mySeat, seats, canAct, act }: BoardP
       {own && opponent ? (
         placing ? (
           <div className="bt-placing">
-            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="🛟 Biển của bạn"
+            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="Biển của bạn"
               place={mayPlace && nextLength !== undefined ? { len: nextLength, dir: direction } : undefined}
               onCell={mayPlace && nextLength !== undefined ? (row, col) => act({ type: "place", row, col, direction }) : undefined} />
           </div>
         ) : (
           // Biển đối thủ lên trước và to: không phải cuộn qua bàn mình mới bắn được
           <div className="bt-battle">
-            <FleetGrid board={opponent} size={size} fleet={fleet} title="🎯 Biển đối thủ" className="bt-target"
+            <FleetGrid board={opponent} size={size} fleet={fleet} title="Biển đối thủ" className="bt-target"
               onCell={mayShoot ? (row, col) => act({ type: "shoot", row, col }) : undefined} />
-            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="🛟 Biển của bạn" className="bt-mine" />
+            <FleetGrid board={own.board} segments={own.ships} size={size} fleet={fleet} title="Biển của bạn" className="bt-mine" />
           </div>
         )
       ) : (

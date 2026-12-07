@@ -21,33 +21,33 @@ import { jobAt } from "../JobPanel";
 import { GiCardboardBox } from "../icons";
 
 const SERVICE_LABELS: Partial<Record<PoiService, string>> = {
-  [POI_SERVICE.VET]: "🐾 Khám & nhận nuôi",
-  [POI_SERVICE.VEHICLE_SHOP]: "🚲 Xem cửa hàng xe",
-  [POI_SERVICE.FISHING]: "🎣 Câu cá",
-  [POI_SERVICE.TAILOR]: "🧵 May đồ",
-  [POI_SERVICE.SALON]: "🧴 Gội đầu",
-  [POI_SERVICE.MARKET]: "🏪 Chợ Trời",
-  [POI_SERVICE.SEED_SHOP]: "🌱 Mua hạt giống",
-  [POI_SERVICE.BUY_PRODUCE]: "🧺 Bán nông sản",
-  [POI_SERVICE.MINIGAME]: "🎲 Sảnh trò chơi",
-  [POI_SERVICE.REST_TEA]: "🍵 Nghỉ trà đá",
-  [POI_SERVICE.REST_BENCH]: "🪑 Nghỉ ghế đá",
-  [POI_SERVICE.MEALS]: "🍜 Ăn uống",
+  [POI_SERVICE.VET]: "Khám & nhận nuôi",
+  [POI_SERVICE.VEHICLE_SHOP]: "Xem cửa hàng xe",
+  [POI_SERVICE.FISHING]: "Câu cá",
+  [POI_SERVICE.TAILOR]: "May đồ",
+  [POI_SERVICE.SALON]: "Gội đầu",
+  [POI_SERVICE.MARKET]: "Chợ Trời",
+  [POI_SERVICE.SEED_SHOP]: "Mua hạt giống",
+  [POI_SERVICE.BUY_PRODUCE]: "Bán nông sản",
+  [POI_SERVICE.MINIGAME]: "Sảnh trò chơi",
+  [POI_SERVICE.REST_TEA]: "Nghỉ trà đá",
+  [POI_SERVICE.REST_BENCH]: "Nghỉ ghế đá",
+  [POI_SERVICE.MEALS]: "Ăn uống",
   [POI_SERVICE.LICENSE_EXAM]: "Thi bằng lái",
   [POI_SERVICE.WARD_OFFICE]: "Xem bảng phường",
 };
 
 function poiActionLabel(poi: PoiDef): string {
   const fuel = FUEL_STATIONS[poi.code];
-  if (fuel === "petrol") return "⛽ Đổ xăng";
-  if (fuel === "electric") return "⚡ Sạc điện";
-  if (INTERIORS[poi.code]) return "🚪 Vào bên trong";
+  if (fuel === "petrol") return "Đổ xăng";
+  if (fuel === "electric") return "Sạc điện";
+  if (INTERIORS[poi.code]) return "Vào bên trong";
   for (const service of poi.services ?? []) {
     const label = SERVICE_LABELS[service];
     if (label) return label;
   }
-  if (jobAt(poi.code)) return "💼 Làm thêm";
-  return "💬 Tương tác";
+  if (jobAt(poi.code)) return "Làm thêm";
+  return "Tương tác";
 }
 
 interface CityPoiPromptProps {

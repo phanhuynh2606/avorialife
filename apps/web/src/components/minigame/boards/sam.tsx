@@ -43,7 +43,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
       sfx.card();
     } else if (l.type === "sam") {
       sfx.samCall();
-      fx.banner(`🔥 ${name(l.by)} báo Sâm!`, "red");
+      fx.banner(`${name(l.by)} báo Sâm!`, "red");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(v.last)]);
@@ -64,7 +64,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
     if (prevPhase === undefined && v.phase === "play") return;
     if (v.phase !== "ended" || prevPhase === "ended" || v.winner === null) return;
     const w = name(v.winner);
-    fx.banner(v.white ? `🎉 ${w} ăn trắng: ${v.white.kind}` : v.block ? `⛔ ${w} chặn Sâm!` : v.sam === v.winner ? `🔥 ${w} thắng Sâm!` : `🏆 ${w} về nhất${v.owe?.to === v.winner ? ` · ${name(v.owe.by)} không chặn báo 1, đền làng` : ""}`, "gold");
+    fx.banner(v.white ? `${w} ăn trắng: ${v.white.kind}` : v.block ? `${w} chặn Sâm!` : v.sam === v.winner ? `${w} thắng Sâm!` : `${w} về nhất${v.owe?.to === v.winner ? ` · ${name(v.owe.by)} không chặn báo 1, đền làng` : ""}`, "gold");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase]);
 
@@ -79,7 +79,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
   const toggle = (c: number) => setSel((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
 
   const header =
-    v.phase === "ended" ? "🏁 Hết ván" : v.stage === "sam" ? "🔥 Ai báo Sâm?" : v.table ? `🃏 Đang chặt ${kindOf(v.table.cb)}` : "🃏 Lượt mới – đánh gì cũng được";
+    v.phase === "ended" ? "Hết ván" : v.stage === "sam" ? "Ai báo Sâm?" : v.table ? `Đang chặt ${kindOf(v.table.cb)}` : "Lượt mới – đánh gì cũng được";
 
   return (
     <div className="mg-sam">
@@ -93,13 +93,13 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
             <SeatTag
               s={s}
               name={name(s)}
-              sub={v.forfeited.includes(s) ? "bỏ cuộc" : `🂠 ${v.counts[s]} lá`}
+              sub={v.forfeited.includes(s) ? "bỏ cuộc" : `${v.counts[s]} lá`}
               turn={v.phase === "play" && v.turn === s}
               dim={v.passed[s] || v.forfeited.includes(s)}
               secs={secs}
               extra={
                 <span className="ctb-tags">
-                  {v.sam === s && <i className="ctb-badge hot">🔥 báo Sâm</i>}
+                  {v.sam === s && <i className="ctb-badge hot">báo Sâm</i>}
                   {v.counts[s] === 1 && v.phase === "play" && <i className="ctb-badge hot">báo 1</i>}
                   {v.passed[s] && v.phase === "play" && <i className="ctb-badge">bỏ lượt</i>}
                   {s !== mySeat && v.phase === "play" && <CardBackStack count={v.counts[s]!} backSrc={back} />}
@@ -124,7 +124,7 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
                 </ol>
               </div>
             ) : v.stage === "sam" ? (
-              <span className="ctb-by">{myTurn ? "🔥 Báo Sâm? Tới bạn quyết định." : `Chờ ${name(v.turn)}…`}</span>
+              <span className="ctb-by">{myTurn ? "Báo Sâm? Tới bạn quyết định." : `Chờ ${name(v.turn)}…`}</span>
             ) : v.table ? (
               <div className="mg-pile">
                 <div ref={pile} className="mg-hand fan" style={{ ["--n" as string]: v.table.cards.length }}>
@@ -145,15 +145,15 @@ export default function SamBoard({ view: v, tableId, mySeat, seats, canAct, act,
                   <>
                     <span className="ctb-hint">10 lá về trước mà không bị chặn: ăn mỗi nhà {v.opts.samPay}; bị chặn đền cả làng</span>
                     <button type="button" className="gpn-btn alt" disabled={!myTurn} onClick={() => act({ type: "skip" })}>Không báo</button>
-                    <button type="button" className="gpn-btn ctb-u" disabled={!myTurn} onClick={() => act({ type: "sam" })}>🔥 Báo Sâm</button>
+                    <button type="button" className="gpn-btn ctb-u" disabled={!myTurn} onClick={() => act({ type: "sam" })}>Báo Sâm</button>
                   </>
                 ) : (
                   <>
-                    <span className={`ctb-hint${why ? " bad" : ""}`}>{myTurn ? (sel.length ? why ?? "Bộ này đánh được 👍" : "👆 Chọn lá để đánh") : ""}</span>
-                    {v.table && <button type="button" className="gpn-btn alt" disabled={!myTurn} onClick={() => act({ type: "pass" })}>🙅 Bỏ lượt</button>}
-                    {hints && <button type="button" className="gpn-btn alt" disabled={!myTurn} onClick={suggest}>💡 Gợi ý</button>}
+                    <span className={`ctb-hint${why ? " bad" : ""}`}>{myTurn ? (sel.length ? why ?? "Bộ này đánh được" : "Chọn lá để đánh") : ""}</span>
+                    {v.table && <button type="button" className="gpn-btn alt" disabled={!myTurn} onClick={() => act({ type: "pass" })}>Bỏ lượt</button>}
+                    {hints && <button type="button" className="gpn-btn alt" disabled={!myTurn} onClick={suggest}>Gợi ý</button>}
                     <button type="button" className="gpn-btn" disabled={!myTurn || !sel.length || !!why} onClick={() => act({ type: "play", cards: sel })}>
-                      🃏 Đánh {sel.length || ""} lá
+                      Đánh {sel.length || ""} lá
                     </button>
                   </>
                 )}

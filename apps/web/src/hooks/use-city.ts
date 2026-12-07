@@ -200,7 +200,7 @@ export function useCity(input: Input) {
           if (f.reason === "done" && (f.xu > 0 || f.tickets > 0)) {
             const parts = [
               f.xu > 0 ? `+${f.xu} Xu` : "",
-              f.tickets > 0 ? `+${f.tickets} 🎟️` : "",
+              f.tickets > 0 ? `+${f.tickets} Phiếu` : "",
               f.cleanStreetAdded ? `+${f.cleanStreetAdded} Phố Sạch` : "",
             ].filter(Boolean);
             cb.current.onToast(`✓ Xong ca ${JOB_NAMES[f.job]}: ${parts.join(" · ")}`);

@@ -121,7 +121,7 @@ export function useTurnTitle(myTurn: boolean) {
         return;
       }
       on = !on;
-      document.title = on ? "🎲 Tới lượt bạn!" : base;
+      document.title = on ? "Tới lượt bạn!" : base;
     }, 900);
     return () => {
       clearInterval(id);

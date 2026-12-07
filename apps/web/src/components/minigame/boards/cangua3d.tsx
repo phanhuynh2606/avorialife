@@ -326,7 +326,7 @@ export default function CaNgua3D(props: Props) {
 
     // Chế độ Vui: khiên trên ô an toàn, vòng xoáy tím phát sáng ở cổng dịch chuyển
     const funGroup = new THREE.Group();
-    const shieldMat = keep(new THREE.MeshBasicMaterial({ map: keep(textTexture("🛡️", "")), transparent: true }));
+    const shieldMat = keep(new THREE.MeshBasicMaterial({ map: keep(textTexture("AT", "")), transparent: true }));
     const shieldGeo = keep(new THREE.PlaneGeometry(0.6, 0.6));
     for (const sq of SAFE) {
       if (sq % 14 === 0) continue;
@@ -553,7 +553,7 @@ export default function CaNgua3D(props: Props) {
         m.ghost.rotation.y = yawFor(color, mv.to);
         (m.ghost.material as THREE.MeshStandardMaterial).color.set(HEX[color]!);
         m.label.position.set(p.x, p.y + 1.25, p.z);
-        const text = from < 0 ? "Xuất chuồng" : mv.kick ? `ĐÁ! ${mv.to - from} ô` : mv.to > 55 ? `Lên bậc ${mv.to - 55}` : mv.portal ? "🌀 Vụt +14" : `${mv.to - from} ô`;
+        const text = from < 0 ? "Xuất chuồng" : mv.kick ? `ĐÁ! ${mv.to - from} ô` : mv.to > 55 ? `Lên bậc ${mv.to - 55}` : mv.portal ? "Vụt +14" : `${mv.to - from} ô`;
         const bg = mv.kick ? "#d6332a" : from < 0 ? "#c98a10" : mv.to > 55 ? "#2f9a3a" : "#3a2a12";
         if (m.labelKey !== text + bg) {
           m.labelKey = text + bg;

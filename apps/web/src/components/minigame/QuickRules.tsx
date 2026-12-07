@@ -6,7 +6,7 @@ import { QUICK_RULES } from "../../lib/minigame-rules";
 import { Icon } from "../icons";
 import { Sheet } from "../ui";
 
-/** Nút "📖 Luật nhanh" + bảng tóm tắt theo tab; game chưa có bản tóm tắt thì không hiện nút. */
+/** Nút "Luật nhanh" + bảng tóm tắt theo tab; game chưa có bản tóm tắt thì không hiện nút. */
 export function QuickRules({ game }: { game: MinigameCode }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(0);
@@ -16,7 +16,7 @@ export function QuickRules({ game }: { game: MinigameCode }) {
   return (
     <>
       <button type="button" className="gpn-btn sm alt" onClick={() => setOpen(true)}>
-        📖 Luật nhanh
+        Luật nhanh
       </button>
       {open && (
         <Sheet title={`Luật nhanh · ${rules.name}`} icon={<Icon.quests />} onClose={() => setOpen(false)}>

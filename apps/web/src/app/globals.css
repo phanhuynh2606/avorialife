@@ -1761,6 +1761,9 @@ a {
   font-weight: 700;
 }
 @media (max-width: 700px) {
+  .hd2-rcol:has(.hd-weather[open]) {
+    z-index: 26;
+  }
   .hd2-right .hd2-sys {
     position: relative;
     max-width: calc(100vw - var(--safe-left) - var(--safe-right));
@@ -6840,7 +6843,7 @@ button.pc-card:disabled { cursor: default; }
 /* Khung bàn: tới lượt mình thì viền vàng nhịp nhẹ + nhãn nổi */
 [data-mg-board] { position: relative; border-radius: 16px; transition: box-shadow 0.3s; }
 [data-mg-board].my-turn { box-shadow: 0 0 0 3px #ffc83d, 0 10px 24px -8px #ff9f1caa; }
-[data-mg-board].my-turn::before { content: "🎲 Tới lượt bạn!"; position: absolute; left: 10px; top: -12px; z-index: 5; padding: 2px 10px; border-radius: 999px; background: #ffc83d; color: #4a2a00; font: 800 12px/1.6 inherit; box-shadow: 0 2px 0 #c98a10; }
+[data-mg-board].my-turn::before { content: "Tới lượt bạn!"; position: absolute; left: 10px; top: -12px; z-index: 5; padding: 2px 10px; border-radius: 999px; background: #ffc83d; color: #4a2a00; font: 800 12px/1.6 inherit; box-shadow: 0 2px 0 #c98a10; }
 /* Tỷ Phú đã có pill lượt ngay trong .tp-topbar nên không lặp thêm nhãn nổi đè lên thanh trên. */
 [data-mg-board]:has(> .tp-wrap).my-turn::before { content: none; }
 
@@ -7022,6 +7025,7 @@ button.pc-card:disabled { cursor: default; }
 .c2-mark { position: absolute; font-style: normal; font-size: clamp(7px, 2vw, 14px); opacity: 0.8; }
 .c2-mark.portal { filter: drop-shadow(0 0 3px #b06aff); }
 .c2-center { border-radius: 22%; display: grid; place-items: center; line-height: 1; font-size: clamp(10px, 2.6vw, 20px); overflow: hidden; background: conic-gradient(from -45deg, #3a6fd8 0 90deg, #3c9a46 0 180deg, #e0b020 0 270deg, #d9453b 0); }
+.c2-center img { width: 100%; height: 100%; object-fit: contain; }
 .c2-horse { position: relative; z-index: 2; width: 100%; height: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .c2-cell > .c2-horse { grid-area: 1 / 1; }
 .c2-cell .c2-horse + .c2-horse { translate: 25% -20%; }
@@ -7076,7 +7080,10 @@ button.pc-card:disabled { cursor: default; }
 .xq-3d { width: min(100cqw, 580px); aspect-ratio: 9 / 10; border-radius: 12px; overflow: hidden; touch-action: none; background: #3b2a1a; }
 .xq-loading { display: grid; place-items: center; color: #f3e6cc; font-weight: 700; }
 .xq-tools { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.xq-tool { width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 20px; font-weight: 900; color: #fff; background: #3b82f6; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.xq-tool { min-width: 46px; min-height: 46px; padding: 6px 10px; border-radius: 24px; border: 0; display: grid; place-items: center; font-size: 14px; font-weight: 900; color: #fff; background: #3b82f6; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.xq-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.xq-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.xq-legend .xq-ico { width: 1.25em; height: 1.25em; }
 .xq-tool[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #7c5cff; }
 .xq-tool:active { translate: 0 1px; scale: 0.97; }
 .xq-tool:disabled { opacity: 0.6; }

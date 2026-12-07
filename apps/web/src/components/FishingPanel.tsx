@@ -53,8 +53,8 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
     try {
       const r = await api<ReelRes>("v1/city/fishing/reel", { method: "POST", body: JSON.stringify({ castId: cast.current.castId }) });
       onToast(
-        r.result === "catch" ? `🎣 ${r.fish!.rare ? "Cá hiếm! " : ""}${r.fish!.name} ${r.fish!.weightKg} kg (+${r.xpGained} XP)`
-        : r.result === "junk" ? "Vớt được chiếc dép cũ… 🥿"
+        r.result === "catch" ? `Câu được ${r.fish!.rare ? "Cá hiếm! " : ""}${r.fish!.name} ${r.fish!.weightKg} kg (+${r.xpGained} XP)`
+        : r.result === "junk" ? "Vớt được chiếc dép cũ…"
         : r.result === "early" ? "Kéo sớm quá, cá chạy mất!"
         : "Chậm tay rồi, cá sổng mất…",
       );
@@ -70,7 +70,7 @@ export function FishingPanel({ onToast, onChanged }: { onToast: (s: string) => v
       <p>Mỗi lần quăng tốn {F.energyCost} Thể lực + 1 mồi. Cá thường mở từ cấp {F.unlockLevel}, cá hiếm xuất hiện theo giờ từ cấp {F.rareUnlockLevel}.{bait != null && ` Mồi còn: ${bait}.`}</p>
       {phase === "waiting" || phase === "bite" ? (
         <button type="button" className={`btn ${phase === "bite" ? "btn-primary" : ""}`} onClick={() => void reel()}>
-          {phase === "bite" ? "❗ Phao giật! KÉO!" : "…chờ cá cắn (bấm để kéo)"}
+          {phase === "bite" ? "Phao giật! KÉO!" : "…chờ cá cắn (bấm để kéo)"}
         </button>
       ) : (
         <>

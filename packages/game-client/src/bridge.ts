@@ -142,7 +142,7 @@ export type GameCommand =
   | { type: "shipperPassenger"; carrying: boolean }
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null; careerTier: number }
   | { type: "shipperSpeed"; limit: number | null }
-  | { type: "shipperPractice"; active: boolean; holdSeconds: number; maxSpeed: number }
+  | { type: "shipperPractice"; key: string | null; holdSeconds: number; maxSpeed: number }
   | { type: "shipperArrival"; target: { key: string; x: number; y: number; radius: number; holdSeconds: number; maxSpeed: number } | null }
   | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean } }
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }

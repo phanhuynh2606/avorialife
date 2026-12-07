@@ -72,7 +72,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       )}
       {poi !== PARK_POI_CODE && has(POI_SERVICE.MINIGAME) && (
         <button type="button" className="btn btn-primary" onClick={onOpenMinigame}>
-          🎲 Sảnh trò chơi
+          Sảnh trò chơi
         </button>
       )}
       {has(POI_SERVICE.TICKET_SHOP) && <TicketShopPanel onChanged={onChanged} onToast={onToast} />}
@@ -170,7 +170,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
             onClick={() =>
               run(async () => {
                 await idempotentApi("v1/city/salon/wash", { method: "POST", });
-                return "✓ Gội đầu xong, thơm tho mát rượi! 🧴";
+                return "✓ Gội đầu xong, thơm tho mát rượi!";
               }, "Chưa gội được, thử lại nhé")
             }
           >

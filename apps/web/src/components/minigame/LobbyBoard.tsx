@@ -1,8 +1,10 @@
 "use client";
+
 // Sảnh minigame dạng lưới bàn như các game bài/cờ online: thanh chọn trò có số bàn đang mở, lọc loại bàn/mức cược,
 // mỗi bàn là một thẻ vẽ mặt bàn với ghế quanh (có người/trống), chip Xu giữa bàn; bấm thẻ là vào ghế hoặc xem.
 import { useState } from "react";
 import type { EconomyMode, LobbyAck, MinigameCode, TableSummary } from "@avoria/contracts";
+import { GiPerson } from "../icons";
 
 // icon trò vẽ bằng GPT (design/minigame-icons/sheet.png), cắt nền: public/minigames/icons/<mã>.webp; "all" = tất cả
 const Icon = ({ code, size = 44 }: { code: MinigameCode | "all"; size?: number }) => (
@@ -26,11 +28,11 @@ function Seats({ t }: { t: TableSummary }) {
             className={`lb-seat${i < t.filled ? " on" : ""}`}
             style={{ left: `${50 + Math.cos(a) * 44}%`, top: `${50 + Math.sin(a) * 44}%` }}
           >
-            {i < t.filled ? "👤" : "+"}
+            {i < t.filled ? <GiPerson /> : "+"}
           </span>
         );
       })}
-      <b className={`lb-chip eco-${t.economy}`}>{t.economy === "xu_wager" ? `🪙${t.stake}` : t.economy === "xu_reward" ? "Thưởng Xu" : "Chơi vui"}</b>
+      <b className={`lb-chip eco-${t.economy}`}>{t.economy === "xu_wager" ? `${t.stake} Xu` : t.economy === "xu_reward" ? "Thưởng Xu" : "Chơi vui"}</b>
     </div>
   );
 }
@@ -91,7 +93,7 @@ export function LobbyBoard({
             <b>{playing}</b> người đang chơi <span className="lb-sep" /> <b>{openCount}</b> bàn đang chờ người
             {topStake > 0 && (
               <>
-                <span className="lb-sep" /> bàn cược lớn nhất <b>🪙 {topStake}</b>
+                <span className="lb-sep" /> bàn cược lớn nhất <b>{topStake} Xu</b>
               </>
             )}
           </p>
@@ -149,7 +151,7 @@ export function LobbyBoard({
               <option value={0}>Mọi mức</option>
               {lobby.stakes.map((st) => (
                 <option key={st} value={st}>
-                  🪙 {st}
+                  {st} Xu
                 </option>
               ))}
             </select>
@@ -180,7 +182,7 @@ export function LobbyBoard({
                   </span>
                 </footer>
                 {t.rules && <small className="lb-rules">{t.rules}</small>}
-                <span className="lb-cta">{open ? "Vào bàn" : "👀 Xem"}</span>
+                <span className="lb-cta">{open ? "Vào bàn" : "Xem"}</span>
               </button>
             );
           })}
@@ -197,7 +199,7 @@ export function LobbyBoard({
               <div className="lb-offers">
                 {offers.map(([e, st]) => (
                   <button key={`${e}${st}`} type="button" className={`lb-offer eco-${e}`} onClick={() => onQuick(quickGame, e, st)}>
-                    {e === "xu_wager" ? `🪙 Cược ${st}` : e === "xu_reward" ? "🎁 Thưởng Xu" : "Chơi vui"}
+                    {e === "xu_wager" ? `Cược ${st}` : e === "xu_reward" ? "Thưởng Xu" : "Chơi vui"}
                   </button>
                 ))}
               </div>

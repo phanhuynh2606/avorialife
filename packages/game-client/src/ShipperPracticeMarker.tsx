@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RingGeometry } from "three/webgpu";
 import { SHIPPER_PRACTICE_PARK } from "@avoria/game-config";
+import type { GameBridge } from "./bridge";
 import { citySurfaceHeight } from "./city-surface";
 import { usePlayerPos } from "./hooks/use-player-pos";
 
@@ -10,17 +11,23 @@ const SEGMENTS = 48;
 export function ShipperPracticeMarker({
   holdSeconds,
   maxSpeed,
+  bridge,
+  progressKey,
 }: {
   holdSeconds: number;
   maxSpeed: number;
+  bridge: GameBridge;
+  progressKey: string;
 }) {
-  return <ShipperStopRing point={SHIPPER_PRACTICE_PARK} holdSeconds={holdSeconds} maxSpeed={maxSpeed} />;
+  return <ShipperStopRing point={SHIPPER_PRACTICE_PARK} holdSeconds={holdSeconds} maxSpeed={maxSpeed} cone
+    onProgress={(distance, progress) => bridge.emit({ type: "shipperArrivalProgress", key: progressKey, distance, progress })} />;
 }
 
-export function ShipperStopRing({ point, holdSeconds, maxSpeed, onProgress }: {
+export function ShipperStopRing({ point, holdSeconds, maxSpeed, cone = false, onProgress }: {
   point: { x: number; y: number; radius: number };
   holdSeconds: number;
   maxSpeed: number;
+  cone?: boolean;
   onProgress?: (distance: number, progress: number) => void;
 }) {
   const fill = useRef<RingGeometry>(null);
@@ -57,7 +64,7 @@ export function ShipperStopRing({ point, holdSeconds, maxSpeed, onProgress }: {
       <mesh rotation-x={-Math.PI / 2}>
         <ringGeometry args={[Math.max(0, point.radius - 0.13), point.radius, SEGMENTS]} />
         <meshBasicMaterial
-          color={onProgress ? "#65e39a" : "#f0b857"}
+          color="#65e39a"
           transparent
           opacity={0.65}
           depthWrite={false}
@@ -71,7 +78,7 @@ export function ShipperStopRing({ point, holdSeconds, maxSpeed, onProgress }: {
         />
         <meshBasicMaterial color="#65e39a" />
       </mesh>
-      {!onProgress && <mesh position={[point.radius, 0.35, 0]}>
+      {cone && <mesh position={[point.radius, 0.35, 0]}>
         <coneGeometry args={[0.18, 0.7, 12]} />
         <meshStandardMaterial color="#f68037" />
       </mesh>}

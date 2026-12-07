@@ -351,8 +351,9 @@ export default function GuidePage() {
               và thùng hàng.
             </p>
             <p>
-              Lên xe đạp, chạy theo vạch tới cọc tiêu, dừng hẳn trong ô đỗ cho
-              đến khi Crab xác nhận, rồi mở app và bật <strong>Đang nhận đơn</strong>.
+              Lên xe đạp trước tiệm Chú Bảy, chạy theo vạch tới cọc tiêu và
+              dừng hẳn trong ô đỗ đến khi vòng xanh đầy. Crab tự xác nhận từng
+              bước. Sau đó, mở app và bật <strong>Đang nhận đơn</strong>.
             </p>
 
             <h3>Nhiệm vụ nhập môn</h3>

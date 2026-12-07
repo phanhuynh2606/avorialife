@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { ApiRoutes } from "@avoria/contracts";
 import { COOKING_CONFIG, CROPS_CONFIG, FIRST_JOB_STORY, PARK_POI_CODE, POIS, idleTip, type IdleTipConfig } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
-import { Icon, type IconName } from "./icons";
+import { GiTiedScroll, Icon, type IconName } from "./icons";
 import type { DailyQuestResponse } from "./QuestPanel";
 
 type Story = NonNullable<DailyQuestResponse["story"]>;
@@ -91,7 +91,7 @@ export function StoryPin({ story, level, tipConfig, onOpen }: StoryPinProps) {
     : story.status === "CLAIMABLE" ? `Xong rồi! Về gặp ${who}`
     : todo || `Mang đồ cho ${who}`;
   return <button type="button" className={`story-pin ${story.status.toLowerCase()}`} onClick={onOpen} disabled={story.status === "LOCKED"}>
-    <span aria-hidden>📜</span>
+    <GiTiedScroll />
     <span className="story-pin-txt"><b>{story.name}</b><small>{sub}</small></span>
   </button>;
 }
@@ -144,7 +144,7 @@ export function StoryDialog({ story, onClose, onChanged }: { story: Story; onClo
       <div className="tut-body">
         <div className="tut-head">
           <span className="tut-name">{who}</span>
-          <span className="tut-goal">📜 {story.name}{steps ? ` · ${steps}` : ""}</span>
+          <span className="tut-goal"><GiTiedScroll /> {story.name}{steps ? ` · ${steps}` : ""}</span>
         </div>
         <p className="tut-text" key={line}>{lines[line]}</p>
         {error && <div className="gpn-err" role="alert">{error}</div>}

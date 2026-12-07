@@ -12,9 +12,9 @@ export const QUICK_RULES: Partial<
       {
         title: "Xây nhà",
         items: [
-          "🎲 Cổ điển: đủ bộ màu mới xây, xây đều tay, 4 nhà → khách sạn.",
-          "⚡ Nhanh kiểu Việt: xây 1–4 nhà ngay ô vừa dừng, không cần đủ bộ.",
-          "🏛️ Landmark: đủ 4 nhà, lần dừng sau mới xây; Landmark không bị mua lại.",
+          "Cổ điển: đủ bộ màu mới xây, xây đều tay, 4 nhà → khách sạn.",
+          "Nhanh kiểu Việt: xây 1–4 nhà ngay ô vừa dừng, không cần đủ bộ.",
+          "Landmark: đủ 4 nhà, lần dừng sau mới xây; Landmark không bị mua lại.",
         ],
       },
       {
@@ -28,7 +28,7 @@ export const QUICK_RULES: Partial<
       {
         title: "Du lịch & thắng",
         items: [
-          "✈️ Dừng Bãi Đỗ: trả 100 bay tới ô bất kỳ (trừ Vào Tù, Bãi Đỗ). Thẻ đẩy tới Bãi Đỗ thì chỉ nghỉ.",
+          "Dừng Bãi Đỗ: trả 100 bay tới ô bất kỳ (trừ Vào Tù, Bãi Đỗ). Thẻ đẩy tới Bãi Đỗ thì chỉ nghỉ.",
           "Thắng độc quyền: 3 nhóm màu, đủ 4 bến xe, hoặc cả 1 cạnh bàn.",
           "Hết số vòng: ai giàu nhất thắng.",
         ],
@@ -49,8 +49,8 @@ export const QUICK_RULES: Partial<
       {
         title: "Bàn Chơi vui",
         items: [
-          "🛡️ Ô an toàn: đứng chung được, không bị đá, không chắn đường.",
-          "🌀 Cổng: đáp đúng cổng được chọn vụt +14 ô (cổng ra có ngựa địch thì đá luôn).",
+          "Ô an toàn: đứng chung được, không bị đá, không chắn đường.",
+          "Cổng: đáp đúng cổng được chọn vụt +14 ô (cổng ra có ngựa địch thì đá luôn).",
         ],
       },
       {

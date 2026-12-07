@@ -61,7 +61,7 @@ export function TicketShopPanel({
       const res = await idempotentApi<{ name: string; tickets: number }>("v1/city/ticket-shop/redeem", {
         method: "POST", body: JSON.stringify({ code }),
       });
-      onToast(`✓ Đổi thành công: ${res.name} (còn ${res.tickets} 🎟️)`);
+      onToast(`✓ Đổi thành công: ${res.name} (còn ${res.tickets} Phiếu)`);
       await Promise.all([load(), onChanged()]);
     } catch (e) {
       onToast(e instanceof ApiError ? e.message : "Chưa đổi được quà");
@@ -75,7 +75,7 @@ export function TicketShopPanel({
     try {
       const res = await idempotentApi<{ rewardTickets: number }>("v1/city/clean-street/claim", {
         method: "POST", });
-      onToast(`✓ Nhận thưởng Phố Sạch tuần: +${res.rewardTickets} 🎟️`);
+      onToast(`✓ Nhận thưởng Phố Sạch tuần: +${res.rewardTickets} Phiếu`);
       await Promise.all([load(), onChanged()]);
     } catch (e) {
       onToast(e instanceof ApiError ? e.message : "Chưa nhận được thưởng Phố Sạch");
@@ -114,11 +114,11 @@ export function TicketShopPanel({
   return (
     <div className="gpn-qlist">
       <p>
-        <b>🎟️ Quầy Đổi Quà</b> — Đang có <b>{data.tickets}</b> Phiếu Giải Trí (hôm nay nhận {data.earnedToday}/{data.dailyCap} phiếu từ làm thêm &amp; mini-game PvP).
+        <b>Quầy Đổi Quà</b> — Đang có <b>{data.tickets}</b> Phiếu Giải Trí (hôm nay nhận {data.earnedToday}/{data.dailyCap} phiếu từ làm thêm &amp; mini-game PvP).
       </p>
       <div className="ticket-cs-box">
         <span>
-          🧹 <b>Phố Sạch ({cs.weekKey})</b>: {cs.serverPoints}/{cs.goal} điểm toàn phố · Bạn góp: {cs.myPoints}
+          <b>Phố Sạch ({cs.weekKey})</b>: {cs.serverPoints}/{cs.goal} điểm toàn phố · Bạn góp: {cs.myPoints}
         </span>
         {cs.claimable ? (
           <button
@@ -127,12 +127,12 @@ export function TicketShopPanel({
             disabled={busy !== null}
             onClick={() => void claimCleanStreet()}
           >
-            Nhận +{cs.rewardTickets} 🎟️
+            Nhận +{cs.rewardTickets} Phiếu
           </button>
         ) : cs.claimed ? (
           <small>✓ Đã nhận thưởng tuần này</small>
         ) : (
-          <small>Đạt {cs.goal} điểm &amp; góp ≥1 ca Dọn rác → +{cs.rewardTickets} 🎟️</small>
+          <small>Đạt {cs.goal} điểm &amp; góp ≥1 ca Dọn rác → +{cs.rewardTickets} Phiếu</small>
         )}
       </div>
       <div className="ticket-shop-list">
@@ -151,7 +151,7 @@ export function TicketShopPanel({
                 disabled={titleCode ? busy !== null : disabled}
                 onClick={() => void (titleCode ? setTitle(active ? null : titleCode) : redeem(it.code))}
               >
-                {titleCode ? (active ? "Ẩn danh hiệu" : "Dùng danh hiệu") : it.owned ? "Đã có" : `${it.priceTickets} 🎟️`}
+                {titleCode ? (active ? "Ẩn danh hiệu" : "Dùng danh hiệu") : it.owned ? "Đã có" : `${it.priceTickets} Phiếu`}
               </button>
             </div>
           );

@@ -114,7 +114,7 @@ export default function OanquanBoard({ view, mySeat, seats, canAct, act }: Board
       <span className="oq-avatar" style={{ background: AVATAR[seat] }}>{name(seat).slice(0, 1).toUpperCase()}</span>
       <span className="oq-pname">
         <b>{name(seat)}{seat === mySeat && " (bạn)"}</b>
-        <small>{view.result ? (view.result.winners.includes(seat) ? "🏆 Thắng" : view.result.draw ? "Hoà" : "Thua") : view.turn === seat ? "Đang đi…" : "Chờ lượt"}</small>
+        <small>{view.result ? (view.result.winners.includes(seat) ? "Thắng" : view.result.draw ? "Hoà" : "Thua") : view.turn === seat ? "Đang đi…" : "Chờ lượt"}</small>
       </span>
       <strong className="oq-score">{view.scores[seat]}</strong>
     </div>
@@ -126,7 +126,7 @@ export default function OanquanBoard({ view, mySeat, seats, canAct, act }: Board
       <div key={p.index} data-pit={p.index} className={`oq-cell${mine ? " can" : ""}${frame?.at === p.index ? " hand" : ""}${frame?.eat === p.index ? " eat" : ""}${frame?.stop === p.index ? " stop" : ""}`} aria-label={`Ô dân ${p.index + 1}, ${p.seeds} dân`}>
         {pebbles(p.seeds)}
         <span className="oq-count">{p.seeds}</span>
-        {frame?.at === p.index && frame.hand > 0 && <span className="oq-hand">✋ {frame.hand}</span>}
+        {frame?.at === p.index && frame.hand > 0 && <span className="oq-hand">{frame.hand} quân</span>}
         {mine && (
           <span className="oq-dirs">
             {directions.map((d) => (
@@ -145,7 +145,7 @@ export default function OanquanBoard({ view, mySeat, seats, canAct, act }: Board
       {p?.quan && <img className="oq-quanstone" src="/minigames/oanquan/quan.webp" alt="" />}
       {pebbles(p?.seeds ?? 0)}
       {(p?.seeds ?? 0) > 0 && <span className="oq-count">{p?.seeds}</span>}
-      {p && frame?.at === p.index && frame.hand > 0 && <span className="oq-hand">✋ {frame.hand}</span>}
+      {p && frame?.at === p.index && frame.hand > 0 && <span className="oq-hand">{frame.hand} quân</span>}
     </div>
   );
 

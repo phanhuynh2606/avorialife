@@ -96,7 +96,7 @@ function PieceFace({ p, face }: { p: string; face: Face }) {
   );
 }
 const FACES: Face[] = ["han", "viet", "icon"];
-const FACE_NAME: Record<Face, string> = { han: "Chữ Hán 帥", viet: "Chữ Việt", icon: "Hình vẽ 👑" };
+const FACE_NAME: Record<Face, string> = { han: "Chữ Hán 帥", viet: "Chữ Việt", icon: "Hình vẽ" };
 
 /** Bảng chọn giao diện: 7 chất liệu (có xem trước), kiểu mặt quân, kiểu chữ Hán. Lựa chọn áp ngay, lưu trên máy. */
 function ThemePicker({ theme, face, font, onTheme, onFace, onFont, onClose }: {
@@ -111,7 +111,7 @@ function ThemePicker({ theme, face, font, onTheme, onFace, onFont, onClose }: {
   return (
     <div className="xq-modal" role="dialog" aria-modal="true" aria-label="Giao diện bàn cờ" onClick={onClose}>
       <div className="xq-sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>🎨 Giao diện bàn cờ</h3>
+        <h3>Giao diện bàn cờ</h3>
         <div className="xq-themes">
           {THEMES.map((t) => {
             const c = PALETTE[t];
@@ -134,8 +134,12 @@ function ThemePicker({ theme, face, font, onTheme, onFace, onFont, onClose }: {
             <button key={f} type="button" aria-pressed={f === face} onClick={() => onFace(f)}>{FACE_NAME[f]}</button>
           ))}
         </div>
-        <p className="xq-legend">Hình vẽ: 👑 Tướng · 🛡️ Sĩ · 🐘 Tượng · ☸️ Xe · 🐴 Mã · 💥 Pháo · nón lá = Tốt. Chỉ đổi trên máy bạn.</p>
-        <h4>🖌️ Kiểu chữ Hán</h4>
+        <p className="xq-legend">
+          {Object.keys(ICON).map((piece) => (
+            <span key={piece}><PieceFace p={piece} face="icon" /> {label(piece, false)}</span>
+          ))}
+        </p>
+        <h4>Kiểu chữ Hán</h4>
         <div className="xq-fonts">
           {HAN_FONTS.map((hf) => (
             <button key={hf.id} type="button" aria-pressed={hf.id === font} onClick={() => onFont(hf.id)}>
@@ -352,19 +356,19 @@ export default function CoTuongBoard({ view: v, mySeat, seats, canAct, act, hint
       <div className="xq-tools">
         {hints && (
           <button type="button" className="xq-tool" title={autoHint ? "Tắt gợi ý" : "Bật gợi ý mỗi lượt"} aria-pressed={autoHint} onClick={toggleHint}>
-            {thinking ? "🤔" : "💡"}
+            {thinking ? "Đang tính…" : "Gợi ý"}
           </button>
         )}
         {hints && (
-          <button type="button" className="xq-tool" title="Thanh thế cờ" aria-pressed={showEval} onClick={() => setShowEval(!showEval)}>📊</button>
+          <button type="button" className="xq-tool" title="Thanh thế cờ" aria-pressed={showEval} onClick={() => setShowEval(!showEval)}>Thế cờ</button>
         )}
         <button type="button" className="xq-tool" title={mode === "3d" ? "Bàn 2D" : "Bàn 3D"} aria-pressed={mode === "3d"}
           onClick={() => toggle("avoria.xq.mode", mode === "3d" ? "2d" : "3d", () => setMode(mode === "3d" ? "2d" : "3d"))}>
-          {mode === "3d" ? "🗺️" : "🧊"}
+          {mode === "3d" ? "2D" : "3D"}
         </button>
-        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>🔄</button>
+        <button type="button" className="xq-tool" title="Xoay bàn" aria-pressed={turned} onClick={() => setTurned(!turned)}>Xoay</button>
         <button type="button" className="xq-tool" title={`Giao diện: ${THEME_NAME[theme]}`} aria-pressed={picker} onClick={() => setPicker(true)}>
-          🎨
+          Giao diện
         </button>
       </div>
       {picker && (
@@ -385,7 +389,7 @@ export default function CoTuongBoard({ view: v, mySeat, seats, canAct, act, hint
       )}
       {note && <p className="xq-note" role="status">{note}</p>}
       {v.over && <p className="mg-alert">{v.reason}</p>}
-      <small>{v.over ? "" : v.turn === mySeat ? (hint ? "💡 Đi quân đang sáng xanh" : "Tới lượt bạn") : "Đối thủ đang nghĩ…"}</small>
+      <small>{v.over ? "" : v.turn === mySeat ? (hint ? "Đi quân đang sáng xanh" : "Tới lượt bạn") : "Đối thủ đang nghĩ…"}</small>
       <ConfirmMoveToggle on={confirm.on} onToggle={confirm.toggle} />
     </div>
   );

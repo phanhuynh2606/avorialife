@@ -80,7 +80,7 @@ export function PlayerCardSheet({ target, rt, onClose, onToast, onVisit }: Playe
         {(target.guildTag || target.spouse) && (
           <div className="gpn-section" style={{ padding: "10px 12px", overflowWrap: "anywhere" }}>
             {target.guildTag && <div>Bang hội: <b style={{ color: "#ffd45a" }}>[{target.guildTag}]</b></div>}
-            {target.spouse && <div>💍 Phu thê cùng {target.spouse}</div>}
+            {target.spouse && <div>Phu thê cùng {target.spouse}</div>}
           </div>
         )}
         {relation === null && <p className="gpn-empty">Đang tải…</p>}

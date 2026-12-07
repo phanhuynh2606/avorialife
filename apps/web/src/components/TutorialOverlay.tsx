@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import { CITY_INTRO_DIALOG, TUTORIAL_DIALOG, TUTORIAL_HINTS, tutorialSpeaker } from "@avoria/game-config";
 import { api, ApiError } from "../lib/api";
-import { Icon } from "./icons";
+import { GiPlantSeed, GiPresent, Icon } from "./icons";
+import { CloseIcon } from "./svgIcons";
 import type { DailyQuestResponse } from "./QuestPanel";
 import { unlocksBetween } from "./UnlockCard";
 
@@ -96,7 +97,7 @@ export function TutorialOverlay({ quest, intro, level, harvestReady, onClose, on
         </div>
       </div>
       <button type="button" className="tut-skip" aria-label="Bỏ qua hướng dẫn" title="Đóng hướng dẫn" disabled={busy}
-        onClick={(e) => { e.stopPropagation(); close(); }}>✕</button>
+        onClick={(e) => { e.stopPropagation(); close(); }}><CloseIcon /></button>
     </section>
   </div>;
 }
@@ -124,7 +125,7 @@ export function TutorialPin({
       className={`story-pin ${quest.claimable ? "claimable" : "active"}`}
       onClick={onOpen}
     >
-      <span aria-hidden>{quest.claimable ? "🎁" : "🌱"}</span>
+      {quest.claimable ? <GiPresent /> : <GiPlantSeed />}
       <span className="story-pin-txt">
         <b>{`Tân thủ ${step}/${total}: ${quest.name}`}</b>
         <small>{sub}</small>
@@ -153,14 +154,14 @@ export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; 
         <div className="tut-body">
           <div className="tut-head">
             <span className="tut-name">Bà Tư</span>
-            <span className="tut-goal">🗺️ Lần đầu ra phố · {line + 1}/{CITY_INTRO_DIALOG.length}</span>
+            <span className="tut-goal">Lần đầu ra phố · {line + 1}/{CITY_INTRO_DIALOG.length}</span>
           </div>
           <p className="tut-text" key={line}>{CITY_INTRO_DIALOG[line]}</p>
           <div className="tut-foot">
             {last ? (
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" className="gpn-btn sm" onClick={(e) => { e.stopPropagation(); onOpenMap(); }}>
-                  🗺️ Mở Bản đồ
+                  <Icon.map /> Mở Bản đồ
                 </button>
                 <button type="button" className="gpn-btn sm alt" onClick={(e) => { e.stopPropagation(); onClose(); }}>
                   Tự khám phá
@@ -172,7 +173,7 @@ export function CityIntroOverlay({ onClose, onOpenMap }: { onClose: () => void; 
           </div>
         </div>
         <button type="button" className="tut-skip" aria-label="Đóng" title="Đóng"
-          onClick={(e) => { e.stopPropagation(); onClose(); }}>✕</button>
+          onClick={(e) => { e.stopPropagation(); onClose(); }}><CloseIcon /></button>
       </section>
     </div>
   );

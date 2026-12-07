@@ -465,7 +465,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
     () =>
       bridge.onCommand((c) => {
         if (c.type === "setNavRoute") setRoute(c.points);
-        if (c.type === "shipperPractice") setPractice(c.active ? c : null);
+        if (c.type === "shipperPractice") setPractice(c.key ? c : null);
       }),
     [bridge],
   );
@@ -550,8 +550,9 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
           />
         </instancedMesh>
       )}
-      {practice ? (
-        <ShipperPracticeMarker holdSeconds={practice.holdSeconds} maxSpeed={practice.maxSpeed} />
+      {practice?.key ? (
+        <ShipperPracticeMarker key={practice.key} progressKey={practice.key} bridge={bridge}
+          holdSeconds={practice.holdSeconds} maxSpeed={practice.maxSpeed} />
       ) : end && <mesh
         position={[end.x, citySurfaceHeight(end.x, end.y) + 0.07, end.y]}
         rotation-x={-Math.PI / 2}

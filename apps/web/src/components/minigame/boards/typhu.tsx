@@ -85,17 +85,17 @@ const TyPhu3D = dynamic(() => import("./typhu3d"), {
   loading: () => <div className="cn3d-canvas cn3d-loading">Đang dựng bàn 3D…</div>,
 });
 const CAMS: { v: CamMode; label: string; title: string }[] = [
-  { v: "board", label: "📐", title: "Toàn bàn" },
-  { v: "follow", label: "🎯", title: "Theo dõi" },
-  { v: "top", label: "⬇️", title: "Từ trên" },
+  { v: "board", label: "Bàn", title: "Toàn bàn" },
+  { v: "follow", label: "Theo dõi", title: "Theo dõi" },
+  { v: "top", label: "Trên cao", title: "Từ trên" },
 ];
 const THEMES: { v: Theme; label: string; title: string }[] = [
-  { v: "day", label: "☀️", title: "Ngày nắng" },
-  { v: "dusk", label: "🌇", title: "Hoàng hôn" },
-  { v: "night", label: "🌙", title: "Đêm Phố Cổ" },
+  { v: "day", label: "Ngày", title: "Ngày nắng" },
+  { v: "dusk", label: "Chiều", title: "Hoàng hôn" },
+  { v: "night", label: "Đêm", title: "Đêm Phố Cổ" },
 ];
 const RENT_LV = ["Đất trống", "1 nhà", "2 nhà", "3 nhà", "4 nhà"];
-const SEAT_HAT = ["👒", "🧢", "🎀", "👑", "🧶", "🎩"];
+
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 // Góc xoay khối 3D CSS để mặt tương ứng hướng thẳng ra người xem
 const FACE_ROT: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
@@ -241,7 +241,7 @@ function TpDiceOverlay({ values, power, ms, destName, rollKey }: { values: [numb
       <div className="tp-dsum">
         {values[0]} + {values[1]} = <b>{sum}</b>
         {values[0] === values[1] && <em> ĐÔI!</em>}
-        {destName && <span className="tp-dto">→ 📍 {destName}</span>}
+        {destName && <span className="tp-dto">→ {destName}</span>}
       </div>
     </div>
   );
@@ -297,7 +297,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
     v.players.forEach((p, k) => {
       const d = p.cash - (prev.players[k]?.cash ?? p.cash);
       if (d) fx.float(`${d > 0 ? "+" : ""}${d}`, cashEls.current[k], d > 0);
-      if (p.bankrupt && !prev.players[k]?.bankrupt) { fx.banner(`${name(k)} phá sản! 💸`, "red"); fx.shake(); }
+      if (p.bankrupt && !prev.players[k]?.bankrupt) { fx.banner(`${name(k)} phá sản!`, "red"); fx.shake(); }
     });
     const rolledNow = !!(v.lastRoll && (v.lastRoll.join() !== prev.lastRoll?.join() || (v.rolled && !prev.rolled)));
     if (rolledNow && v.lastRoll) {
@@ -408,9 +408,9 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
         {t.kind === "station" && <span className="tp-st-hd">BẾN XE</span>}
         <span className="tp-tile-in">
           {tileImg(t) && <img className="tp-ico" src={`/minigames/typhu/${tileImg(t)}.webp`} alt="" />}
-          {t.kind === "station" && <span className="tp-c-ic">🚌</span>}
-          {t.kind === "utility" && <span className="tp-c-ic">{/Điện/.test(t.name) ? "⚡" : "💧"}</span>}
-          {t.kind === "tax" && <span className="tp-c-ic">🧾</span>}
+          {t.kind === "station" && <span className="tp-c-ic">Bến</span>}
+          {t.kind === "utility" && <span className="tp-c-ic">{/Điện/.test(t.name) ? "Điện" : "Nước"}</span>}
+          {t.kind === "tax" && <span className="tp-c-ic">Thuế</span>}
           <span className="tp-name">
             {t.kind === "station" ? t.name.replace(/^Bến Xe\s+/i, "")
               : t.kind === "utility" ? t.name.replace(/^Công ty\s+/i, "")
@@ -433,7 +433,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           <span className="tp-tokens">
             {here.map((k) => (
               <i key={k} className={k === v.turn && ph.t !== "over" ? "active" : undefined} style={{ background: TOKEN[k], ["--tc" as string]: TOKEN[k] }} title={name(k)}>
-                {SEAT_HAT[k % SEAT_HAT.length]}
+                {k + 1}
               </i>
             ))}
           </span>
@@ -488,7 +488,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           Vòng {v.round}{v.rules.maxRounds > 0 ? `/${v.rules.maxRounds}` : ""}
         </span>
         <span className={`tp-turn-pill${myTurn ? " mine" : ""}`} role="status">
-          {ph.t === "over" ? (v.winner === null ? "🤝 Hoà" : `🏆 ${name(v.winner)} thắng!`) : myTurn ? "🎲 Tới lượt bạn!" : <><StatusIcon.stopwatch /> Lượt {name(v.turn)}</>}
+          {ph.t === "over" ? (v.winner === null ? "Hoà" : `${name(v.winner)} thắng!`) : myTurn ? "Tới lượt bạn!" : <><StatusIcon.stopwatch /> Lượt {name(v.turn)}</>}
         </span>
         <div className="tp-tools">
           <button
@@ -498,7 +498,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
             title={canGL ? "Chuyển 2D / 3D" : "Máy không hỗ trợ 3D (WebGL)"}
             onClick={() => pref<"2d" | "3d">("avoria.tp.mode", setMode)(mode === "3d" ? "2d" : "3d")}
           >
-            {mode === "3d" ? "🗺️ 2D" : "🏙️ 3D"}
+            {mode === "3d" ? "2D" : "3D"}
           </button>
           {mode === "2d" && (
             <button
@@ -508,7 +508,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
               aria-pressed={zoom2d}
               onClick={() => setZoom2d((z) => !z)}
             >
-              {zoom2d ? "🔎 Toàn bàn" : "🔍 Phóng to"}
+              {zoom2d ? "Toàn bàn" : "Phóng to"}
             </button>
           )}
           {mode === "3d" && (
@@ -531,7 +531,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
             </>
           )}
           <button type="button" className="tp-chip ic" aria-label={muted ? "Bật âm" : "Tắt âm"} onClick={() => setSfxMuted(!muted)}>
-            {muted ? "🔇" : "🔊"}
+            {muted ? "Bật tiếng" : "Tắt tiếng"}
           </button>
         </div>
       </header>
@@ -546,18 +546,18 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
               className={`tp-pc${k === v.turn && ph.t !== "over" ? " turn" : ""}${p.bankrupt ? " out" : ""}`}
               style={{ ["--pc" as string]: TOKEN[k] }}
             >
-              <span className="tp-pc-av" aria-hidden>{SEAT_HAT[k % SEAT_HAT.length]}</span>
+              <span className="tp-pc-av" aria-hidden>{k + 1}</span>
               <div className="tp-pc-tx">
                 <div className="tp-pc-nm">{name(k)}{k === mySeat && " (bạn)"}</div>
                 <div className="tp-pc-cs">{p.cash.toLocaleString("vi-VN")}</div>
                 <div className="tp-pc-wo">
-                  🏠 {ownedCount(k)} đất
-                  {p.jailed && " · 🔒 Tù"}
-                  {p.jailCards.length > 0 && ` · 🎫×${p.jailCards.length}`}
+                  {ownedCount(k)} đất
+                  {p.jailed && " · Tù"}
+                  {p.jailCards.length > 0 && ` · ${p.jailCards.length} vé`}
                   {p.bankrupt && " · Phá sản"}
                 </div>
               </div>
-              {p.jailed && <span className="tp-pc-st">🔒</span>}
+              {p.jailed && <span className="tp-pc-st">Tù</span>}
             </li>
           ))}
         </ul>
@@ -598,7 +598,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
             <div className={`tp-recap${recapOpen ? " open" : ""}`}>
               <div className="tp-rc-top">
                 <button type="button" className="tp-rc-main" onClick={() => setRecapOpen((o) => !o)}>
-                  <span>📋 {lastLog}</span>
+                  <span>{lastLog}</span>
                   {v.log.length > 1 && <em className="tp-rc-more">{v.log.length}</em>}
                   <i className="tp-rc-car">{recapOpen ? "▴" : "▾"}</i>
                 </button>
@@ -630,13 +630,13 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                   ? ph.t === "roll" ? "Bấm hoặc giữ nút Đổ xúc xắc"
                     : ph.t === "buy" ? `Mua ${label(v.board[ph.tile]!)}?`
                     : ph.t === "auction" ? `Đấu giá ${label(v.board[ph.tile]!)} — giá ${ph.bid}${ph.leader !== null ? ` (${name(ph.leader)})` : ""}`
-                    : ph.t === "travel" ? `✈️ Chọn ô trên bàn để bay tới (vé ${v.rules.travelFee})`
+                    : ph.t === "travel" ? `Chọn ô trên bàn để bay tới (vé ${v.rules.travelFee})`
                     : ph.t === "debt" ? `Phải trả ${ph.amount} — bấm ô để bán nhà / thế chấp`
                     : ph.t === "trade" ? `${name(ph.offer.from)} gửi đề nghị giao dịch`
                     : "Quản lý đất hoặc kết thúc lượt"
                   : `Đang chờ ${name(v.turn)}…`}
             </span>
-            {v.lastRoll && <span className="tp-dice-r">🎲 {v.lastRoll[0]} + {v.lastRoll[1]}</span>}
+            {v.lastRoll && <span className="tp-dice-r">{v.lastRoll[0]} + {v.lastRoll[1]}</span>}
           </div>
 
           {/* Thẻ mini ô đất đang mua / đấu giá giống BGVN: thanh màu + tên phố · Quận + giá & mức thuê + nút Chi tiết */}
@@ -650,7 +650,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                   {actionTile.kind === "street" && ` · thuê ${actionTile.rent[0]}→${actionTile.rent[5]}`}
                 </small>
               </div>
-              <button type="button" className="tp-btn ghost sm" onClick={() => setSel(actionTileIdx)}>ℹ️ Chi tiết</button>
+              <button type="button" className="tp-btn ghost sm" onClick={() => setSel(actionTileIdx)}>Chi tiết</button>
             </div>
           )}
 
@@ -710,7 +710,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                   {v.tradeImpact &&
                     [impactText(name(ph.offer.from), v.tradeImpact.from), impactText("Bạn", v.tradeImpact.to)]
                       .filter(Boolean)
-                      .map((w) => <div key={w} className="tp-tr-warn">⚠️ {w}</div>)}
+                      .map((w) => <div key={w} className="tp-tr-warn">{w}</div>)}
                   <button className="tp-btn green main" type="button" onClick={() => act({ type: "tradeAccept" })}>Đồng ý</button>
                   <button className="tp-btn red" type="button" onClick={() => act({ type: "tradeReject" })}>Từ chối</button>
                 </>
@@ -722,7 +722,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                   )}
                   {me && v.tiles[me.pos]!.owner === mySeat && v.board[me.pos]!.kind === "street" && !buildBlockReason(me.pos) && (
                     <button className="tp-btn blue" type="button" onClick={() => (v.rules.buildOnLanding ? setBuildModal(me.pos) : setSel(me.pos))}>
-                      🏗️ Xây nhà
+                      Xây nhà
                     </button>
                   )}
                   <button className="tp-btn pri main" type="button" onClick={() => act({ type: "endTurn" })}>Kết thúc lượt</button>
@@ -747,11 +747,11 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
             ) : (
               <div className="tp-btns">
                 <button className="tp-btn ghost sm" type="button" onClick={() => setAssetsOpen(true)}>
-                  🏗️ Tài sản ({ownedCount(mySeat)})
+                  Tài sản ({ownedCount(mySeat)})
                 </button>
                 {myTurn && (ph.t === "roll" || ph.t === "manage") && (
                   <button className="tp-btn ghost sm" type="button" onClick={() => setTrading(true)}>
-                    🤝 Giao dịch
+                    Giao dịch
                   </button>
                 )}
               </div>
@@ -785,9 +785,9 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           <div className="tp-sheet-bg" role="presentation" onClick={() => setAssetsOpen(false)}>
             <div className="tp-modal" role="dialog" aria-label="Tài sản của bạn" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="tp-close-x" aria-label="Đóng" onClick={() => setAssetsOpen(false)}>✕</button>
-              <h2>🏗️ Tài sản của Bạn</h2>
+              <h2>Tài sản của Bạn</h2>
               <p className="tp-sub">Xây nhà · bán nhà · thế chấp · chuộc đất</p>
-              <p className="tp-cash-line">💵 <b>{me.cash.toLocaleString("vi-VN")}</b> tiền mặt</p>
+              <p className="tp-cash-line"><b>{me.cash.toLocaleString("vi-VN")}</b> tiền mặt</p>
               {groups.size === 0 ? (
                 <p className="tp-empty">Bạn chưa sở hữu ô đất nào.</p>
               ) : (
@@ -808,30 +808,30 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                               <b>{label(t)}</b>
                               <small>
                                 {st.mortgaged ? " · Đang thế chấp"
-                                  : st.houses === 5 ? (v.rules.landmark ? " · 🏛️ Landmark" : " · 🏨 Khách sạn")
-                                  : st.houses > 0 ? ` · 🏠×${st.houses}`
+                                  : st.houses === 5 ? (v.rules.landmark ? " · Landmark" : " · Khách sạn")
+                                  : st.houses > 0 ? ` · ${st.houses} nhà`
                                   : ` · ${price}`}
                               </small>
                             </button>
                             <div className="tp-asset-btns">
                               {canBuildHere && t.kind === "street" && (
                                 <button type="button" className="tp-btn green sm" onClick={() => (v.rules.buildOnLanding ? (setAssetsOpen(false), setBuildModal(idx)) : act({ type: "build", tile: idx }))}>
-                                  🏗️ Xây −{t.house}
+                                  Xây −{t.house}
                                 </button>
                               )}
                               {canManage && st.houses > 0 && t.kind === "street" && (
                                 <button type="button" className="tp-btn gold sm" onClick={() => act({ type: "sell", tile: idx })}>
-                                  🔨 Bán nhà +{Math.floor(t.house / 2)}
+                                  Bán nhà +{Math.floor(t.house / 2)}
                                 </button>
                               )}
                               {canManage && st.houses === 0 && !st.mortgaged && (
                                 <button type="button" className="tp-btn ghost sm" onClick={() => act({ type: "mortgage", tile: idx })}>
-                                  🏛️ Thế chấp +{mortGain}
+                                  Thế chấp +{mortGain}
                                 </button>
                               )}
                               {canManage && st.mortgaged && ph.t !== "debt" && (
                                 <button type="button" className="tp-btn blue sm" disabled={me.cash < unmortCost} onClick={() => act({ type: "unmortgage", tile: idx })}>
-                                  🔓 Chuộc −{unmortCost}
+                                  Chuộc −{unmortCost}
                                 </button>
                               )}
                             </div>
@@ -862,7 +862,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
           <div className="tp-sheet-bg" role="presentation" onClick={() => setBuildModal(null)}>
             <div className="tp-modal" role="dialog" aria-label={`Xây nhà ở ${t.name}`} onClick={(e) => e.stopPropagation()}>
               <button type="button" className="tp-close-x" aria-label="Đóng" onClick={() => setBuildModal(null)}>✕</button>
-              <h2>🏗️ Xây mấy nhà?</h2>
+              <h2>Xây mấy nhà?</h2>
               <div className="tp-ask-card">
                 <div className="tp-ask-hd" style={{ background: GROUP[t.group] ?? "#24314d" }}>
                   <small>Bạn vừa dừng ở đất của mình</small>
@@ -886,7 +886,7 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                         disabled={me.cash < cost}
                         onClick={() => { act({ type: "build", tile: buildModal, count: cnt }); setBuildModal(null); }}
                       >
-                        <span>🏠 {cnt} nhà</span>
+                        <span>{cnt} nhà</span>
                         <small>−{cost} · thuê {nextRent}</small>
                       </button>
                     );
@@ -900,11 +900,11 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
                   disabled={me.cash < t.house}
                   onClick={() => { act({ type: "build", tile: buildModal }); setBuildModal(null); }}
                 >
-                  🏛️ Lên {v.rules.landmark ? "Landmark" : "Khách sạn"} (−{t.house} · thuê {t.rent[5]})
+                  Lên {v.rules.landmark ? "Landmark" : "Khách sạn"} (−{t.house} · thuê {t.rent[5]})
                 </button>
               )}
               <p className="tp-law-note">
-                Luật Nhanh kiểu Việt: chỉ xây được ở ô vừa dừng. Có sẵn 4 nhà thì lần dừng sau mới lên được 🏛️ Landmark.
+                Luật Nhanh kiểu Việt: chỉ xây được ở ô vừa dừng. Có sẵn 4 nhà thì lần dừng sau mới lên được Landmark.
               </p>
               <button type="button" className="tp-btn ghost" style={{ width: "100%", marginTop: 8 }} onClick={() => setBuildModal(null)}>
                 Thôi, để sau
@@ -946,20 +946,20 @@ export default function TyPhuBoard({ view: v, mySeat, seats, canAct, act }: Boar
               </div>
             </div>
             {travelPick && (
-              <button className="tp-btn blue" style={{ width: "100%", marginTop: 10 }} type="button" onClick={() => { act({ type: "travel", to: sel }); setSel(null); }}>✈️ Bay tới đây</button>
+              <button className="tp-btn blue" style={{ width: "100%", marginTop: 10 }} type="button" onClick={() => { act({ type: "travel", to: sel }); setSel(null); }}>Bay tới đây</button>
             )}
             {iOwnSel && canManage && (
               <div className="tp-sheet-acts">
                 {selTile.kind === "street" && ph.t !== "debt" && selState.houses < 5 && (() => {
                   const why = buildBlockReason(sel);
-                  if (why) return <p className="tp-law-note">ℹ️ Chưa thể xây: <b>{why}</b></p>;
+                  if (why) return <p className="tp-law-note">Chưa thể xây: <b>{why}</b></p>;
                   return v.rules.buildOnLanding && selState.houses < 4 ? (
                     <button className="tp-btn green" type="button" onClick={() => { setSel(null); setBuildModal(sel); }}>
-                      🏗️ Chọn số nhà muốn xây
+                      Chọn số nhà muốn xây
                     </button>
                   ) : (
                     <button className="tp-btn green" type="button" onClick={() => act({ type: "build", tile: sel })}>
-                      {selState.houses === 4 ? (v.rules.landmark ? "🏛️ Lên Landmark" : "🏨 Lên khách sạn") : "🏗️ Xây nhà"} (−{selTile.house} · thuê {selTile.rent[selState.houses + 1]})
+                      {selState.houses === 4 ? (v.rules.landmark ? "Lên Landmark" : "Lên khách sạn") : "Xây nhà"} (−{selTile.house} · thuê {selTile.rent[selState.houses + 1]})
                     </button>
                   );
                 })()}

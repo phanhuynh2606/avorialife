@@ -454,16 +454,6 @@ export function ShipperPanel({
                     Dẫn đường tới tiệm Chú Bảy
                   </button>
                 )}
-                {practice.step < SHIPPER_PRACTICE_STEP.APP && (
-                  <button className="gpn-btn sm" type="button" disabled={busy || !inCity} onClick={() => void profileOp("practice")}>
-                    {["Xác nhận đã lên xe", "Xác nhận tới cọc", "Xác nhận đã dừng"][practice.step]}
-                  </button>
-                )}
-                {practice.step === SHIPPER_PRACTICE_STEP.APP && receiving && (
-                  <button className="gpn-btn sm" type="button" disabled={busy || !inCity} onClick={() => setReceiving(true)}>
-                    Xác nhận đang nhận đơn
-                  </button>
-                )}
               </div>
             )}
             {!active && (
