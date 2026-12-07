@@ -606,6 +606,7 @@ export function CityMap2D({
       {/* Biển tên POI đang chọn */}
       {interactive && activePoi && (
         <g
+          className="cm-selected-poi-label"
           transform={`translate(${clamp(activePoi.at.x, vb.x + 56 * s, vb.x + vb.vw - 56 * s)} ${Math.max(activePoi.at.y - (showPoiArt ? 24 : 12) * s, vb.y + 13 * s)})`}
           pointerEvents="none"
         >

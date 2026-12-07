@@ -45,7 +45,7 @@ export function ShipperRegistration({
           Có xe
         </label>
       </div>
-      <fieldset>
+      <fieldset className="shipper-pledges">
         <legend>Ba cam kết của tài xế</legend>
         {SHIPPER_PLEDGES.map((pledge) => (
           <label className="gpn-check-row" key={pledge}>

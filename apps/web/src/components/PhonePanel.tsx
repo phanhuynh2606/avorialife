@@ -256,7 +256,7 @@ export function PhonePanel({
                   screen === PHONE_APP.MAP ? "ph-map-app" : "ph-inline-app"
                 }
               >
-                <div className="ph-map-head">
+                <header className="ph-map-head">
                   <button
                     type="button"
                     className="ph-map-back"
@@ -264,7 +264,7 @@ export function PhonePanel({
                   >
                     ‹ Về
                   </button>
-                  <b>{appTitle}</b>
+                  <h2>{appTitle}</h2>
                   {screen === PHONE_APP.MAP && (
                     <button
                       type="button"
@@ -274,7 +274,7 @@ export function PhonePanel({
                       ⤢ Phóng to
                     </button>
                   )}
-                </div>
+                </header>
                 {screen === PHONE_APP.MAP ? (
                   <>
                     <div className="cm-filters ph-map-filters">
@@ -397,7 +397,7 @@ export function PhonePanel({
                     </div>
                   </>
                 ) : (
-                  <div className="ph-inline-body" key={screen}>
+                  <div className="ph-inline-body" data-phone-app={screen} key={screen}>
                     {screen === PHONE_APP.EVENTS ? (
                       <PhoneEventsCard onChanged={onEventsChanged} />
                     ) : (

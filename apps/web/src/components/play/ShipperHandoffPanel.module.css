@@ -91,3 +91,22 @@
   border-radius: 6px;
   padding: 7px;
 }
+
+:global(.ph-inline-body) .panel {
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--phone-line);
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+}
+
+:global(.ph-inline-body) .panel button {
+  border-color: transparent;
+  color: #fff;
+  background: var(--phone-action);
+}
+
+:global(.ph-inline-body) .panel :is(button, input):focus-visible {
+  outline-color: var(--phone-blue);
+}

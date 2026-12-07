@@ -93,6 +93,28 @@ describe("Điện thoại", () => {
     expect(html).toContain('aria-pressed="false">Ra</button>');
   });
 
+  it("Ví nhóm theo ngày Việt Nam và thể hiện từng chiều khi đổi tiền", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T17:15:00Z"));
+    try {
+      vi.mocked(useState).mockReturnValueOnce([{
+        items: [
+          { id: "1", createdAt: "2026-12-06T17:05:00Z", reason: "Đổi tiền", changes: { gold: "-300", gems: "1", tickets: "0" } },
+          { id: "2", createdAt: "2026-12-06T16:55:00Z", reason: "Nhận thưởng", changes: { gold: "450", gems: "0", tickets: "0" } },
+          { id: "3", createdAt: "2026-12-05T16:30:00Z", reason: "Mua vé", changes: { gold: "-50", gems: "0", tickets: "0" } },
+        ],
+        nextCursor: null,
+      }, vi.fn()]);
+      const html = renderToStaticMarkup(createElement(PhoneWallet, { profile: { gold: "600", gems: 1, tickets: 0 } }));
+      expect(html).toMatch(/Hôm nay.*Đổi tiền.*Hôm qua.*Nhận thưởng.*05\/12.*Mua vé/);
+      expect(html).toContain("−300 Xu");
+      expect(html).toContain("+1 Ngọc");
+      expect(html).toContain("+450 Xu");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hướng dẫn nhiệm vụ ngày giao đơn ở nút Đơn hàng", () => {
     expect(
       DAILY_QUEST_POOL.find((quest) => quest.code === "d_order")?.locations,
