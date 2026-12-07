@@ -7766,7 +7766,9 @@ button.pc-card:disabled { cursor: default; }
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
-.vhud-item:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 230, 180, 0.34); }
+.vhud-item:not(:disabled):hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 230, 180, 0.34); }
+.vhud-item:disabled { cursor: not-allowed; opacity: 0.6; }
+.vhud-selection-hint { margin: 4px 0 8px; color: #f5e6c8; overflow-wrap: break-word; }
 .vhud-item.active {
   background: rgba(217, 154, 28, 0.22);
   border-color: #fbbf24;

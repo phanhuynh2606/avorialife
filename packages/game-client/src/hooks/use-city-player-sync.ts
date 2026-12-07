@@ -140,7 +140,8 @@ export function useCityPlayerSync(
     if (!city || !bridge) return;
     const at = performance.now();
     const prev = sent.current;
-    if (!vaultPhase && at - prev.at < CITY_SEND_MS) return;
+    // Lên/xuống xe cần tới server trước thao tác đổi xe hoặc vào bãi kế tiếp.
+    if (!vaultPhase && riding === prev.riding && at - prev.at < CITY_SEND_MS) return;
     const speed = Math.abs(rideV.current);
     const vehicleYaw = riding ? vehicleYawDelta(0, yaw.current) : undefined;
     if (

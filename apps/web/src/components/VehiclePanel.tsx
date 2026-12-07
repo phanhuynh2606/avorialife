@@ -49,6 +49,7 @@ function useBusy(onToast: (m: string) => void) {
 export function VehicleShop({
   level,
   state,
+  selectionBlock,
   onChanged,
   onToast,
   shop = "tiem_xe_dap",
@@ -59,6 +60,7 @@ export function VehicleShop({
   shop?: string;
   level: number;
   state: VehicleState;
+  selectionBlock: string | null;
   onChanged: (next: VehicleState) => void;
   onToast: (m: string) => void;
 }) {
@@ -104,7 +106,7 @@ export function VehicleShop({
           <span>{v.energy === "electric" ? <VehIcon.battery /> : v.energy === "petrol" ? <VehIcon.fuel /> : <VehIcon.pedal />} {v.rangeM ? `${km(v.rangeM)} km` : ENERGY_LABEL[v.energy]}</span>
         </div>
         {owned ? (
-          <button type="button" className="vh-btn vh-btn-go" disabled={busy || active} onClick={choose}>
+          <button type="button" className="vh-btn vh-btn-go" disabled={busy || active || !!selectionBlock} onClick={choose}>
             {active ? "Đang đi" : <><VehIcon.key /> Đi xe này</>}
           </button>
         ) : (
@@ -126,6 +128,7 @@ export function VehicleShop({
   return (
     <div className="gpn-qlist">
       <p>Đạt cấp là mở mua, có thể sở hữu nhiều xe và chọn xe muốn đi. Phím <b>B</b> để lên/xuống xe ngoài phố.</p>
+      {selectionBlock && <p className="gpn-hint">{selectionBlock}</p>}
       {vehicles.some(([, v]) => v.kind === "car") ? CAR_SHOP_GROUPS.map(({ label, codes }) => {
         const models = vehicles.filter(([code]) => codes.includes(code));
         return models.length > 0 && (
@@ -268,7 +271,8 @@ export function FuelStation({
 /** Đồng hồ tốc độ/nhiên liệu + nút điều khiển và bảng gọi xe nhanh ngoài phố. */
 export function VehicleGauge({
   state,
-  onSelect,
+  selectionBlock,
+  onChanged,
   onCharged,
   onToast,
   bridge,
@@ -278,7 +282,8 @@ export function VehicleGauge({
 }: {
   bridge: GameBridge;
   state: VehicleState;
-  onSelect: (kind: VehicleCode | null) => void;
+  selectionBlock: string | null;
+  onChanged: (state: VehicleState) => void;
   /** Sạc nhanh xong: bỏ chargeUntil của xe này. */
   onCharged: (kind: VehicleCode) => void;
   onToast: (m: string) => void;
@@ -287,8 +292,18 @@ export function VehicleGauge({
   onNearestStation?: (position: { x: number; y: number }, energy: "petrol" | "electric") => void;
 }) {
   const [callerOpen, setCallerOpen] = useState(false);
+  const [selecting, run] = useBusy(onToast);
   const [{ kmh, riding }, setRide] = useState({ kmh: 0, riding: false });
   const position = useRef({ x: 0, y: 0 });
+  const select = (kind: VehicleCode | null) =>
+    run(async () => {
+      onChanged(await api<VehicleState>("v1/city/vehicles/active", {
+        method: "POST",
+        body: JSON.stringify({ kind }),
+      }));
+      setCallerOpen(false);
+      if (kind) onToast(`Đã chọn ${VEHICLES[kind]?.name ?? kind}. Bấm B hoặc nút Lên xe.`);
+    }, "Chưa đổi được xe");
   useEffect(() => bridge.onEvent((event) => {
     if (event.type !== "cityMove") return;
     position.current = { x: event.x, y: event.y };
@@ -330,14 +345,13 @@ export function VehicleGauge({
               ✕
             </button>
           </div>
+          {selectionBlock && <p className="vhud-selection-hint">{selectionBlock}</p>}
           <div className="vhud-grid">
             <button
               type="button"
               className={`vhud-item ${state.active === null ? "active" : ""}`}
-              onClick={() => {
-                onSelect(null);
-                setCallerOpen(false);
-              }}
+              disabled={selecting || !!selectionBlock || state.active === null}
+              onClick={() => void select(null)}
             >
               <span className="vhud-item-ic"><GiWalk /></span>
               <span className="vhud-item-meta">
@@ -355,10 +369,8 @@ export function VehicleGauge({
                   key={v.kind}
                   type="button"
                   className={`vhud-item ${isCurrent ? "active" : ""}`}
-                  onClick={() => {
-                    onSelect(v.kind);
-                    setCallerOpen(false);
-                  }}
+                  disabled={selecting || !!selectionBlock || isCurrent}
+                  onClick={() => void select(v.kind)}
                 >
                   <img src={`/images/vehicles/${v.kind}.webp`} alt="" className="vhud-item-img" />
                   <span className="vhud-item-meta">

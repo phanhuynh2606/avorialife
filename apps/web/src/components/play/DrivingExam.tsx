@@ -143,7 +143,8 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
             <p>
               {board.offer.questionCount} câu · cần đúng ít nhất{" "}
               {board.offer.passScore} câu và đúng câu điểm liệt. Thực hành tối
-              đa {board.offer.practicalSeconds} giây.
+              đa {board.offer.practicalSeconds} giây. Chọn xe đúng hạng trước
+              khi đăng ký thi.
             </p>
             {Object.values(DRIVING_LICENSE).map((license) => {
               const previous = board.attempts.find(

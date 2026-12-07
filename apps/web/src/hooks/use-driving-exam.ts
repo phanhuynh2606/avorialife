@@ -21,6 +21,7 @@ const message = (error: unknown) =>
     : "Không kết nối được với trung tâm sát hạch";
 
 export function useDrivingExam(
+  enabled: boolean,
   inCity: boolean,
   inGround: boolean,
   groundReady: boolean,
@@ -90,13 +91,13 @@ export function useDrivingExam(
   );
 
   useEffect(() => {
-    if (!inCity) return;
+    if (!enabled) return;
     let current = true;
     void refresh(() => current);
     return () => {
       current = false;
     };
-  }, [inCity, panelOpen, refresh]);
+  }, [enabled, inCity, panelOpen, refresh]);
 
   const attemptId = active?.id;
   const phase = active?.phase;

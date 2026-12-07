@@ -177,7 +177,7 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
   });
 
 describe("Zone Gateway (task 21)", () => {
-  it("vào bãi thi A1 ngay sau khi đổi xe đang ngồi sang Xe cub cổ", async () => {
+  it("vào bãi thi A1 ngay sau khi xuống xe, đổi xe và lên lại trước bản tin Redis", async () => {
     const playerId = "exam-switch";
     const { at, zoneId } = LICENSE_CENTER_POI;
     saved.set(playerId, { ...at, zoneId });
@@ -213,19 +213,31 @@ describe("Zone Gateway (task 21)", () => {
       const { self } = await join(socket);
       move(socket, self.x, self.y, true, 0);
       await vi.waitFor(() =>
-        expect(JSON.parse(store.get(presenceKey(playerId))!).vehicle).toBe("car"),
+        expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
+          riding: true, vehicle: "car",
+        }),
+      );
+      move(socket, self.x, self.y, false);
+      await vi.waitFor(() =>
+        expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
+          riding: false, vehicle: null,
+        }),
       );
       vehicle = "motorbike";
-      await rt.reloadVehicle(playerId);
       const result = Promise.race([
         once<ZoneSnapshotEvent>(socket, RealtimeEvents.ZONE_SNAPSHOT),
         once(socket, RealtimeEvents.COMMAND_ERROR),
       ]);
+      move(socket, self.x, self.y, true, 0);
       socket.emit(RealtimeEvents.INTERIOR_ENTER, { code: DRIVING_GROUND.code });
       expect(await result).toMatchObject({ self: { riding: true } });
       expect(entry).toHaveBeenCalledWith(playerId, "motorbike", expect.anything());
+      expect(JSON.parse(store.get(presenceKey(playerId))!)).toMatchObject({
+        riding: true, exam: { vehicle: "motorbike" },
+      });
     } finally {
       socket.disconnect();
+      rt.io.close();
       examServer.close();
     }
   });

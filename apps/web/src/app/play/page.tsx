@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 // Nhập riêng bridge để three.js không lọt vào bundle tải đầu (GameCanvas tải sau qua dynamic)
 import { createGameBridge, type GameEvent } from "@avoria/game-client/bridge";
 import { DRIVING_GROUND, FUEL_STATIONS, INTERIORS, DIG_CONFIG, isCityPoiInteractive, isMinigameVenue, NPCS, HANG_HANH, POI_SERVICE, POIS, tutorialSpeaker, VEHICLES, WEATHER, type BarnType } from "@avoria/game-config";
-import { VehicleGauge, type VehicleState } from "../../components/VehiclePanel";
+import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
@@ -49,7 +49,7 @@ import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
-import { api, ApiError, idempotentApi, logout } from "../../lib/api";
+import { api, idempotentApi, logout } from "../../lib/api";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings, playbackSettings } from "../../lib/settings";
@@ -233,6 +233,7 @@ export default function PlayPage() {
     storyOpen, setStoryOpen, unlock, closeUnlock, unlockGuide, setUnlockGuide,
   } = useGuidance({ bridge, profile, guest, daily, farm, visiting: !!visiting, sceneReady, dialogSceneReady, refreshFarm });
   const cityPosition = useRef<{ spawn: typeof citySpawn; event: Extract<GameEvent, { type: "cityMove" }> } | null>(null);
+  const [riding, setRiding] = useState(false);
   const outdoors = place === "city" && !interior && !cityReconnecting;
   const audioPlace = place === "city" ? (interior ? "interior" : "city") : "farm";
   useBackgroundAudio(
@@ -259,10 +260,11 @@ export default function PlayPage() {
       void shipper.refresh().catch(() => undefined);
   }, [inDrivingGround, refreshAll, shipper.refresh]);
   const drivingExam = useDrivingExam(
-    !!profile && !guest && place === "city",
+    !!profile && !guest,
+    place === "city",
     inDrivingGround,
     inDrivingGround && sceneReady && !sceneFade && !sceneLoading,
-    drivingExamOpen,
+    drivingExamOpen || garageOpen || phoneOpen,
     bridge,
     onDrivingExamChanged,
   );
@@ -353,6 +355,7 @@ export default function PlayPage() {
     if (event.type === "cityMove") {
       // Điện thoại mở sau lần di chuyển cuối vẫn cần vị trí thật ngay khi hiển thị.
       cityPosition.current = { spawn: citySpawn, event };
+      setRiding(!!event.riding);
       sendMove(event.x, event.y, event.riding, event.vehicleYaw, event.vault);
       return;
     }
@@ -533,9 +536,17 @@ export default function PlayPage() {
     phoneOpen || mapOpen || vetOpen || drivingExamOpen || mgVenue || garageOpen || selectedTree || buyPlot !== null ||
     sideOpen || homeOpen || reportMsg || playerCard;
   const onPhoneChanged = () => void refreshAll().catch(() => undefined);
+  const vehicleSelectionBlock = place === "city" && riding
+    ? "Xuống xe trước khi đổi xe"
+    : shipper.board?.active
+      ? "Hoàn thành hoặc hủy đơn Crab trước khi đổi xe"
+      : drivingExam.active
+        ? "Kết thúc lượt thi sát hạch trước khi đổi xe"
+        : null;
   const garage = {
     state: vehicleState,
     inCity: place === "city",
+    selectionBlock: vehicleSelectionBlock,
     onChanged: setVehicleState,
     onDriveToCity: () => {
       if (!profile) return setToast("Đăng nhập để ra phố gặp mọi người");
@@ -618,6 +629,8 @@ export default function PlayPage() {
         <VehicleGauge
           bridge={bridge}
           state={vehicleState}
+          selectionBlock={vehicleSelectionBlock}
+          onChanged={setVehicleState}
           onToast={setToast}
           onToggleRide={() => bridge.send({ type: "toggleRide" })}
           onCycleView={() => bridge.send({ type: "cycleRideView" })}
@@ -632,17 +645,6 @@ export default function PlayPage() {
               vehicles: prev.vehicles.map((v) => (v.kind === kind ? { ...v, chargeUntil: null } : v)),
             }));
             void refreshAll().catch(() => undefined);
-          }}
-          onSelect={async (kind) => {
-            try {
-              setVehicleState(await api<VehicleState>("v1/city/vehicles/active", {
-                method: "POST",
-                body: JSON.stringify({ kind }),
-              }));
-              bridge.send({ type: "toggleRide", on: kind !== null });
-            } catch (e) {
-              setToast(e instanceof ApiError ? e.message : "Chưa đổi được xe");
-            }
           }}
         />
       )}
@@ -956,6 +958,7 @@ export default function PlayPage() {
       )}
       {cityPoi && createPortal(
         <CityPoiSheet
+          vehicleSelectionBlock={vehicleSelectionBlock}
           poi={cityPoi}
           level={profile?.level}
           side={sideQuests}

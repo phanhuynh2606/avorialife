@@ -108,7 +108,7 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 - Khi tái hiện xe tụt tốc ở `/play`, ghi DevTools Performance và tìm `avoria:vehicle:server` (lý do, sequence, độ lệch, tốc độ trước/sau) và `avoria:vehicle:client` (bó vỉa hoặc vật cản, vị trí va chạm, tốc độ trước/sau). Console có thể đọc bản ghi gần nhất mỗi nguồn bằng `performance.getEntriesByType("mark").filter(e => e.name.startsWith("avoria:vehicle:"))`.
 - `vehicles.tsx` dùng GLB cho mọi mã xe. Xe tạm ẩn trong lúc tải model. `VehicleLights.tsx` dùng vị trí đèn đo trên từng GLB và vệt sáng cộng màu dài 13 m. Presence gửi hướng xe đã xác thực để client suy ra chuyển động lùi.
 - `raincoat.tsx` gắn khớp áo mưa vào xương Mixamo đang chạy của preset. `scripts/build-raincoats.py` dựng hai dáng đi bộ và đi xe vào cùng một GLB trong `public/models/outfits/`.
-- `hooks/use-bicycle-transition.ts` điều khiển lên/xuống xe đạp với hai clip trong `apps/web/public/models/characters/bicycle-transitions.glb`. `hooks/use-foot-animation.ts` điều khiển giảm từ chạy sang đi, nhảy tại chỗ và vượt vật cản bằng clip trong `anims.glb`.
+- `hooks/use-bicycle-transition.ts` điều khiển lên/xuống xe đạp với hai clip trong `apps/web/public/models/characters/bicycle-transitions.glb`. `hooks/use-foot-animation.ts` điều khiển giảm từ chạy sang đi, nhảy tại chỗ, giữ hướng chạy lúc bật nhảy và vượt vật cản. `avatar/PresetAvatar.tsx` lấy đoạn cất và đáp từ clip `jumping` trong `anims.glb` để phát khi đang chạy.
 - `packages/game-config/src/player-vault.ts` tìm điểm đáp sau một vật cản thấp hơn nhân vật. Client và realtime dùng chung kiểm tra va chạm phố qua `hanoi-walk.ts`. `player-walk.ts` áp dụng cùng điều kiện cho rào trong và đồ trang trí đo được chiều cao ở vườn.
 - `avatar/VaultHand.tsx` căn tay trái lên bề mặt chống tay tính từ viền vật cản, trong nhịp chống của clip vượt rào gốc.
 - `npcs.tsx` tải GLB NPC và phát clip `walk` hoặc `Walking` đã có trong model. `npc-animation.ts` tạo tư thế và cử chỉ theo rig. Thử từng động tác tại `/lab/asset?m=npc` và thử Anh Tín đi từ ghế ra chào tại `/lab/asset?m=npcs&pilot=1`.
@@ -148,6 +148,8 @@ Hàm thuần, xác định được (test bằng Vitest): `farming.ts`, `chat.ts
 `server.ts` nối các phần; `chat-store.ts`, `chat-rate-limiter.ts`, `checkpoint-map.ts`; `interior/gateway.ts` (vào/ra/đổi tầng trong nhà: vùng riêng `in:<mã>` hoặc `in:<mã>#n` cho tầng n, `pickRoom` chọn tầng; presence vẫn ghi ở cửa ngoài phố); `minigame/` (`hub.ts` vòng đời bàn/lượt/bot, bàn gắn bàn 3D theo `spot`; `open-xu-match.ts` mở ván Xu; `table.ts` kiểu bàn/ghế, `HubError`, hàm thuần; `gateway.ts`, `config-source.ts`, `wallet-store.ts`). Tính năng mới = thư mục mới (`zone/`, `chat/`…), `server.ts` chỉ đăng ký.
 
 Thông tin bạn đời đi qua snapshot, spawn và `player:marriage`. `marriage:celebration` phát tới zone Công viên. `RemotePlayers.tsx` hiển thị nhẫn và tên bạn đời, còn `MarriageHearts.tsx` vẽ tim trong phạm vi cấu hình.
+
+`vehicles/runtime.ts` tuần tự hóa việc ghi nhiên liệu và đọc xe đã chọn. Gateway ghi Redis presence ngay khi trạng thái lên/xuống xe đổi để API dùng khi kiểm tra quyền đổi xe.
 
 ### `apps/worker` — job nền BullMQ
 1 file / job: `<tên>.worker.ts`, đăng ký trong `index.ts`. Job phải idempotent, có retry/backoff.

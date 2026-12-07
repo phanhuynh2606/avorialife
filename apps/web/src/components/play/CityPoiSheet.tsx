@@ -21,6 +21,7 @@ type Props = {
   level: number | undefined;
   side: DailyQuestResponse["side"];
   vehicleState: VehicleState;
+  vehicleSelectionBlock: string | null;
   onVehicleState(update: (prev: VehicleState) => VehicleState): void;
   onClose(): void;
   onOpenDrivingExam(): void;
@@ -33,7 +34,7 @@ type Props = {
 };
 
 /** Bảng dịch vụ khi tới 1 điểm ngoài phố (ăn, nghỉ, xe, xăng, câu cá, gội đầu, cờ bàn đá). */
-export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
+export function CityPoiSheet({ poi, level, side, vehicleState, vehicleSelectionBlock, onVehicleState, onClose, onOpenDrivingExam, onOpenMinigame, onOpenSide, onTalkBaTu, onChanged, onToast, rt }: Props) {
   const [busy, setBusy] = useState(false);
   const def = POIS.find((p) => p.code === poi);
   const has = (s: PoiService) => !!def?.services?.includes(s);
@@ -133,6 +134,7 @@ export function CityPoiSheet({ poi, level, side, vehicleState, onVehicleState, o
       )}
       {has(POI_SERVICE.VEHICLE_SHOP) && level !== undefined && (
         <VehicleShop
+          selectionBlock={vehicleSelectionBlock}
           confirmPurchase={purchase.request}
           shop={poi}
           level={level}

@@ -224,6 +224,11 @@ export class LicenseService {
       const ownedClasses = await ownedVehicleClasses(tx, playerId, fleet);
       if (!ownedClasses.has(requirement.kind))
         throw new BadRequestException(requirement.message);
+      if (
+        !player.activeVehicle ||
+        shipperClassForVehicle(fleet[player.activeVehicle]) !== requirement.kind
+      )
+        throw new BadRequestException("Chọn xe đúng hạng bằng trước khi đăng ký sát hạch");
       await assertNearPoi(this.redis, playerId, LICENSE_CENTER_POI.code, {
         outdoorsOnly: true,
       });

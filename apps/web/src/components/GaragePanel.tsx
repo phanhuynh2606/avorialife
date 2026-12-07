@@ -62,6 +62,7 @@ export function GaragePanel({
   state,
   inCity = false,
   embedded = false,
+  selectionBlock,
   onChanged,
   onDriveToCity,
   onClose,
@@ -70,6 +71,7 @@ export function GaragePanel({
   state: VehicleState;
   inCity?: boolean;
   embedded?: boolean;
+  selectionBlock: string | null;
   onChanged: (next: VehicleState) => void;
   onDriveToCity: () => void;
   onClose: () => void;
@@ -101,6 +103,7 @@ export function GaragePanel({
         <p style={{ margin: 0 }}>
           Chọn 1 chiếc đậu dưới lán để chuẩn bị ra phố. Đổ xăng & sạc điện thực hiện tại Cây xăng / Trạm sạc ngoài phố.
         </p>
+        {selectionBlock && <p className="gpn-hint">{selectionBlock}</p>}
         {state.vehicles.length === 0 ? (
           <p className="gpn-empty">
             Bạn chưa sở hữu xe nào. Đạt <b>Cấp 5</b> rồi ra <b>Tiệm Xe Đạp</b> ngoài phố để nhận Xe Đạp miễn phí!
@@ -122,7 +125,7 @@ export function GaragePanel({
                 </button>
               )}
               {active && (
-                <button type="button" className="gpn-btn alt" disabled={busy} onClick={() => void select(null)}>
+                <button type="button" className="gpn-btn alt" disabled={busy || !!selectionBlock} onClick={() => void select(null)}>
                   Cất xe (đi bộ)
                 </button>
               )}
@@ -135,7 +138,7 @@ export function GaragePanel({
                   fuelM={v.fuelM}
                   chargeUntil={v.chargeUntil ?? null}
                   active={state.active === v.kind}
-                  busy={busy}
+                  busy={busy || !!selectionBlock}
                   onSelect={() => void select(v.kind)}
                 />
               ))}

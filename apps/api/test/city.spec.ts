@@ -82,6 +82,8 @@ function fakeTx(player: Record<string, unknown> = {}, gold = 2000n, gems = 0, ti
       create: vi.fn(async ({ data }: any) => vehicles.push(data)),
       update: vi.fn(async ({ where, data }: any) => Object.assign(byKey(where)!, data)),
     },
+    shipperOrder: { findFirst: vi.fn().mockResolvedValue(null) },
+    drivingExamAttempt: { findFirst: vi.fn().mockResolvedValue(null) },
     ledgerTransaction: { create: vi.fn().mockResolvedValue({ id: "t1" }) },
     ledgerEntry: { create: vi.fn() },
     npcAffinity: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
@@ -264,6 +266,21 @@ describe("Task 55: Ngồi nghỉ 10 phút & Xe đạp", () => {
     expect(res.remainingGold).toBe(0);
     await expect(svc.buy("p_1", "classic", "g2", "GEMS")).rejects.toThrow(/không bán bằng Kim cương/);
     await expect(svc.buy("p_1", "khong_co", "g3")).rejects.toThrow(/Không có mẫu xe/);
+  });
+
+  it("nhận xe đầu tiên vào kho mà không tự chọn khi có lượt sát hạch", async () => {
+    const { at, zoneId } = poi("tiem_xe_dap");
+    const tx = fakeTx();
+    tx.drivingExamAttempt.findFirst.mockResolvedValue({ id: "exam" });
+    const svc = new VehicleService(
+      { $transaction: async (callback: (client: typeof tx) => unknown) => callback(tx) } as unknown as ConstructorParameters<typeof VehicleService>[0],
+      fakeRedis({ zoneId, ...at }) as unknown as ConstructorParameters<typeof VehicleService>[1],
+      cfg,
+    );
+    await expect(svc.buy("p_1", "bicycle", "b1")).resolves.toMatchObject({
+      active: null,
+      vehicles: [{ kind: "bicycle" }],
+    });
   });
 
   it("Nạp xăng đúng trạm: tính Xu theo phần thiếu, sai loại trạm hoặc đầy bình thì từ chối", async () => {

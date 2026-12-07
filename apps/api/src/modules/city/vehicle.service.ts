@@ -14,11 +14,11 @@ import {
   refuelCost,
   type VehicleCode,
 } from "@avoria/game-config";
-import type { PlayerVehicleView } from "@avoria/contracts";
+import { DRIVING_EXAM_PHASE, SHIPPER_RUNNING, type PlayerVehicleView } from "@avoria/contracts";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { withIdempotency } from "../../common/idempotency";
-import { lockPlayer } from "../../common/player-state";
+import { lockPlayer, lockPlayerRow } from "../../common/player-state";
 import { assertNearPoi } from "../../common/poi-range";
 
 type Tx = Prisma.TransactionClient;
@@ -100,7 +100,7 @@ export class VehicleService {
           await tx.playerVehicle.create({
             data: { playerId, kind, fuelM: def.rangeM },
           });
-          if (!player.activeVehicle)
+          if (!player.activeVehicle && !(await this.selectionBlock(tx, playerId)))
             await tx.player.update({
               where: { id: playerId },
               data: { activeVehicle: kind },
@@ -112,20 +112,48 @@ export class VehicleService {
     return result;
   }
 
+  private async selectionBlock(tx: Tx, playerId: string) {
+    const raw = await this.redis.get(`presence:${playerId}`);
+    const presence: { riding?: boolean; vehicle?: string | null; exam?: { vehicle?: string | null } } | null =
+      raw === null ? null : JSON.parse(raw);
+    if (presence?.riding || presence?.vehicle || presence?.exam?.vehicle)
+      return "Xuống xe trước khi đổi xe";
+    const [order, exam] = await Promise.all([
+      tx.shipperOrder.findFirst({
+        where: { playerId, status: { in: [...SHIPPER_RUNNING] } },
+        select: { id: true },
+      }),
+      tx.drivingExamAttempt.findFirst({
+        where: { playerId, phase: { in: [DRIVING_EXAM_PHASE.THEORY, DRIVING_EXAM_PHASE.SAFETY, DRIVING_EXAM_PHASE.PRACTICE] } },
+        select: { id: true },
+      }),
+    ]);
+    if (order) return "Hoàn thành hoặc hủy đơn Crab trước khi đổi xe";
+    if (exam) return "Kết thúc lượt thi sát hạch trước khi đổi xe";
+    return null;
+  }
+
   /** Đổi xe đang đi (chỉ xe đã sở hữu); null = cất xe. */
   public async setActive(playerId: string, kind: VehicleCode | null) {
-    if (kind) {
-      const owned = await this.prisma.playerVehicle.findUnique({
-        where: { playerId_kind: { playerId, kind } },
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Cùng khóa với thao tác nhận đơn Crab và đăng ký sát hạch.
+      await lockPlayerRow(tx, playerId);
+      const blocked = await this.selectionBlock(tx, playerId);
+      if (blocked) throw new ConflictException(blocked);
+      if (kind) {
+        const owned = await tx.playerVehicle.findUnique({
+          where: { playerId_kind: { playerId, kind } },
+        });
+        if (!owned) throw new NotFoundException("Bạn chưa có xe này");
+      }
+      await tx.player.update({
+        where: { id: playerId },
+        data: { activeVehicle: kind },
       });
-      if (!owned) throw new NotFoundException("Bạn chưa có xe này");
-    }
-    await this.prisma.player.update({
-      where: { id: playerId },
-      data: { activeVehicle: kind },
+      return this.list(playerId, tx);
     });
     await this.notify(playerId);
-    return this.list(playerId);
+    return result;
   }
 
   /** Nạp đầy xe đang chọn: đổ xăng xong ngay, sạc điện phải chờ chargeSeconds mới đi được. */

@@ -38,8 +38,7 @@ export interface SocketData {
   chargeUntil: number;
   // Quãng đã chạy chưa ghi DB (gom theo FUEL_CONFIG.flushEveryM)
   fuelUsed: number;
-  vehicleLoadVersion?: number;
-  vehicleLoading?: boolean;
+  vehicleLoading?: Promise<void>;
   riding?: boolean;
   cityVisit?: string;
   shipperMeters?: number;

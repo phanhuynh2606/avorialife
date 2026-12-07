@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_EXAM_PHASE,
+  SHIPPER_RUNNING,
   DrivingExamBoardSchema,
   DrivingExamViewSchema,
 } from "@avoria/contracts";
@@ -16,21 +17,32 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { LicenseService } from "../src/modules/license/license.service";
+import { VehicleService } from "../src/modules/city/vehicle.service";
 
-const { charge, lock } = vi.hoisted(() => ({ charge: vi.fn(), lock: vi.fn() }));
+const { charge, lock, lockRow } = vi.hoisted(() => ({
+  charge: vi.fn(),
+  lock: vi.fn(),
+  lockRow: vi.fn(),
+}));
 vi.mock("@avoria/database", async (original) => ({
   ...(await original<typeof import("@avoria/database")>()),
   applyLedger: charge,
 }));
-vi.mock("../src/common/player-state", () => ({ lockPlayer: lock }));
+vi.mock("../src/common/player-state", () => ({
+  lockPlayer: lock,
+  lockPlayerRow: lockRow,
+}));
 
 const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
 const { THEORY, SAFETY, JUDGE, ABANDON } = DRIVING_EXAM_ACTION;
 const { FAILED, PASSED, PRACTICE } = DRIVING_EXAM_PHASE;
 
-function fixture(ownedKinds = ["motorbike"]) {
+function fixture(
+  ownedKinds = ["motorbike"],
+  activeVehicle: string | null = ownedKinds[0] ?? null,
+) {
   charge.mockReset();
-  const player = { drivingLicenses: [] as string[] };
+  const player = { drivingLicenses: [] as string[], activeVehicle };
   lock.mockResolvedValue(player);
   const now = Date.now();
   let attempt: DrivingExamAttempt | null = null;
@@ -142,6 +154,78 @@ function fixture(ownedKinds = ["motorbike"]) {
 afterEach(() => vi.useRealTimers());
 
 it.each([
+  [{ riding: true }, false, false, "Xuống xe trước khi đổi xe"],
+  [{ vehicle: "motorbike" }, false, false, "Xuống xe trước khi đổi xe"],
+  [
+    { riding: false },
+    true,
+    false,
+    "Hoàn thành hoặc hủy đơn Crab trước khi đổi xe",
+  ],
+  [
+    { riding: false },
+    false,
+    true,
+    "Kết thúc lượt thi sát hạch trước khi đổi xe",
+  ],
+] as const)(
+  "chặn đổi và cất xe với presence %j, đơn %s, lượt thi %s",
+  async (presence, order, exam, message) => {
+    const tx = {
+      player: { update: vi.fn() },
+      shipperOrder: {
+        findFirst: vi.fn(async () => (order ? { id: "order" } : null)),
+      },
+      drivingExamAttempt: {
+        findFirst: vi.fn(async () => (exam ? { id: "exam" } : null)),
+      },
+    };
+    const db = {
+      $transaction: async (callback: (client: typeof tx) => unknown) =>
+        callback(tx),
+    };
+    const redis = {
+      get: vi.fn(async () => JSON.stringify(presence)),
+      publish: vi.fn(),
+    };
+    const service = new VehicleService(
+      db as unknown as PrismaClient,
+      redis as unknown as RedisTokenService,
+      {} as GameConfigService,
+    );
+    for (const kind of ["car", null]) {
+      await expect(service.setActive("player", kind)).rejects.toMatchObject({
+        status: 409,
+        message,
+      });
+    }
+    expect(tx.player.update).not.toHaveBeenCalled();
+    expect(redis.publish).not.toHaveBeenCalled();
+    if (order)
+      expect(tx.shipperOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { playerId: "player", status: { in: [...SHIPPER_RUNNING] } },
+        }),
+      );
+    if (exam)
+      expect(tx.drivingExamAttempt.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            playerId: "player",
+            phase: {
+              in: [
+                DRIVING_EXAM_PHASE.THEORY,
+                DRIVING_EXAM_PHASE.SAFETY,
+                PRACTICE,
+              ],
+            },
+          },
+        }),
+      );
+  },
+);
+
+it.each([
   ["A1", ["bicycle"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
   ["A1", ["bicycle", "car"], "Cần có xe máy hoặc xe điện để thi bằng A1"],
   ["B", ["bicycle", "motorbike"], "Cần có ô tô để thi bằng B"],
@@ -167,6 +251,24 @@ it.each([
     ).toMatchObject({ [license]: message });
   },
 );
+
+it("yêu cầu chọn đúng hạng xe trước khi đăng ký và thu lệ phí", async () => {
+  const { service, player, tx } = fixture(["motorbike", "car"], "car");
+  await expect(
+    service.start("player", "A1", "needs-motorbike"),
+  ).rejects.toMatchObject({
+    status: 400,
+    message: "Chọn xe đúng hạng bằng trước khi đăng ký sát hạch",
+  });
+  expect(tx.drivingExamAttempt.create).not.toHaveBeenCalled();
+  expect(charge).not.toHaveBeenCalled();
+  player.activeVehicle = "motorbike";
+  await expect(
+    service.start("player", "A1", "needs-motorbike"),
+  ).resolves.toMatchObject({
+    phase: DRIVING_EXAM_PHASE.THEORY,
+  });
+});
 
 it.each([
   ["A1", "motorbike"],
