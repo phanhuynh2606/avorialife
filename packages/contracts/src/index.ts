@@ -657,11 +657,15 @@ export * from "./pets";
 
 /** Server → client. Dùng chung cho zone:snapshot, player:spawn, player:moved. */
 export interface RealtimePlayerState extends Partial<RealtimeMarriage> {
+  shipperOnDuty?: boolean;
+  shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;
   /** Tỉ lệ model theo giai đoạn lớn và cờ "Bạn thân" (máy chủ tính từ bậc thân). */
   petScale?: number | null;
   petBestie?: boolean | null;
+  petAccessory?: string | null;
+  petId?: string | null;
   playerId: string;
   username: string;
   guildTag?: string | null;

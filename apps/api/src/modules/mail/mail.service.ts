@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaClient, Prisma, applyLedger } from "@avoria/database";
-import { GameplayConfig } from "@avoria/game-config";
+import { GameplayConfig, SHIPPER_CLASS, SHIPPER_INVITE_LETTER, shipperUnlockLevel } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { lockPlayer } from "../../common/player-state";
 import {
@@ -91,6 +91,7 @@ export class MailService {
 
   // Thư còn hạn, mới nhất trước; thư hết hạn coi như đã xóa (không cần job dọn)
   public async list(playerId: string, now = new Date()) {
+    await this.ensureShipperInvite(playerId, now);
     const mails = await this.prisma.mail.findMany({
       where: { playerId, expiresAt: { gt: now } },
       orderBy: { createdAt: "desc" },
@@ -105,6 +106,28 @@ export class MailService {
       claimed: !!m.claimedAt,
       createdAt: m.createdAt,
     }));
+  }
+
+  private async ensureShipperInvite(playerId: string, now: Date) {
+    const dedupeKey = `shipper:invite:${playerId}`;
+    const [sent, player, { data: shipper }] = await Promise.all([
+      this.prisma.mail.findUnique({ where: { dedupeKey }, select: { id: true } }),
+      this.prisma.player.findUnique({ where: { id: playerId }, select: { level: true } }),
+      this.config.get("shipper"),
+    ]);
+    const advancedLevel = shipperUnlockLevel(shipper, SHIPPER_CLASS.MOTO);
+    if (sent || !player || player.level < advancedLevel - 1) return;
+
+    const { data: mail } = await this.config.get("mail");
+    await this.prisma.$transaction(async (tx) => {
+      await lockPlayer(tx, playerId);
+      await sendMail(tx, playerId, {
+        kind: "SYSTEM",
+        title: SHIPPER_INVITE_LETTER.title,
+        body: SHIPPER_INVITE_LETTER.body.replace("{level}", String(advancedLevel)),
+        dedupeKey,
+      }, mail, now);
+    });
   }
 
   public async claim(playerId: string, mailId: string, now = new Date()) {

@@ -2,6 +2,9 @@ import { z } from "zod";
 
 export const PET_ROLE = { GUARD: "guard" } as const;
 export const SHIBA_PET_SPECIES = "shiba";
+export const PET_ACCESSORY = { COLLAR: "collar", BOW: "bow", COAT: "coat" } as const;
+export type PetAccessory = (typeof PET_ACCESSORY)[keyof typeof PET_ACCESSORY];
+export const PET_TRICK = { SIT: "sit", SHAKE: "shake", ROLL: "roll" } as const;
 
 export const PET_SPECIES = {
   [SHIBA_PET_SPECIES]: {
@@ -90,6 +93,20 @@ export function isPetSpecies(value: string): value is PetSpecies {
 }
 
 const positive = z.number().int().positive();
+const accessory = z.object({ name: z.string().min(1), priceXu: positive, minBond: positive.max(5) }).strict();
+const ACCESSORIES = {
+  [PET_ACCESSORY.COLLAR]: { name: "Vòng cổ", priceXu: 180, minBond: 1 },
+  [PET_ACCESSORY.BOW]: { name: "Nơ", priceXu: 320, minBond: 2 },
+  [PET_ACCESSORY.COAT]: { name: "Áo", priceXu: 500, minBond: 3 },
+};
+const STREET_CARE = { affection: 1, pairPerDay: 1, totalPerDay: 4, rangeM: 4 };
+const trick = z.object({ name: z.string().min(1), minBond: positive.max(5) }).strict();
+const TRICKS = {
+  [PET_TRICK.SIT]: { name: "Ngồi", minBond: 2 },
+  [PET_TRICK.SHAKE]: { name: "Bắt tay", minBond: 3 },
+  [PET_TRICK.ROLL]: { name: "Lăn", minBond: 4 },
+};
+const TRICK_COOLDOWN_SECONDS = 3;
 const bonus = z.number().min(0).max(1);
 const species = z.object({
   name: z.string().min(1),
@@ -156,6 +173,23 @@ export const PetsSchema = z.object({
     .object({ code: petItem, name: z.string().min(1), priceXu: positive })
     .strict()
     .default({ code: "pet_rename_ticket", name: "Vé đổi tên thú cưng", priceXu: 500 }),
+  accessories: z.object({
+    [PET_ACCESSORY.COLLAR]: accessory.default(ACCESSORIES[PET_ACCESSORY.COLLAR]),
+    [PET_ACCESSORY.BOW]: accessory.default(ACCESSORIES[PET_ACCESSORY.BOW]),
+    [PET_ACCESSORY.COAT]: accessory.default(ACCESSORIES[PET_ACCESSORY.COAT]),
+  }).strict().default(ACCESSORIES),
+  streetCare: z.object({
+    affection: positive.max(5).default(STREET_CARE.affection),
+    pairPerDay: positive.max(10).default(STREET_CARE.pairPerDay),
+    totalPerDay: positive.max(20).default(STREET_CARE.totalPerDay),
+    rangeM: z.number().min(1).max(8).default(STREET_CARE.rangeM),
+  }).strict().default(STREET_CARE),
+  tricks: z.object({
+    [PET_TRICK.SIT]: trick.default(TRICKS[PET_TRICK.SIT]),
+    [PET_TRICK.SHAKE]: trick.default(TRICKS[PET_TRICK.SHAKE]),
+    [PET_TRICK.ROLL]: trick.default(TRICKS[PET_TRICK.ROLL]),
+  }).strict().default(TRICKS),
+  trickCooldownSeconds: positive.max(60).default(TRICK_COOLDOWN_SECONDS),
   species: z.object({
     [SHIBA_PET_SPECIES]: speciesFor(SHIBA_PET_SPECIES),
     tabby_cat: speciesFor("tabby_cat"),
@@ -183,5 +217,9 @@ export const PETS_CONFIG: PetsConfig = {
   giftBonusMultiplier: 2,
   bestieBond: 5,
   renameTicket: { code: "pet_rename_ticket", name: "Vé đổi tên thú cưng", priceXu: 500 },
+  accessories: ACCESSORIES,
+  streetCare: STREET_CARE,
+  tricks: TRICKS,
+  trickCooldownSeconds: TRICK_COOLDOWN_SECONDS,
   species: PET_SPECIES,
 };

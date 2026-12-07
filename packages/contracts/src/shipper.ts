@@ -30,8 +30,9 @@ export const SHIPPER_PROFILE_OP = {
   RANK: "rank",
   PAUSE: "pause",
   RESUME: "resume",
+  PRACTICE: "practice",
 } as const;
-export const ShipperProfileOpSchema = z.enum(["register", "gear", "rank", "pause", "resume"]);
+export const ShipperProfileOpSchema = z.nativeEnum(SHIPPER_PROFILE_OP);
 export type ShipperProfileOp = z.infer<typeof ShipperProfileOpSchema>;
 export const ShipperRankUpSchema = z.object({ vehicleClass: z.enum(["MOTO", "CAR"]) }).strict();
 export type ShipperRankUp = z.infer<typeof ShipperRankUpSchema>;
@@ -46,6 +47,8 @@ export const ShipperOfferSchema = z.object({
   kind: z.enum(["AGRI", "FOOD", "PASSENGER"]),
   minVehicleTier: z.enum(["bicycle", "motorbike"]),
   vip: z.boolean(),
+  mission: z.number().int().min(1).max(5).optional(),
+  missionBonus: z.object({ xu: z.number().int().nonnegative(), xp: z.number().int().nonnegative() }).optional(),
   pickupPoi: z.string(),
   dropoffPoi: z.string(),
   distanceM: z.number().finite().positive(),
@@ -141,6 +144,17 @@ export const ShipperBoardSchema = z.object({
   /** Hồ sơ nghề: chưa đăng ký / chưa nhận đồ nghề / tạm nghỉ thì không nhận đơn. */
   registered: z.boolean(),
   gearIssued: z.boolean(),
+  practice: z.object({
+    step: z.number().int().min(0).max(4),
+    holdSeconds: z.number().positive(),
+    maxSpeed: z.number().nonnegative(),
+  }).optional(),
+  onboarding: z.object({
+    mission: z.number().int().min(1).max(6),
+    streak: z.number().int().min(0).max(3),
+    canDrivePassengerMission: z.boolean(),
+    cargoBoxSkin: z.string().nullable(),
+  }).optional(),
   paused: z.boolean(),
   vehicleClass: ShipperClassSchema,
   /** Hạng cần cho xe đang chọn; cao hơn vehicleClass thì không chạy đơn được. */

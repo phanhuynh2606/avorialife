@@ -7,8 +7,12 @@ import {
   POIS,
   SHIPPER_CLASS,
   SHIPPER_KIND,
+  SHIPPER_MISSION,
+  SHIPPER_ORANGE_BOX,
+  SHIPPER_PRACTICE_STEP,
   SHIPPER_VEHICLE_TIER,
   shipperFarePct,
+  shipperMissionRoute,
   shipperUnlockLevel,
   type OrderGood,
   type ShipperConfig,
@@ -20,16 +24,18 @@ type ShipperBoardState = Pick<ShipperBoard,
   "reputation" | "averageRating" | "rank" | "hasVehicle" | "canCarryPassenger" |
   "unlocked" | "offers" | "active" | "refreshAt" | "shift" | "requiredClass" | "licenses"
 > & {
+  canDrivePassengerMission: boolean;
   profile: Pick<ShipperProfile, "firstTripCompleted" | "cooldownUntil" |
-    "registeredAt" | "gearIssuedAt" | "pausedAt" | "vehicleClass"> | null;
+    "registeredAt" | "gearIssuedAt" | "tutorialStep" | "missionStep" | "missionStreak" | "pausedAt" | "vehicleClass"> | null;
 };
 
 export function shipperBoardView(
   now: Date,
   cfg: ShipperConfig,
   completedToday: number,
-  { profile, ...view }: ShipperBoardState,
+  { profile, canDrivePassengerMission, ...view }: ShipperBoardState,
 ): ShipperBoard {
+  const mission = profile?.missionStep ?? SHIPPER_MISSION.M1;
   return {
     ...view,
     serverNow: now.toISOString(),
@@ -42,6 +48,11 @@ export function shipperBoardView(
     fareTiers: cfg.fareTiers,
     registered: !!profile?.registeredAt,
     gearIssued: !!profile?.gearIssuedAt,
+    practice: { step: profile?.tutorialStep ?? SHIPPER_PRACTICE_STEP.MOUNT, holdSeconds: cfg.arrivalHoldSeconds, maxSpeed: cfg.arrivalMaxSpeed },
+    onboarding: {
+      mission, streak: profile?.missionStreak ?? 0, canDrivePassengerMission,
+      cargoBoxSkin: mission >= SHIPPER_MISSION.M5 ? SHIPPER_ORANGE_BOX.code : null,
+    },
     paused: !!profile?.pausedAt,
     vehicleClass: (profile?.vehicleClass ?? SHIPPER_CLASS.BIKE) as ShipperClass,
     registrationFeeXu: cfg.registrationFeeXu,
@@ -49,6 +60,38 @@ export function shipperBoardView(
     firstTripCompleted: profile?.firstTripCompleted ?? false,
     firstTripReward: cfg.firstTrip,
     cooldownUntil: profile?.cooldownUntil?.toISOString() ?? null,
+  };
+}
+
+export function buildShipperMissionOffer(
+  cfg: ShipperConfig,
+  vehicles: Record<string, VehicleDef>,
+  goods: { normal: OrderGood[]; vip: OrderGood[] },
+  mission: number,
+): ShipperOffer | null {
+  const { pickupPoi, dropoffPoi, kind, meters } = shipperMissionRoute(mission);
+  const rule = cfg.rules[kind];
+  const passenger = mission === SHIPPER_MISSION.M5;
+  const training = mission === SHIPPER_MISSION.M3 || mission === SHIPPER_MISSION.M4;
+  const missionBonus = mission === SHIPPER_MISSION.M2 ? cfg.missionRewards.m2
+    : mission === SHIPPER_MISSION.M3 ? { xu: cfg.missionRewards.m3.xu, xp: 0 } : undefined;
+  const good = kind === SHIPPER_KIND.AGRI ? goods.normal[0] : goods.vip[0];
+  const speeds = Object.values(vehicles)
+    .filter((vehicle) => vehicle.kind === rule.minVehicleTier)
+    .map((vehicle) => vehicle.speed);
+  if (!meters || !speeds.length || (!passenger && !good)) return null;
+  const fare = Math.min(cfg.bikeOrders.maxFeeXu, cfg.missionRewards.training.xu, shipperRewardXu({
+    baseXu: rule.baseXu, distanceM: meters, xuPerMeter: rule.xuPerMeter, goodsXu: 0, multiplier: 1,
+  }));
+  return {
+    id: randomUUID(), mission, ...(missionBonus && { missionBonus }),
+    kind, pickupPoi, dropoffPoi, minVehicleTier: rule.minVehicleTier,
+    distanceM: meters, durationSeconds: shipperDeadlineSeconds(meters, Math.min(...speeds), rule, cfg.timeMultiplier),
+    goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+    item: !passenger && good ? { code: good.code, name: good.name, quantity: cfg.goodsQuantity } : null,
+    rewardXu: passenger ? cfg.missionRewards.m5.xu : fare,
+    xp: passenger ? cfg.missionRewards.m5.xp : training ? cfg.missionRewards.training.xp : cfg.normal.xp,
+    reputation: cfg.normal.reputation, goodsXu: 0, vip: false,
   };
 }
 

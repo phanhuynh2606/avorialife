@@ -1,7 +1,6 @@
 import {
   FISHING_CONFIG,
   HOUR_MS,
-  JOBS_CONFIG,
   getRequiredXpForLevel,
 } from "@avoria/game-config";
 
@@ -35,25 +34,22 @@ export function renderEarlyGame() {
     return `| ${level} | ${cells.join(" | ")} |`;
   });
   const income = runs.flatMap(({ profile, milestones }) => {
+    const start = milestones.get(CONFIG.shipper.unlockLevel);
     const hit = milestones.get(10);
-    if (!hit) return [];
-    const { earned, spent, playedMs } = hit;
-    const rate = (xu: number) => xu / (playedMs / HOUR_MS);
+    if (!start || !hit || hit.playedMs <= start.playedMs) return [];
+    const earned = (key: string) => (hit.earned[key] ?? 0) - (start.earned[key] ?? 0);
+    const spent = (key: string) => (hit.spent[key] ?? 0) - (start.spent[key] ?? 0);
+    const rate = (xu: number) => xu / ((hit.playedMs - start.playedMs) / HOUR_MS);
     return [
       {
         name: profile.name,
         farm: rate(
-          (earned["Nông sản"] ?? 0) +
-            (earned["Đơn thường"] ?? 0) +
-            (earned["Hoàn giá hàng Shipper"] ?? 0) -
-            (spent["Hạt giống"] ?? 0),
+          earned("Nông sản") + earned("Đơn thường") + earned("Hoàn giá hàng Shipper") - spent("Hạt giống"),
         ),
-        cook: rate(earned["Món nấu"] ?? 0),
-        fish: rate((earned["Câu cá"] ?? 0) - (spent["Mồi câu"] ?? 0)),
-        shipper: rate(
-          (earned["Shipper Đạp"] ?? 0) - (spent["Đăng ký Shipper"] ?? 0),
-        ),
-        jobs: rate(earned["Làm thêm"] ?? 0),
+        cook: rate(earned("Món nấu")),
+        fish: rate(earned("Câu cá") - spent("Mồi câu")),
+        shipper: rate(earned("Shipper Đạp") - spent("Đăng ký Shipper")),
+        jobs: rate(earned("Làm thêm")),
       },
     ];
   });
@@ -126,9 +122,9 @@ Dùng config mặc định trong checkout và seed cố định của economy-si
 | ---: | ---: | ---: | ---: |
 ${levelRows.join("\n")}
 
-## Xu mỗi giờ chơi trước khi đạt cấp 10
+## Xu mỗi giờ chơi từ cấp ${CONFIG.shipper.unlockLevel} đến cấp 10
 
-Mẫu số là tổng giờ chơi của từng hồ sơ. Trồng trọt gồm tiền bán nông sản, đơn thường của trang trại và hoàn giá nông sản từ Shipper, đã trừ tiền hạt giống. Nấu ăn ghi tiền bán món, chưa trừ giá trị nguyên liệu. Mô hình cho phép nấu thêm một phần đem bán nếu còn nguyên liệu. Câu cá trừ chi phí nguyên gói mồi đã mua. Shipper chỉ tính cước và thưởng chuyến đầu sau phí đăng ký. Dọn rác cấp ${JOBS_CONFIG.cleanup.unlockLevel} trả ${JOBS_CONFIG.cleanup.xu} Xu/ca. Tiền bán Chợ Trời sau phí tính vào nguồn tạo ra hàng. Tiền nhiệm vụ và điểm danh nằm ngoài bảng.
+Mẫu số là số giờ chơi giữa hai mốc cấp. Trồng trọt gồm bán nông sản, đơn trang trại và hoàn giá nông sản từ Shipper, đã trừ hạt giống. Nấu ăn ghi tiền bán món, chưa trừ nguyên liệu. Câu cá đã trừ tiền mua mồi. Shipper tính cước và thưởng M1–M3 sau phí đăng ký. Tiền bán Chợ Trời sau phí tính vào nguồn tạo hàng. Điểm danh và thưởng nhiệm vụ khác nằm ngoài bảng.
 
 | Hồ sơ | Trồng trọt | Nấu ăn | Câu cá | Shipper Đạp | Làm thêm |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -140,7 +136,7 @@ ${xpRows.join("\n")}
 
 ${balanceWarnings.join("\n")}
 - Câu cá thường có kỳ vọng ${one.format(fishNet)} Xu ròng/lượt nếu bán được cá. Với ${ACTION_MS / SECOND_MS} giây thao tác ngoài thời gian chờ phao, trần lý thuyết là ${int.format(fishHourly)} Xu/giờ và từ cấp ${fish.unlockLevel} lên 10 chỉ bằng câu mất khoảng ${int.format(fishSoloMinutes)} phút câu liên tục trước giới hạn Thể lực, di chuyển và kéo hụt. Đây là kịch bản dễ vượt nhịp trồng trọt nhất. Đo tỷ lệ kéo thành công và hiệu suất hồi Thể lực trước khi cân chỉnh thêm.
-- Người chơi nhận xe đạp giá ${BICYCLE.priceXu} Xu ở cấp ${BICYCLE.unlockLevel} và trả ${CONFIG.shipper.registrationFeeXu} Xu khi đăng ký nghề. Số dư khi vừa lên cấp ${BICYCLE.unlockLevel} trong ba lượt mô phỏng là ${balances}. Mô phỏng tối đa một chuyến thành công mỗi phiên, chỉ giao nông sản có sẵn, cộng 90 giây tiếp cận và thao tác vào thời gian chạy xe. Trần cước là ${CONFIG.shipper.bikeOrders.maxFeeXu} Xu/chuyến, chưa tính hoàn giá hàng và thưởng chuyến đầu.
+- Người chơi nhận xe đạp giá ${BICYCLE.priceXu} Xu ở cấp ${BICYCLE.unlockLevel} và trả ${CONFIG.shipper.registrationFeeXu} Xu khi đăng ký. Số dư khi vừa lên cấp ${BICYCLE.unlockLevel} là ${balances}. Mô phỏng tối đa một chuyến thành công mỗi phiên, dùng các tuyến M1–M3 thật, giả định các chuyến M3 đều đạt sao và kết ca có lãi sau chuyến M3 cuối cùng. Đơn thường sau đó giao nông sản có sẵn, giả định thêm 90 giây tiếp cận và thao tác cho mỗi chuyến.
 - Mô hình giả định hoàn thành ca dọn rác trong toàn bộ thời gian ca, kéo cá đúng lúc và còn người mua ở Chợ Trời. Cần đo thời gian, tỷ trọng XP và số Xu từ cá bằng telemetry trước khi cân chỉnh thêm.
 `;
 }

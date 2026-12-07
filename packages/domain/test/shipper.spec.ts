@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHIPPER_CONFIG, SHIPPER_KIND } from "@avoria/game-config";
+import { SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION, shipperMissionRoute } from "@avoria/game-config";
 import {
   isShipperGardenOrder,
   shipperDeadlineSeconds,
@@ -7,7 +7,65 @@ import {
   shipperExpired,
   shipperRank,
   shipperRewardXu,
+  shipperStoppedAt,
+  shipperMissionAllowed,
+  shipperMissionDelivery,
 } from "../src/shipper";
+
+it("buộc luyện ba chuyến liên tiếp và chỉ mở đơn thường sau M4", () => {
+  const { M3, M4, M5 } = SHIPPER_MISSION;
+  expect(shipperMissionDelivery(M3, 2, M3, 3)).toEqual({ step: M3, streak: 0 });
+  expect(shipperMissionDelivery(M3, 2, M3, 4)).toEqual({ step: M4, streak: 3 });
+  expect(shipperMissionDelivery(M4, 3, M4, 5)).toEqual({ step: M4, streak: 3 });
+  expect(shipperMissionAllowed(M4, undefined, SHIPPER_CLASS.BIKE)).toBe(false);
+  expect(shipperMissionAllowed(M5, undefined, SHIPPER_CLASS.BIKE)).toBe(true);
+  expect(shipperMissionAllowed(M5, M5, SHIPPER_CLASS.BIKE)).toBe(false);
+  expect(shipperMissionAllowed(M5, M5, SHIPPER_CLASS.MOTO)).toBe(true);
+  expect(shipperMissionRoute(M5).meters).toBeGreaterThan(0);
+});
+
+describe("Dừng xe tại điểm Shipper", () => {
+  const cfg = SHIPPER_CONFIG;
+  const point = { x: 10, y: 20 };
+  const cityVisit = "chuyen-vao-pho";
+  const now = 10_000;
+  const intervals = Math.ceil((cfg.arrivalHoldSeconds * 1000) / cfg.arrivalSampleMs);
+  const step = (cfg.arrivalMaxSpeed * cfg.arrivalSampleMs) / 1000;
+  const samples = Array.from({ length: intervals + 1 }, (_, i) => ({
+    ...point,
+    at: now - i * cfg.arrivalSampleMs,
+    cityVisit,
+    meters: (intervals - i) * step,
+  }));
+  const stopped = (path: typeof samples) =>
+    shipperStoppedAt(path, point, cityVisit, 0, now, cfg);
+
+  it("lướt qua không dừng bị từ chối", () => {
+    expect(stopped(samples.map((p, i) => ({
+      ...p, x: p.x - i * step * 2, meters: p.meters * 2,
+    })))).toBe(false);
+  });
+
+  it("chấp nhận dừng đủ lâu trong vùng ở tốc độ cho phép", () => {
+    expect(stopped(samples)).toBe(true);
+  });
+
+  it("từ chối khi thời gian dừng chưa đủ", () => {
+    expect(stopped(samples.slice(0, -1))).toBe(false);
+  });
+
+  it("từ chối dù dừng đủ lâu nếu ở ngoài vùng", () => {
+    expect(stopped(samples.map((p) => ({ ...p, x: p.x + cfg.arrivalRadiusM + 1 })))).toBe(false);
+  });
+
+  it("từ chối quãng đường âm, giảm dần hoặc NaN và vị trí nhảy cóc", () => {
+    expect(stopped(samples.map((p) => ({ ...p, meters: p.meters - 10 })))).toBe(false);
+    const [latest, ...earlier] = samples;
+    expect(stopped([{ ...latest!, meters: 0 }, ...earlier])).toBe(false);
+    expect(stopped([{ ...latest!, meters: NaN }, ...earlier])).toBe(false);
+    expect(stopped([{ ...latest!, x: point.x + step * 2 }, ...earlier])).toBe(false);
+  });
+});
 
 describe("Shipper", () => {
   it("chọn nguồn hàng theo tỉ lệ, kể cả khi tắt hoặc bật cho mọi đơn", () => {

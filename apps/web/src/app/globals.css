@@ -2492,6 +2492,20 @@ a {
   color: #f3e6cc;
   cursor: pointer;
 }
+.shipper-profile-stamp {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  color: #ff8d7c;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.shipper-practice input[type="checkbox"] { accent-color: #65e39a; }
+@media (prefers-reduced-motion: no-preference) {
+  .shipper-profile-stamp { animation: mg-stamp 240ms ease-out; }
+}
 .gpn-btn {
   display: inline-flex;
   align-items: center;
@@ -4740,6 +4754,17 @@ html[data-hc="true"] .gpn-detail-txt div {
   width: 31px;
   height: 31px;
 }
+.ph-lock {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: auto -3px -3px auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #2c2416;
+}
+.ph-lock img { width: 15px; height: 15px; }
 .ph-app.dock .ph-tile {
   width: 48px;
   height: 48px;

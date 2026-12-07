@@ -15,7 +15,7 @@ import { useBicycleTransition } from "./hooks/use-bicycle-transition";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
-import { PetCompanion } from "./PetCompanion";
+import { PetCompanion, PetHold, type PetReaction } from "./PetCompanion";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import CameraControlsImpl from "camera-controls";
 import * as THREE from "three/webgpu";
@@ -52,10 +52,11 @@ import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
 import { BARNS, COOP, cityWalkable, findFarmVault, findPath, lineClear, solidFences, treeXZ, walkable } from "./player-walk";
 import { RiderRig } from "./rider-rig";
+import { LocalRide } from "./LocalRide";
 import { useHallSeat } from "./interior/hall-seats";
 import { CAM, DRIVER_VIEW_READY, RIDE_VIEW_COUNT, isCameraTooCloseToAvatar, updatePlayerCamera } from "./player-camera";
 import { useCameraColliders } from "./hooks/use-camera-colliders";
-import { FarmClick, farmPropFeet } from "./farm-props";
+import { farmPropFeet } from "./farm-props";
 import { createEngine, playSfx, playSound, preloadSounds } from "./audio/sfx";
 import { MOVEMENT_KEYS, usePlayerMovementKeys } from "./hooks/use-player-movement-keys";
 import { markVehicleMovement, useCityPlayerSync } from "./hooks/use-city-player-sync";
@@ -86,6 +87,7 @@ export function PlayerController({
   hasCar = false,
   selfPlayerId,
   walkingPet,
+  petReaction,
   interior,
   interiorRoom = 1,
   freeCam = false,
@@ -124,7 +126,8 @@ export function PlayerController({
   /** Trang thử: chọn xe là ngồi lên luôn, khỏi bấm B. */
   autoRide?: boolean;
   selfPlayerId?: string;
-  walkingPet?: { species: string; name: string; fedUntil: string | null; walkSpeedBonus: number; clockOffset: number; scale?: number; bestie?: boolean; ownerName?: string | null };
+  walkingPet?: { id?: string; species: string; name: string; fedUntil: string | null; walkSpeedBonus: number; clockOffset: number; scale?: number; bestie?: boolean; ownerName?: string | null; accessory?: string | null };
+  petReaction?: PetReaction;
 }) {
   const hasBicycle = !!vehicle;
   const city = mode !== "farm";
@@ -132,6 +135,7 @@ export function PlayerController({
   const outdoor = city && !indoor;
   const drivingGround = indoor && interior === DRIVING_GROUND.code;
   const [chatBubble, setChatBubble] = useState<string | null>(null);
+  const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null }>({ active: false, cargoBoxSkin: null });
   const [emote, setEmote] = useState<EmoteCode | null>(null);
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,7 +161,9 @@ export function PlayerController({
           setOneShot((o) => (o?.clip === "waving" ? null : o));
           return;
         }
-        if (c.type === "chatBubble" && isSelf(c.playerId)) {
+        if (c.type === "shipperDuty") {
+          setShipperDuty(c);
+        } else if (c.type === "chatBubble" && isSelf(c.playerId)) {
           if (chatTimerRef.current) clearTimeout(chatTimerRef.current);
           setChatBubble(c.text);
           chatTimerRef.current = setTimeout(() => {
@@ -914,14 +920,9 @@ export function PlayerController({
         />
       </mesh>
       {walkingPet && mode === "city" && (
-        bridge ? (
-          // Bấm trúng thú cưng mở bảng thú cưng, chặn lan xuống mặt đất nên không bị đi tới chỗ đó
-          <FarmClick bridge={bridge} prop="pets" label={walkingPet.name || "Thú cưng"}>
-            <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
-          </FarmClick>
-        ) : (
-          <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} />
-        )
+        <PetHold bridge={walkingPet.id ? bridge : undefined} petId={walkingPet.id ?? ""}>
+          <PetCompanion owner={body} species={walkingPet.species} name={walkingPet.name} scale={walkingPet.scale} bestie={walkingPet.bestie} ownerName={walkingPet.ownerName} reaction={petReaction} accessory={walkingPet.accessory} />
+        </PetHold>
       )}
       {bicycleMode && parkedBicycle && !rideTransition && !riding && (
         <group
@@ -936,7 +937,7 @@ export function PlayerController({
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
         {(riding || rideTransition) && (
-          <VehicleMesh kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
+          <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active} cargoBoxSkin={shipperDuty.cargoBoxSkin} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group
@@ -955,6 +956,7 @@ export function PlayerController({
               onFootstep={playFootstep}
               onReady={onAvatarReady}
               raincoat={raincoat === "car" ? undefined : raincoat}
+              shipperOnDuty={outdoor && shipperDuty.active}
             />
             {vaultSupport && <VaultHand support={vaultSupport} yaw={yaw.current} progress={foot.progress} />}
             <RiderRig

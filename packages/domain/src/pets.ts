@@ -46,6 +46,11 @@ export function petBond(affection: number, config: Pick<PetsConfig, "bondLevels"
   return config.bondLevels.filter((min) => affection >= min).length;
 }
 
+export function petTrickUnlocked(code: string, affection: number, config: Pick<PetsConfig, "tricks" | "bondLevels">) {
+  if (!Object.hasOwn(config.tricks, code)) return false;
+  return petBond(affection, config) >= config.tricks[code as keyof PetsConfig["tricks"]].minBond;
+}
+
 /** Buff loài chỉ có khi đang no và đủ bậc thân: con vật có ích vì được chăm, không phải vì mua. */
 export function petBuffActive(
   pet: { fedUntil: Date | null; affection: number },

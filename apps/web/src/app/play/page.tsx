@@ -24,7 +24,7 @@ import { useGuidance } from "../../hooks/use-guidance";
 import { useCity } from "../../hooks/use-city";
 import { usePlayProfile } from "../../hooks/use-play-profile";
 import { usePlayPolling } from "../../hooks/use-play-polling";
-import { DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type TableSpot, type TableView } from "@avoria/contracts";
+import { ApiRoutes, DRIVING_EXAM_ACTION, DRIVING_EXAM_PHASE, type DrivingExamView, type LobbyAck, type MinigameCode, type MinigameVenue, type PetsView, type PetView, type TableSpot, type TableView } from "@avoria/contracts";
 import { Hud } from "../../components/Hud";
 import { NotificationFeedPanel } from "../../components/notifications/NotificationFeedPanel";
 import { PlayLoading } from "../../components/play/PlayLoading";
@@ -49,7 +49,7 @@ import { ShipperHud } from "../../components/play/ShipperHud";
 import { CityPoiPrompt } from "../../components/play/CityPoiPrompt";
 import type { PlayerCardTarget } from "../../components/play/PlayerCardSheet";
 import { MinigameInviteHud } from "../../components/minigame/MinigameInvite";
-import { api, ApiError, logout } from "../../lib/api";
+import { api, ApiError, idempotentApi, logout } from "../../lib/api";
 import { NPC_TALK_COMPLETED } from "../../components/NpcAffinity";
 import { loadPlayBag } from "../../lib/play-inventory";
 import { loadSettings, playbackSettings } from "../../lib/settings";
@@ -105,6 +105,8 @@ export default function PlayPage() {
   const [mapOpen, setMapOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<string | null>(null);
   const [vetOpen, setVetOpen] = useState<"clinic" | "farm" | null>(null);
+  const [feedPetId, setFeedPetId] = useState<string>();
+  const petting = useRef(false);
   const [cityPoi, setCityPoi] = useState<string | null>(null);
   const [drivingExamOpen, setDrivingExamOpen] = useState(false);
   const [mgVenue, setMgVenue] = useState<MinigameVenue | null>(null);
@@ -147,6 +149,10 @@ export default function PlayPage() {
     const bag = loadPlayBag();
     await Promise.all([refreshFarm(bag), load(), refreshBadges(bag), refreshVisit()]);
   }, [refreshFarm, load, refreshBadges, refreshVisit]);
+  const reactToPet = useCallback((petId: string, fedUntil: string | null) => {
+    const now = Date.now() + (farmRef.current?.offset ?? 0);
+    bridge.send({ type: "petReaction", petId, fed: fedUntil !== null && Date.parse(fedUntil) > now });
+  }, [bridge, farmRef]);
 
   // Giàn giáo quanh nhà khi đang nâng cấp: đọc job xây mỗi lần đóng bảng Nhà & Vườn
   const [houseBuildAt, setHouseBuildAt] = useState<number | null>(null);
@@ -191,7 +197,7 @@ export default function PlayPage() {
     setInventory(false); setInitialSale(undefined); setNpc(null); setGiftOpen(false); setQuestOpen(false);
     setFriendsOpen(false); setOrdersOpen(false); setShipperOpen(false); setMailOpen(false); setNotificationsOpen(false); setBarnOpen(null);
     setKitchenOpen(false); setMarketOpen(false); setGarageOpen(false);
-    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setCityPoi(null); setDrivingExamOpen(false);
+    setPhoneOpen(false); setMapOpen(false); setVetOpen(null); setFeedPetId(undefined); setCityPoi(null); setDrivingExamOpen(false);
     setSelectedPlot(null); setSelectedTree(null); setBuyPlot(null);
   }, []);
   const {
@@ -201,6 +207,7 @@ export default function PlayPage() {
   } = useCity({
     bridge, profile, guest, serverInCityRef, closeModals,
     onToast: setToast,
+    onOwnPetCare: () => { void api<PetsView>(ApiRoutes.PETS).then(setPets).catch(() => undefined); },
     onVehicleFuel: (ev) => setVehicleState((prev) => ({
       ...prev,
       vehicles: prev.vehicles.map((v) => (v.kind === ev.kind ? { ...v, fuelM: ev.fuelM, chargeUntil: ev.chargeUntil } : v)),
@@ -235,7 +242,7 @@ export default function PlayPage() {
     citySpawn,
   );
   const cooking = useFarmKitchen(hasProfile && !guest && placeKnown && place === "farm" && !visiting && !kitchenOpen, serverOffset);
-  const shipper = useShipper({ enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
+  const shipper = useShipper({ bridge, enabled: !!profile && !guest, open: shipperOpen || phoneOpen, inCity: outdoors, shiftVersion: shipperShiftVersion, setNavTarget });
   const phoneBadge = useShipperOfferBadge(outdoors && !guest && !shipper.board?.active ? shipperOffer : null, shipper.clockOffset);
   const inDrivingGround = interior === DRIVING_GROUND.code;
   const pendingExamOutcome = useRef<string | null>(null);
@@ -440,6 +447,27 @@ export default function PlayPage() {
       closeModals();
       setVetOpen("farm");
     }
+    if (event.type === "petCare" && profileRef.current) {
+      const visit = visitingRef.current;
+      if (visit && !visit.canCarePets) return;
+      if (event.action === "feed" || event.action === "open") {
+        closeModals();
+        if (event.action === "feed" || visit) setFeedPetId(event.petId);
+        setVetOpen("farm");
+      } else if (!petting.current) {
+        petting.current = true;
+        const action = event.action === "street" ? "street-care" : visit ? "spouse/pet" : "pet";
+        void idempotentApi<Partial<Pick<PetView, "id" | "fedUntil">>>(`${ApiRoutes.PETS}/${event.petId}/${action}`, { method: "POST" })
+          .then((pet) => {
+            if (pet.id && pet.fedUntil !== undefined) reactToPet(pet.id, pet.fedUntil);
+            if (action === "street-care") setToast("Hai bé vừa giao lưu và thêm thân mật!");
+            void refreshAll().catch(() => undefined);
+          })
+          .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Chưa vuốt ve được thú cưng."))
+          .finally(() => { petting.current = false; });
+      }
+      return;
+    }
     if (event.type === "openGarage") {
       if (visitingRef.current) return setToast("Lán xe nhà bạn bè");
       closeModals();
@@ -458,13 +486,13 @@ export default function PlayPage() {
       if (event.npc === "tu") { setNpc(null); if (activeTutorial) { reopenTutorial(); } else setQuestOpen(true); return; }
       setNpc((prev) => prev ?? (event.npc as "sau" | "tin"));
     }
-  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn, inDrivingGround, abandonDrivingExam]);
+  }), [bridge, profile, resendScene, visitingRef, walkThen, closeModals, activeTutorial, leaveCity, joinCity, sendMove, refreshBadges, refreshAll, interior, interiorRoom, enterInterior, leaveInterior, citySpawn, inDrivingGround, abandonDrivingExam, reactToPet]);
 
   const clockOffset = farm?.offset ?? 0;
   const visitDog = visiting?.guardDog;
   const guardDog = useMemo(() => visiting
     // vườn bạn: chỉ có cũi khi chủ đã nuôi chó; chó no thì chạy ra sủa khách
-    ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: true, pet: { ...visitDog, ownerName: visiting.owner.displayName } } : undefined
+    ? visitDog ? { owned: true, fedUntil: visitDog.fedUntil, clockOffset, guardVisitor: !visiting.canCarePets, pet: { ...visitDog, ownerName: visiting.owner.displayName } } : undefined
     : level !== undefined ? { owned: !!guardPet, locked: !guardPet && level < (guardUnlockLevel ?? Infinity), fedUntil: guardPet?.fedUntil ?? null, clockOffset, foodHours: petFoodHours, unlockLevel: guardUnlockLevel,
       pet: guardPet && { ...guardPet, ownerName: profile?.displayName } } : undefined,
     [visiting, visitDog, level, guardPet, clockOffset, petFoodHours, guardUnlockLevel, profile?.displayName]);
@@ -472,6 +500,9 @@ export default function PlayPage() {
   // Chỉ mount GameCanvas lần đầu sau khi biết đang ở vườn hay ở phố (tránh dựng thừa Nông trại rồi mới nhảy ra Phố);
   // đã mount rồi thì giữ nguyên để không khởi tạo lại WebGPURenderer khi đi qua lại vườn ↔ phố.
   const canvasMountedRef = useRef(false);
+  const spousePet = visiting?.canCarePets && feedPetId
+    ? [...(visiting.pets ?? []), visiting.guardDog].find((pet) => pet?.id === feedPetId)
+    : null;
   const [paintReady, setPaintReady] = useState(false);
   useEffect(() => {
     let secondFrame = 0;
@@ -571,6 +602,7 @@ export default function PlayPage() {
           guardDog={guardDog}
           homePets={visiting ? visiting.pets : homePets}
           homePetsOwner={visiting ? visiting.owner.displayName : profile?.displayName}
+          canCareVisitPets={visiting?.canCarePets}
           walkingPet={walkingPet}
           dirty={!!profile?.dirty}
           character={look ?? undefined}
@@ -857,7 +889,11 @@ export default function PlayPage() {
       {kitchenOpen && createPortal(<KitchenPanel onClose={() => setKitchenOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {marketOpen && createPortal(<MarketPanel onClose={() => setMarketOpen(false)} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {vetOpen && createPortal(
-        <VetPanel atClinic={vetOpen === "clinic"} onClose={() => setVetOpen(null)}
+        <VetPanel key={feedPetId ?? vetOpen} atClinic={vetOpen === "clinic"} feedPetId={feedPetId} spousePet={spousePet && {
+          id: feedPetId!, name: spousePet.name, species: spousePet.species, fedUntil: spousePet.fedUntil ?? null,
+        }} onPetted={reactToPet}
+          onTrick={(event) => bridge.send({ ...event, type: "petReaction" })}
+          onClose={() => { setVetOpen(null); setFeedPetId(undefined); }}
           level={level ?? 1} outside={place === "city" && !interior} onPetsLoaded={setPets} onChanged={() => void refreshAll().catch(() => undefined)} />, document.body)}
       {phoneOpen && createPortal(
         <PlayPhone

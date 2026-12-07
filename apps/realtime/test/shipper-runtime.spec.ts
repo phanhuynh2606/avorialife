@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@avoria/database";
-import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_MISSION, SHIPPER_ORANGE_BOX } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createShipperRuntime } from "../src/shipper/runtime";
@@ -45,12 +45,14 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     offer: typeof boardOffer;
   }
   let order: TestOrder | null = null;
+  let activeShift = true;
+  let missionStep: number = SHIPPER_MISSION.M4;
   const db = {
     inventoryItem: { deleteMany: vi.fn() },
     $transaction: (run: (tx: unknown) => unknown) => run(db),
     $queryRaw: vi.fn(),
     shipperShift: {
-      findMany: async () => [shift],
+      findMany: async () => activeShift ? [{ ...shift, player: { shipperProfile: { missionStep } } }] : [],
       findFirst: async () => shift,
       update: async ({ data }: { data: Partial<typeof shift> }) =>
         Object.assign(shift, data),
@@ -61,6 +63,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
         registeredAt: now,
         gearIssuedAt: now,
         vehicleClass: "BIKE",
+        missionStep,
         board: [boardOffer],
       }),
     },
@@ -94,14 +97,23 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     { get: async () => vehicles },
   );
   const emit = vi.fn();
+  const syncDuty = vi.fn();
   let meters = 1;
   const tick = () =>
     runtime.tick(
       () => ({ cityVisit: "visit", x: 1, y: 2, meters, vehicle: "bicycle" }),
       emit,
       vi.fn(),
+      undefined,
+      syncDuty,
     );
   await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: null }]]));
+  expect(emit).not.toHaveBeenCalled();
+  expect(db.shipperOrder.create).not.toHaveBeenCalled();
+  missionStep = SHIPPER_MISSION.M5;
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map([["player", { cityVisit: "visit", cargoBoxSkin: SHIPPER_ORANGE_BOX.code }]]));
   await tick();
   expect(emit).toHaveBeenCalledTimes(1);
   expect(emit.mock.calls[0]?.[1].offer.id).not.toBe(boardOffer.id);
@@ -175,4 +187,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   redis.get.mockResolvedValue("{incomplete");
   await restarted.tick(() => null, emit, shiftEnded);
   expect(shiftEnded).toHaveBeenCalledExactlyOnceWith("player");
+  activeShift = false;
+  await tick();
+  expect(syncDuty).toHaveBeenLastCalledWith(new Map());
 });

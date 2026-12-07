@@ -383,9 +383,14 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ],
         ["Điều kiện mở đơn VIP", `${shipper.vipReputation} Uy tín và ${number.format(shipper.vipMinRating)} sao trung bình · ×${shipper.vip.multiplier} cước`],
         [
-          "Thưởng chuyến đầu (1 lần)",
+          "M1 · Thưởng chuyến rau đầu tiên (1 lần)",
           `+${number.format(shipper.firstTrip.xu)} Xu · +${shipper.firstTrip.xp} XP · +${shipper.firstTrip.reputation} Uy tín`,
         ],
+        ["M2 · Thưởng giao món Dì Út", `+${number.format(shipper.missionRewards.m2.xu)} Xu · +${shipper.missionRewards.m2.xp} XP`],
+        ["M1–M4 · Đơn nhập môn", `Tối đa ${number.format(Math.min(shipper.bikeOrders.maxFeeXu, shipper.missionRewards.training.xu))} Xu cước mỗi đơn · M3–M4 thêm ${shipper.missionRewards.training.xp} XP mỗi đơn`],
+        ["M3 · Thưởng đủ chuỗi sao", `+${number.format(shipper.missionRewards.m3.xu)} Xu · Danh hiệu Shipper Tập sự`],
+        ["M4 · Thưởng kết ca có lãi", "Thùng hàng cam Crab"],
+        ["M5 · Chở Ông Năm", `${number.format(shipper.missionRewards.m5.xu)} Xu cước · ${shipper.missionRewards.m5.xp} XP`],
         [
           "Tiền boa theo đánh giá",
           shipper.tipByStars.map((pct, i) => `${i + 1} sao: ${percent.format(pct)} cước`).join(" · "),
@@ -446,6 +451,21 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           `${duration(crop.growthSeconds)} · Thu ${number.format(crop.harvestXu)} Xu · +${crop.score} điểm Phú Nông`,
         ]),
       ],
+    },
+    {
+      label: "Phụ kiện thú cưng",
+      columns: ["Phụ kiện", "Bậc thân", "Giá (Xu)"],
+      rows: Object.values(pets.accessories).map(({ name, minBond, priceXu }) => [name, minBond, priceXu]),
+    },
+    {
+      label: "Trò thú cưng",
+      columns: ["Trò", "Bậc thân", "Thời gian chờ"],
+      rows: Object.values(pets.tricks).map(({ name, minBond }) => [name, minBond, duration(pets.trickCooldownSeconds)]),
+    },
+    {
+      label: "Giao lưu thú cưng",
+      columns: ["Điểm thân mỗi bé", "Lượt mỗi cặp/ngày", "Lượt mỗi người/ngày", "Khoảng cách (m)"],
+      rows: [[pets.streetCare.affection, pets.streetCare.pairPerDay, pets.streetCare.totalPerDay, pets.streetCare.rangeM]],
     },
     {
       label: "Thú cưng",

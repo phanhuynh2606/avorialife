@@ -12,8 +12,11 @@ import {
 import {
   ApiRoutes,
   PetAdoptSchema,
+  PetBuyAccessorySchema,
+  PetEquipAccessorySchema,
   PetFeedSchema,
   PetRenameSchema,
+  PetTrickSchema,
   PetWalkSchema,
   type PetAdopt,
   type PetFeed,
@@ -82,6 +85,43 @@ export class PetsController {
     return this.pets.pet(u.playerId, id, requireIdempotencyKey(key));
   }
 
+  @Post(`${ApiRoutes.PETS}/:id/accessories/buy`)
+  buyAccessory(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(PetBuyAccessorySchema)) body: { code: string },
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.pets.buyAccessory(u.playerId, id, body.code, requireIdempotencyKey(key));
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/street-care`)
+  streetCare(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.pets.streetCare(u.playerId, id, requireIdempotencyKey(key));
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/trick`)
+  trick(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(PetTrickSchema)) body: { code: string },
+  ) {
+    return this.pets.trick(u.playerId, id, body.code);
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/accessories/equip`)
+  equipAccessory(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(PetEquipAccessorySchema)) body: { code: string | null },
+  ) {
+    return this.pets.equipAccessory(u.playerId, id, body.code);
+  }
+
   @Post(`${ApiRoutes.PETS}/:id/feed`)
   feed(
     @CurrentUser() u: JwtPayload,
@@ -91,6 +131,25 @@ export class PetsController {
     @Headers("idempotency-key") key?: string,
   ) {
     return this.pets.feed(u.playerId, id, requireIdempotencyKey(key), false, body.item);
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/spouse/feed`)
+  feedForSpouse(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(PetFeedSchema.default({}))) body: PetFeed,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.pets.careForSpouse(u.playerId, id, requireIdempotencyKey(key), { action: "feed", item: body.item });
+  }
+
+  @Post(`${ApiRoutes.PETS}/:id/spouse/pet`)
+  petForSpouse(
+    @CurrentUser() u: JwtPayload,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers("idempotency-key") key?: string,
+  ) {
+    return this.pets.careForSpouse(u.playerId, id, requireIdempotencyKey(key), { action: "pet" });
   }
 
   @Post(`${ApiRoutes.PETS}/:id/gift`)

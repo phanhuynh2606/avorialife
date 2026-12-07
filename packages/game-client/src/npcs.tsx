@@ -71,9 +71,11 @@ interface NpcModelProps {
   action?: NpcAction;
   actionNonce?: number;
   isVisible?: () => boolean;
+  /** Neo hông vào gốc nhóm cha khi ngồi trên yên xe. */
+  anchorSeatedHips?: boolean;
 }
 
-export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible }: NpcModelProps) {
+export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible, anchorSeatedHips = false }: NpcModelProps) {
   const { scene, animations } = useGLTF(npcModelPath(code));
   const { model, mixer, clips, walk } = useMemo(() => {
     const clone = cloneSkeleton(scene);
@@ -88,8 +90,21 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
     clone.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
-    return { model: clone, mixer: new THREE.AnimationMixer(clone), clips, walk };
-  }, [scene, animations]);
+    const mixer = new THREE.AnimationMixer(clone);
+    if (anchorSeatedHips) {
+      const sit = clips.find((clip) => clip.name === NPC_ACTION.SIT);
+      const hips = clone.getObjectByProperty("uuid", sit?.tracks[0]?.name.split(".")[0]);
+      if (sit && hips) {
+        mixer.clipAction(sit).play();
+        mixer.update(0);
+        const anchor = hips.getWorldPosition(new THREE.Vector3());
+        mixer.stopAllAction();
+        mixer.uncacheRoot(clone);
+        clone.position.sub(anchor);
+      }
+    }
+    return { model: clone, mixer, clips, walk };
+  }, [scene, animations, anchorSeatedHips]);
   const actions = useRef<ReturnType<typeof bindNpcActions>>(null);
   const playback = useRef<{ active?: THREE.AnimationAction; blend: number }>({ blend: 0 });
 

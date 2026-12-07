@@ -3,10 +3,18 @@
 import {
   ApiRoutes,
   PetNameSchema,
+  PetReactionSchema,
+  type PetReactionEvent,
   type PetsView,
   type PetView,
 } from "@avoria/contracts";
-import { CROPS_CONFIG, FISHING_CONFIG, PET_ROLE, POIS, POI_SERVICE } from "@avoria/game-config";
+import {
+  CROPS_CONFIG,
+  FISHING_CONFIG,
+  PET_ROLE,
+  POIS,
+  POI_SERVICE,
+} from "@avoria/game-config";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelAction } from "../hooks/use-panel-action";
@@ -25,6 +33,10 @@ interface VetPanelProps {
   onClose: () => void;
   onChanged: () => void;
   onPetsLoaded?: (pets: PetsView) => void;
+  feedPetId?: string;
+  spousePet?: Pick<PetView, "id" | "name" | "species" | "fedUntil"> | null;
+  onPetted?: (petId: string, fedUntil: string | null) => void;
+  onTrick?: (event: PetReactionEvent) => void;
 }
 
 const FOOD_NAMES = new Map([
@@ -35,6 +47,7 @@ const FOOD_NAMES = new Map([
 ]);
 const STAGE_NAMES = ["Con non", "Nhỡ", "Trưởng thành"] as const;
 const TICKET_ICON = "/icons/pets/rename-ticket.webp";
+const PET_PANEL_ICON = "/icons/pets/shiba.webp";
 const CLINIC = POIS.find((poi) => poi.services?.includes(POI_SERVICE.VET));
 
 function formatGifts(gifts: readonly { name: string; qty: number }[]) {
@@ -59,6 +72,10 @@ export function VetPanel({
   onClose,
   onChanged,
   onPetsLoaded,
+  feedPetId,
+  spousePet,
+  onPetted,
+  onTrick,
 }: VetPanelProps) {
   const [view, setView] = useState<PetsView | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -102,6 +119,8 @@ export function VetPanel({
   }, [onPetsLoaded]);
   const { busy, error, act } = usePanelAction(load, onChanged, (result) => {
     setNotice("");
+    const reaction = PetReactionSchema.safeParse(result);
+    if (reaction.success && reaction.data.trick) onTrick?.(reaction.data);
     if (
       typeof result === "object" &&
       result !== null &&
@@ -151,6 +170,44 @@ export function VetPanel({
       ?.filter(({ quantity }) => quantity > 0)
       .map(({ code, name }) => [code, name]),
   );
+  const foodActions = (
+    pet: Pick<PetView, "id">,
+    definition: PetsView["config"]["species"][string],
+  ) => {
+    if (!view) return null;
+    const path = `${ApiRoutes.PETS}/${pet.id}/${spousePet ? "spouse/feed" : "feed"}`;
+    return (
+      <>
+        <button
+          className="gpn-btn sm"
+          disabled={busy}
+          onClick={() => void act(path, {})}
+        >
+          Cho ăn ({xu(definition.foodPriceXu)} Xu)
+        </button>
+        {definition.foods.map((item) => {
+          const foodName = bagNames.get(item);
+          if (!foodName) return null;
+          return (
+            <button
+              key={item}
+              className="gpn-btn sm"
+              disabled={busy}
+              onClick={() => void act(path, { item })}
+            >
+              <span>
+                Cho ăn {foodName}{" "}
+                <small>
+                  (+{view.config.feedItemAffection} thân,{" "}
+                  {view.config.feedAffectionPerDay} bữa/ngày)
+                </small>
+              </span>
+            </button>
+          );
+        })}
+      </>
+    );
+  };
   const petCard = (
     pet: PetView,
     definition: PetsView["config"]["species"][string],
@@ -160,8 +217,6 @@ export function VetPanel({
       bondLevels,
       buffMinBond,
       giftMinBond,
-      feedItemAffection,
-      feedAffectionPerDay,
       growthStageBonds,
       giftBonusBond,
       giftBonusMultiplier,
@@ -241,7 +296,10 @@ export function VetPanel({
             </small>
           )}
           {pet.bestie && (
-            <small>Bạn thân — nhãn tên trên đầu hiện thêm dòng “Bạn thân của” kèm tên bạn</small>
+            <small>
+              Bạn thân — nhãn tên trên đầu hiện thêm dòng “Bạn thân của” kèm tên
+              bạn
+            </small>
           )}
           {pet.nextBondAt !== null && bondStart !== undefined && (
             <progress
@@ -299,15 +357,17 @@ export function VetPanel({
               return;
             }
             setRenameConfirmation(null);
-            void act(`${ownPath}/rename`, { name: parsedName.data }).then((success) => {
-              if (!success) return;
-              setNames((prev) => {
-                if ((prev[pet.id] ?? pet.name) !== name) return prev;
-                const next = { ...prev };
-                delete next[pet.id];
-                return next;
-              });
-            });
+            void act(`${ownPath}/rename`, { name: parsedName.data }).then(
+              (success) => {
+                if (!success) return;
+                setNames((prev) => {
+                  if ((prev[pet.id] ?? pet.name) !== name) return prev;
+                  const next = { ...prev };
+                  delete next[pet.id];
+                  return next;
+                });
+              },
+            );
           }}
         >
           <input
@@ -341,32 +401,7 @@ export function VetPanel({
           </div>
         </form>
         <div className={`gpn-factions ${styles.actions}`}>
-          <button
-            className="gpn-btn sm"
-            disabled={busy}
-            onClick={() => void act(`${ownPath}/feed`, {})}
-          >
-            Cho ăn ({xu(definition.foodPriceXu)} Xu)
-          </button>
-          {definition.foods.map((item) => {
-            const foodName = bagNames.get(item);
-            if (!foodName) return null;
-            return (
-              <button
-                key={item}
-                className="gpn-btn sm"
-                disabled={busy}
-                onClick={() => void act(`${ownPath}/feed`, { item })}
-              >
-                <span>
-                  Cho ăn {foodName}{" "}
-                  <small>
-                    (+{feedItemAffection} thân, {feedAffectionPerDay} bữa/ngày)
-                  </small>
-                </span>
-              </button>
-            );
-          })}
+          {foodActions(pet, definition)}
           {pet.giftReady && fed && (
             <button
               className="gpn-btn sm"
@@ -379,7 +414,11 @@ export function VetPanel({
           <button
             className="gpn-btn sm"
             disabled={busy || petCooling}
-            onClick={() => void act(`${ownPath}/pet`)}
+            onClick={() =>
+              void act(`${ownPath}/pet`).then((ok) => {
+                if (ok) onPetted?.(pet.id, pet.fedUntil);
+              })
+            }
           >
             Vuốt ve
           </button>
@@ -404,23 +443,104 @@ export function VetPanel({
             </button>
           )}
         </div>
+        <section className="gpn-section">
+          <h3>Trò của {pet.name}</h3>
+          {outside && !walking && (
+            <p>Hãy dắt bé đi dạo để ra lệnh ngoài phố.</p>
+          )}
+          <div className="gpn-row-wrap">
+            {Object.entries(view.config.tricks ?? {}).map(([code, trick]) => (
+              <button
+                key={code}
+                className="gpn-btn sm alt"
+                disabled={
+                  busy || pet.bond < trick.minBond || (outside && !walking)
+                }
+                onClick={() => void act(`${ownPath}/trick`, { code })}
+              >
+                {trick.name}
+                {pet.bond < trick.minBond ? ` · Bậc thân ${trick.minBond}` : ""}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="gpn-section">
+          <h3>Phụ kiện của {pet.name}</h3>
+          <div className="gpn-row-wrap">
+            {Object.entries(view.config.accessories ?? {}).map(
+              ([code, item]) => {
+                const equipped = pet.accessory === code;
+                const owned = pet.accessories?.includes(code);
+                if (!owned && !atClinic) return null;
+                return (
+                  <button
+                    key={code}
+                    className="gpn-btn sm alt"
+                    disabled={busy || (!owned && pet.bond < item.minBond)}
+                    onClick={() =>
+                      void act(
+                        `${ownPath}/accessories/${owned ? "equip" : "buy"}`,
+                        { code: equipped ? null : code },
+                      )
+                    }
+                  >
+                    {equipped
+                      ? `Tháo ${item.name}`
+                      : owned
+                        ? `Đeo ${item.name}`
+                        : `${item.name} · ${xu(item.priceXu)} Xu · Bậc thân ${item.minBond}`}
+                  </button>
+                );
+              },
+            )}
+          </div>
+          {!atClinic && !pet.accessories?.length && (
+            <p>Mua phụ kiện ở Phòng khám Thú y.</p>
+          )}
+        </section>
       </div>
     );
   };
 
   if (sideStory) {
-    return <StoryDialog key={`${sideStory.code}:${sideStory.status}`} story={sideStory}
-      onClose={() => setSideCode(undefined)} onChanged={async () => { onChanged(); }} />;
+    return (
+      <StoryDialog
+        key={`${sideStory.code}:${sideStory.status}`}
+        story={sideStory}
+        onClose={() => setSideCode(undefined)}
+        onChanged={async () => {
+          onChanged();
+        }}
+      />
+    );
   }
 
+  const feeding = spousePet ?? view?.pets.find(({ id }) => id === feedPetId);
+  const foodDefinition = feeding && view?.config.species[feeding.species];
   return (
     <GamePanel
-      title={atClinic ? "Phòng khám Thú y" : "Thú cưng ở nhà"}
-      icon={<span aria-hidden>🐾</span>}
+      title={
+        spousePet
+          ? "Chăm thú cưng của bạn đời"
+          : feedPetId
+            ? "Bát ăn thú cưng"
+            : atClinic
+              ? "Phòng khám Thú y"
+              : "Thú cưng ở nhà"
+      }
+      icon={
+        <Image src={PET_PANEL_ICON} alt="" width={28} height={28} unoptimized />
+      }
       onClose={onClose}
     >
       <div className="gpn-qlist">
-        {atClinic && CLINIC && side && <SideQuestButton poiCode={CLINIC.code} side={side} onOpen={setSideCode} />}
+        {atClinic && CLINIC && side && (
+          <SideQuestButton
+            poiCode={CLINIC.code}
+            side={side}
+            onOpen={setSideCode}
+          />
+        )}
         {loadError && (
           <div className="gpn-err" role="alert">
             Không tải được danh sách thú cưng.{" "}
@@ -448,7 +568,39 @@ export function VetPanel({
           </div>
         )}
         {!view && !loadError && <div className="gpn-empty">Đang tải…</div>}
-        {view && (
+        {view &&
+          feedPetId &&
+          (feeding && foodDefinition ? (
+            <section className="gpn-section">
+              <h3>{feeding.name}</h3>
+              <p>
+                {feeding.fedUntil && Date.parse(feeding.fedUntil) > now
+                  ? "Đang no"
+                  : "Đang đói"}
+              </p>
+              <div className="gpn-row-wrap">
+                {foodActions(feeding, foodDefinition)}
+                {spousePet && (
+                  <button
+                    className="gpn-btn sm alt"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        `${ApiRoutes.PETS}/${feeding.id}/spouse/pet`,
+                      ).then((ok) => {
+                        if (ok) onPetted?.(feeding.id, feeding.fedUntil);
+                      })
+                    }
+                  >
+                    Vuốt ve
+                  </button>
+                )}
+              </div>
+            </section>
+          ) : (
+            <div className="gpn-empty">Không tìm thấy thú cưng.</div>
+          ))}
+        {view && !feedPetId && (
           <>
             <strong>
               Đang nuôi {view.pets.length}/{view.config.maxPetsPerPlayer} · Mỗi

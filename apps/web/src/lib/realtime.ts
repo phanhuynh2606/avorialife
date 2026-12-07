@@ -3,6 +3,9 @@ import { ShipperOfferEventSchema, type ShipperOfferEvent } from "@avoria/contrac
 import { io, type Socket } from "socket.io-client";
 import {
   REALTIME_PROTOCOL_VERSION,
+  PET_REACTION_EVENT,
+  PetReactionSchema,
+  type PetReactionEvent,
   RealtimeEvents,
   MinigameInviteEventSchema,
   type ChatMessageEvent,
@@ -44,6 +47,7 @@ export interface RealtimeHandlers {
   onCorrection: (c: MovementCorrectionEvent) => void;
   onChatMessage?: (m: ChatMessageEvent) => void;
   onPlayerEmote?: (e: PlayerEmoteEvent) => void;
+  onPetReaction?: (e: PetReactionEvent) => void;
   onVehicleFuel?: (e: VehicleFuelEvent) => void;
   onMinigameState?: (t: TableView) => void;
   onMinigameInvite?: (invite: MinigameInvite | null) => void;
@@ -172,6 +176,10 @@ export function createRealtimeClient(
   socket.on(RealtimeEvents.JOB_STATE, (e: JobStateEvent) => handlers.onJobState?.(e));
   socket.on(RealtimeEvents.CHAT_MESSAGE, (ev: ChatMessageEvent) => {
     handlers.onChatMessage?.(ev);
+  });
+  socket.on(PET_REACTION_EVENT, (payload: unknown) => {
+    const event = PetReactionSchema.safeParse(payload);
+    if (event.success) handlers.onPetReaction?.(event.data);
   });
   socket.on(RealtimeEvents.PLAYER_EMOTE, (ev: PlayerEmoteEvent) => {
     handlers.onPlayerEmote?.(ev);

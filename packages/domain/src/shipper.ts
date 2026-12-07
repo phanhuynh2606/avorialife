@@ -1,4 +1,4 @@
-import { routeLength, type Point, type ShipperConfig } from "@avoria/game-config";
+import { routeLength, SHIPPER_CLASS, SHIPPER_MISSION, SHIPPER_MISSION_STREAK, type Point, type ShipperClass, type ShipperConfig } from "@avoria/game-config";
 
 export const shipperDistance = (route: readonly Point[]): number =>
   routeLength(route);
@@ -59,6 +59,23 @@ export interface ShipperPathSample {
 
 export const shipperPathKey = (orderId: string) => "shipper:path:" + orderId;
 export const shipperMotionKey = (orderId: string) => "shipper:motion:" + orderId;
+export const shipperPracticeId = (playerId: string) => "practice:" + playerId;
+
+export function shipperMissionAllowed(step: number, mission: number | undefined, rank: ShipperClass) {
+  if (mission === undefined) return step >= SHIPPER_MISSION.M5;
+  return mission === step && (mission === SHIPPER_MISSION.M5 ? rank === SHIPPER_CLASS.MOTO : rank === SHIPPER_CLASS.BIKE);
+}
+
+export function shipperMissionDelivery(step: number, streak: number, mission: number | undefined, stars: number) {
+  if (mission !== step || mission == null || mission === SHIPPER_MISSION.M4)
+    return { step, streak };
+  if (mission === SHIPPER_MISSION.M3) {
+    const next = stars >= SHIPPER_MISSION_STREAK.stars ? streak + 1 : 0;
+    if (next < SHIPPER_MISSION_STREAK.count) return { step, streak: next };
+    return { step: SHIPPER_MISSION.M4, streak: SHIPPER_MISSION_STREAK.count };
+  }
+  return { step: step + 1, streak };
+}
 
 export function shipperStoppedAt(
   samples: readonly ShipperPathSample[],
@@ -72,6 +89,8 @@ export function shipperStoppedAt(
   const inside = (p: ShipperPathSample) =>
     p.at >= since &&
     p.cityVisit === cityVisit &&
+    Number.isFinite(p.meters) &&
+    p.meters >= 0 &&
     Math.hypot(p.x - point.x, p.y - point.y) <= cfg.arrivalRadiusM;
   const [latest] = samples;
   if (!latest || latest.at > now || now - latest.at > maxGap || !inside(latest)) return false;
@@ -81,8 +100,9 @@ export function shipperStoppedAt(
     const next = samples[i - 1]!;
     const elapsed = next.at - previous.at;
     const distance = next.meters - previous.meters;
+    const displacement = Math.hypot(next.x - previous.x, next.y - previous.y);
     if (!inside(previous) || elapsed <= 0 || elapsed > maxGap ||
-        !Number.isFinite(distance) || distance < 0 || distance * 1000 > cfg.arrivalMaxSpeed * elapsed)
+        distance < 0 || Math.max(distance, displacement) * 1000 > cfg.arrivalMaxSpeed * elapsed)
       return false;
     if (latest.at - previous.at >= cfg.arrivalHoldSeconds * 1000) return true;
   }

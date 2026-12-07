@@ -7,7 +7,7 @@ import Redis from "ioredis";
 import { getDatabaseClient, insertAnalyticsEvent, readPetsConfig, recordEventQuest } from "@avoria/database";
 import { petLooks } from "@avoria/domain";
 import { CHARACTERS_CONFIG, EVENT_QUEST_METRIC, MARRIAGE_CONFIG, isPetSpecies, parseConfigPayload } from "@avoria/game-config";
-import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, type RealtimeLook } from "@avoria/contracts";
+import { ANALYTICS_EVENT, MINIGAME_PLAYED_TIMED_QUEUE, MARRIAGE_ZONE_CHANNEL, MarriageZoneSignalSchema, PET_CHANGED_CHANNEL, PET_REACTION_EVENT, PetReactionSchema, type RealtimeLook } from "@avoria/contracts";
 import { createRedisChatRateLimiter } from "./chat-rate-limiter";
 import { createPrismaChatStore } from "./chat-store";
 import { createConfigSource, createMinigameConfigSource } from "./minigame/config-source";
@@ -175,7 +175,7 @@ const rt = createRealtimeServer(server, {
     load: async (playerId) => {
       const player = await db.player.findUnique({
         where: { id: playerId },
-        select: { walkingPet: { select: { ownerId: true, species: true, name: true, fedUntil: true, affection: true } } },
+        select: { walkingPet: { select: { id: true, ownerId: true, species: true, name: true, fedUntil: true, affection: true, accessory: true } } },
       });
       const pet = player?.walkingPet;
       if (!pet || pet.ownerId !== playerId || !isPetSpecies(pet.species)) return null;
@@ -209,7 +209,7 @@ const rt = createRealtimeServer(server, {
 
 // Lắng nghe sự kiện BAN để đá socket đang nối và đồng bộ thay đổi phương tiện.
 subscriber
-  .subscribe("moderation:events", "vehicle:changed", MARRIAGE_ZONE_CHANNEL, PET_CHANGED_CHANNEL)
+  .subscribe("moderation:events", "vehicle:changed", MARRIAGE_ZONE_CHANNEL, PET_CHANGED_CHANNEL, PET_REACTION_EVENT)
   .catch((err) => {
     console.error("[Avoria Realtime] Redis subscribe failed:", err);
   });
@@ -228,6 +228,15 @@ subscriber.on("message", (channel, message) => {
   }
   if (channel === PET_CHANGED_CHANNEL) {
     void rt.reloadWalkingPet(message).catch(() => undefined);
+    return;
+  }
+  if (channel === PET_REACTION_EVENT) {
+    try {
+      const parsed = PetReactionSchema.safeParse(JSON.parse(message));
+      if (parsed.success) rt.showPetReaction(parsed.data);
+    } catch {
+      // Bỏ qua tín hiệu Redis sai định dạng.
+    }
     return;
   }
   if (channel === "vehicle:changed") {

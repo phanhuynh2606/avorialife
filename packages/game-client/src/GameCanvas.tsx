@@ -5,7 +5,7 @@ import { GameHallRoom } from "./interior/game-hall";
 import { DrivingGround } from "./interior/DrivingGround";
 import { NpcShopRoom } from "./interior/NpcShopRoom";
 import { LivestockLayer } from "./livestockLayer";
-import { FarmKennel } from "./kennel";
+import { FarmKennel, PetBowls } from "./kennel";
 import { FarmChest, FarmClick, FarmLogBoard, FarmStove, HOUSE_UNLOCK, HouseScaffold } from "./farm-props";
 import { Highlight } from "./highlight";
 import { House } from "./house";
@@ -15,7 +15,7 @@ import { FarmLayer } from "./farm/FarmLayer";
 import { CITY_GATE, Surroundings } from "./surroundings";
 import { Lamps } from "./lamps";
 import { PondWater } from "./pond";
-import { HomePets, setPetNamesShown } from "./PetCompanion";
+import { HomePets, setPetNamesShown, type PetReaction } from "./PetCompanion";
 import { PlayerController } from "./player";
 import { FarmNpcs } from "./npcs";
 import { City } from "./city";
@@ -346,6 +346,7 @@ export const GameCanvas = memo(function GameCanvas({
   guardDog,
   homePets,
   homePetsOwner,
+  canCareVisitPets,
   walkingPet,
   dirty = false,
   selfPlayerId,
@@ -391,8 +392,9 @@ export const GameCanvas = memo(function GameCanvas({
   homePets?: Parameters<typeof HomePets>[0]["pets"];
   /** Chủ vườn đang xem (mình hoặc nhà bạn): dòng "Bạn thân của {chủ}" trên nhãn thú cưng. */
   homePetsOwner?: string | null;
+  canCareVisitPets?: boolean;
   walkingPet?: Parameters<typeof PlayerController>[0]["walkingPet"];
-  guardDog?: { owned: boolean; locked?: boolean; fedUntil: string | null; clockOffset: number; guardVisitor?: boolean; foodHours?: number; unlockLevel?: number };
+  guardDog?: Omit<Parameters<typeof FarmKennel>[0], "bridge" | "reaction">;
   /** Thanh Sạch sẽ dưới ngưỡng bẩn: ruồi bay quanh nhân vật. */
   dirty?: boolean;
   selfPlayerId?: string;
@@ -474,6 +476,7 @@ export const GameCanvas = memo(function GameCanvas({
   }, [place]);
   const [cam, setCam] = useState({ speed: 1, invertY: false, fovDeg: initialFovDeg, walkView: initialWalkView });
   const [hour, setHour] = useState(vnHour);
+  const [petReaction, setPetReaction] = useState<PetReaction>();
   const onDowngrade = useCallback(() => {
     const lighter = LIGHTER_QUALITY[quality];
     if (preferredQuality.current !== "auto" || !lighter || quality !== nextQuality) return;
@@ -500,7 +503,13 @@ export const GameCanvas = memo(function GameCanvas({
     if (cmd.type === "setEnvironmentEffects") setEnvEffects(cmd.enabled);
     if (cmd.type === "setCropLabels") setCropLabels(cmd.show);
     if (cmd.type === "setPetNames") setPetNamesShown(cmd.show);
+    if (cmd.type === "petReaction") setPetReaction(cmd);
   }), [bridge]);
+  useEffect(() => {
+    if (!petReaction) return;
+    const timer = setTimeout(() => setPetReaction(undefined), 1300);
+    return () => clearTimeout(timer);
+  }, [petReaction]);
   useEffect(() => {
     if (crashedLastTime && initialQuality !== "Thấp")
       bridge.emit({ type: "notice", message: "Lần trước game bị tắt đột ngột nên đã tự chuyển đồ họa Thấp. Có thể đổi lại trong Cài đặt." });
@@ -630,6 +639,7 @@ export const GameCanvas = memo(function GameCanvas({
             key="city"
             mode="city"
             walkingPet={walkingPet}
+            petReaction={walkingPet?.id && petReaction?.petId === walkingPet.id ? petReaction : undefined}
             freeCam={topDown}
             vehicle={vehicle}
             fuelM={fuelM}
@@ -678,11 +688,11 @@ export const GameCanvas = memo(function GameCanvas({
           </FarmClick>
           <LivestockLayer bridge={bridge} sleeping={night > 0.6} />
           <MNpcs bridge={bridge} night={night} />
-          {guardDog && <FarmKennel bridge={bridge} {...guardDog} />}
+          {guardDog && <FarmKennel bridge={!visiting || canCareVisitPets ? bridge : undefined} {...guardDog} reaction={petReaction} />}
           {homePets?.length ? (
-            <FarmClick bridge={bridge} prop="pets" label="Thú cưng">
-              <HomePets pets={homePets} ownerName={homePetsOwner} />
-            </FarmClick>
+            <HomePets pets={homePets} ownerName={homePetsOwner} bridge={!visiting || canCareVisitPets ? bridge : undefined}
+              reaction={petReaction} clockOffset={guardDog?.clockOffset}
+              renderBowl={(petId, fed) => <PetBowls petId={petId} fed={fed} bridge={!visiting || canCareVisitPets ? bridge : undefined} />} />
           ) : null}
           <Well bridge={bridge} position={FARM.well} />
           <Bathhouse bridge={bridge} position={FARM.bath} />

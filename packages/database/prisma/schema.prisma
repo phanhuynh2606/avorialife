@@ -1146,12 +1146,27 @@ model Pet {
   // Ngày game + số lần cho ăn món nhà làm đã được cộng điểm thân
   feedBondDay   String?  @map("feed_bond_day")
   feedBondCount Int      @default(0) @map("feed_bond_count")
+  accessories   String[] @default([])
+  accessory     String?
   role         String?
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   @@index([ownerId])
   @@map("pets")
+}
+
+model PetStreetCare {
+  actorId     String @map("actor_id")
+  commandKey  String @map("command_key")
+  playerAId   String @map("player_a_id")
+  playerBId   String @map("player_b_id")
+  day         String
+
+  @@id([actorId, commandKey])
+  @@index([playerAId, day])
+  @@index([playerBId, day])
+  @@map("pet_street_care")
 }
 
 enum NotificationKind {
@@ -1280,6 +1295,8 @@ model ShipperProfile {
   registeredAt       DateTime? @map("registered_at")
   gearIssuedAt       DateTime? @map("gear_issued_at")
   tutorialStep       Int       @default(0) @map("tutorial_step")
+  missionStep        Int       @default(1) @map("mission_step")
+  missionStreak      Int       @default(0) @map("mission_streak")
   // Hạng hồ sơ BIKE / MOTO (bằng A1) / CAR (bằng B), xem SHIPPER_CLASS
   vehicleClass       String    @default("BIKE") @map("vehicle_class")
   completedTotal     Int       @default(0) @map("completed_total")
@@ -1329,6 +1346,7 @@ model ShipperOrder {
   shiftId            String?            @map("shift_id")
   shift              ShipperShift?      @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   offer              Json
+  onboardingMission  Int?               @map("onboarding_mission")
   firstTripReward    Json               @map("first_trip_reward")
   acceptedAt         DateTime           @map("accepted_at")
   deadlineAt         DateTime           @map("deadline_at")

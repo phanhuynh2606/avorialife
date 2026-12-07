@@ -6,6 +6,13 @@ import {
   QuestEvents,
   SHIPPER_CLASS,
   SHIPPER_KIND,
+  SHIPPER_MISSION,
+  SHIPPER_MISSION_STREAK,
+  SHIPPER_PRACTICE_PARK,
+  SHIPPER_GEAR_POI,
+  POIS,
+  findCityRoute,
+  routeLength,
   STARTING_STATE,
   calculateLazyEnergyRecovery,
   calculateXpGain,
@@ -16,6 +23,7 @@ import {
   pickShipperRoutes,
   rollCast,
   shipperFarePct,
+  shipperMissionRoute,
   type Order,
 } from "@avoria/game-config";
 
@@ -36,6 +44,9 @@ import {
 } from "./scenario";
 import { Provisions } from "./provisions";
 import { Story } from "./story";
+
+const practiceShop = POIS.find((poi) => poi.code === SHIPPER_GEAR_POI)!;
+let practiceRouteMeters: number | undefined;
 
 type Ledger = Record<string, number>;
 
@@ -439,10 +450,15 @@ export class Simulation {
     if (!this.hasBicycle || this.level < cfg.unlockLevel) return false;
     const first = this.shipperTrips === 0;
     if (first && this.balance < cfg.registrationFeeXu + reserve) return false;
-    const goods = orderGoods(this.level, CONFIG.crops, CONFIG.livestock, CONFIG.cooking).normal;
-    const good = goods.find(({ code }) => this.provisions.count(code) >= cfg.goodsQuantity);
-    if (!good) return false;
-    let meters = this.bikeRouteMeters.get(this.level);
+    const lastTrainingTrip = SHIPPER_MISSION_STREAK.count + 1;
+    const mission = first ? SHIPPER_MISSION.M1 : this.shipperTrips === 1 ? SHIPPER_MISSION.M2
+      : this.shipperTrips <= lastTrainingTrip ? SHIPPER_MISSION.M3 : undefined;
+    const missionRoute = mission && shipperMissionRoute(mission);
+    const kind = missionRoute ? missionRoute.kind : SHIPPER_KIND.AGRI;
+    const good = mission ? undefined : orderGoods(this.level, CONFIG.crops, CONFIG.livestock, CONFIG.cooking).normal
+      .find(({ code }) => this.provisions.count(code) >= cfg.goodsQuantity);
+    if (!mission && !good) return false;
+    let meters = missionRoute ? missionRoute.meters : this.bikeRouteMeters.get(this.level);
     if (meters === undefined) {
       let draw = 0;
       const random = () => hashUnit(`${this.seed}:bike:${this.level}:${draw++}`);
@@ -452,18 +468,29 @@ export class Simulation {
     }
     if (!meters) return false;
     // Ước tính 1 phút tiếp cận + 30 giây cho thao tác lấy và giao hàng.
-    const duration = (90 + meters / BICYCLE.speed) * SECOND_MS;
+    const practice = first ? 90 + (practiceRouteMeters ??= routeLength(findCityRoute(practiceShop.at, SHIPPER_PRACTICE_PARK, true))) / BICYCLE.speed + cfg.arrivalHoldSeconds : 0;
+    const duration = (90 + meters / BICYCLE.speed + practice) * SECOND_MS;
     if (this.now + duration > end) return false;
     if (first && !this.pay("Đăng ký Shipper", cfg.registrationFeeXu, reserve)) return false;
-    const rule = cfg.rules[SHIPPER_KIND.AGRI];
-    const fee = Math.min(cfg.bikeOrders.maxFeeXu, rule.baseXu + Math.round(meters * rule.xuPerMeter));
-    this.provisions.stock(good.code, -cfg.goodsQuantity);
-    this.earn("Shipper Đạp", Math.round(fee * shipperFarePct(cfg, ++this.shipperToday)) + (first ? cfg.firstTrip.xu : 0));
-    this.earn("Hoàn giá hàng Shipper", good.sellXu * cfg.goodsQuantity);
+    const rule = cfg.rules[kind];
+    const training = mission === SHIPPER_MISSION.M3;
+    const cap = mission ? Math.min(cfg.bikeOrders.maxFeeXu, cfg.missionRewards.training.xu) : cfg.bikeOrders.maxFeeXu;
+    const fee = Math.min(cap, rule.baseXu + Math.round(meters * rule.xuPerMeter));
+    const bonusXu = first ? cfg.firstTrip.xu : mission === SHIPPER_MISSION.M2 ? cfg.missionRewards.m2.xu
+      : this.shipperTrips === lastTrainingTrip ? cfg.missionRewards.m3.xu : 0;
+    const bonusXp = first ? cfg.firstTrip.xp : mission === SHIPPER_MISSION.M2 ? cfg.missionRewards.m2.xp : 0;
+    if (!mission) this.shipperToday++;
+    const baseFare = Math.round(fee * (mission ? 1 : shipperFarePct(cfg, this.shipperToday)));
+    const trainingTip = mission ? Math.round(baseFare * cfg.tipByStars[SHIPPER_MISSION_STREAK.stars - 1]!) : 0;
+    this.earn("Shipper Đạp", baseFare + trainingTip + bonusXu);
+    if (good) {
+      this.provisions.stock(good.code, -cfg.goodsQuantity);
+      this.earn("Hoàn giá hàng Shipper", good.sellXu * cfg.goodsQuantity);
+    }
     this.shipperTrips++;
     this.now += duration;
-    this.gainXp(cfg.normal.xp + (first ? cfg.firstTrip.xp : 0), "Shipper Đạp");
-    this.story.record("ship_done", 1, SHIPPER_KIND.AGRI);
+    this.gainXp((training ? cfg.missionRewards.training.xp : cfg.normal.xp) + bonusXp, "Shipper Đạp");
+    this.story.record("ship_done", 1, kind);
     return true;
   }
 

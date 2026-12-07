@@ -11,7 +11,7 @@ import {
   type ShipperOffer,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
-import { POIS } from "@avoria/game-config";
+import { POIS, SHIPPER_MISSION } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
@@ -31,7 +31,8 @@ export function shipperStageLabel(active: ShipperActive) {
   }
 }
 
-export function shipperOrderLabel({ item, goodsSource }: ShipperOffer) {
+export function shipperOrderLabel({ item, goodsSource, mission }: ShipperOffer) {
+  if (mission === SHIPPER_MISSION.M5) return "Chở Ông Năm đi câu";
   if (!item) return "Chở khách";
   const amount = `${item.quantity} × ${item.name}`;
   return goodsSource === SHIPPER_GOODS_SOURCE.GARDEN

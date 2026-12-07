@@ -69,7 +69,7 @@ describe("config Shipper", () => {
   it("phân loại phương tiện bằng thuộc tính xe", () => {
     expect(shipperVehicleAllowed("bicycle", VEHICLES.bicycle!)).toBe(true);
     expect(shipperVehicleAllowed("motorbike", VEHICLES.bicycle!)).toBe(false);
-    expect(shipperVehicleAllowed("motorbike", VEHICLES.ebike!)).toBe(false);
+    expect(shipperVehicleAllowed("motorbike", VEHICLES.ebike!)).toBe(true);
     expect(shipperVehicleAllowed("motorbike", VEHICLES.motorbike!)).toBe(true);
     expect(shipperVehicleAllowed("motorbike", VEHICLES.car!)).toBe(true);
   });
@@ -94,7 +94,7 @@ describe("config Shipper", () => {
   });
 
   it("đọc được config cũ đã publish (còn 6 tuyến cố định, thiếu trường mới)", () => {
-    const { routeMeters: _m, maintenanceNoPenalty: _n, ...old } = SHIPPER_CONFIG;
+    const { routeMeters: _m, maintenanceNoPenalty: _n, missionRewards: _q, ...old } = SHIPPER_CONFIG;
     const legacy = {
       ...old,
       rules: Object.fromEntries(
@@ -105,5 +105,6 @@ describe("config Shipper", () => {
     const parsed = ShipperSchema.parse(legacy);
     expect(parsed.routeMeters).toEqual({ min: 300, max: 1500 });
     expect(parsed.rules.AGRI.pickupPois).toEqual([]);
+    expect(parsed.missionRewards).toEqual(SHIPPER_CONFIG.missionRewards);
   });
 });

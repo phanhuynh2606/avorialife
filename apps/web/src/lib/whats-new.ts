@@ -1,6 +1,17 @@
 /** Nhật ký cập nhật dùng trên trang chủ và trong Cài đặt → Có gì mới; thêm bản mới lên ĐẦU danh sách. */
 export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
   {
+    version: "2026.12.07",
+    date: "07/12/2026",
+    items: [
+      "Crab có chuỗi nhập môn từ Hạng Đạp: giao rau, giao đồ ăn, chạy ba chuyến đạt sao và kết ca có lãi. Lên Hạng Máy để chở Ông Năm đi câu.",
+      "Hồ sơ Crab có ba cam kết và dấu xác nhận. Trước cấp mở hạng nâng cao, Cô Hòa gửi thư chỉ đường tới Văn phòng Phường.",
+      "Crab có bốn bước chạy thử ở tiệm Chú Bảy. Khi bật ca, người chơi gần bạn thấy đồ nghề Crab.",
+      "Khi bạn đón khách trong chuyến Crab, khách sẽ ngồi sau xe đến lúc trả khách hoặc hủy chuyến.",
+      "Thú cưng có bát ăn riêng, biết làm trò và có phụ kiện ở Thú y. Dắt bé ra phố để giao lưu, hoặc ghé vườn chăm thú cưng giúp bạn đời.",
+    ],
+  },
+  {
     version: "2026.12.06",
     date: "06/12/2026",
     items: [

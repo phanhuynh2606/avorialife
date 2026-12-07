@@ -7,12 +7,14 @@ import type { ChatStore } from "./chat-store";
 import type { InteriorSocketData } from "./interior/gateway";
 
 export interface WalkingPet {
+  id?: string;
   species: string;
   name: string;
   fedUntil: Date | null;
   walkSpeedBonus: number;
   scale?: number;
   bestie?: boolean;
+  accessory?: string | null;
 }
 
 export interface SocketData {

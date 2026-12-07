@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateLazyEnergyRecovery, PETS_CONFIG } from "@avoria/game-config";
+import { calculateLazyEnergyRecovery, PETS_CONFIG, PET_TRICK, PetsSchema } from "@avoria/game-config";
 import {
   nextPetFeeding,
   petBond,
@@ -8,6 +8,7 @@ import {
   petLooks,
   petIssueChances,
   pettingStatus,
+  petTrickUnlocked,
 } from "../src/pets";
 
 describe("PET-001", () => {
@@ -70,6 +71,16 @@ describe("PET-001", () => {
 describe("Bậc thân thú cưng", () => {
   const now = new Date("2026-12-01T01:00:00Z");
   const fed = new Date(+now + 3_600_000);
+  it("mở trò đúng bậc và đọc được bản thiết lập cũ", () => {
+    const { tricks, streetCare, accessories, ...legacy } = PETS_CONFIG;
+    const config = PetsSchema.parse(legacy);
+    expect(config).toMatchObject({ tricks, streetCare, accessories });
+    expect(petTrickUnlocked(PET_TRICK.SIT, 29, config)).toBe(false);
+    expect(petTrickUnlocked(PET_TRICK.SIT, 30, config)).toBe(true);
+    expect(petTrickUnlocked(PET_TRICK.SHAKE, 100, config)).toBe(true);
+    expect(petTrickUnlocked(PET_TRICK.ROLL, 250, config)).toBe(true);
+    expect(petTrickUnlocked("constructor", 500, config)).toBe(false);
+  });
   it("tính bậc theo mốc điểm thân", () => {
     expect(petBond(0, PETS_CONFIG)).toBe(1);
     expect(petBond(29, PETS_CONFIG)).toBe(1);

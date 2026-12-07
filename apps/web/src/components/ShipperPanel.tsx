@@ -15,10 +15,19 @@ import {
   AUDIO_CONFIG,
   LICENSE_CENTER_POI,
   POIS,
+  SHIPPER_CLASS,
   SHIPPER_CLASS_LICENSE,
+  SHIPPER_GEAR_DIALOGUE,
   SHIPPER_GEAR_POI,
   SHIPPER_KIND,
+  SHIPPER_MISSION,
+  SHIPPER_MISSION_CONTENT,
+  SHIPPER_MISSION_STREAK,
+  SHIPPER_ORANGE_BOX,
+  SHIPPER_PRACTICE_STEP,
   SHIPPER_REGISTER_POI,
+  SHIPPER_REGISTER_DIALOGUE,
+  SHIPPER_TUTORIAL_STEPS,
   SHIPPER_VEHICLE_TIER,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
@@ -28,6 +37,7 @@ import { GiCar, GiCardboardBox, GiCrown, Icon } from "./icons";
 import type { FarmItem } from "./PlotPanel";
 import { AlertDialog, GamePanel, Switch } from "./ui";
 import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStageLabel } from "./play/ShipperHud";
+import { ShipperRegistration } from "./play/ShipperRegistration";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -59,6 +69,12 @@ const remaining = (until: string | null | undefined, now: number) =>
   until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
 const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const CLASS_NAME = {
+  [SHIPPER_CLASS.BIKE]: "Hạng Đạp",
+  [SHIPPER_CLASS.MOTO]: "Hạng Máy",
+  [SHIPPER_CLASS.CAR]: "Hạng Ô tô",
+};
+const CLASS_ORDER = Object.values(SHIPPER_CLASS);
 
 export function ShipperPanel({
   board,
@@ -89,7 +105,7 @@ export function ShipperPanel({
         playSound("ship_done");
         if (receipt.data.stars !== undefined) setDelivery(receipt.data);
         else onToast(
-          `${firstTrip ? "Hoàn thành Chuyến đầu" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
+          `${firstTrip ? "Hoàn thành chuyến đầu tiên" : "Đã giao đơn"} · +${formatXu(rewardXu)} Xu · +${xpGained} XP`,
         );
       }
     },
@@ -116,26 +132,32 @@ export function ShipperPanel({
   }
   const profileOp = (op: string, body: object = {}) =>
     act(`${ApiRoutes.SHIPPER.BASE}/profile/${op}`, body);
-  const CLASS_NAME = { BIKE: "Hạng Đạp", MOTO: "Hạng Máy", CAR: "Hạng Ô tô" };
-  const CLASS_ORDER = ["BIKE", "MOTO", "CAR"];
   const advancedLevel = board?.advancedUnlockLevel ?? board?.unlockLevel;
-  const classLevelLocked = board && board.requiredClass !== "BIKE" &&
+  const classLevelLocked = board && board.requiredClass !== SHIPPER_CLASS.BIKE &&
     advancedLevel !== undefined && level < advancedLevel;
-  // ponytail: bước hồ sơ tối thiểu trong panel; màn hồ sơ đóng dấu + thoại NPC làm ở S2-04
+  const nextClass = board?.vehicleClass === SHIPPER_CLASS.BIKE ? SHIPPER_CLASS.MOTO
+    : board?.vehicleClass === SHIPPER_CLASS.MOTO ? SHIPPER_CLASS.CAR : null;
+  const practice = board?.gearIssued && !active ? board.practice : undefined;
+  const onboarding = board?.onboarding;
+  const mission = onboarding?.mission;
+  const apprentice = mission !== undefined && mission < SHIPPER_MISSION.M5;
+  const missionContent = mission === undefined ? undefined : SHIPPER_MISSION_CONTENT[mission - SHIPPER_MISSION.M1];
   const profileStep =
-    board && board.unlocked && !active
+    board && !active
       ? !board.registered
         ? "register"
-        : !board.gearIssued
-          ? "gear"
-          : board.paused
-            ? "resume"
-            : classLevelLocked
-              ? "classLevel"
-              : CLASS_ORDER.indexOf(board.requiredClass) >
-                CLASS_ORDER.indexOf(board.vehicleClass)
-              ? "class"
-              : null
+        : !board.unlocked
+          ? null
+          : !board.gearIssued
+            ? "gear"
+            : board.paused
+              ? "resume"
+              : classLevelLocked
+                ? "classLevel"
+                : CLASS_ORDER.indexOf(board.requiredClass) >
+                    CLASS_ORDER.indexOf(board.vehicleClass)
+                  ? "class"
+                  : null
       : null;
 
   useEffect(() => {
@@ -215,6 +237,31 @@ export function ShipperPanel({
       )}
       {board?.registered && (
         <div className="gpn-section" aria-label="Đánh giá hồ sơ Shipper">
+          <span className="shipper-profile-stamp">Đã đăng ký</span>
+          <p>Hạng hiện tại · <b>{CLASS_NAME[board.vehicleClass]}</b></p>
+          {nextClass && (
+            <p>
+              Nâng lên {CLASS_NAME[nextClass]} từ cấp {advancedLevel}, cần bằng{" "}
+              {SHIPPER_CLASS_LICENSE[nextClass]} và {formatXu(board.rankUpFeeXu[nextClass])} Xu.
+            </p>
+          )}
+          {nextClass && !active && !apprentice && advancedLevel !== undefined && level >= advancedLevel && profileStep !== "class" && (
+            <div className="gpn-factions">
+              {board.licenses.includes(SHIPPER_CLASS_LICENSE[nextClass]) ? (
+                <button className="gpn-btn sm" type="button" disabled={busy}
+                  onClick={() => void profileOp("rank", { vehicleClass: nextClass })}>
+                  Nâng lên {CLASS_NAME[nextClass]}
+                </button>
+              ) : (
+                <button className="gpn-btn sm" type="button" onClick={() => onNavigate(LICENSE_CENTER_POI.code)}>
+                  Dẫn đường đi thi bằng {SHIPPER_CLASS_LICENSE[nextClass]}
+                </button>
+              )}
+              <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_REGISTER_POI)}>
+                Dẫn đường tới Văn phòng Phường
+              </button>
+            </div>
+          )}
           <p>
             Sao trung bình <b>{board.averageRating === null ? "Chưa có đánh giá" : `${formatXu(board.averageRating)}/5`}</b>
           </p>
@@ -223,26 +270,34 @@ export function ShipperPanel({
       {!board && !loadError && (
         <div className="gpn-empty">Đang tải bảng đơn Shipper…</div>
       )}
-      {board && !board.unlocked && !active && (
+      {board && !board.unlocked && !active && profileStep !== "register" && (
         <div className="gpn-empty">
           {level < board.unlockLevel
             ? `Shipper mở ở cấp ${board.unlockLevel} và cần sở hữu ít nhất một xe.`
             : `Hãy ghé ${poiName(SHIPPER_GEAR_POI)} nhận xe đạp miễn phí hoặc chọn mua xe khác.`}
         </div>
       )}
-      {board && profileStep && (
+      {board && profileStep === "register" && (
+        <div className="gpn-section" aria-label="Hồ sơ đăng ký nghề Shipper">
+          <ShipperRegistration
+            level={level}
+            unlockLevel={board.unlockLevel}
+            hasVehicle={board.hasVehicle}
+            feeXu={board.registrationFeeXu}
+            busy={busy}
+            onRegister={() => void profileOp("register")}
+            onNavigate={() => onNavigate(SHIPPER_REGISTER_POI)}
+          />
+        </div>
+      )}
+      {board && profileStep && profileStep !== "register" && (
         <div className="gpn-section" aria-label="Hồ sơ nghề Shipper">
-          {profileStep === "register" && (
-            <p>
-              Chưa đăng ký nghề. Đến <b>{poiName(SHIPPER_REGISTER_POI)}</b> nộp hồ
-              sơ, phí giấy phép <b>{formatXu(board.registrationFeeXu)} Xu</b>.
-            </p>
-          )}
           {profileStep === "gear" && (
-            <p>
-              Đã có Thẻ Shipper Tập sự. Ghé <b>{poiName(SHIPPER_GEAR_POI)}</b>{" "}
-              nhận áo, mũ và thùng hàng.
-            </p>
+            <>
+              {[...SHIPPER_REGISTER_DIALOGUE.slice(4), ...SHIPPER_GEAR_DIALOGUE].map(({ speaker, text }) => (
+                <p key={text}><b>{speaker}</b> · {text}</p>
+              ))}
+            </>
           )}
           {profileStep === "resume" && <p>Bạn đang tạm nghỉ nghề Shipper.</p>}
           {profileStep === "classLevel" && (
@@ -257,25 +312,6 @@ export function ShipperPanel({
             </p>
           )}
           <div className="gpn-factions">
-            {profileStep === "register" && (
-              <>
-                <button
-                  className="gpn-btn sm"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void profileOp("register")}
-                >
-                  Nộp hồ sơ
-                </button>
-                <button
-                  className="gpn-btn sm alt"
-                  type="button"
-                  onClick={() => onNavigate(SHIPPER_REGISTER_POI)}
-                >
-                  Dẫn đường
-                </button>
-              </>
-            )}
             {profileStep === "gear" && (
               <>
                 <button
@@ -295,7 +331,10 @@ export function ShipperPanel({
                 </button>
               </>
             )}
-            {profileStep === "class" && board.requiredClass !== "BIKE" && (() => {
+            {profileStep === "class" && apprentice && (
+              <p>Chọn lại xe đạp và hoàn thành M1–M4 trước khi nâng hạng.</p>
+            )}
+            {profileStep === "class" && !apprentice && board.requiredClass !== SHIPPER_CLASS.BIKE && (() => {
               const target = board.requiredClass;
               const license = SHIPPER_CLASS_LICENSE[target];
               const hasLicense = board.licenses.includes(license);
@@ -348,22 +387,68 @@ export function ShipperPanel({
               value={Math.min(board.reputation, board.vipReputation)}
               max={board.vipReputation}
             />
-            {!board.firstTripCompleted && (
+            {mission === SHIPPER_MISSION.M1 && !board.firstTripCompleted && (
               <p>
-                Chuyến đầu · Thưởng thêm {formatXu(board.firstTripReward.xu)} Xu,{" "}
+                Thưởng chuyến rau đầu tiên · {formatXu(board.firstTripReward.xu)} Xu,{" "}
                 {board.firstTripReward.xp} XP và{" "}
                 {board.firstTripReward.reputation} uy tín.
               </p>
             )}
             <div className="gpn-row-wrap">
               <span>Đang nhận đơn</span>
-              <Switch checked={receiving} label="Đang nhận đơn" onChange={setReceiving} />
+              <Switch checked={receiving} label="Đang nhận đơn" onChange={setReceiving}
+                disabled={!receiving && apprentice && (board.practice?.step ?? 0) < SHIPPER_PRACTICE_STEP.APP} />
             </div>
+            {onboarding && missionContent && (
+              <div className="gpn-section">
+                <h3>M{mission} · {missionContent.name}</h3>
+                <p>{missionContent.hint}</p>
+                {apprentice && <p>Hoàn thành M1–M4 để mở đơn thường.</p>}
+                {mission === SHIPPER_MISSION.M3 && (
+                  <p>{onboarding.streak}/{SHIPPER_MISSION_STREAK.count} đơn liên tiếp đạt từ {SHIPPER_MISSION_STREAK.stars} sao.</p>
+                )}
+                {mission === SHIPPER_MISSION.M5 && !onboarding.canDrivePassengerMission && (
+                  <p>Cần cấp {advancedLevel}, bằng A1, hồ sơ Hạng Máy và xe máy hoặc xe điện đang chọn.</p>
+                )}
+              </div>
+            )}
+            {onboarding?.cargoBoxSkin && <p>Đồ nghề đã mở · <b>{SHIPPER_ORANGE_BOX.name}</b></p>}
             {board.shift && (
               <p>
                 {board.shift.endedAt ? "Báo cáo kết ca" : "Ca đang chạy"} · {board.shift.completedOrders} đơn ·{" "}
                 {formatXu(board.shift.fareXu)} Xu cước · {formatXu(board.shift.tipXu)} Xu boa
               </p>
+            )}
+            {practice && (
+              <div className="gpn-section shipper-practice">
+                <h3>Chạy thử với Chú Bảy</h3>
+                <ol className="gpn-list-clean">
+                  {SHIPPER_TUTORIAL_STEPS.map(({ code, title, hint }, index) => (
+                    <li key={code} className="gpn-check-row">
+                      <input type="checkbox" aria-label={title} checked={index < practice.step} disabled />
+                      <span>
+                        <b>{title}</b>
+                        {index === practice.step && <><br />{hint.replace("{seconds}", formatXu(practice.holdSeconds))}</>}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {practice.step === SHIPPER_PRACTICE_STEP.MOUNT && (
+                  <button className="gpn-btn sm alt" type="button" onClick={() => onNavigate(SHIPPER_GEAR_POI)}>
+                    Dẫn đường tới tiệm Chú Bảy
+                  </button>
+                )}
+                {practice.step < SHIPPER_PRACTICE_STEP.APP && (
+                  <button className="gpn-btn sm" type="button" disabled={busy || !inCity} onClick={() => void profileOp("practice")}>
+                    {["Xác nhận đã lên xe", "Xác nhận tới cọc", "Xác nhận đã dừng"][practice.step]}
+                  </button>
+                )}
+                {practice.step === SHIPPER_PRACTICE_STEP.APP && receiving && (
+                  <button className="gpn-btn sm" type="button" disabled={busy || !inCity} onClick={() => setReceiving(true)}>
+                    Xác nhận đang nhận đơn
+                  </button>
+                )}
+              </div>
             )}
             {!active && (
               <button
@@ -458,6 +543,7 @@ export function ShipperPanel({
                 const needsMotor =
                   offer.minVehicleTier === SHIPPER_VEHICLE_TIER.MOTORBIKE &&
                   !board.canCarryPassenger;
+                const needsShift = !!offer.mission && offer.mission < SHIPPER_MISSION.M5 && !receiving;
                 return (
                   <article
                     className={offer.vip ? "gpn-ocard vip" : "gpn-ocard"}
@@ -466,7 +552,7 @@ export function ShipperPanel({
                     <OrderInfo farePct={board.farePct} offer={offer} />
                     <div className="gpn-ofoot">
                       <small>
-                        {shortage ?? (needsMotor
+                        {shortage ?? (needsShift ? "Bật ca Crab để nhận đơn nhiệm vụ" : needsMotor
                           ? "Cần chọn xe máy hoặc ô tô"
                           : `Thời hạn ${clock(offer.durationSeconds)}`)}
                       </small>
@@ -477,6 +563,7 @@ export function ShipperPanel({
                           busy ||
                           cooldown > 0 ||
                           needsMotor ||
+                          needsShift ||
                           !!shortage
                         }
                         onClick={() => void command(ACCEPT, offer.id)}
@@ -514,7 +601,7 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
           ) : (
             <GiCardboardBox aria-hidden />
           )}{" "}
-          {TITLE[offer.kind]}
+          {offer.mission ? `M${offer.mission} · ${SHIPPER_MISSION_CONTENT[offer.mission - SHIPPER_MISSION.M1]?.name}` : TITLE[offer.kind]}
         </strong>
         {offer.vip && (
           <span>
@@ -532,9 +619,13 @@ function OrderInfo({ offer, farePct }: { offer: ShipperOffer; farePct: number })
         </div>
         {offer.item && <div>{shipperOrderLabel(offer)}</div>}
         <div>
-          {formatXu(fareXu(offer.rewardXu, offer, farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
+          {formatXu(fareXu(offer.rewardXu, offer, offer.mission ? 1 : farePct))} Xu · {offer.xp} XP · {offer.reputation} uy
           tín
         </div>
+        {offer.missionBonus && (
+          <div>Thưởng khi xong nhiệm vụ · {formatXu(offer.missionBonus.xu)} Xu
+            {offer.missionBonus.xp > 0 && ` · ${offer.missionBonus.xp} XP`}</div>
+        )}
       </div>
     </>
   );

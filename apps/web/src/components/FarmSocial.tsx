@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ApiRoutes, type PetsView } from "@avoria/contracts";
+import { ApiRoutes, PET_SPOUSE_CARE, type PetsView } from "@avoria/contracts";
 import { api } from "../lib/api";
 import { usePanelAction } from "../hooks/use-panel-action";
 import { PET_ROLE } from "@avoria/game-config";
@@ -22,6 +22,8 @@ function logLine({ kind, detail }: FarmLog): { text: string; item?: string } {
     case "HEART": return { text: "thả tim vườn của bạn" };
     case "HELP":
     case "COUPLE_HELP": return { text: `${CARE[String(d.action)] ?? "chăm"} giúp${plot}` };
+    case PET_SPOUSE_CARE.PET: return { text: `vuốt ve ${d.petName ?? "thú cưng"} giúp bạn` };
+    case PET_SPOUSE_CARE.FEED: return { text: `cho ${d.petName ?? "thú cưng"} ăn giúp bạn` };
     case "GIFT": return { text: `tặng ${d.quantity ?? ""} món qua Hộp thư`, item: String(d.itemCode ?? "") || undefined };
     case "STEAL": return { text: `vặt trộm ${d.quantity ?? 1}`, item: String(d.itemCode ?? "") || undefined };
     case "STEAL_CAUGHT": return { text: `bị chó canh bắt quả tang, nộp phạt ${d.fine ?? ""} Xu` };

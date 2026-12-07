@@ -6,8 +6,19 @@ export interface ShipperDialogueLine {
 
 export const SHIPPER_INVITE_LETTER: { title: string; body: string } = {
   title: "Cô Hòa gửi cháu một lời mời",
-  body: "Cháu ơi, phường đang tuyển người giao hàng cho Crab. Lên cấp {level}, cháu ghé Văn phòng Phường gặp anh Quân nhé!\n\nCô Hòa, Nhà Văn Hóa",
+  body: "Cháu ơi, lên cấp {level}, cháu ghé Trung tâm sát hạch thi bằng A1, rồi mang bằng về Văn phòng Phường gặp anh Quân để nâng lên Hạng Máy. Có Hạng Máy, cháu sẽ chạy thêm được chuyến chở khách của Crab nhé!\n\nCô Hòa, Nhà Văn Hóa",
 };
+
+export const SHIPPER_APPRENTICE_TITLE = { code: "shipper_apprentice", name: "Shipper Tập sự" } as const;
+export const SHIPPER_ORANGE_BOX = { code: "crab_box_orange", name: "Thùng hàng cam Crab" } as const;
+
+export const SHIPPER_MISSION_CONTENT = [
+  { name: "Chuyến rau đầu tiên", hint: "Chở bao rau Chú Sáu đưa đến quán Trà Đá Bà Tư." },
+  { name: "Giao món cho Dì Út", hint: "Lấy món ở quán Dì Út rồi giao cho Bà Tư." },
+  { name: "Ba chuyến chạy êm", hint: "Giao ba đơn nhiệm vụ liên tiếp, mỗi đơn đạt từ 4 sao." },
+  { name: "Ca làm có lãi", hint: "Kết ca sau khi có thu nhập. Nếu ca còn trống, hãy nhận một đơn tập sự." },
+  { name: "Chở Ông Năm đi câu", hint: "Dùng xe Hạng Máy đón Ông Năm ở Văn phòng Phường và chở tới Khu Câu Cá." },
+] as const;
 
 export const SHIPPER_REGISTER_DIALOGUE: ShipperDialogueLine[] = [
   {
@@ -77,7 +88,7 @@ export const SHIPPER_TUTORIAL_STEPS: {
   {
     code: "park",
     title: "Dừng trong ô đỗ",
-    hint: "Giảm tốc khi vào vòng tròn rồi dừng 2 giây để vòng tròn đầy.",
+    hint: "Giảm tốc khi vào vòng tròn rồi dừng {seconds} giây để vòng tròn đầy.",
   },
   {
     code: "app",

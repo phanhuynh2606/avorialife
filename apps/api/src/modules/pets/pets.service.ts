@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import {
   PET_CHANGED_CHANNEL,
+  PET_REACTION_EVENT,
+  PET_SPOUSE_CARE,
   PetNameSchema,
   type PetAdopt,
   type PetsView,
@@ -20,6 +22,7 @@ import {
   petLooks,
   petIsFed,
   pettingStatus,
+  petTrickUnlocked,
 } from "@avoria/domain";
 import {
   DEFAULT_BANNED_WORDS,
@@ -46,9 +49,21 @@ import {
 import { assertNearPoi } from "../../common/poi-range";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
+import { findPairBlock, lockMarriagePair } from "../marriage/marriage-progress";
 import { QuestService } from "../quest/quest.service";
 
 type Tx = Prisma.TransactionClient;
+
+const streetPresence = (raw: string | null | undefined) => {
+  try {
+    const presence = JSON.parse(raw ?? "null") as { zoneId?: string; indoors?: boolean; x?: number; y?: number } | null;
+    if (!presence?.zoneId || presence.indoors || typeof presence.x !== "number" || typeof presence.y !== "number"
+      || !Number.isFinite(presence.x) || !Number.isFinite(presence.y)) return null;
+    return { zoneId: presence.zoneId, x: presence.x, y: presence.y };
+  } catch {
+    return null;
+  }
+};
 
 function opensEnergyBuff(pet: { species: string; affection: number }, gain: number, config: PetsConfig) {
   return isPetSpecies(pet.species) &&
@@ -136,6 +151,8 @@ export class PetsService {
         stage,
         scale,
         bestie,
+        accessories: p.accessories,
+        accessory: p.accessory,
         nextPetAt:
           pettingStatus(
             p.lastPettedAt,
@@ -285,11 +302,127 @@ export class PetsService {
     );
   }
 
-  async pet(ownerId: string, petId: string, key: string) {
+  async buyAccessory(ownerId: string, petId: string, code: string, key: string) {
+    const result = await withIdempotency(this.redis, `pet-accessory:${petId}`, ownerId, key, async (ledgerKey) => {
+      await this.assertAtClinic(ownerId);
+      const { data: config } = await this.config.get("pets");
+      if (!Object.hasOwn(config.accessories, code)) throw new NotFoundException("Không tìm thấy phụ kiện");
+      const item = config.accessories[code as keyof PetsConfig["accessories"]];
+      return this.db.$transaction(async (tx) => {
+        await lockPlayer(tx, ownerId);
+        const pet = await this.findOwned(tx, ownerId, petId);
+        if (pet.accessories.includes(code)) throw new ConflictException("Bé đã có phụ kiện này");
+        if (petBond(pet.affection, config) < item.minBond)
+          throw new BadRequestException(`Cần đạt bậc thân ${item.minBond} để mua ${item.name}`);
+        await applyLedger(tx, ownerId, [{ currency: "GOLD", delta: -BigInt(item.priceXu) }],
+          "PET_BUY", { type: "pet_accessory", id: petId }, ledgerKey);
+        return tx.pet.update({ where: { id: petId }, data: { accessories: { push: code } } });
+      });
+    });
+    return { id: result.id, accessories: result.accessories };
+  }
+
+  async equipAccessory(ownerId: string, petId: string, code: string | null) {
+    const { data: config } = await this.config.get("pets");
+    const result = await this.db.$transaction(async (tx) => {
+      await lockPlayer(tx, ownerId);
+      const pet = await this.findOwned(tx, ownerId, petId);
+      if (code !== null && (!Object.hasOwn(config.accessories, code) || !pet.accessories.includes(code)))
+        throw new BadRequestException("Bé chưa sở hữu phụ kiện này");
+      return tx.pet.update({ where: { id: petId }, data: { accessory: code }, select: { id: true, accessory: true } });
+    });
+    await this.notify(ownerId);
+    return result;
+  }
+
+  async streetCare(actorId: string, petId: string, key: string) {
+    const target = await this.db.pet.findUnique({ where: { id: petId }, select: { ownerId: true } });
+    if (!target || target.ownerId === actorId) throw new NotFoundException("Không tìm thấy thú cưng đi dạo");
+    const ownerId = target.ownerId;
+    const [{ data: config }, { data: energy }] = await Promise.all([this.config.get("pets"), this.config.get("energy")]);
+    const rules = config.streetCare;
+    const reactions = await this.db.$transaction(async (tx) => {
+      const pair = await lockMarriagePair(tx, actorId, ownerId);
+      if (await tx.petStreetCare.findUnique({ where: { actorId_commandKey: { actorId, commandKey: key } } })) return [];
+      if (await findPairBlock(tx, actorId, ownerId)) throw new NotFoundException("Không tìm thấy thú cưng đi dạo");
+      const [actorRaw, ownerRaw] = await Promise.all([
+        this.redis?.get(`presence:${actorId}`), this.redis?.get(`presence:${ownerId}`),
+      ]);
+      const actorPosition = streetPresence(actorRaw);
+      const ownerPosition = streetPresence(ownerRaw);
+      if (!actorPosition || !ownerPosition || actorPosition.zoneId !== ownerPosition.zoneId ||
+        Math.hypot(actorPosition.x - ownerPosition.x, actorPosition.y - ownerPosition.y) > rules.rangeM)
+        throw new BadRequestException("Hãy dắt bé lại gần thú cưng của bạn ngoài phố");
+      const [actor, owner] = await Promise.all([actorId, ownerId].map((id) => tx.player.findUniqueOrThrow({
+        where: { id }, include: { walkingPet: true },
+      })));
+      if (!actor?.walkingPet || actor.walkingPet.ownerId !== actorId || owner?.walkingPet?.id !== petId)
+        throw new BadRequestException("Cả hai cần đang dắt thú cưng đi dạo");
+
+      const now = new Date();
+      const day = getGameDayKey(now);
+      const [together, actorTotal, ownerTotal] = await Promise.all([
+        tx.petStreetCare.count({ where: { day, ...pair } }),
+        ...[actorId, ownerId].map((id) => tx.petStreetCare.count({
+          where: { day, OR: [{ playerAId: id }, { playerBId: id }] },
+        })),
+      ]);
+      if (together! >= rules.pairPerDay || actorTotal! >= rules.totalPerDay || ownerTotal! >= rules.totalPerDay)
+        throw new ConflictException("Đã hết lượt giao lưu thú cưng hôm nay");
+      await tx.petStreetCare.create({ data: { ...pair, day, actorId, commandKey: key } });
+      const result = [];
+      for (const [player, pet] of [[actor, actor.walkingPet], [owner, owner.walkingPet]] as const) {
+        const fed = petIsFed(pet, now);
+        if (fed && opensEnergyBuff(pet, rules.affection, config)) {
+          const { newEnergy } = await getEffectiveEnergy(tx, player, energy, now);
+          await tx.player.update({ where: { id: player.id }, data: { energy: newEnergy, energyUpdatedAt: now } });
+        }
+        await tx.pet.update({ where: { id: pet.id }, data: { affection: { increment: rules.affection } } });
+        result.push({ playerId: player.id, petId: pet.id, fed });
+      }
+      return result;
+    });
+    await Promise.all(reactions.map(async (event) => {
+      await this.notify(event.playerId);
+      await this.redis?.publish(PET_REACTION_EVENT, JSON.stringify(event)).catch(() => undefined);
+    }));
+    return { ok: true };
+  }
+
+  async trick(ownerId: string, petId: string, trick: string) {
+    const { data: config } = await this.config.get("pets");
+    const pet = await this.findOwned(this.db, ownerId, petId);
+    if (!petTrickUnlocked(trick, pet.affection, config))
+      throw new BadRequestException("Bé chưa mở trò này");
+    if (this.redis && !(await this.redis.set(`pet-trick:${ownerId}`, "1", config.trickCooldownSeconds, true)))
+      throw new ConflictException("Chờ bé nghỉ một chút trước khi chơi lại");
+    const event = { playerId: ownerId, petId, fed: petIsFed(pet, new Date()), trick };
+    await this.redis?.publish(PET_REACTION_EVENT, JSON.stringify(event)).catch(() => undefined);
+    return event;
+  }
+
+  async careForSpouse(actorId: string, petId: string, key: string, request: { action: "pet" } | { action: "feed"; item?: string }) {
+    const pet = await this.db.pet.findUnique({ where: { id: petId }, select: { ownerId: true } });
+    if (!pet || pet.ownerId === actorId) throw new NotFoundException("Không tìm thấy thú cưng của bạn đời");
+    return request.action === "pet"
+      ? this.pet(pet.ownerId, petId, key, actorId)
+      : this.feed(pet.ownerId, petId, key, false, request.item, actorId);
+  }
+
+  private async lockCarePlayers(tx: Tx, ownerId: string, actorId: string) {
+    if (actorId === ownerId) return lockPlayer(tx, ownerId);
+    const pair = await lockMarriagePair(tx, actorId, ownerId);
+    const marriage = await tx.marriage.findFirst({ where: { ...pair, divorcedAt: null }, select: { id: true } });
+    if (!marriage || await findPairBlock(tx, actorId, ownerId))
+      throw new NotFoundException("Không tìm thấy thú cưng của bạn đời");
+    return tx.player.findUniqueOrThrow({ where: { id: ownerId } });
+  }
+
+  async pet(ownerId: string, petId: string, key: string, actorId = ownerId) {
     const result = await withIdempotency(
       this.redis,
       `pet-pet:${petId}`,
-      ownerId,
+      actorId,
       key,
       async () => {
         const [{ data: config }, { data: energy }] = await Promise.all([
@@ -297,7 +430,7 @@ export class PetsService {
           this.config.get("energy"),
         ]);
         return this.db.$transaction(async (tx) => {
-          const player = await lockPlayer(tx, ownerId);
+          const player = await this.lockCarePlayers(tx, ownerId, actorId);
           const pet = await this.findOwned(tx, ownerId, petId);
           const now = new Date();
           const { today, nextPetAt } = pettingStatus(
@@ -320,7 +453,7 @@ export class PetsService {
                 data: { energy: newEnergy, energyUpdatedAt: now },
               });
             }
-            await gainMood(
+            if (actorId === ownerId) await gainMood(
               tx,
               ownerId,
               `pet:${petId}`,
@@ -341,6 +474,9 @@ export class PetsService {
               now,
             );
           }
+          if (actorId !== ownerId) await tx.farmInteraction.create({
+            data: { ownerId, actorId, kind: PET_SPOUSE_CARE.PET, detail: { petId, petName: pet.name }, createdAt: now },
+          });
           return tx.pet.update({
             where: { id: petId },
             data: {
@@ -362,16 +498,17 @@ export class PetsService {
     key: string,
     legacy = false,
     item?: string,
+    actorId = ownerId,
   ) {
     const result = await withIdempotency(
       this.redis,
       legacy ? "dog-feed" : `pet-feed:${petId}`,
-      ownerId,
+      actorId,
       key,
       async (ledgerKey) => {
         const { data: config } = await this.config.get("pets");
         return this.db.$transaction(async (tx) => {
-          const player = await lockPlayer(tx, ownerId);
+          const player = await this.lockCarePlayers(tx, ownerId, actorId);
           const pet = await this.findOwned(tx, ownerId, petId);
           if (!isPetSpecies(pet.species))
             throw new BadRequestException("Loài thú cưng không hợp lệ");
@@ -385,20 +522,20 @@ export class PetsService {
             // Món nhà làm ra (nông sản/cá) thay cho thức ăn mua bằng Xu
             if (!config.species[pet.species].foods.includes(item))
               throw new BadRequestException("Thú cưng này không ăn món đó");
-            if ((await countInventoryItem(tx, ownerId, item)) < 1)
+            if ((await countInventoryItem(tx, actorId, item)) < 1)
               throw new BadRequestException("Trong túi không còn món này");
-            await removeInventoryItem(tx, ownerId, item, 1);
+            await removeInventoryItem(tx, actorId, item, 1);
           } else {
             await this.pay(
               tx,
-              ownerId,
+              actorId,
               config.species[pet.species].foodPriceXu,
               "PET_FOOD",
               petId,
               ledgerKey,
             );
           }
-          if (pet.role === PET_ROLE.GUARD)
+          if (actorId === ownerId && pet.role === PET_ROLE.GUARD)
             await this.quest?.track(ownerId, "dog_feed", 1, undefined, tx, now);
           const alreadyFed = petIsFed(pet, now);
           // Món nhà làm chỉ cộng điểm thân feedAffectionPerDay lần mỗi ngày game; vẫn no như thường
@@ -425,6 +562,9 @@ export class PetsService {
               },
             });
           }
+          if (actorId !== ownerId) await tx.farmInteraction.create({
+            data: { ownerId, actorId, kind: PET_SPOUSE_CARE.FEED, detail: { petId, petName: pet.name }, createdAt: now },
+          });
           return tx.pet.update({
             where: { id: petId },
             data: {

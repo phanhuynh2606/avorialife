@@ -7,7 +7,8 @@ import {
   type ShipperBoard,
   type ShipperOfferEvent,
 } from "@avoria/contracts";
-import { DAY_MS, getGameDayStart } from "@avoria/game-config";
+import type { GameBridge } from "@avoria/game-client/bridge";
+import { DAY_MS, getGameDayStart, SHIPPER_KIND, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
 import {
   useCallback,
   useEffect,
@@ -30,6 +31,7 @@ export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffse
 }
 
 interface ShipperOptions {
+  bridge: GameBridge;
   enabled: boolean;
   open: boolean;
   inCity: boolean;
@@ -38,6 +40,7 @@ interface ShipperOptions {
 }
 
 export function useShipper({
+  bridge,
   enabled,
   open,
   inCity,
@@ -101,6 +104,24 @@ export function useShipper({
   }, [board, clockOffset, enabled, open, inCity, refresh]);
 
   const order = board?.active;
+  const carryingPassenger = enabled && inCity &&
+    order?.kind === SHIPPER_KIND.PASSENGER && order.pickedUp &&
+    order.status !== SHIPPER_STATUS.RETURNING;
+  useEffect(() => {
+    bridge.send({ type: "shipperPassenger", carrying: carryingPassenger });
+  }, [bridge, carryingPassenger]);
+  const onDuty = enabled && inCity && !!board?.shift && !board.shift.endedAt;
+  const cargoBoxSkin = board?.onboarding?.cargoBoxSkin ?? null;
+  useEffect(() => {
+    bridge.send({ type: "shipperDuty", active: onDuty, cargoBoxSkin });
+  }, [bridge, onDuty, cargoBoxSkin]);
+  const practice = board?.practice;
+  const practiceActive = enabled && inCity && !order && !!practice &&
+    (practice.step === SHIPPER_PRACTICE_STEP.DRIVE || practice.step === SHIPPER_PRACTICE_STEP.PARK);
+  useEffect(() => {
+    bridge.send({ type: "shipperPractice", active: practiceActive, holdSeconds: practice?.holdSeconds ?? 1, maxSpeed: practice?.maxSpeed ?? 0 });
+  }, [bridge, practiceActive, practice?.holdSeconds, practice?.maxSpeed]);
+
   const target = order
     ? order.pickedUp && order.status !== SHIPPER_STATUS.RETURNING
       ? order.dropoffPoi

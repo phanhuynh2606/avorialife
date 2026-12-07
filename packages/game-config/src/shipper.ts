@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { POIS, findCityRoute } from "./hanoi-world";
-import { routeLength, type VehicleDef } from "./world";
+import { POIS, findCityNavigationRoute, findCityRoute } from "./hanoi-world";
+import { routeLength, SEED_SHOP_POI, SNACK_SHOP_POI, TEA_SHOP_POI, type VehicleDef } from "./world";
+import { FISHING_CONFIG } from "./fishing";
 import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
 import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 
@@ -23,6 +24,11 @@ export const SHIPPER_CLASS_LICENSE: Record<Exclude<ShipperClass, "BIKE">, Drivin
 export const SHIPPER_REGISTER_POI = "van_phong_phuong";
 export const SHIPPER_GEAR_POI = "tiem_xe_dap";
 export const SHIPPER_ARRIVAL_SAMPLING = { minMs: 250, maxMs: 1000 } as const;
+export const SHIPPER_PRACTICE_STEP = { MOUNT: 0, DRIVE: 1, PARK: 2, APP: 3, COMPLETE: 4 } as const;
+export const SHIPPER_MISSION = { M1: 1, M2: 2, M3: 3, M4: 4, M5: 5, COMPLETE: 6 } as const;
+export const SHIPPER_MISSION_STREAK = { stars: 4, count: 3 } as const;
+// Nút đồ thị cách cửa tiệm Chú Bảy khoảng 80 m theo tuyến xe hiện tại.
+export const SHIPPER_PRACTICE_PARK = { x: 87.08, y: 872.12, radius: 2.5 };
 
 /** Hạng tối thiểu để chạy đơn bằng loại xe này (xe điện tính như xe máy). */
 export function shipperClassForVehicle(vehicle?: Pick<VehicleDef, "kind">): ShipperClass {
@@ -38,6 +44,22 @@ export function shipperFarePct(cfg: Pick<ShipperConfig, "fareTiers">, nth: numbe
 }
 
 const { AGRI, FOOD, PASSENGER } = SHIPPER_KIND;
+const missionRoutes = new Map<ShipperKind, Readonly<{ pickupPoi: string; dropoffPoi: string; kind: ShipperKind; meters: number }>>();
+export function shipperMissionRoute(mission: number) {
+  const kind = mission === SHIPPER_MISSION.M2 ? FOOD : mission === SHIPPER_MISSION.M5 ? PASSENGER : AGRI;
+  const cached = missionRoutes.get(kind);
+  if (cached) return cached;
+  const pickupPoi = kind === FOOD ? SNACK_SHOP_POI : kind === PASSENGER ? SHIPPER_REGISTER_POI : SEED_SHOP_POI;
+  const dropoffPoi = kind === PASSENGER ? FISHING_CONFIG.poi : TEA_SHOP_POI;
+  const pickup = POIS.find((p) => p.code === pickupPoi)!;
+  const dropoff = POIS.find((p) => p.code === dropoffPoi)!;
+  const meters = routeLength(kind === PASSENGER
+    ? findCityNavigationRoute(pickup.at, dropoff.at, true, dropoffPoi)
+    : findCityRoute(pickup.at, dropoff.at, true));
+  const result = { pickupPoi, dropoffPoi, kind, meters };
+  missionRoutes.set(kind, result);
+  return result;
+}
 const { BICYCLE, MOTORBIKE } = SHIPPER_VEHICLE_TIER;
 const positiveInt = z.number().int().positive().max(1_000_000);
 const routeMeters = z
@@ -60,6 +82,7 @@ const ratingWeights = z.object({
 const reward = z
   .object({ xu: positiveInt, xp: positiveInt, reputation: positiveInt })
   .strict();
+const missionReward = z.object({ xu: positiveInt, xp: positiveInt }).strict();
 const poiList = z.array(z.string().refine((code) => POIS.some((p) => p.code === code), "POI không tồn tại")).max(30);
 // Tuyến sinh động (FIX-02): điểm đón lấy trong pickupPois (rỗng = mọi POI đã mở), điểm giao là POI đã mở bất kỳ.
 // Default để bản config cũ đã publish (chưa có các trường này) vẫn đọc được.
@@ -166,6 +189,12 @@ export const ShipperSchema = z
       .omit({ xu: true })
       .extend({ multiplier: z.number().min(1).max(10) }),
     firstTrip: reward,
+    missionRewards: z.object({
+      m2: missionReward.default({ xu: 8, xp: 10 }),
+      m3: z.object({ xu: positiveInt }).strict().default({ xu: 12 }),
+      training: missionReward.default({ xu: 8, xp: 12 }),
+      m5: missionReward.default({ xu: 40, xp: 15 }),
+    }).strict().default({}),
     rules: z
       .object({
         [AGRI]: rule.extend({ minVehicleTier: z.literal(BICYCLE) }),
@@ -192,7 +221,7 @@ export function shipperVehicleAllowed(
 ): boolean {
   return (
     !!vehicle &&
-    (tier === BICYCLE || vehicle.kind === "motorbike" || vehicle.kind === "car")
+    (tier === BICYCLE || vehicle.kind === "motorbike" || vehicle.kind === "ebike" || vehicle.kind === "car")
   );
 }
 

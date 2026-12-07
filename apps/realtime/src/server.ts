@@ -5,6 +5,8 @@ import type http from "node:http";
 import { Server } from "socket.io";
 import {
   PlayerMoveIntentSchema,
+  PET_REACTION_EVENT,
+  type PetReactionEvent,
   REALTIME_PROTOCOL_VERSION,
   RealtimeEvents,
   ZoneJoinIntentSchema,
@@ -44,6 +46,7 @@ import {
   isPathWalkable,
   isCityVaultLanding,
   RIDE_HANDLING,
+  SHIPPER_PRACTICE_PARK,
   sweepHanoiVehicle,
   vehicleYawDelta,
   isWalkable,
@@ -68,6 +71,7 @@ import { authenticateSocket, isCurrentSession, type GameSocket, type SocketData,
 export const PRESENCE_TTL_SECONDS = 60;
 // Gia hạn presence tối đa 1 lần / 20 giây thay vì mỗi gói di chuyển (đỡ tải Redis)
 const PRESENCE_REFRESH_MS = 20_000;
+const PET_PRESENCE_REFRESH_MS = 1000;
 const BAN_RECONCILE_MS = 5_000;
 // Trần quỹ thời gian di chuyển: đủ nuốt mạng giật ~3 gói, không đủ để tích dồn rồi dịch chuyển xa
 const MOVE_CREDIT_MAX_S = 0.5;
@@ -174,6 +178,7 @@ export function createRealtimeServer(
   });
   // Một người chơi chỉ một kết nối: đăng nhập tab mới thì đá tab cũ
   const online = new Map<string, GameSocket>();
+  let shipperDuty = new Map<string, { cityVisit: string; cargoBoxSkin: string | null }>();
   if (opts.shipper) {
     const shipper = opts.shipper;
     server.once("close", startShipperRuntime(shipper, (playerId) => {
@@ -187,6 +192,29 @@ export function createRealtimeServer(
       const attemptId = d?.interior?.exam?.id;
       if (!attemptId || !d?.cityVisit || !d.pos || d.zoneId !== drivingGroundZone(playerId)) return null;
       return { ...d.pos, attemptId, cityVisit: d.cityVisit, meters: 0, vehicle: d.riding ? d.vehicle ?? null : null };
+    }, (nextDuty) => {
+      const previous = shipperDuty;
+      shipperDuty = nextDuty;
+      for (const playerId of new Set([...previous.keys(), ...nextDuty.keys()])) {
+        const socket = online.get(playerId);
+        const before = previous.get(playerId);
+        const after = nextDuty.get(playerId);
+        if (!socket || (before?.cityVisit === after?.cityVisit && before?.cargoBoxSkin === after?.cargoBoxSkin)) continue;
+        const d = socket.data;
+        if (!d.interior && d.zoneId && d.pos) {
+          socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
+            ...stateOf(d, false),
+            timestamp: Date.now(),
+          } satisfies PlayerMovedEvent);
+        }
+      }
+    }, function* () {
+      const park = SHIPPER_PRACTICE_PARK;
+      for (const [playerId, { data: d }] of online) {
+        if (d.cityVisit && d.pos && !d.interior && d.riding && d.vehicle &&
+            Math.hypot(d.pos.x - park.x, d.pos.y - park.y) <= park.radius * 2)
+          yield [playerId, { ...d.pos, cityVisit: d.cityVisit, meters: d.shipperMeters ?? 0, vehicle: d.vehicle }] as const;
+      }
     }));
   }
   const setMinigameTimer = (fn: () => void, ms: number) => {
@@ -317,6 +345,9 @@ export function createRealtimeServer(
     x: d.pos?.x ?? null,
     y: d.pos?.y ?? null,
     riding: !!d.riding,
+    shipperOnDuty: !!d.cityVisit && !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit,
+    shipperCargoBoxSkin: !d.interior && shipperDuty.get(d.playerId)?.cityVisit === d.cityVisit
+      ? shipperDuty.get(d.playerId)?.cargoBoxSkin ?? null : null,
     ...(d.riding && d.vehicleYaw !== undefined ? { vehicleYaw: d.vehicleYaw } : {}),
     vehicle: d.riding ? (d.vehicle ?? null) : null,
     ...(metadata ? { guildTag: d.guildTag, guildBadge: d.guildBadge } : {}),
@@ -326,6 +357,8 @@ export function createRealtimeServer(
     petName: d.interior ? null : d.walkingPet?.name ?? null,
     petScale: d.interior ? null : d.walkingPet?.scale ?? null,
     petBestie: d.interior ? null : d.walkingPet?.bestie ?? null,
+    petAccessory: d.interior ? null : d.walkingPet?.accessory ?? null,
+    petId: d.interior ? null : d.walkingPet?.id ?? null,
   });
 
   const loadWalkingPet = async (socket: GameSocket) => {
@@ -833,7 +866,7 @@ export function createRealtimeServer(
               socket.emit(RealtimeEvents.PLAYER_SPAWN, stateOf(s.data));
         }
       }
-      if (now - d.presenceAt > PRESENCE_REFRESH_MS ||
+      if (now - d.presenceAt > (d.walkingPet && !inside ? PET_PRESENCE_REFRESH_MS : PRESENCE_REFRESH_MS) ||
           (!inside && trackedPoiCodes.some(
             (code) => isNearPoi(prevPos, code) !== isNearPoi(target, code),
           )))
@@ -919,6 +952,13 @@ export function createRealtimeServer(
         look: undefined,
         timestamp: Date.now(),
       } satisfies PlayerMovedEvent);
+    },
+    showPetReaction(event: PetReactionEvent) {
+      const socket = online.get(event.playerId);
+      const data = socket?.data;
+      if (!socket || !data || data.interior || !data.zoneId || !data.pos || data.walkingPet?.id !== event.petId) return;
+      const rooms = nearbyRooms(data.zoneId, data.pos);
+      (event.trick ? socket.to(rooms) : io.to(rooms)).emit(PET_REACTION_EVENT, event);
     },
     kickPlayer(playerId: string) {
       const s = online.get(playerId);

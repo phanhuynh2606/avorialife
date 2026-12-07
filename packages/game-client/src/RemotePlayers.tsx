@@ -18,6 +18,7 @@ import { namePlate } from "./npcs";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { VehicleMesh, vehicleKindOf, vehicleRiderSeat } from "./vehicles";
 import { RiderRig } from "./rider-rig";
+import { ShipperCargoBox } from "./ShipperGear";
 
 import { OverheadBubble } from "./speechBubble";
 import { citySurfaceHeight } from "./city-surface";
@@ -57,6 +58,7 @@ const RemoteAvatar = memo(function RemoteAvatar({
   rain,
   night,
   onSelect,
+  bridge,
 }: {
   r: Remote;
   chat?: string;
@@ -66,15 +68,18 @@ const RemoteAvatar = memo(function RemoteAvatar({
   rain: boolean;
   night: number;
   onSelect: (r: Remote) => void;
+  bridge: GameBridge;
 }) {
   const group = useRef<THREE.Group>(null);
   const speedRef = useRef(0);
   const idleSteer = useRef(0);
   const showRider = useRef(false);
-  const [pet, setPet] = useState({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
+  const [pet, setPet] = useState({ id: r.petId, species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie, accessory: r.petAccessory });
   const [moving, setMoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [riding, setRiding] = useState(!!r.riding);
+  const [shipperOnDuty, setShipperOnDuty] = useState(!!r.shipperOnDuty);
+  const [shipperCargoBoxSkin, setShipperCargoBoxSkin] = useState(r.shipperCargoBoxSkin);
   useContactShadow(group, riding ? vehicleKindOf(r.vehicle ?? "bicycle") : undefined);
   const [seated, setSeated] = useState(false);
   // "Ngồi" cạnh ghế đá: ngồi tới khi server báo người đó rời chỗ đứng (biểu cảm chỉ sống 3 giây)
@@ -103,10 +108,12 @@ const RemoteAvatar = memo(function RemoteAvatar({
       plate.material.dispose();
     });
   useFrame((_, dt) => {
+    if (shipperOnDuty !== !!r.shipperOnDuty) setShipperOnDuty(!!r.shipperOnDuty);
+    if (shipperCargoBoxSkin !== r.shipperCargoBoxSkin) setShipperCargoBoxSkin(r.shipperCargoBoxSkin);
     const g = group.current;
     if (!g) return;
-    if (pet.species !== r.petSpecies || pet.name !== r.petName || pet.scale !== r.petScale || pet.bestie !== r.petBestie) {
-      setPet({ species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie });
+    if (pet.id !== r.petId || pet.species !== r.petSpecies || pet.name !== r.petName || pet.scale !== r.petScale || pet.bestie !== r.petBestie || pet.accessory !== r.petAccessory) {
+      setPet({ id: r.petId, species: r.petSpecies, name: r.petName, scale: r.petScale, bestie: r.petBestie, accessory: r.petAccessory });
     }
     // ngồi bàn Cung Giải Trí: đặt vào ghế, quay vào bàn (presence vẫn là chỗ đứng trước bàn)
     if (bench.current && Math.hypot(r.x - bench.current.x, r.y - bench.current.y) > 0.1) {
@@ -137,7 +144,8 @@ const RemoteAvatar = memo(function RemoteAvatar({
   const coat = wetBike ? vehicleKind : rain && !riding && !seated ? "walk" : undefined;
   return (
     <>
-      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} />}
+      {pet.species && <PetCompanion owner={group} species={pet.species} name={pet.name} scale={pet.scale} bestie={pet.bestie} ownerName={r.username} accessory={pet.accessory}
+        remote={pet.id ? { bridge, petId: pet.id } : undefined} />}
     <group
       ref={group}
       position={r.pos}
@@ -163,12 +171,14 @@ const RemoteAvatar = memo(function RemoteAvatar({
             colors={r.look?.colors ?? DEFAULT_COLORS}
             clip={onBench && !riding ? SIT_CLIP : riding || seated ? "driving" : moving ? (running ? "run" : "walk") : emote === "wave" ? "waving" : "idle"}
             raincoat={coat}
+            shipperOnDuty={shipperOnDuty}
           />
           {/* cùng chỗ ngồi + IK tay lái như người lái của mình, để máy nào nhìn cũng một dáng */}
           {riding && <RiderRig hide={showRider} steer={idleSteer} speed={speedRef} vehicle={remoteCode} />}
         </Suspense>
       </group>
       {riding && <VehicleMesh kind={remoteCode} speedRef={speedRef} rain={rain} night={night} />}
+      {riding && shipperOnDuty && <ShipperCargoBox vehicle={remoteCode} skin={shipperCargoBoxSkin} />}
       <primitive object={plate} position={[0, 1.95, 0]} />
       {marriage && spousePosition && <MarriageHearts ringCode={marriage.ringCode} inRange={() => {
         const spouse = spousePosition();
@@ -374,7 +384,7 @@ export function RemotePlayers({
       {nearIds.map((id) => {
         const r = all.current.get(id);
         return r ? (
-          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} marriage={outdoors ? r.marriage : null} rain={outdoors && rain} night={night} onSelect={select}
+          <RemoteAvatar key={id} r={r} chat={bubbles[id]} emote={emotes[id]} marriage={outdoors ? r.marriage : null} rain={outdoors && rain} night={night} onSelect={select} bridge={bridge}
             spousePosition={outdoors && r.marriage ? () => {
               if (selfMarriage?.spouseId === r.playerId) return playerPos;
               const spouse = all.current.get(r.marriage?.spouseId ?? "");

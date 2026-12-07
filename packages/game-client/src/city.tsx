@@ -18,6 +18,9 @@ import {
   POIS,
   POI_SERVICE,
   WORLD_CONFIG,
+  SHIPPER_GEAR_POI,
+  SHIPPER_PRACTICE_PARK,
+  findCityRoute,
   isNearPoi,
   inParkArea,
   cityPoiShortcut,
@@ -28,7 +31,7 @@ import {
   poiDoorAreas,
   type PoiDef,
 } from "@avoria/game-config";
-import type { GameBridge } from "./bridge";
+import type { GameBridge, GameCommand } from "./bridge";
 import { HanoiGeometry } from "./hanoi/HanoiGeometry";
 import { HanoiDetails } from "./hanoi/HanoiDetails";
 import { HanoiPerimeter } from "./hanoi/HanoiPerimeter";
@@ -42,6 +45,7 @@ import { OverheadBubble } from "./speechBubble";
 import { vnHour } from "./world";
 import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
 import { citySurfaceHeight } from "./city-surface";
+import { ShipperPracticeMarker } from "./ShipperPracticeMarker";
 
 const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
 const gate = gatePoi.at;
@@ -438,15 +442,24 @@ const NAV_ARROW_END_GAP = 6;
 
 /** Dải mũi tên 3D trên mặt phố bám theo lộ trình dẫn đường từ CityPoiNav. */
 function NavTrail({ bridge }: { bridge: GameBridge }) {
-  const [route, setRoute] = useState<{ x: number; y: number }[]>([]);
+  const [normalRoute, setRoute] = useState<{ x: number; y: number }[]>([]);
+  const [practice, setPractice] = useState<Extract<GameCommand, { type: "shipperPractice" }> | null>(null);
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
 
   useEffect(
     () =>
-      bridge.onCommand((c) => c.type === "setNavRoute" && setRoute(c.points)),
+      bridge.onCommand((c) => {
+        if (c.type === "setNavRoute") setRoute(c.points);
+        if (c.type === "shipperPractice") setPractice(c.active ? c : null);
+      }),
     [bridge],
   );
+  const practiceRoute = useMemo(() => {
+    const shop = POIS.find((p) => p.code === SHIPPER_GEAR_POI);
+    return practice && shop ? findCityRoute(shop.at, SHIPPER_PRACTICE_PARK, true) : null;
+  }, [practice]);
+  const route = practiceRoute ?? normalRoute;
 
   const chevronGeo = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -503,8 +516,8 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
     }
   });
 
-  if (route.length < 2) return null;
-  const end = route[route.length - 1]!;
+  const end = route.at(-1);
+  if (!practice && (!end || route.length < 2)) return null;
   return (
     <group>
       {markers.length > 0 && (
@@ -523,7 +536,9 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
           />
         </instancedMesh>
       )}
-      <mesh
+      {practice ? (
+        <ShipperPracticeMarker holdSeconds={practice.holdSeconds} maxSpeed={practice.maxSpeed} />
+      ) : end && <mesh
         position={[end.x, citySurfaceHeight(end.x, end.y) + 0.07, end.y]}
         rotation-x={-Math.PI / 2}
       >
@@ -534,7 +549,7 @@ function NavTrail({ bridge }: { bridge: GameBridge }) {
           opacity={0.85}
           depthWrite={false}
         />
-      </mesh>
+      </mesh>}
     </group>
   );
 }

@@ -4,10 +4,10 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three/webgpu";
-import { PETS_CONFIG } from "@avoria/game-config";
+import { PETS_CONFIG, SHIBA_PET_SPECIES } from "@avoria/game-config";
 import type { GameBridge } from "./bridge";
 import { FarmAnimal } from "./FarmAnimal";
-import { bestieLine, Grow, PetLabel } from "./PetCompanion";
+import { bestieLine, Grow, PetAccessoryMesh, PetHold, PetLabel, PetResponse, type PetReaction } from "./PetCompanion";
 import { useDispose } from "./hooks/use-dispose";
 import { E, makeKit } from "./kit";
 import { Lot, Sign } from "./livestockLayer";
@@ -166,17 +166,33 @@ function Parts({ geos }: { geos: ReadonlyArray<readonly [string, THREE.BufferGeo
 }
 
 /** Cũi chó giữ nhà (tĩnh) + khay bát trước cửa; `fed` = bát có cơm/nước (chó còn no). */
-export function Kennel({ position, rotY = 0, fed = true }: { position: [number, number, number]; rotY?: number; fed?: boolean }) {
+export function Kennel({ position, rotY = 0, fed = true, bridge, petId }: {
+  position: [number, number, number]; rotY?: number; fed?: boolean; bridge?: GameBridge; petId?: string;
+}) {
   const kennel = useMemo(buildKennel, []);
-  const bowls = useMemo(() => buildBowls(fed), [fed]);
   useDispose(kennel, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
-  useDispose(bowls, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
   return (
     <group position={position} rotation-y={rotY}>
       <Parts geos={kennel} />
       <group position={[0.15, 0, D / 2 + 0.35]} rotation-y={-0.2}>
-        <Parts geos={bowls} />
+        <PetBowls fed={fed} bridge={bridge} petId={petId} />
       </group>
+    </group>
+  );
+}
+
+export function PetBowls({ fed, bridge, petId }: { fed: boolean; bridge?: GameBridge; petId?: string }) {
+  const bowls = useMemo(() => buildBowls(fed), [fed]);
+  useDispose(bowls, (parts) => parts.forEach(([, geometry]) => geometry.dispose()));
+  const hover = useFarmHover("Bát ăn thú cưng", !!bridge && !!petId);
+  return (
+    <group onPointerMove={bridge && petId ? hover.show : undefined} onPointerOut={bridge && petId ? hover.clear : undefined}
+      onClick={bridge && petId ? (event) => {
+        event.stopPropagation();
+        hover.clear();
+        bridge.emit({ type: "petCare", action: "feed", petId });
+      } : undefined}>
+      <Parts geos={bowls} />
     </group>
   );
 }
@@ -192,7 +208,8 @@ export const FARM_KENNEL_FOOT: [number, number, number, number] = [
 
 interface FarmKennelProps {
   /** Tên, tỉ lệ giai đoạn lớn và cờ "Bạn thân" của chó canh (máy chủ tính). */
-  pet?: { name: string; scale?: number; bestie?: boolean; ownerName?: string | null };
+  pet?: { id?: string; name: string; scale?: number; bestie?: boolean; ownerName?: string | null; accessory?: string | null };
+  reaction?: PetReaction;
   foodHours?: number;
   unlockLevel?: number;
   bridge?: GameBridge;
@@ -216,7 +233,7 @@ const playerAt = new THREE.Vector3();
 const step = new THREE.Vector3();
 type GuardMode = "post" | "run" | "bark" | "back";
 
-export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false, foodHours = PETS_CONFIG.foodHours, unlockLevel, pet }: FarmKennelProps) {
+export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffset = 0, position = FARM_KENNEL, guardVisitor = false, foodHours = PETS_CONFIG.foodHours, unlockLevel, pet, reaction }: FarmKennelProps) {
   const [, setNow] = useState(0);
   const [eatingUntil, setEatingUntil] = useState<string | null>(null);
   const previousFedUntil = useRef(fedUntil);
@@ -316,7 +333,7 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
         </>
       ) : (
         <>
-          <Kennel position={[0, 0, 0]} fed={fed} />
+          <Kennel position={[0, 0, 0]} fed={fed} bridge={bridge} petId={pet?.id} />
           {!owned && !guardVisitor && (
             <Sign
               at={[0, 0, KENNEL_FOOT[1] - 0.35]}
@@ -330,10 +347,15 @@ export function FarmKennel({ bridge, owned, locked = false, fedUntil, clockOffse
       )}
       {owned && (
         <Suspense fallback={null}>
-          <group ref={dog}>
-            <Grow scale={pet?.scale}>
-              <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} />
-            </Grow>
+          <group ref={dog} position={[...pose.at]} rotation-y={pose.turn}>
+            <PetHold bridge={pet?.id ? bridge : undefined} petId={pet?.id ?? ""}>
+              <PetResponse species={SHIBA_PET_SPECIES} scale={pet?.scale} reaction={reaction && reaction.petId === pet?.id ? reaction : undefined}>
+                <Grow scale={pet?.scale}>
+                  <FarmAnimal species="DOG" at={[0, 0, 0]} action={dogAction} />
+                  <PetAccessoryMesh code={pet?.accessory} />
+                </Grow>
+              </PetResponse>
+            </PetHold>
             {pet && <PetLabel name={pet.name} sub={bestieLine(pet.bestie, pet.ownerName)} scale={pet.scale} />}
             {mode === "bark" && (
               <Html center position={[0, 0.95, 0]} style={{ pointerEvents: "none" }}>

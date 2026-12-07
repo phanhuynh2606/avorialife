@@ -2,7 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import { SHIPPER_GOODS_SOURCE } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
 import { shipperMotionKey, shipperPathKey } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, POIS } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, POIS, SHIPPER_APPRENTICE_TITLE, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
@@ -71,6 +71,9 @@ const profile = {
   boardExpiresAt: new Date(acceptedAt.getTime() + 600_000),
   registeredAt: acceptedAt,
   gearIssuedAt: acceptedAt,
+  tutorialStep: SHIPPER_PRACTICE_STEP.COMPLETE,
+  missionStep: SHIPPER_MISSION.COMPLETE,
+  missionStreak: 0,
   pausedAt: null,
   vehicleClass: "BIKE",
 };
@@ -80,7 +83,8 @@ const tx = {
   player: { update: vi.fn() },
   playerVehicle: { findMany: vi.fn() },
   itemDefinition: { findMany: vi.fn() },
-  shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+  shipperProfile: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  playerTitle: { createMany: vi.fn() },
   questProgress: { findMany: vi.fn(async () => []) },
   shipperShift: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   shipperOrder: {
@@ -163,6 +167,75 @@ beforeEach(() => {
 });
 
 describe("ShipperService", () => {
+  it("ở cấp 5 chỉ hiện đơn M1 và từ chối mã đơn thường cũ cho đến khi kết thúc M4", async () => {
+    lockPlayer.mockResolvedValue({ id: "p1", level: 5, activeVehicle: "bicycle", drivingLicenses: [] });
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, missionStep: SHIPPER_MISSION.M1 });
+    await expect(service.command("p1", "accept", bikeOffer.id, "stale-normal", acceptedAt)).rejects.toThrow(/nhập môn/);
+    const board = await service.getBoard("p1", acceptedAt);
+    expect(board.offers).toEqual([expect.objectContaining({
+      mission: SHIPPER_MISSION.M1,
+      goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+      item: expect.any(Object),
+    })]);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, missionStep: SHIPPER_MISSION.M2 });
+    const foodBoard = await service.getBoard("p1", acceptedAt);
+    expect(foodBoard.offers).toEqual([expect.objectContaining({
+      mission: SHIPPER_MISSION.M2, kind: "FOOD", pickupPoi: "quan_an_vat",
+      goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
+    })]);
+    expect(tx.shipperOrder.create).not.toHaveBeenCalled();
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, missionStep: SHIPPER_MISSION.M5 });
+    await expect(service.command("p1", "accept", bikeOffer.id, "after-training", acceptedAt)).resolves.toEqual({ orderId });
+  });
+
+  it("M5 yêu cầu hồ sơ Hạng Máy, bằng A1 và xe Hạng Máy", async () => {
+    const passengerMission = { ...bikeOffer, mission: SHIPPER_MISSION.M5, kind: "PASSENGER", minVehicleTier: "motorbike", item: null };
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "ebike" }]);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, missionStep: SHIPPER_MISSION.M5, board: [passengerMission], vehicleClass: "MOTO" });
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "ebike", drivingLicenses: [] });
+    await expect(service.command("p1", "accept", orderId, "mission-no-license", acceptedAt)).rejects.toThrow(/bằng A1/);
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "ebike", drivingLicenses: ["A1"] });
+    tx.shipperProfile.findUnique.mockResolvedValueOnce({ ...profile, missionStep: SHIPPER_MISSION.M5, board: [passengerMission] });
+    await expect(service.command("p1", "accept", orderId, "mission-no-rank", acceptedAt)).rejects.toThrow(/Hạng Máy/);
+    await expect(service.command("p1", "accept", orderId, "mission-with-rank", acceptedAt)).resolves.toEqual({ orderId });
+  });
+
+  it("kết ca có thu nhập từ đơn tập sự mở M5 và màu cam trong cùng giao dịch", async () => {
+    const shift = { id: "shift-m4", playerId: "p1", cityVisit: "visit-1", startedAt: acceptedAt, endedAt: null, completedOrders: 1, fareXu: 24, tipXu: 0 };
+    tx.shipperShift.findFirst.mockResolvedValue(shift);
+    tx.shipperShift.update.mockImplementation(async ({ data }) => ({ ...shift, ...data }));
+    tx.shipperOrder.findFirst.mockResolvedValue({ id: orderId });
+    await service.setShift("p1", false, "finish-m4");
+    expect(tx.shipperProfile.updateMany).toHaveBeenCalledWith({
+      where: { playerId: "p1", missionStep: SHIPPER_MISSION.M4 },
+      data: { missionStep: SHIPPER_MISSION.M5, boardExpiresAt: null },
+    });
+    tx.shipperProfile.updateMany.mockClear();
+    tx.shipperShift.update.mockImplementation(async ({ data }) => ({ ...shift, fareXu: 0, ...data }));
+    await service.setShift("p1", false, "finish-m4-zero");
+    expect(tx.shipperProfile.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("chuyến M3 đủ sao thứ ba trao danh hiệu và thưởng đã chốt trên đơn đúng một lần", async () => {
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, firstTripCompleted: true, missionStep: SHIPPER_MISSION.M3, missionStreak: 2 });
+    const mission = { ...bikeOffer, mission: SHIPPER_MISSION.M3, rewardXu: 24, xp: 12, missionBonus: { xu: 20, xp: 0 } };
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, offer: mission, pickedUpAt: acceptedAt });
+    standAt(mission.dropoffPoi);
+    const receipt = await service.command("p1", "deliver", orderId, "m3-last", stoppedAt);
+    expect(receipt).toMatchObject({ stars: 5, rewardXu: 49 });
+    expect(tx.shipperProfile.update).toHaveBeenCalledWith({
+      where: { playerId: "p1" },
+      data: expect.objectContaining({ missionStep: SHIPPER_MISSION.M4, missionStreak: 3 }),
+    });
+    expect(tx.playerTitle.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: [{ playerId: "p1", titleCode: SHIPPER_APPRENTICE_TITLE.code }],
+      skipDuplicates: true,
+    });
+    expect(applyLedger).toHaveBeenNthCalledWith(1, tx, "p1", [{ currency: "GOLD", delta: 44n }],
+      "SHIPPER_REWARD", { type: "shipper", id: orderId }, `shipper:${orderId}`);
+    await expect(service.command("p1", "deliver", orderId, "m3-last", stoppedAt)).resolves.toEqual(receipt);
+    expect(tx.playerTitle.createMany).toHaveBeenCalledTimes(1);
+  });
   it("bật ca cần đang ngồi đúng xe; kết ca giữ đơn đang chạy", async () => {
     const shift = {
       id: "shift-1", cityVisit: "visit-1", startedAt: acceptedAt, endedAt: null,

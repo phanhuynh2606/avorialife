@@ -1,5 +1,6 @@
 import type { Prisma, ShipperShift } from "@prisma/client";
 import { ShipperEndReason, ShipperOrderStatus } from "@prisma/client";
+import { SHIPPER_MISSION } from "@avoria/game-config";
 
 export async function averageShipperRating(
   db: Pick<Prisma.TransactionClient, "shipperOrder">,
@@ -48,7 +49,32 @@ export async function closeShipperShift(
     data: { endedAt: now, report: shipperShiftReport(shift) },
   });
   await withdrawShipperOffers(tx, shift.id, now, disconnected);
+  await completeShipperMissionShift(tx, closed);
   return closed;
+}
+
+async function completeShipperMissionShift(tx: Prisma.TransactionClient, shift: ShipperShift) {
+  if (!shift.completedOrders || shift.fareXu + shift.tipXu <= 0) return;
+  const trainingDelivery = await tx.shipperOrder.findFirst({
+    where: {
+      shiftId: shift.id, playerId: shift.playerId, status: ShipperOrderStatus.COMPLETED,
+      onboardingMission: { in: [SHIPPER_MISSION.M3, SHIPPER_MISSION.M4] },
+    },
+    select: { id: true },
+  });
+  if (trainingDelivery)
+    await tx.shipperProfile.updateMany({
+      where: { playerId: shift.playerId, missionStep: SHIPPER_MISSION.M4 },
+      data: { missionStep: SHIPPER_MISSION.M5, boardExpiresAt: null },
+    });
+}
+
+export async function resetShipperMissionStreak(tx: Prisma.TransactionClient, playerId: string, offer: unknown) {
+  if (typeof offer === "object" && offer && "mission" in offer && offer.mission === SHIPPER_MISSION.M3)
+    await tx.shipperProfile.updateMany({
+      where: { playerId, missionStep: SHIPPER_MISSION.M3, missionStreak: { gt: 0 } },
+      data: { missionStreak: 0 },
+    });
 }
 
 export async function withdrawShipperOffers(
@@ -89,11 +115,12 @@ export async function addShipperShiftDelivery(
     },
   });
   // Đơn đã nhận vẫn cộng vào báo cáo ca cũ nếu hoàn thành sau khi kết ca.
-  if (shift.endedAt)
+  if (shift.endedAt) {
     await tx.shipperShift.update({
       where: { id: shiftId },
       data: { report: shipperShiftReport(shift) },
     });
+  }
 }
 
 export async function expireShipperOffer(

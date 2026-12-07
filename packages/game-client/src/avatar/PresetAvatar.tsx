@@ -12,6 +12,7 @@ import { usePrecompiled } from "../hooks/use-precompiled";
 import { FOOT_CLIP, SIT_CLIP, isMountClip } from "./constants";
 import { createNpcPoseClips } from "../npc-animation";
 import { Raincoat, type RaincoatFit } from "../raincoat";
+import { ShipperUniform } from "../ShipperGear";
 
 export type PresetColors = { top: string; bottom: string; hair: string };
 const HEIGHT = PLAYER_HEIGHT;
@@ -79,6 +80,7 @@ interface Play {
   onFootstep?: () => void;
   onReady?: () => void;
   raincoat?: RaincoatFit;
+  shipperOnDuty?: boolean;
 }
 
 export function preloadPresetAvatar(preset = CHARACTERS_CONFIG.defaultPreset) {
@@ -123,6 +125,7 @@ function Preset({
   onFootstep,
   onReady,
   raincoat,
+  shipperOnDuty,
   mask,
   colors,
 }: { preset: string; mask?: THREE.Texture; colors?: PresetColors } & Play) {
@@ -268,6 +271,7 @@ function Preset({
       <primitive object={model}>
         {raincoat && <Suspense fallback={null}><Raincoat avatar={model} fit={raincoat} /></Suspense>}
       </primitive>
+      {shipperOnDuty && <ShipperUniform avatar={model} />}
     </group>
   );
 }

@@ -9,6 +9,7 @@ import {
   closeShipperShift,
   expireShipperOffer,
   removeShipperCargo,
+  resetShipperMissionStreak,
   lockShipperPlayer,
   ShipperEndReason,
   ShipperOrderStatus,
@@ -20,6 +21,7 @@ import {
   shipperDrivingFaults,
   shipperMotionKey,
   shipperPathKey,
+  shipperPracticeId,
   shipperRank,
   shipperRatingKey,
   type ShipperDrivingSample,
@@ -27,6 +29,8 @@ import {
 } from "@avoria/domain";
 import {
   DEFAULT_GAMEPLAY_CONFIG,
+  SHIPPER_MISSION,
+  SHIPPER_ORANGE_BOX,
   SHIPPER_VEHICLE_TIER,
   shipperClassForVehicle,
   shipperVehicleAllowed,
@@ -56,6 +60,7 @@ interface CityDriver {
   meters: number;
   vehicle: string | null;
 }
+type ShipperDuty = { cityVisit: string; cargoBoxSkin: string | null };
 
 interface TrackedOrder {
   orderId: string;
@@ -75,6 +80,8 @@ export function createShipperRuntime(
   let sampled = new Map<string, ShipperDrivingSample[]>();
   let pushed = new Map<string, string>();
   let tracking = new Map<string, TrackedOrder>();
+  let practiceTtl = 0;
+  let practiceDrivers = new Set<string>();
   return {
     license,
     async collided(playerId: string, now: number) {
@@ -90,6 +97,8 @@ export function createShipperRuntime(
       if (error) throw error;
     },
     async moved(playerId: string, sample: ShipperPathSample) {
+      if (practiceDrivers.has(playerId))
+        await redis.set(shipperMotionKey(shipperPracticeId(playerId)), JSON.stringify(sample), "PX", practiceTtl);
       const active = tracking.get(playerId);
       if (active)
         await redis.set(
@@ -105,13 +114,18 @@ export function createShipperRuntime(
       emit: (playerId: string, offer: ShipperOfferEvent) => void,
       shiftEnded: (playerId: string) => void,
       examDriver?: (playerId: string) => ExamDriver | null,
+      syncDuty?: (visits: Map<string, ShipperDuty>) => void,
+      practicing?: () => Iterable<readonly [string, CityDriver]>,
     ) {
       const [cfg, fleet] = await Promise.all([config.get(), vehicles.get()]);
       if (examDriver) await license?.sample(examDriver, fleet).catch((error) => {
         console.error("[Realtime] Không ghi được đường thi bằng lái:", error);
       });
       const [shifts, orders] = await Promise.all([
-        db.shipperShift.findMany({ where: { endedAt: null } }),
+        db.shipperShift.findMany({
+          where: { endedAt: null },
+          include: { player: { select: { shipperProfile: { select: { missionStep: true } } } } },
+        }),
         db.shipperOrder.findMany({
           where: { OR: [{ status: OFFERED }, { status: running }] },
           select: {
@@ -124,6 +138,11 @@ export function createShipperRuntime(
           },
         }),
       ]);
+      syncDuty?.(new Map(shifts.map(({ playerId, cityVisit, player }) => [playerId, {
+        cityVisit,
+        cargoBoxSkin: (player?.shipperProfile?.missionStep ?? SHIPPER_MISSION.M1) >= SHIPPER_MISSION.M5
+          ? SHIPPER_ORANGE_BOX.code : null,
+      }])));
       const now = new Date();
       const runningByPlayer = new Map(
         orders.filter((o) => o.status !== OFFERED).map((o) => [o.playerId, o]),
@@ -136,6 +155,17 @@ export function createShipperRuntime(
       const bufferTtl = cfg.arrivalBufferSize * cfg.arrivalSampleMs;
       const nextPushed = new Map<string, string>();
       const pipe = redis.pipeline();
+      practiceTtl = bufferTtl;
+      const nearPractice = new Set<string>();
+      for (const [playerId, driver] of practicing?.() ?? []) {
+        const { cityVisit, x, y, meters } = driver;
+        const key = shipperPathKey(shipperPracticeId(playerId));
+        nearPractice.add(playerId);
+        pipe.lpush(key, JSON.stringify({ at: +now, cityVisit, x, y, meters } satisfies ShipperPathSample));
+        pipe.ltrim(key, 0, cfg.arrivalBufferSize - 1);
+        pipe.pexpire(key, bufferTtl);
+      }
+      practiceDrivers = nearPractice;
 
       for (const order of orders) {
         if (order.deadlineAt <= now) {
@@ -158,6 +188,7 @@ export function createShipperRuntime(
               // Đơn bảng cũ đã dùng ID, nên lần mở tiếp theo cần báo giá mới.
               if (expired.count) {
                 await removeShipperCargo(tx, order);
+              await resetShipperMissionStreak(tx, order.playerId, order.offer);
                 await tx.shipperProfile.updateMany({
                   where: { playerId: order.playerId },
                   data: { boardExpiresAt: null },
@@ -232,7 +263,9 @@ export function createShipperRuntime(
           const key = offered.id + ":" + current.cityVisit;
           if (pushed.get(shift.id) !== key) {
             const payload = ShipperOfferSchema.safeParse(offered.offer);
-            if (!payload.success) continue;
+            if (!payload.success || payload.data.mission) continue;
+            const profile = await db.shipperProfile.findUnique({ where: { playerId: shift.playerId }, select: { missionStep: true } });
+            if (!profile || profile.missionStep < SHIPPER_MISSION.M5) continue;
             emit(shift.playerId, {
               offer: payload.data,
               expiresAt: offered.deadlineAt.toISOString(),
@@ -259,6 +292,7 @@ export function createShipperRuntime(
           if (
             !profile?.registeredAt ||
             !profile.gearIssuedAt ||
+            profile.missionStep < SHIPPER_MISSION.M5 ||
             profile.pausedAt ||
             (profile.cooldownUntil && profile.cooldownUntil > now) ||
             !vehicle ||
@@ -280,7 +314,7 @@ export function createShipperRuntime(
             shipperRank(profile.reputation, await averageShipperRating(tx, shift.playerId, cfg.ratingWindow), cfg) === SHIPPER_RANK.VIP;
           const candidates = parsed.data.filter(
             (offer) =>
-              (!offer.vip || vip) && (
+              !offer.mission && (!offer.vip || vip) && (
                 offer.minVehicleTier === SHIPPER_VEHICLE_TIER.BICYCLE ||
                 shipperVehicleAllowed(offer.minVehicleTier, vehicle)
               ),

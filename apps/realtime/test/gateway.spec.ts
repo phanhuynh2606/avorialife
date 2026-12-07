@@ -3,12 +3,14 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import { io as connect, type Socket } from "socket.io-client";
-import { REALTIME_PROTOCOL_VERSION, RealtimeEvents,
+import { PET_REACTION_EVENT, REALTIME_PROTOCOL_VERSION, RealtimeEvents,
   type PlayerMarriageEvent, type PlayerMovedEvent, type RealtimeMarriage, type RealtimePlayerState, type ZoneSnapshotEvent,
 } from "@avoria/contracts";
 import {
   findCityVault,
   DEFAULT_GAMEPLAY_CONFIG,
+  PET_ACCESSORY,
+  PET_TRICK,
   MARRIAGE_RING,
   isWalkable,
   isPathWalkable,
@@ -309,7 +311,7 @@ describe("Zone Gateway (task 21)", () => {
 
   it("đồng bộ pet từ server lúc join, đổi tên và bỏ dắt ngay khi đứng yên", async () => {
     const ownerId = "pet-walker";
-    const pet = { species: "corgi", name: "Bắp", fedUntil: new Date(Date.now() + 3_600_000), walkSpeedBonus: 0.05 };
+    const pet = { id: "4e0daa03-bdf5-4a1e-a32c-976a79e298a1", species: "corgi", name: "Bắp", fedUntil: new Date(Date.now() + 3_600_000), walkSpeedBonus: 0.05 };
     walkingPets.set(ownerId, pet);
     const owner = client({ token: token(ownerId) });
     const neighbor = client({ token: token("pet-neighbor") });
@@ -317,16 +319,20 @@ describe("Zone Gateway (task 21)", () => {
       await join(owner);
       const snapshot: ZoneSnapshotEvent = await join(neighbor);
       expect(snapshot.players.find((player) => player.playerId === ownerId)).toMatchObject({
-        petSpecies: "corgi", petName: "Bắp",
+        petSpecies: "corgi", petName: "Bắp", petId: pet.id,
       });
       walkingPetLoad.mockRejectedValueOnce(new Error("DB tạm lỗi"));
       const changed = once<PlayerMovedEvent>(neighbor, RealtimeEvents.PLAYER_MOVED);
-      walkingPets.set(ownerId, { ...pet, name: "Đậu" });
+      walkingPets.set(ownerId, { ...pet, name: "Đậu", accessory: PET_ACCESSORY.COLLAR });
       await rtHandle.reloadWalkingPet(ownerId);
       const moved = await changed;
-      expect(moved).toMatchObject({ playerId: ownerId, petSpecies: "corgi", petName: "Đậu" });
+      expect(moved).toMatchObject({ playerId: ownerId, petSpecies: "corgi", petName: "Đậu", petAccessory: PET_ACCESSORY.COLLAR });
       expect(moved).not.toHaveProperty("petX");
       expect(moved).not.toHaveProperty("petY");
+      const reaction = once(neighbor, PET_REACTION_EVENT);
+      const trick = { playerId: ownerId, petId: pet.id, fed: true, trick: PET_TRICK.SIT };
+      rtHandle.showPetReaction(trick);
+      expect(await reaction).toEqual(trick);
 
       walkingPetLoad.mockRejectedValueOnce(new Error("DB tạm lỗi"))
         .mockRejectedValueOnce(new Error("DB vẫn lỗi"));

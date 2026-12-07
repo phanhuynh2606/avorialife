@@ -32,13 +32,14 @@ export type FriendsData = {
 export type VisitFarmData = {
   owner: { username: string; displayName: string; level: number };
   houseLevel: number;
+  canCarePets?: boolean;
   plots: FarmPlotView[];
   trees?: TreeView[];
   steal?: Pick<GameplayConfig["steal"], "unlockLevel" | "energyCost">;
   decor?: { id: string; itemCode: string; x: number; z: number; rot: number }[];
   barns?: import("./BarnPanel").BarnView[];
-  pets?: { id: string; name: string; species: string; scale?: number; bestie?: boolean }[];
-  guardDog?: { tier: number; fedUntil: string | null; name: string; species: string; scale?: number; bestie?: boolean } | null;
+  pets?: { id: string; name: string; species: string; fedUntil?: string | null; scale?: number; bestie?: boolean; accessory?: string | null }[];
+  guardDog?: { id?: string; tier: number; fedUntil: string | null; name: string; species: string; scale?: number; bestie?: boolean; accessory?: string | null } | null;
 };
 
 export type RawCropItem = { code: string; name: string; type?: string; quantity: number };

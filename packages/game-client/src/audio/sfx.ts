@@ -12,7 +12,7 @@ export {
 export { playSound, preloadSounds, type SoundName } from "./samples";
 export { setMusic, setAmbience, type MusicMood, type AmbienceKey } from "./background";
 
-export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell";
+export type SfxName = "plant" | "water" | "harvest" | "coin" | "horn" | "bell" | "rabbit";
 let activeEngine: GainNode | undefined;
 
 function tone(
@@ -73,6 +73,10 @@ export function playSfx(name: SfxName) {
     case "bell":
       tone(output, 1650, 1640, 0.35, 0.12, "sine");
       tone(output, 2640, 2625, 0.21, 0.04, "sine");
+      break;
+    case "rabbit":
+      tone(output, 410, 235, 0.08, 0.026, "triangle");
+      tone(output, 365, 210, 0.09, 0.022, "triangle", 0.1);
       break;
   }
 }

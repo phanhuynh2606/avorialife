@@ -243,6 +243,9 @@ export const POI_SERVICE = {
 export type PoiService = (typeof POI_SERVICE)[keyof typeof POI_SERVICE];
 
 export const PARK_POI_CODE = "cong_vien";
+export const SEED_SHOP_POI = "tiem_hat_giong";
+export const TEA_SHOP_POI = "tra_da_ba_tu";
+export const SNACK_SHOP_POI = "quan_an_vat";
 export const WARD_CONTACT_NPC = "npc_co_hoa";
 
 export const POIS: PoiDef[] = [
@@ -278,7 +281,7 @@ export const POIS: PoiDef[] = [
     daily: true,
   },
   {
-    code: "tra_da_ba_tu",
+    code: TEA_SHOP_POI,
     services: [POI_SERVICE.REST_TEA, POI_SERVICE.QUEST_GIVER],
     name: "Quán Trà Đá Bà Tư",
     zoneId: "z1_xom_cho",
@@ -289,7 +292,7 @@ export const POIS: PoiDef[] = [
     daily: true,
   },
   {
-    code: "tiem_hat_giong",
+    code: SEED_SHOP_POI,
     services: [POI_SERVICE.SEED_SHOP],
     name: "Tiệm Hạt Giống Chú Sáu",
     zoneId: "z1_xom_cho",
@@ -462,7 +465,7 @@ export const POIS: PoiDef[] = [
     npc: "npc_anh_phuc",
   },
   {
-    code: "quan_an_vat",
+    code: SNACK_SHOP_POI,
     name: "Quán Ăn Vặt",
     zoneId: "z2_ben_sen",
     at: { x: 575, y: 85 },

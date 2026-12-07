@@ -17,7 +17,7 @@ import {
   formatKm,
   formatWalkBikeEta,
 } from "./CityPoiNav";
-import { GiCar, GiHouse, Icon } from "./icons";
+import { GiCar, GiHouse, Icon, VehIcon } from "./icons";
 import { useEscape } from "../hooks/use-escape";
 import { useJobPins } from "../hooks/use-job-pins";
 import { useCityPin } from "../lib/city-pin";
@@ -93,6 +93,7 @@ interface PhonePanelProps {
   onClose: () => void;
   onExpandMap: () => void;
   crabBadge?: boolean;
+  crabLocked?: boolean;
   badges?: Partial<Record<PhoneApp, number>>;
   bridge: GameBridge;
   inCity: boolean;
@@ -113,6 +114,7 @@ export function PhonePanel({
   onClose,
   onExpandMap,
   crabBadge,
+  crabLocked,
   badges,
   bridge,
   inCity,
@@ -429,6 +431,7 @@ export function PhonePanel({
                         key={app.id}
                         app={app}
                         onOpen={setScreen}
+                        locked={app.id === PHONE_APP.CRAB && crabLocked}
                         badge={app.id === PHONE_APP.CRAB && crabBadge ? "có đơn mới" : badgeLabel(badges?.[app.id])}
                       />
                     ))}
@@ -466,6 +469,7 @@ interface PhoneAppButtonProps {
   app: AppSpec;
   onOpen: (id: PhoneApp) => void;
   badge?: string;
+  locked?: boolean;
   dock?: boolean;
 }
 
@@ -473,17 +477,17 @@ function badgeLabel(count = 0) {
   return count > 0 ? "có thông báo mới" : undefined;
 }
 
-function PhoneAppButton({ app, onOpen, badge, dock }: PhoneAppButtonProps) {
+function PhoneAppButton({ app, onOpen, badge, locked, dock }: PhoneAppButtonProps) {
   return (
     <button
       type="button"
       className={dock ? "ph-app dock" : "ph-app"}
-      aria-label={badge ? `${app.label}, ${badge}` : app.label}
+      aria-label={locked ? `${app.label}, chưa đăng ký nghề` : badge ? `${app.label}, ${badge}` : app.label}
       onClick={() => onOpen(app.id)}
     >
       <span className={`ph-tile ${app.tone}`}>
         <app.icon />
-        {badge && <b className="ph-badge" aria-hidden />}
+        {locked ? <span className="ph-lock" aria-hidden><VehIcon.lock /></span> : badge && <b className="ph-badge" aria-hidden />}
       </span>
       <strong>{app.label}</strong>
     </button>

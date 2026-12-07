@@ -58,7 +58,7 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
     {
       label: "Tiền công, cước & thưởng",
       desc: "Giá tính bằng Xu, hệ số cước áp dụng theo số đơn hoàn thành trong ngày.",
-      keys: ["fareTiers", "bikeOrders", "normal", "vip", "firstTrip", "rules"],
+      keys: ["fareTiers", "bikeOrders", "normal", "vip", "firstTrip", "missionRewards", "rules"],
     },
     {
       label: "Điều phối & thời hạn giao",
@@ -184,6 +184,10 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
         "feedItemAffection",
         "feedAffectionPerDay",
         "renameTicket",
+        "accessories",
+        "streetCare",
+        "tricks",
+        "trickCooldownSeconds",
       ],
     },
     {

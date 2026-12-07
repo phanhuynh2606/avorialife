@@ -10,6 +10,7 @@ import {
   GameplayConfig,
   getGameDayKey,
   OPENING_TITLE,
+  SHIPPER_APPRENTICE_TITLE,
 } from "@avoria/game-config";
 import { GameConfigService } from "../game-config/game-config.service";
 import { MailItem, sendMail } from "../mail/mail.service";
@@ -297,11 +298,8 @@ export class RetentionService {
         select: { activeTitle: true },
       }),
     ]);
-    const definitions = cfg.titles.some(
-      (title) => title.code === OPENING_TITLE.code,
-    )
-      ? cfg.titles
-      : [...cfg.titles, OPENING_TITLE];
+    const definitions = [...cfg.titles, ...[OPENING_TITLE, SHIPPER_APPRENTICE_TITLE]
+      .filter((title) => !cfg.titles.some((entry) => entry.code === title.code))];
     return {
       active: player?.activeTitle ?? null,
       titles: [

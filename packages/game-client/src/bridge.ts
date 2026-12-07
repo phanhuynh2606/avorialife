@@ -65,6 +65,8 @@ export type GameCommand =
   | { type: "setCamera"; speed: number; invertY: boolean; fovDeg?: number; walkView?: WalkView }
   | { type: "resetCamera" }
   | { type: "setPetNames"; show: boolean }
+  | { type: "petReaction"; petId: string; fed: boolean; trick?: string }
+  | { type: "remotePetReaction"; petId: string; fed: boolean; trick?: string }
   // Điều khiển cảm ứng (nút/vô lăng/joystick): trục analog −1…1, ga tiến +, rẽ trái +; thả tay gửi 0, 0
   | { type: "drivePad"; throttle: number; turn: number }
   // Nút còi trên cụm lái cảm ứng (giống phím H)
@@ -137,6 +139,9 @@ export type GameCommand =
   | { type: "clearChatVisuals" }
   // Đường dẫn 3D trên mặt phố từ CityPoiNav; mảng rỗng = tắt dẫn đường
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
+  | { type: "shipperPassenger"; carrying: boolean }
+  | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null }
+  | { type: "shipperPractice"; active: boolean; holdSeconds: number; maxSpeed: number }
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
   // Nút HUD bật/tắt lái xe (B) và đổi góc nhìn khi lái (V)
   | { type: "toggleRide"; on?: boolean }
@@ -144,10 +149,14 @@ export type GameCommand =
 
 /** Người chơi khác ngoài phố như server gửi (RealtimePlayerState, đã bỏ người chưa có vị trí). */
 export interface RemotePlayerView {
+  shipperOnDuty?: boolean;
+  shipperCargoBoxSkin?: string | null;
   petSpecies?: string | null;
   petName?: string | null;
   petScale?: number | null;
   petBestie?: boolean | null;
+  petAccessory?: string | null;
+  petId?: string | null;
   playerId: string;
   username: string;
   guildTag?: string | null;
@@ -203,6 +212,7 @@ export type GameEvent =
   // Bấm vào chuồng gà/bò/lợn: HUD mở bảng chuồng (v1/livestock)
   | { type: "openBarn"; barn: BarnType }
   | { type: "openKennel" }
+  | { type: "petCare"; action: "pet" | "feed" | "street" | "open"; petId: string }
   | { type: "openFarmProp"; prop: FarmProp }
   // Bấm vào Lán xe ngoài ngõ vườn: HUD mở bảng Tủ xe / đổi xe
   | { type: "openGarage" }
@@ -256,6 +266,9 @@ export function createGameBridge() {
         cmd.type === "setDecor" ||
         cmd.type === "highlight" ||
         cmd.type === "setNavRoute" ||
+        cmd.type === "shipperPassenger" ||
+        cmd.type === "shipperDuty" ||
+        cmd.type === "shipperPractice" ||
         cmd.type === "drivingCourse" ||
         cmd.type === "hallTables" ||
         cmd.type === "remotes"

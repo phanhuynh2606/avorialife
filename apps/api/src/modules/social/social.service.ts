@@ -301,11 +301,15 @@ export class SocialService {
     const pets = await this.prisma.pet.findMany({
       where: { ownerId: other.id },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true, affection: true },
+      select: { id: true, name: true, species: true, tier: true, fedUntil: true, role: true, affection: true, accessory: true },
     });
-    const [{ data: petsConfig }, { data: steal }] = await Promise.all([
+    const [{ data: petsConfig }, { data: steal }, spouse] = await Promise.all([
       this.config.get("pets"),
       this.config.get("steal"),
+      this.prisma.marriage.findFirst({
+        where: { ...pair(meId, other.id), divorcedAt: null },
+        select: { id: true },
+      }),
     ]);
     const guard = pets.find(({ role }) => role === PET_ROLE.GUARD);
     const looks = ({ affection, species }: { affection: number; species: string }) => {
@@ -323,6 +327,7 @@ export class SocialService {
         level: other.level,
       },
       houseLevel: farm.home.houseLevel,
+      canCarePets: !!spouse,
       steal: { unlockLevel: steal.unlockLevel, energyCost: steal.energyCost },
       plots: farm.plots,
       trees: (await this.trees?.list(other.id, new Date(), false))?.trees ?? [],
@@ -333,10 +338,10 @@ export class SocialService {
         select: { id: true, itemCode: true, x: true, z: true, rot: true },
       }),
       // chó canh của chủ vườn: khách thấy cũi, chó còn no thì chạy ra sủa
-      guardDog: guard ? { id: guard.id, name: guard.name, species: guard.species, tier: guard.tier, fedUntil: guard.fedUntil, role: guard.role, ...looks(guard) } : null,
+      guardDog: guard ? { id: guard.id, name: guard.name, species: guard.species, tier: guard.tier, fedUntil: guard.fedUntil, role: guard.role, accessory: guard.accessory, ...looks(guard) } : null,
       // khách thấy đúng cỡ và nhãn "Bạn thân" như chủ thấy
       pets: pets.filter(({ role }) => role !== PET_ROLE.GUARD)
-        .map((pet) => ({ id: pet.id, name: pet.name, species: pet.species, ...looks(pet) })),
+        .map((pet) => ({ id: pet.id, name: pet.name, species: pet.species, fedUntil: pet.fedUntil, accessory: pet.accessory, ...looks(pet) })),
     };
   }
 

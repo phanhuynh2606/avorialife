@@ -12,7 +12,7 @@ import { PhoneWallet } from "./PhoneWallet";
 
 interface PlayPhoneProps extends Omit<
   ComponentProps<typeof PhonePanel>,
-  "apps" | "badges"
+  "apps" | "badges" | "crabLocked"
 > {
   badges: Pick<ReturnType<typeof useBadges>["badges"], "events" | "farm">;
   profile: Pick<Profile, "id" | "level" | "gold" | "gems" | "tickets"> | null;
@@ -35,6 +35,7 @@ export function PlayPhone({
   return (
     <PhonePanel
       {...phone}
+      crabLocked={crab.board?.registered === false}
       badges={profile ? { [PHONE_APP.EVENTS]: badges.events, [PHONE_APP.FARM]: badges.farm } : undefined}
       apps={{
         [PHONE_APP.CRAB]: profile ? (

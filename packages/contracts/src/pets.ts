@@ -1,6 +1,15 @@
 import { z } from "zod";
 
 export const PET_CHANGED_CHANNEL = "pet:changed";
+export const PET_REACTION_EVENT = "pet:reaction";
+export const PET_SPOUSE_CARE = { FEED: "PET_SPOUSE_FEED", PET: "PET_SPOUSE_PET" } as const;
+export const PetReactionSchema = z.object({
+  playerId: z.string().uuid(),
+  petId: z.string().uuid(),
+  fed: z.boolean(),
+  trick: z.string().min(1).max(24).optional(),
+});
+export type PetReactionEvent = z.infer<typeof PetReactionSchema>;
 
 export const PetNameSchema = z
   .string()
@@ -25,6 +34,9 @@ export const PetRenameSchema = z.object({ name: PetNameSchema });
 export const PetWalkSchema = z.object({ petId: z.string().uuid().nullable() });
 /** Cho ăn: không gửi item = mua thức ăn bằng Xu; gửi mã vật phẩm = món nhà làm ra (cộng thêm điểm thân). */
 export const PetFeedSchema = z.object({ item: z.string().min(1).max(64).optional() });
+export const PetBuyAccessorySchema = z.object({ code: z.string().min(1).max(24) }).strict();
+export const PetEquipAccessorySchema = z.object({ code: z.string().min(1).max(24).nullable() }).strict();
+export const PetTrickSchema = PetBuyAccessorySchema;
 export type PetFeed = z.infer<typeof PetFeedSchema>;
 export type PetAdopt = z.infer<typeof PetAdoptSchema>;
 export type PetRename = z.infer<typeof PetRenameSchema>;
@@ -50,6 +62,8 @@ export interface PetView {
   stage: number;
   scale: number;
   bestie: boolean;
+  accessories: string[];
+  accessory: string | null;
 }
 
 export interface PetsView {
@@ -79,6 +93,8 @@ export interface PetsView {
     giftBonusMultiplier: number;
     bestieBond: number;
     renameTicket: { code: string; name: string; priceXu: number };
+    accessories: Record<string, { name: string; priceXu: number; minBond: number }>;
+    tricks: Record<string, { name: string; minBond: number }>;
     bondLevels: number[];
     buffMinBond: number;
     giftMinBond: number;
