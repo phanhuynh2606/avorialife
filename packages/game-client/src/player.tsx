@@ -12,6 +12,7 @@ import { PresetAvatar } from "./avatar/PresetAvatar";
 import { VaultHand } from "./avatar/VaultHand";
 import { usePlayerPos } from "./hooks/use-player-pos";
 import { useBicycleTransition } from "./hooks/use-bicycle-transition";
+import { useRideRequest } from "./hooks/use-ride-request";
 import { useFootAnimation, VAULT_PLAYBACK_RATE } from "./hooks/use-foot-animation";
 import type { CharacterLook } from "@avoria/contracts";
 import type { GameBridge } from "./bridge";
@@ -192,14 +193,6 @@ export function PlayerController({
             emoteTimerRef.current = null;
             setEmote(null);
           }, c.durationMs ?? 3000);
-        } else if (c.type === "toggleRide") {
-          if (!cityRef.current) return;
-          if (c.on === true && !canRideRef.current) {
-            wantRideRef.current = true;
-          } else {
-            wantRideRef.current = false;
-            if (canRideRef.current) requestRide.current(c.on);
-          }
         } else if (c.type === "cycleRideView") {
           if (cityRef.current) rideView.current = (rideView.current + 1) % RIDE_VIEW_COUNT;
         }
@@ -218,41 +211,12 @@ export function PlayerController({
   const seatRef = useRef(seat);
   seatRef.current = seat;
   const standAt = useRef<THREE.Vector3 | null>(null);
-  const [riding, setRiding] = useState(!!(autoRide && vehicle));
-  const requestRide = useRef<(on?: boolean) => void>(() => {});
+  const ride = useRideRequest(bridge, city, vehicle, autoRide);
+  const { riding, setRiding } = ride;
   const ridingRef = useRef(false);
   ridingRef.current = riding;
   const cityRef = useRef(city);
   cityRef.current = city;
-  const canRideRef = useRef(false);
-  canRideRef.current = !!(city && hasBicycle);
-  const wantRideRef = useRef(false);
-  useEffect(() => {
-    if (!city || !hasBicycle) {
-      setRiding(false);
-      return;
-    }
-    if (wantRideRef.current) {
-      wantRideRef.current = false;
-      setRiding(true);
-    }
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement as HTMLElement | null;
-      if (
-        e.code !== "KeyB" ||
-        e.repeat ||
-        (el &&
-          (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable))
-      )
-        return;
-      requestRide.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [city, hasBicycle]);
-  useEffect(() => {
-    if (autoRide && city) setRiding(!!vehicle);
-  }, [autoRide, city, vehicle]);
   // mã mẫu xe (giá/tốc độ/hình) và loại xe (chỗ ngồi, tay lái, cảm giác lái)
   const activeCode: VehicleCode = vehicle ?? "bicycle";
   const activeVehicle: VehicleKind = VEHICLES[activeCode]?.kind ?? "bicycle";
@@ -296,8 +260,8 @@ export function PlayerController({
   const avatarGroup = useRef<THREE.Group>(null);
   const { transition: rideTransition, parked: parkedBicycle } = bicycle;
   const foot = useFootAnimation(mode);
-  requestRide.current = (on) => {
-    if (!foot.action) bicycle.toggle(ridingRef.current, on);
+  ride.dismount.current = () => {
+    bicycle.toggle(ridingRef.current, false);
   };
   // Động tác 1 lần do HUD yêu cầu (gieo/tưới…); bước đi là huỷ
   // n tăng mỗi lệnh: bấm cùng thao tác 2 lần liên tiếp vẫn diễn lại từ đầu
@@ -613,6 +577,9 @@ export function PlayerController({
       standAt.current = null;
     }
     const oldYaw = yaw.current;
+    const mount = foot.action ? null : ride.takeReadyRequest();
+    if (mount?.instant) setRiding(true);
+    else if (mount) bicycle.toggle(ridingRef.current, true);
     const { transition, brakeKeys, started } = bicycle.advance(pos, oldYaw, ridingRef.current, rideV.current);
     if (started) setOneShot(null);
     doorTime.current = started ? 0 : doorTime.current + dt;
@@ -948,8 +915,10 @@ export function PlayerController({
       <group ref={body} name="local-player">
         {riding && windshieldPosition && <object3D ref={windshield} position={windshieldPosition} name="windshield-camera" />}
         {/* Dựng xe trước người lái để useFrame xoay cổ lái/bàn đạp hoàn tất trước khi RiderRig giải IK */}
-        {(riding || rideTransition) && (
-          <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} />
+        {(ride.pending || riding || rideTransition) && (
+          <group key={activeCode} visible={riding || !!rideTransition}>
+            <LocalRide bridge={bridge} showPassenger={outdoor && riding && !rideTransition} shipperOnDuty={outdoor && shipperDuty.active && !!(riding || rideTransition)} cargoBoxSkin={shipperDuty.cargoBoxSkin} careerTier={shipperDuty.careerTier} kind={activeCode} speedRef={rideV} steerRef={steer} doorRef={doorAngle} hideBodyRef={hideBody} night={night} rain={rain && !indoor} onReadyChange={ride.onReadyChange} onLoadError={ride.onLoadError} />
+          </group>
         )}
         {/* ô tô mô hình kín mui thì ẩn người lái; xe mui trần (openSeat) hiện người ngồi đúng ghế lái */}
         <group

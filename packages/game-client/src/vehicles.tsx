@@ -1,4 +1,4 @@
-import { Suspense, memo, useMemo, useRef } from "react";
+import { Component, Suspense, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three/webgpu";
@@ -217,6 +217,7 @@ function GlbVehicle({
   showroom,
   night,
   rain,
+  onReadyChange,
 }: {
   kind: VehicleCode;
   speedRef: React.MutableRefObject<number>;
@@ -227,6 +228,7 @@ function GlbVehicle({
   showroom: boolean;
   night: number;
   rain: boolean;
+  onReadyChange?: (ready: boolean) => void;
 }) {
   const def = MODELS[kind]!;
   const { scene } = useGLTF(vehicleModelUrl(kind));
@@ -293,6 +295,11 @@ function GlbVehicle({
   const bodyGroup = useRef<THREE.Group>(null);
   const vehicleGroup = useRef<THREE.Group>(null);
   const ready = usePrecompiled(root, vehicleGroup);
+  useLayoutEffect(() => {
+    if (!ready || !onReadyChange) return;
+    onReadyChange(true);
+    return () => onReadyChange(false);
+  }, [ready, onReadyChange]);
   useFrame((_, dt) => {
     const v = speedRef.current;
     const step = Math.min(dt, 0.05);
@@ -341,6 +348,8 @@ export const VehicleMesh = memo(function VehicleMesh({
   showroom = false,
   night = 0,
   rain = false,
+  onReadyChange,
+  onLoadError,
 }: {
   /** Góc cửa lái (rad) mỗi frame, cho xe có node `door_driver`. */
   doorRef?: React.MutableRefObject<number>;
@@ -357,16 +366,46 @@ export const VehicleMesh = memo(function VehicleMesh({
   showroom?: boolean;
   night?: number;
   rain?: boolean;
+  onReadyChange?: (ready: boolean) => void;
+  onLoadError?: () => void;
 }) {
   const own = useRef(speed);
   own.current = speed;
   const speedRef = liveSpeed ?? own;
-  return Object.hasOwn(MODELS, kind) ? (
+  if (!Object.hasOwn(MODELS, kind)) return null;
+  const model = (
     <Suspense fallback={null}>
-      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} />
+      <GlbVehicle kind={kind} speedRef={speedRef} steerRef={steerRef} doorRef={doorRef} hideBodyRef={hideBodyRef} showroom={showroom} night={night} rain={rain} onReadyChange={onReadyChange} />
     </Suspense>
-  ) : null;
+  );
+  return onLoadError ? (
+    <VehicleLoadBoundary key={kind} kind={kind} onLoadError={onLoadError}>{model}</VehicleLoadBoundary>
+  ) : model;
 });
+
+interface VehicleLoadBoundaryProps {
+  kind: VehicleCode;
+  onLoadError: () => void;
+  children: ReactNode;
+}
+
+class VehicleLoadBoundary extends Component<VehicleLoadBoundaryProps> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    // Loader giữ cả lỗi trong cache, nên xoá để lần bấm tiếp theo có thể thử lại.
+    useGLTF.clear(vehicleModelUrl(this.props.kind));
+    this.props.onLoadError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export function BicycleMesh({ speed = 0 }: { speed?: number }) {
   return <VehicleMesh kind="bicycle" speed={speed} />;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three/webgpu";
 import { sweepHanoiVehicle, type VehicleCode } from "@avoria/game-config";
 import { cityWalkable } from "../player-walk";
@@ -10,6 +10,7 @@ const BRAKE_REVERSE_KEYS = new Set(["KeyW"]);
 
 type BicyclePose = { x: number; z: number; yaw: number };
 type BicycleTransition = {
+  vehicle: VehicleCode;
   mount: boolean;
   bike: BicyclePose;
   stand: { x: number; z: number };
@@ -18,23 +19,22 @@ type BicycleTransition = {
 export function useBicycleTransition(
   enabled: boolean,
   vehicle: VehicleCode,
-  setRiding: Dispatch<SetStateAction<boolean>>,
+  setRiding: (riding: boolean) => void,
   standOffset: readonly [number, number] = BICYCLE_STAND,
 ) {
   const [active, setActive] = useState<BicycleTransition | null>(null);
-  const [parked, setParked] = useState<BicyclePose | null>(null);
+  const [parked, setParked] = useState<(BicyclePose & { vehicle: VehicleCode }) | null>(null);
   const request = useRef<boolean | null>(null);
-  const transition = enabled ? active : null;
+  const transition = enabled && active?.vehicle === vehicle ? active : null;
 
   useEffect(() => {
-    if (enabled) return;
     request.current = null;
     setActive(null);
     setParked(null);
-  }, [enabled]);
+  }, [enabled, vehicle]);
 
   function toggle(riding: boolean, on?: boolean) {
-    if (!enabled) setRiding((previous) => on ?? !previous);
+    if (!enabled) setRiding(on ?? !riding);
     else if (!transition) request.current = on ?? !riding;
   }
 
@@ -54,7 +54,7 @@ export function useBicycleTransition(
     const footprint = { x: bike.x, y: bike.z, yaw };
     setParked(null);
     if (cityWalkable(stand.x, stand.z) && !sweepHanoiVehicle(footprint, footprint, vehicle).hit) {
-      const next = { mount, bike, stand };
+      const next = { vehicle, mount, bike, stand };
       setActive(next);
       return { transition: next, brakeKeys, started: true };
     }
@@ -73,8 +73,8 @@ export function useBicycleTransition(
     if (Math.hypot(pos.x - origin.x, pos.z - origin.z) > 0.15) return;
     pos.set(end.x, 0, end.z);
     setRiding(mount);
-    if (!mount) setParked(bike);
+    if (!mount) setParked({ ...bike, vehicle });
   }
 
-  return { transition, parked, toggle, advance, finish };
+  return { transition, parked: parked?.vehicle === vehicle ? parked : null, toggle, advance, finish };
 }
