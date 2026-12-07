@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   FISHING_CONFIG,
+  HANOI_WALK,
   LAKE_BOARDWALK_APPROACH,
   POIS,
   SERVICE_BUILDINGS,
@@ -50,7 +51,7 @@ it("follows the lakeside street when a straight chord leaves the paved surface",
 });
 
 it.each([market.at, salon.at, hangTrong])(
-  "bám phố quanh Hồ Gươm hai chiều tới %j",
+  "tìm tuyến đi bộ ngắn và hợp lệ hai chiều quanh Hồ Gươm tới %j",
   (target) => {
     for (const [from, to] of [
       [plaza.at, target],
@@ -63,14 +64,9 @@ it.each([market.at, salon.at, hangTrong])(
       expect(
         route.every((p, i) => i === 0 || isPathWalkable(route[i - 1]!, p)),
       ).toBe(true);
-      expect(
-        samples(route).every(
-          (p) =>
-            distance(p, from) < 12 ||
-            distance(p, to) < 12 ||
-            hanoiSurfaceAt(fromHanoiWorld(p)) !== "ground",
-        ),
-      ).toBe(true);
+      const grid = HANOI_WALK.route(fromHanoiWorld(from), fromHanoiWorld(to));
+      expect(grid.length).toBeGreaterThan(1);
+      expect(routeLength(route)).toBeLessThanOrEqual(routeLength(grid) * 1.2);
     }
   },
 );
@@ -98,6 +94,32 @@ it("terminates the walking route at the salon's interaction area", () => {
   );
 });
 
+it.each([
+  { start: { x: 17.52, y: 57.39 }, drivingMeters: 683.9015 },
+  { start: { x: -148.02, y: 327.73 }, drivingMeters: 39.2523 },
+])(
+  "avoids walking detours to the bicycle shop from $start",
+  ({ start, drivingMeters }) => {
+    const shop = POIS.find(({ code }) => code === "tiem_xe_dap")!;
+    const door = poiDoorAreas(shop.code)![0]!.at;
+    const from = toHanoiWorld(start);
+    const grid = HANOI_WALK.route(start, fromHanoiWorld(door));
+    expect(grid.length).toBeGreaterThan(1);
+
+    const walking = findCityNavigationRoute(from, shop.at, false, shop.code);
+    expect(walking[0]).toEqual(from);
+    expect(walking.at(-1)).toEqual(door);
+    expect(hasReachedCityNavigationTarget(door, shop)).toBe(true);
+    expect(
+      walking.every((p, i) => i === 0 || isPathWalkable(walking[i - 1]!, p)),
+    ).toBe(true);
+    expect(routeLength(walking)).toBeLessThanOrEqual(routeLength(grid) * 1.2);
+
+    const driving = findCityNavigationRoute(from, shop.at, true, shop.code);
+    expect(routeLength(driving)).toBeCloseTo(drivingMeters);
+  },
+);
+
 it.each([SPAWN_POINT, plaza.at])("connects every POI from %j", (from) => {
   for (const poi of POIS) {
     for (const driving of [false, true]) {
@@ -119,18 +141,23 @@ it.each([SPAWN_POINT, plaza.at])("connects every POI from %j", (from) => {
   }
 });
 
-it.each([false, true])(
-  "uses the legacy route when the street graph cannot connect, driving=%s",
-  (driving) => {
-    const from = toHanoiWorld({ x: -180, y: -445 });
-    const fallback = findCityRoute(from, salon.at, driving);
-    expect(fallback.length).toBeGreaterThan(1);
-    expect(findCityNavigationRoute(from, salon.at, driving)).toEqual(fallback);
+it("uses a shorter walking route and keeps the vehicle fallback when the street graph cannot connect", () => {
+  const start = { x: -180, y: -445 };
+  const from = toHanoiWorld(start);
+  const walking = findCityNavigationRoute(from, salon.at);
+  expect(walking).toEqual(
+    HANOI_WALK.route(start, fromHanoiWorld(salon.at)).map(toHanoiWorld),
+  );
+  expect(walking.length).toBeGreaterThan(1);
+  const driving = findCityNavigationRoute(from, salon.at, true);
+  expect(driving).toEqual(findCityRoute(from, salon.at, true));
+  expect(driving.length).toBeGreaterThan(1);
+  for (const route of [walking, driving]) {
     expect(
-      fallback.every((p, i) => i === 0 || isPathWalkable(fallback[i - 1]!, p)),
+      route.every((p, i) => i === 0 || isPathWalkable(route[i - 1]!, p)),
     ).toBe(true);
-  },
-);
+  }
+});
 
 it.each([market.at, salon.at, hangTrong])(
   "giữ toàn bộ tuyến xe trên lòng đường tới %j",

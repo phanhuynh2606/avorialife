@@ -2,6 +2,8 @@ import {
   POIS as LEGACY_POIS,
   PARK_POI_CODE,
   WORLD_CONFIG as LEGACY_WORLD_CONFIG,
+  distance,
+  routeLength,
   type Point,
   type PoiDef,
   type VehicleCode,
@@ -174,6 +176,7 @@ export const findCityRoute = (a: Point, b: Point, driving = false): Point[] =>
 const NAV_CONNECTOR_LIMIT = 60;
 const NAV_SURFACE_SAMPLE_STEP = 0.5;
 const NAV_DRIVING_ARRIVAL_RADIUS = 3;
+const NAV_WALK_MAX_DETOUR_RATIO = 1.2;
 
 function nearestPoiDoor(to: Point, poiCode: string) {
   return poiDoorAreas(poiCode)?.reduce((nearest, candidate) =>
@@ -203,9 +206,20 @@ export function findCityNavigationRoute(from: Point, to: Point, driving = false,
   const destination = (poiCode === undefined ? undefined : nearestPoiDoor(to, poiCode)?.at) ?? to;
   if (!isWalkable(from) || !isWalkable(destination)) return [];
   if (from.x === destination.x && from.y === destination.y) return [from];
-  const roadRoute = hanoiNavigationRoute(fromHanoiWorld(from), fromHanoiWorld(destination), driving);
+  const start = fromHanoiWorld(from);
+  const end = fromHanoiWorld(destination);
+  const roadRoute = hanoiNavigationRoute(start, end, driving);
   // Giữ chỉ đường ở những vị trí chưa nối được vào mạng phố.
-  return roadRoute.length ? roadRoute.map(toHanoiWorld) : findCityRoute(from, destination, driving);
+  const route = roadRoute.length ? roadRoute.map(toHanoiWorld) : findCityRoute(from, destination, driving);
+  if (driving) return route;
+
+  // Đường chim bay là cận dưới, nên chỉ dò lưới khi tuyến phố có thể vòng quá xa.
+  const meters = routeLength(route);
+  if (route.length && meters <= distance(start, end) * NAV_WALK_MAX_DETOUR_RATIO) return route;
+  const grid = HANOI_WALK.route(start, end);
+  return grid.length && (!route.length || meters > routeLength(grid) * NAV_WALK_MAX_DETOUR_RATIO)
+    ? grid.map(toHanoiWorld)
+    : route;
 }
 
 function hanoiNavigationRoute(start: Point, end: Point, driving: boolean): Point[] {
