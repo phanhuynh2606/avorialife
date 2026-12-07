@@ -3,6 +3,7 @@
 // HUD trang chơi kiểu web game: trái trên tài nguyên + hồ sơ, phải trên đồng hồ/hộp thư/cài đặt + nhiệm vụ/quà,
 // cột phải giữa các tính năng chính, trên giữa dải mẹo, trái dưới chat. HUD chỉ đọc số từ API và gửi lệnh qua bridge.
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { GiCycle, GiHouse } from "./icons";
 import { WeatherWidget } from "./play/WeatherWidget";
 import type { ChatMessageEvent, WorldWeather } from "@avoria/contracts";
@@ -17,7 +18,7 @@ import {
 } from "@avoria/game-config";
 import type { GameBridge } from "@avoria/game-client";
 import { Icon, type IconName } from "./icons";
-import { PlusIcon } from "./svgIcons";
+import { BellIcon, CloseIcon, FlagIcon, PlusIcon } from "./svgIcons";
 import { loadSettings, playbackSettings, saveSettings, type PlayerSettings } from "../lib/settings";
 import { MobileDriveControls } from "./play/MobileDriveControls";
 import { LATEST_NEWS } from "../lib/whats-new";
@@ -76,7 +77,7 @@ const TIPS = [
   "Gieo xong đất ẩm sẵn, chỉ cần tưới khi đất khô lại giữa chừng.",
   "Cây chín quá 24 giờ không thu sẽ héo, nhớ ghé vườn mỗi ngày.",
   "Mang nông sản ra sạp Anh Tín để đổi lấy Xu.",
-  "Từ Cấp 5 dùng nút ⚡ Làm nhanh để thu, chăm, gieo cả vườn.",
+  "Từ Cấp 5 dùng nút Làm nhanh để thu, chăm, gieo cả vườn.",
   "Phân bón rút ngắn thời gian còn lại của cây, mua ở tiệm Chú Sáu.",
   "Trời tối theo giờ thật Việt Nam, đèn đường tự bật lúc chiều tối.",
 ];
@@ -330,10 +331,7 @@ export function Hud({
         </div>
       )}
       {/* Trái trên: hàng tài nguyên, dưới là avatar + cấp + XP + địa điểm */}
-      <section
-        className="hd2-left"
-        style={{ top: "var(--safe-top)", left: "var(--safe-left)" }}
-      >
+      <section className="hd2-left">
         <div className="hd2-res">
           <span className="pill" data-tip="Xu: tiền mua hạt, đồ. Bấm + để bán nông sản lấy Xu">
             <i className="ic coin">
@@ -360,7 +358,9 @@ export function Hud({
             className="pill"
             data-tip="Phiếu Giải Trí: nhận từ làm thêm & mini-game PvP (tối đa 30/ngày), đổi quà ở Khu Trò Chơi Anh Phúc"
           >
-            <i className="ic" aria-hidden="true">🎟️</i>
+            <i className="ic" aria-hidden>
+              <Image src="/icons/status/ticket.webp" alt="" width={24} height={24} className="hud-img" unoptimized />
+            </i>
             <b className="num">{fmt(profile.tickets ?? 0)}</b>
           </span>
           <span className={`pill${lowEnergy ? " low" : ""}`} data-tip="Thể lực: gieo, tưới, gặt đều tốn. Tự hồi theo thời gian, ăn để hồi nhanh">
@@ -374,19 +374,32 @@ export function Hud({
           </span>
           {profile.hunger != null && (
             <span className={`pill${profile.hungry ? " low" : ""}`} data-tip={profile.hungry ? "No bụng: đang đói, Thể lực hồi chậm — ăn gì đi" : "No bụng: làm việc sẽ đói dần, ăn để no"}>
-              <i className="ic need" aria-hidden>🍚</i>
+              <i className="ic" aria-hidden>
+                <Image src="/icons/status/hunger.webp" alt="" width={24} height={24} className="hud-img" unoptimized />
+              </i>
               <b className="num">{profile.hunger}</b>
             </span>
           )}
           {profile.mood != null && (
             <span className={`pill${profile.happy ? " happy" : ""}`} data-tip={profile.happy ? "Tâm trạng vui: được thêm XP" : "Tâm trạng: trà đá, giúp vườn bạn, nấu ăn… để vui lên"}>
-              <i className="ic need" aria-hidden>{profile.happy ? "😊" : "😐"}</i>
+              <i className="ic" aria-hidden>
+                <Image
+                  src={profile.happy ? "/icons/status/mood_happy.webp" : "/icons/status/mood_neutral.webp"}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="hud-img"
+                  unoptimized
+                />
+              </i>
               <b className="num">{profile.mood}</b>
             </span>
           )}
           {profile.clean != null && (
             <span className={`pill${profile.dirty ? " low" : ""}`} data-tip={profile.dirty ? "Sạch sẽ: đang lấm lem, nguồn vui chỉ cộng một nửa — ra giếng góc sân tắm" : "Sạch sẽ: làm việc sẽ lấm lem, ra giếng góc sân tắm"}>
-              <i className="ic need" aria-hidden>🧼</i>
+              <i className="ic" aria-hidden>
+                <Image src="/icons/status/clean.webp" alt="" width={24} height={24} className="hud-img" unoptimized />
+              </i>
               <b className="num">{profile.clean}</b>
             </span>
           )}
@@ -451,7 +464,7 @@ export function Hud({
           className="hd2-tip"
           style={{
             ...corner,
-            top: "calc(var(--safe-top) + 2px)",
+            top: "calc(var(--safe-top) + 42px)",
             left: "50%",
             translate: "-50% 0",
           }}
@@ -467,7 +480,7 @@ export function Hud({
             aria-label="Tắt mẹo"
             onClick={() => setTipOn(false)}
           >
-            ✕
+            <CloseIcon />
           </button>
         </div>
       )}
@@ -517,7 +530,7 @@ export function Hud({
                 aria-label={notificationBadge ? `Thông báo, ${notificationBadge} chưa đọc` : "Thông báo"}
                 onClick={onNotifications}
               >
-                <span aria-hidden="true">🔔</span>
+                <BellIcon />
                 {notificationBadge ? <b className="hb-badge">{notificationBadge}</b> : null}
               </button>
             )}
@@ -617,7 +630,7 @@ export function Hud({
                 title="Biểu cảm"
                 onClick={() => setEmoteOpen((v) => !v)}
               >
-                😊
+                <Image src="/icons/status/mood_happy.webp" alt="" width={16} height={16} unoptimized />
               </button>
             )}
             <button
@@ -691,7 +704,7 @@ export function Hud({
                           aria-label={`Báo cáo ${m.senderName}`}
                           onClick={() => chat.onReport(m)}
                         >
-                          ⚑
+                          <FlagIcon />
                         </button>
                       )}
                   </div>

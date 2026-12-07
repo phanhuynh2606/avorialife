@@ -4,6 +4,8 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Thanh thông tin dùng biểu tượng đồng bộ cho Phiếu Giải Trí, No bụng, Tâm trạng, Sạch sẽ và các nút thông báo, trò chuyện.",
+      "Giao nhiều đơn cho cùng một người để có khách quen và nhận quà qua Hộp thư. Mở Hồ sơ Crab để xem bậc nghề và tab BXH để đua Vua Shipper mỗi tuần.",
       "Tăng cước giao đơn nhập môn Shipper và tăng thưởng khi hoàn thành các mốc giao món Dì Út, đạt chuỗi sao và chở Ông Năm đi câu.",
       "Giao đơn Crab tốn Thể lực và làm bạn đói dần, kể cả đơn nhập môn. Khi mệt, bạn vẫn giao xong đơn đang chạy rồi ăn để nhận chuyến mới.",
       "Crab có lịch cước giờ cao điểm, mưa và ban đêm. App hiện bậc cước trong ngày, phí dịch vụ và báo cáo lãi từng ca để bạn xem lại hoặc lưu ảnh.",
