@@ -164,6 +164,44 @@ describe("Làm thêm ngoài phố", () => {
     }
   });
 
+  it("giữ ca trong lúc chốt thưởng và bỏ qua số ca đọc trước khi trả thưởng", async () => {
+    vi.useFakeTimers();
+    const area = POIS.find((poi) => poi.code === J.cleanup.areas[0])!;
+    const raw = Object.assign(new EventEmitter(), { data: { playerId: "p", pos: area.at, zoneId: area.zoneId } });
+    const socket = raw as unknown as Parameters<typeof registerJobHandlers>[0];
+    const states: JobStateEvent[] = [];
+    raw.on(RealtimeEvents.JOB_STATE, (state: JobStateEvent) => states.push(state));
+    const before = { shifts: 0, xu: 0, tickets: 0 };
+    const after = { shifts: 1, xu: J.cleanup.xu, tickets: J.ticketPerShift };
+    const staleRead = Promise.withResolvers<typeof before>();
+    const payout = Promise.withResolvers<Awaited<ReturnType<JobStore["pay"]>>>();
+    const today = vi.fn<JobStore["today"]>().mockResolvedValueOnce(before).mockReturnValueOnce(staleRead.promise);
+    const pay = vi.fn<JobStore["pay"]>().mockReturnValue(payout.promise);
+    const handlers = registerJobHandlers(socket, { store: { level: async () => J.cleanup.unlockLevel, today, pay }, fail: vi.fn() });
+    try {
+      raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: area.code });
+      await vi.advanceTimersByTimeAsync(0);
+      raw.emit(RealtimeEvents.JOB_INFO);
+      for (const point of states.at(-1)!.session!.points) {
+        raw.data.pos = point;
+        handlers.onMove();
+      }
+      raw.emit(RealtimeEvents.JOB_INFO);
+      raw.emit(RealtimeEvents.JOB_QUIT);
+      expect(states.at(-1)?.session).not.toBeNull();
+      expect(pay).toHaveBeenCalledTimes(1);
+      expect(today).toHaveBeenCalledTimes(2);
+      payout.resolve({ today: after, paid: after.xu, tickets: after.tickets, cleanStreetAdded: J.cleanStreet.pointsPerShift });
+      await vi.advanceTimersByTimeAsync(0);
+      staleRead.resolve(before);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(states.at(-1)).toMatchObject({ today: after, session: null, finished: { reason: "done" } });
+    } finally {
+      handlers.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it("Trả thưởng lại cùng mã: đọc kết quả đã ghi trước khi xét giới hạn ca và không cộng Phố Sạch lần nữa", async () => {
     const upsert = vi.fn();
     const findUnique = vi.fn().mockResolvedValue({

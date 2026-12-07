@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Việc làm thêm: bảng nhận ca chờ server xác nhận, HUD giữ hướng dẫn nhặt/giao suốt ca, Phụ quán báo khi bấm sai món và có icon món ăn mới.",
       "Lần đầu lấy xe ra, nhân vật chờ xe hiện đủ rồi mới lên xe thay vì ngồi lơ lửng.",
       "Mỗi app trong Điện thoại có giao diện riêng: màn chào, thanh tiêu đề theo màu app, Ví dạng thẻ ngân hàng, Nhà Vườn có ô tóm tắt.",
       "Nhân vật giữ đà khi nhảy lúc đang chạy và tiếp đất mượt hơn.",

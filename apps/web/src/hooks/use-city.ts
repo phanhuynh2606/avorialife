@@ -150,6 +150,7 @@ export function useCity(input: Input) {
   }, [clearSceneFadeTimers, resetCityView, serverInCityRef]);
 
   const leaveCity = useCallback(() => {
+    setJobState(null);
     realtimeRef.current?.leaveZone();
     setChatPending(false);
     backToFarm();
@@ -177,6 +178,7 @@ export function useCity(input: Input) {
 
   useEffect(() => {
     const celebrations: string[] = [];
+    let jobConnectionLost = false;
     const isSelf = (id: string, name?: string) => {
       const me = cb.current.profile;
       return (!!me?.id && id === me.id) || (name !== undefined && name === me?.username);
@@ -193,8 +195,9 @@ export function useCity(input: Input) {
       onJobState: (e) => {
         const lost = getJobState()?.session;
         setJobState(e);
-        if (lost && !e.session && !e.finished)
+        if (jobConnectionLost && lost && !e.session && !e.finished)
           cb.current.onToast(`Mất kết nối nên ca ${JOB_NAMES[lost.job]} đã dừng, nhận ca mới nhé`);
+        jobConnectionLost = false;
         if (e.finished) {
           const f = e.finished;
           if (f.reason === "done" && (f.xu > 0 || f.tickets > 0)) {
@@ -203,7 +206,7 @@ export function useCity(input: Input) {
               f.tickets > 0 ? `+${f.tickets} Phiếu` : "",
               f.cleanStreetAdded ? `+${f.cleanStreetAdded} Phố Sạch` : "",
             ].filter(Boolean);
-            cb.current.onToast(`✓ Xong ca ${JOB_NAMES[f.job]}: ${parts.join(" · ")}`);
+            cb.current.onToast(`Xong ca ${JOB_NAMES[f.job]}: ${parts.join(" · ")}`);
             cb.current.onJobFinished?.();
           } else {
             cb.current.onToast(
@@ -289,7 +292,10 @@ export function useCity(input: Input) {
       },
       // Đăng nhập ở máy khác: phiên này hết, về trang đăng nhập (tab khác cùng máy đã có use-single-tab chặn)
       onReplaced: () => leaveReplacedSession(),
-      onReconnecting: setCityReconnecting,
+      onReconnecting: (reconnecting) => {
+        if (reconnecting) jobConnectionLost = true;
+        setCityReconnecting(reconnecting);
+      },
       onError: (msg, fatal) => {
         clearSceneFadeTimers();
         setSceneFade(null);

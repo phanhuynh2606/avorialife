@@ -218,7 +218,9 @@ export function createRealtimeClient(
     },
     // Làm thêm: server tự tính nhặt/giao theo vị trí, trả job:state
     startJob: (job: JobStartIntent["job"], area?: string) => {
-      if (socket.connected) socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
+      if (!socket.connected) return false;
+      socket.emit(RealtimeEvents.JOB_START, area ? { job, area } : { job });
+      return true;
     },
     actJob: (ingredient: string) => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_ACT, { ingredient });

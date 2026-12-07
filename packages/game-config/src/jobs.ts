@@ -5,12 +5,12 @@ export const JOB_CODES = ["cleanup", "paper", "stall"] as const;
 export type JobCode = (typeof JOB_CODES)[number];
 
 export const STALL_INGREDIENTS = [
-  { code: "banh_mi", name: "Bánh mì", icon: "🥖" },
-  { code: "pate", name: "Pa-tê", icon: "🧈" },
-  { code: "bun", name: "Bún", icon: "🍜" },
-  { code: "cha", name: "Chả nướng", icon: "🍖" },
-  { code: "rau", name: "Rau thơm", icon: "🥬" },
-  { code: "nuoc_cham", name: "Nước chấm", icon: "🥣" },
+  { code: "banh_mi", name: "Bánh mì" },
+  { code: "pate", name: "Pa-tê" },
+  { code: "bun", name: "Bún" },
+  { code: "cha", name: "Chả nướng" },
+  { code: "rau", name: "Rau thơm" },
+  { code: "nuoc_cham", name: "Nước chấm" },
 ] as const;
 
 export type StallIngredientCode = (typeof STALL_INGREDIENTS)[number]["code"];
@@ -18,16 +18,15 @@ export type StallIngredientCode = (typeof STALL_INGREDIENTS)[number]["code"];
 export interface StallRecipeDef {
   readonly code: string;
   readonly name: string;
-  readonly icon: string;
   readonly steps: readonly StallIngredientCode[];
 }
 
 export const STALL_RECIPES: readonly StallRecipeDef[] = [
-  { code: "banh_mi_pate", name: "Bánh mì pa-tê", icon: "🥖", steps: ["banh_mi", "pate", "rau"] },
-  { code: "banh_mi_cha", name: "Bánh mì chả", icon: "🥪", steps: ["banh_mi", "pate", "cha", "rau"] },
-  { code: "bun_cha", name: "Bún chả", icon: "🍜", steps: ["bun", "cha", "rau", "nuoc_cham"] },
-  { code: "bun_tron", name: "Bún trộn", icon: "🥗", steps: ["bun", "rau", "nuoc_cham"] },
-  { code: "cha_cham", name: "Chả nướng chấm", icon: "🍢", steps: ["cha", "rau", "nuoc_cham"] },
+  { code: "banh_mi_pate", name: "Bánh mì pa-tê", steps: ["banh_mi", "pate", "rau"] },
+  { code: "banh_mi_cha", name: "Bánh mì chả", steps: ["banh_mi", "pate", "cha", "rau"] },
+  { code: "bun_cha", name: "Bún chả", steps: ["bun", "cha", "rau", "nuoc_cham"] },
+  { code: "bun_tron", name: "Bún trộn", steps: ["bun", "rau", "nuoc_cham"] },
+  { code: "cha_cham", name: "Chả nướng chấm", steps: ["cha", "rau", "nuoc_cham"] },
 ] as const;
 
 const FIRST_JOB_LEVEL = 3;
