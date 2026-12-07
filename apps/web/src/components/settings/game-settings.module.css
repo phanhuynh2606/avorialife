@@ -144,6 +144,9 @@
     align-items: stretch;
     gap: 8px;
   }
+  .info {
+    flex-basis: auto;
+  }
   .ctl {
     justify-content: flex-start;
   }
