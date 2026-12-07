@@ -205,6 +205,7 @@ it("dùng lại lượt đã thu phí kể cả khi lượt cũ đã đóng; req
   });
   expect(failed).toMatchObject({
     phase: FAILED,
+    result: "theory_critical",
     retryAt: new Date(now + 60_000).toISOString(),
   });
   expect(await service.start("player", "A1", "same")).toMatchObject({

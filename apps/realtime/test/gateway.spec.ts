@@ -28,10 +28,13 @@ import {
   JOBS_CONFIG,
   zoneAt,
   GUILD_BADGE,
+  DRIVING_GROUND,
+  LICENSE_CENTER_POI,
 } from "@avoria/game-config";
 import { createMemoryChatRateLimiter } from "../src/chat-rate-limiter";
 import type { ChatModerationState, ChatStore } from "../src/chat-store";
 import { createRealtimeServer, presenceKey } from "../src/server";
+import type { ShipperRuntime } from "../src/shipper/runtime";
 
 const SECRET = "test-secret";
 // Redis/Postgres giả bằng Map: chỉ cần kiểm có/không khóa và giá trị cuối, TTL/transaction do hạ tầng thật lo
@@ -174,6 +177,59 @@ const move = (s: Socket, x: number, y: number, riding?: boolean, vehicleYaw?: nu
   });
 
 describe("Zone Gateway (task 21)", () => {
+  it("vào bãi thi A1 ngay sau khi đổi xe đang ngồi sang Xe cub cổ", async () => {
+    const playerId = "exam-switch";
+    const { at, zoneId } = LICENSE_CENTER_POI;
+    saved.set(playerId, { ...at, zoneId });
+    const examServer = http.createServer();
+    let vehicle = "car";
+    const entry = vi.fn(async () => ({
+      attemptId: "exam",
+      spawn: DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses.A1.checkpoints[0]!,
+      yaw: 0,
+    }));
+    const rt = createRealtimeServer(examServer, {
+      jwtSecret: SECRET,
+      origins: ["*"],
+      presence,
+      checkpoints,
+      chat: fakeChat,
+      rateLimiter: createMemoryChatRateLimiter(),
+      vehicles: {
+        load: async () => ({ kind: vehicle, fuelM: 100 }),
+        burn: async () => undefined,
+      },
+      shipper: {
+        license: { entry },
+        tick: async () => 500,
+      } as unknown as ShipperRuntime,
+    });
+    await new Promise<void>((resolve) => examServer.listen(0, resolve));
+    const socket = connect(
+      `http://localhost:${(examServer.address() as AddressInfo).port}`,
+      { auth: { token: token(playerId) }, transports: ["websocket"], forceNew: true },
+    );
+    try {
+      const { self } = await join(socket);
+      move(socket, self.x, self.y, true, 0);
+      await vi.waitFor(() =>
+        expect(JSON.parse(store.get(presenceKey(playerId))!).vehicle).toBe("car"),
+      );
+      vehicle = "motorbike";
+      await rt.reloadVehicle(playerId);
+      const result = Promise.race([
+        once<ZoneSnapshotEvent>(socket, RealtimeEvents.ZONE_SNAPSHOT),
+        once(socket, RealtimeEvents.COMMAND_ERROR),
+      ]);
+      socket.emit(RealtimeEvents.INTERIOR_ENTER, { code: DRIVING_GROUND.code });
+      expect(await result).toMatchObject({ self: { riding: true } });
+      expect(entry).toHaveBeenCalledWith(playerId, "motorbike", expect.anything());
+    } finally {
+      socket.disconnect();
+      examServer.close();
+    }
+  });
+
   it("chỉ chấp nhận đích vượt rào do bản đồ tính, sau khi đủ thời gian di chuyển", async () => {
     const from = { x: 144.7449187626522, y: 433.8359330389096 };
     const forward = { x: 0.2927819967656114, y: 0.9561792208419619 };

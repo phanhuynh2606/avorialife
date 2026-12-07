@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DRIVING_THEORY_RESULT } from "@avoria/contracts";
 import { DEFAULT_GAMEPLAY_CONFIG } from "@avoria/game-config";
 import {
   drivingExamStart,
@@ -16,10 +17,18 @@ const questions = [
 
 describe("sát hạch bằng lái", () => {
   it("đạt điểm sàn nhưng sai câu điểm liệt vẫn trượt", () => {
-    expect(gradeDrivingTheory(questions, [1, 1, 2, 0, 1], 4)).toBe(false);
-    expect(gradeDrivingTheory(questions, [0, 0, 2, 0, 1], 4)).toBe(true);
-    expect(gradeDrivingTheory(questions, [0, 0, 1, 0, 1], 4)).toBe(false);
-    expect(gradeDrivingTheory(questions, [0, 1, 2, 0], 4)).toBe(false);
+    expect(gradeDrivingTheory(questions, [1, 1, 2, 0, 1], 4)).toBe(
+      DRIVING_THEORY_RESULT.CRITICAL,
+    );
+    expect(gradeDrivingTheory(questions, [0, 0, 2, 0, 1], 4)).toBe(
+      DRIVING_THEORY_RESULT.PASSED,
+    );
+    expect(gradeDrivingTheory(questions, [0, 0, 1, 0, 1], 4)).toBe(
+      DRIVING_THEORY_RESULT.SCORE,
+    );
+    expect(gradeDrivingTheory(questions, [0, 1, 2, 0], 4)).toBe(
+      DRIVING_THEORY_RESULT.SCORE,
+    );
   });
 
   it("chặn thi lại trước hạn, khi đã có bằng hoặc khi có lượt đang thi", () => {
@@ -53,6 +62,12 @@ describe("sát hạch bằng lái", () => {
   const start = sample(200, 0, 0);
   const turn = sample(700, 8, 0);
   const finish = sample(1200, 8, 8);
+
+  it("chấm tiếp từ cọc xuất phát đã xác nhận khi mẫu đầu nằm trên đoạn kế tiếp", () => {
+    expect(
+      gradeDrivingPractice([sample(300, 3, 0), turn, finish], exam, 1200),
+    ).toMatchObject({ result: "passed", next: 3 });
+  });
 
   it.each(Object.entries(DEFAULT_GAMEPLAY_CONFIG.shipper.drivingExam.courses))(
     "chấm đậu sa hình %s theo tọa độ bãi",

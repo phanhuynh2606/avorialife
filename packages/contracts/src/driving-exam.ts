@@ -43,6 +43,12 @@ export const DRIVING_EXAM_PHASE = {
   PASSED: "PASSED",
 } as const;
 
+export const DRIVING_THEORY_RESULT = {
+  PASSED: "passed",
+  SCORE: "theory",
+  CRITICAL: "theory_critical",
+} as const;
+
 const point = z.object({ x: z.number(), y: z.number() });
 export const DrivingExamViewSchema = z.object({
   id: z.string().uuid(),

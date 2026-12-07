@@ -11,7 +11,7 @@ import { createLicenseRuntime } from "../src/shipper/license-runtime";
 
 afterEach(() => vi.useRealTimers());
 
-it("ghi đường thi dù không có đơn và bắt việc rời vạch giữa hai mẫu", async () => {
+it("bắt việc rời vạch trước mẫu thi đầu tiên dù không có đơn Shipper", async () => {
   const start = 10_000;
   vi.useFakeTimers().setSystemTime(start);
   const { shipper, vehicles } = DEFAULT_GAMEPLAY_CONFIG;
@@ -57,7 +57,6 @@ it("ghi đường thi dù không có đơn và bắt việc rời vạch giữa 
   });
   await runtime.sample(() => ({ ...driver(), attemptId: "other" }), vehicles);
   expect(samples).toHaveLength(0);
-  await runtime.sample(driver, vehicles);
   runtime.moved(
     "player",
     { ...driver(), x: first.x + 4, at: start + 250 },
@@ -65,6 +64,7 @@ it("ghi đường thi dù không có đơn và bắt việc rời vạch giữa 
   );
   vi.setSystemTime(start + sampleMs);
   await runtime.sample(driver, vehicles);
+  expect(samples[0]?.trail).toHaveLength(1);
   expect(
     gradeDrivingPractice(
       samples,

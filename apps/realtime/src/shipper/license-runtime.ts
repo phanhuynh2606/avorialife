@@ -24,28 +24,27 @@ export type ExamDriver = Omit<ShipperPathSample, "at"> & {
   vehicle: string | null;
   attemptId: string;
 };
+type Motion = ShipperPathSample & { vehicle: string | null };
 interface Track {
   id: string;
-  license: string;
-  trail: DrivingTracePoint[];
-  overflow: boolean;
+  trail: Motion[];
+  discardedAt?: number;
 }
 
 export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
-  let active = new Map<string, Track>();
-  let fleet: Record<string, VehicleDef> = {};
+  const active = new Map<string, Track>();
   const point = (
-    sample: ShipperPathSample,
-    vehicle: string | null,
+    { at, x, y, cityVisit, vehicle }: Motion,
     license: string,
+    fleet: Record<string, VehicleDef>,
   ): DrivingTracePoint => {
     const expected =
       license === DRIVING_LICENSE.A1 ? SHIPPER_CLASS.MOTO : SHIPPER_CLASS.CAR;
     return {
-      at: sample.at,
-      x: sample.x,
-      y: sample.y,
-      cityVisit: sample.cityVisit,
+      at,
+      x,
+      y,
+      cityVisit,
       correctVehicle:
         !!vehicle &&
         Object.hasOwn(fleet, vehicle) &&
@@ -86,10 +85,18 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
       sample: ShipperPathSample & { attemptId: string },
       vehicle: string | null,
     ) {
-      const track = active.get(playerId);
-      if (track?.id !== sample.attemptId) return;
-      if (track.trail.length >= MAX_TRAIL_POINTS) track.overflow = true;
-      else track.trail.push(point(sample, vehicle, track.license));
+      let track = active.get(playerId);
+      if (track?.id !== sample.attemptId) {
+        track = { id: sample.attemptId, trail: [] };
+        active.set(playerId, track);
+      }
+      // Lưu cả chuyển động trước nhịp đầu tiên thấy PRACTICE trong DB.
+      if (track.trail.length >= MAX_TRAIL_POINTS)
+        track.discardedAt = Math.max(
+          track.discardedAt ?? -Infinity,
+          track.trail.shift()!.at,
+        );
+      track.trail.push({ ...sample, vehicle });
     },
     async sample(
       driver: (playerId: string) => ExamDriver | null,
@@ -109,9 +116,11 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
         },
       });
       const now = Date.now();
-      const nextActive = new Map<string, Track>();
       const pipe = redis.multi();
-      fleet = vehicles;
+      const flushed: Track[] = [];
+      for (const [playerId, track] of active) {
+        if (driver(playerId)?.attemptId !== track.id) active.delete(playerId);
+      }
       for (const attempt of rows) {
         const current = driver(attempt.playerId);
         if (
@@ -120,16 +129,17 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           !attempt.startedAt
         )
           continue;
-        const prior = active.get(attempt.playerId);
-        const trace = prior?.id === attempt.id ? prior : undefined;
+        const track = active.get(attempt.playerId);
+        const startedAt = attempt.startedAt.getTime();
         const sample: DrivingTraceSample = {
-          ...point({ ...current, at: now }, current.vehicle, attempt.license),
-          trail: trace?.trail ?? [],
-          overflow: trace?.overflow ?? false,
+          ...point({ ...current, at: now }, attempt.license, vehicles),
+          trail: (track?.trail ?? [])
+            .filter((motion) => motion.at >= startedAt)
+            .map((motion) => point(motion, attempt.license, vehicles)),
+          overflow: (track?.discardedAt ?? -Infinity) >= startedAt,
         };
         const key = drivingPathKey(attempt.id);
-        const duration =
-          attempt.deadlineAt.getTime() - attempt.startedAt.getTime();
+        const duration = attempt.deadlineAt.getTime() - startedAt;
         const capacity =
           Math.ceil(
             (duration + DRIVING_PATH_GRACE_MS) / SHIPPER_ARRIVAL_SAMPLING.minMs,
@@ -138,14 +148,10 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           .lpush(key, JSON.stringify(sample))
           .ltrim(key, 0, capacity - 1)
           .pexpire(key, duration + BUFFER_RECOVERY_MS);
-        nextActive.set(attempt.playerId, {
-          id: attempt.id,
-          license: attempt.license,
-          trail: [],
-          overflow: false,
-        });
+        const nextTrack: Track = { id: attempt.id, trail: [] };
+        active.set(attempt.playerId, nextTrack);
+        flushed.push(nextTrack);
       }
-      active = nextActive;
       if (pipe.length) {
         try {
           const results = await pipe.exec();
@@ -153,7 +159,7 @@ export function createLicenseRuntime(db: PrismaClient, redis: Redis) {
           if (error) throw error;
           if (!results) throw new Error("Redis không xác nhận ghi đường thi");
         } catch (error) {
-          for (const track of active.values()) track.overflow = true;
+          for (const track of flushed) track.discardedAt = Date.now();
           throw error;
         }
       }

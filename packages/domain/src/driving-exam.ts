@@ -1,3 +1,4 @@
+import { DRIVING_THEORY_RESULT } from "@avoria/contracts";
 import {
   SHIPPER_ARRIVAL_SAMPLING,
   type DrivingCourse,
@@ -9,11 +10,13 @@ export function gradeDrivingTheory(
   answers: readonly number[],
   passScore: number,
 ) {
-  return (
-    answers.length === questions.length &&
-    questions.filter((q, i) => q.correct === answers[i]).length >= passScore &&
-    questions.every((q, i) => !q.critical || q.correct === answers[i])
-  );
+  if (answers.length !== questions.length) return DRIVING_THEORY_RESULT.SCORE;
+  if (questions.some((q, i) => q.critical && q.correct !== answers[i]))
+    return DRIVING_THEORY_RESULT.CRITICAL;
+  return questions.filter((q, i) => q.correct === answers[i]).length >=
+    passScore
+    ? DRIVING_THEORY_RESULT.PASSED
+    : DRIVING_THEORY_RESULT.SCORE;
 }
 
 export function drivingExamStart(
@@ -61,7 +64,8 @@ export function gradeDrivingPractice(
   now: number,
 ) {
   const { checkpoints, checkpointRadiusM, laneRadiusM } = exam.course;
-  let next = 0;
+  // API xác nhận xe đã ở trong vòng cọc đầu trước khi mở đồng hồ thi.
+  let next = 1;
   let lastAt = exam.start;
   for (const sample of samples) {
     if (sample.at > now) break;
@@ -80,11 +84,9 @@ export function gradeDrivingPractice(
       if (point.cityVisit !== exam.cityVisit || !point.correctVehicle)
         return { result: "interrupted", next } as const;
       const target = checkpoints[next]!;
-      const from = checkpoints[next - 1];
-      const inside = from
-        ? segmentDistance(point, from, target) <= laneRadiusM
-        : distance(point, target) <= checkpointRadiusM;
-      if (!inside) return { result: "off_course", next } as const;
+      const from = checkpoints[next - 1]!;
+      if (segmentDistance(point, from, target) > laneRadiusM)
+        return { result: "off_course", next } as const;
       if (
         distance(point, target) <= checkpointRadiusM &&
         ++next === checkpoints.length

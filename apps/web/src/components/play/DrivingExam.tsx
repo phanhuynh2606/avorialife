@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   DRIVING_EXAM_ACTION,
   DRIVING_EXAM_PHASE,
+  DRIVING_THEORY_RESULT,
   type DrivingExamView,
 } from "@avoria/contracts";
 import {
@@ -20,8 +21,10 @@ const { THEORY, SAFETY, PRACTICE, PASSED, FAILED } = DRIVING_EXAM_PHASE;
 const { START, THEORY: SUBMIT, SAFETY: CHECK, ABANDON } = DRIVING_EXAM_ACTION;
 const COURSE_NAMES = { A1: "Vòng số 8", B: "Đường chữ S" };
 const FAILURE_TEXT: Record<string, string> = {
-  theory:
+  [DRIVING_THEORY_RESULT.SCORE]:
     "Chưa đạt lý thuyết. Bạn cần đủ điểm sàn và trả lời đúng câu điểm liệt.",
+  [DRIVING_THEORY_RESULT.CRITICAL]:
+    "Trượt lý thuyết vì trả lời sai câu điểm liệt.",
   off_course: "Xe ra ngoài vạch hoặc bỏ qua cọc theo thứ tự.",
   timeout: "Hết giờ thực hành.",
   interrupted: "Mất dấu xe, đổi phiên phố hoặc rời xe trong khi thi.",
@@ -184,7 +187,7 @@ export function DrivingExamPanel({ exam, onClose }: DrivingExamPanelProps) {
                         onClick={() => setConfirm(license)}
                       >
                         {wait > 0
-                          ? `Thi lại sau ${Math.max(1, Math.floor(wait / 1000))} giây`
+                          ? `Thi lại sau ${Math.ceil(wait / 1000)} giây`
                           : `Đăng ký thi · ${board.offer.feeXu[license]} Xu`}
                       </button>
                       {vehicleReason && vehicleShop && (
@@ -297,7 +300,7 @@ export function DrivingExamHud({
             ? "Đang chấm kết quả…"
             : attempt.next === 0
               ? `Xuất phát trong vòng vàng · ${seconds} giây`
-              : `Lái theo vạch tới cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
+              : `Lái chậm theo vạch tới cọc ${attempt.next + 1}/${attempt.course.checkpoints.length} · ${seconds} giây`}
         </p>
       )}
       {exam.error && (

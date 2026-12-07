@@ -32,6 +32,7 @@ import {
 } from "@avoria/game-config";
 import {
   DRIVING_EXAM_ACTION,
+  DRIVING_THEORY_RESULT,
   type DrivingExamBoard,
   type DrivingExamCommand,
   type DrivingExamView,
@@ -79,7 +80,10 @@ const examPresence = z.object({
   }),
 });
 
-function view(attempt: DrivingExamAttempt, next = 0): DrivingExamView {
+function view(
+  attempt: DrivingExamAttempt,
+  next = attempt.phase === PRACTICE ? 1 : 0,
+): DrivingExamView {
   const snapshot = DrivingExamSnapshotSchema.parse(attempt.snapshot);
   return {
     id: attempt.id,
@@ -305,13 +309,14 @@ export class LicenseService {
           throw new BadRequestException(
             "Hãy chọn một đáp án hợp lệ cho mỗi câu hỏi",
           );
-        return gradeDrivingTheory(
+        const result = gradeDrivingTheory(
           snapshot.questions,
           command.answers,
           snapshot.passScore,
-        )
+        );
+        return result === DRIVING_THEORY_RESULT.PASSED
           ? save({ phase: SAFETY })
-          : fail("theory");
+          : fail(result);
       }
       if (
         command.action === DRIVING_EXAM_ACTION.SAFETY &&

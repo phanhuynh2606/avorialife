@@ -431,7 +431,13 @@ export function createRealtimeServer(
       if (d.vehicleLoadVersion !== version || !socket.connected) return;
       const chargeUntil = v?.chargeUntil?.getTime() ?? 0;
       const changed = d.vehicle !== v?.kind;
-      const dismounted = d.riding && (changed || chargeUntil > Date.now());
+      const pose = d.pos && { ...d.pos, yaw: d.vehicleYaw ?? 0 };
+      // Đổi xe khi ngồi yên không nhất thiết tạo gói di chuyển mới từ client.
+      const canKeepRiding =
+        d.riding && changed && v && pose && !d.interior &&
+        !sweepHanoiVehicle(pose, pose, v.kind).hit;
+      const dismounted =
+        d.riding && (chargeUntil > Date.now() || (changed && !canKeepRiding));
       if (changed) void flushFuel(socket);
       if (dismounted) {
         d.riding = false;
@@ -443,7 +449,7 @@ export function createRealtimeServer(
       socket.emit(RealtimeEvents.VEHICLE_FUEL, fuelEvent(d));
       if (!d.zoneId || !d.pos) return;
       writePresence(d);
-      if (dismounted) {
+      if (dismounted || (changed && d.riding)) {
         socket.to(nearbyRooms(d.zoneId, d.pos)).emit(RealtimeEvents.PLAYER_MOVED, {
           ...stateOf(d, false),
           timestamp: Date.now(),
