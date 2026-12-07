@@ -20,6 +20,8 @@ import {
 } from "react";
 import { api } from "../lib/api";
 
+const INCIDENT_REFRESH_MS = 4_000;
+
 export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffset: number) {
   const [expired, setExpired] = useState<ShipperOfferEvent | null>(null);
   const expiresAt = offer ? Date.parse(offer.expiresAt) - clockOffset : 0;
@@ -106,6 +108,16 @@ export function useShipper({
   }, [board, clockOffset, enabled, open, inCity, refresh]);
 
   const order = board?.active;
+  const activeId = order?.id;
+  useEffect(() => {
+    if (!enabled || !inCity || !activeId) return;
+    const timer = setInterval(() => void refresh().catch(() => undefined), INCIDENT_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [activeId, enabled, inCity, refresh]);
+  const speedLimit = inCity && order?.pickedUp ? order.incident?.speedMps ?? null : null;
+  useEffect(() => {
+    bridge.send({ type: "shipperSpeed", limit: speedLimit });
+  }, [bridge, speedLimit]);
   const carryingPassenger = enabled && inCity &&
     order?.kind === SHIPPER_KIND.PASSENGER && order.pickedUp &&
     order.status !== SHIPPER_STATUS.RETURNING && !(order.status === SHIPPER_STATUS.AT_DROPOFF && order.handoff);
@@ -123,7 +135,7 @@ export function useShipper({
         ? `${handoff.callback ? "Tôi gọi lại nhé. " : ""}Mã nhận hàng là ${handoff.pin}.`
         : passenger ? "Cảm ơn, tôi tới nơi rồi!" : "Tôi ra nhận hàng đây!",
     } : undefined;
-    bridge.send({ type: "shipperHandoff", active: !!handoff, host });
+    bridge.send({ type: "shipperHandoff", active: !!handoff || !!(inCity && order?.incident?.actions.length), host });
     if (order && handoff?.callback && lastCallback.current !== order.id) {
       lastCallback.current = order.id;
       playSfx("bell");
@@ -143,7 +155,7 @@ export function useShipper({
 
   const target = order
     ? order.pickedUp && order.status !== SHIPPER_STATUS.RETURNING
-      ? order.dropoffPoi
+      ? order.incident?.waypoint ?? order.dropoffPoi
       : order.pickupPoi
     : null;
   useEffect(() => {
@@ -153,7 +165,7 @@ export function useShipper({
     else if (old) setNavTarget((current) => (current === old ? null : current));
   }, [inCity, setNavTarget, target]);
 
-  const doorDropoff = !!order?.handoffEnabled && order.pickedUp &&
+  const doorDropoff = !!order?.handoffEnabled && order.pickedUp && !order.incident?.waypoint &&
     order.kind !== SHIPPER_KIND.PASSENGER && order.status !== SHIPPER_STATUS.RETURNING;
   return { board, clockOffset, error, refresh, target, doorDropoff };
 }

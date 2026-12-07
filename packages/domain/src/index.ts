@@ -9,6 +9,7 @@ export * from "./pets";
 export * from "./minigame";
 export * from "./shipper";
 export * from "./shipper-handoff";
+export * from "./shipper-incident";
 export * from "./driving-exam";
 export * from "./shipper-rating";
 

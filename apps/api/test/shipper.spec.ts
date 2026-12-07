@@ -1,12 +1,13 @@
 import { BadRequestException } from "@nestjs/common";
-import { SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF } from "@avoria/contracts";
+import { SHIPPER_GOODS_SOURCE, SHIPPER_HANDOFF, SHIPPER_INCIDENT_ACTION as IA, ShipperOfferSchema } from "@avoria/contracts";
 import type { PrismaClient } from "@avoria/database";
-import { createShipperHandoff, shipperMotionKey, shipperPathKey } from "@avoria/domain";
-import { DEFAULT_GAMEPLAY_CONFIG, POIS, SHIPPER_APPRENTICE_TITLE, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, TEA_SHOP_POI } from "@avoria/game-config";
+import { createShipperHandoff, shipperMotionKey, shipperPathKey, ShipperIncidentStateSchema, SHIPPER_INCIDENT_PHASE as IP } from "@avoria/domain";
+import { DEFAULT_GAMEPLAY_CONFIG, findCityRoute, POIS, routeLength, SHIPPER_APPRENTICE_TITLE, SHIPPER_CLASS, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, TEA_SHOP_POI, VEHICLES } from "@avoria/game-config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import type { GameConfigService } from "../src/modules/game-config/game-config.service";
 import { ShipperService } from "../src/modules/shipper/shipper.service";
+import { syncShipperIncident } from "../src/modules/shipper/shipper-incident";
 
 const {
   applyLedger,
@@ -118,7 +119,7 @@ const prisma = {
 const config = {
   get: async (domain: keyof typeof DEFAULT_GAMEPLAY_CONFIG) => ({
     version: 1,
-    data: DEFAULT_GAMEPLAY_CONFIG[domain],
+    data: domain === "shipper" ? { ...DEFAULT_GAMEPLAY_CONFIG.shipper, incidentChance: 0 } : DEFAULT_GAMEPLAY_CONFIG[domain],
   }),
 };
 const service = new ShipperService(
@@ -167,6 +168,143 @@ beforeEach(() => {
 });
 
 describe("ShipperService", () => {
+  const makeIncident = (input: Record<string, unknown>) => ShipperIncidentStateSchema.parse({
+    lineIndex: 0, compensationPct: 0.5, noShowWaitSeconds: 20, ...input,
+  });
+
+  it("chỉ hiện phủ bạt trong cửa sổ mưa do hệ thống thời tiết quyết định", async () => {
+    const incident = makeIncident({ code: I.RAIN_COVER, phase: IP.ARMED });
+    const order = { ...active, status: "CARRYING" as const, pickedUpAt: acceptedAt, incident, handoff: null };
+    const weatherConfig = (rain: boolean) => ({
+      get: async () => ({ data: { ...DEFAULT_GAMEPLAY_CONFIG.weather, weights: { SUNNY: rain ? 0 : 100, CLOUDY: 0, RAINY: rain ? 100 : 0, HEATWAVE: 0 } } }),
+    }) as unknown as GameConfigService;
+    const run = (rain: boolean) => syncShipperIncident(
+      tx as unknown as Parameters<typeof syncShipperIncident>[0], weatherConfig(rain), order, ShipperOfferSchema.parse(offer),
+      stoppedAt, DEFAULT_GAMEPLAY_CONFIG.shipper, 18, SHIPPER_CLASS.BIKE, VEHICLES.bicycle,
+    );
+    await expect(run(false)).resolves.toMatchObject({ phase: IP.ARMED });
+    expect(tx.shipperOrder.update).not.toHaveBeenCalled();
+    await expect(run(true)).resolves.toMatchObject({ phase: IP.PROMPT });
+  });
+
+  it("đổi điểm giao tính lại chiều dài tuyến đường và cước theo hạng xe", async () => {
+    const incident = makeIncident({ code: I.CHANGE_DROPOFF, phase: IP.ARMED, refuseStars: 1 });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "CARRYING", pickedUpAt: acceptedAt, incident });
+    await service.command("p1", "incident", orderId, "accept-change", stoppedAt, undefined, IA.ACCEPT);
+    const edited = tx.shipperOrder.update.mock.lastCall?.[0].data.offer;
+    expect(edited.dropoffPoi).not.toBe(offer.dropoffPoi);
+    const from = POIS.find(({ code }) => code === offer.pickupPoi)!;
+    const to = POIS.find(({ code }) => code === edited.dropoffPoi)!;
+    expect(edited.distanceM).toBe(routeLength(findCityRoute(from.at, to.at, true)));
+    expect(edited.rewardXu).toBeLessThanOrEqual(DEFAULT_GAMEPLAY_CONFIG.shipper.bikeOrders.maxFeeXu);
+  });
+
+  it("đồ ăn bị bom trả đúng nửa cước và chuyển suất quán thành đồ ăn dùng được một lần", async () => {
+    const meal = { ...offer, kind: "FOOD", goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT, item: { code: "dish_banh_mi_nuong", name: "Bánh mì", quantity: 1 } };
+    const incident = makeIncident({ code: I.NO_SHOW, phase: IP.WAIT, calls: 1, readyAt: +stoppedAt });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, offer: meal, status: "AT_DROPOFF", pickedUpAt: acceptedAt, incident });
+    standAt(meal.dropoffPoi);
+    const result = await service.command("p1", "incident", orderId, "meal-last-call", stoppedAt, undefined, IA.CONTINUE);
+    expect(result).toEqual({ orderId, compensationXu: 73, retainedMeal: "Bánh mì" });
+    expect(addInventoryItem).toHaveBeenCalledExactlyOnceWith(tx, "p1",
+      { code: meal.item.code, name: meal.item.name, type: "FOOD" }, 1, DEFAULT_GAMEPLAY_CONFIG.inventory);
+    expect(applyLedger).toHaveBeenCalledExactlyOnceWith(tx, "p1", [{ currency: "GOLD", delta: 73n }],
+      "SHIPPER_REWARD", { type: "shipper", id: orderId }, `shipper:no-show:${orderId}`);
+    cache.clear();
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "FAILED", endReason: "CUSTOMER_NO_SHOW",
+      deliveryKey: "meal-last-call", deliveryReceipt: result });
+    await expect(service.command("p1", "incident", orderId, "meal-last-call", stoppedAt, undefined, IA.CONTINUE)).resolves.toEqual(result);
+    expect(applyLedger).toHaveBeenCalledTimes(1);
+    expect(addInventoryItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("từ chối kiện cồng kềnh hủy đơn mà không đặt giờ chờ", async () => {
+    const incident = makeIncident({ code: I.BULKY, phase: IP.PROMPT });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "AT_PICKUP", incident });
+    await service.command("p1", "incident", orderId, "no-bulky", stoppedAt, undefined, IA.REFUSE);
+    expect(tx.shipperOrder.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "CANCELLED", endReason: "MERCHANT_CANCELLED" }),
+    }));
+    expect(tx.shipperProfile.update).toHaveBeenCalledExactlyOnceWith({ where: { playerId: "p1" }, data: { boardExpiresAt: null } });
+  });
+
+  it("đồng ý chờ quán làm món kéo dài thời gian chuẩn bị lẫn hạn giao", async () => {
+    const incident = makeIncident({ code: I.SLOW_KITCHEN, phase: IP.PROMPT, waitSeconds: 15, extraSeconds: 30, acceptXu: 8 });
+    const handoff = createShipperHandoff(DEFAULT_GAMEPLAY_CONFIG.shipper,
+      { defect: 0, bags: ["AB12", "CD34", "EF56"], ticket: "CD34", pin: "0123" });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, offer: { ...offer, kind: "FOOD" },
+      status: "AT_PICKUP", incident, handoff: { ...handoff, readyAt: +stoppedAt + 10_000 } });
+    await service.command("p1", "incident", orderId, "wait-kitchen", stoppedAt, undefined, IA.ACCEPT);
+    expect(tx.shipperOrder.update).toHaveBeenCalledWith({
+      where: { id: orderId }, data: expect.objectContaining({
+        incident: expect.objectContaining({ phase: IP.DONE, bonusXu: 8 }),
+        handoff: expect.objectContaining({ readyAt: +stoppedAt + 25_000 }),
+        deadlineAt: new Date(+active.deadlineAt + 30_000),
+      }),
+    });
+  });
+
+  it("sau lần gọi thứ hai, đơn nông sản phải hoàn tại điểm lấy mới được bồi hoàn", async () => {
+    const incident = makeIncident({ code: I.NO_SHOW, phase: IP.WAIT, calls: 1, readyAt: +stoppedAt });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "AT_DROPOFF", pickedUpAt: acceptedAt, incident });
+    standAt(offer.dropoffPoi);
+    await service.command("p1", "incident", orderId, "call-to-return", stoppedAt, undefined, IA.CONTINUE);
+    expect(applyLedger).not.toHaveBeenCalled();
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({ status: "RETURNING" });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "RETURNING", pickedUpAt: acceptedAt,
+      endReason: "CUSTOMER_NO_SHOW", incident: { ...incident, phase: IP.RETURN } });
+    standAt(offer.pickupPoi);
+    await expect(service.command("p1", "arrive", orderId, "return-agri", stoppedAt))
+      .resolves.toEqual({ orderId, compensationXu: 73, retainedMeal: null });
+  });
+
+  it("khách ra trễ quá giới hạn chuyển sang quy trình gọi khách vắng", async () => {
+    const incident = makeIncident({ code: I.LATE_CUSTOMER, phase: IP.WAIT, absent: true,
+      readyAt: +stoppedAt + 500, waitSeconds: 180, bonusXu: 16 });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "AT_DROPOFF", pickedUpAt: acceptedAt, incident });
+    standAt(offer.dropoffPoi, stoppedAt);
+    await expect(service.command("p1", "incident", orderId, "late-before-time", stoppedAt, undefined, IA.CONTINUE)).rejects.toThrow(/chờ đủ/);
+    const end = new Date(+stoppedAt + 500);
+    standAt(offer.dropoffPoi, end);
+    await service.command("p1", "incident", orderId, "late-elapsed", end, undefined, IA.CONTINUE);
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({
+      incident: { code: I.NO_SHOW, phase: IP.PROMPT, calls: 0, bonusXu: 16 },
+    });
+    expect(applyLedger).not.toHaveBeenCalled();
+  });
+
+  it("đơn ghé thêm yêu cầu xác nhận ở điểm mới trước khi giao", async () => {
+    const route = { poi: TEA_SHOP_POI, distanceM: 150, rewardXu: 55, durationSeconds: 95 };
+    const incident = makeIncident({ code: I.EXTRA_STOP, phase: IP.PROMPT, route, acceptXu: 15 });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "CARRYING", pickedUpAt: acceptedAt, incident });
+    await service.command("p1", "incident", orderId, "detour", stoppedAt, undefined, IA.ACCEPT);
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({
+      incident: { phase: IP.DETOUR, bonusXu: 15 }, offer: { distanceM: 150 },
+    });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "CARRYING", pickedUpAt: acceptedAt, incident: { ...incident, phase: IP.DETOUR } });
+    standAt(offer.dropoffPoi);
+    await expect(service.command("p1", "arrive", orderId, "wrong-detour", stoppedAt)).rejects.toThrow(/dừng xe/);
+    standAt(route.poi);
+    await expect(service.command("p1", "arrive", orderId, "arrived-detour", stoppedAt)).resolves.toEqual({ orderId });
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({ incident: { phase: IP.DONE } });
+  });
+
+  it("nghỉ cho khách say xe được kiểm bằng mẫu dừng đủ thời gian", async () => {
+    lockPlayer.mockResolvedValue({ id: "p1", level: 18, activeVehicle: "motorbike", drivingLicenses: ["A1"] });
+    tx.playerVehicle.findMany.mockResolvedValue([{ kind: "motorbike" }]);
+    tx.shipperProfile.findUnique.mockResolvedValue({ ...profile, vehicleClass: "MOTO" });
+    const end = new Date(+acceptedAt + 15_000);
+    const incident = makeIncident({ code: I.CARSICK, phase: IP.WAIT, waitSeconds: 15, readyAt: +end, accepted: true });
+    tx.shipperOrder.findFirst.mockResolvedValue({ ...active, status: "CARRYING", pickedUpAt: acceptedAt, incident,
+      offer: { ...offer, kind: "PASSENGER", minVehicleTier: "motorbike", item: null } });
+    standAt(offer.pickupPoi, end);
+    cache.set("presence:p1", JSON.stringify({ ...JSON.parse(cache.get("presence:p1")!), vehicle: "motorbike" }));
+    await expect(service.command("p1", "incident", orderId, "short-rest", end, undefined, IA.CONTINUE)).rejects.toThrow(/dừng xe đủ lâu/);
+    const sample = JSON.parse(paths.get(shipperPathKey(orderId))![0]!);
+    paths.set(shipperPathKey(orderId), Array.from({ length: 31 }, (_, i) => JSON.stringify({ ...sample, at: +end - 500 * i })));
+    await expect(service.command("p1", "incident", orderId, "enough-rest", end, undefined, IA.CONTINUE)).resolves.toEqual({ orderId });
+    expect(tx.shipperOrder.update.mock.lastCall?.[0].data).toMatchObject({ incident: { phase: IP.DONE } });
+  });
   const H = SHIPPER_HANDOFF;
   const createHandoff = () => createShipperHandoff(DEFAULT_GAMEPLAY_CONFIG.shipper, {
     defect: 0, bags: ["AB12", "CD34", "EF56"], ticket: "CD34", pin: "0123",

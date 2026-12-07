@@ -30,6 +30,7 @@ import { EVENT_DEFINITIONS, OPENING_TITLE } from "./events";
 
 export * from "./events";
 export * from "./shipper";
+export * from "./shipper-incidents";
 export * from "./driving-exam";
 export * from "./shipper-content";
 export * from "./crops";

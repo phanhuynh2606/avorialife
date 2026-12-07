@@ -1,3 +1,5 @@
+import type { ShipperIncidentCode } from "./shipper-incidents";
+
 // Chữ có {level}/{fee}: client thay bằng số trong config shipper (unlockLevel, registrationFeeXu), không ghi cứng
 export interface ShipperDialogueLine {
   speaker: string;
@@ -130,16 +132,6 @@ export const SHIPPER_RANK_UP_DIALOGUE: {
     },
   ],
 };
-
-export type ShipperIncidentCode =
-  | "EXTRA_STOP"
-  | "BULKY"
-  | "LATE_CUSTOMER"
-  | "SLOW_KITCHEN"
-  | "CHANGE_DROPOFF"
-  | "RAIN_COVER"
-  | "NO_SHOW"
-  | "CARSICK";
 
 export const SHIPPER_INCIDENT_TEXT: Record<
   ShipperIncidentCode,

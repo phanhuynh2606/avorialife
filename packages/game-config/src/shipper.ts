@@ -4,6 +4,7 @@ import { routeLength, SEED_SHOP_POI, SNACK_SHOP_POI, TEA_SHOP_POI, type VehicleD
 import { FISHING_CONFIG } from "./fishing";
 import { DRIVING_LICENSE, DrivingExamConfigSchema, type DrivingLicense } from "./driving-exam";
 import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
+import { ShipperIncidentsSchema } from "./shipper-incidents";
 
 export const SHIPPER_KIND = {
   AGRI: "AGRI",
@@ -182,6 +183,8 @@ export const ShipperSchema = z
     handoffRadiusM: z.number().positive().max(10).default(2.5),
     pinWrongAttempts: positiveInt.max(10).default(3),
     pinStarPenalty: positiveInt.max(4).default(1),
+    incidentChance: ratio.default(0.25),
+    incidents: ShipperIncidentsSchema,
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */
     tipPct: ratio.optional(),

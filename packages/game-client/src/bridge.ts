@@ -141,6 +141,7 @@ export type GameCommand =
   | { type: "setNavRoute"; points: { x: number; y: number }[]; targetCode?: string | null; shipperCode?: string | null }
   | { type: "shipperPassenger"; carrying: boolean }
   | { type: "shipperDuty"; active: boolean; cargoBoxSkin: string | null }
+  | { type: "shipperSpeed"; limit: number | null }
   | { type: "shipperPractice"; active: boolean; holdSeconds: number; maxSpeed: number }
   | { type: "shipperHandoff"; active: boolean; host?: { orderId: string; poi: string; line: string; passenger?: boolean } }
   | { type: "drivingCourse"; course?: DrivingCourse; checkpoint: number }
@@ -270,6 +271,7 @@ export function createGameBridge() {
         cmd.type === "setNavRoute" ||
         cmd.type === "shipperPassenger" ||
         cmd.type === "shipperDuty" ||
+        cmd.type === "shipperSpeed" ||
         cmd.type === "shipperPractice" ||
         cmd.type === "shipperHandoff" ||
         cmd.type === "drivingCourse" ||

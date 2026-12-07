@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@avoria/database";
-import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_MISSION, SHIPPER_ORANGE_BOX } from "@avoria/game-config";
+import { SHIPPER_INCIDENT_PHASE as IP, ShipperIncidentStateSchema } from "@avoria/domain";
+import { DEFAULT_GAMEPLAY_CONFIG, SHIPPER_INCIDENT as I, SHIPPER_MISSION, SHIPPER_ORANGE_BOX } from "@avoria/game-config";
 import type Redis from "ioredis";
 import { afterEach, expect, it, vi } from "vitest";
 import { createShipperRuntime } from "../src/shipper/runtime";
@@ -43,6 +44,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     status: string;
     endReason?: string;
     offer: typeof boardOffer;
+    incident?: unknown;
   }
   let order: TestOrder | null = null;
   let activeShift = true;
@@ -69,7 +71,7 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
     },
     shipperOrder: {
       findMany: async () =>
-        order && ["ACTIVE", "OFFERED"].includes(order.status) ? [order] : [],
+        order && ["ACTIVE", "CARRYING", "OFFERED"].includes(order.status) ? [order] : [],
       findFirst: async () => (order?.status === "OFFERED" ? order : null),
       create: vi.fn(async ({ data }: { data: TestOrder }) => (order = data)),
       updateMany: async ({ data }: { data: Partial<TestOrder> }) => {
@@ -134,6 +136,13 @@ it("phát đúng một lời mời, hết hạn theo lease và dọn mẫu khi �
   const next = db.shipperOrder.create.mock.calls[1]![0].data;
   next.status = "ACTIVE";
   await tick();
+  expect(runtime.speedLimit("player")).toBeNull();
+  next.status = "CARRYING";
+  next.incident = ShipperIncidentStateSchema.parse({
+    code: I.BULKY, phase: IP.DONE, lineIndex: 0, compensationPct: 0.5, noShowWaitSeconds: 20, accepted: true, speedMps: 4,
+  });
+  await tick();
+  expect(runtime.speedLimit("player")).toBe(4);
   expect(pipe.ltrim).toHaveBeenCalledWith(
     "shipper:path:" + next.id,
     0,

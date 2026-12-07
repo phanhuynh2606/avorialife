@@ -414,6 +414,9 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Xác nhận dừng tại điểm lấy hoặc giao", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],
         ["Giao tận cửa", `Dừng tại chỗ đỗ, xuống xe và giao trong ${number.format(shipper.handoffRadiusM)} m tính từ cửa`],
         ["Chuẩn bị món và mã nhận hàng", `Quán chuẩn bị ${duration(shipper.prepSeconds)} · Sai mã ${shipper.pinWrongAttempts} lần trừ ${shipper.pinStarPenalty} sao một lần. Cước và tiền boa giữ nguyên.`],
+        ["Tình huống trong đơn thường", `Xác suất ${percent.format(shipper.incidentChance)} mỗi đơn · Crab báo thay đổi trước khi bạn chọn`],
+        ["Khách vắng", `Chờ và gọi hai lần trong ít nhất ${duration(shipper.incidents.NO_SHOW.accept.noShowWaitSeconds)} · bồi hoàn ${percent.format(shipper.incidents.NO_SHOW.accept.compensationPct)} cước. Đơn ăn được giữ suất, đơn hàng cần hoàn về điểm lấy.`],
+        ["Kiện cồng kềnh / khách say xe", `Kiện hàng giới hạn ${number.format(shipper.incidents.BULKY.accept.speedMps)} m/s · nghỉ cho khách ${duration(shipper.incidents.CARSICK.accept.restSeconds)}`],
       ],
     },
     {

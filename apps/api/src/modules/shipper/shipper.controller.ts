@@ -79,6 +79,7 @@ export class ShipperController {
       requireIdempotencyKey(key),
       undefined,
       body.handoff,
+      body.incident,
     );
   }
 }

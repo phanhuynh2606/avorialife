@@ -136,6 +136,7 @@ export function PlayerController({
   const drivingGround = indoor && interior === DRIVING_GROUND.code;
   const [chatBubble, setChatBubble] = useState<string | null>(null);
   const [shipperDuty, setShipperDuty] = useState<{ active: boolean; cargoBoxSkin: string | null }>({ active: false, cargoBoxSkin: null });
+  const shipperSpeed = useRef(Infinity);
   const [emote, setEmote] = useState<EmoteCode | null>(null);
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,6 +164,8 @@ export function PlayerController({
         }
         if (c.type === "shipperDuty") {
           setShipperDuty(c);
+        } else if (c.type === "shipperSpeed") {
+          shipperSpeed.current = c.limit ?? Infinity;
         } else if (c.type === "chatBubble" && isSelf(c.playerId)) {
           if (chatTimerRef.current) clearTimeout(chatTimerRef.current);
           setChatBubble(c.text);
@@ -656,6 +659,7 @@ export function PlayerController({
     const citySpeed = ridingRef.current
       ? Math.min(
           vehicleSpeed(activeCode, fuelM),
+          outdoor ? shipperSpeed.current : Infinity,
           onRaised ? RIDE_HANDLING.sidewalkSpeed : Infinity,
         )
       : run.current

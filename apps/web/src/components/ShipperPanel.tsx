@@ -5,6 +5,7 @@ import {
   SHIPPER_ACTION,
   SHIPPER_STATUS,
   ShipperDeliverySchema,
+  ShipperIncidentReceiptSchema,
   type ShipperAction,
   type ShipperBoard,
   type ShipperDelivery,
@@ -39,6 +40,7 @@ import { AlertDialog, GamePanel, Switch } from "./ui";
 import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStageLabel } from "./play/ShipperHud";
 import { ShipperRegistration } from "./play/ShipperRegistration";
 import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
+import { ShipperIncidentBubble } from "./play/ShipperIncidentBubble";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -100,6 +102,11 @@ export function ShipperPanel({
     onRefresh,
     onChanged,
     (result) => {
+      const compensation = ShipperIncidentReceiptSchema.safeParse(result);
+      if (compensation.success) {
+        const { compensationXu, retainedMeal } = compensation.data;
+        onToast(`Khách vắng · +${formatXu(compensationXu)} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
+      }
       const receipt = ShipperDeliverySchema.safeParse(result);
       if (receipt.success) {
         const { rewardXu, xpGained, firstTrip } = receipt.data;
@@ -120,7 +127,8 @@ export function ShipperPanel({
   const cooldown = remaining(board?.cooldownUntil, serverNow);
   const returning = active?.status === SHIPPER_STATUS.RETURNING;
   const arrived = active?.status === SHIPPER_STATUS.AT_PICKUP || active?.status === SHIPPER_STATUS.AT_DROPOFF;
-  const to = active && (active.pickedUp && !returning ? active.dropoffPoi : active.pickupPoi);
+  const to = active && (active.pickedUp && !returning ? active.incident?.waypoint ?? active.dropoffPoi : active.pickupPoi);
+  const needsIncident = !!active?.incident?.actions.length;
   const receiving = !!board?.shift && !board.shift.endedAt;
   const setReceiving = (next: boolean) => {
     if (busy) return;
@@ -515,7 +523,7 @@ export function ShipperPanel({
                   >
                     Chỉ đường
                   </button>
-                  {!active.handoff && <button
+                  {!active.handoff && !needsIncident && <button
                     className="gpn-btn sm"
                     type="button"
                     disabled={busy || !inCity || timeLeft === 0}
@@ -534,6 +542,10 @@ export function ShipperPanel({
               {active.handoff && inCity && timeLeft > 0 && (
                 <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={clockOffset}
                   busy={busy} onStep={(handoff) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff })} />
+              )}
+              {active.incident && inCity && timeLeft > 0 && (
+                <ShipperIncidentBubble incident={active.incident} clockOffset={clockOffset} busy={busy}
+                  onAction={(incident) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.INCIDENT}`, { orderId: active.id, incident })} />
               )}
               {!inCity && (
                 <p className="gpn-obar">

@@ -1347,6 +1347,7 @@ model ShipperOrder {
   shift              ShipperShift?      @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   offer              Json
   handoff            Json?
+  incident           Json?
   onboardingMission  Int?               @map("onboarding_mission")
   firstTripReward    Json               @map("first_trip_reward")
   acceptedAt         DateTime           @map("accepted_at")

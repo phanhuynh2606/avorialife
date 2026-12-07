@@ -11,9 +11,11 @@ import {
   ShipperActiveSchema,
   ShipperBoardSchema,
   ShipperDeliverySchema,
+  ShipperIncidentReceiptSchema,
   ShipperOfferSchema,
   type ShipperAction,
   type ShipperHandoffInput,
+  type ShipperIncidentAction,
   type ShipperBoard,
   type ShipperProfileOp,
   type ShipperDelivery,
@@ -37,12 +39,16 @@ import {
 import {
   SHIPPER_RANK,
   advanceShipperHandoff,
+  blocksShipperIncident,
+  drawShipperIncident,
+  SHIPPER_INCIDENT_PHASE,
   ShipperHandoffStateSchema,
   shipperExpired,
   shipperMissionAllowed,
   shipperMissionDelivery,
   shipperPromisedAt,
   shipperRank,
+  shipperRatingTip,
 } from "@avoria/domain";
 import {
   DAY_MS,
@@ -65,8 +71,6 @@ import {
   SIDE_QUESTS,
 } from "@avoria/game-config";
 import {
-  addInventoryItem,
-  countInventoryItem,
   removeInventoryItem,
 } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
@@ -79,14 +83,18 @@ import { shipperDeliveryRating } from "./shipper-rating";
 import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperDeliveryParking } from "./shipper-handoff";
 import { ownedShipperVehicles, requireShipperClassLevel, updateShipperProfile } from "./shipper-profile";
 import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
+import { assertGardenGoods, pickUpMerchantGoods } from "./shipper-cargo";
+import { randomInt } from "node:crypto";
+import { incidentOrderView, respondToShipperIncident, settleShipperNoShow, syncShipperIncident } from "./shipper-incident";
 
 type Tx = Prisma.TransactionClient;
 const { ACTIVE, AT_PICKUP, CARRYING, AT_DROPOFF, RETURNING, OFFERED, CANCELLED, COMPLETED, EXPIRED, FAILED } = ShipperOrderStatus;
 const {
   DELIVERED, DRIVER_CANCELLED, DEADLINE_PASSED, MAINTENANCE,
-  CUSTOMER_NO_SHOW, CUSTOMER_REFUSED, MERCHANT_CANCELLED,
+  CUSTOMER_NO_SHOW,
 } = ShipperEndReason;
-const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP, HANDOFF } = SHIPPER_ACTION;
+const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP, HANDOFF, INCIDENT } = SHIPPER_ACTION;
+const IP = SHIPPER_INCIDENT_PHASE;
 const running = { in: [...SHIPPER_RUNNING] };
 const ORDER_EXPIRED = Symbol("order-expired");
 
@@ -249,6 +257,10 @@ export class ShipperService {
         }
       }
       const completedToday = unlocked ? await this.completedToday(tx, playerId, now) : 0;
+      const activeOffer = active && !expired ? ShipperOfferSchema.parse(active.offer) : null;
+      const incident = active && activeOffer
+        ? await syncShipperIncident(tx, this.config, active, activeOffer, now, cfg, player.level, requiredClass, vehicles[player.activeVehicle ?? ""])
+        : null;
       return shipperBoardView(now, cfg, completedToday, {
         profile,
         shift: shiftView(await tx.shipperShift.findFirst({
@@ -266,13 +278,14 @@ export class ShipperService {
         unlocked,
         offers,
         active:
-          active && !expired
+          active && activeOffer
             ? {
-                ...ShipperOfferSchema.parse(active.offer),
+                ...activeOffer,
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
                 handoffEnabled: active.handoff != null,
-                handoff: activeShipperHandoff(active.handoff, ShipperOfferSchema.parse(active.offer), active.status),
+                handoff: blocksShipperIncident(incident) ? null : activeShipperHandoff(active.handoff, activeOffer, active.status),
+                incident: incidentOrderView(incident, activeOffer),
                 deadlineAt: active.deadlineAt.toISOString(),
                 promisedAt: new Date(shipperPromisedAt(+active.acceptedAt, +active.deadlineAt, cfg)).toISOString(),
               }
@@ -292,8 +305,10 @@ export class ShipperService {
     key: string,
     at?: Date,
     gesture?: ShipperHandoffInput,
+    incidentAction?: ShipperIncidentAction,
   ) {
     if ((action === HANDOFF) !== !!gesture) throw new BadRequestException("Thao tác giao nhận không hợp lệ.");
+    if ((action === INCIDENT) !== !!incidentAction) throw new BadRequestException("Thao tác tình huống không hợp lệ.");
     return withIdempotency(
       this.redis,
       `shipper-${action}:${orderId}`,
@@ -397,11 +412,13 @@ export class ShipperService {
                 visit?.vehicle !== player.activeVehicle || profile?.vehicleClass !== required)) {
               throw new ConflictException("Lời mời này cần một ca làm đang hoạt động trên xe đúng hạng");
             }
-            await this.assertGardenGoods(tx, playerId, offer);
+            await assertGardenGoods(tx, playerId, offer);
+            const rolled = drawShipperIncident(cfg, offer, () => randomInt(1_000_000) / 1_000_000);
             const dates = {
               acceptedAt: now,
               deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000),
               handoff: newShipperHandoff(cfg, offer),
+              ...(rolled && { incident: rolled }),
             };
             if (lease) {
               await tx.shipperOrder.update({ where: { id: orderId }, data: { ...dates, status: ACTIVE } });
@@ -419,6 +436,9 @@ export class ShipperService {
           });
           if (!order || !profile)
             throw new NotFoundException("Không tìm thấy đơn Shipper");
+          if ((action === INCIDENT || action === ARRIVE || action === DELIVER) &&
+              order.status === FAILED && order.endReason === CUSTOMER_NO_SHOW && order.deliveryKey === key)
+            return ShipperIncidentReceiptSchema.parse(order.deliveryReceipt);
           if (
             (action === DELIVER || action === HANDOFF) &&
             order.status === COMPLETED &&
@@ -478,6 +498,17 @@ export class ShipperService {
             throw new BadRequestException("Đơn nhập môn này phải chạy bằng xe đạp");
           if (!shipperClassAtLeast(profile.vehicleClass as ShipperClass, required))
             throw new BadRequestException(classMessage(required));
+          const incident = await syncShipperIncident(tx, this.config, order, offer, now, cfg, player.level, required, vehicles[player.activeVehicle ?? ""]);
+          if (action === INCIDENT && incidentAction)
+            return respondToShipperIncident(tx, this.config, this.redis, order, offer, incident, incidentAction, key, now, cfg);
+          if (blocksShipperIncident(incident))
+            throw new ConflictException("Hãy xử lý tình huống trong Crab trước.");
+          if (incident?.phase === IP.DETOUR && incident.route) {
+            if (action !== ARRIVE) throw new ConflictException("Hãy xác nhận dừng ở điểm ghé thêm trước.");
+            await assertStopped(this.redis, playerId, orderId, incident.route.poi, order.pickedUpAt ?? order.acceptedAt, at, cfg);
+            await tx.shipperOrder.update({ where: { id: orderId }, data: { incident: { ...incident, phase: IP.DONE } } });
+            return { orderId };
+          }
           if (action === DELIVER && !order.pickedUpAt)
             throw new ConflictException("Bạn chưa đón hàng hoặc khách");
           if (action === PICKUP && order.pickedUpAt) return { orderId };
@@ -525,11 +556,13 @@ export class ShipperService {
             if (action === ARRIVE) return { orderId };
           }
           if (returning) {
+            if (incident?.phase === IP.RETURN && order.endReason === CUSTOMER_NO_SHOW)
+              return settleShipperNoShow(tx, this.config, order, offer, incident, key, arrivedAt);
             await this.endOrder(tx, order, FAILED);
             return { orderId };
           }
           if (fulfillment === PICKUP) {
-            await this.pickUpMerchantGoods(tx, playerId, offer);
+            await pickUpMerchantGoods(tx, this.config, playerId, offer);
             await tx.shipperOrder.update({
               where: { id: orderId },
               data: { status: CARRYING, pickedUpAt: arrivedAt },
@@ -539,7 +572,7 @@ export class ShipperService {
           if (offer.item) {
             const { code, quantity } = offer.item;
             if (offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN) {
-              await this.assertGardenGoods(tx, playerId, offer, "giao");
+              await assertGardenGoods(tx, playerId, offer, "giao");
               await removeInventoryItem(tx, playerId, code, quantity);
             } else if (!(await removeShipperCargo(tx, order)).count) {
               throw new ConflictException("Không tìm thấy hàng quán đã giao cho đơn này");
@@ -559,6 +592,10 @@ export class ShipperService {
           const fare = offer.rewardXu - offer.goodsXu;
           const baseFare = Math.round(fare * farePct);
           const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg);
+          if (incident) {
+            rating.stars = Math.max(1, Math.min(5, rating.stars + incident.starDelta));
+            rating.tipXu = Math.max(0, shipperRatingTip(fare, farePct, rating.stars, cfg) + incident.tipDelta);
+          }
           if (handoff && handoff.wrongPins >= handoff.pinLimit) {
             rating.stars = Math.max(1, rating.stars - handoff.pinPenalty);
             rating.review = "Khách đã phải gọi lại để nhắc mã nhận hàng.";
@@ -567,7 +604,7 @@ export class ShipperService {
           const missionCompleted = progress.step > profile.missionStep ? offer.mission : undefined;
           const missionBonus = (missionCompleted ? offer.missionBonus : undefined) ?? { xu: 0, xp: 0 };
           const goodsXu = offer.goodsSource === SHIPPER_GOODS_SOURCE.GARDEN ? offer.goodsXu : 0;
-          const rewardBeforeTip = goodsXu + baseFare + bonus.xu + missionBonus.xu;
+          const rewardBeforeTip = goodsXu + baseFare + bonus.xu + missionBonus.xu + (incident?.bonusXu ?? 0);
           const reputationGained = offer.reputation + bonus.reputation;
           let wallet = await applyLedger(
             tx,
@@ -644,19 +681,6 @@ export class ShipperService {
     );
   }
 
-  public async endFromIncident(playerId: string, orderId: string, reason: typeof CUSTOMER_NO_SHOW | typeof CUSTOMER_REFUSED | typeof MERCHANT_CANCELLED) {
-    return this.prisma.$transaction(async (tx) => {
-      await lockPlayer(tx, playerId);
-      const order = await tx.shipperOrder.findFirst({ where: { id: orderId, playerId, status: running } });
-      if (!order || order.status === RETURNING || order.deadlineAt <= new Date()) return;
-      if (order.pickedUpAt && reason !== MERCHANT_CANCELLED) {
-        await tx.shipperOrder.update({ where: { id: orderId }, data: { status: RETURNING, endReason: reason } });
-      } else {
-        await this.endOrder(tx, order, FAILED, reason);
-      }
-    });
-  }
-
   private async endOrder(
     tx: Tx,
     order: { id: string; playerId: string; pickedUpAt: Date | null; offer: unknown },
@@ -666,44 +690,6 @@ export class ShipperService {
     if (order.pickedUpAt) await removeShipperCargo(tx, order);
     await tx.shipperOrder.update({ where: { id: order.id }, data: { status, endReason } });
     await resetShipperMissionStreak(tx, order.playerId, order.offer);
-  }
-
-  private async assertGardenGoods(
-    tx: Tx,
-    playerId: string,
-    offer: ShipperOffer,
-    action = "nhận",
-  ) {
-    if (!offer.item || offer.goodsSource !== SHIPPER_GOODS_SOURCE.GARDEN) return;
-    const { code, name, quantity } = offer.item;
-    if ((await countInventoryItem(tx, playerId, code)) < quantity)
-      throw new BadRequestException(
-        `Túi đồ chưa có đủ ${quantity} × ${name}. Hãy chuẩn bị hàng rồi thử ${action} lại.`,
-      );
-  }
-
-  private async pickUpMerchantGoods(tx: Tx, playerId: string, offer: ShipperOffer) {
-    if (!offer.item || offer.goodsSource !== SHIPPER_GOODS_SOURCE.MERCHANT) return;
-    const { code, name, quantity } = offer.item;
-    const [{ data: inventory }, { data: crops }, { data: livestock }, { data: cooking }] =
-      await Promise.all([
-        this.config.get("inventory"),
-        this.config.get("crops"),
-        this.config.get("livestock"),
-        this.config.get("cooking"),
-      ]);
-    const crop = Object.values(crops).find((item) => item.productCode === code);
-    const product = Object.values(livestock).find((animal) => animal?.product?.code === code)?.product;
-    const recipe = Object.values(cooking.recipes).find((item) => item.code === code);
-    const type = offer.kind === SHIPPER_KIND.FOOD ? "FOOD" : crop ? "CROP" : "MATERIAL";
-    await addInventoryItem(
-      tx,
-      playerId,
-      { code, name, type, sellPriceGold: crop?.sellXuPerUnit ?? product?.sellXu ?? recipe?.sellXu },
-      quantity,
-      inventory,
-      offer.id,
-    );
   }
 
   private settings() {

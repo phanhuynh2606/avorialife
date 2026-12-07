@@ -526,7 +526,9 @@ export function VetPanel({
             ? "Bát ăn thú cưng"
             : atClinic
               ? "Phòng khám Thú y"
-              : "Thú cưng ở nhà"
+              : outside
+                ? "Thú cưng ngoài phố"
+                : "Thú cưng ở nhà"
       }
       icon={
         <Image src={PET_PANEL_ICON} alt="" width={28} height={28} unoptimized />

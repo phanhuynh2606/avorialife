@@ -6,6 +6,7 @@ import {
   SHIPPER_GOODS_SOURCE,
   SHIPPER_STATUS,
   ShipperDeliverySchema,
+  ShipperIncidentReceiptSchema,
   type ShipperAction,
   type ShipperActive,
   type ShipperBoard,
@@ -20,6 +21,7 @@ import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
 import type { FarmItem } from "../PlotPanel";
 import { ShipperHandoffPanel } from "./ShipperHandoffPanel";
+import { ShipperIncidentBubble } from "./ShipperIncidentBubble";
 import styles from "./ShipperHud.module.css";
 
 export function shipperStageLabel(active: ShipperActive) {
@@ -147,7 +149,13 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
   const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
     const receipt = ShipperDeliverySchema.safeParse(result);
     if (receipt.success) onToast(`Đã giao đơn · +${receipt.data.rewardXu.toLocaleString("vi-VN")} Xu · ${receipt.data.stars ?? 0} sao`);
+    const incidentReceipt = ShipperIncidentReceiptSchema.safeParse(result);
+    if (incidentReceipt.success) {
+      const { compensationXu, retainedMeal } = incidentReceipt.data;
+      onToast(`Khách vắng · +${compensationXu.toLocaleString("vi-VN")} Xu${retainedMeal ? ` · Giữ ${retainedMeal}` : ""}`);
+    }
   });
+  const needsIncident = !!active?.incident?.actions.length;
   const going = active?.status === SHIPPER_STATUS.ACTIVE || active?.status === SHIPPER_STATUS.CARRYING;
   function submit(input: ShipperHandoffInput) {
     if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
@@ -173,15 +181,20 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
       {receiving && !active && (
         <ShipperOfferCard {...card} key={card.offer?.offer.id} />
       )}
-      {active && going && (
+      {active && !needsIncident && (going || (active.status === SHIPPER_STATUS.RETURNING && active.incident)) && (
         <button className={styles.status} type="button" disabled={busy}
           onClick={() => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.ARRIVE}`, { orderId: active.id })}>
-          Xác nhận đã dừng
+          {active.incident?.waypoint ? "Xác nhận đã dừng ở điểm ghé" :
+            active.status === SHIPPER_STATUS.RETURNING ? "Xác nhận hoàn hàng" : "Xác nhận đã dừng"}
         </button>
       )}
       {active?.handoff ? <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={card.clockOffset}
         busy={busy} bridge={bridge} error={error} onStep={submit} />
         : error && <p className="gpn-err" role="alert">{error}</p>}
+      {active?.incident && needsIncident && <ShipperIncidentBubble incident={active.incident} clockOffset={card.clockOffset}
+        busy={busy} bridge={bridge}
+        onAction={(incident) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.INCIDENT}`, { orderId: active.id, incident })} />}
+      {active?.incident && !needsIncident && <p className={styles.status}>{active.incident.line}</p>}
     </aside>
   );
 }

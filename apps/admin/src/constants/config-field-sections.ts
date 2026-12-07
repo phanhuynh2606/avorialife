@@ -92,6 +92,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       keys: ["prepSeconds", "handoffRadiusM", "pinWrongAttempts", "pinStarPenalty"],
     },
     {
+      label: "Tình huống phát sinh",
+      desc: "Tỉ lệ gặp, trọng số, loại đơn và mức thay đổi cước, thời gian, sao, tiền boa.",
+      keys: ["incidentChance", "incidents"],
+    },
+    {
       label: "Chấm sao, đơn VIP & tiền boa",
       desc: "Điểm uy tín, sao trung bình và tỷ lệ cước được boa.",
       keys: [

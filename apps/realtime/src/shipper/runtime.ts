@@ -24,6 +24,7 @@ import {
   shipperPracticeId,
   shipperRank,
   shipperRatingKey,
+  shipperIncidentSpeed,
   type ShipperDrivingSample,
   type ShipperPathSample,
 } from "@avoria/domain";
@@ -68,6 +69,7 @@ interface TrackedOrder {
   expiresAt: number;
   collisionCooldownMs: number;
   lastCollisionAt: number;
+  speedLimit: number | null;
 }
 
 export function createShipperRuntime(
@@ -84,6 +86,7 @@ export function createShipperRuntime(
   let practiceDrivers = new Set<string>();
   return {
     license,
+    speedLimit: (playerId: string) => tracking.get(playerId)?.speedLimit ?? null,
     async collided(playerId: string, now: number) {
       const active = tracking.get(playerId);
       if (!active || now - active.lastCollisionAt < active.collisionCooldownMs) return;
@@ -135,6 +138,7 @@ export function createShipperRuntime(
             shiftId: true,
             deadlineAt: true,
             offer: true,
+            incident: true,
           },
         }),
       ]);
@@ -224,6 +228,8 @@ export function createShipperRuntime(
           ttl: bufferTtl,
           expiresAt,
           collisionCooldownMs: cfg.ratingRules.collisionCooldownMs,
+          speedLimit: order.status === ShipperOrderStatus.CARRYING || order.status === ShipperOrderStatus.AT_DROPOFF
+            ? shipperIncidentSpeed(order.incident) : null,
         }));
       }
       for (const key of sampled.keys())

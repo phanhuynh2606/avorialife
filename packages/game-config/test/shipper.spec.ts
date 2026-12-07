@@ -94,7 +94,8 @@ describe("config Shipper", () => {
   });
 
   it("đọc được config cũ đã publish (còn 6 tuyến cố định, thiếu trường mới)", () => {
-    const { routeMeters: _m, maintenanceNoPenalty: _n, missionRewards: _q, ...old } = SHIPPER_CONFIG;
+    const { routeMeters: _m, maintenanceNoPenalty: _n, missionRewards: _q,
+      incidentChance: _chance, incidents: _incidents, ...old } = SHIPPER_CONFIG;
     const legacy = {
       ...old,
       rules: Object.fromEntries(
@@ -106,5 +107,7 @@ describe("config Shipper", () => {
     expect(parsed.routeMeters).toEqual({ min: 300, max: 1500 });
     expect(parsed.rules.AGRI.pickupPois).toEqual([]);
     expect(parsed.missionRewards).toEqual(SHIPPER_CONFIG.missionRewards);
+    expect(parsed.incidentChance).toBe(SHIPPER_CONFIG.incidentChance);
+    expect(parsed.incidents).toEqual(SHIPPER_CONFIG.incidents);
   });
 });

@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.07",
     date: "07/12/2026",
     items: [
+      "Crab báo tình huống khi đang chạy đơn và nói rõ tác động trước khi bạn chọn. Nếu khách vắng sau hai cuộc gọi, bạn được bồi hoàn một phần cước. Với đơn đồ ăn, bạn có thể giữ suất ăn đã lấy.",
       "Crab có thao tác giao nhận tại chỗ: kiểm bao rau, chọn đúng túi đồ ăn, nhập mã của khách và đưa hoặc thu mũ bảo hiểm. Điểm giao tận cửa có chỗ đỗ riêng và đường đi bộ tới khách.",
       "Crab có chuỗi nhập môn từ Hạng Đạp: giao rau, giao đồ ăn, chạy ba chuyến đạt sao và kết ca có lãi. Lên Hạng Máy để chở Ông Năm đi câu.",
       "Hồ sơ Crab có ba cam kết và dấu xác nhận. Trước cấp mở hạng nâng cao, Cô Hòa gửi thư chỉ đường tới Văn phòng Phường.",

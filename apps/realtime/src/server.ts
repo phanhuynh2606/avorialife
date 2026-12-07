@@ -764,7 +764,8 @@ export function createRealtimeServer(
       const pet = inside ? null : d.walkingPet;
       const walkBonus = pet?.fedUntil && pet.fedUntil.getTime() > now ? pet.walkSpeedBonus : 0;
       const footSpeed = Math.max(WORLD_CONFIG.runSpeed, WORLD_CONFIG.walkSpeed * (1 + walkBonus));
-      const speed = riding ? vehicleSpeed(d.vehicle!, d.fuelM) : footSpeed;
+      const speed = riding ? Math.min(vehicleSpeed(d.vehicle!, d.fuelM),
+        inside ? Infinity : opts.shipper?.speedLimit?.(d.playerId) ?? Infinity) : footSpeed;
       const speedOk =
         distance === 0 ||
         (elapsed > 0 &&

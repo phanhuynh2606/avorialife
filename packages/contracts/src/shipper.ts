@@ -8,6 +8,7 @@ export const SHIPPER_ACTION = {
   ARRIVE: "arrive",
   SKIP: "skip",
   HANDOFF: "handoff",
+  INCIDENT: "incident",
 } as const;
 export const ShipperActionSchema = z.enum([
   SHIPPER_ACTION.ACCEPT,
@@ -17,7 +18,11 @@ export const ShipperActionSchema = z.enum([
   SHIPPER_ACTION.ARRIVE,
   SHIPPER_ACTION.SKIP,
   SHIPPER_ACTION.HANDOFF,
+  SHIPPER_ACTION.INCIDENT,
 ]);
+export const SHIPPER_INCIDENT_ACTION = { ACCEPT: "accept", REFUSE: "refuse", CONTINUE: "continue" } as const;
+export const ShipperIncidentActionSchema = z.nativeEnum(SHIPPER_INCIDENT_ACTION);
+export type ShipperIncidentAction = z.infer<typeof ShipperIncidentActionSchema>;
 export const SHIPPER_HANDOFF = {
   INSPECT: "inspect",
   REPLACE: "replace",
@@ -44,7 +49,7 @@ export const ShipperHandoffInputSchema = z.discriminatedUnion("step", [
 ]);
 export type ShipperHandoffInput = z.infer<typeof ShipperHandoffInputSchema>;
 export const ShipperCommandSchema = z
-  .object({ orderId: z.string().uuid(), handoff: ShipperHandoffInputSchema.optional() })
+  .object({ orderId: z.string().uuid(), handoff: ShipperHandoffInputSchema.optional(), incident: ShipperIncidentActionSchema.optional() })
   .strict();
 export type ShipperAction = z.infer<typeof ShipperActionSchema>;
 export type ShipperCommand = z.infer<typeof ShipperCommandSchema>;
@@ -144,6 +149,14 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
   pickedUp: z.boolean(),
   status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
   handoffEnabled: z.boolean().optional(),
+  incident: z.object({
+    title: z.string(),
+    line: z.string(),
+    actions: z.array(z.object({ action: ShipperIncidentActionSchema, label: z.string(), effect: z.string() })),
+    readyAt: z.number().nullable(),
+    waypoint: z.string().nullable(),
+    speedMps: z.number().positive().nullable(),
+  }).nullable().optional(),
   handoff: z.object({
     actions: z.array(handoffStep),
     door: z.boolean(),
@@ -158,6 +171,12 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
     wrongPins: z.number().int().optional(),
     callback: z.boolean().optional(),
   }).nullable().optional(),
+});
+
+export const ShipperIncidentReceiptSchema = z.object({
+  orderId: z.string().uuid(),
+  compensationXu: z.number().int().nonnegative(),
+  retainedMeal: z.string().nullable(),
 });
 export type ShipperActive = z.infer<typeof ShipperActiveSchema>;
 
