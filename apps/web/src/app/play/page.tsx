@@ -13,7 +13,7 @@ import { VehicleGauge } from "../../components/VehiclePanel";
 import { useChargeLeft } from "../../hooks/use-charge-left";
 import { CityPoiNav } from "../../components/CityPoiNav";
 import { DecorBar } from "../../components/DecorBar";
-import { JobTracker } from "../../components/JobPanel";
+import { JobLeaveDialog, JobTracker } from "../../components/JobPanel";
 import { useWorldWeather } from "../../hooks/use-world-weather";
 import { useBackgroundAudio } from "../../hooks/use-background-audio";
 import { useFarm } from "../../hooks/use-farm";
@@ -203,7 +203,7 @@ export default function PlayPage() {
   const {
     minigameInvite,
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef, shipperOffer, shipperShiftVersion, onShipperOfferAnswered,
-    chat, reportMsg, setReportMsg, joinCity, leaveCity, sendMove, sendChat,
+    chat, reportMsg, setReportMsg, joinCity, leaveCity, pendingCityExit, cancelCityExit, sendMove, sendChat,
   } = useCity({
     bridge, profile, guest, serverInCityRef, closeModals,
     onToast: setToast,
@@ -218,6 +218,10 @@ export default function PlayPage() {
     },
     onJobFinished: () => void load(),
   });
+  const visitFarm = (visit: VisitFarmData) => {
+    if (place === "farm") enterVisit(visit);
+    else leaveCity(() => enterVisit(visit));
+  };
   const destinationKnown = guest || placeKnown;
   const profilePending = !profile && !guest;
   const farmPending = !!profile && !guest && placeKnown && place === "farm" && !farm;
@@ -864,11 +868,7 @@ export default function PlayPage() {
           initialTab={propTab}
           level={profile.level}
           onClose={closeFriends}
-          onVisit={enterVisit}
-          onMarriageVisit={(visit) => {
-            if (place !== "farm") leaveCity();
-            enterVisit(visit);
-          }}
+          onVisit={visitFarm}
           onChanged={() => void refreshAll().catch(() => undefined)}
           onToast={setToast}
         />,
@@ -984,6 +984,7 @@ export default function PlayPage() {
         document.body,
       )}
       {place === "city" && <JobTracker rt={realtimeRef.current} />}
+      {pendingCityExit && <JobLeaveDialog onCancel={cancelCityExit} onAction={pendingCityExit} />}
       {notificationsOpen && createPortal(
         <NotificationFeedPanel feed={notifications} announcements={ops.announcements} onClose={closeNotifications} onRead={refreshBadges} />,
         document.body,
@@ -1042,10 +1043,7 @@ export default function PlayPage() {
           rt={realtimeRef.current}
           onClose={() => setPlayerCard(null)}
           onToast={setToast}
-          onVisit={(visit) => {
-            if (place !== "farm") leaveCity();
-            enterVisit(visit);
-          }}
+          onVisit={visitFarm}
         />,
         document.body,
       )}

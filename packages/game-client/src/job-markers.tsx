@@ -1,7 +1,7 @@
 // Túi rác / điểm giao báo của ca làm thêm đang làm (web đẩy vào từ job:state), vẽ ngay trên mặt phố.
-import { useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
-import type { Group } from "three";
+import { Matrix4, type Group, type InstancedMesh, type MeshBasicMaterial } from "three";
 import { citySurfaceHeight } from "./city-surface";
 
 export interface JobMarkerState {
@@ -62,6 +62,34 @@ function Beacon({ x, z }: { x: number; z: number }) {
   );
 }
 
+interface BagLightsProps {
+  points: JobMarkerState["points"];
+}
+
+function BagLights({ points }: BagLightsProps) {
+  const batch = useRef<InstancedMesh>(null);
+  const material = useRef<MeshBasicMaterial>(null);
+  useLayoutEffect(() => {
+    const mesh = batch.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    points.forEach(({ x, y }, i) => {
+      mesh.setMatrixAt(i, matrix.makeTranslation(x, citySurfaceHeight(x, y) + 1.5, y));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [points]);
+  useFrame(({ clock }) => {
+    if (material.current) material.current.opacity = 0.78 + 0.22 * Math.sin(clock.elapsedTime * 3);
+  });
+  return (
+    <instancedMesh ref={batch} args={[undefined, undefined, points.length]} renderOrder={2}>
+      <octahedronGeometry args={[0.32]} />
+      <meshBasicMaterial ref={material} color="#ffdc68" transparent depthTest={false} depthWrite={false} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 /** Mount trong cảnh phố: Dọn rác hiện các túi chưa nhặt, Phát báo chỉ hiện điểm cần giao kế tiếp. */
 export function JobMarkers() {
   const s = useJobMarkers();
@@ -71,9 +99,11 @@ export function JobMarkers() {
     const p = s.points[i];
     return p ? <Beacon x={p.x} z={p.y} /> : null;
   }
+  const remaining = s.points.filter((_, i) => !s.done[i]);
   return (
     <>
-      {s.points.map((p, i) => (s.done[i] ? null : <Bag key={i} x={p.x} z={p.y} />))}
+      {remaining.map((p) => <Bag key={`${p.x}:${p.y}`} x={p.x} z={p.y} />)}
+      {remaining.length > 0 && <BagLights points={remaining} />}
     </>
   );
 }

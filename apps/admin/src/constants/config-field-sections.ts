@@ -9,6 +9,11 @@ export interface FieldSection {
 
 // Chia trường cấp gốc thành khối theo việc Admin hay sửa; key không thuộc khối nào rơi vào "Khác"
 export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
+  jobs: [
+    { label: "Dọn rác", desc: "Áp dụng khi nhận ca mới.", keys: ["cleanupBagsByShift", "cleanupMapHints"] },
+    { label: "Phát báo", desc: "Hạn giờ theo độ dài tuyến đi bộ và thời gian giao mỗi điểm.", keys: ["paperDeadline"] },
+    { label: "Phụ quán", desc: "Thời gian giảm qua từng món, kể cả món hết giờ.", keys: ["stallDifficulty"] },
+  ],
   quest: [
     {
       label: "① Thưởng nhiệm vụ ngày",

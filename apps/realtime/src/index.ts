@@ -127,7 +127,7 @@ const rt = createRealtimeServer(server, {
     redis.lpush(MINIGAME_PLAYED_TIMED_QUEUE, ...entries).catch((e) => console.error("[Avoria Realtime] Không ghi được ván đã chơi", e));
   },
   rateLimiter,
-  jobs: createPrismaJobStore(db, minigameConfig, createConfigSource("quest", db, redis)),
+  jobs: createPrismaJobStore(db, minigameConfig, createConfigSource("quest", db, redis), createConfigSource("jobs", db, redis)),
   loadMarriage: async (playerId) => {
     const player = await db.player.findUnique({ where: { id: playerId }, select: { spouseId: true } });
     if (!player?.spouseId) return null;

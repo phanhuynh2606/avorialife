@@ -10,17 +10,19 @@ import {
 } from "@avoria/game-config";
 import type { createRealtimeClient } from "../lib/realtime";
 import { useJobState } from "../lib/job-state";
+import { AlertDialog } from "./ui";
 
 type Rt = ReturnType<typeof createRealtimeClient> | null;
 
 export { jobAt } from "@avoria/game-config";
 
 const HOW: Record<JobCode, string> = {
-  cleanup: `Đi ngang qua đủ ${J.cleanup.bags} túi rác quanh khu trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
-  paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Nên đi xe đạp cho kịp giờ. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
-  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Bấm sai phải làm lại món đang làm. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
+  cleanup: `Đi ngang qua túi rác để nhặt trong ${J.cleanup.timeLimitSec / 60} phút. Thưởng ${J.cleanup.xu} Xu, ${J.ticketPerShift} Phiếu và ${J.cleanStreet.pointsPerShift} điểm Phố Sạch.`,
+  paper: `Đi qua cột sáng vàng để giao báo. Cột tiếp theo hiện sau mỗi lần giao, tổng cộng ${J.paper.stops} điểm. Giao càng nhanh, thưởng càng cao (${J.paper.xuMin}–${J.paper.xuMax} Xu và ${J.ticketPerShift} Phiếu).`,
+  stall: `Bấm nguyên liệu theo thứ tự món khách gọi. Món sau có ít thời gian hơn. Bấm sai vừa mất thời gian vừa quay về bước đầu. Hết ${J.stall.timeLimitSec} giây với ít nhất một món đúng, bạn nhận ${J.stall.xuMin}–${J.stall.xuMax} Xu và ${J.ticketPerShift} Phiếu.`,
 };
 
+const PAPER_BIKE_TIP = "Đi xe đạp sẽ nhanh hơn";
 const ING_MAP = new Map(STALL_INGREDIENTS.map((i) => [i.code, i]));
 const stallIcon = (code: string) => `/icons/food/stall_${code}.webp`;
 
@@ -41,7 +43,7 @@ export function JobPanel({
   const requested = useRef(false);
   const [connectionError, setConnectionError] = useState(false);
   useEffect(() => {
-    if (job) rt?.jobInfo();
+    if (job) rt?.jobInfo(job === "paper");
   }, [job, rt]);
   useEffect(() => {
     if (!requested.current || !st?.session || st.session.job !== job) return;
@@ -53,12 +55,15 @@ export function JobPanel({
   const today = st?.today;
   const locked = (level ?? 0) < J[job].unlockLevel;
   const full = today && today.shifts >= J.shiftsPerDay;
+  const paperMeters = st?.session?.routeMeters ?? st?.paperPreviewMeters;
   return (
     <div className="gpn-qlist">
       <p>
         <b>Làm thêm · {J[job].name}</b>
       </p>
       <p>{HOW[job]}</p>
+      {job === "cleanup" && !full && !st?.session && st?.cleanupBagsNext !== undefined && <p>Ca tiếp theo có {st.cleanupBagsNext} túi rác.</p>}
+      {job === "paper" && <p>{PAPER_BIKE_TIP}.{paperMeters !== undefined && ` Tuyến phát báo dài ${paperMeters} m.`}</p>}
       <p>Không tốn Thể lực. {today
         ? `Hôm nay đã làm ${today.shifts}/${J.shiftsPerDay} ca và nhận ${today.xu}/${J.dailyXuCap} Xu.`
         : `Tối đa ${J.shiftsPerDay} ca mỗi ngày.`}</p>
@@ -97,6 +102,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
   if (s.job === "stall" && s.stall) {
     const stall = s.stall;
     const recipe = STALL_RECIPES.find((r) => r.code === stall.orderCode) ?? STALL_RECIPES[0]!;
+    const orderRemaining = Math.max(0, stall.orderEndsAt - Math.max(now, stall.orderStartedAt));
     return (
       <div className="stall-panel" role="region" aria-label="Phụ quán Dì Út">
         <div className="stall-head">
@@ -110,6 +116,10 @@ export function JobTracker({ rt }: { rt: Rt }) {
             <img src={stallIcon(recipe.code)} alt="" width={40} height={40} />
             <b>Khách gọi: {recipe.name}</b>
           </div>
+          <label className="stall-timer">
+            <span>Thời gian món · {Math.ceil(orderRemaining / 1000)} giây</span>
+            <progress value={orderRemaining} max={stall.orderDurationMs} />
+          </label>
           <div className="stall-steps">
             {recipe.steps.map((code, idx) => {
               const ing = ING_MAP.get(code);
@@ -123,7 +133,7 @@ export function JobTracker({ rt }: { rt: Rt }) {
             })}
           </div>
           <small aria-live="polite">{stall.mistakes > 0
-            ? `Đã bấm sai ${stall.mistakes} lần. Khi bấm sai, món đang làm quay về bước đầu.`
+            ? `Đã bấm sai ${stall.mistakes} lần. Bấm sai bị trừ thời gian của món.`
             : "Bấm nguyên liệu theo thứ tự."}</small>
         </div>
         <div className="stall-grid">
@@ -149,10 +159,34 @@ export function JobTracker({ rt }: { rt: Rt }) {
       <span>
         <span aria-live="polite">{J[s.job].name}: {n}/{s.points.length}</span> · {timerText}
         <small>{s.job === "cleanup" ? "Đi ngang qua túi rác để nhặt." : "Đi qua cột sáng vàng để giao báo."}</small>
+        {s.job === "paper" && <small>{PAPER_BIKE_TIP}.{s.routeMeters !== undefined && ` Tuyến phát báo dài ${s.routeMeters} m.`}</small>}
       </span>
       <button type="button" className="gpn-btn sm alt" onClick={() => rt?.quitJob()}>
         Bỏ ca
       </button>
     </div>
+  );
+}
+
+interface JobLeaveDialogProps {
+  onCancel: () => void;
+  onAction: () => void;
+}
+
+export function JobLeaveDialog({ onCancel, onAction }: JobLeaveDialogProps) {
+  const session = useJobState()?.session;
+  const progress = session?.stall
+    ? `${session.stall.completed}/${session.stall.targetOrders}`
+    : session && `${session.done.filter(Boolean).length}/${session.points.length}`;
+  return (
+    <AlertDialog
+      title="Rời phố"
+      message={progress ? `Rời phố sẽ bỏ ca đang làm (${progress}). Vẫn rời?` : "Ca đã kết thúc. Vẫn rời phố?"}
+      cancel="Ở lại"
+      action="Vẫn rời"
+      destructive
+      onCancel={onCancel}
+      onAction={onAction}
+    />
   );
 }

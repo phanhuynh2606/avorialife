@@ -944,7 +944,7 @@ describe("Di chuyển server-authoritative (task 22)", () => {
     const started = once<any>(s, RealtimeEvents.JOB_STATE);
     s.emit(RealtimeEvents.JOB_START, { job: "cleanup", area });
     const { session } = await started;
-    expect(session.points).toHaveLength(JOBS_CONFIG.cleanup.bags);
+    expect(session.points).toHaveLength(JOBS_CONFIG.cleanupBagsByShift[0]!);
     const again = once<any>(s, RealtimeEvents.COMMAND_ERROR);
     s.emit(RealtimeEvents.JOB_START, { job: "cleanup", area });
     expect((await again).code).toBe("JOB_ACTIVE");

@@ -4,6 +4,7 @@ import { SHIPPER_CLASS, SHIPPER_CONFIG, SHIPPER_KIND, SHIPPER_MISSION_STREAK, sh
 import { SHIPPER_INCIDENT, SHIPPER_NO_SHOW_CALLS } from "./shipper-incidents";
 import { SHIPPER_QUALIFYING_STARS, SHIPPER_TIER_STYLES, SHIPPER_WEEKLY_PLACES } from "./shipper-progression";
 import { SEASON_NAMES, WEATHER_NAMES } from "./weather";
+import { JOBS_CONFIG, cleanupBagsForShift } from "./jobs";
 
 /** Mọi ConfigDomain phải được phân loại rõ: hiển thị ở bảng Cẩm Nang ("wiki") hay cấu hình vận hành/động ("internal"). */
 export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
@@ -22,6 +23,7 @@ export const GUIDE_DOMAIN_STATUS: Record<ConfigDomain, "wiki" | "internal"> = {
   minigame: "wiki",
   weather: "wiki",
   shipper: "wiki",
+  jobs: "wiki",
   marriage: "wiki",
   guild: "wiki",
   pets: "wiki",
@@ -131,6 +133,16 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       : [];
   });
   const tables: GuideTableData[] = [
+    {
+      id: "jobs",
+      label: "Việc làm thêm ngoài phố",
+      columns: ["Việc", "Luật ca"],
+      rows: [
+        ["Dọn rác", `Số túi theo ca: ${Array.from({ length: JOBS_CONFIG.shiftsPerDay }, (_, i) => cleanupBagsForShift(i, config.jobs)).join(" / ")}. Bản đồ hiện tối đa ${config.jobs.cleanupMapHints} túi gần nhất.`],
+        ["Phát báo", `Hạn giờ tính theo tuyến đi bộ (${config.jobs.paperDeadline.walkSpeed} m/s), thêm ${config.jobs.paperDeadline.perStopSeconds} giây mỗi điểm, rồi nhân ${config.jobs.paperDeadline.slack}.`],
+        ["Phụ quán", `Món đầu ${config.jobs.stallDifficulty.orderSecondsStart} giây, giảm ${config.jobs.stallDifficulty.stepDown} giây mỗi món, tối thiểu ${config.jobs.stallDifficulty.orderSecondsMin} giây. Bấm sai trừ ${config.jobs.stallDifficulty.wrongPenaltySeconds} giây.`],
+      ],
+    },
     {
       label: "Cây trồng",
       columns: [

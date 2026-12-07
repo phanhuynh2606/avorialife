@@ -21,7 +21,7 @@ import { COOKING_CONFIG } from "./cooking";
 import { ORDERS_CONFIG } from "./orders";
 import { SHIPPER_CONFIG } from "./shipper";
 import { FISHING_CONFIG } from "./fishing";
-import { JOBS_CONFIG } from "./jobs";
+import { DEFAULT_JOB_RULES, JOBS_CONFIG } from "./jobs";
 import { CHAT_CONFIG } from "./chat";
 import { GUILD_CONFIG } from "./guild";
 import { MINIGAME_CONFIG } from "./minigame";
@@ -506,6 +506,7 @@ export const DEFAULT_GAMEPLAY_CONFIG: GameplayConfig = {
   cooking: COOKING_CONFIG,
   orders: ORDERS_CONFIG,
   shipper: SHIPPER_CONFIG,
+  jobs: DEFAULT_JOB_RULES,
   mail: { expireDays: 30, adminExpireDays: 90 },
   social: {
     unlockLevel: 4,

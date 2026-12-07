@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { WORLD_CONFIG } from "./world";
+
 // Làm thêm ngoài phố, Phiếu Giải Trí, Quầy Đổi Quà và mục tiêu tuần "Phố Sạch" (28.7, task 62).
 // Không tốn Thể lực, không XP; trần ca và Xu/ngày cộng chung mọi việc; trần Phiếu Giải Trí dùng chung với mini-game (30/ngày).
 
@@ -31,8 +34,37 @@ export const STALL_RECIPES: readonly StallRecipeDef[] = [
 
 const FIRST_JOB_LEVEL = 3;
 const OTHER_JOBS_LEVEL = 10;
+const PAPER_DEADLINE = { walkSpeed: WORLD_CONFIG.walkSpeed, perStopSeconds: 3, slack: 1.2 };
+const STALL_DIFFICULTY = { orderSecondsStart: 16, orderSecondsMin: 6, stepDown: 2, wrongPenaltySeconds: 2 };
+
+export const JobsConfigSchema = z.object({
+  cleanupBagsByShift: z.array(z.number().int().min(1).max(15)).min(1).max(3)
+    .refine((counts) => counts.every((count, i) => i === 0 || count >= counts[i - 1]!), "Số túi của ca sau phải bằng hoặc nhiều hơn ca trước")
+    .default([6, 10, 15]),
+  cleanupMapHints: z.number().int().min(0).max(3).default(3),
+  paperDeadline: z.object({
+    walkSpeed: z.number().min(0.5).max(5).default(PAPER_DEADLINE.walkSpeed),
+    perStopSeconds: z.number().min(0).max(60).default(PAPER_DEADLINE.perStopSeconds),
+    slack: z.number().min(1).max(3).default(PAPER_DEADLINE.slack),
+  }).strict().default(PAPER_DEADLINE),
+  stallDifficulty: z.object({
+    orderSecondsStart: z.number().min(1).max(90).default(STALL_DIFFICULTY.orderSecondsStart),
+    orderSecondsMin: z.number().min(1).max(90).default(STALL_DIFFICULTY.orderSecondsMin),
+    stepDown: z.number().min(0).max(90).default(STALL_DIFFICULTY.stepDown),
+    wrongPenaltySeconds: z.number().min(0).max(90).default(STALL_DIFFICULTY.wrongPenaltySeconds),
+  }).strict().refine((d) => d.orderSecondsMin <= d.orderSecondsStart, "Thời gian tối thiểu phải nhỏ hơn hoặc bằng thời gian món đầu").default(STALL_DIFFICULTY),
+}).strict();
+
+export type JobsConfig = z.infer<typeof JobsConfigSchema>;
+export const DEFAULT_JOB_RULES = JobsConfigSchema.parse({});
+
+export function cleanupBagsForShift(completedShifts: number, config: JobsConfig) {
+  const counts = config.cleanupBagsByShift;
+  return counts[Math.min(completedShifts, counts.length - 1)]!;
+}
 
 export const JOBS_CONFIG = {
+  ...DEFAULT_JOB_RULES,
   unlockLevel: FIRST_JOB_LEVEL,
   shiftsPerDay: 3,
   dailyXuCap: 240,
@@ -42,7 +74,6 @@ export const JOBS_CONFIG = {
   cleanup: {
     name: "Dọn rác",
     unlockLevel: FIRST_JOB_LEVEL,
-    bags: 15,
     xu: 40,
     timeLimitSec: 180,
     pickRadius: 1.6,
@@ -62,7 +93,7 @@ export const JOBS_CONFIG = {
     xuMin: 40,
     xuMax: 80,
     stopRadius: 4,
-    // tốc độ chuẩn (m/s, xe đạp) để tính giờ chuẩn; quá giờ chuẩn thì Xu giảm dần, quá limitRatio × chuẩn là hết ca
+    // Mốc tính thưởng theo tuyến cũ, độc lập với hạn giờ hoàn thành.
     parSpeed: 3.5,
     limitRatio: 2.5,
   },

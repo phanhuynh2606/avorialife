@@ -2,9 +2,13 @@ import {
   JOBS_CONFIG as J,
   POIS,
   STALL_RECIPES,
+  cleanupBagsForShift,
+  findCityNavigationRoute,
   isNearPoi,
   isWalkable,
+  routeLength,
   type JobCode,
+  type JobsConfig,
 } from "@avoria/game-config";
 
 type Point = { x: number; y: number };
@@ -14,6 +18,10 @@ export interface StallState {
   step: number;
   completed: number;
   mistakes: number;
+  orderNumber: number;
+  orderStartedAt: number;
+  orderEndsAt: number;
+  orderDurationMs: number;
 }
 
 export interface JobSession {
@@ -26,14 +34,17 @@ export interface JobSession {
   endsAt: number;
   /** Phát báo: giờ chuẩn (ms) theo độ dài tuyến. */
   parMs: number;
+  routeMeters?: number;
+  cleanupMapHints?: number;
+  stallDifficulty?: JobsConfig["stallDifficulty"];
 }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const poiAt = (code: string) => POIS.find((p) => p.code === code)?.at;
 
 /** Rải túi rác quanh tâm khu: chỉ chỗ đi được, cách nhau tối thiểu để không chồng lên nhau. */
-function scatter(center: Point, rng: () => number): Point[] {
-  const { bags, spread } = J.cleanup;
+function scatter(center: Point, bags: number, rng: () => number): Point[] {
+  const { spread } = J.cleanup;
   const out: Point[] = [];
   for (let tries = 0; out.length < bags && tries < bags * 60; tries++) {
     const a = rng() * Math.PI * 2;
@@ -45,8 +56,9 @@ function scatter(center: Point, rng: () => number): Point[] {
 }
 
 /** Tuyến phát báo: chọn ngẫu nhiên trong các POI gần Nhà Văn Hóa, đi lần lượt điểm gần nhất kế tiếp. */
-function paperRoute(start: Point, rng: () => number): Point[] {
+export function createPaperRoute(rng: () => number) {
   const { stops, pool, poi } = J.paper;
+  const start = poiAt(poi)!;
   const near = POIS.filter((p) => p.code !== poi)
     .sort((a, b) => dist(a.at, start) - dist(b.at, start))
     .slice(0, pool)
@@ -63,46 +75,78 @@ function paperRoute(start: Point, rng: () => number): Point[] {
     at = left.shift()!;
     route.push(at);
   }
-  return route;
+  let meters = 0;
+  let directMeters = 0;
+  at = start;
+  for (const point of route) {
+    const leg = findCityNavigationRoute(at, point);
+    if (!leg.length) return null;
+    meters += routeLength(leg);
+    directMeters += dist(at, point);
+    at = point;
+  }
+  return { points: route, meters, parMs: (directMeters / J.paper.parSpeed) * 1000 };
 }
 
 function nextRecipeIndex(prev: number, rng: () => number): number {
-  const n = STALL_RECIPES.length;
-  if (n <= 1) return 0;
-  const idx = Math.floor(rng() * n);
-  return idx === prev ? (idx + 1) % n : idx;
+  const lengths = STALL_RECIPES.map((recipe) => recipe.steps.length);
+  const steps = prev < 0
+    ? Math.min(...lengths)
+    : Math.min(Math.max(...lengths), lengths[prev]! + 1);
+  const options = lengths.flatMap((length, i) => (prev < 0 ? length === steps : length >= steps && i !== prev) ? [i] : []);
+  return options[Math.floor(rng() * options.length)] ?? prev;
 }
 
 /** Nhận ca tại chỗ đang đứng; trả chuỗi lỗi khi không nhận được. */
-export function startSession(job: JobCode, area: string | undefined, pos: Point, now: number, rng: () => number): JobSession | string {
+export function startSession(
+  job: JobCode,
+  area: string | undefined,
+  pos: Point,
+  now: number,
+  rng: () => number,
+  completedShifts = 0,
+  config: JobsConfig = J,
+  preparedRoute?: ReturnType<typeof createPaperRoute>,
+): JobSession | string {
   if (job === "cleanup") {
     const center = area && (J.cleanup.areas as readonly string[]).includes(area) ? poiAt(area) : undefined;
     if (!center) return "Khu này không có việc dọn";
     if (!isNearPoi(pos, area!)) return "Hãy tới khu cần dọn rồi nhận việc";
-    const points = scatter(center, rng);
-    return { job, area, points, done: points.map(() => false), startedAt: now, endsAt: now + J.cleanup.timeLimitSec * 1000, parMs: 0 };
+    const bags = cleanupBagsForShift(completedShifts, config);
+    const points = scatter(center, bags, rng);
+    if (points.length !== bags) return "Chưa chuẩn bị đủ túi rác, hãy nhận ca lại";
+    return { job, area, points, done: points.map(() => false), startedAt: now, endsAt: now + J.cleanup.timeLimitSec * 1000, parMs: 0, cleanupMapHints: config.cleanupMapHints };
   }
   if (job === "stall") {
     if (!isNearPoi(pos, J.stall.poi)) return "Hãy tới Quán Ăn Vặt Dì Út để phụ quán";
-    const orderIdx = Math.floor(rng() * STALL_RECIPES.length);
+    const orderIdx = nextRecipeIndex(-1, rng);
+    const { stallDifficulty } = config;
+    const endsAt = now + J.stall.timeLimitSec * 1000;
+    const orderDurationMs = Math.min(endsAt - now, stallDifficulty.orderSecondsStart * 1000);
     return {
       job,
       area: J.stall.poi,
       points: [],
       done: [],
-      stall: { orderIdx, step: 0, completed: 0, mistakes: 0 },
+      stall: {
+        orderIdx, step: 0, completed: 0, mistakes: 0, orderNumber: 0,
+        orderStartedAt: now,
+        orderEndsAt: now + orderDurationMs,
+        orderDurationMs,
+      },
+      stallDifficulty,
       startedAt: now,
-      endsAt: now + J.stall.timeLimitSec * 1000,
+      endsAt,
       parMs: 0,
     };
   }
-  const start = poiAt(J.paper.poi)!;
   if (!isNearPoi(pos, J.paper.poi)) return "Nhận báo ở Nhà Văn Hóa Phường";
-  const points = paperRoute(start, rng);
-  let len = 0;
-  points.reduce((a, b) => ((len += dist(a, b)), b), start);
-  const parMs = (len / J.paper.parSpeed) * 1000;
-  return { job, points, done: points.map(() => false), startedAt: now, endsAt: now + parMs * J.paper.limitRatio, parMs };
+  const route = preparedRoute ?? createPaperRoute(rng);
+  if (!route) return "Chưa tìm được đường phát báo, hãy nhận ca lại";
+  const { walkSpeed, perStopSeconds, slack } = config.paperDeadline;
+  const { points, meters, parMs } = route;
+  const durationMs = Math.ceil((meters / walkSpeed + points.length * perStopSeconds) * slack * 1000);
+  return { job, points, done: points.map(() => false), startedAt: now, endsAt: now + durationMs, parMs, routeMeters: Math.round(meters) };
 }
 
 /** Cập nhật theo vị trí mới; true khi có điểm vừa xong. Phát báo phải giao đúng thứ tự; Phụ quán không dùng di chuyển. */
@@ -121,21 +165,39 @@ export function stepSession(s: JobSession, pos: Point): boolean {
   return hit;
 }
 
-/** Xử lý bấm nguyên liệu cho Phụ quán; server xác thực đúng thứ tự từng bước, sai thì làm lại món hiện tại. */
-export function actStallSession(s: JobSession, ingredient: string, rng: () => number): boolean {
-  if (s.job !== "stall" || !s.stall) return false;
-  const recipe = STALL_RECIPES[s.stall.orderIdx];
-  if (!recipe) return false;
-  if (recipe.steps[s.stall.step] === ingredient) {
-    s.stall.step++;
-    if (s.stall.step >= recipe.steps.length) {
-      s.stall.completed++;
-      s.stall.step = 0;
-      s.stall.orderIdx = nextRecipeIndex(s.stall.orderIdx, rng);
+function advanceOrder(stall: StallState, s: JobSession, difficulty: JobsConfig["stallDifficulty"], now: number, rng: () => number) {
+  stall.orderNumber++;
+  stall.step = 0;
+  stall.orderIdx = nextRecipeIndex(stall.orderIdx, rng);
+  const seconds = Math.max(difficulty.orderSecondsMin, difficulty.orderSecondsStart - stall.orderNumber * difficulty.stepDown);
+  stall.orderStartedAt = now;
+  stall.orderDurationMs = Math.min(s.endsAt - now, seconds * 1000);
+  stall.orderEndsAt = now + stall.orderDurationMs;
+}
+
+export function expireStallOrder(s: JobSession, now: number, rng: () => number): boolean {
+  const { stall, stallDifficulty } = s;
+  if (!stall || !stallDifficulty || now < stall.orderEndsAt || now >= s.endsAt) return false;
+  advanceOrder(stall, s, stallDifficulty, now, rng);
+  return true;
+}
+
+/** Bấm sai quay về bước đầu và mất thời gian của món hiện tại. */
+export function actStallSession(s: JobSession, ingredient: string, rng: () => number, now: number): boolean {
+  const { stall, stallDifficulty } = s;
+  if (!stall || !stallDifficulty || now >= stall.orderEndsAt) return false;
+  const recipe = STALL_RECIPES[stall.orderIdx]!;
+  if (recipe.steps[stall.step] === ingredient) {
+    stall.step++;
+    if (stall.step >= recipe.steps.length) {
+      stall.completed++;
+      advanceOrder(stall, s, stallDifficulty, now, rng);
     }
   } else {
-    s.stall.step = 0;
-    s.stall.mistakes++;
+    stall.step = 0;
+    stall.mistakes++;
+    stall.orderEndsAt -= stallDifficulty.wrongPenaltySeconds * 1000;
+    expireStallOrder(s, now, rng);
   }
   return true;
 }

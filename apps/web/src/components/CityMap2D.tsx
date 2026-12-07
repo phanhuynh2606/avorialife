@@ -11,6 +11,7 @@ import {
 import { clamp, computeViewBox, mapIcon, matchesMapFilter, poiPinColor, POI_IMAGES, type MapFilter } from "./city-map-view";
 import { useJobPins } from "../hooks/use-job-pins";
 import { useCityDiscovery } from "../lib/city-pin";
+import { useJobState } from "../lib/job-state";
 import { isJobPinAvailable, jobPinStatus } from "../lib/city-discovery";
 import styles from "./city-map-hud.module.css";
 
@@ -233,6 +234,13 @@ export function CityMap2D({
   const discovery = useCityDiscovery();
   const marks = suppliedMarks ?? discovery?.marks ?? {};
   const jobs = useJobPins(level, discovery?.daily);
+  const session = useJobState()?.session;
+  const cleanupHints = useMemo(() => {
+    if (session?.job !== "cleanup" || !session.cleanupMapHints) return [];
+    return session.points.filter((_, i) => !session.done[i])
+      .sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))
+      .slice(0, session.cleanupMapHints);
+  }, [session, pos.x, pos.y]);
   const jobsByPoi = useMemo(() => new Map(jobs.map((job) => [job.poi.code, job])), [jobs]);
   const vb = computeViewBox(center.x, center.y, zoom, aspect);
   const headingDeg = (-pos.heading * 180) / Math.PI;
@@ -591,6 +599,12 @@ export function CityMap2D({
       )}
 
       {/* Vị trí & hướng nhìn người chơi */}
+      {cleanupHints.map((point) => (
+        <circle key={`${point.x}:${point.y}`} cx={point.x} cy={point.y} r={4.8 * s}
+          fill="#ffe666" stroke="#442d19" strokeWidth={1.5 * s} pointerEvents="none">
+          <title>Túi rác gần bạn</title>
+        </circle>
+      ))}
       <g transform={`translate(${pos.x} ${pos.y})`} pointerEvents="none">
         <image
           href={mapIcon("player")}

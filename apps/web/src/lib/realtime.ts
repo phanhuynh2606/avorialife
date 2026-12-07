@@ -228,8 +228,8 @@ export function createRealtimeClient(
     quitJob: () => {
       if (socket.connected) socket.emit(RealtimeEvents.JOB_QUIT);
     },
-    jobInfo: () => {
-      if (socket.connected) socket.emit(RealtimeEvents.JOB_INFO);
+    jobInfo: (paperPreview = false) => {
+      if (socket.connected) socket.emit(RealtimeEvents.JOB_INFO, paperPreview);
     },
     leaveInterior: () => {
       if (socket.connected) socket.emit(RealtimeEvents.INTERIOR_LEAVE);

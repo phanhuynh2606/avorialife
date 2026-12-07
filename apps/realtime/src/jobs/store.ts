@@ -1,5 +1,5 @@
 import { applyLedger, countToday, trackStoryQuest, type JobToday, type PrismaClient } from "@avoria/database";
-import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameWeekKey, type JobCode, type QuestConfig } from "@avoria/game-config";
+import { DEFAULT_GAMEPLAY_CONFIG, JOBS_CONFIG as J, SIDE_QUESTS, getGameWeekKey, type JobCode, type JobsConfig, type QuestConfig } from "@avoria/game-config";
 import type { ConfigSource, MinigameConfigSource } from "../minigame/config-source";
 
 // Mặc định cho test; production truyền nguồn đọc bản Published để Admin sửa cốt truyện là ăn ngay
@@ -15,6 +15,7 @@ export interface JobPayResult {
 }
 
 export interface JobStore {
+  config?: ConfigSource<JobsConfig>;
   level(playerId: string): Promise<number>;
   today(playerId: string, now: Date): Promise<JobToday>;
   /** Trả Xu + Phiếu Giải Trí (+ điểm Phố Sạch nếu Dọn rác) trong 1 transaction có khóa người chơi. */
@@ -28,8 +29,10 @@ export function createPrismaJobStore(
   db: Db,
   config: MinigameConfigSource,
   questConfig: ConfigSource<QuestConfig> = DEFAULT_QUEST,
+  jobConfig?: ConfigSource<JobsConfig>,
 ): JobStore {
   return {
+    config: jobConfig,
     async level(playerId) {
       return (await db.player.findUnique({ where: { id: playerId }, select: { level: true } }))?.level ?? 0;
     },

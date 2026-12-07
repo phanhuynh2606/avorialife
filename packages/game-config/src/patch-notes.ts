@@ -24,6 +24,7 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
   minigame: "Trò chơi",
   events: "Sự kiện",
   shipper: "Giao hàng Shipper",
+  jobs: "Việc làm thêm ngoài phố",
   weather: "Thời tiết và mùa vụ",
   marriage: "Kết hôn và farm chung",
   guild: "Hợp Tác Xã",
@@ -31,6 +32,17 @@ const GROUP_LABELS: Record<ConfigDomain, string> = {
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
+  cleanupBagsByShift: "Số túi rác theo ca",
+  cleanupMapHints: "Số túi gần nhất trên bản đồ",
+  paperDeadline: "Hạn giờ phát báo",
+  walkSpeed: "Tốc độ đi bộ tham chiếu (m/s)",
+  perStopSeconds: "Thời gian giao mỗi điểm (giây)",
+  slack: "Hệ số thời gian dự phòng",
+  stallDifficulty: "Thời gian làm món phụ quán",
+  orderSecondsStart: "Thời gian món đầu (giây)",
+  orderSecondsMin: "Thời gian tối thiểu mỗi món (giây)",
+  stepDown: "Số giây giảm sau mỗi món",
+  wrongPenaltySeconds: "Số giây trừ khi bấm sai",
   name: "Tên",
   unlockLevel: "Cấp mở",
   level: "Bậc",

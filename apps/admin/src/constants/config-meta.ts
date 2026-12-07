@@ -202,6 +202,14 @@ export const CONFIG_DOMAINS_META: DomainMeta[] = [
     icon: Bike,
   },
 
+  {
+    id: "jobs",
+    label: "Việc làm thêm",
+    desc: "Số túi rác, hạn tuyến phát báo và thời gian làm món",
+    group: "world",
+    icon: ScrollText,
+  },
+
   // Nhiệm vụ & Vận hành
   {
     id: "quest",

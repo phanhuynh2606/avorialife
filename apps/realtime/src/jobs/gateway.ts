@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Socket } from "socket.io";
 import { JobActIntentSchema, JobStartIntentSchema, RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J, STALL_RECIPES, getGameDayKey, isNearPoi } from "@avoria/game-config";
-import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
+import { JOBS_CONFIG as J, STALL_RECIPES, cleanupBagsForShift, getGameDayKey, isNearPoi, type JobsConfig } from "@avoria/game-config";
+import { actStallSession, createPaperRoute, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "./session";
 import type { JobPayResult, JobStore, JobToday } from "./store";
 
 const PAY_RETRY_DELAYS_MS = [250, 750] as const;
@@ -21,6 +21,9 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   let timer: NodeJS.Timeout | undefined;
   let settling = false;
   let lastToday: JobToday | undefined;
+  let rules: JobsConfig = J;
+  let preparedRoute: ReturnType<typeof createPaperRoute> = null;
+  let cityVisit = 0;
 
   const view = (s: JobSession | null): JobStateEvent["session"] =>
     s && {
@@ -28,6 +31,8 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       area: s.area,
       points: s.points,
       done: [...s.done],
+      routeMeters: s.routeMeters,
+      cleanupMapHints: s.cleanupMapHints,
       ...(s.stall
         ? {
             stall: {
@@ -35,6 +40,10 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
               step: s.stall.step,
               completed: s.stall.completed,
               mistakes: s.stall.mistakes,
+              orderStartedAt: s.stall.orderStartedAt,
+              orderEndsAt: s.stall.orderEndsAt,
+              orderDurationMs: s.stall.orderDurationMs,
+              targetOrders: J.stall.targetOrders,
             },
           }
         : {}),
@@ -45,7 +54,12 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   const emit = async (finished?: JobStateEvent["finished"], today?: JobStateEvent["today"]) => {
     today ??= await deps.store.today(playerId, new Date());
     lastToday = today;
-    socket.emit(RealtimeEvents.JOB_STATE, { today, session: view(session), ...(finished ? { finished } : {}) } satisfies JobStateEvent);
+    socket.emit(RealtimeEvents.JOB_STATE, {
+      today, session: view(session),
+      cleanupBagsNext: cleanupBagsForShift(today.shifts, rules),
+      ...(preparedRoute && { paperPreviewMeters: Math.round(preparedRoute.meters) }),
+      ...(finished ? { finished } : {}),
+    } satisfies JobStateEvent);
   };
 
   const end = async (reason: "done" | "timeout" | "quit") => {
@@ -98,13 +112,32 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
   };
   const safe = (p: Promise<unknown>) => p.catch((e) => console.error("[Realtime] job failed", e));
 
-  socket.on(RealtimeEvents.JOB_INFO, () => {
+  const scheduleDeadline = (s: JobSession) => {
+    clearTimeout(timer);
+    const deadline = s.stall?.orderEndsAt ?? s.endsAt;
+    timer = setTimeout(() => {
+      if (s !== session || settling) return;
+      const now = Date.now();
+      if (now >= s.endsAt) return void safe(end("timeout"));
+      if (expireStallOrder(s, now, Math.random)) void safe(emit(undefined, lastToday));
+      scheduleDeadline(s);
+    }, Math.max(1, deadline - Date.now())).unref();
+  };
+
+  socket.on(RealtimeEvents.JOB_INFO, (paperPreview?: unknown) => {
     if (settling) return;
     const previous = lastToday;
+    const visit = cityVisit;
     void safe((async () => {
-      const today = await deps.store.today(playerId, new Date());
+      const [today, config] = await Promise.all([deps.store.today(playerId, new Date()), deps.store.config?.get() ?? J]);
       // Kết quả đọc cũ không được ghi đè số ca vừa thanh toán.
-      if (!settling && lastToday === previous) await emit(undefined, today);
+      if (!settling && lastToday === previous && visit === cityVisit) {
+        rules = config;
+        if (paperPreview === true && !session && socket.data.zoneId && !socket.data.interior && today.shifts < J.shiftsPerDay) {
+          preparedRoute ??= createPaperRoute(Math.random);
+        }
+        await emit(undefined, today);
+      }
     })());
   });
 
@@ -115,16 +148,21 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     if (!d.pos || !d.zoneId || d.interior) return deps.fail(socket, "NOT_IN_ZONE", "Ra phố rồi nhận việc");
     if (settling) return deps.fail(socket, "JOB_SETTLING", "Đang xác nhận thưởng ca trước");
     if (session) return deps.fail(socket, "JOB_ACTIVE", "Đang làm dở một ca");
+    const visit = cityVisit;
     try {
-      const [level, today] = await Promise.all([deps.store.level(playerId), deps.store.today(playerId, new Date())]);
+      const [level, today, config] = await Promise.all([
+        deps.store.level(playerId), deps.store.today(playerId, new Date()), deps.store.config?.get() ?? J,
+      ]);
       const job = J[parse.data.job];
       if (level < job.unlockLevel) return deps.fail(socket, "LEVEL_LOCKED", `${job.name} mở ở Cấp ${job.unlockLevel}`);
       if (today.shifts >= J.shiftsPerDay) return deps.fail(socket, "DAILY_LIMIT_REACHED", `Hôm nay đã làm đủ ${J.shiftsPerDay} ca`);
-      if (session || settling || !d.pos || !d.zoneId || d.interior) return;
-      const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random);
+      if (visit !== cityVisit || session || settling || !d.pos || !d.zoneId || d.interior) return;
+      rules = config;
+      const s = startSession(parse.data.job, parse.data.area, d.pos, Date.now(), Math.random, today.shifts, config, preparedRoute);
       if (typeof s === "string") return deps.fail(socket, "NOT_IN_RANGE", s);
+      if (s.job === "paper") preparedRoute = null;
       session = s;
-      timer = setTimeout(() => void safe(end("timeout")), s.endsAt - s.startedAt).unref();
+      scheduleDeadline(s);
       await emit(undefined, today);
     } catch (e) {
       console.error("[Realtime] job start failed", e);
@@ -136,14 +174,23 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
     const parse = JobActIntentSchema.safeParse(raw);
     if (!parse.success) return deps.fail(socket, "BAD_JOB_ACT", "Thao tác không hợp lệ");
     if (!session || settling || session.job !== "stall") return;
-    if (Date.now() >= session.endsAt) return void safe(end("timeout"));
+    const now = Date.now();
+    if (now >= session.endsAt) return void safe(end("timeout"));
     const { pos, zoneId, interior } = socket.data;
     if (!pos || !zoneId || interior || !isNearPoi(pos, J.stall.poi))
       return deps.fail(socket, "NOT_IN_RANGE", "Hãy trở lại Quán Ăn Vặt Dì Út để tiếp tục ca");
-    if (actStallSession(session, parse.data.ingredient, Math.random)) void safe(emit(undefined, lastToday));
+    if (expireStallOrder(session, now, Math.random) || actStallSession(session, parse.data.ingredient, Math.random, now)) {
+      scheduleDeadline(session);
+      void safe(emit(undefined, lastToday));
+    }
   });
 
   socket.on(RealtimeEvents.JOB_QUIT, () => void safe(end("quit")));
+  socket.on(RealtimeEvents.ZONE_LEAVE, () => {
+    cityVisit++;
+    preparedRoute = null;
+    void safe(end("quit"));
+  });
 
   return {
     /** Gọi sau mỗi bước đi đã được server duyệt. */
@@ -155,6 +202,7 @@ export function registerJobHandlers<S extends JobSocket>(socket: S, deps: JobDep
       void safe(sessionComplete(session) ? end("done") : emit(undefined, lastToday));
     },
     dispose() {
+      cityVisit++;
       clearTimeout(timer);
       session = null;
     },

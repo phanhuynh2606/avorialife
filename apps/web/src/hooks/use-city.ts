@@ -68,6 +68,7 @@ export function useCity(input: Input) {
   placeRef.current = place;
   const [citySpawn, setCitySpawn] = useState<ZoneSnapshotEvent["self"]>();
   const [cityErr, setCityErr] = useState<string | null>(null);
+  const [pendingCityExit, setPendingCityExit] = useState<(() => void) | null>(null);
   const [cityReconnecting, setCityReconnecting] = useState(false);
   const [incomingChatId, setIncomingChatId] = useState<string>();
   const [chatMessages, setChatMessages] = useState<ChatMessageEvent[]>([]);
@@ -136,6 +137,7 @@ export function useCity(input: Input) {
 
   // Về vườn (tự bấm, bị đá, mất kết nối hẳn)
   const backToFarm = useCallback(() => {
+    setPendingCityExit(null);
     cb.current.closeModals();
     clearSceneFadeTimers();
     setSceneFade(null);
@@ -149,12 +151,21 @@ export function useCity(input: Input) {
     setInterior(null);
   }, [clearSceneFadeTimers, resetCityView, serverInCityRef]);
 
-  const leaveCity = useCallback(() => {
+  const leaveCityNow = useCallback(() => {
     setJobState(null);
     realtimeRef.current?.leaveZone();
     setChatPending(false);
     backToFarm();
   }, [backToFarm]);
+
+  const leaveCity = useCallback((afterExit?: () => void) => {
+    const exit = () => {
+      leaveCityNow();
+      afterExit?.();
+    };
+    if (getJobState()?.session) setPendingCityExit((pending) => pending ?? exit);
+    else exit();
+  }, [leaveCityNow]);
 
   const joinCity = useCallback(() => {
     setCityErr(null);
@@ -301,7 +312,7 @@ export function useCity(input: Input) {
         setSceneFade(null);
         if (placeRef.current === "toCity") setCityErr(msg);
         else if (placeRef.current === "city") {
-          if (fatal) leaveCity();
+          if (fatal) leaveCityNow();
           cb.current.onToast(msg);
         }
       },
@@ -312,7 +323,7 @@ export function useCity(input: Input) {
       realtimeRef.current = null;
       setJobState(null);
     };
-  }, [bridge, clearSceneFadeTimers, resetCityView, backToFarm, leaveCity]);
+  }, [bridge, clearSceneFadeTimers, resetCityView, backToFarm, leaveCityNow]);
 
   useEffect(() => {
     if (place !== "city") return;
@@ -353,6 +364,6 @@ export function useCity(input: Input) {
     place, placeKnown, interior, interiorRoom, sceneFade, sceneFadePending, enterInterior, leaveInterior, citySpawn, cityErr, cityReconnecting, realtimeRef,
     chat: { messages: chatMessages, incomingId: incomingChatId, pending: chatPending, error: chatErr },
     reportMsg, setReportMsg,
-    joinCity, leaveCity, sendMove, sendChat,
+    joinCity, leaveCity, pendingCityExit, cancelCityExit: () => setPendingCityExit(null), sendMove, sendChat,
   };
 }

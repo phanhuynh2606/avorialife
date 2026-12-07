@@ -603,6 +603,8 @@ export type JobActIntent = z.infer<typeof JobActIntentSchema>;
 export interface JobStateEvent {
   /** Hôm nay đã làm bao nhiêu ca / nhận bao nhiêu Xu & Phiếu (trần trong JOBS_CONFIG / MINIGAME_CONFIG). */
   today: { shifts: number; xu: number; tickets: number };
+  cleanupBagsNext?: number;
+  paperPreviewMeters?: number;
   /** Ca đang làm; null = chưa nhận hoặc vừa xong. */
   session: null | {
     job: "cleanup" | "paper" | "stall";
@@ -610,12 +612,18 @@ export interface JobStateEvent {
     points: { x: number; y: number }[];
     /** Điểm đã xong (Dọn rác: túi đã nhặt; Phát báo: các điểm trước `next`; Phụ quán: rỗng). */
     done: boolean[];
+    routeMeters?: number;
+    cleanupMapHints?: number;
     /** Trạng thái ca Phụ quán (chỉ có khi job === "stall"). */
     stall?: {
       orderCode: string;
       step: number;
       completed: number;
       mistakes: number;
+      orderStartedAt: number;
+      orderEndsAt: number;
+      orderDurationMs: number;
+      targetOrders: number;
     };
     startedAt: number;
     endsAt: number;

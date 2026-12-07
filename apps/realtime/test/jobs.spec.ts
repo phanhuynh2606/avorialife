@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { RealtimeEvents, type JobStateEvent } from "@avoria/contracts";
-import { JOBS_CONFIG as J, MINIGAME_CONFIG, POIS, STALL_RECIPES, isWalkable } from "@avoria/game-config";
+import { JOBS_CONFIG as J, JobsConfigSchema, MINIGAME_CONFIG, POIS, STALL_RECIPES, findCityNavigationRoute, isWalkable, routeLength } from "@avoria/game-config";
 import { registerJobHandlers } from "../src/jobs/gateway";
-import { actStallSession, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
+import { actStallSession, expireStallOrder, sessionComplete, sessionXu, startSession, stepSession, type JobSession } from "../src/jobs/session";
 import { createPrismaJobStore, type JobStore } from "../src/jobs/store";
 
 // rng cố định để tuyến/túi rác tái lập được
@@ -16,9 +16,11 @@ describe("Làm thêm ngoài phố", () => {
     expect(startSession("cleanup", area, { x: 0, y: 0 }, 0, seeded())).toBeTypeOf("string");
     expect(startSession("cleanup", "khong_co", at(area), 0, seeded())).toBeTypeOf("string");
     for (const a of J.cleanup.areas) {
-      const s = startSession("cleanup", a, at(a), 0, seeded()) as JobSession;
-      expect(s.points.length, a).toBe(J.cleanup.bags);
-      expect(s.points.every(isWalkable)).toBe(true);
+      for (const [shift, bags] of [6, 10, 15, 15].entries()) {
+        const s = startSession("cleanup", a, at(a), 0, seeded(), shift) as JobSession;
+        expect(s.points.length, a).toBe(bags);
+        expect(s.points.every(isWalkable)).toBe(true);
+      }
     }
   });
 
@@ -35,6 +37,11 @@ describe("Làm thêm ngoài phố", () => {
     expect(startSession("paper", undefined, { x: 0, y: 0 }, 0, seeded())).toBeTypeOf("string");
     const s = startSession("paper", undefined, at(J.paper.poi), 0, seeded()) as JobSession;
     expect(s.points).toHaveLength(J.paper.stops);
+    const meters = s.points.reduce((sum, point, i) =>
+      sum + routeLength(findCityNavigationRoute(s.points[i - 1] ?? at(J.paper.poi), point)), 0);
+    const { walkSpeed, perStopSeconds, slack } = J.paperDeadline;
+    expect(s.routeMeters).toBe(Math.round(meters));
+    expect(s.endsAt).toBe(Math.ceil((meters / walkSpeed + s.points.length * perStopSeconds) * slack * 1000));
     expect(stepSession(s, s.points[1]!)).toBe(false); // nhảy cóc không tính
     s.points.forEach((p) => expect(stepSession(s, p)).toBe(true));
     expect(sessionComplete(s)).toBe(true);
@@ -46,25 +53,34 @@ describe("Làm thêm ngoài phố", () => {
 
   it("Phụ quán: nhận ở Quán Ăn Vặt, bấm đúng thứ tự tăng đơn, bấm sai reset bước, Xu 40–80 theo số đơn", () => {
     expect(startSession("stall", undefined, { x: 0, y: 0 }, 0, seeded())).toBeTypeOf("string");
-    const rng = seeded(7);
+    const rng = () => 0.99;
     const s = startSession("stall", undefined, at(J.stall.poi), 0, rng) as JobSession;
     expect(s.stall).toBeDefined();
     expect(sessionXu(s, 1000)).toBe(0); // chưa xong đơn nào
     // Bấm sai nguyên liệu đầu tiên → reset bước, tăng mistakes
     const firstRecipe = STALL_RECIPES[s.stall!.orderIdx]!;
-    expect(actStallSession(s, "khong_dung", rng)).toBe(true);
+    expect(firstRecipe.steps.length).toBe(Math.min(...STALL_RECIPES.map((recipe) => recipe.steps.length)));
+    expect(actStallSession(s, "khong_dung", rng, 0)).toBe(true);
     expect(s.stall!.step).toBe(0);
     expect(s.stall!.mistakes).toBe(1);
+    expect(s.stall!.orderEndsAt).toBe((J.stallDifficulty.orderSecondsStart - J.stallDifficulty.wrongPenaltySeconds) * 1000);
     // Hoàn thành đúng 1 đơn → đạt xuMin (40)
-    for (const ing of firstRecipe.steps) expect(actStallSession(s, ing, rng)).toBe(true);
+    for (const ing of firstRecipe.steps) expect(actStallSession(s, ing, rng, 1000)).toBe(true);
     expect(s.stall!.completed).toBe(1);
+    expect(s.stall!.orderEndsAt - 1000).toBe((J.stallDifficulty.orderSecondsStart - J.stallDifficulty.stepDown) * 1000);
+    expect(STALL_RECIPES[s.stall!.orderIdx]!.steps.length).toBeGreaterThan(firstRecipe.steps.length);
     expect(sessionXu(s, 5000)).toBe(J.stall.xuMin);
     // Hoàn thành đủ targetOrders → đạt xuMax (80)
     while (s.stall!.completed < J.stall.targetOrders) {
       const r = STALL_RECIPES[s.stall!.orderIdx]!;
-      for (const ing of r.steps) actStallSession(s, ing, rng);
+      for (const ing of r.steps) expect(actStallSession(s, ing, rng, 1000)).toBe(true);
     }
     expect(sessionXu(s, 5000)).toBe(J.stall.xuMax);
+    expect(s.stall!.orderEndsAt - 1000).toBe(J.stallDifficulty.orderSecondsMin * 1000);
+    const expires = s.stall!.orderEndsAt;
+    expect(actStallSession(s, "banh_mi", rng, expires)).toBe(false);
+    expect(expireStallOrder(s, expires, rng)).toBe(true);
+    expect(s.stall).toMatchObject({ completed: J.stall.targetOrders, step: 0, orderStartedAt: expires });
   });
 
   it("Phụ quán: giữ tiến độ khi rời quầy, chốt đúng hạn và thử lại thưởng với cùng mã", async () => {
@@ -111,6 +127,10 @@ describe("Làm thêm ngoài phố", () => {
       const next = recipe();
       next.steps.slice(0, -1).forEach(act);
       await vi.advanceTimersByTimeAsync(0);
+      const orderEndsAt = states.at(-1)!.session!.stall!.orderEndsAt;
+      await vi.advanceTimersByTimeAsync(orderEndsAt - Date.now());
+      expect(states.at(-1)?.session?.stall).toMatchObject({ completed: 1, step: 0, orderStartedAt: orderEndsAt });
+      expect(pay).not.toHaveBeenCalled();
       const deadline = states.at(-1)!.session!.endsAt;
       expect(deadline).toBe(Date.parse("2026-12-06T16:59:59.900Z"));
       vi.setSystemTime(deadline);
@@ -132,7 +152,7 @@ describe("Làm thêm ngoài phố", () => {
     }
   });
 
-  it("cấp 3 mở Dọn rác và giữ Phát báo, Phụ quán ở cấp 10", async () => {
+  it("cấp 3 mở Dọn rác, dùng hạn mức đã publish và hủy ca khi rời phố", async () => {
     vi.useFakeTimers();
     const area = POIS.find((poi) => poi.code === J.cleanup.areas[0])!;
     const raw = Object.assign(new EventEmitter(), { data: { playerId: "p", pos: area.at, zoneId: area.zoneId } });
@@ -140,9 +160,15 @@ describe("Làm thêm ngoài phố", () => {
     const states: JobStateEvent[] = [];
     raw.on(RealtimeEvents.JOB_STATE, (state) => states.push(state));
     const fail = vi.fn();
+    const pay = vi.fn();
     let level = 2;
     const handlers = registerJobHandlers(socket, {
-      store: { level: async () => level, today: async () => ({ shifts: 0, xu: 0, tickets: 0 }), pay: vi.fn() },
+      store: {
+        level: async () => level,
+        today: async () => ({ shifts: 1, xu: 40, tickets: 10 }),
+        config: { get: async () => JobsConfigSchema.parse({ cleanupBagsByShift: [4, 7], cleanupMapHints: 2 }) },
+        pay,
+      },
       fail,
     });
     try {
@@ -158,6 +184,11 @@ describe("Làm thêm ngoài phố", () => {
       raw.emit(RealtimeEvents.JOB_START, { job: "cleanup", area: area.code });
       await vi.advanceTimersByTimeAsync(0);
       expect(states.at(-1)?.session?.job).toBe("cleanup");
+      expect(states.at(-1)?.session?.points).toHaveLength(7);
+      expect(states.at(-1)?.session?.cleanupMapHints).toBe(2);
+      raw.emit(RealtimeEvents.ZONE_LEAVE);
+      expect(states.at(-1)).toMatchObject({ session: null, finished: { reason: "quit" }, today: { shifts: 1 } });
+      expect(pay).not.toHaveBeenCalled();
     } finally {
       handlers.dispose();
       vi.useRealTimers();
