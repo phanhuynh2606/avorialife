@@ -7,6 +7,8 @@ import { SHIPPER_REVIEW_LINES, type ShipperReviewKey } from "./shipper-content";
 import { ShipperIncidentsSchema } from "./shipper-incidents";
 import { shipperEconomyFields } from "./shipper-economy";
 
+export const SHIPPER_TIRED_MESSAGE = "Bạn mệt rồi, ăn gì đó rồi chạy tiếp";
+
 export const SHIPPER_KIND = {
   AGRI: "AGRI",
   FOOD: "FOOD",
@@ -186,6 +188,7 @@ export const ShipperSchema = z
     pinStarPenalty: positiveInt.max(4).default(1),
     incidentChance: ratio.default(0.25),
     incidents: ShipperIncidentsSchema,
+    energyPerOrder: positiveInt.max(100).default(4),
     ...shipperEconomyFields,
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */

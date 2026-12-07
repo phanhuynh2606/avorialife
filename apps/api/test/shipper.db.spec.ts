@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { SHIPPER_ACTION, SHIPPER_GOODS_SOURCE, ShipperDeliverySchema } from "@avoria/contracts";
 import { getDatabaseClient, LedgerReason, Prisma } from "@avoria/database";
 import { shipperPathKey } from "@avoria/domain";
-import { DAY_MS, getGameDayStart, HOUR_MS, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
+import { DAY_MS, getGameDayStart, HOUR_MS, POIS, SHIPPER_KIND, SHIPPER_MISSION, SHIPPER_PRACTICE_STEP, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RedisTokenService } from "../src/modules/auth/services/redis-token.service";
 import { countInventoryItem } from "../src/common/inventory";
@@ -100,9 +100,9 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
     });
 
     it.each([
-      { label: "08:00 cao điểm", hour: 8, peak: true },
-      { label: "15:00 giờ thường", hour: 15, peak: false },
-    ])("khóa người chơi, rollback thiếu hàng và chỉ trả thưởng một lần ($label)", async ({ hour, peak }) => {
+      { label: "08:00 cao điểm", hour: 8, peak: true, availableAtDelivery: 100 },
+      { label: "15:00 giờ thường", hour: 15, peak: false, availableAtDelivery: 1 },
+    ])("khóa người chơi, rollback thiếu hàng và chỉ trả thưởng một lần ($label)", async ({ hour, peak, availableAtDelivery }) => {
       // Realtime trên DB dùng chung quét hạn đơn theo giờ thật, ngoài đồng hồ của test.
       const day = +getGameDayStart() + DAY_MS;
       const at = new Date(day + hour * HOUR_MS);
@@ -128,6 +128,8 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         },
       });
       const playerId = player.id;
+      const { data: shipper } = await config.get("shipper");
+      const { data: energy } = await config.get("energy");
       const board = await service.getBoard(player.id, at);
       expect(board.demand?.peak).toBe(peak);
       const quoted = board.offers.find(
@@ -168,6 +170,11 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         `Túi đồ chưa có đủ ${item.quantity} × ${item.name}`,
       );
       const stocked = await db.inventoryItem.create({ data: slot });
+      await db.player.update({ where: { id: playerId }, data: { energy: 0, energyUpdatedAt: at } });
+      expect((await service.getBoard(playerId, at)).tired).toBe(true);
+      await expect(cmd(SHIPPER_ACTION.ACCEPT, order.id)).rejects.toThrow(SHIPPER_TIRED_MESSAGE);
+      expect(await db.shipperOrder.count({ where: { playerId } })).toBe(0);
+      await db.player.update({ where: { id: playerId }, data: { energy: 100, energyUpdatedAt: at } });
       await cmd(SHIPPER_ACTION.ACCEPT, order.id);
       // Giả lập ca đã kết thúc khi đơn còn đang chạy, không phụ thuộc presence Redis thật.
       const shift = await db.shipperShift.create({
@@ -202,6 +209,10 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(1);
       expect(await db.ledgerTransaction.count({ where: { playerId } })).toBe(0);
       await db.wallet.create({ data: { playerId } });
+      await db.player.update({
+        where: { id: playerId },
+        data: { energy: availableAtDelivery, energyUpdatedAt: deliveryAt },
+      });
 
       const idempotency = randomUUID();
       const competingKey = randomUUID();
@@ -253,9 +264,13 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
         platformFeeXu: 6, distanceM: Math.round(order.distanceM), averageStars: 5, netXu: 266,
       });
       expect(await db.inventoryItem.count({ where: { playerId } })).toBe(0);
+      const spent = Math.min(shipper.energyPerOrder, availableAtDelivery);
       expect(
         await db.player.findUnique({ where: { id: playerId } }),
-      ).toMatchObject({ currentXp: 94n, reputation: 25 });
+      ).toMatchObject({
+        currentXp: 94n, reputation: 25,
+        energy: availableAtDelivery - spent, hunger: energy.needs.max - spent * energy.needs.hunger.perEnergy,
+      });
       expect(
         await db.shipperProfile.findUnique({ where: { playerId } }),
       ).toMatchObject({ reputation: 25, firstTripCompleted: true });
@@ -265,6 +280,7 @@ describe.skipIf(!process.env.RUN_SHIPPER_DB_TESTS)(
       const nextBoard = await service.getBoard(player.id, midnight);
       expect(nextBoard.completedToday).toBe(0);
       expect(nextBoard.averageRating).toBe(5);
+      await db.player.update({ where: { id: playerId }, data: { energy: 100, energyUpdatedAt: midnight } });
       const merchant = {
         ...order, goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
         rewardXu: order.rewardXu - order.goodsXu, goodsXu: 0,

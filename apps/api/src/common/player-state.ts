@@ -171,6 +171,7 @@ export function effectiveEnergyFromSnapshot(
 
 /**
  * Cộng (delta > 0) hoặc trừ (delta < 0) Thể lực sau khi tính phần hồi tự nhiên; không đủ thì từ chối.
+ * Công việc đã hoàn thành có thể dùng allowPartialSpend để tiêu tối đa phần còn lại.
  * Trả về Thể lực còn lại.
  */
 export async function changeEnergy(
@@ -179,19 +180,21 @@ export async function changeEnergy(
   delta: number,
   energyCfg: EnergyConfig,
   now = new Date(),
+  options?: { allowPartialSpend: boolean },
 ): Promise<number> {
   const player = await lockPlayer(tx, playerId);
   const { newEnergy, anchor } = await getEffectiveEnergy(tx, player, energyCfg, now);
-  if (newEnergy + delta < 0) {
+  const appliedDelta = options?.allowPartialSpend ? Math.max(-newEnergy, delta) : delta;
+  if (newEnergy + appliedDelta < 0) {
     throw new BadRequestException(
       `Không đủ Thể lực (cần ${-delta}, hiện có ${newEnergy})`,
     );
   }
-  const energy = Math.min(player.maxEnergy, newEnergy + delta);
+  const energy = Math.min(player.maxEnergy, newEnergy + appliedDelta);
   // Đang đầy rồi mới trừ thì bắt đầu hồi từ bây giờ
   const energyUpdatedAt = newEnergy >= player.maxEnergy ? now : anchor;
   // Làm việc (trừ Thể lực) thì đói và mệt dần theo đúng số Thể lực đã tiêu
-  const needs = delta < 0 ? applyWork(needsOf(player), -delta, player.level, energyCfg.needs, now) : null;
+  const needs = appliedDelta < 0 ? applyWork(needsOf(player), -appliedDelta, player.level, energyCfg.needs, now) : null;
   await tx.player.update({
     where: { id: playerId },
     data: {

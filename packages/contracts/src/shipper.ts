@@ -200,6 +200,7 @@ const firstTripSchema = z.object({
 export const ShipperBoardSchema = z.object({
   serverNow: z.string().datetime(),
   shift: ShipperShiftSchema.nullable().default(null),
+  tired: z.boolean().optional(),
   shiftHistory: ShipperShiftSchema.array().optional(),
   demand: z.object({
     multiplier: z.number().min(1),

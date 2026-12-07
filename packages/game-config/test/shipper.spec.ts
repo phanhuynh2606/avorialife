@@ -84,10 +84,11 @@ describe("config Shipper", () => {
     expect(shipperClassForVehicle(VEHICLES.ebike!)).toBe("MOTO");
     expect(shipperClassForVehicle(VEHICLES.car!)).toBe("CAR");
     // Config cũ đã publish còn dailyLimit, chưa có fareTiers vẫn đọc được
-    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, gardenOrderShare: _g, ...old } = SHIPPER_CONFIG;
+    const { fareTiers: _f, registrationFeeXu: _r, rankUpFeeXu: _u, gardenOrderShare: _g, energyPerOrder: _e, ...old } = SHIPPER_CONFIG;
     expect(parseConfigPayload("shipper", { ...old, dailyLimit: 15 })).toMatchObject({
       fareTiers: SHIPPER_CONFIG.fareTiers,
       gardenOrderShare: SHIPPER_CONFIG.gardenOrderShare,
+      energyPerOrder: SHIPPER_CONFIG.energyPerOrder,
     });
   });
 

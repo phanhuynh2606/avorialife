@@ -192,6 +192,7 @@ export const FIELD_LABELS: Record<string, string> = {
   nightBonus: "Khung và tỉ lệ tăng cước ban đêm",
   maxBonusPct: "Trần cộng dồn hệ số tăng cước",
   platformFeePct: "Tỉ lệ phí dịch vụ trên cước giao",
+  energyPerOrder: "Thể lực tiêu hao khi giao xong một đơn",
   offerWaitSeconds: "Chờ lời mời sau chuyến thường (giây)",
   peakOfferWaitSeconds: "Chờ lời mời trong cao điểm (giây)",
   startMinute: "Giờ bắt đầu (phút sau nửa đêm)",

@@ -15,7 +15,7 @@ import {
   type ShipperHandoffInput,
 } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
-import { POIS, SHIPPER_MISSION } from "@avoria/game-config";
+import { POIS, SHIPPER_MISSION, SHIPPER_TIRED_MESSAGE } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
@@ -62,6 +62,7 @@ export function shipperGoodsShortage(
 
 interface ShipperOfferCardProps {
   offer: ShipperOfferEvent | null;
+  tired?: boolean;
   bag: readonly FarmItem[];
   clockOffset: number;
   onRefresh: () => Promise<void>;
@@ -70,6 +71,7 @@ interface ShipperOfferCardProps {
 
 export function ShipperOfferCard({
   offer,
+  tired,
   bag,
   clockOffset,
   onRefresh,
@@ -79,9 +81,10 @@ export function ShipperOfferCard({
   const { act, busy, error } = usePanelAction(onRefresh, () => undefined);
   useEffect(() => {
     if (!offer) return;
+    void onRefresh().catch(() => undefined);
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
-  }, [offer]);
+  }, [offer, onRefresh]);
 
   async function respond(action: ShipperAction, orderId: string) {
     if (await act(ApiRoutes.SHIPPER.BASE + "/" + action, { orderId }))
@@ -118,14 +121,14 @@ export function ShipperOfferCard({
         </button>
         <button
           className="gpn-btn sm"
-          disabled={busy || !!shortage}
+          disabled={busy || tired || !!shortage}
           type="button"
           onClick={() => void respond(SHIPPER_ACTION.ACCEPT, offer.offer.id)}
         >
           Nhận
         </button>
       </div>
-      {shortage && <p className="gpn-obar">{shortage}</p>}
+      {(tired || shortage) && <p className="gpn-obar">{tired ? SHIPPER_TIRED_MESSAGE : shortage}</p>}
       {error && (
         <p className="gpn-err" role="alert">
           {error}
@@ -179,7 +182,7 @@ export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card 
         </span>
       </button>
       {receiving && !active && (
-        <ShipperOfferCard {...card} key={card.offer?.offer.id} />
+        <ShipperOfferCard {...card} tired={board?.tired} key={card.offer?.offer.id} />
       )}
       {active && !needsIncident && (going || (active.status === SHIPPER_STATUS.RETURNING && active.incident)) && (
         <button className={styles.status} type="button" disabled={busy}

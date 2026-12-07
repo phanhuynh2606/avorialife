@@ -21,6 +21,7 @@ import {
 import { api } from "../lib/api";
 
 const INCIDENT_REFRESH_MS = 4_000;
+const TIRED_REFRESH_MS = 5_000;
 
 export function useShipperOfferBadge(offer: ShipperOfferEvent | null, clockOffset: number) {
   const [expired, setExpired] = useState<ShipperOfferEvent | null>(null);
@@ -99,7 +100,8 @@ export function useShipper({
         ? getGameDayStart(new Date(now)).getTime() + DAY_MS
         : Infinity;
     const next = Math.min(deadline ? Date.parse(deadline) : Infinity, midnight,
-      (open || receiving) ? board.demand?.nextChangeAt ?? Infinity : Infinity);
+      (open || receiving) ? board.demand?.nextChangeAt ?? Infinity : Infinity,
+      (open || receiving) && board.tired ? now + TIRED_REFRESH_MS : Infinity);
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(
       () => void refresh().catch(() => undefined),

@@ -29,6 +29,7 @@ import {
   SHIPPER_REGISTER_POI,
   SHIPPER_REGISTER_DIALOGUE,
   SHIPPER_TUTORIAL_STEPS,
+  SHIPPER_TIRED_MESSAGE,
   SHIPPER_VEHICLE_TIER,
 } from "@avoria/game-config";
 import { useEffect, useState } from "react";
@@ -472,7 +473,8 @@ export function ShipperPanel({
                 Nhận đơn tiếp sau <b className="num">{clock(cooldown)}</b>
               </p>
             )}
-            {!active && board.offers.length > 0 && (
+            {!active && board.tired && <p className="gpn-obar" role="status">{SHIPPER_TIRED_MESSAGE}</p>}
+            {!active && !board.tired && board.offers.length > 0 && (
               <p>
                 Đồng hồ chạy ngay khi nhận đơn. Hãy đến gần điểm đón trước khi
                 nhận.
@@ -480,7 +482,7 @@ export function ShipperPanel({
             )}
           </div>
           {receiving && inCity && !active && offer && (
-            <ShipperOfferCard key={offer.offer.id} offer={offer} bag={bag} clockOffset={clockOffset}
+            <ShipperOfferCard key={offer.offer.id} offer={offer} bag={bag} clockOffset={clockOffset} tired={board.tired}
               onRefresh={onRefresh} onOfferAnswered={onOfferAnswered} />
           )}
           {active && to ? (
@@ -576,6 +578,7 @@ export function ShipperPanel({
                         type="button"
                         disabled={
                           busy ||
+                          board.tired ||
                           cooldown > 0 ||
                           needsMotor ||
                           needsShift ||

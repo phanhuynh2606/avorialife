@@ -120,6 +120,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   nightBonus: "Tăng cước Crab ban đêm",
   maxBonusPct: "Trần tăng cước Crab",
   platformFeePct: "Phí dịch vụ Crab",
+  energyPerOrder: "Thể lực tiêu hao mỗi đơn Crab",
   offerWaitSeconds: "Chờ lời mời Crab sau chuyến thường",
   peakOfferWaitSeconds: "Chờ lời mời Crab trong cao điểm",
   startMinute: "Giờ bắt đầu khung cước",

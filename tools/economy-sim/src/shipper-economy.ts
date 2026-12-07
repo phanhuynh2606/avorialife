@@ -1,4 +1,5 @@
 import {
+  applyWork,
   calculateLazyEnergyRecovery,
   dryHarvestDue,
   GAME_DAY_OFFSET_MS,
@@ -7,7 +8,10 @@ import {
   harvestYield,
   HOUR_MS,
   hashUnit,
+  hungerAfterFood,
+  isHungry,
   pickShipperRoutes,
+  planFoodIntake,
   rollPlotIssues,
   SHIPPER_CLASS,
   SHIPPER_KIND,
@@ -17,6 +21,7 @@ import {
   shipperFarePct,
   shipperRatingTip,
   WEATHER,
+  type NeedsState,
   type ShipperRoute,
 } from "@avoria/game-config";
 import { CROPS } from "./farm";
@@ -142,7 +147,105 @@ function shipperDay(
     { xu: 0, ms: 0 },
   ];
   let trips = 0;
+  const { energy, food, shop, cooking } = CONFIG;
+  const maxEnergy = energy.DEFAULT_MAX_ENERGY;
+  let stamina = maxEnergy;
+  let anchor = new Date(start);
+  let needs: NeedsState = {
+    hunger: energy.needs.max,
+    clean: energy.needs.max,
+    mood: energy.needs.max,
+    needsDay: null,
+    moodDropToday: 0,
+    moodGains: {},
+  };
+  let foodState = {
+    foodEnergyToday: 0,
+    foodEnergyResetAt: null as Date | null,
+    digestUntil: null as Date | null,
+  };
+  let shopMeals = 0;
+  let foodXu = 0;
+  let mealCost = 0;
+  let firstFatigueMinutes: number | null = null;
+  let previousTripAt = start;
+  const shopMeal = Object.values(shop.meals).sort(
+    (a, b) => a.priceXu / a.energy - b.priceXu / b.energy,
+  )[0];
+  const cookedMeal = Object.values(cooking.recipes)
+    .filter((recipe) => recipe.unlockLevel <= level)
+    .map((recipe) => ({ energy: recipe.energy, priceXu: recipe.sellXu }))
+    .sort((a, b) => a.priceXu / a.energy - b.priceXu / b.energy)[0];
+  const recoveryMinutes = () =>
+    energy.NATURAL_RECOVER_MINUTES *
+    (isHungry(needs.hunger, level, energy.needs)
+      ? energy.needs.hunger.slowRecoverFactor
+      : 1);
+  function recover() {
+    const state = calculateLazyEnergyRecovery(
+      stamina,
+      maxEnergy,
+      anchor,
+      new Date(at),
+      {
+        ...energy,
+        NATURAL_RECOVER_MINUTES: recoveryMinutes(),
+      },
+    );
+    stamina = state.newEnergy;
+    anchor = state.anchor;
+  }
   while (at < start + hours * HOUR_MS) {
+    recover();
+    if (stamina < cfg.energyPerOrder) {
+      firstFatigueMinutes ??= (at - start) / MINUTE_MS;
+      const fromShop = !!shopMeal && shopMeals < shop.mealsDailyLimit;
+      const meal = fromShop ? shopMeal : cookedMeal;
+      const plan =
+        meal &&
+        planFoodIntake(
+          {
+            ...foodState,
+            energy: stamina,
+            maxEnergy,
+            hungerRoom: needs.hunger < energy.needs.max,
+          },
+          meal.energy,
+          new Date(at),
+          food,
+        );
+      if (meal && plan?.ok && at + ACTION_MS < start + hours * HOUR_MS) {
+        stamina += plan.recovered;
+        needs.hunger = hungerAfterFood(
+          needs.hunger,
+          meal.energy,
+          level,
+          energy.needs,
+        );
+        foodState = {
+          foodEnergyToday: plan.foodEnergyToday,
+          foodEnergyResetAt: plan.dayStart,
+          digestUntil: plan.digestUntil,
+        };
+        foodXu += meal.priceXu;
+        mealCost += meal.priceXu;
+        if (fromShop) shopMeals++;
+        at += ACTION_MS;
+        continue;
+      }
+      const readyAt =
+        +anchor +
+        (cfg.energyPerOrder - stamina) * recoveryMinutes() * MINUTE_MS;
+      at =
+        meal &&
+        plan &&
+        !plan.ok &&
+        plan.reason === "DIGESTING" &&
+        foodState.digestUntil
+          ? Math.min(readyAt, +foodState.digestUntil)
+          : readyAt;
+      continue;
+    }
     const route = routes[Math.floor(random() * routes.length)]!;
     const rule = cfg.rules[route.kind];
     const demand = shipperDemandAt(
@@ -178,17 +281,30 @@ function shipperDay(
       paid.platformFeeXu -
       fuel;
     const bracket = brackets[trips < 15 ? 0 : trips < 30 ? 1 : 2]!;
-    bracket.xu += xu;
-    bracket.ms += trip;
+    bracket.xu += xu - mealCost;
+    mealCost = 0;
     trips++;
     at += trip;
+    bracket.ms += at - previousTripAt;
+    previousTripAt = at;
+    recover();
+    stamina -= cfg.energyPerOrder;
+    needs = applyWork(
+      needs,
+      cfg.energyPerOrder,
+      level,
+      energy.needs,
+      new Date(at),
+    );
   }
   const rates = brackets.map((bracket) =>
     bracket.ms ? (bracket.xu * HOUR_MS) / bracket.ms : null,
   );
   return {
     trips,
-    xu: brackets.reduce((sum, bracket) => sum + bracket.xu, 0),
+    xu: brackets.reduce((sum, bracket) => sum + bracket.xu, 0) - mealCost,
+    foodXu,
+    firstFatigueMinutes,
     rates,
     vehicle: vehicle.name,
   };
@@ -217,7 +333,7 @@ export function renderShipperEconomy() {
         const [, secondRate, lateRate] = run.rates;
         if (lateRate != null && secondRate != null && lateRate >= secondRate)
           warnings.push(`- ${label} · Xu/giờ từ đơn 31 chưa giảm.`);
-        return `| ${level} | ${hours} | ${rainy ? "Mưa" : "Khô"} | ${run.vehicle} | ${run.trips} | ${fmt(run.xu)} | ${fmt(farm.xu)} · ${farm.name} | ${run.rates.map((rate) => (rate === null ? "—" : fmt(rate))).join(" | ")} |`;
+        return `| ${level} | ${hours} | ${rainy ? "Mưa" : "Khô"} | ${run.vehicle} | ${run.trips} | ${run.firstFatigueMinutes == null ? "—" : fmt(run.firstFatigueMinutes)} | ${fmt(run.foodXu)} | ${fmt(run.xu)} | ${fmt(farm.xu)} · ${farm.name} | ${run.rates.map((rate) => (rate === null ? "—" : fmt(rate))).join(" | ")} |`;
       }),
     );
   });
@@ -230,10 +346,12 @@ export function renderShipperEconomy() {
     "",
     "Shipper lấy tuyến đủ cấp từ bộ sinh của game, đạp xe ở cấp 5 và 10, dùng xe máy đủ cấp ở cấp 18 và 30, giả định tất cả đơn thường đạt 5 sao. Thời gian gồm quãng đón giả định bằng nửa tuyến giao, hai thao tác 15 giây theo v3, chờ món và chờ lời mời. Lãi trừ phí app và xăng/điện theo tuyến giao, loại giá hàng hoàn lại và các khoản một lần. Thu nhập thực tế còn phụ thuộc mật độ đơn, đơn VIP, tình huống, đường vòng, pin/xăng và thao tác của người chơi.",
     "",
+    `Shipper bắt đầu đầy Thể lực và No bụng, tiêu ${cfg.energyPerOrder} Thể lực khi giao mỗi đơn và có hồi tự nhiên theo mức No bụng. Khi thiếu sức nhận đơn, mô hình chọn món có chi phí mỗi điểm thấp nhất ở Tiệm tiện lợi đến giới hạn mua trong ngày, rồi ăn món nấu sẵn đã chuẩn bị. Món nấu được tính theo giá Xu có thể bán, mỗi lần ăn mất 15 giây. Mô hình áp dụng thời gian tiêu hóa và trần hồi Thể lực từ ăn uống; khi chưa thể ăn thì chờ hồi tự nhiên. Chưa tính thời gian nấu hoặc đi mua món.`,
+    "",
     "Trồng trọt dùng số ô đã mở đủ ở mỗi cấp, năng lượng đầy đầu phiên và hồi tự nhiên, hành động 15 giây, giá/xuất lượng/hạt giống và vấn đề ô từ config. Chọn cây đơn canh có lãi ròng cao nhất trong ca, bán ngay và trừ tiền giống. Đất để khô trong ca khô và được tưới tự động trong ca mưa. Mô hình chỉ tính trồng và thu hoạch.",
     "",
-    "| Cấp | Giờ | Thời tiết | Xe | Đơn | Crab ròng Xu/ngày | Trồng trọt ròng Xu/ngày | Xu/giờ đơn 1–15 | Xu/giờ đơn 16–30 | Xu/giờ từ đơn 31 |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Cấp | Giờ | Thời tiết | Xe | Đơn | Phút trước khi mệt lần đầu | Tiền ăn (Xu) | Crab ròng sau tiền ăn (Xu/ngày) | Trồng trọt ròng Xu/ngày | Xu/giờ đơn 1–15 | Xu/giờ đơn 16–30 | Xu/giờ từ đơn 31 |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
     "## Cảnh báo cân bằng",

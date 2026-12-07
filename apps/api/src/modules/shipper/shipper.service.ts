@@ -59,6 +59,7 @@ import {
   SHIPPER_APPRENTICE_TITLE,
   SHIPPER_MISSION,
   SHIPPER_PRACTICE_STEP,
+  SHIPPER_TIRED_MESSAGE,
   SHIPPER_VEHICLE_TIER,
   shipperClassAtLeast,
   shipperClassForVehicle,
@@ -76,7 +77,7 @@ import {
   removeInventoryItem,
 } from "../../common/inventory";
 import { withIdempotency } from "../../common/idempotency";
-import { grantXp, lockPlayer } from "../../common/player-state";
+import { changeEnergy, getEffectiveEnergy, grantXp, lockPlayer } from "../../common/player-state";
 import { withAnalyticsTransaction } from "../analytics/record-event";
 import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -161,8 +162,8 @@ export class ShipperService {
   }
 
   async getBoard(playerId: string, at?: Date): Promise<ShipperBoard> {
-    const [[{ data: cfg }, { data: vehicles }], { data: weather }] = await Promise.all([
-      this.settings(), this.config.get("weather"),
+    const [[{ data: cfg }, { data: vehicles }], { data: weather }, { data: energy }] = await Promise.all([
+      this.settings(), this.config.get("weather"), this.config.get("energy"),
     ]);
     return this.prisma.$transaction(async (tx) => {
       const player = await lockPlayer(tx, playerId);
@@ -276,6 +277,7 @@ export class ShipperService {
       }) : [];
       return shipperBoardView(now, cfg, completedToday, {
         profile,
+        tired: unlocked && (await getEffectiveEnergy(tx, player, energy, now)).newEnergy < cfg.energyPerOrder,
         shift: shiftView(shifts[0] ?? null),
         shiftHistory: shifts.filter((shift) => shift.endedAt).slice(0, 20).map((shift) => shiftView(shift)),
         demand: unlocked ? shipperCalendar(now, cfg, weather) : undefined,
@@ -420,6 +422,9 @@ export class ShipperService {
               throw new ConflictException("Đơn không phù hợp với xe đang chọn. Hãy tải lại bảng đơn.");
             const blocked = this.blocked(profile, required);
             if (blocked) throw new BadRequestException(blocked);
+            const { data: energyCfg } = await this.config.get("energy");
+            if ((await getEffectiveEnergy(tx, player, energyCfg, now)).newEnergy < cfg.energyPerOrder)
+              throw new BadRequestException(SHIPPER_TIRED_MESSAGE);
             const shift = await tx.shipperShift.findFirst({ where: { playerId, endedAt: null } });
             const visit = shift && await getCityVisit(this.redis, playerId);
             const currentShift = visit?.cityVisit === shift?.cityVisit ? shift : null;
@@ -639,6 +644,7 @@ export class ShipperService {
             offer.xp + bonus.xp + missionBonus.xp,
             energyCfg.needs,
           );
+          await changeEnergy(tx, playerId, -cfg.energyPerOrder, energyCfg, arrivedAt, { allowPartialSpend: true });
           await tx.player.update({
             where: { id: playerId },
             data: { reputation: { increment: reputationGained } },

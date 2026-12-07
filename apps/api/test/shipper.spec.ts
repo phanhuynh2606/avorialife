@@ -12,6 +12,8 @@ import { syncShipperIncident } from "../src/modules/shipper/shipper-incident";
 const {
   applyLedger,
   grantXp,
+  getEffectiveEnergy,
+  changeEnergy,
   lockPlayer,
   addInventoryItem,
   countInventoryItem,
@@ -19,6 +21,8 @@ const {
 } = vi.hoisted(() => ({
   applyLedger: vi.fn(),
   grantXp: vi.fn(),
+  getEffectiveEnergy: vi.fn(),
+  changeEnergy: vi.fn(),
   lockPlayer: vi.fn(),
   addInventoryItem: vi.fn(),
   countInventoryItem: vi.fn(),
@@ -28,7 +32,7 @@ vi.mock("@avoria/database", async (original) => ({
   ...(await original<typeof import("@avoria/database")>()),
   applyLedger,
 }));
-vi.mock("../src/common/player-state", () => ({ grantXp, lockPlayer }));
+vi.mock("../src/common/player-state", () => ({ grantXp, lockPlayer, getEffectiveEnergy, changeEnergy }));
 vi.mock("../src/common/inventory", () => ({
   addInventoryItem,
   countInventoryItem,
@@ -168,6 +172,7 @@ beforeEach(() => {
   applyLedger.mockResolvedValue({ gold: 900n });
   redis.readHash.mockResolvedValue({});
   grantXp.mockResolvedValue({ player: { level: 18 }, xp: 94 });
+  getEffectiveEnergy.mockResolvedValue({ newEnergy: 100, anchor: acceptedAt });
   countInventoryItem.mockResolvedValue(1);
   tx.inventoryItem.deleteMany.mockResolvedValue({ count: 1 });
 });
@@ -470,6 +475,8 @@ describe("ShipperService", () => {
       "SHIPPER_BONUS", { type: "shipper", id: orderId }, `shipper:bonus:${orderId}`);
     await expect(service.command("p1", "deliver", orderId, "m3-last", stoppedAt)).resolves.toEqual(receipt);
     expect(tx.playerTitle.createMany).toHaveBeenCalledTimes(1);
+    expect(changeEnergy).toHaveBeenCalledExactlyOnceWith(tx, "p1", -DEFAULT_GAMEPLAY_CONFIG.shipper.energyPerOrder,
+      DEFAULT_GAMEPLAY_CONFIG.energy, stoppedAt, { allowPartialSpend: true });
   });
   it("bật ca cần đang ngồi đúng xe; kết ca giữ đơn đang chạy", async () => {
     const shift = {
@@ -928,6 +935,8 @@ describe("ShipperService", () => {
       service.command("p1", "deliver", orderId, "deliver", doneAt),
     ).resolves.toEqual(first);
     expect(applyLedger).toHaveBeenCalledTimes(3);
+    expect(changeEnergy).toHaveBeenCalledExactlyOnceWith(tx, "p1", -DEFAULT_GAMEPLAY_CONFIG.shipper.energyPerOrder,
+      DEFAULT_GAMEPLAY_CONFIG.energy, doneAt, { allowPartialSpend: true });
   });
 
   it("giữ hệ số lúc nhận qua mốc hết cao điểm, thu phí trên cước đơn 31 và tách hoàn giá hàng", async () => {
