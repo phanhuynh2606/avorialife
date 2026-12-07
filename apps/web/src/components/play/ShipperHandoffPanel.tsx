@@ -1,0 +1,241 @@
+"use client";
+
+import {
+  SHIPPER_HANDOFF as H,
+  type ShipperActive,
+  type ShipperHandoffInput,
+} from "@avoria/contracts";
+import type { GameBridge } from "@avoria/game-client/bridge";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import styles from "./ShipperHandoffPanel.module.css";
+
+type Props = {
+  handoff: NonNullable<ShipperActive["handoff"]>;
+  clockOffset: number;
+  busy: boolean;
+  error?: string;
+  bridge?: GameBridge;
+  onStep: (input: ShipperHandoffInput) => void;
+};
+
+export function ShipperHandoffPanel({
+  handoff,
+  clockOffset,
+  busy,
+  error,
+  bridge,
+  onStep,
+}: Props) {
+  const panel = useRef<HTMLElement>(null);
+  const [now, setNow] = useState(Date.now);
+  const [pin, setPin] = useState("");
+  const [remindHelmet, setRemindHelmet] = useState(false);
+  const remaining = Math.max(0, (handoff.readyAt ?? 0) - (now + clockOffset));
+  useEffect(() => {
+    if (!handoff.readyAt || handoff.readyAt <= Date.now() + clockOffset) return;
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current + clockOffset >= (handoff.readyAt ?? 0)) clearInterval(timer);
+    }, 200);
+    return () => clearInterval(timer);
+  }, [handoff.readyAt, clockOffset]);
+  useEffect(
+    () =>
+      bridge?.onEvent((event) => {
+        if (event.type !== "shipperHandoffAnchor") return;
+        panel.current?.style.setProperty("--handoff-x", `${event.x * 100}%`);
+        panel.current?.style.setProperty("--handoff-y", `${event.y * 100}%`);
+      }),
+    [bridge],
+  );
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest("input, textarea, [contenteditable]"))
+      )
+        return;
+      const button = /^[1-3]$/.test(event.key)
+        ? panel.current?.querySelector<HTMLButtonElement>(
+            `button[data-key="${event.key}"]:not(:disabled)`,
+          )
+        : undefined;
+      if (!button) return;
+      event.preventDefault();
+      button.click();
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
+  function submitPin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!busy && /^\d{4}$/.test(pin)) {
+      onStep({ step: H.PIN, pin });
+      setPin("");
+    }
+  }
+
+  const [step] = handoff.actions;
+  const primary: { label: string; input: ShipperHandoffInput } | null =
+    step === H.INSPECT
+      ? {
+          label: `Kiểm bao ${(handoff.inspected ?? 0) + 1}`,
+          input: { step, index: handoff.inspected ?? 0 },
+        }
+      : step === H.REPLACE
+        ? { label: "Đổi bao bị lỗi", input: { step } }
+        : step === H.STRAP
+          ? { label: "Chằng thùng và nhận hàng", input: { step } }
+          : step === H.CALL
+            ? { label: "Gọi khách ra nhận", input: { step } }
+            : step === H.GIVE
+              ? { label: "Giao hàng cho khách", input: { step } }
+              : step === H.LOAN_HELMET
+                ? { label: "Đưa mũ và đón khách", input: { step } }
+                : step === H.RETURN_HELMET
+                  ? { label: "Thu mũ và trả khách", input: { step } }
+                  : null;
+  const pack = step === H.PACK_CUP || step === H.PACK_FOOD ? step : null;
+  return (
+    <section
+      ref={panel}
+      className={`${styles.panel} ${bridge ? styles.anchored : ""}`}
+      aria-label="Thao tác giao nhận Crab"
+    >
+      <h3>Giao nhận Crab</h3>
+      {handoff.door && <p>Xuống xe và đi bộ tới cửa để giao hàng.</p>}
+      {step === H.INSPECT && (
+        <p>
+          Đã kiểm {handoff.inspected}/{handoff.quantity} bao.
+        </p>
+      )}
+      {step === H.REPLACE && <p>Bao vừa kiểm bị lỗi.</p>}
+      {primary && (
+        <button
+          type="button"
+          data-key="1"
+          disabled={busy}
+          onClick={() => onStep(primary.input)}
+        >
+          <kbd>1</kbd> {primary.label}
+        </button>
+      )}
+      {step === H.RETURN_HELMET &&
+        handoff.actions.includes(H.LEAVE_HELMET) &&
+        (remindHelmet ? (
+          <>
+            <p>Bạn chưa thu mũ của khách. Vẫn kết thúc chuyến?</p>
+            <button
+              type="button"
+              data-key="2"
+              disabled={busy}
+              onClick={() => onStep({ step: H.LEAVE_HELMET })}
+            >
+              <kbd>2</kbd> Kết thúc chuyến
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            data-key="2"
+            disabled={busy}
+            onClick={() => setRemindHelmet(true)}
+          >
+            <kbd>2</kbd> Bỏ qua thu mũ
+          </button>
+        ))}
+      {step === H.MATCH &&
+        (remaining > 0 ? (
+          <>
+            <p>Quán đang chuẩn bị món · {Math.ceil(remaining / 1000)} giây</p>
+            <progress
+              aria-label="Quán chuẩn bị món"
+              value={Math.max(0, (handoff.prepSeconds ?? 1) * 1000 - remaining)}
+              max={(handoff.prepSeconds ?? 1) * 1000}
+            />
+          </>
+        ) : (
+          <>
+            <p>
+              Mã trên app · <b>{handoff.ticket}</b>. Chọn túi có mã trùng.
+            </p>
+            <div className={styles.choices}>
+              {handoff.choices?.map((code, index) => (
+                <button
+                  key={code}
+                  type="button"
+                  data-key={index + 1}
+                  disabled={busy}
+                  onClick={() => onStep({ step: H.MATCH, index })}
+                >
+                  <kbd>{index + 1}</kbd> {code}
+                </button>
+              ))}
+            </div>
+          </>
+        ))}
+      {pack && (
+        <div className={styles.pack}>
+          <span
+            draggable={!busy}
+            onDragStart={(e) => e.dataTransfer.setData("text/plain", pack)}
+          >
+            {pack === H.PACK_CUP ? "Ly nước" : "Hộp đồ ăn"}
+          </span>
+          <button
+            type="button"
+            data-key="1"
+            disabled={busy}
+            onClick={() => onStep({ step: pack })}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (!busy && e.dataTransfer.getData("text/plain") === pack)
+                onStep({ step: pack });
+            }}
+          >
+            <kbd>1</kbd>{" "}
+            {pack === H.PACK_CUP
+              ? "Đặt ly vào khay"
+              : "Xếp hộp vào túi giữ nhiệt"}
+          </button>
+        </div>
+      )}
+      {step === H.PIN && (
+        <form onSubmit={submitPin}>
+          <p aria-live="polite">
+            {handoff.callback ? "Khách gọi lại, nhắc mã" : "Khách đọc mã"} ·{" "}
+            <b>{handoff.pin}</b>
+          </p>
+          {!handoff.callback && !!handoff.wrongPins && (
+            <p>Mã chưa đúng. Bạn đã nhập sai {handoff.wrongPins} lần.</p>
+          )}
+          <label>
+            Mã nhận hàng
+            <input
+              value={pin}
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, ""))}
+            />
+          </label>
+          <button
+            type="submit"
+            data-key="1"
+            disabled={busy || pin.length !== 4}
+          >
+            Xác nhận mã
+          </button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}

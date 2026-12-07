@@ -178,6 +178,10 @@ export const ShipperSchema = z
     arrivalHoldSeconds: z.number().positive().max(10).default(2),
     arrivalSampleMs: positiveInt.min(SHIPPER_ARRIVAL_SAMPLING.minMs).max(SHIPPER_ARRIVAL_SAMPLING.maxMs).default(500),
     arrivalBufferSize: positiveInt.min(64).max(512).default(240),
+    prepSeconds: positiveInt.min(10).max(60).default(10),
+    handoffRadiusM: z.number().positive().max(10).default(2.5),
+    pinWrongAttempts: positiveInt.max(10).default(3),
+    pinStarPenalty: positiveInt.max(4).default(1),
     timeMultiplier: z.number().min(1).max(10),
     /** @deprecated Chỉ giữ để đọc config đã publish. */
     tipPct: ratio.optional(),

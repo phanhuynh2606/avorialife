@@ -7,7 +7,7 @@ import { SHIPPER_ORANGE_BOX, type VehicleCode } from "@avoria/game-config";
 const CRAB_RED = "#d64c32";
 const CRAB_ORANGE = "#f7824e";
 
-export function ShipperUniform({ avatar }: { avatar: Object3D }) {
+export function ShipperUniform({ avatar, helmetOnly = false }: { avatar: Object3D; helmetOnly?: boolean }) {
   const helmet = useRef<Group>(null);
   const bib = useRef<Group>(null);
   const marker = useMemo(() => new Vector3(), []);
@@ -48,7 +48,7 @@ export function ShipperUniform({ avatar }: { avatar: Object3D }) {
           </mesh>
         </group>
       )}
-      {chest && (
+      {!helmetOnly && chest && (
         <group ref={bib}>
           <mesh position={[0, 0, 0.12]} castShadow>
             <boxGeometry args={[0.26, 0.24, 0.037]} />

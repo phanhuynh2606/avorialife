@@ -208,6 +208,8 @@ export interface PoiDef {
   radius: number;
   minLevel: number;
   npc?: string;
+  /** Đơn giao hàng phải xuống xe và giao tại cửa. */
+  shipperDoor?: { parking: Point };
   shopCode?: string;
   /** Điểm dùng hằng ngày: phải nằm trong dailyMaxDistance từ Cổng. */
   daily?: boolean;
@@ -282,6 +284,7 @@ export const POIS: PoiDef[] = [
   },
   {
     code: TEA_SHOP_POI,
+    shipperDoor: { parking: { x: 82.06, y: 627.43 } },
     services: [POI_SERVICE.REST_TEA, POI_SERVICE.QUEST_GIVER],
     name: "Quán Trà Đá Bà Tư",
     zoneId: "z1_xom_cho",

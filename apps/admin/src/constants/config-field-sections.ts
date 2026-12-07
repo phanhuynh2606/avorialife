@@ -87,6 +87,11 @@ export const FIELD_SECTIONS: Record<ConfigDomain, readonly FieldSection[]> = {
       ],
     },
     {
+      label: "Thao tác giao nhận",
+      desc: "Thời gian chuẩn bị món, phạm vi giao tay và số sao trừ khi khách phải nhắc mã.",
+      keys: ["prepSeconds", "handoffRadiusM", "pinWrongAttempts", "pinStarPenalty"],
+    },
+    {
       label: "Chấm sao, đơn VIP & tiền boa",
       desc: "Điểm uy tín, sao trung bình và tỷ lệ cước được boa.",
       keys: [

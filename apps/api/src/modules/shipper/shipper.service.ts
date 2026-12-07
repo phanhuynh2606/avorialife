@@ -13,6 +13,7 @@ import {
   ShipperDeliverySchema,
   ShipperOfferSchema,
   type ShipperAction,
+  type ShipperHandoffInput,
   type ShipperBoard,
   type ShipperProfileOp,
   type ShipperDelivery,
@@ -35,6 +36,8 @@ import {
 } from "@avoria/database";
 import {
   SHIPPER_RANK,
+  advanceShipperHandoff,
+  ShipperHandoffStateSchema,
   shipperExpired,
   shipperMissionAllowed,
   shipperMissionDelivery,
@@ -73,6 +76,7 @@ import { RedisTokenService } from "../auth/services/redis-token.service";
 import { GameConfigService } from "../game-config/game-config.service";
 import { buildShipperMissionOffer, buildShipperOffers, shipperBoardView } from "./shipper-offers";
 import { shipperDeliveryRating } from "./shipper-rating";
+import { activeShipperHandoff, assertShipperHandoffPosition, newShipperHandoff, shipperDeliveryParking } from "./shipper-handoff";
 import { ownedShipperVehicles, requireShipperClassLevel, updateShipperProfile } from "./shipper-profile";
 import { assertStopped, getCityVisit, shiftView } from "./shipper-shift";
 
@@ -82,7 +86,7 @@ const {
   DELIVERED, DRIVER_CANCELLED, DEADLINE_PASSED, MAINTENANCE,
   CUSTOMER_NO_SHOW, CUSTOMER_REFUSED, MERCHANT_CANCELLED,
 } = ShipperEndReason;
-const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP } = SHIPPER_ACTION;
+const { ACCEPT, PICKUP, DELIVER, CANCEL, ARRIVE, SKIP, HANDOFF } = SHIPPER_ACTION;
 const running = { in: [...SHIPPER_RUNNING] };
 const ORDER_EXPIRED = Symbol("order-expired");
 
@@ -267,6 +271,8 @@ export class ShipperService {
                 ...ShipperOfferSchema.parse(active.offer),
                 pickedUp: active.pickedUpAt !== null,
                 status: ShipperActiveSchema.shape.status.parse(active.status),
+                handoffEnabled: active.handoff != null,
+                handoff: activeShipperHandoff(active.handoff, ShipperOfferSchema.parse(active.offer), active.status),
                 deadlineAt: active.deadlineAt.toISOString(),
                 promisedAt: new Date(shipperPromisedAt(+active.acceptedAt, +active.deadlineAt, cfg)).toISOString(),
               }
@@ -285,7 +291,9 @@ export class ShipperService {
     orderId: string,
     key: string,
     at?: Date,
+    gesture?: ShipperHandoffInput,
   ) {
+    if ((action === HANDOFF) !== !!gesture) throw new BadRequestException("Thao tác giao nhận không hợp lệ.");
     return withIdempotency(
       this.redis,
       `shipper-${action}:${orderId}`,
@@ -390,7 +398,11 @@ export class ShipperService {
               throw new ConflictException("Lời mời này cần một ca làm đang hoạt động trên xe đúng hạng");
             }
             await this.assertGardenGoods(tx, playerId, offer);
-            const dates = { acceptedAt: now, deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000) };
+            const dates = {
+              acceptedAt: now,
+              deadlineAt: new Date(now.getTime() + offer.durationSeconds * 1000),
+              handoff: newShipperHandoff(cfg, offer),
+            };
             if (lease) {
               await tx.shipperOrder.update({ where: { id: orderId }, data: { ...dates, status: ACTIVE } });
             } else {
@@ -408,7 +420,7 @@ export class ShipperService {
           if (!order || !profile)
             throw new NotFoundException("Không tìm thấy đơn Shipper");
           if (
-            action === DELIVER &&
+            (action === DELIVER || action === HANDOFF) &&
             order.status === COMPLETED &&
             order.deliveryKey === key
           ) {
@@ -471,10 +483,32 @@ export class ShipperService {
           if (action === PICKUP && order.pickedUpAt) return { orderId };
           const returning = order.status === RETURNING;
           const atDropoff = !!order.pickedUpAt && !returning;
-          await assertStopped(
-            this.redis, playerId, orderId, atDropoff ? offer.dropoffPoi : offer.pickupPoi,
-            order.pickedUpAt ?? order.acceptedAt, at, cfg,
-          );
+          let fulfillment: ShipperAction = action;
+          let handoff = order.handoff == null ? null : ShipperHandoffStateSchema.parse(order.handoff);
+          if (action === HANDOFF) {
+            if (!handoff || order.status !== (atDropoff ? AT_DROPOFF : AT_PICKUP) || !gesture)
+              throw new ConflictException("Hãy xác nhận đã dừng tại điểm giao nhận trước.");
+            await assertShipperHandoffPosition(this.redis, playerId, orderId, offer, atDropoff, at, cfg, player.activeVehicle);
+            const next = advanceShipperHandoff(handoff, offer, atDropoff, gesture, at?.getTime() ?? Date.now());
+            if ("error" in next) throw new BadRequestException(next.error);
+            handoff = { ...next.state, lastStep: gesture.step };
+            await tx.shipperOrder.update({ where: { id: orderId }, data: { handoff } });
+            if (!next.finish) return { orderId };
+            fulfillment = atDropoff ? DELIVER : PICKUP;
+          } else {
+            if (handoff && !returning && (action === PICKUP || action === DELIVER))
+              throw new ConflictException("Hoàn thành các thao tác giao nhận trong Crab.");
+            const parking = handoff ? shipperDeliveryParking(offer, atDropoff) : undefined;
+            if (handoff && (parking || offer.kind === SHIPPER_KIND.PASSENGER)) {
+              const vehicle = (await getCityVisit(this.redis, playerId))?.vehicle;
+              if (!vehicle || vehicle !== player.activeVehicle)
+                throw new BadRequestException("Hãy ngồi trên xe đang chọn và dừng đúng điểm trước khi xác nhận.");
+            }
+            await assertStopped(
+              this.redis, playerId, orderId, atDropoff ? offer.dropoffPoi : offer.pickupPoi,
+              order.pickedUpAt ?? order.acceptedAt, at, cfg, parking,
+            );
+          }
           const arrivedAt = at ?? new Date();
           if (shipperExpired(arrivedAt.getTime(), order.deadlineAt.getTime())) {
             await this.endOrder(tx, order, EXPIRED, DEADLINE_PASSED);
@@ -484,7 +518,9 @@ export class ShipperService {
           if (!returning) {
             const arrivalStatus = atDropoff ? AT_DROPOFF : AT_PICKUP;
             if (order.status !== arrivalStatus) {
-              await tx.shipperOrder.update({ where: { id: orderId }, data: { status: arrivalStatus } });
+              const prep = handoff && !atDropoff && offer.kind === SHIPPER_KIND.FOOD && handoff.readyAt === null
+                ? { ...handoff, readyAt: +arrivedAt + handoff.prepSeconds * 1000 } : undefined;
+              await tx.shipperOrder.update({ where: { id: orderId }, data: { status: arrivalStatus, ...(prep && { handoff: prep }) } });
             }
             if (action === ARRIVE) return { orderId };
           }
@@ -492,7 +528,7 @@ export class ShipperService {
             await this.endOrder(tx, order, FAILED);
             return { orderId };
           }
-          if (action === PICKUP) {
+          if (fulfillment === PICKUP) {
             await this.pickUpMerchantGoods(tx, playerId, offer);
             await tx.shipperOrder.update({
               where: { id: orderId },
@@ -523,6 +559,10 @@ export class ShipperService {
           const fare = offer.rewardXu - offer.goodsXu;
           const baseFare = Math.round(fare * farePct);
           const rating = await shipperDeliveryRating(this.redis, order, arrivedAt, fare, farePct, cfg);
+          if (handoff && handoff.wrongPins >= handoff.pinLimit) {
+            rating.stars = Math.max(1, rating.stars - handoff.pinPenalty);
+            rating.review = "Khách đã phải gọi lại để nhắc mã nhận hàng.";
+          }
           const progress = shipperMissionDelivery(profile.missionStep, profile.missionStreak, offer.mission, rating.stars);
           const missionCompleted = progress.step > profile.missionStep ? offer.mission : undefined;
           const missionBonus = (missionCompleted ? offer.missionBonus : undefined) ?? { xu: 0, xp: 0 };

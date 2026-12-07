@@ -8,6 +8,7 @@ import {
   type ShipperOfferEvent,
 } from "@avoria/contracts";
 import type { GameBridge } from "@avoria/game-client/bridge";
+import { playSfx } from "@avoria/game-client/audio";
 import { DAY_MS, getGameDayStart, SHIPPER_KIND, SHIPPER_PRACTICE_STEP } from "@avoria/game-config";
 import {
   useCallback,
@@ -52,6 +53,7 @@ export function useShipper({
   const [error, setError] = useState("");
   const request = useRef(0);
   const previousTarget = useRef<string | null>(null);
+  const lastCallback = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     const version = ++request.current;
@@ -106,10 +108,27 @@ export function useShipper({
   const order = board?.active;
   const carryingPassenger = enabled && inCity &&
     order?.kind === SHIPPER_KIND.PASSENGER && order.pickedUp &&
-    order.status !== SHIPPER_STATUS.RETURNING;
+    order.status !== SHIPPER_STATUS.RETURNING && !(order.status === SHIPPER_STATUS.AT_DROPOFF && order.handoff);
   useEffect(() => {
     bridge.send({ type: "shipperPassenger", carrying: carryingPassenger });
   }, [bridge, carryingPassenger]);
+  useEffect(() => {
+    const handoff = inCity && enabled ? order?.handoff : null;
+    const passenger = order?.kind === SHIPPER_KIND.PASSENGER && order.status === SHIPPER_STATUS.AT_DROPOFF;
+    const host = order && handoff && (handoff.called || passenger) ? {
+      orderId: order.id,
+      poi: order.dropoffPoi,
+      passenger,
+      line: handoff.pin
+        ? `${handoff.callback ? "Tôi gọi lại nhé. " : ""}Mã nhận hàng là ${handoff.pin}.`
+        : passenger ? "Cảm ơn, tôi tới nơi rồi!" : "Tôi ra nhận hàng đây!",
+    } : undefined;
+    bridge.send({ type: "shipperHandoff", active: !!handoff, host });
+    if (order && handoff?.callback && lastCallback.current !== order.id) {
+      lastCallback.current = order.id;
+      playSfx("bell");
+    }
+  }, [bridge, enabled, inCity, order]);
   const onDuty = enabled && inCity && !!board?.shift && !board.shift.endedAt;
   const cargoBoxSkin = board?.onboarding?.cargoBoxSkin ?? null;
   useEffect(() => {
@@ -134,5 +153,7 @@ export function useShipper({
     else if (old) setNavTarget((current) => (current === old ? null : current));
   }, [inCity, setNavTarget, target]);
 
-  return { board, clockOffset, error, refresh, target };
+  const doorDropoff = !!order?.handoffEnabled && order.pickedUp &&
+    order.kind !== SHIPPER_KIND.PASSENGER && order.status !== SHIPPER_STATUS.RETURNING;
+  return { board, clockOffset, error, refresh, target, doorDropoff };
 }

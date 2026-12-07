@@ -1,0 +1,93 @@
+.panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 2px solid #5a4528;
+  border-radius: 12px;
+  color: #fff4dc;
+  background: #2c2416;
+  overflow-wrap: anywhere;
+}
+
+.anchored {
+  position: fixed;
+  z-index: 24;
+  left: clamp(
+    50% - min(112px, 20vw),
+    var(--handoff-x, 50%),
+    50% + min(112px, 20vw)
+  );
+  top: clamp(26%, var(--handoff-y, 56%), 74%);
+  transform: translate(-50%, -52%);
+  width: min(290px, calc(100vw - 24px), 78vw);
+  max-height: 44dvh;
+  overflow: auto;
+  color: #4a2e14;
+  background: linear-gradient(#fff6e0, #f5e3bd);
+  border-color: #9a6434;
+  box-shadow: 0 8px 24px #20130680;
+}
+
+@media (max-width: 480px) {
+  .anchored {
+    left: 50%;
+  }
+}
+
+.panel h3,
+.panel p {
+  margin: 0;
+}
+.panel button {
+  min-height: 48px;
+  width: 100%;
+  white-space: normal;
+  padding: 6px 10px;
+  border: 1px solid #75552e;
+  border-radius: 8px;
+  color: #fff5dd;
+  background: #5b4028;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.panel button:focus-visible,
+.panel input:focus-visible {
+  outline: 2px solid #bf7d2d;
+  outline-offset: 2px;
+}
+.panel kbd {
+  padding-inline: 3px;
+}
+.panel label,
+.panel form,
+.pack {
+  display: grid;
+  gap: 6px;
+}
+.panel input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.panel progress {
+  width: 100%;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.choices button {
+  padding-inline: 2px;
+}
+.pack span {
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  padding: 7px;
+}

@@ -412,6 +412,8 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Điều kiện thi bằng", `Đúng ${exam.passScore}/${exam.questionCount} câu trở lên và đúng câu điểm liệt · Thực hành ${duration(exam.practicalSeconds)} · Thi lại sau ${duration(exam.retryCooldown)}`],
         ["Lời mời khi đang trong ca", `${duration(shipper.offerLeaseSeconds)} để nhận · chờ ${duration(shipper.skipBackoffSeconds)} sau khi bỏ qua`],
         ["Xác nhận dừng tại điểm lấy hoặc giao", `Trong ${shipper.arrivalRadiusM} m · tối đa ${number.format(shipper.arrivalMaxSpeed)} m/s trong ${shipper.arrivalHoldSeconds} giây`],
+        ["Giao tận cửa", `Dừng tại chỗ đỗ, xuống xe và giao trong ${number.format(shipper.handoffRadiusM)} m tính từ cửa`],
+        ["Chuẩn bị món và mã nhận hàng", `Quán chuẩn bị ${duration(shipper.prepSeconds)} · Sai mã ${shipper.pinWrongAttempts} lần trừ ${shipper.pinStarPenalty} sao một lần. Cước và tiền boa giữ nguyên.`],
       ],
     },
     {

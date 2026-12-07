@@ -38,6 +38,7 @@ import type { FarmItem } from "./PlotPanel";
 import { AlertDialog, GamePanel, Switch } from "./ui";
 import { ShipperOfferCard, shipperGoodsShortage, shipperOrderLabel, shipperStageLabel } from "./play/ShipperHud";
 import { ShipperRegistration } from "./play/ShipperRegistration";
+import { ShipperHandoffPanel } from "./play/ShipperHandoffPanel";
 
 interface ShipperPanelProps {
   board: ShipperBoard | null;
@@ -514,7 +515,7 @@ export function ShipperPanel({
                   >
                     Chỉ đường
                   </button>
-                  <button
+                  {!active.handoff && <button
                     className="gpn-btn sm"
                     type="button"
                     disabled={busy || !inCity || timeLeft === 0}
@@ -527,9 +528,13 @@ export function ShipperPanel({
                   >
                     {returning ? "Xác nhận trả hàng" : !arrived ? "Xác nhận đã dừng" :
                       active.pickedUp ? "Hoàn thành giao" : active.item ? "Xác nhận điểm lấy" : "Xác nhận đón"}
-                  </button>
+                  </button>}
                 </div>
               </div>
+              {active.handoff && inCity && timeLeft > 0 && (
+                <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={clockOffset}
+                  busy={busy} onStep={(handoff) => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff })} />
+              )}
               {!inCity && (
                 <p className="gpn-obar">
                   Ra phố Hà Nội để đến điểm đón hoặc điểm giao.

@@ -16,6 +16,7 @@ import { usePlayerPos } from "./hooks/use-player-pos";
 import { Shop, SHOP_BACK, TIN_SHOP_STOOL } from "./shops";
 import { bindNpcActions, createNpcPoseClips, findNpcWalkClip, NPC_ACTION, type NpcAction } from "./npc-animation";
 import { advanceNpcSeat, NPC_SEAT_TRANSITION_SECONDS, SEATED_NPC } from "./npc-seat-routine";
+import { ShipperUniform } from "./ShipperGear";
 
 type NpcId = keyof typeof FARM_NPCS;
 // Khoảng cách (m): quay mặt nhìn người chơi / được bấm E để mở bảng
@@ -73,9 +74,11 @@ interface NpcModelProps {
   isVisible?: () => boolean;
   /** Neo hông vào gốc nhóm cha khi ngồi trên yên xe. */
   anchorSeatedHips?: boolean;
+  shipperHelmet?: boolean;
+  onReady?: () => void;
 }
 
-export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible, anchorSeatedHips = false }: NpcModelProps) {
+export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVisible, anchorSeatedHips = false, shipperHelmet = false, onReady }: NpcModelProps) {
   const { scene, animations } = useGLTF(npcModelPath(code));
   const { model, mixer, clips, walk } = useMemo(() => {
     const clone = cloneSkeleton(scene);
@@ -155,7 +158,8 @@ export function NpcModel({ code, action = NPC_ACTION.IDLE, actionNonce = 0, isVi
   });
 
   const ready = usePrecompiled(model);
-  return <group visible={ready}><primitive object={model} /></group>;
+  useEffect(() => { if (ready) onReady?.(); }, [ready, onReady]);
+  return <group visible={ready}><primitive object={model} />{shipperHelmet && <ShipperUniform avatar={model} helmetOnly />}</group>;
 }
 
 interface FarmNpcModel {

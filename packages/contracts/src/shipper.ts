@@ -7,6 +7,7 @@ export const SHIPPER_ACTION = {
   CANCEL: "cancel",
   ARRIVE: "arrive",
   SKIP: "skip",
+  HANDOFF: "handoff",
 } as const;
 export const ShipperActionSchema = z.enum([
   SHIPPER_ACTION.ACCEPT,
@@ -15,9 +16,35 @@ export const ShipperActionSchema = z.enum([
   SHIPPER_ACTION.CANCEL,
   SHIPPER_ACTION.ARRIVE,
   SHIPPER_ACTION.SKIP,
+  SHIPPER_ACTION.HANDOFF,
 ]);
+export const SHIPPER_HANDOFF = {
+  INSPECT: "inspect",
+  REPLACE: "replace",
+  STRAP: "strap",
+  MATCH: "match",
+  PACK_CUP: "pack_cup",
+  PACK_FOOD: "pack_food",
+  CALL: "call",
+  GIVE: "give",
+  PIN: "pin",
+  LOAN_HELMET: "loan_helmet",
+  RETURN_HELMET: "return_helmet",
+  LEAVE_HELMET: "leave_helmet",
+} as const;
+const H = SHIPPER_HANDOFF;
+const handoffStep = z.nativeEnum(H);
+const pinCode = z.string().regex(/^\d{4}$/);
+export const ShipperHandoffInputSchema = z.discriminatedUnion("step", [
+  z.object({ step: z.literal(H.INSPECT), index: z.number().int().min(0).max(98) }).strict(),
+  z.object({ step: z.literal(H.MATCH), index: z.number().int().min(0).max(2) }).strict(),
+  z.object({ step: z.literal(H.PIN), pin: pinCode }).strict(),
+  z.object({ step: z.enum([H.REPLACE, H.STRAP, H.PACK_CUP, H.PACK_FOOD, H.CALL, H.GIVE,
+    H.LOAN_HELMET, H.RETURN_HELMET, H.LEAVE_HELMET]) }).strict(),
+]);
+export type ShipperHandoffInput = z.infer<typeof ShipperHandoffInputSchema>;
 export const ShipperCommandSchema = z
-  .object({ orderId: z.string().uuid() })
+  .object({ orderId: z.string().uuid(), handoff: ShipperHandoffInputSchema.optional() })
   .strict();
 export type ShipperAction = z.infer<typeof ShipperActionSchema>;
 export type ShipperCommand = z.infer<typeof ShipperCommandSchema>;
@@ -116,6 +143,21 @@ export const ShipperActiveSchema = ShipperOfferSchema.extend({
   promisedAt: z.string().datetime().optional(),
   pickedUp: z.boolean(),
   status: activeStatus.default(SHIPPER_STATUS.ACTIVE),
+  handoffEnabled: z.boolean().optional(),
+  handoff: z.object({
+    actions: z.array(handoffStep),
+    door: z.boolean(),
+    readyAt: z.number().optional(),
+    prepSeconds: z.number().optional(),
+    inspected: z.number().int().optional(),
+    quantity: z.number().int().optional(),
+    choices: z.array(z.string()).length(3).optional(),
+    ticket: z.string().optional(),
+    called: z.boolean().optional(),
+    pin: pinCode.optional(),
+    wrongPins: z.number().int().optional(),
+    callback: z.boolean().optional(),
+  }).nullable().optional(),
 });
 export type ShipperActive = z.infer<typeof ShipperActiveSchema>;
 

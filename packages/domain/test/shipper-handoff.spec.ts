@@ -1,0 +1,151 @@
+import {
+  SHIPPER_HANDOFF as H,
+  ShipperHandoffInputSchema,
+  ShipperOfferSchema,
+} from "@avoria/contracts";
+import { SHIPPER_CONFIG, SHIPPER_KIND } from "@avoria/game-config";
+import { expect, it } from "vitest";
+import {
+  advanceShipperHandoff,
+  createShipperHandoff,
+  shipperHandoffView,
+  type ShipperHandoffState,
+} from "../src/shipper-handoff";
+
+const offer = (kind: keyof typeof SHIPPER_KIND) =>
+  ShipperOfferSchema.parse({
+    id: "806f269d-891c-4058-85bf-c25cccf45a4f",
+    kind,
+    minVehicleTier: "bicycle",
+    vip: false,
+    pickupPoi: "đón",
+    dropoffPoi: "giao",
+    distanceM: 100,
+    durationSeconds: 90,
+    rewardXu: 8,
+    xp: 3,
+    reputation: 1,
+    item:
+      kind === SHIPPER_KIND.PASSENGER
+        ? null
+        : { code: "hang", name: "Hàng", quantity: 2 },
+  });
+const fresh = () =>
+  createShipperHandoff(SHIPPER_CONFIG, {
+    defect: 0,
+    bags: ["AB12", "CD34", "EF56"],
+    ticket: "CD34",
+    pin: "0123",
+  });
+const apply = (
+  result: ReturnType<typeof advanceShipperHandoff>,
+): ShipperHandoffState => {
+  if ("error" in result) throw new Error(result.error);
+  return result.state;
+};
+
+it("kiểm đúng từng bao, đổi bao lỗi và chằng thùng trước khi nhận nông sản", () => {
+  const agri = offer(SHIPPER_KIND.AGRI);
+  const take = (
+    state: ShipperHandoffState,
+    input: Parameters<typeof advanceShipperHandoff>[3],
+  ) => advanceShipperHandoff(state, agri, false, input, 0);
+  expect(take(fresh(), { step: H.STRAP })).toHaveProperty("error");
+  const inspected = apply(take(fresh(), { step: H.INSPECT, index: 0 }));
+  expect(shipperHandoffView(inspected, agri, false, false).actions).toEqual([
+    H.REPLACE,
+  ]);
+  const replaced = apply(take(inspected, { step: H.REPLACE }));
+  expect(take(replaced, { step: H.INSPECT, index: 0 })).toHaveProperty("error");
+  const ready = apply(take(replaced, { step: H.INSPECT, index: 1 }));
+  expect(take(ready, { step: H.STRAP })).toMatchObject({ finish: true });
+});
+
+it("quán chỉ giao đúng túi khi đã chuẩn bị xong rồi mới cho xếp ly và hộp", () => {
+  const food = offer(SHIPPER_KIND.FOOD);
+  const preparing = { ...fresh(), readyAt: 10_000 };
+  expect(
+    advanceShipperHandoff(
+      preparing,
+      food,
+      false,
+      { step: H.MATCH, index: 1 },
+      9_999,
+    ),
+  ).toHaveProperty("error");
+  expect(
+    advanceShipperHandoff(
+      preparing,
+      food,
+      false,
+      { step: H.MATCH, index: 0 },
+      10_000,
+    ),
+  ).toHaveProperty("error");
+  const matched = apply(
+    advanceShipperHandoff(
+      preparing,
+      food,
+      false,
+      { step: H.MATCH, index: 1 },
+      10_000,
+    ),
+  );
+  expect(
+    advanceShipperHandoff(matched, food, false, { step: H.PACK_FOOD }, 10_000),
+  ).toHaveProperty("error");
+  const packed = apply(
+    advanceShipperHandoff(matched, food, false, { step: H.PACK_CUP }, 10_000),
+  );
+  expect(
+    advanceShipperHandoff(packed, food, false, { step: H.PACK_FOOD }, 10_000),
+  ).toMatchObject({ finish: true });
+});
+
+it("mã chỉ hiện sau khi gọi khách, đếm lỗi tới ngưỡng và vẫn cần mã đúng", () => {
+  const food = offer(SHIPPER_KIND.FOOD);
+  expect(shipperHandoffView(fresh(), food, true, true).pin).toBeUndefined();
+  let called = apply(
+    advanceShipperHandoff(fresh(), food, true, { step: H.CALL }, 0),
+  );
+  for (let i = 0; i < called.pinLimit + 1; i++)
+    called = apply(
+      advanceShipperHandoff(
+        called,
+        food,
+        true,
+        { step: H.PIN, pin: "9999" },
+        0,
+      ),
+    );
+  expect(shipperHandoffView(called, food, true, true)).toMatchObject({
+    pin: "0123",
+    callback: true,
+    wrongPins: called.pinLimit,
+  });
+  expect(
+    advanceShipperHandoff(called, food, true, { step: H.PIN, pin: "9999" }, 0),
+  ).toMatchObject({ finish: false });
+  expect(
+    advanceShipperHandoff(called, food, true, { step: H.PIN, pin: "0123" }, 0),
+  ).toMatchObject({ finish: true });
+  expect(
+    ShipperHandoffInputSchema.safeParse({ step: H.PIN, pin: "123" }).success,
+  ).toBe(false);
+});
+
+it("cho khách mượn mũ lúc đón và cho phép kết thúc chuyến nếu bỏ qua thu mũ", () => {
+  const guest = offer(SHIPPER_KIND.PASSENGER);
+  expect(
+    advanceShipperHandoff(fresh(), guest, false, { step: H.LEAVE_HELMET }, 0),
+  ).toHaveProperty("error");
+  expect(
+    advanceShipperHandoff(fresh(), guest, false, { step: H.LOAN_HELMET }, 0),
+  ).toMatchObject({ finish: true });
+  expect(
+    advanceShipperHandoff(fresh(), guest, true, { step: H.RETURN_HELMET }, 0),
+  ).toMatchObject({ finish: true });
+  expect(
+    advanceShipperHandoff(fresh(), guest, true, { step: H.LEAVE_HELMET }, 0),
+  ).toMatchObject({ finish: true });
+});

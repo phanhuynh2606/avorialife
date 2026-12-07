@@ -5,17 +5,21 @@ import {
   SHIPPER_ACTION,
   SHIPPER_GOODS_SOURCE,
   SHIPPER_STATUS,
+  ShipperDeliverySchema,
   type ShipperAction,
   type ShipperActive,
   type ShipperBoard,
   type ShipperOffer,
   type ShipperOfferEvent,
+  type ShipperHandoffInput,
 } from "@avoria/contracts";
+import type { GameBridge } from "@avoria/game-client/bridge";
 import { POIS, SHIPPER_MISSION } from "@avoria/game-config";
 import { useEffect, useState } from "react";
 import { usePanelAction } from "../../hooks/use-panel-action";
 import { GiCardboardBox } from "../icons";
 import type { FarmItem } from "../PlotPanel";
+import { ShipperHandoffPanel } from "./ShipperHandoffPanel";
 import styles from "./ShipperHud.module.css";
 
 export function shipperStageLabel(active: ShipperActive) {
@@ -131,12 +135,23 @@ export function ShipperOfferCard({
 
 interface ShipperHudProps extends ShipperOfferCardProps {
   board: ShipperBoard | null;
+  bridge: GameBridge;
+  onChanged: () => void;
+  onToast: (message: string) => void;
   onOpen: () => void;
 }
 
-export function ShipperHud({ board, onOpen, ...card }: ShipperHudProps) {
+export function ShipperHud({ board, onOpen, bridge, onChanged, onToast, ...card }: ShipperHudProps) {
   const receiving = !!board?.shift && !board.shift.endedAt;
   const active = board?.active;
+  const { act, busy, error } = usePanelAction(card.onRefresh, onChanged, (result) => {
+    const receipt = ShipperDeliverySchema.safeParse(result);
+    if (receipt.success) onToast(`Đã giao đơn · +${receipt.data.rewardXu.toLocaleString("vi-VN")} Xu · ${receipt.data.stars ?? 0} sao`);
+  });
+  const going = active?.status === SHIPPER_STATUS.ACTIVE || active?.status === SHIPPER_STATUS.CARRYING;
+  function submit(input: ShipperHandoffInput) {
+    if (active) void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.HANDOFF}`, { orderId: active.id, handoff: input });
+  }
   if (!receiving && !active) return null;
 
   return (
@@ -158,6 +173,15 @@ export function ShipperHud({ board, onOpen, ...card }: ShipperHudProps) {
       {receiving && !active && (
         <ShipperOfferCard {...card} key={card.offer?.offer.id} />
       )}
+      {active && going && (
+        <button className={styles.status} type="button" disabled={busy}
+          onClick={() => void act(`${ApiRoutes.SHIPPER.BASE}/${SHIPPER_ACTION.ARRIVE}`, { orderId: active.id })}>
+          Xác nhận đã dừng
+        </button>
+      )}
+      {active?.handoff ? <ShipperHandoffPanel key={active.id} handoff={active.handoff} clockOffset={card.clockOffset}
+        busy={busy} bridge={bridge} error={error} onStep={submit} />
+        : error && <p className="gpn-err" role="alert">{error}</p>}
     </aside>
   );
 }

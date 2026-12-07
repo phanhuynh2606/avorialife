@@ -10,7 +10,7 @@ import {
   shipperStoppedAt,
   type ShipperPathSample,
 } from "@avoria/domain";
-import { POIS, type ShipperConfig } from "@avoria/game-config";
+import { POIS, type Point, type ShipperConfig } from "@avoria/game-config";
 import type { RedisTokenService } from "../auth/services/redis-token.service";
 
 export const shiftView = (shift: StoredShift | null): ShipperShift | null =>
@@ -44,12 +44,14 @@ export async function assertStopped(
   since: Date,
   now: Date | undefined,
   cfg: ShipperConfig,
+  parking?: Point,
 ) {
-  const point = POIS.find((poi) => poi.code === code)?.at;
+  const point = parking ?? POIS.find((poi) => poi.code === code)?.at;
   const visit = await getCityVisit(redis, playerId);
   if (point && visit) {
     const samples = await readShipperPath(redis, orderId, visit.cityVisit);
-    if (shipperStoppedAt(samples, point, visit.cityVisit, since.getTime(), (now ?? new Date()).getTime(), cfg))
+    if (shipperStoppedAt(samples, point, visit.cityVisit, since.getTime(), (now ?? new Date()).getTime(),
+      parking ? { ...cfg, arrivalRadiusM: cfg.handoffRadiusM } : cfg))
       return;
   }
   throw new BadRequestException(

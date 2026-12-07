@@ -86,7 +86,8 @@ export function buildShipperMissionOffer(
   return {
     id: randomUUID(), mission, ...(missionBonus && { missionBonus }),
     kind, pickupPoi, dropoffPoi, minVehicleTier: rule.minVehicleTier,
-    distanceM: meters, durationSeconds: shipperDeadlineSeconds(meters, Math.min(...speeds), rule, cfg.timeMultiplier),
+    distanceM: meters, durationSeconds: shipperDeadlineSeconds(meters, Math.min(...speeds), rule, cfg.timeMultiplier) +
+      (kind === SHIPPER_KIND.FOOD ? cfg.prepSeconds : 0),
     goodsSource: SHIPPER_GOODS_SOURCE.MERCHANT,
     item: !passenger && good ? { code: good.code, name: good.name, quantity: cfg.goodsQuantity } : null,
     rewardXu: passenger ? cfg.missionRewards.m5.xu : fare,
@@ -130,7 +131,7 @@ export function buildShipperOffers(
       Math.min(...speeds),
       rule,
       cfg.timeMultiplier,
-    );
+    ) + (route.kind === SHIPPER_KIND.FOOD ? cfg.prepSeconds : 0);
     const pool = route.kind === SHIPPER_KIND.AGRI ? goods.normal : goods.vip;
     const good =
       !passenger && pool.length ? pool[randomInt(pool.length)] : undefined;

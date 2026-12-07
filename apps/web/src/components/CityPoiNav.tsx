@@ -69,8 +69,8 @@ function closestRouteSegment(pos: Point, route: readonly Point[]) {
   return { distanceSquared, next };
 }
 
-function useCityRoute(target: PoiDef | null, x: number, y: number, driving: boolean) {
-  const last = useRef<{ target: PoiDef; driving: boolean; time: number; route: Point[] } | null>(null);
+function useCityRoute(target: PoiDef | null, x: number, y: number, driving: boolean, parking?: Point) {
+  const last = useRef<{ target: PoiDef; driving: boolean; parking?: Point; time: number; route: Point[] } | null>(null);
   const [result, setResult] = useState<typeof last.current>(null);
   useEffect(() => {
     if (!target) {
@@ -81,15 +81,15 @@ function useCityRoute(target: PoiDef | null, x: number, y: number, driving: bool
     const now = performance.now();
     const pos = { x, y };
     const previous = last.current;
-    if (previous?.target === target && previous.driving === driving &&
+    if (previous?.target === target && previous.driving === driving && previous.parking === parking &&
         now - previous.time < REPATH_INTERVAL_MS &&
         (previous.route.length < 2 || closestRouteSegment(pos, previous.route).distanceSquared <= REPATH_DISTANCE ** 2)) return;
-    const route = findCityNavigationRoute(pos, target.at, driving, target.code);
-    const next = { target, driving, time: now, route: route.length ? route : EMPTY_ROUTE };
+    const route = findCityNavigationRoute(pos, parking ?? target.at, driving, parking ? undefined : target.code);
+    const next = { target, driving, parking, time: now, route: route.length ? route : EMPTY_ROUTE };
     last.current = next;
     setResult(next);
-  }, [target, x, y, driving]);
-  return result?.target === target && result.driving === driving ? result.route : EMPTY_ROUTE;
+  }, [target, x, y, driving, parking]);
+  return result?.target === target && result.driving === driving && result.parking === parking ? result.route : EMPTY_ROUTE;
 }
 
 /**
@@ -109,6 +109,7 @@ export function CityPoiNav({
   onNotice,
   marks = {},
   shipperTarget,
+  shipperDoorDropoff,
 }: {
   bridge: GameBridge;
   inCity: boolean;
@@ -123,6 +124,7 @@ export function CityPoiNav({
   /** Dấu nhiệm vụ trên ghim theo mã POI: ❗ có việc nhờ · ✔ xong chờ báo · ★ cốt truyện đang theo */
   marks?: Record<string, string>;
   shipperTarget?: string | null;
+  shipperDoorDropoff?: boolean;
 }) {
   const [fullMode, setFullMode] = useState<MapMode>("all");
   const pinned = useCityPin();
@@ -266,13 +268,14 @@ export function CityPoiNav({
 
   const gpsSound = useSetting("gpsSound");
   const lastGuidanceCue = useRef<string | undefined>(undefined);
-  const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding);
+  const parking = pos.riding && shipperDoorDropoff && target?.code === shipperTarget ? target?.shipperDoor?.parking : undefined;
+  const activeRoute = useCityRoute(inCity ? target : null, pos.x, pos.y, pos.riding, parking);
   const previewTarget = mapOpen && !selectedIsTarget && !pinnedSelection ? selected : null;
   const previewRoute = useCityRoute(previewTarget, pos.x, pos.y, pos.riding);
   const selectedRoute = selectedIsTarget ? activeRoute : previewRoute;
 
   useEffect(() => {
-    if (!inCity || !target) return;
+    if (!inCity || !target || parking) return;
     if (hasReachedCityNavigationTarget(pos, target, pos.riding, activeRoute)) {
       setTargetCode(null);
       const cue = `delivery:${target.code}`;
@@ -280,7 +283,7 @@ export function CityPoiNav({
       if (target.code === shipperTarget) lastGuidanceCue.current = cue;
       onNotice?.(`Đã tới ${target.name}`);
     }
-  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode]);
+  }, [inCity, target, pos, activeRoute, gpsSound, shipperTarget, onNotice, setTargetCode, parking]);
 
   const nextSegment = closestRouteSegment(pos, activeRoute).next;
   useEffect(() => {

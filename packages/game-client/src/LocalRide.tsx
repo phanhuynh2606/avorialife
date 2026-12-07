@@ -55,6 +55,7 @@ export function LocalRide({
                 code={PASSENGER_NPC}
                 action={NPC_ACTION.SIT}
                 anchorSeatedHips
+                shipperHelmet
               />
             </Suspense>
           </group>

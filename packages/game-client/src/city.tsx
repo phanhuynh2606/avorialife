@@ -46,6 +46,7 @@ import { vnHour } from "./world";
 import { CityWorkMarkers, useCityDiscoveryMarkers } from "./CityWorkMarkers";
 import { citySurfaceHeight } from "./city-surface";
 import { ShipperPracticeMarker } from "./ShipperPracticeMarker";
+import { ShipperStreetHandoff } from "./ShipperStreetHandoff";
 
 const gatePoi = POIS.find((p) => p.code === "cong_xom_vuon")!;
 const gate = gatePoi.at;
@@ -214,6 +215,11 @@ const scheduledNpcs = NPCS.flatMap((npc) => {
 });
 
 function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
+  const [handoff, setHandoff] = useState<Extract<GameCommand, { type: "shipperHandoff" }> | null>(null);
+  useEffect(() => bridge.onCommand((command) => {
+    if (command.type === "shipperHandoff") setHandoff(command.active ? command : null);
+  }), [bridge]);
+  const receivingPoi = handoff?.host?.passenger ? null : handoff?.host?.poi;
   const [hour, setHour] = useState(vnHour);
   const { npcs: marks } = useCityDiscoveryMarkers();
   const labels = useMemo<CityLabels>(() => new Map(), []);
@@ -236,12 +242,13 @@ function CityNpcs({ bridge, rain }: { bridge: GameBridge; rain: boolean }) {
     <>
       {shopNpcs.map(({ key, poi }) => (
         <CityNpc key={key} code={poi.npc!} name={NPCS.find((npc) => npc.code === poi.npc)!.name}
-          poi={poi} bridge={bridge} labels={labels} mark={marks[poi.npc!]} dialogue={bubbles.find(({ id }) => id === key)?.text} />
+          poi={poi} active={poi.code !== receivingPoi} bridge={bridge} labels={labels} mark={marks[poi.npc!]} dialogue={bubbles.find(({ id }) => id === key)?.text} />
       ))}
       {scheduled.map(({ npc, poi, active }) => (
         <CityNpc key={npc.code} code={npc.code} name={npc.name}
-          poi={poi} active={active} bridge={bridge} labels={labels} mark={marks[npc.code]} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
+          poi={poi} active={active && poi.code !== receivingPoi} bridge={bridge} labels={labels} mark={marks[npc.code]} dialogue={bubbles.find(({ id }) => id === npc.code)?.text} />
       ))}
+      <ShipperStreetHandoff bridge={bridge} handoff={handoff} />
     </>
   );
 }

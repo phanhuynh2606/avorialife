@@ -739,6 +739,7 @@ export default function PlayPage() {
           onNotice={setToast}
           marks={mapMarks}
           shipperTarget={shipper.target}
+          shipperDoorDropoff={shipper.doorDropoff}
         />
       )}
       {place === "city" && !cityReconnecting && !shipperOpen && !mapOpen && !phoneOpen && (
@@ -752,12 +753,15 @@ export default function PlayPage() {
           {!interior && (
             <div className={drivingExamStyles.cityStatus}>
               <ShipperHud
+                bridge={bridge}
                 board={shipper.board}
                 bag={crab.bag}
                 offer={shipperOffer}
                 onOfferAnswered={onShipperOfferAnswered}
                 clockOffset={shipper.clockOffset}
                 onRefresh={shipper.refresh}
+                onChanged={crab.onChanged}
+                onToast={setToast}
                 onOpen={() => setShipperOpen(true)}
               />
             </div>

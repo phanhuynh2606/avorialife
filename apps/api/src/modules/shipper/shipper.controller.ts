@@ -77,6 +77,8 @@ export class ShipperController {
       action,
       body.orderId,
       requireIdempotencyKey(key),
+      undefined,
+      body.handoff,
     );
   }
 }
