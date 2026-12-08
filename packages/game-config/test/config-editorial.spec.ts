@@ -169,6 +169,10 @@ describe("Published config presentation", () => {
     config.shipper.normal.xp = 36;
     config.shipper.missionRewards.training = { xu: 40, xp: 21 };
     config.shipper.dailyXpMilestones = [{ orders: 6, xp: 120 }];
+    config.shipper.fareTiers = [{ fromOrder: 1, pct: 1 }, { fromOrder: 8, pct: 0.5 }];
+    config.shipper.bikeOrders.routeMeters = { min: 400, max: 1500 };
+    config.shipper.ratingWeights = { safety: 0.3, punctuality: 0.3, comfort: 0.2, courtesy: 0.2 };
+    config.shipper.drivingExam.feeXu.A1 = 321;
     config.shipper.rules.FOOD = {
       ...config.shipper.rules.FOOD,
       xuPerMeter: 1.25,
@@ -181,6 +185,10 @@ describe("Published config presentation", () => {
     expect(markdown).toContain("XP nền mỗi đơn: M1–M2 36, M3–M4 21");
     expect(markdown).toContain("| Đơn Đồ ăn | Từ Xe đạp trở lên · 100 Xu + 1,25 Xu/m · tối thiểu 101 giây |");
     expect(markdown).toContain("6 đơn: +120 XP. Mỗi mốc nhận một lần");
+    expect(markdown).toContain("400 m–1,5 km");
+    expect(markdown).toContain("Đơn 1–7: 100% · Từ đơn 8: 50%");
+    expect(markdown).toContain("Êm ái 20% · Lịch sự 20%");
+    expect(markdown).toContain("A1 321 Xu");
   });
 
   it("covers every ConfigDomain in GUIDE_DOMAIN_STATUS and Vietnamese patch notes", () => {

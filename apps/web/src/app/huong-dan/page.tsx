@@ -353,18 +353,21 @@ export default function GuidePage() {
             <p>
               Lên xe đạp trước tiệm Chú Bảy, chạy theo vạch tới cọc tiêu và
               dừng hẳn trong ô đỗ đến khi vòng xanh đầy. Crab tự xác nhận từng
-              bước. Sau đó, mở app và bật <strong>Đang nhận đơn</strong>.
+              bước. Sau đó, mở Crab và bật <strong>Đang nhận đơn</strong> để
+              bắt đầu ca tập sự.
             </p>
 
             <h3>Nhiệm vụ nhập môn</h3>
             <ul className={styles.bulletList}>
               <li>
                 <strong>M1 · Chuyến rau đầu tiên.</strong> Lấy và kiểm bao rau
-                ở Tiệm Hạt Giống Chú Sáu rồi giao cho Bà Tư.
+                ở Tiệm Hạt Giống Chú Sáu, đổi bao lỗi, buộc hàng rồi giao cho
+                Bà Tư.
               </li>
               <li>
                 <strong>M2 · Món của Dì Út.</strong> Chờ quán làm món, chọn
-                đúng túi và nhập mã của khách khi giao.
+                túi khớp phiếu, đóng gói nước và món ăn rồi gọi khách, nhập mã
+                khi giao.
               </li>
               <li>
                 <strong>M3 · Chuỗi sao.</strong> Giao liên tiếp các đơn đạt
@@ -387,9 +390,10 @@ export default function GuidePage() {
               gửi lời mời có thời hạn. Bạn có thể nhận, bỏ qua và chờ lời mời
               tiếp, hoặc chọn trên bảng đơn. Làm theo chỉ dẫn trên HUD và dừng
               đến khi vòng xanh đầy. Crab tự mở bảng giao nhận cạnh nhân vật.
-              M1 và M2 có các thao tác tập nghề. Từ M3 và với đơn thường, nhận
-              hàng và giao hàng mỗi điểm một chạm. Đơn chở khách vẫn có bước đưa
-              và thu mũ. Khi giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ tới cửa.
+              Các nhiệm vụ có thao tác tập nghề được liệt kê trong bảng cước và
+              quy định bên dưới. Với đơn giao nhận một chạm, bấm lấy hoặc giao
+              hàng sau khi đã dừng. Đơn chở khách có bước đưa và thu mũ.
+              Khi giao tận cửa, hãy đỗ xe, xuống xe rồi đi bộ tới cửa.
             </p>
             <p>
               Khi Crab báo tình huống, đọc phần thay đổi trước khi chọn nhận
@@ -397,6 +401,20 @@ export default function GuidePage() {
               giữ suất ăn đã lấy, còn đơn hàng cần hoàn về điểm lấy để được
               bồi hoàn. Tắt nhận đơn để xem lãi ròng, phí Crab, chi phí đi xe
               và tải ảnh báo cáo trong mục kết ca.
+            </p>
+            <h3>Cước, XP và sao</h3>
+            <p>
+              Crab tính cước gốc theo loại đơn và quãng đường. Cước thực nhận
+              còn phụ thuộc hạng xe, giờ chạy và thời tiết, sau đó trừ phí
+              dịch vụ. Đơn từ vườn tính riêng giá trị hàng. Với đơn ngoài
+              nhập môn, số đơn đã giao trong ngày quyết định bậc cước và
+              các mốc thưởng XP. Mở Crab để xem bậc hiện tại và tiến độ.
+            </p>
+            <p>
+              Cách lái, giờ đến, độ êm và điểm lịch sự cùng quyết định số sao
+              và tiền boa. Nhập sai mã hoặc từ chối tình huống rồi tiếp tục
+              đơn làm giảm điểm lịch sự. Khi khách gọi lại nhắc mã, hãy nhập
+              đúng mã để giao xong.
             </p>
             <p>
               Giao thành công tiêu Thể lực và làm giảm No bụng. Khi thiếu Thể
@@ -410,8 +428,9 @@ export default function GuidePage() {
               đủ cấp lên Hạng Máy. Để dùng xe máy hoặc xe điện chạy đơn chở
               khách, thi bằng A1 ở Trung Tâm Sát Hạch Lái Xe rồi nộp phí nâng
               Hạng Máy ở Văn phòng Phường. Hạng Ô tô cần bằng B.
-              Xem cấp mở, phí, thưởng, số sao và thời gian chờ trong bảng{" "}
-              <a href="#nghe-shipper">Nghề Shipper giao hàng</a>.
+              Tra cước, mốc XP, cách chấm sao và lệ phí thi trong bảng{" "}
+              <a href="#nghe-shipper">Nghề Shipper giao hàng</a>. Xem tốc độ
+              và tầm đi của từng xe trong bảng <a href="#xe-co">Xe cộ</a>.
             </p>
           </section>
 

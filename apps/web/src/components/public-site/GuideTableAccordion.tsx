@@ -23,7 +23,16 @@ export function GuideTableAccordion({ children }: GuideTableAccordionProps) {
       );
     // Sự kiện toggle của details không bubble; dùng capture để theo dõi từng bảng.
     element.addEventListener("toggle", sync, true);
-    return () => element.removeEventListener("toggle", sync, true);
+    const openLinkedTable = () => {
+      const table = document.getElementById(window.location.hash.slice(1));
+      if (table instanceof HTMLDetailsElement && element.contains(table)) table.open = true;
+    };
+    openLinkedTable();
+    window.addEventListener("hashchange", openLinkedTable);
+    return () => {
+      element.removeEventListener("toggle", sync, true);
+      window.removeEventListener("hashchange", openLinkedTable);
+    };
   }, []);
 
   function toggleAll() {

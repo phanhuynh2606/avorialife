@@ -4,6 +4,7 @@ export const WHATS_NEW: { version: string; date: string; items: string[] }[] = [
     version: "2026.12.08",
     date: "08/12/2026",
     items: [
+      "Cẩm nang Crab có thêm bảng cước theo lượt giao, điểm lịch sự và đường dẫn tra tốc độ từng xe.",
       "Mở Bạn bè → Mời bạn để chia sẻ mã hoặc liên kết đăng ký và theo dõi cấp của những bạn đã mời.",
       "Vào Bạn bè → Mời bạn để nhận 300 Xu khi bạn được mời đạt Cấp 5 và 2.000 Xu khi đạt Cấp 15. Mỗi ngày nhận tối đa 3 lượt, lượt còn lại giữ sang hôm sau.",
       "Phố Hà Nội có thêm xe máy, ô tô và người đi bộ trên vỉa hè khi chọn đồ họa Trung hoặc Cao.",

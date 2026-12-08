@@ -268,6 +268,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
       ]),
     },
     {
+      id: "xe-co",
       label: "Xe cộ",
       columns: [
         "Xe",
@@ -422,11 +423,16 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ["Cấp mở / Phí đăng ký nghề", `Cấp ${shipper.unlockLevel} · ${number.format(shipper.registrationFeeXu)} Xu (Văn phòng Phường)`],
         [
           "Đơn hạng Đạp",
-          `${shipper.bikeOrders.routeMeters.min}–${shipper.bikeOrders.routeMeters.max} m · tối đa ${number.format(shipper.bikeOrders.maxFeeXu)} Xu cước`,
+          `${formatDistance(shipper.bikeOrders.routeMeters.min)}–${formatDistance(shipper.bikeOrders.routeMeters.max)} · tối đa ${number.format(shipper.bikeOrders.maxFeeXu)} Xu cước`,
         ],
         [
-          "Cước giảm dần theo số đơn trong ngày",
-          shipper.fareTiers.map((t) => `từ đơn ${t.fromOrder}: ${percent.format(t.pct)}`).join(" · "),
+          "Bậc cước theo số đơn giao trong ngày (ngoài nhập môn)",
+          shipper.fareTiers.map(({ fromOrder, pct }, index, tiers) => {
+            const next = tiers[index + 1];
+            return next
+              ? `Đơn ${number.format(fromOrder)}–${number.format(next.fromOrder - 1)}: ${percent.format(pct)}`
+              : `Từ đơn ${number.format(fromOrder)}: ${percent.format(pct)}`;
+          }).join(" · "),
         ],
         [
           "Thưởng XP mốc đơn giao trong ngày",
@@ -459,6 +465,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
           shipper.tipByStars.map((pct, i) => `${i + 1} sao: ${percent.format(pct)} cước`).join(" · "),
         ],
         ["Giờ hẹn / Số đơn tính sao trung bình", `${percent.format(shipper.ratingRules.onTimePct)} thời hạn · ${shipper.ratingWindow} đơn đã chấm gần nhất`],
+        ["Cách chấm sao", `An toàn ${percent.format(shipper.ratingWeights.safety)} · Đúng giờ ${percent.format(shipper.ratingWeights.punctuality)} · Êm ái ${percent.format(shipper.ratingWeights.comfort)} · Lịch sự ${percent.format(shipper.ratingWeights.courtesy)}`],
         ["Khách quen NPC", `+${shipper.affinityPerDelivery} Độ thân mỗi đơn · Quen sau ${shipper.regularAfter} đơn cho cùng NPC · Quà ${shipper.regularGift.quantity} hạt giống khi đạt mốc và sau mỗi ${shipper.regularGift.every} đơn nữa`],
         ["Bậc nghề Crab", SHIPPER_TIER_STYLES.map(({ label }, index) => `${label}: ${number.format(shipper.tiers[index]!)} đơn`).join(" · ")],
         ["Vua Shipper", `Từ ${shipper.minTrips} đơn đạt ${SHIPPER_QUALIFYING_STARS} sao trở lên trong tuần Việt Nam · Top ${SHIPPER_WEEKLY_PLACES} gắn huy hiệu bảng tên 3D tuần sau`],
@@ -473,7 +480,7 @@ export function guideTables(config: GameplayConfig): GuideTableData[] {
         ],
         ["Đơn giao hàng", "Quán đưa hàng vào túi khi xác nhận lấy. Hàng đang chở được khóa và sẽ rời túi khi giao, trả, hủy hoặc hết hạn. Tiền đơn tính theo cước."],
         ["Đơn từ vườn", `${percent.format(shipper.gardenOrderShare)} số đơn hàng. Cần có đủ món trong túi lúc nhận và lúc giao. Tiền đơn gồm giá trị hàng và cước.`],
-        ["Thời gian chờ sau khi hủy đơn", duration(shipper.cancelCooldownSeconds)],
+        ["Thời gian chờ sau khi hủy đơn", `${duration(shipper.cancelCooldownSeconds)}${shipper.maintenanceNoPenalty ? " · Hủy đơn bị gián đoạn bởi bảo trì không phải chờ phạt." : ""}`],
         ["Thi bằng tại Trung Tâm Sát Hạch Lái Xe, phố Hai Bà Trưng", `A1 ${number.format(exam.feeXu.A1)} Xu · B ${number.format(exam.feeXu.B)} Xu`],
         ["Xe cần sở hữu trước khi đăng ký thi", "A1: xe máy hoặc xe điện · B: ô tô"],
         ["Điều kiện thi bằng", `Đúng ${exam.passScore}/${exam.questionCount} câu trở lên và đúng câu điểm liệt · Thực hành ${duration(exam.practicalSeconds)} · Thi lại sau ${duration(exam.retryCooldown)}`],
